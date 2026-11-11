@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue } from './save.js';
 import { UI } from './ui.js';
-import { towerSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { towerSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { itemName } from './items.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
@@ -397,6 +397,7 @@ export class Game {
     if (t.track) return { title: 'Cart track', sub: 'The road the delivery cart comes up at night. It leads out of the clearing.' };
     if (isTree(w, x, y)) return { title: 'Forest', sub: 'Not your land yet.' };
     if (t.tilled) { const under = t.pipe && t.line ? ' Pipe and line run under it.' : t.pipe ? ` Pipe runs under it${S.pipeFed(this.state, x, y) ? `, ${S.headAt(this.state, x, y)} of the flow left` : ', dry'}.` : t.line ? ` Line runs under it${S.linePowered(this.state, x, y) ? '' : ', dead'}.` : '';
+      if (t.cover) return { title: 'Covered bed', sub: `A fleece over it: frost, hail and storm wind pass it by, rain and sprinklers still water it. It grows ${Math.round((1 - CONFIG.cover.growth) * 100)}% slower while covered. The hoe takes the cover off.${under}` };
       return { title: 'Tilled soil', sub: ((S.moistureOf(t) > CONFIG.soil.soggyAbove ? 'Waterlogged. Turn it with the hoe to drain.' : t.crop?.dead ? 'Clear it with the hoe.' : t.crop ? '' : 'Ready for a seed. The hoe flattens it back to grass.') + under).trim() }; }
     return { title: 'Grass', sub: 'Hoe it to make a bed.' };
   }
@@ -731,6 +732,7 @@ export class Game {
       if (t.obj?.kind === 'hopper') { const full = !!t.obj.held?.length; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(hopperSprite(full), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale); if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }
       if (t.obj?.kind === 'dryer') { const on = !!t.obj.doing && S.machinePowered(s, x, y), full = !!t.obj.out?.length; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(dryerSprite(on ? 1 + Math.floor(now / 450) % 2 : 0, full), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale); if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }
       if (t.obj?.kind === 'pump') { const lv = t.obj.level || 0, run = fed.has(y * w.w + x) && S.pumpRunning(s, t), H = lv === 1 ? 32 : lv === 2 ? 20 : 16; drawables.push({ y: y + 1, draw: () => ctx.drawImage(pumpSprite(lv, run ? 1 + Math.floor(now / (lv === 1 ? 240 : 180)) % 2 : 0), sx, sy + T - H * CONFIG.scale, T, H * CONFIG.scale) }); }
+      if (t.cover && t.tilled && !t.crop) ctx.drawImage(coverSprite((x + y) % 3), sx, sy, T, T);   // a covered bed waiting for a seed
       if (t.crop) {
         const sp = s.species[t.crop.speciesId]; if (!sp) continue;
         const stage = S.cropStage(t.crop);
@@ -744,6 +746,7 @@ export class Game {
           if (rot > 0.04) { const u = CONFIG.scale, a = now / 260 + x * 1.7 + y; const fx = Math.round(sx + T / 2 + Math.cos(a) * 5 * u), fy = Math.round(sy + 4 * u + Math.sin(a * 1.3) * 3 * u); ctx.fillStyle = '#1e1a16'; ctx.fillRect(fx, fy, u, u); ctx.fillStyle = 'rgba(220,235,245,0.85)'; ctx.fillRect(fx + (Math.floor(now / 60) % 2 ? -u : u), fy - u, u, u); }
         }   // bobbing outlined arrow: ready to harvest; brown once it is overripe
         if (stage !== 'dead' && stage !== 3 && S.moistureGrowthFactor(S.feltMoisture(t, sp.genome)) === 0 && t.crop.health < 70) { ctx.fillStyle = '#e86a6a'; ctx.fillRect(sx + T - 8, sy + 2, 6, 6); }
+        if (t.cover) ctx.drawImage(coverSprite((x + y) % 3), sx, sy, T, T);   // Build 114: the fleece over it
       }
     }
     for (const [sx, sy, R] of sprays) ctx.drawImage(spraySprite(R, Math.floor(now / 160) % 2), sx - R * T, sy - R * T, (2 * R + 1) * T, (2 * R + 1) * T);

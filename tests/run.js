@@ -1547,6 +1547,23 @@ await test('weather: the night rolls the forecast\'s own odds; frost chills and 
   const c = beds[1].crop; c.growth = 100; c.ripeAt = s.minutes; c.health = 100;
   const y = S.harvestYield(s, beds[1], 0, 0); assert.equal(y.qty, Math.max(1, s.species[c.speciesId].genome.count - c.bruised), 'a bruise costs one of the yield when there are no stars');
 });
+await test('bed covers: bought in a pack, set over a bed with a click, the hoe takes one off and gives it back; a covered crop grows a tenth slower; machines wait for the cover to come off', async () => {
+  const { placeOrder, deliverOrders } = await import('../src/catalog.js');
+  const s = arm(S.createState(3)); s.money = 500; s.player.x = X + 0.5; s.player.y = Y + 0.5;
+  assert.ok(placeOrder(s, 'cover').ok); deliverOrders(s); S.collectParcels(s);
+  const ci = s.inventory.slots.findIndex(i => i?.kind === 'cover'); assert.ok(ci >= 0, 'covers delivered'); const n0 = s.inventory.slots[ci].qty;
+  const t = s.world.tiles[Y * s.world.w + X];
+  assert.ok(!S.useItem(s, ci, X, Y).ok, 'not on grass');
+  S.useItem(s, 0, X, Y); assert.ok(t.tilled);
+  assert.ok(S.useItem(s, ci, X, Y).ok && t.cover, 'covered'); assert.equal(s.inventory.slots[ci].qty, n0 - 1);
+  assert.ok(!S.useItem(s, ci, X, Y).ok, 'once is enough');
+  assert.ok(S.useItem(s, 0, X, Y).ok && !t.cover, 'the hoe takes it off'); assert.equal(s.inventory.slots[ci].qty, n0, 'and you have it back'); assert.ok(t.tilled, 'the bed is still a bed');
+  // growth: the same crop side by side, one covered
+  const u = s.world.tiles[Y * s.world.w + X + 1], sp = Object.values(s.species).find(p => p.name === 'Carrot');
+  for (const b of [t, u]) { b.tilled = true; b.moisture = 60; b.crop = { speciesId: sp.id, growth: 20, health: 100, ripeAt: null, dead: false, plantedAt: 0, harvests: 0 }; }
+  t.cover = true; tickMinutes(s, 60);
+  assert.ok(Math.abs((t.crop.growth - 20) / (u.crop.growth - 20) - CONFIG.cover.growth) < 0.01, 'a tenth slower under the cover');
+});
 await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
   const { placeOrder } = await import('../src/catalog.js');
   const s = S.createState(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);

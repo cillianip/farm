@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 113,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 114,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -108,6 +108,9 @@ export const CONFIG = {
   // Weather (Build 113): each morning tomorrow gets odds from its season, swung by the dice (`swing`, at most maxOdds);
   // that night the weather rolls with exactly those odds. Damage bruises and slows more than it kills: a healthy crop
   // takes one hit; only a weak one dies. Covered beds (Build 114) are spared. hardiness softens frost; frost-hardy is immune.
+  // Bed covers (Build 114): a fleece pegged over a bed. It spares the crop frost, hail and storm wind, lets rain and
+  // sprinklers through, and costs `growth` of its speed while it is on: leave it on in fine weather and you pay for it.
+  cover: { packSize: 6, price: 6, growth: 0.9 },
   weatherEvents: { swing: [0.3, 2.2], maxOdds: 0.9,
     chances: [{ storm: 0.08 }, { heat: 0.18 }, { storm: 0.12 }, { frost: 0.3, hail: 0.1 }],   // spring, summer, autumn, winter (rain/snow is seasons.rain)
     frost: { health: 22, growth: 8, seedling: 1.6 }, hail: { share: 0.33, health: 30 }, storm: { share: 0.2, health: 18 }, heat: { thirst: 1.6, humidity: [12, 28] } },

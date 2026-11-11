@@ -54,6 +54,7 @@ export function itemName(it, species) {
   if (it.kind === 'generator') return CONFIG.power.generator.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'line') return 'Power line';
   if (it.kind === 'fuel') return 'Fuel';
+  if (it.kind === 'cover') return 'Bed cover';
   if (it.kind === 'belt') return 'Belt';
   if (it.kind === 'picker') return CONFIG.power.picker.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'planter') return CONFIG.power.planter.tiers[Math.min(2, it.level || 0)].name;

@@ -284,7 +284,7 @@ export function tick(state, dtMinutes, opts = {}) {
     if (mf > 0 && c.growth < 100 && c.growth > 0) t.moisture = Math.max(0, moistureOf(t) - CONFIG.soil.uptakePerHour * g.thirst * thirstK * (0.3 + 0.7 * c.growth / 100) * dtH);   // the plant drinks, more in summer and most in a heatwave
     if (mf > 0 && c.growth < 100) {
       const hrNow = hourOf(state), night = hrNow >= 20 || hrNow < CONFIG.time.wakeHour;
-      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * CONFIG.seasons.growth[season];
+      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * CONFIG.seasons.growth[season] * (t.cover ? CONFIG.cover.growth : 1);
       c.growth = Math.min(100, c.growth + (dtH / g.growHours) * 100 * speed);
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
     }
@@ -573,6 +573,18 @@ export function useItem(state, slotIndex, x, y) {
   if (!inReach(state, x, y)) return fail('Too far');
   if (!item) return harvestOrInspect(state, t, x, y);
   const E = CONFIG.energy;
+  if (item.kind === 'tool' && item.tool === 'hoe' && t.cover) {   // Build 114: the hoe takes a cover off first, and you keep it
+    if (!hasRoom(state.inventory, { kind: 'cover', qty: 1 })) return fail('No pocket free for the cover');
+    addItem(state.inventory, { kind: 'cover', qty: 1 }); t.cover = false; return { ok: true, msg: '', float: 'Cover off' };
+  }
+  if (item.kind === 'cover') {
+    if (!t.tilled) return fail('A cover goes over a bed');
+    if (t.cover) return fail('Already covered');
+    if (t.obj) return fail('Something stands there');
+    removeFromSlot(state.inventory, slotIndex, 1); t.cover = true;
+    return { ok: true, msg: '', float: 'Covered' };
+  }
+  if (t.cover && ['sprinkler', 'pump', 'generator', 'belt', 'splitter', 'filter', 'chest', 'dcrate'].includes(item.kind)) return fail('Take the cover off first: the hoe lifts it');
   if (item.kind === 'tool' && item.tool === 'hoe') {
     if (t.crop) {
       if (!t.crop.dead && t.crop.growth >= 100) return harvest(state, t, x, y);
@@ -1510,7 +1522,8 @@ export function makeModelFarm() {
   state.inventory.basket = 2;                                                               // the big basket
   state.barrow = makeBarrow(31, 28); addItem(state.barrow.slots, { kind: 'crop', species: carrot.id, qty: 40 });   // by the chests, where you start
   // the three sizes of field chest by the beds, stocked and labelled
-  const stock = [[{ kind: 'seed', species: carrot.id, qty: 40 }, { kind: 'fuel', qty: 12 }], [{ kind: 'crop', species: carrot.id, qty: 99 }, { kind: 'crop', species: carrot.id, qty: 60 }], [{ kind: 'belt', qty: 30 }, { kind: 'line', qty: 30 }, { kind: 'pipe', qty: 20 }]];
+  for (let x = 27; x <= 31; x++) tile(x, 27).cover = true;   // Build 114: the bottom row of the block under covers
+  const stock = [[{ kind: 'seed', species: carrot.id, qty: 40 }, { kind: 'fuel', qty: 12 }, { kind: 'cover', qty: 12 }], [{ kind: 'crop', species: carrot.id, qty: 99 }, { kind: 'crop', species: carrot.id, qty: 60 }], [{ kind: 'belt', qty: 30 }, { kind: 'line', qty: 30 }, { kind: 'pipe', qty: 20 }]];
   [26, 27, 28].forEach((x, lv) => { const o = { kind: "chest", level: lv, slots: new Array(chestSlots(lv)).fill(null) }; for (const it of stock[lv]) addItem(o, it); tile(x, 28).obj = o; });
   setChestLabel(tile(26, 28).obj, { text: 'SEEDS', item: { kind: 'seed', species: carrot.id } }); setChestLabel(tile(27, 28).obj, { text: 'CARROTS' }); setChestLabel(tile(28, 28).obj, { text: 'PARTS', item: { kind: 'belt' } });
   state.lineRev = 1; state.beltRev = 1; state.pipeRev = 1;

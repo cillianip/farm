@@ -1010,6 +1010,28 @@ export function handsIcon() {
   });
 }
 // A can of fuel: a red jerry can with a handle and a cap.
+// A bed cover (Build 114): a pale fleece pegged at the corners, drawn see-through so the crop shows under it: a lit
+// top, a shaded front edge where it drapes, a few creases, the pegs solid.
+export function coverSprite(variant = 0) {
+  return sprite(`cover2:${variant}`, 16, 16, P => {
+    // a soft white fleece: more solid in the middle where it lifts over the plant, thinner at the edges, soft ripples
+    // across it, a scalloped hem at the front where it drapes to the soil, pegged at the corners
+    for (let y = 2; y < 14; y++) for (let x = 1; x < 15; x++) {
+      const mid = 1 - Math.abs(x - 7.5) / 7.5, a = 0.5 + 0.25 * mid - (y > 11 ? 0.08 : 0);
+      const ripple = (y + (variant + (x >> 2)) % 2) % 3 === 0;
+      P.px(x, y, ripple ? `rgba(255,255,255,${(a + 0.18).toFixed(2)})` : y >= 12 ? `rgba(214,224,236,${a.toFixed(2)})` : `rgba(246,249,252,${a.toFixed(2)})`);
+    }
+    for (let x = 1; x < 15; x++) if ((x + variant) % 3 === 0) P.px(x, 14, 'rgba(214,224,236,0.55)');   // the hem's scallops
+    for (const [x, y] of [[1, 2], [14, 2], [1, 13], [14, 13]]) { P.px(x, y, '#5a3a1e'); P.px(x, y + 1, '#3b2314'); }   // the pegs
+  });
+}
+export function coverIcon() {
+  return sprite('coverIcon', 16, 16, P => {
+    P.rect(2, 5, 12, 7, '#e9eef4'); P.rect(2, 5, 12, 1, '#ffffff'); P.rect(2, 11, 12, 1, '#b8c4d2');   // a folded fleece
+    P.rect(2, 8, 12, 1, '#cdd6e1'); P.px(13, 6, '#cdd6e1'); P.px(13, 9, '#cdd6e1');
+    P.rect(11, 2, 1, 6, '#8c5a2b'); P.px(11, 2, '#b07a3e'); P.rect(10, 7, 3, 1, '#5a3a1e');                        // and a peg through it
+  }, 'rgba(40,25,15,0.9)');
+}
 export function fuelIcon() {
   return sprite('fuel', 16, 16, P => { P.rect(4, 5, 9, 9, '#8f3730'); P.rect(5, 6, 7, 7, '#b84a3c'); P.rect(5, 6, 7, 1, '#d9736a'); P.rect(6, 3, 5, 2, '#5c6273'); P.rect(7, 2, 3, 1, '#5c6273'); P.rect(11, 3, 2, 2, '#c2c8d6'); P.rect(6, 9, 5, 2, '#f6c453'); P.rect(4, 14, 9, 1, 'rgba(30,20,10,0.25)'); });
 }
