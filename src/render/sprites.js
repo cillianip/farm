@@ -24,15 +24,29 @@ function addOutline(ctx, w, h, color) {
 }
 
 // ---------- ground ----------
-export function grassTile(variant) {
-  return sprite(`grass${variant}`, 16, 16, P => {
-    P.rect(0, 0, 16, 16, PAL.grass);
+// Grass by season (Build 112): 0 spring, fresher with more flowers; 1 summer, as it always was; 2 autumn, olive with
+// fallen leaves; 3 winter, snow lying with a few blades through it and a blue shade.
+const GRASS = [
+  { base: '#7cbb58', g2: '#8ac764', g3: '#70ad50', dark: '#5a9a40' },
+  { base: PAL.grass, g2: PAL.grass2, g3: PAL.grass3, dark: PAL.grassDark },
+  { base: '#97a556', g2: '#a6ad5e', g3: '#8a984c', dark: '#6f7d3a' },
+  { base: '#e6edf2', g2: '#f6f9fb', g3: '#d3dde7', dark: '#b7c5d3' },
+];
+export function grassTile(variant, season = 1) {
+  return sprite(`grass${variant}s${season}`, 16, 16, P => {
+    const G = GRASS[season] || GRASS[1];
+    P.rect(0, 0, 16, 16, G.base);
     const r = makeRng(100 + variant);
-    for (let i = 0; i < 14; i++) P.px(r.int(0, 15), r.int(0, 15), r.chance(0.5) ? PAL.grass2 : PAL.grass3);
+    for (let i = 0; i < 14; i++) P.px(r.int(0, 15), r.int(0, 15), r.chance(0.5) ? G.g2 : G.g3);
     const tufts = variant < 5 ? 2 : 1;
-    for (let i = 0; i < tufts; i++) { const x = r.int(1, 13), y = r.int(2, 14); P.px(x, y, PAL.grassDark); P.px(x + 1, y, PAL.grassDark); P.px(x, y - 1, PAL.grass2); P.px(x + 2, y - 1, PAL.grass2); }
-    if (variant === 6) { const x = r.int(2, 13), y = r.int(2, 13); P.px(x, y, '#f7f1c9'); P.px(x, y + 1, PAL.grassDark); }
-    if (variant === 7) { const x = r.int(2, 13), y = r.int(2, 13); P.px(x, y, '#f6c453'); P.px(x, y + 1, PAL.grassDark); }
+    for (let i = 0; i < tufts; i++) { const x = r.int(1, 13), y = r.int(2, 14);
+      if (season === 3) { P.px(x, y, '#8fa37a'); P.px(x + 1, y - 1, '#7d9468'); P.px(x, y + 1, G.dark); }   // a blade or two through the snow
+      else { P.px(x, y, G.dark); P.px(x + 1, y, G.dark); P.px(x, y - 1, G.g2); P.px(x + 2, y - 1, G.g2); } }
+    if (season !== 3 && variant === 6) { const x = r.int(2, 13), y = r.int(2, 13); P.px(x, y, '#f7f1c9'); P.px(x, y + 1, G.dark); }
+    if (season !== 3 && variant === 7) { const x = r.int(2, 13), y = r.int(2, 13); P.px(x, y, '#f6c453'); P.px(x, y + 1, G.dark); }
+    if (season === 0 && variant % 3 === 0) { const x = r.int(2, 13), y = r.int(2, 13); P.px(x, y, r.chance(0.5) ? '#f2a7c3' : '#ffffff'); P.px(x, y + 1, G.dark); }   // spring flowers
+    if (season === 2) for (let i = 0; i < 2 + (variant % 2); i++) { const x = r.int(1, 14), y = r.int(1, 14); P.px(x, y, ['#d9822b', '#b8452e', '#e6b13a'][r.int(0, 2)]); if (r.chance(0.5)) P.px(x + 1, y, '#a85a1f'); }   // fallen leaves
+    if (season === 3) for (let i = 0; i < 3; i++) P.px(r.int(0, 15), r.int(0, 15), '#ffffff');   // glints
   });
 }
 // level: 0 dry, 1 moist, 2 wet, 3 soggy (puddles)
@@ -346,10 +360,18 @@ export function heldOverlay(tool, dir) {
 }
 
 // ---------- trees (16×32, base at the bottom) ----------
-export function treeSprite(variant) {
-  return sprite(`tree${variant}`, 20, 32, P => {
-    const r = makeRng(500 + variant);
-    const leaf = ['#4a9a42', '#52a346', '#45964c'][variant], leafDark = ['#357a32', '#3b7f35', '#327a3b'][variant], leafLight = ['#78c266', '#80c86a', '#72be72'][variant], deep = '#255a26';
+// Trees by season (Build 112): spring brighter, one in three in blossom; summer as ever; autumn orange, red or gold by
+// variant; winter a dark canopy with snow lying on its top.
+const TREE_LEAVES = [
+  [['#5cb04a', '#3f8a37', '#8fd474'], ['#62b64c', '#43903a', '#98da7a'], ['#56aa52', '#3b8640', '#88d07a'], '#2c6a2c'],
+  [['#4a9a42', '#357a32', '#78c266'], ['#52a346', '#3b7f35', '#80c86a'], ['#45964c', '#327a3b', '#72be72'], '#255a26'],
+  [['#d9822b', '#a85a1f', '#f0a64a'], ['#c0492e', '#8f3322', '#e06f4f'], ['#d9b23a', '#a8842a', '#f0cf5a'], '#5a3a1e'],
+  [['#4f7a5a', '#3c6248', '#6e9a78'], ['#52785a', '#3e6049', '#719a7a'], ['#4a755a', '#395e47', '#6a9476'], '#2c4a36'],
+];
+export function treeSprite(variant, season = 1) {
+  return sprite(`tree${variant}s${season}`, 20, 32, P => {
+    const r = makeRng(500 + variant), T0 = TREE_LEAVES[season] || TREE_LEAVES[1];
+    const [leaf, leafDark, leafLight] = T0[variant], deep = T0[3];
     // trunk and roots
     P.rect(8, 21, 4, 11, PAL.wood); P.rect(10, 21, 2, 11, PAL.woodDark); P.rect(6, 29, 2, 3, PAL.wood); P.rect(12, 30, 2, 2, PAL.woodDark); P.px(9, 24, PAL.woodLight);
     // canopy: soft layered blobs, shade below, light above, no hard outline
@@ -361,6 +383,13 @@ export function treeSprite(variant) {
     P.disc(8 + dx, 9 + dy, 4, leafLight); P.disc(11 + dx, 6 + dy, 2, leafLight);
     for (let i = 0; i < 10; i++) { const a = r() * Math.PI * 2, d = 3 + r() * 4; P.px(10 + Math.cos(a) * d, 13 + dy + Math.sin(a) * d * 0.8, r() < 0.5 ? leafDark : leaf); }
     for (let i = 0; i < 5; i++) P.px(r.int(5, 14), r.int(16, 20) + dy, deep);
+    if (season === 0 && variant === 1) for (let i = 0; i < 9; i++) P.px(r.int(4, 16), r.int(3, 17) + dy, r.chance(0.6) ? '#f7c6d9' : '#ffffff');   // blossom
+    if (season === 3 && P.ctx.getImageData) {   // snow lying along the top of the crown, two pixels deep, a third where it drifts
+      const d = P.ctx.getImageData(0, 0, 20, 22).data, solid = (x, y) => d[(y * 20 + x) * 4 + 3] > 0;
+      for (let x = 2; x < 19; x++) { let top = -1; for (let y = 0; y < 22 && top < 0; y++) if (solid(x, y)) top = y; if (top < 0) continue;
+        P.px(x, top, '#ffffff'); P.px(x, top + 1, '#eef3f7'); if ((x * 5 + variant) % 4 === 0) P.px(x, top + 2, '#dde6ee'); }
+      for (let i = 0; i < 4; i++) { const x = r.int(4, 15), y = r.int(9, 16); if (solid(x, y) && solid(x + 1, y)) { P.px(x, y, '#eef3f7'); P.px(x + 1, y, '#dde6ee'); } }   // a few clumps caught lower down
+    }
   });
 }
 // ---------- the house (96×120: 6 tiles wide; a 6×3 footprint with the roof rising above it) ----------
