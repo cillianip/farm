@@ -170,3 +170,4 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: #f6c453; }
 .up { color: #3f7a1f; } .down { color: #a0462f; }
 /* a narrow window (half a screen, with a video on the other half): toasts drop below the HUD panels */
 @media (max-width: 1000px) { #toasts { top: 168px; } .toast { max-width: 60vw; } }
+.pc-row.odds span:last-child { white-space: nowrap; }

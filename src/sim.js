@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { createWorld, tileAt, isOwnedFarmland, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot } from './world.js';
 import { makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
-import { starterSpecies, makeSpecies, cross, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
+import { starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
@@ -1678,21 +1678,46 @@ export function setBreederParent(state, which, slotIndex) {
   removeFromSlot(state.inventory, slotIndex, 1);
   return { ok: true };
 }
+// Build 115: a compost bag on the bench's third slot. Only its Mutation counts there (its other stats are for beds):
+// the cross's mutation chances are multiplied by 1 + Mutation × mutationBonusPerPoint. Used up when the cross starts.
+export const bagBonus = bag => 1 + (bag?.fert?.stats?.mutation || 0) * CONFIG.fertiliser.mutationBonusPerPoint;
+export const benchBonus = state => bagBonus(state.breeder.bag);
+export function setBreederBag(state, slotIndex) {
+  const it = state.inventory.slots[slotIndex];
+  if (!it || it.kind !== 'fert') return fail('Needs a compost bag');
+  if (!(it.fert?.stats?.mutation > 0)) return fail('This bag has no Mutation in it: on the bench only Mutation counts');
+  if (state.breeder.running && !benchHasRoom(state)) return fail('Breeder is busy');
+  if (state.breeder.bag) addItem(state.inventory, state.breeder.bag);
+  state.breeder.bag = { ...it, qty: 1 }; removeFromSlot(state.inventory, slotIndex, 1);
+  return { ok: true };
+}
+export function clearBreederBag(state) { const b = state.breeder.bag; if (b) { addItem(state.inventory, b); state.breeder.bag = null; } }
+// The odds of a pair, worked out from the rules (exact, not sampled): the chance of each kind of mutation, and of each
+// rare trait in the child, at a given bonus. For the bench to show before and after a bag.
+export function breedOdds(A, B, bonus = 1) {
+  const G = CONFIG.genetics, m = Math.min(0.6, G.mutationChance * bonus), cf = A.genome.family !== B.genome.family;
+  const traits = {};
+  for (const t of RARE_TRAITS) {
+    const n = (A.genome.traits?.[t] ? 1 : 0) + (B.genome.traits?.[t] ? 1 : 0);
+    traits[t] = { p: n === 2 ? G.rareInheritBoth : n === 1 ? G.rareInheritOne : cf ? G.rareGainChance * G.rareGainCrossFamilyBonus * bonus : 0, inherited: n > 0 };
+  }
+  return { shape: m, colour: 1 - (1 - m) ** 2, pattern: m, skin: m, any: 1 - (1 - m) ** (GENES.length - 1), traits, crossFamily: cf };
+}
 export function clearBreederParent(state, which) { const cur = state.breeder[which]; if (cur) { addItem(state.inventory, cur); state.breeder[which] = null; } }
 // the same pair rolls the same dice whichever way round they sit on the bench
 const breedSeed = (state, A, B) => hashString(`${[A.id, B.id].sort().join("|")}|${state.seed}|${state.stats.breeds}|${dayOf(state)}`);
 const breedOrder = (A, B) => A.id < B.id ? [A, B] : [B, A];   // and the genomes meet the dice in a fixed order too; only the name keeps the bench order
 // What the bench says before you commit: the instability of this pairing (the roll itself stays hidden).
-export function breedPreview(state) {
+export function breedPreview(state, bonus = 1) {
   const b = state.breeder; if (!b.a || !b.b) return null;
   const A = state.species[b.a.species], B = state.species[b.b.species];
   const seed = breedSeed(state, A, B);
-  const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed);
+  const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed, { mutationBonus: bonus });
   return { instability: res.instability, crossFamily: res.crossFamily, cost: breedCost(state, A, B), sterile: A.sterile || B.sterile };
 }
 export const benchGlasses = state => 1 + Math.min(1, state.breeder.level || 0);   // how many pairs a night
 export const benchHasRoom = state => benchGlasses(state) > 1 && !state.breeder.queue;   // a second glass free while the first is under way
-export function startBreed(state, mutationBonus = 1) {
+export function startBreed(state, mutationBonus = benchBonus(state)) {
   const b = state.breeder;
   if (b.running && !benchHasRoom(state)) return fail('Already breeding');
   if (!b.a || !b.b) return fail('Needs two parents');
@@ -1703,7 +1728,7 @@ export function startBreed(state, mutationBonus = 1) {
   const seed = breedSeed(state, A, B);
   const run = { a: A.id, b: B.id, seed, mutationBonus, startedDay: dayOf(state) };
   if (b.running) b.queue = run; else b.running = run;
-  b.a = null; b.b = null;
+  b.a = null; b.b = null; b.bag = null;   // the bag goes into this cross
   state.stats.breeds++;
   return { ok: true, msg: b.queue ? 'Under the second glass… results in the morning' : 'Breeding… results in the morning' };
 }

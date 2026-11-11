@@ -1564,6 +1564,23 @@ await test('bed covers: bought in a pack, set over a bed with a click, the hoe t
   t.cover = true; tickMinutes(s, 60);
   assert.ok(Math.abs((t.crop.growth - 20) / (u.crop.growth - 20) - CONFIG.cover.growth) < 0.01, 'a tenth slower under the cover');
 });
+await test('the Mutation bag: only a bag with Mutation goes on the bench, only its Mutation counts, it raises the mutation and rare-from-nothing odds but not inherited ones, and it goes into the cross', () => {
+  const s = S.createState(6); s.money = 500; const sp = n => Object.values(s.species).find(x => x.name === n);
+  const A = sp('Carrot'), B = sp('Tomato');
+  s.inventory.slots[2] = { kind: 'seed', species: A.id, qty: 3 }; s.inventory.slots[3] = { kind: 'seed', species: B.id, qty: 3 };
+  s.inventory.slots[4] = { kind: 'fert', fert: { stats: { quality: 0.5 } }, qty: 1 };
+  assert.ok(!S.setBreederBag(s, 4).ok, 'a bag without Mutation is refused');
+  s.inventory.slots[4] = { kind: 'fert', fert: { stats: { mutation: 0.4, quality: 0.5 } }, qty: 2 };
+  assert.ok(S.setBreederBag(s, 4).ok); assert.equal(s.inventory.slots[4].qty, 1, 'one bag goes on');
+  const k = 1 + 0.4 * CONFIG.fertiliser.mutationBonusPerPoint; assert.ok(Math.abs(S.benchBonus(s) - k) < 1e-9, 'only Mutation counts');
+  const o0 = S.breedOdds(A, B, 1), o1 = S.breedOdds(A, B, k);
+  assert.ok(Math.abs(o1.shape - o0.shape * k) < 1e-9 && o1.traits.golden.p > o0.traits.golden.p, 'mutation and rare-from-nothing odds rise');
+  const gold = G.makeSpecies({ ...A.genome, traits: { golden: true } });
+  assert.equal(S.breedOdds(gold, B, k).traits.golden.p, S.breedOdds(gold, B, 1).traits.golden.p, 'an inherited trait is not changed');
+  S.setBreederParent(s, 'a', 2); S.setBreederParent(s, 'b', 3);
+  assert.ok(S.startBreed(s).ok); assert.equal(s.breeder.bag, null, 'the bag went into the cross'); assert.ok(Math.abs(s.breeder.running.mutationBonus - k) < 1e-9, 'and its bonus with it');
+  S.clearBreederBag(s);   // nothing on the slot: nothing happens
+});
 await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
   const { placeOrder } = await import('../src/catalog.js');
   const s = S.createState(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);

@@ -350,9 +350,18 @@ export class UI {
       if (b.result) { const sp = s.species[b.result.species]; return `<div class="pc-name tier-${sp?.tier}">${esc(sp?.name || '?')}</div><div class="pc-row"><span>On the bench</span><span><b>${b.result.seeds} seeds</b></span></div><div class="pc-note">Click the glowing slot to take them.</div>`; }
       if (!b.a && !b.b) return `<div class="muted">Pick two parents below. Seeds or produce both work: one of each is used up.</div>`;
       if (!b.a || !b.b) return `<div class="muted">One more parent.</div>`;
-      const pv = S.breedPreview(s); if (!pv) return '';
-      const risk = Math.round(pv.instability * 100);
-      return `<div class="pc-name">${esc(s.species[b.a.species].name)} × ${esc(s.species[b.b.species].name)}</div><div class="pc-row"><span>Risk of failure</span><span><b>${risk}%</b></span></div>${bar(risk, risk > 50 ? '#d9453d' : '#e8a23b')}<div class="pc-row"><span>Cost</span><span>${formatMoney(pv.cost)}</span></div><div class="pc-note">${pv.crossFamily ? 'Different families: riskier, and the only way a rare trait appears from nothing.' : 'Same family: safer. Rare traits only pass down, never appear.'}</div>`;
+      const bonus = S.benchBonus(s), pv = S.breedPreview(s), pvBag = b.bag ? S.breedPreview(s, bonus) : null; if (!pv) return '';
+      const risk = Math.round(pv.instability * 100), riskBag = pvBag ? Math.round(pvBag.instability * 100) : null;
+      // Build 115: the odds of this pair; with a Mutation bag in, before → after on the lines it changes
+      const A = s.species[b.a.species], B = s.species[b.b.species], o0 = S.breedOdds(A, B, 1), o1 = b.bag ? S.breedOdds(A, B, bonus) : null;
+      const pc = p => { const v = p * 100; return v <= 0 ? '0%' : v < 10 && Math.abs(v - Math.round(v)) > 0.05 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`; };
+      const TRAIT_NAME = { golden: 'Golden', glowing: 'Glowing', multiHarvest: 'Bounty', frostHardy: 'Frost-hardy' };
+      const line = (label, p0, p1) => `<div class="pc-row odds"><span>${label}</span><span>${p1 != null && pc(p1) !== pc(p0) ? `${pc(p0)} → <b class="up">${pc(p1)}</b>` : `<b>${pc(p0)}</b>`}</span></div>`;
+      let odds = `<div class="pc-sec">Odds${b.bag ? ' · with the bag' : ''}</div>` + line('New shape', o0.shape, o1?.shape) + line('New colour', o0.colour, o1?.colour) + line('New pattern', o0.pattern, o1?.pattern) + line('New skin', o0.skin, o1?.skin);
+      for (const [t, v] of Object.entries(o0.traits)) if (v.p > 0) odds += line(`${TRAIT_NAME[t] || t}${v.inherited ? ' ↓' : ''}`, v.p, o1?.traits[t].p);
+      if (Object.values(o0.traits).some(v => v.inherited)) odds += `<div class="pc-note">↓ passed down from a parent: a bag does not change those.</div>`;
+      if (riskBag != null && riskBag !== risk) odds += `<div class="pc-note">More mutations make the cross less steady: risk ${risk}% → ${riskBag}%.</div>`;
+      return `<div class="pc-name">${esc(s.species[b.a.species].name)} × ${esc(s.species[b.b.species].name)}</div><div class="pc-row"><span>Risk of failure</span><span><b>${risk}%</b></span></div>${bar(risk, risk > 50 ? '#d9453d' : '#e8a23b')}<div class="pc-row"><span>Cost</span><span>${formatMoney(pv.cost)}</span></div><div class="pc-note">${pv.crossFamily ? 'Different families: riskier, and the only way a rare trait appears from nothing.' : 'Same family: safer. Rare traits only pass down, never appear.'}</div>` + odds;
     };
     this.show('Breeding bench', body => {
       const info = el('button', 'info-btn', 'i'); body.appendChild(info);
@@ -368,6 +377,11 @@ export class UI {
         if (it) sl.onclick = () => { S.clearBreederParent(s, which); this.refresh(); };
         slots.appendChild(sl);
       }
+      if (!busy) {   // Build 115: the third slot, a compost bag whose Mutation raises this cross's mutation chances
+        const bag = b.bag, sl = this.pslot(bag, s.species, { hint: 'mutation bag' });
+        if (bag) { sl.onclick = () => { S.clearBreederBag(s); this.refresh(); }; sl.onmouseenter = () => setDetails(details, `<div class="pc-name">Mutation bag</div><div class="pc-row"><span>Mutation</span><span><b>+${Math.round(bag.fert.stats.mutation * 100)}%</b></span></div><div class="pc-row"><span>Mutation chances</span><span><b>×${S.bagBonus(bag).toFixed(2)}</b></span></div><div class="pc-note">On the bench only its Mutation counts; its other stats are for beds. It goes into the cross. Click to take it back.</div>`); sl.onmouseleave = () => setDetails(details, verdict()); }
+        slots.appendChild(sl);
+      }
       left.appendChild(slots);
       for (const res of [b.result, b.result2]) if (res) {   // the morning's seeds, waiting to be taken
         const sp = s.species[res.species], rs = this.pslot({ kind: 'seed', species: res.species, qty: res.seeds }, s.species, { cls: 'ready' });
@@ -381,9 +395,15 @@ export class UI {
       const book = el('button', null, 'Seed book'); book.style.margin = '6px 0 0 6px'; book.onclick = () => this.openLineage(); left.appendChild(book);
       details = el('div', 'details'); setDetails(details, verdict());
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
-      body.appendChild(el('div', 'pc-sec', 'Your seeds and produce · click to set as a parent'));
+      body.appendChild(el('div', 'pc-sec', 'Your seeds and produce · click to set as a parent · a compost bag with Mutation goes in the third slot'));
       const grid = el('div', 'pslots'); let any = false;
       s.inventory.slots.forEach((it, i) => {
+        if (it?.kind === 'fert') {   // compost bags: one with Mutation goes in the bench's third slot
+          any = true; const mut = it.fert?.stats?.mutation || 0, sl = this.pslot(it, s.species, { cls: busy || !mut ? 'locked' : '' });
+          sl.title = mut ? `Mutation +${Math.round(mut * 100)}%: mutation chances ×${S.bagBonus(it).toFixed(2)} on the bench` : 'No Mutation in this bag: on the bench only Mutation counts';
+          sl.onclick = () => { if (busy) return; const r = S.setBreederBag(s, i); if (r.msg) this.toast(r.msg); this.refresh(); };
+          grid.appendChild(sl); return;
+        }
         if (!it || (it.kind !== 'seed' && it.kind !== 'crop')) return; any = true;
         const sp = s.species[it.species], sl = this.pslot(it, s.species, { cls: busy || sp.sterile ? 'locked' : '' });
         sl.onmouseenter = () => { setDetails(details, spDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, verdict()); };
