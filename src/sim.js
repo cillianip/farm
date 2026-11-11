@@ -69,6 +69,10 @@ export function fieldValue(state) {
 // Plants grow at nightGrowth speed from 20:00 to wakeHour, so a day is worth fewer than 24 growing hours.
 export const effectiveHoursPerDay = () => 24 - (24 - 20 + CONFIG.time.wakeHour) * (1 - CONFIG.crop.nightGrowth);
 export const humidityOf = state => state.humidity ?? 45;
+// The season (Build 111): which of the four, and the day within it, counted from day 1 (the first day of spring)
+export const seasonIndex = state => Math.floor((dayOf(state) - 1) / CONFIG.seasons.length) % CONFIG.seasons.names.length;
+export const seasonName = state => CONFIG.seasons.names[seasonIndex(state)];
+export const seasonDay = state => (dayOf(state) - 1) % CONFIG.seasons.length + 1;
 export const evaporationFactor = state => Math.max(0.1, CONFIG.weather.evapBase - humidityOf(state) / 100 * CONFIG.weather.evapSpan);
 export const humidityWord = h => h >= 85 ? 'rainy' : h >= 65 ? 'humid' : h >= 40 ? 'mild' : 'dry';
 export const hoeLevel = state => state.hoe?.level || 0;
@@ -234,6 +238,7 @@ export function tick(state, dtMinutes, opts = {}) {
   state.thirst = Math.max(0, (state.thirst ?? 100) - dtH * drain * 100 / N.thirstHours);
   if (state.hunger <= 0 || state.thirst <= 0) state.energy = Math.max(0, state.energy - N.starvingEnergyPerHour * dtH);
   if (state.market?.at) M.marketTick(state, dtMinutes);
+  const season = seasonIndex(state);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
     const t = w.tiles[y * w.w + x];
     const c = t.crop; if (!c || c.dead) continue;
@@ -241,10 +246,10 @@ export function tick(state, dtMinutes, opts = {}) {
     const g = sp.genome, f = t.fert?.stats || {};
     const m = feltMoisture(t, g);
     const mf = moistureGrowthFactor(m);
-    if (mf > 0 && c.growth < 100 && c.growth > 0) t.moisture = Math.max(0, moistureOf(t) - CONFIG.soil.uptakePerHour * g.thirst * (0.3 + 0.7 * c.growth / 100) * dtH);   // the plant drinks
+    if (mf > 0 && c.growth < 100 && c.growth > 0) t.moisture = Math.max(0, moistureOf(t) - CONFIG.soil.uptakePerHour * g.thirst * CONFIG.seasons.thirst[season] * (0.3 + 0.7 * c.growth / 100) * dtH);   // the plant drinks, more in summer
     if (mf > 0 && c.growth < 100) {
       const hrNow = hourOf(state), night = hrNow >= 20 || hrNow < CONFIG.time.wakeHour;
-      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId);
+      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * CONFIG.seasons.growth[season];
       c.growth = Math.min(100, c.growth + (dtH / g.growHours) * 100 * speed);
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
     }
@@ -1506,7 +1511,8 @@ export function sleep(state, opts = {}) {
     : fed < 0.5 ? `You slept ${need} and woke with ${pct}% energy. Eat and drink before bed.` : `You slept well. ${pct}% energy.`;
   if (opts.forced || fed < 0.5) report.lines.push(report.night);
   const w = state.world;
-  report.rain = r.chance(CONFIG.economy.rainChance);
+  report.rain = r.chance(CONFIG.seasons.rain[seasonIndex(state)]);   // the new day's season: wet springs, dry summers
+  if (seasonDay(state) === 1) { report.season = seasonName(state); report.lines.push(`${report.season} has come.${report.season === 'Winter' ? ' Crops grow slower in the cold.' : report.season === 'Summer' ? ' Crops drink more in the heat.' : report.season === 'Spring' ? ' Crops grow a little faster, and it rains more.' : ''}`); }
   state.rainToday = report.rain;
   { const [lo, hi] = report.rain ? CONFIG.weather.humidityRain : CONFIG.weather.humidityRange; state.humidity = Math.round(r.range(lo, hi)); report.humidity = state.humidity; }
   for (const t of w.tiles) if (t.tilled) t.moisture = report.rain ? Math.max(t.moisture || 0, CONFIG.soil.rainMoisture) : Math.max(0, (t.moisture || 0) - CONFIG.soil.nightDry);
@@ -1524,10 +1530,15 @@ export function sleep(state, opts = {}) {
     for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pipeFed(state, x, y)) burn(t.obj, pumpTier(t.obj).fuelPerDay);
     for (const { t } of generatorTiles(state)) if (!t.obj.off) burn(t.obj, generatorTier(t.obj).fuelPerDay);
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
-  if (state.loan) {   // the bank adds the night's interest to what you owe; it takes nothing
-    const Lo = state.loan, add = Math.round(Lo.owed * CONFIG.loan.nightly * 100) / 100;
-    Lo.owed = Math.round((Lo.owed + add) * 100) / 100; D.loanInterest = add;
-    report.loan = { interest: add, owed: Lo.owed };
+  if (state.loan) {   // the bank: interest each night until the grace runs out; after that it takes its share of the night's sales instead
+    const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;
+    if (!late) { const add = Math.round(Lo.owed * LC.nightly * 100) / 100; Lo.owed = Math.round((Lo.owed + add) * 100) / 100; D.loanInterest = add; report.loan = { interest: add, owed: Lo.owed }; }
+    else {
+      const take = Math.min(Lo.owed, Math.round((report.sale?.total || 0) * LC.share * 100) / 100, state.money);
+      if (take > 0) { state.money = Math.round((state.money - take) * 100) / 100; Lo.owed = Math.round((Lo.owed - take) * 100) / 100; D.loanTaken = take; }
+      report.loan = { taken: take, owed: Lo.owed };
+      if (Lo.owed <= 0) { state.loan = null; report.loan.paid = true; }
+    }
   }
   report.yesterday = D; report.dayBefore = L.yesterday; report.picked = D.picked || 0;
   L.history.push(D); if (L.history.length > 7) L.history.shift();
@@ -1542,7 +1553,9 @@ export function sleep(state, opts = {}) {
   if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned.`);
   if (report.fuel?.dry) report.lines.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
   if (report.picked) report.lines.push(`The pickers took ${report.picked} crops.`);
-  if (report.loan) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the delivery sign.`);
+  if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the delivery sign.`);
+  else if (report.loan?.paid) report.lines.push(`The bank took ${formatMoney(report.loan.taken)} of the night's sales: the loan is paid off.`);
+  else if (report.loan) report.lines.push(report.loan.taken ? `The loan is overdue: the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales. ${formatMoney(report.loan.owed)} still owed, no more interest.` : `The loan is overdue: the bank takes a quarter of each night's sales until it is paid. ${formatMoney(report.loan.owed)} owed.`);
   // breeder
   if (state.breeder.running) { report.breeder = resolveBreed(state); if (state.breeder.queue) { state.breeder.running = state.breeder.queue; state.breeder.queue = null; report.breeder2 = resolveBreed(state); } }
   if (composting && cp.ready) report.compost = `${cp.ready.name} ×${cp.readyCount || 1}`;

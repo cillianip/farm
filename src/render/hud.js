@@ -117,7 +117,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   const ampm = hh >= 12 ? 'PM' : 'AM', h12 = ((hh + 11) % 12) + 1;
   const dw = 80 * U, dx = vw - pad - dw, hum = S.humidityOf(state);
   panel(ctx, dx, pad, dw, 46 * U);
-  text(ctx, `Day ${S.dayOf(state)}`, dx + 6 * U, pad + 6 * U, 12, COL.text);
+  text(ctx, `${S.seasonName(state)} ${S.seasonDay(state)}`, dx + 6 * U, pad + 6 * U, 12, COL.text);   // Build 111: the season and its day
   text(ctx, `${h12}:${String(mm).padStart(2, '0')} ${ampm}`, dx + 6 * U, pad + 16 * U, 12, COL.text);
   const wi = state.rainToday ? ICONS.rain : (h >= 20 || h < 6) ? ICONS.moon : ICONS.sun;
   icon(ctx, wi.rows, dx + dw - 14 * U, pad + 7 * U, wi.pal);

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 110,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 111,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -100,7 +100,12 @@ export const CONFIG = {
   // `nightly` of what you owe as interest. Nothing is taken from you: you pay back what you like, when you like, in
   // the catalogue (`payments`, or everything). The rate is the same at every size; bigger loans open once you have
   // sold `gates` worth of crops in all.
-  loan: { sizes: [250, 600, 1500], gates: [0, 500, 2000], nightly: 0.02, payments: [25, 100] },
+  loan: { sizes: [250, 600, 1500], gates: [0, 500, 2000], nightly: 0.02, payments: [25, 100], graceDays: 14, share: 0.25 },
+  // Build 111: a loan left unpaid past graceDays stops growing: from then the bank takes `share` of each night's sales
+  // until it is paid, and adds no more interest. It never takes more than that share, and never your things.
+  // Seasons (Build 111): four of `length` days, spring first. Mild on purpose: winter slows crops, it never stops a farm.
+  // growth multiplies how fast crops grow, thirst how fast they drink, rain the chance of a rainy day.
+  seasons: { length: 7, names: ['Spring', 'Summer', 'Autumn', 'Winter'], growth: [1.1, 1, 1, 0.8], thirst: [1, 1.25, 1, 0.85], rain: [0.32, 0.12, 0.24, 0.16] },
   // Humidity 0–100 is rolled each morning (rain days are near 100). Evaporation × (evapBase − humidity/100 × evapSpan):
   // dry air (20%) dries beds at full speed, a rainy day (95%) at about a third.
   weather: { humidityRain: [85, 98], humidityRange: [20, 70], evapBase: 1.2, evapSpan: 0.9, drainPerTurn: 35 },

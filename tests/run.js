@@ -100,7 +100,7 @@ await test('hoe → plant → water → grows only while wet → harvest gives p
   assert.ok(t.crop);
   tickMinutes(s, 60); assert.equal(t.crop.growth, 0, 'dry soil does not grow');
   assert.ok(S.useItem(s, 1, X, Y).ok, 'water'); assert.ok(S.useItem(s, 1, X, Y).ok, 'water again'); assert.equal(s.can.water, 6); assert.equal(t.moisture, 70);
-  tickMinutes(s, 60 * 3); assert.ok(t.crop.growth > 45 && t.crop.growth < 55, 'half grown: ' + t.crop.growth);
+  tickMinutes(s, 60 * 3); { const g = t.crop.growth / CONFIG.seasons.growth[S.seasonIndex(s)]; assert.ok(g > 45 && g < 55, 'half grown (season aside): ' + g); }
   wet(s, t); tickMinutes(s, 60 * 3); assert.equal(t.crop.growth, 100);
   const before = s.inventory.slots.filter(Boolean).length;
   const r = S.useItem(s, 2, X, Y);           // using seeds on a ripe crop harvests it
@@ -172,7 +172,8 @@ await test('neighbouring different species grow faster', () => {
   const t = s.world.tiles[Y * s.world.w + X]; for (const x of [X - 1, X, X + 1]) wet(s, s.world.tiles[Y * s.world.w + x]);
   tickMinutes(s, 60);
   const expected = 100 / s.species[t.crop.speciesId].genome.growHours;
-  assert.ok(Math.abs(t.crop.growth - expected * 1.05) < 0.01, `${t.crop.growth} vs ${expected * 1.05}`);   // two neighbours, one distinct species
+  const sg = CONFIG.seasons.growth[S.seasonIndex(s)];   // day 1 is spring
+  assert.ok(Math.abs(t.crop.growth - expected * 1.05 * sg) < 0.01, `${t.crop.growth} vs ${expected * 1.05 * sg}`);   // two neighbours, one distinct species
 });
 
 console.log('day cycle');
@@ -1520,6 +1521,26 @@ await test('every source file parses as a module (the browser loads game.js, ui.
   const { execFileSync } = await import('node:child_process'), fs = await import('node:fs');
   const files = ['src', 'src/render'].flatMap(d => fs.readdirSync(new URL('../' + d, import.meta.url)).filter(f => f.endsWith('.js')).map(f => d + '/' + f));
   for (const f of files) { try { execFileSync(process.execPath, ['--check', new URL('../' + f, import.meta.url).pathname], { stdio: 'pipe' }); } catch (e) { assert.fail(f + ': ' + String(e.stderr).split('\n').find(l => /Error/.test(l))); } }
+});
+await test('seasons: four of seven days from spring; winter grows slower and summer drinks more, never stopping a farm; the season is in the morning report', () => {
+  const s = S.createState(2), at = d => { s.minutes = (d - 1) * 1440 + 8 * 60; };
+  at(1); assert.equal(S.seasonName(s), 'Spring'); assert.equal(S.seasonDay(s), 1);
+  at(8); assert.equal(S.seasonName(s), 'Summer'); at(22); assert.equal(S.seasonName(s), 'Winter'); assert.equal(S.seasonDay(s), 1); at(29); assert.equal(S.seasonName(s), 'Spring');
+  assert.ok(CONFIG.seasons.growth.every(g => g >= 0.75), 'no season stops growth');
+  s.minutes = 6 * 1440 + 20 * 60; const r = S.sleep(s); assert.equal(S.seasonName(s), 'Summer'); assert.ok(r.lines.some(l => l.startsWith('Summer has come')), 'the morning says so');
+});
+await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
+  const { placeOrder } = await import('../src/catalog.js');
+  const s = S.createState(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);
+  s.minutes = 20 * 60; S.sleep(s); assert.ok(s.loan.owed > 250, 'interest while it is young');
+  const owed = () => s.loan?.owed ?? 0;
+  s.minutes = (CONFIG.loan.graceDays + 1) * 1440 + 20 * 60; s.loan.day = 0; const before = owed();
+  const carrot = Object.values(s.species).find(sp => sp.name === 'Carrot');
+  s.crate.items = [{ species: carrot.id, q: 0, qty: 10 }];
+  const m0 = s.money, r = S.sleep(s), sale = r.sale?.total || 0;
+  assert.ok(sale > 0, 'something sold');
+  assert.ok(Math.abs((before - owed()) - Math.round(sale * CONFIG.loan.share * 100) / 100) < 0.02, 'a quarter of the sale went to the bank, no interest added');
+  assert.ok(Math.abs(s.money - (m0 + sale * (1 - CONFIG.loan.share))) < 0.05, 'you keep the rest');
 });
 console.log('dryer');
 await test('sugar and skin: every species has them, they cross and jitter like other genes, and they are not part of the id', () => {
