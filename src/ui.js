@@ -720,6 +720,24 @@ export class UI {
         return r;
       };
       const section = (title, arr, empty) => { body.appendChild(el('div', 'pc-sec', `${title} · ${arr.length}`)); if (!arr.length && empty) body.appendChild(el('div', 'muted', empty)); for (const sp of arr) body.appendChild(row(sp)); };
+      { // Build 116: what is still to find, six finite lists; a found one shows the first crop it was seen on
+        const NAME = { multiHarvest: 'bounty', frostHardy: 'frost-hardy', none: 'plain' }, cats = S.discoveryChecklist(s);
+        const got = cats.reduce((n, c) => n + Object.keys(c.found).length, 0), all = cats.reduce((n, c) => n + c.all.length, 0);
+        body.appendChild(el('div', 'pc-sec', `To find · ${got} / ${all}`));
+        for (const c of cats) {
+          const n = Object.keys(c.found).length, row = el('div', 'find-row');
+          row.appendChild(el('div', 'find-label', `${c.label} <b>${n} / ${c.all.length}</b>`));
+          const grid = el('div', 'find-grid');
+          for (const v of c.all) {
+            const id = c.found[v], cell = el('div', id ? 'find' : 'find no');
+            if (id) { const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; const cx2 = cv.getContext('2d'); cx2.imageSmoothingEnabled = false; cx2.drawImage(produceSprite(s.species[id]), 0, 0, 32, 32); cell.appendChild(cv); cell.title = `${NAME[v] || v}: first seen on ${s.species[id].name}`; }
+            else cell.appendChild(el('div', 'find-q', '?'));
+            cell.appendChild(el('div', 'find-name', id ? esc(NAME[v] || v) : '???'));
+            grid.appendChild(cell);
+          }
+          row.appendChild(grid); body.appendChild(row);
+        }
+      }
       section('Bred by you', bred, 'Nothing bred yet. Two parents on the bench, one child by morning.');
       section('Starters and the catalogue', base, '');
       if (wild.length) section('Brought by birds', wild, '');

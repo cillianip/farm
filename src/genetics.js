@@ -131,6 +131,8 @@ const COLOUR_WORDS = [
   [15, 'Crimson'], [40, 'Amber'], [65, 'Sunny'], [95, 'Lime'], [150, 'Emerald'], [175, 'Jade'], [200, 'Frost'],
   [245, 'Azure'], [270, 'Midnight'], [300, 'Violet'], [335, 'Rose'], [361, 'Crimson'],
 ];
+// every name colourWord can give a crop's colour (golden is a trait, not a colour)
+export const COLOUR_NAMES = ['Crimson', 'Amber', 'Sunny', 'Lime', 'Emerald', 'Jade', 'Frost', 'Azure', 'Midnight', 'Violet', 'Rose', 'Pale', 'Ash', 'Earthy'];
 export function colourWord(g) {
   if (g.traits?.golden) return 'Golden';
   if (g.sat1 < 0.25) return g.light1 > 0.6 ? 'Pale' : 'Ash';

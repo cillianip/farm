@@ -1581,6 +1581,13 @@ await test('the Mutation bag: only a bag with Mutation goes on the bench, only i
   assert.ok(S.startBreed(s).ok); assert.equal(s.breeder.bag, null, 'the bag went into the cross'); assert.ok(Math.abs(s.breeder.running.mutationBonus - k) < 1e-9, 'and its bonus with it');
   S.clearBreederBag(s);   // nothing on the slot: nothing happens
 });
+await test('seed book checklist: six finite lists (48 things), found from the species you know, each pointing at the first crop it was seen on; a new find ticks it', () => {
+  const s = S.createState(2), cats = S.discoveryChecklist(s);
+  assert.equal(cats.reduce((n, c) => n + c.all.length, 0), 48);
+  const shapes = cats.find(c => c.key === 'shape'); assert.ok(shapes.found.taper && !shapes.found.star);
+  const star = G.makeSpecies({ ...Object.values(s.species)[0].genome, archetype: 'star', traits: { glowing: true } }); s.species[star.id] = star; s.discovered.push(star.id);
+  const again = S.discoveryChecklist(s); assert.equal(again.find(c => c.key === 'shape').found.star, star.id); assert.equal(again.find(c => c.key === 'trait').found.glowing, star.id);
+});
 await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
   const { placeOrder } = await import('../src/catalog.js');
   const s = S.createState(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);

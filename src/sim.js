@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { createWorld, tileAt, isOwnedFarmland, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot } from './world.js';
 import { makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
-import { starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
+import { starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
@@ -1690,6 +1690,21 @@ export function setBreederBag(state, slotIndex) {
   if (state.breeder.bag) addItem(state.inventory, state.breeder.bag);
   state.breeder.bag = { ...it, qty: 1 }; removeFromSlot(state.inventory, slotIndex, 1);
   return { ok: true };
+}
+// The seed book's checklist (Build 116): six finite lists of what a crop can be, and the first known species showing
+// each. Species are endless; these categories are not, so they can be completed.
+export function discoveryChecklist(state) {
+  const known = Object.values(state.species).filter(sp => state.discovered.includes(sp.id) || sp.sterile);
+  const cats = [
+    { key: 'family', label: 'Families', all: FAMILIES, of: g => [g.family] },
+    { key: 'shape', label: 'Shapes', all: ARCHETYPES, of: g => [g.archetype] },
+    { key: 'skin', label: 'Skins', all: SURFACES, of: g => [shownSurface(g)] },
+    { key: 'pattern', label: 'Patterns', all: PATTERNS, of: g => [g.pattern] },
+    { key: 'colour', label: 'Colours', all: COLOUR_NAMES, of: g => [colourWord({ ...g, traits: {} })] },
+    { key: 'trait', label: 'Rare traits', all: RARE_TRAITS, of: g => RARE_TRAITS.filter(t => g.traits?.[t]) },
+  ];
+  for (const c of cats) { c.found = {}; for (const sp of known) for (const v of c.of(sp.genome)) if (c.all.includes(v) && !c.found[v]) c.found[v] = sp.id; }
+  return cats;
 }
 export function clearBreederBag(state) { const b = state.breeder.bag; if (b) { addItem(state.inventory, b); state.breeder.bag = null; } }
 // The odds of a pair, worked out from the rules (exact, not sampled): the chance of each kind of mutation, and of each
