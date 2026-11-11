@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 112,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 113,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -105,6 +105,12 @@ export const CONFIG = {
   // until it is paid, and adds no more interest. It never takes more than that share, and never your things.
   // Seasons (Build 111): four of `length` days, spring first. Mild on purpose: winter slows crops, it never stops a farm.
   // growth multiplies how fast crops grow, thirst how fast they drink, rain the chance of a rainy day.
+  // Weather (Build 113): each morning tomorrow gets odds from its season, swung by the dice (`swing`, at most maxOdds);
+  // that night the weather rolls with exactly those odds. Damage bruises and slows more than it kills: a healthy crop
+  // takes one hit; only a weak one dies. Covered beds (Build 114) are spared. hardiness softens frost; frost-hardy is immune.
+  weatherEvents: { swing: [0.3, 2.2], maxOdds: 0.9,
+    chances: [{ storm: 0.08 }, { heat: 0.18 }, { storm: 0.12 }, { frost: 0.3, hail: 0.1 }],   // spring, summer, autumn, winter (rain/snow is seasons.rain)
+    frost: { health: 22, growth: 8, seedling: 1.6 }, hail: { share: 0.33, health: 30 }, storm: { share: 0.2, health: 18 }, heat: { thirst: 1.6, humidity: [12, 28] } },
   seasons: { length: 7, names: ['Spring', 'Summer', 'Autumn', 'Winter'], growth: [1.1, 1, 1, 0.8], thirst: [1, 1.25, 1, 0.85], rain: [0.32, 0.12, 0.24, 0.16] },
   // Humidity 0–100 is rolled each morning (rain days are near 100). Evaporation × (evapBase − humidity/100 × evapSpan):
   // dry air (20%) dries beds at full speed, a rainy day (95%) at about a third.

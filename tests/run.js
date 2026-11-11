@@ -1529,6 +1529,24 @@ await test('seasons: four of seven days from spring; winter grows slower and sum
   assert.ok(CONFIG.seasons.growth.every(g => g >= 0.75), 'no season stops growth');
   s.minutes = 6 * 1440 + 20 * 60; const r = S.sleep(s); assert.equal(S.seasonName(s), 'Summer'); assert.ok(r.lines.some(l => l.startsWith('Summer has come')), 'the morning says so');
 });
+await test('weather: the night rolls the forecast\'s own odds; frost chills and sets back but spares frost-hardy crops and covered beds; hail bruises, and a bruise costs a star or a crop at harvest; a healthy crop survives a night', () => {
+  const s = S.createState(9), w = s.world, carrot = Object.values(s.species).find(sp => sp.name === 'Carrot');
+  const beds = w.tiles.filter(t => t.t === 'grass' && S.isOwnedFarmland ? true : true).filter(t => t.t === 'grass' && !t.obj).slice(0, 3);
+  const slow = G.makeSpecies({ ...carrot.genome, growHours: 60 }), hardy = G.makeSpecies({ ...carrot.genome, growHours: 60, traits: { frostHardy: true } }); s.species[slow.id] = slow; s.species[hardy.id] = hardy;
+  beds.forEach((t, i) => { t.tilled = true; t.moisture = 60; t.crop = { speciesId: i === 1 ? hardy.id : slow.id, growth: 50, health: 100, ripeAt: null, dead: false, plantedAt: 0, harvests: 0 }; });
+  beds[2].cover = true;
+  const night = odds => { s.minutes = (S.dayOf(s) - 1) * 1440 + 21 * 60; s.forecast = { day: S.dayOf(s) + 1, odds: { rain: 0, storm: 0, heat: 0, frost: 0, hail: 0, ...odds } }; return S.sleep(s); };
+  let r = night({ frost: 1 });
+  assert.ok(r.weather.frost && r.lines.some(l => l.startsWith('Frost overnight')), 'certain frost comes');
+  assert.ok(beds[0].crop.health < 100 && beds[0].crop.growth < beds[2].crop.growth && !beds[0].crop.dead, 'chilled and set back against the covered bed, alive');
+  assert.equal(beds[1].crop.health, 100, 'frost-hardy is untouched'); assert.equal(beds[2].crop.health, 100, 'the covered bed is untouched');
+  r = night({}); assert.ok(!r.weather.frost && !r.weather.hail && !r.weather.storm, 'zero odds, nothing comes');
+  assert.ok(r.lines.some(l => l.startsWith('Tomorrow')), 'the morning gives tomorrow\'s forecast');
+  for (let i = 0; i < 8 && !beds[1].crop.bruised; i++) night({ hail: 1 });
+  assert.ok(beds[1].crop.bruised >= 1, 'hail bruised a crop');
+  const c = beds[1].crop; c.growth = 100; c.ripeAt = s.minutes; c.health = 100;
+  const y = S.harvestYield(s, beds[1], 0, 0); assert.equal(y.qty, Math.max(1, s.species[c.speciesId].genome.count - c.bruised), 'a bruise costs one of the yield when there are no stars');
+});
 await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
   const { placeOrder } = await import('../src/catalog.js');
   const s = S.createState(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);

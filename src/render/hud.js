@@ -36,6 +36,11 @@ const ICONS = {
   sun: { rows: ['..y.y..', '.yyyyy.', 'yyyoyyy', '.yyyyy.', '..y.y..'], pal: { y: '#f6c453', o: '#fff1b8' } },
   moon: { rows: ['..www..', '.ww....', 'ww.....', '.ww....', '..www..'], pal: { w: '#e9eef7' } },
   rain: { rows: ['.ggggg.', 'ggggggg', '.b.b.b.', 'b.b.b.b'], pal: { g: '#9aa3b2', b: '#6fb1e8' } },
+  snow: { rows: ['..w.w..', '.w.w.w.', 'w.www.w', '.w.w.w.', '..w.w..'], pal: { w: '#e9f2fb' } },
+  storm: { rows: ['.ggggg.', 'ggddggg', '..yy...', '.yy....', '..y....'], pal: { g: '#7d8696', d: '#5c6473', y: '#f6c453' } },
+  heat: { rows: ['..o.o..', '.ooyoo.', 'ooyyyoo', '.ooyoo.', '..o.o..'], pal: { o: '#e8823a', y: '#ffd36a' } },
+  frost: { rows: ['...b...', '.b.b.b.', '..bbb..', 'bbbwbbb', '..bbb..', '.b.b.b.', '...b...'], pal: { b: '#8fc4ef', w: '#ffffff' } },
+  hail: { rows: ['.ggggg.', 'ggggggg', '.w..w..', '...w..w', 'w.w....'], pal: { g: '#9aa3b2', w: '#ffffff' } },
   humid: { rows: ['...b...', '..bbb..', '.bbbbb.', '.blbbb.', '..bbb..', 'w.w.w.w', '.w.w.w.'], pal: { b: '#3f8fd6', l: '#a9d8f7', w: '#8fb8d8' } },
 };
 
@@ -116,16 +121,22 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   const h = S.hourOf(state), hh = Math.floor(h), mm = Math.floor((state.minutes % 60) / 10) * 10;
   const ampm = hh >= 12 ? 'PM' : 'AM', h12 = ((hh + 11) % 12) + 1;
   const dw = 80 * U, dx = vw - pad - dw, hum = S.humidityOf(state);
-  panel(ctx, dx, pad, dw, 46 * U);
+  panel(ctx, dx, pad, dw, 57 * U);
   text(ctx, `${S.seasonName(state)} ${S.seasonDay(state)}`, dx + 6 * U, pad + 6 * U, 12, COL.text);   // Build 111: the season and its day
   text(ctx, `${h12}:${String(mm).padStart(2, '0')} ${ampm}`, dx + 6 * U, pad + 16 * U, 12, COL.text);
-  const wi = state.rainToday ? ICONS.rain : (h >= 20 || h < 6) ? ICONS.moon : ICONS.sun;
+  const wx = S.weatherToday(state), wi = wx?.snow ? ICONS.snow : wx?.storm ? ICONS.storm : state.rainToday ? ICONS.rain : (h >= 20 || h < 6) ? ICONS.moon : wx?.heat ? ICONS.heat : ICONS.sun;
   icon(ctx, wi.rows, dx + dw - 14 * U, pad + 7 * U, wi.pal);
   // humidity: how fast beds dry today. A labelled row under its own rule.
   ctx.fillStyle = COL.paperShade; ctx.fillRect(dx + 6 * U, pad + 26 * U, dw - 12 * U, U);
   icon(ctx, ICONS.humid.rows, dx + 6 * U, pad + 30 * U, ICONS.humid.pal);
   text(ctx, 'Humidity', dx + 15 * U, pad + 31 * U, 9, '#8a6a44');
   text(ctx, `${hum}% ${S.humidityWord(hum)}`, dx + dw - 7 * U, pad + 31 * U, 9, hum >= 65 ? '#3f6fa8' : hum < 40 ? '#b5834f' : COL.text, 'right');
+  // Build 113: tomorrow's likeliest weather and its odds; the full forecast is in the morning report
+  { const top = S.forecastWords(state.forecast)[0], bad = top && ['frost', 'hail', 'storm', 'heat'].includes(top.k);
+    text(ctx, 'Tomorrow', dx + 15 * U, pad + 42 * U, 9, '#8a6a44');
+    text(ctx, top ? `${Math.round(top.p * 100)}% ${top.word.replace(/^a /, '')}` : 'fair', dx + dw - 7 * U, pad + 42 * U, 9, bad && top.p >= 0.5 ? '#a0462f' : bad ? '#b5834f' : COL.text, 'right');
+    const fi = !top ? ICONS.sun : top.word === 'snow' ? ICONS.snow : top.k === 'rain' ? ICONS.rain : top.k === 'storm' ? ICONS.storm : top.k === 'heat' ? ICONS.heat : top.k === 'frost' ? ICONS.frost : ICONS.hail;
+    icon(ctx, fi.rows, dx + 6 * U, pad + 41.5 * U, fi.pal); }
   // bars (bottom-right): health, hunger, thirst
   const bw = 10 * U, bh = 44 * U, by = vh - pad - bh, bx = vw - pad - 3 * bw - 2 * 4 * U;
   const tired = S.isTired(state), blink = tired && Math.floor(Date.now() / 500) % 2 === 0;

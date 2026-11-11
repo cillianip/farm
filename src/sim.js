@@ -31,7 +31,7 @@ export function createState(seed = randomSeed()) {
     compost: { inputs: [], running: null, ready: null, readyCount: 0 },   // inputs: {species|null (withered), q, qty}; the lid shuts at bedtime
     fertBook: [],
     stats: { harvests: 0, sold: 0, breeds: 0, discoveries: 0, days: 1, earned: 0, birds: 0 },
-    morning: null, rainToday: false, humidity: 45,
+    morning: null, rainToday: false, humidity: 45, forecast: forecastFor(2, makeRng(seed ^ 0x6c8e9cf5)),
     water: { pours: 0 },                          // sprinkler pours since the last bill
     can: { water: 0, capacity: CONFIG.can.capacity, level: 0 },
     rack: { hoe: true, can: true },                 // tools still hanging on the rack
@@ -73,6 +73,40 @@ export const humidityOf = state => state.humidity ?? 45;
 export const seasonIndex = state => Math.floor((dayOf(state) - 1) / CONFIG.seasons.length) % CONFIG.seasons.names.length;
 export const seasonName = state => CONFIG.seasons.names[seasonIndex(state)];
 export const seasonDay = state => (dayOf(state) - 1) % CONFIG.seasons.length + 1;
+// ---------- weather (Build 113) ----------
+export const WEATHER_EVENTS = ['rain', 'storm', 'heat', 'frost', 'hail'];
+const seasonOfDay = day => Math.floor((day - 1) / CONFIG.seasons.length) % CONFIG.seasons.names.length;
+// The odds for a given day: its season's chances, each swung by the dice, in steps of 5%
+export function forecastFor(day, r) {
+  const si = seasonOfDay(day), W = CONFIG.weatherEvents, base = { rain: CONFIG.seasons.rain[si], ...W.chances[si] }, odds = {};
+  for (const k of WEATHER_EVENTS) { const b = base[k] || 0; odds[k] = b ? Math.min(W.maxOdds, Math.round(b * r.range(W.swing[0], W.swing[1]) * 20) / 20) : 0; }
+  return { day, odds };
+}
+const WEATHER_WORD = { rain: 'rain', storm: 'a storm', heat: 'a heatwave', frost: 'frost', hail: 'hail' };
+// What the forecast says: the likely things, most likely first. Rain is snow in winter.
+export function forecastWords(fc) {
+  if (!fc) return [];
+  const winter = seasonOfDay(fc.day) === 3;
+  return Object.entries(fc.odds).filter(([, p]) => p >= 0.1).sort((a, b) => b[1] - a[1]).map(([k, p]) => ({ k, p, word: k === 'rain' && winter ? 'snow' : WEATHER_WORD[k] }));
+}
+export const forecastLine = fc => { const w = forecastWords(fc); return w.length ? `Tomorrow: ${w.map(e => `${Math.round(e.p * 100)}% ${e.word}`).join(', ')}.` : 'Tomorrow looks fair.'; };
+export const weatherToday = state => state.weather && state.weather.day === dayOf(state) ? state.weather : null;
+// The night's weather on the crops. Covered beds and dead crops are spared. Returns what happened, for the morning.
+function weatherDamage(state, wx, r) {
+  const E = CONFIG.weatherEvents, out = { frost: 0, hardy: 0, hail: 0, storm: 0, died: 0 };
+  for (const t of state.world.tiles) {
+    const c = t.crop; if (!c || c.dead || t.cover) continue;
+    const g = state.species[c.speciesId]?.genome; if (!g) continue;
+    const hurt = n => { c.health = Math.max(0, c.health - n); if (c.health <= 0) { c.dead = true; out.died++; } };
+    if (wx.frost) {
+      if (g.traits?.frostHardy) out.hardy++;
+      else { const k = 1 - Math.min(0.9, g.hardiness || 0); hurt(E.frost.health * k * (c.growth < 15 ? E.frost.seedling : 1)); if (!c.dead && c.growth < 100) c.growth = Math.max(0, c.growth - E.frost.growth * k); out.frost++; }
+    }
+    if (wx.hail && !c.dead && r.chance(E.hail.share)) { hurt(E.hail.health); if (!c.dead) c.bruised = (c.bruised || 0) + 1; out.hail++; }
+    if (wx.storm && !c.dead && r.chance(E.storm.share)) { hurt(E.storm.health); out.storm++; }
+  }
+  return out;
+}
 export const evaporationFactor = state => Math.max(0.1, CONFIG.weather.evapBase - humidityOf(state) / 100 * CONFIG.weather.evapSpan);
 export const humidityWord = h => h >= 85 ? 'rainy' : h >= 65 ? 'humid' : h >= 40 ? 'mild' : 'dry';
 export const hoeLevel = state => state.hoe?.level || 0;
@@ -88,6 +122,7 @@ export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSl
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 export function migrate(state) {
   M.ensureMarket(state);
+  if (!state.forecast) state.forecast = forecastFor(dayOf(state) + 1, makeRng((state.seed || 1) ^ dayOf(state)));   // Build 113: a farm from before the forecast gets one for tomorrow
   { // the sign to the market (Build 109 moved it to the bay's corner): set it where it belongs if that ground is free;
     // if something of yours stands there, the old sign stays where it was, so nothing is lost
     const rs = tileAt(state.world, BUILDINGS.roadsign.x, BUILDINGS.roadsign.y), old = tileAt(state.world, 39, 26);
@@ -238,7 +273,7 @@ export function tick(state, dtMinutes, opts = {}) {
   state.thirst = Math.max(0, (state.thirst ?? 100) - dtH * drain * 100 / N.thirstHours);
   if (state.hunger <= 0 || state.thirst <= 0) state.energy = Math.max(0, state.energy - N.starvingEnergyPerHour * dtH);
   if (state.market?.at) M.marketTick(state, dtMinutes);
-  const season = seasonIndex(state);
+  const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
     const t = w.tiles[y * w.w + x];
     const c = t.crop; if (!c || c.dead) continue;
@@ -246,7 +281,7 @@ export function tick(state, dtMinutes, opts = {}) {
     const g = sp.genome, f = t.fert?.stats || {};
     const m = feltMoisture(t, g);
     const mf = moistureGrowthFactor(m);
-    if (mf > 0 && c.growth < 100 && c.growth > 0) t.moisture = Math.max(0, moistureOf(t) - CONFIG.soil.uptakePerHour * g.thirst * CONFIG.seasons.thirst[season] * (0.3 + 0.7 * c.growth / 100) * dtH);   // the plant drinks, more in summer
+    if (mf > 0 && c.growth < 100 && c.growth > 0) t.moisture = Math.max(0, moistureOf(t) - CONFIG.soil.uptakePerHour * g.thirst * thirstK * (0.3 + 0.7 * c.growth / 100) * dtH);   // the plant drinks, more in summer and most in a heatwave
     if (mf > 0 && c.growth < 100) {
       const hrNow = hourOf(state), night = hrNow >= 20 || hrNow < CONFIG.time.wakeHour;
       const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * CONFIG.seasons.growth[season];
@@ -717,14 +752,15 @@ export function harvestYield(state, t, x, y) {
   const g = sp.genome;
   let count = g.count;
   if (f.yield) { count += Math.floor(f.yield * 3); if (r.chance((f.yield * 3) % 1)) count++; }
-  const q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
+  let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
+  if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
   const rot = rotFactor(state, c);
   if (rot < 0.5) count = Math.max(1, Math.round(count * rot * 2));
   return { kind: 'crop', species: sp.id, q, qty: count };
 }
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
-function clearReaped(t, g) { if (g.regrow) { t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; } else t.crop = null; t.fert = null; }
+function clearReaped(t, g) { if (g.regrow) { t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; } else t.crop = null; t.fert = null; }
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
@@ -1511,10 +1547,17 @@ export function sleep(state, opts = {}) {
     : fed < 0.5 ? `You slept ${need} and woke with ${pct}% energy. Eat and drink before bed.` : `You slept well. ${pct}% energy.`;
   if (opts.forced || fed < 0.5) report.lines.push(report.night);
   const w = state.world;
-  report.rain = r.chance(CONFIG.seasons.rain[seasonIndex(state)]);   // the new day's season: wet springs, dry summers
+  { // the night's weather, rolled with exactly the odds the forecast gave (or the season's, on a farm that had none)
+    const wDay = dayOf(state), fc = state.forecast?.day === wDay ? state.forecast : forecastFor(wDay, r), o = fc.odds;
+    const wx = { day: wDay, storm: r.chance(o.storm), frost: r.chance(o.frost), hail: r.chance(o.hail), heat: r.chance(o.heat) };
+    wx.rain = wx.storm || r.chance(o.rain); wx.snow = wx.rain && !wx.storm && seasonIndex(state) === 3;
+    state.weather = wx; report.weather = wx; report.rain = wx.rain;
+    report.harm = weatherDamage(state, wx, r);
+    state.forecast = forecastFor(wDay + 1, r); report.forecast = state.forecast;
+  }
   if (seasonDay(state) === 1) { report.season = seasonName(state); report.lines.push(`${report.season} has come.${report.season === 'Winter' ? ' Crops grow slower in the cold.' : report.season === 'Summer' ? ' Crops drink more in the heat.' : report.season === 'Spring' ? ' Crops grow a little faster, and it rains more.' : ''}`); }
   state.rainToday = report.rain;
-  { const [lo, hi] = report.rain ? CONFIG.weather.humidityRain : CONFIG.weather.humidityRange; state.humidity = Math.round(r.range(lo, hi)); report.humidity = state.humidity; }
+  { const [lo, hi] = report.rain ? CONFIG.weather.humidityRain : report.weather?.heat ? CONFIG.weatherEvents.heat.humidity : CONFIG.weather.humidityRange; state.humidity = Math.round(r.range(lo, hi)); report.humidity = state.humidity; }
   for (const t of w.tiles) if (t.tilled) t.moisture = report.rain ? Math.max(t.moisture || 0, CONFIG.soil.rainMoisture) : Math.max(0, (t.moisture || 0) - CONFIG.soil.nightDry);
   state.bird.today = 0;
   // close the day's ledger: field facts at bedtime, then the sale
@@ -1548,7 +1591,15 @@ export function sleep(state, opts = {}) {
   if (report.sale?.count) report.lines.push(`The ${state.truck ? 'truck' : 'cart'} took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the ${state.truck ? 'crates' : 'crate'}: +${formatMoney(report.sale.total)}.`);
   if (report.sale?.crates?.shipped) { const c = report.sale.crates; report.lines.push(`The truck took ${c.shipped} ${c.shipped === 1 ? 'crate' : 'crates'} away.`); }
   { const w = bayWaiting(state); if (w) report.lines.push(`${w} crops wait in crates on the gravel: carry them to the truck.`); }
-  if (report.rain) report.lines.push('It rained overnight: every field is watered.');
+  { const wx = report.weather || {}, H = report.harm || {};
+    if (wx.storm) report.lines.push(`A storm overnight: every field is watered${H.storm ? `, and the wind battered ${H.storm} ${H.storm === 1 ? 'crop' : 'crops'}` : ''}.`);
+    else if (wx.snow) report.lines.push('Snow overnight: every field is watered.');
+    else if (report.rain) report.lines.push('It rained overnight: every field is watered.');
+    if (wx.frost) report.lines.push(H.frost ? `Frost overnight: ${H.frost} ${H.frost === 1 ? 'crop was' : 'crops were'} chilled and set back${H.hardy ? `; ${H.hardy} frost-hardy ${H.hardy === 1 ? 'one was' : 'ones were'} untouched` : ''}.` : 'Frost overnight, but nothing in the open felt it.');
+    if (wx.hail) report.lines.push(H.hail ? `Hail overnight bruised ${H.hail} ${H.hail === 1 ? 'crop' : 'crops'}: a bruised crop loses a star at harvest, or one of its yield.` : 'Hail overnight, and it missed your crops.');
+    if (H.died) report.lines.push(`${H.died} weakened ${H.died === 1 ? 'crop' : 'crops'} did not survive the weather.`);
+    if (wx.heat) report.lines.push('A heatwave today: beds dry out fast and crops drink more.');
+    if (report.forecast) report.lines.push(forecastLine(report.forecast)); }
   if (report.water) report.lines.push(`Water bill: ${report.water.pours} sprinkler pours, −${formatMoney(report.water.bill)}.`);
   if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned.`);
   if (report.fuel?.dry) report.lines.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);

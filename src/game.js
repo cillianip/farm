@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue } from './save.js';
 import { UI } from './ui.js';
-import { towerSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { towerSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { itemName } from './items.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
@@ -492,7 +492,7 @@ export class Game {
       this.lastFrame = frame;
       for (const f of this.prints) f.t += dt; if (this.prints.length && this.prints[0].t > 9) this.prints = this.prints.filter(f => f.t < 9);
     }
-    this.sound.rain(!!s.rainToday && !this.sleeping);
+    this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping);   // snow falls quietly
     this.updateLoops(dt);
     // hold the button and sweep: ripe crops are picked, and with seeds, the can or the hoe in hand each new bed under the
     // cursor is planted, watered (only if it wants it) or hoed, one after another, the way Minecraft keeps acting while you hold
@@ -1002,14 +1002,27 @@ export class Game {
       }
     } else if (this.glint) this.glint.t0 = null;
     if (dark > 0) { ctx.fillStyle = `rgba(20,16,60,${dark.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
-    { const hum = S.humidityOf(s);   // wet weather: a cool cast, and glints on the ground after rain
-      if (s.rainToday) {
+    { const hum = S.humidityOf(s), wx = S.weatherToday(s);   // wet weather: a cool cast, and glints on the ground after rain
+      const mod = (a, m) => ((a % m) + m) % m;
+      // Build 113: the morning after frost or hail, until mid-morning / noon: rime on the beds, ice pellets on the ground
+      if (wx?.frost && h < 10.5) { const a = 0.5 * Math.min(1, (10.5 - h) / 3), fx0 = Math.max(0, Math.floor(cx / T) - 1), fy0 = Math.max(0, Math.floor(cy / T) - 1), fx1 = Math.min(w.w - 1, Math.ceil((cx + this.vw) / T)), fy1 = Math.min(w.h - 1, Math.ceil((cy + this.vh) / T)); for (let y = fy0; y <= fy1; y++) for (let x = fx0; x <= fx1; x++) { const t = w.tiles[y * w.w + x]; if (!t.tilled || t.cover) continue; ctx.globalAlpha = a; ctx.drawImage(frostSprite((x * 3 + y * 5) % 4), x * T - cx, y * T - cy, T, T); } ctx.globalAlpha = 1; }
+      if (wx?.hail && h < 12) { ctx.fillStyle = `rgba(245,250,255,${(0.9 * Math.min(1, (12 - h) / 3)).toFixed(3)})`; const u = CONFIG.scale; for (let i = 0; i < 260; i++) { const gx = mod((i * 173 + 31) % 997 * 7.3 - cx, this.vw + 40) - 20, gy = mod((i * 89 + 17) % 991 * 5.1 - cy, this.vh + 40) - 20; ctx.fillRect(Math.round(gx / u) * u, Math.round(gy / u) * u, u, u); } }
+      if (wx?.heat && !this.sleeping && h >= 9 && h < 18) { ctx.fillStyle = 'rgba(255,170,70,0.07)'; ctx.fillRect(0, 0, this.vw, this.vh); }
+      if (wx?.snow) {   // snow: a pale cast and flakes drifting down, swaying, living in the world like the rain
+        ctx.fillStyle = 'rgba(220,232,250,0.12)'; ctx.fillRect(0, 0, this.vw, this.vh);
+        const u = CONFIG.scale, H = this.vh + 40, Wd = this.vw + 40;
+        for (let i = 0; i < 120; i++) { const sp = 30 + (i % 4) * 9, x = mod((i * 137 + 29) - cx + Math.sin(now / 900 + i) * 10, Wd) - 20, yy = mod((i * 89 + 11) + now * sp / 1000 - cy, H) - 20; ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.9)' : 'rgba(220,235,255,0.8)'; ctx.fillRect(Math.round(x), Math.round(yy), i % 5 ? u : 2 * u, i % 5 ? u : 2 * u); }
+      } else if (s.rainToday) {
+        if (wx?.storm) {   // a storm: a darker sky, and now and then the lightning
+          ctx.fillStyle = 'rgba(30,38,70,0.22)'; ctx.fillRect(0, 0, this.vw, this.vh);
+          const L = this.lightning || (this.lightning = { at: now + 8000 + Math.random() * 15000 }); if (now >= L.at) { L.t0 = now; L.at = now + 12000 + Math.random() * 20000; }
+          if (L.t0 && now - L.t0 < 260) { ctx.fillStyle = `rgba(235,240,255,${(0.35 * (1 - (now - L.t0) / 260)).toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
+        }
         ctx.fillStyle = 'rgba(70,100,150,0.16)'; ctx.fillRect(0, 0, this.vw, this.vh);
         ctx.fillStyle = 'rgba(230,240,255,0.55)'; for (let i = 0; i < 40; i++) { const gx = ((i * 97 + 13) % 101) / 101 * (w.w * T), gy = ((i * 61 + 7) % 103) / 103 * (w.h * T); if ((Math.floor(now / 400) + i) % 3 === 0) ctx.fillRect(Math.round(gx - cx), Math.round(gy - cy), 3, 3); }   // glints on wet ground
         ctx.strokeStyle = 'rgba(205,225,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath();   // the rain itself: thin slanted streaks falling across the screen
-        const n = 140, H = this.vh + 40, Wd = this.vw + 80;
+        const n = wx?.storm ? 260 : 140, H = this.vh + 40, Wd = this.vw + 80;
         // Build 93: the drops live in the world: the camera's offset is taken off like the ground's, so walking doesn't drag them about
-        const mod = (a, m) => ((a % m) + m) % m;
         for (let i = 0; i < n; i++) { const sp = 380 + (i % 5) * 40, x = mod((i * 137 + 29) - cx - now * 0.0072, Wd) - 40, yy = mod((i * 89 + 11) + now * sp / 1000 - cy, H) - 20; ctx.moveTo(x, yy); ctx.lineTo(x - 2, yy + 9); }
         ctx.stroke();
         ctx.fillStyle = 'rgba(220,235,255,0.35)'; for (let i = 0; i < 24; i++) { const t = (now / 500 + i * 0.37) % 1, gx = (((((i * 211 + 5) % 97) / 97 * this.vw - cx) % this.vw) + this.vw) % this.vw, gy = (((((i * 53 + 3) % 89) / 89 * this.vh - cy) % this.vh) + this.vh) % this.vh; if (t < 0.3) { const r = Math.round(t * 10); ctx.fillRect(gx - r, gy, 2 * r + 1, 1); } }   // splashes

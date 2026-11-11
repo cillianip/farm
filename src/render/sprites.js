@@ -896,6 +896,14 @@ export function basketWornSprite(dir, size = 1) {
     }
   }, 'rgba(40,25,15,0.9)');
 }
+// Rime on a bed the morning after frost (Build 113): white and pale-blue speckle, a few crystals, four variants
+export function frostSprite(variant = 0) {
+  return sprite(`frost${variant}`, 16, 16, P => {
+    const r = makeRng(900 + variant);
+    for (let i = 0; i < 46; i++) P.px(r.int(0, 15), r.int(0, 15), r.chance(0.55) ? '#ffffff' : '#cfe3f5');
+    for (let i = 0; i < 3; i++) { const x = r.int(2, 13), y = r.int(2, 13); P.px(x, y, '#ffffff'); P.px(x - 1, y, '#e3f0fb'); P.px(x + 1, y, '#e3f0fb'); P.px(x, y - 1, '#e3f0fb'); P.px(x, y + 1, '#e3f0fb'); }
+  });
+}
 export function witheredSprite() {
   return sprite('withered', 16, 16, P => {
     P.line(8, 13, 7, 8, PAL.witheredDark); P.line(7, 8, 5, 6, PAL.withered); P.line(7, 10, 10, 8, PAL.withered); P.px(4, 6, PAL.withered); P.px(11, 8, PAL.withered);

@@ -15,6 +15,7 @@ for (const g of genomes) { const sp = G.makeSpecies(g); for (const st of [0, 1, 
 for (const fn of ['grassTile', 'soilTile', 'treeSprite', 'houseSprite', 'chestSprite', 'compostSprite', 'breederSprite', 'sprinklerSprite', 'witheredSprite']) sprites[fn](0, 0);
 for (let v = 0; v < 3; v++) for (let se = 0; se < 4; se++) sprites.treeSprite(v, se);
 for (let v = 0; v < 8; v++) for (let se = 0; se < 4; se++) sprites.grassTile(v, se);
+for (let v = 0; v < 4; v++) sprites.frostSprite(v);
 for (const d of ['up', 'down', 'left', 'right']) for (const f of [0, 1, 2, 3]) for (const po of ['idle', 'carry', 'hold']) sprites.playerSprite(d, f, po); sprites.groundPatch(20, 10, 1); sprites.groundPatch(28, 12, 3);
 sprites.toolIcon('hoe'); sprites.toolIcon('can'); sprites.seedIcon(30, 0.8, 0.5); sprites.fertIcon();
 for (let l = 0; l < 3; l++) { sprites.crateSprite(l); sprites.trackTile(l); sprites.seedRackSprite(l); } sprites.wellSprite(1); sprites.signSprite(); sprites.parcelSprite(); for (let b = 0; b < 3; b++) { sprites.benchSprite(b, 0); sprites.benchSprite(b, 1); } sprites.cursorSprite('arrow'); sprites.cursorSprite('hand'); for (const t of ['hoe', 'can']) { sprites.rackSprite(t, true); sprites.rackSprite(t, false); for (const d of ['up', 'down', 'left', 'right']) sprites.heldOverlay(t, d); }
