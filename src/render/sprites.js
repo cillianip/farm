@@ -206,31 +206,42 @@ export function boardSprite() {
 // Build 94: one size per tier, crates the same size in each: Small 4 in one row (3 tiles), Medium 8 in two rows (4 tiles,
 // a deeper, taller box and cab), Large 12 in two rows of six (5 tiles, three axles). bx1: the box's inside ends there;
 // wallTop: the near wall's top; rowY: each row's top; o: how much taller than the small one, everything below shifts down.
-export const TRUCK_ART = [
-  { w: 48, h: 32, bx1: 32, wallTop: 12, cab: [33, 14, 4], wheels: [8, 20, 40], cols: 4, rowY: [7] },
-  { w: 52, h: 36, bx1: 35, wallTop: 16, cab: [36, 16, 3], wheels: [9, 22, 44], cols: 4, rowY: [5, 10] },
-  { w: 70, h: 36, bx1: 50, wallTop: 16, cab: [51, 18, 3], wheels: [9, 19, 29, 61], cols: 6, rowY: [5, 10] },
+export const TRUCK_ART = [   // Build 109: a truck stands well over the farmer (the cab is about twice his height); a tile longer than before, at the nose
+  { w: 64, h: 46, bx1: 42, rim: 8, wallTop: 22, cab: [43, 19, 11], R: 5, wheels: [10, 24, 53], cols: 4, rowY: [15] },
+  { w: 80, h: 50, bx1: 55, rim: 8, wallTop: 25, cab: [56, 21, 11], R: 5, wheels: [11, 26, 67], cols: 4, rowY: [12, 18] },
+  { w: 96, h: 50, bx1: 70, rim: 8, wallTop: 25, cab: [71, 22, 11], R: 5, wheels: [11, 24, 37, 83], cols: 6, rowY: [12, 18] },
 ];
 export const truckArt = level => TRUCK_ART[Math.max(0, Math.min(TRUCK_ART.length - 1, level || 0))];
-export const TRUCK_BOX = { x0: 5, x1: 32, wallTop: 12 };   // the small truck's, kept for older callers
+export const TRUCK_BOX = { x0: 5, x1: 42, wallTop: 22 };   // the small truck's, kept for older callers
+// ground: the last row; wheels sit on it, the chassis just above their middles, the box and cab on the chassis
+const truckLines = A => { const wy = A.h - 2 - A.R, chY = wy - 3; return { wy, chY, bot: chY - 1 }; };
 export function truckFrontSprite(level = 0) {
-  const A = truckArt(level), o = A.h - 32, wt = A.wallTop, bot = 23 + o;
-  return sprite(`truckFront${level}`, A.w, A.h, P => {
-    P.rect(4, wt, A.bx1 - 3, bot - wt, PAL.woodDark); P.rect(5, wt + 1, A.bx1 - 5, bot - wt - 2, PAL.wood); P.rect(5, wt + 1, A.bx1 - 5, 1, PAL.woodLight); for (let x = 9; x < A.bx1; x += 5) P.rect(x, wt + 1, 1, bot - wt - 2, PAL.woodDark);   // the near wall
-    P.rect(4, 3, 1, wt - 2, PAL.woodDark); P.rect(A.bx1, 3, 1, wt - 2, PAL.woodDark);                                                                            // corner posts
-    const gh = bot + 1 - (wt + 2); P.rect(0, wt + 2, 4, gh, PAL.woodDark); P.rect(1, wt + 3, 2, gh - 2, PAL.wood); P.px(1, wt + 3, PAL.woodLight); P.px(3, wt + 1, PAL.metalDark); P.px(2, wt, PAL.metalDark);   // the tailgate, open, on its chain
+  const A = truckArt(level), wt = A.wallTop, { bot } = truckLines(A);
+  return sprite(`truckFront9:${level}`, A.w, A.h, P => {
+    P.rect(4, wt, A.bx1 - 3, bot - wt + 1, PAL.woodDark); P.rect(5, wt + 1, A.bx1 - 5, bot - wt - 1, PAL.wood); P.rect(5, wt + 1, A.bx1 - 5, 1, PAL.woodLight);   // the near wall
+    for (let x = 10; x < A.bx1 - 1; x += 6) P.rect(x, wt + 1, 1, bot - wt - 1, PAL.woodDark);                                                                   // its planks
+    P.rect(5, Math.round((wt + bot) / 2), A.bx1 - 5, 1, PAL.woodDark);                                                                                            // and a rail along it
+    P.rect(4, A.rim, 1, wt - A.rim, PAL.woodDark); P.rect(A.bx1, A.rim, 1, wt - A.rim, PAL.woodDark);                                                              // corner posts
+    const gh = bot - wt - 1; P.rect(0, wt + 2, 4, gh, PAL.woodDark); P.rect(1, wt + 3, 2, gh - 2, PAL.wood); P.px(1, wt + 3, PAL.woodLight); P.px(3, wt + 1, PAL.metalDark); P.px(2, wt, PAL.metalDark);   // the tailgate, open
   }, 'rgba(40,25,15,0.9)');
 }
 export function parkedTruckSprite(level = 0) {
-  const A = truckArt(level), o = A.h - 32, wt = A.wallTop, [cx, cw, ct] = A.cab, bot = 22 + o;
-  return sprite(`parkedTruck3:${level}`, A.w, A.h, P => {
-    P.rect(4, 3, A.bx1 - 3, 2, PAL.woodDark); P.rect(5, 3, A.bx1 - 5, 1, PAL.woodLight);                                                   // the far rim
-    P.rect(5, 5, A.bx1 - 5, wt - 4, '#4a3220'); for (let y = 6; y < wt + 1; y += 2) P.rect(5, y, A.bx1 - 5, 1, '#3d2a1a'); P.rect(5, 5, A.bx1 - 5, 1, '#2e2014');   // the floor, from above
-    P.rect(cx, ct, cw, bot - ct + 1, '#4f8fcf'); P.rect(cx, ct, cw, 1, '#7fb4e6'); P.rect(cx + 1, ct + 2, cw - 3, 7 + (o ? 2 : 0), PAL.window); P.rect(cx + 1, ct + 2, cw - 3, 1, '#dff3ff');   // the cab and its window
-    P.rect(cx, bot, cw, 1, '#3f72a8'); P.rect(cx + cw - 2, 15 + o, 2, 3, PAL.gold); P.rect(cx, 14 + o, cw, 1, '#3f72a8');                                    // its trim and lamp
-    P.rect(0, 23 + o, A.w, 3, PAL.metalDark); P.rect(0, 25 + o, A.w, 1, '#2a2a2a');                                                         // the chassis
-    for (const wx of A.wheels) { P.disc(wx, 28 + o, 4, '#2a2a2a'); P.disc(wx, 28 + o, 3, '#444'); P.disc(wx, 28 + o, 1, PAL.metalLight); }    // the wheels
-    P.rect(1, 30 + o, A.w - 2, 2, 'rgba(30,20,10,0.25)');
+  const A = truckArt(level), wt = A.wallTop, [cx, cw, ct] = A.cab, { wy, chY, bot } = truckLines(A), R = A.R;
+  return sprite(`parkedTruck9:${level}`, A.w, A.h, P => {
+    P.rect(4, A.rim, A.bx1 - 3, 2, PAL.woodDark); P.rect(5, A.rim, A.bx1 - 5, 1, PAL.woodLight);                                                 // the far rim
+    P.rect(5, A.rim + 2, A.bx1 - 5, wt - A.rim - 1, '#4a3220'); for (let y = A.rim + 3; y < wt + 1; y += 2) P.rect(5, y, A.bx1 - 5, 1, '#3d2a1a'); P.rect(5, A.rim + 2, A.bx1 - 5, 1, '#2e2014');   // the floor, from above
+    // the cab: a tall box with a sloped windscreen at the front, a side window, a door, a lamp and a bumper
+    const win = Math.round((bot - ct) * 0.42);
+    P.rect(cx, ct, cw, bot - ct + 1, '#4f8fcf'); P.rect(cx, ct, cw - 3, 1, '#7fb4e6');
+    P.rect(cx + 2, ct + 3, cw - 7, win, PAL.window); P.rect(cx + 2, ct + 3, cw - 7, 1, '#dff3ff'); P.rect(cx + 2, ct + 3, 1, win, '#dff3ff');          // side window
+    P.rect(cx + cw - 4, ct + 3, 2, win, '#a8d4f0');                                                                                                 // the windscreen's edge
+    P.rect(cx + 1, ct + 4 + win, 1, bot - ct - win - 5, '#3f72a8'); P.rect(cx + cw - 5, ct + 4 + win, 1, bot - ct - win - 5, '#3f72a8');                  // the door's seams
+    P.rect(cx + cw - 8, ct + 6 + win, 2, 1, '#2d5a8a');                                                                                             // its handle
+    P.rect(cx, bot - 3, cw, 1, '#3f72a8'); P.rect(cx + cw - 2, bot - 6, 2, 3, PAL.gold); P.rect(cx + cw - 3, bot - 1, 3, 2, PAL.metalDark);             // trim, lamp, bumper
+    P.rect(cx - 1, ct + 2, 1, bot - ct - 1, '#2e4f73');                                                                                             // where the cab meets the box
+    P.rect(0, chY, A.w - 1, 3, PAL.metalDark); P.rect(0, chY + 2, A.w - 1, 1, '#2a2a2a');                                                          // the chassis
+    for (const wx of A.wheels) { P.disc(wx, wy, R + 1, '#3a2a1a'); P.disc(wx, wy, R, '#2a2a2a'); P.disc(wx, wy, R - 1, '#444'); P.disc(wx, wy, 2, PAL.metalDark); P.px(wx, wy, PAL.metalLight); P.px(wx - 1, wy - 1, PAL.metalLight); }   // wheels and arches
+    P.rect(1, A.h - 2, A.w - 2, 2, 'rgba(30,20,10,0.25)');
   }, 'rgba(40,25,15,0.9)');
 }
 // The truck (28×20): a cab, a flatbed with slatted sides, two wheels; frames roll the wheels.

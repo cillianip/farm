@@ -57,6 +57,21 @@ export function hotbarRects(vw, vh) {
   const slots = []; for (let i = 0; i < n; i++) slots.push({ x: hx + 4 * U + i * (slot + gap), y: hy + 4 * U, w: slot, h: slot });
   return { x: hx, y: hy, w: hw, h: 24 * U, slots };
 }
+// An icon at half size (8×8) for small tags: each 2×2 block keeps its commonest colour instead of being smoothed, so it
+// stays crisp. Cached per source canvas.
+const minis = new WeakMap();
+export function miniIcon(src) {
+  if (!src) return null; if (minis.has(src)) return minis.get(src);
+  const k = document.createElement('canvas'); k.width = 16; k.height = 16; const kc = k.getContext('2d'); kc.imageSmoothingEnabled = false; kc.drawImage(src, 0, 0, 16, 16);
+  const d = kc.getImageData(0, 0, 16, 16).data, c = document.createElement('canvas'); c.width = 8; c.height = 8; const ctx = c.getContext('2d');
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const votes = new Map();
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const i = ((y * 2 + dy) * 16 + x * 2 + dx) * 4; if (d[i + 3] < 128) continue; const key = `${d[i]},${d[i + 1]},${d[i + 2]}`; votes.set(key, (votes.get(key) || 0) + 1); }
+    let best = null, n = 0; for (const [key, v] of votes) if (v > n) { best = key; n = v; }
+    if (best) { ctx.fillStyle = `rgb(${best})`; ctx.fillRect(x, y, 1, 1); }
+  }
+  minis.set(src, c); return c;
+}
 export function itemSprite(it, species, sized = false) {   // sized: drawn at the size gene, for produce held or lying in the world
   if (!it) return null;
   if (it.kind === 'tool') return toolIcon(it.tool);

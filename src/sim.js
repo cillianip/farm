@@ -84,7 +84,12 @@ export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSl
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 export function migrate(state) {
   M.ensureMarket(state);
-  { const rs = tileAt(state.world, BUILDINGS.roadsign.x, BUILDINGS.roadsign.y); if (rs && rs.t === 'grass') { rs.t = 'roadsign'; rs.tilled = false; rs.crop = null; rs.obj = null; } }   // older saves: the sign to the market
+  { // the sign to the market (Build 109 moved it to the bay's corner): set it where it belongs if that ground is free;
+    // if something of yours stands there, the old sign stays where it was, so nothing is lost
+    const rs = tileAt(state.world, BUILDINGS.roadsign.x, BUILDINGS.roadsign.y), old = tileAt(state.world, 39, 26);
+    const free = rs && rs.t === 'grass' && !rs.obj && !rs.belt && !rs.crop;
+    if (free) { rs.t = 'roadsign'; rs.tilled = false; if (old && old.t === 'roadsign') old.t = 'grass'; }
+  }
   // Builds 73 to 76 put the bay on your land west of the track: give those tiles back (the board, the stack corner, the truck's spot)
   for (const [x, y, kinds] of [[31, 24, ['board']], [30, 25, ['cstack']], [32, 25, ['truck']], [33, 25, ['truck']], [32, 26, ['truck']], [33, 26, ['truck']], [37, 29, ['truck']], [38, 29, ['truck']], [37, 30, ['truck']], [38, 30, ['truck']], [34, 29, ['board']]]) { const t = tileAt(state.world, x, y); if (t && kinds.includes(t.t)) t.t = 'grass'; }
   { const bd = tileAt(state.world, BUILDINGS.board.x, BUILDINGS.board.y); if (bd && bd.t === 'board' && !state.truck) bd.t = 'grass'; }
@@ -773,6 +778,8 @@ export function demoTruck(state, level) {
   const room = truckSlots(state); if (state.truck.bed.length > room) state.truck.bed.length = room;
   return { ok: true, msg: `${CONFIG.truck.tiers[level].name} parked` };
 }
+// Where the sign to the market stands: the bay's corner, or where an older farm still has it (see migrate)
+export function roadSignPos(state) { const R = BUILDINGS.roadsign, t = tileAt(state.world, 39, 26); return t?.t === 'roadsign' && tileAt(state.world, R.x, R.y)?.t !== 'roadsign' ? { x: 39, y: 26, w: 1, h: 1 } : R; }
 export const chestSlots = level => CONFIG.chest.field.tiers[Math.min(CONFIG.chest.field.tiers.length - 1, level || 0)].slots;
 export function canPlaceAt(state, x, y) {
   const t = tileAt(state.world, x, y);

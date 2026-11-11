@@ -5,7 +5,7 @@ import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTr
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue } from './save.js';
 import { UI } from './ui.js';
 import { towerSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
-import { drawHud, hotbarRects, itemSprite } from './render/hud.js';
+import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { itemName } from './items.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { drawText, textWidth } from './render/font.js';
@@ -84,12 +84,11 @@ export class Game {
   drawSign(chest, sx, top) {
     const L = S.chestLabel(chest); if (!L) return;
     const ctx = this.ctx, u = CONFIG.scale, h = u / 2, img = L.item && itemSprite(L.item, this.state.species);
-    if (img) {   // a paper tag on the body like the lid's label, the item on it: 9 world px, a fine dark edge
-      const fx = sx + 3.5 * u, fy = top + 6.5 * u, S9 = 9 * u;
-      ctx.fillStyle = '#4a2f16'; ctx.fillRect(fx, fy, S9, S9);
-      ctx.fillStyle = '#f5e6c3'; ctx.fillRect(fx + h, fy + h, S9 - 2 * h, S9 - 2 * h);
-      ctx.fillStyle = '#e0cda2'; ctx.fillRect(fx + h, fy + S9 - 2 * h, S9 - 2 * h, h);
-      ctx.drawImage(img, fx + h, fy + h, 8 * u, 8 * u);
+    if (img) {   // a small paper tag on the body below the latch, the item on it at half size: 5 world px
+      const mini = miniIcon(img), fx = sx + 5.5 * u, fy = top + 8 * u, S5 = 5 * u;
+      ctx.fillStyle = '#4a2f16'; ctx.fillRect(fx, fy, S5, S5);
+      ctx.fillStyle = '#f5e6c3'; ctx.fillRect(fx + h, fy + h, S5 - 2 * h, S5 - 2 * h);
+      ctx.drawImage(mini, fx + h, fy + h, 4 * u, 4 * u);
     }
     const text = L.text || ''; if (!text) return;
     const W = textWidth(text, 1) + 4, H = 9, x0 = Math.round(sx / h + 16 - W / 2) * h, y0 = top + h;   // the label: one line across the lid
@@ -264,7 +263,7 @@ export class Game {
     if (!it) for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'planter' && !(t.obj.held?.length) && !(t.obj.out?.length)) out.push({ kind: 'mswitch', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: (t.obj.off ? 'Switch on' : 'Switch off') + (t.obj.kind === 'dryer' ? '  (E: open)' : '') });
     for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'dryer' && t.obj.kind !== 'planter' && t.obj.held?.length) { const n = S.heldCount(t.obj.held); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); }
     { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.belt && t.load?.length && !t.obj) { const n = S.heldCount(t.load); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); } } }
-    { const Rs = B.roadsign, late = S.hourOf(s) >= CONFIG.market.close - 1; out.push({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24, 36, 24], label: s.carrying ? 'Put down what you carry first' : late ? 'Too late to go to the market today' : 'Go to the market  (an hour\'s walk)' }); }
+    { const Rs = S.roadSignPos(s), late = S.hourOf(s) >= CONFIG.market.close - 1; out.push({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24, 36, 24], label: s.carrying ? 'Put down what you carry first' : late ? 'Too late to go to the market today' : 'Go to the market  (an hour\'s walk)' }); }
     if ((!it || it.kind === 'tool') && s.truck) { const w = s.world, forks = s.forklift?.mounted && s.forklift.crates.length; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { if (!(forks ? isCleared(w, x, y) && Math.abs(x + 0.5 - s.player.x) < 3 && Math.abs(y + 0.5 - s.player.y) < 3 : S.inBayOf(s, x, y))) continue; const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && !t.track && !t.tilled && !t.obj && !isTruckTile(x, y)) out.push({ kind: 'bayspot', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: forks ? 'Set a crate down' : 'Set a free crate here' }); } }
     if (s.truck) { const Bd = B.board; out.push({ kind: 'board', near: { ...Bd, w: 1, h: 1 }, rect: [Bd.x * 16 - 10, (Bd.y + 1) * 16 - 24, 36, 14], label: `Loading bay · ${S.bayBoard(s).count} tonight  (E: open)` }); }
     const Sg = B.sign; if (s.truck && parcels) out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` }); else out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: s.orders.length ? `Catalogue  (${s.orders.length} ordered)` : this.flag ? 'Catalogue  (new: you can afford something)' : 'Catalogue' });
@@ -769,7 +768,7 @@ export class Game {
       const cols = A.cols, rows = A.rowY.length, cw = (B.x1 - B.x0) / cols, ch = Math.min(8, cw + 1);
       const slotAt = i => { const r = Math.min(rows - 1, Math.floor(i / cols)), c = cols - 1 - i % cols; return [ox + (B.x0 + c * cw) * u, oy + A.rowY[r] * u, r]; };
       const crate = (x, y, w, h) => ctx.drawImage(crateSprite(1, true), Math.round(x), Math.round(y), Math.round(w * u), Math.round(h * u));
-      const mouth = [ox + 1 * u, oy + 4 * u], SLIDE = 0.55;   // the crates go in over the open tailgate, then slide along the floor
+      const mouth = [ox + 1 * u, oy + (A.rim + 1) * u], SLIDE = 0.55;   // the crates go in over the open tailgate, then slide along the floor
       const phase = f => { const k = Math.max(0, Math.min(1, f.t / (FLY_SECS - 0.05))); return k; };
       const inAir = new Set(this.flying.filter(f => phase(f) < 1).map(f => f.idx));
       if (this.forkAnim?.kind === 'load' && !this.forkAnim.flown) for (let k = 1; k <= this.forkAnim.n; k++) inAir.add(bed.length - k);   // still on the forks, rising
@@ -786,7 +785,7 @@ export class Game {
       const bx = Bd.x * T - cx - 10 * u, by = (Bd.y + 1) * T - cy - 24 * u + 2 * u; ctx.drawImage(boardSprite(), bx, by, 36 * u, 24 * u);
       const l1 = `${bb.count} TONIGHT`, l2 = formatMoney(bb.total); const cs = Math.max(1, Math.round(u / 2)); drawText(ctx, l1, bx + (36 * u - textWidth(l1, cs)) / 2, by + 2 * u, '#f5efd8', cs); drawText(ctx, l2, bx + (36 * u - textWidth(l2, cs)) / 2, by + 7 * u, '#f6c453', cs);
     } }); }
-    { const R = BUILDINGS.roadsign, u = CONFIG.scale; drawables.push({ y: R.y + 1, draw: () => ctx.drawImage(roadSignSprite('MARKET'), R.x * T - cx - 10 * u, (R.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // the way to the market
+    { const R = S.roadSignPos(s), u = CONFIG.scale; drawables.push({ y: R.y + 1, draw: () => ctx.drawImage(roadSignSprite('MARKET'), R.x * T - cx - 10 * u, (R.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // the way to the market
     drawables.push({ y: Wl.y + 1, draw: () => ctx.drawImage(wellSprite(this.action?.type === 'fill' || this.action?.type === 'drink' ? Math.floor(now / 200) % 2 : 0), Wl.x * T - cx - 4 * CONFIG.scale, (Wl.y + 1) * T - cy - 32 * CONFIG.scale, 24 * CONFIG.scale, 32 * CONFIG.scale) });
     const SR = S.objectPos(s, 'seedrack'), shownTray = S.activeTray(s), rackState = S.seedRackReady(s) ? 2 : shownTray ? 1 : 0;
     if (s.carrying !== 'seedrack') drawables.push({ y: SR.y + 1, draw: () => {

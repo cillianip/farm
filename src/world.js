@@ -19,7 +19,7 @@ export const BUILDINGS = {
   well: { x: 34, y: 16, w: 1, h: 1 },
   sign: { x: 34, y: 26, w: 1, h: 1 },       // delivery signpost
   crate: { x: 34, y: 27, w: 1, h: 1 },      // delivery crate at the end of the track that leaves the clearing
-  roadsign: { x: 39, y: 26, w: 1, h: 1 },   // where the track leaves: the sign to the market
+  roadsign: { x: 41, y: 30, w: 1, h: 1 },   // the sign to the market, past the bay's corner below the truck's nose: clear of the truck and in reach from the bay whatever truck stands there (Build 109; it was 39,26)
   board: { x: 33, y: 29, w: 1, h: 1 },      // the loading bay's board, below the start of the track
 };
 // The loading bay (Build 73): the gravel beside the start of the track. Delivery crates standing in it are what the truck
@@ -31,10 +31,10 @@ export const bayRect = level => BAY_LEVELS[Math.max(0, Math.min(BAY_LEVELS.lengt
 export const BAY = BAY_LEVELS[BAY_LEVELS.length - 1];
 export const inBay = (x, y, level = BAY_LEVELS.length - 1) => { const b = bayRect(level); return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; };
 // The truck parks on the end of the track, nose to the forest road; a bigger truck is longer, its tail further down the track
-export const TRUCK_LENGTHS = [3, 4, 5];
-export const truckSpot = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 41 - w, y: 27, w, h: 2 }; };
+export const TRUCK_LENGTHS = [4, 5, 6];   // Build 109: a tile longer at the nose (onto x 41), the tails where they were
+export const truckSpot = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 42 - w, y: 27, w, h: 2 }; };
 export const TRUCK_SPOT = truckSpot(0);
-export const BAY_GROUND = { x0: 33, x1: 40, y0: 29, y1: 32 };   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
+export const BAY_GROUND = { x0: 33, x1: 41, y0: 29, y1: 32 };   // x1 41 (Build 109): the trees stand back from the longer trucks' noses and the sign   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
 export const inBayGround = (x, y) => (x >= BAY_GROUND.x0 && x <= BAY_GROUND.x1 && y >= BAY_GROUND.y0 && y <= BAY_GROUND.y1) || (x === BUILDINGS.board.x && y === BUILDINGS.board.y);
 export const isTruckTile = (x, y, level = 0) => { const T = truckSpot(level); return x >= T.x && x < T.x + T.w && y >= T.y && y < T.y + T.h; };
 export const baySpots = (world, level) => { const b = bayRect(level); let n = 0; for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (!world.tiles[y * world.w + x].track && !isTruckTile(x, y)) n++; return n; };
@@ -80,6 +80,7 @@ export function isCleared(world, x, y) {
   if (x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1) return true;
   if (inBayGround(x, y)) return true;
   if (isTrack(x, y)) return true;
+  if (isTruckTile(x, y, TRUCK_LENGTHS.length - 1)) return true;   // where a truck can park, the trees are cut back
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }
