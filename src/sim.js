@@ -1457,10 +1457,10 @@ export function makeModelFarm() {
   tile(36, 29).obj = { kind: 'dcrate', items: [] }; tile(35, 30).obj = { kind: 'dcrate', items: [] };   // two crates set beside the hopper, as you would set them
   // Build 105, a test kit: everything the catalogue sells for carrying and loading, so it can be tried without buying it.
   // The forklift in the bay beside three full crates; the truck size can be swapped from its panel here.
-  state.forklift = makeForklift(38, 31);
+  state.forklift = makeForklift(34, 31);   // the bay's left corner, in view (the right one hides under the bars)
   for (const x of [36, 37, 38]) tile(x, 30).obj = { kind: 'dcrate', items: [{ species: carrot.id, q: 0, qty: CONFIG.truck.crateHolds }] };
   state.inventory.basket = 2;                                                               // the big basket
-  { const B = BUILDINGS.chest; state.barrow = makeBarrow(B.x + 1, B.y); addItem(state.barrow.slots, { kind: 'crop', species: carrot.id, qty: 40 }); }
+  state.barrow = makeBarrow(31, 28); addItem(state.barrow.slots, { kind: 'crop', species: carrot.id, qty: 40 });   // by the chests, where you start
   // the three sizes of field chest by the beds, stocked and labelled
   const stock = [[{ kind: 'seed', species: carrot.id, qty: 40 }, { kind: 'fuel', qty: 12 }], [{ kind: 'crop', species: carrot.id, qty: 99 }, { kind: 'crop', species: carrot.id, qty: 60 }], [{ kind: 'belt', qty: 30 }, { kind: 'line', qty: 30 }, { kind: 'pipe', qty: 20 }]];
   [26, 27, 28].forEach((x, lv) => { const o = { kind: "chest", level: lv, slots: new Array(chestSlots(lv)).fill(null) }; for (const it of stock[lv]) addItem(o, it); tile(x, 28).obj = o; });

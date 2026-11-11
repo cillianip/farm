@@ -69,7 +69,7 @@ export class Game {
     const g = document.getElementById('game'); g.style.width = this.vw + 'px'; g.style.height = this.vh + 'px'; g.style.marginTop = edge + 'px';
   }
   boot() {
-    if (new URLSearchParams(location.search).has('demo')) { this.demo = true; return S.makeModelFarm(); }
+    if (new URLSearchParams(location.search).has('demo')) { this.demo = true; this.offlineReport = 'Test kit: the barrow and three chest sizes beside you, the forklift and full crates in the bay, the big basket in your pockets. Open the truck to try each size.'; return S.makeModelFarm(); }
     const r = loadLocal();
     if (r?.state) {
       if (r.hours > 0.1) this.offlineReport = `Welcome back: ${r.hours.toFixed(1)} game hours passed while you were away.`;
@@ -84,11 +84,12 @@ export class Game {
   drawSign(chest, sx, top) {
     const L = S.chestLabel(chest); if (!L) return;
     const ctx = this.ctx, u = CONFIG.scale, h = u / 2, img = L.item && itemSprite(L.item, this.state.species);
-    if (img) {   // the frame: 10 world px, dark wood round a darker board, over the body
-      const fx = sx + 3 * u, fy = top + 6 * u;
-      ctx.fillStyle = '#3b2314'; ctx.fillRect(fx, fy, 10 * u, 10 * u); ctx.fillStyle = '#6b4423'; ctx.fillRect(fx + h, fy + h, 10 * u - 2 * h, 10 * u - 2 * h);
-      ctx.fillStyle = '#8c5a2b'; ctx.fillRect(fx + h, fy + h, 10 * u - 2 * h, h);
-      ctx.drawImage(img, fx + u, fy + u, 8 * u, 8 * u);
+    if (img) {   // a paper tag on the body like the lid's label, the item on it: 9 world px, a fine dark edge
+      const fx = sx + 3.5 * u, fy = top + 6.5 * u, S9 = 9 * u;
+      ctx.fillStyle = '#4a2f16'; ctx.fillRect(fx, fy, S9, S9);
+      ctx.fillStyle = '#f5e6c3'; ctx.fillRect(fx + h, fy + h, S9 - 2 * h, S9 - 2 * h);
+      ctx.fillStyle = '#e0cda2'; ctx.fillRect(fx + h, fy + S9 - 2 * h, S9 - 2 * h, h);
+      ctx.drawImage(img, fx + h, fy + h, 8 * u, 8 * u);
     }
     const text = L.text || ''; if (!text) return;
     const W = textWidth(text, 1) + 4, H = 9, x0 = Math.round(sx / h + 16 - W / 2) * h, y0 = top + h;   // the label: one line across the lid
