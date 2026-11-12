@@ -25,11 +25,11 @@ const fail = msg => ({ ok: false, msg });
 export const MARKET = {
   w: 22, h: 14,
   stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 2, w: 4, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },
-  deco: [   // other farmers' stalls: scenery for now
-    { x: 2, y: 7, variant: 3, name: 'Bakery', sub: 'A baker from the next village: loaves and buns, gone by noon.' },
-    { x: 18, y: 7, variant: 4, name: 'Flower stall', sub: 'Buckets of cut flowers. Lavender sells well here.' },
-    { x: 4, y: 10, variant: 5, back: true, name: 'Dairy', sub: 'Cheese wheels and butter from the hill farms.' },
-    { x: 16, y: 10, variant: 6, back: true, name: 'Honey', sub: 'Jars of honey. The bees work the flower farms nearby.' },
+  deco: [   // other people's stalls: scenery. Each pitch has its regulars; see stallsToday for who is there on a given day
+    { x: 2, y: 7, home: 'bakery', vendor: 6 },
+    { x: 18, y: 7, home: 'flowers', vendor: 7 },
+    { x: 4, y: 10, home: 'dairy', vendor: 8, back: true },
+    { x: 16, y: 10, home: 'honey', vendor: 9, back: true },
   ],
   fountain: { x: 10, y: 6, w: 2, h: 2 },
   store: { x: 12, y: 2 },                                    // the chest in the back of your tent
@@ -49,6 +49,29 @@ const BLOCKED = [
   { x: 9, y: 3, w: 4, h: 1 }, { x: 9, y: 2, w: 1, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter, the tent pole, the chest
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
 ];
+// Build 121: what the other stalls can be (sprite variant, name, a line about it). Goods are only drawn: none of it is
+// for sale, and none of it pretends to be a crop the game does not have.
+export const STALL_THEMES = {
+  bakery: { variant: 3, name: 'Bakery', sub: 'A baker from the next village: loaves and buns, gone by noon.' },
+  flowers: { variant: 4, name: 'Flower stall', sub: 'Buckets of cut flowers. Lavender sells well here.' },
+  dairy: { variant: 5, name: 'Dairy', sub: 'Cheese wheels and butter from the hill farms.' },
+  honey: { variant: 6, name: 'Honey', sub: 'Jars of honey. The bees work the flower farms nearby.' },
+  pottery: { variant: 7, name: 'Potter', sub: 'Pots and jugs, still warm from the kiln, or so the potter says.' },
+  wool: { variant: 8, name: 'Wool', sub: 'Skeins of spun wool from a sheep farm over the hill.' },
+  jam: { variant: 9, name: 'Jam and preserves', sub: 'Jars of jam and pickles. Somebody here cooks.' },
+};
+// Who has each pitch today: mostly its regulars, but about one day in four someone else turns up with another stall.
+// Decided by the farm and the day, so walking out and back does not change it.
+export function stallsToday(state) {
+  const day = dayOf(state), themes = Object.keys(STALL_THEMES), rolls = MARKET.deco.map((d, i) => makeRng((state.seed || 1) ^ hashString(`pitch${i}:${day}`)));
+  const visiting = rolls.map(r => r.chance(0.25)), inSquare = new Set(MARKET.deco.filter((d, i) => !visiting[i]).map(d => d.home));
+  return MARKET.deco.map((d, i) => {
+    const r = rolls[i], visitor = visiting[i];
+    const theme = visitor ? r.pick(themes.filter(t => !inSquare.has(t))) : d.home, T = STALL_THEMES[theme];   // a visitor brings something not already in the square
+    inSquare.add(theme);
+    return { ...d, theme, variant: T.variant, vendor: visitor ? 6 + ((d.vendor - 6 + 1 + r.int(0, 4)) % 6) : d.vendor, name: T.name, sub: visitor ? `${T.sub} Not the usual stall on this pitch.` : T.sub, visitor };
+  });
+}
 export const FAMILIES = ['root', 'gourd', 'vine', 'grain', 'bush', 'flower'];
 export const stallFront = key => { const st = MARKET.stalls[key]; return { x: st.x + st.w / 2, y: st.y + 2.5 }; };   // where a shopper stands to buy
 export const paved = (x, y) => { const P = MARKET.paved; return x >= P.x0 && x <= P.x1 && y >= P.y0 && y <= P.y1; };

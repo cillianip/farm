@@ -1593,6 +1593,12 @@ await test('seed book checklist: six finite lists (48 things), found from the sp
   const star = G.makeSpecies({ ...Object.values(s.species)[0].genome, archetype: 'star', traits: { glowing: true } }); s.species[star.id] = star; s.discovered.push(star.id);
   const again = S.discoveryChecklist(s); assert.equal(again.find(c => c.key === 'shape').found.star, star.id); assert.equal(again.find(c => c.key === 'trait').found.glowing, star.id);
 });
+await test('market keepers: each pitch has its regulars, about one day in four a visitor brings another stall, never two of a kind, and the day decides it', async () => {
+  const M = await import('../src/market.js'); const s = S.createState(4); let vis = 0;
+  for (let d = 1; d <= 120; d++) { s.minutes = (d - 1) * 1440 + 600; const t = M.stallsToday(s); assert.equal(new Set(t.map(x => x.theme)).size, t.length, 'no two of a kind'); vis += t.filter(x => x.visitor).length;
+    assert.deepEqual(M.stallsToday(s), t, 'the same all day'); }
+  assert.ok(vis / 480 > 0.15 && vis / 480 < 0.35, 'about a quarter are visitors: ' + vis / 480);
+});
 await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
   const { placeOrder } = await import('../src/catalog.js');
   const s = S.createState(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);

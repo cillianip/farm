@@ -1153,7 +1153,7 @@ export class Game {
     if (x === MARKET.store.x && y === MARKET.store.y) return { title: 'Tent chest', sub: `${s.market.store.slots.filter(Boolean).length} / ${s.market.store.slots.length} slots. Stock you leave here waits for your next visit.` };
     if (x >= F.x && x < F.x + F.w && y >= F.y && y < F.y + F.h) return { title: 'The fountain', sub: 'Empty hands to drink.' };
     if (MARKET.seats.some(q => y === q.y && x >= q.x && x < q.x + (q.w || 1))) return { title: 'A bench', sub: 'A seat looking at the fountain.' };
-    for (const d of MARKET.deco) if (y >= d.y - 1 && y <= d.y + 1 && x >= d.x && x < d.x + 2) return { title: d.name, sub: d.sub };
+    for (const d of M.stallsToday(s)) if (y >= d.y - 1 && y <= d.y + 1 && x >= d.x && x < d.x + 2) return { title: d.name, sub: d.sub };
     if (x === MARKET.homeSign.x && y === MARKET.homeSign.y) return { title: 'To the farm', sub: "An hour's walk back down the track." };
     if (x >= MARKET.gate.x && x < MARKET.gate.x + MARKET.gate.w && y >= MARKET.gate.y0) return { title: 'The gate', sub: 'Shoppers come and go this way.' };
     if (M.paved(x, y)) return { title: 'The square', sub: M.marketOpen(s) ? 'Shoppers walk the round between 8 and 6 and buy as they pass your counter.' : 'Quiet: the market is shut.' };
@@ -1183,7 +1183,11 @@ export class Game {
     { const St = MARKET.store; drawables.push({ y: St.y + 1, draw: () => { ctx.drawImage(groundPatch(), St.x * T - cx, St.y * T - cy, T, T); ctx.drawImage(chestSprite(this.ui.chestOpen === m.store && !!this.ui.openPanel, true), St.x * T - cx, (St.y + 1) * T - cy - 16 * u, T, 16 * u); } }); }
     { const F = MARKET.fountain; drawables.push({ y: F.y + F.h, draw: () => ctx.drawImage(fountainSprite(Math.floor(now / 260) % 2), F.x * T - cx, F.y * T - cy - 8 * u, 32 * u, 32 * u) }); }
     for (const q of MARKET.seats) drawables.push({ y: q.y + 1, draw: () => ctx.drawImage(longBenchSprite(q.face), q.x * T - cx, (q.y + 1) * T - cy - 12 * u, (q.w || 1) * T, 12 * u) });
-    for (const d of MARKET.deco) drawables.push({ y: d.y + 2, draw: () => ctx.drawImage(d.back ? stallBackSprite(d.variant) : stallSprite(d.variant), d.x * T - cx, d.y * T - cy - 12 * u, 32 * u, 28 * u) });   // Build 120: the other farmers' stalls
+    for (const d of M.stallsToday(s)) {   // the other stalls (Build 121: today's keepers, mostly the regulars)
+      const sx = d.x * T - cx, sy = d.y * T - cy - 12 * u, keeper = villagerSprite(d.vendor, d.back ? 'up' : 'down', 0);
+      if (d.back) drawables.push({ y: d.y + 2, draw: () => { ctx.drawImage(stallBackSprite(d.variant), sx, sy, 32 * u, 28 * u); ctx.drawImage(keeper, sx + 8 * u, sy + 10 * u, T, PLAYER_H * u); } });   // across the square: the keeper on our side, facing the fountain
+      else drawables.push({ y: d.y + 2, draw: () => { ctx.drawImage(keeper, sx + 8 * u, sy + 4 * u, T, PLAYER_H * u); ctx.drawImage(stallSprite(d.variant), sx, sy, 32 * u, 28 * u); } });   // the keeper behind the counter, under the awning
+    }
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
     for (const n of m.npcs) {
       const frame = n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;

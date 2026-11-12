@@ -1106,10 +1106,11 @@ export function stallSprite(variant = 0) {
     P.rect(2, 10, 2, 18, PAL.woodDark); P.rect(28, 10, 2, 18, PAL.woodDark); P.px(2, 10, PAL.woodLight); P.px(28, 10, PAL.woodLight);   // posts
     P.rect(0, 19, 32, 7, PAL.wood); P.rect(0, 19, 32, 1, PAL.woodLight); P.rect(0, 25, 32, 1, PAL.woodDark); P.rect(0, 22, 32, 1, PAL.woodDark);   // the counter
     P.rect(1, 26, 30, 2, PAL.woodDark); P.rect(3, 27, 26, 1, '#2f1f12');                                                                    // its shadow and feet
-    for (let x = 0; x < 32; x++) { const s = Math.floor(x / 4) % 2; P.rect(x, 2, 1, 8, s ? cloth : stripe); P.px(x, 2, s ? clothDark : stripeDark); P.px(x, 9, s ? clothDark : stripeDark); }   // the awning
-    for (let x = 0; x < 32; x += 4) { P.rect(x + 1, 10, 2, 1, Math.floor(x / 4) % 2 ? cloth : stripe); P.px(x + 1, 11, Math.floor(x / 4) % 2 ? clothDark : stripeDark); P.px(x + 2, 11, Math.floor(x / 4) % 2 ? clothDark : stripeDark); }   // scallops
+    const aw = variant < 3 ? 8 : 5;   // a keeper's stall has a shorter awning, so the keeper's face shows under it
+    for (let x = 0; x < 32; x++) { const s = Math.floor(x / 4) % 2; P.rect(x, 2, 1, aw, s ? cloth : stripe); P.px(x, 2, s ? clothDark : stripeDark); P.px(x, 1 + aw, s ? clothDark : stripeDark); }   // the awning
+    for (let x = 0; x < 32; x += 4) { P.rect(x + 1, 2 + aw, 2, 1, Math.floor(x / 4) % 2 ? cloth : stripe); P.px(x + 1, 3 + aw, Math.floor(x / 4) % 2 ? clothDark : stripeDark); P.px(x + 2, 3 + aw, Math.floor(x / 4) % 2 ? clothDark : stripeDark); }   // scallops
     P.rect(0, 1, 32, 1, PAL.woodDark); P.rect(0, 0, 32, 1, PAL.wood);                                                                       // the rail the awning hangs from
-    P.rect(6, 12, 20, 5, PAL.woodLight); P.rect(6, 12, 20, 1, '#c99a66'); P.rect(6, 16, 20, 1, PAL.woodDark);                                 // the name board under the awning
+    if (variant < 3) { P.rect(6, 12, 20, 5, PAL.woodLight); P.rect(6, 12, 20, 1, '#c99a66'); P.rect(6, 16, 20, 1, PAL.woodDark); }        // the name board under the awning (the other stalls show their keeper there instead)
     if (variant === 0) { P.rect(9, 13, 4, 3, '#e8a23b'); P.rect(14, 13, 4, 3, '#8fd36a'); P.rect(19, 13, 4, 3, '#e86a6a'); }                // yours: three bright squares, produce
     else if (variant === 1) { for (let i = 0; i < 4; i++) { P.px(10 + i * 4, 14, '#5e4a2a'); P.px(11 + i * 4, 13, '#8fd36a'); } }            // seeds: seeds and sprouts
     else if (variant === 2) { P.rect(10, 13, 2, 3, PAL.metal); P.rect(14, 14, 5, 1, PAL.metalDark); P.rect(21, 13, 2, 3, PAL.gold); }        // hardware: a bolt, a pipe, a can
@@ -1118,12 +1119,15 @@ export function stallSprite(variant = 0) {
 }
 // Build 120: the market's other stalls. Awning colours by variant (0 yours, 1 seeds, 2 hardware, 3 bakery, 4 flowers,
 // 5 dairy, 6 honey) and the goods set out on a counter whose top is at row y0.
-const STALL_STRIPE = [['#c8553d', '#a0412f'], ['#5fa14a', '#3f7a1f'], ['#4f8fcf', '#3f72a8'], ['#d9822b', '#a85a1f'], ['#c66aa8', '#94487c'], ['#e6c23a', '#b8952a'], ['#7a5fb0', '#5a448a']];
+const STALL_STRIPE = [['#c8553d', '#a0412f'], ['#5fa14a', '#3f7a1f'], ['#4f8fcf', '#3f72a8'], ['#d9822b', '#a85a1f'], ['#c66aa8', '#94487c'], ['#e6c23a', '#b8952a'], ['#7a5fb0', '#5a448a'], ['#b8653a', '#8a4826'], ['#6fa8a0', '#4a7f78'], ['#b8344a', '#8a2438']];   // + 7 pottery, 8 wool, 9 jam
 function stallGoods(P, variant, y0) {
   if (variant === 3) for (let i = 0; i < 4; i++) { const x = 4 + i * 7; P.rect(x, y0 - 3, 5, 3, '#c98a45'); P.rect(x, y0 - 3, 5, 1, '#e0a862'); P.px(x + 1, y0 - 2, '#a86a2c'); P.px(x + 3, y0 - 2, '#a86a2c'); }   // loaves
   if (variant === 4) for (let i = 0; i < 4; i++) { const x = 5 + i * 7; P.rect(x, y0 - 2, 3, 2, '#6b4423'); for (const [dx, c] of [[0, '#f2a7c3'], [1, '#f6c453'], [2, '#ffffff'], [-1, '#e86a6a'], [3, '#c66aa8']]) P.px(x + dx, y0 - 4 - (dx & 1), c); P.px(x + 1, y0 - 3, '#5fa14a'); }   // buckets of flowers
   if (variant === 5) for (let i = 0; i < 3; i++) { const x = 5 + i * 9; P.rect(x, y0 - 4, 6, 4, '#f0c94a'); P.rect(x, y0 - 4, 6, 1, '#f8dc7a'); P.rect(x + 1, y0 - 1, 4, 1, '#c99a2a'); P.px(x + 2, y0 - 3, '#d8b03a'); }   // cheese wheels
   if (variant === 6) for (let i = 0; i < 5; i++) { const x = 4 + i * 5; P.rect(x, y0 - 4, 3, 4, '#e89a2a'); P.rect(x, y0 - 4, 3, 1, '#f6e3b0'); P.px(x + 1, y0 - 2, '#ffc94a'); }   // jars of honey
+  if (variant === 7) for (let i = 0; i < 4; i++) { const x = 4 + i * 7, h = 4 + (i % 2); P.rect(x, y0 - h, 5, h, '#c0703e'); P.rect(x + 1, y0 - h - 1, 3, 1, '#9a5430'); P.rect(x, y0 - h, 1, h, '#d98a52'); P.px(x + 2, y0 - 2, '#8a4826'); }   // pots and jugs
+  if (variant === 8) for (let i = 0; i < 5; i++) { const x = 4 + i * 5, c = ['#f1f1f1', '#e8a23b', '#8fc4ef', '#c66aa8', '#8fd36a'][i]; P.rect(x, y0 - 3, 4, 3, c); P.px(x + 1, y0 - 2, 'rgba(0,0,0,0.18)'); P.px(x + 2, y0 - 3, 'rgba(255,255,255,0.4)'); }   // skeins of wool
+  if (variant === 9) for (let i = 0; i < 5; i++) { const x = 4 + i * 5, c = ['#b8344a', '#6a3a8a', '#e8823a', '#b8344a', '#5fa14a'][i]; P.rect(x, y0 - 4, 3, 4, c); P.rect(x, y0 - 4, 3, 1, '#f5e6c3'); P.px(x, y0 - 3, 'rgba(255,255,255,0.35)'); }   // jam and pickles
 }
 // The back of a stall (32×28), for those across the square that face the fountain: the striped roof from behind, the
 // counter's plain back boards, a crate of stock, the posts.
@@ -1207,12 +1211,18 @@ export function roadSignSprite(label = 'MARKET') {
   });
 }
 // Shoppers: the farmer's build in other clothes. Six looks; two go bare-headed.
-const VILLAGERS = [
+const VILLAGERS = [   // 0–5 shoppers; 6–11 stall keepers (Build 121), in aprons
   { shirt: '#5f84bd', shirtDark: '#3f5f94', bib: '#6b4423', bibDark: '#4a2f16', strap: '#8a6a44', hat: '#8a6a44', hatDark: '#6b4e2e', band: '#3b2314' },
   { shirt: '#8fd36a', shirtDark: '#5fa14a', bib: '#3b2314', bibDark: '#2a1a0c', strap: '#5e4a2a', hat: null, hair: '#2a1f14' },
   { shirt: '#e86a6a', shirtDark: '#b84848', bib: '#4a6fa5', bibDark: '#365582', strap: '#5f84bd', hat: '#f1f1f1', hatDark: '#cfcfcf', band: '#e86a6a', skin: '#c58c5a', skinDark: '#a06e42', hair: '#2a1f14' },
   { shirt: '#f6c453', shirtDark: '#d9a84e', bib: '#4a3220', bibDark: '#2f1f12', strap: '#6b4423', hat: null, hair: '#d9a84e', skin: '#f1c7a1' },
   { shirt: '#c47fe6', shirtDark: '#9a5cc0', bib: '#2a2a2a', bibDark: '#111', strap: '#555', hat: '#4a3220', hatDark: '#2f1f12', band: '#8a6a44', skin: '#8d5a3a', skinDark: '#6e4328', hair: '#1a1008' },
   { shirt: '#bfe9f7', shirtDark: '#8cc6f0', bib: '#8c5a2b', bibDark: '#6b4423', strap: '#b07a3e', hat: '#5fa14a', hatDark: '#3f7a1f', band: '#f6c453', hair: '#6b4423' },
+  { shirt: '#f5e6c3', shirtDark: '#d9c39a', bib: '#ffffff', bibDark: '#d9d9d9', strap: '#cfcfcf', hat: '#ffffff', hatDark: '#d9d9d9', band: '#e0cda2', skin: '#f1c7a1' },
+  { shirt: '#5fa14a', shirtDark: '#3f7a1f', bib: '#e8d4b8', bibDark: '#c9b08c', strap: '#a88a5a', hat: null, hair: '#b8653a', skin: '#f1c7a1' },
+  { shirt: '#8fc4ef', shirtDark: '#5f94c6', bib: '#f5f5f5', bibDark: '#d6d6d6', strap: '#bfbfbf', hat: '#c9a46b', hatDark: '#9c7a45', band: '#5a3a1e', skin: '#c99a73' },
+  { shirt: '#e6b13a', shirtDark: '#b8892a', bib: '#6b4423', bibDark: '#4a2f16', strap: '#8c5a2b', hat: null, hair: '#3b2314', skin: '#8d5a3a' },
+  { shirt: '#b8344a', shirtDark: '#8a2438', bib: '#e8d4b8', bibDark: '#c9b08c', strap: '#a88a5a', hat: '#2f4f2f', hatDark: '#1f3a1f', band: '#e8d4b8', skin: '#f1c7a1' },
+  { shirt: '#7a5fb0', shirtDark: '#5a448a', bib: '#c9a46b', bibDark: '#9c7a45', strap: '#6b4423', hat: null, hair: '#e8e8e8', skin: '#e0b48c' },
 ];
 export function villagerSprite(variant, dir, frame) { return figureSprite({ ...C, ...VILLAGERS[variant % VILLAGERS.length] }, `villager${variant}`, dir, frame, 'idle'); }
