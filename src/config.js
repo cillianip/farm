@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 130,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 131,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -131,6 +131,14 @@ export const CONFIG = {
     // (scaled by mood); patience: rounds they stand (base + mood × extra); insult: an offer under this share of their
     // bottom price costs two rounds; give: how far toward your offer their ask comes each round (base + mood × extra).
     haggle: { mood: [0.35, 0.95], maxCut: 0.35, patience: [2, 3], insult: 0.75, give: [0.25, 0.35], sour: 0.05 },
+    // Build 131: your stall's price tags and shoppers who bargain. Each thing on the counter has a worth (a crop: its
+    // sale price; seeds: the seed price, more for a rarer bred species, by tier; compost: what the compost sellers ask today
+    // for its grade, which moves a little day to day). A shopper's top price is worth × their appetite (wider for rare
+    // seeds, tight for compost: they can buy it elsewhere). Priced at its worth or under, they buy and tip as before; up
+    // to their top, they buy, no tip; up to reach × their top, they stop and bargain; beyond that it is too dear.
+    sell: { seedPremium: { common: 1, uncommon: 1.25, rare: 1.6, epic: 2.2, legendary: 3 }, compostRate: [3, 6, 10], compostSwing: 0.15,
+      appetite: { food: [1, 1.25], seed: [1, 1.3], rareSeed: [0.95, 1.8], fert: [0.9, 1.12] }, matchAppetite: 0.15, starAppetite: 0.05,
+      reach: 1.45, opening: [0.7, 0.88], patience: [2, 4], insult: 1.3, waitMinutes: 40, seedPacket: 3, gardenerChance: 0.25 },
     wantChance: 0.6, buyAnyChance: 0.5, twoChance: 0.35, tipMax: 0.25, matchTip: 0.1, starTip: 0.05, seedMarkup: 1.5, hardwareMarkup: 1.25, storeSlots: 16 },   // storeSlots: the chest in the back of your tent          // seed packets rotate every this many days
   // The cart's buyer has a daily order per kind of crop: the first `full` of a species in one pickup fetch the full price,
   // the next `full` the first step, and so on; the cart sells the surplus on cheaper. A crate of one crop pays less

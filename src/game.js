@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI } from './ui.js';
-import { towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -386,7 +386,7 @@ export class Game {
         s.player.sit = `${seat.x},${seat.y}`; s.player.x = seat.x; s.player.y = seat.y; s.player.dir = 'up'; this.sound.play('drop'); return true;
       }
       case 'fountain': { if (it) { this.ui.toast('Empty hands to drink'); return true; } this.startAction('drink', MARKET.fountain.x, MARKET.fountain.y, CONFIG.actions.drinkSeconds); return true; }
-      case 'stall': { if (it && (it.kind === 'crop' || it.kind === 'product')) { const r = M.stock(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 1, o.y - 0.2, '#f6c453'); this.sound.play('drop'); } } else this.ui.openStall(); return true; }
+      case 'stall': { if (M.sellable(it)) { const r = M.stock(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 1, o.y - 0.2, '#f6c453'); this.sound.play('drop'); } } else this.ui.openStall(); return true; }
       case 'merchant': { this.ui.openMerchant(o.key); return true; }
       case 'fchest': { const ch = s.world.tiles[o.y * s.world.w + o.x].obj; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
       case 'chest': { if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, BUILDINGS.chest.x + 0.5, BUILDINGS.chest.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(); return true; }
@@ -505,7 +505,9 @@ export class Game {
       const events = S.advance(s, dt);
       for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.save(); this.ui.openMorning(e.report); }
       for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453'); this.sound.play('coin'); } }
+      for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3');
       if (s.market?.events?.length) s.market.events = [];
+      this.ui.haggleCard();
     }
     this.moving = false;
     if (this.press) { this.press.t += dt; if (this.press.t >= CONFIG.player.pickUpSeconds) { const h = this.press.hit, r = h.kind === 'fchest' ? S.pickUpChest(s, h.x, h.y) : h.kind === 'dcrate' ? S.pickUpCrate(s, h.x, h.y) : S.pickUp(s, h.kind); if (r.msg) this.ui.toast(r.msg); this.press = null; } }
@@ -1248,7 +1250,13 @@ export class Game {
         if (n.bubble) {   // what they think: the thing they bought, what they wanted, or nothing
           const bx = nx + 10 * u, by = ny - 12 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - u, by - u, 12 * u, 12 * u); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, 10 * u, 10 * u); ctx.fillRect(bx + 2 * u, by + 10 * u, 2 * u, u);
           const b = n.bubble;
-          if (b.kind === 'bought') { const sp = s.species[b.species]; if (sp) ctx.drawImage(b.product ? driedSprite(sp, true) : produceSprite(sp, true), bx + u, by + u, 8 * u, 8 * u); if (b.match) { ctx.fillStyle = '#f6c453'; ctx.fillRect(bx + 8 * u, by - u, 2 * u, 2 * u); } }
+          if (b.kind === 'bought') { const sp = s.species[b.species]; if (b.fert) ctx.drawImage(fertIcon(fertLook(b.fert)), bx + u, by + u, 8 * u, 8 * u); else if (sp) ctx.drawImage(b.seed ? seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1) : b.product ? driedSprite(sp, true) : produceSprite(sp, true), bx + u, by + u, 8 * u, 8 * u); if (b.match) { ctx.fillStyle = '#f6c453'; ctx.fillRect(bx + 8 * u, by - u, 2 * u, 2 * u); } }
+          else if (b.kind === 'offer' || b.kind === 'dear') {   // a coin and "?" (an offer) or "!" (too dear)
+            const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + x * u, by + y * u, w * u, h * u); };
+            P(1, 3, 4, 4, '#b57a1f'); P(2, 2, 2, 6, '#b57a1f'); P(1, 3, 4, 4, '#b57a1f'); P(2, 3, 2, 4, '#f6c453'); P(2, 3, 1, 1, '#fff3cf');
+            const c = b.kind === 'offer' ? '#3b2314' : '#b5532b';
+            if (b.kind === 'offer') { P(6, 2, 3, 1, c); P(8, 3, 1, 2, c); P(7, 5, 1, 1, c); P(7, 7, 1, 1, c); } else { P(7, 2, 1, 4, c); P(7, 7, 1, 1, c); }
+          }
           else { ctx.fillStyle = '#8a6a44'; ctx.fillRect(bx + 2 * u, by + 5 * u, u, u); ctx.fillRect(bx + 4.5 * u, by + 5 * u, u, u); ctx.fillRect(bx + 7 * u, by + 5 * u, u, u); }
         }
       } });

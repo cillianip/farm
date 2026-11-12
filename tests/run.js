@@ -542,6 +542,45 @@ await test('weather: humidity slows evaporation, rain days are humid; the hoe dr
   assert.ok(rep.humidity >= 20 && rep.humidity <= 98); if (rep.rain) assert.ok(rep.humidity >= 85);
   assert.ok(Math.abs(S.effectiveHoursPerDay() - 19) < 1e-9);
 });
+await test('selling at your stall: price tags; at worth they tip; dearer, the keen still pay; too dear they bargain (accept, counter, refuse, patience) or walk; seeds by the packet with a premium for rare bred kinds; compost priced against the sellers', async () => {
+  const M = await import('../src/market.js'); const s = S.createState(23); s.minutes = 9 * 60; S.travel(s, 'market');
+  const carrot = byName(s, 'Carrot'), crop = { kind: 'crop', species: carrot.id, qty: 30 };
+  s.market.counter.slots[0] = { ...crop };
+  const w = M.worth(s, crop); assert.ok(Math.abs(w - salePrice(s, crop)) < 0.01, 'a crop is worth its sale price'); assert.equal(M.priceOf(s, crop), w, 'priced at its worth to start');
+  M.setPrice(s, crop, w * 2); assert.equal(M.priceOf(s, crop), Math.round(w * 2 * 100) / 100); M.setPrice(s, crop, null); assert.equal(M.priceOf(s, crop), w, 'back to worth');
+  // a bred rare species' seeds are worth more than its plain seed price; a shop species' are not
+  const bred = Object.values(s.species).find(sp => sp.shop); assert.equal(M.worth(s, { kind: 'seed', species: bred.id, qty: 1 }), Math.round(bred.seedPrice * 100) / 100);
+  const rare = { ...bred, id: 'rare-x', shop: false, tier: 'rare' }; s.species[rare.id] = rare;
+  assert.ok(M.worth(s, { kind: 'seed', species: rare.id, qty: 1 }) > rare.seedPrice * 1.5, 'a premium for rare bred seeds');
+  // compost is worth what the compost sellers ask for its grade today
+  const bag = { kind: 'fert', fert: { name: 'Speed compost II', grade: 2, stats: { speed: 0.4 }, budget: 0.4, id: 'fx' }, qty: 4 };
+  assert.equal(M.worth(s, bag), M.compostRates(s)[1]);
+  // at its worth: sold with a tip, every time someone takes it
+  const sale = () => { const n = M.spawnShopper(s, null) || s.market.npcs[s.market.npcs.length - 1]; n.qty = 1; return n; };
+  // way too dear: nobody pays, nobody bargains
+  M.setPrice(s, crop, w * 3);
+  let money = s.money, walked = 0, bargained = 0;
+  for (let k = 0; k < 30; k++) { const n = sale(); n.shopped = false; s.market.haggle = null; M._buy(s, n); if (s.market.haggle) bargained++; else if (n.bubble?.kind === 'dear') walked++; }
+  assert.equal(s.money, money, 'three times its worth: nobody pays'); assert.ok(walked > 0);
+  // a little dear: some pay outright, some bargain
+  M.setPrice(s, crop, w * 1.15); let paid = 0; bargained = 0;
+  for (let k = 0; k < 40; k++) { s.market.haggle = null; const m0 = s.money, n = sale(); M._buy(s, n); if (s.money > m0) { paid++; assert.ok(Math.abs((s.money - m0) - Math.round(w * 1.15 * 100) / 100) < 0.011, 'dear: no tip'); } else if (s.market.haggle) bargained++; }
+  assert.ok(paid > 0 && bargained > 0, `paid ${paid}, bargained ${bargained}`);
+  // a bargain: accept their offer
+  const open = () => { for (let k = 0; k < 200; k++) { s.market.haggle = null; const n = sale(); M._buy(s, n); if (s.market.haggle) return s.market.haggle; } };
+  let h = open(), m1 = s.money; assert.ok(h.offer < h.tag && h.offer <= h.top); assert.ok(M.acceptOffer(s).ok); assert.ok(Math.abs((s.money - m1) - h.offer * h.qty) < 0.011, 'sold at their offer'); assert.equal(s.market.haggle, null);
+  // counter at or under their top: sold at your counter
+  h = open(); m1 = s.money; const c = Math.round(h.top * 100) / 100; assert.ok(M.counterOffer(s, c).ok); assert.ok(Math.abs((s.money - m1) - c * h.qty) < 0.011, 'sold at your counter');
+  // greedy counters: they come up toward their top, never past it, then walk
+  h = open(); m1 = s.money; let r, guard = 0; do { r = M.counterOffer(s, h.tag); if (!r.walked) assert.ok(s.market.haggle.offer <= h.top + 0.001, 'never past their top'); } while (!r.walked && ++guard < 10);
+  assert.ok(r.walked, 'out of patience, they walk'); assert.equal(s.money, m1); assert.equal(s.market.haggle, null);
+  // refuse; and a bargain left too long ends on its own
+  open(); assert.ok(M.refuseOffer(s).ok); assert.equal(s.market.haggle, null);
+  h = open(); s.minutes = h.until + 1; tickMinutes(s, 1); assert.equal(s.market.haggle, null, 'they gave up waiting');
+  // seeds go by the packet
+  s.market.counter.slots[1] = { kind: 'seed', species: rare.id, qty: 9 }; s.market.counter.slots[0] = null; M.setPrice(s, { kind: 'seed', species: rare.id, qty: 1 }, null);
+  const left = () => s.market.counter.slots[1]?.qty ?? 0, q0 = left(); const n = sale(); n.want = 'seeds'; s.market.haggle = null; M._buy(s, n); assert.equal(q0 - left(), 3, 'a packet of three');
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');
@@ -926,7 +965,7 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   assert.ok(Math.abs(S.hourOf(s) - (9 + C.travelMinutes / 60)) < 0.01, 'an hour passed: ' + S.hourOf(s));
   assert.ok(M.marketOpen(s)); assert.ok(s.world.tiles[W.BUILDINGS.roadsign.y * s.world.w + W.BUILDINGS.roadsign.x].t === 'roadsign');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok && r.moved === 20, JSON.stringify(r)); assert.equal(M.counterCount(s), 20);
-  assert.equal(M.stock(s, 0).msg, 'Shoppers here want food: crops and dried goods sell');
+  assert.equal(M.stock(s, 0).msg, 'Crops, dried goods, seeds and compost sell here');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok); assert.equal(M.counterCount(s), 40);
   const m0 = s.money, e0 = s.stats.earned; let mins = 0;
   while (s.market.today.sold === 0 && mins < 120) { tickMinutes(s, 1); mins++; }

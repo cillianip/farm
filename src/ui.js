@@ -756,13 +756,28 @@ export class UI {
       const grid = el('div', 'pslots');
       m.counter.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: 'empty', hover: true }); if (it) sl.onclick = () => { const r = M.takeBack(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; grid.appendChild(sl); });
       body.appendChild(grid);
-      body.appendChild(el('div', 'pc-sec', `Pockets · click a crop to put the stack out`));
+      // Build 131: your prices. One tag per kind of thing on the counter, set with a slider; its worth beside it
+      const kinds = new Map(); m.counter.slots.forEach(it => { if (it && !kinds.has(itemKey(it))) kinds.set(itemKey(it), it); });
+      if (kinds.size) {
+        body.appendChild(el('div', 'pc-sec', 'Your prices <span class="muted">· each · at its worth or under they tip; over it, some bargain</span>'));
+        for (const it of kinds.values()) {
+          const w = M.worth(s, it), tag = M.priceOf(s, it), row = el('div', 'price-row');
+          row.appendChild(el('div', 'price-name', `${esc(itemName(it, s.species))}${it.kind === 'seed' ? ' <span class="muted">(packets of 3)</span>' : ''}<br><span class="muted">worth ${formatMoney(w)}${it.kind === 'fert' ? ' at the compost sellers' : ''}</span>`));
+          const sl = el('input'); sl.type = 'range'; sl.min = Math.max(0.05, Math.round(w * 0.5 * 100) / 100); sl.max = Math.round(w * 3 * 100) / 100; sl.step = 0.01; sl.value = tag; sl.className = 'haggle-slider';
+          const lab = el('div', 'price-tag' + (tag > w + 0.001 ? ' dear' : tag < w - 0.001 ? ' cheap' : ''), formatMoney(tag));
+          sl.oninput = () => { const v = +sl.value; M.setPrice(s, it, v); lab.innerHTML = formatMoney(M.priceOf(s, it)); lab.className = 'price-tag' + (v > w + 0.001 ? ' dear' : v < w - 0.001 ? ' cheap' : ''); };
+          const rs = el('button', 'small', 'Worth'); rs.title = 'Back to what it is worth'; rs.onclick = () => { M.setPrice(s, it, null); this.refresh(); };
+          row.appendChild(sl); row.appendChild(lab); row.appendChild(rs); body.appendChild(row);
+        }
+      }
+      { const cr = M.compostRates(s); body.appendChild(el('div', 'pc-note', `The compost sellers ask ${cr.map((p, i) => ['I', 'II', 'III'][i] + ' ' + formatMoney(p)).join(' · ')} a bag today: price yours against them.`)); }
+      body.appendChild(el('div', 'pc-sec', `Pockets · click a stack to put it out`));
       const pk = el('div', 'pslots');
-      s.inventory.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: `pocket ${i + 1}`, cls: it && !isFood(it) ? 'locked' : '', hover: true }); if (isFood(it)) sl.onclick = () => { const r = M.stock(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; pk.appendChild(sl); });
+      s.inventory.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: `pocket ${i + 1}`, cls: it && !M.sellable(it) ? 'locked' : '', hover: true }); if (M.sellable(it)) sl.onclick = () => { const r = M.stock(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; pk.appendChild(sl); });
       body.appendChild(pk);
       body.appendChild(el('div', 'pc-sec', 'Today'));
       body.appendChild(el('div', 'pc-row', `<span>Sold</span><span>${t.sold} for <b>${formatMoney(t.money)}</b>${t.tips ? ` <span class="up">(${formatMoney(t.tips)} in tips)</span>` : ''}</span></div>`));
-      body.appendChild(el('div', 'pc-note', 'Shoppers pay full price, no daily order, and tip: more for the kind of food they came for and for starred crops. Roots, gourds, vine fruit, grain, berries and flowers each have their fans, so a mixed counter sells to more of them. Nothing sells while you are away.'));
+      body.appendChild(el('div', 'pc-note', 'At its worth, shoppers pay and tip: more for what they came for and for stars. Price it higher and those who want it most still pay; some stop and bargain, and the rest walk on. Roots, gourds, vine fruit, grain, berries, flowers, seeds and compost each have their fans. Nothing sells while you are away.'));
       const home = el('button', 'primary', 'Pack up and walk home'); home.style.marginTop = '10px';
       home.onclick = () => { const r = M.packUp(s); if (r.left) this.toast(`${r.left} stay on the counter for next time: no pocket for them`); g.travelTo('farm'); };
       body.appendChild(home);
@@ -806,6 +821,27 @@ export class UI {
         body.appendChild(row);
       }
     }, 'merchant');
+  }
+
+  // Build 131: a shopper bargaining at your stall: what they want, your price, their offer; accept, counter or refuse.
+  // Rebuilt only when the bargain changes (game.js calls this every frame).
+  haggleCard() {
+    const s = this.state, h = s.market?.at ? s.market.haggle : null, key = h ? `${h.npc}:${h.v}` : '';
+    if (key === this.haggleKey) return; this.haggleKey = key;
+    let card = document.getElementById('haggle-card');
+    if (!h) { card?.remove(); return; }
+    if (!card) { card = el('div', 'haggle-card'); card.id = 'haggle-card'; document.getElementById('game').appendChild(card); }
+    const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key), g = this.game, done = r => { if (!r.ok) { this.toast(r.msg); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } this.refresh(); };
+    card.innerHTML = '';
+    card.appendChild(el('div', 'haggle-say', esc(h.line)));
+    card.appendChild(el('div', 'muted', `${it ? esc(itemName(it, s.species)) : 'Your stock'} ×${h.qty} · your price ${formatMoney(h.tag)} each · they offer <b>${formatMoney(h.offer)}</b>`));
+    const row = el('div', 'haggle-row');
+    const ac = el('button', 'small primary', `Accept ${formatMoney(h.offer)}`); ac.onclick = () => done(M.acceptOffer(s)); row.appendChild(ac);
+    const sl = el('input'); sl.type = 'range'; sl.min = h.offer; sl.max = h.tag; sl.step = 0.01; sl.value = Math.round((h.offer + h.tag) / 2 * 100) / 100; sl.className = 'haggle-slider';
+    const co = el('button', 'small', `Counter ${formatMoney(+sl.value)}`); sl.oninput = () => { co.innerHTML = `Counter ${formatMoney(+sl.value)}`; }; co.onclick = () => done(M.counterOffer(s, +sl.value));
+    row.appendChild(sl); row.appendChild(co);
+    const no = el('button', 'small', 'No deal'); no.onclick = () => done(M.refuseOffer(s)); row.appendChild(no);
+    card.appendChild(row);
   }
 
   // The title screen (Build 117): the logo over the farm, and the choices. step: 'menu' | 'confirm' | 'name'

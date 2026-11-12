@@ -232,3 +232,10 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .haggle-strip { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; padding: 8px; background: #efdcb0; border: 2px dashed #c9a86c; }
 .haggle-say { flex-basis: 100%; font-size: 9px; color: #5a3a1e; }
 .haggle-slider { flex: 1; min-width: 140px; accent-color: #8c5a2b; }
+.price-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.price-name { flex: 0 0 150px; font-size: 9px; line-height: 1.5; }
+.price-tag { flex: 0 0 52px; text-align: right; font-weight: bold; }
+.price-tag.dear { color: #b5532b; } .price-tag.cheap { color: #4f8a3a; }
+.haggle-card { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(520px, 92%); padding: 10px 12px; background: #f5e6c3; border: 3px solid #3b2314; box-shadow: 0 4px 0 rgba(0,0,0,0.35); z-index: 30; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+.haggle-card .haggle-row { justify-content: flex-start; align-items: center; flex-wrap: nowrap; }
+.haggle-card .haggle-say { font-size: 12px; } .haggle-card .muted { font-size: 11px; }

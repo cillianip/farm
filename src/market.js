@@ -4,7 +4,8 @@
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem, removeFromSlot, hasRoom, makeInventory, itemKey, isFood } from './items.js';
-import { salePrice } from './economy.js';
+import { salePrice, formatMoney } from './economy.js';
+import { fertGrade } from './fertiliser.js';
 import { WILD_BASES, WILD_NAMES, STARTER_KEYS } from './genetics.js';
 import { seedSpecies } from './catalog.js';
 
@@ -99,6 +100,7 @@ export function depart(state, dest) {
 }
 export function arrive(state, dest) {
   const m = ensureMarket(state);
+  m.haggle = null;
   if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) m.today = { day: dayOf(state), sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
 }
@@ -107,7 +109,7 @@ export function arrive(state, dest) {
 export function stock(state, slotIndex) {
   const m = ensureMarket(state), it = state.inventory.slots[slotIndex];
   if (!it) return fail('');
-  if (!isFood(it)) return fail('Shoppers here want food: crops and dried goods sell');
+  if (!sellable(it)) return fail('Crops, dried goods, seeds and compost sell here');
   const left = addItem(m.counter, { ...it }); const moved = it.qty - left;
   if (!moved) return fail('The counter is full');
   removeFromSlot(state.inventory, slotIndex, moved);
@@ -129,7 +131,7 @@ export const counterCount = state => ensureMarket(state).counter.slots.reduce((n
 // m.events for the screen (floats, bubbles) and forgotten by the next tick.
 export function spawnShopper(state, want) {
   const m = ensureMarket(state), C = CONFIG.market, r = makeRng(state.seed ^ hashString('shopper' + m.count));
-  if (want === undefined) want = r.chance(C.wantChance) ? (r.chance(CONFIG.dried.wantChance) ? 'dried' : r.pick(FAMILIES)) : null;
+  if (want === undefined) want = r.chance(C.wantChance) ? (r.chance(CONFIG.dried.wantChance) ? 'dried' : r.chance(C.sell.gardenerChance) ? r.pick(['seeds', 'compost']) : r.pick(FAMILIES)) : null;
   // Build 127: an errand list: your stall (most of them), a stall or two of the others, maybe a sit or a look at the fountain
   const others = ['seeds', 'hardware', 'deco0', 'deco1', 'deco2', 'deco3'], plan = [];
   for (let k = r.int(1, 2); k > 0; k--) plan.push(r.pick(others));
@@ -179,6 +181,7 @@ export function marketTick(state, dtMinutes) {
     if (m.nextAt == null) { const r = makeRng(state.seed ^ hashString('shopper' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]); }
     if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]); }
   } else m.nextAt = null;
+  if (m.haggle && (now >= m.haggle.until || !haggler(state))) endHaggle(state, haggler(state), 'walk', '"Never mind."');   // Build 131: they waited long enough
   const keep = [];
   for (const n of m.npcs) {
     if (!n.plan) { n.plan = []; n.route = [MARKET.entry, MARKET.spawn]; n.phase = 'out'; }   // a shopper from before Build 127: off home
@@ -192,6 +195,7 @@ export function marketTick(state, dtMinutes) {
       }
     }
     else if (n.phase === 'do') {
+      if (m.haggle?.npc === n.id) { keep.push(n); continue; }   // Build 131: bargaining: they wait for your answer
       n.t += dtMinutes;
       if (n.t >= n.spot.mins) { n.bubble = null; const sp = n.spot; n.ri = sp.ring; nextErrand(state, n); n.route.unshift(MARKET.ring[sp.ring]); if (sp.via) n.route.unshift(sp.via); }   // back to the round first (off the bench first), so nobody cuts a stall's corner
     }
@@ -201,24 +205,90 @@ export function marketTick(state, dtMinutes) {
 }
 // a shopper sitting on a bench right now (for drawing)
 export const sitting = n => n.phase === 'do' && !!n.spot?.seat;
+// Build 131: what sells at your stall, what a thing is worth there, and the price you have put on it
+export const sellable = it => isFood(it) || it?.kind === 'seed' || it?.kind === 'fert';
+const r2 = v => Math.round(v * 100) / 100;
+// what the compost sellers ask for a bag of each grade today
+export const compostRates = state => { const S = CONFIG.market.sell, r = makeRng((state.seed || 1) ^ hashString('compost' + dayOf(state))); return S.compostRate.map(p => r2(p * (1 + r.range(-S.compostSwing, S.compostSwing)))); };
+export function worth(state, it) {
+  if (it.kind === 'fert') return compostRates(state)[fertGrade(it.fert) - 1] ?? compostRates(state)[0];
+  const sp = state.species[it.species]; if (!sp) return 0;
+  if (it.kind === 'seed') return r2(sp.seedPrice * (sp.shop ? 1 : CONFIG.market.sell.seedPremium[sp.tier] || 1));
+  return r2(salePrice(state, it));
+}
+export const priceOf = (state, it) => ensureMarket(state).prices?.[itemKey(it)] ?? worth(state, it);
+export function setPrice(state, it, price) { const m = ensureMarket(state); m.prices = m.prices || {}; const w = worth(state, it); if (price == null || Math.abs(price - w) < 0.005) delete m.prices[itemKey(it)]; else m.prices[itemKey(it)] = Math.max(0.05, r2(price)); }
+const matchesWant = (state, it, want) => want === 'dried' ? it.kind === 'product' : want === 'seeds' ? it.kind === 'seed' : want === 'compost' ? it.kind === 'fert' : isFood(it) && state.species[it.species]?.genome.family === want;
+// the most this shopper would pay for one
+function topPrice(state, it, n, match, r) {
+  const S = CONFIG.market.sell, sp = state.species[it.species], a = it.kind === 'fert' ? S.appetite.fert : it.kind === 'seed' ? (sp && !sp.shop && sp.tier !== 'common' ? S.appetite.rareSeed : S.appetite.seed) : S.appetite.food;
+  return r2(worth(state, it) * (r.range(a[0], a[1]) + (match ? S.matchAppetite : 0) + (it.q || 0) * S.starAppetite));
+}
+// one sale off the counter: the money, the day's tally, the bubble and the float
+function sell(state, n, slot, qty, each, tip, match) {
+  const m = state.market, it = m.counter.slots[slot], total = r2(each * qty + tip);
+  removeFromSlot(m.counter, slot, qty);
+  state.money = r2(state.money + total);
+  state.stats.earned = r2((state.stats.earned || 0) + total); state.stats.sold = (state.stats.sold || 0) + qty;
+  m.today.sold += qty; m.today.money = r2(m.today.money + total); m.today.tips = r2(m.today.tips + tip);
+  m.lifetime.sold += qty; m.lifetime.money = r2(m.lifetime.money + total);
+  n.bubble = { kind: 'bought', species: it.species, fert: it.kind === 'fert' ? it.fert : null, seed: it.kind === 'seed', qty, match, product: it.product || null };
+  m.events.push({ type: 'sale', total, tip, qty, species: it.species, x: n.x, y: n.y });
+  return total;
+}
+const unitsFor = (it, n) => Math.min(it.qty, n.qty * (it.kind === 'seed' ? CONFIG.market.sell.seedPacket : 1));   // seeds go by the packet
 function buy(state, n) {
-  const m = state.market, C = CONFIG.market, r = makeRng(state.seed ^ hashString('buy' + n.id));
+  const m = state.market, C = CONFIG.market, S = C.sell, r = makeRng(state.seed ^ hashString('buy' + n.id));
   const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it);
   if (!stacks.length) { n.bubble = { kind: 'none' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); return; }
-  const matches = stacks.filter(s => n.want && (n.want === 'dried' ? s.it.kind === 'product' : state.species[s.it.species]?.genome.family === n.want));
+  const matches = stacks.filter(s => n.want && matchesWant(state, s.it, n.want));
   let pick = null, match = false;
   if (matches.length) { pick = r.pick(matches); match = true; }
   else if (!n.want || r.chance(C.buyAnyChance)) pick = r.pick(stacks);
   if (!pick) { n.bubble = { kind: 'want', want: n.want }; m.events.push({ type: 'pass', x: n.x, y: n.y }); return; }
-  const it = pick.it, qty = Math.min(it.qty, n.qty), base = salePrice(state, it) * qty;
-  const tipRate = r.range(0, C.tipMax) + (match ? C.matchTip : 0) + (it.q || 0) * C.starTip, tip = Math.round(base * tipRate * 100) / 100, total = Math.round((base + tip) * 100) / 100;
-  removeFromSlot(m.counter, pick.i, qty);
-  state.money = Math.round((state.money + total) * 100) / 100;
-  state.stats.earned = Math.round(((state.stats.earned || 0) + total) * 100) / 100; state.stats.sold = (state.stats.sold || 0) + qty;
-  m.today.sold += qty; m.today.money = Math.round((m.today.money + total) * 100) / 100; m.today.tips = Math.round((m.today.tips + tip) * 100) / 100;
-  m.lifetime.sold += qty; m.lifetime.money = Math.round((m.lifetime.money + total) * 100) / 100;
-  n.bubble = { kind: 'bought', species: it.species, qty, match, product: it.product || null };
-  m.events.push({ type: 'sale', total, tip, qty, species: it.species, x: n.x, y: n.y });
+  const it = pick.it, qty = unitsFor(it, n), tag = priceOf(state, it), w = worth(state, it), top = topPrice(state, it, n, match, r);
+  if (tag <= w + 0.001) {   // at its worth or under: bought, and a tip for a fair price, more for what they came for and for stars
+    const tipRate = r.range(0, C.tipMax) + (match ? C.matchTip : 0) + (it.q || 0) * C.starTip;
+    sell(state, n, pick.i, qty, tag, r2(tag * qty * tipRate), match); return;
+  }
+  if (tag <= top) { sell(state, n, pick.i, qty, tag, 0, match); return; }   // dear, but worth it to them
+  if (tag <= top * S.reach && !m.haggle) {   // too dear, but close: they stop and make you an offer
+    const offer = r2(Math.max(w * 0.6, top * r.range(S.opening[0], S.opening[1])));
+    m.haggle = { npc: n.id, key: itemKey(it), qty, tag, top, offer, patience: r.int(S.patience[0], S.patience[1]), until: state.minutes + S.waitMinutes, match, rounds: 0, v: 1, line: r.pick([`"Would you take ${formatMoney(offer)}?"`, `"${formatMoney(tag)}? I'll give you ${formatMoney(offer)}."`, `"Bit steep. ${formatMoney(offer)}?"`]) };
+    n.bubble = { kind: 'offer' }; return;
+  }
+  n.bubble = { kind: 'dear' }; m.events.push({ type: 'pass', x: n.x, y: n.y });   // too dear: they walk on
+}
+export const _buy = buy;   // for the tests
+// The bargain at your stall (Build 131): they made an offer for what you have priced too high. You accept it, name your
+// own price (taken if it is at or under their top; otherwise they come up part of the way, at the cost of their
+// patience, double for a greedy ask), or send them off. They will not wait forever.
+const haggler = state => { const m = ensureMarket(state); return m.haggle ? m.npcs.find(n => n.id === m.haggle.npc) : null; };
+function endHaggle(state, n, how, line) {
+  const m = state.market; m.haggle = null;
+  if (n) { if (how === 'walk') n.bubble = { kind: 'dear' }; n.t = n.spot?.mins ?? 0; }
+  m.events.push({ type: 'haggle', how, line, x: n?.x, y: n?.y });
+}
+function closeDeal(state, each) {
+  const m = state.market, h = m.haggle, n = haggler(state), slot = m.counter.slots.findIndex(it => it && itemKey(it) === h.key);
+  if (slot < 0 || !n) { endHaggle(state, n, 'walk', '"Oh, it\'s gone."'); return fail('It is not on the counter any more'); }
+  const qty = Math.min(h.qty, m.counter.slots[slot].qty), total = sell(state, n, slot, qty, each, 0, h.match);
+  endHaggle(state, n, 'deal', '"Deal."');
+  return { ok: true, msg: '', sold: qty, total, float: `+${formatMoney(total)}` };
+}
+export function acceptOffer(state) { const h = ensureMarket(state).haggle; if (!h) return fail('Nobody is bargaining'); return closeDeal(state, h.offer); }
+export function refuseOffer(state) { const h = ensureMarket(state).haggle; if (!h) return fail('Nobody is bargaining'); endHaggle(state, haggler(state), 'walk', '"Suit yourself."'); return { ok: true, msg: '' }; }
+export function counterOffer(state, price) {
+  const h = ensureMarket(state).haggle; if (!h) return fail('Nobody is bargaining');
+  price = r2(price); if (price <= h.offer) return acceptOffer(state);
+  if (price <= h.top) return closeDeal(state, price);
+  const S = CONFIG.market.sell, r = makeRng((state.seed || 1) ^ hashString(`counter:${h.npc}:${h.rounds}`));
+  h.rounds++; h.patience -= price > h.top * S.insult ? 2 : 1; h.v++;
+  if (h.patience <= 0) { endHaggle(state, haggler(state), 'walk', price > h.top * S.insult ? '"You\'re having a laugh. Good day."' : '"Too rich for me."'); return { ok: true, msg: '', walked: true }; }
+  h.offer = r2(Math.min(h.top, h.offer + (Math.min(h.top, price) - h.offer) * r.range(0.35, 0.6)));
+  h.until = state.minutes + S.waitMinutes;
+  h.line = price > h.top * S.insult ? `"Steady on! ${formatMoney(h.offer)}, tops."` : r.pick([`"Meet me at ${formatMoney(h.offer)}?"`, `"${formatMoney(h.offer)}, and that's my best."`, `"I can go to ${formatMoney(h.offer)}."`]);
+  return { ok: true, msg: '', offer: h.offer };
 }
 
 // The other stalls. The seed merchant has three packets from elsewhere each day, never what the catalogue has this
@@ -288,4 +358,4 @@ export function packUp(state) {
   m.counter.slots.forEach((it, i) => { if (!it) return; const left = addItem(state.inventory, { ...it }); const moved = it.qty - left; if (moved) { removeFromSlot(m.counter, i, moved); back += moved; } });
   return { ok: true, msg: '', back, left: counterCount(state) };
 }
-export const familyWord = f => ({ root: 'roots', gourd: 'gourds', vine: 'vine fruit', grain: 'grain', bush: 'berries', flower: 'flowers', dried: 'something dried' }[f] || f);
+export const familyWord = f => ({ root: 'roots', gourd: 'gourds', vine: 'vine fruit', grain: 'grain', bush: 'berries', flower: 'flowers', dried: 'something dried', seeds: 'seeds', compost: 'compost' }[f] || f);
