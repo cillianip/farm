@@ -89,3 +89,43 @@ export function spinWheel(state, bets) {
   payout(state, win);
   return { ok: true, msg: '', seg, kind, staked: total, won: win, net: r2(win - total) };
 }
+
+// ---------- the basket (Build 139) ----------
+// Press your luck. A deck of 24: produce that fills the basket (each card adds to what it is worth, × the stake) and
+// six pests, two each of slug, aphid and crow. One pest of a kind you shoo off; a second of the same kind spoils the
+// basket and you lose the stake. Cash out whenever you like: the basket's worth, less the house's cut. The odds of
+// the next card spoiling it are always on the table: the skill is knowing when to stop.
+export const BASKET_CARDS = {
+  carrot: { name: 'Carrot', v: 0.1, n: 5 }, turnip: { name: 'Turnip', v: 0.1, n: 4 }, potato: { name: 'Potato', v: 0.15, n: 3 },
+  tomato: { name: 'Tomato', v: 0.2, n: 3 }, pumpkin: { name: 'Pumpkin', v: 0.35, n: 2 }, golden: { name: 'Golden carrot', v: 1, n: 1 },
+  slug: { name: 'Slug', pest: true, n: 2 }, aphid: { name: 'Aphids', pest: true, n: 2 }, crow: { name: 'Crow', pest: true, n: 2 },
+};
+export const basketGame = state => ensureCellar(state).basket || null;
+export function basketStart(state, amount) {
+  const C = CONFIG.casino.basket, g0 = basketGame(state); if (g0 && !g0.over) return fail('Finish this basket first');
+  amount = r2(amount); const bad = checkStakes(state, amount, C); if (bad) return bad;
+  stake(state, amount);
+  const r = rngFor(state, 'basket'), deck = Object.entries(BASKET_CARDS).flatMap(([k, c]) => Array(c.n).fill(k));
+  for (let i = deck.length - 1; i > 0; i--) { const j = r.int(0, i); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  ensureCellar(state).basket = { stake: amount, deck, drawn: [], worth: 0, seen: {}, over: false, won: 0 };   // an empty basket: the first cards earn your stake back
+  return { ok: true, msg: '' };
+}
+// what the next card holds for you: the chance it spoils the basket, and what the basket pays if you stop now
+export function basketOdds(state) {
+  const g = basketGame(state); if (!g || g.over) return null;
+  const left = g.deck.length, spoil = g.deck.filter(k => g.seen[k]).length;
+  return { left, spoil: left ? spoil / left : 0, cashNow: r2(g.stake * g.worth * (1 - CONFIG.casino.basket.edge)) };
+}
+export function basketDraw(state) {
+  const g = basketGame(state); if (!g || g.over) return fail('Start a basket first');
+  const k = g.deck.shift(), c = BASKET_CARDS[k]; g.drawn.push(k);
+  if (c.pest) { if (g.seen[k]) { g.over = true; g.spoiled = k; return { ok: true, msg: '', card: k, spoiled: true }; } g.seen[k] = true; }
+  else g.worth = r2(g.worth + c.v);
+  if (!g.deck.length) return { ...basketCash(state), card: k, last: true };   // the deck is out: it cashes itself
+  return { ok: true, msg: '', card: k };
+}
+export function basketCash(state) {
+  const g = basketGame(state); if (!g || g.over) return fail('Nothing to cash');
+  g.over = true; g.won = r2(g.stake * g.worth * (1 - CONFIG.casino.basket.edge)); payout(state, g.won);
+  return { ok: true, msg: '', won: g.won, net: r2(g.won - g.stake) };
+}

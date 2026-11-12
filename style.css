@@ -261,3 +261,10 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .wheel-spot { display: grid; grid-template-columns: 14px 1fr; grid-template-rows: auto auto auto; column-gap: 6px; text-align: left; padding: 6px; font-size: 9px; background: #2f6b45; color: #f5e6c3; border: 2px solid #3b2314; cursor: pointer; }
 .wheel-spot:hover { background: #3f8a5a; } .wheel-spot i { grid-row: 1 / 4; width: 12px; height: 100%; border: 1px solid #1c1612; } .wheel-spot b { font-size: 10px; } .wheel-spot span { opacity: 0.85; } .wheel-spot em { font-style: normal; color: #ffe27a; min-height: 10px; }
 .wheel-go { align-items: center; justify-content: space-between; }
+.basket-key { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 8px; color: #8a6a44; margin: 6px 0; }
+.basket-cards { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.basket-card { width: 44px; height: 58px; background: #fbf3df; border: 2px solid #3b2314; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2px 0; font-size: 8px; }
+.basket-card canvas { image-rendering: pixelated; width: 36px; height: 36px; } .basket-card.pest { background: #f0dcd0; } .basket-card.spoiled { background: #c8553d; color: #fff; }
+.basket-card.back { background: repeating-linear-gradient(45deg, #2f6b45 0 4px, #3f8a5a 4px 8px); color: #f5e6c3; justify-content: center; }
+.basket-card.fresh { animation: cardin 0.35s ease-out; } @keyframes cardin { from { transform: translateY(-14px) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.basket-odds { display: flex; justify-content: space-between; margin: 6px 0; font-size: 11px; } .warn { color: #b57a1f; } .pest-seen { color: #a0412f; font-size: 9px; }

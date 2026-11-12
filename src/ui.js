@@ -5,9 +5,9 @@ import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
-import { catalog, placeOrder, cancelOrder, roles } from './catalog.js';
+import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
-import { wheelImage } from './render/cellar.js';
+import { wheelImage, pestIcon } from './render/cellar.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
@@ -914,6 +914,39 @@ export class UI {
       row.appendChild(spin); body.appendChild(row);
       body.appendChild(el('div', 'pc-note', 'Click a kind to add a chip; right-click it to take its chips back. Bets stay on the table for the next spin.'));
     }, 'wheel');
+  }
+  // Build 139: the basket. Stake, then draw cards one at a time: produce fills the basket, a second pest of a kind spoils
+  // it. The chance the next card spoils it, and what you'd take home now, are always shown.
+  openBasket() {
+    const s = this.state, g = this.game, C = CONFIG.casino.basket, B = CZ.BASKET_CARDS;
+    this.basketChip = this.basketChip || 5;
+    const cardIcon = k => { const c = document.createElement('canvas'); c.width = 36; c.height = 36; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+      const sp = B[k].pest ? null : seedSpecies(s, k === 'golden' ? 'carrot' : k), im = B[k].pest ? pestIcon(k) : produceSprite(sp);
+      if (im) x.drawImage(im, 2, 2, 32, 32); if (k === 'golden') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,215,60,0.55)'; x.fillRect(0, 0, 36, 36); } return c; };
+    this.show('The basket', body => {
+      body.appendChild(el('div', 'muted', `Draw cards to fill your basket: each crop adds to what it pays (× your stake). There are two each of slugs, aphids and crows: the first of a kind you shoo off, a second spoils the basket and the stake is lost. Cash out whenever you like; the house keeps ${Math.round(C.edge * 100)}%. Table: $${C.min}–$${C.max}.`));
+      const game = CZ.basketGame(s), live = game && !game.over;
+      const vals = el('div', 'basket-key'); vals.innerHTML = Object.entries(B).map(([k, c]) => `<span>${c.pest ? `${c.name} ×${c.n}` : `${c.name} +${c.v.toFixed(2)} ×${c.n}`}</span>`).join(''); body.appendChild(vals);
+      if (game) {
+        const row = el('div', 'basket-cards'); game.drawn.forEach((k, i) => { const card = el('div', 'basket-card' + (B[k].pest ? ' pest' : '') + (game.spoiled && i === game.drawn.length - 1 ? ' spoiled' : '') + (i === game.drawn.length - 1 && this.basketFresh ? ' fresh' : '')); card.appendChild(cardIcon(k)); card.appendChild(el('span', '', B[k].pest ? (game.spoiled && i === game.drawn.length - 1 ? 'SPOILT' : 'shoo') : '+' + B[k].v.toFixed(2))); row.appendChild(card); });
+        if (live) { const back = el('div', 'basket-card back'); back.appendChild(el('span', '', `${game.deck.length} left`)); row.appendChild(back); }
+        body.appendChild(row); this.basketFresh = false;
+        const seen = Object.keys(game.seen).map(k => `<span class="pest-seen">${B[k].name}</span>`).join(' ');
+        body.appendChild(el('div', 'pc-row', `<span>Basket worth ×${game.worth.toFixed(2)} on ${formatMoney(game.stake)}</span><span>${seen || '<span class="muted">no pests yet</span>'}</span>`));
+        if (live) {
+          const o = CZ.basketOdds(s), risk = Math.round(o.spoil * 100);
+          body.appendChild(el('div', 'basket-odds', `<b>Cash out now: ${formatMoney(o.cashNow)}</b><span class="${risk >= 25 ? 'down' : risk >= 12 ? 'warn' : 'up'}">Next card spoils it: ${risk}%</span>`));
+          const act = el('div', 'haggle-row'); const dr = el('button', 'primary', 'Draw a card'); dr.onclick = () => { const r = CZ.basketDraw(s); if (!r.ok) { this.toast(r.msg); return; } this.basketFresh = true; if (r.spoiled) g.sound.play('splat'); else if (r.won) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } else g.sound.play('move'); this.updateHud(); this.refresh(); };
+          const co = el('button', 'small', `Cash out ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => { const r = CZ.basketCash(s); if (!r.ok) { this.toast(r.msg); return; } if (r.won > 0) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } this.updateHud(); this.refresh(); };
+          act.appendChild(dr); act.appendChild(co); body.appendChild(act);
+        } else body.appendChild(el('div', 'haggle-say', game.spoiled ? `A second ${B[game.spoiled].name.toLowerCase()}: the basket's spoilt. The house takes ${formatMoney(game.stake)}.` : `Cashed out: ${formatMoney(game.won)} (${game.won >= game.stake ? '+' : '-'}${formatMoney(Math.abs(game.won - game.stake))}).`));
+      }
+      if (!live) {
+        const chips = el('div', 'haggle-row'); for (const c of [1, 5, 10, 25, 50, 100]) { const b = el('button', 'small' + (this.basketChip === c ? ' primary' : ''), `$${c}`); b.onclick = () => { this.basketChip = c; this.refresh(); }; chips.appendChild(b); }
+        body.appendChild(el('div', 'muted', 'Stake:')); body.appendChild(chips);
+        const st = el('button', 'primary', `${game ? 'Another basket' : 'Deal me in'} · ${formatMoney(this.basketChip)}`); st.onclick = () => { const r = CZ.basketStart(s, this.basketChip); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.updateHud(); this.refresh(); }; st.style.marginTop = '6px'; body.appendChild(st);
+      }
+    }, 'basket');
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {

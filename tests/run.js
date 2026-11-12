@@ -661,6 +661,19 @@ await test('the Root Cellar: down the steps from the market (your stall shuts), 
   assert.ok(CZ.goUp(s, M.MARKET.cellar.out).ok); assert.ok(!CZ.inCellar(s) && M.walkable(s.player.x, s.player.y), 'back in the square, on your feet');
   CZ.goDown(s); S.travel(s, 'farm'); S.travel(s, 'market'); assert.ok(!CZ.inCellar(s), 'a new trip starts in the square');
 });
+await test('the basket: an empty basket fills card by card; the first pest of a kind is shooed, a second spoils it and the stake is lost; cash out pays the basket less the cut; the odds shown are the deck\'s; careful play still loses a little in the long run', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(49); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
+  assert.ok(CZ.basketStart(s, 10).ok); assert.ok(!CZ.basketStart(s, 10).ok, 'one basket at a time'); const g = CZ.basketGame(s);
+  assert.equal(g.deck.length, 24); assert.equal(g.worth, 0); assert.equal(CZ.basketCash(s).won, 0, 'cash out empty: nothing'); 
+  let spoiled = 0, cashed = 0;
+  for (let k = 0; k < 300; k++) { CZ.basketStart(s, 10); const b = CZ.basketGame(s), seen = {};
+    while (!b.over) { const o = CZ.basketOdds(s); assert.ok(Math.abs(o.spoil - b.deck.filter(x => b.seen[x]).length / b.deck.length) < 1e-9);
+      if (b.drawn.length >= 4) { const w = b.worth, r = CZ.basketCash(s); assert.equal(r.won, Math.round(10 * w * (1 - CONFIG.casino.basket.edge) * 100) / 100); cashed++; break; }
+      const d = CZ.basketDraw(s); if (d.spoiled) { assert.ok(seen[d.card], 'only a second of a kind spoils'); spoiled++; } else if (CZ.BASKET_CARDS[d.card].pest) seen[d.card] = true; } }
+  assert.ok(spoiled > 0 && cashed > 0);
+  let st = 0, won = 0; for (let k = 0; k < 6000; k++) { CZ.basketStart(s, 10); st += 10; const b = CZ.basketGame(s); while (!b.over) { const ev = b.deck.reduce((a, x) => a + (b.seen[x] ? -b.worth : (CZ.BASKET_CARDS[x].v || 0)), 0) / b.deck.length; if (b.drawn.length && ev < 0) { won += CZ.basketCash(s).won; break; } const d = CZ.basketDraw(s); if (d.won) won += d.won; } }
+  assert.ok(won / st > 0.85 && won / st < 1, 'careful play: close, but the house edges it: ' + (won / st).toFixed(3));
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

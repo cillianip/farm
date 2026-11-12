@@ -130,3 +130,11 @@ export function wheelImage(segments, kinds, turn, size = 40) {
 export function cellarSignSprite() {
   return sprite('cSign', 47, 9, (P, ctx) => { P.rect(0, 0, 47, 9, '#3b2314'); P.rect(1, 1, 45, 7, '#8c5a2b'); P.rect(1, 1, 45, 1, '#b07a3e'); drawText(ctx, 'ROOT CELLAR', 2, 2, '#f5e6c3', 1, null); });
 }
+// the basket's pests (12×12): a slug, a cluster of aphids, a crow
+export function pestIcon(kind) {
+  return sprite(`pest_${kind}`, 12, 12, P => {
+    if (kind === 'slug') { P.rect(1, 7, 10, 3, '#8a6a44'); P.rect(2, 6, 7, 1, '#a8845a'); P.rect(9, 5, 2, 3, '#8a6a44'); P.px(9, 3, '#5a4030'); P.px(11, 3, '#5a4030'); P.px(9, 4, '#5a4030'); P.px(10, 4, '#5a4030'); P.rect(1, 10, 10, 1, '#c9d6e0'); }
+    else if (kind === 'aphid') for (const [x, y] of [[2, 3], [6, 2], [4, 6], [8, 6], [3, 9], [7, 9]]) { P.rect(x, y, 3, 2, '#8fd36a'); P.px(x, y, '#c8f0a0'); P.px(x + 2, y + 2, '#3f7a1f'); }
+    else { P.rect(3, 4, 6, 5, '#2a2a33'); P.rect(7, 2, 3, 3, '#2a2a33'); P.px(10, 3, '#e6c23a'); P.px(8, 3, '#ffffff'); P.rect(1, 5, 3, 2, '#3a3a46'); P.rect(4, 9, 1, 2, '#e6c23a'); P.rect(7, 9, 1, 2, '#e6c23a'); P.rect(4, 5, 4, 1, '#4a4a58'); }
+  });
+}
