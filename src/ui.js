@@ -6,6 +6,8 @@ import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours 
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles } from './catalog.js';
+import * as CZ from './casino.js';
+import { wheelImage } from './render/cellar.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
@@ -861,6 +863,67 @@ export class UI {
         body.appendChild(row);
       }
     }, 'merchant');
+  }
+
+  // Build 138: the harvest wheel. Pick a chip, put it on a kind (as many as you like), spin. The wheel turns in the
+  // panel and on the cellar wall together, and stops on what the rules already decided.
+  openWheel() {
+    const s = this.state, g = this.game, C = CONFIG.casino.wheel, K = CZ.WHEEL_KINDS;
+    this.wheelBets = this.wheelBets || {}; this.wheelChip = this.wheelChip || 1;
+    this.show('The harvest wheel', body => {
+      body.appendChild(el('div', 'muted', `Put chips on a kind of crop and spin. Land on it and you get your stake back times what it pays. The more of the wheel a kind has, the less it pays: the house keeps ${Math.round(C.edge * 100)}%. Table: $${C.min}–$${C.max} a spin.`));
+      const wrap = el('div', 'wheel-wrap'), cv = document.createElement('canvas'), SZ = 44, SC = 4; cv.width = SZ * SC; cv.height = SZ * SC; cv.className = 'wheel-canvas'; wrap.appendChild(cv);
+      const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
+      const paint = turn => { cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(wheelImage(CZ.WHEEL, K, turn, SZ), 0, 0, SZ * SC, SZ * SC); };
+      paint(this.wheelTurn ?? 0);
+      const side = el('div', 'wheel-side'); wrap.appendChild(side); body.appendChild(wrap);
+      const say = el('div', 'haggle-say wheel-say', this.wheelLine || 'Place your bets.'); side.appendChild(say);
+      const hist = (s.market.cellar?.history || []).slice(-10); side.appendChild(el('div', 'wheel-hist', hist.length ? `Last spins: ${hist.map(k => `<i style="background:${K[k].colour}" title="${K[k].name}"></i>`).join('')}` : '<span class="muted">No spins yet today</span>'));
+      const chips = el('div', 'haggle-row'); for (const c of [1, 5, 10, 25]) { const b = el('button', 'small' + (this.wheelChip === c ? ' primary' : ''), `$${c}`); b.onclick = () => { this.wheelChip = c; this.refresh(); }; chips.appendChild(b); }
+      side.appendChild(el('div', 'muted', 'Chip:')); side.appendChild(chips);
+      const total = () => Object.values(this.wheelBets).reduce((a, b) => a + b, 0);
+      const grid = el('div', 'wheel-bets');
+      for (const k of Object.keys(K)) {
+        const spot = el('button', 'wheel-spot'), bet = this.wheelBets[k] || 0;
+        spot.innerHTML = `<i style="background:${K[k].colour}"></i><b>${K[k].name}</b><span>pays ×${CZ.wheelPays(k)}</span><em>${bet ? formatMoney(bet) : ''}</em>`; spot.title = `${K[k].n} of the ${CZ.WHEEL.length} segments`;
+        spot.onclick = () => { if (this.spinning) return; if (total() + this.wheelChip > C.max) { this.toast(`The table takes at most $${C.max} a spin`); return; } this.wheelBets[k] = bet + this.wheelChip; this.refresh(); };
+        spot.oncontextmenu = e => { e.preventDefault(); if (this.spinning) return; delete this.wheelBets[k]; this.refresh(); };
+        grid.appendChild(spot);
+      }
+      body.appendChild(grid);
+      const row = el('div', 'haggle-row wheel-go');
+      const clr = el('button', 'small', 'Clear bets'); clr.onclick = () => { if (!this.spinning) { this.wheelBets = {}; this.refresh(); } }; row.appendChild(clr);
+      row.appendChild(el('span', 'muted', `Staked ${formatMoney(total())} · you have ${formatMoney(s.money)}`));
+      const spin = el('button', 'primary', 'Spin'); spin.disabled = !total() || this.spinning;
+      spin.onclick = () => {
+        if (this.spinning) return; const r = CZ.spinWheel(s, this.wheelBets); if (!r.ok) { this.toast(r.msg); return; }
+        this.spinning = true; spin.disabled = true; say.innerHTML = 'Round she goes...'; g.sound.play('move');
+        const n = CZ.WHEEL.length, from = this.wheelTurn ?? 0, base = -(r.seg + 0.3 + Math.random() * 0.4) / n * 2 * Math.PI, two = 2 * Math.PI;
+        const to = base - two * (Math.ceil((base - from) / two) + 4), dur = 3600, t0 = performance.now();   // four turns and a bit, always the same way
+        const step = now => {
+          const f = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - f, 3); this.wheelTurn = from + (to - from) * e; paint(this.wheelTurn);
+          if (f < 1) { requestAnimationFrame(step); return; }
+          this.wheelTurn = ((to % two) + two) % two; this.spinning = false;
+          const c = s.market.cellar; c.history = [...(c.history || []), r.kind].slice(-20);
+          this.wheelLine = r.won ? `${K[r.kind].name}! You win ${formatMoney(r.won)} (${r.net >= 0 ? '+' : '-'}${formatMoney(Math.abs(r.net))}).` : `${K[r.kind].name}. The house takes ${formatMoney(r.staked)}.`;
+          if (r.won) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } else g.sound.play('drop');
+          this.updateHud(); this.refresh();
+        };
+        requestAnimationFrame(step);
+      };
+      row.appendChild(spin); body.appendChild(row);
+      body.appendChild(el('div', 'pc-note', 'Click a kind to add a chip; right-click it to take its chips back. Bets stay on the table for the next spin.'));
+    }, 'wheel');
+  }
+  // The cashier: what the cellar has had from you, and given back, today and all told
+  openCashier() {
+    const s = this.state, c = CZ.ensureCellar(s);
+    this.show('The cashier', body => {
+      body.appendChild(el('div', 'muted', '"Chips? We take cash here, love. Every table pays out on the spot."'));
+      const row = (label, t) => { const net = t.won - t.staked; body.appendChild(el('div', 'pc-row', `<span>${label}</span><span>staked ${formatMoney(t.staked)} · won ${formatMoney(t.won)} · <b class="${net < 0 ? 'down' : 'up'}">${net < 0 ? '-' : '+'}${formatMoney(Math.abs(net))}</b></span>`)); };
+      body.appendChild(el('div', 'pc-sec', 'Your tally')); row('Today', c.today); row('All told', c.lifetime);
+      body.appendChild(el('div', 'pc-note', 'Every game here is fair to its odds, less the house\'s cut. In the long run the house wins; on the night, anyone can. The basket table and the seed race open soon.'));
+    }, 'cashier');
   }
 
   // Build 131: a shopper bargaining at your stall: what they want, your price, their offer; accept, counter or refuse.

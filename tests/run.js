@@ -645,6 +645,22 @@ await test('competition: shoppers never pay you more than another stall asks for
   const old = S.createState(5); old.market = M.makeMarket(); old.market.haggle = { seeds: { day: 1, mood: 0.5, deals: {} } }; M.ensureMarket(old);
   assert.equal(old.market.haggle, null); assert.ok(old.market.deals.seeds);
 });
+await test('the Root Cellar: down the steps from the market (your stall shuts), up again; the harvest wheel pays each winning kind its stake × its payout, keeps the house edge over many spins, holds to its table limits, and lands the same way however often you reload', async () => {
+  const CZ = await import('../src/casino.js'), M = await import('../src/market.js');
+  const s = S.createState(47); s.money = 10000; s.minutes = 9 * 60;
+  assert.ok(!CZ.goDown(s).ok, 'not from the farm'); S.travel(s, 'market'); M.setOpen(s, true);
+  const r = CZ.goDown(s); assert.ok(r.ok && CZ.inCellar(s) && !s.market.open && /shut/.test(r.msg)); assert.ok(CZ.cellarWalkable(s.player.x, s.player.y), 'you arrive on the floor');
+  assert.ok(!CZ.cellarWalkable(CZ.CELLAR.basket.x + 1, CZ.CELLAR.basket.y + 1), 'tables are in the way'); assert.ok(!CZ.cellarWalkable(5, 0.5), 'so are the walls');
+  assert.equal(CZ.spinWheel(s, {}).msg, `The least you can stake is $${CONFIG.casino.wheel.min}`); assert.ok(/at most/.test(CZ.spinWheel(s, { root: CONFIG.casino.wheel.max + 1 }).msg));
+  for (const k of Object.keys(CZ.WHEEL_KINDS)) assert.equal(CZ.WHEEL.filter(x => x === k).length, CZ.WHEEL_KINDS[k].n, k);
+  const snap = JSON.stringify(s), a = CZ.spinWheel(s, { root: 10, golden: 2 }), b = CZ.spinWheel(JSON.parse(snap), { root: 10, golden: 2 }); assert.equal(a.seg, b.seg, 'the same spin after a reload');
+  assert.equal(a.won, a.kind === 'root' ? Math.round(10 * CZ.wheelPays('root') * 100) / 100 : a.kind === 'golden' ? Math.round(2 * CZ.wheelPays('golden') * 100) / 100 : 0);
+  let staked = 0, won = 0; for (let k = 0; k < 4000; k++) { const x = CZ.spinWheel(s, { root: 5, flower: 1 }); staked += x.staked; won += x.won; }
+  const ret = won / staked; assert.ok(ret > 0.88 && ret < 0.99, 'the house keeps its edge: ' + ret.toFixed(3));
+  assert.equal(CZ.ensureCellar(s).today.staked, Math.round((staked + a.staked) * 100) / 100, 'the cashier counts it');
+  assert.ok(CZ.goUp(s, M.MARKET.cellar.out).ok); assert.ok(!CZ.inCellar(s) && M.walkable(s.player.x, s.player.y), 'back in the square, on your feet');
+  CZ.goDown(s); S.travel(s, 'farm'); S.travel(s, 'market'); assert.ok(!CZ.inCellar(s), 'a new trip starts in the square');
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

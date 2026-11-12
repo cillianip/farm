@@ -40,12 +40,14 @@ export const MARKET = {
   homeSign: { x: 13, y: 12 },                                // beside the gate, off the shoppers' round
   start: { x: 11, y: 11.5 },
   paved: { x0: 2, x1: 19, y0: 2, y1: 11 },                   // the cobbles
+  cellar: { x: 20, y: 4, w: 2, h: 2, out: { x: 20.4, y: 6.7 } },   // Build 138: the steps down to the Root Cellar, in a mound through a gap in the trees on the right
   // Build 127: the ring the shoppers walk between their errands, round the fountain: NW, your counter, NE, SE, bottom, SW
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
   bounds: { x0: 1.5, x1: 20.5, y0: 1.3, y1: 12.6 },
 };
 const BLOCKED = [
+  { x: 20, y: 4, w: 2, h: 2 },   // the cellar's mound
   MARKET.fountain,
   ...['seeds', 'hardware'].map(k => ({ x: MARKET.stalls[k].x, y: MARKET.stalls[k].y, w: 2, h: 2 })),   // the merchants' stalls
   ...MARKET.deco.map(d => ({ x: d.x, y: d.y, w: 2, h: 2 })),
@@ -103,7 +105,7 @@ export function depart(state, dest) {
 }
 export function arrive(state, dest) {
   const m = ensureMarket(state);
-  m.haggle = null; m.open = false;   // Build 132: you open the stall yourself each visit
+  m.haggle = null; m.open = false; m.room = 'square';   // Build 132: you open the stall yourself each visit; Build 138: you arrive in the square, not the cellar
   if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) closeDay(m), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
 }

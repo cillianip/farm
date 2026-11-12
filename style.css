@@ -254,3 +254,10 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .ledger td { text-align: right; padding: 2px 4px; } .ledger th:first-child, .ledger td:first-child { text-align: left; } .ledger tr.live td { background: #efdcb0; }
 .ledger .up, .pc-row .up { color: #3f7a1f; } .ledger .down, .pc-row .down { color: #a0412f; }
 .price-odds { flex-wrap: wrap; row-gap: 2px; } .price-odds .muted { white-space: normal; }
+.wheel-wrap { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0; } .wheel-canvas { image-rendering: pixelated; width: 176px; height: 176px; flex: none; }
+.wheel-side { display: flex; flex-direction: column; gap: 6px; flex: 1; } .wheel-say { font-size: 11px; min-height: 30px; }
+.wheel-hist { display: flex; gap: 3px; align-items: center; font-size: 9px; flex-wrap: wrap; } .wheel-hist i { width: 9px; height: 9px; border: 1px solid #3b2314; display: inline-block; }
+.wheel-bets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.wheel-spot { display: grid; grid-template-columns: 14px 1fr; grid-template-rows: auto auto auto; column-gap: 6px; text-align: left; padding: 6px; font-size: 9px; background: #2f6b45; color: #f5e6c3; border: 2px solid #3b2314; cursor: pointer; }
+.wheel-spot:hover { background: #3f8a5a; } .wheel-spot i { grid-row: 1 / 4; width: 12px; height: 100%; border: 1px solid #1c1612; } .wheel-spot b { font-size: 10px; } .wheel-spot span { opacity: 0.85; } .wheel-spot em { font-style: normal; color: #ffe27a; min-height: 10px; }
+.wheel-go { align-items: center; justify-content: space-between; }
