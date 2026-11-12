@@ -217,3 +217,14 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .t-note { position: relative; max-width: 300px; background: #f5e6c3; border: 3px solid #3b2314; box-shadow: 0 0 0 3px #8c5a2b, 6px 8px 0 3px rgba(0,0,0,0.3); padding: 12px 14px; font-size: 9px; line-height: 1.7; color: #5a3a1e; text-align: center; transform: rotate(-1deg); }
 .t-note b { color: #3b2314; font-size: 11px; } .t-note .t-name { display: block; margin: 10px auto 0; }
 @keyframes tSway { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg); } }
+
+/* Build 126: the title's signs, a lot bigger; the scenery is the backdrop */
+.t-logo { font-size: 104px; padding: 30px 48px 24px 58px; }
+.t-plank { min-width: 360px; padding: 18px 30px; font-size: 18px; border-width: 5px; }
+.t-main { font-size: 24px; padding: 22px 40px; min-width: 420px; }
+.t-small { font-size: 15px; padding: 14px 24px; min-width: 0; }
+.t-tag { font-size: 11px; bottom: -22px; padding: 4px 10px; }
+.t-main:has(.t-tag) { margin-bottom: 20px; }
+.t-planks { gap: 30px; } .t-plank::before, .t-plank::after { top: -34px; height: 30px; width: 4px; } .t-plank { transform-origin: 50% -30px; }
+.t-note { max-width: 420px; font-size: 12px; padding: 16px 20px; } .t-note b { font-size: 15px; } .t-name { font-size: 16px !important; }
+.t-col { right: 4%; }

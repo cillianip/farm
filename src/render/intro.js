@@ -30,8 +30,9 @@ function suitcase(R, x, y) {
   R(x + 2, y, 1, 8, '#4a2f16'); R(x + 8, y, 1, 8, '#4a2f16'); R(x + 5, y + 3, 1, 2, '#f6c453');
   for (const [cx, cy] of [[0, 0], [10, 0], [0, 7], [10, 7]]) R(x + cx, y + cy, 1, 1, '#d9a84e');
 }
-export function drawIntro(ctx, vw, vh, t, name = 'farmer') {
-  const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = shotAt(t), lt = S.lt;
+// force: draw one shot by itself, e.g. { key: 'walk', d, lt, home } for the walk between the farm and the market (Build 126)
+export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
+  const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = force || shotAt(t), lt = S.lt;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
   const img = (im, x, y, w = im.width, h = im.height, flip = false) => { if (!flip) return ctx.drawImage(im, Math.round(x) * u, Math.round(y) * u, w * u, h * u); ctx.save(); ctx.translate((Math.round(x) + w) * u, Math.round(y) * u); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, w * u, h * u); ctx.restore(); };
   const disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); R(cx - w, cy + y, 2 * w + 1, 1, c); } };
@@ -65,7 +66,14 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer') {
   const road = (y, scroll) => { R(0, y, W, H - y, '#6c6a66'); R(0, y, W, 2, '#8a877f'); for (let x = 0; x < W + 20; x += 20) R(((x - scroll) % (W + 20) + W + 20) % (W + 20) - 10, y + Math.round((H - y) / 2), 10, 2, '#e9dcc0'); };
   const bubble = (x, y, text) => { const tw = textWidth(text, 1) + 6; R(x - 1, y - 1, tw + 2, 10, '#3b2314'); R(x, y, tw, 8, '#f5e6c3'); R(x + 3, y + 8, 2, 2, '#3b2314'); drawText(ctx, text, (x + 3) * u, (y + 2) * u, '#3b2314', u, null); };
   const PH = 22;
-  if (S.key === 'road') {   // 1: the bus along the road, the land streaming past
+  if (S.key === 'walk') {   // the walk between the farm and the market: the farmer on the road, the land going by
+    const ry = Math.round(H * 0.72), scroll = (S.home ? -1 : 1) * lt * 34;
+    land(scroll, 0, ry); road(ry, scroll * 1.4);
+    const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
+    img(playerSprite(S.home ? 'left' : 'right', frame, 'idle'), fx, ry - PH + 2);
+    const txt = S.home ? 'AN HOUR\'S WALK HOME...' : 'AN HOUR\'S WALK TO THE MARKET...', tw = textWidth(txt, 1) * 2;
+    drawText(ctx, txt, Math.round((W - tw) / 2) * u, Math.round(H * 0.15) * u, '#f5e6c3', 2 * u, '#3b2314');   // in the sky, clear of the road
+  } else if (S.key === 'road') {   // 1: the bus along the road, the land streaming past
     const ry = Math.round(H * 0.72), scroll = lt * 70;
     land(scroll, 0, ry); road(ry, scroll * 1.6);
     bus(Math.round(W * 0.36), ry - 30 + (Math.floor(lt * 6) % 2), lt * 9);
@@ -147,6 +155,8 @@ export function drawDeed(ctx, vw, vh, k, name = 'farmer') {
   center(`AWARDED TO ${String(name).toUpperCase().slice(0, 14)}`, 32, 1, '#3b2314');
   center('ONE PLOT, WITH HOUSE AND WELL', 44, 1, '#3b2314');
   center('HARVEST FAIR RAFFLE  FIRST PRIZE', 56, 1, '#8a6a44');
-  disc(dx + dw - 20, dy + dh - 18, 8, '#c8553d'); disc(dx + dw - 20, dy + dh - 18, 5, '#a0412f'); R(dx + 14, dy + dh - 16, 40, 1, '#3b2314');
+  disc(dx + dw - 20, dy + dh - 18, 8, '#c8553d'); disc(dx + dw - 20, dy + dh - 18, 5, '#a0412f'); R(dx + 14, dy + dh - 16, 40, 1, '#8a6a44');
+  for (let x = 0; x < 34; x++) { const y = Math.round(Math.sin(x * 0.55) * 2 + Math.sin(x * 1.7) * 1.2 - (x < 6 ? (6 - x) * 0.6 : 0)); R(dx + 17 + x, dy + dh - 21 + y, 1, 1, '#2a2a6a'); if (x % 9 === 4) R(dx + 17 + x, dy + dh - 23 + y, 1, 3, '#2a2a6a'); }   // the secretary's signature, in ink
+  const tw = textWidth('FAIR SECRETARY', 1); drawText(ctx, 'FAIR SECRETARY', (dx + 14 + Math.round((40 - tw) / 2)) * u, (dy + dh - 13) * u, '#8a6a44', u, null);
   ctx.globalAlpha = 1;
 }

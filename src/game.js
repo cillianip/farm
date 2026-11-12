@@ -173,7 +173,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.intro || this.arrive) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.intro || this.arrive || this.trip) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
     window.addEventListener('mouseup', e => { if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); this.selected = (this.selected + (e.deltaY > 0 ? 1 : CONFIG.inventory.hotbar - 1)) % CONFIG.inventory.hotbar; }, { passive: false });
     c.addEventListener('contextmenu', e => e.preventDefault());
@@ -484,6 +484,7 @@ export class Game {
       this.cam.y = Math.max(0, Math.min(wh - this.vh, 17.5 * T - this.vh / 2 + Math.cos(k / 13) * 0.8 * T));
       this.hit = null; return;
     }
+    if (this.trip) this.updateTrip(dt);
     if (this.intro || this.arrive) {   // the arrival: no time passes; the view follows you in, then goes on ahead to the house
       this.updateArrival(dt);
       if (this.arrive) { const ww = s.world.w * T, wh = s.world.h * T, A = this.arrive, clampX = x => Math.max(0, Math.min(ww - this.vw, x)), clampY = y => Math.max(0, Math.min(wh - this.vh, y));
@@ -505,7 +506,7 @@ export class Game {
     if (this.press) { this.press.t += dt; if (this.press.t >= CONFIG.player.pickUpSeconds) { const h = this.press.hit, r = h.kind === 'fchest' ? S.pickUpChest(s, h.x, h.y) : h.kind === 'dcrate' ? S.pickUpCrate(s, h.x, h.y) : S.pickUp(s, h.kind); if (r.msg) this.ui.toast(r.msg); this.press = null; } }
     if (this.ui.openPanel?.tick) { this.panelT = (this.panelT || 0) + dt; if (this.panelT > 0.5) { this.panelT = 0; this.ui.openPanel.tick(); } }
     if (this.action) { const a = this.action; a.t += dt; if (a.period && a.t >= a.nextSound && a.nextSound < a.dur - 0.08) { a.nextSound += a.period; this.sound.play(ACTION_SOUND[a.type]); } if (a.t >= a.dur) this.finishAction(); }
-    else if (!this.ui.openPanel && !this.sleeping) this.movePlayer(dt);
+    else if (!this.ui.openPanel && !this.sleeping && !this.trip) this.movePlayer(dt);
     if (this.dropAgain && !this.action) {   // holding the button: the rest follow at the same pace
       const kind = this.dropAgain, h = this.hitTest(), it = this.hotbarItem(); this.dropAgain = false;
       if (this.mouseHeld && h?.kind === kind) {
@@ -713,6 +714,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
+    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm' }); return; }   // Build 126: on the road
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
@@ -1126,6 +1128,7 @@ export class Game {
     }
     if (this.demo) { const msg = 'MODEL FARM: A GUIDE, NOT YOURS. HOVER THINGS. SETTINGS GOES HOME'; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect(this.vw / 2 - tw / 2 - 10, 6, tw + 20, 22); drawText(ctx, msg, this.vw / 2 - tw / 2, 10, '#f6c453', 2); }
     if (this.landMode) { const msg = `LAND DEED: CLICK A HIGHLIGHTED PLOT TO CLAIM IT   ${s.deeds} LEFT   ESC = LATER`; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect((this.vw - tw) / 2 - 12, 110, tw + 24, 26); drawText(ctx, msg, (this.vw - tw) / 2, 118, '#f6c453', 2); }
+    if (this.trip) { const t0 = this.trip.t, a = t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
     if (this.arrive) {   // the arrival on the farm: out of breath, the deed, and the letterbox bars until the very end
       const A = this.arrive, P = s.player, pxx = P.x * T - cx, pyy = P.y * T - cy - 16 * CONFIG.scale;
       if (A.stage === 'breath' || (A.stage === 'deed' && A.t < 1.2)) for (let i = 0; i < 3; i++) { const k = (A.all * 1.6 + i / 3) % 1; ctx.fillStyle = `rgba(255,255,255,${(0.7 * (1 - k)).toFixed(2)})`; const r = (1 + Math.round(k * 2)) * CONFIG.scale; ctx.fillRect(Math.round(pxx + 4 * CONFIG.scale + k * 8 * CONFIG.scale), Math.round(pyy - k * 6 * CONFIG.scale), r, r); }
@@ -1153,19 +1156,25 @@ export class Game {
   }
   // ---------- the market ----------
   // An hour's walk each way, behind the fade. The sim moves the clock; if the night catches you on the road you wake at home.
+  // Build 126: the trip between the farm and the market: a quick fade to black, a short walk along the road while the
+  // place changes out of sight, then the destination fades in. Nothing can be clicked meanwhile.
   travelTo(dest) {
     if (this.travelling || this.sleeping) return;
     const s = this.state, chk = M.depart(s, dest); if (!chk.ok) { this.ui.toast(chk.msg); return; }
     this.travelling = true; this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null;
-    const fade = document.getElementById('fade'); fade.classList.add('on');
-    setTimeout(() => {
-      const r = S.travel(s, dest);
-      fade.classList.remove('on'); this.travelling = false; this.save();
-      for (const e of r.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
-      if (r.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall with crops in hand to put them on the counter.' : 'The market is shut for the day. Shoppers come between 8 and 6.');
-      if (r.ok && dest === 'farm') this.ui.toast('Home.');
-    }, 650);
+    this.trip = { t: 0, dest, moved: false };
   }
+  updateTrip(dt) {
+    const T0 = this.trip, s = this.state; T0.t += dt;
+    if (!T0.moved && T0.t >= 1.6) { T0.moved = true; T0.r = S.travel(s, T0.dest); this.save(); }
+    if (T0.t >= 3.4) {
+      const r = T0.r, dest = T0.dest; this.trip = null; this.travelling = false;
+      for (const e of r?.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
+      if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall with crops in hand to put them on the counter.' : 'The market is shut for the day. Shoppers come between 8 and 6.');
+      if (r?.ok && dest === 'farm') this.ui.toast('Home.');
+    }
+  }
+
   marketInteractables() {
     const s = this.state, it = this.hotbarItem(), out = [];
     for (const st of Object.values(MARKET.stalls)) {
