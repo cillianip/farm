@@ -52,6 +52,8 @@ export function loadLocal(nowReal = Date.now()) {
     return { rescued: msg };
   }
 }
+// Starting a new farm over an old one (Build 117): the old save goes to the backup slot first, so Settings can still show it
+export function setAside(reason = 'new farm') { const raw = get(SAVE_KEY); if (raw) set(BACKUP_KEY, JSON.stringify({ build: reason, at: Date.now(), save: raw })); }
 export const savedCopy = which => { try { return JSON.parse(get(which === 'rescue' ? RESCUE_KEY : BACKUP_KEY)); } catch { return null; } };
 export const dropRescue = () => { try { localStorage.removeItem(RESCUE_KEY); } catch {} };
 export function clearLocal() { try { localStorage.removeItem(SAVE_KEY); } catch {} }

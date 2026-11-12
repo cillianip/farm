@@ -1515,6 +1515,7 @@ await test('old saves: every saved build in tests/fixtures opens, keeps its mone
     store.clear(); store.set(SV.SAVE_KEY, old);
     const ok = SV.loadLocal(); assert.ok(ok.state, 'an old save loads');
     assert.equal(JSON.parse(store.get(SV.BACKUP_KEY)).save, old, 'and the save from before the update is copied aside');
+    store.set(SV.SAVE_KEY, 'the farm before'); SV.setAside('new farm'); assert.equal(JSON.parse(store.get(SV.BACKUP_KEY)).save, 'the farm before', 'a new farm puts the old one aside first');
   } finally { delete globalThis.localStorage; }
 });
 await test('every source file parses as a module (the browser loads game.js, ui.js and the renderers, which these tests do not run)', async () => {

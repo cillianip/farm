@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared } from './world.js';
-import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue } from './save.js';
+import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI } from './ui.js';
 import { towerSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
@@ -55,7 +55,7 @@ export class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.bindInput();
-    if (this.offlineReport) this.ui.toast(this.offlineReport);
+    if (this.title) this.ui.showTitle(); else if (this.offlineReport) this.ui.toast(this.offlineReport);
     this.last = performance.now();
     requestAnimationFrame(t => this.frame(t));
   }
@@ -71,12 +71,13 @@ export class Game {
   boot() {
     if (new URLSearchParams(location.search).has('demo')) { this.demo = true; this.offlineReport = 'Test kit: the barrow and three chest sizes beside you, the forklift and full crates in the bay, the big basket in your pockets. Open the truck to try each size.'; return S.makeModelFarm(); }
     const r = loadLocal();
+    // Build 117: every visit opens on the title screen, the farm drawn behind it; nothing runs or saves until you choose
     if (r?.state) {
       if (r.hours > 0.1) this.offlineReport = `Welcome back: ${r.hours.toFixed(1)} game hours passed while you were away.`;
-      return r.state;
+      this.title = { hasSave: true }; return r.state;
     }
     if (r?.rescued) this.offlineReport = 'This version could not open your farm, so a new one has started. Your old farm is kept safe: Settings → Save.';
-    return S.createState();
+    this.title = { hasSave: false }; return S.createState();
   }
   // A chest's label (Build 106), the player's own, on the chest itself: the name on a paper label stuck across the lid's
   // front, and the item in a frame on the body below it, the way an item frame hangs on a chest in Minecraft. Drawn at
@@ -97,7 +98,15 @@ export class Game {
     ctx.fillStyle = '#e0cda2'; ctx.fillRect(x0 + h, y0 + (H - 2) * h, (W - 2) * h, h);
     drawText(ctx, text, x0 + 2 * h, y0 + 2 * h, '#3b2314', h, null);
   }
-  save() { if (this.demo) return; saveLocal(this.state); this.lastSave = performance.now(); }
+  // the title screen's choices (Build 117)
+  continueFarm() { this.title = null; this.ui.hideTitle(); this.last = performance.now(); if (this.offlineReport) { this.ui.toast(this.offlineReport); this.offlineReport = null; } }
+  startNewFarm(name) {
+    setAside('new farm'); clearLocal();
+    this.state = S.createState(); this.state.player.name = name;
+    this.title = null; this.ui.hideTitle(); this.save(); this.ui.refresh(); this.last = performance.now();
+  }
+  toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
+  save() { if (this.demo || this.title) return; saveLocal(this.state); this.lastSave = performance.now(); }
   exportSave() { return serialize(this.state); }
   importSave(text) { const { state } = openSave(text); this.state = state; this.save(); this.ui.refresh(); }   // upgraded like a stored save
   retryRescue(text) { this.importSave(text); dropRescue(); }
@@ -111,6 +120,7 @@ export class Game {
     const c = this.canvas;
     window.addEventListener('keydown', e => {
       const k = e.key.toLowerCase(); this.sound.unlock();
+      if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[1-9]$/.test(k) && +k <= CONFIG.inventory.hotbar) { this.selected = +k - 1; }   // number keys pick a hotbar slot
@@ -124,7 +134,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
     window.addEventListener('mouseup', e => { if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); this.selected = (this.selected + (e.deltaY > 0 ? 1 : CONFIG.inventory.hotbar - 1)) % CONFIG.inventory.hotbar; }, { passive: false });
     c.addEventListener('contextmenu', e => e.preventDefault());
@@ -429,6 +439,12 @@ export class Game {
   }
   update(dt, now) {
     const s = this.state;
+    if (this.title) {   // the title screen: the farm stands still while the view drifts slowly between the house and the well
+      const ww = s.world.w * T, wh = s.world.h * T, k = now / 1000;
+      this.cam.x = Math.max(0, Math.min(ww - this.vw, 30.5 * T - this.vw / 2 + Math.sin(k / 9) * 2.2 * T));
+      this.cam.y = Math.max(0, Math.min(wh - this.vh, 17.5 * T - this.vh / 2 + Math.cos(k / 13) * 0.8 * T));
+      this.hit = null; return;
+    }
     // Build 94: the truck's guide, once, the first time it is parked and you are free to read
     if (s.truck && !this.demo && !(s.guides && s.guides.truck) && !this.ui.openPanel && !this.sleeping && !s.market?.at && !this.action) { (s.guides = s.guides || {}).truck = true; this.ui.openTruckGuide(); this.save(); }
     this.flagT = (this.flagT || 0) - dt; if (this.flagT <= 0) { this.flagT = 1; const flag = catalogueFlag(s); if (flag && !this.flag) this.flash = 1; this.flag = flag; }   // the catalogue is costly to build: once a second
@@ -844,7 +860,7 @@ export class Game {
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
     { // the E marker (Build 88): a key cap over the station E opens. It fades in and out and slides when the station changes
-      const t = !this.ui.openPanel && !this.action ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
+      const t = !this.ui.openPanel && !this.action && !this.title ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
       const M = this.eMark = this.eMark || { x: 0, y: 0, a: 0 }, dt = Math.min(0.1, (now - (M.t || now)) / 1000); M.t = now;
       if (show) { const gx = t.b.x + t.b.w / 2, gy = t.b.y - 0.02; if (M.a < 0.05) { M.x = gx; M.y = gy; } else { const k = Math.min(1, dt * 14); M.x += (gx - M.x) * k; M.y += (gy - M.y) * k; } }
       M.a = Math.max(0, Math.min(1, M.a + (show ? 6 : -6) * dt));
@@ -909,6 +925,7 @@ export class Game {
     const p = s.player;
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
+    if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
     drawables.push({ y: p.y, draw: () => {
       ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5);
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
@@ -1041,6 +1058,7 @@ export class Game {
     }
     if (this.demo) { const msg = 'MODEL FARM: A GUIDE, NOT YOURS. HOVER THINGS. SETTINGS GOES HOME'; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect(this.vw / 2 - tw / 2 - 10, 6, tw + 20, 22); drawText(ctx, msg, this.vw / 2 - tw / 2, 10, '#f6c453', 2); }
     if (this.landMode) { const msg = `LAND DEED: CLICK A HIGHLIGHTED PLOT TO CLAIM IT   ${s.deeds} LEFT   ESC = LATER`; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect((this.vw - tw) / 2 - 12, 110, tw + 24, 26); drawText(ctx, msg, (this.vw - tw) / 2, 118, '#f6c453', 2); }
+    if (this.title) return;
     drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money });
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {

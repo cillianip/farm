@@ -788,6 +788,38 @@ export class UI {
     }, 'merchant');
   }
 
+  // The title screen (Build 117): the logo over the farm, and the choices. step: 'menu' | 'confirm' | 'name'
+  showTitle(step = 'menu') {
+    const g = this.game, s = g.state, hasSave = g.title?.hasSave;
+    let root = document.getElementById('title');
+    if (!root) { root = el('div'); root.id = 'title'; document.getElementById('game').appendChild(root); }
+    root.innerHTML = ''; root.classList.remove('hidden');
+    root.appendChild(el('div', 't-logo', 'FARM'));
+    const box = el('div', 't-box'); root.appendChild(box);
+    const who = s.player.name ? esc(s.player.name) : 'Your farm';
+    const where = `${S.seasonName(s)} ${S.seasonDay(s)} · day ${S.dayOf(s)} · ${formatMoney(s.money)}`;
+    const btn = (label, cls, fn) => { const b = el('button', cls, label); b.onclick = () => { g.sound.unlock(); g.sound.play('ui'); fn(); }; box.appendChild(b); return b; };
+    if (step === 'menu') {
+      if (hasSave) { btn('Continue', 'primary t-big', () => g.continueFarm()); box.appendChild(el('div', 't-card', `${who} · ${where}`)); }
+      btn('New farm', hasSave ? 't-big' : 'primary t-big', () => this.showTitle(hasSave ? 'confirm' : 'name'));
+      const row = el('div', 't-row'); box.appendChild(row);
+      const demo = el('button', null, 'Model farm'); demo.onclick = () => { location.search = '?demo'; }; row.appendChild(demo);
+      const set = el('button', null, 'Settings'); set.onclick = () => this.openSettings(); row.appendChild(set);
+    } else if (step === 'confirm') {
+      box.appendChild(el('div', 't-q', 'Start a new farm?'));
+      box.appendChild(el('div', 't-card', `${who} · ${where} will be put aside. Its save can still be found in Settings, but you will play the new one.`));
+      btn('Yes, start over', 'danger t-big', () => this.showTitle('name'));
+      btn('Keep my farm', 't-big', () => this.showTitle('menu'));
+    } else {
+      box.appendChild(el('div', 't-q', 'What is your name?'));
+      const inp = el('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'label-name t-name'; inp.placeholder = 'your name'; box.appendChild(inp);
+      const go = btn('Begin', 'primary t-big', () => { const n = inp.value.trim().replace(/\s+/g, ' ') || 'Farmer'; g.startNewFarm(n); });
+      inp.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+      btn('Back', null, () => this.showTitle('menu'));
+      setTimeout(() => inp.focus(), 0);
+    }
+  }
+  hideTitle() { const root = document.getElementById('title'); if (root) root.classList.add('hidden'); }
   openSettings() {
     const g = this.game;
     this.show('Settings', body => {
@@ -829,7 +861,7 @@ export class UI {
       const save = el('button', null, 'Save now'); save.onclick = () => { g.save(); this.toast('Saved'); };
       const exp = el('button', null, 'Export to text'); exp.onclick = () => { ta.value = g.exportSave(); ta.select(); };
       const imp = el('button', null, 'Import from text'); imp.onclick = () => { try { g.importSave(ta.value); this.toast('Imported'); this.closePanel(); } catch (e) { this.toast('Import failed: ' + e.message); } };
-      const reset = el('button', null, 'New farm (wipe save)'); reset.onclick = () => { if (confirm('Start over? This deletes your farm.')) g.newGame(); };
+      const reset = el('button', null, 'Title screen'); reset.onclick = () => g.toTitle();   // Build 117: a new farm starts from the title, where the old one is put aside first
       for (const b of [save, exp, imp, reset]) { row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
       body.appendChild(row);
       const ta = el('textarea'); ta.placeholder = 'Save text appears here / paste a save here'; body.appendChild(ta);
