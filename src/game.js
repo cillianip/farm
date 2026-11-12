@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI } from './ui.js';
-import { towerSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -380,6 +380,11 @@ export class Game {
       case 'truck': { if (s.forklift?.mounted && s.forklift.crates.length) { if (this.forkAnim) return true; const was = [...s.forklift.crates], r = S.forkLoad(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'load', t: 0, crates: was, n: r.n || 1 }; this.addFloat(r.float, S.truckSpotOf(s).x + 1.5, S.truckSpotOf(s).y - 0.3, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; } this.ui.openCrate(); return true; }
       case 'bayspot': { const r = s.forklift?.mounted && s.forklift.crates.length ? S.forkDrop(s, o.x, o.y) : S.setCrate(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y, '#ffffff'); this.sound.play('stake'); this.save(); } return true; }
       case 'mstore': { const ch = s.market.store; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.near.x + 0.5, o.near.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
+      case 'bench': {   // Build 127: sit on the free seat nearest where you clicked, facing the fountain; any move stands you up
+        const taken = M.seatTaken(s), mx = (this.mouse.x + this.cam.x) / T, seat = M.seatsOf().filter(q => q.bench === o.bench && !taken.has(`${q.x},${q.y}`)).sort((a, b) => Math.abs(a.x - mx) - Math.abs(b.x - mx))[0];
+        if (!seat) { this.ui.toast('No room on this bench'); return true; }
+        s.player.sit = `${seat.x},${seat.y}`; s.player.x = seat.x; s.player.y = seat.y; s.player.dir = 'up'; this.sound.play('drop'); return true;
+      }
       case 'fountain': { if (it) { this.ui.toast('Empty hands to drink'); return true; } this.startAction('drink', MARKET.fountain.x, MARKET.fountain.y, CONFIG.actions.drinkSeconds); return true; }
       case 'stall': { if (it && (it.kind === 'crop' || it.kind === 'product')) { const r = M.stock(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 1, o.y - 0.2, '#f6c453'); this.sound.play('drop'); } } else this.ui.openStall(); return true; }
       case 'merchant': { this.ui.openMerchant(o.key); return true; }
@@ -506,6 +511,7 @@ export class Game {
     if (this.press) { this.press.t += dt; if (this.press.t >= CONFIG.player.pickUpSeconds) { const h = this.press.hit, r = h.kind === 'fchest' ? S.pickUpChest(s, h.x, h.y) : h.kind === 'dcrate' ? S.pickUpCrate(s, h.x, h.y) : S.pickUp(s, h.kind); if (r.msg) this.ui.toast(r.msg); this.press = null; } }
     if (this.ui.openPanel?.tick) { this.panelT = (this.panelT || 0) + dt; if (this.panelT > 0.5) { this.panelT = 0; this.ui.openPanel.tick(); } }
     if (this.action) { const a = this.action; a.t += dt; if (a.period && a.t >= a.nextSound && a.nextSound < a.dur - 0.08) { a.nextSound += a.period; this.sound.play(ACTION_SOUND[a.type]); } if (a.t >= a.dur) this.finishAction(); }
+    else if (s.player.sit) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => this.keys.has(k))) { s.player.sit = null; s.player.y = 9.4; } }   // up off the bench
     else if (!this.ui.openPanel && !this.sleeping && !this.trip) this.movePlayer(dt);
     if (this.dropAgain && !this.action) {   // holding the button: the rest follow at the same pace
       const kind = this.dropAgain, h = this.hitTest(), it = this.hotbarItem(); this.dropAgain = false;
@@ -1161,7 +1167,7 @@ export class Game {
   travelTo(dest) {
     if (this.travelling || this.sleeping) return;
     const s = this.state, chk = M.depart(s, dest); if (!chk.ok) { this.ui.toast(chk.msg); return; }
-    this.travelling = true; this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null;
+    this.travelling = true; this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; s.player.sit = null;
     this.trip = { t: 0, dest, moved: false };
   }
   updateTrip(dt) {
@@ -1179,11 +1185,12 @@ export class Game {
     const s = this.state, it = this.hotbarItem(), out = [];
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
-      if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y + 1, near, rect: [st.x * 16, (st.y + 1) * 16, st.w * 16, 16], label: it && (it.kind === 'crop' || it.kind === 'product') ? 'Put it on the counter  (E: open)' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
+      if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: it && (it.kind === 'crop' || it.kind === 'product') ? 'Put it on the counter  (E: open)' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
       else out.push({ kind: 'merchant', key: st.key, x: st.x, y: st.y + 1, near, rect: [st.x * 16, st.y * 16 - 12, st.w * 16, 44], label: `${st.name}  (E: open)` });
     }
     const St = MARKET.store; out.push({ kind: 'mstore', near: { x: St.x, y: St.y, w: 1, h: 1 }, rect: [St.x * 16 - 1, (St.y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : 'Tent chest') + '  (E: open)' });
-    const F = MARKET.fountain; out.push({ kind: 'fountain', near: F, rect: [F.x * 16, F.y * 16 - 8, F.w * 16, F.h * 16 + 8], label: it ? 'The fountain' : 'Drink' });
+    const F = MARKET.fountain; out.push({ kind: 'fountain', near: F, rect: [F.x * 16, F.y * 16 - 4, F.w * 16, F.h * 16 + 4], label: it ? 'The fountain' : 'Drink' });
+    if (!s.player.sit) MARKET.seats.forEach((q, bi) => out.push({ kind: 'bench', bench: bi, near: { x: q.x, y: q.y, w: q.w, h: 1 }, rect: [q.x * 16, (q.y + 1) * 16 - 16, q.w * 16, 16], label: 'Sit down' }));   // Build 127
     const H = MARKET.homeSign; out.push({ kind: 'homesign', near: { x: H.x, y: H.y, w: 1, h: 1 }, rect: [H.x * 16 - 10, (H.y + 1) * 16 - 22, 36, 12], label: "Walk home  (an hour)" });
     return out;
   }
@@ -1213,19 +1220,20 @@ export class Game {
     for (const st of Object.values(MARKET.stalls)) {
       const sx = st.x * T - cx;
       if (st.key === 'yours') {
-        drawables.push({ y: st.y - 0.1, draw: () => ctx.drawImage(tentBackSprite(), sx, (st.y - 1) * T - cy, 64 * u, 32 * u) });   // the roof and back wall: you stand in front of them
-        drawables.push({ y: st.y + 2, draw: () => {
-          ctx.drawImage(tentFrontSprite(), sx, (st.y + 1) * T - cy, 64 * u, 16 * u);
-          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species]; if (!sp) continue; ctx.drawImage(it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true), sx + (3 + k * 10) * u, (st.y + 1) * T - cy - 3 * u, 8 * u, 8 * u); k++; }
+        // Build 127: the awning on its posts behind you, the counter in front; nothing behind the stall but the square
+        drawables.push({ y: st.y - 0.7, draw: () => ctx.drawImage(yourStallBackSprite(), sx, st.y * T - cy - 24 * u, 48 * u, 26 * u) });
+        drawables.push({ y: st.y + 0.9, draw: () => {
+          ctx.drawImage(yourStallFrontSprite(), sx, st.y * T - cy, 48 * u, 14 * u);
+          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species]; if (!sp) continue; ctx.drawImage(it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true), sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
         } });
       } else {
         const v = st.key === 'seeds' ? 1 : 2, sy = st.y * T - cy - 12 * u;
         drawables.push({ y: st.y + 2, draw: () => ctx.drawImage(stallSprite(v), sx, sy, 32 * u, 28 * u) });
       }
     }
-    { const St = MARKET.store; drawables.push({ y: St.y + 1, draw: () => { ctx.drawImage(groundPatch(), St.x * T - cx, St.y * T - cy, T, T); ctx.drawImage(chestSprite(this.ui.chestOpen === m.store && !!this.ui.openPanel, true), St.x * T - cx, (St.y + 1) * T - cy - 16 * u, T, 16 * u); } }); }
-    { const F = MARKET.fountain; drawables.push({ y: F.y + F.h, draw: () => ctx.drawImage(fountainSprite(Math.floor(now / 260) % 2), F.x * T - cx, F.y * T - cy - 8 * u, 32 * u, 32 * u) }); }
-    for (const q of MARKET.seats) drawables.push({ y: q.y + 1, draw: () => ctx.drawImage(longBenchSprite(q.face), q.x * T - cx, (q.y + 1) * T - cy - 12 * u, (q.w || 1) * T, 12 * u) });
+    { const St = MARKET.store; drawables.push({ y: St.y + 1, draw: () => ctx.drawImage(chestSprite(this.ui.chestOpen === m.store && !!this.ui.openPanel, true), St.x * T - cx - u, (St.y + 1) * T - cy - 15 * u, 18 * u, 16 * u) }); }   // a chest like the farm's, standing on the cobbles
+    { const F = MARKET.fountain; drawables.push({ y: F.y + F.h, draw: () => ctx.drawImage(bigFountainSprite(Math.floor(now / 260) % 2), F.x * T - cx, (F.y + F.h) * T - cy - 52 * u, 64 * u, 56 * u) }); }
+    for (const q of MARKET.seats) drawables.push({ y: q.y + 1, draw: () => ctx.drawImage(longBenchSprite(q.face, (q.w || 1) * 16), q.x * T - cx, (q.y + 1) * T - cy - 16 * u, (q.w || 1) * T, 16 * u) });
     for (const d of M.stallsToday(s)) {   // the other stalls (Build 121: today's keepers, mostly the regulars)
       const sx = d.x * T - cx, sy = d.y * T - cy - 12 * u, keeper = villagerSprite(d.vendor, d.back ? 'up' : 'down', 0);
       if (d.back) drawables.push({ y: d.y + 2, draw: () => { ctx.drawImage(stallBackSprite(d.variant), sx, sy, 32 * u, 28 * u); ctx.drawImage(keeper, sx + 8 * u, sy + 10 * u, T, PLAYER_H * u); } });   // across the square: the keeper on our side, facing the fountain
@@ -1233,9 +1241,9 @@ export class Game {
     }
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
     for (const n of m.npcs) {
-      const frame = n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;
+      const sat = M.sitting(n), frame = n.phase === 'do' || n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;
       drawables.push({ y: n.y, draw: () => {
-        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(n.x * T) - cx - 10, Math.round(n.y * T) - cy + 6, 20, 5);
+        if (!sat) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(n.x * T) - cx - 10, Math.round(n.y * T) - cy + 6, 20, 5); }
         ctx.drawImage(villagerSprite(n.variant, n.dir, frame), nx, ny, T, PLAYER_H * u);
         if (n.bubble) {   // what they think: the thing they bought, what they wanted, or nothing
           const bx = nx + 10 * u, by = ny - 12 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - u, by - u, 12 * u, 12 * u); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, 10 * u, 10 * u); ctx.fillRect(bx + 2 * u, by + 10 * u, 2 * u, u);

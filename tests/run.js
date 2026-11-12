@@ -1219,11 +1219,12 @@ await test('the square: shoppers come in at the gate, walk the round, buy as the
   s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; assert.ok(S.travel(s, 'market').ok);
   assert.ok(M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')).ok);
   const F = M.MARKET.fountain, inF = (x, y) => x >= F.x && x < F.x + F.w && y >= F.y && y < F.y + F.h;
-  const n = M.spawnShopper(s, null); n.legs = 6; n.cw = true; const seen = new Set(); let crossed = false, left = false;
-  for (let i = 0; i < 200; i++) { M.marketTick(s, 1); if (inF(n.x, n.y)) crossed = true; seen.add(n.phase); if (!s.market.npcs.includes(n)) { left = true; break; } }
-  assert.ok(seen.has('loop') && seen.has('buy') && seen.has('out'), [...seen].join()); assert.ok(n.shopped); assert.ok(!crossed, 'never through the fountain'); assert.ok(left, 'left by the gate');
-  assert.ok(!M.walkable(F.x + 0.5, F.y + 0.5), 'the fountain blocks'); assert.ok(!M.walkable(10, 3.5), 'the counter blocks'); assert.ok(M.walkable(10.5, 2.5), 'inside the tent'); assert.ok(M.walkable(4.5, 3.5), 'behind a merchant'); assert.ok(!M.walkable(4.5, 5.5), 'a merchant\'s stall blocks'); assert.ok(M.walkable(11, 11.5), 'the gate');
-  assert.ok(!M.walkable(2.5, 8.5) && !M.walkable(16.5, 11.5), 'the other farmers\' stalls block'); assert.ok(!M.walkable(8.5, 9.5), 'a long bench blocks along its length'); assert.ok(!M.walkable(9.5, 9.5));
+  // Build 127: a shopper on errands: the seed stall, your counter, a sit on a bench, then home; always round the fountain
+  const n = M.spawnShopper(s, null); n.plan = ['seeds', 'yours', 'sit']; const seen = new Set(); let crossed = false, through = false, left = false, sat = false;
+  for (let i = 0; i < 400; i++) { M.marketTick(s, 1); if (inF(n.x, n.y)) crossed = true; if (!n.spot?.seat && !M.walkable(n.x, n.y) && n.phase !== 'in' && n.phase !== 'out') through = true; if (M.sitting(n)) sat = true; seen.add(n.phase); if (!s.market.npcs.includes(n)) { left = true; break; } }
+  assert.ok(seen.has('walk') && seen.has('do') && seen.has('out'), [...seen].join()); assert.ok(n.shopped, 'bought at your counter'); assert.ok(sat, 'sat on a bench'); assert.ok(!crossed, 'never through the fountain'); assert.ok(!through, 'never through a stall'); assert.ok(left, 'left by the gate');
+  assert.ok(!M.walkable(F.x + 0.5, F.y + 0.5), 'the fountain blocks'); assert.ok(!M.walkable(10, 4.5), 'the counter blocks'); assert.ok(M.walkable(10.5, 3.5), 'behind your counter'); assert.ok(!M.walkable(12.5, 4.5), 'the chest beside it'); assert.ok(M.walkable(13.5, 3.5), 'round the back of your stall'); assert.ok(M.walkable(4.5, 3.5), 'behind a merchant'); assert.ok(!M.walkable(4.5, 5.5), 'a merchant\'s stall blocks'); assert.ok(M.walkable(11, 11.5), 'the gate');
+  assert.ok(!M.walkable(2.5, 8.5) && !M.walkable(16.5, 11.5), 'the other stalls block'); assert.ok(!M.walkable(6.5, 10.5) && !M.walkable(8.5, 10.5), 'a bench blocks along its length');
   const st = s.market.store; assert.equal(st.slots.length, CONFIG.market.storeSlots);
   addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: 4 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop'); assert.ok(ci >= 0); assert.ok(S.stash(s, ci, st).ok); assert.ok(st.slots.some(Boolean));
   assert.ok(S.travel(s, 'farm').ok); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; assert.ok(S.travel(s, 'market').ok); assert.ok(s.market.store.slots.some(Boolean), 'stock waits in the tent chest');

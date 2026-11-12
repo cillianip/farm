@@ -1178,12 +1178,12 @@ export function stallBackSprite(variant = 3) {
 }
 // A bench two tiles long (32×12). face 'down': the back rail behind (you see the seat); 'up': seen from behind, the back
 // rail in front, for benches that look at the fountain from below it.
-export function longBenchSprite(face = 'down') {
-  return sprite(`longBench${face}`, 32, 12, P => {
-    if (face === 'down') { P.rect(1, 1, 30, 2, PAL.woodDark); P.rect(1, 1, 30, 1, PAL.wood); P.rect(3, 3, 1, 2, PAL.woodDark); P.rect(28, 3, 1, 2, PAL.woodDark); }
-    P.rect(1, 4, 30, 3, PAL.wood); P.rect(1, 4, 30, 1, PAL.woodLight); P.rect(1, 6, 30, 1, PAL.woodDark);
-    P.rect(2, 7, 2, 4, PAL.woodDark); P.rect(28, 7, 2, 4, PAL.woodDark); P.rect(15, 7, 2, 4, PAL.woodDark);
-    if (face === 'up') { P.rect(1, 7, 30, 3, PAL.woodDark); P.rect(1, 7, 30, 1, PAL.wood); for (let x = 5; x < 30; x += 6) P.px(x, 8, PAL.wood); }   // the back rail, nearest you
+export function longBenchSprite(face = 'down', w = 32) {   // Build 127: any width; three seats at 48
+  return sprite(`longBench${face}${w}`, w, 16, P => {
+    if (face === 'down') { P.rect(1, 1, w - 2, 3, PAL.woodDark); P.rect(1, 1, w - 2, 1, PAL.wood); for (let x = 4; x < w - 3; x += 14) P.rect(x, 4, 2, 3, PAL.woodDark); }
+    P.rect(1, 7, w - 2, 4, PAL.wood); P.rect(1, 7, w - 2, 1, PAL.woodLight); P.rect(1, 10, w - 2, 1, PAL.woodDark);   // the seat
+    for (let x = 2; x < w - 3; x += Math.max(14, Math.floor((w - 6) / 3))) P.rect(x, 11, 2, 5, PAL.woodDark); P.rect(w - 4, 11, 2, 5, PAL.woodDark);
+    if (face === 'up') { P.rect(1, 10, w - 2, 4, PAL.woodDark); P.rect(1, 10, w - 2, 1, PAL.wood); for (let x = 5; x < w - 2; x += 6) P.px(x, 12, PAL.wood); for (let x = 4; x < w - 3; x += 14) P.rect(x, 14, 2, 2, PAL.woodDark); }   // the back rail, nearest you
   }, 'rgba(40,25,15,0.9)');
 }
 // The signpost at the end of the track, and the one at the market: a board with a word.
@@ -1227,6 +1227,40 @@ export function tentFrontSprite() {
     P.rect(20, 0, 24, 5, PAL.woodLight); P.rect(20, 0, 24, 1, '#c99a66'); P.rect(20, 4, 24, 1, PAL.woodDark);                                // the name board hanging over the counter
     drawText(ctx, 'FARM', 22, 0, '#3b2314', 1);
   }, 'rgba(40,25,15,0.95)');
+}
+// Build 127: your stall, open like the others and three tiles wide: the awning on two posts is drawn behind you (48×26),
+// the counter in front of you (48×14) with the FARM board on its face. No back wall: you can see the square through it.
+export function yourStallBackSprite() {
+  return sprite('yourStallBack', 48, 26, P => {
+    const red = '#c8553d', redDark = '#a0412f', cloth = '#f5e6c3', clothDark = '#e0cda2';
+    P.rect(2, 8, 2, 18, PAL.woodDark); P.rect(44, 8, 2, 18, PAL.woodDark); P.px(2, 8, PAL.woodLight); P.px(44, 8, PAL.woodLight);   // the posts
+    P.rect(0, 0, 48, 1, PAL.wood); P.rect(0, 1, 48, 1, PAL.woodDark);                                                                 // the rail
+    for (let x = 0; x < 48; x++) { const s = Math.floor(x / 4) % 2; P.rect(x, 2, 1, 6, s ? cloth : red); P.px(x, 2, s ? clothDark : redDark); P.px(x, 7, s ? clothDark : redDark); }   // the awning
+    for (let x = 0; x < 48; x += 4) { const s = Math.floor(x / 4) % 2; P.rect(x + 1, 8, 2, 1, s ? cloth : red); P.px(x + 1, 9, s ? clothDark : redDark); P.px(x + 2, 9, s ? clothDark : redDark); }   // scallops
+  }, 'rgba(40,25,15,0.95)');
+}
+export function yourStallFrontSprite() {
+  return sprite('yourStallFront', 48, 14, (P, ctx) => {
+    P.rect(0, 1, 48, 9, PAL.wood); P.rect(0, 1, 48, 1, PAL.woodLight); P.rect(0, 9, 48, 1, PAL.woodDark); P.rect(0, 5, 48, 1, PAL.woodDark);   // the counter
+    P.rect(1, 10, 46, 2, PAL.woodDark); P.rect(3, 11, 42, 1, '#2f1f12');                                                                     // its shadow and feet
+    P.rect(16, 3, 16, 6, PAL.woodLight); P.rect(16, 3, 16, 1, '#c99a66'); P.rect(16, 8, 16, 1, PAL.woodDark); drawText(ctx, 'FARM', 17, 4, '#3b2314', 1);   // the board on its face
+  }, 'rgba(40,25,15,0.95)');
+}
+// The market's fountain (Build 127): four tiles wide, a wide stone basin, a column with two bowls, water falling from one
+// to the next. Two frames.
+export function bigFountainSprite(frame = 0) {
+  return sprite(`bigFountain${frame}`, 64, 56, P => {
+    const stone = '#9a968c', dark = '#6e6b63', light = '#bdb9ae', water = PAL.water, wl = PAL.waterLight;
+    P.rect(3, 34, 58, 20, dark); P.rect(4, 32, 56, 20, stone); P.rect(6, 32, 52, 1, light); P.rect(0, 40, 64, 14, dark); P.rect(1, 38, 62, 13, stone); P.rect(3, 38, 58, 1, light);   // the basin, two steps
+    P.rect(5, 41, 54, 8, water); for (let i = 0; i < 10; i++) P.px(8 + i * 5 + (frame ? 2 : 0), 43 + (i % 3), wl); P.rect(5, 41, 54, 1, '#7fb4e6');           // its water
+    P.rect(28, 14, 8, 28, dark); P.rect(29, 14, 6, 28, stone); P.px(30, 14, light); P.rect(29, 28, 6, 1, dark);                                                 // the column
+    P.rect(18, 22, 28, 5, dark); P.rect(19, 21, 26, 5, stone); P.rect(20, 21, 24, 1, light); P.rect(21, 22, 22, 2, water);                                    // the lower bowl
+    P.rect(24, 10, 16, 4, dark); P.rect(25, 9, 14, 4, stone); P.rect(26, 9, 12, 1, light); P.rect(27, 10, 10, 1, water);                                        // the upper bowl
+    P.rect(31, 2, 2, 7, wl); P.px(frame ? 29 : 28, 5, wl); P.px(frame ? 34 : 35, 5, wl); P.px(frame ? 27 : 26, 8, wl); P.px(frame ? 36 : 37, 8, wl);       // the spout and its spray
+    for (const x of [19, 44]) for (let y = 26; y < 41; y += 2) P.px(x + ((y + (frame ? 1 : 0)) % 4 === 0 ? 1 : 0), y, wl);                                     // water falling from the lower bowl
+    for (const x of [25, 38]) for (let y = 13; y < 21; y += 2) P.px(x, y + (frame ? 1 : 0), wl);                                                              // and from the upper
+    P.rect(2, 53, 60, 3, 'rgba(30,20,10,0.25)');
+  });
 }
 // A seat (16×12): a plank bench on two legs.
 export function seatSprite() {

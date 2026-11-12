@@ -24,21 +24,22 @@ const fail = msg => ({ ok: false, msg });
 // either side of the gate (dairy, honey), seen from behind as they face the fountain. Two long benches look at it too.
 export const MARKET = {
   w: 22, h: 14,
-  stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 2, w: 4, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },
+  stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 4, w: 3, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },   // Build 127: yours is an open stall, its counter on row 4
   deco: [   // other people's stalls: scenery. Each pitch has its regulars; see stallsToday for who is there on a given day
     { x: 2, y: 7, home: 'bakery', vendor: 6 },
     { x: 18, y: 7, home: 'flowers', vendor: 7 },
     { x: 4, y: 10, home: 'dairy', vendor: 8, back: true },
     { x: 16, y: 10, home: 'honey', vendor: 9, back: true },
   ],
-  fountain: { x: 10, y: 6, w: 2, h: 2 },
-  store: { x: 12, y: 2 },                                    // the chest in the back of your tent
-  seats: [{ x: 8, y: 9, w: 2, face: 'up' }, { x: 12, y: 9, w: 2, face: 'up' }],   // long benches below the fountain, looking at it
+  fountain: { x: 9, y: 6, w: 4, h: 3 },                      // Build 127: four tiles wide, two bowls
+  store: { x: 12, y: 4 },                                    // the chest, on the ground beside your counter
+  seats: [{ x: 6, y: 10, w: 3, face: 'up' }, { x: 13, y: 10, w: 3, face: 'up' }],   // three-seat benches below the fountain, looking at it
   gate: { x: 10, w: 2, y0: 12 },                             // the track into the square, from the bottom edge
   homeSign: { x: 13, y: 12 },                                // beside the gate, off the shoppers' round
   start: { x: 11, y: 11.5 },
   paved: { x0: 2, x1: 19, y0: 2, y1: 11 },                   // the cobbles
-  loop: [[7.5, 5.0], [11, 4.6], [14.5, 5.0], [14.5, 10.4], [7.5, 10.4]],   // the shoppers' round: NW, your counter, NE, SE, SW
+  // Build 127: the ring the shoppers walk between their errands, round the fountain: NW, your counter, NE, SE, bottom, SW
+  ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
   bounds: { x0: 1.5, x1: 20.5, y0: 1.3, y1: 12.6 },
 };
@@ -46,7 +47,7 @@ const BLOCKED = [
   MARKET.fountain,
   ...['seeds', 'hardware'].map(k => ({ x: MARKET.stalls[k].x, y: MARKET.stalls[k].y, w: 2, h: 2 })),   // the merchants' stalls
   ...MARKET.deco.map(d => ({ x: d.x, y: d.y, w: 2, h: 2 })),
-  { x: 9, y: 3, w: 4, h: 1 }, { x: 9, y: 2, w: 1, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter, the tent pole, the chest
+  { x: 9, y: 4, w: 3, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter and the chest beside it: nothing else of the stall is in the way
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
 ];
 // Build 121: what the other stalls can be (sprite variant, name, a line about it). Goods are only drawn: none of it is
@@ -129,7 +130,13 @@ export const counterCount = state => ensureMarket(state).counter.slots.reduce((n
 export function spawnShopper(state, want) {
   const m = ensureMarket(state), C = CONFIG.market, r = makeRng(state.seed ^ hashString('shopper' + m.count));
   if (want === undefined) want = r.chance(C.wantChance) ? (r.chance(CONFIG.dried.wantChance) ? 'dried' : r.pick(FAMILIES)) : null;
-  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.twoChance) ? 2 : 1, bubble: null, cw: r.chance(0.5), legs: r.int(4, 8), wp: -1, shopped: false, pause: 0, stage: 0 };
+  // Build 127: an errand list: your stall (most of them), a stall or two of the others, maybe a sit or a look at the fountain
+  const others = ['seeds', 'hardware', 'deco0', 'deco1', 'deco2', 'deco3'], plan = [];
+  for (let k = r.int(1, 2); k > 0; k--) plan.push(r.pick(others));
+  if (r.chance(0.45)) plan.push('sit'); if (r.chance(0.3)) plan.push('fountain');
+  for (let i = plan.length - 1; i > 0; i--) { const j = r.int(0, i); [plan[i], plan[j]] = [plan[j], plan[i]]; }
+  if (r.chance(0.85)) plan.splice(r.int(0, Math.min(1, plan.length)), 0, 'yours');
+  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.twoChance) ? 2 : 1, bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
   m.npcs.push(n); m.count++; m.today.visitors++;
   return n;
 }
@@ -141,7 +148,30 @@ function walkTo(n, [tx, ty], step) {
   n.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   return false;
 }
-const nextWp = n => (n.wp + (n.cw ? 1 : -1) + MARKET.loop.length) % MARKET.loop.length;
+// The bench seats: where you sit, the ring point it is reached from
+export const seatsOf = () => MARKET.seats.flatMap((b, bi) => Array.from({ length: b.w }, (_, k) => ({ x: b.x + k + 0.5, y: b.y + 0.35, ring: bi === 0 ? 5 : 3, bench: bi })));
+// Where an errand goes: where to stand, which ring point it is reached from, which way to face, for how long
+function spotFor(state, key, taken) {
+  const R = MARKET.ring;
+  if (key === 'yours') return { at: R[1], ring: 1, face: 'up', mins: CONFIG.market.pauseMinutes, buy: true };
+  if (key === 'seeds') return { at: [5, 6.5], via: [6.9, 6.6], ring: 0, face: 'up', mins: 3 };   // via: step in front first, clear of the stall's corner
+  if (key === 'hardware') return { at: [17, 6.5], via: [14.7, 6.6], ring: 2, face: 'up', mins: 3 };
+  if (key.startsWith('deco')) { const d = MARKET.deco[+key.slice(4)]; return d.back ? { at: [d.x + 1, d.y - 0.6], ring: d.x < 11 ? 5 : 3, face: 'down', mins: 3 } : { at: [d.x + 1, d.y + 2.5], ring: d.x < 11 ? 5 : 3, face: 'up', mins: 3 }; }
+  if (key === 'fountain') return { at: [10.5, 9.4], ring: 4, face: 'up', mins: 2 };
+  if (key === 'sit') { const free = seatsOf().filter(q => !taken.has(`${q.x},${q.y}`)); if (!free.length) return null; const q = free[(state.minutes | 0) % free.length]; return { at: [q.x, q.y], via: [q.x, 9.4], ring: q.ring, face: 'up', mins: 6, seat: `${q.x},${q.y}` }; }
+  return null;
+}
+// along the ring from one point to another, the shorter way round
+function ringPath(from, to) { const L = MARKET.ring.length, cw = (to - from + L) % L, ccw = (from - to + L) % L, d = cw <= ccw ? 1 : -1, out = []; for (let i = from; i !== to; ) { i = (i + d + L) % L; out.push(MARKET.ring[i]); } return out; }
+export const seatTaken = state => { const set = new Set(); for (const n of state.market?.npcs || []) if (n.spot?.seat) set.add(n.spot.seat); if (state.player.sit) set.add(state.player.sit); return set; };
+function nextErrand(state, n) {
+  while (n.plan.length) {
+    const key = n.plan.shift(), spot = spotFor(state, key, seatTaken(state)); if (!spot || (spot.buy && n.shopped)) continue;
+    if (!spot.seat) { const k = (n.id % 3) - 1; spot.at = [spot.at[0] + k * 0.55, spot.at[1] + (n.id % 2) * 0.25]; }   // side by side, not on top of each other
+    n.spot = spot; n.route = [...ringPath(n.ri, spot.ring), ...(spot.via ? [spot.via] : []), spot.at]; n.phase = 'walk'; return;
+  }
+  n.spot = null; n.route = [...ringPath(n.ri, 4), MARKET.entry, MARKET.spawn]; n.phase = 'out';   // home, by the gate
+}
 export function marketTick(state, dtMinutes) {
   const m = ensureMarket(state); if (!m.at) return;
   const C = CONFIG.market, now = state.minutes;
@@ -151,22 +181,26 @@ export function marketTick(state, dtMinutes) {
   } else m.nextAt = null;
   const keep = [];
   for (const n of m.npcs) {
+    if (!n.plan) { n.plan = []; n.route = [MARKET.entry, MARKET.spawn]; n.phase = 'out'; }   // a shopper from before Build 127: off home
     const step = C.laneSpeed * dtMinutes;
-    if (n.phase === 'in') { if (walkTo(n, MARKET.entry, step)) { n.phase = 'loop'; n.wp = n.cw ? 4 : 3; } }   // from the south edge: clockwise heads west to the SW corner, the other way east
-    else if (n.phase === 'loop') {
-      if (n.pause > 0) n.pause -= dtMinutes;
-      else if (walkTo(n, MARKET.loop[n.wp], step)) {
-        if (n.wp === 1 && !n.shopped) { n.shopped = true; n.phase = 'buy'; n.t = 0; n.dir = 'up'; buy(state, n); }
-        else if (n.legs <= 0 && (n.wp === 3 || n.wp === 4)) { n.phase = 'out'; n.stage = 1; }   // leaving from a bottom corner, so the way out never crosses the fountain
-        else { n.legs--; n.wp = nextWp(n); if (n.wp !== 1 && (n.id * 7 + n.wp * 3) % 10 < 5) n.pause = 2 + ((n.id + n.wp) % 3); }   // a stroll: half the corners get a two- to four-minute stand and stare
+    if (n.phase === 'in') { if (walkTo(n, n.stage ? MARKET.ring[4] : MARKET.entry, step)) { if (n.stage) { n.ri = 4; nextErrand(state, n); } else n.stage = 1; } }
+    else if (n.phase === 'walk' || n.phase === 'out') {
+      if (n.route.length && walkTo(n, n.route[0], step)) n.route.shift();
+      if (!n.route.length) {
+        if (n.phase === 'out') continue;   // through the gate and gone
+        n.phase = 'do'; n.t = 0; n.dir = n.spot.face; if (n.spot.buy) { n.shopped = true; buy(state, n); }
       }
     }
-    else if (n.phase === 'buy') { n.t += dtMinutes; if (n.t >= C.pauseMinutes) { n.phase = 'loop'; n.bubble = null; n.legs--; n.wp = nextWp(n); } }
-    else if (n.phase === 'out') { if (n.stage === 1) { if (walkTo(n, MARKET.entry, step)) n.stage = 2; } else walkTo(n, MARKET.spawn, step); }
-    if (!(n.phase === 'out' && n.stage === 2 && n.y >= MARKET.spawn[1] - 0.01)) keep.push(n);
+    else if (n.phase === 'do') {
+      n.t += dtMinutes;
+      if (n.t >= n.spot.mins) { n.bubble = null; const sp = n.spot; n.ri = sp.ring; nextErrand(state, n); n.route.unshift(MARKET.ring[sp.ring]); if (sp.via) n.route.unshift(sp.via); }   // back to the round first (off the bench first), so nobody cuts a stall's corner
+    }
+    keep.push(n);
   }
   m.npcs = keep;
 }
+// a shopper sitting on a bench right now (for drawing)
+export const sitting = n => n.phase === 'do' && !!n.spot?.seat;
 function buy(state, n) {
   const m = state.market, C = CONFIG.market, r = makeRng(state.seed ^ hashString('buy' + n.id));
   const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it);
