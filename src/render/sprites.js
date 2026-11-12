@@ -32,9 +32,13 @@ const GRASS = [
   { base: '#97a556', g2: '#a6ad5e', g3: '#8a984c', dark: '#6f7d3a' },
   { base: '#e6edf2', g2: '#f6f9fb', g3: '#d3dde7', dark: '#b7c5d3' },
 ];
-export function grassTile(variant, season = 1) {
-  return sprite(`grass${variant}s${season}`, 16, 16, P => {
-    const G = GRASS[season] || GRASS[1];
+// Build 122: patches, so a big farm is not one tile over and over: 0 plain, 1 lush (deeper green), 2 dry (yellower),
+// 3 clover (little trefoils), 4 meadow (more flowers). Winter keeps its snow with only a faint shift.
+const shade = (hex, k, warm = 0) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(Math.min(255, r * k + warm * 30)); g = Math.round(Math.min(255, g * k + warm * 12)); b = Math.round(Math.min(255, b * k - warm * 10)); return '#' + [r, g, b].map(v => Math.max(0, v).toString(16).padStart(2, '0')).join(''); };
+export function grassTile(variant, season = 1, patch = 0) {
+  return sprite(`grass${variant}s${season}p${patch}`, 16, 16, P => {
+    const G0 = GRASS[season] || GRASS[1], k = season === 3 ? (patch === 1 ? 0.985 : patch === 2 ? 1.01 : 1) : patch === 1 ? 0.93 : patch === 2 ? 1.015 : 1, warm = season === 3 ? 0 : patch === 2 ? 0.45 : 0;   // gentle: variation, not squares
+    const G = { base: shade(G0.base, k, warm), g2: shade(G0.g2, k, warm), g3: shade(G0.g3, k, warm), dark: shade(G0.dark, k, warm) };
     P.rect(0, 0, 16, 16, G.base);
     const r = makeRng(100 + variant);
     for (let i = 0; i < 14; i++) P.px(r.int(0, 15), r.int(0, 15), r.chance(0.5) ? G.g2 : G.g3);
@@ -47,7 +51,36 @@ export function grassTile(variant, season = 1) {
     if (season === 0 && variant % 3 === 0) { const x = r.int(2, 13), y = r.int(2, 13); P.px(x, y, r.chance(0.5) ? '#f2a7c3' : '#ffffff'); P.px(x, y + 1, G.dark); }   // spring flowers
     if (season === 2) for (let i = 0; i < 2 + (variant % 2); i++) { const x = r.int(1, 14), y = r.int(1, 14); P.px(x, y, ['#d9822b', '#b8452e', '#e6b13a'][r.int(0, 2)]); if (r.chance(0.5)) P.px(x + 1, y, '#a85a1f'); }   // fallen leaves
     if (season === 3) for (let i = 0; i < 3; i++) P.px(r.int(0, 15), r.int(0, 15), '#ffffff');   // glints
+    if (season !== 3 && patch === 3) for (let i = 0; i < 3; i++) { const x = r.int(1, 13), y = r.int(1, 13), c = shade(G.base, 1.18); P.px(x, y, c); P.px(x + 1, y, c); P.px(x, y + 1, c); P.px(x + 1, y + 1, G.dark); }   // clover
+    if (season !== 3 && season !== 2 && patch === 4) for (let i = 0; i < 4; i++) { const x = r.int(1, 14), y = r.int(1, 14); P.px(x, y, ['#ffffff', '#f6c453', '#f2a7c3', '#c9b6f0'][r.int(0, 3)]); P.px(x, y + 1, G.dark); }   // a meadow's flowers
   });
+}
+// Small things on the grass (Build 122), drawn only on plain untouched grass, so they never stand in the way:
+// kind 0 tall grass, 1 weeds with seed heads, 2 a clump of wildflowers, 3 mushrooms, 4 mossy pebbles, 5 a stepping stone
+export function decorSprite(kind, v = 0, season = 1) {
+  return sprite(`decor${kind}:${v}:${season}`, 16, 16, P => {
+    const r = makeRng(1500 + kind * 31 + v), G = GRASS[season] || GRASS[1], winter = season === 3;
+    const blade = winter ? '#8fa37a' : season === 2 ? '#8c8a3e' : '#4f8a3a', bladeL = winter ? '#a9b894' : season === 2 ? '#a8a44c' : '#6fae4f';
+    if (kind === 0 || kind === 1) for (let i = 0; i < (kind ? 4 : 5); i++) { const x = r.int(2, 13), y = r.int(6, 14), h = r.int(3, 5); for (let k = 0; k < h; k++) P.px(x + (k > 2 ? (i % 2 ? 1 : -1) : 0), y - k, k % 2 ? bladeL : blade); if (kind && !winter) { P.px(x, y - h, '#d9c27a'); P.px(x + 1, y - h - 1, '#e8d79a'); } }
+    if (kind === 2 && !winter) for (let i = 0; i < 4; i++) { const x = r.int(3, 12), y = r.int(5, 12), c = ['#f2a7c3', '#f6c453', '#ffffff', '#c9b6f0', '#e86a6a'][r.int(0, 4)]; P.px(x, y + 1, blade); P.px(x, y + 2, blade); P.px(x - 1, y, c); P.px(x + 1, y, c); P.px(x, y - 1, c); P.px(x, y, '#fff1b8'); }
+    if (kind === 3 && !winter) for (let i = 0; i < 2; i++) { const x = r.int(4, 10) + i * 3, y = r.int(8, 12); P.rect(x, y, 1, 2, '#efe3cf'); P.rect(x - 1, y - 1, 3, 1, i ? '#c8553d' : '#b98a5a'); P.px(x, y - 2, i ? '#e07a5f' : '#d4a373'); if (i) P.px(x - 1, y - 1, '#ffffff'); }
+    if (kind === 4) for (let i = 0; i < 3; i++) { const x = r.int(3, 11), y = r.int(6, 12), w = 2 + (i % 2); P.rect(x, y, w, 2, '#9a968c'); P.rect(x, y, w, 1, '#bdb9ae'); P.px(x, y + 1, winter ? '#e6edf2' : '#6f9a4a'); }
+    if (kind === 5) { for (const [x, y, w] of [[3, 4, 5], [8, 10, 5]]) { P.rect(x, y, w, 3, '#a7a294'); P.rect(x + 1, y - 1, w - 2, 1, '#a7a294'); P.rect(x, y, w, 1, '#c4bfb1'); P.rect(x, y + 2, w, 1, '#86827a'); } }
+  });
+}
+// The old oak by the yard (Build 122): a broad tree three tiles across, for the forest's edge where nothing is built
+export function bigOakSprite(season = 1) {
+  return sprite(`bigOak${season}`, 48, 60, P => {
+    const T0 = TREE_LEAVES[season] || TREE_LEAVES[1], [leaf, leafDark, leafLight] = T0[1], deep = T0[3], r = makeRng(1700);
+    P.rect(20, 34, 9, 26, PAL.wood); P.rect(25, 34, 4, 26, PAL.woodDark); P.rect(14, 55, 7, 5, PAL.wood); P.rect(29, 56, 6, 4, PAL.woodDark); P.px(22, 40, PAL.woodLight); P.px(23, 47, PAL.woodLight);   // trunk and roots
+    P.rect(12, 30, 10, 3, PAL.woodDark); P.rect(28, 28, 10, 3, PAL.woodDark);                                                                                                      // two great limbs
+    for (const [x, y, rad, c] of [[24, 24, 20, deep], [24, 21, 20, leafDark], [10, 26, 10, leafDark], [38, 25, 10, leafDark], [24, 19, 17, leaf], [10, 23, 8, leaf], [38, 22, 8, leaf], [22, 10, 10, leaf], [18, 14, 9, leafLight], [30, 9, 6, leafLight]]) P.disc(x, y, rad, c);
+    for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = 6 + r() * 14; P.px(24 + Math.cos(a) * d, 20 + Math.sin(a) * d * 0.8, r() < 0.5 ? leafDark : leaf); }
+    if (season === 3 && P.ctx.getImageData) { const d = P.ctx.getImageData(0, 0, 48, 40).data; for (let x = 2; x < 47; x++) { let top = -1; for (let y = 0; y < 40 && top < 0; y++) if (d[(y * 48 + x) * 4 + 3] > 0) top = y; if (top >= 0) { P.px(x, top, '#ffffff'); P.px(x, top + 1, '#eef3f7'); } } }
+  });
+}
+export function butterflySprite(frame = 0, colour = '#f6c453') {
+  return sprite(`butterfly${frame}${colour}`, 5, 4, P => { if (frame) { P.px(0, 1, colour); P.px(4, 1, colour); P.px(1, 1, colour); P.px(3, 1, colour); } else { P.rect(0, 0, 2, 3, colour); P.rect(3, 0, 2, 3, colour); } P.px(2, 1, '#3b2314'); P.px(2, 2, '#3b2314'); });
 }
 // level: 0 dry, 1 moist, 2 wet, 3 soggy (puddles)
 const SOIL = [['#b5834f', '#946538'], ['#9c6b3f', '#7e5430'], ['#7a4f2c', '#5e3b20'], ['#5f3d22', '#452a16']];

@@ -4,9 +4,10 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI } from './ui.js';
-import { towerSprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { towerSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
+import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName } from './items.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { drawText, textWidth } from './render/font.js';
@@ -732,7 +733,7 @@ export class Game {
       else if (s.truck && (S.inBayOf(s, x, y) || t.t === 'truck') && (t.t === 'grass' || t.t === 'truck') && !t.tilled) ctx.drawImage(bayTile((S.inBayOf(s, x, y - 1) ? 0 : 1) | (S.inBayOf(s, x + 1, y) && !tileAt(w, x + 1, y)?.track ? 0 : 2) | (S.inBayOf(s, x, y + 1) ? 0 : 4) | (S.inBayOf(s, x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T);
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);
       else {
-        ctx.drawImage(grassTile(v, season), sx, sy, T, T);
+        ctx.drawImage(grassTile(v, season, grassPatch(x, y)), sx, sy, T, T);   // Build 122: patches of lush, dry, clover and meadow
         if (t.t === 'grass' && !tree) {   // dirt spills over from a tilled neighbour: nobody tills a clean straight edge
           const ev = (x * 5 + y * 3) % 4;
           for (const [side, nx, ny] of [[0, x, y - 1], [1, x + 1, y], [2, x, y + 1], [3, x - 1, y]]) { const n = w.tiles[ny * w.w + nx]; if (n && n.t === 'grass' && n.tilled) ctx.drawImage(soilEdge(side, ev, ['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(n))), sx, sy, T, T); }
@@ -764,7 +765,8 @@ export class Game {
           const load = t.load; drawables.push({ y: y + 0.5, draw: () => { let k = 0; for (const it of load) { const sp = s.species[it.species]; if (!sp) continue; for (let i = 0; i < it.qty && k < 4; i++, k++) ctx.drawImage(it.product ? driedSprite(sp, true) : produceSprite(sp, true), Math.round(sx + spots[k][0] * CONFIG.scale + gx), Math.round(sy + spots[k][1] * CONFIG.scale + gy), d * CONFIG.scale, dh * CONFIG.scale); } } });
         }
       }
-      if (tree) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(treeSprite(t.v, season), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
+      { const dc = !tree && decorAt(w, x, y); if (dc) ctx.drawImage(decorSprite(dc.kind, dc.v, season), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
+      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(treeSprite(t.v, season), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
         if (S.isTower(t)) {   // Build 89: the picker and planter stacked on its post, the sprinkler's head on top
           const u = CONFIG.scale, top = sy + T - 28 * u, pk = S.stackedOf(t, 'picker'), pl = S.stackedOf(t, 'planter'), st = t.stack;
@@ -816,6 +818,12 @@ export class Game {
     // house (shadow on the grass, then the building sorted with everything else)
     const H = BUILDINGS.house;
     drawables.push({ y: H.y + H.h + 0.05, draw: () => ctx.drawImage(houseSprite(), H.x * T - cx, (H.y + H.h + 1) * T - cy - 120 * CONFIG.scale, 96 * CONFIG.scale, 120 * CONFIG.scale) });
+    { const u = CONFIG.scale, season = S.seasonIndex(s);   // Build 122: the old oak at the yard's edge, and butterflies over the flowers by day in spring and summer
+      drawables.push({ y: OAK.base, draw: () => ctx.drawImage(bigOakSprite(season), OAK.x * T - cx - 8 * u, OAK.base * T - cy - 60 * u, 48 * u, 60 * u) });
+      const hr = S.hourOf(s); if (season < 2 && hr >= 7 && hr < 19 && !S.weatherToday(s)?.rain) for (let i = 0; i < 3; i++) {
+        const k = now / 1000 + i * 2.3, bx = (25.5 + i * 3.2 + Math.sin(k * 0.45) * 1.6) * T, by = (18.6 + (i % 2) * 2.1 + Math.sin(k * 0.8 + i) * 0.7) * T, col = ['#f6c453', '#ffffff', '#f2a7c3'][i];
+        drawables.push({ y: 40, draw: () => ctx.drawImage(butterflySprite(Math.floor(now / 140 + i) % 2, col), Math.round(bx - cx), Math.round(by - cy), 5 * u, 4 * u) });
+      } }
     for (const [key, tool] of [['rackHoe', 'hoe'], ['rackCan', 'can']]) { if (s.carrying === key) continue; const R = S.objectPos(s, key); drawables.push({ y: R.y + 1, draw: () => ctx.drawImage(rackSprite(tool, s.rack[tool]), R.x * T - cx, (R.y + 1) * T - cy - 24 * CONFIG.scale, T, 24 * CONFIG.scale) }); }
     const Wl = BUILDINGS.well, Sg = BUILDINGS.sign;
     drawables.push({ y: Sg.y + 1, draw: () => ctx.drawImage(signSprite(this.flag), Sg.x * T - cx - 10 * CONFIG.scale, (Sg.y + 1) * T - cy - 24 * CONFIG.scale + 2 * CONFIG.scale, 36 * CONFIG.scale, 24 * CONFIG.scale) });

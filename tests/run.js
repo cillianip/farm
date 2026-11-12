@@ -1599,6 +1599,14 @@ await test('market keepers: each pitch has its regulars, about one day in four a
     assert.deepEqual(M.stallsToday(s), t, 'the same all day'); }
   assert.ok(vis / 480 > 0.15 && vis / 480 < 0.35, 'about a quarter are visitors: ' + vis / 480);
 });
+await test('the farm\'s charms never stand in the way: decor only on plain untouched grass, gone under a bed, an object or a belt; weeds on the field you won; the oak only on forest tiles nobody can own', async () => {
+  const D = await import('../src/render/decor.js'); const s = S.createState(2), w = s.world;
+  let weeds = 0, field = 0; for (const t of w.tiles) { const i = w.tiles.indexOf(t), x = i % w.w, y = Math.floor(i / w.w); if (W.isOwnedFarmland(w, x, y)) { field++; if (D.decorAt(w, x, y)) weeds++; } }
+  assert.ok(weeds / field > 0.3, 'the plot you won is overgrown');
+  const [x, y] = (() => { for (let i = 0; i < w.tiles.length; i++) { const x = i % w.w, y = Math.floor(i / w.w); if (W.isOwnedFarmland(w, x, y) && D.decorAt(w, x, y)) return [x, y]; } })();
+  const t = w.tiles[y * w.w + x]; t.tilled = true; assert.equal(D.decorAt(w, x, y), null, 'tilled: gone'); t.tilled = false; t.obj = { kind: 'chest' }; assert.equal(D.decorAt(w, x, y), null, 'built on: gone'); t.obj = null;
+  for (let yy = 15; yy <= 19; yy++) for (const xx of [22, 23]) { assert.ok(D.oakTile(xx, yy)); assert.ok(!W.isCleared(w, xx, yy) && !W.chunkInRange(...Object.values(W.chunkOfTile(xx, yy))), 'the oak stands where nothing is built or bought'); }
+});
 await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
   const { placeOrder } = await import('../src/catalog.js');
   const s = S.createState(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);

@@ -18,6 +18,7 @@ for (let v = 0; v < 8; v++) for (let se = 0; se < 4; se++) sprites.grassTile(v, 
 for (let v = 0; v < 4; v++) sprites.frostSprite(v);
 for (let v = 0; v < 3; v++) sprites.coverSprite(v); sprites.coverIcon();
 for (let v = 0; v < 7; v++) sprites.stallSprite(v); for (let v = 3; v < 7; v++) sprites.stallBackSprite(v); sprites.longBenchSprite('up'); sprites.longBenchSprite('down');
+for (let se = 0; se < 4; se++) { for (let p = 0; p < 5; p++) sprites.grassTile(1, se, p); for (let k = 0; k < 6; k++) sprites.decorSprite(k, 1, se); sprites.bigOakSprite(se); } sprites.butterflySprite(0); sprites.butterflySprite(1, '#ffffff');
 for (const d of ['up', 'down', 'left', 'right']) for (const f of [0, 1, 2, 3]) for (const po of ['idle', 'carry', 'hold']) sprites.playerSprite(d, f, po); sprites.groundPatch(20, 10, 1); sprites.groundPatch(28, 12, 3);
 sprites.toolIcon('hoe'); sprites.toolIcon('can'); sprites.seedIcon(30, 0.8, 0.5); sprites.fertIcon();
 for (let l = 0; l < 3; l++) { sprites.crateSprite(l); sprites.trackTile(l); sprites.seedRackSprite(l); } sprites.wellSprite(1); sprites.signSprite(); sprites.parcelSprite(); for (let b = 0; b < 3; b++) { sprites.benchSprite(b, 0); sprites.benchSprite(b, 1); } sprites.cursorSprite('arrow'); sprites.cursorSprite('hand'); for (const t of ['hoe', 'can']) { sprites.rackSprite(t, true); sprites.rackSprite(t, false); for (const d of ['up', 'down', 'left', 'right']) sprites.heldOverlay(t, d); }
