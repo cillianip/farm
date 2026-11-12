@@ -198,3 +198,22 @@ button.danger { background: #d9453d; color: #fff1e0; }
 #skip { position: absolute; right: 18px; bottom: 18px; z-index: 9; }
 #skip.hidden { display: none; }
 .t-col { position: absolute; right: 6%; top: 50%; transform: translateY(-52%); display: flex; flex-direction: column; align-items: center; gap: 58px; }
+
+/* Build 124: the title's choices hang from the sign on ropes and sway; a hovered one swings up and lights */
+.t-col { gap: 22px; }
+.t-planks { display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 4px; }
+.t-plank { position: relative; min-width: 230px; padding: 12px 22px; background: #6b4423; color: #f6c453; border: 4px solid #3b2314; box-shadow: inset 0 3px 0 #8c5a2b, inset 0 -3px 0 #4a2f16, 6px 8px 0 rgba(0,0,0,0.3); font-size: 12px; transform-origin: 50% -22px; animation: tSway 4s ease-in-out infinite; text-shadow: 2px 2px 0 #3b2314; }
+.t-plank::before, .t-plank::after { content: ''; position: absolute; top: -26px; width: 3px; height: 22px; background: #c9a86c; box-shadow: 1px 0 0 #8a6a44; }
+.t-plank::before { left: 22px; } .t-plank::after { right: 22px; }
+.t-plank span { display: inline-block; }
+.t-plank:hover { animation-play-state: paused; transform: translateY(-3px) rotate(0deg); background: #8c5a2b; color: #fff1b8; }
+.t-plank:active { transform: translateY(1px); box-shadow: inset 0 3px 0 #8c5a2b, inset 0 -3px 0 #4a2f16, 2px 3px 0 rgba(0,0,0,0.3); }
+.t-main { font-size: 15px; padding: 14px 30px; min-width: 260px; }
+.t-small { min-width: 0; font-size: 10px; padding: 9px 16px; white-space: nowrap; }
+.t-row { display: flex; gap: 14px; }
+.t-danger { background: #8a2e26; }
+.t-tag { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%) rotate(-2deg); white-space: nowrap; background: #f5e6c3; color: #5a3a1e; border: 2px solid #3b2314; padding: 3px 8px; font-size: 8px; text-shadow: none; }
+.t-main:has(.t-tag) { margin-bottom: 14px; }
+.t-note { position: relative; max-width: 300px; background: #f5e6c3; border: 3px solid #3b2314; box-shadow: 0 0 0 3px #8c5a2b, 6px 8px 0 3px rgba(0,0,0,0.3); padding: 12px 14px; font-size: 9px; line-height: 1.7; color: #5a3a1e; text-align: center; transform: rotate(-1deg); }
+.t-note b { color: #3b2314; font-size: 11px; } .t-note .t-name { display: block; margin: 10px auto 0; }
+@keyframes tSway { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg); } }

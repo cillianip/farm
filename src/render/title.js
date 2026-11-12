@@ -45,18 +45,30 @@ export function drawTitleScene(ctx, vw, vh, now, season = 0, species = {}) {
   for (let y = hz - 2, j = 0; y < H; y += 16, j++) for (let x = 0, i = 0; x < W; x += 16, i++) img(grassTile((i * 7 + j * 13 + ((i * i + j) % 5)) % 8, season), x, y);
   ctx.fillStyle = 'rgba(255,200,130,0.10)'; ctx.fillRect(0, hz * u, W * u, (H - hz) * u);   // the evening light on it
   // the house and the well, and the path from the door down toward you
-  const hx = Math.round(W * 0.34) - 48, base = hz + 44, doorX = hx + 51;
-  const path = winter ? ['#d9d4cf', '#c3bdb8'] : ['#b48a5a', '#9c7347'];
-  for (let y = base - 2; y < H; y++) { const f = (y - base) / Math.max(1, H - base), w = 8 + f * 34, x0 = doorX - w / 2 + f * 18; R(x0, y, w, 1, path[0]); if ((y * 7) % 5 === 0) R(x0 + ((y * 13) % Math.max(1, Math.round(w))), y, 1, 1, path[1]); }
+  const hx = Math.round(W * 0.34) - 48, base = hz + 44, doorX = hx + 47, fenceY = H - 13;
+  // the path: straight down from the door, widening evenly toward you, to a gate in the fence
+  const path = winter ? ['#d9d4cf', '#c3bdb8', '#ece8e3'] : ['#b48a5a', '#9c7347', '#c49a6a'];
+  const pathW = y => 10 + (y - base) / Math.max(1, H - base) * 16;
+  for (let y = base - 2; y < H; y++) { const w = pathW(y), x0 = doorX - w / 2; R(x0, y, w, 1, path[0]); R(x0, y, 1, 1, path[1]); R(x0 + w - 1, y, 1, 1, path[1]); if ((y * 7) % 5 === 0) R(x0 + 2 + ((y * 13) % Math.max(1, Math.round(w - 4))), y, 1, 1, (y % 3) ? path[1] : path[2]); }
   img(houseSprite(), hx, base - 120);
   img(wellSprite(0), hx + 112, base - 30);
-  // two little plots of ripe crops either side of the path, and a fence along the front
+  // two fields of furrowed rows either side of the path: rows of different lengths, crops along them, grass over the edges
   const crops = CROPS.map(n => Object.values(species).find(sp => sp.name === n)).filter(Boolean);
-  const plot = (px0, py0, cols, rows, off) => { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { img(soilTile(1, (r + c) % 4), px0 + c * 16, py0 + r * 16); const sp = crops[(r * cols + c + off) % Math.max(1, crops.length)]; if (sp) img(cropSprite(sp, winter ? 2 : 3), px0 + c * 16, py0 + r * 16); if (winter) img(coverSprite((r + c) % 3), px0 + c * 16, py0 + r * 16); } };   // winter: young plants under covers
-  const py = H - 46;
-  plot(doorX - 30 - 64, py, 4, 2, 0); plot(doorX + 40, py, 4, 2, 3);
-  for (let x = 0; x < W; x += 12) { R(x, H - 13, 2, 11, '#6b4423'); R(x, H - 13, 2, 1, '#8c5a2b'); }
-  R(0, H - 10, W, 2, '#8c5a2b'); R(0, H - 6, W, 2, '#6b4423');
+  const field = (x0, y0, rows, len, off, flip) => {
+    for (let r = 0; r < rows; r++) {
+      const y = y0 + r * 15, L = len - ((r * 7 + off) % 3) * 12, xs = flip ? x0 + len - L : x0;
+      R(xs - 2, y + 9, L + 4, 4, '#6b4a2c'); R(xs, y + 8, L, 3, '#7e5634'); R(xs, y + 8, L, 1, '#8f6640');                       // the furrow
+      for (let x = xs + 3; x < xs + L - 8; x += 17) { const sp = crops[(r * 3 + Math.floor(x / 12) + off) % Math.max(1, crops.length)]; if (sp) img(cropSprite(sp, winter ? 2 : (r + Math.floor(x / 12)) % 4 === 0 ? 2 : 3), x - 2, y - 3); if (winter) img(coverSprite((r + x) % 3), x - 2, y - 3); }
+      for (let x = xs - 3; x < xs + L + 3; x += 3) if ((x * 5 + r) % 4 === 0) R(x, y + 12 + ((x + r) % 2), 1, 2, winter ? '#c3cfdb' : '#5f9a44');   // grass over the edge
+    }
+  };
+  field(doorX - 24 - 104, fenceY - 32, 2, 104, 0, true); field(doorX + 24, fenceY - 32, 2, 104, 1, false);
+  // the fence, with a gate where the path meets it
+  const gx0 = Math.round(doorX - pathW(H) / 2) - 2, gx1 = Math.round(doorX + pathW(H) / 2) + 2;
+  for (let x = 0; x < W; x += 12) if (x + 2 < gx0 || x > gx1) { R(x, fenceY, 2, 11, '#6b4423'); R(x, fenceY, 2, 1, '#8c5a2b'); }
+  for (const [a, b] of [[0, gx0], [gx1, W]]) { R(a, H - 10, b - a, 2, '#8c5a2b'); R(a, H - 6, b - a, 2, '#6b4423'); }
+  for (const gx of [gx0 - 3, gx1 + 1]) { R(gx, fenceY - 4, 3, 15, '#5a3a1e'); R(gx, fenceY - 4, 3, 1, '#8c5a2b'); R(gx - 1, fenceY - 5, 5, 1, '#3b2314'); }   // the gateposts
+  R(gx1 + 4, H - 11, 12, 2, '#8c5a2b'); R(gx1 + 4, H - 6, 12, 2, '#6b4423'); R(gx1 + 6, H - 11, 1, 7, '#6b4423'); R(gx1 + 12, H - 11, 1, 7, '#6b4423');   // the gate, swung open
   // pollen drifting in the warm light (snow in winter), and now and then a bird crossing the sky
   for (let i = 0; i < 34; i++) {
     const ph = i * 1.7, x = ((i * 53 + t * (winter ? 4 : 6) + Math.sin(t * 0.7 + ph) * 6) % W + W) % W;

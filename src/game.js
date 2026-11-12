@@ -1071,6 +1071,16 @@ export class Game {
       // Build 113: the morning after frost or hail, until mid-morning / noon: rime on the beds, ice pellets on the ground
       if (wx?.frost && h < 10.5) { const a = 0.5 * Math.min(1, (10.5 - h) / 3), fx0 = Math.max(0, Math.floor(cx / T) - 1), fy0 = Math.max(0, Math.floor(cy / T) - 1), fx1 = Math.min(w.w - 1, Math.ceil((cx + this.vw) / T)), fy1 = Math.min(w.h - 1, Math.ceil((cy + this.vh) / T)); for (let y = fy0; y <= fy1; y++) for (let x = fx0; x <= fx1; x++) { const t = w.tiles[y * w.w + x]; if (!t.tilled || t.cover) continue; ctx.globalAlpha = a; ctx.drawImage(frostSprite((x * 3 + y * 5) % 4), x * T - cx, y * T - cy, T, T); } ctx.globalAlpha = 1; }
       if (wx?.hail && h < 12) { ctx.fillStyle = `rgba(245,250,255,${(0.9 * Math.min(1, (12 - h) / 3)).toFixed(3)})`; const u = CONFIG.scale; for (let i = 0; i < 260; i++) { const gx = mod((i * 173 + 31) % 997 * 7.3 - cx, this.vw + 40) - 20, gy = mod((i * 89 + 17) % 991 * 5.1 - cy, this.vh + 40) - 20; ctx.fillRect(Math.round(gx / u) * u, Math.round(gy / u) * u, u, u); } }
+      if (!s.rainToday && !wx?.storm && h >= 6.5 && h < 19.5 && !this.sleeping) {   // Build 124: the title's clouds, as their shadows drifting over the farm on a fair day
+        const u = CONFIG.scale, span = (w.w + 24) * T, k = now / 1000, a = h < 8 || h > 18 ? 0.05 : 0.085;
+        ctx.fillStyle = `rgba(14,26,22,${a})`;
+        for (let i = 0; i < 5; i++) {
+          const ox = mod(i * 41 * T + k * 7 * u, span) - 12 * T - cx, oy = ((i * 13 + 5) % Math.max(8, w.h - 6)) * T - cy, sc = 2.2 + (i % 3) * 0.5;
+          const rows = new Map();   // one outline per cloud: each row's spans merged, so overlapping puffs don't darken twice
+          for (const [dx, dy, r] of [[0, 0, 7], [9, -3, 8], [18, 0, 6], [-8, 1, 5], [26, 2, 4]]) { const rr = Math.round(r * sc); for (let y = -rr; y <= rr; y++) { const ww = Math.floor(Math.sqrt(rr * rr - y * y)), ry = Math.round(oy / u + dy * sc + y), x0 = Math.round(ox / u + dx * sc - ww), x1 = x0 + 2 * ww + 1, sp = rows.get(ry); rows.set(ry, sp ? [Math.min(sp[0], x0), Math.max(sp[1], x1)] : [x0, x1]); } }
+          for (const [ry, [x0, x1]] of rows) ctx.fillRect(x0 * u, ry * u, (x1 - x0) * u, u);
+        }
+      }
       if (wx?.heat && !this.sleeping && h >= 9 && h < 18) { ctx.fillStyle = 'rgba(255,170,70,0.07)'; ctx.fillRect(0, 0, this.vw, this.vh); }
       if (wx?.snow) {   // snow: a pale cast and flakes drifting down, swaying, living in the world like the rain
         ctx.fillStyle = 'rgba(220,232,250,0.12)'; ctx.fillRect(0, 0, this.vw, this.vh);

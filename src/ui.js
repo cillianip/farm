@@ -796,27 +796,27 @@ export class UI {
     root.innerHTML = ''; root.classList.remove('hidden');
     const col = el('div', 't-col'); root.appendChild(col);   // the sign and the menu stand together on the right; the scene keeps the left
     col.appendChild(el('div', 't-logo', 'FARM'));
-    const box = el('div', 't-box'); col.appendChild(box);
+    const box = el('div', 't-planks'); col.appendChild(box);   // Build 124: the choices hang from the sign on ropes, swaying
     const who = s.player.name ? esc(s.player.name) : 'Your farm';
     const where = `${S.seasonName(s)} ${S.seasonDay(s)} · day ${S.dayOf(s)} · ${formatMoney(s.money)}`;
-    const btn = (label, cls, fn) => { const b = el('button', cls, label); b.onclick = () => { g.sound.unlock(); g.sound.play('ui'); fn(); }; box.appendChild(b); return b; };
+    let n = 0;
+    const btn = (label, cls, fn, to = box) => { const b = el('button', `t-plank ${cls || ''}`, `<span>${label}</span>`); b.style.animationDelay = `${-(n++ * 1.37) % 4}s`; b.onclick = () => { g.sound.unlock(); g.sound.play('ui'); fn(); }; to.appendChild(b); return b; };
     if (step === 'menu') {
-      if (hasSave) { btn('Continue', 'primary t-big', () => g.continueFarm()); box.appendChild(el('div', 't-card', `${who} · ${where}`)); }
-      btn('New farm', hasSave ? 't-big' : 'primary t-big', () => this.showTitle(hasSave ? 'confirm' : 'name'));
+      if (hasSave) { const c = btn('Continue', 't-main', () => g.continueFarm()); c.appendChild(el('div', 't-tag', `${who} · ${where}`)); }
+      btn('New farm', hasSave ? '' : 't-main', () => this.showTitle(hasSave ? 'confirm' : 'name'));
       const row = el('div', 't-row'); box.appendChild(row);
-      const demo = el('button', null, 'Model farm'); demo.onclick = () => { location.search = '?demo'; }; row.appendChild(demo);
-      const set = el('button', null, 'Settings'); set.onclick = () => this.openSettings(); row.appendChild(set);
+      btn('Model farm', 't-small', () => { location.search = '?demo'; }, row);
+      btn('Settings', 't-small', () => this.openSettings(), row);
     } else if (step === 'confirm') {
-      box.appendChild(el('div', 't-q', 'Start a new farm?'));
-      box.appendChild(el('div', 't-card', `${who} · ${where} will be put aside. Its save can still be found in Settings, but you will play the new one.`));
-      btn('Yes, start over', 'danger t-big', () => this.showTitle('name'));
-      btn('Keep my farm', 't-big', () => this.showTitle('menu'));
+      box.appendChild(el('div', 't-note', `<b>Start a new farm?</b><br>${who} · ${where} will be put aside. Its save can still be found in Settings, but you will play the new one.`));
+      btn('Yes, start over', 't-danger', () => this.showTitle('name'));
+      btn('Keep my farm', '', () => this.showTitle('menu'));
     } else {
-      box.appendChild(el('div', 't-q', 'What is your name?'));
-      const inp = el('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'label-name t-name'; inp.placeholder = 'your name'; box.appendChild(inp);
-      const go = btn('Begin', 'primary t-big', () => { const n = inp.value.trim().replace(/\s+/g, ' ') || 'Farmer'; g.startNewFarm(n); });
+      const note = el('div', 't-note', '<b>What is your name?</b>'); box.appendChild(note);
+      const inp = el('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'label-name t-name'; inp.placeholder = 'your name'; note.appendChild(inp);
+      const go = btn('Begin', 't-main', () => { const nm = inp.value.trim().replace(/\s+/g, ' ') || 'Farmer'; g.startNewFarm(nm); });
       inp.onkeydown = e => { if (e.key === 'Enter') go.click(); };
-      btn('Back', null, () => this.showTitle('menu'));
+      btn('Back', 't-small', () => this.showTitle('menu'));
       setTimeout(() => inp.focus(), 0);
     }
   }
