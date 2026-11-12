@@ -7,6 +7,7 @@ import { UI } from './ui.js';
 import { towerSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
+import { drawIntro, INTRO_LEN } from './render/intro.js';
 import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName } from './items.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
@@ -108,34 +109,27 @@ export class Game {
     this.title = null; this.ui.hideTitle(); this.save(); this.ui.refresh(); this.last = performance.now();
     this.startArrival();
   }
-  // Build 118: the arrival. You come out of the forest at the end of the track, walk up to the house, and the captions
-  // tell how you came by the land: a raffle. Time stands still; Skip (or Esc, Space, Enter) jumps to the end.
+  // Build 123: the arrival cinematic. Four drawn shots (render/intro.js: the road, inside the bus, the stop, the forest
+  // and the deed), then the farm itself: the view glides up from the field to the yard where you stand. Time stands
+  // still throughout; Skip, Esc, Space or Enter jumps to the end.
   startArrival() {
-    const p = this.state.player, name = p.name || 'farmer';
-    this.cut = { t: 0, seg: 0, stepT: 0, pause: 0,
-      wp: [[44.5, 27.6], [32.5, 27.6], [30.5, 25.2], [30.5, 20.6], [28.5, 19.2]],
-      lines: [[0.6, 'You never meant to win the raffle.'], [4.2, 'One ticket, bought for a cake stall\'s sake. The prize nobody else wanted.'], [8.6, 'But the deed in your pocket says this land is yours.'], [12.4, 'A house, a well, and a lot of weeds.'], [15.6, `Welcome home, ${name}.`]], line: -1, end: 18.6 };
-    p.x = this.cut.wp[0][0]; p.y = this.cut.wp[0][1]; p.dir = 'left';
+    this.intro = { t: 0, cap: '' }; this.reveal = null;
+    const p = this.state.player; p.x = 28.5; p.y = 21.4; p.dir = 'up';
     this.ui.showSkip(() => this.endArrival());
   }
   updateArrival(dt) {
-    const c = this.cut, p = this.state.player; c.t += dt;
-    const next = c.lines.findLastIndex(([at]) => c.t >= at); if (next !== c.line) { c.line = next; this.ui.caption(next >= 0 ? c.lines[next][1] : ''); }
-    if (c.seg < c.wp.length - 1) {
-      const [tx, ty] = c.wp[c.seg + 1], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), step = 2.1 * dt;
-      if (d <= step) { p.x = tx; p.y = ty; c.seg++; }
-      else { p.x += dx / d * step; p.y += dy / d * step; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); }
-      this.moving = c.seg < c.wp.length - 1; this.walkT += dt;
-      c.stepT -= dt; if (this.moving && c.stepT <= 0) { c.stepT = 0.34; this.sound.play('step'); }
-    } else { this.moving = false; p.dir = c.t < 14.8 ? 'up' : 'down'; }   // at the house: look it over, then turn to face the farm
-    if (c.t >= c.end) this.endArrival();
+    if (this.intro) { this.intro.t += dt; if (this.intro.t >= INTRO_LEN) { this.intro = null; this.reveal = { t: 0 }; this.ui.caption(`Welcome home, ${this.state.player.name || 'farmer'}.`); } return; }
+    const R = this.reveal; R.t += dt; const p = this.state.player;
+    if (R.t > 2.6) p.dir = 'down';   // looks the place over, then turns to face it
+    if (R.t >= 5) this.endArrival();
   }
   endArrival() {
-    if (!this.cut) return;
+    if (!this.intro && !this.reveal && !this.cut) return;
     const p = this.state.player; p.x = PLAYER_START.x; p.y = PLAYER_START.y; p.dir = 'down';
-    this.cut = null; this.moving = false; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now();
+    this.intro = null; this.reveal = null; this.cut = null; this.moving = false; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now();
     this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · Esc for settings');
   }
+
   toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
   save() { if (this.demo || this.title) return; saveLocal(this.state); this.lastSave = performance.now(); }
   exportSave() { return serialize(this.state); }
@@ -152,7 +146,7 @@ export class Game {
     window.addEventListener('keydown', e => {
       const k = e.key.toLowerCase(); this.sound.unlock();
       if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
-      if (this.cut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
+      if (this.cut || this.intro || this.reveal) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[1-9]$/.test(k) && +k <= CONFIG.inventory.hotbar) { this.selected = +k - 1; }   // number keys pick a hotbar slot
@@ -166,7 +160,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.intro || this.reveal) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
     window.addEventListener('mouseup', e => { if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); this.selected = (this.selected + (e.deltaY > 0 ? 1 : CONFIG.inventory.hotbar - 1)) % CONFIG.inventory.hotbar; }, { passive: false });
     c.addEventListener('contextmenu', e => e.preventDefault());
@@ -477,10 +471,10 @@ export class Game {
       this.cam.y = Math.max(0, Math.min(wh - this.vh, 17.5 * T - this.vh / 2 + Math.cos(k / 13) * 0.8 * T));
       this.hit = null; return;
     }
-    if (this.cut) {   // the arrival: no time passes, you walk where the scene takes you, the view follows
+    if (this.intro || this.reveal) {   // the arrival: no time passes; in the reveal the view glides from the field up to you
       this.updateArrival(dt);
-      const ww = s.world.w * T, wh = s.world.h * T;
-      this.cam.x = Math.max(0, Math.min(ww - this.vw, s.player.x * T - this.vw / 2)); this.cam.y = Math.max(0, Math.min(wh - this.vh, s.player.y * T - this.vh / 2));
+      if (this.reveal) { const k = Math.min(1, this.reveal.t / 3.2), e = k * k * (3 - 2 * k), ww = s.world.w * T, wh = s.world.h * T;
+        this.cam.x = Math.max(0, Math.min(ww - this.vw, s.player.x * T - this.vw / 2)); this.cam.y = Math.max(0, Math.min(wh - this.vh, (s.player.y + 7 * (1 - e)) * T - this.vh / 2)); }
       this.hit = null; return;
     }
     // Build 94: the truck's guide, once, the first time it is parked and you are free to read
@@ -705,6 +699,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
+    if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     const ctx = this.ctx, s = this.state, w = s.world;
@@ -909,7 +904,7 @@ export class Game {
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
     { // the E marker (Build 88): a key cap over the station E opens. It fades in and out and slides when the station changes
-      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
+      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.reveal ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
       const M = this.eMark = this.eMark || { x: 0, y: 0, a: 0 }, dt = Math.min(0.1, (now - (M.t || now)) / 1000); M.t = now;
       if (show) { const gx = t.b.x + t.b.w / 2, gy = t.b.y - 0.02; if (M.a < 0.05) { M.x = gx; M.y = gy; } else { const k = Math.min(1, dt * 14); M.x += (gx - M.x) * k; M.y += (gy - M.y) * k; } }
       M.a = Math.max(0, Math.min(1, M.a + (show ? 6 : -6) * dt));
@@ -1107,7 +1102,7 @@ export class Game {
     }
     if (this.demo) { const msg = 'MODEL FARM: A GUIDE, NOT YOURS. HOVER THINGS. SETTINGS GOES HOME'; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect(this.vw / 2 - tw / 2 - 10, 6, tw + 20, 22); drawText(ctx, msg, this.vw / 2 - tw / 2, 10, '#f6c453', 2); }
     if (this.landMode) { const msg = `LAND DEED: CLICK A HIGHLIGHTED PLOT TO CLAIM IT   ${s.deeds} LEFT   ESC = LATER`; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect((this.vw - tw) / 2 - 12, 110, tw + 24, 26); drawText(ctx, msg, (this.vw - tw) / 2, 118, '#f6c453', 2); }
-    if (this.title || this.cut) return;
+    if (this.title || this.cut || this.intro || this.reveal) return;
     drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money });
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {
