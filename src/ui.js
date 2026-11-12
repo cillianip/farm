@@ -5,7 +5,7 @@ import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
-import { catalog, placeOrder, cancelOrder, seedRotationIn, roles } from './catalog.js';
+import { catalog, placeOrder, cancelOrder, roles } from './catalog.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
@@ -440,8 +440,9 @@ export class UI {
         const b = el('button', 'primary', 'Claim'); b.onclick = () => { this.game.landMode = true; this.closePanel(); this.toast('Click a highlighted plot to claim it (Esc = later)'); }; r.appendChild(b); body.appendChild(r);
       }
       // the catalogue by group
-      const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Land', 'Bank', 'Seeds'];
-      const subs = { Seeds: `new packets in ${seedRotationIn(s)} day${seedRotationIn(s) === 1 ? '' : 's'}`, Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Bank: `one loan at a time; ${Math.round(CONFIG.loan.nightly * 100)}% a night on what you owe; pay back as you like` };
+      body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
+      const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Land', 'Bank'];
+      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Bank: `one loan at a time; ${Math.round(CONFIG.loan.nightly * 100)}% a night on what you owe; pay back as you like` };
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
         body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
@@ -771,7 +772,10 @@ export class UI {
   openMerchant(key) {
     const s = this.state, g = this.game, st = MARKET.stalls[key];
     this.show(st.name, body => {
-      body.appendChild(el('div', 'muted', key === 'seeds' ? 'Three kinds a day from other valleys: never what the catalogue has this week. New families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
+      body.appendChild(el('div', 'muted', key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
+      // Build 129: haggling. Today's mood, what they last said, and on each row: buy, offer less, or take their counter
+      const H = M.haggleDay(s, key), face = { cheerful: '😊', fair: '🙂', grumpy: '😒', sour: '😠', firm: '🚫' }[M.moodWord(H)];
+      body.appendChild(el('div', 'pc-sec haggle-mood', `${st.name} · ${face} ${M.moodWord(H)} today${H.firm ? ': no haggling' : ''}${this.haggleLine ? ` <span class="muted">${esc(this.haggleLine)}</span>` : ''}`));
       for (const o of M.merchantOffers(s, key)) {
         const row = el('div', 'cat-row' + (s.money >= o.price ? ' afford' : ' cant'));
         const c = document.createElement('canvas'); c.width = 40; c.height = 40; const cx2 = c.getContext('2d'); cx2.imageSmoothingEnabled = false;
@@ -780,8 +784,12 @@ export class UI {
         const grow = el('div', 'grow'); grow.appendChild(el('div', 'cat-head-line', `<b>${esc(o.name)}</b>`)); row.appendChild(grow);
         row.appendChild(el('div', 'cat-price', formatMoney(o.price)));
         const b = el('button', s.money >= o.price ? 'primary' : null, 'Buy'); b.disabled = s.money < o.price;
-        b.onclick = () => { const r = M.buyFromMerchant(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
+        b.onclick = () => { const r = M.buyFromMerchant(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.haggleLine = ''; this.refresh(); };
         row.appendChild(b);
+        const hg = el('div', 'haggle-row');
+        if (H.counters[o.id] != null) { const tk = el('button', 'small primary', `Take ${formatMoney(H.counters[o.id])}`); tk.onclick = () => { const r = M.takeCounter(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.haggleLine = '"Pleasure doing business."'; this.refresh(); }; hg.appendChild(tk); }
+        if (!H.firm) for (const f of CONFIG.market.haggle.offers) { const hb = el('button', 'small', `−${Math.round(f * 100)}%`); hb.title = `Offer ${formatMoney(Math.round(o.price * (1 - f) * 100) / 100)}`; hb.onclick = () => { const r = M.haggle(s, key, o.id, f); if (!r.ok) { this.toast(r.msg); return; } if (r.accepted) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } this.haggleLine = r.line; this.refresh(); }; hg.appendChild(hb); }
+        row.appendChild(hg);
         row.appendChild(el('div', 'cat-desc', `<span class="muted">${esc(o.effect)}${o.species ? ' · ' + esc(roles(o.species).map(r => r.replace(/:.*$/, '')).join(' · ')) : ''}</span>`));
         body.appendChild(row);
       }

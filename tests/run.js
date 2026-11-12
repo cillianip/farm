@@ -459,9 +459,9 @@ await test('plants grow through the night while you sleep, at the night rate; ne
 await test('catalogue: order, pay, cart delivers overnight; trays, can, crate, seeds, deed → claim', async () => {
   const C = await import('../src/catalog.js'); const W = await import('../src/world.js');
   const s = S.createState(12); s.money = 500;
-  const items = C.catalog(s); assert.ok(items.some(i => i.id === 'tray') && items.filter(i => i.id.startsWith('seeds:')).length === 3);
+  const items = C.catalog(s); assert.ok(items.some(i => i.id === 'tray')); assert.equal(items.filter(i => i.id.startsWith('seeds:')).length, 0, 'no seeds in the catalogue: the market sells them (Build 129)');
   assert.ok(C.placeOrder(s, 'bench').ok, 'the bench is orderable'); assert.ok(C.cancelOrder(s, 0).ok);
-  for (const id of ['tray', 'can', 'crate', 'deed', items.find(i => i.id.startsWith('seeds:')).id]) assert.ok(C.placeOrder(s, id).ok, id);
+  for (const id of ['tray', 'can', 'crate', 'deed', 'hoe']) assert.ok(C.placeOrder(s, id).ok, id);
   const spent = 500 - s.money; assert.ok(spent > 0 && s.orders.length === 5);
   assert.ok(C.cancelOrder(s, 1).ok); assert.ok(s.orders.length === 4 && 500 - s.money < spent, 'refund');
   assert.ok(C.placeOrder(s, 'can').ok);
@@ -471,7 +471,7 @@ await test('catalogue: order, pay, cart delivers overnight; trays, can, crate, s
   assert.equal(s.parcels.length, 5); assert.equal(s.seedRack.trays.length, 1, 'nothing applied until collected');
   const col = S.collectParcels(s); assert.ok(col.ok && col.lines.length === 5); assert.equal(s.parcels.length, 0);
   assert.equal(s.seedRack.trays.length, 2); assert.equal(s.can.capacity, C.CAN_LEVELS[1]); assert.equal(s.crate.capacity, CONFIG.crate.capacity + C.CRATE_STEP); assert.equal(s.deeds, 1);
-  assert.ok(s.inventory.slots.some(i => i?.kind === 'seed' && i.qty === 3), 'seed packet in the bag');
+  assert.equal((s.hoe?.level || 0), 1, 'the sharper hoe arrived');
   // two trays dry at once
   addItem(s.inventory, { kind: 'crop', species: byName(s, 'Carrot').id, qty: 2 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop');
   assert.ok(S.putOnSeedRack(s, ci).ok); assert.ok(S.putOnSeedRack(s, ci).ok, 'second tray'); assert.equal(S.putOnSeedRack(s, ci).ok, false, 'no third tray');
@@ -542,10 +542,17 @@ await test('weather: humidity slows evaporation, rain days are humid; the hoe dr
   assert.ok(rep.humidity >= 20 && rep.humidity <= 98); if (rep.rain) assert.ok(rep.humidity >= 85);
   assert.ok(Math.abs(S.effectiveHoursPerDay() - 19) < 1e-9);
 });
-await test('seed packets rotate every few days, not daily', async () => {
-  const C = await import('../src/catalog.js'); const s = S.createState(17);
-  const a = C.seedOffers(s).join(); s.minutes += 1440; assert.equal(C.seedOffers(s).join(), a, 'same packets the next day');
-  s.minutes += 1440 * CONFIG.catalogSeedDays; assert.notEqual(C.seedOffers(s).join(), a, 'different packets later');
+await test('haggling with the seed merchant: a mood for the day; an offer taken buys at your price; a refusal sours them and names a counter you can take; push too far and they go firm', async () => {
+  const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
+  const H = M.haggleDay(s, 'seeds'), id = 'seeds:carrot', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price;
+  assert.ok(H.mood >= CONFIG.market.haggle.mood[0] && H.mood <= CONFIG.market.haggle.mood[1]); assert.equal(M.haggleDay(s, 'seeds'), H, 'the same mood all day');
+  let took = false, countered = false, firm = false;
+  for (let i = 0; i < 40 && !firm; i++) { const m0 = s.money, r = M.haggle(s, 'seeds', id, 0.3); if (!r.ok) { firm = r.msg.includes('price today'); break; }
+    if (r.accepted) { took = true; assert.ok(Math.abs((m0 - s.money) - Math.round(price * 0.7 * 100) / 100) < 0.01, 'bought at the offer'); }
+    else if (r.firm) firm = true; else { countered = true; assert.ok(r.counter < price && r.counter > price * 0.7); const m1 = s.money; assert.ok(M.takeCounter(s, 'seeds', id).ok); assert.ok(Math.abs((m1 - s.money) - r.counter) < 0.01, 'the counter, as named'); } }
+  assert.ok(countered || took); assert.ok(firm, 'pushed and pushed, they go firm'); assert.ok(!M.haggle(s, 'seeds', id, 0.1).ok, 'no more haggling today');
+  assert.ok(M.buyFromMerchant(s, 'seeds', id).ok, 'but you can still buy at the price');
+  s.minutes += 1440; assert.ok(!M.haggleDay(s, 'seeds').firm, 'a new day, a new mood');
 });
 await test('too tired really means too tired: no pour, no wet bed, no water lost; actions and walking slow down', () => {
   const s = arm(S.createState(18)); s.player.x = X + 0.5; s.player.y = Y + 0.5;
@@ -923,7 +930,7 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   assert.ok(s.market.today.visitors >= 10, 'a steady lane: ' + s.market.today.visitors); assert.equal(40 - M.counterCount(s), s.market.today.sold, 'what went is what sold');
   const low = Math.min(salePrice(s, { species: carrot.id }), salePrice(s, { species: turnip.id })); assert.ok(s.market.today.money >= low * s.market.today.sold - 0.01, 'never below full price');
   assert.ok(s.market.today.tips > 0, 'tips on top');
-  const seeds = M.merchantOffers(s, 'seeds'); assert.equal(seeds.length, 3); assert.ok(seeds.every(o => o.species && o.price > 0));
+  const seeds = M.merchantOffers(s, 'seeds'); assert.equal(seeds.length, 6, 'the basics and three from elsewhere'); assert.ok(seeds.every(o => o.species && o.price > 0)); assert.ok(G.STARTER_KEYS.every(k => seeds.some(o => o.id === 'seeds:' + k)), 'the basics always');
   const hw = M.merchantOffers(s, 'hardware'); assert.ok(hw.some(o => o.id === 'fuel') && hw.some(o => o.id === 'belt'));
   s.money = 1000; r = M.buyFromMerchant(s, 'hardware', 'fuel'); assert.ok(r.ok, r.msg); assert.ok(s.inventory.slots.some(i => i?.kind === 'fuel')); assert.equal(s.money, 1000 - hw.find(o => o.id === 'fuel').price);
   const sd = seeds[0]; r = M.buyFromMerchant(s, 'seeds', sd.id); assert.ok(r.ok, r.msg); assert.ok(s.inventory.slots.some(i => i?.kind === 'seed' && i.species === sd.species.id)); assert.ok(s.discovered.includes(sd.species.id), 'a new species for the book');

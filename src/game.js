@@ -140,7 +140,7 @@ export class Game {
     if (!this.intro && !this.arrive && !this.cut) return;
     const p = this.state.player; p.x = PLAYER_START.x; p.y = PLAYER_START.y; p.dir = 'down';
     this.intro = null; this.arrive = null; this.cut = null; this.moving = false; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now();
-    this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · Esc for settings');
+    this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · Esc for settings. Seeds: the market, down the track by the MARKET sign.');
   }
 
   toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }

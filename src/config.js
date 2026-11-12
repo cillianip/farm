@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 128,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 129,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -124,6 +124,10 @@ export const CONFIG = {
   // of what matches, or of anything half the time when nothing matches, at full price plus a tip of up to tipMax, more for a
   // match and for stars. The seed merchant marks packets up, the hardware stall marks packs up; both sell on the spot.
   market: { travelMinutes: 60, open: 8, close: 18, arrivalMinutes: [7, 13], pauseMinutes: 4, laneSpeed: 0.45, counterSlots: 6,
+    // Build 129: haggling with the merchants. Their mood is rolled each day; an offer this far under the price is taken
+    // with a chance that falls the deeper it cuts; a refusal sours them by `sour` and they counter halfway; below
+    // `firmBelow` they will not haggle again that day.
+    haggle: { mood: [0.35, 0.95], offers: [0.1, 0.2, 0.3], depth: 1.6, ease: 0.25, sour: 0.18, firmBelow: 0.12 },
     wantChance: 0.6, buyAnyChance: 0.5, twoChance: 0.35, tipMax: 0.25, matchTip: 0.1, starTip: 0.05, seedMarkup: 1.5, hardwareMarkup: 1.25, storeSlots: 16 },   // storeSlots: the chest in the back of your tent          // seed packets rotate every this many days
   // The cart's buyer has a daily order per kind of crop: the first `full` of a species in one pickup fetch the full price,
   // the next `full` the first step, and so on; the cart sells the surplus on cheaper. A crate of one crop pays less

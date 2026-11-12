@@ -5,8 +5,8 @@ import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem, removeFromSlot, hasRoom, makeInventory, itemKey, isFood } from './items.js';
 import { salePrice } from './economy.js';
-import { WILD_BASES, WILD_NAMES } from './genetics.js';
-import { seedOffers, seedSpecies } from './catalog.js';
+import { WILD_BASES, WILD_NAMES, STARTER_KEYS } from './genetics.js';
+import { seedSpecies } from './catalog.js';
 
 const MIN_PER_DAY = 1440;
 const hourOf = s => (s.minutes % MIN_PER_DAY) / 60;
@@ -225,11 +225,12 @@ function buy(state, n) {
 // week; the hardware stall sells the packs the catalogue delivers overnight, on the spot, at a markup.
 export function merchantOffers(state, key) {
   const C = CONFIG.market, out = [];
-  if (key === 'seeds') {
-    const here = seedOffers(state), keys = Object.keys(WILD_BASES).filter(k => !here.includes(k));
+  if (key === 'seeds') {   // Build 129: the only place to buy seeds: the basics always, at the plain price, and three from elsewhere
+    for (const k of STARTER_KEYS) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} seeds ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: 'Always in stock' }); }
+    const keys = Object.keys(WILD_BASES).filter(k => !STARTER_KEYS.includes(k));
     const r = makeRng(state.seed ^ hashString('merchant' + dayOf(state)));
     const picks = []; while (picks.length < 3 && picks.length < keys.length) { const k = r.pick(keys); if (!picks.includes(k)) picks.push(k); }
-    for (const k of picks) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} seeds ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * C.seedMarkup * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: `From elsewhere: not in the catalogue this week` }); }
+    for (const k of picks) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} seeds ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * C.seedMarkup * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: `From elsewhere, today only` }); }
   } else if (key === 'hardware') {
     const P = CONFIG.power, mk = p => Math.round(p * C.hardwareMarkup * 100) / 100;
     out.push({ id: 'fuel', name: `Fuel ×${CONFIG.fuel.packSize}`, price: mk(CONFIG.fuel.price * CONFIG.fuel.packSize), item: { kind: 'fuel', qty: CONFIG.fuel.packSize }, effect: 'In your pocket now, not tonight' });
@@ -239,15 +240,39 @@ export function merchantOffers(state, key) {
   }
   return out;
 }
-export function buyFromMerchant(state, key, id) {
+// The merchant's day (Build 129): a mood rolled each morning, what they have offered back, whether they have gone firm
+export function haggleDay(state, key) {
+  const m = ensureMarket(state), day = dayOf(state), H = (m.haggle = m.haggle || {});
+  if (!H[key] || H[key].day !== day) { const r = makeRng((state.seed || 1) ^ hashString(`mood:${key}:${day}`)), C = CONFIG.market.haggle; H[key] = { day, mood: Math.round(r.range(C.mood[0], C.mood[1]) * 100) / 100, firm: false, counters: {}, tries: 0 }; }
+  return H[key];
+}
+export const moodWord = h => h.firm ? 'firm' : h.mood >= 0.75 ? 'cheerful' : h.mood >= 0.5 ? 'fair' : h.mood >= 0.3 ? 'grumpy' : 'sour';
+// Offer under the price. Taken: you buy one at your price. Refused: they sour and name a counter, or go firm for the day.
+export function haggle(state, key, id, frac) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
   const o = merchantOffers(state, key).find(o => o.id === id); if (!o) return fail('Sold out');
-  if (state.money < o.price) return fail('Not enough money');
-  if (!hasRoom(state.inventory, o.item)) return fail('No pocket free');
-  state.money = Math.round((state.money - o.price) * 100) / 100; addItem(state.inventory, { ...o.item });
-  if (o.species && !state.discovered.includes(o.species.id)) { state.discovered.push(o.species.id); state.stats.discoveries = (state.stats.discoveries || 0) + 1; }
-  return { ok: true, msg: '', float: `−$${o.price.toFixed(2)}` };
+  const C = CONFIG.market.haggle, H = haggleDay(state, key);
+  if (H.firm) return fail('"That\'s my price today."');
+  const offer = Math.max(0.5, Math.round(o.price * (1 - frac) * 100) / 100), r = makeRng((state.seed || 1) ^ hashString(`haggle:${key}:${H.day}:${H.tries++}`));
+  const chance = Math.max(0.05, Math.min(0.95, H.mood - frac * C.depth + C.ease));
+  if (r.chance(chance)) { const b = buyFromMerchant(state, key, id, offer); if (b.ok) { delete H.counters[id]; H.mood = Math.min(1, H.mood + 0.04); } return b.ok ? { ...b, accepted: true, line: r.pick(['"Go on then. Deal."', '"You drive a hard bargain."', '"Fine, fine. For you."']) } : b; }
+  H.mood = Math.round(Math.max(0, H.mood - C.sour) * 100) / 100;
+  if (H.mood < C.firmBelow) { H.firm = true; H.counters = {}; return { ok: true, accepted: false, firm: true, line: '"No. That\'s my price today, and that\'s final."' }; }
+  const counter = Math.round(o.price * (1 - frac / 2) * 100) / 100; H.counters[id] = counter;
+  return { ok: true, accepted: false, counter, line: r.pick([`"${'$'}${counter.toFixed(2)}, and not a penny less."`, `"I could do ${'$'}${counter.toFixed(2)}."`, `"${'$'}${counter.toFixed(2)}. Take it or leave it."`]) };
 }
+export function buyFromMerchant(state, key, id, price = null) {
+  const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
+  const o = merchantOffers(state, key).find(o => o.id === id); if (!o) return fail('Sold out');
+  const pay = price ?? o.price;
+  if (state.money < pay) return fail('Not enough money');
+  if (!hasRoom(state.inventory, o.item)) return fail('No pocket free');
+  state.money = Math.round((state.money - pay) * 100) / 100; addItem(state.inventory, { ...o.item });
+  if (o.species && !state.discovered.includes(o.species.id)) { state.discovered.push(o.species.id); state.stats.discoveries = (state.stats.discoveries || 0) + 1; }
+  return { ok: true, msg: '', float: `−$${pay.toFixed(2)}`, paid: pay };
+}
+// take the counter they named
+export function takeCounter(state, key, id) { const H = haggleDay(state, key), c = H.counters[id]; if (c == null) return fail('No offer on the table'); const b = buyFromMerchant(state, key, id, c); if (b.ok) delete H.counters[id]; return b; }
 // Packing up: what is left on the counter comes back to your pockets as far as it fits; the rest waits on the counter.
 export function packUp(state) {
   const m = ensureMarket(state); let back = 0;

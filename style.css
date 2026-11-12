@@ -228,3 +228,4 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .t-planks { gap: 30px; } .t-plank::before, .t-plank::after { top: -34px; height: 30px; width: 4px; } .t-plank { transform-origin: 50% -30px; }
 .t-note { max-width: 420px; font-size: 12px; padding: 16px 20px; } .t-note b { font-size: 15px; } .t-name { font-size: 16px !important; }
 .t-col { right: 4%; }
+.haggle-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; } .haggle-mood { text-transform: none; }

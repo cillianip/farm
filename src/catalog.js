@@ -92,10 +92,7 @@ export function catalog(state) {
     items.push({ id: 'filter', group: 'Power', name: 'Filter', effect: 'Sits on a belt tile: dried goods go one way, everything else the other · click it to swap the sides', level: owned('filter'), price: PW.filter.price, blocked: null });
     items.push({ id: 'hopper', group: 'Power', name: 'Hopper', effect: `Drives the belt that runs to it, holds ${PW.hopper.holds} crops. Beside the crate it tips in when the cart comes · ${PW.hopper.power} power`, level: owned('hopper'), price: PW.hopper.price, blocked: null });
     items.push({ id: 'dryer', group: 'Power', name: 'Dryer', effect: `Dries crops ${PW.dryer.batch} at a time into dried goods: a sweet crop sells for up to ×${(CONFIG.dried.base + CONFIG.dried.sugar).toFixed(1)} dried, a bland one for less than fresh; thick skins take longer. Belt feeds it and carries what it dries away; or load it by hand · ${PW.dryer.power} power`, level: owned('dryer'), price: PW.dryer.price, blocked: null }); }
-  for (const key of seedOffers(state)) {
-    const sp = seedSpecies(state, key);
-    items.push({ id: 'seeds:' + key, group: 'Seeds', name: `${sp.name} seeds ×3`, effect: roles(sp).join(' · '), level: '', price: r2(Math.max(1, sp.seedPrice * 3)), species: sp, blocked: null });
-  }
+  // Build 129: no seeds here any more: seeds are sold at the market, by the seed merchant (and you can haggle)
   { const Lo = CONFIG.loan, earned = state.stats?.earned || 0;   // the bank
     if (state.loan) { const owed = state.loan.owed, tonight = r2(owed * Lo.nightly);
       for (const p of [...Lo.payments.filter(p => p < owed), 'all']) items.push({ id: 'repay:' + p, group: 'Bank', family: 'Pay back', tier: p === 'all' ? 'All' : '$' + p, name: p === 'all' ? `Pay off ${formatMoney(owed)}` : `Pay ${formatMoney(p)}`, effect: `${formatMoney(owed)} owed; tonight the bank adds ${formatMoney(tonight)} (${Math.round(Lo.nightly * 100)}% a night)`, level: '', price: p === 'all' ? owed : p, blocked: null }); }
