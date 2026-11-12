@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 133,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 134,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -148,7 +148,8 @@ export const CONFIG = {
       reach: 1.45, opening: [0.7, 0.88], patience: [2, 4], insult: 1.3, waitMinutes: 40, seedPacket: 3, gardenerChance: 0.25,
       // Build 132: how many a shopper wants: usually 1–3, now and then a big order of 4–8 (seeds: two packets, compost:
       // two bags); a big order expects a little off each: their top price drops `bulk` per extra one, up to `bulkMax`
-      few: [1, 3], bulkChance: 0.25, many: [4, 8], bulk: 0.03, bulkMax: 0.2 },
+      // Build 134: a big order's top end grows with reputation: 8 for a new stall, up to 8 × (1 + bigRep) for a famous one
+      few: [1, 3], bulkChance: 0.25, many: [4, 8], bigRep: 3, bulk: 0.03, bulkMax: 0.2 },
     wantChance: 0.6, buyAnyChance: 0.5, twoChance: 0.35, tipMax: 0.1, matchTip: 0.05, starTip: 0.03, seedMarkup: 1.5, hardwareMarkup: 1.25, storeSlots: 16 },   // storeSlots: the chest in the back of your tent          // seed packets rotate every this many days
   // The cart's buyer has a daily order per kind of crop: the first `full` of a species in one pickup fetch the full price,
   // the next `full` the first step, and so on; the cart sells the surplus on cheaper. A crate of one crop pays less

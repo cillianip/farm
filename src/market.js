@@ -141,7 +141,7 @@ export function spawnShopper(state, want) {
   if (r.chance(0.45)) plan.push('sit'); if (r.chance(0.3)) plan.push('fountain');
   for (let i = plan.length - 1; i > 0; i--) { const j = r.int(0, i); [plan[i], plan[j]] = [plan[j], plan[i]]; }
   if (r.chance(0.85)) plan.splice(r.int(0, Math.min(1, plan.length)), 0, 'yours');
-  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.sell.bulkChance + C.sell.rep.bulkRep * (m.rep || 0) / 100) ? r.int(C.sell.many[0], C.sell.many[1]) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
+  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.sell.bulkChance + C.sell.rep.bulkRep * (m.rep || 0) / 100) ? r.int(C.sell.many[0], bigMax(state)) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
   m.npcs.push(n); m.count++; m.today.visitors++;
   return n;
 }
@@ -262,7 +262,9 @@ function sell(state, n, slot, qty, each, tip, match) {
   return total;
 }
 // how many they take: crops by the one, seeds by the packet, compost by the bag (a big order: two packets or two bags)
-const lots = (it, n) => it.kind === 'seed' || it.kind === 'fert' ? (n.qty > CONFIG.market.sell.few[1] ? 2 : 1) : n.qty;
+const lots = (it, n) => it.kind === 'seed' || it.kind === 'fert' ? (n.qty > CONFIG.market.sell.few[1] ? 1 + Math.ceil(n.qty / 8) : 1) : n.qty;   // a big order: 2 packets or bags, more from a famous stall
+// the biggest order a shopper might place today: grows with your reputation
+export const bigMax = state => { const S = CONFIG.market.sell; return Math.round(S.many[1] * (1 + S.bigRep * (ensureMarket(state).rep || 0) / 100)); };
 const unitsFor = (it, n) => Math.min(it.qty, lots(it, n) * (it.kind === 'seed' ? CONFIG.market.sell.seedPacket : 1));
 // a little off each for a big order
 const bulkOff = (it, n) => { const S = CONFIG.market.sell; return Math.min(S.bulkMax, (lots(it, n) - 1) * (it.kind === 'seed' || it.kind === 'fert' ? S.bulk * 2 : S.bulk)); };

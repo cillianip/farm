@@ -801,7 +801,7 @@ export class UI {
         <dt>Above worth</dt><dd>Only keen shoppers pay. The rarer it is, the keener they get: common up to ×1.25, rare ×1.7, epic ×2.2, legendary ×3. Fans of its kind pay a bit more.</dd>
         <dt>Bargaining</dt><dd>Close to their limit, they stop and offer, never under worth. Counter at or under their hidden limit and it sells at your price. Over it, they come up a little each round until their patience runs out. Greedy counters use it up twice as fast.</dd>
         <dt>Crowd</dt><dd>Reputation brings more shoppers and bigger orders. It grows with every sale (faster with rarer things) and fair deals, and drops when people walk off at a too-dear price. A varied counter with rare things on it draws more too.</dd>
-        <dt>Amounts</dt><dd>Usually 1–3, sometimes a big order of 4–8 (two packets, two bags), which expects a little off each.</dd>
+        <dt>Amounts</dt><dd>Usually 1–3, sometimes a big order (more packets or bags too), which expects a little off each. The biggest orders grow with your reputation: up to ${M.bigMax(s)} now, ${Math.round(CONFIG.market.sell.many[1] * (1 + CONFIG.market.sell.bigRep))} when famous.</dd>
         <dt>Strategy</dt><dd>Lots of common crops: price at worth (or send them on the truck). A few rare ones: price high, wait for a keen buyer, bargain the rest. Watch the bar under each price.</dd></dl>`;
       body.appendChild(guide);
       const home = el('button', 'primary', 'Pack up and walk home'); home.style.marginTop = '10px';
