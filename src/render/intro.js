@@ -77,6 +77,12 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
     const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
     img(playerSprite(S.home ? 'left' : 'right', frame, 'idle'), fx, ry - PH + 2);
     const txt = S.home ? 'AN HOUR\'S WALK HOME...' : 'AN HOUR\'S WALK TO THE MARKET...', tw = textWidth(txt, 1) * 2;
+    // Build 142: the day's weather on the road too: grey and streaked with rain (darker in a storm), or snow coming down
+    if (S.rain || S.snow || S.winter) {
+      ctx.fillStyle = S.storm ? 'rgba(40,46,66,0.5)' : S.rain ? 'rgba(80,92,112,0.38)' : 'rgba(225,232,242,0.3)'; ctx.fillRect(0, 0, W * u, H * u);
+      if (S.rain) { ctx.strokeStyle = 'rgba(205,225,255,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 140; i++) { const x = ((i * 97 + lt * 260 * (1 + (i % 3) * 0.2)) % (W + 40)) - 20, y = ((i * 53 + lt * 520) % (H + 20)) - 10; ctx.moveTo(x * u, y * u); ctx.lineTo((x - 3) * u, (y + 9) * u); } ctx.stroke(); }
+      else if (S.snow || S.winter) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < (S.snow ? 120 : 30); i++) { const x = ((i * 71 + Math.sin(lt * 2 + i) * 6 - lt * 20) % W + W) % W, y = ((i * 37 + lt * 30) % H); ctx.fillRect(Math.round(x) * u, Math.round(y) * u, u, u); } }
+    }
     drawText(ctx, txt, Math.round((W - tw) / 2) * u, Math.round(H * 0.15) * u, '#f5e6c3', 2 * u, '#3b2314');   // in the sky, clear of the road
   } else if (S.key === 'road') {   // 1: the bus along the road, the land streaming past
     const ry = Math.round(H * 0.72), scroll = lt * 70;

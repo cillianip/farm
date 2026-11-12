@@ -48,7 +48,7 @@ export const MARKET = {
 };
 const BLOCKED = [
   { x: 20, y: 4, w: 2, h: 2 },   // the cellar's mound
-  MARKET.fountain,
+  { x: MARKET.fountain.x, y: 7.75, w: MARKET.fountain.w, h: 1.35 },   // Build 142: the fountain stands in its basin: the ground behind it, by the column, is open
   ...['seeds', 'hardware'].map(k => ({ x: MARKET.stalls[k].x, y: MARKET.stalls[k].y, w: 2, h: 2 })),   // the merchants' stalls
   ...MARKET.deco.map(d => ({ x: d.x, y: d.y, w: 2, h: 2 })),
   { x: 9, y: 4, w: 3, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter and the chest beside it: nothing else of the stall is in the way

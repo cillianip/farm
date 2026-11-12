@@ -616,7 +616,8 @@ export class Game {
     this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork ? 0.5 : 0.3)) : 1;
     const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (this.state.barrow?.held ? CONFIG.barrow.speed : 1) * (this.state.forklift?.mounted ? CONFIG.forklift.speed : 1) * wf;
     const w = this.state.world, rad = 0.3;
-    const free = CZ.inCellar(this.state) ? ((x, y) => CZ.cellarWalkable(x, y)) : this.state.market?.at ? ((x, y) => M.walkable(x, y)) : (x, y) => !isBlockedAt(w, x - rad, y - rad) && !isBlockedAt(w, x + rad, y - rad) && !isBlockedAt(w, x - rad, y + rad) && !isBlockedAt(w, x + rad, y + rad);
+    const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
+    const free = CZ.inCellar(this.state) ? body(CZ.cellarWalkable) : this.state.market?.at ? body(M.walkable) : (x, y) => !isBlockedAt(w, x - rad, y - rad) && !isBlockedAt(w, x + rad, y - rad) && !isBlockedAt(w, x - rad, y + rad) && !isBlockedAt(w, x + rad, y + rad);
     const x0 = p.x, y0 = p.y;
     if (free(p.x + dx * sp, p.y)) p.x += dx * sp;
     if (free(p.x, p.y + dy * sp)) p.y += dy * sp;
@@ -739,7 +740,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
-    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm' }); return; }   // Build 126: on the road
+    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3 }); return; }   // Build 126: on the road
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
@@ -1012,7 +1013,7 @@ export class Game {
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
     drawables.push({ y: p.y, draw: () => {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5);
+      if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
       const pose = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
       const spr = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale;
@@ -1049,7 +1050,8 @@ export class Game {
         ctx.drawImage(spr, 0, 10, 16, PLAYER_H - 10, px, py + 10 * u0, T, (PLAYER_H - 10) * u0);
         ctx.drawImage(spr, 0, 0, 16, 10, px, py + u0, T, 10 * u0);
         if (Math.floor(now / 1200) % 2 === 0) { const sxx = p.dir === 'left' ? px + 3 * u0 : px + 12 * u0, syy = py + 6 * u0 + (Math.floor(now / 300) % 2) * u0; ctx.fillStyle = '#8cc6f0'; ctx.fillRect(sxx, syy, u0, 2 * u0); ctx.fillStyle = '#dff3ff'; ctx.fillRect(sxx, syy, u0, u0); }
-      } else ctx.drawImage(spr, px, py, T, PLAYER_H * CONFIG.scale);
+      } else if (p.sit) ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0);   // Build 142: sat down: lower on the seat, the bench's back hiding the legs
+      else ctx.drawImage(spr, px, py, T, PLAYER_H * CONFIG.scale);
       wearBasket(false);
       const bobPx = playerBob(frame) * CONFIG.scale;   // overlays ride the walk bob
       if (s.carrying) {   // the object rides above the raised hands
@@ -1336,7 +1338,8 @@ export class Game {
       const sat = M.sitting(n), frame = n.phase === 'do' || n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;
       drawables.push({ y: n.y, draw: () => {
         if (!sat) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(n.x * T) - cx - 10, Math.round(n.y * T) - cy + 6, 20, 5); }
-        ctx.drawImage(villagerSprite(n.variant, n.dir, frame), nx, ny, T, PLAYER_H * u);
+        if (sat) ctx.drawImage(villagerSprite(n.variant, n.dir, frame), 0, 0, 16, 16, nx, ny + 4 * u, T, 16 * u);   // Build 142: sat on the bench, legs behind its back
+        else ctx.drawImage(villagerSprite(n.variant, n.dir, frame), nx, ny, T, PLAYER_H * u);
         if (n.bubble) {   // what they think: the thing they bought, what they wanted, or nothing
           const bx = nx + 10 * u, by = ny - 12 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - u, by - u, 12 * u, 12 * u); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, 10 * u, 10 * u); ctx.fillRect(bx + 2 * u, by + 10 * u, 2 * u, u);
           const b = n.bubble;
