@@ -123,12 +123,14 @@ export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSl
 export function migrate(state) {
   M.ensureMarket(state);
   if (!state.forecast) state.forecast = forecastFor(dayOf(state) + 1, makeRng((state.seed || 1) ^ dayOf(state)));   // Build 113: a farm from before the forecast gets one for tomorrow
-  { // the sign to the market (Build 109 moved it to the bay's corner): set it where it belongs if that ground is free;
-    // if something of yours stands there, the old sign stays where it was, so nothing is lost
-    const rs = tileAt(state.world, BUILDINGS.roadsign.x, BUILDINGS.roadsign.y), old = tileAt(state.world, 39, 26);
-    const free = rs && rs.t === 'grass' && !rs.obj && !rs.belt && !rs.crop;
-    if (free) { rs.t = 'roadsign'; rs.tilled = false; if (old && old.t === 'roadsign') old.t = 'grass'; }
+  { // the sign to the market stands where the track leaves (Builds 109–119 had moved it to the bay's corner: it goes back)
+    const rs = tileAt(state.world, BUILDINGS.roadsign.x, BUILDINGS.roadsign.y), moved = tileAt(state.world, 41, 30);
+    if (rs && rs.t === 'grass' && !rs.obj && !rs.belt && !rs.crop) { rs.t = 'roadsign'; rs.tilled = false; }
+    if (rs?.t === 'roadsign' && moved?.t === 'roadsign') moved.t = 'grass';
   }
+  if (state.truck) state.world.bay = true;   // Build 120: a farm with a truck has its bay cleared
+  if (state.market?.at && !state.market.layout120) { state.player.x = 11; state.player.y = 11.5; state.market.npcs = []; }   // the square was rebuilt bigger: stand by the gate
+  if (state.market) state.market.layout120 = true;
   // Builds 73 to 76 put the bay on your land west of the track: give those tiles back (the board, the stack corner, the truck's spot)
   for (const [x, y, kinds] of [[31, 24, ['board']], [30, 25, ['cstack']], [32, 25, ['truck']], [33, 25, ['truck']], [32, 26, ['truck']], [33, 26, ['truck']], [37, 29, ['truck']], [38, 29, ['truck']], [37, 30, ['truck']], [38, 30, ['truck']], [34, 29, ['board']]]) { const t = tileAt(state.world, x, y); if (t && kinds.includes(t.t)) t.t = 'grass'; }
   { const bd = tileAt(state.world, BUILDINGS.board.x, BUILDINGS.board.y); if (bd && bd.t === 'board' && !state.truck) bd.t = 'grass'; }
@@ -460,6 +462,7 @@ export const truckSlots = state => state.truck ? truckTier(state).slots : 0;
 // the truck's tiles: solid ground it stands on
 export const truckSpotOf = state => truckSpot(state.truck?.level || 0);
 export function parkTruck(state) {
+  state.world.bay = true;   // the bay is cut out of the forest when the truck first comes
   // Build 94: the spot grows with the truck. Anything you laid where the longer truck now parks goes back to the farm chest.
   const T = truckSpotOf(state), back = it => addItem(state.chest, it);
   for (let y = T.y; y < T.y + T.h; y++) for (let x = T.x; x < T.x + T.w; x++) { const t = tileAt(state.world, x, y); if (t && (t.t === 'grass' || t.t === 'truck')) {
@@ -832,7 +835,7 @@ export function demoTruck(state, level) {
   return { ok: true, msg: `${CONFIG.truck.tiers[level].name} parked` };
 }
 // Where the sign to the market stands: the bay's corner, or where an older farm still has it (see migrate)
-export function roadSignPos(state) { const R = BUILDINGS.roadsign, t = tileAt(state.world, 39, 26); return t?.t === 'roadsign' && tileAt(state.world, R.x, R.y)?.t !== 'roadsign' ? { x: 39, y: 26, w: 1, h: 1 } : R; }
+export function roadSignPos(state) { const R = BUILDINGS.roadsign, t = tileAt(state.world, 41, 30); return t?.t === 'roadsign' && tileAt(state.world, R.x, R.y)?.t !== 'roadsign' ? { x: 41, y: 30, w: 1, h: 1 } : R; }
 export const chestSlots = level => CONFIG.chest.field.tiers[Math.min(CONFIG.chest.field.tiers.length - 1, level || 0)].slots;
 export function canPlaceAt(state, x, y) {
   const t = tileAt(state.world, x, y);

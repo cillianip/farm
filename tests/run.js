@@ -226,10 +226,11 @@ await test('the sale price is the species value, stars and the seed book bonus',
 });
 await test('a deed claims only a plot touching your land, and the trees come down', () => {
   const s = S.createState(1);
-  assert.equal(S.claimLand(s, 2, 0).msg, 'No deed to claim with');
-  s.deeds = 1; assert.equal(S.claimLand(s, 4, 0).msg, 'Must touch land you own');
-  assert.ok(S.claimLand(s, 2, 0).ok); assert.equal(s.deeds, 0); assert.ok(W.ownsChunk(s.world, 2, 0));
-  assert.equal(S.claimLand(s, 3, 0).msg, 'No deed to claim with');
+  assert.equal(S.claimLand(s, -1, 0).msg, 'No deed to claim with');
+  s.deeds = 1; assert.equal(S.claimLand(s, -3, 0).msg, 'Must touch land you own');
+  assert.ok(!S.claimLand(s, 2, 0).ok, 'not east: the track and the road to the market are there (Build 120)');
+  assert.ok(S.claimLand(s, -1, 0).ok); assert.equal(s.deeds, 0); assert.ok(W.ownsChunk(s.world, -1, 0));
+  assert.equal(S.claimLand(s, -2, 0).msg, 'No deed to claim with');
 });
 await test('the can reaches one bed, a row of three, or a 3×3 by level', () => {
   const s = S.createState(1);
@@ -1221,7 +1222,8 @@ await test('the square: shoppers come in at the gate, walk the round, buy as the
   const n = M.spawnShopper(s, null); n.legs = 6; n.cw = true; const seen = new Set(); let crossed = false, left = false;
   for (let i = 0; i < 200; i++) { M.marketTick(s, 1); if (inF(n.x, n.y)) crossed = true; seen.add(n.phase); if (!s.market.npcs.includes(n)) { left = true; break; } }
   assert.ok(seen.has('loop') && seen.has('buy') && seen.has('out'), [...seen].join()); assert.ok(n.shopped); assert.ok(!crossed, 'never through the fountain'); assert.ok(left, 'left by the gate');
-  assert.ok(!M.walkable(F.x + 0.5, F.y + 0.5), 'the fountain blocks'); assert.ok(!M.walkable(8, 3.5), 'the counter blocks'); assert.ok(M.walkable(8.5, 2.5), 'inside the tent'); assert.ok(M.walkable(3, 4.5), 'behind a merchant'); assert.ok(!M.walkable(2.5, 5.5), 'a merchant\'s stall blocks'); assert.ok(M.walkable(9, 9.5), 'the gate');
+  assert.ok(!M.walkable(F.x + 0.5, F.y + 0.5), 'the fountain blocks'); assert.ok(!M.walkable(10, 3.5), 'the counter blocks'); assert.ok(M.walkable(10.5, 2.5), 'inside the tent'); assert.ok(M.walkable(4.5, 3.5), 'behind a merchant'); assert.ok(!M.walkable(4.5, 5.5), 'a merchant\'s stall blocks'); assert.ok(M.walkable(11, 11.5), 'the gate');
+  assert.ok(!M.walkable(2.5, 8.5) && !M.walkable(16.5, 11.5), 'the other farmers\' stalls block'); assert.ok(!M.walkable(8.5, 9.5), 'a long bench blocks along its length'); assert.ok(!M.walkable(9.5, 9.5));
   const st = s.market.store; assert.equal(st.slots.length, CONFIG.market.storeSlots);
   addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: 4 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop'); assert.ok(ci >= 0); assert.ok(S.stash(s, ci, st).ok); assert.ok(st.slots.some(Boolean));
   assert.ok(S.travel(s, 'farm').ok); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; assert.ok(S.travel(s, 'market').ok); assert.ok(s.market.store.slots.some(Boolean), 'stock waits in the tent chest');
@@ -1330,6 +1332,8 @@ await test('the filter sorts by a species you show it, and back to dried goods',
 });
 await test('the bay is never farmland: it is cleared ground south of the track that no plot holds, and the hoe will not dig it', () => {
   const s = arm(S.createState(1)); const b = W.BAY;
+  assert.ok(W.isTree(s.world, b.x1, b.y1), 'before the truck the bay is still forest (Build 120)');
+  s.truck = { level: 0, bed: [] }; S.parkTruck(s);
   for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) { assert.ok(W.isCleared(s.world, x, y), 'cleared'); assert.ok(!W.isOwnedFarmland(s.world, x, y), 'not farmland'); assert.ok(!W.isTree(s.world, x, y), 'no trees'); }
   s.world.chunks.push(W.chunkKey(...Object.values(W.chunkOfTile(b.x0, b.y0))));   // even when you own the chunk around it
   assert.ok(!W.isOwnedFarmland(s.world, b.x0, b.y0)); s.player.x = b.x0 + 0.5; s.player.y = b.y0 + 1.5; assert.ok(!S.useItem(s, 0, b.x0, b.y0).ok, 'no bed on the bay');

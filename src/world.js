@@ -5,7 +5,7 @@ import { makeRng } from './rng.js';
 
 export const CHUNK = CONFIG.world.chunk;
 export const FARM_ORIGIN = { x: 26, y: 22 };                       // tile of chunk (0,0)'s top-left
-export const CHUNK_RANGE = { cxMin: -5, cxMax: 6, cyMin: 0, cyMax: 5 };
+export const CHUNK_RANGE = { cxMin: -5, cxMax: 1, cyMin: 0, cyMax: 5 };   // Build 120: new land only left and down (east is the track, the bay and the road to the market; north is the house)
 export const START_CHUNKS = ['0,0', '1,0', '0,1', '1,1'];
 
 // Buildings: footprint = the solid tiles. The house sprite is drawn taller than its footprint (roof rises above it);
@@ -19,7 +19,7 @@ export const BUILDINGS = {
   well: { x: 34, y: 16, w: 1, h: 1 },
   sign: { x: 34, y: 26, w: 1, h: 1 },       // delivery signpost
   crate: { x: 34, y: 27, w: 1, h: 1 },      // delivery crate at the end of the track that leaves the clearing
-  roadsign: { x: 41, y: 30, w: 1, h: 1 },   // the sign to the market, past the bay's corner below the truck's nose: clear of the truck and in reach from the bay whatever truck stands there (Build 109; it was 39,26)
+  roadsign: { x: 39, y: 26, w: 1, h: 1 },   // the sign to the market, where the track leaves for it (Build 120 put it back; with a truck parked it stands on a taller post)
   board: { x: 33, y: 29, w: 1, h: 1 },      // the loading bay's board, below the start of the track
 };
 // The loading bay (Build 73): the gravel beside the start of the track. Delivery crates standing in it are what the truck
@@ -78,13 +78,19 @@ export function isOwnedFarmland(world, x, y) {
 // of what you own, so a plot to claim starts at the tree line and what you see is what you get.
 export function isCleared(world, x, y) {
   if (x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1) return true;
-  if (inBayGround(x, y)) return true;
   if (isTrack(x, y)) return true;
-  if (isTruckTile(x, y, TRUCK_LENGTHS.length - 1)) return true;   // where a truck can park, the trees are cut back
+  if (world.bay && (inBayGround(x, y) || isTruckTile(x, y, TRUCK_LENGTHS.length - 1))) return true;   // Build 120: the bay is cleared when the truck comes, not before
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }
 export const isTree = (world, x, y) => { const t = tileAt(world, x, y); return !!t && t.t === 'grass' && !isCleared(world, x, y); };
+// What the camera may show (Build 120): the farm's reach and a margin of forest, never the forest nobody can get to
+export function viewBounds(world) {
+  let x1 = (world.bay ? BAY_GROUND.x1 : TRACK_END_X) + 3;
+  for (const key of world.chunks) { const [cx] = key.split(',').map(Number); x1 = Math.max(x1, FARM_ORIGIN.x + (cx + 1) * CHUNK + 2); }
+  return { x0: Math.max(0, FARM_ORIGIN.x + CHUNK_RANGE.cxMin * CHUNK - 3), y0: Math.max(0, YARD.y0 - 3), x1: Math.min(world.w, x1), y1: Math.min(world.h, FARM_ORIGIN.y + (CHUNK_RANGE.cyMax + 1) * CHUNK + 3) };
+}
+const TRACK_END_X = 40;
 export function chunkInRange(cx, cy) {
   return cx >= CHUNK_RANGE.cxMin && cx <= CHUNK_RANGE.cxMax && cy >= CHUNK_RANGE.cyMin && cy <= CHUNK_RANGE.cyMax;
 }

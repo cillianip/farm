@@ -1102,7 +1102,7 @@ export function fertIcon(look = null) {
 // with a scalloped edge. variant 0 is yours (red), 1 the seed merchant (green), 2 the hardware stall (blue).
 export function stallSprite(variant = 0) {
   return sprite(`stall${variant}`, 32, 28, P => {
-    const stripe = ['#c8553d', '#5fa14a', '#4f8fcf'][variant], stripeDark = ['#a0412f', '#3f7a1f', '#3f72a8'][variant], cloth = '#f5e6c3', clothDark = '#e0cda2';
+    const stripe = STALL_STRIPE[variant][0], stripeDark = STALL_STRIPE[variant][1], cloth = '#f5e6c3', clothDark = '#e0cda2';
     P.rect(2, 10, 2, 18, PAL.woodDark); P.rect(28, 10, 2, 18, PAL.woodDark); P.px(2, 10, PAL.woodLight); P.px(28, 10, PAL.woodLight);   // posts
     P.rect(0, 19, 32, 7, PAL.wood); P.rect(0, 19, 32, 1, PAL.woodLight); P.rect(0, 25, 32, 1, PAL.woodDark); P.rect(0, 22, 32, 1, PAL.woodDark);   // the counter
     P.rect(1, 26, 30, 2, PAL.woodDark); P.rect(3, 27, 26, 1, '#2f1f12');                                                                    // its shadow and feet
@@ -1112,8 +1112,42 @@ export function stallSprite(variant = 0) {
     P.rect(6, 12, 20, 5, PAL.woodLight); P.rect(6, 12, 20, 1, '#c99a66'); P.rect(6, 16, 20, 1, PAL.woodDark);                                 // the name board under the awning
     if (variant === 0) { P.rect(9, 13, 4, 3, '#e8a23b'); P.rect(14, 13, 4, 3, '#8fd36a'); P.rect(19, 13, 4, 3, '#e86a6a'); }                // yours: three bright squares, produce
     else if (variant === 1) { for (let i = 0; i < 4; i++) { P.px(10 + i * 4, 14, '#5e4a2a'); P.px(11 + i * 4, 13, '#8fd36a'); } }            // seeds: seeds and sprouts
-    else { P.rect(10, 13, 2, 3, PAL.metal); P.rect(14, 14, 5, 1, PAL.metalDark); P.rect(21, 13, 2, 3, PAL.gold); }                          // hardware: a bolt, a pipe, a can
+    else if (variant === 2) { P.rect(10, 13, 2, 3, PAL.metal); P.rect(14, 14, 5, 1, PAL.metalDark); P.rect(21, 13, 2, 3, PAL.gold); }        // hardware: a bolt, a pipe, a can
+    else stallGoods(P, variant, 19);                                                                                                          // the other farmers' stalls (Build 120): their goods on the counter
   }, 'rgba(40,25,15,0.95)');
+}
+// Build 120: the market's other stalls. Awning colours by variant (0 yours, 1 seeds, 2 hardware, 3 bakery, 4 flowers,
+// 5 dairy, 6 honey) and the goods set out on a counter whose top is at row y0.
+const STALL_STRIPE = [['#c8553d', '#a0412f'], ['#5fa14a', '#3f7a1f'], ['#4f8fcf', '#3f72a8'], ['#d9822b', '#a85a1f'], ['#c66aa8', '#94487c'], ['#e6c23a', '#b8952a'], ['#7a5fb0', '#5a448a']];
+function stallGoods(P, variant, y0) {
+  if (variant === 3) for (let i = 0; i < 4; i++) { const x = 4 + i * 7; P.rect(x, y0 - 3, 5, 3, '#c98a45'); P.rect(x, y0 - 3, 5, 1, '#e0a862'); P.px(x + 1, y0 - 2, '#a86a2c'); P.px(x + 3, y0 - 2, '#a86a2c'); }   // loaves
+  if (variant === 4) for (let i = 0; i < 4; i++) { const x = 5 + i * 7; P.rect(x, y0 - 2, 3, 2, '#6b4423'); for (const [dx, c] of [[0, '#f2a7c3'], [1, '#f6c453'], [2, '#ffffff'], [-1, '#e86a6a'], [3, '#c66aa8']]) P.px(x + dx, y0 - 4 - (dx & 1), c); P.px(x + 1, y0 - 3, '#5fa14a'); }   // buckets of flowers
+  if (variant === 5) for (let i = 0; i < 3; i++) { const x = 5 + i * 9; P.rect(x, y0 - 4, 6, 4, '#f0c94a'); P.rect(x, y0 - 4, 6, 1, '#f8dc7a'); P.rect(x + 1, y0 - 1, 4, 1, '#c99a2a'); P.px(x + 2, y0 - 3, '#d8b03a'); }   // cheese wheels
+  if (variant === 6) for (let i = 0; i < 5; i++) { const x = 4 + i * 5; P.rect(x, y0 - 4, 3, 4, '#e89a2a'); P.rect(x, y0 - 4, 3, 1, '#f6e3b0'); P.px(x + 1, y0 - 2, '#ffc94a'); }   // jars of honey
+}
+// The back of a stall (32×28), for those across the square that face the fountain: the striped roof from behind, the
+// counter's plain back boards, a crate of stock, the posts.
+export function stallBackSprite(variant = 3) {
+  return sprite(`stallBack${variant}`, 32, 28, P => {
+    const [stripe, stripeDark] = STALL_STRIPE[variant], cloth = '#f5e6c3', clothDark = '#e0cda2';
+    P.rect(2, 10, 2, 18, PAL.woodDark); P.rect(28, 10, 2, 18, PAL.woodDark);
+    for (let x = 0; x < 32; x++) { const s = Math.floor(x / 4) % 2; P.rect(x, 1, 1, 9, s ? clothDark : stripeDark); P.px(x, 1, s ? cloth : stripe); }   // the roof seen from behind, in shade
+    P.rect(0, 10, 32, 1, PAL.woodDark);
+    P.rect(1, 14, 30, 12, PAL.woodDark); P.rect(2, 15, 28, 10, PAL.wood); for (let x = 6; x < 30; x += 6) P.rect(x, 15, 1, 10, PAL.woodDark); P.rect(2, 15, 28, 1, PAL.woodLight);   // the counter's back
+    P.rect(20, 18, 8, 6, '#9c6b3f'); P.rect(20, 18, 8, 1, '#c99a66'); P.rect(20, 21, 8, 1, '#7e5430');                                   // a crate of stock behind it
+    stallGoods(P, variant, 18);
+    P.rect(1, 26, 30, 2, PAL.woodDark);
+  }, 'rgba(40,25,15,0.95)');
+}
+// A bench two tiles long (32×12). face 'down': the back rail behind (you see the seat); 'up': seen from behind, the back
+// rail in front, for benches that look at the fountain from below it.
+export function longBenchSprite(face = 'down') {
+  return sprite(`longBench${face}`, 32, 12, P => {
+    if (face === 'down') { P.rect(1, 1, 30, 2, PAL.woodDark); P.rect(1, 1, 30, 1, PAL.wood); P.rect(3, 3, 1, 2, PAL.woodDark); P.rect(28, 3, 1, 2, PAL.woodDark); }
+    P.rect(1, 4, 30, 3, PAL.wood); P.rect(1, 4, 30, 1, PAL.woodLight); P.rect(1, 6, 30, 1, PAL.woodDark);
+    P.rect(2, 7, 2, 4, PAL.woodDark); P.rect(28, 7, 2, 4, PAL.woodDark); P.rect(15, 7, 2, 4, PAL.woodDark);
+    if (face === 'up') { P.rect(1, 7, 30, 3, PAL.woodDark); P.rect(1, 7, 30, 1, PAL.wood); for (let x = 5; x < 30; x += 6) P.px(x, 8, PAL.wood); }   // the back rail, nearest you
+  }, 'rgba(40,25,15,0.9)');
 }
 // The signpost at the end of the track, and the one at the market: a board with a word.
 // Cobbles for the square (16×16): rounded stones in a warm grey.

@@ -1,10 +1,10 @@
 // Browser glue: input, camera, the render loop and the world drawing. Rules live in sim.js.
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
-import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START } from './world.js';
+import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI } from './ui.js';
-import { towerSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { towerSprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { itemName } from './items.js';
@@ -325,7 +325,7 @@ export class Game {
   // Click on an interactable. Returns true when handled.
   interact(o) {
     const s = this.state, it = this.hotbarItem(), { tx, ty } = this.mouse;
-    if (o.near && !this.near(o.near, 1.8)) { this.ui.toast('Walk closer'); return true; }
+    if (o.near && !this.near(o.near, o.kind === 'roadsign' ? 3.2 : 1.8)) { this.ui.toast('Walk closer'); return true; }   // the market sign is tall: in reach from the bay too
     switch (o.kind) {
       case 'house': { if (S.hourOf(s) < 18 && S.hourOf(s) >= CONFIG.time.wakeHour) this.ui.toast('Too early to sleep. Come back after 6pm.'); else this.goToSleep(); return true; }
       case 'rackHoe': case 'rackCan': { const tool = o.kind === 'rackHoe' ? 'hoe' : 'can'; const r = it?.kind === 'tool' && it.tool === tool ? S.returnTool(s, tool, this.selected) : S.takeTool(s, tool); this.ui.toast(r.msg); return true; }
@@ -524,9 +524,10 @@ export class Game {
     }
     if (this.splat) { this.splat.t += dt; if (this.splat.t > 2.5) this.splat = null; }
     // the midday cart: rolls up the track, takes the crate, rolls away
-    const ww = s.market?.at ? MARKET.w : s.world.w, wh = s.market?.at ? MARKET.h : s.world.h;   // a small place sits centred
-    this.cam.x = ww * T < this.vw ? -(this.vw - ww * T) / 2 : Math.max(0, Math.min(ww * T - this.vw, s.player.x * T - this.vw / 2));
-    this.cam.y = wh * T < this.vh ? -(this.vh - wh * T) / 2 : Math.max(0, Math.min(wh * T - this.vh, s.player.y * T - this.vh / 2));
+    // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
+    const V = s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
+    this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
+    this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
     this.mouse.tx = Math.floor((this.mouse.x + this.cam.x) / T); this.mouse.ty = Math.floor((this.mouse.y + this.cam.y) / T);
     this.hit = this.action || this.sleeping || this.ui.openPanel || s.carrying || this.hotbarHover >= 0 ? null : this.hitTest();
     const hbSlot = this.mouse.inside ? hotbarRects(this.vw, this.vh).slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h) : -1;
@@ -843,7 +844,9 @@ export class Game {
       const bx = Bd.x * T - cx - 10 * u, by = (Bd.y + 1) * T - cy - 24 * u + 2 * u; ctx.drawImage(boardSprite(), bx, by, 36 * u, 24 * u);
       const l1 = `${bb.count} TONIGHT`, l2 = formatMoney(bb.total); const cs = Math.max(1, Math.round(u / 2)); drawText(ctx, l1, bx + (36 * u - textWidth(l1, cs)) / 2, by + 2 * u, '#f5efd8', cs); drawText(ctx, l2, bx + (36 * u - textWidth(l2, cs)) / 2, by + 7 * u, '#f6c453', cs);
     } }); }
-    { const R = S.roadSignPos(s), u = CONFIG.scale; drawables.push({ y: R.y + 1, draw: () => ctx.drawImage(roadSignSprite('MARKET'), R.x * T - cx - 10 * u, (R.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // the way to the market
+    { const R = S.roadSignPos(s), u = CONFIG.scale, lift = s.truck ? 16 * u : 0;   // with a truck parked in front the sign stands on a taller post, its board above the roof
+      drawables.push({ y: R.y + 1, draw: () => { if (lift) { ctx.fillStyle = '#4a2f16'; ctx.fillRect(R.x * T - cx + 7 * u, (R.y + 1) * T - cy - 6 * u - lift, 2 * u, lift + 4 * u); ctx.fillStyle = '#6b4423'; ctx.fillRect(R.x * T - cx + 7 * u, (R.y + 1) * T - cy - 6 * u - lift, u, lift + 4 * u); }
+        ctx.drawImage(roadSignSprite('MARKET'), R.x * T - cx - 10 * u, (R.y + 1) * T - cy - 24 * u - lift, 36 * u, 24 * u); } }); }   // the way to the market
     drawables.push({ y: Wl.y + 1, draw: () => ctx.drawImage(wellSprite(this.action?.type === 'fill' || this.action?.type === 'drink' ? Math.floor(now / 200) % 2 : 0), Wl.x * T - cx - 4 * CONFIG.scale, (Wl.y + 1) * T - cy - 32 * CONFIG.scale, 24 * CONFIG.scale, 32 * CONFIG.scale) });
     const SR = S.objectPos(s, 'seedrack'), shownTray = S.activeTray(s), rackState = S.seedRackReady(s) ? 2 : shownTray ? 1 : 0;
     if (s.carrying !== 'seedrack') drawables.push({ y: SR.y + 1, draw: () => {
@@ -1149,7 +1152,8 @@ export class Game {
     }
     if (x === MARKET.store.x && y === MARKET.store.y) return { title: 'Tent chest', sub: `${s.market.store.slots.filter(Boolean).length} / ${s.market.store.slots.length} slots. Stock you leave here waits for your next visit.` };
     if (x >= F.x && x < F.x + F.w && y >= F.y && y < F.y + F.h) return { title: 'The fountain', sub: 'Empty hands to drink.' };
-    if (MARKET.seats.some(q => q.x === x && q.y === y)) return { title: 'A bench', sub: 'Shoppers sit here when their feet hurt.' };
+    if (MARKET.seats.some(q => y === q.y && x >= q.x && x < q.x + (q.w || 1))) return { title: 'A bench', sub: 'A seat looking at the fountain.' };
+    for (const d of MARKET.deco) if (y >= d.y - 1 && y <= d.y + 1 && x >= d.x && x < d.x + 2) return { title: d.name, sub: d.sub };
     if (x === MARKET.homeSign.x && y === MARKET.homeSign.y) return { title: 'To the farm', sub: "An hour's walk back down the track." };
     if (x >= MARKET.gate.x && x < MARKET.gate.x + MARKET.gate.w && y >= MARKET.gate.y0) return { title: 'The gate', sub: 'Shoppers come and go this way.' };
     if (M.paved(x, y)) return { title: 'The square', sub: M.marketOpen(s) ? 'Shoppers walk the round between 8 and 6 and buy as they pass your counter.' : 'Quiet: the market is shut.' };
@@ -1178,7 +1182,8 @@ export class Game {
     }
     { const St = MARKET.store; drawables.push({ y: St.y + 1, draw: () => { ctx.drawImage(groundPatch(), St.x * T - cx, St.y * T - cy, T, T); ctx.drawImage(chestSprite(this.ui.chestOpen === m.store && !!this.ui.openPanel, true), St.x * T - cx, (St.y + 1) * T - cy - 16 * u, T, 16 * u); } }); }
     { const F = MARKET.fountain; drawables.push({ y: F.y + F.h, draw: () => ctx.drawImage(fountainSprite(Math.floor(now / 260) % 2), F.x * T - cx, F.y * T - cy - 8 * u, 32 * u, 32 * u) }); }
-    for (const q of MARKET.seats) drawables.push({ y: q.y + 1, draw: () => ctx.drawImage(seatSprite(), q.x * T - cx, (q.y + 1) * T - cy - 12 * u, T, 12 * u) });
+    for (const q of MARKET.seats) drawables.push({ y: q.y + 1, draw: () => ctx.drawImage(longBenchSprite(q.face), q.x * T - cx, (q.y + 1) * T - cy - 12 * u, (q.w || 1) * T, 12 * u) });
+    for (const d of MARKET.deco) drawables.push({ y: d.y + 2, draw: () => ctx.drawImage(d.back ? stallBackSprite(d.variant) : stallSprite(d.variant), d.x * T - cx, d.y * T - cy - 12 * u, 32 * u, 28 * u) });   // Build 120: the other farmers' stalls
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
     for (const n of m.npcs) {
       const frame = n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;

@@ -19,25 +19,35 @@ const fail = msg => ({ ok: false, msg });
 // counter when they pass it, and leave the way they came. You walk anywhere the cobbles and grass allow, behind the
 // stalls included.
 // Sized to sit whole on a normal screen at the game's scale (18 × 12 tiles), so the camera never has to follow you here.
+// Build 120: a bigger square, every stall in a ring facing the fountain. Your tent at the top, the seed merchant and the
+// hardware stall either side of it, two more farmers' stalls on the flanks (bakery, flowers) and two across the bottom
+// either side of the gate (dairy, honey), seen from behind as they face the fountain. Two long benches look at it too.
 export const MARKET = {
-  w: 18, h: 12,
-  stalls: { seeds: { x: 2, y: 5, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 7, y: 2, w: 4, key: 'yours', name: 'Your stall' }, hardware: { x: 14, y: 5, w: 2, key: 'hardware', name: 'Hardware' } },   // y is the back row; the counter is the row below it; shoppers stand on the row below that
-  fountain: { x: 8, y: 5, w: 2, h: 2 },
-  store: { x: 10, y: 2 },                                    // the chest in the back of your tent
-  seats: [{ x: 4, y: 7 }, { x: 13, y: 7 }],
-  gate: { x: 8, w: 2, y0: 9 },                               // the track into the square, from the bottom edge
-  homeSign: { x: 11, y: 10 },                                // beside the gate, off the shoppers' round
-  start: { x: 9, y: 9.5 },
-  paved: { x0: 2, x1: 15, y0: 2, y1: 9 },                    // the cobbles
-  loop: [[5.5, 4.5], [9, 4.6], [12.5, 4.5], [12.5, 8.5], [5.5, 8.5]],   // the shoppers' round: NW, your counter, NE, SE, SW
-  entry: [9, 8.5], spawn: [9, 11.6],
-  bounds: { x0: 1.5, x1: 16.5, y0: 1.3, y1: 10.6 },
+  w: 22, h: 14,
+  stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 2, w: 4, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },
+  deco: [   // other farmers' stalls: scenery for now
+    { x: 2, y: 7, variant: 3, name: 'Bakery', sub: 'A baker from the next village: loaves and buns, gone by noon.' },
+    { x: 18, y: 7, variant: 4, name: 'Flower stall', sub: 'Buckets of cut flowers. Lavender sells well here.' },
+    { x: 4, y: 10, variant: 5, back: true, name: 'Dairy', sub: 'Cheese wheels and butter from the hill farms.' },
+    { x: 16, y: 10, variant: 6, back: true, name: 'Honey', sub: 'Jars of honey. The bees work the flower farms nearby.' },
+  ],
+  fountain: { x: 10, y: 6, w: 2, h: 2 },
+  store: { x: 12, y: 2 },                                    // the chest in the back of your tent
+  seats: [{ x: 8, y: 9, w: 2, face: 'up' }, { x: 12, y: 9, w: 2, face: 'up' }],   // long benches below the fountain, looking at it
+  gate: { x: 10, w: 2, y0: 12 },                             // the track into the square, from the bottom edge
+  homeSign: { x: 13, y: 12 },                                // beside the gate, off the shoppers' round
+  start: { x: 11, y: 11.5 },
+  paved: { x0: 2, x1: 19, y0: 2, y1: 11 },                   // the cobbles
+  loop: [[7.5, 5.0], [11, 4.6], [14.5, 5.0], [14.5, 10.4], [7.5, 10.4]],   // the shoppers' round: NW, your counter, NE, SE, SW
+  entry: [11, 11.3], spawn: [11, 13.6],
+  bounds: { x0: 1.5, x1: 20.5, y0: 1.3, y1: 12.6 },
 };
 const BLOCKED = [
   MARKET.fountain,
-  { x: 2, y: 5, w: 2, h: 2 }, { x: 14, y: 5, w: 2, h: 2 },   // the merchants' stalls
-  { x: 7, y: 3, w: 4, h: 1 }, { x: 7, y: 2, w: 1, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter, the tent pole, the chest
-  ...MARKET.seats.map(s => ({ ...s, w: 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
+  ...['seeds', 'hardware'].map(k => ({ x: MARKET.stalls[k].x, y: MARKET.stalls[k].y, w: 2, h: 2 })),   // the merchants' stalls
+  ...MARKET.deco.map(d => ({ x: d.x, y: d.y, w: 2, h: 2 })),
+  { x: 9, y: 3, w: 4, h: 1 }, { x: 9, y: 2, w: 1, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter, the tent pole, the chest
+  ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
 ];
 export const FAMILIES = ['root', 'gourd', 'vine', 'grain', 'bush', 'flower'];
 export const stallFront = key => { const st = MARKET.stalls[key]; return { x: st.x + st.w / 2, y: st.y + 2.5 }; };   // where a shopper stands to buy
