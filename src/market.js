@@ -102,7 +102,7 @@ export function depart(state, dest) {
 export function arrive(state, dest) {
   const m = ensureMarket(state);
   m.haggle = null; m.open = false;   // Build 132: you open the stall yourself each visit
-  if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) m.today = { day: dayOf(state), sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
+  if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) closeDay(m), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
 }
 
@@ -266,7 +266,17 @@ export const bigMax = state => { const S = CONFIG.market.sell; return Math.round
 const unitsFor = (it, n) => Math.min(it.qty, lots(it, n) * (it.kind === 'seed' ? CONFIG.market.sell.seedPacket : 1));
 // a little off each for a big order
 const bulkOff = (it, n) => { const S = CONFIG.market.sell; return Math.min(S.bulkMax, (lots(it, n) - 1) * (it.kind === 'seed' || it.kind === 'fert' ? S.bulk * 2 : S.bulk)); };
-export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at) return fail('You are not at the market'); m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
+// Build 136: the pitch fee, paid the first time you open each day
+export const pitchFee = state => { const F = CONFIG.market.sell.pitchFee; return r2(F.base + F.perRep * (ensureMarket(state).rep || 0)); };
+export const feePaid = state => { const m = ensureMarket(state); return m.today.feeDay === dayOf(state); };
+// The ledger (Build 136): each market day's takings, what you spent at the stalls (to trade, and on seeds and
+// hardware), the fee, and what it came to. Today stays live in m.today; a new market day files it.
+function closeDay(m) { const t = m.today; if (!t || !t.day || !(t.sold || t.spent || t.fee)) return; m.ledger = [...(m.ledger || []), { day: t.day, sold: t.sold || 0, money: t.money || 0, tips: t.tips || 0, fee: t.fee || 0, spent: t.spent || 0, spentTrade: t.spentTrade || 0, visitors: t.visitors || 0 }].slice(-CONFIG.market.sell.ledgerDays); }
+export const dayNet = t => r2((t.money || 0) - (t.spentTrade || 0) - (t.fee || 0));   // trading: takings less what you bought to sell on and the fee
+export const ledgerRows = state => { const m = ensureMarket(state); return [...(m.ledger || []), ...(m.today?.day ? [{ ...m.today, live: true }] : [])]; };
+export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
+  if (open && !m.open && !feePaid(state)) { const fee = pitchFee(state); if (state.money < fee) return fail(`The pitch costs ${formatMoney(fee)} today`); state.money = r2(state.money - fee); m.today.fee = r2((m.today.fee || 0) + fee); m.today.feeDay = dayOf(state); }
+  m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
 function buy(state, n) {
   const m = state.market, C = CONFIG.market, S = C.sell, r = makeRng(state.seed ^ hashString('buy' + n.id));
   const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it);
@@ -409,6 +419,7 @@ export function buyFromMerchant(state, key, id, price = null) {
   if (state.money < pay) return fail('Not enough money');
   if (!hasRoom(state.inventory, o.item)) return fail('No pocket free');
   state.money = Math.round((state.money - pay) * 100) / 100; addItem(state.inventory, JSON.parse(JSON.stringify(o.item)));
+  m.today.spent = r2((m.today.spent || 0) + pay); if (key.startsWith('deco')) m.today.spentTrade = r2((m.today.spentTrade || 0) + pay);   // Build 136: for the ledger
   if (o.stock != null) H.sold[id] = (H.sold[id] || 0) + 1;
   if (o.species && !state.discovered.includes(o.species.id)) { state.discovered.push(o.species.id); state.stats.discoveries = (state.stats.discoveries || 0) + 1; }
   return { ok: true, msg: '', float: `−$${pay.toFixed(2)}`, paid: pay };

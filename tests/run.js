@@ -621,6 +621,16 @@ await test('trading: every stall sells real goods (never bred crops) in limited 
   const r0 = rep(); for (let k = 0; k < 5; k++) { const n2 = M.spawnShopper(s, null); n2.qty = 1; n2.want = null; M._buy(s, n2); } const atWorth = rep() - r0;
   M.setPrice(s, it, M.worth(s, it) * 0.8); const r1 = rep(); for (let k = 0; k < 5; k++) { const n2 = M.spawnShopper(s, null); n2.qty = 1; n2.want = null; M._buy(s, n2); } assert.ok(rep() - r1 > atWorth * 2, 'good value gets about');
 });
+await test('the pitch fee and the ledger: a small fee the first time you open each day; no money, no pitch; each market day filed with takings, stock bought to sell on, the fee and the net, which can be a loss', async () => {
+  const M = await import('../src/market.js'); const s = S.createState(43); s.minutes = 9 * 60; S.travel(s, 'market');
+  const fee = M.pitchFee(s); assert.ok(fee > 0 && fee < 3, 'small'); s.money = fee / 2; assert.ok(!M.setOpen(s, true).ok, 'no money, no pitch'); assert.ok(!s.market.open);
+  s.money = 100; assert.ok(M.setOpen(s, true).ok); assert.equal(s.money, Math.round((100 - fee) * 100) / 100);
+  M.setOpen(s, false); M.setOpen(s, true); assert.equal(s.money, Math.round((100 - fee) * 100) / 100, 'once a day');
+  const gi = M.stallsToday(s).findIndex(d => d.goods === 'crops'), o = M.vendorOffers(s, gi)[0]; assert.ok(M.buyFromMerchant(s, 'deco' + gi, o.id).ok);
+  const t = M.ledgerRows(s).at(-1); assert.ok(t.live && t.fee === fee && t.spentTrade === o.price); assert.ok(M.dayNet(t) < 0, 'bought and sold nothing: a loss so far');
+  S.travel(s, 'farm'); s.minutes = (S.dayOf(s)) * 1440 + 9 * 60; S.travel(s, 'market');
+  const rows = M.ledgerRows(s); assert.equal(rows.length, 2); assert.ok(!rows[0].live && rows[0].fee === fee); assert.ok(!M.feePaid(s), 'a new day, a new fee');
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

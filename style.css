@@ -250,3 +250,6 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .sell-guide dl { display: grid; grid-template-columns: 96px 1fr; gap: 3px 8px; margin: 6px 0 0; } .sell-guide dt { font-weight: bold; color: #5a3a1e; } .sell-guide dd { margin: 0; }
 .rep-pips { display: inline-flex; gap: 2px; vertical-align: middle; margin: 0 4px; } .rep-pips i { width: 8px; height: 8px; border: 1px solid #3b2314; background: #e0cda2; } .rep-pips i.on { background: #f6c453; }
 .haggle-pat { font-size: 10px; display: flex; align-items: center; gap: 2px; flex-basis: 100%; }
+.ledger { width: 100%; border-collapse: collapse; font-size: 9px; margin: 4px 0; } .ledger th { text-align: right; font-weight: normal; color: #8a6a44; padding: 2px 4px; border-bottom: 1px dotted #c9a86c; }
+.ledger td { text-align: right; padding: 2px 4px; } .ledger th:first-child, .ledger td:first-child { text-align: left; } .ledger tr.live td { background: #efdcb0; }
+.ledger .up, .pc-row .up { color: #3f7a1f; } .ledger .down, .pc-row .down { color: #a0412f; }

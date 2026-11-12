@@ -751,7 +751,7 @@ export class UI {
     const s = this.state, g = this.game, m = s.market;
     this.show('Your stall', body => {
       const t = m.today;
-      { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : 'Open the stall'); ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
+      { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : M.feePaid(s) ? 'Open the stall' : `Open the stall · ${formatMoney(M.pitchFee(s))} pitch`); ob.title = 'The pitch fee is paid the first time you open each day'; ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
         ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.refresh(); };
         const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob);
         const how = el('button', 'small', 'How selling works'); how.style.marginLeft = 'auto'; how.onclick = () => { const gd = body.querySelector('.sell-guide'); if (gd) { gd.open = true; gd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }; top.appendChild(how);
@@ -792,6 +792,16 @@ export class UI {
       body.appendChild(pk);
       body.appendChild(el('div', 'pc-sec', 'Today'));
       body.appendChild(el('div', 'pc-row', `<span>Sold</span><span>${t.sold} for <b>${formatMoney(t.money)}</b>${t.tips ? ` <span class="up">(${formatMoney(t.tips)} in tips)</span>` : ''}</span></div>`));
+      { // Build 136: the ledger: each market day's takings, stock bought to sell on, the pitch fee, and the net; supplies (seeds, hardware) apart
+        const rows = M.ledgerRows(s).slice(-7).reverse();
+        if (rows.length) {
+          body.appendChild(el('div', 'pc-sec', 'Ledger <span class="muted">· takings - stock bought to sell on - pitch = net</span>'));
+          const tb = el('table', 'ledger'); tb.innerHTML = `<tr><th>Day</th><th>Takings</th><th>Stock</th><th>Pitch</th><th>Net</th><th class="muted">Supplies</th></tr>` + rows.map(r => { const net = M.dayNet(r); return `<tr${r.live ? ' class="live"' : ''}><td>${r.live ? 'Today' : S.seasonName({ minutes: (r.day - 1) * 1440 }) + ' ' + S.seasonDay({ minutes: (r.day - 1) * 1440 })}</td><td>${formatMoney(r.money || 0)}</td><td>${r.spentTrade ? '-' + formatMoney(r.spentTrade) : '·'}</td><td>${r.fee ? '-' + formatMoney(r.fee) : '·'}</td><td class="${net < 0 ? 'down' : 'up'}"><b>${net < 0 ? '-' : '+'}${formatMoney(Math.abs(net))}</b></td><td class="muted">${(r.spent || 0) - (r.spentTrade || 0) > 0.001 ? formatMoney(r.spent - r.spentTrade) : '·'}</td></tr>`; }).join('');
+          body.appendChild(tb);
+          const all = M.ledgerRows(s), tot = all.reduce((a, r) => a + M.dayNet(r), 0);
+          body.appendChild(el('div', 'pc-row', `<span>${all.length} market ${all.length === 1 ? 'day' : 'days'}</span><span class="${tot < 0 ? 'down' : 'up'}">net <b>${tot < 0 ? '-' : '+'}${formatMoney(Math.abs(tot))}</b></span>`));
+        }
+      }
 
       // Build 133: how selling works, short, one line per idea, the strategy last; folded away once read
       const guide = document.createElement('details'); guide.className = 'sell-guide'; guide.open = this.sellGuideOpen ?? !m.guideSeen; guide.ontoggle = () => { this.sellGuideOpen = guide.open; if (!guide.open) m.guideSeen = true; };   // open until you fold it

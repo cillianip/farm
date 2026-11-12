@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 135,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 136,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -148,6 +148,9 @@ export const CONFIG = {
       // the other stalls (Build 135) sell real goods: their ask is worth × a markup rolled per stall per day; stock is
       // limited per day; second-hand goods go at `used` of the new price
       vendor: { markup: [1.1, 1.35], used: 0.8 },
+      // Build 136: the pitch: a small fee the first time you open the stall each day, a little more the better known it is;
+      // the ledger keeps this many past market days
+      pitchFee: { base: 1, perRep: 0.04 }, ledgerDays: 28,
       rep: { value: 2, sale: 0.08, tier: 0.04, deal: 0.15, dear: 0.3, insult: 0.8, crowd: 0.8, kinds: 0.08, kindsMax: 0.4, best: 0.1, crowdMax: 2.2, bulkRep: 0.25 },
       reach: 1.45, opening: [0.7, 0.88], patience: [2, 4], insult: 1.3, waitMinutes: 40, seedPacket: 3, gardenerChance: 0.25,
       // Build 132: how many a shopper wants: usually 1–3, now and then a big order of 4–8 (seeds: two packets, compost:
