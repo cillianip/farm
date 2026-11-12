@@ -542,17 +542,22 @@ await test('weather: humidity slows evaporation, rain days are humid; the hoe dr
   assert.ok(rep.humidity >= 20 && rep.humidity <= 98); if (rep.rain) assert.ok(rep.humidity >= 85);
   assert.ok(Math.abs(S.effectiveHoursPerDay() - 19) < 1e-9);
 });
-await test('haggling with the seed merchant: a mood for the day; an offer taken buys at your price; a refusal sours them and names a counter you can take; push too far and they go firm', async () => {
+await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
-  const H = M.haggleDay(s, 'seeds'), id = 'seeds:carrot', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price;
-  assert.ok(H.mood >= CONFIG.market.haggle.mood[0] && H.mood <= CONFIG.market.haggle.mood[1]); assert.equal(M.haggleDay(s, 'seeds'), H, 'the same mood all day');
-  let took = false, countered = false, firm = false;
-  for (let i = 0; i < 40 && !firm; i++) { const m0 = s.money, r = M.haggle(s, 'seeds', id, 0.3); if (!r.ok) { firm = r.msg.includes('price today'); break; }
-    if (r.accepted) { took = true; assert.ok(Math.abs((m0 - s.money) - Math.round(price * 0.7 * 100) / 100) < 0.01, 'bought at the offer'); }
-    else if (r.firm) firm = true; else { countered = true; assert.ok(r.counter < price && r.counter > price * 0.7); const m1 = s.money; assert.ok(M.takeCounter(s, 'seeds', id).ok); assert.ok(Math.abs((m1 - s.money) - r.counter) < 0.01, 'the counter, as named'); } }
-  assert.ok(countered || took); assert.ok(firm, 'pushed and pushed, they go firm'); assert.ok(!M.haggle(s, 'seeds', id, 0.1).ok, 'no more haggling today');
-  assert.ok(M.buyFromMerchant(s, 'seeds', id).ok, 'but you can still buy at the price');
-  s.minutes += 1440; assert.ok(!M.haggleDay(s, 'seeds').firm, 'a new day, a new mood');
+  const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');
+  assert.equal(M.haggleDay(s, 'seeds'), H, 'the same day, the same mood');
+  const d = M.dealFor(s, 'seeds', id), p0 = d.patience;
+  let r = M.offer(s, 'seeds', id, price * 0.9 * (1 - CONFIG.market.haggle.maxCut));   // under any bottom they would take
+  assert.ok(r.ok && !r.accepted && r.ask < price, 'rejected, and they come down'); assert.equal(d.patience, p0 - 1);
+  r = M.offer(s, 'seeds', id, price * 0.2); assert.ok(!r.accepted); assert.ok(d.patience <= p0 - 3 || d.firm, 'an insult costs two rounds');
+  for (let i = 0; i < 10 && !d.firm; i++) M.offer(s, 'seeds', id, price * 0.3);
+  assert.ok(d.firm, 'out of patience'); assert.ok(!M.offer(s, 'seeds', id, price * 0.9).ok, 'no more rounds today');
+  const m0 = s.money, ask = d.ask; assert.ok(ask >= price * (1 - CONFIG.market.haggle.maxCut) - 0.01, 'never below their bottom');
+  assert.ok(M.buyAtAsk(s, 'seeds', id).ok); assert.ok(Math.abs((m0 - s.money) - ask) < 0.01, 'bought at their last ask');
+  // a fresh item: a fair offer at the asking-price edge of their bottom is taken, at exactly what you offered
+  const id2 = 'seeds:carrot', p2 = M.merchantOffers(s, 'seeds').find(o => o.id === id2).price, m1 = s.money;
+  r = M.offer(s, 'seeds', id2, Math.round(p2 * 0.98 * 100) / 100); assert.ok(r.accepted, 'a fair offer is taken'); assert.ok(Math.abs((m1 - s.money) - Math.round(p2 * 0.98 * 100) / 100) < 0.01);
+  s.minutes += 1440; assert.deepEqual(M.haggleDay(s, 'seeds').deals, {}, 'a new day, fresh bargains');
 });
 await test('too tired really means too tired: no pour, no wet bed, no water lost; actions and walking slow down', () => {
   const s = arm(S.createState(18)); s.player.x = X + 0.5; s.player.y = Y + 0.5;

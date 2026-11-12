@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 129,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 130,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -127,7 +127,10 @@ export const CONFIG = {
     // Build 129: haggling with the merchants. Their mood is rolled each day; an offer this far under the price is taken
     // with a chance that falls the deeper it cuts; a refusal sours them by `sour` and they counter halfway; below
     // `firmBelow` they will not haggle again that day.
-    haggle: { mood: [0.35, 0.95], offers: [0.1, 0.2, 0.3], depth: 1.6, ease: 0.25, sour: 0.18, firmBelow: 0.12 },
+    // Build 130: a bargain is rounds of offers. maxCut: how far under the price a merchant will go on the best of days
+    // (scaled by mood); patience: rounds they stand (base + mood × extra); insult: an offer under this share of their
+    // bottom price costs two rounds; give: how far toward your offer their ask comes each round (base + mood × extra).
+    haggle: { mood: [0.35, 0.95], maxCut: 0.35, patience: [2, 3], insult: 0.75, give: [0.25, 0.35], sour: 0.05 },
     wantChance: 0.6, buyAnyChance: 0.5, twoChance: 0.35, tipMax: 0.25, matchTip: 0.1, starTip: 0.05, seedMarkup: 1.5, hardwareMarkup: 1.25, storeSlots: 16 },   // storeSlots: the chest in the back of your tent          // seed packets rotate every this many days
   // The cart's buyer has a daily order per kind of crop: the first `full` of a species in one pickup fetch the full price,
   // the next `full` the first step, and so on; the cart sells the surplus on cheaper. A crate of one crop pays less

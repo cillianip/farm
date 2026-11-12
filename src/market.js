@@ -240,27 +240,38 @@ export function merchantOffers(state, key) {
   }
   return out;
 }
-// The merchant's day (Build 129): a mood rolled each morning, what they have offered back, whether they have gone firm
+// The merchant's day (Build 129/130): a mood rolled each morning, and a bargain per item: their ask, their patience
 export function haggleDay(state, key) {
   const m = ensureMarket(state), day = dayOf(state), H = (m.haggle = m.haggle || {});
-  if (!H[key] || H[key].day !== day) { const r = makeRng((state.seed || 1) ^ hashString(`mood:${key}:${day}`)), C = CONFIG.market.haggle; H[key] = { day, mood: Math.round(r.range(C.mood[0], C.mood[1]) * 100) / 100, firm: false, counters: {}, tries: 0 }; }
+  if (!H[key] || H[key].day !== day || !H[key].deals) { const r = makeRng((state.seed || 1) ^ hashString(`mood:${key}:${day}`)), C = CONFIG.market.haggle; H[key] = { day, mood: Math.round(r.range(C.mood[0], C.mood[1]) * 100) / 100, deals: {} }; }
   return H[key];
 }
-export const moodWord = h => h.firm ? 'firm' : h.mood >= 0.75 ? 'cheerful' : h.mood >= 0.5 ? 'fair' : h.mood >= 0.3 ? 'grumpy' : 'sour';
-// Offer under the price. Taken: you buy one at your price. Refused: they sour and name a counter, or go firm for the day.
-export function haggle(state, key, id, frac) {
-  const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
-  const o = merchantOffers(state, key).find(o => o.id === id); if (!o) return fail('Sold out');
-  const C = CONFIG.market.haggle, H = haggleDay(state, key);
-  if (H.firm) return fail('"That\'s my price today."');
-  const offer = Math.max(0.5, Math.round(o.price * (1 - frac) * 100) / 100), r = makeRng((state.seed || 1) ^ hashString(`haggle:${key}:${H.day}:${H.tries++}`));
-  const chance = Math.max(0.05, Math.min(0.95, H.mood - frac * C.depth + C.ease));
-  if (r.chance(chance)) { const b = buyFromMerchant(state, key, id, offer); if (b.ok) { delete H.counters[id]; H.mood = Math.min(1, H.mood + 0.04); } return b.ok ? { ...b, accepted: true, line: r.pick(['"Go on then. Deal."', '"You drive a hard bargain."', '"Fine, fine. For you."']) } : b; }
-  H.mood = Math.round(Math.max(0, H.mood - C.sour) * 100) / 100;
-  if (H.mood < C.firmBelow) { H.firm = true; H.counters = {}; return { ok: true, accepted: false, firm: true, line: '"No. That\'s my price today, and that\'s final."' }; }
-  const counter = Math.round(o.price * (1 - frac / 2) * 100) / 100; H.counters[id] = counter;
-  return { ok: true, accepted: false, counter, line: r.pick([`"${'$'}${counter.toFixed(2)}, and not a penny less."`, `"I could do ${'$'}${counter.toFixed(2)}."`, `"${'$'}${counter.toFixed(2)}. Take it or leave it."`]) };
+export const moodWord = h => h.mood >= 0.75 ? 'cheerful' : h.mood >= 0.5 ? 'fair' : h.mood >= 0.3 ? 'grumpy' : 'sour';
+// The bargain over one item today: their current ask, how many more rounds they'll stand, whether they have stopped moving
+export function dealFor(state, key, id) {
+  const H = haggleDay(state, key), o = merchantOffers(state, key).find(o => o.id === id); if (!o) return null;
+  return (H.deals[id] = H.deals[id] || { ask: o.price, patience: CONFIG.market.haggle.patience[0] + Math.round(H.mood * CONFIG.market.haggle.patience[1]), firm: false, price: o.price });
 }
+// the lowest they would take: deeper on a cheerful day, a little different item to item
+const bottomPrice = (state, key, id, price, mood) => { const C = CONFIG.market.haggle, r = makeRng((state.seed || 1) ^ hashString(`floor:${key}:${id}:${dayOf(state)}`)); return Math.round(price * (1 - C.maxCut * (0.3 + 0.7 * mood)) * (1 + r() * 0.05) * 100) / 100; };
+// You offer an amount. At or over their bottom price: sold, at your offer. Under it: they reject and come down part of
+// the way (never below their bottom), at the cost of their patience (double for an insulting offer); out of patience,
+// they stop moving for the day, though you can still buy at their last ask.
+export function offer(state, key, id, amount) {
+  const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
+  const C = CONFIG.market.haggle, H = haggleDay(state, key), d = dealFor(state, key, id); if (!d) return fail('Sold out');
+  amount = Math.round(amount * 100) / 100;
+  if (d.firm) return fail(`"${'$'}${d.ask.toFixed(2)}. I'm not moving again today."`);
+  if (amount >= d.ask) return buyAtAsk(state, key, id);
+  const floor = bottomPrice(state, key, id, d.price, H.mood), r = makeRng((state.seed || 1) ^ hashString(`offer:${key}:${id}:${H.day}:${d.patience}:${amount}`));
+  if (amount >= floor) { const b = buyFromMerchant(state, key, id, amount); if (b.ok) { delete H.deals[id]; H.mood = Math.min(1, H.mood + 0.03); } return b.ok ? { ...b, accepted: true, line: r.pick(['"Go on then. Deal."', '"You drive a hard bargain."', '"Fine, fine. For you."']) } : b; }
+  const insult = amount < floor * C.insult; d.patience -= insult ? 2 : 1; H.mood = Math.round(Math.max(0, H.mood - C.sour) * 100) / 100;
+  if (d.patience <= 0) { d.firm = true; return { ok: true, accepted: false, firm: true, ask: d.ask, line: insult ? `"Now you're insulting me. ${'$'}${d.ask.toFixed(2)}, final."` : `"${'$'}${d.ask.toFixed(2)}. That's as low as I go today."` }; }
+  d.ask = Math.max(floor, Math.round((d.ask - (d.ask - amount) * (C.give[0] + C.give[1] * H.mood)) * 100) / 100);
+  return { ok: true, accepted: false, ask: d.ask, line: insult ? `"Ha! No. ${'$'}${d.ask.toFixed(2)}, and that's generous."` : r.pick([`"No... ${'$'}${d.ask.toFixed(2)}."`, `"I could do ${'$'}${d.ask.toFixed(2)}."`, `"${'$'}${d.ask.toFixed(2)}. Take it or leave it."`]) };
+}
+// pay what they are asking now
+export function buyAtAsk(state, key, id) { const H = haggleDay(state, key), d = H.deals[id], b = buyFromMerchant(state, key, id, d ? d.ask : null); if (b.ok && d) delete H.deals[id]; return b.ok ? { ...b, accepted: true, line: '"Pleasure doing business."' } : b; }
 export function buyFromMerchant(state, key, id, price = null) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
   const o = merchantOffers(state, key).find(o => o.id === id); if (!o) return fail('Sold out');
@@ -271,8 +282,6 @@ export function buyFromMerchant(state, key, id, price = null) {
   if (o.species && !state.discovered.includes(o.species.id)) { state.discovered.push(o.species.id); state.stats.discoveries = (state.stats.discoveries || 0) + 1; }
   return { ok: true, msg: '', float: `−$${pay.toFixed(2)}`, paid: pay };
 }
-// take the counter they named
-export function takeCounter(state, key, id) { const H = haggleDay(state, key), c = H.counters[id]; if (c == null) return fail('No offer on the table'); const b = buyFromMerchant(state, key, id, c); if (b.ok) delete H.counters[id]; return b; }
 // Packing up: what is left on the counter comes back to your pockets as far as it fits; the rest waits on the counter.
 export function packUp(state) {
   const m = ensureMarket(state); let back = 0;

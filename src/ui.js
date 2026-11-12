@@ -773,23 +773,35 @@ export class UI {
     const s = this.state, g = this.game, st = MARKET.stalls[key];
     this.show(st.name, body => {
       body.appendChild(el('div', 'muted', key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
-      // Build 129: haggling. Today's mood, what they last said, and on each row: buy, offer less, or take their counter
-      const H = M.haggleDay(s, key), face = { cheerful: '😊', fair: '🙂', grumpy: '😒', sour: '😠', firm: '🚫' }[M.moodWord(H)];
-      body.appendChild(el('div', 'pc-sec haggle-mood', `${st.name} · ${face} ${M.moodWord(H)} today${H.firm ? ': no haggling' : ''}${this.haggleLine ? ` <span class="muted">${esc(this.haggleLine)}</span>` : ''}`));
+      // Build 129/130: haggling. Today's mood up top; on a row, Haggle opens a strip: a slider for your offer, their ask, their reply
+      const H = M.haggleDay(s, key), face = { cheerful: '😊', fair: '🙂', grumpy: '😒', sour: '😠' }[M.moodWord(H)];
+      body.appendChild(el('div', 'pc-sec haggle-mood', `${st.name} · ${face} ${M.moodWord(H)} today`));
       for (const o of M.merchantOffers(s, key)) {
         const row = el('div', 'cat-row' + (s.money >= o.price ? ' afford' : ' cant'));
         const c = document.createElement('canvas'); c.width = 40; c.height = 40; const cx2 = c.getContext('2d'); cx2.imageSmoothingEnabled = false;
         const src = o.species ? seedIcon(Math.round(o.species.genome.hue1), o.species.genome.sat1, o.species.genome.light1) : o.id === 'fuel' ? fuelIcon() : o.id === 'pipe' ? pipeSprite(10, true) : stationIcon(o.id);
         if (src) cx2.drawImage(src, 0, 0, 40, 40); row.appendChild(c);
         const grow = el('div', 'grow'); grow.appendChild(el('div', 'cat-head-line', `<b>${esc(o.name)}</b>`)); row.appendChild(grow);
-        row.appendChild(el('div', 'cat-price', formatMoney(o.price)));
-        const b = el('button', s.money >= o.price ? 'primary' : null, 'Buy'); b.disabled = s.money < o.price;
-        b.onclick = () => { const r = M.buyFromMerchant(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.haggleLine = ''; this.refresh(); };
+        const d = H.deals[o.id], ask = d ? d.ask : o.price, paid = r => { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); };
+        row.appendChild(el('div', 'cat-price', ask < o.price ? `<s class="muted">${formatMoney(o.price)}</s> ${formatMoney(ask)}` : formatMoney(o.price)));
+        const b = el('button', s.money >= ask ? 'primary' : null, 'Buy'); b.disabled = s.money < ask;
+        b.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } paid(r); this.haggleOpen = null; this.refresh(); };
         row.appendChild(b);
-        const hg = el('div', 'haggle-row');
-        if (H.counters[o.id] != null) { const tk = el('button', 'small primary', `Take ${formatMoney(H.counters[o.id])}`); tk.onclick = () => { const r = M.takeCounter(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.haggleLine = '"Pleasure doing business."'; this.refresh(); }; hg.appendChild(tk); }
-        if (!H.firm) for (const f of CONFIG.market.haggle.offers) { const hb = el('button', 'small', `−${Math.round(f * 100)}%`); hb.title = `Offer ${formatMoney(Math.round(o.price * (1 - f) * 100) / 100)}`; hb.onclick = () => { const r = M.haggle(s, key, o.id, f); if (!r.ok) { this.toast(r.msg); return; } if (r.accepted) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } this.haggleLine = r.line; this.refresh(); }; hg.appendChild(hb); }
-        row.appendChild(hg);
+        const hb = el('button', this.haggleOpen === o.id ? 'small primary' : 'small', 'Haggle'); hb.onclick = () => { this.haggleOpen = this.haggleOpen === o.id ? null : o.id; this.haggleLine = ''; this.refresh(); }; row.appendChild(hb);
+        if (this.haggleOpen === o.id) {   // the bargaining strip
+          const strip = el('div', 'haggle-strip'), lo = Math.max(0.5, Math.round(o.price * 0.4 * 100) / 100);
+          strip.appendChild(el('div', 'haggle-say', this.haggleLine ? esc(this.haggleLine) : d?.firm ? `"${formatMoney(ask)}. I'm not moving again today."` : `"${formatMoney(ask)}. What are you offering?"`));
+          if (!d?.firm) {
+            const v = Math.min(ask, Math.max(lo, (this.haggleVal ?? Math.round(ask * 0.8 * 100) / 100))), sl = el('input'); sl.type = 'range'; sl.min = lo; sl.max = ask; sl.step = 0.01; sl.value = v; sl.className = 'haggle-slider';
+            const ob = el('button', 'small primary', `Offer ${formatMoney(v)}`);
+            sl.oninput = () => { this.haggleVal = +sl.value; ob.innerHTML = `Offer ${formatMoney(+sl.value)}`; };
+            ob.onclick = () => { const r = M.offer(s, key, o.id, +sl.value); if (!r.ok) { this.toast(r.msg); return; } if (r.accepted) { paid(r); this.haggleOpen = null; this.toast(r.line); } this.haggleLine = r.accepted ? '' : r.line; this.haggleVal = null; this.refresh(); };
+            strip.appendChild(sl); strip.appendChild(ob);
+          }
+          const tb = el('button', 'small', `Buy at ${formatMoney(ask)}`); tb.disabled = s.money < ask; tb.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } paid(r); this.haggleOpen = null; this.toast(r.line); this.refresh(); }; strip.appendChild(tb);
+          const wb = el('button', 'small', 'Walk away'); wb.onclick = () => { this.haggleOpen = null; this.haggleLine = ''; this.refresh(); }; strip.appendChild(wb);
+          row.appendChild(strip);
+        }
         row.appendChild(el('div', 'cat-desc', `<span class="muted">${esc(o.effect)}${o.species ? ' · ' + esc(roles(o.species).map(r => r.replace(/:.*$/, '')).join(' · ')) : ''}</span>`));
         body.appendChild(row);
       }
