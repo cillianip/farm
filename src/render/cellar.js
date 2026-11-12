@@ -111,7 +111,7 @@ export function wallLanternSprite() {
 }
 
 // The wheel (size × size pixels) at a turn (radians), pointer at the top. segments: their colours in order; golden glints.
-export function wheelImage(segments, kinds, turn, size = 40) {
+export function wheelImage(segments, kinds, turn, size = 40, hi = -1, glow = false) {   // Build 144: hi, glow: the segment it landed on, lit up
   const [c, ctx] = makeCanvas(size, size), img = ctx.createImageData(size, size), d = img.data, R = size / 2 - 1, n = segments.length;
   const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const cols = segments.map(k => [hex(kinds[k].colour), hex(kinds[k].dark)]);
@@ -120,7 +120,10 @@ export function wheelImage(segments, kinds, turn, size = 40) {
     let col;
     if (r > R - 2) col = r > R - 1 ? [59, 35, 20] : [201, 162, 39];               // the rim: gold inside dark wood
     else if (r < 3) col = r < 2 ? [255, 226, 122] : [107, 68, 35];                 // the hub
-    else { const a = ((Math.atan2(dx, -dy) - turn) / (2 * Math.PI) % 1 + 1) % 1, f = a * n, i = Math.floor(f), edge = f - i < 0.06; col = edge ? [59, 35, 20] : cols[i][r > R - 6 ? 1 : 0]; }
+    else { const a = ((Math.atan2(dx, -dy) - turn) / (2 * Math.PI) % 1 + 1) % 1, f = a * n, i = Math.floor(f), edge = f - i < 0.06 || f - i > 0.94;
+      if (i === hi && glow) col = edge ? [255, 243, 207] : cols[i][0].map(v => Math.min(255, Math.round(v + (255 - v) * 0.55)));   // lit: paler, edged in white
+      else if (hi >= 0 && glow) col = edge ? [40, 24, 14] : cols[i][r > R - 6 ? 1 : 0].map(v => Math.round(v * 0.55));   // the rest dimmed
+      else col = edge && f - i < 0.06 ? [59, 35, 20] : cols[i][r > R - 6 ? 1 : 0]; }
     const o = (y * size + x) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
