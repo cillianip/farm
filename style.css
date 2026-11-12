@@ -328,3 +328,10 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .race-track { height: 62px; } .race-odds { height: 62px; } .race-runner { bottom: 2px; width: 44px; height: 48px; }
 .race-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(95,161,74,0.05), rgba(95,161,74,0.45)); border-right: 2px solid rgba(143,211,106,0.8); }
 .race-name { z-index: 2; }
+.cz-jackpot { text-align: center; font-size: 12px; color: #3b2314; background: linear-gradient(90deg, #ffe27a, #fff3cf, #ffe27a); border: 3px solid #1c1612; padding: 6px; box-shadow: 0 0 18px #ffe27a; } .cz-jackpot b { display: block; font-size: 28px; }
+.cz-jackpot.rolling { animation: czhit 0.14s steps(2) infinite; }
+.wheel-spot.jackpot strong { font-size: 9px; color: #6b2416; }
+.race-fc { margin-top: 6px; padding: 8px; background: rgba(0,0,0,0.25); border: 2px dashed #c9a227; display: flex; flex-direction: column; gap: 5px; font-size: 9px; }
+.race-fc-head { color: #ffe27a; } .race-fc-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; } .race-fc-row span { width: 28px; }
+.cz-go.small-go { font-size: 10px; padding: 6px 12px; align-self: flex-start; }
+.race-fc-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .race-fc-bet { font-size: 8px; padding: 3px 6px; background: #1c1612; color: #e0cda2; border: 1px solid #c9a227; display: flex; gap: 6px; align-items: center; } .race-fc-bet.hit { background: #f6c453; color: #3b2314; box-shadow: 0 0 10px #ffe27a; }

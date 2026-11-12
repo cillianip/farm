@@ -685,6 +685,20 @@ await test('the seed race: four runners and the bookie\'s odds stay posted until
   s.humidity = 50; let st = 0, won = 0, favWins = 0, n = 3000; for (let k = 0; k < n; k++) { const r = CZ.racePost(s), fav = r.odds.indexOf(Math.min(...r.odds)); const x = CZ.raceStart(s, { 0: 1, 1: 1, 2: 1, 3: 1 }); st += 4; won += x.won; if (x.winner === fav) favWins++; }
   assert.ok(won / st > 0.75 && won / st < 0.97, 'the bookie\'s margin: ' + (won / st).toFixed(3)); assert.ok(favWins / n > 0.3 && favWins / n < 0.85, 'favourites win often, not always: ' + (favWins / n).toFixed(2));
 });
+await test('bigger swings (Build 145): the golden carrot triples the basket; the wheel\'s golden segment pays a jackpot multiplier; forecasts pay when the first two finish in order; tables take $250', async () => {
+  const CZ = await import('../src/casino.js'), { makeRng: mr, hashString: hs } = await import('../src/rng.js'); const s = S.createState(57); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
+  assert.equal(CONFIG.casino.wheel.max, 250); assert.ok(CZ.spinWheel(s, { root: 250 }).ok);
+  // the basket: rig a deck with the golden carrot after two crops
+  CZ.basketStart(s, 10); const g = CZ.basketGame(s); g.deck = ['carrot', 'potato', 'golden', ...g.deck.filter(k => !['golden'].includes(k))];
+  CZ.basketDraw(s); CZ.basketDraw(s); const w0 = g.worth; CZ.basketDraw(s); assert.equal(g.worth, Math.round(w0 * 3 * 100) / 100, 'tripled');
+  // the wheel: find the next spin that lands golden, bet on it, see a jackpot multiplier pay
+  const c = CZ.ensureCellar(s); let k = c.games; while (CZ.WHEEL[mr((s.seed || 1) ^ hs(`wheel:${k}`)).int(0, CZ.WHEEL.length - 1)] !== 'golden') k++; c.games = k;
+  const r = CZ.spinWheel(s, { golden: 2 }); assert.equal(r.kind, 'golden'); assert.ok(CONFIG.casino.wheel.jackpot.includes(r.jackpot)); assert.equal(r.won, 2 * r.jackpot);
+  const P = CONFIG.casino.wheel.jackpotP, ev = CONFIG.casino.wheel.jackpot.reduce((a, x, i) => a + x * P[i], 0) / CZ.WHEEL.length; assert.ok(Math.abs(P.reduce((a, b) => a + b, 0) - 1) < 1e-9 && ev > 0.9 && ev < 0.96, 'the jackpot keeps the wheel\'s edge: ' + ev.toFixed(3));
+  // the race: a forecast on every order pays exactly the one that came in
+  const race = CZ.racePost(s), fb = Object.fromEntries(Object.keys(race.forecast).map(k2 => [k2, 1])), x = CZ.raceStart(s, {}, fb);
+  assert.ok(x.ok && x.second !== x.winner); assert.equal(x.won, race.forecast[`${x.winner}>${x.second}`]); assert.ok(Object.values(race.forecast).every(o => o <= CONFIG.casino.race.maxForecast));
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

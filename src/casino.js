@@ -84,15 +84,17 @@ export const WHEEL_KINDS = {
 };
 // the order round the wheel: spread so no kind bunches up
 export const WHEEL = (() => { const order = ['root', 'gourd', 'grain', 'root', 'fruit', 'gourd', 'root', 'grain', 'flower', 'root', 'gourd', 'fruit', 'root', 'grain', 'golden', 'gourd', 'root', 'fruit', 'grain', 'root', 'gourd', 'flower', 'grain', 'fruit']; return order; })();
-export const wheelPays = kind => Math.floor(WHEEL.length / WHEEL_KINDS[kind].n * (1 - CONFIG.casino.wheel.edge) * 100) / 100;   // × the stake, stake included
+export const wheelPays = kind => Math.floor(WHEEL.length / WHEEL_KINDS[kind].n * (1 - CONFIG.casino.wheel.edge) * 100) / 100;   // × the stake, stake included (golden: on average; it spins a jackpot)
 // bets: { kind: amount }. Lands on a segment; pays every winning bet.
 export function spinWheel(state, bets) {
   const C = CONFIG.casino.wheel, clean = Object.fromEntries(Object.entries(bets || {}).filter(([k, v]) => WHEEL_KINDS[k] && v > 0).map(([k, v]) => [k, r2(v)]));
   const total = r2(Object.values(clean).reduce((a, b) => a + b, 0)), bad = checkStakes(state, total, C); if (bad) return bad;
   stake(state, total);
-  const r = rngFor(state, 'wheel'), seg = r.int(0, WHEEL.length - 1), kind = WHEEL[seg], win = clean[kind] ? r2(clean[kind] * wheelPays(kind)) : 0;
+  const r = rngFor(state, 'wheel'), seg = r.int(0, WHEEL.length - 1), kind = WHEEL[seg];
+  let jackpot = null; if (kind === 'golden') { let x = r(), k = 0; while (k < C.jackpotP.length - 1 && x >= C.jackpotP[k]) { x -= C.jackpotP[k]; k++; } jackpot = C.jackpot[k]; }   // Build 145: golden spins the jackpot
+  const win = clean[kind] ? r2(clean[kind] * (jackpot ?? wheelPays(kind))) : 0;
   payout(state, win);
-  return { ok: true, msg: '', seg, kind, staked: total, won: win, net: r2(win - total) };
+  return { ok: true, msg: '', seg, kind, jackpot, staked: total, won: win, net: r2(win - total) };
 }
 
 // ---------- the basket (Build 139) ----------
@@ -101,8 +103,8 @@ export function spinWheel(state, bets) {
 // basket and you lose the stake. Cash out whenever you like: the basket's worth, less the house's cut. The odds of
 // the next card spoiling it are always on the table: the skill is knowing when to stop.
 export const BASKET_CARDS = {
-  carrot: { name: 'Carrot', v: 0.1, n: 5 }, turnip: { name: 'Turnip', v: 0.1, n: 4 }, potato: { name: 'Potato', v: 0.15, n: 3 },
-  tomato: { name: 'Tomato', v: 0.2, n: 3 }, pumpkin: { name: 'Pumpkin', v: 0.35, n: 2 }, golden: { name: 'Golden carrot', v: 1, n: 1 },
+  carrot: { name: 'Carrot', v: 0.09, n: 5 }, turnip: { name: 'Turnip', v: 0.09, n: 4 }, potato: { name: 'Potato', v: 0.14, n: 3 },
+  tomato: { name: 'Tomato', v: 0.18, n: 3 }, pumpkin: { name: 'Pumpkin', v: 0.32, n: 2 }, golden: { name: 'Golden carrot', mult: 3, n: 1 },   // Build 145: the golden carrot triples the basket
   slug: { name: 'Slug', pest: true, n: 2 }, aphid: { name: 'Aphids', pest: true, n: 2 }, crow: { name: 'Crow', pest: true, n: 2 },
 };
 export const basketGame = state => ensureCellar(state).basket || null;
@@ -125,7 +127,7 @@ export function basketDraw(state) {
   const g = basketGame(state); if (!g || g.over) return fail('Start a basket first');
   const k = g.deck.shift(), c = BASKET_CARDS[k]; g.drawn.push(k);
   if (c.pest) { if (g.seen[k]) { g.over = true; g.spoiled = k; return { ok: true, msg: '', card: k, spoiled: true }; } g.seen[k] = true; }
-  else g.worth = r2(g.worth + c.v);
+  else g.worth = r2(c.mult ? g.worth * c.mult : g.worth + c.v);   // Build 145: the golden card doubles the basket
   if (!g.deck.length) return { ...basketCash(state), card: k, last: true };   // the deck is out: it cashes itself
   return { ok: true, msg: '', card: k };
 }
@@ -153,30 +155,36 @@ function runRace(paces, r) {
   for (let t = 0; t < 400; t++) {
     paces.forEach((p, i) => { at[i] += p * form[i] * (0.5 + r()) * (r() < 0.04 ? 1.8 : 1); });
     track.push(at.map(v => Math.round(Math.min(TRACK, v) / TRACK * 1000) / 1000));
-    const best = Math.max(...at); if (best >= TRACK) return { winner: at.indexOf(best), track };
+    const best = Math.max(...at); if (best >= TRACK) return finish(at, track);
   }
-  return { winner: at.indexOf(Math.max(...at)), track };
+  return finish(at, track);
 }
+const finish = (at, track) => { const order = at.map((v, i) => i).sort((a, b) => at[b] - at[a]); return { winner: order[0], second: order[1], order, track }; };
 // the next race on the board: four runners and the bookie's odds
 export function racePost(state) {
-  const c = ensureCellar(state); if (c.race && !c.race.over) return c.race;
+  const c = ensureCellar(state); if (c.race && !c.race.over && c.race.forecast) return c.race;   // (a race posted before Build 145 has no forecasts: post afresh)
   const r = rngFor(state, 'racepost'), keys = Object.keys(WILD_BASES), pick = [];
   while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); }
-  const naive = pick.map(k => racePace(k, 50, false)), wins = [0, 0, 0, 0], sim = makeRng(hashString('book' + pick.join()));
-  for (let i = 0; i < 800; i++) wins[runRace(naive, sim).winner]++;
-  const M = CONFIG.casino.race, odds = wins.map(w => Math.min(M.maxOdds, Math.max(1.1, Math.floor((800 / Math.max(1, w)) * (1 - M.margin) * 10) / 10)));
-  c.race = { runners: pick.map(k => ({ key: k, name: WILD_NAMES[k], growHours: WILD_BASES[k].growHours, thirst: WILD_BASES[k].thirst ?? 0.5 })), odds, over: false };
+  const naive = pick.map(k => racePace(k, 50, false)), wins = [0, 0, 0, 0], pairs = {}, sim = makeRng(hashString('book' + pick.join())), N = 2000;
+  for (let i = 0; i < N; i++) { const res = runRace(naive, sim); wins[res.winner]++; const pk = `${res.winner}>${res.second}`; pairs[pk] = (pairs[pk] || 0) + 1; }
+  const M = CONFIG.casino.race, price = (n, cap) => Math.min(cap, Math.max(1.1, Math.floor((N / Math.max(1, n)) * (1 - M.margin) * 10) / 10));
+  const odds = wins.map(w => price(w, M.maxOdds)), forecast = {};
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (a !== b) forecast[`${a}>${b}`] = price(pairs[`${a}>${b}`] || 0.5, M.maxForecast);   // Build 145: first and second, in order
+  c.race = { runners: pick.map(k => ({ key: k, name: WILD_NAMES[k], growHours: WILD_BASES[k].growHours, thirst: WILD_BASES[k].thirst ?? 0.5 })), odds, forecast, over: false };
   return c.race;
 }
 // bets: { runnerIndex: amount }. The race runs at once (the panel plays it back); winning bets pay stake × odds.
-export function raceStart(state, bets) {
+// bets: { runnerIndex: amount } to win; fbets: { 'a>b': amount } forecasts (a first, b second)
+export function raceStart(state, bets, fbets = {}) {
   const C = CONFIG.casino.race, race = racePost(state), clean = Object.fromEntries(Object.entries(bets || {}).filter(([i, v]) => race.runners[+i] && v > 0).map(([i, v]) => [+i, r2(v)]));
-  const total = r2(Object.values(clean).reduce((a, b) => a + b, 0)), bad = checkStakes(state, total, C); if (bad) return bad;
+  if (!race.forecast) return fail('A new race is being posted');   // a race posted before Build 145
+  const fc = Object.fromEntries(Object.entries(fbets || {}).filter(([k, v]) => race.forecast[k] && v > 0).map(([k, v]) => [k, r2(v)]));
+  const total = r2([...Object.values(clean), ...Object.values(fc)].reduce((a, b) => a + b, 0)), bad = checkStakes(state, total, C); if (bad) return bad;
   stake(state, total);
-  const hum = state.humidity ?? 45, res = runRace(race.runners.map(q => racePace(q.key, hum)), rngFor(state, 'race'));
-  const won = clean[res.winner] ? r2(clean[res.winner] * race.odds[res.winner]) : 0; payout(state, won);
-  Object.assign(race, { over: true, bets: clean, winner: res.winner, track: res.track, won, staked: total, humidity: hum });
-  return { ok: true, msg: '', winner: res.winner, track: res.track, won, staked: total, net: r2(won - total) };
+  const hum = state.humidity ?? 45, res = runRace(race.runners.map(q => racePace(q.key, hum)), rngFor(state, 'race')), pk = `${res.winner}>${res.second}`;
+  const won = r2((clean[res.winner] ? clean[res.winner] * race.odds[res.winner] : 0) + (fc[pk] ? fc[pk] * race.forecast[pk] : 0)); payout(state, won);
+  Object.assign(race, { over: true, bets: clean, fbets: fc, winner: res.winner, second: res.second, track: res.track, won, staked: total, humidity: hum });
+  return { ok: true, msg: '', winner: res.winner, second: res.second, track: res.track, won, staked: total, net: r2(won - total) };
 }
 
 // Build 143: where a regular is at a moment: walking their route at an easy pace, stopping at each spot for a few seconds

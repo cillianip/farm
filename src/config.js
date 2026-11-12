@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 144,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 145,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -124,8 +124,11 @@ export const CONFIG = {
   // of what matches, or of anything half the time when nothing matches, at full price plus a tip of up to tipMax, more for a
   // match and for stars. The seed merchant marks packets up, the hardware stall marks packs up; both sell on the spot.
   // The Root Cellar (Build 138): the casino under the market. Table limits a go; the wheel's edge is the house's cut.
-  casino: { wheel: { min: 1, max: 100, edge: 0.06 }, basket: { min: 1, max: 100, edge: 0.05 },
-    race: { min: 1, max: 100, margin: 0.12, maxOdds: 30, air: 0.3, squash: 0.25, form: 0.22 } },   // the seed race: the bookie's cut, the longest odds, how much the air sways a thirsty crop
+  // Build 145: bigger swings: tables to $250; the wheel's golden segment spins a jackpot (× from `jackpot`, chances
+  // `jackpotP`, about the same average as before); the race's long shots go to 80×, and forecasts (first and second in
+  // order) pay up to 400×.
+  casino: { wheel: { min: 1, max: 250, edge: 0.06, jackpot: [8, 12, 20, 40, 100, 220], jackpotP: [0.44, 0.25, 0.15, 0.09, 0.05, 0.02] }, basket: { min: 1, max: 250, edge: 0.05 },
+    race: { min: 1, max: 250, margin: 0.12, maxOdds: 80, maxForecast: 400, air: 0.3, squash: 0.25, form: 0.22 } },   // the seed race: the bookie's cut, the longest odds, how much the air sways a thirsty crop
   market: { travelMinutes: 60, open: 8, close: 18, arrivalMinutes: [7, 13], pauseMinutes: 4, laneSpeed: 0.45, counterSlots: 6,
     // Build 129: haggling with the merchants. Their mood is rolled each day; an offer this far under the price is taken
     // with a chance that falls the deeper it cuts; a refusal sours them by `sour` and they counter halfway; below
