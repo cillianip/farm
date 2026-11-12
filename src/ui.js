@@ -819,6 +819,15 @@ export class UI {
       setTimeout(() => inp.focus(), 0);
     }
   }
+  // Build 118: the arrival's caption box and its Skip button
+  caption(text) {
+    let c = document.getElementById('caption');
+    if (!c) { c = el('div'); c.id = 'caption'; document.getElementById('game').appendChild(c); }
+    if (!text) { c.classList.remove('on'); return; }
+    c.textContent = text; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  }
+  showSkip(fn) { let b = document.getElementById('skip'); if (!b) { b = el('button', null, 'Skip ▸'); b.id = 'skip'; document.getElementById('game').appendChild(b); } b.onclick = () => fn(); b.classList.remove('hidden'); }
+  hideSkip() { const b = document.getElementById('skip'); if (b) b.classList.add('hidden'); }
   hideTitle() { const root = document.getElementById('title'); if (root) root.classList.add('hidden'); }
   openSettings() {
     const g = this.game;

@@ -190,3 +190,10 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: #f6c453; }
 .t-q { font-size: 11px; color: #3b2314; text-align: center; }
 .t-name { width: auto; font-size: 12px; padding: 8px; text-transform: none; }
 button.danger { background: #d9453d; color: #fff1e0; }
+
+/* Build 118: the arrival's captions and skip */
+#caption { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); z-index: 9; max-width: 70%; background: #f5e6c3; border: 4px solid #3b2314; box-shadow: 0 0 0 4px #8c5a2b, 0 0 0 8px #3b2314; padding: 14px 20px; font-family: "Press Start 2P", monospace; font-size: 11px; line-height: 1.8; color: #3b2314; text-align: center; opacity: 0; pointer-events: none; }
+#caption.on { animation: capIn 0.5s ease forwards; }
+@keyframes capIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+#skip { position: absolute; right: 18px; bottom: 18px; z-index: 9; }
+#skip.hidden { display: none; }
