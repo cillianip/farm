@@ -777,8 +777,8 @@ export class UI {
           const lab = el('div', 'price-tag' + (tag > w + 0.001 ? ' dear' : tag < w - 0.001 ? ' cheap' : ''), formatMoney(tag));
           // Build 133: live odds for a shopper who comes for it at this price: pay outright, bargain, walk on
           const odds = el('div', 'price-odds'), showOdds = p => { const o = M.priceOdds(s, it, p), [a, b] = M.appetiteOf(s, it), pc = v => Math.round(v * 100);
-            odds.innerHTML = `<div class="odds-bar"><i class="pay" style="width:${pc(o.pay)}%"></i><i class="barg" style="width:${pc(o.bargain)}%"></i><i class="walk" style="width:${pc(o.walk)}%"></i></div>`
-              + `<span>${o.tip ? 'everyone buys and tips' : `${pc(o.pay)}% pay · ${pc(o.bargain)}% bargain · ${pc(o.walk)}% walk`}</span><span class="muted">keenest ×${b.toFixed(2)}</span>`; };
+            odds.innerHTML = `<div class="odds-bar${p < M.worth(s, it) - 0.001 ? ' value' : ''}"><i class="pay" style="width:${pc(o.pay)}%"></i><i class="barg" style="width:${pc(o.bargain)}%"></i><i class="walk" style="width:${pc(o.walk)}%"></i></div>`
+              + `<span>${o.tip ? (p < M.worth(s, it) - 0.001 ? 'everyone buys · word spreads faster' : 'everyone buys and tips') : `${pc(o.pay)}% pay · ${pc(o.bargain)}% bargain · ${pc(o.walk)}% walk`}</span><span class="muted">keenest ×${b.toFixed(2)}</span>`; };
           showOdds(tag);
           sl.oninput = () => { const v = +sl.value; M.setPrice(s, it, v); lab.innerHTML = formatMoney(M.priceOf(s, it)); lab.className = 'price-tag' + (v > w + 0.001 ? ' dear' : v < w - 0.001 ? ' cheap' : ''); showOdds(M.priceOf(s, it)); };
           const rs = el('button', 'small', 'Worth'); rs.title = 'Back to what it is worth'; rs.onclick = () => { M.setPrice(s, it, null); this.refresh(); };
@@ -797,11 +797,13 @@ export class UI {
       const guide = document.createElement('details'); guide.className = 'sell-guide'; guide.open = this.sellGuideOpen ?? !m.guideSeen; guide.ontoggle = () => { this.sellGuideOpen = guide.open; if (!guide.open) m.guideSeen = true; };   // open until you fold it
       guide.innerHTML = `<summary>How selling works</summary><dl>
         <dt>Worth</dt><dd>What the truck pays for a crop, with no daily limit here. Seeds: the seed price, more for rarer bred kinds. Compost: what the compost sellers ask.</dd>
+        <dt>Under worth</dt><dd>Everyone buys and tips, and good value gets about: reputation grows faster the more you take off.</dd>
         <dt>At worth</dt><dd>Everyone who wants it buys, and tips a little.</dd>
         <dt>Above worth</dt><dd>Only keen shoppers pay. The rarer it is, the keener they get: common up to ×1.25, rare ×1.7, epic ×2.2, legendary ×3. Fans of its kind pay a bit more.</dd>
         <dt>Bargaining</dt><dd>Close to their limit, they stop and offer, never under worth. Counter at or under their hidden limit and it sells at your price. Over it, they come up a little each round until their patience runs out. Greedy counters use it up twice as fast.</dd>
         <dt>Crowd</dt><dd>Reputation brings more shoppers and bigger orders. It grows with every sale (faster with rarer things) and fair deals, and drops when people walk off at a too-dear price. A varied counter with rare things on it draws more too.</dd>
         <dt>Amounts</dt><dd>Usually 1–3, sometimes a big order (more packets or bags too), which expects a little off each. The biggest orders grow with your reputation: up to ${M.bigMax(s)} now, ${Math.round(CONFIG.market.sell.many[1] * (1 + CONFIG.market.sell.bigRep))} when famous.</dd>
+        <dt>Trading</dt><dd>Every stall sells: crops, dried goods, seeds, compost, used parts. Bargain a cheerful keeper down below worth (watch their patience), then sell at your stall over it. A price you agree holds all day; stock is limited.</dd>
         <dt>Strategy</dt><dd>Lots of common crops: price at worth (or send them on the truck). A few rare ones: price high, wait for a keen buyer, bargain the rest. Watch the bar under each price.</dd></dl>`;
       body.appendChild(guide);
       const home = el('button', 'primary', 'Pack up and walk home'); home.style.marginTop = '10px';
@@ -811,26 +813,27 @@ export class UI {
   }
   // Another stall: rows with a price and a Buy button; what you buy goes straight into a pocket.
   openMerchant(key) {
-    const s = this.state, g = this.game, st = MARKET.stalls[key];
+    const s = this.state, g = this.game, st = MARKET.stalls[key] || (key.startsWith('deco') ? M.stallsToday(s)[+key.slice(4)] : null); if (!st) return;
     this.show(st.name, body => {
-      body.appendChild(el('div', 'muted', key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
+      body.appendChild(el('div', 'muted', key.startsWith('deco') ? `${esc(st.sub.replace(' Click to buy.', ''))} A few of each today; a price you agree holds all day.` : key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
       // Build 129/130: haggling. Today's mood up top; on a row, Haggle opens a strip: a slider for your offer, their ask, their reply
       const H = M.haggleDay(s, key), face = { cheerful: '😊', fair: '🙂', grumpy: '😒', sour: '😠' }[M.moodWord(H)];
       body.appendChild(el('div', 'pc-sec haggle-mood', `${st.name} · ${face} ${M.moodWord(H)} today`));
       for (const o of M.merchantOffers(s, key)) {
         const row = el('div', 'cat-row' + (s.money >= o.price ? ' afford' : ' cant'));
-        const c = document.createElement('canvas'); c.width = 40; c.height = 40; const cx2 = c.getContext('2d'); cx2.imageSmoothingEnabled = false;
-        const src = o.species ? seedIcon(Math.round(o.species.genome.hue1), o.species.genome.sat1, o.species.genome.light1) : o.id === 'fuel' ? fuelIcon() : o.id === 'pipe' ? pipeSprite(10, true) : stationIcon(o.id);
-        if (src) cx2.drawImage(src, 0, 0, 40, 40); row.appendChild(c);
-        const grow = el('div', 'grow'); grow.appendChild(el('div', 'cat-head-line', `<b>${esc(o.name)}</b>`)); row.appendChild(grow);
+        const left = M.stockLeft(s, key, o), out = left === 0;
+        row.appendChild(itemIcon(o.item, s.species, 40));   // Build 135: whatever it is, its own icon
+        const grow = el('div', 'grow'); grow.appendChild(el('div', 'cat-head-line', `<b>${esc(o.name)}</b>${left != null ? ` <span class="muted">· ${out ? 'sold out' : left + ' left'}</span>` : ''}`)); row.appendChild(grow);
         const d = H.deals[o.id], ask = d ? d.ask : o.price, paid = r => { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); };
         row.appendChild(el('div', 'cat-price', ask < o.price ? `<s class="muted">${formatMoney(o.price)}</s> ${formatMoney(ask)}` : formatMoney(o.price)));
-        const b = el('button', s.money >= ask ? 'primary' : null, 'Buy'); b.disabled = s.money < ask;
+        const b = el('button', s.money >= ask && !out ? 'primary' : null, 'Buy'); b.disabled = s.money < ask || out;
         b.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } paid(r); this.haggleOpen = null; this.refresh(); };
         row.appendChild(b);
-        const hb = el('button', this.haggleOpen === o.id ? 'small primary' : 'small', 'Haggle'); hb.onclick = () => { this.haggleOpen = this.haggleOpen === o.id ? null : o.id; this.haggleLine = ''; this.refresh(); }; row.appendChild(hb);
+        const hb = el('button', this.haggleOpen === o.id ? 'small primary' : 'small', d?.agreed ? 'Agreed' : 'Haggle'); hb.disabled = out; hb.onclick = () => { this.haggleOpen = this.haggleOpen === o.id ? null : o.id; this.haggleLine = ''; this.refresh(); }; row.appendChild(hb);
         if (this.haggleOpen === o.id) {   // the bargaining strip
           const strip = el('div', 'haggle-strip'), lo = Math.max(0.5, Math.round(o.price * 0.4 * 100) / 100);
+          const dd = M.dealFor(s, key, o.id), pmax = CONFIG.market.haggle.patience[0] + CONFIG.market.haggle.patience[1];   // Build 135: their patience, in pips
+          strip.appendChild(el('div', 'haggle-pat', `Patience <span class="rep-pips">${Array.from({ length: pmax }, (_, i) => `<i class="${i < Math.max(0, dd.patience) ? 'on' : ''}"></i>`).join('')}</span>${dd.agreed ? ' · agreed: this price holds today' : ''}`));
           strip.appendChild(el('div', 'haggle-say', this.haggleLine ? esc(this.haggleLine) : d?.firm ? `"${formatMoney(ask)}. I'm not moving again today."` : `"${formatMoney(ask)}. What are you offering?"`));
           if (!d?.firm) {
             const v = Math.min(ask, Math.max(lo, (this.haggleVal ?? Math.round(ask * 0.8 * 100) / 100))), sl = el('input'); sl.type = 'range'; sl.min = lo; sl.max = ask; sl.step = 0.01; sl.value = v; sl.className = 'haggle-slider';
@@ -860,6 +863,7 @@ export class UI {
     const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key), g = this.game, done = r => { if (!r.ok) { this.toast(r.msg); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } this.refresh(); };
     card.innerHTML = '';
     card.appendChild(el('div', 'haggle-say', esc(h.line)));
+    card.appendChild(el('div', 'haggle-pat', `Patience <span class="rep-pips">${Array.from({ length: CONFIG.market.sell.patience[1] }, (_, i) => `<i class="${i < h.patience ? 'on' : ''}"></i>`).join('')}</span> <span class="muted">· a greedy counter costs two</span>`));
     const tot = v => h.qty > 1 ? ` (${formatMoney(Math.round(v * h.qty * 100) / 100)} for ${h.qty})` : '';
     card.appendChild(el('div', 'muted', `${it ? esc(itemName(it, s.species)) : 'Your stock'} ×${h.qty} · your price ${formatMoney(h.tag)} each${tot(h.tag)} · they offer <b>${formatMoney(h.offer)}</b>${h.qty > 1 ? ' each' : ''}${tot(h.offer)}`));
     const row = el('div', 'haggle-row');

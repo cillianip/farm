@@ -3,9 +3,9 @@
 // on the spot. Pure rules; sim.js ticks it and game.js draws it. Nothing here touches the farm's tiles.
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
-import { addItem, removeFromSlot, hasRoom, makeInventory, itemKey, isFood } from './items.js';
+import { addItem, removeFromSlot, hasRoom, makeInventory, itemKey, isFood, itemName } from './items.js';
 import { salePrice, formatMoney } from './economy.js';
-import { fertGrade } from './fertiliser.js';
+import { fertGrade, STAT_LABEL, GRADE_NUMERAL } from './fertiliser.js';
 import { WILD_BASES, WILD_NAMES, STARTER_KEYS } from './genetics.js';
 import { seedSpecies } from './catalog.js';
 
@@ -27,10 +27,10 @@ export const MARKET = {
   w: 22, h: 14,
   stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 4, w: 3, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },   // Build 127: yours is an open stall, its counter on row 4
   deco: [   // other people's stalls: scenery. Each pitch has its regulars; see stallsToday for who is there on a given day
-    { x: 2, y: 7, home: 'bakery', vendor: 6 },
-    { x: 18, y: 7, home: 'flowers', vendor: 7 },
-    { x: 4, y: 10, home: 'dairy', vendor: 8, back: true },
-    { x: 16, y: 10, home: 'honey', vendor: 9, back: true },
+    { x: 2, y: 7, home: 'greengrocer', vendor: 6 },   // Build 135: real goods on every stall
+    { x: 18, y: 7, home: 'fruit', vendor: 7 },
+    { x: 4, y: 10, home: 'dried', vendor: 8, back: true },
+    { x: 16, y: 10, home: 'secondhand', vendor: 9, back: true },
     { x: 2, y: 4, home: 'compost', vendor: 10, fixed: true, spot: { at: [3, 6.5], via: [6.9, 6.6], ring: 0 } },   // Build 132: the compost sellers, beside the seed merchant; always here: their prices are the going rate
   ],
   fountain: { x: 9, y: 6, w: 4, h: 3 },                      // Build 127: four tiles wide, two bowls
@@ -52,17 +52,15 @@ const BLOCKED = [
   { x: 9, y: 4, w: 3, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter and the chest beside it: nothing else of the stall is in the way
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
 ];
-// Build 121: what the other stalls can be (sprite variant, name, a line about it). Goods are only drawn: none of it is
-// for sale, and none of it pretends to be a crop the game does not have.
+// Build 121/135: what the other stalls can be (sprite variant, name, a line, what they sell). Everything on them is a
+// real thing in the game, to buy to use, or to sell on at your stall: anything but bred crops.
 export const STALL_THEMES = {
-  bakery: { variant: 3, name: 'Bakery', sub: 'A baker from the next village: loaves and buns, gone by noon.' },
-  flowers: { variant: 4, name: 'Flower stall', sub: 'Buckets of cut flowers. Lavender sells well here.' },
-  dairy: { variant: 5, name: 'Dairy', sub: 'Cheese wheels and butter from the hill farms.' },
-  honey: { variant: 6, name: 'Honey', sub: 'Jars of honey. The bees work the flower farms nearby.' },
-  pottery: { variant: 7, name: 'Potter', sub: 'Pots and jugs, still warm from the kiln, or so the potter says.' },
-  wool: { variant: 8, name: 'Wool', sub: 'Skeins of spun wool from a sheep farm over the hill.' },
-  jam: { variant: 9, name: 'Jam and preserves', sub: 'Jars of jam and pickles. Somebody here cooks.' },
-  compost: { variant: 10, name: 'Compost sellers', sub: 'Sacks of compost from the allotments.', fixed: true },
+  greengrocer: { variant: 3, name: 'Greengrocer', sub: 'Fresh crops from the farms round about.', goods: 'crops' },
+  fruit: { variant: 4, name: 'Fruit and flowers', sub: 'Tomatoes, strawberries, peas and lavender.', goods: 'fruit' },
+  dried: { variant: 5, name: 'Dried goods', sub: 'Crops dried on the farms round about.', goods: 'dried' },
+  secondhand: { variant: 7, name: 'Second-hand', sub: 'Used covers, fuel and parts: cheaper than new.', goods: 'used' },
+  valley: { variant: 8, name: 'Valley farm stand', sub: 'A grower from over the hills, with crops you may not have seen.', goods: 'valley' },
+  compost: { variant: 10, name: 'Compost sellers', sub: 'Sacks of compost from the allotments.', fixed: true, goods: 'compost' },
 };
 // Who has each pitch today: mostly its regulars, but about one day in four someone else turns up with another stall.
 // Decided by the farm and the day, so walking out and back does not change it.
@@ -73,8 +71,8 @@ export function stallsToday(state) {
     const r = rolls[i], visitor = visiting[i];
     const theme = visitor ? r.pick(themes.filter(t => !inSquare.has(t))) : d.home, T = STALL_THEMES[theme];   // a visitor brings something not already in the square
     inSquare.add(theme);
-    const sub = theme === 'compost' ? `${T.sub} Today: ${compostRates(state).map((p, k) => ['I', 'II', 'III'][k] + ' ' + formatMoney(p)).join(' · ')} a bag.` : visitor ? `${T.sub} Not the usual stall on this pitch.` : T.sub;
-    return { ...d, theme, variant: T.variant, vendor: visitor ? 6 + ((d.vendor - 6 + 1 + r.int(0, 4)) % 6) : d.vendor, name: T.name, sub, visitor };
+    const sub = (theme === 'compost' ? `${T.sub} Today: ${compostRates(state).map((p, k) => ['I', 'II', 'III'][k] + ' ' + formatMoney(p)).join(' · ')} a bag.` : visitor ? `${T.sub} Not the usual stall on this pitch.` : T.sub) + ' Click to buy.';
+    return { ...d, theme, goods: T.goods, variant: T.variant, vendor: visitor ? 6 + ((d.vendor - 6 + 1 + r.int(0, 4)) % 6) : d.vendor, name: T.name, sub, visitor };
   });
 }
 export const FAMILIES = ['root', 'gourd', 'vine', 'grain', 'bush', 'flower'];
@@ -282,6 +280,7 @@ function buy(state, n) {
   const it = pick.it, qty = unitsFor(it, n), tag = priceOf(state, it), w = worth(state, it), top = topPrice(state, it, n, match, r);
   if (tag <= w + 0.001) {   // at its worth or under: bought, and a tip for a fair price, more for what they came for and for stars
     const tipRate = r.range(0, C.tipMax) + (match ? C.matchTip : 0) + (it.q || 0) * C.starTip;
+    if (w > 0 && tag < w) bumpRep(state, S.rep.value * (1 - tag / w));   // Build 135: good value gets about
     sell(state, n, pick.i, qty, tag, r2(tag * qty * tipRate), match); return;
   }
   if (tag <= top) { sell(state, n, pick.i, qty, tag, 0, match); return; }   // dear, but worth it to them
@@ -334,7 +333,8 @@ export function merchantOffers(state, key) {
     const r = makeRng(state.seed ^ hashString('merchant' + dayOf(state)));
     const picks = []; while (picks.length < 3 && picks.length < keys.length) { const k = r.pick(keys); if (!picks.includes(k)) picks.push(k); }
     for (const k of picks) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} seeds ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * C.seedMarkup * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: `From elsewhere, today only` }); }
-  } else if (key === 'hardware') {
+  } else if (key.startsWith('deco')) return vendorOffers(state, +key.slice(4));
+  else if (key === 'hardware') {
     const P = CONFIG.power, mk = p => Math.round(p * C.hardwareMarkup * 100) / 100;
     out.push({ id: 'fuel', name: `Fuel ×${CONFIG.fuel.packSize}`, price: mk(CONFIG.fuel.price * CONFIG.fuel.packSize), item: { kind: 'fuel', qty: CONFIG.fuel.packSize }, effect: 'In your pocket now, not tonight' });
     out.push({ id: 'pipe', name: `Pipe ×${CONFIG.pipe.packSize}`, price: mk(CONFIG.pipe.packPrice), item: { kind: 'pipe', qty: CONFIG.pipe.packSize }, effect: 'In your pocket now, not tonight' });
@@ -367,21 +367,49 @@ export function offer(state, key, id, amount) {
   if (d.firm) return fail(`"${'$'}${d.ask.toFixed(2)}. I'm not moving again today."`);
   if (amount >= d.ask) return buyAtAsk(state, key, id);
   const floor = bottomPrice(state, key, id, d.price, H.mood), r = makeRng((state.seed || 1) ^ hashString(`offer:${key}:${id}:${H.day}:${d.patience}:${amount}`));
-  if (amount >= floor) { const b = buyFromMerchant(state, key, id, amount); if (b.ok) { delete H.deals[id]; H.mood = Math.min(1, H.mood + 0.03); } return b.ok ? { ...b, accepted: true, line: r.pick(['"Go on then. Deal."', '"You drive a hard bargain."', '"Fine, fine. For you."']) } : b; }
+  if (amount >= floor) { const b = buyFromMerchant(state, key, id, amount); if (b.ok) { d.ask = amount; d.agreed = true; H.mood = Math.min(1, H.mood + 0.03); } return b.ok ? { ...b, accepted: true, line: r.pick(['"Go on then. Deal."', '"You drive a hard bargain."', '"Fine, fine. For you."']) } : b; }   // Build 135: the price you agreed holds for the day
   const insult = amount < floor * C.insult; d.patience -= insult ? 2 : 1; H.mood = Math.round(Math.max(0, H.mood - C.sour) * 100) / 100;
   if (d.patience <= 0) { d.firm = true; return { ok: true, accepted: false, firm: true, ask: d.ask, line: insult ? `"Now you're insulting me. ${'$'}${d.ask.toFixed(2)}, final."` : `"${'$'}${d.ask.toFixed(2)}. That's as low as I go today."` }; }
   d.ask = Math.max(floor, Math.round((d.ask - (d.ask - amount) * (C.give[0] + C.give[1] * H.mood)) * 100) / 100);
   return { ok: true, accepted: false, ask: d.ask, line: insult ? `"Ha! No. ${'$'}${d.ask.toFixed(2)}, and that's generous."` : r.pick([`"No... ${'$'}${d.ask.toFixed(2)}."`, `"I could do ${'$'}${d.ask.toFixed(2)}."`, `"${'$'}${d.ask.toFixed(2)}. Take it or leave it."`]) };
 }
 // pay what they are asking now
-export function buyAtAsk(state, key, id) { const H = haggleDay(state, key), d = H.deals[id], b = buyFromMerchant(state, key, id, d ? d.ask : null); if (b.ok && d) delete H.deals[id]; return b.ok ? { ...b, accepted: true, line: '"Pleasure doing business."' } : b; }
+export function buyAtAsk(state, key, id) { const H = haggleDay(state, key), d = H.deals[id], b = buyFromMerchant(state, key, id, d ? d.ask : null); if (b.ok && d) d.agreed = true; return b.ok ? { ...b, accepted: true, line: '"Pleasure doing business."' } : b; }
+// The other stalls' goods today (Build 135): what each sells by its theme, in lots, a few of each, at its worth × the
+// stall's markup today. Decided by the farm and the day.
+const WILD_FRUIT = ['tomato', 'strawberry', 'pea', 'lavender'];
+const SHOP_STATS = ['speed', 'quality', 'yield', 'waterKeep', 'hardiness'];   // never Mutation: that one is earned
+export function vendorOffers(state, i) {
+  const d = stallsToday(state)[i]; if (!d) return [];
+  const V = CONFIG.market.sell.vendor, r = makeRng((state.seed || 1) ^ hashString(`goods:${d.theme}:${i}:${dayOf(state)}`)), mark = r.range(V.markup[0], V.markup[1]), out = [];
+  const pick = (keys, n) => { const k = [...keys], got = []; while (got.length < n && k.length) got.push(k.splice(r.int(0, k.length - 1), 1)[0]); return got; };
+  const add = (id, item, worthLot, stock, extra = {}) => { const price = r2(Math.max(0.1, worthLot * mark)); out.push({ id, item, name: `${itemName(item, state.species)} ×${item.qty}`, price, worth: r2(worthLot), stock, ...extra }); };
+  const crops = (keys, n, qty, dried) => { for (const k of pick(keys, n)) { const sp = seedSpecies(state, k), item = dried ? { kind: 'product', product: 'dried', species: sp.id, q: 0, qty } : { kind: 'crop', species: sp.id, qty }; add(`${dried ? 'dried' : 'crop'}:${k}`, item, worth(state, { ...item, qty: 1 }) * qty, r.int(3, 6), { species: sp, effect: `Worth ${formatMoney(worth(state, { ...item, qty: 1 }))} each at your stall` }); } };
+  const all = Object.keys(WILD_BASES);
+  if (d.goods === 'crops') crops(all.filter(k => !WILD_FRUIT.includes(k)), 3, 4);
+  else if (d.goods === 'fruit') crops(WILD_FRUIT, 3, 4);
+  else if (d.goods === 'dried') crops(all, 3, 2, true);
+  else if (d.goods === 'valley') crops(all.filter(k => !STARTER_KEYS.includes(k)), 3, 3);
+  else if (d.goods === 'compost') {
+    const rates = compostRates(state), budget = [0.25, 0.42, 0.62];
+    for (let g = 1; g <= 3; g++) { const st = r.pick(SHOP_STATS), fert = { name: `${STAT_LABEL[st]} compost ${GRADE_NUMERAL[g]}`, grade: g, stats: { [st]: budget[g - 1] }, budget: budget[g - 1], id: 'fm' + hashString(st + g).toString(36) }; add(`fert:${g}`, { kind: 'fert', fert, qty: 1 }, rates[g - 1], r.int(2, 5), { effect: `${STAT_LABEL[st]} · the going rate is ${formatMoney(rates[g - 1])}` }); }
+    out.forEach(o => { o.price = r2(o.worth); });   // the compost sellers' price is the going rate itself
+  } else if (d.goods === 'used') {
+    const P = CONFIG.power, used = [[{ kind: 'cover', qty: CONFIG.cover.packSize }, CONFIG.cover.price], [{ kind: 'fuel', qty: CONFIG.fuel.packSize }, CONFIG.fuel.price * CONFIG.fuel.packSize], [{ kind: 'pipe', qty: CONFIG.pipe.packSize }, CONFIG.pipe.packPrice], [{ kind: 'belt', qty: P.belt.packSize }, P.belt.packPrice]];
+    for (const [item, newPrice] of pick(used, 3)) { const w = newPrice * V.used; add(`used:${item.kind}`, item, w, r.int(1, 3), { effect: `Used: new costs ${formatMoney(newPrice)}` }); }
+  }
+  return out;
+}
 export function buyFromMerchant(state, key, id, price = null) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
   const o = merchantOffers(state, key).find(o => o.id === id); if (!o) return fail('Sold out');
+  const H = haggleDay(state, key); H.sold = H.sold || {};
+  if (o.stock != null && (H.sold[id] || 0) >= o.stock) return fail('Sold out');
   const pay = price ?? o.price;
   if (state.money < pay) return fail('Not enough money');
   if (!hasRoom(state.inventory, o.item)) return fail('No pocket free');
-  state.money = Math.round((state.money - pay) * 100) / 100; addItem(state.inventory, { ...o.item });
+  state.money = Math.round((state.money - pay) * 100) / 100; addItem(state.inventory, JSON.parse(JSON.stringify(o.item)));
+  if (o.stock != null) H.sold[id] = (H.sold[id] || 0) + 1;
   if (o.species && !state.discovered.includes(o.species.id)) { state.discovered.push(o.species.id); state.stats.discoveries = (state.stats.discoveries || 0) + 1; }
   return { ok: true, msg: '', float: `−$${pay.toFixed(2)}`, paid: pay };
 }
@@ -392,3 +420,6 @@ export function packUp(state) {
   return { ok: true, msg: '', back, left: counterCount(state) };
 }
 export const familyWord = f => ({ root: 'roots', gourd: 'gourds', vine: 'vine fruit', grain: 'grain', bush: 'berries', flower: 'flowers', dried: 'something dried', seeds: 'seeds', compost: 'compost' }[f] || f);
+
+// how many lots of an offer are left today (null: as many as you like)
+export const stockLeft = (state, key, o) => o.stock == null ? null : Math.max(0, o.stock - (haggleDay(state, key).sold?.[o.id] || 0));

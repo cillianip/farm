@@ -600,6 +600,27 @@ await test('the market for rare things: keener buyers by tier; live odds add up;
   M.setPrice(s, c1, M.worth(s, c1) * 5); s.market.counter.slots[0] = { kind: 'crop', species: car.id, qty: 50 }; s.market.counter.slots[1] = null; const r1 = s.market.rep; for (let k = 0; k < 10; k++) { const n = M.spawnShopper(s, null); n.qty = 1; M._buy(s, n); }
   assert.ok(s.market.rep < r1, 'walk-offs cost it'); s.market.rep = 100; assert.ok(M.crowd(s).mult > before && M.crowd(s).mult <= CONFIG.market.sell.rep.crowdMax);
 });
+await test('trading: every stall sells real goods (never bred crops) in limited lots; a price you agree holds all day; bought well, it sells on at your stall for more; selling under worth builds reputation faster', async () => {
+  const M = await import('../src/market.js'); const s = S.createState(41); s.money = 5000; s.minutes = 9 * 60; S.travel(s, 'market'); M.setOpen(s, true);
+  const real = ['crop', 'product', 'fert', 'cover', 'fuel', 'pipe', 'belt'];
+  M.stallsToday(s).forEach((d, i) => { const offers = M.vendorOffers(s, i); assert.ok(offers.length >= 3, d.theme); for (const o of offers) { assert.ok(real.includes(o.item.kind), o.item.kind); if (o.item.species) assert.ok(s.species[o.item.species]?.shop, 'only wild crops, never bred'); assert.ok(o.price > 0 && o.stock > 0); } });
+  const gi = M.stallsToday(s).findIndex(d => d.goods === 'crops'), key = 'deco' + gi, o = M.vendorOffers(s, gi)[0];
+  for (let k = 0; k < o.stock; k++) assert.ok(M.buyFromMerchant(s, key, o.id).ok);
+  assert.equal(M.stockLeft(s, key, o), 0); assert.equal(M.buyFromMerchant(s, key, o.id).msg, 'Sold out');
+  // a cheerful keeper: bargain down to below worth, and the price holds for the next lot
+  const H = M.haggleDay(s, key); H.mood = 0.95; const o2 = M.vendorOffers(s, gi)[1]; let price = o2.price, r;
+  const a = o2.worth * 0.95; r = M.offer(s, key, o2.id, a); price = Math.round(a * 100) / 100;   // on the best of days their bottom is under worth
+  assert.ok(r?.accepted && price < o2.worth, `bought under worth: ${price} < ${o2.worth}`);
+  const m0 = s.money; assert.ok(M.buyAtAsk(s, key, o2.id).ok); assert.ok(Math.abs(m0 - s.money - price) < 0.011, 'the agreed price holds');
+  // sell those on at your stall at worth: a profit
+  const each = o2.item.qty, lot = s.inventory.slots.findIndex(x => x?.species === o2.item.species && x.kind === o2.item.kind); assert.ok(M.stock(s, lot).ok);
+  const n = M.spawnShopper(s, null); n.qty = each; const m1 = s.money; M._buy(s, n); assert.ok(s.money - m1 > price, 'sold on for more than it cost');
+  // under worth: reputation grows faster than at worth
+  const it = s.market.counter.slots.find(Boolean), rep = () => s.market.rep || 0;
+  s.market.counter.slots = s.market.counter.slots.map(x => x && { ...x, qty: 99 });
+  const r0 = rep(); for (let k = 0; k < 5; k++) { const n2 = M.spawnShopper(s, null); n2.qty = 1; n2.want = null; M._buy(s, n2); } const atWorth = rep() - r0;
+  M.setPrice(s, it, M.worth(s, it) * 0.8); const r1 = rep(); for (let k = 0; k < 5; k++) { const n2 = M.spawnShopper(s, null); n2.qty = 1; n2.want = null; M._buy(s, n2); } assert.ok(rep() - r1 > atWorth * 2, 'good value gets about');
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

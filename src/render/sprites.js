@@ -1154,6 +1154,7 @@ export function stallSprite(variant = 0) {
 // 5 dairy, 6 honey) and the goods set out on a counter whose top is at row y0.
 const STALL_STRIPE = [['#c8553d', '#a0412f'], ['#5fa14a', '#3f7a1f'], ['#4f8fcf', '#3f72a8'], ['#d9822b', '#a85a1f'], ['#c66aa8', '#94487c'], ['#e6c23a', '#b8952a'], ['#7a5fb0', '#5a448a'], ['#b8653a', '#8a4826'], ['#6fa8a0', '#4a7f78'], ['#b8344a', '#8a2438'], ['#8a6a3a', '#6a4e28']];   // + 7 pottery, 8 wool, 9 jam, 10 compost (Build 132)
 function stallGoods(P, variant, y0) {
+  if (variant >= 3 && variant <= 9) return;   // Build 135: the stalls set out their real goods (drawn by the game); only the compost sacks are painted on
   if (variant === 3) for (let i = 0; i < 4; i++) { const x = 4 + i * 7; P.rect(x, y0 - 3, 5, 3, '#c98a45'); P.rect(x, y0 - 3, 5, 1, '#e0a862'); P.px(x + 1, y0 - 2, '#a86a2c'); P.px(x + 3, y0 - 2, '#a86a2c'); }   // loaves
   if (variant === 4) for (let i = 0; i < 4; i++) { const x = 5 + i * 7; P.rect(x, y0 - 2, 3, 2, '#6b4423'); for (const [dx, c] of [[0, '#f2a7c3'], [1, '#f6c453'], [2, '#ffffff'], [-1, '#e86a6a'], [3, '#c66aa8']]) P.px(x + dx, y0 - 4 - (dx & 1), c); P.px(x + 1, y0 - 3, '#5fa14a'); }   // buckets of flowers
   if (variant === 5) for (let i = 0; i < 3; i++) { const x = 5 + i * 9; P.rect(x, y0 - 4, 6, 4, '#f0c94a'); P.rect(x, y0 - 4, 6, 1, '#f8dc7a'); P.rect(x + 1, y0 - 1, 4, 1, '#c99a2a'); P.px(x + 2, y0 - 3, '#d8b03a'); }   // cheese wheels
