@@ -253,3 +253,4 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .ledger { width: 100%; border-collapse: collapse; font-size: 9px; margin: 4px 0; } .ledger th { text-align: right; font-weight: normal; color: #8a6a44; padding: 2px 4px; border-bottom: 1px dotted #c9a86c; }
 .ledger td { text-align: right; padding: 2px 4px; } .ledger th:first-child, .ledger td:first-child { text-align: left; } .ledger tr.live td { background: #efdcb0; }
 .ledger .up, .pc-row .up { color: #3f7a1f; } .ledger .down, .pc-row .down { color: #a0412f; }
+.price-odds { flex-wrap: wrap; row-gap: 2px; } .price-odds .muted { white-space: normal; }

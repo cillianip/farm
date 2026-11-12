@@ -631,6 +631,20 @@ await test('the pitch fee and the ledger: a small fee the first time you open ea
   S.travel(s, 'farm'); s.minutes = (S.dayOf(s)) * 1440 + 9 * 60; S.travel(s, 'market');
   const rows = M.ledgerRows(s); assert.equal(rows.length, 2); assert.ok(!rows[0].live && rows[0].fee === fee); assert.ok(!M.feePaid(s), 'a new day, a new fee');
 });
+await test('competition: shoppers never pay you more than another stall asks for the very same thing; buy its stock out and the cap goes; a merchant bargain no longer blocks a shopper bargaining with you (and old saves are moved over)', async () => {
+  const M = await import('../src/market.js'); const s = S.createState(23); s.money = 5000; s.minutes = 9 * 60; S.travel(s, 'market'); M.setOpen(s, true);
+  const gi = M.stallsToday(s).findIndex(d => d.goods === 'crops'), key = 'deco' + gi, o = M.vendorOffers(s, gi)[0], it = { ...o.item, qty: 50 };
+  s.market.counter.slots[0] = { ...it }; const w = M.worth(s, it), comp = M.competitor(s, it);
+  assert.ok(comp && Math.abs(comp.each - o.price / o.item.qty) < 0.011, 'the greengrocer is the competition');
+  assert.equal(M.priceOdds(s, it, comp.each + 0.05).pay, 0, 'over their price: nobody pays outright');
+  M.setPrice(s, it, comp.each * 1.02); let paid = 0; for (let k = 0; k < 30; k++) { s.market.haggle = null; const m0 = s.money, n = M.spawnShopper(s, null); n.qty = 1; M._buy(s, n); if (s.money > m0) paid++; } assert.equal(paid, 0);
+  s.market.haggle = null; M.dealFor(s, key, o.id); assert.equal(s.market.haggle?.npc ?? null, null, 'merchant bargains live apart from the shopper\'s');
+  for (let k = 0; k < o.stock; k++) M.buyFromMerchant(s, key, o.id);
+  assert.equal(M.competitor(s, it), null, 'bought out: only you sell it now'); assert.ok(M.priceOdds(s, it, w * 1.15).pay > 0);
+  // a save from Builds 129–136 kept the merchants' bargains in m.haggle
+  const old = S.createState(5); old.market = M.makeMarket(); old.market.haggle = { seeds: { day: 1, mood: 0.5, deals: {} } }; M.ensureMarket(old);
+  assert.equal(old.market.haggle, null); assert.ok(old.market.deals.seeds);
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

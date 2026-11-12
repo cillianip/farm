@@ -83,7 +83,9 @@ export function makeMarket() {
   return { at: false, counter: makeInventory(CONFIG.market.counterSlots), store: makeInventory(CONFIG.market.storeSlots), npcs: [], nextAt: null, count: 0, farmPos: null,
     today: { day: 0, sold: 0, money: 0, tips: 0, visitors: 0 }, lifetime: { sold: 0, money: 0, trips: 0 }, events: [] };
 }
-export function ensureMarket(state) { if (!state.market) state.market = makeMarket(); const m = state.market; m.events = m.events || []; m.lifetime = m.lifetime || { sold: 0, money: 0, trips: 0 }; m.store = m.store || makeInventory(CONFIG.market.storeSlots); return m; }
+export function ensureMarket(state) { if (!state.market) state.market = makeMarket(); const m = state.market;
+  if (m.haggle && m.haggle.npc == null) { m.deals = { ...m.haggle, ...(m.deals || {}) }; m.haggle = null; }   // Build 137: a save from 129–136 kept the merchants' bargains where the shopper's goes
+  m.events = m.events || []; m.lifetime = m.lifetime || { sold: 0, money: 0, trips: 0 }; m.store = m.store || makeInventory(CONFIG.market.storeSlots); return m; }
 export const marketOpen = state => { const h = hourOf(state); return h >= CONFIG.market.open && h < CONFIG.market.close; };
 export function walkable(x, y) { const b = MARKET.bounds; if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) return false; return !BLOCKED.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); }
 
@@ -225,11 +227,19 @@ const matchesWant = (state, it, want) => want === 'dried' ? it.kind === 'product
 // how keen a shopper can be on this: the range their appetite is drawn from (× worth)
 export function appetiteOf(state, it) { const A = CONFIG.market.sell.appetite, sp = state.species[it.species]; return it.kind === 'fert' ? A.fert : it.kind === 'seed' && sp?.shop ? A.shopSeed : A[sp?.tier] || A.common; }
 // Of shoppers who come for one of this at this price (no fan, one at a time): what share pay outright, bargain, walk on
+// Competition (Build 137): another stall selling the very same thing today, with some left: nobody pays you more than
+// it asks for one. The cheapest such stall, and its price for one; null when only you have it.
+export function competitor(state, it) {
+  let best = null; const k = itemKey({ ...it, qty: 1 }), seen = (key, name, list) => { for (const o of list) if (itemKey({ ...o.item, qty: 1 }) === k && stockLeft(state, key, o) !== 0) { const each = r2(o.price / o.item.qty); if (!best || each < best.each) best = { each, name }; } };
+  stallsToday(state).forEach((d, i) => { if (d.goods !== 'compost') seen('deco' + i, d.name, vendorOffers(state, i)); });
+  if (it.kind === 'seed') seen('seeds', MARKET.stalls.seeds.name, merchantOffers(state, 'seeds'));
+  return best;
+}
 export function priceOdds(state, it, price) {
-  const w = worth(state, it), [a, b] = appetiteOf(state, it), x = price / Math.max(0.0001, w), reach = CONFIG.market.sell.reach;
-  const above = v => Math.max(0, Math.min(1, (b - v) / (b - a)));   // share whose appetite is at least v
-  if (x <= 1.0001) return { pay: 1, bargain: 0, walk: 0, tip: true };
-  const pay = above(x), bargain = above(x / reach) - pay; return { pay, bargain, walk: 1 - pay - bargain, tip: false };
+  const w = worth(state, it), [a, b] = appetiteOf(state, it), x = price / Math.max(0.0001, w), reach = CONFIG.market.sell.reach, comp = competitor(state, it), cap = comp ? comp.each / Math.max(0.0001, w) : Infinity;
+  const above = v => v > cap + 1e-9 ? 0 : Math.max(0, Math.min(1, (b - v) / (b - a)));   // share whose appetite (no more than the other stall's price) is at least v
+  if (x <= 1.0001) return { pay: 1, bargain: 0, walk: 0, tip: true, comp };
+  const pay = above(x), bargain = above(x / reach) - pay; return { pay, bargain, walk: 1 - pay - bargain, tip: false, comp };
 }
 // Reputation and the crowd (Build 133)
 export const repWord = rep => rep >= 80 ? 'famous' : rep >= 55 ? 'popular' : rep >= 30 ? 'well known' : rep >= 10 ? 'known locally' : 'new here';
@@ -244,7 +254,8 @@ export function crowd(state) {
 }
 function topPrice(state, it, n, match, r) {
   const S = CONFIG.market.sell, a = appetiteOf(state, it);
-  return r2(worth(state, it) * (r.range(a[0], a[1]) + (match ? S.matchAppetite : 0) + (it.q || 0) * S.starAppetite) * (1 - bulkOff(it, n)));
+  const top = r2(worth(state, it) * (r.range(a[0], a[1]) + (match ? S.matchAppetite : 0) + (it.q || 0) * S.starAppetite) * (1 - bulkOff(it, n))), comp = competitor(state, it);
+  return comp ? Math.min(top, comp.each) : top;   // Build 137: never more than another stall asks for the same thing
 }
 // one sale off the counter: the money, the day's tally, the bubble and the float
 function sell(state, n, slot, qty, each, tip, match) {
@@ -355,7 +366,7 @@ export function merchantOffers(state, key) {
 }
 // The merchant's day (Build 129/130): a mood rolled each morning, and a bargain per item: their ask, their patience
 export function haggleDay(state, key) {
-  const m = ensureMarket(state), day = dayOf(state), H = (m.haggle = m.haggle || {});
+  const m = ensureMarket(state), day = dayOf(state), H = (m.deals = m.deals || {});   // Build 137: m.deals (it shared m.haggle with the shopper's bargain)
   if (!H[key] || H[key].day !== day || !H[key].deals) { const r = makeRng((state.seed || 1) ^ hashString(`mood:${key}:${day}`)), C = CONFIG.market.haggle; H[key] = { day, mood: Math.round(r.range(C.mood[0], C.mood[1]) * 100) / 100, deals: {} }; }
   return H[key];
 }

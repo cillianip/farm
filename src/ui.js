@@ -778,7 +778,7 @@ export class UI {
           // Build 133: live odds for a shopper who comes for it at this price: pay outright, bargain, walk on
           const odds = el('div', 'price-odds'), showOdds = p => { const o = M.priceOdds(s, it, p), [a, b] = M.appetiteOf(s, it), pc = v => Math.round(v * 100);
             odds.innerHTML = `<div class="odds-bar${p < M.worth(s, it) - 0.001 ? ' value' : ''}"><i class="pay" style="width:${pc(o.pay)}%"></i><i class="barg" style="width:${pc(o.bargain)}%"></i><i class="walk" style="width:${pc(o.walk)}%"></i></div>`
-              + `<span>${o.tip ? (p < M.worth(s, it) - 0.001 ? 'everyone buys · word spreads faster' : 'everyone buys and tips') : `${pc(o.pay)}% pay · ${pc(o.bargain)}% bargain · ${pc(o.walk)}% walk`}</span><span class="muted">keenest ×${b.toFixed(2)}</span>`; };
+              + `<span>${o.tip ? (p < M.worth(s, it) - 0.001 ? 'everyone buys · word spreads faster' : 'everyone buys and tips') : `${pc(o.pay)}% pay · ${pc(o.bargain)}% bargain · ${pc(o.walk)}% walk`}</span><span class="muted">${o.comp ? `${esc(o.comp.name)} sells these at ${formatMoney(o.comp.each)}: nobody pays you more` : `keenest ×${b.toFixed(2)}`}</span>`; };
           showOdds(tag);
           sl.oninput = () => { const v = +sl.value; M.setPrice(s, it, v); lab.innerHTML = formatMoney(M.priceOf(s, it)); lab.className = 'price-tag' + (v > w + 0.001 ? ' dear' : v < w - 0.001 ? ' cheap' : ''); showOdds(M.priceOf(s, it)); };
           const rs = el('button', 'small', 'Worth'); rs.title = 'Back to what it is worth'; rs.onclick = () => { M.setPrice(s, it, null); this.refresh(); };
@@ -810,6 +810,7 @@ export class UI {
         <dt>Under worth</dt><dd>Everyone buys and tips, and good value gets about: reputation grows faster the more you take off.</dd>
         <dt>At worth</dt><dd>Everyone who wants it buys, and tips a little.</dd>
         <dt>Above worth</dt><dd>Only keen shoppers pay. The rarer it is, the keener they get: common up to ×1.25, rare ×1.7, epic ×2.2, legendary ×3. Fans of its kind pay a bit more.</dd>
+        <dt>Competition</dt><dd>If another stall sells the very same thing today, nobody pays you more than it asks. Buy its stock out and you're the only seller.</dd>
         <dt>Bargaining</dt><dd>Close to their limit, they stop and offer, never under worth. Counter at or under their hidden limit and it sells at your price. Over it, they come up a little each round until their patience runs out. Greedy counters use it up twice as fast.</dd>
         <dt>Crowd</dt><dd>Reputation brings more shoppers and bigger orders. It grows with every sale (faster with rarer things) and fair deals, and drops when people walk off at a too-dear price. A varied counter with rare things on it draws more too.</dd>
         <dt>Amounts</dt><dd>Usually 1–3, sometimes a big order (more packets or bags too), which expects a little off each. The biggest orders grow with your reputation: up to ${M.bigMax(s)} now, ${Math.round(CONFIG.market.sell.many[1] * (1 + CONFIG.market.sell.bigRep))} when famous.</dd>
