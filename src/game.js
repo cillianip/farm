@@ -220,7 +220,7 @@ export class Game {
       for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
       if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the stairs, the wheel, the cashier
         const Cl = CZ.CELLAR; near({ ...Cl.stairs, h: 2.6 }, () => this.useStairs('up')); near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
-        near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.toast('The seed race opens soon'));
+        near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace());
         if (best) best.open(); return;
       }
       near(MARKET.cellar, () => this.useStairs('down'));
@@ -387,6 +387,7 @@ export class Game {
       case 'upstairs': { this.useStairs('up'); return true; }
       case 'wheel': { this.ui.openWheel(); return true; }
       case 'basket': { this.ui.openBasket(); return true; }
+      case 'race': { this.ui.openRace(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
       case 'forklift': { const r = S.mountForklift(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.4, '#ffffff'); this.sound.play(r.float === 'On' ? 'switch' : 'drop'); this.save(); } return true; }
@@ -1259,7 +1260,7 @@ export class Game {
     out.push({ kind: 'wheel', near: Cl.rail, rect: [Cl.wheel.x * 16, 0, 64, 48], label: 'The harvest wheel  (E: play)' });
     out.push({ kind: 'cashier', near: Cl.bar, rect: [Cl.bar.x * 16, 8, 48, 32], label: 'The cashier  (E: open)' });
     out.push({ kind: 'basket', near: Cl.basket, rect: [Cl.basket.x * 16, Cl.basket.y * 16 - 4, 48, 34], label: 'The basket  (E: play)' });
-    out.push({ kind: 'soon', what: 'The seed race', near: Cl.race, rect: [Cl.race.x * 16, Cl.race.y * 16 - 8, 64, 38], label: 'The seed race · opens soon' });
+    out.push({ kind: 'race', near: Cl.race, rect: [Cl.race.x * 16, Cl.race.y * 16 - 8, 64, 38], label: 'The seed race  (E: play)' });
     return out;
   }
   marketInteractables() {

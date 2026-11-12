@@ -129,3 +129,47 @@ export function basketCash(state) {
   g.over = true; g.won = r2(g.stake * g.worth * (1 - CONFIG.casino.basket.edge)); payout(state, g.won);
   return { ok: true, msg: '', won: g.won, net: r2(g.won - g.stake) };
 }
+
+// ---------- the seed race (Build 140) ----------
+// Four seeds in four pots under the glass; first to ripen wins. A crop's pace comes from how fast it grows, squashed so
+// a slow one still has a chance, with luck every step and now and then a spurt. The bookie posts odds from the
+// growing times alone; but the air matters too: on a dry day a thirsty crop is slower and one that drinks little is
+// quicker, and the other way on a damp day. Whoever reads the humidity against the runners can find a price too long.
+import { WILD_BASES, WILD_NAMES } from './genetics.js';
+const TRACK = 30;
+export const racePace = (key, humidity, withAir = true) => {
+  const b = WILD_BASES[key], base = Math.pow(6 / b.growHours, CONFIG.casino.race.squash), dry = Math.max(-1, Math.min(1, (50 - humidity) / 40));
+  return base * (withAir ? 1 - CONFIG.casino.race.air * ((b.thirst ?? 0.5) - 0.45) * dry : 1);
+};
+function runRace(paces, r) {
+  // each seed's form on the day, rolled once: some days a seed just has it
+  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()), form = paces.map(() => Math.exp(CONFIG.casino.race.form * gauss()));
+  const at = paces.map(() => 0), track = [];
+  for (let t = 0; t < 400; t++) {
+    paces.forEach((p, i) => { at[i] += p * form[i] * (0.5 + r()) * (r() < 0.04 ? 1.8 : 1); });
+    track.push(at.map(v => Math.round(Math.min(TRACK, v) / TRACK * 1000) / 1000));
+    const best = Math.max(...at); if (best >= TRACK) return { winner: at.indexOf(best), track };
+  }
+  return { winner: at.indexOf(Math.max(...at)), track };
+}
+// the next race on the board: four runners and the bookie's odds
+export function racePost(state) {
+  const c = ensureCellar(state); if (c.race && !c.race.over) return c.race;
+  const r = rngFor(state, 'racepost'), keys = Object.keys(WILD_BASES), pick = [];
+  while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); }
+  const naive = pick.map(k => racePace(k, 50, false)), wins = [0, 0, 0, 0], sim = makeRng(hashString('book' + pick.join()));
+  for (let i = 0; i < 800; i++) wins[runRace(naive, sim).winner]++;
+  const M = CONFIG.casino.race, odds = wins.map(w => Math.min(M.maxOdds, Math.max(1.1, Math.floor((800 / Math.max(1, w)) * (1 - M.margin) * 10) / 10)));
+  c.race = { runners: pick.map(k => ({ key: k, name: WILD_NAMES[k], growHours: WILD_BASES[k].growHours, thirst: WILD_BASES[k].thirst ?? 0.5 })), odds, over: false };
+  return c.race;
+}
+// bets: { runnerIndex: amount }. The race runs at once (the panel plays it back); winning bets pay stake × odds.
+export function raceStart(state, bets) {
+  const C = CONFIG.casino.race, race = racePost(state), clean = Object.fromEntries(Object.entries(bets || {}).filter(([i, v]) => race.runners[+i] && v > 0).map(([i, v]) => [+i, r2(v)]));
+  const total = r2(Object.values(clean).reduce((a, b) => a + b, 0)), bad = checkStakes(state, total, C); if (bad) return bad;
+  stake(state, total);
+  const hum = state.humidity ?? 45, res = runRace(race.runners.map(q => racePace(q.key, hum)), rngFor(state, 'race'));
+  const won = clean[res.winner] ? r2(clean[res.winner] * race.odds[res.winner]) : 0; payout(state, won);
+  Object.assign(race, { over: true, bets: clean, winner: res.winner, track: res.track, won, staked: total, humidity: hum });
+  return { ok: true, msg: '', winner: res.winner, track: res.track, won, staked: total, net: r2(won - total) };
+}

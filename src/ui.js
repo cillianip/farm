@@ -896,12 +896,12 @@ export class UI {
       row.appendChild(el('span', 'muted', `Staked ${formatMoney(total())} · you have ${formatMoney(s.money)}`));
       const spin = el('button', 'primary', 'Spin'); spin.disabled = !total() || this.spinning;
       spin.onclick = () => {
-        if (this.spinning) return; const r = CZ.spinWheel(s, this.wheelBets); if (!r.ok) { this.toast(r.msg); return; }
+        if (this.spinning) return; const r = CZ.spinWheel(s, this.wheelBets); if (!r.ok) { this.toast(r.msg); return; } g.save();   // saved at once: reloading can't take a spin back
         this.spinning = true; spin.disabled = true; say.innerHTML = 'Round she goes...'; g.sound.play('move');
         const n = CZ.WHEEL.length, from = this.wheelTurn ?? 0, base = -(r.seg + 0.3 + Math.random() * 0.4) / n * 2 * Math.PI, two = 2 * Math.PI;
         const to = base - two * (Math.ceil((base - from) / two) + 4), dur = 3600, t0 = performance.now();   // four turns and a bit, always the same way
         const step = now => {
-          const f = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - f, 3); this.wheelTurn = from + (to - from) * e; paint(this.wheelTurn);
+          const f = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - f, 3); this.wheelTurn = from + (to - from) * e; paint(this.wheelTurn);
           if (f < 1) { requestAnimationFrame(step); return; }
           this.wheelTurn = ((to % two) + two) % two; this.spinning = false;
           const c = s.market.cellar; c.history = [...(c.history || []), r.kind].slice(-20);
@@ -936,17 +936,62 @@ export class UI {
         if (live) {
           const o = CZ.basketOdds(s), risk = Math.round(o.spoil * 100);
           body.appendChild(el('div', 'basket-odds', `<b>Cash out now: ${formatMoney(o.cashNow)}</b><span class="${risk >= 25 ? 'down' : risk >= 12 ? 'warn' : 'up'}">Next card spoils it: ${risk}%</span>`));
-          const act = el('div', 'haggle-row'); const dr = el('button', 'primary', 'Draw a card'); dr.onclick = () => { const r = CZ.basketDraw(s); if (!r.ok) { this.toast(r.msg); return; } this.basketFresh = true; if (r.spoiled) g.sound.play('splat'); else if (r.won) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } else g.sound.play('move'); this.updateHud(); this.refresh(); };
-          const co = el('button', 'small', `Cash out ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => { const r = CZ.basketCash(s); if (!r.ok) { this.toast(r.msg); return; } if (r.won > 0) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } this.updateHud(); this.refresh(); };
+          const act = el('div', 'haggle-row'); const dr = el('button', 'primary', 'Draw a card'); dr.onclick = () => { const r = CZ.basketDraw(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.basketFresh = true; if (r.spoiled) g.sound.play('splat'); else if (r.won) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } else g.sound.play('move'); this.updateHud(); this.refresh(); };
+          const co = el('button', 'small', `Cash out ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => { const r = CZ.basketCash(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); if (r.won > 0) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } this.updateHud(); this.refresh(); };
           act.appendChild(dr); act.appendChild(co); body.appendChild(act);
         } else body.appendChild(el('div', 'haggle-say', game.spoiled ? `A second ${B[game.spoiled].name.toLowerCase()}: the basket's spoilt. The house takes ${formatMoney(game.stake)}.` : `Cashed out: ${formatMoney(game.won)} (${game.won >= game.stake ? '+' : '-'}${formatMoney(Math.abs(game.won - game.stake))}).`));
       }
       if (!live) {
         const chips = el('div', 'haggle-row'); for (const c of [1, 5, 10, 25, 50, 100]) { const b = el('button', 'small' + (this.basketChip === c ? ' primary' : ''), `$${c}`); b.onclick = () => { this.basketChip = c; this.refresh(); }; chips.appendChild(b); }
         body.appendChild(el('div', 'muted', 'Stake:')); body.appendChild(chips);
-        const st = el('button', 'primary', `${game ? 'Another basket' : 'Deal me in'} · ${formatMoney(this.basketChip)}`); st.onclick = () => { const r = CZ.basketStart(s, this.basketChip); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.updateHud(); this.refresh(); }; st.style.marginTop = '6px'; body.appendChild(st);
+        const st = el('button', 'primary', `${game ? 'Another basket' : 'Deal me in'} · ${formatMoney(this.basketChip)}`); st.onclick = () => { const r = CZ.basketStart(s, this.basketChip); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('drop'); this.updateHud(); this.refresh(); }; st.style.marginTop = '6px'; body.appendChild(st);
       }
     }, 'basket');
+  }
+  // Build 140: the seed race. Four runners, the bookie's odds, today's air; chips on any of them; the race plays back
+  // lane by lane, each pot's crop growing as it goes, and the first to ripen wins.
+  openRace() {
+    const s = this.state, g = this.game, C = CONFIG.casino.race, race = CZ.racePost(s), hum = s.humidity ?? 45;
+    this.raceBets = this.raceBets || {}; this.raceChip = this.raceChip || 5;
+    const sp = k => seedSpecies(s, k), drink = t => t >= 0.65 ? 'thirsty' : t <= 0.3 ? 'drinks little' : 'average thirst';
+    const icon = (k, stage) => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; const im = cropSprite(sp(k), stage); if (im) x.drawImage(im, 4, 4, 32, 32); return c; };
+    this.show('The seed race', body => {
+      body.appendChild(el('div', 'muted', `Four seeds, first to ripen wins. The bookie prices them on growing time alone and keeps ${Math.round(C.margin * 100)}%. But the air plays its part: a dry day slows a thirsty crop and suits one that drinks little; a damp day the other way. Table: $${C.min}–$${C.max} a race.`));
+      body.appendChild(el('div', 'pc-row', `<span>The air down here today</span><span><b>${Math.round(hum)}% humidity</b> · ${hum < 35 ? 'dry' : hum > 65 ? 'damp' : 'mild'}</span>`));
+      const lanes = el('div', 'race-lanes'), bars = [], pics = [];
+      race.runners.forEach((q, i) => {
+        const lane = el('div', 'race-lane' + (race.over && race.winner === i ? ' won' : '')), pic = el('div', 'race-pic'); pic.appendChild(icon(q.key, race.over ? (race.winner === i ? 3 : 2) : 0)); pics.push(pic); lane.appendChild(pic);
+        const mid = el('div', 'race-mid'); mid.appendChild(el('div', '', `<b>${esc(q.name)}</b> <span class="muted">${q.growHours}h · ${drink(q.thirst)}</span>`));
+        const bar = el('div', 'race-bar'), fill = el('i'); fill.style.width = race.over ? `${Math.round((race.track.at(-1)[i]) * 100)}%` : '0%'; bar.appendChild(fill); bars.push(fill); mid.appendChild(bar); lane.appendChild(mid);
+        const bet = (race.over ? race.bets?.[i] : this.raceBets[i]) || 0, spot = el('button', 'race-odds' + (bet ? ' on' : ''), `<b>${race.odds[i].toFixed(1)}×</b><em>${bet ? formatMoney(bet) : 'bet'}</em>`); spot.disabled = race.over || this.racing;
+        spot.onclick = () => { const tot = Object.values(this.raceBets).reduce((a, b) => a + b, 0); if (tot + this.raceChip > C.max) { this.toast(`The bookie takes at most $${C.max} a race`); return; } this.raceBets[i] = (this.raceBets[i] || 0) + this.raceChip; this.refresh(); };
+        spot.oncontextmenu = e => { e.preventDefault(); if (!race.over) { delete this.raceBets[i]; this.refresh(); } };
+        lane.appendChild(spot); lanes.appendChild(lane);
+      });
+      body.appendChild(lanes);
+      const say = el('div', 'haggle-say', race.over ? (race.won ? `${race.runners[race.winner].name} ripens first! You win ${formatMoney(race.won)}.` : `${race.runners[race.winner].name} ripens first. The bookie takes ${formatMoney(race.staked)}.`) : 'Place your bets.'); body.appendChild(say);
+      const row = el('div', 'haggle-row wheel-go');
+      if (race.over && !this.racing) { const nx = el('button', 'primary', 'Next race'); nx.onclick = () => { CZ.ensureCellar(s).race = null; this.raceBets = {}; CZ.racePost(s); g.save(); this.refresh(); }; row.appendChild(nx); }
+      else {
+        const chips = el('div', 'haggle-row'); for (const c of [1, 5, 10, 25]) { const b = el('button', 'small' + (this.raceChip === c ? ' primary' : ''), `$${c}`); b.onclick = () => { this.raceChip = c; this.refresh(); }; chips.appendChild(b); } row.appendChild(chips);
+        const tot = Object.values(this.raceBets).reduce((a, b) => a + b, 0), go = el('button', 'primary', `They're off · ${formatMoney(tot)}`); go.disabled = !tot || this.racing;
+        go.onclick = () => {
+          const r = CZ.raceStart(s, this.raceBets); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.racing = true; this.raceBets = {}; go.disabled = true; say.innerHTML = 'And they\'re off...'; g.sound.play('move');
+          const n = r.track.length, dur = Math.min(11000, 4000 + n * 160), t0 = performance.now();
+          const step = now => {
+            const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)), row2 = r.track[k];   // a frame's time can come just before t0
+            bars.forEach((b, i) => { b.style.width = `${Math.round(row2[i] * 100)}%`; }); pics.forEach((p, i) => { const st = Math.min(3, Math.floor(row2[i] * 3.2)); if (p.dataset.st != st) { p.dataset.st = st; p.innerHTML = ''; p.appendChild(icon(race.runners[i].key, st)); } });
+            if (f < 1) { requestAnimationFrame(step); return; }
+            this.racing = false; if (r.won) { g.sound.play('coins'); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); } else g.sound.play('drop');
+            this.updateHud(); this.refresh();
+          };
+          requestAnimationFrame(step);
+        };
+        row.appendChild(go);
+      }
+      body.appendChild(row);
+      body.appendChild(el('div', 'pc-note', 'Click a runner\'s odds to add a chip, right-click to take them back. Odds are what a winning bet pays, stake included.'));
+    }, 'race');
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {
@@ -955,7 +1000,7 @@ export class UI {
       body.appendChild(el('div', 'muted', '"Chips? We take cash here, love. Every table pays out on the spot."'));
       const row = (label, t) => { const net = t.won - t.staked; body.appendChild(el('div', 'pc-row', `<span>${label}</span><span>staked ${formatMoney(t.staked)} · won ${formatMoney(t.won)} · <b class="${net < 0 ? 'down' : 'up'}">${net < 0 ? '-' : '+'}${formatMoney(Math.abs(net))}</b></span>`)); };
       body.appendChild(el('div', 'pc-sec', 'Your tally')); row('Today', c.today); row('All told', c.lifetime);
-      body.appendChild(el('div', 'pc-note', 'Every game here is fair to its odds, less the house\'s cut. In the long run the house wins; on the night, anyone can. The basket table and the seed race open soon.'));
+      body.appendChild(el('div', 'pc-note', 'Every game here is fair to its odds, less the house\'s cut. In the long run the house wins; on the night, anyone can.'));
     }, 'cashier');
   }
 

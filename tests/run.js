@@ -674,6 +674,15 @@ await test('the basket: an empty basket fills card by card; the first pest of a 
   let st = 0, won = 0; for (let k = 0; k < 6000; k++) { CZ.basketStart(s, 10); st += 10; const b = CZ.basketGame(s); while (!b.over) { const ev = b.deck.reduce((a, x) => a + (b.seen[x] ? -b.worth : (CZ.BASKET_CARDS[x].v || 0)), 0) / b.deck.length; if (b.drawn.length && ev < 0) { won += CZ.basketCash(s).won; break; } const d = CZ.basketDraw(s); if (d.won) won += d.won; } }
   assert.ok(won / st > 0.85 && won / st < 1, 'careful play: close, but the house edges it: ' + (won / st).toFixed(3));
 });
+await test('the seed race: four runners and the bookie\'s odds stay posted until run; winning bets pay stake × odds; the favourite wins most but not always; the house keeps its margin; dry air slows a thirsty crop', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(53); s.money = 1e7; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
+  const r0 = CZ.racePost(s); assert.equal(r0.runners.length, 4); assert.equal(CZ.racePost(s), r0, 'the same race until it runs'); assert.ok(r0.odds.every(o => o >= 1.1 && o <= CONFIG.casino.race.maxOdds));
+  const res = CZ.raceStart(s, { 0: 10, 2: 5 }); assert.ok(res.ok && res.track.at(-1)[res.winner] >= 1); assert.equal(res.won, res.winner === 0 ? Math.round(10 * r0.odds[0] * 100) / 100 : res.winner === 2 ? Math.round(5 * r0.odds[2] * 100) / 100 : 0);
+  assert.notEqual(CZ.racePost(s), r0, 'a new race once it is run');
+  assert.ok(CZ.racePace('tomato', 15) < CZ.racePace('tomato', 50) && CZ.racePace('lavender', 15) > CZ.racePace('lavender', 50), 'dry air: thirsty tomatoes slow, lavender quick');
+  s.humidity = 50; let st = 0, won = 0, favWins = 0, n = 3000; for (let k = 0; k < n; k++) { const r = CZ.racePost(s), fav = r.odds.indexOf(Math.min(...r.odds)); const x = CZ.raceStart(s, { 0: 1, 1: 1, 2: 1, 3: 1 }); st += 4; won += x.won; if (x.winner === fav) favWins++; }
+  assert.ok(won / st > 0.75 && won / st < 0.97, 'the bookie\'s margin: ' + (won / st).toFixed(3)); assert.ok(favWins / n > 0.3 && favWins / n < 0.85, 'favourites win often, not always: ' + (favWins / n).toFixed(2));
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');
