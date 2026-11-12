@@ -794,8 +794,9 @@ export class UI {
     let root = document.getElementById('title');
     if (!root) { root = el('div'); root.id = 'title'; document.getElementById('game').appendChild(root); }
     root.innerHTML = ''; root.classList.remove('hidden');
-    root.appendChild(el('div', 't-logo', 'FARM'));
-    const box = el('div', 't-box'); root.appendChild(box);
+    const col = el('div', 't-col'); root.appendChild(col);   // the sign and the menu stand together on the right; the scene keeps the left
+    col.appendChild(el('div', 't-logo', 'FARM'));
+    const box = el('div', 't-box'); col.appendChild(box);
     const who = s.player.name ? esc(s.player.name) : 'Your farm';
     const where = `${S.seasonName(s)} ${S.seasonDay(s)} · day ${S.dayOf(s)} · ${formatMoney(s.money)}`;
     const btn = (label, cls, fn) => { const b = el('button', cls, label); b.onclick = () => { g.sound.unlock(); g.sound.play('ui'); fn(); }; box.appendChild(b); return b; };
@@ -847,11 +848,6 @@ export class UI {
       mute.appendChild(cb); mute.appendChild(el('span', null, 'Mute everything')); body.appendChild(mute);
       body.appendChild(el('div', 'pc-sec', 'The model farm'));
       { const demo = el('button', 'primary', g.demo ? 'Back to my farm' : 'Visit the model farm'); demo.onclick = () => { location.search = g.demo ? '' : '?demo'; }; body.appendChild(demo); body.appendChild(el('div', 'pc-note', g.demo ? 'This is the guide farm. Nothing here is saved.' : 'A farm with every machine set up and running, to walk through and hover: the block of beds, the planter, the picker, the belt, the splitter, the dryer, the truck. Your own farm is untouched.')); }
-      body.appendChild(el('div', 'pc-note', 'Most of what you hear is a recording (marked ●), pitched a little differently each time; the rest is synthesised until a recording is dropped into assets/sfx (see the README there). The interface stays quiet: only your hands make a sound. The theme loops while you farm.'));
-      const aud = el('div', 'set-row'); aud.appendChild(el('span', null, 'Audition')); const grid = el('div', 'aud-grid');
-      for (const name of Object.keys(g.sound.FX)) { const b = el('button', 'small', name + (g.sound.samples?.[name] ? ' ●' : '')); b.title = g.sound.samples?.[name] ? 'a recording' : 'synthesised'; b.onclick = () => { g.sound.unlock(); g.sound.play(name); }; grid.appendChild(b); }
-      for (const name of g.sound.LOOP_NAMES) { const b = el('button', 'small', name + ' ~'); b.title = 'a loop: plays for a moment'; b.onclick = () => g.sound.previewLoop(name); grid.appendChild(b); }
-      aud.appendChild(grid); body.appendChild(aud);
       // view: how big a tile is. Wide suits a half-screen window beside a video.
       body.appendChild(el('div', 'pc-sec', 'View'));
       const vrow = el('div', 'set-row'); vrow.appendChild(el('span', null, 'Zoom'));
