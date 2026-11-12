@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 132,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 133,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -137,12 +137,19 @@ export const CONFIG = {
     // seeds, tight for compost: they can buy it elsewhere). Priced at its worth or under, they buy and tip as before; up
     // to their top, they buy, no tip; up to reach × their top, they stop and bargain; beyond that it is too dear.
     sell: { seedPremium: { common: 1, uncommon: 1.25, rare: 1.6, epic: 2.2, legendary: 3 }, compostRate: [3, 6, 10], compostSwing: 0.15,
-      appetite: { food: [1, 1.25], seed: [1, 1.3], rareSeed: [0.95, 1.8], fert: [0.9, 1.12] }, matchAppetite: 0.15, starAppetite: 0.05,
+      // Build 133: the rarer the thing, the keener the buyer: appetite by tier (crops, dried goods, bred seeds); plain shop
+      // seeds and compost have a narrow one (you can buy them elsewhere)
+      appetite: { common: [1, 1.25], uncommon: [1, 1.4], rare: [1.05, 1.7], epic: [1.1, 2.2], legendary: [1.2, 3], shopSeed: [1, 1.2], fert: [0.9, 1.12] }, matchAppetite: 0.15, starAppetite: 0.05,
+      // reputation 0–100: each sale raises it (more for rarer things), a fair deal a little more; a shopper walking off
+      // at a too-dear price lowers it, an insulted one more. The crowd: shoppers come `rep` × faster at full reputation, and
+      // a varied, rare counter draws more (per extra kind, per tier of the best thing), all capped at crowdMax. Big orders
+      // get likelier with reputation too.
+      rep: { sale: 0.08, tier: 0.04, deal: 0.15, dear: 0.3, insult: 0.8, crowd: 0.8, kinds: 0.08, kindsMax: 0.4, best: 0.1, crowdMax: 2.2, bulkRep: 0.25 },
       reach: 1.45, opening: [0.7, 0.88], patience: [2, 4], insult: 1.3, waitMinutes: 40, seedPacket: 3, gardenerChance: 0.25,
       // Build 132: how many a shopper wants: usually 1–3, now and then a big order of 4–8 (seeds: two packets, compost:
       // two bags); a big order expects a little off each: their top price drops `bulk` per extra one, up to `bulkMax`
       few: [1, 3], bulkChance: 0.25, many: [4, 8], bulk: 0.03, bulkMax: 0.2 },
-    wantChance: 0.6, buyAnyChance: 0.5, twoChance: 0.35, tipMax: 0.25, matchTip: 0.1, starTip: 0.05, seedMarkup: 1.5, hardwareMarkup: 1.25, storeSlots: 16 },   // storeSlots: the chest in the back of your tent          // seed packets rotate every this many days
+    wantChance: 0.6, buyAnyChance: 0.5, twoChance: 0.35, tipMax: 0.1, matchTip: 0.05, starTip: 0.03, seedMarkup: 1.5, hardwareMarkup: 1.25, storeSlots: 16 },   // storeSlots: the chest in the back of your tent          // seed packets rotate every this many days
   // The cart's buyer has a daily order per kind of crop: the first `full` of a species in one pickup fetch the full price,
   // the next `full` the first step, and so on; the cart sells the surplus on cheaper. A crate of one crop pays less
   // per crop than a crate of three, so variety (and every new species bred) is worth money.

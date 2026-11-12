@@ -141,7 +141,7 @@ export function spawnShopper(state, want) {
   if (r.chance(0.45)) plan.push('sit'); if (r.chance(0.3)) plan.push('fountain');
   for (let i = plan.length - 1; i > 0; i--) { const j = r.int(0, i); [plan[i], plan[j]] = [plan[j], plan[i]]; }
   if (r.chance(0.85)) plan.splice(r.int(0, Math.min(1, plan.length)), 0, 'yours');
-  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.sell.bulkChance) ? r.int(C.sell.many[0], C.sell.many[1]) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
+  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.sell.bulkChance + C.sell.rep.bulkRep * (m.rep || 0) / 100) ? r.int(C.sell.many[0], C.sell.many[1]) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
   m.npcs.push(n); m.count++; m.today.visitors++;
   return n;
 }
@@ -181,8 +181,9 @@ export function marketTick(state, dtMinutes) {
   const m = ensureMarket(state); if (!m.at) return;
   const C = CONFIG.market, now = state.minutes;
   if (marketOpen(state)) {
-    if (m.nextAt == null) { const r = makeRng(state.seed ^ hashString('shopper' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]); }
-    if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]); }
+    const k = crowd(state).mult;   // Build 133: reputation and a good counter bring them faster
+    if (m.nextAt == null) { const r = makeRng(state.seed ^ hashString('shopper' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
+    if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
   } else m.nextAt = null;
   if (m.haggle && (now >= m.haggle.until || !haggler(state))) endHaggle(state, haggler(state), 'walk', '"Never mind."');   // Build 131: they waited long enough
   const keep = [];
@@ -223,8 +224,28 @@ export const priceOf = (state, it) => ensureMarket(state).prices?.[itemKey(it)] 
 export function setPrice(state, it, price) { const m = ensureMarket(state); m.prices = m.prices || {}; const w = worth(state, it); if (price == null || Math.abs(price - w) < 0.005) delete m.prices[itemKey(it)]; else m.prices[itemKey(it)] = Math.max(0.05, r2(price)); }
 const matchesWant = (state, it, want) => want === 'dried' ? it.kind === 'product' : want === 'seeds' ? it.kind === 'seed' : want === 'compost' ? it.kind === 'fert' : isFood(it) && state.species[it.species]?.genome.family === want;
 // the most this shopper would pay for one
+// how keen a shopper can be on this: the range their appetite is drawn from (× worth)
+export function appetiteOf(state, it) { const A = CONFIG.market.sell.appetite, sp = state.species[it.species]; return it.kind === 'fert' ? A.fert : it.kind === 'seed' && sp?.shop ? A.shopSeed : A[sp?.tier] || A.common; }
+// Of shoppers who come for one of this at this price (no fan, one at a time): what share pay outright, bargain, walk on
+export function priceOdds(state, it, price) {
+  const w = worth(state, it), [a, b] = appetiteOf(state, it), x = price / Math.max(0.0001, w), reach = CONFIG.market.sell.reach;
+  const above = v => Math.max(0, Math.min(1, (b - v) / (b - a)));   // share whose appetite is at least v
+  if (x <= 1.0001) return { pay: 1, bargain: 0, walk: 0, tip: true };
+  const pay = above(x), bargain = above(x / reach) - pay; return { pay, bargain, walk: 1 - pay - bargain, tip: false };
+}
+// Reputation and the crowd (Build 133)
+export const repWord = rep => rep >= 80 ? 'famous' : rep >= 55 ? 'popular' : rep >= 30 ? 'well known' : rep >= 10 ? 'known locally' : 'new here';
+const tierIdx = (state, it) => it.kind === 'fert' ? 0 : Math.max(0, CONFIG.tiers.order.indexOf(state.species[it.species]?.tier));
+function bumpRep(state, d) { const m = state.market; m.rep = Math.max(0, Math.min(100, Math.round(((m.rep || 0) + d) * 100) / 100)); }
+export function crowd(state) {
+  const m = ensureMarket(state), R = CONFIG.market.sell.rep, rep = m.rep || 0, stock = m.counter.slots.filter(Boolean);
+  const kinds = new Set(stock.map(itemKey)).size, best = stock.reduce((t, it) => Math.max(t, tierIdx(state, it)), 0);
+  const fromRep = 1 + R.crowd * rep / 100, fromCounter = 1 + Math.min(R.kindsMax, R.kinds * Math.max(0, kinds - 1)) + R.best * best;
+  const mult = Math.min(R.crowdMax, fromRep * fromCounter), C = CONFIG.market;
+  return { mult, fromRep, fromCounter, rep, kinds, best, perHour: Math.round(60 / ((C.arrivalMinutes[0] + C.arrivalMinutes[1]) / 2) * mult * 10) / 10 };
+}
 function topPrice(state, it, n, match, r) {
-  const S = CONFIG.market.sell, sp = state.species[it.species], a = it.kind === 'fert' ? S.appetite.fert : it.kind === 'seed' ? (sp && !sp.shop && sp.tier !== 'common' ? S.appetite.rareSeed : S.appetite.seed) : S.appetite.food;
+  const S = CONFIG.market.sell, a = appetiteOf(state, it);
   return r2(worth(state, it) * (r.range(a[0], a[1]) + (match ? S.matchAppetite : 0) + (it.q || 0) * S.starAppetite) * (1 - bulkOff(it, n)));
 }
 // one sale off the counter: the money, the day's tally, the bubble and the float
@@ -235,6 +256,7 @@ function sell(state, n, slot, qty, each, tip, match) {
   state.stats.earned = r2((state.stats.earned || 0) + total); state.stats.sold = (state.stats.sold || 0) + qty;
   m.today.sold += qty; m.today.money = r2(m.today.money + total); m.today.tips = r2(m.today.tips + tip);
   m.lifetime.sold += qty; m.lifetime.money = r2(m.lifetime.money + total);
+  bumpRep(state, CONFIG.market.sell.rep.sale + CONFIG.market.sell.rep.tier * tierIdx(state, it));
   n.bubble = { kind: 'bought', species: it.species, fert: it.kind === 'fert' ? it.fert : null, seed: it.kind === 'seed', qty, match, product: it.product || null };
   m.events.push({ type: 'sale', total, tip, qty, species: it.species, x: n.x, y: n.y });
   return total;
@@ -262,11 +284,11 @@ function buy(state, n) {
   }
   if (tag <= top) { sell(state, n, pick.i, qty, tag, 0, match); return; }   // dear, but worth it to them
   if (tag <= top * S.reach && !m.haggle) {   // too dear, but close: they stop and make you an offer
-    const offer = r2(Math.max(w * 0.6, top * r.range(S.opening[0], S.opening[1])));
+    const offer = r2(Math.max(w * (1 - bulkOff(it, n)), top * r.range(S.opening[0], S.opening[1])));   // Build 133: never under its worth (less what a big order expects off)
     m.haggle = { npc: n.id, key: itemKey(it), qty, tag, top, offer, patience: r.int(S.patience[0], S.patience[1]), until: state.minutes + S.waitMinutes, match, rounds: 0, v: 1, line: qty > 1 ? r.pick([`"I'll take ${qty} at ${formatMoney(offer)} each?"`, `"${qty} of them, ${formatMoney(offer)} a piece?"`, `"Seeing as I'm having ${qty}: ${formatMoney(offer)} each?"`]) : r.pick([`"Would you take ${formatMoney(offer)}?"`, `"${formatMoney(tag)}? I'll give you ${formatMoney(offer)}."`, `"Bit steep. ${formatMoney(offer)}?"`]) };
     n.bubble = { kind: 'offer' }; return;
   }
-  n.bubble = { kind: 'dear' }; m.events.push({ type: 'pass', x: n.x, y: n.y });   // too dear: they walk on
+  n.bubble = { kind: 'dear' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); bumpRep(state, -S.rep.dear);   // too dear: they walk on, and say so to others
 }
 export const _buy = buy;   // for the tests
 // The bargain at your stall (Build 131): they made an offer for what you have priced too high. You accept it, name your
@@ -282,7 +304,7 @@ function closeDeal(state, each) {
   const m = state.market, h = m.haggle, n = haggler(state), slot = m.counter.slots.findIndex(it => it && itemKey(it) === h.key);
   if (slot < 0 || !n) { endHaggle(state, n, 'walk', '"Oh, it\'s gone."'); return fail('It is not on the counter any more'); }
   const qty = Math.min(h.qty, m.counter.slots[slot].qty), total = sell(state, n, slot, qty, each, 0, h.match);
-  endHaggle(state, n, 'deal', '"Deal."');
+  endHaggle(state, n, 'deal', '"Deal."'); bumpRep(state, CONFIG.market.sell.rep.deal);
   return { ok: true, msg: '', sold: qty, total, float: `+${formatMoney(total)}` };
 }
 export function acceptOffer(state) { const h = ensureMarket(state).haggle; if (!h) return fail('Nobody is bargaining'); return closeDeal(state, h.offer); }
@@ -293,7 +315,7 @@ export function counterOffer(state, price) {
   if (price <= h.top) return closeDeal(state, price);
   const S = CONFIG.market.sell, r = makeRng((state.seed || 1) ^ hashString(`counter:${h.npc}:${h.rounds}`));
   h.rounds++; h.patience -= price > h.top * S.insult ? 2 : 1; h.v++;
-  if (h.patience <= 0) { endHaggle(state, haggler(state), 'walk', price > h.top * S.insult ? '"You\'re having a laugh. Good day."' : '"Too rich for me."'); return { ok: true, msg: '', walked: true }; }
+  if (h.patience <= 0) { bumpRep(state, -(price > h.top * S.insult ? S.rep.insult : S.rep.dear)); endHaggle(state, haggler(state), 'walk', price > h.top * S.insult ? '"You\'re having a laugh. Good day."' : '"Too rich for me."'); return { ok: true, msg: '', walked: true }; }
   h.offer = r2(Math.min(h.top, h.offer + (Math.min(h.top, price) - h.offer) * r.range(0.35, 0.6)));
   h.until = state.minutes + S.waitMinutes;
   h.line = price > h.top * S.insult ? `"Steady on! ${formatMoney(h.offer)}, tops."` : r.pick([`"Meet me at ${formatMoney(h.offer)}?"`, `"${formatMoney(h.offer)}, and that's my best."`, `"I can go to ${formatMoney(h.offer)}."`]);

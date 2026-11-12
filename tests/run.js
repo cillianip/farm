@@ -584,6 +584,22 @@ await test('selling at your stall: price tags; at worth they tip; dearer, the ke
   s.market.counter.slots[0] = { ...crop, qty: 50 }; M.setPrice(s, crop, w); const q1 = s.market.counter.slots[0].qty; const big = sale(); big.qty = 6; big.want = null; s.market.haggle = null; M._buy(s, big); assert.equal(q1 - (s.market.counter.slots[0]?.qty ?? 0), 6, 'six at once');
   M.setOpen(s, false); const m9 = s.money, shut = sale(); M._buy(s, shut); assert.equal(s.money, m9, 'shut: nothing sold'); M.setOpen(s, true);
 });
+await test('the market for rare things: keener buyers by tier; live odds add up; reputation grows with sales and falls with walk-offs; a better reputation and a richer counter bring a bigger crowd', async () => {
+  const M = await import('../src/market.js'); const s = S.createState(31); s.minutes = 9 * 60; S.travel(s, 'market'); M.setOpen(s, true);
+  const car = byName(s, 'Carrot'), leg = { ...car, id: 'leg', tier: 'legendary', shop: false }; s.species.leg = leg;
+  const c1 = { kind: 'crop', species: car.id, qty: 1 }, l1 = { kind: 'crop', species: 'leg', qty: 1 };
+  assert.ok(M.appetiteOf(s, l1)[1] > M.appetiteOf(s, c1)[1] * 2, 'legendary buyers go far higher');
+  for (const it of [c1, l1]) for (const x of [0.8, 1, 1.2, 1.6, 2.5, 4]) { const o = M.priceOdds(s, it, M.worth(s, it) * x); assert.ok(Math.abs(o.pay + o.bargain + o.walk - 1) < 1e-9 && o.pay >= 0 && o.walk >= 0, JSON.stringify(o)); }
+  assert.equal(M.priceOdds(s, c1, M.worth(s, c1)).pay, 1, 'at worth everyone pays'); assert.equal(M.priceOdds(s, c1, M.worth(s, c1) * 2).pay, 0, 'twice a carrot: nobody');
+  assert.ok(M.priceOdds(s, l1, M.worth(s, l1) * 2).pay > 0.3, 'twice a legendary: plenty');
+  const crowd0 = M.crowd(s).mult; assert.equal(crowd0, 1, 'new and an empty counter: the base crowd');
+  s.market.counter.slots[0] = { kind: 'crop', species: car.id, qty: 5 }; s.market.counter.slots[1] = { kind: 'crop', species: 'leg', qty: 5 };
+  assert.ok(M.crowd(s).mult > crowd0, 'a varied, rare counter draws more');
+  const rep0 = s.market.rep || 0; for (let k = 0; k < 20; k++) { const n = M.spawnShopper(s, null); n.qty = 1; M._buy(s, n); s.market.haggle = null; }
+  assert.ok(s.market.rep > rep0, 'sales build a name'); const before = M.crowd(s).mult;
+  M.setPrice(s, c1, M.worth(s, c1) * 5); s.market.counter.slots[0] = { kind: 'crop', species: car.id, qty: 50 }; s.market.counter.slots[1] = null; const r1 = s.market.rep; for (let k = 0; k < 10; k++) { const n = M.spawnShopper(s, null); n.qty = 1; M._buy(s, n); }
+  assert.ok(s.market.rep < r1, 'walk-offs cost it'); s.market.rep = 100; assert.ok(M.crowd(s).mult > before && M.crowd(s).mult <= CONFIG.market.sell.rep.crowdMax);
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

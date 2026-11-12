@@ -753,7 +753,14 @@ export class UI {
       const t = m.today;
       { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : 'Open the stall'); ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
         ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.refresh(); };
-        const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob); body.appendChild(top); }
+        const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob);
+        const how = el('button', 'small', 'How selling works'); how.style.marginLeft = 'auto'; how.onclick = () => { const gd = body.querySelector('.sell-guide'); if (gd) { gd.open = true; gd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }; top.appendChild(how);
+        body.appendChild(top); }
+      { // Build 133: reputation and the crowd, and what is drawing it
+        const c = M.crowd(s), stars = Math.round(c.rep / 20), bar = el('div', 'stall-crowd');
+        bar.innerHTML = `<span title="Grows with every sale (faster for rarer things) and fair deals; drops when shoppers walk off at a too-dear price">Reputation <span class="rep-pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i < stars ? 'on' : ''}"></i>`).join('')}</span> ${M.repWord(c.rep)}</span>`
+          + `<span title="Reputation ×${c.fromRep.toFixed(2)} · your counter ×${c.fromCounter.toFixed(2)} (${c.kinds} ${c.kinds === 1 ? 'kind' : 'kinds'}, best ${CONFIG.tiers.order[c.best]})">Crowd <b>~${c.perHour}</b> shoppers an hour <span class="muted">(×${c.mult.toFixed(2)})</span></span>`;
+        body.appendChild(bar); }
       body.appendChild(el('div', 'muted', !m.open ? 'Closed: shoppers walk past. Set out the counter, then open.' : M.marketOpen(s) ? `Open till ${CONFIG.market.close - 12}pm · ${t.visitors} ${t.visitors === 1 ? 'shopper' : 'shoppers'} so far` : 'Shut for the day: shoppers come between 8 and 6'));
       body.appendChild(el('div', 'pc-sec', `On the counter · ${M.counterCount(s)}`));
       const grid = el('div', 'pslots');
@@ -768,9 +775,14 @@ export class UI {
           row.appendChild(el('div', 'price-name', `${esc(itemName(it, s.species))}${it.kind === 'seed' ? ' <span class="muted">(packets of 3)</span>' : ''}<br><span class="muted">worth ${formatMoney(w)}${it.kind === 'fert' ? ' at the compost sellers' : ''}</span>`));
           const sl = el('input'); sl.type = 'range'; sl.min = Math.max(0.05, Math.round(w * 0.5 * 100) / 100); sl.max = Math.round(w * 3 * 100) / 100; sl.step = 0.01; sl.value = tag; sl.className = 'haggle-slider';
           const lab = el('div', 'price-tag' + (tag > w + 0.001 ? ' dear' : tag < w - 0.001 ? ' cheap' : ''), formatMoney(tag));
-          sl.oninput = () => { const v = +sl.value; M.setPrice(s, it, v); lab.innerHTML = formatMoney(M.priceOf(s, it)); lab.className = 'price-tag' + (v > w + 0.001 ? ' dear' : v < w - 0.001 ? ' cheap' : ''); };
+          // Build 133: live odds for a shopper who comes for it at this price: pay outright, bargain, walk on
+          const odds = el('div', 'price-odds'), showOdds = p => { const o = M.priceOdds(s, it, p), [a, b] = M.appetiteOf(s, it), pc = v => Math.round(v * 100);
+            odds.innerHTML = `<div class="odds-bar"><i class="pay" style="width:${pc(o.pay)}%"></i><i class="barg" style="width:${pc(o.bargain)}%"></i><i class="walk" style="width:${pc(o.walk)}%"></i></div>`
+              + `<span>${o.tip ? 'everyone buys and tips' : `${pc(o.pay)}% pay · ${pc(o.bargain)}% bargain · ${pc(o.walk)}% walk`}</span><span class="muted">keenest ×${b.toFixed(2)}</span>`; };
+          showOdds(tag);
+          sl.oninput = () => { const v = +sl.value; M.setPrice(s, it, v); lab.innerHTML = formatMoney(M.priceOf(s, it)); lab.className = 'price-tag' + (v > w + 0.001 ? ' dear' : v < w - 0.001 ? ' cheap' : ''); showOdds(M.priceOf(s, it)); };
           const rs = el('button', 'small', 'Worth'); rs.title = 'Back to what it is worth'; rs.onclick = () => { M.setPrice(s, it, null); this.refresh(); };
-          row.appendChild(sl); row.appendChild(lab); row.appendChild(rs); body.appendChild(row);
+          row.appendChild(sl); row.appendChild(lab); row.appendChild(rs); body.appendChild(row); body.appendChild(odds);
         }
       }
       { const cr = M.compostRates(s); body.appendChild(el('div', 'pc-note', `The compost sellers ask ${cr.map((p, i) => ['I', 'II', 'III'][i] + ' ' + formatMoney(p)).join(' · ')} a bag today: price yours against them.`)); }
@@ -780,8 +792,18 @@ export class UI {
       body.appendChild(pk);
       body.appendChild(el('div', 'pc-sec', 'Today'));
       body.appendChild(el('div', 'pc-row', `<span>Sold</span><span>${t.sold} for <b>${formatMoney(t.money)}</b>${t.tips ? ` <span class="up">(${formatMoney(t.tips)} in tips)</span>` : ''}</span></div>`));
-      body.appendChild(el('div', 'pc-note', 'At its worth, shoppers pay and tip: more for what they came for and for stars. Price it higher and those who want it most still pay; some stop and bargain, and the rest walk on. Roots, gourds, vine fruit, grain, berries, flowers, seeds and compost each have their fans. Nothing sells while you are away.'));
-      body.appendChild(el('div', 'pc-note', 'Shoppers want different amounts: usually one to three, now and then a big order of four to eight (two packets of seeds, two bags of compost). A big order expects a little off each.'));
+
+      // Build 133: how selling works, short, one line per idea, the strategy last; folded away once read
+      const guide = document.createElement('details'); guide.className = 'sell-guide'; guide.open = this.sellGuideOpen ?? !m.guideSeen; guide.ontoggle = () => { this.sellGuideOpen = guide.open; if (!guide.open) m.guideSeen = true; };   // open until you fold it
+      guide.innerHTML = `<summary>How selling works</summary><dl>
+        <dt>Worth</dt><dd>What the truck pays for a crop, with no daily limit here. Seeds: the seed price, more for rarer bred kinds. Compost: what the compost sellers ask.</dd>
+        <dt>At worth</dt><dd>Everyone who wants it buys, and tips a little.</dd>
+        <dt>Above worth</dt><dd>Only keen shoppers pay. The rarer it is, the keener they get: common up to ×1.25, rare ×1.7, epic ×2.2, legendary ×3. Fans of its kind pay a bit more.</dd>
+        <dt>Bargaining</dt><dd>Close to their limit, they stop and offer, never under worth. Counter at or under their hidden limit and it sells at your price. Over it, they come up a little each round until their patience runs out. Greedy counters use it up twice as fast.</dd>
+        <dt>Crowd</dt><dd>Reputation brings more shoppers and bigger orders. It grows with every sale (faster with rarer things) and fair deals, and drops when people walk off at a too-dear price. A varied counter with rare things on it draws more too.</dd>
+        <dt>Amounts</dt><dd>Usually 1–3, sometimes a big order of 4–8 (two packets, two bags), which expects a little off each.</dd>
+        <dt>Strategy</dt><dd>Lots of common crops: price at worth (or send them on the truck). A few rare ones: price high, wait for a keen buyer, bargain the rest. Watch the bar under each price.</dd></dl>`;
+      body.appendChild(guide);
       const home = el('button', 'primary', 'Pack up and walk home'); home.style.marginTop = '10px';
       home.onclick = () => { const r = M.packUp(s); if (r.left) this.toast(`${r.left} stay on the counter for next time: no pocket for them`); g.travelTo('farm'); };
       body.appendChild(home);
