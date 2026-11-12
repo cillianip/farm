@@ -649,7 +649,7 @@ await test('the Root Cellar: down the steps from the market (your stall shuts), 
   const CZ = await import('../src/casino.js'), M = await import('../src/market.js');
   const s = S.createState(47); s.money = 10000; s.minutes = 9 * 60;
   assert.ok(!CZ.goDown(s).ok, 'not from the farm'); S.travel(s, 'market'); M.setOpen(s, true);
-  const r = CZ.goDown(s); assert.ok(r.ok && CZ.inCellar(s) && !s.market.open && /shut/.test(r.msg)); assert.ok(CZ.cellarWalkable(s.player.x, s.player.y), 'you arrive on the floor');
+  const r = CZ.goDown(s); assert.ok(r.ok && CZ.inCellar(s) && !s.market.open && /shut/.test(r.msg)); assert.ok(CZ.cellarWalkable(CZ.CELLAR.foot.x, CZ.CELLAR.foot.y), 'you step off the stairs onto the floor');
   assert.ok(!CZ.cellarWalkable(CZ.CELLAR.basket.x + 1, CZ.CELLAR.basket.y + 1), 'tables are in the way'); assert.ok(!CZ.cellarWalkable(5, 0.5), 'so are the walls');
   assert.equal(CZ.spinWheel(s, {}).msg, `The least you can stake is $${CONFIG.casino.wheel.min}`); assert.ok(/at most/.test(CZ.spinWheel(s, { root: CONFIG.casino.wheel.max + 1 }).msg));
   for (const k of Object.keys(CZ.WHEEL_KINDS)) assert.equal(CZ.WHEEL.filter(x => x === k).length, CZ.WHEEL_KINDS[k].n, k);
@@ -660,6 +660,8 @@ await test('the Root Cellar: down the steps from the market (your stall shuts), 
   assert.equal(CZ.ensureCellar(s).today.staked, Math.round((staked + a.staked) * 100) / 100, 'the cashier counts it');
   assert.ok(CZ.goUp(s, M.MARKET.cellar.out).ok); assert.ok(!CZ.inCellar(s) && M.walkable(s.player.x, s.player.y), 'back in the square, on your feet');
   CZ.goDown(s); S.travel(s, 'farm'); S.travel(s, 'market'); assert.ok(!CZ.inCellar(s), 'a new trip starts in the square');
+  CZ.goDown(s); const day = S.dayOf(s), rep = S.sleep(s, { forced: true }); assert.ok(CZ.inCellar(s) && s.market.at && S.dayOf(s) === day + 1, 'the night in the cellar: you wake there (Build 143)'); assert.ok(rep.lines.some(l => /Root Cellar/.test(l)));
+  assert.ok(CZ.cellarWalkable(s.player.x, s.player.y)); CZ.goUp(s, M.MARKET.cellar.out); S.sleep(s, { forced: true }); assert.ok(!s.market.at, 'the night in the square: home');
 });
 await test('the basket: an empty basket fills card by card; the first pest of a kind is shooed, a second spoils it and the stake is lost; cash out pays the basket less the cut; the odds shown are the deck\'s; careful play still loses a little in the long run', async () => {
   const CZ = await import('../src/casino.js'); const s = S.createState(49); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
@@ -1086,7 +1088,7 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   s.money = 0; assert.equal(M.buyFromMerchant(s, 'seeds', sd.id).msg, 'Not enough money');
   r = M.packUp(s); assert.ok(r.ok); r = S.travel(s, 'farm'); assert.ok(r.ok, r.msg); assert.ok(!s.market.at); assert.equal(s.player.x, home.x);
   s.minutes = (S.dayOf(s) - 1) * 1440 + 10 * 60; assert.ok(S.travel(s, 'market').ok); s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; const rep = S.sleep(s); assert.ok(!s.market.at && rep.lines.some(l => /walked home/.test(l)), 'the night sends you home');
-  s.minutes = (S.dayOf(s) - 1) * 1440 + (C.close - 0.5) * 60; assert.ok(/too late/.test(S.travel(s, 'market').msg));
+  s.minutes = (S.dayOf(s) - 1) * 1440 + (C.close - 0.5) * 60; assert.ok(S.travel(s, 'market').ok, 'never too late: the Root Cellar is open all hours (Build 143)'); S.travel(s, 'farm');
 });
 
 console.log('pumps');

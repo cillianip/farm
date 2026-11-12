@@ -21,7 +21,12 @@ export const CELLAR = {
   basket: { x: 3, y: 6, w: 3, h: 2 },
   race: { x: 10, y: 6, w: 4, h: 2 },
   barrels: [{ x: 1, y: 8 }, { x: 14, y: 8 }, { x: 14, y: 3 }],
-  patrons: [{ x: 4.5, y: 8.6, v: 1, dir: 'up' }, { x: 11.2, y: 8.6, v: 3, dir: 'up' }, { x: 9.6, y: 3.7, v: 4, dir: 'up' }, { x: 13.4, y: 3.5, v: 2, dir: 'up' }],
+  door: { x: 4, y: 1.5 }, foot: { x: 4, y: 3.2 },   // Build 143: the top of the stairs, and where you step off them
+  // Build 143: the regulars wander between tables on routes clear of the furniture, stopping to look about
+  patrons: [
+    { v: 1, path: [[4.5, 8.8], [7.2, 9.2], [5.2, 9.4]] }, { v: 3, path: [[11.2, 8.8], [8.6, 8.9], [12.6, 9.3]] },
+    { v: 4, path: [[9.6, 3.7], [8, 4.3], [10.6, 4.8]] }, { v: 2, path: [[13.4, 3.6], [12.2, 4.6], [13.2, 5.2]] }, { v: 5, path: [[7.5, 5.2], [8.6, 7.4], [6.8, 6.6]] },
+  ],
 };
 const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
 export function cellarWalkable(x, y) {
@@ -44,7 +49,7 @@ export function goDown(state) {
   if (state.carrying) return fail('Put down what you carry first');
   const shut = !!m.open; if (m.open) setOpen(state, false);
   m.room = 'cellar'; ensureCellar(state); state.player.sit = null;
-  state.player.x = CELLAR.arrive.x; state.player.y = CELLAR.arrive.y; state.player.dir = 'down';
+  state.player.x = CELLAR.door.x; state.player.y = CELLAR.door.y; state.player.dir = 'down';   // at the top of the stairs: game.js walks you down them
   return { ok: true, msg: shut ? 'Your stall is shut while you are below' : '' };
 }
 export function goUp(state, at) {
@@ -172,4 +177,18 @@ export function raceStart(state, bets) {
   const won = clean[res.winner] ? r2(clean[res.winner] * race.odds[res.winner]) : 0; payout(state, won);
   Object.assign(race, { over: true, bets: clean, winner: res.winner, track: res.track, won, staked: total, humidity: hum });
   return { ok: true, msg: '', winner: res.winner, track: res.track, won, staked: total, net: r2(won - total) };
+}
+
+// Build 143: where a regular is at a moment: walking their route at an easy pace, stopping at each spot for a few seconds
+// and looking about. Pure of the clock, so it needs no saving.
+export function patronAt(q, i, secs) {
+  const legs = q.path.map((a, k) => { const b = q.path[(k + 1) % q.path.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, b, walk: d / 0.9, stay: 3 + ((i * 7 + k * 5) % 4) }; });
+  const total = legs.reduce((t, l) => t + l.walk + l.stay, 0); let t = (secs + i * 5.3) % total;
+  for (const [k, l] of legs.entries()) {
+    if (t < l.stay) { const look = ['up', 'left', 'down', 'right'][(Math.floor(t / 1.6) + i + k) % 4]; return { x: l.a[0], y: l.a[1], dir: look, moving: false }; }
+    t -= l.stay;
+    if (t < l.walk) { const f = t / l.walk, dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1]; return { x: l.a[0] + dx * f, y: l.a[1] + dy * f, dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), moving: true }; }
+    t -= l.walk;
+  }
+  return { x: q.path[0][0], y: q.path[0][1], dir: 'down', moving: false };
 }

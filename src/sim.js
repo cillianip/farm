@@ -1539,7 +1539,8 @@ export function makeModelFarm() {
 export function sleep(state, opts = {}) {
   const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [] };
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
-  if (state.market?.at) { M.arrive(state, 'farm'); report.lines.push('You walked home from the market in the dark.'); }
+  if (state.market?.at && state.market.room === 'cellar') { state.player.x = 4; state.player.y = 3.2; state.player.dir = 'down'; report.lines.push('You slept it off in the Root Cellar. The cellar never shuts.'); }   // Build 143: open all night: you wake where you were
+  else if (state.market?.at) { M.arrive(state, 'farm'); report.lines.push('You walked home from the market in the dark.'); }
   // jump to wakeHour of the next day (or of today if it's already past midnight)
   const fedAtBed = Math.min(state.hunger ?? 100, state.thirst ?? 100) / 100;
   const h = hourOf(state);

@@ -226,7 +226,8 @@ export class UI {
     requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('open')));
     this.openPanel = { title, builder, key }; this.renderHotbar();
   }
-  refresh() { if (this.openPanel) { const b = $('panel-body'); const sc = b.scrollTop; b.innerHTML = ''; this.openPanel.builder(b); b.scrollTop = sc; } this.renderHotbar(); this.updateHud(); }
+  refresh() { if (this.panelHover) this.hideHover();   // Build 143: the slot under the mouse goes with the rebuild, so its card must too
+    if (this.openPanel) { const b = $('panel-body'); const sc = b.scrollTop; b.innerHTML = ''; this.openPanel.builder(b); b.scrollTop = sc; } this.renderHotbar(); this.updateHud(); }
 
 
   // Compost bin: the heap on the left (click a plant to take it back), what it will make on the right, your crops and
@@ -995,9 +996,15 @@ export class UI {
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {
-    const s = this.state, c = CZ.ensureCellar(s);
-    this.show('The cashier', body => {
-      body.appendChild(el('div', 'muted', '"Chips? We take cash here, love. Every table pays out on the spot."'));
+    const s = this.state, c = CZ.ensureCellar(s), g = this.game;
+    this.show('The bar', body => {
+      body.appendChild(el('div', 'muted', '"What\'ll it be? And chips? We take cash here, love. Every table pays out on the spot."'));
+      // Build 143: drinks. Water is on the house for now
+      body.appendChild(el('div', 'pc-sec', 'Drinks'));
+      for (const d of [{ name: 'Water bottle', note: 'Cold from the well. Puts your thirst right.', price: 0 }]) {
+        const row = el('div', 'cat-row afford'); row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>${d.name}</b></div><div class="muted">${d.note}</div>`)); row.appendChild(el('div', 'cat-price', d.price ? formatMoney(d.price) : 'Free'));
+        const b = el('button', 'primary', 'Drink'); b.onclick = () => { this.closePanel(); g.startAction('drink', CZ.CELLAR.bar.x + 1, CZ.CELLAR.bar.y, CONFIG.actions.drinkSeconds); }; row.appendChild(b); body.appendChild(row);
+      }
       const row = (label, t) => { const net = t.won - t.staked; body.appendChild(el('div', 'pc-row', `<span>${label}</span><span>staked ${formatMoney(t.staked)} · won ${formatMoney(t.won)} · <b class="${net < 0 ? 'down' : 'up'}">${net < 0 ? '-' : '+'}${formatMoney(Math.abs(net))}</b></span>`)); };
       body.appendChild(el('div', 'pc-sec', 'Your tally')); row('Today', c.today); row('All told', c.lifetime);
       body.appendChild(el('div', 'pc-note', 'Every game here is fair to its odds, less the house\'s cut. In the long run the house wins; on the night, anyone can.'));

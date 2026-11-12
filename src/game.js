@@ -217,13 +217,12 @@ export class Game {
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
-      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
-      if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the stairs, the wheel, the cashier
-        const Cl = CZ.CELLAR; near({ ...Cl.stairs, h: 2.6 }, () => this.useStairs('up')); near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
+      if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the wheel, the bar, the tables (Build 143: checked first, so the square's stalls are never "near" down here; the stairs you walk up)
+        const Cl = CZ.CELLAR; near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
         near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace());
         if (best) best.open(); return;
       }
-      near(MARKET.cellar, () => this.useStairs('down'));
+      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
       if (best) best.open(); return;
@@ -321,7 +320,7 @@ export class Game {
     if (!it) for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'planter' && !(t.obj.held?.length) && !(t.obj.out?.length)) out.push({ kind: 'mswitch', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: (t.obj.off ? 'Switch on' : 'Switch off') + (t.obj.kind === 'dryer' ? '  (E: open)' : '') });
     for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'dryer' && t.obj.kind !== 'planter' && t.obj.held?.length) { const n = S.heldCount(t.obj.held); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); }
     { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.belt && t.load?.length && !t.obj) { const n = S.heldCount(t.load); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); } } }
-    { const Rs = S.roadSignPos(s),   /* Build 141: first in the list (the truck no longer takes its click), its target up on the taller post when a truck is parked */ late = S.hourOf(s) >= CONFIG.market.close - 1; out.unshift({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24 - (s.truck ? 16 : 0), 36, 24 + (s.truck ? 16 : 0)], label: s.carrying ? 'Put down what you carry first' : late ? 'Too late to go to the market today' : 'Go to the market  (an hour\'s walk)' }); }
+    { const Rs = S.roadSignPos(s),   /* Build 141: first in the list (the truck no longer takes its click), its target up on the taller post when a truck is parked */ late = S.hourOf(s) >= CONFIG.market.close - 1; out.unshift({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24 - (s.truck ? 16 : 0), 36, 24 + (s.truck ? 16 : 0)], label: s.carrying ? 'Put down what you carry first' : late ? 'To the market  (the square is shut; the Root Cellar never is)' : 'Go to the market  (an hour\'s walk)' }); }
     if ((!it || it.kind === 'tool') && s.truck) { const w = s.world, forks = s.forklift?.mounted && s.forklift.crates.length; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { if (!(forks ? isCleared(w, x, y) && Math.abs(x + 0.5 - s.player.x) < 3 && Math.abs(y + 0.5 - s.player.y) < 3 : S.inBayOf(s, x, y))) continue; const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && !t.track && !t.tilled && !t.obj && !isTruckTile(x, y)) out.push({ kind: 'bayspot', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: forks ? 'Set a crate down' : 'Set a free crate here' }); } }
     if (s.truck) { const Bd = B.board; out.push({ kind: 'board', near: { ...Bd, w: 1, h: 1 }, rect: [Bd.x * 16 - 10, (Bd.y + 1) * 16 - 24, 36, 14], label: `Loading bay · ${S.bayBoard(s).count} tonight  (E: open)` }); }
     const Sg = B.sign; if (s.truck && parcels) out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` }); else out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: s.orders.length ? `Catalogue  (${s.orders.length} ordered)` : this.flag ? 'Catalogue  (new: you can afford something)' : 'Catalogue' });
@@ -383,8 +382,6 @@ export class Game {
       case 'sign': { if (s.truck && s.parcels?.length) return this.interact({ kind: 'crate', near: BUILDINGS.sign }); this.openSign(); return true; }
       case 'roadsign': { this.travelTo('market'); return true; }
       case 'homesign': { this.travelTo('farm'); return true; }
-      case 'cellar': { this.useStairs('down'); return true; }   // Build 138
-      case 'upstairs': { this.useStairs('up'); return true; }
       case 'wheel': { this.ui.openWheel(); return true; }
       case 'basket': { this.ui.openBasket(); return true; }
       case 'race': { this.ui.openRace(); return true; }
@@ -435,6 +432,7 @@ export class Game {
   }
   // what the hover card shows as the tile's title
   tileInfo(x, y) {
+    if (CZ.inCellar(this.state)) return this.cellarInfo(x, y);   // Build 143: the cellar's own things, not the square's
     if (this.state.market?.at) return this.marketInfo(x, y);
     const w = this.state.world, t = tileAt(w, x, y);
     if (!t) return { title: '' };
@@ -621,6 +619,10 @@ export class Game {
     const x0 = p.x, y0 = p.y;
     if (free(p.x + dx * sp, p.y)) p.x += dx * sp;
     if (free(p.x, p.y + dy * sp)) p.y += dy * sp;
+    if (dy < 0 && this.state.market?.at && !this.stairs) {   // Build 143: walk up into the cellar's door, or up its stairs
+      const D = CZ.inCellar(this.state) ? { x: CZ.CELLAR.door.x, y: 2.75, r: 0.75 } : { x: MARKET.cellar.door.x, y: 6.4, r: 0.55 };
+      if (Math.abs(p.x - D.x) < D.r && p.y < D.y) this.useStairs(CZ.inCellar(this.state) ? 'up' : 'down');
+    }
     if (wheels && this.rollV > 0.5 && Math.hypot(p.x - x0, p.y - y0) < sp * 0.15) {   // ran into something: a thud, a jolt, start again
       this.rollV = 0; if (!this.jolt) { this.jolt = 0.18; this.sound.play('drop'); }
     }
@@ -1012,7 +1014,15 @@ export class Game {
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
-    drawables.push({ y: p.y, draw: () => {
+    const fx0 = this.playerFx;
+    drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
+      if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale; ctx.save(); ctx.translate(fxp, fyp); ctx.scale(fx0.scale, fx0.scale); ctx.translate(-fxp, -fyp); ctx.filter = `brightness(${(1 - fx0.dark).toFixed(2)})`; }   // Build 143: going in at a door: smaller and darker
+      try { this.drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame); } finally { if (fx0) ctx.restore(); }
+    } });
+    return { p, px, py };
+  }
+  drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame) {
+    {
       if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
       const pose = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
@@ -1083,8 +1093,7 @@ export class Game {
       }
       { const at = this.action?.type, hoeing = at === 'hoe' || at === 'clear' || at === 'drain' || at === 'wither' || at === 'pull' || at === 'flatten';
         if (hoeing || at === 'water') { const phase = hoeing ? Math.floor(this.action.t / (this.action.dur / 3) * 2) % 2 : Math.floor(now / 120) % 2; ctx.drawImage(toolOverlay(hoeing ? 'hoe' : 'can', p.dir, phase), px, py, T, PLAYER_H * CONFIG.scale); } }
-    } });
-    return { p, px, py };
+    }
   }
   // Everything over the scene, farm or market: the light, the weather, the floats, the HUD, the cursor and its prompt.
   renderOverlay(ctx, s, cx, cy, now, p, px, py, w) {
@@ -1155,8 +1164,13 @@ export class Game {
     }
     if (this.demo) { const msg = 'MODEL FARM: A GUIDE, NOT YOURS. HOVER THINGS. SETTINGS GOES HOME'; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect(this.vw / 2 - tw / 2 - 10, 6, tw + 20, 22); drawText(ctx, msg, this.vw / 2 - tw / 2, 10, '#f6c453', 2); }
     if (this.landMode) { const msg = `LAND DEED: CLICK A HIGHLIGHTED PLOT TO CLAIM IT   ${s.deeds} LEFT   ESC = LATER`; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect((this.vw - tw) / 2 - 12, 110, tw + 24, 26); drawText(ctx, msg, (this.vw - tw) / 2, 118, '#f6c453', 2); }
-    if (this.stairs) { const t0 = this.stairs.t, a = t0 < 0.5 ? t0 / 0.5 : Math.max(0, 1 - (t0 - 0.65) / 0.5); ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh);   // Build 138: down or up the steps
-      if (this.stairs.dir === 'down' && t0 > 0.3 && t0 < 0.95) { const sc = Math.max(2, Math.round(CONFIG.scale * 0.75)), txt = 'THE ROOT CELLAR'; drawText(ctx, txt, (this.vw - textWidth(txt, sc)) / 2, this.vh / 2 - 4 * sc, `rgba(246,196,83,${Math.min(1, a * 1.4).toFixed(2)})`, sc, null); } }
+    if (this.stairs) {   // Build 143: the dark between, and the place's name held in it
+      const t0 = this.stairs.t - 0.9, D = 1.9, a = t0 < 0 ? 0 : t0 < 0.4 ? t0 / 0.4 : t0 < D - 0.4 ? 1 : Math.max(0, 1 - (t0 - (D - 0.4)) / 0.5);
+      if (a > 0) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
+      const ca = t0 < 0.25 ? 0 : t0 < 0.55 ? (t0 - 0.25) / 0.3 : t0 < D - 0.5 ? 1 : Math.max(0, 1 - (t0 - (D - 0.5)) / 0.3);
+      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), txt = this.stairs.dir === 'down' ? 'THE ROOT CELLAR' : 'THE MARKET', sub = this.stairs.dir === 'down' ? 'OPEN ALL HOURS' : '';
+        drawText(ctx, txt, (this.vw - textWidth(txt, sc)) / 2, this.vh / 2 - 6 * sc, `rgba(246,196,83,${ca.toFixed(2)})`, sc, null);
+        if (sub) drawText(ctx, sub, (this.vw - textWidth(sub, 2)) / 2, this.vh / 2 + 4 * sc, `rgba(245,230,195,${(ca * 0.8).toFixed(2)})`, 2, null); } }
     if (this.trip) { const t0 = this.trip.t, a = t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
     if (this.arrive) {   // the arrival on the farm: out of breath, the deed, and the letterbox bars until the very end
       const A = this.arrive, P = s.player, pxx = P.x * T - cx, pyy = P.y * T - cy - 16 * CONFIG.scale;
@@ -1199,7 +1213,7 @@ export class Game {
     if (T0.t >= 3.4) {
       const r = T0.r, dest = T0.dest; this.trip = null; this.travelling = false;
       for (const e of r?.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
-      if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall with crops in hand to put them on the counter.' : 'The market is shut for the day. Shoppers come between 8 and 6.');
+      if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall with crops in hand to put them on the counter.' : 'The square is shut for the day (shoppers come 8 to 6). The Root Cellar, on the right, never shuts.');
       if (r?.ok && dest === 'farm') this.ui.toast('Home.');
     }
   }
@@ -1233,7 +1247,8 @@ export class Game {
     person(8, Cl.race.x + 2.6, Cl.race.y - 0.2, 'down');                // the bookie
     drawables.push({ y: Cl.race.y + 2, draw: () => img(raceTableSprite(), X(Cl.race.x), Y(Cl.race.y) - 2 * u) });
     for (const b of Cl.barrels) drawables.push({ y: b.y + 1, draw: () => img(barrelSprite(), X(b.x), Y(b.y + 1) - 20 * u) });
-    for (const q of Cl.patrons) person(q.v, q.x, q.y, q.dir, Math.sin(now / 700 + q.x) > 0.6 ? 1 : 0);
+    Cl.patrons.forEach((q, i) => { const at = CZ.patronAt(q, i, now / 1000), fr = at.moving ? Math.floor(now / 140 + i) % 4 : 0;   // Build 143: the regulars wander and look about
+      drawables.push({ y: at.y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(at.x * T) - cx - 10, Math.round(at.y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(q.v, at.dir, fr), Math.round(at.x * T - T / 2) - cx, Math.round(at.y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } }); });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
     // the light: warm pools round each lantern, flickering a little; dark at the edges
@@ -1244,23 +1259,33 @@ export class Game {
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: H });
   }
   // Build 138: down to the Root Cellar and back up: a quick fade with the place changing in the dark
+  // Build 143: walk into the door (or up the stairs) and you go: you walk on into it, smaller and darker as you go; the
+  // dark, the place's name; then you come out at the other end, growing back to your size as you step off.
   useStairs(dir) {
     if (this.stairs || this.travelling || this.sleeping) return;
-    if (dir === 'down' && this.state.carrying) { this.ui.toast('Put down what you carry first'); return; }
-    this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; this.state.player.sit = null;
-    this.stairs = { t: 0, dir, done: false }; this.sound.play('move');
+    if (this.state.carrying) { this.ui.toast('Put down what you carry first'); return; }
+    const s = this.state, p = s.player, door = dir === 'down' ? MARKET.cellar.door : CZ.CELLAR.door;
+    this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
+    this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
   }
   updateStairs(dt) {
-    const st = this.stairs, s = this.state; st.t += dt;
-    if (!st.done && st.t >= 0.5) { st.done = true; const r = st.dir === 'down' ? CZ.goDown(s) : CZ.goUp(s, MARKET.cellar.out); st.msg = r.msg; this.save(); }
-    if (st.t >= 1.15) { this.stairs = null; if (st.msg) this.ui.toast(st.msg); }
+    const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9; st.t += dt;
+    const ease = k => k * k * (3 - 2 * k);
+    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
+    if (!st.done && st.t >= IN + 0.4) {   // in the dark: the place changes
+      st.done = true; const r = st.dir === 'down' ? CZ.goDown(s) : CZ.goUp(s, MARKET.cellar.door); st.msg = r.msg;
+      st.from = { x: p.x, y: p.y }; st.to = st.dir === 'down' ? CZ.CELLAR.foot : MARKET.cellar.out;
+    }
+    if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
+    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
+    this.playerFx = { scale: 0.55 + 0.45 * e, dark: 0.7 * (1 - e) };
+    if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; this.save(); if (st.msg) this.ui.toast(st.msg); }
   }
   // Build 138: what you can use in the cellar
   cellarInteractables() {
     const Cl = CZ.CELLAR, out = [];
-    out.push({ kind: 'upstairs', near: { ...Cl.stairs, h: 2.6 }, rect: [Cl.stairs.x * 16, 0, 32, 40], label: 'Up to the market' });
     out.push({ kind: 'wheel', near: Cl.rail, rect: [Cl.wheel.x * 16, 0, 64, 48], label: 'The harvest wheel  (E: play)' });
-    out.push({ kind: 'cashier', near: Cl.bar, rect: [Cl.bar.x * 16, 8, 48, 32], label: 'The cashier  (E: open)' });
+    out.push({ kind: 'cashier', near: Cl.bar, rect: [Cl.bar.x * 16, 8, 48, 32], label: 'The bar  (E: open)' });
     out.push({ kind: 'basket', near: Cl.basket, rect: [Cl.basket.x * 16, Cl.basket.y * 16 - 4, 48, 34], label: 'The basket  (E: play)' });
     out.push({ kind: 'race', near: Cl.race, rect: [Cl.race.x * 16, Cl.race.y * 16 - 8, 64, 38], label: 'The seed race  (E: play)' });
     return out;
@@ -1268,7 +1293,6 @@ export class Game {
   marketInteractables() {
     const s = this.state, it = this.hotbarItem(), out = [];
     if (CZ.inCellar(s)) return this.cellarInteractables();
-    { const Ce = MARKET.cellar; out.push({ kind: 'cellar', near: { x: Ce.x, y: Ce.y, w: Ce.w, h: Ce.h + 1 }, rect: [Ce.x * 16, Ce.y * 16 - 12, 32, 44], label: 'Down to the Root Cellar' }); }
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
       if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: it && (it.kind === 'crop' || it.kind === 'product') ? 'Put it on the counter  (E: open)' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
@@ -1281,7 +1305,17 @@ export class Game {
     const H = MARKET.homeSign; out.push({ kind: 'homesign', near: { x: H.x, y: H.y, w: 1, h: 1 }, rect: [H.x * 16 - 10, (H.y + 1) * 16 - 22, 36, 12], label: "Walk home  (an hour)" });
     return out;
   }
+  cellarInfo(x, y) {
+    const Cl = CZ.CELLAR, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
+    if (inR(Cl.wheel) || inR(Cl.rail)) return { title: 'The harvest wheel', sub: 'Chips on a kind of crop, then spin. Click to play.' };
+    if (inR(Cl.basket)) return { title: 'The basket', sub: 'Draw cards, cash out before a second pest spoils it. Click to play.' };
+    if (inR(Cl.race)) return { title: 'The seed race', sub: 'Four seeds, first to ripen wins. Click to bet.' };
+    if (inR(Cl.bar)) return { title: 'The bar', sub: 'A drink, and the cashier\'s tally. Click to open.' };
+    if (inR({ ...Cl.stairs, h: 3 })) return { title: 'Up to the market', sub: 'Walk up the stairs.' };
+    return null;
+  }
   marketInfo(x, y) {
+    { const Ce = MARKET.cellar; if (x >= Ce.x && x < Ce.x + Ce.w + 0.5 && y >= Ce.y - 1 && y < Ce.y + Ce.h + 1) return { title: 'The Root Cellar', sub: 'Steps down to the casino under the market. Open all hours. Walk up into the door.' }; }
     const s = this.state, F = MARKET.fountain;
     for (const st of Object.values(MARKET.stalls)) if (y >= st.y - 1 && y <= st.y + 1 && x >= st.x && x < st.x + st.w) {
       if (st.key === 'yours') return { title: 'Your stall', sub: `${M.counterCount(s)} on the counter. Shoppers buy what they like at full price and tip as they pass. Sold today: ${s.market.today.sold} for ${formatMoney(s.market.today.money)}. The chest in the back keeps stock between visits.` };
@@ -1306,7 +1340,7 @@ export class Game {
     const drawables = [];
     const Ce = MARKET.cellar, inGap = (x, y) => x >= Ce.x && x < Ce.x + Ce.w && y >= Ce.y - 1 && y <= Ce.y + Ce.h;   // Build 138: the trees part for the cellar's mound
     for (let x = 20; x < W; x++) ctx.drawImage(trackTile((x + 6) % 3), x * T - cx, (Ce.y + Ce.h) * T - cy, T, T);   // a path round to it
-    drawables.push({ y: Ce.y + Ce.h, draw: () => { ctx.drawImage(cellarEntranceSprite(), Ce.x * T - cx, (Ce.y + Ce.h) * T - cy - 36 * u, 32 * u, 36 * u); ctx.drawImage(roadSignSprite('CELLAR'), (Ce.x - 1.6) * T - cx, (Ce.y + Ce.h) * T - cy - 22 * u, 36 * u, 24 * u); } });
+    drawables.push({ y: Ce.y + Ce.h, draw: () => { ctx.drawImage(cellarEntranceSprite(), Ce.x * T - cx, (Ce.y + Ce.h) * T - cy - 36 * u, 32 * u, 36 * u); } });   // Build 143: its name on a plank over the arch
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((y <= 1 || y >= H - 1 || x === 0 || x === W - 1) && !(y >= H - 1 && x >= G.x && x < G.x + G.w) && !inGap(x, y)) { const v = (x * 7 + y * 13) % 3; drawables.push({ y: y + 1, draw: () => ctx.drawImage(treeSprite(v), x * T - cx - 2 * u, y * T - cy - T, 20 * u, 32 * u) }); }
     for (const st of Object.values(MARKET.stalls)) {
       const sx = st.x * T - cx;

@@ -13,12 +13,13 @@ const STONE = ['#9a968c', '#857f74', '#6e6b63', '#bdb9ae'], DARK = '#1c1612';
 
 // The way down (32×36): a grassy mound, a stone arch in its face, steps going down into the dark, a lantern each side
 export function cellarEntranceSprite() {
-  return sprite('cellarEntrance', 32, 36, P => {
+  return sprite('cellarEntrance2', 32, 36, (P, ctx) => {
     for (let y = 4; y < 36; y++) { const k = (35 - y) / 31, hw = Math.round(16 * Math.sqrt(Math.max(0, 1 - k * k))); P.rect(16 - hw, y, hw * 2, 1, y < 8 ? '#7cbb58' : '#6faa4f'); P.px(16 - hw, y, '#4a7f33'); P.px(15 + hw, y, '#4a7f33'); }   // the mound
     for (let i = 0; i < 14; i++) P.px(5 + (i * 7) % 22, 7 + (i * 5) % 9, i % 2 ? '#8ac764' : '#5a9a40');   // tufts on it
     P.rect(7, 16, 18, 20, STONE[1]); P.rect(9, 14, 14, 2, STONE[1]); P.rect(8, 15, 1, 1, STONE[1]); P.rect(23, 15, 1, 1, STONE[1]);   // the arch
     for (let y = 14; y < 36; y += 3) for (let x = 7 + ((y / 3) % 2) * 2; x < 25; x += 4) P.rect(x, y, 3, 2, (x + y) % 3 ? STONE[0] : STONE[2]);   // its stones
-    P.rect(15, 13, 2, 3, '#c9a227'); P.px(15, 13, '#ffe27a');   // the keystone, a little gold
+    P.rect(2, 7, 28, 8, '#3b2314'); P.rect(3, 8, 26, 6, '#8c5a2b'); P.rect(3, 8, 26, 1, '#b07a3e'); drawText(ctx, 'CELLAR', 4, 9, '#f5e6c3', 1, null);   // its name on a plank over the arch
+    P.rect(15, 15, 2, 2, '#c9a227'); P.px(15, 15, '#ffe27a');   // the keystone, a little gold
     P.rect(10, 19, 12, 17, DARK); P.px(10, 19, STONE[1]); P.px(21, 19, STONE[1]);   // the opening
     for (const [y, c] of [[33, '#7a6a58'], [30, '#5a4e40'], [27, '#40362c'], [24, '#2c241e'], [21, '#221c17']]) { P.rect(10, y, 12, 1, c); P.rect(10, y + 1, 12, 1, '#16110d'); }   // steps going down
     for (const x of [4, 26]) { P.rect(x, 20, 2, 1, '#3b2314'); P.rect(x - 1, 21, 4, 5, '#3b2314'); P.rect(x, 22, 2, 3, '#ffcf5a'); P.px(x, 22, '#fff3cf'); P.rect(x - 1, 26, 4, 1, '#3b2314'); }   // lanterns

@@ -40,14 +40,14 @@ export const MARKET = {
   homeSign: { x: 13, y: 12 },                                // beside the gate, off the shoppers' round
   start: { x: 11, y: 11.5 },
   paved: { x0: 2, x1: 19, y0: 2, y1: 11 },                   // the cobbles
-  cellar: { x: 20, y: 4, w: 2, h: 2, out: { x: 20.4, y: 6.7 } },   // Build 138: the steps down to the Root Cellar, in a mound through a gap in the trees on the right
+  cellar: { x: 19.5, y: 4, w: 2, h: 2, door: { x: 20.47, y: 5.2 }, out: { x: 20.4, y: 6.7 } },   // Build 138: the steps down to the Root Cellar, in a mound through a gap in the trees on the right; Build 143: walk up into its door
   // Build 127: the ring the shoppers walk between their errands, round the fountain: NW, your counter, NE, SE, bottom, SW
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
   bounds: { x0: 1.5, x1: 20.5, y0: 1.3, y1: 12.6 },
 };
 const BLOCKED = [
-  { x: 20, y: 4, w: 2, h: 2 },   // the cellar's mound
+  { x: 19.5, y: 4, w: 2, h: 2 },   // the cellar's mound
   { x: MARKET.fountain.x, y: 7.75, w: MARKET.fountain.w, h: 1.35 },   // Build 142: the fountain stands in its basin: the ground behind it, by the column, is open
   ...['seeds', 'hardware'].map(k => ({ x: MARKET.stalls[k].x, y: MARKET.stalls[k].y, w: 2, h: 2 })),   // the merchants' stalls
   ...MARKET.deco.map(d => ({ x: d.x, y: d.y, w: 2, h: 2 })),
@@ -97,7 +97,7 @@ export function depart(state, dest) {
   if (dest === 'market' && m.at) return fail('You are here');
   if (dest === 'farm' && !m.at) return fail('You are home');
   if (state.carrying) return fail('Put down what you carry first');
-  if (dest === 'market' && hourOf(state) >= CONFIG.market.close - 1) return fail(`The market shuts at ${CONFIG.market.close - 12}pm: too late to go today`);
+  // Build 143: no longer too late to go: the square shuts at six, but the Root Cellar under it never does
   if (dest === 'market') m.farmPos = { x: state.player.x, y: state.player.y, dir: state.player.dir };
   if (state.barrow) state.barrow.held = false;   // the barrow stays home
   if (state.forklift?.mounted) { state.forklift.mounted = false; state.forklift.x = state.player.x - 0.5; state.forklift.y = state.player.y - 0.5; }   // and so does the forklift
