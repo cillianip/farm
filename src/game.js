@@ -380,7 +380,7 @@ export class Game {
       case 'truck': { if (s.forklift?.mounted && s.forklift.crates.length) { if (this.forkAnim) return true; const was = [...s.forklift.crates], r = S.forkLoad(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'load', t: 0, crates: was, n: r.n || 1 }; this.addFloat(r.float, S.truckSpotOf(s).x + 1.5, S.truckSpotOf(s).y - 0.3, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; } this.ui.openCrate(); return true; }
       case 'bayspot': { const r = s.forklift?.mounted && s.forklift.crates.length ? S.forkDrop(s, o.x, o.y) : S.setCrate(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y, '#ffffff'); this.sound.play('stake'); this.save(); } return true; }
       case 'mstore': { const ch = s.market.store; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.near.x + 0.5, o.near.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
-      case 'bench': {   // Build 127: sit on the free seat nearest where you clicked, facing the fountain; any move stands you up
+      case 'seat': {   // Build 127/128: sit on the free seat nearest where you clicked ('seat', not 'bench': that is the breeding bench), facing the fountain; any move stands you up
         const taken = M.seatTaken(s), mx = (this.mouse.x + this.cam.x) / T, seat = M.seatsOf().filter(q => q.bench === o.bench && !taken.has(`${q.x},${q.y}`)).sort((a, b) => Math.abs(a.x - mx) - Math.abs(b.x - mx))[0];
         if (!seat) { this.ui.toast('No room on this bench'); return true; }
         s.player.sit = `${seat.x},${seat.y}`; s.player.x = seat.x; s.player.y = seat.y; s.player.dir = 'up'; this.sound.play('drop'); return true;
@@ -1190,7 +1190,7 @@ export class Game {
     }
     const St = MARKET.store; out.push({ kind: 'mstore', near: { x: St.x, y: St.y, w: 1, h: 1 }, rect: [St.x * 16 - 1, (St.y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : 'Tent chest') + '  (E: open)' });
     const F = MARKET.fountain; out.push({ kind: 'fountain', near: F, rect: [F.x * 16, F.y * 16 - 4, F.w * 16, F.h * 16 + 4], label: it ? 'The fountain' : 'Drink' });
-    if (!s.player.sit) MARKET.seats.forEach((q, bi) => out.push({ kind: 'bench', bench: bi, near: { x: q.x, y: q.y, w: q.w, h: 1 }, rect: [q.x * 16, (q.y + 1) * 16 - 16, q.w * 16, 16], label: 'Sit down' }));   // Build 127
+    if (!s.player.sit) MARKET.seats.forEach((q, bi) => out.push({ kind: 'seat', bench: bi, near: { x: q.x, y: q.y, w: q.w, h: 1 }, rect: [q.x * 16, (q.y + 1) * 16 - 16, q.w * 16, 16], label: 'Sit down' }));   // Build 127
     const H = MARKET.homeSign; out.push({ kind: 'homesign', near: { x: H.x, y: H.y, w: 1, h: 1 }, rect: [H.x * 16 - 10, (H.y + 1) * 16 - 22, 36, 12], label: "Walk home  (an hour)" });
     return out;
   }

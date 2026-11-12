@@ -55,13 +55,18 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
     const hy = top + h - 7; for (let x = 0; x < W + 12; x += 6) { const sx = ((x - scroll * 0.95) % (W + 12) + W + 12) % (W + 12) - 6; R(sx, hy - 3 - (x % 12 ? 1 : 0), 7, 7, '#3f7a3a'); R(sx + 1, hy - 3, 3, 1, '#5f9a4a'); if (x % 18 === 0) R(sx + 3, hy - 2, 1, 1, '#f2a7c3'); }   // the hedge along the road
     return hz;
   };
-  const bus = (bx, by, wheel) => {   // the country bus, side on, nose to the right (72×34)
-    R(bx + 2, by + 4, 68, 22, '#3f8f8a'); R(bx + 2, by + 4, 68, 2, '#5fb0aa'); R(bx, by + 24, 72, 4, '#2f6f6a');
-    R(bx + 4, by + 2, 60, 3, '#e9dcc0'); R(bx + 2, by + 15, 68, 3, '#e9dcc0');                                         // the roof rail and the cream stripe
-    for (let i = 0; i < 6; i++) { R(bx + 6 + i * 9, by + 7, 7, 7, '#a8d8ef'); R(bx + 6 + i * 9, by + 7, 7, 1, '#e4f4fb'); }   // windows
-    R(bx + 61, by + 6, 7, 18, '#2f6f6a'); R(bx + 62, by + 7, 5, 8, '#a8d8ef');                                              // the door at the front
-    R(bx + 70, by + 20, 2, 3, '#f6c453'); R(bx + 69, by + 26, 3, 2, '#5c6273');                                             // lamp, bumper
-    for (const wx of [14, 56]) { disc(bx + wx, by + 28, 5, '#2a2a2a'); disc(bx + wx, by + 28, 3, '#5c6273'); const a = wheel; R(bx + wx + Math.round(Math.cos(a) * 2), by + 28 + Math.round(Math.sin(a) * 2), 1, 1, '#c2c8d6'); R(bx + wx - Math.round(Math.cos(a) * 2), by + 28 - Math.round(Math.sin(a) * 2), 1, 1, '#c2c8d6'); }
+  // Build 128: one bus, one size (150×56), seen from outside on the road and cut away inside: a cabin a farmer and a half
+  // tall, three windows and the windscreen in the same places both ways
+  const BW = 150, BH = 56, winX = k => 10 + k * 38;
+  const bus = (bx, by, wheel) => {   // outside, nose to the right; by: the roof's top
+    const floor = by + 46, ceil = floor - 38;
+    R(bx, by, BW, 8, '#3f8f8a'); R(bx, by, BW, 2, '#5fb0aa'); R(bx + 6, by - 2, BW - 12, 2, '#e9dcc0');                        // the roof
+    R(bx, ceil, BW, floor - ceil + 10, '#3f8f8a'); R(bx, floor - 4, BW, 3, '#e9dcc0'); R(bx, floor + 6, BW, 4, '#2f6f6a');     // the body, the cream stripe, the skirt
+    for (let k = 0; k < 3; k++) { R(bx + winX(k), ceil + 6, 30, 16, '#a8d8ef'); R(bx + winX(k), ceil + 6, 30, 2, '#e4f4fb'); R(bx + winX(k) + 14, ceil + 6, 2, 16, '#3f8f8a'); }   // windows
+    R(bx + BW - 26, ceil + 2, 22, 24, '#a8d8ef'); R(bx + BW - 26, ceil + 2, 22, 2, '#e4f4fb');                                  // the windscreen
+    R(bx + BW - 40, ceil + 4, 12, floor - ceil - 4, '#2f6f6a'); R(bx + BW - 38, ceil + 6, 8, 14, '#a8d8ef');                   // the door
+    R(bx + BW - 3, floor - 2, 3, 3, '#f6c453'); R(bx + BW - 4, floor + 6, 5, 3, '#5c6273');                                    // lamp, bumper
+    for (const wx of [30, BW - 40]) { disc(bx + wx, floor + 11, 6, '#2a2a2a'); disc(bx + wx, floor + 11, 3, '#5c6273'); R(bx + wx + Math.round(Math.cos(wheel) * 2), floor + 11 + Math.round(Math.sin(wheel) * 2), 1, 1, '#c2c8d6'); }
   };
   const road = (y, scroll) => { R(0, y, W, H - y, '#6c6a66'); R(0, y, W, 2, '#8a877f'); for (let x = 0; x < W + 20; x += 20) R(((x - scroll) % (W + 20) + W + 20) % (W + 20) - 10, y + Math.round((H - y) / 2), 10, 2, '#e9dcc0'); };
   const bubble = (x, y, text) => { const tw = textWidth(text, 1) + 6; R(x - 1, y - 1, tw + 2, 10, '#3b2314'); R(x, y, tw, 8, '#f5e6c3'); R(x + 3, y + 8, 2, 2, '#3b2314'); drawText(ctx, text, (x + 3) * u, (y + 2) * u, '#3b2314', u, null); };
@@ -76,14 +81,14 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
   } else if (S.key === 'road') {   // 1: the bus along the road, the land streaming past
     const ry = Math.round(H * 0.72), scroll = lt * 70;
     land(scroll, 0, ry); road(ry, scroll * 1.6);
-    bus(Math.round(W * 0.36), ry - 30 + (Math.floor(lt * 6) % 2), lt * 9);
+    bus(Math.round(W * 0.3), ry - BH - 2 + (Math.floor(lt * 6) % 2), lt * 9);
   } else if (S.key === 'bus') {   // 2: the bus cut away like a doll's house: the land and road going by outside, a low cabin inside
     const moving = lt < 4, scroll = (moving ? lt : 4) * 70, ry = Math.round(H * 0.8);
     land(scroll, 0, ry); road(ry, scroll * 1.6);
-    const bw = Math.min(W - 24, 260), bx = Math.round((W - bw) / 2), floor = ry - 10, ceil = floor - 38;   // floor to ceiling: about one and a half farmers
+    const bw = BW, bx = Math.round((W - bw) / 2), floor = ry - 12, ceil = floor - 38;   // the same bus as outside: floor to ceiling about one and a half farmers
     R(bx, ceil - 6, bw, 6, '#3f8f8a'); R(bx, ceil - 6, bw, 2, '#5fb0aa'); R(bx + 6, ceil - 8, bw - 12, 2, '#e9dcc0');   // the roof
     R(bx, ceil, bw, floor - ceil, '#e2d2ae');                                                                  // the far wall
-    const wins = []; for (let x = bx + 10; x + 30 < bx + bw - 34; x += 38) wins.push(x);
+    const wins = [0, 1, 2].map(k => bx + winX(k));
     ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect(x * u, (ceil + 6) * u, 30 * u, 16 * u); ctx.rect((bx + bw - 26) * u, (ceil + 2) * u, 22 * u, 24 * u); ctx.clip(); land(scroll, 0, ry); ctx.restore();   // the same land, through the windows
     for (const x of wins) { R(x - 1, ceil + 5, 32, 1, '#2f6f6a'); R(x - 1, ceil + 22, 32, 1, '#2f6f6a'); R(x - 1, ceil + 5, 1, 18, '#2f6f6a'); R(x + 30, ceil + 5, 1, 18, '#2f6f6a'); R(x - 3, ceil + 4, 3, 19, '#b8344a'); R(x + 30, ceil + 4, 3, 19, '#b8344a'); }
     R(bx, floor, bw, 4, '#5a4a3a'); R(bx, floor + 4, bw, 6, '#2f6f6a'); R(bx, floor + 4, bw, 1, '#5fb0aa');     // the floor and the body below it
@@ -106,16 +111,22 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
     else { const frame = walkT > 0 && walkT < 1 ? Math.floor(lt * 7) % 4 : 0; img(playerSprite('right', frame, 'idle'), fx, floor - PH); suitcase(R, fx + 10, floor - 10); }
     if (lt >= 7) bubble(fx + 4, floor - PH - 12, 'THANK YOU!');
     if (lt >= 8.3) bubble(dx - 40, floor - PH - 26, 'MIND HOW YOU GO.');
-  } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a path into a deep green forest
-    const ry = Math.round(H * 0.74);
+  } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a trail opens into the forest, signposted to the farm
+    const ry = Math.round(H * 0.74), px = Math.round(W * 0.66);
     for (let i = 0; i < 5; i++) R(0, Math.round(i * ry / 5), W, Math.round(ry / 5) + 1, ['#8fc9ee', '#9fd1ef', '#b4daf0', '#c8e2ee', '#dbe9e6'][i]);
-    for (let row = 0; row < 3; row++) for (let x = -20 + row * 7, i = 0; x < W + 20; x += 11, i++) { const px = W * 0.62; if (Math.abs(x + 10 - px) < 12 && row === 2) continue; const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4); img(treeSprite((i + row) % 3, 0), x + sw, ry - 58 + row * 14); }   // the forest wall, swaying, a gap where the path goes in
-    R(W * 0.62 - 6, ry - 14, 12, 14, '#b48a5a'); for (let i = 0; i < 6; i++) R(W * 0.62 - 6 + (i * 5) % 12, ry - 14 + i * 2, 1, 1, '#9c7347');
+    const gap = row => [9, 13, 18][row], tree = (row, x, i) => { const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4); img(treeSprite((i + row) % 3, 0), x + sw, ry - 58 + row * 14); };
+    for (let x = -20, i = 0; x < W + 20; x += 11, i++) if (Math.abs(x + 10 - px) >= gap(0)) tree(0, x, i);
+    for (let y = ry - 46; y < ry; y++) { const k = (y - (ry - 46)) / 46, hw = 6 + k * 10; R(px - hw, y, hw * 2, 1, y % 3 ? '#2a4a2e' : '#2f5233'); }   // deep in the trees, a narrowing V through the gap
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,180,0.10)'; ctx.fillRect((px - 4) * u, (ry - 40) * u, 8 * u, 40 * u); ctx.restore();   // light on the trail
+    for (let y = ry - 40; y < ry; y++) { const k = (y - (ry - 40)) / 40, w = 5 + k * 30, cx0 = px + Math.sin(k * 3) * 3 * (1 - k); R(cx0 - w / 2, y, w, 1, '#b48a5a'); R(cx0 - w / 2 - 1, y, 1, 1, '#6faa4f'); R(cx0 + w / 2, y, 1, 1, '#6faa4f'); if ((y * 7) % 5 === 0) R(cx0 - w / 2 + ((y * 13) % Math.max(1, Math.round(w))), y, 1, 1, '#9c7347'); }   // the trail, widening toward you
+    for (let row = 1; row < 3; row++) for (let x = -20 + row * 7, i = 0; x < W + 20; x += 11, i++) if (Math.abs(x + 10 - px) >= gap(row)) tree(row, x, i + row * 31);
+    for (const [dx, dy, v] of [[-24, -64, 0], [4, -66, 2]]) { const sw = Math.round(Math.sin(t * 1.1 + dx) * 0.6); ctx.drawImage(treeSprite(v, 0), 0, 0, 20, 20, (px + dx + sw) * u, (ry + dy) * u, 20 * u, 20 * u); }   // crowns leaning in over the trail
+    R(px + 22, ry - 18, 2, 18, '#5a3a1e'); R(px + 14, ry - 22, 20, 7, '#8c5a2b'); R(px + 14, ry - 22, 20, 1, '#b07a3e'); drawText(ctx, 'FARM', (px + 16) * u, (ry - 21) * u, '#f5e6c3', u, null); R(px + 31, ry - 20, 2, 3, '#f5e6c3');   // the signpost
     road(ry, 0);
-    R(W * 0.28, ry - 30, 2, 30, '#5c6273'); disc(W * 0.28 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.28 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.28 - 1, ry - 33, 5, 2, '#3b2314');
-    const go = Math.max(0, lt - 1), bxx = W * 0.4 + go * go * 22;
-    if (bxx < W + 10) bus(Math.round(bxx), ry - 30, go * 12);
-    const fx = Math.round(W * 0.44), face = lt > 3.2 ? 'up' : 'right';
+    R(W * 0.12, ry - 30, 2, 30, '#5c6273'); disc(W * 0.12 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.12 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.12 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign
+    const go = Math.max(0, lt - 1), bxx = W * 0.22 + go * go * 26;
+    if (bxx < W + 10) bus(Math.round(bxx), ry - BH - 2, go * 12);
+    const fx = Math.round(W * 0.16), face = lt > 3.2 ? 'up' : 'right';
     img(playerSprite(face, 0, 'idle'), fx, ry - PH + 2); suitcase(R, fx + (face === 'up' ? 11 : 10), ry - 9);
     if (go > 0 && go < 1.6) for (let i = 0; i < 6; i++) disc(bxx - 4 - i * 4, ry - 3 - (i % 2) * 2, 2 + (i % 2), `rgba(220,210,190,${(0.6 - go * 0.35).toFixed(2)})`);
   } else {   // 4: the forest walk: the wind in the trees, leaves coming down, birds going over
