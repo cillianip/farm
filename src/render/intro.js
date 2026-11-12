@@ -7,10 +7,29 @@ import { CONFIG } from '../config.js';
 import { playerSprite, villagerSprite, treeSprite } from './sprites.js';
 import { drawText, textWidth } from './font.js';
 
-export const SHOTS = [{ key: 'road', d: 6 }, { key: 'bus', d: 9.5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 14 }];
+export const SHOTS = [{ key: 'road', d: 6 }, { key: 'bus', d: 9.5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 125: the deed is read at the farm, not in the forest
 export const INTRO_LEN = SHOTS.reduce((n, s) => n + s.d, 0);
 const shotAt = t => { let a = 0; for (const s of SHOTS) { if (t < a + s.d) return { ...s, lt: t - a }; a += s.d; } return { ...SHOTS[SHOTS.length - 1], lt: SHOTS[SHOTS.length - 1].d }; };
 
+// a strip of meadow, made once: base green, lighter and darker flecks, little tufts and the odd flower
+const MEADOW = new Map();
+function meadow(w, h) {
+  const key = `${w}x${h}`; if (MEADOW.has(key)) return MEADOW.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = Math.max(1, h); const x = c.getContext('2d');
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#76b257'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * h / 6; i++) { x.fillStyle = rnd() < 0.5 ? '#82bd60' : '#6aa44f'; x.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1); }
+  for (let i = 0; i < w * h / 40; i++) { const px = Math.floor(rnd() * w), py = Math.floor(rnd() * h); x.fillStyle = '#5a9444'; x.fillRect(px, py, 1, 2); x.fillRect(px + 1, py - 1, 1, 2); }
+  for (let i = 0; i < w * h / 120; i++) { x.fillStyle = ['#ffffff', '#f6c453', '#f2a7c3'][Math.floor(rnd() * 3)]; x.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1); }
+  MEADOW.set(key, c); return c;
+}
+// the case (11×9): brown leather, two straps, brass corners and catch, a handle on top
+function suitcase(R, x, y) {
+  R(x + 3, y - 2, 5, 1, '#3b2314'); R(x + 3, y - 1, 1, 1, '#3b2314'); R(x + 7, y - 1, 1, 1, '#3b2314');
+  R(x, y, 11, 8, '#8c5a2b'); R(x, y, 11, 1, '#b07a3e'); R(x, y + 7, 11, 1, '#5a3a1e'); R(x + 10, y, 1, 8, '#6b4423');
+  R(x + 2, y, 1, 8, '#4a2f16'); R(x + 8, y, 1, 8, '#4a2f16'); R(x + 5, y + 3, 1, 2, '#f6c453');
+  for (const [cx, cy] of [[0, 0], [10, 0], [0, 7], [10, 7]]) R(x + cx, y + cy, 1, 1, '#d9a84e');
+}
 export function drawIntro(ctx, vw, vh, t, name = 'farmer') {
   const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = shotAt(t), lt = S.lt;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
@@ -28,8 +47,11 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer') {
     for (let x = 0; x < W; x++) { const y1 = hz - 14 + Math.sin((x + scroll * 0.12) * 0.03) * 6; R(x, y1, 1, hz - y1 + 1, '#a6c9a2'); }
     for (let x = 0; x < W; x++) { const y2 = hz - 6 + Math.sin((x + scroll * 0.25) * 0.05 + 1) * 4; R(x, y2, 1, hz - y2 + 1, '#86b57c'); }
     for (let x = -24, i = 0; x < W + 24; x += 13, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(treeSprite(i % 3, 0), sx, hz - 26); }
-    R(0, hz + 4, W, top + h - hz - 4, '#7cb85a');
-    for (let x = 0; x < W + 16; x += 16) { const sx = ((x - scroll * 0.8) % (W + 16) + W + 16) % (W + 16) - 8; for (let r = 0; r < 4; r++) R(sx, hz + 8 + r * 4, 12, 2, r % 2 ? '#8fc66a' : '#6faa4f'); }   // fields in rows
+    // Build 125: a meadow with texture (flecks, tufts, flowers), fields beyond in rows that narrow into the distance, a hedge
+    const gtex = meadow(W + 64, top + h - hz), off = Math.round(((scroll * 0.8) % 64 + 64) % 64);
+    ctx.drawImage(gtex, -off * u, (hz + 2) * u, gtex.width * u, gtex.height * u);
+    for (let r = 0; r < 3; r++) { const fy = hz + 3 + r * 3; for (let x = 0; x < W + 24; x += 24) { const sx = ((x - scroll * (0.55 + r * 0.08)) % (W + 24) + W + 24) % (W + 24) - 12; R(sx, fy, 18, 1, r % 2 ? '#94c46c' : '#c8b85a'); } }   // far fields: green and ripening
+    const hy = top + h - 7; for (let x = 0; x < W + 12; x += 6) { const sx = ((x - scroll * 0.95) % (W + 12) + W + 12) % (W + 12) - 6; R(sx, hy - 3 - (x % 12 ? 1 : 0), 7, 7, '#3f7a3a'); R(sx + 1, hy - 3, 3, 1, '#5f9a4a'); if (x % 18 === 0) R(sx + 3, hy - 2, 1, 1, '#f2a7c3'); }   // the hedge along the road
     return hz;
   };
   const bus = (bx, by, wheel) => {   // the country bus, side on, nose to the right (72×34)
@@ -47,79 +69,84 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer') {
     const ry = Math.round(H * 0.72), scroll = lt * 70;
     land(scroll, 0, ry); road(ry, scroll * 1.6);
     bus(Math.round(W * 0.36), ry - 30 + (Math.floor(lt * 6) % 2), lt * 9);
-  } else if (S.key === 'bus') {   // 2: inside: big windows with the land going by; a jolt; the farmer stands, takes the case, thanks the driver
-    const moving = lt < 4, scroll = (moving ? lt : 4) * 70, wy = Math.round(H * 0.16), wh = Math.round(H * 0.32), fy = Math.round(H * 0.82), front = Math.round(W * 0.8);
-    R(0, 0, W, H, '#e2d2ae'); R(0, 0, W, wy - 8, '#cdbb94'); R(0, wy - 8, W, 2, '#b8a47a');                                       // walls and ceiling
-    for (let x = 24; x < front; x += 60) { R(x, 4, 14, 3, '#fff6cf'); R(x + 2, 7, 10, 1, '#f6e3a0'); }                            // ceiling lights
-    const wins = []; for (let x = 10; x + 46 < front - 4; x += 56) wins.push(x);
-    ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect((x + 2) * u, (wy + 2) * u, 42 * u, (wh - 4) * u); ctx.rect((front + 8) * u, (wy - 6) * u, (W - front - 8) * u, (wh + 14) * u); ctx.clip(); land(scroll, wy - 6, wh + 14); ctx.restore();
-    for (const x of wins) {   // each window: a teal frame with rounded corners, curtains tied back either side
-      R(x, wy, 46, 2, '#2f6f6a'); R(x, wy + wh - 2, 46, 2, '#2f6f6a'); R(x, wy, 2, wh, '#2f6f6a'); R(x + 44, wy, 2, wh, '#2f6f6a'); R(x + 2, wy + 2, 1, 1, '#2f6f6a'); R(x + 43, wy + 2, 1, 1, '#2f6f6a');
-      R(x + 2, wy + 2, 42, 1, 'rgba(255,255,255,0.35)');
-      for (const cx0 of [x - 4, x + 42]) { R(cx0, wy - 2, 8, wh + 2, '#b8344a'); R(cx0 + 1, wy - 2, 2, wh + 2, '#d65a6e'); R(cx0, wy + Math.round(wh * 0.55), 8, 2, '#f6c453'); }
-    }
-    R(0, fy, W, H - fy, '#5a4a3a'); R(0, fy, W, 2, '#7a6650'); for (let x = 0; x < W; x += 12) R(x, fy + 6, 6, 1, '#4a3c2e');      // the floor
-    R(front, wy - 8, 8, fy - wy + 8, '#2f6f6a'); R(front + 8, fy - 22, W - front - 8, 22, '#3a3a40'); R(front + 8, fy - 22, W - front - 8, 2, '#5c5c66');   // the front pillar, the dashboard
-    // a padded bus seat, side on, facing the front: its back behind whoever sits there, the cushion under them
-    const seatBack = sx => { R(sx - 14, fy - 26, 5, 20, '#2f6f6a'); R(sx - 14, fy - 26, 5, 2, '#5fb0aa'); };
-    const seatBase = sx => { R(sx - 12, fy - 10, 17, 5, '#3f8f8a'); R(sx - 12, fy - 10, 17, 1, '#5fb0aa'); for (let k = 0; k < 4; k++) R(sx - 10 + k * 4, fy - 8, 1, 1, '#2f6f6a'); R(sx - 10, fy - 5, 2, 5, '#3b2314'); R(sx + 2, fy - 5, 2, 5, '#3b2314'); };
-    const seat = sx => { seatBack(sx); seatBase(sx); };
-    const seats = []; for (let x = 34; x < front - 30; x += 38) seats.push(x);
+  } else if (S.key === 'bus') {   // 2: the bus cut away like a doll's house: the land and road going by outside, a low cabin inside
+    const moving = lt < 4, scroll = (moving ? lt : 4) * 70, ry = Math.round(H * 0.8);
+    land(scroll, 0, ry); road(ry, scroll * 1.6);
+    const bw = Math.min(W - 24, 260), bx = Math.round((W - bw) / 2), floor = ry - 10, ceil = floor - 38;   // floor to ceiling: about one and a half farmers
+    R(bx, ceil - 6, bw, 6, '#3f8f8a'); R(bx, ceil - 6, bw, 2, '#5fb0aa'); R(bx + 6, ceil - 8, bw - 12, 2, '#e9dcc0');   // the roof
+    R(bx, ceil, bw, floor - ceil, '#e2d2ae');                                                                  // the far wall
+    const wins = []; for (let x = bx + 10; x + 30 < bx + bw - 34; x += 38) wins.push(x);
+    ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect(x * u, (ceil + 6) * u, 30 * u, 16 * u); ctx.rect((bx + bw - 26) * u, (ceil + 2) * u, 22 * u, 24 * u); ctx.clip(); land(scroll, 0, ry); ctx.restore();   // the same land, through the windows
+    for (const x of wins) { R(x - 1, ceil + 5, 32, 1, '#2f6f6a'); R(x - 1, ceil + 22, 32, 1, '#2f6f6a'); R(x - 1, ceil + 5, 1, 18, '#2f6f6a'); R(x + 30, ceil + 5, 1, 18, '#2f6f6a'); R(x - 3, ceil + 4, 3, 19, '#b8344a'); R(x + 30, ceil + 4, 3, 19, '#b8344a'); }
+    R(bx, floor, bw, 4, '#5a4a3a'); R(bx, floor + 4, bw, 6, '#2f6f6a'); R(bx, floor + 4, bw, 1, '#5fb0aa');     // the floor and the body below it
+    for (const wx of [bx + 30, bx + bw - 40]) { disc(wx, floor + 11, 6, '#2a2a2a'); disc(wx, floor + 11, 3, '#5c6273'); const a = moving ? lt * 9 : 36; R(wx + Math.round(Math.cos(a) * 2), floor + 11 + Math.round(Math.sin(a) * 2), 1, 1, '#c2c8d6'); }
+    R(bx - 3, ceil - 6, 3, floor - ceil + 16, '#2f6f6a'); R(bx + bw, ceil - 6, 3, floor - ceil + 16, '#2f6f6a');   // the ends, cut through
+    const front = bx + bw - 28, dx = front + 6;
+    R(front - 2, ceil, 2, floor - ceil, '#2f6f6a'); R(front + 2, floor - 12, 24, 12, '#3a3a40'); R(front + 2, floor - 12, 24, 1, '#5c5c66');   // the cab's divider and dashboard
+    const seatBack = sx => { R(sx - 12, floor - 20, 3, 16, '#2f6f6a'); R(sx - 12, floor - 20, 3, 1, '#5fb0aa'); };
+    const seatBase = sx => { R(sx - 11, floor - 8, 13, 4, '#3f8f8a'); R(sx - 11, floor - 8, 13, 1, '#5fb0aa'); R(sx - 9, floor - 4, 1, 4, '#3b2314'); R(sx, floor - 4, 1, 4, '#3b2314'); };
+    const seats = []; for (let x = bx + 26; x < front - 18; x += 26) seats.push(x);
     const seatX = seats[Math.max(0, Math.floor(seats.length / 2) - 1)];
-    const dx = front + 12;                                                                                                    // the driver, seated, the wheel before them
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (fy - 9) * u); ctx.clip(); img(villagerSprite(2, 'right', 0), dx - 2, fy - PH - 3); ctx.restore();
-    R(dx - 6, fy - 24, 4, 18, '#3a3a40'); R(dx - 10, fy - 10, 12, 4, '#4a4a52');                                              // the driver's seat
-    R(dx + 12, fy - 20, 2, 8, '#2a2a2a'); disc(dx + 15, fy - 20, 4, '#2a2a2a'); disc(dx + 15, fy - 20, 2, '#3a3a40');         // the wheel
-    const stand = lt >= 4.6, walkT = Math.max(0, Math.min(1, (lt - 5.2) / 1.6)), fx = seatX - 8 + walkT * (front - 26 - seatX);
-    const sitting = !stand;
-    for (const sx of seats) if (sx !== seatX) seat(sx);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); img(villagerSprite(2, 'right', 0), dx - 2, floor - PH - 3); ctx.restore();   // the driver, seated
+    R(dx - 5, floor - 20, 3, 16, '#3a3a40'); R(dx - 8, floor - 8, 11, 4, '#4a4a52'); R(dx + 11, floor - 17, 2, 6, '#2a2a2a'); disc(dx + 13, floor - 17, 3, '#2a2a2a');
+    const stand = lt >= 4.6, walkT = Math.max(0, Math.min(1, (lt - 5.2) / 1.6)), fx = seatX - 7 + walkT * (front - 22 - seatX);
+    for (const sx of seats) if (sx !== seatX) { seatBack(sx); seatBase(sx); }
     seatBack(seatX);
-    if (sitting) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (fy - 9) * u); ctx.clip(); img(playerSprite('right', 0, 'idle'), seatX - 9, fy - PH - 4); ctx.restore(); }
+    if (!stand) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); img(playerSprite('right', 0, 'idle'), seatX - 8, floor - PH - 3); ctx.restore(); }
     seatBase(seatX);
-    if (sitting) { R(seatX - 26, fy - 7, 10, 7, '#8c5a2b'); R(seatX - 26, fy - 7, 10, 1, '#b07a3e'); R(seatX - 23, fy - 9, 4, 2, '#5a3a1e'); }   // the case at their feet
-    else { const frame = walkT > 0 && walkT < 1 ? Math.floor(lt * 7) % 4 : 0; img(playerSprite('right', frame, 'idle'), fx, fy - PH); R(fx + 11, fy - 9, 9, 7, '#8c5a2b'); R(fx + 11, fy - 9, 9, 1, '#b07a3e'); R(fx + 14, fy - 11, 3, 2, '#5a3a1e'); }
-    if (lt >= 7) bubble(fx + 6, fy - PH - 12, 'THANK YOU!');
-    if (lt >= 8.3) bubble(dx - 34, fy - PH - 28, 'MIND HOW YOU GO.');
+    if (!stand) suitcase(R, seatX + 4, floor - 8);   // at their feet
+    else { const frame = walkT > 0 && walkT < 1 ? Math.floor(lt * 7) % 4 : 0; img(playerSprite('right', frame, 'idle'), fx, floor - PH); suitcase(R, fx + 10, floor - 10); }
+    if (lt >= 7) bubble(fx + 4, floor - PH - 12, 'THANK YOU!');
+    if (lt >= 8.3) bubble(dx - 40, floor - PH - 26, 'MIND HOW YOU GO.');
   } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a path into a deep green forest
     const ry = Math.round(H * 0.74);
-    R(0, 0, W, ry, '#9fd1ef'); for (let i = 0; i < 5; i++) R(0, Math.round(i * ry / 10), W, Math.round(ry / 10) + 1, ['#8fc9ee', '#9fd1ef', '#b4daf0', '#c8e2ee', '#dbe9e6'][i]);
-    for (let row = 0; row < 3; row++) for (let x = -20 + row * 7, i = 0; x < W + 20; x += 11, i++) { const px = W * 0.62; if (Math.abs(x + 10 - px) < 12 && row === 2) continue; img(treeSprite((i + row) % 3, 0), x, ry - 58 + row * 14); }   // the forest wall, a gap where the path goes in
-    R(W * 0.62 - 6, ry - 14, 12, 14, '#b48a5a'); for (let i = 0; i < 6; i++) R(W * 0.62 - 6 + (i * 5) % 12, ry - 14 + i * 2, 1, 1, '#9c7347');   // the path
+    for (let i = 0; i < 5; i++) R(0, Math.round(i * ry / 5), W, Math.round(ry / 5) + 1, ['#8fc9ee', '#9fd1ef', '#b4daf0', '#c8e2ee', '#dbe9e6'][i]);
+    for (let row = 0; row < 3; row++) for (let x = -20 + row * 7, i = 0; x < W + 20; x += 11, i++) { const px = W * 0.62; if (Math.abs(x + 10 - px) < 12 && row === 2) continue; const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4); img(treeSprite((i + row) % 3, 0), x + sw, ry - 58 + row * 14); }   // the forest wall, swaying, a gap where the path goes in
+    R(W * 0.62 - 6, ry - 14, 12, 14, '#b48a5a'); for (let i = 0; i < 6; i++) R(W * 0.62 - 6 + (i * 5) % 12, ry - 14 + i * 2, 1, 1, '#9c7347');
     road(ry, 0);
-    R(W * 0.28, ry - 30, 2, 30, '#5c6273'); disc(W * 0.28 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.28 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.28 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign
-    const go = Math.max(0, lt - 1), bx = W * 0.4 + go * go * 22;
-    if (bx < W + 10) bus(Math.round(bx), ry - 30, go * 12);
+    R(W * 0.28, ry - 30, 2, 30, '#5c6273'); disc(W * 0.28 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.28 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.28 - 1, ry - 33, 5, 2, '#3b2314');
+    const go = Math.max(0, lt - 1), bxx = W * 0.4 + go * go * 22;
+    if (bxx < W + 10) bus(Math.round(bxx), ry - 30, go * 12);
     const fx = Math.round(W * 0.44), face = lt > 3.2 ? 'up' : 'right';
-    img(playerSprite(face, 0, 'idle'), fx, ry - PH + 2); R(fx + (face === 'up' ? 12 : 11), ry - 7, 9, 7, '#8c5a2b'); R(fx + (face === 'up' ? 12 : 11), ry - 7, 9, 1, '#b07a3e');
-    if (go > 0 && go < 1.6) for (let i = 0; i < 6; i++) disc(bx - 4 - i * 4, ry - 3 - (i % 2) * 2, 2 + (i % 2), `rgba(220,210,190,${(0.6 - go * 0.35).toFixed(2)})`);   // dust
-  } else {   // 4: the forest: the walk in, out of breath, the deed
-    const walking = lt < 5, scroll = Math.min(lt, 5) * 26, gy = Math.round(H * 0.8);
-    R(0, 0, W, H, '#2f5a33'); for (let i = 0; i < 5; i++) R(0, Math.round(i * gy / 5), W, Math.round(gy / 5) + 1, ['#244a2a', '#2a5530', '#316238', '#3a6e40', '#447a48'][i]);
-    for (let x = -10, i = 0; x < W + 30; x += 9, i++) { const sx = ((x - scroll * 0.25) % (W + 40) + W + 40) % (W + 40) - 20; R(sx, 0, 3, gy, i % 2 ? '#1f3a22' : '#26442a'); }   // far trunks
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x0 = ((i * 97 - scroll * 0.3) % (W + 80) + W + 80) % (W + 80) - 40; ctx.fillStyle = 'rgba(255,240,180,0.06)'; ctx.beginPath(); ctx.moveTo(x0 * u, 0); ctx.lineTo((x0 + 14) * u, 0); ctx.lineTo((x0 + 44) * u, gy * u); ctx.lineTo((x0 + 30) * u, gy * u); ctx.fill(); } ctx.restore();   // light through the canopy
-    for (let x = -30, i = 0; x < W + 40; x += 24, i++) { const sx = ((x - scroll * 0.6) % (W + 60) + W + 60) % (W + 60) - 30; img(treeSprite(i % 3, 0), sx, gy - 60, 40, 64); }   // the near trees, bigger
-    R(0, gy, W, H - gy, '#5a7a3a'); R(0, gy, W, 3, '#7a5a3a'); for (let x = 0; x < W; x += 7) R(((x - scroll) % W + W) % W, gy + 4 + (x % 3), 3, 1, '#4a6a2e');   // the path underfoot
-    const fx = Math.round(W * 0.42), frame = walking ? Math.floor(lt * 7) % 4 : 0, puff = !walking && lt < 7.4;
-    const bob = puff ? Math.round(Math.sin(lt * 8)) : 0;
-    img(playerSprite('right', frame, 'idle'), fx, gy - PH + 1 + bob); R(fx + 11, gy - 8 + bob, 9, 7, '#8c5a2b'); R(fx + 11, gy - 8 + bob, 9, 1, '#b07a3e');
-    if (puff) for (let i = 0; i < 3; i++) { const k = (lt * 1.6 + i / 3) % 1; disc(fx + 16 + k * 8, gy - PH + 8 - k * 4, 1 + Math.round(k * 2), `rgba(255,255,255,${(0.7 * (1 - k)).toFixed(2)})`); }   // out of breath
-    for (let x = -20, i = 0; x < W + 30; x += 17, i++) { const sx = ((x - scroll * 1.4) % (W + 40) + W + 40) % (W + 40) - 20; for (const [dx, dy] of [[0, 0], [3, -3], [6, -1], [-3, -2]]) R(sx + dx, gy + 2 + dy, 2, 6, i % 2 ? '#3f7a3a' : '#4f8a3a'); }   // ferns in front
-    if (lt >= 6) {   // the deed, close up
-      const k = Math.min(1, (lt - 6) / 0.6), dw = 150, dh = 92, dx = Math.round((W - dw) / 2), dy = Math.round(H * 0.12 + (1 - k) * 40);
-      ctx.globalAlpha = k; R(dx + 3, dy + 3, dw, dh, 'rgba(0,0,0,0.35)'); R(dx, dy, dw, dh, '#e9d6a8'); R(dx + 2, dy + 2, dw - 4, dh - 4, '#f5e6c3'); R(dx + 4, dy + 4, dw - 8, 1, '#c9a86c'); R(dx + 4, dy + dh - 5, dw - 8, 1, '#c9a86c');
-      const center = (txt, y, sc, c) => { const tw = textWidth(txt, 1) * sc; drawText(ctx, txt, Math.round((dx + (dw - tw) / 2)) * u, (dy + y) * u, c, sc * u, null); };
-      center('DEED OF LAND', 10, 2, '#5a3a1e');
-      center(`AWARDED TO ${String(name).toUpperCase().slice(0, 14)}`, 32, 1, '#3b2314');
-      center('ONE PLOT, WITH HOUSE AND WELL', 44, 1, '#3b2314');
-      center('HARVEST FAIR RAFFLE · FIRST PRIZE', 56, 1, '#8a6a44');
-      disc(dx + dw - 20, dy + dh - 18, 8, '#c8553d'); disc(dx + dw - 20, dy + dh - 18, 5, '#a0412f'); R(dx + 14, dy + dh - 16, 40, 1, '#3b2314');   // the seal and a signature line
-      ctx.globalAlpha = 1;
-      caption = lt < 8.6 ? 'You never meant to win the raffle.' : lt < 11.2 ? 'One ticket, bought for a cake stall\'s sake. The prize nobody else wanted.' : 'And yet the deed says it is yours: a house, a well, and a lot of weeds.';
+    img(playerSprite(face, 0, 'idle'), fx, ry - PH + 2); suitcase(R, fx + (face === 'up' ? 11 : 10), ry - 9);
+    if (go > 0 && go < 1.6) for (let i = 0; i < 6; i++) disc(bxx - 4 - i * 4, ry - 3 - (i % 2) * 2, 2 + (i % 2), `rgba(220,210,190,${(0.6 - go * 0.35).toFixed(2)})`);
+  } else {   // 4: the forest walk: the wind in the trees, leaves coming down, birds going over
+    const scroll = lt * 26, gy = Math.round(H * 0.8), wind = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.3) * 0.25;
+    for (let i = 0; i < 5; i++) R(0, Math.round(i * gy / 5), W, Math.round(gy / 5) + 1, ['#244a2a', '#2a5530', '#316238', '#3a6e40', '#447a48'][i]);
+    for (let x = -10, i = 0; x < W + 30; x += 9, i++) { const sx = ((x - scroll * 0.25) % (W + 40) + W + 40) % (W + 40) - 20; R(sx, 0, 3, gy, i % 2 ? '#1f3a22' : '#26442a'); }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x0 = ((i * 97 - scroll * 0.3) % (W + 80) + W + 80) % (W + 80) - 40; ctx.fillStyle = `rgba(255,240,180,${(0.05 + 0.02 * Math.sin(t * 0.7 + i)).toFixed(3)})`; ctx.beginPath(); ctx.moveTo(x0 * u, 0); ctx.lineTo((x0 + 14) * u, 0); ctx.lineTo((x0 + 44) * u, gy * u); ctx.lineTo((x0 + 30) * u, gy * u); ctx.fill(); } ctx.restore();
+    for (let x = -30, i = 0; x < W + 40; x += 24, i++) {   // the near trees: trunks still, crowns leaning with the wind
+      const sx = ((x - scroll * 0.6) % (W + 60) + W + 60) % (W + 60) - 30, lean = Math.round(wind * 2 + Math.sin(t * 1.7 + i) * 0.8), tr = treeSprite(i % 3, 0);
+      ctx.drawImage(tr, 0, 20, 20, 12, Math.round(sx) * u, (gy - 60 + 40) * u, 40 * u, 24 * u);                       // the trunk
+      ctx.drawImage(tr, 0, 0, 20, 20, Math.round(sx + lean) * u, (gy - 60) * u, 40 * u, 40 * u);                      // the crown
     }
+    R(0, gy, W, H - gy, '#5a7a3a'); R(0, gy, W, 3, '#7a5a3a'); for (let x = 0; x < W; x += 7) R(((x - scroll) % W + W) % W, gy + 4 + (x % 3), 3, 1, '#4a6a2e');
+    for (let i = 0; i < 14; i++) { const k = (t * 0.25 + i * 0.137) % 1, lx = ((i * 53 + k * 60 + wind * 30 - scroll * 0.5) % W + W) % W, ly = k * gy; R(lx, ly, 2, 1, ['#d9822b', '#e6b13a', '#6faa4f', '#b8452e'][i % 4]); }   // leaves coming down
+    const bt = (t * 0.6) % 3; if (bt < 1.6) for (let b = 0; b < 3; b++) { const bx2 = -10 + bt / 1.6 * (W + 20) - b * 9, by2 = 14 + b * 5 + Math.sin(t * 6 + b) * 2, wing = Math.floor(t * 8 + b) % 2; R(bx2, by2, 3, 1, '#2a2a2a'); R(bx2 - (wing ? 2 : 1), by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); R(bx2 + 3, by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); }   // birds going over
+    const fx = Math.round(W * 0.42), frame = Math.floor(lt * 7) % 4;
+    img(playerSprite('right', frame, 'idle'), fx, gy - PH + 1); suitcase(R, fx + 10, gy - 9);
+    for (let x = -20, i = 0; x < W + 30; x += 17, i++) { const sx = ((x - scroll * 1.4) % (W + 40) + W + 40) % (W + 40) - 20, sway = Math.round(wind + Math.sin(t * 2 + i)); for (const [dx, dy] of [[0, 0], [3, -3], [6, -1], [-3, -2]]) R(sx + dx + (dy < -1 ? sway : 0), gy + 2 + dy, 2, 6, i % 2 ? '#3f7a3a' : '#4f8a3a'); }   // ferns in front
   }
   ctx.restore();
+  const lb = Math.round(vh * 0.1); ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, vw, lb); ctx.fillRect(0, vh - lb, vw, lb);   // letterbox bars
   // a dip to black between shots
   const edge = Math.min(lt, S.d - lt), a = edge < 0.45 ? 1 - edge / 0.45 : 0;
   if (a > 0 && !(S.key === 'road' && lt < 0.45 && t > 0.45)) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, vw, vh); }
   return caption;
+}
+
+// The deed in close-up (Build 125: read at the farm's edge, not in the forest). k: 0..1 how far it has come up.
+export function drawDeed(ctx, vw, vh, k, name = 'farmer') {
+  const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u);
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
+  const disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); R(cx - w, cy + y, 2 * w + 1, 1, c); } };
+  const dw = 150, dh = 92, dx = Math.round((W - dw) / 2), dy = Math.round(H * 0.12 + (1 - k) * 40);
+  ctx.globalAlpha = k; R(dx + 3, dy + 3, dw, dh, 'rgba(0,0,0,0.35)'); R(dx, dy, dw, dh, '#e9d6a8'); R(dx + 2, dy + 2, dw - 4, dh - 4, '#f5e6c3'); R(dx + 4, dy + 4, dw - 8, 1, '#c9a86c'); R(dx + 4, dy + dh - 5, dw - 8, 1, '#c9a86c');
+  const center = (txt, y, sc, c) => { const tw = textWidth(txt, 1) * sc; drawText(ctx, txt, Math.round((dx + (dw - tw) / 2)) * u, (dy + y) * u, c, sc * u, null); };
+  center('DEED OF LAND', 10, 2, '#5a3a1e');
+  center(`AWARDED TO ${String(name).toUpperCase().slice(0, 14)}`, 32, 1, '#3b2314');
+  center('ONE PLOT, WITH HOUSE AND WELL', 44, 1, '#3b2314');
+  center('HARVEST FAIR RAFFLE  FIRST PRIZE', 56, 1, '#8a6a44');
+  disc(dx + dw - 20, dy + dh - 18, 8, '#c8553d'); disc(dx + dw - 20, dy + dh - 18, 5, '#a0412f'); R(dx + 14, dy + dh - 16, 40, 1, '#3b2314');
+  ctx.globalAlpha = 1;
 }
