@@ -751,7 +751,10 @@ export class UI {
     const s = this.state, g = this.game, m = s.market;
     this.show('Your stall', body => {
       const t = m.today;
-      body.appendChild(el('div', 'muted', M.marketOpen(s) ? `Open till ${CONFIG.market.close - 12}pm · ${t.visitors} ${t.visitors === 1 ? 'shopper' : 'shoppers'} so far` : 'Shut for the day: shoppers come between 8 and 6'));
+      { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : 'Open the stall'); ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
+        ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.refresh(); };
+        const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob); body.appendChild(top); }
+      body.appendChild(el('div', 'muted', !m.open ? 'Closed: shoppers walk past. Set out the counter, then open.' : M.marketOpen(s) ? `Open till ${CONFIG.market.close - 12}pm · ${t.visitors} ${t.visitors === 1 ? 'shopper' : 'shoppers'} so far` : 'Shut for the day: shoppers come between 8 and 6'));
       body.appendChild(el('div', 'pc-sec', `On the counter · ${M.counterCount(s)}`));
       const grid = el('div', 'pslots');
       m.counter.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: 'empty', hover: true }); if (it) sl.onclick = () => { const r = M.takeBack(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; grid.appendChild(sl); });
@@ -778,6 +781,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', 'Today'));
       body.appendChild(el('div', 'pc-row', `<span>Sold</span><span>${t.sold} for <b>${formatMoney(t.money)}</b>${t.tips ? ` <span class="up">(${formatMoney(t.tips)} in tips)</span>` : ''}</span></div>`));
       body.appendChild(el('div', 'pc-note', 'At its worth, shoppers pay and tip: more for what they came for and for stars. Price it higher and those who want it most still pay; some stop and bargain, and the rest walk on. Roots, gourds, vine fruit, grain, berries, flowers, seeds and compost each have their fans. Nothing sells while you are away.'));
+      body.appendChild(el('div', 'pc-note', 'Shoppers want different amounts: usually one to three, now and then a big order of four to eight (two packets of seeds, two bags of compost). A big order expects a little off each.'));
       const home = el('button', 'primary', 'Pack up and walk home'); home.style.marginTop = '10px';
       home.onclick = () => { const r = M.packUp(s); if (r.left) this.toast(`${r.left} stay on the counter for next time: no pocket for them`); g.travelTo('farm'); };
       body.appendChild(home);
@@ -834,7 +838,8 @@ export class UI {
     const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key), g = this.game, done = r => { if (!r.ok) { this.toast(r.msg); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } this.refresh(); };
     card.innerHTML = '';
     card.appendChild(el('div', 'haggle-say', esc(h.line)));
-    card.appendChild(el('div', 'muted', `${it ? esc(itemName(it, s.species)) : 'Your stock'} ×${h.qty} · your price ${formatMoney(h.tag)} each · they offer <b>${formatMoney(h.offer)}</b>`));
+    const tot = v => h.qty > 1 ? ` (${formatMoney(Math.round(v * h.qty * 100) / 100)} for ${h.qty})` : '';
+    card.appendChild(el('div', 'muted', `${it ? esc(itemName(it, s.species)) : 'Your stock'} ×${h.qty} · your price ${formatMoney(h.tag)} each${tot(h.tag)} · they offer <b>${formatMoney(h.offer)}</b>${h.qty > 1 ? ' each' : ''}${tot(h.offer)}`));
     const row = el('div', 'haggle-row');
     const ac = el('button', 'small primary', `Accept ${formatMoney(h.offer)}`); ac.onclick = () => done(M.acceptOffer(s)); row.appendChild(ac);
     const sl = el('input'); sl.type = 'range'; sl.min = h.offer; sl.max = h.tag; sl.step = 0.01; sl.value = Math.round((h.offer + h.tag) / 2 * 100) / 100; sl.className = 'haggle-slider';

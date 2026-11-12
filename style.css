@@ -239,3 +239,5 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .haggle-card { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(520px, 92%); padding: 10px 12px; background: #f5e6c3; border: 3px solid #3b2314; box-shadow: 0 4px 0 rgba(0,0,0,0.35); z-index: 30; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
 .haggle-card .haggle-row { justify-content: flex-start; align-items: center; flex-wrap: nowrap; }
 .haggle-card .haggle-say { font-size: 12px; } .haggle-card .muted { font-size: 11px; }
+.stall-open { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.stall-flag { padding: 2px 8px; border: 2px solid #3b2314; font-weight: bold; } .stall-flag.open { background: #e8f0d0; color: #3f7a1f; } .stall-flag.shut { background: #f0dcd0; color: #a0412f; }

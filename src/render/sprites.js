@@ -1152,7 +1152,7 @@ export function stallSprite(variant = 0) {
 }
 // Build 120: the market's other stalls. Awning colours by variant (0 yours, 1 seeds, 2 hardware, 3 bakery, 4 flowers,
 // 5 dairy, 6 honey) and the goods set out on a counter whose top is at row y0.
-const STALL_STRIPE = [['#c8553d', '#a0412f'], ['#5fa14a', '#3f7a1f'], ['#4f8fcf', '#3f72a8'], ['#d9822b', '#a85a1f'], ['#c66aa8', '#94487c'], ['#e6c23a', '#b8952a'], ['#7a5fb0', '#5a448a'], ['#b8653a', '#8a4826'], ['#6fa8a0', '#4a7f78'], ['#b8344a', '#8a2438']];   // + 7 pottery, 8 wool, 9 jam
+const STALL_STRIPE = [['#c8553d', '#a0412f'], ['#5fa14a', '#3f7a1f'], ['#4f8fcf', '#3f72a8'], ['#d9822b', '#a85a1f'], ['#c66aa8', '#94487c'], ['#e6c23a', '#b8952a'], ['#7a5fb0', '#5a448a'], ['#b8653a', '#8a4826'], ['#6fa8a0', '#4a7f78'], ['#b8344a', '#8a2438'], ['#8a6a3a', '#6a4e28']];   // + 7 pottery, 8 wool, 9 jam, 10 compost (Build 132)
 function stallGoods(P, variant, y0) {
   if (variant === 3) for (let i = 0; i < 4; i++) { const x = 4 + i * 7; P.rect(x, y0 - 3, 5, 3, '#c98a45'); P.rect(x, y0 - 3, 5, 1, '#e0a862'); P.px(x + 1, y0 - 2, '#a86a2c'); P.px(x + 3, y0 - 2, '#a86a2c'); }   // loaves
   if (variant === 4) for (let i = 0; i < 4; i++) { const x = 5 + i * 7; P.rect(x, y0 - 2, 3, 2, '#6b4423'); for (const [dx, c] of [[0, '#f2a7c3'], [1, '#f6c453'], [2, '#ffffff'], [-1, '#e86a6a'], [3, '#c66aa8']]) P.px(x + dx, y0 - 4 - (dx & 1), c); P.px(x + 1, y0 - 3, '#5fa14a'); }   // buckets of flowers
@@ -1160,6 +1160,11 @@ function stallGoods(P, variant, y0) {
   if (variant === 6) for (let i = 0; i < 5; i++) { const x = 4 + i * 5; P.rect(x, y0 - 4, 3, 4, '#e89a2a'); P.rect(x, y0 - 4, 3, 1, '#f6e3b0'); P.px(x + 1, y0 - 2, '#ffc94a'); }   // jars of honey
   if (variant === 7) for (let i = 0; i < 4; i++) { const x = 4 + i * 7, h = 4 + (i % 2); P.rect(x, y0 - h, 5, h, '#c0703e'); P.rect(x + 1, y0 - h - 1, 3, 1, '#9a5430'); P.rect(x, y0 - h, 1, h, '#d98a52'); P.px(x + 2, y0 - 2, '#8a4826'); }   // pots and jugs
   if (variant === 8) for (let i = 0; i < 5; i++) { const x = 4 + i * 5, c = ['#f1f1f1', '#e8a23b', '#8fc4ef', '#c66aa8', '#8fd36a'][i]; P.rect(x, y0 - 3, 4, 3, c); P.px(x + 1, y0 - 2, 'rgba(0,0,0,0.18)'); P.px(x + 2, y0 - 3, 'rgba(255,255,255,0.4)'); }   // skeins of wool
+  if (variant === 10) for (let i = 0; i < 4; i++) {   // sacks: fat at the bottom, tied at the neck, a coloured band
+    const x = 3 + i * 7, c = ['#8a6a44', '#8fd36a', '#f6c453', '#7fb4e6'][i], sack = '#cdb68a', dark = '#a8946a', lt = '#e6d4ac';
+    P.rect(x, y0 - 4, 7, 4, sack); P.rect(x + 1, y0 - 6, 5, 2, sack); P.rect(x + 2, y0 - 7, 3, 1, dark); P.px(x + 1, y0 - 8, sack); P.px(x + 5, y0 - 8, sack); P.rect(x + 2, y0 - 8, 3, 1, lt);   // body, shoulders, the tie, the ears
+    P.rect(x, y0 - 3, 7, 1, c); P.px(x + 1, y0 - 5, lt); P.px(x + 1, y0 - 4, lt); P.rect(x, y0 - 1, 7, 1, dark); P.px(x + 6, y0 - 4, dark); P.px(x + 6, y0 - 2, dark);
+  }   // Build 132: sacks of compost, each with its colour band
   if (variant === 9) for (let i = 0; i < 5; i++) { const x = 4 + i * 5, c = ['#b8344a', '#6a3a8a', '#e8823a', '#b8344a', '#5fa14a'][i]; P.rect(x, y0 - 4, 3, 4, c); P.rect(x, y0 - 4, 3, 1, '#f5e6c3'); P.px(x, y0 - 3, 'rgba(255,255,255,0.35)'); }   // jam and pickles
 }
 // The back of a stall (32×28), for those across the square that face the fountain: the striped roof from behind, the
@@ -1239,11 +1244,12 @@ export function yourStallBackSprite() {
     for (let x = 0; x < 48; x += 4) { const s = Math.floor(x / 4) % 2; P.rect(x + 1, 8, 2, 1, s ? cloth : red); P.px(x + 1, 9, s ? clothDark : redDark); P.px(x + 2, 9, s ? clothDark : redDark); }   // scallops
   }, 'rgba(40,25,15,0.95)');
 }
-export function yourStallFrontSprite() {
-  return sprite('yourStallFront', 48, 14, (P, ctx) => {
+export function yourStallFrontSprite(open = true) {   // Build 132: the board on its face says whether you are open
+  return sprite(`yourStallFront${open ? 1 : 0}`, 48, 14, (P, ctx) => {
     P.rect(0, 1, 48, 9, PAL.wood); P.rect(0, 1, 48, 1, PAL.woodLight); P.rect(0, 9, 48, 1, PAL.woodDark); P.rect(0, 5, 48, 1, PAL.woodDark);   // the counter
     P.rect(1, 10, 46, 2, PAL.woodDark); P.rect(3, 11, 42, 1, '#2f1f12');                                                                     // its shadow and feet
-    P.rect(16, 3, 16, 6, PAL.woodLight); P.rect(16, 3, 16, 1, '#c99a66'); P.rect(16, 8, 16, 1, PAL.woodDark); drawText(ctx, 'FARM', 17, 4, '#3b2314', 1);   // the board on its face
+    P.rect(10, 3, 28, 6, open ? '#e8f0d0' : '#f0dcd0'); P.rect(10, 3, 28, 1, '#ffffff'); P.rect(10, 8, 28, 1, PAL.woodDark); P.rect(9, 3, 1, 6, PAL.woodDark); P.rect(38, 3, 1, 6, PAL.woodDark);
+    const word = open ? 'OPEN' : 'CLOSED'; drawText(ctx, word, 24 - word.length * 2, 4, open ? '#3f7a1f' : '#a0412f', 1, null);   // the board on its face
   }, 'rgba(40,25,15,0.95)');
 }
 // The market's fountain (Build 127): four tiles wide, a wide stone basin, a column with two bowls, water falling from one

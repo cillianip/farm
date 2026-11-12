@@ -31,6 +31,7 @@ export const MARKET = {
     { x: 18, y: 7, home: 'flowers', vendor: 7 },
     { x: 4, y: 10, home: 'dairy', vendor: 8, back: true },
     { x: 16, y: 10, home: 'honey', vendor: 9, back: true },
+    { x: 2, y: 4, home: 'compost', vendor: 10, fixed: true, spot: { at: [3, 6.5], via: [6.9, 6.6], ring: 0 } },   // Build 132: the compost sellers, beside the seed merchant; always here: their prices are the going rate
   ],
   fountain: { x: 9, y: 6, w: 4, h: 3 },                      // Build 127: four tiles wide, two bowls
   store: { x: 12, y: 4 },                                    // the chest, on the ground beside your counter
@@ -61,17 +62,19 @@ export const STALL_THEMES = {
   pottery: { variant: 7, name: 'Potter', sub: 'Pots and jugs, still warm from the kiln, or so the potter says.' },
   wool: { variant: 8, name: 'Wool', sub: 'Skeins of spun wool from a sheep farm over the hill.' },
   jam: { variant: 9, name: 'Jam and preserves', sub: 'Jars of jam and pickles. Somebody here cooks.' },
+  compost: { variant: 10, name: 'Compost sellers', sub: 'Sacks of compost from the allotments.', fixed: true },
 };
 // Who has each pitch today: mostly its regulars, but about one day in four someone else turns up with another stall.
 // Decided by the farm and the day, so walking out and back does not change it.
 export function stallsToday(state) {
-  const day = dayOf(state), themes = Object.keys(STALL_THEMES), rolls = MARKET.deco.map((d, i) => makeRng((state.seed || 1) ^ hashString(`pitch${i}:${day}`)));
-  const visiting = rolls.map(r => r.chance(0.25)), inSquare = new Set(MARKET.deco.filter((d, i) => !visiting[i]).map(d => d.home));
+  const day = dayOf(state), themes = Object.keys(STALL_THEMES).filter(t => !STALL_THEMES[t].fixed), rolls = MARKET.deco.map((d, i) => makeRng((state.seed || 1) ^ hashString(`pitch${i}:${day}`)));
+  const visiting = rolls.map((r, i) => r.chance(0.25) && !MARKET.deco[i].fixed), inSquare = new Set(MARKET.deco.filter((d, i) => !visiting[i]).map(d => d.home));
   return MARKET.deco.map((d, i) => {
     const r = rolls[i], visitor = visiting[i];
     const theme = visitor ? r.pick(themes.filter(t => !inSquare.has(t))) : d.home, T = STALL_THEMES[theme];   // a visitor brings something not already in the square
     inSquare.add(theme);
-    return { ...d, theme, variant: T.variant, vendor: visitor ? 6 + ((d.vendor - 6 + 1 + r.int(0, 4)) % 6) : d.vendor, name: T.name, sub: visitor ? `${T.sub} Not the usual stall on this pitch.` : T.sub, visitor };
+    const sub = theme === 'compost' ? `${T.sub} Today: ${compostRates(state).map((p, k) => ['I', 'II', 'III'][k] + ' ' + formatMoney(p)).join(' · ')} a bag.` : visitor ? `${T.sub} Not the usual stall on this pitch.` : T.sub;
+    return { ...d, theme, variant: T.variant, vendor: visitor ? 6 + ((d.vendor - 6 + 1 + r.int(0, 4)) % 6) : d.vendor, name: T.name, sub, visitor };
   });
 }
 export const FAMILIES = ['root', 'gourd', 'vine', 'grain', 'bush', 'flower'];
@@ -100,7 +103,7 @@ export function depart(state, dest) {
 }
 export function arrive(state, dest) {
   const m = ensureMarket(state);
-  m.haggle = null;
+  m.haggle = null; m.open = false;   // Build 132: you open the stall yourself each visit
   if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) m.today = { day: dayOf(state), sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
 }
@@ -133,12 +136,12 @@ export function spawnShopper(state, want) {
   const m = ensureMarket(state), C = CONFIG.market, r = makeRng(state.seed ^ hashString('shopper' + m.count));
   if (want === undefined) want = r.chance(C.wantChance) ? (r.chance(CONFIG.dried.wantChance) ? 'dried' : r.chance(C.sell.gardenerChance) ? r.pick(['seeds', 'compost']) : r.pick(FAMILIES)) : null;
   // Build 127: an errand list: your stall (most of them), a stall or two of the others, maybe a sit or a look at the fountain
-  const others = ['seeds', 'hardware', 'deco0', 'deco1', 'deco2', 'deco3'], plan = [];
+  const others = ['seeds', 'hardware', ...MARKET.deco.map((d, i) => 'deco' + i)], plan = [];
   for (let k = r.int(1, 2); k > 0; k--) plan.push(r.pick(others));
   if (r.chance(0.45)) plan.push('sit'); if (r.chance(0.3)) plan.push('fountain');
   for (let i = plan.length - 1; i > 0; i--) { const j = r.int(0, i); [plan[i], plan[j]] = [plan[j], plan[i]]; }
   if (r.chance(0.85)) plan.splice(r.int(0, Math.min(1, plan.length)), 0, 'yours');
-  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.twoChance) ? 2 : 1, bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
+  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.sell.bulkChance) ? r.int(C.sell.many[0], C.sell.many[1]) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
   m.npcs.push(n); m.count++; m.today.visitors++;
   return n;
 }
@@ -158,7 +161,7 @@ function spotFor(state, key, taken) {
   if (key === 'yours') return { at: R[1], ring: 1, face: 'up', mins: CONFIG.market.pauseMinutes, buy: true };
   if (key === 'seeds') return { at: [5, 6.5], via: [6.9, 6.6], ring: 0, face: 'up', mins: 3 };   // via: step in front first, clear of the stall's corner
   if (key === 'hardware') return { at: [17, 6.5], via: [14.7, 6.6], ring: 2, face: 'up', mins: 3 };
-  if (key.startsWith('deco')) { const d = MARKET.deco[+key.slice(4)]; return d.back ? { at: [d.x + 1, d.y - 0.6], ring: d.x < 11 ? 5 : 3, face: 'down', mins: 3 } : { at: [d.x + 1, d.y + 2.5], ring: d.x < 11 ? 5 : 3, face: 'up', mins: 3 }; }
+  if (key.startsWith('deco')) { const d = MARKET.deco[+key.slice(4)]; if (d.spot) return { ...d.spot, at: [...d.spot.at], face: 'up', mins: 3 }; return d.back ? { at: [d.x + 1, d.y - 0.6], ring: d.x < 11 ? 5 : 3, face: 'down', mins: 3 } : { at: [d.x + 1, d.y + 2.5], ring: d.x < 11 ? 5 : 3, face: 'up', mins: 3 }; }
   if (key === 'fountain') return { at: [10.5, 9.4], ring: 4, face: 'up', mins: 2 };
   if (key === 'sit') { const free = seatsOf().filter(q => !taken.has(`${q.x},${q.y}`)); if (!free.length) return null; const q = free[(state.minutes | 0) % free.length]; return { at: [q.x, q.y], via: [q.x, 9.4], ring: q.ring, face: 'up', mins: 6, seat: `${q.x},${q.y}` }; }
   return null;
@@ -168,7 +171,7 @@ function ringPath(from, to) { const L = MARKET.ring.length, cw = (to - from + L)
 export const seatTaken = state => { const set = new Set(); for (const n of state.market?.npcs || []) if (n.spot?.seat) set.add(n.spot.seat); if (state.player.sit) set.add(state.player.sit); return set; };
 function nextErrand(state, n) {
   while (n.plan.length) {
-    const key = n.plan.shift(), spot = spotFor(state, key, seatTaken(state)); if (!spot || (spot.buy && n.shopped)) continue;
+    const key = n.plan.shift(), spot = spotFor(state, key, seatTaken(state)); if (!spot || (spot.buy && (n.shopped || !state.market.open))) continue;   // Build 132: a shut stall is not on anyone's list
     if (!spot.seat) { const k = (n.id % 3) - 1; spot.at = [spot.at[0] + k * 0.55, spot.at[1] + (n.id % 2) * 0.25]; }   // side by side, not on top of each other
     n.spot = spot; n.route = [...ringPath(n.ri, spot.ring), ...(spot.via ? [spot.via] : []), spot.at]; n.phase = 'walk'; return;
   }
@@ -222,7 +225,7 @@ const matchesWant = (state, it, want) => want === 'dried' ? it.kind === 'product
 // the most this shopper would pay for one
 function topPrice(state, it, n, match, r) {
   const S = CONFIG.market.sell, sp = state.species[it.species], a = it.kind === 'fert' ? S.appetite.fert : it.kind === 'seed' ? (sp && !sp.shop && sp.tier !== 'common' ? S.appetite.rareSeed : S.appetite.seed) : S.appetite.food;
-  return r2(worth(state, it) * (r.range(a[0], a[1]) + (match ? S.matchAppetite : 0) + (it.q || 0) * S.starAppetite));
+  return r2(worth(state, it) * (r.range(a[0], a[1]) + (match ? S.matchAppetite : 0) + (it.q || 0) * S.starAppetite) * (1 - bulkOff(it, n)));
 }
 // one sale off the counter: the money, the day's tally, the bubble and the float
 function sell(state, n, slot, qty, each, tip, match) {
@@ -236,10 +239,16 @@ function sell(state, n, slot, qty, each, tip, match) {
   m.events.push({ type: 'sale', total, tip, qty, species: it.species, x: n.x, y: n.y });
   return total;
 }
-const unitsFor = (it, n) => Math.min(it.qty, n.qty * (it.kind === 'seed' ? CONFIG.market.sell.seedPacket : 1));   // seeds go by the packet
+// how many they take: crops by the one, seeds by the packet, compost by the bag (a big order: two packets or two bags)
+const lots = (it, n) => it.kind === 'seed' || it.kind === 'fert' ? (n.qty > CONFIG.market.sell.few[1] ? 2 : 1) : n.qty;
+const unitsFor = (it, n) => Math.min(it.qty, lots(it, n) * (it.kind === 'seed' ? CONFIG.market.sell.seedPacket : 1));
+// a little off each for a big order
+const bulkOff = (it, n) => { const S = CONFIG.market.sell; return Math.min(S.bulkMax, (lots(it, n) - 1) * (it.kind === 'seed' || it.kind === 'fert' ? S.bulk * 2 : S.bulk)); };
+export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at) return fail('You are not at the market'); m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
 function buy(state, n) {
   const m = state.market, C = CONFIG.market, S = C.sell, r = makeRng(state.seed ^ hashString('buy' + n.id));
   const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it);
+  if (!m.open) { n.bubble = { kind: 'none' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); return; }   // shut: they look and go
   if (!stacks.length) { n.bubble = { kind: 'none' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); return; }
   const matches = stacks.filter(s => n.want && matchesWant(state, s.it, n.want));
   let pick = null, match = false;
@@ -254,7 +263,7 @@ function buy(state, n) {
   if (tag <= top) { sell(state, n, pick.i, qty, tag, 0, match); return; }   // dear, but worth it to them
   if (tag <= top * S.reach && !m.haggle) {   // too dear, but close: they stop and make you an offer
     const offer = r2(Math.max(w * 0.6, top * r.range(S.opening[0], S.opening[1])));
-    m.haggle = { npc: n.id, key: itemKey(it), qty, tag, top, offer, patience: r.int(S.patience[0], S.patience[1]), until: state.minutes + S.waitMinutes, match, rounds: 0, v: 1, line: r.pick([`"Would you take ${formatMoney(offer)}?"`, `"${formatMoney(tag)}? I'll give you ${formatMoney(offer)}."`, `"Bit steep. ${formatMoney(offer)}?"`]) };
+    m.haggle = { npc: n.id, key: itemKey(it), qty, tag, top, offer, patience: r.int(S.patience[0], S.patience[1]), until: state.minutes + S.waitMinutes, match, rounds: 0, v: 1, line: qty > 1 ? r.pick([`"I'll take ${qty} at ${formatMoney(offer)} each?"`, `"${qty} of them, ${formatMoney(offer)} a piece?"`, `"Seeing as I'm having ${qty}: ${formatMoney(offer)} each?"`]) : r.pick([`"Would you take ${formatMoney(offer)}?"`, `"${formatMoney(tag)}? I'll give you ${formatMoney(offer)}."`, `"Bit steep. ${formatMoney(offer)}?"`]) };
     n.bubble = { kind: 'offer' }; return;
   }
   n.bubble = { kind: 'dear' }; m.events.push({ type: 'pass', x: n.x, y: n.y });   // too dear: they walk on

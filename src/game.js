@@ -1225,8 +1225,8 @@ export class Game {
         // Build 127: the awning on its posts behind you, the counter in front; nothing behind the stall but the square
         drawables.push({ y: st.y - 0.7, draw: () => ctx.drawImage(yourStallBackSprite(), sx, st.y * T - cy - 24 * u, 48 * u, 26 * u) });
         drawables.push({ y: st.y + 0.9, draw: () => {
-          ctx.drawImage(yourStallFrontSprite(), sx, st.y * T - cy, 48 * u, 14 * u);
-          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species]; if (!sp) continue; ctx.drawImage(it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true), sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
+          ctx.drawImage(yourStallFrontSprite(!!m.open), sx, st.y * T - cy, 48 * u, 14 * u);
+          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species], im = it.kind === 'fert' ? fertIcon(fertLook(it.fert)) : !sp ? null : it.kind === 'seed' ? seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1) : it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true); if (!im) continue; ctx.drawImage(im, sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
         } });
       } else {
         const v = st.key === 'seeds' ? 1 : 2, sy = st.y * T - cy - 12 * u;

@@ -543,7 +543,7 @@ await test('weather: humidity slows evaporation, rain days are humid; the hoe dr
   assert.ok(Math.abs(S.effectiveHoursPerDay() - 19) < 1e-9);
 });
 await test('selling at your stall: price tags; at worth they tip; dearer, the keen still pay; too dear they bargain (accept, counter, refuse, patience) or walk; seeds by the packet with a premium for rare bred kinds; compost priced against the sellers', async () => {
-  const M = await import('../src/market.js'); const s = S.createState(23); s.minutes = 9 * 60; S.travel(s, 'market');
+  const M = await import('../src/market.js'); const s = S.createState(23); s.minutes = 9 * 60; S.travel(s, 'market'); M.setOpen(s, true);
   const carrot = byName(s, 'Carrot'), crop = { kind: 'crop', species: carrot.id, qty: 30 };
   s.market.counter.slots[0] = { ...crop };
   const w = M.worth(s, crop); assert.ok(Math.abs(w - salePrice(s, crop)) < 0.01, 'a crop is worth its sale price'); assert.equal(M.priceOf(s, crop), w, 'priced at its worth to start');
@@ -580,6 +580,9 @@ await test('selling at your stall: price tags; at worth they tip; dearer, the ke
   // seeds go by the packet
   s.market.counter.slots[1] = { kind: 'seed', species: rare.id, qty: 9 }; s.market.counter.slots[0] = null; M.setPrice(s, { kind: 'seed', species: rare.id, qty: 1 }, null);
   const left = () => s.market.counter.slots[1]?.qty ?? 0, q0 = left(); const n = sale(); n.want = 'seeds'; s.market.haggle = null; M._buy(s, n); assert.equal(q0 - left(), 3, 'a packet of three');
+  // a big order: more of them, a little less each at most; closed, nobody buys
+  s.market.counter.slots[0] = { ...crop, qty: 50 }; M.setPrice(s, crop, w); const q1 = s.market.counter.slots[0].qty; const big = sale(); big.qty = 6; big.want = null; s.market.haggle = null; M._buy(s, big); assert.equal(q1 - (s.market.counter.slots[0]?.qty ?? 0), 6, 'six at once');
+  M.setOpen(s, false); const m9 = s.money, shut = sale(); M._buy(s, shut); assert.equal(s.money, m9, 'shut: nothing sold'); M.setOpen(s, true);
 });
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
@@ -967,6 +970,9 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok && r.moved === 20, JSON.stringify(r)); assert.equal(M.counterCount(s), 20);
   assert.equal(M.stock(s, 0).msg, 'Crops, dried goods, seeds and compost sell here');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok); assert.equal(M.counterCount(s), 40);
+  assert.equal(s.market.open, false, 'the stall starts closed');
+  for (let k = 0; k < 60; k++) tickMinutes(s, 1); assert.equal(s.market.today.sold, 0, 'closed: nobody buys'); assert.ok(s.market.today.visitors > 0, 'though shoppers came');
+  assert.ok(M.setOpen(s, true).ok);
   const m0 = s.money, e0 = s.stats.earned; let mins = 0;
   while (s.market.today.sold === 0 && mins < 120) { tickMinutes(s, 1); mins++; }
   assert.ok(s.market.today.sold > 0, 'someone bought within two hours'); assert.ok(s.money > m0 && s.stats.earned > e0, 'paid at once, and it counts as sales');
@@ -979,7 +985,7 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   s.money = 1000; r = M.buyFromMerchant(s, 'hardware', 'fuel'); assert.ok(r.ok, r.msg); assert.ok(s.inventory.slots.some(i => i?.kind === 'fuel')); assert.equal(s.money, 1000 - hw.find(o => o.id === 'fuel').price);
   const sd = seeds[0]; r = M.buyFromMerchant(s, 'seeds', sd.id); assert.ok(r.ok, r.msg); assert.ok(s.inventory.slots.some(i => i?.kind === 'seed' && i.species === sd.species.id)); assert.ok(s.discovered.includes(sd.species.id), 'a new species for the book');
   s.money = 0; assert.equal(M.buyFromMerchant(s, 'seeds', sd.id).msg, 'Not enough money');
-  r = M.packUp(s); assert.ok(r.back > 0 || r.left > 0); r = S.travel(s, 'farm'); assert.ok(r.ok, r.msg); assert.ok(!s.market.at); assert.equal(s.player.x, home.x);
+  r = M.packUp(s); assert.ok(r.ok); r = S.travel(s, 'farm'); assert.ok(r.ok, r.msg); assert.ok(!s.market.at); assert.equal(s.player.x, home.x);
   s.minutes = (S.dayOf(s) - 1) * 1440 + 10 * 60; assert.ok(S.travel(s, 'market').ok); s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; const rep = S.sleep(s); assert.ok(!s.market.at && rep.lines.some(l => /walked home/.test(l)), 'the night sends you home');
   s.minutes = (S.dayOf(s) - 1) * 1440 + (C.close - 0.5) * 60; assert.ok(/too late/.test(S.travel(s, 'market').msg));
 });
@@ -1267,7 +1273,7 @@ await test('the square: shoppers come in at the gate, walk the round, buy as the
   const M = await import('../src/market.js');
   const s = arm(S.createState(5)); const carrot = byName(s, 'Carrot');
   addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: 20 });
-  s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; assert.ok(S.travel(s, 'market').ok);
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; assert.ok(S.travel(s, 'market').ok); M.setOpen(s, true);
   assert.ok(M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')).ok);
   const F = M.MARKET.fountain, inF = (x, y) => x >= F.x && x < F.x + F.w && y >= F.y && y < F.y + F.h;
   // Build 127: a shopper on errands: the seed stall, your counter, a sit on a bench, then home; always round the fountain
@@ -1757,7 +1763,7 @@ await test('the market: dried goods go on the counter, a shopper who wants somet
   const M = await import('../src/market.js');
   const s = arm(S.createState(1)); const carrot = byName(s, 'Carrot');
   addItem(s.inventory, { kind: 'product', product: 'dried', species: carrot.id, q: 0, qty: 3 }); const pi = s.inventory.slots.findIndex(i => i?.kind === 'product');
-  s.minutes = (S.dayOf(s) - 1) * 1440 + 7 * 60; assert.ok(M.depart(s, 'market').ok); M.arrive(s, 'market');
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 7 * 60; assert.ok(M.depart(s, 'market').ok); M.arrive(s, 'market'); M.setOpen(s, true);
   assert.ok(M.stock(s, pi).ok, 'dried goods sell at the stall'); assert.equal(s.market.counter.slots.filter(Boolean)[0].kind, 'product');
   s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; const m = s.market; const n0 = M.spawnShopper(s, 'dried'); n0.id = 991; n0.legs = 8;
   const money = s.money; let ev = null; for (let i = 0; i < 120 && !ev; i++) { M.marketTick(s, 1); ev = m.events.find(e => e.type === 'sale'); } assert.ok(ev, 'a sale: ' + JSON.stringify(m.events)); assert.ok(ev.tip > 0 && s.money > money); assert.equal(M.familyWord('dried'), 'something dried');
