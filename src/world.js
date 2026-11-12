@@ -86,9 +86,9 @@ export function isCleared(world, x, y) {
 export const isTree = (world, x, y) => { const t = tileAt(world, x, y); return !!t && t.t === 'grass' && !isCleared(world, x, y); };
 // What the camera may show (Build 120): the farm's reach and a margin of forest, never the forest nobody can get to
 export function viewBounds(world) {
-  let x1 = (world.bay ? BAY_GROUND.x1 : TRACK_END_X) + 3;
-  for (const key of world.chunks) { const [cx] = key.split(',').map(Number); x1 = Math.max(x1, FARM_ORIGIN.x + (cx + 1) * CHUNK + 2); }
-  return { x0: Math.max(0, FARM_ORIGIN.x + CHUNK_RANGE.cxMin * CHUNK - 3), y0: Math.max(0, YARD.y0 - 3), x1: Math.min(world.w, x1), y1: Math.min(world.h, FARM_ORIGIN.y + (CHUNK_RANGE.cyMax + 1) * CHUNK + 3) };
+  let x1 = (world.bay ? BAY_GROUND.x1 : TRACK_END_X) + 4;   // Build 141: a tile more on the right and the top, room for the panels over the corners
+  for (const key of world.chunks) { const [cx] = key.split(',').map(Number); x1 = Math.max(x1, FARM_ORIGIN.x + (cx + 1) * CHUNK + 3); }
+  return { x0: Math.max(0, FARM_ORIGIN.x + CHUNK_RANGE.cxMin * CHUNK - 3), y0: Math.max(0, YARD.y0 - 4), x1: Math.min(world.w, x1), y1: Math.min(world.h, FARM_ORIGIN.y + (CHUNK_RANGE.cyMax + 1) * CHUNK + 3) };
 }
 const TRACK_END_X = 40;
 export function chunkInRange(cx, cy) {
