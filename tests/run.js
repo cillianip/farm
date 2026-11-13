@@ -658,7 +658,7 @@ await test('the Root Cellar: down the steps from the market (your stall shuts), 
   let staked = 0, won = 0; for (let k = 0; k < 4000; k++) { const x = CZ.spinWheel(s, { root: 5, flower: 1 }); staked += x.staked; won += x.won; }
   const ret = won / staked; assert.ok(ret > 0.88 && ret < 0.99, 'the house keeps its edge: ' + ret.toFixed(3));
   assert.equal(CZ.ensureCellar(s).today.staked, Math.round((staked + a.staked) * 100) / 100, 'the cashier counts it');
-  assert.ok(CZ.goUp(s, M.MARKET.cellar.out).ok); assert.ok(!CZ.inCellar(s) && M.walkable(s.player.x, s.player.y), 'back in the square, on your feet');
+  assert.ok(CZ.goUp(s, M.MARKET.cellar.out).ok); assert.ok(!CZ.inCellar(s) && M.walkable(s.player.x, s.player.y), 'back in the square, on your feet'); for (const [dx, dy] of [[-0.32, -0.12], [0.32, -0.12], [-0.32, 0.1], [0.32, 0.1]]) assert.ok(M.walkable(s.player.x + dx, s.player.y + dy), 'room for a whole body where you come out (Build 150: it was stuck)');
   CZ.goDown(s); S.travel(s, 'farm'); S.travel(s, 'market'); assert.ok(!CZ.inCellar(s), 'a new trip starts in the square');
   CZ.goDown(s); const day = S.dayOf(s), rep = S.sleep(s, { forced: true }); assert.ok(CZ.inCellar(s) && s.market.at && S.dayOf(s) === day + 1, 'the night in the cellar: you wake there (Build 143)'); assert.ok(rep.lines.some(l => /Root Cellar/.test(l)));
   assert.ok(CZ.cellarWalkable(s.player.x, s.player.y)); CZ.goUp(s, M.MARKET.cellar.out); S.sleep(s, { forced: true }); assert.ok(!s.market.at, 'the night in the square: home');

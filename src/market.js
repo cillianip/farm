@@ -40,7 +40,7 @@ export const MARKET = {
   homeSign: { x: 13, y: 12 },                                // beside the gate, off the shoppers' round
   start: { x: 11, y: 11.5 },
   paved: { x0: 2, x1: 19, y0: 2, y1: 11 },                   // the cobbles
-  cellar: { x: 19.5, y: 4, w: 2, h: 2, door: { x: 20.47, y: 5.2 }, out: { x: 20.4, y: 6.7 } },   // Build 138: the steps down to the Root Cellar, in a mound through a gap in the trees on the right; Build 143: walk up into its door
+  cellar: { x: 19.5, y: 4, w: 2, h: 2, door: { x: 20.47, y: 5.2 }, out: { x: 20.05, y: 6.75 } },   /* Build 150: out a little further in, where a body fits */   // Build 138: the steps down to the Root Cellar, in a mound through a gap in the trees on the right; Build 143: walk up into its door
   // Build 127: the ring the shoppers walk between their errands, round the fountain: NW, your counter, NE, SE, bottom, SW
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],

@@ -150,8 +150,10 @@ export class UI {
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; }
     card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
-    card.style.left = Math.min(gw - card.offsetWidth - 8, screenX + 24) + 'px';
-    card.style.top = Math.min(gh - card.offsetHeight - 8, Math.max(8, screenY - 12)) + 'px';
+    // Build 150: beside the cursor, never over it: to the right, or to the left when there's no room
+    const cw = card.offsetWidth, chh = card.offsetHeight;
+    card.style.left = (screenX + 24 + cw <= gw - 8 ? screenX + 24 : Math.max(8, screenX - 24 - cw)) + 'px';
+    card.style.top = Math.min(gh - chh - 8, Math.max(8, screenY - 12)) + 'px';
   }
   hideHover() { $('hover-card').classList.add('hidden'); this.panelHover = false; }
   // the hotbar card: what the thing in your hand is and the few numbers that matter
@@ -214,7 +216,7 @@ export class UI {
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; } card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
     card.style.left = Math.min(gw - card.offsetWidth - 8, Math.max(8, screenX - card.offsetWidth / 2)) + 'px';
-    card.style.top = Math.max(8, Math.min(gh - card.offsetHeight - 8, screenY - card.offsetHeight - 28)) + 'px';
+    card.style.top = (screenY - card.offsetHeight - 28 >= 8 ? screenY - card.offsetHeight - 28 : Math.min(gh - card.offsetHeight - 8, screenY + 28)) + 'px';   // above the cursor, or below it near the top
   }
 
   // ---------- panels ----------
