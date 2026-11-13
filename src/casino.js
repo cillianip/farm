@@ -206,8 +206,10 @@ export function racePost(state) {
   while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); }
   const naive = pick.map(k => racePace(k, 50, false)), wins = [0, 0, 0, 0], pairs = {}, sim = makeRng(hashString('book' + pick.join())), N = 2000;
   const gw = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, sim()))) * Math.cos(2 * Math.PI * sim()), FW = CONFIG.casino.race.formWeight;
-  for (let i = 0; i < N; i++) { const res = runRace(naive.map(p => p * Math.exp(FW * gw())), sim); wins[res.winner]++; const pk = `${res.winner}>${res.second}`; pairs[pk] = (pairs[pk] || 0) + 1; }   // Build 146: the bookie allows for form in general, not for anyone's today
-  const M = CONFIG.casino.race, price = (n, cap) => Math.min(cap, Math.max(1.1, Math.floor((N / Math.max(1, n)) * (1 - M.margin) * 10) / 10));
+  // Build 163: the bookie allows for the air in general too (any humidity a day might bring), not today's: otherwise the
+  // upsets the air causes fall on the favourites and they're priced far too short
+  for (let i = 0; i < N; i++) { const hum = 20 + sim() * 60, res = runRace(pick.map((k, j) => racePace(k, hum) * Math.exp(FW * gw())), sim); wins[res.winner]++; const pk = `${res.winner}>${res.second}`; pairs[pk] = (pairs[pk] || 0) + 1; }   // Build 146: the bookie allows for form in general, not for anyone's today
+  const M = CONFIG.casino.race, price = (n, cap) => Math.min(cap, Math.max(1.1, Math.round((N / Math.max(1, n)) * (1 - M.margin) * 10) / 10));   // Build 163: to the nearest tenth (rounding down bit hardest on the favourites)
   const odds = wins.map(w => price(w, M.maxOdds)), forecast = {};
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (a !== b) forecast[`${a}>${b}`] = price(pairs[`${a}>${b}`] || 0.5, M.maxForecast);   // Build 145: first and second, in order
   c.race = { runners: pick.map(k => ({ key: k, name: WILD_NAMES[k], growHours: WILD_BASES[k].growHours, thirst: WILD_BASES[k].thirst ?? 0.5 })), odds, forecast, over: false };

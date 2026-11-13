@@ -941,7 +941,7 @@ export class UI {
       const spin = el('button', 'cz-go', this.spinning ? '...' : 'SPIN'); spin.disabled = !total() || this.spinning;
       spin.onclick = () => {
         if (this.spinning) return; const r = CZ.spinWheel(s, this.wheelBets); if (!r.ok) { this.toast(r.msg); return; } g.save();   // saved at once: reloading can't take a spin back
-        this.spinning = true; this.wheelResult = null; this.wheelHi = null; clearInterval(this.wheelFlash); g.sound.play('move'); this.refresh();
+        this.spinning = true; this.wheelResult = null; this.wheelHi = null; clearInterval(this.wheelFlash); g.sound.play('move'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();   // Build 163: the winnings stay hidden till it stops
         const from = this.wheelTurn ?? 0, base = -(r.seg + 0.3 + Math.random() * 0.4) / n * 2 * Math.PI, two = 2 * Math.PI;
         const to = base - two * (Math.ceil((base - from) / two) + 4), dur = 3800, t0 = performance.now();
         const step = now => {
@@ -950,7 +950,7 @@ export class UI {
           if (f < 1) { requestAnimationFrame(step); return; }
           this.wheelTurn = ((to % two) + two) % two; this.spinning = false; this.wheelHi = r.seg; this.wheelResult = r;
           const c = s.market.cellar; c.history = [...(c.history || []), r.kind].slice(-20);
-          const settle = () => { this.resultSound(r.staked, r.won); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
+          const settle = () => { this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); this.resultSound(r.staked, r.won); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
           if (r.jackpot) {   // the jackpot: the multipliers tick over, slowing, then stop on the one it is
             const J = C.jackpot; this.jackpotRolling = true; let tick = 0; const roll = () => { tick++; this.jackpotShow = tick < 14 ? J[tick % J.length] : r.jackpot; g.sound.play('tick'); this.refresh(); if (tick < 14) setTimeout(roll, 70 + tick * 22); else { this.jackpotRolling = false; settle(); } }; roll();
           } else settle();
@@ -1051,14 +1051,14 @@ export class UI {
         bar.appendChild(el('div', 'cz-total', `<span>on the race</span><b>${formatMoney(tot())}</b>`));
         const go = el('button', 'cz-go', 'START'); go.disabled = !tot();
         go.onclick = () => {
-          if (this.racing) return; const r = CZ.raceStart(s, this.raceBets, this.raceFc); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.refresh();
+          if (this.racing) return; const r = CZ.raceStart(s, this.raceBets, this.raceFc); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();
           const n = r.track.length, dur = Math.min(11000, 4500 + n * 170), t0 = performance.now();
           const step = now => {
             const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)); this.raceProg = r.track[k];
             document.querySelectorAll('.race-runner').forEach(el2 => { const i = +el2.dataset.i, pr = this.raceProg[i], st = stageOf(pr); el2.style.left = `calc(${(pr * 100).toFixed(1)}% - ${(pr * 44).toFixed(0)}px)`; if (el2.dataset.st != st) { el2.dataset.st = st; el2.innerHTML = ''; el2.appendChild(icon(race.runners[i].key, st)); } });
             document.querySelectorAll('.race-fill').forEach(el2 => { el2.style.width = `${(this.raceProg[+el2.dataset.i] * 100).toFixed(1)}%`; });
             if (f < 1) { requestAnimationFrame(step); return; }
-            this.racing = false; g.sound.play('cheer'); setTimeout(() => this.resultSound(r.staked, r.won), 500); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453');
+            this.racing = false; this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); g.sound.play('cheer'); setTimeout(() => this.resultSound(r.staked, r.won), 500); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453');
             this.updateHud(); this.refresh();
           };
           requestAnimationFrame(step);

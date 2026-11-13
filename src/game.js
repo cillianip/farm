@@ -572,7 +572,8 @@ export class Game {
       if (heavy && !this.wasHeavy) { this.ui.toast('Your pockets are heavy. Put things in the chest by the porch.'); }
       this.wasTired = tired; this.wasHeavy = heavy; }
     // the money counter rolls towards the real figure instead of jumping
-    if (this.shownMoney == null) this.shownMoney = s.money; else { const d = s.money - this.shownMoney; this.shownMoney = Math.abs(d) < 0.01 ? s.money : this.shownMoney + d * Math.min(1, dt * 5); }
+    const target = s.money - (this.ui.moneyHeld || 0);   // Build 163: winnings not yet revealed (a wheel still turning, a race still running) are held back
+    if (this.shownMoney == null) this.shownMoney = target; else { const d = target - this.shownMoney; this.shownMoney = Math.abs(d) < 0.01 ? target : this.shownMoney + d * Math.min(1, dt * 5); }
     // bird: fly in from the side, drop the seed over the tile, fly out
     if (s.bird.pending && !this.bird) { this.bird = { x: s.bird.pending.x, y: s.bird.pending.y, t: 0, dropped: false }; }
     if (this.bird) {
