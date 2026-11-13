@@ -728,6 +728,25 @@ await test('Liar\'s Seeds (Build 147): claims must rise; a call shows all, and t
     assert.equal(h.phase, 'over'); games++; if (h.won) { won++; assert.equal(h.won, Math.round(40 * (1 - CONFIG.casino.liar.fee) * 100) / 100); } }
   assert.ok(won > 0 && won < games, `you win some, lose some: ${won}/${games}`);
 });
+await test('Rotten Egg (Build 149): five fresh cards each a round; a play nobody calls is sold; a caught liar cracks an egg and the caller takes the points; a wrong call cracks the caller\'s; the rotten egg ends it and the rest share the pot by crates sold; games are short and always end', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(83); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
+  assert.ok(CZ.eggStart(s, 20).ok); const g = CZ.eggGame(s); assert.ok(g.players.every(p => p.hand.length === 5)); assert.equal(g.eggs, 6);
+  assert.deepEqual(g.players.flatMap(p => p.hand).sort(), [...Array(6).fill('carrot'), ...Array(6).fill('corn'), 'golden', 'golden', ...Array(6).fill('pumpkin')].sort(), 'the whole deck dealt');
+  assert.ok(!CZ.eggCall(s).ok, 'nothing to call yet'); assert.ok(!CZ.eggPlay(s, [0, 1, 2, 3]).ok, 'at most three');
+  // rig: you lay two honest cards; the next regular plays on, so yours are sold
+  g.crop = 'carrot'; g.players[0].hand = ['carrot', 'golden', 'corn', 'corn', 'pumpkin']; assert.ok(CZ.eggPlay(s, [0, 1]).ok); assert.equal(g.last.lie, false);
+  // rig a lie by the player before you, then call it
+  g.turn = 0; g.last = { by: 3, cards: ['corn', 'carrot'], lie: true }; const eggs0 = g.eggs, sold0 = g.players[0].sold;
+  let r = CZ.eggCall(s); assert.ok(r.reveal.liar && r.reveal.loser === 3); assert.equal(g.players[0].sold, sold0 + 2, 'the caller takes the points'); assert.ok(g.eggs === eggs0 - 1 || g.phase === 'over');
+  if (g.phase === 'reveal') { CZ.eggNextRound(s); g.turn = 0; g.last = { by: 3, cards: ['golden'], lie: false }; r = CZ.eggCall(s); assert.equal(r.reveal.loser, 0, 'an honest play: the caller cracks'); }
+  // whole games with a sensible strategy: short, always over, the pot shared by crates sold
+  let rounds = 0;
+  for (let k = 0; k < 80; k++) { CZ.eggStart(s, 10); const h = CZ.eggGame(s); let guard = 0;
+    while (h.phase !== 'over' && guard++ < 3000) { if (h.phase === 'reveal') { CZ.eggNextRound(s); continue; } if (h.turn === 0) { if (h.last && CZ.honestChance(h, 0) < 0.5) CZ.eggCall(s); else { const good = h.players[0].hand.map((c, j) => c === h.crop || c === 'golden' ? j : -1).filter(j => j >= 0); CZ.eggPlay(s, good.length ? good.slice(0, 3) : [0]); } } else CZ.eggBotStep(s); }
+    assert.equal(h.phase, 'over'); rounds += h.round; assert.equal(h.players[h.rotten].paid, 0);
+    const total = h.players.reduce((t, p) => t + p.paid, 0); assert.ok(Math.abs(total - 40 * (1 - CONFIG.casino.egg.fee)) < 0.05, 'the pot, less the fee, all shared out: ' + total); }
+  assert.ok(rounds / 80 < 6, 'short games: ' + (rounds / 80).toFixed(1) + ' rounds');
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

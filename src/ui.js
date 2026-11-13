@@ -8,7 +8,7 @@ import { villagerSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
-import { wheelImage, pestIcon, packetSprite } from './render/cellar.js';
+import { wheelImage, pestIcon, packetSprite, eggIcon } from './render/cellar.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
@@ -1052,7 +1052,7 @@ export class UI {
     this.liarChip = this.liarChip || 10;
     this.show('Liar\'s Seeds', body => {
       clearTimeout(this.liarTimer); this.liarTimer = null;
-      this.casinoHead(body, [`House fee ${Math.round(C.fee * 100)}% of the pot`, `$${C.min}–$${C.max} a seat`, '4 players · 5 packets each'], ['Everyone shakes five seed packets and keeps them hidden. Each is a kind of crop; golden packets count as any kind.', 'In turn, claim how many of a kind there are on the whole table, counting everyone\'s: at least so many. Each claim must be higher: more of them, or as many of a later kind (roots, gourds, grain, fruit, flowers).', 'Or call LIAR!. Everyone shows. If the claim was short, the claimer loses a packet; if it held, the caller does.', 'Out of packets, out of the game. The last player left takes the pot: all four stakes, less the house\'s fee.', 'You play the regulars, not the house. Each has their ways, and a habit when bluffing.']);
+      this.casinoHead(body, [`House fee ${Math.round(C.fee * 100)}% of the pot`, `$${C.min}–$${C.max} a seat`, '4 players · 5 packets each'], ['Everyone shakes five seed packets and keeps them hidden. Each is a kind of crop; golden packets count as any kind.', 'In turn, claim how many of a kind there are on the whole table, counting everyone\'s: at least so many. Each claim must be higher: more of them, or as many of a later kind (roots, gourds, grain, fruit, flowers).', 'Or call LIAR!. Everyone shows. If the claim was short, the claimer loses a packet; if it held, the caller does.', 'Out of packets, out of the game. The last player left takes the pot: all four stakes, less the house\'s fee.', 'You play the regulars, not the house. Each has their own way of playing: watch and learn it.']);
       const game = CZ.liarGame(s), felt = el('div', 'cz-felt liar-felt');
       if (!game) felt.appendChild(el('div', 'cz-prompt', 'Old Maud, Rook and Pip shuffle up to make room. "Sit down, then."'));
       else {
@@ -1096,6 +1096,64 @@ export class UI {
       }
       body.appendChild(bar);
     }, 'liar');
+  }
+  // Build 149: Rotten Egg. The regulars across the table (cards face down, crates sold), the crop called this round, the
+  // crate with the last play on it, the egg box in the middle; your cards to pick from (up to three) and lay as the crop,
+  // or ROTTEN! on the last play. The regulars take their turns by themselves while the panel is open.
+  openEgg() {
+    const s = this.state, g = this.game, C = CONFIG.casino.egg;
+    const card = (c, up = true, cls = '') => { const d = el('div', `eg-card ${cls}${up ? '' : ' down'}${up && c === 'golden' ? ' gold' : ''}`); if (up) { const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; const im = produceSprite(seedSpecies(s, c === 'golden' ? 'carrot' : c)); if (im) x.drawImage(im, 0, 0, 24, 24); if (c === 'golden') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,215,60,0.6)'; x.fillRect(0, 0, 24, 24); } d.appendChild(cv); d.appendChild(el('span', '', c === 'golden' ? 'golden' : CZ.cropWord(c, 1))); } return d; };
+    const egg = kind => { const c = document.createElement('canvas'); c.width = 30; c.height = 36; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(eggIcon(kind), 0, 0, 30, 36); return c; };
+    const portrait = v => { const c = document.createElement('canvas'); c.width = 32; c.height = 32; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(villagerSprite(v, 'down', 0), 0, 0, 16, 16, 0, 0, 32, 32); return c; };
+    this.eggChip = this.eggChip || 10; this.eggSel = this.eggSel || [];
+    this.show('Rotten Egg', body => {
+      clearTimeout(this.eggTimer); this.eggTimer = null;
+      this.casinoHead(body, [`House fee ${Math.round(C.fee * 100)}% of the pot`, `$${C.min}–$${C.max} a seat`, '4 players · 1 rotten egg in 6'], ['Each round everyone gets five fresh cards: pumpkins, carrots, corn, and two golden that count as anything. A crop is called.', 'On your turn lay one to three cards face down, saying they are all that crop. Or call ROTTEN! on the last play.', 'A play nobody calls is sold: a point a card. Catch a liar and they crack an egg, and you take that play\'s points. Call an honest play and you crack an egg.', 'One egg in the box is rotten. Whoever cracks it ends the game and loses their stake; everyone else shares the pot by crates sold.', 'You play the regulars, not the house. Each has their own way of playing: watch and learn it.']);
+      const game = CZ.eggGame(s), felt = el('div', 'cz-felt egg-felt');
+      if (!game) felt.appendChild(el('div', 'cz-prompt', 'Hettie pulls out a chair. "Mind the eggs."'));
+      else {
+        const rev = game.reveal, seats = el('div', 'liar-seats');
+        game.players.forEach((p, i) => { if (!i) return; const B = CZ.EGG_BOTS[i - 1], seat = el('div', 'liar-seat' + (game.turn === i && game.phase === 'play' ? ' turn' : '') + (game.rotten === i ? ' lost' : ''));
+          const head = el('div', 'liar-who'); head.appendChild(portrait(B.v)); head.appendChild(el('span', '', `<b>${B.name}</b>${p.hand.length} card${p.hand.length === 1 ? '' : 's'} · <em class="eg-sold">${p.sold} sold</em>`)); seat.appendChild(head);
+          const row = el('div', 'eg-hand small'); for (let k = 0; k < p.hand.length; k++) row.appendChild(card(null, false)); seat.appendChild(row); seats.appendChild(seat); });
+        felt.appendChild(seats);
+        const mid = el('div', 'eg-mid');
+        mid.appendChild(el('div', 'eg-called', `<span>Round ${game.round} · the crop is</span><b>${CZ.cropWord(game.crop).toUpperCase()}!</b>`));
+        const crate = el('div', 'eg-crate');
+        if (rev) { crate.appendChild(el('div', 'eg-crate-who', `${esc(game.players[rev.by].name)}'s cards`)); const row = el('div', 'eg-hand'); rev.cards.forEach(c => row.appendChild(card(c, true, (c === game.crop || c === 'golden') ? 'ok' : 'liar'))); crate.appendChild(row); crate.appendChild(el('div', 'liar-reveal ' + (rev.liar ? 'lie' : 'held'), rev.liar ? `Caught! ${esc(game.players[rev.by].name)} ${rev.by ? 'cracks' : 'crack'} an egg` : `All good. ${esc(game.players[rev.caller].name)} ${rev.caller ? 'cracks' : 'crack'} an egg`)); }
+        else if (game.last) { crate.appendChild(el('div', 'eg-crate-who', `${esc(game.players[game.last.by].name)}: "${game.last.cards.length} ${CZ.cropWord(game.crop, game.last.cards.length)}"`)); const row = el('div', 'eg-hand'); game.last.cards.forEach(() => row.appendChild(card(null, false))); crate.appendChild(row); }
+        else crate.appendChild(el('div', 'eg-crate-who', 'The crate is empty'));
+        mid.appendChild(crate);
+        const box = el('div', 'eg-box');   // cracked good ones first, then the rotten one if it's out, then the whole ones
+        for (let k = 0; k < 6; k++) box.appendChild(egg(k < 6 - game.eggs ? 'good' : game.phase === 'over' && k === 6 - game.eggs ? 'rotten' : 'whole'));
+        mid.appendChild(box); mid.appendChild(el('div', 'liar-count', game.phase === 'over' ? 'The rotten egg is out.' : `${game.eggs} eggs left · the next one cracked is rotten 1 time in ${game.eggs}`));
+        const log = el('div', 'liar-log'); for (const l of game.log.slice(-3)) log.appendChild(el('div', '', esc(l))); mid.appendChild(log);
+        felt.appendChild(mid);
+        const me = game.players[0], mine = el('div', 'liar-mine' + (game.turn === 0 && game.phase === 'play' ? ' turn' : '') + (game.rotten === 0 ? ' lost' : ''));
+        mine.appendChild(el('div', 'liar-who', `<span><b>You</b>${me.hand.length} card${me.hand.length === 1 ? '' : 's'} · <em class="eg-sold">${me.sold} sold</em></span>`));
+        const hand = el('div', 'eg-hand mine'); me.hand.forEach((c, k) => { const d = card(c, true, this.eggSel.includes(k) ? 'sel' : ''); if (game.phase === 'play' && game.turn === 0) d.onclick = () => { const at = this.eggSel.indexOf(k); if (at >= 0) this.eggSel.splice(at, 1); else if (this.eggSel.length < 3) this.eggSel.push(k); this.refresh(); }; hand.appendChild(d); }); mine.appendChild(hand); felt.appendChild(mine);
+        if (game.phase === 'over') {   // the result first, where it can't be missed
+          felt.prepend(el('div', 'eg-shares', game.players.map(p => `<span${p === me ? ' class="me"' : ''}>${esc(p.name)}: ${p.sold} sold → ${formatMoney(p.paid)}</span>`).join('')));
+          felt.prepend(this.resultBanner(game.stake, game.won, game.rotten === 0 ? 'you cracked the rotten egg' : `${game.players[game.rotten].name} cracked the rotten egg · you sold ${me.sold}`)); }
+      }
+      body.appendChild(felt);
+      const bar = el('div', 'cz-bar');
+      if (!game || game.phase === 'over') {
+        bar.appendChild(this.chipRow([5, 10, 25, 50, 100], this.eggChip, v => { this.eggChip = v; this.refresh(); }));
+        bar.appendChild(el('div', 'cz-total', `<span>pot if all four sit</span><b>${formatMoney(this.eggChip * 4)}</b>`));
+        const go = el('button', 'cz-go', `SIT DOWN · ${formatMoney(this.eggChip)}`); go.onclick = () => { const r = CZ.eggStart(s, this.eggChip); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('drop'); this.eggSel = []; this.updateHud(); this.refresh(); }; bar.appendChild(go);
+      } else if (game.phase === 'reveal') { const nx = el('button', 'cz-go', 'NEXT ROUND'); nx.onclick = () => { CZ.eggNextRound(s); g.save(); g.sound.play('move'); this.eggSel = []; this.refresh(); }; bar.appendChild(nx); }
+      else if (game.turn === 0) {
+        const n = this.eggSel.length, lay = el('button', 'cz-go gold', n ? `LAY ${n} AS ${CZ.cropWord(game.crop, n).toUpperCase()}` : 'PICK 1–3 CARDS'); lay.disabled = !n;
+        lay.onclick = () => { const r = CZ.eggPlay(s, this.eggSel); if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); g.sound.play('drop'); this.refresh(); }; bar.appendChild(lay);
+        if (game.last) { const rb = el('button', 'cz-go', 'ROTTEN!'); rb.onclick = () => { const r = CZ.eggCall(s); if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); g.sound.play(r.reveal.loser === 0 ? 'splat' : 'coins'); if (r.over) { if (CZ.eggGame(s).won) g.addFloat(`+${formatMoney(CZ.eggGame(s).won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); } this.refresh(); }; bar.appendChild(rb); }
+        bar.appendChild(el('div', 'cz-total', `<span>click cards to pick them</span>`));
+      } else {
+        bar.appendChild(el('div', 'cz-total', `<span>${esc(game.players[game.turn].name)} is thinking...</span>`));
+        this.eggTimer = setTimeout(() => { this.eggTimer = null; if (this.openPanel?.key !== 'egg') return; const r = CZ.eggBotStep(s); g.save(); if (r.reveal) { g.sound.play(r.over && r.reveal.loser !== 0 ? 'coins' : 'splat'); if (r.over) { if (CZ.eggGame(s).won) g.addFloat(`+${formatMoney(CZ.eggGame(s).won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); } } else g.sound.play('move'); this.refresh(); }, 1100);
+      }
+      body.appendChild(bar);
+    }, 'egg');
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {

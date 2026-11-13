@@ -13,7 +13,7 @@ const dayOf = s => Math.floor(s.minutes / 1440) + 1;
 // The room, in tiles: stone walls round the edge, the stairs up in the back wall, the cashier's bar, the wheel on the
 // back wall with its betting rail, the basket table and the seed race table, barrels in the corners.
 export const CELLAR = {
-  w: 16, h: 11,
+  w: 20, h: 11,   // Build 149: four tiles wider, for Rotten Egg
   stairs: { x: 3, y: 0, w: 2, h: 2 },   // off the corner, where the money panel would hide them
   arrive: { x: 4, y: 2.8 },
   bar: { x: 12, y: 2, w: 3, h: 1 },
@@ -22,15 +22,16 @@ export const CELLAR = {
   race: { x: 10, y: 6, w: 4, h: 2 },
   liar: { x: 6.5, y: 5.2, w: 3, h: 1.6 },   // Build 147: Liar's Seeds, on the rug, the three regulars sat round it
   liarSeats: [{ x: 6.0, y: 6.3, dir: 'right' }, { x: 8.0, y: 5.0, dir: 'down' }, { x: 10.0, y: 6.3, dir: 'left' }],
-  barrels: [{ x: 1, y: 8 }, { x: 14, y: 8 }, { x: 14, y: 3 }],
+  barrels: [{ x: 1, y: 8 }, { x: 18, y: 8.6 }, { x: 14, y: 3 }],
+  egg: { x: 15.3, y: 5, w: 3, h: 1.6 },   // Build 149: Rotten Egg, its three regulars round it
+  eggSeats: [{ x: 14.75, y: 6.2, dir: 'right' }, { x: 16.8, y: 4.8, dir: 'down' }, { x: 18.75, y: 6.2, dir: 'left' }],
   door: { x: 4, y: 1.5 }, foot: { x: 4, y: 3.2 },   // Build 143: the top of the stairs, and where you step off them
   // Build 143: the regulars wander between tables on routes clear of the furniture, stopping to look about
   patrons: [
-    { v: 0, path: [[4.5, 8.8], [7.2, 9.2], [5.2, 9.4]] }, { v: 4, path: [[11.2, 8.8], [8.6, 8.9], [12.6, 9.3]] },
-    { v: 2, path: [[13.4, 3.6], [12.2, 4.6], [13.2, 5.2]] }, { v: 6, path: [[10.6, 4.0], [11.4, 4.8], [10.2, 4.6]] },
+    { v: 2, path: [[4.5, 8.8], [7.2, 9.2], [5.2, 9.4]] }, { v: 6, path: [[11.2, 8.8], [8.6, 8.9], [12.6, 9.3], [15.6, 8.9]] },
   ],
 };
-const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, CELLAR.liar, ...CELLAR.liarSeats.map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
+const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, CELLAR.liar, CELLAR.egg, ...[...CELLAR.liarSeats, ...CELLAR.eggSeats].map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
 export function cellarWalkable(x, y) {
   if (x < 1.3 || x > CELLAR.w - 1.3 || y < 2.35 || y > CELLAR.h - 1.2) return false;
   return !SOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -234,7 +235,7 @@ export function patronAt(q, i, secs) {
 // In turn: claim there are at least so many of a kind on the whole table, higher than the last claim (more of them, or
 // as many of a later kind), or call "Liar!": all packets shown; a false claim costs the claimer a packet, a true one
 // the caller. The loser starts the next round. Out of packets, out of the game; the last left takes the pot, less the
-// house's fee. You play the regulars, not the house: each has a way of playing, and a habit when bluffing.
+// house's fee. You play the regulars, not the house: each has a way of playing, learnt only by watching them play.
 export const LIAR_KINDS = ['root', 'gourd', 'grain', 'fruit', 'flower'];
 export const LIAR_BOTS = [
   // callT: below this chance they call; credit: how far they trust a claimer to hold what they claim; bluff, slip: how
@@ -312,7 +313,114 @@ export function liarBotStep(state) {
     : Math.exp((o.pr - best) / B.temp) * (o.jump ? (g.bid ? 0.25 : 0.6) : 1) * (o.pr >= (g.bid ? 0.3 : 0.5) ? 1 : 0.15);
   const ws = options.map(want), sum = ws.reduce((a, b) => a + b, 0); let x = r() * sum, pick = options[0];
   for (let n = 0; n < options.length; n++) { x -= ws[n]; if (x <= 0) { pick = options[n]; break; } }
-  const tell = r() < (bluffing ? 0.7 : pick.pr < 0.35 ? 0.35 : 0.08) ? B.tell : null;   // the habit shows most on a deliberate bluff
+  const tell = null;   // Build 149: no tells: you learn the regulars only by how they play
   claim(g, i, pick, tell); return { ok: true, msg: '', bot: i };
 }
 export function liarNextRound(state) { const g = liarGame(state); if (!g || g.phase !== 'reveal') return fail(''); liarShake(state, g); say(g, `Round ${g.round}. ${g.players[g.turn].name} ${g.turn === 0 ? 'start' : 'starts'}.`); return { ok: true, msg: '' }; }
+
+// ---------- Rotten Egg (Build 149) ----------
+// Four at the table, a crate in the middle and one egg box: six eggs, one rotten. Each round a fresh deal of five
+// cards (pumpkins, carrots, corn, and two golden that count as anything) and a crop called. In turn you lay one to
+// three cards face down, saying they are all that crop; or you call "Rotten!" on the last play. A play nobody calls is
+// sold: a point a card. Caught lying: you crack an egg and the caller takes the points of that play. Called but honest:
+// the caller cracks an egg. Whoever cracks the rotten egg ends the game and loses their stake; the rest share the pot
+// by the crates they sold. The regulars know what you know: their own cards and what has been said.
+export const EGG_CROPS = ['pumpkin', 'carrot', 'corn'];
+export const EGG_BOTS = [
+  { id: 'hettie', name: 'Hettie', v: 9, callT: 0.5, greed: 0.5, bluff: 0.06 },    // sells steadily, calls a stretch
+  { id: 'bram', name: 'Bram', v: 0, callT: 0.42, greed: 0.85, bluff: 0.2 },        // pushes his luck: big plays, more bluffs
+  { id: 'wren', name: 'Wren', v: 4, callT: 0.58, greed: 0.6, bluff: 0.1 },          // quick to call
+];
+export const eggGame = state => ensureCellar(state).egg || null;
+const EGG_DECK = [...Array(6).fill('pumpkin'), ...Array(6).fill('carrot'), ...Array(6).fill('corn'), 'golden', 'golden'];
+const matches = (c, crop) => c === crop || c === 'golden';
+function eggDeal(state, g) {
+  const r = rngFor(state, 'eggdeal'), d = [...EGG_DECK];
+  for (let i = d.length - 1; i > 0; i--) { const j = r.int(0, i); [d[i], d[j]] = [d[j], d[i]]; }
+  g.players.forEach((p, i) => { p.hand = d.slice(i * 5, i * 5 + 5); });
+  g.crop = EGG_CROPS[r.int(0, 2)]; g.last = null; g.claimed = 0; g.round++; g.phase = 'play'; g.crack = null;
+  while (!g.players[g.turn].hand.length) g.turn = (g.turn + 1) % 4;
+}
+export function eggStart(state, amount) {
+  const C = CONFIG.casino.egg, g0 = eggGame(state); if (g0 && g0.phase !== 'over') return fail('Finish this game first');
+  amount = r2(amount); const bad = checkStakes(state, amount, C); if (bad) return bad;
+  stake(state, amount);
+  const g = { stake: amount, pot: r2(amount * 4), round: 0, turn: 0, eggs: 6, log: [], players: [{ id: 'you', name: 'You', sold: 0, hand: [] }, ...EGG_BOTS.map(b => ({ id: b.id, name: b.name, sold: 0, hand: [] }))] };
+  ensureCellar(state).egg = g; eggDeal(state, g); eggSay(g, `Round 1: "${cropWord(g.crop).toUpperCase()}!" You start.`);
+  return { ok: true, msg: '' };
+}
+export const cropWord = (c, n = 2) => ({ pumpkin: n === 1 ? 'pumpkin' : 'pumpkins', carrot: n === 1 ? 'carrot' : 'carrots', corn: 'corn' }[c]);
+const eggSay = (g, line) => { g.log.push(line); if (g.log.length > 8) g.log.shift(); };
+const nextWithCards = (g, from) => { for (let k = 1; k <= 4; k++) { const i = (from + k) % 4; if (g.players[i].hand.length) return i; } return -1; };
+// the last play stands: sold
+function settleLast(g) { if (!g.last) return; g.players[g.last.by].sold += g.last.cards.length; g.claimed += g.last.cards.length; g.last = null; }
+function endRound(state, g, starter) { settleLast(g); g.turn = starter; eggDeal(state, g); eggSay(g, `Round ${g.round}: "${cropWord(g.crop).toUpperCase()}!" ${g.players[g.turn].name} ${g.turn ? 'starts' : 'start'}.`); }
+// lay cards (by index in the hand), claimed as the round's crop
+function layCards(state, g, i, idx) {
+  const p = g.players[i]; settleLast(g);
+  const cards = idx.sort((a, b) => b - a).map(k => p.hand.splice(k, 1)[0]).reverse();
+  g.last = { by: i, cards, lie: cards.some(c => !matches(c, g.crop)) };
+  eggSay(g, `${p.name}: "${cards.length} ${cropWord(g.crop, cards.length)}."`);
+  const nx = nextWithCards(g, i);
+  if (nx < 0) { eggSay(g, 'Everyone is out of cards: the crate is sold.'); endRound(state, g, (i + 1) % 4); return; }
+  g.turn = nx;
+}
+// crack an egg: one in however many are left is the rotten one
+function crack(state, g, who) {
+  const r = rngFor(state, 'egg'), rotten = r.int(1, g.eggs) === 1;
+  g.crack = { who, rotten, of: g.eggs };
+  if (!rotten) { g.eggs--; eggSay(g, `${g.players[who].name} ${who ? 'cracks' : 'crack'} an egg... a good one. ${g.eggs} left.`); return false; }
+  eggSay(g, `${g.players[who].name} ${who ? 'cracks' : 'crack'} an egg... ROTTEN!`);
+  const C = CONFIG.casino.egg, rest = g.players.filter((p, k) => k !== who), sold = rest.reduce((t, p) => t + p.sold, 0), share = g.pot * (1 - C.fee);
+  g.players.forEach((p, k) => { p.paid = k === who ? 0 : r2(sold ? share * p.sold / sold : share / 3); });
+  g.phase = 'over'; g.rotten = who; g.won = g.players[0].paid; payout(state, g.won);
+  return true;
+}
+function callRotten(state, g, i) {
+  const L = g.last, liar = L.lie, loser = liar ? L.by : i;
+  eggSay(g, `${g.players[i].name}: "Rotten!" ${g.players[L.by].name}'s cards: ${L.cards.map(c => c === 'golden' ? 'golden' : cropWord(c, 1)).join(', ')}. ${liar ? 'Caught!' : 'All good.'}`);
+  if (liar) g.players[i].sold += L.cards.length; else g.players[L.by].sold += L.cards.length;   // the caller takes a caught play's points; an honest one is sold anyway
+  g.reveal = { by: L.by, caller: i, cards: L.cards, liar, loser }; g.last = null;
+  const over = crack(state, g, loser);
+  if (!over) { g.phase = 'reveal'; g.next = loser; }
+  return { ok: true, msg: '', reveal: g.reveal, over };
+}
+export function eggPlay(state, idx) {
+  const g = eggGame(state); if (!g || g.phase !== 'play' || g.turn !== 0) return fail('Not your turn');
+  const h = g.players[0].hand; idx = [...new Set(idx)].filter(k => k >= 0 && k < h.length);
+  if (idx.length < 1 || idx.length > 3) return fail('Lay one to three cards');
+  layCards(state, g, 0, idx); return { ok: true, msg: '' };
+}
+export function eggCall(state) {
+  const g = eggGame(state); if (!g || g.phase !== 'play' || g.turn !== 0) return fail('Not your turn'); if (!g.last) return fail('Nothing to call');
+  return callRotten(state, g, 0);
+}
+export function eggNextRound(state) { const g = eggGame(state); if (!g || g.phase !== 'reveal') return fail(''); g.reveal = null; endRound(state, g, g.next); return { ok: true, msg: '' }; }
+// how likely a play of n is honest, from one player's cards: the crop's cards (six and two golden) they can't see,
+// the ones already sold as it this round, and how many the player held
+const hyperAtLeast = (N, K, n, need) => { if (need <= 0) return 1; let p = 0; const C = (a, b) => { if (b < 0 || b > a) return 0; let r = 1; for (let i = 1; i <= b; i++) r = r * (a - b + i) / i; return r; }; for (let k = need; k <= Math.min(K, n); k++) p += C(K, k) * C(N - K, n - k) / C(N, n); return p; };
+export function honestChance(g, viewer) {
+  const L = g.last; if (!L) return 1;
+  const mine = g.players[viewer].hand.filter(c => matches(c, g.crop)).length, unseen = 20 - 5 - g.claimed;   // all cards bar the viewer's starting five and those sold already
+  const left = Math.max(0, 8 - mine - g.claimed), held = L.cards.length + g.players[L.by].hand.length;
+  const could = hyperAtLeast(Math.max(held, unseen), Math.min(left, unseen), held, L.cards.length), prior = CONFIG.casino.egg.honestPrior;
+  return prior * could / (prior * could + (1 - prior) * (1 - could * 0.5));   // most plays are honest: weigh how likely it is they could have held that many against that
+}
+// A regular's turn: call the last play if it looks too good (less eager the fewer eggs are left), or lay cards: the
+// honest ones they hold, a few more if greedy, and a bluff when they must or fancy it
+export function eggBotStep(state) {
+  const g = eggGame(state); if (!g || g.phase !== 'play' || g.turn === 0) return fail('');
+  const i = g.turn, B = EGG_BOTS[i - 1], p = g.players[i], r = rngFor(state, 'eggbot');
+  if (g.last && g.last.by !== i) {
+    const fear = Math.pow(g.eggs / 6, 0.25), pr = honestChance(g, i) + (r() - 0.5) * 0.12;   // the emptier the box, a little warier
+    if (pr < B.callT * fear + (g.last.cards.length >= 3 ? 0.08 : 0)) return callRotten(state, g, i);
+  }
+  const good = p.hand.map((c, k) => matches(c, g.crop) ? k : -1).filter(k => k >= 0), bad = p.hand.map((c, k) => !matches(c, g.crop) ? k : -1).filter(k => k >= 0);
+  const caution = 1 - (6 - g.eggs) * 0.12;   // fewer eggs, fewer chances taken
+  let n = good.length ? Math.min(3, good.length, r() < B.greed * caution ? 3 : r() < 0.6 ? 2 : 1) : 0;
+  const pick = good.slice(0, n);
+  const lieMore = !good.length || (bad.length && r() < B.bluff * caution && pick.length < 3);
+  if (lieMore) { const extra = Math.max(1, Math.min(3 - pick.length, bad.length, r() < B.greed ? 2 : 1)); pick.push(...bad.slice(0, extra)); }
+  if (!pick.length) pick.push(0);
+  layCards(state, g, i, pick); return { ok: true, msg: '' };
+}

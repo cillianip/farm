@@ -160,3 +160,21 @@ export function packetSprite(colour, faceUp = true) {
     else { for (let y = 5; y < 16; y += 3) P.rect(3, y, 8, 1, '#a8804a'); }
   });
 }
+// Build 149: the Rotten Egg table (48×30): a square table, the crate in the middle, the egg box at its edge
+export function eggTableSprite() {
+  return sprite('cEggTable', 48, 30, P => {
+    P.rect(2, 4, 44, 16, '#6a4220'); P.rect(2, 4, 44, 2, '#8c5a2b'); P.rect(3, 6, 42, 13, '#7a4e28'); for (let x = 8; x < 44; x += 8) P.rect(x, 6, 1, 13, '#6a4220'); P.rect(2, 19, 44, 2, '#4a2f16');   // the top
+    P.rect(5, 21, 3, 9, '#3b2314'); P.rect(40, 21, 3, 9, '#3b2314');   // legs
+    P.rect(17, 0, 14, 11, '#b8865a'); P.rect(17, 0, 14, 2, '#d9a86c'); P.rect(17, 5, 14, 1, '#8a6038'); P.rect(18, 2, 1, 9, '#8a6038'); P.rect(29, 2, 1, 9, '#8a6038');   // the crate
+    P.rect(34, 10, 11, 7, '#c9b48a'); P.rect(34, 10, 11, 1, '#e0cda2'); for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) { P.rect(35 + k * 3, 11 + j * 3, 2, 2, '#fbf3df'); P.px(35 + k * 3, 11 + j * 3, '#ffffff'); }   // the egg box
+    for (const [x, y] of [[6, 9], [10, 12], [24, 14]]) { P.rect(x, y, 4, 5, '#f5e6c3'); P.rect(x, y, 4, 1, '#c8553d'); }   // cards
+  });
+}
+// an egg (10×12): whole, cracked good (a yolk), or rotten (green, a stink)
+export function eggIcon(kind = 'whole') {
+  return sprite(`egg:${kind}`, 10, 12, P => {
+    if (kind === 'whole') { P.rect(3, 1, 4, 1, '#fbf3df'); P.rect(2, 2, 6, 2, '#fbf3df'); P.rect(1, 4, 8, 6, '#fbf3df'); P.rect(2, 10, 6, 1, '#fbf3df'); P.px(3, 3, '#ffffff'); P.rect(7, 5, 1, 4, '#e0cda2'); P.rect(2, 11, 6, 1, '#c9b48a'); }
+    else if (kind === 'good') { P.rect(1, 7, 8, 4, '#fbf3df'); P.px(1, 6, '#fbf3df'); P.px(4, 6, '#fbf3df'); P.px(8, 6, '#fbf3df'); P.rect(3, 8, 4, 2, '#f6c453'); P.px(4, 8, '#fff3cf'); P.rect(2, 11, 6, 1, '#c9b48a'); }
+    else { P.rect(1, 7, 8, 4, '#c9d6a0'); P.px(1, 6, '#c9d6a0'); P.px(8, 6, '#c9d6a0'); P.rect(3, 8, 4, 2, '#6a8a3a'); for (const [x, y] of [[2, 4], [5, 2], [7, 4], [4, 0]]) P.px(x, y, '#8fbf4a'); P.px(3, 1, '#8fbf4a'); P.px(6, 3, '#8fbf4a'); }
+  });
+}
