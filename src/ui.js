@@ -8,6 +8,7 @@ import { villagerSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
+import * as DIAG from './diag.js';
 import { wheelImage, pestIcon, packetSprite, eggIcon } from './render/cellar.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
@@ -96,6 +97,7 @@ export class UI {
     const s = this.state;
     if (!tile || this.game.hit?.kind === 'eat') { card.classList.add('hidden'); return; }
     const info = this.game.tileInfo(x, y);
+    if (!info) { card.classList.add('hidden'); return; }   // Build 152: nothing to say here (the cellar's bare floor crashed this)
     let html = `<div class="pc-title">${esc(info.title)}</div>`;
     if (info.sub) html += `<div class="pc-sub">${esc(info.sub)}</div>`;
     if (tile.t === 'grass' && tile.tilled) {
@@ -1271,13 +1273,17 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', 'Save'));
       body.appendChild(el('div', null, 'The game saves when you sleep and every 30 seconds. The farm stands still while the game is closed or the tab is hidden: nothing grows, dries or withers behind your back.'));
       body.appendChild(el('div', 'pc-sec', 'Keys'));
-      body.appendChild(el('div', null, 'WASD or arrows walk · 1–5 pick a pocket · E uses what you stand by · N shows the network view (what is fed, powered and running) · Esc opens this.'));
+      body.appendChild(el('div', null, 'WASD or arrows walk · 1–5 pick a pocket · E uses what you stand by · N shows the network view (what is fed, powered and running) · F3 shows the frame rate and lag spikes · Esc opens this.'));
       const row = el('div'); row.style.margin = '8px 0';
       const save = el('button', null, 'Save now'); save.onclick = () => { g.save(); this.toast('Saved'); };
       const exp = el('button', null, 'Export to text'); exp.onclick = () => { ta.value = g.exportSave(); ta.select(); };
       const imp = el('button', null, 'Import from text'); imp.onclick = () => { try { g.importSave(ta.value); this.toast('Imported'); this.closePanel(); } catch (e) { this.toast('Import failed: ' + e.message); } };
       const reset = el('button', null, 'Title screen'); reset.onclick = () => g.toTitle();   // Build 117: a new farm starts from the title, where the old one is put aside first
       for (const b of [save, exp, imp, reset]) { row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
+      // Build 152: the problem report: errors and lag spikes the game noticed, to copy and send
+      const diagBtn = el('button', null, 'Problem report'); diagBtn.onclick = () => { ta.value = DIAG.report(); ta.select(); this.toast('Copy the text below and send it over'); };
+      const diagClr = el('button', null, 'Clear report'); diagClr.onclick = () => { DIAG.clearDiag(); this.toast('Cleared'); };
+      row.appendChild(diagBtn); row.appendChild(document.createTextNode(' ')); row.appendChild(diagClr);
       body.appendChild(row);
       const ta = el('textarea'); ta.placeholder = 'Save text appears here / paste a save here'; body.appendChild(ta);
       // copies kept by the loader (Build 102): the farm as it was before the last update, and a farm this version could not open

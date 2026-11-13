@@ -371,3 +371,4 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .eg-sold { font-style: normal; color: #ffe27a; } .eg-shares { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; font-size: 9px; } .eg-shares .me { color: #ffe27a; }
 .eg-card span { font-size: 6px; } .eg-hand.mine .eg-card span { font-size: 7px; } .egg-felt > .cz-banner { margin-top: 0; }
 .eg-hand.mine { margin-top: 10px; }
+#perf { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); background: rgba(20,14,10,0.8); color: #ffe27a; font: 10px 'Press Start 2P', monospace; padding: 4px 8px; z-index: 40; pointer-events: none; }

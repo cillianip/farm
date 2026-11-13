@@ -8,6 +8,7 @@ import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours } from './ec
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
+import * as CZ from './casino.js';
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
 export { collectParcels };
 
@@ -129,7 +130,12 @@ export function migrate(state) {
     if (rs?.t === 'roadsign' && moved?.t === 'roadsign') moved.t = 'grass';
   }
   if (state.truck) state.world.bay = true;   // Build 120: a farm with a truck has its bay cleared
-  if (state.market?.at && !state.market.layout127) { state.player.x = 11; state.player.y = 11.5; state.player.sit = null; state.market.npcs = []; }   // the square was rebuilt (Builds 120, 127): stand by the gate
+  if (state.market?.at && !state.market.layout127 && state.market.room !== 'cellar') { state.player.x = 11; state.player.y = 11.5; state.player.sit = null; state.market.npcs = []; }   // the square was rebuilt (Builds 120, 127): stand by the gate
+  // Build 152: wherever a save puts you, stand somewhere you can: the cellar's stairs foot, or the square's gate
+  if (state.market?.at) { const p = state.player, room = state.market.room === 'cellar';
+    const ok = (f, x, y) => [[-0.32, -0.12], [0.32, -0.12], [-0.32, 0.1], [0.32, 0.1]].every(([dx, dy]) => f(x + dx, y + dy));
+    if (room && !ok(CZ.cellarWalkable, p.x, p.y)) { p.x = CZ.CELLAR.foot.x; p.y = CZ.CELLAR.foot.y; p.sit = null; }
+    else if (!room && !ok(M.walkable, p.x, p.y)) { p.x = M.MARKET.start.x; p.y = M.MARKET.start.y; p.sit = null; } }
   if (state.market) state.market.layout127 = true;
   // Builds 73 to 76 put the bay on your land west of the track: give those tiles back (the board, the stack corner, the truck's spot)
   for (const [x, y, kinds] of [[31, 24, ['board']], [30, 25, ['cstack']], [32, 25, ['truck']], [33, 25, ['truck']], [32, 26, ['truck']], [33, 26, ['truck']], [37, 29, ['truck']], [38, 29, ['truck']], [37, 30, ['truck']], [38, 30, ['truck']], [34, 29, ['board']]]) { const t = tileAt(state.world, x, y); if (t && kinds.includes(t.t)) t.t = 'grass'; }

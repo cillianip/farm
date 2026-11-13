@@ -5,6 +5,7 @@ import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTr
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
+import * as DIAG from './diag.js';
 import { liarTableSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite } from './render/cellar.js';
 import { fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
@@ -166,6 +167,7 @@ export class Game {
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[1-9]$/.test(k) && +k <= CONFIG.inventory.hotbar) { this.selected = +k - 1; }   // number keys pick a hotbar slot
       else if (k === 'e') this.interactKey();
+      else if (k === 'f3') { e.preventDefault(); this.showPerf = !this.showPerf; }
       else if (k === 'n' && !this.ui.openPanel) { this.netView = !this.netView; if (this.netView) this.ui.toast('Network view: what is fed, powered and running. N hides it.'); }
       else if (k === 'escape' && this.ui.openPanel) this.ui.closePanel();
       else if (k === 'escape' && this.landMode) { this.landMode = false; this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
@@ -491,11 +493,31 @@ export class Game {
   }
 
   // ---------- loop ----------
+  // Build 152: the update and the drawing each guarded on their own, so a fault in one doesn't stop the other; faults
+  // and slow frames go to the problem report (Settings), each fault said once
   frame(now) {
-    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
-    try { this.update(dt, now); this.render(now); }
-    catch (e) { console.error(e); if (!this.crashed) { this.crashed = true; this.action = null; this.ui.toast('Something went wrong. It has been logged.'); } }
+    const gap = now - this.last, dt = Math.min(0.1, gap / 1000); this.last = now;
+    const t0 = performance.now();
+    try { this.update(dt, now); } catch (e) { this.fault(e, 'update'); }
+    const t1 = performance.now();
+    try { this.render(now); } catch (e) { this.fault(e, 'render'); }
+    const t2 = performance.now(), work = t2 - t0;
+    if ((work > 40 || (gap > 120 && !document.hidden && this.lastVisible && now - this.lastVisible < 1000)) && !this.title) DIAG.logSpike(Math.max(work, gap), t1 - t0, t2 - t1, this.whereNow());
+    this.lastVisible = document.hidden ? 0 : now;
+    this.perfTick(now, gap, work);
     requestAnimationFrame(t => this.frame(t));
+  }
+  whereNow() { const s = this.state; return [CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
+  fault(e, where) { if (DIAG.logError(e, `${where} · ${this.whereNow()}`)) this.ui.toast('Something went wrong. Settings → Problem report has the details.'); this.action = null; }
+  // F3: the frame rate and the worst frame of the last few seconds, in a corner
+  perfTick(now, gap, work) {
+    const P = this.perf || (this.perf = { frames: 0, since: now, worst: 0, spikes: 0, fps: 0, el: null });
+    P.frames++; P.worst = Math.max(P.worst, gap); if (gap > 50) P.spikes++;
+    if (now - P.since < 1000) return;
+    P.fps = Math.round(P.frames * 1000 / (now - P.since));
+    if (this.showPerf) { if (!P.el) { P.el = document.createElement('div'); P.el.id = 'perf'; document.getElementById('game').appendChild(P.el); } P.el.style.display = ''; P.el.textContent = `${P.fps} fps · worst ${Math.round(P.worst)} ms · ${P.spikes} slow · ${this.whereNow()}`; }
+    else if (P.el) P.el.style.display = 'none';
+    P.frames = 0; P.since = now; P.worst = 0; P.spikes = 0;
   }
   update(dt, now) {
     const s = this.state;
@@ -568,7 +590,7 @@ export class Game {
     const hbSlot = this.mouse.inside ? hotbarRects(this.vw, this.vh).slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h) : -1;
     this.hotbarHover = hbSlot;
     if (this.mouse.inside && !this.ui.openPanel && hbSlot >= 0 && s.inventory.slots[hbSlot] && !this.drag?.moved) this.ui.hoverItem(s.inventory.slots[hbSlot], this.mouse.x, this.mouse.y);
-    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) this.ui.hover(tileAt(s.world, this.mouse.tx, this.mouse.ty), this.mouse.tx, this.mouse.ty, this.mouse.x, this.mouse.y); else if (!this.ui.panelHover) this.ui.hideHover();
+    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) { try { this.ui.hover(s.market?.at ? { t: 'away' } : tileAt(s.world, this.mouse.tx, this.mouse.ty), this.mouse.tx, this.mouse.ty, this.mouse.x, this.mouse.y); } catch (e) { this.fault(e, 'hover'); this.ui.hideHover(); } }   // Build 152: away from the farm there are no farm tiles under the cursor else if (!this.ui.panelHover) this.ui.hideHover();
     for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2);
     if (this.forkAnim) {   // Build 98: the forks lift a crate off the ground, or rise to the bed, tip the load in and come down
       const A = this.forkAnim, p = s.player; A.t += dt;

@@ -4,7 +4,7 @@ import { CONFIG } from '../src/config.js';
 import { makeRng, hashString } from '../src/rng.js';
 import * as G from '../src/genetics.js';
 import * as S from '../src/sim.js';
-import { serialize, deserialize, applyOffline } from '../src/save.js';
+import { serialize, deserialize, applyOffline, openSave } from '../src/save.js';
 import { formatMoney, titleFor, salePrice } from '../src/economy.js';
 import { makeCompost } from '../src/fertiliser.js';
 import { addItem, makeInventory, itemKey, roomFor } from '../src/items.js';
@@ -746,6 +746,13 @@ await test('Rotten Egg (Build 149): five fresh cards each a round; a play nobody
     assert.equal(h.phase, 'over'); rounds += h.round; assert.equal(h.players[h.rotten].paid, 0);
     const total = h.players.reduce((t, p) => t + p.paid, 0); assert.ok(Math.abs(total - 40 * (1 - CONFIG.casino.egg.fee)) < 0.05, 'the pot, less the fee, all shared out: ' + total); }
   assert.ok(rounds / 80 < 6, 'short games: ' + (rounds / 80).toFixed(1) + ' rounds');
+});
+await test('loading at the market (Build 152): a save made in the cellar opens in the cellar where you stood; a save that puts you somewhere you can\'t stand puts you somewhere you can', async () => {
+  const CZ = await import('../src/casino.js'), M = await import('../src/market.js');
+  const s = S.createState(89); s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s); s.player.x = 9.4; s.player.y = 4.2; s.savedAt = Date.now();
+  let r = openSave(serialize(s)); assert.equal(r.state.market.room, 'cellar'); assert.deepEqual([r.state.player.x, r.state.player.y], [9.4, 4.2], 'where you were (it used to jump to the square\'s gate, outside the cellar walls)');
+  s.player.x = 11; s.player.y = 11.5; r = openSave(serialize(s)); assert.ok(CZ.cellarWalkable(r.state.player.x, r.state.player.y), 'outside the walls: put back on the floor');
+  CZ.goUp(s, M.MARKET.cellar.out); s.player.x = 10; s.player.y = 7.9; r = openSave(serialize(s)); assert.ok(M.walkable(r.state.player.x, r.state.player.y), 'in the fountain: put by the gate');
 });
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
