@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { bottleIcon, villagerSprite } from './render/sprites.js';
+import { chipSprite, bottleIcon, villagerSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
@@ -888,7 +888,8 @@ export class UI {
   }
   chipRow(values, current, pick) {
     const row = el('div', 'cz-chips'), col = { 1: 'c1', 5: 'c5', 10: 'c10', 25: 'c25', 50: 'c50', 100: 'c100' };
-    for (const v of values) { const b = el('button', `cz-chip ${col[v] || ''}${v === current ? ' on' : ''}`, `<span><i>$</i>${v}</span>`); b.title = `$${v} chips`; b.onclick = () => pick(v); row.appendChild(b); }   // Build 153: a rim of stripes, a face, the value in the middle
+    const FACE = { 1: ['#d8d2c4', '#3b2314'], 5: ['#c8553d', '#fff3cf'], 10: ['#3f72a8', '#fff3cf'], 25: ['#4a7f33', '#fff3cf'], 50: ['#6a3a8a', '#fff3cf'], 100: ['#26201c', '#f6c453'] };
+    for (const v of values) { const b = el('button', `cz-chip px${v === current ? ' on' : ''}`); const cv = document.createElement('canvas'); cv.width = 20; cv.height = 20; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(chipSprite(v, ...(FACE[v] || FACE[1])), 0, 0); b.appendChild(cv); b.title = `$${v} chips`; b.onclick = () => pick(v); row.appendChild(b); }   // Build 154: pixel-art chips
     return row;
   }
   // The harvest wheel. Pick a chip, put it on kinds, spin. It lands; the segment it stopped on flashes; the result says it plain.

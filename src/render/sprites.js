@@ -1300,12 +1300,12 @@ const VILLAGERS = [   // 0–5 shoppers; 6–11 stall keepers (Build 121), in ap
   { shirt: '#7a5fb0', shirtDark: '#5a448a', bib: '#c9a46b', bibDark: '#9c7a45', strap: '#6b4423', hat: null, hair: '#e8e8e8', skin: '#e0b48c' },
 ];
 export function villagerSprite(variant, dir, frame) { return figureSprite({ ...C, ...VILLAGERS[variant % VILLAGERS.length] }, `villager${variant}`, dir, frame, 'idle'); }
-// Build 153: a glass water bottle (12×16): a cork, the shoulder, the water as high as the sips left (of four)
+// Build 153/154: a glass water bottle, crop-sized in a 16×16 frame: a cork, a neck, the water as high as the sips left
 export function bottleIcon(sips = 4) {
-  return sprite(`bottle${sips}`, 12, 16, P => {
-    P.rect(5, 0, 2, 2, '#a8804a'); P.rect(4, 2, 4, 2, '#cfe6ee'); P.rect(3, 4, 6, 1, '#cfe6ee'); P.rect(2, 5, 8, 10, '#dff2f7'); P.rect(2, 15, 8, 1, '#9fc0cc');   // cork, neck, body
-    const top = 15 - Math.round(sips / 4 * 9); if (sips > 0) { P.rect(3, top, 6, 15 - top, '#6fb4e6'); P.rect(3, top, 6, 1, '#a8d8ef'); }   // the water
-    P.rect(2, 5, 1, 10, '#9fc0cc'); P.rect(9, 5, 1, 10, '#9fc0cc'); P.rect(3, 6, 1, 6, 'rgba(255,255,255,0.8)');   // glass edges, a shine
+  return sprite(`bottle16_${sips}`, 16, 16, P => {
+    P.rect(7, 2, 2, 2, '#a8804a'); P.rect(7, 4, 2, 2, '#cfe6ee'); P.rect(6, 6, 4, 1, '#cfe6ee'); P.rect(5, 7, 6, 7, '#dff2f7'); P.rect(5, 14, 6, 1, '#9fc0cc');   // cork, neck, shoulder, body
+    const top = 14 - Math.round(sips / 4 * 6); if (sips > 0) { P.rect(6, top, 4, 14 - top, '#6fb4e6'); P.rect(6, top, 4, 1, '#a8d8ef'); }   // the water
+    P.rect(5, 7, 1, 7, '#9fc0cc'); P.rect(10, 7, 1, 7, '#9fc0cc'); P.rect(6, 8, 1, 3, 'rgba(255,255,255,0.85)');
   }, 'rgba(40,25,15,0.9)');
 }
 // the bottle in the hand (5×8): small, for drinking from
@@ -1314,5 +1314,17 @@ export function bottleHeldSprite(sips = 4) {
     P.rect(2, 0, 1, 1, '#a8804a'); P.rect(2, 1, 1, 1, '#cfe6ee'); P.rect(1, 2, 3, 1, '#cfe6ee'); P.rect(0, 3, 5, 5, '#dff2f7');
     const top = 8 - Math.round(sips / 4 * 4); if (sips > 0) P.rect(1, top, 3, 8 - top, '#6fb4e6');
     P.rect(0, 3, 1, 5, '#9fc0cc'); P.rect(4, 3, 1, 5, '#9fc0cc'); P.px(1, 4, '#ffffff');
+  });
+}
+// Build 154: a casino chip in pixel art (20×20): a rim of stripes, a raised face, the value on it in the game's font
+export function chipSprite(value, face, ink) {
+  return sprite(`chip:${value}:${face}`, 20, 20, (P, ctx) => {
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) { const dx = x - 9.5, dy = y - 9.5, r = Math.hypot(dx, dy); if (r > 9.6) continue;
+      if (r > 8.6) P.px(x, y, '#1c1612');                                                                  // the edge
+      else if (r > 6.4) { const a = (Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI) * 8; P.px(x, y, Math.floor(a) % 2 && a % 1 < 0.6 ? '#fbf3df' : face); }   // the rim: stripes
+      else if (r > 5.6) P.px(x, y, 'rgba(255,255,255,0.55)');                                             // the inner ring
+      else P.px(x, y, face); }
+    P.rect(5, 15, 10, 1, 'rgba(0,0,0,0.18)');
+    const t = String(value), w = textWidth(t, 1); drawText(ctx, t, Math.round(10 - w / 2), 7, ink, 1, null);
   });
 }
