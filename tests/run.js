@@ -544,7 +544,8 @@ await test('weather: humidity slows evaporation, rain days are humid; the hoe dr
 });
 await test('selling at your stall: price tags; at worth they tip; dearer, the keen still pay; too dear they bargain (accept, counter, refuse, patience) or walk; seeds by the packet with a premium for rare bred kinds; compost priced against the sellers', async () => {
   const M = await import('../src/market.js'); const s = S.createState(23); s.minutes = 9 * 60; S.travel(s, 'market'); M.setOpen(s, true);
-  const carrot = byName(s, 'Carrot'), crop = { kind: 'crop', species: carrot.id, qty: 30 };
+  const C0 = await import('../src/catalog.js'), G0 = await import('../src/genetics.js');   // a crop no other stall sells today (else competition caps its price)
+  const carrot = Object.keys(G0.WILD_BASES).map(k => C0.seedSpecies(s, k)).find(sp => !M.competitor(s, { kind: 'crop', species: sp.id, qty: 1 })), crop = { kind: 'crop', species: carrot.id, qty: 30 };
   s.market.counter.slots[0] = { ...crop };
   const w = M.worth(s, crop); assert.ok(Math.abs(w - salePrice(s, crop)) < 0.01, 'a crop is worth its sale price'); assert.equal(M.priceOf(s, crop), w, 'priced at its worth to start');
   M.setPrice(s, crop, w * 2); assert.equal(M.priceOf(s, crop), Math.round(w * 2 * 100) / 100); M.setPrice(s, crop, null); assert.equal(M.priceOf(s, crop), w, 'back to worth');
@@ -729,7 +730,8 @@ await test('Rotten Egg (Build 149): five fresh cards each a round; a play nobody
   for (let k = 0; k < 80; k++) { CZ.eggStart(s, 10); const h = CZ.eggGame(s); let guard = 0;
     while (h.phase !== 'over' && guard++ < 3000) { if (h.phase === 'reveal') { CZ.eggNextRound(s); continue; } if (h.turn === 0) { if (h.last && CZ.honestChance(h, 0) < 0.5) CZ.eggCall(s); else { const good = h.players[0].hand.map((c, j) => c === h.crop || c === 'golden' ? j : -1).filter(j => j >= 0); CZ.eggPlay(s, good.length ? good.slice(0, 3) : [0]); } } else CZ.eggBotStep(s); }
     assert.equal(h.phase, 'over'); rounds += h.round; assert.equal(h.players[h.rotten].paid, 0);
-    const total = h.players.reduce((t, p) => t + p.paid, 0); assert.ok(Math.abs(total - 40 * (1 - CONFIG.casino.egg.fee)) < 0.05, 'the pot, less the fee, all shared out: ' + total); }
+    const total = h.players.reduce((t, p) => t + p.paid, 0); assert.ok(Math.abs(total - 40) < 0.05, 'the four stakes all paid out (the house took its fee at the table): ' + total);
+    assert.ok(h.players.every((p, k) => k === h.rotten || p.paid >= 10), 'survive and you keep your stake (Build 159)'); }
   assert.ok(rounds / 80 < 6, 'short games: ' + (rounds / 80).toFixed(1) + ' rounds');
 });
 await test('loading at the market (Build 152): a save made in the cellar opens in the cellar where you stood; a save that puts you somewhere you can\'t stand puts you somewhere you can', async () => {

@@ -62,7 +62,7 @@ export const STALL_THEMES = {
   greengrocer: { variant: 3, name: 'Greengrocer', sub: 'Fresh crops from the farms round about.', goods: 'crops' },
   fruit: { variant: 4, name: 'Fruit and flowers', sub: 'Tomatoes, strawberries, peas and lavender.', goods: 'fruit' },
   dried: { variant: 5, name: 'Dried goods', sub: 'Crops dried on the farms round about.', goods: 'dried' },
-  secondhand: { variant: 7, name: 'Second-hand', sub: 'Used covers, fuel and parts: cheaper than new.', goods: 'used' },
+  secondhand: { variant: 7, name: 'Surplus', sub: 'Leftovers from the hardware stall\'s last delivery: the same goods, cheaper, while they last.', goods: 'used' },   // Build 159: surplus, not "used": they're the same as new
   valley: { variant: 8, name: 'Valley farm stand', sub: 'A grower from over the hills, with crops you may not have seen.', goods: 'valley' },
   compost: { variant: 10, name: 'Compost sellers', sub: 'Sacks of compost from the allotments.', fixed: true, goods: 'compost' },
 };
@@ -410,7 +410,7 @@ export function vendorOffers(state, i) {
   const V = CONFIG.market.sell.vendor, r = makeRng((state.seed || 1) ^ hashString(`goods:${d.theme}:${i}:${dayOf(state)}`)), mark = r.range(V.markup[0], V.markup[1]), out = [];
   const pick = (keys, n) => { const k = [...keys], got = []; while (got.length < n && k.length) got.push(k.splice(r.int(0, k.length - 1), 1)[0]); return got; };
   const add = (id, item, worthLot, stock, extra = {}) => { const price = r2(Math.max(0.1, worthLot * mark)); out.push({ id, item, name: `${itemName(item, state.species)} ×${item.qty}`, price, worth: r2(worthLot), stock, ...extra }); };
-  const crops = (keys, n, qty, dried) => { for (const k of pick(keys, n)) { const sp = seedSpecies(state, k), item = dried ? { kind: 'product', product: 'dried', species: sp.id, q: 0, qty } : { kind: 'crop', species: sp.id, qty }; add(`${dried ? 'dried' : 'crop'}:${k}`, item, worth(state, { ...item, qty: 1 }) * qty, r.int(3, 6), { species: sp, effect: `Worth ${formatMoney(worth(state, { ...item, qty: 1 }))} each at your stall` }); } };
+  const crops = (keys, n, qty, dried) => { for (const k of pick(keys, n)) { const sp = seedSpecies(state, k), item = dried ? { kind: 'product', product: 'dried', species: sp.id, q: 0, qty } : { kind: 'crop', species: sp.id, qty }; add(`${dried ? 'dried' : 'crop'}:${k}`, item, worth(state, { ...item, qty: 1 }) * qty, r.int(3, 6), { species: sp, effect: `Worth ${formatMoney(worth(state, { ...item, qty: 1 }))} each at your stall (${formatMoney(worth(state, { ...item, qty: 1 }) * qty)} for the ${qty})` }); } };
   const all = Object.keys(WILD_BASES);
   if (d.goods === 'crops') crops(all.filter(k => !WILD_FRUIT.includes(k)), 3, 4);
   else if (d.goods === 'fruit') crops(WILD_FRUIT, 3, 4);
@@ -422,7 +422,7 @@ export function vendorOffers(state, i) {
     out.forEach(o => { o.price = r2(o.worth); });   // the compost sellers' price is the going rate itself
   } else if (d.goods === 'used') {
     const P = CONFIG.power, used = [[{ kind: 'cover', qty: CONFIG.cover.packSize }, CONFIG.cover.price], [{ kind: 'fuel', qty: CONFIG.fuel.packSize }, CONFIG.fuel.price * CONFIG.fuel.packSize], [{ kind: 'pipe', qty: CONFIG.pipe.packSize }, CONFIG.pipe.packPrice], [{ kind: 'belt', qty: P.belt.packSize }, P.belt.packPrice]];
-    for (const [item, newPrice] of pick(used, 3)) { const w = newPrice * V.used; add(`used:${item.kind}`, item, w, r.int(1, 3), { effect: `Used: new costs ${formatMoney(newPrice)}` }); }
+    for (const [item, newPrice] of pick(used, 3)) { const w = newPrice * V.used; add(`used:${item.kind}`, item, w, r.int(1, 3), { effect: `Surplus: the hardware stall's price is ${formatMoney(newPrice)}` }); }
   }
   return out;
 }

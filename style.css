@@ -398,3 +398,6 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .eg-deck { align-items: center; } .eg-deck-head { font-size: 9px; color: #5a3a1e; margin-right: 6px; } .bk-mini.gold { background: #fff3cf; border-color: #c9a227; } .bk-mini b { color: #3b2314; }
 .bk-mini.gold span { color: #7a5a14; }
 .eg-last { text-align: center; font-size: 10px; color: #ffe27a; }
+.eg-count { grid-column: 1 / -1; text-align: center; font-size: 9px; color: #cfe6c8; background: rgba(0,0,0,0.2); padding: 5px; } .eg-count b { color: #fff3cf; } .eg-count.over { background: rgba(140,52,52,0.6); } .eg-count.over b { color: #ffe27a; }
+.eg-mid { grid-template-areas: "called called" "event event" "crate box" "count count" "log log"; } .eg-mid .eg-count { grid-area: count; }
+.cat-price small { display: block; font-size: 8px; color: #8a6a44; font-weight: normal; }
