@@ -1068,7 +1068,14 @@ export class UI {
     this.eggChip = this.eggChip || 10; this.eggSel = this.eggSel || [];
     this.show('Rotten Egg', body => {
       clearTimeout(this.eggTimer); this.eggTimer = null;
-      this.casinoHead(body, [`House fee ${Math.round(C.fee * 100)}% of the pot`, `$${C.min}–$${C.max} a seat`, '4 players · 1 rotten egg in 6'], ['Each round everyone gets five fresh cards: pumpkins, carrots, corn, and two golden that count as anything. A crop is called.', 'On your turn lay one to three cards face down, saying they are all that crop. Or call ROTTEN! on the last play.', 'A play nobody calls is sold: a point a card. Catch a liar and they crack an egg, and you take that play\'s points. Call an honest play and you crack an egg.', 'One egg in the box is rotten. Whoever cracks it ends the game and loses their stake; everyone else shares the pot by crates sold.', 'You play the regulars, not the house. Each has their own way of playing: watch and learn it.']);
+      this.casinoHead(body, [`House fee ${Math.round(C.fee * 100)}% of the pot`, `$${C.min}–$${C.max} a seat`, '4 players · 1 rotten egg in 6'], ['Each round the whole deck of 20 is shuffled and dealt, five to each of the four players: 6 pumpkins, 6 carrots, 6 corn, and 2 golden that count as any crop. Then a crop is called: there are 8 cards on the table that can honestly be it (its 6 and the 2 golden).', 'On your turn lay one to three cards face down, saying they are all that crop. Or call ROTTEN! on the last play.', 'A play nobody calls is sold: a point a card. Catch a liar and they crack an egg, and you take that play\'s points. Call an honest play and you crack an egg.', 'One egg in the box is rotten. Whoever cracks it ends the game and loses their stake; everyone else shares the pot by crates sold.', 'You play the regulars, not the house. Each has their own way of playing: watch and learn it.']);
+      { // Build 157: the deck, plain: what's in it and how it's dealt
+        const deck = el('div', 'bk-legend eg-deck'); deck.appendChild(el('span', 'eg-deck-head', 'The deck: 20 cards, all dealt, 5 each'));
+        for (const [c, n, label] of [['pumpkin', 6, 'pumpkins'], ['carrot', 6, 'carrots'], ['corn', 6, 'corn'], ['golden', 2, 'golden · counts as any']]) {
+          const m = el('div', 'bk-mini' + (c === 'golden' ? ' gold' : '')), cv = document.createElement('canvas'); cv.width = 20; cv.height = 20; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+          const im = produceSprite(seedSpecies(s, c === 'golden' ? 'carrot' : c)); if (im) x.drawImage(im, 0, 0, 20, 20); if (c === 'golden') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,215,60,0.6)'; x.fillRect(0, 0, 20, 20); }
+          m.appendChild(cv); m.appendChild(el('span', '', `<b>${n}</b> ${label}`)); deck.appendChild(m); }
+        body.appendChild(deck); }
       const game = CZ.eggGame(s), felt = el('div', 'cz-felt egg-felt');
       if (!game) felt.appendChild(el('div', 'cz-prompt', 'Hettie pulls out a chair. "Mind the eggs."'));
       else {

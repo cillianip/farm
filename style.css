@@ -395,3 +395,5 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .eg-mid { grid-template-areas: "called called" "event event" "crate box" "log log"; } .eg-mid .eg-event { grid-area: event; }
 .egg-felt .liar-log { font-size: 9px; color: #f5e6c3; }
 .egg-felt { gap: 8px; } .egg-felt .liar-seat { padding: 5px; }
+.eg-deck { align-items: center; } .eg-deck-head { font-size: 9px; color: #5a3a1e; margin-right: 6px; } .bk-mini.gold { background: #fff3cf; border-color: #c9a227; } .bk-mini b { color: #3b2314; }
+.bk-mini.gold span { color: #7a5a14; }
