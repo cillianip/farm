@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { villagerSprite } from './render/sprites.js';
+import { bottleIcon, villagerSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
@@ -37,6 +37,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));
   else if (item.kind === 'fuel') src = fuelIcon();
   else if (item.kind === 'cover') src = coverIcon();
+  else if (item.kind === 'bottle') src = bottleIcon(item.sips ?? 0);
   else if (item.kind === 'sprinkler') src = sprinklerSprite(item.level || 0, 0);
   else if (item.kind === 'pipe') src = pipeSprite(10);
   else if (item.kind === 'pump') src = pumpIcon(item.level || 0);
@@ -887,7 +888,7 @@ export class UI {
   }
   chipRow(values, current, pick) {
     const row = el('div', 'cz-chips'), col = { 1: 'c1', 5: 'c5', 10: 'c10', 25: 'c25', 50: 'c50', 100: 'c100' };
-    for (const v of values) { const b = el('button', `cz-chip ${col[v] || ''}${v === current ? ' on' : ''}`, `$${v}`); b.onclick = () => pick(v); row.appendChild(b); }
+    for (const v of values) { const b = el('button', `cz-chip ${col[v] || ''}${v === current ? ' on' : ''}`, `<span><i>$</i>${v}</span>`); b.title = `$${v} chips`; b.onclick = () => pick(v); row.appendChild(b); }   // Build 153: a rim of stripes, a face, the value in the middle
     return row;
   }
   // The harvest wheel. Pick a chip, put it on kinds, spin. It lands; the segment it stopped on flashes; the result says it plain.
@@ -1167,9 +1168,12 @@ export class UI {
       body.appendChild(el('div', 'muted', '"What\'ll it be? And chips? We take cash here, love. Every table pays out on the spot."'));
       // Build 143: drinks. Water is on the house for now
       body.appendChild(el('div', 'pc-sec', 'Drinks'));
-      for (const d of [{ name: 'Water bottle', note: 'Cold from the well. Puts your thirst right.', price: 0 }]) {
-        const row = el('div', 'cat-row afford'); row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>${d.name}</b></div><div class="muted">${d.note}</div>`)); row.appendChild(el('div', 'cat-price', d.price ? formatMoney(d.price) : 'Free'));
-        const b = el('button', 'primary', 'Drink'); b.onclick = () => { this.closePanel(); g.startAction('drink', CZ.CELLAR.bar.x + 1, CZ.CELLAR.bar.y, CONFIG.actions.drinkSeconds); }; row.appendChild(b); body.appendChild(row);
+      { // Build 153: a water bottle to take away: four sips; click yourself to drink. Empties come back over the bar
+        const row = el('div', 'cat-row afford'); row.appendChild(itemIcon({ kind: 'bottle', sips: 4 }, s.species, 40));
+        row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>Water bottle</b></div><div class="muted">Cold from the well. Four sips: hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', 'Free'));
+        const b = el('button', 'primary', 'Take one'); b.onclick = () => { const r = CZ.takeBottle(s); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.toast('A water bottle, on the house'); this.refresh(); }; row.appendChild(b); body.appendChild(row);
+        const empties = s.inventory.slots.filter(it => it?.kind === 'bottle' && !(it.sips > 0)).length;
+        if (empties) { const rb = el('button', null, `Hand back ${empties} empty bottle${empties === 1 ? '' : 's'}`); rb.onclick = () => { const r = CZ.returnEmpties(s); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('move'); this.toast('"Ta, love."'); this.refresh(); }; body.appendChild(rb); }
       }
       const row = (label, t) => { const net = t.won - t.staked; body.appendChild(el('div', 'pc-row', `<span>${label}</span><span>staked ${formatMoney(t.staked)} · won ${formatMoney(t.won)} · <b class="${net < 0 ? 'down' : 'up'}">${net < 0 ? '-' : '+'}${formatMoney(Math.abs(net))}</b></span>`)); };
       body.appendChild(el('div', 'pc-sec', 'Your tally')); row('Today', c.today); row('All told', c.lifetime);

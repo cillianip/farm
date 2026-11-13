@@ -7,7 +7,7 @@ import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
 import { liarTableSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite } from './render/cellar.js';
-import { fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -21,7 +21,7 @@ import { catalogueFlag, markCatalogueSeen } from './catalog.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 // What each timed action sounds like, and how often the sound strikes again while the animation runs (seconds of action time).
-const ACTION_SOUND = { hoe: 'dig', drain: 'drain', clear: 'dig', wither: 'wither', pull: 'pull', flatten: 'flatten', fill: 'fill', plant: 'plant', drop: 'drop', dry: 'rackPlace', compost: 'drop', eat: 'eat', drink: 'drink', water: 'water' };
+const ACTION_SOUND = { sip: 'drink', hoe: 'dig', drain: 'drain', clear: 'dig', wither: 'wither', pull: 'pull', flatten: 'flatten', fill: 'fill', plant: 'plant', drop: 'drop', dry: 'rackPlace', compost: 'drop', eat: 'eat', drink: 'drink', water: 'water' };
 const ACTION_PERIOD = { hoe: 0.3, drain: 0.3, clear: 0.3, wither: 0.3, pull: 0.35, flatten: 0.35, eat: 0.42, fill: 0.75 };
 import { Sound } from './audio.js';
 
@@ -337,6 +337,7 @@ export class Game {
     const t = tileAt(this.state.world, this.mouse.tx, this.mouse.ty);
     if (t?.crop && !t.crop.dead && t.crop.growth >= 100) return { kind: 'harvest', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: 'Harvest', near: null };
     const it = this.hotbarItem(), p = this.state.player;   // eat: the cursor on your own body while holding produce, and no ripe crop under it
+    if (it?.kind === 'bottle' && it.sips > 0 && this.mouseOnPlayer()) return { kind: 'sip', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink (${it.sips} left)`, near: null };   // Build 153
     if (it?.kind === 'crop' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat the ${this.state.species[it.species]?.name || 'crop'}`, near: null };
     return null;
   }
@@ -407,6 +408,7 @@ export class Game {
       case 'merchant': { this.ui.openMerchant(o.key); return true; }
       case 'fchest': { const ch = s.world.tiles[o.y * s.world.w + o.x].obj; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
       case 'chest': { if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, BUILDINGS.chest.x + 0.5, BUILDINGS.chest.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(); return true; }
+      case 'sip': { this.startAction('sip', Math.floor(s.player.x), Math.floor(s.player.y) + 2, CONFIG.actions.sipSeconds); return true; }   // facing you, to drink
       case 'eat': { this.startAction('eat', Math.floor(s.player.x), Math.floor(s.player.y), CONFIG.actions.eatSeconds); return true; }
       case 'harvest': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far'); return true; } const r = S.useItem(s, it ? -1 : this.selected, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); this.sound.play('harvest'); } return true; }
     }
@@ -424,6 +426,7 @@ export class Game {
   finishAction() {
     const a = this.action, s = this.state; this.action = null;
     if (a.type === 'fill') { S.fillCan(s); this.addFloat('FULL', s.player.x, s.player.y - 1.6, '#8cc6f0'); return; }
+    if (a.type === 'sip') { const r = S.sip(s, a.slot); if (r.msg) this.ui.toast(r.msg); else this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); this.ui.updateHud(); return; }
     if (a.type === 'drink') { const r = S.drink(s); this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); return; }
     if (a.type === 'eat') { const r = S.eat(s, a.slot); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); return; }
     if (a.type === 'dry') { const r = S.putOnSeedRack(s, a.slot); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); return; }
@@ -1055,7 +1058,8 @@ export class Game {
     {
       if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
-      const pose = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
+      const sipF = act === 'sip' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
+      const pose = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
       const spr = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale;
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
         const F = s.forklift, left = F.face === 'left', jx = this.jolt ? Math.round(Math.sin(this.jolt * 90) * u0) : 0, fx = px + jx;
@@ -1105,6 +1109,14 @@ export class Game {
       else if (!this.action && !s.carrying && !s.barrow?.held && held && held.kind !== 'tool' && p.dir !== 'up') {   // in the extended hand
         const img = itemSprite(held, s.species, true);
         if (img) { const u = CONFIG.scale; if (p.dir === 'down') { ctx.drawImage(img, px + 4 * u, py + 12 * u + bobPx, 8 * u, 8 * u); ctx.fillStyle = '#f1c7a1'; ctx.fillRect(px + 4 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillRect(px + 10 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillStyle = '#d9a784'; ctx.fillRect(px + 4 * u, py + 18 * u + bobPx, 2 * u, u); ctx.fillRect(px + 10 * u, py + 18 * u + bobPx, 2 * u, u); } else { const hx = p.dir === 'left' ? px - 4 * u : px + 12 * u; ctx.drawImage(img, hx, py + 9 * u + bobPx, 8 * u, 8 * u); } }
+      }
+      if (act === 'sip') {   // the bottle, held by the neck: up from the hand to the mouth, tipped back for the gulps (the head nodding), then down
+        const u = CONFIG.scale, im = bottleHeldSprite(Math.max(0, (heldNow?.sips ?? 1) - (sipF > 0.5 ? 1 : 0))), ease = k => k * k * (3 - 2 * k);
+        const k = sipF < 0.2 ? ease(sipF / 0.2) : sipF > 0.82 ? 1 - ease((sipF - 0.82) / 0.18) : 1, gulp = sipF > 0.2 && sipF < 0.82 ? Math.floor((sipF - 0.2) / 0.155) % 2 : 0;
+        const hand = [px + 12 * u, py + 11 * u + bobPx], mouth = [px + 8.5 * u, py + 9 * u + bobPx + gulp * u];   // where the neck is
+        const bx = hand[0] + (mouth[0] - hand[0]) * k, by = hand[1] + (mouth[1] - hand[1]) * k, ang = -2.5 * k;   // upright in the hand; at the mouth the body tips up and away
+        ctx.save(); ctx.translate(Math.round(bx), Math.round(by)); ctx.rotate(ang); ctx.drawImage(im, -2.5 * u, 0, 5 * u, 8 * u); ctx.restore();   // drawn from the neck down
+        if (gulp) { ctx.fillStyle = '#8cc6f0'; ctx.fillRect(mouth[0] - u, mouth[1] + 2 * u, u, u); }
       }
       if (act === 'drink' || act === 'eat') {   // sips: little drops / crumbs at the mouth
         const k = Math.floor(now / 140) % 3, u = CONFIG.scale, mx = px + 7 * u, my = py + 9 * u + bobPx;
@@ -1258,7 +1270,7 @@ export class Game {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const wall = y < 2 || x === 0 || x === W - 1 || y === H - 1; img(wall ? cellarWallTile((x * 3 + y) % 2) : cellarFloorTile((x * 7 + y * 3) % 3), X(x), Y(y)); }
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(X(0), Y(2), W * T, 3 * u);   // the wall's shadow on the floor
     for (const x of [0, W - 1]) { ctx.fillStyle = '#1c1612'; ctx.fillRect(X(x) + (x ? 0 : 12 * u), Y(2), 4 * u, (H - 3) * T); }
-    img(rugSprite(80, 64), X(5), Y(3.8));
+    img(rugSprite(110, 46), X(5.8), Y(3.3));   // Build 153: the aisle from the stairs to the wheel
     img(cellarStairsSprite(), X(Cl.stairs.x), Y(0)); img(cellarSignSprite(), X(Cl.stairs.x) - 7 * u, Y(0) + u);
     img(barShelfSprite(), X(Cl.bar.x), Y(0) + 4 * u);
     for (const lx of [1.6, 6.2, 11.6, 16.6]) img(wallLanternSprite(), X(lx), Y(0.6));
@@ -1290,7 +1302,7 @@ export class Game {
     // big gradients a frame made the cellar crawl), with the flicker as a gentle change in its strength
     const L = this.cellarLight && this.cellarLight.w === W * T && this.cellarLight.h === H * T ? this.cellarLight : (this.cellarLight = (() => {
       const c = document.createElement('canvas'); c.width = W * T; c.height = H * T; const g2 = c.getContext('2d');
-      for (const [lx, ly] of [[1.8, 0.9], [6.4, 0.9], [11.8, 0.9], [16.8, 0.9], [4, 0.4], [9, 1], [13.5, 1], [16.8, 5]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4.5 * T); gr.addColorStop(0, 'rgba(255,190,90,0.22)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
+      for (const [lx, ly] of [[1.8, 0.9], [6.4, 0.9], [11.8, 0.9], [16.8, 0.9], [4, 0.4], [9, 1], [13.5, 1], [10, 7.6]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4.5 * T); gr.addColorStop(0, 'rgba(255,190,90,0.22)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
       return { c, w: W * T, h: H * T };
     })());
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9 + 0.1 * Math.sin(now / 130) * Math.sin(now / 317); ctx.drawImage(L.c, X(0), Y(0)); ctx.restore();

@@ -7,7 +7,7 @@ import * as S from '../src/sim.js';
 import { serialize, deserialize, applyOffline, openSave } from '../src/save.js';
 import { formatMoney, titleFor, salePrice } from '../src/economy.js';
 import { makeCompost } from '../src/fertiliser.js';
-import { addItem, makeInventory, itemKey, roomFor } from '../src/items.js';
+import { addItem, makeInventory, itemKey, roomFor, itemName } from '../src/items.js';
 import { FARM_ORIGIN } from '../src/world.js';
 import * as W from '../src/world.js';
 const WB = W.BUILDINGS;
@@ -753,6 +753,15 @@ await test('loading at the market (Build 152): a save made in the cellar opens i
   let r = openSave(serialize(s)); assert.equal(r.state.market.room, 'cellar'); assert.deepEqual([r.state.player.x, r.state.player.y], [9.4, 4.2], 'where you were (it used to jump to the square\'s gate, outside the cellar walls)');
   s.player.x = 11; s.player.y = 11.5; r = openSave(serialize(s)); assert.ok(CZ.cellarWalkable(r.state.player.x, r.state.player.y), 'outside the walls: put back on the floor');
   CZ.goUp(s, M.MARKET.cellar.out); s.player.x = 10; s.player.y = 7.9; r = openSave(serialize(s)); assert.ok(M.walkable(r.state.player.x, r.state.player.y), 'in the fountain: put by the gate');
+});
+await test('the bar\'s water bottle (Build 153): a bottle of four sips, each putting thirst right by a part; then it is empty, and empties go back over the bar', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(97); s.minutes = 9 * 60; S.travel(s, 'market');
+  assert.ok(!CZ.takeBottle(s).ok, 'only in the cellar'); CZ.goDown(s); assert.ok(CZ.takeBottle(s).ok);
+  const i = s.inventory.slots.findIndex(x => x?.kind === 'bottle'), b = s.inventory.slots[i]; assert.equal(b.sips, 4);
+  s.thirst = 10; for (let k = 0; k < 4; k++) assert.ok(S.sip(s, i).ok); assert.equal(b.sips, 0); assert.ok(s.thirst >= 100 - 1e-9 || s.thirst === Math.min(100, 10 + 4 * CONFIG.bottle.sip));
+  assert.ok(!S.sip(s, i).ok, 'empty'); assert.equal(itemName(b, s.species), 'Empty bottle');
+  assert.ok(CZ.takeBottle(s).ok); assert.equal(s.inventory.slots.filter(x => x?.kind === 'bottle').length, 2, 'bottles don\'t stack: each its own sips');
+  const r = CZ.returnEmpties(s); assert.equal(r.n, 1); assert.equal(s.inventory.slots.filter(x => x?.kind === 'bottle').length, 1);
 });
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');

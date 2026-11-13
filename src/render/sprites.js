@@ -1300,3 +1300,19 @@ const VILLAGERS = [   // 0–5 shoppers; 6–11 stall keepers (Build 121), in ap
   { shirt: '#7a5fb0', shirtDark: '#5a448a', bib: '#c9a46b', bibDark: '#9c7a45', strap: '#6b4423', hat: null, hair: '#e8e8e8', skin: '#e0b48c' },
 ];
 export function villagerSprite(variant, dir, frame) { return figureSprite({ ...C, ...VILLAGERS[variant % VILLAGERS.length] }, `villager${variant}`, dir, frame, 'idle'); }
+// Build 153: a glass water bottle (12×16): a cork, the shoulder, the water as high as the sips left (of four)
+export function bottleIcon(sips = 4) {
+  return sprite(`bottle${sips}`, 12, 16, P => {
+    P.rect(5, 0, 2, 2, '#a8804a'); P.rect(4, 2, 4, 2, '#cfe6ee'); P.rect(3, 4, 6, 1, '#cfe6ee'); P.rect(2, 5, 8, 10, '#dff2f7'); P.rect(2, 15, 8, 1, '#9fc0cc');   // cork, neck, body
+    const top = 15 - Math.round(sips / 4 * 9); if (sips > 0) { P.rect(3, top, 6, 15 - top, '#6fb4e6'); P.rect(3, top, 6, 1, '#a8d8ef'); }   // the water
+    P.rect(2, 5, 1, 10, '#9fc0cc'); P.rect(9, 5, 1, 10, '#9fc0cc'); P.rect(3, 6, 1, 6, 'rgba(255,255,255,0.8)');   // glass edges, a shine
+  }, 'rgba(40,25,15,0.9)');
+}
+// the bottle in the hand (5×8): small, for drinking from
+export function bottleHeldSprite(sips = 4) {
+  return sprite(`bottleHeld${sips}`, 5, 8, P => {
+    P.rect(2, 0, 1, 1, '#a8804a'); P.rect(2, 1, 1, 1, '#cfe6ee'); P.rect(1, 2, 3, 1, '#cfe6ee'); P.rect(0, 3, 5, 5, '#dff2f7');
+    const top = 8 - Math.round(sips / 4 * 4); if (sips > 0) P.rect(1, top, 3, 8 - top, '#6fb4e6');
+    P.rect(0, 3, 1, 5, '#9fc0cc'); P.rect(4, 3, 1, 5, '#9fc0cc'); P.px(1, 4, '#ffffff');
+  });
+}

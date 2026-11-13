@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
-import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite } from './sprites.js';
+import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 
 const U = 3;   // HUD pixel unit in CSS px
@@ -86,6 +86,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'fert') return fertIcon(fertLook(it.fert));
   if (it.kind === 'fuel') return fuelIcon();
   if (it.kind === 'cover') return coverIcon();
+  if (it.kind === 'bottle') return bottleIcon(it.sips ?? 0);
   if (it.kind === 'sprinkler') return sprinklerSprite(it.level || 0, 0);
   if (it.kind === 'pump') return pumpIcon(it.level || 0);
   if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'dcrate', 'planter'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);

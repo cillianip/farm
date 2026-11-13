@@ -3,10 +3,10 @@
 // product (something made from a crop: {product: 'dried', species, q})
 import { CONFIG } from './config.js';
 
-export const itemKey = it => it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
+export const itemKey = it => it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
-export const stackable = it => it.kind !== 'tool';
+export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle';   // Build 153: a bottle is its own thing (its sips left)
 // true when addItem would take all of it (a stack with room, or a free slot)
 // how high a stack goes: pockets hold few crops (more with a basket) and few bags; seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
 export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product') return CONFIG.inventory.cropStack[Math.min(CONFIG.inventory.cropStack.length - 1, inv.basket || 0)]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
@@ -55,6 +55,7 @@ export function itemName(it, species) {
   if (it.kind === 'line') return 'Power line';
   if (it.kind === 'fuel') return 'Fuel';
   if (it.kind === 'cover') return 'Bed cover';
+  if (it.kind === 'bottle') return it.sips > 0 ? `Water bottle (${it.sips}/4)` : 'Empty bottle';
   if (it.kind === 'belt') return 'Belt';
   if (it.kind === 'picker') return CONFIG.power.picker.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'planter') return CONFIG.power.planter.tiers[Math.min(2, it.level || 0)].name;

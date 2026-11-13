@@ -370,6 +370,13 @@ export function returnTool(state, tool, slotIndex) {
 }
 // Drink from the well (empty hands) and eat produce: the only ways hunger and thirst come back.
 // A drink fills thirst. The little energy it gives scales with how thirsty you were, so sipping at a full bar gives nothing.
+// Build 153: a sip from a water bottle in a pocket: a quarter of the bottle, a good part of your thirst
+export function sip(state, slotIndex) {
+  const it = state.inventory.slots[slotIndex]; if (!it || it.kind !== 'bottle') return fail('No bottle in hand'); if (!(it.sips > 0)) return fail('The bottle is empty: take it back to the bar');
+  const was = state.thirst ?? 100; it.sips--; state.thirst = Math.min(100, was + CONFIG.bottle.sip);
+  const energy = Math.round(CONFIG.needs.drinkEnergy * (state.thirst - was) / 100); state.energy = Math.min(state.energyMax, state.energy + energy);
+  return { ok: true, msg: '', float: it.sips ? `Refreshing · ${it.sips} sip${it.sips === 1 ? '' : 's'} left` : 'The last of it' };
+}
 export function drink(state) {
   const was = state.thirst ?? 100; if (was >= 95) return { ok: true, msg: '', float: 'Not thirsty' };
   const energy = Math.round(CONFIG.needs.drinkEnergy * (100 - was) / 100);

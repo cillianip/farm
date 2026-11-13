@@ -5,6 +5,7 @@
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { ensureMarket, setOpen } from './market.js';
+import { addItem, hasRoom } from './items.js';
 
 const fail = msg => ({ ok: false, msg });
 const r2 = v => Math.round(v * 100) / 100;
@@ -18,17 +19,18 @@ export const CELLAR = {
   arrive: { x: 4, y: 2.8 },
   bar: { x: 12, y: 2, w: 3, h: 1 },
   wheel: { x: 7, y: 0, w: 4, h: 2 }, rail: { x: 7, y: 2, w: 4, h: 1 },
-  basket: { x: 3, y: 6, w: 3, h: 2 },
-  race: { x: 10, y: 6, w: 4, h: 2 },
-  liar: { x: 6.5, y: 5.2, w: 3, h: 1.6 },   // Build 147: Liar's Seeds, on the rug, the three regulars sat round it
-  liarSeats: [{ x: 6.0, y: 6.3, dir: 'right' }, { x: 8.0, y: 5.0, dir: 'down' }, { x: 10.0, y: 6.3, dir: 'left' }],
-  barrels: [{ x: 1, y: 8 }, { x: 18, y: 8.6 }, { x: 14, y: 3 }],
-  egg: { x: 15.3, y: 5, w: 3, h: 1.6 },   // Build 149: Rotten Egg, its three regulars round it
-  eggSeats: [{ x: 14.75, y: 6.2, dir: 'right' }, { x: 16.8, y: 4.8, dir: 'down' }, { x: 18.75, y: 6.2, dir: 'left' }],
+  // Build 153: laid out in two rows: the basket and the race in front, the two card tables behind, a rug for the aisle
+  basket: { x: 2.2, y: 4.6, w: 3, h: 2 },
+  race: { x: 14.6, y: 4.6, w: 4, h: 2 },
+  liar: { x: 5.4, y: 7.7, w: 3, h: 1.6 },   // Build 147: Liar's Seeds, the three regulars sat round it
+  liarSeats: [{ x: 4.9, y: 8.8, dir: 'right' }, { x: 6.9, y: 7.5, dir: 'down' }, { x: 8.9, y: 8.8, dir: 'left' }],
+  barrels: [{ x: 1, y: 8.6 }, { x: 18.2, y: 8.6 }, { x: 17.9, y: 3 }],
+  egg: { x: 11.6, y: 7.7, w: 3, h: 1.6 },   // Build 149: Rotten Egg, its three regulars round it
+  eggSeats: [{ x: 11.1, y: 8.8, dir: 'right' }, { x: 13.1, y: 7.5, dir: 'down' }, { x: 15.1, y: 8.8, dir: 'left' }],
   door: { x: 4, y: 1.5 }, foot: { x: 4, y: 3.2 },   // Build 143: the top of the stairs, and where you step off them
   // Build 143: the regulars wander between tables on routes clear of the furniture, stopping to look about
   patrons: [
-    { v: 2, path: [[4.5, 8.8], [7.2, 9.2], [5.2, 9.4]] }, { v: 6, path: [[11.2, 8.8], [8.6, 8.9], [12.6, 9.3], [15.6, 8.9]] },
+    { v: 2, path: [[2.6, 7.4], [3.6, 9.3], [2.4, 9.4]] }, { v: 6, path: [[16.4, 7.4], [17.4, 9.2], [16.2, 9.4]] },
   ],
 };
 const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, CELLAR.liar, CELLAR.egg, ...[...CELLAR.liarSeats, ...CELLAR.eggSeats].map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
@@ -61,6 +63,16 @@ export function goUp(state, at) {
   return { ok: true, msg: '' };
 }
 
+// Build 153: the bar's water bottle (free for now), four sips; empties go back over the bar
+export function takeBottle(state) {
+  if (!inCellar(state)) return fail('You are not in the cellar');
+  const it = { kind: 'bottle', sips: CONFIG.bottle.sips, qty: 1 }; if (!hasRoom(state.inventory, it)) return fail('No pocket free'); addItem(state.inventory, it);
+  return { ok: true, msg: '' };
+}
+export function returnEmpties(state) {
+  let n = 0; state.inventory.slots.forEach((it, i) => { if (it?.kind === 'bottle' && !(it.sips > 0)) { state.inventory.slots[i] = null; n++; } });
+  return n ? { ok: true, msg: '', n } : fail('No empty bottles on you');
+}
 // Money in and out of the house, for the cashier's tally
 function stake(state, amount) { const c = ensureCellar(state); state.money = r2(state.money - amount); c.today.staked = r2(c.today.staked + amount); c.lifetime.staked = r2(c.lifetime.staked + amount); }
 function payout(state, amount) { if (amount <= 0) return; const c = ensureCellar(state); state.money = r2(state.money + amount); c.today.won = r2(c.today.won + amount); c.lifetime.won = r2(c.lifetime.won + amount); }
