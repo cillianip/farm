@@ -211,6 +211,22 @@ const FX = {
   // --- market
   coin(t) { this.noise(t, 0.02, 0.1, null, { type: 'highpass', f: 5000 }); this.osc('sine', 1318, t, 0.08, 0.14); this.osc('sine', 1975, t + 0.07, 0.22, 0.14, null, { decay: 0.3 }); },
   coins(t) { for (let k = 0; k < 3; k++) this.osc('sine', 1500 + k * 300, t + k * 0.05, 0.08, 0.08, null, { decay: 0.3 }); this.noise(t + 0.15, 0.04, 0.22, null, { f: 1000, to: 500 }); this.osc('sine', 150, t + 0.15, 0.08, 0.12, null, { to: 100 }); },   // coins on wood
+  // --- the Root Cellar (Build 156)
+  chip(t) { this.noise(t, 0.025, 0.3, null, { type: 'bandpass', f: 3400, q: 5 }); this.osc('sine', 2100, t, 0.04, 0.06, null, { to: 1700 }); },   // a chip clacks down
+  tick(t) { this.noise(t, 0.012, 0.22, null, { type: 'bandpass', f: 4200, q: 6 }); },                                                         // the wheel's pointer over a peg
+  card(t) { this.noise(t, 0.07, 0.18, null, { type: 'highpass', f: 2500, attack: 0.01 }); this.noise(t + 0.03, 0.03, 0.12, null, { type: 'bandpass', f: 1800, q: 2 }); },   // a card slid or turned
+  deal(t) { for (let k = 0; k < 6; k++) { const d = t + k * 0.06; this.noise(d, 0.05, 0.12, null, { type: 'highpass', f: 2600, attack: 0.01 }); } },
+  pest(t) { this.osc('sawtooth', 180, t, 0.18, 0.06, null, { to: 140 }); this.noise(t, 0.14, 0.12, null, { type: 'bandpass', f: 500, q: 3 }); },   // a slug or a crow: a low buzz
+  golden(t) { for (let k = 0; k < 5; k++) this.osc('sine', 1318 + k * 262, t + k * 0.06, 0.18, 0.08, null, { decay: 0.3 }); },               // sparkle
+  bell(t) { this.osc('sine', 880, t, 0.9, 0.18, null, { decay: 0.9 }); this.osc('sine', 1760, t, 0.6, 0.06, null, { decay: 0.6 }); this.osc('sine', 2640, t, 0.4, 0.03); },
+  cheer(t) { this.noise(t, 1.1, 0.16, null, { type: 'bandpass', f: 900, to: 1400, q: 0.6, attack: 0.15 }); for (let k = 0; k < 10; k++) this.noise(t + 0.1 + Math.random() * 0.8, 0.05, 0.08, null, { type: 'bandpass', f: 2200, q: 2 }); },
+  rotten(t) { this.osc('square', 330, t, 0.12, 0.08); this.osc('square', 247, t + 0.13, 0.22, 0.08, null, { to: 220 }); this.noise(t, 0.08, 0.2, null, { f: 700, to: 250 }); },   // "Rotten!": a sting
+  crack(t) { this.noise(t, 0.035, 0.4, null, { type: 'bandpass', f: 2600, q: 3 }); this.noise(t + 0.03, 0.05, 0.2, null, { type: 'bandpass', f: 1500, q: 2 }); },
+  phew(t) { this.crack(t); this.osc('sine', 660, t + 0.25, 0.18, 0.1, null, { to: 880 }); this.osc('sine', 990, t + 0.4, 0.2, 0.08); },        // a good egg
+  rottenEgg(t) { this.crack(t); this.noise(t + 0.15, 0.4, 0.25, null, { f: 500, to: 150 }); this.osc('sawtooth', 140, t + 0.2, 0.6, 0.08, null, { to: 70 }); },   // the rotten one: squelch and groan
+  win(t) { [523, 659, 784, 1046].forEach((f, k) => this.osc('triangle', f, t + k * 0.09, 0.2, 0.14, null, { decay: 0.25 })); for (let k = 0; k < 3; k++) this.osc('sine', 1500 + k * 300, t + 0.4 + k * 0.05, 0.08, 0.06); },
+  bigwin(t) { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, k) => this.osc('triangle', f, t + k * 0.1, 0.24, 0.15, null, { decay: 0.3 })); for (let k = 0; k < 8; k++) this.osc('sine', 1500 + (k % 4) * 300, t + 0.75 + k * 0.05, 0.08, 0.06); },
+  lose(t) { this.osc('triangle', 392, t, 0.22, 0.12); this.osc('triangle', 311, t + 0.22, 0.4, 0.12, null, { to: 290 }); },
   // --- world and time
   cart(t) { this.noise(t, 1.4, 0.12, null, { f: 300, to: 200, attack: 0.3 }); },   // wheels on the track, no bell
   cartLeave(t) { this.noise(t, 1.2, 0.08, null, { f: 300, to: 120, attack: 0.02 }); },

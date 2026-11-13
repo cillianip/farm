@@ -262,6 +262,7 @@ function eggDeal(state, g) {
   for (let i = d.length - 1; i > 0; i--) { const j = r.int(0, i); [d[i], d[j]] = [d[j], d[i]]; }
   g.players.forEach((p, i) => { p.hand = d.slice(i * 5, i * 5 + 5); });
   g.crop = EGG_CROPS[r.int(0, 2)]; g.last = null; g.claimed = 0; g.round++; g.phase = 'play'; g.crack = null;
+  g.players.forEach(p => { p.said = null; }); g.event = null;   // Build 156: what each said this round, and the latest happening, for the table
   while (!g.players[g.turn].hand.length) g.turn = (g.turn + 1) % 4;
 }
 export function eggStart(state, amount) {
@@ -284,6 +285,7 @@ function layCards(state, g, i, idx) {
   const cards = idx.sort((a, b) => b - a).map(k => p.hand.splice(k, 1)[0]).reverse();
   g.last = { by: i, cards, lie: cards.some(c => !matches(c, g.crop)) };
   eggSay(g, `${p.name}: "${cards.length} ${cropWord(g.crop, cards.length)}."`);
+  p.said = `"${cards.length} ${cropWord(g.crop, cards.length)}"`; g.event = { kind: 'lay', by: i, n: cards.length, text: `${p.name} ${i ? 'lays' : 'lay'} ${cards.length} card${cards.length === 1 ? '' : 's'}: "${cards.length} ${cropWord(g.crop, cards.length)}"` };
   const nx = nextWithCards(g, i);
   if (nx < 0) { eggSay(g, 'Everyone is out of cards: the crate is sold.'); endRound(state, g, (i + 1) % 4); return; }
   g.turn = nx;
@@ -301,6 +303,7 @@ function crack(state, g, who) {
 }
 function callRotten(state, g, i) {
   const L = g.last, liar = L.lie, loser = liar ? L.by : i;
+  g.players[i].said = 'ROTTEN!'; g.event = { kind: 'call', by: i, on: L.by, text: `${g.players[i].name} ${i ? 'calls' : 'call'} ROTTEN! on ${L.by ? g.players[L.by].name : 'you'}` };
   eggSay(g, `${g.players[i].name}: "Rotten!" ${g.players[L.by].name}'s cards: ${L.cards.map(c => c === 'golden' ? 'golden' : cropWord(c, 1)).join(', ')}. ${liar ? 'Caught!' : 'All good.'}`);
   if (liar) g.players[i].sold += L.cards.length; else g.players[L.by].sold += L.cards.length;   // the caller takes a caught play's points; an honest one is sold anyway
   g.reveal = { by: L.by, caller: i, cards: L.cards, liar, loser }; g.last = null;

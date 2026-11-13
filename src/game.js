@@ -1021,11 +1021,8 @@ export class Game {
         const ok = S.canPlaceAt(s, this.mouse.tx, this.mouse.ty);
         ctx.fillStyle = ok ? 'rgba(255,241,184,0.25)' : 'rgba(217,69,61,0.25)'; ctx.fillRect(this.mouse.tx * T - cx, this.mouse.ty * T - cy, T, T);
         ctx.strokeStyle = ok ? 'rgba(255,241,184,0.9)' : 'rgba(217,69,61,0.9)'; ctx.lineWidth = 3; ctx.strokeRect(this.mouse.tx * T - cx + 2, this.mouse.ty * T - cy + 2, T - 4, T - 4);
-      } else if (hit) {
-        const [rx, ry, rw, rh] = hit.rect, pulse = 0.7 + 0.3 * Math.sin(now / 180);
-        ctx.strokeStyle = `rgba(59,35,20,0.8)`; ctx.lineWidth = 2; ctx.strokeRect(rx * u - cx - 3, ry * u - cy - 3, rw * u + 6, rh * u + 6);
-        ctx.strokeStyle = `rgba(255,241,184,${pulse.toFixed(2)})`; ctx.lineWidth = 3; ctx.strokeRect(rx * u - cx - 1.5, ry * u - cy - 1.5, rw * u + 3, rh * u + 3);
-      } else {
+      } else if (hit) this.outlineHit(ctx, hit, cx, cy, now);
+      else {
         const reach = S.inReach(s, this.mouse.tx, this.mouse.ty);
         ctx.strokeStyle = reach ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3;
         ctx.strokeRect(this.mouse.tx * T - cx + 2, this.mouse.ty * T - cy + 2, T - 4, T - 4);
@@ -1307,6 +1304,7 @@ export class Game {
       vg.addColorStop(0, 'rgba(10,6,14,0)'); vg.addColorStop(1, 'rgba(10,6,14,0.55)'); g2.fillStyle = vg; g2.fillRect(0, 0, this.vw, this.vh); return { c, w: this.vw, h: this.vh, x: X(W / 2), y: Y(H / 2) };
     })());
     ctx.drawImage(V.c, 0, 0);
+    if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: H });
   }
   // Build 138: down to the Root Cellar and back up: a quick fade with the place changing in the dark
@@ -1356,6 +1354,12 @@ export class Game {
     if (!s.player.sit) MARKET.seats.forEach((q, bi) => out.push({ kind: 'seat', bench: bi, near: { x: q.x, y: q.y, w: q.w, h: 1 }, rect: [q.x * 16, (q.y + 1) * 16 - 16, q.w * 16, 16], label: 'Sit down' }));   // Build 127
     const H = MARKET.homeSign; out.push({ kind: 'homesign', near: { x: H.x, y: H.y, w: 1, h: 1 }, rect: [H.x * 16 - 10, (H.y + 1) * 16 - 22, 36, 12], label: "Walk home  (an hour)" });
     return out;
+  }
+  // the pulsing outline round what the mouse is on (Build 154: the square and the cellar too, not just the farm)
+  outlineHit(ctx, hit, cx, cy, now) {
+    const u = CONFIG.scale, [rx, ry, rw, rh] = hit.rect, pulse = 0.7 + 0.3 * Math.sin(now / 180);
+    ctx.strokeStyle = `rgba(59,35,20,0.8)`; ctx.lineWidth = 2; ctx.strokeRect(rx * u - cx - 3, ry * u - cy - 3, rw * u + 6, rh * u + 6);
+    ctx.strokeStyle = `rgba(255,241,184,${pulse.toFixed(2)})`; ctx.lineWidth = 3; ctx.strokeRect(rx * u - cx - 1.5, ry * u - cy - 1.5, rw * u + 3, rh * u + 3);
   }
   // Build 151: a stall shut for the night: a tarp tied down over the counter
   tarp(ctx, sx, sy, u) {
@@ -1452,6 +1456,7 @@ export class Game {
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
+    if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);   // Build 154
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: H });
   }
 }
