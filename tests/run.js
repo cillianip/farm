@@ -715,13 +715,15 @@ await test('Rotten Egg (Build 149): five fresh cards each a round; a play nobody
   const CZ = await import('../src/casino.js'); const s = S.createState(83); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
   assert.ok(CZ.eggStart(s, 20).ok); const g = CZ.eggGame(s); assert.ok(g.players.every(p => p.hand.length === 5)); assert.equal(g.eggs, 6);
   assert.deepEqual(g.players.flatMap(p => p.hand).sort(), [...Array(6).fill('carrot'), ...Array(6).fill('corn'), 'golden', 'golden', ...Array(6).fill('pumpkin')].sort(), 'the whole deck dealt');
-  assert.ok(!CZ.eggCall(s).ok, 'nothing to call yet'); assert.ok(!CZ.eggPlay(s, [0, 1, 2, 3]).ok, 'at most three');
+  g.turn = 0; assert.ok(!CZ.eggCall(s).ok, 'nothing to call yet'); assert.ok(!CZ.eggPlay(s, [0, 1, 2, 3]).ok, 'at most three');
   // rig: you lay two honest cards; the next regular plays on, so yours are sold
   g.crop = 'carrot'; g.players[0].hand = ['carrot', 'golden', 'corn', 'corn', 'pumpkin']; assert.ok(CZ.eggPlay(s, [0, 1]).ok); assert.equal(g.last.lie, false);
   // rig a lie by the player before you, then call it
   g.turn = 0; g.last = { by: 3, cards: ['corn', 'carrot'], lie: true }; const eggs0 = g.eggs, sold0 = g.players[0].sold;
   let r = CZ.eggCall(s); assert.ok(r.reveal.liar && r.reveal.loser === 3); assert.equal(g.players[0].sold, sold0 + 2, 'the caller takes the points'); assert.ok(g.eggs === eggs0 - 1 || g.phase === 'over');
   if (g.phase === 'reveal') { CZ.eggNextRound(s); g.turn = 0; g.last = { by: 3, cards: ['golden'], lie: false }; r = CZ.eggCall(s); assert.equal(r.reveal.loser, 0, 'an honest play: the caller cracks'); }
+  // who starts goes round the table (Build 158)
+  { CZ.ensureCellar(s).egg = null; assert.ok(CZ.eggStart(s, 1).ok); const h = CZ.eggGame(s), first = h.starter; let guard = 0; while (h.phase === 'play' && guard++ < 200) { if (h.turn === 0) { if (h.last) CZ.eggCall(s); else CZ.eggPlay(s, [0]); } else CZ.eggBotStep(s); } if (h.phase === 'reveal') { CZ.eggNextRound(s); assert.equal(h.turn, (first + h.round - 1) % 4, 'each round starts one seat on'); } while (h.phase !== 'over' && guard++ < 3000) { if (h.phase === 'reveal') { CZ.eggNextRound(s); continue; } if (h.turn === 0) { if (h.last) CZ.eggCall(s); else CZ.eggPlay(s, [0]); } else CZ.eggBotStep(s); } }
   // whole games with a sensible strategy: short, always over, the pot shared by crates sold
   let rounds = 0;
   for (let k = 0; k < 80; k++) { CZ.eggStart(s, 10); const h = CZ.eggGame(s); let guard = 0;

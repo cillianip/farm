@@ -397,3 +397,4 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .egg-felt { gap: 8px; } .egg-felt .liar-seat { padding: 5px; }
 .eg-deck { align-items: center; } .eg-deck-head { font-size: 9px; color: #5a3a1e; margin-right: 6px; } .bk-mini.gold { background: #fff3cf; border-color: #c9a227; } .bk-mini b { color: #3b2314; }
 .bk-mini.gold span { color: #7a5a14; }
+.eg-last { text-align: center; font-size: 10px; color: #ffe27a; }

@@ -1076,8 +1076,8 @@ export class UI {
           const im = produceSprite(seedSpecies(s, c === 'golden' ? 'carrot' : c)); if (im) x.drawImage(im, 0, 0, 20, 20); if (c === 'golden') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,215,60,0.6)'; x.fillRect(0, 0, 20, 20); }
           m.appendChild(cv); m.appendChild(el('span', '', `<b>${n}</b> ${label}`)); deck.appendChild(m); }
         body.appendChild(deck); }
-      const game = CZ.eggGame(s), felt = el('div', 'cz-felt egg-felt');
-      if (!game) felt.appendChild(el('div', 'cz-prompt', 'Hettie pulls out a chair. "Mind the eggs."'));
+      const g0 = CZ.eggGame(s), done = g0 && g0.phase === 'over' && g0.seen, game = done ? null : g0, felt = el('div', 'cz-felt egg-felt');   // Build 158: a finished game shows its result, then the table goes back to its start
+      if (!game) { felt.appendChild(el('div', 'cz-prompt', 'Hettie pulls out a chair. "Mind the eggs."')); if (done) felt.appendChild(el('div', 'eg-last', `Last game: ${g0.won > g0.stake ? `won ${formatMoney(g0.won)} on ${formatMoney(g0.stake)}` : g0.won > 0 ? `got back ${formatMoney(g0.won)} of ${formatMoney(g0.stake)}` : `lost ${formatMoney(g0.stake)}`}${g0.rotten === 0 ? ' (you cracked the rotten egg)' : ''}`)); }
       else {
         const rev = game.reveal, seats = el('div', 'liar-seats');
         game.players.forEach((p, i) => { if (!i) return; const B = CZ.EGG_BOTS[i - 1], seat = el('div', 'liar-seat' + (game.turn === i && game.phase === 'play' ? ' turn' : '') + (game.rotten === i ? ' lost' : ''));
@@ -1108,7 +1108,11 @@ export class UI {
       }
       body.appendChild(felt);
       const bar = el('div', 'cz-bar');
-      if (!game || game.phase === 'over') {
+      if (game && game.phase === 'over') {   // the result, a moment, then back to the start
+        const back = () => { clearTimeout(this.eggTimer); this.eggTimer = null; game.seen = true; g.save(); this.refresh(); };
+        const ok = el('button', 'cz-go', 'BACK TO THE TABLE'); ok.onclick = back; bar.appendChild(ok);
+        this.eggTimer = setTimeout(() => { if (this.openPanel?.key === 'egg') back(); else game.seen = true; }, 6000);
+      } else if (!game) {
         bar.appendChild(this.chipRow([5, 10, 25, 50, 100], this.eggChip, v => { this.eggChip = v; this.refresh(); }));
         bar.appendChild(el('div', 'cz-total', `<span>pot if all four sit</span><b>${formatMoney(this.eggChip * 4)}</b>`));
         const go = el('button', 'cz-go', `SIT DOWN · ${formatMoney(this.eggChip)}`); go.onclick = () => { const r = CZ.eggStart(s, this.eggChip); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('deal'); this.eggSel = []; this.updateHud(); this.refresh(); }; bar.appendChild(go);

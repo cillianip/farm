@@ -262,7 +262,7 @@ function eggDeal(state, g) {
   for (let i = d.length - 1; i > 0; i--) { const j = r.int(0, i); [d[i], d[j]] = [d[j], d[i]]; }
   g.players.forEach((p, i) => { p.hand = d.slice(i * 5, i * 5 + 5); });
   g.crop = EGG_CROPS[r.int(0, 2)]; g.last = null; g.claimed = 0; g.round++; g.phase = 'play'; g.crack = null;
-  g.players.forEach(p => { p.said = null; }); g.event = null;   // Build 156: what each said this round, and the latest happening, for the table
+  g.players.forEach(p => { p.said = null; p.claimed = 0; p.real = 0; }); g.event = null;   // (Build 158: claimed: what each has had sold as the crop this round; real: how many of their own were truly it)   // Build 156: what each said this round, and the latest happening, for the table
   while (!g.players[g.turn].hand.length) g.turn = (g.turn + 1) % 4;
 }
 export function eggStart(state, amount) {
@@ -270,24 +270,26 @@ export function eggStart(state, amount) {
   amount = r2(amount); const bad = checkStakes(state, amount, C); if (bad) return bad;
   stake(state, amount);
   const g = { stake: amount, pot: r2(amount * 4), round: 0, turn: 0, eggs: 6, log: [], players: [{ id: 'you', name: 'You', sold: 0, hand: [] }, ...EGG_BOTS.map(b => ({ id: b.id, name: b.name, sold: 0, hand: [] }))] };
-  ensureCellar(state).egg = g; eggDeal(state, g); eggSay(g, `Round 1: "${cropWord(g.crop).toUpperCase()}!" You start.`);
+  // Build 158: who starts is drawn for the first round, then goes round the table: nobody always goes first, or last
+  g.starter = rngFor(state, 'eggstart').int(0, 3); g.turn = g.starter;
+  ensureCellar(state).egg = g; eggDeal(state, g); eggSay(g, `Round 1: "${cropWord(g.crop).toUpperCase()}!" ${g.starter ? g.players[g.starter].name + ' starts' : 'You start'}.`);
   return { ok: true, msg: '' };
 }
 export const cropWord = (c, n = 2) => ({ pumpkin: n === 1 ? 'pumpkin' : 'pumpkins', carrot: n === 1 ? 'carrot' : 'carrots', corn: 'corn' }[c]);
 const eggSay = (g, line) => { g.log.push(line); if (g.log.length > 8) g.log.shift(); };
 const nextWithCards = (g, from) => { for (let k = 1; k <= 4; k++) { const i = (from + k) % 4; if (g.players[i].hand.length) return i; } return -1; };
 // the last play stands: sold
-function settleLast(g) { if (!g.last) return; g.players[g.last.by].sold += g.last.cards.length; g.claimed += g.last.cards.length; g.last = null; }
+function settleLast(g) { if (!g.last) return; const P = g.players[g.last.by]; P.sold += g.last.cards.length; P.claimed = (P.claimed || 0) + g.last.cards.length; g.claimed += g.last.cards.length; g.last = null; }
 function endRound(state, g, starter) { settleLast(g); g.turn = starter; eggDeal(state, g); eggSay(g, `Round ${g.round}: "${cropWord(g.crop).toUpperCase()}!" ${g.players[g.turn].name} ${g.turn ? 'starts' : 'start'}.`); }
 // lay cards (by index in the hand), claimed as the round's crop
 function layCards(state, g, i, idx) {
   const p = g.players[i]; settleLast(g);
   const cards = idx.sort((a, b) => b - a).map(k => p.hand.splice(k, 1)[0]).reverse();
-  g.last = { by: i, cards, lie: cards.some(c => !matches(c, g.crop)) };
+  g.last = { by: i, cards, lie: cards.some(c => !matches(c, g.crop)) }; p.real = (p.real || 0) + cards.filter(c => matches(c, g.crop)).length;
   eggSay(g, `${p.name}: "${cards.length} ${cropWord(g.crop, cards.length)}."`);
   p.said = `"${cards.length} ${cropWord(g.crop, cards.length)}"`; g.event = { kind: 'lay', by: i, n: cards.length, text: `${p.name} ${i ? 'lays' : 'lay'} ${cards.length} card${cards.length === 1 ? '' : 's'}: "${cards.length} ${cropWord(g.crop, cards.length)}"` };
   const nx = nextWithCards(g, i);
-  if (nx < 0) { eggSay(g, 'Everyone is out of cards: the crate is sold.'); endRound(state, g, (i + 1) % 4); return; }
+  if (nx < 0) { eggSay(g, 'Everyone is out of cards: the crate is sold.'); g.starter = ((g.starter ?? i) + 1) % 4; endRound(state, g, g.starter); return; }   // the next seat starts, as after a call
   g.turn = nx;
 }
 // crack an egg: one in however many are left is the rotten one
@@ -308,7 +310,7 @@ function callRotten(state, g, i) {
   if (liar) g.players[i].sold += L.cards.length; else g.players[L.by].sold += L.cards.length;   // the caller takes a caught play's points; an honest one is sold anyway
   g.reveal = { by: L.by, caller: i, cards: L.cards, liar, loser }; g.last = null;
   const over = crack(state, g, loser);
-  if (!over) { g.phase = 'reveal'; g.next = loser; }
+  if (!over) { g.phase = 'reveal'; g.starter = ((g.starter ?? loser) + 1) % 4; g.next = g.starter; }   // the next round starts one seat round
   return { ok: true, msg: '', reveal: g.reveal, over };
 }
 export function eggPlay(state, idx) {
@@ -325,12 +327,18 @@ export function eggNextRound(state) { const g = eggGame(state); if (!g || g.phas
 // how likely a play of n is honest, from one player's cards: the crop's cards (six and two golden) they can't see,
 // the ones already sold as it this round, and how many the player held
 const hyperAtLeast = (N, K, n, need) => { if (need <= 0) return 1; let p = 0; const C = (a, b) => { if (b < 0 || b > a) return 0; let r = 1; for (let i = 1; i <= b; i++) r = r * (a - b + i) / i; return r; }; for (let k = need; k <= Math.min(K, n); k++) p += C(K, k) * C(N - K, n - k) / C(N, n); return p; };
+// Build 158: judged per player, trusting nobody else's claims. Could this player hold all they have claimed as the crop
+// this round, from the cards the viewer can't see? And when everyone else's claims add up to more than there can be,
+// someone has lied: the suspicion is shared out by how much each has claimed, not pinned on whoever went last.
 export function honestChance(g, viewer) {
   const L = g.last; if (!L) return 1;
-  const mine = g.players[viewer].hand.filter(c => matches(c, g.crop)).length, unseen = 20 - 5 - g.claimed;   // all cards bar the viewer's starting five and those sold already
-  const left = Math.max(0, 8 - mine - g.claimed), held = L.cards.length + g.players[L.by].hand.length;
-  const could = hyperAtLeast(Math.max(held, unseen), Math.min(left, unseen), held, L.cards.length), prior = CONFIG.casino.egg.honestPrior;
-  return prior * could / (prior * could + (1 - prior) * (1 - could * 0.5));   // most plays are honest: weigh how likely it is they could have held that many against that
+  const V = g.players[viewer], mine = V.hand.filter(c => matches(c, g.crop)).length + (V.real || 0), K = Math.max(0, 8 - mine);   // the crop's cards the viewer can't account for
+  const C = g.players[L.by], total = (C.claimed || 0) + L.cards.length;
+  const could = hyperAtLeast(15, Math.min(K, 15), 5, total), prior = CONFIG.casino.egg.honestPrior;
+  let p = prior * could / (prior * could + (1 - prior) * (1 - could * 0.5));
+  const others = g.players.reduce((t, q, k) => t + (k === viewer ? 0 : (q.claimed || 0)), 0) + L.cards.length, excess = others - K;
+  if (excess > 0) p *= Math.max(0.05, 1 - excess / others);
+  return p;
 }
 // A regular's turn: call the last play if it looks too good (less eager the fewer eggs are left), or lay cards: the
 // honest ones they hold, a few more if greedy, and a bluff when they must or fancy it
