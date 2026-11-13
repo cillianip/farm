@@ -40,17 +40,19 @@ export const MARKET = {
   homeSign: { x: 13, y: 12 },                                // beside the gate, off the shoppers' round
   start: { x: 11, y: 11.5 },
   paved: { x0: 2, x1: 19, y0: 2, y1: 11 },                   // the cobbles
-  cellar: { x: 19.5, y: 4, w: 2, h: 2, door: { x: 20.47, y: 5.2 }, out: { x: 20.05, y: 6.75 } },   /* Build 150: out a little further in, where a body fits */   // Build 138: the steps down to the Root Cellar, in a mound through a gap in the trees on the right; Build 143: walk up into its door
+  cellar: { x: 19.5, y: 4, w: 2, h: 2, door: { x: 20.47, y: 5.2 }, out: { x: 20.35, y: 6.55 } },   /* Build 150/151: out where a body fits, clear of the fruit stall */   // Build 138: the steps down to the Root Cellar, in a mound through a gap in the trees on the right; Build 143: walk up into its door
   // Build 127: the ring the shoppers walk between their errands, round the fountain: NW, your counter, NE, SE, bottom, SW
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
-  bounds: { x0: 1.5, x1: 20.5, y0: 1.3, y1: 12.6 },
+  bounds: { x0: 1.0, x1: 21.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square
 };
+function stallFoot(x, y, back = false) { return { x: x + 0.05, y: y - 0.2, w: 1.9, h: back ? 1.55 : 1.2 }; }   // (a stall seen from behind has its keeper on our side)
 const BLOCKED = [
   { x: 19.5, y: 4, w: 2, h: 2 },   // the cellar's mound
   { x: MARKET.fountain.x, y: 7.75, w: MARKET.fountain.w, h: 1.35 },   // Build 142: the fountain stands in its basin: the ground behind it, by the column, is open
-  ...['seeds', 'hardware'].map(k => ({ x: MARKET.stalls[k].x, y: MARKET.stalls[k].y, w: 2, h: 2 })),   // the merchants' stalls
-  ...MARKET.deco.map(d => ({ x: d.x, y: d.y, w: 2, h: 2 })),
+  // Build 151: a stall stands where its counter and keeper are, not where its awning hangs: walk right up to the front
+  ...['seeds', 'hardware'].map(k => stallFoot(MARKET.stalls[k].x, MARKET.stalls[k].y)),   // the merchants' stalls
+  ...MARKET.deco.map(d => stallFoot(d.x, d.y, d.back)),
   { x: 9, y: 4, w: 3, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter and the chest beside it: nothing else of the stall is in the way
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
 ];
@@ -163,7 +165,7 @@ function spotFor(state, key, taken) {
   if (key === 'yours') return { at: R[1], ring: 1, face: 'up', mins: CONFIG.market.pauseMinutes, buy: true };
   if (key === 'seeds') return { at: [5, 6.5], via: [6.9, 6.6], ring: 0, face: 'up', mins: 3 };   // via: step in front first, clear of the stall's corner
   if (key === 'hardware') return { at: [17, 6.5], via: [14.7, 6.6], ring: 2, face: 'up', mins: 3 };
-  if (key.startsWith('deco')) { const d = MARKET.deco[+key.slice(4)]; if (d.spot) return { ...d.spot, at: [...d.spot.at], face: 'up', mins: 3 }; return d.back ? { at: [d.x + 1, d.y - 0.6], ring: d.x < 11 ? 5 : 3, face: 'down', mins: 3 } : { at: [d.x + 1, d.y + 2.5], ring: d.x < 11 ? 5 : 3, face: 'up', mins: 3 }; }
+  if (key.startsWith('deco')) { const d = MARKET.deco[+key.slice(4)]; if (d.spot) return { ...d.spot, at: [...d.spot.at], face: 'up', mins: 3 }; return d.back ? { at: [d.x + 1, d.y - 0.6], ring: d.x < 11 ? 5 : 3, face: 'down', mins: 3 } : { at: [d.x + 1, d.y + 1.6], ring: d.x < 11 ? 5 : 3, face: 'up', mins: 3 }; }
   if (key === 'fountain') return { at: [10.5, 9.4], ring: 4, face: 'up', mins: 2 };
   if (key === 'sit') { const free = seatsOf().filter(q => !taken.has(`${q.x},${q.y}`)); if (!free.length) return null; const q = free[(state.minutes | 0) % free.length]; return { at: [q.x, q.y], via: [q.x, 9.4], ring: q.ring, face: 'up', mins: 6, seat: `${q.x},${q.y}` }; }
   return null;
@@ -385,6 +387,7 @@ const bottomPrice = (state, key, id, price, mood) => { const C = CONFIG.market.h
 // they stop moving for the day, though you can still buy at their last ask.
 export function offer(state, key, id, amount) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
+  if (!marketOpen(state)) return fail('Shut for the night: back at 8am');
   const C = CONFIG.market.haggle, H = haggleDay(state, key), d = dealFor(state, key, id); if (!d) return fail('Sold out');
   amount = Math.round(amount * 100) / 100;
   if (d.firm) return fail(`"${'$'}${d.ask.toFixed(2)}. I'm not moving again today."`);
@@ -425,6 +428,7 @@ export function vendorOffers(state, i) {
 }
 export function buyFromMerchant(state, key, id, price = null) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
+  if (!marketOpen(state)) return fail('Shut for the night: back at 8am');   // Build 151
   const o = merchantOffers(state, key).find(o => o.id === id); if (!o) return fail('Sold out');
   const H = haggleDay(state, key); H.sold = H.sold || {};
   if (o.stock != null && (H.sold[id] || 0) >= o.stock) return fail('Sold out');

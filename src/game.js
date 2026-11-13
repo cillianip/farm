@@ -1243,7 +1243,7 @@ export class Game {
     // the wheel: idling round slowly, or as the game turns it
     const turn = this.ui.wheelTurn ?? (now / 9000) % (2 * Math.PI), wsz = 44;
     ctx.fillStyle = '#3b2314'; ctx.fillRect(X(Cl.wheel.x + 2) - 2 * u, Y(1.2), 4 * u, 16 * u);   // its post
-    img(wheelImage(CZ.WHEEL, CZ.WHEEL_KINDS, turn, wsz), X(Cl.wheel.x + 2) - (wsz / 2) * u, Y(0) - 3 * u);
+    { const tq = Math.round(turn * 400) / 400; if (this.wallWheel?.t !== tq) this.wallWheel = { t: tq, im: wheelImage(CZ.WHEEL, CZ.WHEEL_KINDS, tq, wsz) }; img(this.wallWheel.im, X(Cl.wheel.x + 2) - (wsz / 2) * u, Y(0) - 3 * u); }   // Build 151: made again only when it has turned
     const drawables = [];
     const person = (v, x, y, dir, bob = 0) => drawables.push({ y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(x * T) - cx - 10, Math.round(y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, dir, 0), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u - bob * u, T, PLAYER_H * u); } });
     drawables.push({ y: Cl.rail.y + 1, draw: () => img(wheelRailSprite(['root', 'gourd', 'grain', 'fruit', 'flower', 'golden'].map(k => CZ.WHEEL_KINDS[k].colour)), X(Cl.rail.x), Y(Cl.rail.y)) });
@@ -1264,11 +1264,19 @@ export class Game {
       drawables.push({ y: at.y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(at.x * T) - cx - 10, Math.round(at.y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(q.v, at.dir, fr), Math.round(at.x * T - T / 2) - cx, Math.round(at.y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } }); });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
-    // the light: warm pools round each lantern, flickering a little; dark at the edges
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const [lx, ly] of [[1.8, 0.9], [6.4, 0.9], [11.8, 0.9], [16.8, 0.9], [4, 0.4], [9, 1], [13.5, 1], [16.8, 5]]) { const fl = 0.9 + 0.1 * Math.sin(now / 130 + lx * 3) * Math.sin(now / 317 + lx), g = ctx.createRadialGradient(X(lx), Y(ly), 0, X(lx), Y(ly), 4.5 * T); g.addColorStop(0, `rgba(255,190,90,${(0.22 * fl).toFixed(3)})`); g.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = g; ctx.fillRect(X(lx) - 5 * T, Y(ly) - 5 * T, 10 * T, 10 * T); }
-    ctx.restore();
-    const vg = ctx.createRadialGradient(X(W / 2), Y(H / 2), T * 3, X(W / 2), Y(H / 2), T * 10); vg.addColorStop(0, 'rgba(10,6,14,0)'); vg.addColorStop(1, 'rgba(10,6,14,0.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, this.vw, this.vh);
+    // the light: warm pools round each lantern; dark at the edges. Build 151: drawn once into a canvas and reused (nine
+    // big gradients a frame made the cellar crawl), with the flicker as a gentle change in its strength
+    const L = this.cellarLight && this.cellarLight.w === W * T && this.cellarLight.h === H * T ? this.cellarLight : (this.cellarLight = (() => {
+      const c = document.createElement('canvas'); c.width = W * T; c.height = H * T; const g2 = c.getContext('2d');
+      for (const [lx, ly] of [[1.8, 0.9], [6.4, 0.9], [11.8, 0.9], [16.8, 0.9], [4, 0.4], [9, 1], [13.5, 1], [16.8, 5]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4.5 * T); gr.addColorStop(0, 'rgba(255,190,90,0.22)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
+      return { c, w: W * T, h: H * T };
+    })());
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9 + 0.1 * Math.sin(now / 130) * Math.sin(now / 317); ctx.drawImage(L.c, X(0), Y(0)); ctx.restore();
+    const V = this.cellarVig && this.cellarVig.w === this.vw && this.cellarVig.h === this.vh && this.cellarVig.x === X(W / 2) && this.cellarVig.y === Y(H / 2) ? this.cellarVig : (this.cellarVig = (() => {
+      const c = document.createElement('canvas'); c.width = this.vw; c.height = this.vh; const g2 = c.getContext('2d'), vg = g2.createRadialGradient(X(W / 2), Y(H / 2), T * 3, X(W / 2), Y(H / 2), T * 12);
+      vg.addColorStop(0, 'rgba(10,6,14,0)'); vg.addColorStop(1, 'rgba(10,6,14,0.55)'); g2.fillStyle = vg; g2.fillRect(0, 0, this.vw, this.vh); return { c, w: this.vw, h: this.vh, x: X(W / 2), y: Y(H / 2) };
+    })());
+    ctx.drawImage(V.c, 0, 0);
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: H });
   }
   // Build 138: down to the Root Cellar and back up: a quick fade with the place changing in the dark
@@ -1320,6 +1328,12 @@ export class Game {
     const H = MARKET.homeSign; out.push({ kind: 'homesign', near: { x: H.x, y: H.y, w: 1, h: 1 }, rect: [H.x * 16 - 10, (H.y + 1) * 16 - 22, 36, 12], label: "Walk home  (an hour)" });
     return out;
   }
+  // Build 151: a stall shut for the night: a tarp tied down over the counter
+  tarp(ctx, sx, sy, u) {
+    ctx.fillStyle = '#4a5866'; ctx.fillRect(sx + 1 * u, sy + 10 * u, 30 * u, 16 * u); ctx.fillStyle = '#5a6a7a'; ctx.fillRect(sx + 1 * u, sy + 10 * u, 30 * u, 2 * u);
+    ctx.fillStyle = '#3b4652'; for (const x of [8, 16, 24]) ctx.fillRect(sx + x * u, sy + 11 * u, u, 15 * u);   // its folds
+    ctx.fillStyle = '#8c5a2b'; ctx.fillRect(sx + 1 * u, sy + 17 * u, 30 * u, u); ctx.fillRect(sx + 1 * u, sy + 23 * u, 30 * u, u);   // the ropes
+  }
   cellarInfo(x, y) {
     const Cl = CZ.CELLAR, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
     if (inR(Cl.wheel) || inR(Cl.rail)) return { title: 'The harvest wheel', sub: 'Chips on a kind of crop, then spin. Click to play.' };
@@ -1370,7 +1384,7 @@ export class Game {
         } });
       } else {
         const v = st.key === 'seeds' ? 1 : 2, sy = st.y * T - cy - 12 * u;
-        drawables.push({ y: st.y + 2, draw: () => ctx.drawImage(stallSprite(v), sx, sy, 32 * u, 28 * u) });
+        drawables.push({ y: st.y + 1, draw: () => { ctx.drawImage(stallSprite(v), sx, sy, 32 * u, 28 * u); if (!M.marketOpen(s)) this.tarp(ctx, sx, sy, u); } });   // Build 151: sorted at its counter's front; covered at night
       }
     }
     { const St = MARKET.store; drawables.push({ y: St.y + 1, draw: () => ctx.drawImage(chestSprite(this.ui.chestOpen === m.store && !!this.ui.openPanel, true), St.x * T - cx - u, (St.y + 1) * T - cy - 15 * u, 18 * u, 16 * u) }); }   // a chest like the farm's, standing on the cobbles
@@ -1381,8 +1395,9 @@ export class Game {
       // Build 135: what they really sell, set out on the counter (the compost sellers' sacks are drawn on the stall)
       const wares = d.theme === 'compost' ? [] : M.vendorOffers(s, i).filter(o => M.stockLeft(s, 'deco' + i, o) !== 0).map(o => { const k = itemKey(o.item); this.wareIcons = this.wareIcons || new Map(); if (!this.wareIcons.has(k)) this.wareIcons.set(k, itemIcon(o.item, s.species, 16)); return this.wareIcons.get(k); });   // icons made once
       const setOut = y0 => wares.forEach((im, k) => ctx.drawImage(im, sx + (3 + k * 9) * u, sy + (y0 - 8) * u, 8 * u, 8 * u));
-      if (d.back) drawables.push({ y: d.y + 2, draw: () => { ctx.drawImage(stallBackSprite(d.variant), sx, sy, 32 * u, 28 * u); setOut(18); ctx.drawImage(keeper, sx + 8 * u, sy + 10 * u, T, PLAYER_H * u); } });   // across the square: the keeper on our side, facing the fountain
-      else drawables.push({ y: d.y + 2, draw: () => { ctx.drawImage(keeper, sx + 8 * u, sy + 4 * u, T, PLAYER_H * u); ctx.drawImage(stallSprite(d.variant), sx, sy, 32 * u, 28 * u); setOut(19); } });   // the keeper behind the counter, under the awning
+      const shut = !M.marketOpen(s);   // Build 151: at night the keepers have gone and the stalls are covered
+      if (d.back) drawables.push({ y: d.y + 1.3, draw: () => { ctx.drawImage(stallBackSprite(d.variant), sx, sy, 32 * u, 28 * u); if (shut) { this.tarp(ctx, sx, sy, u); return; } setOut(18); ctx.drawImage(keeper, sx + 8 * u, sy + 10 * u, T, PLAYER_H * u); } });   // across the square: the keeper on our side, facing the fountain
+      else drawables.push({ y: d.y + 1, draw: () => { if (!shut) ctx.drawImage(keeper, sx + 8 * u, sy + 4 * u, T, PLAYER_H * u); ctx.drawImage(stallSprite(d.variant), sx, sy, 32 * u, 28 * u); if (shut) this.tarp(ctx, sx, sy, u); else setOut(19); } });   // the keeper behind the counter, under the awning
     }
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
     for (const n of m.npcs) {

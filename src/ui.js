@@ -832,6 +832,7 @@ export class UI {
   // Another stall: rows with a price and a Buy button; what you buy goes straight into a pocket.
   openMerchant(key) {
     const s = this.state, g = this.game, st = MARKET.stalls[key] || (key.startsWith('deco') ? M.stallsToday(s)[+key.slice(4)] : null); if (!st) return;
+    if (!M.marketOpen(s)) { this.show(st.name, body => body.appendChild(el('div', 'pc-note', 'Shut for the night: the stall is covered and the keeper has gone home. Back at 8am. (The Root Cellar never shuts.)'))); return; }   // Build 151
     this.show(st.name, body => {
       body.appendChild(el('div', 'muted', key.startsWith('deco') ? `${esc(st.sub.replace(' Click to buy.', ''))} A few of each today; a price you agree holds all day.` : key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
       // Build 129/130: haggling. Today's mood up top; on a row, Haggle opens a strip: a slider for your offer, their ask, their reply
