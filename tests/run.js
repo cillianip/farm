@@ -730,8 +730,7 @@ await test('Rotten Egg (Build 149): five fresh cards each a round; a play nobody
   for (let k = 0; k < 80; k++) { CZ.eggStart(s, 10); const h = CZ.eggGame(s); let guard = 0;
     while (h.phase !== 'over' && guard++ < 3000) { if (h.phase === 'reveal') { CZ.eggNextRound(s); continue; } if (h.turn === 0) { if (h.last && CZ.honestChance(h, 0) < 0.5) CZ.eggCall(s); else { const good = h.players[0].hand.map((c, j) => c === h.crop || c === 'golden' ? j : -1).filter(j => j >= 0); CZ.eggPlay(s, good.length ? good.slice(0, 3) : [0]); } } else CZ.eggBotStep(s); }
     assert.equal(h.phase, 'over'); rounds += h.round; assert.equal(h.players[h.rotten].paid, 0);
-    const total = h.players.reduce((t, p) => t + p.paid, 0); assert.ok(Math.abs(total - 40) < 0.05, 'the four stakes all paid out (the house took its fee at the table): ' + total);
-    assert.ok(h.players.every((p, k) => k === h.rotten || p.paid >= 10), 'survive and you keep your stake (Build 159)'); }
+    const total = h.players.reduce((t, p) => t + p.paid, 0); assert.ok(Math.abs(total - 40 * (1 - CONFIG.casino.egg.fee)) < 0.05, 'the pot, less the fee, all shared out by crates sold: ' + total); }
   assert.ok(rounds / 80 < 6, 'short games: ' + (rounds / 80).toFixed(1) + ' rounds');
 });
 await test('loading at the market (Build 152): a save made in the cellar opens in the cellar where you stood; a save that puts you somewhere you can\'t stand puts you somewhere you can', async () => {

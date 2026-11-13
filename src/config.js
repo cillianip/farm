@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 159,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 160,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -130,8 +130,8 @@ export const CONFIG = {
   // `jackpotP`, about the same average as before); the race's long shots go to 80×, and forecasts (first and second in
   // order) pay up to 400×.
   // Build 149: Rotten Egg: four at the table; the pot (four stakes, less the fee) is shared by crates sold among all but the rotten egg's
-  // Build 159: Rotten Egg's fee is the table fee, a share of your stake paid when you sit down
-  casino: { egg: { min: 1, max: 250, fee: 0.15, honestPrior: 0.85 }, wheel: { min: 1, max: 250, edge: 0.06, jackpot: [8, 12, 20, 40, 100, 220], jackpotP: [0.44, 0.25, 0.15, 0.09, 0.05, 0.02] }, basket: { min: 1, max: 250, edge: 0.05 },
+  // Rotten Egg's fee: the house's share of the pot
+  casino: { egg: { min: 1, max: 250, fee: 0.1, honestPrior: 0.85 }, wheel: { min: 1, max: 250, edge: 0.06, jackpot: [8, 12, 20, 40, 100, 220], jackpotP: [0.44, 0.25, 0.15, 0.09, 0.05, 0.02] }, basket: { min: 1, max: 250, edge: 0.05 },
     race: { min: 1, max: 250, margin: 0.12, maxOdds: 80, maxForecast: 400, air: 0.3, squash: 0.25, form: 0.18,
       // Build 146: lasting form. Each crop's form drifts day to day (keeps `formKeep` of yesterday's), so it runs in
       // streaks; it moves its pace by up to about ±formWeight. The cellar runs a race at each of `bgHours`, so every

@@ -268,9 +268,8 @@ function eggDeal(state, g) {
 export function eggStart(state, amount) {
   const C = CONFIG.casino.egg, g0 = eggGame(state); if (g0 && g0.phase !== 'over') return fail('Finish this game first');
   amount = r2(amount); const bad = checkStakes(state, amount, C); if (bad) return bad;
-  const fee = r2(amount * C.fee); if (state.money < amount + fee) return fail(`You need ${amount + fee} (the stake and the ${Math.round(C.fee * 100)}% table fee)`);
-  stake(state, r2(amount + fee));   // Build 159: the table fee goes to the house when you sit down; the stake is at risk only to the rotten egg
-  const g = { stake: amount, fee, pot: r2(amount * 4), round: 0, turn: 0, eggs: 6, log: [], players: [{ id: 'you', name: 'You', sold: 0, hand: [] }, ...EGG_BOTS.map(b => ({ id: b.id, name: b.name, sold: 0, hand: [] }))] };
+  stake(state, amount);
+  const g = { stake: amount, pot: r2(amount * 4), round: 0, turn: 0, eggs: 6, log: [], players: [{ id: 'you', name: 'You', sold: 0, hand: [] }, ...EGG_BOTS.map(b => ({ id: b.id, name: b.name, sold: 0, hand: [] }))] };
   // Build 158: who starts is drawn for the first round, then goes round the table: nobody always goes first, or last
   g.starter = rngFor(state, 'eggstart').int(0, 3); g.turn = g.starter;
   ensureCellar(state).egg = g; eggDeal(state, g); eggSay(g, `Round 1: "${cropWord(g.crop).toUpperCase()}!" ${g.starter ? g.players[g.starter].name + ' starts' : 'You start'}.`);
@@ -299,10 +298,11 @@ function crack(state, g, who) {
   g.crack = { who, rotten, of: g.eggs };
   if (!rotten) { g.eggs--; eggSay(g, `${g.players[who].name} ${who ? 'cracks' : 'crack'} an egg... a good one. ${g.eggs} left.`); return false; }
   eggSay(g, `${g.players[who].name} ${who ? 'cracks' : 'crack'} an egg... ROTTEN!`);
-  // Build 159: survive and you keep your own stake; the unlucky one's stake (less the house's fee) is shared among the
-  // rest by the crates they sold. Only whoever cracks the rotten egg loses money.
-  const C = CONFIG.casino.egg, rest = g.players.filter((p, k) => k !== who), sold = rest.reduce((t, p) => t + p.sold, 0), spoils = g.stake;   // (the house took its fee when you sat down)
-  g.players.forEach((p, k) => { p.share = k === who ? 0 : r2(sold ? spoils * p.sold / sold : spoils / 3); p.paid = k === who ? 0 : r2(g.stake + p.share); });
+  // The pot (all four stakes, less the house's fee) is shared among the three left by the crates they sold: sell more,
+  // get more; sell fewer than the others and you can get back less than you staked. (Build 159 tried "keep your stake";
+  // Build 160 put this back.)
+  const C = CONFIG.casino.egg, rest = g.players.filter((p, k) => k !== who), sold = rest.reduce((t, p) => t + p.sold, 0), share = g.pot * (1 - C.fee);
+  g.players.forEach((p, k) => { p.paid = k === who ? 0 : r2(sold ? share * p.sold / sold : share / 3); p.share = p.paid; });
   g.phase = 'over'; g.rotten = who; g.won = g.players[0].paid; payout(state, g.won);
   return true;
 }
