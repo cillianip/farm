@@ -250,9 +250,10 @@ export function patronAt(q, i, secs) {
 // by the crates they sold. The regulars know what you know: their own cards and what has been said.
 export const EGG_CROPS = ['pumpkin', 'carrot', 'corn'];
 export const EGG_BOTS = [
-  { id: 'hettie', name: 'Hettie', v: 9, callT: 0.5, greed: 0.5, bluff: 0.06 },    // sells steadily, calls a stretch
-  { id: 'bram', name: 'Bram', v: 0, callT: 0.42, greed: 0.85, bluff: 0.2 },        // pushes his luck: big plays, more bluffs
-  { id: 'wren', name: 'Wren', v: 4, callT: 0.58, greed: 0.6, bluff: 0.1 },          // quick to call
+  // Build 161: beatable: their sums wander (noise), each their own way, so someone who counts and watches does better
+  { id: 'hettie', name: 'Hettie', v: 9, callT: 0.5, greed: 0.5, bluff: 0.06, noise: 0.4 },    // sells steadily, hardly bluffs, calls a stretch
+  { id: 'bram', name: 'Bram', v: 0, callT: 0.42, greed: 0.85, bluff: 0.2, noise: 0.6 },       // pushes his luck: big plays, more bluffs, rash calls
+  { id: 'wren', name: 'Wren', v: 4, callT: 0.58, greed: 0.6, bluff: 0.1, noise: 0.5 },         // quick to call
 ];
 export const eggGame = state => ensureCellar(state).egg || null;
 const EGG_DECK = [...Array(6).fill('pumpkin'), ...Array(6).fill('carrot'), ...Array(6).fill('corn'), 'golden', 'golden'];
@@ -349,7 +350,7 @@ export function eggBotStep(state) {
   const g = eggGame(state); if (!g || g.phase !== 'play' || g.turn === 0) return fail('');
   const i = g.turn, B = EGG_BOTS[i - 1], p = g.players[i], r = rngFor(state, 'eggbot');
   if (g.last && g.last.by !== i) {
-    const fear = Math.pow(g.eggs / 6, 0.25), pr = honestChance(g, i) + (r() - 0.5) * 0.12;   // the emptier the box, a little warier
+    const fear = Math.pow(g.eggs / 6, 0.25), pr = honestChance(g, i) + (r() - 0.5) * (B.noise ?? 0.12);   // Build 161: how far their sums wander   // the emptier the box, a little warier
     if (pr < B.callT * fear + (g.last.cards.length >= 3 ? 0.08 : 0)) return callRotten(state, g, i);
   }
   const good = p.hand.map((c, k) => matches(c, g.crop) ? k : -1).filter(k => k >= 0), bad = p.hand.map((c, k) => !matches(c, g.crop) ? k : -1).filter(k => k >= 0);
