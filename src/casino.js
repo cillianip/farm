@@ -22,18 +22,16 @@ export const CELLAR = {
   // Build 153: laid out in two rows: the basket and the race in front, the two card tables behind, a rug for the aisle
   basket: { x: 2.2, y: 4.6, w: 3, h: 2 },
   race: { x: 14.6, y: 4.6, w: 4, h: 2 },
-  liar: { x: 5.4, y: 7.7, w: 3, h: 1.6 },   // Build 147: Liar's Seeds, the three regulars sat round it
-  liarSeats: [{ x: 4.9, y: 8.8, dir: 'right' }, { x: 6.9, y: 7.5, dir: 'down' }, { x: 8.9, y: 8.8, dir: 'left' }],
   barrels: [{ x: 1, y: 8.6 }, { x: 18.2, y: 8.6 }, { x: 17.9, y: 3 }],
-  egg: { x: 11.6, y: 7.7, w: 3, h: 1.6 },   // Build 149: Rotten Egg, its three regulars round it
-  eggSeats: [{ x: 11.1, y: 8.8, dir: 'right' }, { x: 13.1, y: 7.5, dir: 'down' }, { x: 15.1, y: 8.8, dir: 'left' }],
+  egg: { x: 8.5, y: 7.7, w: 3, h: 1.6 },   // Build 149: Rotten Egg, its three regulars round it (Build 155: the middle of the back row)
+  eggSeats: [{ x: 8.0, y: 8.8, dir: 'right' }, { x: 10.0, y: 7.5, dir: 'down' }, { x: 12.0, y: 8.8, dir: 'left' }],
   door: { x: 4, y: 1.5 }, foot: { x: 4, y: 3.2 },   // Build 143: the top of the stairs, and where you step off them
   // Build 143: the regulars wander between tables on routes clear of the furniture, stopping to look about
   patrons: [
     { v: 2, path: [[2.6, 7.4], [3.6, 9.3], [2.4, 9.4]] }, { v: 6, path: [[16.4, 7.4], [17.4, 9.2], [16.2, 9.4]] },
   ],
 };
-const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, CELLAR.liar, CELLAR.egg, ...[...CELLAR.liarSeats, ...CELLAR.eggSeats].map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
+const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, CELLAR.egg, ...CELLAR.eggSeats.map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
 export function cellarWalkable(x, y) {
   if (x < 1.3 || x > CELLAR.w - 1.3 || y < 2.35 || y > CELLAR.h - 1.2) return false;
   return !SOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -43,6 +41,7 @@ export function ensureCellar(state) {
   const m = ensureMarket(state);
   if (!m.cellar) m.cellar = { games: 0, today: { day: 0, staked: 0, won: 0 }, lifetime: { staked: 0, won: 0 } };
   if (m.cellar.today.day !== dayOf(state)) m.cellar.today = { day: dayOf(state), staked: 0, won: 0 };
+  if (m.cellar.liar) delete m.cellar.liar;   // Build 155: Liar's Seeds is gone (a game left open in a save is dropped)
   return m.cellar;
 }
 export const inCellar = state => !!state.market?.at && state.market.room === 'cellar';
@@ -241,94 +240,6 @@ export function patronAt(q, i, secs) {
   }
   return { x: q.path[0][0], y: q.path[0][1], dir: 'down', moving: false };
 }
-
-// ---------- Liar's Seeds (Build 147) ----------
-// You and three regulars, five seed packets each, hidden. Each packet is a kind of crop, or golden (counts as any kind).
-// In turn: claim there are at least so many of a kind on the whole table, higher than the last claim (more of them, or
-// as many of a later kind), or call "Liar!": all packets shown; a false claim costs the claimer a packet, a true one
-// the caller. The loser starts the next round. Out of packets, out of the game; the last left takes the pot, less the
-// house's fee. You play the regulars, not the house: each has a way of playing, learnt only by watching them play.
-export const LIAR_KINDS = ['root', 'gourd', 'grain', 'fruit', 'flower'];
-export const LIAR_BOTS = [
-  // callT: below this chance they call; credit: how far they trust a claimer to hold what they claim; bluff, slip: how
-  // often they claim what they don't hold, and how far off their sums run
-  { id: 'maud', name: 'Old Maud', v: 1, callT: 0.5, credit: 1, bluff: 0.03, slip: 0.04, temp: 0.05, tell: 'adjusts her spectacles' },   // careful: calls a stretch, rarely lies
-  { id: 'rook', name: 'Rook', v: 3, callT: 0.4, credit: 0.5, bluff: 0.3, slip: 0.06, temp: 0.14, tell: 'drums his fingers on the table' },   // the bluffer: lies often, and drums when he does
-  { id: 'pip', name: 'Pip', v: 5, callT: 0.45, credit: 1, bluff: 0.12, slip: 0.12, temp: 0.1, tell: 'glances at the door' },   // in between, and his sums wander
-];
-const FACES = [...LIAR_KINDS, 'golden'];
-export const liarGame = state => ensureCellar(state).liar || null;
-const higher = (b, prev) => !prev || b.q > prev.q || (b.q === prev.q && LIAR_KINDS.indexOf(b.k) > LIAR_KINDS.indexOf(prev.k));
-const own = (hand, k) => hand.filter(f => f === k || f === 'golden').length;
-const binAtLeast = (n, need, p = 1 / 3) => { if (need <= 0) return 1; if (need > n) return 0; let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i > 0) c = c * (n - i + 1) / i; if (i >= need) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); } return s; };
-const liarTotal = g => g.players.reduce((t, p) => t + p.n, 0);
-// how likely a claim is true, seen from one hand
-export const claimChance = (g, hand, b) => binAtLeast(liarTotal(g) - hand.length, b.q - own(hand, b.k));
-function liarShake(state, g) {
-  const r = rngFor(state, 'liar');
-  for (const p of g.players) p.hand = Array.from({ length: p.n }, () => FACES[r.int(0, FACES.length - 1)]);
-  g.bid = null; g.phase = 'bid'; g.reveal = null; g.round++;
-  while (!g.players[g.turn].n) g.turn = (g.turn + 1) % g.players.length;
-}
-export function liarStart(state, amount) {
-  const C = CONFIG.casino.liar, g0 = liarGame(state); if (g0 && g0.phase !== 'over') return fail('Finish this game first');
-  amount = r2(amount); const bad = checkStakes(state, amount, C); if (bad) return bad;
-  stake(state, amount);
-  const g = { stake: amount, pot: r2(amount * 4), round: 0, turn: 0, bid: null, log: [], phase: 'bid',
-    players: [{ id: 'you', name: 'You', n: C.packets }, ...LIAR_BOTS.map(b => ({ id: b.id, name: b.name, n: C.packets }))] };
-  ensureCellar(state).liar = g; liarShake(state, g); g.log.push('The packets are shaken. You start.');
-  return { ok: true, msg: '' };
-}
-const say = (g, line) => { g.log.push(line); if (g.log.length > 8) g.log.shift(); };
-const nextTurn = g => { do g.turn = (g.turn + 1) % g.players.length; while (!g.players[g.turn].n); };
-export const kindName = (k, q = 2) => ({ root: q === 1 ? 'root' : 'roots', gourd: q === 1 ? 'gourd' : 'gourds', grain: 'grain', fruit: 'fruit', flower: q === 1 ? 'flower' : 'flowers' }[k]);
-function claim(g, who, b, tell) { g.bid = { ...b, by: who }; say(g, `${g.players[who].name}: "${b.q} ${kindName(b.k, b.q)}."${tell ? ` ${g.players[who].name} ${tell}.` : ''}`); nextTurn(g); }
-function callLiar(state, g, who) {
-  const b = g.bid, count = g.players.reduce((t, p) => t + own(p.hand, b.k), 0), truth = count >= b.q, loser = truth ? who : b.by;
-  g.reveal = { bid: b, caller: who, count, truth, loser };
-  g.players[loser].n--; g.phase = g.players[0].n === 0 || g.players.filter(p => p.n).length === 1 ? 'over' : 'reveal';
-  say(g, `${g.players[who].name}: "Liar!" There ${count === 1 ? 'was' : 'were'} ${count} ${kindName(b.k, count)} (goldens count). ${truth ? 'The claim stands' : 'It was a lie'}: ${g.players[loser].name} ${loser === 0 ? 'lose' : 'loses'} a packet.`);
-  if (g.phase === 'over') {
-    const won = g.players[0].n > 0; g.won = won ? r2(g.pot * (1 - CONFIG.casino.liar.fee)) : 0; payout(state, g.won);
-    say(g, won ? 'The regulars are out of packets. The pot is yours.' : 'You are out of packets.');
-  }
-  g.turn = loser;   // the loser starts the next round (if they are still in)
-  return { ok: true, msg: '', reveal: g.reveal, over: g.phase === 'over' };
-}
-// Your turn: a claim { q, k }, or call
-export function liarBid(state, q, k) {
-  const g = liarGame(state); if (!g || g.phase !== 'bid' || g.turn !== 0) return fail('Not your turn');
-  const b = { q: Math.round(q), k }; if (!LIAR_KINDS.includes(k) || b.q < 1 || b.q > liarTotal(g)) return fail('Not a claim');
-  if (!higher(b, g.bid)) return fail('Claim higher: more of them, or as many of a later kind');
-  claim(g, 0, b); return { ok: true, msg: '' };
-}
-export function liarCall(state) {
-  const g = liarGame(state); if (!g || g.phase !== 'bid' || g.turn !== 0) return fail('Not your turn'); if (!g.bid) return fail('Nothing to call yet');
-  return callLiar(state, g, 0);
-}
-// A regular's turn: weigh the claim against their own packets; call it, or claim higher (the likeliest for them, or a bluff)
-export function liarBotStep(state) {
-  const g = liarGame(state); if (!g || g.phase !== 'bid' || g.turn === 0) return fail('');
-  const i = g.turn, p = g.players[i], B = LIAR_BOTS[i - 1], r = rngFor(state, 'liarbot'), total = liarTotal(g);
-  if (g.bid) { const cr = g.bid.by !== i ? B.credit : 0, pr = claimChance(g, p.hand, { q: Math.max(0, g.bid.q - cr), k: g.bid.k }) + (r() - 0.5) * B.slip * 2; if (pr < B.callT || g.bid.q > total) return callLiar(state, g, i); }
-  // Build 148: every claim they could make (the least on each kind, and a step or two more), weighed by how likely it is
-  // from their own packets (all they know, besides what has been claimed), then picked with some variety: the careful
-  // one keeps to the likeliest, the others range wider; now and then a bold jump, or (Rook mostly) a bluff
-  const options = [];
-  for (const k of LIAR_KINDS) { const q0 = g.bid ? (LIAR_KINDS.indexOf(k) > LIAR_KINDS.indexOf(g.bid.k) ? g.bid.q : g.bid.q + 1) : 1;
-    for (let q = q0; q <= Math.min(total, q0 + 2); q++) options.push({ q, k, pr: claimChance(g, p.hand, { q, k }), jump: q - q0 }); }
-  if (!options.length) return callLiar(state, g, i);
-  const best = Math.max(...options.map(o => o.pr));
-  if (g.bid && best < 0.25) return callLiar(state, g, i);
-  const bluffing = r() < B.bluff;
-  const want = o => bluffing ? (o.pr < 0.45 && o.pr > 0.08 ? 1 : 0.05)   // a bluff: a claim they can't back, but not a mad one
-    : Math.exp((o.pr - best) / B.temp) * (o.jump ? (g.bid ? 0.25 : 0.6) : 1) * (o.pr >= (g.bid ? 0.3 : 0.5) ? 1 : 0.15);
-  const ws = options.map(want), sum = ws.reduce((a, b) => a + b, 0); let x = r() * sum, pick = options[0];
-  for (let n = 0; n < options.length; n++) { x -= ws[n]; if (x <= 0) { pick = options[n]; break; } }
-  const tell = null;   // Build 149: no tells: you learn the regulars only by how they play
-  claim(g, i, pick, tell); return { ok: true, msg: '', bot: i };
-}
-export function liarNextRound(state) { const g = liarGame(state); if (!g || g.phase !== 'reveal') return fail(''); liarShake(state, g); say(g, `Round ${g.round}. ${g.players[g.turn].name} ${g.turn === 0 ? 'start' : 'starts'}.`); return { ok: true, msg: '' }; }
 
 // ---------- Rotten Egg (Build 149) ----------
 // Four at the table, a crate in the middle and one egg box: six eggs, one rotten. Each round a fresh deal of five

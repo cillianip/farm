@@ -9,7 +9,7 @@ import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerS
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
-import { wheelImage, pestIcon, packetSprite, eggIcon } from './render/cellar.js';
+import { wheelImage, pestIcon, eggIcon } from './render/cellar.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
@@ -1045,64 +1045,6 @@ export class UI {
       }
       body.appendChild(bar);
     }, 'race');
-  }
-  // Build 147: Liar's Seeds. The regulars across the table, their packets face down; the claim on the table in big
-  // letters; your packets face up; a number and a kind to claim, or LIAR!. The regulars take their turns by themselves,
-  // a moment each, while the panel is open.
-  openLiar() {
-    const s = this.state, g = this.game, C = CONFIG.casino.liar, K = CZ.WHEEL_KINDS, KINDS = CZ.LIAR_KINDS;
-    const CROP = { root: 'carrot', gourd: 'pumpkin', grain: 'corn', fruit: 'tomato', flower: 'lavender', golden: 'carrot' };
-    const packet = (face, up = true, glow = false) => { const c = document.createElement('canvas'); c.width = 28; c.height = 36; c.className = 'lp' + (glow ? ' glow' : ''); const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-      x.drawImage(packetSprite(up ? K[face].colour : '#000', up), 0, 0, 28, 36);
-      if (up) { const im = produceSprite(seedSpecies(s, CROP[face])); if (im) x.drawImage(im, 7, 11, 14, 14); if (face === 'golden') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,215,60,0.45)'; x.fillRect(4, 10, 20, 18); } } return c; };
-    const portrait = v => { const c = document.createElement('canvas'); c.width = 32; c.height = 32; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(villagerSprite(v, 'down', 0), 0, 0, 16, 16, 0, 0, 32, 32); return c; };
-    this.liarChip = this.liarChip || 10;
-    this.show('Liar\'s Seeds', body => {
-      clearTimeout(this.liarTimer); this.liarTimer = null;
-      this.casinoHead(body, [`House fee ${Math.round(C.fee * 100)}% of the pot`, `$${C.min}–$${C.max} a seat`, '4 players · 5 packets each'], ['Everyone shakes five seed packets and keeps them hidden. Each is a kind of crop; golden packets count as any kind.', 'In turn, claim how many of a kind there are on the whole table, counting everyone\'s: at least so many. Each claim must be higher: more of them, or as many of a later kind (roots, gourds, grain, fruit, flowers).', 'Or call LIAR!. Everyone shows. If the claim was short, the claimer loses a packet; if it held, the caller does.', 'Out of packets, out of the game. The last player left takes the pot: all four stakes, less the house\'s fee.', 'You play the regulars, not the house. Each has their own way of playing: watch and learn it.']);
-      const game = CZ.liarGame(s), felt = el('div', 'cz-felt liar-felt');
-      if (!game) felt.appendChild(el('div', 'cz-prompt', 'Old Maud, Rook and Pip shuffle up to make room. "Sit down, then."'));
-      else {
-        const rev = game.phase !== 'bid' ? game.reveal : null, seats = el('div', 'liar-seats');
-        game.players.forEach((p, i) => { if (i === 0) return; const B = CZ.LIAR_BOTS[i - 1], seat = el('div', 'liar-seat' + (game.turn === i && game.phase === 'bid' ? ' turn' : '') + (!p.n ? ' out' : '') + (rev && rev.loser === i ? ' lost' : ''));
-          const head = el('div', 'liar-who'); head.appendChild(portrait(B.v)); head.appendChild(el('span', '', `<b>${B.name}</b>${p.n ? `${p.n} packet${p.n === 1 ? '' : 's'}` : 'out'}`)); seat.appendChild(head);
-          const row = el('div', 'liar-hand small'); (rev ? p.hand : Array(p.n).fill(null)).forEach(f => row.appendChild(packet(f || 'root', !!rev, rev && f && (f === rev.bid.k || f === 'golden')))); seat.appendChild(row); seats.appendChild(seat); });
-        felt.appendChild(seats);
-        const mid = el('div', 'liar-mid');
-        if (game.bid) mid.appendChild(el('div', 'liar-claim', `<span>${esc(game.players[game.bid.by].name)} ${game.bid.by === 0 ? 'claim' : 'claims'}</span><b>${game.bid.q} <i style="background:${K[game.bid.k].colour}"></i>${CZ.kindName(game.bid.k, game.bid.q).toUpperCase()}</b>`));
-        else mid.appendChild(el('div', 'liar-claim', `<span>Round ${game.round}</span><b>No claim yet</b>`));
-        if (rev) mid.appendChild(el('div', 'liar-reveal ' + (rev.truth ? 'held' : 'lie'), `There ${rev.count === 1 ? 'was' : 'were'} <b>${rev.count}</b> · ${rev.truth ? 'the claim held' : 'it was a lie'} · <b>${esc(game.players[rev.loser].name)}</b> ${rev.loser === 0 ? 'lose' : 'loses'} a packet`));
-        const log = el('div', 'liar-log'); for (const l of game.log.slice(-4)) log.appendChild(el('div', '', esc(l))); mid.appendChild(log);
-        mid.appendChild(el('div', 'liar-count', `${game.players.reduce((t, p) => t + p.n, 0)} packets on the table`));
-        felt.appendChild(mid);
-        const me = game.players[0], mine = el('div', 'liar-mine' + (game.turn === 0 && game.phase === 'bid' ? ' turn' : '') + (rev && rev.loser === 0 ? ' lost' : ''));
-        mine.appendChild(el('div', 'liar-who', `<span><b>You</b>${me.n ? `${me.n} packet${me.n === 1 ? '' : 's'}` : 'out'}</span>`)); const row = el('div', 'liar-hand'); me.hand.forEach(f => row.appendChild(packet(f, true, rev && (f === rev.bid.k || f === 'golden')))); mine.appendChild(row); felt.appendChild(mine);
-        if (game.phase === 'over') felt.appendChild(this.resultBanner(game.stake, game.won, game.won ? 'last at the table' : 'out of packets'));
-      }
-      body.appendChild(felt);
-      const bar = el('div', 'cz-bar');
-      if (!game || game.phase === 'over') {
-        bar.appendChild(this.chipRow([5, 10, 25, 50, 100], this.liarChip, v => { this.liarChip = v; this.refresh(); }));
-        bar.appendChild(el('div', 'cz-total', `<span>pot if all four sit</span><b>${formatMoney(this.liarChip * 4)}</b>`));
-        const go = el('button', 'cz-go', `SIT DOWN · ${formatMoney(this.liarChip)}`); go.onclick = () => { const r = CZ.liarStart(s, this.liarChip); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('drop'); this.liarQ = null; this.updateHud(); this.refresh(); }; bar.appendChild(go);
-      } else if (game.phase === 'reveal') { const nx = el('button', 'cz-go', 'NEXT ROUND'); nx.onclick = () => { CZ.liarNextRound(s); g.save(); g.sound.play('move'); this.liarQ = null; this.refresh(); }; bar.appendChild(nx); }
-      else if (game.turn === 0) {
-        // your claim: a number and a kind; it starts at the least you could claim on the kind you hold most of
-        const total = game.players.reduce((t, p) => t + p.n, 0), own = k => game.players[0].hand.filter(f => f === k || f === 'golden').length;
-        const legal = (q, k) => !game.bid || q > game.bid.q || (q === game.bid.q && KINDS.indexOf(k) > KINDS.indexOf(game.bid.k));
-        if (this.liarK == null || this.liarQ == null || !legal(this.liarQ, this.liarK)) { const k = [...KINDS].sort((a, b) => own(b) - own(a))[0]; this.liarK = k; this.liarQ = game.bid ? (legal(game.bid.q, k) ? game.bid.q : game.bid.q + 1) : Math.max(1, own(k)); }
-        const qbox = el('div', 'liar-q'); const dn = el('button', 'small', '−'), up = el('button', 'small', '+'); dn.onclick = () => { this.liarQ = Math.max(1, this.liarQ - 1); this.refresh(); }; up.onclick = () => { this.liarQ = Math.min(total, this.liarQ + 1); this.refresh(); };
-        qbox.appendChild(dn); qbox.appendChild(el('b', '', String(this.liarQ))); qbox.appendChild(up); bar.appendChild(qbox);
-        const kb = el('div', 'liar-kinds'); for (const k of KINDS) { const b = el('button', 'liar-kind' + (this.liarK === k ? ' on' : ''), `${K[k].name}`); b.style.setProperty('--kc', K[k].colour); b.onclick = () => { this.liarK = k; this.refresh(); }; kb.appendChild(b); } bar.appendChild(kb);
-        const ok = legal(this.liarQ, this.liarK), claim = el('button', 'cz-go gold', `CLAIM ${this.liarQ} ${CZ.kindName(this.liarK, this.liarQ).toUpperCase()}`); claim.disabled = !ok; claim.title = ok ? '' : 'Claim higher: more of them, or as many of a later kind';
-        claim.onclick = () => { const r = CZ.liarBid(s, this.liarQ, this.liarK); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('drop'); this.refresh(); }; bar.appendChild(claim);
-        if (game.bid) { const lb = el('button', 'cz-go', 'LIAR!'); lb.onclick = () => { const r = CZ.liarCall(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play(r.reveal.loser === 0 ? 'splat' : 'coins'); if (r.over) { if (CZ.liarGame(s).won) g.addFloat(`+${formatMoney(CZ.liarGame(s).won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); } this.refresh(); }; bar.appendChild(lb); }
-      } else {
-        bar.appendChild(el('div', 'cz-total', `<span>${esc(game.players[game.turn].name)} is thinking...</span>`));
-        this.liarTimer = setTimeout(() => { this.liarTimer = null; if (this.openPanel?.key !== 'liar') return; const r = CZ.liarBotStep(s); g.save(); if (r.reveal) { g.sound.play(r.reveal.loser === 0 ? 'splat' : 'coins'); if (r.over) this.updateHud(); } else g.sound.play('move'); this.refresh(); }, 1100);
-      }
-      body.appendChild(bar);
-    }, 'liar');
   }
   // Build 149: Rotten Egg. The regulars across the table (cards face down, crates sold), the crop called this round, the
   // crate with the last play on it, the egg box in the middle; your cards to pick from (up to three) and lay as the crop,

@@ -711,23 +711,6 @@ await test('race form (Build 146): each crop\'s form drifts in streaks; the cell
   const c = CZ.ensureCellar(s); c.race = null; const keep = c.games; c.games = keep - 1; s.minutes += 40 * 1440; const r2 = CZ.racePost(s);
   if (r2.runners.map(q => q.key).join() === r1.runners.map(q => q.key).join()) assert.deepEqual(r2.odds, odds1, 'odds from growing time, not form');
 });
-await test('Liar\'s Seeds (Build 147): claims must rise; a call shows all, and the wrong side loses a packet; goldens count as any kind; the last left takes the pot less the fee; the regulars play on their own; games always end', async () => {
-  const CZ = await import('../src/casino.js'); const s = S.createState(67); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
-  assert.ok(CZ.liarStart(s, 20).ok); const g = CZ.liarGame(s); assert.equal(g.players.length, 4); assert.ok(g.players.every(p => p.hand.length === CONFIG.casino.liar.packets)); assert.equal(g.turn, 0);
-  assert.ok(!CZ.liarCall(s).ok, 'nothing to call yet'); assert.ok(CZ.liarBid(s, 2, 'gourd').ok); assert.notEqual(g.turn, 0);
-  // rig the table and a claim, then call it from your seat
-  g.players.forEach(p => { p.hand = ['root', 'root', 'golden', 'fruit', 'grain']; }); g.turn = 0; g.bid = { q: 12, k: 'root', by: 2 };
-  assert.ok(!CZ.liarBid(s, 12, 'root').ok && !CZ.liarBid(s, 11, 'flower').ok, 'claims must rise'); 
-  let r = CZ.liarCall(s); assert.equal(r.reveal.count, 12, 'two roots and a golden in each of four hands'); assert.ok(r.reveal.truth); assert.equal(g.players[0].n, 4, 'it held: the caller loses one');
-  CZ.liarNextRound(s); g.players.forEach(p => { p.hand = p.hand.map(() => 'grain'); }); g.turn = 0; g.bid = { q: 15, k: 'fruit', by: 1 };
-  r = CZ.liarCall(s); assert.ok(!r.reveal.truth && g.players[1].n === 4, 'a lie: the claimer loses one');
-  // play whole games out with a simple strategy: they always end, the pot pays the fee-less pot
-  let won = 0, games = 0;
-  for (let k = 0; k < 60; k++) { CZ.liarStart(s, 10); const h = CZ.liarGame(s); let guard = 0;
-    while (h.phase !== 'over' && guard++ < 3000) { if (h.phase === 'reveal') { CZ.liarNextRound(s); continue; } if (h.turn === 0) { if (h.bid && CZ.claimChance(h, h.players[0].hand, h.bid) < 0.37) CZ.liarCall(s); else if (!CZ.liarBid(s, h.bid ? h.bid.q + 1 : 1, 'root').ok) CZ.liarCall(s); } else CZ.liarBotStep(s); }
-    assert.equal(h.phase, 'over'); games++; if (h.won) { won++; assert.equal(h.won, Math.round(40 * (1 - CONFIG.casino.liar.fee) * 100) / 100); } }
-  assert.ok(won > 0 && won < games, `you win some, lose some: ${won}/${games}`);
-});
 await test('Rotten Egg (Build 149): five fresh cards each a round; a play nobody calls is sold; a caught liar cracks an egg and the caller takes the points; a wrong call cracks the caller\'s; the rotten egg ends it and the rest share the pot by crates sold; games are short and always end', async () => {
   const CZ = await import('../src/casino.js'); const s = S.createState(83); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
   assert.ok(CZ.eggStart(s, 20).ok); const g = CZ.eggGame(s); assert.ok(g.players.every(p => p.hand.length === 5)); assert.equal(g.eggs, 6);

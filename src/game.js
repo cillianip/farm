@@ -6,7 +6,7 @@ import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setA
 import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
-import { liarTableSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite } from './render/cellar.js';
+import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite } from './render/cellar.js';
 import { bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
@@ -221,7 +221,7 @@ export class Game {
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
       if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the wheel, the bar, the tables (Build 143: checked first, so the square's stalls are never "near" down here; the stairs you walk up)
         const Cl = CZ.CELLAR; near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
-        near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace()); near(Cl.liar, () => this.ui.openLiar()); near(Cl.egg, () => this.ui.openEgg());
+        near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace()); near(Cl.egg, () => this.ui.openEgg());
         if (best) best.open(); return;
       }
       for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
@@ -388,7 +388,6 @@ export class Game {
       case 'wheel': { this.ui.openWheel(); return true; }
       case 'basket': { this.ui.openBasket(); return true; }
       case 'race': { this.ui.openRace(); return true; }
-      case 'liar': { this.ui.openLiar(); return true; }
       case 'egg': { this.ui.openEgg(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
@@ -1288,11 +1287,8 @@ export class Game {
     drawables.push({ y: Cl.basket.y + 2, draw: () => img(basketTableSprite(), X(Cl.basket.x), Y(Cl.basket.y) - 2 * u) });
     person(8, Cl.race.x + 2.6, Cl.race.y - 0.2, 'down');                // the bookie
     drawables.push({ y: Cl.race.y + 2, draw: () => img(raceTableSprite(), X(Cl.race.x), Y(Cl.race.y) - 2 * u) });
-    // Build 147: Liar's Seeds: the table on the rug, the three regulars sat round it, looking about between turns
-    drawables.push({ y: Cl.liar.y + Cl.liar.h, draw: () => img(liarTableSprite(), X(Cl.liar.x), Y(Cl.liar.y + Cl.liar.h) - 30 * u) });
     drawables.push({ y: Cl.egg.y + Cl.egg.h, draw: () => img(eggTableSprite(), X(Cl.egg.x), Y(Cl.egg.y + Cl.egg.h) - 30 * u) });   // Build 149: Rotten Egg
     Cl.eggSeats.forEach((q, i) => { const look = Math.floor(now / 2900 + i * 2.3) % 5 === 0 ? ['down', 'right', 'left'][i] : q.dir; person(CZ.EGG_BOTS[i].v, q.x, q.y, look); });
-    Cl.liarSeats.forEach((q, i) => { const look = Math.floor(now / 2600 + i * 1.7) % 5 === 0 ? ['down', 'left', 'right'][i] : q.dir; person(CZ.LIAR_BOTS[i].v, q.x, q.y, look); });
     for (const b of Cl.barrels) drawables.push({ y: b.y + 1, draw: () => img(barrelSprite(), X(b.x), Y(b.y + 1) - 20 * u) });
     Cl.patrons.forEach((q, i) => { const at = CZ.patronAt(q, i, now / 1000), fr = at.moving ? Math.floor(now / 140 + i) % 4 : 0;   // Build 143: the regulars wander and look about
       drawables.push({ y: at.y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(at.x * T) - cx - 10, Math.round(at.y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(q.v, at.dir, fr), Math.round(at.x * T - T / 2) - cx, Math.round(at.y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } }); });
@@ -1343,7 +1339,6 @@ export class Game {
     out.push({ kind: 'cashier', near: Cl.bar, rect: [Cl.bar.x * 16, 8, 48, 32], label: 'The bar  (E: open)' });
     out.push({ kind: 'basket', near: Cl.basket, rect: [Cl.basket.x * 16, Cl.basket.y * 16 - 4, 48, 34], label: 'The basket  (E: play)' });
     out.push({ kind: 'egg', near: Cl.egg, rect: [Cl.egg.x * 16, Cl.egg.y * 16 - 6, 48, 34], label: 'Rotten Egg  (E: play)' });   // Build 149
-    out.push({ kind: 'liar', near: Cl.liar, rect: [Cl.liar.x * 16, Cl.liar.y * 16 - 6, 48, 34], label: 'Liar\'s Seeds  (E: play)' });   // Build 147
     out.push({ kind: 'race', near: Cl.race, rect: [Cl.race.x * 16, Cl.race.y * 16 - 8, 64, 38], label: 'The seed race  (E: play)' });
     return out;
   }
@@ -1374,7 +1369,6 @@ export class Game {
     if (inR(Cl.basket)) return { title: 'The basket', sub: 'Draw cards, cash out before a second pest spoils it. Click to play.' };
     if (inR(Cl.race)) return { title: 'The seed race', sub: 'Four seeds, first to ripen wins. Click to bet.' };
     if (inR(Cl.egg, 0.5)) return { title: 'Rotten Egg', sub: 'Hettie, Bram and Wren. Sell your crates, call the liars, and don\'t crack the rotten egg. Click to sit down.' };
-    if (inR(Cl.liar, 0.5)) return { title: 'Liar\'s Seeds', sub: 'Old Maud, Rook and Pip, and a seat for you. Bluff them, or catch them bluffing. Click to sit down.' };
     if (inR(Cl.bar)) return { title: 'The bar', sub: 'A drink, and the cashier\'s tally. Click to open.' };
     if (inR({ ...Cl.stairs, h: 3 })) return { title: 'Up to the market', sub: 'Walk up the stairs.' };
     return null;
