@@ -8,6 +8,7 @@ import { chipSprite, bottleIcon, villagerSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
+import { hotbarRects } from './render/hud.js';
 import * as DIAG from './diag.js';
 import { wheelImage, pestIcon, eggIcon } from './render/cellar.js';
 import * as M from './market.js';
@@ -846,7 +847,7 @@ export class UI {
         const left = M.stockLeft(s, key, o), out = left === 0;
         row.appendChild(itemIcon(o.item, s.species, 40));   // Build 135: whatever it is, its own icon
         const grow = el('div', 'grow'); grow.appendChild(el('div', 'cat-head-line', `<b>${esc(o.name)}</b>${left != null ? ` <span class="muted">· ${out ? 'sold out' : left + ' left'}</span>` : ''}`)); row.appendChild(grow);
-        const d = H.deals[o.id], ask = d ? d.ask : o.price, paid = r => { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); };
+        const d = H.deals[o.id], ask = d ? d.ask : o.price, paid = r => { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.gotItem(o.item); };   // Build 162: into your pocket
         const per = o.item?.qty > 1 && (o.item.kind === 'crop' || o.item.kind === 'product') ? `<small>${formatMoney(Math.round(ask / o.item.qty * 100) / 100)} each</small>` : '';   // Build 159: a bunch's price, and what that is for one
         row.appendChild(el('div', 'cat-price', (ask < o.price ? `<s class="muted">${formatMoney(o.price)}</s> ${formatMoney(ask)}` : formatMoney(o.price)) + per));
         const b = el('button', s.money >= ask && !out ? 'primary' : null, 'Buy'); b.disabled = s.money < ask || out;
@@ -888,6 +889,17 @@ export class UI {
     return el('div', `cz-banner ${cls}${big ? ' big' : ''}`, `<b>${head}</b><span>${what ? esc(what) + ' · ' : ''}staked ${formatMoney(staked)} · paid ${formatMoney(won)}</span>`);
   }
   r2u(v) { return Math.round(v * 100) / 100; }
+  // Build 162: something bought or handed over: its icon flies from the button you pressed down into the pocket it went to,
+  // which flashes; with the purchase sound
+  gotItem(item, fromEl = document.activeElement) {
+    const g = this.game, s = this.state; g.sound.play('buy');
+    const slot = s.inventory.slots.findIndex(x => x && itemKey(x) === itemKey(item)), R = hotbarRects(g.vw, g.vh).slots[slot]; if (!R) return;
+    const game = $('game'), gr = game.getBoundingClientRect(), fr = fromEl?.getBoundingClientRect ? fromEl.getBoundingClientRect() : { left: gr.left + gr.width / 2, top: gr.top + gr.height / 2, width: 0, height: 0 };
+    const x0 = fr.left - gr.left + fr.width / 2 - 20, y0 = fr.top - gr.top + fr.height / 2 - 20, x1 = R.x + R.w / 2 - 20, y1 = R.y + R.h / 2 - 20;
+    const ic = itemIcon(item, s.species, 40); ic.className = 'fly-icon'; ic.style.left = x0 + 'px'; ic.style.top = y0 + 'px'; game.appendChild(ic);
+    requestAnimationFrame(() => requestAnimationFrame(() => { ic.style.transform = `translate(${x1 - x0}px, ${y1 - y0}px) scale(0.85)`; }));
+    setTimeout(() => { ic.remove(); g.sound.play('drop'); const fl = el('div', 'slot-flash'); Object.assign(fl.style, { left: R.x + 'px', top: R.y + 'px', width: R.w + 'px', height: R.h + 'px' }); game.appendChild(fl); setTimeout(() => fl.remove(), 600); this.renderHotbar(); }, 600);
+  }
   resultSound(staked, won) { this.game.sound.play(won >= staked * 5 && won > 0 ? 'bigwin' : won > staked ? 'win' : 'lose'); }   // Build 156
   chipRow(values, current, pick) {
     const row = el('div', 'cz-chips'), col = { 1: 'c1', 5: 'c5', 10: 'c10', 25: 'c25', 50: 'c50', 100: 'c100' };
@@ -992,7 +1004,9 @@ export class UI {
   // The seed race: a track per runner, the crop running along it and growing as it goes, a flag at the end. Betting,
   // then the race (nothing to press while they run), then the result and the next race.
   openRace() {
-    const s = this.state, g = this.game, C = CONFIG.casino.race, race = CZ.racePost(s), hum = s.humidity ?? 45;
+    const s = this.state, g = this.game, C = CONFIG.casino.race, hum = s.humidity ?? 45;
+    const current = () => { const c = CZ.ensureCellar(s); return c.race && (c.race.over || c.race.forecast) ? c.race : CZ.racePost(s); };   // Build 162: the race on the table, run or not; only Next race posts another
+    let race = current();
     this.raceBets = this.raceBets || {}; this.raceFc = this.raceFc || {}; this.raceChip = this.raceChip || 5; this.racePick = this.racePick || {};
     const tot = () => [...Object.values(this.raceBets), ...Object.values(this.raceFc)].reduce((a, b) => a + b, 0);
     const sp = k => seedSpecies(s, k), drink = t => t >= 0.65 ? 'thirsty' : t <= 0.3 ? 'drinks little' : 'average thirst';
@@ -1002,6 +1016,7 @@ export class UI {
     const stageOf = pr => Math.min(3, 1 + Math.floor(pr * 2.4));   // a sprout at the start, ripe at the line
     const prog = i => this.racing ? (this.raceProg?.[i] ?? 0) : race.over ? race.track.at(-1)[i] : 0;
     this.show('The seed race', body => {
+      race = current();
       this.casinoHead(body, [`Bookie keeps ${Math.round(C.margin * 100)}%`, `$${C.min}–$${C.max} a race`, `Forecasts to ×${C.maxForecast}`, `Air ${Math.round(hum)}% · ${hum < 35 ? 'dry' : hum > 65 ? 'damp' : 'mild'}`], ['Four seeds race to ripen. Put chips on any of them: a winner pays its stake × its odds.', '5.0× · 1 in 5 means the bookie thinks it wins one race in five. If you think it wins more often than that, the bet is good value; less often, leave it.', 'The bookie prices growing time alone. Two things he ignores: form and the air.', 'Form runs in streaks. Each crop\'s last five finishes are by its name (1 = won, newest first): a crop that has been placing well tends to keep it up for a few days. One that has been losing is not "due".', 'The air: dry slows a thirsty crop and suits one that drinks little, damp the other way.', 'A forecast names the first two home, in order: much harder, much bigger.']);
       const felt = el('div', 'cz-felt race-felt');
       race.runners.forEach((q, i) => {
@@ -1060,7 +1075,11 @@ export class UI {
   // a call's sounds: the sting, then the egg (a good one, or the rotten one), then how the game came out for you
   eggCallSounds(r) {
     const g = this.game, s = this.state, game = CZ.eggGame(s);
-    g.sound.play('rotten'); setTimeout(() => g.sound.play(game.crack?.rotten ? 'rottenEgg' : 'phew'), 500);
+    // Build 162: from where you sit: you caught a liar, or they wrongly called you: good; you were caught, or called wrong: bad;
+    // between the regulars: just the sting. Then the egg: your own (relief, or the rotten one), or theirs (a crack)
+    const v = r.reveal, good = (v.caller === 0 && v.liar) || (v.by === 0 && !v.liar), bad = v.loser === 0;
+    g.sound.play(good ? 'caught' : bad ? 'oops' : 'rotten');
+    setTimeout(() => g.sound.play(game.crack?.rotten ? 'rottenEgg' : v.loser === 0 ? 'phew' : 'crack'), 550);
     if (r.over) setTimeout(() => { this.resultSound(game.stake, game.won); if (game.won) g.addFloat(`+${formatMoney(game.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); }, 1200);
   }
   openEgg() {
@@ -1150,7 +1169,7 @@ export class UI {
       { // Build 153: a water bottle to take away: four sips; click yourself to drink. Empties come back over the bar
         const row = el('div', 'cat-row afford'); row.appendChild(itemIcon({ kind: 'bottle', sips: 4 }, s.species, 40));
         row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>Water bottle</b></div><div class="muted">Cold from the well. Four sips: hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', 'Free'));
-        const b = el('button', 'primary', 'Take one'); b.onclick = () => { const r = CZ.takeBottle(s); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.toast('A water bottle, on the house'); this.refresh(); }; row.appendChild(b); body.appendChild(row);
+        const b = el('button', 'primary', 'Take one'); b.onclick = () => { const r = CZ.takeBottle(s); if (!r.ok) { this.toast(r.msg); return; } this.gotItem({ kind: 'bottle', sips: CONFIG.bottle.sips }); this.toast('A water bottle, on the house'); this.refresh(); }; row.appendChild(b); body.appendChild(row);
         const empties = s.inventory.slots.filter(it => it?.kind === 'bottle' && !(it.sips > 0)).length;
         if (empties) { const rb = el('button', null, `Hand back ${empties} empty bottle${empties === 1 ? '' : 's'}`); rb.onclick = () => { const r = CZ.returnEmpties(s); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('move'); this.toast('"Ta, love."'); this.refresh(); }; body.appendChild(rb); }
       }

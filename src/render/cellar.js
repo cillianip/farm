@@ -154,9 +154,15 @@ export function eggTableSprite() {
 }
 // an egg (10×12): whole, cracked good (a yolk), or rotten (green, a stink)
 export function eggIcon(kind = 'whole') {
-  return sprite(`egg:${kind}`, 10, 12, P => {
+  return sprite(`egg2:${kind}`, 10, 12, P => {
     if (kind === 'whole') { P.rect(3, 1, 4, 1, '#fbf3df'); P.rect(2, 2, 6, 2, '#fbf3df'); P.rect(1, 4, 8, 6, '#fbf3df'); P.rect(2, 10, 6, 1, '#fbf3df'); P.px(3, 3, '#ffffff'); P.rect(7, 5, 1, 4, '#e0cda2'); P.rect(2, 11, 6, 1, '#c9b48a'); }
     else if (kind === 'good') { P.rect(1, 7, 8, 4, '#fbf3df'); P.px(1, 6, '#fbf3df'); P.px(4, 6, '#fbf3df'); P.px(8, 6, '#fbf3df'); P.rect(3, 8, 4, 2, '#f6c453'); P.px(4, 8, '#fff3cf'); P.rect(2, 11, 6, 1, '#c9b48a'); }
-    else { P.rect(1, 7, 8, 4, '#c9d6a0'); P.px(1, 6, '#c9d6a0'); P.px(8, 6, '#c9d6a0'); P.rect(3, 8, 4, 2, '#6a8a3a'); for (const [x, y] of [[2, 4], [5, 2], [7, 4], [4, 0]]) P.px(x, y, '#8fbf4a'); P.px(3, 1, '#8fbf4a'); P.px(6, 3, '#8fbf4a'); }
+    else {   // Build 162: the rotten one: a dingy cracked shell, dark muck oozing over its edge, wavy stink, a fly
+      P.rect(1, 8, 8, 3, '#a9b48a'); P.rect(2, 11, 6, 1, '#8a9470'); P.px(1, 7, '#a9b48a'); P.px(3, 7, '#a9b48a'); P.px(6, 7, '#a9b48a'); P.px(8, 7, '#a9b48a'); P.rect(1, 10, 1, 1, '#8a9470'); P.rect(8, 10, 1, 1, '#8a9470');   // the shell, jagged
+      P.rect(2, 7, 6, 2, '#3f5a1e'); P.px(4, 6, '#3f5a1e'); P.px(5, 6, '#4f6a2a'); P.px(3, 8, '#2a3d12'); P.px(6, 8, '#2a3d12'); P.px(5, 7, '#6a8a3a');   // the muck
+      P.px(1, 9, '#3f5a1e'); P.px(1, 10, '#3f5a1e'); P.px(8, 9, '#4f6a2a');   // oozing over the edge
+      for (const [x, y] of [[2, 5], [3, 4], [2, 3], [3, 2], [6, 5], [7, 4], [6, 3]]) P.px(x, y, '#9fd36a');   // stink, wavy
+      P.px(8, 1, '#1c1612'); P.px(7, 0, '#d8eef8'); P.px(9, 0, '#d8eef8');   // a fly
+    }
   });
 }
