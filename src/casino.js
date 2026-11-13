@@ -239,9 +239,9 @@ export const LIAR_KINDS = ['root', 'gourd', 'grain', 'fruit', 'flower'];
 export const LIAR_BOTS = [
   // callT: below this chance they call; credit: how far they trust a claimer to hold what they claim; bluff, slip: how
   // often they claim what they don't hold, and how far off their sums run
-  { id: 'maud', name: 'Old Maud', v: 1, callT: 0.5, credit: 1, bluff: 0.03, slip: 0.04, tell: 'adjusts her spectacles' },   // careful: calls a stretch, rarely lies
-  { id: 'rook', name: 'Rook', v: 3, callT: 0.4, credit: 0.5, bluff: 0.3, slip: 0.06, tell: 'drums his fingers on the table' },   // the bluffer: lies often, and drums when he does
-  { id: 'pip', name: 'Pip', v: 5, callT: 0.45, credit: 1, bluff: 0.12, slip: 0.12, tell: 'glances at the door' },   // in between, and his sums wander
+  { id: 'maud', name: 'Old Maud', v: 1, callT: 0.5, credit: 1, bluff: 0.03, slip: 0.04, temp: 0.05, tell: 'adjusts her spectacles' },   // careful: calls a stretch, rarely lies
+  { id: 'rook', name: 'Rook', v: 3, callT: 0.4, credit: 0.5, bluff: 0.3, slip: 0.06, temp: 0.14, tell: 'drums his fingers on the table' },   // the bluffer: lies often, and drums when he does
+  { id: 'pip', name: 'Pip', v: 5, callT: 0.45, credit: 1, bluff: 0.12, slip: 0.12, temp: 0.1, tell: 'glances at the door' },   // in between, and his sums wander
 ];
 const FACES = [...LIAR_KINDS, 'golden'];
 export const liarGame = state => ensureCellar(state).liar || null;
@@ -298,15 +298,21 @@ export function liarBotStep(state) {
   const g = liarGame(state); if (!g || g.phase !== 'bid' || g.turn === 0) return fail('');
   const i = g.turn, p = g.players[i], B = LIAR_BOTS[i - 1], r = rngFor(state, 'liarbot'), total = liarTotal(g);
   if (g.bid) { const cr = g.bid.by !== i ? B.credit : 0, pr = claimChance(g, p.hand, { q: Math.max(0, g.bid.q - cr), k: g.bid.k }) + (r() - 0.5) * B.slip * 2; if (pr < B.callT || g.bid.q > total) return callLiar(state, g, i); }
+  // Build 148: every claim they could make (the least on each kind, and a step or two more), weighed by how likely it is
+  // from their own packets (all they know, besides what has been claimed), then picked with some variety: the careful
+  // one keeps to the likeliest, the others range wider; now and then a bold jump, or (Rook mostly) a bluff
   const options = [];
-  for (const k of LIAR_KINDS) { let q = g.bid ? (LIAR_KINDS.indexOf(k) > LIAR_KINDS.indexOf(g.bid.k) ? g.bid.q : g.bid.q + 1) : 1; if (q > total) continue; const b = { q, k }; let pr = claimChance(g, p.hand, b);
-    while (q + 1 <= total && claimChance(g, p.hand, { q: q + 1, k }) > 0.62 && !g.bid) { q++; pr = claimChance(g, p.hand, { q, k }); }   // an opening claim pitched where they're comfortable
-    options.push({ q, k, pr }); }
+  for (const k of LIAR_KINDS) { const q0 = g.bid ? (LIAR_KINDS.indexOf(k) > LIAR_KINDS.indexOf(g.bid.k) ? g.bid.q : g.bid.q + 1) : 1;
+    for (let q = q0; q <= Math.min(total, q0 + 2); q++) options.push({ q, k, pr: claimChance(g, p.hand, { q, k }), jump: q - q0 }); }
   if (!options.length) return callLiar(state, g, i);
-  options.sort((a, b) => b.pr - a.pr);
-  const bluffing = r() < B.bluff && options.length > 1, pick = bluffing ? options[r.int(1, options.length - 1)] : options[0];
-  if (!bluffing && pick.pr < 0.25 && g.bid) return callLiar(state, g, i);
-  const tell = r() < (bluffing ? 0.7 : claimChance(g, p.hand, pick) < 0.35 ? 0.35 : 0.08) ? B.tell : null;   // the habit shows most on a deliberate bluff
+  const best = Math.max(...options.map(o => o.pr));
+  if (g.bid && best < 0.25) return callLiar(state, g, i);
+  const bluffing = r() < B.bluff;
+  const want = o => bluffing ? (o.pr < 0.45 && o.pr > 0.08 ? 1 : 0.05)   // a bluff: a claim they can't back, but not a mad one
+    : Math.exp((o.pr - best) / B.temp) * (o.jump ? (g.bid ? 0.25 : 0.6) : 1) * (o.pr >= (g.bid ? 0.3 : 0.5) ? 1 : 0.15);
+  const ws = options.map(want), sum = ws.reduce((a, b) => a + b, 0); let x = r() * sum, pick = options[0];
+  for (let n = 0; n < options.length; n++) { x -= ws[n]; if (x <= 0) { pick = options[n]; break; } }
+  const tell = r() < (bluffing ? 0.7 : pick.pr < 0.35 ? 0.35 : 0.08) ? B.tell : null;   // the habit shows most on a deliberate bluff
   claim(g, i, pick, tell); return { ok: true, msg: '', bot: i };
 }
 export function liarNextRound(state) { const g = liarGame(state); if (!g || g.phase !== 'reveal') return fail(''); liarShake(state, g); say(g, `Round ${g.round}. ${g.players[g.turn].name} ${g.turn === 0 ? 'start' : 'starts'}.`); return { ok: true, msg: '' }; }
