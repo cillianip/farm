@@ -142,3 +142,21 @@ export function pestIcon(kind) {
     else { P.rect(3, 4, 6, 5, '#2a2a33'); P.rect(7, 2, 3, 3, '#2a2a33'); P.px(10, 3, '#e6c23a'); P.px(8, 3, '#ffffff'); P.rect(1, 5, 3, 2, '#3a3a46'); P.rect(4, 9, 1, 2, '#e6c23a'); P.rect(7, 9, 1, 2, '#e6c23a'); P.rect(4, 5, 4, 1, '#4a4a58'); }
   });
 }
+// Build 147: the Liar's Seeds table (48×30): a round table, green baize, packets and a cup each
+export function liarTableSprite() {
+  return sprite('cLiarTable', 48, 30, P => {
+    for (let y = 0; y < 22; y++) { const k = (y - 10.5) / 11, hw = Math.round(22 * Math.sqrt(Math.max(0, 1 - k * k))); P.rect(24 - hw, y, hw * 2, 1, '#4a2f16'); if (hw > 2 && y > 1 && y < 20) P.rect(26 - hw, y, hw * 2 - 4, 1, '#2f6b45'); }
+    P.rect(22, 22, 4, 8, '#3b2314'); P.rect(16, 28, 16, 2, '#3b2314');   // its pedestal
+    const pk = (x, y, c) => { P.rect(x, y, 4, 5, c); P.rect(x, y, 4, 1, '#f5e6c3'); P.px(x + 1, y + 2, 'rgba(255,255,255,0.4)'); };
+    pk(10, 7, '#e8823a'); pk(15, 9, '#6faa4f'); pk(30, 6, '#e6c23a'); pk(34, 10, '#d84a4a'); pk(21, 12, '#a46ad0'); pk(26, 4, '#ffe27a');
+    for (const [x, y] of [[6, 11], [38, 12], [22, 2]]) { P.rect(x, y, 4, 5, '#6a4220'); P.rect(x, y, 4, 1, '#8c5a2b'); }   // the shaking cups
+  });
+}
+// a seed packet (14×18): face up in its kind's colour with a band, or face down (plain paper)
+export function packetSprite(colour, faceUp = true) {
+  return sprite(`packet:${colour}:${faceUp}`, 14, 18, P => {
+    P.rect(0, 0, 14, 18, '#3b2314'); P.rect(1, 1, 12, 16, faceUp ? '#f5e6c3' : '#c9a065'); P.rect(1, 1, 12, 2, faceUp ? '#e0cda2' : '#a8804a');
+    if (faceUp) { P.rect(2, 5, 10, 9, colour); P.rect(2, 5, 10, 1, 'rgba(255,255,255,0.45)'); P.rect(4, 15, 6, 1, '#8a6a44'); }
+    else { for (let y = 5; y < 16; y += 3) P.rect(3, y, 8, 1, '#a8804a'); }
+  });
+}

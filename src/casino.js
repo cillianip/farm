@@ -20,15 +20,17 @@ export const CELLAR = {
   wheel: { x: 7, y: 0, w: 4, h: 2 }, rail: { x: 7, y: 2, w: 4, h: 1 },
   basket: { x: 3, y: 6, w: 3, h: 2 },
   race: { x: 10, y: 6, w: 4, h: 2 },
+  liar: { x: 6.5, y: 5.2, w: 3, h: 1.6 },   // Build 147: Liar's Seeds, on the rug, the three regulars sat round it
+  liarSeats: [{ x: 6.0, y: 6.3, dir: 'right' }, { x: 8.0, y: 5.0, dir: 'down' }, { x: 10.0, y: 6.3, dir: 'left' }],
   barrels: [{ x: 1, y: 8 }, { x: 14, y: 8 }, { x: 14, y: 3 }],
   door: { x: 4, y: 1.5 }, foot: { x: 4, y: 3.2 },   // Build 143: the top of the stairs, and where you step off them
   // Build 143: the regulars wander between tables on routes clear of the furniture, stopping to look about
   patrons: [
-    { v: 1, path: [[4.5, 8.8], [7.2, 9.2], [5.2, 9.4]] }, { v: 3, path: [[11.2, 8.8], [8.6, 8.9], [12.6, 9.3]] },
-    { v: 4, path: [[9.6, 3.7], [8, 4.3], [10.6, 4.8]] }, { v: 2, path: [[13.4, 3.6], [12.2, 4.6], [13.2, 5.2]] }, { v: 5, path: [[7.5, 5.2], [8.6, 7.4], [6.8, 6.6]] },
+    { v: 0, path: [[4.5, 8.8], [7.2, 9.2], [5.2, 9.4]] }, { v: 4, path: [[11.2, 8.8], [8.6, 8.9], [12.6, 9.3]] },
+    { v: 2, path: [[13.4, 3.6], [12.2, 4.6], [13.2, 5.2]] }, { v: 6, path: [[10.6, 4.0], [11.4, 4.8], [10.2, 4.6]] },
   ],
 };
-const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
+const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, CELLAR.liar, ...CELLAR.liarSeats.map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
 export function cellarWalkable(x, y) {
   if (x < 1.3 || x > CELLAR.w - 1.3 || y < 2.35 || y > CELLAR.h - 1.2) return false;
   return !SOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -150,7 +152,7 @@ export const racePace = (key, humidity, withAir = true) => {
 };
 function runRace(paces, r) {
   // each seed's form on the day, rolled once: some days a seed just has it
-  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()), form = paces.map(() => Math.exp(CONFIG.casino.race.form * gauss()));
+  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()), form = paces.map(() => Math.exp(CONFIG.casino.race.form * gauss()));   // luck on the day, on top of form
   const at = paces.map(() => 0), track = [];
   for (let t = 0; t < 400; t++) {
     paces.forEach((p, i) => { at[i] += p * form[i] * (0.5 + r()) * (r() < 0.04 ? 1.8 : 1); });
@@ -160,13 +162,39 @@ function runRace(paces, r) {
   return finish(at, track);
 }
 const finish = (at, track) => { const order = at.map((v, i) => i).sort((a, b) => at[b] - at[a]); return { winner: order[0], second: order[1], order, track }; };
+// Build 146: a crop's form on a day: yesterday's form, a little faded, plus the day's change. Pure of the farm's seed.
+export function formOf(state, key, day) {
+  const C = CONFIG.casino.race, sd = Math.sqrt(1 - C.formKeep * C.formKeep); let f = 0;
+  for (let d = Math.max(1, day - 30); d <= day; d++) { const r = makeRng((state.seed || 1) ^ hashString(`form:${key}:${d}`)); f = C.formKeep * f + sd * Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()); }
+  return f;
+}
+const formPace = (state, key, hum, day) => racePace(key, hum) * Math.exp(CONFIG.casino.race.formWeight * formOf(state, key, day));
+// The races the cellar runs through the day, you there or not: four crops each, run in that day's form and air
+const bgCache = new Map();
+export function bgRace(state, day, slot) {
+  const ck = `${state.seed}:${day}:${slot}`; if (bgCache.has(ck)) return bgCache.get(ck);
+  const r = makeRng((state.seed || 1) ^ hashString(`bg:${day}:${slot}`)), keys = Object.keys(WILD_BASES), pick = [];
+  while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); }
+  const hum = 25 + r() * 50, res = runRace(pick.map(k => formPace(state, k, hum, day)), r), out = { runners: pick, order: res.order.map(i => pick[i]) };
+  if (bgCache.size > 4000) bgCache.clear(); bgCache.set(ck, out); return out;
+}
+// a crop's last few finishes (1 = won), newest first, from the races already run
+export function recentForm(state, key, n = 5) {
+  const today = dayOf(state), hour = (state.minutes % 1440) / 60, H = CONFIG.casino.race.bgHours, out = [];
+  for (let d = today; d >= Math.max(1, today - 12) && out.length < n; d--) for (let i = H.length - 1; i >= 0 && out.length < n; i--) {
+    if (d === today && H[i] >= hour) continue;
+    const b = bgRace(state, d, i), pos = b.order.indexOf(key); if (pos >= 0) out.push(pos + 1);
+  }
+  return out;
+}
 // the next race on the board: four runners and the bookie's odds
 export function racePost(state) {
   const c = ensureCellar(state); if (c.race && !c.race.over && c.race.forecast) return c.race;   // (a race posted before Build 145 has no forecasts: post afresh)
   const r = rngFor(state, 'racepost'), keys = Object.keys(WILD_BASES), pick = [];
   while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); }
   const naive = pick.map(k => racePace(k, 50, false)), wins = [0, 0, 0, 0], pairs = {}, sim = makeRng(hashString('book' + pick.join())), N = 2000;
-  for (let i = 0; i < N; i++) { const res = runRace(naive, sim); wins[res.winner]++; const pk = `${res.winner}>${res.second}`; pairs[pk] = (pairs[pk] || 0) + 1; }
+  const gw = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, sim()))) * Math.cos(2 * Math.PI * sim()), FW = CONFIG.casino.race.formWeight;
+  for (let i = 0; i < N; i++) { const res = runRace(naive.map(p => p * Math.exp(FW * gw())), sim); wins[res.winner]++; const pk = `${res.winner}>${res.second}`; pairs[pk] = (pairs[pk] || 0) + 1; }   // Build 146: the bookie allows for form in general, not for anyone's today
   const M = CONFIG.casino.race, price = (n, cap) => Math.min(cap, Math.max(1.1, Math.floor((N / Math.max(1, n)) * (1 - M.margin) * 10) / 10));
   const odds = wins.map(w => price(w, M.maxOdds)), forecast = {};
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (a !== b) forecast[`${a}>${b}`] = price(pairs[`${a}>${b}`] || 0.5, M.maxForecast);   // Build 145: first and second, in order
@@ -181,7 +209,7 @@ export function raceStart(state, bets, fbets = {}) {
   const fc = Object.fromEntries(Object.entries(fbets || {}).filter(([k, v]) => race.forecast[k] && v > 0).map(([k, v]) => [k, r2(v)]));
   const total = r2([...Object.values(clean), ...Object.values(fc)].reduce((a, b) => a + b, 0)), bad = checkStakes(state, total, C); if (bad) return bad;
   stake(state, total);
-  const hum = state.humidity ?? 45, res = runRace(race.runners.map(q => racePace(q.key, hum)), rngFor(state, 'race')), pk = `${res.winner}>${res.second}`;
+  const hum = state.humidity ?? 45, res = runRace(race.runners.map(q => formPace(state, q.key, hum, dayOf(state))), rngFor(state, 'race')), pk = `${res.winner}>${res.second}`;   // Build 146: form and air both count; the bookie priced neither
   const won = r2((clean[res.winner] ? clean[res.winner] * race.odds[res.winner] : 0) + (fc[pk] ? fc[pk] * race.forecast[pk] : 0)); payout(state, won);
   Object.assign(race, { over: true, bets: clean, fbets: fc, winner: res.winner, second: res.second, track: res.track, won, staked: total, humidity: hum });
   return { ok: true, msg: '', winner: res.winner, second: res.second, track: res.track, won, staked: total, net: r2(won - total) };
@@ -200,3 +228,85 @@ export function patronAt(q, i, secs) {
   }
   return { x: q.path[0][0], y: q.path[0][1], dir: 'down', moving: false };
 }
+
+// ---------- Liar's Seeds (Build 147) ----------
+// You and three regulars, five seed packets each, hidden. Each packet is a kind of crop, or golden (counts as any kind).
+// In turn: claim there are at least so many of a kind on the whole table, higher than the last claim (more of them, or
+// as many of a later kind), or call "Liar!": all packets shown; a false claim costs the claimer a packet, a true one
+// the caller. The loser starts the next round. Out of packets, out of the game; the last left takes the pot, less the
+// house's fee. You play the regulars, not the house: each has a way of playing, and a habit when bluffing.
+export const LIAR_KINDS = ['root', 'gourd', 'grain', 'fruit', 'flower'];
+export const LIAR_BOTS = [
+  // callT: below this chance they call; credit: how far they trust a claimer to hold what they claim; bluff, slip: how
+  // often they claim what they don't hold, and how far off their sums run
+  { id: 'maud', name: 'Old Maud', v: 1, callT: 0.5, credit: 1, bluff: 0.03, slip: 0.04, tell: 'adjusts her spectacles' },   // careful: calls a stretch, rarely lies
+  { id: 'rook', name: 'Rook', v: 3, callT: 0.4, credit: 0.5, bluff: 0.3, slip: 0.06, tell: 'drums his fingers on the table' },   // the bluffer: lies often, and drums when he does
+  { id: 'pip', name: 'Pip', v: 5, callT: 0.45, credit: 1, bluff: 0.12, slip: 0.12, tell: 'glances at the door' },   // in between, and his sums wander
+];
+const FACES = [...LIAR_KINDS, 'golden'];
+export const liarGame = state => ensureCellar(state).liar || null;
+const higher = (b, prev) => !prev || b.q > prev.q || (b.q === prev.q && LIAR_KINDS.indexOf(b.k) > LIAR_KINDS.indexOf(prev.k));
+const own = (hand, k) => hand.filter(f => f === k || f === 'golden').length;
+const binAtLeast = (n, need, p = 1 / 3) => { if (need <= 0) return 1; if (need > n) return 0; let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i > 0) c = c * (n - i + 1) / i; if (i >= need) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); } return s; };
+const liarTotal = g => g.players.reduce((t, p) => t + p.n, 0);
+// how likely a claim is true, seen from one hand
+export const claimChance = (g, hand, b) => binAtLeast(liarTotal(g) - hand.length, b.q - own(hand, b.k));
+function liarShake(state, g) {
+  const r = rngFor(state, 'liar');
+  for (const p of g.players) p.hand = Array.from({ length: p.n }, () => FACES[r.int(0, FACES.length - 1)]);
+  g.bid = null; g.phase = 'bid'; g.reveal = null; g.round++;
+  while (!g.players[g.turn].n) g.turn = (g.turn + 1) % g.players.length;
+}
+export function liarStart(state, amount) {
+  const C = CONFIG.casino.liar, g0 = liarGame(state); if (g0 && g0.phase !== 'over') return fail('Finish this game first');
+  amount = r2(amount); const bad = checkStakes(state, amount, C); if (bad) return bad;
+  stake(state, amount);
+  const g = { stake: amount, pot: r2(amount * 4), round: 0, turn: 0, bid: null, log: [], phase: 'bid',
+    players: [{ id: 'you', name: 'You', n: C.packets }, ...LIAR_BOTS.map(b => ({ id: b.id, name: b.name, n: C.packets }))] };
+  ensureCellar(state).liar = g; liarShake(state, g); g.log.push('The packets are shaken. You start.');
+  return { ok: true, msg: '' };
+}
+const say = (g, line) => { g.log.push(line); if (g.log.length > 8) g.log.shift(); };
+const nextTurn = g => { do g.turn = (g.turn + 1) % g.players.length; while (!g.players[g.turn].n); };
+export const kindName = (k, q = 2) => ({ root: q === 1 ? 'root' : 'roots', gourd: q === 1 ? 'gourd' : 'gourds', grain: 'grain', fruit: 'fruit', flower: q === 1 ? 'flower' : 'flowers' }[k]);
+function claim(g, who, b, tell) { g.bid = { ...b, by: who }; say(g, `${g.players[who].name}: "${b.q} ${kindName(b.k, b.q)}."${tell ? ` ${g.players[who].name} ${tell}.` : ''}`); nextTurn(g); }
+function callLiar(state, g, who) {
+  const b = g.bid, count = g.players.reduce((t, p) => t + own(p.hand, b.k), 0), truth = count >= b.q, loser = truth ? who : b.by;
+  g.reveal = { bid: b, caller: who, count, truth, loser };
+  g.players[loser].n--; g.phase = g.players[0].n === 0 || g.players.filter(p => p.n).length === 1 ? 'over' : 'reveal';
+  say(g, `${g.players[who].name}: "Liar!" There ${count === 1 ? 'was' : 'were'} ${count} ${kindName(b.k, count)} (goldens count). ${truth ? 'The claim stands' : 'It was a lie'}: ${g.players[loser].name} ${loser === 0 ? 'lose' : 'loses'} a packet.`);
+  if (g.phase === 'over') {
+    const won = g.players[0].n > 0; g.won = won ? r2(g.pot * (1 - CONFIG.casino.liar.fee)) : 0; payout(state, g.won);
+    say(g, won ? 'The regulars are out of packets. The pot is yours.' : 'You are out of packets.');
+  }
+  g.turn = loser;   // the loser starts the next round (if they are still in)
+  return { ok: true, msg: '', reveal: g.reveal, over: g.phase === 'over' };
+}
+// Your turn: a claim { q, k }, or call
+export function liarBid(state, q, k) {
+  const g = liarGame(state); if (!g || g.phase !== 'bid' || g.turn !== 0) return fail('Not your turn');
+  const b = { q: Math.round(q), k }; if (!LIAR_KINDS.includes(k) || b.q < 1 || b.q > liarTotal(g)) return fail('Not a claim');
+  if (!higher(b, g.bid)) return fail('Claim higher: more of them, or as many of a later kind');
+  claim(g, 0, b); return { ok: true, msg: '' };
+}
+export function liarCall(state) {
+  const g = liarGame(state); if (!g || g.phase !== 'bid' || g.turn !== 0) return fail('Not your turn'); if (!g.bid) return fail('Nothing to call yet');
+  return callLiar(state, g, 0);
+}
+// A regular's turn: weigh the claim against their own packets; call it, or claim higher (the likeliest for them, or a bluff)
+export function liarBotStep(state) {
+  const g = liarGame(state); if (!g || g.phase !== 'bid' || g.turn === 0) return fail('');
+  const i = g.turn, p = g.players[i], B = LIAR_BOTS[i - 1], r = rngFor(state, 'liarbot'), total = liarTotal(g);
+  if (g.bid) { const cr = g.bid.by !== i ? B.credit : 0, pr = claimChance(g, p.hand, { q: Math.max(0, g.bid.q - cr), k: g.bid.k }) + (r() - 0.5) * B.slip * 2; if (pr < B.callT || g.bid.q > total) return callLiar(state, g, i); }
+  const options = [];
+  for (const k of LIAR_KINDS) { let q = g.bid ? (LIAR_KINDS.indexOf(k) > LIAR_KINDS.indexOf(g.bid.k) ? g.bid.q : g.bid.q + 1) : 1; if (q > total) continue; const b = { q, k }; let pr = claimChance(g, p.hand, b);
+    while (q + 1 <= total && claimChance(g, p.hand, { q: q + 1, k }) > 0.62 && !g.bid) { q++; pr = claimChance(g, p.hand, { q, k }); }   // an opening claim pitched where they're comfortable
+    options.push({ q, k, pr }); }
+  if (!options.length) return callLiar(state, g, i);
+  options.sort((a, b) => b.pr - a.pr);
+  const bluffing = r() < B.bluff && options.length > 1, pick = bluffing ? options[r.int(1, options.length - 1)] : options[0];
+  if (!bluffing && pick.pr < 0.25 && g.bid) return callLiar(state, g, i);
+  const tell = r() < (bluffing ? 0.7 : claimChance(g, p.hand, pick) < 0.35 ? 0.35 : 0.08) ? B.tell : null;   // the habit shows most on a deliberate bluff
+  claim(g, i, pick, tell); return { ok: true, msg: '', bot: i };
+}
+export function liarNextRound(state) { const g = liarGame(state); if (!g || g.phase !== 'reveal') return fail(''); liarShake(state, g); say(g, `Round ${g.round}. ${g.players[g.turn].name} ${g.turn === 0 ? 'start' : 'starts'}.`); return { ok: true, msg: '' }; }

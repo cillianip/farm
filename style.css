@@ -274,7 +274,7 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .race-bar { height: 8px; background: #7a5232; border: 1px solid #3b2314; } .race-bar i { display: block; height: 100%; background: #5fa14a; transition: width 0.12s linear; }
 .race-odds { width: 64px; display: flex; flex-direction: column; align-items: center; padding: 4px; background: #2f6b45; color: #f5e6c3; border: 2px solid #3b2314; font-size: 10px; } .race-odds em { font-style: normal; font-size: 8px; color: #ffe27a; } .race-odds.on { background: #3f8a5a; }
 /* ---------- Build 144: the Root Cellar's tables ---------- */
-#panel-box[data-key="wheel"], #panel-box[data-key="basket"], #panel-box[data-key="race"] { width: 660px; max-height: 88vh; }
+#panel-box[data-key="wheel"], #panel-box[data-key="basket"], #panel-box[data-key="race"], #panel-box[data-key="liar"] { width: 660px; max-height: 88vh; }
 .cz-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .cz-tag { padding: 4px 8px; background: #3b2314; color: #f6c453; font-size: 9px; border: 2px solid #8c5a2b; }
 .cz-how { font-size: 9px; margin-bottom: 8px; color: #5a3a1e; } .cz-how summary { cursor: pointer; font-size: 10px; color: #8c5a2b; } .cz-how ul { margin: 6px 0 0 16px; padding: 0; line-height: 1.6; }
@@ -335,3 +335,24 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .race-fc-head { color: #ffe27a; } .race-fc-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; } .race-fc-row span { width: 28px; }
 .cz-go.small-go { font-size: 10px; padding: 6px 12px; align-self: flex-start; }
 .race-fc-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .race-fc-bet { font-size: 8px; padding: 3px 6px; background: #1c1612; color: #e0cda2; border: 1px solid #c9a227; display: flex; gap: 6px; align-items: center; } .race-fc-bet.hit { background: #f6c453; color: #3b2314; box-shadow: 0 0 10px #ffe27a; }
+.race-odds small { font-size: 7px; color: #cfe6c8; } .race-odds { height: 66px; gap: 2px; } .race-track { height: 66px; }
+.race-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; right: 16px; } .race-form { display: inline-flex; gap: 2px; margin-left: 4px; }
+.race-form i { font-style: normal; width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: 7px; border: 1px solid #1c1612; text-shadow: none; }
+.race-form i.p1 { background: #f6c453; color: #3b2314; } .race-form i.p2 { background: #c2c8d6; color: #1c1612; } .race-form i.p3 { background: #c97a4a; color: #1c1612; } .race-form i.p4 { background: #3b2314; color: #e0cda2; }
+.race-form em { font-style: normal; font-size: 7px; color: #e0cda2; }
+/* Build 147: Liar's Seeds */
+.liar-felt { display: flex; flex-direction: column; gap: 10px; }
+.liar-seats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.liar-seat, .liar-mine { background: rgba(0,0,0,0.25); border: 2px solid transparent; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.liar-seat.turn, .liar-mine.turn { border-color: #ffe27a; box-shadow: 0 0 12px rgba(255,226,122,0.6); } .liar-seat.out { opacity: 0.4; } .liar-seat.lost, .liar-mine.lost { border-color: #c8553d; background: rgba(140,52,52,0.45); }
+.liar-who { display: flex; align-items: center; gap: 6px; font-size: 8px; } .liar-who canvas { image-rendering: pixelated; background: #1c1612; border: 2px solid #c9a227; } .liar-who span { display: flex; flex-direction: column; gap: 2px; } .liar-who b { font-size: 10px; color: #ffe27a; }
+.liar-hand { display: flex; gap: 3px; flex-wrap: wrap; } .liar-hand canvas.lp { image-rendering: pixelated; width: 28px; height: 36px; } .liar-hand.small canvas.lp { width: 21px; height: 27px; }
+canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
+.liar-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; }
+.liar-claim { display: flex; flex-direction: column; align-items: center; gap: 4px; } .liar-claim span { font-size: 9px; color: #cfe6c8; } .liar-claim b { font-size: 20px; color: #fff3cf; text-shadow: 2px 2px 0 #1c1612; display: flex; align-items: center; gap: 8px; } .liar-claim i { width: 16px; height: 16px; border: 2px solid #1c1612; display: inline-block; }
+.liar-reveal { font-size: 10px; padding: 6px 10px; border: 2px solid #1c1612; animation: czin 0.3s ease-out; } .liar-reveal.held { background: #4a7f33; } .liar-reveal.lie { background: #8c3434; } .liar-reveal b { color: #ffe27a; }
+.liar-log { font-size: 8px; color: #e0cda2; line-height: 1.6; text-align: center; max-width: 560px; } .liar-log div:last-child { color: #fff3cf; }
+.liar-count { font-size: 8px; color: #cfe6c8; }
+.liar-mine { border-style: solid; } .liar-mine .liar-hand canvas.lp { width: 35px; height: 45px; }
+.liar-q { display: flex; align-items: center; gap: 6px; } .liar-q b { font-size: 18px; min-width: 26px; text-align: center; }
+.liar-kinds { display: flex; gap: 3px; } .liar-kind { font-family: inherit; font-size: 8px; padding: 6px 5px; background: var(--kc); border: 2px solid #1c1612; cursor: pointer; opacity: 0.6; } .liar-kind.on { opacity: 1; box-shadow: 0 0 0 2px #fff3cf; transform: translateY(-2px); }

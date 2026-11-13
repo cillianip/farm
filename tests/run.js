@@ -699,6 +699,35 @@ await test('bigger swings (Build 145): the golden carrot triples the basket; the
   const race = CZ.racePost(s), fb = Object.fromEntries(Object.keys(race.forecast).map(k2 => [k2, 1])), x = CZ.raceStart(s, {}, fb);
   assert.ok(x.ok && x.second !== x.winner); assert.equal(x.won, race.forecast[`${x.winner}>${x.second}`]); assert.ok(Object.values(race.forecast).every(o => o <= CONFIG.casino.race.maxForecast));
 });
+await test('race form (Build 146): each crop\'s form drifts in streaks; the cellar\'s races through the day fill each runner\'s last five finishes; the bookie\'s odds take no account of anyone\'s form today', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(61); s.minutes = 50 * 1440 + 12 * 60;
+  let same = 0, n = 0; for (let d = 20; d < 120; d++) { const a = CZ.formOf(s, 'radish', d), b = CZ.formOf(s, 'radish', d + 1); if (Math.sign(a) === Math.sign(b)) same++; n++; }
+  assert.ok(same / n > 0.65, 'streaky: tomorrow\'s form mostly leans the way today\'s did: ' + (same / n).toFixed(2));
+  assert.deepEqual(CZ.bgRace(s, 40, 3), CZ.bgRace(s, 40, 3), 'the day\'s races are fixed by the farm and the day');
+  const f = CZ.recentForm(s, 'carrot', 5); assert.equal(f.length, 5); assert.ok(f.every(p => p >= 1 && p <= 4));
+  const early = { ...s, minutes: 50 * 1440 + 8 * 60 }; assert.ok(CZ.recentForm(early, 'carrot', 50).length <= CZ.recentForm(s, 'carrot', 50).length, 'only races already run');
+  // the same four runners get the same odds whatever their form that day
+  S.travel(s, 'market'); CZ.goDown(s); const r1 = CZ.racePost(s), odds1 = [...r1.odds]; CZ.ensureCellar(s).race = null;
+  const c = CZ.ensureCellar(s); c.race = null; const keep = c.games; c.games = keep - 1; s.minutes += 40 * 1440; const r2 = CZ.racePost(s);
+  if (r2.runners.map(q => q.key).join() === r1.runners.map(q => q.key).join()) assert.deepEqual(r2.odds, odds1, 'odds from growing time, not form');
+});
+await test('Liar\'s Seeds (Build 147): claims must rise; a call shows all, and the wrong side loses a packet; goldens count as any kind; the last left takes the pot less the fee; the regulars play on their own; games always end', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(67); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
+  assert.ok(CZ.liarStart(s, 20).ok); const g = CZ.liarGame(s); assert.equal(g.players.length, 4); assert.ok(g.players.every(p => p.hand.length === CONFIG.casino.liar.packets)); assert.equal(g.turn, 0);
+  assert.ok(!CZ.liarCall(s).ok, 'nothing to call yet'); assert.ok(CZ.liarBid(s, 2, 'gourd').ok); assert.notEqual(g.turn, 0);
+  // rig the table and a claim, then call it from your seat
+  g.players.forEach(p => { p.hand = ['root', 'root', 'golden', 'fruit', 'grain']; }); g.turn = 0; g.bid = { q: 12, k: 'root', by: 2 };
+  assert.ok(!CZ.liarBid(s, 12, 'root').ok && !CZ.liarBid(s, 11, 'flower').ok, 'claims must rise'); 
+  let r = CZ.liarCall(s); assert.equal(r.reveal.count, 12, 'two roots and a golden in each of four hands'); assert.ok(r.reveal.truth); assert.equal(g.players[0].n, 4, 'it held: the caller loses one');
+  CZ.liarNextRound(s); g.players.forEach(p => { p.hand = p.hand.map(() => 'grain'); }); g.turn = 0; g.bid = { q: 15, k: 'fruit', by: 1 };
+  r = CZ.liarCall(s); assert.ok(!r.reveal.truth && g.players[1].n === 4, 'a lie: the claimer loses one');
+  // play whole games out with a simple strategy: they always end, the pot pays the fee-less pot
+  let won = 0, games = 0;
+  for (let k = 0; k < 60; k++) { CZ.liarStart(s, 10); const h = CZ.liarGame(s); let guard = 0;
+    while (h.phase !== 'over' && guard++ < 3000) { if (h.phase === 'reveal') { CZ.liarNextRound(s); continue; } if (h.turn === 0) { if (h.bid && CZ.claimChance(h, h.players[0].hand, h.bid) < 0.37) CZ.liarCall(s); else if (!CZ.liarBid(s, h.bid ? h.bid.q + 1 : 1, 'root').ok) CZ.liarCall(s); } else CZ.liarBotStep(s); }
+    assert.equal(h.phase, 'over'); games++; if (h.won) { won++; assert.equal(h.won, Math.round(40 * (1 - CONFIG.casino.liar.fee) * 100) / 100); } }
+  assert.ok(won > 0 && won < games, `you win some, lose some: ${won}/${games}`);
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');
