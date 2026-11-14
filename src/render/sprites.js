@@ -35,6 +35,27 @@ const GRASS = [
 // Build 122: patches, so a big farm is not one tile over and over: 0 plain, 1 lush (deeper green), 2 dry (yellower),
 // 3 clover (little trefoils), 4 meadow (more flowers). Winter keeps its snow with only a faint shift.
 const shade = (hex, k, warm = 0) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(Math.min(255, r * k + warm * 30)); g = Math.round(Math.min(255, g * k + warm * 12)); b = Math.round(Math.min(255, b * k - warm * 10)); return '#' + [r, g, b].map(v => Math.max(0, v).toString(16).padStart(2, '0')).join(''); };
+// Build 169: one sprite shaded k of the way to another (same shape, the season's colours): where both have a pixel its
+// colour moves between them; where only one has (snow on a branch, a flower), it comes or goes in a fine ordered dither,
+// so it stays pixel art. Cached by the two sprites and the step.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], BLENDS = new WeakMap();
+export function blendSprites(A, B, k) {
+  if (k <= 0 || A === B) return A; if (k >= 1) return B;
+  let byB = BLENDS.get(A); if (!byB) BLENDS.set(A, byB = new WeakMap());
+  let byK = byB.get(B); if (!byK) byB.set(B, byK = new Map());
+  const key = Math.round(k * 100); if (byK.has(key)) return byK.get(key);
+  const w = Math.max(A.width, B.width), h = Math.max(A.height, B.height), [c, ctx] = makeCanvas(w, h);
+  if (!ctx.getImageData) { byK.set(key, k < 0.5 ? A : B); return byK.get(key); }
+  const read = S => { const [t, tc] = makeCanvas(w, h); tc.drawImage(S, 0, 0); return tc.getImageData(0, 0, w, h).data; };
+  const a = read(A), b = read(B), out = ctx.createImageData(w, h), o = out.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, t = (BAYER[(x & 3) + (y & 3) * 4] + 0.5) / 16, aa = a[i + 3], ba = b[i + 3];
+    if (aa && ba) { for (let c2 = 0; c2 < 3; c2++) o[i + c2] = Math.round(a[i + c2] + (b[i + c2] - a[i + c2]) * k); o[i + 3] = Math.round(aa + (ba - aa) * k); }
+    else if (ba ? k > t : aa && k <= t) { const src = ba ? b : a; for (let c2 = 0; c2 < 4; c2++) o[i + c2] = src[i + c2]; }
+  }
+  ctx.putImageData(out, 0, 0); byK.set(key, c); return c;
+}
+export const seasonal = (make, look) => blendSprites(make(look.a), make(look.b), look.k);
 export function grassTile(variant, season = 1, patch = 0) {
   return sprite(`grass${variant}s${season}p${patch}`, 16, 16, P => {
     const G0 = GRASS[season] || GRASS[1], k = season === 3 ? (patch === 1 ? 0.985 : patch === 2 ? 1.01 : 1) : patch === 1 ? 0.93 : patch === 2 ? 1.015 : 1, warm = season === 3 ? 0 : patch === 2 ? 0.45 : 0;   // gentle: variation, not squares

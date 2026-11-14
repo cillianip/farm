@@ -1515,18 +1515,19 @@ await test('splitter and filter: each crop in turn down two ways; dried goods on
   assert.equal(S.heldCount(freshTile.load), 1, 'swapped: the dried one took the other way');
   assert.equal(S.useItem(s, 0, X + 2, y0).float, 'Picked up', 'the hoe lifts the filter'); assert.ok(tile(X + 2, y0).belt && !tile(X + 2, y0).obj); assert.ok(s.inventory.slots.some(i => i?.kind === 'filter'));
 });
-await test('Build 168: the worst days close the road to the market (going home never is); the land turns over a new season patch by patch; machines stand in the yard; the truck row offers only the next truck', async () => {
+await test('Build 168: the worst days close the road to the market (going home never is); the land shades into a new season a step each night; machines stand in the yard; the truck row offers only the next truck', async () => {
   const M = await import('../src/market.js'); const s = arm(S.createState(5)); s.minutes = 9 * 60;
   s.weather = { day: S.dayOf(s), closed: 'blizzard', snow: true, rain: true }; const r = M.depart(s, 'market'); assert.ok(!r.ok && /blizzard/.test(r.msg), r.msg);
   s.weather.closed = null; assert.ok(M.depart(s, 'market').ok, 'an ordinary day: off you go');
   const fc = { day: 22, odds: { rain: 0.6, storm: 0, frost: 0.5, hail: 0, heat: 0 } }; assert.ok(S.closedOdds(fc) > 0.2, 'a snowy, frosty winter day: a real chance');
   assert.ok(S.forecastWords(fc).some(w => w.k === 'closed'), 'the forecast says so');
   let shut = 0; const t = S.createState(6); for (let d = 0; d < 80; d++) { S.sleep(t); if (S.weatherToday(t)?.closed) shut++; } assert.ok(shut > 0 && shut < 30, `some days, not most: ${shut} of 80`);
-  // seasons turn over gradually
-  const g = S.createState(7); g.minutes = 7 * 1440 + 6 * 60;   // day 8, early: summer's first morning
-  const looks = new Set(); for (let y = 0; y < 48; y += 3) for (let x = 0; x < 64; x += 3) looks.add(S.seasonAt(g, x, y)); assert.deepEqual([...looks].sort(), [0, 1], 'spring and summer side by side');
-  g.minutes = 9 * 1440 + 6 * 60; for (let y = 0; y < 48; y += 3) for (let x = 0; x < 64; x += 3) assert.equal(S.seasonAt(g, x, y), 1, 'two days in: all summer');
-  g.minutes = 2 * 60; assert.equal(S.seasonAt(g, 5, 5), 0, 'the very first season starts as it is');
+  // seasons shade over a step a night (Build 169): spring's last two days a quarter and a half toward summer, summer's first three quarters
+  const g = S.createState(7); const at = d => { g.minutes = (d - 1) * 1440 + 9 * 60; g.lookDay = d; return S.seasonLook(g); };
+  assert.deepEqual(at(3), { a: 0, b: 0, k: 0 }); assert.deepEqual(at(6), { a: 0, b: 1, k: 0.25 }); assert.deepEqual(at(7), { a: 0, b: 1, k: 0.5 });
+  assert.deepEqual(at(8), { a: 0, b: 1, k: 0.75 }); assert.deepEqual(at(9), { a: 1, b: 1, k: 0 }); assert.deepEqual(at(1), { a: 0, b: 0, k: 0 }, 'a new farm starts as it is');
+  g.lookDay = 7; g.minutes = 7 * 1440 + 60; assert.equal(S.seasonLook(g).k, 0.5, 'past midnight, still awake: it waits for you to sleep');
+  const sl = S.createState(9); sl.minutes = 6 * 1440 + 22 * 60; S.sleep(sl); assert.equal(sl.lookDay, 8); assert.equal(S.seasonLook(sl).k, 0.75, 'moved on overnight');
   // a generator in the yard
   const yd = arm(S.createState(8)); const { YARD } = await import('../src/world.js'); let spot = null;
   for (let y = YARD.y0; y <= YARD.y1 && !spot; y++) for (let x = YARD.x0; x <= YARD.x1 && !spot; x++) { const tt = yd.world.tiles[y * yd.world.w + x]; if (tt.t === 'grass' && !tt.obj && !tt.track && !tt.crop) spot = { x, y }; }

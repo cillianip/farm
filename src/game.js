@@ -7,7 +7,7 @@ import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
 import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite } from './render/cellar.js';
-import { bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -785,7 +785,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
-    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.seasonIndex(this.state), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
+    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
@@ -804,7 +804,7 @@ export class Game {
     const offDot = (sx, sy) => { const u = CONFIG.scale; ctx.fillStyle = '#3b2314'; ctx.fillRect(sx + T - 5 * u, sy + T - 19 * u, 4 * u, 4 * u); ctx.fillStyle = '#d9453d'; ctx.fillRect(sx + T - 4 * u, sy + T - 18 * u, 2 * u, 2 * u); };   // a red dot on a machine that is switched off
     const beltOrMachine = (x, y) => { const t = tileAt(w, x, y); return !!t?.belt || S.hasMachine(t) || S.isChest(t) || t?.t === 'compost'; }, beltFrame = Math.floor(now / 150) % 4;
     // ground + flat things
-    const season = S.seasonIndex(s);
+    const season = S.seasonIndex(s), look = S.seasonLook(s);   // Build 169: the land's colours, shaded between seasons
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const t = w.tiles[y * w.w + x], sx = x * T - cx, sy = y * T - cy;
       let v = (x * 7 + y * 13 + ((x * x + y) % 5)) % 6;
@@ -815,7 +815,7 @@ export class Game {
       else if (s.truck && (S.inBayOf(s, x, y) || t.t === 'truck') && (t.t === 'grass' || t.t === 'truck') && !t.tilled) ctx.drawImage(bayTile((S.inBayOf(s, x, y - 1) ? 0 : 1) | (S.inBayOf(s, x + 1, y) && !tileAt(w, x + 1, y)?.track ? 0 : 2) | (S.inBayOf(s, x, y + 1) ? 0 : 4) | (S.inBayOf(s, x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T);
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);
       else {
-        ctx.drawImage(grassTile(v, S.seasonAt(s, x, y), grassPatch(x, y)), sx, sy, T, T);   // Build 122: patches of lush, dry, clover and meadow
+        ctx.drawImage(seasonal(se => grassTile(v, se, grassPatch(x, y)), look), sx, sy, T, T);   // Build 122: patches of lush, dry, clover and meadow
         if (t.t === 'grass' && !tree) {   // dirt spills over from a tilled neighbour: nobody tills a clean straight edge
           const ev = (x * 5 + y * 3) % 4;
           for (const [side, nx, ny] of [[0, x, y - 1], [1, x + 1, y], [2, x, y + 1], [3, x - 1, y]]) { const n = w.tiles[ny * w.w + nx]; if (n && n.t === 'grass' && n.tilled) ctx.drawImage(soilEdge(side, ev, ['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(n))), sx, sy, T, T); }
@@ -847,8 +847,8 @@ export class Game {
           const load = t.load; drawables.push({ y: y + 0.5, draw: () => { let k = 0; for (const it of load) { const sp = s.species[it.species]; if (!sp) continue; for (let i = 0; i < it.qty && k < 4; i++, k++) ctx.drawImage(it.product ? driedSprite(sp, true) : produceSprite(sp, true), Math.round(sx + spots[k][0] * CONFIG.scale + gx), Math.round(sy + spots[k][1] * CONFIG.scale + gy), d * CONFIG.scale, dh * CONFIG.scale); } } });
         }
       }
-      { const dc = !tree && decorAt(w, x, y); if (dc) ctx.drawImage(decorSprite(dc.kind, dc.v, S.seasonAt(s, x, y)), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
-      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(treeSprite(t.v, S.seasonAt(s, x, y)), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
+      { const dc = !tree && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
+      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(seasonal(se => treeSprite(t.v, se), look), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
         if (S.isTower(t)) {   // Build 89: the picker and planter stacked on its post, the sprinkler's head on top
           const u = CONFIG.scale, top = sy + T - 28 * u, pk = S.stackedOf(t, 'picker'), pl = S.stackedOf(t, 'planter'), st = t.stack;
@@ -901,7 +901,7 @@ export class Game {
     const H = BUILDINGS.house;
     drawables.push({ y: H.y + H.h + 0.05, draw: () => ctx.drawImage(houseSprite(), H.x * T - cx, (H.y + H.h + 1) * T - cy - 120 * CONFIG.scale, 96 * CONFIG.scale, 120 * CONFIG.scale) });
     { const u = CONFIG.scale, season = S.seasonIndex(s);   // Build 122: the old oak at the yard's edge, and butterflies over the flowers by day in spring and summer
-      drawables.push({ y: OAK.base, draw: () => ctx.drawImage(bigOakSprite(S.seasonAt(s, OAK.x, OAK.base)), OAK.x * T - cx - 8 * u, OAK.base * T - cy - 60 * u, 48 * u, 60 * u) });
+      drawables.push({ y: OAK.base, draw: () => ctx.drawImage(seasonal(se => bigOakSprite(se), S.seasonLook(s)), OAK.x * T - cx - 8 * u, OAK.base * T - cy - 60 * u, 48 * u, 60 * u) });
       const hr = S.hourOf(s); if (season < 2 && hr >= 7 && hr < 19 && !S.weatherToday(s)?.rain) for (let i = 0; i < 3; i++) {
         const k = now / 1000 + i * 2.3, bx = (25.5 + i * 3.2 + Math.sin(k * 0.45) * 1.6) * T, by = (18.6 + (i % 2) * 2.1 + Math.sin(k * 0.8 + i) * 0.7) * T, col = ['#f6c453', '#ffffff', '#f2a7c3'][i];
         drawables.push({ y: 40, draw: () => ctx.drawImage(butterflySprite(Math.floor(now / 140 + i) % 2, col), Math.round(bx - cx), Math.round(by - cy), 5 * u, 4 * u) });

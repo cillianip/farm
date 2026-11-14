@@ -75,15 +75,18 @@ export const humidityOf = state => state.humidity ?? 45;
 export const seasonIndex = state => Math.floor((dayOf(state) - 1) / CONFIG.seasons.length) % CONFIG.seasons.names.length;
 export const seasonName = state => CONFIG.seasons.names[seasonIndex(state)];
 export const seasonDay = state => (dayOf(state) - 1) % CONFIG.seasons.length + 1;
-// Build 168: the land doesn't turn over in a night: across the first `turn` days of a season it changes patch by patch
-// (a soft wave of patches over the map, a little speckled), the old season's look giving way to the new. The farm's very
-// first season starts as it is.
-export function seasonAt(state, x, y) {
-  const cur = seasonIndex(state); if (dayOf(state) <= CONFIG.seasons.length) return cur;
-  const p = ((seasonDay(state) - 1) * MIN_PER_DAY + (state.minutes % MIN_PER_DAY)) / (CONFIG.seasons.turn * MIN_PER_DAY); if (p >= 1) return cur;
-  const h = 0.5 + 0.22 * Math.sin(x * 0.31 + y * 0.17) + 0.18 * Math.sin(y * 0.27 - x * 0.12 + 1.3) + 0.1 * (((x * 73 + y * 151) % 17) / 17 - 0.5);
-  return h < p ? cur : (cur + 3) % 4;
+// Build 169: the land's colours shade from one season to the next a step each night, while you sleep: the old season's
+// last two days are a quarter and a half of the way to the next, the new season's first day three quarters, and then it is
+// all the new one. { a, b, k }: show season a shaded k of the way to b. The look moves on when you wake (state.lookDay), so
+// you never watch it change. The farm's very first days are as they are.
+export function seasonLook(state) {
+  const L = CONFIG.seasons.length, N = CONFIG.seasons.names.length, day = state.lookDay ?? dayOf(state);
+  const cur = Math.floor((day - 1) / L) % N, d = (day - 1) % L + 1;
+  if (d >= L - 1) return { a: cur, b: (cur + 1) % N, k: d === L ? 0.5 : 0.25 };
+  if (d === 1 && day > L) return { a: (cur + N - 1) % N, b: cur, k: 0.75 };
+  return { a: cur, b: cur, k: 0 };
 }
+export const lookSeason = look => look.k >= 0.5 ? look.b : look.a;   // for things that can only be one season or the other
 // ---------- weather (Build 113) ----------
 export const WEATHER_EVENTS = ['rain', 'storm', 'heat', 'frost', 'hail'];
 const seasonOfDay = day => Math.floor((day - 1) / CONFIG.seasons.length) % CONFIG.seasons.names.length;
@@ -1647,7 +1650,7 @@ export function sleep(state, opts = {}) {
   if (!cp.running && !cp.ready && heap >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt); composting = true; }
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
-  report.day = dayOf(state);
+  report.day = dayOf(state); state.lookDay = report.day;   // Build 169: the season's colours move on while you sleep
   report.dried = dryerPass(state);   // the night's drying
   if (report.dried) report.lines.push(`The dryer finished ${report.dried} overnight.`);
   // how well you slept: fed and watered → full energy; starving or parched → down to wakeFloor of it
