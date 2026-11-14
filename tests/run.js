@@ -2116,5 +2116,26 @@ await test('Build 171: fuel pours a can a click and comes back with the generato
   // a crate on the gravel: counted after what is on the truck
   const its = [{ species: carrot.id, q: 0, qty: CONFIG.demand.full + 2 }]; const P = S.crateWorth(s, its); assert.equal(P.lines[0].full, CONFIG.demand.full); assert.equal(P.lines[0].cut, 2);
 });
+await test('Build 172: the gate keeps a seed stock: a crop goes to the chest side only while the chest (and the belt to it) holds fewer than N; taken out, it tops up; dried goods and the rest go to sell; tiers 0–2 still sell the first so many', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot'), potato = byName(s, 'Potato');
+  const y0 = Y + 4;
+  for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; tile(X + 5, y0 + 1).obj = { kind: 'dcrate', items: [] }; s.lineRev = 1;
+  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; }
+  for (let y = y0 - 1; y >= y0 - 2; y--) { tile(X + 2, y).belt = true; tile(X + 2, y).load = []; }
+  const chest = { kind: 'chest', level: 0, slots: new Array(16).fill(null) }; tile(X + 2, y0 - 3).obj = chest; s.beltRev = 1;
+  tile(X + 2, y0).obj = { kind: 'gate', tier: 3, sent: {} }; assert.ok(S.gateKeeps(tile(X + 2, y0).obj)); const N = S.gateKeepN(tile(X + 2, y0).obj);
+  const g = tile(X + 2, y0).obj, sides = S.gateSides(s, X + 2, y0, g); assert.equal(S.storedAlong(s, sides.B, carrot.id), 0, 'an empty store');
+  tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 10 }, { species: carrot.id, q: 0, qty: 2, product: 'dried' }, { species: potato.id, q: 0, qty: 1 }];
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 40; i++) tickMinutes(s, 1);
+  const inChest = sp => chest.slots.filter(i => i?.species === sp && i.kind === 'crop').reduce((n, i) => n + i.qty, 0);
+  assert.equal(inChest(carrot.id), N, 'kept ' + N); assert.equal(inChest(potato.id), 1, 'the one potato kept too');
+  assert.ok(!chest.slots.some(i => i?.kind === 'product'), 'dried goods are never kept');
+  assert.equal(S.dcrateCount(tile(X + 5, y0 + 1).obj), 10 - N + 2, 'the rest went to sell');
+  chest.slots = chest.slots.map(i => i?.species === carrot.id ? null : i);   // taken to the seed rack
+  tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 5 }]; for (let i = 0; i < B.stepMinutes * 30; i++) tickMinutes(s, 1);
+  assert.equal(inChest(carrot.id), N, 'topped up again');
+  for (let i = 0; i < 6; i++) S.cycleGate(s, X + 2, y0); assert.equal(g.tier, 3, 'six settings round');
+  assert.ok(/Keeps 3 of each crop/.test(S.describeSplit(s, X + 2, y0).sub));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

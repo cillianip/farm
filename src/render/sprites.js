@@ -690,7 +690,8 @@ export function gateSprite(tier = 0) {
     plate(P);
     P.rect(7, 5, 2, 8, '#2c2d36');                                   // the post
     P.rect(4, 7, 8, 2, SIGN); P.rect(4, 7, 1, 2, '#c9cbbd'); P.rect(11, 7, 1, 2, '#c9cbbd');   // the arm across
-    for (let i = 0; i < 3; i++) P.rect(5 + i * 2, 11, 1, 1, i <= tier ? '#f6c453' : PAL.metalDark);   // the tally
+    for (let i = 0; i < 3; i++) P.rect(5 + i * 2, 11, 1, 1, i <= tier % 3 ? (tier >= 3 ? '#7fd06a' : '#f6c453') : PAL.metalDark);   // the tally: gold to sell, green to keep (Build 172)
+    if (tier >= 3) { P.rect(11, 4, 1, 3, '#2f6a22'); P.rect(9, 4, 2, 1, '#5cb85c'); P.rect(10, 3, 1, 1, '#5cb85c'); P.rect(12, 4, 2, 1, '#5cb85c'); P.rect(12, 3, 1, 1, '#9be06a'); }   // a sprout: it keeps some back for seed
   });
 }
 export function beltSprite(mask = 0, dir = -1, frame = 0) {
