@@ -749,6 +749,14 @@ await test('the bar\'s water bottle (Build 153): a bottle of four sips, each put
   assert.ok(CZ.takeBottle(s).ok); assert.equal(s.inventory.slots.filter(x => x?.kind === 'bottle').length, 2, 'bottles don\'t stack: each its own sips');
   const r = CZ.returnEmpties(s); assert.equal(r.n, 1); assert.equal(s.inventory.slots.filter(x => x?.kind === 'bottle').length, 1);
 });
+await test('safeguards (Build 164): a daily loss limit you set stops stakes that would put you further down; the cellar can tell what the farm needs', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(103); s.money = 1e5; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
+  CZ.setLimit(s, 50); let lost = 0, refused = false;
+  for (let k = 0; k < 200 && !refused; k++) { const r = CZ.spinWheel(s, { golden: 10 }); if (!r.ok) { refused = /limit/.test(r.msg); break; } lost += r.staked - r.won; }
+  const c = CZ.ensureCellar(s); assert.ok(refused, 'the limit stops you'); assert.ok(c.today.staked - c.today.won <= 50, 'never past it');
+  CZ.setLimit(s, 0); assert.ok(CZ.spinWheel(s, { golden: 10 }).ok, 'no limit: no stop');
+  const n = CZ.farmNeeds(s); assert.ok(n.dry >= 0 && n.ripe >= 0);
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

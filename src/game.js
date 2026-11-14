@@ -549,6 +549,12 @@ export class Game {
       for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3');
       if (s.market?.events?.length) s.market.events = [];
       this.ui.haggleCard();
+      // Build 164: down in the cellar, a word now and then about the farm, if anything up there needs you
+      if (CZ.inCellar(s)) { if (this.nudgeAt == null) this.nudgeAt = s.minutes + 120;
+        else if (s.minutes >= this.nudgeAt) { this.nudgeAt = s.minutes + 120; const n = CZ.farmNeeds(s), bits = [];
+          if (n.dry) bits.push(`${n.dry} bed${n.dry === 1 ? ' is' : 's are'} drying out`); if (n.ripe) bits.push(`${n.ripe} crop${n.ripe === 1 ? ' is' : 's are'} ripe and waiting`);
+          if (bits.length) { this.ui.toast(`Up on the farm: ${bits.join(', ')}.`); this.sound.play('ui'); } } }
+      else this.nudgeAt = null;
     }
     this.moving = false;
     if (this.press) { this.press.t += dt; if (this.press.t >= CONFIG.player.pickUpSeconds) { const h = this.press.hit, r = h.kind === 'fchest' ? S.pickUpChest(s, h.x, h.y) : h.kind === 'dcrate' ? S.pickUpCrate(s, h.x, h.y) : S.pickUp(s, h.kind); if (r.msg) this.ui.toast(r.msg); this.press = null; } }

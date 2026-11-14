@@ -1175,6 +1175,12 @@ export class UI {
       }
       const row = (label, t) => { const net = t.won - t.staked; body.appendChild(el('div', 'pc-row', `<span>${label}</span><span>staked ${formatMoney(t.staked)} · won ${formatMoney(t.won)} · <b class="${net < 0 ? 'down' : 'up'}">${net < 0 ? '-' : '+'}${formatMoney(Math.abs(net))}</b></span>`)); };
       body.appendChild(el('div', 'pc-sec', 'Your tally')); row('Today', c.today); row('All told', c.lifetime);
+      // Build 164: a limit for the day, set by you: the tables won't take a stake that would put you further down than this
+      body.appendChild(el('div', 'pc-sec', 'Your limit for a day'));
+      body.appendChild(el('div', 'muted', c.limit ? `The tables stop you once you're $${c.limit} down in a day. You're ${formatMoney(Math.max(0, c.today.staked - c.today.won))} down today.` : 'No limit: the tables take whatever you stake. Set one if you like: once you are that far down in a day, they stop taking your money.'));
+      const lr = el('div', 'haggle-row'); lr.style.justifyContent = 'flex-start';
+      for (const v of CZ.LIMITS) { const b = el('button', 'small' + ((c.limit || 0) === v ? ' primary' : ''), v ? `$${v}` : 'None'); b.onclick = () => { CZ.setLimit(s, v); g.save(); this.refresh(); }; lr.appendChild(b); }
+      body.appendChild(lr);
       body.appendChild(el('div', 'pc-note', 'Every game here is fair to its odds, less the house\'s cut. In the long run the house wins; on the night, anyone can.'));
     }, 'cashier');
   }

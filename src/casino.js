@@ -81,7 +81,19 @@ function checkStakes(state, total, limits) {
   if (total < limits.min) return fail(`The least you can stake is $${limits.min}`);
   if (total > limits.max) return fail(`The table takes at most $${limits.max} a go`);
   if (state.money < total) return fail('Not enough money');
+  const c = ensureCellar(state), down = c.today.staked - c.today.won;   // Build 164: your own limit for the day
+  if (c.limit && down + total > c.limit) return fail(`That would put you past your limit: down ${formatLimit(Math.max(0, down))} of ${formatLimit(c.limit)} today. The bar can change it.`);
   return null;
+}
+const formatLimit = v => '$' + (Math.round(v * 100) / 100).toFixed(v % 1 ? 2 : 0);
+// Build 164: a daily loss limit (0 = none): the tables won't take a stake that could put you further down than this today
+export const LIMITS = [0, 50, 100, 250, 500, 1000, 2500];
+export function setLimit(state, v) { const c = ensureCellar(state); c.limit = LIMITS.includes(v) ? v : 0; return { ok: true, msg: '' }; }
+// Build 164: the farm, while you're below: what needs you up there (beds drying with crops in them, ripe crops waiting)
+export function farmNeeds(state) {
+  const w = state.world; let dry = 0, ripe = 0;
+  for (const t of w.tiles) { if (!t.crop || t.crop.dead) continue; if (t.crop.growth >= 100) ripe++; else if ((t.moisture || 0) < CONFIG.soil.growMin) dry++; }
+  return { dry, ripe };
 }
 
 // ---------- the harvest wheel ----------
