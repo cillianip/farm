@@ -685,6 +685,14 @@ export function filterSprite(swap = false) {
   });
 }
 // Build 167: the quota gate: a little turnstile with a tally of 1–3 lamps lit for 8, 16 or 24 of each
+// Build 173: what a filter set to regrowing crops shows: a green loop with an arrowhead, round again (8×8)
+export function regrowIcon() {
+  return sprite('regrow1', 8, 8, P => {
+    const g = '#5cb85c', d = '#2f6a22';
+    P.rect(2, 1, 4, 1, g); P.rect(1, 2, 1, 4, g); P.rect(6, 2, 1, 3, g); P.rect(2, 6, 4, 1, g);   // the loop, open at the bottom right
+    P.rect(5, 4, 3, 1, d); P.rect(6, 5, 1, 1, d);   // the arrowhead
+  });
+}
 export function gateSprite(tier = 0) {
   return sprite(`gate1:${tier}`, 16, 16, P => {
     plate(P);
