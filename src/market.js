@@ -99,6 +99,7 @@ export function depart(state, dest) {
   if (dest === 'market' && m.at) return fail('You are here');
   if (dest === 'farm' && !m.at) return fail('You are home');
   if (state.carrying) return fail('Put down what you carry first');
+  if (dest === 'market' && state.weather?.closed && state.weather.day === dayOf(state)) return fail({ gale: 'The road is closed today: a gale has brought trees down. Try tomorrow.', blizzard: 'The road is closed today: a blizzard has buried it. Try tomorrow.', ice: 'The road is closed today: it\'s sheet ice. Try tomorrow.' }[state.weather.closed] || 'The road is closed today.');   // Build 168: going home is always allowed
   // Build 143: no longer too late to go: the square shuts at six, but the Root Cellar under it never does
   if (dest === 'market') m.farmPos = { x: state.player.x, y: state.player.y, dir: state.player.dir };
   if (state.barrow) state.barrow.held = false;   // the barrow stays home

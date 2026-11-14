@@ -1,7 +1,7 @@
 // The rules of the game: time, growth, actions, the crate and the cart, sleep, breeding, compost. Pure JS, testable in Node.
 import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
-import { createWorld, tileAt, isOwnedFarmland, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot } from './world.js';
+import { createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot } from './world.js';
 import { makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
 import { starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours } from './economy.js';
@@ -75,6 +75,15 @@ export const humidityOf = state => state.humidity ?? 45;
 export const seasonIndex = state => Math.floor((dayOf(state) - 1) / CONFIG.seasons.length) % CONFIG.seasons.names.length;
 export const seasonName = state => CONFIG.seasons.names[seasonIndex(state)];
 export const seasonDay = state => (dayOf(state) - 1) % CONFIG.seasons.length + 1;
+// Build 168: the land doesn't turn over in a night: across the first `turn` days of a season it changes patch by patch
+// (a soft wave of patches over the map, a little speckled), the old season's look giving way to the new. The farm's very
+// first season starts as it is.
+export function seasonAt(state, x, y) {
+  const cur = seasonIndex(state); if (dayOf(state) <= CONFIG.seasons.length) return cur;
+  const p = ((seasonDay(state) - 1) * MIN_PER_DAY + (state.minutes % MIN_PER_DAY)) / (CONFIG.seasons.turn * MIN_PER_DAY); if (p >= 1) return cur;
+  const h = 0.5 + 0.22 * Math.sin(x * 0.31 + y * 0.17) + 0.18 * Math.sin(y * 0.27 - x * 0.12 + 1.3) + 0.1 * (((x * 73 + y * 151) % 17) / 17 - 0.5);
+  return h < p ? cur : (cur + 3) % 4;
+}
 // ---------- weather (Build 113) ----------
 export const WEATHER_EVENTS = ['rain', 'storm', 'heat', 'frost', 'hail'];
 const seasonOfDay = day => Math.floor((day - 1) / CONFIG.seasons.length) % CONFIG.seasons.names.length;
@@ -89,8 +98,18 @@ const WEATHER_WORD = { rain: 'rain', storm: 'a storm', heat: 'a heatwave', frost
 export function forecastWords(fc) {
   if (!fc) return [];
   const winter = seasonOfDay(fc.day) === 3;
-  return Object.entries(fc.odds).filter(([, p]) => p >= 0.1).sort((a, b) => b[1] - a[1]).map(([k, p]) => ({ k, p, word: k === 'rain' && winter ? 'snow' : WEATHER_WORD[k] }));
+  const out = Object.entries(fc.odds).filter(([, p]) => p >= 0.1).sort((a, b) => b[1] - a[1]).map(([k, p]) => ({ k, p, word: k === 'rain' && winter ? 'snow' : WEATHER_WORD[k] }));
+  const c = Math.round(closedOdds(fc) * 20) / 20; if (c >= 0.05) out.push({ k: 'closed', p: c, word: 'the road closing' });   // Build 168
+  return out;
 }
+// Build 168: the chance the road to the market closes that day (a gale, a blizzard, sheet ice)
+export function closedOdds(fc) {
+  if (!fc) return 0; const o = fc.odds, C = CONFIG.weatherEvents.closed, winter = seasonOfDay(fc.day) === 3;
+  const snow = winter ? (1 - (o.storm || 0)) * (o.rain || 0) : 0;
+  return 1 - (1 - (o.storm || 0) * C.storm) * (1 - snow * C.snow) * (1 - (o.frost || 0) * C.frost);
+}
+export const CLOSED_WORDS = { gale: 'A gale: trees are down across the road, and nobody gets to the market today.', blizzard: 'A blizzard: the road to the market is buried in snow today.', ice: 'A hard frost: the road to the market is sheet ice today.' };
+export const roadClosed = state => { const wx = weatherToday(state); return wx?.closed || null; };
 export const forecastLine = fc => { const w = forecastWords(fc); return w.length ? `Tomorrow: ${w.map(e => `${Math.round(e.p * 100)}% ${e.word}`).join(', ')}.` : 'Tomorrow looks fair.'; };
 export const weatherToday = state => state.weather && state.weather.day === dayOf(state) ? state.weather : null;
 // The night's weather on the crops. Covered beds and dead crops are spared. Returns what happened, for the morning.
@@ -572,6 +591,8 @@ export function collectCrate(state, night = false) {
   return sale;
 }
 
+// Build 168: the yard round the house is yours: machines may stand on its grass (beds stay on the plots)
+const inYard = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && !t.track && x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1; };
 export function inReach(state, x, y) { return dist(state.player.x, state.player.y, x + 0.5, y + 0.5) <= CONFIG.player.reach; }
 function spend(state, e) { if (state.energy < e) return false; state.energy = Math.max(0, state.energy - e); return true; }
 const fail = msg => ({ ok: false, msg });
@@ -664,7 +685,7 @@ export function useItem(state, slotIndex, x, y) {
   }
   if (item.kind === 'sprinkler') {
     const under = (t?.obj?.kind === 'picker' || t?.obj?.kind === 'planter') && !t.stack ? t.obj : null;   // a lone picker or planter goes onto its post
-    if (!isOwnedFarmland(state.world, x, y) || t.track || t.crop || (t.obj && !under)) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : 'Set it on your own land');
+    if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y)) || t.track || t.crop || (t.obj && !under)) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : 'Set it on your own land');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.tilled = false; t.fert = null; t.obj = { kind: 'sprinkler', level: item.level || 0 }; state.pipeRev = (state.pipeRev || 0) + 1;
@@ -679,7 +700,7 @@ export function useItem(state, slotIndex, x, y) {
     return { ok: true, msg: !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here. Stand it nearer the well' : '', float: 'Set' };
   }
   if (item.kind === 'generator') {
-    if (!isOwnedFarmland(state.world, x, y) || t.track || t.crop || t.obj) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : 'Set it on your own land');
+    if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || (isCleared(state.world, x, y) && t.t === 'grass' && !isTruckTile(x, y, state.truck?.level))) || t.track || t.crop || t.obj) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : 'Set it on your own land');   // Build 168: the yard and the bay are yours too
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.tilled = false; t.fert = null; t.obj = { kind: 'generator', level: item.level || 0 }; state.lineRev = (state.lineRev || 0) + 1;
@@ -1570,7 +1591,7 @@ export function forkLoad(state) {
 // Picker III on the path through it, a belt to a splitter, one way to a dryer and on across the track to a hopper by the
 // truck's crates, the other way to a hopper by the porch crate. Opened with ?demo in the address; never saved.
 export function makeModelFarm() {
-  const state = createState(42); const w = state.world, tile = (x, y) => w.tiles[y * w.w + x];
+  const state = createState(42); const w = state.world, tile = (x, y) => w.tiles[y * w.w + x]; state.guide.hidden = true;   // Build 168: no beginner's notebook on the model farm
   for (const key of ['0,0', '1,0', '0,1', '1,1', '2,0', '2,1', '3,0', '3,1']) if (!w.chunks.includes(key)) w.chunks.push(key);   // the clearing runs east to the forest road
   takeTools(state); fillCan(state); state.money = 1200; state.crate.extensions = 3; state.crate.capacity = CONFIG.crate.capacity + 3 * 12;
   state.truck = { level: 0, bed: [] }; parkTruck(state); state.hasBench = true; state.hasCompost = true;
@@ -1643,6 +1664,9 @@ export function sleep(state, opts = {}) {
     const wDay = dayOf(state), fc = state.forecast?.day === wDay ? state.forecast : forecastFor(wDay, r), o = fc.odds;
     const wx = { day: wDay, storm: r.chance(o.storm), frost: r.chance(o.frost), hail: r.chance(o.hail), heat: r.chance(o.heat) };
     wx.rain = wx.storm || r.chance(o.rain); wx.snow = wx.rain && !wx.storm && seasonIndex(state) === 3;
+    { const cr = makeRng(((state.seed >>> 0) ^ Math.imul(wDay, 2654435761)) >>> 0), C = CONFIG.weatherEvents.closed;   // Build 168: its own dice, so the rest of the night rolls as before
+      wx.closed = wx.storm && cr.chance(C.storm) ? 'gale' : wx.snow && cr.chance(C.snow) ? 'blizzard' : wx.frost && cr.chance(C.frost) ? 'ice' : null;
+      if (wx.closed) report.lines.push(CLOSED_WORDS[wx.closed] + (state.market?.at ? ' You can still go home.' : '')); }
     state.weather = wx; report.weather = wx; report.rain = wx.rain;
     report.harm = weatherDamage(state, wx, r);
     state.forecast = forecastFor(wDay + 1, r); report.forecast = state.forecast;

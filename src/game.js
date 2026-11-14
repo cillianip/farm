@@ -322,7 +322,7 @@ export class Game {
     if (!it) for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'planter' && !(t.obj.held?.length) && !(t.obj.out?.length)) out.push({ kind: 'mswitch', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: (t.obj.off ? 'Switch on' : 'Switch off') + (t.obj.kind === 'dryer' ? '  (E: open)' : '') });
     for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'dryer' && t.obj.kind !== 'planter' && t.obj.held?.length) { const n = S.heldCount(t.obj.held); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); }
     { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.belt && t.load?.length && !t.obj) { const n = S.heldCount(t.load); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); } } }
-    { const Rs = S.roadSignPos(s),   /* Build 141: first in the list (the truck no longer takes its click), its target up on the taller post when a truck is parked */ late = S.hourOf(s) >= CONFIG.market.close - 1; out.unshift({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24 - (s.truck ? 16 : 0), 36, 24 + (s.truck ? 16 : 0)], label: s.carrying ? 'Put down what you carry first' : late ? 'To the market  (the square is shut; the Root Cellar never is)' : 'Go to the market  (an hour\'s walk)' }); }
+    { const Rs = S.roadSignPos(s),   /* Build 141: first in the list (the truck no longer takes its click), its target up on the taller post when a truck is parked */ late = S.hourOf(s) >= CONFIG.market.close - 1; out.unshift({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24 - (s.truck ? 16 : 0), 36, 24 + (s.truck ? 16 : 0)], label: s.carrying ? 'Put down what you carry first' : S.roadClosed(s) ? 'The road is closed today' : late ? 'To the market  (the square is shut; the Root Cellar never is)' : 'Go to the market  (an hour\'s walk)' }); }
     if ((!it || it.kind === 'tool') && s.truck) { const w = s.world, forks = s.forklift?.mounted && s.forklift.crates.length; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { if (!(forks ? isCleared(w, x, y) && Math.abs(x + 0.5 - s.player.x) < 3 && Math.abs(y + 0.5 - s.player.y) < 3 : S.inBayOf(s, x, y))) continue; const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && !t.track && !t.tilled && !t.obj && !isTruckTile(x, y)) out.push({ kind: 'bayspot', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: forks ? 'Set a crate down' : 'Set a free crate here' }); } }
     if (s.truck) { const Bd = B.board; out.push({ kind: 'board', near: { ...Bd, w: 1, h: 1 }, rect: [Bd.x * 16 - 10, (Bd.y + 1) * 16 - 24, 36, 14], label: `Loading bay · ${S.bayBoard(s).count} tonight  (E: open)` }); }
     const Sg = B.sign; if (s.truck && parcels) out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` }); else out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: s.orders.length ? `Catalogue  (${s.orders.length} ordered)` : this.flag ? 'Catalogue  (new: you can afford something)' : 'Catalogue' });
@@ -438,7 +438,7 @@ export class Game {
     if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y, '#ffffff');
   }
   // what the hover card shows as the tile's title
-  tileInfo(x, y) {
+  tileInfo(x, y, plain = false) {
     if (CZ.inCellar(this.state)) return this.cellarInfo(x, y);   // Build 143: the cellar's own things, not the square's
     if (this.state.market?.at) return this.marketInfo(x, y);
     const w = this.state.world, t = tileAt(w, x, y);
@@ -458,7 +458,8 @@ export class Game {
     if (t.t === 'roadsign') return { title: 'To the market', sub: 'Click the sign to set off: an hour down the track. Open 8 to 6; shoppers buy at your stall, merchants sell seeds and hardware.' };
     if (t.t === 'seedrack') return { title: 'Seed rack', sub: S.activeTray(this.state) ? `${this.state.seedRack.trays.length} ${this.state.seedRack.trays.length === 1 ? 'tray' : 'trays'}` : 'Lay a crop on a tray. It dries into seeds.' };
     if (t.t === 'crate') return { title: 'Delivery crate', sub: 'Drop crops in. The cart collects them at night and pays in the morning.' };
-    if (t.obj?.kind === 'sprinkler') return { title: S.sprinklerTier(t.obj).name + (S.isTower(t) ? ' with ' + t.stack.map(o => S.machineTier(o).name).join(' and ') : ''), sub: (S.isTower(t) ? this.towerWords(t) + ' ' : '') + (S.sprinklerFed(this.state, x, y) ? `Running: ${S.headAt(this.state, x, y)} tiles of flow reach it and it drinks ${S.sprinklerTier(t.obj).draw}. Wets the beds around it a little at a time while you are awake. The hoe picks it up.` : S.pipeLinked(this.state, x, y) ? `No pressure: ${S.headAt(this.state, x, y)} of the flow reaches here, it drinks ${S.sprinklerTier(t.obj).draw}. A pump nearer the well adds more.` : 'Dry. It needs pipe under it with a line back to the well.') };
+    if (t.obj?.kind === 'sprinkler' && S.isTower(t) && !plain) { const sp = this.tileInfo(x, y, true); return { title: S.sprinklerTier(t.obj).name + ' with ' + t.stack.map(o => S.machineTier(o).name).join(' and '), sub: 'The hoe takes the top one off first.', parts: [{ head: S.sprinklerTier(t.obj).name, text: sp.sub.replace(' The hoe picks it up.', '') }, ...this.towerParts(t)] }; }   // Build 168: a section a machine
+    if (t.obj?.kind === 'sprinkler') return { title: S.sprinklerTier(t.obj).name, sub: (S.sprinklerFed(this.state, x, y) ? `Running: ${S.headAt(this.state, x, y)} tiles of flow reach it and it drinks ${S.sprinklerTier(t.obj).draw}. Wets the beds around it a little at a time while you are awake. The hoe picks it up.` : S.pipeLinked(this.state, x, y) ? `No pressure: ${S.headAt(this.state, x, y)} of the flow reaches here, it drinks ${S.sprinklerTier(t.obj).draw}. A pump nearer the well adds more.` : 'Dry. It needs pipe under it with a line back to the well.') };
     if (t.obj?.kind === 'pump') { const tier = S.pumpTier(t.obj), P = S.pressure(this.state), f = S.fuelOf(t.obj); return { title: tier.name, sub: !S.pipeLinked(this.state, x, y) ? 'Dry: this pipe has no line back to the well.' : !S.pipeFed(this.state, x, y) ? 'Dry: the flow runs out before here. Stand it nearer the well.' : tier.fuelPerDay && !f ? 'Out of fuel: pour a can in.' : !S.pumpRunning(this.state, t) ? 'Still.' : `Running: ${S.headAt(this.state, x, y)} tiles of flow arrive, it adds ${S.pumpHead(this.state, t.obj)} from here.${S.pumpCalm(this.state, t.obj) ? ` A calm day: it turns slowly, ${tier.calmHead} of its ${tier.head}.` : ''}${tier.fuelPerDay ? ` Fuel for ${f} ${f === 1 ? 'night' : 'nights'}.` : ''}` }; }
     if (t.obj?.kind === 'generator') { const G = S.generatorTier(t.obj), net = S.lineNet(this.state), c = [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => net.comp.get((y + dy) * w.w + x + dx)).find(v => v != null); const f = S.fuelOf(t.obj), fuel = `Fuel for ${f} ${f === 1 ? 'night' : 'nights'}.`; return { title: G.name, sub: t.obj.off ? `Switched off: no power, no fuel burned. ${fuel} Click to switch it on.` : !f ? 'Out of fuel: pour a can in with fuel in hand.' : S.generatorLive(this.state, x, y) ? `Running: makes ${G.power} power, the line draws ${c != null ? net.used[c] : 0} of ${c != null ? net.cap[c] : G.power}. ${fuel} Click to switch it off.` : `Idle: no line beside it, and still burning a can a night. ${fuel} Click to switch it off.` }; }
     if (t.obj?.kind === 'dcrate') { const n = S.dcrateCount(t.obj); return { title: 'Crate', sub: `${n} / ${CONFIG.truck.crateHolds} inside. A hopper beside it tips in as the belt runs; belt can end at it; crops in hand drop in. Hold on it to lift it, and click the truck to load it. The hoe lifts an empty one away, or carry it to the truck to hand it back.` }; }
@@ -721,6 +722,12 @@ export class Game {
     if (j.taken && f >= CUT) { const sp = s.species[j.taken.species]; if (sp) ctx.drawImage(produceSprite(sp, true), hx - 4 * u, hy + u, 8 * u, 8 * u); }
   }
   // A tower's hover line: what its picker holds and what its planter has left, and how to reach each
+  towerParts(t) {
+    const pk = S.stackedOf(t, 'picker'), pl = S.stackedOf(t, 'planter'), out = [];
+    if (pk) out.push({ head: S.machineTier(pk).name, text: `${S.heldCount(pk.held)} / ${S.machineTier(pk).holds} in its bin${pk.off ? ', off' : ''}. Empty hands take them.` });
+    if (pl) out.push({ head: S.machineTier(pl).name, text: `${(pl.seeds || []).reduce((a, p) => a + p.qty, 0)} seeds, ${(pl.bags || []).reduce((a, p) => a + p.qty, 0)} fertiliser${pl.off ? ', off' : ''}. Click with seeds or fertiliser to load it, E to open.` });
+    return out;
+  }
   towerWords(t) {
     const pk = S.stackedOf(t, 'picker'), pl = S.stackedOf(t, 'planter'), w = [];
     if (pk) w.push(`${S.machineTier(pk).name}: ${S.heldCount(pk.held)} / ${S.machineTier(pk).holds} in its bin${pk.off ? ', off' : ''}; empty hands take them.`);
@@ -762,7 +769,8 @@ export class Game {
     for (const l of labels) { ctx.lineWidth = 4; ctx.strokeStyle = '#1a1410'; ctx.strokeText(l.text, l.x, l.y); ctx.fillStyle = l.color; ctx.fillText(l.text, l.x, l.y); }
     // the legend, top centre
     const lines = [['Network view', GREY, 'N hides it'], ['Pipe', BLUE, 'blue wet (flow left), grey dry'], ['Line', GOLD, 'gold powered, dark dead'], ['Belt', GREEN, 'green running, grey still']];
-    const lw = 330, lh = 14 * lines.length + 10, lx = Math.round(this.vw / 2 - lw / 2), ly = 8;
+    // Build 168: the legend as wide as its words
+    ctx.font = '8px "Press Start 2P", monospace'; const lw = Math.max(330, 8 + 120 + Math.max(...lines.map(l => ctx.measureText(l[2]).width)) + 12), lh = 14 * lines.length + 10, lx = Math.round(this.vw / 2 - lw / 2), ly = 8;
     ctx.fillStyle = 'rgba(20,16,12,0.85)'; ctx.fillRect(lx, ly, lw, lh); ctx.strokeStyle = 'rgba(255,241,184,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(lx + 1, ly + 1, lw - 2, lh - 2);
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '8px "Press Start 2P", monospace';
     lines.forEach(([k, c, v], i) => { ctx.fillStyle = c; ctx.fillText(k, lx + 8, ly + 7 + i * 14); ctx.fillStyle = GREY; ctx.fillText(v, lx + 8 + 120, ly + 7 + i * 14); });
@@ -777,7 +785,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
-    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3 }); return; }   // Build 126: on the road
+    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.seasonIndex(this.state), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
@@ -807,7 +815,7 @@ export class Game {
       else if (s.truck && (S.inBayOf(s, x, y) || t.t === 'truck') && (t.t === 'grass' || t.t === 'truck') && !t.tilled) ctx.drawImage(bayTile((S.inBayOf(s, x, y - 1) ? 0 : 1) | (S.inBayOf(s, x + 1, y) && !tileAt(w, x + 1, y)?.track ? 0 : 2) | (S.inBayOf(s, x, y + 1) ? 0 : 4) | (S.inBayOf(s, x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T);
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);
       else {
-        ctx.drawImage(grassTile(v, season, grassPatch(x, y)), sx, sy, T, T);   // Build 122: patches of lush, dry, clover and meadow
+        ctx.drawImage(grassTile(v, S.seasonAt(s, x, y), grassPatch(x, y)), sx, sy, T, T);   // Build 122: patches of lush, dry, clover and meadow
         if (t.t === 'grass' && !tree) {   // dirt spills over from a tilled neighbour: nobody tills a clean straight edge
           const ev = (x * 5 + y * 3) % 4;
           for (const [side, nx, ny] of [[0, x, y - 1], [1, x + 1, y], [2, x, y + 1], [3, x - 1, y]]) { const n = w.tiles[ny * w.w + nx]; if (n && n.t === 'grass' && n.tilled) ctx.drawImage(soilEdge(side, ev, ['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(n))), sx, sy, T, T); }
@@ -839,8 +847,8 @@ export class Game {
           const load = t.load; drawables.push({ y: y + 0.5, draw: () => { let k = 0; for (const it of load) { const sp = s.species[it.species]; if (!sp) continue; for (let i = 0; i < it.qty && k < 4; i++, k++) ctx.drawImage(it.product ? driedSprite(sp, true) : produceSprite(sp, true), Math.round(sx + spots[k][0] * CONFIG.scale + gx), Math.round(sy + spots[k][1] * CONFIG.scale + gy), d * CONFIG.scale, dh * CONFIG.scale); } } });
         }
       }
-      { const dc = !tree && decorAt(w, x, y); if (dc) ctx.drawImage(decorSprite(dc.kind, dc.v, season), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
-      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(treeSprite(t.v, season), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
+      { const dc = !tree && decorAt(w, x, y); if (dc) ctx.drawImage(decorSprite(dc.kind, dc.v, S.seasonAt(s, x, y)), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
+      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(treeSprite(t.v, S.seasonAt(s, x, y)), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
         if (S.isTower(t)) {   // Build 89: the picker and planter stacked on its post, the sprinkler's head on top
           const u = CONFIG.scale, top = sy + T - 28 * u, pk = S.stackedOf(t, 'picker'), pl = S.stackedOf(t, 'planter'), st = t.stack;
@@ -893,7 +901,7 @@ export class Game {
     const H = BUILDINGS.house;
     drawables.push({ y: H.y + H.h + 0.05, draw: () => ctx.drawImage(houseSprite(), H.x * T - cx, (H.y + H.h + 1) * T - cy - 120 * CONFIG.scale, 96 * CONFIG.scale, 120 * CONFIG.scale) });
     { const u = CONFIG.scale, season = S.seasonIndex(s);   // Build 122: the old oak at the yard's edge, and butterflies over the flowers by day in spring and summer
-      drawables.push({ y: OAK.base, draw: () => ctx.drawImage(bigOakSprite(season), OAK.x * T - cx - 8 * u, OAK.base * T - cy - 60 * u, 48 * u, 60 * u) });
+      drawables.push({ y: OAK.base, draw: () => ctx.drawImage(bigOakSprite(S.seasonAt(s, OAK.x, OAK.base)), OAK.x * T - cx - 8 * u, OAK.base * T - cy - 60 * u, 48 * u, 60 * u) });
       const hr = S.hourOf(s); if (season < 2 && hr >= 7 && hr < 19 && !S.weatherToday(s)?.rain) for (let i = 0; i < 3; i++) {
         const k = now / 1000 + i * 2.3, bx = (25.5 + i * 3.2 + Math.sin(k * 0.45) * 1.6) * T, by = (18.6 + (i % 2) * 2.1 + Math.sin(k * 0.8 + i) * 0.7) * T, col = ['#f6c453', '#ffffff', '#f2a7c3'][i];
         drawables.push({ y: 40, draw: () => ctx.drawImage(butterflySprite(Math.floor(now / 140 + i) % 2, col), Math.round(bx - cx), Math.round(by - cy), 5 * u, 4 * u) });

@@ -1515,6 +1515,25 @@ await test('splitter and filter: each crop in turn down two ways; dried goods on
   assert.equal(S.heldCount(freshTile.load), 1, 'swapped: the dried one took the other way');
   assert.equal(S.useItem(s, 0, X + 2, y0).float, 'Picked up', 'the hoe lifts the filter'); assert.ok(tile(X + 2, y0).belt && !tile(X + 2, y0).obj); assert.ok(s.inventory.slots.some(i => i?.kind === 'filter'));
 });
+await test('Build 168: the worst days close the road to the market (going home never is); the land turns over a new season patch by patch; machines stand in the yard; the truck row offers only the next truck', async () => {
+  const M = await import('../src/market.js'); const s = arm(S.createState(5)); s.minutes = 9 * 60;
+  s.weather = { day: S.dayOf(s), closed: 'blizzard', snow: true, rain: true }; const r = M.depart(s, 'market'); assert.ok(!r.ok && /blizzard/.test(r.msg), r.msg);
+  s.weather.closed = null; assert.ok(M.depart(s, 'market').ok, 'an ordinary day: off you go');
+  const fc = { day: 22, odds: { rain: 0.6, storm: 0, frost: 0.5, hail: 0, heat: 0 } }; assert.ok(S.closedOdds(fc) > 0.2, 'a snowy, frosty winter day: a real chance');
+  assert.ok(S.forecastWords(fc).some(w => w.k === 'closed'), 'the forecast says so');
+  let shut = 0; const t = S.createState(6); for (let d = 0; d < 80; d++) { S.sleep(t); if (S.weatherToday(t)?.closed) shut++; } assert.ok(shut > 0 && shut < 30, `some days, not most: ${shut} of 80`);
+  // seasons turn over gradually
+  const g = S.createState(7); g.minutes = 7 * 1440 + 6 * 60;   // day 8, early: summer's first morning
+  const looks = new Set(); for (let y = 0; y < 48; y += 3) for (let x = 0; x < 64; x += 3) looks.add(S.seasonAt(g, x, y)); assert.deepEqual([...looks].sort(), [0, 1], 'spring and summer side by side');
+  g.minutes = 9 * 1440 + 6 * 60; for (let y = 0; y < 48; y += 3) for (let x = 0; x < 64; x += 3) assert.equal(S.seasonAt(g, x, y), 1, 'two days in: all summer');
+  g.minutes = 2 * 60; assert.equal(S.seasonAt(g, 5, 5), 0, 'the very first season starts as it is');
+  // a generator in the yard
+  const yd = arm(S.createState(8)); const { YARD } = await import('../src/world.js'); let spot = null;
+  for (let y = YARD.y0; y <= YARD.y1 && !spot; y++) for (let x = YARD.x0; x <= YARD.x1 && !spot; x++) { const tt = yd.world.tiles[y * yd.world.w + x]; if (tt.t === 'grass' && !tt.obj && !tt.track && !tt.crop) spot = { x, y }; }
+  addItem(yd.inventory, { kind: 'generator', level: 0, qty: 1 }); yd.player.x = spot.x + 0.5; yd.player.y = spot.y + 1.2; const gi = yd.inventory.slots.findIndex(i => i?.kind === 'generator');
+  const pr = S.useItem(yd, gi, spot.x, spot.y); assert.ok(pr.ok, pr.msg);
+  const C = await import('../src/catalog.js'); const tr = C.catalog(yd).filter(i => i.family === 'Delivery truck'); assert.ok(tr.every(i => i.upgrade), 'the truck tiers are upgrades');
+});
 await test('quota gate (Build 167): the first 8 of each crop each pickup go toward the crate, the rest the other way; the count resets when the cart collects; full chests spill into the chests touching them; a hopper fills the chests beside it', async () => {
   const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot'), potato = byName(s, 'Potato'), Q = CONFIG.demand.full;
   const y0 = Y + 4;

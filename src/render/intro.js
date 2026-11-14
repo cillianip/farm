@@ -31,6 +31,14 @@ function suitcase(R, x, y) {
   for (const [cx, cy] of [[0, 0], [10, 0], [0, 7], [10, 7]]) R(x + cx, y + cy, 1, 1, '#d9a84e');
 }
 // force: draw one shot by itself, e.g. { key: 'walk', d, lt, home } for the walk between the farm and the market (Build 126)
+// Build 168: the sky by the hour for the walk (the intro keeps the day): bands top to horizon, the sun or moon, clouds,
+// the same bands grey for rain, and a tint over the land
+const SKIES = {
+  day: { bands: ['#8fc9ee', '#9fd1ef', '#b4daf0', '#c8e2ee', '#dbe9e6', '#eaeedb'], grey: ['#8d97a6', '#98a2b0', '#a5aeba', '#b1b9c3', '#bec4cb', '#c9ced2'], orb: '#fff6cf', orbX: 0.2, orbY: 16, orbR: 9, cloud: '#ffffff', greyCloud: '#d7dbe0' },
+  dawn: { bands: ['#41507e', '#6a6d9c', '#a07ea6', '#d896a0', '#f2b48e', '#f8d79a'], grey: ['#5b6176', '#6b7086', '#7d8194', '#9294a2', '#a7a7b1', '#bbbac0'], orb: '#ffe0a0', orbX: 0.82, orbY: 30, orbR: 8, cloud: '#f7c9b4', greyCloud: '#a9a9b6', tint: 'rgba(255,170,120,0.14)' },
+  dusk: { bands: ['#2b2a55', '#423e70', '#64588a', '#93699a', '#c47c86', '#eeaa62'], grey: ['#3e3f55', '#4b4c63', '#5c5c72', '#706e82', '#868293', '#9d97a3'], orb: '#ffcf7a', orbX: 0.16, orbY: 30, orbR: 8, cloud: '#e2a28e', greyCloud: '#8a8696', tint: 'rgba(170,90,120,0.22)' },
+  night: { bands: ['#0b1028', '#0f1632', '#141d3d', '#1a2447', '#202c50', '#27355a'], grey: ['#14182a', '#191e31', '#1e2438', '#242a3f', '#2a3046', '#30374d'], orb: '#e8ecf5', orbX: 0.78, orbY: 14, orbR: 6, moon: true, stars: true, cloud: '#2c3658', greyCloud: '#252b3e', tint: 'rgba(8,12,40,0.55)' },
+};
 export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
   const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = force || shotAt(t), lt = S.lt;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
@@ -40,14 +48,15 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
   const shake = S.key === 'bus' && lt > 4 && lt < 4.45 ? Math.round(Math.sin(lt * 90) * 2) : 0;
   ctx.save(); ctx.translate(shake * u, 0);
   // the country going by: sky, hills, a tree line, hedges and fields; scroll is how far the land has moved
-  const land = (scroll, top, h) => {
+  const land = (scroll, top, h, sky = SKIES.day) => {
     const hz = top + Math.round(h * 0.58);
-    for (let i = 0; i < 6; i++) R(0, top + Math.floor(i * hz / 6 - top * i / 6), W, Math.ceil((hz - top) / 6) + 1, ['#8fc9ee', '#9fd1ef', '#b4daf0', '#c8e2ee', '#dbe9e6', '#eaeedb'][i]);
-    disc(W * 0.2, top + 16, 9, '#fff6cf');
-    for (let i = 0; i < 4; i++) { const cx = ((i * 83 - scroll * 0.05) % (W + 60) + W + 60) % (W + 60) - 30, cy = top + 12 + (i * 17) % 22; for (const [dx, r] of [[0, 6], [8, 7], [16, 5]]) disc(cx + dx, cy, r, '#ffffff'); }
+    for (let i = 0; i < 6; i++) R(0, top + Math.floor(i * hz / 6 - top * i / 6), W, Math.ceil((hz - top) / 6) + 1, sky.bands[i]);
+    if (sky.stars) for (let i = 0; i < 46; i++) { const sx = (i * 89 + 13) % W, sy = top + 2 + (i * 37) % Math.max(8, hz - top - 16); if ((i * 7 + Math.floor(lt * 2)) % 11) R(sx, sy, 1, 1, i % 5 ? '#e8ecf5' : '#fff3c4'); }   // Build 168: stars that twinkle
+    disc(sky.orbX * W, top + sky.orbY, sky.orbR, sky.orb); if (sky.moon) disc(sky.orbX * W + 3, top + sky.orbY - 2, sky.orbR - 1, sky.bands[1]);   // the sun, or a crescent moon
+    for (let i = 0; i < 4; i++) { const cx = ((i * 83 - scroll * 0.05) % (W + 60) + W + 60) % (W + 60) - 30, cy = top + 12 + (i * 17) % 22; for (const [dx, r] of [[0, 6], [8, 7], [16, 5]]) disc(cx + dx, cy, r, sky.cloud); }
     for (let x = 0; x < W; x++) { const y1 = hz - 14 + Math.sin((x + scroll * 0.12) * 0.03) * 6; R(x, y1, 1, hz - y1 + 1, '#a6c9a2'); }
     for (let x = 0; x < W; x++) { const y2 = hz - 6 + Math.sin((x + scroll * 0.25) * 0.05 + 1) * 4; R(x, y2, 1, hz - y2 + 1, '#86b57c'); }
-    for (let x = -24, i = 0; x < W + 24; x += 13, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(treeSprite(i % 3, 0), sx, hz - 26); }
+    for (let x = -24, i = 0; x < W + 24; x += 13, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(treeSprite(i % 3, S.season || 0), sx, hz - 26); }
     // Build 125: a meadow with texture (flecks, tufts, flowers), fields beyond in rows that narrow into the distance, a hedge
     const gtex = meadow(W + 64, top + h - hz), off = Math.round(((scroll * 0.8) % 64 + 64) % 64);
     ctx.drawImage(gtex, -off * u, (hz + 2) * u, gtex.width * u, gtex.height * u);
@@ -73,15 +82,23 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
   const PH = 22;
   if (S.key === 'walk') {   // the walk between the farm and the market: the farmer on the road, the land going by
     const ry = Math.round(H * 0.72), scroll = (S.home ? -1 : 1) * lt * 34;
-    land(scroll, 0, ry); road(ry, scroll * 1.4);
+    // Build 168: the sky of the hour: dawn, day, dusk or night; grey over the land when it rains, white in a blizzard
+    const hr = S.hour ?? 12, tod = hr < 5 || hr >= 21 ? 'night' : hr < 7 ? 'dawn' : hr >= 18 ? 'dusk' : 'day';
+    const sky = S.rain || S.snow ? { ...SKIES[tod], bands: SKIES[tod].grey, orb: SKIES[tod].moon ? SKIES[tod].orb : SKIES[tod].bands[2], cloud: SKIES[tod].greyCloud } : SKIES[tod];
+    land(scroll, 0, ry, sky); road(ry, scroll * 1.4);
+    if (tod !== 'day') { ctx.fillStyle = SKIES[tod].tint; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); }   // the land in the evening light, or the dark
     const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
+    if (tod === 'night') { const g = ctx.createRadialGradient((fx + 8) * u, (ry - 8) * u, 2 * u, (fx + 8) * u, (ry - 8) * u, 34 * u); g.addColorStop(0, 'rgba(255,214,140,0.42)'); g.addColorStop(1, 'rgba(255,214,140,0)'); ctx.fillStyle = g; ctx.fillRect((fx - 30) * u, (ry - 46) * u, 76 * u, 70 * u); }   // a lantern's glow round you
     img(playerSprite(S.home ? 'left' : 'right', frame, 'idle'), fx, ry - PH + 2);
+    if (tod === 'night') { R(fx + 13, ry - 13, 3, 4, '#3b2314'); R(fx + 14, ry - 12, 1, 2, '#ffe08a'); }   // the lantern itself
+    if (S.heat && tod === 'day') { ctx.fillStyle = 'rgba(255,196,92,0.14)'; ctx.fillRect(0, 0, W * u, H * u); }   // a heatwave's glare
+    if (S.frost && !S.snow) { ctx.fillStyle = 'rgba(205,228,255,0.18)'; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); for (let i = 0; i < 60; i++) R((i * 53) % W, Math.round(ry * 0.58) + 3 + (i * 29) % (H - Math.round(ry * 0.58) - 3), 1, 1, '#eef6ff'); }   // rime on the fields
     const txt = S.home ? 'AN HOUR\'S WALK HOME...' : 'AN HOUR\'S WALK TO THE MARKET...', tw = textWidth(txt, 1) * 2;
     // Build 142: the day's weather on the road too: grey and streaked with rain (darker in a storm), or snow coming down
     if (S.rain || S.snow || S.winter) {
-      ctx.fillStyle = S.storm ? 'rgba(40,46,66,0.5)' : S.rain ? 'rgba(80,92,112,0.38)' : 'rgba(225,232,242,0.3)'; ctx.fillRect(0, 0, W * u, H * u);
+      ctx.fillStyle = (S.hour ?? 12) < 5 || (S.hour ?? 12) >= 21 ? 'rgba(10,14,30,0.3)' : S.storm ? 'rgba(40,46,66,0.5)' : S.rain ? 'rgba(80,92,112,0.38)' : 'rgba(225,232,242,0.3)'; ctx.fillRect(0, 0, W * u, H * u);
       if (S.rain) { ctx.strokeStyle = 'rgba(205,225,255,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 140; i++) { const x = ((i * 97 + lt * 260 * (1 + (i % 3) * 0.2)) % (W + 40)) - 20, y = ((i * 53 + lt * 520) % (H + 20)) - 10; ctx.moveTo(x * u, y * u); ctx.lineTo((x - 3) * u, (y + 9) * u); } ctx.stroke(); }
-      else if (S.snow || S.winter) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < (S.snow ? 120 : 30); i++) { const x = ((i * 71 + Math.sin(lt * 2 + i) * 6 - lt * 20) % W + W) % W, y = ((i * 37 + lt * 30) % H); ctx.fillRect(Math.round(x) * u, Math.round(y) * u, u, u); } }
+      else if (S.snow || S.winter) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < (S.blizzard ? 320 : S.snow ? 120 : 30); i++) { const x = ((i * 71 + Math.sin(lt * 2 + i) * 6 - lt * 20) % W + W) % W, y = ((i * 37 + lt * 30) % H); ctx.fillRect(Math.round(x) * u, Math.round(y) * u, u, u); } }
     }
     drawText(ctx, txt, Math.round((W - tw) / 2) * u, Math.round(H * 0.15) * u, '#f5e6c3', 2 * u, '#3b2314');   // in the sky, clear of the road
   } else if (S.key === 'road') {   // 1: the bus along the road, the land streaming past

@@ -124,7 +124,8 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   const ampm = hh >= 12 ? 'PM' : 'AM', h12 = ((hh + 11) % 12) + 1;
   const dw = 80 * U, dx = vw - pad - dw, hum = S.humidityOf(state);
   panel(ctx, dx, pad, dw, 57 * U);
-  text(ctx, `${S.seasonName(state)} ${S.seasonDay(state)}`, dx + 6 * U, pad + 6 * U, 12, COL.text);   // Build 111: the season and its day
+  // the season, and (Build 168) which of its days this is, in small: "Autumn  day 1/7"
+  text(ctx, S.seasonName(state), dx + 6 * U, pad + 6 * U, 12, COL.text); { const nw = ctx.measureText(S.seasonName(state)).width; text(ctx, `day ${S.seasonDay(state)}/${CONFIG.seasons.length}`, dx + 6 * U + nw + 6, pad + 6 * U + 3, 8, '#8a6a44'); }
   text(ctx, `${h12}:${String(mm).padStart(2, '0')} ${ampm}`, dx + 6 * U, pad + 16 * U, 12, COL.text);
   const wx = S.weatherToday(state), wi = wx?.snow ? ICONS.snow : wx?.storm ? ICONS.storm : state.rainToday ? ICONS.rain : (h >= 20 || h < 6) ? ICONS.moon : wx?.heat ? ICONS.heat : ICONS.sun;
   icon(ctx, wi.rows, dx + dw - 14 * U, pad + 7 * U, wi.pal);
