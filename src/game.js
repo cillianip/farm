@@ -548,7 +548,7 @@ export class Game {
       for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453'); this.sound.play('coin'); } }
       for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3');
       if (s.market?.events?.length) s.market.events = [];
-      this.ui.haggleCard();
+      this.ui.haggleCard(); this.ui.renderGuide();   // Build 166
       // Build 164: down in the cellar, a word now and then about the farm, if anything up there needs you
       if (CZ.inCellar(s)) { if (this.nudgeAt == null) this.nudgeAt = s.minutes + 120;
         else if (s.minutes >= this.nudgeAt) { this.nudgeAt = s.minutes + 120; const n = CZ.farmNeeds(s), bits = [];

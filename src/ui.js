@@ -1185,6 +1185,31 @@ export class UI {
     }, 'cashier');
   }
 
+  // Build 166: the beginner's notebook: a small card under the money panel with the step you're on, ticked off by doing
+  // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
+  renderGuide() {
+    const s = this.state, g = this.game, G = s.guide; let card = document.getElementById('guide-card');
+    const hide = !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.stairs || g.sleeping || this.openPanel;
+    if (hide) { if (card) card.style.display = 'none'; return; }
+    const i = S.guideStep(s), N = S.GUIDE_STEPS.length, key = `${i}:${G.small ? 1 : 0}`;
+    if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }
+    card.style.display = '';
+    if (key === this.guideKey) return;
+    if (this.guideKey != null && +this.guideKey.split(':')[0] !== i) { g.sound.play('ui'); card.classList.remove('ding'); void card.offsetWidth; card.classList.add('ding'); }   // a step done
+    this.guideKey = key; card.innerHTML = '';
+    const head = el('div', 'guide-head', i < 0 ? 'Notebook · the basics, done' : `Notebook · step ${i + 1} of ${N}`);
+    const fold = el('button', 'guide-btn', G.small ? '+' : '–'); fold.title = G.small ? 'Show the tip' : 'Fold it away'; fold.onclick = () => { G.small = !G.small; this.renderGuide(); };
+    const shut = el('button', 'guide-btn', '×'); shut.title = 'Close the notebook (Settings brings it back)'; shut.onclick = () => { G.hidden = true; this.toast('The notebook is in Settings if you want it back.'); this.renderGuide(); };
+    head.appendChild(fold); head.appendChild(shut); card.appendChild(head);
+    if (i < 0) {
+      card.appendChild(el('div', 'guide-title', 'You know the basics'));
+      if (!G.small) card.appendChild(el('div', 'guide-hint', 'More when you\'re ready: breed two crops at the bench for new kinds; compost withered plants; sprinklers and pumps water for you; and under the market, the Root Cellar.'));
+    } else {
+      card.appendChild(el('div', 'guide-title', S.GUIDE_STEPS[i].title));
+      if (!G.small) { card.appendChild(el('div', 'guide-hint', S.GUIDE_STEPS[i].hint)); const dots = el('div', 'guide-dots'); for (let k = 0; k < N; k++) dots.appendChild(el('i', k < i ? 'done' : k === i ? 'now' : '')); card.appendChild(dots); }
+    }
+  }
+
   // Build 131: a shopper bargaining at your stall: what they want, your price, their offer; accept, counter or refuse.
   // Rebuilt only when the bargain changes (game.js calls this every frame).
   haggleCard() {
@@ -1289,6 +1314,8 @@ export class UI {
       const reset = el('button', null, 'Title screen'); reset.onclick = () => g.toTitle();   // Build 117: a new farm starts from the title, where the old one is put aside first
       for (const b of [save, exp, imp, reset]) { row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
       // Build 152: the problem report: errors and lag spikes the game noticed, to copy and send
+      const guideBtn = el('button', null, s.guide?.hidden ? 'Show the notebook' : 'Hide the notebook'); guideBtn.onclick = () => { s.guide = s.guide || {}; s.guide.hidden = !s.guide.hidden; this.guideKey = null; this.refresh(); };   // Build 166
+      row.appendChild(guideBtn); row.appendChild(document.createTextNode(' '));
       const diagBtn = el('button', null, 'Problem report'); diagBtn.onclick = () => { ta.value = DIAG.report(); ta.select(); this.toast('Copy the text below and send it over'); };
       const diagClr = el('button', null, 'Clear report'); diagClr.onclick = () => { DIAG.clearDiag(); this.toast('Cleared'); };
       row.appendChild(diagBtn); row.appendChild(document.createTextNode(' ')); row.appendChild(diagClr);

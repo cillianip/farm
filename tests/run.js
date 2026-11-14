@@ -757,6 +757,13 @@ await test('safeguards (Build 164): a daily loss limit you set stops stakes that
   CZ.setLimit(s, 0); assert.ok(CZ.spinWheel(s, { golden: 10 }).ok, 'no limit: no stop');
   const n = CZ.farmNeeds(s); assert.ok(n.dry >= 0 && n.ripe >= 0);
 });
+await test('the beginner\'s notebook (Build 166): a new farm starts at its first step and moves on as things get done; a farm already under way doesn\'t get it', async () => {
+  const s = S.createState(107); assert.equal(s.guide.hidden, false); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'tools');
+  s.rack.hoe = false; assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'seeds');
+  addItem(s.inventory, { kind: 'seed', species: byName(s, 'Carrot').id, qty: 3 }); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'hoe');
+  const old = S.createState(108); delete old.guide; old.stats.harvests = 12; old.stats.days = 9; S.migrate(old); assert.equal(old.guide.hidden, true, 'an old farm under way: no notebook');
+  const fresh = S.createState(109); delete fresh.guide; S.migrate(fresh); assert.equal(fresh.guide.hidden, false, 'an old save that hasn\'t started: the notebook');
+});
 await test('haggling: rounds of offers at any price; under their bottom they reject and come down, never below it; an insult costs two rounds; out of patience they stop moving but still sell; at or over the bottom, sold at your offer', async () => {
   const M = await import('../src/market.js'); const s = S.createState(17); s.money = 500; s.minutes = 9 * 60; S.travel(s, 'market');
   const id = 'seeds:potato', price = M.merchantOffers(s, 'seeds').find(o => o.id === id).price, H = M.haggleDay(s, 'seeds');

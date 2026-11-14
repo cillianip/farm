@@ -170,6 +170,7 @@ export function placeOrder(state, id) {
   }
   state.money -= item.price;
   state.orders.push({ id, name: item.name, price: item.price });
+  if (state.guide) state.guide.ordered = true;   // Build 166: the notebook's last step
   return { ok: true, msg: `Ordered: ${item.name}. Arrives tonight.` };
 }
 export function cancelOrder(state, index) {

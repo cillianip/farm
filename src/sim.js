@@ -41,6 +41,7 @@ export function createState(seed = randomSeed()) {
     bay: { level: 2 },   // the loading bay's gravel (the whole of it, since Build 76)
     crate: { items: [], capacity: CONFIG.crate.capacity, lastSale: null, pickups: 0, pendingPickup: null },   // items: {species, q, qty}; pickups 1 = the cart also comes at noon
     seedRack: { trays: [{ item: null, readyAt: null, startedAt: null }] },   // trays: item {species, q, seeds}, readyAt in game minutes
+    guide: { hidden: false, small: false },        // Build 166: the beginner's notebook
     orders: [], deeds: 0,                         // catalogue orders on tonight's cart; land deeds waiting to be claimed
     objects: Object.fromEntries(MOVABLE.map(k => [k, BUILDINGS[k] ? { x: BUILDINGS[k].x, y: BUILDINGS[k].y } : null])),   // movable objects' positions (bench: null until placed)
     parcels: [], hasBench: false,
@@ -123,6 +124,7 @@ export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSl
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 export function migrate(state) {
   M.ensureMarket(state);
+  if (!state.guide) state.guide = { hidden: (state.stats?.harvests || 0) > 0 && (state.stats?.days || 1) > 2, small: false };   // Build 166: a farm that's under way doesn't need the beginner's notebook
   if (!state.forecast) state.forecast = forecastFor(dayOf(state) + 1, makeRng((state.seed || 1) ^ dayOf(state)));   // Build 113: a farm from before the forecast gets one for tomorrow
   { // the sign to the market stands where the track leaves (Builds 109–119 had moved it to the bay's corner: it goes back)
     const rs = tileAt(state.world, BUILDINGS.roadsign.x, BUILDINGS.roadsign.y), moved = tileAt(state.world, 41, 30);
@@ -1710,6 +1712,36 @@ export function setBreederBag(state, slotIndex) {
 }
 // The seed book's checklist (Build 116): six finite lists of what a crop can be, and the first known species showing
 // each. Species are endless; these categories are not, so they can be completed.
+// Build 166: the beginner's notebook: the first things to do, in order, each ticked off by doing it (and skipped if
+// already done). guide: { hidden, small, ordered }.
+export const GUIDE_STEPS = [
+  { key: 'tools', title: 'Take your tools', hint: 'The hoe and the watering can hang on the rack by the house. Click the rack.' },
+  { key: 'seeds', title: 'Get some seeds', hint: 'Seeds come from the market: walk to the MARKET sign at the end of the track (an hour\'s walk) and buy from the seed merchant. Carrots are cheap and quick.' },
+  { key: 'hoe', title: 'Hoe a bed', hint: 'With the hoe in hand, click a patch of grass near the house.' },
+  { key: 'plant', title: 'Plant your seeds', hint: 'Pick the seeds in your pocket bar (1–5), then click the hoed bed.' },
+  { key: 'water', title: 'Water the bed', hint: 'Fill the can at the well (click it with the can), then click the bed. Dry beds don\'t grow.' },
+  { key: 'harvest', title: 'Harvest a crop', hint: 'When the plant is ripe an arrow bobs over it: click it. Keep the beds watered meanwhile.' },
+  { key: 'sell', title: 'Sell something', hint: 'Drop crops in the crate by the porch: the cart buys them overnight. Or put them on your stall at the market.' },
+  { key: 'sleep', title: 'Sleep', hint: 'Click your bed in the house to end the day. The crate is paid for overnight.' },
+  { key: 'order', title: 'Order from the catalogue', hint: 'The DELIVERY sign by the track is the catalogue: click it and order something (another seed tray, a better can, a sprinkler). It comes on tonight\'s cart.' },
+];
+export function guideDone(state, key) {
+  const tiles = state.world.tiles, inv = [...state.inventory.slots, ...(state.chest?.slots || [])];
+  switch (key) {
+    case 'tools': return !state.rack?.hoe || !state.rack?.can;
+    case 'seeds': return inv.some(i => i?.kind === 'seed') || tiles.some(t => t.crop) || state.stats.harvests > 0;
+    case 'hoe': return tiles.some(t => t.tilled);
+    case 'plant': return tiles.some(t => t.crop) || state.stats.harvests > 0;
+    case 'water': return tiles.some(t => t.crop && (t.moisture || 0) >= CONFIG.soil.growMin) || state.stats.harvests > 0;
+    case 'harvest': return state.stats.harvests > 0;
+    case 'sell': return state.stats.sold > 0;
+    case 'sleep': return state.stats.days > 1;
+    case 'order': return !!state.guide?.ordered || state.orders.length > 0;
+  }
+  return true;
+}
+// the step you're on (its index), or -1 when the basics are done
+export const guideStep = state => GUIDE_STEPS.findIndex(st => !guideDone(state, st.key));
 export function discoveryChecklist(state) {
   const known = Object.values(state.species).filter(sp => state.discovered.includes(sp.id) || sp.sterile);
   const cats = [

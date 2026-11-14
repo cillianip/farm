@@ -404,3 +404,10 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .fly-icon { position: absolute; z-index: 60; width: 40px; height: 40px; image-rendering: pixelated; pointer-events: none; transition: transform 0.6s cubic-bezier(0.45, -0.35, 0.6, 1); filter: drop-shadow(0 3px 0 rgba(0,0,0,0.35)); }
 .slot-flash { position: absolute; z-index: 59; pointer-events: none; box-shadow: 0 0 0 3px #ffe27a, 0 0 16px 4px rgba(255,226,122,0.8); animation: slotflash 0.6s ease-out forwards; }
 @keyframes slotflash { from { opacity: 1; transform: scale(1.12); } to { opacity: 0; transform: scale(1); } }
+/* Build 166: the beginner's notebook */
+.guide-card { position: absolute; left: 26px; top: 182px; width: 310px; z-index: 8; background: #f5e6c3; border: 3px solid #3b2314; box-shadow: 0 0 0 2px #8c5a2b, 4px 5px 0 2px rgba(0,0,0,0.25); padding: 8px 10px; font-family: "Press Start 2P", monospace; color: #3b2314; }
+.guide-card.ding { animation: guideding 0.6s ease-out; } @keyframes guideding { 0% { box-shadow: 0 0 0 2px #8c5a2b, 0 0 0 8px #ffe27a; } 100% { box-shadow: 0 0 0 2px #8c5a2b, 4px 5px 0 2px rgba(0,0,0,0.25); } }
+.guide-head { display: flex; align-items: center; gap: 6px; font-size: 8px; color: #8a6a44; margin-bottom: 6px; } .guide-head .guide-btn:first-of-type { margin-left: auto; }
+.guide-btn { font-family: inherit; font-size: 9px; width: 18px; height: 18px; padding: 0; background: #e4cf9f; border: 2px solid #3b2314; color: #3b2314; cursor: pointer; line-height: 1; }
+.guide-title { font-size: 11px; margin-bottom: 4px; } .guide-hint { font-size: 8px; line-height: 1.6; color: #5a3a1e; }
+.guide-dots { display: flex; gap: 3px; margin-top: 6px; } .guide-dots i { width: 8px; height: 8px; border: 1px solid #3b2314; background: #e0cda2; } .guide-dots i.done { background: #5fa14a; } .guide-dots i.now { background: #f6c453; }
