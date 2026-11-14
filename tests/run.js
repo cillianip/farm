@@ -1535,6 +1535,18 @@ await test('Build 168: the worst days close the road to the market (going home n
   const pr = S.useItem(yd, gi, spot.x, spot.y); assert.ok(pr.ok, pr.msg);
   const C = await import('../src/catalog.js'); const tr = C.catalog(yd).filter(i => i.family === 'Delivery truck'); assert.ok(tr.every(i => i.upgrade), 'the truck tiers are upgrades');
 });
+await test('Build 170: a belt runs under a sprinkler or a tower (laid either way round); the tower\'s picker drops straight onto it and the crops ride on', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot');
+  const y0 = Y + 4;
+  for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; s.lineRev = 1;
+  tile(X + 2, y0).obj = { kind: 'sprinkler', level: 1 }; tile(X + 2, y0).stack = [{ kind: 'picker', level: 1, held: [{ species: carrot.id, q: 0, qty: 3 }] }];
+  s.player.x = X + 2.5; s.player.y = y0 + 1.5; addItem(s.inventory, { kind: 'belt', qty: 10 }); const bi = s.inventory.slots.findIndex(i => i?.kind === 'belt');
+  for (let x = X + 1; x <= X + 4; x++) { s.player.x = x + 0.5; const r = S.useItem(s, bi, x, y0); assert.ok(r.ok, `belt at ${x}: ${r.msg}`); }
+  assert.ok(tile(X + 2, y0).belt && tile(X + 2, y0).obj.kind === 'sprinkler', 'the belt under the tower');
+  assert.ok(S.beltRunning(s, X + 2, y0), 'and it runs');
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 12; i++) tickMinutes(s, 1);
+  assert.equal(S.heldCount(tile(X + 5, y0).obj.held), 3, 'the three carrots reached the hopper');
+});
 await test('quota gate (Build 167): the first 8 of each crop each pickup go toward the crate, the rest the other way; the count resets when the cart collects; full chests spill into the chests touching them; a hopper fills the chests beside it', async () => {
   const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot'), potato = byName(s, 'Potato'), Q = CONFIG.demand.full;
   const y0 = Y + 4;

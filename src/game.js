@@ -838,7 +838,7 @@ export class Game {
         if (t.obj?.kind === 'splitter') ctx.drawImage(splitterSprite(), sx, sy, T, T); else if (t.obj?.kind === 'gate') ctx.drawImage(gateSprite(t.obj.tier || 0), sx, sy, T, T); else if (t.obj?.kind === 'filter') { ctx.drawImage(filterSprite(!!t.obj.swap), sx, sy, T, T); const fsp = t.obj.rule === 'species' && s.species[t.obj.species]; if (fsp) ctx.drawImage(produceSprite(fsp), sx + 4 * CONFIG.scale, sy + 4 * CONFIG.scale, 8 * CONFIG.scale, 8 * CONFIG.scale); }
         if (t.load?.length) {   // the crops glide toward the next tile over the step, unless that tile is full or this is a splitter
           let gx = 0, gy = 0;
-          if (dir >= 0 && !t.obj) { const D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]], n = tileAt(w, x + D4[dir][0], y + D4[dir][1]); const room = n?.belt ? S.heldCount(n.load) < CONFIG.power.belt.holds : true; if (room) { const p = Math.min(1, (s.beltClock || 0) / CONFIG.power.belt.stepMinutes); gx = D4[dir][0] * p * T; gy = D4[dir][1] * p * T; } }
+          if (dir >= 0 && !S.isSorter(t.obj?.kind)) { const D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]], n = tileAt(w, x + D4[dir][0], y + D4[dir][1]); const room = n?.belt ? S.heldCount(n.load) < CONFIG.power.belt.holds : true; if (room) { const p = Math.min(1, (s.beltClock || 0) / CONFIG.power.belt.stepMinutes); gx = D4[dir][0] * p * T; gy = D4[dir][1] * p * T; } }
           // Build 87: a lone crop rides big enough to show its size gene; more share the tile smaller
           // Build 90: smaller, and squashed to lie flat on the belt rather than stand up on it
           const n = Math.min(4, S.heldCount(t.load)), d = n <= 1 ? 9 : n === 2 ? 8 : 7, dh = Math.round(d * 0.7);

@@ -734,7 +734,7 @@ export function useItem(state, slotIndex, x, y) {
   if (item.kind === 'belt') {
     if (!isCleared(state.world, x, y) || t.t !== 'grass') return fail('Belt goes on clear ground');
     if (t.tilled || t.crop) return fail(t.crop ? 'A plant grows there' : 'Not through a bed: flatten it first');
-    if (t.obj) return fail('Something stands there');
+    if (t.obj && t.obj.kind !== 'sprinkler') return fail('Something stands there');   // Build 170: a sprinkler (and a tower on it) stands on a post the belt runs under
     if (t.belt) return fail('Belt is already laid here');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
@@ -1201,6 +1201,7 @@ export function beltStep(state) {
   for (const { x, y, t } of machineTiles(state, 'picker')) {
     if (!pw.on.has(idx(x, y)) || !t.obj.held?.length) continue;
     const by = N4.map(([dx, dy]) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy) })).filter(o => o.t?.belt && net.dist.has(o.k)).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
+    { const own = tileAt(w, x, y); if (own.belt && net.dist.has(idx(x, y))) by.unshift({ t: own, k: idx(x, y) }); }   // Build 170: on a tower over a belt it drops straight down
     for (const o of by) { pour(t.obj.held, o.t.load = o.t.load || [], B.holds); if (!t.obj.held.length) break; }
   }
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
