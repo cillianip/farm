@@ -228,7 +228,7 @@ export const STARTER_GENOMES = {
 export const STARTER_NAMES = { carrot: 'Carrot', turnip: 'Turnip', potato: 'Potato', tomato: 'Tomato', pumpkin: 'Pumpkin', corn: 'Sweetcorn', lavender: 'Lavender' };
 export const STARTER_KEYS = ['carrot', 'turnip', 'potato'];           // in the shop from the start
 
-// The 14 basic species a bird can drop. Plain genomes, no rare traits; each drop is jittered a little (see wildSpecies).
+// The basic species a bird can drop (24 since Build 165). Plain genomes, no rare traits; each drop is jittered a little (see wildSpecies).
 export const WILD_BASES = {
   carrot: STARTER_GENOMES.carrot, turnip: STARTER_GENOMES.turnip, potato: STARTER_GENOMES.potato, tomato: STARTER_GENOMES.tomato,
   pumpkin: STARTER_GENOMES.pumpkin, corn: STARTER_GENOMES.corn, lavender: STARTER_GENOMES.lavender,
@@ -240,8 +240,20 @@ export const WILD_BASES = {
   pea: { ...BASE, family: 'vine', archetype: 'pod', elongation: 0.7, width: 0.3, curve: 0.4, hue1: 100, sat1: 0.6, light1: 0.45, top: 'stem', leafShape: 'round', height: 0.7, count: 4, growHours: 10, size: 0.2, regrow: true, ripeHours: 18, sugar: 0.55, skin: 0.3 },
   strawberry: { ...BASE, family: 'bush', archetype: 'berry', elongation: 0.55, width: 0.7, tip: 0.4, hue1: 355, sat1: 0.9, light1: 0.48, pattern: 'none', hue2: 50, sat2: 0.8, light2: 0.75, leafShape: 'round', height: 0.25, count: 4, growHours: 12, size: 0.2, regrow: true, ripeHours: 16, thirst: 0.6, sugar: 0.8, skin: 0.15 },
   wheat: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.8, width: 0.4, hue1: 45, sat1: 0.7, light1: 0.65, hue2: 40, sat2: 0.6, light2: 0.5, top: 'none', leafShape: 'blade', height: 0.8, count: 3, growHours: 14, size: 0.3, thirst: 0.3, hardiness: 0.8, sugar: 0.3, skin: 0.7 },
+  // Build 165: ten more basics (no tree fruit)
+  garlic: { ...BASE, family: 'root', archetype: 'bulb', elongation: 0.55, width: 0.55, hue1: 50, sat1: 0.1, light1: 0.9, hue2: 300, sat2: 0.3, light2: 0.7, pattern: 'gradient', top: 'stem', leafShape: 'blade', height: 0.5, growHours: 11, size: 0.3, thirst: 0.35, hardiness: 0.85, sugar: 0.1, skin: 0.6 },
+  chilli: { ...BASE, family: 'bush', archetype: 'taper', elongation: 0.75, width: 0.25, tip: 0.85, curve: 0.3, hue1: 2, sat1: 0.9, light1: 0.45, top: 'stem', leafShape: 'pointed', height: 0.55, count: 4, growHours: 13, size: 0.2, regrow: true, ripeHours: 18, thirst: 0.4, sugar: 0.1, skin: 0.4 },
+  cucumber: { ...BASE, family: 'vine', archetype: 'elongated', elongation: 0.85, width: 0.32, bumpiness: 0.35, hue1: 110, sat1: 0.55, light1: 0.35, top: 'stem', leafShape: 'round', height: 0.6, count: 2, growHours: 12, size: 0.45, regrow: true, ripeHours: 20, thirst: 0.75, sugar: 0.2, skin: 0.35 },
+  bean: { ...BASE, family: 'vine', archetype: 'pod', elongation: 0.8, width: 0.25, curve: 0.25, hue1: 115, sat1: 0.55, light1: 0.4, top: 'stem', leafShape: 'pointed', height: 0.8, count: 4, growHours: 9, size: 0.2, regrow: true, ripeHours: 16, thirst: 0.5, sugar: 0.3, skin: 0.3 },
+  cabbage: { ...BASE, family: 'gourd', archetype: 'head', elongation: 0.5, width: 0.7, hue1: 140, sat1: 0.35, light1: 0.55, hue2: 120, sat2: 0.4, light2: 0.75, top: 'none', leafShape: 'round', leafDensity: 0.4, growHours: 18, size: 0.7, thirst: 0.6, hardiness: 0.85, sugar: 0.2, skin: 0.5 },
+  aubergine: { ...BASE, family: 'bush', archetype: 'elongated', elongation: 0.65, width: 0.45, hue1: 285, sat1: 0.5, light1: 0.22, top: 'crown', leafShape: 'round', height: 0.6, count: 2, growHours: 15, size: 0.45, regrow: true, ripeHours: 22, thirst: 0.6, sugar: 0.2, skin: 0.4 },
+  melon: { ...BASE, family: 'gourd', archetype: 'bulb', elongation: 0.55, width: 0.8, hue1: 70, sat1: 0.4, light1: 0.65, hue2: 90, sat2: 0.35, light2: 0.5, pattern: 'stripes', top: 'stem', leafShape: 'round', leafDensity: 0.8, growHours: 26, size: 0.8, thirst: 0.65, sugar: 0.9, skin: 0.6 },
+  blueberry: { ...BASE, family: 'bush', archetype: 'cluster', elongation: 0.5, width: 0.6, hue1: 230, sat1: 0.55, light1: 0.4, leafShape: 'pointed', height: 0.45, count: 5, growHours: 14, size: 0.15, regrow: true, ripeHours: 18, thirst: 0.55, sugar: 0.75, skin: 0.2 },
+  barley: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.7, width: 0.3, hue1: 60, sat1: 0.42, light1: 0.72, hue2: 50, sat2: 0.4, light2: 0.55, top: 'none', leafShape: 'blade', height: 0.7, count: 3, growHours: 8, size: 0.25, thirst: 0.3, hardiness: 0.85, sugar: 0.35, skin: 0.65 },
+  sunflower: { ...BASE, family: 'flower', archetype: 'head', elongation: 0.45, width: 0.7, hue1: 48, sat1: 0.95, light1: 0.55, hue2: 25, sat2: 0.6, light2: 0.25, pattern: 'gradient', top: 'stem', leafShape: 'round', height: 0.95, count: 1, growHours: 20, size: 0.6, thirst: 0.5, hardiness: 0.6, sugar: 0.3, skin: 0.5 },
 };
-export const WILD_NAMES = { ...STARTER_NAMES, radish: 'Radish', beetroot: 'Beetroot', onion: 'Onion', parsnip: 'Parsnip', lettuce: 'Lettuce', pea: 'Pea', strawberry: 'Strawberry', wheat: 'Wheat' };
+export const WILD_NAMES = { ...STARTER_NAMES, radish: 'Radish', beetroot: 'Beetroot', onion: 'Onion', parsnip: 'Parsnip', lettuce: 'Lettuce', pea: 'Pea', strawberry: 'Strawberry', wheat: 'Wheat',
+  garlic: 'Garlic', chilli: 'Chilli', cucumber: 'Cucumber', bean: 'Bean', cabbage: 'Cabbage', aubergine: 'Aubergine', melon: 'Melon', blueberry: 'Blueberry', barley: 'Barley', sunflower: 'Sunflower' };
 
 // A bird seed: a wild base with small random variation in its numeric genes (never rare traits).
 export function wildSpecies(rng, baseKey = rng.pick(Object.keys(WILD_BASES))) {

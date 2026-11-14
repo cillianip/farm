@@ -60,7 +60,7 @@ const BLOCKED = [
 // real thing in the game, to buy to use, or to sell on at your stall: anything but bred crops.
 export const STALL_THEMES = {
   greengrocer: { variant: 3, name: 'Greengrocer', sub: 'Fresh crops from the farms round about.', goods: 'crops' },
-  fruit: { variant: 4, name: 'Fruit and flowers', sub: 'Tomatoes, strawberries, peas and lavender.', goods: 'fruit' },
+  fruit: { variant: 4, name: 'Fruit and flowers', sub: 'Fruit, berries and flowers from the farms round about.', goods: 'fruit' },
   dried: { variant: 5, name: 'Dried goods', sub: 'Crops dried on the farms round about.', goods: 'dried' },
   secondhand: { variant: 7, name: 'Surplus', sub: 'Leftovers from the hardware stall\'s last delivery: the same goods, cheaper, while they last.', goods: 'used' },   // Build 159: surplus, not "used": they're the same as new
   valley: { variant: 8, name: 'Valley farm stand', sub: 'A grower from over the hills, with crops you may not have seen.', goods: 'valley' },
@@ -403,7 +403,7 @@ export function offer(state, key, id, amount) {
 export function buyAtAsk(state, key, id) { const H = haggleDay(state, key), d = H.deals[id], b = buyFromMerchant(state, key, id, d ? d.ask : null); if (b.ok && d) d.agreed = true; return b.ok ? { ...b, accepted: true, line: '"Pleasure doing business."' } : b; }
 // The other stalls' goods today (Build 135): what each sells by its theme, in lots, a few of each, at its worth × the
 // stall's markup today. Decided by the farm and the day.
-const WILD_FRUIT = ['tomato', 'strawberry', 'pea', 'lavender'];
+const WILD_FRUIT = ['tomato', 'strawberry', 'pea', 'lavender', 'chilli', 'blueberry', 'melon', 'aubergine', 'sunflower'];   // Build 165: the newer fruit and flowers too
 const SHOP_STATS = ['speed', 'quality', 'yield', 'waterKeep', 'hardiness'];   // never Mutation: that one is earned
 export function vendorOffers(state, i) {
   const d = stallsToday(state)[i]; if (!d) return [];
