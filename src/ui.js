@@ -55,6 +55,7 @@ export class UI {
     this.game = game;
     this.held = null;   // {inv, index} item picked up in a slot UI
     this.openPanel = null;
+    try { this.helpOpen = localStorage.getItem('farm.help') === '1'; } catch { this.helpOpen = false; }   // Build 171: the hover card's how-it-works, kept open or shut
     $('panel-close').onclick = () => this.closePanel();
     $('panel').addEventListener('mousedown', e => { if (e.target === $('panel')) this.closePanel(); });
   }
@@ -100,8 +101,9 @@ export class UI {
     if (!tile || this.game.hit?.kind === 'eat') { card.classList.add('hidden'); return; }
     const info = this.game.tileInfo(x, y);
     if (!info) { card.classList.add('hidden'); return; }   // Build 152: nothing to say here (the cellar's bare floor crashed this)
-    let html = `<div class="pc-title">${esc(info.title)}</div>`;
+    let html = `<div class="pc-title">${esc(info.title)}${info.help ? `<span class="pc-info${this.helpOpen ? ' on' : ''}" title="Press I">i</span>` : ''}</div>`;   // Build 171: how it works sits behind the i (the I key)
     if (info.sub) html += `<div class="pc-sub">${esc(info.sub)}</div>`;
+    if (info.help) html += this.helpOpen ? `<div class="pc-help"><div class="pc-help-head">How it works</div>${esc(info.help)}</div>` : '';
     for (const p of info.parts || []) html += `<div class="pc-part"><div class="pc-part-head">${esc(p.head)}</div><div class="pc-sub">${esc(p.text)}</div></div>`;   // Build 168: a section a machine
     if (tile.t === 'grass' && tile.tilled) {
       const m = Math.round(S.moistureOf(tile)), st = S.moistureState(tile);
@@ -141,6 +143,15 @@ export class UI {
         if (ready) html += `<div class="pc-row"><span>Dried</span><span>${tr.item.seeds} seeds</span></div><div class="pc-note">Click to take them.</div>`;
         else html += `<div class="pc-row"><span>Drying</span><span>${pct}%</span></div>${bar(pct, '#e8a23b')}<div class="pc-row"><span>Ready in</span><span>${realMin < 1 ? 'under a minute' : `~${Math.ceil(realMin)} min`}</span></div><div class="pc-row"><span>Will give</span><span>${lo === hi ? lo : `${lo}–${hi}`} seeds</span></div>`;
       });
+    }
+    if (tile.obj?.kind === 'dcrate') {   // Build 171: what is in it, and what it fetches if it goes on tonight
+      const its = tile.obj.items || [], n = S.dcrateCount(tile.obj);
+      html += `<div class="pc-sec">Inside</div>${bar(n / CONFIG.truck.crateHolds * 100, '#f6c453')}`;
+      if (n) { const P = S.crateWorth(s, its);
+        for (const l of P.lines) { html += `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>`; if (l.cut) html += `<div class="pc-row muted"><span>&nbsp;&nbsp;${l.full} at the buyer's price, ${l.cut} sold on cheaper</span><span></span></div>`; }
+        html += `<div class="pc-row"><span>If it goes tonight</span><span>+${formatMoney(P.total)}</span></div>`;
+        if (P.lines.some(l => l.cut)) html += `<div class="pc-note">The buyer takes ${CONFIG.demand.full} of a kind at full price${P.loadedFirst ? ', counting what is on the truck already' : ''}; the rest sell on cheaper.</div>`; }
+      else html += `<div class="pc-note">Empty.</div>`;
     }
     if (tile.t === 'crate') {
       const n = S.crateCount(s);
@@ -453,8 +464,8 @@ export class UI {
       }
       // the catalogue by group
       body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
-      const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Land', 'Bank'];
-      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Bank: `one loan at a time; ${Math.round(CONFIG.loan.nightly * 100)}% a night on what you owe; pay back as you like` };
+      const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land', 'Bank'];
+      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `one loan at a time; ${Math.round(CONFIG.loan.nightly * 100)}% a night on what you owe; pay back as you like` };
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
         body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
@@ -785,7 +796,7 @@ export class UI {
         body.appendChild(el('div', 'pc-sec', 'Your prices <span class="muted">· each · at its worth or under they tip; over it, some bargain</span>'));
         for (const it of kinds.values()) {
           const w = M.worth(s, it), tag = M.priceOf(s, it), row = el('div', 'price-row');
-          row.appendChild(el('div', 'price-name', `${esc(itemName(it, s.species))}${it.kind === 'seed' ? ' <span class="muted">(packets of 3)</span>' : ''}<br><span class="muted">worth ${formatMoney(w)}${it.kind === 'fert' ? ' at the compost sellers' : ''}</span>`));
+          row.appendChild(el('div', 'price-name', `${esc(itemName(it, s.species))}${it.kind === 'seed' ? ' <span class="muted">(packets of 3)</span>' : ''}<br><span class="muted">${M.isUsed(it) ? `second-hand, worth ${formatMoney(w)}${['pipe', 'line', 'belt'].includes(it.kind) ? ' a piece' : ''}` : `worth ${formatMoney(w)}`}${it.kind === 'fert' ? ' at the compost sellers' : ''}</span>`));
           const sl = el('input'); sl.type = 'range'; sl.min = Math.max(0.05, Math.round(w * 0.5 * 100) / 100); sl.max = Math.round(w * 3 * 100) / 100; sl.step = 0.01; sl.value = tag; sl.className = 'haggle-slider';
           const lab = el('div', 'price-tag' + (tag > w + 0.001 ? ' dear' : tag < w - 0.001 ? ' cheap' : ''), formatMoney(tag));
           // Build 133: live odds for a shopper who comes for it at this price: pay outright, bargain, walk on
@@ -799,9 +810,11 @@ export class UI {
         }
       }
       { const cr = M.compostRates(s); body.appendChild(el('div', 'pc-note', `The compost sellers ask ${cr.map((p, i) => ['I', 'II', 'III'][i] + ' ' + formatMoney(p)).join(' · ')} a bag today: price yours against them.`)); }
-      body.appendChild(el('div', 'pc-sec', `Pockets · click a stack to put it out`));
+      { const amt = this.stallAmount || 'all', ar = el('div', 'pc-sec amt-row'); ar.appendChild(el('span', null, 'Pockets · click a stack to put out '));   // Build 171: as many as you like, not only the whole stack
+        for (const n of [1, 5, 10, 'all']) { const bb = el('button', n === amt ? 'primary small' : 'small', String(n)); bb.onclick = () => { this.stallAmount = n; this.refresh(); }; ar.appendChild(bb); }
+        body.appendChild(ar); }
       const pk = el('div', 'pslots');
-      s.inventory.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: `pocket ${i + 1}`, cls: it && !M.sellable(it) ? 'locked' : '', hover: true }); if (M.sellable(it)) sl.onclick = () => { const r = M.stock(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; pk.appendChild(sl); });
+      s.inventory.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: `pocket ${i + 1}`, cls: it && !M.sellable(it) ? 'locked' : '', hover: true }); if (M.sellable(it)) sl.onclick = () => { const r = M.stock(s, i, this.stallAmount === undefined || this.stallAmount === 'all' ? Infinity : this.stallAmount); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; pk.appendChild(sl); });
       body.appendChild(pk);
       body.appendChild(el('div', 'pc-sec', 'Today'));
       body.appendChild(el('div', 'pc-row', `<span>Sold</span><span>${t.sold} for <b>${formatMoney(t.money)}</b>${t.tips ? ` <span class="up">(${formatMoney(t.tips)} in tips)</span>` : ''}</span></div>`));

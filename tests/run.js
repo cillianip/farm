@@ -15,7 +15,7 @@ const X = FARM_ORIGIN.x + 1, Y = FARM_ORIGIN.y + 1;
 const r2 = v => Math.round(v * 100) / 100;   // a tile inside the starter land
 
 let passed = 0, failed = 0;
-async function test(name, fn) { try { await fn(); passed++; console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n    ', e.message); } }
+async function test(name, fn) { try { await fn(); passed++; console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n    ', e.message, process.env.STACK ? e.stack : ''); } }
 const byName = (s, n) => Object.values(s.species).find(sp => sp.name === n);
 const wet = (s, t) => { t.moisture = 60; };
 const arm = s => { S.takeTools(s); S.fillCan(s); addItem(s.inventory, { kind: 'seed', species: byName(s, 'Carrot').id, qty: 5 }); addItem(s.inventory, { kind: 'seed', species: byName(s, 'Turnip').id, qty: 4 }); return s; };
@@ -1148,7 +1148,7 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   assert.ok(Math.abs(S.hourOf(s) - (9 + C.travelMinutes / 60)) < 0.01, 'an hour passed: ' + S.hourOf(s));
   assert.ok(M.marketOpen(s)); assert.ok(s.world.tiles[W.BUILDINGS.roadsign.y * s.world.w + W.BUILDINGS.roadsign.x].t === 'roadsign');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok && r.moved === 20, JSON.stringify(r)); assert.equal(M.counterCount(s), 20);
-  assert.equal(M.stock(s, 0).msg, 'Crops, dried goods, seeds and compost sell here');
+  assert.equal(M.stock(s, 0).msg, 'Crops, dried goods, seeds, compost and your old machines sell here');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok); assert.equal(M.counterCount(s), 40);
   assert.equal(s.market.open, false, 'the stall starts closed');
   for (let k = 0; k < 60; k++) tickMinutes(s, 1); assert.equal(s.market.today.sold, 0, 'closed: nobody buys'); assert.ok(s.market.today.visitors > 0, 'though shoppers came');
@@ -1234,7 +1234,7 @@ await test('flow: the well gives a few tiles, a tile costs 1, a sprinkler drinks
   s.inventory.slots[s.inventory.slots.findIndex(i => !i || i.kind === 'seed')] = { kind: 'fuel', qty: 3 }; const fs = s.inventory.slots.findIndex(i => i?.kind === 'fuel');
   s.player.x = well.x + 0.5; s.player.y = well.y + 2.5;
   assert.equal(S.useItem(s, fs, well.x, well.y + 2).msg, 'It burns nothing', 'a windmill takes no fuel');
-  let rf = S.useItem(s, fs, well.x, well.y + 1); assert.ok(rf.ok && rf.float === '+3 fuel' && rf.fuel === 3, JSON.stringify(rf)); assert.ok(!s.inventory.slots[fs], 'the cans are gone from the pocket');
+  let rf = S.useItem(s, fs, well.x, well.y + 1); assert.ok(rf.ok && rf.float === '+1 can · 1 / 7' && rf.fuel === 1, 'Build 171: a can a click: ' + JSON.stringify(rf)); assert.equal(s.inventory.slots[fs].qty, 2); S.useItem(s, fs, well.x, well.y + 1); rf = S.useItem(s, fs, well.x, well.y + 1); assert.equal(rf.fuel, 3); assert.ok(!s.inventory.slots[fs], 'the cans are gone from the pocket');
   assert.ok(S.pumpRunning(s, tile(well.x, well.y + 1)) && S.pumpInFlow(s, well.x, well.y + 1)); walk(); assert.equal(S.headAt(s, well.x, well.y + 2), H0 + T[2].head - 1, 'fuelled, it runs');
   s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; m = s.money; rep = S.sleep(s);
   assert.equal(rep.fuel.cans, T[2].fuelPerDay, 'one can burned: ' + JSON.stringify(rep.fuel)); assert.equal(tile(well.x, well.y + 1).obj.fuel, 3 - T[2].fuelPerDay);
@@ -1242,7 +1242,7 @@ await test('flow: the well gives a few tiles, a tile costs 1, a sprinkler drinks
   assert.ok(rep.lines.some(l => /Fuel: 1 can burned/.test(l)), rep.lines.join(' | '));
   tile(well.x, well.y + 1).obj.fuel = 1; s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; rep = S.sleep(s); assert.equal(rep.fuel.dry, 1, 'the last can: it reports running dry'); assert.ok(rep.lines.some(l => /out of fuel/.test(l)));
   assert.ok(!S.pumpRunning(s, tile(well.x, well.y + 1)), 'and stands still in the morning');
-  s.inventory.slots[fs] = { kind: 'fuel', qty: 9 }; rf = S.useItem(s, fs, well.x, well.y + 1); assert.equal(rf.fuel, CONFIG.fuel.tank, 'the tank takes what it holds'); assert.equal(s.inventory.slots[fs].qty, 9 - CONFIG.fuel.tank); assert.equal(S.useItem(s, fs, well.x, well.y + 1).msg, 'The tank is full');
+  s.inventory.slots[fs] = { kind: 'fuel', qty: 9 }; for (let i = 0; i < CONFIG.fuel.tank; i++) rf = S.useItem(s, fs, well.x, well.y + 1); assert.equal(rf.fuel, CONFIG.fuel.tank, 'the tank takes what it holds'); assert.equal(s.inventory.slots[fs].qty, 9 - CONFIG.fuel.tank); assert.equal(S.useItem(s, fs, well.x, well.y + 1).msg, 'The tank is full');
   // the hoe gives the cans back with the engine
   s.inventory.slots[fs] = null; const r5 = S.useItem(s, 0, well.x, well.y + 1); assert.ok(r5.ok, JSON.stringify(r5)); assert.ok(s.inventory.slots.some(i => i?.kind === 'fuel' && i.qty === CONFIG.fuel.tank), 'the cans came back');
 });
@@ -2090,5 +2090,31 @@ await test('truck sizes: each tier parks nose to the road, a tile longer than th
   assert.ok(W.isTruckTile(bx, by, 2) && !W.isTruckTile(bx, by, 0));
 });
 
+await test('Build 171: fuel pours a can a click and comes back with the generator or it stays put; belts keep their order and say where each crop came from; machines sell second-hand at the stall, as many as you choose; a crate on the gravel says what it would fetch', async () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot'), potato = byName(s, 'Potato');
+  const y0 = Y + 4; tile(X, y0 + 1).obj = { kind: 'generator', level: 0, fuel: 0 }; s.lineRev = 1; s.player.x = X + 0.5; s.player.y = y0 + 2.5;
+  addItem(s.inventory, { kind: 'fuel', qty: 5 }); const fi = s.inventory.slots.findIndex(i => i?.kind === 'fuel');
+  S.useItem(s, fi, X, y0 + 1); assert.equal(tile(X, y0 + 1).obj.fuel, 1, 'one can'); assert.equal(s.inventory.slots[fi].qty, 4);
+  S.useItem(s, fi, X, y0 + 1); assert.equal(tile(X, y0 + 1).obj.fuel, 2);
+  const keep = s.inventory.slots.map(x => x && { ...x }); s.inventory.slots = s.inventory.slots.map((x, i) => x || { kind: 'cover', qty: 1, _f: i }); s.inventory.slots[fi] = null;   // one free pocket: the generator fits, its fuel would not
+  const hoe = s.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe'), r = S.useItem(s, hoe, X, y0 + 1);
+  assert.ok(!r.ok && /fuel/.test(r.msg), 'refused, nothing spilt: ' + r.msg); assert.equal(tile(X, y0 + 1).obj.fuel, 2, 'the fuel stays in it');
+  s.inventory.slots = keep.map(x => x?.kind === 'tool' ? x : null); { const r2 = S.useItem(s, hoe, X, y0 + 1); assert.ok(r2.ok, r2.msg); } assert.ok(s.inventory.slots.some(i => i?.kind === 'fuel' && i.qty === 2), 'the two cans came back');
+  // the belt: front first, and each crop's last place
+  for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; s.lineRev = 2;
+  for (let x = X + 1; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } s.beltRev = 9;
+  tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 1 }, { species: potato.id, q: 0, qty: 1 }, { species: carrot.id, q: 0, qty: 1 }];
+  S.beltStep(s); const L = tile(X + 2, y0).load; assert.deepEqual(L.map(p => p.species), [carrot.id, potato.id, carrot.id], 'the order holds: ' + JSON.stringify(L));
+  const an = S.beltAnim(s).tiles.get(y0 * W.w + X + 2); assert.equal(an.n, 3); assert.ok(an.from[0][0] < X + 2, 'the front one came from the tile behind');
+  const [sx0] = S.beltSlot(s, X + 2, y0, 0), [sx1] = S.beltSlot(s, X + 2, y0, 1); assert.ok(sx0 > sx1, 'the front rides ahead');
+  // the stall: a machine second-hand, five crops of twenty
+  s.player.x = X + 0.5; s.player.y = y0 + 1.5; const M = await import('../src/market.js'); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; S.travel(s, 'market');
+  s.inventory.slots = s.inventory.slots.map(x => x?.kind === 'tool' ? x : null); addItem(s.inventory, { kind: 'picker', level: 1, qty: 1 }); addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 20 });
+  const pi = s.inventory.slots.findIndex(i => i?.kind === 'picker'), ci = s.inventory.slots.findIndex(i => i?.kind === 'crop' && i.species === carrot.id);
+  assert.ok(M.sellable(s.inventory.slots[pi])); assert.equal(M.worth(s, { kind: 'picker', level: 1, qty: 1 }), CONFIG.power.picker.tiers[1].price * CONFIG.market.sell.usedWorth);
+  assert.ok(M.stock(s, pi).ok); const c0 = s.inventory.slots[ci].qty; assert.equal(M.stock(s, ci, 5).moved, 5); assert.equal(s.inventory.slots[ci].qty, c0 - 5);
+  // a crate on the gravel: counted after what is on the truck
+  const its = [{ species: carrot.id, q: 0, qty: CONFIG.demand.full + 2 }]; const P = S.crateWorth(s, its); assert.equal(P.lines[0].full, CONFIG.demand.full); assert.equal(P.lines[0].cut, 2);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

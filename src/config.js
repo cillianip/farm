@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 170,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 171,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -159,7 +159,7 @@ export const CONFIG = {
     sell: { seedPremium: { common: 1, uncommon: 1.25, rare: 1.6, epic: 2.2, legendary: 3 }, compostRate: [3, 6, 10], compostSwing: 0.15,
       // Build 133: the rarer the thing, the keener the buyer: appetite by tier (crops, dried goods, bred seeds); plain shop
       // seeds and compost have a narrow one (you can buy them elsewhere)
-      appetite: { common: [1, 1.25], uncommon: [1, 1.4], rare: [1.05, 1.7], epic: [1.1, 2.2], legendary: [1.2, 3], shopSeed: [1, 1.2], fert: [0.9, 1.12] }, matchAppetite: 0.15, starAppetite: 0.05,
+      appetite: { common: [1, 1.25], uncommon: [1, 1.4], rare: [1.05, 1.7], epic: [1.1, 2.2], legendary: [1.2, 3], shopSeed: [1, 1.2], fert: [0.9, 1.12], used: [0.95, 1.2] }, usedWorth: 0.65, matchAppetite: 0.15, starAppetite: 0.05,
       // reputation 0–100: each sale raises it (more for rarer things), a fair deal a little more; a shopper walking off
       // at a too-dear price lowers it, an insulted one more. The crowd: shoppers come `rep` × faster at full reputation, and
       // a varied, rare counter draws more (per extra kind, per tier of the best thing), all capped at crowdMax. Big orders

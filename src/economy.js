@@ -24,3 +24,28 @@ export function titleFor(lifetime) {
   for (const [min, name] of CONFIG.titles) if (lifetime >= min) t = name;
   return t;
 }
+// Machines sell second-hand (Build 171: moved here from sim.js): the cart pays `crate.secondHand` of the list price,
+// a shopper at your stall up to `market.sell.usedWorth` of it
+export const SELLABLE = ['sprinkler', 'pump', 'generator', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'pipe', 'line', 'belt', 'chest', 'dcrate'];
+export function listPrice(it) {
+  const C = CONFIG;
+  switch (it.kind) {
+    case 'sprinkler': return C.sprinkler.tiers[it.level || 0].price;
+    case 'pump': return C.pump.tiers[it.level || 0].price;
+    case 'generator': return C.power.generator.tiers[Math.min(2, it.level || 0)].price;
+    case 'picker': return C.power.picker.tiers[Math.min(2, it.level || 0)].price;
+    case 'planter': return C.power.planter.tiers[Math.min(2, it.level || 0)].price;
+    case 'hopper': return C.power.hopper.price;
+    case 'dryer': return C.power.dryer.price;
+    case 'chest': return C.chest.field.tiers[Math.min(C.chest.field.tiers.length - 1, it.level || 0)].price;
+    case 'splitter': return C.power.splitter.price;
+    case 'dcrate': return C.truck.cratePrice;
+    case 'filter': return C.power.filter.price;
+    case 'gate': return C.power.gate.price;
+    case 'pipe': return C.pipe.packPrice / C.pipe.packSize;
+    case 'line': return C.power.line.packPrice / C.power.line.packSize;
+    case 'belt': return C.power.belt.packPrice / C.power.belt.packSize;
+  }
+  return 0;
+}
+export const secondHand = it => Math.round(listPrice(it) * CONFIG.crate.secondHand * 100) / 100;
