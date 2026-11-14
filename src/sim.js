@@ -431,7 +431,7 @@ export function priceCrate(state, items) {
 }
 export const crateValue = state => priceCrate(state, state.crate.items).total;
 // Second-hand: the cart buys machines, pipe, line and belt back at a share of the list price. Each takes a crate place.
-export const SELLABLE = ['sprinkler', 'pump', 'generator', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'filter', 'pipe', 'line', 'belt', 'chest', 'dcrate'];
+export const SELLABLE = ['sprinkler', 'pump', 'generator', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'pipe', 'line', 'belt', 'chest', 'dcrate'];
 export function listPrice(it) {
   const C = CONFIG;
   switch (it.kind) {
@@ -446,6 +446,7 @@ export function listPrice(it) {
     case 'splitter': return C.power.splitter.price;
     case 'dcrate': return C.truck.cratePrice;
     case 'filter': return C.power.filter.price;
+    case 'gate': return C.power.gate.price;
     case 'pipe': return C.pipe.packPrice / C.pipe.packSize;
     case 'line': return C.power.line.packPrice / C.power.line.packSize;
     case 'belt': return C.power.belt.packPrice / C.power.belt.packSize;
@@ -557,6 +558,7 @@ export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.in
 // once, and the crates come back empty on the next night's truck. The noon pickup only takes what is in them.
 export function collectCrate(state, night = false) {
   drainHoppers(state);   // the hoppers tip into the crates first, as much as fits
+  for (const t of state.world.tiles) if (t.obj?.kind === 'gate') t.obj.sent = {};   // Build 167: a fresh order, a fresh count
   const items = allCrateItems(state);
   let sale = null;
   if (items.length) {
@@ -602,7 +604,7 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1); t.cover = true;
     return { ok: true, msg: '', float: 'Covered' };
   }
-  if (t.cover && ['sprinkler', 'pump', 'generator', 'belt', 'splitter', 'filter', 'chest', 'dcrate'].includes(item.kind)) return fail('Take the cover off first: the hoe lifts it');
+  if (t.cover && ['sprinkler', 'pump', 'generator', 'belt', 'splitter', 'filter', 'gate', 'chest', 'dcrate'].includes(item.kind)) return fail('Take the cover off first: the hoe lifts it');
   if (item.kind === 'tool' && item.tool === 'hoe') {
     if (t.crop) {
       if (!t.crop.dead && t.crop.growth >= 100) return harvest(state, t, x, y);
@@ -723,12 +725,12 @@ export function useItem(state, slotIndex, x, y) {
     t.obj = { kind: 'dcrate', items: [] }; state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: '', float: 'Set' };
   }
-  if (item.kind === 'splitter' || item.kind === 'filter') {
+  if (isSorter(item.kind)) {
     if (!t.belt) return fail('It sits on a belt');
     if (t.obj) return fail('Something stands there');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.obj = item.kind === 'splitter' ? { kind: 'splitter', turn: 0 } : { kind: 'filter', rule: 'dried', swap: false }; state.beltRev = (state.beltRev || 0) + 1;
+    t.obj = item.kind === 'splitter' ? { kind: 'splitter', turn: 0 } : item.kind === 'gate' ? { kind: 'gate', tier: 0, sent: {}, swap: false } : { kind: 'filter', rule: 'dried', swap: false }; state.beltRev = (state.beltRev || 0) + 1;
     const outs = splitOutputs(state, x, y);
     return { ok: true, msg: outs.length < 2 ? 'It needs two ways out: belt leading away on two sides' : '', float: 'Set' };
   }
@@ -1137,7 +1139,7 @@ export function beltNet(state) {
     // or more belt neighbours) or a splitter, never through one: a plain run keeps going to its hopper, a branch behind a
     // splitter goes to the chest, and a chest standing beside a run takes nothing from it
     const beltN = (x, y) => N4.reduce((n, [dx, dy]) => n + (tileAt(w, x + dx, y + dy)?.belt ? 1 : 0), 0);
-    const barrier = (x, y) => { const t = tileAt(w, x, y); return t.obj?.kind === 'splitter' || t.obj?.kind === 'filter' || beltN(x, y) >= 3; };
+    const barrier = (x, y) => { const t = tileAt(w, x, y); return isSorter(t.obj?.kind) || beltN(x, y) >= 3; };
     const queue = [];
     const pull = (x, y, kind) => { sinks.set(idx(x, y), kind); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && live.has(k) && beltN(x + dx, y + dy) <= 1 && (!dist.has(k) || dist.get(k) > 1)) { dist.set(k, 1); queue.push(k); } } };   // only a belt that ends at it: a chest beside a run never captures the run
     for (const { x, y } of chestTiles(state)) pull(x, y, 'chest');
@@ -1164,7 +1166,7 @@ export function beltStep(state) {
   const tiles = [...net.dist.entries()].sort((a, b) => a[1] - b[1]);
   for (const [k, d] of tiles) {
     const x = k % w.w, y = (k - x) / w.w, t = w.tiles[k]; if (!t.load?.length) continue;
-    if (t.obj?.kind === 'splitter' || t.obj?.kind === 'filter') { splitStep(state, t, x, y, net); continue; }
+    if (isSorter(t.obj?.kind)) { splitStep(state, t, x, y, net); continue; }
     for (const [dx, dy] of N4) {
       const n = tileAt(w, x + dx, y + dy), nk = idx(x + dx, y + dy); if (!n) continue;
       if (d === 1 && net.sinks.has(nk)) sinkTake(state, n, t.load);
@@ -1178,7 +1180,8 @@ export function beltStep(state) {
     for (const o of by) { pour(t.obj.held, o.t.load = o.t.load || [], B.holds); if (!t.obj.held.length) break; }
   }
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
-  for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj); } }   // a hopper by a crate tips in as it goes
+  for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj); }   // a hopper by a crate tips in as it goes
+    for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isChest(n) && t.obj.held.length) fillChests(state, n, t.obj.held); } }   // Build 167: and into the chests beside it, crates first
   for (const { x, y, t } of machineTiles(state, 'dryer')) {
     if (!pw.on.has(idx(x, y)) || !t.obj.out?.length) continue;
     const by = N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy), back: (i + 2) % 4, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k) && beltDir(state, o.x, o.y) !== o.back).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
@@ -1194,7 +1197,7 @@ function sinkTake(state, n, load) {
   if (n.obj?.kind === 'dryer') return pour(load, n.obj.held = n.obj.held || [], CONFIG.power.dryer.holds);
   let moved = 0;
   if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length) { const room = CONFIG.truck.crateHolds - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
-  if (n.obj?.kind === 'chest') { while (load.length) { const it = load[0], left = addItem(n.obj, pileItem(it)); const got = it.qty - left; if (!got) break; moved += got; it.qty = left; if (!it.qty) load.shift(); } return moved; }
+  if (n.obj?.kind === 'chest') return fillChests(state, n, load);
   if (n.t === 'compost') {
     const cp = state.compost; if (cp.running || cp.ready) return 0;
     for (let i = load.length - 1; i >= 0; i--) {
@@ -1207,14 +1210,56 @@ function sinkTake(state, n, load) {
   }
   return moved;
 }
+// Build 167: chests standing side by side are one store: what doesn't fit in the first goes on into the chests touching it,
+// and the ones touching those, nearest first. Returns how many went in.
+function fillChests(state, n, load) {
+  const w = state.world, start = w.tiles.indexOf(n); if (start < 0) return 0;
+  const seen = new Set([start]), queue = [start]; let moved = 0;
+  while (queue.length && load.length) {
+    const k = queue.shift(), c = w.tiles[k].obj;
+    for (let i = 0; i < load.length;) { const it = load[i], left = addItem(c, pileItem(it)), got = it.qty - left; moved += got; it.qty = left; if (!it.qty) load.splice(i, 1); else i++; }
+    const x = k % w.w, y = (k - x) / w.w;
+    for (const [dx, dy] of N4) { const nk = (y + dy) * w.w + x + dx; if (isChest(tileAt(w, x + dx, y + dy)) && !seen.has(nk)) { seen.add(nk); queue.push(nk); } }
+  }
+  return moved;
+}
+export const isSorter = k => k === 'splitter' || k === 'filter' || k === 'gate';
+// the cart's buyer keeps one order per kind: a crop, and its dried goods apart from it (see priceCrate)
+export const demandKey = it => it.product ? `${it.species}:${it.product}` : it.species;
+export const gateQuota = o => CONFIG.demand.full * (1 + (o.tier || 0));
+// Does this way out of a gate lead to a sale (a delivery crate, or a hopper beside a crate)? true, false, or null when it
+// can't tell (the belt runs through another splitter, filter or gate first). Followed along the belt; cached until it changes.
+const SALE = new Map();
+function leadsToSale(state, out) {
+  if (out.sink) return out.sink === 'crate' || (out.sink === 'hopper' && hopperByCrate(out.x, out.y, state));
+  const w = state.world, key = `${state.beltRev || 0}:${state.lineRev || 0}:${out.x},${out.y}`; if (SALE.has(key)) return SALE.get(key);
+  if (SALE.size > 500) SALE.clear();
+  let x = out.x, y = out.y, ans = null;
+  for (let n = 0; n < 600; n++) {
+    if (isSorter(tileAt(w, x, y)?.obj?.kind)) break;
+    const d = beltDir(state, x, y); if (d < 0) break;
+    const nx = x + N4[d][0], ny = y + N4[d][1], nt = tileAt(w, nx, ny);
+    if (!nt?.belt) { ans = isDcrate(nt) ? true : nt?.obj?.kind === 'hopper' ? hopperByCrate(nx, ny, state) : false; break; }
+    x = nx; y = ny;
+  }
+  SALE.set(key, ans); return ans;
+}
+// a gate's two ways: the one that leads to a sale (when exactly one does), the other for the rest; swapped by hand if need be
+export function gateSides(state, x, y, o, outs = splitOutputs(state, x, y)) {
+  const sale = outs.map(oo => leadsToSale(state, oo)), auto = sale.filter(v => v === true).length === 1;
+  let a = auto ? sale.indexOf(true) : 0, b = outs.findIndex((_, i) => i !== a); if (b < 0) b = a;
+  if (o.swap) [a, b] = [b, a];
+  return { A: outs[a], B: outs[b], auto };
+}
+export function cycleGate(state, x, y) { const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'gate') return fail(''); t.obj.tier = ((t.obj.tier || 0) + 1) % 3; return { ok: true, msg: '', float: `First ${gateQuota(t.obj)} of each` }; }
 // Where a splitter or a filter can send things: belt beside it that does not flow into it, and any sink beside it. Sorted
 // nearest-to-a-sink first, then north, east, south, west.
 export function splitOutputs(state, x, y) {
   const w = state.world, net = beltNet(state), idx = (xx, yy) => yy * w.w + xx, d = net.dist.get(idx(x, y)), out = [];
   for (let i = 0; i < 4; i++) {
     const [dx, dy] = N4[i], n = tileAt(w, x + dx, y + dy), nk = idx(x + dx, y + dy); if (!n) continue;
-    if (d === 1 && net.sinks.has(nk)) out.push({ dir: i, tile: n, dist: 0, sink: net.sinks.get(nk) });
-    else if (n.belt && net.dist.has(nk) && beltDir(state, x + dx, y + dy) !== (i + 2) % 4) out.push({ dir: i, tile: n, dist: net.dist.get(nk), sink: null });
+    if (d === 1 && net.sinks.has(nk)) out.push({ dir: i, tile: n, dist: 0, sink: net.sinks.get(nk), x: x + dx, y: y + dy });
+    else if (n.belt && net.dist.has(nk) && beltDir(state, x + dx, y + dy) !== (i + 2) % 4) out.push({ dir: i, tile: n, dist: net.dist.get(nk), sink: null, x: x + dx, y: y + dy });
   }
   return out.sort((a, b) => a.dist - b.dist || a.dir - b.dir);
 }
@@ -1235,6 +1280,12 @@ function splitStep(state, t, x, y) {
       for (let k = 0; k < outs.length && !sent; k++) { const pick = outs[(o.turn + k) % outs.length]; if (sendOne(state, t.load, 0, pick)) { o.turn = (o.turn + k + 1) % outs.length; sent = true; } }
       if (!sent) break;
     }
+  } else if (o.kind === 'gate') {   // Build 167: the first so many of each kind this pickup toward the sale, the rest the other way
+    const { A, B } = gateSides(state, x, y, o, outs), cap = gateQuota(o); o.sent = o.sent || {};
+    for (let i = t.load.length - 1; i >= 0; i--) {
+      const key = demandKey(t.load[i]);
+      for (let guard = 0; guard < 16 && t.load[i] && demandKey(t.load[i]) === key; guard++) { const pass = (o.sent[key] || 0) < cap; if (!sendOne(state, t.load, i, pass ? A : B)) break; if (pass) o.sent[key] = (o.sent[key] || 0) + 1; }
+    }
   } else {
     const A = outs[o.swap ? Math.min(1, outs.length - 1) : 0], B = outs[o.swap ? 0 : Math.min(1, outs.length - 1)];
     const matchOf = it => o.rule === 'species' ? it.species === o.species : !!it.product;
@@ -1248,16 +1299,25 @@ export function setFilter(state, x, y, item) {
   if (item.kind === 'crop' || item.kind === 'seed') { t.obj.rule = 'species'; t.obj.species = item.species; return { ok: true, msg: '', float: `Sorts ${state.species[item.species]?.name || 'that'}` }; }
   return fail('Show it a crop, a seed or dried goods');
 }
-export function swapFilter(state, x, y) { const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'filter') return fail(''); t.obj.swap = !t.obj.swap; return { ok: true, msg: '', float: 'Swapped' }; }
+export function swapFilter(state, x, y) { const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'filter' && t?.obj?.kind !== 'gate') return fail(''); t.obj.swap = !t.obj.swap; return { ok: true, msg: '', float: 'Swapped' }; }
 // the hover card's words for a splitter or a filter
 export function describeSplit(state, x, y) {
   const t = tileAt(state.world, x, y), o = t?.obj, outs = splitOutputs(state, x, y), word = oo => `${DIR_WORD[oo.dir]}${oo.sink ? ' into the ' + oo.sink : ''}`;
   if (!o) return { title: '' };
-  if (!beltRunning(state, x, y)) return { title: o.kind === 'splitter' ? 'Splitter' : 'Filter', sub: 'Still: this belt runs to nothing.' };
+  const title = o.kind === 'splitter' ? 'Splitter' : o.kind === 'gate' ? 'Quota gate' : 'Filter';
+  if (!beltRunning(state, x, y)) return { title, sub: 'Still: this belt runs to nothing.' };
+  if (o.kind === 'gate') {   // Build 167
+    if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
+    const { A, B, auto } = gateSides(state, x, y, o, outs), cap = gateQuota(o), sent = Object.entries(o.sent || {}).filter(([, n]) => n > 0);
+    const name = k => { const [sp, prod] = String(k).split(':'); return (prod ? 'dried ' : '') + (state.species[sp]?.name || '?'); };
+    const so = sent.length ? ` This pickup so far: ${sent.slice(0, 4).map(([k, n]) => `${Math.min(n, cap)} ${name(k)}${n >= cap ? ' (full)' : ''}`).join(', ')}${sent.length > 4 ? '…' : ''}.` : '';
+    const tier = cap === CONFIG.demand.full ? 'the full-price ones' : `down to ${Math.round(CONFIG.demand.steps[Math.min(CONFIG.demand.steps.length - 1, (o.tier || 1) - 1)] * 100)}% of the price`;
+    return { title, sub: `The first ${cap} of each crop each pickup go ${word(A)} (${tier}), the rest ${word(B)}.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: if that\'s wrong, click it holding anything to swap.'}${so} Empty hands change the number (${CONFIG.demand.full}, ${CONFIG.demand.full * 2}, ${CONFIG.demand.full * 3}).` };
+  }
   if (o.kind === 'splitter') return { title: 'Splitter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `Sends each crop in turn: ${outs.map(word).join(', ')}.` };
   const A = outs[o.swap ? Math.min(1, outs.length - 1) : 0], B = outs[o.swap ? 0 : Math.min(1, outs.length - 1)];
   const what = o.rule === 'species' ? `${state.species[o.species]?.name || 'That species'} goes` : 'Dried goods go';
-  return { title: 'Filter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `${what} ${word(A)}, everything else ${word(B)}. Click it with a crop, a seed or dried goods to sort by that; empty hands swap the sides.` };
+  return { title, sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `${what} ${word(A)}, everything else ${word(B)}. Click it with a crop, a seed or dried goods to sort by that; empty hands swap the sides.` };
 }
 // Once a game hour while you are awake the belts take an extra step (the planters work by the clock now, see planterTick).
 export function machinePass(state) {

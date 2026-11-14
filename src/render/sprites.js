@@ -640,7 +640,7 @@ export function fitIcon(key, img) {
 }
 export const pumpIcon = (level = 0) => fitIcon(`pump${level}`, pumpSprite(level, 0));
 export const stationIcon = kind =>   // a digit on a tiered machine (picker2) picks its tier
-  kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : kind === 'dryer' ? fitIcon('dryer', dryerSprite(0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
+  kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : kind === 'dryer' ? fitIcon('dryer', dryerSprite(0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
 // Belt: a dark rubber band on a frame, 8 wide, running to each neighbour in `mask` (1 up, 2 right, 4 down, 8 left),
 // drawn over pipe and line. `dir` is the way it carries (0 up, 1 right, 2 down, 3 left; -1 still): chevrons point
 // that way and `frame` (0–3) slides them along. A still belt shows plain treads.
@@ -661,6 +661,15 @@ export function filterSprite(swap = false) {
     P.rect(5, 5, 6, 6, '#2c2d36');
     for (let i = 5; i <= 10; i += 2) { P.rect(i, 5, 1, 6, PAL.metalLight); P.rect(5, i, 6, 1, PAL.metalLight); }   // the sieve
     P.rect(swap ? 11 : 3, 7, 2, 2, '#8a5a2b'); P.rect(swap ? 3 : 11, 7, 2, 2, '#5fa14a');
+  });
+}
+// Build 167: the quota gate: a little turnstile with a tally of 1–3 lamps lit for 8, 16 or 24 of each
+export function gateSprite(tier = 0) {
+  return sprite(`gate1:${tier}`, 16, 16, P => {
+    plate(P);
+    P.rect(7, 5, 2, 8, '#2c2d36');                                   // the post
+    P.rect(4, 7, 8, 2, SIGN); P.rect(4, 7, 1, 2, '#c9cbbd'); P.rect(11, 7, 1, 2, '#c9cbbd');   // the arm across
+    for (let i = 0; i < 3; i++) P.rect(5 + i * 2, 11, 1, 1, i <= tier ? '#f6c453' : PAL.metalDark);   // the tally
   });
 }
 export function beltSprite(mask = 0, dir = -1, frame = 0) {

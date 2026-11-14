@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 166,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 167,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -84,7 +84,10 @@ export const CONFIG = {
     dryer: { price: 320, holds: 8, output: 12, batch: 4, power: 1, baseHours: 3, skinHours: 5 },
     // Build 71: a splitter sits on a belt tile and sends each crop that arrives down a different way in turn; a filter sends dried
     // goods one way and everything else the other (click it to swap the sides). Neither needs power: the belt carries them.
-    splitter: { price: 60 }, filter: { price: 90 } },
+    splitter: { price: 60 }, filter: { price: 90 },
+    // Build 167: the quota gate sits on a belt tile and lets the first `demand.full` (×1, ×2 or ×3, click to change) of each
+    // crop through toward the crate each pickup, the rest the other way: only what fetches full price goes to sell
+    gate: { price: 150 } },
   // Flow has a range in tiles, like a signal. The well gives `wellHead` tiles of flow to the pipe leaving it; every tile
   // travelled costs 1; where the pipe splits, each branch gets what it asks for (the sprinklers and tiles beyond it) and
   // what none asked for is shared evenly, so a short stub never starves a long run; a sprinkler drinks its
