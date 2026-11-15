@@ -1316,12 +1316,12 @@ export function gateSides(state, x, y, o, outs = splitOutputs(state, x, y)) {
 export function cycleGate(state, x, y) { const t = tileAt(state.world, x, y), o = t?.obj; if (o?.kind !== 'gate') return fail(''); o.keep = (gateKeepIdx(o) + 1) % GATE_KEEP.length; delete o.tier; delete o.sent; return { ok: true, msg: '', float: `Keep 1 in ${gateKeepN(o)}` }; }
 // Where a splitter or a filter can send things: belt beside it that does not flow into it, and any sink beside it. Sorted
 // nearest-to-a-sink first, then north, east, south, west.
-export function splitOutputs(state, x, y) {
-  const w = state.world, net = beltNet(state), idx = (xx, yy) => yy * w.w + xx, d = net.dist.get(idx(x, y)), out = [];
+export function splitOutputs(state, x, y, shape = false) {   // Build 177: shape = as the belt would run with power
+  const w = state.world, net = beltNet(state, shape), idx = (xx, yy) => yy * w.w + xx, d = net.dist.get(idx(x, y)), out = [];
   for (let i = 0; i < 4; i++) {
     const [dx, dy] = N4[i], n = tileAt(w, x + dx, y + dy), nk = idx(x + dx, y + dy); if (!n) continue;
     if (d === 1 && net.sinks.has(nk)) out.push({ dir: i, tile: n, dist: 0, sink: net.sinks.get(nk), x: x + dx, y: y + dy });
-    else if (n.belt && net.dist.has(nk) && beltDir(state, x + dx, y + dy) !== (i + 2) % 4) out.push({ dir: i, tile: n, dist: net.dist.get(nk), sink: null, x: x + dx, y: y + dy });
+    else if (n.belt && net.dist.has(nk) && beltDir(state, x + dx, y + dy, shape) !== (i + 2) % 4) out.push({ dir: i, tile: n, dist: net.dist.get(nk), sink: null, x: x + dx, y: y + dy });
   }
   return out.sort((a, b) => a.dist - b.dist || a.dir - b.dir);
 }
@@ -1396,7 +1396,19 @@ export function filterRoute(state, F, it) {
 }
 const filterAt = (state, x, y) => { const t = tileAt(state.world, x, y); return t?.obj?.kind === 'filter' ? t.obj : null; };
 // the panel: what the two ways are and what each names
-export function filterView(state, x, y) { const o = filterAt(state, x, y); if (!o) return null; const outs = splitOutputs(state, x, y); if (outs.length < 2) return { outs }; return { outs, ...filterSetup(state, o, outs) }; }
+// Build 177: set up before the belt runs too: read as the belt would run once its hopper has power; `why` when it can't tell
+export function filterView(state, x, y) {
+  const o = filterAt(state, x, y); if (!o) return null;
+  let outs = splitOutputs(state, x, y), still = false;
+  if (outs.length < 2) { const so = splitOutputs(state, x, y, true); if (so.length > outs.length) { outs = so; still = !beltRunning(state, x, y); } }
+  if (outs.length < 2) return { outs, why: beltStill(state, x, y) || 'Only one way out: it needs belt leading away on two sides.' };
+  return { outs, still, ...filterSetup(state, o, outs) };
+}
+// why a belt tile stands still, in words (null when it runs)
+export function beltStill(state, x, y) {
+  if (beltRunning(state, x, y)) return null;
+  return beltNet(state, true).dist.has(y * state.world.w + x) ? 'Still: the hopper at the end of this belt has no power (or is switched off).' : 'Still: this belt doesn\'t end at a hopper, crate or chest, so it has no way to run. Lay it right up to one.';
+}
 export function toggleFilterType(state, x, y, dir, key) {
   const v = filterView(state, x, y); if (!v?.ways?.[dir] || !FTYPE[key]) return fail('');
   const w = v.ways[dir], on = w.types.includes(key);
@@ -1421,7 +1433,7 @@ export function describeSplit(state, x, y) {
   const t = tileAt(state.world, x, y), o = t?.obj, outs = splitOutputs(state, x, y), word = oo => `${DIR_WORD[oo.dir]}${oo.sink ? ' into the ' + oo.sink : ''}`;
   if (!o) return { title: '' };
   const title = o.kind === 'splitter' ? 'Splitter' : o.kind === 'gate' ? 'Seed gate' : 'Filter';
-  if (!beltRunning(state, x, y)) return { title, sub: 'Still: this belt runs to nothing.' };
+  if (!beltRunning(state, x, y)) return { title, sub: beltStill(state, x, y) };
   if (o.kind === 'gate') {
     if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
     const { A, B, auto } = gateSides(state, x, y, o, outs), N = gateKeepN(o);

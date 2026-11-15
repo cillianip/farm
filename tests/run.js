@@ -2173,5 +2173,16 @@ await test('Build 174: crops on a belt corner ride round the bend; a stopped bel
   S.dryerPass(s); assert.equal(tile(X + 2, y0 + 1).obj.doing?.qty, D2.batch, 'a batch of ' + D2.batch);
   assert.equal(CONFIG.time.dayRealSeconds, 576);
 });
+await test('Build 177: a filter on a belt that does not run yet can still be set up, as the belt would run; it says why the belt is still', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  const y0 = Y + 4; for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = [];
+  tile(X + 2, y0).obj = { kind: 'filter' }; s.beltRev = 1;
+  let v = S.filterView(s, X + 2, y0); assert.ok(!v.two && /doesn't end at a hopper/.test(v.why), 'no end: ' + v.why);
+  tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; tile(X + 2, y0 - 2).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) }; s.beltRev = 2;
+  v = S.filterView(s, X + 2, y0); assert.ok(v.two?.length === 2 && v.still, 'set up as it would run'); assert.ok(/no power/.test(S.beltStill(s, X + 2, y0)));
+  assert.ok(S.toggleFilterType(s, X + 2, y0, 1, 'regrow').ok);
+  for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; s.lineRev = 1;
+  v = S.filterView(s, X + 2, y0); assert.ok(!v.still && v.ways[1].types.includes('regrow'), 'powered: the setting holds'); assert.equal(S.beltStill(s, X + 2, y0), null);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

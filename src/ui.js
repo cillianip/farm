@@ -516,7 +516,8 @@ export class UI {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'filter') return;
     this.show('Filter', body => {
       const v = S.filterView(s, x, y), name = d => S.DIR_WORD[d][0].toUpperCase() + S.DIR_WORD[d].slice(1), word = oo => `${name(oo.dir)}${oo.sink ? ', into the ' + oo.sink : ''}`;
-      if (!v?.two) { body.appendChild(el('div', 'muted', 'It needs belt leading away on two sides before it can sort. Lay belt off two sides of it, then set it up here.')); return; }
+      if (!v?.two) { body.appendChild(el('div', 'muted', esc(v?.why || 'It needs belt leading away on two sides.'))); return; }
+      if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it sorts once the belt runs.')));
       const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
       if (!v.two.some(oo => oo.dir === this.filterSide)) this.filterSide = v.two[0].dir;
       body.appendChild(el('div', 'muted', 'Each way takes what it names: a type, or crops you put in. A crop goes the way that names it; anything neither way names goes the way marked for everything else.'));
