@@ -2184,5 +2184,16 @@ await test('Build 177: a filter on a belt that does not run yet can still be set
   for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; s.lineRev = 1;
   v = S.filterView(s, X + 2, y0); assert.ok(!v.still && v.ways[1].types.includes('regrow'), 'powered: the setting holds'); assert.equal(S.beltStill(s, X + 2, y0), null);
 });
+await test('Build 178: the seed gate\'s panel sets the ratio and which way the kept crops go, whatever it guessed', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot');
+  const y0 = Y + 4; for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; tile(X + 5, y0 + 1).obj = { kind: 'dcrate', items: [] }; s.lineRev = 1;
+  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = []; tile(X + 2, y0 - 2).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) };
+  const g = { kind: 'gate', keep: 1 }; tile(X + 2, y0).obj = g; s.beltRev = 1;
+  let v = S.gateView(s, X + 2, y0); assert.equal(v.B.dir, 0, 'it guesses: kept north to the chest, the crate side east');
+  assert.ok(S.setGateWay(s, X + 2, y0, 1).ok); v = S.gateView(s, X + 2, y0); assert.equal(v.B.dir, 1, 'kept east now'); assert.equal(v.A.dir, 0, 'the rest north');
+  assert.ok(S.setGateKeep(s, X + 2, y0, 0).ok); assert.equal(S.gateKeepN(g), 4);
+  tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 4 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 2; i++) tickMinutes(s, 1);
+  assert.equal(S.heldCount(tile(X + 2, y0 - 1).load), 3, 'three of four north, to sell'); assert.ok(S.heldCount(tile(X + 3, y0).load) + S.heldCount(tile(X + 4, y0).load) + S.heldCount(tile(X + 5, y0).obj.held) === 1, 'the kept one east');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

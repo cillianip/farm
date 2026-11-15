@@ -510,6 +510,22 @@ export class UI {
   // The chest by the porch: your five pockets on top, the chest below. Click moves a stack across, right-click moves
   // one, and dragging a stack onto any slot puts it there (onto a like stack it merges, onto another it swaps).
   // The dryer: what waits on top, the batch under way, the tray; your crops to load; the tray to take.
+  // Build 178: the seed gate's panel: how many it keeps, and which way the kept ones go
+  openGate(x, y) {
+    const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'gate') return;
+    this.show('Seed gate', body => {
+      const v = S.gateView(s, x, y), name = d => S.DIR_WORD[d][0].toUpperCase() + S.DIR_WORD[d].slice(1), word = oo => `${name(oo.dir)}${oo.sink ? ', into the ' + oo.sink : ''}`;
+      const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
+      body.appendChild(el('div', 'muted', 'Keeps some of every crop back for seed: the first of each, then every Nth, goes the kept way; the rest, and all dried goods, go the other way to sell. If one way is jammed full they go the other way.'));
+      body.appendChild(el('div', 'pc-sec', 'Keep'));
+      const ks = el('div', 'flt-chips'); S.GATE_KEEP.forEach((n, k) => { const b = el('button', S.gateKeepIdx(o) === k ? 'primary small' : 'small', `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); }); body.appendChild(ks);
+      body.appendChild(el('div', 'pc-sec', 'Kept for seed go'));
+      if (!v?.A) { body.appendChild(el('div', 'muted', esc(v?.why || 'It needs belt leading away on two sides.'))); return; }
+      if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it works once the belt runs.')));
+      const ws = el('div', 'flt-chips'); for (const oo of v.outs.slice(0, 2)) { const b = el('button', oo.dir === v.B.dir ? 'primary small' : 'small', esc(word(oo))); b.onclick = () => done(S.setGateWay(s, x, y, oo.dir)); ws.appendChild(b); } body.appendChild(ws);
+      const N = S.gateKeepN(o); body.appendChild(el('div', 'muted', `1 in ${N} of each crop goes ${esc(word(v.B).toLowerCase())}; the other ${N - 1}, and dried goods, go ${esc(word(v.A).toLowerCase())} to sell.`));
+    }, 'gate');
+  }
   // Build 176: the filter's panel: a column a way out, each naming what it takes by type (words) and by crops put in from
   // your pockets (read, not used up); one way marked for everything else
   openFilter(x, y) {

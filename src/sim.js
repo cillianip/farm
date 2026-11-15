@@ -1311,8 +1311,19 @@ export function gateSides(state, x, y, o, outs = splitOutputs(state, x, y)) {
   const sale = outs.map(oo => leadsToSale(state, oo)), auto = sale.filter(v => v === true).length === 1;
   let a = auto ? sale.indexOf(true) : 0, b = outs.findIndex((_, i) => i !== a); if (b < 0) b = a;
   if (o.swap) [a, b] = [b, a];
+  { const k = outs.findIndex(oo => oo.dir === o.keepDir); if (k >= 0 && outs.length > 1) { b = k; a = outs.findIndex((_, i) => i !== k); return { A: outs[a], B: outs[b], auto: true }; } }   // Build 178: the way you chose for the kept ones
   return { A: outs[a], B: outs[b], auto };
 }
+// Build 178: the seed gate's panel: the ratio, and which way the kept ones go (the rest go the other way, to sell)
+export function gateView(state, x, y) {
+  const t = tileAt(state.world, x, y), o = t?.obj; if (o?.kind !== 'gate') return null;
+  let outs = splitOutputs(state, x, y), still = false;
+  if (outs.length < 2) { const so = splitOutputs(state, x, y, true); if (so.length > outs.length) { outs = so; still = !beltRunning(state, x, y); } }
+  if (outs.length < 2) return { outs, why: beltStill(state, x, y) || 'Only one way out: it needs belt leading away on two sides.' };
+  return { outs, still, ...gateSides(state, x, y, o, outs) };
+}
+export function setGateKeep(state, x, y, k) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'gate' || !(k >= 0 && k < GATE_KEEP.length)) return fail(''); o.keep = k; delete o.tier; delete o.sent; return { ok: true, msg: '' }; }
+export function setGateWay(state, x, y, dir) { const o = tileAt(state.world, x, y)?.obj, v = gateView(state, x, y); if (!v?.A || !v.outs.some(oo => oo.dir === dir)) return fail(''); o.keepDir = dir; delete o.swap; return { ok: true, msg: '' }; }
 export function cycleGate(state, x, y) { const t = tileAt(state.world, x, y), o = t?.obj; if (o?.kind !== 'gate') return fail(''); o.keep = (gateKeepIdx(o) + 1) % GATE_KEEP.length; delete o.tier; delete o.sent; return { ok: true, msg: '', float: `Keep 1 in ${gateKeepN(o)}` }; }
 // Where a splitter or a filter can send things: belt beside it that does not flow into it, and any sink beside it. Sorted
 // nearest-to-a-sink first, then north, east, south, west.
@@ -1437,8 +1448,8 @@ export function describeSplit(state, x, y) {
   if (o.kind === 'gate') {
     if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
     const { A, B, auto } = gateSides(state, x, y, o, outs), N = gateKeepN(o);
-    return { title, sub: `Keeps 1 in ${N} of each crop for seed, ${word(B)}; the rest, and all dried goods, go ${word(A)} to sell. A way that is full sends to the other.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: if that\'s wrong, click it holding anything to swap.'}`,
-      help: `For seeds: the first of each crop, then every ${N === 4 ? '4th' : N + 'th'}, goes ${word(B)}, to a chest for the seed rack. If that way is jammed full they go to sell instead, and if the selling way is full they go ${word(B)}: the belt only stops when both are. To keep only crops that don't regrow, put a filter set to regrowing crops before it. Empty hands change it: keep 1 in ${GATE_KEEP.join(', ')}.` };
+    return { title, sub: `Keeps 1 in ${N} of each crop for seed, ${word(B)}; the rest, and all dried goods, go ${word(A)} to sell. A way that is full sends to the other.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: click it to choose.'}`,
+      help: `For seeds: the first of each crop, then every ${N === 4 ? '4th' : N + 'th'}, goes ${word(B)}, to a chest for the seed rack. If that way is jammed full they go to sell instead, and if the selling way is full they go ${word(B)}: the belt only stops when both are. To keep only crops that don't regrow, put a filter set to regrowing crops before it. Click it to set the ratio (1 in ${GATE_KEEP.join(', ')}) and which way the kept ones go.` };
   }
   if (o.kind === 'splitter') return { title: 'Splitter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `Sends each crop in turn: ${outs.map(word).join(', ')}.` };
   if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
