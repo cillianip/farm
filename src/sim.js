@@ -759,7 +759,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.belt) return fail('Not on the belt: beside it');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.obj = item.kind === 'dryer' ? { kind: 'dryer', held: [], out: [], doing: null } : item.kind === 'planter' ? { kind: 'planter', level: item.level || 0, seeds: [], bags: [] } : item.kind === 'picker' ? { kind: 'picker', level: item.level || 0, held: [] } : { kind: item.kind, held: [] }; state.lineRev = (state.lineRev || 0) + 1;
+    t.obj = item.kind === 'dryer' ? { kind: 'dryer', level: item.level || 0, held: [], out: [], doing: null } : item.kind === 'planter' ? { kind: 'planter', level: item.level || 0, seeds: [], bags: [] } : item.kind === 'picker' ? { kind: 'picker', level: item.level || 0, held: [] } : { kind: item.kind, held: [] }; state.lineRev = (state.lineRev || 0) + 1;
     const beltBy = N4.some(([dx, dy]) => tileAt(state.world, x + dx, y + dy)?.belt);
     return { ok: true, msg: machinePowered(state, x, y) ? item.kind === 'planter' ? 'Load it with seeds, and bags if you have them: it plants the empty beds around it' : beltBy ? '' : item.kind === 'picker' ? 'Lay belt beside it to a hopper, or empty it by hand' : item.kind === 'dryer' ? 'Run belt to it, or load it by hand; belt leading away carries what it dries' : 'Run belt to it from the pickers' : linePowered(state, x, y) ? 'No power: the generator runs all it can' : 'Dead: no generator on this line', float: 'Set' };
   }
@@ -1072,7 +1072,8 @@ const viewOf = (t, o) => Object.create(t, { obj: { value: o, writable: true, enu
 export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !o ? null : o === t.obj ? t : viewOf(t, o); };
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
-export const machineTier = o => o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : CONFIG.power[o.kind];
+export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
+export const machineTier = o => o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {
@@ -1135,16 +1136,17 @@ function addTail(held, it) { const last = held[held.length - 1]; if (last && pil
 // The belt network: every belt tile that runs, with its distance along the belt to the nearest powered hopper (a
 // hopper's motor drives the belt that reaches it, so belt with no live hopper at its end stands still). Cached until
 // belt is laid or picked up (state.beltRev) or the power changes (state.lineRev).
-const BELTS = new WeakMap();
-export function beltNet(state) {
-  const w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = BELTS.get(state);
+const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
+// Build 174: `shape` = the way each belt would run with every hopper and dryer powered, for drawing a stopped belt's crops
+export function beltNet(state, shape = false) {
+  const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
   if (hit && hit.rev === rev && hit.w === w) return hit;
   const idx = (x, y) => y * w.w + x, net = lineNet(state), dist = new Map(), sinks = new Map();
   const seed = (x, y, kind, queue, only = null) => { sinks.set(idx(x, y), kind); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && !dist.has(k) && (!only || only.has(k))) { dist.set(k, 1); queue.push(k); } } };
   const flood = queue => { while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && !dist.has(k)) { dist.set(k, d + 1); queue.push(k); } } } };
   // hoppers first, then dryers over whatever belt no hopper reaches: a belt that can reach a hopper always runs to it, so a
   // dryer's feed is a run that ends at the dryer and its tray goes out on a run that leads on to a hopper
-  for (const kind of ['hopper', 'dryer']) { const queue = []; for (const { x, y } of machineTiles(state, kind)) if (net.on.has(idx(x, y))) seed(x, y, kind, queue); flood(queue); }
+  for (const kind of ['hopper', 'dryer']) { const queue = []; for (const { x, y } of machineTiles(state, kind)) if (shape || net.on.has(idx(x, y))) seed(x, y, kind, queue); flood(queue); }
   // then chests and the compost bin, which have no motor: only belt that a powered hopper or dryer already drives can run on to them
   { const live = new Set(); const stack = [...dist.keys()]; const comp = new Set(stack);
     while (stack.length) { const j = stack.pop(); live.add(j); const x = j % w.w, y = (j - x) / w.w; for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && !comp.has(k)) { comp.add(k); stack.push(k); } } }
@@ -1159,14 +1161,14 @@ export function beltNet(state) {
     for (const { x, y } of dcrateTiles(state)) pull(x, y, 'crate');
     { const C = objectPos(state, 'compost'); if (C && tileAt(w, C.x, C.y)?.t === 'compost') pull(C.x, C.y, 'compost'); }
     while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && live.has(k) && !barrier(x + dx, y + dy) && (!dist.has(k) || dist.get(k) > d + 1)) { dist.set(k, d + 1); queue.push(k); } } } }
-  const out = { rev, w, dist, sinks }; BELTS.set(state, out);
+  const out = { rev, w, dist, sinks }; CACHE.set(state, out);
   return out;
 }
 export const beltRunning = (state, x, y) => !!tileAt(state.world, x, y)?.belt && beltNet(state).dist.has(y * state.world.w + x);
 // Which way a running belt tile carries: the neighbour one step nearer the hopper (0 up, 1 right, 2 down, 3 left), or
 // the powered hopper itself at the end of the run; -1 when it stands still.
-export function beltDir(state, x, y) {
-  const w = state.world, net = beltNet(state), d = net.dist.get(y * w.w + x); if (d == null) return -1;
+export function beltDir(state, x, y, shape = false) {
+  const w = state.world, net = beltNet(state, shape), d = net.dist.get(y * w.w + x); if (d == null) return -1;
   if (d === 1) { for (const kind of ['hopper', 'dryer', 'crate', 'chest', 'compost']) for (let i = 0; i < 4; i++) { const [dx, dy] = N4[i], k = (y + dy) * w.w + x + dx; if (net.sinks.get(k) === kind) return i; } return -1; }
   for (let i = 0; i < 4; i++) { const [dx, dy] = N4[i], k = (y + dy) * w.w + x + dx; if (tileAt(w, x + dx, y + dy)?.belt && net.dist.get(k) === d - 1) return i; }
   return -1;
@@ -1227,9 +1229,21 @@ export function beltStep(state) {
 }
 // Build 171: where the i-th crop on a belt tile rides (tile units, its middle), front first: in single file along the way
 // the belt runs, a little over each other. The screen slides each crop from where the last step left it to here.
+// Build 174: along the belt's own path: in from the side that feeds it, out the way it runs, so on a corner they ride
+// round the bend; a stopped belt (no power) keeps the way it would run
 export function beltSlot(state, x, y, i) {
-  const d = beltDir(state, x, y), D = [[0, -1], [1, 0], [0, 1], [-1, 0]][d < 0 ? 1 : d], a = 0.5 - (i + 0.5) / CONFIG.power.belt.holds;
-  return [x + 0.5 + D[0] * a, y + 0.5 + D[1] * a];
+  const w = state.world; let shape = false, d = beltDir(state, x, y);
+  if (d < 0) { shape = true; d = beltDir(state, x, y, true); }
+  if (d < 0) d = [0, 2].some(j => tileAt(w, x + N4[j][0], y + N4[j][1])?.belt) && ![1, 3].some(j => tileAt(w, x + N4[j][0], y + N4[j][1])?.belt) ? 2 : 1;   // no hopper at all: lie along it
+  const back = beltBack(state, x, y, d, shape), s0 = 1 - (i + 0.5) / CONFIG.power.belt.holds, s = back < 0 ? 0.2 + 0.8 * s0 : s0;   // the end of a line: nothing hangs off the back
+  const v = N4[s >= 0.5 ? d : back < 0 ? (d + 2) % 4 : back], k = Math.abs(s - 0.5);
+  return [x + 0.5 + v[0] * k, y + 0.5 + v[1] * k];
+}
+// the side a belt tile's crops come in by: a belt behind it that runs into it, straight on if one does, else round a
+// bend; -1 when no belt runs into it (the start of a line)
+function beltBack(state, x, y, d, shape) {
+  const w = state.world, opp = (d + 2) % 4, feeds = [0, 1, 2, 3].filter(j => j !== d && tileAt(w, x + N4[j][0], y + N4[j][1])?.belt && beltDir(state, x + N4[j][0], y + N4[j][1], shape) === (j + 2) % 4);
+  return !feeds.length ? -1 : feeds.includes(opp) ? opp : feeds[0];
 }
 export const beltAnim = state => BELT_ANIM.get(state) || null;
 // a hopper's held pile into a delivery crate, as much as fits
@@ -1238,7 +1252,7 @@ function tipInto(held, crate) { crate.items = crate.items || []; while (held.len
 // the compost bin crops only (dried goods ride past), as much as its cap takes and only while its lid is open.
 function sinkTake(state, n, load) {
   if (n.obj?.kind === 'hopper') return pour(load, n.obj.held = n.obj.held || [], CONFIG.power.hopper.holds);
-  if (n.obj?.kind === 'dryer') return pour(load, n.obj.held = n.obj.held || [], CONFIG.power.dryer.holds);
+  if (n.obj?.kind === 'dryer') return pour(load, n.obj.held = n.obj.held || [], dryerTier(n.obj).holds);
   let moved = 0;
   if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length) { const room = CONFIG.truck.crateHolds - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
   if (n.obj?.kind === 'chest') return fillChests(state, n, load);
@@ -1434,9 +1448,9 @@ export function pickerTick(state, dtMinutes = 0) {
 // when the last one finished, so catching up after a sleep keeps the timing honest. Anything already dried passes
 // straight through to the tray. Returns how many pieces came off dried.
 export function dryerPass(state) {
-  const D = CONFIG.power.dryer, net = lineNet(state), idx = (x, y) => y * state.world.w + x; let done = 0;
+  const net = lineNet(state), idx = (x, y) => y * state.world.w + x; let done = 0;
   for (const { x, y, t } of machineTiles(state, 'dryer')) {
-    const o = t.obj; o.held = o.held || []; o.out = o.out || [];
+    const o = t.obj, D = dryerTier(o); o.held = o.held || []; o.out = o.out || [];
     for (let i = o.held.length - 1; i >= 0; i--) if (o.held[i].product) { const it = o.held[i]; const room = D.output - heldCount(o.out); if (room <= 0) break; const take = Math.min(room, it.qty); addHeld(o.out, { ...it, qty: take }); it.qty -= take; if (!it.qty) o.held.splice(i, 1); }
     if (!net.on.has(idx(x, y))) continue;   // unpowered: what is in it waits
     for (let guard = 0; guard < 64; guard++) {
@@ -1462,7 +1476,7 @@ export function loadDryer(state, slotIndex, x, y, n = Infinity) {
   if (it.kind === 'product') return fail('Already dried');
   if (it.kind !== 'crop') return fail('Only crops dry');
   if (!inReach(state, x, y)) return fail('Too far');
-  const o = t.obj; o.held = o.held || []; const room = CONFIG.power.dryer.holds - heldCount(o.held); if (room <= 0) return fail('The dryer is full');
+  const o = t.obj; o.held = o.held || []; const room = dryerTier(o).holds - heldCount(o.held); if (room <= 0) return fail('The dryer is full');
   const take = Math.min(room, it.qty, n); removeFromSlot(state.inventory, slotIndex, take); addHeld(o.held, { species: it.species, q: it.q || 0, qty: take });
   return { ok: true, msg: '', float: `+${take} in`, count: take };
 }
@@ -1518,7 +1532,7 @@ function statusOf(state, x, y, o) {
   if (o.kind === 'picker') return heldCount(o.held) >= machineTier(o).holds ? 'stop' : null;
   if (o.kind === 'hopper') return heldCount(o.held) >= CONFIG.power.hopper.holds ? 'stop' : null;
   if (o.kind === 'planter') return heldCount(o.seeds) ? null : 'wait';
-  if (heldCount(o.out) >= CONFIG.power.dryer.output) return 'stop';
+  if (heldCount(o.out) >= dryerTier(o).output) return 'stop';
   return o.doing || heldCount(o.held) ? null : 'wait';
 }
 export const planterCount = o => (o.seeds || []).reduce((n, s) => n + s.qty, 0) + (o.bags || []).reduce((n, b) => n + b.qty, 0);

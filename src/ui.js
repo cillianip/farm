@@ -16,6 +16,7 @@ import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
 import { growRealMinutes, RARE_TRAITS, shownSurface, defaultSurface } from './genetics.js';
 import { savedCopy } from './save.js';
+const isDone = it => /^(You have|All trays|Biggest|Sharpest|Quickest|Fully extended)/.test(it.blocked || '');   // bought, or as far as it goes
 const shapeWord = g => `${shownSurface(g) !== defaultSurface(g.archetype) ? shownSurface(g) + ' ' : ''}${g.archetype}${g.shapeMix > 0 ? '–' + g.shape2 : ''} ${g.family}`;   // the skin only when it is not the shape's own
 
 const $ = id => document.getElementById(id);
@@ -42,7 +43,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'sprinkler') src = sprinklerSprite(item.level || 0, 0);
   else if (item.kind === 'pipe') src = pipeSprite(10);
   else if (item.kind === 'pump') src = pumpIcon(item.level || 0);
-  else if (['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(item.kind)) src = stationIcon(item.level && ['generator', 'picker', 'planter'].includes(item.kind) ? item.kind + item.level : item.kind);
+  else if (['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(item.kind)) src = stationIcon(item.level && ['generator', 'picker', 'planter', 'dryer'].includes(item.kind) ? item.kind + item.level : item.kind);
   else if (item.kind === 'chest') src = chestSprite(false, false, item.level || 0);
   else if (item.kind === 'withered') src = witheredSprite();
   else if (item.kind === 'pulled') { const sp = species[item.species]; src = sp ? cropSprite(sp, item.unknown ? 1 : 2, 0) : witheredSprite(); }
@@ -444,7 +445,7 @@ export class UI {
     const s = this.state;
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(item.id) || /^(generator|picker|planter)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };
@@ -469,12 +470,13 @@ export class UI {
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
         body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
-        const seen = new Set();
+        const seen = new Set(), have = [];
         for (const first of list) {
           // a family (Sprinkler I/II/III, the pumps, the loans) is one row with a chip a tier: the chip picks which one the row shows and orders
           let fam = first.family ? list.filter(i => i.family === first.family) : [first];
-          if (first.upgrade) { const left = fam.filter(f => f.level !== 'owned'); fam = left.length ? left : fam.slice(-1); }   // Build 168: an upgrade replaces what you have: only what comes next
           if (first.family) { if (seen.has(first.family)) continue; seen.add(first.family); }
+          // Build 174: what you have (or have maxed) leaves the list; a family shows only what comes next, and a name in the line below
+          { const left = fam.filter(f => !isDone(f)); if (!left.length) { have.push(first.family ? `${first.family} (${fam[fam.length - 1].tier})` : first.name); continue; } fam = left; }
           this.catTier = this.catTier || {};
           const sel = first.family ? Math.min(this.catTier[first.family] ?? 0, fam.length - 1) : 0, item = fam[sel];
           const row = el('div', 'cat-row' + (item.blocked ? ' blocked' : item.afford ? ' afford' : ' cant'));
@@ -501,6 +503,7 @@ export class UI {
           row.appendChild(el('div', 'cat-desc', `${first.family ? `<span>${esc(item.name)}</span> · ` : ''}<span class="muted">${esc(item.blocked || item.effect)}</span>${item.why && !item.blocked ? `<br><span class="why">${esc(item.why)}</span>` : ''}`));
           body.appendChild(row);
         }
+        if (have.length) body.appendChild(el('div', 'pc-note', `You have ${have.map(esc).join(' · ')}`));
       }
     }, 'catalogue');
   }
@@ -508,7 +511,7 @@ export class UI {
   // one, and dragging a stack onto any slot puts it there (onto a like stack it merges, onto another it swaps).
   // The dryer: what waits on top, the batch under way, the tray; your crops to load; the tray to take.
   openDryer(x, y) {
-    const s = this.state, g = this.game, D = CONFIG.power.dryer, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'dryer') return;
+    const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'dryer') return; const D = { ...CONFIG.power.dryer, ...S.dryerTier(o) };
     this.show('Dryer', body => {
       const row = el('div', 'station-row'); const left = el('div');
       const powered = S.machinePowered(s, x, y);

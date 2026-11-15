@@ -36,7 +36,7 @@ export function listPrice(it) {
     case 'picker': return C.power.picker.tiers[Math.min(2, it.level || 0)].price;
     case 'planter': return C.power.planter.tiers[Math.min(2, it.level || 0)].price;
     case 'hopper': return C.power.hopper.price;
-    case 'dryer': return C.power.dryer.price;
+    case 'dryer': return C.power.dryer.tiers[Math.min(C.power.dryer.tiers.length - 1, it.level || 0)].price;
     case 'chest': return C.chest.field.tiers[Math.min(C.chest.field.tiers.length - 1, it.level || 0)].price;
     case 'splitter': return C.power.splitter.price;
     case 'dcrate': return C.truck.cratePrice;

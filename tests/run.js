@@ -351,11 +351,11 @@ await test('serialize/deserialize round trip and offline progress', () => {
   S.useItem(s, 0, X, Y); S.useItem(s, 2, X, Y); S.useItem(s, 1, X, Y); S.useItem(s, 1, X, Y);
   const json = serialize(s); const back = deserialize(json);
   assert.deepEqual(back.world.chunks, s.world.chunks); assert.equal(back.species[Object.keys(s.species)[0]].name, Object.values(s.species)[0].name);
-  back.savedAt = Date.now() - 120 * 1000;              // 2 real minutes ago = 6 game hours
+  back.savedAt = Date.now() - 120 * 1000;              // 2 real minutes ago: 5 game hours at 24 real seconds an hour
   const g0 = back.world.tiles[Y * back.world.w + X].crop.growth;
   const r = applyOffline(back); assert.equal(r.hours, 0, 'the farm stands still while the game is closed'); assert.equal(back.world.tiles[Y * back.world.w + X].crop.growth, g0, 'nothing grew');
   const keep = CONFIG.time.offlineMaxHours; CONFIG.time.offlineMaxHours = 24;   // with catch-up switched on it is capped
-  const r1 = applyOffline(back); assert.ok(Math.abs(r1.hours - 6) < 0.01, 'hours ' + r1.hours); assert.ok(back.world.tiles[Y * back.world.w + X].crop.growth > 60, 'grew while away');
+  const r1 = applyOffline(back); const want = 120 / (CONFIG.time.dayRealSeconds / 24); assert.ok(Math.abs(r1.hours - want) < 0.01, 'hours ' + r1.hours); assert.ok(back.world.tiles[Y * back.world.w + X].crop.growth > 50, 'grew while away');
   back.savedAt = Date.now() - 1e9; const r2 = applyOffline(back); assert.ok(r2.hours <= CONFIG.time.offlineMaxHours + 0.01); CONFIG.time.offlineMaxHours = keep;
   assert.throws(() => deserialize('{"nope":1}'));
 });
@@ -2142,6 +2142,29 @@ await test('Build 173: a keeping gate sends the first of each fresh crop, then e
   S.setFilter(s, X + 3, y0, { kind: 'crop', species: tomato.id, qty: 1 }); assert.equal(f.rule, 'species');
   S.setFilter(s, X + 3, y0, { kind: 'crop', species: tomato.id, qty: 1 }); assert.equal(f.rule, 'regrow'); assert.ok(/Crops that regrow go/.test(S.describeSplit(s, X + 3, y0).sub));
   S.setFilter(s, X + 3, y0, { kind: 'crop', species: tomato.id, qty: 1 }); assert.equal(f.rule, 'species', 'and round again');
+});
+await test('Build 174: crops on a belt corner ride round the bend; a stopped belt keeps its way; Dryer II dries twice as many at once and is sold as a tier; a day is a fifth longer', async () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot');
+  const y0 = Y + 4;   // belt down from (X, y0) to (X, y0 + 2), then right into a hopper at (X + 1, y0 + 2)
+  for (let x = X; x <= X + 2; x++) for (let y = y0; y <= y0 + 3; y++) tile(x, y).line = true;
+  tile(X + 2, y0 + 3).obj = { kind: 'generator', level: 0, fuel: 9 }; tile(X + 1, y0 + 2).obj = { kind: 'hopper', held: [] }; s.lineRev = 1;
+  for (let y = y0; y <= y0 + 2; y++) { tile(X, y).belt = true; tile(X, y).load = []; } s.beltRev = 1;
+  assert.equal(S.beltDir(s, X, y0 + 2), 1, 'the corner runs right into the hopper');
+  const front = S.beltSlot(s, X, y0 + 2, 0), back = S.beltSlot(s, X, y0 + 2, CONFIG.power.belt.holds - 1);
+  assert.ok(front[0] > X + 0.5 && Math.abs(front[1] - (y0 + 2.5)) < 1e-9, 'the front one on the way out: ' + front);
+  assert.ok(Math.abs(back[0] - (X + 0.5)) < 1e-9 && back[1] < y0 + 2.5, 'the back one still on the way in, from above: ' + back);
+  for (let i = 0; i < 4; i++) { const [px, py] = S.beltSlot(s, X, y0 + 2, i); assert.ok(px >= X && px <= X + 1 && py >= y0 + 2 && py <= y0 + 3, 'inside its tile'); }
+  // the generator off: nothing runs, but the crops still lie along the belt
+  tile(X + 2, y0 + 3).obj.off = true; s.lineRev = 2;
+  assert.equal(S.beltDir(s, X, y0 + 1), -1, 'no power, no running way');
+  const a = S.beltSlot(s, X, y0 + 1, 0), b = S.beltSlot(s, X, y0 + 1, 3); assert.ok(Math.abs(a[0] - b[0]) < 1e-9 && a[1] > b[1], 'down the belt, front lowest: ' + a + ' ' + b);
+  // Dryer II
+  const D2 = CONFIG.power.dryer.tiers[1], D1 = CONFIG.power.dryer.tiers[0]; assert.equal(D2.batch, 2 * D1.batch); assert.equal(D2.holds, 2 * D1.holds);
+  assert.equal(S.machinePower({ kind: 'dryer', level: 1 }), D2.power); assert.equal(S.machinePower({ kind: 'dryer' }), D1.power);
+  const { catalog } = await import('../src/catalog.js'), items = catalog(s).filter(i => i.family === 'Dryer'); assert.deepEqual(items.map(i => i.id), ['dryer', 'dryer1']);
+  tile(X + 2, y0 + 3).obj.off = false; s.lineRev = 3; tile(X + 2, y0 + 1).obj = { kind: 'dryer', level: 1, held: [{ species: carrot.id, q: 0, qty: 10 }], out: [], doing: null };
+  S.dryerPass(s); assert.equal(tile(X + 2, y0 + 1).obj.doing?.qty, D2.batch, 'a batch of ' + D2.batch);
+  assert.equal(CONFIG.time.dayRealSeconds, 576);
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
