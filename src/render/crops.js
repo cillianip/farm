@@ -302,6 +302,11 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
         const len = Math.max(3, h + 1);   // a dense two-wide spike, light at the tip, darker at the base
         for (let i = 0; i <= len * 2; i++) { const y = cy - len + i, t = i / (len * 2); const a = t < 0.3 ? C.light : t < 0.7 ? C.main : C.shade, b = t < 0.3 ? C.main : t < 0.7 ? C.shade : C.dark; put(cx, y, i % 2 ? a : b); put(cx + 1, y, i % 2 ? b : a); if (i % 3 === 1) put(cx - 1, y, C.main); if (i % 3 === 2) put(cx + 2, y, C.main); }
         put(cx, cy - len - 1, C.light); put(cx + 1, cy - len - 2, C.light); put(cx, cy + len + 1, C.stem); put(cx + 1, cy + len + 1, C.stem);
+      } else if (Math.round(s / 4) <= 1) {   // Build 182: small berries (blueberry): a few round berries, each outlined, with its crown
+        const B = [' lm ', 'lmmd', 'mcmd', ' dd '], n = Math.min(4, Math.max(3, g.count)), at = [[-4, -2], [1, -4], [-2, 2], [3, 1]].slice(0, n);   // apart, so each reads as its own berry
+        const col = { l: C.light, m: C.main, d: C.dark, c: C.outline };
+        for (const [ox, oy] of at) for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const k = B[y][x]; if (k !== ' ') put(cx + ox + x - 1, cy + oy + y - 1, k === 'm' ? pattern(cx + ox + x, cy + oy + y, C.main) : col[k]); }
+        put(cx - 1, cy - 5, C.stem); put(cx, cy - 6, C.stem); put(cx + 1, cy - 6, C.leafLight); put(cx - 2, cy - 4, C.stem);
       } else {
         const rr = Math.max(1, Math.round(s / 4)), rows = Math.max(2, Math.min(3, Math.round(h / 2) + 1));
         for (let row = 0; row < rows; row++) { const nb = rows + 1 - row; for (let k = 0; k < nb; k++) { const bx = cx + Math.round((k - (nb - 1) / 2) * (rr * 2)), by = cy - Math.round(rows * rr * 0.8) + row * rr * 2; for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) if (x * x + y * y <= rr * rr + 0.5) put(bx + x, by + y, (x === -rr || y === -rr) ? C.light : (x === rr || y === rr) ? C.dark : pattern(bx + x, by + y, C.main)); } }
@@ -309,12 +314,20 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       }
       break;
     }
-    case 'pod': {              // pea / bean: a curved pod with the peas showing
-      const len = Math.max(2, h + 1), hw = Math.max(1, Math.round(w * 0.45));
-      const xo = y => Math.round(g.curve * 2.5 * (y / len) * (y / len)) + Math.round((y / len) * 1.2);
-      fillShape((x, y) => Math.abs(y) <= len && Math.abs(x - xo(y)) <= (Math.abs(y) === len ? 0 : hw), { flat: true });
-      for (let y = -len + 1; y < len; y += 2) put(cx + xo(y), cy + y, C.light);         // peas
-      put(cx + xo(-len) + 1, cy - len - 1, C.stem); put(cx + xo(-len) + 2, cy - len - 2, C.leafLight);
+    case 'pod': {              // Build 182: a curved pod is a pea (fat, peas showing); a straighter one a bean (long, slim, darker, curled tip)
+      if (g.curve >= 0.33) {
+        const len = Math.max(2, h + 1), hw = Math.max(2, Math.round(w * 0.6));
+        const xo = y => Math.round(g.curve * 2.5 * (y / len) * (y / len)) + Math.round((y / len) * 1.2);
+        fillShape((x, y) => Math.abs(y) <= len && Math.abs(x - xo(y)) <= (Math.abs(y) >= len - 1 ? Math.max(0, hw - 2) : hw), { flat: true });
+        for (let y = -len + 2; y < len - 1; y += 2) { const px = cx + xo(y) - 1; put(px, cy + y, C.light); put(px + 1, cy + y, C.light); put(px, cy + y + 1, C.main); put(px + 1, cy + y + 1, C.shade); }   // round peas in the open seam
+        put(cx + xo(-len) + 1, cy - len - 1, C.stem); put(cx + xo(-len) + 2, cy - len - 2, C.leafLight);
+      } else {
+        const len = Math.max(3, h + 2), hw = 1, xo = y => Math.round(g.curve * 1.6 * (y / len) * (y / len));
+        fillShape((x, y) => Math.abs(y) <= len && Math.abs(x - xo(y)) <= (Math.abs(y) >= len - 1 ? 0 : hw), { flat: true });
+        for (let y = -len + 2; y < len - 1; y++) put(cx + xo(y), cy + y, (y + len) % 3 === 0 ? C.dark : C.shade);   // the seeds, felt not seen
+        put(cx + xo(len) + 1, cy + len + 1, C.main); put(cx + xo(len) + 2, cy + len, C.dark);                         // the curled tip
+        put(cx + xo(-len), cy - len - 1, C.stem); put(cx + xo(-len) + 1, cy - len - 2, C.leafLight);
+      }
       break;
     }
     case 'elongated': {        // parsnip / cucumber / pepper: long, narrower at the bottom
@@ -374,6 +387,8 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       } else {
         // lettuce / cabbage (Build 103): a rosette of round leaves, back row first, each lit top-left and shaded
         // bottom-right, a darker crease where one overlaps the last, and a pale midrib, so it reads as a head of leaves
+        // Build 182: a green head reads greener (pulled toward leaf green, a little richer)
+        const green = g.hue1 >= 90 && g.hue1 <= 170, CL = green ? colours({ ...g, hue1: g.hue1 + (112 - g.hue1) * 0.6, sat1: Math.min(0.8, g.sat1 + 0.22), light1: Math.max(0.35, g.light1 - 0.06) }) : C;
         const R = Math.max(2.5, (w + h) / 2), lr = Math.max(1.4, R * 0.55);
         const leaves = [[-0.55, -0.15, 1], [0.55, -0.15, 1], [0, -0.45, 1], [-0.38, 0.32, 0.95], [0.38, 0.32, 0.95], [0, 0.05, 0.8]];
         const drawn = new Set();
@@ -385,13 +400,13 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
           }
           for (const [x, y, dx, dy, d] of cells) {
             const rim = d > rad - 0.9, lit = dx + dy < -rad * 0.5, dark = dx + dy > rad * 0.6;
-            let c = rim ? (drawn.has(K(cx + x, cy + y)) ? C.dark : dark ? C.shade : C.main) : lit ? C.light : dark ? C.shade : pattern(cx + x, cy + y, C.main);
-            if (!rim && Math.abs(dx) < 0.5 && dy > -rad * 0.6 && rad > 2) c = C.light;                  // the midrib
+            let c = rim ? (drawn.has(K(cx + x, cy + y)) ? CL.dark : dark ? CL.shade : CL.main) : lit ? CL.light : dark ? CL.shade : pattern(cx + x, cy + y, CL.main);
+            if (!rim && Math.abs(dx) < 0.5 && dy > -rad * 0.6 && rad > 2) c = CL.light;                  // the midrib
             put(cx + x, cy + y, c);
           }
           for (const [x, y] of cells) drawn.add(K(cx + x, cy + y));
         }
-        put(cx, cy + Math.round(R * 0.75), C.light);                                                         // the stalk end
+        put(cx, cy + Math.round(R * 0.75), CL.light);                                                         // the stalk end
       }
       break;
     }

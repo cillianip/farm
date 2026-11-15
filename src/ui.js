@@ -929,8 +929,8 @@ export class UI {
     this.show(st.name, body => {
       body.appendChild(el('div', 'muted', key.startsWith('deco') ? `${esc(st.sub.replace(' Click to buy.', ''))} A few of each today; a price you agree holds all day.` : key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
       // Build 129/130: haggling. Today's mood up top; on a row, Haggle opens a strip: a slider for your offer, their ask, their reply
-      const H = M.haggleDay(s, key), face = { cheerful: '😊', fair: '🙂', grumpy: '😒', sour: '😠' }[M.moodWord(H)];
-      body.appendChild(el('div', 'pc-sec haggle-mood', `${st.name} · ${face} ${M.moodWord(H)} today`));
+      const H = M.haggleDay(s, key);   // Build 182: words, no emoji
+      body.appendChild(el('div', 'pc-sec haggle-mood', `${st.name} · ${M.moodWord(H)} today`));
       for (const o of M.merchantOffers(s, key)) {
         const row = el('div', 'cat-row' + (s.money >= o.price ? ' afford' : ' cant'));
         const left = M.stockLeft(s, key, o), out = left === 0;
@@ -1207,10 +1207,7 @@ export class UI {
         const box = el('div', 'eg-box');   // cracked good ones first, then the rotten one if it's out, then the whole ones
         for (let k = 0; k < 6; k++) box.appendChild(egg(k < 6 - game.eggs ? 'good' : game.phase === 'over' && k === 6 - game.eggs ? 'rotten' : 'whole'));
         mid.appendChild(box); mid.appendChild(el('div', 'liar-count', game.phase === 'over' ? 'The rotten egg is out.' : `${game.eggs} eggs left · the next one cracked is rotten 1 time in ${game.eggs}`));
-        if (game.phase === 'play') {   // Build 159: the count, to call on: claimed by the others this round, yours, and the 8 there are
-          const mine = game.players[0].hand.filter(c => c === game.crop || c === 'golden').length + (game.players[0].real || 0);
-          const others = game.players.reduce((t, p, k) => t + (k ? (p.claimed || 0) : 0), 0) + (game.last && game.last.by ? game.last.cards.length : 0), left = 8 - mine, over = others > left;
-          mid.appendChild(el('div', 'eg-count' + (over ? ' over' : ''), `Counting ${CZ.cropWord(game.crop)}: the others have claimed <b>${others}</b> · you have ${mine} · so at most <b>${left}</b> are theirs${over ? ' · <b>more than there can be: someone is lying</b>' : ''}`)); }
+        // Build 182: no counting helper: keeping count is the player's own job (the user found it unfair)
         const log = el('div', 'liar-log'); for (const l of game.log.slice(-3)) log.appendChild(el('div', '', esc(l))); mid.appendChild(log);
         felt.appendChild(mid);
         const me = game.players[0], mine = el('div', 'liar-mine' + (game.turn === 0 && game.phase === 'play' ? ' turn' : '') + (game.rotten === 0 ? ' lost' : ''));

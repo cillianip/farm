@@ -191,6 +191,7 @@ export function marketTick(state, dtMinutes) {
     if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
   } else m.nextAt = null;
   if (m.haggle && (now >= m.haggle.until || !haggler(state))) endHaggle(state, haggler(state), 'walk', '"Never mind."');   // Build 131: they waited long enough
+  if (m.haggle && !m.counter.slots.some(it => it && itemKey(it) === m.haggle.key)) endHaggle(state, haggler(state), 'walk', '"Oh, it\'s gone."');   // Build 182: taken back: no more bargaining over it
   const keep = [];
   for (const n of m.npcs) {
     if (!n.plan) { n.plan = []; n.route = [MARKET.entry, MARKET.spawn]; n.phase = 'out'; }   // a shopper from before Build 127: off home
@@ -298,7 +299,7 @@ export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at)
   m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
 function buy(state, n) {
   const m = state.market, C = CONFIG.market, S = C.sell, r = makeRng(state.seed ^ hashString('buy' + n.id));
-  const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it);
+  const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it && !(m.haggle && itemKey(s.it) === m.haggle.key));   // Build 182: what someone is bargaining over is theirs till they settle
   if (!m.open) { n.bubble = { kind: 'none' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); return; }   // shut: they look and go
   if (!stacks.length) { n.bubble = { kind: 'none' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); return; }
   const matches = stacks.filter(s => n.want && matchesWant(state, s.it, n.want));
