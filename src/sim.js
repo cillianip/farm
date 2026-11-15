@@ -339,6 +339,7 @@ export function tick(state, dtMinutes, opts = {}) {
     state.beltClock = (state.beltClock || 0) + dtMinutes; const step = CONFIG.power.belt.stepMinutes;   // the belts move a tile every few minutes
     if (state.beltClock >= step) { const n = Math.min(8, Math.floor(state.beltClock / step)); state.beltClock -= n * step; for (let i = 0; i < n; i++) beltStep(state); }
     dryerPass(state);   // after the belts, so what just arrived goes straight in
+    supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
   // evaporation (sun only: not at night)
   const hr = hourOf(state);
@@ -921,11 +922,13 @@ export function putOnSeedRack(state, slotIndex, trayIndex = -1) {
   if (!it || it.kind !== 'crop') return fail('Only produce dries into seeds');
   const sp = state.species[it.species];
   if (sp.sterile) return fail(`${sp.name} is sterile: its seeds are dead`);
-  removeFromSlot(state.inventory, slotIndex, 1);
-  const [lo, hi] = seedRange(sp), r = makeRng(state.seed ^ hashString(`dry${state.minutes}:${sp.id}:${ti}`));
-  R.item = { species: it.species, q: it.q || 0, seeds: r.int(lo, hi) };   // rolled now, revealed when dry
-  R.readyAt = state.minutes + dryHoursFor(sp) * 60; R.startedAt = state.minutes;
+  removeFromSlot(state.inventory, slotIndex, 1); startTray(state, ti, sp, it.q || 0);
   return { ok: true, msg: '', float: `${sp.name} drying`, species: sp.id };
+}
+function startTray(state, ti, sp, q) {
+  const R = state.seedRack.trays[ti], r = makeRng(state.seed ^ hashString(`dry${state.minutes}:${sp.id}:${ti}`)), [lo, hi] = seedRange(sp);
+  R.item = { species: sp.id, q, seeds: r.int(lo, hi) };   // rolled now, revealed when dry
+  R.readyAt = state.minutes + dryHoursFor(sp) * 60; R.startedAt = state.minutes;
 }
 // Take the seeds from every finished tray.
 export function takeSeeds(state) {
@@ -1159,6 +1162,7 @@ export function beltNet(state, shape = false) {
     for (const { x, y } of chestTiles(state)) pull(x, y, 'chest');
     for (const { x, y } of dcrateTiles(state)) pull(x, y, 'crate');
     { const C = objectPos(state, 'compost'); if (C && tileAt(w, C.x, C.y)?.t === 'compost') pull(C.x, C.y, 'compost'); }
+    { const R = objectPos(state, 'seedrack'); if (R && tileAt(w, R.x, R.y)?.t === 'seedrack') pull(R.x, R.y, 'rack'); }   // Build 181: a belt can end at the seed rack
     while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && live.has(k) && !barrier(x + dx, y + dy) && (!dist.has(k) || dist.get(k) > d + 1)) { dist.set(k, d + 1); queue.push(k); } } } }
   const out = { rev, w, dist, sinks }; CACHE.set(state, out);
   return out;
@@ -1168,7 +1172,7 @@ export const beltRunning = (state, x, y) => !!tileAt(state.world, x, y)?.belt &&
 // the powered hopper itself at the end of the run; -1 when it stands still.
 export function beltDir(state, x, y, shape = false) {
   const w = state.world, net = beltNet(state, shape), d = net.dist.get(y * w.w + x); if (d == null) return -1;
-  if (d === 1) { for (const kind of ['hopper', 'dryer', 'crate', 'chest', 'compost']) for (let i = 0; i < 4; i++) { const [dx, dy] = N4[i], k = (y + dy) * w.w + x + dx; if (net.sinks.get(k) === kind) return i; } return -1; }
+  if (d === 1) { for (const kind of ['hopper', 'dryer', 'crate', 'chest', 'compost', 'rack']) for (let i = 0; i < 4; i++) { const [dx, dy] = N4[i], k = (y + dy) * w.w + x + dx; if (net.sinks.get(k) === kind) return i; } return -1; }
   for (let i = 0; i < 4; i++) { const [dx, dy] = N4[i], k = (y + dy) * w.w + x + dx; if (tileAt(w, x + dx, y + dy)?.belt && net.dist.get(k) === d - 1) return i; }
   return -1;
 }
@@ -1255,6 +1259,10 @@ function sinkTake(state, n, load) {
   let moved = 0;
   if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length) { const room = CONFIG.truck.crateHolds - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
   if (n.obj?.kind === 'chest') return fillChests(state, n, load);
+  if (n.t === 'seedrack') {   // Build 181: a crop a free tray, front first; one that can't dry (dried, sterile) waits at the front
+    while (load.length) { const it = load[0], sp = state.species[it.species], ti = state.seedRack.trays.findIndex(t => !t.item); if (ti < 0 || it.product || !sp || sp.sterile) break; startTray(state, ti, sp, it.q || 0); it.qty--; moved++; if (!it.qty) load.shift(); }
+    return moved;
+  }
   if (n.t === 'compost') {
     const cp = state.compost; if (cp.running || cp.ready) return 0;
     for (let i = load.length - 1; i >= 0; i--) {
@@ -1603,7 +1611,7 @@ export function loadPlanter(state, slotIndex, x, y, n = Infinity) {
   if (it.kind === 'seed') {
     const room = C.seeds - o.seeds.reduce((s, p) => s + p.qty, 0); if (room <= 0) return fail('Its seed box is full');
     const take = Math.min(n, it.qty, room); removeFromSlot(state.inventory, slotIndex, take);
-    const have = o.seeds.find(p => p.species === it.species); if (have) have.qty += take; else o.seeds.push({ species: it.species, qty: take });
+    const have = o.seeds.find(p => p.species === it.species); if (have) have.qty += take; else o.seeds.push({ species: it.species, qty: take }); o.crop = it.species;   // Build 181: the crop it refills with
     return { ok: true, msg: '', float: `+${take} seeds`, count: take };
   }
   const room = C.bags - o.bags.reduce((s, p) => s + p.qty, 0); if (room <= 0) return fail('It holds no more fertiliser');
@@ -1644,6 +1652,36 @@ export function putOnBelt(state, slotIndex, x, y, n = Infinity) {
   t.load = t.load || []; const room = CONFIG.power.belt.holds - heldCount(t.load); if (room <= 0) return fail('That bit of belt is full');
   const take = Math.min(room, it.qty, n); addTail(t.load, { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) }); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: '', float: `+${take} on the belt`, count: take };
+}
+// Build 181: supplies without belts. The seed rack puts finished seeds, and the compost bin its bags, into a field chest
+// touching it (and on into the chests touching that); every powered planter tops up from the chests standing on its line:
+// seeds of the crop it was given (the last ones loaded by hand), and any fertiliser.
+function intoChests(state, x, y, item) {
+  const w = state.world, seen = new Set(), queue = []; let left = item.qty;
+  for (const [dx, dy] of N4) { const k = (y + dy) * w.w + x + dx; if (isChest(tileAt(w, x + dx, y + dy)) && !seen.has(k)) { seen.add(k); queue.push(k); } }
+  while (queue.length && left) { const k = queue.shift(); left = addItem(w.tiles[k].obj, { ...item, qty: left }); const cx = k % w.w, cy = (k - cx) / w.w; for (const [dx, dy] of N4) { const nk = (cy + dy) * w.w + cx + dx; if (isChest(tileAt(w, cx + dx, cy + dy)) && !seen.has(nk)) { seen.add(nk); queue.push(nk); } } }
+  return left;
+}
+export const touchesChest = (state, x, y) => N4.some(([dx, dy]) => isChest(tileAt(state.world, x + dx, y + dy)));
+export function supplyPass(state) {
+  const w = state.world;
+  { const R = objectPos(state, 'seedrack'); if (R && tileAt(w, R.x, R.y)?.t === 'seedrack' && touchesChest(state, R.x, R.y))
+      for (const T of state.seedRack.trays) { if (!trayReady(state, T)) continue; const sp = state.species[T.item.species], n = T.item.seeds ?? seedsFromProduce(sp), left = intoChests(state, R.x, R.y, { kind: 'seed', species: T.item.species, qty: n }); if (left) { T.item.seeds = left; break; } T.item = null; T.readyAt = null; T.startedAt = null; } }
+  { const C = objectPos(state, 'compost'), cp = state.compost; if (cp?.ready && C && tileAt(w, C.x, C.y)?.t === 'compost' && touchesChest(state, C.x, C.y)) { const n = Math.max(1, cp.readyCount || 1), left = intoChests(state, C.x, C.y, { kind: 'fert', fert: cp.ready, qty: n }); if (left) cp.readyCount = left; else { cp.ready = null; cp.readyCount = 0; } } }
+  const planters = machineTiles(state, 'planter'); if (!planters.length) return;
+  const net = lineNet(state), stores = new Map();
+  for (const { x, y, t } of chestTiles(state)) { if (!t.line) continue; const c = net.comp.get(y * w.w + x); if (c == null) continue; if (!stores.has(c)) stores.set(c, []); stores.get(c).push(t.obj); }
+  if (!stores.size) return;
+  const C = CONFIG.power.planter;
+  for (const { x, y, t } of planters) {
+    const o = t.obj, k = y * w.w + x, list = stores.get(net.comp.get(k)); if (!list || o.off || !net.on.has(k)) continue;
+    o.seeds = o.seeds || []; o.bags = o.bags || []; if (!o.crop && o.seeds[0]) o.crop = o.seeds[0].species;   // a planter from before: the seeds it holds
+    let room = C.seeds - o.seeds.reduce((a, p) => a + p.qty, 0);
+    if (o.crop && room > 0) for (const ch of list) for (const sl of ch.slots) { if (room <= 0) break; if (sl?.kind !== 'seed' || sl.species !== o.crop) continue; const take = Math.min(room, sl.qty); sl.qty -= take; room -= take; const have = o.seeds.find(p => p.species === o.crop); if (have) have.qty += take; else o.seeds.push({ species: o.crop, qty: take }); }
+    let broom = C.bags - o.bags.reduce((a, p) => a + p.qty, 0);
+    if (broom > 0) for (const ch of list) for (const sl of ch.slots) { if (broom <= 0) break; if (sl?.kind !== 'fert') continue; const take = Math.min(broom, sl.qty), key = sl.fert.id || sl.fert.name; sl.qty -= take; broom -= take; const have = o.bags.find(p => (p.fert.id || p.fert.name) === key); if (have) have.qty += take; else o.bags.push({ fert: sl.fert, qty: take }); }
+    for (const ch of list) ch.slots = ch.slots.map(sl => sl && sl.qty > 0 ? sl : null);
+  }
 }
 export const heldOn = t => isDryer(t) ? t.obj.out : isMachine(t) ? t.obj.held : t?.belt ? t.load : null;
 export function takeHeld(state, x, y) {

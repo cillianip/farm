@@ -2212,5 +2212,31 @@ await test('Build 179: crops in hand go onto a belt, as many as it holds; the se
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 1 }]; for (let i = 0; i < B.stepMinutes * 8; i++) tickMinutes(s, 1); assert.equal(kept(), 1, 'the plain one kept');
   assert.ok(S.setGateMaxQ(s, X + 2, y0, 3).ok); assert.equal(S.gateMaxQ(g), 3);
 });
+await test('Build 181: a belt ending at the seed rack loads its trays; finished seeds and compost bags go into a chest touching them; planters on the same line top up from chests standing on it', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot');
+  const y0 = Y + 4;
+  // a powered run east to a hopper, with a branch north ending at the seed rack
+  for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; s.lineRev = 1;
+  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = [];
+  s.objects = s.objects || {}; const old = S.objectPos(s, 'seedrack'); tile(old.x, old.y).t = 'grass'; s.objects.seedrack = { x: X + 2, y: y0 - 2, w: 1, h: 1 }; tile(X + 2, y0 - 2).t = 'seedrack';
+  s.seedRack.trays = [{ item: null }, { item: null }]; s.beltRev = 1;
+  assert.equal(S.beltDir(s, X + 2, y0 - 1), 0, 'the branch runs north into the rack');
+  tile(X + 2, y0 - 1).load = [{ species: carrot.id, q: 0, qty: 3 }]; S.beltStep(s);
+  assert.equal(s.seedRack.trays.filter(t => t.item).length, 2, 'two trays loaded'); assert.equal(S.heldCount(tile(X + 2, y0 - 1).load), 1, 'the third waits');
+  // a chest touching the rack, on the line: the seeds go in when dry
+  tile(X + 3, y0 - 2).line = true; tile(X + 3, y0 - 1).line = true; tile(X + 3, y0 - 2).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) }; s.lineRev = 2; s.beltRev = 2;
+  s.minutes += 60 * 12; S.supplyPass(s);
+  const chest = tile(X + 3, y0 - 2).obj, seeds = () => chest.slots.filter(i => i?.kind === 'seed').reduce((n, i) => n + i.qty, 0);
+  assert.ok(seeds() > 0, 'seeds in the chest: ' + seeds()); assert.ok(s.seedRack.trays.every(t => !t.item), 'the trays are free again');
+  // a planter on the same line, given carrots by hand once, tops up from the chest
+  tile(X + 4, y0 - 1).line = true; tile(X + 4, y0 - 1).obj = { kind: 'planter', level: 0, seeds: [{ species: carrot.id, qty: 1 }], bags: [] }; s.lineRev = 3;
+  const before = seeds(); S.supplyPass(s); const p = tile(X + 4, y0 - 1).obj;
+  assert.ok(S.machinePowered(s, X + 4, y0 - 1), 'powered'); assert.equal(p.crop, carrot.id);
+  assert.equal(p.seeds[0].qty, Math.min(CONFIG.power.planter.seeds, 1 + before), 'topped up'); assert.equal(seeds(), Math.max(0, before - (CONFIG.power.planter.seeds - 1)));
+  // the compost bin's bags into a chest touching it
+  const cp = s.compost, Cpos = S.objectPos(s, 'compost'); if (Cpos) { tile(Cpos.x, Cpos.y).t = 'grass'; } s.objects.compost = { x: X + 4, y: y0 - 2, w: 1, h: 1 }; tile(X + 4, y0 - 2).t = 'compost';
+  cp.ready = { name: 'Test compost', id: 'tc', grade: 1, stats: {} }; cp.readyCount = 2; S.supplyPass(s);
+  assert.ok(!cp.ready, 'the bin emptied'); assert.ok(p.bags.reduce((n, b) => n + b.qty, 0) === 2 || chest.slots.some(i => i?.kind === 'fert'), 'the bags reached the chest (and the planter)');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
