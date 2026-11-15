@@ -519,11 +519,14 @@ export class UI {
       body.appendChild(el('div', 'muted', 'Keeps some of every crop back for seed: the first of each, then every Nth, goes the kept way; the rest, and all dried goods, go the other way to sell. If one way is jammed full they go the other way.'));
       body.appendChild(el('div', 'pc-sec', 'Keep'));
       const ks = el('div', 'flt-chips'); S.GATE_KEEP.forEach((n, k) => { const b = el('button', S.gateKeepIdx(o) === k ? 'primary small' : 'small', `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); }); body.appendChild(ks);
+      body.appendChild(el('div', 'pc-sec', 'Only keep crops with'));
+      { const qs = el('div', 'flt-chips'); ['No stars', 'Up to ★', 'Up to ★★', 'Any stars'].forEach((w, q) => { const b = el('button', S.gateMaxQ(o) === q ? 'primary small' : 'small', w); b.onclick = () => done(S.setGateMaxQ(s, x, y, q)); qs.appendChild(b); }); body.appendChild(qs);
+        body.appendChild(el('div', 'muted', 'Seeds come out the same from any crop, and stars sell: crops with more stars always go to sell and don\'t count toward the 1 in N.')); }
       body.appendChild(el('div', 'pc-sec', 'Kept for seed go'));
       if (!v?.A) { body.appendChild(el('div', 'muted', esc(v?.why || 'It needs belt leading away on two sides.'))); return; }
       if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it works once the belt runs.')));
       const ws = el('div', 'flt-chips'); for (const oo of v.outs.slice(0, 2)) { const b = el('button', oo.dir === v.B.dir ? 'primary small' : 'small', esc(word(oo))); b.onclick = () => done(S.setGateWay(s, x, y, oo.dir)); ws.appendChild(b); } body.appendChild(ws);
-      const N = S.gateKeepN(o); body.appendChild(el('div', 'muted', `1 in ${N} of each crop goes ${esc(word(v.B).toLowerCase())}; the other ${N - 1}, and dried goods, go ${esc(word(v.A).toLowerCase())} to sell.`));
+      const N = S.gateKeepN(o); body.appendChild(el('div', 'muted', `1 in ${N} of each crop${S.gateMaxQ(o) < 3 ? ` with ${S.gateMaxQ(o) ? 'up to ' + '★'.repeat(S.gateMaxQ(o)) : 'no stars'}` : ''} goes ${esc(word(v.B).toLowerCase())}; the rest, and dried goods, go ${esc(word(v.A).toLowerCase())} to sell.`));
     }, 'gate');
   }
   // Build 176: the filter's panel: a column a way out, each naming what it takes by type (words) and by crops put in from

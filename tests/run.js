@@ -2195,5 +2195,22 @@ await test('Build 178: the seed gate\'s panel sets the ratio and which way the k
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 4 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 2; i++) tickMinutes(s, 1);
   assert.equal(S.heldCount(tile(X + 2, y0 - 1).load), 3, 'three of four north, to sell'); assert.ok(S.heldCount(tile(X + 3, y0).load) + S.heldCount(tile(X + 4, y0).load) + S.heldCount(tile(X + 5, y0).obj.held) === 1, 'the kept one east');
 });
+await test('Build 179: crops in hand go onto a belt, as many as it holds; the seed gate keeps only crops up to its star cap, and starred ones always sell', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot');
+  const y0 = Y + 4; for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; tile(X + 5, y0 + 1).obj = { kind: 'dcrate', items: [] }; s.lineRev = 1;
+  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = []; tile(X + 2, y0 - 2).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) }; s.beltRev = 1;
+  s.player.x = X + 0.5; s.player.y = y0 + 1.5; s.inventory.slots = s.inventory.slots.map(x => x?.kind === 'tool' ? x : null);
+  addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 3, qty: 6 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop');
+  const r = S.putOnBelt(s, ci, X, y0); assert.ok(r.ok); assert.equal(S.heldCount(tile(X, y0).load), B.holds, 'a tile takes ' + B.holds); assert.equal(s.inventory.slots[ci].qty, 6 - B.holds);
+  assert.ok(/full/.test(S.putOnBelt(s, ci, X, y0).msg));
+  // the gate: three-star carrots never kept; a plain one is
+  const g = { kind: 'gate', keep: 0 }; tile(X + 2, y0).obj = g; tile(X, y0).load = []; tile(X + 1, y0).load = [{ species: carrot.id, q: 3, qty: 4 }]; s.beltRev = 2;
+  assert.equal(S.gateMaxQ(g), 1, 'up to one star by default');
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 8; i++) tickMinutes(s, 1);
+  const chest = tile(X + 2, y0 - 2).obj, kept = () => S.heldCount(tile(X + 2, y0 - 1).load) + chest.slots.filter(Boolean).reduce((n, i) => n + i.qty, 0);
+  assert.equal(kept(), 0, 'no three-star carrot kept'); assert.ok(!g.kept?.[carrot.id], 'and they did not count');
+  tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 1 }]; for (let i = 0; i < B.stepMinutes * 8; i++) tickMinutes(s, 1); assert.equal(kept(), 1, 'the plain one kept');
+  assert.ok(S.setGateMaxQ(s, X + 2, y0, 3).ok); assert.equal(S.gateMaxQ(g), 3);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -181,7 +181,7 @@ export class Game {
     c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.intro || this.arrive || this.trip || this.stairs) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
     window.addEventListener('mouseup', e => { if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); this.selected = (this.selected + (e.deltaY > 0 ? 1 : CONFIG.inventory.hotbar - 1)) % CONFIG.inventory.hotbar; }, { passive: false });
-    c.addEventListener('contextmenu', e => e.preventDefault());
+    c.addEventListener('contextmenu', e => { e.preventDefault(); if (!this.title && !this.trip && !this.ui.openPanel && !this.sleeping) this.rightClick(); });   // Build 179: right-click takes crops off a belt or out of a machine
     window.addEventListener('beforeunload', () => this.save());
     document.addEventListener('visibilitychange', () => {   // the farm stands still while the tab is hidden; nothing catches up on return
       if (document.hidden) this.save(); else this.last = performance.now();
@@ -286,6 +286,7 @@ export class Game {
     }
     if (it.kind === 'tool' && it.tool === 'can') { if (!t?.tilled) return this.ui.toast('Only tilled soil takes water'); if (s.can.water <= 0) return this.ui.toast('The can is empty. Fill it at the well.'); return this.startAction('water', tx, ty, CONFIG.actions.waterSeconds); }
     if (it.kind === 'seed') { if (!t?.tilled) return this.ui.toast('Till the soil first'); if (t.crop) return this.ui.toast(''); return this.startAction('plant', tx, ty, CONFIG.actions.plantSeconds); }
+    if ((it.kind === 'crop' || it.kind === 'product') && t?.belt && !t.obj) return this.beltPut(tx, ty);   // Build 179
     const r = S.useItem(s, this.selected, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, tx + 0.5, ty, '#ffffff');
     if (r.ok && it.kind === 'fert') this.sound.play('fertilise');
     { const snd = { sprinkler: 'sprinklerSet', pipe: 'pipeLay', pump: 'pumpSet', generator: 'pumpSet', line: 'post', belt: 'beltLay', picker: 'pumpSet', planter: 'pumpSet', hopper: 'pumpSet', dryer: 'pumpSet', splitter: 'pipeLay', filter: 'pipeLay', dcrate: 'stake', fuel: 'fuelPour', chest: 'drop' }[it.kind]; if (r.ok && snd) { this.sound.play(snd); this.save(); } }
@@ -322,7 +323,7 @@ export class Game {
       out.push({ kind: 'planter', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - th, 16, th], label: (it?.kind === 'seed' ? 'Load the seeds' : it?.kind === 'fert' ? 'Load the fertiliser' : it ? `${S.machineTier(o).name}${o.off ? ' (off)' : ''}` : n ? `Take ${n} back` : o.off ? 'Switch on' : 'Switch off') + '  (E: open)' }); }
     if (!it) for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'planter' && !(t.obj.held?.length) && !(t.obj.out?.length)) out.push({ kind: 'mswitch', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: (t.obj.off ? 'Switch on' : 'Switch off') + (t.obj.kind === 'dryer' ? '  (E: open)' : '') });
     for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'dryer' && t.obj.kind !== 'planter' && t.obj.held?.length) { const n = S.heldCount(t.obj.held); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: it && it.kind !== 'crop' && it.kind !== 'product' ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); }
-    { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.belt && t.load?.length && !t.obj) { const n = S.heldCount(t.load); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it && it.kind !== 'crop' && it.kind !== 'product' ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); } } }
+    { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.belt && t.load?.length && !t.obj) { const n = S.heldCount(t.load); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it && (it.kind === 'crop' || it.kind === 'product') ? `Put on the belt (${n} / ${CONFIG.power.belt.holds})  · right-click: take` : it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); } } }
     { const Rs = S.roadSignPos(s),   /* Build 141: first in the list (the truck no longer takes its click), its target up on the taller post when a truck is parked */ late = S.hourOf(s) >= CONFIG.market.close - 1; out.unshift({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24 - (s.truck ? 16 : 0), 36, 24 + (s.truck ? 16 : 0)], label: s.carrying ? 'Put down what you carry first' : S.roadClosed(s) ? 'The road is closed today' : late ? 'To the market  (the square is shut; the Root Cellar never is)' : 'Go to the market  (an hour\'s walk)' }); }
     if ((!it || it.kind === 'tool') && s.truck) { const w = s.world, forks = s.forklift?.mounted && s.forklift.crates.length; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { if (!(forks ? isCleared(w, x, y) && Math.abs(x + 0.5 - s.player.x) < 3 && Math.abs(y + 0.5 - s.player.y) < 3 : S.inBayOf(s, x, y))) continue; const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && !t.track && !t.tilled && !t.obj && !isTruckTile(x, y)) out.push({ kind: 'bayspot', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: forks ? 'Set a crate down' : 'Set a free crate here' }); } }
     if (s.truck) { const Bd = B.board; out.push({ kind: 'board', near: { ...Bd, w: 1, h: 1 }, rect: [Bd.x * 16 - 10, (Bd.y + 1) * 16 - 24, 36, 14], label: `Loading bay · ${S.bayBoard(s).count} tonight  (E: open)` }); }
@@ -382,7 +383,8 @@ export class Game {
       case 'planter': { if (it?.kind === 'seed' || it?.kind === 'fert') { const r = S.loadPlanter(s, this.selected, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('rackPlace'); this.save(); } return true; } if (it) { this.ui.toast('Seeds or fertiliser load it; empty hands take them back or switch it; E opens it'); return true; } const o2 = s.world.tiles[o.y * s.world.w + o.x].obj; if (S.planterCount(o2)) { const r = S.unloadPlanter(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; } const r = S.toggleMachine(s, o.x, o.y); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#ffffff'); this.sound.play('switch'); this.save(); } return true; }
       case 'mswitch': { const r = S.toggleMachine(s, o.x, o.y); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#ffffff'); this.sound.play('switch'); this.save(); } return true; }
       case 'dryer': { if (it?.kind === 'crop') { const r = S.loadDryer(s, this.selected, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('rackPlace'); this.save(); } return true; } if (it) { this.ui.openDryer(o.x, o.y); return true; } if (!s.world.tiles[o.y * s.world.w + o.x].obj.out?.length) { const r = S.toggleMachine(s, o.x, o.y); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#ffffff'); this.sound.play('switch'); this.save(); } return true; } const r = S.takeHeld(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; }
-      case 'machine': { if (it && it.kind !== 'crop' && it.kind !== 'product') { this.ui.toast('Empty hands, or a crop in hand, to take the crops'); return true; } const r = S.takeHeld(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; }   // Build 175: a crop in hand takes them too
+      case 'machine': { { const bt = tileAt(s.world, o.x, o.y); if (bt?.belt && !bt.obj && (it?.kind === 'crop' || it?.kind === 'product')) { this.beltPut(o.x, o.y); return true; } }   // Build 179: a crop in hand goes on the belt
+        if (it && it.kind !== 'crop' && it.kind !== 'product') { this.ui.toast('Empty hands, or a crop in hand, to take the crops'); return true; } const r = S.takeHeld(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; }   // Build 175: a crop in hand takes them too
       case 'generator': { if (it?.kind === 'fuel') { const r = S.useItem(s, this.selected, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('fuelPour'); this.save(); } return true; } const r = S.toggleGenerator(s, o.x, o.y); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('switch'); this.save(); } return true; }
       case 'sign': { if (s.truck && s.parcels?.length) return this.interact({ kind: 'crate', near: BUILDINGS.sign }); this.openSign(); return true; }
       case 'roadsign': { this.travelTo('market'); return true; }
@@ -627,8 +629,9 @@ export class Game {
       if (this.holdT <= 0) {
         const h = this.hit, it = this.hotbarItem(), tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty), key = tx + ',' + ty; let go = false;
         if (h?.kind === 'harvest') go = true;
-        else if (!h && it && t && key !== this.lastHoldKey && S.inReach(s, tx, ty)) {
-          if (it.kind === 'seed') go = t.tilled && !t.crop;
+        else if ((!h || (h.kind === 'machine' && t?.belt && !t.obj)) && it && t && key !== this.lastHoldKey && S.inReach(s, tx, ty)) {
+          if (it.kind === 'crop' || it.kind === 'product') go = !!t.belt && !t.obj && S.heldCount(t.load) < CONFIG.power.belt.holds;   // Build 179: sweep crops along a belt
+          else if (it.kind === 'seed') go = t.tilled && !t.crop;
           else if (it.kind === 'tool' && it.tool === 'can') go = t.tilled && s.can.water > 0 && S.moistureOf(t) < CONFIG.soil.idealMax;
           else if (it.kind === 'tool' && it.tool === 'hoe') go = t.t === 'grass' && !t.tilled && !t.crop && !t.track && !t.obj && !t.pipe && !t.line && !t.belt && !isTree(s.world, tx, ty);
         }
@@ -1257,6 +1260,15 @@ export class Game {
   // An hour's walk each way, behind the fade. The sim moves the clock; if the night catches you on the road you wake at home.
   // Build 126: the trip between the farm and the market: a quick fade to black, a short walk along the road while the
   // place changes out of sight, then the destination fades in. Nothing can be clicked meanwhile.
+  beltPut(x, y) {
+    const s = this.state, r = S.putOnBelt(s, this.selected, x, y); if (r.msg) this.ui.toast(r.msg);
+    if (r.ok) { this.addFloat(r.float, x + 0.5, y, '#f6c453'); this.sound.play('rackPlace'); this.save(); }
+    return true;
+  }
+  rightClick() {
+    const s = this.state, h = this.hit; if (h?.kind !== 'machine' || !S.inReach(s, h.x, h.y)) return;
+    const r = S.takeHeld(s, h.x, h.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, h.x + 0.5, h.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); }
+  }
   travelTo(dest) {
     if (this.travelling || this.sleeping) return;
     const s = this.state, chk = M.depart(s, dest); if (!chk.ok) { this.ui.toast(chk.msg); return; }

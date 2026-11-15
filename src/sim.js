@@ -1289,6 +1289,8 @@ export const demandKey = it => it.product ? `${it.species}:${it.product}` : it.s
 export const GATE_KEEP = [4, 8, 16];
 export const gateKeepIdx = o => o?.keep ?? ((o?.tier || 0) >= 3 ? Math.min(2, o.tier - 3) : 1);   // a gate from builds 167–174 keeps its tier's ratio, or 1 in 8
 export const gateKeepN = o => GATE_KEEP[gateKeepIdx(o)];
+export const gateMaxQ = o => o?.maxQ ?? 1;   // Build 179: the most stars a kept crop may have (seeds are the same from any; stars sell)
+export function setGateMaxQ(state, x, y, q) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'gate' || !(q >= 0 && q <= 3)) return fail(''); o.maxQ = q; return { ok: true, msg: '' }; }
 // Does this way out of a gate lead to a sale (a delivery crate, or a hopper beside a crate)? true, false, or null when it
 // can't tell (the belt runs through another splitter, filter or gate first). Followed along the belt; cached until it changes.
 const SALE = new Map();
@@ -1361,8 +1363,8 @@ function splitStep(state, t, x, y) {
     for (let i = t.load.length - 1; i >= 0; i--) {
       const key = demandKey(t.load[i]);
       for (let guard = 0; guard < 16 && t.load[i] && demandKey(t.load[i]) === key; guard++) {
-        const n = o.kept[key] || 0, keep = !t.load[i].product && n % N === 0;   // the first of each, then every Nth
-        if (!send(i, keep ? B : A, keep ? A : B)) break; if (!t.load[i]?.product) o.kept[key] = n + 1;
+        const it = t.load[i], can = !it.product && (it.q || 0) <= gateMaxQ(o), n = o.kept[key] || 0, keep = can && n % N === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
+        if (!send(i, keep ? B : A, keep ? A : B)) break; if (can) o.kept[key] = n + 1;
       }
     }
   } else {   // Build 176: each way names what it takes; what neither names goes the 'everything else' way
@@ -1448,7 +1450,7 @@ export function describeSplit(state, x, y) {
   if (o.kind === 'gate') {
     if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
     const { A, B, auto } = gateSides(state, x, y, o, outs), N = gateKeepN(o);
-    return { title, sub: `Keeps 1 in ${N} of each crop for seed, ${word(B)}; the rest, and all dried goods, go ${word(A)} to sell. A way that is full sends to the other.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: click it to choose.'}`,
+    return { title, sub: `Keeps 1 in ${N} of each crop${gateMaxQ(o) < 3 ? ` with ${gateMaxQ(o) ? 'up to ' + gateMaxQ(o) + (gateMaxQ(o) === 1 ? ' star' : ' stars') : 'no stars'}` : ''} for seed, ${word(B)}; the rest, and all dried goods, go ${word(A)} to sell. A way that is full sends to the other.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: click it to choose.'}`,
       help: `For seeds: the first of each crop, then every ${N === 4 ? '4th' : N + 'th'}, goes ${word(B)}, to a chest for the seed rack. If that way is jammed full they go to sell instead, and if the selling way is full they go ${word(B)}: the belt only stops when both are. To keep only crops that don't regrow, put a filter set to regrowing crops before it. Click it to set the ratio (1 in ${GATE_KEEP.join(', ')}) and which way the kept ones go.` };
   }
   if (o.kind === 'splitter') return { title: 'Splitter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `Sends each crop in turn: ${outs.map(word).join(', ')}.` };
@@ -1633,6 +1635,16 @@ function drainHoppersInto(state) {
   return moved;
 }
 // Empty hands on a picker, a hopper or a belt tile: what it holds into your pockets, as much as fits.
+// Build 179: crops or dried goods in hand onto a belt tile, as many as it holds
+export function putOnBelt(state, slotIndex, x, y, n = Infinity) {
+  const t = tileAt(state.world, x, y), it = state.inventory.slots[slotIndex];
+  if (!t?.belt || t.obj || !it) return fail('');
+  if (it.kind !== 'crop' && it.kind !== 'product') return fail('Only crops ride the belt');
+  if (!inReach(state, x, y)) return fail('Too far');
+  t.load = t.load || []; const room = CONFIG.power.belt.holds - heldCount(t.load); if (room <= 0) return fail('That bit of belt is full');
+  const take = Math.min(room, it.qty, n); addTail(t.load, { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) }); removeFromSlot(state.inventory, slotIndex, take);
+  return { ok: true, msg: '', float: `+${take} on the belt`, count: take };
+}
 export const heldOn = t => isDryer(t) ? t.obj.out : isMachine(t) ? t.obj.held : t?.belt ? t.load : null;
 export function takeHeld(state, x, y) {
   const t0 = tileAt(state.world, x, y), t = isTower(t0) ? machineView(t0, 'picker') : t0, held = heldOn(t); if (!held?.length) return fail(isDryer(t) ? 'Nothing dried yet' : 'Nothing in it');
