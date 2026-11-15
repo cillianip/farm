@@ -740,7 +740,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.obj) return fail('Something stands there');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.obj = item.kind === 'splitter' ? { kind: 'splitter', turn: 0 } : item.kind === 'gate' ? { kind: 'gate', keep: 1, swap: false } : { kind: 'filter', rule: 'dried', swap: false }; state.beltRev = (state.beltRev || 0) + 1;
+    t.obj = item.kind === 'splitter' ? { kind: 'splitter', turn: 0 } : item.kind === 'gate' ? { kind: 'gate', keep: 1, swap: false } : { kind: 'filter' }; state.beltRev = (state.beltRev || 0) + 1;
     const outs = splitOutputs(state, x, y);
     return { ok: true, msg: outs.length < 2 ? 'It needs two ways out: belt leading away on two sides' : '', float: 'Set' };
   }
@@ -1354,37 +1354,68 @@ function splitStep(state, t, x, y) {
         if (!send(i, keep ? B : A, keep ? A : B)) break; if (!t.load[i]?.product) o.kept[key] = n + 1;
       }
     }
-  } else {
-    const { A, B } = filterSides(o, outs);
-    const matchOf = it => o.rule === 'species' ? it.species === o.species : o.rule === 'regrow' ? !it.product && !!state.species[it.species]?.genome.regrow : !!it.product;
-    for (let i = t.load.length - 1; i >= 0; i--) { const match = matchOf(t.load[i]); const to = match ? A : B; for (let guard = 0; guard < 16 && t.load[i] && matchOf(t.load[i]) === match; guard++) if (!sendOne(state, t.load, i, to)) break; }
+  } else {   // Build 176: each way names what it takes; what neither names goes the 'everything else' way
+    if (outs.length < 2) { for (let guard = 0; guard < 64 && t.load.length; guard++) if (!sendOne(state, t.load, 0, outs[0])) break; return; }
+    const F = filterSetup(state, o, outs);
+    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]); for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) if (!sendOne(state, t.load, i, to)) break; }
   }
 }
-// Show the filter a thing and it sorts by that: a crop or a seed for its species, dried goods for dried. Its panel (Build
-// 175) sets the same rules, and crops that regrow, and which way the matches go.
-export function setFilter(state, x, y, item) {
-  const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'filter' || !item) return fail('');
-  if (item.kind === 'product') return setFilterRule(state, x, y, 'dried');
-  if (item.kind === 'crop' || item.kind === 'seed') return setFilterRule(state, x, y, 'species', item.species);
-  return fail('Show it a crop, a seed or dried goods');
+// The filter (Build 176): each of its two ways out names what it takes, by type (words: regrows, dried, golden, a family…)
+// and by crops put in as samples (read, not used up). A crop goes the way that names it (a named crop beats a type);
+// what no way names goes the way marked for everything else. Kept on the filter by direction: o.ways[dir] = { types, crops },
+// o.rest = dir. A filter from before (one rule, one side) is read into that the first time it is looked at.
+export const FILTER_TYPES = [
+  ['regrow', 'Regrows', (it, sp) => !!sp?.genome.regrow], ['once', 'Doesn\'t regrow', (it, sp) => !sp?.genome.regrow],
+  ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product],
+  ['golden', 'Golden', (it, sp) => !!sp?.genome.traits?.golden], ['glowing', 'Glowing', (it, sp) => !!sp?.genome.traits?.glowing],
+  ['frostHardy', 'Frost-hardy', (it, sp) => !!sp?.genome.traits?.frostHardy], ['bounty', 'Bounty', (it, sp) => !!sp?.genome.traits?.multiHarvest],
+  ['bred', 'Bred', (it, sp) => !!sp?.parents], ['sterile', 'Sterile', (it, sp) => !!sp?.sterile],
+  ['root', 'Roots', (it, sp) => sp?.genome.family === 'root'], ['gourd', 'Gourds', (it, sp) => sp?.genome.family === 'gourd'], ['vine', 'Vine fruit', (it, sp) => sp?.genome.family === 'vine'],
+  ['grain', 'Grain', (it, sp) => sp?.genome.family === 'grain'], ['bush', 'Berries', (it, sp) => sp?.genome.family === 'bush'], ['flower', 'Flowers', (it, sp) => sp?.genome.family === 'flower'],
+];
+const FTYPE = Object.fromEntries(FILTER_TYPES.map(([k, w, f]) => [k, { word: w, test: f }]));
+export const FILTER_CROPS = 6;   // samples a way holds
+export function filterSetup(state, o, outs) {
+  const two = outs.slice(0, 2);
+  if (!o.ways) {   // a filter from builds 71–175
+    o.ways = {}; for (const oo of two) o.ways[oo.dir] = { types: [], crops: [] };
+    if (two.length === 2 && o.rule) { const A = two[o.swap ? 1 : 0], B = two[o.swap ? 0 : 1], w = o.ways[A.dir];
+      if (o.rule === 'species' && state.species[o.species]) w.crops.push(o.species); else if (o.rule === 'regrow') w.types.push('regrow'); else w.types.push('dried');
+      o.rest = B.dir; delete o.rule; delete o.species; delete o.swap; }
+  }
+  for (const oo of two) o.ways[oo.dir] = o.ways[oo.dir] || { types: [], crops: [] };
+  const named = oo => o.ways[oo.dir].types.length || o.ways[oo.dir].crops.length;
+  const rest = two.find(oo => oo.dir === o.rest) || two.find(oo => !named(oo)) || two[1] || two[0];
+  return { two, ways: o.ways, rest };
 }
-export function setFilterRule(state, x, y, rule, species = null) {
-  const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'filter') return fail('');
-  if (rule === 'species' && !state.species[species]) return fail('');
-  t.obj.rule = rule; t.obj.species = rule === 'species' ? species : null;
-  return { ok: true, msg: '', float: rule === 'dried' ? 'Sorts dried goods' : rule === 'regrow' ? 'Sorts regrowing crops' : `Sorts ${state.species[species].name}` };
+export function filterRoute(state, F, it) {
+  const sp = state.species[it.species], hit = F.two.filter(oo => F.ways[oo.dir].crops.includes(it.species));
+  if (hit.length) return hit[0];
+  const typ = F.two.filter(oo => F.ways[oo.dir].types.some(k => FTYPE[k]?.test(it, sp)));
+  return typ.length ? typ[0] : F.rest;
 }
-// a filter's two ways: A takes what matches, B the rest (the first two ways out; swap flips them)
-export function filterSides(o, outs) { const a = outs[o.swap ? Math.min(1, outs.length - 1) : 0], b = outs[o.swap ? 0 : Math.min(1, outs.length - 1)]; return { A: a, B: b }; }
-// the panel's way buttons: send what matches out this side (one of the first two ways out)
-export function setFilterWay(state, x, y, dir) {
-  const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'filter') return fail('');
-  const k = splitOutputs(state, x, y).slice(0, 2).findIndex(o => o.dir === dir); if (k < 0) return fail('');
-  t.obj.swap = k === 1; return { ok: true, msg: '' };
+const filterAt = (state, x, y) => { const t = tileAt(state.world, x, y); return t?.obj?.kind === 'filter' ? t.obj : null; };
+// the panel: what the two ways are and what each names
+export function filterView(state, x, y) { const o = filterAt(state, x, y); if (!o) return null; const outs = splitOutputs(state, x, y); if (outs.length < 2) return { outs }; return { outs, ...filterSetup(state, o, outs) }; }
+export function toggleFilterType(state, x, y, dir, key) {
+  const v = filterView(state, x, y); if (!v?.ways?.[dir] || !FTYPE[key]) return fail('');
+  const w = v.ways[dir], on = w.types.includes(key);
+  for (const oo of v.two) v.ways[oo.dir].types = v.ways[oo.dir].types.filter(k => k !== key);   // one way at a time
+  if (!on) w.types.push(key); return { ok: true, msg: '' };
 }
-export const filterGo = (state, o) => filterWhat(state, o) + (o.rule === 'species' ? ' goes' : ' go');
-export const filterWhat = (state, o) => o.rule === 'species' ? (state.species[o.species]?.name || 'That species') : o.rule === 'regrow' ? 'Crops that regrow' : 'Dried goods';
-export function swapFilter(state, x, y) { const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'filter' && t?.obj?.kind !== 'gate') return fail(''); t.obj.swap = !t.obj.swap; return { ok: true, msg: '', float: 'Swapped' }; }
+export function addFilterCrop(state, x, y, dir, species) {
+  const v = filterView(state, x, y); if (!v?.ways?.[dir] || !state.species[species]) return fail('');
+  const w = v.ways[dir]; if (w.crops.includes(species)) return { ok: true, msg: '' };
+  if (w.crops.length >= FILTER_CROPS) return fail(`A way holds ${FILTER_CROPS} crops`);
+  for (const oo of v.two) v.ways[oo.dir].crops = v.ways[oo.dir].crops.filter(c => c !== species);
+  w.crops.push(species); return { ok: true, msg: '' };
+}
+export function removeFilterCrop(state, x, y, dir, species) { const v = filterView(state, x, y); if (!v?.ways?.[dir]) return fail(''); v.ways[dir].crops = v.ways[dir].crops.filter(c => c !== species); return { ok: true, msg: '' }; }
+export function setFilterRest(state, x, y, dir) { const o = filterAt(state, x, y), v = filterView(state, x, y); if (!o || !v?.two?.some(oo => oo.dir === dir)) return fail(''); o.rest = dir; return { ok: true, msg: '' }; }
+export const filterTypeWord = k => FTYPE[k]?.word || k;
+// what a way takes, in words
+export function filterWords(state, w) { return [...w.types.map(k => FTYPE[k]?.word.toLowerCase()), ...w.crops.map(c => state.species[c]?.name)].filter(Boolean).join(', '); }
+export function swapFilter(state, x, y) { const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'gate') return fail(''); t.obj.swap = !t.obj.swap; return { ok: true, msg: '', float: 'Swapped' }; }
 // the hover card's words for a splitter or a filter
 export function describeSplit(state, x, y) {
   const t = tileAt(state.world, x, y), o = t?.obj, outs = splitOutputs(state, x, y), word = oo => `${DIR_WORD[oo.dir]}${oo.sink ? ' into the ' + oo.sink : ''}`;
@@ -1398,8 +1429,9 @@ export function describeSplit(state, x, y) {
       help: `For seeds: the first of each crop, then every ${N === 4 ? '4th' : N + 'th'}, goes ${word(B)}, to a chest for the seed rack. If that way is jammed full they go to sell instead, and if the selling way is full they go ${word(B)}: the belt only stops when both are. To keep only crops that don't regrow, put a filter set to regrowing crops before it. Empty hands change it: keep 1 in ${GATE_KEEP.join(', ')}.` };
   }
   if (o.kind === 'splitter') return { title: 'Splitter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `Sends each crop in turn: ${outs.map(word).join(', ')}.` };
-  const { A, B } = filterSides(o, outs);
-  return { title, sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `${filterGo(state, o)} ${word(A)}, everything else ${word(B)}.`, help: 'Empty hands open it: pick what it sorts (a crop, crops that regrow, or dried goods) and which way they go. A crop, a seed or dried goods in hand set it at once.' };
+  if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
+  const F = filterSetup(state, o, outs), part = oo => { const ws = filterWords(state, F.ways[oo.dir]), r = F.rest === oo, w = word(oo); return `${w[0].toUpperCase() + w.slice(1)} takes ${ws ? ws + (r ? ', and everything else' : '') : r ? 'everything else' : 'nothing yet'}`; };
+  return { title, sub: F.two.map(part).join('. ') + '.', help: 'Click it to set it up: each way out names what it takes, by type (regrows, dried, golden, a family…) or by crops you put in from your pockets. A crop goes the way that names it; what no way names goes the way marked for everything else.' };
 }
 // Once a game hour while you are awake the belts take an extra step (the planters work by the clock now, see planterTick).
 export function machinePass(state) {

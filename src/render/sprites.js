@@ -676,12 +676,11 @@ export function splitterSprite() {
     for (const [x, d] of [[3, 1], [12, -1]]) { P.px(x, 7, SIGN); P.px(x + d, 6, SIGN); P.px(x + d, 8, SIGN); P.px(x + 2 * d, 5, SIGN); P.px(x + 2 * d, 9, SIGN); }   // arrowheads
   });
 }
-export function filterSprite(swap = false) {
-  return sprite(`filter3${swap ? 's' : ''}`, 16, 16, P => {
+export function filterSprite() {   // Build 176: no side dots: each way is set in its panel
+  return sprite('filter4', 16, 16, P => {
     plate(P);
     P.rect(5, 5, 6, 6, '#2c2d36');
     for (let i = 5; i <= 10; i += 2) { P.rect(i, 5, 1, 6, PAL.metalLight); P.rect(5, i, 6, 1, PAL.metalLight); }   // the sieve
-    P.rect(swap ? 11 : 3, 7, 2, 2, '#8a5a2b'); P.rect(swap ? 3 : 11, 7, 2, 2, '#5fa14a');
   });
 }
 // Build 173: what a filter set to regrowing crops shows: a green loop with an arrowhead, round again (8×8)

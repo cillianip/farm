@@ -510,27 +510,44 @@ export class UI {
   // The chest by the porch: your five pockets on top, the chest below. Click moves a stack across, right-click moves
   // one, and dragging a stack onto any slot puts it there (onto a like stack it merges, onto another it swaps).
   // The dryer: what waits on top, the batch under way, the tray; your crops to load; the tray to take.
-  // Build 175: the filter's panel: what it sorts out, and which way those go
+  // Build 176: the filter's panel: a column a way out, each naming what it takes by type (words) and by crops put in from
+  // your pockets (read, not used up); one way marked for everything else
   openFilter(x, y) {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'filter') return;
     this.show('Filter', body => {
-      const outs = S.splitOutputs(s, x, y), { A, B } = S.filterSides(o, outs), word = oo => `${S.DIR_WORD[oo.dir][0].toUpperCase() + S.DIR_WORD[oo.dir].slice(1)}${oo.sink ? ', into the ' + oo.sink : ''}`;
-      const set = (rule, sp) => { S.setFilterRule(s, x, y, rule, sp); g.sound.play('switch'); g.save(); this.refresh(); };
-      body.appendChild(el('div', 'pc-sec', `What it sorts out · <b>${esc(S.filterWhat(s, o))}</b>`));
-      const grid = el('div', 'pslots');
-      const pick = (sl, on, title, fn) => { if (on) sl.classList.add('ready'); sl.title = title; sl.onclick = fn; grid.appendChild(sl); };
-      const anySp = Object.keys(s.species)[0];
-      pick(this.pslot({ kind: 'product', product: 'dried', species: anySp, qty: 1 }, s.species), o.rule === 'dried', 'Dried goods', () => set('dried'));
-      { const sl = el('div', 'pslot'), c = document.createElement('canvas'); c.width = c.height = 44; const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(regrowIcon(), 6, 6, 32, 32); sl.appendChild(c); pick(sl, o.rule === 'regrow', 'Crops that regrow', () => set('regrow')); }
-      const known = [...new Set(s.discovered || [])].map(id => s.species[id]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
-      for (const sp of known) pick(this.pslot({ kind: 'crop', species: sp.id, qty: 1 }, s.species), o.rule === 'species' && o.species === sp.id, sp.name, () => set('species', sp.id));
+      const v = S.filterView(s, x, y), name = d => S.DIR_WORD[d][0].toUpperCase() + S.DIR_WORD[d].slice(1), word = oo => `${name(oo.dir)}${oo.sink ? ', into the ' + oo.sink : ''}`;
+      if (!v?.two) { body.appendChild(el('div', 'muted', 'It needs belt leading away on two sides before it can sort. Lay belt off two sides of it, then set it up here.')); return; }
+      const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
+      if (!v.two.some(oo => oo.dir === this.filterSide)) this.filterSide = v.two[0].dir;
+      body.appendChild(el('div', 'muted', 'Each way takes what it names: a type, or crops you put in. A crop goes the way that names it; anything neither way names goes the way marked for everything else.'));
+      const cols = el('div', 'flt-cols');
+      for (const oo of v.two) {
+        const w = v.ways[oo.dir], on = this.filterSide === oo.dir, col = el('div', 'flt-col' + (on ? ' on' : ''));
+        col.onclick = () => { if (this.filterSide !== oo.dir) { this.filterSide = oo.dir; this.refresh(); } };
+        const head = el('div', 'flt-head', `<b>${esc(word(oo))}</b>`), rest = el('button', v.rest.dir === oo.dir ? 'primary small' : 'small', 'Everything else');
+        rest.title = 'Crops neither way names go this way'; rest.onclick = e => { e.stopPropagation(); done(S.setFilterRest(s, x, y, oo.dir)); }; head.appendChild(rest); col.appendChild(head);
+        col.appendChild(el('div', 'flt-lbl', 'Types'));
+        const chips = el('div', 'flt-chips');
+        for (const [k, wd] of S.FILTER_TYPES) { const b = el('button', w.types.includes(k) ? 'primary small' : 'small', esc(wd)); b.onclick = e => { e.stopPropagation(); done(S.toggleFilterType(s, x, y, oo.dir, k)); }; chips.appendChild(b); }
+        col.appendChild(chips);
+        col.appendChild(el('div', 'flt-lbl', `Crops · ${w.crops.length} / ${S.FILTER_CROPS}${on ? ' · your crops below go in here' : ' · click here, then a crop below'}`));
+        const slots = el('div', 'pslots');
+        for (const id of w.crops) { const sl = this.pslot({ kind: 'crop', species: id, qty: 1 }, s.species); sl.title = `${s.species[id]?.name || '?'}: click to take it out`; sl.onclick = e => { e.stopPropagation(); done(S.removeFilterCrop(s, x, y, oo.dir, id)); }; slots.appendChild(sl); }
+        if (w.crops.length < S.FILTER_CROPS) slots.appendChild(this.pslot(null, s.species, { hint: on ? 'put in' : '' }));
+        col.appendChild(slots);
+        const said = S.filterWords(s, w); col.appendChild(el('div', 'muted', said ? `Takes ${esc(said)}${v.rest.dir === oo.dir ? ', and everything else' : ''}.` : v.rest.dir === oo.dir ? 'Takes everything else.' : 'Takes nothing yet.'));
+        cols.appendChild(col);
+      }
+      body.appendChild(cols);
+      body.appendChild(el('div', 'pc-sec', `Your crops · click one to put it in: ${esc(name(this.filterSide))}`));
+      const grid = el('div', 'pslots'), seen = new Set();
+      s.inventory.slots.forEach(it => {
+        if (!it || !['crop', 'product', 'seed'].includes(it.kind) || seen.has(it.species)) return; seen.add(it.species);
+        const sl = this.pslot({ kind: 'crop', species: it.species, qty: 1 }, s.species); sl.title = `${s.species[it.species]?.name || '?'}: it reads it, you keep it`;
+        sl.onclick = () => done(S.addFilterCrop(s, x, y, this.filterSide, it.species)); grid.appendChild(sl);
+      });
+      if (!seen.size) grid.appendChild(el('div', 'muted', 'No crops in your pockets: bring the ones you want it to read (seeds work too).'));
       body.appendChild(grid);
-      body.appendChild(el('div', 'pc-sec', 'Which way they go'));
-      if (outs.length < 2) { body.appendChild(el('div', 'muted', 'It needs belt leading away on two sides before it can sort.')); return; }
-      const ways = el('div');
-      for (const oo of outs.slice(0, 2)) { const b = el('button', oo === A ? 'primary small' : 'small', esc(word(oo))); b.onclick = () => { S.setFilterWay(s, x, y, oo.dir); g.sound.play('switch'); g.save(); this.refresh(); }; ways.appendChild(b); }
-      body.appendChild(ways);
-      body.appendChild(el('div', 'muted', `${esc(S.filterGo(s, o))} ${esc(word(A).toLowerCase())}; everything else goes ${esc(word(B).toLowerCase())}.`));
     }, 'filter');
   }
   openDryer(x, y) {
