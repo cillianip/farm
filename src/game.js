@@ -407,7 +407,7 @@ export class Game {
         s.player.sit = `${seat.x},${seat.y}`; s.player.x = seat.x; s.player.y = seat.y; s.player.dir = 'up'; this.sound.play('drop'); return true;
       }
       case 'fountain': { if (it) { this.ui.toast('Empty hands to drink'); return true; } this.startAction('drink', MARKET.fountain.x, MARKET.fountain.y, CONFIG.actions.drinkSeconds); return true; }
-      case 'stall': { if (M.sellable(it)) { const r = M.stock(s, this.selected, this.ui.stallAmount && this.ui.stallAmount !== 'all' ? this.ui.stallAmount : Infinity); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 1, o.y - 0.2, '#f6c453'); this.sound.play('drop'); } } else this.ui.openStall(); return true; }
+      case 'stall': { this.ui.stallPick = M.sellable(it) ? this.selected : null; this.ui.openStall(); return true; }   // Build 180: price it first, then put it out
       case 'merchant': { this.ui.openMerchant(o.key); return true; }
       case 'fchest': { const ch = s.world.tiles[o.y * s.world.w + o.x].obj; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
       case 'chest': { if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, BUILDINGS.chest.x + 0.5, BUILDINGS.chest.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(); return true; }
@@ -1281,7 +1281,7 @@ export class Game {
     if (T0.t >= 3.4) {
       const r = T0.r, dest = T0.dest; this.trip = null; this.travelling = false;
       for (const e of r?.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
-      if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall with crops in hand to put them on the counter.' : 'The square is shut for the day (shoppers come 8 to 6). The Root Cellar, on the right, never shuts.');
+      if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall to price things and put them out.' : 'The square is shut for the day (shoppers come 8 to 6). The Root Cellar, on the right, never shuts.');
       if (r?.ok && dest === 'farm') this.ui.toast('Home.');
     }
   }
@@ -1375,7 +1375,7 @@ export class Game {
     if (CZ.inCellar(s)) return this.cellarInteractables();
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
-      if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: it && (it.kind === 'crop' || it.kind === 'product') ? 'Put it on the counter  (E: open)' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
+      if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: M.sellable(it) ? 'Price it and put it out' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
       else out.push({ kind: 'merchant', key: st.key, x: st.x, y: st.y + 1, near, rect: [st.x * 16, st.y * 16 - 12, st.w * 16, 44], label: `${st.name}  (E: open)` });
     }
     M.stallsToday(s).forEach((d, i) => out.push({ kind: 'merchant', key: 'deco' + i, x: d.x, y: d.y + 1, near: { x: d.x, y: d.y, w: 2, h: 2 }, rect: [d.x * 16, d.y * 16 - 12, 32, 44], label: `${d.name}  (E: open)` }));

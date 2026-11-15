@@ -849,36 +849,47 @@ export class UI {
           + `<span title="Reputation ×${c.fromRep.toFixed(2)} · your counter ×${c.fromCounter.toFixed(2)} (${c.kinds} ${c.kinds === 1 ? 'kind' : 'kinds'}, best ${CONFIG.tiers.order[c.best]})">Crowd <b>~${c.perHour}</b> shoppers an hour <span class="muted">(×${c.mult.toFixed(2)})</span></span>`;
         body.appendChild(bar); }
       body.appendChild(el('div', 'muted', !m.open ? 'Closed: shoppers walk past. Set out the counter, then open.' : M.marketOpen(s) ? `Open till ${CONFIG.market.close - 12}pm · ${t.visitors} ${t.visitors === 1 ? 'shopper' : 'shoppers'} so far` : 'Shut for the day: shoppers come between 8 and 6'));
-      body.appendChild(el('div', 'pc-sec', `On the counter · ${M.counterCount(s)}`));
+      // Build 180: price first, then put out: pick a stack in your pockets, set its price and how many, then put it out
+      const priceRow = it => {
+        const w = M.worth(s, it), tag = M.priceOf(s, it), row = el('div', 'price-row');
+        row.appendChild(el('div', 'price-name', `${esc(itemName(it, s.species))}${it.kind === 'seed' ? ' <span class="muted">(packets of 3)</span>' : ''}<br><span class="muted">${M.isUsed(it) ? `second-hand, worth ${formatMoney(w)}${['pipe', 'line', 'belt'].includes(it.kind) ? ' a piece' : ''}` : `worth ${formatMoney(w)}`}${it.kind === 'fert' ? ' at the compost sellers' : ''}</span>`));
+        const sl = el('input'); sl.type = 'range'; sl.min = Math.max(0.05, Math.round(w * 0.5 * 100) / 100); sl.max = Math.round(w * 3 * 100) / 100; sl.step = 0.01; sl.value = tag; sl.className = 'haggle-slider';
+        const lab = el('div', 'price-tag' + (tag > w + 0.001 ? ' dear' : tag < w - 0.001 ? ' cheap' : ''), formatMoney(tag));
+        // Build 133: live odds for a shopper who comes for it at this price: pay outright, bargain, walk on
+        const odds = el('div', 'price-odds'), showOdds = p => { const o = M.priceOdds(s, it, p), [a, b] = M.appetiteOf(s, it), pc = v => Math.round(v * 100);
+          odds.innerHTML = `<div class="odds-bar${p < M.worth(s, it) - 0.001 ? ' value' : ''}"><i class="pay" style="width:${pc(o.pay)}%"></i><i class="barg" style="width:${pc(o.bargain)}%"></i><i class="walk" style="width:${pc(o.walk)}%"></i></div>`
+            + `<span>${o.tip ? (p < M.worth(s, it) - 0.001 ? 'everyone buys · word spreads faster' : 'everyone buys and tips') : `${pc(o.pay)}% pay · ${pc(o.bargain)}% bargain · ${pc(o.walk)}% walk`}</span><span class="muted">${o.comp ? `${esc(o.comp.name)} sells these at ${formatMoney(o.comp.each)}: nobody pays you more` : `keenest ×${b.toFixed(2)}`}</span>`; };
+        showOdds(tag);
+        sl.oninput = () => { const v = +sl.value; M.setPrice(s, it, v); lab.innerHTML = formatMoney(M.priceOf(s, it)); lab.className = 'price-tag' + (v > w + 0.001 ? ' dear' : v < w - 0.001 ? ' cheap' : ''); showOdds(M.priceOf(s, it)); const pb = body.querySelector('.put-out'); if (pb) pb.dataset.price = M.priceOf(s, it); };
+        const rs = el('button', 'small', 'Worth'); rs.title = 'Back to what it is worth'; rs.onclick = () => { M.setPrice(s, it, null); this.refresh(); };
+        row.appendChild(sl); row.appendChild(lab); row.appendChild(rs); body.appendChild(row); body.appendChild(odds);
+      };
+      body.appendChild(el('div', 'pc-sec', 'Put something out <span class="muted">· pick a stack, price it, then put it out</span>'));
+      const pk = el('div', 'pslots');
+      if (this.stallPick != null && !M.sellable(s.inventory.slots[this.stallPick])) this.stallPick = null;
+      s.inventory.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: `pocket ${i + 1}`, cls: it && !M.sellable(it) ? 'locked' : i === this.stallPick ? 'ready' : '', hover: true }); if (M.sellable(it)) sl.onclick = () => { this.stallPick = this.stallPick === i ? null : i; g.sound.play('move'); this.refresh(); }; pk.appendChild(sl); });
+      body.appendChild(pk);
+      { const it = this.stallPick != null ? s.inventory.slots[this.stallPick] : null;
+        if (it) {
+          priceRow(it);
+          const amt = this.stallAmount || 'all', ar = el('div', 'amt-row'); ar.appendChild(el('span', null, 'How many '));
+          for (const n of [1, 5, 10, 'all']) { const bb = el('button', n === amt ? 'primary small' : 'small', String(n)); bb.onclick = () => { this.stallAmount = n; this.refresh(); }; ar.appendChild(bb); }
+          const n = amt === 'all' ? it.qty : Math.min(it.qty, amt), put = el('button', 'primary put-out', `Put out ${n}`); put.style.marginLeft = '8px';
+          put.onclick = () => { const r = M.stock(s, this.stallPick, amt === 'all' ? Infinity : amt); if (r.msg) this.toast(r.msg); else g.sound.play('drop'); if (!s.inventory.slots[this.stallPick]) this.stallPick = null; this.refresh(); };
+          ar.appendChild(put); body.appendChild(ar);
+        } else body.appendChild(el('div', 'muted', 'Click a stack in your pockets to price it.'));
+      }
+      body.appendChild(el('div', 'pc-sec', `On the counter · ${M.counterCount(s)} <span class="muted">· click to take back</span>`));
       const grid = el('div', 'pslots');
       m.counter.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: 'empty', hover: true }); if (it) sl.onclick = () => { const r = M.takeBack(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; grid.appendChild(sl); });
       body.appendChild(grid);
       // Build 131: your prices. One tag per kind of thing on the counter, set with a slider; its worth beside it
       const kinds = new Map(); m.counter.slots.forEach(it => { if (it && !kinds.has(itemKey(it))) kinds.set(itemKey(it), it); });
       if (kinds.size) {
-        body.appendChild(el('div', 'pc-sec', 'Your prices <span class="muted">· each · at its worth or under they tip; over it, some bargain</span>'));
-        for (const it of kinds.values()) {
-          const w = M.worth(s, it), tag = M.priceOf(s, it), row = el('div', 'price-row');
-          row.appendChild(el('div', 'price-name', `${esc(itemName(it, s.species))}${it.kind === 'seed' ? ' <span class="muted">(packets of 3)</span>' : ''}<br><span class="muted">${M.isUsed(it) ? `second-hand, worth ${formatMoney(w)}${['pipe', 'line', 'belt'].includes(it.kind) ? ' a piece' : ''}` : `worth ${formatMoney(w)}`}${it.kind === 'fert' ? ' at the compost sellers' : ''}</span>`));
-          const sl = el('input'); sl.type = 'range'; sl.min = Math.max(0.05, Math.round(w * 0.5 * 100) / 100); sl.max = Math.round(w * 3 * 100) / 100; sl.step = 0.01; sl.value = tag; sl.className = 'haggle-slider';
-          const lab = el('div', 'price-tag' + (tag > w + 0.001 ? ' dear' : tag < w - 0.001 ? ' cheap' : ''), formatMoney(tag));
-          // Build 133: live odds for a shopper who comes for it at this price: pay outright, bargain, walk on
-          const odds = el('div', 'price-odds'), showOdds = p => { const o = M.priceOdds(s, it, p), [a, b] = M.appetiteOf(s, it), pc = v => Math.round(v * 100);
-            odds.innerHTML = `<div class="odds-bar${p < M.worth(s, it) - 0.001 ? ' value' : ''}"><i class="pay" style="width:${pc(o.pay)}%"></i><i class="barg" style="width:${pc(o.bargain)}%"></i><i class="walk" style="width:${pc(o.walk)}%"></i></div>`
-              + `<span>${o.tip ? (p < M.worth(s, it) - 0.001 ? 'everyone buys · word spreads faster' : 'everyone buys and tips') : `${pc(o.pay)}% pay · ${pc(o.bargain)}% bargain · ${pc(o.walk)}% walk`}</span><span class="muted">${o.comp ? `${esc(o.comp.name)} sells these at ${formatMoney(o.comp.each)}: nobody pays you more` : `keenest ×${b.toFixed(2)}`}</span>`; };
-          showOdds(tag);
-          sl.oninput = () => { const v = +sl.value; M.setPrice(s, it, v); lab.innerHTML = formatMoney(M.priceOf(s, it)); lab.className = 'price-tag' + (v > w + 0.001 ? ' dear' : v < w - 0.001 ? ' cheap' : ''); showOdds(M.priceOf(s, it)); };
-          const rs = el('button', 'small', 'Worth'); rs.title = 'Back to what it is worth'; rs.onclick = () => { M.setPrice(s, it, null); this.refresh(); };
-          row.appendChild(sl); row.appendChild(lab); row.appendChild(rs); body.appendChild(row); body.appendChild(odds);
-        }
+        body.appendChild(el('div', 'pc-sec', 'Prices on the counter <span class="muted">· each · at its worth or under they tip; over it, some bargain</span>'));
+        for (const it of kinds.values()) priceRow(it);
       }
       { const cr = M.compostRates(s); body.appendChild(el('div', 'pc-note', `The compost sellers ask ${cr.map((p, i) => ['I', 'II', 'III'][i] + ' ' + formatMoney(p)).join(' · ')} a bag today: price yours against them.`)); }
-      { const amt = this.stallAmount || 'all', ar = el('div', 'pc-sec amt-row'); ar.appendChild(el('span', null, 'Pockets · click a stack to put out '));   // Build 171: as many as you like, not only the whole stack
-        for (const n of [1, 5, 10, 'all']) { const bb = el('button', n === amt ? 'primary small' : 'small', String(n)); bb.onclick = () => { this.stallAmount = n; this.refresh(); }; ar.appendChild(bb); }
-        body.appendChild(ar); }
-      const pk = el('div', 'pslots');
-      s.inventory.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: `pocket ${i + 1}`, cls: it && !M.sellable(it) ? 'locked' : '', hover: true }); if (M.sellable(it)) sl.onclick = () => { const r = M.stock(s, i, this.stallAmount === undefined || this.stallAmount === 'all' ? Infinity : this.stallAmount); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; pk.appendChild(sl); });
-      body.appendChild(pk);
       body.appendChild(el('div', 'pc-sec', 'Today'));
       body.appendChild(el('div', 'pc-row', `<span>Sold</span><span>${t.sold} for <b>${formatMoney(t.money)}</b>${t.tips ? ` <span class="up">(${formatMoney(t.tips)} in tips)</span>` : ''}</span></div>`));
       { // Build 136: the ledger: each market day's takings, stock bought to sell on, the pitch fee, and the net; supplies (seeds, hardware) apart
