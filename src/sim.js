@@ -356,6 +356,7 @@ export function tick(state, dtMinutes, opts = {}) {
   // compost
   const cp = state.compost;
   if (cp.running && now >= cp.running.readyAt) { cp.ready = cp.running.fert; cp.readyCount = cp.running.count; cp.running = null; }
+  if (compostTier(state).hot && !cp.running && !cp.ready && state.hasCompost && compostCount(state) >= compostCap(state)) startCompost(state, now + compostTier(state).hot * 60);   // Build 183: the hot bin, full, starts itself
 }
 
 export function bareTilledTiles(state) {
@@ -722,10 +723,10 @@ export function useItem(state, slotIndex, x, y) {
     if (!isCleared(state.world, x, y) || t.t !== 'grass') return fail('Belt goes on clear ground');
     if (t.tilled || t.crop) return fail(t.crop ? 'A plant grows there' : 'Not through a bed: flatten it first');
     if (t.obj && t.obj.kind !== 'sprinkler') return fail('Something stands there');   // Build 170: a sprinkler (and a tower on it) stands on a post the belt runs under
-    if (t.belt) return fail('Belt is already laid here');
+    if (t.belt) return turnBelt(state, x, y);   // Build 183: belt in hand on a belt turns it
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.belt = true; t.load = []; state.beltRev = (state.beltRev || 0) + 1;
+    t.belt = true; t.load = []; t.bdir = layBeltDir(state, x, y); state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: '', float: beltRunning(state, x, y) ? 'Laid' : 'Laid (still)' };
   }
   if (item.kind === 'dcrate') {   // an older save's crate in a pocket: it goes on the gravel like a free one
@@ -1135,14 +1136,85 @@ export const hopperByCrate = (x, y, state = null) => (!state?.truck && Math.abs(
 function pour(from, to, cap, fifo = false) { let n = 0; while (from.length && heldCount(to) < cap) { const it = from[0], take = Math.min(cap - heldCount(to), it.qty); if (fifo) addTail(to, { ...it, qty: take }); else addHeld(to, { ...it, qty: take }); it.qty -= take; n += take; if (!it.qty) from.shift(); } return n; }
 // Build 171: on a belt the piles keep their order, front first: a pile only grows if it is the last one
 function addTail(held, it) { const last = held[held.length - 1]; if (last && pileKey(last) === pileKey(it)) last.qty += it.qty; else held.push({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }); }
-// The belt network: every belt tile that runs, with its distance along the belt to the nearest powered hopper (a
-// hopper's motor drives the belt that reaches it, so belt with no live hopper at its end stands still). Cached until
-// belt is laid or picked up (state.beltRev) or the power changes (state.lineRev).
+// The belt network (Build 183: every belt has its own way, t.bdir 0 up 1 right 2 down 3 left, set as it is laid). A belt
+// hands its crops to the tile it points at: a belt, or a hopper, dryer, crate, chest, compost bin or seed rack at its end.
+// A filter, gate or splitter sends on to every belt beside it that doesn't point into it (and a sink beside it). A run
+// moves when the belts joined to it end at a powered hopper or dryer (their motors drive it); `dist` is how many tiles
+// from the end each running tile is (the end first when stepping, so a crop moves a tile a step). `shape` = as if every
+// hopper and dryer had power, for drawing. Cached until belt is laid, turned or lifted (state.beltRev) or power changes.
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
-// Build 174: `shape` = the way each belt would run with every hopper and dryer powered, for drawing a stopped belt's crops
+export function sinkKindAt(state, x, y) {
+  const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
+  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' ? 'compost' : t.t === 'seedrack' ? 'rack' : null;
+}
 export function beltNet(state, shape = false) {
   const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
   if (hit && hit.rev === rev && hit.w === w) return hit;
+  inferBeltDirs(state);
+  const idx = (x, y) => y * w.w + x, pnet = lineNet(state), next = new Map(), outs = new Map(), prev = new Map(), belts = [];
+  const link = (from, to) => { if (!prev.has(to)) prev.set(to, []); prev.get(to).push(from); };
+  const fedFrom = (bx, by, skip) => [0, 1, 2, 3].some(j => { if (j === skip) return false; const m = tileAt(w, bx + N4[j][0], by + N4[j][1]); return !!m?.belt && !isSorter(m.obj?.kind) && m.bdir === (j + 2) % 4; });   // another belt runs into it: it is a run passing by
+  for (let k = 0; k < w.tiles.length; k++) {
+    const t = w.tiles[k]; if (!t.belt) continue; belts.push(k);
+    const x = k % w.w, y = (k - x) / w.w;
+    if (isSorter(t.obj?.kind)) {
+      const o = [];
+      for (let i = 0; i < 4; i++) { const nx = x + N4[i][0], ny = y + N4[i][1], n = tileAt(w, nx, ny); if (!n) continue; const nk = idx(nx, ny);
+        if (n.belt) { if (isSorter(n.obj?.kind) || n.bdir == null || n.bdir === (i + 2) % 4 || (n.bdir !== i && fedFrom(nx, ny, (i + 2) % 4))) continue; o.push({ k: nk, dir: i }); link(k, nk); } else { const sk = sinkKindAt(state, nx, ny); if (sk) o.push({ k: nk, dir: i, sink: sk }); } }   // only a belt leading away from it
+      outs.set(k, o); continue;
+    }
+    if (t.bdir == null) continue;
+    const nx = x + N4[t.bdir][0], ny = y + N4[t.bdir][1], n = tileAt(w, nx, ny); if (!n) continue; const nk = idx(nx, ny);
+    if (n.belt) { next.set(k, { k: nk }); link(k, nk); } else { const sk = sinkKindAt(state, nx, ny); if (sk) next.set(k, { k: nk, sink: sk }); }
+  }
+  // which runs move: joined (either way along the links) to an end at a working motor
+  const motor = (nk, kind) => (kind === 'hopper' || kind === 'dryer') && (shape || pnet.on.has(nk));
+  const live = new Set(), stack = [];
+  for (const k of belts) { const n = next.get(k); if (n?.sink && motor(n.k, n.sink)) stack.push(k); for (const o of outs.get(k) || []) if (o.sink && motor(o.k, o.sink)) stack.push(k); }
+  const adj = k => [...(next.get(k) && !next.get(k).sink ? [next.get(k).k] : []), ...(outs.get(k) || []).filter(o => !o.sink).map(o => o.k), ...(prev.get(k) || [])];
+  while (stack.length) { const k = stack.pop(); if (live.has(k)) continue; live.add(k); for (const j of adj(k)) if (!live.has(j)) stack.push(j); }
+  // distance from the end, back along the links
+  const dist = new Map(), sinks = new Map(), queue = [];
+  for (const k of live) { const n = next.get(k); if (n?.sink) { dist.set(k, 1); sinks.set(n.k, n.sink); queue.push(k); } for (const o of outs.get(k) || []) if (o.sink) { if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } sinks.set(o.k, o.sink); } }
+  for (let qi = 0; qi < queue.length; qi++) { const j = queue[qi], d = dist.get(j); for (const i of prev.get(j) || []) if (live.has(i) && !dist.has(i)) { dist.set(i, d + 1); queue.push(i); } }
+  const out = { rev, w, dist, sinks, next, outs }; CACHE.set(state, out);
+  return out;
+}
+export const beltRunning = (state, x, y) => !!tileAt(state.world, x, y)?.belt && beltNet(state).dist.has(y * state.world.w + x);
+// Which way a running belt tile carries (0 up, 1 right, 2 down, 3 left); -1 when it stands still (or is a sorter, which
+// sends every way). Its own way is t.bdir whether it runs or not.
+export function beltDir(state, x, y, shape = false) {
+  const net = beltNet(state, shape), t = tileAt(state.world, x, y); if (!t?.belt || isSorter(t.obj?.kind) || t.bdir == null) return -1;   // the net first: it reads old belts' ways
+  return net.dist.has(y * state.world.w + x) ? t.bdir : -1;
+}
+// Laying a run: the tile laid just before (a moment ago, beside this one) turns to point at it, and this one goes on the
+// same way; else it carries on from a belt pointing into it; else it points the way you face. Not saved.
+const LAST_BELT = new WeakMap();
+const FACE_DIR = { up: 0, right: 1, down: 2, left: 3 };
+function layBeltDir(state, x, y) {
+  const w = state.world, L = LAST_BELT.get(state); LAST_BELT.set(state, { x, y, at: state.minutes });
+  const leads = (bx, by, d) => { const nx = bx + N4[d][0], ny = by + N4[d][1]; if (nx === x && ny === y) return false; return !!tileAt(w, nx, ny)?.belt || !!sinkKindAt(state, nx, ny); };
+  if (L && state.minutes - L.at <= 30 && Math.abs(L.x - x) + Math.abs(L.y - y) === 1) {   // laying a run
+    const lt = tileAt(w, L.x, L.y);
+    if (lt?.belt && !isSorter(lt.obj?.kind)) { const toNew = N4.findIndex(([dx, dy]) => L.x + dx === x && L.y + dy === y);
+      if (lt.bdir != null && leads(L.x, L.y, lt.bdir)) return (toNew + 2) % 4;   // the last one already leads on: this one feeds it (laying back from the hopper)
+      lt.bdir = toNew; return toNew; }   // else the last one turns to this, and this goes on the same way
+  }
+  for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === (i + 2) % 4) return n.bdir; }   // carry on from a belt pointing in
+  for (const kinds of [['hopper', 'dryer'], ['crate', 'chest', 'compost', 'rack']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
+  for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === i) return i; }   // right behind a run, in line: feed it (one alongside stays its own)
+  return FACE_DIR[state.player.dir] ?? 1;
+}
+export const BELT_WORD = ['north', 'east', 'south', 'west'];
+export function turnBelt(state, x, y) {
+  const t = tileAt(state.world, x, y); if (!t?.belt) return fail('');
+  if (isSorter(t.obj?.kind)) return fail('It sends every way: turn the belts round it');
+  if (!inReach(state, x, y)) return fail('Too far');
+  t.bdir = ((t.bdir ?? 0) + 1) % 4; state.beltRev = (state.beltRev || 0) + 1; LAST_BELT.delete(state);
+  return { ok: true, msg: '', float: `Turned ${BELT_WORD[t.bdir]}` };
+}
+function legacyNet(state) {   // the undirected network of builds 64–182, as if every hopper had power: only to read old belts' ways
+  const shape = true, w = state.world;
   const idx = (x, y) => y * w.w + x, net = lineNet(state), dist = new Map(), sinks = new Map();
   const seed = (x, y, kind, queue, only = null) => { sinks.set(idx(x, y), kind); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && !dist.has(k) && (!only || only.has(k))) { dist.set(k, 1); queue.push(k); } } };
   const flood = queue => { while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && !dist.has(k)) { dist.set(k, d + 1); queue.push(k); } } } };
@@ -1164,17 +1236,23 @@ export function beltNet(state, shape = false) {
     { const C = objectPos(state, 'compost'); if (C && tileAt(w, C.x, C.y)?.t === 'compost') pull(C.x, C.y, 'compost'); }
     { const R = objectPos(state, 'seedrack'); if (R && tileAt(w, R.x, R.y)?.t === 'seedrack') pull(R.x, R.y, 'rack'); }   // Build 181: a belt can end at the seed rack
     while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.belt && live.has(k) && !barrier(x + dx, y + dy) && (!dist.has(k) || dist.get(k) > d + 1)) { dist.set(k, d + 1); queue.push(k); } } } }
-  const out = { rev, w, dist, sinks }; CACHE.set(state, out);
-  return out;
+  return { dist, sinks };
 }
-export const beltRunning = (state, x, y) => !!tileAt(state.world, x, y)?.belt && beltNet(state).dist.has(y * state.world.w + x);
-// Which way a running belt tile carries: the neighbour one step nearer the hopper (0 up, 1 right, 2 down, 3 left), or
-// the powered hopper itself at the end of the run; -1 when it stands still.
-export function beltDir(state, x, y, shape = false) {
-  const w = state.world, net = beltNet(state, shape), d = net.dist.get(y * w.w + x); if (d == null) return -1;
+function legacyDir(state, net, x, y) {
+  const w = state.world, d = net.dist.get(y * w.w + x); if (d == null) return -1;
   if (d === 1) { for (const kind of ['hopper', 'dryer', 'crate', 'chest', 'compost', 'rack']) for (let i = 0; i < 4; i++) { const [dx, dy] = N4[i], k = (y + dy) * w.w + x + dx; if (net.sinks.get(k) === kind) return i; } return -1; }
   for (let i = 0; i < 4; i++) { const [dx, dy] = N4[i], k = (y + dy) * w.w + x + dx; if (tileAt(w, x + dx, y + dy)?.belt && net.dist.get(k) === d - 1) return i; }
   return -1;
+}
+// Belts laid before Build 183 have no way of their own: they take the way they ran (as if every hopper had power). One
+// the old network can't place (no end yet) stays without a way until it can be read, and stands still meanwhile.
+const INFERRED = new WeakMap();
+function inferBeltDirs(state) {
+  const w = state.world, rev = `${state.beltRev || 0}`; if (INFERRED.get(state) === rev) return; INFERRED.set(state, rev);
+  let need = false; for (const t of w.tiles) if (t.belt && t.bdir == null && !isSorter(t.obj?.kind)) { need = true; break; }
+  if (!need) return;
+  const net = legacyNet(state);
+  for (let k = 0; k < w.tiles.length; k++) { const t = w.tiles[k]; if (!t.belt || t.bdir != null || isSorter(t.obj?.kind)) continue; const x = k % w.w, d = legacyDir(state, net, x, (k - x) / w.w); if (d >= 0) t.bdir = d; }
 }
 // One step of every belt: crops on the last tile tip into the hopper, every other tile hands its crops one tile on
 // toward it (as much as the next tile holds, so a full hopper backs the belt up), then each powered picker drops its
@@ -1195,12 +1273,9 @@ export function beltStep(state) {
   for (const [k, d] of tiles) {
     const x = k % w.w, y = (k - x) / w.w, t = w.tiles[k]; if (!t.load?.length) continue;
     if (isSorter(t.obj?.kind)) { splitStep(state, t, x, y, net); continue; }
-    for (const [dx, dy] of N4) {
-      const n = tileAt(w, x + dx, y + dy), nk = idx(x + dx, y + dy); if (!n) continue;
-      if (d === 1 && net.sinks.has(nk)) { const was = unitsOf(t.load), h0 = was.length; sinkTake(state, n, t.load); const m = h0 - heldCount(t.load); recMove(k, null, null, ctr(nk), m, was.slice(0, m)); }
-      else if (n.belt && net.dist.get(nk) === d - 1) recMove(k, null, nk, null, pour(t.load, n.load = n.load || [], B.holds, true));
-      if (!t.load.length) break;
-    }
+    const nx = net.next.get(k); if (!nx) continue; const n = w.tiles[nx.k];   // Build 183: on the way it points, only
+    if (nx.sink) { const was = unitsOf(t.load), h0 = was.length; sinkTake(state, n, t.load); const m = h0 - heldCount(t.load); recMove(k, null, null, ctr(nx.k), m, was.slice(0, m)); }
+    else if (net.dist.has(nx.k)) recMove(k, null, nx.k, null, pour(t.load, n.load = n.load || [], B.holds, true));
   }
   for (const { x, y, t } of machineTiles(state, 'picker')) {
     if (!pw.on.has(idx(x, y)) || !t.obj.held?.length) continue;
@@ -1235,8 +1310,7 @@ export function beltStep(state) {
 // Build 174: along the belt's own path: in from the side that feeds it, out the way it runs, so on a corner they ride
 // round the bend; a stopped belt (no power) keeps the way it would run
 export function beltSlot(state, x, y, i) {
-  const w = state.world; let shape = false, d = beltDir(state, x, y);
-  if (d < 0) { shape = true; d = beltDir(state, x, y, true); }
+  beltNet(state); const w = state.world, shape = false; let d = tileAt(w, x, y)?.bdir ?? -1;   // Build 183: its own way, running or not
   if (d < 0) d = [0, 2].some(j => tileAt(w, x + N4[j][0], y + N4[j][1])?.belt) && ![1, 3].some(j => tileAt(w, x + N4[j][0], y + N4[j][1])?.belt) ? 2 : 1;   // no hopper at all: lie along it
   const back = beltBack(state, x, y, d, shape), s0 = 1 - (i + 0.5) / CONFIG.power.belt.holds, s = back < 0 ? 0.2 + 0.8 * s0 : s0;   // the end of a line: nothing hangs off the back
   const v = N4[s >= 0.5 ? d : back < 0 ? (d + 2) % 4 : back], k = Math.abs(s - 0.5);
@@ -1245,7 +1319,7 @@ export function beltSlot(state, x, y, i) {
 // the side a belt tile's crops come in by: a belt behind it that runs into it, straight on if one does, else round a
 // bend; -1 when no belt runs into it (the start of a line)
 function beltBack(state, x, y, d, shape) {
-  const w = state.world, opp = (d + 2) % 4, feeds = [0, 1, 2, 3].filter(j => j !== d && tileAt(w, x + N4[j][0], y + N4[j][1])?.belt && beltDir(state, x + N4[j][0], y + N4[j][1], shape) === (j + 2) % 4);
+  const w = state.world, opp = (d + 2) % 4, feeds = [0, 1, 2, 3].filter(j => { if (j === d) return false; const n = tileAt(w, x + N4[j][0], y + N4[j][1]); return !!n?.belt && (n.bdir === (j + 2) % 4 || isSorter(n.obj?.kind)); });
   return !feeds.length ? -1 : feeds.includes(opp) ? opp : feeds[0];
 }
 export const beltAnim = state => BELT_ANIM.get(state) || null;
@@ -1338,13 +1412,9 @@ export function cycleGate(state, x, y) { const t = tileAt(state.world, x, y), o 
 // Where a splitter or a filter can send things: belt beside it that does not flow into it, and any sink beside it. Sorted
 // nearest-to-a-sink first, then north, east, south, west.
 export function splitOutputs(state, x, y, shape = false) {   // Build 177: shape = as the belt would run with power
-  const w = state.world, net = beltNet(state, shape), idx = (xx, yy) => yy * w.w + xx, d = net.dist.get(idx(x, y)), out = [];
-  for (let i = 0; i < 4; i++) {
-    const [dx, dy] = N4[i], n = tileAt(w, x + dx, y + dy), nk = idx(x + dx, y + dy); if (!n) continue;
-    if (d === 1 && net.sinks.has(nk)) out.push({ dir: i, tile: n, dist: 0, sink: net.sinks.get(nk), x: x + dx, y: y + dy });
-    else if (n.belt && net.dist.has(nk) && beltDir(state, x + dx, y + dy, shape) !== (i + 2) % 4) out.push({ dir: i, tile: n, dist: net.dist.get(nk), sink: null, x: x + dx, y: y + dy });
-  }
-  return out.sort((a, b) => a.dist - b.dist || a.dir - b.dir);
+  const w = state.world, net = beltNet(state, shape), k = y * w.w + x; if (!net.dist.has(k)) return [];
+  return (net.outs.get(k) || []).filter(o => o.sink || net.dist.has(o.k)).map(o => ({ dir: o.dir, tile: w.tiles[o.k], dist: o.sink ? 0 : net.dist.get(o.k), sink: o.sink || null, x: x + N4[o.dir][0], y: y + N4[o.dir][1] }))
+    .sort((a, b) => a.dist - b.dist || a.dir - b.dir);
 }
 export const DIR_WORD = ['north', 'east', 'south', 'west'];
 // one crop from a pile entry to an output; true when it went

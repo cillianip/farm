@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 182,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 183,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -273,8 +273,8 @@ export const CONFIG = {
   fertiliser: {
     compostHours: 12,             // when started by hand (tests); sleeping finishes it by morning regardless
     compostMinInputs: 3, compostMax: 12,
-    compostTiers: [{ max: 12, perBag: 3 }, { max: 24, perBag: 2.5 }, { max: 40, perBag: 2 }],   // the bin and its two extensions (Build 68): bigger, and a bag from fewer plants
-    binPrices: [150, 400],
+    compostTiers: [{ max: 12, perBag: 3 }, { max: 24, perBag: 2.5 }, { max: 40, perBag: 2 }, { max: 64, perBag: 1.75 }, { max: 96, perBag: 1.5, hot: 6 }],   // the bin and its extensions (Build 68; Build 183: two more, the last a hot bin that rots by day in `hot` hours)
+    binPrices: [150, 400, 900, 2000],
     compostBudgetPerInput: 0.08,  // budget grows with how many and how good the inputs were
     compostBudgetCap: 0.6,          // the cap for common and uncommon inputs; rarer inputs raise it (Build 79)
     compostCapByTier: [0.6, 0.6, 0.75, 0.9, 0.95],   // by the inputs' average tier: common, uncommon, rare, epic, legendary

@@ -1375,7 +1375,7 @@ await test('placing the chain: line and belt on clear ground only and never on e
   assert.equal(S.useItem(s, slotOf('belt'), X + 1, Y).msg, 'Something stands there');
   r = S.useItem(s, slotOf('belt'), X + 2, Y); assert.ok(r.ok && r.float === 'Laid', 'beside the powered hopper, on its line tile, it runs at once: ' + JSON.stringify(r)); assert.ok(tile(X + 2, Y).belt && S.beltRunning(s, X + 2, Y));
   r = S.useItem(s, slotOf('belt'), X + 2, Y + 2); assert.ok(r.ok && r.float === 'Laid (still)', 'a loose section: ' + JSON.stringify(r));
-  assert.equal(S.useItem(s, slotOf('belt'), X + 2, Y).msg, 'Belt is already laid here');
+  { const d0 = tile(X + 2, Y).bdir, r2 = S.useItem(s, slotOf('belt'), X + 2, Y); assert.ok(r2.ok && /^Turned/.test(r2.float), 'belt on a belt turns it (Build 183): ' + JSON.stringify(r2)); assert.equal(tile(X + 2, Y).bdir, (d0 + 1) % 4); S.turnBelt(s, X + 2, Y); S.turnBelt(s, X + 2, Y); S.turnBelt(s, X + 2, Y); }
   s.inventory.slots[s.inventory.slots.findIndex(i => !i)] = { kind: 'picker', qty: 1 };
   s.player.x = X + 3.5; s.player.y = Y + 1.5; r = S.useItem(s, slotOf('belt'), X + 3, Y); assert.ok(r.ok && r.float === 'Laid', 'belt over the loose line, joined to the running run: ' + JSON.stringify(r));
   assert.equal(S.useItem(s, slotOf('picker'), X + 3, Y).msg, 'Not on the belt: beside it');
@@ -1466,16 +1466,16 @@ await test('the square: shoppers come in at the gate, walk the round, buy as the
   addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: 4 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop'); assert.ok(ci >= 0); assert.ok(S.stash(s, ci, st).ok); assert.ok(st.slots.some(Boolean));
   assert.ok(S.travel(s, 'farm').ok); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; assert.ok(S.travel(s, 'market').ok); assert.ok(s.market.store.slots.some(Boolean), 'stock waits in the tent chest');
 });
-await test('belts end at chests and the compost bin, but only when a powered hopper or dryer drives the run; three chest sizes; crops glide (the rules do not care)', () => {
+await test('belts end at chests and the compost bin, but only when a powered hopper or dryer drives the run (Build 183: a branch is fed by a splitter, not by touching); three chest sizes; crops glide (the rules do not care)', () => {
   const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot');
   const y0 = Y + 4; for (let x = X; x <= X + 6; x++) tile(x, y0).line = true;
   tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 6, y0).obj = { kind: 'hopper', held: [] }; s.lineRev = 1;
   for (let x = X; x <= X + 5; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } s.beltRev = 1;
-  // a chest beside the run, with a stub of belt into it
-  tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = []; tile(X + 2, y0 - 2).obj = { kind: 'chest', level: 1, slots: new Array(S.chestSlots(1)).fill(null) }; s.beltRev++;
+  // a chest beside the run, with a stub of belt into it, fed by a splitter on the run
+  tile(X + 2, y0).obj = { kind: 'splitter', turn: 0 }; tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = []; tile(X + 2, y0 - 2).obj = { kind: 'chest', level: 1, slots: new Array(S.chestSlots(1)).fill(null) }; s.beltRev++;
   assert.equal(S.chestSlots(0), 16); assert.equal(S.chestSlots(1), 32); assert.equal(S.chestSlots(2), 56);
   assert.ok(S.beltRunning(s, X + 2, y0 - 1), 'the stub runs: its run is driven by the hopper'); assert.equal(S.beltDir(s, X + 2, y0 - 1), 0, 'north into the chest');
-  assert.equal(S.beltDir(s, X + 2, y0), 1, 'the main run still goes east to the hopper, the chest does not pull it');
+  assert.equal(S.beltDir(s, X + 3, y0), 1, 'the main run still goes east to the hopper, the chest does not pull it');
   tile(X + 2, y0 - 1).load = [{ species: carrot.id, q: 0, qty: 3 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
   for (let i = 0; i < B.stepMinutes; i++) tickMinutes(s, 1);
   assert.equal(tile(X + 2, y0 - 1).load.length, 0); assert.equal(tile(X + 2, y0 - 2).obj.slots.find(Boolean)?.qty, 3, 'into the chest');
@@ -1484,7 +1484,7 @@ await test('belts end at chests and the compost bin, but only when a powered hop
   assert.ok(!S.beltRunning(s, X, y0 + 3), 'no motor on that run'); for (let i = 0; i < B.stepMinutes; i++) tickMinutes(s, 1); assert.equal(tile(X, y0 + 3).load.length, 1);
   // the compost bin: a stub from the live run, crops in, dried goods ride on
   s.hasCompost = true; s.carrying = 'compost'; s.player.x = X + 4.5; s.player.y = y0 - 0.5; const pr = S.placeObject(s, X + 4, y0 - 2); assert.ok(pr.ok, pr.msg); s.carrying = null;
-  tile(X + 4, y0 - 1).belt = true; tile(X + 4, y0 - 1).load = [{ species: carrot.id, q: 0, qty: 2 }, { species: carrot.id, q: 0, qty: 1, product: 'dried' }]; s.beltRev++;
+  tile(X + 4, y0).obj = { kind: 'splitter', turn: 0 }; tile(X + 4, y0 - 1).belt = true; tile(X + 4, y0 - 1).load = [{ species: carrot.id, q: 0, qty: 2 }, { species: carrot.id, q: 0, qty: 1, product: 'dried' }]; s.beltRev++;
   assert.equal(S.beltDir(s, X + 4, y0 - 1), 0, 'north into the bin');
   for (let i = 0; i < B.stepMinutes; i++) tickMinutes(s, 1);
   assert.equal(S.compostCount(s), 2, 'the carrots rotted in'); assert.ok(tile(X + 4, y0 - 1).load.some(l => l.product), 'the dried one stays on the belt');
@@ -2217,7 +2217,7 @@ await test('Build 181: a belt ending at the seed rack loads its trays; finished 
   const y0 = Y + 4;
   // a powered run east to a hopper, with a branch north ending at the seed rack
   for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; s.lineRev = 1;
-  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = [];
+  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = []; tile(X + 2, y0).obj = { kind: 'gate', keep: 1, keepDir: 0 };   // Build 183: the branch is fed by a gate
   s.objects = s.objects || {}; const old = S.objectPos(s, 'seedrack'); tile(old.x, old.y).t = 'grass'; s.objects.seedrack = { x: X + 2, y: y0 - 2, w: 1, h: 1 }; tile(X + 2, y0 - 2).t = 'seedrack';
   s.seedRack.trays = [{ item: null }, { item: null }]; s.beltRev = 1;
   assert.equal(S.beltDir(s, X + 2, y0 - 1), 0, 'the branch runs north into the rack');
@@ -2237,6 +2237,29 @@ await test('Build 181: a belt ending at the seed rack loads its trays; finished 
   const cp = s.compost, Cpos = S.objectPos(s, 'compost'); if (Cpos) { tile(Cpos.x, Cpos.y).t = 'grass'; } s.objects.compost = { x: X + 4, y: y0 - 2, w: 1, h: 1 }; tile(X + 4, y0 - 2).t = 'compost';
   cp.ready = { name: 'Test compost', id: 'tc', grade: 1, stats: {} }; cp.readyCount = 2; S.supplyPass(s);
   assert.ok(!cp.ready, 'the bin emptied'); assert.ok(p.bags.reduce((n, b) => n + b.qty, 0) === 2 || chest.slots.some(i => i?.kind === 'fert'), 'the bags reached the chest (and the planter)');
+});
+await test('Build 183: belts have their own way: a run laid tile by tile follows you round, a belt alongside stays its own, belt in hand turns one; a sorter sends only to belts leading away; old belts keep the way they ran; the hot bin starts itself by day', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot');
+  const y0 = Y + 4; s.energy = 999; s.inventory.slots = s.inventory.slots.map(x => x?.kind === 'tool' ? x : null); addItem(s.inventory, { kind: 'belt', qty: 30 }); const bi = s.inventory.slots.findIndex(i => i?.kind === 'belt');
+  tile(X + 4, y0 + 2).line = true; tile(X + 5, y0 + 2).line = true; tile(X + 5, y0 + 2).obj = { kind: 'generator', fuel: 9 }; tile(X + 4, y0 + 2).obj = { kind: 'hopper', held: [] }; s.lineRev = 1;
+  const lay = (x, y) => { s.player.x = x + 0.5; s.player.y = y + 0.5; s.minutes += 1; const r = S.useItem(s, bi, x, y); assert.ok(r.ok, r.msg); };
+  for (let x = X; x <= X + 4; x++) lay(x, y0); lay(X + 4, y0 + 1);
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => tile(X + i, y0).bdir), [1, 1, 1, 1, 2], 'east, then round the corner'); assert.equal(tile(X + 4, y0 + 1).bdir, 2, 'and down into the hopper');
+  assert.ok(S.beltRunning(s, X, y0), 'it runs');
+  s.minutes += 120; s.player.dir = 'left'; for (let x = X + 3; x >= X; x--) lay(x, y0 + 1);
+  assert.ok([0, 1, 2, 3].every(i => tile(X + i, y0 + 1).bdir === 3), 'the one alongside goes its own way'); assert.ok(!S.beltRunning(s, X, y0 + 1), 'and leads nowhere, so it stands');
+  const d = tile(X + 1, y0).bdir; assert.ok(/Turned/.test(S.useItem(s, bi, X + 1, y0).float)); assert.equal(tile(X + 1, y0).bdir, (d + 1) % 4); for (let k = 0; k < 3; k++) S.turnBelt(s, X + 1, y0);
+  // a filter on the run: the belt alongside is not one of its ways; a branch leading away is
+  tile(X + 2, y0).obj = { kind: 'filter' }; s.beltRev++; assert.deepEqual(S.splitOutputs(s, X + 2, y0).map(o => o.dir), [1], 'only on east: not into the belt alongside');
+  tile(X + 2, y0 - 2).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) }; s.minutes += 120; s.player.dir = 'up'; lay(X + 2, y0 - 1);
+  assert.equal(tile(X + 2, y0 - 1).bdir, 0, 'laid by a chest: into it'); assert.deepEqual(S.splitOutputs(s, X + 2, y0).map(o => o.dir).sort(), [0, 1]);
+  // an old belt (no way of its own) takes the way it ran
+  const o2 = S.createState(1), T2 = (x, y) => o2.world.tiles[y * o2.world.w + x]; T2(X + 3, y0).obj = { kind: 'hopper', held: [] }; for (let x = X; x <= X + 2; x++) { T2(x, y0).belt = true; T2(x, y0).load = []; } o2.beltRev = 1;
+  S.beltNet(o2); assert.deepEqual([0, 1, 2].map(i => T2(X + i, y0).bdir), [1, 1, 1]);
+  // the hot bin
+  s.hasCompost = true; s.compost.level = CONFIG.fertiliser.compostTiers.length - 1; assert.ok(S.compostTier(s).hot);
+  s.compost.inputs = [{ species: carrot.id, q: 0, qty: S.compostCap(s) }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 10 * 60; tickMinutes(s, 1);
+  assert.ok(s.compost.running, 'full by day: it started'); tickMinutes(s, S.compostTier(s).hot * 60 + 1); assert.ok(s.compost.ready, 'and is done in hours');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
