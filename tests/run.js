@@ -1547,7 +1547,7 @@ await test('Build 170: a belt runs under a sprinkler or a tower (laid either way
   s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 12; i++) tickMinutes(s, 1);
   assert.equal(S.heldCount(tile(X + 5, y0).obj.held), 3, 'the three carrots reached the hopper');
 });
-await test('quota gate (Build 167): the first 8 of each crop each pickup go toward the crate, the rest the other way; the count resets when the cart collects; full chests spill into the chests touching them; a hopper fills the chests beside it', async () => {
+await test('seed gate (Build 167, keep-only since 175): it finds the crate side; the kept crops spill past a full chest into the one touching it; a hopper fills the chests beside it', async () => {
   const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot'), potato = byName(s, 'Potato'), Q = CONFIG.demand.full;
   const y0 = Y + 4;
   for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; tile(X + 5, y0 + 1).obj = { kind: 'dcrate', items: [] }; s.lineRev = 1;
@@ -1558,14 +1558,14 @@ await test('quota gate (Build 167): the first 8 of each crop each pickup go towa
   s.player.x = X + 2.5; s.player.y = y0 + 1.5; addItem(s.inventory, { kind: 'gate', qty: 1 }); const gi = s.inventory.slots.findIndex(i => i?.kind === 'gate');
   assert.ok(S.useItem(s, gi, X + 2, y0).ok); const g = tile(X + 2, y0).obj; assert.equal(g.kind, 'gate');
   const sides = S.gateSides(s, X + 2, y0, g); assert.ok(sides.auto, 'it finds the crate side itself'); assert.equal(sides.A.dir, 1, 'east, toward the hopper by the crate');
-  assert.ok(/first 8 of each crop/.test(S.describeSplit(s, X + 2, y0).sub));
+  assert.equal(S.gateKeepN(g), 8, 'a new gate keeps 1 in 8'); assert.equal(S.cycleGate(s, X + 2, y0).float, 'Keep 1 in 16'); S.cycleGate(s, X + 2, y0); assert.equal(S.gateKeepN(g), 4, 'round to 1 in 4');
+  assert.ok(/Keeps 1 in 4 of each crop/.test(S.describeSplit(s, X + 2, y0).sub));
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: Q + 4 }, { species: potato.id, q: 0, qty: 3 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
   for (let i = 0; i < B.stepMinutes * 40; i++) tickMinutes(s, 1);
   const spare = tile(X + 3, y0 - 3).obj, inChest = sp => spare.slots.filter(x => x?.species === sp).reduce((n, x) => n + x.qty, 0);
-  assert.equal(g.sent[carrot.id], Q, 'eight carrots went to sell'); assert.equal(g.sent[potato.id], 3, 'all three potatoes: under the quota');
-  assert.equal(inChest(carrot.id), 4, 'the four spare carrots, past the full chest into the one beside it'); assert.equal(inChest(potato.id), 0);
-  S.collectCrate(s, true); assert.deepEqual(g.sent, {}, 'a fresh count after the cart');
-  assert.equal(S.cycleGate(s, X + 2, y0).float, `First ${Q * 2} of each`);
+  assert.equal(inChest(carrot.id), Math.ceil((Q + 4) / 4), 'the 1st, 5th, 9th… carrot, past the full chest into the one beside it'); assert.equal(inChest(potato.id), 1, 'the first potato');
+  // a gate from before keeps its ratio, or 1 in 8
+  assert.equal(S.gateKeepN({ kind: 'gate', tier: 5 }), 16); assert.equal(S.gateKeepN({ kind: 'gate', tier: 1, sent: {} }), 8);
   // a hopper away from the crates fills the chest beside it
   const hx = X + 8, hy = y0 + 4; tile(hx, hy).obj = { kind: 'hopper', held: [{ species: carrot.id, q: 0, qty: 5 }] }; tile(hx + 1, hy).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) };
   S.beltStep(s); assert.equal(tile(hx, hy).obj.held.length, 0); assert.equal(tile(hx + 1, hy).obj.slots.find(Boolean)?.qty, 5);
@@ -2123,7 +2123,7 @@ await test('Build 173: a keeping gate sends the first of each fresh crop, then e
   for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; }
   for (let y = y0 - 1; y >= y0 - 2; y--) { tile(X + 2, y).belt = true; tile(X + 2, y).load = []; }
   const chest = { kind: 'chest', level: 0, slots: new Array(16).fill(null) }; tile(X + 2, y0 - 3).obj = chest; s.beltRev = 1;
-  const g = { kind: 'gate', tier: 4, sent: {} }; tile(X + 2, y0).obj = g; assert.ok(S.gateKeeps(g)); const N = S.gateKeepN(g); assert.equal(N, 8);
+  const g = { kind: 'gate', tier: 4, sent: {} }; tile(X + 2, y0).obj = g; const N = S.gateKeepN(g); assert.equal(N, 8);
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 17 }, { species: carrot.id, q: 0, qty: 2, product: 'dried' }, { species: potato.id, q: 0, qty: 1 }];
   s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 60; i++) tickMinutes(s, 1);
   const inChest = sp => chest.slots.filter(i => i?.species === sp && i.kind === 'crop').reduce((n, i) => n + i.qty, 0);
@@ -2135,13 +2135,13 @@ await test('Build 173: a keeping gate sends the first of each fresh crop, then e
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 4 }]; for (let i = 0; i < B.stepMinutes * 30; i++) { tickMinutes(s, 1); if (i % 30 === 0 && tile(X + 1, y0).load.length < 1) tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 4 }]; }
   const after = S.dcrateCount(tile(X + 5, y0 + 1).obj) + S.heldCount(tile(X + 5, y0).obj.held);
   assert.ok(S.heldCount(tile(X + 2, y0 - 1).load) + S.heldCount(tile(X + 2, y0 - 2).load) > 0 && after - before > 8, 'the keep side backed up, and still everything else got through: ' + (after - before));
-  for (let i = 0; i < 6; i++) S.cycleGate(s, X + 2, y0); assert.equal(g.tier, 4, 'six settings round');
+  for (let i = 0; i < 3; i++) S.cycleGate(s, X + 2, y0); assert.equal(S.gateKeepN(g), 8, 'three settings round');
   assert.ok(/Keeps 1 in 8 of each crop/.test(S.describeSplit(s, X + 2, y0).sub));
   // the filter: by regrowing
   const f = { kind: 'filter' }; tile(X + 3, y0).obj = f; const tomato = byName(s, 'Tomato');
   S.setFilter(s, X + 3, y0, { kind: 'crop', species: tomato.id, qty: 1 }); assert.equal(f.rule, 'species');
-  S.setFilter(s, X + 3, y0, { kind: 'crop', species: tomato.id, qty: 1 }); assert.equal(f.rule, 'regrow'); assert.ok(/Crops that regrow go/.test(S.describeSplit(s, X + 3, y0).sub));
-  S.setFilter(s, X + 3, y0, { kind: 'crop', species: tomato.id, qty: 1 }); assert.equal(f.rule, 'species', 'and round again');
+  S.setFilterRule(s, X + 3, y0, 'regrow'); assert.equal(f.rule, 'regrow'); assert.ok(/Crops that regrow go/.test(S.describeSplit(s, X + 3, y0).sub));
+  S.setFilter(s, X + 3, y0, { kind: 'crop', species: tomato.id, qty: 1 }); assert.equal(f.rule, 'species', 'a crop in hand sets that crop');
 });
 await test('Build 174: crops on a belt corner ride round the bend; a stopped belt keeps its way; Dryer II dries twice as many at once and is sold as a tier; a day is a fifth longer', async () => {
   const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot');

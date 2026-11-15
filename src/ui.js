@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { chipSprite, bottleIcon, villagerSprite } from './render/sprites.js';
+import { chipSprite, bottleIcon, villagerSprite, regrowIcon } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
@@ -510,6 +510,29 @@ export class UI {
   // The chest by the porch: your five pockets on top, the chest below. Click moves a stack across, right-click moves
   // one, and dragging a stack onto any slot puts it there (onto a like stack it merges, onto another it swaps).
   // The dryer: what waits on top, the batch under way, the tray; your crops to load; the tray to take.
+  // Build 175: the filter's panel: what it sorts out, and which way those go
+  openFilter(x, y) {
+    const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'filter') return;
+    this.show('Filter', body => {
+      const outs = S.splitOutputs(s, x, y), { A, B } = S.filterSides(o, outs), word = oo => `${S.DIR_WORD[oo.dir][0].toUpperCase() + S.DIR_WORD[oo.dir].slice(1)}${oo.sink ? ', into the ' + oo.sink : ''}`;
+      const set = (rule, sp) => { S.setFilterRule(s, x, y, rule, sp); g.sound.play('switch'); g.save(); this.refresh(); };
+      body.appendChild(el('div', 'pc-sec', `What it sorts out · <b>${esc(S.filterWhat(s, o))}</b>`));
+      const grid = el('div', 'pslots');
+      const pick = (sl, on, title, fn) => { if (on) sl.classList.add('ready'); sl.title = title; sl.onclick = fn; grid.appendChild(sl); };
+      const anySp = Object.keys(s.species)[0];
+      pick(this.pslot({ kind: 'product', product: 'dried', species: anySp, qty: 1 }, s.species), o.rule === 'dried', 'Dried goods', () => set('dried'));
+      { const sl = el('div', 'pslot'), c = document.createElement('canvas'); c.width = c.height = 44; const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(regrowIcon(), 6, 6, 32, 32); sl.appendChild(c); pick(sl, o.rule === 'regrow', 'Crops that regrow', () => set('regrow')); }
+      const known = [...new Set(s.discovered || [])].map(id => s.species[id]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+      for (const sp of known) pick(this.pslot({ kind: 'crop', species: sp.id, qty: 1 }, s.species), o.rule === 'species' && o.species === sp.id, sp.name, () => set('species', sp.id));
+      body.appendChild(grid);
+      body.appendChild(el('div', 'pc-sec', 'Which way they go'));
+      if (outs.length < 2) { body.appendChild(el('div', 'muted', 'It needs belt leading away on two sides before it can sort.')); return; }
+      const ways = el('div');
+      for (const oo of outs.slice(0, 2)) { const b = el('button', oo === A ? 'primary small' : 'small', esc(word(oo))); b.onclick = () => { S.setFilterWay(s, x, y, oo.dir); g.sound.play('switch'); g.save(); this.refresh(); }; ways.appendChild(b); }
+      body.appendChild(ways);
+      body.appendChild(el('div', 'muted', `${esc(S.filterGo(s, o))} ${esc(word(A).toLowerCase())}; everything else goes ${esc(word(B).toLowerCase())}.`));
+    }, 'filter');
+  }
   openDryer(x, y) {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'dryer') return; const D = { ...CONFIG.power.dryer, ...S.dryerTier(o) };
     this.show('Dryer', body => {

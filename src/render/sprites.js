@@ -684,7 +684,6 @@ export function filterSprite(swap = false) {
     P.rect(swap ? 11 : 3, 7, 2, 2, '#8a5a2b'); P.rect(swap ? 3 : 11, 7, 2, 2, '#5fa14a');
   });
 }
-// Build 167: the quota gate: a little turnstile with a tally of 1–3 lamps lit for 8, 16 or 24 of each
 // Build 173: what a filter set to regrowing crops shows: a green loop with an arrowhead, round again (8×8)
 export function regrowIcon() {
   return sprite('regrow1', 8, 8, P => {
@@ -693,13 +692,14 @@ export function regrowIcon() {
     P.rect(5, 4, 3, 1, d); P.rect(6, 5, 1, 1, d);   // the arrowhead
   });
 }
-export function gateSprite(tier = 0) {
-  return sprite(`gate1:${tier}`, 16, 16, P => {
+// Build 175: the seed gate only keeps: `keep` 0–2 lights 1–3 green lamps (1 in 4, 8, 16)
+export function gateSprite(keep = 1) {
+  return sprite(`gate2:${keep}`, 16, 16, P => {
     plate(P);
     P.rect(7, 5, 2, 8, '#2c2d36');                                   // the post
     P.rect(4, 7, 8, 2, SIGN); P.rect(4, 7, 1, 2, '#c9cbbd'); P.rect(11, 7, 1, 2, '#c9cbbd');   // the arm across
-    for (let i = 0; i < 3; i++) P.rect(5 + i * 2, 11, 1, 1, i <= tier % 3 ? (tier >= 3 ? '#7fd06a' : '#f6c453') : PAL.metalDark);   // the tally: gold to sell, green to keep (Build 172)
-    if (tier >= 3) { P.rect(11, 4, 1, 3, '#2f6a22'); P.rect(9, 4, 2, 1, '#5cb85c'); P.rect(10, 3, 1, 1, '#5cb85c'); P.rect(12, 4, 2, 1, '#5cb85c'); P.rect(12, 3, 1, 1, '#9be06a'); }   // a sprout: it keeps some back for seed
+    for (let i = 0; i < 3; i++) P.rect(5 + i * 2, 11, 1, 1, i <= keep ? '#7fd06a' : PAL.metalDark);   // the tally
+    P.rect(11, 4, 1, 3, '#2f6a22'); P.rect(9, 4, 2, 1, '#5cb85c'); P.rect(10, 3, 1, 1, '#5cb85c'); P.rect(12, 4, 2, 1, '#5cb85c'); P.rect(12, 3, 1, 1, '#9be06a');   // a sprout: it keeps some back for seed
   });
 }
 export function beltSprite(mask = 0, dir = -1, frame = 0) {
