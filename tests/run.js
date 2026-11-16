@@ -2261,5 +2261,24 @@ await test('Build 183: belts have their own way: a run laid tile by tile follows
   s.compost.inputs = [{ species: carrot.id, q: 0, qty: S.compostCap(s) }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 10 * 60; tickMinutes(s, 1);
   assert.ok(s.compost.running, 'full by day: it started'); tickMinutes(s, S.compostTier(s).hot * 60 + 1); assert.ok(s.compost.ready, 'and is done in hours');
 });
+await test('Build 184: a sorter beside a sorter hands on to it (a gate into a filter), away from the one fed first, never back', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot'), B = CONFIG.power.belt;
+  const y0 = Y + 4, belt = (x, y, d) => { tile(x, y).belt = true; tile(x, y).bdir = d; tile(x, y).load = []; };
+  // the field run east into a gate at X+2, a filter right after it at X+3, the filter on east to a chest; the gate down to a powered hopper
+  belt(X, y0, 1); belt(X + 1, y0, 1); belt(X + 2, y0, 1); belt(X + 3, y0, 1); belt(X + 4, y0, 1); belt(X + 5, y0, 1); belt(X + 2, y0 + 1, 2);
+  tile(X + 2, y0).obj = { kind: 'gate', keep: 1 }; tile(X + 3, y0).obj = { kind: 'filter' }; tile(X + 6, y0).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) };
+  tile(X + 2, y0 + 2).line = true; tile(X + 3, y0 + 2).line = true; tile(X + 2, y0 + 2).obj = { kind: 'hopper', held: [] }; tile(X + 3, y0 + 2).obj = { kind: 'generator', fuel: 9 }; s.lineRev = 1; s.beltRev = 1;
+  assert.deepEqual(S.splitOutputs(s, X + 2, y0).map(o => o.dir).sort(), [1, 2], 'the gate has two ways: on into the filter, and down');
+  assert.deepEqual(S.splitOutputs(s, X + 3, y0).map(o => o.dir), [1], 'the filter does not hand back to the gate');
+  tile(X, y0).load = [{ species: carrot.id, q: 0, qty: 3 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
+  for (let i = 0; i < B.stepMinutes * 12; i++) tickMinutes(s, 1);
+  assert.ok(tile(X + 6, y0).obj.slots.some(Boolean), 'something reached the chest through both sorters');
+  // two splitters side by side: the one a belt runs into hands on, never back; each fed by a belt of its own, they keep apart
+  const s2 = arm(S.createState(1)), T = (x, y) => s2.world.tiles[y * s2.world.w + x], b2 = (x, y, d) => { T(x, y).belt = true; T(x, y).bdir = d; T(x, y).load = []; };
+  b2(X - 1, y0, 1); b2(X, y0, 1); b2(X + 1, y0, 1); b2(X + 2, y0, 1); T(X, y0).obj = { kind: 'splitter', turn: 0 }; T(X + 1, y0).obj = { kind: 'splitter', turn: 0 }; s2.beltRev = 1;
+  const k0 = y0 * s2.world.w + X, k1 = k0 + 1, has = (a, b) => (S.beltNet(s2, true).outs.get(a) || []).some(o => o.k === b);
+  assert.ok(has(k0, k1), 'the west one, fed first, hands on east'); assert.ok(!has(k1, k0), 'and never back');
+  T(X + 2, y0).bdir = 3; s2.beltRev++; assert.ok(!has(k0, k1) && !has(k1, k0), 'both fed: neither hands to the other');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

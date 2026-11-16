@@ -1154,13 +1154,20 @@ export function beltNet(state, shape = false) {
   const idx = (x, y) => y * w.w + x, pnet = lineNet(state), next = new Map(), outs = new Map(), prev = new Map(), belts = [];
   const link = (from, to) => { if (!prev.has(to)) prev.set(to, []); prev.get(to).push(from); };
   const fedFrom = (bx, by, skip) => [0, 1, 2, 3].some(j => { if (j === skip) return false; const m = tileAt(w, bx + N4[j][0], by + N4[j][1]); return !!m?.belt && !isSorter(m.obj?.kind) && m.bdir === (j + 2) % 4; });   // another belt runs into it: it is a run passing by
+  // Build 184: a sorter beside a sorter hands on to it, away from the one belts run into first (never back)
+  const handOn = new Map(), chain = [], seen = new Set();
+  for (let k = 0; k < w.tiles.length; k++) { if (!w.tiles[k].belt || !isSorter(w.tiles[k].obj?.kind)) continue; const x = k % w.w, y = (k - x) / w.w;
+    if ([0, 1, 2, 3].some(j => { const m = tileAt(w, x + N4[j][0], y + N4[j][1]); return !!m?.belt && !isSorter(m.obj?.kind) && m.bdir === (j + 2) % 4; })) { chain.push(k); seen.add(k); } }
+  for (let ci = 0; ci < chain.length; ci++) { const k = chain[ci], x = k % w.w, y = (k - x) / w.w;
+    for (let i = 0; i < 4; i++) { const nx = x + N4[i][0], ny = y + N4[i][1], n = tileAt(w, nx, ny), nk = idx(nx, ny); if (!n?.belt || !isSorter(n.obj?.kind) || seen.has(nk)) continue; seen.add(nk); chain.push(nk); handOn.set(k, [...(handOn.get(k) || []), nk]); } }
   for (let k = 0; k < w.tiles.length; k++) {
     const t = w.tiles[k]; if (!t.belt) continue; belts.push(k);
     const x = k % w.w, y = (k - x) / w.w;
     if (isSorter(t.obj?.kind)) {
       const o = [];
       for (let i = 0; i < 4; i++) { const nx = x + N4[i][0], ny = y + N4[i][1], n = tileAt(w, nx, ny); if (!n) continue; const nk = idx(nx, ny);
-        if (n.belt) { if (isSorter(n.obj?.kind) || n.bdir == null || n.bdir === (i + 2) % 4 || (n.bdir !== i && fedFrom(nx, ny, (i + 2) % 4))) continue; o.push({ k: nk, dir: i }); link(k, nk); } else { const sk = sinkKindAt(state, nx, ny); if (sk) o.push({ k: nk, dir: i, sink: sk }); } }   // only a belt leading away from it
+        if (n.belt && isSorter(n.obj?.kind)) { if (handOn.get(k)?.includes(nk)) { o.push({ k: nk, dir: i }); link(k, nk); } continue; }
+        if (n.belt) { if (n.bdir == null || n.bdir === (i + 2) % 4 || (n.bdir !== i && fedFrom(nx, ny, (i + 2) % 4))) continue; o.push({ k: nk, dir: i }); link(k, nk); } else { const sk = sinkKindAt(state, nx, ny); if (sk) o.push({ k: nk, dir: i, sink: sk }); } }   // only a belt leading away from it
       outs.set(k, o); continue;
     }
     if (t.bdir == null) continue;

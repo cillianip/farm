@@ -815,7 +815,7 @@ export class Game {
       if (t.bdir == null && !S.isSorter(t.obj?.kind)) return (beltOrMachine(x, y - 1) ? 1 : 0) | (beltOrMachine(x + 1, y) ? 2 : 0) | (beltOrMachine(x, y + 1) ? 4 : 0) | (beltOrMachine(x - 1, y) ? 8 : 0);
       const BN = S.beltNet(s), k = y * w.w + x, outOf = (sk, ok) => (BN.outs.get(sk) || []).some(o => o.k === ok);
       let m = 0; for (let i = 0; i < 4; i++) { const nx = x + D4b[i][0], ny = y + D4b[i][1], n = tileAt(w, nx, ny); if (!n) continue; const nk = ny * w.w + nx;
-        const on = S.isSorter(t.obj?.kind) ? outOf(k, nk) || BN.next.get(nk)?.k === k : t.bdir === i || BN.next.get(nk)?.k === k || outOf(nk, k);
+        const on = S.isSorter(t.obj?.kind) ? outOf(k, nk) || outOf(nk, k) || BN.next.get(nk)?.k === k : t.bdir === i || BN.next.get(nk)?.k === k || outOf(nk, k);
         if (on) m |= 1 << i; }
       return m; };
     // ground + flat things
