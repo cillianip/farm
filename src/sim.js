@@ -911,7 +911,7 @@ export function seedRange(sp) {
   const R = CONFIG.seedRack, mid = sp.genome.count * R.seedsPerFruit;
   return [Math.max(R.minSeeds, Math.round(mid * (1 - R.seedVariance))), Math.max(R.minSeeds, Math.round(mid * (1 + R.seedVariance)))];
 }
-export const dryHoursFor = sp => CONFIG.seedRack.dryHours * (0.7 + sp.genome.size * 0.6) * (0.8 + sp.genome.thirst * 0.4);
+export const dryHoursFor = (sp, state = null) => CONFIG.seedRack.dryHours * (0.7 + sp.genome.size * 0.6) * (0.8 + sp.genome.thirst * 0.4) / (state?.seedRack?.level ? CONFIG.seedRack.tray2.speed : 1);   // Build 188: Drying tray II
 export const trayReady = (state, t) => !!t.item && state.minutes >= t.readyAt;
 export const seedRackReady = state => state.seedRack.trays.some(t => trayReady(state, t));
 export const activeTray = state => state.seedRack.trays.find(t => t.item) || null;     // the one drawn on the rack
@@ -931,7 +931,7 @@ export function putOnSeedRack(state, slotIndex, trayIndex = -1) {
 function startTray(state, ti, sp, q) {
   const R = state.seedRack.trays[ti], r = makeRng(state.seed ^ hashString(`dry${state.minutes}:${sp.id}:${ti}`)), [lo, hi] = seedRange(sp);
   R.item = { species: sp.id, q, seeds: r.int(lo, hi) };   // rolled now, revealed when dry
-  R.readyAt = state.minutes + dryHoursFor(sp) * 60; R.startedAt = state.minutes;
+  R.readyAt = state.minutes + dryHoursFor(sp, state) * 60; R.startedAt = state.minutes;
 }
 // Take the seeds from every finished tray.
 export function takeSeeds(state) {

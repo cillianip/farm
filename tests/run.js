@@ -2327,5 +2327,12 @@ await test('Build 188: Dryer III dries 16 at a time and is sold as a third tier;
   const tb = W.tileAt(s.world, X, Y + 1); tb.line = true; tb.tilled = true; s.carrying = 'chest';
   const r = S.placeObject(s, X, Y + 1); assert.equal(r.ok, false); assert.match(r.msg, /one tile out onto grass/);
 });
+await test('Build 188b: Drying tray II waits for all four trays, then makes every seed rack tray dry twice as fast', async () => {
+  const { catalog } = await import('../src/catalog.js'), s = S.createState(3), sp = Object.values(s.species)[0];
+  const t2 = () => catalog(s).find(i => i.id === 'tray2'); assert.match(t2().blocked, /Fit all 4 trays first/);
+  while (s.seedRack.trays.length < 4) s.seedRack.trays.push({ item: null, readyAt: null, startedAt: null });
+  assert.equal(t2().blocked, null); const slow = S.dryHoursFor(sp, s);
+  s.seedRack.level = 1; assert.ok(Math.abs(S.dryHoursFor(sp, s) - slow / 2) < 1e-9); assert.equal(t2().blocked, 'You have it');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

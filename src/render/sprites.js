@@ -345,12 +345,13 @@ export function cursorSprite(kind) {
 }
 // Seed rack: a waist-high wooden frame holding a mesh drying tray. state 0 empty, 1 drying (produce is drawn on the
 // tray by the game), 2 ready (a little pile of seeds).
-export function seedRackSprite(state = 0) {
-  return sprite(`seedrack${state}`, 16, 28, P => {
+export function seedRackSprite(state = 0, level = 0) {
+  return sprite(`seedrack${state}${level}`, 16, 28, P => {
     P.rect(2, 12, 2, 16, PAL.woodDark); P.rect(12, 12, 2, 16, PAL.woodDark);   // legs
     P.rect(1, 10, 14, 3, PAL.wood); P.rect(1, 10, 14, 1, PAL.woodLight);        // frame
     P.rect(2, 13, 12, 3, '#c9b07c');                                            // tray
     for (let x = 3; x < 14; x += 2) P.px(x, 14, '#a88a5a');                     // mesh
+    if (level) { P.rect(2, 13, 12, 3, PAL.metal); for (let x = 2; x < 14; x++) P.px(x, 13 + (x % 2), PAL.metalDark); P.rect(2, 13, 12, 1, PAL.metalLight); }   // Build 188: Drying tray II, fine steel mesh
     P.rect(2, 16, 12, 1, PAL.woodDark);
     P.rect(1, 21, 14, 2, PAL.wood); P.rect(1, 21, 14, 1, PAL.woodLight);        // lower rail
     P.px(3, 24, PAL.woodDark); P.px(12, 24, PAL.woodDark);
