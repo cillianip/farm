@@ -124,7 +124,7 @@ function weatherDamage(state, wx, r) {
     const hurt = n => { c.health = Math.max(0, c.health - n); if (c.health <= 0) { c.dead = true; out.died++; } };
     if (wx.frost) {
       if (g.traits?.frostHardy) out.hardy++;
-      else { const k = 1 - Math.min(0.9, g.hardiness || 0); hurt(E.frost.health * k * (c.growth < 15 ? E.frost.seedling : 1)); if (!c.dead && c.growth < 100) c.growth = Math.max(0, c.growth - E.frost.growth * k); out.frost++; }
+      else { const k = 1 - Math.min(0.9, g.hardiness || 0); hurt(E.frost.health * k * (c.growth < 15 ? E.frost.seedling : 1)); if (!c.dead && c.growth < 100) c.growth = Math.max(0, c.growth - E.frost.growth * k); if (!c.dead && r.chance(E.frost.nip * k)) { c.bruised = (c.bruised || 0) + 1; out.nipped = (out.nipped || 0) + 1; } out.frost++; }   // Build 187: and it may nip it for good: a star off at harvest, or one of the yield (healing doesn't mend it)
     }
     if (wx.hail && !c.dead && r.chance(E.hail.share)) { hurt(E.hail.health); if (!c.dead) c.bruised = (c.bruised || 0) + 1; out.hail++; }
     if (wx.storm && !c.dead && r.chance(E.storm.share)) { hurt(E.storm.health); out.storm++; }
@@ -167,6 +167,7 @@ export function migrate(state) {
   state.bay = { level: 2 };
   state.inventory.pocket = true; if (state.inventory.basket === undefined) state.inventory.basket = 0;   // Build 85: pockets hold few crops; a stack over the cap spills into the chest
   for (const sl of state.inventory.slots) if (sl && sl.qty > stackMax(state.inventory, sl)) { const over = sl.qty - stackMax(state.inventory, sl); sl.qty -= over; addItem(state.chest, { ...sl, qty: over }); }  if (state.truck === true) state.truck = { level: 0, bed: [] };   // Build 76: the truck is a thing with a bed
+  for (const sp of Object.values(state.species || {})) if (sp?.name && /\bAubergine\b/.test(sp.name)) sp.name = sp.name.replace(/\bAubergine\b/g, 'Eggplant');   // Build 187: the aubergine is called an eggplant
   if (state.truck) { for (let y = 27; y <= 28; y++) for (let x = 30; x <= 47; x++) { const t = tileAt(state.world, x, y); if (t?.t === 'truck' && !isTruckTile(x, y, state.truck.level)) t.t = 'grass'; }   // Build 186: a big truck parked further left before gives that ground back
     parkTruck(state); for (const { t } of dcrateTiles(state)) { const o = t.obj, extra = dcrateCount(o) - CONFIG.truck.crateHolds; if (extra > 0) { let left = extra; for (let i = o.items.length - 1; i >= 0 && left > 0; i--) { const take = Math.min(left, o.items[i].qty); o.items[i].qty -= take; left -= take; if (!o.items[i].qty) o.items.splice(i, 1); } } } }   // older crates held 36
   for (const inv of [state.inventory, state.chest]) inv.slots.forEach((it, i) => { if (it?.kind === 'dcrate') inv.slots[i] = null; });   // crates are free now (Build 75): bought ones are just gone
@@ -1456,8 +1457,7 @@ function splitStep(state, t, x, y) {
   } else {   // Build 176: each way names what it takes; what neither names goes the 'everything else' way
     if (outs.length < 2) { for (let guard = 0; guard < 64 && t.load.length; guard++) if (!sendOne(state, t.load, 0, outs[0])) break; return; }
     const F = filterSetup(state, o, outs);
-    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]), spill = to !== F.rest ? F.rest : null;   // Build 185: a named crop whose way is full goes on with everything else (the line never stops for a slow dryer); everything else never spills into a named way
-      for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) if (!sendOne(state, t.load, i, to) && !(spill && sendOne(state, t.load, i, spill))) break; }
+    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]); for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) if (!sendOne(state, t.load, i, to)) break; }   // a crop only ever goes its own way: a full way waits (Build 187: the Build 185 spill undone, it mixed things)
   }
 }
 // The filter (Build 176): each of its two ways out names what it takes, by type (words: regrows, dried, golden, a family…)
@@ -1958,7 +1958,7 @@ export function sleep(state, opts = {}) {
     if (wx.storm) report.lines.push(`A storm overnight: every field is watered${H.storm ? `, and the wind battered ${H.storm} ${H.storm === 1 ? 'crop' : 'crops'}` : ''}.`);
     else if (wx.snow) report.lines.push('Snow overnight: every field is watered.');
     else if (report.rain) report.lines.push('It rained overnight: every field is watered.');
-    if (wx.frost) report.lines.push(H.frost ? `Frost overnight: ${H.frost} ${H.frost === 1 ? 'crop was' : 'crops were'} chilled and set back${H.hardy ? `; ${H.hardy} frost-hardy ${H.hardy === 1 ? 'one was' : 'ones were'} untouched` : ''}.` : 'Frost overnight, but nothing in the open felt it.');
+    if (wx.frost) report.lines.push(H.frost ? `Frost overnight: ${H.frost} ${H.frost === 1 ? 'crop was' : 'crops were'} chilled and set back${H.nipped ? `, ${H.nipped} nipped for good (a star off at harvest, or one of the yield)` : ''}${H.hardy ? `; ${H.hardy} frost-hardy ${H.hardy === 1 ? 'one was' : 'ones were'} untouched` : ''}.` : 'Frost overnight, but nothing in the open felt it.');
     if (wx.hail) report.lines.push(H.hail ? `Hail overnight bruised ${H.hail} ${H.hail === 1 ? 'crop' : 'crops'}: a bruised crop loses a star at harvest, or one of its yield.` : 'Hail overnight, and it missed your crops.');
     if (H.died) report.lines.push(`${H.died} weakened ${H.died === 1 ? 'crop' : 'crops'} did not survive the weather.`);
     if (wx.heat) report.lines.push('A heatwave today: beds dry out fast and crops drink more.');

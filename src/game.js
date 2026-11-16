@@ -791,6 +791,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
+    if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
@@ -1285,6 +1286,7 @@ export class Game {
   }
   updateTrip(dt) {
     const T0 = this.trip, s = this.state; T0.t += Math.max(dt, this.realDt || 0);
+    if (T0.moved && T0.t > 2.95 && (T0.settle || 0) < 3 && (T0.hold = (T0.hold || 0) + (this.realDt || dt)) < 4) T0.t = 2.95;   // Build 187: stay dark until the place has drawn three smooth frames (at most 4 s), so it never fades in half made
     if (!T0.moved && T0.t >= 1.6) { T0.moved = true; T0.r = S.travel(s, T0.dest); this.save(); }
     if (T0.t >= 3.4) {
       const r = T0.r, dest = T0.dest; this.trip = null; this.travelling = false;

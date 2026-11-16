@@ -122,7 +122,9 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   // date & time (top-right)
   const h = S.hourOf(state), hh = Math.floor(h), mm = Math.floor((state.minutes % 60) / 10) * 10;
   const ampm = hh >= 12 ? 'PM' : 'AM', h12 = ((hh + 11) % 12) + 1;
-  const dw = 80 * U, dx = vw - pad - dw, hum = S.humidityOf(state);
+  const hum = S.humidityOf(state), fcTop = S.forecastWords(state.forecast)[0], fcWord = fcTop ? `${Math.round(fcTop.p * 100)}% ${fcTop.word.replace(/^a /, '')}` : 'fair';
+  ctx.font = `9px ${FONT}`; const rowW = Math.max(ctx.measureText('Humidity').width + ctx.measureText(`${hum}% ${S.humidityWord(hum)}`).width, ctx.measureText('Tomorrow').width + ctx.measureText(fcWord).width);
+  const dw = Math.max(80 * U, Math.ceil(rowW + 22 * U + 10)), dx = vw - pad - dw;   // Build 187: wide enough that a long forecast never runs into its label
   panel(ctx, dx, pad, dw, 57 * U);
   // the season, and (Build 168) which of its days this is, in small: "Autumn  day 1/7"
   text(ctx, S.seasonName(state), dx + 6 * U, pad + 6 * U, 12, COL.text); { const nw = ctx.measureText(S.seasonName(state)).width; text(ctx, `day ${S.seasonDay(state)}/${CONFIG.seasons.length}`, dx + 6 * U + nw + 6, pad + 6 * U + 3, 8, '#8a6a44'); }
@@ -135,9 +137,9 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   text(ctx, 'Humidity', dx + 15 * U, pad + 31 * U, 9, '#8a6a44');
   text(ctx, `${hum}% ${S.humidityWord(hum)}`, dx + dw - 7 * U, pad + 31 * U, 9, hum >= 65 ? '#3f6fa8' : hum < 40 ? '#b5834f' : COL.text, 'right');
   // Build 113: tomorrow's likeliest weather and its odds; the full forecast is in the morning report
-  { const top = S.forecastWords(state.forecast)[0], bad = top && ['frost', 'hail', 'storm', 'heat'].includes(top.k);
+  { const top = fcTop, bad = top && ['frost', 'hail', 'storm', 'heat'].includes(top.k);
     text(ctx, 'Tomorrow', dx + 15 * U, pad + 42 * U, 9, '#8a6a44');
-    text(ctx, top ? `${Math.round(top.p * 100)}% ${top.word.replace(/^a /, '')}` : 'fair', dx + dw - 7 * U, pad + 42 * U, 9, bad && top.p >= 0.5 ? '#a0462f' : bad ? '#b5834f' : COL.text, 'right');
+    text(ctx, fcWord, dx + dw - 7 * U, pad + 42 * U, 9, bad && top.p >= 0.5 ? '#a0462f' : bad ? '#b5834f' : COL.text, 'right');
     const fi = !top ? ICONS.sun : top.word === 'snow' ? ICONS.snow : top.k === 'rain' ? ICONS.rain : top.k === 'storm' ? ICONS.storm : top.k === 'heat' ? ICONS.heat : top.k === 'frost' ? ICONS.frost : ICONS.hail;
     icon(ctx, fi.rows, dx + 6 * U, pad + 41.5 * U, fi.pal); }
   // bars (bottom-right): health, hunger, thirst

@@ -539,7 +539,7 @@ export class UI {
       if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it sorts once the belt runs.')));
       const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
       if (!v.two.some(oo => oo.dir === this.filterSide)) this.filterSide = v.two[0].dir;
-      body.appendChild(el('div', 'muted', 'Each way takes what it names: a type, or crops you put in. A crop goes the way that names it; anything neither way names goes the way marked for everything else. When a named way is full, its crops go on with everything else rather than stopping the belt.'));
+      body.appendChild(el('div', 'muted', 'Each way takes what it names: a type, or crops you put in. A crop goes the way that names it; anything neither way names goes the way marked for everything else. When a way is full, its crops wait for it.'));
       const cols = el('div', 'flt-cols');
       for (const oo of v.two) {
         const w = v.ways[oo.dir], on = this.filterSide === oo.dir, col = el('div', 'flt-col' + (on ? ' on' : ''));
@@ -604,7 +604,7 @@ export class UI {
     this.show(P.name, body => {
       const row = el('div', 'station-row'); const left = el('div');
       const ns = (o.seeds || []).reduce((a, p) => a + p.qty, 0), nb = (o.bags || []).reduce((a, p) => a + p.qty, 0);
-      left.appendChild(el('div', 'pc-sec', `Seed box · ${ns} / ${C.seeds}`)); const sg = el('div', 'pslots'); if (!o.seeds?.length) sg.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else o.seeds.forEach((p, i) => { const sl = this.pslot({ kind: 'seed', species: p.species, qty: p.qty }, s.species); sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'seeds', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; sg.appendChild(sl); });   // Build 186: click one to take it back left.appendChild(sg);
+      left.appendChild(el('div', 'pc-sec', `Seed box · ${ns} / ${C.seeds}`)); const sg = el('div', 'pslots'); if (!o.seeds?.length) sg.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else o.seeds.forEach((p, i) => { const sl = this.pslot({ kind: 'seed', species: p.species, qty: p.qty }, s.species); sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'seeds', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; sg.appendChild(sl); }); left.appendChild(sg);   // Build 186: click one to take it back
       left.appendChild(el('div', 'pc-sec', `Fertiliser · ${nb} / ${C.bags}`)); const bg = el('div', 'pslots'); if (!o.bags?.length) bg.appendChild(this.pslot(null, s.species, { hint: 'none' })); else o.bags.forEach((p, i) => { const sl = this.pslot({ kind: 'fert', fert: p.fert, qty: p.qty }, s.species); sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'bags', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; bg.appendChild(sl); }); left.appendChild(bg);
       const btns = el('div'); btns.style.marginTop = '6px';
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => { S.toggleMachine(s, x, y); g.sound.play('switch'); this.refresh(); }; btns.appendChild(sw);

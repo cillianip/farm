@@ -2280,7 +2280,7 @@ await test('Build 184: a sorter beside a sorter hands on to it (a gate into a fi
   assert.ok(has(k0, k1), 'the west one, fed first, hands on east'); assert.ok(!has(k1, k0), 'and never back');
   T(X + 2, y0).bdir = 3; s2.beltRev++; assert.ok(!has(k0, k1) && !has(k1, k0), 'both fed: neither hands to the other');
 });
-await test('Build 185: a filter\'s named crops spill on with everything else when their way is full (never the other way round); after cashing out, the basket shows what was coming', async () => {
+await test('Build 185/187: a filter\'s named crops wait when their way is full, never going the other way; after cashing out, the basket shows what was coming', async () => {
   const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot'), B = CONFIG.power.belt;
   const y0 = Y + 4, belt = (x, y, d) => { tile(x, y).belt = true; tile(x, y).bdir = d; tile(x, y).load = []; };
   // in from the west to a filter at X+1; carrots named north to a dead-end stub (full), everything else east to a powered hopper
@@ -2290,7 +2290,7 @@ await test('Build 185: a filter\'s named crops spill on with everything else whe
   tile(X + 1, y0 - 1).load = [{ species: carrot.id, q: 0, qty: B.holds }];
   tile(X, y0).load = [{ species: carrot.id, q: 0, qty: 2 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
   for (let i = 0; i < B.stepMinutes * 8; i++) tickMinutes(s, 1);
-  assert.ok((tile(X + 3, y0).obj.held || []).some(h => h.species === carrot.id), 'the carrots went on east to the hopper instead of stopping the line');
+  assert.ok(!(tile(X + 3, y0).obj.held || []).some(h => h.species === carrot.id), 'the carrots wait for their own way, they never go east');
   const CZ = await import('../src/casino.js'); const c = S.createState(49); c.money = 1e6; c.minutes = 9 * 60; S.travel(c, 'market'); CZ.goDown(c);
   assert.ok(CZ.basketStart(c, 10).ok); const g = CZ.basketGame(c); g.deck = ['carrot', 'slug', 'tomato', 'golden', 'slug', 'pumpkin']; g.drawn = []; g.seen = {}; g.worth = 0;
   CZ.basketDraw(c); assert.ok(CZ.basketCash(c).ok);
@@ -2307,6 +2307,18 @@ await test('Build 186: a large truck from before (parked further left) moves its
   const before = a.inventory.slots.filter(i => i?.species === tur.id).reduce((n, i) => n + i.qty, 0);
   const r = S.unloadPlanter(a, X, Y, { pile: 'seeds', i: 1 }); assert.ok(r.ok && r.got === 2, JSON.stringify(r));
   assert.deepEqual(T(X, Y).obj.seeds.map(p => p.species), [car.id], 'only the turnips came out'); assert.equal(a.inventory.slots.filter(i => i?.species === tur.id).reduce((n, i) => n + i.qty, 0), before + 2);
+});
+await test('Build 187: frost sets back harder and can nip a crop for good (a star or one of the yield), softened by hardiness; the aubergine is an eggplant, old farms too', () => {
+  const E = CONFIG.weatherEvents.frost; assert.ok(E.growth >= 14 && E.nip > 0);
+  const s = arm(S.createState(1)); const W2 = s.world, tile = (x, y) => W2.tiles[y * W2.w + x], carrot = byName(s, 'Carrot');
+  const slow = G.makeSpecies({ ...carrot.genome, growHours: 60, hardiness: 0 }); s.species[slow.id] = slow;
+  for (let i = 0; i < 12; i++) { const t = tile(X + i % 6, Y + Math.floor(i / 6)); t.tilled = true; t.moisture = 60; t.crop = { speciesId: slow.id, growth: 50, health: 100, ripeAt: null, dead: false, plantedAt: 0, harvests: 0 }; }
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 21 * 60; s.forecast = { day: S.dayOf(s) + 1, odds: { rain: 0, storm: 0, heat: 0, frost: 1, hail: 0 } }; const r = S.sleep(s);
+  const crops = Array.from({ length: 12 }, (_, i) => tile(X + i % 6, Y + Math.floor(i / 6)).crop);
+  assert.ok(crops.some(c => c.bruised), 'some were nipped for good');
+  assert.ok(r.lines.some(l => /nipped for good/.test(l)), 'the morning says so');
+  const o = S.createState(1); const sp = G.makeSpecies(G.WILD_BASES.aubergine, { name: 'Aubergine' }); o.species[sp.id] = sp; S.migrate(o); assert.equal(o.species[sp.id].name, 'Eggplant');
+  assert.equal(G.WILD_NAMES.aubergine, 'Eggplant');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

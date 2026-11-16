@@ -253,7 +253,7 @@ export const WILD_BASES = {
   sunflower: { ...BASE, family: 'flower', archetype: 'head', elongation: 0.45, width: 0.7, hue1: 48, sat1: 0.95, light1: 0.55, hue2: 25, sat2: 0.6, light2: 0.25, pattern: 'gradient', top: 'stem', leafShape: 'round', height: 0.95, count: 1, growHours: 20, size: 0.6, thirst: 0.5, hardiness: 0.6, sugar: 0.3, skin: 0.5 },
 };
 export const WILD_NAMES = { ...STARTER_NAMES, radish: 'Radish', beetroot: 'Beetroot', onion: 'Onion', parsnip: 'Parsnip', lettuce: 'Lettuce', pea: 'Pea', strawberry: 'Strawberry', wheat: 'Wheat',
-  garlic: 'Garlic', chilli: 'Chilli', cucumber: 'Cucumber', bean: 'Bean', cabbage: 'Cabbage', aubergine: 'Aubergine', melon: 'Melon', blueberry: 'Blueberry', barley: 'Barley', sunflower: 'Sunflower' };
+  garlic: 'Garlic', chilli: 'Chilli', cucumber: 'Cucumber', bean: 'Bean', cabbage: 'Cabbage', aubergine: 'Eggplant', melon: 'Melon', blueberry: 'Blueberry', barley: 'Barley', sunflower: 'Sunflower' };
 
 // A bird seed: a wild base with small random variation in its numeric genes (never rare traits).
 export function wildSpecies(rng, baseKey = rng.pick(Object.keys(WILD_BASES))) {

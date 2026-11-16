@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 186,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 187,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -118,7 +118,8 @@ export const CONFIG = {
   cover: { packSize: 6, price: 6, growth: 0.9 },
   weatherEvents: { swing: [0.3, 2.2], maxOdds: 0.9,
     chances: [{ storm: 0.08 }, { heat: 0.18 }, { storm: 0.12 }, { frost: 0.3, hail: 0.1 }],   // spring, summer, autumn, winter (rain/snow is seasons.rain)
-    frost: { health: 22, growth: 8, seedling: 1.6 }, hail: { share: 0.33, health: 30 }, storm: { share: 0.2, health: 18 }, heat: { thirst: 1.6, humidity: [12, 28] },
+    frost: { health: 22, growth: 14, seedling: 1.6, nip: 0.6 },   // Build 187: growth 8 → 14, and `nip`: the chance a frost leaves lasting damage (× (1 − hardiness))
+    hail: { share: 0.33, health: 30 }, storm: { share: 0.2, health: 18 }, heat: { thirst: 1.6, humidity: [12, 28] },
     // Build 168: the worst days close the road to the market: a storm can be a gale, snow a blizzard, frost a hard one (sheet ice)
     closed: { storm: 0.35, snow: 0.25, frost: 0.3 } },
   seasons: { length: 7, names: ['Spring', 'Summer', 'Autumn', 'Winter'], growth: [1.1, 1, 1, 0.8], thirst: [1, 1.25, 1, 0.85], rain: [0.32, 0.12, 0.24, 0.16] },

@@ -331,6 +331,13 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       break;
     }
     case 'elongated': {        // parsnip / cucumber / pepper: long, narrower at the bottom
+      if (fam === 'bush') {   // Build 187: an eggplant: a narrow shoulder swelling to a full round bottom, a green cap; a thin-bred one stays thin
+        const rw = Math.max(1, Math.round(w * 1.05)), rh = h + 1, wAt = y => Math.max(0.8, rw * (0.5 + 0.5 * Math.min(1, (y + rh) / (1.3 * rh))));
+        fillShape((x, y) => ell(x - curve(y), y, wAt(y), rh));
+        for (let y = -rh + 2; y < rh - 2; y++) put(cx - Math.max(1, Math.round(wAt(y) * 0.45)) + curve(y), cy + y, C.light);   // sheen down the side
+        const ty = cy - rh, tx = cx + curve(-rh); put(tx - 1, ty, C.leaf); put(tx, ty, C.leafLight); put(tx + 1, ty, C.leaf); put(tx - 2, ty + 1, C.leaf); put(tx + 2, ty + 1, C.leaf); put(tx, ty - 1, C.stem); put(tx, ty - 2, C.stem);   // the calyx and stalk
+        break;
+      }
       const rw = Math.max(1, Math.round(w * 0.6)), rh = h + 1;
       fillShape((x, y) => ell(x - curve(y), y, Math.max(0.8, rw * (1 - 0.45 * Math.max(0, y) / rh)), rh));
       for (let y = -rh + 2; y < 0; y++) put(cx - 1 + curve(y), cy + y, C.light);        // sheen
