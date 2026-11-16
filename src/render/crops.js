@@ -387,10 +387,20 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
         for (let y = rr; y <= rr + 2; y++) { put(cx, cy + y, y === rr + 2 ? C.light : C.second); if (y === rr) { put(cx - 1, cy + y, C.second); put(cx + 1, cy + y, C.dark); } }   // taproot
         put(cx - 1, cy + rr + 1, C.leafDark);
       } else if (fam === 'flower') {
-        const rr = Math.max(2, Math.round((w + h) / 2));
-        for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) put(cx + Math.round(Math.cos(a) * rr), cy + Math.round(Math.sin(a) * rr), a < Math.PI ? C.dark : C.light);
-        for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) put(cx + Math.round(Math.cos(a) * (rr - 1)), cy + Math.round(Math.sin(a) * (rr - 1)), C.main);
-        disc(cx, cy, Math.max(1, rr - 2), C.second); put(cx - 1, cy - 1, C.light);
+        // Build 188: a sunflower reads by its petals: two rings of long pointed rays round a seed head under half as wide
+        // each pixel by its distance and angle from the middle: eight front petals that narrow to a point, eight shorter
+        // ones behind in the gaps, the seed head inside
+        const R = Math.max(3, Math.round((w + h) / 2) + 1), cr = Math.max(1, Math.round(R * 0.4)), n = 8, step = 2 * Math.PI / n;
+        const seedLit = C === DEAD ? C.second : hsl(g.hue2, g.sat2, Math.min(0.9, g.light2 + 0.1)), seedRim = C === DEAD ? C.outline : hsl(g.hue2, g.sat2, Math.max(0.08, g.light2 - 0.1));
+        const lateral = (r, th, off) => { let d = ((th - off) % step + step * 1.5) % step - step / 2; return { side: Math.sign(d), w: Math.abs(r * Math.sin(d)) }; };
+        for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) {
+          const r = Math.hypot(x, y), th = Math.atan2(y, x);
+          if (r <= cr + 0.35) { const rim = r > cr - 0.65; put(cx + x, cy + y, rim ? seedRim : cr > 2 && (x + y) % 2 === 0 && (x - y) % 4 === 0 ? seedLit : C.second); continue; }
+          const f = lateral(r, th, 0), k = (r - cr) / (R + 0.4 - cr);
+          if (k <= 1 && f.w <= 1.55 * Math.pow(Math.max(0, 1 - k), 0.75) + 0.3) { const up = Math.sin(th) < -0.25 || Math.cos(th) < -0.75; put(cx + x, cy + y, up ? (f.side < 0 && f.w > 0.5 ? C.main : C.light) : f.side > 0 && f.w > 0.5 ? C.shade : C.main); continue; }
+          const b = lateral(r, th, step / 2), kb = (r - cr) / (R - 2.2 - cr);
+          if (kb <= 1 && b.w <= 1.6 * Math.pow(Math.max(0, 1 - kb), 0.6) + 0.3) put(cx + x, cy + y, kb > 0.55 ? C.dark : C.shade);
+        }
       } else {
         // lettuce / cabbage (Build 103): a rosette of round leaves, back row first, each lit top-left and shaded
         // bottom-right, a darker crease where one overlaps the last, and a pale midrib, so it reads as a head of leaves

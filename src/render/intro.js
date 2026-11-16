@@ -23,6 +23,36 @@ function meadow(w, h) {
   for (let i = 0; i < w * h / 120; i++) { x.fillStyle = ['#ffffff', '#f6c453', '#f2a7c3'][Math.floor(rnd() * 3)]; x.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1); }
   MEADOW.set(key, c); return c;
 }
+// Build 188: the land under an evening or night sky. A tint 'rgba(r,g,b,a)' laid over a colour, and over a sprite's own
+// pixels only (so the sky between the tree crowns is not darkened in a block)
+const tintOf = t => { const m = /rgba\((\d+),(\d+),(\d+),([\d.]+)\)/.exec(t || ''); return m ? m.slice(1).map(Number) : null; };
+const shadeHex = (hex, t) => { const k = tintOf(t); if (!k) return hex; const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v * (1 - k[3]) + k[i] * k[3])); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+const SHADED = new Map();
+function shaded(im, t) {
+  if (!t) return im; let byT = SHADED.get(im); if (!byT) SHADED.set(im, byT = new Map()); if (byT.has(t)) return byT.get(t);
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+  x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = t; x.fillRect(0, 0, c.width, c.height);
+  byT.set(t, c); return c;
+}
+// Build 188: lantern light in steps, not a blur: rings of warm light, dithered where one ring meets the next (4×4 Bayer)
+let GLOW = null;
+function lanternGlow() {
+  if (GLOW) return GLOW;
+  const r = 40, c = document.createElement('canvas'); c.width = c.height = 2 * r; const x = c.getContext('2d');
+  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], A = [0.24, 0.15, 0.09, 0.045];
+  for (let y = 0; y < 2 * r; y++) for (let i = 0; i < 2 * r; i++) {
+    const d = Math.hypot(i + 0.5 - r, (y + 0.5 - r) * 1.15) / 10 + (B[(y % 4) * 4 + (i % 4)] / 16 - 0.5) * 0.9, band = Math.floor(d);
+    if (band >= 0 && band < A.length) { x.fillStyle = `rgba(255,200,120,${A[band]})`; x.fillRect(i, y, 1, 1); }
+  }
+  return (GLOW = c);
+}
+// a hand lantern (5×7) hanging from the hand at (cx, hy): the bail, a tin cap, glass round the flame, the base
+function lantern(R, cx, hy, flick) {
+  const M = '#3b2314', T = '#6b6f7a';
+  R(cx, hy + 1, 1, 1, M); R(cx - 1, hy + 2, 3, 1, T); R(cx - 2, hy + 3, 5, 1, M);
+  R(cx - 2, hy + 4, 1, 3, M); R(cx + 2, hy + 4, 1, 3, M); R(cx - 1, hy + 4, 3, 3, '#f6c453'); R(cx, hy + 4 + (flick ? 0 : 1), 1, 2 - (flick ? 0 : 1), '#fff3cf');
+  R(cx - 2, hy + 7, 5, 1, M); R(cx - 1, hy + 7, 3, 1, T);
+}
 // the case (11×9): brown leather, two straps, brass corners and catch, a handle on top
 function suitcase(R, x, y) {
   R(x + 3, y - 2, 5, 1, '#3b2314'); R(x + 3, y - 1, 1, 1, '#3b2314'); R(x + 7, y - 1, 1, 1, '#3b2314');
@@ -54,9 +84,10 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
     if (sky.stars) for (let i = 0; i < 46; i++) { const sx = (i * 89 + 13) % W, sy = top + 2 + (i * 37) % Math.max(8, hz - top - 16); if ((i * 7 + Math.floor(lt * 2)) % 11) R(sx, sy, 1, 1, i % 5 ? '#e8ecf5' : '#fff3c4'); }   // Build 168: stars that twinkle
     disc(sky.orbX * W, top + sky.orbY, sky.orbR, sky.orb); if (sky.moon) disc(sky.orbX * W + 3, top + sky.orbY - 2, sky.orbR - 1, sky.bands[1]);   // the sun, or a crescent moon
     for (let i = 0; i < 4; i++) { const cx = ((i * 83 - scroll * 0.05) % (W + 60) + W + 60) % (W + 60) - 30, cy = top + 12 + (i * 17) % 22; for (const [dx, r] of [[0, 6], [8, 7], [16, 5]]) disc(cx + dx, cy, r, sky.cloud); }
-    for (let x = 0; x < W; x++) { const y1 = hz - 14 + Math.sin((x + scroll * 0.12) * 0.03) * 6; R(x, y1, 1, hz - y1 + 1, '#a6c9a2'); }
-    for (let x = 0; x < W; x++) { const y2 = hz - 6 + Math.sin((x + scroll * 0.25) * 0.05 + 1) * 4; R(x, y2, 1, hz - y2 + 1, '#86b57c'); }
-    for (let x = -24, i = 0; x < W + 24; x += 13, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(treeSprite(i % 3, S.season || 0), sx, hz - 26); }
+    const hill1 = shadeHex('#a6c9a2', sky.tint), hill2 = shadeHex('#86b57c', sky.tint);   // Build 188: the hills and trees in the hour's light too
+    for (let x = 0; x < W; x++) { const y1 = hz - 14 + Math.sin((x + scroll * 0.12) * 0.03) * 6; R(x, y1, 1, hz - y1 + 1, hill1); }
+    for (let x = 0; x < W; x++) { const y2 = hz - 6 + Math.sin((x + scroll * 0.25) * 0.05 + 1) * 4; R(x, y2, 1, hz - y2 + 1, hill2); }
+    for (let x = -24, i = 0; x < W + 24; x += 13, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(shaded(treeSprite(i % 3, S.season || 0), sky.tint), sx, hz - 26); }
     // Build 125: a meadow with texture (flecks, tufts, flowers), fields beyond in rows that narrow into the distance, a hedge
     const gtex = meadow(W + 64, top + h - hz), off = Math.round(((scroll * 0.8) % 64 + 64) % 64);
     ctx.drawImage(gtex, -off * u, (hz + 2) * u, gtex.width * u, gtex.height * u);
@@ -88,9 +119,11 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
     land(scroll, 0, ry, sky); road(ry, scroll * 1.4);
     if (tod !== 'day') { ctx.fillStyle = SKIES[tod].tint; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); }   // the land in the evening light, or the dark
     const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
-    if (tod === 'night') { const g = ctx.createRadialGradient((fx + 8) * u, (ry - 8) * u, 2 * u, (fx + 8) * u, (ry - 8) * u, 34 * u); g.addColorStop(0, 'rgba(255,214,140,0.42)'); g.addColorStop(1, 'rgba(255,214,140,0)'); ctx.fillStyle = g; ctx.fillRect((fx - 30) * u, (ry - 46) * u, 76 * u, 70 * u); }   // a lantern's glow round you
-    img(playerSprite(S.home ? 'left' : 'right', frame, 'idle'), fx, ry - PH + 2);
-    if (tod === 'night') { R(fx + 13, ry - 13, 3, 4, '#3b2314'); R(fx + 14, ry - 12, 1, 2, '#ffe08a'); }   // the lantern itself
+    // Build 188: at night the lantern is held out in front, on the arm, and its light falls in steps round it
+    const night = tod === 'night', hx = fx + (S.home ? 0 : 15), hy = ry - PH + 2 + 13 + (frame % 2 ? -1 : 0);
+    if (night) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; img(g, hx - g.width / 2, hy + 5 - g.height / 2); ctx.restore(); }
+    img(playerSprite(S.home ? 'left' : 'right', frame, night ? 'hold' : 'idle'), fx, ry - PH + 2);
+    if (night) lantern(R, hx, hy, Math.floor(lt * 9) % 3 > 0);
     if (S.heat && tod === 'day') { ctx.fillStyle = 'rgba(255,196,92,0.14)'; ctx.fillRect(0, 0, W * u, H * u); }   // a heatwave's glare
     if (S.frost && !S.snow) { ctx.fillStyle = 'rgba(205,228,255,0.18)'; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); for (let i = 0; i < 60; i++) R((i * 53) % W, Math.round(ry * 0.58) + 3 + (i * 29) % (H - Math.round(ry * 0.58) - 3), 1, 1, '#eef6ff'); }   // rime on the fields
     const txt = S.home ? 'AN HOUR\'S WALK HOME...' : 'AN HOUR\'S WALK TO THE MARKET...', tw = textWidth(txt, 1) * 2;

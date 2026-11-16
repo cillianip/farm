@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 187,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 188,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -81,7 +81,7 @@ export const CONFIG = {
     // The dryer (Build 67): the first thing that turns a crop into a product. On powered line like a picker; belt run to it feeds
     // it (its motor drives that belt, like a hopper's) and it sets what it has dried on any running belt beside it that leads away.
     // It dries `batch` of one kind at a time, taking baseHours + skinHours × the skin gene; `holds` wait in the hopper on top, `output` on the tray.
-    dryer: { price: 320, holds: 8, output: 12, batch: 4, power: 1, baseHours: 3, skinHours: 5, tiers: [{ name: 'Dryer', holds: 8, output: 12, batch: 4, power: 1, price: 320 }, { name: 'Dryer II', holds: 16, output: 24, batch: 8, power: 2, price: 850 }] },   // Build 174: Dryer II dries twice as many at once
+    dryer: { price: 320, holds: 8, output: 12, batch: 4, power: 1, baseHours: 3, skinHours: 5, tiers: [{ name: 'Dryer', holds: 8, output: 12, batch: 4, power: 1, price: 320 }, { name: 'Dryer II', holds: 16, output: 24, batch: 8, power: 2, price: 850 }, { name: 'Dryer III', holds: 32, output: 48, batch: 16, power: 3, price: 2200 }] },   // Build 174: Dryer II dries twice as many at once; Build 188: Dryer III twice that again
     // Build 71: a splitter sits on a belt tile and sends each crop that arrives down a different way in turn; a filter sends dried
     // goods one way and everything else the other (click it to swap the sides). Neither needs power: the belt carries them.
     splitter: { price: 60 }, filter: { price: 90 },

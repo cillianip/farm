@@ -846,6 +846,7 @@ export function dryerSprite(frame = 0, full = false, level = 0) {
     if (frame) { const y = frame === 1 ? 0 : 1; P.px(12, y, 'rgba(255,200,120,0.55)'); P.px(11, 0, 'rgba(255,170,90,0.35)'); P.px(7, 9, '#e8a23b'); P.px(8, 11, '#d98a2b'); }   // heat at the stack, a glow between the slats
     if (level) { P.rect(3, 1, 2, 3, PAL.metalDark); P.px(3, 1, PAL.metal); P.rect(2, 11, 12, 1, PAL.metal); P.px(2, 11, PAL.metalLight);   // Build 174: Dryer II, a second stack and a steel band
       if (frame) { P.px(4, frame === 1 ? 0 : 1, 'rgba(255,200,120,0.55)'); } }
+    if (level >= 2) { P.rect(2, 8, 12, 1, PAL.metal); P.px(2, 8, PAL.metalLight); P.rect(7, 2, 2, 2, PAL.metalDark); P.px(7, 2, PAL.metal); P.px(13, 13, PAL.gold); }   // Build 188: Dryer III, a second band, a vent on the roof, a brass plate
     if (full) { P.px(6, 15, '#8a5a2b'); P.px(8, 15, '#a0642c'); P.px(10, 15, '#7a4a22'); }
   });
 }

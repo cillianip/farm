@@ -2168,7 +2168,7 @@ await test('Build 174: crops on a belt corner ride round the bend; a stopped bel
   // Dryer II
   const D2 = CONFIG.power.dryer.tiers[1], D1 = CONFIG.power.dryer.tiers[0]; assert.equal(D2.batch, 2 * D1.batch); assert.equal(D2.holds, 2 * D1.holds);
   assert.equal(S.machinePower({ kind: 'dryer', level: 1 }), D2.power); assert.equal(S.machinePower({ kind: 'dryer' }), D1.power);
-  const { catalog } = await import('../src/catalog.js'), items = catalog(s).filter(i => i.family === 'Dryer'); assert.deepEqual(items.map(i => i.id), ['dryer', 'dryer1']);
+  const { catalog } = await import('../src/catalog.js'), items = catalog(s).filter(i => i.family === 'Dryer'); assert.deepEqual(items.map(i => i.id), ['dryer', 'dryer1', 'dryer2']);
   tile(X + 2, y0 + 3).obj.off = false; s.lineRev = 3; tile(X + 2, y0 + 1).obj = { kind: 'dryer', level: 1, held: [{ species: carrot.id, q: 0, qty: 10 }], out: [], doing: null };
   S.dryerPass(s); assert.equal(tile(X + 2, y0 + 1).obj.doing?.qty, D2.batch, 'a batch of ' + D2.batch);
   assert.equal(CONFIG.time.dayRealSeconds, 576);
@@ -2319,6 +2319,13 @@ await test('Build 187: frost sets back harder and can nip a crop for good (a sta
   assert.ok(r.lines.some(l => /nipped for good/.test(l)), 'the morning says so');
   const o = S.createState(1); const sp = G.makeSpecies(G.WILD_BASES.aubergine, { name: 'Aubergine' }); o.species[sp.id] = sp; S.migrate(o); assert.equal(o.species[sp.id].name, 'Eggplant');
   assert.equal(G.WILD_NAMES.aubergine, 'Eggplant');
+});
+await test('Build 188: Dryer III dries 16 at a time and is sold as a third tier; a chest goes on line laid on grass, and a bed under the line says why not', async () => {
+  const D = CONFIG.power.dryer.tiers; assert.equal(D.length, 3); assert.equal(D[2].batch, 16); assert.equal(S.dryerTier({ level: 2 }).name, 'Dryer III');
+  const s = S.createState(11), X = FARM_ORIGIN.x + 2, Y = FARM_ORIGIN.y + 2; s.player.x = X + 0.5; s.player.y = Y + 0.5;
+  const tl = W.tileAt(s.world, X + 1, Y); tl.line = true; s.carrying = 'chest'; assert.ok(S.placeObject(s, X + 1, Y).ok); assert.equal(tl.obj.kind, 'chest');
+  const tb = W.tileAt(s.world, X, Y + 1); tb.line = true; tb.tilled = true; s.carrying = 'chest';
+  const r = S.placeObject(s, X, Y + 1); assert.equal(r.ok, false); assert.match(r.msg, /one tile out onto grass/);
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

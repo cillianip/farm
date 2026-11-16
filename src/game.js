@@ -1251,7 +1251,7 @@ export class Game {
     drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money });
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {
-      const cs = 3, hit = this.hit || (s.carrying ? { label: S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : 'Needs open grass in reach' } : null);
+      const cs = 3, hit = this.hit || (s.carrying ? { label: S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : 'Needs open grass in reach' } : null);
       if (this.press && this.press.t > 0.08) {   // lift progress ring under the cursor
         ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#f6c453'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, this.press.t / CONFIG.player.pickUpSeconds)); ctx.stroke();

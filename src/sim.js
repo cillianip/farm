@@ -876,7 +876,7 @@ export function canPlaceAt(state, x, y) {
 }
 export function placeObject(state, x, y) {
   const key = state.carrying; if (!key) return fail('Nothing to place');
-  if (!canPlaceAt(state, x, y)) return fail('Not here');
+  if (!canPlaceAt(state, x, y)) { const t = tileAt(state.world, x, y); return fail(t?.tilled && inReach(state, x, y) && !t.crop && !t.obj ? (key === 'chest' && t.line ? 'Not on a bed. Run the line one tile out onto grass and set the chest there' : 'Not on a bed') : 'Not here'); }   // Build 188: say why
   if (key === 'dcrate') { tileAt(state.world, x, y).obj = state.carriedCrate || { kind: 'dcrate', items: [] }; state.carriedCrate = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }
   if (key === 'chest') { tileAt(state.world, x, y).obj = state.carriedChest || { kind: 'chest', level: 0, slots: new Array(chestSlots(0)).fill(null) }; state.carriedChest = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }
   tileAt(state.world, x, y).t = key;

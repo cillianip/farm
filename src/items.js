@@ -60,7 +60,7 @@ export function itemName(it, species) {
   if (it.kind === 'picker') return CONFIG.power.picker.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'planter') return CONFIG.power.planter.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'hopper') return 'Hopper';
-  if (it.kind === 'dryer') return CONFIG.power.dryer.tiers[Math.min(1, it.level || 0)].name;
+  if (it.kind === 'dryer') return CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, it.level || 0)].name;
   if (it.kind === 'chest') return CONFIG.chest.field.tiers[Math.min(CONFIG.chest.field.tiers.length - 1, it.level || 0)].name;
   if (it.kind === 'splitter') return 'Splitter';
   if (it.kind === 'dcrate') return 'Delivery crate';
