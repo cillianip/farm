@@ -316,6 +316,8 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .bk-card canvas { image-rendering: pixelated; } .bk-card.pest { background: #f0dcd0; } .bk-card.gold { background: #ffe27a; box-shadow: 0 0 12px #ffe27a; } .bk-card.spoilt { background: #c8553d; color: #fff; animation: czhit 0.2s steps(2) 6; }
 .bk-card.back { background: repeating-linear-gradient(45deg, #8c3434 0 5px, #a04040 5px 10px); color: #ffe27a; justify-content: center; font-size: 12px; }
 .bk-card.fresh { animation: cardin 0.35s ease-out; }
+.bk-next { font-size: 9px; color: #cfe6c8; margin-top: 10px; } .bk-next b { color: #ffe27a; }
+.bk-cards.ahead { margin-top: 4px; min-height: 0; } .bk-card.ghost { opacity: 0.6; border-style: dashed; box-shadow: none; } .bk-card.ghost.spoils { opacity: 0.95; background: #c8553d; color: #fff; border-style: solid; }
 /* the race */
 .race-felt { display: flex; flex-direction: column; gap: 6px; }
 .race-lane { display: flex; align-items: center; gap: 8px; padding: 0; background: none; border: none; } .race-lane.won .race-track { box-shadow: 0 0 0 3px #ffe27a, 0 0 14px #ffe27a; }

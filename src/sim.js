@@ -1455,7 +1455,8 @@ function splitStep(state, t, x, y) {
   } else {   // Build 176: each way names what it takes; what neither names goes the 'everything else' way
     if (outs.length < 2) { for (let guard = 0; guard < 64 && t.load.length; guard++) if (!sendOne(state, t.load, 0, outs[0])) break; return; }
     const F = filterSetup(state, o, outs);
-    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]); for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) if (!sendOne(state, t.load, i, to)) break; }
+    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]), spill = to !== F.rest ? F.rest : null;   // Build 185: a named crop whose way is full goes on with everything else (the line never stops for a slow dryer); everything else never spills into a named way
+      for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) if (!sendOne(state, t.load, i, to) && !(spill && sendOne(state, t.load, i, spill))) break; }
   }
 }
 // The filter (Build 176): each of its two ways out names what it takes, by type (words: regrows, dried, golden, a family…)

@@ -539,7 +539,7 @@ export class UI {
       if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it sorts once the belt runs.')));
       const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
       if (!v.two.some(oo => oo.dir === this.filterSide)) this.filterSide = v.two[0].dir;
-      body.appendChild(el('div', 'muted', 'Each way takes what it names: a type, or crops you put in. A crop goes the way that names it; anything neither way names goes the way marked for everything else.'));
+      body.appendChild(el('div', 'muted', 'Each way takes what it names: a type, or crops you put in. A crop goes the way that names it; anything neither way names goes the way marked for everything else. When a named way is full, its crops go on with everything else rather than stopping the belt.'));
       const cols = el('div', 'flt-cols');
       for (const oo of v.two) {
         const w = v.ways[oo.dir], on = this.filterSide === oo.dir, col = el('div', 'flt-col' + (on ? ' on' : ''));
@@ -1081,7 +1081,12 @@ export class UI {
             this.updateHud(); this.refresh(); };
           const co = el('button', 'cz-go gold', `CASH OUT ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => { const r = CZ.basketCash(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.resultSound(game.stake, r.won); if (r.won > 0) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
           act.appendChild(dr); act.appendChild(co); felt.appendChild(act);
-        } else felt.appendChild(this.resultBanner(game.stake, game.spoiled ? 0 : game.won, game.spoiled ? `a second ${B[game.spoiled].name.toLowerCase()}` : `cashed out at ×${game.worth.toFixed(2)}`));
+        } else { felt.appendChild(this.resultBanner(game.stake, game.spoiled ? 0 : game.won, game.spoiled ? `a second ${B[game.spoiled].name.toLowerCase()}` : `cashed out at ×${game.worth.toFixed(2)}`));
+          const nx = CZ.basketNext(s); if (nx) {   // Build 185: what was coming, up to the card that would have spoiled it
+            const n = nx.cards.length, more = nx.best > game.worth;
+            felt.appendChild(el('div', 'bk-next', `What was coming: ${nx.spoils ? `card ${n} would have spoiled it` : 'no spoiler before the deck ran out'}. ${more ? `Best you could have stopped at: <b>×${nx.best.toFixed(2)}</b>, ${formatMoney(nx.bestPay)}.` : '<b>You stopped at the top.</b>'}`));
+            const ahead = el('div', 'bk-cards ahead'); nx.cards.forEach(c => { const card = el('div', 'bk-card ghost' + (B[c.k].pest ? ' pest' : '') + (c.k === 'golden' ? ' gold' : '') + (c.spoils ? ' spoils' : '')); card.appendChild(cardIcon(c.k, 40)); card.appendChild(el('span', '', c.spoils ? 'SPOILS' : B[c.k].pest ? 'shoo!' : `×${c.worth.toFixed(2)}`)); ahead.appendChild(card); }); felt.appendChild(ahead);
+          } }
       } else felt.appendChild(el('div', 'cz-prompt', 'Pick a stake and deal yourself in.'));
       body.appendChild(felt);
       if (!live) {
@@ -1138,6 +1143,7 @@ export class UI {
       else {
         bar.appendChild(this.chipRow([1, 5, 10, 25, 50], this.raceChip, v => { this.raceChip = v; this.refresh(); }));
         bar.appendChild(el('div', 'cz-total', `<span>on the race</span><b>${formatMoney(tot())}</b>`));
+        const clr = el('button', 'small', 'Clear'); clr.disabled = !tot(); clr.onclick = () => { this.raceBets = {}; this.raceFc = {}; this.refresh(); }; bar.appendChild(clr);   // Build 185
         const go = el('button', 'cz-go', 'START'); go.disabled = !tot();
         go.onclick = () => {
           if (this.racing) return; const r = CZ.raceStart(s, this.raceBets, this.raceFc); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();

@@ -157,6 +157,17 @@ export function basketDraw(state) {
   if (!g.deck.length) return { ...basketCash(state), card: k, last: true };   // the deck is out: it cashes itself
   return { ok: true, msg: '', card: k };
 }
+// Build 185: after cashing out, the cards that were coming: up to the one that would have spoiled it, or the deck's end
+export function basketNext(state) {
+  const g = basketGame(state); if (!g || !g.over || g.spoiled || !g.deck.length) return null;
+  const seen = { ...g.seen }, cards = []; let worth = g.worth, best = g.worth;
+  for (const k of g.deck) { const c = BASKET_CARDS[k];
+    if (c.pest && seen[k]) { cards.push({ k, worth, spoils: true }); break; }
+    if (c.pest) seen[k] = true; else worth = r2(c.mult ? worth * c.mult : worth + c.v);
+    best = Math.max(best, worth); cards.push({ k, worth }); }
+  const pay = w => r2(g.stake * w * (1 - CONFIG.casino.basket.edge));
+  return { cards, spoils: !!cards.at(-1)?.spoils, best, bestPay: pay(best) };
+}
 export function basketCash(state) {
   const g = basketGame(state); if (!g || g.over) return fail('Nothing to cash');
   g.over = true; g.won = r2(g.stake * g.worth * (1 - CONFIG.casino.basket.edge)); payout(state, g.won);

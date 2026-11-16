@@ -2280,5 +2280,22 @@ await test('Build 184: a sorter beside a sorter hands on to it (a gate into a fi
   assert.ok(has(k0, k1), 'the west one, fed first, hands on east'); assert.ok(!has(k1, k0), 'and never back');
   T(X + 2, y0).bdir = 3; s2.beltRev++; assert.ok(!has(k0, k1) && !has(k1, k0), 'both fed: neither hands to the other');
 });
+await test('Build 185: a filter\'s named crops spill on with everything else when their way is full (never the other way round); after cashing out, the basket shows what was coming', async () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot'), B = CONFIG.power.belt;
+  const y0 = Y + 4, belt = (x, y, d) => { tile(x, y).belt = true; tile(x, y).bdir = d; tile(x, y).load = []; };
+  // in from the west to a filter at X+1; carrots named north to a dead-end stub (full), everything else east to a powered hopper
+  belt(X, y0, 1); belt(X + 1, y0, 1); belt(X + 2, y0, 1); belt(X + 1, y0 - 1, 0); tile(X + 1, y0 - 2).obj = { kind: 'chest', level: 0, slots: new Array(16).fill({ kind: 'tool', tool: 'hoe', qty: 1 }) };
+  tile(X + 1, y0).obj = { kind: 'filter', ways: { 0: { types: [], crops: [carrot.id] }, 1: { types: [], crops: [] } }, rest: 1 };
+  tile(X + 3, y0).line = true; tile(X + 4, y0).line = true; tile(X + 3, y0).obj = { kind: 'hopper', held: [] }; tile(X + 4, y0).obj = { kind: 'generator', fuel: 9 }; s.lineRev = 1; s.beltRev = 1;
+  tile(X + 1, y0 - 1).load = [{ species: carrot.id, q: 0, qty: B.holds }];
+  tile(X, y0).load = [{ species: carrot.id, q: 0, qty: 2 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
+  for (let i = 0; i < B.stepMinutes * 8; i++) tickMinutes(s, 1);
+  assert.ok((tile(X + 3, y0).obj.held || []).some(h => h.species === carrot.id), 'the carrots went on east to the hopper instead of stopping the line');
+  const CZ = await import('../src/casino.js'); const c = S.createState(49); c.money = 1e6; c.minutes = 9 * 60; S.travel(c, 'market'); CZ.goDown(c);
+  assert.ok(CZ.basketStart(c, 10).ok); const g = CZ.basketGame(c); g.deck = ['carrot', 'slug', 'tomato', 'golden', 'slug', 'pumpkin']; g.drawn = []; g.seen = {}; g.worth = 0;
+  CZ.basketDraw(c); assert.ok(CZ.basketCash(c).ok);
+  const nx = CZ.basketNext(c); assert.deepEqual(nx.cards.map(x => x.k), ['slug', 'tomato', 'golden', 'slug'], 'up to the second slug');
+  assert.ok(nx.spoils && nx.best === 0.81, 'best was after the golden carrot: ' + nx.best);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
