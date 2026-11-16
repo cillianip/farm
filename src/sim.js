@@ -167,7 +167,8 @@ export function migrate(state) {
   state.bay = { level: 2 };
   state.inventory.pocket = true; if (state.inventory.basket === undefined) state.inventory.basket = 0;   // Build 85: pockets hold few crops; a stack over the cap spills into the chest
   for (const sl of state.inventory.slots) if (sl && sl.qty > stackMax(state.inventory, sl)) { const over = sl.qty - stackMax(state.inventory, sl); sl.qty -= over; addItem(state.chest, { ...sl, qty: over }); }  if (state.truck === true) state.truck = { level: 0, bed: [] };   // Build 76: the truck is a thing with a bed
-  if (state.truck) { parkTruck(state); for (const { t } of dcrateTiles(state)) { const o = t.obj, extra = dcrateCount(o) - CONFIG.truck.crateHolds; if (extra > 0) { let left = extra; for (let i = o.items.length - 1; i >= 0 && left > 0; i--) { const take = Math.min(left, o.items[i].qty); o.items[i].qty -= take; left -= take; if (!o.items[i].qty) o.items.splice(i, 1); } } } }   // older crates held 36
+  if (state.truck) { for (let y = 27; y <= 28; y++) for (let x = 30; x <= 47; x++) { const t = tileAt(state.world, x, y); if (t?.t === 'truck' && !isTruckTile(x, y, state.truck.level)) t.t = 'grass'; }   // Build 186: a big truck parked further left before gives that ground back
+    parkTruck(state); for (const { t } of dcrateTiles(state)) { const o = t.obj, extra = dcrateCount(o) - CONFIG.truck.crateHolds; if (extra > 0) { let left = extra; for (let i = o.items.length - 1; i >= 0 && left > 0; i--) { const take = Math.min(left, o.items[i].qty); o.items[i].qty -= take; left -= take; if (!o.items[i].qty) o.items.splice(i, 1); } } } }   // older crates held 36
   for (const inv of [state.inventory, state.chest]) inv.slots.forEach((it, i) => { if (it?.kind === 'dcrate') inv.slots[i] = null; });   // crates are free now (Build 75): bought ones are just gone
   const ct = tileAt(state.world, BUILDINGS.chest.x, BUILDINGS.chest.y);
   if (ct && ct.t === 'grass') { ct.t = 'chest'; ct.tilled = false; ct.crop = null; }
@@ -1697,12 +1698,14 @@ export function loadPlanter(state, slotIndex, x, y, n = Infinity) {
   const key = it.fert.id || it.fert.name, have = o.bags.find(p => (p.fert.id || p.fert.name) === key); if (have) have.qty += take; else o.bags.push({ fert: it.fert, qty: take });
   return { ok: true, msg: '', float: `+${take} fertiliser`, count: take };
 }
-// Empty hands on a planter: its seeds and bags back into your pockets, as much as fits.
-export function unloadPlanter(state, x, y) {
+// Empty hands on a planter: its seeds and bags back into your pockets, as much as fits. Build 186: `only` = one stack
+// ({ pile: 'seeds' | 'bags', i }), clicked in its panel.
+export function unloadPlanter(state, x, y, only = null) {
   const t = machineView(tileAt(state.world, x, y), 'planter'); if (!t) return fail('');
   const o = t.obj; let got = 0;
-  for (const [pile, mk] of [[o.seeds || [], p => ({ kind: 'seed', species: p.species, qty: p.qty })], [o.bags || [], p => ({ kind: 'fert', fert: p.fert, qty: p.qty })]]) {
-    while (pile.length) { const p = pile[0], left = addItem(state.inventory, mk(p)); got += p.qty - left; if (left) { p.qty = left; break; } pile.shift(); }
+  for (const [key, mk] of [['seeds', p => ({ kind: 'seed', species: p.species, qty: p.qty })], ['bags', p => ({ kind: 'fert', fert: p.fert, qty: p.qty })]]) {
+    const pile = o[key] || []; if (only && only.pile !== key) continue;
+    for (let i = only ? only.i : 0; i < pile.length;) { const p = pile[i], left = addItem(state.inventory, mk(p)); got += p.qty - left; if (left) { p.qty = left; break; } pile.splice(i, 1); if (only) break; }
   }
   if (!got) return fail(planterCount(o) ? 'Your pockets are full' : 'Nothing in it');
   return { ok: true, msg: '', float: `+${got} back`, got };

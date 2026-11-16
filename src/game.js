@@ -826,7 +826,7 @@ export class Game {
       if ((x * 31 + y * 17) % 23 === 0) v = 6; else if ((x * 13 + y * 29) % 37 === 0) v = 7;   // the odd flower
       const tree = isTree(w, x, y);
       if (tree) v = (x * 7 + y * 13) % 3;   // no flowers under the forest
-      if (t.track) ctx.drawImage(trackTile(x % 3), sx, sy, T, T);
+      if (t.track || (w.bay && isTruckTile(x, y, 2))) ctx.drawImage(trackTile(x % 3), sx, sy, T, T);   // Build 186: the road on under a truck's nose
       else if (s.truck && (S.inBayOf(s, x, y) || t.t === 'truck') && (t.t === 'grass' || t.t === 'truck') && !t.tilled) ctx.drawImage(bayTile((S.inBayOf(s, x, y - 1) ? 0 : 1) | (S.inBayOf(s, x + 1, y) && !tileAt(w, x + 1, y)?.track ? 0 : 2) | (S.inBayOf(s, x, y + 1) ? 0 : 4) | (S.inBayOf(s, x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T);
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);
       else {

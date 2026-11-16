@@ -31,10 +31,10 @@ export const bayRect = level => BAY_LEVELS[Math.max(0, Math.min(BAY_LEVELS.lengt
 export const BAY = BAY_LEVELS[BAY_LEVELS.length - 1];
 export const inBay = (x, y, level = BAY_LEVELS.length - 1) => { const b = bayRect(level); return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; };
 // The truck parks on the end of the track, nose to the forest road; a bigger truck is longer, its tail further down the track
-export const TRUCK_LENGTHS = [4, 5, 6];   // Build 109: a tile longer at the nose (onto x 41), the tails where they were
-export const truckSpot = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 42 - w, y: 27, w, h: 2 }; };
+export const TRUCK_LENGTHS = [4, 5, 6];   // Build 109: a tile longer at the nose
+export const truckSpot = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 38, y: 27, w, h: 2 }; };   // Build 186: the tail stays by the bay and a bigger truck reaches further into the cleared road (was nose fixed at x 41)
 export const TRUCK_SPOT = truckSpot(0);
-export const BAY_GROUND = { x0: 33, x1: 41, y0: 29, y1: 32 };   // x1 41 (Build 109): the trees stand back from the longer trucks' noses and the sign   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
+export const BAY_GROUND = { x0: 33, x1: 43, y0: 29, y1: 32 };   // Build 186: x1 43, past the large truck's nose;   // x1 41 (Build 109): the trees stand back from the longer trucks' noses and the sign   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
 export const inBayGround = (x, y) => (x >= BAY_GROUND.x0 && x <= BAY_GROUND.x1 && y >= BAY_GROUND.y0 && y <= BAY_GROUND.y1) || (x === BUILDINGS.board.x && y === BUILDINGS.board.y);
 export const isTruckTile = (x, y, level = 0) => { const T = truckSpot(level); return x >= T.x && x < T.x + T.w && y >= T.y && y < T.y + T.h; };
 export const baySpots = (world, level) => { const b = bayRect(level); let n = 0; for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (!world.tiles[y * world.w + x].track && !isTruckTile(x, y)) n++; return n; };

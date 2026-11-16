@@ -2085,11 +2085,11 @@ await test('harvest is all or nothing: a harvest that does not fit stays on the 
   assert.equal(roomFor({ slots: [null, { kind: 'crop', species: 'a', q: 0, qty: 10 }], pocket: true, basket: 0 }, { kind: 'crop', species: 'a', q: 0, qty: 1 }), 12 + 2);
 });
 
-await test('truck sizes: each tier parks nose to the road, a tile longer than the last; an upgrade gives back a belt laid where the longer truck now parks and moves you out of the way', () => {
+await test('truck sizes: each tier parks with its tail by the bay, a tile longer at the nose than the last (Build 186); an upgrade gives back a belt laid where the longer truck now parks and moves you out of the way', () => {
   const s = S.createState(1), w = s.world, tile = (x, y) => w.tiles[y * w.w + x];
   s.truck = { level: 0, bed: [] }; S.parkTruck(s);
-  const spots = [0, 1, 2].map(l => W.truckSpot(l)); assert.deepEqual(spots.map(t => t.w), [4, 5, 6]); assert.ok(spots.every(t => t.x + t.w === spots[0].x + spots[0].w), 'the nose stays at the road');
-  const bx = spots[2].x, by = spots[2].y; assert.ok(tile(bx, by).t !== 'truck', 'the small truck leaves the track free');
+  const spots = [0, 1, 2].map(l => W.truckSpot(l)); assert.deepEqual(spots.map(t => t.w), [4, 5, 6]); assert.ok(spots.every(t => t.x === spots[0].x), 'the tail stays by the bay');
+  const bx = spots[2].x + spots[2].w - 1, by = spots[2].y; assert.ok(tile(bx, by).t !== 'truck', 'the small truck leaves the track free');
   tile(bx, by).belt = true; tile(bx, by).load = [{ species: Object.keys(s.species)[0], q: 0, qty: 2 }]; s.player.x = bx + 0.5; s.player.y = by + 0.5;
   const belts = () => s.chest.slots.filter(i => i?.kind === 'belt').reduce((n, i) => n + i.qty, 0), b0 = belts();
   s.truck.level = 2; S.parkTruck(s);
@@ -2296,6 +2296,17 @@ await test('Build 185: a filter\'s named crops spill on with everything else whe
   CZ.basketDraw(c); assert.ok(CZ.basketCash(c).ok);
   const nx = CZ.basketNext(c); assert.deepEqual(nx.cards.map(x => x.k), ['slug', 'tomato', 'golden', 'slug'], 'up to the second slug');
   assert.ok(nx.spoils && nx.best === 0.81, 'best was after the golden carrot: ' + nx.best);
+});
+await test('Build 186: a large truck from before (parked further left) moves its tail back by the bay on load; a planter gives back one stack at a time', () => {
+  const s = S.createState(1), w = s.world, tile = (x, y) => w.tiles[y * w.w + x];
+  s.truck = { level: 2, bed: [] }; S.parkTruck(s); for (let y = 27; y <= 28; y++) { tile(36, y).t = 'truck'; tile(37, y).t = 'truck'; }   // where builds 109-185 parked it
+  S.migrate(s); assert.ok(tile(36, 27).t !== 'truck' && tile(37, 28).t !== 'truck', 'the old tail ground is given back'); assert.equal(tile(43, 27).t, 'truck', 'the nose reaches the cleared road');
+  assert.ok(W.isCleared(w, 43, 30) && W.isCleared(w, 43, 27), 'the forest stands back from the nose');
+  const a = arm(S.createState(1)), T = (x, y) => a.world.tiles[y * a.world.w + x], car = byName(a, 'Carrot'), tur = byName(a, 'Turnip');
+  T(X, Y).obj = { kind: 'planter', level: 0, seeds: [{ species: car.id, qty: 3 }, { species: tur.id, qty: 2 }], bags: [] }; a.player.x = X + 0.5; a.player.y = Y + 1.5;
+  const before = a.inventory.slots.filter(i => i?.species === tur.id).reduce((n, i) => n + i.qty, 0);
+  const r = S.unloadPlanter(a, X, Y, { pile: 'seeds', i: 1 }); assert.ok(r.ok && r.got === 2, JSON.stringify(r));
+  assert.deepEqual(T(X, Y).obj.seeds.map(p => p.species), [car.id], 'only the turnips came out'); assert.equal(a.inventory.slots.filter(i => i?.species === tur.id).reduce((n, i) => n + i.qty, 0), before + 2);
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
