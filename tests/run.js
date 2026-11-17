@@ -2348,5 +2348,28 @@ await test('Build 192: heat in Scoville: the chilli starts hot, other crops neve
   S.migrate(s); assert.equal(old.genome.heat, 0.45); assert.ok(kid.genome.heat > 0 && kid.genome.heat < 0.45, 'a bred one gets the middle of its parents');
   assert.ok(Object.values(s.species).filter(sp => sp !== old && sp !== kid).every(sp => sp.genome.heat === 0));
 });
+await test('Build 195: more seed racks and compost bins: bought dearer each time, set on grass, each dries or rots on its own, trays and size shared, the hoe lifts an empty one', async () => {
+  const C = await import('../src/catalog.js'), s = S.createState(21); s.money = 1e6; s.hasCompost = true; s.inventory.slots = s.inventory.slots.map(() => null); s.inventory.slots[0] = { kind: 'tool', tool: 'hoe', qty: 1 }; s.rack.hoe = false;
+  const price = id => C.catalog(s).find(i => i.id === id).price;
+  const p1 = price('seedrack'); assert.ok(C.placeOrder(s, 'seedrack').ok); assert.ok(price('seedrack') > p1, 'the next costs more');
+  assert.ok(C.placeOrder(s, 'compostbin').ok); S.sleep(s); S.collectParcels(s);
+  const X = FARM_ORIGIN.x + 2, Y = FARM_ORIGIN.y + 2; s.player.x = X + 0.5; s.player.y = Y + 0.5;
+  const slot = k => s.inventory.slots.findIndex(it => it?.kind === k);
+  assert.ok(slot('seedrack') >= 0 && slot('compostbin') >= 0, 'both come to your pockets');
+  assert.ok(S.useItem(s, slot('seedrack'), X + 1, Y).ok); assert.ok(S.useItem(s, slot('compostbin'), X, Y + 1).ok);
+  const rack = W.tileAt(s.world, X + 1, Y).obj, bin = W.tileAt(s.world, X, Y + 1).obj;
+  assert.equal(rack.kind, 'seedrack'); assert.equal(rack.trays.length, s.seedRack.trays.length, 'as many trays as your first');
+  assert.equal(S.allRacks(s).length, 2); assert.equal(S.placedBins(s).filter(b => !b.main).length, 1);
+  const sp = Object.values(s.species).find(x => !x.sterile); s.inventory.slots[3] = { kind: 'crop', species: sp.id, qty: 5, q: 0 };
+  assert.ok(S.putOnSeedRack(s, 3, -1, rack).ok); assert.ok(rack.trays[0].item && !s.seedRack.trays[0].item, 'it went on the new rack, not the first');
+  assert.ok(S.addToCompost(s, 3, 4, bin).ok); assert.equal(S.compostCount(s, bin), 4); assert.equal(S.compostCount(s), 0);
+  const hoeAt = () => s.inventory.slots.findIndex(it => it?.tool === 'hoe');
+  assert.equal(S.useItem(s, hoeAt(), X + 1, Y).msg, 'Empty it first', 'a rack with a crop on it stays');
+  S.sleep(s); assert.ok(S.seedRackReady(s, rack), 'it dried overnight'); assert.ok(bin.ready, 'the second bin rotted down overnight');
+  assert.ok(S.takeSeeds(s, rack).ok); assert.ok(S.takeCompost(s, bin).ok);
+  C.placeOrder(s, 'tray'); S.sleep(s); S.collectParcels(s); assert.equal(rack.trays.length, s.seedRack.trays.length, 'a new tray goes on every rack');
+  s.inventory.slots = s.inventory.slots.map(it => it?.tool === 'hoe' ? it : null); s.player.x = X + 0.5; s.player.y = Y + 0.5;
+  assert.ok(S.useItem(s, hoeAt(), X + 1, Y).ok); assert.equal(W.tileAt(s.world, X + 1, Y).obj, null); assert.ok(slot('seedrack') >= 0, 'an empty rack lifts back into your pocket');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

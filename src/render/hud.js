@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
-import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite } from './sprites.js';
+import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 
 const U = 3;   // HUD pixel unit in CSS px
@@ -92,6 +92,8 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
   if (it.kind === 'pipe') return pipeSprite(10);
   if (it.kind === 'chest') return chestSprite(false, false, it.level || 0);
+  if (it.kind === 'seedrack') return seedRackIcon();   // Build 195
+  if (it.kind === 'compostbin') return compostBinIcon();
   if (it.kind === 'withered') return witheredSprite();
   if (it.kind === 'pulled') { const sp = species[it.species]; return sp ? cropSprite(sp, it.unknown ? 1 : 2, 0) : witheredSprite(); }
   return null;

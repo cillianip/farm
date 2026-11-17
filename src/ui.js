@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { chipSprite, bottleIcon, villagerSprite, regrowIcon } from './render/sprites.js';
+import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
 import * as CZ from './casino.js';
@@ -45,6 +45,8 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'pump') src = pumpIcon(item.level || 0);
   else if (['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(item.kind)) src = stationIcon(item.level && ['generator', 'picker', 'planter', 'dryer'].includes(item.kind) ? item.kind + item.level : item.kind);
   else if (item.kind === 'chest') src = chestSprite(false, false, item.level || 0);
+  else if (item.kind === 'seedrack') src = seedRackIcon();   // Build 195
+  else if (item.kind === 'compostbin') src = compostBinIcon();
   else if (item.kind === 'withered') src = witheredSprite();
   else if (item.kind === 'pulled') { const sp = species[item.species]; src = sp ? cropSprite(sp, item.unknown ? 1 : 2, 0) : witheredSprite(); }
   if (src) ctx.drawImage(src, 0, 0, size, size);
@@ -267,14 +269,14 @@ export class UI {
 
   // Compost bin: the heap on the left (click a plant to take it back), what it will make on the right, your crops and
   // withered plants below (click to add one, shift-click the stack). The lid shuts at bedtime; the bags wait by morning.
-  openCompost() {
-    const s = this.state, g = this.game, cp = s.compost, F = CONFIG.fertiliser;
+  openCompost(cp = this.state.compost) {   // Build 195: whichever bin
+    const s = this.state, g = this.game, F = CONFIG.fertiliser;
     let details;
     const gradeRow = f => { const n = fertGrade(f); return `<div class="pc-row"><span>Grade</span><span>${'●'.repeat(n)}${'○'.repeat(3 - n)} ${GRADE_WORD[n]}</span></div>`; };
     const binDetails = () => {
       if (cp.ready) return `<div class="pc-name">${esc(cp.ready.name)} ×${cp.readyCount || 1}</div>${gradeRow(cp.ready)}<div class="pc-note">${esc(fertDescribe(cp.ready))}</div><div class="pc-note">Click the bag to take it. Click a tilled bed with it in hand to work it in.</div>`;
       if (cp.running) return `<div class="pc-name">Rotting down</div><div class="pc-row"><span>Will make</span><span>${esc(cp.running.fert.name)} ×${cp.running.count}</span></div>${gradeRow(cp.running.fert)}<div class="pc-note">${esc(fertDescribe(cp.running.fert))}</div><div class="pc-note">Ready by morning.</div>`;
-      const n = S.compostCount(s), pv = S.compostPreview(s);
+      const n = S.compostCount(s, cp), pv = S.compostPreview(s, cp);
       if (!pv) return `<div class="pc-name">Empty</div><div class="pc-note">Takes spare crops and the plants the hoe pulls up or clears. ${F.compostMinInputs} or more rot down into fertiliser overnight: one bag for every three.</div><div class="pc-note">First win: Speed compost on the bed of your best seller. Rarer crops make Quality, and Quality means stars.</div>`;
       const short = Math.max(0, F.compostMinInputs - n), bags = S.compostBags(n, s);
       return `<div class="pc-name">${esc(pv.name)}</div><div class="pc-row"><span>Will give</span><span>${bags} ${bags === 1 ? 'bag' : 'bags'}</span></div>${gradeRow(pv)}<div class="pc-note">${esc(fertDescribe(pv))}</div>` + (short ? `<div class="pc-note">${short} more and it starts at bedtime.</div>` : `<div class="pc-note">The lid shuts when you sleep. Ready by morning.</div>`);
@@ -283,26 +285,26 @@ export class UI {
     this.show('Compost bin', body => {
       const info = el('button', 'info-btn', 'i'); info.title = 'How it works'; body.appendChild(info);
       const row = el('div', 'station-row');
-      const left = el('div'); left.appendChild(el('div', 'pc-sec', cp.ready ? 'Ready' : cp.running ? 'Rotting down' : `In the bin · ${S.compostCount(s)} / ${S.compostCap(s)}`));
+      const left = el('div'); left.appendChild(el('div', 'pc-sec', cp.ready ? 'Ready' : cp.running ? 'Rotting down' : `In the bin · ${S.compostCount(s, cp)} / ${S.compostCap(s)}`));
       const heap = el('div', 'pslots');
-      if (cp.ready) { const sl = this.pslot({ kind: 'fert', fert: cp.ready, qty: cp.readyCount || 1 }, s.species, { cls: 'ready' }); sl.onclick = () => { const r = S.takeCompost(s); if (r.msg) this.toast(r.msg); if (r.float) { g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.sound.play('harvest'); } this.refresh(); }; heap.appendChild(sl); }
+      if (cp.ready) { const sl = this.pslot({ kind: 'fert', fert: cp.ready, qty: cp.readyCount || 1 }, s.species, { cls: 'ready' }); sl.onclick = () => { const r = S.takeCompost(s, cp); if (r.msg) this.toast(r.msg); if (r.float) { g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.sound.play('harvest'); } this.refresh(); }; heap.appendChild(sl); }
       else if (cp.running) heap.appendChild(this.pslot(null, s.species, { hint: 'lid shut', cls: 'locked' }));
       else if (!cp.inputs.length) heap.appendChild(this.pslot(null, s.species, { hint: 'empty' }));
       else cp.inputs.forEach((inp, k) => {
         const sl = this.pslot(inp.species ? { kind: 'crop', species: inp.species, q: inp.q || 0, qty: inp.qty } : { kind: 'withered', qty: inp.qty }, s.species);
-        sl.title = 'Click to take one back'; sl.dataset.hold = 1; sl.onclick = () => { const r = S.takeFromCompost(s, k); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
+        sl.title = 'Click to take one back'; sl.dataset.hold = 1; sl.onclick = () => { const r = S.takeFromCompost(s, k, cp); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
         heap.appendChild(sl);
       });
       left.appendChild(heap);
       details = el('div', 'details'); setDetails(details, binDetails());
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
       body.appendChild(el('div', 'pc-sec', 'Your produce'));
-      const grid = el('div', 'pslots'); let any = false; const open = S.canCompost(s).ok;
+      const grid = el('div', 'pslots'); let any = false; const open = S.canCompost(s, cp).ok;
       s.inventory.slots.forEach((it, i) => {
         if (!it || !S.COMPOSTABLE.includes(it.kind)) return; any = true;
         const sl = this.pslot(it, s.species, { cls: open ? '' : 'locked' });
         sl.onmouseenter = () => { setDetails(details, produceDetails(it)); }; sl.onmouseleave = () => { setDetails(details, binDetails()); };
-        sl.dataset.hold = 1; sl.onclick = e => { const r = S.addToCompost(s, i, e.shiftKey ? it.qty : 1); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = e => { const r = S.addToCompost(s, i, e.shiftKey ? it.qty : 1, cp); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing in your pockets to rot down. Spare crops, or the plants the hoe pulls up.'));
@@ -327,9 +329,9 @@ export class UI {
   }
   // Seed rack: tray slots on the left, a details box on the right, your produce as slots below. Click a crop to dry it,
   // click a finished tray to take the seeds. The (i) button shows how it works.
-  openSeedRack() {
-    const s = this.state, g = this.game, trays = s.seedRack.trays;
-    let details, bars = [], lastReady = S.seedRackReady(s), focus = -1;
+  openSeedRack(rack = this.state.seedRack) {   // Build 195: whichever rack
+    const s = this.state, g = this.game, trays = rack.trays;
+    let details, bars = [], lastReady = S.seedRackReady(s, rack), focus = -1;
     const trayDetails = k => {
       const R = trays[k];
       if (!R.item) return `<div class="muted">Tray ${k + 1}: empty. Click a crop below to dry it here.</div>`;
@@ -351,7 +353,7 @@ export class UI {
         const sl = this.pslot(R.item ? { kind: ready ? 'seed' : 'crop', species: R.item.species, qty: ready ? R.item.seeds : 1 } : null, s.species, { hint: `tray ${k + 1}`, cls: ready ? 'ready' : '' });
         if (R.item && !ready) { const b = el('div', 'pslot-bar'); const inner = el('div'); inner.style.width = Math.round(S.trayProgress(s, R) * 100) + '%'; b.appendChild(inner); sl.appendChild(b); bars[k] = inner; }
         sl.onmouseenter = () => { focus = k; setDetails(details, trayDetails(k)); }; sl.onmouseleave = () => { focus = -1; setDetails(details, defaultDetails()); };
-        sl.onclick = () => { if (!S.trayReady(s, R)) return; const r = S.takeSeeds(s); this.toast(r.msg); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
+        sl.onclick = () => { if (!S.trayReady(s, R)) return; const r = S.takeSeeds(s, rack); this.toast(r.msg); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
         slots.appendChild(sl);
       });
       if (trays.length < 4) slots.appendChild(this.pslot(null, s.species, { hint: 'order a tray', cls: 'locked' }));
@@ -364,7 +366,7 @@ export class UI {
         if (!it || it.kind !== 'crop') return; any = true;
         const sp = s.species[it.species], sl = this.pslot(it, s.species, { cls: !freeTray() || sp.sterile ? 'locked' : '' });
         sl.onmouseenter = () => { setDetails(details, produceDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, defaultDetails()); };
-        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putOnSeedRack(s, i); this.toast(r.msg); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putOnSeedRack(s, i, -1, rack); this.toast(r.msg); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to dry. Harvest something first.'));
@@ -372,9 +374,9 @@ export class UI {
       const box = el('div', 'info-box hidden', `One crop dries into seeds: about fruits-per-harvest × ${CONFIG.seedRack.seedsPerFruit}, give or take ${Math.round(CONFIG.seedRack.seedVariance * 100)}%, never under ${CONFIG.seedRack.minSeeds}. Big juicy fruit dries slowly, small dry grain fast. Sterile crops give none. More trays come from the cart catalogue.`);
       info.onclick = () => box.classList.toggle('hidden'); body.appendChild(box);
     }, 'seedrack');
-    this.openPanel.watch = () => JSON.stringify(s.seedRack.trays.map(t => [t.item?.species, t.item?.seeds, S.trayReady(s, t)]));   // Build 194
+    this.openPanel.watch = () => JSON.stringify(rack.trays.map(t => [t.item?.species, t.item?.seeds, S.trayReady(s, t)]));   // Build 194
     this.openPanel.tick = () => {
-      const ready = S.seedRackReady(s); if (ready !== lastReady) { lastReady = ready; this.refresh(); return; }
+      const ready = S.seedRackReady(s, rack); if (ready !== lastReady) { lastReady = ready; this.refresh(); return; }
       trays.forEach((R, k) => { if (bars[k] && R.item) bars[k].style.width = Math.round(S.trayProgress(s, R) * 100) + '%'; });
       if (details && details.innerHTML.includes('Drying')) setDetails(details, focus >= 0 ? trayDetails(focus) : defaultDetails());
     };
@@ -461,7 +463,7 @@ export class UI {
     const s = this.state;
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };

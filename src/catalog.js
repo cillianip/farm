@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import * as W from './world.js';
 import { BUILDINGS } from './world.js';
-import { parkTruck, makeBarrow, makeForklift } from './sim.js';
+import { parkTruck, makeBarrow, makeForklift, extraCount } from './sim.js';
 import { makeSpecies, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem } from './items.js';
@@ -57,6 +57,11 @@ export function catalog(state) {
     { id: 'barrow', group: 'Tools', name: 'Wheelbarrow', effect: `Push it along behind you: ${CONFIG.barrow.slots} stacks of ${CONFIG.barrow.stack}. Click it to take the handles, click it with something in hand to load it, E opens it`, level: state.barrow || pendingCount(state, 'barrow') ? 'owned' : '', price: CONFIG.barrow.price, blocked: state.barrow || pendingCount(state, 'barrow') || state.parcels?.some(p => p.id === 'barrow') ? 'You have one' : null },
     { id: 'tray', group: 'Stations', family: 'Drying tray', tier: 'I', name: 'Drying tray', effect: `Seed rack dries ${trays + 1} crops at once`, level: `${trays} / ${TRAY_MAX}`,
       price: r2(TRAY_BASE * Math.pow(TRAY_GROWTH, trays - 1)), blocked: trays >= TRAY_MAX ? 'All trays fitted' : null },
+    // Build 195: more racks and bins, each like your first (its trays, its size); each one dearer than the last
+    { id: 'seedrack', group: 'Stations', name: 'Another seed rack', effect: `A second place to dry seeds: ${state.seedRack.trays.length} ${state.seedRack.trays.length === 1 ? 'tray' : 'trays'} like your first${state.seedRack.level ? ', drying twice as fast' : ''}. Trays and Drying tray II count for every rack. Set it on open grass; belts can end at it, and a chest touching it takes its seeds`, level: extraCount(state, 'seedrack') + pendingCount(state, 'seedrack') ? `${extraCount(state, 'seedrack') + pendingCount(state, 'seedrack')} more` : '',
+      price: r2(CONFIG.seedRack.extraPrice * Math.pow(CONFIG.seedRack.extraGrowth, extraCount(state, 'seedrack') + pendingCount(state, 'seedrack'))), blocked: null },
+    { id: 'compostbin', group: 'Stations', name: 'Another compost bin', effect: `A second heap, the size of your first. A bigger bin counts for every bin. Set it on open grass; belts can end at it, and a chest touching it takes its bags`, level: extraCount(state, 'compostbin') + pendingCount(state, 'compostbin') ? `${extraCount(state, 'compostbin') + pendingCount(state, 'compostbin')} more` : '',
+      price: r2(CONFIG.fertiliser.extraBinPrice * Math.pow(CONFIG.seedRack.extraGrowth, extraCount(state, 'compostbin') + pendingCount(state, 'compostbin'))), blocked: state.hasCompost ? null : 'Buy your first compost bin first' },
     // Build 188: the second level, once every tray is in: all of them dry twice as fast
     { id: 'tray2', group: 'Stations', family: 'Drying tray', tier: 'II', upgrade: true, name: 'Drying tray II', effect: `Every tray on the seed rack dries ${CONFIG.seedRack.tray2.speed}× as fast, so seeds come off it twice as often`, level: state.seedRack.level || pendingCount(state, 'tray2') ? 'owned' : '',
       price: CONFIG.seedRack.tray2.price, blocked: state.seedRack.level || pendingCount(state, 'tray2') ? 'You have it' : trays < TRAY_MAX ? `Fit all ${TRAY_MAX} trays first` : null },
@@ -198,7 +203,8 @@ export function collectParcels(state) {
   for (const o of state.parcels || []) {
     if (/^chest\d?$/.test(o.id)) { const lv = +o.id.slice(5) || 0, tier = CONFIG.chest.field.tiers[lv]; if (state.carrying) { keep.push(o); lines.push(`${tier.name}: put down what you carry first`); continue; } state.carrying = 'chest'; state.carriedChest = { kind: 'chest', level: lv, slots: new Array(tier.slots).fill(null) }; chest = true; lines.push(`${tier.name}: carry it and put it down`); }
     else
-    if (o.id === 'tray') { state.seedRack.trays.push({ item: null, readyAt: null, startedAt: null }); lines.push(`Drying tray fitted: ${state.seedRack.trays.length} trays`); }
+    if (o.id === 'tray') { state.seedRack.trays.push({ item: null, readyAt: null, startedAt: null }); for (const t of state.world.tiles) if (t.obj?.kind === 'seedrack') t.obj.trays.push({ item: null, readyAt: null, startedAt: null }); lines.push(`Drying tray fitted: ${state.seedRack.trays.length} trays`); }   // Build 195: every rack gets one
+    else if (o.id === 'seedrack' || o.id === 'compostbin') { if (!land(o, { kind: o.id, qty: 1 }, `${o.id === 'seedrack' ? 'Seed rack' : 'Compost bin'}: set it on open grass`)) continue; }   // Build 195
     else if (o.id === 'tray2') { state.seedRack.level = 1; lines.push('Drying tray II: every tray dries twice as fast'); }
     else if (o.id === 'forklift') { const b = W.BAY; let spot = null; for (let y = b.y1; y >= b.y0 && !spot; y--) for (let x = b.x1; x >= b.x0 && !spot; x--) { const t = state.world.tiles[y * state.world.w + x]; if (t && t.t === 'grass' && !t.track && !t.obj && !W.isTruckTile(x, y)) spot = [x, y]; } state.forklift = makeForklift(...(spot || [b.x1, b.y1])); lines.push('Forklift: parked in the bay. Click it to get on'); }
     else if (o.id === 'basket') { state.inventory.basket = Math.min(2, (state.inventory.basket || 0) + 1); lines.push(`${state.inventory.basket === 2 ? 'Big basket' : 'Basket'}: crops stack to ${CONFIG.inventory.cropStack[state.inventory.basket]} in your pockets`); }

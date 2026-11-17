@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 194,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 195,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -38,7 +38,7 @@ export const CONFIG = {
   // Base version: one tray. SCALING LATER: more trays, faster drying.
   // seeds = fruits per harvest × seedsPerFruit, rolled within ±seedVariance, never below minSeeds. Drying takes dryHours
   // × (0.7 + size × 0.6) × (0.8 + thirst × 0.4): big, juicy fruit dries slowly, small dry grain fast.
-  seedRack: { trays: 1, dryHours: 4, seedsPerFruit: 2, minSeeds: 2, seedVariance: 0.35, tray2: { price: 450, speed: 2 } },   // Build 188: Drying tray II, every tray dries twice as fast
+  seedRack: { trays: 1, dryHours: 4, seedsPerFruit: 2, minSeeds: 2, seedVariance: 0.35, tray2: { price: 450, speed: 2 }, extraPrice: 350, extraGrowth: 1.6 },   // Build 195: another rack $350, each after ×1.6   // Build 188: Drying tray II, every tray dries twice as fast
   actions: { hoeSeconds: 0.9, waterSeconds: 0.7, fillSeconds: 1.0, drinkSeconds: 0.9, eatSeconds: 1.6, plantSeconds: 0.5, sipSeconds: 1.5 },
   // Build 153: the cellar's water bottle: four sips, each puts this much of your thirst right
   bottle: { sips: 4, sip: 30 },
@@ -275,6 +275,7 @@ export const CONFIG = {
   fertiliser: {
     compostHours: 12,             // when started by hand (tests); sleeping finishes it by morning regardless
     compostMinInputs: 3, compostMax: 12,
+    extraBinPrice: 200,   // Build 195: another compost bin, each after ×1.6
     compostTiers: [{ max: 12, perBag: 3 }, { max: 24, perBag: 2.5 }, { max: 40, perBag: 2 }, { max: 64, perBag: 1.75 }, { max: 96, perBag: 1.5, hot: 6 }],   // the bin and its extensions (Build 68; Build 183: two more, the last a hot bin that rots by day in `hot` hours)
     binPrices: [150, 400, 900, 2000],
     compostBudgetPerInput: 0.08,  // budget grows with how many and how good the inputs were

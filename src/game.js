@@ -194,7 +194,7 @@ export class Game {
     this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty;   // Build 191: what was in hand when the press began, and the tile it already acted on
     if (this.state.carrying) return this.placeCarried();
     if (this.hit && this.hit.kind === 'dcrate' && this.state.forklift?.mounted) { const r = S.forkLift(this.state, this.hit.x, this.hit.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, this.hit.x + 0.5, this.hit.y - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
-    if (this.hit && (MOVABLE.includes(this.hit.kind) || this.hit.kind === 'fchest' || this.hit.kind === 'dcrate') && !this.action && !this.ui.openPanel) { this.press = { t: 0, hit: this.hit }; return; }
+    if (this.hit && ((MOVABLE.includes(this.hit.kind) && !this.hit.extra) || this.hit.kind === 'fchest' || this.hit.kind === 'dcrate') && !this.action && !this.ui.openPanel) { this.press = { t: 0, hit: this.hit }; return; }   // Build 195: a rack or bin bought after lifts with the hoe instead
     this.click();
   }
   mouseUp() {
@@ -241,6 +241,8 @@ export class Game {
     if (s.forklift?.mounted) out.push(['forklift', { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, () => { const r = S.mountForklift(s); if (r.float) this.sound.play('drop'); }]);
     const BP = S.objectPos(s, 'bench'); if (BP && s.carrying !== 'bench') out.push(['bench', { ...BP, w: 1, h: 1 }, () => this.ui.openBench()]);
     const CP = S.objectPos(s, 'compost'); if (CP && s.carrying !== 'compost') out.push(['compost', { ...CP, w: 1, h: 1 }, () => this.ui.openCompost()]);
+    for (const B of S.placedBins(s)) if (!B.main) out.push(['compost', { x: B.x, y: B.y, w: 1, h: 1 }, () => this.ui.openCompost(B.cp), B.x, B.y]);   // Build 195: the ones bought after
+    for (const R of S.allRacks(s)) if (!R.main) out.push(['seedrack', { x: R.x, y: R.y, w: 1, h: 1 }, () => this.ui.openSeedRack(R.rack), R.x, R.y]);
     for (const { x, y } of S.machineTiles(s, 'dryer')) out.push(['dryer', { x, y, w: 1, h: 1 }, () => this.ui.openDryer(x, y), x, y]);
     for (const { x, y } of S.machineTiles(s, 'planter')) { const tw = S.isTower(tileAt(s.world, x, y)); out.push(['planter', { x, y: tw ? y - 0.75 : y, w: 1, h: tw ? 1.75 : 1 }, () => this.ui.openPlanter(x, y), x, y]); }   // a tower's box starts at its top, for the E cap
     if (s.truck) { out.push(['board', BUILDINGS.board, () => this.ui.openCrate()]); out.push(['truck', S.truckSpotOf(s), () => this.ui.openCrate()]); }
@@ -303,14 +305,14 @@ export class Game {
     const W = B.well;
     out.push({ kind: 'well', near: W, rect: [W.x * 16 - 4, (W.y + 1) * 16 - 32, 24, 32], label: it?.tool === 'can' ? (s.can.water >= s.can.capacity ? 'The can is full' : 'Draw water') : !it ? 'Drink' : 'Hold the can to draw water' });
     for (const [key, tool, name] of [['rackHoe', 'hoe', 'hoe'], ['rackCan', 'can', 'watering can']]) { if (s.carrying === key) continue; const R = { ...S.objectPos(s, key), w: 1, h: 1 }; out.push({ kind: key, near: R, rect: [R.x * 16 + 2, (R.y + 1) * 16 - 20, 12, 20], label: (it?.kind === 'tool' && it.tool === tool && !s.rack[tool] ? `Hang up the ${name}` : s.rack[tool] ? `Take the ${name}` : 'Empty rack') + '  (hold: pick up)' }); }
-    if (s.carrying !== 'seedrack') { const SR = { ...S.objectPos(s, 'seedrack'), w: 1, h: 1 }, ready = S.seedRackReady(s);
-      out.push({ kind: 'seedrack', near: SR, rect: [SR.x * 16 + 1, (SR.y + 1) * 16 - 26 + 2, 14, 24], label: (ready ? 'Take the seeds' : it?.kind === 'crop' ? (s.seedRack.trays.some(t => !t.item) ? 'Dry it for seeds' : 'Trays busy') : S.activeTray(s) ? 'Drying' : 'Needs a crop') + '  (E: open, hold: pick up)' }); }
+    for (const SR of S.allRacks(s)) { const rack = SR.rack, ready = S.seedRackReady(s, rack);   // Build 195: every rack; one bought after lifts with the hoe
+      out.push({ kind: 'seedrack', x: SR.x, y: SR.y, unit: rack, extra: !SR.main, near: { x: SR.x, y: SR.y, w: 1, h: 1 }, rect: [SR.x * 16 + 1, (SR.y + 1) * 16 - 26 + 2, 14, 24], label: (ready ? 'Take the seeds' : it?.kind === 'crop' ? (rack.trays.some(t => !t.item) ? 'Dry it for seeds' : 'Trays busy') : S.activeTray(s, rack) ? 'Drying' : 'Needs a crop') + (SR.main ? '  (E: open, hold: pick up)' : '  (E: open, the hoe lifts it)') }); }
     const Cr = B.crate, full = S.crateCount(s) >= s.crate.capacity, parcels = s.parcels?.length || 0;
     if (!s.truck) out.push({ kind: 'crate', near: Cr, rect: [Cr.x * 16 - 1, (Cr.y + 1) * 16 - 16, 18, 16], label: parcels ? `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` : it?.kind === 'crop' || S.SELLABLE.includes(it?.kind) ? (full ? 'Crate is full' : it.kind === 'crop' ? 'Drop in the crate' : `Sell second-hand for ${formatMoney(S.secondHand(it))} each`) : S.crateCount(s) ? (s.crate.pickups && S.hourOf(s) < CONFIG.crate.middayHour ? 'Collected at noon' : 'Collected tonight') : 'Needs a crop' });
     const BP = S.objectPos(s, 'bench');
     if (BP && s.carrying !== 'bench') out.push({ kind: 'bench', near: { ...BP, w: 1, h: 1 }, rect: [BP.x * 16, (BP.y + 1) * 16 - 26 + 2, 16, 24], label: ((s.breeder.result || s.breeder.result2) ? 'Take the seeds' : s.breeder.running ? 'Breeding, results in the morning' : s.breeder.a && s.breeder.b ? 'Ready to breed' : 'Breeding bench') + '  (E: open, hold: pick up)' });
-    const CP = S.objectPos(s, 'compost');
-    if (CP && s.carrying !== 'compost') out.push({ kind: 'compost', near: { ...CP, w: 1, h: 1 }, rect: [CP.x * 16, (CP.y + 1) * 16 - 20 + 1, 16, 19], label: (s.compost.ready ? (it && it.kind !== 'fert' ? 'Compost ready: empty hands to take it' : 'Take the compost') : s.compost.running ? 'Rotting down, ready by morning' : it && S.COMPOSTABLE.includes(it.kind) ? (S.compostCount(s) >= CONFIG.fertiliser.compostMax ? 'The bin is full' : 'Drop it in') : 'Compost bin') + '  (E: open, hold: pick up)' });
+    for (const CP of S.placedBins(s)) { const cp = CP.cp;   // Build 195: every bin
+      out.push({ kind: 'compost', x: CP.x, y: CP.y, unit: cp, extra: !CP.main, near: { x: CP.x, y: CP.y, w: 1, h: 1 }, rect: [CP.x * 16, (CP.y + 1) * 16 - 20 + 1, 16, 19], label: (cp.ready ? (it && it.kind !== 'fert' ? 'Compost ready: empty hands to take it' : 'Take the compost') : cp.running ? 'Rotting down, ready by morning' : it && S.COMPOSTABLE.includes(it.kind) ? (S.compostCount(s, cp) >= S.compostCap(s) ? 'The bin is full' : 'Drop it in') : 'Compost bin') + (CP.main ? '  (E: open, hold: pick up)' : '  (E: open, the hoe lifts it)') }); }
     if (s.forklift && !s.market?.at) { const F = s.forklift; if (F.mounted) out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: 'Get off  (E)' }); else out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: F.crates.length ? `Forklift · ${F.crates.length} on the forks. Get on` : 'Get on the forklift' }); }
     if (s.barrow && !s.market?.at) { const b = s.barrow, bx = Math.round(b.x), by = Math.round(b.y); out.push({ kind: 'barrow', x: bx, y: by, near: { x: b.x, y: b.y, w: 1, h: 1 }, rect: [Math.round((b.dx ?? b.x) * 16), Math.round((b.dy ?? b.y + 1 - 14 / 16) * 16), b.face === 'up' || b.face === 'down' ? 16 : 20, b.face === 'up' ? 26 : 14], label: b.held ? (it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Let go of the barrow  (E: open)') : it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Take the handles  (E: open)' }); }
     const Ch = B.chest; out.push({ kind: 'chest', near: Ch, rect: [Ch.x * 16 - 1, (Ch.y + 1) * 16 - 15, 18, 15], label: it && it.kind !== 'tool' ? `Put away  (E: open)` : 'Chest  (E: open)' });
@@ -358,17 +360,18 @@ export class Game {
         this.startAction('fill', BUILDINGS.well.x, BUILDINGS.well.y, CONFIG.actions.fillSeconds); return true;
       }
       case 'seedrack': {
-        if (S.seedRackReady(s)) { const r = S.takeSeeds(s); const P2 = S.objectPos(s, 'seedrack'); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, P2.x + 0.5, P2.y - 0.2, '#f6c453'); this.sound.play('seeds'); } return true; }
-        if (!it || it.kind !== 'crop') { this.ui.toast(S.activeTray(s) ? 'Still drying' : 'Hold a crop to dry it for seeds'); return true; }
-        if (!s.seedRack.trays.some(t => !t.item)) { this.ui.toast('Every tray is busy'); return true; }
+        const rack = o.unit || s.seedRack, P2 = o.x != null ? o : S.objectPos(s, 'seedrack');   // Build 195: whichever rack you clicked
+        if (S.seedRackReady(s, rack)) { const r = S.takeSeeds(s, rack); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, P2.x + 0.5, P2.y - 0.2, '#f6c453'); this.sound.play('seeds'); } return true; }
+        if (!it || it.kind !== 'crop') { this.ui.toast(S.activeTray(s, rack) ? 'Still drying' : 'Hold a crop to dry it for seeds'); return true; }
+        if (!rack.trays.some(t => !t.item)) { this.ui.toast('Every tray is busy'); return true; }
         if (s.species[it.species]?.sterile) { this.ui.toast('Sterile: its seeds are dead'); return true; }
-        { const P2 = S.objectPos(s, 'seedrack'); this.startAction('dry', P2.x, P2.y, S.dropSeconds(s)); return true; }
+        { this.startAction('dry', P2.x, P2.y, S.dropSeconds(s)); return true; }
       }
       case 'compost': {
-        const CP = S.objectPos(s, 'compost');
-        if (s.compost.ready && (!it || it.kind === 'fert')) { const r = S.takeCompost(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, CP.x + 0.5, CP.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; }
-        if (it && S.COMPOSTABLE.includes(it.kind)) { const chk = S.canCompost(s); if (!chk.ok) { this.ui.toast(chk.msg); return true; } this.startAction('compost', CP.x, CP.y, S.dropSeconds(s)); return true; }
-        this.ui.openCompost(); return true;
+        const cp = o.unit || s.compost, CP = o.x != null ? o : S.objectPos(s, 'compost');   // Build 195: whichever bin you clicked
+        if (cp.ready && (!it || it.kind === 'fert')) { const r = S.takeCompost(s, cp); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, CP.x + 0.5, CP.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; }
+        if (it && S.COMPOSTABLE.includes(it.kind)) { const chk = S.canCompost(s, cp); if (!chk.ok) { this.ui.toast(chk.msg); return true; } this.startAction('compost', CP.x, CP.y, S.dropSeconds(s)); return true; }
+        this.ui.openCompost(cp); return true;
       }
       case 'bench': { if ((s.breeder.result || s.breeder.result2)) { const r = S.takeBreedResult(s); const BP = S.objectPos(s, 'bench'); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, BP.x + 0.5, BP.y - 0.2, '#f6c453'); this.sound.play('seedsBred'); } this.save(); return true; } this.ui.openBench(); return true; }
       case 'crate': {
@@ -433,9 +436,9 @@ export class Game {
     if (a.type === 'sip') { const r = S.sip(s, a.slot); if (r.msg) this.ui.toast(r.msg); else this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); this.ui.updateHud(); return; }
     if (a.type === 'drink') { const r = S.drink(s); this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); return; }
     if (a.type === 'eat') { const r = S.eat(s, a.slot); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); return; }
-    if (a.type === 'dry') { const r = S.putOnSeedRack(s, a.slot); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); return; }
+    if (a.type === 'dry') { const r = S.putOnSeedRack(s, a.slot, -1, S.rackAt(s, tileAt(s.world, a.x, a.y)) || s.seedRack); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); return; }
     if (a.type === 'drop') { const into = a.into || 'crate', r = into === 'dcrate' ? (a.from === 'barrow' ? S.putInDcrate(s, S.barrowFoodSlot(s), a.x, a.y, 1, s.barrow.slots) : S.putInDcrate(s, a.slot, a.x, a.y, 1)) : S.putInCrate(s, a.slot, 1); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) { this.ui.toast(`The crate is full. The ${s.truck ? 'truck' : 'cart'} comes tonight.`); this.sound.play('crateFull'); } else if (r.ok && this.mouseHeld) this.dropAgain = into; return; }
-    if (a.type === 'compost') { const r = S.addToCompost(s, a.slot, 1); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) this.ui.toast(`The bin is full. It rots down while you sleep.`); else if (r.ok && this.mouseHeld) this.dropAgain = 'compost'; return; }
+    if (a.type === 'compost') { const r = S.addToCompost(s, a.slot, 1, S.binAt(s, tileAt(s.world, a.x, a.y)) || s.compost); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) this.ui.toast(`The bin is full. It rots down while you sleep.`); else if (r.ok && this.mouseHeld) this.dropAgain = 'compost'; return; }
     if (a.type === 'drain') { const r = S.drainSoil(s, a.x, a.y); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y, '#8cc6f0'); return; }
     if (['clear', 'wither', 'pull', 'flatten'].includes(a.type)) { const r = S.useItem(s, a.slot, a.x, a.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, a.x + 0.5, a.y, r.float === 'Seed back' ? '#f6c453' : '#8a6a44'); if (r.float === 'Seed back') this.sound.play('seedback'); } return; }
     const r = S.useItem(s, a.slot, a.x, a.y);
@@ -452,7 +455,7 @@ export class Game {
     if (t.t === 'rackCan') return { title: 'Tool rack', sub: this.state.rack.can ? 'A watering can. Click to take it.' : 'Empty.' };
     if (t.t === 'well') return { title: 'Well', sub: 'Click with the can to draw water. Empty hands to drink.' };
     if (t.t === 'bench') return { title: 'Breeding bench', sub: this.state.breeder.running ? 'A seedling grows under the glass.' : 'Press E. Two parents, one child by morning.' };
-    if (t.t === 'compost') return { title: 'Compost bin', sub: this.state.compost.ready ? 'Ready. Take the compost with empty hands.' : this.state.compost.running ? 'Rotting down. Ready by morning.' : 'Drop in spare crops or the plants the hoe pulls up. It rots down while you sleep.', help: 'A belt that ends at it drops crops in. A field chest touching it gets the bags when they are ready: stand that chest on the power line and the planters on the line take them.' };
+    if (t.t === 'compost' || t.obj?.kind === 'compostbin') { const cp = S.binAt(this.state, t); return { title: 'Compost bin', sub: cp.ready ? 'Ready. Take the compost with empty hands.' : cp.running ? 'Rotting down. Ready by morning.' : 'Drop in spare crops or the plants the hoe pulls up. It rots down while you sleep.', help: 'A belt that ends at it drops crops in. A field chest touching it gets the bags when they are ready: stand that chest on the power line and the planters on the line take them.' }; }   // Build 195: any bin
     if (t.t === 'chest') return { title: 'Chest', sub: 'Your pockets empty into here. Click with something in hand to put it away, E to open.' };
     if (t.obj?.kind === 'chest') return { title: 'Field chest', sub: `${t.obj.slots.filter(Boolean).length} / ${t.obj.slots.length} slots. Click with something in hand to put it away, E to open. Hold on it to lift it, contents and all.${t.line ? ' On the power line: the planters on this line take seeds and fertiliser from it.' : ''}`, help: 'Stand a chest on the power line and every planter on that line tops up from it: seeds of its own crop, and any fertiliser. A chest touching the seed rack or the compost bin gets their seeds and bags.' };
     if (t.t === 'sign') return { title: 'Delivery sign', sub: 'Crops left in the crate are collected at night.' };
@@ -460,7 +463,7 @@ export class Game {
     if (t.t === 'truck') { const tier = S.truckTier(this.state), n = this.state.truck?.bed?.length || 0; return { title: tier.name, sub: `${n} / ${tier.slots} crates on the bed.`, help: 'Carry a crate to it and click to load. It leaves at night with what is loaded and is back empty by morning.' }; }
     if (this.state.truck && S.inBayOf(this.state, x, y) && t.t === 'grass' && !t.tilled && !t.obj) return { title: 'Loading bay', sub: 'Gravel beside the truck: click with empty hands to set a crate here.', help: 'Crates are free. A hopper beside one tips into it as the belt runs, and a belt can end at one. Hold on a crate to lift it and carry it to the truck; any crate with something in it goes on.' };
     if (t.t === 'roadsign') return { title: 'To the market', sub: 'Click the sign to set off: an hour down the track. Open 8 to 6; shoppers buy at your stall, merchants sell seeds and hardware.' };
-    if (t.t === 'seedrack') return { title: this.state.seedRack.level ? 'Seed rack II' : 'Seed rack', sub: S.activeTray(this.state) ? `${this.state.seedRack.trays.length} ${this.state.seedRack.trays.length === 1 ? 'tray' : 'trays'}` : 'Lay a crop on a tray. It dries into seeds.', help: 'A belt that ends at it loads a crop on each free tray. A field chest touching it gets the seeds as they dry: stand that chest on the power line and the planters on the line take them.' };
+    if (t.t === 'seedrack' || t.obj?.kind === 'seedrack') { const rack = S.rackAt(this.state, t); return { title: this.state.seedRack.level ? 'Seed rack II' : 'Seed rack', sub: S.activeTray(this.state, rack) ? `${rack.trays.length} ${rack.trays.length === 1 ? 'tray' : 'trays'}` : 'Lay a crop on a tray. It dries into seeds.', help: 'A belt that ends at it loads a crop on each free tray. A field chest touching it gets the seeds as they dry: stand that chest on the power line and the planters on the line take them.' }; }   // Build 195: any rack
     if (t.t === 'crate') return { title: 'Delivery crate', sub: 'Drop crops in. The cart collects them at night and pays in the morning.' };
     if (t.obj?.kind === 'sprinkler' && S.isTower(t) && !plain) { const sp = this.tileInfo(x, y, true); return { title: S.sprinklerTier(t.obj).name + ' with ' + t.stack.map(o => S.machineTier(o).name).join(' and '), sub: 'The hoe takes the top one off first.', parts: [{ head: S.sprinklerTier(t.obj).name, text: sp.sub.replace(' The hoe picks it up.', '') }, ...this.towerParts(t)] }; }   // Build 168: a section a machine
     if (t.obj?.kind === 'sprinkler') return { title: S.sprinklerTier(t.obj).name, sub: (S.sprinklerFed(this.state, x, y) ? `Running: ${S.headAt(this.state, x, y)} tiles of flow reach it and it drinks ${S.sprinklerTier(t.obj).draw}. Wets the beds around it a little at a time while you are awake. The hoe picks it up.` : S.pipeLinked(this.state, x, y) ? `No pressure: ${S.headAt(this.state, x, y)} of the flow reaches here, it drinks ${S.sprinklerTier(t.obj).draw}. A pump nearer the well adds more.` : 'Dry. It needs pipe under it with a line back to the well.') };
@@ -576,7 +579,7 @@ export class Game {
         if (kind === 'crate' && it?.kind === 'crop' && S.crateCount(s) < s.crate.capacity) this.startAction('drop', BUILDINGS.crate.x, BUILDINGS.crate.y, S.dropSeconds(s));
         else if (kind === 'dcrate' && s.barrow?.held) { if (S.barrowFoodSlot(s) >= 0 && S.dcrateCount(s.world.tiles[h.y * s.world.w + h.x].obj) < CONFIG.truck.crateHolds) { this.startAction('drop', h.x, h.y, S.dropSeconds(s)); this.action.into = 'dcrate'; this.action.from = 'barrow'; } }
         else if (kind === 'dcrate' && it && (it.kind === 'crop' || it.kind === 'product') && S.dcrateCount(s.world.tiles[h.y * s.world.w + h.x].obj) < CONFIG.truck.crateHolds) { this.startAction('drop', h.x, h.y, S.dropSeconds(s)); this.action.into = 'dcrate'; }
-        else if (kind === 'compost' && it && S.COMPOSTABLE.includes(it.kind) && S.canCompost(s).ok) { const CP = S.objectPos(s, 'compost'); this.startAction('compost', CP.x, CP.y, S.dropSeconds(s)); }
+        else if (kind === 'compost' && it && S.COMPOSTABLE.includes(it.kind) && S.canCompost(s, h.unit || s.compost).ok) this.startAction('compost', h.x, h.y, S.dropSeconds(s));
       }
     }
     // a label above the head for a moment when what you hold changes
@@ -812,7 +815,7 @@ export class Game {
     // A machine's lamp (Build 87): amber steady while it waits for something to work on, red blinking while it is blocked
     const lamp = (sx, sy, st, top = 19) => { if (!st || (st === 'stop' && Math.floor(now / 450) % 2)) return; const u = CONFIG.scale; ctx.fillStyle = '#3b2314'; ctx.fillRect(sx + T - 5 * u, sy + T - top * u, 4 * u, 4 * u); ctx.fillStyle = st === 'stop' ? '#ff5a4a' : '#f2b33d'; ctx.fillRect(sx + T - 4 * u, sy + T - (top - 1) * u, 2 * u, 2 * u); };
     const offDot = (sx, sy) => { const u = CONFIG.scale; ctx.fillStyle = '#3b2314'; ctx.fillRect(sx + T - 5 * u, sy + T - 19 * u, 4 * u, 4 * u); ctx.fillStyle = '#d9453d'; ctx.fillRect(sx + T - 4 * u, sy + T - 18 * u, 2 * u, 2 * u); };   // a red dot on a machine that is switched off
-    const beltOrMachine = (x, y) => { const t = tileAt(w, x, y); return !!t?.belt || S.hasMachine(t) || S.isChest(t) || t?.t === 'compost'; }, beltFrame = Math.floor(now / 150) % 4;
+    const beltOrMachine = (x, y) => { const t = tileAt(w, x, y); return !!t?.belt || S.hasMachine(t) || S.isChest(t) || t?.t === 'compost' || t?.t === 'seedrack' || t?.obj?.kind === 'compostbin' || t?.obj?.kind === 'seedrack'; }, beltFrame = Math.floor(now / 150) % 4;
     S.beltNet(s);   // Build 183: reads old belts' ways before they are drawn
     const D4b = [[0, -1], [1, 0], [0, 1], [-1, 0]], beltMask = (x, y, t) => {   // Build 183: a belt joins what it points into and what points into it; a sorter joins every belt round it
       if (t.bdir == null && !S.isSorter(t.obj?.kind)) return (beltOrMachine(x, y - 1) ? 1 : 0) | (beltOrMachine(x + 1, y) ? 2 : 0) | (beltOrMachine(x, y + 1) ? 4 : 0) | (beltOrMachine(x - 1, y) ? 8 : 0);
@@ -907,7 +910,8 @@ export class Game {
     for (const [sx, sy, R] of sprays) ctx.drawImage(spraySprite(R, Math.floor(now / 160) % 2), sx - R * T, sy - R * T, (2 * R + 1) * T, (2 * R + 1) * T);
     // worn ground under the stations
     { const u = CONFIG.scale;   // a small patch under each leg, where it actually meets the ground
-      { const o = S.objectPos(s, 'compost'); if (o && s.carrying !== 'compost') ctx.drawImage(groundPatch(16, 6, 6), o.x * T - cx, (o.y + 1) * T - cy - 3 * u, 16 * u, 6 * u); }   // the bin sits flat on the ground
+      for (const o of S.placedBins(s)) ctx.drawImage(groundPatch(16, 6, 6), o.x * T - cx, (o.y + 1) * T - cy - 3 * u, 16 * u, 6 * u);   // the bin sits flat on the ground
+      for (const o of S.allRacks(s)) if (!o.main) for (const lx of [2, 12]) ctx.drawImage(groundPatch(8, 6, lx), o.x * T - cx + (lx - 3) * u, (o.y + 1) * T - cy - 3 * u, 8 * u, 6 * u);   // Build 195: the racks bought after
       for (const key of ['rackHoe', 'rackCan', 'seedrack', 'bench']) { const o = S.objectPos(s, key); if (!o || s.carrying === key) continue; const legs = key === 'seedrack' || key === 'bench' ? [2, 12] : [3, 11]; for (const lx of legs) ctx.drawImage(groundPatch(8, 6, lx), o.x * T - cx + (lx - 3) * u, (o.y + 1) * T - cy - 3 * u, 8 * u, 6 * u); }
       { const o = BUILDINGS.well; ctx.drawImage(groundPatch(26, 8, 3), o.x * T - cx - 5 * u, (o.y + 1) * T - cy - 5 * u, 26 * u, 8 * u); }
       { const o = BUILDINGS.sign; ctx.drawImage(groundPatch(10, 6, 4), o.x * T - cx + 3 * u, (o.y + 1) * T - cy - 2 * u, 10 * u, 6 * u); }
@@ -954,12 +958,12 @@ export class Game {
       drawables.push({ y: R.y + 1, draw: () => { if (lift) { ctx.fillStyle = '#4a2f16'; ctx.fillRect(R.x * T - cx + 7 * u, (R.y + 1) * T - cy - 6 * u - lift, 2 * u, lift + 4 * u); ctx.fillStyle = '#6b4423'; ctx.fillRect(R.x * T - cx + 7 * u, (R.y + 1) * T - cy - 6 * u - lift, u, lift + 4 * u); }
         ctx.drawImage(roadSignSprite('MARKET'), R.x * T - cx - 10 * u, (R.y + 1) * T - cy - 24 * u - lift, 36 * u, 24 * u); } }); }   // the way to the market
     drawables.push({ y: Wl.y + 1, draw: () => ctx.drawImage(wellSprite(this.action?.type === 'fill' || this.action?.type === 'drink' ? Math.floor(now / 200) % 2 : 0), Wl.x * T - cx - 4 * CONFIG.scale, (Wl.y + 1) * T - cy - 32 * CONFIG.scale, 24 * CONFIG.scale, 32 * CONFIG.scale) });
-    const SR = S.objectPos(s, 'seedrack'), shownTray = S.activeTray(s), rackState = S.seedRackReady(s) ? 2 : shownTray ? 1 : 0;
-    if (s.carrying !== 'seedrack') drawables.push({ y: SR.y + 1, draw: () => {
+    const racks = S.allRacks(s), bins = S.placedBins(s);   // Build 195: every rack and bin, the first and the ones bought after
+    for (const SR of racks) drawables.push({ y: SR.y + 1, draw: () => {
       const u = CONFIG.scale, rx = SR.x * T - cx, ry = (SR.y + 1) * T - cy - 28 * u;
       ctx.drawImage(seedRackSprite(0, s.seedRack.level || 0), rx, ry, T, 28 * u);
       // what lies on the tray: each tray's crop, squashed flat as if laid out to dry; a finished tray shows its seeds in their own colour
-      const trays = s.seedRack.trays.filter(t => t.item), n = trays.length, wpx = n <= 1 ? 7 : n === 2 ? 5 : 3;
+      const trays = SR.rack.trays.filter(t => t.item), n = trays.length, wpx = n <= 1 ? 7 : n === 2 ? 5 : 3;
       trays.forEach((tr, k) => {
         const sp = s.species[tr.item.species]; if (!sp) return;
         const x0 = rx + Math.round((2 + k * (12 / n) + (12 / n - wpx) / 2) * u);
@@ -968,7 +972,7 @@ export class Game {
       });
     } });
     { const BP = S.objectPos(s, 'bench'); if (BP && s.carrying !== 'bench') { const st = s.breeder.running ? 2 : s.breeder.a || s.breeder.b ? 1 : 0; drawables.push({ y: BP.y + 1, draw: () => { ctx.drawImage(benchSprite(st, Math.floor(now / 350) % 2), BP.x * T - cx, (BP.y + 1) * T - cy - 28 * CONFIG.scale, T, 28 * CONFIG.scale); if ((s.breeder.result || s.breeder.result2)) { const sp = s.species[(s.breeder.result || s.breeder.result2).species], u = CONFIG.scale; if (sp) ctx.drawImage(seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1), BP.x * T - cx + 3 * u, (BP.y + 1) * T - cy - 24 * u, 10 * u, 8 * u); } } }); } }
-    { const CP = S.objectPos(s, 'compost'); if (CP && s.carrying !== 'compost') { const lv = S.compostLevel(s); drawables.push({ y: CP.y + 1, draw: () => ctx.drawImage(compostSprite(lv), CP.x * T - cx, (CP.y + 1) * T - cy - 20 * CONFIG.scale, T, 20 * CONFIG.scale) }); } }
+    for (const CP of bins) { const lv = S.compostLevel(s, CP.cp); drawables.push({ y: CP.y + 1, draw: () => ctx.drawImage(compostSprite(lv), CP.x * T - cx, (CP.y + 1) * T - cy - 20 * CONFIG.scale, T, 20 * CONFIG.scale) }); }
     if (s.barrow) {   // Build 92: drawn in front of you pushing toward the camera, behind you pushing away, beside you otherwise
       const b = s.barrow, u = CONFIG.scale, full = b.slots.slots.some(Boolean), face = b.face || 'right', side = face === 'left' || face === 'right', view = side ? 'side' : face;
       if (b.dx == null) { b.dx = b.x + 0.5 - BARROW_W[view] / 32; b.dy = b.y + 1 - BARROW_H[view] / 16; }
@@ -1039,11 +1043,11 @@ export class Game {
     }
     for (const f of this.cropArrows) f(); this.cropArrows.length = 0;   // Build 190: ripe-crop arrows over the trees and buildings, never under them
     // seeds ready: the same arrow as a ripe crop, over the rack (and over the bench when bred seeds wait)
-    if (!this.ui.openPanel && s.carrying !== 'seedrack' && rackState === 2) this.drawArrow(SR.x * T - cx + T / 2, (SR.y + 1) * T - cy - 28 * CONFIG.scale - 14, now);
+    for (const SR of racks) if (!this.ui.openPanel && S.seedRackReady(s, SR.rack)) this.drawArrow(SR.x * T - cx + T / 2, (SR.y + 1) * T - cy - 28 * CONFIG.scale - 14, now);
     { const BP = S.objectPos(s, 'bench'); if (!this.ui.openPanel && BP && s.carrying !== 'bench' && (s.breeder.result || s.breeder.result2)) this.drawArrow(BP.x * T - cx + T / 2, (BP.y + 1) * T - cy - 28 * CONFIG.scale - 14, now); }
-    { const CP = S.objectPos(s, 'compost'); if (!this.ui.openPanel && CP && s.carrying !== 'compost' && s.compost.ready) this.drawArrow(CP.x * T - cx + T / 2, (CP.y + 1) * T - cy - 20 * CONFIG.scale - 14, now); }
+    for (const CP of bins) if (!this.ui.openPanel && CP.cp.ready) this.drawArrow(CP.x * T - cx + T / 2, (CP.y + 1) * T - cy - 20 * CONFIG.scale - 14, now);
     // drying progress over the seed rack
-    if (rackState === 1 && s.carrying !== 'seedrack') { const bx = SR.x * T - cx + 8, by = (SR.y + 1) * T - cy - 28 * CONFIG.scale - 6, bw = T - 16, f = S.trayProgress(s, shownTray); ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6); ctx.fillStyle = '#e8a23b'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, Math.min(1, f))), 6); }
+    for (const SR of racks) { const shownTray = S.activeTray(s, SR.rack); if (!shownTray || S.seedRackReady(s, SR.rack)) continue; const bx = SR.x * T - cx + 8, by = (SR.y + 1) * T - cy - 28 * CONFIG.scale - 6, bw = T - 16, f = S.trayProgress(s, shownTray); ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6); ctx.fillStyle = '#e8a23b'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, Math.min(1, f))), 6); }
     // progress bar over the tile being worked
     if (this.action && !['fill', 'drink', 'eat'].includes(this.action.type)) { const a = this.action, bx = a.x * T - cx + 8, by = a.y * T - cy - 10, bw = T - 16; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6); ctx.fillStyle = a.type === 'hoe' ? '#b5834f' : a.type === 'drop' || a.type === 'dry' || a.type === 'compost' ? '#f6c453' : '#3f8fd6'; ctx.fillRect(bx, by, Math.round(bw * a.t / a.dur), 6); }
     else if (this.action) { const a = this.action, bx = Math.round(p.x * T) - cx - 24, by = py - 14; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, 52, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, 48, 6); ctx.fillStyle = a.type === 'eat' ? '#f6c453' : '#3f8fd6'; ctx.fillRect(bx, by, Math.round(48 * a.t / a.dur), 6); }

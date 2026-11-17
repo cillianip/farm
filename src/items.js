@@ -66,6 +66,8 @@ export function itemName(it, species) {
   if (it.kind === 'dcrate') return 'Delivery crate';
   if (it.kind === 'filter') return 'Filter';
   if (it.kind === 'gate') return 'Seed gate';
+  if (it.kind === 'seedrack') return 'Seed rack';   // Build 195: another one
+  if (it.kind === 'compostbin') return 'Compost bin';
   if (it.kind === 'withered') return 'Withered plant';
   if (it.kind === 'pulled') return it.unknown ? 'Pulled sprout' : `Pulled ${species[it.species]?.name || 'plant'}`;
   return it.kind;

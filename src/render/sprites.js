@@ -657,6 +657,8 @@ export function pumpSprite(level = 0, frame = 0) {
   });
 }
 // A tall sprite as a pocket icon: scaled to fit a 16×16 slot (the windmill is two tiles tall).
+export const seedRackIcon = () => fitIcon('seedrack-icon', seedRackSprite(0));   // Build 195: another rack or bin, as a pocket icon
+export const compostBinIcon = () => fitIcon('compostbin-icon', compostSprite(0));
 export function fitIcon(key, img) {
   return sprite(`icon:${key}`, 16, 16, (P, ctx) => { const sc = 16 / img.height, w = Math.round(img.width * sc); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round((16 - w) / 2), 0, w, 16); });
 }
