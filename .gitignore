@@ -6,3 +6,4 @@ lab.html
 src/lab.js
 # notes and docs stay on this computer (design notes, build log, plan)
 *.md
+mysave.txt
