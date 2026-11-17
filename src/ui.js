@@ -238,7 +238,21 @@ export class UI {
 
   // ---------- panels ----------
   closePanel() { if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
+  // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
+  // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
+  holdSlots() {
+    if (this.holdReady) return; this.holdReady = true;
+    const stop = () => { clearTimeout(this.holdT); clearInterval(this.holdI); this.holdT = this.holdI = this.holdAt = null; };
+    $('panel-body').addEventListener('mousedown', e => {
+      const sl = e.button === 0 && e.target.closest('.pslot[data-hold]'); if (!sl) return; stop();
+      const shiftKey = e.shiftKey; this.holdAt = [e.clientX, e.clientY];
+      this.holdT = setTimeout(() => { this.holdI = setInterval(() => { const at = this.holdAt && document.elementFromPoint(...this.holdAt)?.closest('.pslot[data-hold]'); if (!at?.onclick || !this.openPanel) return stop(); at.onclick({ shiftKey }); }, 110); }, 380);
+    });
+    window.addEventListener('mousemove', e => { if (this.holdAt) this.holdAt = [e.clientX, e.clientY]; });   // off the slot, it stops
+    window.addEventListener('mouseup', stop);
+  }
   show(title, builder, key = null) {
+    this.holdSlots();
     if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; }   // a panel's window listeners (the chest's drag) go with it
     $('panel-title').textContent = title; const body = $('panel-body'); body.innerHTML = '';
     if (!this.openPanel) this.game.sound.play(key === 'chest' ? 'chest' : 'ui');
@@ -276,7 +290,7 @@ export class UI {
       else if (!cp.inputs.length) heap.appendChild(this.pslot(null, s.species, { hint: 'empty' }));
       else cp.inputs.forEach((inp, k) => {
         const sl = this.pslot(inp.species ? { kind: 'crop', species: inp.species, q: inp.q || 0, qty: inp.qty } : { kind: 'withered', qty: inp.qty }, s.species);
-        sl.title = 'Click to take one back'; sl.onclick = () => { const r = S.takeFromCompost(s, k); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
+        sl.title = 'Click to take one back'; sl.dataset.hold = 1; sl.onclick = () => { const r = S.takeFromCompost(s, k); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
         heap.appendChild(sl);
       });
       left.appendChild(heap);
@@ -288,7 +302,7 @@ export class UI {
         if (!it || !S.COMPOSTABLE.includes(it.kind)) return; any = true;
         const sl = this.pslot(it, s.species, { cls: open ? '' : 'locked' });
         sl.onmouseenter = () => { setDetails(details, produceDetails(it)); }; sl.onmouseleave = () => { setDetails(details, binDetails()); };
-        sl.onclick = e => { const r = S.addToCompost(s, i, e.shiftKey ? it.qty : 1); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = e => { const r = S.addToCompost(s, i, e.shiftKey ? it.qty : 1); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing in your pockets to rot down. Spare crops, or the plants the hoe pulls up.'));
@@ -296,6 +310,7 @@ export class UI {
       const box = el('div', 'info-box hidden', `What goes in sets what comes out. Fast crops give <b>Speed</b> (plants grow faster), many-fruited give <b>Yield</b> (more per harvest), hardy give <b>Hardiness</b>, low-thirst give <b>Water keep</b> (the bed dries slower), rarer crops give <b>Quality</b> (stars on the harvest, each worth +${Math.round(F.qualityStarValue * 100)}% fresh and half that dried: every 25% of Quality is a sure star, the rest a chance of one more, three at most; only crops above common count, and the bin's cap rises with how rare they are: a bin of uncommon stops at 60% (two stars and a chance of a third), rare at 75%, epic at 90% (three stars sure), so a slow, single-fruited rare or epic crop is worth breeding for the bin alone), bred crops give <b>Mutation</b>. Feeding one kind concentrates the power; mixing spreads it thin. The grade (I to III) is how much power the batch holds: more plants and rarer plants make a richer batch. A bag works into one tilled bed and lasts until that plant is pulled.`);
       info.onclick = () => box.classList.toggle('hidden'); body.appendChild(box);
     }, 'compost');
+    this.openPanel.watch = () => JSON.stringify([cp.inputs, !!cp.running, cp.ready && cp.readyCount]);   // Build 194: redrawn when the bin changes under it
   }
 
 
@@ -349,7 +364,7 @@ export class UI {
         if (!it || it.kind !== 'crop') return; any = true;
         const sp = s.species[it.species], sl = this.pslot(it, s.species, { cls: !freeTray() || sp.sterile ? 'locked' : '' });
         sl.onmouseenter = () => { setDetails(details, produceDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, defaultDetails()); };
-        sl.onclick = () => { const r = S.putOnSeedRack(s, i); this.toast(r.msg); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putOnSeedRack(s, i); this.toast(r.msg); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to dry. Harvest something first.'));
@@ -357,6 +372,7 @@ export class UI {
       const box = el('div', 'info-box hidden', `One crop dries into seeds: about fruits-per-harvest × ${CONFIG.seedRack.seedsPerFruit}, give or take ${Math.round(CONFIG.seedRack.seedVariance * 100)}%, never under ${CONFIG.seedRack.minSeeds}. Big juicy fruit dries slowly, small dry grain fast. Sterile crops give none. More trays come from the cart catalogue.`);
       info.onclick = () => box.classList.toggle('hidden'); body.appendChild(box);
     }, 'seedrack');
+    this.openPanel.watch = () => JSON.stringify(s.seedRack.trays.map(t => [t.item?.species, t.item?.seeds, S.trayReady(s, t)]));   // Build 194
     this.openPanel.tick = () => {
       const ready = S.seedRackReady(s); if (ready !== lastReady) { lastReady = ready; this.refresh(); return; }
       trays.forEach((R, k) => { if (bars[k] && R.item) bars[k].style.width = Math.round(S.trayProgress(s, R) * 100) + '%'; });
@@ -590,12 +606,13 @@ export class UI {
       s.inventory.slots.forEach((it, i) => {
         if (it?.kind !== 'crop') return; any = true; const sp = s.species[it.species];
         const sl = this.pslot(it, s.species); sl.title = `Dries to ${formatMoney(salePrice(s, { ...it, kind: 'product', product: 'dried' }))} each in ${dryHours(sp).toFixed(1)} h. Click to load, shift-click for the stack.`;
-        sl.onclick = e => { const r = e.shiftKey ? S.loadDryer(s, i, x, y) : S.loadDryer(s, i, x, y, 1); if (r.msg) this.toast(r.msg); else g.sound.play('rackPlace'); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = e => { const r = e.shiftKey ? S.loadDryer(s, i, x, y) : S.loadDryer(s, i, x, y, 1); if (r.msg) this.toast(r.msg); else g.sound.play('rackPlace'); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'No crops in your pockets. Sweet, thin-skinned ones dry best.'));
       body.appendChild(grid);
     }, 'dryer');
+    this.openPanel.watch = () => JSON.stringify([o.held, o.out, o.doing?.done, o.off]);   // Build 194
   }
   // The planter: its seed box and its fertiliser, the switch, and your pockets to load it from.
   openPlanter(x, y) {
@@ -604,8 +621,8 @@ export class UI {
     this.show(P.name, body => {
       const row = el('div', 'station-row'); const left = el('div');
       const ns = (o.seeds || []).reduce((a, p) => a + p.qty, 0), nb = (o.bags || []).reduce((a, p) => a + p.qty, 0);
-      left.appendChild(el('div', 'pc-sec', `Seed box · ${ns} / ${C.seeds}`)); const sg = el('div', 'pslots'); if (!o.seeds?.length) sg.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else o.seeds.forEach((p, i) => { const sl = this.pslot({ kind: 'seed', species: p.species, qty: p.qty }, s.species, { hover: true }); sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'seeds', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; sg.appendChild(sl); }); left.appendChild(sg);   // Build 186: click one to take it back
-      left.appendChild(el('div', 'pc-sec', `Fertiliser · ${nb} / ${C.bags}`)); const bg = el('div', 'pslots'); if (!o.bags?.length) bg.appendChild(this.pslot(null, s.species, { hint: 'none' })); else o.bags.forEach((p, i) => { const sl = this.pslot({ kind: 'fert', fert: p.fert, qty: p.qty }, s.species, { hover: true }); sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'bags', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; bg.appendChild(sl); }); left.appendChild(bg);
+      left.appendChild(el('div', 'pc-sec', `Seed box · ${ns} / ${C.seeds}`)); const sg = el('div', 'pslots'); if (!o.seeds?.length) sg.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else o.seeds.forEach((p, i) => { const sl = this.pslot({ kind: 'seed', species: p.species, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'seeds', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; sg.appendChild(sl); }); left.appendChild(sg);   // Build 186: click one to take it back
+      left.appendChild(el('div', 'pc-sec', `Fertiliser · ${nb} / ${C.bags}`)); const bg = el('div', 'pslots'); if (!o.bags?.length) bg.appendChild(this.pslot(null, s.species, { hint: 'none' })); else o.bags.forEach((p, i) => { const sl = this.pslot({ kind: 'fert', fert: p.fert, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'bags', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; bg.appendChild(sl); }); left.appendChild(bg);
       const btns = el('div'); btns.style.marginTop = '6px';
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => { S.toggleMachine(s, x, y); g.sound.play('switch'); this.refresh(); }; btns.appendChild(sw);
       if (ns + nb) { const back = el('button', 'small', 'Take it all back'); back.style.marginLeft = '6px'; back.onclick = () => { const r = S.unloadPlanter(s, x, y); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; btns.appendChild(back); }
@@ -614,10 +631,11 @@ export class UI {
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
       body.appendChild(el('div', 'pc-sec', 'Your seeds and fertiliser · click to load, shift-click for the stack · click one in the planter to take it back'));
       const grid = el('div', 'pslots'); let any = false;
-      s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'seed' && it?.kind !== 'fert') return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.onclick = e => { const r = S.loadPlanter(s, i, x, y, e.shiftKey ? Infinity : 1); if (r.msg) this.toast(r.msg); else g.sound.play('rackPlace'); this.refresh(); }; grid.appendChild(sl); });
+      s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'seed' && it?.kind !== 'fert') return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = e => { const r = S.loadPlanter(s, i, x, y, e.shiftKey ? Infinity : 1); if (r.msg) this.toast(r.msg); else g.sound.play('rackPlace'); this.refresh(); }; grid.appendChild(sl); });
       if (!any) grid.appendChild(el('div', 'muted', 'No seeds or fertiliser in your pockets.'));
       body.appendChild(grid);
     }, 'planter');
+    this.openPanel.watch = () => JSON.stringify([o.seeds, o.bags, o.off]);   // Build 194: a running planter uses bags and seeds while you look, so the counts must follow
   }
   openChest(chest = this.state.chest) {
     const s = this.state, invs = { pocket: s.inventory, chest }, field = chest !== s.chest, barrow = chest === s.barrow?.slots; this.chestOpen = chest;
@@ -727,7 +745,7 @@ export class UI {
         const each = it.kind === 'crop' ? salePrice(s, it) : S.secondHand(it);
         sl.onmouseenter = e => { card(e); setDetails(details, `<div class="pc-name${sp ? ' tier-' + sp.tier : ''}">${esc(itemName(it, s.species))}</div><div class="pc-row"><span>${it.kind === 'crop' ? 'Each' : 'Second-hand, each'}</span><span>${formatMoney(each)}</span></div><div class="pc-row"><span>Stack</span><span>${formatMoney(each * it.qty)}</span></div>${it.kind === 'crop' ? '' : `<div class="pc-note">The cart buys it back at half the list price of ${formatMoney(S.listPrice(it))}.</div>`}`); };
         sl.onmouseleave = () => { uncard(); setDetails(details, sum()); };
-        sl.onclick = () => { const r = S.putInCrate(s, i, amt === 'all' ? Infinity : amt); this.toast(r.msg); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putInCrate(s, i, amt === 'all' ? Infinity : amt); this.toast(r.msg); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to sell. Harvest something first. A machine in a pocket sells second-hand.'));
@@ -883,7 +901,7 @@ export class UI {
       }
       body.appendChild(el('div', 'pc-sec', `On the counter · ${M.counterCount(s)} <span class="muted">· click to take back</span>`));
       const grid = el('div', 'pslots');
-      m.counter.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: 'empty', hover: true }); if (it) sl.onclick = () => { const r = M.takeBack(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; grid.appendChild(sl); });
+      m.counter.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: 'empty', hover: true }); if (it) sl.dataset.hold = 1; sl.onclick = () => { const r = M.takeBack(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; grid.appendChild(sl); });
       body.appendChild(grid);
       // Build 131: your prices. One tag per kind of thing on the counter, set with a slider; its worth beside it
       const kinds = new Map(); m.counter.slots.forEach(it => { if (it && !kinds.has(itemKey(it))) kinds.set(itemKey(it), it); });

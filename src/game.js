@@ -623,6 +623,7 @@ export class Game {
     }
     this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping);   // snow falls quietly
     this.updateLoops(dt);
+    { const P = this.ui.openPanel; if (P?.watch && (this.watchT = (this.watchT || 0) - dt) <= 0) { this.watchT = 0.25; const sig = P.watch(); if (P.sig !== undefined && sig !== P.sig) this.ui.refresh(); P.sig = sig; } }   // Build 194: an open machine panel follows what the machine does
     // hold the button and sweep: ripe crops are picked, and with seeds, the can or the hoe in hand each new bed under the
     // cursor is planted, watered (only if it wants it) or hoed, one after another, the way Minecraft keeps acting while you hold
     if (this.mouseHeld && !this.action && !this.ui.openPanel && !this.sleeping && !s.carrying && !this.landMode && !this.drag && !this.press && !this.travelling && !s.market?.at) {
