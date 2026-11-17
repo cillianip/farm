@@ -2371,5 +2371,16 @@ await test('Build 195: more seed racks and compost bins: bought dearer each time
   s.inventory.slots = s.inventory.slots.map(it => it?.tool === 'hoe' ? it : null); s.player.x = X + 0.5; s.player.y = Y + 0.5;
   assert.ok(S.useItem(s, hoeAt(), X + 1, Y).ok); assert.equal(W.tileAt(s.world, X + 1, Y).obj, null); assert.ok(slot('seedrack') >= 0, 'an empty rack lifts back into your pocket');
 });
+await test('Build 196: a dryer, and a seed rack or compost bin bought after the first, lift by holding with what is in them; a dryer goes back only on power line', () => {
+  const s = S.createState(22), X = FARM_ORIGIN.x + 3, Y = FARM_ORIGIN.y + 3; s.player.x = X + 0.5; s.player.y = Y + 0.5;
+  const sp = Object.keys(s.species)[0], D = W.tileAt(s.world, X + 1, Y); D.line = true; D.obj = { kind: 'dryer', level: 1, held: [{ species: sp, q: 0, qty: 3 }], out: [], doing: null };
+  assert.ok(S.pickUpThing(s, X + 1, Y).ok); assert.equal(s.carrying, 'thing'); assert.equal(D.obj, null);
+  assert.equal(S.placeObject(s, X - 1, Y).msg, 'The dryer stands on power line');
+  W.tileAt(s.world, X - 1, Y).line = true; assert.ok(S.placeObject(s, X - 1, Y).ok);
+  const back = W.tileAt(s.world, X - 1, Y).obj; assert.equal(back.kind, 'dryer'); assert.equal(back.level, 1); assert.equal(back.held[0].qty, 3, 'its load came with it');
+  const R = W.tileAt(s.world, X, Y + 1); R.obj = S.newRack(s); s.inventory.slots[3] = { kind: 'crop', species: sp, qty: 1, q: 0 }; S.putOnSeedRack(s, 3, -1, R.obj);
+  assert.ok(S.pickUpThing(s, X, Y + 1).ok); assert.ok(S.placeObject(s, X + 1, Y + 1).ok); assert.ok(W.tileAt(s.world, X + 1, Y + 1).obj.trays[0].item, 'the drying crop came too');
+  assert.equal(S.pickUpThing(s, X + 1, Y + 1).ok, true); assert.equal(S.placeObject(s, X, Y).ok, false, 'not under your own feet');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

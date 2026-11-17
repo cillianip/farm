@@ -857,6 +857,17 @@ export function pickUpChest(state, x, y) {
   state.carriedChest = t.obj; t.obj = null; state.carrying = 'chest'; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '' };
 }
+// Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
+// with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
+export const LIFTS = ['dryer', 'seedrack', 'compostbin'];
+export function pickUpThing(state, x, y) {
+  if (state.carrying) return fail('Hands full');
+  const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
+  if (!inReach(state, x, y)) return fail('Too far');
+  state.carriedThing = t.obj; t.obj = null; state.carrying = 'thing';
+  state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+  return { ok: true, msg: '' };
+}
 // A chest's label (Build 106): the player's own, like a sign in Minecraft: a name, an item set beside it to show, or both.
 // None until you make one. chest.label = { text, item }; works for the porch chest and field chests alike.
 export const LABEL_MAX = 7;   // what fits on one line across a chest's lid with a gap to the next chest
@@ -888,6 +899,12 @@ export function canPlaceAt(state, x, y) {
 }
 export function placeObject(state, x, y) {
   const key = state.carrying; if (!key) return fail('Nothing to place');
+  if (key === 'thing') { const t = tileAt(state.world, x, y), o = state.carriedThing;   // Build 196: a dryer goes back on power line, a rack or bin on open grass
+    if (!canPlaceAt(state, x, y) || t.belt) return fail(t?.tilled && !t.crop && !t.obj ? 'Not on a bed' : 'Not here');
+    if (o?.kind === 'dryer' && !t.line) return fail('The dryer stands on power line');
+    t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    return { ok: true, msg: '' };
+  }
   if (!canPlaceAt(state, x, y)) { const t = tileAt(state.world, x, y); return fail(t?.tilled && inReach(state, x, y) && !t.crop && !t.obj ? (key === 'chest' && t.line ? 'Not on a bed. Run the line one tile out onto grass and set the chest there' : 'Not on a bed') : 'Not here'); }   // Build 188: say why
   if (key === 'dcrate') { tileAt(state.world, x, y).obj = state.carriedCrate || { kind: 'dcrate', items: [] }; state.carriedCrate = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }
   if (key === 'chest') { tileAt(state.world, x, y).obj = state.carriedChest || { kind: 'chest', level: 0, slots: new Array(chestSlots(0)).fill(null) }; state.carriedChest = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }
