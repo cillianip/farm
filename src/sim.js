@@ -521,6 +521,24 @@ export function loadTruck(state) {
   return { ok: true, msg: '', float: `Loaded ${bed.length} / ${truckSlots(state)}` };
 }
 export const handLoads = state => !(state.truck?.level > 0);   // only the small truck's bed is low enough to load by hand
+// Build 198: the crate pusher. On powered line on the bay's gravel; each crate touching it that is full goes onto the truck's
+// bed while there is a slot, and the haulier's empty is set down in its place, so the hopper beside it keeps filling.
+// A half-full crate waits for you. state.pushed lists where each one went from, for the screen.
+export const PUSHER_WHERE = 'The crate pusher stands on power line on the gravel of the loading bay';
+export const pusherCrates = (state, x, y) => N4.map(([dx, dy]) => ({ x: x + dx, y: y + dy, t: tileAt(state.world, x + dx, y + dy) })).filter(c => isDcrate(c.t) && inBayOf(state, c.x, c.y));
+export function pusherPass(state) {
+  if (!state.truck) return 0; const w = state.world, pw = lineNet(state), bed = state.truck.bed = state.truck.bed || []; let n = 0;
+  for (const { x, y, t } of machineTiles(state, 'pusher')) {
+    if (t.obj.off || !pw.on.has(y * w.w + x)) continue;
+    for (const c of pusherCrates(state, x, y)) {
+      if (dcrateCount(c.t.obj) < CONFIG.truck.crateHolds) continue; if (bed.length >= truckSlots(state)) return n;
+      bed.push({ items: c.t.obj.items }); c.t.obj = { kind: 'dcrate', items: [] }; n++;
+      (state.pushed = state.pushed || []).push({ x: c.x, y: c.y, idx: bed.length - 1 });
+    }
+  }
+  if (state.pushed?.length > 24) state.pushed = state.pushed.slice(-24);   // asleep, nobody watches
+  return n;
+}
 // walking pace while carrying: a delivery crate gets heavier as it fills
 export function carryFactor(state) { if (!state.carrying) return 1; if (state.carrying !== 'dcrate' || !state.carriedCrate) return CONFIG.player.carrySpeed; const [a, b] = CONFIG.player.crateSpeed, f = Math.min(1, dcrateCount(state.carriedCrate) / CONFIG.truck.crateHolds); return a + (b - a) * f; }
 export const inBayOf = (state, x, y) => inBay(x, y, bayLevel(state));
@@ -575,6 +593,7 @@ export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.in
 // once, and the crates come back empty on the next night's truck. The noon pickup only takes what is in them.
 export function collectCrate(state, night = false) {
   drainHoppers(state);   // the hoppers tip into the crates first, as much as fits
+  if (night) { pusherPass(state); delete state.pushed; }   // Build 198: and a pusher ships what that filled
   const items = allCrateItems(state);
   let sale = null;
   if (items.length) {
@@ -769,6 +788,15 @@ export function useItem(state, slotIndex, x, y) {
     state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: machinePowered(state, x, y) ? '' : 'No power yet: the line under it needs a generator', float: 'Stacked' };
   }
+  if (item.kind === 'pusher') {   // Build 198: on powered line, on the bay's gravel
+    if (t.obj) return fail('Something stands there');
+    if (!t.line || !inBayOf(state, x, y)) return fail(PUSHER_WHERE);
+    if (t.belt) return fail('Not on the belt: beside it');
+    if (!spend(state, E.place)) return fail('Too tired');
+    removeFromSlot(state.inventory, slotIndex, 1);
+    t.obj = { kind: 'pusher' }; state.lineRev = (state.lineRev || 0) + 1;
+    return { ok: true, msg: machinePowered(state, x, y) ? 'Set a crate against it: each one that fills goes onto the truck' : 'No power yet: the line under it needs a generator', float: 'Set' };
+  }
   if (item.kind === 'picker' || item.kind === 'hopper' || item.kind === 'dryer' || item.kind === 'planter') {
     if (!t.line || t.obj) return fail(t.obj ? 'Something stands there' : `A ${item.kind} stands on the power line`);
     if (t.belt) return fail('Not on the belt: beside it');
@@ -859,7 +887,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin'];
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher'];
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -902,6 +930,7 @@ export function placeObject(state, x, y) {
   if (key === 'thing') { const t = tileAt(state.world, x, y), o = state.carriedThing;   // Build 196: a dryer goes back on power line, a rack or bin on open grass
     if (!canPlaceAt(state, x, y) || t.belt) return fail(t?.tilled && !t.crop && !t.obj ? 'Not on a bed' : 'Not here');
     if (o?.kind === 'dryer' && !t.line) return fail('The dryer stands on power line');
+    if (o?.kind === 'pusher' && (!t.line || !inBayOf(state, x, y))) return fail(PUSHER_WHERE);
     t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: '' };
   }
@@ -1111,7 +1140,7 @@ export const isGenerator = t => t?.obj?.kind === 'generator';
 export const generatorTier = o => CONFIG.power.generator.tiers[Math.min(2, o?.level || 0)];
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter';
+export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher';
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1341,6 +1370,7 @@ export function beltStep(state) {
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
   for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj); }   // a hopper by a crate tips in as it goes
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isChest(n) && t.obj.held.length) fillChests(state, n, t.obj.held); } }   // Build 167: and into the chests beside it, crates first
+  pusherPass(state);   // Build 198: full crates by a pusher go onto the truck, and empties take their place
   for (const { x, y, t } of machineTiles(state, 'dryer')) {
     if (!pw.on.has(idx(x, y)) || !t.obj.out?.length) continue;
     const by = N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy), back: (i + 2) % 4, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k) && beltDir(state, o.x, o.y) !== o.back).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
@@ -1721,7 +1751,8 @@ export function machineStatus(state, x, y) {
 function statusOf(state, x, y, o) {
   const w = state.world; if (!o) return null;
   if (o.kind === 'chest') return beltNet(state).sinks.has(y * w.w + x) && o.slots.every(Boolean) ? 'stop' : null;
-  if (o.off || !['picker', 'hopper', 'planter', 'dryer'].includes(o.kind) || !machinePowered(state, x, y)) return null;
+  if (o.off || !['picker', 'hopper', 'planter', 'dryer', 'pusher'].includes(o.kind) || !machinePowered(state, x, y)) return null;
+  if (o.kind === 'pusher') return pusherCrates(state, x, y).some(c => dcrateCount(c.t.obj) >= CONFIG.truck.crateHolds) ? 'stop' : null;   // a full crate it can't ship: the truck is full
   if (o.kind === 'picker') return heldCount(o.held) >= machineTier(o).holds ? 'stop' : null;
   if (o.kind === 'hopper') return heldCount(o.held) >= CONFIG.power.hopper.holds ? 'stop' : null;
   if (o.kind === 'planter') return heldCount(o.seeds) ? null : 'wait';

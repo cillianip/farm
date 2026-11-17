@@ -89,7 +89,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'bottle') return bottleIcon(it.sips ?? 0);
   if (it.kind === 'sprinkler') return sprinklerSprite(it.level || 0, 0);
   if (it.kind === 'pump') return pumpIcon(it.level || 0);
-  if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
+  if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
   if (it.kind === 'pipe') return pipeSprite(10);
   if (it.kind === 'chest') return chestSprite(false, false, it.level || 0);
   if (it.kind === 'seedrack') return seedRackIcon();   // Build 195

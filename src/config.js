@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 197,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 198,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -87,7 +87,10 @@ export const CONFIG = {
     splitter: { price: 60 }, filter: { price: 90 },
     // Build 167: the gate sits on a belt tile (Build 175: the seed gate, keeping 1 in 4, 8 or 16 back for seed; it used to let the first `demand.full` of each
     // crop through toward the crate each pickup, the rest the other way: only what fetches full price goes to sell
-    gate: { price: 150 } },
+    gate: { price: 150 },
+    // Build 198: the crate pusher stands on powered line on the bay's gravel; a full crate touching it goes onto the truck while
+    // it has a slot, and an empty is set down in its place. Sold after the medium truck; each one more dear by `extraGrowth`.
+    pusher: { name: 'Crate pusher', price: 2500, power: 1, extraGrowth: 1.6 } },
   // Flow has a range in tiles, like a signal. The well gives `wellHead` tiles of flow to the pipe leaving it; every tile
   // travelled costs 1; where the pipe splits, each branch gets what it asks for (the sprinklers and tiles beyond it) and
   // what none asked for is shared evenly, so a short stub never starves a long run; a sprinkler drinks its

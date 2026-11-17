@@ -664,7 +664,7 @@ export function fitIcon(key, img) {
 }
 export const pumpIcon = (level = 0) => fitIcon(`pump${level}`, pumpSprite(level, 0));
 export const stationIcon = kind =>   // a digit on a tiered machine (picker2) picks its tier
-  kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
+  kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
 // Belt: a dark rubber band on a frame, 8 wide, running to each neighbour in `mask` (1 up, 2 right, 4 down, 8 left),
 // drawn over pipe and line. `dir` is the way it carries (0 up, 1 right, 2 down, 3 left; -1 still): chevrons point
 // that way and `frame` (0–3) slides them along. A still belt shows plain treads.
@@ -833,6 +833,20 @@ export function hopperSprite(full = false) {
     P.rect(6, 13, 4, 3, PAL.metalDark); P.rect(7, 13, 2, 2, PAL.metal);                                // the spout
     P.rect(2, 10, 1, 8, PAL.metalDark); P.rect(13, 10, 1, 8, PAL.metalDark);                           // legs
     if (full) { P.px(5, 4, '#e86a6a'); P.px(7, 4, '#f6c453'); P.px(9, 4, '#8fd36a'); P.px(11, 4, '#e8a23b'); }
+  });
+}
+// Build 198: the crate pusher (16×20): a squat steel housing on skids, a red motor on its back, a hazard stripe, and a ram
+// with a broad rubber-faced plate out front. `frame` 1 has the ram out, as it shoves a full crate onto the truck.
+export function pusherSprite(frame = 0) {
+  return sprite(`pusher${frame}`, 16, 20, P => {
+    P.rect(1, 18, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(3, 4, 10, 3, PAL.metalDark); P.rect(4, 4, 8, 2, '#b8413a'); P.rect(4, 4, 8, 1, '#d9605a'); P.px(11, 5, '#7a2a24');   // the motor
+    P.rect(2, 7, 12, 8, PAL.metalDark); P.rect(3, 8, 10, 6, PAL.metal); P.rect(3, 8, 10, 1, PAL.metalLight);                   // the housing
+    for (let x = 3; x < 13; x++) for (let y = 11; y < 13; y++) P.px(x, y, ((x + y) >> 1) % 2 ? '#2b2620' : '#f6c453');          // the stripe
+    P.rect(2, 15, 12, 1, PAL.metalDark); P.rect(1, 16, 2, 2, PAL.metalDark); P.rect(13, 16, 2, 2, PAL.metalDark);              // skids
+    const d = frame ? 2 : 0;
+    P.rect(7, 15, 2, 1 + d, PAL.metalLight);                                                                                   // the ram
+    P.rect(4, 16 + d, 8, 2, '#2b2620'); P.rect(5, 16 + d, 6, 1, '#4a4038');                                                     // its plate
   });
 }
 // The dryer (16×20): a slatted wooden cabinet on legs with a tin roof and a stack; frames flicker the heat at the stack while

@@ -2382,5 +2382,25 @@ await test('Build 196: a dryer, and a seed rack or compost bin bought after the 
   assert.ok(S.pickUpThing(s, X, Y + 1).ok); assert.ok(S.placeObject(s, X + 1, Y + 1).ok); assert.ok(W.tileAt(s.world, X + 1, Y + 1).obj.trays[0].item, 'the drying crop came too');
   assert.equal(S.pickUpThing(s, X + 1, Y + 1).ok, true); assert.equal(S.placeObject(s, X, Y).ok, false, 'not under your own feet');
 });
+await test('Build 198: the crate pusher ships each full crate touching it onto the truck and sets an empty in its place; half-full ones wait, a full truck stops it', async () => {
+  const C = await import('../src/catalog.js');
+  const s = S.makeModelFarm(), tile = (x, y) => W.tileAt(s.world, x, y), H = CONFIG.truck.crateHolds, sp = Object.keys(s.species)[0];
+  s.truck.level = 0; assert.equal(C.catalog(s).find(i => i.id === 'pusher').blocked, 'Needs the medium truck'); s.truck.level = 1; s.truck.bed = [];
+  const P = C.catalog(s).find(i => i.id === 'pusher'); assert.equal(P.blocked, null); assert.equal(P.price, CONFIG.power.pusher.price);
+  tile(36, 29).line = true; tile(37, 29).line = true; tile(33, 29).line = true; s.lineRev = (s.lineRev || 0) + 1; s.player.x = 37.5; s.player.y = 30.6;
+  s.inventory.slots[4] = { kind: 'pusher', qty: 1 };
+  s.player.x = 33.5; assert.equal(S.useItem(s, 4, 33, 29).msg, S.PUSHER_WHERE, 'only in the bay'); s.player.x = 37.5;
+  assert.ok(S.useItem(s, 4, 37, 29).ok); assert.ok(S.machinePowered(s, 37, 29), 'on the hopper\'s line');
+  assert.equal(C.catalog(s).find(i => i.id === 'pusher').price, Math.round(CONFIG.power.pusher.price * CONFIG.power.pusher.extraGrowth * 100) / 100, 'the next one dearer');
+  tile(36, 29).obj.items = [{ species: sp, q: 0, qty: H - 1 }]; tile(37, 30).obj.items = [{ species: sp, q: 0, qty: H }];
+  assert.equal(S.pusherPass(s), 1, 'the full one goes'); assert.equal(s.truck.bed.length, 1); assert.equal(S.dcrateCount(tile(37, 30).obj), 0, 'an empty in its place'); assert.equal(tile(37, 30).obj.kind, 'dcrate');
+  assert.equal(S.dcrateCount(tile(36, 29).obj), H - 1, 'the half-full one waits'); assert.equal(s.pushed.length, 1);
+  tile(36, 29).obj.items[0].qty = H; s.truck.bed = Array.from({ length: S.truckSlots(s) }, () => ({ items: [] }));
+  assert.equal(S.pusherPass(s), 0, 'no room on the truck'); assert.equal(S.machineStatus(s, 37, 29), 'stop');
+  s.truck.bed = []; tile(37, 29).obj.off = true; assert.equal(S.pusherPass(s), 0, 'off: nothing'); tile(37, 29).obj.off = false;
+  S.collectCrate(s, true); assert.equal(S.dcrateCount(tile(36, 29).obj), 0, 'at night it ships what filled'); assert.equal(s.pushed, undefined);
+  assert.ok(S.pickUpThing(s, 37, 29).ok); assert.equal(s.carriedThing.kind, 'pusher'); s.player.x = 36.5; s.player.y = 31.5;
+  assert.equal(S.placeObject(s, 37, 31).msg, S.PUSHER_WHERE); tile(37, 31).line = true; assert.ok(S.placeObject(s, 37, 31).ok);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
