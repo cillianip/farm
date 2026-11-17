@@ -191,6 +191,7 @@ export class Game {
   mouseDown() {
     const hb = hotbarRects(this.vw, this.vh), slot = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
     if (slot >= 0) { this.drag = { from: slot, x0: this.mouse.x, y0: this.mouse.y, moved: false }; return; }
+    this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty;   // Build 191: what was in hand when the press began, and the tile it already acted on
     if (this.state.carrying) return this.placeCarried();
     if (this.hit && this.hit.kind === 'dcrate' && this.state.forklift?.mounted) { const r = S.forkLift(this.state, this.hit.x, this.hit.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, this.hit.x + 0.5, this.hit.y - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
     if (this.hit && (MOVABLE.includes(this.hit.kind) || this.hit.kind === 'fchest' || this.hit.kind === 'dcrate') && !this.action && !this.ui.openPanel) { this.press = { t: 0, hit: this.hit }; return; }
@@ -630,7 +631,7 @@ export class Game {
         const h = this.hit, it = this.hotbarItem(), tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty), key = tx + ',' + ty; let go = false;
         if (h?.kind === 'harvest') go = true;
         else if ((!h || (h.kind === 'machine' && t?.belt && !t.obj)) && it && t && key !== this.lastHoldKey && S.inReach(s, tx, ty)) {
-          if (it.kind === 'crop' || it.kind === 'product') go = !!t.belt && !t.obj && S.heldCount(t.load) < CONFIG.power.belt.holds;   // Build 179: sweep crops along a belt
+          if (it.kind === 'crop' || it.kind === 'product') go = (this.holdFrom === 'crop' || this.holdFrom === 'product') && !!t.belt && !t.obj && S.heldCount(t.load) < CONFIG.power.belt.holds;   // Build 179: sweep crops along a belt; Build 191: only a press that began with crops in hand, so crops just picked up are not put straight back
           else if (it.kind === 'seed') go = t.tilled && !t.crop;
           else if (it.kind === 'tool' && it.tool === 'can') go = t.tilled && s.can.water > 0 && S.moistureOf(t) < CONFIG.soil.idealMax;
           else if (it.kind === 'tool' && it.tool === 'hoe') go = t.t === 'grass' && !t.tilled && !t.crop && !t.track && !t.obj && !t.pipe && !t.line && !t.belt && !isTree(s.world, tx, ty);
