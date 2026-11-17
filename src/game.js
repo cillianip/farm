@@ -908,6 +908,11 @@ export class Game {
       }
     }
     for (const [sx, sy, R] of sprays) ctx.drawImage(spraySprite(R, Math.floor(now / 160) % 2), sx - R * T, sy - R * T, (2 * R + 1) * T, (2 * R + 1) * T);
+    if (!CZ.inCellar(s)) { const wx = S.weatherToday(s), h = S.hourOf(s), mod = (a, m) => ((a % m) + m) % m;   // Build 197: rime and hail pellets lie on the ground, under the chests and machines
+      // Build 113: the morning after frost or hail, until mid-morning / noon: rime on the beds, ice pellets on the ground
+      if (wx?.frost && h < 10.5) { const a = 0.5 * Math.min(1, (10.5 - h) / 3), fx0 = Math.max(0, Math.floor(cx / T) - 1), fy0 = Math.max(0, Math.floor(cy / T) - 1), fx1 = Math.min(w.w - 1, Math.ceil((cx + this.vw) / T)), fy1 = Math.min(w.h - 1, Math.ceil((cy + this.vh) / T)); for (let y = fy0; y <= fy1; y++) for (let x = fx0; x <= fx1; x++) { const t = w.tiles[y * w.w + x]; if (!t.tilled || t.cover) continue; ctx.globalAlpha = a; ctx.drawImage(frostSprite((x * 3 + y * 5) % 4), x * T - cx, y * T - cy, T, T); } ctx.globalAlpha = 1; }
+      if (wx?.hail && h < 12) { ctx.fillStyle = `rgba(245,250,255,${(0.9 * Math.min(1, (12 - h) / 3)).toFixed(3)})`; const u = CONFIG.scale; for (let i = 0; i < 260; i++) { const gx = mod((i * 173 + 31) % 997 * 7.3 - cx, this.vw + 40) - 20, gy = mod((i * 89 + 17) % 991 * 5.1 - cy, this.vh + 40) - 20; ctx.fillRect(Math.round(gx / u) * u, Math.round(gy / u) * u, u, u); } }
+    }
     // worn ground under the stations
     { const u = CONFIG.scale;   // a small patch under each leg, where it actually meets the ground
       for (const o of S.placedBins(s)) ctx.drawImage(groundPatch(16, 6, 6), o.x * T - cx, (o.y + 1) * T - cy - 3 * u, 16 * u, 6 * u);   // the bin sits flat on the ground
@@ -1196,9 +1201,6 @@ export class Game {
     if (dark > 0) { ctx.fillStyle = `rgba(20,16,60,${dark.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
     if (!indoors) { const hum = S.humidityOf(s), wx = S.weatherToday(s);   // wet weather: a cool cast, and glints on the ground after rain
       const mod = (a, m) => ((a % m) + m) % m;
-      // Build 113: the morning after frost or hail, until mid-morning / noon: rime on the beds, ice pellets on the ground
-      if (wx?.frost && h < 10.5) { const a = 0.5 * Math.min(1, (10.5 - h) / 3), fx0 = Math.max(0, Math.floor(cx / T) - 1), fy0 = Math.max(0, Math.floor(cy / T) - 1), fx1 = Math.min(w.w - 1, Math.ceil((cx + this.vw) / T)), fy1 = Math.min(w.h - 1, Math.ceil((cy + this.vh) / T)); for (let y = fy0; y <= fy1; y++) for (let x = fx0; x <= fx1; x++) { const t = w.tiles[y * w.w + x]; if (!t.tilled || t.cover) continue; ctx.globalAlpha = a; ctx.drawImage(frostSprite((x * 3 + y * 5) % 4), x * T - cx, y * T - cy, T, T); } ctx.globalAlpha = 1; }
-      if (wx?.hail && h < 12) { ctx.fillStyle = `rgba(245,250,255,${(0.9 * Math.min(1, (12 - h) / 3)).toFixed(3)})`; const u = CONFIG.scale; for (let i = 0; i < 260; i++) { const gx = mod((i * 173 + 31) % 997 * 7.3 - cx, this.vw + 40) - 20, gy = mod((i * 89 + 17) % 991 * 5.1 - cy, this.vh + 40) - 20; ctx.fillRect(Math.round(gx / u) * u, Math.round(gy / u) * u, u, u); } }
       if (!s.rainToday && !wx?.storm && h >= 6.5 && h < 19.5 && !this.sleeping) {   // Build 124: the title's clouds, as their shadows drifting over the farm on a fair day
         const u = CONFIG.scale, span = (w.w + 24) * T, k = now / 1000, a = h < 8 || h > 18 ? 0.05 : 0.085;
         ctx.fillStyle = `rgba(14,26,22,${a})`;
