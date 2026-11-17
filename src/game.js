@@ -46,7 +46,7 @@ export class Game {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.keys = new Set();
-    this.mouse = { x: 0, y: 0, tx: -1, ty: -1, inside: false };
+    this.mouse = { x: 0, y: 0, tx: -1, ty: -1, inside: false }; this.cropArrows = [];
     this.selected = 0;
     this.floats = [];
     this.flying = [];
@@ -459,7 +459,7 @@ export class Game {
     if (t.t === 'truck') { const tier = S.truckTier(this.state), n = this.state.truck?.bed?.length || 0; return { title: tier.name, sub: `${n} / ${tier.slots} crates on the bed.`, help: 'Carry a crate to it and click to load. It leaves at night with what is loaded and is back empty by morning.' }; }
     if (this.state.truck && S.inBayOf(this.state, x, y) && t.t === 'grass' && !t.tilled && !t.obj) return { title: 'Loading bay', sub: 'Gravel beside the truck: click with empty hands to set a crate here.', help: 'Crates are free. A hopper beside one tips into it as the belt runs, and a belt can end at one. Hold on a crate to lift it and carry it to the truck; any crate with something in it goes on.' };
     if (t.t === 'roadsign') return { title: 'To the market', sub: 'Click the sign to set off: an hour down the track. Open 8 to 6; shoppers buy at your stall, merchants sell seeds and hardware.' };
-    if (t.t === 'seedrack') return { title: 'Seed rack', sub: S.activeTray(this.state) ? `${this.state.seedRack.trays.length} ${this.state.seedRack.trays.length === 1 ? 'tray' : 'trays'}` : 'Lay a crop on a tray. It dries into seeds.', help: 'A belt that ends at it loads a crop on each free tray. A field chest touching it gets the seeds as they dry: stand that chest on the power line and the planters on the line take them.' };
+    if (t.t === 'seedrack') return { title: this.state.seedRack.level ? 'Seed rack II' : 'Seed rack', sub: S.activeTray(this.state) ? `${this.state.seedRack.trays.length} ${this.state.seedRack.trays.length === 1 ? 'tray' : 'trays'}` : 'Lay a crop on a tray. It dries into seeds.', help: 'A belt that ends at it loads a crop on each free tray. A field chest touching it gets the seeds as they dry: stand that chest on the power line and the planters on the line take them.' };
     if (t.t === 'crate') return { title: 'Delivery crate', sub: 'Drop crops in. The cart collects them at night and pays in the morning.' };
     if (t.obj?.kind === 'sprinkler' && S.isTower(t) && !plain) { const sp = this.tileInfo(x, y, true); return { title: S.sprinklerTier(t.obj).name + ' with ' + t.stack.map(o => S.machineTier(o).name).join(' and '), sub: 'The hoe takes the top one off first.', parts: [{ head: S.sprinklerTier(t.obj).name, text: sp.sub.replace(' The hoe picks it up.', '') }, ...this.towerParts(t)] }; }   // Build 168: a section a machine
     if (t.obj?.kind === 'sprinkler') return { title: S.sprinklerTier(t.obj).name, sub: (S.sprinklerFed(this.state, x, y) ? `Running: ${S.headAt(this.state, x, y)} tiles of flow reach it and it drinks ${S.sprinklerTier(t.obj).draw}. Wets the beds around it a little at a time while you are awake. The hoe picks it up.` : S.pipeLinked(this.state, x, y) ? `No pressure: ${S.headAt(this.state, x, y)} of the flow reaches here, it drinks ${S.sprinklerTier(t.obj).draw}. A pump nearer the well adds more.` : 'Dry. It needs pipe under it with a line back to the well.') };
@@ -895,7 +895,7 @@ export class Game {
         if (rot > 0) { ctx.filter = 'none'; const u = CONFIG.scale, n = Math.min(5, Math.floor(rot * 6)); ctx.fillStyle = 'rgba(70,40,15,0.75)'; for (let k = 0; k < n; k++) { const [ox, oy] = [[5, 6], [10, 4], [7, 10], [12, 9], [4, 11]][k]; ctx.fillRect(sx + ox * u, sy + oy * u, 2 * u, u); ctx.fillRect(sx + (ox + 1) * u, sy + (oy + 1) * u, u, u); } }
         if (stage === 3 && !this.ui.openPanel) {   // Build 100: cream while it keeps, orange in its last quarter (or last 6 hours) before it starts to spoil, brown once it does, with a fly
           const left = S.ripeHoursLeft(s, t.crop), soon = rot <= 0.04 && left != null && left < Math.min(6, 0.25 * sp.genome.ripeHours);
-          this.drawArrow(sx + T / 2, sy - 14, now, rot > 0.04 ? '#c9925a' : soon ? '#ffb45a' : '#fff1b8', rot > 0.04 ? '#8a5a2b' : soon ? '#e0702a' : '#f6c453');
+          this.cropArrows.push(() => this.drawArrow(sx + T / 2, sy - 14, now, rot > 0.04 ? '#c9925a' : soon ? '#ffb45a' : '#fff1b8', rot > 0.04 ? '#8a5a2b' : soon ? '#e0702a' : '#f6c453'));   // Build 190: drawn later, over the trees
           if (rot > 0.04) { const u = CONFIG.scale, a = now / 260 + x * 1.7 + y; const fx = Math.round(sx + T / 2 + Math.cos(a) * 5 * u), fy = Math.round(sy + 4 * u + Math.sin(a * 1.3) * 3 * u); ctx.fillStyle = '#1e1a16'; ctx.fillRect(fx, fy, u, u); ctx.fillStyle = 'rgba(220,235,245,0.85)'; ctx.fillRect(fx + (Math.floor(now / 60) % 2 ? -u : u), fy - u, u, u); }
         }   // bobbing outlined arrow: ready to harvest; brown once it is overripe
         if (stage !== 'dead' && stage !== 3 && S.moistureGrowthFactor(S.feltMoisture(t, sp.genome)) === 0 && t.crop.health < 70) { ctx.fillStyle = '#e86a6a'; ctx.fillRect(sx + T - 8, sy + 2, 6, 6); }
@@ -1035,6 +1035,7 @@ export class Game {
       ctx.strokeStyle = '#f6c453'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(o.x * T - cx + 1, o.y * T - cy + 1, CHUNK * T - 2, CHUNK * T - 2); ctx.setLineDash([]);
       drawText(ctx, 'CLAIM', o.x * T - cx + CHUNK * T / 2 - textWidth('CLAIM', 2) / 2, o.y * T - cy + CHUNK * T / 2 - 5, '#f6c453', 2);
     }
+    for (const f of this.cropArrows) f(); this.cropArrows.length = 0;   // Build 190: ripe-crop arrows over the trees and buildings, never under them
     // seeds ready: the same arrow as a ripe crop, over the rack (and over the bench when bred seeds wait)
     if (!this.ui.openPanel && s.carrying !== 'seedrack' && rackState === 2) this.drawArrow(SR.x * T - cx + T / 2, (SR.y + 1) * T - cy - 28 * CONFIG.scale - 14, now);
     { const BP = S.objectPos(s, 'bench'); if (!this.ui.openPanel && BP && s.carrying !== 'bench' && (s.breeder.result || s.breeder.result2)) this.drawArrow(BP.x * T - cx + T / 2, (BP.y + 1) * T - cy - 28 * CONFIG.scale - 14, now); }
@@ -1134,7 +1135,8 @@ export class Game {
       if (!this.action && !s.carrying && !s.barrow?.held && held?.kind === 'tool') ctx.drawImage(heldOverlay(held.tool, p.dir), px, py + bobPx, T, PLAYER_H * CONFIG.scale);
       else if (!this.action && !s.carrying && !s.barrow?.held && held && held.kind !== 'tool' && p.dir !== 'up') {   // in the extended hand
         const img = itemSprite(held, s.species, true);
-        if (img) { const u = CONFIG.scale; if (p.dir === 'down') { ctx.drawImage(img, px + 4 * u, py + 12 * u + bobPx, 8 * u, 8 * u); ctx.fillStyle = '#f1c7a1'; ctx.fillRect(px + 4 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillRect(px + 10 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillStyle = '#d9a784'; ctx.fillRect(px + 4 * u, py + 18 * u + bobPx, 2 * u, u); ctx.fillRect(px + 10 * u, py + 18 * u + bobPx, 2 * u, u); } else { const hx = p.dir === 'left' ? px - 4 * u : px + 12 * u; ctx.drawImage(img, hx, py + 9 * u + bobPx, 8 * u, 8 * u); } }
+        const sz = held.kind === 'crop' ? Math.max(6, Math.min(12, Math.round(8 * (0.75 + 0.7 * (s.species[held.species]?.genome.size ?? 0.35))))) : 8;   // Build 190: a big crop looks big in the hand, a small one small
+        if (img) { const u = CONFIG.scale; if (p.dir === 'down') { ctx.drawImage(img, px + (8 - sz / 2) * u, py + (20 - sz) * u + bobPx, sz * u, sz * u); ctx.fillStyle = '#f1c7a1'; ctx.fillRect(px + 4 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillRect(px + 10 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillStyle = '#d9a784'; ctx.fillRect(px + 4 * u, py + 18 * u + bobPx, 2 * u, u); ctx.fillRect(px + 10 * u, py + 18 * u + bobPx, 2 * u, u); } else { const hx = p.dir === 'left' ? px + (-sz / 2) * u : px + (16 - sz / 2) * u; ctx.drawImage(img, hx, py + (13 - sz / 2) * u + bobPx, sz * u, sz * u); } }
       }
       if (act === 'sip') {   // the bottle, held by the neck: up from the hand to the mouth, tipped back for the gulps (the head nodding), then down
         const u = CONFIG.scale, im = bottleHeldSprite(Math.max(0, (heldNow?.sips ?? 1) - (sipF > 0.5 ? 1 : 0))), ease = k => k * k * (3 - 2 * k);

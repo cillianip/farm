@@ -326,7 +326,7 @@ export class UI {
     const defaultDetails = () => { const k = trays.findIndex(t => t.item); return trayDetails(k < 0 ? 0 : k); };
     const produceDetails = sp => { const [lo, hi] = S.seedRange(sp), secs = Math.round(S.dryHoursFor(sp, s) * 60 / S.gameMinutesPerRealSecond()); return `<div class="pc-name tier-${sp.tier}">${esc(sp.name)}</div>` + (sp.sterile ? `<div class="pc-note">Sterile: its seeds are dead.</div>` : `<div class="pc-row"><span>Seeds</span><span>${lo === hi ? lo : `${lo}–${hi}`}</span></div><div class="pc-row"><span>Drying time</span><span>${secs} s</span></div><div class="pc-note">Click to lay one on a free tray.</div>`); };
     const freeTray = () => trays.some(t => !t.item);
-    this.show('Seed rack', body => {
+    this.show(this.state.seedRack.level ? 'Seed rack II · dries twice as fast' : 'Seed rack', body => {   // Build 190: say which
       const info = el('button', 'info-btn', 'i'); info.title = 'How it works'; body.appendChild(info);
       const row = el('div', 'station-row');
       const left = el('div'); left.appendChild(el('div', 'pc-sec', `Trays · ${trays.length}`));
@@ -703,7 +703,7 @@ export class UI {
       const left = el('div'); left.appendChild(el('div', 'pc-sec', s.truck ? `On the bed · ${s.truck.bed?.length || 0} / ${S.truckSlots(s)} crates` : `Inside · ${S.crateCount(s)} / ${s.crate.capacity}`));
       const inside = el('div', 'pslots');
       const listed = s.truck ? S.allCrateItems(s) : s.crate.items;
-      for (const it of listed) inside.appendChild(this.pslot(it.kind ? { kind: it.kind, level: it.level, qty: it.qty } : { kind: it.product ? 'product' : 'crop', product: it.product, species: it.species, q: it.q, qty: it.qty }, s.species));
+      for (const it of listed) inside.appendChild(this.pslot(it.kind ? { kind: it.kind, level: it.level, qty: it.qty } : { kind: it.product ? 'product' : 'crop', product: it.product, species: it.species, q: it.q, qty: it.qty }, s.species, { hover: true }));   // Build 190: its card on hover
       if (!listed.length) inside.appendChild(this.pslot(null, s.species, { hint: 'empty' }));
       left.appendChild(inside);
       const details = el('div', 'details');
@@ -723,10 +723,10 @@ export class UI {
       const grid = el('div', 'pslots'); let any = false;
       s.inventory.slots.forEach((it, i) => {
         if (!it || (it.kind !== 'crop' && !S.SELLABLE.includes(it.kind))) return; any = true;
-        const sp = s.species[it.species], sl = this.pslot(it, s.species);
+        const sp = s.species[it.species], sl = this.pslot(it, s.species, { hover: true }), card = sl.onmouseenter, uncard = sl.onmouseleave;   // Build 190: the crop's card as well as its price
         const each = it.kind === 'crop' ? salePrice(s, it) : S.secondHand(it);
-        sl.onmouseenter = () => { setDetails(details, `<div class="pc-name${sp ? ' tier-' + sp.tier : ''}">${esc(itemName(it, s.species))}</div><div class="pc-row"><span>${it.kind === 'crop' ? 'Each' : 'Second-hand, each'}</span><span>${formatMoney(each)}</span></div><div class="pc-row"><span>Stack</span><span>${formatMoney(each * it.qty)}</span></div>${it.kind === 'crop' ? '' : `<div class="pc-note">The cart buys it back at half the list price of ${formatMoney(S.listPrice(it))}.</div>`}`); };
-        sl.onmouseleave = () => { setDetails(details, sum()); };
+        sl.onmouseenter = e => { card(e); setDetails(details, `<div class="pc-name${sp ? ' tier-' + sp.tier : ''}">${esc(itemName(it, s.species))}</div><div class="pc-row"><span>${it.kind === 'crop' ? 'Each' : 'Second-hand, each'}</span><span>${formatMoney(each)}</span></div><div class="pc-row"><span>Stack</span><span>${formatMoney(each * it.qty)}</span></div>${it.kind === 'crop' ? '' : `<div class="pc-note">The cart buys it back at half the list price of ${formatMoney(S.listPrice(it))}.</div>`}`); };
+        sl.onmouseleave = () => { uncard(); setDetails(details, sum()); };
         sl.onclick = () => { const r = S.putInCrate(s, i, amt === 'all' ? Infinity : amt); this.toast(r.msg); this.refresh(); };
         grid.appendChild(sl);
       });
@@ -794,7 +794,7 @@ export class UI {
     const s = this.state, TRAIT = { golden: 'golden (×3 price)', glowing: 'glowing', multiHarvest: 'bounty', frostHardy: 'frost-hardy' };
     this.show('Seed book', body => {
       const known = Object.values(s.species).filter(sp => s.discovered.includes(sp.id) || sp.sterile);
-      const bred = known.filter(sp => sp.parents).sort((a, b) => (b.genome.gen || 0) - (a.genome.gen || 0) || (b.discoveredDay || 0) - (a.discoveredDay || 0));
+      const bred = known.filter(sp => sp.parents).sort((a, b) => (a.genome.gen || 0) - (b.genome.gen || 0) || (b.discoveredDay || 0) - (a.discoveredDay || 0));   // Build 190: by generation, first to last, newest first within one
       const byFamily = arr => arr.sort((a, b) => (a.genome.family || '').localeCompare(b.genome.family || '') || b.value - a.value);
       const base = byFamily(known.filter(sp => !sp.parents && !sp.wild)), wild = byFamily(known.filter(sp => !sp.parents && sp.wild));
       body.appendChild(el('div', 'muted', `${known.length} species known · ${bred.length} bred by you`));
@@ -826,7 +826,8 @@ export class UI {
           row.appendChild(grid); body.appendChild(row);
         }
       }
-      section('Bred by you', bred, 'Nothing bred yet. Two parents on the bench, one child by morning.');
+      body.appendChild(el('div', 'pc-sec', `Bred by you · ${bred.length}`)); if (!bred.length) body.appendChild(el('div', 'muted', 'Nothing bred yet. Two parents on the bench, one child by morning.'));
+      for (const gen of [...new Set(bred.map(sp => sp.genome.gen || 0))]) { const arr = bred.filter(sp => (sp.genome.gen || 0) === gen); body.appendChild(el('div', 'lin-gen', `Generation ${gen} · ${arr.length}`)); for (const sp of arr) body.appendChild(row(sp)); }   // Build 190: a heading for each generation
       section('Starters and the catalogue', base, '');
       if (wild.length) section('Brought by birds', wild, '');
     }, 'lineage');

@@ -150,7 +150,7 @@ export function roles(sp) {
   if (g.size >= 0.8) out.push('big fruit');
   if ((g.sugar ?? 0.4) >= 0.7) out.push('sweet: dries dear'); else if ((g.sugar ?? 0.4) <= 0.25) out.push('bland: sell it fresh');
   if ((g.skin ?? 0.5) <= 0.3) out.push('thin skin: dries fast'); else if ((g.skin ?? 0.5) >= 0.7) out.push('thick skin: slow to dry');
-  if (sp.rarity >= 4) out.push('breeding stock: rare genes to cross from');
+  if (sp.rarity >= 4) out.push('rare genes: a strong parent to breed from');   // Build 190: was 'breeding stock', which read as unclear
   if (g.family === 'flower') out.push('flower');
   return out;
 }

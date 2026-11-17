@@ -351,7 +351,7 @@ export function seedRackSprite(state = 0, level = 0) {
     P.rect(1, 10, 14, 3, PAL.wood); P.rect(1, 10, 14, 1, PAL.woodLight);        // frame
     P.rect(2, 13, 12, 3, '#c9b07c');                                            // tray
     for (let x = 3; x < 14; x += 2) P.px(x, 14, '#a88a5a');                     // mesh
-    if (level) { P.rect(2, 13, 12, 3, PAL.metal); for (let x = 2; x < 14; x++) P.px(x, 13 + (x % 2), PAL.metalDark); P.rect(2, 13, 12, 1, PAL.metalLight); }   // Build 188: Drying tray II, fine steel mesh
+    if (level) { P.rect(2, 13, 12, 3, PAL.metal); for (let x = 2; x < 14; x++) P.px(x, 13 + (x % 2), PAL.metalDark); P.rect(2, 13, 12, 1, PAL.metalLight); P.rect(4, 17, 8, 4, '#3b2314'); P.rect(5, 17, 6, 3, PAL.gold); P.px(5, 17, '#fff1b8'); P.rect(6, 17, 1, 3, '#3b2314'); P.rect(9, 17, 1, 3, '#3b2314'); }   // Build 188: Drying tray II, fine steel mesh; Build 190: a plate marked II
     P.rect(2, 16, 12, 1, PAL.woodDark);
     P.rect(1, 21, 14, 2, PAL.wood); P.rect(1, 21, 14, 1, PAL.woodLight);        // lower rail
     P.px(3, 24, PAL.woodDark); P.px(12, 24, PAL.woodDark);

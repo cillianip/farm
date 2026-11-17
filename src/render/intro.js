@@ -38,10 +38,10 @@ function shaded(im, t) {
 let GLOW = null;
 function lanternGlow() {
   if (GLOW) return GLOW;
-  const r = 40, c = document.createElement('canvas'); c.width = c.height = 2 * r; const x = c.getContext('2d');
-  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], A = [0.24, 0.15, 0.09, 0.045];
+  const r = 48, c = document.createElement('canvas'); c.width = c.height = 2 * r; const x = c.getContext('2d');
+  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], A = [0.42, 0.27, 0.16, 0.08];
   for (let y = 0; y < 2 * r; y++) for (let i = 0; i < 2 * r; i++) {
-    const d = Math.hypot(i + 0.5 - r, (y + 0.5 - r) * 1.15) / 10 + (B[(y % 4) * 4 + (i % 4)] / 16 - 0.5) * 0.9, band = Math.floor(d);
+    const d = Math.hypot(i + 0.5 - r, (y + 0.5 - r) * 1.15) / 12 + (B[(y % 4) * 4 + (i % 4)] / 16 - 0.5) * 0.9, band = Math.floor(d);
     if (band >= 0 && band < A.length) { x.fillStyle = `rgba(255,200,120,${A[band]})`; x.fillRect(i, y, 1, 1); }
   }
   return (GLOW = c);
@@ -120,8 +120,8 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null) {
     if (tod !== 'day') { ctx.fillStyle = SKIES[tod].tint; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); }   // the land in the evening light, or the dark
     const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
     // Build 188: at night the lantern is held out in front, on the arm, and its light falls in steps round it
-    const night = tod === 'night', hx = fx + (S.home ? 0 : 15), hy = ry - PH + 2 + 13 + (frame % 2 ? -1 : 0);
-    if (night) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; img(g, hx - g.width / 2, hy + 5 - g.height / 2); ctx.restore(); }
+    const night = tod === 'night' || (tod === 'dusk' && hr >= 19), hx = fx + (S.home ? 0 : 15), hy = ry - PH + 2 + 13 + (frame % 2 ? -1 : 0);
+    if (night) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (tod === 'dusk') ctx.globalAlpha = 0.45; img(g, hx - g.width / 2, hy + 5 - g.height / 2); ctx.restore(); }
     img(playerSprite(S.home ? 'left' : 'right', frame, night ? 'hold' : 'idle'), fx, ry - PH + 2);
     if (night) lantern(R, hx, hy, Math.floor(lt * 9) % 3 > 0);
     if (S.heat && tod === 'day') { ctx.fillStyle = 'rgba(255,196,92,0.14)'; ctx.fillRect(0, 0, W * u, H * u); }   // a heatwave's glare

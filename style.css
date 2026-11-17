@@ -153,6 +153,7 @@ button.small { padding: 3px 7px; font-size: 8px; box-shadow: 1px 1px 0 #3b2314; 
 .chip { display: inline-block; padding: 1px 6px; margin: 1px 2px; background: #e4cf9f; border: 2px solid #c9a86c; font-size: 8px; color: #3b2314; }
 /* seed book */
 .lin-row { display: flex; align-items: center; gap: 10px; padding: 4px 6px; margin: 3px 0; border: 2px solid #c9a86c; background: #f9efd6; }
+.lin-gen { margin: 8px 0 2px; color: #6b4423; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; }   /* Build 190: a heading for each generation of what you bred */
 .lin-row canvas { image-rendering: pixelated; flex: none; background: #e4cf9f; border: 2px solid #3b2314; }
 .lin-row .grow { flex: 1; line-height: 1.6; }
 .lin-branch { color: #8a6a44; }
