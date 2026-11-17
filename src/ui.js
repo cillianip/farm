@@ -1370,7 +1370,7 @@ export class UI {
   hideSkip() { const b = document.getElementById('skip'); if (b) b.classList.add('hidden'); }
   hideTitle() { const root = document.getElementById('title'); if (root) root.classList.add('hidden'); }
   openSettings() {
-    const g = this.game;
+    const g = this.game, s = this.state;   // Build 193: the notebook button (Build 166) needs the farm; without it Settings never opened
     this.show('Settings', body => {
       // sound: three sliders and a mute, kept in the browser rather than the save
       const snd = g.sound, P = snd.prefs;
