@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 191,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 192,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -247,6 +247,7 @@ export const CONFIG = {
 
   genetics: {
     mutationChance: 0.05,        // per gene
+    heatStable: 0.65, heatInstability: 0.6,   // Build 192: past this heat a cross gets riskier, up to +0.21 at the very top
     numericNoise: 0.08,
     overshoot: 0.3,              // a blended number lands up to this far (of the parents' gap) beyond either parent          // blend noise (fraction of range)
     mutationSize: 0.35,          // numeric mutation jump (fraction of range)

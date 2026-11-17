@@ -52,7 +52,13 @@ export const GENES = [
   { k: 'vigor', type: 'num' },        // hybrid vigour: set by cross(), not blended; pays at the cart (see produceValue)
   { k: 'bulge', type: 'num', w: v => Math.abs(v - 0.5) > 0.35 ? 0.5 : 0 },
   { k: 'pinch', type: 'num', w: v => v > 0.6 ? 1 : 0 },
+  // Build 192: heat, shown in Scoville. The chilli starts hot, every other crop at none; breeding the hottest is a long
+  // chase (see scoville). Not in the id, so older species keep theirs; rare only when really hot
+  { k: 'heat', type: 'num', noId: true, def: 0, w: v => v >= 0.9 ? 3 : v >= 0.75 ? 1.5 : 0 },
 ];
+// Scoville from the heat gene: none at 0, the chilli's 0.45 about 15,000 (a hot cayenne), 0.8 about 400,000, 1 about 2.5 million
+export const scoville = h => !(h > 0.02) ? 0 : (v => v < 1000 ? Math.round(v / 10) * 10 : v < 100000 ? Math.round(v / 100) * 100 : Math.round(v / 1000) * 1000)(228.6 * (Math.exp(9.3 * h) - 1));
+export const scovilleText = h => `${scoville(h).toLocaleString('en-US')} Scoville`;
 export const TRAIT_WEIGHT = { golden: 8, glowing: 7, multiHarvest: 5, frostHardy: 4 };
 
 function hueRarity(h) {
@@ -77,7 +83,7 @@ export function normaliseGenome(g) {
     else if (spec.type === 'bool') v = !!v;
     else {
       const lo = spec.min ?? 0, hi = spec.max ?? 1;
-      if (typeof v !== 'number' || Number.isNaN(v)) v = (lo + hi) / 2;
+      if (typeof v !== 'number' || Number.isNaN(v)) v = spec.def ?? (lo + hi) / 2;   // Build 192: a gene added later can say what an older genome had
       if (spec.wrap) v = ((v % (hi - lo)) + (hi - lo)) % (hi - lo) + lo; else v = clamp(v, lo, hi);
       v = spec.type === 'int' ? Math.round(v) : r2(v);
     }
@@ -214,7 +220,7 @@ const BASE = {
   elongation: 0.5, width: 0.5, bumpiness: 0.1, ribs: 0, tip: 0.5, curve: 0.1, top: 'crown', count: 1, size: 0.4,
   hue1: 30, sat1: 0.8, light1: 0.55, hue2: 100, sat2: 0.6, light2: 0.45, pattern: 'none',
   leafShape: 'pointed', leafDensity: 0.5, height: 0.4, leafHue: 110,
-  growHours: 6, thirst: 0.5, hardiness: 0.5, ripeHours: 30, regrow: false, vigor: 0, sugar: 0.4, skin: 0.5, traits: {}, gen: 0,
+  growHours: 6, thirst: 0.5, hardiness: 0.5, ripeHours: 30, regrow: false, vigor: 0, sugar: 0.4, skin: 0.5, heat: 0, traits: {}, gen: 0,
 };
 export const STARTER_GENOMES = {
   carrot: { ...BASE, family: 'root', archetype: 'taper', elongation: 0.85, width: 0.3, tip: 0.9, hue1: 28, sat1: 0.95, light1: 0.55, leafShape: 'frond', leafHue: 115, growHours: 6, size: 0.4, sugar: 0.55, skin: 0.35 },
@@ -242,7 +248,7 @@ export const WILD_BASES = {
   wheat: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.8, width: 0.4, hue1: 45, sat1: 0.7, light1: 0.65, hue2: 40, sat2: 0.6, light2: 0.5, top: 'none', leafShape: 'blade', height: 0.8, count: 3, growHours: 14, size: 0.3, thirst: 0.3, hardiness: 0.8, sugar: 0.3, skin: 0.7 },
   // Build 165: ten more basics (no tree fruit)
   garlic: { ...BASE, family: 'root', archetype: 'bulb', elongation: 0.55, width: 0.55, hue1: 50, sat1: 0.1, light1: 0.9, hue2: 300, sat2: 0.3, light2: 0.7, pattern: 'gradient', top: 'stem', leafShape: 'blade', height: 0.5, growHours: 11, size: 0.3, thirst: 0.35, hardiness: 0.85, sugar: 0.1, skin: 0.6 },
-  chilli: { ...BASE, family: 'bush', archetype: 'taper', elongation: 0.75, width: 0.25, tip: 0.85, curve: 0.3, hue1: 2, sat1: 0.9, light1: 0.45, top: 'stem', leafShape: 'pointed', height: 0.55, count: 4, growHours: 13, size: 0.2, regrow: true, ripeHours: 18, thirst: 0.4, sugar: 0.1, skin: 0.4 },
+  chilli: { ...BASE, heat: 0.45, family: 'bush', archetype: 'taper', elongation: 0.75, width: 0.25, tip: 0.85, curve: 0.3, hue1: 2, sat1: 0.9, light1: 0.45, top: 'stem', leafShape: 'pointed', height: 0.55, count: 4, growHours: 13, size: 0.2, regrow: true, ripeHours: 18, thirst: 0.4, sugar: 0.1, skin: 0.4 },
   cucumber: { ...BASE, family: 'vine', archetype: 'elongated', elongation: 0.85, width: 0.32, bumpiness: 0.35, hue1: 110, sat1: 0.55, light1: 0.35, top: 'stem', leafShape: 'round', height: 0.6, count: 2, growHours: 12, size: 0.45, regrow: true, ripeHours: 20, thirst: 0.75, sugar: 0.2, skin: 0.35 },
   bean: { ...BASE, family: 'vine', archetype: 'pod', elongation: 0.8, width: 0.25, curve: 0.25, hue1: 115, sat1: 0.55, light1: 0.4, top: 'stem', leafShape: 'pointed', height: 0.8, count: 4, growHours: 9, size: 0.2, regrow: true, ripeHours: 16, thirst: 0.5, sugar: 0.3, skin: 0.3 },
   cabbage: { ...BASE, family: 'gourd', archetype: 'head', elongation: 0.5, width: 0.7, hue1: 140, sat1: 0.35, light1: 0.55, hue2: 120, sat2: 0.4, light2: 0.75, top: 'none', leafShape: 'round', leafDensity: 0.4, growHours: 18, size: 0.7, thirst: 0.6, hardiness: 0.85, sugar: 0.2, skin: 0.5 },
@@ -260,7 +266,7 @@ export function wildSpecies(rng, baseKey = rng.pick(Object.keys(WILD_BASES))) {
   const base = WILD_BASES[baseKey], J = CONFIG.wild;
   const g = { ...base, traits: {} };
   for (const spec of GENES) {
-    if (spec.type !== 'num') continue;
+    if (spec.type !== 'num' || (spec.k === 'heat' && !base.heat)) continue;   // Build 192: a bird never brings heat to a crop that has none
     const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;
     const jit = spec.k === 'growHours' ? J.growJitter * base.growHours : J.numericJitter * (spec.wrap ? 30 : range);
     g[spec.k] = base[spec.k] + rng.gauss() * jit * 0.5;
@@ -301,6 +307,7 @@ export function cross(a, b, seed, opts = {}) {
     } else if (spec.type === 'bool') {
       from = r() < 0.5 ? 'A' : 'B'; v = from === 'A' ? va : vb;
       if (r.chance(mutChance)) { before = v; v = !v; mutations.push(spec.k); mutationMass += 1; }
+    } else if (spec.k === 'heat' && !(va > 0) && !(vb > 0)) { from = 'A'; v = 0;   // Build 192: no heat in either parent, none in the child
     } else {
       const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;
       if (spec.wrap) {
@@ -359,8 +366,8 @@ export function cross(a, b, seed, opts = {}) {
 
   const norm = normaliseGenome(child);
   for (const l of log) l.after = norm[l.k];   // report the clamped/rounded value the child really gets
-  const parts = { family: crossFamily ? G.familyDistancePenalty : 0, mutation: mutationMass * G.mutationInstability, rarity: (rarityScore(A) + rarityScore(B)) * G.rarityInstability };
-  let instability = parts.family + parts.mutation + parts.rarity;
+  const parts = { family: crossFamily ? G.familyDistancePenalty : 0, mutation: mutationMass * G.mutationInstability, rarity: (rarityScore(A) + rarityScore(B)) * G.rarityInstability, heat: Math.max(0, Math.max(A.heat || 0, B.heat || 0) - G.heatStable) * G.heatInstability };   // Build 192: the hottest plants are the touchiest
+  let instability = parts.family + parts.mutation + parts.rarity + parts.heat;
   instability = clamp(instability, G.minInstability, G.maxInstability);
 
   let outcome = 'success';

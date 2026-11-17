@@ -2334,5 +2334,19 @@ await test('Build 188b: Drying tray II waits for all four trays, then makes ever
   assert.equal(t2().blocked, null); const slow = S.dryHoursFor(sp, s);
   s.seedRack.level = 1; assert.ok(Math.abs(S.dryHoursFor(sp, s) - slow / 2) < 1e-9); assert.equal(t2().blocked, 'You have it');
 });
+await test('Build 192: heat in Scoville: the chilli starts hot, other crops never get heat, old saves get theirs, crosses climb by overshoot and hot ones are riskier', () => {
+  assert.equal(G.scoville(0), 0); assert.equal(G.scoville(0.45), 14800); assert.equal(G.scoville(1), 2500000); assert.ok(G.scoville(0.8) > 300000);
+  const rng = makeRng(7), wc = G.wildSpecies(rng, 'chilli'), wk = G.wildSpecies(rng, 'carrot');
+  assert.ok(wc.genome.heat > 0.3 && wc.genome.heat < 0.6, 'a wild chilli is hot'); assert.equal(wk.genome.heat, 0, 'a carrot never is');
+  assert.equal(wc.id, G.wildSpecies(makeRng(7), 'chilli').id);
+  const carrot = G.makeSpecies(G.WILD_BASES.carrot), turnip = G.makeSpecies(G.WILD_BASES.turnip), chilli = G.makeSpecies(G.WILD_BASES.chilli);
+  for (let i = 0; i < 40; i++) assert.equal(G.cross(carrot.genome, turnip.genome, i).child.heat, 0, 'no heat from two cool parents');
+  let best = 0; for (let i = 0; i < 200; i++) best = Math.max(best, G.cross(chilli.genome, chilli.genome, i).child.heat); assert.ok(best > 0.5, 'a child can come out hotter than both parents');
+  const hot = { ...chilli.genome, heat: 0.95 }, cool = G.cross(chilli.genome, chilli.genome, 3), fire = G.cross(hot, hot, 3); assert.ok(fire.instabilityParts.heat > 0.15 && cool.instabilityParts.heat === 0);
+  const s = S.createState(2), old = G.makeSpecies(G.WILD_BASES.chilli, { name: 'Wild Chilli', wild: true }); delete old.genome.heat; s.species[old.id] = old;
+  const kid = G.makeSpecies({ ...G.WILD_BASES.chilli, hue1: 40, gen: 1 }, { name: 'Chillrot' }); delete kid.genome.heat; kid.parents = [old.id, Object.keys(s.species)[0]]; s.species[kid.id] = kid;
+  S.migrate(s); assert.equal(old.genome.heat, 0.45); assert.ok(kid.genome.heat > 0 && kid.genome.heat < 0.45, 'a bred one gets the middle of its parents');
+  assert.ok(Object.values(s.species).filter(sp => sp !== old && sp !== kid).every(sp => sp.genome.heat === 0));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

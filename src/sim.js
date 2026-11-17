@@ -187,6 +187,10 @@ export function migrate(state) {
     g.sugar = base ? base.sugar : par.length ? par.reduce((a, p) => a + p.sugar, 0) / par.length : 0.4;
     g.skin = base ? base.skin : par.length ? par.reduce((a, p) => a + p.skin, 0) / par.length : 0.5;
   }
+  { const todo = Object.values(state.species).filter(sp => sp.genome && sp.genome.heat === undefined).sort((a, b) => (a.genome.gen || 0) - (b.genome.gen || 0));   // Build 192: heat: the chilli and its line get theirs, parents first
+    for (const sp of todo) { const key = sp.base || Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name.replace(/^Wild /, '')) || (sp.genome.family === 'bush' && sp.genome.archetype === 'taper' && !sp.parents ? 'chilli' : null), base = key && WILD_BASES[key];
+      const par = (sp.parents || []).map(id => state.species[id]?.genome).filter(p => p && p.heat !== undefined);
+      sp.genome.heat = base ? (base.heat || 0) : par.length ? Math.round(par.reduce((a, p) => a + p.heat, 0) / par.length * 100) / 100 : 0; } }
   for (const t of state.world.tiles) if (burnsFuel(t.obj) && t.obj.fuel === undefined) t.obj.fuel = 3;   // fuel became a thing you pour in Build 43
   for (const sp of Object.values(state.species)) { const base = sp.wild && sp.base && WILD_BASES[sp.base]; if (!base) continue; for (const k of ['archetype', 'pattern', 'top', 'leafShape']) if (base[k] !== undefined) sp.genome[k] = base[k]; }
   for (const key of MOVABLE) {   // a station left on the old one-tile walkway now stands in the trees: move it to the nearest clear tile

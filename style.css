@@ -138,7 +138,7 @@ button.small { padding: 3px 7px; font-size: 8px; box-shadow: 1px 1px 0 #3b2314; 
 .mr-list { margin: 4px 0 0 0; padding-left: 18px; line-height: 1.9; }
 .mr-sec .sale { margin: 6px 0 0; }
 .mr-sec canvas { display: block; margin: 6px 0; }
-.pc-row.trait.good { color: #3f7a1f; } .pc-row.trait.bad { color: #a0462f; }
+.pc-row.trait.good { color: #3f7a1f; } .pc-row.trait.bad { color: #a0462f; } .pc-row.trait.heat { color: #c4621a; }   /* Build 192: heat, neither good nor bad */
 .pc-row.trait { gap: 16px; } .pc-row.trait span:first-child { white-space: nowrap; } .pc-row.trait span:last-child { text-align: right; }
 .pc-row .up { color: #3f7a1f; } .pc-row .down { color: #a0462f; }
 .cat-row button { min-width: 64px; }

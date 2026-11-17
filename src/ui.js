@@ -14,7 +14,7 @@ import { wheelImage, pestIcon, eggIcon } from './render/cellar.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
-import { growRealMinutes, RARE_TRAITS, shownSurface, defaultSurface } from './genetics.js';
+import { growRealMinutes, RARE_TRAITS, shownSurface, defaultSurface, scoville, scovilleText } from './genetics.js';
 import { savedCopy } from './save.js';
 const isDone = it => /^(You have|All trays|Biggest|Sharpest|Quickest|Fully extended)/.test(it.blocked || '');   // bought, or as far as it goes
 const shapeWord = g => `${shownSurface(g) !== defaultSurface(g.archetype) ? shownSurface(g) + ' ' : ''}${g.archetype}${g.shapeMix > 0 ? '–' + g.shape2 : ''} ${g.family}`;   // the skin only when it is not the shape's own
@@ -798,9 +798,10 @@ export class UI {
       const byFamily = arr => arr.sort((a, b) => (a.genome.family || '').localeCompare(b.genome.family || '') || b.value - a.value);
       const base = byFamily(known.filter(sp => !sp.parents && !sp.wild)), wild = byFamily(known.filter(sp => !sp.parents && sp.wild));
       body.appendChild(el('div', 'muted', `${known.length} species known · ${bred.length} bred by you`));
+      { const hot = known.filter(sp => (sp.genome.heat || 0) > 0.02).sort((a, b) => b.genome.heat - a.genome.heat)[0]; if (hot) body.appendChild(el('div', 'pc-note', `Hottest you know: <b>${esc(hot.name)}</b>, ${scovilleText(hot.genome.heat)}. Cross your two hottest; the top is over ${scoville(1).toLocaleString('en-US')}.`)); }   // Build 192: the heat chase
       body.appendChild(el('div', 'pc-note', `Every species beyond the starters adds +${Math.round(CONFIG.economy.seedBookBonusPerSpecies * 100)}% to every sale. Right now: <b class="up">+${Math.round(seedBookBonus(s) * 100)}%</b>. Each generation of breeding steps the price up about ×1.5.`));
       const icon = sp => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(cropSprite(sp, 3), 0, 0, 40, 40); return c; };
-      const chips = sp => { const g = sp.genome, out = roles(sp).map(r => r.replace(/:.*$/, '')); for (const t of RARE_TRAITS) if (g.traits?.[t]) out.unshift(TRAIT[t]); if (sp.sterile) out.push('sterile'); return out.map(c => `<span class="lin-chip">${esc(c)}</span>`).join(''); };
+      const chips = sp => { const g = sp.genome, out = roles(sp).map(r => r.replace(/:.*$/, '')); if ((g.heat || 0) > 0.02) out.push(scovilleText(g.heat)); for (const t of RARE_TRAITS) if (g.traits?.[t]) out.unshift(TRAIT[t]); if (sp.sterile) out.push('sterile'); return out.map(c => `<span class="lin-chip">${esc(c)}</span>`).join(''); };
       const row = sp => {
         const r = el('div', 'lin-row'); r.appendChild(icon(sp)); const g = sp.genome;
         const from = sp.parents ? `from ${sp.parents.map(p => esc(s.species[p]?.name || '?')).join(' × ')} · day ${sp.discoveredDay ?? '?'}` : sp.wild ? 'brought by a bird' : sp.starter ? 'starter' : 'catalogue';
@@ -1448,13 +1449,14 @@ export function traitNotes(sp) {
   if (g.regrow) out.push({ word: 'regrows', good: 1, why: 'picks again, no replanting' });
   if ((g.sugar ?? 0.4) >= 0.7) out.push({ word: 'sweet', good: 1, why: `dries to ×${(CONFIG.dried.base + CONFIG.dried.sugar * g.sugar).toFixed(1)}` }); else if ((g.sugar ?? 0.4) <= 0.25) out.push({ word: 'bland', good: -1, why: 'loses by drying: sell it fresh' });
   if ((g.skin ?? 0.5) <= 0.3) out.push({ word: 'thin skin', good: 1, why: 'dries fast' }); else if ((g.skin ?? 0.5) >= 0.7) out.push({ word: 'thick skin', good: -1, why: 'slow in the dryer' });
+  if ((g.heat || 0) > 0.02) out.push({ word: g.heat >= 0.9 ? 'record heat' : g.heat >= 0.75 ? 'searing' : g.heat >= 0.55 ? 'very hot' : g.heat >= 0.25 ? 'hot' : 'mild', good: g.heat >= 0.75 ? 1 : 0, why: scovilleText(g.heat) + (g.heat >= 0.75 ? ' · rare' : '') });   // Build 192: heat, in Scoville
   if ((g.vigor || 0) >= 0.05) out.push({ word: 'hybrid vigour', good: 1, why: `sells ×${(1 + CONFIG.genetics.vigorValue * g.vigor).toFixed(2)}` });
   const T = { golden: 'sells for 3×', glowing: 'rare: sells dearer', multiHarvest: 'regrows after each pick', frostHardy: 'rare: sells dearer' };
   for (const [k, v] of Object.entries(g.traits)) if (v) out.push({ word: '★ ' + k.replace(/([A-Z])/g, ' $1').toLowerCase(), good: 1, why: T[k] || 'rare' });
   if (sp.sterile) out.push({ word: 'sterile', good: -1, why: 'its seeds are dead' });
   return out;
 }
-export const traitRows = sp => traitNotes(sp).map(n => `<div class="pc-row trait ${n.good > 0 ? 'good' : 'bad'}"><span>${n.good > 0 ? '▲' : '▼'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
+export const traitRows = sp => traitNotes(sp).map(n => `<div class="pc-row trait ${n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
 export function traitList(sp) {
   const g = sp.genome, out = [];
   out.push(shapeWord(g));
@@ -1468,7 +1470,7 @@ export function traitList(sp) {
   return out;
 }
 // a gene name as a farmer would say it
-const MUT_WORD = { family: 'new family', archetype: 'new shape', surface: 'new skin', pattern: 'new pattern', hue1: 'colour', sat1: 'colour', light1: 'colour', hue2: 'second colour', sat2: 'second colour', light2: 'second colour', leafHue: 'leaf colour', leafShape: 'leaf shape', leafDensity: 'leafiness', size: 'size', count: 'yield', growHours: 'growth speed', thirst: 'thirst', hardiness: 'hardiness', regrow: 'regrowth', elongation: 'shape', width: 'shape', tip: 'shape', curve: 'shape', ribs: 'shape', bumpiness: 'shape', bulge: 'shape', pinch: 'shape', height: 'height', top: 'top', ripeHours: 'ripening' };
+const MUT_WORD = { family: 'new family', archetype: 'new shape', surface: 'new skin', pattern: 'new pattern', hue1: 'colour', sat1: 'colour', light1: 'colour', hue2: 'second colour', sat2: 'second colour', light2: 'second colour', leafHue: 'leaf colour', leafShape: 'leaf shape', leafDensity: 'leafiness', size: 'size', count: 'yield', growHours: 'growth speed', thirst: 'thirst', hardiness: 'hardiness', regrow: 'regrowth', elongation: 'shape', width: 'shape', tip: 'shape', curve: 'shape', ribs: 'shape', bumpiness: 'shape', bulge: 'shape', pinch: 'shape', height: 'height', top: 'top', ripeHours: 'ripening', heat: 'heat' };
 export function mutationWord(m) { if (m.startsWith('trait:')) return '★ ' + m.slice(6).replace(/([A-Z])/g, ' $1').toLowerCase(); return MUT_WORD[m] || m; }
 export function describeBreed(s, r) {
   const name = r.species ? s.species[r.species]?.name : '';
