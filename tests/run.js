@@ -2424,5 +2424,13 @@ await test('Build 199: contracts: offers that fit what you know, one at a time t
   assert.ok(Math.abs(1e6 - s.money - S.forfeitOf({ ...c2, delivered: 0 })) < 0.01, 'the forfeit on the short ones');
   P.t.obj.items = [{ ...good, qty: 3 }]; S.contractNight(s); assert.equal(S.palletCount(P.t.obj), 0, 'nothing wants them: to the chest');
 });
+await test('Build 200: contract offers only ask for what you can grow: a bred variety with no seed left on the farm is never asked for', () => {
+  const s = S.makeModelFarm(), base = Object.values(s.species)[0];
+  const lost = { ...base, id: 'sp_lost', name: 'Lostling', parents: [base.id, base.id], value: 1e6, genome: { ...base.genome } }; s.species.sp_lost = lost; s.discovered.push('sp_lost');
+  for (let i = 0; i < 20; i++) { s.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 + i * 3 }; S.refillOffers(s); for (const o of s.contracts.offers) { assert.notEqual(o.species, 'sp_lost'); assert.ok(!S.fitting(s, o).some(f => f.id === 'sp_lost')); } }
+  s.chest.slots[s.chest.slots.findIndex(x => !x)] = { kind: 'seed', species: 'sp_lost', qty: 2 };
+  let seen = false; for (let i = 0; i < 20 && !seen; i++) { s.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 + i * 3 }; S.refillOffers(s); seen = s.contracts.offers.some(o => S.fitting(s, o).some(f => f.id === 'sp_lost')); }
+  assert.ok(seen, 'with its seed in the chest it can be');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

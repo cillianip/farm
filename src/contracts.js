@@ -51,12 +51,16 @@ export function specText(state, c) {
 }
 // the varieties you know that fit: what you could grow for it
 export const fitting = (state, c) => knownPool(state).filter(sp => fits(state, { ...c, minQ: 0 }, { species: sp.id, q: 0, ...(c.dried ? { product: 'dried' } : {}) }));
-// what you grow or hold seed of first; anything you have found after that
+// What you can grow for it: varieties in the ground, or with seed anywhere on the farm (pockets, chests, the barrow,
+// planters, drying on a rack), and the plain ones the seed merchant sells. A bred variety you have lost the seed of is
+// never asked for. Sterile ones can't be multiplied, so they are left out too.
 function knownPool(state) {
-  const grown = new Set();
-  for (const t of state.world.tiles) if (t.crop && !t.crop.dead) grown.add(t.crop.speciesId);
-  for (const inv of [state.inventory, state.chest, ...chestTiles(state).map(c => c.t.obj)]) for (const it of inv?.slots || []) if (it?.kind === 'seed') grown.add(it.species);
-  return Object.values(state.species).filter(sp => !sp.sterile && (grown.has(sp.id) || state.discovered.includes(sp.id))).sort((a, b) => (grown.has(b.id) - grown.has(a.id)) || a.id.localeCompare(b.id)).map(sp => Object.assign(Object.create(sp), { grown: grown.has(sp.id) }));
+  const grown = new Set(), add = id => id && grown.add(id);
+  for (const t of state.world.tiles) { if (t.crop && !t.crop.dead) add(t.crop.speciesId); for (const o of [t.obj, ...(t.stack || [])]) { for (const sd of o?.seeds || []) add(sd.species); for (const T of o?.trays || []) add(T.item?.species); } }
+  for (const T of state.seedRack?.trays || []) add(T.item?.species);
+  for (const inv of [state.inventory, state.chest, state.barrow?.slots, ...chestTiles(state).map(c => c.t.obj)]) for (const it of inv?.slots || []) if (it?.kind === 'seed') add(it.species);
+  const ok = sp => !sp.sterile && (grown.has(sp.id) || (!sp.parents && state.discovered.includes(sp.id)));
+  return Object.values(state.species).filter(ok).sort((a, b) => (grown.has(b.id) - grown.has(a.id)) || a.id.localeCompare(b.id)).map(sp => Object.assign(Object.create(sp), { grown: grown.has(sp.id) }));
 }
 function makeOffer(state, r) {
   const pool = knownPool(state); if (!pool.length) return null;
