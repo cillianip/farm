@@ -43,7 +43,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'sprinkler') src = sprinklerSprite(item.level || 0, 0);
   else if (item.kind === 'pipe') src = pipeSprite(10);
   else if (item.kind === 'pump') src = pumpIcon(item.level || 0);
-  else if (['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher'].includes(item.kind)) src = stationIcon(item.level && ['generator', 'picker', 'planter', 'dryer'].includes(item.kind) ? item.kind + item.level : item.kind);
+  else if (['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.kind)) src = stationIcon(item.level && ['generator', 'picker', 'planter', 'dryer'].includes(item.kind) ? item.kind + item.level : item.kind);
   else if (item.kind === 'chest') src = chestSprite(false, false, item.level || 0);
   else if (item.kind === 'seedrack') src = seedRackIcon();   // Build 195
   else if (item.kind === 'compostbin') src = compostBinIcon();
@@ -221,6 +221,8 @@ export class UI {
     } else if (it.kind === 'picker') {
       const P = CONFIG.power.picker, n = (2 * P.radius + 1) ** 2 - 1;
       html += `<div class="pc-row"><span>Works</span><span>the ${n} beds around it</span></div><div class="pc-row"><span>Takes</span><span>${P.perHour} ripe ${P.perHour === 1 ? 'crop' : 'crops'} an hour</span></div><div class="pc-row"><span>Basket</span><span>${P.holds} crops</span></div><div class="pc-row"><span>Draws</span><span>${P.power} power</span></div><div class="pc-note">Stands on powered line. Each hour it drops its basket on a running belt beside it; with no belt the basket fills and waits for your empty hands. The hoe picks it up.</div>`;
+    } else if (it.kind === 'pallet') {   // Build 199
+      html += `<div class="pc-note">Set it on the gravel of the loading bay. Crops a contract still needs go on it, and the truck takes them each night without using a crate slot.</div>`;
     } else if (it.kind === 'pusher') {   // Build 198
       html += `<div class="pc-row"><span>Ships</span><span>full crates</span></div><div class="pc-row"><span>Draws</span><span>${CONFIG.power.pusher.power} power</span></div><div class="pc-note">Stands on powered line on the gravel of the loading bay. Each crate touching it that fills goes onto the truck while it has a slot, and an empty takes its place. Half-full crates wait for you.</div>`;
     } else if (it.kind === 'hopper') {
@@ -465,7 +467,7 @@ export class UI {
     const s = this.state;
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };
@@ -732,7 +734,7 @@ export class UI {
       const sum = () => { const P = S.priceCrate(s, S.allCrateItems(s)); return `<div class="pc-row"><span>Tonight</span><span><b>+${formatMoney(P.total)}</b></span></div>` + P.lines.map(l => `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>` + (l.cut ? `<div class="pc-row muted"><span>&nbsp;&nbsp;${l.full} at the buyer's price, ${l.cut} sold on cheaper</span><span></span></div>` : '')).join('') + (P.lines.some(l => l.cut) ? `<div class="pc-note">The buyer takes ${CONFIG.demand.full} of a kind at full price. The cart sells the rest on cheaper: mix your crops.</div>` : '') + (s.crate.lastSale ? `<div class="pc-note">Last pickup: ${s.crate.lastSale.count} crops for ${formatMoney(s.crate.lastSale.total)}.</div>` : ''); };
       setDetails(details, sum());
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
-      if (s.truck) { const gb = el('button', 'small', 'How the truck works'); gb.onclick = () => this.openTruckGuide(); body.appendChild(gb); }
+      if (s.truck) { const gb = el('button', 'small', 'How the truck works'); gb.onclick = () => this.openTruckGuide(); body.appendChild(gb); const cb = el('button', 'small', 'Contracts'); cb.onclick = () => this.openContracts(); body.appendChild(cb); }   // Build 199: and the contracts
       if (s.truck && g.demo) {   // model farm only: try each size without buying it
         const tr = el('div', 'pc-sec amt-row'); tr.appendChild(el('span', null, 'Model farm · try a truck: '));
         CONFIG.truck.tiers.forEach((tier, i) => { const b = el('button', (s.truck.level || 0) === i ? 'primary small' : 'small', tier.name.replace(' truck', '')); b.onclick = () => { const r = S.demoTruck(s, i); this.toast(r.msg); g.sound.play('stake'); this.refresh(); }; tr.appendChild(b); });
@@ -755,6 +757,37 @@ export class UI {
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to sell. Harvest something first. A machine in a pocket sells second-hand.'));
       body.appendChild(grid);
     }, 'crate');
+  }
+  // Build 199: the board in the bay: the contracts you run, and the offers pinned up this morning
+  openContracts() {
+    const s = this.state, g = this.game, C = S.contractsOf(s), day = S.dayOf(s), K = CONFIG.contracts;
+    this.show('Contracts', body => {
+      if (!s.truck) { body.appendChild(el('div', 'muted', 'Contracts come with the truck: the haulier brings the offers.')); return; }
+      const slots = S.contractSlots(s), pct = v => Math.round(v * 100);
+      body.appendChild(el('div', 'cat-head', `<span>Standing ${C.standing} · ${C.done} filled · ${C.active.length} / ${slots} running</span><span class="cat-money">${formatMoney(s.money)}</span>`));
+      body.appendChild(el('div', 'pc-note', `A contract pays full price for every crop, with no limit, and ${pct(K.bonus)}% more when it is filled in time. Miss the day and you pay ${pct(K.forfeit)}% of what the short ones are worth, and your standing slips. Standing brings bigger orders and more at once.`));
+      const on = S.onPallets(s);
+      body.appendChild(el('div', 'pc-sec', C.active.length ? 'Running' : 'Running · none'));
+      for (const c of C.active) {
+        const r = el('div', 'cat-row'), left = Math.max(0, c.due - day + 1), got = c.delivered, waiting = on.get(c.id) || 0;
+        r.appendChild(el('div', 'grow', `<b>${esc(c.buyer)}</b> wants ${esc(S.specText(s, c))}<br><span class="ct-bar"><i class="done" style="width:${Math.min(100, got / c.qty * 100)}%"></i><i class="wait" style="width:${Math.min(100 - got / c.qty * 100, waiting / c.qty * 100)}%"></i></span> ${got} delivered${waiting ? `, ${waiting} on the pallet` : ''} of ${c.qty}<br><span class="muted">${left ? `By day ${c.due}: ${left === 1 ? 'tonight is the last pickup' : left + ' pickups left'}` : 'Due tonight'} · paid ${formatMoney(c.paid)} so far · miss it: −${formatMoney(S.forfeitOf(c))}</span>`));
+        const b = el('button', 'small', 'Give up'); b.onclick = () => { if (b.dataset.sure) { const res = S.giveUpContract(s, c.id); this.toast(res.msg); g.save(); this.refresh(); } else { b.dataset.sure = 1; b.textContent = `Pay ${formatMoney(S.forfeitOf(c))}?`; } };
+        r.appendChild(b); body.appendChild(r);
+      }
+      body.appendChild(el('div', 'pc-sec', `Offers · new ones come each morning, each stays ${K.offerDays} days`));
+      if (!C.offers.length) body.appendChild(el('div', 'muted', 'Nothing pinned up. The haulier brings more in the morning.'));
+      for (const o of C.offers) {
+        const r = el('div', 'cat-row'), fit = S.fitting(s, o);
+        r.appendChild(el('div', 'grow', `<b>${esc(o.buyer)}</b> wants ${esc(S.specText(s, o))} within ${o.days} days<br><span class="muted">About ${formatMoney(S.contractValue(o))} at full price, +${pct(K.bonus)}% when filled · ${fit.length ? 'Fits: ' + esc(fit.slice(0, 4).map(f => f.name).join(', ')) + (fit.length > 4 ? ` and ${fit.length - 4} more` : '') : 'Fits nothing you know yet'} · pinned till day ${o.until}</span>`));
+        const b = el('button', C.active.length < slots ? 'primary small' : 'small', 'Take it'); b.disabled = C.active.length >= slots;
+        b.title = b.disabled ? 'No free slot: fill or give up one first' : '';
+        b.onclick = () => { const res = S.acceptContract(s, o.id); this.toast(res.msg); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); };
+        r.appendChild(b); body.appendChild(r);
+      }
+      const tb = el('button', 'small', 'The truck'); tb.onclick = () => this.openCrate(); body.appendChild(tb);
+      body.appendChild(el('div', 'pc-note', 'The goods go on the contract pallet in the bay: by hand, off a belt that ends at it, or from a hopper beside it. Only what a contract still needs goes on. A filter set to "For a contract" sends those crops its way. The truck takes the pallet each night without using a crate slot.'));
+    }, 'contracts');
+    this.openPanel.watch = () => JSON.stringify([C.active.map(c => [c.delivered, c.id]), C.offers.map(o => o.id), [...S.onPallets(s).values()]]);
   }
   openMorning(report) {
     const s = this.state;

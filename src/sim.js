@@ -9,6 +9,8 @@ import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
 import * as CZ from './casino.js';
+import { palletTake, contractNight, contractWants } from './contracts.js';
+export * from './contracts.js';   // Build 199
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
 export { collectParcels };
 
@@ -524,6 +526,7 @@ export const handLoads = state => !(state.truck?.level > 0);   // only the small
 // Build 198: the crate pusher. On powered line on the bay's gravel; each crate touching it that is full goes onto the truck's
 // bed while there is a slot, and the haulier's empty is set down in its place, so the hopper beside it keeps filling.
 // A half-full crate waits for you. state.pushed lists where each one went from, for the screen.
+export const PALLET_WHERE = 'The contract pallet goes on the gravel of the loading bay, where the truck collects it';
 export const PUSHER_WHERE = 'The crate pusher stands on power line on the gravel of the loading bay';
 export const pusherCrates = (state, x, y) => N4.map(([dx, dy]) => ({ x: x + dx, y: y + dy, t: tileAt(state.world, x + dx, y + dy) })).filter(c => isDcrate(c.t) && inBayOf(state, c.x, c.y));
 export function pusherPass(state) {
@@ -788,6 +791,11 @@ export function useItem(state, slotIndex, x, y) {
     state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: machinePowered(state, x, y) ? '' : 'No power yet: the line under it needs a generator', float: 'Stacked' };
   }
+  if (item.kind === 'pallet') {   // Build 199: the contract pallet, on the bay's gravel
+    if (t.obj || t.belt || t.t !== 'grass' || t.track || !inBayOf(state, x, y)) return fail(t.obj ? 'Something stands there' : PALLET_WHERE);
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'pallet', items: [] }; state.beltRev = (state.beltRev || 0) + 1;
+    return { ok: true, msg: '', float: 'Set' };
+  }
   if (item.kind === 'pusher') {   // Build 198: on powered line, on the bay's gravel
     if (t.obj) return fail('Something stands there');
     if (!t.line || !inBayOf(state, x, y)) return fail(PUSHER_WHERE);
@@ -887,7 +895,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher'];
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet'];
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -931,6 +939,7 @@ export function placeObject(state, x, y) {
     if (!canPlaceAt(state, x, y) || t.belt) return fail(t?.tilled && !t.crop && !t.obj ? 'Not on a bed' : 'Not here');
     if (o?.kind === 'dryer' && !t.line) return fail('The dryer stands on power line');
     if (o?.kind === 'pusher' && (!t.line || !inBayOf(state, x, y))) return fail(PUSHER_WHERE);
+    if (o?.kind === 'pallet' && !inBayOf(state, x, y)) return fail(PALLET_WHERE);
     t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: '' };
   }
@@ -968,7 +977,7 @@ export function poursPerDay(g) {
 export const rackAt = (state, t) => t?.obj?.kind === 'seedrack' ? t.obj : t?.t === 'seedrack' ? state.seedRack : null;
 export const binAt = (state, t) => t?.obj?.kind === 'compostbin' ? t.obj : t?.t === 'compost' ? state.compost : null;
 const OBJ_TILES = new WeakMap();   // the extras' places, found again only when something is set down or lifted
-const objTiles = (state, kind) => {
+export const objTiles = (state, kind) => {
   const w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}:${state.pipeRev || 0}`; let c = OBJ_TILES.get(w); if (!c || c.rev !== rev) OBJ_TILES.set(w, c = { rev, by: {} });
   if (!c.by[kind]) { const out = []; for (let i = 0; i < w.tiles.length; i++) if (w.tiles[i].obj?.kind === kind) out.push({ x: i % w.w, y: Math.floor(i / w.w), t: w.tiles[i] }); c.by[kind] = out; }
   return c.by[kind].filter(e => e.t.obj?.kind === kind);
@@ -1222,7 +1231,7 @@ function addTail(held, it) { const last = held[held.length - 1]; if (last && pil
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
-  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : null;
+  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'pallet' ? 'pallet' : null;
 }
 export function beltNet(state, shape = false) {
   const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
@@ -1285,7 +1294,7 @@ function layBeltDir(state, x, y) {
       lt.bdir = toNew; return toNew; }   // else the last one turns to this, and this goes on the same way
   }
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === (i + 2) % 4) return n.bdir; }   // carry on from a belt pointing in
-  for (const kinds of [['hopper', 'dryer'], ['crate', 'chest', 'compost', 'rack']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
+  for (const kinds of [['hopper', 'dryer'], ['crate', 'chest', 'compost', 'rack', 'pallet']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === i) return i; }   // right behind a run, in line: feed it (one alongside stays its own)
   return FACE_DIR[state.player.dir] ?? 1;
 }
@@ -1368,7 +1377,8 @@ export function beltStep(state) {
     for (const o of by) { recMove(null, [x + 0.5, y + (o.k === idx(x, y) ? 0.1 : 0.5)], o.k, null, pour(t.obj.held, o.t.load = o.t.load || [], B.holds, true)); if (!t.obj.held.length) break; }
   }
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
-  for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj); }   // a hopper by a crate tips in as it goes
+  for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (n?.obj?.kind === 'pallet' && t.obj.held.length) palletTake(state, n.obj, t.obj.held); }   // Build 199: what a contract wants onto the pallet first
+    for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj); }   // a hopper by a crate tips in as it goes
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isChest(n) && t.obj.held.length) fillChests(state, n, t.obj.held); } }   // Build 167: and into the chests beside it, crates first
   pusherPass(state);   // Build 198: full crates by a pusher go onto the truck, and empties take their place
   for (const { x, y, t } of machineTiles(state, 'dryer')) {
@@ -1418,6 +1428,7 @@ function sinkTake(state, n, load) {
   let moved = 0;
   if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length) { const room = CONFIG.truck.crateHolds - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
   if (n.obj?.kind === 'chest') return fillChests(state, n, load);
+  if (n.obj?.kind === 'pallet') return palletTake(state, n.obj, load);   // Build 199: only what a contract still wants; the rest waits
   const rack = rackAt(state, n);
   if (rack) {   // Build 181: a crop a free tray, front first; one that can't dry (dried, sterile) waits at the front
     while (load.length) { const it = load[0], sp = state.species[it.species], ti = rack.trays.findIndex(t => !t.item); if (ti < 0 || it.product || !sp || sp.sterile) break; startTray(state, ti, sp, it.q || 0, rack); it.qty--; moved++; if (!it.qty) load.shift(); }
@@ -1547,6 +1558,7 @@ export const FILTER_TYPES = [
   ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product],
   ['golden', 'Golden', (it, sp) => !!sp?.genome.traits?.golden], ['glowing', 'Glowing', (it, sp) => !!sp?.genome.traits?.glowing],
   ['frostHardy', 'Frost-hardy', (it, sp) => !!sp?.genome.traits?.frostHardy], ['bounty', 'Bounty', (it, sp) => !!sp?.genome.traits?.multiHarvest],
+  ['contract', 'For a contract', (it, sp, state) => !!state && contractWants(state, it)],   // Build 199: what a contract still needs
   ['bred', 'Bred', (it, sp) => !!sp?.parents], ['sterile', 'Sterile', (it, sp) => !!sp?.sterile],
   ['root', 'Roots', (it, sp) => sp?.genome.family === 'root'], ['gourd', 'Gourds', (it, sp) => sp?.genome.family === 'gourd'], ['vine', 'Vine fruit', (it, sp) => sp?.genome.family === 'vine'],
   ['grain', 'Grain', (it, sp) => sp?.genome.family === 'grain'], ['bush', 'Berries', (it, sp) => sp?.genome.family === 'bush'], ['flower', 'Flowers', (it, sp) => sp?.genome.family === 'flower'],
@@ -1569,7 +1581,7 @@ export function filterSetup(state, o, outs) {
 export function filterRoute(state, F, it) {
   const sp = state.species[it.species], hit = F.two.filter(oo => F.ways[oo.dir].crops.includes(it.species));
   if (hit.length) return hit[0];
-  const typ = F.two.filter(oo => F.ways[oo.dir].types.some(k => FTYPE[k]?.test(it, sp)));
+  const typ = F.two.filter(oo => F.ways[oo.dir].types.some(k => FTYPE[k]?.test(it, sp, state)));
   return typ.length ? typ[0] : F.rest;
 }
 const filterAt = (state, x, y) => { const t = tileAt(state.world, x, y); return t?.obj?.kind === 'filter' ? t.obj : null; };
@@ -2006,6 +2018,7 @@ export function sleep(state, opts = {}) {
   const L = ledger(state), D = L.today;
   D.tilled = w.tiles.filter(t => t.tilled).length; D.emptyBeds = w.tiles.filter(t => t.tilled && !t.crop).length; D.owned = w.chunks.length * CONFIG.world.chunk * CONFIG.world.chunk;
   report.sale = collectCrate(state, true);
+  report.contracts = contractNight(state); if (report.contracts) D.sale += Math.max(0, report.contracts.paid);   // Build 199
   D.sale += report.sale?.total || 0; D.sold += report.sale?.count || 0; D.day = dayOf(state) - 1;   // the midday pickup already counted its share
   { const pours = state.water?.pours || 0, bill = waterBill(pours);   // the water bill: the sprinklers' metered water in pours, taken out of the night's money
     if (bill) { state.money = Math.max(0, Math.round((state.money - bill) * 100) / 100); report.water = { pours: Math.max(1, Math.round(pours)), bill }; D.waterBill = bill; }
@@ -2031,6 +2044,7 @@ export function sleep(state, opts = {}) {
   report.delivery = deliverOrders(state);
   for (const l of report.delivery.lines) report.lines.push(l);
   if (report.sale?.count) report.lines.push(`The ${state.truck ? 'truck' : 'cart'} took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the ${state.truck ? 'crates' : 'crate'}: +${formatMoney(report.sale.total)}.`);
+  for (const l of report.contracts?.lines || []) report.lines.push(l);
   if (report.sale?.crates?.shipped) { const c = report.sale.crates; report.lines.push(`The truck took ${c.shipped} ${c.shipped === 1 ? 'crate' : 'crates'} away.`); }
   { const w = bayWaiting(state); if (w) report.lines.push(`${w} crops wait in crates on the gravel: carry them to the truck.`); }
   { const wx = report.weather || {}, H = report.harm || {};

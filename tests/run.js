@@ -2402,5 +2402,27 @@ await test('Build 198: the crate pusher ships each full crate touching it onto t
   assert.ok(S.pickUpThing(s, 37, 29).ok); assert.equal(s.carriedThing.kind, 'pusher'); s.player.x = 36.5; s.player.y = 31.5;
   assert.equal(S.placeObject(s, 37, 31).msg, S.PUSHER_WHERE); tile(37, 31).line = true; assert.ok(S.placeObject(s, 37, 31).ok);
 });
+await test('Build 199: contracts: offers that fit what you know, one at a time to start, a pallet that takes only what they need, paid in full at night; a miss costs a forfeit and standing', () => {
+  const s = S.makeModelFarm(), K = CONFIG.contracts; delete s.contracts;
+  const C = S.contractsOf(s); assert.equal(C.offers.length, K.offers, 'offers come with the truck');
+  for (const o of C.offers) assert.ok(S.fitting(s, o).length >= 1, 'something you know fits: ' + S.specText(s, o));
+  const o = C.offers[0], sp = S.fitting(s, o)[0], good = { species: sp.id, q: o.minQ || 0, ...(o.dried ? { product: 'dried' } : {}) };
+  const other = Object.values(s.species).find(x => !S.fits(s, o, { species: x.id, q: 3 }));
+  assert.ok(S.acceptContract(s, o.id).ok); assert.equal(C.active.length, 1); assert.equal(S.palletTiles(s).length, 1, 'the haulier left a pallet');
+  assert.equal(S.acceptContract(s, C.offers[0].id).ok, false, 'one slot at standing 0');
+  const P = S.palletTiles(s)[0], load = [{ ...good, qty: 5 }, ...(other ? [{ species: other.id, q: 0, qty: 4 }] : [])];
+  assert.equal(S.palletTake(s, P.t.obj, load), 5, 'only what fits'); if (other) assert.equal(load.length, 1, 'the rest stays on the belt');
+  assert.ok(S.FILTER_TYPES.find(f => f[0] === 'contract')[2]({ ...good }, sp, s), 'a filter can pick them out');
+  s.inventory.slots[4] = { kind: good.product ? 'product' : 'crop', ...good, qty: o.qty + 10 }; s.player.x = P.x + 0.5; s.player.y = P.y + 1.5;
+  const r = S.putOnPallet(s, s.inventory, 4, P.x, P.y); assert.ok(r.ok); assert.equal(S.palletCount(P.t.obj), o.qty, 'no more than it needs'); assert.equal(s.inventory.slots[4].qty, 15);
+  assert.equal(S.contractWants(s, good), false, 'full: a filter sends no more');
+  const m0 = s.money, each = salePrice(s, good); s.minutes += 1440; const night = S.contractNight(s);
+  assert.equal(C.active.length, 0, 'filled'); assert.equal(C.standing, 1); assert.equal(S.palletCount(P.t.obj), 0, 'the truck took it');
+  assert.ok(Math.abs(s.money - m0 - each * o.qty * (1 + K.bonus)) < 0.05 * o.qty, `paid in full with the bonus: ${s.money - m0} vs ${each * o.qty * (1 + K.bonus)}`); assert.ok(night.lines.length >= 2);
+  const o2 = C.offers[0]; assert.ok(S.acceptContract(s, o2.id).ok); const c2 = C.active[0]; s.money = 1e6;
+  s.minutes += o2.days * 1440; S.contractNight(s); assert.equal(C.active.length, 0, 'ran out'); assert.equal(C.standing, 0, 'standing slips'); assert.equal(C.failed, 1);
+  assert.ok(Math.abs(1e6 - s.money - S.forfeitOf({ ...c2, delivered: 0 })) < 0.01, 'the forfeit on the short ones');
+  P.t.obj.items = [{ ...good, qty: 3 }]; S.contractNight(s); assert.equal(S.palletCount(P.t.obj), 0, 'nothing wants them: to the chest');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
