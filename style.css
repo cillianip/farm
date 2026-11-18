@@ -434,3 +434,5 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 
 .ct-bar { display: inline-flex; width: 120px; height: 7px; border: 1px solid #3b2314; background: #e0cda2; vertical-align: middle; margin: 4px 4px 4px 0; }   /* Build 199: a contract's progress: delivered, then on the pallet */
 .ct-bar i { display: block; height: 100%; } .ct-bar .done { background: #5fa14a; } .ct-bar .wait { background: #e6c23a; }
+.cat-row.wanted { border-color: #b8413a; background: #fbe9d0; }   /* Build 201: the wanted notice */
+.cat-row .ok { color: #3f7a2e; }

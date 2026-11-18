@@ -2432,5 +2432,19 @@ await test('Build 200: contract offers only ask for what you can grow: a bred va
   let seen = false; for (let i = 0; i < 20 && !seen; i++) { s.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 + i * 3 }; S.refillOffers(s); seen = s.contracts.offers.some(o => S.fitting(s, o).some(f => f.id === 'sp_lost')); }
   assert.ok(seen, 'with its seed in the chest it can be');
 });
+await test('Build 201: a wanted notice asks for something none of your varieties is yet, one cross away; it can only be taken once one fits, and pays more than full price', () => {
+  const s = S.makeModelFarm(), K = CONFIG.contracts, free = () => s.chest.slots.findIndex(x => !x);
+  const root = Object.values(s.species).find(sp => sp.genome.family === 'root' && !sp.genome.regrow), other = Object.values(s.species).find(sp => sp.genome.family !== 'root');
+  const rg = { ...other, id: 'sp_rg', name: 'Regrower', parents: [other.id, other.id], genome: { ...other.genome, regrow: true } }; s.species.sp_rg = rg; s.discovered.push('sp_rg');
+  s.chest.slots[free()] = { kind: 'seed', species: 'sp_rg', qty: 3 }; s.chest.slots[free()] = { kind: 'seed', species: root.id, qty: 3 };
+  let w = null; for (let i = 0; i < 40 && !(w?.family === 'root' && w.trait === 'regrow'); i++) { s.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 + i * 5 }; S.refreshWanted(s); w = s.contracts.wanted; }
+  assert.ok(w?.family === 'root' && w.trait === 'regrow', 'roots that regrow: ' + JSON.stringify(w)); assert.equal(S.fitting(s, w).length, 0, 'nothing fits yet'); assert.equal(w.until, S.dayOf(s) + K.wantedDays - 1);
+  assert.equal(S.acceptContract(s, w.id).ok, false, 'breed first');
+  const child = { ...root, id: 'sp_child', name: 'Rootback', parents: [root.id, 'sp_rg'], genome: { ...root.genome, regrow: true } }; s.species.sp_child = child; s.discovered.push('sp_child'); s.chest.slots[free()] = { kind: 'seed', species: 'sp_child', qty: 2 };
+  assert.ok(S.fitting(s, w).some(f => f.id === 'sp_child')); assert.ok(S.acceptContract(s, w.id).ok); assert.equal(s.contracts.wanted, null);
+  const P = S.palletTiles(s)[0]; P.t.obj.items = [{ species: 'sp_child', q: 0, qty: 4 }]; const m0 = s.money; s.minutes += 1440; S.contractNight(s);
+  assert.ok(Math.abs(s.money - m0 - salePrice(s, { species: 'sp_child' }) * K.wantedPay * 4) < 0.05, 'paid ×' + K.wantedPay);
+  assert.ok(s.contracts.wanted === null || s.contracts.wanted.id !== w.id, 'a new notice in time');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

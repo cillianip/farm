@@ -774,6 +774,14 @@ export class UI {
         const b = el('button', 'small', 'Give up'); b.onclick = () => { if (b.dataset.sure) { const res = S.giveUpContract(s, c.id); this.toast(res.msg); g.save(); this.refresh(); } else { b.dataset.sure = 1; b.textContent = `Pay ${formatMoney(S.forfeitOf(c))}?`; } };
         r.appendChild(b); body.appendChild(r);
       }
+      if (C.wanted) {   // Build 201: the wanted notice: breed for it, then take it
+        const w = C.wanted, fit = S.fitting(s, w), r = el('div', 'cat-row wanted');
+        body.appendChild(el('div', 'pc-sec', `Wanted · pinned till day ${w.until}`));
+        r.appendChild(el('div', 'grow', `<b>${esc(w.buyer)}</b> wants ${esc(S.specText(s, w))}, ${w.days} days once taken<br><span class="muted">Pays ×${w.premium} full price, +${pct(K.bonus)}% when filled: about ${formatMoney(S.contractValue(w))}</span><br>${fit.length ? `<span class="ok">Fits now: ${esc(fit.slice(0, 3).map(f => f.name).join(', '))}</span>` : `<span class="muted">Nothing you grow is this yet. ${S.wantedHalves(s, w).map(([h, ns]) => `${esc(h)}: ${ns.length ? esc(ns.join(', ')) : 'none'}`).join(' · ')}</span>`}`));
+        const b = el('button', fit.length && C.active.length < slots ? 'primary small' : 'small', 'Take it'); b.disabled = !fit.length || C.active.length >= slots; b.title = !fit.length ? 'Breed a variety that fits first' : C.active.length >= slots ? 'No free slot' : '';
+        b.onclick = () => { const res = S.acceptContract(s, w.id); this.toast(res.msg); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); };
+        r.appendChild(b); body.appendChild(r);
+      }
       body.appendChild(el('div', 'pc-sec', `Offers · new ones come each morning, each stays ${K.offerDays} days`));
       if (!C.offers.length) body.appendChild(el('div', 'muted', 'Nothing pinned up. The haulier brings more in the morning.'));
       for (const o of C.offers) {
@@ -787,7 +795,7 @@ export class UI {
       const tb = el('button', 'small', 'The truck'); tb.onclick = () => this.openCrate(); body.appendChild(tb);
       body.appendChild(el('div', 'pc-note', 'The goods go on the contract pallet in the bay: by hand, off a belt that ends at it, or from a hopper beside it. Only what a contract still needs goes on. A filter set to "For a contract" sends those crops its way. The truck takes the pallet each night without using a crate slot.'));
     }, 'contracts');
-    this.openPanel.watch = () => JSON.stringify([C.active.map(c => [c.delivered, c.id]), C.offers.map(o => o.id), [...S.onPallets(s).values()]]);
+    this.openPanel.watch = () => JSON.stringify([C.wanted?.id, C.active.map(c => [c.delivered, c.id]), C.offers.map(o => o.id), [...S.onPallets(s).values()]]);
   }
   openMorning(report) {
     const s = this.state;

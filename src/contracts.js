@@ -18,12 +18,14 @@ const K = () => CONFIG.contracts;
 const BUYERS = { any: ['A grocer', 'A greengrocer chain', 'A hotel kitchen', 'A school kitchen', 'A hospital kitchen'], root: ['A soup kitchen', 'A crisp maker'], gourd: ['A restaurant', 'A soup kitchen'], vine: ['A juice bar', 'A pickling works'],
   grain: ['A bakery', 'A mill', 'A brewer'], bush: ['A preserves maker', 'A juice bar'], flower: ['A florist', 'A perfumer'], heat: ['A hot sauce maker', 'A spice merchant'], dried: ['A trail-mix maker', 'A spice merchant'] };
 export const TRAIT_WORDS = { regrow: 'that regrow', frostHardy: 'that are frost-hardy', golden: 'that are golden', glowing: 'that glow', bounty: 'with bounty' };
+const TRAIT_AND = { regrow: 'and regrow', frostHardy: 'and are frost-hardy', golden: 'and are golden', glowing: 'and glow', bounty: 'and have bounty' };
 const FAMILY_WORDS = { root: 'roots', gourd: 'gourds', vine: 'vine fruit', grain: 'grain', bush: 'berries', flower: 'flowers' };
 const hasTrait = (sp, k) => k === 'regrow' ? !!sp?.genome.regrow : k === 'bounty' ? !!sp?.genome.traits?.multiHarvest : !!sp?.genome.traits?.[k];
 
 export function contractsOf(state) {
   const C = state.contracts || (state.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 });
   if (state.truck && !C.offers.length && C.offerDay !== dayOf(state)) refillOffers(state);   // the first offers come with the truck
+  if (state.truck && !C.wanted && C.wantedDay !== dayOf(state)) refreshWanted(state);   // and the first wanted notice
   return C;
 }
 export const contractTier = state => Math.min(K().qty.length - 1, Math.floor((state.contracts?.standing || 0) / K().tierEvery));
@@ -38,13 +40,14 @@ export function fits(state, c, it) {
   if (c.species && it.species !== c.species) return false;
   if (c.family && sp.genome.family !== c.family) return false;
   if (c.trait && !hasTrait(sp, c.trait)) return false;
+  if (c.trait2 && !hasTrait(sp, c.trait2)) return false;
   if (c.minHeat && !((sp.genome.heat || 0) >= c.minHeat)) return false;
   return true;
 }
 export function specText(state, c) {
   const what = c.species ? (state.species[c.species]?.name || 'crops') : c.family ? FAMILY_WORDS[c.family] : 'crops';
   const bits = [`${c.qty} ${c.dried ? 'dried ' : ''}${what}`];
-  if (c.trait) bits.push(TRAIT_WORDS[c.trait]);
+  if (c.trait) bits.push(TRAIT_WORDS[c.trait] + (c.trait2 ? ' ' + TRAIT_AND[c.trait2] : ''));
   if (c.minHeat) bits.push(`over ${scoville(c.minHeat).toLocaleString('en-US')} Scoville`);
   if (c.minQ) bits.push(`${c.minQ} ${c.minQ === 1 ? 'star' : 'stars'} or better`);
   return bits.join(', ').replace(', that', ' that').replace(', with', ' with').replace(', over', ' over');
@@ -85,6 +88,36 @@ export function refillOffers(state) {
   C.offers = C.offers.filter(o => o.until >= day);
   const r = makeRng(hashString(`contracts:${state.seed}:${day}:${C.next}`));
   for (let guard = 0; C.offers.length < K().offers && guard < 6; guard++) { const o = makeOffer(state, r); if (!o) break; C.offers.push({ ...o, id: C.next++, until: day + K().offerDays - 1 }); }
+}
+
+// ---------- wanted notices ----------
+// Build 201: one notice at a time asks for something none of your varieties is yet, one cross away: a family with a
+// trait some other variety of yours has (roots that regrow), two traits you have apart in one variety, or more heat than
+// your hottest. It stays pinned for a fortnight and can only be taken once something you grow fits, so you breed first
+// and commit after. It pays `wantedPay` times full price, and the usual bonus.
+function wantedChoices(state) {
+  const P = knownPool(state), out = [], traits = Object.keys(TRAIT_WORDS).filter(k => P.some(sp => hasTrait(sp, k))), fams = [...new Set(P.map(sp => sp.genome.family))];
+  const best = f => Math.max(0, ...P.filter(f).map(sp => sp.value));
+  for (const k of traits) for (const f of fams) if (!P.some(sp => sp.genome.family === f && hasTrait(sp, k))) out.push({ family: f, trait: k, ref: Math.max(best(sp => sp.genome.family === f), best(sp => hasTrait(sp, k))) });
+  for (let i = 0; i < traits.length; i++) for (let j = i + 1; j < traits.length; j++) if (!P.some(sp => hasTrait(sp, traits[i]) && hasTrait(sp, traits[j]))) out.push({ trait: traits[i], trait2: traits[j], ref: Math.max(best(sp => hasTrait(sp, traits[i])), best(sp => hasTrait(sp, traits[j]))) });
+  const hot = Math.max(0, ...P.map(sp => sp.genome.heat || 0)); if (hot >= 0.3 && hot < 0.95) out.push({ minHeat: Math.min(1, Math.ceil((hot + 0.04) * 20) / 20), ref: best(sp => (sp.genome.heat || 0) === hot), heat: true });
+  return out;
+}
+export function refreshWanted(state) {
+  const C = state.contracts, day = dayOf(state); C.wantedDay = day;
+  if (C.wanted && C.wanted.until >= day) return;
+  C.wanted = null;
+  const r = makeRng(hashString(`wanted:${state.seed}:${day}:${C.next}`)), opts = wantedChoices(state); if (!opts.length) return;
+  const w = r.pick(opts), tier = contractTier(state), { ref, heat, ...spec } = w;
+  C.wanted = { ...spec, wanted: true, id: C.next++, buyer: r.pick(heat ? BUYERS.heat : spec.family ? BUYERS[spec.family] : BUYERS.any), qty: Math.max(10, Math.round(K().qty[tier] * K().wantedQty / 5) * 5), days: K().days[tier] + 2, each: Math.round(ref * K().wantedPay * 100) / 100, premium: K().wantedPay, until: day + K().wantedDays - 1 };
+}
+// which of your varieties have each half of what a notice wants: the parents to cross
+export function wantedHalves(state, w) {
+  const P = knownPool(state), names = f => [...new Set(P.filter(f).sort((a, b) => b.value - a.value).map(sp => sp.name))].slice(0, 3);
+  if (w.minHeat) return [['Your hottest', names(sp => (sp.genome.heat || 0) >= 0.3)]];
+  const cap = ([h, ns]) => [h[0].toUpperCase() + h.slice(1), ns];
+  return [[w.family ? FAMILY_WORDS[w.family][0].toUpperCase() + FAMILY_WORDS[w.family].slice(1) : TRAIT_WORDS[w.trait].replace(/^(that|with) /, '').replace(/^are /, ''), names(sp => w.family ? sp.genome.family === w.family : hasTrait(sp, w.trait))],
+    [w.family ? TRAIT_WORDS[w.trait].replace(/^(that|with) /, '').replace(/^are /, '') : TRAIT_WORDS[w.trait2].replace(/^(that|with) /, '').replace(/^are /, ''), names(sp => hasTrait(sp, w.family ? w.trait : w.trait2))]].map(cap);
 }
 
 // ---------- the pallet ----------
@@ -129,9 +162,10 @@ const hasPallet = state => palletTiles(state).length || state.carriedThing?.kind
 
 // ---------- taking one, giving one up, the night ----------
 export function acceptContract(state, id) {
-  const C = contractsOf(state), i = C.offers.findIndex(o => o.id === id); if (i < 0) return { ok: false, msg: 'That offer has gone' };
+  const C = contractsOf(state), i = C.offers.findIndex(o => o.id === id), isW = C.wanted?.id === id; if (i < 0 && !isW) return { ok: false, msg: 'That offer has gone' };
+  if (isW && !fitting(state, C.wanted).length) return { ok: false, msg: 'Nothing you grow fits it yet: breed one first' };
   if (C.active.length >= contractSlots(state)) return { ok: false, msg: `You can run ${contractSlots(state) === 1 ? 'one contract' : contractSlots(state) + ' contracts'} at a time: standing brings more` };
-  const o = C.offers.splice(i, 1)[0], day = dayOf(state);
+  const o = isW ? C.wanted : C.offers.splice(i, 1)[0], day = dayOf(state); if (isW) C.wanted = null;
   C.active.push({ ...o, due: day + o.days - 1, delivered: 0, paid: 0, took: day });
   let msg = `${o.buyer}: ${specText(state, o)} by day ${day + o.days - 1}.`;
   if (!hasPallet(state)) { const at = freeBaySpot(state); if (at) { tileAt(state.world, at.x, at.y).obj = { kind: 'pallet', items: [] }; state.beltRev = (state.beltRev || 0) + 1; msg += ' The haulier left a contract pallet in the bay.'; } else { addItem(state.chest, { kind: 'pallet', qty: 1 }); msg += ' The bay is full: the contract pallet is in the chest.'; } }
@@ -154,7 +188,7 @@ export function contractNight(state) {
     for (const it of t.obj.items || []) for (const c of C.active) {
       if (!it.qty) break; if (!fits(state, c, it)) continue;
       const k = Math.min(it.qty, c.qty - c.delivered); if (k <= 0) continue;
-      const pay = Math.round(salePrice(state, it) * k * 100) / 100; c.delivered += k; c.paid = Math.round((c.paid + pay) * 100) / 100; it.qty -= k; out.paid += pay; out.n += k;
+      const pay = Math.round(salePrice(state, it) * (c.premium || 1) * k * 100) / 100; c.delivered += k; c.paid = Math.round((c.paid + pay) * 100) / 100; it.qty -= k; out.paid += pay; out.n += k;
     }
     t.obj.items = (t.obj.items || []).filter(it => it.qty > 0);
     for (const it of t.obj.items.splice(0)) { const left = addItem(state.chest, { kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }); if (left) t.obj.items.push({ ...it, qty: left }); }
@@ -167,6 +201,7 @@ export function contractNight(state) {
   }
   out.paid = Math.round(out.paid * 100) / 100;
   state.money = Math.max(0, Math.round((state.money + out.paid) * 100) / 100);
+  if (state.truck) { const had = C.wanted?.id; refreshWanted(state); if (C.wanted && C.wanted.id !== had) out.lines.push(`A wanted notice is up on the board: ${specText(state, C.wanted)}.`); }
   if (state.truck) { refillOffers(state); if (C.offers.length) out.lines.push(`${C.offers.length} ${C.offers.length === 1 ? 'contract offer is' : 'contract offers are'} on the board in the bay.`); }
   return out;
 }
