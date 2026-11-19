@@ -270,6 +270,10 @@ export class Game {
       return;
     }
     const it = this.hotbarItem();
+    if (this.hit?.hoe) {   // Build 207: with the hoe, a machine is picked up into a pocket, not opened
+      const h = this.hit; if (!S.inReach(s, h.x, h.y)) return this.ui.toast('Too far');
+      const r = S.useItem(s, this.selected, h.x, h.y); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, h.x + 0.5, h.y, '#ffffff'); if (r.ok) { this.sound.play('pickup'); this.save(); } return;
+    }
     if (this.hit && this.interact(this.hit)) return;
     if (s.market?.at) return;
     const b = buildingAt(s.world, tx, ty);
@@ -351,6 +355,12 @@ export class Game {
     return null;
   }
   // Click on an interactable. Returns true when handled.
+  // Build 207: the hoe in hand over a placed machine (a dryer, pusher, pallet, hopper, picker, planter, extra rack or bin):
+  // the click goes to the hoe, which takes it back into a pocket if it is empty. Chests and crates lift by holding.
+  hoeTakes(o) {
+    const it = this.hotbarItem(); if (!(it?.kind === 'tool' && it.tool === 'hoe') || o.x == null || this.state.market?.at) return false;
+    const t = tileAt(this.state.world, o.x, o.y); return !!(t && ((t.obj && !['chest', 'dcrate'].includes(t.obj.kind)) || t.stack?.length));
+  }
   interact(o) {
     const s = this.state, it = this.hotbarItem(), { tx, ty } = this.mouse;
     if (o.near && !this.near(o.near, o.kind === 'roadsign' ? (s.truck ? 4.6 : 3.2) : 1.8)) { this.ui.toast('Walk closer'); return true; }   // the market sign is tall: in reach from the bay too
@@ -620,6 +630,7 @@ export class Game {
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
     this.mouse.tx = Math.floor((this.mouse.x + this.cam.x) / T); this.mouse.ty = Math.floor((this.mouse.y + this.cam.y) / T);
     this.hit = this.action || this.sleeping || this.ui.openPanel || s.carrying || this.hotbarHover >= 0 ? null : this.hitTest();
+    if (this.hit && this.hoeTakes(this.hit)) this.hit = { ...this.hit, label: 'Pick it up with the hoe (empty it first)', hoe: true };   // Build 207
     const hbSlot = this.mouse.inside ? hotbarRects(this.vw, this.vh).slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h) : -1;
     this.hotbarHover = hbSlot;
     if (this.mouse.inside && !this.ui.openPanel && hbSlot >= 0 && s.inventory.slots[hbSlot] && !this.drag?.moved) this.ui.hoverItem(s.inventory.slots[hbSlot], this.mouse.x, this.mouse.y);

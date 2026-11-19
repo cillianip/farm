@@ -2491,5 +2491,16 @@ await test('Build 206: the Clock is an auction day: twelve crops on the board, t
   const a = S.createState(5), b = S.createState(5); for (const x of [a, b]) { x.minutes = 600; S.travel(x, 'market'); CZ.goDown(x); }
   assert.deepEqual(CZ.clockPost(a).crates, CZ.clockPost(b).crates, 'an auction comes from the seed: reloading never changes it');
 });
+await test('Build 207: a dryer switched off or without power pauses its batch; the hoe takes an empty dryer back into a pocket', () => {
+  const run = flick => { const s = S.makeModelFarm(); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 8 * 60; const o = W.tileAt(s.world, 34, 25).obj, sp = Object.values(s.species)[0];
+    o.held = [{ species: sp.id, q: 0, qty: 8 }]; o.out = []; o.doing = null; S.tick(s, 1);
+    for (let i = 0; i < 120; i++) { if (flick === 'spam' || (flick === 'off' && i === 0)) S.toggleMachine(s, 34, 25); s.minutes += 1; S.tick(s, 1); }
+    return S.dryerProgress(s, o); };
+  const on = run('on'), spam = run('spam'), off = run('off');
+  assert.ok(on > 0.3, 'it dries while on'); assert.ok(off < 0.02, `switched off, it waits: ${off}`); assert.ok(spam < on * 0.7, `flicking it on and off never speeds it up: ${spam} vs ${on}`);
+  const s = S.makeModelFarm(); const o = W.tileAt(s.world, 34, 25).obj; o.held = []; o.out = []; o.doing = null;
+  s.inventory.slots = s.inventory.slots.map(() => null); s.inventory.slots[0] = { kind: 'tool', tool: 'hoe', qty: 1 }; s.player.x = 34.5; s.player.y = 26.5; s.energy = s.energyMax;
+  const r = S.useItem(s, 0, 34, 25); assert.ok(r.ok, r.msg); assert.equal(W.tileAt(s.world, 34, 25).obj, null); assert.ok(s.inventory.slots.some(x => x?.kind === 'dryer'), 'the dryer is in a pocket');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

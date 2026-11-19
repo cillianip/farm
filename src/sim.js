@@ -1692,7 +1692,8 @@ export function dryerPass(state) {
   for (const { x, y, t } of machineTiles(state, 'dryer')) {
     const o = t.obj, D = dryerTier(o); o.held = o.held || []; o.out = o.out || [];
     for (let i = o.held.length - 1; i >= 0; i--) if (o.held[i].product) { const it = o.held[i]; const room = D.output - heldCount(o.out); if (room <= 0) break; const take = Math.min(room, it.qty); addHeld(o.out, { ...it, qty: take }); it.qty -= take; if (!it.qty) o.held.splice(i, 1); }
-    if (!net.on.has(idx(x, y))) continue;   // unpowered: what is in it waits
+    const was = o.at ?? state.minutes; o.at = state.minutes;
+    if (!net.on.has(idx(x, y))) { if (o.doing) { const d = state.minutes - was; o.doing.from += d; o.doing.done += d; } continue; }   // unpowered or switched off: what is in it waits, and so does the batch's clock (Build 207: it used to keep counting)
     for (let guard = 0; guard < 64; guard++) {
       if (o.doing) {
         if (state.minutes < o.doing.done) break;
