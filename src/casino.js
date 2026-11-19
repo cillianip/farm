@@ -394,8 +394,8 @@ export function eggBotStep(state) {
 // game is the Clock, the flower market's falling-price auction: a lot of three crates, four crops in each, two of each
 // crate face up (chosen at random, so they are a fair sample) and the rest face down. The price starts high and falls;
 // the first to stop it buys the lot at that price. Three regulars bid against you. The house then buys every crop at
-// full price, so the lot's worth less what you paid is what you make. The regulars guess the lot by doubling what
-// they can see; that is their mistake to read.
+// full price, so the lot's worth less what you paid is what you make. Build 204: the regulars judge each lot fairly
+// from what is face up, each a little off in their own way, drawn fresh every lot: no rule to learn.
 export const VAULT = {
   w: 14, h: 10,
   door: { x: 3.5, y: 1.5 }, foot: { x: 3.5, y: 3.2 },   // the iron door back to the cellar, in the back wall
@@ -425,13 +425,15 @@ export function leaveVault(state) {
   return { ok: true, msg: '' };
 }
 
-// The regulars: how they guess a lot (twice what is face up) and how far under that guess they stop the clock.
-// `keen`: the share of their guess they will pay; `wobble`: how far their sums wander.
-export const CLOCK_BOTS = [
-  { name: 'Ottilie', v: 3, keen: 0.95, wobble: 0.06, says: 'careful' },
-  { name: 'Barnaby', v: 5, keen: 1.0, wobble: 0.08, says: 'keen' },
-  { name: 'Ruth', v: 1, keen: 0.96, wobble: 0.18, says: 'a gambler' },
-];
+// The regulars at the desks
+export const CLOCK_BOTS = [{ name: 'Ottilie', v: 3 }, { name: 'Barnaby', v: 5 }, { name: 'Ruth', v: 1 }];
+// A fair guess at a lot from what is face up: what shows, and for each crop face down, the face-up crops' average
+// (the golden and spoiled set aside), allowing for the odds of a golden or spoiled one among them
+export function lotGuess(state, lot) {
+  const K = CONFIG.casino.vault.clock, up = lot.crates.flat().filter(sl => sl.shown), plain = up.filter(sl => !sl.gold && !sl.off), down = lot.crates.flat().length - up.length;
+  const shown = lotShown(state, lot), each = plain.length ? plain.reduce((a, sl) => a + slotWorth(state, sl), 0) / plain.length : shown / Math.max(1, up.length);
+  return r2(shown + down * each * (1 - K.off - K.gold + K.gold * K.goldX));
+}
 export const CLOCK_FARMS = ['Hill Farm', 'Fen End', 'Low Barn', 'Brook Farm', 'Orchard Row', 'Millstone', 'Crow Hollow', 'Long Acre'];
 const FAMILY_WORD = { root: 'roots', bush: 'bush crops', vine: 'vines', grain: 'grain', flower: 'flowers', gourd: 'gourds' };
 export const clockFamilyWord = f => FAMILY_WORD[f] || f;
@@ -469,9 +471,9 @@ export function clockPost(state) {
     }));
   }
   const lot = { n: (c.clockLots = (c.clockLots || 0) + 1), farm: r.pick(CLOCK_FARMS), families: want, crates, phase: 'up' };
-  const shown = lotShown(state, lot), guess = Math.max(50, shown * (K.crates * K.per) / (K.crates * K.shown));
+  const guess = Math.max(50, lotGuess(state, lot));
   lot.start = roundPrice(guess * K.start); lot.floor = roundPrice(guess * K.floor);
-  lot.bots = CLOCK_BOTS.map(B => ({ stop: r2(guess * B.keen * Math.exp(B.wobble * r.gauss())) }));
+  lot.bots = CLOCK_BOTS.map(() => ({ stop: r2(guess * Math.exp(K.mood + K.wobble * r.gauss())) }));   // where each would stop it, this lot only
   c.clock = lot; return lot;
 }
 // You stop the clock at this price: the lot is yours if no regular stopped it first
@@ -481,7 +483,8 @@ export function clockBuy(state, price) {
   price = roundPrice(price);
   if (price > lot.start || price < lot.floor) return fail('The clock is not there');
   if (tk && price < tk.price) return fail(`${CLOCK_BOTS[tk.i].name} stopped it first`);
-  const fee = r2(price * K.fee), bad = checkStakes(state, price + fee, { min: K.min, max: Infinity });   // no top limit: a lot is what the clock says if (bad) return bad;
+  if (price > K.max) return fail(`The Vault takes at most $${K.max.toLocaleString('en-US')} a lot`);
+  const fee = r2(price * K.fee), bad = checkStakes(state, price + fee, { min: K.min, max: K.max * (1 + K.fee) + 1 }); if (bad) return bad;
   stake(state, r2(price + fee));
   const worth = lotWorth(state, lot); payout(state, worth);
   Object.assign(lot, { phase: 'done', winner: 'you', price, fee, worth }); c_last(state, lot);

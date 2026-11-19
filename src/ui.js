@@ -1348,7 +1348,8 @@ export class UI {
         if (!this.clockRun) return;
         const f = Math.min(1, (now - t0) / (K.seconds * 1000)); this.clockRun.f = f;
         const lit = Math.min(CLOCK_BULBS - 1, Math.floor(f * CLOCK_BULBS)); if (lit !== this.clockView?.lit) { if (this.clockView) this.clockView.lit = lit; g.sound.play('tick'); const d = document.querySelector('.clk-dial canvas'); if (d) d.replaceWith(dial(lit, 'run')); }
-        const pe = document.querySelector('.clk-price b'); if (pe) pe.textContent = formatMoney(CZ.clockPrice(lot, f));
+        const pe = document.querySelector('.clk-price b'), pr = CZ.clockPrice(lot, f); if (pe) pe.textContent = formatMoney(pr);
+        const sb = document.querySelector('.clk-stop'); if (sb) { const over = pr > K.max; if (sb.disabled !== over) { sb.disabled = over; sb.textContent = over ? `STOP · under ${formatMoney(K.max)}` : 'STOP'; } }   // Build 204: not above the Vault's limit
         if (f >= stopAt) { const r = CZ.clockPass(s); finish(lot, r.winner); return; }
         this.clockRaf = requestAnimationFrame(step);
       };
@@ -1363,12 +1364,13 @@ export class UI {
     this.show('The Clock', body => {
       const lot = lotNow(), done = lot.phase === 'done', running = !!this.clockRun, flip = done && this.clockFlip === lot.n;
       if (flip) setTimeout(() => { if (this.clockFlip === lot.n) this.clockFlip = null; }, 2500);
-      this.casinoHead(body, [`House cut ${Math.round(K.fee * 100)}% on top`, `Lots worth $${K.value[0] / 1000}K–$${K.value[1] / 1000}K`, '12 crops, 6 face up', `Golden 1 in ${Math.round(1 / K.gold)} · ×${K.goldX}`],
+      this.casinoHead(body, [`House cut ${Math.round(K.fee * 100)}% on top`, `At most $${K.max.toLocaleString('en-US')} a lot`, '12 crops, 6 face up', `Golden 1 in ${Math.round(1 / K.gold)} · ×${K.goldX}`],
         ['A lot is three crates of four crops. Two in each crate lie face up, picked at random, so what you see is a fair sample of what you don\'t.',
          'START sets the clock falling. The first to press STOP (or Space) buys the lot at the price it shows, plus the house\'s cut.',
          'Then every crate is turned out and the house buys the whole lot from the buyer at full price. What it is worth, less what you paid, is yours.',
          `About one crop in ${Math.round(1 / K.gold)} is golden and worth ${K.goldX} times as much. About one in ${Math.round(1 / K.off)} has gone off and is worth nothing.`,
-         'The regulars guess a lot as twice what is face up. Ottilie is careful, Barnaby keen, Ruth a gambler. A golden one face up makes them guess high; a spoiled one face up, low.',
+         'The regulars judge every lot for themselves, and how keen they are changes from lot to lot. Sometimes a lot slips past all three.',
+         `The Vault takes at most $${K.max.toLocaleString('en-US')} for a lot: you can't stop the clock above that.`,
          'Walk away while the clock runs and the lot goes on without you.']);
       const felt = el('div', 'cz-felt clk-felt');
       felt.appendChild(el('div', 'clk-head', `Lot ${lot.n} · from <b>${esc(lot.farm)}</b> · ${lot.families.map(CZ.clockFamilyWord).join(' and ')}`));
@@ -1394,9 +1396,9 @@ export class UI {
       d.appendChild(el('div', 'clk-price', `<small>${done ? (lot.winner === 'you' ? 'YOU STOPPED IT' : lot.winner != null ? `${esc(B[lot.winner].name.toUpperCase())} STOPPED IT` : 'NO SALE') : running ? 'FALLING' : 'STARTS AT'}</small><b>${formatMoney(done ? (lot.price ?? lot.floor) : running ? CZ.clockPrice(lot, f) : lot.start)}</b>`));
       side.appendChild(d);
       const bots = el('div', 'clk-bots');
-      B.forEach((b, i) => bots.appendChild(el('div', `clk-bot${done && lot.winner === i ? ' took' : ''}`, `<b>${esc(b.name)}</b><span>${done && lot.winner === i ? `took it at ${formatMoney(lot.price)}` : running ? 'watching' : esc(b.says)}</span>`)));
+      B.forEach((b, i) => bots.appendChild(el('div', `clk-bot${done && lot.winner === i ? ' took' : ''}`, `<b>${esc(b.name)}</b><span>${done && lot.winner === i ? `took it at ${formatMoney(lot.price)}` : running ? 'watching' : 'at the desk'}</span>`)));
       side.appendChild(bots); wrap.appendChild(side); felt.appendChild(wrap);
-      felt.appendChild(el('div', 'clk-sums', `<span>Face up <b>${formatMoney(shown)}</b></span><span>The regulars go by twice that: <b>${formatMoney(shown * 2)}</b></span>${done ? `<span>The whole lot <b>${formatMoney(lot.worth)}</b></span>` : ''}`));
+      felt.appendChild(el('div', 'clk-sums', `<span>Face up <b>${formatMoney(shown)}</b></span>${done ? `<span>The whole lot <b>${formatMoney(lot.worth)}</b></span>` : ''}`));
       if (done) {
         if (lot.winner === 'you') { const paid = lot.price + lot.fee, net = lot.worth - paid, big = lot.worth >= paid * 2;
           felt.appendChild(el('div', `cz-banner clk-late ${net > 0 ? 'win' : net < 0 ? 'part' : 'even'}${big ? ' big' : ''}`, `<b>${net > 0 ? (big ? 'BIG WIN' : 'WIN') + ' +' : net < 0 ? 'DOWN -' : 'EVEN '}${formatMoney(Math.abs(net))}</b><span>you paid ${formatMoney(lot.price)} + ${formatMoney(lot.fee)} cut · the house paid ${formatMoney(lot.worth)} for the lot</span>`)); }
@@ -1406,7 +1408,7 @@ export class UI {
       const log = (CZ.ensureCellar(s).clockLog || []).filter(e => e.n !== lot.n || done).slice(0, 5);
       if (log.length) { const L = el('div', 'clk-log'); L.appendChild(el('div', 'pc-sec', 'Last lots')); for (const e of log) L.appendChild(el('div', 'pc-row', `<span>Lot ${e.n} · ${e.winner === 'you' ? '<b>you</b>' : e.winner != null ? esc(B[e.winner].name) : 'no sale'}</span><span>${e.price != null ? `${formatMoney(e.price)} for ${formatMoney(e.worth)}` : formatMoney(e.worth)}</span>`)); body.appendChild(L); }
       const bar = el('div', 'cz-bar');
-      if (running) { const st = el('button', 'cz-go clk-stop', 'STOP'); st.onclick = stop; bar.appendChild(st); bar.appendChild(el('div', 'cz-total', '<span>or press Space</span>')); }
+      if (running) { const over = CZ.clockPrice(lot, this.clockRun.f) > K.max, st = el('button', 'cz-go clk-stop', over ? `STOP · under ${formatMoney(K.max)}` : 'STOP'); st.disabled = over; st.onclick = stop; bar.appendChild(st); bar.appendChild(el('div', 'cz-total', '<span>or press Space</span>')); }
       else if (done) { const nx = el('button', 'cz-go', 'NEXT LOT'); nx.onclick = () => { CZ.clockNext(s); this.clockView = null; this.clockFlip = null; g.save(); this.refresh(); }; bar.appendChild(nx); }
       else { const go = el('button', 'cz-go', 'START THE CLOCK'); go.onclick = run; bar.appendChild(go); bar.appendChild(el('div', 'cz-total', `<span>falls to ${formatMoney(lot.floor)} in ${K.seconds} seconds</span>`)); }
       body.appendChild(bar);

@@ -2469,11 +2469,13 @@ await test('Build 203: the Vault opens at $100K of lifetime sales; the Clock dea
   assert.ok(lot.start > lot.floor && lot.floor > 0); assert.equal(CZ.clockPost(s), lot, 'the same lot until it is done');
   const shownAt = new Set(); for (let i = 0; i < 30; i++) { CZ.ensureCellar(s).clock = null; for (const c of CZ.clockPost(s).crates) c.forEach((x, k) => { if (x.shown) shownAt.add(k); }); }
   assert.equal(shownAt.size, 4, 'any of the four can lie face up, not just the top');
-  CZ.ensureCellar(s).clock = null; const L = CZ.clockPost(s), tk = CZ.clockTaker(L); s.money = 1e6;
+  let L, tk; do { CZ.ensureCellar(s).clock = null; L = CZ.clockPost(s); tk = CZ.clockTaker(L); } while (tk && tk.price > K.max - 100); s.money = 1e6;
+  { let big; for (let i = 0; i < 400 && !big; i++) { CZ.ensureCellar(s).clock = null; const x = CZ.clockPost(s); if (x.start > K.max + 500) big = x; } if (big) assert.ok(!CZ.clockBuy(s, K.max + 250).ok, 'never above the Vault\'s limit'); CZ.ensureCellar(s).clock = L; }
+  { const g = CZ.lotGuess(s, L); for (const b of L.bots) assert.ok(b.stop > g * 0.4 && b.stop < g * 2.2, 'each regular judges near a fair guess, not twice the face-up'); }
   if (tk) assert.ok(!CZ.clockBuy(s, tk.price - 50).ok, 'a regular stopped it first');
   const price = tk ? tk.price : L.floor, m0 = s.money, r = CZ.clockBuy(s, price); assert.ok(r.ok, r.msg);
   assert.ok(Math.abs(s.money - (m0 - price - r.fee + CZ.lotWorth(s, L))) < 0.02, 'paid the price and the cut, got the lot\'s worth'); assert.equal(r.fee, Math.round(price * K.fee * 100) / 100);
-  assert.ok(!CZ.clockBuy(s, price).ok, 'sold'); assert.ok(CZ.clockNext(s).ok); const L2 = CZ.clockGame(s); assert.equal(L2.n, L.n + 1);
+  assert.ok(!CZ.clockBuy(s, price).ok, 'sold'); assert.ok(CZ.clockNext(s).ok); const L2 = CZ.clockGame(s); assert.ok(L2.n > L.n && L2 !== L, 'a fresh lot');
   const pr = CZ.clockPass(s); assert.ok(pr.ok); assert.equal(L2.phase, 'done'); assert.equal(pr.worth, CZ.lotWorth(s, L2));
   assert.ok(CZ.ensureCellar(s).clockLog.length >= 2);
   const back = deserialize(serialize(s)); assert.ok(CZ.inVault(back), 'a save in the Vault loads in the Vault');
