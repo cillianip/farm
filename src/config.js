@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 205,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 206,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -140,7 +140,7 @@ export const CONFIG = {
   // order) pay up to 400×.
   // Build 149: Rotten Egg: four at the table; the pot (four stakes, less the fee) is shared by crates sold among all but the rotten egg's
   // Rotten Egg's fee: the house's share of the pot (Build 161: 5%, so the table isn't a losing game for good players)
-  casino: { vault: { unlock: 100000, clock: { crates: 3, per: 4, shown: 2, sizes: [100, 250, 500, 1000, 2500], spread: 0.2, trust: 10, start: 1.6, floor: 0.35, gold: 0.03, goldX: 5, off: 0.08, fee: 0.05, min: 100, max: 5000, seconds: 14, mood: -0.05, wobble: 0.15 } },   // a lot's worth (log-even), the clock from start to floor × a fair guess, golden / spoiled odds, the house's cut on top, the most a go; each regular's guess wanders `wobble` (log) round a fair one, a new draw every lot   // Build 203: the Vault and its Clock
+  casino: { vault: { unlock: 100000, clock: { crates: 3, per: 4, shown: 2, sizes: [100, 250, 500, 1000, 2500], unitDiv: 12.5, purse: 2.5, start: 1.6, floor: 0.35, fee: 0.05, seconds: 12, mood: 0, wobble: 0.15 } },   // Build 206: an auction day of three crates; a unit of produce value is the crate size ÷ unitDiv; purses are the crate size × purse; the clock runs from start to floor × a crate's fair price; each regular's stop wanders `wobble` (log) round a fair price, fresh each crate
     egg: { min: 1, max: 250, fee: 0.05, honestPrior: 0.85 }, wheel: { min: 1, max: 250, edge: 0.06, jackpot: [8, 12, 20, 40, 100, 220], jackpotP: [0.44, 0.25, 0.15, 0.09, 0.05, 0.02] }, basket: { min: 1, max: 250, edge: 0.05 },
     race: { min: 1, max: 250, margin: 0.08,   // Build 163: was 12%
       maxOdds: 80, maxForecast: 400, air: 0.3, squash: 0.25, form: 0.18,

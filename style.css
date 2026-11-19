@@ -485,3 +485,23 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .cz-go.clk-stop { font-size: 18px; padding: 14px 40px; animation: czpulse 0.6s ease-in-out infinite alternate; }
 .clk-log { margin-top: 8px; }
 .clk-size { display: flex; align-items: center; gap: 8px; margin-left: auto; } .clk-size-lab { font-size: 7px; color: #8a6a44; white-space: nowrap; }   /* Build 205 */
+
+/* ---------- Build 206: the Clock as an auction day */
+#panel-box[data-key="clock"] { width: 780px; }
+.clk-board { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.clk-bd { display: flex; align-items: center; gap: 5px; background: #f5e6c3; border: 2px solid #3b2314; padding: 3px 7px 3px 3px; }
+.clk-bd canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.clk-bd-t { display: flex; flex-direction: column; font-size: 6px; line-height: 1.5; color: #6f5a3e; } .clk-bd-t b { font-size: 7px; color: #3b2314; font-weight: normal; }
+.clk-bd.golden { background: #ffe9a0; box-shadow: 0 0 8px #ffcf5a; } .clk-bd.spoiled { background: #d8c8a4; }
+.clk-crates { flex-direction: row; gap: 8px; }
+.clk-crate { flex: 1; padding: 4px 5px 6px; } .clk-crate.now { box-shadow: inset 0 0 0 2px #b07a3e, 0 0 0 3px #ffe27a, 0 0 14px #ffcf5a; } .clk-crate.sold { opacity: 0.92; }
+.clk-crate-tag { font-size: 6px; min-height: 9px; } .clk-crate-tag b { color: #ffe27a; font-weight: normal; }
+.clk-crate .clk-grid { grid-template-columns: repeat(2, 1fr); }
+.clk-crate .clk-slot { min-height: 72px; }
+.clk-ic { width: 34px; height: 34px; image-rendering: pixelated; }
+.clk-slot.golden { background: #ffe9a0; box-shadow: 0 0 0 2px #ffe27a, 0 0 12px #ffcf5a; }  .clk-slot.golden .clk-worth { color: #a0700a; }
+.clk-slot.prize { background: #e6eef8; }
+.clk-slot.spoiled { background: #c9b48a; } .clk-slot.spoiled .clk-worth { color: #a0462f; }
+.clk-crate-res { margin-top: 4px; font-size: 7px; color: #f5e6c3; text-align: center; } .clk-crate-res.up { color: #b8f0a0; } .clk-crate-res.down { color: #ffb0a0; }
+.clk-bot.you { background: rgba(255,226,122,0.18); } .clk-bot b i { font-style: normal; color: #ffe27a; font-size: 6px; }
+.cz-go.clk-stop:disabled { animation: none; font-size: 12px; padding: 12px 22px; }

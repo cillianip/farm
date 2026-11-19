@@ -6,7 +6,6 @@ import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { ensureMarket, setOpen } from './market.js';
 import { addItem, hasRoom } from './items.js';
-import { salePrice } from './economy.js';
 
 const fail = msg => ({ ok: false, msg });
 const r2 = v => Math.round(v * 100) / 100;
@@ -42,7 +41,8 @@ export function ensureCellar(state) {
   const m = ensureMarket(state);
   if (!m.cellar) m.cellar = { games: 0, today: { day: 0, staked: 0, won: 0 }, lifetime: { staked: 0, won: 0 } };
   if (m.cellar.today.day !== dayOf(state)) m.cellar.today = { day: dayOf(state), staked: 0, won: 0 };
-  if (m.cellar.liar) delete m.cellar.liar;   // Build 155: Liar's Seeds is gone (a game left open in a save is dropped)
+  if (m.cellar.liar) delete m.cellar.liar;
+  if (m.cellar.clock && !m.cellar.clock.manifest) m.cellar.clock = null;   // Build 206: a lot from the first Clock (Builds 203–205) is dropped; nothing was owed on it   // Build 155: Liar's Seeds is gone (a game left open in a save is dropped)
   return m.cellar;
 }
 export const inCellar = state => !!state.market?.at && (state.market.room === 'cellar' || state.market.room === 'vault');   // Build 203: below the market, either room
@@ -425,86 +425,99 @@ export function leaveVault(state) {
   return { ok: true, msg: '' };
 }
 
-// The regulars at the desks
+// ---------- the Clock (Build 206): an auction day ----------
+// Twelve crops of the casino's own produce, the list of all twelve posted on the board, dealt into three crates of
+// four with two of each crate face up (any two). The crates are sold one after another on the falling clock, and
+// nothing is turned out until all three are sold. You and three regulars bid, each with the same purse, shown to all;
+// nobody can stop the clock above what they have left. Then the house buys every crop at its value on the board.
 export const CLOCK_BOTS = [{ name: 'Ottilie', v: 3 }, { name: 'Barnaby', v: 5 }, { name: 'Ruth', v: 1 }];
-// A fair guess at a lot from what is face up: what shows, and for each crop face down, the face-up crops' average
-// (the golden and spoiled set aside), allowing for the odds of a golden or spoiled one among them
-export function lotGuess(state, lot) {
-  const K = CONFIG.casino.vault.clock, up = lot.crates.flat().filter(sl => sl.shown), plain = up.filter(sl => !sl.gold && !sl.off), down = lot.crates.flat().length - up.length;
-  const shown = lotShown(state, lot), prior = (lot.size || 0) / (K.crates * K.per) / (1 - K.off - K.gold + K.gold * K.goldX);   // what a plain crop in a lot this size is worth, on average
-  const seen = plain.reduce((a, sl) => a + slotWorth(state, sl), 0), each = prior ? (seen + K.trust * prior) / (plain.length + K.trust) : plain.length ? seen / plain.length : shown / Math.max(1, up.length);   // Build 205: what the face-up crops say, tempered by the lot's size
-  return r2(shown + down * each * (1 - K.off - K.gold + K.gold * K.goldX));
-}
-export const CLOCK_FARMS = ['Hill Farm', 'Fen End', 'Low Barn', 'Brook Farm', 'Orchard Row', 'Millstone', 'Crow Hollow', 'Long Acre'];
-const FAMILY_WORD = { root: 'roots', bush: 'bush crops', vine: 'vines', grain: 'grain', flower: 'flowers', gourd: 'gourds' };
-export const clockFamilyWord = f => FAMILY_WORD[f] || f;
+export const CLOCK_PRODUCE = {   // units: its value in units (a unit is the crate size ÷ K.unitDiv); w: how often one is dealt
+  golden: { name: 'Golden Pumpkin', units: 16, w: 0.06 },
+  prize: { name: 'Prize Pumpkin', units: 8, w: 0.1 },
+  pumpkin: { name: 'Pumpkin', units: 4, w: 0.18 },
+  tomato: { name: 'Tomato', units: 2, w: 0.3 },
+  carrot: { name: 'Carrot', units: 1, w: 0.22 },
+  spoiled: { name: 'Spoiled', units: 0, w: 0.14 },
+};
+export const CLOCK_KINDS = Object.keys(CLOCK_PRODUCE);
 export const clockGame = state => ensureCellar(state).clock || null;
-// what a crop in a lot is worth to the house: full price, gold many times over, a spoiled one nothing
-export const slotWorth = (state, sl) => sl.off ? 0 : r2(salePrice(state, { species: sl.species, q: sl.q || 0 }) * sl.qty * (sl.gold ? CONFIG.casino.vault.clock.goldX : 1));
-export const lotShown = (state, lot) => r2(lot.crates.flat().filter(sl => sl.shown).reduce((a, sl) => a + slotWorth(state, sl), 0));
-export const lotWorth = (state, lot) => r2(lot.crates.flat().reduce((a, sl) => a + slotWorth(state, sl), 0));
-const roundPrice = v => v >= 1000 ? Math.round(v / 25) * 25 : Math.round(v / 5) * 5;
+export const cropValue = (lot, kind) => r2(CLOCK_PRODUCE[kind].units * lot.unit);
+export const crateShown = (lot, k) => r2(lot.crates[k].filter(x => x.shown).reduce((a, x) => a + cropValue(lot, x.kind), 0));
+export const crateWorth = (lot, k) => r2(lot.crates[k].reduce((a, x) => a + cropValue(lot, x.kind), 0));
+// What is still face down: the board's twelve less the six face up, by kind
+export function clockHidden(lot) { const left = { ...lot.manifest }; for (const x of lot.crates.flat()) if (x.shown) left[x.kind]--; return left; }
+export const hiddenWorth = lot => r2(Object.entries(clockHidden(lot)).reduce((a, [k, n]) => a + n * cropValue(lot, k), 0));
+// A fair price for a crate: what shows, and for each crop face down the average of all that is still face down
+export function crateFair(lot, k) {
+  const down = lot.crates.flat().filter(x => !x.shown).length, mine = lot.crates[k].filter(x => !x.shown).length;
+  return r2(crateShown(lot, k) + mine * hiddenWorth(lot) / Math.max(1, down));
+}
+const STEP = v => v >= 1000 ? 25 : 5;
+const roundPrice = v => Math.round(v / STEP(v)) * STEP(v), roundDown = v => Math.floor(v / STEP(v)) * STEP(v);
 // The price at a point on the clock, f from 0 (it starts) to 1 (the floor)
 export const clockPrice = (lot, f) => roundPrice(lot.start - (lot.start - lot.floor) * Math.max(0, Math.min(1, f)));
-// The regular who stops it first, if anyone does before the floor
+// The regular who stops this crate's clock first, if anyone does before the floor. Two at the same price: whoever
+// was quicker, a toss drawn with the crate
 export function clockTaker(lot) {
-  let best = -1; lot.bots.forEach((b, i) => { if (b.stop >= lot.floor && (best < 0 || b.stop > lot.bots[best].stop)) best = i; });
-  return best < 0 ? null : { i: best, price: roundPrice(lot.bots[best].stop) };
+  let top = -1, best = [];
+  lot.stops.forEach((st, i) => { const p = roundDown(st); if (p < lot.floor || p > lot.start) return; if (p > top) { top = p; best = [i]; } else if (p === top) best.push(i); });
+  return best.length ? { i: best[Math.floor(lot.tie * best.length)], price: top, tied: best.length > 1 ? best : null } : null;
 }
-// The lot on the table: a new one when the last is done
-// Build 205: the lot size you pick (one of K.sizes) is about what the next lot is worth
+// Build 205: the crate size you pick (one of K.sizes) is about what each crate is worth
 export const clockSize = state => { const c = ensureCellar(state), K = CONFIG.casino.vault.clock; return K.sizes.includes(c.clockSize) ? c.clockSize : K.sizes[2]; };
 export function setClockSize(state, v) { const K = CONFIG.casino.vault.clock; if (!K.sizes.includes(v)) return fail(''); ensureCellar(state).clockSize = v; return { ok: true, msg: '' }; }
+// The next crate comes up: where the clock starts and stops, and where each regular would stop it, for this crate only
+function openCrate(state, lot) {
+  const K = CONFIG.casino.vault.clock, r = rngFor(state, 'clock'), fair = Math.max(lot.unit, crateFair(lot, lot.cur));
+  lot.start = roundPrice(fair * K.start); lot.floor = Math.max(STEP(1), roundPrice(fair * K.floor));
+  lot.stops = CLOCK_BOTS.map((_, i) => r2(Math.min(lot.purse[i + 1], fair * Math.exp(K.mood + K.wobble * r.gauss()))));
+  lot.tie = r();
+}
+// An auction day on the table: a new one when the last is done
 export function clockPost(state) {
   const c = ensureCellar(state); if (c.clock && c.clock.phase === 'up') return c.clock;
   const K = CONFIG.casino.vault.clock, r = rngFor(state, 'clock'), size = clockSize(state);
-  const fams = [...new Set(Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0).map(sp => sp.genome.family))];
-  const want = fams.length <= 2 ? fams : (() => { const a = r.pick(fams); let b = r.pick(fams); while (b === a) b = r.pick(fams); return [a, b]; })();
-  let pool = Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0 && want.includes(sp.genome.family) && state.discovered.includes(sp.id));
-  if (pool.length < 2) pool = Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0);
-  const target = size * Math.exp(K.spread * r.gauss()), slot = target / (K.crates * K.per), price = sp => salePrice(state, { species: sp.id });
-  { const fits = pool.filter(sp => price(sp) <= slot * 1.5); pool = fits.length >= 2 ? fits : [...pool].sort((a, b) => price(a) - price(b)).slice(0, 2); }   // a small lot holds the cheaper crops
-  const mean = pool.reduce((a, sp) => a + price(sp), 0) / pool.length;
-  const stars = 1 + (0.2 * 1 + 0.07 * 2 + 0.03 * 3) * CONFIG.fertiliser.qualityStarValue, spread = Math.exp(0.4 * 0.4 / 2);   // the average lift from starred crops, and from the spread of how many
-  const base = target / (K.crates * K.per) / mean / stars / spread / (1 - K.off - K.gold + K.gold * K.goldX);   // Build 205: so a lot is worth about its size on average
+  const tot = CLOCK_KINDS.reduce((a, k) => a + CLOCK_PRODUCE[k].w, 0), draw = () => { let x = r() * tot; for (const k of CLOCK_KINDS) { x -= CLOCK_PRODUCE[k].w; if (x < 0) return k; } return 'carrot'; };
+  const all = Array.from({ length: K.crates * K.per }, draw), manifest = Object.fromEntries(CLOCK_KINDS.map(k => [k, all.filter(x => x === k).length]));
+  for (let i = all.length - 1; i > 0; i--) { const j = r.int(0, i); [all[i], all[j]] = [all[j], all[i]]; }   // dealt at random into the crates
   const crates = [];
-  for (let k = 0; k < K.crates; k++) {
-    const show = new Set(); while (show.size < K.shown) show.add(r.int(0, K.per - 1));   // which of the four lie face up: any of them
-    crates.push(Array.from({ length: K.per }, (_, i) => {
-      const sp = r.pick(pool), x = r(), q = x < 0.03 ? 3 : x < 0.1 ? 2 : x < 0.3 ? 1 : 0;
-      const sl = { species: sp.id, q, qty: Math.max(1, Math.round(base * Math.exp(0.4 * r.gauss()))), shown: show.has(i) };
-      const y = r(); if (y < K.gold) sl.gold = true; else if (y < K.gold + K.off) sl.off = true;
-      return sl;
-    }));
-  }
-  const lot = { n: (c.clockLots = (c.clockLots || 0) + 1), farm: r.pick(CLOCK_FARMS), families: want, crates, phase: 'up', size };
-  const guess = Math.max(50, lotGuess(state, lot));
-  lot.start = roundPrice(guess * K.start); lot.floor = roundPrice(guess * K.floor);
-  lot.bots = CLOCK_BOTS.map(() => ({ stop: r2(guess * Math.exp(K.mood + K.wobble * r.gauss())) }));   // where each would stop it, this lot only
-  c.clock = lot; return lot;
+  for (let k = 0; k < K.crates; k++) { const show = new Set(); while (show.size < K.shown) show.add(r.int(0, K.per - 1)); crates.push(all.slice(k * K.per, (k + 1) * K.per).map((kind, i) => ({ kind, shown: show.has(i) }))); }
+  const P = size * K.purse;
+  const lot = { n: (c.clockLots = (c.clockLots || 0) + 1), size, unit: size / K.unitDiv, manifest, crates, phase: 'up', cur: 0, sold: [], purse: [P, P, P, P] };
+  openCrate(state, lot); c.clock = lot; return lot;
 }
-// You stop the clock at this price: the lot is yours if no regular stopped it first
+// After a crate is sold: the next comes up, or (all sold) every crate is turned out and the house pays the buyers
+function nextCrate(state, lot) {
+  lot.cur++; if (lot.cur < lot.crates.length) { openCrate(state, lot); return; }
+  lot.phase = 'done'; lot.stops = null;
+  lot.worth = lot.crates.map((_, k) => crateWorth(lot, k));
+  const mine = lot.sold.map((x, k) => x.by === 'you' ? k : -1).filter(k => k >= 0);
+  lot.paid = r2(mine.reduce((a, k) => a + lot.sold[k].price + lot.sold[k].fee, 0)); lot.got = r2(mine.reduce((a, k) => a + lot.worth[k], 0));
+  payout(state, lot.got);
+  const c = ensureCellar(state); (c.clockLog = c.clockLog || []).unshift({ n: lot.n, size: lot.size, crates: mine.length, paid: lot.paid, got: lot.got }); c.clockLog.length = Math.min(c.clockLog.length, 6);
+}
+// You stop the clock at this price: the crate is yours if no regular stopped it first and your purse covers it
 export function clockBuy(state, price) {
-  const lot = clockGame(state); if (!lot || lot.phase !== 'up') return fail('No lot on the table');
+  const lot = clockGame(state); if (!lot || lot.phase !== 'up') return fail('No crate on the clock');
   const K = CONFIG.casino.vault.clock, tk = clockTaker(lot);
   price = roundPrice(price);
   if (price > lot.start || price < lot.floor) return fail('The clock is not there');
   if (tk && price < tk.price) return fail(`${CLOCK_BOTS[tk.i].name} stopped it first`);
-  if (price > K.max) return fail(`The Vault takes at most $${K.max.toLocaleString('en-US')} a lot`);
-  const fee = r2(price * K.fee), bad = checkStakes(state, price + fee, { min: K.min, max: K.max * (1 + K.fee) + 1 }); if (bad) return bad;
-  stake(state, r2(price + fee));
-  const worth = lotWorth(state, lot); payout(state, worth);
-  Object.assign(lot, { phase: 'done', winner: 'you', price, fee, worth }); c_last(state, lot);
-  return { ok: true, msg: '', price, fee, worth, net: r2(worth - price - fee) };
+  if (price > lot.purse[0]) return fail(`Your purse has ${'$' + lot.purse[0].toLocaleString('en-US')} left`);
+  const fee = r2(price * K.fee), bad = checkStakes(state, price + fee, { min: 0, max: Infinity }); if (bad) return bad;
+  stake(state, r2(price + fee)); lot.purse[0] = r2(lot.purse[0] - price);
+  const k = lot.cur; lot.sold[k] = { by: 'you', price, fee }; nextCrate(state, lot);
+  return { ok: true, msg: '', crate: k, price, fee, done: lot.phase === 'done' };
 }
-// The clock ran on: the regular who stopped it has the lot (or nobody, at the floor); it is turned out all the same
+// The clock ran on: the regular who stopped it has the crate (or nobody, at the floor)
 export function clockPass(state) {
-  const lot = clockGame(state); if (!lot || lot.phase !== 'up') return fail('No lot on the table');
-  const tk = clockTaker(lot); Object.assign(lot, { phase: 'done', winner: tk ? tk.i : null, price: tk ? tk.price : null, worth: lotWorth(state, lot) }); c_last(state, lot);
-  return { ok: true, msg: '', winner: tk?.i ?? null, price: tk?.price ?? null, worth: lot.worth };
+  const lot = clockGame(state); if (!lot || lot.phase !== 'up') return fail('No crate on the clock');
+  const tk = clockTaker(lot), k = lot.cur;
+  if (tk) { lot.purse[tk.i + 1] = r2(lot.purse[tk.i + 1] - tk.price); lot.sold[k] = { by: tk.i, price: tk.price, tied: tk.tied }; } else lot.sold[k] = { by: null, price: null };
+  nextCrate(state, lot);
+  return { ok: true, msg: '', crate: k, winner: tk?.i ?? null, price: tk?.price ?? null, tied: tk?.tied || null, done: lot.phase === 'done' };
 }
-function c_last(state, lot) { const c = ensureCellar(state); (c.clockLog = c.clockLog || []).unshift({ n: lot.n, winner: lot.winner, price: lot.price, worth: lot.worth }); c.clockLog.length = Math.min(c.clockLog.length, 6); }
-export function clockNext(state) { const c = ensureCellar(state); if (c.clock?.phase === 'up') return fail('This lot is still up'); c.clock = null; clockPost(state); return { ok: true, msg: '' }; }
+export function clockNext(state) { const c = ensureCellar(state); if (c.clock?.phase === 'up') return fail('This auction is still going'); c.clock = null; clockPost(state); return { ok: true, msg: '' }; }
 // Build 203: which room you're in below, and where you can walk in it
 export const roomOf = state => inVault(state) ? VAULT : CELLAR;
 export const walkableHere = state => inVault(state) ? vaultWalkable : cellarWalkable;

@@ -2459,38 +2459,37 @@ await test('Build 202: every sale counts toward lifetime sales by where it was s
   const t = W.tileAt(s.world, x, y); t.crop.growth = 100; s.inventory.slots = s.inventory.slots.map((it, i) => i === 0 ? it : null); s.energy = s.energyMax;
   const h0 = s.stats.crops[t.crop.speciesId]?.harvested || 0, id = t.crop.speciesId; assert.ok(S.harvest(s, t, x, y).ok !== false); assert.ok(s.stats.crops[id].harvested > h0, 'a harvest is tallied');
 });
-await test('Build 203: the Vault opens at $100K of lifetime sales; the Clock deals three crates with two of each face up, the first stop buys, and the house pays what the lot is worth', async () => {
-  const CZ = await import('../src/casino.js'), K = CONFIG.casino.vault.clock;
+await test('Build 203: the Vault opens at $100K of lifetime sales, behind the cellar\'s iron door', async () => {
+  const CZ = await import('../src/casino.js');
   const s = S.createState(77); s.minutes = 9 * 60; S.travel(s, 'market'); assert.ok(CZ.goDown(s).ok);
   s.lifetime = 50000; const shut = CZ.goVault(s); assert.ok(!shut.ok && /100K/.test(shut.msg), shut.msg); assert.ok(!CZ.inVault(s));
   s.lifetime = 100000; assert.ok(CZ.goVault(s).ok && CZ.inVault(s) && CZ.inCellar(s)); assert.ok(CZ.vaultWalkable(CZ.VAULT.foot.x, CZ.VAULT.foot.y), 'you step in onto the carpet');
   for (const d of CZ.VAULT.desks) assert.ok(!CZ.vaultWalkable(d.x, d.y), 'the desks are solid');
-  const lot = CZ.clockPost(s); assert.equal(lot.crates.length, 3); for (const c of lot.crates) { assert.equal(c.length, 4); assert.equal(c.filter(x => x.shown).length, 2); }
-  assert.ok(lot.start > lot.floor && lot.floor > 0); assert.equal(CZ.clockPost(s), lot, 'the same lot until it is done');
-  const shownAt = new Set(); for (let i = 0; i < 30; i++) { CZ.ensureCellar(s).clock = null; for (const c of CZ.clockPost(s).crates) c.forEach((x, k) => { if (x.shown) shownAt.add(k); }); }
-  assert.equal(shownAt.size, 4, 'any of the four can lie face up, not just the top');
-  let L, tk; do { CZ.ensureCellar(s).clock = null; L = CZ.clockPost(s); tk = CZ.clockTaker(L); } while (tk && tk.price > K.max - 100); s.money = 1e6;
-  { let big; for (let i = 0; i < 400 && !big; i++) { CZ.ensureCellar(s).clock = null; const x = CZ.clockPost(s); if (x.start > K.max + 500) big = x; } if (big) assert.ok(!CZ.clockBuy(s, K.max + 250).ok, 'never above the Vault\'s limit'); CZ.ensureCellar(s).clock = L; }
-  { const g = CZ.lotGuess(s, L); for (const b of L.bots) assert.ok(b.stop > g * 0.4 && b.stop < g * 2.2, 'each regular judges near a fair guess, not twice the face-up'); }
-  if (tk) assert.ok(!CZ.clockBuy(s, tk.price - 50).ok, 'a regular stopped it first');
-  const price = tk ? tk.price : L.floor, m0 = s.money, r = CZ.clockBuy(s, price); assert.ok(r.ok, r.msg);
-  assert.ok(Math.abs(s.money - (m0 - price - r.fee + CZ.lotWorth(s, L))) < 0.02, 'paid the price and the cut, got the lot\'s worth'); assert.equal(r.fee, Math.round(price * K.fee * 100) / 100);
-  assert.ok(!CZ.clockBuy(s, price).ok, 'sold'); assert.ok(CZ.clockNext(s).ok); const L2 = CZ.clockGame(s); assert.ok(L2.n > L.n && L2 !== L, 'a fresh lot');
-  const pr = CZ.clockPass(s); assert.ok(pr.ok); assert.equal(L2.phase, 'done'); assert.equal(pr.worth, CZ.lotWorth(s, L2));
-  assert.ok(CZ.ensureCellar(s).clockLog.length >= 2);
   const back = deserialize(serialize(s)); assert.ok(CZ.inVault(back), 'a save in the Vault loads in the Vault');
   assert.ok(CZ.leaveVault(s).ok && CZ.inCellar(s) && !CZ.inVault(s));
-  const a = S.createState(5), b = S.createState(5); for (const x of [a, b]) { x.minutes = 600; S.travel(x, 'market'); CZ.goDown(x); }
-  assert.deepEqual(CZ.clockPost(a).crates, CZ.clockPost(b).crates, 'a lot comes from the seed: reloading never changes it');
 });
-await test('Build 205: you pick the Clock\'s lot size and lots come out worth about that; a new size waits for the next lot', async () => {
+await test('Build 206: the Clock is an auction day: twelve crops on the board, three crates sold in turn, equal purses, nothing turned out till the end', async () => {
   const CZ = await import('../src/casino.js'), K = CONFIG.casino.vault.clock;
-  const s = S.createState(91); s.minutes = 600; S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 2e5; CZ.goVault(s);
-  for (const size of [100, 1000]) { CZ.setClockSize(s, size); let sum = 0; for (let i = 0; i < 60; i++) { CZ.ensureCellar(s).clock = null; const L = CZ.clockPost(s); assert.equal(L.size, size); sum += CZ.lotWorth(s, L); }
-    assert.ok(sum / 60 > size * 0.7 && sum / 60 < size * 1.45, `lots of about ${size}: ${Math.round(sum / 60)}`); }
-  assert.ok(!CZ.setClockSize(s, 777).ok, 'only the chips');
-  CZ.ensureCellar(s).clock = null; CZ.setClockSize(s, 250); const L = CZ.clockPost(s); CZ.setClockSize(s, 2500); assert.equal(CZ.clockPost(s), L, 'the lot on the table keeps its size'); assert.equal(L.size, 250);
-  assert.ok(CZ.clockPass(s).ok); CZ.clockNext(s); assert.equal(CZ.clockGame(s).size, 2500, 'the next one is the new size');
+  const s = S.createState(78); s.minutes = 600; S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 2e5; CZ.goVault(s); s.money = 1e6; CZ.setClockSize(s, 500);
+  const lot = CZ.clockPost(s); assert.equal(lot.crates.length, 3);
+  for (const c of lot.crates) { assert.equal(c.length, 4); assert.equal(c.filter(x => x.shown).length, 2); }
+  assert.equal(Object.values(lot.manifest).reduce((a, b) => a + b, 0), 12, 'the board lists all twelve');
+  for (const k of CZ.CLOCK_KINDS) assert.equal(lot.crates.flat().filter(x => x.kind === k).length, lot.manifest[k]);
+  const left = CZ.clockHidden(lot); for (const k of CZ.CLOCK_KINDS) assert.equal(left[k], lot.crates.flat().filter(x => !x.shown && x.kind === k).length, 'what is face down is the board less the face up');
+  const total = lot.crates.reduce((a, _, k) => a + CZ.crateWorth(lot, k), 0), fairs = [0, 1, 2].reduce((a, k) => a + CZ.crateFair(lot, k), 0);
+  assert.ok(Math.abs(total - fairs) < 0.05, 'the three fair prices add up to the whole board');
+  assert.deepEqual(lot.purse, [1250, 1250, 1250, 1250], 'the same purse for everyone');
+  const tk = CZ.clockTaker(lot); if (tk) assert.ok(!CZ.clockBuy(s, tk.price - 5).ok, 'a regular stopped it first');
+  lot.stops = [0, 0, 0]; const m0 = s.money, price = Math.min(lot.start, lot.purse[0]), r = CZ.clockBuy(s, price); assert.ok(r.ok, r.msg);
+  assert.ok(Math.abs(s.money - (m0 - price - r.fee)) < 0.01, 'paid the price and the cut, nothing back yet'); assert.equal(lot.purse[0], 1250 - price); assert.equal(lot.cur, 1);
+  lot.stops = [lot.start, 0, 0]; const pr = CZ.clockPass(s); assert.equal(pr.winner, 0); assert.equal(lot.purse[1], 1250 - pr.price, 'the regular\'s purse pays');
+  lot.stops = [300, 300, 0]; lot.floor = 5; lot.start = 900; const t2 = CZ.clockTaker(lot); assert.ok(t2.tied && t2.tied.length === 2, 'two at the same price: whoever was quicker');
+  lot.purse[0] = 100; assert.ok(!CZ.clockBuy(s, 400).ok, 'not above what your purse has left');
+  const before = s.money; CZ.clockPass(s); assert.equal(lot.phase, 'done');
+  assert.ok(Math.abs(s.money - before - CZ.crateWorth(lot, 0)) < 0.01, 'the end: the house pays for the crate you bought'); assert.equal(lot.got, CZ.crateWorth(lot, 0));
+  CZ.setClockSize(s, 100); assert.ok(CZ.clockNext(s).ok); const L2 = CZ.clockGame(s); assert.equal(L2.size, 100); assert.equal(CZ.cropValue(L2, 'golden'), 100 / K.unitDiv * 16, 'values scale with the crate size');
+  const a = S.createState(5), b = S.createState(5); for (const x of [a, b]) { x.minutes = 600; S.travel(x, 'market'); CZ.goDown(x); }
+  assert.deepEqual(CZ.clockPost(a).crates, CZ.clockPost(b).crates, 'an auction comes from the seed: reloading never changes it');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
