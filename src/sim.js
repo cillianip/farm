@@ -1178,6 +1178,13 @@ export function toggleMachine(state, x, y) {
   return { ok: true, msg: '', float: t.obj.off ? 'Off' : 'On', off: t.obj.off };
 }
 export const isDryer = t => t?.obj?.kind === 'dryer';
+// Build 208: a crop the dryer should take from the line: fresh, and worth more dried than fresh
+export const worthDrying = (state, it) => !it.product && !!state.species[it.species] && salePrice(state, { species: it.species, q: it.q || 0, product: 'dried' }) > salePrice(state, { species: it.species, q: it.q || 0 });
+// the belts beside a dryer that lead away from it (not the one feeding it): where its tray goes
+export function dryerOuts(state, x, y) {
+  const w = state.world, net = beltNet(state), idx = (a, b) => b * w.w + a;
+  return N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy), back: (i + 2) % 4, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k) && beltDir(state, o.x, o.y) !== o.back).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
+}
 export const heldCount = held => (held || []).reduce((n, it) => n + it.qty, 0);
 const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product : ''}`;
 function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }); }
@@ -1388,7 +1395,7 @@ export function beltStep(state) {
   pusherPass(state);   // Build 198: full crates by a pusher go onto the truck, and empties take their place
   for (const { x, y, t } of machineTiles(state, 'dryer')) {
     if (!pw.on.has(idx(x, y)) || !t.obj.out?.length) continue;
-    const by = N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy), back: (i + 2) % 4, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k) && beltDir(state, o.x, o.y) !== o.back).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
+    const by = dryerOuts(state, x, y);
     for (const o of by) { recMove(null, [x + 0.5, y + 0.5], o.k, null, pour(t.obj.out, o.t.load = o.t.load || [], B.holds, true)); if (!t.obj.out.length) break; }
   }
   // where each crop on a moved tile was before this step, slot by slot, front first
@@ -1429,7 +1436,20 @@ function tipInto(held, crate) { crate.items = crate.items || []; while (held.len
 // the compost bin crops only (dried goods ride past), as much as its cap takes and only while its lid is open.
 function sinkTake(state, n, load) {
   if (n.obj?.kind === 'hopper') return pour(load, n.obj.held = n.obj.held || [], CONFIG.power.hopper.holds);
-  if (n.obj?.kind === 'dryer') return pour(load, n.obj.held = n.obj.held || [], dryerTier(n.obj).holds);
+  if (n.obj?.kind === 'dryer') {   // Build 208: in the line. With a belt leading on, it takes what is worth drying while its top
+    // has room; everything else (bland crops, dried ones, what doesn't fit) goes on its tray and out the far side
+    const o = n.obj, D = dryerTier(o); o.held = o.held || []; o.out = o.out || [];
+    const k = state.world.tiles.indexOf(n), x = k % state.world.w, y = (k - x) / state.world.w;
+    if (!dryerOuts(state, x, y).length) return pour(load, o.held, D.holds);   // a dryer at the end of a run (before Build 208): it takes all it holds
+    let moved = 0;
+    for (let i = 0; i < load.length;) {
+      const it = load[i], room = D.holds - heldCount(o.held), take = worthDrying(state, it) && room > 0 ? Math.min(it.qty, room) : 0;
+      if (take) { addHeld(o.held, { ...it, qty: take }); it.qty -= take; moved += take; }
+      const pass = Math.min(it.qty, D.output - heldCount(o.out)); if (pass > 0) { addHeld(o.out, { ...it, qty: pass }); it.qty -= pass; moved += pass; }
+      if (!it.qty) load.splice(i, 1); else break;   // front first: what can't go on waits, and so does what is behind it
+    }
+    return moved;
+  }
   let moved = 0;
   if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length) { const room = CONFIG.truck.crateHolds - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
   if (n.obj?.kind === 'chest') return fillChests(state, n, load);

@@ -1994,9 +1994,9 @@ await test('belt in, belt out: a picker feeds the dryer down a belt it drives; t
   s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
   for (let i = 0; i < B.stepMinutes * 2; i++) tickMinutes(s, 1);
   const o = tile(dx, hy).obj; assert.ok(o.doing && o.doing.qty === 3, 'the carrots went in and a batch started: ' + JSON.stringify(o));
-  assert.equal(S.heldCount(o.out), 1, 'the dried one passed straight through to the tray');
+  assert.equal(S.heldCount(o.out) + S.heldCount(tile(dx + 1, hy).load), 1, 'the dried one passed straight through (Build 208: on out of the far side at once)');
   for (let i = 0; i < B.stepMinutes; i++) tickMinutes(s, 1);
-  assert.equal(S.heldCount(o.out), 0, 'the tray went onto the belt leading away'); assert.equal(S.heldCount(tile(dx + 1, hy).load), 1); assert.equal(S.heldCount(tile(dx - 1, hy).load), 0, 'never back up the feed');
+  assert.equal(S.heldCount(o.out), 0, 'the tray went onto the belt leading away'); { let on = 0; for (let x = dx + 1; x < hx; x++) on += S.heldCount(tile(x, hy).load); assert.equal(on + S.heldCount(tile(hx, hy).obj.held), 1, 'on its way to the hopper'); } assert.equal(S.heldCount(tile(dx - 1, hy).load), 0, 'never back up the feed');
   const hours = D.baseHours + D.skinHours * carrot.genome.skin; tickMinutes(s, Math.round(hours * 60) + 1);
   for (let i = 0; i < B.stepMinutes * (hx - dx + 1); i++) tickMinutes(s, 1);
   const hop = tile(hx, hy).obj.held; assert.ok(hop.some(h => h.product === 'dried' && h.qty >= 1), 'dried goods reached the hopper: ' + JSON.stringify(hop)); assert.equal(S.heldCount(hop), 4);
@@ -2501,6 +2501,21 @@ await test('Build 207: a dryer switched off or without power pauses its batch; t
   const s = S.makeModelFarm(); const o = W.tileAt(s.world, 34, 25).obj; o.held = []; o.out = []; o.doing = null;
   s.inventory.slots = s.inventory.slots.map(() => null); s.inventory.slots[0] = { kind: 'tool', tool: 'hoe', qty: 1 }; s.player.x = 34.5; s.player.y = 26.5; s.energy = s.energyMax;
   const r = S.useItem(s, 0, 34, 25); assert.ok(r.ok, r.msg); assert.equal(W.tileAt(s.world, 34, 25).obj, null); assert.ok(s.inventory.slots.some(x => x?.kind === 'dryer'), 'the dryer is in a pocket');
+});
+await test('Build 208: a dryer in the line takes the crops worth drying and lets everything else ride on through, so the line never stops', () => {
+  const s = S.makeModelFarm(); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 9 * 60;
+  const base = Object.values(s.species)[0], mk = (id, sugar) => { s.species[id] = { ...base, id, name: id, genome: { ...base.genome, sugar } }; return id; };
+  const sweet = mk('sp_sweet', 1), bland = mk('sp_bland', 0);
+  assert.ok(S.worthDrying(s, { species: sweet }) && !S.worthDrying(s, { species: bland }) && !S.worthDrying(s, { species: sweet, product: 'dried' }));
+  const D = W.tileAt(s.world, 34, 25), o = D.obj; o.held = []; o.out = []; o.doing = null;
+  assert.ok(S.dryerOuts(s, 34, 25).length, 'the model farm\'s dryer has a belt leading on');
+  const feed = W.tileAt(s.world, 33, 25); assert.ok(feed.belt);
+  let sawBland = 0;
+  for (let i = 0; i < 400; i++) { if (i < 60 && i % 3 === 0) { feed.load = feed.load || []; feed.load.push({ species: i % 2 ? sweet : bland, q: 0, qty: 1 }); } s.minutes += 1; S.tick(s, 1);
+    sawBland = Math.max(sawBland, (o.out || []).filter(x => x.species === bland).reduce((a, x) => a + x.qty, 0)); }
+  assert.ok(!o.held.some(x => x.species === bland) && !(o.doing && o.doing.species === bland), 'nothing bland goes in to dry');
+  assert.ok(o.held.some(x => x.species === sweet) || o.doing?.species === sweet || o.out.some(x => x.species === sweet && x.product), 'the sweet ones dry');
+  assert.ok(!(feed.load || []).length, 'the feeding belt is clear: nothing waits behind a full dryer');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
