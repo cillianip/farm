@@ -2446,5 +2446,18 @@ await test('Build 201: a wanted notice asks for something none of your varieties
   assert.ok(Math.abs(s.money - m0 - salePrice(s, { species: 'sp_child' }) * K.wantedPay * 4) < 0.05, 'paid ×' + K.wantedPay);
   assert.ok(s.contracts.wanted === null || s.contracts.wanted.id !== w.id, 'a new notice in time');
 });
+await test('Build 202: every sale counts toward lifetime sales by where it was sold, each variety keeps its tally, and an old save gets its stall takings back', () => {
+  const s = S.makeModelFarm(), sp = Object.values(s.species)[0];
+  const old = JSON.parse(JSON.stringify(s)); delete old.stats.income; delete old.stats.crops; old.lifetime = 1000; old.market = old.market || {}; S.migrate(old);
+  const stall = old.market.lifetime?.money || 0; old.market.lifetime.money = 500; delete old.stats.income; old.lifetime = 1000; S.migrate(old);
+  assert.equal(old.lifetime, 1500, 'the stall takings join the total'); assert.deepEqual(old.stats.income, { truck: 1000, stall: 500, contracts: 0 }); assert.equal(old.stats.since, CONFIG.build); assert.ok(stall >= 0);
+  const L0 = s.lifetime, item = { species: sp.id, q: 0, qty: 5 };
+  if (s.truck) (s.truck.bed = s.truck.bed || []).push({ items: [item] }); else s.crate.items.push(item);
+  const sale = S.collectCrate(s, true); assert.ok(sale.total > 0);
+  assert.ok(Math.abs(s.lifetime - L0 - sale.total) < 0.01); assert.ok(Math.abs(s.stats.income.truck - sale.total) < 0.01); assert.equal(s.stats.crops[sp.id].sold, 5);
+  let x = -1, y = -1; for (let yy = 0; yy < s.world.h && x < 0; yy++) for (let xx = 0; xx < s.world.w; xx++) { const t = W.tileAt(s.world, xx, yy); if (t?.crop && !t.crop.dead) { x = xx; y = yy; break; } }
+  const t = W.tileAt(s.world, x, y); t.crop.growth = 100; s.inventory.slots = s.inventory.slots.map((it, i) => i === 0 ? it : null); s.energy = s.energyMax;
+  const h0 = s.stats.crops[t.crop.speciesId]?.harvested || 0, id = t.crop.speciesId; assert.ok(S.harvest(s, t, x, y).ok !== false); assert.ok(s.stats.crops[id].harvested > h0, 'a harvest is tallied');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -49,3 +49,15 @@ export function listPrice(it) {
   return 0;
 }
 export const secondHand = it => Math.round(listPrice(it) * CONFIG.crate.secondHand * 100) / 100;
+
+// Build 202: every sale counts toward the lifetime total (your title), by where it was sold: the truck, your stall, a
+// contract. Forfeits and spending never take it back down. tally: each variety's planted / harvested / sold count.
+const r2e = v => Math.round(v * 100) / 100;
+export function earn(state, source, amount) {
+  if (!(amount > 0)) return; const st = state.stats, inc = st.income || (st.income = { truck: 0, stall: 0, contracts: 0 });
+  state.lifetime = r2e((state.lifetime || 0) + amount); st.earned = r2e((st.earned || 0) + amount); inc[source] = r2e((inc[source] || 0) + amount);
+}
+export function tally(state, species, field, n = 1) {
+  if (!species || !(n > 0)) return; const C = state.stats.crops || (state.stats.crops = {});
+  const e = C[species] || (C[species] = { planted: 0, harvested: 0, sold: 0 }); e[field] = (e[field] || 0) + n;
+}

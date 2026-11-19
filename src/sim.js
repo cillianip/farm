@@ -4,7 +4,7 @@ import { makeRng, randomSeed, hashString } from './rng.js';
 import { createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot } from './world.js';
 import { makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
 import { starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
-import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand } from './economy.js';
+import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
@@ -33,7 +33,7 @@ export function createState(seed = randomSeed()) {
     breeder: { a: null, b: null, running: null, lastResult: null, result: null },   // result: seeds waiting on the bench
     compost: { inputs: [], running: null, ready: null, readyCount: 0 },   // inputs: {species|null (withered), q, qty}; the lid shuts at bedtime
     fertBook: [],
-    stats: { harvests: 0, sold: 0, breeds: 0, discoveries: 0, days: 1, earned: 0, birds: 0 },
+    stats: { harvests: 0, sold: 0, breeds: 0, discoveries: 0, days: 1, earned: 0, birds: 0, income: { truck: 0, stall: 0, contracts: 0 }, crops: {}, played: 0, walked: 0, drove: 0 },
     morning: null, rainToday: false, humidity: 45, forecast: forecastFor(2, makeRng(seed ^ 0x6c8e9cf5)),
     water: { pours: 0 },                          // sprinkler pours since the last bill
     can: { water: 0, capacity: CONFIG.can.capacity, level: 0 },
@@ -148,6 +148,9 @@ export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSl
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 export function migrate(state) {
   M.ensureMarket(state);
+  { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
+    if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
+    st.crops = st.crops || {}; st.played = st.played || 0; st.walked = st.walked || 0; st.drove = st.drove || 0; }
   if (!state.guide) state.guide = { hidden: (state.stats?.harvests || 0) > 0 && (state.stats?.days || 1) > 2, small: false };   // Build 166: a farm that's under way doesn't need the beginner's notebook
   if (!state.forecast) state.forecast = forecastFor(dayOf(state) + 1, makeRng((state.seed || 1) ^ dayOf(state)));   // Build 113: a farm from before the forecast gets one for tomorrow
   { // the sign to the market stands where the track leaves (Builds 109–119 had moved it to the bay's corner: it goes back)
@@ -601,7 +604,8 @@ export function collectCrate(state, night = false) {
   let sale = null;
   if (items.length) {
     const { lines, total, count } = priceCrate(state, items);
-    state.money += total; state.lifetime += total; state.stats.sold += count; state.stats.earned += total;
+    state.money += total; earn(state, 'truck', total); state.stats.sold += count;
+    for (const it of items) tally(state, it.species, 'sold', it.qty);
     state.crate.items = []; sale = { count, total, lines, crates: null };
   }
   let crates = null;
@@ -690,7 +694,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.crop && !t.crop.dead && t.crop.growth >= 100) return harvest(state, t, x, y);
     if (!t.tilled || t.crop) return fail(t.crop ? '' : 'Till the soil first');
     if (!spend(state, E.plant)) return fail('Too tired');
-    removeFromSlot(state.inventory, slotIndex, 1);
+    removeFromSlot(state.inventory, slotIndex, 1); tally(state, item.species, 'planted');
     t.crop = { speciesId: item.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: state.minutes, harvests: 0, v: (x * 7 + y * 13 + Math.floor(state.minutes)) % 4 };   // v: where the seed landed in the bed
     today(state).planted++;
     return { ok: true, msg: '' };
@@ -864,7 +868,7 @@ export function harvest(state, t, x, y) {
   const B = state.barrow?.held ? state.barrow.slots : null, fitP = roomFor(state.inventory, produce), fitB = B ? roomFor(B, produce) : 0;
   if (count && fitP + fitB < count) { state.energy += CONFIG.energy.harvest; return fail(fitP + fitB ? `Pockets full: room for ${fitP + fitB} of the ${count}` : `Pockets full: no pocket for ${sp.name}${produce.q ? ' of that grade' : ''}. Each kind and grade takes its own`); }
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
-  state.stats.harvests++;
+  state.stats.harvests++; tally(state, sp.id, 'harvested', count);
   c.harvests++;
   clearReaped(t, sp.genome);
   const got = count - leftP;
@@ -1659,7 +1663,7 @@ export function pickerTick(state, dtMinutes = 0) {
           const bt = tileAt(w, j.x, j.y), c = bt?.crop; reserved.delete(j.y * w.w + j.x);
           const g = c && !c.dead && c.growth >= 100 && state.species[c.speciesId]?.genome;
           if (!g) { o.job = null; continue; }   // gone by the time the boom got there
-          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; c.harvests++; clearReaped(bt, g);
+          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); c.harvests++; clearReaped(bt, g);
           j.taken = produce; if (SFX.length < 40) SFX.push({ type: 'snip', x: j.x, y: j.y });
         }
         if (now < j.done) break;
@@ -1734,7 +1738,7 @@ export function planterTick(state, dtMinutes = 0) {
           const b = tileAt(w, j.x, j.y); reserved.delete(j.y * w.w + j.x); j.sown = true;
           if (b && b.tilled && !b.crop && !b.obj) {
             if (!b.fert && o.bags.length) { const bag = o.bags[0]; b.fert = bag.fert; bag.qty--; if (!bag.qty) o.bags.shift(); j.what = 'fert'; }
-            if (o.seeds.length) { const sd = o.seeds[0]; b.crop = { speciesId: sd.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: j.drop, harvests: 0, v: (j.x * 7 + j.y * 13 + Math.floor(j.drop)) % 4 }; sd.qty--; if (!sd.qty) o.seeds.shift(); today(state).planted++; planted++; j.what = 'seed'; if (SFX.length < 40) SFX.push({ type: 'plant', x: j.x, y: j.y }); }
+            if (o.seeds.length) { const sd = o.seeds[0]; tally(state, sd.species, 'planted'); b.crop = { speciesId: sd.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: j.drop, harvests: 0, v: (j.x * 7 + j.y * 13 + Math.floor(j.drop)) % 4 }; sd.qty--; if (!sd.qty) o.seeds.shift(); today(state).planted++; planted++; j.what = 'seed'; if (SFX.length < 40) SFX.push({ type: 'plant', x: j.x, y: j.y }); }
           }
         }
         if (now < j.done) break;

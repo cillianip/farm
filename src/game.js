@@ -191,6 +191,7 @@ export class Game {
   mouseDown() {
     const hb = hotbarRects(this.vw, this.vh), slot = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
     if (slot >= 0) { this.drag = { from: slot, x0: this.mouse.x, y0: this.mouse.y, moved: false }; return; }
+    { const R = this.hudRects?.money, m = this.mouse; if (R && !this.state.carrying && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openStats(); }   // Build 202
     this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty;   // Build 191: what was in hand when the press began, and the tile it already acted on
     if (this.state.carrying) return this.placeCarried();
     if (this.hit && this.hit.kind === 'dcrate' && this.state.forklift?.mounted) { const r = S.forkLift(this.state, this.hit.x, this.hit.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, this.hit.x + 0.5, this.hit.y - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
@@ -548,6 +549,7 @@ export class Game {
       this.cam.y = Math.max(0, Math.min(wh - this.vh, 17.5 * T - this.vh / 2 + Math.cos(k / 13) * 0.8 * T));
       this.hit = null; return;
     }
+    if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     if (this.stairs) this.updateStairs(dt);
     if (this.intro || this.arrive) {   // the arrival: no time passes; the view follows you in, then goes on ahead to the house
@@ -675,6 +677,7 @@ export class Game {
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
     if (stuck || free(p.x + dx * sp, p.y)) p.x += dx * sp;
     if (stuck || free(p.x, p.y + dy * sp)) p.y += dy * sp;
+    { const d = Math.hypot(p.x - x0, p.y - y0), st = this.state.stats; if (st && d > 0) st[fork ? 'drove' : 'walked'] = (st[fork ? 'drove' : 'walked'] || 0) + d; }   // Build 202: a tile is a metre
     if (dy < 0 && this.state.market?.at && !this.stairs) {   // Build 143: walk up into the cellar's door, or up its stairs
       const D = CZ.inCellar(this.state) ? { x: CZ.CELLAR.door.x, y: 2.75, r: 0.75 } : { x: MARKET.cellar.door.x, y: 6.4, r: 0.55 };
       if (Math.abs(p.x - D.x) < D.r && p.y < D.y) this.useStairs(CZ.inCellar(this.state) ? 'up' : 'down');
@@ -1271,7 +1274,7 @@ export class Game {
       if (lb > 0) { ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, this.vw, lb); ctx.fillRect(0, this.vh - lb, this.vw, lb); }
     }
     if (this.title || this.cut || this.intro || this.arrive) return;
-    drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money });
+    this.hudRects = drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money });
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {
       const cs = 3, hit = this.hit || (s.carrying ? { label: s.carrying === 'thing' && s.carriedThing?.kind === 'dryer' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line ? 'The dryer stands on power line' : s.carrying === 'thing' && s.carriedThing?.kind === 'pusher' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && (!tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line || !S.inBayOf(s, this.mouse.tx, this.mouse.ty)) ? 'It stands on power line in the bay' : s.carrying === 'thing' && s.carriedThing?.kind === 'pallet' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !S.inBayOf(s, this.mouse.tx, this.mouse.ty) ? 'The pallet goes in the loading bay' : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : 'Needs open grass in reach' } : null);

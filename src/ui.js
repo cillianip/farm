@@ -1432,11 +1432,76 @@ export class UI {
   showSkip(fn) { let b = document.getElementById('skip'); if (!b) { b = el('button', null, 'Skip ▸'); b.id = 'skip'; document.getElementById('game').appendChild(b); } b.onclick = () => fn(); b.classList.remove('hidden'); }
   hideSkip() { const b = document.getElementById('skip'); if (b) b.classList.add('hidden'); }
   hideTitle() { const root = document.getElementById('title'); if (root) root.classList.add('hidden'); }
+  // Build 202: the stats panel, three tabs. What the farm has done, its crops one by one, and where the money came from.
+  openStats() {
+    const s = this.state, st = s.stats || {}, T = CONFIG.titles;
+    const num = n => Math.round(n || 0).toLocaleString('en-US');
+    const dist = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+    const time = sec => { const m = Math.floor((sec || 0) / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+    this.statsTab = this.statsTab || 'general';
+    this.show('Statistics', body => {
+      const tabs = el('div', 'st-tabs');
+      for (const [k, label] of [['general', 'General'], ['crops', 'Crops'], ['money', 'Money']]) { const b = el('button', this.statsTab === k ? 'primary small' : 'small', label); b.onclick = () => { this.statsTab = k; this.refresh(); }; tabs.appendChild(b); }
+      body.appendChild(tabs);
+      const sec = t => body.appendChild(el('div', 'pc-sec', t));
+      const row = (k, v, cls = '') => body.appendChild(el('div', 'pc-row st-row' + (cls ? ' ' + cls : ''), `<span>${k}</span><span>${v}</span>`));
+      const since = st.since ? `Counted from build ${st.since}, when this panel came in.` : '';
+      if (this.statsTab === 'general') {
+        const life = s.lifetime || 0, at = T.filter(([min]) => life >= min).length - 1, next = T[at + 1];
+        sec('Your title');
+        body.appendChild(el('div', 'st-title', esc(T[at][1])));
+        if (next) { const from = T[at][0], f = Math.max(0, Math.min(1, (life - from) / (next[0] - from)));
+          body.appendChild(el('div', 'pc-row st-row', `<span><span class="ct-bar st-bar"><i class="done" style="width:${(f * 100).toFixed(1)}%"></i></span></span><span>${formatMoney(next[0] - life)} to ${esc(next[1])}</span>`)); }
+        body.appendChild(el('div', 'pc-note', 'Titles come from lifetime sales: everything sold off the farm, by truck, stall or contract. Spending never takes it back.'));
+        sec('The farm');
+        row('Days farmed', num(S.dayOf(s)));
+        row('Time played', time(st.played));
+        row('Walked', dist(st.walked));
+        if (st.drove) row('Driven on the forklift', dist(st.drove));
+        if (s.market?.lifetime?.trips) row('Trips to market', num(s.market.lifetime.trips));
+        if (st.birds) row('Seeds dropped by birds', num(st.birds));
+        if (since) body.appendChild(el('div', 'pc-note', `Time and distance: ${since}`));
+      } else if (this.statsTab === 'crops') {
+        sec('All crops');
+        row('Harvests', num(st.harvests));
+        row('Crops sold', num(st.sold));
+        if (st.dried) row('Crops dried', num(st.dried));
+        row('Crosses bred', num(st.breeds));
+        row('Varieties discovered', num(st.discoveries));
+        row('Species in the seed book', num(s.discovered?.length));
+        sec('Variety by variety');
+        const list = Object.entries(st.crops || {}).filter(([id]) => s.species[id]).sort((a, b) => (b[1].harvested - a[1].harvested) || (b[1].sold - a[1].sold));
+        if (!list.length) body.appendChild(el('div', 'muted', 'Nothing counted yet. Plant, harvest or sell a crop.'));
+        else {
+          const tb = el('table', 'st-table'); tb.innerHTML = '<tr><th>Variety</th><th>Planted</th><th>Harvested</th><th>Sold</th></tr>' +
+            list.map(([id, c]) => { const sp = s.species[id]; return `<tr><td class="tier-${sp.tier}">${esc(sp.name)}</td><td>${num(c.planted)}</td><td>${num(c.harvested)}</td><td>${num(c.sold)}</td></tr>`; }).join('');
+          body.appendChild(tb);
+        }
+        if (since) body.appendChild(el('div', 'pc-note', since));
+      } else {
+        const inc = st.income || {};
+        sec('Lifetime sales');
+        row('<b>All told</b>', `<b>${formatMoney(s.lifetime || 0)}</b>`);
+        row('By truck', formatMoney(inc.truck || 0));
+        row('At your stall', formatMoney(inc.stall || 0));
+        row('From contracts', formatMoney(inc.contracts || 0));
+        if (st.since && (s.contracts?.done || s.contracts?.failed || s.contracts?.active?.some(c => c.paid))) body.appendChild(el('div', 'pc-note', `Contract pay before build ${st.since} was not kept apart, so it is missing here.`));
+        const C = s.contracts;
+        if (C) { sec('Contracts'); row('Filled', num(C.done)); row('Missed', num(C.failed)); row('Standing', num(C.standing)); }
+        const m = s.market;
+        if (m?.lifetime?.sold) { sec('Your stall'); row('Crops sold', num(m.lifetime.sold)); row('Takings', formatMoney(m.lifetime.money)); }
+        const cz = m?.cellar?.lifetime;
+        if (cz?.staked) { const net = cz.won - cz.staked; sec('The Root Cellar'); row('Staked', formatMoney(cz.staked)); row('Won back', formatMoney(cz.won)); row(net >= 0 ? 'Up' : 'Down', formatMoney(Math.abs(net)), net >= 0 ? 'st-up' : 'st-down');
+          body.appendChild(el('div', 'pc-note', 'Casino winnings are not sales: they never count toward your title.')); }
+      }
+    }, 'stats');
+  }
   openSettings() {
     const g = this.game, s = this.state;   // Build 193: the notebook button (Build 166) needs the farm; without it Settings never opened
     this.show('Settings', body => {
       // sound: three sliders and a mute, kept in the browser rather than the save
       const snd = g.sound, P = snd.prefs;
+      { const b = el('button', 'primary', 'Statistics'); b.onclick = () => this.openStats(); body.appendChild(b); }   // Build 202
       body.appendChild(el('div', 'pc-sec', 'Sound'));
       const slider = (label, key) => {
         const row = el('div', 'set-row'); row.appendChild(el('span', null, label));
@@ -1493,8 +1558,6 @@ export class UI {
         const b = el('button', 'small', `Show the save from before the update (build ${before.build})`); b.onclick = () => { ta.value = before.save; ta.select(); };
         r3.appendChild(b); body.appendChild(r3);
       }
-      const st = g.state.stats;
-      body.appendChild(el('div', 'muted', `Day ${S.dayOf(g.state)} · harvests ${st.harvests} · sold ${st.sold} · earned ${formatMoney(g.state.lifetime)} · breeds ${st.breeds} · discoveries ${st.discoveries}`));
     });
   }
 }

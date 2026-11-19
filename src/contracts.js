@@ -10,7 +10,7 @@ import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { tileAt, BAY } from './world.js';
 import { addItem } from './items.js';
-import { salePrice, formatMoney } from './economy.js';
+import { salePrice, formatMoney, earn, tally } from './economy.js';
 import { dayOf, inBayOf, objTiles, chestTiles } from './sim.js';
 import { scoville } from './genetics.js';
 
@@ -188,7 +188,7 @@ export function contractNight(state) {
     for (const it of t.obj.items || []) for (const c of C.active) {
       if (!it.qty) break; if (!fits(state, c, it)) continue;
       const k = Math.min(it.qty, c.qty - c.delivered); if (k <= 0) continue;
-      const pay = Math.round(salePrice(state, it) * (c.premium || 1) * k * 100) / 100; c.delivered += k; c.paid = Math.round((c.paid + pay) * 100) / 100; it.qty -= k; out.paid += pay; out.n += k;
+      const pay = Math.round(salePrice(state, it) * (c.premium || 1) * k * 100) / 100; c.delivered += k; c.paid = Math.round((c.paid + pay) * 100) / 100; it.qty -= k; out.paid += pay; out.n += k; earn(state, 'contracts', pay); tally(state, it.species, 'sold', k); state.stats.sold = (state.stats.sold || 0) + k;
     }
     t.obj.items = (t.obj.items || []).filter(it => it.qty > 0);
     for (const it of t.obj.items.splice(0)) { const left = addItem(state.chest, { kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }); if (left) t.obj.items.push({ ...it, qty: left }); }
@@ -196,7 +196,7 @@ export function contractNight(state) {
   out.paid = Math.round(out.paid * 100) / 100;
   if (out.n) out.lines.push(`The truck took ${out.n} off the contract pallet: +${formatMoney(out.paid)}.`);
   for (const c of C.active.slice()) {
-    if (c.delivered >= c.qty) { const bonus = Math.round(c.paid * K().bonus * 100) / 100; out.paid += bonus; C.standing++; C.done++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer} has all ${c.qty}: contract done, +${formatMoney(bonus)} bonus. Standing ${C.standing}.`); }
+    if (c.delivered >= c.qty) { const bonus = Math.round(c.paid * K().bonus * 100) / 100; out.paid += bonus; earn(state, 'contracts', bonus); C.standing++; C.done++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer} has all ${c.qty}: contract done, +${formatMoney(bonus)} bonus. Standing ${C.standing}.`); }
     else if (day >= c.due) { const fee = forfeitOf(c); out.paid -= fee; C.standing = Math.max(0, C.standing - 1); C.failed++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer}'s contract ran out ${c.qty - c.delivered} short: ${formatMoney(fee)} forfeit, and your standing slips.`); }
   }
   out.paid = Math.round(out.paid * 100) / 100;

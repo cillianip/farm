@@ -169,4 +169,5 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
       }
     } else text(ctx, String(i + 1), r.x + 2 * U, r.y + 2 * U, 6, '#b8a080');
   });
+  return { money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
 }

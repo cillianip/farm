@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem, removeFromSlot, hasRoom, makeInventory, itemKey, isFood, itemName } from './items.js';
-import { salePrice, formatMoney, SELLABLE, listPrice } from './economy.js';
+import { salePrice, formatMoney, SELLABLE, listPrice, earn, tally } from './economy.js';
 import { fertGrade, STAT_LABEL, GRADE_NUMERAL } from './fertiliser.js';
 import { WILD_BASES, WILD_NAMES, STARTER_KEYS } from './genetics.js';
 import { seedSpecies } from './catalog.js';
@@ -271,7 +271,7 @@ function sell(state, n, slot, qty, each, tip, match) {
   const m = state.market, it = m.counter.slots[slot], total = r2(each * qty + tip);
   removeFromSlot(m.counter, slot, qty);
   state.money = r2(state.money + total);
-  state.stats.earned = r2((state.stats.earned || 0) + total); state.stats.sold = (state.stats.sold || 0) + qty;
+  earn(state, 'stall', total); state.stats.sold = (state.stats.sold || 0) + qty; if (it.species) tally(state, it.species, 'sold', qty);
   m.today.sold += qty; m.today.money = r2(m.today.money + total); m.today.tips = r2(m.today.tips + tip);
   m.lifetime.sold += qty; m.lifetime.money = r2(m.lifetime.money + total);
   bumpRep(state, CONFIG.market.sell.rep.sale + CONFIG.market.sell.rep.tier * tierIdx(state, it));

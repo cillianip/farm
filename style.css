@@ -436,3 +436,16 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .ct-bar i { display: block; height: 100%; } .ct-bar .done { background: #5fa14a; } .ct-bar .wait { background: #e6c23a; }
 .cat-row.wanted { border-color: #b8413a; background: #fbe9d0; }   /* Build 201: the wanted notice */
 .cat-row .ok { color: #3f7a2e; }
+
+/* ---------- Build 202: the stats panel */
+.st-tabs { display: flex; gap: 6px; margin-bottom: 4px; }
+.st-row { padding: 3px 0; border-bottom: 1px dotted #e0cda2; }
+.st-row span:last-child { text-align: right; white-space: nowrap; }
+.st-row.st-up span:last-child { color: #3f7a1f; } .st-row.st-down span:last-child { color: #a0462f; }
+.st-title { font-size: 12px; color: #8a5a1a; margin: 6px 0 4px; }
+.ct-bar.st-bar { width: 160px; height: 9px; }
+.st-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.st-table th { font-size: 7px; color: #8a6a44; text-align: right; padding: 3px 4px; border-bottom: 2px solid #c9a97a; font-weight: normal; }
+.st-table td { text-align: right; padding: 3px 4px; border-bottom: 1px dotted #e0cda2; }
+.st-table th:first-child, .st-table td:first-child { text-align: left; }
+#panel-box[data-key="stats"] #panel-body { min-height: 430px; }   /* the tabs stay put as you switch */
