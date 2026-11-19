@@ -1391,6 +1391,7 @@ export function bottleHeldSprite(sips = 4) {
 }
 // Build 154: a casino chip in pixel art (20×20): a rim of stripes, a raised face, the value on it in the game's font
 export function chipSprite(value, face, ink) {
+  if (value > 100) return vaultChipSprite(value, face, ink);
   return sprite(`chip:${value}:${face}`, 20, 20, (P, ctx) => {
     for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) { const dx = x - 9.5, dy = y - 9.5, r = Math.hypot(dx, dy); if (r > 9.6) continue;
       if (r > 8.6) P.px(x, y, '#1c1612');                                                                  // the edge
@@ -1399,5 +1400,17 @@ export function chipSprite(value, face, ink) {
       else P.px(x, y, face); }
     P.rect(5, 15, 10, 1, 'rgba(0,0,0,0.18)');
     const t = String(value), w = textWidth(t, 1); drawText(ctx, t, Math.round(10 - w / 2), 7, ink, 1, null);
+  });
+}
+// Build 205: the Vault's chips (250 and up): a brass rim with dark notches, a wider face, the value short (1K, 2.5K)
+function vaultChipSprite(value, face, ink) {
+  return sprite(`vchip:${value}:${face}`, 20, 20, (P, ctx) => {
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) { const dx = x - 9.5, dy = y - 9.5, r = Math.hypot(dx, dy); if (r > 9.6) continue;
+      if (r > 8.6) P.px(x, y, '#1c1612');
+      else if (r > 7.2) { const a = (Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI) * 12; P.px(x, y, a % 1 < 0.22 ? '#3b2314' : dx + dy < 0 ? '#ffe27a' : '#c9a227'); }   // brass, notched
+      else P.px(x, y, face); }
+    P.rect(5, 15, 10, 1, 'rgba(0,0,0,0.18)');
+    const t = value >= 1000 ? `${value / 1000}K` : String(value), adv = ch => ch === '.' ? 2 : 4, w = [...t].reduce((a, ch) => a + adv(ch), 0) - 1;
+    let x = Math.round(10 - w / 2); for (const ch of t) { drawText(ctx, ch, ch === '.' ? x - 1 : x, 7, ink, 1, null); x += adv(ch); }
   });
 }

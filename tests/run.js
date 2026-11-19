@@ -2483,5 +2483,14 @@ await test('Build 203: the Vault opens at $100K of lifetime sales; the Clock dea
   const a = S.createState(5), b = S.createState(5); for (const x of [a, b]) { x.minutes = 600; S.travel(x, 'market'); CZ.goDown(x); }
   assert.deepEqual(CZ.clockPost(a).crates, CZ.clockPost(b).crates, 'a lot comes from the seed: reloading never changes it');
 });
+await test('Build 205: you pick the Clock\'s lot size and lots come out worth about that; a new size waits for the next lot', async () => {
+  const CZ = await import('../src/casino.js'), K = CONFIG.casino.vault.clock;
+  const s = S.createState(91); s.minutes = 600; S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 2e5; CZ.goVault(s);
+  for (const size of [100, 1000]) { CZ.setClockSize(s, size); let sum = 0; for (let i = 0; i < 60; i++) { CZ.ensureCellar(s).clock = null; const L = CZ.clockPost(s); assert.equal(L.size, size); sum += CZ.lotWorth(s, L); }
+    assert.ok(sum / 60 > size * 0.7 && sum / 60 < size * 1.45, `lots of about ${size}: ${Math.round(sum / 60)}`); }
+  assert.ok(!CZ.setClockSize(s, 777).ok, 'only the chips');
+  CZ.ensureCellar(s).clock = null; CZ.setClockSize(s, 250); const L = CZ.clockPost(s); CZ.setClockSize(s, 2500); assert.equal(CZ.clockPost(s), L, 'the lot on the table keeps its size'); assert.equal(L.size, 250);
+  assert.ok(CZ.clockPass(s).ok); CZ.clockNext(s); assert.equal(CZ.clockGame(s).size, 2500, 'the next one is the new size');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

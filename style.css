@@ -484,3 +484,4 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .clk-late { animation: czin 0.35s ease-out 1.4s both; }
 .cz-go.clk-stop { font-size: 18px; padding: 14px 40px; animation: czpulse 0.6s ease-in-out infinite alternate; }
 .clk-log { margin-top: 8px; }
+.clk-size { display: flex; align-items: center; gap: 8px; margin-left: auto; } .clk-size-lab { font-size: 7px; color: #8a6a44; white-space: nowrap; }   /* Build 205 */

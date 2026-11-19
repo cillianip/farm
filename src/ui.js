@@ -1057,7 +1057,7 @@ export class UI {
   resultSound(staked, won) { this.game.sound.play(won >= staked * 5 && won > 0 ? 'bigwin' : won > staked ? 'win' : 'lose'); }   // Build 156
   chipRow(values, current, pick) {
     const row = el('div', 'cz-chips'), col = { 1: 'c1', 5: 'c5', 10: 'c10', 25: 'c25', 50: 'c50', 100: 'c100' };
-    const FACE = { 1: ['#d8d2c4', '#3b2314'], 5: ['#c8553d', '#fff3cf'], 10: ['#3f72a8', '#fff3cf'], 25: ['#4a7f33', '#fff3cf'], 50: ['#6a3a8a', '#fff3cf'], 100: ['#26201c', '#f6c453'] };
+    const FACE = { 1: ['#d8d2c4', '#3b2314'], 5: ['#c8553d', '#fff3cf'], 10: ['#3f72a8', '#fff3cf'], 25: ['#4a7f33', '#fff3cf'], 50: ['#6a3a8a', '#fff3cf'], 100: ['#26201c', '#f6c453'], 250: ['#2f7a8a', '#fff3cf'], 500: ['#8a2f5a', '#fff3cf'], 1000: ['#e6c23a', '#3b2314'], 2500: ['#1f3329', '#ffe27a'] };   // Build 205: the Vault's
     for (const v of values) { const b = el('button', `cz-chip px${v === current ? ' on' : ''}`); const cv = document.createElement('canvas'); cv.width = 20; cv.height = 20; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(chipSprite(v, ...(FACE[v] || FACE[1])), 0, 0); b.appendChild(cv); b.title = `$${v} chips`; b.onclick = () => { this.game.sound.play('chip'); pick(v); }; row.appendChild(b); }   // Build 154: pixel-art chips
     return row;
   }
@@ -1366,6 +1366,7 @@ export class UI {
       if (flip) setTimeout(() => { if (this.clockFlip === lot.n) this.clockFlip = null; }, 2500);
       this.casinoHead(body, [`House cut ${Math.round(K.fee * 100)}% on top`, `At most $${K.max.toLocaleString('en-US')} a lot`, '12 crops, 6 face up', `Golden 1 in ${Math.round(1 / K.gold)} · ×${K.goldX}`],
         ['A lot is three crates of four crops. Two in each crate lie face up, picked at random, so what you see is a fair sample of what you don\'t.',
+         'Pick a lot size: each lot is worth about that, give or take. A lot already on the table keeps its size; the new size is for the next one.',
          'START sets the clock falling. The first to press STOP (or Space) buys the lot at the price it shows, plus the house\'s cut.',
          'Then every crate is turned out and the house buys the whole lot from the buyer at full price. What it is worth, less what you paid, is yours.',
          `About one crop in ${Math.round(1 / K.gold)} is golden and worth ${K.goldX} times as much. About one in ${Math.round(1 / K.off)} has gone off and is worth nothing.`,
@@ -1373,7 +1374,7 @@ export class UI {
          `The Vault takes at most $${K.max.toLocaleString('en-US')} for a lot: you can't stop the clock above that.`,
          'Walk away while the clock runs and the lot goes on without you.']);
       const felt = el('div', 'cz-felt clk-felt');
-      felt.appendChild(el('div', 'clk-head', `Lot ${lot.n} · from <b>${esc(lot.farm)}</b> · ${lot.families.map(CZ.clockFamilyWord).join(' and ')}`));
+      felt.appendChild(el('div', 'clk-head', `Lot ${lot.n}${lot.size ? ` · about <b>${formatMoney(lot.size)}</b>` : ''} · from <b>${esc(lot.farm)}</b> · ${lot.families.map(CZ.clockFamilyWord).join(' and ')}`));
       const wrap = el('div', 'clk-wrap'), crates = el('div', 'clk-crates');
       let hid = 0;
       lot.crates.forEach((cr, k) => {
@@ -1410,7 +1411,12 @@ export class UI {
       const bar = el('div', 'cz-bar');
       if (running) { const over = CZ.clockPrice(lot, this.clockRun.f) > K.max, st = el('button', 'cz-go clk-stop', over ? `STOP · under ${formatMoney(K.max)}` : 'STOP'); st.disabled = over; st.onclick = stop; bar.appendChild(st); bar.appendChild(el('div', 'cz-total', '<span>or press Space</span>')); }
       else if (done) { const nx = el('button', 'cz-go', 'NEXT LOT'); nx.onclick = () => { CZ.clockNext(s); this.clockView = null; this.clockFlip = null; g.save(); this.refresh(); }; bar.appendChild(nx); }
-      else { const go = el('button', 'cz-go', 'START THE CLOCK'); go.onclick = run; bar.appendChild(go); bar.appendChild(el('div', 'cz-total', `<span>falls to ${formatMoney(lot.floor)} in ${K.seconds} seconds</span>`)); }
+      else { const go = el('button', 'cz-go', 'START THE CLOCK'); go.onclick = run; bar.appendChild(go);
+        const pass = el('button', 'small', 'Let it go'); pass.title = 'The regulars bid on it without you; it is turned out all the same'; pass.onclick = () => { const r = CZ.clockPass(s); if (r.ok) finish(lot, r.winner); }; bar.appendChild(pass); }   // Build 205
+      if (!running) {   // Build 205: how big a lot you want next; a lot already on the table keeps its size
+        const size = CZ.clockSize(s), box = el('div', 'clk-size'); box.appendChild(el('span', 'clk-size-lab', lot.size !== size && !done ? `Next lot: about ${formatMoney(size)}` : 'Lot size'));
+        box.appendChild(this.chipRow(K.sizes, size, v => { CZ.setClockSize(s, v); g.sound.play('chip'); this.refresh(); })); bar.appendChild(box);
+      }
       body.appendChild(bar);
     }, 'clock');
   }

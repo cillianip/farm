@@ -431,7 +431,8 @@ export const CLOCK_BOTS = [{ name: 'Ottilie', v: 3 }, { name: 'Barnaby', v: 5 },
 // (the golden and spoiled set aside), allowing for the odds of a golden or spoiled one among them
 export function lotGuess(state, lot) {
   const K = CONFIG.casino.vault.clock, up = lot.crates.flat().filter(sl => sl.shown), plain = up.filter(sl => !sl.gold && !sl.off), down = lot.crates.flat().length - up.length;
-  const shown = lotShown(state, lot), each = plain.length ? plain.reduce((a, sl) => a + slotWorth(state, sl), 0) / plain.length : shown / Math.max(1, up.length);
+  const shown = lotShown(state, lot), prior = (lot.size || 0) / (K.crates * K.per) / (1 - K.off - K.gold + K.gold * K.goldX);   // what a plain crop in a lot this size is worth, on average
+  const seen = plain.reduce((a, sl) => a + slotWorth(state, sl), 0), each = prior ? (seen + K.trust * prior) / (plain.length + K.trust) : plain.length ? seen / plain.length : shown / Math.max(1, up.length);   // Build 205: what the face-up crops say, tempered by the lot's size
   return r2(shown + down * each * (1 - K.off - K.gold + K.gold * K.goldX));
 }
 export const CLOCK_FARMS = ['Hill Farm', 'Fen End', 'Low Barn', 'Brook Farm', 'Orchard Row', 'Millstone', 'Crow Hollow', 'Long Acre'];
@@ -451,15 +452,21 @@ export function clockTaker(lot) {
   return best < 0 ? null : { i: best, price: roundPrice(lot.bots[best].stop) };
 }
 // The lot on the table: a new one when the last is done
+// Build 205: the lot size you pick (one of K.sizes) is about what the next lot is worth
+export const clockSize = state => { const c = ensureCellar(state), K = CONFIG.casino.vault.clock; return K.sizes.includes(c.clockSize) ? c.clockSize : K.sizes[2]; };
+export function setClockSize(state, v) { const K = CONFIG.casino.vault.clock; if (!K.sizes.includes(v)) return fail(''); ensureCellar(state).clockSize = v; return { ok: true, msg: '' }; }
 export function clockPost(state) {
   const c = ensureCellar(state); if (c.clock && c.clock.phase === 'up') return c.clock;
-  const K = CONFIG.casino.vault.clock, r = rngFor(state, 'clock');
+  const K = CONFIG.casino.vault.clock, r = rngFor(state, 'clock'), size = clockSize(state);
   const fams = [...new Set(Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0).map(sp => sp.genome.family))];
   const want = fams.length <= 2 ? fams : (() => { const a = r.pick(fams); let b = r.pick(fams); while (b === a) b = r.pick(fams); return [a, b]; })();
   let pool = Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0 && want.includes(sp.genome.family) && state.discovered.includes(sp.id));
   if (pool.length < 2) pool = Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0);
-  const target = Math.exp(r.range(Math.log(K.value[0]), Math.log(K.value[1]))), mean = pool.reduce((a, sp) => a + salePrice(state, { species: sp.id }), 0) / pool.length;
-  const base = target / (K.crates * K.per) / mean;
+  const target = size * Math.exp(K.spread * r.gauss()), slot = target / (K.crates * K.per), price = sp => salePrice(state, { species: sp.id });
+  { const fits = pool.filter(sp => price(sp) <= slot * 1.5); pool = fits.length >= 2 ? fits : [...pool].sort((a, b) => price(a) - price(b)).slice(0, 2); }   // a small lot holds the cheaper crops
+  const mean = pool.reduce((a, sp) => a + price(sp), 0) / pool.length;
+  const stars = 1 + (0.2 * 1 + 0.07 * 2 + 0.03 * 3) * CONFIG.fertiliser.qualityStarValue, spread = Math.exp(0.4 * 0.4 / 2);   // the average lift from starred crops, and from the spread of how many
+  const base = target / (K.crates * K.per) / mean / stars / spread / (1 - K.off - K.gold + K.gold * K.goldX);   // Build 205: so a lot is worth about its size on average
   const crates = [];
   for (let k = 0; k < K.crates; k++) {
     const show = new Set(); while (show.size < K.shown) show.add(r.int(0, K.per - 1));   // which of the four lie face up: any of them
@@ -470,7 +477,7 @@ export function clockPost(state) {
       return sl;
     }));
   }
-  const lot = { n: (c.clockLots = (c.clockLots || 0) + 1), farm: r.pick(CLOCK_FARMS), families: want, crates, phase: 'up' };
+  const lot = { n: (c.clockLots = (c.clockLots || 0) + 1), farm: r.pick(CLOCK_FARMS), families: want, crates, phase: 'up', size };
   const guess = Math.max(50, lotGuess(state, lot));
   lot.start = roundPrice(guess * K.start); lot.floor = roundPrice(guess * K.floor);
   lot.bots = CLOCK_BOTS.map(() => ({ stop: r2(guess * Math.exp(K.mood + K.wobble * r.gauss())) }));   // where each would stop it, this lot only
