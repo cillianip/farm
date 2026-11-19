@@ -164,6 +164,7 @@ export function migrate(state) {
   if (state.market?.at) { const p = state.player, room = state.market.room === 'cellar';
     const ok = (f, x, y) => [[-0.32, -0.12], [0.32, -0.12], [-0.32, 0.1], [0.32, 0.1]].every(([dx, dy]) => f(x + dx, y + dy));
     if (room && !ok(CZ.cellarWalkable, p.x, p.y)) { p.x = CZ.CELLAR.foot.x; p.y = CZ.CELLAR.foot.y; p.sit = null; }
+    else if (state.market.room === 'vault') { if (!ok(CZ.vaultWalkable, p.x, p.y)) { p.x = CZ.VAULT.foot.x; p.y = CZ.VAULT.foot.y; p.sit = null; } }   // Build 203
     else if (!room && !ok(M.walkable, p.x, p.y)) { p.x = M.MARKET.start.x; p.y = M.MARKET.start.y; p.sit = null; } }
   if (state.market) state.market.layout127 = true;
   // Builds 73 to 76 put the bay on your land west of the track: give those tiles back (the board, the stack corner, the truck's spot)
@@ -1977,7 +1978,7 @@ export function makeModelFarm() {
 export function sleep(state, opts = {}) {
   const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [] };
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
-  if (state.market?.at && state.market.room === 'cellar') { state.player.x = 4; state.player.y = 3.2; state.player.dir = 'down'; report.lines.push('You slept it off in the Root Cellar. The cellar never shuts.'); }   // Build 143: open all night: you wake where you were
+  if (state.market?.at && (state.market.room === 'cellar' || state.market.room === 'vault')) { state.market.room = 'cellar'; state.player.x = 4; state.player.y = 3.2; state.player.dir = 'down'; report.lines.push('You slept it off in the Root Cellar. The cellar never shuts.'); }   // Build 143: open all night: you wake where you were
   else if (state.market?.at) { M.arrive(state, 'farm'); report.lines.push('You walked home from the market in the dark.'); }
   // jump to wakeHour of the next day (or of today if it's already past midnight)
   const fedAtBed = Math.min(state.hunger ?? 100, state.thirst ?? 100) / 100;

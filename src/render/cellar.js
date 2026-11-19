@@ -166,3 +166,105 @@ export function eggIcon(kind = 'whole') {
     }
   });
 }
+
+// ---------- The Vault (Build 203) ----------
+// The strong-room behind the cellar: dark green damask over a wood wainscot with a brass rail, a green carpet, banker's
+// lamps, the auction clock (a ring of bulbs) on the back wall, the lot table with its three crates, the bidding desks.
+const BRASS = ['#c9a227', '#ffe27a', '#8a7024'], STEEL = ['#6b7178', '#9aa1a8', '#4a4f55', '#3a3e43'];
+// The iron door (32×32): a brass plaque with its name, two lamps (green: it opens to you; red: not yet), a stone frame
+// and the round safe door; open, the door stands swung back and the room beyond glows
+export function vaultDoorSprite(open = false, lit = true, label = 'VAULT') {
+  return sprite(`vDoor2${open ? 1 : 0}${lit ? 1 : 0}${label}`, 32, 32, (P, ctx) => {
+    P.rect(0, 0, 32, 32, '#2e2722');
+    P.rect(3, 8, 26, 24, STONE[1]); for (let y = 8; y < 32; y += 3) for (let x = 3 + ((y / 3) % 2) * 2; x < 29; x += 4) P.rect(x, y, 3, 2, (x + y) % 3 ? STONE[0] : STONE[2]);   // the frame's stones
+    P.rect(6, 11, 20, 21, '#120e0b');   // the recess
+    if (open) {
+      for (let y = 12; y < 32; y++) P.rect(7, y, 18, 1, `rgba(120,200,140,${(0.08 + (y - 12) / 20 * 0.22).toFixed(2)})`);   // green light from the room beyond
+      P.rect(22, 11, 4, 21, STEEL[2]); P.rect(23, 11, 2, 21, STEEL[0]); P.rect(23, 12, 1, 19, STEEL[1]);   // the door, swung back edge on
+      for (const y of [14, 20, 26]) P.rect(21, y, 1, 2, BRASS[0]);
+    } else {
+      const cx = 16, cy = 21;
+      for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) { const d = Math.hypot(x, y); if (d > 9.6) continue; P.px(cx + x, cy + y, d > 8.6 ? STEEL[3] : d > 7.8 ? STEEL[2] : d > 6.6 ? (x + y < 0 ? STEEL[1] : STEEL[0]) : d > 5.8 ? STEEL[2] : STEEL[0]); }
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; P.px(Math.round(cx + Math.cos(a) * 7.2), Math.round(cy + Math.sin(a) * 7.2), BRASS[0]); }   // the bolts
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + 0.3; for (let r = 2; r <= 5; r++) P.px(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), r === 5 ? BRASS[1] : BRASS[2]); }   // the wheel's spokes
+      P.rect(cx - 1, cy - 1, 3, 3, BRASS[0]); P.px(cx - 1, cy - 1, BRASS[1]);
+    }
+    P.rect(4, 0, 24, 10, '#3b2314'); P.rect(5, 1, 22, 8, BRASS[0]); P.rect(5, 1, 22, 1, BRASS[1]); P.rect(5, 8, 22, 1, BRASS[2]); drawText(ctx, label, 16 - Math.round((label.length * 4 - 1) / 2), 3, '#2a1a10', 1, null);   // the plaque, a pixel of brass round its letters
+    for (const x of [1, 29]) { P.rect(x, 3, 2, 3, '#1c1612'); P.rect(x, 3, 2, 2, lit ? '#5fd16a' : '#d9533a'); P.px(x, 3, lit ? '#c8ffd0' : '#ffb0a0'); }   // its lamps
+  });
+}
+export function vaultWallTile(row = 0, v = 0) {
+  return sprite(`vWall${row}${v}`, 16, 16, P => {
+    if (row === 0) {   // damask
+      P.rect(0, 0, 16, 16, '#1f3329');
+      for (const [x, y] of [[4, 4], [12, 12]]) { P.rect(x - 1, y, 3, 1, '#2a4536'); P.rect(x, y - 1, 1, 3, '#2a4536'); P.px(x, y, '#6b5a24'); }
+      for (const [x, y] of [[12, 4], [4, 12]]) P.px(x, y, '#264030');
+      P.rect(0, 0, 16, 1, '#17261f');
+    } else {           // the wainscot, a brass rail along its top
+      P.rect(0, 0, 16, 16, '#3a2416'); P.rect(0, 0, 16, 1, BRASS[0]); P.rect(0, 1, 16, 1, '#2a1a10');
+      P.rect(2, 4, 12, 9, '#452b1a'); P.rect(2, 4, 12, 1, '#5a3a22'); P.rect(2, 4, 1, 9, '#5a3a22'); P.rect(2, 12, 12, 1, '#2a1a10'); P.rect(13, 4, 1, 9, '#2a1a10');
+      P.rect(0, 15, 16, 1, '#1c120b');
+    }
+  });
+}
+export function vaultEdgeTile(v = 0) {   // the side walls and the front: dark panelling
+  return sprite(`vEdge${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#24170f'); for (let x = v % 2 ? 3 : 7; x < 16; x += 8) P.rect(x, 0, 1, 16, '#1a100a'); P.rect(0, 0, 16, 1, '#2e1e14'); });
+}
+export function vaultFloorTile(v = 0) {   // a green carpet, a lattice and a gold point where its lines cross
+  return sprite(`vFloor${v}`, 16, 16, P => {
+    P.rect(0, 0, 16, 16, ['#2f4a3a', '#2d4738', '#304c3b'][v % 3]);
+    for (let i = 0; i < 16; i++) { P.px(i, i, '#29402f'); P.px(15 - i, i, '#29402f'); }
+    P.px(0, 0, '#8a7a3a'); P.px(8, 8, '#9a8436'); P.px(7, 8, '#6b5f2c'); P.px(9, 8, '#6b5f2c'); P.px(8, 7, '#6b5f2c'); P.px(8, 9, '#6b5f2c');
+  });
+}
+// A banker's lamp on a brass bracket (8×12): a green shade, the light under it
+export function brassLampSprite() {
+  return sprite('vLamp', 8, 12, P => {
+    P.rect(3, 0, 2, 4, BRASS[2]); P.rect(3, 0, 1, 4, BRASS[0]);
+    P.rect(0, 4, 8, 4, '#2f7a4a'); P.rect(1, 4, 6, 1, '#4fae6a'); P.rect(0, 7, 8, 1, '#1f5a34');
+    P.rect(2, 8, 4, 2, '#ffe9a8'); P.px(3, 8, '#fffbe6'); P.rect(1, 10, 6, 1, 'rgba(255,233,168,0.5)');
+  });
+}
+// The auction clock (34×34): a ring of 32 bulbs in a brass rim on a dark face. `lit`: the bulb the price is at; the
+// ones before it (dearer) are out, the ones after it (cheaper) glow dim. mode: idle | run | you | them
+export const CLOCK_BULBS = 32;
+export function clockImage(lit = 0, mode = 'idle', hub = true) {   // hub: the brass boss in the middle (the panel prints the price there instead)
+  return sprite(`vClock${lit}${mode}${hub ? 1 : 0}`, 34, 34, P => {
+    const cx = 17, cy = 17;
+    for (let y = 0; y < 34; y++) for (let x = 0; x < 34; x++) { const d = Math.hypot(x - cx + 0.5, y - cy + 0.5); if (d <= 17) P.px(x, y, d > 15.8 ? '#3b2314' : d > 14.6 ? BRASS[(x + y) % 7 ? 0 : 1] : d > 13.8 ? BRASS[2] : '#15161a'); }
+    const on = mode === 'you' ? ['#7fe08a', '#d8ffd8'] : mode === 'them' ? ['#e0604a', '#ffd0c0'] : ['#ffcf5a', '#fff3cf'];
+    for (let k = 0; k < CLOCK_BULBS; k++) {
+      const a = -Math.PI / 2 + k / CLOCK_BULBS * 2 * Math.PI, bx = Math.round(cx - 0.5 + Math.cos(a) * 11.5), by = Math.round(cy - 0.5 + Math.sin(a) * 11.5);
+      const here = k === lit, past = mode !== 'idle' && k < lit;
+      const col = here ? on[0] : mode === 'idle' ? '#7a5a28' : past ? '#2a241c' : mode === 'run' ? '#b07a28' : '#4a3a24';
+      P.rect(bx, by, 2, 2, col); if (here) { P.px(bx, by, on[1]); for (const [dx, dy] of [[-1, 0], [2, 0], [0, -1], [0, 2], [1, -1], [1, 2], [-1, 1], [2, 1]]) P.px(bx + dx, by + dy, mode === 'run' || mode === 'idle' ? '#a8701e' : on[0]); }
+    }
+    if (hub) { P.rect(cx - 2, cy - 2, 4, 4, BRASS[0]); P.rect(cx - 1, cy - 1, 2, 2, BRASS[1]); }   // the hub
+  });
+}
+// The lot table (64×26): green baize on a brass-edged top, three crates on it: two crops showing in each, two under cloth
+const PRODUCE_DOTS = ['#e8823a', '#d84a4a', '#6faa4f', '#e6c23a', '#a46ad0', '#f0b24a'];
+export function lotTableSprite(sold = false) {
+  return sprite(`vLot${sold ? 1 : 0}`, 64, 26, P => {
+    P.rect(2, 16, 60, 4, '#5a3a20'); P.rect(2, 19, 60, 1, '#3b2314');
+    for (const x of [4, 58]) { P.rect(x, 20, 2, 6, '#3b2314'); P.px(x, 20, '#5a3a20'); }
+    P.rect(0, 12, 64, 5, '#2f6b45'); P.rect(0, 12, 64, 1, BRASS[0]); P.rect(0, 16, 64, 1, BRASS[2]); P.rect(1, 13, 62, 1, '#3f8a59');
+    for (let k = 0; k < 3; k++) {
+      const x = 5 + k * 20;
+      P.rect(x, 3, 14, 11, '#3b2314'); P.rect(x + 1, 4, 12, 9, '#b07a3e'); for (const y of [7, 10]) P.rect(x + 1, y, 12, 1, '#8c5a2b');
+      P.rect(x + 1, 3, 12, 2, '#5a3a20');
+      if (sold) { for (let i = 0; i < 4; i++) P.rect(x + 2 + i * 3, 1, 2, 3, PRODUCE_DOTS[(k * 2 + i) % 6]); }   // turned out: everything showing
+      else { for (const [i, c] of [[0, PRODUCE_DOTS[(k * 2) % 6]], [2, PRODUCE_DOTS[(k * 2 + 3) % 6]]]) { P.rect(x + 2 + i * 3, 1, 3, 3, c); P.px(x + 2 + i * 3, 1, '#ffffffaa'); }
+        for (const i of [1, 3]) { P.rect(x + 2 + i * 3, 2, 3, 2, '#6b5a4a'); P.px(x + 2 + i * 3, 2, '#857262'); } }   // face up, and under cloth
+    }
+  });
+}
+// A bidding desk (20×18): a sloped top with a brass plate, and the big red stop button
+export function bidDeskSprite(pressed = false) {
+  return sprite(`vDesk${pressed ? 1 : 0}`, 20, 18, P => {
+    P.rect(1, 6, 18, 12, '#3b2314'); P.rect(2, 7, 16, 10, '#5a3a20'); P.rect(2, 7, 16, 1, '#7a5232');
+    P.rect(7, 11, 6, 3, BRASS[0]); P.rect(7, 11, 6, 1, BRASS[1]);
+    P.rect(0, 3, 20, 4, '#8c5a2b'); P.rect(0, 3, 20, 1, '#b07a3e'); P.rect(0, 6, 20, 1, '#3b2314');
+    P.rect(8, pressed ? 2 : 0, 4, pressed ? 2 : 3, '#d9533a'); P.rect(8, pressed ? 2 : 0, 4, 1, '#f08a73'); P.rect(7, 3, 6, 1, BRASS[2]);
+  });
+}

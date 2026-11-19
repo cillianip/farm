@@ -6,7 +6,7 @@ import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setA
 import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
-import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite } from './render/cellar.js';
+import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, clockImage, CLOCK_BULBS, lotTableSprite, bidDeskSprite } from './render/cellar.js';
 import { pusherSprite, palletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, basketWornSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
@@ -222,6 +222,7 @@ export class Game {
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
+      if (CZ.inVault(this.state)) { near(CZ.VAULT.lot, () => this.ui.openClock()); near({ ...CZ.VAULT.clock, y: 1, h: 2 }, () => this.ui.openClock()); if (best) best.open(); return; }   // Build 203
       if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the wheel, the bar, the tables (Build 143: checked first, so the square's stalls are never "near" down here; the stairs you walk up)
         const Cl = CZ.CELLAR; near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
         near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace()); near(Cl.egg, () => this.ui.openEgg());
@@ -402,6 +403,7 @@ export class Game {
       case 'basket': { this.ui.openBasket(); return true; }
       case 'race': { this.ui.openRace(); return true; }
       case 'egg': { this.ui.openEgg(); return true; }
+      case 'clock': { this.ui.openClock(); return true; }   // Build 203
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
       case 'forklift': { const r = S.mountForklift(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.4, '#ffffff'); this.sound.play(r.float === 'On' ? 'switch' : 'drop'); this.save(); } return true; }
@@ -451,6 +453,7 @@ export class Game {
   }
   // what the hover card shows as the tile's title
   tileInfo(x, y, plain = false) {
+    if (CZ.inVault(this.state)) return this.vaultInfo(x, y);   // Build 203
     if (CZ.inCellar(this.state)) return this.cellarInfo(x, y);   // Build 143: the cellar's own things, not the square's
     if (this.state.market?.at) return this.marketInfo(x, y);
     const w = this.state.world, t = tileAt(w, x, y);
@@ -529,7 +532,7 @@ export class Game {
     this.perfTick(now, gap, work);
     requestAnimationFrame(t => this.frame(t));
   }
-  whereNow() { const s = this.state; return [CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
+  whereNow() { const s = this.state; return [CZ.inVault(s) ? 'vault' : CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
   fault(e, where) { if (DIAG.logError(e, `${where} · ${this.whereNow()}`)) this.ui.toast('Something went wrong. Settings → Problem report has the details.'); this.action = null; }
   // F3: the frame rate and the worst frame of the last few seconds, in a corner
   perfTick(now, gap, work) {
@@ -612,7 +615,7 @@ export class Game {
     if (this.splat) { this.splat.t += dt; if (this.splat.t > 2.5) this.splat = null; }
     // the midday cart: rolls up the track, takes the crate, rolls away
     // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
-    const V = CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.CELLAR.w, y1: CZ.CELLAR.h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
+    const V = CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
     this.mouse.tx = Math.floor((this.mouse.x + this.cam.x) / T); this.mouse.ty = Math.floor((this.mouse.y + this.cam.y) / T);
@@ -672,15 +675,17 @@ export class Game {
     const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (this.state.barrow?.held ? CONFIG.barrow.speed : 1) * (this.state.forklift?.mounted ? CONFIG.forklift.speed : 1) * wf;
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
-    const free = CZ.inCellar(this.state) ? body(CZ.cellarWalkable) : this.state.market?.at ? body(M.walkable) : (x, y) => !isBlockedAt(w, x - rad, y - rad) && !isBlockedAt(w, x + rad, y - rad) && !isBlockedAt(w, x - rad, y + rad) && !isBlockedAt(w, x + rad, y + rad);
+    const free = CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !isBlockedAt(w, x - rad, y - rad) && !isBlockedAt(w, x + rad, y - rad) && !isBlockedAt(w, x - rad, y + rad) && !isBlockedAt(w, x + rad, y + rad);
     const x0 = p.x, y0 = p.y;
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
     if (stuck || free(p.x + dx * sp, p.y)) p.x += dx * sp;
     if (stuck || free(p.x, p.y + dy * sp)) p.y += dy * sp;
     { const d = Math.hypot(p.x - x0, p.y - y0), st = this.state.stats; if (st && d > 0) st[fork ? 'drove' : 'walked'] = (st[fork ? 'drove' : 'walked'] || 0) + d; }   // Build 202: a tile is a metre
     if (dy < 0 && this.state.market?.at && !this.stairs) {   // Build 143: walk up into the cellar's door, or up its stairs
-      const D = CZ.inCellar(this.state) ? { x: CZ.CELLAR.door.x, y: 2.75, r: 0.75 } : { x: MARKET.cellar.door.x, y: 6.4, r: 0.55 };
-      if (Math.abs(p.x - D.x) < D.r && p.y < D.y) this.useStairs(CZ.inCellar(this.state) ? 'up' : 'down');
+      const vault = CZ.inVault(this.state), D = vault ? { x: CZ.VAULT.door.x, y: 2.75, r: 0.75 } : CZ.inCellar(this.state) ? { x: CZ.CELLAR.door.x, y: 2.75, r: 0.75 } : { x: MARKET.cellar.door.x, y: 6.4, r: 0.55 };
+      if (Math.abs(p.x - D.x) < D.r && p.y < D.y) this.useStairs(vault ? 'vaultOut' : CZ.inCellar(this.state) ? 'up' : 'down');
+      else if (!vault && CZ.inCellar(this.state) && Math.abs(p.x - CZ.CELLAR_VAULT_DOOR.at.x) < 0.75 && p.y < 2.75) {   // Build 203: the iron door to the Vault
+        if (CZ.vaultOpen(this.state)) this.useStairs('vaultIn'); else if (!this.vaultToast || performance.now() - this.vaultToast > 4000) { this.vaultToast = performance.now(); this.ui.toast(CZ.goVault(this.state).msg); this.sound.play('lose'); } }
     }
     if (wheels && this.rollV > 0.5 && Math.hypot(p.x - x0, p.y - y0) < sp * 0.15) {   // ran into something: a thud, a jolt, start again
       this.rollV = 0; if (!this.jolt) { this.jolt = 0.18; this.sound.play('drop'); }
@@ -1101,7 +1106,9 @@ export class Game {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
         // Build 150: cut off at the doorway, so you go in through it (not over its stones): the opening, and the ground below
         ctx.beginPath();
-        if (CZ.inCellar(s)) { const Cs = CZ.CELLAR.stairs, sx0 = Cs.x * T - cx, sy0 = Cs.y * T - cy; ctx.rect(sx0 + 3 * u1, sy0 + 4 * u1, 26 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
+        const vd = this.stairs && /^vault/.test(this.stairs.dir);   // Build 203: through the iron door, not the stairs
+        if (vd) { const Dv = CZ.inVault(s) ? { x: CZ.VAULT.door.x - 1 } : { x: CZ.CELLAR_VAULT_DOOR.x }, sx0 = Dv.x * T - cx, sy0 = -cy; ctx.rect(sx0 + 7 * u1, sy0 + 11 * u1, 18 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
+        else if (CZ.inCellar(s)) { const Cs = CZ.CELLAR.stairs, sx0 = Cs.x * T - cx, sy0 = Cs.y * T - cy; ctx.rect(sx0 + 3 * u1, sy0 + 4 * u1, 26 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
         else { const Ce = MARKET.cellar, sx0 = Ce.x * T - cx, sy0 = (Ce.y + Ce.h) * T - cy - 36 * u1; ctx.rect(sx0 + 10 * u1, sy0 + 19 * u1, 12 * u1, 17 * u1); ctx.rect(-9999, sy0 + 36 * u1, 99999, 99999); }
         ctx.clip(); ctx.translate(fxp, fyp); ctx.scale(fx0.scale, fx0.scale); ctx.translate(-fxp, -fyp); ctx.filter = `brightness(${(1 - fx0.dark).toFixed(2)})`; }   // Build 143: going in at a door: smaller and darker
       try { this.drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame); } finally { if (fx0) ctx.restore(); }
@@ -1262,7 +1269,7 @@ export class Game {
       const t0 = this.stairs.t - 0.9, D = 1.9, a = t0 < 0 ? 0 : t0 < 0.4 ? t0 / 0.4 : t0 < D - 0.4 ? 1 : Math.max(0, 1 - (t0 - (D - 0.4)) / 0.5);
       if (a > 0) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
       const ca = t0 < 0.25 ? 0 : t0 < 0.55 ? (t0 - 0.25) / 0.3 : t0 < D - 0.5 ? 1 : Math.max(0, 1 - (t0 - (D - 0.5)) / 0.3);
-      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), txt = this.stairs.dir === 'down' ? 'THE ROOT CELLAR' : 'THE MARKET', sub = this.stairs.dir === 'down' ? 'OPEN ALL HOURS' : '';
+      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, txt = dir === 'vaultIn' ? 'THE VAULT' : dir === 'down' || dir === 'vaultOut' ? 'THE ROOT CELLAR' : 'THE MARKET', sub = dir === 'down' ? 'OPEN ALL HOURS' : dir === 'vaultIn' ? 'HIGH STAKES' : '';
         drawText(ctx, txt, (this.vw - textWidth(txt, sc)) / 2, this.vh / 2 - 6 * sc, `rgba(246,196,83,${ca.toFixed(2)})`, sc, null);
         if (sub) drawText(ctx, sub, (this.vw - textWidth(sub, 2)) / 2, this.vh / 2 + 4 * sc, `rgba(245,230,195,${(ca * 0.8).toFixed(2)})`, 2, null); } }
     if (this.trip) { const t0 = this.trip.t, a = t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
@@ -1335,7 +1342,8 @@ export class Game {
     img(rugSprite(110, 46), X(5.8), Y(3.3));   // Build 153: the aisle from the stairs to the wheel
     img(cellarStairsSprite(), X(Cl.stairs.x), Y(0)); img(cellarSignSprite(), X(Cl.stairs.x) - 7 * u, Y(0) + u);
     img(barShelfSprite(), X(Cl.bar.x), Y(0) + 4 * u);
-    for (const lx of [1.6, 6.2, 11.6, 16.6]) img(wallLanternSprite(), X(lx), Y(0.6));
+    img(vaultDoorSprite(/^vault/.test(this.stairs?.dir || ''), CZ.vaultOpen(s)), X(CZ.CELLAR_VAULT_DOOR.x), Y(0));   // Build 203: the iron door to the Vault
+    for (const lx of [1.6, 11.6, 16.6]) img(wallLanternSprite(), X(lx), Y(0.6));
     // the wheel: idling round slowly, or as the game turns it
     const turn = this.ui.wheelTurn ?? (now / 9000) % (2 * Math.PI), wsz = 44;
     ctx.fillStyle = '#3b2314'; ctx.fillRect(X(Cl.wheel.x + 2) - 2 * u, Y(1.2), 4 * u, 16 * u);   // its post
@@ -1361,7 +1369,7 @@ export class Game {
     // big gradients a frame made the cellar crawl), with the flicker as a gentle change in its strength
     const L = this.cellarLight && this.cellarLight.w === W * T && this.cellarLight.h === H * T ? this.cellarLight : (this.cellarLight = (() => {
       const c = document.createElement('canvas'); c.width = W * T; c.height = H * T; const g2 = c.getContext('2d');
-      for (const [lx, ly] of [[1.8, 0.9], [6.4, 0.9], [11.8, 0.9], [16.8, 0.9], [4, 0.4], [9, 1], [13.5, 1], [10, 7.6]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4.5 * T); gr.addColorStop(0, 'rgba(255,190,90,0.22)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
+      for (const [lx, ly] of [[1.8, 0.9], [6, 1.2], [11.8, 0.9], [16.8, 0.9], [4, 0.4], [9, 1], [13.5, 1], [10, 7.6]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4.5 * T); gr.addColorStop(0, 'rgba(255,190,90,0.22)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
       return { c, w: W * T, h: H * T };
     })());
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9 + 0.1 * Math.sin(now / 130) * Math.sin(now / 317); ctx.drawImage(L.c, X(0), Y(0)); ctx.restore();
@@ -1373,13 +1381,67 @@ export class Game {
     if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: H });
   }
+  // Build 203: the Vault. Damask over a wainscot, a green carpet, banker's lamps; the clock on the back wall, the lot
+  // table under it, the three regulars at their desks facing it; the iron door back to the cellar.
+  renderVault(now) {
+    const ctx = this.ctx, s = this.state, u = CONFIG.scale, V = CZ.VAULT, W = V.w, H = V.h, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
+    const X = x => x * T - cx, Y = y => y * T - cy, img = (im, x, y, w = im.width, h = im.height) => ctx.drawImage(im, Math.round(x), Math.round(y), w * u, h * u);
+    ctx.fillStyle = '#0c0a08'; ctx.fillRect(0, 0, this.vw, this.vh);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) img(y < 2 && x > 0 && x < W - 1 ? vaultWallTile(y) : x === 0 || x === W - 1 || y === H - 1 || y < 2 ? vaultEdgeTile(x + y) : vaultFloorTile((x * 7 + y * 3) % 3), X(x), Y(y));
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(X(1), Y(2), (W - 2) * T, 3 * u);   // the wall's shadow on the carpet
+    for (const x of [0, W - 1]) { ctx.fillStyle = '#140d08'; ctx.fillRect(X(x) + (x ? 0 : 12 * u), Y(2), 4 * u, (H - 3) * T); }
+    img(vaultDoorSprite(/^vault/.test(this.stairs?.dir || ''), true, 'EXIT'), X(V.door.x - 1), Y(0));
+    for (const lx of V.lamps) img(brassLampSprite(), X(lx), Y(0.35));
+    // the clock: idling round, or as the panel runs it
+    const cv = this.ui.clockView, lit = cv ? cv.lit : Math.floor(now / 140) % CLOCK_BULBS, mode = cv ? cv.mode : 'idle';
+    ctx.fillStyle = '#3b2314'; ctx.fillRect(X(V.clock.x + 1.5) - 2 * u, Y(1.6), 4 * u, 10 * u);   // its bracket
+    img(clockImage(lit, mode), X(V.clock.x + 1.5) - 17 * u, Y(0) - 2 * u);
+    const drawables = [];
+    const person = (v, x, y, dir) => drawables.push({ y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(x * T) - cx - 10, Math.round(y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, dir, 0), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } });
+    person(7, V.clock.x + 3.6, 2.55, 'down');   // the auctioneer, by the clock
+    const lot = CZ.ensureCellar(s).clock, sold = lot?.phase === 'done';
+    drawables.push({ y: V.lot.y + V.lot.h, draw: () => img(lotTableSprite(sold), X(V.lot.x), Y(V.lot.y + V.lot.h) - 26 * u) });
+    const pressed = this.ui.clockView?.taker;
+    V.desks.forEach((d, i) => {
+      drawables.push({ y: d.y + 0.3, draw: () => img(bidDeskSprite(pressed === i), X(d.x) - 10 * u, Y(d.y + 0.3) - 18 * u) });
+      const look = Math.floor(now / 3100 + i * 1.7) % 6 === 0 ? ['left', 'right', 'down'][i] : 'up';
+      person(CZ.CLOCK_BOTS[i].v, d.x, d.y + 0.75, cv && cv.mode === 'run' ? 'up' : look);
+    });
+    const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
+    // the light: warm pools under the lamps, the clock's own glow; dark at the edges
+    const L = this.vaultLight && this.vaultLight.w === W * T ? this.vaultLight : (this.vaultLight = (() => {
+      const c = document.createElement('canvas'); c.width = W * T; c.height = H * T; const g2 = c.getContext('2d');
+      for (const [lx, ly, a] of [...V.lamps.map(x => [x + 0.25, 1.1, 0.2]), [V.clock.x + 1.5, 1, 0.16], [7, 4.2, 0.12], [7, 7, 0.1]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4 * T); gr.addColorStop(0, `rgba(255,214,140,${a})`); gr.addColorStop(1, 'rgba(255,214,140,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
+      return { c, w: W * T, h: H * T };
+    })());
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95 + 0.05 * Math.sin(now / 410); ctx.drawImage(L.c, X(0), Y(0)); ctx.restore();
+    const Vg = this.vaultVig && this.vaultVig.w === this.vw && this.vaultVig.h === this.vh && this.vaultVig.x === X(W / 2) && this.vaultVig.y === Y(H / 2) ? this.vaultVig : (this.vaultVig = (() => {
+      const c = document.createElement('canvas'); c.width = this.vw; c.height = this.vh; const g2 = c.getContext('2d'), vg = g2.createRadialGradient(X(W / 2), Y(H / 2), T * 2.5, X(W / 2), Y(H / 2), T * 9);
+      vg.addColorStop(0, 'rgba(6,10,8,0)'); vg.addColorStop(1, 'rgba(6,10,8,0.6)'); g2.fillStyle = vg; g2.fillRect(0, 0, this.vw, this.vh); return { c, w: this.vw, h: this.vh, x: X(W / 2), y: Y(H / 2) };
+    })());
+    ctx.drawImage(Vg.c, 0, 0);
+    if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
+    this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: H });
+  }
+  vaultInteractables() {
+    const V = CZ.VAULT;
+    return [{ kind: 'clock', near: V.lot, rect: [V.lot.x * 16, V.lot.y * 16 - 6, 64, 30], label: 'The Clock  (E: bid)' }, { kind: 'clock', near: V.lot, rect: [V.clock.x * 16, 0, 48, 34], label: 'The Clock  (E: bid)' }];
+  }
+  vaultInfo(x, y) {
+    const V = CZ.VAULT, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
+    if (inR(V.clock) || inR(V.lot)) return { title: 'The Clock', sub: 'A lot of three crates, half of it face up. The price falls; the first to stop it buys. Click to bid.' };
+    const d = V.desks.findIndex(q => Math.abs(x + 0.5 - q.x) < 1 && y >= q.y - 1 && y <= q.y + 1); if (d >= 0) { const B = CZ.CLOCK_BOTS[d]; return { title: B.name, sub: `A regular at the Clock: ${B.says}.` }; }
+    if (x >= V.door.x - 1 && x < V.door.x + 1 && y < 3) return { title: 'Back to the cellar', sub: 'Walk up into the door.' };
+    return null;
+  }
   // Build 138: down to the Root Cellar and back up: a quick fade with the place changing in the dark
   // Build 143: walk into the door (or up the stairs) and you go: you walk on into it, smaller and darker as you go; the
   // dark, the place's name; then you come out at the other end, growing back to your size as you step off.
   useStairs(dir) {
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.state.carrying) { this.ui.toast('Put down what you carry first'); return; }
-    const s = this.state, p = s.player, door = dir === 'down' ? MARKET.cellar.door : CZ.CELLAR.door;
+    const s = this.state, p = s.player, door = dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
   }
@@ -1388,8 +1450,8 @@ export class Game {
     const ease = k => k * k * (3 - 2 * k);
     if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
     if (!st.done && st.t >= IN + 0.4) {   // in the dark: the place changes
-      st.done = true; const r = st.dir === 'down' ? CZ.goDown(s) : CZ.goUp(s, MARKET.cellar.door); st.msg = r.msg;
-      st.from = { x: p.x, y: p.y }; st.to = st.dir === 'down' ? CZ.CELLAR.foot : MARKET.cellar.out;
+      st.done = true; const r = st.dir === 'down' ? CZ.goDown(s) : st.dir === 'vaultIn' ? CZ.goVault(s) : st.dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door); st.msg = r.msg;
+      st.from = { x: p.x, y: p.y }; st.to = st.dir === 'down' ? CZ.CELLAR.foot : st.dir === 'vaultIn' ? CZ.VAULT.foot : st.dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out;
     }
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
     const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
@@ -1408,6 +1470,7 @@ export class Game {
   }
   marketInteractables() {
     const s = this.state, it = this.hotbarItem(), out = [];
+    if (CZ.inVault(s)) return this.vaultInteractables();   // Build 203
     if (CZ.inCellar(s)) return this.cellarInteractables();
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
@@ -1441,6 +1504,7 @@ export class Game {
     if (inR(Cl.egg, 0.5)) return { title: 'Rotten Egg', sub: 'Hettie, Bram and Wren. Sell your crates, call the liars, and don\'t crack the rotten egg. Click to sit down.' };
     if (inR(Cl.bar)) return { title: 'The bar', sub: 'A drink, and the cashier\'s tally. Click to open.' };
     if (inR({ ...Cl.stairs, h: 3 })) return { title: 'Up to the market', sub: 'Walk up the stairs.' };
+    { const D = CZ.CELLAR_VAULT_DOOR; if (inR({ ...D, h: 3 })) return CZ.vaultOpen(this.state) ? { title: 'The Vault', sub: 'High stakes, behind the iron door. The Clock: bid against the regulars for lots of crops. Walk up into the door.' } : { title: 'The Vault', sub: `Shut to you. It opens to farms that have sold ${formatMoney(CONFIG.casino.vault.unlock)} in their life. Yours so far: ${formatMoney(this.state.lifetime || 0)}.` }; }   // Build 203
     return null;
   }
   marketInfo(x, y) {
@@ -1461,6 +1525,7 @@ export class Game {
   }
   // The market scene: the square under the trees, the fountain, three stalls across the top, the shoppers on their round, you.
   renderMarket(now) {
+    if (CZ.inVault(this.state)) return this.renderVault(now);   // Build 203
     if (CZ.inCellar(this.state)) return this.renderCellar(now);
     const ctx = this.ctx, s = this.state, m = s.market, u = CONFIG.scale, W = MARKET.w, H = MARKET.h, G = MARKET.gate;
     const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);

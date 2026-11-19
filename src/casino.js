@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { ensureMarket, setOpen } from './market.js';
 import { addItem, hasRoom } from './items.js';
+import { salePrice } from './economy.js';
 
 const fail = msg => ({ ok: false, msg });
 const r2 = v => Math.round(v * 100) / 100;
@@ -44,7 +45,7 @@ export function ensureCellar(state) {
   if (m.cellar.liar) delete m.cellar.liar;   // Build 155: Liar's Seeds is gone (a game left open in a save is dropped)
   return m.cellar;
 }
-export const inCellar = state => !!state.market?.at && state.market.room === 'cellar';
+export const inCellar = state => !!state.market?.at && (state.market.room === 'cellar' || state.market.room === 'vault');   // Build 203: below the market, either room
 
 // Down the steps and back up. Going down shuts your stall: nobody minds it while you are below.
 export function goDown(state) {
@@ -387,3 +388,113 @@ export function eggBotStep(state) {
   if (!pick.length) pick.push(0);
   layCards(state, g, i, pick); return { ok: true, msg: '' };
 }
+
+// ---------- The Vault (Build 203) ----------
+// A strong-room behind the iron door in the cellar's back wall, open once the farm has sold $100K in its life. Its
+// game is the Clock, the flower market's falling-price auction: a lot of three crates, four crops in each, two of each
+// crate face up (chosen at random, so they are a fair sample) and the rest face down. The price starts high and falls;
+// the first to stop it buys the lot at that price. Three regulars bid against you. The house then buys every crop at
+// full price, so the lot's worth less what you paid is what you make. The regulars guess the lot by doubling what
+// they can see; that is their mistake to read.
+export const VAULT = {
+  w: 14, h: 10,
+  door: { x: 3.5, y: 1.5 }, foot: { x: 3.5, y: 3.2 },   // the iron door back to the cellar, in the back wall
+  clock: { x: 5.5, y: 0, w: 3, h: 2 },                   // the auction clock on the back wall
+  lot: { x: 5, y: 3.3, w: 4, h: 1.2 },                  // the table the crates stand on
+  desks: [{ x: 3, y: 6.6 }, { x: 7, y: 6.6 }, { x: 11, y: 6.6 }],   // the regulars at their bidding desks, facing the clock
+  lamps: [1.2, 4.85, 9.1, 12.3],
+};
+const VSOLID = [VAULT.lot, ...VAULT.desks.map(d => ({ x: d.x - 0.7, y: d.y - 0.4, w: 1.4, h: 0.9 }))];
+export function vaultWalkable(x, y) {
+  if (x < 1.3 || x > VAULT.w - 1.3 || y < 2.35 || y > VAULT.h - 1.2) return false;
+  return !VSOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+}
+export const inVault = state => !!state.market?.at && state.market.room === 'vault';
+export const vaultOpen = state => (state.lifetime || 0) >= CONFIG.casino.vault.unlock;
+// The cellar's iron door: through to the Vault, and back
+export const CELLAR_VAULT_DOOR = { x: 5, y: 0, w: 2, h: 2, at: { x: 6, y: 1.5 }, out: { x: 6, y: 3.2 } };   // between the stairs and the wheel, clear of the HUD's corners
+export function goVault(state) {
+  const m = ensureMarket(state); if (m.room !== 'cellar') return fail('');
+  if (!vaultOpen(state)) return fail(`The Vault opens to farms that have sold $${(CONFIG.casino.vault.unlock / 1000).toFixed(0)}K in their life. Yours: $${((state.lifetime || 0) / 1000).toFixed(1)}K.`);
+  m.room = 'vault'; ensureCellar(state); state.player.sit = null; state.player.x = VAULT.door.x; state.player.y = VAULT.door.y; state.player.dir = 'down';
+  return { ok: true, msg: '' };
+}
+export function leaveVault(state) {
+  const m = ensureMarket(state); if (m.room !== 'vault') return fail('');
+  m.room = 'cellar'; state.player.x = CELLAR_VAULT_DOOR.at.x; state.player.y = CELLAR_VAULT_DOOR.at.y; state.player.dir = 'down';
+  return { ok: true, msg: '' };
+}
+
+// The regulars: how they guess a lot (twice what is face up) and how far under that guess they stop the clock.
+// `keen`: the share of their guess they will pay; `wobble`: how far their sums wander.
+export const CLOCK_BOTS = [
+  { name: 'Ottilie', v: 3, keen: 0.95, wobble: 0.06, says: 'careful' },
+  { name: 'Barnaby', v: 5, keen: 1.0, wobble: 0.08, says: 'keen' },
+  { name: 'Ruth', v: 1, keen: 0.96, wobble: 0.18, says: 'a gambler' },
+];
+export const CLOCK_FARMS = ['Hill Farm', 'Fen End', 'Low Barn', 'Brook Farm', 'Orchard Row', 'Millstone', 'Crow Hollow', 'Long Acre'];
+const FAMILY_WORD = { root: 'roots', bush: 'bush crops', vine: 'vines', grain: 'grain', flower: 'flowers', gourd: 'gourds' };
+export const clockFamilyWord = f => FAMILY_WORD[f] || f;
+export const clockGame = state => ensureCellar(state).clock || null;
+// what a crop in a lot is worth to the house: full price, gold many times over, a spoiled one nothing
+export const slotWorth = (state, sl) => sl.off ? 0 : r2(salePrice(state, { species: sl.species, q: sl.q || 0 }) * sl.qty * (sl.gold ? CONFIG.casino.vault.clock.goldX : 1));
+export const lotShown = (state, lot) => r2(lot.crates.flat().filter(sl => sl.shown).reduce((a, sl) => a + slotWorth(state, sl), 0));
+export const lotWorth = (state, lot) => r2(lot.crates.flat().reduce((a, sl) => a + slotWorth(state, sl), 0));
+const roundPrice = v => v >= 1000 ? Math.round(v / 25) * 25 : Math.round(v / 5) * 5;
+// The price at a point on the clock, f from 0 (it starts) to 1 (the floor)
+export const clockPrice = (lot, f) => roundPrice(lot.start - (lot.start - lot.floor) * Math.max(0, Math.min(1, f)));
+// The regular who stops it first, if anyone does before the floor
+export function clockTaker(lot) {
+  let best = -1; lot.bots.forEach((b, i) => { if (b.stop >= lot.floor && (best < 0 || b.stop > lot.bots[best].stop)) best = i; });
+  return best < 0 ? null : { i: best, price: roundPrice(lot.bots[best].stop) };
+}
+// The lot on the table: a new one when the last is done
+export function clockPost(state) {
+  const c = ensureCellar(state); if (c.clock && c.clock.phase === 'up') return c.clock;
+  const K = CONFIG.casino.vault.clock, r = rngFor(state, 'clock');
+  const fams = [...new Set(Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0).map(sp => sp.genome.family))];
+  const want = fams.length <= 2 ? fams : (() => { const a = r.pick(fams); let b = r.pick(fams); while (b === a) b = r.pick(fams); return [a, b]; })();
+  let pool = Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0 && want.includes(sp.genome.family) && state.discovered.includes(sp.id));
+  if (pool.length < 2) pool = Object.values(state.species).filter(sp => !sp.sterile && sp.value > 0);
+  const target = Math.exp(r.range(Math.log(K.value[0]), Math.log(K.value[1]))), mean = pool.reduce((a, sp) => a + salePrice(state, { species: sp.id }), 0) / pool.length;
+  const base = target / (K.crates * K.per) / mean;
+  const crates = [];
+  for (let k = 0; k < K.crates; k++) {
+    const show = new Set(); while (show.size < K.shown) show.add(r.int(0, K.per - 1));   // which of the four lie face up: any of them
+    crates.push(Array.from({ length: K.per }, (_, i) => {
+      const sp = r.pick(pool), x = r(), q = x < 0.03 ? 3 : x < 0.1 ? 2 : x < 0.3 ? 1 : 0;
+      const sl = { species: sp.id, q, qty: Math.max(1, Math.round(base * Math.exp(0.4 * r.gauss()))), shown: show.has(i) };
+      const y = r(); if (y < K.gold) sl.gold = true; else if (y < K.gold + K.off) sl.off = true;
+      return sl;
+    }));
+  }
+  const lot = { n: (c.clockLots = (c.clockLots || 0) + 1), farm: r.pick(CLOCK_FARMS), families: want, crates, phase: 'up' };
+  const shown = lotShown(state, lot), guess = Math.max(50, shown * (K.crates * K.per) / (K.crates * K.shown));
+  lot.start = roundPrice(guess * K.start); lot.floor = roundPrice(guess * K.floor);
+  lot.bots = CLOCK_BOTS.map(B => ({ stop: r2(guess * B.keen * Math.exp(B.wobble * r.gauss())) }));
+  c.clock = lot; return lot;
+}
+// You stop the clock at this price: the lot is yours if no regular stopped it first
+export function clockBuy(state, price) {
+  const lot = clockGame(state); if (!lot || lot.phase !== 'up') return fail('No lot on the table');
+  const K = CONFIG.casino.vault.clock, tk = clockTaker(lot);
+  price = roundPrice(price);
+  if (price > lot.start || price < lot.floor) return fail('The clock is not there');
+  if (tk && price < tk.price) return fail(`${CLOCK_BOTS[tk.i].name} stopped it first`);
+  const fee = r2(price * K.fee), bad = checkStakes(state, price + fee, { min: K.min, max: Infinity });   // no top limit: a lot is what the clock says if (bad) return bad;
+  stake(state, r2(price + fee));
+  const worth = lotWorth(state, lot); payout(state, worth);
+  Object.assign(lot, { phase: 'done', winner: 'you', price, fee, worth }); c_last(state, lot);
+  return { ok: true, msg: '', price, fee, worth, net: r2(worth - price - fee) };
+}
+// The clock ran on: the regular who stopped it has the lot (or nobody, at the floor); it is turned out all the same
+export function clockPass(state) {
+  const lot = clockGame(state); if (!lot || lot.phase !== 'up') return fail('No lot on the table');
+  const tk = clockTaker(lot); Object.assign(lot, { phase: 'done', winner: tk ? tk.i : null, price: tk ? tk.price : null, worth: lotWorth(state, lot) }); c_last(state, lot);
+  return { ok: true, msg: '', winner: tk?.i ?? null, price: tk?.price ?? null, worth: lot.worth };
+}
+function c_last(state, lot) { const c = ensureCellar(state); (c.clockLog = c.clockLog || []).unshift({ n: lot.n, winner: lot.winner, price: lot.price, worth: lot.worth }); c.clockLog.length = Math.min(c.clockLog.length, 6); }
+export function clockNext(state) { const c = ensureCellar(state); if (c.clock?.phase === 'up') return fail('This lot is still up'); c.clock = null; clockPost(state); return { ok: true, msg: '' }; }
+// Build 203: which room you're in below, and where you can walk in it
+export const roomOf = state => inVault(state) ? VAULT : CELLAR;
+export const walkableHere = state => inVault(state) ? vaultWalkable : cellarWalkable;
