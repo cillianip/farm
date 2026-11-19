@@ -505,3 +505,26 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .clk-crate-res { margin-top: 4px; font-size: 7px; color: #f5e6c3; text-align: center; } .clk-crate-res.up { color: #b8f0a0; } .clk-crate-res.down { color: #ffb0a0; }
 .clk-bot.you { background: rgba(255,226,122,0.18); } .clk-bot b i { font-style: normal; color: #ffe27a; font-size: 6px; }
 .cz-go.clk-stop:disabled { animation: none; font-size: 12px; padding: 12px 22px; }
+/* ---------- Build 209: the Auction (compact, so it all fits) */
+#panel-box[data-key="clock"] { width: 760px; }
+#panel-box[data-key="clock"] .clk-felt { padding: 10px; }
+#panel-box[data-key="clock"] .clk-head { margin-bottom: 6px; }
+#panel-box[data-key="clock"] .clk-board { gap: 4px; margin-bottom: 4px; }
+#panel-box[data-key="clock"] .clk-bd { padding: 2px 6px 2px 2px; } #panel-box[data-key="clock"] .clk-bd canvas { width: 22px; height: 22px; }
+#panel-box[data-key="clock"] .clk-sums { margin: 2px 0 8px; }
+#panel-box[data-key="clock"] .clk-crate .clk-slot { min-height: 58px; padding: 2px; }
+#panel-box[data-key="clock"] .clk-ic { width: 30px; height: 30px; }
+#panel-box[data-key="clock"] .clk-what { font-size: 6px; } #panel-box[data-key="clock"] .clk-worth { font-size: 7px; }
+#panel-box[data-key="clock"] .clk-back { font-size: 14px; }
+.au-side { width: 196px; display: flex; flex-direction: column; gap: 6px; }
+.au-bid { background: #15161a; border: 3px solid #c9a227; box-shadow: inset 0 0 0 2px #3b2314; padding: 10px 8px; text-align: center; display: flex; flex-direction: column; gap: 5px; min-height: 104px; justify-content: center; }
+.au-bid small { font-size: 6px; color: #c9b48a; letter-spacing: 1px; } .au-bid b { font-size: 20px; color: #ffe27a; text-shadow: 2px 2px 0 #000; }
+.au-bid em { font-style: normal; font-size: 8px; color: #f5e6c3; } .au-bid em.you { color: #8fe08a; }
+.au-bid i { font-style: normal; font-size: 8px; color: #f08a73; min-height: 10px; }
+.au-bid.sold { border-color: #d9533a; animation: czin 0.3s ease-out; } .au-bid.sold b { color: #f08a73; } .au-bid.sold.you { border-color: #4fae6a; } .au-bid.sold.you b { color: #8fe08a; }
+.cz-go.au-go { min-width: 220px; }
+.au-setup { text-align: center; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.au-title { color: #ffe27a; font-size: 11px; } .au-sub { color: #f5e6c3; font-size: 8px; line-height: 1.7; max-width: 520px; }
+.au-pick { display: flex; align-items: center; gap: 10px; } .au-lab { color: #c9b48a; font-size: 8px; }
+.au-buy { color: #f5e6c3; font-size: 9px; line-height: 1.8; } .au-buy b { color: #ffe27a; } .au-buy span { font-size: 7px; color: #c9b48a; }
+.clk-log .up { color: #3f7a1f; } .clk-log .down { color: #a0462f; }

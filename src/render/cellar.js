@@ -225,21 +225,14 @@ export function brassLampSprite() {
     P.rect(2, 8, 4, 2, '#ffe9a8'); P.px(3, 8, '#fffbe6'); P.rect(1, 10, 6, 1, 'rgba(255,233,168,0.5)');
   });
 }
-// The auction clock (34×34): a ring of 32 bulbs in a brass rim on a dark face. `lit`: the bulb the price is at; the
-// ones before it (dearer) are out, the ones after it (cheaper) glow dim. mode: idle | run | you | them
-export const CLOCK_BULBS = 32;
-export function clockImage(lit = 0, mode = 'idle', hub = true) {   // hub: the brass boss in the middle (the panel prints the price there instead)
-  return sprite(`vClock${lit}${mode}${hub ? 1 : 0}`, 34, 34, P => {
-    const cx = 17, cy = 17;
-    for (let y = 0; y < 34; y++) for (let x = 0; x < 34; x++) { const d = Math.hypot(x - cx + 0.5, y - cy + 0.5); if (d <= 17) P.px(x, y, d > 15.8 ? '#3b2314' : d > 14.6 ? BRASS[(x + y) % 7 ? 0 : 1] : d > 13.8 ? BRASS[2] : '#15161a'); }
-    const on = mode === 'you' ? ['#7fe08a', '#d8ffd8'] : mode === 'them' ? ['#e0604a', '#ffd0c0'] : ['#ffcf5a', '#fff3cf'];
-    for (let k = 0; k < CLOCK_BULBS; k++) {
-      const a = -Math.PI / 2 + k / CLOCK_BULBS * 2 * Math.PI, bx = Math.round(cx - 0.5 + Math.cos(a) * 11.5), by = Math.round(cy - 0.5 + Math.sin(a) * 11.5);
-      const here = k === lit, past = mode !== 'idle' && k < lit;
-      const col = here ? on[0] : mode === 'idle' ? '#7a5a28' : past ? '#2a241c' : mode === 'run' ? '#b07a28' : '#4a3a24';
-      P.rect(bx, by, 2, 2, col); if (here) { P.px(bx, by, on[1]); for (const [dx, dy] of [[-1, 0], [2, 0], [0, -1], [0, 2], [1, -1], [1, 2], [-1, 1], [2, 1]]) P.px(bx + dx, by + dy, mode === 'run' || mode === 'idle' ? '#a8701e' : on[0]); }
-    }
-    if (hub) { P.rect(cx - 2, cy - 2, 4, 4, BRASS[0]); P.rect(cx - 1, cy - 1, 2, 2, BRASS[1]); }   // the hub
+// Build 209: the bid board on the wall (32×28): a green board in a dark frame on a bracket; renderVault chalks the crate
+// and the standing bid on it
+export function bidBoardSprite() {
+  return sprite('vBoard', 32, 28, P => {
+    P.rect(0, 0, 32, 24, '#3b2314'); P.rect(1, 1, 30, 22, '#5a3a20'); P.rect(2, 2, 28, 20, '#1f3a2a'); P.rect(2, 2, 28, 1, '#2c4e38');
+    P.rect(0, 0, 32, 1, BRASS[0]); P.rect(3, 22, 26, 1, '#8a7024');
+    P.rect(14, 24, 4, 4, '#3b2314'); P.rect(15, 24, 2, 4, '#5a3a20');   // its bracket
+    for (const [x, y] of [[1, 1], [30, 1], [1, 22], [30, 22]]) P.px(x, y, BRASS[1]);
   });
 }
 // The lot table (64×26): green baize on a brass-edged top, three crates on it: two crops showing in each, two under cloth
@@ -260,11 +253,13 @@ export function lotTableSprite(sold = false) {
   });
 }
 // A bidding desk (20×18): a sloped top with a brass plate, and the big red stop button
-export function bidDeskSprite(pressed = false) {
-  return sprite(`vDesk${pressed ? 1 : 0}`, 20, 18, P => {
+export function bidDeskSprite(pressed = false, mine = false) {   // mine (Build 209): your stand: brass-trimmed, a green button
+  return sprite(`vDesk${pressed ? 1 : 0}${mine ? 1 : 0}`, 20, 18, P => {
     P.rect(1, 6, 18, 12, '#3b2314'); P.rect(2, 7, 16, 10, '#5a3a20'); P.rect(2, 7, 16, 1, '#7a5232');
     P.rect(7, 11, 6, 3, BRASS[0]); P.rect(7, 11, 6, 1, BRASS[1]);
     P.rect(0, 3, 20, 4, '#8c5a2b'); P.rect(0, 3, 20, 1, '#b07a3e'); P.rect(0, 6, 20, 1, '#3b2314');
-    P.rect(8, pressed ? 2 : 0, 4, pressed ? 2 : 3, '#d9533a'); P.rect(8, pressed ? 2 : 0, 4, 1, '#f08a73'); P.rect(7, 3, 6, 1, BRASS[2]);
+    const btn = mine ? ['#4fae6a', '#a8f0b0'] : ['#d9533a', '#f08a73'];
+    P.rect(8, pressed ? 2 : 0, 4, pressed ? 2 : 3, btn[0]); P.rect(8, pressed ? 2 : 0, 4, 1, btn[1]); P.rect(7, 3, 6, 1, BRASS[2]);
+    if (mine) { P.rect(0, 3, 20, 1, BRASS[1]); P.rect(1, 6, 18, 1, BRASS[2]); P.rect(1, 17, 18, 1, BRASS[0]); }
   });
 }
