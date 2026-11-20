@@ -210,9 +210,9 @@ export class UI {
       html += `<div class="pc-row"><span>Adds</span><span>${tier.head} tiles of flow</span></div>` + (tier.fuelPerDay ? `<div class="pc-row"><span>Fuel</span><span>${tier.fuelPerDay === 1 ? 'a can' : tier.fuelPerDay + ' cans'} a night, holds ${CONFIG.fuel.tank}</span></div>` : '') + `<div class="pc-note">Set it on pipe the flow still reaches: from there the flow carries ${tier.head} tiles further. The well alone gives ${CONFIG.pump.wellHead}, a tile costs 1, a split gives each branch what it asks for and shares the rest, and a sprinkler drinks its draw.${tier.stillBelow != null ? ` On a calm day it turns slowly and adds ${tier.calmHead}.` : ''}${tier.fuelPerDay ? ' Pour fuel in with cans in hand; empty, it stops.' : ''} The hoe picks it up.</div>`;
     } else if (it.kind === 'generator') {
       const G = CONFIG.power.generator;
-      html += `<div class="pc-row"><span>Makes</span><span>${G.power} power</span></div><div class="pc-row"><span>Fuel</span><span>${G.fuelPerDay === 1 ? 'a can' : G.fuelPerDay + ' cans'} a night while on, holds ${CONFIG.fuel.tank}</span></div><div class="pc-note">Set it on your land, pour fuel in with cans in hand, and lay power line from it. Each machine on the line draws its share; when the line asks for more than the generator makes, the nearest run. Click it to switch it off and on: off, it burns nothing. The hoe picks it up.</div>`;
+      html += `<div class="pc-row"><span>Makes</span><span>${G.power} power</span></div><div class="pc-row"><span>Fuel</span><span>up to ${G.fuelPerDay === 1 ? 'a can' : G.fuelPerDay + ' cans'} a night, by what its line draws; holds ${G.tank || CONFIG.fuel.tank}</span></div><div class="pc-note">Set it on your land, pour fuel in with cans in hand, and lay power line from it. Each machine on the line draws its share; when the line asks for more than the generator makes, the nearest run. Click it to switch it off and on: off, it burns nothing. The hoe picks it up.</div>`;
     } else if (it.kind === 'fuel') {
-      html += `<div class="pc-row"><span>Runs</span><span>a generator or an engine for a night</span></div><div class="pc-row"><span>Tank</span><span>${CONFIG.fuel.tank} cans</span></div><div class="pc-note">Click a generator or an engine with it in hand to pour cans in, as many as the tank takes. Off, a generator burns nothing. The hoe gives the cans back when it picks the machine up.</div>`;
+      html += `<div class="pc-row"><span>Runs</span><span>a generator or an engine for a night</span></div><div class="pc-row"><span>Tank</span><span>generator ${CONFIG.power.generator.tiers.map(t => t.tank).join(' / ')}, engine ${CONFIG.fuel.tank}</span></div><div class="pc-note">Click a generator or an engine with it in hand to pour cans in, as many as the tank takes. Off, a generator burns nothing. The hoe gives the cans back when it picks the machine up.</div>`;
     } else if (it.kind === 'line') {
       html += `<div class="pc-row"><span>Carries</span><span>power only</span></div><div class="pc-row"><span>Lays</span><span>one tile a section</span></div><div class="pc-note">Wire on posts. Start beside the generator and run it out to where the pickers and the hopper stand, over clear ground or under a bed: laid on a tilled bed it runs beneath, and the bed stays yours to plant. It can share a tile with pipe and belt. Powered line shows a spark. The hoe picks a section up.</div>`;
     } else if (it.kind === 'belt') {
@@ -243,7 +243,7 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
+  closePanel() { $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
   holdSlots() {
@@ -260,12 +260,15 @@ export class UI {
   show(title, builder, key = null) {
     this.holdSlots();
     if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; }   // a panel's window listeners (the chest's drag) go with it
-    $('panel-title').textContent = title; const body = $('panel-body'); body.innerHTML = '';
+    const fresh = !this.openPanel || this.openPanel.title !== title || this.openPanel.key !== key;
+    $('panel-title').textContent = title; const body = $('panel-body'); body.innerHTML = ''; if (fresh) body.style.minHeight = '';
     if (!this.openPanel) this.game.sound.play(key === 'chest' ? 'chest' : 'ui');
     $('panel-box').dataset.key = key || '';   // Build 144: some panels (the cellar's tables) are wider
     builder(body); const pn = $('panel'); pn.classList.remove('hidden');
     requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('open')));
     this.openPanel = { title, builder, key }; this.renderHotbar();
+    // Build 210: an open panel never shrinks below the height it opened at, so what it shows on hover can't make it jump
+    if (fresh) requestAnimationFrame(() => { if (this.openPanel?.title !== title) return; const cs = getComputedStyle(body); body.style.minHeight = (cs.boxSizing === 'border-box' ? body.offsetHeight : body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) + 'px'; });
   }
   refresh() { if (this.panelHover) this.hideHover();   // Build 143: the slot under the mouse goes with the rebuild, so its card must too
     if (this.openPanel) { const b = $('panel-body'); const sc = b.scrollTop; b.innerHTML = ''; this.openPanel.builder(b); b.scrollTop = sc; } this.renderHotbar(); this.updateHud(); }
@@ -597,7 +600,7 @@ export class UI {
     this.show('Dryer', body => {
       const powered = S.machinePowered(s, x, y);
       { const how = document.createElement('details'); how.className = 'cz-how'; how.open = !o.held?.length && !o.doing && !o.out?.length;   // Build 207: how to use it, open while it is empty
-        how.innerHTML = `<summary>How it works</summary><ul><li><b>In a line:</b> lay the belt into one side of it and on out of the other (picker → belt → dryer → belt → hopper). It takes the crops worth drying while its top has room (${D.holds}); bland crops, dried ones and whatever doesn't fit ride straight through and out the far side, so the line never stops.</li><li><b>By hand:</b> click the dryer with a crop in hand, or click your crops at the bottom here (shift-click for the stack).</li><li><b>Power:</b> it stands on power line from a generator with fuel. Switched off or without power, it stops and waits, the batch with it.</li><li><b>Drying:</b> ${D.batch} of one kind at a time, ${D.baseHours}–${D.baseHours + D.skinHours} hours by the crop's skin (thin skins are quick). It keeps going while you sleep.</li><li><b>Out:</b> dried crops come out the far side onto the belt with the rest. With no belt leading on, they wait on its tray (${D.output}): click them here, or click the dryer with empty hands.</li><li><b>Why:</b> dried crops are their own line at the truck, so the first of each sell at full price again, times the drying boost (×${CONFIG.dried.base.toFixed(1)} to ×${(CONFIG.dried.base + CONFIG.dried.sugar).toFixed(1)}, the sweeter the more). The bigger your harvest of one crop, the more it pays.</li><li><b>Moving it:</b> hold on it to lift it with what is in it. Empty, the hoe takes it back into a pocket.</li></ul>`; body.appendChild(how); }
+        how.innerHTML = `<summary>How it works</summary><ul><li><b>In a line:</b> lay the belt into one side of it and on out of the other (picker → belt → dryer → belt → hopper). It takes the crops worth drying while its top has room (${D.holds}); bland crops, dried ones and whatever doesn't fit ride straight through and out the far side, so the line never stops.</li><li><b>By hand:</b> click the dryer with a crop in hand, or click your crops at the bottom here (shift-click for the stack).</li><li><b>Power:</b> it stands on power line from a generator with fuel. Switched off or without power, it stops and waits, the batch with it.</li><li><b>Drying:</b> ${D.batch} of one kind at a time, ${D.baseHours}–${D.baseHours + D.skinHours} hours by the crop's skin (thin skins are quick). It keeps going while you sleep.</li><li><b>Out:</b> dried crops come out the far side onto the belt with the rest. With no belt leading on, they wait under Going out (${D.output}): click them here, or click the dryer with empty hands.</li><li><b>Why:</b> dried crops are their own line at the truck, so the first of each sell at full price again, times the drying boost (×${CONFIG.dried.base.toFixed(1)} to ×${(CONFIG.dried.base + CONFIG.dried.sugar).toFixed(1)}, the sweeter the more). The bigger your harvest of one crop, the more it pays.</li><li><b>Moving it:</b> hold on it to lift it with what is in it. Empty, the hoe takes it back into a pocket.</li></ul>`; body.appendChild(how); }
       const row = el('div', 'station-row'); const left = el('div');
       left.appendChild(el('div', 'pc-sec', `Waiting on top · ${S.heldCount(o.held)} / ${D.holds}`));
       const q = el('div', 'pslots'); if (!o.held?.length) q.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else for (const it of o.held) q.appendChild(this.pslot(S.pileItem(it), s.species)); left.appendChild(q);
@@ -605,7 +608,8 @@ export class UI {
       if (o.doing) { const sp = s.species[o.doing.species], pct = Math.round(S.dryerProgress(s, o) * 100), realMin = Math.max(0, o.doing.done - s.minutes) / S.gameMinutesPerRealSecond() / 60; left.appendChild(el('div', null, `<div class="pc-row"><span>${esc(sp?.name || '?')} ×${o.doing.qty}</span><span>${pct}%</span></div>${bar(pct, '#e8a23b')}<div class="pc-row"><span>Done in</span><span>${!powered ? 'no power' : realMin < 1 ? 'under a minute' : `~${Math.ceil(realMin)} min`}</span></div>`)); }
       else left.appendChild(el('div', 'muted', powered ? 'Nothing in it.' : S.linePowered(s, x, y) ? 'No power: the generator runs all it can.' : 'Dead: no generator on this line.'));
       if (o.doing && !powered) left.appendChild(el('div', 'pc-note warn', o.off ? 'Paused: switched off.' : 'Paused: no power.'));   // Build 207
-      left.appendChild(el('div', 'pc-sec', `On the tray · ${S.heldCount(o.out)} / ${D.output}`));
+      left.appendChild(el('div', 'pc-sec', `Going out · ${S.heldCount(o.out)} / ${D.output}`));   // Build 210: was 'On the tray'
+      left.appendChild(el('div', 'pc-note', S.dryerOuts(s, x, y).length ? 'What comes out: dried crops, and what rode through. A belt leads on, so it goes straight onto it.' : 'No belt leads on from it, so what comes out waits here: click to take it.'));
       const tray = el('div', 'pslots'); if (!o.out?.length) tray.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else for (const it of o.out) { const sl = this.pslot(S.pileItem(it), s.species, { cls: 'ready' }); sl.title = 'Click to take them'; sl.onclick = () => { const r = S.takeHeld(s, x, y); if (r.msg) this.toast(r.msg); if (r.float) { g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.sound.play('scoop'); } this.refresh(); }; tray.appendChild(sl); } left.appendChild(tray);
       const details = el('div', 'details'); setDetails(details, `<div class="pc-name">Dryer</div><div class="pc-row"><span>A batch</span><span>${D.batch} of one kind</span></div><div class="pc-row"><span>Takes</span><span>${D.baseHours}–${D.baseHours + D.skinHours} h by the skin</span></div><div class="pc-row"><span>Price dried</span><span>×${CONFIG.dried.base.toFixed(1)} to ×${(CONFIG.dried.base + CONFIG.dried.sugar).toFixed(1)} by the sugar</span></div><div class="pc-note">In a belt line it takes the crops worth drying and lets the rest ride through. It runs through the night. Dried goods are their own line at the truck, so the first of each sell at full price again.</div>`);
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
@@ -1057,6 +1061,8 @@ export class UI {
     requestAnimationFrame(() => requestAnimationFrame(() => { ic.style.transform = `translate(${x1 - x0}px, ${y1 - y0}px) scale(0.85)`; }));
     setTimeout(() => { ic.remove(); g.sound.play('drop'); const fl = el('div', 'slot-flash'); Object.assign(fl.style, { left: R.x + 'px', top: R.y + 'px', width: R.w + 'px', height: R.h + 'px' }); game.appendChild(fl); setTimeout(() => fl.remove(), 600); this.renderHotbar(); }, 600);
   }
+  // Build 210: a stake the table won't take; past your daily limit, the game closes on you
+  czRefused(r) { if (r.limit) this.closePanel(); this.toast(r.msg); }
   resultSound(staked, won) { this.game.sound.play(won >= staked * 5 && won > 0 ? 'bigwin' : won > staked ? 'win' : 'lose'); }   // Build 156
   chipRow(values, current, pick) {
     const row = el('div', 'cz-chips'), col = { 1: 'c1', 5: 'c5', 10: 'c10', 25: 'c25', 50: 'c50', 100: 'c100' };
@@ -1097,7 +1103,7 @@ export class UI {
       bar.appendChild(el('div', 'cz-total', `<span>on the table</span><b>${formatMoney(total())}</b>`));
       const spin = el('button', 'cz-go', this.spinning ? '...' : 'SPIN'); spin.disabled = !total() || this.spinning;
       spin.onclick = () => {
-        if (this.spinning) return; const r = CZ.spinWheel(s, this.wheelBets); if (!r.ok) { this.toast(r.msg); return; } g.save();   // saved at once: reloading can't take a spin back
+        if (this.spinning) return; const r = CZ.spinWheel(s, this.wheelBets); if (!r.ok) { this.czRefused(r); return; } g.save();   // saved at once: reloading can't take a spin back
         this.spinning = true; this.wheelResult = null; this.wheelHi = null; clearInterval(this.wheelFlash); g.sound.play('move'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();   // Build 163: the winnings stay hidden till it stops
         const from = this.wheelTurn ?? 0, base = -(r.seg + 0.3 + Math.random() * 0.4) / n * 2 * Math.PI, two = 2 * Math.PI;
         const to = base - two * (Math.ceil((base - from) / two) + 4), dur = 3800, t0 = performance.now();
@@ -1159,7 +1165,7 @@ export class UI {
       body.appendChild(felt);
       if (!live) {
         const bar = el('div', 'cz-bar'); bar.appendChild(this.chipRow([1, 5, 10, 25, 50, 100], this.basketChip, v => { this.basketChip = v; this.refresh(); }));
-        const st = el('button', 'cz-go', `DEAL · ${formatMoney(this.basketChip)}`); st.onclick = () => { const r = CZ.basketStart(s, this.basketChip); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('deal'); this.updateHud(); this.refresh(); }; bar.appendChild(st); body.appendChild(bar);
+        const st = el('button', 'cz-go', `DEAL · ${formatMoney(this.basketChip)}`); st.onclick = () => { const r = CZ.basketStart(s, this.basketChip); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('deal'); this.updateHud(); this.refresh(); }; bar.appendChild(st); body.appendChild(bar);
       }
     }, 'basket');
   }
@@ -1214,7 +1220,7 @@ export class UI {
         const clr = el('button', 'small', 'Clear'); clr.disabled = !tot(); clr.onclick = () => { this.raceBets = {}; this.raceFc = {}; this.refresh(); }; bar.appendChild(clr);   // Build 185
         const go = el('button', 'cz-go', 'START'); go.disabled = !tot();
         go.onclick = () => {
-          if (this.racing) return; const r = CZ.raceStart(s, this.raceBets, this.raceFc); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();
+          if (this.racing) return; const r = CZ.raceStart(s, this.raceBets, this.raceFc); if (!r.ok) { this.czRefused(r); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();
           const n = r.track.length, dur = Math.min(11000, 4500 + n * 170), t0 = performance.now();
           const step = now => {
             const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)); this.raceProg = r.track[k];
@@ -1302,7 +1308,7 @@ export class UI {
       } else if (!game) {
         bar.appendChild(this.chipRow([5, 10, 25, 50, 100], this.eggChip, v => { this.eggChip = v; this.refresh(); }));
         bar.appendChild(el('div', 'cz-total', `<span>pot if all four sit · shared by crates sold</span><b>${formatMoney(this.eggChip * 4)}</b>`));
-        const go = el('button', 'cz-go', `SIT DOWN · ${formatMoney(this.eggChip)}`); go.onclick = () => { const r = CZ.eggStart(s, this.eggChip); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('deal'); this.eggSel = []; this.updateHud(); this.refresh(); }; bar.appendChild(go);
+        const go = el('button', 'cz-go', `SIT DOWN · ${formatMoney(this.eggChip)}`); go.onclick = () => { const r = CZ.eggStart(s, this.eggChip); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('deal'); this.eggSel = []; this.updateHud(); this.refresh(); }; bar.appendChild(go);
       } else if (game.phase === 'reveal') {   // Build 156: the next round deals itself after a moment (or now)
         const next = () => { clearTimeout(this.eggTimer); this.eggTimer = null; if (CZ.eggGame(s)?.phase !== 'reveal') return; CZ.eggNextRound(s); g.save(); g.sound.play('deal'); this.eggSel = []; this.refresh(); };
         const nx = el('button', 'cz-go', 'NEXT ROUND'); nx.onclick = next; bar.appendChild(nx); bar.appendChild(el('div', 'cz-total', '<span>dealing in a moment...</span>'));
@@ -1373,7 +1379,7 @@ export class UI {
         const pick = el('div', 'au-pick'); pick.appendChild(el('span', 'au-lab', 'Crate size')); pick.appendChild(this.chipRow(K.sizes, size, v => { CZ.setClockSize(s, v); this.refresh(); })); box.appendChild(pick);
         box.appendChild(el('div', 'au-buy', `Crates of about <b>${formatMoney(size)}</b> · buy in <b>${formatMoney(buy)}</b><br><span>What is left of your purse comes back to you at the end.</span>`));
         const go = el('button', 'cz-go', `START AUCTION · BUY IN ${formatMoney(buy)}`); go.disabled = s.money < buy;
-        go.onclick = () => { const r = CZ.auctionStart(s); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('bell'); this.auSold = null; this.clockFlip = null; g.save(); this.updateHud(); this.refresh(); };
+        go.onclick = () => { const r = CZ.auctionStart(s); if (!r.ok) { this.czRefused(r); return; } g.sound.play('bell'); this.auSold = null; this.clockFlip = null; g.save(); this.updateHud(); this.refresh(); };
         box.appendChild(go); body.appendChild(box); body.appendChild(how);
         const log = CZ.ensureCellar(s).clockLog || [];
         if (log.length) { const L = el('div', 'clk-log'); L.appendChild(el('div', 'pc-sec', 'Last auctions')); for (const e of log.slice(0, 5)) L.appendChild(el('div', 'pc-row', `<span>Auction ${e.n} · ${formatMoney(e.size)} crates · bought ${e.crates}</span><span class="${(e.net ?? 0) >= 0 ? 'up' : 'down'}">${e.net != null ? `${e.net >= 0 ? '+' : '-'}${formatMoney(Math.abs(e.net))}` : ''}</span>`)); body.appendChild(L); }

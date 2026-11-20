@@ -755,10 +755,10 @@ export function useItem(state, slotIndex, x, y) {
   }
   if (item.kind === 'fuel') {
     if (!burnsFuel(t.obj)) return fail(t.obj?.kind === 'pump' ? 'It burns nothing' : 'Fuel goes into a generator or an engine');
-    const room = CONFIG.fuel.tank - fuelOf(t.obj); if (room <= 0) return fail('The tank is full');
+    const room = fuelTank(t.obj) - fuelOf(t.obj); if (room <= 0) return fail('The tank is full');
     const n = 1; removeFromSlot(state.inventory, slotIndex, n);   // Build 171: a can a click, so you pour what you mean to
-    t.obj.fuel = fuelOf(t.obj) + n; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
-    return { ok: true, msg: '', float: `+1 can · ${t.obj.fuel} / ${CONFIG.fuel.tank}`, fuel: t.obj.fuel };
+    t.obj.fuel = Math.min(fuelTank(t.obj), fuelOf(t.obj) + n); state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    return { ok: true, msg: '', float: `+1 can · ${fuelText(t.obj.fuel)} / ${fuelTank(t.obj)}`, fuel: t.obj.fuel };
   }
   if (item.kind === 'belt') {
     if (!isCleared(state.world, x, y) || t.t !== 'grass') return fail('Belt goes on clear ground');
@@ -1072,6 +1072,11 @@ export const pumpHead = (state, obj) => pumpCalm(state, obj) ? pumpTier(obj).cal
 // Fuel: generators and engines hold cans of it and burn one a night while they run; empty, they stop.
 export const burnsFuel = obj => obj?.kind === 'generator' || (obj?.kind === 'pump' && !!pumpTier(obj).fuelPerDay);
 export const fuelOf = obj => obj?.fuel || 0;
+// Build 210: how many cans a tank holds: a generator's grows with its tier; an engine's is the plain tank
+export const fuelTank = obj => obj?.kind === 'generator' ? (generatorTier(obj).tank || CONFIG.fuel.tank) : CONFIG.fuel.tank;
+export const fuelText = n => (Math.round(n * 100) / 100).toString();
+// Build 210: what a generator burns a night: its full burn × how much of its power its line draws, never under the idle share; in quarter cans
+export function generatorBurn(state, x, y) { const o = tileAt(state.world, x, y)?.obj, G = generatorTier(o), f = lineNet(state).genLoad?.get(y * state.world.w + x) ?? 0; return Math.ceil(G.fuelPerDay * Math.max(CONFIG.power.generator.idleBurn, Math.min(1, f)) * 4) / 4; }
 export function pumpTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isPump(t)) out.push({ x, y, t }); } return out; }
 // What the line can run and which sprinklers get it: the nearest to the well first, by pipe distance. Cached with the
 // network; recomputed when the day's humidity changes (the windmill).
@@ -1216,7 +1221,11 @@ export function lineNet(state) {
   const machines = machineTiles(state).filter(({ x, y, t }) => t.line && dist.has(idx(x, y))).sort((a, b) => dist.get(idx(a.x, a.y)) - dist.get(idx(b.x, b.y)));
   const demand = new Map(); for (const { x, y, t } of machines) { if (t.obj.off) continue; const k = idx(x, y); demand.set(k, (demand.get(k) || 0) + machinePower(t.obj)); }   // a tower's machines draw together
   for (const [k, d] of demand) { const c = comp.get(k); if (used[c] + d <= cap[c]) { used[c] += d; on.add(k); } }
-  const net = { rev, w, comp, dist, cap, used, on }; POW.set(state, net);
+  const genLoad = new Map();   // Build 210: how much of each running generator's power its lines draw (0..1)
+  for (const { x, y, t } of generatorTiles(state)) { if (t.obj.off || !fuelOf(t.obj)) continue; let u = 0, c2 = 0; const seen = new Set();
+    for (const [dx, dy] of [[0, 0], ...N4]) { const k = idx(x + dx, y + dy), c = comp.get(k); if (c == null || seen.has(c) || !tileAt(w, x + dx, y + dy)?.line) continue; seen.add(c); u += used[c]; c2 += cap[c]; }
+    genLoad.set(idx(x, y), c2 ? u / c2 : 0); }
+  const net = { rev, w, comp, dist, cap, used, on, genLoad }; POW.set(state, net);
   return net;
 }
 export const linePowered = (state, x, y) => !!tileAt(state.world, x, y)?.line && lineNet(state).dist.has(y * state.world.w + x);
@@ -2052,7 +2061,7 @@ export function sleep(state, opts = {}) {
   { let cans = 0, dry = 0;   // engines on fed pipe and generators that are switched on burn a can each; one that runs out stops
     const burn = (obj, n) => { if (!fuelOf(obj)) { dry++; return; } obj.fuel = Math.max(0, obj.fuel - n); cans += n; if (!obj.fuel) dry++; };
     for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pipeFed(state, x, y)) burn(t.obj, pumpTier(t.obj).fuelPerDay);
-    for (const { t } of generatorTiles(state)) if (!t.obj.off) burn(t.obj, generatorTier(t.obj).fuelPerDay);
+    for (const { x, y, t } of generatorTiles(state)) if (!t.obj.off) burn(t.obj, generatorBurn(state, x, y));   // Build 210: by what its line draws
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
   if (state.loan) {   // the bank: interest each night until the grace runs out; after that it takes its share of the night's sales instead
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;

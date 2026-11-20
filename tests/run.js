@@ -1317,9 +1317,9 @@ await test('the chain: a generator powers the line; a picker swings its boom out
   const hop = tile(hx, hy).obj.held; assert.equal(hop.length, 1, 'it reached the hopper'); assert.equal(hop[0].species, carrot.id); assert.equal(hop[0].qty, carrot.genome.count);
   assert.ok(!tile(X + 1, hy).load.length && !tile(hx - 1, hy).load.length, 'the belt is clear');
   s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; const m = s.money;
-  const rep = S.sleep(s);
+  const burn0 = S.generatorBurn(s, X + 1, hy + 1), rep = S.sleep(s);   // Build 210: it burns by what its line draws
   assert.ok(rep.sale && rep.sale.count === carrot.genome.count, 'the hopper tipped into the crate and the cart took it: ' + JSON.stringify(rep.sale));
-  assert.equal(tile(hx, hy).obj.held.length, 0); assert.equal(rep.fuel.cans, CONFIG.power.generator.fuelPerDay); assert.equal(tile(X + 1, hy + 1).obj.fuel, 5 - CONFIG.power.generator.fuelPerDay); assert.equal(rep.picked, carrot.genome.count);
+  assert.ok(burn0 > 0 && burn0 <= CONFIG.power.generator.fuelPerDay); assert.equal(tile(hx, hy).obj.held.length, 0); assert.equal(rep.fuel.cans, burn0); assert.equal(tile(X + 1, hy + 1).obj.fuel, 5 - burn0); assert.equal(rep.picked, carrot.genome.count);
   assert.ok(Math.abs(s.money - (m + rep.sale.total)) < 1e-9, 'sale in, nothing out: fuel is paid for by the can');
   assert.ok(rep.lines.some(l => /pickers took/.test(l)));
   // a full hopper backs the belt up: the crops wait on the tile before it
@@ -1711,7 +1711,7 @@ await test('generator tiers: more power and more cans a night; belt and line may
   // a line laid on the track by hand
   s.player.x = 36.5; s.player.y = 26.5; addItem(s.inventory, { kind: 'line', qty: 2 }); const li = s.inventory.slots.findIndex(i => i?.kind === 'line'); assert.ok(li >= 0); const r = S.useItem(s, li, 36, 27); assert.ok(r.ok, r.msg); assert.ok(tile(36, 27).line && tile(36, 27).track);
   // the fuel bill of a Generator II
-  s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; const f0 = tile(26, 25).obj.fuel; const rep = S.sleep(s); assert.equal(f0 - tile(26, 25).obj.fuel, T.generator.tiers[1].fuelPerDay);
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; const f0 = tile(26, 25).obj.fuel, b0 = S.generatorBurn(s, 26, 25); const rep = S.sleep(s); assert.equal(f0 - tile(26, 25).obj.fuel, b0); assert.ok(b0 >= T.generator.tiers[1].fuelPerDay * T.generator.idleBurn && b0 <= T.generator.tiers[1].fuelPerDay, 'Build 210: by its load');
 });
 await test('weight: pockets stack crops to 12, a basket to 24 and 36, fertiliser to 10, seeds to 99; the chest stacks to 99; an old save spills the overflow into the chest; the barrow takes stacks by the handful and walks with you', async () => {
   const { catalog, placeOrder } = await import('../src/catalog.js'); const { stackMax } = await import('../src/items.js');
@@ -2517,6 +2517,16 @@ await test('Build 208: a dryer in the line takes the crops worth drying and lets
   assert.ok(!o.held.some(x => x.species === bland) && !(o.doing && o.doing.species === bland), 'nothing bland goes in to dry');
   assert.ok(o.held.some(x => x.species === sweet) || o.doing?.species === sweet || o.out.some(x => x.species === sweet && x.product), 'the sweet ones dry');
   assert.ok(!(feed.load || []).length, 'the feeding belt is clear: nothing waits behind a full dryer');
+});
+await test('Build 210: a generator\'s tank grows with its tier, and it burns by what its line draws (a quarter of its full burn idle)', () => {
+  const s = S.makeModelFarm(), gens = S.generatorTiles(s); assert.ok(gens.length, 'the model farm has a generator');
+  const { x, y, t } = gens[0], G = S.generatorTier(t.obj); t.obj.fuel = 5; s.lineRev = (s.lineRev || 0) + 1;
+  assert.equal(S.fuelTank(t.obj), G.tank); assert.ok(CONFIG.power.generator.tiers[2].tank > CONFIG.power.generator.tiers[0].tank);
+  const busy = S.generatorBurn(s, x, y); assert.ok(busy > 0 && busy <= G.fuelPerDay, 'some burn while machines run: ' + busy);
+  for (const m of S.machineTiles(s)) m.t.obj.off = true; s.lineRev++;
+  const idle = S.generatorBurn(s, x, y); assert.equal(idle, Math.ceil(G.fuelPerDay * CONFIG.power.generator.idleBurn * 4) / 4, 'idle: the least burn'); assert.ok(idle <= busy);
+  t.obj.fuel = G.tank - 0.25; s.inventory.slots[0] = { kind: 'fuel', qty: 3 }; s.player.x = x + 0.5; s.player.y = y + 1.5; const r = S.useItem(s, 0, x, y); assert.ok(r.ok, r.msg); assert.equal(t.obj.fuel, G.tank, 'a nearly full tank tops up to full');
+  assert.ok(!S.useItem(s, 0, x, y).ok, 'then it is full');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

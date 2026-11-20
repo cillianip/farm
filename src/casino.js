@@ -86,7 +86,7 @@ function checkStakes(state, total, limits) {
   if (total > limits.max) return fail(`The table takes at most $${limits.max} a go`);
   if (state.money < total) return fail('Not enough money');
   const c = ensureCellar(state), down = c.today.staked - c.today.won;   // Build 164: your own limit for the day
-  if (c.limit && down + total > c.limit) return fail(`That would put you past your limit: down ${formatLimit(Math.max(0, down))} of ${formatLimit(c.limit)} today. The bar can change it.`);
+  if (c.limit && down + total > c.limit) return { ok: false, limit: true, msg: `That would put you past your limit: down ${formatLimit(Math.max(0, down))} of ${formatLimit(c.limit)} today. The bar can change it.` };   // Build 210: limit: the table closes on you
   return null;
 }
 const formatLimit = v => '$' + (Math.round(v * 100) / 100).toFixed(v % 1 ? 2 : 0);

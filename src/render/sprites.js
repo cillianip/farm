@@ -973,35 +973,6 @@ export function basketIcon() {
     P.line(4, 7, 6, 3, '#6a4220'); P.line(6, 3, 10, 3, '#6a4220'); P.line(10, 3, 12, 7, '#6a4220');   // the handle
   });
 }
-// The basket worn on the farmer's back (Build 110), on the same 16×22 canvas as the figure so it lines up: size 1 the
-// basket, 2 the big basket (taller and wider). down: behind the figure, only the rim and handle show over the shoulders;
-// up: over the back; side: hanging off the back. Woven: a light rim, dark base, staggered weave.
-export function basketWornSprite(dir, size = 1) {
-  return sprite(`basketWorn${dir}${size}`, 16, PLAYER_H, P => {
-    const big = size >= 2, flip = dir === 'left', X = x => flip ? 15 - x : x;
-    const box = (x0, y0, w, h) => {
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const edge = x === 0 || x === w - 1, c = y === 0 ? '#c99a66' : y === h - 1 ? '#6a4220' : edge ? '#8a5a2b' : ((x + (y % 2)) % 2 ? '#b07a3e' : '#9c6a34');
-        P.px(X(x0 + x), y0 + y, c);
-      }
-      P.px(X(x0), y0, '#8a5a2b'); P.px(X(x0 + w - 1), y0, '#8a5a2b');
-    };
-    if (dir === 'down') {          // behind: the rim either side of the head and a handle arching over it
-      const w = big ? 14 : 12, x0 = (16 - w) / 2, y0 = big ? 8 : 9;
-      box(x0, y0, w, big ? 9 : 7);
-      for (let x = x0 + 2; x < x0 + w - 2; x++) P.px(X(x), y0 - (big ? 3 : 2), '#6a4220');
-      P.px(X(x0 + 1), y0 - 1, '#6a4220'); P.px(X(x0 + w - 2), y0 - 1, '#6a4220'); if (big) { P.px(X(x0 + 1), y0 - 2, '#6a4220'); P.px(X(x0 + w - 2), y0 - 2, '#6a4220'); }
-    } else if (dir === 'up') {     // over the back, straps showing at the shoulders
-      const w = big ? 12 : 10, x0 = (16 - w) / 2, y0 = big ? 9 : 10;
-      box(x0, y0, w, big ? 10 : 8);
-      P.px(X(x0 + 1), y0 + 1, '#c99a66');
-    } else {                       // side on: hanging from the shoulders behind
-      const w = big ? 6 : 5, x0 = big ? 0 : 1, y0 = big ? 9 : 10;
-      box(x0, y0, w, big ? 10 : 8);
-      P.px(X(x0 + w), y0 + 1, '#6a4220'); P.px(X(x0 + w), y0 + 3, '#6a4220');   // the strap round the shoulder
-    }
-  }, 'rgba(40,25,15,0.9)');
-}
 // Rime on a bed the morning after frost (Build 113): white and pale-blue speckle, a few crystals, four variants
 export function frostSprite(variant = 0) {
   return sprite(`frost${variant}`, 16, 16, P => {

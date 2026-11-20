@@ -126,12 +126,18 @@ export class Sound {
   }
   get LOOP_NAMES() { return LOOP_NAMES; }
   // the rain bed: a hiss that fades in and out with the weather
-  rain(on) {
+  // Build 210: muffled (0..1): indoors the rain is quieter and duller; the Vault, deep down, hears none
+  rain(on, muffled = 0) {
     if (!this.ctx) return;
+    if (on && muffled >= 1) on = false;
     if (on && !this.rainNode) {
       const c = this.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
-      s.buffer = this.noiseBuf; s.loop = true; fl.type = 'lowpass'; fl.frequency.value = 1100; g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.11, c.currentTime + 2);
-      s.connect(fl); fl.connect(g); g.connect(this.sfxBus); s.start(); this.rainNode = { s, g };
+      s.buffer = this.noiseBuf; s.loop = true; fl.type = 'lowpass'; fl.frequency.value = 1100 - 800 * muffled; g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.11 * (1 - muffled * 0.8), c.currentTime + 2);
+      s.connect(fl); fl.connect(g); g.connect(this.sfxBus); s.start(); this.rainNode = { s, g, fl, muffled };
+    } else if (on && this.rainNode && this.rainNode.muffled !== muffled) {   // in or out of a door: the hiss eases to the new level
+      const { g, fl } = this.rainNode, t = this.ctx.currentTime; this.rainNode.muffled = muffled;
+      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.11 * (1 - muffled * 0.8), t + 1);
+      fl.frequency.setValueAtTime(1100 - 800 * muffled, t);
     } else if (!on && this.rainNode) { const { s, g } = this.rainNode; this.rainNode = null; g.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 1.5); s.stop(this.ctx.currentTime + 1.6); }
   }
 
