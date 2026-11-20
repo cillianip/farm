@@ -57,8 +57,8 @@ function bar(ctx, x, y, w, h, frac, color, light, iconName) {
   for (let yy = y + 2 * U + U * 6; yy < y + h - 2 * U; yy += U * 6) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 2 * U, yy, w - 4 * U, 1); }
 }
 
-export function hotbarRects(vw, vh) {
-  const pad = 4 * U, slot = 16 * U, gap = U, n = CONFIG.inventory.hotbar, hw = n * slot + (n - 1) * gap + 8 * U, hx = Math.round((vw - hw) / 2), hy = vh - pad - 24 * U;
+export function hotbarRects(vw, vh, n = CONFIG.inventory.hotbar) {   // Build 212: n, how many pockets you have
+  const pad = 4 * U, slot = 16 * U, gap = U, hw = n * slot + (n - 1) * gap + 8 * U, hx = Math.round((vw - hw) / 2), hy = vh - pad - 24 * U;
   const slots = []; for (let i = 0; i < n; i++) slots.push({ x: hx + 4 * U + i * (slot + gap), y: hy + 4 * U, w: slot, h: slot });
   return { x: hx, y: hy, w: hw, h: 24 * U, slots };
 }
@@ -152,7 +152,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   bar(ctx, bx + bw + 4 * U, by, bw, bh, (state.hunger ?? 100) / 100, '#d9533a', '#f08a73', 'apple');
   bar(ctx, bx + 2 * (bw + 4 * U), by, bw, bh, (state.thirst ?? 100) / 100, '#3f8fd6', '#8cc6f0', 'drop');
   // hotbar (bottom-centre)
-  const hb = hotbarRects(vw, vh);
+  const hb = hotbarRects(vw, vh, state.inventory.slots.length);
   panel(ctx, hb.x, hb.y, hb.w, hb.h);
   hb.slots.forEach((r, i) => {
     const it = state.inventory.slots[i], sel = i === selected;
@@ -167,7 +167,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
         ctx.fillStyle = '#2a1a10'; ctx.fillRect(r.x + 2 * U, r.y + r.h - 3 * U, fw, U);
         ctx.fillStyle = '#3f8fd6'; ctx.fillRect(r.x + 2 * U, r.y + r.h - 3 * U, Math.round(fw * f), U);
       }
-    } else text(ctx, String(i + 1), r.x + 2 * U, r.y + 2 * U, 6, '#b8a080');
+    } else text(ctx, String((i + 1) % 10), r.x + 2 * U, r.y + 2 * U, 6, '#b8a080');
   });
   return { money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
 }

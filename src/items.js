@@ -8,8 +8,8 @@ export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product'
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
 export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle';   // Build 153: a bottle is its own thing (its sips left)
 // true when addItem would take all of it (a stack with room, or a free slot)
-// how high a stack goes: pockets hold few crops (more with a basket) and few bags; seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
-export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product') return CONFIG.inventory.cropStack[Math.min(CONFIG.inventory.cropStack.length - 1, inv.basket || 0)]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
+// how high a stack goes: pockets hold few crops and few bags (Build 212: a basket adds pockets, not stack); seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
+export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
 export const hasRoom = (inv, item) => { const key = itemKey(item); return inv.slots.some(s => !s || (stackable(item) && itemKey(s) === key && s.qty + item.qty <= stackMax(inv, item))); };
 
 // how many of this item would fit (Build 93)

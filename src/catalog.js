@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import * as W from './world.js';
 import { BUILDINGS } from './world.js';
-import { parkTruck, makeBarrow, makeForklift, extraCount } from './sim.js';
+import { parkTruck, makeBarrow, makeForklift, extraCount, fitPockets } from './sim.js';
 import { makeSpecies, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem } from './items.js';
@@ -52,7 +52,7 @@ export function catalog(state) {
       price: HOE_PRICES[hoeLvl] ?? 0, blocked: hoeLvl >= hoeMax ? 'Sharpest hoe' : null },
     { id: 'hands', group: 'Tools', name: 'Quick hands', effect: handsLvl < handsMax ? `${CONFIG.hands.dropSeconds[handsLvl]}s → ${CONFIG.hands.dropSeconds[handsLvl + 1]}s a crop into the crate` : `${CONFIG.hands.dropSeconds[handsLvl]}s a crop`, level: `${handsLvl + 1} / ${handsMax + 1}`,
       price: HANDS_PRICES[handsLvl] ?? 0, blocked: handsLvl >= handsMax ? 'Quickest hands' : null },
-    { id: 'basket', group: 'Tools', name: 'Basket', effect: (state.inventory.basket || 0) + pendingCount(state, 'basket') < 2 ? `Crops stack to ${CONFIG.inventory.cropStack[(state.inventory.basket || 0) + pendingCount(state, 'basket') + 1]} in your pockets instead of ${CONFIG.inventory.cropStack[(state.inventory.basket || 0) + pendingCount(state, 'basket')]}` : `Crops stack to ${CONFIG.inventory.cropStack[2]} in your pockets`, level: `${(state.inventory.basket || 0) + pendingCount(state, 'basket')} / 2`,
+    { id: 'basket', group: 'Tools', name: (state.inventory.basket || 0) + pendingCount(state, 'basket') >= 1 ? 'Big basket' : 'Basket', effect: (b => b < 2 ? `${CONFIG.inventory.slots + CONFIG.basket.slots[b + 1]} pockets instead of ${CONFIG.inventory.slots + CONFIG.basket.slots[b]}: more kinds of thing on you at once` : `${CONFIG.inventory.slots + CONFIG.basket.slots[2]} pockets`)((state.inventory.basket || 0) + pendingCount(state, 'basket')), level: `${(state.inventory.basket || 0) + pendingCount(state, 'basket')} / 2`,
       price: CONFIG.basket.prices[(state.inventory.basket || 0) + pendingCount(state, 'basket')] ?? 0, blocked: (state.inventory.basket || 0) + pendingCount(state, 'basket') >= 2 ? 'Biggest basket' : null },
     { id: 'barrow', group: 'Tools', name: 'Wheelbarrow', effect: `Push it along behind you: ${CONFIG.barrow.slots} stacks of ${CONFIG.barrow.stack}. Click it to take the handles, click it with something in hand to load it, E opens it`, level: state.barrow || pendingCount(state, 'barrow') ? 'owned' : '', price: CONFIG.barrow.price, blocked: state.barrow || pendingCount(state, 'barrow') || state.parcels?.some(p => p.id === 'barrow') ? 'You have one' : null },
     { id: 'tray', group: 'Stations', family: 'Drying tray', tier: 'I', name: 'Drying tray', effect: `Seed rack dries ${trays + 1} crops at once`, level: `${trays} / ${TRAY_MAX}`,
@@ -210,7 +210,7 @@ export function collectParcels(state) {
     else if (o.id === 'seedrack' || o.id === 'compostbin') { if (!land(o, { kind: o.id, qty: 1 }, `${o.id === 'seedrack' ? 'Seed rack' : 'Compost bin'}: set it on open grass`)) continue; }   // Build 195
     else if (o.id === 'tray2') { state.seedRack.level = 1; lines.push('Drying tray II: every tray dries twice as fast'); }
     else if (o.id === 'forklift') { const b = W.BAY; let spot = null; for (let y = b.y1; y >= b.y0 && !spot; y--) for (let x = b.x1; x >= b.x0 && !spot; x--) { const t = state.world.tiles[y * state.world.w + x]; if (t && t.t === 'grass' && !t.track && !t.obj && !W.isTruckTile(x, y)) spot = [x, y]; } state.forklift = makeForklift(...(spot || [b.x1, b.y1])); lines.push('Forklift: parked in the bay. Click it to get on'); }
-    else if (o.id === 'basket') { state.inventory.basket = Math.min(2, (state.inventory.basket || 0) + 1); lines.push(`${state.inventory.basket === 2 ? 'Big basket' : 'Basket'}: crops stack to ${CONFIG.inventory.cropStack[state.inventory.basket]} in your pockets`); }
+    else if (o.id === 'basket') { state.inventory.basket = Math.min(2, (state.inventory.basket || 0) + 1); fitPockets(state); lines.push(`${state.inventory.basket === 2 ? 'Big basket' : 'Basket'}: ${state.inventory.slots.length} pockets now`); }
     else if (o.id === 'barrow') { const C = CONFIG.chest, B = BUILDINGS; const spot = [[B.chest.x + 1, B.chest.y], [B.chest.x - 1, B.chest.y], [B.chest.x, B.chest.y + 1]].find(([x, y]) => { const t = state.world.tiles[y * state.world.w + x]; return t && t.t === 'grass' && !t.obj && !t.tilled; }) || [B.chest.x + 1, B.chest.y + 1]; state.barrow = makeBarrow(spot[0], spot[1]); lines.push('Wheelbarrow: it stands by the porch chest. Click it to take the handles'); }
     else if (o.id === 'bin') { state.compost.level = Math.min(CONFIG.fertiliser.compostTiers.length - 1, (state.compost.level || 0) + 1); lines.push(`Bigger bin: holds ${CONFIG.fertiliser.compostTiers[state.compost.level].max}`); }
     else if (o.id === 'glass') { state.breeder.level = 1; lines.push('Second glass fitted: the bench breeds two pairs a night'); }

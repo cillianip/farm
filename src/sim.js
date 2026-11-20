@@ -141,6 +141,13 @@ export const dropSeconds = state => CONFIG.hands.dropSeconds[Math.min(state.hand
 export const hoeEnergy = state => CONFIG.hoe.energy[Math.min(hoeLevel(state), CONFIG.hoe.energy.length - 1)];
 // Low energy drags: you walk slower and every action takes longer. Full pockets drag too.
 export const isTired = state => state.energy < CONFIG.needs.tiredBelow;
+// Build 212: how many pockets you have: five, more with a basket. fitPockets grows or trims them to that (extra to the chest)
+export const pocketSlots = state => CONFIG.inventory.slots + (CONFIG.basket.slots[Math.min(CONFIG.basket.slots.length - 1, state.inventory.basket || 0)] || 0);
+export function fitPockets(state) {
+  const n = pocketSlots(state), sl = state.inventory.slots;
+  while (sl.length < n) sl.push(null);
+  if (sl.length > n) { const extra = sl.splice(n); for (const it of extra) if (it) addItem(state.chest, it); }
+}
 export const carriedCount = state => state.inventory.slots.reduce((n, it) => n + (it && it.kind !== 'tool' ? it.qty : 0), 0);
 export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
 export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1); };
@@ -179,8 +186,7 @@ export function migrate(state) {
   for (const inv of [state.inventory, state.chest]) inv.slots.forEach((it, i) => { if (it?.kind === 'dcrate') inv.slots[i] = null; });   // crates are free now (Build 75): bought ones are just gone
   const ct = tileAt(state.world, BUILDINGS.chest.x, BUILDINGS.chest.y);
   if (ct && ct.t === 'grass') { ct.t = 'chest'; ct.tilled = false; ct.crop = null; }
-  const n = CONFIG.inventory.slots;
-  if (state.inventory.slots.length > n) { const extra = state.inventory.slots.splice(n); for (const it of extra) if (it) addItem(state.chest, it); }
+  fitPockets(state);   // Build 212: a basket's pockets
   renameBred(state);
   if (!state.compost) state.compost = { inputs: [], running: null, ready: null, readyCount: 0 };
   if (!state.water) state.water = { pours: 0 };

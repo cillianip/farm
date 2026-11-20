@@ -78,7 +78,7 @@ export class UI {
   }
   renderHotbar() {
     const bar = $('hotbar'); if (!bar) return; bar.innerHTML = '';
-    for (let i = 0; i < CONFIG.inventory.hotbar; i++) {
+    for (let i = 0; i < this.state.inventory.slots.length; i++) {
       const slot = this.slotEl(this.state.inventory, i, i === this.game.selected, String(i + 1));
       slot.onclick = () => { this.game.selected = i; this.renderHotbar(); };
       bar.appendChild(slot);
@@ -1054,7 +1054,7 @@ export class UI {
   // which flashes; with the purchase sound
   gotItem(item, fromEl = document.activeElement) {
     const g = this.game, s = this.state; g.sound.play('buy');
-    const slot = s.inventory.slots.findIndex(x => x && itemKey(x) === itemKey(item)), R = hotbarRects(g.vw, g.vh).slots[slot]; if (!R) return;
+    const slot = s.inventory.slots.findIndex(x => x && itemKey(x) === itemKey(item)), R = hotbarRects(g.vw, g.vh, s.inventory.slots.length).slots[slot]; if (!R) return;
     const game = $('game'), gr = game.getBoundingClientRect(), fr = fromEl?.getBoundingClientRect ? fromEl.getBoundingClientRect() : { left: gr.left + gr.width / 2, top: gr.top + gr.height / 2, width: 0, height: 0 };
     const x0 = fr.left - gr.left + fr.width / 2 - 20, y0 = fr.top - gr.top + fr.height / 2 - 20, x1 = R.x + R.w / 2 - 20, y1 = R.y + R.h / 2 - 20;
     const ic = itemIcon(item, s.species, 40); ic.className = 'fly-icon'; ic.style.left = x0 + 'px'; ic.style.top = y0 + 'px'; game.appendChild(ic);
