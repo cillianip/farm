@@ -1440,8 +1440,8 @@ export class Game {
   }
   vaultInfo(x, y) {
     const V = CZ.VAULT, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
-    if (Math.abs(x + 0.5 - V.mine.x) < 1 && y >= V.mine.y - 1 && y <= V.mine.y + 1) return { title: 'Your stand', sub: 'The Auction: three crates of produce bid up one at a time, Storage Wars style. Click to play.' };
-    if (inR(V.board) || inR(V.lot)) return { title: 'The Auction', sub: 'Three crates, two crops of each face up, sold to the highest bid. Play from your stand at the end of the row.' };
+    if (Math.abs(x + 0.5 - V.mine.x) < 1 && y >= V.mine.y - 1 && y <= V.mine.y + 1) return { title: 'Your stand', sub: 'The Auction: five crates of produce bid up one at a time, Storage Wars style. Click to play.' };
+    if (inR(V.board) || inR(V.lot)) return { title: 'The Auction', sub: 'Five crates, two crops of each face up, sold to the highest bid. Play from your stand at the end of the row.' };
     const d = V.desks.findIndex(q => Math.abs(x + 0.5 - q.x) < 1 && y >= q.y - 1 && y <= q.y + 1); if (d >= 0) { const B = CZ.CLOCK_BOTS[d]; return { title: B.name, sub: 'A regular at the Auction, with a purse like yours.' }; }
     if (x >= V.door.x - 1 && x < V.door.x + 1 && y < 3) return { title: 'Back to the cellar', sub: 'Walk up into the door.' };
     return null;

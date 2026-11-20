@@ -675,7 +675,7 @@ await test('the basket: an empty basket fills card by card; the first pest of a 
       const d = CZ.basketDraw(s); if (d.spoiled) { assert.ok(seen[d.card], 'only a second of a kind spoils'); spoiled++; } else if (CZ.BASKET_CARDS[d.card].pest) seen[d.card] = true; } }
   assert.ok(spoiled > 0 && cashed > 0);
   let st = 0, won = 0; for (let k = 0; k < 6000; k++) { CZ.basketStart(s, 10); st += 10; const b = CZ.basketGame(s); while (!b.over) { const ev = b.deck.reduce((a, x) => a + (b.seen[x] ? -b.worth : (CZ.BASKET_CARDS[x].v || 0)), 0) / b.deck.length; if (b.drawn.length && ev < 0) { won += CZ.basketCash(s).won; break; } const d = CZ.basketDraw(s); if (d.won) won += d.won; } }
-  assert.ok(won / st > 0.85 && won / st < 1, 'careful play: close, but the house edges it: ' + (won / st).toFixed(3));
+  assert.ok(won / st > 0.7 && won / st < 1, 'careful play (this simple kind ignores the golden carrot): the house edges it: ' + (won / st).toFixed(3));   // Build 211: crops worth ¾, the golden ×3/5/10
 });
 await test('the seed race: four runners and the bookie\'s odds stay posted until run; winning bets pay stake × odds; the favourite wins most but not always; the house keeps its margin; dry air slows a thirsty crop', async () => {
   const CZ = await import('../src/casino.js'); const s = S.createState(53); s.money = 1e7; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
@@ -2292,10 +2292,10 @@ await test('Build 185/187: a filter\'s named crops wait when their way is full, 
   for (let i = 0; i < B.stepMinutes * 8; i++) tickMinutes(s, 1);
   assert.ok(!(tile(X + 3, y0).obj.held || []).some(h => h.species === carrot.id), 'the carrots wait for their own way, they never go east');
   const CZ = await import('../src/casino.js'); const c = S.createState(49); c.money = 1e6; c.minutes = 9 * 60; S.travel(c, 'market'); CZ.goDown(c);
-  assert.ok(CZ.basketStart(c, 10).ok); const g = CZ.basketGame(c); g.deck = ['carrot', 'slug', 'tomato', 'golden', 'slug', 'pumpkin']; g.drawn = []; g.seen = {}; g.worth = 0;
+  assert.ok(CZ.basketStart(c, 10).ok); const g = CZ.basketGame(c); g.deck = ['carrot', 'slug', 'tomato', 'golden', 'slug', 'pumpkin']; g.drawn = []; g.seen = {}; g.worth = 0; g.goldMult = 3;
   CZ.basketDraw(c); assert.ok(CZ.basketCash(c).ok);
   const nx = CZ.basketNext(c); assert.deepEqual(nx.cards.map(x => x.k), ['slug', 'tomato', 'golden', 'slug'], 'up to the second slug');
-  assert.ok(nx.spoils && nx.best === 0.81, 'best was after the golden carrot: ' + nx.best);
+  assert.ok(nx.spoils && nx.best === Math.round((CZ.BASKET_CARDS.carrot.v + CZ.BASKET_CARDS.tomato.v) * 3 * 100) / 100, 'best was after the golden carrot: ' + nx.best);
 });
 await test('Build 186: a large truck from before (parked further left) moves its tail back by the bay on load; a planter gives back one stack at a time', () => {
   const s = S.createState(1), w = s.world, tile = (x, y) => w.tiles[y * w.w + x];
@@ -2473,10 +2473,10 @@ await test('Build 209: the Auction: buy in, crates bid up a step at a time, the 
   const s = S.createState(78); s.minutes = 600; S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 2e5; CZ.goVault(s); s.money = 10000; CZ.setClockSize(s, 100);
   assert.equal(CZ.clockGame(s), null, 'nothing is dealt until you start');
   const r0 = CZ.auctionStart(s), lot = r0.lot; assert.ok(r0.ok); assert.equal(s.money, 10000 - 250, 'you buy in with the purse');
-  assert.deepEqual(lot.purse, [250, 250, 250, 250]); assert.equal(lot.crates.length, 3);
+  assert.deepEqual(lot.purse, [250, 250, 250, 250]); assert.equal(lot.crates.length, K.crates);
   for (const c of lot.crates) { assert.equal(c.length, 4); assert.equal(c.filter(x => x.shown).length, 2); }
-  assert.equal(Object.values(lot.manifest).reduce((a, b) => a + b, 0), 12);
-  const fairs = [0, 1, 2].reduce((a, k) => a + CZ.crateFair(lot, k), 0), total = [0, 1, 2].reduce((a, k) => a + CZ.crateWorth(lot, k), 0); assert.ok(Math.abs(total - fairs) < 0.05);
+  assert.equal(Object.values(lot.manifest).reduce((a, b) => a + b, 0), K.crates * K.per);
+  const all = lot.crates.map((_, k) => k), fairs = all.reduce((a, k) => a + CZ.crateFair(lot, k), 0), total = all.reduce((a, k) => a + CZ.crateWorth(lot, k), 0); assert.ok(Math.abs(total - fairs) < 0.05);
   lot.maxes = [0, 0, 0]; assert.ok(CZ.auctionBotTurn(s).none, 'nobody keen: nobody raises');
   assert.ok(CZ.auctionBid(s).ok); assert.equal(lot.high.price, lot.open); assert.ok(!CZ.auctionBid(s).ok, 'not over your own bid');
   lot.maxes = [lot.open + 2 * CZ.bidStep(lot), 0, 0]; const b = CZ.auctionBotTurn(s); assert.equal(b.by, 0); assert.equal(b.price, lot.open + CZ.bidStep(lot), 'a regular raises one step');
@@ -2485,8 +2485,9 @@ await test('Build 209: the Auction: buy in, crates bid up a step at a time, the 
   CZ.auctionHammer(s); assert.deepEqual([lot.sold[0].by, lot.sold[0].price], ['you', price]); assert.equal(lot.purse[0], Math.round((250 - price * (1 + K.fee)) * 100) / 100, 'the price and the cut come out of your purse'); assert.equal(lot.cur, 1);
   lot.maxes = [0, 0, 0]; CZ.auctionHammer(s); assert.equal(lot.sold[1].by, null, 'no bids: it goes back');
   lot.purse[0] = 1; assert.ok(!CZ.auctionBid(s).ok, 'a purse too light to bid');
-  lot.maxes = [0, 999, 0]; CZ.auctionBotTurn(s); assert.equal(lot.high.by, 1);
-  const m0 = s.money, left = lot.purse[0], h = CZ.auctionHammer(s); assert.ok(h.done); assert.equal(lot.phase, 'done');
+  lot.maxes = [0, 999, 0]; CZ.auctionBotTurn(s); assert.equal(lot.high.by, 1); CZ.auctionHammer(s);
+  while (lot.cur < lot.crates.length - 1) { lot.maxes = [0, 0, 999]; const p = CZ.auctionPass(s); assert.ok(p.ok && p.sold.by === 2, 'let it go: the regulars bid it out at once'); }
+  lot.maxes = [0, 0, 0]; const m0 = s.money, left = lot.purse[0], h = CZ.auctionHammer(s); assert.ok(h.done); assert.equal(lot.phase, 'done');
   assert.ok(Math.abs(s.money - m0 - (left + CZ.crateWorth(lot, 0))) < 0.01, 'what is left of your purse and what your crate was worth');
   assert.ok(CZ.clockNext(s).ok); assert.equal(CZ.clockGame(s), null, 'back to choosing a size');
   const a = S.createState(5), c = S.createState(5); for (const x of [a, c]) { x.minutes = 600; x.money = 1e4; S.travel(x, 'market'); CZ.goDown(x); }
@@ -2527,6 +2528,14 @@ await test('Build 210: a generator\'s tank grows with its tier, and it burns by 
   const idle = S.generatorBurn(s, x, y); assert.equal(idle, Math.ceil(G.fuelPerDay * CONFIG.power.generator.idleBurn * 4) / 4, 'idle: the least burn'); assert.ok(idle <= busy);
   t.obj.fuel = G.tank - 0.25; s.inventory.slots[0] = { kind: 'fuel', qty: 3 }; s.player.x = x + 0.5; s.player.y = y + 1.5; const r = S.useItem(s, 0, x, y); assert.ok(r.ok, r.msg); assert.equal(t.obj.fuel, G.tank, 'a nearly full tank tops up to full');
   assert.ok(!S.useItem(s, 0, x, y).ok, 'then it is full');
+});
+await test('Build 211: the golden carrot multiplies the basket ×3, ×5 or ×10, rolled with the deal; the Auction has five crates', async () => {
+  const CZ = await import('../src/casino.js'); const s = S.createState(12); s.minutes = 600; s.money = 1e6; S.travel(s, 'market'); CZ.goDown(s);
+  const seen = {}; for (let i = 0; i < 300; i++) { CZ.basketStart(s, 10); const g = CZ.basketGame(s); seen[g.goldMult] = (seen[g.goldMult] || 0) + 1; CZ.basketCash(s); }
+  assert.ok(seen[3] > seen[5] && seen[5] > seen[10] && seen[10] > 0, 'mostly ×3, sometimes ×5, now and then ×10: ' + JSON.stringify(seen));
+  CZ.basketStart(s, 10); const g = CZ.basketGame(s); g.deck = ['pumpkin', 'golden', ...g.deck.filter(k => k !== 'golden' && k !== 'pumpkin')]; g.goldMult = 10;
+  CZ.basketDraw(s); CZ.basketDraw(s); assert.equal(g.worth, Math.round(CZ.BASKET_CARDS.pumpkin.v * 10 * 100) / 100, 'the golden carrot ×10');
+  assert.equal(CONFIG.casino.vault.clock.crates, 5);
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

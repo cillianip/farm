@@ -133,10 +133,14 @@ export function spinWheel(state, bets) {
 // basket and you lose the stake. Cash out whenever you like: the basket's worth, less the house's cut. The odds of
 // the next card spoiling it are always on the table: the skill is knowing when to stop.
 export const BASKET_CARDS = {
-  carrot: { name: 'Carrot', v: 0.09, n: 5 }, turnip: { name: 'Turnip', v: 0.09, n: 4 }, potato: { name: 'Potato', v: 0.14, n: 3 },
-  tomato: { name: 'Tomato', v: 0.18, n: 3 }, pumpkin: { name: 'Pumpkin', v: 0.32, n: 2 }, golden: { name: 'Golden carrot', mult: 3, n: 1 },   // Build 145: the golden carrot triples the basket
+  carrot: { name: 'Carrot', v: 0.07, n: 5 }, turnip: { name: 'Turnip', v: 0.07, n: 4 }, potato: { name: 'Potato', v: 0.11, n: 3 },
+  tomato: { name: 'Tomato', v: 0.14, n: 3 }, pumpkin: { name: 'Pumpkin', v: 0.24, n: 2 }, golden: { name: 'Golden carrot', mult: 3, n: 1 },   // Build 145: the golden carrot multiplies the basket
   slug: { name: 'Slug', pest: true, n: 2 }, aphid: { name: 'Aphids', pest: true, n: 2 }, crow: { name: 'Crow', pest: true, n: 2 },
 };
+// Build 211: the golden carrot multiplies the basket ×3, ×5 or ×10, rolled with the deal (the crops are worth ¾ what
+// they were, so careful play keeps the same house edge with far bigger wins in reach)
+export const GOLD_MULTS = [[3, 0.65], [5, 0.25], [10, 0.1]];
+export const goldMult = g => g?.goldMult || 3;
 export const basketGame = state => ensureCellar(state).basket || null;
 export function basketStart(state, amount) {
   const C = CONFIG.casino.basket, g0 = basketGame(state); if (g0 && !g0.over) return fail('Finish this basket first');
@@ -144,7 +148,8 @@ export function basketStart(state, amount) {
   stake(state, amount);
   const r = rngFor(state, 'basket'), deck = Object.entries(BASKET_CARDS).flatMap(([k, c]) => Array(c.n).fill(k));
   for (let i = deck.length - 1; i > 0; i--) { const j = r.int(0, i); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-  ensureCellar(state).basket = { stake: amount, deck, drawn: [], worth: 0, seen: {}, over: false, won: 0 };   // an empty basket: the first cards earn your stake back
+  let x = r(), goldMultV = GOLD_MULTS[GOLD_MULTS.length - 1][0]; for (const [m, p] of GOLD_MULTS) { if (x < p) { goldMultV = m; break; } x -= p; }
+  ensureCellar(state).basket = { stake: amount, deck, drawn: [], worth: 0, seen: {}, over: false, won: 0, goldMult: goldMultV };   // an empty basket: the first cards earn your stake back
   return { ok: true, msg: '' };
 }
 // what the next card holds for you: the chance it spoils the basket, and what the basket pays if you stop now
@@ -157,7 +162,7 @@ export function basketDraw(state) {
   const g = basketGame(state); if (!g || g.over) return fail('Start a basket first');
   const k = g.deck.shift(), c = BASKET_CARDS[k]; g.drawn.push(k);
   if (c.pest) { if (g.seen[k]) { g.over = true; g.spoiled = k; return { ok: true, msg: '', card: k, spoiled: true }; } g.seen[k] = true; }
-  else g.worth = r2(c.mult ? g.worth * c.mult : g.worth + c.v);   // Build 145: the golden card doubles the basket
+  else g.worth = r2(c.mult ? g.worth * goldMult(g) : g.worth + c.v);   // Build 145: the golden card multiplies the basket (Build 211: ×3, ×5 or ×10)
   if (!g.deck.length) return { ...basketCash(state), card: k, last: true };   // the deck is out: it cashes itself
   return { ok: true, msg: '', card: k };
 }
@@ -167,7 +172,7 @@ export function basketNext(state) {
   const seen = { ...g.seen }, cards = []; let worth = g.worth, best = g.worth;
   for (const k of g.deck) { const c = BASKET_CARDS[k];
     if (c.pest && seen[k]) { cards.push({ k, worth, spoils: true }); break; }
-    if (c.pest) seen[k] = true; else worth = r2(c.mult ? worth * c.mult : worth + c.v);
+    if (c.pest) seen[k] = true; else worth = r2(c.mult ? worth * goldMult(g) : worth + c.v);
     best = Math.max(best, worth); cards.push({ k, worth }); }
   const pay = w => r2(g.stake * w * (1 - CONFIG.casino.basket.edge));
   return { cards, spoils: !!cards.at(-1)?.spoils, best, bestPay: pay(best) };
@@ -470,7 +475,7 @@ const withCut = p => r2(p * (1 + CONFIG.casino.vault.clock.fee));
 function openCrate(state, lot) {
   const K = CONFIG.casino.vault.clock, r = rngFor(state, 'auction'), fair = crateFair(lot, lot.cur), st = bidStep(lot);
   lot.open = Math.max(st, Math.round(fair * K.open / st) * st); lot.high = null; lot.bids = [];
-  lot.maxes = CLOCK_BOTS.map((_, i) => r2(Math.min(lot.purse[i + 1] / (1 + K.fee), fair * Math.exp(K.mood + K.wobble * r.gauss()))));
+  lot.maxes = CLOCK_BOTS.map((_, i) => r2(Math.min(lot.purse[i + 1], fair * Math.exp(K.mood + K.wobble * r.gauss())) / (1 + K.fee)));   // Build 211: a regular allows for the house's cut, as you would
 }
 // Buy in and the auction starts: the board, the crates, the first crate up
 export function auctionStart(state) {
@@ -501,6 +506,12 @@ export function auctionBotTurn(state) {
   if (!keen.length) return { ok: true, msg: '', none: true };
   const i = keen[Math.floor(rngFor(state, 'auction')() * keen.length)]; lot.high = { by: i, price: p }; lot.bids.push(lot.high);
   return { ok: true, msg: '', by: i, price: p };
+}
+// Build 211: let it go: the regulars bid it out among themselves at once, and it is sold
+export function auctionPass(state) {
+  const lot = clockGame(state); if (!lot || lot.phase !== 'up') return fail('');
+  for (let g = 0; g < 999; g++) if (auctionBotTurn(state).none) break;
+  return auctionHammer(state);
 }
 // Going, going, gone: the standing bid has the crate (nobody bid: it goes back). The next crate comes up, or after the
 // third everything is turned out and you are paid what is left of your purse and what your crates were worth.

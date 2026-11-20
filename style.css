@@ -528,3 +528,8 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .au-pick { display: flex; align-items: center; gap: 10px; } .au-lab { color: #c9b48a; font-size: 8px; }
 .au-buy { color: #f5e6c3; font-size: 9px; line-height: 1.8; } .au-buy b { color: #ffe27a; } .au-buy span { font-size: 7px; color: #c9b48a; }
 .clk-log .up { color: #3f7a1f; } .clk-log .down { color: #a0462f; }
+/* Build 211: five crates across */
+#panel-box[data-key="clock"] .clk-crates { gap: 5px; } #panel-box[data-key="clock"] .clk-crate { padding: 3px 3px 4px; min-width: 0; }
+#panel-box[data-key="clock"] .clk-crate .clk-grid { gap: 3px; } #panel-box[data-key="clock"] .clk-crate .clk-slot { min-height: 50px; padding: 1px; }
+#panel-box[data-key="clock"] .clk-ic { width: 24px; height: 24px; } #panel-box[data-key="clock"] .clk-what { font-size: 5px; } #panel-box[data-key="clock"] .clk-worth { font-size: 6px; }
+#panel-box[data-key="clock"] .clk-crate-tag { font-size: 5px; min-height: 14px; } #panel-box[data-key="clock"] .clk-crate-res { font-size: 6px; }
