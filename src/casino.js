@@ -615,3 +615,52 @@ export function bjSplit(state) {
   for (const x of [a, b]) if (aces || bjValue(x.cards).total === 21) x.done = true;
   g.hands = [a, b]; g.cur = 0; return bjNext(state, g);
 }
+
+// ---------- pachinko (Build 214) ----------
+// A tall machine on the parlour wall. Feed it money for balls ($5 a ball); hold the handle and it shoots them, the dial
+// setting where each enters the pin field. A ball falls a row at a time, knocked left, right or straight on by each pin
+// (from the farm's seed and the count of balls, so a reload never changes one). The two tulips halfway down pay a few
+// balls; the start pocket in the middle pays three and spins the reels: three alike is the jackpot, and for the next
+// balls the big gate at the bottom stands open and pays well for every ball it catches (fever). The rest drop out at the
+// bottom. Cash the balls you hold at the ball counter.
+export const PK = { cols: 11, rows: 14, ballValue: 5, feeds: [100, 500, 2500], tulips: { row: 5, cols: [2, 8], pays: 3, catch: 0.4 }, start: { row: 9, col: 5, pays: 2, catch: 0.7 },
+  gate: { cols: [4, 5, 6], pays: 15 }, fever: 30, jackpot: 1 / 21, reach: 1 / 6, deflect: [0.4, 0.2, 0.4] };   // catch: how often a ball over a pocket drops in. Sim: aimed at the middle ~0.95 back, a jackpot every ~240 balls; aimed off ~0.55–0.75
+export const pkState = state => { const c = ensureCellar(state); return c.pk || (c.pk = { balls: 0, fever: 0, shot: 0 }); };
+// money in, balls out of the machine's tray
+export function pkFeed(state, amount) {
+  if (!PK.feeds.includes(amount)) return fail('');
+  const bad = checkStakes(state, amount, { min: 0, max: Infinity }); if (bad) return bad;
+  stake(state, amount); const P = pkState(state); P.balls += Math.round(amount / PK.ballValue);
+  return { ok: true, msg: '', balls: P.balls };
+}
+// one ball at a strength (0 the left of the field, 1 the right): its path (a column per row) and where it ended
+export function pkShoot(state, strength) {
+  const P = pkState(state); if (P.balls <= 0) return fail('No balls: feed the machine');
+  P.balls--; P.shot++; const r = rngFor(state, 'pk');
+  let col = Math.max(0, Math.min(PK.cols - 1, Math.round(strength * (PK.cols - 1)) + (r() < 0.5 ? -1 : r() < 0.5 ? 1 : 0)));
+  const path = [col], fever = P.fever > 0; if (fever) P.fever--;
+  let end = 'out', win = 0, reel = null;
+  for (let row = 1; row < PK.rows; row++) {
+    const x = r(), [L, S] = PK.deflect; col += x < L ? -1 : x < L + S ? 0 : 1;
+    if (col < 0) col = 1; if (col > PK.cols - 1) col = PK.cols - 2;   // off the side rail
+    path.push(col);
+    if (row === PK.tulips.row && PK.tulips.cols.includes(col) && r() < PK.tulips.catch) { end = 'tulip'; win = PK.tulips.pays; break; }
+    if (row === PK.start.row && col === PK.start.col && r() < PK.start.catch) {   // the start pocket: three balls, and the reels spin
+      end = 'start'; win = PK.start.pays;
+      const y = r(), jackpot = y < PK.jackpot, reach = jackpot || y < PK.jackpot + PK.reach, a = r.int(1, 7);
+      const b = reach ? a : (a % 7) + 1 + (r() < 0.5 ? 0 : 1) % 7, c = jackpot ? a : reach ? ((a + r.int(1, 6) - 1) % 7) + 1 : r.int(1, 7);
+      reel = { digits: [a, ((b - 1) % 7) + 1, c], jackpot, reach };
+      if (jackpot) P.fever += PK.fever;
+      break;
+    }
+  }
+  if (end === 'out' && fever && PK.gate.cols.includes(col)) { end = 'gate'; win = PK.gate.pays; }   // fever: the gate at the bottom is open
+  P.balls += win;
+  return { ok: true, msg: '', path, end, win, reel, fever: P.fever, balls: P.balls };
+}
+// at the counter: every ball you hold back into money
+export function pkCash(state) {
+  const P = pkState(state); if (!P.balls) return fail('No balls to cash');
+  const got = r2(P.balls * PK.ballValue); payout(state, got); P.balls = 0; P.fever = 0;
+  return { ok: true, msg: '', got };
+}

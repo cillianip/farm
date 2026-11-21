@@ -2554,5 +2554,19 @@ await test('Build 213: the Vault is a grand hall with blackjack: 21s and busts c
   while (g.phase === 'play') CZ.bjStand(s); assert.ok(g.hands.every(h => h.outcome));
   g = rig([c('10'), c('9')], [c('6'), c('5')]); CZ.bjHit(s); if (g.phase === 'over' && CZ.bjValue(g.hands[0].cards).total > 21) assert.equal(g.hands[0].outcome, 'bust');
 });
+await test('Build 214: pachinko: money in for balls, each ball a path through the pins, pockets pay balls, a jackpot opens the gate, balls cash back at the counter', async () => {
+  const CZ = await import('../src/casino.js'), PK = CZ.PK;
+  const s = S.createState(44); s.minutes = 600; S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 2e5; CZ.goVault(s); s.money = 10000;
+  assert.ok(!CZ.pkShoot(s, 0.5).ok, 'no balls yet'); assert.ok(!CZ.pkFeed(s, 123).ok, 'only the slot amounts');
+  assert.ok(CZ.pkFeed(s, 500).ok); const P = CZ.pkState(s); assert.equal(P.balls, 500 / PK.ballValue); assert.equal(s.money, 9500);
+  const ends = {}; let jackpot = null;
+  for (let i = 0; i < 3000; i++) { if (!P.balls) P.balls = 50; const b0 = P.balls, r = CZ.pkShoot(s, 0.5); assert.ok(r.ok); assert.equal(P.balls, b0 - 1 + r.win);
+    assert.ok(r.path.every((c, k) => c >= 0 && c < PK.cols && (k === 0 || Math.abs(c - r.path[k - 1]) <= 1 || c === 1 || c === PK.cols - 2)), 'a pin at a time'); ends[r.end] = (ends[r.end] || 0) + 1;
+    if (r.reel?.jackpot && !jackpot) { jackpot = r; assert.equal(r.reel.digits[0], r.reel.digits[1]); assert.equal(r.reel.digits[1], r.reel.digits[2]); assert.ok(P.fever > 0, 'the gate opens'); } }
+  assert.ok(ends.out > ends.tulip && ends.tulip && ends.start, JSON.stringify(ends)); assert.ok(jackpot, 'a jackpot in 3000 balls'); assert.ok(ends.gate, 'the open gate catches balls');
+  P.balls = 40; P.fever = 0; const m0 = s.money, c = CZ.pkCash(s); assert.ok(c.ok); assert.equal(s.money, m0 + 40 * PK.ballValue); assert.equal(P.balls, 0);
+  const a = S.createState(8), b = S.createState(8); for (const x of [a, b]) { x.minutes = 600; x.money = 1e4; S.travel(x, 'market'); CZ.goDown(x); CZ.pkFeed(x, 100); }
+  assert.deepEqual(CZ.pkShoot(a, 0.3).path, CZ.pkShoot(b, 0.3).path, 'from the seed: a reload never changes a ball');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

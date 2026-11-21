@@ -548,3 +548,16 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .bj-card.fresh { animation: bjin 0.3s ease-out both; } @keyframes bjin { 0% { transform: translate(40px, -30px) rotate(8deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .bj-empty { color: #c9b48a; font-size: 8px; align-self: center; padding: 20px 0; }
 .bj-msg { text-align: center; color: #ffe27a; font-size: 10px; min-height: 14px; }
+
+/* ---------- Build 214: pachinko */
+#panel-box[data-key="pk"] { width: 640px; max-height: 92vh; }
+.pk-wrap { display: flex; gap: 14px; align-items: flex-start; }
+.pk-board { width: 264px; height: 400px; image-rendering: pixelated; border: 3px solid #1c1612; box-shadow: 0 0 0 3px #c9a227; }
+.pk-side { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.pk-balls { background: #15161a; border: 3px solid #c9a227; padding: 10px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.pk-balls small { font-size: 6px; color: #c9b48a; letter-spacing: 1px; } .pk-balls b { font-size: 22px; color: #ffe27a; text-shadow: 2px 2px 0 #000; } .pk-balls span { font-size: 7px; color: #f5e6c3; }
+.pk-fever { text-align: center; font-size: 8px; padding: 6px; background: #3a3e43; color: #c9b48a; } .pk-fever.on { background: #e6c23a; color: #3b2314; animation: czpulse 0.5s ease-in-out infinite alternate; }
+.pk-aim { display: flex; flex-direction: column; gap: 4px; font-size: 8px; } .pk-aim input { width: 100%; }
+.cz-go.pk-hold { font-size: 14px; padding: 16px 10px; } .cz-go.pk-hold:active { background: #e07a5f; }
+.pk-feed { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 8px; }
+.pk-counter { margin-bottom: 10px; }
