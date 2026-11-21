@@ -1993,9 +1993,32 @@ export function forkLift(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first');
   const t = tileAt(state.world, x, y); if (!isDcrate(t)) return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
-  if (f.crates.length >= CONFIG.forklift.forks) return fail(`The forks hold ${CONFIG.forklift.forks}`);
+  if (f.thing) return fail('Set the machine down first'); if (f.crates.length >= CONFIG.forklift.forks) return fail(`The forks hold ${CONFIG.forklift.forks}`);
   f.crates.push({ items: t.obj.items || [] }); t.obj = null; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `Lifted ${f.crates.length} / ${CONFIG.forklift.forks}` };
+}
+// Build 225: the forklift moves things whole. On it, click a machine (a hopper, a planter, a generator, anything the hoe
+// would lift) and it comes up onto the forks with everything in it: crops, seeds, fuel, its settings. Drive it where
+// you want it and click: it goes down wherever that machine could be placed (the same rules as placing a new one), as
+// it was. One machine at a time, and not with crates on the forks.
+export function forkLiftThing(state, x, y) {
+  const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first');
+  const t = tileAt(state.world, x, y); if (!t?.obj || ['chest', 'dcrate'].includes(t.obj.kind)) return fail('');
+  if (f.thing || f.crates.length) return fail('The forks are full');
+  if (t.cover) return fail('Take the cover off first: the hoe lifts it');
+  if (!inReach(state, x, y)) return fail('Too far');
+  f.thing = t.obj; t.obj = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1;
+  return { ok: true, msg: '', float: 'Lifted, as it is' };
+}
+export function forkSetThing(state, x, y) {
+  const f = state.forklift; if (!f?.mounted || !f.thing) return fail('Nothing on the forks');
+  if (!inReach(state, x, y)) return fail('Too far');
+  const o = f.thing, it = { kind: o.kind, qty: 1, ...(o.level != null ? { level: o.level } : {}) }, keep = state.inventory.slots, sel = state.selected;
+  state.inventory.slots = [...keep, it]; let r;   // placed by the rules for a new one of its kind, from a pocket of its own, then swapped for the one on the forks
+  try { r = useItem(state, keep.length, x, y); } finally { state.inventory.slots = keep; state.selected = sel; }
+  const t = tileAt(state.world, x, y); if (!r?.ok || t?.obj?.kind !== o.kind) return r?.ok ? fail('Not here') : r;
+  t.obj = o; f.thing = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1;
+  return { ok: true, msg: '', float: 'Set down' };
 }
 export function forkDrop(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail(''); if (!f.crates.length) return fail('Nothing on the forks');

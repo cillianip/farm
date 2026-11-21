@@ -198,6 +198,11 @@ export class Game {
     { const R = this.hudRects?.money, m = this.mouse; if (R && !this.state.carrying && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openStats(); }   // Build 202
     this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty;   // Build 191: what was in hand when the press began, and the tile it already acted on
     if (this.state.carrying) return this.placeCarried();
+    if (this.state.forklift?.mounted && !this.forkAnim) {   // Build 225: on the forklift, a machine comes up whole and goes down whole
+      const s = this.state, F = s.forklift, tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty);
+      if (F.thing) { const r = S.forkSetThing(s, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return; }
+      if (t?.obj && !['chest', 'dcrate'].includes(t.obj.kind)) { const r = S.forkLiftThing(s, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
+    }
     if (this.hit && this.hit.kind === 'dcrate' && this.state.forklift?.mounted) { const r = S.forkLift(this.state, this.hit.x, this.hit.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, this.hit.x + 0.5, this.hit.y - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
     if (this.hit && (MOVABLE.includes(this.hit.kind) || this.hit.kind === 'fchest' || this.hit.kind === 'dcrate' || this.hit.kind === 'dryer' || this.hit.kind === 'pusher' || (this.hit.kind === 'pallet' && !(this.hotbarItem()?.kind === 'crop' || this.hotbarItem()?.kind === 'product'))) && !this.action && !this.ui.openPanel) { this.press = { t: 0, hit: this.hit }; return; }   // Build 196: the dryer and the racks and bins bought after lift by holding too
     this.click();
@@ -653,6 +658,7 @@ export class Game {
     this.mouse.tx = Math.floor((this.mouse.x + this.cam.x) / T); this.mouse.ty = Math.floor((this.mouse.y + this.cam.y) / T);
     this.hit = this.action || this.sleeping || this.ui.openPanel || s.carrying || this.hotbarHover >= 0 ? null : this.hitTest();
     if (this.hit && this.hoeTakes(this.hit)) this.hit = { ...this.hit, label: 'Pick it up with the hoe (empty it first)', hoe: true };   // Build 207
+    { const F = s.forklift; if (F?.mounted && this.hit?.x != null && !['dcrate', 'fchest', 'truck', 'forklift'].includes(this.hit.kind)) { const t = tileAt(s.world, this.hit.x, this.hit.y); if (t?.obj && !['chest', 'dcrate'].includes(t.obj.kind)) this.hit = { ...this.hit, label: F.thing ? 'The forks are full: set the machine down first' : 'Lift it onto the forks, everything in it  (click)' }; } }   // Build 225
     const hbSlot = this.mouse.inside ? hotbarRects(this.vw, this.vh, this.state.inventory.slots.length).slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h) : -1;
     this.hotbarHover = hbSlot;
     if (this.mouse.inside && !this.ui.openPanel && hbSlot >= 0 && s.inventory.slots[hbSlot] && !this.drag?.moved) this.ui.hoverItem(s.inventory.slots[hbSlot], this.mouse.x, this.mouse.y);
@@ -1047,12 +1053,14 @@ export class Game {
       drawables.push({ y: sortY, draw: () => drawFacing(ctx, barrowViewSprite(view, !!b.held, full), Math.round(b.dx * T) - cx - u, Math.round(b.dy * T) - cy - u, (BARROW_W[view] + 2) * u, (BARROW_H[view] + 2) * u, face === 'left') });
     }
     if (s.forklift && !s.forklift.mounted) { const F = s.forklift, u = CONFIG.scale; drawables.push({ y: F.y + 1, draw: () => { const left = F.face === 'left', fx0 = Math.round(F.x * T) - cx, fy0 = Math.round((F.y + 1) * T) - cy - 20 * u;
+      const thingIcon = F.thing ? itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species) : null;   // Build 225: a machine left on the forks
       if (F.face === 'down' || F.face === 'up') { const crate = (i, y) => ctx.drawImage(crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true), fx0 + 3.5 * u, y, 9 * u, 8 * u);
+        if (thingIcon) ctx.drawImage(thingIcon, fx0 + 2.5 * u, F.face === 'up' ? fy0 - 8 * u : fy0 + 8 * u, 11 * u, 11 * u);
         if (F.face === 'up') for (let i = 0; i < F.crates.length; i++) crate(i, fy0 - 5 * u - i * 5 * u);
         ctx.drawImage(forkliftSprite(F.face), fx0, fy0, T, 20 * u);
         if (F.face === 'down') { ctx.drawImage(forkliftMastSprite(), fx0, fy0, T, 20 * u); for (let i = 0; i < F.crates.length; i++) crate(i, fy0 + 11 * u - i * 6 * u); }
         return; }
-      drawFacing(ctx, forkliftSprite(), fx0, fy0, T, 20 * u, left); for (let i = 0; i < F.crates.length; i++) ctx.drawImage(crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true), Math.round(F.x * T) - cx + (left ? -4 : 11) * u, Math.round((F.y + 1) * T) - cy - 8 * u - i * 6 * u, 9 * u, 8 * u); } }); }
+      drawFacing(ctx, forkliftSprite(), fx0, fy0, T, 20 * u, left); if (thingIcon) ctx.drawImage(thingIcon, Math.round(F.x * T) - cx + (left ? -5 : 10) * u, Math.round((F.y + 1) * T) - cy - 12 * u, 11 * u, 11 * u); for (let i = 0; i < F.crates.length; i++) ctx.drawImage(crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true), Math.round(F.x * T) - cx + (left ? -4 : 11) * u, Math.round((F.y + 1) * T) - cy - 8 * u - i * 6 * u, 9 * u, 8 * u); } }); }
     { const Ch = BUILDINGS.chest, u = CONFIG.scale, open = this.ui.openPanel?.key === 'chest' && this.ui.chestOpen === s.chest; drawables.push({ y: Ch.y + 1, draw: () => { ctx.drawImage(chestSprite(open), Ch.x * T - cx - u, (Ch.y + 1) * T - cy - 15 * u, 18 * u, 16 * u); if (!open) this.drawSign(s.chest, Ch.x * T - cx, (Ch.y + 1) * T - cy - 15 * u); } }); }
     const Cr = BUILDINGS.crate, crateLevel = S.crateCount(s) >= s.crate.capacity ? 2 : S.crateCount(s) > 0 ? 1 : 0;
     if (s.truck && s.parcels?.length) { const Sg = BUILDINGS.sign, u = CONFIG.scale; drawables.push({ y: Sg.y + 1.02, draw: () => ctx.drawImage(parcelSprite(), Sg.x * T - cx + 2 * u, (Sg.y + 1) * T - cy - 10 * u + Math.round(Math.sin(now / 300)) * u, 12 * u, 10 * u) }); }   // parcels wait at the foot of the sign once the crate is gone
@@ -1169,10 +1177,10 @@ export class Game {
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
         const F = s.forklift, left = F.face === 'left', jx = this.jolt ? Math.round(Math.sin(this.jolt * 90) * u0) : 0, fx = px + jx;
         // Build 98: how high the forks are: a crate just lifted comes up off the ground, a load rises to the bed and the forks come back down
-        const A = this.forkAnim, ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, list = A?.kind === 'load' && !A.flown ? A.crates : F.crates;
+        const A = this.forkAnim, ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, list = A?.kind === 'load' && !A.flown ? A.crates : F.thing ? [F.thing] : F.crates;
         // L: the carriage's height in pixels: 2 when carrying, from the ground when it has just lifted, up to 9 at the truck's bed
         const L = Math.round(!A ? 2 : A.kind === 'lift' ? 2 * ez(A.t / FORK.lift) : 2 + 7 * (A.flown ? 1 - ez((A.t - FORK.rise) / (FORK.load - FORK.rise)) : ez(A.t / FORK.rise)));
-        const crate = (i, x, y) => ctx.drawImage(crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true), x, y - (L - 2) * u0, 9 * u0, 8 * u0);
+        const crate = (i, x, y) => list[i] === F.thing && F.thing ? ctx.drawImage(itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species), x - 1 * u0, y - (L - 2) * u0 - 3 * u0, 11 * u0, 11 * u0) : ctx.drawImage(crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true), x, y - (L - 2) * u0, 9 * u0, 8 * u0);   // Build 225: a machine rides as its icon
         if (F.face === 'down') {   // toward you: the driver behind the mast, the crates on the forks in front
           ctx.drawImage(forkliftSprite('down'), fx, py + 2 * u0, T, 20 * u0); ctx.drawImage(spr, 0, 0, 16, 14, fx, py - 3 * u0, T, 14 * u0); ctx.drawImage(forkliftMastSprite(), fx, py + 2 * u0, T, 20 * u0);
           for (let i = 0; i < list.length; i++) crate(i, fx + 3.5 * u0, py + 13 * u0 - i * 6 * u0); return;

@@ -2674,5 +2674,18 @@ await test('Build 224: Crash replaces the Auction: a bet, a multiplier that clim
   const m0 = s.money; const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.market.cellar.crash.phase, 'done'); assert.equal(back.money, m0 + 15, 'the auto cash-out it reached is paid on load');
   CZ.crashEnd(s); s.money = 10000; assert.ok(CZ.auctionStart(s).ok); const b2 = deserialize(serialize(s)); S.migrate(b2); assert.equal(b2.market.cellar.clock, null, 'an auction left going is settled');
 });
+await test('Build 225: the forklift moves a machine whole: up with its fuel and contents, down wherever a new one could go, one at a time and not with crates', async () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.inventory.slots[3] = null;
+  addItem(s.inventory, { kind: 'generator', qty: 1 }); const slotOf = kind => s.inventory.slots.findIndex(i => i?.kind === kind);
+  s.player.x = X + 0.5; s.player.y = Y + 1.5; assert.ok(S.useItem(s, slotOf('generator'), X, Y).ok); tile(X, Y).obj.fuel = 7;
+  s.forklift = S.makeForklift(X, Y + 1); s.player.x = X + 0.5; s.player.y = Y + 1.5; assert.ok(S.mountForklift(s).ok);
+  const was = tile(X, Y).obj, n0 = s.inventory.slots.filter(Boolean).length;
+  assert.ok(S.forkLiftThing(s, X, Y).ok); assert.equal(tile(X, Y).obj, null); assert.equal(s.forklift.thing, was);
+  assert.equal(S.forkLiftThing(s, X, Y).ok, false); s.forklift.crates.push({ items: [] }); assert.equal(S.forkLift(s, X, Y).ok, false); s.forklift.crates = [];
+  const C = WB.crate; s.player.x = C.x - 0.5; s.player.y = C.y + 0.5; assert.equal(S.forkSetThing(s, C.x, C.y).ok, false, 'not where a generator could not go'); assert.ok(s.forklift.thing);
+  s.player.x = X + 2.5; s.player.y = Y + 1.5; const r = S.forkSetThing(s, X + 2, Y); assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(tile(X + 2, Y).obj, was, 'the same machine'); assert.equal(tile(X + 2, Y).obj.fuel, 7, 'its fuel with it'); assert.equal(s.forklift.thing, null);
+  assert.equal(s.inventory.slots.filter(Boolean).length, n0, 'nothing taken from your pockets or left in them');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
