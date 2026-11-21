@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 217,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 218,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -205,7 +205,8 @@ export const CONFIG = {
   // nightly, `bonus` of what was paid when filled, `forfeit` of the short ones' worth when missed.
   // Build 201: wanted notices: `wantedQty` of an order's size, paid `wantedPay` × full price, pinned `wantedDays`. The ladder runs on to 2,000.
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14 },
-  truck: { crateHolds: 24, emptiesOut: 4, tiers: [{ name: 'Small truck', slots: 4, price: 800 }, { name: 'Medium truck', slots: 8, price: 1500 }, { name: 'Large truck', slots: 12, price: 2200 }] },
+  truck: { midday: { price: 4500, hour: 12, away: 60 },   // Build 218: the midday run: the truck also goes at noon with what is loaded, back an hour later
+    crateHolds: 24, emptiesOut: 4, tiers: [{ name: 'Small truck', slots: 4, price: 800 }, { name: 'Medium truck', slots: 8, price: 1500 }, { name: 'Large truck', slots: 12, price: 2200 }] },
   // What drying does to a price: a dried crop is worth its fresh price × (base + sugar × the sugar gene), so a bland crop loses
   // by drying and a sweet one doubles; stars count for half as much once it is dried (the product is the thing, not the fruit).
   // Dried goods are their own line at the cart's buyer (their own `demand.full`) and the market's shoppers ask for them by name.

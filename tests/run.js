@@ -2609,5 +2609,18 @@ await test('Build 217: faster belts: Belt II and III carry crops 2× and 4× as 
   if (S.useItem(s, 0, x, y).ok) { assert.ok(t.belt && !t.bt); const r = S.useItem(s, 1, x, y); assert.ok(r.ok, r.msg); assert.equal(S.beltTier(t), 2, 'swapped in place');
     assert.equal(s.inventory.slots[0].qty, 2, 'the plain belt came back'); s.inventory.slots[2] = { kind: 'tool', tool: 'hoe', qty: 1 }; S.useItem(s, 2, x, y); assert.ok(s.inventory.slots.some(i => i?.kind === 'belt' && i.level === 2), 'the hoe gives back Belt III'); }
 });
+await test('Build 218: the midday run: at noon the truck takes what is loaded, the sale counts toward the day\'s full-price share, nothing loads while it is out, and it is back an hour later', async () => {
+  const { catalog, placeOrder } = await import('../src/catalog.js');
+  const s = S.makeModelFarm(); s.money = 1e5; assert.ok(s.truck); const it = catalog(s).find(i => i.id === 'midday'); assert.ok(it && !it.blocked);
+  s.truck.midday = true; s.minutes = (S.dayOf(s) - 1) * 1440 + 11.9 * 60; const sp = Object.values(s.species)[0].id;
+  s.truck.bed = [{ items: [{ species: sp, q: 0, qty: 6 }] }, { items: [{ species: sp, q: 0, qty: 6 }] }];
+  const m0 = s.money; for (let i = 0; i < 20; i++) { s.minutes += 1; S.tick(s, 1); }
+  assert.equal(s.truck.bed.length, 0, 'gone at noon'); assert.ok(s.money > m0, 'sold at once'); assert.ok(S.truckAway(s)); assert.deepEqual(s.truck.noonSold, { [sp]: 12 });
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: 3 }] }; assert.equal(S.loadTruck(s).msg, S.AWAY_MSG, 'nothing goes on while it is out'); s.carrying = null; s.carriedCrate = null;
+  s.minutes += CONFIG.truck.midday.away; assert.ok(!S.truckAway(s), 'back an hour later');
+  const night = S.priceCrate(s, [{ species: sp, q: 0, qty: 8 }], s.truck.noonSold), alone = S.priceCrate(s, [{ species: sp, q: 0, qty: 8 }]);
+  assert.ok(night.total < alone.total, 'the noon sale used up full-price share: the night pays less for the same eight');
+  const day = S.dayOf(s); for (let i = 0; i < 30; i++) { s.minutes += 1; S.tick(s, 1); } assert.equal(s.truck.noonDay, day, 'once a day');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

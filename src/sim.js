@@ -359,6 +359,7 @@ export function tick(state, dtMinutes, opts = {}) {
     state.beltClock = (state.beltClock || 0) + dtMinutes; const step = CONFIG.power.belt.tick;   // the belts step every tick; each tier's tiles move on their own beat (Build 217)
     if (state.beltClock >= step) { const n = Math.min(32, Math.floor(state.beltClock / step)); state.beltClock -= n * step; for (let i = 0; i < n; i++) { state.beltTick = (state.beltTick || 0) + 1; beltStep(state); } }
     dryerPass(state);   // after the belts, so what just arrived goes straight in
+    if (state.truck?.midday && hourOf(state) >= CONFIG.truck.midday.hour && hourOf(state) < 20 && state.truck.noonDay !== dayOf(state)) { const r = middayRun(state); if (r && !r.empty) state.noonRun = r; }   // Build 218
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
   // evaporation (sun only: not at night)
@@ -456,7 +457,7 @@ export const crateCount = state => state.crate.items.reduce((n, it) => n + it.qt
 // The buyer's price for the nth crop of one kind in a pickup: the first `full` at full price, then the steps.
 export function demandFactor(n) { const D = CONFIG.demand; if (n <= D.full) return 1; return D.steps[Math.min(D.steps.length - 1, Math.floor((n - D.full - 1) / D.full))]; }
 // What a pickup pays for these items: one line per species (the starred ones go to the buyer first).
-export function priceCrate(state, items) {
+export function priceCrate(state, items, before = {}) {   // Build 218: before: how many of each the truck already sold today (the midday run), so the day's full-price share is shared
   const bySp = new Map();
   for (const it of items) { const k = it.kind && it.kind !== 'crop' && it.kind !== 'product' ? crateKey(it) : it.product ? `${it.species}:${it.product}` : it.species; if (!bySp.has(k)) bySp.set(k, []); bySp.get(k).push(it); }
   const lines = [];
@@ -466,8 +467,8 @@ export function priceCrate(state, items) {
       lines.push({ name: `${itemName(its[0], state.species)} (second-hand)`, kind: its[0].kind, level: its[0].level || 0, qty: n, each, total: Math.round(each * n * 100) / 100, full: n, cut: 0 });
       continue;
     }
-    let n = 0, total = 0, full = 0, cut = 0;
-    for (const it of its.slice().sort((a, b) => (b.q || 0) - (a.q || 0))) { const each = salePrice(state, it); for (let i = 0; i < it.qty; i++) { n++; const f = demandFactor(n); total += each * f; if (f === 1) full++; else cut++; } }
+    let n = 0, total = 0, full = 0, cut = 0; const n0 = before[id] || 0;
+    for (const it of its.slice().sort((a, b) => (b.q || 0) - (a.q || 0))) { const each = salePrice(state, it); for (let i = 0; i < it.qty; i++) { n++; const f = demandFactor(n0 + n); total += each * f; if (f === 1) full++; else cut++; } }
     total = Math.round(total * 100) / 100;
     const spId = its[0].species, dried = !!its[0].product;
     lines.push({ name: (dried ? 'Dried ' : '') + (state.species[spId]?.name || '?'), species: spId, product: its[0].product || null, qty: n, each: n ? total / n : 0, total, full, cut });
@@ -523,9 +524,24 @@ export function pickUpCrate(state, x, y) {
   state.carriedCrate = t.obj; t.obj = null; state.carrying = 'dcrate'; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '' };
 }
+// Build 218: the midday run. Bought for the truck: at noon it takes what is loaded, the cart sells it at once (counting
+// toward the day's full-price share), and it is back in an hour. While it is out nothing goes on.
+export const truckAway = state => !!state.truck?.away && state.minutes < state.truck.away;
+export const AWAY_MSG = 'The truck is out on its midday run: back at 1pm';
+export function middayRun(state) {
+  const T = state.truck, day = dayOf(state); if (!T?.midday || T.noonDay === day) return null;
+  T.noonDay = day; const bed = T.bed || []; if (!bed.length) return { empty: true };
+  const items = bed.flatMap(c => c.items || []), { total, count } = priceCrate(state, items);
+  const sold = T.noonSold = {}; for (const it of items) { const k = it.product ? `${it.species}:${it.product}` : it.species; sold[k] = (sold[k] || 0) + it.qty; }
+  state.money = Math.round((state.money + total) * 100) / 100; earn(state, 'truck', total); state.stats.sold += count; for (const it of items) tally(state, it.species, 'sold', it.qty);
+  const D = today(state); D.sale = Math.round(((D.sale || 0) + total) * 100) / 100; D.sold = (D.sold || 0) + count;
+  T.bed = []; T.away = state.minutes + CONFIG.truck.midday.away;
+  return { crates: bed.length, count, total };
+}
 export function loadTruck(state) {
   if (state.carrying !== 'dcrate' || !state.carriedCrate) return fail('Carry a crate to the truck');
   if (!state.truck) return fail('No truck');
+  if (truckAway(state)) return fail(AWAY_MSG);
   const TS = truckSpotOf(state), p = state.player, cx = Math.min(Math.max(p.x, TS.x), TS.x + TS.w), cy = Math.min(Math.max(p.y, TS.y), TS.y + TS.h);
   if (Math.hypot(p.x - cx, p.y - cy) > CONFIG.player.reach + 0.3) return fail('Too far');
   if (!dcrateCount(state.carriedCrate)) { state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }   // the haulier takes an empty back
@@ -542,7 +558,8 @@ export const PALLET_WHERE = 'The contract pallet goes on the gravel of the loadi
 export const PUSHER_WHERE = 'The crate pusher stands on power line on the gravel of the loading bay';
 export const pusherCrates = (state, x, y) => N4.map(([dx, dy]) => ({ x: x + dx, y: y + dy, t: tileAt(state.world, x + dx, y + dy) })).filter(c => isDcrate(c.t) && inBayOf(state, c.x, c.y));
 export function pusherPass(state) {
-  if (!state.truck) return 0; const w = state.world, pw = lineNet(state), bed = state.truck.bed = state.truck.bed || []; let n = 0;
+  if (!state.truck || truckAway(state)) return 0;   // Build 218: not while it is out
+  const w = state.world, pw = lineNet(state), bed = state.truck.bed = state.truck.bed || []; let n = 0;
   for (const { x, y, t } of machineTiles(state, 'pusher')) {
     if (t.obj.off || !pw.on.has(y * w.w + x)) continue;
     for (const c of pusherCrates(state, x, y)) {
@@ -612,13 +629,14 @@ export function collectCrate(state, night = false) {
   const items = allCrateItems(state);
   let sale = null;
   if (items.length) {
-    const { lines, total, count } = priceCrate(state, items);
+    const T = state.truck, before = night && T?.noonDay === dayOf(state) - 1 ? T.noonSold || {} : {};   // Build 218: what the midday run sold that day counts toward the full-price share
+    const { lines, total, count } = priceCrate(state, items, before);
     state.money += total; earn(state, 'truck', total); state.stats.sold += count;
     for (const it of items) tally(state, it.species, 'sold', it.qty);
     state.crate.items = []; sale = { count, total, lines, crates: null };
   }
   let crates = null;
-  if (night && state.truck) { crates = { shipped: (state.truck.bed || []).length }; state.truck.bed = []; }   // what was loaded goes away on the truck
+  if (night && state.truck) { crates = { shipped: (state.truck.bed || []).length }; state.truck.bed = []; delete state.truck.noonSold; }   // what was loaded goes away on the truck
   if (sale) { sale.crates = crates; state.crate.lastSale = sale; }
   return sale;
 }
@@ -1968,7 +1986,7 @@ export function forkDrop(state, x, y) {
   return { ok: true, msg: '', float: 'Set down' };
 }
 export function forkLoad(state) {
-  const f = state.forklift; if (!f?.mounted) return fail(''); if (!state.truck) return fail('No truck');
+  const f = state.forklift; if (!f?.mounted) return fail(''); if (!state.truck) return fail('No truck'); if (truckAway(state)) return fail(AWAY_MSG);
   const TS = truckSpotOf(state), p = state.player, cx = Math.min(Math.max(p.x, TS.x), TS.x + TS.w), cy = Math.min(Math.max(p.y, TS.y), TS.y + TS.h);
   if (Math.hypot(p.x - cx, p.y - cy) > CONFIG.player.reach + 0.6) return fail('Too far');
   if (p.x > TS.x + 0.6) return fail('Drive round to the tailgate: the open end of the truck, on its left');   // Build 98: the forks go in over the tailgate
