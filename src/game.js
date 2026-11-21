@@ -213,7 +213,7 @@ export class Game {
   }
   placeCarried() {
     const s = this.state, { tx, ty } = this.mouse;
-    if (s.carrying === 'dcrate' && s.truck && isTruckTile(tx, ty, s.truck.level)) { const r = S.loadTruck(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { if (!r.back) this.flyToTruck(1); this.addFloat(r.float, S.truckSpotOf(s).x + 1, S.truckSpotOf(s).y - 0.3, '#f6c453'); this.sound.play('stake'); this.save(); } return; }
+    if (s.carrying === 'dcrate' && s.truck && tileAt(s.world, tx, ty)?.t === 'truck') { const r = S.loadTruck(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { if (!r.back) this.flyToTruck(1, null, r.b || 0); const sp = S.truckSpotOf(s, r.b || 0); this.addFloat(r.float, sp.x + 1, sp.y - 0.3, '#f6c453'); this.sound.play('stake'); this.save(); } return; }
     const r = S.placeObject(s, tx, ty); if (!r.ok) this.ui.toast(r.msg === 'Not here' ? 'Put it on open grass within reach' : r.msg);
   }
   // E: open the UI of the station you are standing by (the seed rack for now), or close an open panel.
@@ -249,7 +249,7 @@ export class Game {
     for (const R of S.allRacks(s)) if (!R.main) out.push(['seedrack', { x: R.x, y: R.y, w: 1, h: 1 }, () => this.ui.openSeedRack(R.rack), R.x, R.y]);
     for (const { x, y } of S.machineTiles(s, 'dryer')) out.push(['dryer', { x, y, w: 1, h: 1 }, () => this.ui.openDryer(x, y), x, y]);
     for (const { x, y } of S.machineTiles(s, 'planter')) { const tw = S.isTower(tileAt(s.world, x, y)); out.push(['planter', { x, y: tw ? y - 0.75 : y, w: 1, h: tw ? 1.75 : 1 }, () => this.ui.openPlanter(x, y), x, y]); }   // a tower's box starts at its top, for the E cap
-    if (s.truck) { out.push(['board', BUILDINGS.board, () => this.ui.openCrate()]); out.push(['truck', S.truckSpotOf(s), () => this.ui.openCrate()]); }
+    if (s.truck) { out.push(['board', BUILDINGS.board, () => this.ui.openCrate()]); for (const b of S.truckBays(s)) out.push(['truck', S.truckSpotOf(s, b), () => this.ui.openCrate()]); }
     return out;
   }
   // The one E would open: the station under the cursor if it is one and you are near it, else the nearest within reach.
@@ -328,7 +328,7 @@ export class Game {
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.generatorTiles(s)) out.push({ kind: 'generator', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 20, 16, 20], label: it?.kind === 'fuel' ? `Pour a can in (${S.fuelText(S.fuelOf(t.obj))} / ${S.fuelTank(t.obj)})` : t.obj.off ? 'Switch on' : 'Switch off' });
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.obj?.kind === 'filter') out.push({ kind: 'filter', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: 'Set up the filter' }); else if (t.obj?.kind === 'gate') out.push({ kind: 'gate', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: `Seed gate · keeps 1 in ${S.gateKeepN(t.obj)}  (click: set up)` }); } }
     for (const { x, y, t } of S.dcrateTiles(s)) { const n = S.dcrateCount(t.obj), fullD = n >= CONFIG.truck.crateHolds; out.push({ kind: 'dcrate', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16 - 2, (y + 1) * 16 - 16, 20, 16], label: s.forklift?.mounted ? (s.forklift.crates.length >= CONFIG.forklift.forks ? 'The forks are full' : `Lift onto the forks (${s.forklift.crates.length} / ${CONFIG.forklift.forks})`) : s.barrow?.held ? (fullD ? 'Crate is full' : S.barrowFoodSlot(s) < 0 ? 'Nothing in the barrow to tip' : 'Tip the barrow in  (hold: keep tipping)') : (it && (it.kind === 'crop' || it.kind === 'product') ? (fullD ? 'Crate is full' : 'Drop in the crate') : (it?.tool === 'hoe' && !n ? 'Lift the crate away' : `Crate · ${n} / ${CONFIG.truck.crateHolds}`)) + '  (hold: lift)' }); }
-    if (s.truck) { const Ts = S.truckSpotOf(s), tier = S.truckTier(s), A = truckArt(s.truck.level); out.push({ kind: 'truck', near: Ts, rect: [(Ts.x + Ts.w) * 16 - A.w, (Ts.y + Ts.h) * 16 - A.h, A.w, A.h], label: s.forklift?.mounted && s.forklift.crates.length ? (s.player.x > Ts.x + 0.6 ? 'Drive round to the tailgate, on the left, to load' : `Load the forks onto the truck (${s.truck.bed?.length || 0} / ${tier.slots})`) : `${tier.name} · ${s.truck.bed?.length || 0} / ${tier.slots} crates loaded  (E: open)` }); }
+    for (const tb of S.truckBays(s)) { const TK = S.truckOf(s, tb), Ts = S.truckSpotOf(s, tb), tier = S.truckTier(s, tb), A = truckArt(TK.level); out.push({ kind: 'truck', b: tb, near: Ts, rect: [(Ts.x + Ts.w) * 16 - A.w, (Ts.y + Ts.h) * 16 - A.h, A.w, A.h], label: s.forklift?.mounted && s.forklift.crates.length ? (s.player.x > Ts.x + 0.6 ? 'Drive round to the tailgate, on the left, to load' : `Load the forks onto the truck (${TK.bed?.length || 0} / ${tier.slots})`) : `${tier.name} · ${TK.bed?.length || 0} / ${tier.slots} crates loaded  (E: open)` }); }
     for (const { x, y, t } of S.machineTiles(s, 'dryer')) { const n = S.heldCount(t.obj.out); out.push({ kind: 'dryer', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 20, 16, 20], label: (it?.kind === 'crop' ? 'Load the dryer' : it?.kind === 'product' ? 'Already dried' : n ? `Take ${n} dried` : 'Dryer') + '  (E: open, hold: pick up)' }); }
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.palletTiles(s)) { const n = S.palletCount(t.obj); out.push({ kind: 'pallet', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it?.kind === 'crop' || it?.kind === 'product' ? 'Put on the contract pallet' : `Contract pallet${n ? ' · ' + n + ' on it' : ''}  (E: contracts, hold: pick up)` }); }   // Build 199
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.machineTiles(s, 'pusher')) out.push({ kind: 'pusher', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 20, 16, 20], label: (t.obj.off ? 'Switch on' : 'Switch off') + '  (hold: pick up)' });   // Build 198
@@ -365,8 +365,8 @@ export class Game {
   }
   // Build 218: how far down the road the truck is (tiles): 0 parked, sliding out over the first minutes of the midday run
   // and back over its last, and far off (not drawn) between
-  truckDrive(s) {
-    const T = s.truck; if (!T?.away) return 0; const end = T.away, start = end - CONFIG.truck.midday.away, m = s.minutes, R = 8;
+  truckDrive(s, b = 0) {
+    const T = S.truckOf(s, b); if (!T?.away) return 0; const end = T.away, start = end - CONFIG.truck.midday.away, m = s.minutes, R = 8;
     if (m >= end || m < start) return 0; if (m < start + R) { const f = (m - start) / R; return f * f * 14; } if (m > end - R) { const f = (end - m) / R; return f * f * 14; } return 99;
   }
   interact(o) {
@@ -431,7 +431,7 @@ export class Game {
       case 'forklift': { const r = S.mountForklift(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.4, '#ffffff'); this.sound.play(r.float === 'On' ? 'switch' : 'drop'); this.save(); } return true; }
       case 'barrow': { if (it && it.kind !== 'tool') { const r = S.putInBarrow(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, s.barrow.x + 0.5, s.barrow.y - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; } const r = S.grabBarrow(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, s.barrow.x + 0.5, s.barrow.y - 0.2, '#ffffff'); this.sound.play('pickup'); } return true; }
       case 'board': { this.ui.openContracts(); return true; }   // Build 199: the board holds the contract offers; the truck opens its own panel
-      case 'truck': { if (s.forklift?.mounted && s.forklift.crates.length) { if (this.forkAnim) return true; const was = [...s.forklift.crates], r = S.forkLoad(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'load', t: 0, crates: was, n: r.n || 1 }; this.addFloat(r.float, S.truckSpotOf(s).x + 1.5, S.truckSpotOf(s).y - 0.3, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; } this.ui.openCrate(); return true; }
+      case 'truck': { if (s.forklift?.mounted && s.forklift.crates.length) { if (this.forkAnim) return true; const was = [...s.forklift.crates], r = S.forkLoad(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'load', t: 0, crates: was, n: r.n || 1, b: r.b || 0 }; const sp = S.truckSpotOf(s, r.b || 0); this.addFloat(r.float, sp.x + 1.5, sp.y - 0.3, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; } this.ui.openCrate(); return true; }
       case 'bayspot': { const r = s.forklift?.mounted && s.forklift.crates.length ? S.forkDrop(s, o.x, o.y) : S.setCrate(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y, '#ffffff'); this.sound.play('stake'); this.save(); } return true; }
       case 'mstore': { const ch = s.market.store; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.near.x + 0.5, o.near.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
       case 'seat': {   // Build 127/128: sit on the free seat nearest where you clicked ('seat', not 'bench': that is the breeding bench), facing the fountain; any move stands you up
@@ -490,8 +490,9 @@ export class Game {
     if (t.obj?.kind === 'chest') return { title: 'Field chest', sub: `${t.obj.slots.filter(Boolean).length} / ${t.obj.slots.length} slots. Click with something in hand to put it away, E to open. Hold on it to lift it, contents and all.${t.line ? ' On the power line: the planters on this line take seeds and fertiliser from it.' : ''}`, help: 'Stand a chest on the power line and every planter on that line tops up from it: seeds of its own crop, and any fertiliser. A chest touching the seed rack or the compost bin gets their seeds and bags.' };
     if (t.t === 'sign') return { title: 'Delivery sign', sub: 'Crops left in the crate are collected at night.' };
     if (t.t === 'board') { const bb = S.bayBoard(this.state); return { title: 'Loading bay', sub: `${bb.count} going tonight, ${formatMoney(bb.total)}: ${bb.loaded} of ${bb.slots} crates on the truck.${bb.waiting ? ` ${bb.waiting} crops still wait in crates on the gravel.` : ''} ${S.contractsOf(this.state).offers.length} contract ${S.contractsOf(this.state).offers.length === 1 ? 'offer' : 'offers'} pinned up: E opens them. Click the truck for what is loaded.`, help: `Only crates on the truck go, and the contract pallet. It leaves at night and the money comes in the morning. The buyer pays full price for the first ${CONFIG.demand.full} of each kind, then less; a contract pays full price for all of it.` }; }
-    if (t.t === 'truck' && S.truckAway(this.state)) return { title: S.truckTier(this.state).name, sub: 'Out on its midday run: back at 1pm with room for the night\'s load.' };   // Build 218
-    if (t.t === 'truck') { const tier = S.truckTier(this.state), n = this.state.truck?.bed?.length || 0; return { title: tier.name, sub: `${n} / ${tier.slots} crates on the bed.`, help: 'Carry a crate to it and click to load. It leaves at night with what is loaded and is back empty by morning.' }; }
+    const tbH = t.t === 'truck' ? S.nearestTruck(this.state, x + 0.5, y + 0.5)[0]?.b || 0 : 0;   // Build 219: which truck this is
+    if (t.t === 'truck' && S.truckAway(this.state, tbH)) return { title: S.truckTier(this.state, tbH).name, sub: 'Out on its midday run: back at 1pm with room for the night\'s load.' };   // Build 218
+    if (t.t === 'truck') { const tier = S.truckTier(this.state, tbH), n = S.truckOf(this.state, tbH)?.bed?.length || 0; return { title: (tbH ? 'Second truck: ' : '') + tier.name, sub: `${n} / ${tier.slots} crates on the bed.`, help: 'Carry a crate to it and click to load. It leaves at night with what is loaded and is back empty by morning.' }; }
     if (this.state.truck && S.inBayOf(this.state, x, y) && t.t === 'grass' && !t.tilled && !t.obj) return { title: 'Loading bay', sub: 'Gravel beside the truck: click with empty hands to set a crate here.', help: 'Crates are free. A hopper beside one tips into it as the belt runs, and a belt can end at one. Hold on a crate to lift it and carry it to the truck; any crate with something in it goes on.' };
     if (t.t === 'roadsign') return { title: 'To the market', sub: 'Click the sign to set off: an hour down the track. Open 8 to 6; shoppers buy at your stall, merchants sell seeds and hardware.' };
     if (t.t === 'seedrack' || t.obj?.kind === 'seedrack') { const rack = S.rackAt(this.state, t); return { title: this.state.seedRack.level ? 'Seed rack II' : 'Seed rack', sub: S.activeTray(this.state, rack) ? `${rack.trays.length} ${rack.trays.length === 1 ? 'tray' : 'trays'}` : 'Lay a crop on a tray. It dries into seeds.', help: 'A belt that ends at it loads a crop on each free tray. A field chest touching it gets the seeds as they dry: stand that chest on the power line and the planters on the line take them.' }; }   // Build 195: any rack
@@ -651,12 +652,12 @@ export class Game {
     for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2);
     if (this.forkAnim) {   // Build 98: the forks lift a crate off the ground, or rise to the bed, tip the load in and come down
       const A = this.forkAnim, p = s.player; A.t += dt;
-      if (A.kind === 'load' && !A.flown && A.t >= FORK.rise) { A.flown = true; const face = s.forklift?.face; this.flyToTruck(A.n, { x: p.x + (face === 'left' ? -0.75 : face === 'right' ? 0.19 : -0.28), y: p.y - 14 / 16 }); this.sound.play('stake'); }
+      if (A.kind === 'load' && !A.flown && A.t >= FORK.rise) { A.flown = true; const face = s.forklift?.face; this.flyToTruck(A.n, { x: p.x + (face === 'left' ? -0.75 : face === 'right' ? 0.19 : -0.28), y: p.y - 14 / 16 }, A.b || 0); this.sound.play('stake'); }
       if (A.t >= (A.kind === 'load' ? FORK.load : FORK.lift)) this.forkAnim = null;
     }
     for (const f of this.flying) f.t += dt; this.flying = this.flying.filter(f => f.t < FLY_SECS);
     if (s.noonRun) { const r = s.noonRun; s.noonRun = null; this.ui.toast(`The midday run: ${r.crates} ${r.crates === 1 ? 'crate' : 'crates'} sold for ${formatMoney(r.total)}. Back at 1pm.`); this.sound.play('coin'); const Ts = S.truckSpotOf(s); if (!s.market?.at) this.addFloat(`+${formatMoney(r.total)}`, Ts.x + Ts.w / 2, Ts.y - 0.5, '#f6c453'); this.save(); }   // Build 218
-    if (s.pushed?.length) { const bed = s.truck?.bed || [], P = this.pushAt || (this.pushAt = new Map()); for (const e of s.pushed) { if (e.idx < bed.length) this.flying.push({ idx: e.idx, x0: e.x + 0.05, y0: e.y - 0.2, t: 0 }); for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(s.world, e.x + dx, e.y + dy); if (t?.obj?.kind === 'pusher') P.set((e.y + dy) * s.world.w + e.x + dx, performance.now() + 500); } } delete s.pushed; if (!this.sleeping) this.sound.play('stake'); }   // Build 198: a pusher shoved a crate onto the truck
+    if (s.pushed?.length) { const P = this.pushAt || (this.pushAt = new Map()); for (const e of s.pushed) { const bed = S.truckOf(s, e.b || 0)?.bed || []; if (e.idx < bed.length) this.flying.push({ idx: e.idx, x0: e.x + 0.05, y0: e.y - 0.2, t: 0, b: e.b || 0 }); for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(s.world, e.x + dx, e.y + dy); if (t?.obj?.kind === 'pusher') P.set((e.y + dy) * s.world.w + e.x + dx, performance.now() + 500); } } delete s.pushed; if (!this.sleeping) this.sound.play('stake'); }   // Build 198: a pusher shoved a crate onto the truck
     { // a footfall when a foot lands in the walk animation (frames 1 and 3): the sound, and a print left behind
       const frame = this.moving && !this.action ? Math.floor(this.walkT * 7) % 4 : 0;
       if (frame !== this.lastFrame && (frame === 1 || frame === 3)) { const p = s.player; let surf = 'grass'; if (s.market?.at) surf = M.paved(p.x, p.y) ? 'track' : 'grass'; else { const t = tileAt(s.world, Math.floor(p.x), Math.floor(p.y)); surf = t?.track ? 'track' : t?.tilled ? 'soil' : 'grass'; } this.sound.footfall(surf); }
@@ -789,7 +790,7 @@ export class Game {
   }
   addFloat(text, x, y, color) { this.floats.push({ text, x, y, color, t: 0 }); }
   // Crates just loaded fly from where you stand to their places on the bed, one after another (Build 87)
-  flyToTruck(n, fork = null) { const bed = this.state.truck?.bed || [], p = this.state.player; for (let k = 0; k < n; k++) this.flying.push(fork ? { idx: bed.length - n + k, x0: fork.x, y0: fork.y - (n - 1 - k) * 6 / 16, w0: 9, h0: 8, arc: 0.15, t: -k * 0.14 } : { idx: bed.length - n + k, x0: p.x - 0.45, y0: p.y - 1.1, t: -k * 0.14 }); }   // fork: where the top of the bottom crate on the raised forks is
+  flyToTruck(n, fork = null, b = 0) { const bed = S.truckOf(this.state, b)?.bed || [], p = this.state.player; for (let k = 0; k < n; k++) this.flying.push(fork ? { idx: bed.length - n + k, x0: fork.x, y0: fork.y - (n - 1 - k) * 6 / 16, w0: 9, h0: 8, arc: 0.15, t: -k * 0.14, b } : { idx: bed.length - n + k, x0: p.x - 0.45, y0: p.y - 1.1, t: -k * 0.14, b }); }   // Build 219: b, which truck   // fork: where the top of the bottom crate on the raised forks is
   // footprints: small dark marks where each foot landed, fading over a few seconds; drawn on the ground under everything
   pushPrints(ctx, cx, cy, drawables) {
     if (!this.prints.length) return;
@@ -930,7 +931,11 @@ export class Game {
       if (t.obj?.kind === 'dcrate') { const u = CONFIG.scale, n = S.dcrateCount(t.obj), lv = n >= CONFIG.truck.crateHolds ? 2 : n > 0 ? 1 : 0; drawables.push({ y: y + 1, draw: () => ctx.drawImage(crateSprite(lv, true), sx + u, sy + T - 12 * u, 14 * u, 13 * u) }); }   // a crate: smaller than the porch crate, a box you can lift
       if (t.obj?.kind === 'chest') { const u = CONFIG.scale, open = !!this.ui.openPanel && this.ui.chestOpen === t.obj; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(chestSprite(open, true, t.obj.level || 0), sx - u, sy + T - 15 * u, 18 * u, 16 * u); if (!open) this.drawSign(t.obj, sx, sy + T - 15 * u); lamp(sx, sy, S.machineStatus(s, x, y), 16); } }); }
       if (t.obj?.kind === 'pallet') { const n = S.palletCount(t.obj), f = !n ? 0 : n < 12 ? 1 : n < 48 ? 2 : 3; drawables.push({ y: y + 1, draw: () => ctx.drawImage(palletSprite(f), sx, sy, T, T) }); }   // Build 199
-      if (t.obj?.kind === 'pusher') { const ram = (this.pushAt?.get(y * w.w + x) || 0) > now; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(pusherSprite(ram ? 1 : 0), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale); if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }   // Build 198
+      if (t.obj?.kind === 'pusher') { const ram = (this.pushAt?.get(y * w.w + x) || 0) > now, u0 = CONFIG.scale, D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        // Build 219: a light on each side with a crate: green while it fills, amber full and waiting for a truck with room, white as it goes
+        const sides = t.obj.off ? [] : D4.map(([dx, dy], i) => { const n = tileAt(w, x + dx, y + dy); if (!S.isDcrate(n) || !S.inBayOf(s, x + dx, y + dy)) return null; const full = S.dcrateCount(n.obj) >= CONFIG.truck.crateHolds; return { i, col: ram ? '#fffbe6' : full ? '#e6a23a' : '#5fd16a' }; }).filter(Boolean);
+        drawables.push({ y: y + 1, draw: () => { ctx.drawImage(pusherSprite(ram ? 1 : 0), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale);
+          for (const sd of sides) { const [lx, ly] = [[7, 1], [13, 9], [7, 14], [1, 9]][sd.i]; ctx.fillStyle = '#1c1612'; ctx.fillRect(sx + (lx - 1) * u0, sy + (ly - 1) * u0, 4 * u0, 4 * u0); ctx.fillStyle = sd.col; ctx.fillRect(sx + lx * u0, sy + ly * u0, 2 * u0, 2 * u0); } if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }   // Build 198
       if (t.obj?.kind === 'hopper') { const full = !!t.obj.held?.length; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(hopperSprite(full), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale); if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }
       if (t.obj?.kind === 'dryer') { const on = !!t.obj.doing && S.machinePowered(s, x, y), full = !!t.obj.out?.length; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(dryerSprite(on ? 1 + Math.floor(now / 450) % 2 : 0, full, t.obj.level || 0), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale); if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }
       if (t.obj?.kind === 'pump') { const lv = t.obj.level || 0, run = fed.has(y * w.w + x) && S.pumpRunning(s, t), H = lv === 1 ? 32 : lv === 2 ? 20 : 16; drawables.push({ y: y + 1, draw: () => ctx.drawImage(pumpSprite(lv, run ? 1 + Math.floor(now / (lv === 1 ? 240 : 180)) % 2 : 0), sx, sy + T - H * CONFIG.scale, T, H * CONFIG.scale) }); }
@@ -978,10 +983,10 @@ export class Game {
     for (const [key, tool] of [['rackHoe', 'hoe'], ['rackCan', 'can']]) { if (s.carrying === key) continue; const R = S.objectPos(s, key); drawables.push({ y: R.y + 1, draw: () => ctx.drawImage(rackSprite(tool, s.rack[tool]), R.x * T - cx, (R.y + 1) * T - cy - 24 * CONFIG.scale, T, 24 * CONFIG.scale) }); }
     const Wl = BUILDINGS.well, Sg = BUILDINGS.sign;
     drawables.push({ y: Sg.y + 1, draw: () => ctx.drawImage(signSprite(this.flag), Sg.x * T - cx - 10 * CONFIG.scale, (Sg.y + 1) * T - cy - 24 * CONFIG.scale + 2 * CONFIG.scale, 36 * CONFIG.scale, 24 * CONFIG.scale) });
-    const drive = this.truckDrive(s);   // Build 218: off down the road on the midday run, and back
-    if (s.truck && drive < 14) { const Ts = S.truckSpotOf(s), u = CONFIG.scale, bed = s.truck.bed || [], slots = S.truckSlots(s), A = truckArt(s.truck.level); drawables.push({ y: Ts.y + Ts.h, draw: () => {
+    for (const tb of S.truckBays(s)) { const TK = S.truckOf(s, tb), drive = this.truckDrive(s, tb);   // Build 218: off down the road on the midday run, and back; Build 219: each truck in its lane
+    if (drive < 14) { const Ts = S.truckSpotOf(s, tb), u = CONFIG.scale, bed = TK.bed || [], slots = S.truckSlots(s, tb), A = truckArt(TK.level), flying = this.flying.filter(f => (f.b || 0) === tb); drawables.push({ y: Ts.y + Ts.h, draw: () => {
       const ox = (Ts.x + Ts.w + drive) * T - A.w * u - cx, oy = (Ts.y + Ts.h) * T - A.h * u - cy, B = { x0: 5, x1: A.bx1 };
-      ctx.drawImage(parkedTruckSprite(s.truck.level), ox, oy, A.w * u, A.h * u);
+      ctx.drawImage(parkedTruckSprite(TK.level), ox, oy, A.w * u, A.h * u);
       // Build 90: crates stand in the box in rows, front row nearest the wall; the near wall hides their lower part.
       // The far row fills first, each row from the cab back, so the open tailgate end fills last and new crates land in view.
       const cols = A.cols, rows = A.rowY.length, cw = (B.x1 - B.x0) / cols, ch = Math.min(8, cw + 1);
@@ -989,17 +994,17 @@ export class Game {
       const crate = (x, y, w, h) => ctx.drawImage(crateSprite(1, true), Math.round(x), Math.round(y), Math.round(w * u), Math.round(h * u));
       const mouth = [ox + 1 * u, oy + (A.rim + 1) * u], SLIDE = 0.55;   // the crates go in over the open tailgate, then slide along the floor
       const phase = f => { const k = Math.max(0, Math.min(1, f.t / (FLY_SECS - 0.05))); return k; };
-      const inAir = new Set(this.flying.filter(f => phase(f) < 1).map(f => f.idx));
-      if (this.forkAnim?.kind === 'load' && !this.forkAnim.flown) for (let k = 1; k <= this.forkAnim.n; k++) inAir.add(bed.length - k);   // still on the forks, rising
+      const inAir = new Set(flying.filter(f => phase(f) < 1).map(f => f.idx));
+      if (this.forkAnim?.kind === 'load' && !this.forkAnim.flown && (this.forkAnim.b || 0) === tb) for (let k = 1; k <= this.forkAnim.n; k++) inAir.add(bed.length - k);   // still on the forks, rising
       const order = [...bed.keys()].filter(i => !inAir.has(i)).sort((a, b) => slotAt(a)[1] - slotAt(b)[1]);   // the back row first
       for (const i of order) { const [bx, by] = slotAt(i); crate(bx, by, cw - 0.5, ch); }
-      for (const f of this.flying) { const k = phase(f); if (k < SLIDE || k >= 1) continue; const e = (k - SLIDE) / (1 - SLIDE), [tx, ty] = slotAt(f.idx); crate(mouth[0] + (tx - mouth[0]) * e, mouth[1] + (ty - mouth[1]) * e, cw - 0.5, ch); }
-      ctx.drawImage(truckFrontSprite(s.truck.level), ox, oy, A.w * u, A.h * u);
-      for (const f of this.flying) {   // the arc up to the tailgate, shrinking from carried size to bed size
+      for (const f of flying) { const k = phase(f); if (k < SLIDE || k >= 1) continue; const e = (k - SLIDE) / (1 - SLIDE), [tx, ty] = slotAt(f.idx); crate(mouth[0] + (tx - mouth[0]) * e, mouth[1] + (ty - mouth[1]) * e, cw - 0.5, ch); }
+      ctx.drawImage(truckFrontSprite(TK.level), ox, oy, A.w * u, A.h * u);
+      for (const f of flying) {   // the arc up to the tailgate, shrinking from carried size to bed size
         const k = phase(f); if (k >= SLIDE) continue; const e0 = k / SLIDE, e = e0 * e0 * (3 - 2 * e0), sx0 = f.x0 * T - cx, sy0 = f.y0 * T - cy;
         crate(sx0 + (mouth[0] - sx0) * e, sy0 + (mouth[1] - sy0) * e - Math.sin(Math.PI * e) * (f.arc ?? 0.6) * T, (f.w0 || 14) + (cw - 0.5 - (f.w0 || 14)) * e, (f.h0 || 13) + (ch - (f.h0 || 13)) * e);
       }
-    } }); }
+    } }); } }
     if (s.truck) { const Bd = BUILDINGS.board, u = CONFIG.scale, bb = S.bayBoard(s); drawables.push({ y: Bd.y + 1, draw: () => {   // the bay's board: tonight's count and money in chalk
       const bx = Bd.x * T - cx - 10 * u, by = (Bd.y + 1) * T - cy - 24 * u + 2 * u; ctx.drawImage(boardSprite(), bx, by, 36 * u, 24 * u);
       { const C = S.contractsOf(s); for (let k = 0; k < Math.min(3, C.offers.length); k++) { const nx = bx + (25 - k * 6) * u, ny = by + 13 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(nx - u, ny - u, 6 * u, 7 * u); ctx.fillStyle = '#f5efd8'; ctx.fillRect(nx, ny, 4 * u, 5 * u); ctx.fillStyle = '#b9a98a'; ctx.fillRect(nx + u, ny + 2 * u, 2 * u, u); ctx.fillRect(nx + u, ny + 4 * u, 2 * u, Math.max(1, u / 2)); ctx.fillStyle = '#d9453d'; ctx.fillRect(nx + Math.round(1.5 * u), ny, u, u); }

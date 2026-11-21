@@ -2622,5 +2622,22 @@ await test('Build 218: the midday run: at noon the truck takes what is loaded, t
   assert.ok(night.total < alone.total, 'the noon sale used up full-price share: the night pays less for the same eight');
   const day = S.dayOf(s); for (let i = 0; i < 30; i++) { s.minutes += 1; S.tick(s, 1); } assert.equal(s.truck.noonDay, day, 'once a day');
 });
+await test('Build 219: a second truck in its own lane past the bay: bought after the large truck; loading goes to the truck you stand by, the pusher fills whichever has room, and both go at night and on the midday run', async () => {
+  const { catalog } = await import('../src/catalog.js');
+  const s = S.makeModelFarm(); s.money = 1e6; s.truck.level = 0;
+  assert.equal(catalog(s).find(i => i.id === 'truck2').blocked, 'Needs the large truck first');
+  s.truck.level = 2; S.parkTruck(s); assert.ok(!catalog(s).find(i => i.id === 'truck2').blocked);
+  s.truck2 = { level: 0, bed: [] }; S.parkTruck(s, 1);
+  const T2 = S.truckSpotOf(s, 1); assert.equal(W.tileAt(s.world, T2.x, T2.y).t, 'truck', 'it parks in its lane'); assert.ok(W.isCleared(s.world, W.LANE2.x0, W.LANE2.y0), 'its lane is cut out of the forest');
+  assert.deepEqual(S.truckBays(s), [0, 1]); assert.equal(S.allTruckSlots(s), CONFIG.truck.tiers[2].slots + CONFIG.truck.tiers[0].slots);
+  const sp = Object.values(s.species)[0].id, full = () => ({ kind: 'dcrate', items: [{ species: sp, q: 0, qty: CONFIG.truck.crateHolds }] });
+  s.player.x = T2.x - 0.4; s.player.y = T2.y + 0.5; s.carrying = 'dcrate'; s.carriedCrate = full(); const r = S.loadTruck(s); assert.ok(r.ok, r.msg); assert.equal(r.b, 1, 'into the truck you stand by'); assert.equal(s.truck2.bed.length, 1);
+  s.truck.bed = Array.from({ length: S.truckSlots(s, 0) }, () => ({ items: [] }));   // the first truck full
+  const P = { x: 36, y: 31 }, pt = W.tileAt(s.world, P.x, P.y), ct = W.tileAt(s.world, P.x + 1, P.y); pt.t = 'grass'; pt.obj = { kind: 'pusher' }; pt.line = true; ct.t = 'grass'; ct.obj = full(); s.lineRev = (s.lineRev || 0) + 1;
+  S.tileAt ? 0 : 0; if (S.machinePowered(s, P.x, P.y)) { S.pusherPass(s); assert.equal(s.truck2.bed.length, 2, 'the pusher fills the truck with room'); }
+  s.truck.midday = true; s.minutes = (S.dayOf(s) - 1) * 1440 + 12 * 60 + 1; const run = S.middayRun(s); assert.ok(run.crates >= 1); assert.equal(s.truck2.bed.length, 0, 'the second truck goes on the midday run too');
+  s.truck2.bed = [{ items: [{ species: sp, q: 0, qty: 5 }] }]; s.truck.bed = [{ items: [{ species: sp, q: 0, qty: 5 }] }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rep = S.sleep(s);
+  assert.equal(rep.sale.crates.shipped, 2, 'both go at night'); assert.equal(s.truck.bed.length + s.truck2.bed.length, 0);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

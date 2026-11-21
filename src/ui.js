@@ -734,7 +734,7 @@ export class UI {
     const s = this.state, g = this.game;
     this.show(s.truck ? S.truckTier(s).name : 'Delivery crate', body => {
       const row = el('div', 'station-row');
-      const left = el('div'); left.appendChild(el('div', 'pc-sec', s.truck ? `On the bed · ${s.truck.bed?.length || 0} / ${S.truckSlots(s)} crates` : `Inside · ${S.crateCount(s)} / ${s.crate.capacity}`));
+      const left = el('div'); left.appendChild(el('div', 'pc-sec', s.truck ? `On the ${s.truck2 ? 'beds' : 'bed'} · ${S.allLoaded(s)} / ${S.allTruckSlots(s)} crates` : `Inside · ${S.crateCount(s)} / ${s.crate.capacity}`));
       const inside = el('div', 'pslots');
       const listed = s.truck ? S.allCrateItems(s) : s.crate.items;
       for (const it of listed) inside.appendChild(this.pslot(it.kind ? { kind: it.kind, level: it.level, qty: it.qty } : { kind: it.product ? 'product' : 'crop', product: it.product, species: it.species, q: it.q, qty: it.qty }, s.species, { hover: true }));   // Build 190: its card on hover

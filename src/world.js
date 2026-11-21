@@ -34,6 +34,10 @@ export const inBay = (x, y, level = BAY_LEVELS.length - 1) => { const b = bayRec
 export const TRUCK_LENGTHS = [4, 5, 6];   // Build 109: a tile longer at the nose
 export const truckSpot = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 38, y: 27, w, h: 2 }; };   // Build 186: the tail stays by the bay and a bigger truck reaches further into the cleared road (was nose fixed at x 41)
 export const TRUCK_SPOT = truckSpot(0);
+// Build 219: the second truck parks in a lane of its own along the bay's far (south) side, so the gravel lies between the two
+export const truckSpot2 = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 38, y: 33, w, h: 2 }; };
+export const LANE2 = { x0: 34, x1: 43, y0: 33, y1: 35 };   // its lane (33–34) and a verge below it, so the trees stand back from its wheels
+export const inLane2 = (x, y) => x >= LANE2.x0 && x <= LANE2.x1 && y >= LANE2.y0 && y <= LANE2.y1;
 export const BAY_GROUND = { x0: 33, x1: 43, y0: 29, y1: 32 };   // Build 186: x1 43, past the large truck's nose;   // x1 41 (Build 109): the trees stand back from the longer trucks' noses and the sign   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
 export const inBayGround = (x, y) => (x >= BAY_GROUND.x0 && x <= BAY_GROUND.x1 && y >= BAY_GROUND.y0 && y <= BAY_GROUND.y1) || (x === BUILDINGS.board.x && y === BUILDINGS.board.y);
 export const isTruckTile = (x, y, level = 0) => { const T = truckSpot(level); return x >= T.x && x < T.x + T.w && y >= T.y && y < T.y + T.h; };
@@ -80,6 +84,7 @@ export function isCleared(world, x, y) {
   if (x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1) return true;
   if (isTrack(x, y)) return true;
   if (world.bay && (inBayGround(x, y) || isTruckTile(x, y, TRUCK_LENGTHS.length - 1))) return true;   // Build 120: the bay is cleared when the truck comes, not before
+  if (world.lane2 && inLane2(x, y)) return true;   // Build 219: and the second lane when the second truck comes
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }
