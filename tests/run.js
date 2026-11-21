@@ -16,7 +16,8 @@ const X = FARM_ORIGIN.x + 1, Y = FARM_ORIGIN.y + 1;
 const r2 = v => Math.round(v * 100) / 100;   // a tile inside the starter land
 
 let passed = 0, failed = 0;
-async function test(name, fn) { try { await fn(); passed++; console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n    ', e.message, process.env.STACK ? e.stack : ''); } }
+const TIMES = [], FULL = !!process.env.FULL;   // Build 228: FULL=1 runs the long checks in full (every old save played, every sample)
+ async function test(name, fn) { const t0 = Date.now(); try { await fn(); passed++; console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n    ', e.message, process.env.STACK ? e.stack : ''); } TIMES.push([Date.now() - t0, name]); }
 const byName = (s, n) => Object.values(s.species).find(sp => sp.name === n);
 const wet = (s, t) => { t.moisture = 60; };
 const arm = s => { S.takeTools(s); S.fillCan(s); addItem(s.inventory, { kind: 'seed', species: byName(s, 'Carrot').id, qty: 5 }); addItem(s.inventory, { kind: 'seed', species: byName(s, 'Turnip').id, qty: 4 }); return s; };
@@ -684,7 +685,7 @@ await test('the seed race: four runners and the bookie\'s odds stay posted until
   const res = CZ.raceStart(s, { 0: 10, 2: 5 }); assert.ok(res.ok && res.track.at(-1)[res.winner] >= 1); assert.equal(res.won, res.winner === 0 ? Math.round(10 * r0.odds[0] * 100) / 100 : res.winner === 2 ? Math.round(5 * r0.odds[2] * 100) / 100 : 0);
   assert.notEqual(CZ.racePost(s), r0, 'a new race once it is run');
   assert.ok(CZ.racePace('tomato', 15) < CZ.racePace('tomato', 50) && CZ.racePace('lavender', 15) > CZ.racePace('lavender', 50), 'dry air: thirsty tomatoes slow, lavender quick');
-  s.humidity = 50; let st = 0, won = 0, favWins = 0, n = 3000; for (let k = 0; k < n; k++) { const r = CZ.racePost(s), fav = r.odds.indexOf(Math.min(...r.odds)); const x = CZ.raceStart(s, { 0: 1, 1: 1, 2: 1, 3: 1 }); st += 4; won += x.won; if (x.winner === fav) favWins++; }
+  s.humidity = 50; let st = 0, won = 0, favWins = 0, n = FULL ? 3000 : 500; for (let k = 0; k < n; k++) { const r = CZ.racePost(s), fav = r.odds.indexOf(Math.min(...r.odds)); const x = CZ.raceStart(s, { 0: 1, 1: 1, 2: 1, 3: 1 }); st += 4; won += x.won; if (x.winner === fav) favWins++; }
   assert.ok(won / st > 0.75 && won / st < 0.97, 'the bookie\'s margin: ' + (won / st).toFixed(3)); assert.ok(favWins / n > 0.3 && favWins / n < 0.85, 'favourites win often, not always: ' + (favWins / n).toFixed(2));
 });
 await test('bigger swings (Build 145): the golden carrot triples the basket; the wheel\'s golden segment pays a jackpot multiplier; forecasts pay when the first two finish in order; tables take $250', async () => {
@@ -1802,15 +1803,16 @@ await test('old saves: every saved build in tests/fixtures opens, keeps its mone
   const fs = await import('node:fs'), zlib = await import('node:zlib'), SV = await import('../src/save.js');
   const dir = new URL('./fixtures/', import.meta.url), files = fs.readdirSync(dir).filter(f => f.endsWith('.json.gz'));
   assert.ok(files.length >= 6, 'the fixtures are there');
+  const byBuild = f => +(f.match(/\d+/) || [0])[0], newest = Math.max(...files.map(byBuild));
   for (const f of files) {
     const raw = zlib.gunzipSync(fs.readFileSync(new URL(f, dir))).toString(), old = JSON.parse(raw);
+    const play = FULL || byBuild(f) > newest - 15 || byBuild(f) % 10 === 0;   // Build 228: every save opens; the newest and every tenth also play two days (FULL=1: all of them)
     const { state, from } = SV.openSave(raw, old.savedAt + 3600e3);
     assert.equal(from, old.build || 0, f);
     assert.equal(state.build, CONFIG.build, f + ': stamped with this build');
     assert.ok(state.money >= old.money - 1e-6, f + ': money kept');
     for (const id of Object.keys(old.species)) { assert.ok(state.species[id], f + ': species ' + id + ' kept'); assert.equal(G.genomeId(state.species[id].genome), id, f + ': ' + id + ' keeps its id'); }
-    S.advance(state, 2 * CONFIG.time.dayRealSeconds);
-    S.sleep(state, {});
+    if (play) { S.advance(state, 2 * CONFIG.time.dayRealSeconds); S.sleep(state, {}); }
     const again = SV.openSave(SV.serialize(state), Date.now());
     assert.equal(Object.keys(again.state.species).length, Object.keys(state.species).length, f + ': round trip');
   }
@@ -2580,7 +2582,7 @@ await test('Build 215: the bank: its rate is set each season, loans cost a margi
   for (let i = 0; i < 6; i++) { s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; S.sleep(s); }
   assert.equal(B.ensureBank(s).bonds.length, 1, 'not due yet'); const m0 = s.money; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rep = S.sleep(s);
   assert.equal(B.ensureBank(s).bonds.length, 0); assert.ok(rep.lines.some(l => /bond came due/.test(l))); assert.ok(s.money - m0 >= B.bondValue(bond) - 0.01 - (rep.loan?.taken || 0), 'paid back with interest');
-  assert.ok(B.ensureBank(s).history.length >= 1, 'a new season set a new rate'); const r1 = B.bankRate(s); assert.ok(r1 >= CONFIG.bank.rate.min && r1 <= CONFIG.bank.rate.max);
+  assert.ok(B.ensureBank(s).history.length >= 1, 'a new season set a new rate'); const r1 = B.bankRate(s); assert.ok(r1 > 0 && Number.isFinite(r1))   /* Build 228: no floor or ceiling any more */;
   s.loan = { size: 1000, owed: 1000, day: S.dayOf(s) - 1 }; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rl = S.sleep(s); assert.ok(Math.abs(rl.loan.interest - Math.round(1000 * B.loanRate(s) * 100) / 100) < 0.02, 'interest at the bank\'s loan rate');
 });
 await test('Build 216: the Exchange: shares bought and sold with a small cut, prices move each night, rumours come true or are denied, dividends at the season\'s end, a bust wipes the shares', async () => {
@@ -2699,5 +2701,13 @@ await test('Build 227: the outlook sets the bank\'s rate and leans the market; t
   bk.rate = 0.001; bk.long = 0.001; const m0 = s.money, v = BK.bondSellValue(s, b), sold = BK.sellBond(s, bk.bonds.indexOf(b)); assert.ok(sold.ok); assert.equal(s.money, Math.round((m0 + v) * 100) / 100); assert.ok(!bk.bonds.includes(b));
   s.minutes = b.due * 1440; const b2 = { amount: 1000, term: 7, rate: 0.002, bought: 1, due: 2 }; assert.equal(BK.bondSellValue(s, b2), BK.bondValue(b2), 'due: its full value');
 });
+await test('Build 228: the bank\'s rate has no floor or ceiling but is pulled back the further it strays: over many seasons it reaches highs and lows, always above nothing, and settles round its usual level', async () => {
+  const BK = await import('../src/bank.js'), s = S.createState(11), seen = [];
+  for (let k = 1; k <= 600; k++) { s.minutes = (k * 7) * 1440 + 360; BK.bankNight(s); seen.push(BK.bankRate(s)); assert.ok(BK.bankRate(s) > 0 && Number.isFinite(BK.bankRate(s)) && BK.longRate(s) > 0); }
+  const sorted = [...seen].sort((a, b) => a - b), mid = sorted[300];
+  assert.ok(Math.abs(mid / CONFIG.bank.rate.start - 1) < 0.25, 'settles round its usual level: ' + mid);
+  assert.ok(sorted[0] < CONFIG.bank.rate.start * 0.6 && sorted.at(-1) > CONFIG.bank.rate.start * 1.6, 'and reaches well past it both ways: ' + sorted[0] + ' – ' + sorted.at(-1));
+});
+if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

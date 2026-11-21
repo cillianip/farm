@@ -48,11 +48,12 @@ export function bankNight(state) {
     const r = makeRng((state.seed || 1) ^ hashString(`bank:${day}`)), was = bk.rate, O = CONFIG.bank.outlook;
     // Build 227: the valley's outlook. This season's was decided last season (bk.next); next season's is rolled now and
     // only shows through the long rate, read through lenders' guesses
-    bk.outlook = bk.next ?? 0; bk.next = Math.max(-O.cap, Math.min(O.cap, bk.outlook * O.keep + O.vol * r.gauss()));
-    const target = R.start + R.tilt * bk.outlook;   // good times: dearer money; bad: the bank cuts
-    bk.rate = Math.min(R.max, Math.max(R.min, (bk.rate + (target - bk.rate) * R.follow) * Math.exp(R.vol * r.gauss()))); bk.rate = Math.round(bk.rate * 1e5) / 1e5; bk.setDay = day;
+    bk.outlook = bk.next ?? 0; bk.next = bk.outlook * O.keep + O.vol * r.gauss();   // no cap: it keeps only part of itself each season, so it never runs away
+    // good times: dearer money; bad: the bank cuts. Build 228: in proportion, part of the way each season, no floor or ceiling
+    const lr = Math.log(bk.rate), target = Math.log(R.start) + R.tilt * bk.outlook;
+    bk.rate = Math.exp(lr + (target - lr) * R.follow + R.vol * r.gauss()); bk.rate = Math.round(bk.rate * 1e6) / 1e6; bk.setDay = day;
     const guess = bk.next + O.noise * r.gauss();   // what lenders make of the times ahead: good, a premium on the long bond; bad, they take less to lock today's rate in
-    bk.long = Math.round(Math.max(R.min * 0.8, bk.rate * CONFIG.bank.bonds.longBonus + O.expect * R.tilt * guess) * 1e5) / 1e5;
+    bk.long = Math.round(bk.rate * CONFIG.bank.bonds.longBonus * Math.exp(O.expect * guess) * 1e6) / 1e6;   // Build 228: in proportion too
     bk.history.push({ day, rate: bk.rate, long: bk.long }); if (bk.history.length > 12) bk.history.shift();
     out.moved = bk.rate - was; out.lines.push(`The bank ${bk.rate > was ? 'raises' : bk.rate < was ? 'cuts' : 'holds'} its rate: ${pct(bk.rate)} a night. Loans now cost ${pct(loanRate(state))} a night.`);
     out.lines.push(`Long bonds pay ${pct(bk.long)} a night: ${({ inverted: 'less than short ones. Lenders expect the bank to cut', flat: 'about the same as short ones. Lenders are unsure', normal: 'a little more than short ones, as usual', steep: 'well over short ones. Lenders expect the bank to raise its rate' })[gapWord(state)]}.`);
