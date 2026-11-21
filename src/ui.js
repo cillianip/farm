@@ -6,8 +6,8 @@ import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours 
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
-import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
-import { loanRate, bankRate, pct } from './bank.js';
+import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems } from './catalog.js';
+import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue } from './bank.js';
 import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects } from './render/hud.js';
@@ -493,7 +493,7 @@ export class UI {
       }
       // the catalogue by group
       body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
-      const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land', 'Bank'];
+      const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land'];   // Build 222: the Bank and the Treasury are in the Exchange now
       const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `one loan at a time, ${(loanRate(s) * 100).toFixed(2)}% a night on what you owe (the bank's rate moves each season); bonds pay its rate, safe` };
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
@@ -1645,6 +1645,44 @@ export class UI {
       const how = document.createElement('details'); how.className = 'cz-how'; how.innerHTML = `<summary>How the Exchange works</summary><ul><li>Buy shares in any of six businesses; sell them back any time you are here. Prices move once a night.</li><li>What moves them: each company's own fortunes, the mood of the whole market (booms and slumps run for a while), the bank's rate (when it rises, prices dip, the borrowers' most), the seasons, the weather, and the news.</li><li>News is in the price by morning. Rumours come first, from sources that are right more or less often: the Gazette usually, market talk half the time, a man in the tavern seldom. A rumour is half believed at once; when the truth comes out the price follows it, or gives the rumour back.</li><li>Steady companies pay dividends at the end of each season. Golden Acre Mining pays none: it is a lottery ticket, and it can go bust.</li><li>Shares are slower and riskier than bonds, and steadier than the casino.</li></ul>`;
       nw.appendChild(how); body.appendChild(nw);
     }, 'ex');
+  }
+  // Build 222: the Bank's counter in the Exchange: today's rate, your loan, borrowing and paying back
+  openBank() {
+    const s = this.state, g = this.game, Lo = CONFIG.loan;
+    const run = id => { const r = placeOrder(s, id); this.toast(r.msg); if (!r.ok) return; g.save(); g.sound.play(id.startsWith('loan:') ? 'coin' : 'chip'); this.updateHud(); this.refresh(); };
+    this.show('The Bank', body => {
+      const rows = bankItems(s), rate = loanRate(s), H = ensureBank(s).history;
+      body.appendChild(el('div', 'ex-top', `<span>Bank rate <b>${pct(bankRate(s))}</b> a night</span><span>Loans cost <b>${pct(rate)}</b> a night</span><span>Cash <b>${formatMoney(s.money)}</b></span>`));
+      if (H.length > 1) body.appendChild(el('div', 'pc-note', `The rate is set at the start of each season. Last few: ${H.slice(-6).map(h => pct(h.rate)).join(' → ')}`));
+      if (s.loan) { const L = s.loan, days = S.dayOf(s) - 1 - L.day, left = Lo.graceDays - days;
+        body.appendChild(el('div', 'pc-sec', 'Your loan'));
+        body.appendChild(el('div', 'bk-loan', `<span>Owed <b>${formatMoney(L.owed)}</b> of ${formatMoney(L.size)} borrowed</span><span>Tonight adds <b class="down">${formatMoney(L.owed * rate)}</b></span><span>${left > 0 ? `${left} ${left === 1 ? 'day' : 'days'} before the bank starts taking ${Math.round(Lo.share * 100)}% of each night's sales` : `The bank takes ${Math.round(Lo.share * 100)}% of each night's sales until it is paid; no more interest`}</span>`));
+        const pay = el('div', 'bk-btns'); for (const it of rows.filter(i => i.id.startsWith('repay:'))) { const b = el('button', it.id === 'repay:all' ? 'cz-go gold small-go' : 'small', it.name); b.disabled = s.money <= 0; b.onclick = () => run(it.id); pay.appendChild(b); } body.appendChild(pay); }
+      body.appendChild(el('div', 'pc-sec', s.loan ? 'Borrow (one loan at a time)' : 'Borrow'));
+      const tb = el('div', 'bk-list');
+      for (const it of rows.filter(i => i.id.startsWith('loan:'))) { const size = +it.id.slice(5), r = el('div', `bk-row${it.blocked ? ' off' : ''}`);
+        r.innerHTML = `<b>${formatMoney(size)}</b><span>${formatMoney(size * rate)} the first night</span><span class="muted">${it.blocked && it.blocked !== 'One loan at a time' ? esc(it.blocked) : ''}</span>`;
+        const b = el('button', 'small', 'Borrow'); b.disabled = !!it.blocked; b.onclick = () => run(it.id); r.appendChild(b); tb.appendChild(r); }
+      body.appendChild(tb);
+      body.appendChild(el('div', 'pc-note', `Interest is added each night on what you still owe, at the bank's rate as it moves. Pay back what you like, when you like. After ${Lo.graceDays} days the interest stops and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales until it is paid; it never takes your things. Bigger loans open as your farm's lifetime sales grow.`));
+    }, 'bank');
+  }
+  // Build 222: the Treasury's window: bonds for 7 or 28 nights at a rate locked when you buy, and the ones you hold
+  openTreasury() {
+    const s = this.state, g = this.game, B = CONFIG.bank.bonds;
+    this.show('The Treasury', body => {
+      const bonds = ensureBank(s).bonds, day = S.dayOf(s);
+      body.appendChild(el('div', 'ex-top', `<span>Cash <b>${formatMoney(s.money)}</b></span><span>In bonds <b>${formatMoney(bonds.reduce((a, b) => a + b.amount, 0))}</b></span><span>Due back to you <b class="up">${formatMoney(bonds.reduce((a, b) => a + bondValue(b), 0))}</b></span>`));
+      for (const term of B.terms) { const r = bondRate(s, term);
+        body.appendChild(el('div', 'pc-sec', `${term}-night bonds · ${pct(r)} a night${term === B.terms[1] ? ' (a long bond pays a little more)' : ''}`));
+        const row = el('div', 'bk-btns'); for (const amount of B.sizes) { const back = bondValue({ amount, term, rate: r }), b = el('button', 'small', `${formatMoney(amount)} → ${formatMoney(back)}`); b.disabled = s.money < amount;
+          b.onclick = () => { const res = placeOrder(s, `bond:${term}:${amount}`); this.toast(res.msg); if (!res.ok) return; g.save(); g.sound.play('chip'); g.addFloat(`-${formatMoney(amount)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; row.appendChild(b); }
+        body.appendChild(row); }
+      body.appendChild(el('div', 'pc-sec', 'Your bonds'));
+      if (!bonds.length) body.appendChild(el('div', 'muted', 'None yet.'));
+      else { const tb = el('table', 'ex-table'); tb.innerHTML = '<tr><th>Lent</th><th>Nights</th><th>Rate</th><th>Due</th><th>Pays back</th></tr>' + bonds.map(b => `<tr><td>${formatMoney(b.amount)}</td><td>${b.term}</td><td>${pct(b.rate)}</td><td>day ${b.due} (${Math.max(0, b.due - day)} to go)</td><td class="up">${formatMoney(bondValue(b))}</td></tr>`).join(''); body.appendChild(tb); }
+      body.appendChild(el('div', 'pc-note', 'Safe and dull: the money is locked until the night it is due, then paid back with every night\'s interest. The rate is fixed when you buy, whatever the bank does after. Shares can do better or worse; a bond does just what it says.'));
+    }, 'treasury');
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {

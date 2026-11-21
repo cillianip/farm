@@ -10,6 +10,7 @@ import { makeCompost } from '../src/fertiliser.js';
 import { addItem, makeInventory, itemKey, roomFor, itemName } from '../src/items.js';
 import { FARM_ORIGIN } from '../src/world.js';
 import * as W from '../src/world.js';
+import { bankItems } from '../src/catalog.js';   // Build 222
 const WB = W.BUILDINGS;
 const X = FARM_ORIGIN.x + 1, Y = FARM_ORIGIN.y + 1;
 const r2 = v => Math.round(v * 100) / 100;   // a tile inside the starter land
@@ -1395,7 +1396,7 @@ console.log('bank');
 await test('loans: the money comes at once, the bank adds interest a night and takes nothing, pay back any amount or all at any time, one at a time, bigger ones open as you sell', async () => {
   const s = arm(S.createState(1)); const { catalog, placeOrder } = await import('../src/catalog.js'); const B = await import('../src/bank.js'); const Lo = { ...CONFIG.loan, nightly: B.loanRate(s) }, r2 = v => Math.round(v * 100) / 100;
   s.money = 10; s.stats.earned = 0; s.lifetime = 0;
-  const rows = () => catalog(s).filter(i => i.group === 'Bank' && (i.family === 'Borrow' || i.family === 'Pay back'));   // Build 215: bonds share the Bank section
+  const rows = () => bankItems(s).filter(i => i.family === 'Borrow' || i.family === 'Pay back');   // Build 215: bonds share the Bank section; Build 222: at the Bank's counter, not in the catalogue
   assert.equal(rows().length, Lo.sizes.length); assert.ok(!rows()[0].blocked, 'the small loan is open from the start'); assert.ok(/sold first/.test(rows()[1].blocked), 'the bigger ones wait for sales');
   assert.equal(placeOrder(s, 'loan:' + Lo.sizes[1]).ok, false);
   const r = placeOrder(s, 'loan:' + Lo.sizes[0]); assert.ok(r.ok && r.loan, JSON.stringify(r)); assert.equal(s.money, 10 + Lo.sizes[0]); assert.equal(s.orders.length, 0, 'no parcel: it is money');
@@ -1426,7 +1427,7 @@ await test('the hoe flattens an empty bed back to grass (and says when fertilise
   const { catalog } = await import('../src/catalog.js'); const items = catalog(s);
   assert.deepEqual(items.filter(i => i.family === 'Sprinkler').map(i => i.tier), ['I', 'II', 'III']);
   assert.deepEqual(items.filter(i => i.family === 'Pump').map(i => i.tier), CONFIG.pump.tiers.map(t => t.name.replace(' pump', '')));   // the chip says Hand, the row says Hand pump
-  assert.equal(items.filter(i => i.family === 'Borrow').length, CONFIG.loan.sizes.length);
+  assert.equal(bankItems(s).filter(i => i.family === 'Borrow').length, CONFIG.loan.sizes.length); assert.equal(items.filter(i => i.family === 'Borrow').length, 0, 'Build 222: borrowing is at the Bank, not in the catalogue');
 });
 
 await test('the bench does not care which parent sits where: the same pair on the same day gives the same child, only the name order differs', () => {
@@ -1462,7 +1463,7 @@ await test('the square: shoppers come in at the gate, walk the round, buy as the
   const n = M.spawnShopper(s, null); n.plan = ['seeds', 'yours', 'sit']; const seen = new Set(); let crossed = false, through = false, left = false, sat = false;
   for (let i = 0; i < 400; i++) { M.marketTick(s, 1); if (inF(n.x, n.y)) crossed = true; if (!n.spot?.seat && !M.walkable(n.x, n.y) && n.phase !== 'in' && n.phase !== 'out') through = true; if (M.sitting(n)) sat = true; seen.add(n.phase); if (!s.market.npcs.includes(n)) { left = true; break; } }
   assert.ok(seen.has('walk') && seen.has('do') && seen.has('out'), [...seen].join()); assert.ok(n.shopped, 'bought at your counter'); assert.ok(sat, 'sat on a bench'); assert.ok(!crossed, 'never through the fountain'); assert.ok(!through, 'never through a stall'); assert.ok(left, 'left by the gate');
-  assert.ok(!M.walkable(F.x + 0.5, F.y + 2.3), 'the fountain\'s basin blocks'); assert.ok(M.walkable(F.x + 0.5, F.y + 0.5), 'the ground behind it, by the column, is open (Build 142)'); assert.ok(!M.walkable(10, 4.5), 'the counter blocks'); assert.ok(M.walkable(10.5, 3.5), 'behind your counter'); assert.ok(!M.walkable(12.5, 4.5), 'the chest beside it'); assert.ok(M.walkable(13.5, 3.5), 'round the back of your stall'); assert.ok(M.walkable(4.5, 3.5), 'behind a merchant'); assert.ok(!M.walkable(4.5, 4.5), 'a merchant\'s stall blocks'); assert.ok(M.walkable(4.5, 5.2), 'right up to its counter (Build 151)'); assert.ok(M.walkable(11, 11.5), 'the gate');
+  assert.ok(!M.walkable(F.x + 0.5, F.y + 2.3), 'the fountain\'s basin blocks'); assert.ok(M.walkable(F.x + 0.5, F.y + 0.5), 'the ground behind it, by the column, is open (Build 142)'); assert.ok(!M.walkable(10, 4.5), 'the counter blocks'); assert.ok(M.walkable(10.5, 3.5), 'behind your counter'); assert.ok(!M.walkable(12.5, 4.5), 'the chest beside it'); assert.ok(M.walkable(12.5, 3.5), 'round the back of your stall'); assert.ok(!M.walkable(14.5, 3.5), 'Build 222: the Exchange\'s front'); assert.ok(M.walkable(14.5, 4.2), 'its door, walked up to'); assert.ok(M.walkable(4.5, 3.5), 'behind a merchant'); assert.ok(!M.walkable(4.5, 4.5), 'a merchant\'s stall blocks'); assert.ok(M.walkable(4.5, 5.2), 'right up to its counter (Build 151)'); assert.ok(M.walkable(11, 11.5), 'the gate');
   assert.ok(!M.walkable(2.5, 7.5) && !M.walkable(16.5, 10.5), 'the other stalls block'); assert.ok(M.walkable(2.5, 8.2), 'up to the front of one (Build 151)'); assert.ok(!M.walkable(6.5, 10.5) && !M.walkable(8.5, 10.5), 'a bench blocks along its length');
   const st = s.market.store; assert.equal(st.slots.length, CONFIG.market.storeSlots);
   addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: 4 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop'); assert.ok(ci >= 0); assert.ok(S.stash(s, ci, st).ok); assert.ok(st.slots.some(Boolean));
@@ -2574,7 +2575,7 @@ await test('Build 215: the bank: its rate is set each season, loans cost a margi
   const B = await import('../src/bank.js'); const { catalog, placeOrder } = await import('../src/catalog.js');
   const s = S.createState(55); s.money = 1e6; s.lifetime = 50000;
   const r0 = B.bankRate(s); assert.equal(r0, CONFIG.bank.rate.start); assert.ok(B.loanRate(s) > B.bondRate(s, 7), 'a loan costs more than a bond pays'); assert.ok(B.bondRate(s, 28) > B.bondRate(s, 7), 'a long bond pays more');
-  const loans = catalog(s).filter(i => i.id.startsWith('loan:')); assert.ok(loans.some(i => +i.id.slice(5) === 15000 && !i.blocked) && loans.some(i => +i.id.slice(5) === 400000 && i.blocked), 'bigger loans open with lifetime sales');
+  const loans = bankItems(s).filter(i => i.id.startsWith('loan:')); assert.ok(loans.some(i => +i.id.slice(5) === 15000 && !i.blocked) && loans.some(i => +i.id.slice(5) === 400000 && i.blocked), 'bigger loans open with lifetime sales');
   assert.ok(placeOrder(s, 'bond:7:10000').ok); assert.equal(s.money, 1e6 - 10000); const bond = B.ensureBank(s).bonds[0]; assert.equal(bond.due, S.dayOf(s) + 7);
   for (let i = 0; i < 6; i++) { s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; S.sleep(s); }
   assert.equal(B.ensureBank(s).bonds.length, 1, 'not due yet'); const m0 = s.money; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rep = S.sleep(s);
@@ -2638,6 +2639,16 @@ await test('Build 219: a second truck in its own lane past the bay: bought after
   s.truck.midday = true; s.minutes = (S.dayOf(s) - 1) * 1440 + 12 * 60 + 1; const run = S.middayRun(s); assert.ok(run.crates >= 1); assert.equal(s.truck2.bed.length, 0, 'the second truck goes on the midday run too');
   s.truck2.bed = [{ items: [{ species: sp, q: 0, qty: 5 }] }]; s.truck.bed = [{ items: [{ species: sp, q: 0, qty: 5 }] }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rep = S.sleep(s);
   assert.equal(rep.sale.crates.shipped, 2, 'both go at night'); assert.equal(s.truck.bed.length + s.truck2.bed.length, 0);
+});
+await test('Build 222: the Exchange is a building: in at its door, a trading floor inside, out the same way; the Bank and the Treasury there, not in the catalogue; a save standing inside loads inside', async () => {
+  const HL = await import('../src/hall.js'), M = await import('../src/market.js'), { catalog, placeOrder } = await import('../src/catalog.js');
+  const s = S.createState(9); s.money = 5000; S.travel(s, 'market');
+  assert.equal(s.market.room, 'square'); assert.ok(HL.goHall(s).ok); assert.ok(HL.inHall(s)); assert.ok(HL.hallWalkable(HL.HALL.foot.x, HL.HALL.foot.y), 'you step in somewhere you can stand');
+  assert.ok(!HL.hallWalkable(15, 5), 'behind the trading counter is staff only'); assert.ok(HL.hallWalkable(15, 7.6), 'in front of it');
+  assert.equal(HL.goHall(s).ok, false, 'already in'); assert.ok(HL.leaveHall(s, M.MARKET.exchange.out).ok); assert.equal(s.market.room, 'square');
+  assert.ok(!catalog(s).some(i => /^(loan|repay|bond):/.test(i.id)), 'no loans or bonds in the catalogue');
+  assert.ok(placeOrder(s, 'bond:7:1000').ok, 'a bond bought at the Treasury'); assert.ok(placeOrder(s, 'loan:250').ok, 'a loan at the Bank');
+  HL.goHall(s); s.player.x = 15; s.player.y = 4; const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.market.room, 'hall'); assert.ok(HL.hallWalkable(back.player.x, back.player.y), 'moved to where you can stand');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

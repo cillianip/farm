@@ -45,12 +45,12 @@ export const MARKET = {
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
   bounds: { x0: 1.0, x1: 21.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square
-  exchange: { x: 13.7, y: 2.3, w: 2, h: 1.7 },   // Build 216: the Exchange's kiosk, between your stall and the hardware stall
+  exchange: { x: 13, y: 0.25, w: 3, h: 3.75, door: { x: 14.5, y: 4.3 }, out: { x: 14.5, y: 4.85 } },   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
 };
 function stallFoot(x, y, back = false) { return { x: x + 0.05, y: y - 0.2, w: 1.9, h: back ? 1.55 : 1.2 }; }   // (a stall seen from behind has its keeper on our side)
 const BLOCKED = [
   { x: 19.5, y: 4, w: 2, h: 2 },   // the cellar's mound
-  { x: 13.75, y: 3.1, w: 1.9, h: 0.9 },   // Build 216: the Exchange's kiosk
+  { x: 13, y: 1.9, w: 3, h: 2.1 },   // Build 222: the Exchange's front, steps and all
   { x: MARKET.fountain.x, y: 7.75, w: MARKET.fountain.w, h: 1.35 },   // Build 142: the fountain stands in its basin: the ground behind it, by the column, is open
   // Build 151: a stall stands where its counter and keeper are, not where its awning hangs: walk right up to the front
   ...['seeds', 'hardware'].map(k => stallFoot(MARKET.stalls[k].x, MARKET.stalls[k].y)),   // the merchants' stalls

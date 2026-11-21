@@ -592,3 +592,10 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .pkc-cols { display: flex; gap: 14px; } .pkc-col { flex: 1; display: flex; flex-direction: column; gap: 6px; } .cz-go.pkc-btn { font-size: 10px; padding: 10px; }
 
 .pkc-col .cz-go.pkc-btn { width: 100%; }
+
+/* ---------- Build 222: the Bank and the Treasury */
+#panel-box[data-key="bank"], #panel-box[data-key="treasury"] { width: 600px; }
+.bk-loan { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; background: #f7efdc; border: 2px solid #c9a97a; margin-bottom: 6px; }
+.bk-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.bk-list { display: flex; flex-direction: column; gap: 3px; }
+.bk-row { display: grid; grid-template-columns: 90px 1.6fr 1fr auto; gap: 8px; align-items: center; padding: 3px 6px; border-bottom: 1px dotted #e0cda2; } .bk-row.off { opacity: 0.55; }

@@ -10,6 +10,7 @@ import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
 import { loanRate, bankNight } from './bank.js';
 import { exNight } from './stocks.js';
+import * as HL from './hall.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants } from './contracts.js';
 export * from './contracts.js';   // Build 199
@@ -174,6 +175,7 @@ export function migrate(state) {
   if (state.market?.at) { const p = state.player, room = state.market.room === 'cellar';
     const ok = (f, x, y) => [[-0.32, -0.12], [0.32, -0.12], [-0.32, 0.1], [0.32, 0.1]].every(([dx, dy]) => f(x + dx, y + dy));
     if (room && !ok(CZ.cellarWalkable, p.x, p.y)) { p.x = CZ.CELLAR.foot.x; p.y = CZ.CELLAR.foot.y; p.sit = null; }
+    else if (state.market.room === 'hall') { if (!ok(HL.hallWalkable, p.x, p.y)) { p.x = HL.HALL.foot.x; p.y = HL.HALL.foot.y; p.sit = null; } }   // Build 222
     else if (state.market.room === 'vault') { if (!ok(CZ.vaultWalkable, p.x, p.y)) { p.x = CZ.VAULT.foot.x; p.y = CZ.VAULT.foot.y; p.sit = null; } }   // Build 203
     else if (!room && !ok(M.walkable, p.x, p.y)) { p.x = M.MARKET.start.x; p.y = M.MARKET.start.y; p.sit = null; } }
   if (state.market) state.market.layout127 = true;

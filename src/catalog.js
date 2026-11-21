@@ -110,15 +110,7 @@ export function catalog(state) {
     items.push({ id: 'hopper', group: 'Power', name: 'Hopper', effect: `Drives the belt that runs to it, holds ${PW.hopper.holds} crops. Beside the crate it tips in when the cart comes · ${PW.hopper.power} power`, level: owned('hopper'), price: PW.hopper.price, blocked: null });
     PW.dryer.tiers.forEach((tier, lv) => items.push({ id: lv ? 'dryer' + lv : 'dryer', group: 'Processing', family: 'Dryer', tier: ['I', 'II', 'III'][lv], name: tier.name, effect: `Dries crops ${tier.batch} at a time into dried goods: a sweet crop sells for up to ×${(CONFIG.dried.base + CONFIG.dried.sugar).toFixed(1)} dried, a bland one for less than fresh; thick skins take longer. Put it in a belt line: it takes the crops worth drying and lets everything else ride on through, dried ones too; or load it by hand · holds ${tier.holds} · ${tier.power} power`, level: owned('dryer'), price: tier.price, blocked: null })); }
   // Build 129: no seeds here any more: seeds are sold at the market, by the seed merchant (and you can haggle)
-  { const Lo = CONFIG.loan, earned = state.lifetime || 0, rate = loanRate(state);   // the bank (Build 215: its rate moves; bigger loans by lifetime sales)
-    if (state.loan) { const owed = state.loan.owed, tonight = r2(owed * rate);
-      for (const p of [...Lo.payments.filter(p => p < owed), 'all']) items.push({ id: 'repay:' + p, group: 'Bank', family: 'Pay back', tier: p === 'all' ? 'All' : '$' + p, name: p === 'all' ? `Pay off ${formatMoney(owed)}` : `Pay ${formatMoney(p)}`, effect: `${formatMoney(owed)} owed; tonight the bank adds ${formatMoney(tonight)} (${pct(rate)} a night)`, level: '', price: p === 'all' ? owed : p, blocked: null }); }
-    Lo.sizes.forEach((size, i) => {
-      items.push({ id: 'loan:' + size, group: 'Bank', family: 'Borrow', tier: formatMoney(size), name: `Borrow ${formatMoney(size)}`, effect: `The money now; ${pct(rate)} a night on what you still owe (${formatMoney(r2(size * rate))} the first night), at the bank's rate as it moves. Pay back what you like, when you like; after ${Lo.graceDays} days the interest stops and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales until it is paid`, level: '', price: 0, blocked: state.loan ? 'One loan at a time' : earned < Lo.gates[i] ? `The bank wants to see ${formatMoney(Lo.gates[i])} sold first` : null }); });
-    // Build 215: treasury bonds: money lent to the bank for 7 or 28 nights at its rate, locked when you buy, paid back with interest the night it is due
-    for (const term of CONFIG.bank.bonds.terms) { const br = bondRate(state, term);
-      for (const amount of CONFIG.bank.bonds.sizes) items.push({ id: `bond:${term}:${amount}`, group: 'Bank', family: `Treasury bond, ${term} nights`, tier: formatMoney(amount), name: `${formatMoney(amount)} for ${term} nights`, effect: `Safe: ${pct(br)} a night, locked now. ${formatMoney(bondValue({ amount, term, rate: br }))} back the night it is due`, level: '', price: amount, blocked: null }); }
-    { const bonds = ensureBank(state).bonds; if (bonds.length) items.push({ id: 'bonds', group: 'Bank', name: 'Your bonds', effect: bonds.map(b => `${formatMoney(b.amount)} → ${formatMoney(bondValue(b))} on day ${b.due}`).join(' · '), level: '', price: 0, blocked: 'Held' }); } }
+  // Build 222: the bank's loans and the Treasury's bonds moved to the Exchange's building: see bankItems
   const hasBench = !!state.hasBench || pendingCount(state, 'bench') > 0 || state.parcels?.some(p => p.id === 'bench');
   items.push({ id: 'bench', group: 'Stations', family: 'Breeding bench', tier: 'Bench', name: 'Breeding bench', effect: 'Cross two species into a new one overnight', level: hasBench ? 'owned' : '', price: BENCH_PRICE, blocked: hasBench ? 'You have one' : null });
   const hasCompost = !!state.hasCompost || pendingCount(state, 'compost') > 0 || state.parcels?.some(p => p.id === 'compost');
@@ -172,8 +164,24 @@ export function roles(sp) {
   return out;
 }
 
+// Build 222: what the Bank (loans, paying back) and the Treasury (bonds) offer: no longer in the catalogue, but at their
+// counters in the Exchange. Same rows as the catalogue's, so placeOrder runs them.
+export function bankItems(state) {
+  const items = [];
+  { const Lo = CONFIG.loan, earned = state.lifetime || 0, rate = loanRate(state);   // the bank (Build 215: its rate moves; bigger loans by lifetime sales)
+    if (state.loan) { const owed = state.loan.owed, tonight = r2(owed * rate);
+      for (const p of [...Lo.payments.filter(p => p < owed), 'all']) items.push({ id: 'repay:' + p, group: 'Bank', family: 'Pay back', tier: p === 'all' ? 'All' : '$' + p, name: p === 'all' ? `Pay off ${formatMoney(owed)}` : `Pay ${formatMoney(p)}`, effect: `${formatMoney(owed)} owed; tonight the bank adds ${formatMoney(tonight)} (${pct(rate)} a night)`, level: '', price: p === 'all' ? owed : p, blocked: null }); }
+    Lo.sizes.forEach((size, i) => {
+      items.push({ id: 'loan:' + size, group: 'Bank', family: 'Borrow', tier: formatMoney(size), name: `Borrow ${formatMoney(size)}`, effect: `The money now; ${pct(rate)} a night on what you still owe (${formatMoney(r2(size * rate))} the first night), at the bank's rate as it moves. Pay back what you like, when you like; after ${Lo.graceDays} days the interest stops and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales until it is paid`, level: '', price: 0, blocked: state.loan ? 'One loan at a time' : earned < Lo.gates[i] ? `The bank wants to see ${formatMoney(Lo.gates[i])} sold first` : null }); });
+    // Build 215: treasury bonds: money lent to the bank for 7 or 28 nights at its rate, locked when you buy, paid back with interest the night it is due
+    for (const term of CONFIG.bank.bonds.terms) { const br = bondRate(state, term);
+      for (const amount of CONFIG.bank.bonds.sizes) items.push({ id: `bond:${term}:${amount}`, group: 'Bank', family: `Treasury bond, ${term} nights`, tier: formatMoney(amount), name: `${formatMoney(amount)} for ${term} nights`, effect: `Safe: ${pct(br)} a night, locked now. ${formatMoney(bondValue({ amount, term, rate: br }))} back the night it is due`, level: '', price: amount, blocked: null }); }
+    { const bonds = ensureBank(state).bonds; if (bonds.length) items.push({ id: 'bonds', group: 'Bank', name: 'Your bonds', effect: bonds.map(b => `${formatMoney(b.amount)} → ${formatMoney(bondValue(b))} on day ${b.due}`).join(' · '), level: '', price: 0, blocked: 'Held' }); } }
+  return items;
+}
+
 export function placeOrder(state, id) {
-  const item = catalog(state).find(i => i.id === id);
+  const item = (/^(loan|repay|bond):/.test(id) ? bankItems(state) : catalog(state)).find(i => i.id === id);
   if (!item) return { ok: false, msg: 'Not in the catalogue' };
   if (item.blocked) return { ok: false, msg: item.blocked };
   if (state.money < item.price && !id.startsWith('repay:')) return { ok: false, msg: 'Not enough money' };   // a payment short of the row's sum still pays what you have
