@@ -7,6 +7,7 @@ import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.js';
+import { loanRate } from './bank.js';
 import * as CZ from './casino.js';
 import { hotbarRects } from './render/hud.js';
 import * as DIAG from './diag.js';
@@ -471,7 +472,7 @@ export class UI {
     const s = this.state;
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };
@@ -492,7 +493,7 @@ export class UI {
       // the catalogue by group
       body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
       const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land', 'Bank'];
-      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `one loan at a time; ${Math.round(CONFIG.loan.nightly * 100)}% a night on what you owe; pay back as you like` };
+      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `one loan at a time, ${(loanRate(s) * 100).toFixed(2)}% a night on what you owe (the bank's rate moves each season); bonds pay its rate, safe` };
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
         body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
@@ -513,13 +514,13 @@ export class UI {
           if (item.level) head.appendChild(el('span', 'muted', esc(item.level)));
           grow.appendChild(head);
           row.appendChild(grow);
-          const loan = item.id.startsWith('loan:'), repay = item.id.startsWith('repay:');
+          const loan = item.id.startsWith('loan:'), repay = item.id.startsWith('repay:'), bond = item.id.startsWith('bond:');   // Build 215: bonds
           row.appendChild(el('div', 'cat-price', item.blocked ? '' : loan ? `+${formatMoney(+item.id.slice(5))}` : item.afford ? formatMoney(item.price) : `${formatMoney(item.price)}<br><span class="gap">${formatMoney(item.price - s.money)} to go</span>`));
-          const b = el('button', item.blocked || s.money < item.price ? null : 'primary', item.blocked ? '—' : loan ? 'Borrow' : repay ? 'Pay' : 'Order'); b.disabled = !!item.blocked || (repay ? s.money <= 0 : s.money < item.price);
+          const b = el('button', item.blocked || s.money < item.price ? null : 'primary', item.blocked ? '—' : loan ? 'Borrow' : repay ? 'Pay' : bond ? 'Buy' : 'Order'); b.disabled = !!item.blocked || (repay ? s.money <= 0 : s.money < item.price);
           b.onclick = () => {
             const r = placeOrder(s, item.id); if (!r.ok) { this.toast(r.msg); return; }
             // the row lights up, the price floats away, the order slides into the cart box
-            row.classList.add('bought'); b.textContent = loan ? 'Borrowed' : repay ? 'Paid' : 'Ordered'; b.disabled = true; if (r.loan) this.toast(r.msg);
+            row.classList.add('bought'); b.textContent = loan ? 'Borrowed' : repay ? 'Paid' : bond ? 'Bought' : 'Ordered'; b.disabled = true; if (r.loan) this.toast(r.msg);
             const fl = el('div', 'cat-float', loan ? `+${formatMoney(+item.id.slice(5))}` : `−${formatMoney(item.price)}`); const pr = row.querySelector('.cat-price').getBoundingClientRect(), pb = $('panel-body').getBoundingClientRect();
             fl.style.left = (pr.left - pb.left) + 'px'; fl.style.top = (pr.top - pb.top + $('panel-body').scrollTop) + 'px'; $('panel-body').appendChild(fl);
             this.game.onPurchase(loan || repay ? 'loan' : 'buy'); this.justOrdered = item.id;

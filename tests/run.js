@@ -1391,15 +1391,15 @@ await test('placing the chain: line and belt on clear ground only and never on e
 
 console.log('bank');
 await test('loans: the money comes at once, the bank adds interest a night and takes nothing, pay back any amount or all at any time, one at a time, bigger ones open as you sell', async () => {
-  const s = arm(S.createState(1)); const { catalog, placeOrder } = await import('../src/catalog.js'); const Lo = CONFIG.loan, r2 = v => Math.round(v * 100) / 100;
-  s.money = 10; s.stats.earned = 0;
-  const rows = () => catalog(s).filter(i => i.group === 'Bank');
+  const s = arm(S.createState(1)); const { catalog, placeOrder } = await import('../src/catalog.js'); const B = await import('../src/bank.js'); const Lo = { ...CONFIG.loan, nightly: B.loanRate(s) }, r2 = v => Math.round(v * 100) / 100;
+  s.money = 10; s.stats.earned = 0; s.lifetime = 0;
+  const rows = () => catalog(s).filter(i => i.group === 'Bank' && (i.family === 'Borrow' || i.family === 'Pay back'));   // Build 215: bonds share the Bank section
   assert.equal(rows().length, Lo.sizes.length); assert.ok(!rows()[0].blocked, 'the small loan is open from the start'); assert.ok(/sold first/.test(rows()[1].blocked), 'the bigger ones wait for sales');
   assert.equal(placeOrder(s, 'loan:' + Lo.sizes[1]).ok, false);
   const r = placeOrder(s, 'loan:' + Lo.sizes[0]); assert.ok(r.ok && r.loan, JSON.stringify(r)); assert.equal(s.money, 10 + Lo.sizes[0]); assert.equal(s.orders.length, 0, 'no parcel: it is money');
   assert.equal(s.loan.owed, Lo.sizes[0], 'you owe what you borrowed, no interest up front');
   assert.ok(rows().filter(i => i.family === 'Borrow').every(i => i.blocked === 'One loan at a time'));
-  assert.deepEqual(rows().filter(i => i.family === 'Pay back').map(i => i.tier), [...Lo.payments.map(p => '$' + p), 'All'], 'a chip a payment and one for the lot');
+  assert.deepEqual(rows().filter(i => i.family === 'Pay back').map(i => i.tier), [...Lo.payments.filter(p => p < s.loan.owed).map(p => '$' + p), 'All'], 'a chip a payment (under what is owed) and one for the lot');
   s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; let m = s.money; let rep = S.sleep(s);
   assert.equal(rep.loan.interest, r2(Lo.sizes[0] * Lo.nightly)); assert.equal(s.loan.owed, r2(Lo.sizes[0] * (1 + Lo.nightly)), 'interest added');
   assert.equal(s.money, r2(m + (rep.sale?.total || 0) - (rep.water?.bill || 0)), 'nothing taken'); assert.ok(rep.lines.some(l => /The bank added/.test(l)));
@@ -1409,7 +1409,7 @@ await test('loans: the money comes at once, the bank adds interest a night and t
   assert.equal(placeOrder(s, 'repay:all').ok, false, 'nothing to pay with');
   s.money = 1000; const owed = s.loan.owed; p = placeOrder(s, 'repay:all'); assert.ok(p.ok && /paid off/.test(p.msg)); assert.equal(s.loan, null); assert.equal(s.money, r2(1000 - owed));
   assert.ok(!rows()[0].blocked, 'free to borrow again');
-  s.stats.earned = Lo.gates[2]; assert.ok(rows().every(i => !i.blocked), 'everything open once enough is sold');
+  s.lifetime = Lo.gates[Lo.gates.length - 1]; assert.ok(rows().every(i => !i.blocked), 'everything open once enough is sold (Build 215: lifetime sales)');
   placeOrder(s, 'loan:' + Lo.sizes[0]); s.loan.owed = 7; s.money = 100; assert.deepEqual(rows().filter(i => i.family === 'Pay back').map(i => i.tier), ['All'], 'only the lot when the debt is under the smallest payment');
   p = placeOrder(s, 'repay:all'); assert.ok(p.ok && p.pay === 7 && !s.loan, 'the lot clears it'); assert.equal(placeOrder(s, 'repay:all').ok, false, 'no loan, no row');
 });
@@ -2567,6 +2567,18 @@ await test('Build 214: pachinko: money in for balls, each ball a path through th
   P.balls = 40; P.fever = 0; const m0 = s.money, c = CZ.pkCash(s); assert.ok(c.ok); assert.equal(s.money, m0 + 40 * PK.ballValue); assert.equal(P.balls, 0);
   const a = S.createState(8), b = S.createState(8); for (const x of [a, b]) { x.minutes = 600; x.money = 1e4; S.travel(x, 'market'); CZ.goDown(x); CZ.pkFeed(x, 100); }
   assert.deepEqual(CZ.pkShoot(a, 0.3).path, CZ.pkShoot(b, 0.3).path, 'from the seed: a reload never changes a ball');
+});
+await test('Build 215: the bank: its rate is set each season, loans cost a margin over it and grow to $400K by lifetime sales, treasury bonds pay it back with interest when due', async () => {
+  const B = await import('../src/bank.js'); const { catalog, placeOrder } = await import('../src/catalog.js');
+  const s = S.createState(55); s.money = 1e6; s.lifetime = 50000;
+  const r0 = B.bankRate(s); assert.equal(r0, CONFIG.bank.rate.start); assert.ok(B.loanRate(s) > B.bondRate(s, 7), 'a loan costs more than a bond pays'); assert.ok(B.bondRate(s, 28) > B.bondRate(s, 7), 'a long bond pays more');
+  const loans = catalog(s).filter(i => i.id.startsWith('loan:')); assert.ok(loans.some(i => +i.id.slice(5) === 15000 && !i.blocked) && loans.some(i => +i.id.slice(5) === 400000 && i.blocked), 'bigger loans open with lifetime sales');
+  assert.ok(placeOrder(s, 'bond:7:10000').ok); assert.equal(s.money, 1e6 - 10000); const bond = B.ensureBank(s).bonds[0]; assert.equal(bond.due, S.dayOf(s) + 7);
+  for (let i = 0; i < 6; i++) { s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; S.sleep(s); }
+  assert.equal(B.ensureBank(s).bonds.length, 1, 'not due yet'); const m0 = s.money; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rep = S.sleep(s);
+  assert.equal(B.ensureBank(s).bonds.length, 0); assert.ok(rep.lines.some(l => /bond came due/.test(l))); assert.ok(s.money - m0 >= B.bondValue(bond) - 0.01 - (rep.loan?.taken || 0), 'paid back with interest');
+  assert.ok(B.ensureBank(s).history.length >= 1, 'a new season set a new rate'); const r1 = B.bankRate(s); assert.ok(r1 >= CONFIG.bank.rate.min && r1 <= CONFIG.bank.rate.max);
+  s.loan = { size: 1000, owed: 1000, day: S.dayOf(s) - 1 }; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rl = S.sleep(s); assert.ok(Math.abs(rl.loan.interest - Math.round(1000 * B.loanRate(s) * 100) / 100) < 0.02, 'interest at the bank\'s loan rate');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

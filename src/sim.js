@@ -8,6 +8,7 @@ import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, l
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
+import { loanRate, bankNight } from './bank.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants } from './contracts.js';
 export * from './contracts.js';   // Build 199
@@ -2071,7 +2072,7 @@ export function sleep(state, opts = {}) {
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
   if (state.loan) {   // the bank: interest each night until the grace runs out; after that it takes its share of the night's sales instead
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;
-    if (!late) { const add = Math.round(Lo.owed * LC.nightly * 100) / 100; Lo.owed = Math.round((Lo.owed + add) * 100) / 100; D.loanInterest = add; report.loan = { interest: add, owed: Lo.owed }; }
+    if (!late) { const add = Math.round(Lo.owed * loanRate(state) * 100) / 100; Lo.owed = Math.round((Lo.owed + add) * 100) / 100; D.loanInterest = add; report.loan = { interest: add, owed: Lo.owed }; }
     else {
       const take = Math.min(Lo.owed, Math.round((report.sale?.total || 0) * LC.share * 100) / 100, state.money);
       if (take > 0) { state.money = Math.round((state.money - take) * 100) / 100; Lo.owed = Math.round((Lo.owed - take) * 100) / 100; D.loanTaken = take; }
@@ -2079,6 +2080,7 @@ export function sleep(state, opts = {}) {
       if (Lo.owed <= 0) { state.loan = null; report.loan.paid = true; }
     }
   }
+  { const bk = bankNight(state); if (bk.lines.length) { report.lines.push(...bk.lines); report.bank = bk; } }   // Build 215: the bank's rate each season, bonds that come due
   report.yesterday = D; report.dayBefore = L.yesterday; report.picked = D.picked || 0;
   L.history.push(D); if (L.history.length > 7) L.history.shift();
   L.yesterday = D; L.today = freshDay();
