@@ -640,3 +640,12 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .tr-cert-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 9px; } .tr-cert-top span { font-size: 7px; color: #3f6a4f; }
 .tr-prog { height: 6px; background: #d6e6d8; border: 1px solid #9cc4a8; margin: 5px 0 3px; } .tr-prog i { display: block; height: 100%; background: linear-gradient(90deg, #5fae6a, #c9a227); }
 .tr-cert-foot { display: flex; justify-content: space-between; font-size: 6px; color: #3f6a4f; }
+
+/* Build 227: the gap and selling back */
+.tr-gap { display: flex; gap: 10px; align-items: stretch; border: 3px solid #2f6a4a; background: #f2f8f2; margin-bottom: 8px; font-size: 8px; line-height: 1.5; }
+.tr-gap-l { flex: none; width: 96px; background: #2f6a4a; color: #e8f2ea; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.tr-gap-l small { font-size: 6px; letter-spacing: 1px; text-transform: uppercase; color: #cfe6d6; } .tr-gap-l b { font-size: 12px; color: #f0d470; } .tr-gap-l span { font-size: 8px; letter-spacing: 1px; }
+.tr-gap.inverted .tr-gap-l { background: #8a2f2a; } .tr-gap.flat .tr-gap-l { background: #7a6a3a; } .tr-gap.steep .tr-gap-l { background: #1f6a3a; }
+.tr-gap-r { padding: 6px 8px 6px 0; } .tr-gap-r small { display: block; color: #3f6a4f; font-size: 7px; margin-top: 2px; }
+.tr-bars i.inv { background: linear-gradient(#e0705a, #8a2f2a); }
+.tr-sell { margin-top: 5px; width: 100%; background: #f6fbf2; border: 2px solid #2f6a4a; color: #1f4a33; font-size: 8px; padding: 4px; cursor: pointer; } .tr-sell:hover { background: #e4f2e6; } .tr-sell i { font-style: normal; }

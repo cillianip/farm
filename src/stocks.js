@@ -67,7 +67,7 @@ export function exSell(state, id, part = 1) {
 export function exNight(state, ctx) {
   const X = ensureEx(state), r = makeRng((state.seed || 1) ^ hashString(`ex:${ctx.day}`)), E = CONFIG.exchange, lines = [], news = [];
   const pick = arr => arr[Math.floor(r() * arr.length)], gauss = () => r.gauss();
-  X.mood = X.mood * E.moodKeep + E.moodVol * gauss();
+  X.mood = X.mood * E.moodKeep + E.moodVol * gauss() + CONFIG.bank.outlook.moodTilt * (state.bank?.outlook || 0);   // Build 227: good times lift the market, bad ones weigh on it
   const shock = {};   // extra log-move per company tonight, from news
   const say = (c, kind, text, move) => { news.push({ id: c.id, kind, text, move }); };
   for (const c of COMPANIES) {
@@ -92,7 +92,8 @@ export function exNight(state, ctx) {
     }
     // the night's move
     const season = c.seasons[ctx.season] || 0, weather = c.weather ? (ctx.badWeather ? E.weatherUp + 0.02 * gauss() : -E.weatherDrag) : 0;
-    let ret = c.drift + season + weather + c.beta * X.mood + c.rate * (ctx.rateMoved || 0) + c.vol * gauss() + s;
+    let ret = c.drift + (c.penny ? 0 : E.growth) + season   // Build 227: the valley grows: over time shares beat bonds, as they should for the risk
+       + weather + c.beta * X.mood + c.rate * CONFIG.bank.outlook.rateBite * (ctx.rateMoved || 0) + c.vol * gauss() + s;
     if (ctx.seasonEnd && !c.penny) { const surprise = E.earnings * gauss(); ret += surprise; say(c, 'results', `${c.name}'s season: ${surprise > 0.02 ? 'beats what was expected' : surprise < -0.02 ? 'falls short of what was expected' : 'about as expected'}`, surprise); }
     if (c.weather && ctx.badWeather) say(c, 'weather', `Bad weather across the valley: farmers will be buying seed again`, E.weatherUp);
     X.prices[c.id] = Math.max(0.05, r2(X.prices[c.id] * Math.exp(ret)));

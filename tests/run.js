@@ -2687,5 +2687,17 @@ await test('Build 225: the forklift moves a machine whole: up with its fuel and 
   assert.equal(tile(X + 2, Y).obj, was, 'the same machine'); assert.equal(tile(X + 2, Y).obj.fuel, 7, 'its fuel with it'); assert.equal(s.forklift.thing, null);
   assert.equal(s.inventory.slots.filter(Boolean).length, n0, 'nothing taken from your pockets or left in them');
 });
+await test('Build 227: the outlook sets the bank\'s rate and leans the market; the long bond prices what lenders expect (inverted before bad times); a bond sold back early is worth more when rates have fallen, less when they have risen', async () => {
+  const BK = await import('../src/bank.js');
+  const s = S.createState(4); s.money = 100000; const bk = BK.ensureBank(s);
+  s.minutes = 7 * 1440 + 360; bk.next = -1.5; BK.bankNight(s); assert.equal(bk.outlook, -1.5, 'this season is what was rolled last season');
+  s.minutes = 14 * 1440 + 360; const before = bk.rate; bk.next = 1.5; BK.bankNight(s); assert.ok(typeof bk.long === 'number' && bk.history.at(-1).long === bk.long);
+  bk.rate = 0.0015; bk.long = 0.0012; assert.equal(BK.gapWord(s), 'inverted'); bk.long = 0.0015 * 1.2; assert.equal(BK.gapWord(s), 'normal'); bk.long = 0.0015 * 1.5; assert.equal(BK.gapWord(s), 'steep');
+  bk.rate = 0.002; bk.long = 0.002; const r = BK.buyBond(s, 10000, 28); assert.ok(r.ok); const b = bk.bonds.at(-1);
+  const same = BK.bondSellValue(s, b); assert.ok(same < 10000 && same > 9950, 'sold straight back: the money less a small cut ' + same);
+  bk.rate = 0.001; bk.long = 0.001; assert.ok(BK.bondSellValue(s, b) > 10000, 'rates fell: worth more'); bk.rate = 0.003; bk.long = 0.003; assert.ok(BK.bondSellValue(s, b) < same, 'rates rose: worth less');
+  bk.rate = 0.001; bk.long = 0.001; const m0 = s.money, v = BK.bondSellValue(s, b), sold = BK.sellBond(s, bk.bonds.indexOf(b)); assert.ok(sold.ok); assert.equal(s.money, Math.round((m0 + v) * 100) / 100); assert.ok(!bk.bonds.includes(b));
+  s.minutes = b.due * 1440; const b2 = { amount: 1000, term: 7, rate: 0.002, bought: 1, due: 2 }; assert.equal(BK.bondSellValue(s, b2), BK.bondValue(b2), 'due: its full value');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

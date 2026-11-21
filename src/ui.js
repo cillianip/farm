@@ -7,7 +7,7 @@ import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems } from './catalog.js';
-import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue } from './bank.js';
+import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond } from './bank.js';
 import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects } from './render/hud.js';
@@ -1723,21 +1723,25 @@ export class UI {
       const bonds = ensureBank(s).bonds, day = S.dayOf(s), lent = bonds.reduce((a, b) => a + b.amount, 0), back = bonds.reduce((a, b) => a + bondValue(b), 0), H = ensureBank(s).history;
       body.appendChild(el('div', 'tr-head', `<div class="tr-seal"></div><div><b>THE VALLEY TREASURY</b><span>Lend to the Treasury: a fixed rate, paid back with interest the night it is due.</span></div>`));
       body.appendChild(el('div', 'tr-sums', `<div><small>Cash</small><b>${formatMoney(s.money)}</b></div><div><small>Lent out</small><b>${formatMoney(lent)}</b></div><div><small>Coming back</small><b class="up">${formatMoney(back)}</b></div><div><small>Interest to come</small><b class="up">+${formatMoney(back - lent)}</b></div>`));
+      { const w = gapWord(s), gp = rateGap(s), txt = { inverted: 'Long bonds pay <b>less</b> than short ones. Lenders are rushing to lock in today\'s rate: they expect the bank to cut, and the bank cuts when times turn bad.', flat: 'Long and short bonds pay about the same. Lenders can\'t tell which way things are going.', normal: 'Long bonds pay a little more than short ones, for tying your money up longer. The usual state of things.', steep: 'Long bonds pay <b>well over</b> short ones. Lenders expect good times, and the bank to raise its rate.' }[w];   // Build 227
+        body.appendChild(el('div', `tr-gap ${w}`, `<div class="tr-gap-l"><small>The gap</small><b>${gp >= 0 ? '+' : '-'}${pct(Math.abs(gp))}</b><span>${w.toUpperCase()}</span></div><div class="tr-gap-r">${txt}<small>28-night ${pct(longRate(s))} less 7-night ${pct(bankRate(s))}. A hint from the lenders, not a promise.</small></div>`)); }
       const cards = el('div', 'tr-cards');
       for (const term of B.terms) { const r = bondRate(s, term), c = el('div', 'tr-card');
-        c.appendChild(el('div', 'tr-term', `<b>${term} nights</b><span class="tr-rate">${pct(r)}<small> a night</small></span><span class="muted">${pct(Math.pow(1 + r, term) - 1)} over the term${term === B.terms[1] ? ' · the long bond pays a little more' : ''}</span>`));
+        c.appendChild(el('div', 'tr-term', `<b>${term} nights</b><span class="tr-rate">${pct(r)}<small> a night</small></span><span class="muted">${pct(Math.pow(1 + r, term) - 1)} over the term${term === B.terms[1] ? ` · ${r >= bankRate(s) ? 'more' : 'less'} a night than the 7-night` : ''}</span>`));
         for (const amount of B.sizes) { const backV = bondValue({ amount, term, rate: r }), btn = el('button', 'tr-buy', `<span>Lend ${formatMoney(amount)}</span><b>→ ${formatMoney(backV)}</b>`); btn.disabled = s.money < amount;
           btn.onclick = () => { const res = placeOrder(s, `bond:${term}:${amount}`); this.toast(res.msg); if (!res.ok) return; g.save(); g.sound.play('chip'); g.addFloat(`-${formatMoney(amount)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; c.appendChild(btn); }
         cards.appendChild(c); }
       body.appendChild(cards);
       if (H.length > 1) { const pts = H.slice(-8), mx = Math.max(...pts.map(h => h.rate)), mn = Math.min(...pts.map(h => h.rate)), sp = mx - mn || mx || 1;
-        body.appendChild(el('div', 'tr-hist', `<small>The bank's rate, season by season</small><div class="tr-bars">${pts.map(h => `<i style="height:${Math.round(18 + 42 * (h.rate - mn) / sp)}px" title="day ${h.day}"><em>${pct(h.rate)}</em></i>`).join('')}</div>`)); }
+        body.appendChild(el('div', 'tr-hist', `<small>The bank's rate, season by season</small><div class="tr-bars">${pts.map(h => `<i style="height:${Math.round(18 + 42 * (h.rate - mn) / sp)}px" title="day ${h.day}${h.long ? ` · long ${pct(h.long)}` : ''}" class="${h.long != null && h.long < h.rate ? 'inv' : ''}"><em>${pct(h.rate)}</em></i>`).join('')}</div><small>a red bar: long bonds paid less than short that season</small>`)); }
       body.appendChild(el('div', 'pc-sec', 'Your bonds'));
       if (!bonds.length) body.appendChild(el('div', 'muted', 'None yet. Lend above and a certificate comes back to you here.'));
-      else { const list = el('div', 'tr-certs'); for (const b of bonds) { const done = Math.min(1, Math.max(0, (day - b.bought) / b.term)), left = Math.max(0, b.due - day);
-        list.appendChild(el('div', 'tr-cert', `<div class="tr-cert-top"><b>${formatMoney(b.amount)}</b><span>${b.term}-night bond at ${pct(b.rate)}</span><b class="up">→ ${formatMoney(bondValue(b))}</b></div><div class="tr-prog"><i style="width:${Math.round(done * 100)}%"></i></div><div class="tr-cert-foot"><span>bought day ${b.bought}</span><span>${left ? `${left} ${left === 1 ? 'night' : 'nights'} to go` : 'paid tonight'}</span><span>due day ${b.due}</span></div>`)); }
+      else { const list = el('div', 'tr-certs'); bonds.forEach((b, bi) => { const done = Math.min(1, Math.max(0, (day - b.bought) / b.term)), left = Math.max(0, b.due - day), sv = bondSellValue(s, b), dv = sv - b.amount;
+        const cert = el('div', 'tr-cert', `<div class="tr-cert-top"><b>${formatMoney(b.amount)}</b><span>${b.term}-night bond at ${pct(b.rate)}</span><b class="up">→ ${formatMoney(bondValue(b))}</b></div><div class="tr-prog"><i style="width:${Math.round(done * 100)}%"></i></div><div class="tr-cert-foot"><span>bought day ${b.bought}</span><span>${left ? `${left} ${left === 1 ? 'night' : 'nights'} to go` : 'paid tonight'}</span><span>due day ${b.due}</span></div>`);
+        if (left) { const sb = el('button', 'tr-sell', `Sell it back now: ${formatMoney(sv)} <i class="${dv >= 0 ? 'up' : 'down'}">(${dv >= 0 ? '+' : '-'}${formatMoney(Math.abs(dv))})</i>`); sb.onclick = () => { const r = sellBond(s, bi); this.toast(r.msg); if (!r.ok) return; g.save(); g.sound.play('coin'); this.updateHud(); this.refresh(); }; cert.appendChild(sb); }
+        list.appendChild(cert); });   // Build 227: sold back at today's rates: worth more if rates have fallen since you bought, less if they've risen
         body.appendChild(list); }
-      body.appendChild(el('div', 'pc-note', 'Safe and dull: the money is locked until the night it is due, then paid back with every night\'s interest. The rate is fixed when you buy, whatever the bank does after. Shares can do better or worse; a bond does just what it says.'));
+      body.appendChild(el('div', 'pc-note', 'Held to the end, a bond pays exactly what it says, whatever happens. Sold back early it fetches what it\'s worth at today\'s rates: more than you lent if rates have fallen since, less if they\'ve risen (and a small cut). Shares do better over time, but can fall; a bond can\'t.'));
     }, 'treasury');
   }
   // The cashier: what the cellar has had from you, and given back, today and all told

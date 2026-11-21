@@ -1526,7 +1526,8 @@ export class Game {
       EX.COMPANIES.forEach((c, i) => { const col = i % 3, row = Math.floor(i / 3), ch = EX.change(s, c.id), off = X0.delisted?.[c.id], tx = bx + (3 + col * 66) * u, ty = by + (3 + row * 8) * u;
         drawText(ctx, c.id, tx, ty, '#f5e6c3', u, null); drawText(ctx, off ? '--' : '$' + X0.prices[c.id].toFixed(2), tx + 19 * u, ty, '#ffe27a', u, null);
         if (!off) drawText(ctx, `${ch >= 0 ? '+' : '-'}${Math.abs(ch * 100).toFixed(1)}%`, tx + 43 * u, ty, ch >= 0 ? '#5fd16a' : '#e0604a', u, null); });
-      const news = (X0.news?.length ? X0.news.map(n => `${n.id}: ${n.text}`).join('    --    ') : '') || `THE MARKET IS ${EX.moodWord(s).toUpperCase()}    --    BANK RATE ${(BK.bankRate(s) * 100).toFixed(2)}% A NIGHT`;
+      const rates = `BANK RATE ${(BK.bankRate(s) * 100).toFixed(2)}%    --    LONG BONDS ${(BK.longRate(s) * 100).toFixed(2)}% (${BK.gapWord(s).toUpperCase()})`;   // Build 227: the gap, on the tape
+      const news = (X0.news?.length ? X0.news.map(n => `${n.id}: ${n.text}`).join('    --    ') + '    --    ' : `THE MARKET IS ${EX.moodWord(s).toUpperCase()}    --    `) + rates;
       const tape = (news + '    --    ').toUpperCase(), tw = textWidth(tape, u), off = (now / 1000 * 22 * u) % tw;
       ctx.save(); ctx.beginPath(); ctx.rect(bx, by + 19 * u, bw, 8 * u); ctx.clip(); ctx.fillStyle = '#1a1206'; ctx.fillRect(bx, by + 19 * u, bw, 8 * u);
       for (let k = -1; k < Math.ceil(bw / tw) + 1; k++) drawText(ctx, tape, Math.round(bx - off + k * tw), by + 20 * u, '#f6a833', u, null); ctx.restore(); }
@@ -1582,7 +1583,7 @@ export class Game {
     if (inR(H.board, 0) || (y < 2 && x >= H.board.x && x < H.board.x + H.board.w)) return { title: 'The big board', sub: `Every company's price and tonight's move; the news runs underneath. The market is ${EX.moodWord(s)}.` };
     if (inR(H.counter, 2)) return { title: 'The trading counter', sub: 'Buy and sell shares, see your gains and losses, read the news. Click to trade.' };
     if (inR(H.bank, 2) || (inR(H.bankArea, 0) && y < 2)) return { title: 'The Bank', sub: `Borrow and pay back. Loans cost ${BK.pct(BK.loanRate(s))} a night at today's rate.${s.loan ? ` You owe ${formatMoney(s.loan.owed)}.` : ''} Click to open.` };
-    if (inR(H.treasury, 1) || inR(H.treasuryArea, 0) && y < H.treasury.y + H.treasury.h) return { title: 'The Treasury', sub: `Treasury bonds: lend for 7 or 28 nights at a rate locked when you buy, paid back with interest. Click to open.` };
+    if (inR(H.treasury, 1) || inR(H.treasuryArea, 0) && y < H.treasury.y + H.treasury.h) return { title: 'The Treasury', sub: `Bonds for 7 or 28 nights: ${BK.pct(BK.bankRate(s))} and ${BK.pct(BK.longRate(s))} a night. The gap between them is ${BK.gapWord(s)}. Click to open.` };
     if (Math.abs(x + 0.5 - H.door.x) < 1 && y >= H.h - 2) return { title: 'Back to the square', sub: 'Walk down into the door.' };
     return { title: 'The Exchange', sub: 'The trading floor.' };
   }

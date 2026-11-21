@@ -7,10 +7,16 @@ import { makeRng, hashString } from './rng.js';
 
 const r2 = v => Math.round(v * 100) / 100;
 const dayOf = s => Math.floor(s.minutes / 1440) + 1;
-export const ensureBank = state => state.bank || (state.bank = { rate: CONFIG.bank.rate.start, bonds: [], history: [] });
+export const ensureBank = state => { const b = state.bank || (state.bank = { rate: CONFIG.bank.rate.start, bonds: [], history: [] }); if (b.outlook == null) { b.outlook = 0; b.next = 0; } return b; };
 export const bankRate = state => ensureBank(state).rate;
 export const loanRate = state => CONFIG.bank.loanBase + CONFIG.bank.loanSpread * bankRate(state);
-export const bondRate = (state, term) => bankRate(state) * (term >= CONFIG.bank.bonds.terms[1] ? CONFIG.bank.bonds.longBonus : 1);
+// Build 227: the short bond pays the bank's rate; the long bond pays what lenders set for it this season (bk.long), which
+// leans toward where they expect the rate to go: above the short rate in the usual way, under it when they expect cuts
+export const longRate = state => { const bk = ensureBank(state); return bk.long ?? bk.rate * CONFIG.bank.bonds.longBonus; };
+export const bondRate = (state, term) => term >= CONFIG.bank.bonds.terms[1] ? longRate(state) : bankRate(state);
+// the gap: the long rate less the short, and what it's called
+export const rateGap = state => longRate(state) - bankRate(state);
+export const gapWord = state => { const g = rateGap(state) / Math.max(1e-6, bankRate(state)); return g < -0.04 ? 'inverted' : g < 0.06 ? 'flat' : g > 0.3 ? 'steep' : 'normal'; };
 export const pct = v => `${(v * 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 // what a bond pays back at the end: the money, grown by its rate each night
 export const bondValue = b => r2(b.amount * Math.pow(1 + b.rate, b.term));
@@ -21,15 +27,35 @@ export function buyBond(state, amount, term) {
   state.money = r2(state.money - amount); bk.bonds.push(bond);
   return { ok: true, msg: `Bought a ${term}-night bond: ${pct(rate)} a night, ${bondValue(bond).toLocaleString('en-US', { style: 'currency', currency: 'USD' })} back on day ${bond.due}.`, bond };
 }
+// Build 227: sold back before it's due: what it pays at the end, less what today's rates would pay on the money for the
+// nights it still has to run (the rate for that many nights lies between the short and the long), less a small cut.
+// Rates down since you bought: it's worth more than you paid; up: less. Held to the end it pays exactly what it said.
+export function bondSellValue(state, b) {
+  const left = Math.max(0, b.due - dayOf(state)); if (!left) return bondValue(b);
+  const [t0, t1] = CONFIG.bank.bonds.terms, k = Math.max(0, Math.min(1, (left - t0) / (t1 - t0))), r = bankRate(state) + (longRate(state) - bankRate(state)) * k;
+  return r2(bondValue(b) / Math.pow(1 + r, left) * (1 - CONFIG.bank.bonds.sellFee));
+}
+export function sellBond(state, i) {
+  const bk = ensureBank(state), b = bk.bonds[i]; if (!b) return { ok: false, msg: '' };
+  const got = bondSellValue(state, b); bk.bonds.splice(i, 1); state.money = r2(state.money + got);
+  const d = r2(got - b.amount); return { ok: true, msg: `Sold the bond back for ${money(got)}: ${d >= 0 ? `${money(d)} more` : `${money(-d)} less`} than you lent.`, got };
+}
+const money = v => v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 // The night: a new season sets a new rate; bonds that are due pay out. Returns the lines for the morning report.
 export function bankNight(state) {
   const bk = ensureBank(state), R = CONFIG.bank.rate, day = dayOf(state), out = { lines: [], paid: 0 };
-  if ((day - 1) % CONFIG.seasons.length === 0 && bk.setDay !== day) {   // a new season: the bank sets its rate
-    const r = makeRng((state.seed || 1) ^ hashString(`bank:${day}`)), was = bk.rate;
-    const target = R.start + (bk.rate - R.start) * (1 - R.revert);
-    bk.rate = Math.min(R.max, Math.max(R.min, target * Math.exp(R.vol * r.gauss()))); bk.rate = Math.round(bk.rate * 1e5) / 1e5; bk.setDay = day;
-    bk.history.push({ day, rate: bk.rate }); if (bk.history.length > 12) bk.history.shift();
+  if ((day - 1) % CONFIG.seasons.length === 0 && bk.setDay !== day) {   // a new season: the outlook turns, the bank sets its rate, lenders price the long bond
+    const r = makeRng((state.seed || 1) ^ hashString(`bank:${day}`)), was = bk.rate, O = CONFIG.bank.outlook;
+    // Build 227: the valley's outlook. This season's was decided last season (bk.next); next season's is rolled now and
+    // only shows through the long rate, read through lenders' guesses
+    bk.outlook = bk.next ?? 0; bk.next = Math.max(-O.cap, Math.min(O.cap, bk.outlook * O.keep + O.vol * r.gauss()));
+    const target = R.start + R.tilt * bk.outlook;   // good times: dearer money; bad: the bank cuts
+    bk.rate = Math.min(R.max, Math.max(R.min, (bk.rate + (target - bk.rate) * R.follow) * Math.exp(R.vol * r.gauss()))); bk.rate = Math.round(bk.rate * 1e5) / 1e5; bk.setDay = day;
+    const guess = bk.next + O.noise * r.gauss();   // what lenders make of the times ahead: good, a premium on the long bond; bad, they take less to lock today's rate in
+    bk.long = Math.round(Math.max(R.min * 0.8, bk.rate * CONFIG.bank.bonds.longBonus + O.expect * R.tilt * guess) * 1e5) / 1e5;
+    bk.history.push({ day, rate: bk.rate, long: bk.long }); if (bk.history.length > 12) bk.history.shift();
     out.moved = bk.rate - was; out.lines.push(`The bank ${bk.rate > was ? 'raises' : bk.rate < was ? 'cuts' : 'holds'} its rate: ${pct(bk.rate)} a night. Loans now cost ${pct(loanRate(state))} a night.`);
+    out.lines.push(`Long bonds pay ${pct(bk.long)} a night: ${({ inverted: 'less than short ones. Lenders expect the bank to cut', flat: 'about the same as short ones. Lenders are unsure', normal: 'a little more than short ones, as usual', steep: 'well over short ones. Lenders expect the bank to raise its rate' })[gapWord(state)]}.`);
   }
   for (const b of bk.bonds.slice()) if (day >= b.due) {
     const v = bondValue(b); state.money = r2(state.money + v); out.paid = r2(out.paid + v); bk.bonds.splice(bk.bonds.indexOf(b), 1);
