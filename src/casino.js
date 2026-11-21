@@ -541,6 +541,46 @@ export function auctionHammer(state) {
   const c = ensureCellar(state); (c.clockLog = c.clockLog || []).unshift({ n: lot.n, size: lot.size, crates: mine.length, paid: r2(lot.buyIn - lot.purse[0]), got: lot.cratesWorth, net: r2(lot.got - lot.buyIn) }); c.clockLog.length = Math.min(c.clockLog.length, 6);
   return { ok: true, msg: '', crate: k, sold: lot.sold[k], done: true };
 }
+// Build 224: an auction left going in a save from before Crash: the regulars bid out the crates still to come and it is
+// settled as it would have been (your purse back, and what your crates were worth)
+export function auctionSettle(state) {
+  const c = ensureCellar(state); if (!c.clock?.asc || c.clock.phase !== 'up') return null;
+  let r = null; for (let i = 0; i < 20 && c.clock?.phase === 'up'; i++) r = auctionPass(state);
+  const got = c.clock?.got || 0; c.clock = null; return { got };
+}
+
+// Build 224: Crash, in the Auction's corner. Bet, and a multiplier climbs from ×1 (it grows by about 6% a second) until
+// it crashes; cash out before it does and your bet is paid at the multiplier you cashed at. Where it crashes is drawn
+// when the round starts: it reaches ×x with odds 0.97 in x, so whatever you aim for, cashing there pays back 97% in
+// the long run (and three rounds in a hundred crash at once). The regulars bet beside you, each cashing out wherever
+// takes them that round. Nothing about them carries from one round to the next.
+export const CRASH = { bets: [10, 50, 100, 500, 1000, 2500], min: 10, max: 2500, edge: 0.03, rate: 0.06, cap: 1000, autos: [0, 1.5, 2, 3, 5, 10, 50], count: 3 };
+export const crashMult = t => Math.min(CRASH.cap, Math.floor(100 * Math.exp(CRASH.rate * Math.max(0, t))) / 100);   // the multiplier t seconds in
+export const crashTime = m => Math.log(Math.max(1, m)) / CRASH.rate;                                                    // and when it gets to m
+export const crashGame = state => ensureCellar(state).crash || null;
+export function crashStart(state, bet, auto = 0) {
+  const c = ensureCellar(state); if (c.crash?.phase === 'run') return fail('A round is going');
+  if (!CRASH.bets.includes(bet)) return fail(''); if (auto && !CRASH.autos.includes(auto)) return fail('');
+  const bad = checkStakes(state, bet, { min: CRASH.min, max: CRASH.max }); if (bad) return bad;
+  stake(state, bet); const r = rngFor(state, 'crash'), u = r();
+  const point = u < CRASH.edge ? 1 : Math.min(CRASH.cap, Math.max(1, Math.floor(100 * (1 - CRASH.edge) / (1 - u)) / 100));
+  const bots = CLOCK_BOTS.map(() => ({ bet: CRASH.bets[r.int(0, 3)], out: Math.max(1.05, Math.round(100 * Math.exp(0.75 + 0.85 * r.gauss())) / 100) }));   // fresh each round
+  c.crash = { n: (c.crashN = (c.crashN || 0) + 1), bet, auto, point, bots, phase: 'run', got: 0, out: null };
+  return { ok: true, msg: '', round: c.crash };
+}
+// cash out at m: paid if the round got that far
+export function crashCash(state, m) {
+  const g = crashGame(state); if (!g || g.phase !== 'run') return fail('');
+  m = Math.floor(m * 100) / 100; if (!(m >= 1) || m > g.point) return fail('Too late: it crashed');
+  g.out = m; g.got = r2(g.bet * m); payout(state, g.got); crashDone(state, g); return { ok: true, msg: '', got: g.got, m };
+}
+// it crashed (or the round is wound up): an auto cash-out under the point is paid; otherwise the bet is lost
+export function crashEnd(state) {
+  const g = crashGame(state); if (!g || g.phase !== 'run') return fail('');
+  if (g.auto && g.auto <= g.point) return crashCash(state, g.auto);
+  crashDone(state, g); return { ok: true, msg: '', got: 0 };
+}
+function crashDone(state, g) { const c = ensureCellar(state); g.phase = 'done'; (c.crashLog = c.crashLog || []).unshift(g.point); c.crashLog.length = Math.min(c.crashLog.length, 14); }
 // back to choosing a size for the next one
 export function clockNext(state) { const c = ensureCellar(state); if (c.clock?.phase === 'up') return fail('This auction is still going'); c.clock = null; return { ok: true, msg: '' }; }
 // Build 203: which room you're in below, and where you can walk in it

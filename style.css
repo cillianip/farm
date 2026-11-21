@@ -610,3 +610,14 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .pl-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 8px; }
 .pl-hist { display: flex; flex-wrap: wrap; gap: 3px; } .pl-hist i { font-style: normal; font-size: 7px; padding: 3px 4px; color: #2a1a10; border: 1px solid rgba(0,0,0,0.3); }
 .pk-board.pl-board { width: 480px; height: 448px; }
+
+/* Build 224: Crash */
+#panel-box[data-key="crash"] { width: 900px; }
+.cr-wrap { display: flex; gap: 12px; } .cr-left { display: flex; flex-direction: column; gap: 6px; }
+.cr-graph { width: 600px; height: 340px; image-rendering: pixelated; border: 3px solid #c9a227; }
+.cr-log { display: flex; flex-wrap: wrap; gap: 3px; max-width: 600px; } .cr-log i { font-style: normal; font-size: 7px; padding: 3px 4px; color: #1a1206; }
+.cr-bots { display: flex; flex-direction: column; gap: 3px; } .cr-bot { display: grid; grid-template-columns: 1fr 60px 1fr; gap: 6px; font-size: 8px; }
+.cz-go.cr-cash { animation: crPulse 0.6s infinite alternate; } @keyframes crPulse { from { filter: brightness(1); } to { filter: brightness(1.15); } }
+#panel-box[data-key="crash"] { width: 990px; max-width: 97vw; }
+.cr-wrap > .pk-side { min-width: 330px; flex: 1; } .cr-wrap .pl-opt { flex-wrap: wrap; }
+.cr-graph { width: min(600px, 56vw); height: auto; }

@@ -2661,5 +2661,18 @@ await test('Build 223: Plinko pays the slot the ball lands in, every table pays 
   const leans = [0, 1, 2].map(m => CZ.pkLean(s, m)); assert.ok(leans.every(l => Math.abs(l) <= CZ.PK.lean)); assert.ok(new Set(leans.map(l => l.toFixed(4))).size > 1, 'machines differ');
   const today = CZ.pkLean(s, 0); s.minutes += 1440; assert.notEqual(CZ.pkLean(s, 0), today, 'and change by the day');
 });
+await test('Build 224: Crash replaces the Auction: a bet, a multiplier that climbs until it crashes, cash out before it does; any target pays back about 97%; a round cut off by a reload ends, an auto cash-out it reached paid; an auction left going is settled', async () => {
+  const CZ = await import('../src/casino.js');
+  const s = S.createState(6); S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 300000; CZ.goVault(s);
+  const pts = []; for (let i = 0; i < 20000; i++) { s.money = 1e9; CZ.ensureCellar(s).today.staked = 0; const r = CZ.crashStart(s, 10, 0); pts.push(r.round.point); CZ.crashEnd(s); }
+  for (const x of [1.5, 2, 5]) { const ev = pts.filter(p => p >= x).length / pts.length * x; assert.ok(ev > 0.93 && ev < 1.0, `×${x}: ${ev}`); }
+  s.money = 1000; const r = CZ.crashStart(s, 100, 0), P = r.round.point; assert.equal(s.money, 900);
+  assert.equal(CZ.crashStart(s, 100, 0).ok, false, 'one round at a time');
+  if (P >= 1.01) { const c = CZ.crashCash(s, 1.01); assert.ok(c.ok); assert.equal(s.money, 900 + 101); } else assert.equal(CZ.crashCash(s, 1.01).ok, false);
+  assert.equal(CZ.crashMult(0), 1); assert.ok(Math.abs(CZ.crashMult(CZ.crashTime(2)) - 2) < 0.02);
+  let k = 0; for (;;) { s.money = 1000; const q = CZ.crashStart(s, 10, 1.5); if (q.round.point >= 1.5) break; CZ.crashEnd(s); if (++k > 200) throw new Error('no round past 1.5'); }
+  const m0 = s.money; const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.market.cellar.crash.phase, 'done'); assert.equal(back.money, m0 + 15, 'the auto cash-out it reached is paid on load');
+  CZ.crashEnd(s); s.money = 10000; assert.ok(CZ.auctionStart(s).ok); const b2 = deserialize(serialize(s)); S.migrate(b2); assert.equal(b2.market.cellar.clock, null, 'an auction left going is settled');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

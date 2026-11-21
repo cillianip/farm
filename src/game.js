@@ -6,7 +6,7 @@ import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setA
 import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
-import { plinkoSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
+import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
@@ -1435,17 +1435,17 @@ export class Game {
     img(rugSprite(Math.round(V.area.w * 16), Math.round(V.area.h * 16)), X(V.area.x), Y(V.area.y));   // Build 209: the auction's corner
     img(rugSprite(Math.round(V.bjArea.w * 16), Math.round(V.bjArea.h * 16), 'blue'), X(V.bjArea.x), Y(V.bjArea.y));   // Build 213: the blackjack tables'
     img(rugSprite(Math.round(V.pkArea.w * 16), Math.round(V.pkArea.h * 16), 'plum'), X(V.pkArea.x), Y(V.pkArea.y));   // and the pachinko parlour's
-    // the bid board: the crate up and the standing bid, chalked on it
-    const lot = CZ.ensureCellar(s).clock, up = lot?.phase === 'up';
+    // Build 224: the board over Crash: the multiplier as it climbs, or where the last round crashed
+    const cr = this.ui.crRun, crg = CZ.crashGame(s), crT = cr && crg && crg.n === cr.n && !cr.over ? (performance.now() - cr.t0) / 1000 : null, up = crT != null && crT >= 0, crM = up ? CZ.crashMult(crT) : 1;
     img(bidBoardSprite(), X(V.board.x + 1) - 16 * u, Y(0) + 2 * u);
     { const bx = X(V.board.x + 1) - 16 * u, by = Y(0) + 2 * u, chalk = (t, y, col) => drawText(ctx, t, Math.round(bx + 16 * u - textWidth(t, u) / 2), Math.round(by + y * u), col, u, null);
-      if (up) { chalk(`CRATE ${lot.cur + 1}`, 5, '#cfe6d0'); chalk(lot.high ? '$' + Math.round(lot.high.price) : 'OPEN', 13, '#ffe27a'); }
-      else chalk(lot?.phase === 'done' ? 'SOLD' : 'BIDS', 9, '#cfe6d0'); }
+      const last = CZ.ensureCellar(s).crashLog?.[0]; chalk('CRASH', 5, '#cfe6d0');
+      if (up) chalk(crM.toFixed(2) + 'X', 13, '#7fe08a'); else if (last) chalk(last.toFixed(2) + 'X', 13, last < 2 ? '#f08a73' : '#ffe27a'); }
     const drawables = [];
     const person = (v, x, y, dir) => drawables.push({ y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(x * T) - cx - 10, Math.round(y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, dir, 0), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } });
     person(7, V.auctioneer.x, V.auctioneer.y, 'left');   // the auctioneer, by the table
-    drawables.push({ y: V.lot.y + V.lot.h, draw: () => img(lotTableSprite(lot?.phase === 'done'), X(V.lot.x), Y(V.lot.y + V.lot.h) - 26 * u) });
-    const high = up ? lot.high?.by : null;
+    drawables.push({ y: V.lot.y + V.lot.h, draw: () => img(balloonStandSprite(up ? Math.min(1, Math.log(crM) / Math.log(10)) : 0, Math.floor(now / 500)), X(V.lot.x), Y(V.lot.y + V.lot.h) - 34 * u) });
+    const high = null;
     V.desks.forEach((d, i) => {
       drawables.push({ y: d.y + 0.3, draw: () => img(bidDeskSprite(high === i, false), X(d.x) - 10 * u, Y(d.y + 0.3) - 18 * u) });
       const look = Math.floor(now / 3100 + i * 1.7) % 6 === 0 ? ['left', 'right', 'down'][i] : 'up';
@@ -1561,7 +1561,7 @@ export class Game {
   }
   vaultInteractables() {
     const V = CZ.VAULT;
-    return [{ kind: 'clock', near: { x: V.mine.x - 0.7, y: V.mine.y - 0.4, w: 1.4, h: 1.6 }, rect: [V.mine.x * 16 - 10, V.mine.y * 16 - 13, 20, 18], label: 'Your stand: the Auction  (E: bid)' },   // Build 209: only your stand
+    return [{ kind: 'clock', near: { x: V.mine.x - 0.7, y: V.mine.y - 0.4, w: 1.4, h: 1.6 }, rect: [V.mine.x * 16 - 10, V.mine.y * 16 - 13, 20, 18], label: 'Your stand: Crash  (E: play)' },   // Build 209: only your stand
       ...V.bj.map((t, i) => { const st = CZ.bjSeat(i); return { kind: 'bj', table: i, near: { x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, rect: [st.x * 16 - 8, st.y * 16 - 12, 16, 14], label: `${CZ.BJ_TABLES[i].name}: blackjack, $${CZ.BJ_TABLES[i].min}–$${CZ.BJ_TABLES[i].max.toLocaleString('en-US')}  (E: sit down)` }; }),   // Build 213
       ...V.pachinko.map((x, i) => ({ kind: 'pk', m: i, near: { x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, rect: [x * 16 - 10, 8, 20, 40], label: `Pachinko ${i + 1}  (E: play)` })),   // Build 214
       ...V.plinko.map((x, i) => ({ kind: 'plinko', m: i, near: { x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, rect: [x * 16 - 10, 8, 20, 40], label: `Plinko ${i + 1}  (E: play)` })),   // Build 223
@@ -1570,9 +1570,9 @@ export class Game {
   }
   vaultInfo(x, y) {
     const V = CZ.VAULT, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
-    if (Math.abs(x + 0.5 - V.mine.x) < 1 && y >= V.mine.y - 1 && y <= V.mine.y + 1) return { title: 'Your stand', sub: 'The Auction: five crates of produce bid up one at a time, Storage Wars style. Click to play.' };
-    if (inR(V.board) || inR(V.lot)) return { title: 'The Auction', sub: 'Five crates, two crops of each face up, sold to the highest bid. Play from your stand at the end of the row.' };
-    const d = V.desks.findIndex(q => Math.abs(x + 0.5 - q.x) < 1 && y >= q.y - 1 && y <= q.y + 1); if (d >= 0) { const B = CZ.CLOCK_BOTS[d]; return { title: B.name, sub: 'A regular at the Auction, with a purse like yours.' }; }
+    if (Math.abs(x + 0.5 - V.mine.x) < 1 && y >= V.mine.y - 1 && y <= V.mine.y + 1) return { title: 'Your stand', sub: 'Crash: bet, watch the multiplier climb, and cash out before it crashes. Click to play.' };
+    if (inR(V.board) || inR(V.lot)) return { title: 'Crash', sub: 'The balloon rises with the multiplier until the round crashes. Play from your stand at the end of the row.' };
+    const d = V.desks.findIndex(q => Math.abs(x + 0.5 - q.x) < 1 && y >= q.y - 1 && y <= q.y + 1); if (d >= 0) { const B = CZ.CLOCK_BOTS[d]; return { title: B.name, sub: 'A regular at Crash. Bets most rounds; cashes out wherever takes them.' }; }
     if (x >= V.door.x - 1 && x < V.door.x + 1 && y < 3) return { title: 'Back to the cellar', sub: 'Walk up into the door.' };
     if (x >= V.bar.x && x < V.bar.x + V.bar.w && y <= V.bar.y + 1) return { title: 'The lounge bar', sub: 'Water, and the tally of what the casino has had from you. Click to open.' };
     for (let i = 0; i < V.bj.length; i++) { const t = V.bj[i], T = CZ.BJ_TABLES[i]; if (x >= t.x - 0.5 && x < t.x + t.w + 0.5 && y >= t.y - 1 && y <= t.y + t.h + 1) return { title: `${T.name}: blackjack`, sub: `$${T.min}–$${T.max.toLocaleString('en-US')} a hand. Closer to 21 than the dealer without going over. Sit in the empty seat in front.` }; }

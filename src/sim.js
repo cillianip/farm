@@ -179,6 +179,7 @@ export function migrate(state) {
     else if (state.market.room === 'vault') { if (!ok(CZ.vaultWalkable, p.x, p.y)) { p.x = CZ.VAULT.foot.x; p.y = CZ.VAULT.foot.y; p.sit = null; } }   // Build 203
     else if (!room && !ok(M.walkable, p.x, p.y)) { p.x = M.MARKET.start.x; p.y = M.MARKET.start.y; p.sit = null; } }
   if (state.market) state.market.layout127 = true;
+  if (state.market?.cellar) { CZ.auctionSettle(state); if (state.market.cellar.crash?.phase === 'run') CZ.crashEnd(state); }   // Build 224: the Auction is gone (one left going is settled); a Crash round cut off by a reload ends: an auto cash-out it reached is paid
   // Builds 73 to 76 put the bay on your land west of the track: give those tiles back (the board, the stack corner, the truck's spot)
   for (const [x, y, kinds] of [[31, 24, ['board']], [30, 25, ['cstack']], [32, 25, ['truck']], [33, 25, ['truck']], [32, 26, ['truck']], [33, 26, ['truck']], [37, 29, ['truck']], [38, 29, ['truck']], [37, 30, ['truck']], [38, 30, ['truck']], [34, 29, ['board']]]) { const t = tileAt(state.world, x, y); if (t && kinds.includes(t.t)) t.t = 'grass'; }
   { const bd = tileAt(state.world, BUILDINGS.board.x, BUILDINGS.board.y); if (bd && bd.t === 'board' && !state.truck) bd.t = 'grass'; }

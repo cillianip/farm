@@ -329,6 +329,19 @@ export function plinkoSprite(lit = 0, hue = 0) {
     P.rect(7, 34, 6, 2, tone[0]); P.rect(1, 37, 18, 3, '#2a2e33');   // the drop button
   });
 }
+// Build 224: Crash's stand (64×30, where the Auction's lot table was): a low stage with a brass rail, and on it a model
+// hot-air balloon on its tether, rising as the round climbs (lift 0–1) and bobbing
+export function balloonStandSprite(lift = 0, bob = 0) {
+  const L = Math.round(lift * 8);
+  return sprite(`vBal${L}${bob % 2}`, 64, 34, P => {
+    P.rect(0, 22, 64, 12, '#3a2416'); P.rect(0, 22, 64, 2, BRASS[0]); P.rect(0, 22, 64, 1, BRASS[1]); for (let i = 0; i < 4; i++) P.rect(4 + i * 15, 26, 11, 6, '#452b1a');   // the stage
+    const cx = 32, cy = 9 - L + (bob % 2);
+    P.rect(cx, cy + 9, 1, 22 - (cy + 9), '#8a7a5a');   // the tether
+    for (let y = -7; y <= 7; y++) { const w = Math.round(Math.sqrt(49 - y * y)); P.rect(cx - w, cy + y, w * 2, 1, '#c8402a'); }
+    for (const dx of [-4, 0, 4]) P.rect(cx + dx - 1, cy - 6, 2, 13, '#f6c453'); P.rect(cx - 4, cy - 4, 2, 2, '#ffb0a0');
+    P.rect(cx - 2, cy + 7, 1, 3, '#6b4a2a'); P.rect(cx + 2, cy + 7, 1, 3, '#6b4a2a'); P.rect(cx - 2, cy + 10, 5, 3, '#8c5a2b');   // its basket
+  });
+}
 // The ball counter (48×28): a glass case of prizes on a dark wood counter, a brass bell
 export function ballCounterSprite() {
   return sprite('vCounter', 48, 28, P => {
