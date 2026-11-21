@@ -20,7 +20,10 @@ export const COMPANIES = [
 ];
 export const company = id => COMPANIES.find(c => c.id === id);
 // where news comes from, and how often it turns out true (the standing of the source is all you're told)
-export const SOURCES = [{ name: 'The Valley Gazette', p: 0.75 }, { name: 'talk on the market floor', p: 0.5 }, { name: 'a man in the tavern', p: 0.25 }];
+export const SOURCES = [{ name: 'The Valley Gazette', p: 0.75, word: 'usually right' }, { name: 'talk on the market floor', p: 0.5, word: 'right about half the time' }, { name: 'a man in the tavern', p: 0.25, word: 'seldom right' }];
+export const sourceWord = name => SOURCES.find(q => q.name === name)?.word || '';
+// Build 221: what a rumour says, in words
+export const rumourClaim = q => { const c = company(q.id); return c ? NEWS[q.kind].say(c).replace(/^Gold! /, '') : ''; };
 const NEWS = {   // log-return effects: [mean, spread]
   contractWon: { e: [0.06, 0.03], say: c => `${c.name} wins a big order` },
   contractLost: { e: [-0.06, 0.03], say: c => `${c.name} loses a big order` },
@@ -55,6 +58,7 @@ export function exSell(state, id, part = 1) {
   const X = ensureEx(state), h = X.holdings[id], p = X.prices[id]; if (!h?.shares) return { ok: false, msg: 'You hold none' };
   const shares = part >= 1 ? h.shares : Math.max(1, Math.floor(h.shares * part)), got = r2(shares * p * (1 - CONFIG.exchange.fee));
   const costPart = r2(h.cost * shares / h.shares); h.cost = r2(h.cost - costPart); h.shares -= shares; if (!h.shares) delete X.holdings[id];
+  X.realized = r2((X.realized || 0) + got - costPart);   // Build 221: the gain or loss on what you have sold, all told
   state.money = r2(state.money + got);
   return { ok: true, msg: `Sold ${shares.toLocaleString('en-US')} ${id} for $${got.toLocaleString('en-US')}`, shares, got, gain: r2(got - costPart) };
 }
@@ -95,7 +99,7 @@ export function exNight(state, ctx) {
     (X.hist[c.id] = X.hist[c.id] || []).push(X.prices[c.id]); if (X.hist[c.id].length > 28) X.hist[c.id].shift();
   }
   // dividends at the end of a season, paid on the shares you hold
-  if (ctx.seasonEnd) { let paid = 0; for (const [id, h] of Object.entries(X.holdings)) paid += h.shares * X.prices[id] * (X.divs[id] || 0); paid = r2(paid); if (paid > 0) { state.money = r2(state.money + paid); lines.push(`Dividends from your shares: +$${paid.toLocaleString('en-US')}.`); X.lastDivs = paid; } }
+  if (ctx.seasonEnd) { let paid = 0; for (const [id, h] of Object.entries(X.holdings)) { const d = r2(h.shares * X.prices[id] * (X.divs[id] || 0)); h.divs = r2((h.divs || 0) + d); paid += d; } paid = r2(paid); X.divsTotal = r2((X.divsTotal || 0) + paid); if (paid > 0) { state.money = r2(state.money + paid); lines.push(`Dividends from your shares: +$${paid.toLocaleString('en-US')}.`); X.lastDivs = paid; } }
   X.news = news; X.day = ctx.day; X.log = [...news.map(n => ({ ...n, day: ctx.day })), ...X.log].slice(0, 40);
   const mine = Object.keys(X.holdings), big = news.filter(n => n.kind !== 'weather' && n.kind !== 'results' || mine.includes(n.id)).slice(0, 4);
   for (const n of big) lines.push(`The Exchange: ${n.text}.`);

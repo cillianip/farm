@@ -336,14 +336,14 @@ const SUIT_PIX = {
   corn: { c: ['#e6c23a', '#4a7f33'], rows: ['..ooo..', '.ooooo.', '.ooooo.', '.ooooo.', 'gooooog', '.g.o.g.'] },
 };
 export function bjCardSprite(card, back = false) {
-  return sprite(back ? 'bjBack' : `bj2${card.r}${card.s}`, 22, 30, (P, ctx) => {
+  return sprite(back ? 'bjBack' : `bj3${card.r}${card.s}`, 22, 30, (P, ctx) => {
     P.rect(1, 0, 20, 30, back ? '#1f3329' : '#fbf3df'); P.rect(0, 1, 22, 28, back ? '#1f3329' : '#fbf3df');
     P.rect(1, 0, 20, 1, '#3b2314'); P.rect(1, 29, 20, 1, '#3b2314'); P.rect(0, 1, 1, 28, '#3b2314'); P.rect(21, 1, 1, 28, '#3b2314');
     if (back) { P.rect(3, 3, 16, 24, '#264030'); for (let i = 0; i < 6; i++) { P.rect(11 - i, 9 + i, i * 2 + 1, 1, BRASS[0]); P.rect(11 - i, 21 - i, i * 2 + 1, 1, BRASS[0]); } P.rect(5, 15, 13, 1, BRASS[0]); return; }
     const S = SUIT_PIX[card.s], ink = card.s === 'corn' || card.s === 'pumpkin' ? '#3b2314' : '#a0302a';
-    drawText(ctx, card.r, 2, 2, ink, 1, null);
-    S.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') P.rect(4 + x * 2, 11 + y * 2, 2, 2, ch === 'o' ? S.c[0] : S.c[1]); }));   // the pip, big in the middle
-    drawText(ctx, card.r, 19 - card.r.length * 4, 24, ink, 1, null);   // the rank again, bottom right
+    drawText(ctx, card.r, 3, 3, ink, 1, null);   // Build 221: a margin inside the border
+    S.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') P.rect(4 + x * 2, 10 + y * 2, 2, 2, ch === 'o' ? S.c[0] : S.c[1]); }));   // the pip, big in the middle
+    drawText(ctx, card.r, 19 - (card.r.length * 4 - 1), 22, ink, 1, null);   // the rank again, bottom right, inside the border
   });
 }
 

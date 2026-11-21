@@ -578,3 +578,17 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .ex-acts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 8px; } .ex-acts > span { width: 30px; }
 .ex-news { margin-top: 8px; } .ex-item { font-size: 8px; padding: 3px 0; border-bottom: 1px dotted #e0cda2; line-height: 1.6; } .ex-item b { color: #8a5a1a; margin-right: 4px; }
 .ex-item.rumour { color: #6a3a8a; } .ex-item.bust, .ex-item.scandal, .ex-item.denied { color: #a0462f; } .ex-item.strike, .ex-item.confirmed, .ex-item.takeover { color: #3f7a1f; }
+
+/* ---------- Build 221: the share tracker and dividends */
+.ex-div { color: #3f7a1f; }
+.ex-track { margin-top: 8px; }
+.ex-table { width: 100%; border-collapse: collapse; font-size: 8px; } .ex-table th { font-size: 6px; color: #8a6a44; text-align: right; padding: 3px 4px; border-bottom: 2px solid #c9a97a; font-weight: normal; letter-spacing: 1px; text-transform: uppercase; }
+.ex-table td { text-align: right; padding: 3px 4px; border-bottom: 1px dotted #e0cda2; } .ex-table th:first-child, .ex-table td:first-child { text-align: left; } .ex-table tr.tot td { border-top: 2px solid #c9a97a; font-weight: bold; }
+
+/* Build 221: the ball counter */
+#panel-box[data-key="pkc"] { width: 560px; }
+.pk-counter { display: flex; gap: 10px; align-items: stretch; margin-bottom: 8px; } .pk-counter .pk-balls { flex: 1; }
+.pk-tray { width: 240px; height: 60px; image-rendering: pixelated; border: 3px solid #c9a227; }
+.pkc-cols { display: flex; gap: 14px; } .pkc-col { flex: 1; display: flex; flex-direction: column; gap: 6px; } .cz-go.pkc-btn { font-size: 10px; padding: 10px; }
+
+.pkc-col .cz-go.pkc-btn { width: 100%; }

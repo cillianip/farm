@@ -1560,7 +1560,7 @@ await test('seed gate (Build 167, keep-only since 175): it finds the crate side;
   s.player.x = X + 2.5; s.player.y = y0 + 1.5; addItem(s.inventory, { kind: 'gate', qty: 1 }); const gi = s.inventory.slots.findIndex(i => i?.kind === 'gate');
   assert.ok(S.useItem(s, gi, X + 2, y0).ok); const g = tile(X + 2, y0).obj; assert.equal(g.kind, 'gate');
   const sides = S.gateSides(s, X + 2, y0, g); assert.ok(sides.auto, 'it finds the crate side itself'); assert.equal(sides.A.dir, 1, 'east, toward the hopper by the crate');
-  assert.equal(S.gateKeepN(g), 8, 'a new gate keeps 1 in 8'); assert.equal(S.cycleGate(s, X + 2, y0).float, 'Keep 1 in 16'); S.cycleGate(s, X + 2, y0); assert.equal(S.gateKeepN(g), 4, 'round to 1 in 4');
+  assert.equal(S.gateKeepN(g), 8, 'a new gate keeps 1 in 8'); assert.equal(S.cycleGate(s, X + 2, y0).float, 'Keep 1 in 16'); S.cycleGate(s, X + 2, y0); assert.equal(S.gateKeepN(g), 2, 'then 1 in 2 (Build 221)'); S.cycleGate(s, X + 2, y0); assert.equal(S.gateKeepN(g), 4, 'round to 1 in 4');
   assert.ok(/Keeps 1 in 4 of each crop/.test(S.describeSplit(s, X + 2, y0).sub));
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: Q + 4 }, { species: potato.id, q: 0, qty: 3 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
   for (let i = 0; i < B.stepMinutes * 40; i++) tickMinutes(s, 1);
@@ -2145,7 +2145,7 @@ await test('Build 173: a keeping gate sends the first of each fresh crop, then e
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 4 }]; for (let i = 0; i < B.stepMinutes * 30; i++) { tickMinutes(s, 1); if (i % 30 === 0 && tile(X + 1, y0).load.length < 1) tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 4 }]; }
   const after = S.dcrateCount(tile(X + 5, y0 + 1).obj) + S.heldCount(tile(X + 5, y0).obj.held);
   assert.ok(S.heldCount(tile(X + 2, y0 - 1).load) + S.heldCount(tile(X + 2, y0 - 2).load) > 0 && after - before > 8, 'the keep side backed up, and still everything else got through: ' + (after - before));
-  for (let i = 0; i < 3; i++) S.cycleGate(s, X + 2, y0); assert.equal(S.gateKeepN(g), 8, 'three settings round');
+  for (let i = 0; i < 4; i++) S.cycleGate(s, X + 2, y0); assert.equal(S.gateKeepN(g), 8, 'four settings round (Build 221 added 1 in 2)');
   assert.ok(/Keeps 1 in 8 of each crop/.test(S.describeSplit(s, X + 2, y0).sub));
   // the filter: by regrowing
   const f = { kind: 'filter' }; tile(X + 3, y0).obj = f; const tomato = byName(s, 'Tomato');

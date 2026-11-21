@@ -1553,7 +1553,7 @@ export const demandKey = it => it.product ? `${it.species}:${it.product}` : it.s
 // The seed gate (Build 173; Build 175 dropped the sell-the-first-N settings): one in every GATE_KEEP of each fresh crop
 // goes the other way, to a chest for seed, the rest on to sell. A side that is jammed full sends to the other one: the
 // belt only stops when both are.
-export const GATE_KEEP = [4, 8, 16];
+export const GATE_KEEP = [4, 8, 16, 2];   // Build 221: 2 (half and half, a plain split by crop) added at the end so older gates keep theirs
 export const gateKeepIdx = o => o?.keep ?? ((o?.tier || 0) >= 3 ? Math.min(2, o.tier - 3) : 1);   // a gate from builds 167–174 keeps its tier's ratio, or 1 in 8
 export const gateKeepN = o => GATE_KEEP[gateKeepIdx(o)];
 export const gateMaxQ = o => o?.maxQ ?? 1;   // Build 179: the most stars a kept crop may have (seeds are the same from any; stars sell)
@@ -1715,7 +1715,7 @@ export function describeSplit(state, x, y) {
     if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
     const { A, B, auto } = gateSides(state, x, y, o, outs), N = gateKeepN(o);
     return { title, sub: `Keeps 1 in ${N} of each crop${gateMaxQ(o) < 3 ? ` with ${gateMaxQ(o) ? 'up to ' + gateMaxQ(o) + (gateMaxQ(o) === 1 ? ' star' : ' stars') : 'no stars'}` : ''} for seed, ${word(B)}; the rest, and all dried goods, go ${word(A)} to sell. A way that is full sends to the other.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: click it to choose.'}`,
-      help: `For seeds: the first of each crop, then every ${N === 4 ? '4th' : N + 'th'}, goes ${word(B)}, to a chest for the seed rack. If that way is jammed full they go to sell instead, and if the selling way is full they go ${word(B)}: the belt only stops when both are. To keep only crops that don't regrow, put a filter set to regrowing crops before it. Click it to set the ratio (1 in ${GATE_KEEP.join(', ')}) and which way the kept ones go.` };
+      help: `For seeds: the first of each crop, then every ${N === 2 ? 'other one' : N === 4 ? '4th' : N + 'th'}, goes ${word(B)}, to a chest for the seed rack. If that way is jammed full they go to sell instead, and if the selling way is full they go ${word(B)}: the belt only stops when both are. To keep only crops that don't regrow, put a filter set to regrowing crops before it. Click it to set the ratio (1 in ${GATE_KEEP.join(', ')}) and which way the kept ones go.` };
   }
   if (o.kind === 'splitter') return { title: 'Splitter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `Sends each crop in turn: ${outs.map(word).join(', ')}.` };
   if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };

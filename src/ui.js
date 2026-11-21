@@ -473,7 +473,7 @@ export class UI {
     const s = this.state;
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : item.id === 'truck' || item.id === 'truck1' || item.id === 'truck2' ? stationIcon(item.id) : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck2?\d?$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };
@@ -546,7 +546,7 @@ export class UI {
       const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
       body.appendChild(el('div', 'muted', 'Keeps some of every crop back for seed: the first of each, then every Nth, goes the kept way; the rest, and all dried goods, go the other way to sell. If one way is jammed full they go the other way.'));
       body.appendChild(el('div', 'pc-sec', 'Keep'));
-      const ks = el('div', 'flt-chips'); S.GATE_KEEP.forEach((n, k) => { const b = el('button', S.gateKeepIdx(o) === k ? 'primary small' : 'small', `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); }); body.appendChild(ks);
+      const ks = el('div', 'flt-chips'); S.GATE_KEEP.map((n, k) => [n, k]).sort((a, b) => a[0] - b[0]).forEach(([n, k]) => { const b = el('button', S.gateKeepIdx(o) === k ? 'primary small' : 'small', n === 2 ? '1 in 2 (half)' : `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); }); body.appendChild(ks);
       body.appendChild(el('div', 'pc-sec', 'Only keep crops with'));
       { const qs = el('div', 'flt-chips'); ['No stars', 'Up to ★', 'Up to ★★', 'Any stars'].forEach((w, q) => { const b = el('button', S.gateMaxQ(o) === q ? 'primary small' : 'small', w); b.onclick = () => done(S.setGateMaxQ(s, x, y, q)); qs.appendChild(b); }); body.appendChild(qs);
         body.appendChild(el('div', 'muted', 'Seeds come out the same from any crop, and stars sell: crops with more stars always go to sell and don\'t count toward the 1 in N.')); }
@@ -1476,7 +1476,9 @@ export class UI {
       // the dealer
       const dRow = el('div', 'bj-row'), shownN = playing ? 1 : over && this.bjBusy ? this.bjShown : live ? live.dealer.length : 0;
       dRow.appendChild(el('div', 'bj-lab', `Dealer${live && !playing && !(this.bjBusy && shownN < 2) ? ` · ${CZ.bjValue(live.dealer.slice(0, shownN)).total}` : live ? ` · ${CZ.bjValue([live.dealer[0]]).total} showing` : ''}`));
-      const dCards = el('div', 'bj-cards'); if (live) live.dealer.forEach((c, i) => dCards.appendChild(card(c, i >= shownN))); else dCards.appendChild(el('div', 'bj-empty', 'the dealer waits'));
+      // Build 221: only the cards dealt so far: the hole card face down while you play, then the dealer's draws come out one at a time
+      const dCards = el('div', 'bj-cards'), dealt = !live ? 0 : playing ? 2 : this.bjBusy ? Math.max(2, shownN) : live.dealer.length;
+      if (live) live.dealer.slice(0, dealt).forEach((c, i) => dCards.appendChild(card(c, i >= shownN, this.bjBusy && i >= 2 && i === shownN - 1 ? 1 : 0))); else dCards.appendChild(el('div', 'bj-empty', 'the dealer waits'));
       dRow.appendChild(dCards); felt.appendChild(dRow);
       // the result, or a line for what to do
       const settled = over && !this.bjBusy;
@@ -1558,7 +1560,7 @@ export class UI {
       const aim = el('div', 'pk-aim'); aim.appendChild(el('span', '', 'Aim')); const rg = el('input'); rg.type = 'range'; rg.min = 0; rg.max = 100; rg.value = Math.round(this.pkAim * 100); rg.oninput = () => { this.pkAim = rg.value / 100; }; aim.appendChild(rg); aim.appendChild(el('span', 'muted', 'left · middle · right')); side.appendChild(aim);
       const hold = el('button', 'cz-go pk-hold', 'HOLD TO SHOOT'); hold.onmousedown = e => { e.preventDefault(); startShoot(); }; hold.onmouseup = hold.onmouseleave = stopShoot; side.appendChild(hold);
       side.appendChild(el('div', 'muted', 'or hold Space'));
-      const feed = el('div', 'pk-feed'); feed.appendChild(el('span', '', 'Feed it:')); for (const a of PK.feeds) { const b = el('button', 'small', `${formatMoney(a)} · ${a / PK.ballValue} balls`); b.onclick = () => { const r = CZ.pkFeed(s, a); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.updateHud(); this.refresh(); }; feed.appendChild(b); } side.appendChild(feed);
+      const feed = el('div', 'pk-feed'); feed.appendChild(el('span', '', 'Feed it:')); for (const a of PK.feeds) { const b = el('button', 'small', `${formatMoney(a)} · ${a / PK.ballValue} balls`); b.onclick = () => { const r = CZ.pkFeed(s, a); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`Paid ${formatMoney(a)}: +${a / PK.ballValue} balls in your tray.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; feed.appendChild(b); } side.appendChild(feed);
       wrap.appendChild(side); body.appendChild(wrap);
       const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.setTransform(SC, 0, 0, SC, 0, 0);
       cancelAnimationFrame(this.pkRaf);
@@ -1571,17 +1573,25 @@ export class UI {
     }, 'pk');
     this.openPanel.watch = () => { const P = CZ.pkState(s); return JSON.stringify([P.fever > 0, Math.floor(P.balls / 1000)]); };
   }
-  // Build 214: the ball counter: your balls back into money, and balls for money
+  // Build 214: the ball counter: your balls back into money, and balls for money. Build 221: plainer: what you hold (a tray
+  // you can see filling), what each button costs and gives, and a line for every sale or purchase
   openPkCounter() {
     const s = this.state, g = this.game, PK = CZ.PK;
+    const tray = n => { const c = document.createElement('canvas'); c.width = 240; c.height = 60; const x = c.getContext('2d'); x.fillStyle = '#2a2e33'; x.fillRect(0, 0, 240, 60); x.fillStyle = '#4a4f55'; x.fillRect(0, 0, 240, 3);
+      const shown = Math.min(n, 180); for (let i = 0; i < shown; i++) { const col = i % 30, row = Math.floor(i / 30), bx = 6 + col * 7.6 + (row % 2) * 3, by = 52 - row * 7; x.fillStyle = '#9aa1a8'; x.fillRect(bx, by, 6, 6); x.fillStyle = '#e8e8f0'; x.fillRect(bx, by, 5, 5); x.fillStyle = '#ffffff'; x.fillRect(bx + 1, by + 1, 1, 1); }
+      if (!n) { x.fillStyle = '#6b7178'; x.font = '10px monospace'; x.fillText('empty', 100, 34); } return c; };
     this.show('The ball counter', body => {
       const P = CZ.pkState(s);
-      body.appendChild(el('div', 'pk-counter', `<div class="pk-balls"><small>YOUR BALLS</small><b>${P.balls}</b><span>worth ${formatMoney(P.balls * PK.ballValue)} at $${PK.ballValue} a ball</span></div>`));
-      const cash = el('button', 'cz-go gold', `CASH OUT ${formatMoney(P.balls * PK.ballValue)}`); cash.disabled = !P.balls;
-      cash.onclick = () => { const r = CZ.pkCash(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('coin'); g.addFloat(`+${formatMoney(r.got)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
-      body.appendChild(cash);
-      const feed = el('div', 'pk-feed'); feed.appendChild(el('span', '', 'Buy balls:')); for (const a of PK.feeds) { const b = el('button', 'small', `${formatMoney(a)} · ${a / PK.ballValue}`); b.onclick = () => { const r = CZ.pkFeed(s, a); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.updateHud(); this.refresh(); }; feed.appendChild(b); } body.appendChild(feed);
-      body.appendChild(el('div', 'pc-note', 'Balls keep between visits. Any machine plays from the same tray.'));
+      const top = el('div', 'pk-counter'); top.appendChild(el('div', 'pk-balls', `<small>BALLS IN YOUR TRAY</small><b>${P.balls.toLocaleString('en-US')}</b><span>worth ${formatMoney(P.balls * PK.ballValue)} back, at $${PK.ballValue} a ball</span>`)); const tv = tray(P.balls); tv.className = 'pk-tray'; top.appendChild(tv); body.appendChild(top);
+      const cols = el('div', 'pkc-cols');
+      const buy = el('div', 'pkc-col'); buy.appendChild(el('div', 'pc-sec', `Buy balls · $${PK.ballValue} each`));
+      for (const a of PK.feeds) { const b = el('button', 'cz-go small-go pkc-btn', `PAY ${formatMoney(a)} → ${a / PK.ballValue} BALLS`); b.disabled = s.money < a;
+        b.onclick = () => { const r = CZ.pkFeed(s, a); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`Paid ${formatMoney(a)}: +${a / PK.ballValue} balls. You hold ${r.balls}.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; buy.appendChild(b); }
+      const cash = el('div', 'pkc-col'); cash.appendChild(el('div', 'pc-sec', 'Cash out'));
+      const cb = el('button', 'cz-go gold pkc-btn', P.balls ? `CASH ${P.balls.toLocaleString('en-US')} BALLS → ${formatMoney(P.balls * PK.ballValue)}` : 'NO BALLS TO CASH'); cb.disabled = !P.balls;
+      cb.onclick = () => { const n = P.balls, r = CZ.pkCash(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('coin'); this.toast(`Cashed ${n} balls: +${formatMoney(r.got)}.`); g.addFloat(`+${formatMoney(r.got)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
+      cash.appendChild(cb); cash.appendChild(el('div', 'pc-note', 'Balls keep in your tray between visits; every machine plays from it.'));
+      cols.appendChild(buy); cols.appendChild(cash); body.appendChild(cols);
     }, 'pkc');
   }
   // Build 216: the Exchange. The board (each company's price, tonight's move, the last few weeks, its dividend and what you
@@ -1600,7 +1610,7 @@ export class UI {
       board.appendChild(el('div', 'ex-row ex-hd', '<span>Company</span><span>Price</span><span>Tonight</span><span>Last 4 weeks</span><span>Dividend</span><span>You hold</span>'));
       for (const c of EX.COMPANIES) {
         const p = X.prices[c.id], ch = EX.change(s, c.id), h = X.holdings[c.id], off = X.delisted[c.id], row = el('div', `ex-row${this.exPick === c.id ? ' sel' : ''}${off ? ' off' : ''}`);
-        row.innerHTML = `<span><b>${c.id}</b> ${esc(c.name)}</span><span>${off ? '—' : money(p)}</span><span class="${ch >= 0 ? 'up' : 'down'}">${off ? 'bust' : `${ch >= 0 ? '▲' : '▼'} ${(Math.abs(ch) * 100).toFixed(1)}%`}</span><span class="sp"></span><span>${X.divs[c.id] ? (X.divs[c.id] * 100).toFixed(1) + '% a season' : '—'}</span><span>${h ? `${h.shares.toLocaleString('en-US')} · ${formatMoney(h.shares * p)}` : ''}</span>`;
+        row.innerHTML = `<span><b>${c.id}</b> ${esc(c.name)}</span><span>${off ? '—' : money(p)}</span><span class="${ch >= 0 ? 'up' : 'down'}">${off ? 'bust' : `${ch >= 0 ? '▲' : '▼'} ${(Math.abs(ch) * 100).toFixed(1)}%`}</span><span class="sp"></span><span class="${X.divs[c.id] ? 'ex-div' : 'muted'}">${X.divs[c.id] ? '● pays ' + (X.divs[c.id] * 100).toFixed(1) + '%' : 'no dividend'}</span><span>${h ? `${h.shares.toLocaleString('en-US')} · ${formatMoney(h.shares * p)}` : ''}</span>`;
         row.querySelector('.sp').appendChild(spark(X.hist[c.id]));
         row.onclick = () => { this.exPick = c.id; this.refresh(); }; board.appendChild(row);
       }
@@ -1608,6 +1618,7 @@ export class UI {
       const c = EX.company(this.exPick), p = X.prices[c.id], h = X.holdings[c.id], off = X.delisted[c.id], det = el('div', 'ex-det');
       det.appendChild(el('div', 'ex-name', `<b>${esc(c.name)}</b> <span>${c.id} · ${off ? `not trading until day ${off}` : money(p) + ' a share'}</span>`));
       det.appendChild(el('div', 'pc-note', esc(c.about)));
+      { const days = CONFIG.seasons.length - ((S.dayOf(s) - 1) % CONFIG.seasons.length); det.appendChild(el('div', `pc-note ${X.divs[c.id] ? 'ex-div' : ''}`, X.divs[c.id] ? `Pays a dividend: ${(X.divs[c.id] * 100).toFixed(1)}% of its price at the end of each season, next in ${days} ${days === 1 ? 'day' : 'days'}${h ? ` (about ${formatMoney(h.shares * p * X.divs[c.id])} on your shares)` : ''}.` : 'Pays no dividend: you make money only if the price goes up.')); }   // Build 221
       const big = spark(X.hist[c.id], 300, 70, true); big.className = 'ex-chart'; det.appendChild(big);
       if (h) det.appendChild(el('div', 'pc-row', `<span>You hold ${h.shares.toLocaleString('en-US')} shares, paid ${formatMoney(h.cost)}</span><span class="${h.shares * p >= h.cost ? 'up' : 'down'}">now ${formatMoney(h.shares * p)}</span>`));
       const act = (label, fn, cls = 'small') => { const b = el('button', cls, label); b.disabled = !!off; b.onclick = () => { const r = fn(); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play(r.got ? 'coin' : 'chip'); this.toast(r.msg); this.updateHud(); this.refresh(); }; return b; };
@@ -1616,11 +1627,21 @@ export class UI {
       det.appendChild(buys); det.appendChild(sells);
       det.appendChild(el('div', 'pc-note', `Each trade costs ${(CONFIG.exchange.fee * 100).toFixed(1)}%. Prices move overnight; dividends are paid at the end of each season on what you hold.`));
       wrap.appendChild(board); wrap.appendChild(det); body.appendChild(wrap);
+      { const hs = Object.entries(X.holdings), tr = el('div', 'ex-track');   // Build 221: your shares, win and loss
+        tr.appendChild(el('div', 'pc-sec', 'Your shares'));
+        if (!hs.length) tr.appendChild(el('div', 'muted', 'You hold no shares yet.'));
+        else { const tb = el('table', 'ex-table'); let tp = 0, tv = 0;
+          tb.innerHTML = '<tr><th>Company</th><th>Shares</th><th>Paid</th><th>Worth now</th><th>Gain / loss</th><th>Dividends got</th></tr>' + hs.map(([id, hh]) => { const v = hh.shares * X.prices[id], gn = v - hh.cost; tp += hh.cost; tv += v;
+            return `<tr><td><b>${id}</b></td><td>${hh.shares.toLocaleString('en-US')}</td><td>${formatMoney(hh.cost)}</td><td>${formatMoney(v)}</td><td class="${gn >= 0 ? 'up' : 'down'}">${gn >= 0 ? '+' : '-'}${formatMoney(Math.abs(gn))} (${hh.cost ? (gn / hh.cost * 100).toFixed(1) : 0}%)</td><td>${hh.divs ? formatMoney(hh.divs) : '—'}</td></tr>`; }).join('')
+            + `<tr class="tot"><td>All</td><td></td><td>${formatMoney(tp)}</td><td>${formatMoney(tv)}</td><td class="${tv >= tp ? 'up' : 'down'}">${tv >= tp ? '+' : '-'}${formatMoney(Math.abs(tv - tp))} (${tp ? ((tv - tp) / tp * 100).toFixed(1) : 0}%)</td><td></td></tr>`;
+          tr.appendChild(tb); }
+        if (X.realized || X.divsTotal) tr.appendChild(el('div', 'pc-row', `<span>Made on shares you have sold: <b class="${(X.realized || 0) >= 0 ? 'up' : 'down'}">${(X.realized || 0) >= 0 ? '+' : '-'}${formatMoney(Math.abs(X.realized || 0))}</b></span><span>Dividends received: <b class="up">${formatMoney(X.divsTotal || 0)}</b></span>`));
+        body.appendChild(tr); }
       // the news
       const nw = el('div', 'ex-news'); nw.appendChild(el('div', 'pc-sec', `This morning · day ${X.day || S.dayOf(s)}`));
       if (!X.news.length) nw.appendChild(el('div', 'muted', 'Nothing much in the papers. Prices move overnight.'));
       for (const n of X.news) nw.appendChild(el('div', `ex-item ${n.kind}`, `<b>${n.id}</b> ${esc(n.text)}`));
-      if (X.rumours.length) { nw.appendChild(el('div', 'pc-sec', 'Rumours going round')); for (const q of X.rumours) nw.appendChild(el('div', 'ex-item rumour', `<b>${q.id}</b> from ${esc(q.source)}: true or not, it should be known in ${Math.max(1, q.due - S.dayOf(s))} ${q.due - S.dayOf(s) === 1 ? 'night' : 'nights'}`)); }
+      if (X.rumours.length) { nw.appendChild(el('div', 'pc-sec', 'Rumours going round')); for (const q of X.rumours) { const n = Math.max(1, q.due - S.dayOf(s)); nw.appendChild(el('div', 'ex-item rumour', `<b>${q.id}</b> "${esc(EX.rumourClaim(q))}" · said by ${esc(q.source)} (${EX.sourceWord(q.source)}) · whether it's true should be out in about ${n} ${n === 1 ? 'night' : 'nights'}. It is already half in the price.`)); } }   // Build 221: what it claims, and how far to trust it
       const how = document.createElement('details'); how.className = 'cz-how'; how.innerHTML = `<summary>How the Exchange works</summary><ul><li>Buy shares in any of six businesses; sell them back any time you are here. Prices move once a night.</li><li>What moves them: each company's own fortunes, the mood of the whole market (booms and slumps run for a while), the bank's rate (when it rises, prices dip, the borrowers' most), the seasons, the weather, and the news.</li><li>News is in the price by morning. Rumours come first, from sources that are right more or less often: the Gazette usually, market talk half the time, a man in the tavern seldom. A rumour is half believed at once; when the truth comes out the price follows it, or gives the rumour back.</li><li>Steady companies pay dividends at the end of each season. Golden Acre Mining pays none: it is a lottery ticket, and it can go bust.</li><li>Shares are slower and riskier than bonds, and steadier than the casino.</li></ul>`;
       nw.appendChild(how); body.appendChild(nw);
     }, 'ex');
