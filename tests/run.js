@@ -2716,6 +2716,19 @@ await test('Build 229: a filter set to "for a contract" stops sending once enoug
   assert.equal(S.palletTake(s, P.t.obj, [{ ...good, qty: 3 }]), 3, 'the pallet still takes the ones on their way'); assert.equal(C.enRoute.length, o.qty - 3, 'crossed off as they arrive'); assert.ok(!want({ ...good }));
   s.minutes += 200; assert.ok(want({ ...good }), 'ones that never arrive lapse, and the filter sends again');
 });
+await test('Build 230: a planter shown a bag tops up only with bags of that kind from the chests on its line; with none chosen it takes any', () => {
+  const s = S.makeModelFarm(), w = s.world, P = S.machineTiles(s, 'planter')[0], net = S.lineNet(s), c = net.comp.get(P.y * w.w + P.x);
+  const spot = [...net.comp.entries()].find(([k, cc]) => cc === c && !w.tiles[k].obj && !w.tiles[k].stack?.length && !w.tiles[k].tilled); assert.ok(spot, 'a free line tile');
+  const T = w.tiles[spot[0]]; T.obj = { kind: 'chest', size: 0, slots: Array(12).fill(null) }; s.lineRev = (s.lineRev || 0) + 1;
+  const A = { name: 'Quick compost', stats: { speed: 0.5 } }, B = { name: 'Rich compost', stats: { quality: 0.5 } };
+  T.obj.slots[0] = { kind: 'fert', fert: A, qty: 20 }; T.obj.slots[1] = { kind: 'fert', fert: B, qty: 20 };
+  const o = P.t.obj.kind === 'planter' ? P.t.obj : S.stackedOf(P.t, 'planter'); o.bags = [];
+  assert.deepEqual(S.planterFertKinds(s, P.x, P.y).map(k => k.key).sort(), ['Quick compost', 'Rich compost'], 'it sees both kinds in the chest');
+  assert.ok(S.setPlanterFert(s, P.x, P.y, 'Rich compost').ok); S.supplyPass(s);
+  assert.ok(o.bags.length && o.bags.every(b => S.fertKey(b.fert || b) === 'Rich compost'), 'only the kind it was shown: ' + JSON.stringify(o.bags.map(b => (b.fert || b).name)));
+  assert.equal(T.obj.slots.find(sl => sl?.fert === A)?.qty, 20, 'the other kind stays in the chest');
+  S.setPlanterFert(s, P.x, P.y, null); o.bags = []; T.obj.slots[1] = null; S.supplyPass(s); assert.ok(o.bags.length, 'any bag again');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

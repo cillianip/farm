@@ -1927,6 +1927,16 @@ function intoChests(state, x, y, item) {
   return left;
 }
 export const touchesChest = (state, x, y) => N4.some(([dx, dy]) => isChest(tileAt(state.world, x + dx, y + dy)));
+// Build 230: which fertiliser a planter tops up with from the chests on its line: any bag, or only bags like one you show it
+export const fertKey = f => f?.id || f?.name || '';
+export function planterFertKinds(state, x, y) {   // the kinds it can see: in its own box, the chests on its line, your pockets
+  const w = state.world, t = tileAt(w, x, y), o = stackedOf(t, 'planter'), seen = new Map(), add = f => { const k = fertKey(f); if (k && !seen.has(k)) seen.set(k, f); };
+  for (const b of o?.bags || []) add(b.fert || b); for (const sl of state.inventory.slots) if (sl?.kind === 'fert') add(sl.fert);
+  const net = lineNet(state), c = net.comp.get(y * w.w + x);
+  if (c != null) for (const { x: cx, y: cy, t: ct } of chestTiles(state)) if (ct.line && net.comp.get(cy * w.w + cx) === c) for (const sl of ct.obj.slots) if (sl?.kind === 'fert') add(sl.fert);
+  return [...seen.entries()].map(([key, fert]) => ({ key, fert }));
+}
+export function setPlanterFert(state, x, y, key) { const o = stackedOf(tileAt(state.world, x, y), 'planter'); if (!o) return fail(''); if (key) o.fertOnly = key; else delete o.fertOnly; return { ok: true, msg: '' }; }
 export function supplyPass(state) {
   const w = state.world;
   for (const R of allRacks(state)) if (touchesChest(state, R.x, R.y)) {   // Build 195: every rack and bin
@@ -1943,7 +1953,7 @@ export function supplyPass(state) {
     let room = C.seeds - o.seeds.reduce((a, p) => a + p.qty, 0);
     if (o.crop && room > 0) for (const ch of list) for (const sl of ch.slots) { if (room <= 0) break; if (sl?.kind !== 'seed' || sl.species !== o.crop) continue; const take = Math.min(room, sl.qty); sl.qty -= take; room -= take; const have = o.seeds.find(p => p.species === o.crop); if (have) have.qty += take; else o.seeds.push({ species: o.crop, qty: take }); }
     let broom = C.bags - o.bags.reduce((a, p) => a + p.qty, 0);
-    if (broom > 0) for (const ch of list) for (const sl of ch.slots) { if (broom <= 0) break; if (sl?.kind !== 'fert') continue; const take = Math.min(broom, sl.qty), key = sl.fert.id || sl.fert.name; sl.qty -= take; broom -= take; const have = o.bags.find(p => (p.fert.id || p.fert.name) === key); if (have) have.qty += take; else o.bags.push({ fert: sl.fert, qty: take }); }
+    if (broom > 0) for (const ch of list) for (const sl of ch.slots) { if (broom <= 0) break; if (sl?.kind !== 'fert') continue; if (o.fertOnly && fertKey(sl.fert) !== o.fertOnly) continue; const take = Math.min(broom, sl.qty), key = sl.fert.id || sl.fert.name; sl.qty -= take; broom -= take; const have = o.bags.find(p => (p.fert.id || p.fert.name) === key); if (have) have.qty += take; else o.bags.push({ fert: sl.fert, qty: take }); }   // Build 230: shown a bag, it takes only that kind
     for (const ch of list) ch.slots = ch.slots.map(sl => sl && sl.qty > 0 ? sl : null);
   }
 }

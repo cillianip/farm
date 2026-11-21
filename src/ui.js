@@ -639,6 +639,12 @@ export class UI {
       const ns = (o.seeds || []).reduce((a, p) => a + p.qty, 0), nb = (o.bags || []).reduce((a, p) => a + p.qty, 0);
       left.appendChild(el('div', 'pc-sec', `Seed box · ${ns} / ${C.seeds}`)); const sg = el('div', 'pslots'); if (!o.seeds?.length) sg.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else o.seeds.forEach((p, i) => { const sl = this.pslot({ kind: 'seed', species: p.species, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'seeds', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; sg.appendChild(sl); }); left.appendChild(sg);   // Build 186: click one to take it back
       left.appendChild(el('div', 'pc-sec', `Fertiliser · ${nb} / ${C.bags}`)); const bg = el('div', 'pslots'); if (!o.bags?.length) bg.appendChild(this.pslot(null, s.species, { hint: 'none' })); else o.bags.forEach((p, i) => { const sl = this.pslot({ kind: 'fert', fert: p.fert, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'bags', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; bg.appendChild(sl); }); left.appendChild(bg);
+      { const kinds = S.planterFertKinds(s, x, y), cur = o.fertOnly, fx = el('div', 'pl-fert');   // Build 230: which bags it takes from the chests on its line
+        fx.appendChild(el('div', 'muted', cur ? 'Tops up only with bags like this one:' : 'Tops up with any bag from the chests on its line. Show it a bag to take only that kind:'));
+        const ch = el('div', 'pl-fert-pick'); const any = el('button', cur ? 'small' : 'small primary', 'Any bag'); any.onclick = () => { S.setPlanterFert(s, x, y, null); this.refresh(); }; ch.appendChild(any);
+        if (cur && !kinds.some(k => k.key === cur)) ch.appendChild(el('span', 'pl-fert-gone', `${esc(cur)} (none about now)`));
+        for (const k of kinds) { const b = el('button', k.key === cur ? 'small primary' : 'small', esc(k.fert.name || k.key)); b.onclick = () => { S.setPlanterFert(s, x, y, k.key); g.sound.play('ui'); this.refresh(); }; ch.appendChild(b); }
+        fx.appendChild(ch); left.appendChild(fx); }
       const btns = el('div'); btns.style.marginTop = '6px';
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => { S.toggleMachine(s, x, y); g.sound.play('switch'); this.refresh(); }; btns.appendChild(sw);
       if (ns + nb) { const back = el('button', 'small', 'Take it all back'); back.style.marginLeft = '6px'; back.onclick = () => { const r = S.unloadPlanter(s, x, y); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; btns.appendChild(back); }
@@ -651,7 +657,7 @@ export class UI {
       if (!any) grid.appendChild(el('div', 'muted', 'No seeds or fertiliser in your pockets.'));
       body.appendChild(grid);
     }, 'planter');
-    this.openPanel.watch = () => JSON.stringify([o.seeds, o.bags, o.off]);   // Build 194: a running planter uses bags and seeds while you look, so the counts must follow
+    this.openPanel.watch = () => JSON.stringify([o.seeds, o.bags, o.off, o.fertOnly]);   // Build 194: a running planter uses bags and seeds while you look, so the counts must follow
   }
   openChest(chest = this.state.chest) {
     const s = this.state, invs = { pocket: s.inventory, chest }, field = chest !== s.chest, barrow = chest === s.barrow?.slots; this.chestOpen = chest;

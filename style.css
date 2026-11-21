@@ -649,3 +649,6 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .tr-gap-r { padding: 6px 8px 6px 0; } .tr-gap-r small { display: block; color: #3f6a4f; font-size: 7px; margin-top: 2px; }
 .tr-bars i.inv { background: linear-gradient(#e0705a, #8a2f2a); }
 .tr-sell { margin-top: 5px; width: 100%; background: #f6fbf2; border: 2px solid #2f6a4a; color: #1f4a33; font-size: 8px; padding: 4px; cursor: pointer; } .tr-sell:hover { background: #e4f2e6; } .tr-sell i { font-style: normal; }
+
+/* Build 230: the planter's fertiliser choice */
+.pl-fert { margin-top: 6px; font-size: 8px; } .pl-fert-pick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .pl-fert-gone { font-size: 7px; color: #a05030; align-self: center; }
