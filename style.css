@@ -652,3 +652,4 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 
 /* Build 230: the planter's fertiliser choice */
 .pl-fert { margin-top: 6px; font-size: 8px; } .pl-fert-pick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .pl-fert-gone { font-size: 7px; color: #a05030; align-self: center; }
+.pl-crop { font-size: 8px; margin: 5px 0 2px; padding: 4px 6px; background: #eef5ee; border: 2px solid #9cc4a8; color: #1f3a2a; } .pl-crop b { color: #2f6a4a; }
