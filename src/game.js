@@ -6,7 +6,8 @@ import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setA
 import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
-import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite } from './render/cellar.js';
+import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
+import * as EX from './stocks.js';
 import { pusherSprite, palletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
@@ -231,6 +232,7 @@ export class Game {
       for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
+      { const Ex = MARKET.exchange; near({ x: Ex.x, y: Ex.y + 0.8, w: Ex.w, h: 1.6 }, () => this.ui.openExchange()); }   // Build 216
       if (best) best.open(); return;
     }
     const t = this.eTarget(); if (t) t.open();
@@ -416,6 +418,7 @@ export class Game {
       case 'clock': { this.ui.openClock(); return true; }   // Build 203
       case 'bj': { this.ui.openBlackjack(o.table); return true; }   // Build 213
       case 'pk': { this.ui.openPachinko(o.m); return true; }   // Build 214
+      case 'exchange': { this.ui.openExchange(); return true; }   // Build 216
       case 'pkc': { this.ui.openPkCounter(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
@@ -1521,6 +1524,7 @@ export class Game {
     const St = MARKET.store; out.push({ kind: 'mstore', near: { x: St.x, y: St.y, w: 1, h: 1 }, rect: [St.x * 16 - 1, (St.y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : 'Tent chest') + '  (E: open)' });
     const F = MARKET.fountain; out.push({ kind: 'fountain', near: F, rect: [F.x * 16, F.y * 16 - 4, F.w * 16, F.h * 16 + 4], label: it ? 'The fountain' : 'Drink' });
     if (!s.player.sit) MARKET.seats.forEach((q, bi) => out.push({ kind: 'seat', bench: bi, near: { x: q.x, y: q.y, w: q.w, h: 1 }, rect: [q.x * 16, (q.y + 1) * 16 - 16, q.w * 16, 16], label: 'Sit down' }));   // Build 127
+    { const Ex = MARKET.exchange; out.push({ kind: 'exchange', near: { x: Ex.x, y: Ex.y + 0.8, w: Ex.w, h: 1.6 }, rect: [Ex.x * 16, (Ex.y + Ex.h) * 16 - 36, 32, 36], label: 'The Exchange  (E: trade shares)' }); }   // Build 216
     const H = MARKET.homeSign; out.push({ kind: 'homesign', near: { x: H.x, y: H.y, w: 1, h: 1 }, rect: [H.x * 16 - 10, (H.y + 1) * 16 - 22, 36, 12], label: "Walk home  (an hour)" });
     return out;
   }
@@ -1559,6 +1563,7 @@ export class Game {
     if (MARKET.seats.some(q => y === q.y && x >= q.x && x < q.x + (q.w || 1))) return { title: 'A bench', sub: 'A seat looking at the fountain.' };
     for (const d of M.stallsToday(s)) if (y >= d.y - 1 && y <= d.y + 1 && x >= d.x && x < d.x + 2) return { title: d.name, sub: d.sub };
     if (x === MARKET.homeSign.x && y === MARKET.homeSign.y) return { title: 'To the farm', sub: "An hour's walk back down the track." };
+    { const Ex = MARKET.exchange; if (x >= Math.floor(Ex.x) && x < Ex.x + Ex.w && y >= Ex.y - 1 && y <= Ex.y + Ex.h) return { title: 'The Exchange', sub: `Shares in six businesses of the valley. The market is ${EX.moodWord(s)}. Click to trade.` }; }
     if (x >= MARKET.gate.x && x < MARKET.gate.x + MARKET.gate.w && y >= MARKET.gate.y0) return { title: 'The gate', sub: 'Shoppers come and go this way.' };
     if (M.paved(x, y)) return { title: 'The square', sub: M.marketOpen(s) ? 'Shoppers walk the round between 8 and 6 and buy as they pass your counter.' : 'Quiet: the market is shut.' };
     return { title: '' };
@@ -1603,6 +1608,7 @@ export class Game {
       else drawables.push({ y: d.y + 1, draw: () => { if (!shut) ctx.drawImage(keeper, sx + 8 * u, sy + 4 * u, T, PLAYER_H * u); ctx.drawImage(stallSprite(d.variant), sx, sy, 32 * u, 28 * u); if (shut) this.tarp(ctx, sx, sy, u); else setOut(19); } });   // the keeper behind the counter, under the awning
     }
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
+    { const Ex = MARKET.exchange, ups = EX.COMPANIES.slice(0, 3).map(c => EX.change(s, c.id) >= 0 ? 1 : 0); drawables.push({ y: Ex.y + Ex.h, draw: () => ctx.drawImage(exchangeKioskSprite(Math.floor(now / 300), ups), Ex.x * T - cx - 2 * u, (Ex.y + Ex.h) * T - cy - 36 * u, 36 * u, 36 * u) }); }   // Build 216: the Exchange
     for (const n of m.npcs) {
       const sat = M.sitting(n), frame = n.phase === 'do' || n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;
       drawables.push({ y: n.y, draw: () => {

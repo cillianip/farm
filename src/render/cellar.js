@@ -346,3 +346,17 @@ export function bjCardSprite(card, back = false) {
     drawText(ctx, card.r, 19 - card.r.length * 4, 24, ink, 1, null);   // the rank again, bottom right
   });
 }
+
+// Build 216: the Exchange's kiosk in the market square (32×36): a green booth under a brass sign, the ticker board lit
+// green and red (the lights run along), the clerk's window and counter
+export function exchangeKioskSprite(frame = 0, ups = [1, 0, 1]) {
+  return sprite(`vEx2${frame % 4}${ups.join('')}`, 36, 36, (P, ctx) => { ctx.translate(2, 0);   // 36 wide: the sign overhangs the booth a little
+    P.rect(2, 30, 28, 6, '#6e6b63'); P.rect(2, 30, 28, 1, '#9a968c');   // its stone step
+    P.rect(3, 8, 26, 22, '#1f4a33'); P.rect(4, 9, 24, 20, '#2a5e42'); P.rect(3, 8, 1, 22, '#163a28'); P.rect(28, 8, 1, 22, '#163a28');
+    P.rect(-2, 0, 36, 8, '#3b2314'); P.rect(-1, 1, 34, 6, BRASS[0]); P.rect(-1, 1, 34, 1, BRASS[1]); drawText(ctx, 'EXCHANGE', 1, 2, '#2a1a10', 1, null);
+    P.rect(5, 10, 22, 9, '#15161a');   // the ticker board
+    for (let i = 0; i < 3; i++) { const up = ups[i], y = 11 + i * 3; for (let x = 0; x < 5; x++) P.rect(6 + ((x * 4 + frame) % 20), y, 2, 1, up ? '#5fd16a' : '#e0604a'); P.px(25, y, up ? '#5fd16a' : '#e0604a'); }
+    P.rect(8, 20, 16, 7, '#5a3a20'); P.rect(9, 21, 14, 5, '#cfe6ee'); P.rect(9, 21, 14, 1, '#e8f6fa');   // the window
+    P.rect(6, 27, 20, 2, '#8c5a2b'); P.rect(6, 27, 20, 1, '#b07a3e');   // its counter
+  });
+}

@@ -561,3 +561,20 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .cz-go.pk-hold { font-size: 14px; padding: 16px 10px; } .cz-go.pk-hold:active { background: #e07a5f; }
 .pk-feed { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 8px; }
 .pk-counter { margin-bottom: 10px; }
+
+/* ---------- Build 216: the Exchange */
+#panel-box[data-key="ex"] { width: 820px; max-height: 92vh; }
+.ex-top { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 8px; padding: 6px 8px; background: #efe0bb; border: 2px solid #c9a86c; margin-bottom: 8px; } .ex-top b { color: #3b2314; } .ex-top i { font-style: normal; }
+.up { color: #3f7a1f; } .down { color: #a0462f; }
+.ex-wrap { display: flex; gap: 10px; align-items: flex-start; }
+.ex-board { flex: 1.35; display: flex; flex-direction: column; gap: 2px; }
+.ex-row { display: grid; grid-template-columns: 2.2fr 0.9fr 0.9fr 1.1fr 1fr 1.4fr; gap: 6px; align-items: center; font-size: 7px; padding: 5px 6px; background: #f9efd6; border: 2px solid #e0cda2; cursor: pointer; }
+.ex-row b { font-size: 8px; } .ex-row:hover { border-color: #c9a86c; } .ex-row.sel { border-color: #c9a227; background: #fff4d6; box-shadow: 0 0 0 1px #c9a227; } .ex-row.off { opacity: 0.55; }
+.ex-row.ex-hd { background: none; border: none; cursor: default; color: #8a6a44; font-size: 6px; letter-spacing: 1px; text-transform: uppercase; padding-top: 0; padding-bottom: 0; }
+.ex-row canvas { display: block; }
+.ex-det { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #f9efd6; border: 2px solid #c9a86c; }
+.ex-name b { font-size: 10px; } .ex-name span { font-size: 7px; color: #8a6a44; }
+.ex-chart { width: 100%; height: 70px; border: 2px solid #3b2314; }
+.ex-acts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 8px; } .ex-acts > span { width: 30px; }
+.ex-news { margin-top: 8px; } .ex-item { font-size: 8px; padding: 3px 0; border-bottom: 1px dotted #e0cda2; line-height: 1.6; } .ex-item b { color: #8a5a1a; margin-right: 4px; }
+.ex-item.rumour { color: #6a3a8a; } .ex-item.bust, .ex-item.scandal, .ex-item.denied { color: #a0462f; } .ex-item.strike, .ex-item.confirmed, .ex-item.takeover { color: #3f7a1f; }

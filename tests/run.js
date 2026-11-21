@@ -2580,5 +2580,19 @@ await test('Build 215: the bank: its rate is set each season, loans cost a margi
   assert.ok(B.ensureBank(s).history.length >= 1, 'a new season set a new rate'); const r1 = B.bankRate(s); assert.ok(r1 >= CONFIG.bank.rate.min && r1 <= CONFIG.bank.rate.max);
   s.loan = { size: 1000, owed: 1000, day: S.dayOf(s) - 1 }; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rl = S.sleep(s); assert.ok(Math.abs(rl.loan.interest - Math.round(1000 * B.loanRate(s) * 100) / 100) < 0.02, 'interest at the bank\'s loan rate');
 });
+await test('Build 216: the Exchange: shares bought and sold with a small cut, prices move each night, rumours come true or are denied, dividends at the season\'s end, a bust wipes the shares', async () => {
+  const X = await import('../src/stocks.js'); const s = S.createState(66); s.money = 100000; const E = X.ensureEx(s);
+  assert.equal(E.hist.MILL.length, 28, 'four weeks on the board from the first day'); assert.equal(E.prices.MILL, X.company('MILL').start);
+  const b = X.exBuy(s, 'MILL', 10000); assert.ok(b.ok && b.shares > 0); assert.ok(s.money >= 90000 && s.money < 90000 + X.company('MILL').start * 1.01, 'whole shares: a little change back'); assert.ok(E.holdings.MILL.shares === b.shares);
+  const day = S.dayOf(s); X.exNight(s, { day: day + 1, season: 0, badWeather: false, rateMoved: 0, seasonEnd: false }); assert.notEqual(E.prices.MILL, X.company('MILL').start, 'it moved overnight'); assert.equal(E.hist.MILL.length, 28);
+  E.rumours = [{ id: 'TRUK', kind: 'contractWon', source: 'a man in the tavern', true: false, effect: 0.06, priced: 0.01, due: day + 2 }];
+  const t0 = E.prices.TRUK; X.exNight(s, { day: day + 2, season: 0, badWeather: false, rateMoved: 0, seasonEnd: false }); assert.equal(E.rumours.filter(q => q.id === 'TRUK' && q.due === day + 2).length, 0, 'the rumour came due'); assert.ok(E.news.some(n => n.id === 'TRUK' && n.kind === 'denied'), 'denied');
+  const m0 = s.money; X.exNight(s, { day: day + 3, season: 1, badWeather: false, rateMoved: 0, seasonEnd: true }); assert.ok(s.money > m0, 'dividends at the end of the season'); assert.ok(E.news.some(n => n.kind === 'results'));
+  const sl = X.exSell(s, 'MILL', 1); assert.ok(sl.ok && sl.got > 0); assert.ok(!E.holdings.MILL, 'all sold');
+  E.holdings.GOLD = { shares: 1000, cost: 3000 }; let busted = false; for (let d = day + 4; d < day + 2000 && !busted; d++) { X.exNight(s, { day: d, season: 0, badWeather: false, rateMoved: 0, seasonEnd: false }); if (E.news.some(n => n.kind === 'bust')) busted = true; else if (!E.holdings.GOLD) E.holdings.GOLD = { shares: 1000, cost: 3000 }; }
+  assert.ok(busted && !E.holdings.GOLD, 'a bust wipes the shares'); assert.ok(E.delisted.GOLD, 'and it stops trading for a while');
+  const a = S.createState(9), c = S.createState(9); for (const q of [a, c]) X.exNight(q, { day: 5, season: 0, badWeather: true, rateMoved: 0.0003, seasonEnd: false }); assert.deepEqual(a.ex.prices, c.ex.prices, 'from the seed and the day');
+  const m1 = S.createState(10); m1.minutes = (S.dayOf(m1) - 1) * 1440 + 20 * 60; S.sleep(m1); assert.ok(m1.ex && m1.ex.day >= 2, 'the night runs the Exchange');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

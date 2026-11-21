@@ -9,6 +9,7 @@ import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
 import { loanRate, bankNight } from './bank.js';
+import { exNight } from './stocks.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants } from './contracts.js';
 export * from './contracts.js';   // Build 199
@@ -2080,7 +2081,9 @@ export function sleep(state, opts = {}) {
       if (Lo.owed <= 0) { state.loan = null; report.loan.paid = true; }
     }
   }
-  { const bk = bankNight(state); if (bk.lines.length) { report.lines.push(...bk.lines); report.bank = bk; } }   // Build 215: the bank's rate each season, bonds that come due
+  { const bk = bankNight(state); if (bk.lines.length) { report.lines.push(...bk.lines); report.bank = bk; }   // Build 215: the bank's rate each season, bonds that come due
+    const wx = report.weather || {}, ex = exNight(state, { day: dayOf(state), season: seasonIndex(state), badWeather: !!(wx.frost || wx.hail || wx.storm), rateMoved: bk.moved || 0, seasonEnd: seasonDay(state) === 1 && dayOf(state) > 1 });   // Build 216: the Exchange
+    if (ex.lines.length) { report.lines.push(...ex.lines); report.exchange = ex; } }
   report.yesterday = D; report.dayBefore = L.yesterday; report.picked = D.picked || 0;
   L.history.push(D); if (L.history.length > 7) L.history.shift();
   L.yesterday = D; L.today = freshDay();

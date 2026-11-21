@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 215,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 216,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -111,7 +111,10 @@ export const CONFIG = {
   loan: { sizes: [250, 600, 1500, 5000, 15000, 50000, 150000, 400000], gates: [0, 500, 2000, 10000, 40000, 100000, 250000, 600000], nightly: 0.02, payments: [25, 100, 1000, 10000, 100000], graceDays: 14, share: 0.25 },   // Build 215: sizes to $400K by lifetime sales; the nightly rate is now the bank's (see bank)
   // Build 215: the bank's rate (a nightly rate, set each season: drifting back toward `start` by `revert`, nudged by `vol`),
   // a loan's cost over it, and treasury bonds: sizes, terms in nights, a long bond paying `longBonus` × the rate
-  bank: { rate: { start: 0.0015, min: 0.0005, max: 0.0035, vol: 0.25, revert: 0.3 }, loanBase: 0.006, loanSpread: 4, bonds: { sizes: [1000, 10000, 50000, 250000], terms: [7, 28], longBonus: 1.25 } },
+  // Build 216: the Exchange: commission each way; the market's mood (kept, nudged); a night's chance of news / a rumour for each company;
+  // how much of a rumour's effect is priced in at once; a gold strike / a bust; the seed company on bad / fair weather; season results' spread
+  exchange: { fee: 0.005, moodKeep: 0.85, moodVol: 0.004, news: 0.05, rumour: 0.04, priced: 0.5, strike: 0.006, bust: 0.005, weatherUp: 0.03, weatherDrag: 0.0075, earnings: 0.04 },
+  bank: { rate: { start: 0.001, min: 0.0005, max: 0.0035, vol: 0.25, revert: 0.3 }, loanBase: 0.006, loanSpread: 4, bonds: { sizes: [1000, 10000, 50000, 250000], terms: [7, 28], longBonus: 1.25 } },
   // Build 111: a loan left unpaid past graceDays stops growing: from then the bank takes `share` of each night's sales
   // until it is paid, and adds no more interest. It never takes more than that share, and never your things.
   // Seasons (Build 111): four of `length` days, spring first. Mild on purpose: winter slows crops, it never stops a farm.
