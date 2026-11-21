@@ -125,15 +125,20 @@ export const palletTiles = state => objTiles(state, 'pallet');
 export const palletCount = o => (o?.items || []).reduce((n, it) => n + it.qty, 0);
 const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product : ''}`;
 // what each active contract still needs once the pallets' loads are counted against them, oldest first
-function stillNeeds(state) {
+// Build 229: crops a filter has sent off toward the pallets and not yet arrived, so the filter stops once enough are on their way
+// (not when the contract is paid). An entry that never arrives (the belt was changed) lapses after EN_ROUTE_MINS.
+const EN_ROUTE_MINS = 180;
+export function noteEnRoute(state, it) { const C = state.contracts; if (!C) return; C.enRoute = (C.enRoute || []).filter(e => state.minutes - e.t < EN_ROUTE_MINS); C.enRoute.push({ species: it.species, q: it.q || 0, ...(it.product ? { product: it.product } : {}), qty: 1, t: state.minutes }); }
+function stillNeeds(state, onTheWay = false) {
   const C = contractsOf(state), need = new Map(C.active.map(c => [c.id, c.qty - c.delivered]));
-  for (const { t } of palletTiles(state)) for (const it of t.obj.items || []) { let left = it.qty; for (const c of C.active) { if (!left) break; if (!fits(state, c, it)) continue; const k = Math.min(need.get(c.id), left); need.set(c.id, need.get(c.id) - k); left -= k; } }
+  const coming = onTheWay ? (C.enRoute || []).filter(e => state.minutes - e.t < EN_ROUTE_MINS) : [];
+  for (const it of [...palletTiles(state).flatMap(({ t }) => t.obj.items || []), ...coming]) { let left = it.qty; for (const c of C.active) { if (!left) break; if (!fits(state, c, it)) continue; const k = Math.min(need.get(c.id), left); need.set(c.id, need.get(c.id) - k); left -= k; } }
   return need;
 }
 // how many of each contract's crops sit on the pallets now, not yet taken
 export const onPallets = state => { const need = stillNeeds(state); return new Map((state.contracts?.active || []).map(c => [c.id, c.qty - c.delivered - need.get(c.id)])); };
-export function palletRoomFor(state, it) { const C = state.contracts; if (!C?.active.length) return 0; const need = stillNeeds(state); return C.active.reduce((n, c) => n + (fits(state, c, it) ? need.get(c.id) : 0), 0); }
-export const contractWants = (state, it) => palletRoomFor(state, it) > 0;
+export function palletRoomFor(state, it, onTheWay = false) { const C = state.contracts; if (!C?.active.length) return 0; const need = stillNeeds(state, onTheWay); return C.active.reduce((n, c) => n + (fits(state, c, it) ? need.get(c.id) : 0), 0); }
+export const contractWants = (state, it) => palletRoomFor(state, it, true) > 0;   // Build 229: counting what's already on its way
 // as much of each pile as the contracts still want goes onto the pallet; the rest stays where it was
 export function palletTake(state, pallet, load) {
   let moved = 0; pallet.items = pallet.items || [];
@@ -141,6 +146,7 @@ export function palletTake(state, pallet, load) {
     const it = load[i], take = Math.min(it.qty, palletRoomFor(state, it)); if (take <= 0) continue;
     const key = pileKey(it), have = pallet.items.find(p => pileKey(p) === key);
     if (have) have.qty += take; else pallet.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) });
+    { const C = state.contracts; if (C?.enRoute?.length) { let n = take; C.enRoute = C.enRoute.filter(e => !(n > 0 && pileKey(e) === key && n-- > 0)); } }   // Build 229: arrived: off the list
     it.qty -= take; moved += take; if (!it.qty) { load.splice(i, 1); i--; }
   }
   return moved;

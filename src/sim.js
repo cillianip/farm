@@ -12,7 +12,7 @@ import { loanRate, bankNight } from './bank.js';
 import { exNight } from './stocks.js';
 import * as HL from './hall.js';
 import * as CZ from './casino.js';
-import { palletTake, contractNight, contractWants } from './contracts.js';
+import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
 export { collectParcels };
@@ -1636,7 +1636,8 @@ function splitStep(state, t, x, y) {
   } else {   // Build 176: each way names what it takes; what neither names goes the 'everything else' way
     if (outs.length < 2) { for (let guard = 0; guard < 64 && t.load.length; guard++) if (!sendOne(state, t.load, 0, outs[0])) break; return; }
     const F = filterSetup(state, o, outs);
-    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]); for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) if (!sendOne(state, t.load, i, to)) break; }   // a crop only ever goes its own way: a full way waits (Build 187: the Build 185 spill undone, it mixed things)
+    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]), forC = F.ways[to.dir]?.types.includes('contract') && !F.ways[to.dir].crops.includes(t.load[i].species);
+      for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) { const it0 = { ...t.load[i] }, wantC = forC && contractWants(state, it0); if (!sendOne(state, t.load, i, to)) break; if (wantC) noteEnRoute(state, it0); } }   // Build 229: one sent for a contract is on its way: counted, so no more go than it needs   // a crop only ever goes its own way: a full way waits (Build 187: the Build 185 spill undone, it mixed things)
   }
 }
 // The filter (Build 176): each of its two ways out names what it takes, by type (words: regrows, dried, golden, a family…)

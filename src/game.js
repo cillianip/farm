@@ -11,7 +11,7 @@ import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite } from './render/hall.js';
-import { pusherSprite, palletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -946,7 +946,7 @@ export class Game {
       if (t.obj?.kind === 'planter') { const on = S.machinePowered(s, x, y) && S.planterCount(t.obj) > 0, full = !!t.obj.seeds?.length; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(planterSprite(on ? Math.floor(now / 900) % 2 : 0, full, t.obj.level || 0), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale); if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }
       if (t.obj?.kind === 'dcrate') { const u = CONFIG.scale, n = S.dcrateCount(t.obj), lv = n >= CONFIG.truck.crateHolds ? 2 : n > 0 ? 1 : 0; drawables.push({ y: y + 1, draw: () => ctx.drawImage(crateSprite(lv, true), sx + u, sy + T - 12 * u, 14 * u, 13 * u) }); }   // a crate: smaller than the porch crate, a box you can lift
       if (t.obj?.kind === 'chest') { const u = CONFIG.scale, open = !!this.ui.openPanel && this.ui.chestOpen === t.obj; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(chestSprite(open, true, t.obj.level || 0), sx - u, sy + T - 15 * u, 18 * u, 16 * u); if (!open) this.drawSign(t.obj, sx, sy + T - 15 * u); lamp(sx, sy, S.machineStatus(s, x, y), 16); } }); }
-      if (t.obj?.kind === 'pallet') { const n = S.palletCount(t.obj), f = !n ? 0 : n < 12 ? 1 : n < 48 ? 2 : 3; drawables.push({ y: y + 1, draw: () => ctx.drawImage(palletSprite(f), sx, sy, T, T) }); }   // Build 199
+      if (t.obj?.kind === 'pallet') { const pv = this.palletLook(t.obj); drawables.push({ y: y + 1, draw: () => ctx.drawImage(contractPalletSprite(pv.fills, pv.cols, pv.done), sx, sy - 6 * CONFIG.scale, T, 22 * CONFIG.scale) }); }   // Build 199; Build 229: its boxes fill as the orders do
       if (t.obj?.kind === 'pusher') { const ram = (this.pushAt?.get(y * w.w + x) || 0) > now, u0 = CONFIG.scale, D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
         // Build 219: a light on each side with a crate: green while it fills, amber full and waiting for a truck with room, white as it goes
         const sides = t.obj.off ? [] : D4.map(([dx, dy], i) => { const n = tileAt(w, x + dx, y + dy); if (!S.isDcrate(n) || !S.inBayOf(s, x + dx, y + dy)) return null; const full = S.dcrateCount(n.obj) >= CONFIG.truck.crateHolds; return { i, col: ram ? '#fffbe6' : full ? '#e6a23a' : '#5fd16a' }; }).filter(Boolean);
@@ -1571,6 +1571,15 @@ export class Game {
     ctx.drawImage(Vg.c, 0, 0);
     if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: Hh });
+  }
+  // Build 229: how the contract pallet looks: its boxes fill in turn by how much of the open orders it holds, in the colours of
+  // the crops on it; the slip goes green when every order has all it needs
+  palletLook(o) {
+    const s = this.state, items = o.items || [], n = S.palletCount(o), C = s.contracts, open = (C?.active || []).reduce((a, c) => a + Math.max(0, c.qty - c.delivered), 0);
+    const share = !n ? 0 : open ? Math.min(1, n / open) : 1, fills = [0, 1, 2, 3].map(k => Math.max(0, Math.min(1, share * 4 - k)));
+    const col = it => { const g = s.species[it.species]?.genome; return g ? `hsl(${Math.round(g.hue1)},${Math.round(g.sat1 * 100)}%,${Math.round(g.light1 * 100)}%)` : '#c8935a'; };
+    const cols = items.length ? [...items].sort((a, b) => b.qty - a.qty).map(col) : ['#c8935a'];
+    return { fills, cols, done: !!(open && n >= open) };
   }
   hallInteractables() {
     const H = HL.HALL;

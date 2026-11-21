@@ -2708,6 +2708,14 @@ await test('Build 228: the bank\'s rate has no floor or ceiling but is pulled ba
   assert.ok(Math.abs(mid / CONFIG.bank.rate.start - 1) < 0.25, 'settles round its usual level: ' + mid);
   assert.ok(sorted[0] < CONFIG.bank.rate.start * 0.6 && sorted.at(-1) > CONFIG.bank.rate.start * 1.6, 'and reaches well past it both ways: ' + sorted[0] + ' – ' + sorted.at(-1));
 });
+await test('Build 229: a filter set to "for a contract" stops sending once enough are on their way, not when the order is paid; one that arrives is crossed off, one that never does lapses', () => {
+  const s = S.makeModelFarm(); delete s.contracts; const C = S.contractsOf(s), o = C.offers[0], sp = S.fitting(s, o)[0], good = { species: sp.id, q: o.minQ || 0, ...(o.dried ? { product: 'dried' } : {}) };
+  assert.ok(S.acceptContract(s, o.id).ok); const P = S.palletTiles(s)[0], want = it => S.FILTER_TYPES.find(f => f[0] === 'contract')[2](it, sp, s);
+  for (let k = 0; k < o.qty - 2; k++) S.noteEnRoute(s, good);
+  assert.ok(want({ ...good }), 'two still wanted'); S.noteEnRoute(s, good); S.noteEnRoute(s, good); assert.ok(!want({ ...good }), 'all on their way: no more');
+  assert.equal(S.palletTake(s, P.t.obj, [{ ...good, qty: 3 }]), 3, 'the pallet still takes the ones on their way'); assert.equal(C.enRoute.length, o.qty - 3, 'crossed off as they arrive'); assert.ok(!want({ ...good }));
+  s.minutes += 200; assert.ok(want({ ...good }), 'ones that never arrive lapse, and the filter sends again');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

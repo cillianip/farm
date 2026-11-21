@@ -850,6 +850,25 @@ export function palletSprite(fill = 0) {
     if (fill >= 1) { P.rect(9, 8, 3, 3, '#f5efd8'); P.px(10, 9, '#d9453d'); }                                // the order slip
   });
 }
+// Build 229: the contract pallet (16×22): a wooden pallet and four open boxes on it, always there, the front two lower.
+// They fill one after another (fills: four numbers 0–1) with the colour of what went in; the order slip on the front box
+// turns green with a tick once every open order has all it needs.
+export function contractPalletSprite(fills = [0, 0, 0, 0], cols = ['#c8935a'], done = false) {
+  const q = fills.map(f => Math.round(f * 4)), key = `cpal${q.join('')}${cols.slice(0, 4).join('')}${done ? 1 : 0}`;
+  return sprite(key, 16, 22, P => {
+    P.rect(1, 20, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(0, 17, 16, 1, PAL.woodLight); P.rect(0, 18, 16, 1, PAL.wood); P.rect(0, 19, 16, 1, PAL.woodDark); for (const x of [0, 7, 14]) P.rect(x, 19, 2, 2, PAL.woodDark);   // the deck
+    const box = (x, y, w, h, k) => {
+      P.rect(x, y, w, h, '#8a6034'); P.rect(x + 1, y + 2, w - 2, h - 3, '#c8935a'); P.rect(x + 1, y + 2, w - 2, 1, '#dcae74');   // its sides
+      P.rect(x + 1, y, w - 2, 2, '#3a2412');   // open, the inside dark
+      const lv = q[k]; if (lv) { const c = cols[k % cols.length]; P.rect(x + 1, y + 2 - Math.min(2, lv), w - 2, Math.min(2, lv), c); if (lv >= 3) { P.px(x + 2, y - 1, c); P.px(x + w - 3, y - 1, c); } if (lv >= 4) P.rect(x + 2, y - 1, w - 4, 1, c); }   // filling up, heaped when full
+      P.rect(x - 1, y, 1, 2, '#b07a44'); P.rect(x + w, y, 1, 2, '#b07a44');   // the flaps folded out
+    };
+    box(2, 6, 6, 6, 2); box(9, 6, 6, 6, 3);   // the back pair
+    box(1, 11, 7, 6, 0); box(8, 11, 7, 6, 1);   // the front pair
+    P.rect(10, 13, 4, 4, done ? '#e8f6d8' : '#f5efd8'); if (done) { P.px(11, 15, '#2f8a3a'); P.px(12, 16, '#2f8a3a'); P.px(13, 14, '#2f8a3a'); } else { P.rect(11, 14, 2, 1, '#9a8a6a'); P.rect(11, 16, 2, 1, '#9a8a6a'); P.px(13, 13, '#d9453d'); }   // the order slip
+  });
+}
 // Build 198: the crate pusher (16×20): a squat steel housing on skids, a red motor on its back, a hazard stripe, and a ram
 // with a broad rubber-faced plate out front. `frame` 1 has the ram out, as it shoves a full crate onto the truck.
 export function pusherSprite(frame = 0) {
