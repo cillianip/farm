@@ -42,7 +42,7 @@ export function cellarFloorTile(v = 0) {
   });
 }
 export function rugSprite(w, h, tone = 'red') {   // w, h in pixels; Build 213: tone red, blue or plum
-  const [a, b] = { red: ['#7a2a2a', '#8c3434'], blue: ['#1f2f5a', '#2a3f72'], plum: ['#4a2050', '#5c2a64'] }[tone] || ['#7a2a2a', '#8c3434'];
+  const [a, b] = { red: ['#7a2a2a', '#8c3434'], blue: ['#1f2f5a', '#2a3f72'], plum: ['#4a2050', '#5c2a64'], green: ['#1f4a33', '#2a5e42'] }[tone] || ['#7a2a2a', '#8c3434'];
   return sprite(`rug${w}x${h}${tone}`, w, h, P => {
     P.rect(0, 0, w, h, '#c9a227'); P.rect(1, 1, w - 2, h - 2, a); P.rect(3, 3, w - 6, h - 6, b); P.rect(4, 4, w - 8, h - 8, a);
     for (let x = 6; x < w - 6; x += 6) { P.px(x, 2, '#e8c050'); P.px(x, h - 3, '#e8c050'); }

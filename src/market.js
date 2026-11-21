@@ -27,9 +27,8 @@ export const MARKET = {
   w: 22, h: 14,
   stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 4, w: 3, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },   // Build 127: yours is an open stall, its counter on row 4
   deco: [   // other people's stalls: scenery. Each pitch has its regulars; see stallsToday for who is there on a given day
-    { x: 2, y: 7, home: 'greengrocer', vendor: 6 },   // Build 135: real goods on every stall
+    { x: 13.7, y: 4, home: 'greengrocer', vendor: 6 },   // Build 135: real goods on every stall; Build 226: the greengrocer moved up beside the hardware stall, where the Exchange's kiosk stood; the dried-goods pitch gave way to the Exchange (dried goods still come as a visitor)
     { x: 18, y: 7, home: 'fruit', vendor: 7 },
-    { x: 4, y: 10, home: 'dried', vendor: 8, back: true },
     { x: 16, y: 10, home: 'secondhand', vendor: 9, back: true },
     { x: 2, y: 4, home: 'compost', vendor: 10, fixed: true, spot: { at: [3, 6.5], via: [6.9, 6.6], ring: 0 } },   // Build 132: the compost sellers, beside the seed merchant; always here: their prices are the going rate
   ],
@@ -45,12 +44,12 @@ export const MARKET = {
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
   bounds: { x0: 1.0, x1: 21.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square
-  exchange: { x: 13, y: 0.25, w: 3, h: 3.75, door: { x: 14.5, y: 4.3 }, out: { x: 14.5, y: 4.85 } },   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
+  exchange: { x: 1.2, y: 6.9, w: 4.75, h: 4.5, door: { x: 3.575, y: 11.45 }, out: { x: 3.575, y: 12.05 } },   // Build 226: bigger, on the square's left side   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
 };
 function stallFoot(x, y, back = false) { return { x: x + 0.05, y: y - 0.2, w: 1.9, h: back ? 1.55 : 1.2 }; }   // (a stall seen from behind has its keeper on our side)
 const BLOCKED = [
   { x: 19.5, y: 4, w: 2, h: 2 },   // the cellar's mound
-  { x: 13, y: 1.9, w: 3, h: 2.1 },   // Build 222: the Exchange's front, steps and all
+  { x: 1.2, y: 7.2, w: 4.75, h: 4.2 },   // Build 226: the Exchange, steps and all
   { x: MARKET.fountain.x, y: 7.75, w: MARKET.fountain.w, h: 1.35 },   // Build 142: the fountain stands in its basin: the ground behind it, by the column, is open
   // Build 151: a stall stands where its counter and keeper are, not where its awning hangs: walk right up to the front
   ...['seeds', 'hardware'].map(k => stallFoot(MARKET.stalls[k].x, MARKET.stalls[k].y)),   // the merchants' stalls
@@ -107,6 +106,11 @@ export function depart(state, dest) {
   if (state.barrow) state.barrow.held = false;   // the barrow stays home
   if (state.forklift?.mounted) { state.forklift.mounted = false; state.forklift.x = state.player.x - 0.5; state.forklift.y = state.player.y - 0.5; }   // and so does the forklift
   return { ok: true, msg: '' };
+}
+// Build 226: a night spent at the market (you passed out there): the square starts a fresh day round you, the stall shut
+export function wakeHere(state) {
+  const m = ensureMarket(state); m.npcs = []; m.nextAt = null; m.haggle = null; m.open = false;
+  if (m.today.day !== dayOf(state)) closeDay(m), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 };
 }
 export function arrive(state, dest) {
   const m = ensureMarket(state);

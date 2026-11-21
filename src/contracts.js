@@ -149,7 +149,8 @@ export function putOnPallet(state, inv, slotIndex, x, y) {
   const t = tileAt(state.world, x, y), it = inv.slots[slotIndex]; if (t?.obj?.kind !== 'pallet' || !it) return { ok: false, msg: '' };
   if (it.kind !== 'crop' && it.kind !== 'product') return { ok: false, msg: 'Only crops and dried goods go on the pallet' };
   const pile = [{ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }], n = palletTake(state, t.obj, pile);
-  if (!n) return { ok: false, msg: state.contracts?.active.length ? 'None of your contracts wants that' : 'No contract on: take one at the board' };
+  if (!n) { const C = state.contracts, wanting = (C?.active || []).filter(c => fits(state, c, pile[0]));   // Build 226: a contract that takes this but has all it needs is full, not uninterested
+    return { ok: false, msg: wanting.length ? (wanting.length === 1 ? 'That contract is full' : 'Those contracts are full') : C?.active.length ? 'None of your contracts wants that' : 'No contract on: take one at the board' }; }
   it.qty -= n; if (!it.qty) inv.slots[slotIndex] = null;
   return { ok: true, msg: '', float: `+${n} for contracts`, count: n };
 }

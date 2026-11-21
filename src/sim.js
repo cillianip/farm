@@ -2088,8 +2088,8 @@ export function makeModelFarm() {
 export function sleep(state, opts = {}) {
   const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [] };
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
-  if (state.market?.at && (state.market.room === 'cellar' || state.market.room === 'vault')) { state.market.room = 'cellar'; state.player.x = 4; state.player.y = 3.2; state.player.dir = 'down'; report.lines.push('You slept it off in the Root Cellar. The cellar never shuts.'); }   // Build 143: open all night: you wake where you were
-  else if (state.market?.at) { M.arrive(state, 'farm'); report.lines.push('You walked home from the market in the dark.'); }
+  const awayAt = state.market?.at ? state.market.room : null;   // Build 226: you pass out where you stand, and wake there (the cellar never shuts; the square and the Exchange don't mind)
+  if (awayAt) report.lines.push(awayAt === 'cellar' || awayAt === 'vault' ? `You slept it off in the ${awayAt === 'vault' ? 'Vault' : 'Root Cellar'}, where you dropped.` : awayAt === 'hall' ? 'You slept it off on a bench in the Exchange.' : 'You slept it off on a bench in the square.');   // Build 143: open all night: you wake where you were
   // jump to wakeHour of the next day (or of today if it's already past midnight)
   const fedAtBed = Math.min(state.hunger ?? 100, state.thirst ?? 100) / 100;
   const h = hourOf(state);
@@ -2100,6 +2100,7 @@ export function sleep(state, opts = {}) {
   for (const { cp } of allBins(state)) if (!cp.running && !cp.ready && compostCount(state, cp) >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt, cp); composting.add(cp); }   // Build 195: every bin
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
+  if (state.market?.at) M.wakeHere(state);   // Build 226: a new day at the market round you
   report.day = dayOf(state); state.lookDay = report.day;   // Build 169: the season's colours move on while you sleep
   report.dried = dryerPass(state);   // the night's drying
   if (report.dried) report.lines.push(`The dryer finished ${report.dried} overnight.`);

@@ -13,21 +13,24 @@ const BRASS = ['#c9a227', '#f0d470', '#8a6a18'], STONE = ['#d8cfb8', '#c4b99c', 
 const UP = '#5fd16a', DOWN = '#e0604a';
 const label = (ctx, t, cx, y, col) => drawText(ctx, t, Math.round(cx - (t.length * 4 - 1) / 2), y, col, 1, null);
 
-// The front on the square (48×60): steps, four columns, a pediment, EXCHANGE across the frieze, a double door
+// The front on the square (Build 226: 76×72, on the square's left side): wide steps, six columns, a pediment with the
+// valley's seal, EXCHANGE across the frieze, lit windows showing the board, and a tall double door
 export function exchangeFrontSprite(open = false, ups = [1, 0, 1]) {
-  return sprite(`hFront${open ? 1 : 0}${ups.join('')}`, 48, 60, (P, ctx) => {
-    for (let y = 0; y < 12; y++) { const hw = Math.round(24 * (y + 1) / 12); P.rect(24 - hw, y, hw * 2, 1, y === 11 ? STONE[2] : STONE[y % 3 === 0 ? 3 : 0]); }   // the pediment
-    P.rect(19, 5, 10, 5, STONE[1]); P.rect(22, 6, 4, 3, BRASS[0]); P.px(23, 6, BRASS[1]);   // a gold seal in it
-    P.rect(1, 12, 46, 8, STONE[1]); P.rect(1, 12, 46, 1, STONE[3]); P.rect(1, 19, 46, 1, STONE[2]);   // the frieze
-    label(ctx, 'EXCHANGE', 24, 14, '#4a3a20');
-    P.rect(3, 20, 42, 30, '#3a2c22');   // the hall behind the columns
-    for (let i = 0; i < 3; i++) { P.rect(6 + i * 13, 24, 7, 6, '#1d1612'); for (let k = 0; k < 3; k++) P.rect(7 + i * 13 + k * 2, 25 + k, 1, 1, ups[k] ? UP : DOWN); }   // windows: the board's lights through them
-    P.rect(17, 32, 14, 18, open ? '#0c0908' : WOOD[0]);   // the door
-    if (!open) { P.rect(17, 32, 14, 1, WOOD[3]); P.rect(23, 33, 2, 17, WOOD[2]); P.rect(19, 35, 3, 12, WOOD[1]); P.rect(26, 35, 3, 12, WOOD[1]); P.px(22, 42, BRASS[1]); P.px(25, 42, BRASS[1]); }
-    P.rect(16, 31, 16, 1, BRASS[0]);
-    for (const x of [2, 13, 31, 42]) { P.rect(x, 20, 4, 30, STONE[0]); P.rect(x, 20, 1, 30, STONE[3]); P.rect(x + 3, 20, 1, 30, STONE[2]); P.rect(x - 1, 20, 6, 2, STONE[3]); P.rect(x - 1, 48, 6, 2, STONE[1]); }   // the columns
-    for (let k = 0; k < 3; k++) { P.rect(k * 2, 50 + k * 3, 48 - k * 4, 3, k % 2 ? STONE[1] : STONE[0]); P.rect(k * 2, 50 + k * 3, 48 - k * 4, 1, STONE[3]); }   // the steps
-    P.rect(0, 59, 48, 1, '#6e6b63');
+  return sprite(`hFront2${open ? 1 : 0}${ups.join('')}`, 76, 72, (P, ctx) => {
+    for (let y = 0; y < 14; y++) { const hw = Math.round(38 * (y + 1) / 14); P.rect(38 - hw, y, hw * 2, 1, y === 13 ? STONE[2] : y % 4 === 0 ? STONE[3] : STONE[0]); }   // the pediment
+    P.disc(38, 9, 3, BRASS[0]); P.px(37, 8, BRASS[1]); P.rect(30, 12, 16, 1, STONE[1]);
+    P.rect(1, 14, 74, 9, STONE[1]); P.rect(1, 14, 74, 1, STONE[3]); P.rect(1, 22, 74, 1, STONE[2]); P.rect(3, 16, 70, 5, STONE[0]);   // the frieze
+    label(ctx, 'THE EXCHANGE', 38, 16, '#4a3a20');
+    P.rect(3, 23, 70, 36, '#3a2c22'); P.rect(3, 23, 70, 2, '#241a14');   // the hall behind the columns
+    for (const wx of [8, 22, 48, 62]) { P.rect(wx - 1, 27, 9, 12, '#1d1612'); for (let k = 0; k < 4; k++) P.rect(wx, 28 + k * 3, 3 + ((k + wx) % 4), 1, ups[(k + wx) % 3] ? UP : DOWN); P.rect(wx - 1, 40, 9, 1, STONE[2]); }   // windows: the board's lights
+    for (const wx of [8, 22, 48, 62]) { P.rect(wx - 1, 44, 9, 10, '#1d1612'); P.rect(wx, 45, 7, 1, '#f6c45344'); }
+    P.rect(30, 33, 16, 26, open ? '#0c0908' : WOOD[0]);   // the door, tall
+    if (!open) { P.rect(30, 33, 16, 1, WOOD[3]); P.rect(37, 34, 2, 25, WOOD[2]); P.rect(32, 36, 4, 20, WOOD[1]); P.rect(40, 36, 4, 20, WOOD[1]); P.px(36, 46, BRASS[1]); P.px(39, 46, BRASS[1]); }
+    P.rect(29, 31, 18, 2, BRASS[0]); P.rect(29, 31, 18, 1, BRASS[1]);
+    for (const x of [2, 15, 25, 47, 57, 70]) { P.rect(x, 23, 4, 36, STONE[0]); P.rect(x, 23, 1, 36, STONE[3]); P.rect(x + 3, 23, 1, 36, STONE[2]); P.rect(x - 1, 23, 6, 2, STONE[3]); P.rect(x - 1, 57, 6, 2, STONE[1]); }   // the columns
+    for (let k = 0; k < 4; k++) { P.rect(k * 2, 59 + k * 3, 76 - k * 4, 3, k % 2 ? STONE[1] : STONE[0]); P.rect(k * 2, 59 + k * 3, 76 - k * 4, 1, STONE[3]); }   // the steps
+    P.rect(1, 71, 74, 1, '#6e6b63');
+    for (const fx of [0, 72]) { P.rect(fx + 1, 26, 1, 14, '#6b4a2a'); P.rect(fx + 2, 26, 3, 3, fx ? '#2f6a4a' : '#c8402a'); }   // two pennants
   });
 }
 // The floor: polished marble in big checks, cream and slate, a vein now and then
@@ -67,31 +70,46 @@ export function traderDeskSprite(frame = 0, v = 0) {
     P.rect(14, 10, 7, 2, '#f2ecd8'); P.px(15, 10, '#c8c0aa');   // papers
   });
 }
-// The Bank (80×38): a marble counter, a brass grille above it with two arched windows, BANK on a plaque over it all
+// The Bank (Build 226: 96×40): a marble counter, a brass grille with three arched windows, THE BANK on a plaque over it
 export function bankCounterSprite() {
-  return sprite('hBank', 80, 38, (P, ctx) => {
-    P.rect(4, 0, 72, 9, WOOD[2]); P.rect(5, 1, 70, 7, BRASS[0]); P.rect(5, 1, 70, 1, BRASS[1]); label(ctx, 'THE BANK', 40, 2, '#2a1a10');
-    P.rect(2, 9, 76, 2, BRASS[2]);
-    for (let x = 2; x < 78; x += 3) { const inWin = (x > 11 && x < 27) || (x > 53 && x < 69); if (!inWin) P.rect(x, 11, 1, 13, BRASS[0]); }   // the bars, open at the two windows
-    for (const wx of [12, 54]) { P.rect(wx, 11, 15, 2, BRASS[0]); P.rect(wx + 2, 13, 11, 1, BRASS[2]); }   // the windows' arches
-    P.rect(0, 24, 80, 3, '#2d2a28'); P.rect(0, 24, 80, 1, '#4a4642');   // the counter's top, dark stone
-    P.rect(0, 27, 80, 11, '#ece6d8'); for (let i = 0; i < 5; i++) { P.rect(3 + i * 16, 29, 12, 7, '#e0d8c6'); P.line(4 + i * 16, 30 + (i % 3), 13 + i * 16, 33 - (i % 2), '#cfc6b2'); }
-    P.rect(0, 37, 80, 1, '#a99d80');
+  return sprite('hBank3', 96, 40, (P, ctx) => {
+    P.rect(10, 0, 76, 10, WOOD[2]); P.rect(11, 1, 74, 8, BRASS[0]); P.rect(11, 1, 74, 1, BRASS[1]); label(ctx, 'THE BANK', 48, 3, '#2a1a10');
+    P.rect(2, 10, 92, 2, BRASS[2]);
+    const wins = [[10, 26], [42, 58], [74, 90]];
+    for (let x = 2; x < 94; x += 3) if (!wins.some(([a, b]) => x > a && x < b)) P.rect(x, 12, 1, 14, BRASS[0]);   // the bars, open at the windows
+    for (const [a] of wins) { P.rect(a, 12, 17, 2, BRASS[0]); P.rect(a + 2, 14, 13, 1, BRASS[2]); }
+    P.rect(0, 26, 96, 3, '#2d2a28'); P.rect(0, 26, 96, 1, '#4a4642');
+    P.rect(0, 29, 96, 11, '#ece6d8'); for (let i = 0; i < 6; i++) { P.rect(3 + i * 16, 31, 12, 7, '#e0d8c6'); P.line(4 + i * 16, 32 + (i % 3), 13 + i * 16, 35 - (i % 2), '#cfc6b2'); }
+    P.rect(0, 39, 96, 1, '#a99d80');
+    for (const [a] of wins) { P.rect(a + 6, 25, 6, 1, '#f2ecd8'); P.px(a + 12, 24, BRASS[1]); }   // a slip and a bell at each window
   });
 }
-// The Treasury (80×38): a dark green marble window, the valley's seal (a wheat sheaf in gold) over it
+// The Treasury's front (Build 226: 122×52), set into the back wall: green marble, four columns, a pediment with the
+// valley's seal, THE TREASURY across it, two windows with a clerk at each, and its counter
 export function treasurySprite() {
-  return sprite('hTreasury2', 80, 38, (P, ctx) => {
-    P.rect(4, 0, 72, 9, WOOD[2]); P.rect(5, 1, 70, 7, '#1f4a33'); P.rect(5, 1, 70, 1, '#2f6a4a'); label(ctx, 'TREASURY', 40, 2, BRASS[1]);
-    P.rect(2, 9, 76, 15, '#24493a'); for (let i = 0; i < 6; i++) P.line(4 + i * 13, 10, 12 + i * 13, 23, '#2c5646');   // green marble
-    ctx.clearRect(26, 11, 28, 13); P.rect(25, 10, 30, 1, BRASS[0]);   // the window: open, the clerk behind it P.rect(25, 10, 1, 14, BRASS[0]); P.rect(54, 10, 1, 14, BRASS[0]);   // the window
-    P.disc(13, 16, 5, BRASS[0]); P.disc(13, 16, 4, '#24493a'); P.rect(13, 13, 1, 7, BRASS[1]); P.px(12, 14, BRASS[1]); P.px(14, 14, BRASS[1]); P.px(12, 16, BRASS[1]); P.px(14, 16, BRASS[1]);   // the seal: a sheaf
-    P.disc(66, 16, 5, BRASS[0]); P.disc(66, 16, 4, '#24493a'); P.rect(66, 13, 1, 7, BRASS[1]); P.px(65, 14, BRASS[1]); P.px(67, 14, BRASS[1]); P.px(65, 16, BRASS[1]); P.px(67, 16, BRASS[1]);
-    P.rect(0, 24, 80, 3, '#2d2a28'); P.rect(0, 24, 80, 1, '#4a4642');
-    P.rect(0, 27, 80, 11, '#1f3d30'); for (let i = 0; i < 5; i++) { P.rect(3 + i * 16, 29, 12, 7, '#24493a'); P.rect(3 + i * 16, 29, 12, 1, '#2f6a4a'); }
-    P.rect(0, 37, 80, 1, '#122a20');
+  return sprite('hTreasury3', 122, 52, (P, ctx) => {
+    for (let y = 0; y < 9; y++) { const hw = Math.round(61 * (y + 1) / 9); P.rect(61 - hw, y, hw * 2, 1, y === 8 ? '#122a20' : '#24493a'); }
+    P.disc(61, 5, 3, BRASS[0]); P.rect(61, 3, 1, 5, BRASS[1]);
+    P.rect(2, 9, 118, 9, '#1f4a33'); P.rect(2, 9, 118, 1, '#2f6a4a'); P.rect(2, 17, 118, 1, BRASS[0]); label(ctx, 'THE TREASURY', 61, 11, BRASS[1]);
+    P.rect(2, 18, 118, 20, '#24493a'); for (let i = 0; i < 9; i++) P.line(4 + i * 13, 19, 12 + i * 13, 37, '#2c5646');   // green marble
+    for (const wx of [22, 74]) { ctx.clearRect(wx, 20, 26, 16); P.rect(wx - 1, 19, 28, 1, BRASS[0]); P.rect(wx - 1, 19, 1, 18, BRASS[0]); P.rect(wx + 26, 19, 1, 18, BRASS[0]); }   // the windows: open, the clerks behind
+    for (const x of [4, 52, 66, 112]) { P.rect(x, 18, 6, 20, '#d8e8dc'); P.rect(x, 18, 1, 20, '#f2fff4'); P.rect(x + 5, 18, 1, 20, '#a8c0b0'); P.rect(x - 1, 18, 8, 2, BRASS[0]); P.rect(x - 1, 36, 8, 2, BRASS[0]); }   // columns
+    P.disc(61, 27, 5, BRASS[0]); P.disc(61, 27, 4, '#1f4a33'); P.rect(61, 24, 1, 7, BRASS[1]); P.px(60, 25, BRASS[1]); P.px(62, 25, BRASS[1]); P.px(60, 27, BRASS[1]); P.px(62, 27, BRASS[1]);   // the seal
+    P.rect(0, 38, 122, 3, '#2d2a28'); P.rect(0, 38, 122, 1, '#4a4642');
+    P.rect(0, 41, 122, 11, '#1f3d30'); for (let i = 0; i < 7; i++) { P.rect(3 + i * 17, 43, 13, 7, '#24493a'); P.rect(3 + i * 17, 43, 13, 1, '#2f6a4a'); }
+    P.rect(0, 51, 122, 1, '#122a20');
+    for (const wx of [22, 74]) { P.rect(wx + 9, 37, 8, 1, '#f2ecd8'); }   // a bond certificate on each sill
   });
 }
+// A bench (32×14): dark wood, brass feet
+export function hallBenchSprite() {
+  return sprite('hBench', 32, 14, P => {
+    P.rect(0, 0, 32, 3, WOOD[1]); P.rect(0, 0, 32, 1, WOOD[3]); P.rect(1, 3, 30, 2, WOOD[2]);
+    P.rect(0, 6, 32, 3, WOOD[1]); P.rect(0, 6, 32, 1, WOOD[3]); for (const x of [2, 28]) P.rect(x, 9, 2, 5, BRASS[2]);
+  });
+}
+// A speech bubble's tail and box are drawn in game.js; this is just the palette for the shouts on the trading floor
+export const SHOUT = { box: '#fffbe6', edge: '#2a1a10', buy: '#2f8a3a', sell: '#b8402a', ink: '#2a1a10' };
 // A potted palm (16×24)
 export function palmSprite() {
   return sprite('hPalm', 16, 24, P => {

@@ -621,3 +621,22 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 #panel-box[data-key="crash"] { width: 990px; max-width: 97vw; }
 .cr-wrap > .pk-side { min-width: 330px; flex: 1; } .cr-wrap .pl-opt { flex-wrap: wrap; }
 .cr-graph { width: min(600px, 56vw); height: auto; }
+
+/* ---------- Build 226: the Treasury in its green */
+#panel-box[data-key="treasury"] { width: 680px; }
+#panel-box[data-key="treasury"] #panel-head { background: #1f4a33; color: #f0d470; }
+.tr-head { display: flex; gap: 10px; align-items: center; background: linear-gradient(#24493a, #1a3a2b); color: #e8f2ea; padding: 10px 12px; border: 3px solid #c9a227; margin-bottom: 8px; }
+.tr-head b { display: block; color: #f0d470; font-size: 11px; letter-spacing: 2px; margin-bottom: 3px; } .tr-head span { font-size: 8px; color: #cfe6d6; }
+.tr-seal { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 3px solid #c9a227; background: radial-gradient(circle, #f0d470 0 2px, #1f4a33 3px); box-shadow: inset 0 0 0 3px #1f4a33, inset 0 0 0 4px #c9a227; }
+.tr-sums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; } .tr-sums div { background: #eef5ee; border: 2px solid #9cc4a8; padding: 5px 7px; } .tr-sums small { display: block; font-size: 6px; letter-spacing: 1px; text-transform: uppercase; color: #3f6a4f; } .tr-sums b { font-size: 10px; color: #1f3a2a; }
+.tr-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.tr-card { background: #f2f8f2; border: 3px solid #2f6a4a; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+.tr-term b { display: block; color: #1f4a33; font-size: 10px; } .tr-term .tr-rate { display: block; font-size: 16px; color: #2f8a3a; margin: 2px 0; } .tr-term .tr-rate small { font-size: 8px; color: #3f6a4f; } .tr-term .muted { font-size: 7px; }
+.tr-buy { display: flex; justify-content: space-between; align-items: center; background: #2f6a4a; color: #e8f2ea; border: 2px solid #1a3a2b; padding: 6px 8px; font-size: 8px; cursor: pointer; box-shadow: 0 2px 0 #12281c; }
+.tr-buy:hover:not(:disabled) { background: #3a7f58; } .tr-buy b { color: #f0d470; } .tr-buy:disabled { background: #a9b8ad; color: #eef2ee; border-color: #8a9a8f; box-shadow: none; cursor: default; } .tr-buy:disabled b { color: #eef2ee; }
+.tr-hist { background: #eef5ee; border: 2px solid #9cc4a8; padding: 6px 8px; margin-bottom: 8px; } .tr-hist small { font-size: 7px; color: #3f6a4f; }
+.tr-bars { display: flex; align-items: flex-end; gap: 6px; height: 72px; margin-top: 4px; } .tr-bars i { flex: 1; background: linear-gradient(#5fae6a, #2f6a4a); position: relative; } .tr-bars em { position: absolute; top: -11px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 6px; color: #1f4a33; }
+.tr-certs { display: flex; flex-direction: column; gap: 6px; } .tr-cert { background: repeating-linear-gradient(45deg, #f6fbf2 0 6px, #eef6ea 6px 12px); border: 3px double #2f6a4a; padding: 6px 8px; }
+.tr-cert-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 9px; } .tr-cert-top span { font-size: 7px; color: #3f6a4f; }
+.tr-prog { height: 6px; background: #d6e6d8; border: 1px solid #9cc4a8; margin: 5px 0 3px; } .tr-prog i { display: block; height: 100%; background: linear-gradient(90deg, #5fae6a, #c9a227); }
+.tr-cert-foot { display: flex; justify-content: space-between; font-size: 6px; color: #3f6a4f; }
