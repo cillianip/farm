@@ -546,7 +546,12 @@ export class UI {
       const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
       body.appendChild(el('div', 'muted', 'Keeps some of every crop back for seed: the first of each, then every Nth, goes the kept way; the rest, and all dried goods, go the other way to sell. If one way is jammed full they go the other way.'));
       body.appendChild(el('div', 'pc-sec', 'Keep'));
-      const ks = el('div', 'flt-chips'); S.GATE_KEEP.map((n, k) => [n, k]).sort((a, b) => a[0] - b[0]).forEach(([n, k]) => { const b = el('button', S.gateKeepIdx(o) === k ? 'primary small' : 'small', n === 2 ? '1 in 2 (half)' : `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); }); body.appendChild(ks);
+      const ks = el('div', 'flt-chips'); S.GATE_KEEP.map((n, k) => [n, k]).sort((a, b) => a[0] - b[0]).forEach(([n, k]) => { const b = el('button', !o.keepN && S.gateKeepIdx(o) === k ? 'primary small' : 'small', n === 2 ? '1 in 2 (half)' : `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); });
+      { const cu = el('span', 'gate-custom'), cur = S.gateKeepN(o), step = d => { const r = S.setGateKeepN(s, x, y, Math.min(S.GATE_CUSTOM[1], Math.max(S.GATE_CUSTOM[0], cur + d))); done(r); };   // Build 232: any ratio
+        cu.innerHTML = `<span>or 1 in</span>`; const mi = el('button', 'small', '−'); mi.onclick = () => step(cur > 20 ? -5 : -1); const inp = document.createElement('input'); inp.type = 'number'; inp.min = S.GATE_CUSTOM[0]; inp.max = S.GATE_CUSTOM[1]; inp.value = cur; inp.className = o.keepN ? 'on' : '';
+        inp.onchange = () => done(S.setGateKeepN(s, x, y, +inp.value)); const pl = el('button', 'small', '+'); pl.onclick = () => step(cur >= 20 ? 5 : 1);
+        cu.appendChild(mi); cu.appendChild(inp); cu.appendChild(pl); ks.appendChild(cu); }
+      body.appendChild(ks);
       body.appendChild(el('div', 'pc-sec', 'Only keep crops with'));
       { const qs = el('div', 'flt-chips'); ['No stars', 'Up to ★', 'Up to ★★', 'Any stars'].forEach((w, q) => { const b = el('button', S.gateMaxQ(o) === q ? 'primary small' : 'small', w); b.onclick = () => done(S.setGateMaxQ(s, x, y, q)); qs.appendChild(b); }); body.appendChild(qs);
         body.appendChild(el('div', 'muted', 'Seeds come out the same from any crop, and stars sell: crops with more stars always go to sell and don\'t count toward the 1 in N.')); }
@@ -651,7 +656,7 @@ export class UI {
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => { S.toggleMachine(s, x, y); g.sound.play('switch'); this.refresh(); }; btns.appendChild(sw);
       if (ns + nb) { const back = el('button', 'small', 'Take it all back'); back.style.marginLeft = '6px'; back.onclick = () => { const r = S.unloadPlanter(s, x, y); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; btns.appendChild(back); }
       left.appendChild(btns);
-      const details = el('div', 'details'); setDetails(details, `<div class="pc-name">${esc(P.name)}</div><div class="pc-row"><span>Reach</span><span>the ${(2 * P.radius + 1) ** 2 - 1} beds around it</span></div><div class="pc-row"><span>Plants</span><span>${P.perHour} empty beds an hour</span></div><div class="pc-row"><span>Power</span><span>${P.power}</span></div><div class="pc-note">${o.off ? 'Switched off.' : S.machinePowered(s, x, y) ? 'Running.' : S.linePowered(s, x, y) ? 'No power: the generator runs all it can.' : 'Dead: no generator on this line.'} It plants the seed it holds in any empty bed in reach, working fertiliser in first when it has some. It never touches a bed with a plant in it.</div>`);
+      const details = el('div', 'details'); setDetails(details, `<div class="pc-name">${esc(P.name)}</div><div class="pc-row"><span>Reach</span><span>the ${(2 * P.radius + 1) ** 2 - 1} beds around it</span></div><div class="pc-row"><span>Plants</span><span>${P.perHour} empty beds an hour</span></div><div class="pc-row"><span>Power</span><span>${P.power}</span></div><div class="pc-note">${o.off ? 'Switched off.' : S.machinePowered(s, x, y) ? 'Running.' : S.linePowered(s, x, y) ? 'No power: the generator runs all it can.' : 'Dead: no generator on this line.'} It plants the seed it holds in any empty bed in reach, working fertiliser in first when it has some. A bed with a plant in it only gets fertiliser, when it has none (a regrowing crop just picked).</div>`);
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
       body.appendChild(el('div', 'pc-sec', 'Your seeds and fertiliser · click to load, shift-click for the stack · click one in the planter to take it back'));
       const grid = el('div', 'pslots'); let any = false;
@@ -1676,7 +1681,7 @@ export class UI {
       { const days = CONFIG.seasons.length - ((S.dayOf(s) - 1) % CONFIG.seasons.length); det.appendChild(el('div', `pc-note ${X.divs[c.id] ? 'ex-div' : ''}`, X.divs[c.id] ? `Pays a dividend: ${(X.divs[c.id] * 100).toFixed(1)}% of its price at the end of each season, next in ${days} ${days === 1 ? 'day' : 'days'}${h ? ` (about ${formatMoney(h.shares * p * X.divs[c.id])} on your shares)` : ''}.` : 'Pays no dividend: you make money only if the price goes up.')); }   // Build 221
       const big = spark(X.hist[c.id], 300, 70, true); big.className = 'ex-chart'; det.appendChild(big);
       if (h) det.appendChild(el('div', 'pc-row', `<span>You hold ${h.shares.toLocaleString('en-US')} shares, paid ${formatMoney(h.cost)}</span><span class="${h.shares * p >= h.cost ? 'up' : 'down'}">now ${formatMoney(h.shares * p)}</span>`));
-      const act = (label, fn, cls = 'small') => { const b = el('button', cls, label); b.disabled = !!off; b.onclick = () => { const r = fn(); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play(r.got ? 'coin' : 'chip'); this.toast(r.msg); this.updateHud(); this.refresh(); }; return b; };
+      const act = (label, fn, cls = 'small') => { const b = el('button', cls, label); b.disabled = !!off; b.onclick = () => { const r = fn(); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.cashDone(r.got ? r.got : -r.cost, r.msg); this.refresh(); }; return b; };   // Build 232: the till rings
       const buys = el('div', 'ex-acts'); buys.appendChild(el('span', '', 'Buy')); for (const a of [1000, 10000, 100000]) buys.appendChild(act(formatMoney(a), () => EX.exBuy(s, c.id, a))); buys.appendChild(act('All my cash', () => EX.exBuy(s, c.id, s.money)));
       const sells = el('div', 'ex-acts'); sells.appendChild(el('span', '', 'Sell')); for (const [l, f] of [['a quarter', 0.25], ['half', 0.5], ['all', 1]]) { const b = act(l, () => EX.exSell(s, c.id, f)); b.disabled = !h || !!off; sells.appendChild(b); }
       det.appendChild(buys); det.appendChild(sells);
@@ -1704,7 +1709,7 @@ export class UI {
   // Build 222: the Bank's counter in the Exchange: today's rate, your loan, borrowing and paying back
   openBank() {
     const s = this.state, g = this.game, Lo = CONFIG.loan;
-    const run = id => { const r = placeOrder(s, id); this.toast(r.msg); if (!r.ok) return; g.save(); g.sound.play(id.startsWith('loan:') ? 'coin' : 'chip'); this.updateHud(); this.refresh(); };
+    const run = id => { const before = s.money, r = placeOrder(s, id); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.cashDone(s.money - before, r.msg); this.refresh(); };
     this.show('The Bank', body => {
       const rows = bankItems(s), rate = loanRate(s), H = ensureBank(s).history;
       body.appendChild(el('div', 'ex-top', `<span>Bank rate <b>${pct(bankRate(s))}</b> a night</span><span>Loans cost <b>${pct(rate)}</b> a night</span><span>Cash <b>${formatMoney(s.money)}</b></span>`));
@@ -1737,7 +1742,7 @@ export class UI {
       for (const term of B.terms) { const r = bondRate(s, term), c = el('div', 'tr-card');
         c.appendChild(el('div', 'tr-term', `<b>${term} nights</b><span class="tr-rate">${pct(r)}<small> a night</small></span><span class="muted">${pct(Math.pow(1 + r, term) - 1)} over the term${term === B.terms[1] ? ` · ${r >= bankRate(s) ? 'more' : 'less'} a night than the 7-night` : ''}</span>`));
         for (const amount of B.sizes) { const backV = bondValue({ amount, term, rate: r }), btn = el('button', 'tr-buy', `<span>Lend ${formatMoney(amount)}</span><b>→ ${formatMoney(backV)}</b>`); btn.disabled = s.money < amount;
-          btn.onclick = () => { const res = placeOrder(s, `bond:${term}:${amount}`); this.toast(res.msg); if (!res.ok) return; g.save(); g.sound.play('chip'); g.addFloat(`-${formatMoney(amount)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; c.appendChild(btn); }
+          btn.onclick = () => { const res = placeOrder(s, `bond:${term}:${amount}`); if (!res.ok) { this.toast(res.msg); return; } g.save(); this.cashDone(-amount, res.msg); this.refresh(); }; c.appendChild(btn); }
         cards.appendChild(c); }
       body.appendChild(cards);
       if (H.length > 1) { const pts = H.slice(-8), mx = Math.max(...pts.map(h => h.rate)), mn = Math.min(...pts.map(h => h.rate)), sp = mx - mn || mx || 1;
@@ -1746,11 +1751,18 @@ export class UI {
       if (!bonds.length) body.appendChild(el('div', 'muted', 'None yet. Lend above and a certificate comes back to you here.'));
       else { const list = el('div', 'tr-certs'); bonds.forEach((b, bi) => { const done = Math.min(1, Math.max(0, (day - b.bought) / b.term)), left = Math.max(0, b.due - day), sv = bondSellValue(s, b), dv = sv - b.amount;
         const cert = el('div', 'tr-cert', `<div class="tr-cert-top"><b>${formatMoney(b.amount)}</b><span>${b.term}-night bond at ${pct(b.rate)}</span><b class="up">→ ${formatMoney(bondValue(b))}</b></div><div class="tr-prog"><i style="width:${Math.round(done * 100)}%"></i></div><div class="tr-cert-foot"><span>bought day ${b.bought}</span><span>${left ? `${left} ${left === 1 ? 'night' : 'nights'} to go` : 'paid tonight'}</span><span>due day ${b.due}</span></div>`);
-        if (left) { const sb = el('button', 'tr-sell', `Sell it back now: ${formatMoney(sv)} <i class="${dv >= 0 ? 'up' : 'down'}">(${dv >= 0 ? '+' : '-'}${formatMoney(Math.abs(dv))})</i>`); sb.onclick = () => { const r = sellBond(s, bi); this.toast(r.msg); if (!r.ok) return; g.save(); g.sound.play('coin'); this.updateHud(); this.refresh(); }; cert.appendChild(sb); }
+        if (left) { const sb = el('button', 'tr-sell', `Sell it back now: ${formatMoney(sv)} <i class="${dv >= 0 ? 'up' : 'down'}">(${dv >= 0 ? '+' : '-'}${formatMoney(Math.abs(dv))})</i>`); sb.onclick = () => { const r = sellBond(s, bi); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.cashDone(r.got, r.msg); this.refresh(); }; cert.appendChild(sb); }
         list.appendChild(cert); });   // Build 227: sold back at today's rates: worth more if rates have fallen since you bought, less if they've risen
         body.appendChild(list); }
       body.appendChild(el('div', 'pc-note', 'Held to the end, a bond pays exactly what it says, whatever happens. Sold back early it fetches what it\'s worth at today\'s rates: more than you lent if rates have fallen since, less if they\'ve risen (and a small cut). Shares do better over time, but can fall; a bond can\'t.'));
     }, 'treasury');
+  }
+  // Build 232: money changed hands at a counter: the till rings, the sum floats up off you (green in, red out), and a
+  // slip says what was done, so there's no wondering whether it went through
+  cashDone(delta, msg) {
+    const g = this.game, s = this.state; g.sound.play('register');
+    if (delta) g.addFloat(`${delta > 0 ? '+' : '-'}${formatMoney(Math.abs(delta))}`, s.player.x, s.player.y - 1.6, delta > 0 ? '#7fe08a' : '#f08a73');
+    if (msg) this.toast(msg); this.updateHud(); const hb = document.querySelector('#panel-box'); if (hb) { hb.classList.remove('rung'); void hb.offsetWidth; hb.classList.add('rung'); }
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {

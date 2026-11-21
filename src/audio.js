@@ -217,6 +217,11 @@ const FX = {
   cascade(t) { this.ticks(t, 22, 0.015, 0.035, 1400, 1.5, 0.12, 0.009); this.noise(t, 0.5, 0.05, null, { f: 800, to: 300, attack: 0.05 }); },
   stake(t) { for (const d of [0, 0.22]) { this.noise(t + d, 0.05, 0.35, null, { f: 900, to: 300 }); this.osc('sine', 110, t + d, 0.1, 0.25, null, { to: 60 }); this.clank(t + d, 2000, 0.06); } },
   // --- market
+  register(t) {   // Build 232: cha-ching: the drawer's clunk, a bright two-note bell, coins settling
+    this.noise(t, 0.06, 0.14, null, { type: 'bandpass', f: 700 }); this.osc('square', 196, t, 0.05, 0.05);
+    this.osc('sine', 2637, t + 0.07, 0.45, 0.15, null, { decay: 0.45 }); this.osc('sine', 3520, t + 0.16, 0.6, 0.13, null, { decay: 0.6 });
+    for (let k = 0; k < 5; k++) { this.noise(t + 0.24 + k * 0.045, 0.02, 0.05, null, { type: 'highpass', f: 6000 }); this.osc('sine', 1600 + k * 230, t + 0.24 + k * 0.045, 0.05, 0.04); }
+  },
   coin(t) { this.noise(t, 0.02, 0.1, null, { type: 'highpass', f: 5000 }); this.osc('sine', 1318, t, 0.08, 0.14); this.osc('sine', 1975, t + 0.07, 0.22, 0.14, null, { decay: 0.3 }); },
   coins(t) { for (let k = 0; k < 3; k++) this.osc('sine', 1500 + k * 300, t + k * 0.05, 0.08, 0.08, null, { decay: 0.3 }); this.noise(t + 0.15, 0.04, 0.22, null, { f: 1000, to: 500 }); this.osc('sine', 150, t + 0.15, 0.08, 0.12, null, { to: 100 }); },   // coins on wood
   // --- the Root Cellar (Build 156)

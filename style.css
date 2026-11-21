@@ -653,3 +653,10 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 /* Build 230: the planter's fertiliser choice */
 .pl-fert { margin-top: 6px; font-size: 8px; } .pl-fert-pick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .pl-fert-gone { font-size: 7px; color: #a05030; align-self: center; }
 .pl-crop { font-size: 8px; margin: 5px 0 2px; padding: 4px 6px; background: #eef5ee; border: 2px solid #9cc4a8; color: #1f3a2a; } .pl-crop b { color: #2f6a4a; }
+/* Build 232: the planter's panel: room for both columns, so its facts don't wrap a word to a line */
+#panel-box[data-key="planter"] { width: 720px; max-width: 96vw; }
+#panel-box[data-key="planter"] .station-row > div:first-child { flex: 1; min-width: 0; }
+#panel-box[data-key="planter"] .station-row > .details { flex: 0 0 250px; }
+#panel-box[data-key="planter"] .details .pc-row { gap: 8px; } #panel-box[data-key="planter"] .details .pc-row span:last-child { text-align: right; }
+.gate-custom { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 8px; } .gate-custom input { width: 46px; font: inherit; font-size: 9px; padding: 3px; text-align: center; border: 2px solid #c9a86c; background: #fbf3df; } .gate-custom input.on { border-color: #4a7f33; background: #eef7e4; }
+#panel-box.rung { animation: rung 0.35s ease-out; } @keyframes rung { 0% { box-shadow: 0 0 0 0 rgba(246,196,83,0.9); } 100% { box-shadow: 0 0 0 14px rgba(246,196,83,0); } }

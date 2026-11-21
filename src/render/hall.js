@@ -118,3 +118,75 @@ export function palmSprite() {
     P.rect(3, 16, 10, 8, '#8a4a2a'); P.rect(2, 16, 12, 2, '#a85e34'); P.rect(2, 16, 12, 1, '#c27444'); P.rect(4, 22, 8, 2, '#6e3a20');
   });
 }
+// ---------- Build 232: furnishings, the rails that close off the staff side, and the front door seen from inside
+// A brass rail (w×14, w a multiple of 8): posts with ball tops, a rail between, a little gate-plate
+export function hallRailSprite(w) {
+  return sprite(`hRail${w}`, w, 14, P => {
+    P.rect(0, 3, w, 2, BRASS[0]); P.rect(0, 3, w, 1, BRASS[1]); P.rect(0, 9, w, 1, BRASS[2]);
+    for (let x = 0; x < w; x += 8) { P.rect(x + 1, 3, 2, 11, BRASS[2]); P.rect(x + 1, 3, 1, 11, BRASS[0]); P.rect(x, 1, 4, 3, BRASS[0]); P.px(x + 1, 1, BRASS[1]); }
+    P.rect(w - 3, 3, 2, 11, BRASS[2]); P.rect(w - 4, 1, 4, 3, BRASS[0]);
+    for (let x = 4; x < w - 4; x += 8) P.rect(x, 5, 3, 4, 'rgba(201,162,39,0.35)');   // the bars between
+    P.rect(0, 13, w, 1, 'rgba(0,0,0,0.25)');
+  });
+}
+// A leather armchair (16×16), facing you: red for the Bank, green for the Treasury
+export function armchairSprite(tone = 'red') {
+  const [a, b, c, d] = tone === 'green' ? ['#1f4a33', '#2f6a4a', '#122a20', '#4a8a64'] : ['#7a2a24', '#9a3a30', '#4a1a14', '#c86a5a'];
+  return sprite(`hChair${tone}`, 16, 16, P => {
+    P.rect(2, 1, 12, 8, a); P.rect(3, 2, 10, 6, b); for (const x of [5, 8, 11]) P.px(x, 4, c);   // the buttoned back
+    P.rect(0, 5, 3, 8, a); P.rect(13, 5, 3, 8, a); P.rect(0, 5, 3, 1, b); P.rect(13, 5, 3, 1, b);   // arms
+    P.rect(3, 8, 10, 4, b); P.rect(3, 8, 10, 1, d);   // the seat
+    P.rect(1, 12, 14, 2, c); P.rect(1, 14, 2, 2, BRASS[2]); P.rect(13, 14, 2, 2, BRASS[2]);
+  });
+}
+// A small round table (12×14) with a lamp or a newspaper
+export function sideTableSprite(v = 0) {
+  return sprite(`hTable${v}`, 12, 14, P => {
+    P.rect(1, 6, 10, 3, WOOD[3]); P.rect(1, 6, 10, 1, '#a0603a'); P.rect(5, 9, 2, 4, WOOD[2]); P.rect(3, 13, 6, 1, WOOD[2]);
+    if (v) { P.rect(3, 4, 6, 2, '#f2ecd8'); P.rect(4, 4, 4, 1, '#c8c0aa'); } else { P.rect(5, 2, 2, 4, BRASS[2]); P.rect(3, 0, 6, 3, '#2f7a4a'); P.rect(4, 0, 4, 1, '#4fae6a'); }
+  });
+}
+// The slip desk (24×18): a tall writing desk with slips, a pen on a chain and an inkwell
+export function slipDeskSprite() {
+  return sprite('hSlipDesk', 24, 18, P => {
+    P.rect(0, 4, 24, 4, WOOD[3]); P.rect(0, 4, 24, 1, '#a0603a'); P.rect(1, 8, 22, 8, WOOD[1]); P.rect(2, 9, 20, 6, WOOD[0]); P.rect(0, 16, 24, 2, WOOD[2]);
+    for (const x of [3, 9, 15]) { P.rect(x, 2, 5, 3, '#f2ecd8'); P.rect(x + 1, 3, 3, 1, '#c8c0aa'); }
+    P.rect(20, 2, 2, 2, '#1a1a2a'); P.px(21, 1, BRASS[1]);
+  });
+}
+// A tall case clock (12×30): its face, a brass pendulum through the glass
+export function caseClockSprite(swing = 0) {
+  return sprite(`hClock${swing % 2}`, 12, 30, P => {
+    P.rect(1, 0, 10, 30, WOOD[0]); P.rect(0, 0, 12, 2, WOOD[3]); P.rect(0, 27, 12, 3, WOOD[2]);
+    P.disc(6, 6, 4, '#f2ecd8'); P.px(6, 3, '#2a1a10'); P.px(6, 4, '#2a1a10'); P.px(7, 6, '#2a1a10'); P.px(8, 6, '#2a1a10');
+    P.rect(3, 12, 6, 13, '#2a1a10'); P.rect(4, 13, 4, 11, '#3a2416'); P.rect(swing % 2 ? 6 : 5, 13, 1, 8, BRASS[0]); P.disc(swing % 2 ? 6 : 5, 21, 1, BRASS[1]);
+  });
+}
+// A display case (28×22): glass on a dark plinth, a gold-edged bond certificate inside
+export function bondCaseSprite() {
+  return sprite('hBondCase', 28, 22, P => {
+    P.rect(1, 12, 26, 10, WOOD[0]); P.rect(1, 12, 26, 1, WOOD[3]); P.rect(0, 20, 28, 2, WOOD[2]);
+    P.rect(2, 1, 24, 11, 'rgba(200,230,240,0.35)'); P.rect(2, 1, 24, 1, '#e8f6fa'); P.rect(2, 1, 1, 11, '#cfe6ee'); P.rect(25, 1, 1, 11, '#cfe6ee');
+    P.rect(6, 4, 16, 8, '#f6efd8'); P.rect(6, 4, 16, 1, BRASS[0]); P.rect(6, 11, 16, 1, BRASS[0]); P.rect(6, 4, 1, 8, BRASS[0]); P.rect(21, 4, 1, 8, BRASS[0]);
+    P.rect(9, 6, 8, 1, '#9a8a6a'); P.rect(9, 8, 6, 1, '#9a8a6a'); P.disc(18, 9, 1, '#c8402a');   // the certificate, its seal
+  });
+}
+// The directory board in the lobby (24×28): which way the Bank, the trading floor and the Treasury are
+export function directorySprite() {
+  return sprite('hDirectory2', 32, 28, (P, ctx) => {
+    P.rect(15, 16, 2, 11, BRASS[2]); P.rect(11, 26, 10, 2, BRASS[2]);
+    P.rect(0, 0, 32, 17, WOOD[2]); P.rect(1, 1, 30, 15, '#1f2a24');
+    drawText(ctx, 'BANK', 2, 2, '#f0d470', 1, null); drawText(ctx, 'FLOOR', 2, 7, '#e8f2ea', 1, null); drawText(ctx, 'BONDS', 2, 12, '#7fe08a', 1, null);
+    for (const y of [3, 8, 13]) { P.rect(24, y + 1, 5, 1, '#e8f2ea'); P.px(28, y, '#e8f2ea'); P.px(28, y + 2, '#e8f2ea'); P.px(27, y - 1 + 0, '#e8f2ea'); }   // arrows: all of it is that way
+  });
+}
+// The front door, seen from inside (32×18): a stone frame in the bottom wall, two panelled leaves with glass, daylight
+export function hallDoorSprite(open = false) {
+  return sprite(`hDoor${open ? 1 : 0}`, 32, 18, P => {
+    P.rect(0, 0, 32, 18, STONE[2]); P.rect(0, 0, 32, 2, STONE[3]); P.rect(1, 2, 2, 16, STONE[0]); P.rect(29, 2, 2, 16, STONE[0]);
+    P.rect(3, 2, 26, 16, open ? '#f6e6b0' : '#2a1a10');
+    if (!open) for (const x of [4, 16]) { P.rect(x, 3, 12, 15, WOOD[1]); P.rect(x, 3, 12, 1, WOOD[3]); P.rect(x + 2, 5, 8, 5, '#cfe6ee'); P.rect(x + 2, 5, 8, 1, '#f2fbff'); P.rect(x + 2, 12, 8, 4, WOOD[0]); }
+    if (!open) { P.rect(14, 10, 1, 3, BRASS[1]); P.rect(17, 10, 1, 3, BRASS[1]); }
+    P.rect(0, 0, 32, 1, BRASS[0]);
+  });
+}

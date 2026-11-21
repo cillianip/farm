@@ -10,7 +10,7 @@ import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite,
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
-import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite } from './render/hall.js';
+import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, hallDoorSprite } from './render/hall.js';
 import { pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
@@ -1517,8 +1517,9 @@ export class Game {
     img(rugSprite(Math.round(H.bankArea.w * 16), Math.round(H.bankArea.h * 16), 'blue'), X(H.bankArea.x), Y(H.bankArea.y));
     img(rugSprite(Math.round(H.treasuryArea.w * 16), Math.round(H.treasuryArea.h * 16), 'green'), X(H.treasuryArea.x), Y(H.treasuryArea.y));
     img(vaultDoorSprite(false, true, 'VAULT'), X(H.vault.x), Y(0));   // the Bank's strongroom door in its back wall
-    // the front door, in the bottom wall, and its mat
-    { const dx = X(H.door.x) - 9 * u, dy = Y(Hh - 1); ctx.fillStyle = '#c9a227'; ctx.fillRect(dx, dy, 18 * u, 2 * u); ctx.fillStyle = '#0b0807'; ctx.fillRect(dx + 2 * u, dy + 2 * u, 14 * u, T - 2 * u); ctx.fillStyle = '#7a2a24'; ctx.fillRect(dx + u, Y(Hh - 1) - 4 * u, 16 * u, 4 * u); ctx.fillStyle = '#5e1f1a'; ctx.fillRect(dx + u, Y(Hh - 1) - u, 16 * u, u); drawText(ctx, 'WAY OUT', Math.round(X(H.door.x) - textWidth('WAY OUT', u) / 2), Math.round(dy + 6 * u), '#f6c453', u, null); }
+    // Build 232: the front door in the bottom wall, two panelled leaves with glass (open as you go through), a mat inside it
+    img(rugSprite(30, 12, 'red'), X(H.door.x) - 15 * u, Y(Hh - 1) - 13 * u);
+    img(hallDoorSprite(/^hall/.test(this.stairs?.dir || '')), X(H.door.x) - 16 * u, Y(Hh - 1));
     // the big board: each company's price and move in lights, the morning's news running under it
     { const bx = X(H.board.x), by = Y(0) + 3 * u, bw = H.board.w * T, bh = 2 * T - 2 * u, X0 = EX.ensureEx(s);
       ctx.fillStyle = '#8a6a18'; ctx.fillRect(bx - 2 * u, by - 2 * u, bw + 4 * u, bh + 4 * u); ctx.fillStyle = '#c9a227'; ctx.fillRect(bx - 2 * u, by - 2 * u, bw + 4 * u, u);
@@ -1552,6 +1553,11 @@ export class Game {
     person(6, H.queue[0].x, H.queue[0].y, 'up');
     drawables.push({ y: H.bank.y + 1, draw: () => img(bankCounterSprite(), X(H.bank.x), Y(H.bank.y + 1) - 40 * u) });
     drawables.push({ y: H.bankBench.y + 0.2, draw: () => img(hallBenchSprite(), X(H.bankBench.x), Y(H.bankBench.y + 0.2) - 14 * u) });
+    // Build 232: the rails round the Bank's staff side, and the furnishings
+    for (const r of H.rails) drawables.push({ y: r.y + 0.1, draw: () => img(hallRailSprite(Math.max(8, Math.round(r.w * 16 / 8) * 8)), X(r.x), Y(r.y + 0.1) - 14 * u) });
+    for (const q of H.props) drawables.push({ y: q.y + 0.15, draw: () => { const at = (im, w, h, cxOff = true) => img(im, cxOff ? X(q.x) - w / 2 * u : X(q.x), Y(q.y + 0.15) - h * u);
+      if (q.k === 'chair') at(armchairSprite(q.tone), 16, 16); else if (q.k === 'table') at(sideTableSprite(q.v), 12, 14); else if (q.k === 'slipdesk') at(slipDeskSprite(), 24, 18, false);
+      else if (q.k === 'clock') at(caseClockSprite(Math.floor(now / 1000)), 12, 30); else if (q.k === 'case') at(bondCaseSprite(), 28, 22, false); else if (q.k === 'bench') at(hallBenchSprite(), 32, 14, false); else if (q.k === 'directory') at(directorySprite(), 32, 28); } });
     // the Treasury: two clerks at their windows, the room behind them dark
     drawables.push({ y: H.treasury.y - 0.6, draw: () => { ctx.fillStyle = '#1a1410'; for (const wx of [22, 74]) ctx.fillRect(X(H.treasury.x) + wx * u, Y(H.treasury.y + H.treasury.h) - 52 * u + 20 * u, 26 * u, 16 * u); } });
     H.clerks.forEach((cx2, i) => person(5 + i * 4, cx2, H.treasury.y + 0.95, beat(i + 9, 2100) === 3 ? 'left' : 'down', 0, 0, H.treasury.y + H.treasury.h - 0.88));   // and at the windows, the counter hiding their legs
@@ -1666,7 +1672,7 @@ export class Game {
     const St = MARKET.store; out.push({ kind: 'mstore', near: { x: St.x, y: St.y, w: 1, h: 1 }, rect: [St.x * 16 - 1, (St.y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : 'Tent chest') + '  (E: open)' });
     const F = MARKET.fountain; out.push({ kind: 'fountain', near: F, rect: [F.x * 16, F.y * 16 - 4, F.w * 16, F.h * 16 + 4], label: it ? 'The fountain' : 'Drink' });
     if (!s.player.sit) MARKET.seats.forEach((q, bi) => out.push({ kind: 'seat', bench: bi, near: { x: q.x, y: q.y, w: q.w, h: 1 }, rect: [q.x * 16, (q.y + 1) * 16 - 16, q.w * 16, 16], label: 'Sit down' }));   // Build 127
-    { const Ex = MARKET.exchange; out.push({ kind: 'hallDoor', near: { x: Ex.door.x - 0.6, y: Ex.door.y - 0.4, w: 1.2, h: 1 }, rect: [Ex.x * 16, Ex.y * 16, 76, 72], label: 'The Exchange  (walk in)' }); }   // Build 222: a building now
+    // Build 232: the Exchange has no click: you walk in at its door, as at the cellar
     const H = MARKET.homeSign; out.push({ kind: 'homesign', near: { x: H.x, y: H.y, w: 1, h: 1 }, rect: [H.x * 16 - 10, (H.y + 1) * 16 - 22, 36, 12], label: "Walk home  (an hour)" });
     return out;
   }

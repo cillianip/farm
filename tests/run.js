@@ -2729,6 +2729,19 @@ await test('Build 230: a planter shown a bag tops up only with bags of that kind
   assert.equal(T.obj.slots.find(sl => sl?.fert === A)?.qty, 20, 'the other kind stays in the chest');
   S.setPlanterFert(s, P.x, P.y, null); o.bags = []; T.obj.slots[1] = null; S.supplyPass(s); assert.ok(o.bags.length, 'any bag again');
 });
+await test('Build 232: a planter works a bag into a bed with a growing plant and no fertiliser (a regrowing crop just picked), and never touches the plant; a seed gate takes any ratio from 1 in 2 to 1 in 500', () => {
+  const s = S.makeModelFarm(), w = s.world, P = S.machineTiles(s, 'planter')[0], o = P.t.obj.kind === 'planter' ? P.t.obj : S.stackedOf(P.t, 'planter');
+  o.seeds = []; o.bags = [{ fert: { name: 'Test bag', stats: { yield: 0.5 } }, qty: 3 }]; o.job = null;
+  let bed = null; for (let dy = -2; dy <= 2 && !bed; dy++) for (let dx = -2; dx <= 2; dx++) { const b = w.tiles[(P.y + dy) * w.w + P.x + dx]; if (b?.tilled && !b.obj) { bed = b; break; } }
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const b = w.tiles[(P.y + dy) * w.w + P.x + dx]; if (b?.tilled && b !== bed) b.fert = { name: 'old' }; }   // only the one bed wants it
+  const sp = Object.values(s.species)[0].id; bed.crop = { speciesId: sp, growth: 40, health: 100, dead: false, harvests: 1 }; bed.fert = null; const before = { ...bed.crop };
+  for (let k = 0; k < 40; k++) { s.minutes += 5; S.planterTick(s, 5); }
+  assert.equal(bed.fert?.name, 'Test bag', 'the bag went in round the plant'); assert.equal(bed.crop.speciesId, before.speciesId); assert.equal(bed.crop.growth, before.growth, 'the plant is untouched');
+  bed.crop.dead = true; bed.fert = null; const left = o.bags.reduce((a, b) => a + b.qty, 0); for (let k = 0; k < 40; k++) { s.minutes += 5; S.planterTick(s, 5); } assert.equal(bed.fert, null, 'not a withered one'); assert.equal(o.bags.reduce((a, b) => a + b.qty, 0), left);
+  const g = { kind: 'gate' }, T = w.tiles.find(t => t.belt && !t.obj); T.obj = g; const i = w.tiles.indexOf(T), gx = i % w.w, gy = (i - gx) / w.w;
+  assert.ok(S.setGateKeepN(s, gx, gy, 37).ok); assert.equal(S.gateKeepN(g), 37); assert.equal(S.setGateKeepN(s, gx, gy, 1).ok, false); assert.equal(S.setGateKeepN(s, gx, gy, 501).ok, false);
+  assert.ok(S.setGateKeep(s, gx, gy, 0).ok); assert.equal(S.gateKeepN(g), 4, 'a preset clears the custom one');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
