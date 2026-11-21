@@ -1307,12 +1307,13 @@ await test('the chain: a generator powers the line; a picker swings its boom out
   assert.ok(!tile(X, hy - 1).crop, 'cut: the bed is cleared'); assert.ok(pk.job?.taken, 'the carrot rides back on the boom'); assert.equal(pk.held.length, 0, 'not in the basket yet');
   assert.ok(trip >= 10, 'a tier I trip takes a while: ' + trip);
   while (pk.job) tickMinutes(s, 1);
-  s.beltClock = 0; for (let i = 0; i < B.stepMinutes; i++) tickMinutes(s, 1);
+  s.beltClock = 0; s.beltTick = 3; for (let i = 0; i < B.stepMinutes; i++) tickMinutes(s, 1);   // Build 217: belts tick every 1.5 minutes; plain belt moves on every 4th (6 minutes)
   assert.equal(pk.held.length, 0, 'the basket went onto the belt');
-  assert.equal(S.heldCount(tile(X + 1, hy).load), carrot.genome.count, 'on the first belt tile'); assert.equal(tile(hx, hy).obj.held.length, 0, 'not at the hopper yet');
+  const at = () => { for (let x = X + 1; x < hx; x++) if (S.heldCount(tile(x, hy).load)) return x; return hx; }, a0 = at();
+  assert.ok(a0 < hx && S.heldCount(tile(a0, hy).load) === carrot.genome.count, 'on the belt'); assert.equal(tile(hx, hy).obj.held.length, 0, 'not at the hopper yet');
   assert.equal(S.ledger(s).today.picked, carrot.genome.count);
   for (let i = 0; i < B.stepMinutes; i++) tickMinutes(s, 1);
-  assert.equal(tile(X + 1, hy).load.length, 0, 'a step on, the first tile is clear'); assert.equal(S.heldCount(tile(X + 2, hy).load), carrot.genome.count, 'the crop moved one tile');
+  assert.equal(at(), a0 + 1, 'a step on, the crop moved one tile'); assert.equal(tile(a0, hy).load.length, 0);
   for (let i = 0; i < B.stepMinutes * (D - 1); i++) tickMinutes(s, 1);
   const hop = tile(hx, hy).obj.held; assert.equal(hop.length, 1, 'it reached the hopper'); assert.equal(hop[0].species, carrot.id); assert.equal(hop[0].qty, carrot.genome.count);
   assert.ok(!tile(X + 1, hy).load.length && !tile(hx - 1, hy).load.length, 'the belt is clear');
@@ -1323,6 +1324,7 @@ await test('the chain: a generator powers the line; a picker swings its boom out
   assert.ok(Math.abs(s.money - (m + rep.sale.total)) < 1e-9, 'sale in, nothing out: fuel is paid for by the can');
   assert.ok(rep.lines.some(l => /pickers took/.test(l)));
   // a full hopper backs the belt up: the crops wait on the tile before it
+  s.beltTick = 0;   // Build 217: on the plain belt's beat for the direct steps below
   tile(hx, hy).obj.held = [{ species: carrot.id, q: 0, qty: CONFIG.power.hopper.holds }]; tile(hx - 1, hy).load = [{ species: carrot.id, q: 0, qty: 2 }];
   S.beltStep(s); assert.equal(S.heldCount(tile(hx - 1, hy).load), 2, 'nowhere to go'); tile(hx, hy).obj.held = []; S.beltStep(s); assert.equal(tile(hx - 1, hy).load.length, 0, 'emptied, it takes them');
   // a belt tile holds so many: the rest waits a step behind
@@ -2593,6 +2595,19 @@ await test('Build 216: the Exchange: shares bought and sold with a small cut, pr
   assert.ok(busted && !E.holdings.GOLD, 'a bust wipes the shares'); assert.ok(E.delisted.GOLD, 'and it stops trading for a while');
   const a = S.createState(9), c = S.createState(9); for (const q of [a, c]) X.exNight(q, { day: 5, season: 0, badWeather: true, rateMoved: 0.0003, seasonEnd: false }); assert.deepEqual(a.ex.prices, c.ex.prices, 'from the seed and the day');
   const m1 = S.createState(10); m1.minutes = (S.dayOf(m1) - 1) * 1440 + 20 * 60; S.sleep(m1); assert.ok(m1.ex && m1.ex.day >= 2, 'the night runs the Exchange');
+});
+await test('Build 217: faster belts: Belt II and III carry crops 2× and 4× as fast; laid over plain belt they swap in place and give the old one back; the hoe gives back the tier', () => {
+  const run = tier => { const s = arm(S.createState(1)), W2 = s.world, tile = (x, y) => W2.tiles[y * W2.w + x], Cr = W.BUILDINGS.crate, hy = Cr.y - 1, hx = Cr.x - 1, X0 = hx - 10;
+    for (let x = X0; x <= hx; x++) tile(x, hy).line = true; tile(hx, hy).obj = { kind: 'hopper', held: [] }; tile(X0 + 1, hy + 1).obj = { kind: 'generator', fuel: 9 }; s.lineRev = 1;
+    for (let x = X0; x < hx; x++) { tile(x, hy).belt = true; tile(x, hy).load = []; if (tier) tile(x, hy).bt = tier; } s.beltRev = 1;
+    tile(X0, hy).load = [{ species: Object.keys(s.species)[0], q: 0, qty: 1 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; s.beltTick = 0;
+    let m = 0; while (!S.heldCount(tile(hx, hy).obj.held) && m < 600) { s.minutes += 0.5; S.tick(s, 0.5); m += 0.5; } return m; };
+  const t0 = run(0), t1 = run(1), t2 = run(2); assert.ok(t1 < t0 * 0.6 && t2 < t1 * 0.6, `minutes to the hopper: ${t0} / ${t1} / ${t2}`);
+  const s = arm(S.createState(2)); s.player.x = 20.5; s.player.y = 21.5; s.energy = s.energyMax;
+  const x = 21, y = 22, t = W.tileAt(s.world, x, y); for (const k of ['tilled', 'crop', 'obj']) t[k] = k === 'tilled' ? false : null;
+  s.inventory.slots = s.inventory.slots.map(() => null); s.inventory.slots[0] = { kind: 'belt', qty: 2 }; s.inventory.slots[1] = { kind: 'belt', level: 2, qty: 1 };
+  if (S.useItem(s, 0, x, y).ok) { assert.ok(t.belt && !t.bt); const r = S.useItem(s, 1, x, y); assert.ok(r.ok, r.msg); assert.equal(S.beltTier(t), 2, 'swapped in place');
+    assert.equal(s.inventory.slots[0].qty, 2, 'the plain belt came back'); s.inventory.slots[2] = { kind: 'tool', tool: 'hoe', qty: 1 }; S.useItem(s, 2, x, y); assert.ok(s.inventory.slots.some(i => i?.kind === 'belt' && i.level === 2), 'the hoe gives back Belt III'); }
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

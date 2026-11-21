@@ -356,8 +356,8 @@ export function tick(state, dtMinutes, opts = {}) {
     if (Math.floor((now - dtMinutes) / 60) !== Math.floor(now / 60) && hr0 >= CONFIG.time.wakeHour && hr0 < 20) machinePass(state);   // planters work once an hour
     planterTick(state, dtMinutes);   // planters swing a drill out to one bed at a time (Build 98)
     pickerTick(state, dtMinutes);   // pickers work all the time you are awake, one crop per swing of the boom
-    state.beltClock = (state.beltClock || 0) + dtMinutes; const step = CONFIG.power.belt.stepMinutes;   // the belts move a tile every few minutes
-    if (state.beltClock >= step) { const n = Math.min(8, Math.floor(state.beltClock / step)); state.beltClock -= n * step; for (let i = 0; i < n; i++) beltStep(state); }
+    state.beltClock = (state.beltClock || 0) + dtMinutes; const step = CONFIG.power.belt.tick;   // the belts step every tick; each tier's tiles move on their own beat (Build 217)
+    if (state.beltClock >= step) { const n = Math.min(32, Math.floor(state.beltClock / step)); state.beltClock -= n * step; for (let i = 0; i < n; i++) { state.beltTick = (state.beltTick || 0) + 1; beltStep(state); } }
     dryerPass(state);   // after the belts, so what just arrived goes straight in
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
@@ -506,7 +506,7 @@ export function parkTruck(state) {
   // Build 94: the spot grows with the truck. Anything you laid where the longer truck now parks goes back to the farm chest.
   const T = truckSpotOf(state), back = it => addItem(state.chest, it);
   for (let y = T.y; y < T.y + T.h; y++) for (let x = T.x; x < T.x + T.w; x++) { const t = tileAt(state.world, x, y); if (t && (t.t === 'grass' || t.t === 'truck')) {
-    if (t.belt) { back({ kind: 'belt', qty: 1 }); for (const it of t.load || []) back(pileItem(it)); state.beltRev = (state.beltRev || 0) + 1; }
+    if (t.belt) { back({ kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); delete t.bt; for (const it of t.load || []) back(pileItem(it)); state.beltRev = (state.beltRev || 0) + 1; }
     if (t.obj && t.t === 'grass') { const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; back(it); }
     t.t = 'truck'; t.tilled = false; t.crop = null; t.obj = null; t.belt = false; t.load = null; } }
   const inSpot = (x, y) => x >= T.x - 0.3 && x < T.x + T.w + 0.3 && y >= T.y - 0.3 && y < T.y + T.h + 0.3;   // nobody left standing where it parks
@@ -680,7 +680,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.ready) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : 'No pocket free'); }   // Build 171: the fuel in its tank comes back with it, or it stays put
       if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; t.obj = null; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
     // the belt sits over pipe and line, so the hoe lifts it first
-    if (t.belt) { if (t.load?.length) return fail('Empty it first'); if (!hasRoom(state.inventory, { kind: 'belt', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'belt', qty: 1 }); t.belt = false; t.load = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Belt up' }; }
+    if (t.belt) { if (t.load?.length) return fail('Empty it first'); if (!hasRoom(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); t.belt = false; delete t.bt; t.load = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Belt up' }; }
     // under a bed they stay put: flatten the bed first, then the hoe lifts them
     if (t.pipe && !t.tilled) { if (!hasRoom(state.inventory, { kind: 'pipe', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'pipe', qty: 1 }); t.pipe = false; state.pipeRev = (state.pipeRev || 0) + 1; return { ok: true, msg: '', float: 'Pipe up' }; }
     if (t.line && !t.tilled) { if (!hasRoom(state.inventory, { kind: 'line', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'line', qty: 1 }); t.line = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Line up' }; }
@@ -772,10 +772,15 @@ export function useItem(state, slotIndex, x, y) {
     if (!isCleared(state.world, x, y) || t.t !== 'grass') return fail('Belt goes on clear ground');
     if (t.tilled || t.crop) return fail(t.crop ? 'A plant grows there' : 'Not through a bed: flatten it first');
     if (t.obj && t.obj.kind !== 'sprinkler') return fail('Something stands there');   // Build 170: a sprinkler (and a tower on it) stands on a post the belt runs under
+    if (t.belt && (item.level || 0) > beltTier(t)) {   // Build 217: a better belt laid over a worse one replaces it; the old one comes back
+      const old = { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }; removeFromSlot(state.inventory, slotIndex, 1);
+      if (addItem(state.inventory, old)) addItem(state.chest, old);
+      t.bt = item.level; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: CONFIG.power.belt.tiers[item.level].name };
+    }
     if (t.belt) return turnBelt(state, x, y);   // Build 183: belt in hand on a belt turns it
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.belt = true; t.load = []; t.bdir = layBeltDir(state, x, y); state.beltRev = (state.beltRev || 0) + 1;
+    t.belt = true; t.load = []; t.bdir = layBeltDir(state, x, y); if (item.level) t.bt = item.level; else delete t.bt; state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: '', float: beltRunning(state, x, y) ? 'Laid' : 'Laid (still)' };
   }
   if (item.kind === 'dcrate') {   // an older save's crate in a pocket: it goes on the gravel like a free one
@@ -1387,6 +1392,9 @@ function recMove(src, srcPos, dst, dstPos, n, units = null) {
   const srcStart = src != null ? (REC.out.get(src) || 0) : 0; if (src != null) REC.out.set(src, srcStart + n);
   REC.ev.push({ src, srcPos, srcStart, dst, dstPos, n, units });
 }
+// Build 217: a belt tile's tier (0 Belt, 1 Belt II, 2 Belt III) and how many ticks between its moves
+export const beltTier = t => Math.min(CONFIG.power.belt.tiers.length - 1, t?.bt || 0);
+export const beltEvery = t => CONFIG.power.belt.tiers[beltTier(t)].every;
 export function beltStep(state) {
   const w = state.world, B = CONFIG.power.belt, net = beltNet(state), pw = lineNet(state), idx = (x, y) => y * w.w + x;
   const tiles = [...net.dist.entries()].sort((a, b) => a[1] - b[1]);
@@ -1394,6 +1402,7 @@ export function beltStep(state) {
   REC = { before: new Map(tiles.map(([k]) => [k, heldCount(w.tiles[k].load)])), out: new Map(), ev: [] };
   for (const [k, d] of tiles) {
     const x = k % w.w, y = (k - x) / w.w, t = w.tiles[k]; if (!t.load?.length) continue;
+    if ((state.beltTick || 0) % beltEvery(t)) continue;   // Build 217: not this tile's beat
     if (isSorter(t.obj?.kind)) { splitStep(state, t, x, y, net); continue; }
     const nx = net.next.get(k); if (!nx) continue; const n = w.tiles[nx.k];   // Build 183: on the way it points, only
     if (nx.sink) { const was = unitsOf(t.load), h0 = was.length; sinkTake(state, n, t.load); const m = h0 - heldCount(t.load); recMove(k, null, null, ctr(nx.k), m, was.slice(0, m)); }
@@ -1416,7 +1425,7 @@ export function beltStep(state) {
     for (const o of by) { recMove(null, [x + 0.5, y + 0.5], o.k, null, pour(t.obj.out, o.t.load = o.t.load || [], B.holds, true)); if (!t.obj.out.length) break; }
   }
   // where each crop on a moved tile was before this step, slot by slot, front first
-  const R = REC; REC = null; const anim = { tiles: new Map(), gone: [] };
+  const R = REC; REC = null; const anim = { tiles: new Map(), gone: [], tick: state.beltTick || 0 };
   const sorter = k => isSorter(w.tiles[k].obj?.kind), slot = (k, i) => { const x = k % w.w; return beltSlot(state, x, (k - x) / w.w, i); };
   const touched = new Set(); for (const e of R.ev) { if (e.src != null) touched.add(e.src); if (e.dst != null) touched.add(e.dst); }
   for (const k of touched) {
@@ -1424,8 +1433,9 @@ export function beltStep(state) {
     const out = R.out.get(k) || 0, remain = Math.max(0, (R.before.get(k) || 0) - out), from = [];
     for (let j = 0; j < remain; j++) from.push(slot(k, j + out));
     for (const e of R.ev) if (e.dst === k) for (let i = 0; i < e.n; i++) from.push(e.src == null ? e.srcPos : sorter(e.src) ? ctr(e.src) : slot(e.src, e.srcStart + i));
-    anim.tiles.set(k, { n: heldCount(w.tiles[k].load), from });
+    anim.tiles.set(k, { n: heldCount(w.tiles[k].load), from, tick: state.beltTick || 0, every: beltEvery(w.tiles[k]) });
   }
+  { const prev = BELT_ANIM.get(state); if (prev) for (const [k, v] of prev.tiles) if (!anim.tiles.has(k) && !touched.has(k) && (anim.tick - v.tick) < v.every) anim.tiles.set(k, v); }   // Build 217: a slow belt's crops are still sliding
   for (const e of R.ev) if (e.dst == null && e.units && e.src != null && !sorter(e.src)) e.units.forEach((it, i) => anim.gone.push({ it, from: slot(e.src, e.srcStart + i), to: e.dstPos }));
   BELT_ANIM.set(state, anim);
 }

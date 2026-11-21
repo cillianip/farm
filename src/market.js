@@ -372,6 +372,7 @@ export function merchantOffers(state, key) {
     out.push({ id: 'pipe', name: `Pipe ×${CONFIG.pipe.packSize}`, price: mk(CONFIG.pipe.packPrice), item: { kind: 'pipe', qty: CONFIG.pipe.packSize }, effect: 'In your pocket now, not tonight' });
     out.push({ id: 'line', name: `Power line ×${P.line.packSize}`, price: mk(P.line.packPrice), item: { kind: 'line', qty: P.line.packSize }, effect: 'In your pocket now, not tonight' });
     out.push({ id: 'belt', name: `Belt ×${P.belt.packSize}`, price: mk(P.belt.packPrice), item: { kind: 'belt', qty: P.belt.packSize }, effect: 'In your pocket now, not tonight' });
+    P.belt.tiers.slice(1).forEach((tier, i) => out.push({ id: 'belt' + (i + 1), name: `${tier.name} ×${P.belt.packSize}`, price: mk(tier.packPrice), item: { kind: 'belt', level: i + 1, qty: P.belt.packSize }, effect: `${P.belt.tiers[0].every / tier.every}× as fast as plain belt, in your pocket now` }));   // Build 217
   }
   return out;
 }

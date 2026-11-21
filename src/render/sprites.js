@@ -704,9 +704,9 @@ export function gateSprite(keep = 1) {
     P.rect(11, 4, 1, 3, '#2f6a22'); P.rect(9, 4, 2, 1, '#5cb85c'); P.rect(10, 3, 1, 1, '#5cb85c'); P.rect(12, 4, 2, 1, '#5cb85c'); P.rect(12, 3, 1, 1, '#9be06a');   // a sprout: it keeps some back for seed
   });
 }
-export function beltSprite(mask = 0, dir = -1, frame = 0, still = false) {   // Build 183: `still` dims the arrows of a belt that isn't running
-  return sprite(`belt${mask}:${dir}:${frame}${still ? 's' : ''}`, 16, 16, P => {
-    const frameC = '#3a3a44', band = '#55566a', tread = '#6c6e84', chev = still ? '#878aa0' : '#b9bdd0';
+export function beltSprite(mask = 0, dir = -1, frame = 0, still = false, tier = 0) {   // Build 183: `still` dims the arrows of a belt that isn't running; Build 217: tier II steel blue, III bronze and gold
+  return sprite(`belt${mask}:${dir}:${frame}${still ? 's' : ''}${tier ? 't' + tier : ''}`, 16, 16, P => {
+    const [frameC, band, tread, chevOn, chevOff] = [['#3a3a44', '#55566a', '#6c6e84', '#b9bdd0', '#878aa0'], ['#24344a', '#3f5f84', '#56789e', '#cfe6ff', '#8aa8c8'], ['#3b2a14', '#7a5a2a', '#957040', '#ffe27a', '#c9a227']][tier] || [], chev = still ? chevOff : chevOn;
     const H = (x0, x1) => { P.rect(x0, 4, x1 - x0, 8, frameC); P.rect(x0, 5, x1 - x0, 6, band); };
     const V = (y0, y1) => { P.rect(4, y0, 8, y1 - y0, frameC); P.rect(5, y0, 6, y1 - y0, band); };
     if (!mask) H(1, 15);

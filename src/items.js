@@ -56,7 +56,7 @@ export function itemName(it, species) {
   if (it.kind === 'fuel') return 'Fuel';
   if (it.kind === 'cover') return 'Bed cover';
   if (it.kind === 'bottle') return it.sips > 0 ? `Water bottle (${it.sips}/4)` : 'Empty bottle';
-  if (it.kind === 'belt') return 'Belt';
+  if (it.kind === 'belt') return CONFIG.power.belt.tiers[Math.min(2, it.level || 0)].name;   // Build 217: Belt, Belt II, Belt III
   if (it.kind === 'picker') return CONFIG.power.picker.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'planter') return CONFIG.power.planter.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'hopper') return 'Hopper';
