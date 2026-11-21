@@ -533,3 +533,18 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 #panel-box[data-key="clock"] .clk-crate .clk-grid { gap: 3px; } #panel-box[data-key="clock"] .clk-crate .clk-slot { min-height: 50px; padding: 1px; }
 #panel-box[data-key="clock"] .clk-ic { width: 24px; height: 24px; } #panel-box[data-key="clock"] .clk-what { font-size: 5px; } #panel-box[data-key="clock"] .clk-worth { font-size: 6px; }
 #panel-box[data-key="clock"] .clk-crate-tag { font-size: 5px; min-height: 14px; } #panel-box[data-key="clock"] .clk-crate-res { font-size: 6px; }
+
+/* ---------- Build 213: blackjack */
+#panel-box[data-key="bj"] { width: 660px; max-height: 90vh; }
+#panel-box[data-key="bj"] .cz-bar { position: sticky; bottom: -14px; z-index: 5; background: #f5e6c3; margin: 0 -14px -14px; padding: 10px 14px; border-top: 3px solid #c9a86c; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bj-felt { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-height: 300px; }
+.bj-felt.high { background: radial-gradient(ellipse at 50% 40%, #3a5a90 0%, #2a3f6a 55%, #1c2a4a 100%); }
+.bj-row, .bj-hand { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+.bj-hands { display: flex; gap: 18px; justify-content: center; }
+.bj-hand { padding: 6px 10px; border: 2px solid transparent; } .bj-hand.now { border-color: #ffe27a; box-shadow: 0 0 10px rgba(255,226,122,0.5); }
+.bj-hand.win, .bj-hand.blackjack { border-color: #8fe08a; } .bj-hand.lose, .bj-hand.bust { opacity: 0.75; }
+.bj-lab { color: #f5e6c3; font-size: 8px; } .bj-lab b { color: #ffe27a; font-weight: normal; }
+.bj-cards { display: flex; gap: 4px; min-height: 60px; } .bj-card canvas { display: block; width: 44px; height: 60px; image-rendering: pixelated; filter: drop-shadow(2px 3px 0 rgba(0,0,0,0.35)); }
+.bj-card.fresh { animation: bjin 0.3s ease-out both; } @keyframes bjin { 0% { transform: translate(40px, -30px) rotate(8deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.bj-empty { color: #c9b48a; font-size: 8px; align-self: center; padding: 20px 0; }
+.bj-msg { text-align: center; color: #ffe27a; font-size: 10px; min-height: 14px; }

@@ -401,7 +401,7 @@ export function eggBotStep(state) {
 // A strong-room behind the iron door in the cellar's back wall, open once the farm has sold $100K in its life. Its
 // first game, the Auction (see below), keeps to the left half of the room; the right half waits for other tables.
 export const VAULT = {
-  w: 14, h: 10,
+  w: 32, h: 12,   // Build 213: a grand hall, wider than the screen (the view follows you): the Auction, two blackjack tables, a pachinko parlour
   door: { x: 3.3, y: 1.5 }, foot: { x: 3.3, y: 3.2 },   // the iron door back to the cellar, in the back wall
   // Build 209: the auction keeps to the left half (the right is kept for other tables): the bid board on the wall, the lot
   // table under it with the auctioneer beside it, a row of stands facing it (the regulars', and yours at the end)
@@ -410,9 +410,20 @@ export const VAULT = {
   lot: { x: 3.4, y: 3.3, w: 4, h: 1.1 },
   auctioneer: { x: 8, y: 3.4 },
   desks: [{ x: 3, y: 6.2 }, { x: 4.6, y: 6.2 }, { x: 6.2, y: 6.2 }], mine: { x: 7.8, y: 6.2 },
-  lamps: [7.2, 9.6, 12.3],
+  lamps: [7.2, 9.4, 14.2, 19.4, 24.2, 30],
+  // Build 213: marble pillars between the rooms' parts; the blackjack tables under their chandeliers, a dealer behind each
+  // and your seat in front; the pachinko machines along the back wall, stools before them, and the ball counter
+  pillars: [{ x: 10.6, y: 2.6 }, { x: 10.6, y: 9.4 }, { x: 22.4, y: 2.6 }, { x: 22.4, y: 9.4 }],
+  bjArea: { x: 11.6, y: 3.2, w: 10.2, h: 6.2 },
+  bj: [{ x: 12.3, y: 4.9, w: 4, h: 1.8 }, { x: 17.3, y: 4.9, w: 4, h: 1.8 }],
+  pkArea: { x: 23.2, y: 2.5, w: 7.6, h: 7.2 },
+  pachinko: [24, 25.5, 27, 28.5, 30],
+  counter: { x: 25.4, y: 7.2, w: 3, h: 1 },
 };
-const VSOLID = [VAULT.lot, ...[...VAULT.desks, VAULT.mine].map(d => ({ x: d.x - 0.7, y: d.y - 0.4, w: 1.4, h: 0.9 })), { x: VAULT.auctioneer.x - 0.35, y: VAULT.auctioneer.y - 0.3, w: 0.7, h: 0.45 }];
+export const bjSeat = i => ({ x: VAULT.bj[i].x + VAULT.bj[i].w / 2, y: VAULT.bj[i].y + VAULT.bj[i].h + 0.55 });
+const VSOLID = [VAULT.lot, ...[...VAULT.desks, VAULT.mine].map(d => ({ x: d.x - 0.7, y: d.y - 0.4, w: 1.4, h: 0.9 })), { x: VAULT.auctioneer.x - 0.35, y: VAULT.auctioneer.y - 0.3, w: 0.7, h: 0.45 },
+  ...VAULT.pillars.map(p => ({ x: p.x - 0.4, y: p.y - 0.3, w: 0.8, h: 0.6 })), ...VAULT.bj.map(t => ({ x: t.x, y: t.y - 0.6, w: t.w, h: t.h + 0.6 })),
+  ...VAULT.pachinko.map(x => ({ x: x - 0.6, y: 2.3, w: 1.2, h: 0.7 })), VAULT.counter];
 export function vaultWalkable(x, y) {
   if (x < 1.3 || x > VAULT.w - 1.3 || y < 2.35 || y > VAULT.h - 1.2) return false;
   return !VSOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -534,3 +545,73 @@ export function clockNext(state) { const c = ensureCellar(state); if (c.clock?.p
 // Build 203: which room you're in below, and where you can walk in it
 export const roomOf = state => inVault(state) ? VAULT : CELLAR;
 export const walkableHere = state => inVault(state) ? vaultWalkable : cellarWalkable;
+
+// ---------- blackjack (Build 213) ----------
+// Two tables in the Vault, the ordinary and the high. The classic: get closer to 21 than the dealer without going over.
+// Number cards count as marked, picture cards 10, an ace 1 or 11. The dealer draws to 16 and stands on every 17. A
+// blackjack (an ace and a ten-card dealt) pays 3 to 2; double down on any first two cards; split a pair once. The suits
+// are crops: carrot, tomato, pumpkin, corn. Cards come from a shoe big enough to count as endless, each drawn from the
+// farm's seed and the count of games, so a reload never changes the next card.
+export const BJ_TABLES = [{ name: 'The table', min: 100, max: 1000 }, { name: 'The high table', min: 500, max: 5000 }];
+export const BJ_SUITS = ['carrot', 'tomato', 'pumpkin', 'corn'];
+const BJ_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const cardRank = c => c.r === 'A' ? 11 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r;
+export function bjValue(cards) { let t = 0, aces = 0; for (const c of cards) { t += cardRank(c); if (c.r === 'A') aces++; } while (t > 21 && aces) { t -= 10; aces--; } return { total: t, soft: aces > 0 }; }
+export const bjGame = state => ensureCellar(state).bj || null;
+const bjDraw = state => { const r = rngFor(state, 'bj'); return { r: BJ_RANKS[r.int(0, 12)], s: BJ_SUITS[r.int(0, 3)] }; };
+const natural = h => h.cards.length === 2 && !h.split && bjValue(h.cards).total === 21;
+export function bjDeal(state, table, amount) {
+  const T = BJ_TABLES[table]; if (!T) return fail('');
+  const g0 = bjGame(state); if (g0 && g0.phase === 'play') return fail('Finish this hand first');
+  amount = r2(amount); const bad = checkStakes(state, amount, T); if (bad) return bad;
+  stake(state, amount);
+  const p1 = bjDraw(state), d1 = bjDraw(state), p2 = bjDraw(state), d2 = bjDraw(state);
+  const g = { table, hands: [{ cards: [p1, p2], bet: amount }], cur: 0, dealer: [d1, d2], phase: 'play', staked: amount, won: 0 };
+  ensureCellar(state).bj = g;
+  const dBJ = bjValue(g.dealer).total === 21, pBJ = natural(g.hands[0]);
+  if (dBJ || pBJ) { g.hands[0].done = true; return { ok: true, msg: '', ...bjSettle(state, g) }; }   // the dealer looks under a ten or an ace; a blackjack ends it at once
+  return { ok: true, msg: '' };
+}
+// after a hand is finished: on to your next, or (all done) the dealer plays and everything is settled
+function bjNext(state, g) {
+  while (g.cur < g.hands.length && g.hands[g.cur].done) g.cur++;
+  if (g.cur < g.hands.length) return { ok: true, msg: '' };
+  if (g.hands.some(h => bjValue(h.cards).total <= 21)) while (bjValue(g.dealer).total < 17) g.dealer.push(bjDraw(state));   // the dealer draws to 16, stands on all 17s
+  return { ok: true, msg: '', ...bjSettle(state, g) };
+}
+function bjSettle(state, g) {
+  const d = bjValue(g.dealer).total, dBJ = g.dealer.length === 2 && d === 21; let won = 0;
+  for (const h of g.hands) {
+    const p = bjValue(h.cards).total, nat = natural(h);
+    h.outcome = p > 21 ? 'bust' : nat && !dBJ ? 'blackjack' : dBJ && !nat ? 'lose' : nat && dBJ ? 'push' : d > 21 ? 'win' : p > d ? 'win' : p === d ? 'push' : 'lose';
+    h.paid = r2(h.outcome === 'blackjack' ? h.bet * 2.5 : h.outcome === 'win' ? h.bet * 2 : h.outcome === 'push' ? h.bet : 0); won += h.paid;
+  }
+  g.won = r2(won); g.phase = 'over'; payout(state, g.won);
+  return { over: true, staked: g.staked, won: g.won };
+}
+const curHand = g => g && g.phase === 'play' ? g.hands[g.cur] : null;
+export function bjHit(state) {
+  const g = bjGame(state), h = curHand(g); if (!h) return fail('');
+  h.cards.push(bjDraw(state)); const t = bjValue(h.cards).total;
+  if (t >= 21 || (h.splitAces)) h.done = true;   // bust, or 21: nothing more to do
+  return bjNext(state, g);
+}
+export function bjStand(state) { const g = bjGame(state), h = curHand(g); if (!h) return fail(''); h.done = true; return bjNext(state, g); }
+export const bjCanDouble = g => { const h = curHand(g); return !!h && h.cards.length === 2 && !h.splitAces; };
+export const bjCanSplit = g => { const h = curHand(g); return !!h && g.hands.length === 1 && h.cards.length === 2 && cardRank(h.cards[0]) === cardRank(h.cards[1]); };
+// double down: the bet doubled, one card more and no others
+export function bjDouble(state) {
+  const g = bjGame(state), h = curHand(g); if (!bjCanDouble(g)) return fail('Double on your first two cards');
+  const bad = checkStakes(state, h.bet, { min: 0, max: Infinity }); if (bad) return bad;
+  stake(state, h.bet); g.staked = r2(g.staked + h.bet); h.bet = r2(h.bet * 2); h.doubled = true;
+  h.cards.push(bjDraw(state)); h.done = true; return bjNext(state, g);
+}
+// split a pair into two hands, each with a bet like the first; split aces get one card each
+export function bjSplit(state) {
+  const g = bjGame(state), h = curHand(g); if (!bjCanSplit(g)) return fail('Split a pair, once');
+  const bad = checkStakes(state, h.bet, { min: 0, max: Infinity }); if (bad) return bad;
+  stake(state, h.bet); g.staked = r2(g.staked + h.bet);
+  const aces = h.cards[0].r === 'A', a = { cards: [h.cards[0], bjDraw(state)], bet: h.bet, split: true, splitAces: aces }, b = { cards: [h.cards[1], bjDraw(state)], bet: h.bet, split: true, splitAces: aces };
+  for (const x of [a, b]) if (aces || bjValue(x.cards).total === 21) x.done = true;
+  g.hands = [a, b]; g.cur = 0; return bjNext(state, g);
+}

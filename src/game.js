@@ -6,7 +6,7 @@ import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setA
 import { UI, itemIcon } from './ui.js';
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
-import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite } from './render/cellar.js';
+import { eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite } from './render/cellar.js';
 import { pusherSprite, palletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
@@ -222,7 +222,7 @@ export class Game {
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
-      if (CZ.inVault(this.state)) { const Mn = CZ.VAULT.mine; near({ x: Mn.x - 0.7, y: Mn.y - 0.4, w: 1.4, h: 1.6 }, () => this.ui.openClock()); if (best) best.open(); return; }   // Build 209: your stand only
+      if (CZ.inVault(this.state)) { const Mn = CZ.VAULT.mine; near({ x: Mn.x - 0.7, y: Mn.y - 0.4, w: 1.4, h: 1.6 }, () => this.ui.openClock()); CZ.VAULT.bj.forEach((_, i) => { const st = CZ.bjSeat(i); near({ x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, () => this.ui.openBlackjack(i)); }); if (best) best.open(); return; }   // Build 209: your stand; Build 213: your seat at a blackjack table
       if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the wheel, the bar, the tables (Build 143: checked first, so the square's stalls are never "near" down here; the stairs you walk up)
         const Cl = CZ.CELLAR; near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
         near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace()); near(Cl.egg, () => this.ui.openEgg());
@@ -414,6 +414,7 @@ export class Game {
       case 'race': { this.ui.openRace(); return true; }
       case 'egg': { this.ui.openEgg(); return true; }
       case 'clock': { this.ui.openClock(); return true; }   // Build 203
+      case 'bj': { this.ui.openBlackjack(o.table); return true; }   // Build 213
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
       case 'forklift': { const r = S.mountForklift(s); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.4, '#ffffff'); this.sound.play(r.float === 'On' ? 'switch' : 'drop'); this.save(); } return true; }
@@ -1400,6 +1401,8 @@ export class Game {
     img(vaultDoorSprite(/^vault/.test(this.stairs?.dir || ''), true, 'EXIT'), X(V.door.x - 1), Y(0));
     for (const lx of V.lamps) img(brassLampSprite(), X(lx), Y(0.35));
     img(rugSprite(Math.round(V.area.w * 16), Math.round(V.area.h * 16)), X(V.area.x), Y(V.area.y));   // Build 209: the auction's corner
+    img(rugSprite(Math.round(V.bjArea.w * 16), Math.round(V.bjArea.h * 16), 'blue'), X(V.bjArea.x), Y(V.bjArea.y));   // Build 213: the blackjack tables'
+    img(rugSprite(Math.round(V.pkArea.w * 16), Math.round(V.pkArea.h * 16), 'plum'), X(V.pkArea.x), Y(V.pkArea.y));   // and the pachinko parlour's
     // the bid board: the crate up and the standing bid, chalked on it
     const lot = CZ.ensureCellar(s).clock, up = lot?.phase === 'up';
     img(bidBoardSprite(), X(V.board.x + 1) - 16 * u, Y(0) + 2 * u);
@@ -1417,18 +1420,35 @@ export class Game {
       person(CZ.CLOCK_BOTS[i].v, d.x, d.y + 0.75, up ? 'up' : look);
     });
     drawables.push({ y: V.mine.y + 0.3, draw: () => img(bidDeskSprite(high === 'you', true), X(V.mine.x) - 10 * u, Y(V.mine.y + 0.3) - 18 * u) });   // your stand
+    // Build 213: the pillars, the blackjack tables with a dealer behind each and a regular at one seat, the pachinko row with
+    // its stools and players, the ball counter with its attendant
+    for (const q of V.pillars) drawables.push({ y: q.y + 0.3, draw: () => img(pillarSprite(), X(q.x) - 8 * u, Y(q.y + 0.3) - 40 * u) });
+    V.bj.forEach((t, i) => {
+      drawables.push({ y: t.y + t.h, draw: () => img(bjTableSprite(i === 1), X(t.x), Y(t.y + t.h) - 36 * u + 4 * u) });
+      person(i ? 10 : 11, t.x + t.w / 2, t.y - 0.05, 'down');   // the dealer
+      const seat = CZ.bjSeat(i); drawables.push({ y: seat.y - 0.2, draw: () => img(stoolSprite(), X(seat.x) - 5 * u, Y(seat.y) - 10 * u) });
+      const rs = { x: t.x + 0.7, y: seat.y - 0.15 }; drawables.push({ y: rs.y - 0.25, draw: () => img(stoolSprite(), X(rs.x) - 5 * u, Y(rs.y + 0.15) - 10 * u) }); person(i ? 4 : 9, rs.x, rs.y, 'up');   // a regular at the table
+    });
+    V.pachinko.forEach((x, i) => {
+      drawables.push({ y: 2.95, draw: () => img(pachinkoSprite(Math.floor(now / 260) + i, i), X(x) - 10 * u, Y(3.0) - 40 * u) });
+      drawables.push({ y: 3.4, draw: () => img(stoolSprite(), X(x) - 5 * u, Y(3.75) - 10 * u) });
+      if (i === 1 || i === 3) person(i === 1 ? 0 : 6, x, 3.55, 'up');   // somebody playing
+    });
+    person(8, V.counter.x + V.counter.w / 2, V.counter.y - 0.2, 'down');   // the attendant
+    drawables.push({ y: V.counter.y + V.counter.h, draw: () => img(ballCounterSprite(), X(V.counter.x), Y(V.counter.y + V.counter.h) - 28 * u) });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
+    for (const t of V.bj) img(chandelierSprite(Math.floor(now / 400) % 2), X(t.x + t.w / 2) - 14 * u, Y(2.1));   // the chandeliers, hanging over the tables
     // the light: warm pools under the lamps, the clock's own glow; dark at the edges
     const L = this.vaultLight && this.vaultLight.w === W * T ? this.vaultLight : (this.vaultLight = (() => {
       const c = document.createElement('canvas'); c.width = W * T; c.height = H * T; const g2 = c.getContext('2d');
-      for (const [lx, ly, a] of [...V.lamps.map(x => [x + 0.25, 1.1, 0.2]), [V.board.x + 1, 1, 0.16], [5.4, 4.2, 0.13], [5.4, 7, 0.1], [11, 5, 0.08]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4 * T); gr.addColorStop(0, `rgba(255,214,140,${a})`); gr.addColorStop(1, 'rgba(255,214,140,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
+      for (const [lx, ly, a] of [...V.lamps.map(x => [x + 0.25, 1.1, 0.2]), [V.board.x + 1, 1, 0.16], [5.4, 4.2, 0.13], [5.4, 7, 0.1], ...V.bj.map(t => [t.x + t.w / 2, 4.2, 0.24]), ...V.pachinko.map(x => [x, 2.2, 0.1]), [V.counter.x + 1.5, 7.5, 0.12]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4 * T); gr.addColorStop(0, `rgba(255,214,140,${a})`); gr.addColorStop(1, 'rgba(255,214,140,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
       return { c, w: W * T, h: H * T };
     })());
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95 + 0.05 * Math.sin(now / 410); ctx.drawImage(L.c, X(0), Y(0)); ctx.restore();
-    const Vg = this.vaultVig && this.vaultVig.w === this.vw && this.vaultVig.h === this.vh && this.vaultVig.x === X(W / 2) && this.vaultVig.y === Y(H / 2) ? this.vaultVig : (this.vaultVig = (() => {
-      const c = document.createElement('canvas'); c.width = this.vw; c.height = this.vh; const g2 = c.getContext('2d'), vg = g2.createRadialGradient(X(W / 2), Y(H / 2), T * 2.5, X(W / 2), Y(H / 2), T * 9);
-      vg.addColorStop(0, 'rgba(6,10,8,0)'); vg.addColorStop(1, 'rgba(6,10,8,0.6)'); g2.fillStyle = vg; g2.fillRect(0, 0, this.vw, this.vh); return { c, w: this.vw, h: this.vh, x: X(W / 2), y: Y(H / 2) };
+    const Vg = this.vaultVig && this.vaultVig.w === this.vw && this.vaultVig.h === this.vh && this.vaultVig.x === this.vw / 2 && this.vaultVig.y === this.vh / 2 ? this.vaultVig : (this.vaultVig = (() => {
+      const c = document.createElement('canvas'); c.width = this.vw; c.height = this.vh; const g2 = c.getContext('2d'), vg = g2.createRadialGradient(this.vw / 2, this.vh / 2, T * 4, this.vw / 2, this.vh / 2, T * 12);
+      vg.addColorStop(0, 'rgba(6,10,8,0)'); vg.addColorStop(1, 'rgba(6,10,8,0.6)'); g2.fillStyle = vg; g2.fillRect(0, 0, this.vw, this.vh); return { c, w: this.vw, h: this.vh, x: this.vw / 2, y: this.vh / 2 };
     })());
     ctx.drawImage(Vg.c, 0, 0);
     if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
@@ -1436,7 +1456,8 @@ export class Game {
   }
   vaultInteractables() {
     const V = CZ.VAULT;
-    return [{ kind: 'clock', near: { x: V.mine.x - 0.7, y: V.mine.y - 0.4, w: 1.4, h: 1.6 }, rect: [V.mine.x * 16 - 10, V.mine.y * 16 - 13, 20, 18], label: 'Your stand: the Auction  (E: bid)' }];   // Build 209: only your stand
+    return [{ kind: 'clock', near: { x: V.mine.x - 0.7, y: V.mine.y - 0.4, w: 1.4, h: 1.6 }, rect: [V.mine.x * 16 - 10, V.mine.y * 16 - 13, 20, 18], label: 'Your stand: the Auction  (E: bid)' },   // Build 209: only your stand
+      ...V.bj.map((t, i) => { const st = CZ.bjSeat(i); return { kind: 'bj', table: i, near: { x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, rect: [st.x * 16 - 8, st.y * 16 - 12, 16, 14], label: `${CZ.BJ_TABLES[i].name}: blackjack, $${CZ.BJ_TABLES[i].min}–$${CZ.BJ_TABLES[i].max.toLocaleString('en-US')}  (E: sit down)` }; })];   // Build 213
   }
   vaultInfo(x, y) {
     const V = CZ.VAULT, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
@@ -1444,6 +1465,10 @@ export class Game {
     if (inR(V.board) || inR(V.lot)) return { title: 'The Auction', sub: 'Five crates, two crops of each face up, sold to the highest bid. Play from your stand at the end of the row.' };
     const d = V.desks.findIndex(q => Math.abs(x + 0.5 - q.x) < 1 && y >= q.y - 1 && y <= q.y + 1); if (d >= 0) { const B = CZ.CLOCK_BOTS[d]; return { title: B.name, sub: 'A regular at the Auction, with a purse like yours.' }; }
     if (x >= V.door.x - 1 && x < V.door.x + 1 && y < 3) return { title: 'Back to the cellar', sub: 'Walk up into the door.' };
+    for (let i = 0; i < V.bj.length; i++) { const t = V.bj[i], T = CZ.BJ_TABLES[i]; if (x >= t.x - 0.5 && x < t.x + t.w + 0.5 && y >= t.y - 1 && y <= t.y + t.h + 1) return { title: `${T.name}: blackjack`, sub: `$${T.min}–$${T.max.toLocaleString('en-US')} a hand. Closer to 21 than the dealer without going over. Sit in the empty seat in front.` }; }
+    if (V.pachinko.some(px => Math.abs(x + 0.5 - px) < 0.7) && y <= 3) return { title: 'Pachinko', sub: 'Balls through the pins; the centre pocket spins the reels.' };
+    if (x >= V.counter.x && x < V.counter.x + V.counter.w && y >= V.counter.y - 1 && y <= V.counter.y + 1) return { title: 'The ball counter', sub: 'Pachinko balls bought and cashed here.' };
+    if (V.pillars.some(q => Math.abs(x + 0.5 - q.x) < 0.6 && Math.abs(y + 0.5 - q.y) < 1.2)) return { title: 'A marble pillar', sub: '' };
     return null;
   }
   // Build 138: down to the Root Cellar and back up: a quick fade with the place changing in the dark

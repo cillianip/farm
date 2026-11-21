@@ -2537,5 +2537,22 @@ await test('Build 211: the golden carrot multiplies the basket ×3, ×5 or ×10,
   CZ.basketDraw(s); CZ.basketDraw(s); assert.equal(g.worth, Math.round(CZ.BASKET_CARDS.pumpkin.v * 10 * 100) / 100, 'the golden carrot ×10');
   assert.equal(CONFIG.casino.vault.clock.crates, 5);
 });
+await test('Build 213: the Vault is a grand hall with blackjack: 21s and busts count right, the dealer stands on 17, blackjack pays 3 to 2, double and split stake again', async () => {
+  const CZ = await import('../src/casino.js'), c = (r, s = 'carrot') => ({ r, s });
+  assert.deepEqual(CZ.bjValue([c('A'), c('K')]), { total: 21, soft: true }); assert.equal(CZ.bjValue([c('A'), c('A'), c('9')]).total, 21); assert.equal(CZ.bjValue([c('K'), c('Q'), c('5')]).total, 25);
+  assert.ok(CZ.VAULT.w > 20, 'wider than a screen'); for (let i = 0; i < CZ.VAULT.bj.length; i++) { const st = CZ.bjSeat(i); assert.ok(CZ.vaultWalkable(st.x, st.y), 'you can reach your seat'); assert.ok(!CZ.vaultWalkable(CZ.VAULT.bj[i].x + 2, CZ.VAULT.bj[i].y + 1), 'the table is solid'); }
+  const s = S.createState(31); s.minutes = 600; S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 2e5; CZ.goVault(s); s.money = 10000;
+  assert.ok(!CZ.bjDeal(s, 0, 50).ok, 'under the table minimum');
+  let r = CZ.bjDeal(s, 0, 100); assert.ok(r.ok); let g = CZ.bjGame(s); assert.equal(g.dealer.length, 2); assert.equal(s.money, 9900);
+  if (g.phase === 'play') assert.ok(!CZ.bjDeal(s, 0, 100).ok, 'one hand at a time');
+  const rig = (hand, dealer, bet = 100) => { s.money = 10000; const gg = { table: 0, hands: [{ cards: hand, bet }], cur: 0, dealer, phase: 'play', staked: bet, won: 0 }; CZ.ensureCellar(s).bj = gg; return gg; };
+  g = rig([c('A'), c('K')], [c('9'), c('7')]); CZ.bjStand(s); assert.equal(g.hands[0].outcome, 'blackjack'); assert.equal(g.won, 250, 'blackjack pays 3 to 2');
+  g = rig([c('10'), c('6')], [c('10'), c('7')]); CZ.bjStand(s); assert.equal(g.dealer.length, 2, 'the dealer stands on 17'); assert.equal(g.hands[0].outcome, 'lose'); assert.equal(g.won, 0);
+  g = rig([c('10'), c('9')], [c('10'), c('9')]); CZ.bjStand(s); assert.equal(g.hands[0].outcome, 'push'); assert.equal(g.won, 100);
+  g = rig([c('5'), c('6')], [c('10'), c('7')]); const m0 = s.money; assert.ok(CZ.bjCanDouble(g)); CZ.bjDouble(s); assert.equal(g.hands[0].bet, 200); assert.equal(g.hands[0].cards.length, 3); assert.equal(g.phase, 'over'); assert.equal(g.staked, 200);
+  g = rig([c('8'), c('8', 'corn')], [c('10'), c('7')]); assert.ok(CZ.bjCanSplit(g)); CZ.bjSplit(s); assert.equal(g.hands.length, 2); assert.ok(g.hands.every(h => h.bet === 100 && h.cards.length >= 2)); assert.equal(g.staked, 200); assert.ok(!CZ.bjCanSplit(g), 'once');
+  while (g.phase === 'play') CZ.bjStand(s); assert.ok(g.hands.every(h => h.outcome));
+  g = rig([c('10'), c('9')], [c('6'), c('5')]); CZ.bjHit(s); if (g.phase === 'over' && CZ.bjValue(g.hands[0].cards).total > 21) assert.equal(g.hands[0].outcome, 'bust');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

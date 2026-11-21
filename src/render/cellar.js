@@ -41,9 +41,10 @@ export function cellarFloorTile(v = 0) {
     for (let y = 0; y < 16; y += 4) { P.rect(0, y + 3, 16, 1, '#5a3a20'); const seam = (y * 3 + v * 5) % 16; P.rect(seam, y, 1, 3, '#5a3a20'); P.rect((seam + 1) % 16, y, 1, 1, '#94683f'); }
   });
 }
-export function rugSprite(w, h) {   // w, h in pixels
-  return sprite(`rug${w}x${h}`, w, h, P => {
-    P.rect(0, 0, w, h, '#c9a227'); P.rect(1, 1, w - 2, h - 2, '#7a2a2a'); P.rect(3, 3, w - 6, h - 6, '#8c3434'); P.rect(4, 4, w - 8, h - 8, '#7a2a2a');
+export function rugSprite(w, h, tone = 'red') {   // w, h in pixels; Build 213: tone red, blue or plum
+  const [a, b] = { red: ['#7a2a2a', '#8c3434'], blue: ['#1f2f5a', '#2a3f72'], plum: ['#4a2050', '#5c2a64'] }[tone] || ['#7a2a2a', '#8c3434'];
+  return sprite(`rug${w}x${h}${tone}`, w, h, P => {
+    P.rect(0, 0, w, h, '#c9a227'); P.rect(1, 1, w - 2, h - 2, a); P.rect(3, 3, w - 6, h - 6, b); P.rect(4, 4, w - 8, h - 8, a);
     for (let x = 6; x < w - 6; x += 6) { P.px(x, 2, '#e8c050'); P.px(x, h - 3, '#e8c050'); }
     for (let x = 0; x < w; x += 2) { P.px(x, -0 + h - 1, '#e8c050'); }
   });
@@ -261,5 +262,87 @@ export function bidDeskSprite(pressed = false, mine = false) {   // mine (Build 
     const btn = mine ? ['#4fae6a', '#a8f0b0'] : ['#d9533a', '#f08a73'];
     P.rect(8, pressed ? 2 : 0, 4, pressed ? 2 : 3, btn[0]); P.rect(8, pressed ? 2 : 0, 4, 1, btn[1]); P.rect(7, 3, 6, 1, BRASS[2]);
     if (mine) { P.rect(0, 3, 20, 1, BRASS[1]); P.rect(1, 6, 18, 1, BRASS[2]); P.rect(1, 17, 18, 1, BRASS[0]); }
+  });
+}
+
+// ---------- the grand hall (Build 213) ----------
+// A marble pillar (16×40): a brass base and capital, white marble with grey veins
+export function pillarSprite() {
+  return sprite('vPillar', 16, 40, P => {
+    P.rect(2, 0, 12, 4, BRASS[2]); P.rect(1, 2, 14, 3, BRASS[0]); P.rect(1, 2, 14, 1, BRASS[1]);   // the capital
+    P.rect(3, 5, 10, 30, '#e8e2d6'); P.rect(3, 5, 2, 30, '#f7f3ea'); P.rect(11, 5, 2, 30, '#c8c0b0');
+    for (const [x, y, h] of [[6, 8, 5], [8, 15, 6], [7, 24, 4], [9, 29, 3]]) P.rect(x, y, 1, h, '#b8b0a2');
+    P.rect(1, 35, 14, 3, BRASS[0]); P.rect(1, 35, 14, 1, BRASS[1]); P.rect(0, 38, 16, 2, BRASS[2]);   // the base
+  });
+}
+// A chandelier (28×18): brass arms, candles and their flames, a glass drop
+export function chandelierSprite(flick = 0) {
+  return sprite(`vChand${flick}`, 28, 18, P => {
+    P.rect(13, 0, 2, 5, BRASS[2]); P.rect(6, 6, 16, 2, BRASS[0]); P.rect(6, 6, 16, 1, BRASS[1]); P.rect(11, 8, 6, 3, BRASS[0]);
+    for (const x of [3, 8, 19, 24]) { P.rect(x, 4, 1, 3, BRASS[2]); P.rect(x - 1, 8, 3, 1, BRASS[0]); P.rect(x, 5, 1, 1, '#f5e6c3'); }
+    for (const [i, x] of [3, 8, 19, 24].entries()) { P.px(x, 2 + ((i + flick) % 2), '#ffe27a'); P.px(x, 3, '#ffb84a'); }
+    P.rect(13, 11, 2, 4, '#cfe6ee'); P.px(13, 15, '#ffffff'); P.rect(12, 16, 4, 1, BRASS[2]);
+  });
+}
+// A blackjack table (64×36): a half-moon of green felt in a padded rail, the dealer's chip rack and the shoe, betting arcs
+export function bjTableSprite(high = false) {
+  return sprite(`vBJ${high ? 1 : 0}`, 64, 36, P => {
+    const felt = high ? ['#2a3f6a', '#344d80'] : ['#2f6b45', '#3f8a59'], rim = high ? '#5a1f2a' : '#3b2314';
+    for (let y = 0; y < 30; y++) { const k = y / 29, hw = Math.round(31 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (y - 6) / 24), 2) * 0.55))); P.rect(32 - hw, y, hw * 2, 1, y < 2 ? rim : felt[0]); P.px(32 - hw, y, rim); P.px(31 + hw, y, rim); P.px(33 - hw, y, rim); P.px(30 + hw, y, rim); }
+    P.rect(0, 0, 64, 2, rim); P.rect(1, 2, 62, 1, felt[1]);
+    for (let y = 26; y < 30; y++) P.rect(8 + (y - 26) * 2, y, 48 - (y - 26) * 4, 1, rim);   // the padded front rail
+    P.rect(22, 3, 20, 4, '#1c1612'); for (let i = 0; i < 5; i++) P.rect(23 + i * 4, 4, 3, 2, ['#d8d2c4', '#c8553d', '#3f72a8', '#4a7f33', '#26201c'][i]);   // the chip rack
+    P.rect(46, 3, 7, 5, '#5a3a20'); P.rect(47, 4, 5, 3, '#f5e6c3');   // the shoe
+    for (const x of [14, 28, 42]) { P.rect(x, 17, 8, 1, '#f5e6c3'); P.px(x, 16, '#f5e6c3'); P.px(x + 7, 16, '#f5e6c3'); }   // the betting arcs
+    P.rect(24, 11, 16, 1, BRASS[0]); P.rect(26, 12, 12, 1, BRASS[2]);   // a brass line: 'BLACKJACK PAYS 3 TO 2'
+    for (const x of [6, 30, 54]) { P.rect(x, 30, 3, 6, '#2a1a10'); P.px(x, 30, '#5a3a20'); }   // legs
+  });
+}
+// A pachinko machine (20×40): chrome cabinet, coloured lamps on top, a glass face with the pin field and a reel window,
+// the tray of balls and the launch handle. lit: which lamps are on (it twinkles)
+export function pachinkoSprite(lit = 0, hue = 0) {
+  return sprite(`vPk${lit % 4}${hue}`, 20, 40, P => {
+    const tone = [['#c8553d', '#f08a73'], ['#3f72a8', '#8cc6f0'], ['#6a3a8a', '#c49ae0'], ['#4a7f33', '#9fd67a'], ['#c9a227', '#ffe27a']][hue % 5];
+    P.rect(0, 0, 20, 40, '#3a3e43'); P.rect(1, 1, 18, 38, STEEL[0]); P.rect(1, 1, 18, 1, STEEL[1]);
+    P.rect(1, 1, 18, 5, tone[0]); for (let i = 0; i < 6; i++) P.rect(2 + i * 3, 2, 2, 2, (i + lit) % 3 ? tone[1] : '#fffbe6');   // the lamps
+    P.rect(2, 7, 16, 20, '#1f2a3a'); P.rect(2, 7, 16, 1, '#3a4a5e');   // the glass
+    for (let y = 9; y < 26; y += 3) for (let x = 3 + ((y / 3) % 2) * 2; x < 18; x += 4) P.px(x, y, '#d8d2c4');   // pins
+    P.rect(7, 13, 6, 4, '#15161a'); for (let i = 0; i < 3; i++) P.rect(8 + i * 2, 14, 1, 2, ['#ffe27a', '#f08a73', '#8cc6f0'][(i + lit) % 3]);   // the reel window
+    P.rect(9, 22, 2, 2, tone[1]);   // the start pocket
+    P.rect(2, 28, 16, 6, STEEL[2]); P.rect(3, 29, 14, 4, '#2a2e33'); for (let i = 0; i < 6; i++) P.px(4 + i * 2, 31, '#d8d2c4');   // the ball tray
+    P.rect(15, 34, 3, 3, '#26201c'); P.px(16, 34, BRASS[0]);   // the handle
+    P.rect(1, 37, 18, 3, '#2a2e33');
+  });
+}
+// The ball counter (48×28): a glass case of prizes on a dark wood counter, a brass bell
+export function ballCounterSprite() {
+  return sprite('vCounter', 48, 28, P => {
+    P.rect(0, 12, 48, 16, '#3b2314'); P.rect(1, 13, 46, 14, '#5a3a20'); P.rect(1, 13, 46, 1, '#7a5232'); P.rect(0, 11, 48, 2, BRASS[0]);
+    P.rect(3, 0, 42, 11, '#cfe6ee'); P.rect(4, 1, 40, 9, '#a8c8d4'); P.rect(4, 1, 40, 1, '#e8f6fa');   // the glass case
+    for (let i = 0; i < 6; i++) { P.rect(6 + i * 6, 4, 4, 5, ['#e8823a', '#d84a4a', '#ffe27a', '#6faa4f', '#a46ad0', '#f08a73'][i]); P.px(6 + i * 6, 4, '#ffffff'); }   // prizes
+    for (let i = 0; i < 4; i++) P.rect(8 + i * 10, 17, 6, 6, '#2a1a10');   // panels
+    P.rect(40, 9, 4, 2, BRASS[0]); P.px(41, 8, BRASS[1]);   // the bell
+  });
+}
+// A stool (10×12): brass legs, a red velvet seat
+export function stoolSprite() { return sprite('vStool', 10, 12, P => { P.rect(1, 0, 8, 3, '#7a2a2a'); P.rect(1, 0, 8, 1, '#a04040'); for (const x of [2, 7]) P.rect(x, 3, 1, 8, BRASS[2]); P.rect(2, 8, 6, 1, BRASS[0]); }); }
+// A brass post with a velvet rope (10×14), to mark a room's part off
+export function ropePostSprite() { return sprite('vPost', 4, 14, P => { P.rect(1, 0, 2, 2, BRASS[1]); P.rect(1, 2, 2, 10, BRASS[0]); P.rect(0, 12, 4, 2, BRASS[2]); }); }
+// A playing card (22×30): crop suits. back: the Vault's green back with a brass diamond
+const SUIT_PIX = {
+  carrot: { c: ['#e8823a', '#4a7f33'], rows: ['..g.g..', '...g...', '.ooooo.', '..ooo..', '..ooo..', '...o...'] },
+  tomato: { c: ['#d84a4a', '#4a7f33'], rows: ['...g...', '.ggggg.', 'ooooooo', 'ooooooo', 'ooooooo', '.ooooo.'] },
+  pumpkin: { c: ['#e8a03a', '#4a7f33'], rows: ['...g...', '.ooooo.', 'ooooooo', 'ooooooo', 'ooooooo', '.ooooo.'] },
+  corn: { c: ['#e6c23a', '#4a7f33'], rows: ['..ooo..', '.ooooo.', '.ooooo.', '.ooooo.', 'gooooog', '.g.o.g.'] },
+};
+export function bjCardSprite(card, back = false) {
+  return sprite(back ? 'bjBack' : `bj2${card.r}${card.s}`, 22, 30, (P, ctx) => {
+    P.rect(1, 0, 20, 30, back ? '#1f3329' : '#fbf3df'); P.rect(0, 1, 22, 28, back ? '#1f3329' : '#fbf3df');
+    P.rect(1, 0, 20, 1, '#3b2314'); P.rect(1, 29, 20, 1, '#3b2314'); P.rect(0, 1, 1, 28, '#3b2314'); P.rect(21, 1, 1, 28, '#3b2314');
+    if (back) { P.rect(3, 3, 16, 24, '#264030'); for (let i = 0; i < 6; i++) { P.rect(11 - i, 9 + i, i * 2 + 1, 1, BRASS[0]); P.rect(11 - i, 21 - i, i * 2 + 1, 1, BRASS[0]); } P.rect(5, 15, 13, 1, BRASS[0]); return; }
+    const S = SUIT_PIX[card.s], ink = card.s === 'corn' || card.s === 'pumpkin' ? '#3b2314' : '#a0302a';
+    drawText(ctx, card.r, 2, 2, ink, 1, null);
+    S.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') P.rect(4 + x * 2, 11 + y * 2, 2, 2, ch === 'o' ? S.c[0] : S.c[1]); }));   // the pip, big in the middle
+    drawText(ctx, card.r, 19 - card.r.length * 4, 24, ink, 1, null);   // the rank again, bottom right
   });
 }

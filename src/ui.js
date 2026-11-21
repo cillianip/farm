@@ -10,7 +10,7 @@ import { catalog, placeOrder, cancelOrder, roles, seedSpecies } from './catalog.
 import * as CZ from './casino.js';
 import { hotbarRects } from './render/hud.js';
 import * as DIAG from './diag.js';
-import { wheelImage, pestIcon, eggIcon } from './render/cellar.js';
+import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
@@ -1442,6 +1442,65 @@ export class UI {
       body.appendChild(how);
     }, 'clock');
     this.openPanel.watch = () => { const L = CZ.clockGame(s); return JSON.stringify([L?.n, L?.phase, L?.cur, L?.high, this.auCalls, !!this.auSold, L?.purse]); };
+  }
+  // Build 213: blackjack. The dealer's cards above (one face down while you play), yours below; chips and DEAL between
+  // hands, HIT / STAND / DOUBLE / SPLIT during one. When you're done the dealer's cards turn and draw one by one; the
+  // money shows once they have.
+  openBlackjack(table) {
+    const s = this.state, g = this.game, T = CZ.BJ_TABLES[table];
+    this.bjBet = this.bjBet || 0; this.bjChip = this.bjChip && this.bjChip >= T.min ? this.bjChip : T.min;
+    const chips = [100, 250, 500, 1000, 2500].filter(v => v <= T.max);
+    const card = (c, back = false, fresh = 0) => { const cv = document.createElement('canvas'); cv.width = 44; cv.height = 60; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(bjCardSprite(c, back), 0, 0, 44, 60); const w = el('div', 'bj-card' + (fresh ? ' fresh' : '')); if (fresh) w.style.animationDelay = `${(fresh - 1) * 0.18}s`; w.appendChild(cv); return w; };
+    const OUT = { blackjack: 'BLACKJACK', win: 'WIN', push: 'PUSH', lose: 'LOSE', bust: 'BUST' };
+    const after = r => {   // an action done: if the hand is over, the dealer's cards turn one by one, then the money
+      g.save(); this.updateHud();
+      const gm = CZ.bjGame(s);
+      if (gm.phase === 'over') {
+        this.moneyHeld = (this.moneyHeld || 0) + gm.won; this.bjShown = 1; this.bjBusy = true;
+        const step = () => { this.bjShown++; g.sound.play('card'); this.refresh();
+          if (this.bjShown < gm.dealer.length) this.bjTimer = setTimeout(step, 650);
+          else this.bjTimer = setTimeout(() => { this.bjBusy = false; this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - gm.won); this.resultSound(gm.staked, gm.won); if (gm.won > gm.staked) g.addFloat(`+${formatMoney(gm.won - gm.staked)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); }, 450); };
+        this.bjTimer = setTimeout(step, 500);
+      } else g.sound.play('card');
+      this.refresh();
+    };
+    this.show(T.name, body => {
+      this.onClosePanel = () => { clearTimeout(this.bjTimer); if (this.bjBusy) { this.bjBusy = false; const gm = CZ.bjGame(s); this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - (gm?.won || 0)); this.updateHud(); } };
+      const gm = CZ.bjGame(s), live = gm && gm.table === table ? gm : null, playing = live?.phase === 'play', over = live?.phase === 'over';
+      this.casinoHead(body, [`$${T.min}–$${T.max.toLocaleString('en-US')} a hand`, 'Blackjack pays 3 to 2', 'Dealer stands on 17', 'Double on any two · split a pair once'],
+        ['Get closer to 21 than the dealer without going over. Number cards count as marked, picture cards 10, an ace 1 or 11.', 'HIT takes a card; STAND keeps what you have. DOUBLE doubles your bet for exactly one more card. A pair can be SPLIT into two hands, each with your bet.', 'The dealer draws to 16 and stands on any 17. Go over 21 and you lose straight away, whatever the dealer does.', 'An ace and a ten-card dealt to you is blackjack: it pays 3 to 2, unless the dealer has one too.', 'Played well (the right hit, stand and double for each total against the dealer\'s card) the house keeps about half a percent. Played on hunches, much more.', 'The suits are crops: carrots, tomatoes, pumpkins and corn.']);
+      const felt = el('div', `cz-felt bj-felt${table === 1 ? ' high' : ''}`);
+      // the dealer
+      const dRow = el('div', 'bj-row'), shownN = playing ? 1 : over && this.bjBusy ? this.bjShown : live ? live.dealer.length : 0;
+      dRow.appendChild(el('div', 'bj-lab', `Dealer${live && !playing && !(this.bjBusy && shownN < 2) ? ` · ${CZ.bjValue(live.dealer.slice(0, shownN)).total}` : live ? ` · ${CZ.bjValue([live.dealer[0]]).total} showing` : ''}`));
+      const dCards = el('div', 'bj-cards'); if (live) live.dealer.forEach((c, i) => dCards.appendChild(card(c, i >= shownN))); else dCards.appendChild(el('div', 'bj-empty', 'the dealer waits'));
+      dRow.appendChild(dCards); felt.appendChild(dRow);
+      // the result, or a line for what to do
+      const settled = over && !this.bjBusy;
+      if (settled) { const net = live.won - live.staked, big = live.hands.some(h => h.outcome === 'blackjack'); felt.appendChild(el('div', `cz-banner ${net > 0 ? 'win' : net < 0 ? (live.won > 0 ? 'part' : 'lose') : 'even'}${big ? ' big' : ''}`, `<b>${live.hands.map(h => OUT[h.outcome]).join(' · ')}${net ? ` ${net > 0 ? '+' : '-'}${formatMoney(Math.abs(net))}` : ''}</b><span>staked ${formatMoney(live.staked)} · paid ${formatMoney(live.won)}</span>`)); }
+      else felt.appendChild(el('div', 'bj-msg', playing ? (live.hands.length > 1 ? `Hand ${live.cur + 1} of 2: hit or stand?` : 'Hit or stand?') : this.bjBusy ? 'The dealer plays...' : 'Place your bet with the chips below, then DEAL.'));
+      // your hands
+      const pRow = el('div', 'bj-hands');
+      if (live) live.hands.forEach((h, i) => { const v = CZ.bjValue(h.cards), box = el('div', `bj-hand${playing && i === live.cur ? ' now' : ''}${settled ? ' ' + h.outcome : ''}`);
+        box.appendChild(el('div', 'bj-lab', `${live.hands.length > 1 ? `Hand ${i + 1} · ` : 'You · '}${v.total}${v.soft && v.total < 21 ? ' soft' : ''}${v.total > 21 ? ' bust' : ''} · ${formatMoney(h.bet)}${h.doubled ? ' doubled' : ''}${settled ? ` · <b>${OUT[h.outcome]}</b>` : ''}`));
+        const cs = el('div', 'bj-cards'); const seen = this.bjSeen?.[i] || 0; h.cards.forEach((c, k) => cs.appendChild(card(c, false, k >= seen ? k - seen + 1 : 0))); box.appendChild(cs); pRow.appendChild(box); });
+      else pRow.appendChild(el('div', 'bj-empty', `your bet: ${formatMoney(this.bjBet)}`));
+      felt.appendChild(pRow); body.appendChild(felt);
+      this.bjSeen = live ? live.hands.map(h => h.cards.length) : [];
+      const bar = el('div', 'cz-bar');
+      if (playing) {
+        const act = (label, fn, ok = true, cls = 'cz-go') => { const b = el('button', cls, label); b.disabled = !ok; b.onclick = () => { const r = fn(s); if (!r.ok) { if (r.msg) this.czRefused(r); return; } after(r); }; bar.appendChild(b); };
+        act('HIT', CZ.bjHit); act('STAND', CZ.bjStand, true, 'cz-go gold'); act('DOUBLE', CZ.bjDouble, CZ.bjCanDouble(live), 'cz-go small-go'); act('SPLIT', CZ.bjSplit, CZ.bjCanSplit(live), 'cz-go small-go');
+      } else if (!this.bjBusy) {
+        bar.appendChild(this.chipRow(chips, this.bjChip, v => { this.bjChip = v; if (this.bjBet + v > T.max) { this.toast(`The table takes at most $${T.max.toLocaleString('en-US')} a hand`); return; } this.bjBet += v; g.sound.play('chip'); this.refresh(); }));
+        bar.appendChild(el('div', 'cz-total', `<span>bet</span><b>${formatMoney(this.bjBet)}</b>`));
+        const clr = el('button', 'small', 'Clear'); clr.disabled = !this.bjBet; clr.onclick = () => { this.bjBet = 0; this.refresh(); }; bar.appendChild(clr);
+        const deal = el('button', 'cz-go', over ? 'DEAL AGAIN' : 'DEAL'); deal.disabled = this.bjBet < T.min;
+        deal.onclick = () => { const r = CZ.bjDeal(s, table, this.bjBet); if (!r.ok) { this.czRefused(r); return; } this.bjSeen = []; g.sound.play('deal'); after(r); };
+        bar.appendChild(deal);
+      }
+      body.appendChild(bar);
+    }, 'bj');
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {
