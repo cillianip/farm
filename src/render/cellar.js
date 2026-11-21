@@ -314,6 +314,21 @@ export function pachinkoSprite(lit = 0, hue = 0) {
     P.rect(1, 37, 18, 3, '#2a2e33');
   });
 }
+// Build 223: a Plinko machine (20×40): the same cabinet, a pyramid of pins behind its glass, the slots along the bottom lit
+// red at the edges to gold in the middle, a ball on its way down
+export function plinkoSprite(lit = 0, hue = 0) {
+  return sprite(`vPl${lit % 8}${hue}`, 20, 40, P => {
+    const tone = [['#2f7a8a', '#8ce0f0'], ['#8a2f5a', '#f08ac0']][hue % 2];
+    P.rect(0, 0, 20, 40, '#3a3e43'); P.rect(1, 1, 18, 38, STEEL[0]); P.rect(1, 1, 18, 1, STEEL[1]);
+    P.rect(1, 1, 18, 5, tone[0]); for (let i = 0; i < 6; i++) P.rect(2 + i * 3, 2, 2, 2, (i + lit) % 3 ? tone[1] : '#fffbe6');
+    P.rect(2, 7, 16, 22, '#16202c'); P.rect(2, 7, 16, 1, '#3a4a5e');
+    for (let r = 0; r < 6; r++) for (let k = 0; k <= r + 1; k++) P.px(10 - (r + 1) + k * 2, 9 + r * 3, '#e8c86a');   // the pyramid
+    ['#e0504a', '#f08a3a', '#f6c453', '#ffe27a', '#f6c453', '#f08a3a', '#e0504a'].forEach((c, i) => P.rect(3 + i * 2, 27, 2, 2, c));   // the slots
+    { const t = lit % 8, bx = 10 + [0, -1, 0, 1, 2, 1, 2, 3][t], by = 8 + t * 2.4; P.rect(bx, Math.round(by), 2, 2, '#e8e8f0'); }   // a ball falling
+    P.rect(2, 30, 16, 4, STEEL[2]); P.rect(3, 31, 14, 2, '#2a2e33');
+    P.rect(7, 34, 6, 2, tone[0]); P.rect(1, 37, 18, 3, '#2a2e33');   // the drop button
+  });
+}
 // The ball counter (48×28): a glass case of prizes on a dark wood counter, a brass bell
 export function ballCounterSprite() {
   return sprite('vCounter', 48, 28, P => {

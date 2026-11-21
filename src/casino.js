@@ -401,7 +401,7 @@ export function eggBotStep(state) {
 // A strong-room behind the iron door in the cellar's back wall, open once the farm has sold $100K in its life. Its
 // first game, the Auction (see below), keeps to the left half of the room; the right half waits for other tables.
 export const VAULT = {
-  w: 37, h: 12,   // Build 213: a grand hall, wider than the screen (the view follows you): the Auction, two blackjack tables, a pachinko parlour. Build 220: five tiles more on the left (a lounge bar), so the door and the bid board are clear of the money panel
+  w: 43, h: 12,   // Build 223: six more on the right, so the last machines clear the weather panel   // Build 213: a grand hall, wider than the screen (the view follows you): the Auction, two blackjack tables, a pachinko parlour. Build 220: five tiles more on the left (a lounge bar), so the door and the bid board are clear of the money panel
   door: { x: 8.3, y: 1.5 }, foot: { x: 8.3, y: 3.2 },
   bar: { x: 1.6, y: 2, w: 3, h: 1 },   // Build 220: the lounge bar, water and the tally, as in the cellar   // the iron door back to the cellar, in the back wall
   // Build 209: the auction keeps to the left half (the right is kept for other tables): the bid board on the wall, the lot
@@ -411,20 +411,20 @@ export const VAULT = {
   lot: { x: 8.4, y: 3.3, w: 4, h: 1.1 },
   auctioneer: { x: 13, y: 3.4 },
   desks: [{ x: 8, y: 6.2 }, { x: 9.6, y: 6.2 }, { x: 11.2, y: 6.2 }], mine: { x: 12.8, y: 6.2 },
-  lamps: [5.6, 12.2, 14.4, 19.2, 24.4, 29.2, 35],
+  lamps: [5.6, 12.2, 14.4, 19.2, 24.4, 29.2, 35, 40.6],
   // Build 213: marble pillars between the rooms' parts; the blackjack tables under their chandeliers, a dealer behind each
   // and your seat in front; the pachinko machines along the back wall, stools before them, and the ball counter
-  pillars: [{ x: 5.6, y: 2.6 }, { x: 5.6, y: 9.4 }, { x: 15.6, y: 2.6 }, { x: 15.6, y: 9.4 }, { x: 27.4, y: 2.6 }, { x: 27.4, y: 9.4 }],
+  pillars: [{ x: 5.6, y: 2.6 }, { x: 5.6, y: 9.4 }, { x: 15.6, y: 2.6 }, { x: 15.6, y: 9.4 }, { x: 27.4, y: 2.6 }, { x: 27.4, y: 9.4 }, { x: 37.4, y: 2.6 }, { x: 37.4, y: 9.4 }],
   bjArea: { x: 16.6, y: 3.2, w: 10.2, h: 6.2 },
   bj: [{ x: 17.3, y: 4.9, w: 4, h: 1.8 }, { x: 22.3, y: 4.9, w: 4, h: 1.8 }],
-  pkArea: { x: 28.2, y: 2.5, w: 7.6, h: 7.2 },
-  pachinko: [29, 30.5, 32, 33.5, 35],
+  pkArea: { x: 28.2, y: 2.5, w: 8.6, h: 7.2 },
+  pachinko: [29, 30.5, 32], plinko: [34, 35.6], palms: [{ x: 39, y: 4.2 }, { x: 41.2, y: 9.4 }, { x: 38.4, y: 9.6 }],   // Build 223: the last two machines play Plinko
   counter: { x: 30.4, y: 7.2, w: 3, h: 1 },
 };
 export const bjSeat = i => ({ x: VAULT.bj[i].x + VAULT.bj[i].w / 2, y: VAULT.bj[i].y + VAULT.bj[i].h + 0.55 });
 const VSOLID = [VAULT.lot, ...[...VAULT.desks, VAULT.mine].map(d => ({ x: d.x - 0.7, y: d.y - 0.4, w: 1.4, h: 0.9 })), { x: VAULT.auctioneer.x - 0.35, y: VAULT.auctioneer.y - 0.3, w: 0.7, h: 0.45 },
   ...VAULT.pillars.map(p => ({ x: p.x - 0.4, y: p.y - 0.3, w: 0.8, h: 0.6 })), ...VAULT.bj.map(t => ({ x: t.x, y: t.y - 0.6, w: t.w, h: t.h + 0.6 })),
-  ...VAULT.pachinko.map(x => ({ x: x - 0.6, y: 2.3, w: 1.2, h: 0.7 })), VAULT.counter, VAULT.bar];
+  ...[...VAULT.pachinko, ...VAULT.plinko].map(x => ({ x: x - 0.6, y: 2.3, w: 1.2, h: 0.7 })), VAULT.counter, VAULT.bar, ...VAULT.palms.map(q => ({ x: q.x - 0.4, y: q.y - 0.3, w: 0.8, h: 0.5 }))];
 export function vaultWalkable(x, y) {
   if (x < 1.3 || x > VAULT.w - 1.3 || y < 2.35 || y > VAULT.h - 1.2) return false;
   return !VSOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -624,8 +624,8 @@ export function bjSplit(state) {
 // balls; the start pocket in the middle pays three and spins the reels: three alike is the jackpot, and for the next
 // balls the big gate at the bottom stands open and pays well for every ball it catches (fever). The rest drop out at the
 // bottom. Cash the balls you hold at the ball counter.
-export const PK = { cols: 11, rows: 14, ballValue: 5, feeds: [100, 500, 2500], tulips: { row: 5, cols: [2, 8], pays: 3, catch: 0.4 }, start: { row: 9, col: 5, pays: 2, catch: 0.7 },
-  gate: { cols: [4, 5, 6], pays: 15 }, fever: 30, jackpot: 1 / 21, reach: 1 / 6, deflect: [0.4, 0.2, 0.4] };   // catch: how often a ball over a pocket drops in. Sim: aimed at the middle ~0.95 back, a jackpot every ~240 balls; aimed off ~0.55–0.75
+export const PK = { cols: 11, rows: 14, ballValue: 5, feeds: [100, 500, 2500], tulips: { row: 5, cols: [2, 8], pays: 3, catch: 0.34 }, start: { row: 9, col: 5, pays: 2, catch: 0.7 },
+  gate: { cols: [4, 5, 6], pays: 15 }, fever: 30, jackpot: 1 / 21, reach: 1 / 6, deflect: [0.4, 0.2, 0.4], lean: 0.08 };   // Build 223: worked out exactly (not sampled): aimed right for the day's lean a machine pays back 0.92–0.96; left in the middle on a leaning day as little as 0.71   // catch: how often a ball over a pocket drops in. Sim: aimed at the middle ~0.95 back, a jackpot every ~240 balls; aimed off ~0.55–0.75
 export const pkState = state => { const c = ensureCellar(state); return c.pk || (c.pk = { balls: 0, fever: 0, shot: 0 }); };
 // money in, balls out of the machine's tray
 export function pkFeed(state, amount) {
@@ -634,15 +634,19 @@ export function pkFeed(state, amount) {
   stake(state, amount); const P = pkState(state); P.balls += Math.round(amount / PK.ballValue);
   return { ok: true, msg: '', balls: P.balls };
 }
-// one ball at a strength (0 the left of the field, 1 the right): its path (a column per row) and where it ended
-export function pkShoot(state, strength) {
+// Build 223: every machine's pins are set a little differently each day (a parlour does that), so its balls drift left or
+// right as they fall, more on some days than others. Nothing tells you which way: watch where they go and turn the dial to suit.
+export const pkLean = (state, m = 0) => { const r = makeRng((state.seed || 1) ^ hashString(`pklean:${dayOf(state)}:${m}`)); return (r() * 2 - 1) * PK.lean; };
+// one ball at a strength (0 the left of the field, 1 the right) on machine m: its path (a column per row) and where it ended
+export function pkShoot(state, strength, m = 0) {
   const P = pkState(state); if (P.balls <= 0) return fail('No balls: feed the machine');
   P.balls--; P.shot++; const r = rngFor(state, 'pk');
   let col = Math.max(0, Math.min(PK.cols - 1, Math.round(strength * (PK.cols - 1)) + (r() < 0.5 ? -1 : r() < 0.5 ? 1 : 0)));
   const path = [col], fever = P.fever > 0; if (fever) P.fever--;
   let end = 'out', win = 0, reel = null;
+  const lean = pkLean(state, m);
   for (let row = 1; row < PK.rows; row++) {
-    const x = r(), [L, S] = PK.deflect; col += x < L ? -1 : x < L + S ? 0 : 1;
+    const x = r(), S = PK.deflect[1], L = PK.deflect[0] + lean; col += x < L ? -1 : x < L + S ? 0 : 1;
     if (col < 0) col = 1; if (col > PK.cols - 1) col = PK.cols - 2;   // off the side rail
     path.push(col);
     if (row === PK.tulips.row && PK.tulips.cols.includes(col) && r() < PK.tulips.catch) { end = 'tulip'; win = PK.tulips.pays; break; }
@@ -658,6 +662,23 @@ export function pkShoot(state, strength) {
   if (end === 'out' && fever && PK.gate.cols.includes(col)) { end = 'gate'; win = PK.gate.pays; }   // fever: the gate at the bottom is open
   P.balls += win;
   return { ok: true, msg: '', path, end, win, reel, fever: P.fever, balls: P.balls };
+}
+// Build 223: Plinko, on two of the parlour's machines. A pyramid of pins; a ball dropped at the top goes left or right at
+// every row, even odds, and the slot it lands in pays your bet times the number on it. More rows, more slots and longer
+// odds at the edges; the risk setting trades the middle's small losses for bigger edges. Every table pays back about
+// 97 to 98 in a hundred, worked out exactly. Each ball is its own bet, settled when you drop it.
+const PL_HALF = { 8: { low: [5.5, 2, 1.2, 1, 0.4], medium: [12, 3, 1.3, 0.7, 0.4], high: [28, 4, 1.5, 0.3, 0.2] },
+  12: { low: [10, 3, 1.6, 1.4, 1.1, 1, 0.45], medium: [33, 11, 4, 2, 1.1, 0.55, 0.3], high: [170, 24, 7.5, 2, 0.7, 0.2, 0.2] },
+  16: { low: [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.45], medium: [110, 41, 10, 5, 3, 1.5, 1, 0.45, 0.3], high: [1000, 130, 24, 8.5, 4, 2, 0.2, 0.2, 0.2] } };
+export const PLINKO = { rows: [8, 12, 16], risks: ['low', 'medium', 'high'], bets: [10, 50, 100, 250, 1000], min: 10, max: 1000 };
+export const plinkoTable = (rows, risk) => { const h = PL_HALF[rows]?.[risk]; return h ? [...h, ...h.slice(0, -1).reverse()] : null; };
+export function plinkoDrop(state, bet, rows, risk) {
+  const tab = plinkoTable(rows, risk); if (!tab || !PLINKO.bets.includes(bet)) return fail('');
+  const bad = checkStakes(state, bet, { min: PLINKO.min, max: PLINKO.max }); if (bad) return bad;
+  stake(state, bet); const r = rngFor(state, 'plinko'), path = []; let k = 0;
+  for (let i = 0; i < rows; i++) { const right = r() < 0.5; path.push(right ? 1 : 0); k += right ? 1 : 0; }
+  const mult = tab[k], won = r2(bet * mult); if (won > 0) payout(state, won);
+  return { ok: true, msg: '', path, slot: k, mult, won, bet };
 }
 // at the counter: every ball you hold back into money
 export function pkCash(state) {

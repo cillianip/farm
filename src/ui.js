@@ -1516,7 +1516,7 @@ export class UI {
     const SC = 2, W = 132, H = 200, cx = c => 10 + c * 11, ry = r => 16 + r * 13;
     const stopShoot = () => { clearInterval(this.pkTimer); this.pkTimer = null; };
     const shoot = () => {
-      const r = CZ.pkShoot(s, this.pkAim); if (!r.ok) { stopShoot(); this.toast(r.msg); return; }
+      const r = CZ.pkShoot(s, this.pkAim, m); if (!r.ok) { stopShoot(); this.toast(r.msg); return; }
       this.pkPending += r.win; this.pkFlights.push({ ...r, t0: performance.now() }); g.sound.play('tick');
     };
     const startShoot = () => { if (this.pkTimer) return; shoot(); this.pkTimer = setInterval(shoot, 280); window.addEventListener('mouseup', stopShoot, { once: true }); };   // let go anywhere and it stops
@@ -1526,37 +1526,64 @@ export class UI {
       if (f.reel) { this.pkReel = { ...f.reel, t0: performance.now() }; g.sound.play('deal'); setTimeout(() => { if (f.reel.jackpot) { g.sound.play('bigwin'); this.pkFlash = performance.now(); } else if (f.reel.reach) g.sound.play('lose'); }, 1500); }
       if (f.win) this.pkPops = [...(this.pkPops || []), { t0: performance.now(), x: f.end === 'gate' ? cx(5) : cx(f.path.at(-1)), y: f.end === 'gate' ? ry(13) : ry(f.path.length - 1), win: f.win }];
     };
+    // Build 223: a proper machine: a chrome cabinet and a lit marquee, brass pins on a deep field, the launch rail up the
+    // left with an arrow where the dial sends the balls in, red tulips, a START cup under the reels' screen, the big gate
+    const pin = (ctx, x, y) => { ctx.fillStyle = '#7a5a14'; ctx.fillRect(x, y + 1, 2, 1); ctx.fillStyle = '#e8c86a'; ctx.fillRect(x, y, 2, 1); ctx.fillStyle = '#fff3b0'; ctx.fillRect(x, y, 1, 1); };
+    const lab = (ctx, t, x, y, col) => drawText(ctx, t, Math.round(x - (t.length * 4 - 1) / 2), y, col, 1, null);
     const draw = (ctx, now) => {
-      ctx.fillStyle = '#3a3e43'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#1f2a3a'; ctx.fillRect(4, 8, W - 8, H - 12);
-      ctx.fillStyle = HUE[0]; ctx.fillRect(0, 0, W, 7); for (let i = 0; i < 12; i++) { ctx.fillStyle = (i + Math.floor(now / 200)) % 3 ? HUE[1] : '#fffbe6'; ctx.fillRect(4 + i * 10, 2, 4, 3); }
-      ctx.fillStyle = '#d8d2c4'; for (let r = 0; r < PK.rows; r++) for (let c = -1; c < PK.cols; c++) { const x = cx(c + 0.5) + (r % 2 ? 2 : -2), y = ry(r) + 7; if (x > 6 && x < W - 6) ctx.fillRect(Math.round(x), y, 1, 2); }   // the pins
-      // the reel window over the start pocket
-      ctx.fillStyle = '#15161a'; ctx.fillRect(cx(3.2), ry(6.2), cx(6.8) - cx(3.2), 22); ctx.fillStyle = HUE[0]; ctx.fillRect(cx(3.2), ry(6.2), cx(6.8) - cx(3.2), 1);
-      const R = this.pkReel, spin = R && now - R.t0 < 1500;
-      for (let i = 0; i < 3; i++) { const settled = R && now - R.t0 > 500 + i * (R.reach && i === 2 ? 1000 : 300), d = !R ? 7 : settled ? R.digits[i] : 1 + Math.floor((now / 60 + i * 3) % 7);
-        drawText(ctx, String(d), cx(3.6) + i * 12, ry(6.2) + 6, R && settled && R.jackpot && !spin ? '#ffe27a' : R && R.reach && settled ? '#f08a73' : '#cfe6ee', 2, null); }
-      // tulips, the start pocket, the gate
-      for (const c of PK.tulips.cols) { const x = cx(c), y = ry(PK.tulips.row); ctx.fillStyle = '#d84a4a'; ctx.fillRect(x - 5, y + 2, 3, 5); ctx.fillRect(x + 3, y + 2, 3, 5); ctx.fillStyle = '#f08a73'; ctx.fillRect(x - 3, y + 5, 7, 3); ctx.fillStyle = '#4a7f33'; ctx.fillRect(x, y + 8, 1, 3); }
-      { const x = cx(PK.start.col), y = ry(PK.start.row); ctx.fillStyle = '#c9a227'; ctx.fillRect(x - 5, y + 3, 11, 5); ctx.fillStyle = '#15161a'; ctx.fillRect(x - 3, y + 4, 7, 3); }
       const P = CZ.pkState(s), fever = P.fever > 0;
-      { const x0 = cx(PK.gate.cols[0]) - 5, x1 = cx(PK.gate.cols.at(-1)) + 6, y = ry(13) + 3; ctx.fillStyle = fever ? '#ffe27a' : '#8a7024'; ctx.fillRect(x0, y, x1 - x0, 4); if (fever) { ctx.fillStyle = `rgba(255,226,122,${0.3 + 0.3 * Math.sin(now / 90)})`; ctx.fillRect(x0 - 2, y - 6, x1 - x0 + 4, 6); ctx.fillStyle = '#15161a'; ctx.fillRect(x0 + 2, y + 1, x1 - x0 - 4, 2); } }
-      ctx.fillStyle = '#0c0d10'; ctx.fillRect(cx(5) - 6, H - 8, 13, 4);   // the out hole
+      ctx.fillStyle = '#4a4f55'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#9aa1a8'; ctx.fillRect(0, 0, W, 1); ctx.fillRect(0, 0, 1, H); ctx.fillStyle = '#2a2e33'; ctx.fillRect(W - 1, 0, 1, H); ctx.fillRect(0, H - 1, W, 1);
+      // the marquee
+      ctx.fillStyle = HUE[0]; ctx.fillRect(2, 2, W - 4, 11); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(2, 2, W - 4, 2);
+      lab(ctx, fever ? 'FEVER!' : 'PACHINKO', W / 2, 5, fever && Math.floor(now / 150) % 2 ? '#ffe27a' : '#fffbe6');
+      for (let i = 0; i < 9; i++) { const on = (i + Math.floor(now / (fever ? 80 : 220))) % 3 === 0; ctx.fillStyle = on ? '#fffbe6' : HUE[1]; ctx.fillRect(5 + i * 3, 6, 2, 2); ctx.fillRect(W - 7 - i * 3, 6, 2, 2); }
+      // the field: deep blue to plum, a soft ring of light behind the screen
+      const gr = ctx.createLinearGradient(0, 14, 0, H - 4); gr.addColorStop(0, '#1c2a48'); gr.addColorStop(1, '#2a1c3c'); ctx.fillStyle = gr; ctx.fillRect(4, 14, W - 8, H - 18);
+      const rg = ctx.createRadialGradient(cx(5), ry(7), 4, cx(5), ry(7), 52); rg.addColorStop(0, fever ? 'rgba(255,226,122,0.28)' : 'rgba(140,198,240,0.16)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.fillRect(4, 14, W - 8, H - 18);
+      // the side lights
+      for (let i = 0; i < 12; i++) { const on = (i + Math.floor(now / (fever ? 70 : 260))) % 4 === 0; ctx.fillStyle = on ? HUE[1] : 'rgba(255,255,255,0.12)'; ctx.fillRect(2, 20 + i * 14, 1, 6); ctx.fillRect(W - 3, 20 + i * 14, 1, 6); }
+      // the launch rail up the left and over the top, and the arrow where the dial sends balls in
+      ctx.fillStyle = '#b8bec4'; ctx.fillRect(5, 16, 1, H - 24); ctx.fillRect(5, 16, W - 12, 1);
+      { const ax = cx(Math.max(0, Math.min(PK.cols - 1, Math.round(this.pkAim * (PK.cols - 1))))); ctx.fillStyle = '#ffe27a'; ctx.fillRect(ax - 2, 18, 5, 1); ctx.fillRect(ax - 1, 19, 3, 1); ctx.fillRect(ax, 20, 1, 1); }
+      // the pins
+      for (let r = 0; r < PK.rows; r++) for (let c = -1; c < PK.cols; c++) { const x = Math.round(cx(c + 0.5) + (r % 2 ? 2 : -2)), y = ry(r) + 7; if (x > 7 && x < W - 8 && !(y > ry(6.1) && y < ry(6.2) + 30 && x > cx(2.9) && x < cx(7.1))) pin(ctx, x, y); }
+      // the screen over the start cup: three reels; START spins them, three alike is FEVER
+      { const x0 = cx(3.1), x1 = cx(6.9), y0 = ry(6.2), R = this.pkReel, spin = R && now - R.t0 < 1500, mid = (x0 + x1) / 2;
+        ctx.fillStyle = '#9aa1a8'; ctx.fillRect(x0 - 2, y0 - 2, x1 - x0 + 4, 30); ctx.fillStyle = '#15161a'; ctx.fillRect(x0, y0, x1 - x0, 26); ctx.fillStyle = HUE[0]; ctx.fillRect(x0, y0, x1 - x0, 1);
+        for (let i = 0; i < 3; i++) { const bx = Math.round(mid - 19 + i * 13), settled = R && now - R.t0 > 500 + i * (R.reach && i === 2 ? 1000 : 300), d = !R ? 7 : settled ? R.digits[i] : 1 + Math.floor((now / 60 + i * 3) % 7);
+          ctx.fillStyle = R && settled && R.jackpot && !spin ? '#5a4410' : '#22262c'; ctx.fillRect(bx, y0 + 3, 11, 13);
+          drawText(ctx, String(d), bx + 3, y0 + 4, R && settled && R.jackpot && !spin ? '#ffe27a' : R && R.reach && settled ? '#f08a73' : '#e8f6fa', 2, null); }
+        lab(ctx, '3 ALIKE', mid, y0 + 19, '#8cc6f0'); }
+      // the tulips: red petals open to catch; +3
+      for (const c of PK.tulips.cols) { const x = cx(c), y = ry(PK.tulips.row);
+        ctx.fillStyle = '#a8323a'; ctx.fillRect(x - 6, y + 1, 3, 6); ctx.fillRect(x + 4, y + 1, 3, 6); ctx.fillStyle = '#e0505a'; ctx.fillRect(x - 5, y + 1, 2, 5); ctx.fillRect(x + 4, y + 1, 2, 5); ctx.fillStyle = '#ff9aa0'; ctx.fillRect(x - 5, y + 1, 1, 2); ctx.fillRect(x + 5, y + 1, 1, 2);
+        ctx.fillStyle = '#e0505a'; ctx.fillRect(x - 3, y + 5, 7, 3); ctx.fillStyle = '#5a1a20'; ctx.fillRect(x - 2, y + 5, 5, 1); ctx.fillStyle = '#4a9a3a'; ctx.fillRect(x, y + 8, 1, 3); ctx.fillRect(x - 2, y + 9, 2, 1);
+        lab(ctx, '+3', x + 1, y + 12, '#ff9aa0'); }
+      // the START cup: +2 and a spin
+      { const x = cx(PK.start.col), y = ry(PK.start.row); ctx.fillStyle = '#8a6a18'; ctx.fillRect(x - 7, y + 2, 15, 7); ctx.fillStyle = '#e8c86a'; ctx.fillRect(x - 6, y + 2, 13, 1); ctx.fillStyle = '#0c0d10'; ctx.fillRect(x - 4, y + 3, 9, 3); lab(ctx, 'START', x + 1, y + 10, '#ffe27a'); }
+      // the gate: shut, or open in fever (every ball in it +15)
+      { const x0 = cx(PK.gate.cols[0]) - 6, x1 = cx(PK.gate.cols.at(-1)) + 7, y = ry(13) - 2, w = x1 - x0;
+        ctx.fillStyle = '#9aa1a8'; ctx.fillRect(x0 - 1, y - 1, w + 2, 10); ctx.fillStyle = fever ? '#0c0d10' : '#c9a227'; ctx.fillRect(x0, y, w, 8);
+        if (fever) { ctx.fillStyle = `rgba(255,226,122,${0.45 + 0.35 * Math.sin(now / 90)})`; ctx.fillRect(x0, y, w, 8); ctx.fillStyle = '#c9a227'; ctx.fillRect(x0 - 4, y - 5, 5, 2); ctx.fillRect(x1 - 1, y - 5, 5, 2); lab(ctx, 'OPEN +15', (x0 + x1) / 2, y + 2, '#2a1a10'); }
+        else { ctx.fillStyle = '#8a6a18'; ctx.fillRect(x0 + w / 2, y, 1, 8); lab(ctx, 'GATE', (x0 + x1) / 2, y + 2, '#2a1a10'); } }
+      ctx.fillStyle = '#0c0d10'; ctx.fillRect(cx(5) - 7, H - 9, 15, 5); lab(ctx, 'OUT', cx(5) + 1, H - 9, '#4a4f55');   // the out hole
       // the balls in flight
       this.pkFlights = this.pkFlights.filter(f => {
         const n = f.path.length, per = 75, k = (now - f.t0) / per; if (k >= n + (f.end === 'out' || f.end === 'gate' ? 1 : 0)) { land(f); return false; }
         const i = Math.min(n - 1, Math.floor(k)), j = Math.min(n - 1, i + 1), u = Math.min(1, k - i), x = cx(f.path[i]) + (cx(f.path[j]) - cx(f.path[i])) * u, y = k >= n ? ry(n - 1) + (k - n + 1) * 14 : ry(i) + 13 * u - Math.sin(u * Math.PI) * 3;
-        ctx.fillStyle = '#9aa1a8'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); ctx.fillStyle = '#e8e8f0'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 3, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 1, 1); return true; });
-      this.pkPops = (this.pkPops || []).filter(p => { const a = (now - p.t0) / 900; if (a > 1) return false; drawText(ctx, `+${p.win}`, p.x - 4, p.y - a * 12, `rgba(255,226,122,${1 - a})`, 1, null); return true; });
+        ctx.fillStyle = '#6b7178'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 1, 4, 3); ctx.fillStyle = '#d8dde2'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 3, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 1, 1); return true; });
+      this.pkPops = (this.pkPops || []).filter(p => { const a = (now - p.t0) / 900; if (a > 1) return false; drawText(ctx, `+${p.win}`, p.x - 4, p.y - a * 12, `rgba(255,226,122,${1 - a})`, 1, '#000'); return true; });
       if (this.pkFlash && now - this.pkFlash < 1500) { ctx.fillStyle = `rgba(255,226,122,${0.35 * (1 - (now - this.pkFlash) / 1500)})`; ctx.fillRect(0, 0, W, H); }
     };
     this.show(`Pachinko ${m + 1}`, body => {
       this.onClosePanel = () => { stopShoot(); cancelAnimationFrame(this.pkRaf); window.removeEventListener('keydown', this.pkKeyD); window.removeEventListener('keyup', this.pkKeyU); for (const f of this.pkFlights) land(f); this.pkFlights = []; this.pkPending = 0; };
       const P = CZ.pkState(s);
-      this.casinoHead(body, [`$${PK.ballValue} a ball`, 'Cash out at the ball counter', `Jackpot: the gate opens for ${PK.fever} balls`], ['Feed the machine for balls, set the dial, then hold the handle (or Space): it shoots a ball every moment you hold it.', 'The dial sets where balls enter the pins. Each pin knocks a ball left, right or on.', `A tulip pays ${PK.tulips.pays} balls. The start pocket in the middle pays ${PK.start.pays} and spins the reels: three alike is the jackpot. For the next ${PK.fever} balls the gate at the bottom stands open and pays ${PK.gate.pays} for every ball it catches.`, 'Aim for the middle: that is where the start pocket and the gate are. Off to the sides the balls mostly drop out.', 'Take the balls you hold to the ball counter to turn them back into money.']);
+      this.casinoHead(body, [`$${PK.ballValue} a ball`, 'Cash out at the ball counter', `Jackpot: the gate opens for ${PK.fever} balls`], ['Feed the machine for balls, set the dial, then hold the handle (or Space): it shoots a ball every moment you hold it.', 'The dial (the gold arrow at the top) sets where balls enter the pins. Each pin knocks a ball left, right or on.', `A tulip pays ${PK.tulips.pays} balls. The START cup in the middle pays ${PK.start.pays} and spins the three reels on the screen above it: three alike is the jackpot (FEVER). For the next ${PK.fever} balls the gate at the bottom stands open and pays ${PK.gate.pays} for every ball it catches.`, 'The START cup and the gate are in the middle. But every machine\'s pins are set a little differently each day, so on some days the balls drift left or right as they fall: watch where yours go and turn the dial to suit. The same machine can want a different aim tomorrow.', 'Take the balls you hold to the ball counter to turn them back into money.']);
       const wrap = el('div', 'pk-wrap'), cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC; cv.className = 'pk-board'; wrap.appendChild(cv);
       const side = el('div', 'pk-side');
       side.appendChild(el('div', 'pk-balls', `<small>BALLS</small><b class="pk-n">${P.balls - this.pkPending}</b><span class="pk-w">worth ${formatMoney((P.balls - this.pkPending) * PK.ballValue)}</span>`));
       side.appendChild(el('div', `pk-fever${P.fever > 0 ? ' on' : ''}`, P.fever > 0 ? `FEVER · gate open · ${P.fever} balls` : 'Gate shut'));
+      side.appendChild(el('div', 'pk-pays', `<div><i class="t"></i>Tulip <b>+${PK.tulips.pays}</b></div><div><i class="s"></i>START <b>+${PK.start.pays}</b>, spins the reels</div><div><i class="r"></i>3 alike: <b>FEVER</b>, the gate opens for ${PK.fever} balls</div><div><i class="g"></i>Ball in the open gate <b>+${PK.gate.pays}</b></div>`));   // Build 223
       const aim = el('div', 'pk-aim'); aim.appendChild(el('span', '', 'Aim')); const rg = el('input'); rg.type = 'range'; rg.min = 0; rg.max = 100; rg.value = Math.round(this.pkAim * 100); rg.oninput = () => { this.pkAim = rg.value / 100; }; aim.appendChild(rg); aim.appendChild(el('span', 'muted', 'left · middle · right')); side.appendChild(aim);
       const hold = el('button', 'cz-go pk-hold', 'HOLD TO SHOOT'); hold.onmousedown = e => { e.preventDefault(); startShoot(); }; hold.onmouseup = hold.onmouseleave = stopShoot; side.appendChild(hold);
       side.appendChild(el('div', 'muted', 'or hold Space'));
@@ -1572,6 +1599,70 @@ export class UI {
       window.addEventListener('keydown', this.pkKeyD); window.addEventListener('keyup', this.pkKeyU);
     }, 'pk');
     this.openPanel.watch = () => { const P = CZ.pkState(s); return JSON.stringify([P.fever > 0, Math.floor(P.balls / 1000)]); };
+  }
+  // Build 223: Plinko. The pyramid on the left, drawn live: the pins, the slots along the bottom with what each pays, the
+  // balls bouncing down to them. On the right: your bet, the rows and the risk, the button to drop (hold it, or Space),
+  // and how this sitting is going. Each ball is settled the moment it drops; the money shows when it lands.
+  openPlinko(m) {
+    const s = this.state, g = this.game, PL = CZ.PLINKO, SC = 2, W = 240, H = 224, TOP = 18;
+    this.plBet = this.plBet || 10; this.plRows = this.plRows || 12; this.plRisk = this.plRisk || 'medium'; this.plFlights = this.plFlights || []; this.plHist = this.plHist || []; this.plStats = this.plStats || { n: 0, staked: 0, won: 0 };
+    const geo = n => { const dx = (W - 24) / (n + 2), dy = (H - TOP - 34) / n; return { dx, dy, x: k => W / 2 + k * dx, y: r => TOP + 6 + r * dy }; };
+    const slotCol = (k, n) => { const d = Math.abs(k - n / 2) / (n / 2); return d > 0.85 ? '#e0303a' : d > 0.6 ? '#f0603a' : d > 0.4 ? '#f08a3a' : d > 0.2 ? '#f6b443' : '#ffe27a'; };
+    const multTxt = v => v >= 1000 ? (v / 1000) + 'K' : v < 1 ? String(v).replace(/^0/, '') : String(v);
+    const stopDrop = () => { clearInterval(this.plTimer); this.plTimer = null; };
+    const drop = () => {
+      const r = CZ.plinkoDrop(s, this.plBet, this.plRows, this.plRisk); if (!r.ok) { stopDrop(); this.czRefused(r); return; }
+      this.moneyHeld = (this.moneyHeld || 0) + r.won; this.plStats.n++; this.plStats.staked += r.bet;
+      this.plFlights.push({ ...r, rows: this.plRows, risk: this.plRisk, t0: performance.now() }); g.sound.play('tick'); this.updateHud(); g.save();
+    };
+    const startDrop = () => { if (this.plTimer) return; drop(); this.plTimer = setInterval(drop, 330); window.addEventListener('mouseup', stopDrop, { once: true }); };
+    const land = f => {
+      this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - f.won); this.plStats.won += f.won; this.plHist = [{ mult: f.mult, k: f.slot, n: f.rows }, ...this.plHist].slice(0, 10);
+      this.plHit = { k: f.slot, n: f.rows, t0: performance.now() };
+      if (f.mult >= 50) { g.sound.play('bigwin'); this.plFlash = performance.now(); } else if (f.mult >= 3) g.sound.play('win'); else if (f.mult >= 1) g.sound.play('chip'); else g.sound.play('drop');
+      if (f.won > f.bet) g.addFloat(`+${formatMoney(f.won - f.bet)}`, s.player.x, s.player.y - 1.6, '#f6c453');
+      this.updateHud(); const st = document.querySelector('.pl-stats'); if (st) st.innerHTML = statsHtml(); const hi = document.querySelector('.pl-hist'); if (hi) hi.innerHTML = histHtml();
+    };
+    const statsHtml = () => { const S0 = this.plStats, net = S0.won - S0.staked; return `<span>Balls <b>${S0.n}</b></span><span>Bet <b>${formatMoney(S0.staked)}</b></span><span>Back <b>${formatMoney(S0.won)}</b></span><span>Net <b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : '-'}${formatMoney(Math.abs(net))}</b></span>`; };
+    const histHtml = () => this.plHist.map(h => `<i style="background:${slotCol(h.k, h.n)}">×${multTxt(h.mult)}</i>`).join('') || '<span class="muted">No balls yet</span>';
+    const draw = (ctx, now) => {
+      const n = this.plRows, G = geo(n), tab = CZ.plinkoTable(n, this.plRisk);
+      ctx.fillStyle = '#3a3e43'; ctx.fillRect(0, 0, W, H); const gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#16233a'); gr.addColorStop(1, '#221a36'); ctx.fillStyle = gr; ctx.fillRect(3, 3, W - 6, H - 6);
+      ctx.fillStyle = '#2f7a8a'; ctx.fillRect(3, 3, W - 6, 10); drawText(ctx, 'PLINKO', Math.round(W / 2 - 11), 5, '#e8f6fa', 1, null);
+      for (let r = 0; r < n; r++) for (let j = 0; j <= r + 2; j++) { const x = Math.round(G.x(j - (r + 2) / 2)), y = Math.round(G.y(r) + G.dy / 2); ctx.fillStyle = '#7a5a14'; ctx.fillRect(x - 1, y, 3, 2); ctx.fillStyle = '#e8c86a'; ctx.fillRect(x - 1, y - 1, 2, 2); ctx.fillStyle = '#fff3b0'; ctx.fillRect(x - 1, y - 1, 1, 1); }
+      const sy = Math.round(G.y(n) + 4), hit = this.plHit && this.plHit.n === n && now - this.plHit.t0 < 450 ? this.plHit.k : -1;
+      for (let k = 0; k <= n; k++) { const x = Math.round(G.x(k - n / 2) - G.dx / 2) + 1, w = Math.round(G.dx) - 2, up = k === hit ? 3 : 0; ctx.fillStyle = slotCol(k, n); ctx.fillRect(x, sy + up, w, 14); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, sy + up + 12, w, 2);
+        const t = multTxt(tab[k]); drawText(ctx, t, Math.round(x + w / 2 - (t.length * 4 - 1) / 2), sy + up + 4, '#2a1a10', 1, null); }
+      this.plFlights = this.plFlights.filter(f => {
+        const Gf = geo(f.rows), per = 62, k = (now - f.t0) / per, nr = f.rows; if (f.rows !== n) { land(f); return false; }
+        if (k >= nr + 1) { land(f); return false; }
+        const i = Math.max(0, Math.floor(k)), u = Math.min(1, k - i); let pos = 0; for (let q = 0; q < Math.min(i, nr); q++) pos += f.path[q] ? 0.5 : -0.5;
+        const next = i < nr ? pos + (f.path[i] ? 0.5 : -0.5) : pos, x = Gf.x(pos + (next - pos) * u), y = (i < nr ? Gf.y(i) + Gf.dy * u - Math.sin(u * Math.PI) * 4 : Gf.y(nr) + u * 6);
+        ctx.fillStyle = '#6b7178'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 1, 4, 3); ctx.fillStyle = '#f2f4f6'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 3, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 1, 1); return true; });
+      if (this.plFlash && now - this.plFlash < 1200) { ctx.fillStyle = `rgba(255,226,122,${0.3 * (1 - (now - this.plFlash) / 1200)})`; ctx.fillRect(0, 0, W, H); }
+    };
+    this.show(`Plinko ${m + 1}`, body => {
+      this.onClosePanel = () => { stopDrop(); cancelAnimationFrame(this.plRaf); window.removeEventListener('keydown', this.plKeyD); window.removeEventListener('keyup', this.plKeyU); for (const f of this.plFlights) land(f); this.plFlights = []; };
+      this.casinoHead(body, [`$${PL.min}–$${PL.max.toLocaleString('en-US')} a ball`, 'Up to ×1,000', 'Pays back about 97%'], ['Pick your bet, how many rows of pins and the risk, then hold DROP (or Space): a ball drops for every moment you hold it, each one its own bet.', 'At every pin the ball goes left or right, even odds. The slot it lands in pays your bet times its number.', 'Most balls land near the middle. The big numbers are at the edges, and rarer the more rows there are: with 16 rows the ×1,000 slots catch one ball in about 33,000.', 'Low risk loses little in the middle and wins little at the edges; high risk loses most of the bet in the middle and pays far more at the edges.']);
+      const wrap = el('div', 'pk-wrap'), cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC; cv.className = 'pk-board pl-board'; wrap.appendChild(cv);
+      const side = el('div', 'pk-side');
+      side.appendChild(el('div', 'pc-sec', 'Bet a ball')); side.appendChild(this.chipRow(PL.bets, this.plBet, v => { this.plBet = v; g.sound.play('chip'); this.refresh(); }));
+      const opt = (label, vals, cur, set, txt) => { const r = el('div', 'pl-opt'); r.appendChild(el('span', '', label)); for (const v of vals) { const b = el('button', v === cur ? 'primary small' : 'small', txt(v)); b.onclick = () => { set(v); this.refresh(); }; r.appendChild(b); } side.appendChild(r); };
+      opt('Rows', PL.rows, this.plRows, v => { this.plRows = v; }, v => String(v)); opt('Risk', PL.risks, this.plRisk, v => { this.plRisk = v; }, v => v[0].toUpperCase() + v.slice(1));
+      const hold = el('button', 'cz-go pk-hold', `HOLD TO DROP · ${formatMoney(this.plBet)} A BALL`); hold.onmousedown = e => { e.preventDefault(); startDrop(); }; hold.onmouseup = hold.onmouseleave = stopDrop; side.appendChild(hold);
+      side.appendChild(el('div', 'muted', 'or hold Space'));
+      side.appendChild(el('div', 'pc-sec', 'This sitting')); side.appendChild(el('div', 'pl-stats', statsHtml()));
+      side.appendChild(el('div', 'pc-sec', 'Last balls')); side.appendChild(el('div', 'pl-hist', histHtml()));
+      wrap.appendChild(side); body.appendChild(wrap);
+      const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.setTransform(SC, 0, 0, SC, 0, 0);
+      cancelAnimationFrame(this.plRaf);
+      const loop = now => { if (this.openPanel?.key !== 'plinko') return; draw(ctx, now); this.plRaf = requestAnimationFrame(loop); };
+      this.plRaf = requestAnimationFrame(loop);
+      window.removeEventListener('keydown', this.plKeyD); window.removeEventListener('keyup', this.plKeyU);
+      this.plKeyD = e => { if (e.key === ' ' && this.openPanel?.key === 'plinko') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) startDrop(); } };
+      this.plKeyU = e => { if (e.key === ' ') stopDrop(); };
+      window.addEventListener('keydown', this.plKeyD); window.addEventListener('keyup', this.plKeyU);
+    }, 'plinko');
   }
   // Build 214: the ball counter: your balls back into money, and balls for money. Build 221: plainer: what you hold (a tray
   // you can see filling), what each button costs and gives, and a line for every sale or purchase

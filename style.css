@@ -599,3 +599,14 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .bk-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .bk-list { display: flex; flex-direction: column; gap: 3px; }
 .bk-row { display: grid; grid-template-columns: 90px 1.6fr 1fr auto; gap: 8px; align-items: center; padding: 3px 6px; border-bottom: 1px dotted #e0cda2; } .bk-row.off { opacity: 0.55; }
+
+/* Build 223: pachinko's pays, at a glance */
+.pk-pays { display: flex; flex-direction: column; gap: 3px; font-size: 8px; padding: 6px; background: #f7efdc; border: 2px solid #c9a97a; }
+.pk-pays i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: -1px; } .pk-pays i.t { background: #e0505a; } .pk-pays i.s { background: #c9a227; } .pk-pays i.r { background: #15161a; border: 1px solid #8cc6f0; } .pk-pays i.g { background: #ffe27a; }
+
+/* Build 223: Plinko */
+#panel-box[data-key="plinko"] { width: 820px; }
+.pl-opt { display: flex; gap: 5px; align-items: center; } .pl-opt > span { width: 34px; font-size: 8px; color: #8a6a44; }
+.pl-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 8px; }
+.pl-hist { display: flex; flex-wrap: wrap; gap: 3px; } .pl-hist i { font-style: normal; font-size: 7px; padding: 3px 4px; color: #2a1a10; border: 1px solid rgba(0,0,0,0.3); }
+.pk-board.pl-board { width: 480px; height: 448px; }

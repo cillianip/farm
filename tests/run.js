@@ -2650,5 +2650,16 @@ await test('Build 222: the Exchange is a building: in at its door, a trading flo
   assert.ok(placeOrder(s, 'bond:7:1000').ok, 'a bond bought at the Treasury'); assert.ok(placeOrder(s, 'loan:250').ok, 'a loan at the Bank');
   HL.goHall(s); s.player.x = 15; s.player.y = 4; const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.market.room, 'hall'); assert.ok(HL.hallWalkable(back.player.x, back.player.y), 'moved to where you can stand');
 });
+await test('Build 223: Plinko pays the slot the ball lands in, every table pays back 97–98% worked out exactly, each ball its own bet; pachinko pins lean a different way each day and machine', async () => {
+  const CZ = await import('../src/casino.js'), C = (n, k) => { let v = 1; for (let i = 1; i <= k; i++) v = v * (n - k + i) / i; return v; };
+  for (const n of CZ.PLINKO.rows) for (const risk of CZ.PLINKO.risks) { const t = CZ.plinkoTable(n, risk); assert.equal(t.length, n + 1); assert.deepEqual(t, [...t].reverse(), 'symmetric');
+    const ev = t.reduce((a, m, k) => a + C(n, k) * m, 0) / 2 ** n; assert.ok(ev > 0.965 && ev < 0.99, `${n} ${risk}: ${ev}`); }
+  const s = S.createState(5); s.money = 100000; S.travel(s, 'market'); CZ.goDown(s); s.lifetime = 300000; CZ.goVault(s);
+  const m0 = s.money, r = CZ.plinkoDrop(s, 100, 16, 'high'); assert.ok(r.ok); assert.equal(r.path.length, 16); assert.equal(r.slot, r.path.reduce((a, b) => a + b, 0));
+  assert.equal(r.mult, CZ.plinkoTable(16, 'high')[r.slot]); assert.equal(s.money, Math.round((m0 - 100 + r.won) * 100) / 100, 'staked and paid at once');
+  assert.equal(CZ.plinkoDrop(s, 7, 8, 'low').ok, false, 'only the chips on offer');
+  const leans = [0, 1, 2].map(m => CZ.pkLean(s, m)); assert.ok(leans.every(l => Math.abs(l) <= CZ.PK.lean)); assert.ok(new Set(leans.map(l => l.toFixed(4))).size > 1, 'machines differ');
+  const today = CZ.pkLean(s, 0); s.minutes += 1440; assert.notEqual(CZ.pkLean(s, 0), today, 'and change by the day');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
