@@ -87,7 +87,7 @@ export const paved = (x, y) => { const P = MARKET.paved; return x >= P.x0 && x <
 
 export function makeMarket() {
   return { at: false, counter: makeInventory(CONFIG.market.counterSlots), store: makeInventory(CONFIG.market.storeSlots), npcs: [], nextAt: null, count: 0, farmPos: null,
-    today: { day: 0, sold: 0, money: 0, tips: 0, visitors: 0 }, lifetime: { sold: 0, money: 0, trips: 0 }, events: [], layout127: true };   // Build 152: a new market is the current square (the old move-to-the-gate step is for older saves)
+    today: { day: 0, sold: 0, money: 0, tips: 0, visitors: 0 }, lifetime: { sold: 0, money: 0, trips: 0 }, events: [], layout127: true, vault220: true };   // Build 152: a new market is the current square (the old move-to-the-gate step is for older saves)
 }
 export function ensureMarket(state) { if (!state.market) state.market = makeMarket(); const m = state.market;
   if (m.haggle && m.haggle.npc == null) { m.deals = { ...m.haggle, ...(m.deals || {}) }; m.haggle = null; }   // Build 137: a save from 129–136 kept the merchants' bargains where the shopper's goes

@@ -170,6 +170,7 @@ export function migrate(state) {
   if (state.truck) state.world.bay = true;   // Build 120: a farm with a truck has its bay cleared
   if (state.market?.at && !state.market.layout127 && state.market.room !== 'cellar') { state.player.x = 11; state.player.y = 11.5; state.player.sit = null; state.market.npcs = []; }   // the square was rebuilt (Builds 120, 127): stand by the gate
   // Build 152: wherever a save puts you, stand somewhere you can: the cellar's stairs foot, or the square's gate
+  if (state.market && !state.market.vault220) { if (state.market.at && state.market.room === 'vault') state.player.x += 5; state.market.vault220 = true; }   // Build 220: the Vault grew five tiles on the left; someone standing in it moves with it
   if (state.market?.at) { const p = state.player, room = state.market.room === 'cellar';
     const ok = (f, x, y) => [[-0.32, -0.12], [0.32, -0.12], [-0.32, 0.1], [0.32, 0.1]].every(([dx, dy]) => f(x + dx, y + dy));
     if (room && !ok(CZ.cellarWalkable, p.x, p.y)) { p.x = CZ.CELLAR.foot.x; p.y = CZ.CELLAR.foot.y; p.sit = null; }

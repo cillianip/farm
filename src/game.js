@@ -223,7 +223,7 @@ export class Game {
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
-      if (CZ.inVault(this.state)) { const Mn = CZ.VAULT.mine; near({ x: Mn.x - 0.7, y: Mn.y - 0.4, w: 1.4, h: 1.6 }, () => this.ui.openClock()); CZ.VAULT.bj.forEach((_, i) => { const st = CZ.bjSeat(i); near({ x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, () => this.ui.openBlackjack(i)); }); CZ.VAULT.pachinko.forEach((x, i) => near({ x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, () => this.ui.openPachinko(i))); { const Cn = CZ.VAULT.counter; near({ x: Cn.x, y: Cn.y, w: Cn.w, h: 1.8 }, () => this.ui.openPkCounter()); } if (best) best.open(); return; }   // Build 209: your stand; Build 213: your seat at a blackjack table
+      if (CZ.inVault(this.state)) { const Mn = CZ.VAULT.mine; near({ x: Mn.x - 0.7, y: Mn.y - 0.4, w: 1.4, h: 1.6 }, () => this.ui.openClock()); near(CZ.VAULT.bar, () => this.ui.openCashier()); CZ.VAULT.bj.forEach((_, i) => { const st = CZ.bjSeat(i); near({ x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, () => this.ui.openBlackjack(i)); }); CZ.VAULT.pachinko.forEach((x, i) => near({ x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, () => this.ui.openPachinko(i))); { const Cn = CZ.VAULT.counter; near({ x: Cn.x, y: Cn.y, w: Cn.w, h: 1.8 }, () => this.ui.openPkCounter()); } if (best) best.open(); return; }   // Build 209: your stand; Build 213: your seat at a blackjack table
       if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the wheel, the bar, the tables (Build 143: checked first, so the square's stalls are never "near" down here; the stairs you walk up)
         const Cl = CZ.CELLAR; near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
         near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace()); near(Cl.egg, () => this.ui.openEgg());
@@ -1454,6 +1454,10 @@ export class Game {
       if (i === 1 || i === 3) person(i === 1 ? 0 : 6, x, 3.55, 'up');   // somebody playing
     });
     person(8, V.counter.x + V.counter.w / 2, V.counter.y - 0.2, 'down');   // the attendant
+    // Build 220: the lounge bar on the left: its shelf of bottles on the wall, the barman, the counter and three stools
+    img(barShelfSprite(), X(V.bar.x), Y(0) + 4 * u); person(10, V.bar.x + 1.5, V.bar.y - 0.1, 'down');
+    drawables.push({ y: V.bar.y + 1, draw: () => img(barCounterSprite(), X(V.bar.x), Y(V.bar.y)) });
+    for (let k = 0; k < 3; k++) drawables.push({ y: V.bar.y + 1.4, draw: () => img(stoolSprite(), X(V.bar.x + 0.5 + k) - 5 * u, Y(V.bar.y + 1.7) - 10 * u) });
     drawables.push({ y: V.counter.y + V.counter.h, draw: () => img(ballCounterSprite(), X(V.counter.x), Y(V.counter.y + V.counter.h) - 28 * u) });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
@@ -1461,7 +1465,7 @@ export class Game {
     // the light: warm pools under the lamps, the clock's own glow; dark at the edges
     const L = this.vaultLight && this.vaultLight.w === W * T ? this.vaultLight : (this.vaultLight = (() => {
       const c = document.createElement('canvas'); c.width = W * T; c.height = H * T; const g2 = c.getContext('2d');
-      for (const [lx, ly, a] of [...V.lamps.map(x => [x + 0.25, 1.1, 0.2]), [V.board.x + 1, 1, 0.16], [5.4, 4.2, 0.13], [5.4, 7, 0.1], ...V.bj.map(t => [t.x + t.w / 2, 4.2, 0.24]), ...V.pachinko.map(x => [x, 2.2, 0.1]), [V.counter.x + 1.5, 7.5, 0.12]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4 * T); gr.addColorStop(0, `rgba(255,214,140,${a})`); gr.addColorStop(1, 'rgba(255,214,140,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
+      for (const [lx, ly, a] of [...V.lamps.map(x => [x + 0.25, 1.1, 0.2]), [V.board.x + 1, 1, 0.16], [V.area.x + 4, 4.2, 0.13], [V.area.x + 4, 7, 0.1], [V.bar.x + 1.5, 1.4, 0.16], ...V.bj.map(t => [t.x + t.w / 2, 4.2, 0.24]), ...V.pachinko.map(x => [x, 2.2, 0.1]), [V.counter.x + 1.5, 7.5, 0.12]]) { const gr = g2.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, 4 * T); gr.addColorStop(0, `rgba(255,214,140,${a})`); gr.addColorStop(1, 'rgba(255,214,140,0)'); g2.fillStyle = gr; g2.fillRect(lx * T - 5 * T, ly * T - 5 * T, 10 * T, 10 * T); }
       return { c, w: W * T, h: H * T };
     })());
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95 + 0.05 * Math.sin(now / 410); ctx.drawImage(L.c, X(0), Y(0)); ctx.restore();
@@ -1478,7 +1482,8 @@ export class Game {
     return [{ kind: 'clock', near: { x: V.mine.x - 0.7, y: V.mine.y - 0.4, w: 1.4, h: 1.6 }, rect: [V.mine.x * 16 - 10, V.mine.y * 16 - 13, 20, 18], label: 'Your stand: the Auction  (E: bid)' },   // Build 209: only your stand
       ...V.bj.map((t, i) => { const st = CZ.bjSeat(i); return { kind: 'bj', table: i, near: { x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, rect: [st.x * 16 - 8, st.y * 16 - 12, 16, 14], label: `${CZ.BJ_TABLES[i].name}: blackjack, $${CZ.BJ_TABLES[i].min}–$${CZ.BJ_TABLES[i].max.toLocaleString('en-US')}  (E: sit down)` }; }),   // Build 213
       ...V.pachinko.map((x, i) => ({ kind: 'pk', m: i, near: { x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, rect: [x * 16 - 10, 8, 20, 40], label: `Pachinko ${i + 1}  (E: play)` })),   // Build 214
-      { kind: 'pkc', near: { x: V.counter.x, y: V.counter.y, w: V.counter.w, h: 1.8 }, rect: [V.counter.x * 16, V.counter.y * 16 - 12, 48, 28], label: 'The ball counter  (E: cash balls)' }];
+      { kind: 'pkc', near: { x: V.counter.x, y: V.counter.y, w: V.counter.w, h: 1.8 }, rect: [V.counter.x * 16, V.counter.y * 16 - 12, 48, 28], label: 'The ball counter  (E: cash balls)' },
+      { kind: 'cashier', near: V.bar, rect: [V.bar.x * 16, 8, 48, 32], label: 'The lounge bar  (E: open)' }];   // Build 220
   }
   vaultInfo(x, y) {
     const V = CZ.VAULT, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
@@ -1486,6 +1491,7 @@ export class Game {
     if (inR(V.board) || inR(V.lot)) return { title: 'The Auction', sub: 'Five crates, two crops of each face up, sold to the highest bid. Play from your stand at the end of the row.' };
     const d = V.desks.findIndex(q => Math.abs(x + 0.5 - q.x) < 1 && y >= q.y - 1 && y <= q.y + 1); if (d >= 0) { const B = CZ.CLOCK_BOTS[d]; return { title: B.name, sub: 'A regular at the Auction, with a purse like yours.' }; }
     if (x >= V.door.x - 1 && x < V.door.x + 1 && y < 3) return { title: 'Back to the cellar', sub: 'Walk up into the door.' };
+    if (x >= V.bar.x && x < V.bar.x + V.bar.w && y <= V.bar.y + 1) return { title: 'The lounge bar', sub: 'Water, and the tally of what the casino has had from you. Click to open.' };
     for (let i = 0; i < V.bj.length; i++) { const t = V.bj[i], T = CZ.BJ_TABLES[i]; if (x >= t.x - 0.5 && x < t.x + t.w + 0.5 && y >= t.y - 1 && y <= t.y + t.h + 1) return { title: `${T.name}: blackjack`, sub: `$${T.min}–$${T.max.toLocaleString('en-US')} a hand. Closer to 21 than the dealer without going over. Sit in the empty seat in front.` }; }
     if (V.pachinko.some(px => Math.abs(x + 0.5 - px) < 0.7) && y <= 3) return { title: 'Pachinko', sub: `Balls through the pins; the start pocket spins the reels, and three alike opens the gate. You hold ${CZ.pkState(this.state).balls} balls. Click to play.` };
     if (x >= V.counter.x && x < V.counter.x + V.counter.w && y >= V.counter.y - 1 && y <= V.counter.y + 1) return { title: 'The ball counter', sub: `Pachinko balls bought and cashed here, $${CZ.PK.ballValue} each. Click to open.` };

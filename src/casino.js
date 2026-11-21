@@ -401,29 +401,30 @@ export function eggBotStep(state) {
 // A strong-room behind the iron door in the cellar's back wall, open once the farm has sold $100K in its life. Its
 // first game, the Auction (see below), keeps to the left half of the room; the right half waits for other tables.
 export const VAULT = {
-  w: 32, h: 12,   // Build 213: a grand hall, wider than the screen (the view follows you): the Auction, two blackjack tables, a pachinko parlour
-  door: { x: 3.3, y: 1.5 }, foot: { x: 3.3, y: 3.2 },   // the iron door back to the cellar, in the back wall
+  w: 37, h: 12,   // Build 213: a grand hall, wider than the screen (the view follows you): the Auction, two blackjack tables, a pachinko parlour. Build 220: five tiles more on the left (a lounge bar), so the door and the bid board are clear of the money panel
+  door: { x: 8.3, y: 1.5 }, foot: { x: 8.3, y: 3.2 },
+  bar: { x: 1.6, y: 2, w: 3, h: 1 },   // Build 220: the lounge bar, water and the tally, as in the cellar   // the iron door back to the cellar, in the back wall
   // Build 209: the auction keeps to the left half (the right is kept for other tables): the bid board on the wall, the lot
   // table under it with the auctioneer beside it, a row of stands facing it (the regulars', and yours at the end)
-  area: { x: 1.4, y: 2.5, w: 8.2, h: 5.4 },               // its rug
-  board: { x: 4.4, y: 0, w: 2, h: 2 },
-  lot: { x: 3.4, y: 3.3, w: 4, h: 1.1 },
-  auctioneer: { x: 8, y: 3.4 },
-  desks: [{ x: 3, y: 6.2 }, { x: 4.6, y: 6.2 }, { x: 6.2, y: 6.2 }], mine: { x: 7.8, y: 6.2 },
-  lamps: [7.2, 9.4, 14.2, 19.4, 24.2, 30],
+  area: { x: 6.4, y: 2.5, w: 8.2, h: 5.4 },               // its rug
+  board: { x: 9.4, y: 0, w: 2, h: 2 },
+  lot: { x: 8.4, y: 3.3, w: 4, h: 1.1 },
+  auctioneer: { x: 13, y: 3.4 },
+  desks: [{ x: 8, y: 6.2 }, { x: 9.6, y: 6.2 }, { x: 11.2, y: 6.2 }], mine: { x: 12.8, y: 6.2 },
+  lamps: [5.6, 12.2, 14.4, 19.2, 24.4, 29.2, 35],
   // Build 213: marble pillars between the rooms' parts; the blackjack tables under their chandeliers, a dealer behind each
   // and your seat in front; the pachinko machines along the back wall, stools before them, and the ball counter
-  pillars: [{ x: 10.6, y: 2.6 }, { x: 10.6, y: 9.4 }, { x: 22.4, y: 2.6 }, { x: 22.4, y: 9.4 }],
-  bjArea: { x: 11.6, y: 3.2, w: 10.2, h: 6.2 },
-  bj: [{ x: 12.3, y: 4.9, w: 4, h: 1.8 }, { x: 17.3, y: 4.9, w: 4, h: 1.8 }],
-  pkArea: { x: 23.2, y: 2.5, w: 7.6, h: 7.2 },
-  pachinko: [24, 25.5, 27, 28.5, 30],
-  counter: { x: 25.4, y: 7.2, w: 3, h: 1 },
+  pillars: [{ x: 5.6, y: 2.6 }, { x: 5.6, y: 9.4 }, { x: 15.6, y: 2.6 }, { x: 15.6, y: 9.4 }, { x: 27.4, y: 2.6 }, { x: 27.4, y: 9.4 }],
+  bjArea: { x: 16.6, y: 3.2, w: 10.2, h: 6.2 },
+  bj: [{ x: 17.3, y: 4.9, w: 4, h: 1.8 }, { x: 22.3, y: 4.9, w: 4, h: 1.8 }],
+  pkArea: { x: 28.2, y: 2.5, w: 7.6, h: 7.2 },
+  pachinko: [29, 30.5, 32, 33.5, 35],
+  counter: { x: 30.4, y: 7.2, w: 3, h: 1 },
 };
 export const bjSeat = i => ({ x: VAULT.bj[i].x + VAULT.bj[i].w / 2, y: VAULT.bj[i].y + VAULT.bj[i].h + 0.55 });
 const VSOLID = [VAULT.lot, ...[...VAULT.desks, VAULT.mine].map(d => ({ x: d.x - 0.7, y: d.y - 0.4, w: 1.4, h: 0.9 })), { x: VAULT.auctioneer.x - 0.35, y: VAULT.auctioneer.y - 0.3, w: 0.7, h: 0.45 },
   ...VAULT.pillars.map(p => ({ x: p.x - 0.4, y: p.y - 0.3, w: 0.8, h: 0.6 })), ...VAULT.bj.map(t => ({ x: t.x, y: t.y - 0.6, w: t.w, h: t.h + 0.6 })),
-  ...VAULT.pachinko.map(x => ({ x: x - 0.6, y: 2.3, w: 1.2, h: 0.7 })), VAULT.counter];
+  ...VAULT.pachinko.map(x => ({ x: x - 0.6, y: 2.3, w: 1.2, h: 0.7 })), VAULT.counter, VAULT.bar];
 export function vaultWalkable(x, y) {
   if (x < 1.3 || x > VAULT.w - 1.3 || y < 2.35 || y > VAULT.h - 1.2) return false;
   return !VSOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
