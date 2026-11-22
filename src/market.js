@@ -8,6 +8,7 @@ import { salePrice, formatMoney, SELLABLE, listPrice, earn, tally } from './econ
 import { fertGrade, STAT_LABEL, GRADE_NUMERAL } from './fertiliser.js';
 import { WILD_BASES, WILD_NAMES, STARTER_KEYS } from './genetics.js';
 import { seedSpecies } from './catalog.js';
+import { creditMove } from './bank.js';
 
 const MIN_PER_DAY = 1440;
 const hourOf = s => (s.minutes % MIN_PER_DAY) / 60;
@@ -110,12 +111,12 @@ export function depart(state, dest) {
 // Build 226: a night spent at the market (you passed out there): the square starts a fresh day round you, the stall shut
 export function wakeHere(state) {
   const m = ensureMarket(state); m.npcs = []; m.nextAt = null; m.haggle = null; m.open = false;
-  if (m.today.day !== dayOf(state)) closeDay(m), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 };
+  if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 };
 }
 export function arrive(state, dest) {
   const m = ensureMarket(state);
   m.haggle = null; m.open = false; m.room = 'square';   // Build 132: you open the stall yourself each visit; Build 138: you arrive in the square, not the cellar
-  if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) closeDay(m), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
+  if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
 }
 
@@ -297,7 +298,7 @@ export const pitchFee = state => { const F = CONFIG.market.sell.pitchFee; return
 export const feePaid = state => { const m = ensureMarket(state); return m.today.feeDay === dayOf(state); };
 // The ledger (Build 136): each market day's takings, what you spent at the stalls (to trade, and on seeds and
 // hardware), the fee, and what it came to. Today stays live in m.today; a new market day files it.
-function closeDay(m) { const t = m.today; if (!t || !t.day || !(t.sold || t.spent || t.fee)) return; m.ledger = [...(m.ledger || []), { day: t.day, sold: t.sold || 0, money: t.money || 0, tips: t.tips || 0, fee: t.fee || 0, spent: t.spent || 0, spentTrade: t.spentTrade || 0, visitors: t.visitors || 0 }].slice(-CONFIG.market.sell.ledgerDays); }
+function closeDay(m, state = null) { const t = m.today; if (!t || !t.day || !(t.sold || t.spent || t.fee)) return; if (state && t.sold > 0) creditMove(state, CONFIG.loan.credit.stallDay); m.ledger = [...(m.ledger || []), { day: t.day, sold: t.sold || 0, money: t.money || 0, tips: t.tips || 0, fee: t.fee || 0, spent: t.spent || 0, spentTrade: t.spentTrade || 0, visitors: t.visitors || 0 }].slice(-CONFIG.market.sell.ledgerDays); }
 export const dayNet = t => r2((t.money || 0) - (t.spentTrade || 0) - (t.fee || 0));   // trading: takings less what you bought to sell on and the fee
 export const ledgerRows = state => { const m = ensureMarket(state); return [...(m.ledger || []), ...(m.today?.day ? [{ ...m.today, live: true }] : [])]; };
 export const STALL_LOCKED = () => `Your stall needs a licence first: order one from the catalogue at the DELIVERY sign (${formatMoney(CONFIG.unlocks.stall)}). Buying here needs none`;

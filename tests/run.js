@@ -2849,6 +2849,17 @@ await test('Build 238: credit: a real loan paid off in time raises it (a lower r
   BK.creditMove(s, -5); assert.equal(BK.creditOf(s), -3); assert.equal(BK.loanCap(s), 0, 'poor credit: the smallest only'); assert.ok(BK.loanRate(s) > r0 * 1.29);
   s.minutes = (Math.floor(s.minutes / 1440 / 7) + 1) * 7 * 1440 + 20 * 60 - 1440; S.sleep(s); assert.equal(BK.creditOf(s), -2, 'faded a step with the season');
 });
+await test('Build 240: your name in town: a late loan knocks it two steps and the stall\'s reputation too, clearing it gives one back; contracts and stall days lift it; shaky shuts the Vault, poor the cellar and the bulk orders', async () => {
+  const { placeOrder } = await import('../src/catalog.js'), BK = await import('../src/bank.js'), CZ = await import('../src/casino.js');
+  const s = newFarm(12); s.lifetime = 200000; s.money = 0; s.market.rep = 40; placeOrder(s, 'loan:250');
+  s.minutes = (CONFIG.loan.graceDays + 1) * 1440 + 20 * 60; s.loan.day = 0; S.sleep(s);
+  assert.equal(BK.creditOf(s), -2); assert.equal(s.market.rep, 40 - CONFIG.loan.credit.stallHit, 'word got round the square'); assert.equal(BK.creditWord(s), 'poor');
+  assert.ok(CZ.repBarred(s, 'vault') && CZ.repBarred(s, 'cellar') && !CZ.vaultOpen(s)); s.market.at = true; s.market.room = 'square'; assert.match(CZ.goDown(s).msg, /doorman/);
+  assert.equal(BK.loanCap(s), 0, 'the smallest loan only');
+  s.money = 1000; placeOrder(s, 'repay:all'); assert.equal(s.loan, null); assert.equal(BK.creditOf(s), -1, 'cleared: one step back'); assert.equal(BK.creditWord(s), 'shaky');
+  assert.ok(CZ.repBarred(s, 'vault') && !CZ.repBarred(s, 'cellar'), 'shaky: the cellar, not the Vault'); s.market.room = 'square'; assert.ok(CZ.goDown(s).ok);
+  BK.creditMove(s, CONFIG.loan.credit.contract * 3); assert.equal(BK.creditOf(s), -0.25); assert.ok(!CZ.repBarred(s, 'vault'), 'three contracts filled and the Vault lets you back');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

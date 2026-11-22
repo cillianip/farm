@@ -1646,7 +1646,7 @@ export class Game {
   useStairs(dir) {
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.state.carrying) { this.ui.toast('Put down what you carry first'); return; }
-    { const shut = dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
+    { const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
       if (shut) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(shut); } return; } }
     const s = this.state, p = s.player, door = dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
@@ -1713,11 +1713,11 @@ export class Game {
     if (inR(Cl.egg, 0.5)) return { title: 'Rotten Egg', sub: 'Hettie, Bram and Wren. Sell your crates, call the liars, and don\'t crack the rotten egg. Click to sit down.' };
     if (inR(Cl.bar)) return { title: 'The bar', sub: 'A drink, and the cashier\'s tally. Click to open.' };
     if (inR({ ...Cl.stairs, h: 3 })) return { title: 'Up to the market', sub: 'Walk up the stairs.' };
-    { const D = CZ.CELLAR_VAULT_DOOR; if (inR({ ...D, h: 3 })) return CZ.vaultOpen(this.state) ? { title: 'The Vault', sub: 'High stakes, behind the iron door. The Auction: bid against the regulars for crates of produce. Walk up into the door.' } : { title: 'The Vault', sub: `Shut to you. It opens to farms that have sold ${formatMoney(CONFIG.casino.vault.unlock)} in their life. Yours so far: ${formatMoney(this.state.lifetime || 0)}.` }; }   // Build 203
+    { const D = CZ.CELLAR_VAULT_DOOR; if (inR({ ...D, h: 3 })) return CZ.vaultOpen(this.state) ? { title: 'The Vault', sub: 'High stakes, behind the iron door. The Auction: bid against the regulars for crates of produce. Walk up into the door.' } : { title: 'The Vault', sub: CZ.repBarred(this.state, 'vault') ? CZ.barredWords('vault') : `Shut to you. It opens to farms that have sold ${formatMoney(CONFIG.casino.vault.unlock)} in their life. Yours so far: ${formatMoney(this.state.lifetime || 0)}.` }; }   // Build 203
     return null;
   }
   marketInfo(x, y) {
-    { const Ce = MARKET.cellar; if (x >= Ce.x && x < Ce.x + Ce.w + 0.5 && y >= Ce.y - 1 && y < Ce.y + Ce.h + 1) return { title: 'The Root Cellar', sub: S.cellarOpen(this.state) ? 'Steps down to the casino under the market. Open all hours. Walk up into the door.' : S.lockWords('Shut. The casino under the market', CONFIG.unlocks.cellar, this.state) }; }
+    { const Ce = MARKET.cellar; if (x >= Ce.x && x < Ce.x + Ce.w + 0.5 && y >= Ce.y - 1 && y < Ce.y + Ce.h + 1) return { title: 'The Root Cellar', sub: CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : S.cellarOpen(this.state) ? 'Steps down to the casino under the market. Open all hours. Walk up into the door.' : S.lockWords('Shut. The casino under the market', CONFIG.unlocks.cellar, this.state) }; }
     const s = this.state, F = MARKET.fountain;
     for (const st of Object.values(MARKET.stalls)) if (y >= st.y - 1 && y <= st.y + 1 && x >= st.x && x < st.x + st.w) {
       if (st.key === 'yours') return { title: 'Your stall', sub: `${M.counterCount(s)} on the counter. Shoppers buy what they like at full price and tip as they pass. Sold today: ${s.market.today.sold} for ${formatMoney(s.market.today.money)}. The chest in the back keeps stock between visits.` };

@@ -13,6 +13,7 @@ import { addItem } from './items.js';
 import { salePrice, formatMoney, earn, tally } from './economy.js';
 import { dayOf, inBayOf, objTiles, chestTiles, contractsOn } from './sim.js';
 import { scoville } from './genetics.js';
+import { creditMove, creditOf } from './bank.js';
 
 const K = () => CONFIG.contracts;
 const BUYERS = { any: ['A grocer', 'A greengrocer chain', 'A hotel kitchen', 'A school kitchen', 'A hospital kitchen'], root: ['A soup kitchen', 'A crisp maker'], gourd: ['A restaurant', 'A soup kitchen'], vine: ['A juice bar', 'A pickling works'],
@@ -105,7 +106,7 @@ export const bulkOpen = state => (state.contracts?.done || 0) >= K().bulk.after;
 export function refreshBulk(state) {
   const C = state.contracts, day = dayOf(state), B = K().bulk; C.bulkDay = day;
   if (C.bulk && C.bulk.until >= day) return;
-  C.bulk = null; if (!bulkOpen(state) || C.active.some(c => c.bulk)) return;
+  C.bulk = null; if (!bulkOpen(state) || C.active.some(c => c.bulk) || creditOf(state) <= CONFIG.loan.credit.cellar) return;   // Build 240: no wholesaler deals with a farm of poor name
   const r = makeRng(hashString(`bulk:${state.seed}:${day}:${C.next}`)), pool = knownPool(state).filter(sp => sp.grown && (C.sold?.[sp.id] || 0) * B.nights[1] >= B.min);   // only a crop you sell enough of to fill one
   if (!pool.length) return;
   const weigh = sp => C.sold[sp.id] * sp.value;
@@ -231,7 +232,7 @@ export function contractNight(state) {
   out.paid = Math.round(out.paid * 100) / 100;
   if (out.n) out.lines.push(`The truck took ${out.n} off the contract pallet: +${formatMoney(out.paid)}.`);
   for (const c of C.active.slice()) {
-    if (c.delivered >= c.qty) { const bonus = Math.round(c.paid * (c.bonus ?? K().bonus) * 100) / 100; out.paid += bonus; earn(state, 'contracts', bonus); C.standing += c.bulk ? K().bulk.standing : 1; C.done++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer} has all ${c.qty}: contract done, +${formatMoney(bonus)} bonus. Standing ${C.standing}.`); }
+    if (c.delivered >= c.qty) { const bonus = Math.round(c.paid * (c.bonus ?? K().bonus) * 100) / 100; out.paid += bonus; earn(state, 'contracts', bonus); C.standing += c.bulk ? K().bulk.standing : 1; C.done++; creditMove(state, c.bulk ? CONFIG.loan.credit.bulk : CONFIG.loan.credit.contract); C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer} has all ${c.qty}: contract done, +${formatMoney(bonus)} bonus. Standing ${C.standing}.`); }
     else if (day >= c.due) { const fee = forfeitOf(c); out.paid -= fee; C.standing = Math.max(0, C.standing - 1); C.failed++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer}'s contract ran out ${c.qty - c.delivered} short: ${formatMoney(fee)} forfeit, and your standing slips.`); }
   }
   out.paid = Math.round(out.paid * 100) / 100;

@@ -11,11 +11,12 @@ export const ensureBank = state => { const b = state.bank || (state.bank = { rat
 export const bankRate = state => ensureBank(state).rate;
 // Build 238: your credit with the bank, -3 to +3: each step is 10% off (or on) the loan rate and a loan size up (or down)
 export const creditOf = state => state.credit?.score || 0;
-export const creditWord = state => { const c = creditOf(state); return c >= 3 ? 'excellent' : c >= 1 ? 'good' : c === 0 ? 'no record' : c >= -1 ? 'shaky' : 'poor'; };
-export function creditMove(state, by) { const K = CONFIG.loan.credit, c = state.credit || (state.credit = { score: 0 }); c.score = Math.max(K.min, Math.min(K.max, c.score + by)); return c.score; }
+// Build 240: it is your reputation in town now: the Bank, the casino's door and the contract buyers all go by it; it can move in part-steps
+export const creditWord = state => { const c = creditOf(state); return c >= 2.5 ? 'excellent' : c >= 0.5 ? 'good' : c > -0.5 ? 'unknown' : c > -1.5 ? 'shaky' : 'poor'; };
+export function creditMove(state, by) { const K = CONFIG.loan.credit, c = state.credit || (state.credit = { score: 0 }); c.score = Math.round(Math.max(K.min, Math.min(K.max, c.score + by)) * 100) / 100; return c.score; }
 export const loanRate = state => (CONFIG.bank.loanBase + CONFIG.bank.loanSpread * bankRate(state)) * (1 - CONFIG.loan.credit.rateStep * creditOf(state));
 // the biggest loan the bank will make: by what you have sold in all, a size up or down for your credit
-export function loanCap(state) { const L = CONFIG.loan, earned = state.lifetime || 0; let i = -1; L.gates.forEach((g, k) => { if (earned >= g) i = k; }); const c = creditOf(state); return Math.max(0, Math.min(L.sizes.length - 1, i + (c >= 2 ? 1 : 0) + Math.min(0, c))); }
+export function loanCap(state) { const L = CONFIG.loan, earned = state.lifetime || 0; let i = -1; L.gates.forEach((g, k) => { if (earned >= g) i = k; }); const c = creditOf(state); if (c <= -1.5) return 0; return Math.max(0, Math.min(L.sizes.length - 1, i + (c >= 2 ? 1 : 0) + (c < -0.5 ? -1 : 0))); }   // Build 240: poor, the smallest only
 // Build 227: the short bond pays the bank's rate; the long bond pays what lenders set for it this season (bk.long), which
 // leans toward where they expect the rate to go: above the short rate in the usual way, under it when they expect cuts
 export const longRate = state => { const bk = ensureBank(state); return bk.long ?? bk.rate * CONFIG.bank.bonds.longBonus; };
@@ -54,7 +55,7 @@ export function bankNight(state) {
     const r = makeRng((state.seed || 1) ^ hashString(`bank:${day}`)), was = bk.rate, O = CONFIG.bank.outlook;
     // Build 227: the valley's outlook. This season's was decided last season (bk.next); next season's is rolled now and
     // only shows through the long rate, read through lenders' guesses
-    if (creditOf(state) < 0) creditMove(state, 1);   // Build 238: a bad mark fades a step each season
+    if (creditOf(state) < 0) creditMove(state, Math.min(1, -creditOf(state)));   // Build 238: a bad mark fades a step each season
     bk.outlook = bk.next ?? 0; bk.next = bk.outlook * O.keep + O.vol * r.gauss();   // no cap: it keeps only part of itself each season, so it never runs away
     // good times: dearer money; bad: the bank cuts. Build 228: in proportion, part of the way each season, no floor or ceiling
     const lr = Math.log(bk.rate), target = Math.log(R.start) + R.tilt * bk.outlook;

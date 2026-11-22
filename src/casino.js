@@ -54,6 +54,7 @@ export const inCellar = state => !!state.market?.at && (state.market.room === 'c
 export function goDown(state) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
   if (m.room === 'cellar') return fail('You are down here');
+  if (repBarred(state, 'cellar')) return fail(barredWords('cellar'));
   if (!(state.unlocks?.cellar || (state.lifetime || 0) >= CONFIG.unlocks.cellar)) return fail(`The Root Cellar opens to farms that have sold $${(CONFIG.unlocks.cellar / 1000).toFixed(0)}K in their life. Yours: $${((state.lifetime || 0) / 1000).toFixed(1)}K.`);   // Build 237
   if (state.carrying) return fail('Put down what you carry first');
   const shut = !!m.open; if (m.open) setOpen(state, false);
@@ -431,11 +432,15 @@ export function vaultWalkable(x, y) {
   return !VSOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
 }
 export const inVault = state => !!state.market?.at && state.market.room === 'vault';
-export const vaultOpen = state => (state.lifetime || 0) >= CONFIG.casino.vault.unlock;
+export const vaultOpen = state => (state.lifetime || 0) >= CONFIG.casino.vault.unlock && !repBarred(state, 'vault');
+// Build 240: the house turns away a farm of bad name in town (your reputation, state.credit): shaky keeps you out of the Vault, poor out of the cellar
+export const repBarred = (state, where) => (state.credit?.score || 0) <= CONFIG.loan.credit[where];
+export const barredWords = where => `The doorman shakes his head: your name in town is ${where === 'vault' ? 'too shaky' : 'poor'} for the house to take your money. Clear what you owe the bank and do right by your buyers, and it mends.`;
 // The cellar's iron door: through to the Vault, and back
 export const CELLAR_VAULT_DOOR = { x: 5, y: 0, w: 2, h: 2, at: { x: 6, y: 1.5 }, out: { x: 6, y: 3.2 } };   // between the stairs and the wheel, clear of the HUD's corners
 export function goVault(state) {
   const m = ensureMarket(state); if (m.room !== 'cellar') return fail('');
+  if (repBarred(state, 'vault')) return fail(barredWords('vault'));
   if (!vaultOpen(state)) return fail(`The Vault opens to farms that have sold $${(CONFIG.casino.vault.unlock / 1000).toFixed(0)}K in their life. Yours: $${((state.lifetime || 0) / 1000).toFixed(1)}K.`);
   m.room = 'vault'; ensureCellar(state); state.player.sit = null; state.player.x = VAULT.door.x; state.player.y = VAULT.door.y; state.player.dir = 'down';
   return { ok: true, msg: '' };
