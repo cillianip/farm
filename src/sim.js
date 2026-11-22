@@ -501,7 +501,7 @@ export function putInCrate(state, slotIndex, n = Infinity) {
   return { ok: true, msg: '', float: `+${take} ${name}`, count: take, full };
 }
 export const isDcrate = t => t?.obj?.kind === 'dcrate';
-export const bayLevel = state => 2;
+export const bayLevel = state => state.truck2 ? 3 : 2;   // Build 235: the gravel grows with the second truck
 // Build 219: one truck or two. b 0 is the first (in the lane by the track), b 1 the second (the lane along the bay's far side)
 export const truckOf = (state, b = 0) => b ? state.truck2 : state.truck;
 export const truckBays = state => [0, 1].filter(b => truckOf(state, b));
@@ -1265,7 +1265,8 @@ export function lineNet(state) {
   for (const { x, y, t } of generatorTiles(state)) {
     if (t.obj.off || !fuelOf(t.obj)) continue;   // switched off or out of fuel: no power
     const seen = new Set(), gen = t.obj;
-    for (const [dx, dy] of [[0, 0], ...N4]) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (!t?.line) continue; const c = comp.get(k); if (!seen.has(c)) { seen.add(c); cap[c] += generatorTier(gen).power; } if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } }
+    for (const [dx, dy] of [[0, 0], ...N4]) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (!t?.line) continue; seen.add(comp.get(k)); if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } }
+    for (const c of seen) cap[c] += generatorTier(gen).power / seen.size;   // Build 235: touching two separate runs, it splits its power between them (it gave each all of it)
   }
   while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.line && !dist.has(k)) { dist.set(k, d + 1); queue.push(k); } } }
   const used = new Array(nComp).fill(0), on = new Set();
@@ -1274,8 +1275,8 @@ export function lineNet(state) {
   for (const [k, d] of demand) { const c = comp.get(k); if (used[c] + d <= cap[c]) { used[c] += d; on.add(k); } }
   const genLoad = new Map();   // Build 210: how much of each running generator's power its lines draw (0..1)
   for (const { x, y, t } of generatorTiles(state)) { if (t.obj.off || !fuelOf(t.obj)) continue; let u = 0, c2 = 0; const seen = new Set();
-    for (const [dx, dy] of [[0, 0], ...N4]) { const k = idx(x + dx, y + dy), c = comp.get(k); if (c == null || seen.has(c) || !tileAt(w, x + dx, y + dy)?.line) continue; seen.add(c); u += used[c]; c2 += cap[c]; }
-    genLoad.set(idx(x, y), c2 ? u / c2 : 0); }
+    for (const [dx, dy] of [[0, 0], ...N4]) { const k = idx(x + dx, y + dy), c = comp.get(k); if (c == null || seen.has(c) || !tileAt(w, x + dx, y + dy)?.line) continue; seen.add(c); u += cap[c] ? used[c] / cap[c] : 0; c2++; }
+    genLoad.set(idx(x, y), c2 ? u / c2 : 0); }   // the share of its power each of its runs draws, averaged
   const net = { rev, w, comp, dist, cap, used, on, genLoad }; POW.set(state, net);
   return net;
 }
@@ -1638,8 +1639,12 @@ function splitStep(state, t, x, y) {
   } else {   // Build 176: each way names what it takes; what neither names goes the 'everything else' way
     if (outs.length < 2) { for (let guard = 0; guard < 64 && t.load.length; guard++) if (!sendOne(state, t.load, 0, outs[0])) break; return; }
     const F = filterSetup(state, o, outs);
-    for (let i = t.load.length - 1; i >= 0; i--) { const to = filterRoute(state, F, t.load[i]), forC = F.ways[to.dir]?.types.includes('contract') && !F.ways[to.dir].crops.includes(t.load[i].species);
-      for (let guard = 0; guard < 16 && t.load[i] && filterRoute(state, F, t.load[i]) === to; guard++) { const it0 = { ...t.load[i] }, wantC = forC && contractWants(state, it0); if (!sendOne(state, t.load, i, to)) break; if (wantC) noteEnRoute(state, it0); } }   // Build 229: one sent for a contract is on its way: counted, so no more go than it needs   // a crop only ever goes its own way: a full way waits (Build 187: the Build 185 spill undone, it mixed things)
+    const same = (a, b) => a.length === b.length && a.every((q, k) => q === b[k]);
+    for (let i = t.load.length - 1; i >= 0; i--) { const ways = filterWays(state, F, t.load[i]);
+      for (let guard = 0; guard < 16 && t.load[i] && same(filterWays(state, F, t.load[i]), ways); guard++) {
+        const it0 = { ...t.load[i] }, order = ways.length > 1 && o.half ? [ways[1], ways[0]] : ways;   // Build 235: named both ways, they take turns; one full, the other takes it
+        const to = order.find(q => { const forC = F.ways[q.dir]?.types.includes('contract') && !F.ways[q.dir].crops.includes(it0.species), wantC = forC && contractWants(state, it0); if (!sendOne(state, t.load, i, q)) return false; if (wantC) noteEnRoute(state, it0); return true; });
+        if (!to) break; if (ways.length > 1) o.half = to === ways[0] ? 1 : 0; } }   // Build 229: one sent for a contract is on its way: counted, so no more go than it needs   // a crop only ever goes its own way: a full way waits (Build 187: the Build 185 spill undone, it mixed things)
   }
 }
 // The filter (Build 176): each of its two ways out names what it takes, by type (words: regrows, dried, golden, a family…)
@@ -1671,12 +1676,16 @@ export function filterSetup(state, o, outs) {
   const rest = two.find(oo => oo.dir === o.rest) || two.find(oo => !named(oo)) || two[1] || two[0];
   return { two, ways: o.ways, rest };
 }
-export function filterRoute(state, F, it) {
+// Build 235: the ways a crop may go: one, or both when the same crop or the same type is named on both (it takes turns)
+export function filterWays(state, F, it) {
   const sp = state.species[it.species], hit = F.two.filter(oo => F.ways[oo.dir].crops.includes(it.species));
-  if (hit.length) return hit[0];
+  if (hit.length) return hit;
+  const both = FILTER_TYPES.some(([k]) => F.two.length === 2 && F.two.every(oo => F.ways[oo.dir].types.includes(k)) && FTYPE[k].test(it, sp, state));
+  if (both) return F.two;
   const typ = F.two.filter(oo => F.ways[oo.dir].types.some(k => FTYPE[k]?.test(it, sp, state)));
-  return typ.length ? typ[0] : F.rest;
+  return typ.length ? [typ[0]] : [F.rest];
 }
+export const filterRoute = (state, F, it) => filterWays(state, F, it)[0];
 const filterAt = (state, x, y) => { const t = tileAt(state.world, x, y); return t?.obj?.kind === 'filter' ? t.obj : null; };
 // the panel: what the two ways are and what each names
 // Build 177: set up before the belt runs too: read as the belt would run once its hopper has power; `why` when it can't tell
@@ -1695,15 +1704,13 @@ export function beltStill(state, x, y) {
 export function toggleFilterType(state, x, y, dir, key) {
   const v = filterView(state, x, y); if (!v?.ways?.[dir] || !FTYPE[key]) return fail('');
   const w = v.ways[dir], on = w.types.includes(key);
-  for (const oo of v.two) v.ways[oo.dir].types = v.ways[oo.dir].types.filter(k => k !== key);   // one way at a time
-  if (!on) w.types.push(key); return { ok: true, msg: '' };
+  if (on) w.types = w.types.filter(k => k !== key); else w.types.push(key); return { ok: true, msg: '' };   // Build 235: on both ways, it splits between them
 }
 export function addFilterCrop(state, x, y, dir, species) {
   const v = filterView(state, x, y); if (!v?.ways?.[dir] || !state.species[species]) return fail('');
   const w = v.ways[dir]; if (w.crops.includes(species)) return { ok: true, msg: '' };
   if (w.crops.length >= FILTER_CROPS) return fail(`A way holds ${FILTER_CROPS} crops`);
-  for (const oo of v.two) v.ways[oo.dir].crops = v.ways[oo.dir].crops.filter(c => c !== species);
-  w.crops.push(species); return { ok: true, msg: '' };
+  w.crops.push(species); return { ok: true, msg: '' };   // Build 235: put in on both ways, it splits between them
 }
 export function removeFilterCrop(state, x, y, dir, species) { const v = filterView(state, x, y); if (!v?.ways?.[dir]) return fail(''); v.ways[dir].crops = v.ways[dir].crops.filter(c => c !== species); return { ok: true, msg: '' }; }
 export function setFilterRest(state, x, y, dir) { const o = filterAt(state, x, y), v = filterView(state, x, y); if (!o || !v?.two?.some(oo => oo.dir === dir)) return fail(''); o.rest = dir; return { ok: true, msg: '' }; }

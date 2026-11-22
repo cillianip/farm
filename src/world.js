@@ -26,7 +26,7 @@ export const BUILDINGS = {
 // takes; a crate anywhere else is just a box. The porch crate counts wherever it is.
 // The bay is the strip of forest directly south of the track (Build 77): never farmland, always cleared ground, so no plot
 // can ever hold it. Before the truck comes it is a bare patch of grass by the track; after, gravel.
-export const BAY_LEVELS = [{ x0: 34, x1: 39, y0: 29, y1: 31 }, { x0: 34, x1: 39, y0: 29, y1: 31 }, { x0: 34, x1: 39, y0: 29, y1: 31 }];
+export const BAY_LEVELS = [{ x0: 34, x1: 39, y0: 29, y1: 31 }, { x0: 34, x1: 39, y0: 29, y1: 31 }, { x0: 34, x1: 39, y0: 29, y1: 31 }, { x0: 34, x1: 42, y0: 29, y1: 32 }];   // Build 235: level 3, with the second truck: out to x 42 and down to its lane
 export const bayRect = level => BAY_LEVELS[Math.max(0, Math.min(BAY_LEVELS.length - 1, level || 0))];
 export const BAY = BAY_LEVELS[BAY_LEVELS.length - 1];
 export const inBay = (x, y, level = BAY_LEVELS.length - 1) => { const b = bayRect(level); return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; };

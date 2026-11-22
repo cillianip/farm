@@ -1514,7 +1514,7 @@ await test('splitter and filter: each crop in turn down two ways; an old dried-g
   for (let i = 0; i < B.stepMinutes * 2; i++) tickMinutes(s, 1);
   const A = S.splitOutputs(s, X + 2, y0)[0], driedTile = A.dir === 0 ? tile(X + 2, y0 - 1) : tile(X + 3, y0), freshTile = A.dir === 0 ? tile(X + 3, y0) : tile(X + 2, y0 - 1);
   assert.ok(driedTile.load.every(l => l.product) && S.heldCount(driedTile.load) === 2, 'dried one way: ' + JSON.stringify(driedTile.load)); assert.ok(freshTile.load.every(l => !l.product) && S.heldCount(freshTile.load) === 2, 'fresh the other');
-  const other = S.splitOutputs(s, X + 2, y0)[1]; assert.ok(S.toggleFilterType(s, X + 2, y0, other.dir, 'dried').ok); assert.ok(S.setFilterRest(s, X + 2, y0, A.dir).ok); driedTile.load = []; freshTile.load = [];
+  const other = S.splitOutputs(s, X + 2, y0)[1]; assert.ok(S.toggleFilterType(s, X + 2, y0, other.dir, 'dried').ok); assert.ok(S.toggleFilterType(s, X + 2, y0, A.dir, 'dried').ok);   // Build 235: off the first way too, or it would split assert.ok(S.setFilterRest(s, X + 2, y0, A.dir).ok); driedTile.load = []; freshTile.load = [];
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 1, product: 'dried' }]; for (let i = 0; i < B.stepMinutes * 2; i++) tickMinutes(s, 1);
   assert.equal(S.heldCount(freshTile.load), 1, 'swapped: the dried one took the other way');
   assert.equal(S.useItem(s, 0, X + 2, y0).float, 'Picked up', 'the hoe lifts the filter'); assert.ok(tile(X + 2, y0).belt && !tile(X + 2, y0).obj); assert.ok(s.inventory.slots.some(i => i?.kind === 'filter'));
@@ -1627,7 +1627,7 @@ await test('the filter (Build 176): crops put in on one way go that way; a type 
   assert.equal(go({ species: turnip.id }), 0, 'a turnip: put in on the north way'); assert.equal(go({ species: carrot.id }), 0, 'a carrot: nobody names it, north is everything else');
   assert.ok(tomato.genome.regrow, 'tomatoes regrow'); assert.equal(go({ species: tomato.id }), 0, 'named beats the east way\'s regrow type');
   assert.ok(S.removeFilterCrop(s, X + 2, y0, 0, tomato.id).ok); assert.equal(go({ species: tomato.id }), 1, 'now the type takes it east');
-  S.addFilterCrop(s, X + 2, y0, 1, turnip.id); assert.ok(!F.ways[0].crops.includes(turnip.id), 'a crop is named on one way at a time');
+  S.addFilterCrop(s, X + 2, y0, 1, turnip.id); assert.ok(F.ways[0].crops.includes(turnip.id) && F.ways[1].crops.includes(turnip.id), 'Build 235: named on both ways, it splits'); S.removeFilterCrop(s, X + 2, y0, 0, turnip.id);
   assert.ok(/East takes regrows, Turnip\./.test(S.describeSplit(s, X + 2, y0).sub), S.describeSplit(s, X + 2, y0).sub);
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 2 }, { species: turnip.id, q: 0, qty: 2 }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0;
   for (let i = 0; i < B.stepMinutes * 2; i++) tickMinutes(s, 1);
@@ -1637,7 +1637,7 @@ await test('the filter (Build 176): crops put in on one way go that way; a type 
   assert.equal(S.filterRoute(s, F2, { species: carrot.id }).dir, S.splitOutputs(s, X + 2, y0)[1].dir, 'read the old way round'); assert.ok(!('rule' in old));
 });
 await test('the bay is never farmland: it is cleared ground south of the track that no plot holds, and the hoe will not dig it', () => {
-  const s = arm(S.createState(1)); const b = W.BAY;
+  const s = arm(S.createState(1)); const b = W.bayRect(2);   // Build 235: the one-truck bay (it grows with the second truck)
   assert.ok(W.isTree(s.world, b.x1, b.y1), 'before the truck the bay is still forest (Build 120)');
   s.truck = { level: 0, bed: [] }; S.parkTruck(s);
   for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) { assert.ok(W.isCleared(s.world, x, y), 'cleared'); assert.ok(!W.isOwnedFarmland(s.world, x, y), 'not farmland'); assert.ok(!W.isTree(s.world, x, y), 'no trees'); }
@@ -2761,6 +2761,25 @@ await test('Build 234: the paper follows your own holdings: each one\'s move ove
     if (S.dayOf(s) < s.bank.bonds[0]?.due) assert.ok(r.bonds?.n === 1 && r.bonds.next > 0);
   }
   assert.ok(ownNews > 0, 'some news of your companies came up');
+});
+await test('Build 235: a generator touching two separate runs of line splits its power between them; a crop named on both ways of a filter takes turns; the bay\'s gravel grows with the second truck', () => {
+  const s = arm(S.createState(1)); const W2 = s.world, tile = (x, y) => W2.tiles[y * W2.w + x], B = CONFIG.power.belt, turnip = byName(s, 'Turnip'), tomato = byName(s, 'Tomato');
+  { const y = Y + 9; tile(X, y).line = true; tile(X + 2, y).line = true; tile(X + 1, y).obj = { kind: 'generator', fuel: 9 }; s.lineRev = 99;
+    const net = S.lineNet(s), a = net.comp.get(y * W2.w + X), b = net.comp.get(y * W2.w + X + 2), P = CONFIG.power.generator.tiers[0].power;
+    assert.ok(a !== b, 'two runs'); assert.equal(net.cap[a] + net.cap[b], P, 'its power, once, shared'); assert.equal(net.cap[a], P / 2); }
+  const F = { two: [{ dir: 0 }, { dir: 1 }], ways: { 0: { types: [], crops: [turnip.id] }, 1: { types: [], crops: [turnip.id] } }, rest: { dir: 0 } };
+  assert.equal(S.filterWays(s, F, { species: turnip.id }).length, 2, 'named both ways: both');
+  F.ways[0].types = ['regrow']; F.ways[1].types = ['regrow']; assert.equal(S.filterWays(s, F, { species: tomato.id }).length, 2, 'a type on both ways: both');
+  F.ways[1].types = ['vine']; assert.equal(S.filterWays(s, F, { species: tomato.id }).length, 1, 'different types: the first way, as before');
+  // running: half each way
+  const y0 = Y + 4; for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; s.lineRev = 100;
+  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; } tile(X + 2, y0 - 1).belt = true; tile(X + 2, y0 - 1).load = []; tile(X + 2, y0 - 2).obj = { kind: 'chest', level: 0, slots: new Array(16).fill(null) };
+  tile(X + 2, y0).obj = { kind: 'filter' }; s.beltRev = 1;
+  for (const oo of S.splitOutputs(s, X + 2, y0)) assert.ok(S.addFilterCrop(s, X + 2, y0, oo.dir, turnip.id).ok);
+  tile(X, y0).load = [{ species: turnip.id, q: 0, qty: 6 }]; for (let i = 0; i < B.stepMinutes * 40; i++) tickMinutes(s, 1);
+  const north = tile(X + 2, y0 - 2).obj.slots.reduce((n, it) => n + (it?.qty || 0), 0) + S.heldCount(tile(X + 2, y0 - 1).load), east = 6 - north;
+  assert.ok(north === 3 && east === 3, `split 3 and 3: ${north} north`);
+  assert.ok(!S.inBayOf(s, 42, 32)); s.truck = { level: 0, bed: [] }; s.truck2 = { level: 0, bed: [] }; assert.ok(S.inBayOf(s, 42, 32) && S.inBayOf(s, 34, 29), 'the wider bay');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
