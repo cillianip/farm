@@ -180,6 +180,20 @@ export function directorySprite() {
     for (const y of [3, 8, 13]) { P.rect(24, y + 1, 5, 1, '#e8f2ea'); P.px(28, y, '#e8f2ea'); P.px(28, y + 2, '#e8f2ea'); P.px(27, y - 1 + 0, '#e8f2ea'); }   // arrows: all of it is that way
   });
 }
+// Build 233: the newsstand in the lobby (24×26): a sign on top, a sloped rack of this morning's Valley Furrow, an honesty tin
+export function newsStandSprite() {
+  return sprite('hNews', 24, 26, (P, ctx) => {
+    P.rect(3, 18, 2, 8, WOOD[0]); P.rect(19, 18, 2, 8, WOOD[0]);   // legs
+    P.rect(1, 0, 22, 8, WOOD[2]); P.rect(2, 1, 20, 6, '#1f2a24'); drawText(ctx, 'NEWS', 4, 2, '#f0d470', 1, null);
+    P.rect(11, 8, 2, 2, WOOD[1]);
+    P.rect(0, 10, 24, 9, WOOD[1]); P.rect(0, 10, 24, 1, WOOD[3]); P.rect(0, 18, 24, 1, WOOD[0]);
+    for (const [x, y] of [[1, 11], [9, 11], [17, 11]]) {   // the papers, folded, masthead up
+      P.rect(x, y, 7, 7, '#f4eddb'); P.rect(x, y, 7, 1, '#ffffff'); P.rect(x + 1, y + 1, 5, 1, '#2b2118');
+      P.rect(x + 1, y + 3, 5, 1, '#b9ab8c'); P.rect(x + 1, y + 5, 3, 1, '#b9ab8c'); P.rect(x + 5, y + 4, 1, 2, '#8a7a5a'); P.rect(x + 6, y, 1, 7, '#d8ccaf');
+    }
+    P.rect(19, 20, 4, 3, '#8a8f96'); P.rect(19, 20, 4, 1, '#c9ced4'); P.rect(20, 20, 2, 1, '#2a1a10');   // the honesty tin: one penny
+  });
+}
 // The front door, seen from inside (32×18): a stone frame in the bottom wall, two panelled leaves with glass, daylight
 export function hallDoorSprite(open = false) {
   return sprite(`hDoor${open ? 1 : 0}`, 32, 18, P => {

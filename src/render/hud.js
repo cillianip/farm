@@ -42,7 +42,20 @@ const ICONS = {
   frost: { rows: ['...b...', '.b.b.b.', '..bbb..', 'bbbwbbb', '..bbb..', '.b.b.b.', '...b...'], pal: { b: '#8fc4ef', w: '#ffffff' } },
   hail: { rows: ['.ggggg.', 'ggggggg', '.w..w..', '...w..w', 'w.w....'], pal: { g: '#9aa3b2', w: '#ffffff' } },
   humid: { rows: ['...b...', '..bbb..', '.bbbbb.', '.blbbb.', '..bbb..', 'w.w.w.w', '.w.w.w.'], pal: { b: '#3f8fd6', l: '#a9d8f7', w: '#8fb8d8' } },
+  sprout: { rows: ['gg...gg', 'ggg.ggg', '.ggggg.', '...g...', '...g...', '.sssss.', 'sssssss'], pal: { g: '#6fae3e', s: '#8a5a2b' } },
+  chart: { rows: ['.....g.', '...g.g.', '.g.g.g.', '.g.g.g.', '.g.g.g.', 'kkkkkkk'], pal: { g: '#3f8f4f', k: '#3b2314' } },
+  box: { rows: ['kkkkkkk', 'kbbbbbk', 'kkkkkkk', 'kbbbbbk', 'kbbbbbk', 'kkkkkkk'], pal: { k: '#5a3a1e', b: '#c08a4a' } },
+  flower: { rows: ['..ppp..', '.ppypp.', '..ppp..', '...g...', '.g.g...', '..gg...'], pal: { p: '#d76ba3', y: '#f6c453', g: '#6fae3e' } },
+  night: { rows: ['..www..', '.ww....', 'ww.....', '.ww....', '..www..'], pal: { w: '#4a5a86' } },
+  cloud: { rows: ['..ggg..', '.ggggg.', 'ggggggg', '.ggggg.'], pal: { g: '#9aa3b2' } },
 };
+// Build 233: the same little icons for the DOM (the morning paper's column heads), px CSS pixels to a cell
+export function paperIcon(name, px = 2) {
+  const ic = ICONS[name] || ICONS.sun, c = document.createElement('canvas'), w = Math.max(...ic.rows.map(r => r.length));
+  c.width = w * px; c.height = ic.rows.length * px; const ctx = c.getContext('2d');
+  for (let j = 0; j < ic.rows.length; j++) for (let i = 0; i < ic.rows[j].length; i++) { const k = ic.rows[j][i]; if (k !== '.') { ctx.fillStyle = ic.pal[k]; ctx.fillRect(i * px, j * px, px, px); } }
+  return c;
+}
 
 function bar(ctx, x, y, w, h, frac, color, light, iconName) {
   const ic = ICONS[iconName]; icon(ctx, ic.rows, x + Math.round((w - ic.rows[0].length * U) / 2), y - 9 * U, ic.pal);

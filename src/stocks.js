@@ -100,10 +100,10 @@ export function exNight(state, ctx) {
     (X.hist[c.id] = X.hist[c.id] || []).push(X.prices[c.id]); if (X.hist[c.id].length > 28) X.hist[c.id].shift();
   }
   // dividends at the end of a season, paid on the shares you hold
-  if (ctx.seasonEnd) { let paid = 0; for (const [id, h] of Object.entries(X.holdings)) { const d = r2(h.shares * X.prices[id] * (X.divs[id] || 0)); h.divs = r2((h.divs || 0) + d); paid += d; } paid = r2(paid); X.divsTotal = r2((X.divsTotal || 0) + paid); if (paid > 0) { state.money = r2(state.money + paid); lines.push(`Dividends from your shares: +$${paid.toLocaleString('en-US')}.`); X.lastDivs = paid; } }
+  if (ctx.seasonEnd) { let paid = 0; for (const [id, h] of Object.entries(X.holdings)) { const d = r2(h.shares * X.prices[id] * (X.divs[id] || 0)); h.divs = r2((h.divs || 0) + d); paid += d; } paid = r2(paid); X.divsTotal = r2((X.divsTotal || 0) + paid); if (paid > 0) { state.money = r2(state.money + paid); lines.push(`Dividends from your shares: +$${paid.toLocaleString('en-US')}.`); X.lastDivs = paid; } ctx.divs = paid > 0 ? paid : 0; }
   X.news = news; X.day = ctx.day; X.log = [...news.map(n => ({ ...n, day: ctx.day })), ...X.log].slice(0, 40);
   const mine = Object.keys(X.holdings), big = news.filter(n => n.kind !== 'weather' && n.kind !== 'results' || mine.includes(n.id)).slice(0, 4);
   for (const n of big) lines.push(`The Exchange: ${n.text}.`);
   if (mine.length) { const v = portfolioValue(state); lines.push(`Your shares are worth $${v.toLocaleString('en-US')} this morning.`); }
-  return { lines, news };
+  return { lines, news, divs: ctx.divs || 0 };   // Build 233: the season's dividends, for the paper's takings
 }

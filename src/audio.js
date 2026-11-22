@@ -222,6 +222,11 @@ const FX = {
     this.osc('sine', 2637, t + 0.07, 0.45, 0.15, null, { decay: 0.45 }); this.osc('sine', 3520, t + 0.16, 0.6, 0.13, null, { decay: 0.6 });
     for (let k = 0; k < 5; k++) { this.noise(t + 0.24 + k * 0.045, 0.02, 0.05, null, { type: 'highpass', f: 6000 }); this.osc('sine', 1600 + k * 230, t + 0.24 + k * 0.045, 0.05, 0.04); }
   },
+  openBell(t) {   // Build 233: the Exchange's opening bell, struck four times, and the floor's roar coming up under it
+    for (let k = 0; k < 4; k++) { const d = t + k * 0.3; this.osc('sine', 740, d, 1.1, 0.15, null, { decay: 1.1 }); this.osc('sine', 1480, d, 0.7, 0.05, null, { decay: 0.7 }); this.osc('sine', 2220, d, 0.4, 0.03); this.noise(d, 0.02, 0.07, null, { type: 'highpass', f: 4000 }); }
+    this.noise(t + 0.3, 2.2, 0.06, null, { type: 'bandpass', f: 520, q: 0.7, attack: 0.5 });
+  },
+  roar(t) { this.noise(t, 1.4, 0.05, null, { type: 'bandpass', f: 560, q: 0.7, attack: 0.25 }); this.noise(t + 0.1, 1.0, 0.025, null, { type: 'bandpass', f: 1300, q: 1.2, attack: 0.2 }); },   // the floor, all shouting at once
   coin(t) { this.noise(t, 0.02, 0.1, null, { type: 'highpass', f: 5000 }); this.osc('sine', 1318, t, 0.08, 0.14); this.osc('sine', 1975, t + 0.07, 0.22, 0.14, null, { decay: 0.3 }); },
   coins(t) { for (let k = 0; k < 3; k++) this.osc('sine', 1500 + k * 300, t + k * 0.05, 0.08, 0.08, null, { decay: 0.3 }); this.noise(t + 0.15, 0.04, 0.22, null, { f: 1000, to: 500 }); this.osc('sine', 150, t + 0.15, 0.08, 0.12, null, { to: 100 }); },   // coins on wood
   // --- the Root Cellar (Build 156)

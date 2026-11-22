@@ -2742,6 +2742,14 @@ await test('Build 232: a planter works a bag into a bed with a growing plant and
   assert.ok(S.setGateKeepN(s, gx, gy, 37).ok); assert.equal(S.gateKeepN(g), 37); assert.equal(S.setGateKeepN(s, gx, gy, 1).ok, false); assert.equal(S.setGateKeepN(s, gx, gy, 501).ok, false);
   assert.ok(S.setGateKeep(s, gx, gy, 0).ok); assert.equal(S.gateKeepN(g), 4, 'a preset clears the custom one');
 });
+await test('Build 233: the morning paper: every line the night writes is also filed under its column (weather, forecast, season, the farm), and the season\'s dividends come back as a number for the takings', async () => {
+  const EX = await import('../src/stocks.js');
+  const s = S.createState(5); s.money = 100000; assert.ok(EX.exBuy(s, 'MILL', 5000).ok !== false);
+  s.minutes = 6 * 1440 + 20 * 60; const r = S.sleep(s);
+  assert.ok(r.notes.season?.[0]?.startsWith('Summer has come') && r.notes.forecast?.[0]?.startsWith('Tomorrow'), 'season and forecast filed');
+  for (const [k, ls] of Object.entries(r.notes)) { assert.ok(['night', 'farm', 'town', 'weather', 'forecast', 'season'].includes(k), k); for (const l of ls) assert.ok(r.lines.includes(l), 'filed lines are the same lines'); }
+  assert.ok(r.exchange.divs > 0 && r.exchange.lines.some(l => l.startsWith('Dividends')), 'dividends paid at the season\'s end');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

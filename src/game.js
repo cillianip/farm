@@ -10,7 +10,7 @@ import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite,
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
-import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, hallDoorSprite } from './render/hall.js';
+import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
@@ -436,6 +436,7 @@ export class Game {
       case 'exchange': { this.ui.openExchange(); return true; }   // Build 216
       case 'bank': { this.ui.openBank(); return true; }   // Build 222
       case 'treasury': { this.ui.openTreasury(); return true; }
+      case 'paper': { if (s.morning) this.ui.openMorning(s.morning, true); else this.ui.toast('Nothing printed yet: the first paper comes with the morning'); return true; }   // Build 233
       case 'hallDoor': { this.useStairs('hallIn'); return true; }
       case 'pkc': { this.ui.openPkCounter(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
@@ -1524,7 +1525,9 @@ export class Game {
     { const bx = X(H.board.x), by = Y(0) + 3 * u, bw = H.board.w * T, bh = 2 * T - 2 * u, X0 = EX.ensureEx(s);
       ctx.fillStyle = '#8a6a18'; ctx.fillRect(bx - 2 * u, by - 2 * u, bw + 4 * u, bh + 4 * u); ctx.fillStyle = '#c9a227'; ctx.fillRect(bx - 2 * u, by - 2 * u, bw + 4 * u, u);
       ctx.fillStyle = '#0c0d10'; ctx.fillRect(bx, by, bw, bh);
+      const big = EX.COMPANIES.map(c => ({ id: c.id, ch: X0.delisted?.[c.id] ? 0 : EX.change(s, c.id) })).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch))[0];   // Build 233: a big mover blinks
       EX.COMPANIES.forEach((c, i) => { const col = i % 3, row = Math.floor(i / 3), ch = EX.change(s, c.id), off = X0.delisted?.[c.id], tx = bx + (3 + col * 66) * u, ty = by + (3 + row * 8) * u;
+        if (!off && c.id === big.id && Math.abs(ch) >= 0.05 && Math.floor(now / 450) % 2) { ctx.fillStyle = ch >= 0 ? '#163d1c' : '#43160f'; ctx.fillRect(tx - 2 * u, ty - u, 62 * u, 7 * u); }
         drawText(ctx, c.id, tx, ty, '#f5e6c3', u, null); drawText(ctx, off ? '--' : '$' + X0.prices[c.id].toFixed(2), tx + 19 * u, ty, '#ffe27a', u, null);
         if (!off) drawText(ctx, `${ch >= 0 ? '+' : '-'}${Math.abs(ch * 100).toFixed(1)}%`, tx + 43 * u, ty, ch >= 0 ? '#5fd16a' : '#e0604a', u, null); });
       const rates = `BANK RATE ${(BK.bankRate(s) * 100).toFixed(2)}%    --    LONG BONDS ${(BK.longRate(s) * 100).toFixed(2)}% (${BK.gapWord(s).toUpperCase()})`;   // Build 227: the gap, on the tape
@@ -1536,17 +1539,25 @@ export class Game {
     const drawables = [], shouts = [];
     const person = (v, x, y, dir, fr = 0, bob = 0, feet = y) => drawables.push({ y, draw: () => { if (feet === y) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(x * T) - cx - 10, Math.round(y * T) - cy + 6, 20, 5); } y = feet; ctx.drawImage(villagerSprite(v, dir, fr), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u - bob * u, T, PLAYER_H * u); } });
     const fr = Math.floor(now / 350), ups = EX.COMPANIES.map(c => EX.change(s, c.id) >= 0 ? 1 : 0);
+    // Build 233: the opening bell at nine if you're on the floor, and the first time you walk in each day after it, the
+    // whole floor up on its feet for a few seconds; the shouts are the day's movers, a cheer for a jump and a groan for a drop
+    { const hr = S.hourOf(s), day = S.dayOf(s), live = this.hallLast && now - this.hallLast < 1000;
+      if (live && this.hallHour < 9 && hr >= 9) { this.hallRush = now + 6000; this.hallSeen = day; this.sound.play('openBell'); }
+      else if (!live && hr >= 9 && this.hallSeen !== day) { this.hallRush = now + 4000; this.hallSeen = day; this.sound.play('roar'); }
+      this.hallHour = hr; this.hallLast = now; }
+    const rush = this.hallRush > now, movers = EX.COMPANIES.filter(c => !EX.ensureEx(s).delisted?.[c.id]).map(c => ({ id: c.id, ch: EX.change(s, c.id) })).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch));
+    const cry = (m, k) => k % 2 && Math.abs(m.ch) >= 0.03 ? (m.ch > 0 ? 'YES!' : 'OUCH!') : `${m.id} ${m.ch >= 0 ? '+' : '-'}${(Math.abs(m.ch) * 100).toFixed(1)}%!`;
     // the trading floor, busy: traders type (a little bob), look round at each other, now and then stand up and shout
     // a buy or a sell across the floor; the brokers turn to the board and back
     const beat = (i, period, k = 0) => Math.floor(now / period + i * 1.37 + k) % 7;
     const words = EX.COMPANIES.map(c => `${c.id} ${EX.change(s, c.id) >= 0 ? 'UP' : 'DOWN'}`);
     H.floorDesks.forEach((d, i) => {
-      const st = beat(i, 900), standing = st === 0, look = st === 3 ? 'left' : st === 5 ? 'right' : 'down', typing = !standing && st !== 3 && st !== 5;
-      person([2, 7, 11][i], d.x + 1.25, d.y - 0.15, look, 0, standing ? 3 : typing ? Math.floor(now / 120 + i) % 2 : 0);
-      if (standing) shouts.push({ x: d.x + 1.25, y: d.y - 1.7 - 3 / 16, t: [`BUY ${EX.COMPANIES[(i * 2 + Math.floor(now / 6300)) % 6].id}!`, 'SELL!', words[(i + Math.floor(now / 6300)) % 6] + '!'][Math.floor(now / 6300 + i) % 3] });
+      const st = beat(i, 900), standing = st === 0 || rush, look = st === 3 ? 'left' : st === 5 ? 'right' : 'down', typing = !standing && st !== 3 && st !== 5;
+      person([2, 7, 11][i], d.x + 1.25, d.y - 0.15, look, 0, standing ? (rush ? 3 + Math.floor(now / 180 + i) % 2 * 2 : 3) : typing ? Math.floor(now / 120 + i) % 2 : 0);
+      if (standing) shouts.push({ x: d.x + 1.25, y: d.y - 1.7 - 3 / 16, t: rush ? cry(movers[i % movers.length], Math.floor(now / 700) + i) : Math.abs(movers[0]?.ch || 0) >= 0.03 && Math.floor(now / 6300 + i) % 3 === 2 ? cry(movers[0], Math.floor(now / 6300)) : [`BUY ${EX.COMPANIES[(i * 2 + Math.floor(now / 6300)) % 6].id}!`, 'SELL!', words[(i + Math.floor(now / 6300)) % 6] + '!'][Math.floor(now / 6300 + i) % 3] });
       drawables.push({ y: d.y + 0.6, draw: () => img(traderDeskSprite(fr + i, i), X(d.x), Y(d.y + 0.6) - 22 * u) });
     });
-    H.brokers.forEach((bx, i) => { const st = beat(i + 3, 1300); person([4, 9, 6][i], bx, H.counter.y - 0.1, st === 1 ? 'up' : st === 4 ? (i ? 'left' : 'right') : 'down', 0, st === 2 ? Math.floor(now / 150) % 2 : 0); if (st === 6 && i === Math.floor(now / 9100) % 3) shouts.push({ x: bx, y: H.counter.y - 1.75, t: 'DONE!' }); });
+    H.brokers.forEach((bx, i) => { const st = beat(i + 3, 1300); person([4, 9, 6][i], bx, H.counter.y - 0.1, st === 1 ? 'up' : st === 4 ? (i ? 'left' : 'right') : 'down', 0, st === 2 ? Math.floor(now / 150) % 2 : 0); if (rush && Math.floor(now / 900 + i) % 2 || st === 6 && i === Math.floor(now / 9100) % 3) shouts.push({ x: bx, y: H.counter.y - 1.75, t: rush ? ['BUY!', 'SELL!', 'DONE!'][(i + Math.floor(now / 900)) % 3] : 'DONE!' }); });
     drawables.push({ y: H.counter.y + 1, draw: () => img(tradingCounterSprite(fr, ups), X(H.counter.x) + 8 * u, Y(H.counter.y + 1) - 26 * u) });
     // the Bank: three tellers behind the grille, one with a customer at the window; a bench to wait on
     H.tellers.forEach((tx, i) => person([10, 8, 0][i], tx, H.bank.y - 0.1, beat(i + 6, 1700) === 2 ? (i ? 'left' : 'right') : 'down', 0, beat(i + 6, 1700) === 4 ? Math.floor(now / 160) % 2 : 0, H.bank.y + 0.6));   // drawn low, so they show through the grille
@@ -1557,7 +1568,7 @@ export class Game {
     for (const r of H.rails) drawables.push({ y: r.y + 0.1, draw: () => img(hallRailSprite(Math.max(8, Math.round(r.w * 16 / 8) * 8)), X(r.x), Y(r.y + 0.1) - 14 * u) });
     for (const q of H.props) drawables.push({ y: q.y + 0.15, draw: () => { const at = (im, w, h, cxOff = true) => img(im, cxOff ? X(q.x) - w / 2 * u : X(q.x), Y(q.y + 0.15) - h * u);
       if (q.k === 'chair') at(armchairSprite(q.tone), 16, 16); else if (q.k === 'table') at(sideTableSprite(q.v), 12, 14); else if (q.k === 'slipdesk') at(slipDeskSprite(), 24, 18, false);
-      else if (q.k === 'clock') at(caseClockSprite(Math.floor(now / 1000)), 12, 30); else if (q.k === 'case') at(bondCaseSprite(), 28, 22, false); else if (q.k === 'bench') at(hallBenchSprite(), 32, 14, false); else if (q.k === 'directory') at(directorySprite(), 32, 28); } });
+      else if (q.k === 'clock') at(caseClockSprite(Math.floor(now / 1000)), 12, 30); else if (q.k === 'case') at(bondCaseSprite(), 28, 22, false); else if (q.k === 'bench') at(hallBenchSprite(), 32, 14, false); else if (q.k === 'directory') at(directorySprite(), 32, 28); else if (q.k === 'news') at(newsStandSprite(), 24, 26); } });
     // the Treasury: two clerks at their windows, the room behind them dark
     drawables.push({ y: H.treasury.y - 0.6, draw: () => { ctx.fillStyle = '#1a1410'; for (const wx of [22, 74]) ctx.fillRect(X(H.treasury.x) + wx * u, Y(H.treasury.y + H.treasury.h) - 52 * u + 20 * u, 26 * u, 16 * u); } });
     H.clerks.forEach((cx2, i) => person(5 + i * 4, cx2, H.treasury.y + 0.95, beat(i + 9, 2100) === 3 ? 'left' : 'down', 0, 0, H.treasury.y + H.treasury.h - 0.88));   // and at the windows, the counter hiding their legs
@@ -1567,7 +1578,7 @@ export class Game {
     H.walkers.forEach((q, i) => { const at = CZ.patronAt(q, i, now / 1000); person(q.v, at.x, at.y, at.dir, at.moving ? Math.floor(now / 140 + i) % 4 : 0); });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
-    for (const sh of shouts) { const tw = textWidth(sh.t, u), bx = Math.round(X(sh.x) - tw / 2 - 3 * u), by = Math.round(Y(sh.y)), col = /SELL|DOWN/.test(sh.t) ? '#b8402a' : '#2f8a3a';   // the shouts, over everything
+    for (const sh of shouts) { const tw = textWidth(sh.t, u), bx = Math.round(X(sh.x) - tw / 2 - 3 * u), by = Math.round(Y(sh.y)), col = /SELL|DOWN|OUCH|-\d/.test(sh.t) ? '#b8402a' : /DONE/.test(sh.t) ? '#2a1a10' : '#2f8a3a';   // the shouts, over everything
       ctx.fillStyle = '#2a1a10'; ctx.fillRect(bx - u, by - u, tw + 8 * u, 9 * u); ctx.fillStyle = '#fffbe6'; ctx.fillRect(bx, by, tw + 6 * u, 7 * u); ctx.fillRect(Math.round(X(sh.x)) - u, by + 7 * u, 2 * u, 2 * u);
       drawText(ctx, sh.t, bx + 3 * u, by + u, col, u, null); }
     const Vg = this.hallVig && this.hallVig.w === this.vw && this.hallVig.h === this.vh ? this.hallVig : (this.hallVig = (() => {
@@ -1591,7 +1602,8 @@ export class Game {
     const H = HL.HALL;
     return [{ kind: 'exchange', near: H.counter, rect: [H.counter.x * 16 + 8, H.counter.y * 16 - 10, 112, 26], label: 'The trading counter  (E: buy and sell shares)' },
       { kind: 'bank', near: H.bank, rect: [H.bank.x * 16, H.bank.y * 16 - 24, 96, 40], label: 'The Bank  (E: borrow and pay back)' },
-      { kind: 'treasury', near: { x: H.treasury.x, y: H.treasury.y + 1, w: H.treasury.w, h: 1.2 }, rect: [H.treasury.x * 16, (H.treasury.y + H.treasury.h) * 16 - 52, 122, 52], label: 'The Treasury  (E: bonds)' }];
+      { kind: 'treasury', near: { x: H.treasury.x, y: H.treasury.y + 1, w: H.treasury.w, h: 1.2 }, rect: [H.treasury.x * 16, (H.treasury.y + H.treasury.h) * 16 - 52, 122, 52], label: 'The Treasury  (E: bonds)' },
+      { kind: 'paper', near: { x: H.newsStand.x - 0.8, y: H.newsStand.y - 0.6, w: 1.6, h: 1.4 }, rect: [H.newsStand.x * 16 - 12, H.newsStand.y * 16 - 24, 24, 26], label: "The newsstand  (E: this morning's paper)" }];
   }
   hallInfo(x, y) {
     const H = HL.HALL, s = this.state, inR = (r, up = 1) => x >= Math.floor(r.x) && x < r.x + r.w && y >= r.y - up && y < r.y + r.h;
@@ -1599,6 +1611,7 @@ export class Game {
     if (inR(H.counter, 2)) return { title: 'The trading counter', sub: 'Buy and sell shares, see your gains and losses, read the news. Click to trade.' };
     if (inR(H.bank, 2) || (inR(H.bankArea, 0) && y < 2)) return { title: 'The Bank', sub: `Borrow and pay back. Loans cost ${BK.pct(BK.loanRate(s))} a night at today's rate.${s.loan ? ` You owe ${formatMoney(s.loan.owed)}.` : ''} Click to open.` };
     if (inR(H.treasury, 1) || inR(H.treasuryArea, 0) && y < H.treasury.y + H.treasury.h) return { title: 'The Treasury', sub: `Bonds for 7 or 28 nights: ${BK.pct(BK.bankRate(s))} and ${BK.pct(BK.longRate(s))} a night. The gap between them is ${BK.gapWord(s)}. Click to open.` };
+    if (Math.abs(x + 0.5 - H.newsStand.x) < 0.8 && y >= H.newsStand.y - 1.6 && y <= H.newsStand.y) return { title: 'The newsstand', sub: `This morning's Valley Furrow: the night's takings, the weather and the markets. One penny, in the tin. Click to read.` };
     if (Math.abs(x + 0.5 - H.door.x) < 1 && y >= H.h - 2) return { title: 'Back to the square', sub: 'Walk down into the door.' };
     return { title: 'The Exchange', sub: 'The trading floor.' };
   }

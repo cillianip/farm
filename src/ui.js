@@ -10,7 +10,7 @@ import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems } from 
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond } from './bank.js';
 import * as EX from './stocks.js';
 import * as CZ from './casino.js';
-import { hotbarRects } from './render/hud.js';
+import { hotbarRects, paperIcon } from './render/hud.js';
 import * as DIAG from './diag.js';
 import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import { drawText, textWidth } from './render/font.js';
@@ -820,58 +820,105 @@ export class UI {
     }, 'contracts');
     this.openPanel.watch = () => JSON.stringify([C.wanted?.id, C.active.map(c => [c.delivered, c.id]), C.offers.map(o => o.id), [...S.onPallets(s).values()]]);
   }
-  openMorning(report) {
-    const s = this.state;
+  // Build 233: the morning paper. A masthead, the night's biggest story as the headline, then two columns: the takings
+  // and the farm on the left; the weather, the markets and the contracts on the right. Everything the night wrote down.
+  openMorning(report, reread = false) {   // reread: from the newsstand in the Exchange (Build 233)
+    const s = this.state, N = report.notes || {}, wx = report.weather || {}, H = report.harm || {};
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`, money = v => `${v >= 0 ? '+' : '−'}${formatMoney(Math.abs(v))}`;
     this.show(`Day ${report.day}`, body => {
-      const sec = (icon, title, ...nodes) => { const d = el('div', 'mr-sec'); d.appendChild(el('div', 'mr-head', `<span class="mr-icon">${icon}</span>${esc(title)}`)); for (const n of nodes) if (n) d.appendChild(typeof n === 'string' ? el('div', 'mr-line', esc(n)) : n); body.appendChild(d); return d; };
-      // the night
-      const nightLines = [report.night || 'You slept well.'];
-      if (report.rain) nightLines.push('It rained overnight. Every bed is watered and the air is heavy.');
-      else if (report.humidity != null) nightLines.push(`${S.humidityWord(report.humidity)[0].toUpperCase() + S.humidityWord(report.humidity).slice(1)} air today (${report.humidity}% humidity): beds ${report.humidity >= 65 ? 'hold their water' : report.humidity < 40 ? 'dry out fast' : 'dry at the usual pace'}.`);
-      sec(report.rain ? '☂' : '☾', 'The night', ...nightLines);
-      // the cart
-      const cartNodes = [];
-      if (report.sale) {
-        const box = el('div', 'sale');
-        for (const l of report.sale.lines) { box.appendChild(el('div', 'pc-row', `<span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span>`)); if (l.cut) box.appendChild(el('div', 'pc-row muted', `<span>&nbsp;&nbsp;${l.full} at the buyer's price, ${l.cut} sold on cheaper</span><span></span>`)); }
-        if (seedBookBonus(s)) box.appendChild(el('div', 'pc-row muted', `<span>Seed book: ${s.discovered.length} species known</span><span class="up">+${Math.round(seedBookBonus(s) * 100)}% on every sale</span>`));
-        box.appendChild(el('div', 'pc-row total', `<span>Paid</span><span>+${formatMoney(report.sale.total)}</span>`));
-        if (report.water) box.appendChild(el('div', 'pc-row', `<span>Water bill · ${report.water.pours} sprinkler pours</span><span class="down">−${formatMoney(report.water.bill)}</span></div>`));
-        if (report.fuel?.cans) box.appendChild(el('div', 'pc-row', `<span>Fuel · engines and generators</span><span>${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned</span>`));
-        if (report.loan) box.appendChild(el('div', 'pc-row', `<span>Loan · interest added, ${formatMoney(report.loan.owed)} owed</span><span class="down">+${formatMoney(report.loan.interest)}</span>`));
-        if (report.dayBefore) { const d = report.sale.total - report.dayBefore.sale; box.appendChild(el('div', 'pc-row muted', `<span>Day before: ${formatMoney(report.dayBefore.sale)}</span><span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${formatMoney(Math.abs(d))}</span>`)); }
-        cartNodes.push(`The cart took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the crate.`, box);
-      } else cartNodes.push('The crate was empty, so the cart took nothing.' + (report.water ? ` Water bill: ${report.water.pours} sprinkler pours, −${formatMoney(report.water.bill)}.` : '') + (report.fuel?.cans ? ` Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned.` : ''));
-      if (report.loan && !report.sale) cartNodes.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed.`);
-      if (report.fuel?.dry) cartNodes.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
-      if (report.picked) cartNodes.push(`The pickers took ${report.picked} ${report.picked === 1 ? 'crop' : 'crops'}.`);
-      if (report.delivery?.count) { const list = el('ul', 'mr-list'); for (const p of s.parcels || []) list.appendChild(el('li', null, esc(p.name))); cartNodes.push(`It left ${report.delivery.count === 1 ? 'a parcel' : report.delivery.count + ' parcels'} in the crate. Click the crate to open ${report.delivery.count === 1 ? 'it' : 'them'}.`, list); }
-      sec('⛟', 'The cart', ...cartNodes);
-      for (const r0 of [report.breeder, report.breeder2]) if (r0) {
-        const r = r0, sp = r.species ? s.species[r.species] : null;
-        const d = sec('✿', 'The breeder');
+      const paper = el('div', 'np'); body.appendChild(paper);
+      const mast = el('div', 'np-mast'); mast.appendChild(el('div', 'np-name', 'The Valley Furrow'));
+      mast.appendChild(el('div', 'np-date', `<span>No. ${report.day}</span><span>${esc(S.seasonName(s))}, day ${S.seasonDay(s)} of ${CONFIG.seasons.length}</span><span>One penny</span>`)); paper.appendChild(mast);
+      // the headline: the night's biggest story
+      const br = report.breeder, brSp = br?.species ? s.species[br.species] : null, done = (report.contracts?.lines || []).find(l => / has all /.test(l));
+      const sold = report.sale?.total || 0, before = report.dayBefore?.sale, wxNote = start => (N.weather || []).find(l => l.startsWith(start)) || '';
+      const [head, deck] = brSp && br.isNew && br.outcome === 'success' ? [`New crop bred: ${brSp.name}`, `${br.parents[0]} × ${br.parents[1]} gave ${plural(br.seeds, 'seed', 'seeds')}. They wait on the bench.`]
+        : H.died ? [`Weather kills ${plural(H.died, 'crop', 'crops')}`, (N.weather || []).find(l => l.includes('did not survive')) || '']
+        : wx.hail && H.hail ? [`Hail bruises ${plural(H.hail, 'crop', 'crops')}`, wxNote('Hail')]
+        : wx.frost && H.frost ? [`Frost sets back ${plural(H.frost, 'crop', 'crops')}`, wxNote('Frost')]
+        : wx.storm && H.storm ? [`Storm batters ${plural(H.storm, 'crop', 'crops')}`, wxNote('A storm')]
+        : report.forced ? ['Farmer passes out at 2am', report.night]
+        : done ? ['Contract filled', done]
+        : report.season ? [`${report.season} arrives`, (N.season || [])[0] || '']
+        : wx.closed ? ['Road to the market closed', (N.town || [])[0] || '']
+        : report.bank?.moved ? [`Bank ${report.bank.moved > 0 ? 'raises' : 'cuts'} its rate`, report.bank.lines[0]]
+        : sold ? [`${s.truck ? 'Truck' : 'Cart'} fetches ${formatMoney(sold)}`, before ? `${sold >= before ? 'Up' : 'Down'} ${formatMoney(Math.abs(sold - before))} on the night before.` : `${plural(report.sale.count, 'crop', 'crops')} sold.`]
+        : ['A quiet night on the farm', report.night || 'You slept well.'];
+      paper.appendChild(el('div', 'np-head', esc(head))); if (deck) paper.appendChild(el('div', 'np-deck', esc(deck)));
+      const night = [report.night || 'You slept well.', ...(N.night || [])].filter(l => l !== deck);
+      { const strip = el('div', 'np-strip'); strip.appendChild(paperIcon('night')); strip.appendChild(el('span', null, esc(night.join(' ')))); paper.appendChild(strip); }
+      // the breeder's child, across both columns
+      for (const r of [report.breeder, report.breeder2]) if (r) {
+        const sp = r.species ? s.species[r.species] : null, d = el('div', 'np-sec');
+        { const h = el('div', 'np-kicker'); h.appendChild(paperIcon('flower')); h.appendChild(el('span', null, 'From the breeder')); d.appendChild(h); }
         if (sp && (r.outcome === 'success' || r.outcome === 'sterile' || r.outcome === 'revert')) {
           const card = el('div', 'mr-breed');
           const c = document.createElement('canvas'); c.width = 64; c.height = 64; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(cropSprite(sp, 3), 0, 0, 64, 64); ctx.drawImage(produceSprite(sp), 36, 0, 28, 28);
           card.appendChild(c);
           const txt = el('div', 'grow');
-          const head = r.outcome === 'revert' ? `It reverted to <b class="tier-${sp.tier}">${esc(sp.name)}</b>.` : r.outcome === 'sterile' ? `<b class="tier-${sp.tier}">${esc(sp.name)}</b>, sterile.` : r.isNew ? `New species: <b class="tier-${sp.tier}">${esc(sp.name)}</b>` : `<b class="tier-${sp.tier}">${esc(sp.name)}</b> again.`;
-          txt.appendChild(el('div', 'mr-breed-name', head));
-          txt.appendChild(el('div', 'mr-line muted', `${esc(r.parents[0])} × ${esc(r.parents[1])}`));
+          const hd = r.outcome === 'revert' ? `It reverted to <b class="tier-${sp.tier}">${esc(sp.name)}</b>.` : r.outcome === 'sterile' ? `<b class="tier-${sp.tier}">${esc(sp.name)}</b>, sterile.` : r.isNew ? `New species: <b class="tier-${sp.tier}">${esc(sp.name)}</b>` : `<b class="tier-${sp.tier}">${esc(sp.name)}</b> again.`;
+          txt.appendChild(el('div', 'mr-breed-name', hd));
+          txt.appendChild(el('div', 'np-line muted', `${esc(r.parents[0])} × ${esc(r.parents[1])}`));
           txt.appendChild(el('div', 'pc-row', `<span>Sells</span><span>${formatMoney(sp.value)} × ${sp.genome.count} a harvest</span>`));
           { const ps = (sp.parents || []).map(id => s.species[id]).filter(Boolean); if (ps.length) { const best = Math.max(...ps.map(p => p.value)), step = sp.value / Math.max(0.01, best);
             txt.appendChild(el('div', 'pc-row', `<span>Parents</span><span>${ps.map(p => `${esc(p.name)} ${formatMoney(p.value)} × ${p.genome.count}`).join(' · ')}</span>`));
-            txt.appendChild(el('div', 'pc-row', `<span>Each crop sells</span><span class="${step >= 1 ? 'up' : 'down'}">${step >= 1 ? '▲' : '▼'} ×${step.toFixed(1)} the dearer parent</span></div>`)); } }
+            txt.appendChild(el('div', 'pc-row', `<span>Each crop sells</span><span class="${step >= 1 ? 'up' : 'down'}">${step >= 1 ? '▲' : '▼'} ×${step.toFixed(1)} the dearer parent</span>`)); } }
           txt.appendChild(el('div', 'pc-row', `<span>Ripens</span><span>${growRealMinutes(sp.genome).toFixed(1)} min</span>`));
           txt.appendChild(el('div', 'pc-row', `<span>Tier</span><span class="tier-${sp.tier}">${esc(sp.tier)} · gen ${sp.genome.gen || 0}</span>`));
-          if (r.mutations?.length) { const line = el('div', 'mr-line muted', 'Changed: '); for (const m of r.mutations) line.appendChild(el('span', 'chip', esc(mutationWord(m)))); txt.appendChild(line); }
-          txt.appendChild(el('div', 'mr-line', `<b>${r.seeds} seeds</b> wait on the bench.`));
+          if (r.mutations?.length) { const line = el('div', 'np-line muted', 'Changed: '); for (const m of r.mutations) line.appendChild(el('span', 'chip', esc(mutationWord(m)))); txt.appendChild(line); }
+          txt.appendChild(el('div', 'np-line', `<b>${r.seeds} seeds</b> wait on the bench.`));
           card.appendChild(txt); d.appendChild(card);
-        } else d.appendChild(el('div', 'mr-line', esc(describeBreed(s, r))));
+        } else d.appendChild(el('div', 'np-line', esc(describeBreed(s, r))));
+        paper.appendChild(d);
       }
-      if (report.compost) sec('♻', 'Compost', `The heap rotted down overnight: ${esc(report.compost)} waits in the bin.`);
-      const ok = el('button', 'primary', 'Good morning'); ok.style.marginTop = '12px'; ok.onclick = () => { this.closePanel(); this.game.afterMorning(); }; body.appendChild(ok);
-    });
+      const cols = el('div', 'np-cols'), left = el('div', 'np-col'), right = el('div', 'np-col'); cols.append(left, right); paper.appendChild(cols);
+      const sec = (col, icon, title, nodes) => { nodes = nodes.filter(Boolean); if (!nodes.length) return; const d = el('div', 'np-sec'), h = el('div', 'np-kicker'); h.appendChild(paperIcon(icon)); h.appendChild(el('span', null, esc(title))); d.appendChild(h); for (const n of nodes) d.appendChild(typeof n === 'string' ? el('div', 'np-line', esc(n)) : n); col.appendChild(d); };
+      // the takings: every dollar the night moved, and what it came to
+      const led = el('div', 'np-ledger'), row = (k, v, cls = '') => led.appendChild(el('div', `np-row ${cls}`, `<span>${k}</span><i></i><span>${v}</span>`));
+      let net = 0;
+      if (sold) {
+        row(`${s.truck ? 'The truck' : 'The cart'} · ${plural(report.sale.count, 'crop', 'crops')}`, money(sold), 'up'); net += sold;
+        const ls = [...report.sale.lines].sort((a, b) => b.total - a.total);
+        for (const l of ls.slice(0, 6)) row(`${esc(l.name)} ×${l.qty}${l.cut ? ` (${l.cut} cheaper)` : ''}`, formatMoney(l.total), 'sub');
+        if (ls.length > 6) row(`${ls.length - 6} more kinds`, formatMoney(ls.slice(6).reduce((v, l) => v + l.total, 0)), 'sub');
+        if (seedBookBonus(s)) row(`Seed book, ${s.discovered.length} species`, `+${Math.round(seedBookBonus(s) * 100)}% a sale`, 'sub');
+      }
+      if (report.contracts?.paid) { row('Contracts', money(report.contracts.paid), report.contracts.paid >= 0 ? 'up' : 'down'); net += report.contracts.paid; }
+      if (report.bank?.paid) { row('Bonds came due', money(report.bank.paid), 'up'); net += report.bank.paid; }
+      if (report.exchange?.divs) { row('Dividends', money(report.exchange.divs), 'up'); net += report.exchange.divs; }
+      if (report.water) { row(`Water · ${plural(report.water.pours, 'pour', 'pours')}`, money(-report.water.bill), 'down'); net -= report.water.bill; }
+      if (report.loan?.taken) { row('The bank took its share', money(-report.loan.taken), 'down'); net -= report.loan.taken; }
+      if (led.children.length > 1 || !sold && led.children.length) row('The night', money(Math.round(net * 100) / 100), `total ${net >= 0 ? 'up' : 'down'}`);
+      const takings = [led.children.length ? led : `${s.truck ? 'The truck' : 'The cart'} had nothing to take.`];
+      if (sold && before) takings.push(el('div', 'np-line muted', `The night before: ${formatMoney(before)} <span class="${sold >= before ? 'up' : 'down'}">${sold >= before ? '▲' : '▼'} ${formatMoney(Math.abs(sold - before))}</span>`));
+      if (report.loan?.interest != null) takings.push(el('div', 'np-line muted', `Loan: ${formatMoney(report.loan.interest)} interest added, ${formatMoney(report.loan.owed)} owed.`));
+      else if (report.loan && !report.loan.paid) takings.push(el('div', 'np-line muted', `The loan is overdue: ${formatMoney(report.loan.owed)} owed. The bank takes a quarter of each night's sales.`));
+      else if (report.loan?.paid) takings.push(el('div', 'np-line up', 'The loan is paid off.'));
+      sec(left, 'coin', 'The takings', takings);
+      // on the farm
+      const farm = [...(N.farm || [])];
+      if (report.picked) farm.push(`The pickers took ${plural(report.picked, 'crop', 'crops')}.`);
+      if (report.fuel?.cans) farm.push(`Engines and generators burned ${plural(report.fuel.cans, 'can', 'cans')} of fuel.`);
+      if (report.fuel?.dry) farm.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
+      if (report.compost) farm.push(`The compost rotted down: ${report.compost} waits in the bin.`);
+      if (report.delivery?.count) { farm.push(`The cart left ${report.delivery.count === 1 ? 'a parcel' : report.delivery.count + ' parcels'} in the crate. Click the crate to open ${report.delivery.count === 1 ? 'it' : 'them'}.`); const list = el('ul', 'mr-list'); for (const p of s.parcels || []) list.appendChild(el('li', null, esc(p.name))); farm.push(list); }
+      sec(left, 'sprout', 'On the farm', farm.length ? farm : ['All quiet in the beds.']);
+      // the weather: last night, today's air, tomorrow
+      const wIcon = wx.snow ? 'snow' : wx.storm ? 'storm' : wx.hail ? 'hail' : wx.frost ? 'frost' : report.rain ? 'rain' : wx.heat ? 'heat' : 'night';
+      const weather = N.weather?.length ? N.weather.filter(l => l !== deck) : [report.rain ? 'It rained overnight: every field is watered.' : 'A dry night.'];
+      if (report.season && head !== `${report.season} arrives`) weather.unshift(...(N.season || []));
+      if (report.humidity != null) weather.push(`${S.humidityWord(report.humidity)[0].toUpperCase() + S.humidityWord(report.humidity).slice(1)} air today (${report.humidity}%): beds ${report.humidity >= 65 ? 'hold their water' : report.humidity < 40 ? 'dry out fast' : 'dry at the usual pace'}.`);
+      if (N.forecast?.length) { const top = S.forecastWords(report.forecast)[0], fi = !top ? 'sun' : top.word === 'snow' ? 'snow' : top.k === 'closed' ? 'cloud' : top.k, fc = el('div', 'np-fc'); fc.appendChild(paperIcon(fi)); fc.appendChild(el('span', null, esc(N.forecast[0]))); weather.push(fc); }
+      if (N.town?.length && head !== 'Road to the market closed') weather.push(...N.town);
+      sec(right, wIcon, 'Weather', weather);
+      // the markets: the bank, the Exchange's news, and the day's quotes
+      const mk = [...(report.bank?.lines || []), ...(report.exchange?.lines || []).filter(l => !l.startsWith('Dividends')).map(l => l.replace(/^The Exchange: (.)/, (m, c) => c.toUpperCase()))];
+      mk.push(el('div', 'np-quote', `Bank rate ${pct(bankRate(s))} a night · long bonds ${pct(longRate(s))}`));
+      sec(right, 'chart', 'The markets', mk);
+      sec(right, 'box', 'Contracts', report.contracts?.lines || []);
+      const ok = el('button', 'primary', reread ? 'Fold it up' : 'Good morning'), foot = el('div', 'np-foot'); foot.appendChild(ok); body.appendChild(foot);
+      ok.onclick = () => { this.closePanel(); if (!reread) this.game.afterMorning(); };
+    }, 'paper');
   }
 
   // The seed book, organised: what you bred (newest first, with its parents and what it does), what the starters and the

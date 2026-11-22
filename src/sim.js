@@ -2101,10 +2101,11 @@ export function makeModelFarm() {
 
 // ---------- sleep ----------
 export function sleep(state, opts = {}) {
-  const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [] };
+  const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [], notes: {} };
+  const note = (k, t) => { report.lines.push(t); (report.notes[k] ||= []).push(t); };   // Build 233: each line also filed under its column of the morning paper
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
   const awayAt = state.market?.at ? state.market.room : null;   // Build 226: you pass out where you stand, and wake there (the cellar never shuts; the square and the Exchange don't mind)
-  if (awayAt) report.lines.push(awayAt === 'cellar' || awayAt === 'vault' ? `You slept it off in the ${awayAt === 'vault' ? 'Vault' : 'Root Cellar'}, where you dropped.` : awayAt === 'hall' ? 'You slept it off on a bench in the Exchange.' : 'You slept it off on a bench in the square.');   // Build 143: open all night: you wake where you were
+  if (awayAt) note('night', awayAt === 'cellar' || awayAt === 'vault' ? `You slept it off in the ${awayAt === 'vault' ? 'Vault' : 'Root Cellar'}, where you dropped.` : awayAt === 'hall' ? 'You slept it off on a bench in the Exchange.' : 'You slept it off on a bench in the square.');   // Build 143: open all night: you wake where you were
   // jump to wakeHour of the next day (or of today if it's already past midnight)
   const fedAtBed = Math.min(state.hunger ?? 100, state.thirst ?? 100) / 100;
   const h = hourOf(state);
@@ -2118,7 +2119,7 @@ export function sleep(state, opts = {}) {
   if (state.market?.at) M.wakeHere(state);   // Build 226: a new day at the market round you
   report.day = dayOf(state); state.lookDay = report.day;   // Build 169: the season's colours move on while you sleep
   report.dried = dryerPass(state);   // the night's drying
-  if (report.dried) report.lines.push(`The dryer finished ${report.dried} overnight.`);
+  if (report.dried) note('farm', `The dryer finished ${report.dried} overnight.`);
   // how well you slept: fed and watered → full energy; starving or parched → down to wakeFloor of it
   const fed = fedAtBed, F = CONFIG.needs.wakeFloor;
   const rested = Math.round(state.energyMax * (F + (1 - F) * fed));
@@ -2135,12 +2136,12 @@ export function sleep(state, opts = {}) {
     wx.rain = wx.storm || r.chance(o.rain); wx.snow = wx.rain && !wx.storm && seasonIndex(state) === 3;
     { const cr = makeRng(((state.seed >>> 0) ^ Math.imul(wDay, 2654435761)) >>> 0), C = CONFIG.weatherEvents.closed;   // Build 168: its own dice, so the rest of the night rolls as before
       wx.closed = wx.storm && cr.chance(C.storm) ? 'gale' : wx.snow && cr.chance(C.snow) ? 'blizzard' : wx.frost && cr.chance(C.frost) ? 'ice' : null;
-      if (wx.closed) report.lines.push(CLOSED_WORDS[wx.closed] + (state.market?.at ? ' You can still go home.' : '')); }
+      if (wx.closed) note('town', CLOSED_WORDS[wx.closed] + (state.market?.at ? ' You can still go home.' : '')); }
     state.weather = wx; report.weather = wx; report.rain = wx.rain;
     report.harm = weatherDamage(state, wx, r);
     state.forecast = forecastFor(wDay + 1, r); report.forecast = state.forecast;
   }
-  if (seasonDay(state) === 1) { report.season = seasonName(state); report.lines.push(`${report.season} has come.${report.season === 'Winter' ? ' Crops grow slower in the cold.' : report.season === 'Summer' ? ' Crops drink more in the heat.' : report.season === 'Spring' ? ' Crops grow a little faster, and it rains more.' : ''}`); }
+  if (seasonDay(state) === 1) { report.season = seasonName(state); note('season', `${report.season} has come.${report.season === 'Winter' ? ' Crops grow slower in the cold.' : report.season === 'Summer' ? ' Crops drink more in the heat.' : report.season === 'Spring' ? ' Crops grow a little faster, and it rains more.' : ''}`); }
   state.rainToday = report.rain;
   { const [lo, hi] = report.rain ? CONFIG.weather.humidityRain : report.weather?.heat ? CONFIG.weatherEvents.heat.humidity : CONFIG.weather.humidityRange; state.humidity = Math.round(r.range(lo, hi)); report.humidity = state.humidity; }
   for (const t of w.tiles) if (t.tilled) t.moisture = report.rain ? Math.max(t.moisture || 0, CONFIG.soil.rainMoisture) : Math.max(0, (t.moisture || 0) - CONFIG.soil.nightDry);
@@ -2179,17 +2180,17 @@ export function sleep(state, opts = {}) {
   for (const l of report.delivery.lines) report.lines.push(l);
   if (report.sale?.count) report.lines.push(`The ${state.truck ? 'truck' : 'cart'} took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the ${state.truck ? 'crates' : 'crate'}: +${formatMoney(report.sale.total)}.`);
   for (const l of report.contracts?.lines || []) report.lines.push(l);
-  if (report.sale?.crates?.shipped) { const c = report.sale.crates; report.lines.push(`The truck took ${c.shipped} ${c.shipped === 1 ? 'crate' : 'crates'} away.`); }
-  { const w = bayWaiting(state); if (w) report.lines.push(`${w} crops wait in crates on the gravel: carry them to the truck.`); }
+  if (report.sale?.crates?.shipped) { const c = report.sale.crates; note('farm', `The truck took ${c.shipped} ${c.shipped === 1 ? 'crate' : 'crates'} away.`); }
+  { const w = bayWaiting(state); if (w) note('farm', `${w} crops wait in crates on the gravel: carry them to the truck.`); }
   { const wx = report.weather || {}, H = report.harm || {};
-    if (wx.storm) report.lines.push(`A storm overnight: every field is watered${H.storm ? `, and the wind battered ${H.storm} ${H.storm === 1 ? 'crop' : 'crops'}` : ''}.`);
-    else if (wx.snow) report.lines.push('Snow overnight: every field is watered.');
-    else if (report.rain) report.lines.push('It rained overnight: every field is watered.');
-    if (wx.frost) report.lines.push(H.frost ? `Frost overnight: ${H.frost} ${H.frost === 1 ? 'crop was' : 'crops were'} chilled and set back${H.nipped ? `, ${H.nipped} nipped for good (a star off at harvest, or one of the yield)` : ''}${H.hardy ? `; ${H.hardy} frost-hardy ${H.hardy === 1 ? 'one was' : 'ones were'} untouched` : ''}.` : 'Frost overnight, but nothing in the open felt it.');
-    if (wx.hail) report.lines.push(H.hail ? `Hail overnight bruised ${H.hail} ${H.hail === 1 ? 'crop' : 'crops'}: a bruised crop loses a star at harvest, or one of its yield.` : 'Hail overnight, and it missed your crops.');
-    if (H.died) report.lines.push(`${H.died} weakened ${H.died === 1 ? 'crop' : 'crops'} did not survive the weather.`);
-    if (wx.heat) report.lines.push('A heatwave today: beds dry out fast and crops drink more.');
-    if (report.forecast) report.lines.push(forecastLine(report.forecast)); }
+    if (wx.storm) note('weather', `A storm overnight: every field is watered${H.storm ? `, and the wind battered ${H.storm} ${H.storm === 1 ? 'crop' : 'crops'}` : ''}.`);
+    else if (wx.snow) note('weather', 'Snow overnight: every field is watered.');
+    else if (report.rain) note('weather', 'It rained overnight: every field is watered.');
+    if (wx.frost) note('weather', H.frost ? `Frost overnight: ${H.frost} ${H.frost === 1 ? 'crop was' : 'crops were'} chilled and set back${H.nipped ? `, ${H.nipped} nipped for good (a star off at harvest, or one of the yield)` : ''}${H.hardy ? `; ${H.hardy} frost-hardy ${H.hardy === 1 ? 'one was' : 'ones were'} untouched` : ''}.` : 'Frost overnight, but nothing in the open felt it.');
+    if (wx.hail) note('weather', H.hail ? `Hail overnight bruised ${H.hail} ${H.hail === 1 ? 'crop' : 'crops'}: a bruised crop loses a star at harvest, or one of its yield.` : 'Hail overnight, and it missed your crops.');
+    if (H.died) note('weather', `${H.died} weakened ${H.died === 1 ? 'crop' : 'crops'} did not survive the weather.`);
+    if (wx.heat) note('weather', 'A heatwave today: beds dry out fast and crops drink more.');
+    if (report.forecast) note('forecast', forecastLine(report.forecast)); }
   if (report.water) report.lines.push(`Water bill: ${report.water.pours} sprinkler pours, −${formatMoney(report.water.bill)}.`);
   if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned.`);
   if (report.fuel?.dry) report.lines.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
@@ -2201,7 +2202,7 @@ export function sleep(state, opts = {}) {
   if (state.breeder.running) { report.breeder = resolveBreed(state); if (state.breeder.queue) { state.breeder.running = state.breeder.queue; state.breeder.queue = null; report.breeder2 = resolveBreed(state); } }
   { const bins = allBins(state), made = bins.filter(B => composting.has(B.cp) && B.cp.ready);
     if (made.length) report.compost = made.map(B => `${B.cp.ready.name} ×${B.cp.readyCount || 1}`).join(', ');
-    for (const B of bins) { const heap = compostCount(state, B.cp); if (heap && !B.cp.running && !B.cp.ready) report.lines.push(`${bins.length > 1 ? 'A' : 'The'} compost bin holds ${heap}; it needs ${CONFIG.fertiliser.compostMinInputs} to start.`); } }
+    for (const B of bins) { const heap = compostCount(state, B.cp); if (heap && !B.cp.running && !B.cp.ready) note('farm', `${bins.length > 1 ? 'A' : 'The'} compost bin holds ${heap}; it needs ${CONFIG.fertiliser.compostMinInputs} to start.`); } }
   state.stats.days++;
   state.morning = report;
   return report;
