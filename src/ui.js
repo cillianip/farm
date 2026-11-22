@@ -494,8 +494,8 @@ export class UI {
       }
       // the catalogue by group
       body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
-      const items = catalog(s), groups = ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land'];   // Build 222: the Bank and the Treasury are in the Exchange now
-      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `one loan at a time, ${(loanRate(s) * 100).toFixed(2)}% a night on what you owe (the bank's rate moves each season); bonds pay its rate, safe` };
+      const items = [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land', 'Bank'];   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
+      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your credit: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
         body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
@@ -1863,8 +1863,9 @@ export class UI {
         body.appendChild(el('div', 'bk-loan', `<span>Owed <b>${formatMoney(L.owed)}</b> of ${formatMoney(L.size)} borrowed</span><span>Tonight adds <b class="down">${formatMoney(L.owed * rate)}</b></span><span>${left > 0 ? `${left} ${left === 1 ? 'day' : 'days'} to pay it off in time. After that: a ${Math.round(Lo.lateFee * 100)}% late fee, a mark on your credit, and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales` : `Overdue: the bank takes ${Math.round(Lo.share * 100)}% of each night's sales and the interest runs on until it is paid`}</span>`));
         const pay = el('div', 'bk-btns'); for (const it of rows.filter(i => i.id.startsWith('repay:'))) { const b = el('button', it.id === 'repay:all' ? 'cz-go gold small-go' : 'small', it.name); b.disabled = s.money <= 0; b.onclick = () => run(it.id); pay.appendChild(b); } body.appendChild(pay); }
       body.appendChild(el('div', 'pc-sec', s.loan ? 'Borrow (one loan at a time)' : 'Borrow'));
+      body.appendChild(el('div', 'muted', `Loans up to ${formatMoney(Lo.catalogMax)} are in the catalogue at the DELIVERY sign; the Bank lends the big ones.`));
       const tb = el('div', 'bk-list');
-      for (const it of rows.filter(i => i.id.startsWith('loan:'))) { const size = +it.id.slice(5), r = el('div', `bk-row${it.blocked ? ' off' : ''}`);
+      for (const it of rows.filter(i => i.id.startsWith('loan:') && +i.id.slice(5) > Lo.catalogMax)) {   // Build 239: the small ones are in the catalogue const size = +it.id.slice(5), r = el('div', `bk-row${it.blocked ? ' off' : ''}`);
         r.innerHTML = `<b>${formatMoney(size)}</b><span>${formatMoney(size * rate)} the first night</span><span class="muted">${it.blocked && it.blocked !== 'One loan at a time' ? esc(it.blocked) : ''}</span>`;
         const b = el('button', 'small', 'Borrow'); b.disabled = !!it.blocked; b.onclick = () => run(it.id); r.appendChild(b); tb.appendChild(r); }
       body.appendChild(tb);
