@@ -1916,7 +1916,7 @@ await test('the farm\'s charms never stand in the way: decor only on plain untou
   const t = w.tiles[y * w.w + x]; t.tilled = true; assert.equal(D.decorAt(w, x, y), null, 'tilled: gone'); t.tilled = false; t.obj = { kind: 'chest' }; assert.equal(D.decorAt(w, x, y), null, 'built on: gone'); t.obj = null;
   for (let yy = 15; yy <= 19; yy++) for (const xx of [22, 23]) { assert.ok(D.oakTile(xx, yy)); assert.ok(!W.isCleared(w, xx, yy) && !W.chunkInRange(...Object.values(W.chunkOfTile(xx, yy))), 'the oak stands where nothing is built or bought'); }
 });
-await test('an overdue loan: interest for two weeks, then the bank takes a quarter of each night\'s sales and no more interest, until it is paid', async () => {
+await test('an overdue loan: interest for two weeks, then a late fee, a credit mark, and the bank takes a quarter of each night\'s sales as well as the interest, until it is paid', async () => {
   const { placeOrder } = await import('../src/catalog.js');
   const s = newFarm(4); s.money = 0; placeOrder(s, 'loan:250'); assert.equal(s.loan.owed, 250);
   s.minutes = 20 * 60; S.sleep(s); assert.ok(s.loan.owed > 250, 'interest while it is young');
@@ -1926,7 +1926,8 @@ await test('an overdue loan: interest for two weeks, then the bank takes a quart
   s.crate.items = [{ species: carrot.id, q: 0, qty: 10 }];
   const m0 = s.money, r = S.sleep(s), sale = r.sale?.total || 0;
   assert.ok(sale > 0, 'something sold');
-  assert.ok(Math.abs((before - owed()) - Math.round(sale * CONFIG.loan.share * 100) / 100) < 0.02, 'a quarter of the sale went to the bank, no interest added');
+  const fee = r.loan.fee, add = r.loan.interest; assert.ok(fee > 0 && add > 0, 'Build 238: a late fee once, and the interest runs on'); assert.equal((await import('../src/bank.js')).creditOf(s), CONFIG.loan.credit.late, 'a mark on your credit');
+  assert.ok(Math.abs((before + add + fee - owed()) - Math.round(sale * CONFIG.loan.share * 100) / 100) < 0.02, 'a quarter of the sale went to the bank');
   assert.ok(Math.abs(s.money - (m0 + sale * (1 - CONFIG.loan.share))) < 0.05, 'you keep the rest');
 });
 console.log('dryer');
@@ -2835,6 +2836,18 @@ await test('Build 237: a new farm has the stall and contract board to buy and th
   const P = b.world.tiles.find(t => !t.obj && t.t === 'grass'); P.obj = { kind: 'pallet', items: [{ species: carrot.id, q: 0, qty: 5 }] };
   const st = C.standing, r = S.contractNight(b); assert.ok(r.lines.some(l => / has all /.test(l)), r.lines.join(' | '));
   assert.equal(C.standing, st + CONFIG.contracts.bulk.standing, 'more standing'); assert.ok(r.paid >= Math.round((1000 + 5 * mine.each) * CONFIG.contracts.bulk.bonus) - 1, 'the bigger bonus: ' + r.paid);
+});
+await test('Build 238: credit: a real loan paid off in time raises it (a lower rate, a size more); a tiny one or a quick one does not; a bad mark fades a step a season', async () => {
+  const { placeOrder, bankItems } = await import('../src/catalog.js'), BK = await import('../src/bank.js');
+  const s = newFarm(9); s.lifetime = 2000; s.money = 100000; assert.equal(BK.loanCap(s), 2, 'by sales: up to $1,500');
+  const r0 = BK.loanRate(s);
+  placeOrder(s, 'loan:250'); s.minutes += 5 * 1440; placeOrder(s, 'repay:all'); assert.equal(BK.creditOf(s), 0, 'a small one does not count');
+  placeOrder(s, 'loan:1500'); placeOrder(s, 'repay:all'); assert.equal(BK.creditOf(s), 0, 'nor one paid back at once');
+  placeOrder(s, 'loan:1500'); s.minutes += 3 * 1440; placeOrder(s, 'repay:all'); assert.equal(BK.creditOf(s), 1);
+  BK.creditMove(s, 1); assert.ok(BK.loanRate(s) < r0 * 0.81 && BK.loanRate(s) > r0 * 0.79, 'two steps: 20% off'); assert.equal(BK.loanCap(s), 3, 'and a size more');
+  assert.ok(!bankItems(s).find(i => i.id === 'loan:5000').blocked);
+  BK.creditMove(s, -5); assert.equal(BK.creditOf(s), -3); assert.equal(BK.loanCap(s), 0, 'poor credit: the smallest only'); assert.ok(BK.loanRate(s) > r0 * 1.29);
+  s.minutes = (Math.floor(s.minutes / 1440 / 7) + 1) * 7 * 1440 + 20 * 60 - 1440; S.sleep(s); assert.equal(BK.creditOf(s), -2, 'faded a step with the season');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

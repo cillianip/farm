@@ -7,7 +7,7 @@ import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems } from './catalog.js';
-import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond } from './bank.js';
+import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
 import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
@@ -925,9 +925,10 @@ export class UI {
       if (led.children.length > 1 || !sold && led.children.length) row('The night', money(Math.round(net * 100) / 100), `total ${net >= 0 ? 'up' : 'down'}`);
       const takings = [led.children.length ? led : `${s.truck ? 'The truck' : 'The cart'} had nothing to take.`];
       if (sold && before) takings.push(el('div', 'np-line muted', `The night before: ${formatMoney(before)} <span class="${sold >= before ? 'up' : 'down'}">${sold >= before ? '▲' : '▼'} ${formatMoney(Math.abs(sold - before))}</span>`));
-      if (report.loan?.interest != null) takings.push(el('div', 'np-line muted', `Loan: ${formatMoney(report.loan.interest)} interest added, ${formatMoney(report.loan.owed)} owed.`));
-      else if (report.loan && !report.loan.paid) takings.push(el('div', 'np-line muted', `The loan is overdue: ${formatMoney(report.loan.owed)} owed. The bank takes a quarter of each night's sales.`));
-      else if (report.loan?.paid) takings.push(el('div', 'np-line up', 'The loan is paid off.'));
+      if (report.loan?.fee) takings.push(el('div', 'np-line down', `The loan went overdue: a ${formatMoney(report.loan.fee)} late fee, and your credit is marked down (${esc(creditWord(s))}).`));   // Build 238
+      if (report.loan?.paid) takings.push(el('div', 'np-line up', 'The loan is paid off.'));
+      else if (report.loan?.late) takings.push(el('div', 'np-line muted', `The loan is overdue: ${formatMoney(report.loan.interest)} interest added, ${formatMoney(report.loan.owed)} owed. The bank takes a quarter of each night's sales until it is paid.`));
+      else if (report.loan?.interest != null) takings.push(el('div', 'np-line muted', `Loan: ${formatMoney(report.loan.interest)} interest added, ${formatMoney(report.loan.owed)} owed.`));
       sec(left, 'coin', 'The takings', takings);
       // on the farm
       const farm = [...(N.farm || [])];
@@ -1854,10 +1855,12 @@ export class UI {
     this.show('The Bank', body => {
       const rows = bankItems(s), rate = loanRate(s), H = ensureBank(s).history;
       body.appendChild(el('div', 'ex-top', `<span>Bank rate <b>${pct(bankRate(s))}</b> a night</span><span>Loans cost <b>${pct(rate)}</b> a night</span><span>Cash <b>${formatMoney(s.money)}</b></span>`));
+      { const c = creditOf(s), pips = Array.from({ length: 7 }, (_, k) => `<i class="${k - 3 === c ? 'on' : ''} ${k < 3 ? 'neg' : k > 3 ? 'pos' : ''}"></i>`).join('');   // Build 238
+        body.appendChild(el('div', 'bk-credit', `<span>Your credit <b>${esc(creditWord(s))}</b></span><span class="bk-pips">${pips}</span><span class="muted">${c ? `${c > 0 ? Math.round(c * Lo.credit.rateStep * 100) + '% off' : Math.round(-c * Lo.credit.rateStep * 100) + '% on'} the loan rate · biggest loan ${formatMoney(Lo.sizes[loanCap(s)])}` : `Pay off one of your two biggest loans in time (held ${Lo.credit.held}+ nights) to build it`}. ${c < 0 ? 'A bad mark fades a step each season.' : 'Late, it drops two steps.'}</span>`)); }
       if (H.length > 1) body.appendChild(el('div', 'pc-note', `The rate is set at the start of each season. Last few: ${H.slice(-6).map(h => pct(h.rate)).join(' → ')}`));
       if (s.loan) { const L = s.loan, days = S.dayOf(s) - 1 - L.day, left = Lo.graceDays - days;
         body.appendChild(el('div', 'pc-sec', 'Your loan'));
-        body.appendChild(el('div', 'bk-loan', `<span>Owed <b>${formatMoney(L.owed)}</b> of ${formatMoney(L.size)} borrowed</span><span>Tonight adds <b class="down">${formatMoney(L.owed * rate)}</b></span><span>${left > 0 ? `${left} ${left === 1 ? 'day' : 'days'} before the bank starts taking ${Math.round(Lo.share * 100)}% of each night's sales` : `The bank takes ${Math.round(Lo.share * 100)}% of each night's sales until it is paid; no more interest`}</span>`));
+        body.appendChild(el('div', 'bk-loan', `<span>Owed <b>${formatMoney(L.owed)}</b> of ${formatMoney(L.size)} borrowed</span><span>Tonight adds <b class="down">${formatMoney(L.owed * rate)}</b></span><span>${left > 0 ? `${left} ${left === 1 ? 'day' : 'days'} to pay it off in time. After that: a ${Math.round(Lo.lateFee * 100)}% late fee, a mark on your credit, and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales` : `Overdue: the bank takes ${Math.round(Lo.share * 100)}% of each night's sales and the interest runs on until it is paid`}</span>`));
         const pay = el('div', 'bk-btns'); for (const it of rows.filter(i => i.id.startsWith('repay:'))) { const b = el('button', it.id === 'repay:all' ? 'cz-go gold small-go' : 'small', it.name); b.disabled = s.money <= 0; b.onclick = () => run(it.id); pay.appendChild(b); } body.appendChild(pay); }
       body.appendChild(el('div', 'pc-sec', s.loan ? 'Borrow (one loan at a time)' : 'Borrow'));
       const tb = el('div', 'bk-list');
@@ -1865,7 +1868,7 @@ export class UI {
         r.innerHTML = `<b>${formatMoney(size)}</b><span>${formatMoney(size * rate)} the first night</span><span class="muted">${it.blocked && it.blocked !== 'One loan at a time' ? esc(it.blocked) : ''}</span>`;
         const b = el('button', 'small', 'Borrow'); b.disabled = !!it.blocked; b.onclick = () => run(it.id); r.appendChild(b); tb.appendChild(r); }
       body.appendChild(tb);
-      body.appendChild(el('div', 'pc-note', `Interest is added each night on what you still owe, at the bank's rate as it moves. Pay back what you like, when you like. After ${Lo.graceDays} days the interest stops and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales until it is paid; it never takes your things. Bigger loans open as your farm's lifetime sales grow.`));
+      body.appendChild(el('div', 'pc-note', `Interest is added each night on what you still owe, at the bank's rate as it moves. Pay back what you like, when you like. After ${Lo.graceDays} days it is overdue: a ${Math.round(Lo.lateFee * 100)}% late fee, a mark on your credit, and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales as well as the interest, until it is paid; it never takes your things. Bigger loans open as your farm's lifetime sales grow.`));
     }, 'bank');
   }
   // Build 222: the Treasury's window: bonds for 7 or 28 nights at a rate locked when you buy, and the ones you hold.

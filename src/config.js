@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 237,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 238,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -108,7 +108,8 @@ export const CONFIG = {
   // `nightly` of what you owe as interest. Nothing is taken from you: you pay back what you like, when you like, in
   // the catalogue (`payments`, or everything). The rate is the same at every size; bigger loans open once you have
   // sold `gates` worth of crops in all.
-  loan: { sizes: [250, 600, 1500, 5000, 15000, 50000, 150000, 400000], gates: [0, 500, 2000, 10000, 40000, 100000, 250000, 600000], nightly: 0.02, payments: [25, 100, 1000, 10000, 100000], graceDays: 14, share: 0.25 },   // Build 215: sizes to $400K by lifetime sales; the nightly rate is now the bank's (see bank)
+  loan: { sizes: [250, 600, 1500, 5000, 15000, 50000, 150000, 400000], gates: [0, 500, 2000, 10000, 40000, 100000, 250000, 600000], nightly: 0.02, payments: [25, 100, 1000, 10000, 100000], graceDays: 14, share: 0.25, lateFee: 0.1,
+    credit: { min: -3, max: 3, paid: 1, late: -2, rateStep: 0.1, held: 3 } },   // Build 238: past the grace a one-off fee and the interest runs on; your credit (paid on time up, late down; a bad mark fades a step a season) moves your rate and your biggest loan   // Build 215: sizes to $400K by lifetime sales; the nightly rate is now the bank's (see bank)
   // Build 215: the bank's rate (a nightly rate, set each season: drifting back toward `start` by `revert`, nudged by `vol`),
   // a loan's cost over it, and treasury bonds: sizes, terms in nights, a long bond paying `longBonus` × the rate
   // Build 216: the Exchange: commission each way; the market's mood (kept, nudged); a night's chance of news / a rumour for each company;
@@ -120,7 +121,7 @@ export const CONFIG = {
     // think the rate goes next (`expect`), read with `noise`; shares lean with the outlook by `moodTilt` a night
     outlook: { keep: 0.55, vol: 0.6, expect: 0.25, noise: 0.5, moodTilt: 0.0006, rateBite: 0.35 } },
   // Build 111: a loan left unpaid past graceDays stops growing: from then the bank takes `share` of each night's sales
-  // until it is paid, and adds no more interest. It never takes more than that share, and never your things.
+  // until it is paid (Build 238: and the interest runs on, after a late fee and a mark on your credit). Never your things.
   // Seasons (Build 111): four of `length` days, spring first. Mild on purpose: winter slows crops, it never stops a farm.
   // growth multiplies how fast crops grow, thirst how fast they drink, rain the chance of a rainy day.
   // Weather (Build 113): each morning tomorrow gets odds from its season, swung by the dice (`swing`, at most maxOdds);

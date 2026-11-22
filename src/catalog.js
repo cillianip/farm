@@ -8,7 +8,7 @@ import { makeSpecies, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem } from './items.js';
 import { formatMoney } from './economy.js';
-import { loanRate, bondRate, bondValue, pct, ensureBank, buyBond } from './bank.js';
+import { loanRate, bondRate, bondValue, pct, ensureBank, buyBond, creditOf, creditWord, creditMove, loanCap } from './bank.js';
 
 const r2 = v => Math.round(v * 100) / 100;
 // sprinklers you own: set on the land, in your pockets or in the chest (sim.js has the same count; this file cannot import sim)
@@ -175,7 +175,7 @@ export function bankItems(state) {
     if (state.loan) { const owed = state.loan.owed, tonight = r2(owed * rate);
       for (const p of [...Lo.payments.filter(p => p < owed), 'all']) items.push({ id: 'repay:' + p, group: 'Bank', family: 'Pay back', tier: p === 'all' ? 'All' : '$' + p, name: p === 'all' ? `Pay off ${formatMoney(owed)}` : `Pay ${formatMoney(p)}`, effect: `${formatMoney(owed)} owed; tonight the bank adds ${formatMoney(tonight)} (${pct(rate)} a night)`, level: '', price: p === 'all' ? owed : p, blocked: null }); }
     Lo.sizes.forEach((size, i) => {
-      items.push({ id: 'loan:' + size, group: 'Bank', family: 'Borrow', tier: formatMoney(size), name: `Borrow ${formatMoney(size)}`, effect: `The money now; ${pct(rate)} a night on what you still owe (${formatMoney(r2(size * rate))} the first night), at the bank's rate as it moves. Pay back what you like, when you like; after ${Lo.graceDays} days the interest stops and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales until it is paid`, level: '', price: 0, blocked: state.loan ? 'One loan at a time' : earned < Lo.gates[i] ? `The bank wants to see ${formatMoney(Lo.gates[i])} sold first` : null }); });
+      items.push({ id: 'loan:' + size, group: 'Bank', family: 'Borrow', tier: formatMoney(size), name: `Borrow ${formatMoney(size)}`, effect: `The money now; ${pct(rate)} a night on what you still owe (${formatMoney(r2(size * rate))} the first night), at the bank's rate as it moves. Pay back what you like, when you like; after ${Lo.graceDays} days it is overdue: a ${Math.round(Lo.lateFee * 100)}% fee, a mark on your credit, and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales on top of the interest until it is paid`, level: '', price: 0, blocked: state.loan ? 'One loan at a time' : i > loanCap(state) ? (earned < Lo.gates[i] && creditOf(state) < 2 ? `The bank wants to see ${formatMoney(Lo.gates[i])} sold first` : `Your credit (${creditWord(state)}) doesn't stretch this far`) : null }); });
     // Build 215: treasury bonds: money lent to the bank for 7 or 28 nights at its rate, locked when you buy, paid back with interest the night it is due
     for (const term of CONFIG.bank.bonds.terms) { const br = bondRate(state, term);
       for (const amount of CONFIG.bank.bonds.sizes) items.push({ id: `bond:${term}:${amount}`, group: 'Bank', family: `Treasury bond, ${term} nights`, tier: formatMoney(amount), name: `${formatMoney(amount)} for ${term} nights`, effect: `Safe: ${pct(br)} a night, locked now. ${formatMoney(bondValue({ amount, term, rate: br }))} back the night it is due`, level: '', price: amount, blocked: null }); }
@@ -198,8 +198,8 @@ export function placeOrder(state, id) {
     const want = id.slice(6) === 'all' ? state.loan.owed : +id.slice(6), pay = r2(Math.min(want, state.loan.owed, state.money));
     if (pay <= 0) return { ok: false, msg: 'Nothing to pay with' };
     state.money = r2(state.money - pay); state.loan.owed = r2(state.loan.owed - pay);
-    const done = state.loan.owed <= 0; if (done) state.loan = null;
-    return { ok: true, msg: done ? 'The loan is paid off.' : `Paid ${formatMoney(pay)}: ${formatMoney(state.loan.owed)} still owed.`, loan: true, pay };
+    const done = state.loan.owed <= 0; if (done) { const L = state.loan, held = Math.floor(state.minutes / 1440) - (L.day || 0), real = L.size >= CONFIG.loan.sizes[Math.max(0, loanCap(state) - 1)]; if (!L.late && held >= CONFIG.loan.credit.held && real) creditMove(state, CONFIG.loan.credit.paid); state.loan = null; }   // Build 238: a real loan (one of the two biggest the bank offers you, held a few nights) paid off in time: your credit goes up
+    return { ok: true, msg: done ? `The loan is paid off. Your credit: ${creditWord(state)}.` : `Paid ${formatMoney(pay)}: ${formatMoney(state.loan.owed)} still owed.`, loan: true, pay };
   }
   state.money -= item.price;
   state.orders.push({ id, name: item.name, price: item.price });

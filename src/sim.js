@@ -8,7 +8,7 @@ import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, l
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
-import { loanRate, bankNight } from './bank.js';
+import { loanRate, bankNight, creditMove, creditWord } from './bank.js';
 import { exNight } from './stocks.js';
 import * as HL from './hall.js';
 import * as CZ from './casino.js';
@@ -2192,13 +2192,14 @@ export function sleep(state, opts = {}) {
     for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pipeFed(state, x, y)) burn(t.obj, pumpTier(t.obj).fuelPerDay);
     for (const { x, y, t } of generatorTiles(state)) if (!t.obj.off) burn(t.obj, generatorBurn(state, x, y));   // Build 210: by what its line draws
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
-  if (state.loan) {   // the bank: interest each night until the grace runs out; after that it takes its share of the night's sales instead
+  if (state.loan) {   // the bank: interest each night on what you owe (Build 238: late too); past the grace a fee once, a mark on your credit, and its share of the night's sales
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;
-    if (!late) { const add = Math.round(Lo.owed * loanRate(state) * 100) / 100; Lo.owed = Math.round((Lo.owed + add) * 100) / 100; D.loanInterest = add; report.loan = { interest: add, owed: Lo.owed }; }
-    else {
+    const add = Math.round(Lo.owed * loanRate(state) * 100) / 100; Lo.owed = Math.round((Lo.owed + add) * 100) / 100; D.loanInterest = add; report.loan = { interest: add, owed: Lo.owed };
+    if (late) {
+      if (!Lo.late) { Lo.late = true; const fee = Math.round(Lo.owed * LC.lateFee * 100) / 100; Lo.owed = Math.round((Lo.owed + fee) * 100) / 100; report.loan.fee = fee; report.loan.credit = creditMove(state, LC.credit.late); }
       const take = Math.min(Lo.owed, Math.round((report.sale?.total || 0) * LC.share * 100) / 100, state.money);
       if (take > 0) { state.money = Math.round((state.money - take) * 100) / 100; Lo.owed = Math.round((Lo.owed - take) * 100) / 100; D.loanTaken = take; }
-      report.loan = { taken: take, owed: Lo.owed };
+      Object.assign(report.loan, { taken: take, owed: Lo.owed, late: true });
       if (Lo.owed <= 0) { state.loan = null; report.loan.paid = true; }
     }
   }
@@ -2228,9 +2229,10 @@ export function sleep(state, opts = {}) {
   if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned.`);
   if (report.fuel?.dry) report.lines.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
   if (report.picked) report.lines.push(`The pickers took ${report.picked} crops.`);
-  if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the delivery sign.`);
-  else if (report.loan?.paid) report.lines.push(`The bank took ${formatMoney(report.loan.taken)} of the night's sales: the loan is paid off.`);
-  else if (report.loan) report.lines.push(report.loan.taken ? `The loan is overdue: the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales. ${formatMoney(report.loan.owed)} still owed, no more interest.` : `The loan is overdue: the bank takes a quarter of each night's sales until it is paid. ${formatMoney(report.loan.owed)} owed.`);
+  if (report.loan?.fee) report.lines.push(`The loan is overdue: the bank adds a ${Math.round(CONFIG.loan.lateFee * 100)}% late fee (${formatMoney(report.loan.fee)}) and marks your credit down: ${creditWord(state)}.`);   // Build 238
+  if (report.loan?.paid) report.lines.push(`The bank took ${formatMoney(report.loan.taken)} of the night's sales: the loan is paid off.`);
+  else if (report.loan?.late) report.lines.push(`The loan is overdue: ${report.loan.taken ? `the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales, and` : 'the bank'} added ${formatMoney(report.loan.interest)} interest. ${formatMoney(report.loan.owed)} still owed.`);
+  else if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the Bank in the Exchange.`);
   // breeder
   if (state.breeder.running) { report.breeder = resolveBreed(state); if (state.breeder.queue) { state.breeder.running = state.breeder.queue; state.breeder.queue = null; report.breeder2 = resolveBreed(state); } }
   { const bins = allBins(state), made = bins.filter(B => composting.has(B.cp) && B.cp.ready);
