@@ -69,6 +69,7 @@ export function exNight(state, ctx) {
   const pick = arr => arr[Math.floor(r() * arr.length)], gauss = () => r.gauss();
   X.mood = X.mood * E.moodKeep + E.moodVol * gauss() + CONFIG.bank.outlook.moodTilt * (state.bank?.outlook || 0);   // Build 227: good times lift the market, bad ones weigh on it
   const shock = {};   // extra log-move per company tonight, from news
+  const held = Object.entries(X.holdings).map(([id, h]) => ({ id, shares: h.shares, was: X.prices[id] }));   // Build 234: what you held going into the night, for the paper
   const say = (c, kind, text, move) => { news.push({ id: c.id, kind, text, move }); };
   for (const c of COMPANIES) {
     if (X.delisted[c.id]) { if (ctx.day >= X.delisted[c.id]) { delete X.delisted[c.id]; X.prices[c.id] = c.start * 0.7; X.hist[c.id] = [X.prices[c.id]]; say(c, 'relist', `${c.name} is listed again after a fresh start, at $${(c.start * 0.7).toFixed(2)}`, 0); } continue; }
@@ -102,8 +103,12 @@ export function exNight(state, ctx) {
   // dividends at the end of a season, paid on the shares you hold
   if (ctx.seasonEnd) { let paid = 0; for (const [id, h] of Object.entries(X.holdings)) { const d = r2(h.shares * X.prices[id] * (X.divs[id] || 0)); h.divs = r2((h.divs || 0) + d); paid += d; } paid = r2(paid); X.divsTotal = r2((X.divsTotal || 0) + paid); if (paid > 0) { state.money = r2(state.money + paid); lines.push(`Dividends from your shares: +$${paid.toLocaleString('en-US')}.`); X.lastDivs = paid; } ctx.divs = paid > 0 ? paid : 0; }
   X.news = news; X.day = ctx.day; X.log = [...news.map(n => ({ ...n, day: ctx.day })), ...X.log].slice(0, 40);
-  const mine = Object.keys(X.holdings), big = news.filter(n => n.kind !== 'weather' && n.kind !== 'results' || mine.includes(n.id)).slice(0, 4);
+  // Build 234: news of your own companies always makes the paper, ahead of the rest
+  const mine = held.map(h => h.id), own = news.filter(n => mine.includes(n.id)), big = [...own, ...news.filter(n => !mine.includes(n.id) && n.kind !== 'weather' && n.kind !== 'results')].slice(0, Math.max(4, own.length));
   for (const n of big) lines.push(`The Exchange: ${n.text}.`);
-  if (mine.length) { const v = portfolioValue(state); lines.push(`Your shares are worth $${v.toLocaleString('en-US')} this morning.`); }
-  return { lines, news, divs: ctx.divs || 0 };   // Build 233: the season's dividends, for the paper's takings
+  if (X.holdings && Object.keys(X.holdings).length) { const v = portfolioValue(state); lines.push(`Your shares are worth $${v.toLocaleString('en-US')} this morning.`); }
+  // Build 234: each of your holdings overnight: its price before and after, and what it made or lost you (a bust, everything)
+  const holdings = held.map(h => { const now = X.holdings[h.id] ? X.prices[h.id] : 0; return { ...h, price: now, move: r2(h.shares * (now - h.was)), bust: !X.holdings[h.id] }; });
+  const cost = r2(Object.values(X.holdings).reduce((a, h) => a + h.cost, 0));
+  return { lines, news, divs: ctx.divs || 0, holdings, worth: portfolioValue(state), cost };   // Build 233: the season's dividends, for the paper's takings
 }

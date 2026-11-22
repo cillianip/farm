@@ -831,14 +831,17 @@ export class UI {
       mast.appendChild(el('div', 'np-date', `<span>No. ${report.day}</span><span>${esc(S.seasonName(s))}, day ${S.seasonDay(s)} of ${CONFIG.seasons.length}</span><span>One penny</span>`)); paper.appendChild(mast);
       // the headline: the night's biggest story
       const br = report.breeder, brSp = br?.species ? s.species[br.species] : null, done = (report.contracts?.lines || []).find(l => / has all /.test(l));
+      const hold = report.exchange?.holdings || [], bust = hold.find(h => h.bust), mover = [...hold].filter(h => !h.bust && h.was && Math.abs(h.price / h.was - 1) >= 0.05 && Math.abs(h.move) >= 25).sort((a, b) => Math.abs(b.move) - Math.abs(a.move))[0];   // Build 234: your own shares make news
       const sold = report.sale?.total || 0, before = report.dayBefore?.sale, wxNote = start => (N.weather || []).find(l => l.startsWith(start)) || '';
       const [head, deck] = brSp && br.isNew && br.outcome === 'success' ? [`New crop bred: ${brSp.name}`, `${br.parents[0]} × ${br.parents[1]} gave ${plural(br.seeds, 'seed', 'seeds')}. They wait on the bench.`]
+        : bust ? [`${bust.id} goes bust`, `Your ${bust.shares.toLocaleString('en-US')} shares are worthless: ${formatMoney(-bust.move)} gone.`]
         : H.died ? [`Weather kills ${plural(H.died, 'crop', 'crops')}`, (N.weather || []).find(l => l.includes('did not survive')) || '']
         : wx.hail && H.hail ? [`Hail bruises ${plural(H.hail, 'crop', 'crops')}`, wxNote('Hail')]
         : wx.frost && H.frost ? [`Frost sets back ${plural(H.frost, 'crop', 'crops')}`, wxNote('Frost')]
         : wx.storm && H.storm ? [`Storm batters ${plural(H.storm, 'crop', 'crops')}`, wxNote('A storm')]
         : report.forced ? ['Farmer passes out at 2am', report.night]
         : done ? ['Contract filled', done]
+        : mover ? [`${mover.id} ${mover.move > 0 ? 'jumps' : 'falls'} ${(Math.abs(mover.price / mover.was - 1) * 100).toFixed(1)}%`, `Your ${mover.shares.toLocaleString('en-US')} shares ${mover.move > 0 ? 'made' : 'lost'} ${formatMoney(Math.abs(mover.move))} overnight.`]
         : report.season ? [`${report.season} arrives`, (N.season || [])[0] || '']
         : wx.closed ? ['Road to the market closed', (N.town || [])[0] || '']
         : report.bank?.moved ? [`Bank ${report.bank.moved > 0 ? 'raises' : 'cuts'} its rate`, report.bank.lines[0]]
@@ -912,7 +915,16 @@ export class UI {
       if (N.town?.length && head !== 'Road to the market closed') weather.push(...N.town);
       sec(right, wIcon, 'Weather', weather);
       // the markets: the bank, the Exchange's news, and the day's quotes
-      const mk = [...(report.bank?.lines || []), ...(report.exchange?.lines || []).filter(l => !l.startsWith('Dividends')).map(l => l.replace(/^The Exchange: (.)/, (m, c) => c.toUpperCase()))];
+      const mk = [...(report.bank?.lines || []), ...(report.exchange?.lines || []).filter(l => !l.startsWith('Dividends') && !l.startsWith('Your shares are worth')).map(l => l.replace(/^The Exchange: (.)/, (m, c) => c.toUpperCase()))];
+      if (hold.length) {   // Build 234: your holdings overnight, each and all told
+        const box = el('div', 'np-hold'), night = hold.reduce((a, h) => a + h.move, 0);
+        for (const h of hold) box.appendChild(el('div', 'np-hrow', `<b>${esc(h.id)}</b><span>${h.shares.toLocaleString('en-US')} sh</span><span>${h.bust ? 'bust' : '$' + h.price.toFixed(2)}</span><span class="${h.move >= 0 ? 'up' : 'down'}">${h.bust ? '−100%' : `${h.price >= h.was ? '+' : '−'}${(Math.abs(h.price / h.was - 1) * 100).toFixed(1)}%`}</span><span class="${h.move >= 0 ? 'up' : 'down'}">${money(h.move)}</span>`));
+        box.appendChild(el('div', 'np-row total', `<span>Overnight</span><i></i><span class="${night >= 0 ? 'up' : 'down'}">${money(Math.round(night * 100) / 100)}</span>`));
+        const gain = (report.exchange.worth || 0) - (report.exchange.cost || 0);
+        if (report.exchange.worth) box.appendChild(el('div', 'np-line muted', `Worth ${formatMoney(report.exchange.worth)} · <span class="${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? 'up' : 'down'} ${formatMoney(Math.abs(gain))}</span> on what you paid`));
+        mk.unshift(box);
+      }
+      if (report.bonds) mk.splice(hold.length ? 1 : 0, 0, el('div', 'np-line muted', `Bonds: ${report.bonds.n} held, ${formatMoney(report.bonds.amount)} lent, the next due ${report.bonds.next <= 0 ? 'today' : report.bonds.next === 1 ? 'tomorrow' : `in ${report.bonds.next} nights`}.`));
       mk.push(el('div', 'np-quote', `Bank rate ${pct(bankRate(s))} a night · long bonds ${pct(longRate(s))}`));
       sec(right, 'chart', 'The markets', mk);
       sec(right, 'box', 'Contracts', report.contracts?.lines || []);

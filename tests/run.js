@@ -2750,6 +2750,18 @@ await test('Build 233: the morning paper: every line the night writes is also fi
   for (const [k, ls] of Object.entries(r.notes)) { assert.ok(['night', 'farm', 'town', 'weather', 'forecast', 'season'].includes(k), k); for (const l of ls) assert.ok(r.lines.includes(l), 'filed lines are the same lines'); }
   assert.ok(r.exchange.divs > 0 && r.exchange.lines.some(l => l.startsWith('Dividends')), 'dividends paid at the season\'s end');
 });
+await test('Build 234: the paper follows your own holdings: each one\'s move overnight in dollars, news of your companies always reported, a bust as everything lost, and the bonds you hold', async () => {
+  const EX = await import('../src/stocks.js'), BK = await import('../src/bank.js'), B = CONFIG.bank.bonds;
+  const s = S.createState(6); s.money = 200000; for (const id of ['MILL', 'TRUK', 'FENS']) EX.exBuy(s, id, 5000); assert.ok(BK.buyBond(s, B.sizes[0], B.terms[1]).ok);
+  let ownNews = 0;
+  for (let n = 0; n < 12; n++) {
+    s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const r = S.sleep(s), E = r.exchange;
+    for (const h of E.holdings) { assert.equal(h.move, r2(h.shares * (h.price - h.was))); if (h.bust) assert.equal(h.price, 0); }
+    for (const q of E.news.filter(q => E.holdings.some(h => h.id === q.id))) { ownNews++; assert.ok(E.lines.includes(`The Exchange: ${q.text}.`), 'own news reported'); }
+    if (S.dayOf(s) < s.bank.bonds[0]?.due) assert.ok(r.bonds?.n === 1 && r.bonds.next > 0);
+  }
+  assert.ok(ownNews > 0, 'some news of your companies came up');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

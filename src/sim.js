@@ -2172,7 +2172,8 @@ export function sleep(state, opts = {}) {
   }
   { const bk = bankNight(state); if (bk.lines.length) { report.lines.push(...bk.lines); report.bank = bk; }   // Build 215: the bank's rate each season, bonds that come due
     const wx = report.weather || {}, ex = exNight(state, { day: dayOf(state), season: seasonIndex(state), badWeather: !!(wx.frost || wx.hail || wx.storm), rateMoved: bk.moved || 0, seasonEnd: seasonDay(state) === 1 && dayOf(state) > 1 });   // Build 216: the Exchange
-    if (ex.lines.length) { report.lines.push(...ex.lines); report.exchange = ex; } }
+    if (ex.lines.length || ex.holdings.length) { report.lines.push(...ex.lines); report.exchange = ex; }
+    const bonds = state.bank?.bonds || []; if (bonds.length) report.bonds = { n: bonds.length, amount: Math.round(bonds.reduce((a, b) => a + b.amount, 0) * 100) / 100, next: Math.min(...bonds.map(b => b.due)) - dayOf(state) }; }   // Build 234: the bonds you hold, for the paper
   report.yesterday = D; report.dayBefore = L.yesterday; report.picked = D.picked || 0;
   L.history.push(D); if (L.history.length > 7) L.history.shift();
   L.yesterday = D; L.today = freshDay();

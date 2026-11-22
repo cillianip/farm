@@ -688,3 +688,9 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .np .mr-breed canvas { background: #e9dfc3; }
 .np-foot { text-align: center; margin-top: 12px; }
 .np-foot button { min-width: 180px; }
+/* Build 234: your holdings in the paper */
+.np-hold { background: #e9dfc3; border-left: 3px solid #2b2118; padding: 6px 8px 4px; margin: 0 0 8px; }
+.np-hrow { display: grid; grid-template-columns: 38px 1fr 56px 50px 64px; gap: 4px; font-size: 7px; line-height: 2.1; }
+.np-hrow span { text-align: right; } .np-hrow span:nth-child(2) { text-align: left; color: #6b5b4a; }
+.np-hold .np-row.total { font-size: 8px; } .np-hold .np-line { font-size: 7px; margin: 2px 0 0; }
+.np .up { color: #3f7a1f; } .np .down { color: #a0462f; }
