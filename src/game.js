@@ -257,6 +257,7 @@ export class Game {
     for (const R of S.allRacks(s)) if (!R.main) out.push(['seedrack', { x: R.x, y: R.y, w: 1, h: 1 }, () => this.ui.openSeedRack(R.rack), R.x, R.y]);
     for (const { x, y } of S.machineTiles(s, 'dryer')) out.push(['dryer', { x, y, w: 1, h: 1 }, () => this.ui.openDryer(x, y), x, y]);
     for (const { x, y } of S.machineTiles(s, 'planter')) { const tw = S.isTower(tileAt(s.world, x, y)); out.push(['planter', { x, y: tw ? y - 0.75 : y, w: 1, h: tw ? 1.75 : 1 }, () => this.ui.openPlanter(x, y), x, y]); }   // a tower's box starts at its top, for the E cap
+    for (const { x, y } of S.palletTiles(s)) out.push(['pallet', { x, y, w: 1, h: 1 }, () => this.ui.openContracts(), x, y]);   // Build 236: E on a contract pallet opens the contracts, as its label says
     if (s.truck) { out.push(['board', BUILDINGS.board, () => this.ui.openCrate()]); for (const b of S.truckBays(s)) out.push(['truck', S.truckSpotOf(s, b), () => this.ui.openCrate()]); }
     return out;
   }
@@ -274,7 +275,7 @@ export class Game {
   click() {
     const s = this.state, { tx, ty } = this.mouse;
     if (this.action || this.sleeping || this.ui.openPanel) return;
-    if (this.landMode) {   // claim a highlighted plot with a deed
+    if (this.landMode && !s.market?.at && buyableChunks(s.world).some(q => { const c = chunkOfTile(tx, ty); return q.cx === c.cx && q.cy === c.cy; })) {   // claim a highlighted plot with a deed; Build 236: a click anywhere else works as usual
       const c = chunkOfTile(tx, ty), r = S.claimLand(s, c.cx, c.cy);
       this.ui.toast(r.msg); if (r.ok) { this.landMode = s.deeds > 0; this.save(); const o = chunkOrigin(c.cx, c.cy); this.addFloat('Yours', o.x + CHUNK / 2, o.y + CHUNK / 2, '#f6c453'); this.sound.play('stake'); }
       return;
@@ -341,6 +342,7 @@ export class Game {
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.palletTiles(s)) { const n = S.palletCount(t.obj); out.push({ kind: 'pallet', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it?.kind === 'crop' || it?.kind === 'product' ? 'Put on the contract pallet' : `Contract pallet${n ? ' · ' + n + ' on it' : ''}  (E: contracts, hold: pick up)` }); }   // Build 199
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.machineTiles(s, 'pusher')) out.push({ kind: 'pusher', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 20, 16, 20], label: (t.obj.off ? 'Switch on' : 'Switch off') + '  (hold: pick up)' });   // Build 198
     for (const { x, y, t } of S.machineTiles(s, 'planter')) { const o = t.obj, n = S.planterCount(o), th = towerH(x, y); if (th > 20 && !it && S.heldCount(S.stackedOf(tileAt(s.world, x, y), 'picker')?.held)) continue;   // on a tower, empty hands take the picker's crops first
+      if ((it?.kind === 'picker' || it?.kind === 'planter') && S.isSprinkler(tileAt(s.world, x, y)) && !S.stackedOf(tileAt(s.world, x, y), it.kind)) continue;   // Build 236: a picker in hand goes onto the tower, whichever went up first
       out.push({ kind: 'planter', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - th, 16, th], label: (it?.kind === 'seed' ? 'Load the seeds' : it?.kind === 'fert' ? 'Load the fertiliser' : it ? `${S.machineTier(o).name}${o.off ? ' (off)' : ''}` : n ? `Take ${n} back` : o.off ? 'Switch on' : 'Switch off') + '  (E: open)' }); }
     if (!it) for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'planter' && t.obj.kind !== 'pusher' && !(t.obj.held?.length) && !(t.obj.out?.length)) out.push({ kind: 'mswitch', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: (t.obj.off ? 'Switch on' : 'Switch off') + (t.obj.kind === 'dryer' ? '  (E: open)' : '') });
     for (const { x, y, t } of S.machineTiles(s)) if (t.obj.kind !== 'dryer' && t.obj.kind !== 'planter' && t.obj.held?.length) { const n = S.heldCount(t.obj.held); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - towerH(x, y), 16, towerH(x, y)], label: it && it.kind !== 'crop' && it.kind !== 'product' ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); }
@@ -436,7 +438,7 @@ export class Game {
       case 'exchange': { this.ui.openExchange(); return true; }   // Build 216
       case 'bank': { this.ui.openBank(); return true; }   // Build 222
       case 'treasury': { this.ui.openTreasury(); return true; }
-      case 'paper': { if (s.morning) this.ui.openMorning(s.morning, true); else this.ui.toast('Nothing printed yet: the first paper comes with the morning'); return true; }   // Build 233
+      case 'paper': { this.ui.openGazette(); return true; }   // Build 233; Build 236: the Exchange's own paper, the markets only
       case 'hallDoor': { this.useStairs('hallIn'); return true; }
       case 'pkc': { this.ui.openPkCounter(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
@@ -684,7 +686,7 @@ export class Game {
     { const P = this.ui.openPanel; if (P?.watch && (this.watchT = (this.watchT || 0) - dt) <= 0) { this.watchT = 0.25; const sig = P.watch(); if (P.sig !== undefined && sig !== P.sig) this.ui.refresh(); P.sig = sig; } }   // Build 194: an open machine panel follows what the machine does
     // hold the button and sweep: ripe crops are picked, and with seeds, the can or the hoe in hand each new bed under the
     // cursor is planted, watered (only if it wants it) or hoed, one after another, the way Minecraft keeps acting while you hold
-    if (this.mouseHeld && !this.action && !this.ui.openPanel && !this.sleeping && !s.carrying && !this.landMode && !this.drag && !this.press && !this.travelling && !s.market?.at) {
+    if (this.mouseHeld && !this.action && !this.ui.openPanel && !this.sleeping && !s.carrying && !this.drag && !this.press && !this.travelling && !s.market?.at) {
       this.holdT = (this.holdT || 0) - dt;
       if (this.holdT <= 0) {
         const h = this.hit, it = this.hotbarItem(), tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty), key = tx + ',' + ty; let go = false;
@@ -723,7 +725,7 @@ export class Game {
     if (stuck || free(p.x, p.y + dy * sp)) p.y += dy * sp;
     { const d = Math.hypot(p.x - x0, p.y - y0), st = this.state.stats; if (st && d > 0) st[fork ? 'drove' : 'walked'] = (st[fork ? 'drove' : 'walked'] || 0) + d; }   // Build 202: a tile is a metre
     if (dy > 0 && HL.inHall(this.state) && !this.stairs && Math.abs(p.x - HL.HALL.door.x) < 0.6 && p.y > HL.HALL.h - 1.6) this.useStairs('hallOut');   // Build 222: out of the Exchange's front door
-    else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !CZ.inCellar(this.state) && !this.stairs && Math.abs(p.x - MARKET.exchange.door.x) < 0.55 && p.y < MARKET.exchange.door.y + 0.25) this.useStairs('hallIn');   // and in at it
+    else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !CZ.inCellar(this.state) && !this.stairs && Math.abs(p.x - MARKET.exchange.door.x) < 0.5 && p.y < MARKET.exchange.door.y + 0.25 && p.y > MARKET.exchange.door.y - 0.4) this.useStairs('hallIn');   // and in at it; Build 236: only at the door's step, not anywhere in line with it behind the building
     else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !this.stairs) {   // Build 143: walk up into the cellar's door, or up its stairs
       const vault = CZ.inVault(this.state), D = vault ? { x: CZ.VAULT.door.x, y: 2.75, r: 0.75 } : CZ.inCellar(this.state) ? { x: CZ.CELLAR.door.x, y: 2.75, r: 0.75 } : { x: MARKET.cellar.door.x, y: 6.4, r: 0.55 };
       if (Math.abs(p.x - D.x) < D.r && p.y < D.y) this.useStairs(vault ? 'vaultOut' : CZ.inCellar(this.state) ? 'up' : 'down');
@@ -1568,7 +1570,7 @@ export class Game {
     for (const r of H.rails) drawables.push({ y: r.y + 0.1, draw: () => img(hallRailSprite(Math.max(8, Math.round(r.w * 16 / 8) * 8)), X(r.x), Y(r.y + 0.1) - 14 * u) });
     for (const q of H.props) drawables.push({ y: q.y + 0.15, draw: () => { const at = (im, w, h, cxOff = true) => img(im, cxOff ? X(q.x) - w / 2 * u : X(q.x), Y(q.y + 0.15) - h * u);
       if (q.k === 'chair') at(armchairSprite(q.tone), 16, 16); else if (q.k === 'table') at(sideTableSprite(q.v), 12, 14); else if (q.k === 'slipdesk') at(slipDeskSprite(), 24, 18, false);
-      else if (q.k === 'clock') at(caseClockSprite(Math.floor(now / 1000)), 12, 30); else if (q.k === 'case') at(bondCaseSprite(), 28, 22, false); else if (q.k === 'bench') at(hallBenchSprite(), 32, 14, false); else if (q.k === 'directory') at(directorySprite(), 32, 28); else if (q.k === 'news') at(newsStandSprite(), 24, 26); } });
+      else if (q.k === 'clock') at(caseClockSprite(Math.floor(now / 1000)), 12, 30); else if (q.k === 'case') at(bondCaseSprite(), 28, 22, false); else if (q.k === 'bench') at(hallBenchSprite(), 32, 14, false); else if (q.k === 'directory') at(directorySprite(), 32, 34); else if (q.k === 'news') at(newsStandSprite(), 24, 26); } });
     // the Treasury: two clerks at their windows, the room behind them dark
     drawables.push({ y: H.treasury.y - 0.6, draw: () => { ctx.fillStyle = '#1a1410'; for (const wx of [22, 74]) ctx.fillRect(X(H.treasury.x) + wx * u, Y(H.treasury.y + H.treasury.h) - 52 * u + 20 * u, 26 * u, 16 * u); } });
     H.clerks.forEach((cx2, i) => person(5 + i * 4, cx2, H.treasury.y + 0.95, beat(i + 9, 2100) === 3 ? 'left' : 'down', 0, 0, H.treasury.y + H.treasury.h - 0.88));   // and at the windows, the counter hiding their legs
@@ -1603,7 +1605,7 @@ export class Game {
     return [{ kind: 'exchange', near: H.counter, rect: [H.counter.x * 16 + 8, H.counter.y * 16 - 10, 112, 26], label: 'The trading counter  (E: buy and sell shares)' },
       { kind: 'bank', near: H.bank, rect: [H.bank.x * 16, H.bank.y * 16 - 24, 96, 40], label: 'The Bank  (E: borrow and pay back)' },
       { kind: 'treasury', near: { x: H.treasury.x, y: H.treasury.y + 1, w: H.treasury.w, h: 1.2 }, rect: [H.treasury.x * 16, (H.treasury.y + H.treasury.h) * 16 - 52, 122, 52], label: 'The Treasury  (E: bonds)' },
-      { kind: 'paper', near: { x: H.newsStand.x - 0.8, y: H.newsStand.y - 0.6, w: 1.6, h: 1.4 }, rect: [H.newsStand.x * 16 - 12, H.newsStand.y * 16 - 24, 24, 26], label: "The newsstand  (E: this morning's paper)" }];
+      { kind: 'paper', near: { x: H.newsStand.x - 0.8, y: H.newsStand.y - 0.6, w: 1.6, h: 1.4 }, rect: [H.newsStand.x * 16 - 12, H.newsStand.y * 16 - 24, 24, 26], label: "The newsstand  (E: The Ticker)" }];
   }
   hallInfo(x, y) {
     const H = HL.HALL, s = this.state, inR = (r, up = 1) => x >= Math.floor(r.x) && x < r.x + r.w && y >= r.y - up && y < r.y + r.h;
@@ -1611,7 +1613,7 @@ export class Game {
     if (inR(H.counter, 2)) return { title: 'The trading counter', sub: 'Buy and sell shares, see your gains and losses, read the news. Click to trade.' };
     if (inR(H.bank, 2) || (inR(H.bankArea, 0) && y < 2)) return { title: 'The Bank', sub: `Borrow and pay back. Loans cost ${BK.pct(BK.loanRate(s))} a night at today's rate.${s.loan ? ` You owe ${formatMoney(s.loan.owed)}.` : ''} Click to open.` };
     if (inR(H.treasury, 1) || inR(H.treasuryArea, 0) && y < H.treasury.y + H.treasury.h) return { title: 'The Treasury', sub: `Bonds for 7 or 28 nights: ${BK.pct(BK.bankRate(s))} and ${BK.pct(BK.longRate(s))} a night. The gap between them is ${BK.gapWord(s)}. Click to open.` };
-    if (Math.abs(x + 0.5 - H.newsStand.x) < 0.8 && y >= H.newsStand.y - 1.6 && y <= H.newsStand.y) return { title: 'The newsstand', sub: `This morning's Valley Furrow: the night's takings, the weather and the markets. One penny, in the tin. Click to read.` };
+    if (Math.abs(x + 0.5 - H.newsStand.x) < 0.8 && y >= H.newsStand.y - 1.6 && y <= H.newsStand.y) return { title: 'The newsstand', sub: `The Ticker, the Exchange's own paper: the board, the night's company news, the talk going round, your book and the price of money. Two pennies, in the tin. Click to read. (The farm's news is the morning paper at home.)` };
     if (Math.abs(x + 0.5 - H.door.x) < 1 && y >= H.h - 2) return { title: 'Back to the square', sub: 'Walk down into the door.' };
     return { title: 'The Exchange', sub: 'The trading floor.' };
   }

@@ -16,7 +16,7 @@ export const HALL = {
   rails: [{ x: 4.4, y: 4.85, w: 0.85 }, { x: 11.15, y: 4.85, w: 1.35 }],
   props: [{ k: 'chair', x: 5.8, y: 8.3, tone: 'red' }, { k: 'table', x: 6.75, y: 8.3, v: 1 }, { k: 'chair', x: 7.7, y: 8.3, tone: 'red' }, { k: 'slipdesk', x: 10.7, y: 7.1 }, { k: 'clock', x: 5.4, y: 3.2 },
     { k: 'case', x: 29.6, y: 8.4 }, { k: 'chair', x: 26.6, y: 9.6, tone: 'green' }, { k: 'table', x: 27.5, y: 9.6, v: 0 }, { k: 'chair', x: 28.4, y: 9.6, tone: 'green' }, { k: 'bench', x: 31.2, y: 9.6 }, { k: 'clock', x: 34.6, y: 3.3 },
-    { k: 'directory', x: 3.3, y: 7.4 }, { k: 'chair', x: 1.8, y: 6.4, tone: 'red' }, { k: 'news', x: 1.7, y: 9.2 }],   // Build 233: the newsstand by the door
+    { k: 'directory', x: 3.45, y: 7.6 }, { k: 'chair', x: 1.75, y: 6.2, tone: 'red' }, { k: 'news', x: 1.7, y: 9.2 }],   // Build 233: the newsstand by the door
   board: { x: 12.7, y: 0, w: 12.6, h: 2 },                  // the big board, across the trading floor's back wall
   floorDesks: [{ x: 13.3, y: 3.6 }, { x: 17.75, y: 3.6 }, { x: 22.2, y: 3.6 }],   // the traders at their screens
   counter: { x: 15, y: 6.6, w: 8, h: 1 }, brokers: [16.2, 19, 21.8],   // the trading counter: brokers behind it, you in front

@@ -2781,6 +2781,29 @@ await test('Build 235: a generator touching two separate runs of line splits its
   assert.ok(north === 3 && east === 3, `split 3 and 3: ${north} north`);
   assert.ok(!S.inBayOf(s, 42, 32)); s.truck = { level: 0, bed: [] }; s.truck2 = { level: 0, bed: [] }; assert.ok(S.inBayOf(s, 42, 32) && S.inBayOf(s, 34, 29), 'the wider bay');
 });
+await test('Build 236: a seed gate gives a crop its own ratio (0 keeps none, 1 keeps all), and a way in set to go straight through sends to sell without counting', () => {
+  const s = arm(S.createState(1)); const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], B = CONFIG.power.belt, carrot = byName(s, 'Carrot'), potato = byName(s, 'Potato');
+  const y0 = Y + 4;
+  for (let x = X; x <= X + 5; x++) tile(x, y0).line = true; tile(X + 1, y0 + 1).obj = { kind: 'generator', fuel: 9 }; tile(X + 5, y0).obj = { kind: 'hopper', held: [] }; tile(X + 5, y0 + 1).obj = { kind: 'dcrate', items: [] }; s.lineRev = 1;
+  for (let x = X; x <= X + 4; x++) { tile(x, y0).belt = true; tile(x, y0).load = []; tile(x, y0).bdir = 1; }
+  for (let y = y0 - 1; y >= y0 - 2; y--) { tile(X + 2, y).belt = true; tile(X + 2, y).load = []; tile(X + 2, y).bdir = 0; }
+  for (let y = y0 + 1; y <= y0 + 2; y++) { tile(X + 2, y).belt = true; tile(X + 2, y).load = []; tile(X + 2, y).bdir = 0; }
+  const chest = { kind: 'chest', level: 0, slots: new Array(16).fill(null) }; tile(X + 2, y0 - 3).obj = chest; s.beltRev = 1;
+  const g = { kind: 'gate', keep: 1 }; tile(X + 2, y0).obj = g;
+  const inChest = sp => chest.slots.filter(i => i?.species === sp && i.kind === 'crop').reduce((n, i) => n + i.qty, 0);
+  const run = () => { s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.beltClock = 0; for (let i = 0; i < B.stepMinutes * 60; i++) tickMinutes(s, 1); };
+  assert.deepEqual(S.gateView(s, X + 2, y0).ins.sort(), [2, 3], 'two ways in: west and south');
+  assert.ok(S.setGateCropN(s, X + 2, y0, potato.id, 1).ok); assert.equal(S.gateCropN(g, potato.id), 1); assert.equal(S.gateCropN(g, carrot.id), 8);
+  tile(X + 1, y0).load = [{ species: potato.id, q: 0, qty: 5 }]; run(); assert.equal(inChest(potato.id), 5, 'all the potatoes kept');
+  assert.ok(S.setGateCropN(s, X + 2, y0, potato.id, 0).ok); tile(X + 1, y0).load = [{ species: potato.id, q: 0, qty: 5 }]; run(); assert.equal(inChest(potato.id), 5, 'then none of them');
+  assert.ok(S.setGateCropN(s, X + 2, y0, potato.id, null).ok); assert.equal(g.per, undefined, 'removed, back to the gate\'s ratio');
+  // carrots from the south go straight on to sell, uncounted; the west's carrots keep the 1 in 8 from the first
+  assert.ok(S.toggleGatePass(s, X + 2, y0, 2).ok); assert.deepEqual(g.pass, [2]);
+  tile(X + 2, y0 + 1).load = [{ species: carrot.id, q: 0, qty: 6 }]; run(); assert.equal(inChest(carrot.id), 0, 'none from the south kept'); assert.equal(g.kept?.[carrot.id] || 0, 0, 'and not counted');
+  assert.ok(!W.tiles.some(t => t.load?.some(it => it.pass)), 'the mark comes off as they leave the gate');
+  tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 9 }]; run(); assert.equal(inChest(carrot.id), 2, 'the west\'s 1st and 9th');
+  S.toggleGatePass(s, X + 2, y0, 2); assert.equal(g.pass, undefined);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

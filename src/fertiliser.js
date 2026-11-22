@@ -52,6 +52,17 @@ export function contributions(sp) {
   if (g.thirst < 0.35) out.push('Water keep'); if (sp.tier !== 'common') out.push('Quality'); if ((g.gen || 0) > 0) out.push('Mutation');
   return out;
 }
+// Build 236: the same, with how hard each pulls (as makeCompost counts it), for the bin's hover card
+export function pulls(sp) {
+  if (!sp) return [{ k: 'hardiness', w: 0.3 }];
+  const g = sp.genome, F = CONFIG.fertiliser, out = [];
+  if (g.growHours < 8) out.push({ k: 'speed', w: 1 }); else if (g.growHours < 14) out.push({ k: 'speed', w: 0.4 });
+  if (g.count >= 3) out.push({ k: 'yield', w: 1 }); else if (g.count === 2) out.push({ k: 'yield', w: 0.4 });
+  if (g.hardiness > 0.6) out.push({ k: 'hardiness', w: 1 }); if (g.thirst < 0.35) out.push({ k: 'waterKeep', w: 1 });
+  { const q = F.qualityPullByTier[CONFIG.tiers.order.indexOf(sp.tier)] || 0; if (q) out.push({ k: 'quality', w: q }); }
+  if ((g.gen || 0) > 0) out.push({ k: 'mutation', w: 0.2 + Math.min(0.3, g.gen * 0.1) });
+  return out;
+}
 // Quality becomes stars on the harvest: each 0.25 of it is a sure star, the remainder a chance of one more, three at most.
 export const starsFromQuality = q => { const sure = Math.min(3, Math.floor((q || 0) * 4)), chance = sure >= 3 ? 0 : Math.round(((q || 0) * 4 % 1) * 100); return { sure, chance }; };
 export const starsWord = q => { const { sure, chance } = starsFromQuality(q); return sure || chance ? `${'★'.repeat(sure) || 'no star'}${chance ? ` (${chance}% chance of ${sure ? 'one more' : 'one'})` : ''}` : 'no stars'; };

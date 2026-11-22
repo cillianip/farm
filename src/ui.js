@@ -16,7 +16,7 @@ import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js'
 import { drawText, textWidth } from './render/font.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
-import { fertDescribe, STAT_LABEL, contributions, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
+import { fertDescribe, STAT_LABEL, contributions, pulls, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
 import { growRealMinutes, RARE_TRAITS, shownSurface, defaultSurface, scoville, scovilleText, makeSpecies, STARTER_GENOMES } from './genetics.js';
 import { savedCopy } from './save.js';
 const isDone = it => /^(You have|All trays|Biggest|Sharpest|Quickest|Fully extended)/.test(it.blocked || '');   // bought, or as far as it goes
@@ -126,6 +126,7 @@ export class UI {
       else if (c.unknown) { name = stage === 0 ? 'A seed' : stage === 1 ? 'An unknown sprout' : `Looks like a ${FAMILY_WORD[g.family]}`; hint = c.fromBird && stage === 0 ? 'Dropped by a bird. Keep the soil moist.' : stage === 1 ? 'Too small to tell yet.' : 'You\'ll know it when it ripens.'; }
       else name = sp.name;
       html += `<div class="pc-sec">${stage === 0 ? 'In the soil' : 'Plant'}</div><div class="pc-name tier-${c.unknown ? 'unknown' : sp.tier}">${esc(name)}</div>`;
+      if (!c.unknown) html += `<div class="pc-note">${sp.tier} · gen ${g.gen || 0}</div>`;   // Build 236
       if (hint) html += `<div class="pc-note">${esc(hint)}</div>`;
       if (!c.dead) {
         const rf = S.rotFactor(s, c), stageName = stage === 3 ? (rf < 1 ? 'Overripe' : 'Ripe') : ['Seed', 'Sprout', 'Growing'][stage];
@@ -184,7 +185,7 @@ export class UI {
     let html = `<div class="pc-title${sp ? ' tier-' + sp.tier : ''}">${esc(itemName(it, s.species))}${it.qty > 1 && it.kind !== 'tool' ? ` <span class="muted">×${it.qty}</span>` : ''}</div>`;
     if (it.kind === 'crop' && sp) {
       const hunger = CONFIG.needs.eatBase + CONFIG.needs.eatPerSize * g.size, energy = Math.round(hunger * CONFIG.needs.eatEnergyPerHunger), [lo, hi] = S.seedRange(sp);
-      html += `<div class="pc-sub">${esc(sp.tier)} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
+      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
       html += `<div class="pc-row"><span>Eat</span><span>+${Math.round(hunger)} food · +${energy} energy</span></div>`;
       html += sp.sterile ? `<div class="pc-row"><span>On the rack</span><span>nothing (sterile)</span></div>` : `<div class="pc-row"><span>On the rack</span><span>${lo === hi ? lo : `${lo}–${hi}`} seeds</span></div>`;
@@ -192,12 +193,12 @@ export class UI {
       html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>`;
       html += `<div class="pc-note">Click yourself to eat it. Drop it in the crate to sell.</div>`;
     } else if (it.kind === 'product' && sp) {
-      html += `<div class="pc-sub">dried ${esc(shapeWord(g))}</div>`;
+      html += `<div class="pc-sub">dried ${esc(shapeWord(g))} · gen ${g.gen || 0}</div>`;
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
       html += `<div class="pc-row"><span>Fresh it was</span><span>${formatMoney(salePrice(s, { kind: 'crop', species: it.species, q: it.q }))} · dried ×${driedFactor(sp).toFixed(2)}</span></div>`;
       html += `<div class="pc-note">Its own line at the cart's buyer, apart from the fresh crop. Shoppers at the market ask for dried goods by name.${it.q ? ' Stars count for half once it is dried.' : ''}</div>`;
     } else if (it.kind === 'seed' && sp) {
-      html += `<div class="pc-sub">${esc(sp.tier)} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
+      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
       html += `<div class="pc-row"><span>Ripens in</span><span>${growRealMinutes(g).toFixed(1)} min</span></div>`;
       html += `<div class="pc-row"><span>Harvest</span><span>${g.count} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div>`;
       html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>`;
@@ -291,7 +292,7 @@ export class UI {
       const short = Math.max(0, F.compostMinInputs - n), bags = S.compostBags(n, s);
       return `<div class="pc-name">${esc(pv.name)}</div><div class="pc-row"><span>Will give</span><span>${bags} ${bags === 1 ? 'bag' : 'bags'}</span></div>${gradeRow(pv)}<div class="pc-note">${esc(fertDescribe(pv))}</div>` + (short ? `<div class="pc-note">${short} more and it starts at bedtime.</div>` : `<div class="pc-note">The lid shuts when you sleep. Ready by morning.</div>`);
     };
-    const produceDetails = it => { const sp = it.kind === 'crop' ? s.species[it.species] : null, c = contributions(sp); return `<div class="pc-name${sp ? ' tier-' + sp.tier : ''}">${esc(sp ? sp.name : itemName(it, s.species))}</div><div class="pc-row"><span>Adds</span><span>${esc(c.join(', ')) || 'bulk'}</span></div><div class="pc-note">Click to drop one in. Shift-click for the stack.</div>`; };
+    const produceDetails = it => { const sp = it.kind === 'crop' ? s.species[it.species] : null, c = pulls(sp), mx = Math.max(1, ...c.map(q => q.w)); return `<div class="pc-name${sp ? ' tier-' + sp.tier : ''}">${esc(sp ? sp.name : itemName(it, s.species))}</div>${c.length ? c.map(q => `<div class="pc-row"><span>${STAT_LABEL[q.k]}</span><span class="cp-pull"><b><i style="width:${Math.max(12, Math.round(q.w / Math.max(4, mx) * 100))}%"></i></b> ${q.w >= 2 ? 'strong' : q.w >= 1 ? 'full' : q.w >= 0.4 ? 'some' : 'a little'}</span></div>`).join('') : '<div class="pc-row"><span>Adds</span><span>bulk only</span></div>'}<div class="pc-note">Click to drop one in. Shift-click for the stack.</div>`; };
     this.show('Compost bin', body => {
       const info = el('button', 'info-btn', 'i'); info.title = 'How it works'; body.appendChild(info);
       const row = el('div', 'station-row');
@@ -319,7 +320,7 @@ export class UI {
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing in your pockets to rot down. Spare crops, or the plants the hoe pulls up.'));
       body.appendChild(grid);
-      const box = el('div', 'info-box hidden', `What goes in sets what comes out. Fast crops give <b>Speed</b> (plants grow faster), many-fruited give <b>Yield</b> (more per harvest), hardy give <b>Hardiness</b>, low-thirst give <b>Water keep</b> (the bed dries slower), rarer crops give <b>Quality</b> (stars on the harvest, each worth +${Math.round(F.qualityStarValue * 100)}% fresh and half that dried: every 25% of Quality is a sure star, the rest a chance of one more, three at most; only crops above common count, and the bin's cap rises with how rare they are: a bin of uncommon stops at 60% (two stars and a chance of a third), rare at 75%, epic at 90% (three stars sure), so a slow, single-fruited rare or epic crop is worth breeding for the bin alone), bred crops give <b>Mutation</b>. Feeding one kind concentrates the power; mixing spreads it thin. The grade (I to III) is how much power the batch holds: more plants and rarer plants make a richer batch. A bag works into one tilled bed and lasts until that plant is pulled.`);
+      const box = el('div', 'info-box hidden', `What goes in sets what comes out. Fast crops give <b>Speed</b> (plants grow faster), many-fruited give <b>Yield</b> (more per harvest), hardy give <b>Hardiness</b>, low-thirst give <b>Water keep</b> (the bed dries slower), rarer crops give <b>Quality</b> (stars on the harvest, each worth +${Math.round(F.qualityStarValue * 100)}% fresh and half that dried: every 25% of Quality is a sure star, the rest a chance of one more, three at most; only crops above common count, and the bin's cap rises with how rare they are: a bin of uncommon stops at 60% (two stars and a chance of a third), rare at 75%, epic at 90% (three stars sure), so a slow, single-fruited rare or epic crop is worth breeding for the bin alone), bred crops give <b>Mutation</b>. Feeding one kind concentrates the power; mixing spreads it thin. The grade (I to III) is how much power the batch holds: more plants and rarer plants make a richer batch. A bag works into one tilled bed and lasts until that plant is pulled.<br><br><b>What each crop pulls toward</b> (hover a crop below to see its own):<br>Speed: ripens in under ${growRealMinutes({ growHours: 8 }).toFixed(1)} min (full), under ${growRealMinutes({ growHours: 14 }).toFixed(1)} min (a little)<br>Yield: 3 or more a harvest (full), 2 (a little)<br>Hardiness: a hardy crop (full); a withered plant (a little)<br>Water keep: a crop that drinks little<br>Quality: any tier above common, rarer harder (rare twice, epic three times uncommon)<br>Mutation: any bred crop, a little more each generation up to gen 3`);
       info.onclick = () => box.classList.toggle('hidden'); body.appendChild(box);
     }, 'compost');
     this.openPanel.watch = () => JSON.stringify([cp.inputs, !!cp.running, cp.ready && cp.readyCount]);   // Build 194: redrawn when the bin changes under it
@@ -555,11 +556,30 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', 'Only keep crops with'));
       { const qs = el('div', 'flt-chips'); ['No stars', 'Up to ★', 'Up to ★★', 'Any stars'].forEach((w, q) => { const b = el('button', S.gateMaxQ(o) === q ? 'primary small' : 'small', w); b.onclick = () => done(S.setGateMaxQ(s, x, y, q)); qs.appendChild(b); }); body.appendChild(qs);
         body.appendChild(el('div', 'muted', 'Seeds come out the same from any crop, and stars sell: crops with more stars always go to sell and don\'t count toward the 1 in N.')); }
+      { const per = o.per || {}, ids = Object.keys(per); body.appendChild(el('div', 'pc-sec', `Crops with their own ratio · ${ids.length} / ${S.GATE_PER}`));   // Build 236
+        const say = n => n === 0 ? 'none' : n === 1 ? 'all' : `1 in ${n}`;
+        if (!ids.length) body.appendChild(el('div', 'muted', 'Every crop keeps 1 in ' + S.gateKeepN(o) + '. Click a crop from your pockets below to give it a ratio of its own.'));
+        for (const id of ids) { const r = el('div', 'gate-per'), n = per[id], sl = this.pslot({ kind: 'crop', species: id, qty: 1 }, s.species); r.appendChild(sl); r.appendChild(el('span', 'gate-per-name', esc(s.species[id]?.name || '?')));
+          const set = m => done(S.setGateCropN(s, x, y, id, Math.max(0, Math.min(S.GATE_CUSTOM[1], m)))), cu = el('span', 'gate-custom');
+          const mi = el('button', 'small', '−'); mi.onclick = () => set(n > 20 ? n - 5 : n - 1); const inp = document.createElement('input'); inp.type = 'number'; inp.min = 0; inp.max = S.GATE_CUSTOM[1]; inp.value = n; inp.className = 'on'; inp.onchange = () => set(+inp.value);
+          const pl = el('button', 'small', '+'); pl.onclick = () => set(n >= 20 ? n + 5 : n + 1); cu.appendChild(el('span', null, 'keep 1 in')); cu.appendChild(mi); cu.appendChild(inp); cu.appendChild(pl); r.appendChild(cu);
+          r.appendChild(el('span', 'gate-per-say', say(n)));
+          const x0 = el('button', 'small', 'Remove'); x0.onclick = () => done(S.setGateCropN(s, x, y, id, null)); r.appendChild(x0); body.appendChild(r); }
+        if (ids.length) body.appendChild(el('div', 'muted', '0 keeps none of it (all to sell), 1 keeps all of it. Every other crop keeps 1 in ' + S.gateKeepN(o) + '.'));
+        const grid = el('div', 'pslots'), seen = new Set();
+        s.inventory.slots.forEach(it => { if (!it || !['crop', 'product', 'seed'].includes(it.kind) || seen.has(it.species) || it.species in per) return; seen.add(it.species);
+          const sl = this.pslot({ kind: 'crop', species: it.species, qty: 1 }, s.species); sl.title = `${s.species[it.species]?.name || '?'}: give it its own ratio (it reads it, you keep it)`; sl.onclick = () => done(S.setGateCropN(s, x, y, it.species, S.gateKeepN(o))); grid.appendChild(sl); });
+        if (seen.size && ids.length < S.GATE_PER) { body.appendChild(el('div', 'flt-lbl', 'Your crops · click one to give it its own ratio')); body.appendChild(grid); } }
       body.appendChild(el('div', 'pc-sec', 'Kept for seed go'));
       if (!v?.A) { body.appendChild(el('div', 'muted', esc(v?.why || 'It needs belt leading away on two sides.'))); return; }
       if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it works once the belt runs.')));
       const ws = el('div', 'flt-chips'); for (const oo of v.outs.slice(0, 2)) { const b = el('button', oo.dir === v.B.dir ? 'primary small' : 'small', esc(word(oo))); b.onclick = () => done(S.setGateWay(s, x, y, oo.dir)); ws.appendChild(b); } body.appendChild(ws);
       const N = S.gateKeepN(o); body.appendChild(el('div', 'muted', `1 in ${N} of each crop${S.gateMaxQ(o) < 3 ? ` with ${S.gateMaxQ(o) ? 'up to ' + '★'.repeat(S.gateMaxQ(o)) : 'no stars'}` : ''} goes ${esc(word(v.B).toLowerCase())}; the rest, and dried goods, go ${esc(word(v.A).toLowerCase())} to sell.`));
+      body.appendChild(el('div', 'pc-sec', 'Ways in'));   // Build 236: a way in can skip the count
+      if (!v.ins.length) body.appendChild(el('div', 'muted', 'No belt runs into it yet.'));
+      else { const is = el('div', 'gate-ins'); for (const d of v.ins) { const r = el('div', 'gate-in'), p = o.pass?.includes(d); r.appendChild(el('span', null, `<b>From the ${esc(S.DIR_WORD[d])}</b>`));
+          const a = el('button', p ? 'small' : 'primary small', 'Through the gate'), b = el('button', p ? 'primary small' : 'small', `Straight on to ${esc(name(v.A.dir).toLowerCase())}`); a.onclick = () => { if (p) done(S.toggleGatePass(s, x, y, d)); }; b.onclick = () => { if (!p) done(S.toggleGatePass(s, x, y, d)); }; r.appendChild(a); r.appendChild(b); is.appendChild(r); }
+        body.appendChild(is); body.appendChild(el('div', 'muted', `Straight on: what comes in that side goes ${esc(word(v.A).toLowerCase())} to sell and isn't counted, so it doesn't change the 1 in N for the rest.`)); }
     }, 'gate');
   }
   // Build 176: the filter's panel: a column a way out, each naming what it takes by type (words) and by crops put in from
@@ -932,6 +952,56 @@ export class UI {
       sec(right, 'box', 'Contracts', report.contracts?.lines || []);
       const ok = el('button', 'primary', reread ? 'Fold it up' : 'Good morning'), foot = el('div', 'np-foot'); foot.appendChild(ok); body.appendChild(foot);
       ok.onclick = () => { this.closePanel(); if (!reread) this.game.afterMorning(); };
+    }, 'paper');
+  }
+
+  // Build 236: the Exchange's own paper, from the newsstand in its lobby: the markets only (the farm's news is the
+  // morning paper at home). The board, the night's news, the talk going round, your book, and the price of money.
+  openGazette() {
+    const s = this.state, X = EX.ensureEx(s), day = S.dayOf(s), bk = ensureBank(s);
+    const sign = v => `${v >= 0 ? '+' : '−'}${(Math.abs(v) * 100).toFixed(1)}%`, money = v => `${v >= 0 ? '+' : '−'}${formatMoney(Math.abs(v))}`;
+    const spark = hist => { const w = 70, h = 16, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), lo = Math.min(...hist), hi = Math.max(...hist); x.strokeStyle = hist.at(-1) >= hist[0] ? '#3f7a1f' : '#a0462f'; x.lineWidth = 1.5; x.beginPath();
+      hist.forEach((v, i) => { const px = hist.length > 1 ? i / (hist.length - 1) * (w - 4) + 2 : w / 2, py = hi > lo ? h - 3 - (v - lo) / (hi - lo) * (h - 6) : h / 2; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); return c; };
+    this.show(`Day ${day}`, body => {
+      const paper = el('div', 'np np-ex'); body.appendChild(paper);
+      const mast = el('div', 'np-mast'); mast.appendChild(el('div', 'np-name', 'The Ticker'));
+      mast.appendChild(el('div', 'np-date', `<span>No. ${day}</span><span>The market is ${esc(EX.moodWord(s))}</span><span>Two pennies</span>`)); paper.appendChild(mast);
+      // the headline: a bust, a strike or a takeover first, then the biggest mover, then the mood
+      const live = EX.COMPANIES.filter(c => !X.delisted[c.id]), moves = live.map(c => ({ c, ch: EX.change(s, c.id) })).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch));
+      const big = X.news.find(n => n.kind === 'bust') || X.news.find(n => n.kind === 'strike') || X.news.find(n => n.kind === 'takeover'), top = moves[0], why = id => X.news.find(n => n.id === id && !['rumour', 'weather', 'results'].includes(n.kind))?.text;
+      const [head, deck] = big ? [big.text.replace(/^Gold! /, '').replace(/\. .*$/, ''), big.kind === 'bust' ? 'Its shares are worthless. It may list again in a few days.' : `${big.id} ${sign(EX.change(s, big.id))} overnight.`]
+        : top && Math.abs(top.ch) >= 0.03 ? [`${top.c.name} ${top.ch > 0 ? 'jumps' : 'slides'} ${(Math.abs(top.ch) * 100).toFixed(1)}%`, why(top.c.id) ? `${why(top.c.id)}.` : `Shares closed at $${X.prices[top.c.id].toFixed(2)}.`]
+        : [`A ${EX.moodWord(s) === 'steady' ? 'quiet' : EX.moodWord(s)} night on the Exchange`, top ? `The biggest move: ${top.c.id}, ${sign(top.ch)}.` : ''];
+      paper.appendChild(el('div', 'np-head', esc(head))); if (deck) paper.appendChild(el('div', 'np-deck', esc(deck)));
+      const sec = (col, icon, title, nodes) => { nodes = nodes.filter(Boolean); if (!nodes.length) return; const d = el('div', 'np-sec'), h = el('div', 'np-kicker'); h.appendChild(paperIcon(icon)); h.appendChild(el('span', null, esc(title))); d.appendChild(h); for (const n of nodes) d.appendChild(typeof n === 'string' ? el('div', 'np-line', esc(n)) : n); col.appendChild(d); };
+      // the board: every company, overnight and four weeks
+      { const board = el('div', 'np-board');
+        for (const c of EX.COMPANIES) { const h = EX.holding(s, c.id), off = X.delisted[c.id], ch = EX.change(s, c.id), r = el('div', 'np-brow' + (h.shares ? ' mine' : ''));
+          r.innerHTML = `<b>${c.id}</b><span>${esc(c.name)}</span><span>${off ? 'suspended' : '$' + X.prices[c.id].toFixed(2)}</span><span class="${off ? 'down' : ch >= 0 ? 'up' : 'down'}">${off ? `back day ${off}` : sign(ch)}</span><span class="sp"></span><span>${h.shares ? h.shares.toLocaleString('en-US') + ' yours' : ''}</span>`;
+          if (!off && X.hist[c.id]?.length > 1) r.querySelector('.sp').appendChild(spark(X.hist[c.id])); board.appendChild(r); }
+        sec(paper, 'chart', 'The board · overnight and the last four weeks', [board]); }
+      const cols = el('div', 'np-cols'), left = el('div', 'np-col'), right = el('div', 'np-col'); cols.append(left, right); paper.appendChild(cols);
+      // the night's news, and the talk still going round
+      const nl = X.news.filter(n => n.kind !== 'rumour').map(n => el('div', 'np-line', `<b>${n.id}</b> ${esc(n.text.replace(/^Gold! /, ''))}.${n.move ? ` <span class="${n.move > 0 ? 'up' : 'down'}">${n.move > 0 ? '▲' : '▼'}</span>` : ''}`));
+      sec(left, 'box', 'Overnight', nl.length ? nl : ['No news from the companies last night: the prices moved on the mood alone.']);
+      sec(left, 'cloud', 'Word on the floor', X.rumours.length ? X.rumours.map(q => el('div', 'np-line', `<b>${q.id}</b> "${esc(EX.rumourClaim(q))}" · ${esc(q.source)}, ${esc(EX.sourceWord(q.source))}.`)).concat([el('div', 'np-line muted', 'Half of each is already in the price. Whether it is true comes out in a few nights.')]) : ['Nothing going round.']);
+      // your book: what you hold, what it's worth and what it has made
+      const book = [], ids = Object.keys(X.holdings);
+      if (ids.length) { const box = el('div', 'np-hold'); let worth = 0, cost = 0;
+        for (const id of ids) { const h = X.holdings[id], v = h.shares * X.prices[id], g = v - h.cost; worth += v; cost += h.cost; box.appendChild(el('div', 'np-hrow', `<b>${esc(id)}</b><span>${h.shares.toLocaleString('en-US')} sh</span><span>$${X.prices[id].toFixed(2)}</span><span>${formatMoney(v)}</span><span class="${g >= 0 ? 'up' : 'down'}">${money(Math.round(g * 100) / 100)}</span>`)); }
+        box.appendChild(el('div', 'np-row total', `<span>Worth</span><i></i><span>${formatMoney(Math.round(worth * 100) / 100)}</span>`));
+        box.appendChild(el('div', 'np-line muted', `<span class="${worth >= cost ? 'up' : 'down'}">${worth >= cost ? 'Up' : 'Down'} ${formatMoney(Math.abs(Math.round((worth - cost) * 100) / 100))}</span> on what you paid`)); book.push(box); }
+      else book.push('You hold no shares. The trading counter is across the floor.');
+      if (X.realized) book.push(el('div', 'np-line', `Sold, all told: <span class="${X.realized >= 0 ? 'up' : 'down'}">${money(X.realized)}</span> on what those shares cost.`));
+      if (X.divsTotal) book.push(`Dividends paid you so far: ${formatMoney(X.divsTotal)}.`);
+      if (bk.bonds.length) { const next = Math.min(...bk.bonds.map(b => b.due)) - day; book.push(`Bonds: ${bk.bonds.length} held, ${formatMoney(bk.bonds.reduce((a, b) => a + b.amount, 0))} lent, the next due ${next <= 0 ? 'today' : next === 1 ? 'tomorrow' : `in ${next} nights`}.`); }
+      sec(right, 'coin', 'Your book', book);
+      // the price of money
+      const toNext = CONFIG.seasons.length - S.seasonDay(s) + 1, gw = gapWord(s);
+      sec(right, 'chart', 'Money', [el('div', 'np-hold', `<div class="np-row"><span>Bank rate</span><i></i><span>${pct(bankRate(s))} a night</span></div><div class="np-row"><span>Loans cost</span><i></i><span>${pct(loanRate(s))} a night</span></div><div class="np-row"><span>Long bonds pay</span><i></i><span>${pct(longRate(s))} a night</span></div>`),
+        ({ inverted: 'Long bonds pay less than short ones: lenders expect the bank to cut.', flat: 'Long and short bonds pay about the same: lenders can\'t tell which way it goes.', normal: 'Long bonds pay a little more than short ones, as usual.', steep: 'Long bonds pay well over short ones: lenders expect the bank to raise its rate.' })[gw],
+        `The bank sets its rate again in ${toNext === 1 ? 'a night' : toNext + ' nights'}, with the new season.`]);
+      const ok = el('button', 'primary', 'Fold it up'), foot = el('div', 'np-foot'); foot.appendChild(ok); body.appendChild(foot); ok.onclick = () => this.closePanel();
     }, 'paper');
   }
 
@@ -1806,8 +1876,9 @@ export class UI {
           btn.onclick = () => { const res = placeOrder(s, `bond:${term}:${amount}`); if (!res.ok) { this.toast(res.msg); return; } g.save(); this.cashDone(-amount, res.msg); this.refresh(); }; c.appendChild(btn); }
         cards.appendChild(c); }
       body.appendChild(cards);
-      if (H.length > 1) { const pts = H.slice(-8), mx = Math.max(...pts.map(h => h.rate)), mn = Math.min(...pts.map(h => h.rate)), sp = mx - mn || mx || 1;
-        body.appendChild(el('div', 'tr-hist', `<small>The bank's rate, season by season</small><div class="tr-bars">${pts.map(h => `<i style="height:${Math.round(18 + 42 * (h.rate - mn) / sp)}px" title="day ${h.day}${h.long ? ` · long ${pct(h.long)}` : ''}" class="${h.long != null && h.long < h.rate ? 'inv' : ''}"><em>${pct(h.rate)}</em></i>`).join('')}</div><small>a red bar: long bonds paid less than short that season</small>`)); }
+      if (H.length > 1) { const pts = H.slice(-8), mx = Math.max(...pts.map(h => Math.max(h.rate, h.long || 0))), close = pts.some((h, k) => k && pct(h.rate) === pct(pts[k - 1].rate) && h.rate !== pts[k - 1].rate);   // Build 236: from zero, so a bar's height is its rate; three places when two would read the same
+        const fmt = v => close ? `${(v * 100).toFixed(3)}%` : pct(v), when = d => { const q = Math.floor((d - 1) / CONFIG.seasons.length); return `${CONFIG.seasons.names[q % CONFIG.seasons.names.length]} ${Math.floor(q / CONFIG.seasons.names.length) + 1}`; };
+        body.appendChild(el('div', 'tr-hist', `<small>The rate the bank set at the start of each season, and what long bonds paid (the line). The last ${pts.length} seasons.</small><div class="tr-bars">${pts.map(h => `<i style="height:${Math.round(60 * h.rate / mx)}px" title="${when(h.day)}, from day ${h.day}: the bank ${fmt(h.rate)}${h.long ? `, long bonds ${fmt(h.long)}` : ''}" class="${h.long != null && h.long < h.rate ? 'inv' : ''}"><em style="top:auto;bottom:${Math.round(60 * Math.max(h.rate, h.long || 0) / mx) + 3}px">${fmt(h.rate)}</em>${h.long ? `<u style="bottom:${Math.round(60 * h.long / mx)}px"></u>` : ''}<b>${when(h.day)}</b></i>`).join('')}</div><small>a red bar: long bonds paid less than short that season (lenders expected a cut)</small>`)); }
       body.appendChild(el('div', 'pc-sec', 'Your bonds'));
       if (!bonds.length) body.appendChild(el('div', 'muted', 'None yet. Lend above and a certificate comes back to you here.'));
       else { const list = el('div', 'tr-certs'); bonds.forEach((b, bi) => { const done = Math.min(1, Math.max(0, (day - b.bought) / b.term)), left = Math.max(0, b.due - day), sv = bondSellValue(s, b), dv = sv - b.amount;

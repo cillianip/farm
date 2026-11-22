@@ -1242,7 +1242,7 @@ export function dryerOuts(state, x, y) {
   return N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy), back: (i + 2) % 4, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k) && beltDir(state, o.x, o.y) !== o.back).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
 }
 export const heldCount = held => (held || []).reduce((n, it) => n + it.qty, 0);
-const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product : ''}`;
+const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product : ''}${it.pass ? ':pass' : ''}`;
 function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }); }
 // a pile entry as an item for your pockets, the crate or the counter
 export const pileItem = it => ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
@@ -1292,9 +1292,9 @@ export function toggleGenerator(state, x, y) {
 // A hopper beside the crate (any of the eight tiles around it) tips into it when the cart comes.
 export const hopperByCrate = (x, y, state = null) => (!state?.truck && Math.abs(x - BUILDINGS.crate.x) <= 1 && Math.abs(y - BUILDINGS.crate.y) <= 1) || (!!state && N4.some(([dx, dy]) => isDcrate(tileAt(state.world, x + dx, y + dy))));
 // Move crops from one pile to another, as much as fits under `cap`. Returns how many moved.
-function pour(from, to, cap, fifo = false) { let n = 0; while (from.length && heldCount(to) < cap) { const it = from[0], take = Math.min(cap - heldCount(to), it.qty); if (fifo) addTail(to, { ...it, qty: take }); else addHeld(to, { ...it, qty: take }); it.qty -= take; n += take; if (!it.qty) from.shift(); } return n; }
+function pour(from, to, cap, fifo = false, pass = false) { let n = 0; while (from.length && heldCount(to) < cap) { const it = from[0], take = Math.min(cap - heldCount(to), it.qty); if (fifo) addTail(to, { ...it, qty: take, ...(pass ? { pass: 1 } : {}) }); else addHeld(to, { ...it, qty: take }); it.qty -= take; n += take; if (!it.qty) from.shift(); } return n; }
 // Build 171: on a belt the piles keep their order, front first: a pile only grows if it is the last one
-function addTail(held, it) { const last = held[held.length - 1]; if (last && pileKey(last) === pileKey(it)) last.qty += it.qty; else held.push({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }); }
+function addTail(held, it) { const last = held[held.length - 1]; if (last && pileKey(last) === pileKey(it)) last.qty += it.qty; else held.push({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}), ...(it.pass ? { pass: 1 } : {}) }); }
 // The belt network (Build 183: every belt has its own way, t.bdir 0 up 1 right 2 down 3 left, set as it is laid). A belt
 // hands its crops to the tile it points at: a belt, or a hopper, dryer, crate, chest, compost bin or seed rack at its end.
 // A filter, gate or splitter sends on to every belt beside it that doesn't point into it (and a sink beside it). A run
@@ -1445,7 +1445,7 @@ export function beltStep(state) {
     if (isSorter(t.obj?.kind)) { splitStep(state, t, x, y, net); continue; }
     const nx = net.next.get(k); if (!nx) continue; const n = w.tiles[nx.k];   // Build 183: on the way it points, only
     if (nx.sink) { const was = unitsOf(t.load), h0 = was.length; sinkTake(state, n, t.load); const m = h0 - heldCount(t.load); recMove(k, null, null, ctr(nx.k), m, was.slice(0, m)); }
-    else if (net.dist.has(nx.k)) recMove(k, null, nx.k, null, pour(t.load, n.load = n.load || [], B.holds, true));
+    else if (net.dist.has(nx.k)) recMove(k, null, nx.k, null, pour(t.load, n.load = n.load || [], B.holds, true, n.obj?.kind === 'gate' && !!n.obj.pass?.includes((t.bdir + 2) % 4)));   // Build 236: into a gate by a side set to go straight through
   }
   for (const { x, y, t } of machineTiles(state, 'picker')) {
     if (!pw.on.has(idx(x, y)) || !t.obj.held?.length) continue;
@@ -1562,6 +1562,22 @@ export const gateKeepIdx = o => o?.keep ?? ((o?.tier || 0) >= 3 ? Math.min(2, o.
 export const gateKeepN = o => o?.keepN || GATE_KEEP[gateKeepIdx(o)];   // Build 232: or a number you set
 export const GATE_CUSTOM = [2, 500];
 export function setGateKeepN(state, x, y, n) { const o = tileAt(state.world, x, y)?.obj; n = Math.round(n); if (o?.kind !== 'gate' || !(n >= GATE_CUSTOM[0] && n <= GATE_CUSTOM[1])) return fail(`Between 1 in ${GATE_CUSTOM[0]} and 1 in ${GATE_CUSTOM[1]}`); o.keepN = n; delete o.tier; delete o.sent; return { ok: true, msg: '' }; }
+// Build 236: a crop can have its own ratio on a gate (o.per[species]: 1 keeps every one, 0 keeps none), and a way in can
+// be set to go straight through to sell, not counted (o.pass: the sides)
+export const GATE_PER = 6;
+export const gateCropN = (o, species, N = gateKeepN(o)) => o?.per?.[species] ?? N;
+export function setGateCropN(state, x, y, species, n) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'gate' || !state.species[species]) return fail('');
+  o.per = o.per || {}; if (n == null) { delete o.per[species]; if (!Object.keys(o.per).length) delete o.per; return { ok: true, msg: '' }; }
+  n = Math.round(n); if (!(n >= 0 && n <= GATE_CUSTOM[1])) return fail(`Between none and 1 in ${GATE_CUSTOM[1]}`);
+  if (!(species in o.per) && Object.keys(o.per).length >= GATE_PER) return fail(`A gate holds ${GATE_PER} crops with their own ratio`);
+  o.per[species] = n; delete o.kept?.[species]; return { ok: true, msg: '' };
+}
+export const gateIns = (state, x, y) => [0, 1, 2, 3].filter(j => { const n = tileAt(state.world, x + N4[j][0], y + N4[j][1]); return !!n?.belt && n.bdir === (j + 2) % 4 && !isSorter(n.obj?.kind); });
+export function toggleGatePass(state, x, y, dir) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'gate' || !(dir >= 0 && dir < 4)) return fail('');
+  o.pass = o.pass?.includes(dir) ? o.pass.filter(d => d !== dir) : [...(o.pass || []), dir]; if (!o.pass.length) delete o.pass; return { ok: true, msg: '' };
+}
 export const gateMaxQ = o => o?.maxQ ?? 1;   // Build 179: the most stars a kept crop may have (seeds are the same from any; stars sell)
 export function setGateMaxQ(state, x, y, q) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'gate' || !(q >= 0 && q <= 3)) return fail(''); o.maxQ = q; return { ok: true, msg: '' }; }
 // Does this way out of a gate lead to a sale (a delivery crate, or a hopper beside a crate)? true, false, or null when it
@@ -1595,7 +1611,7 @@ export function gateView(state, x, y) {
   let outs = splitOutputs(state, x, y), still = false;
   if (outs.length < 2) { const so = splitOutputs(state, x, y, true); if (so.length > outs.length) { outs = so; still = !beltRunning(state, x, y); } }
   if (outs.length < 2) return { outs, why: beltStill(state, x, y) || 'Only one way out: it needs belt leading away on two sides.' };
-  return { outs, still, ...gateSides(state, x, y, o, outs) };
+  return { outs, still, ins: gateIns(state, x, y), ...gateSides(state, x, y, o, outs) };
 }
 export function setGateKeep(state, x, y, k) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'gate' || !(k >= 0 && k < GATE_KEEP.length)) return fail(''); o.keep = k; delete o.keepN; delete o.tier; delete o.sent; return { ok: true, msg: '' }; }
 export function setGateWay(state, x, y, dir) { const o = tileAt(state.world, x, y)?.obj, v = gateView(state, x, y); if (!v?.A || !v.outs.some(oo => oo.dir === dir)) return fail(''); o.keepDir = dir; delete o.swap; return { ok: true, msg: '' }; }
@@ -1610,10 +1626,10 @@ export function splitOutputs(state, x, y, shape = false) {   // Build 177: shape
 export const DIR_WORD = ['north', 'east', 'south', 'west'];
 // one crop from a pile entry to an output; true when it went
 function sendOne(state, load, i, o) {
-  const it = load[i], one = [{ ...it, qty: 1 }];
+  const { pass, ...it } = load[i], one = [{ ...it, qty: 1 }];
   if (o.sink) sinkTake(state, o.tile, one); else pour(one, o.tile.load = o.tile.load || [], CONFIG.power.belt.holds, true);
   if (one.length) return false;
-  it.qty--; if (!it.qty) load.splice(i, 1);
+  load[i].qty--; if (!load[i].qty) load.splice(i, 1);
   if (REC) { const [dx, dy] = N4[o.dir]; recMove(null, [o.x - dx + 0.5, o.y - dy + 0.5], o.sink ? null : o.y * state.world.w + o.x, o.sink ? [o.x + 0.5, o.y + 0.5] : null, 1); }   // Build 171: off the plate, for the screen
   return true;
 }
@@ -1632,7 +1648,8 @@ function splitStep(state, t, x, y) {
     for (let i = t.load.length - 1; i >= 0; i--) {
       const key = demandKey(t.load[i]);
       for (let guard = 0; guard < 16 && t.load[i] && demandKey(t.load[i]) === key; guard++) {
-        const it = t.load[i], can = !it.product && (it.q || 0) <= gateMaxQ(o), n = o.kept[key] || 0, keep = can && n % N === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
+        const it = t.load[i]; if (it.pass) { if (!sendOne(state, t.load, i, A)) break; continue; }   // Build 236: in by a side set to go straight through: to sell, not counted
+        const Nc = gateCropN(o, it.species, N), can = !it.product && (it.q || 0) <= gateMaxQ(o) && Nc > 0, n = o.kept[key] || 0, keep = can && n % Nc === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
         if (!send(i, keep ? B : A, keep ? A : B)) break; if (can) o.kept[key] = n + 1;
       }
     }

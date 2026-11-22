@@ -172,24 +172,25 @@ export function bondCaseSprite() {
   });
 }
 // The directory board in the lobby (24×28): which way the Bank, the trading floor and the Treasury are
-export function directorySprite() {
-  return sprite('hDirectory2', 32, 28, (P, ctx) => {
-    P.rect(15, 16, 2, 11, BRASS[2]); P.rect(11, 26, 10, 2, BRASS[2]);
-    P.rect(0, 0, 32, 17, WOOD[2]); P.rect(1, 1, 30, 15, '#1f2a24');
-    drawText(ctx, 'BANK', 2, 2, '#f0d470', 1, null); drawText(ctx, 'FLOOR', 2, 7, '#e8f2ea', 1, null); drawText(ctx, 'BONDS', 2, 12, '#7fe08a', 1, null);
-    for (const y of [3, 8, 13]) { P.rect(24, y + 1, 5, 1, '#e8f2ea'); P.px(28, y, '#e8f2ea'); P.px(28, y + 2, '#e8f2ea'); P.px(27, y - 1 + 0, '#e8f2ea'); }   // arrows: all of it is that way
+export function directorySprite() {   // Build 236: taller, a gap between the rows, proper arrows
+  return sprite('hDirectory3', 32, 34, (P, ctx) => {
+    P.rect(15, 23, 2, 10, BRASS[2]); P.rect(11, 32, 10, 2, BRASS[2]);
+    P.rect(0, 0, 32, 23, WOOD[2]); P.rect(1, 1, 30, 21, '#1f2a24'); P.rect(1, 1, 30, 1, '#2c3a32');
+    const rows = [['BANK', '#f0d470', 3], ['FLOOR', '#e8f2ea', 9], ['BONDS', '#7fe08a', 15]];
+    for (const [w, c, y] of rows) { drawText(ctx, w, 3, y, c, 1, null); const m = y + 2; P.rect(24, m, 5, 1, c); P.px(27, m - 1, c); P.px(27, m + 1, c); P.px(26, m - 2, c); P.px(26, m + 2, c); }   // each way: that way
+    P.rect(2, 8, 28, 1, '#2c3a32'); P.rect(2, 14, 28, 1, '#2c3a32');
   });
 }
 // Build 233: the newsstand in the lobby (24×26): a sign on top, a sloped rack of this morning's Valley Furrow, an honesty tin
 export function newsStandSprite() {
-  return sprite('hNews', 24, 26, (P, ctx) => {
+  return sprite('hNews2', 24, 26, (P, ctx) => {   // Build 236: pink papers: The Ticker
     P.rect(3, 18, 2, 8, WOOD[0]); P.rect(19, 18, 2, 8, WOOD[0]);   // legs
     P.rect(1, 0, 22, 8, WOOD[2]); P.rect(2, 1, 20, 6, '#1f2a24'); drawText(ctx, 'NEWS', 4, 2, '#f0d470', 1, null);
     P.rect(11, 8, 2, 2, WOOD[1]);
     P.rect(0, 10, 24, 9, WOOD[1]); P.rect(0, 10, 24, 1, WOOD[3]); P.rect(0, 18, 24, 1, WOOD[0]);
     for (const [x, y] of [[1, 11], [9, 11], [17, 11]]) {   // the papers, folded, masthead up
-      P.rect(x, y, 7, 7, '#f4eddb'); P.rect(x, y, 7, 1, '#ffffff'); P.rect(x + 1, y + 1, 5, 1, '#2b2118');
-      P.rect(x + 1, y + 3, 5, 1, '#b9ab8c'); P.rect(x + 1, y + 5, 3, 1, '#b9ab8c'); P.rect(x + 5, y + 4, 1, 2, '#8a7a5a'); P.rect(x + 6, y, 1, 7, '#d8ccaf');
+      P.rect(x, y, 7, 7, '#f3dfd2'); P.rect(x, y, 7, 1, '#fbefe8'); P.rect(x + 1, y + 1, 5, 1, '#2b2118');
+      P.rect(x + 1, y + 3, 5, 1, '#c9a493'); P.rect(x + 1, y + 5, 3, 1, '#c9a493'); P.px(x + 5, y + 5, '#3f7a1f'); P.px(x + 4, y + 4, '#3f7a1f'); P.px(x + 5, y + 3, '#3f7a1f'); P.rect(x + 6, y, 1, 7, '#dcbcab');
     }
     P.rect(19, 20, 4, 3, '#8a8f96'); P.rect(19, 20, 4, 1, '#c9ced4'); P.rect(20, 20, 2, 1, '#2a1a10');   // the honesty tin: one penny
   });
