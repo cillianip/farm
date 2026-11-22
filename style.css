@@ -703,3 +703,4 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .np .up { color: #3f7a1f; } .np .down { color: #a0462f; }
 
 .cp-pull { display: inline-flex; align-items: center; gap: 5px; color: #4a7f33; } .cp-pull b { display: inline-block; width: 40px; height: 6px; background: #e4d6b0; border: 1px solid #b9a77c; } .cp-pull b i { display: block; height: 100%; background: #5fa14a; }
+.ct-bulk { display: inline-block; background: #3b2314; color: #f6c453; font-size: 7px; padding: 2px 4px; letter-spacing: 1px; } .cat-row.bulk { background: #f3e6c4; border-left: 3px solid #b57a1f; }

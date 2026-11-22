@@ -349,7 +349,7 @@ export class Game {
     { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.belt && t.load?.length && !t.obj) { const n = S.heldCount(t.load); out.push({ kind: 'machine', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: it?.kind === 'belt' ? `Turn the belt (now ${S.BELT_WORD[t.bdir ?? 1]})` : it && (it.kind === 'crop' || it.kind === 'product') ? `Put on the belt (${n} / ${CONFIG.power.belt.holds})  · right-click: take` : it ? `Empty hands to take ${n} ${n === 1 ? 'crop' : 'crops'}` : `Take ${n} ${n === 1 ? 'crop' : 'crops'}` }); } } }
     { const Rs = S.roadSignPos(s),   /* Build 141: first in the list (the truck no longer takes its click), its target up on the taller post when a truck is parked */ late = S.hourOf(s) >= CONFIG.market.close - 1; out.unshift({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24 - (s.truck ? 16 : 0), 36, 24 + (s.truck ? 16 : 0)], label: s.carrying ? 'Put down what you carry first' : S.roadClosed(s) ? 'The road is closed today' : late ? 'To the market  (the square is shut; the Root Cellar never is)' : 'Go to the market  (an hour\'s walk)' }); }
     if ((!it || it.kind === 'tool') && s.truck) { const w = s.world, forks = s.forklift?.mounted && s.forklift.crates.length; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { if (!(forks ? isCleared(w, x, y) && Math.abs(x + 0.5 - s.player.x) < 3 && Math.abs(y + 0.5 - s.player.y) < 3 : S.inBayOf(s, x, y))) continue; const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && !t.track && !t.tilled && !t.obj && !isTruckTile(x, y)) out.push({ kind: 'bayspot', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: forks ? 'Set a crate down' : 'Set a free crate here' }); } }
-    if (s.truck) { const Bd = B.board; out.push({ kind: 'board', near: { ...Bd, w: 1, h: 1 }, rect: [Bd.x * 16 - 10, (Bd.y + 1) * 16 - 24, 36, 14], label: `Contracts · ${S.contractsOf(s).offers.length} ${S.contractsOf(s).offers.length === 1 ? 'offer' : 'offers'}${S.contractsOf(s).active.length ? ', ' + S.contractsOf(s).active.length + ' on' : ''}  (E: open)` }); }
+    if (s.truck) { const Bd = B.board; out.push({ kind: 'board', near: { ...Bd, w: 1, h: 1 }, rect: [Bd.x * 16 - 10, (Bd.y + 1) * 16 - 24, 36, 14], label: !S.contractsOn(s) ? 'Contract board: order it from the catalogue  (E: open)' : `Contracts · ${S.contractsOf(s).offers.length}${S.contractsOf(s).bulk ? ' + a bulk order' : ''} ${S.contractsOf(s).offers.length === 1 ? 'offer' : 'offers'}${S.contractsOf(s).active.length ? ', ' + S.contractsOf(s).active.length + ' on' : ''}  (E: open)` }); }
     const Sg = B.sign; if (s.truck && parcels) out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` }); else out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: s.orders.length ? `Catalogue  (${s.orders.length} ordered)` : this.flag ? 'Catalogue  (new: you can afford something)' : 'Catalogue' });
     return out;
   }
@@ -1646,6 +1646,8 @@ export class Game {
   useStairs(dir) {
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.state.carrying) { this.ui.toast('Put down what you carry first'); return; }
+    { const shut = dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
+      if (shut) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(shut); } return; } }
     const s = this.state, p = s.player, door = dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
@@ -1715,7 +1717,7 @@ export class Game {
     return null;
   }
   marketInfo(x, y) {
-    { const Ce = MARKET.cellar; if (x >= Ce.x && x < Ce.x + Ce.w + 0.5 && y >= Ce.y - 1 && y < Ce.y + Ce.h + 1) return { title: 'The Root Cellar', sub: 'Steps down to the casino under the market. Open all hours. Walk up into the door.' }; }
+    { const Ce = MARKET.cellar; if (x >= Ce.x && x < Ce.x + Ce.w + 0.5 && y >= Ce.y - 1 && y < Ce.y + Ce.h + 1) return { title: 'The Root Cellar', sub: S.cellarOpen(this.state) ? 'Steps down to the casino under the market. Open all hours. Walk up into the door.' : S.lockWords('Shut. The casino under the market', CONFIG.unlocks.cellar, this.state) }; }
     const s = this.state, F = MARKET.fountain;
     for (const st of Object.values(MARKET.stalls)) if (y >= st.y - 1 && y <= st.y + 1 && x >= st.x && x < st.x + st.w) {
       if (st.key === 'yours') return { title: 'Your stall', sub: `${M.counterCount(s)} on the counter. Shoppers buy what they like at full price and tip as they pass. Sold today: ${s.market.today.sold} for ${formatMoney(s.market.today.money)}. The chest in the back keeps stock between visits.` };
@@ -1726,7 +1728,7 @@ export class Game {
     if (MARKET.seats.some(q => y === q.y && x >= q.x && x < q.x + (q.w || 1))) return { title: 'A bench', sub: 'A seat looking at the fountain.' };
     for (const d of M.stallsToday(s)) if (y >= d.y - 1 && y <= d.y + 1 && x >= d.x && x < d.x + 2) return { title: d.name, sub: d.sub };
     if (x === MARKET.homeSign.x && y === MARKET.homeSign.y) return { title: 'To the farm', sub: "An hour's walk back down the track." };
-    { const Ex = MARKET.exchange; if (x >= Math.floor(Ex.x) && x < Ex.x + Ex.w && y >= Ex.y - 1 && y <= Ex.y + Ex.h) return { title: 'The Exchange', sub: `Shares, the Bank and the Treasury, under one roof. The market is ${EX.moodWord(s)}. Walk up into the door to go in.` }; }
+    { const Ex = MARKET.exchange; if (x >= Math.floor(Ex.x) && x < Ex.x + Ex.w && y >= Ex.y - 1 && y <= Ex.y + Ex.h) return { title: 'The Exchange', sub: S.exchangeOpen(s) ? `Shares, the Bank and the Treasury, under one roof. The market is ${EX.moodWord(s)}. Walk up into the door to go in.` : S.lockWords('Shut to you. Shares, the Bank and the Treasury: the Exchange', CONFIG.unlocks.exchange, s) }; }
     if (x >= MARKET.gate.x && x < MARKET.gate.x + MARKET.gate.w && y >= MARKET.gate.y0) return { title: 'The gate', sub: 'Shoppers come and go this way.' };
     if (M.paved(x, y)) return { title: 'The square', sub: M.marketOpen(s) ? 'Shoppers walk the round between 8 and 6 and buy as they pass your counter.' : 'Quiet: the market is shut.' };
     return { title: '' };

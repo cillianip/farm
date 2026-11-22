@@ -54,6 +54,7 @@ export const inCellar = state => !!state.market?.at && (state.market.room === 'c
 export function goDown(state) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
   if (m.room === 'cellar') return fail('You are down here');
+  if (!(state.unlocks?.cellar || (state.lifetime || 0) >= CONFIG.unlocks.cellar)) return fail(`The Root Cellar opens to farms that have sold $${(CONFIG.unlocks.cellar / 1000).toFixed(0)}K in their life. Yours: $${((state.lifetime || 0) / 1000).toFixed(1)}K.`);   // Build 237
   if (state.carrying) return fail('Put down what you carry first');
   const shut = !!m.open; if (m.open) setOpen(state, false);
   m.room = 'cellar'; ensureCellar(state); state.player.sit = null;

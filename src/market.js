@@ -122,7 +122,7 @@ export function arrive(state, dest) {
 // The counter: a stack from your pockets goes on it, `n` of it (Build 171; all by default); click it to take it back.
 export function stock(state, slotIndex, n = Infinity) {
   const m = ensureMarket(state), it = state.inventory.slots[slotIndex];
-  if (!it) return fail('');
+  if (!it) return fail(''); if (!state.unlocks?.stall) return fail(STALL_LOCKED());   // Build 237
   if (!sellable(it)) return fail('Crops, dried goods, seeds, compost and your old machines sell here');
   const put = Math.min(n, it.qty), left = addItem(m.counter, { ...it, qty: put }); const moved = put - left;
   if (!moved) return fail('The counter is full');
@@ -300,7 +300,8 @@ export const feePaid = state => { const m = ensureMarket(state); return m.today.
 function closeDay(m) { const t = m.today; if (!t || !t.day || !(t.sold || t.spent || t.fee)) return; m.ledger = [...(m.ledger || []), { day: t.day, sold: t.sold || 0, money: t.money || 0, tips: t.tips || 0, fee: t.fee || 0, spent: t.spent || 0, spentTrade: t.spentTrade || 0, visitors: t.visitors || 0 }].slice(-CONFIG.market.sell.ledgerDays); }
 export const dayNet = t => r2((t.money || 0) - (t.spentTrade || 0) - (t.fee || 0));   // trading: takings less what you bought to sell on and the fee
 export const ledgerRows = state => { const m = ensureMarket(state); return [...(m.ledger || []), ...(m.today?.day ? [{ ...m.today, live: true }] : [])]; };
-export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
+export const STALL_LOCKED = () => `Your stall needs a licence first: order one from the catalogue at the DELIVERY sign (${formatMoney(CONFIG.unlocks.stall)}). Buying here needs none`;
+export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at) return fail('You are not at the market'); if (open && !state.unlocks?.stall) return fail(STALL_LOCKED());
   if (open && !m.open && !feePaid(state)) { const fee = pitchFee(state); if (state.money < fee) return fail(`The pitch costs ${formatMoney(fee)} today`); state.money = r2(state.money - fee); m.today.fee = r2((m.today.fee || 0) + fee); m.today.feeDay = dayOf(state); }
   m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
 function buy(state, n) {

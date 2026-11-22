@@ -47,7 +47,8 @@ export function createState(seed = randomSeed()) {
     crate: { items: [], capacity: CONFIG.crate.capacity, lastSale: null, pickups: 0, pendingPickup: null },   // items: {species, q, qty}; pickups 1 = the cart also comes at noon
     seedRack: { trays: [{ item: null, readyAt: null, startedAt: null }] },   // trays: item {species, q, seeds}, readyAt in game minutes
     guide: { hidden: false, small: false },        // Build 166: the beginner's notebook
-    orders: [], deeds: 0,                         // catalogue orders on tonight's cart; land deeds waiting to be claimed
+    orders: [], deeds: 0, unlocks: {},   // Build 237: what you have bought or earned your way into (see CONFIG.unlocks)
+                            // catalogue orders on tonight's cart; land deeds waiting to be claimed
     objects: Object.fromEntries(MOVABLE.map(k => [k, BUILDINGS[k] ? { x: BUILDINGS[k].x, y: BUILDINGS[k].y } : null])),   // movable objects' positions (bench: null until placed)
     parcels: [], hasBench: false,
     hoe: { level: 0 }, hands: { level: 0 },       // hoe and quick-hands upgrades from the catalogue
@@ -156,8 +157,15 @@ export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
 export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1); };
 export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSlow : 1;
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
+// Build 237: unlocks. Bought ones are flags; earned ones open at a lifetime of sales (and stay open: lifetime only grows)
+export const stallOpen = state => !!state.unlocks?.stall;
+export const contractsOn = state => !!state.unlocks?.contracts && !!state.truck;
+export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime || 0) >= CONFIG.unlocks.cellar;
+export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
+export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
   M.ensureMarket(state);
+  if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
     if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
     st.crops = st.crops || {}; st.played = st.played || 0; st.walked = st.walked || 0; st.drove = st.drove || 0; }
@@ -2086,7 +2094,7 @@ export function makeModelFarm() {
   const state = createState(42); const w = state.world, tile = (x, y) => w.tiles[y * w.w + x]; state.guide.hidden = true;   // Build 168: no beginner's notebook on the model farm
   for (const key of ['0,0', '1,0', '0,1', '1,1', '2,0', '2,1', '3,0', '3,1']) if (!w.chunks.includes(key)) w.chunks.push(key);   // the clearing runs east to the forest road
   takeTools(state); fillCan(state); state.money = 1200; state.crate.extensions = 3; state.crate.capacity = CONFIG.crate.capacity + 3 * 12;
-  state.truck = { level: 0, bed: [] }; parkTruck(state); state.hasBench = true; state.hasCompost = true;
+  state.truck = { level: 0, bed: [] }; parkTruck(state); state.unlocks = { stall: true, contracts: true, cellar: true, exchange: true }; state.hasBench = true; state.hasCompost = true;
   const carrot = Object.values(state.species).find(sp => sp.name === 'Carrot');
   // pipe from the well down to the block's path, and the path itself: line from the generator, pipe to the sprinkler
   for (let y = BUILDINGS.well.y + 1; y <= 25; y++) tile(34, y).pipe = true;
@@ -2306,7 +2314,7 @@ export const GUIDE_STEPS = [
   { key: 'plant', title: 'Plant your seeds', hint: 'Pick the seeds in your pocket bar (1–5), then click the hoed bed.' },
   { key: 'water', title: 'Water the bed', hint: 'Fill the can at the well (click it with the can), then click the bed. Dry beds don\'t grow.' },
   { key: 'harvest', title: 'Harvest a crop', hint: 'When the plant is ripe an arrow bobs over it: click it. Keep the beds watered meanwhile.' },
-  { key: 'sell', title: 'Sell something', hint: 'Drop crops in the crate by the porch: the cart buys them overnight. Or put them on your stall at the market.' },
+  { key: 'sell', title: 'Sell something', hint: 'Drop crops in the crate by the porch: the cart buys them overnight. Later, a stall licence from the catalogue gives you your own stall at the market.' },
   { key: 'sleep', title: 'Sleep', hint: 'Click your bed in the house to end the day. The crate is paid for overnight.' },
   { key: 'order', title: 'Order from the catalogue', hint: 'The DELIVERY sign by the track is the catalogue: click it and order something (another seed tray, a better can, a sprinkler). It comes on tonight\'s cart.' },
 ];

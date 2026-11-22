@@ -2,6 +2,7 @@
 // wall, the trading counter where you buy and sell shares, the Bank (loans) on the left, the Treasury (bonds) on the right.
 // You go in at its door on the square and come out the same way; the door inside is in the front (bottom) wall.
 import { ensureMarket } from './market.js';
+import { CONFIG } from './config.js';
 
 const fail = msg => ({ ok: false, msg });
 export const HALL = {
@@ -42,6 +43,7 @@ export const inHall = state => !!state.market?.at && state.market.room === 'hall
 export function goHall(state) {
   const m = ensureMarket(state); if (!m.at) return fail('You are not at the market');
   if (m.room !== 'square') return fail('');
+  if (!(state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange)) return fail(`The Exchange opens to farms that have sold $${(CONFIG.unlocks.exchange / 1000).toFixed(0)}K in their life. Yours: $${((state.lifetime || 0) / 1000).toFixed(1)}K.`);   // Build 237
   if (state.carrying) return fail('Put down what you carry first');
   m.room = 'hall'; state.player.sit = null; state.player.x = HALL.door.x; state.player.y = HALL.door.y; state.player.dir = 'up';
   return { ok: true, msg: '' };

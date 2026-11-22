@@ -11,7 +11,7 @@ import { makeRng, hashString } from './rng.js';
 import { tileAt, BAY } from './world.js';
 import { addItem } from './items.js';
 import { salePrice, formatMoney, earn, tally } from './economy.js';
-import { dayOf, inBayOf, objTiles, chestTiles } from './sim.js';
+import { dayOf, inBayOf, objTiles, chestTiles, contractsOn } from './sim.js';
 import { scoville } from './genetics.js';
 
 const K = () => CONFIG.contracts;
@@ -24,8 +24,9 @@ const hasTrait = (sp, k) => k === 'regrow' ? !!sp?.genome.regrow : k === 'bounty
 
 export function contractsOf(state) {
   const C = state.contracts || (state.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 });
-  if (state.truck && !C.offers.length && C.offerDay !== dayOf(state)) refillOffers(state);   // the first offers come with the truck
-  if (state.truck && !C.wanted && C.wantedDay !== dayOf(state)) refreshWanted(state);   // and the first wanted notice
+  if (contractsOn(state) && !C.offers.length && C.offerDay !== dayOf(state)) refillOffers(state);   // the first offers come with the board (Build 237: bought, after the truck)
+  if (contractsOn(state) && !C.wanted && C.wantedDay !== dayOf(state)) refreshWanted(state);   // and the first wanted notice
+  if (contractsOn(state) && C.bulkDay !== dayOf(state)) refreshBulk(state);   // Build 237: and, once you've filled a few, a bulk order
   return C;
 }
 export const contractTier = state => Math.min(K().qty.length - 1, Math.floor((state.contracts?.standing || 0) / K().tierEvery));
@@ -88,6 +89,31 @@ export function refillOffers(state) {
   C.offers = C.offers.filter(o => o.until >= day);
   const r = makeRng(hashString(`contracts:${state.seed}:${day}:${C.next}`));
   for (let guard = 0; C.offers.length < K().offers && guard < 6; guard++) { const o = makeOffer(state, r); if (!o) break; C.offers.push({ ...o, id: C.next++, until: day + K().offerDays - 1 }); }
+}
+
+// ---------- bulk orders ----------
+// Build 237: once you have filled `bulk.after` contracts, one bulk order at a time goes up on the board: a crop you sell
+// every night, `bulk.nights` nights of what you sell of it, with a few nights over to do it in. Paid in full like any
+// contract, with a bigger bonus (and more standing) when it is filled; it doesn't take one of your contract slots.
+// What you sell of each crop a night is kept as a running average (C.sold), from the farm's own tally.
+export function noteSold(state) {
+  const C = state.contracts; if (!C) return; const now = Object.fromEntries(Object.entries(state.stats?.crops || {}).map(([id, c]) => [id, c.sold || 0]));
+  if (C.soldAt) { const k = K().bulk.keep; C.sold = C.sold || {}; for (const id of new Set([...Object.keys(now), ...Object.keys(C.sold)])) { const v = (C.sold[id] || 0) * k + Math.max(0, (now[id] || 0) - (C.soldAt[id] || 0)) * (1 - k); if (v >= 0.5) C.sold[id] = Math.round(v * 10) / 10; else delete C.sold[id]; } }
+  C.soldAt = now;
+}
+export const bulkOpen = state => (state.contracts?.done || 0) >= K().bulk.after;
+export function refreshBulk(state) {
+  const C = state.contracts, day = dayOf(state), B = K().bulk; C.bulkDay = day;
+  if (C.bulk && C.bulk.until >= day) return;
+  C.bulk = null; if (!bulkOpen(state) || C.active.some(c => c.bulk)) return;
+  const r = makeRng(hashString(`bulk:${state.seed}:${day}:${C.next}`)), pool = knownPool(state).filter(sp => sp.grown && (C.sold?.[sp.id] || 0) * B.nights[1] >= B.min);   // only a crop you sell enough of to fill one
+  if (!pool.length) return;
+  const weigh = sp => C.sold[sp.id] * sp.value;
+  let roll = r() * pool.reduce((a, sp) => a + weigh(sp), 0), sp = pool[pool.length - 1]; for (const p of pool) { roll -= weigh(p); if (roll <= 0) { sp = p; break; } }
+  const nightly = C.sold[sp.id], nights = r.range(B.nights[0], B.nights[1]);
+  const qty = Math.max(B.min, Math.round(nightly * nights / 50) * 50), each = Math.round(salePrice(state, { species: sp.id }) * 100) / 100;
+  C.bulk = { bulk: true, species: sp.id, qty, each, bonus: B.bonus, buyer: r.pick(['A wholesaler', 'A supermarket chain', 'A food distributor', 'A cannery', 'An army quartermaster']), id: C.next++,
+    days: Math.ceil(qty / Math.max(1, nightly)) + B.slack, until: day + B.onBoard - 1, nightly };
 }
 
 // ---------- wanted notices ----------
@@ -169,10 +195,12 @@ const hasPallet = state => palletTiles(state).length || state.carriedThing?.kind
 
 // ---------- taking one, giving one up, the night ----------
 export function acceptContract(state, id) {
-  const C = contractsOf(state), i = C.offers.findIndex(o => o.id === id), isW = C.wanted?.id === id; if (i < 0 && !isW) return { ok: false, msg: 'That offer has gone' };
+  const C = contractsOf(state), i = C.offers.findIndex(o => o.id === id), isW = C.wanted?.id === id, isB = C.bulk?.id === id; if (i < 0 && !isW && !isB) return { ok: false, msg: 'That offer has gone' };
+  if (!contractsOn(state)) return { ok: false, msg: 'You need the contract board first' };
   if (isW && !fitting(state, C.wanted).length) return { ok: false, msg: 'Nothing you grow fits it yet: breed one first' };
-  if (C.active.length >= contractSlots(state)) return { ok: false, msg: `You can run ${contractSlots(state) === 1 ? 'one contract' : contractSlots(state) + ' contracts'} at a time: standing brings more` };
-  const o = isW ? C.wanted : C.offers.splice(i, 1)[0], day = dayOf(state); if (isW) C.wanted = null;
+  if (isB && C.active.some(c => c.bulk)) return { ok: false, msg: 'One bulk order at a time' };
+  if (!isB && C.active.filter(c => !c.bulk).length >= contractSlots(state)) return { ok: false, msg: `You can run ${contractSlots(state) === 1 ? 'one contract' : contractSlots(state) + ' contracts'} at a time: standing brings more` };
+  const o = isW ? C.wanted : isB ? C.bulk : C.offers.splice(i, 1)[0], day = dayOf(state); if (isW) C.wanted = null; if (isB) C.bulk = null;
   C.active.push({ ...o, due: day + o.days - 1, delivered: 0, paid: 0, took: day });
   let msg = `${o.buyer}: ${specText(state, o)} by day ${day + o.days - 1}.`;
   if (!hasPallet(state)) { const at = freeBaySpot(state); if (at) { tileAt(state.world, at.x, at.y).obj = { kind: 'pallet', items: [] }; state.beltRev = (state.beltRev || 0) + 1; msg += ' The haulier left a contract pallet in the bay.'; } else { addItem(state.chest, { kind: 'pallet', qty: 1 }); msg += ' The bay is full: the contract pallet is in the chest.'; } }
@@ -203,12 +231,14 @@ export function contractNight(state) {
   out.paid = Math.round(out.paid * 100) / 100;
   if (out.n) out.lines.push(`The truck took ${out.n} off the contract pallet: +${formatMoney(out.paid)}.`);
   for (const c of C.active.slice()) {
-    if (c.delivered >= c.qty) { const bonus = Math.round(c.paid * K().bonus * 100) / 100; out.paid += bonus; earn(state, 'contracts', bonus); C.standing++; C.done++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer} has all ${c.qty}: contract done, +${formatMoney(bonus)} bonus. Standing ${C.standing}.`); }
+    if (c.delivered >= c.qty) { const bonus = Math.round(c.paid * (c.bonus ?? K().bonus) * 100) / 100; out.paid += bonus; earn(state, 'contracts', bonus); C.standing += c.bulk ? K().bulk.standing : 1; C.done++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer} has all ${c.qty}: contract done, +${formatMoney(bonus)} bonus. Standing ${C.standing}.`); }
     else if (day >= c.due) { const fee = forfeitOf(c); out.paid -= fee; C.standing = Math.max(0, C.standing - 1); C.failed++; C.active.splice(C.active.indexOf(c), 1); out.lines.push(`${c.buyer}'s contract ran out ${c.qty - c.delivered} short: ${formatMoney(fee)} forfeit, and your standing slips.`); }
   }
   out.paid = Math.round(out.paid * 100) / 100;
   state.money = Math.max(0, Math.round((state.money + out.paid) * 100) / 100);
-  if (state.truck) { const had = C.wanted?.id; refreshWanted(state); if (C.wanted && C.wanted.id !== had) out.lines.push(`A wanted notice is up on the board: ${specText(state, C.wanted)}.`); }
-  if (state.truck) { refillOffers(state); if (C.offers.length) out.lines.push(`${C.offers.length} ${C.offers.length === 1 ? 'contract offer is' : 'contract offers are'} on the board in the bay.`); }
+  noteSold(state);   // Build 237: what you sell of each crop a night, for the size of a bulk order
+  if (contractsOn(state)) { const had = C.wanted?.id; refreshWanted(state); if (C.wanted && C.wanted.id !== had) out.lines.push(`A wanted notice is up on the board: ${specText(state, C.wanted)}.`); }
+  if (contractsOn(state)) { const hb = C.bulk?.id; refreshBulk(state); if (C.bulk && C.bulk.id !== hb) out.lines.push(`A bulk order is up on the board: ${specText(state, C.bulk)}, ${formatMoney(contractValue(C.bulk))} all told.`); }
+  if (contractsOn(state)) { refillOffers(state); if (C.offers.length) out.lines.push(`${C.offers.length} ${C.offers.length === 1 ? 'contract offer is' : 'contract offers are'} on the board in the bay.`); }
   return out;
 }
