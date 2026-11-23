@@ -740,3 +740,10 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .kt-set .band { position: absolute; top: 0; bottom: 0; background: rgba(95, 161, 74, 0.5); border-left: 2px solid #4a8a3a; border-right: 2px solid #4a8a3a; }
 .kt-set b { position: absolute; top: -4px; width: 6px; height: 18px; background: #3b2314; transition: left 0.15s; } .kt-set.off b { background: #a0462f; } .kt-set.ok b { background: #2f6a2a; }
 .kt-set span { position: absolute; top: 15px; font-size: 6px; color: #6b5b4a; } .kt-set span:nth-of-type(1) { left: 0; } .kt-set span:nth-of-type(2) { left: 42%; } .kt-set span:nth-of-type(3) { right: 0; }
+/* Build 246: the filter, tidied */
+#panel-box[data-key="filter"] { width: 820px; max-width: 96vw; }
+.flt-dir { font-size: 11px; } .flt-sum { font-size: 8px; line-height: 1.7; background: #efdcb0; border: 2px solid #c9a86c; padding: 4px 6px; margin: 6px 0 4px; min-height: 22px; } .flt-sum span { color: #8c5a2b; text-transform: uppercase; font-size: 7px; letter-spacing: 1px; margin-right: 4px; } .flt-sum i { color: #8a7a5a; }
+.flt-groups { display: grid; grid-template-columns: 48px 1fr; gap: 4px 6px; align-items: start; margin-top: 6px; }
+.flt-g { font-size: 7px; color: #8c5a2b; text-transform: uppercase; letter-spacing: 1px; padding-top: 5px; }
+.flt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; } .flt-row button { margin: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt-slots .pslot { width: 40px; height: 40px; } .flt-slots .pslot canvas { width: 32px; height: 32px; left: 2px; top: 2px; }

@@ -1707,6 +1707,7 @@ export const FILTER_TYPES = [
   ['regrow', 'Regrows', (it, sp) => !!sp?.genome.regrow], ['once', 'Doesn\'t regrow', (it, sp) => !sp?.genome.regrow],
   ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product],
   ['golden', 'Golden', (it, sp) => !!sp?.genome.traits?.golden], ['glowing', 'Glowing', (it, sp) => !!sp?.genome.traits?.glowing],
+  ['sweet', 'Sweet', (it, sp) => (sp?.genome.sugar ?? 0) >= 0.6],   // Build 246: sweet enough for jam (or for the sugar works)
   ['frostHardy', 'Frost-hardy', (it, sp) => !!sp?.genome.traits?.frostHardy], ['bounty', 'Bounty', (it, sp) => !!sp?.genome.traits?.multiHarvest],
   ['contract', 'For a contract', (it, sp, state) => !!state && contractWants(state, it)],   // Build 199: what a contract still needs
   ['bred', 'Bred', (it, sp) => !!sp?.parents], ['sterile', 'Sterile', (it, sp) => !!sp?.sterile],
@@ -1714,6 +1715,8 @@ export const FILTER_TYPES = [
   ['grain', 'Grain', (it, sp) => sp?.genome.family === 'grain'], ['bush', 'Berries', (it, sp) => sp?.genome.family === 'bush'], ['flower', 'Flowers', (it, sp) => sp?.genome.family === 'flower'],
 ];
 const FTYPE = Object.fromEntries(FILTER_TYPES.map(([k, w, f]) => [k, { word: w, test: f }]));
+// Build 246: the panel shows the types in groups
+export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract']]];
 export const FILTER_CROPS = 6;   // samples a way holds
 export function filterSetup(state, o, outs) {
   const two = outs.slice(0, 2);

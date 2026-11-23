@@ -717,25 +717,28 @@ export class UI {
       if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it sorts once the belt runs.')));
       const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
       if (!v.two.some(oo => oo.dir === this.filterSide)) this.filterSide = v.two[0].dir;
-      body.appendChild(el('div', 'muted', 'Each way takes what it names: a type, or crops you put in. A crop goes the way that names it; anything neither way names goes the way marked for everything else. Name the same crop or type on both ways and they take turns, half each. When a way is full, its crops wait for it.'));
+      body.appendChild(el('div', 'muted', 'Each way takes what it names. What neither names goes the way marked Everything else. Name the same thing on both ways and they take turns, half each. A full way waits.'));   // Build 246: grouped and tidied
       const cols = el('div', 'flt-cols');
       for (const oo of v.two) {
-        const w = v.ways[oo.dir], on = this.filterSide === oo.dir, col = el('div', 'flt-col' + (on ? ' on' : ''));
+        const w = v.ways[oo.dir], on = this.filterSide === oo.dir, col = el('div', 'flt-col' + (on ? ' on' : '')), isRest = v.rest.dir === oo.dir;
         col.onclick = () => { if (this.filterSide !== oo.dir) { this.filterSide = oo.dir; this.refresh(); } };
-        const head = el('div', 'flt-head', `<b>${esc(word(oo))}</b>`), rest = el('button', v.rest.dir === oo.dir ? 'primary small' : 'small', 'Everything else');
+        const head = el('div', 'flt-head', `<b class="flt-dir">${esc(word(oo))}</b>`), rest = el('button', isRest ? 'primary small' : 'small', 'Everything else');
         rest.title = 'Crops neither way names go this way'; rest.onclick = e => { e.stopPropagation(); done(S.setFilterRest(s, x, y, oo.dir)); }; head.appendChild(rest); col.appendChild(head);
-        col.appendChild(el('div', 'flt-lbl', 'Types'));
-        const chips = el('div', 'flt-chips');
-        for (const [k, wd] of S.FILTER_TYPES) { const b = el('button', w.types.includes(k) ? 'primary small' : 'small', esc(wd)); b.onclick = e => { e.stopPropagation(); done(S.toggleFilterType(s, x, y, oo.dir, k)); }; chips.appendChild(b); }
-        col.appendChild(chips);
-        col.appendChild(el('div', 'flt-lbl', `Crops · ${w.crops.length} / ${S.FILTER_CROPS}${on ? ' · your crops below go in here' : ' · click here, then a crop below'}`));
-        const slots = el('div', 'pslots');
+        // what it takes, at a glance
+        const said = S.filterWords(s, w), sum = el('div', 'flt-sum'); sum.innerHTML = `<span>Takes</span> ${said ? esc(said) + (isRest ? ', and everything else' : '') : isRest ? 'everything else' : '<i>nothing yet</i>'}`; col.appendChild(sum);
+        { const other = v.two.find(q => q.dir !== oo.dir), ow = other && v.ways[other.dir], split = ow ? [...w.types.filter(k => ow.types.includes(k)).map(k => S.FILTER_TYPES.find(f => f[0] === k)?.[1].toLowerCase()), ...w.crops.filter(c => ow.crops.includes(c)).map(c => s.species[c]?.name)].filter(Boolean) : [];
+          if (split.length) col.appendChild(el('div', 'pc-note', `Split with ${esc(name(other.dir).toLowerCase())}, half each: ${esc(split.join(', '))}.`)); }   // Build 235
+        // the types, a row a group
+        const grid = el('div', 'flt-groups');
+        for (const [g0, keys] of S.FILTER_GROUPS) { grid.appendChild(el('div', 'flt-g', esc(g0))); const row = el('div', 'flt-row');
+          for (const k of keys) { const wd = S.filterTypeWord(k), b = el('button', w.types.includes(k) ? 'primary small' : 'small', esc({ once: 'Picked once', contract: 'Contracts' }[k] || wd)); b.title = wd; b.onclick = e => { e.stopPropagation(); done(S.toggleFilterType(s, x, y, oo.dir, k)); }; row.appendChild(b); }
+          grid.appendChild(row); }
+        col.appendChild(grid);
+        col.appendChild(el('div', 'flt-lbl', `Crops by name · ${w.crops.length} / ${S.FILTER_CROPS}${on ? '' : ' · click this side first'}`));
+        const slots = el('div', 'pslots flt-slots');
         for (const id of w.crops) { const sl = this.pslot({ kind: 'crop', species: id, qty: 1 }, s.species); sl.title = `${s.species[id]?.name || '?'}: click to take it out`; sl.onclick = e => { e.stopPropagation(); done(S.removeFilterCrop(s, x, y, oo.dir, id)); }; slots.appendChild(sl); }
         if (w.crops.length < S.FILTER_CROPS) slots.appendChild(this.pslot(null, s.species, { hint: on ? 'put in' : '' }));
         col.appendChild(slots);
-        { const other = v.two.find(q => q.dir !== oo.dir), ow = other && v.ways[other.dir], split = ow ? [...w.types.filter(k => ow.types.includes(k)).map(k => S.FILTER_TYPES.find(f => f[0] === k)?.[1].toLowerCase()), ...w.crops.filter(c => ow.crops.includes(c)).map(c => s.species[c]?.name)].filter(Boolean) : [];
-          if (split.length) col.appendChild(el('div', 'pc-note', `Split with ${esc(name(other.dir).toLowerCase())}, half each: ${esc(split.join(', '))}.`)); }   // Build 235
-        const said = S.filterWords(s, w); col.appendChild(el('div', 'muted', said ? `Takes ${esc(said)}${v.rest.dir === oo.dir ? ', and everything else' : ''}.` : v.rest.dir === oo.dir ? 'Takes everything else.' : 'Takes nothing yet.'));
         cols.appendChild(col);
       }
       body.appendChild(cols);

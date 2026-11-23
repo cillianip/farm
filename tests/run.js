@@ -2940,6 +2940,11 @@ await test('Build 245: the sugar works turns root crops into sugar by their swee
   assert.equal(S.sinkKindAt(s, K.x, K.y), 'sugarworks'); const load = [{ species: straw.id, q: 0, qty: 2 }, { species: carrot.id, q: 0, qty: 3 }];
   S.sugarWorksTake(s, sw, load); assert.equal(S.heldOf(sw), 3); assert.equal(load.length, 1); assert.equal(load[0].species, straw.id);
 });
+await test('Build 246: the filter has a Sweet type (sweet enough for jam or the sugar works), and every type sits in one of the panel\'s groups', async () => {
+  const CAT = await import('../src/catalog.js'); const s = newFarm(51), sweet = S.FILTER_TYPES.find(f => f[0] === 'sweet');
+  assert.ok(sweet[2]({}, CAT.seedSpecies(s, 'strawberry')) && !sweet[2]({}, byName(s, 'Potato')), 'strawberries are sweet, potatoes not');
+  const grouped = S.FILTER_GROUPS.flatMap(g => g[1]); assert.deepEqual([...grouped].sort(), S.FILTER_TYPES.map(f => f[0]).sort(), 'every type in a group, once');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
