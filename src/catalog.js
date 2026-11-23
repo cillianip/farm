@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import * as W from './world.js';
 import { BUILDINGS } from './world.js';
-import { parkTruck, makeBarrow, makeForklift, extraCount, fitPockets } from './sim.js';
+import { parkTruck, makeBarrow, makeForklift, extraCount, fitPockets, kitchenShown, kitchenOpen, labelOf } from './sim.js';
 import { makeSpecies, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem } from './items.js';
@@ -94,6 +94,8 @@ export function catalog(state) {
     CONFIG.chest.field.tiers.forEach((tier, lv) => items.push({ id: lv ? 'chest' + lv : 'chest', group: 'Stations', family: 'Field chest', tier: ['Small', 'Large', 'Great'][lv], name: tier.name, effect: `Holds ${tier.slots} stacks. Carry it to where you want it, yard or farm; click it with something in hand to put the stack away, E opens it · hold on it to lift it, contents and all · belt can end at it`, level: '', price: tier.price, blocked: null }));
     { const U = CONFIG.unlocks, st = !!state.unlocks?.stall || pendingCount(state, 'stall') > 0, ct = !!state.unlocks?.contracts || pendingCount(state, 'contracts') > 0;   // Build 237: bought ways to sell
       items.push({ id: 'stall', group: 'Stations', name: 'Market stall licence', effect: 'Your own stall on the market square: set your prices, bargain with shoppers and sell far more of a kind at a good price than the cart takes. Buying from the merchants needs no licence', level: st ? 'owned' : '', price: U.stall, blocked: st ? 'You have it' : null });
+      if (kitchenShown(state)) { const kt = kitchenOpen(state) || pendingCount(state, 'kitchen') > 0;   // Build 242: the kitchen, once the farm has sold enough
+        items.push({ id: 'kitchen', group: 'Stations', name: 'The kitchen', effect: `A new part of the farm: cook your crops into jarred goods under your own label, sold to the grocer's van each evening, apart from the truck. Comes with the Kitchen supplies sign (stoves, jars, more floor), a dispatch crate and ${CONFIG.kitchen.startFloor} tiles of kitchen floor`, level: kt ? 'owned' : '', price: CONFIG.kitchen.price, blocked: kt ? 'You have it' : null }); }
       items.push({ id: 'contracts', group: 'Stations', name: 'Contract board', effect: 'Buyers pin orders on the board in the loading bay: lots of one kind by a day, every crop paid in full with no cheaper share, and a bonus when it is filled. A contract pallet of its own goes on the truck each night, beside the crates. Later, bulk orders', level: ct ? 'owned' : '', price: U.contracts, blocked: ct ? 'You have it' : !state.truck && !pendingCount(state, 'truck') ? 'Needs the truck' : null }); }
     { const has = !!state.truck?.midday || pendingCount(state, 'midday') > 0;   // Build 218: the midday run
       items.push({ id: 'midday', group: 'Stations', name: 'Midday run', effect: `The truck also goes at noon with whatever is loaded, sold at once, and is back by 1pm for the night's load: two loads a day. The day's full-price share is shared between the runs`, level: has ? 'owned' : '', price: CONFIG.truck.midday.price, blocked: has ? 'You have it' : !state.truck ? 'Needs the truck' : null }); }
@@ -183,8 +185,20 @@ export function bankItems(state) {
   return items;
 }
 
+// Build 242: the Kitchen supplies sign's own catalogue: floor, stoves, jars, more dispatch crates. Same cart, same orders
+export function kitchenItems(state) {
+  const KC = CONFIG.kitchen, on = kitchenOpen(state), no = on ? null : 'Open the kitchen first';
+  const items = [
+    { id: 'kfloor', group: 'Kitchen', name: `Kitchen floor ×${KC.floor.pack}`, effect: 'Quarry tiles, laid one at a time like beds. Every kitchen station stands on the floor; power line and pipe can run under it. The hoe lifts a tile back', level: '', price: KC.floor.price, blocked: no },
+    { id: 'stove', group: 'Kitchen', name: 'Stove', effect: `A range with a pot, on the power line. Fill the pot with up to ${KC.pot} crops, set the heat and take it off when it sets. Low is slow and kind, high is quick and burns. Draws ${KC.heats.slice(1).map(h => h.power).join(' / ')} power by its heat`, level: '', price: KC.stove.price, blocked: no },
+    { id: 'jars', group: 'Kitchen', name: `Jars ×${KC.jars.pack}`, effect: `Glass jars with lids, labelled ${labelOf(state)}. Every jar of jam goes into one; only jarred goods go to the van`, level: '', price: KC.jars.price, blocked: no },
+    { id: 'dispatch', group: 'Kitchen', name: 'Dispatch crate', effect: `The grocer's van empties every dispatch crate each evening. Holds ${KC.dispatch.holds} jars. It stands on the kitchen floor`, level: '', price: KC.dispatch.price, blocked: no },
+  ];
+  for (const it of items) it.afford = !it.blocked && state.money >= it.price;
+  return items;
+}
 export function placeOrder(state, id) {
-  const item = (/^(loan|repay|bond):/.test(id) ? bankItems(state) : catalog(state)).find(i => i.id === id);
+  const item = (/^(loan|repay|bond):/.test(id) ? bankItems(state) : [...catalog(state), ...kitchenItems(state)]).find(i => i.id === id);
   if (!item) return { ok: false, msg: 'Not in the catalogue' };
   if (item.blocked) return { ok: false, msg: item.blocked };
   if (state.money < item.price && !id.startsWith('repay:')) return { ok: false, msg: 'Not enough money' };   // a payment short of the row's sum still pays what you have
@@ -255,6 +269,11 @@ export function collectParcels(state) {
     else if (/^truck2\d?$/.test(o.id)) { const lv = +o.id.slice(6) || 0, tier = CONFIG.truck.tiers[lv]; state.truck2 = { ...(state.truck2 || {}), level: lv, bed: state.truck2?.bed || [] }; parkTruck(state, 1); lines.push(`Second truck: a ${tier.name.toLowerCase()} parks in its own lane along the far side of the bay, ${tier.slots} crate slots. Load either; the pushers fill whichever has room`); }   // Build 219
     else if (/^truck\d?$/.test(o.id)) { const lv = +o.id.slice(5) || 0, tier = CONFIG.truck.tiers[lv]; state.truck = { ...(state.truck || {}), level: lv, bed: state.truck?.bed || [] }; parkTruck(state); lines.push(lv ? `${tier.name}: ${tier.slots} crate slots` : 'The truck is parked at the end of the track and the porch crate is gone. Crates are free: click the gravel of the bay to set one, fill it, then carry it to the truck'); }
 
+    else if (o.id === 'kitchen') { state.kitchen = { ...(state.kitchen || {}), on: true, book: state.kitchen?.book || {} }; for (const it of [{ kind: 'ksign', qty: 1 }, { kind: 'dispatch', qty: 1 }, { kind: 'kfloor', qty: CONFIG.kitchen.startFloor }]) { const left = addItem(state.inventory, it); if (left) addItem(state.chest, { ...it, qty: left }); } lines.push('The kitchen: a sign, a dispatch crate and kitchen floor. Lay the floor, set the sign on your land and order a stove from it'); }   // Build 242
+    else if (o.id === 'kfloor') { const it = { kind: 'kfloor', qty: CONFIG.kitchen.floor.pack }; const left = addItem(state.inventory, it); if (left && addItem(state.chest, { ...it, qty: left })) { keep.push(o); lines.push('Kitchen floor: no room in your pockets or the chest'); continue; } lines.push(`Kitchen floor ×${CONFIG.kitchen.floor.pack}`); }
+    else if (o.id === 'jars') { const it = { kind: 'jar', qty: CONFIG.kitchen.jars.pack }; const left = addItem(state.inventory, it); if (left && addItem(state.chest, { ...it, qty: left })) { keep.push(o); lines.push('Jars: no room in your pockets or the chest'); continue; } lines.push(`Jars ×${CONFIG.kitchen.jars.pack}, labelled ${labelOf(state)}`); }
+    else if (o.id === 'stove') { if (!land(o, { kind: 'stove', qty: 1 }, 'Stove: set it on the kitchen floor, with power line under it')) continue; }
+    else if (o.id === 'dispatch') { if (!land(o, { kind: 'dispatch', qty: 1 }, 'Dispatch crate: set it on the kitchen floor')) continue; }
     else if (o.id === 'stall') { state.unlocks = { ...(state.unlocks || {}), stall: true }; lines.push('Market stall licence: your stall on the square is yours to open'); }   // Build 237
     else if (o.id === 'contracts') { state.unlocks = { ...(state.unlocks || {}), contracts: true }; lines.push('Contract board: buyers will pin orders on the board in the bay'); }
     else if (o.id === 'deed') { state.deeds = (state.deeds || 0) + 1; lines.push('Land deed: claim a plot'); }

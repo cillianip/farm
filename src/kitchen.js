@@ -1,0 +1,204 @@
+// The kitchen (Build 242, K1): a new part of the farm, opened from the catalogue once the farm has sold enough. Its own
+// floor (laid tile by tile, like beds), its own sign and catalogue (Kitchen supplies), a stove on the power line with a
+// pot, jars that carry your farm's label, and a dispatch crate the grocer's van empties each evening, apart from the truck.
+// Cooking: each crop brings a taste from its genes (sweet, tart, earthy, heat, floral, body). A dish has a target taste;
+// the closer the pot lands, the better, and some pairs lift each other or clash. The heat sets how fast it cooks: take
+// it off in the set window. Everything shows live. A dish is worth what went into it at full price, times one multiplier
+// for its grade (capped by how complex the dish is), shared over the jars: nothing comes from nothing, nothing compounds.
+import { CONFIG } from './config.js';
+import { tileAt } from './world.js';
+import { addItem, removeFromSlot, hasRoom } from './items.js';
+import { salePrice, formatMoney, earn } from './economy.js';
+import { dayOf, objTiles, machinePowered, demandFactor } from './sim.js';
+
+const K = () => CONFIG.kitchen;
+const fail = msg => ({ ok: false, msg });
+const r2 = v => Math.round(v * 100) / 100;
+export const kitchenOpen = state => !!state.kitchen?.on;
+export const kitchenShown = state => kitchenOpen(state) || (state.lifetime || 0) >= K().gate;
+export const labelOf = state => `${state.player?.name || 'Your'}'s Farm`;
+export const ensureKitchen = state => state.kitchen || (state.kitchen = { on: false, book: {} });
+
+// ---------- taste ----------
+export const TASTES = [['sweet', 'Sweet'], ['tart', 'Tart'], ['earthy', 'Earthy'], ['heat', 'Heat'], ['floral', 'Floral'], ['body', 'Body']];
+// what one crop tastes of, 0..1 each, from its genes and its family
+export function tasteOf(sp) {
+  const g = sp?.genome || {}, f = g.family, sugar = g.sugar ?? 0.4;
+  return {
+    sweet: Math.min(1, sugar * (f === 'bush' || f === 'vine' ? 1.1 : f === 'root' || f === 'grain' ? 0.7 : 0.9)),
+    tart: f === 'bush' || f === 'vine' ? Math.min(1, 0.35 + (1 - sugar) * 0.6) : f === 'gourd' ? 0.12 : 0.05,
+    earthy: f === 'root' ? 0.8 : f === 'grain' ? 0.65 : f === 'gourd' ? 0.35 : 0.05,
+    heat: Math.min(1, g.heat || 0),
+    floral: f === 'flower' ? 0.85 : 0,
+    body: Math.min(1, (g.size ?? 0.5) * 0.8 + (f === 'gourd' || f === 'grain' ? 0.2 : 0)),
+  };
+}
+// the pot's taste: the average of what is in it, crop by crop
+export function mixTaste(state, pot) {
+  const out = Object.fromEntries(TASTES.map(([k]) => [k, 0])); let n = 0;
+  for (const it of pot || []) { const t = tasteOf(state.species[it.species]); for (const [k] of TASTES) out[k] += t[k] * it.qty; n += it.qty; }
+  if (n) for (const [k] of TASTES) out[k] = Math.round(out[k] / n * 100) / 100;
+  return out;
+}
+// Dish types. target: the taste it wants, each a [low, high] band; weight: how much each matters; cap: the most its
+// grade can multiply (simple dishes stop low; complex ones, later, go higher)
+export const DISHES = {
+  jam: { name: 'Jam', jar: 'jar', perJar: 2, cap: 3,
+    target: { sweet: [0.62, 0.9], tart: [0.2, 0.45], earthy: [0, 0.12], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1] },
+    weight: { sweet: 1.4, tart: 0.8, earthy: 1.2, heat: 0.6, floral: 0.4, body: 0 } },
+};
+// pairs that lift each other or clash, read off the pot's taste
+export function pairsOf(t) {
+  const out = [];
+  if (t.sweet >= 0.5 && t.tart >= 0.2) out.push({ k: 'sweet-tart', good: 0.06, word: 'sweet and tart lift each other' });
+  if (t.sweet >= 0.5 && t.heat >= 0.15 && t.heat <= 0.6) out.push({ k: 'sweet-heat', good: 0.1, word: 'sweet heat: it shouldn\'t work, but it does' });
+  if (t.sweet >= 0.4 && t.earthy >= 0.3) out.push({ k: 'sweet-earthy', good: -0.12, word: 'earthy and sweet fight each other' });
+  if (t.floral >= 0.25 && t.heat >= 0.25) out.push({ k: 'floral-heat', good: -0.1, word: 'the heat burns the flowers away' });
+  if (t.floral >= 0.15 && t.floral <= 0.45 && t.sweet >= 0.5) out.push({ k: 'floral-sweet', good: 0.04, word: 'a scent of flowers' });
+  return out;
+}
+// how close the taste lands to the dish's target: 1 inside every band, less the further out
+export function balanceOf(dish, t) {
+  const D = DISHES[dish]; let miss = 0, wsum = 0;
+  for (const [k] of TASTES) { const [lo, hi] = D.target[k], w = D.weight[k], v = t[k]; wsum += w; miss += w * (v < lo ? lo - v : v > hi ? v - hi : 0); }
+  return Math.max(0, 1 - 2.2 * miss / Math.max(1, wsum));
+}
+// the cooking: doneness 0..100; set between `window`, best at `best`; past it, it catches; 100 is burnt
+export function cookScore(done) {
+  const [lo, hi] = K().window, best = K().best;
+  if (done >= 100) return 0;
+  if (done < lo) return Math.max(0, 0.6 * done / lo);
+  if (done <= hi) return 1 - 0.4 * Math.abs(done - best) / Math.max(best - lo, hi - best);
+  return Math.max(0.1, 0.6 - 0.5 * (done - hi) / (100 - hi));
+}
+export const GRADES = [{ word: 'Poor', mult: 0.8 }, { word: 'Fair', mult: 1.5 }, { word: 'Good', mult: 2 }, { word: 'Fine', mult: 3 }, { word: 'Excellent', mult: 5 }, { word: 'Masterpiece', mult: 8 }];
+export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 0;   // a simple dish tops out at Fine; Excellent and Masterpiece wait for complex dishes
+// Everything about the pot as it stands: taste, balance, pairs, cooking, the grade and what each jar would fetch
+export function judge(state, o) {
+  const dish = o.dish || 'jam', D = DISHES[dish], pot = o.pot || [], n = pot.reduce((a, it) => a + it.qty, 0);
+  const t = mixTaste(state, pot), pairs = pairsOf(t), bal = Math.max(0, Math.min(1, balanceOf(dish, t) + pairs.reduce((a, p) => a + p.good, 0)));
+  const stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0), slow = o.slowShare || 0;
+  const score = n ? Math.min(1, bal * 0.6 + cook * 0.3 + stars * 0.1 + 0.05 * slow) : 0, grade = gradeOfScore(score), mult = Math.min(D.cap, GRADES[grade].mult);
+  const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0)), jars = Math.floor(n / D.perJar);
+  const each = jars ? r2(raw * mult / jars) : 0;
+  return { dish, taste: t, pairs, balance: bal, cook, stars, score, grade, mult, raw, jars, each, n, name: dishName(state, pot, dish, t), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0) };
+}
+// ---------- names and notes ----------
+const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
+export function dishName(state, pot, dish, t = mixTaste(state, pot)) {
+  const D = DISHES[dish], lead = leadOf(pot).filter((it, i, a) => a.findIndex(b => b.species === it.species) === i), nm = id => state.species[id]?.name || '?';
+  if (!lead.length) return `Empty pot`;
+  const word = lead.some(it => state.species[it.species]?.genome.traits?.golden) ? 'Golden ' : lead.some(it => state.species[it.species]?.genome.traits?.glowing) ? 'Glowing ' : t.heat >= 0.15 ? (t.heat >= 0.45 ? 'Fiery ' : 'Spiced ') : t.floral >= 0.2 ? 'Scented ' : '';
+  const n = lead.reduce((a, it) => a + it.qty, 0), main = lead.filter(it => it.qty / n >= 0.2);
+  const what = main.length > 2 ? 'Harvest' : main.length === 2 ? `${nm(main[0].species)} & ${nm(main[1].species)}` : nm(lead[0].species);
+  return `${word}${what} ${D.name}`;
+}
+export function tastingNote(state, pot, dish, t, pairs, bal, done) {
+  if (!pot?.length) return 'Nothing in the pot yet.';
+  if (done >= 100) return 'Burnt black. Only the compost will want it.';
+  const bad = pairs.find(p => p.good < 0), good = pairs.find(p => p.good > 0), T = DISHES[dish].target;
+  let s = bal >= 0.85 ? 'Spot on for a jam' : bal >= 0.6 ? 'A decent jam' : bal >= 0.35 ? 'Not much of a jam' : 'Hardly a jam at all';
+  if (t.sweet < T.sweet[0] - 0.15) s += ': it needs something much sweeter'; else if (t.sweet < T.sweet[0]) s += ': a touch more sweetness'; else if (t.earthy > T.earthy[1] + 0.2) s += ': it tastes of the field'; else if (t.tart < T.tart[0]) s += ': flat, it wants something tart';
+  if (bad) s += `. ${bad.word[0].toUpperCase() + bad.word.slice(1)}`; else if (good) s += `. ${good.word[0].toUpperCase() + good.word.slice(1)}`;
+  const [lo, hi] = K().window; s += done < lo * 0.5 ? '.' : done < lo ? '. Still runny.' : done <= hi ? '. Set just right.' : '. It is catching on the bottom!';
+  return s.replace(/\.\./g, '.');
+}
+
+// ---------- the stove ----------
+export const stoveTiles = state => objTiles(state, 'stove');
+export const heatOf = o => K().heats[Math.max(0, Math.min(K().heats.length - 1, o?.heat || 0))];
+export const potCount = o => (o?.pot || []).reduce((a, it) => a + it.qty, 0);
+export function addToPot(state, x, y, slotIndex, n = 1) {
+  const t = tileAt(state.world, x, y), o = t?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'stove') return fail('');
+  if (o.ready || o.burnt) return fail(o.burnt ? 'Scrape the burnt pot out first' : 'Jar what is in the pot first');
+  if (it?.kind !== 'crop') return fail('Only fresh crops go in the pot');
+  const room = K().pot - potCount(o); if (room <= 0) return fail(`The pot holds ${K().pot}`);
+  const take = Math.min(n, it.qty, room); o.pot = o.pot || []; const have = o.pot.find(p => p.species === it.species && (p.q || 0) === (it.q || 0));
+  if (have) have.qty += take; else o.pot.push({ species: it.species, q: it.q || 0, qty: take });
+  removeFromSlot(state.inventory, slotIndex, take); o.dish = o.dish || 'jam';
+  return { ok: true, msg: '', float: `+${take}` };
+}
+export function takeFromPot(state, x, y, i) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove' || !o.pot?.[i]) return fail('');
+  if ((o.done || 0) > 0) return fail('It is cooking: what is in stays in');
+  const p = o.pot[i], left = addItem(state.inventory, { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty }); if (left === p.qty) return fail('No pocket free');
+  if (left) p.qty = left; else o.pot.splice(i, 1); return { ok: true, msg: '' };
+}
+export function setHeat(state, x, y, h) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove' || !(h >= 0 && h < K().heats.length)) return fail('');
+  if (h && !potCount(o)) return fail('Put something in the pot first'); if (h && (o.ready || o.burnt)) return fail(o.burnt ? 'Scrape the burnt pot out first' : 'Jar what is in the pot first');
+  o.heat = h; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '' };
+}
+// Each game minute on a powered stove the pot cooks by its heat; at 100 it is burnt
+export function cookTick(state, dtMinutes) {
+  for (const { x, y, t } of stoveTiles(state)) {
+    const o = t.obj; if (!o.heat || !potCount(o) || o.ready || o.burnt || !machinePowered(state, x, y)) continue;
+    const H = heatOf(o), before = o.done || 0; o.done = Math.min(100, before + H.rate * dtMinutes);
+    o.slowMins = (o.slowMins || 0) + (o.heat === 1 ? dtMinutes : 0); o.allMins = (o.allMins || 0) + dtMinutes; o.slowShare = o.slowMins / o.allMins;
+    if (o.done >= 100) { o.burnt = true; o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; }
+  }
+}
+// Take it off the heat: the batch is what it is now, and waits in the pot to be jarred
+export function takeOff(state, x, y) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove') return fail(''); if (!potCount(o)) return fail('The pot is empty');
+  if (o.burnt) return fail('Burnt: scrape it out'); if (!(o.done > 0)) return fail('It hasn\'t cooked yet: turn the heat on');
+  const J = judge(state, o); if (!J.jars) return fail(`Too little for a jar: ${DISHES[J.dish].perJar} crops make one`);
+  o.heat = 0; state.lineRev = (state.lineRev || 0) + 1;
+  o.ready = { dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species) };
+  const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) });
+  e.made += J.jars; if (J.grade > e.best) { e.best = J.grade; e.note = J.note; e.each = J.each; } e.colours = o.ready.colours; e.from = o.ready.from;
+  return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} jars' worth, ${formatMoney(J.each)} each` };
+}
+// Into jars from your pockets (and the chest by the porch); each jar carries your label
+export function jarIt(state, x, y) {
+  const o = tileAt(state.world, x, y)?.obj, R = o?.ready; if (!R) return fail('Nothing ready to jar');
+  const have = invs(state).reduce((a, inv) => a + inv.slots.reduce((b, it) => b + (it?.kind === 'jar' ? it.qty : 0), 0), 0); if (!have) return fail('No empty jars: order some at the Kitchen supplies sign');
+  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, colours: R.colours, label: labelOf(state), qty: 1 };
+  let made = 0;
+  while (made < R.jars && takeJar(state)) { if (addItem(state.inventory, { ...dishIt })) { addItem(state.inventory, { kind: 'jar', qty: 1 }); break; } made++; }
+  if (!made) return fail('No pocket free for the jars');
+  R.jars -= made; if (!R.jars) { o.ready = null; o.pot = []; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0; }
+  return { ok: true, msg: R.jars ? `${made} jarred: ${R.jars} more wait in the pot` : '', float: `${made} jars` };
+}
+const invs = state => [state.inventory, state.chest];
+function takeJar(state) { for (const inv of invs(state)) { const i = inv.slots.findIndex(it => it?.kind === 'jar'); if (i >= 0) { removeFromSlot(inv, i, 1); return true; } } return false; }
+// a burnt pot: scraped out, it goes to the compost as withered stuff
+export function scrapeOut(state, x, y) {
+  const o = tileAt(state.world, x, y)?.obj; if (!o?.burnt) return fail('');
+  const n = Math.max(1, Math.ceil(potCount(o) / 4)); if (!hasRoom(state.inventory, { kind: 'withered', qty: n })) return fail('No pocket free');
+  addItem(state.inventory, { kind: 'withered', qty: n }); o.pot = []; o.burnt = false; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0;
+  return { ok: true, msg: 'Scraped out: it will do for the compost', float: 'Scraped' };
+}
+// bedtime: you never leave a stove on overnight
+export function bedtimeStoves(state) { let n = 0; for (const { t } of stoveTiles(state)) if (t.obj.heat) { t.obj.heat = 0; n++; } if (n) state.lineRev = (state.lineRev || 0) + 1; return n; }
+// the colours a jar shows: the lead crop's, then the second's
+export const potColour = (state, o) => potColours(state, o.pot)[0] || null;
+function potColours(state, pot) { return leadOf(pot).slice(0, 2).map(it => { const g = state.species[it.species]?.genome || {}; return g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5]; }); }
+
+// ---------- the dispatch crate and the grocer's van ----------
+export const dispatchTiles = state => objTiles(state, 'dispatch');
+export const dispatchCount = o => (o?.items || []).reduce((a, it) => a + it.qty, 0);
+export function putInDispatch(state, x, y, slotIndex, n = Infinity) {
+  const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'dispatch') return fail('');
+  if (it?.kind !== 'dish') return fail('Only jarred, labelled goods go in for the van');
+  const room = K().dispatch.holds - dispatchCount(o); if (room <= 0) return fail('The dispatch crate is full');
+  const take = Math.min(n, it.qty, room); o.items = o.items || []; const key = dishKey(it), have = o.items.find(d => dishKey(d) === key);
+  if (have) have.qty += take; else o.items.push({ ...it, qty: take }); removeFromSlot(state.inventory, slotIndex, take);
+  return { ok: true, msg: '', float: `+${take} for the van` };
+}
+export function takeFromDispatch(state, x, y, i) {
+  const o = tileAt(state.world, x, y)?.obj, d = o?.items?.[i]; if (!d) return fail('');
+  const left = addItem(state.inventory, { ...d }); if (left === d.qty) return fail('No pocket free'); if (left) d.qty = left; else o.items.splice(i, 1); return { ok: true, msg: '' };
+}
+export const dishKey = it => `${it.name}:${it.grade}:${it.each}`;
+// The van, each evening: every jar in the dispatch crates, its own line by dish name: the first few of each at full
+// price, then cheaper, like the truck's buyer
+export function vanNight(state) {
+  const crates = dispatchTiles(state); if (!crates.length) return null;
+  const by = new Map(), out = { total: 0, count: 0, lines: [] };
+  for (const { t } of crates) { for (const d of t.obj.items || []) { const e = by.get(d.name) || { name: d.name, units: [] }; for (let i = 0; i < d.qty; i++) e.units.push(d.each); by.set(d.name, e); } t.obj.items = []; }
+  for (const e of by.values()) { e.units.sort((a, b) => b - a); let tot = 0, cut = 0; e.units.forEach((v, i) => { const f = demandFactor(i + 1); tot += v * f; if (f < 1) cut++; }); tot = r2(tot); out.total += tot; out.count += e.units.length; out.lines.push({ name: e.name, qty: e.units.length, total: tot, cut }); }
+  out.total = r2(out.total); if (!out.count) return null;
+  state.money = r2(state.money + out.total); earn(state, 'kitchen', out.total); state.stats.sold = (state.stats.sold || 0) + out.count;
+  return out;
+}

@@ -4,9 +4,10 @@ import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite } from './render/sprites.js';
+import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour } from './render/kitchen.js';
+import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
-import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems } from './catalog.js';
+import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
 import * as EX from './stocks.js';
 import * as CZ from './casino.js';
@@ -31,6 +32,8 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 function setDetails(d, html) { d.innerHTML = html; const h = d.offsetHeight; if (h > (d.minH || 0)) { d.minH = h; d.style.minHeight = h + 'px'; } }
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
+// Build 242: a sprite that isn't square, centred on a square canvas so the icon keeps its shape
+function squareOf(img) { const n = Math.max(img.width, img.height), c = document.createElement('canvas'); c.width = n; c.height = n; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, Math.floor((n - img.width) / 2), n - img.height); return c; }
 export function itemIcon(item, species, size = 48) {
   const c = document.createElement('canvas'); c.width = size; c.height = size;
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -51,6 +54,11 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'seedrack') src = seedRackIcon();   // Build 195
   else if (item.kind === 'compostbin') src = compostBinIcon();
   else if (item.kind === 'withered') src = witheredSprite();
+  else if (item.kind === 'dish' || item.kind === 'jar') src = jarSprite(item.kind === 'dish' ? item.colours : null);   // Build 242: the kitchen
+  else if (item.kind === 'kfloor') src = kfloorTile(1);
+  else if (item.kind === 'stove') src = squareOf(stoveSprite(0));
+  else if (item.kind === 'dispatch') src = squareOf(dispatchSprite(2));
+  else if (item.kind === 'ksign') src = squareOf(roadSignSprite('KITCHEN'));
   else if (item.kind === 'pulled') { const sp = species[item.species]; src = sp ? cropSprite(sp, item.unknown ? 1 : 2, 0) : witheredSprite(); }
   if (src) ctx.drawImage(src, 0, 0, size, size);
   return c;
@@ -197,6 +205,13 @@ export class UI {
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
       html += `<div class="pc-row"><span>Fresh it was</span><span>${formatMoney(salePrice(s, { kind: 'crop', species: it.species, q: it.q }))} · dried ×${driedFactor(sp).toFixed(2)}</span></div>`;
       html += `<div class="pc-note">Its own line at the cart's buyer, apart from the fresh crop. Shoppers at the market ask for dried goods by name.${it.q ? ' Stars count for half once it is dried.' : ''}</div>`;
+    } else if (it.kind === 'dish') {   // Build 242: a jar of jam under your label
+      const e = S.ensureKitchen(s).book[it.name];
+      html += `<div class="pc-sub">${esc(it.label || S.labelOf(s))} · <span class="kt-g g${it.grade}">${S.GRADES[it.grade]?.word || ''}</span></div>`;
+      html += `<div class="pc-row"><span>The van pays</span><span>${formatMoney(it.each)}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(it.each * it.qty)}</span>` : ''}</span></div>`;
+      if (e?.note) html += `<div class="pc-note">${esc(e.note)}</div>`;
+      html += `<div class="pc-note">Put it in a dispatch crate: the grocer's van takes it in the evening.</div>`;
+    } else if (it.kind === 'jar') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Jam goes in from the stove: open the stove and click Jar it.</div>`;
     } else if (it.kind === 'seed' && sp) {
       html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
       html += `<div class="pc-row"><span>Ripens in</span><span>${growRealMinutes(g).toFixed(1)} min</span></div>`;
@@ -470,16 +485,16 @@ export class UI {
     }, 'bench');
   }
   // The cart catalogue at the delivery sign: order now, pay now, it arrives tonight.
-  openCatalogue() {
-    const s = this.state;
+  openCatalogue(which = 'farm') {   // Build 242: 'kitchen' is the Kitchen supplies sign's own
+    const s = this.state, kit = which === 'kitchen';
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck2?\d?$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'kitchen' || item.id === 'stove' ? stoveSprite(item.id === 'kitchen' ? 2 : 0, item.id === 'kitchen' ? [350, 0.7, 0.45] : null) : item.id === 'kfloor' ? kfloorTile(1) : item.id === 'jars' ? jarSprite(null) : item.id === 'dispatch' ? dispatchSprite(2) : item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck2?\d?$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };
-    this.show('Cart catalogue', body => {
-      const head = el('div', 'cat-head', `<span>Pay now. The cart brings it overnight.</span><span class="cat-money">${formatMoney(s.money)}</span>`); body.appendChild(head);
+    this.show(kit ? 'Kitchen supplies' : 'Cart catalogue', body => {
+      const head = el('div', 'cat-head', `<span>${kit ? `For the kitchen, labelled ${esc(S.labelOf(s))}. Pay now; the cart brings it overnight.` : 'Pay now. The cart brings it overnight.'}</span><span class="cat-money">${formatMoney(s.money)}</span>`); body.appendChild(head);
       // tonight's cart
       const cart = el('div', 'cart-box');
       if (s.orders.length) {
@@ -487,14 +502,14 @@ export class UI {
         s.orders.forEach((o, i) => { const r = el('div', 'cat-row small' + (this.justOrdered === o.id && i === s.orders.length - 1 ? ' slide-in' : '')); r.appendChild(el('div', 'grow', esc(o.name))); r.appendChild(el('div', 'cat-price', formatMoney(o.price))); const b = el('button', null, 'Cancel'); b.onclick = () => { this.toast(cancelOrder(s, i).msg); this.refresh(); }; r.appendChild(b); cart.appendChild(r); });
       } else cart.appendChild(el('div', 'muted', `No orders yet. Everything below is always available; the seed packets change every ${CONFIG.catalogSeedDays} days.`));
       body.appendChild(cart);
-      if (s.deeds > 0) {   // a deed in hand: claim first, shop after
+      if (s.deeds > 0 && !kit) {   // a deed in hand: claim first, shop after
         const r = el('div', 'cat-row afford deed-row'); r.appendChild(icon({ id: 'deed' }));
         r.appendChild(el('div', 'grow', `<b>Land deed ${s.deeds > 1 ? '×' + s.deeds : ''}</b><br><span class="muted">Claim one 4×4 plot next to your land. The trees on it come down.</span>`));
         const b = el('button', 'primary', 'Claim'); b.onclick = () => { this.game.landMode = true; this.closePanel(); this.toast('Click a highlighted plot to claim it (Esc = later)'); }; r.appendChild(b); body.appendChild(r);
       }
       // the catalogue by group
-      body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
-      const items = [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land', 'Bank'];   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
+      if (!kit) body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
+      const items = kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = kit ? ['Kitchen'] : ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land', 'Bank'];   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
       const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your name in town: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
@@ -581,6 +596,83 @@ export class UI {
           const a = el('button', p ? 'small' : 'primary small', 'Through the gate'), b = el('button', p ? 'primary small' : 'small', `Straight on to ${esc(name(v.A.dir).toLowerCase())}`); a.onclick = () => { if (p) done(S.toggleGatePass(s, x, y, d)); }; b.onclick = () => { if (!p) done(S.toggleGatePass(s, x, y, d)); }; r.appendChild(a); r.appendChild(b); is.appendChild(r); }
         body.appendChild(is); body.appendChild(el('div', 'muted', `Straight on: what comes in that side goes ${esc(word(v.A).toLowerCase())} to sell and isn't counted, so it doesn't change the 1 in N for the rest.`)); }
     }, 'gate');
+  }
+  // Build 242: the stove. Overcooked-plain: the pot, the heat, a doneness bar with its set window, every taste against
+  // the dish's target, the pairs, the tasting note, and what a jar would fetch, all live while it cooks
+  openStove(x, y) {
+    const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'stove') return;
+    const KC = CONFIG.kitchen, pct = v => Math.round(v * 100);
+    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('switch'); g.save(); } this.refresh(); };
+    this.show('Stove', body => {
+      if (this.stoveTimer) clearInterval(this.stoveTimer);
+      const D = S.DISHES[o.dish || 'jam'], powered = S.machinePowered(s, x, y);
+      // the verdict banner
+      const ban = el('div', 'kt-ban'); body.appendChild(ban);
+      const row = el('div', 'kt-row'), left = el('div', 'kt-left'), right = el('div', 'kt-right'); row.append(left, right); body.appendChild(row);
+      // the pot
+      left.appendChild(el('div', 'pc-sec', `In the pot · ${S.potCount(o)} / ${KC.pot}${o.ready ? ' · cooked' : ''}`));
+      { const sl = el('div', 'pslots'); if (!o.pot?.length) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' }));
+        (o.pot || []).forEach((it, i) => { const p = this.pslot({ kind: 'crop', species: it.species, q: it.q, qty: it.qty }, s.species); if (!(o.done > 0)) { p.title = 'Click to take them back'; p.onclick = () => done(S.takeFromPot(s, x, y, i)); } sl.appendChild(p); }); left.appendChild(sl); }
+      // the heat
+      left.appendChild(el('div', 'pc-sec', 'Heat'));
+      { const hs = el('div', 'kt-heat'); KC.heats.forEach((h, k) => { const b = el('button', (o.heat || 0) === k ? 'primary small' : 'small', `${h.name}${k ? ` · ${h.power} power` : ''}`); b.disabled = !!o.ready || !!o.burnt || (k > 0 && !S.potCount(o)); b.onclick = () => done(S.setHeat(s, x, y, k)); hs.appendChild(b); }); left.appendChild(hs);
+        left.appendChild(el('div', 'muted', o.heat && !powered ? 'No power: the line under the floor needs a generator. It isn\'t cooking.' : 'Low cooks slowly and a little better; high is quick, and burns fast once it sets.')); }
+      // doneness
+      left.appendChild(el('div', 'pc-sec', 'Cooking'));
+      const bar = el('div', 'kt-done'), win = KC.window; bar.innerHTML = `<i class="win" style="left:${win[0]}%;width:${win[1] - win[0]}%"></i><i class="best" style="left:${KC.best}%"></i><b></b>`; left.appendChild(bar);
+      const state = el('div', 'kt-state'); left.appendChild(state);
+      const acts = el('div', 'kt-acts'); left.appendChild(acts);
+      if (o.burnt) { const b = el('button', 'primary', 'Scrape it out'); b.onclick = () => done(S.scrapeOut(s, x, y)); acts.appendChild(b); }
+      else if (o.ready) { const jars = [s.inventory, s.chest].reduce((a, inv) => a + inv.slots.reduce((n, it) => n + (it?.kind === 'jar' ? it.qty : 0), 0), 0), b = el('button', jars ? 'primary' : null, `Jar it · ${o.ready.jars} jars (${jars} empty to hand)`); b.disabled = !jars; b.onclick = () => done(S.jarIt(s, x, y)); acts.appendChild(b); if (!jars) acts.appendChild(el('div', 'muted', 'No empty jars in your pockets or the porch chest: order some at the Kitchen supplies sign.')); }
+      else { const b = el('button', 'primary', 'Take it off the heat'); b.disabled = !(o.done > 0); b.onclick = () => done(S.takeOff(s, x, y)); acts.appendChild(b); }
+      // the tastes against the target
+      right.appendChild(el('div', 'pc-sec', `${D.name}: the taste it wants`));
+      const meters = el('div', 'kt-meters'); right.appendChild(meters);
+      const shown = S.TASTES.filter(([k]) => D.weight[k] > 0), mEls = {};
+      for (const [k, w] of shown) { const [lo, hi] = D.target[k], m = el('div', 'kt-m'); m.innerHTML = `<span>${w}</span><div class="kt-mbar"><i class="band" style="left:${lo * 100}%;width:${(hi - lo) * 100}%"></i><b></b></div><em></em>`; meters.appendChild(m); mEls[k] = m; }
+      const pairs = el('div', 'kt-pairs'), note = el('div', 'kt-note'), score = el('div', 'kt-score'); right.append(pairs, note, score);
+      // your crops to add
+      body.appendChild(el('div', 'pc-sec', 'Your crops · click to put the stack in the pot'));
+      { const grid = el('div', 'pslots'); let any = false;
+        s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'crop') return; any = true; const sl = this.pslot(it, s.species, { hover: true }); if (o.ready || o.burnt || o.done > 0) sl.classList.add('locked'); else sl.onclick = () => done(S.addToPot(s, x, y, i, Infinity)); grid.appendChild(sl); });
+        if (!any) grid.appendChild(el('div', 'muted', 'No crops in your pockets.')); body.appendChild(grid); }
+      // the recipe book
+      { const B = S.ensureKitchen(s).book, names = Object.keys(B); const d = document.createElement('details'); d.className = 'cz-how'; d.innerHTML = `<summary>Recipe book · ${names.length} ${names.length === 1 ? 'dish' : 'dishes'}</summary>`;
+        const list = el('div', 'kt-book'); if (!names.length) list.appendChild(el('div', 'muted', 'Nothing cooked yet. Every dish you take off the heat is written in here.'));
+        for (const n of names.sort((a, b) => (B[b].best - B[a].best) || a.localeCompare(b))) { const e = B[n], r = el('div', 'kt-brow'); r.appendChild(itemIcon({ kind: 'dish', colours: e.colours }, s.species, 32)); r.appendChild(el('div', 'grow', `<b>${esc(n)}</b> <span class="kt-g g${e.best}">${S.GRADES[Math.max(0, e.best)].word}</span><br><span class="muted">${esc(e.note || '')}</span>`)); r.appendChild(el('div', 'cat-price', `${e.made} made${e.each ? `<br>${formatMoney(e.each)} a jar` : ''}`)); list.appendChild(r); }
+        d.appendChild(list); body.appendChild(d); }
+      // live: the bar, the meters, the verdict
+      const live = () => {
+        if (!bar.isConnected) { clearInterval(this.stoveTimer); return; }
+        const J = S.judge(s, o), dn = o.done || 0, [lo, hi] = KC.window;
+        bar.querySelector('b').style.width = Math.min(100, dn) + '%'; bar.className = 'kt-done' + (dn > hi ? ' hot' : dn >= lo ? ' set' : '');
+        state.innerHTML = o.burnt ? '<b class="down">Burnt.</b> Scrape it out for the compost.' : o.ready ? `<b class="up">Off the heat.</b> ${o.ready.jars} jars of ${esc(o.ready.name)} to jar.` : !S.potCount(o) ? 'The pot is empty.' : !o.heat ? (dn > 0 ? `Off the heat at ${Math.floor(dn)}%.` : 'Set a heat to start.') : `${Math.floor(dn)}% · ${dn < lo ? 'still runny' : dn <= hi ? '<b class="up">set: take it off!</b>' : '<b class="down">catching!</b>'}`;
+        for (const [k] of shown) { const m = mEls[k], v = J.taste[k], [a, b] = D.target[k], ok = v >= a && v <= b; m.querySelector('b').style.left = `calc(${Math.min(100, v * 100)}% - 2px)`; m.querySelector('em').textContent = ok ? 'on' : v < a ? 'low' : 'high'; m.className = 'kt-m ' + (ok ? 'ok' : 'off'); }
+        pairs.innerHTML = J.pairs.map(p => `<span class="chip ${p.good > 0 ? 'good' : 'bad'}">${esc(p.word)}</span>`).join('');
+        note.textContent = J.note;
+        const R = o.ready, gr = R ? R.grade : J.grade, nm = R ? R.name : J.name, each = R ? R.each : J.each, jars = R ? R.jars : J.jars;
+        ban.innerHTML = S.potCount(o) || R ? `<span class="kt-g g${gr}">${S.GRADES[gr].word}</span> <b>${esc(nm)}</b><span>${jars} ${jars === 1 ? 'jar' : 'jars'} · <b>${formatMoney(each)}</b> a jar</span>` : '<b>An empty pot</b><span>Put crops in, set the heat, take it off when it sets</span>';
+        score.innerHTML = S.potCount(o) ? `<div class="pc-row"><span>Taste</span><span>${pct(J.balance)}%</span></div><div class="pc-row"><span>Cooking</span><span>${pct(J.cook)}%</span></div><div class="pc-row"><span>Stars in it</span><span>${pct(J.stars)}%</span></div><div class="pc-row"><span>Raw, at full price</span><span>${formatMoney(J.raw)}</span></div><div class="pc-row"><span>${S.GRADES[J.grade].word}</span><span>×${J.mult} · ${D.name} tops out at ×${D.cap}</span></div>` : '';
+      };
+      live(); this.stoveTimer = setInterval(live, 120);
+      this.onClosePanel = () => { clearInterval(this.stoveTimer); this.stoveTimer = null; };
+    }, 'stove');
+    this.openPanel.watch = () => JSON.stringify([o.heat, S.potCount(o), !!o.ready, o.ready?.jars, !!o.burnt, (o.done || 0) > 0, s.inventory.slots.map(it => it && it.kind + it.qty)]);
+  }
+  // Build 242: the dispatch crate: what waits for the grocer's van, and your jars to put in
+  openDispatch(x, y) {
+    const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'dispatch') return;
+    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('drop'); g.save(); } this.refresh(); };
+    this.show('Dispatch crate', body => {
+      const hd = el('div', 'kt-van'); const c = document.createElement('canvas'); c.width = 84; c.height = 54; const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(vanSprite(), 0, 0, 84, 54); hd.appendChild(c);
+      hd.appendChild(el('div', 'grow', `<b>The grocer's van</b><br><span class="muted">Comes each evening and takes every jar in your dispatch crates, under your label, ${esc(S.labelOf(s))}. Each dish is its own line: the first ${CONFIG.demand.full} of each at full price, then cheaper, like the truck's buyer. It never takes crops: those go on the truck.</span>`)); body.appendChild(hd);
+      const n = S.dispatchCount(o); body.appendChild(el('div', 'pc-sec', `In the crate · ${n} / ${CONFIG.kitchen.dispatch.holds}`));
+      { const sl = el('div', 'pslots'); if (!o.items?.length) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); (o.items || []).forEach((it, i) => { const p = this.pslot(it, s.species, { hover: true }); p.onclick = () => done(S.takeFromDispatch(s, x, y, i)); sl.appendChild(p); }); body.appendChild(sl); }
+      if (o.items?.length) { const tot = o.items.reduce((a, it) => a + it.each * it.qty, 0); body.appendChild(el('div', 'pc-note', `About ${formatMoney(tot)} tonight if every jar sold at full price.`)); }
+      body.appendChild(el('div', 'pc-sec', 'Your jars · click to put the stack in'));
+      { const grid = el('div', 'pslots'); let any = false; s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'dish') return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.onclick = () => done(S.putInDispatch(s, x, y, i)); grid.appendChild(sl); }); if (!any) grid.appendChild(el('div', 'muted', 'No jarred goods in your pockets.')); body.appendChild(grid); }
+    }, 'dispatch');
+    this.openPanel.watch = () => JSON.stringify([S.dispatchCount(o), s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
   // Build 176: the filter's panel: a column a way out, each naming what it takes by type (words) and by crops put in from
   // your pockets (read, not used up); one way marked for everything else
@@ -917,6 +1009,7 @@ export class UI {
         if (ls.length > 6) row(`${ls.length - 6} more kinds`, formatMoney(ls.slice(6).reduce((v, l) => v + l.total, 0)), 'sub');
         if (seedBookBonus(s)) row(`Seed book, ${s.discovered.length} species`, `+${Math.round(seedBookBonus(s) * 100)}% a sale`, 'sub');
       }
+      if (report.van?.total) { row(`The grocer's van · ${report.van.count} ${report.van.count === 1 ? 'jar' : 'jars'}`, money(report.van.total), 'up'); net += report.van.total; for (const l of report.van.lines.slice(0, 4)) row(`${esc(l.name)} ×${l.qty}${l.cut ? ` (${l.cut} cheaper)` : ''}`, formatMoney(l.total), 'sub'); }   // Build 242
       if (report.contracts?.paid) { row('Contracts', money(report.contracts.paid), report.contracts.paid >= 0 ? 'up' : 'down'); net += report.contracts.paid; }
       if (report.bank?.paid) { row('Bonds came due', money(report.bank.paid), 'up'); net += report.bank.paid; }
       if (report.exchange?.divs) { row('Dividends', money(report.exchange.divs), 'up'); net += report.exchange.divs; }

@@ -3,7 +3,7 @@
 // product (something made from a crop: {product: 'dried', species, q})
 import { CONFIG } from './config.js';
 
-export const itemKey = it => it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
+export const itemKey = it => it.kind === 'dish' ? `dish:${it.name}:${it.grade}:${it.each}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
 export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle';   // Build 153: a bottle is its own thing (its sips left)
@@ -71,6 +71,12 @@ export function itemName(it, species) {
   if (it.kind === 'seedrack') return 'Seed rack';   // Build 195: another one
   if (it.kind === 'compostbin') return 'Compost bin';
   if (it.kind === 'withered') return 'Withered plant';
+  if (it.kind === 'dish') return it.name;   // Build 242: the kitchen
+  if (it.kind === 'jar') return 'Empty jar';
+  if (it.kind === 'kfloor') return 'Kitchen floor';
+  if (it.kind === 'stove') return 'Stove';
+  if (it.kind === 'dispatch') return 'Dispatch crate';
+  if (it.kind === 'ksign') return 'Kitchen supplies sign';
   if (it.kind === 'pulled') return it.unknown ? 'Pulled sprout' : `Pulled ${species[it.species]?.name || 'plant'}`;
   return it.kind;
 }

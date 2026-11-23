@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 241,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 242,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -213,6 +213,11 @@ export const CONFIG = {
   // Build 236→237: what opens what. Bought: your stall at the market and the contract board (after the truck). Earned: the
   // Root Cellar and the Exchange open once the farm has sold this much in its life (the Vault is in casino.vault.unlock)
   unlocks: { stall: 250, contracts: 1500, cellar: 5000, exchange: 25000 },
+  // Build 242: the kitchen (K1: jam). It shows in the catalogue once the farm has sold `gate`; opening it brings the
+  // Kitchen supplies sign, a dispatch crate and some floor. Heats: how fast the pot cooks (doneness a game minute) and
+  // the power it draws. It sets between `window`, best at `best`; 100 is burnt.
+  kitchen: { gate: 10000, price: 3000, startFloor: 12, floor: { pack: 12, price: 60 }, stove: { price: 900 }, pot: 24, jars: { pack: 12, price: 6 }, dispatch: { price: 250, holds: 96 },
+    heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.8, power: 1 }, { name: 'Medium', rate: 1.6, power: 2 }, { name: 'High', rate: 3.2, power: 4 }], window: [70, 86], best: 78 },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night
   truck: { midday: { price: 4500, hour: 12, away: 60 }, second: [6000, 9000, 13000],   // Build 219: the second truck's tiers, in its own lane   // Build 218: the midday run: the truck also goes at noon with what is loaded, back an hour later

@@ -1,0 +1,81 @@
+// The kitchen's art (Build 242): quarry-tile floor, the iron range with its copper pot, jam jars under your label, the
+// dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
+import { pixelDrawer, makeCanvas, hsl } from './palette.js';
+import { drawText } from './font.js';
+
+const cache = new Map();
+function sprite(key, w, h, draw) {
+  if (cache.has(key)) return cache.get(key);
+  const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); cache.set(key, c); return c;
+}
+// the jam's colour: the crop's own, deeper and glossier
+export const jamColour = (hsl3, d = 0) => { const [h, s, l] = hsl3 || [350, 0.6, 0.4]; return hsl(h, Math.min(1, s * 1.05 + 0.05), Math.max(0.12, Math.min(0.46, l * 0.62 + d))); };
+
+// Quarry tiles, four to a floor tile, each a slightly different fired red; `v` varies them tile to tile
+export function kfloorTile(v = 0) {
+  return sprite('kfloor' + (v % 4), 16, 16, P => {
+    const fired = ['#c46a43', '#bb6240', '#c9734b', '#b55d3b'], hi = '#d88a5f', lo = '#9a4f33', grout = '#7d4c33';
+    P.rect(0, 0, 16, 16, grout);
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const x = i * 8, y = j * 8, c = fired[(v + i * 2 + j * 3) % 4];
+      P.rect(x, y, 7, 7, c); P.rect(x, y, 7, 1, hi); P.rect(x, y, 1, 7, hi); P.rect(x + 6, y + 1, 1, 6, lo); P.rect(x + 1, y + 6, 6, 1, lo);
+      if ((v + i + j) % 3 === 0) P.px(x + 3, y + 3, lo);   // a fleck in the clay
+    }
+  });
+}
+// The range (16×26): a stove pipe up the back, the hob with the copper pot (what is in it shows at the rim), the oven
+// door whose window glows with the heat, brass rail and knobs. heat 0..3; fill: [h,s,l] of the pot, or null; burnt
+export function stoveSprite(heat = 0, fill = null, burnt = false) {
+  return sprite(`stove${heat}:${fill ? fill.map(v => Math.round(v * 100)).join(',') : '-'}:${burnt ? 1 : 0}`, 16, 26, P => {
+    const iron = '#2c2c33', ironHi = '#4a4a55', ironLo = '#18181d', brass = '#c9a227', brassHi = '#f0d470';
+    P.rect(11, 0, 3, 10, '#3a3a42'); P.rect(11, 0, 1, 10, '#5a5a66'); P.rect(10, 0, 5, 1, '#5a5a66');   // the stove pipe
+    P.rect(1, 11, 14, 14, iron); P.rect(1, 11, 14, 1, ironHi); P.rect(1, 11, 1, 14, ironHi); P.rect(14, 12, 1, 13, ironLo); P.rect(1, 24, 14, 1, ironLo);   // the body
+    P.rect(0, 10, 16, 2, '#3c3c45'); P.rect(0, 10, 16, 1, '#5e5e6a');   // the hob plate
+    P.rect(1, 13, 14, 1, brass); P.px(2, 13, brassHi); P.px(8, 13, brassHi);   // the rail
+    for (const [k, x] of [[1, 4], [2, 8], [3, 12]]) P.px(x, 15, heat >= k ? '#f0a040' : brass);   // knobs: lit up to the heat
+    const glow = ['#141418', '#6a2a14', '#c4501a', '#f08a2a'][heat];
+    P.rect(3, 17, 10, 6, '#1e1e24'); P.rect(3, 17, 10, 1, ironHi); P.rect(5, 19, 6, 2, glow); if (heat) P.px(7, 19, heat >= 2 ? '#ffd27a' : '#c4501a');   // the oven door and its window
+    P.rect(2, 25, 2, 1, ironLo); P.rect(12, 25, 2, 1, ironLo);   // feet
+    // the pot: copper, two handles; the rim shows what is in it
+    const cu = '#b8733a', cuLo = '#8a5228', cuHi = '#e09a5a';
+    P.rect(3, 5, 8, 5, cu); P.rect(3, 9, 8, 1, cuLo); P.rect(10, 5, 1, 5, cuLo); P.rect(3, 5, 1, 4, cuHi); P.px(2, 6, cuLo); P.px(11, 6, cuLo);
+    P.rect(3, 4, 8, 1, '#6e4320');
+    if (burnt) { P.rect(4, 4, 6, 1, '#1a1410'); P.px(5, 3, '#2a2420'); }
+    else if (fill) { P.rect(4, 4, 6, 1, jamColour(fill)); P.px(5, 4, jamColour(fill, 0.18)); }
+  });
+}
+// A jar of jam (16×16): lid, glass, the jam, and your label across it
+export function jarSprite(colours = null) {
+  const a = colours?.[0], b = colours?.[1];
+  return sprite(`jar:${a ? a.map(v => Math.round(v * 100)).join(',') : 'empty'}:${b ? b.map(v => Math.round(v * 100)).join(',') : ''}`, 16, 16, P => {
+    const glass = '#cfe6ee', glassLo = '#8fb3c0', lid = '#c9a227', lidHi = '#f0d470', lidLo = '#8a6a18';
+    P.rect(4, 2, 8, 2, lid); P.rect(4, 2, 8, 1, lidHi); P.rect(4, 3, 8, 1, lidLo);   // lid
+    P.rect(5, 4, 6, 1, glassLo);   // neck
+    P.rect(3, 5, 10, 10, glassLo); P.rect(4, 5, 8, 9, a ? jamColour(a) : glass); P.rect(4, 14, 8, 1, glassLo);
+    if (a) { if (b) { P.px(5, 12, jamColour(b)); P.px(9, 6, jamColour(b)); P.px(10, 12, jamColour(b)); } P.px(5, 6, jamColour(a, 0.25)); }
+    else P.rect(5, 6, 1, 7, '#ffffff');
+    P.rect(4, 9, 8, 3, '#f5e6c3'); P.rect(4, 9, 8, 1, '#fbf0d6'); P.rect(5, 10, 6, 1, '#8a6a3a');   // the label: your farm's
+    P.px(4, 6, '#ffffff'); P.px(4, 7, 'rgba(255,255,255,0.6)');   // shine
+  });
+}
+// The dispatch crate (16×18): slatted, stencilled for the van; jar lids show when there are jars in it
+export function dispatchSprite(n = 0) {
+  return sprite('dispatch' + Math.min(3, n), 16, 18, (P, ctx) => {
+    const w = '#c9a06a', wd = '#9c7444', wl = '#e2bf88';
+    P.rect(1, 4, 14, 13, w); P.rect(1, 4, 14, 1, wl); P.rect(1, 16, 14, 1, wd); P.rect(1, 9, 14, 1, wd); P.rect(1, 4, 1, 13, wd); P.rect(14, 4, 1, 13, wd);
+    drawText(ctx, 'VAN', 3, 10, '#4a6a3a', 1, null);
+    if (n) { const lids = Math.min(5, 1 + n); for (let i = 0; i < lids; i++) { P.rect(2 + i * 2.6, 2, 2, 2, '#c9a227'); P.px(2 + i * 2.6, 2, '#f0d470'); } }
+    P.rect(1, 3, 14, 1, wd);
+  });
+}
+// The grocer's van (28×18), side on: cream, a green stripe, its name on the side, two wheels
+export function vanSprite() {
+  return sprite('van', 28, 18, (P, ctx) => {
+    const body = '#efe3c4', bodyLo = '#cbbd98', green = '#4a7f3a';
+    P.rect(1, 3, 20, 11, body); P.rect(21, 7, 6, 7, body); P.rect(1, 3, 20, 1, '#fbf3df'); P.rect(1, 13, 26, 1, bodyLo);
+    P.rect(22, 8, 4, 3, '#9bd3ee'); P.px(22, 8, '#d8f0fa');   // the cab window
+    P.rect(1, 10, 26, 2, green); drawText(ctx, 'GROCER', 2, 4, '#3b5a2e', 1, null);
+    for (const x of [5, 21]) { P.disc(x, 15, 2, '#2a2a2a'); P.px(x, 15, '#8b93a6'); }
+    P.rect(26, 11, 1, 2, '#f6c453');   // headlamp
+  });
+}

@@ -2860,6 +2860,47 @@ await test('Build 240: your name in town: a late loan knocks it two steps and th
   assert.ok(CZ.repBarred(s, 'vault') && !CZ.repBarred(s, 'cellar'), 'shaky: the cellar, not the Vault'); s.market.room = 'square'; assert.ok(CZ.goDown(s).ok);
   BK.creditMove(s, CONFIG.loan.credit.contract * 3); assert.equal(BK.creditOf(s), -0.25); assert.ok(!CZ.repBarred(s, 'vault'), 'three contracts filled and the Vault lets you back');
 });
+await test('Build 242: the kitchen: shown once the farm has sold enough, opened from the catalogue; floor, a stove on the line, jam cooked to a grade from the taste and the timing, jarred under your label, and the grocer\'s van pays at night', async () => {
+  const CAT = await import('../src/catalog.js');
+  const s = newFarm(21); s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  assert.ok(!CAT.catalog(s).some(i => i.id === 'kitchen'), 'hidden at first'); s.lifetime = CONFIG.kitchen.gate; s.money = 10000;
+  assert.ok(CAT.placeOrder(s, 'kitchen').ok); s.minutes = 20 * 60; S.sleep(s); S.collectParcels(s);
+  assert.ok(S.kitchenOpen(s)); const inv = k => s.inventory.slots.findIndex(it => it?.kind === k) >= 0 ? s.inventory.slots.findIndex(it => it?.kind === k) : null;
+  const all = k => [...s.inventory.slots, ...s.chest.slots].filter(it => it?.kind === k).reduce((a, it) => a + it.qty, 0);
+  assert.equal(all('kfloor'), CONFIG.kitchen.startFloor); assert.equal(all('dispatch'), 1); assert.equal(all('ksign'), 1);
+  assert.ok(CAT.placeOrder(s, 'stove').ok && CAT.placeOrder(s, 'jars').ok); s.minutes = (S.dayOf(s)) * 1440 + 20 * 60 - 1440; S.sleep(s); S.collectParcels(s);
+  assert.equal(all('jar'), CONFIG.kitchen.jars.pack);
+  // the floor, line under it, a generator; the stove and the crate on the floor
+  const y0 = Y + 6; for (let x = X; x <= X + 3; x++) { tile(x, y0).line = true; } tile(X, y0 + 1).obj = { kind: 'generator', fuel: 9 }; s.lineRev++;
+  const at = (x, y) => { s.player.x = x + 0.5; s.player.y = y + 1.2; };
+  for (let x = X + 1; x <= X + 3; x++) { at(x, y0); const r = S.useItem(s, inv('kfloor'), x, y0); assert.ok(r.ok, r.msg); }
+  at(X, y0); assert.match(S.useItem(s, inv('stove'), X, y0).msg, /kitchen floor/, 'not off the floor');
+  at(X + 1, y0); { const r = S.useItem(s, inv('stove'), X + 1, y0); assert.ok(r.ok, r.msg); } at(X + 2, y0); { const r = S.useItem(s, inv('dispatch'), X + 2, y0); assert.ok(r.ok, r.msg); }
+  // a sweet berry jam: strawberries if there are any, else the sweetest bush or vine crop
+  const sweet = Object.values(s.species).filter(sp => ['bush', 'vine'].includes(sp.genome.family)).sort((a, b) => (b.genome.sugar || 0) - (a.genome.sugar || 0))[0];
+  addItem(s.inventory, { kind: 'crop', species: sweet.id, q: 0, qty: 10 });
+  const ci = s.inventory.slots.findIndex(it => it?.kind === 'crop' && it.species === sweet.id); assert.ok(S.addToPot(s, X + 1, y0, ci, 10).ok);
+  const o = tile(X + 1, y0).obj; assert.equal(S.potCount(o), 10);
+  assert.ok(S.setHeat(s, X + 1, y0, 2).ok); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60;
+  for (let m = 0; m < 49; m++) tickMinutes(s, 1);
+  assert.ok(o.done > 70 && o.done < 86, 'set in the window: ' + o.done);
+  const J = S.judge(s, o); assert.ok(J.jars === 5 && J.each > 0 && J.grade >= 1, JSON.stringify({ g: J.grade, b: J.balance, c: J.cook, n: J.name }));
+  assert.ok(J.each * J.jars <= J.raw * S.DISHES.jam.cap + 0.01, 'never more than raw × the cap');
+  assert.match(J.name, /Jam$/);
+  assert.ok(S.takeOff(s, X + 1, y0).ok); assert.ok(S.jarIt(s, X + 1, y0).ok); assert.equal(S.potCount(o), 0, 'pot emptied once jarred');
+  const di = s.inventory.slots.findIndex(it => it?.kind === 'dish'); const dish = s.inventory.slots[di]; assert.equal(dish.qty, 5); assert.equal(dish.label, "Cillian's Farm");
+  assert.ok(S.putInDispatch(s, X + 2, y0, di).ok);
+  const m0 = s.money; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const r = S.sleep(s);
+  assert.ok(r.van && r.van.count === 5 && Math.abs(s.money - m0 - r.van.total - (r.sale?.total || 0) - (r.contracts?.paid || 0) + (r.water?.bill || 0)) < 1, 'the van paid: ' + JSON.stringify(r.van));
+  assert.ok(Math.abs(r.van.total - dish.each * 5) < 0.05, 'five at full price');
+  // burnt: high heat left on
+  addItem(s.inventory, { kind: 'crop', species: sweet.id, q: 0, qty: 4 }); S.addToPot(s, X + 1, y0, s.inventory.slots.findIndex(it => it?.kind === 'crop'), 4); S.setHeat(s, X + 1, y0, 3);
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; for (let m = 0; m < 40; m++) tickMinutes(s, 1); assert.ok(o.burnt, 'burnt'); assert.ok(S.scrapeOut(s, X + 1, y0).ok);
+  // a weird one: roots in jam scores worse than berries
+  const root = Object.values(s.species).find(sp => sp.genome.family === 'root');
+  const a = S.judge(s, { pot: [{ species: sweet.id, qty: 10 }], done: 78 }), b = S.judge(s, { pot: [{ species: sweet.id, qty: 5 }, { species: root.id, qty: 5 }], done: 78 });
+  assert.ok(b.balance < a.balance, `roots spoil a jam: ${a.balance} vs ${b.balance}`); assert.match(b.name, /&/);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
