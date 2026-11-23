@@ -2267,6 +2267,32 @@ export function sleep(state, opts = {}) {
   return report;
 }
 
+// ---------- the kitchen's opening (Build 243) ----------
+// Bought, it is set up at once: the builders lay a 4×3 patch of kitchen floor on the nearest free ground of yours to the
+// house, put the dispatch crate on it and the Kitchen supplies sign beside it, and leave a stove and a box of jars with
+// you. Where there is no room, it all comes to your pockets and the porch chest instead. Returns what went where.
+export function setUpKitchen(state) {
+  const w = state.world, W = 4, H = 3, door = BUILDINGS.house.door;
+  const rects = [...Object.values(BUILDINGS).filter(b => b && b.w), ...Object.values(state.objects || {}).filter(Boolean).map(o => ({ x: o.x, y: o.y, w: 1, h: 1 }))];
+  const near = (x, y, m) => rects.some(b => x >= b.x - m && x < b.x + (b.w || 1) + m && y >= b.y - m && y < b.y + (b.h || 1) + m) || (x >= BUILDINGS.house.x - 2 && x < BUILDINGS.house.x + BUILDINGS.house.w + 2 && y >= BUILDINGS.house.y && y < BUILDINGS.house.y + BUILDINGS.house.h + 3);   // clear of the house, its porch and every station
+  const free = (x, y, yard) => { const t = tileAt(w, x, y); return !!t && (isOwnedFarmland(w, x, y) || (yard && inYard(state, x, y))) && t.t === 'grass' && isCleared(w, x, y) && !t.track && !t.tilled && !t.crop && !t.obj && !t.belt && !t.kfloor && !t.cover && !inBayOf(state, x, y) && !near(x, y, 1); };
+  let best = null;
+  for (const yard of [false, true]) { if (best) break;   // your own farmland first; the yard round the house only if there is no room out there
+    for (let y = 1; y < w.h - H; y++) for (let x = 2; x < w.w - W; x++) {
+      const sign = { x: x - 1, y: y + H - 1 }; if (!free(sign.x, sign.y, yard)) continue;
+      let ok = true; for (let dy = 0; dy < H && ok; dy++) for (let dx = 0; dx < W && ok; dx++) ok = free(x + dx, y + dy, yard); if (!ok) continue;
+      const d = Math.hypot(x + W / 2 - door.x, y + H / 2 - door.y); if (!best || d < best.d) best = { d, x, y, sign };
+    } }
+  state.kitchen = { ...(state.kitchen || {}), on: true, book: state.kitchen?.book || {} };
+  const give = it => { const left = addItem(state.inventory, it); if (left) addItem(state.chest, { ...it, qty: left }); };
+  give({ kind: 'stove', qty: 1 }); give({ kind: 'jar', qty: CONFIG.kitchen.jars.pack });
+  if (!best) { give({ kind: 'ksign', qty: 1 }); give({ kind: 'dispatch', qty: 1 }); give({ kind: 'kfloor', qty: W * H }); return { placed: false }; }
+  const tiles = []; for (let dy = 0; dy < H; dy++) for (let dx = 0; dx < W; dx++) { const t = tileAt(w, best.x + dx, best.y + dy); t.kfloor = true; tiles.push((best.y + dy) * w.w + best.x + dx); }
+  const crate = { x: best.x + W - 1, y: best.y + H - 1 }; tileAt(w, crate.x, crate.y).obj = { kind: 'dispatch', items: [] }; tileAt(w, best.sign.x, best.sign.y).obj = { kind: 'ksign' };
+  state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
+  return { placed: true, x: best.x, y: best.y, w: W, h: H, tiles, crate, sign: best.sign };
+}
+
 // ---------- land ----------
 function pay(state, cost) { if (cost == null || state.money < cost) return false; state.money -= cost; return true; }
 // Claim a plot with a deed the cart delivered (paid for when ordered).

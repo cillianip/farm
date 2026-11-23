@@ -58,14 +58,16 @@ export function jarSprite(colours = null) {
     P.px(4, 6, '#ffffff'); P.px(4, 7, 'rgba(255,255,255,0.6)');   // shine
   });
 }
-// The dispatch crate (16×18): slatted, stencilled for the van; jar lids show when there are jars in it
-export function dispatchSprite(n = 0) {
-  return sprite('dispatch' + Math.min(3, n), 16, 18, (P, ctx) => {
+// The dispatch crate (16×18): slatted, stencilled for the van; the jars in it stand up over the front, in their jam's
+// colours (up to four show). cols: [[h,s,l], ...]
+export function dispatchSprite(cols = []) {
+  const key = 'dispatch:' + cols.slice(0, 4).map(c => c ? c.map(v => Math.round(v * 100)).join(',') : '-').join('|');
+  return sprite(key, 16, 18, (P, ctx) => {
     const w = '#c9a06a', wd = '#9c7444', wl = '#e2bf88';
-    P.rect(1, 4, 14, 13, w); P.rect(1, 4, 14, 1, wl); P.rect(1, 16, 14, 1, wd); P.rect(1, 9, 14, 1, wd); P.rect(1, 4, 1, 13, wd); P.rect(14, 4, 1, 13, wd);
-    drawText(ctx, 'VAN', 3, 10, '#4a6a3a', 1, null);
-    if (n) { const lids = Math.min(5, 1 + n); for (let i = 0; i < lids; i++) { P.rect(2 + i * 2.6, 2, 2, 2, '#c9a227'); P.px(2 + i * 2.6, 2, '#f0d470'); } }
-    P.rect(1, 3, 14, 1, wd);
+    P.rect(1, 6, 14, 1, wd); P.rect(2, 7, 12, 1, '#5a3e22');   // the open top, its dark inside
+    cols.slice(0, 4).forEach((c, i) => { const x = 2 + i * 3; P.rect(x, 1, 3, 1, '#c9a227'); P.px(x, 1, '#f0d470'); P.rect(x, 2, 3, 5, '#8fb3c0'); P.rect(x, 3, 3, 4, c ? jamColour(c) : '#cfe6ee'); P.rect(x, 4, 3, 1, '#f5e6c3'); P.px(x, 3, 'rgba(255,255,255,0.5)'); });
+    P.rect(1, 7, 14, 10, w); P.rect(1, 7, 14, 1, wl); P.rect(1, 16, 14, 1, wd); P.rect(1, 11, 14, 1, wd); P.rect(1, 7, 1, 10, wd); P.rect(14, 7, 1, 10, wd);
+    drawText(ctx, 'VAN', 3, 12, '#4a6a3a', 1, null);
   });
 }
 // The grocer's van (28×18), side on: cream, a green stripe, its name on the side, two wheels

@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import * as W from './world.js';
 import { BUILDINGS } from './world.js';
-import { parkTruck, makeBarrow, makeForklift, extraCount, fitPockets, kitchenShown, kitchenOpen, labelOf } from './sim.js';
+import { parkTruck, makeBarrow, makeForklift, extraCount, fitPockets, kitchenShown, kitchenOpen, labelOf, setUpKitchen } from './sim.js';
 import { makeSpecies, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem } from './items.js';
@@ -95,7 +95,7 @@ export function catalog(state) {
     { const U = CONFIG.unlocks, st = !!state.unlocks?.stall || pendingCount(state, 'stall') > 0, ct = !!state.unlocks?.contracts || pendingCount(state, 'contracts') > 0;   // Build 237: bought ways to sell
       items.push({ id: 'stall', group: 'Stations', name: 'Market stall licence', effect: 'Your own stall on the market square: set your prices, bargain with shoppers and sell far more of a kind at a good price than the cart takes. Buying from the merchants needs no licence', level: st ? 'owned' : '', price: U.stall, blocked: st ? 'You have it' : null });
       if (kitchenShown(state)) { const kt = kitchenOpen(state) || pendingCount(state, 'kitchen') > 0;   // Build 242: the kitchen, once the farm has sold enough
-        items.push({ id: 'kitchen', group: 'Stations', name: 'The kitchen', effect: `A new part of the farm: cook your crops into jarred goods under your own label, sold to the grocer's van each evening, apart from the truck. Comes with the Kitchen supplies sign (stoves, jars, more floor), a dispatch crate and ${CONFIG.kitchen.startFloor} tiles of kitchen floor`, level: kt ? 'owned' : '', price: CONFIG.kitchen.price, blocked: kt ? 'You have it' : null }); }
+        items.push({ id: 'kitchen', group: 'Stations', name: 'The kitchen', effect: `A new part of the farm, built at once: a patch of kitchen floor near the house, a dispatch crate for the grocer's van (it collects each night, apart from the truck) and the Kitchen supplies sign for floor, stoves and jars. A stove and a box of jars come with it. Cook your crops into jam under your own label`, level: kt ? 'owned' : '', price: CONFIG.kitchen.price, blocked: kt ? 'You have it' : null }); }
       items.push({ id: 'contracts', group: 'Stations', name: 'Contract board', effect: 'Buyers pin orders on the board in the loading bay: lots of one kind by a day, every crop paid in full with no cheaper share, and a bonus when it is filled. A contract pallet of its own goes on the truck each night, beside the crates. Later, bulk orders', level: ct ? 'owned' : '', price: U.contracts, blocked: ct ? 'You have it' : !state.truck && !pendingCount(state, 'truck') ? 'Needs the truck' : null }); }
     { const has = !!state.truck?.midday || pendingCount(state, 'midday') > 0;   // Build 218: the midday run
       items.push({ id: 'midday', group: 'Stations', name: 'Midday run', effect: `The truck also goes at noon with whatever is loaded, sold at once, and is back by 1pm for the night's load: two loads a day. The day's full-price share is shared between the runs`, level: has ? 'owned' : '', price: CONFIG.truck.midday.price, blocked: has ? 'You have it' : !state.truck ? 'Needs the truck' : null }); }
@@ -207,6 +207,7 @@ export function placeOrder(state, id) {
     state.loan = { size, owed: size, day: Math.floor(state.minutes / 1440) }; state.money = r2(state.money + size);
     return { ok: true, msg: `Borrowed ${formatMoney(size)}. The bank adds ${pct(loanRate(state))} a night to what you owe, at its rate as it moves.`, loan: true };
   }
+  if (id === 'kitchen') { state.money = r2(state.money - item.price); const k = setUpKitchen(state); return { ok: true, msg: k.placed ? 'The kitchen is built.' : 'No free ground near the house: the kitchen came to your pockets and the porch chest.', kitchen: k }; }   // Build 243: at once, not on the cart
   if (id.startsWith('bond:')) { const [, term, amount] = id.split(':').map(Number); const r = buyBond(state, amount, term); return r.ok ? { ...r, loan: true } : r; }   // Build 215: no parcel either
   if (id.startsWith('repay:')) {   // pay back what you like: the amount asked, the whole debt, or what you have
     const want = id.slice(6) === 'all' ? state.loan.owed : +id.slice(6), pay = r2(Math.min(want, state.loan.owed, state.money));

@@ -10,33 +10,45 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { salePrice, formatMoney, earn } from './economy.js';
 import { dayOf, objTiles, machinePowered, demandFactor } from './sim.js';
+import { WILD_NAMES } from './genetics.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
 const r2 = v => Math.round(v * 100) / 100;
 export const kitchenOpen = state => !!state.kitchen?.on;
 export const kitchenShown = state => kitchenOpen(state) || (state.lifetime || 0) >= K().gate;
-export const labelOf = state => `${state.player?.name || 'Your'}'s Farm`;
+export const labelOf = state => state.player?.name ? `${state.player.name}'s Farm` : 'Your Farm';
 export const ensureKitchen = state => state.kitchen || (state.kitchen = { on: false, book: {} });
 
 // ---------- taste ----------
-export const TASTES = [['sweet', 'Sweet'], ['tart', 'Tart'], ['earthy', 'Earthy'], ['heat', 'Heat'], ['floral', 'Floral'], ['body', 'Body']];
-// what one crop tastes of, 0..1 each, from its genes and its family
-export function tasteOf(sp) {
-  const g = sp?.genome || {}, f = g.family, sugar = g.sugar ?? 0.4;
-  return {
-    sweet: Math.min(1, sugar * (f === 'bush' || f === 'vine' ? 1.1 : f === 'root' || f === 'grain' ? 0.7 : 0.9)),
-    tart: f === 'bush' || f === 'vine' ? Math.min(1, 0.35 + (1 - sugar) * 0.6) : f === 'gourd' ? 0.12 : 0.05,
-    earthy: f === 'root' ? 0.8 : f === 'grain' ? 0.65 : f === 'gourd' ? 0.35 : 0.05,
-    heat: Math.min(1, g.heat || 0),
-    floral: f === 'flower' ? 0.85 : 0,
-    body: Math.min(1, (g.size ?? 0.5) * 0.8 + (f === 'gourd' || f === 'grain' ? 0.2 : 0)),
-  };
+// Build 243: each basic crop has its own character (tart, earthy, green, floral), set by hand; sweet and heat come from
+// the genes (sugar, heat), body from size. A bred crop takes the average of its parents' characters, all the way down.
+export const TASTES = [['sweet', 'Sweet'], ['tart', 'Tart'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral'], ['body', 'Body']];
+const CHARACTER = {   // tart, earthy, green, floral
+  carrot: [0.05, 0.6, 0.15, 0], turnip: [0.05, 0.7, 0.2, 0], potato: [0.02, 0.8, 0.1, 0], tomato: [0.55, 0.05, 0.15, 0], pumpkin: [0.05, 0.35, 0.05, 0],
+  corn: [0.02, 0.4, 0.15, 0], lavender: [0.02, 0.05, 0.2, 0.9], radish: [0.1, 0.6, 0.3, 0], beetroot: [0.1, 0.75, 0.05, 0], onion: [0.15, 0.5, 0.3, 0],
+  parsnip: [0.02, 0.6, 0.1, 0], lettuce: [0.05, 0.1, 0.9, 0], pea: [0.05, 0.15, 0.75, 0], strawberry: [0.45, 0, 0.02, 0.05], wheat: [0, 0.6, 0.1, 0],
+  garlic: [0, 0.6, 0.4, 0], chilli: [0.3, 0.05, 0.3, 0], cucumber: [0.1, 0.05, 0.85, 0], bean: [0.05, 0.2, 0.7, 0], cabbage: [0.05, 0.25, 0.8, 0],
+  aubergine: [0.05, 0.2, 0.4, 0], melon: [0.2, 0.02, 0.1, 0.05], blueberry: [0.5, 0, 0.02, 0.05], barley: [0, 0.65, 0.1, 0], sunflower: [0, 0.3, 0.1, 0.4],
+};
+const BY_FAMILY = { root: [0.05, 0.7, 0.15, 0], gourd: [0.05, 0.3, 0.1, 0], vine: [0.2, 0.1, 0.5, 0], grain: [0, 0.6, 0.1, 0], bush: [0.45, 0.02, 0.05, 0.03], flower: [0.02, 0.05, 0.2, 0.85] };
+const CHAR = new Map();
+export function characterOf(state, sp, depth = 0) {
+  if (!sp) return [0.1, 0.3, 0.3, 0]; if (CHAR.has(sp.id)) return CHAR.get(sp.id);
+  const key = Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base;
+  let c = key && CHARACTER[key];
+  if (!c && sp.parents?.length && depth < 40) { const ps = sp.parents.map(id => characterOf(state, state.species[id], depth + 1)); c = ps[0].map((_, i) => Math.round(ps.reduce((a, p) => a + p[i], 0) / ps.length * 100) / 100); }
+  c = c || BY_FAMILY[sp.genome?.family] || [0.1, 0.3, 0.3, 0]; CHAR.set(sp.id, c); return c;
+}
+// what one crop tastes of, 0..1 each
+export function tasteOf(sp, state = null) {
+  const g = sp?.genome || {}, [tart, earthy, green, floral] = state ? characterOf(state, sp) : (BY_FAMILY[g.family] || [0.1, 0.3, 0.3, 0]);
+  return { sweet: Math.min(1, (g.sugar ?? 0.4) * 1.05), tart, earthy, green, heat: Math.min(1, g.heat || 0), floral, body: Math.min(1, (g.size ?? 0.5) * 0.8 + (g.family === 'gourd' || g.family === 'grain' ? 0.2 : 0)) };
 }
 // the pot's taste: the average of what is in it, crop by crop
 export function mixTaste(state, pot) {
   const out = Object.fromEntries(TASTES.map(([k]) => [k, 0])); let n = 0;
-  for (const it of pot || []) { const t = tasteOf(state.species[it.species]); for (const [k] of TASTES) out[k] += t[k] * it.qty; n += it.qty; }
+  for (const it of pot || []) { const t = tasteOf(state.species[it.species], state); for (const [k] of TASTES) out[k] += t[k] * it.qty; n += it.qty; }
   if (n) for (const [k] of TASTES) out[k] = Math.round(out[k] / n * 100) / 100;
   return out;
 }
@@ -44,8 +56,8 @@ export function mixTaste(state, pot) {
 // grade can multiply (simple dishes stop low; complex ones, later, go higher)
 export const DISHES = {
   jam: { name: 'Jam', jar: 'jar', perJar: 2, cap: 3,
-    target: { sweet: [0.62, 0.9], tart: [0.2, 0.45], earthy: [0, 0.12], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1] },
-    weight: { sweet: 1.4, tart: 0.8, earthy: 1.2, heat: 0.6, floral: 0.4, body: 0 } },
+    target: { sweet: [0.62, 0.95], tart: [0.2, 0.5], earthy: [0, 0.12], green: [0, 0.15], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1] },
+    weight: { sweet: 1.4, tart: 0.8, earthy: 1.2, green: 1.2, heat: 0.6, floral: 0.4, body: 0 } },
 };
 // pairs that lift each other or clash, read off the pot's taste
 export function pairsOf(t) {
@@ -53,6 +65,7 @@ export function pairsOf(t) {
   if (t.sweet >= 0.5 && t.tart >= 0.2) out.push({ k: 'sweet-tart', good: 0.06, word: 'sweet and tart lift each other' });
   if (t.sweet >= 0.5 && t.heat >= 0.15 && t.heat <= 0.6) out.push({ k: 'sweet-heat', good: 0.1, word: 'sweet heat: it shouldn\'t work, but it does' });
   if (t.sweet >= 0.4 && t.earthy >= 0.3) out.push({ k: 'sweet-earthy', good: -0.12, word: 'earthy and sweet fight each other' });
+  if (t.sweet >= 0.4 && t.green >= 0.3) out.push({ k: 'sweet-green', good: -0.12, word: 'green and sweet don\'t belong together: like peas in jam' });
   if (t.floral >= 0.25 && t.heat >= 0.25) out.push({ k: 'floral-heat', good: -0.1, word: 'the heat burns the flowers away' });
   if (t.floral >= 0.15 && t.floral <= 0.45 && t.sweet >= 0.5) out.push({ k: 'floral-sweet', good: 0.04, word: 'a scent of flowers' });
   return out;
@@ -78,7 +91,7 @@ export function judge(state, o) {
   const dish = o.dish || 'jam', D = DISHES[dish], pot = o.pot || [], n = pot.reduce((a, it) => a + it.qty, 0);
   const t = mixTaste(state, pot), pairs = pairsOf(t), bal = Math.max(0, Math.min(1, balanceOf(dish, t) + pairs.reduce((a, p) => a + p.good, 0)));
   const stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0), slow = o.slowShare || 0;
-  const score = n ? Math.min(1, bal * 0.6 + cook * 0.3 + stars * 0.1 + 0.05 * slow) : 0, grade = gradeOfScore(score), mult = Math.min(D.cap, GRADES[grade].mult);
+  const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeOfScore(score), mult = Math.min(D.cap, GRADES[grade].mult);
   const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0)), jars = Math.floor(n / D.perJar);
   const each = jars ? r2(raw * mult / jars) : 0;
   return { dish, taste: t, pairs, balance: bal, cook, stars, score, grade, mult, raw, jars, each, n, name: dishName(state, pot, dish, t), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0) };
@@ -98,7 +111,7 @@ export function tastingNote(state, pot, dish, t, pairs, bal, done) {
   if (done >= 100) return 'Burnt black. Only the compost will want it.';
   const bad = pairs.find(p => p.good < 0), good = pairs.find(p => p.good > 0), T = DISHES[dish].target;
   let s = bal >= 0.85 ? 'Spot on for a jam' : bal >= 0.6 ? 'A decent jam' : bal >= 0.35 ? 'Not much of a jam' : 'Hardly a jam at all';
-  if (t.sweet < T.sweet[0] - 0.15) s += ': it needs something much sweeter'; else if (t.sweet < T.sweet[0]) s += ': a touch more sweetness'; else if (t.earthy > T.earthy[1] + 0.2) s += ': it tastes of the field'; else if (t.tart < T.tart[0]) s += ': flat, it wants something tart';
+  if (t.sweet < T.sweet[0] - 0.15) s += ': it needs something much sweeter'; else if (t.sweet < T.sweet[0]) s += ': a touch more sweetness'; else if (t.green > T.green[1] + 0.2) s += ': it tastes of the vegetable patch'; else if (t.earthy > T.earthy[1] + 0.2) s += ': it tastes of the field'; else if (t.tart < T.tart[0]) s += ': flat, it wants something tart';
   if (bad) s += `. ${bad.word[0].toUpperCase() + bad.word.slice(1)}`; else if (good) s += `. ${good.word[0].toUpperCase() + good.word.slice(1)}`;
   const [lo, hi] = K().window; s += done < lo * 0.5 ? '.' : done < lo ? '. Still runny.' : done <= hi ? '. Set just right.' : '. It is catching on the bottom!';
   return s.replace(/\.\./g, '.');

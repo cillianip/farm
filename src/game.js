@@ -144,6 +144,25 @@ export class Game {
       if (A.t > 7.2) this.endArrival();
     }
   }
+  // Build 243: the kitchen goes up. Time stands still; the view goes to the spot, the tiles go down one by one, then the
+  // dispatch crate and the sign, with a line or two of caption. Skip, Esc, Space or Enter ends it.
+  startKitchenCut(K) {
+    if (!K?.placed) { this.ui.toast('No free ground near the house: the kitchen came to your pockets and the porch chest. Lay the floor where you like.'); return; }
+    const w = this.state.world; this.kcut = { t: 0, K, hidden: new Set(K.tiles), objs: new Set([K.crate.y * w.w + K.crate.x, K.sign.y * w.w + K.sign.x]), cam0: { x: this.cam.x, y: this.cam.y }, cap: '' };
+    this.ui.showSkip(() => this.endKitchenCut());
+  }
+  updateKitchenCut(dt) {
+    const C = this.kcut, K = C.K, w = this.state.world; C.t += dt;
+    const lay = 1.4, step = 0.2, laid = Math.max(0, Math.floor((C.t - lay) / step) + 1), order = K.tiles;
+    for (let i = 0; i < Math.min(laid, order.length); i++) if (C.hidden.delete(order[i])) this.sound.play('post');
+    const after = lay + order.length * step;
+    if (C.t > after + 0.3 && C.objs.delete(K.crate.y * w.w + K.crate.x)) this.sound.play('drop');
+    if (C.t > after + 0.8 && C.objs.delete(K.sign.y * w.w + K.sign.x)) this.sound.play('stake');
+    const cap = C.t < after ? 'The builders came up the track with a cart of quarry tiles.' : C.t < after + 3.2 ? 'Your kitchen: the floor, a dispatch crate the grocer\'s van empties each night, and the Kitchen supplies sign.' : 'They left a stove and a box of jars with you. Lay power line under the floor, set the stove on it, and cook.';
+    if (cap !== C.cap) { C.cap = cap; this.ui.caption(cap); }
+    if (C.t > after + 7) this.endKitchenCut();
+  }
+  endKitchenCut() { if (!this.kcut) return; this.kcut = null; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now(); }
   endArrival() {
     if (!this.intro && !this.arrive && !this.cut) return;
     const p = this.state.player; p.x = PLAYER_START.x; p.y = PLAYER_START.y; p.dir = 'down';
@@ -167,6 +186,7 @@ export class Game {
     window.addEventListener('keydown', e => {
       const k = e.key.toLowerCase(); this.sound.unlock();
       if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
+      if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
@@ -183,7 +203,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.intro || this.arrive || this.trip || this.stairs) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
     window.addEventListener('mouseup', e => { if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); { const n = this.state.inventory.slots.length; this.selected = (this.selected + (e.deltaY > 0 ? 1 : n - 1)) % n; } }, { passive: false });
     c.addEventListener('contextmenu', e => { e.preventDefault(); if (!this.title && !this.trip && !this.ui.openPanel && !this.sleeping) this.rightClick(); });   // Build 179: right-click takes crops off a belt or out of a machine
@@ -611,6 +631,11 @@ export class Game {
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     if (this.stairs) this.updateStairs(dt);
+    if (this.kcut) {   // Build 243: the kitchen going up: no time passes; the view eases over to it
+      this.updateKitchenCut(dt);
+      if (this.kcut) { const K = this.kcut.K, ww = s.world.w * T, wh = s.world.h * T, k = Math.min(1, this.kcut.t / 1.2), e = k * k * (3 - 2 * k), hx = Math.max(0, Math.min(ww - this.vw, (K.x + K.w / 2) * T - this.vw / 2)), hy = Math.max(0, Math.min(wh - this.vh, (K.y + K.h / 2) * T - this.vh / 2)); this.cam.x = this.kcut.cam0.x + (hx - this.kcut.cam0.x) * e; this.cam.y = this.kcut.cam0.y + (hy - this.kcut.cam0.y) * e; }
+      this.hit = null; return;
+    }
     if (this.intro || this.arrive) {   // the arrival: no time passes; the view follows you in, then goes on ahead to the house
       this.updateArrival(dt);
       if (this.arrive) { const ww = s.world.w * T, wh = s.world.h * T, A = this.arrive, clampX = x => Math.max(0, Math.min(ww - this.vw, x)), clampY = y => Math.max(0, Math.min(wh - this.vh, y));
@@ -912,7 +937,7 @@ export class Game {
       if (tree) v = (x * 7 + y * 13) % 3;   // no flowers under the forest
       if (t.track || (w.bay && isTruckTile(x, y, 2))) ctx.drawImage(trackTile(x % 3), sx, sy, T, T);   // Build 186: the road on under a truck's nose
       else if (s.truck && (S.inBayOf(s, x, y) || t.t === 'truck') && (t.t === 'grass' || t.t === 'truck') && !t.tilled) ctx.drawImage(bayTile((S.inBayOf(s, x, y - 1) ? 0 : 1) | (S.inBayOf(s, x + 1, y) && !tileAt(w, x + 1, y)?.track ? 0 : 2) | (S.inBayOf(s, x, y + 1) ? 0 : 4) | (S.inBayOf(s, x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T);
-      else if (t.t === 'grass' && t.kfloor) ctx.drawImage(kfloorTile((x * 7 + y * 3) & 3), sx, sy, T, T);   // Build 242: the kitchen floor
+      else if (t.t === 'grass' && t.kfloor && !this.kcut?.hidden.has(y * w.w + x)) ctx.drawImage(kfloorTile((x * 7 + y * 3) & 3), sx, sy, T, T);   // Build 242: the kitchen floor; Build 243: laid tile by tile in its cutscene
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);
       else {
         ctx.drawImage(seasonal(se => grassTile(v, se, grassPatch(x, y)), look), sx, sy, T, T);   // Build 122: patches of lush, dry, clover and meadow
@@ -979,8 +1004,8 @@ export class Game {
           const catching = (o.done || 0) > CONFIG.kitchen.window[1] || o.burnt;
           if (on || o.burnt) for (let i = 0; i < (catching ? 4 : 3); i++) { const k = ((now / (catching ? 700 : 1100)) + i / 3) % 1, px = sx + (6 + Math.sin((k + i) * 6) * 1.5) * u0, py = sy + T - 22 * u0 - k * 10 * u0, r = (1 + Math.round(k * 2)) * u0; ctx.fillStyle = catching ? `rgba(40,36,34,${(0.75 * (1 - k)).toFixed(2)})` : `rgba(255,255,255,${(0.7 * (1 - k)).toFixed(2)})`; ctx.fillRect(Math.round(px), Math.round(py), r, r); }
           if (o.ready) lamp(sx, sy, 'ready', 26); } }); }
-      if (t.obj?.kind === 'dispatch') { const n = S.dispatchCount(t.obj); drawables.push({ y: y + 1, draw: () => ctx.drawImage(dispatchSprite(n ? Math.min(3, 1 + Math.floor(n / 24)) : 0), sx, sy + T - 18 * CONFIG.scale, T, 18 * CONFIG.scale) }); }
-      if (t.obj?.kind === 'ksign') { const u0 = CONFIG.scale; drawables.push({ y: y + 1, draw: () => ctx.drawImage(roadSignSprite('KITCHEN'), sx - 10 * u0, sy + T - 24 * u0, 36 * u0, 24 * u0) }); }
+      if (t.obj?.kind === 'dispatch' && !this.kcut?.objs.has(y * w.w + x)) { const n = S.dispatchCount(t.obj), show = n ? Math.min(4, Math.ceil(n / 12)) : 0, cols = []; for (const d of t.obj.items || []) for (let i = 0; i < d.qty && cols.length < show; i += 12) cols.push(d.colours?.[0] || null); while (cols.length < show) cols.push(cols[cols.length - 1] || null); drawables.push({ y: y + 1, draw: () => ctx.drawImage(dispatchSprite(cols), sx, sy + T - 18 * CONFIG.scale, T, 18 * CONFIG.scale) }); }   // Build 243: a jar showing for every dozen in it
+      if (t.obj?.kind === 'ksign' && !this.kcut?.objs.has(y * w.w + x)) { const u0 = CONFIG.scale; drawables.push({ y: y + 1, draw: () => ctx.drawImage(roadSignSprite('KITCHEN'), sx - 10 * u0, sy + T - 24 * u0, 36 * u0, 24 * u0) }); }
       if (t.obj?.kind === 'pump') { const lv = t.obj.level || 0, run = fed.has(y * w.w + x) && S.pumpRunning(s, t), H = lv === 1 ? 32 : lv === 2 ? 20 : 16; drawables.push({ y: y + 1, draw: () => ctx.drawImage(pumpSprite(lv, run ? 1 + Math.floor(now / (lv === 1 ? 240 : 180)) % 2 : 0), sx, sy + T - H * CONFIG.scale, T, H * CONFIG.scale) }); }
       if (t.cover && t.tilled && !t.crop) ctx.drawImage(coverSprite((x + y) % 3), sx, sy, T, T);   // a covered bed waiting for a seed
       if (t.crop) {

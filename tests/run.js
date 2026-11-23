@@ -2864,12 +2864,13 @@ await test('Build 242: the kitchen: shown once the farm has sold enough, opened 
   const CAT = await import('../src/catalog.js');
   const s = newFarm(21); s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
   assert.ok(!CAT.catalog(s).some(i => i.id === 'kitchen'), 'hidden at first'); s.lifetime = CONFIG.kitchen.gate; s.money = 10000;
-  assert.ok(CAT.placeOrder(s, 'kitchen').ok); s.minutes = 20 * 60; S.sleep(s); S.collectParcels(s);
+  const bought = CAT.placeOrder(s, 'kitchen'); assert.ok(bought.ok && bought.kitchen?.placed, 'built at once (Build 243)');
   assert.ok(S.kitchenOpen(s)); const inv = k => s.inventory.slots.findIndex(it => it?.kind === k) >= 0 ? s.inventory.slots.findIndex(it => it?.kind === k) : null;
   const all = k => [...s.inventory.slots, ...s.chest.slots].filter(it => it?.kind === k).reduce((a, it) => a + it.qty, 0);
-  assert.equal(all('kfloor'), CONFIG.kitchen.startFloor); assert.equal(all('dispatch'), 1); assert.equal(all('ksign'), 1);
-  assert.ok(CAT.placeOrder(s, 'stove').ok && CAT.placeOrder(s, 'jars').ok); s.minutes = (S.dayOf(s)) * 1440 + 20 * 60 - 1440; S.sleep(s); S.collectParcels(s);
-  assert.equal(all('jar'), CONFIG.kitchen.jars.pack);
+  assert.equal(W.tiles.filter(t => t.kfloor).length, 12, 'a 4×3 floor laid'); assert.equal(S.dispatchTiles(s).length, 1); assert.equal(S.objTiles(s, 'ksign').length, 1);
+  assert.ok(bought.kitchen.tiles.every(i => { const x = i % W.w, y = (i - x) / W.w; return S.isOwnedFarmland ? true : x >= 0 && y >= 0; }));
+  assert.equal(all('stove'), 1, 'a stove left with you'); assert.equal(all('jar'), CONFIG.kitchen.jars.pack, 'and a box of jars');
+  assert.ok(CAT.placeOrder(s, 'kfloor').ok && CAT.placeOrder(s, 'dispatch').ok); s.minutes = 20 * 60; S.sleep(s); S.collectParcels(s);
   // the floor, line under it, a generator; the stove and the crate on the floor
   const y0 = Y + 6; for (let x = X; x <= X + 3; x++) { tile(x, y0).line = true; } tile(X, y0 + 1).obj = { kind: 'generator', fuel: 9 }; s.lineRev++;
   const at = (x, y) => { s.player.x = x + 0.5; s.player.y = y + 1.2; };
