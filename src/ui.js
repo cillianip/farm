@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour } from './render/kitchen.js';
+import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon } from './render/kitchen.js';
 import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
@@ -56,6 +56,8 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'withered') src = witheredSprite();
   else if (item.kind === 'dish' || item.kind === 'jar') src = jarSprite(item.kind === 'dish' ? item.colours : null);   // Build 242: the kitchen
   else if (item.kind === 'kfloor') src = kfloorTile(1);
+  else if (item.kind === 'sugar') src = sugarIcon();   // Build 245
+  else if (item.kind === 'sugarworks') src = squareOf(sugarWorksSprite(true, true));
   else if (item.kind === 'stove') src = squareOf(stoveSprite(0));
   else if (item.kind === 'dispatch') src = squareOf(dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]));
   else if (item.kind === 'ksign') src = squareOf(roadSignSprite('KITCHEN'));
@@ -211,6 +213,7 @@ export class UI {
       html += `<div class="pc-row"><span>The van pays</span><span>${formatMoney(it.each)}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(it.each * it.qty)}</span>` : ''}</span></div>`;
       if (e?.note) html += `<div class="pc-note">${esc(e.note)}</div>`;
       html += `<div class="pc-note">Put it in a dispatch crate: the grocer's van takes it in the evening.</div>`;
+    } else if (it.kind === 'sugar') { html += `<div class="pc-note">Refined sugar from the sugar works. Spoon it into the pot at the stove: it sweetens the jam and helps it set. Each spoon adds ${formatMoney(CONFIG.kitchen.sugar.worth)} to what the dish is worth.</div>`;   // Build 245
     } else if (it.kind === 'jar') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Jam goes in from the stove: open the stove and click Jar it.</div>`;
     } else if (it.kind === 'seed' && sp) {
       html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
@@ -489,7 +492,7 @@ export class UI {
     const s = this.state, kit = which === 'kitchen';
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'kitchen' || item.id === 'stove' ? stoveSprite(item.id === 'kitchen' ? 2 : 0, item.id === 'kitchen' ? [350, 0.7, 0.45] : null) : item.id === 'kfloor' ? kfloorTile(1) : item.id === 'jars' ? jarSprite(null) : item.id === 'dispatch' ? dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]) : item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck2?\d?$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'sugarworks' ? sugarWorksSprite(true, true) : item.id === 'kitchen' || item.id === 'stove' ? stoveSprite(item.id === 'kitchen' ? 2 : 0, item.id === 'kitchen' ? [350, 0.7, 0.45] : null) : item.id === 'kfloor' ? kfloorTile(1) : item.id === 'jars' ? jarSprite(null) : item.id === 'dispatch' ? dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]) : item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck2?\d?$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };
@@ -618,9 +621,19 @@ export class UI {
       left.appendChild(el('div', 'pc-sec', 'Heat'));
       { const hs = el('div', 'kt-heat'); KC.heats.forEach((h, k) => { const b = el('button', (o.heat || 0) === k ? 'primary small' : 'small', `${h.name}${k ? ` · ${h.power} power` : ''}`); b.disabled = !!o.ready || !!o.burnt || (k > 0 && !S.potCount(o)); b.onclick = () => done(S.setHeat(s, x, y, k)); hs.appendChild(b); }); left.appendChild(hs);
         left.appendChild(el('div', 'muted', o.heat && !powered ? 'No power: the line under the floor needs a generator. It isn\'t cooking.' : 'Low cooks slowly and a little better; high is quick, and burns fast once it sets.')); }
-      // doneness
-      left.appendChild(el('div', 'pc-sec', 'Cooking'));
-      const bar = el('div', 'kt-done'), win = KC.window; bar.innerHTML = `<i class="win" style="left:${win[0]}%;width:${win[1] - win[0]}%"></i><i class="best" style="left:${KC.best}%"></i><b></b>`; left.appendChild(bar);
+      // Build 245: added sugar, a spoon at a time
+      { const have = [s.inventory, s.chest].reduce((a, inv) => a + inv.slots.reduce((n, it) => n + (it?.kind === 'sugar' ? it.qty : 0), 0), 0), cooking = (o.done || 0) > 0 || o.ready || o.burnt;
+        left.appendChild(el('div', 'pc-sec', `Added sugar · ${o.sugar || 0} ${(o.sugar || 0) === 1 ? 'spoon' : 'spoons'}`));
+        const r = el('div', 'kt-sugar'), mi = el('button', 'small', '−'), pl = el('button', 'small', '+');
+        mi.disabled = cooking || !o.sugar; pl.disabled = cooking || !have || !S.potCount(o); mi.onclick = () => done(S.takeSugar(s, x, y, 1)); pl.onclick = () => done(S.addSugar(s, x, y, 1));
+        r.append(mi, el('span', 'kt-spoons', `${'<i></i>'.repeat(Math.min(12, o.sugar || 0))}${(o.sugar || 0) > 12 ? ` +${o.sugar - 12}` : ''}`), pl, el('span', 'muted', have ? `${have} to hand` : 'No sugar to hand: the sugar works makes it from beetroot'));
+        left.appendChild(r);
+        left.appendChild(el('div', 'muted', o.sugar ? 'Sweeter, and it helps the jam set.' : 'None added: if it still tastes right, the label says no added sugar.')); }
+      // doneness: how far it has cooked down; past the red line it catches
+      left.appendChild(el('div', 'pc-sec', 'Cooking down'));
+      const bar = el('div', 'kt-done'), win = KC.window; bar.innerHTML = `<i class="hot" style="left:${win[1]}%;width:${100 - win[1]}%"></i><b></b>`; left.appendChild(bar);
+      left.appendChild(el('div', 'pc-sec', 'Set'));
+      const setBar = el('div', 'kt-set'), SB = KC.setBand; setBar.innerHTML = `<i class="band" style="left:${SB[0] / 1.3 * 100}%;width:${(SB[1] - SB[0]) / 1.3 * 100}%"></i><b></b><span>runny</span><span>set</span><span>stiff</span>`; left.appendChild(setBar);
       const state = el('div', 'kt-state'); left.appendChild(state);
       const acts = el('div', 'kt-acts'); left.appendChild(acts);
       if (o.burnt) { const b = el('button', 'primary', 'Scrape it out'); b.onclick = () => done(S.scrapeOut(s, x, y)); acts.appendChild(b); }
@@ -630,7 +643,8 @@ export class UI {
       right.appendChild(el('div', 'pc-sec', `${D.name}: the taste it wants`));
       const meters = el('div', 'kt-meters'); right.appendChild(meters);
       const shown = S.TASTES.filter(([k]) => D.weight[k] > 0), mEls = {};
-      for (const [k, w] of shown) { const [lo, hi] = D.target[k], m = el('div', 'kt-m'); m.innerHTML = `<span>${w}</span><div class="kt-mbar"><i class="band" style="left:${lo * 100}%;width:${(hi - lo) * 100}%"></i><b></b></div><em></em>`; meters.appendChild(m); mEls[k] = m; }
+      const top = k => k === 'sweet' ? 1.3 : 1;   // Build 245: sugar can take sweet past 1
+      for (const [k, w] of shown) { const [lo, hi] = D.target[k], m = el('div', 'kt-m'); m.innerHTML = `<span>${w}</span><div class="kt-mbar"><i class="band" style="left:${lo / top(k) * 100}%;width:${(Math.min(hi, top(k)) - lo) / top(k) * 100}%"></i><b></b></div><em></em>`; meters.appendChild(m); mEls[k] = m; }
       const pairs = el('div', 'kt-pairs'), note = el('div', 'kt-note'), score = el('div', 'kt-score'); right.append(pairs, note, score);
       // your crops to add
       body.appendChild(el('div', 'pc-sec', 'Your crops · click to put the stack in the pot'));
@@ -646,19 +660,37 @@ export class UI {
       const live = () => {
         if (!bar.isConnected) { clearInterval(this.stoveTimer); return; }
         const J = S.judge(s, o), dn = o.done || 0, [lo, hi] = KC.window;
-        bar.querySelector('b').style.width = Math.min(100, dn) + '%'; bar.className = 'kt-done' + (dn > hi ? ' hot' : dn >= lo ? ' set' : '');
-        state.innerHTML = o.burnt ? '<b class="down">Burnt.</b> Scrape it out for the compost.' : o.ready ? `<b class="up">Off the heat.</b> ${o.ready.jars} jars of ${esc(o.ready.name)} to jar.` : !S.potCount(o) ? 'The pot is empty.' : !o.heat ? (dn > 0 ? `Off the heat at ${Math.floor(dn)}%.` : 'Set a heat to start.') : `${Math.floor(dn)}% · ${dn < lo ? 'still runny' : dn <= hi ? '<b class="up">set: take it off!</b>' : '<b class="down">catching!</b>'}`;
-        for (const [k] of shown) { const m = mEls[k], v = J.taste[k], [a, b] = D.target[k], ok = v >= a && v <= b; m.querySelector('b').style.left = `calc(${Math.min(100, v * 100)}% - 2px)`; m.querySelector('em').textContent = ok ? 'on' : v < a ? 'low' : 'high'; m.className = 'kt-m ' + (ok ? 'ok' : 'off'); }
+        bar.querySelector('b').style.width = Math.min(100, dn) + '%'; bar.className = 'kt-done' + (dn > hi ? ' hot' : '');
+        { const w = S.setWord(J.set); setBar.querySelector('b').style.left = `calc(${Math.min(100, J.set / 1.3 * 100)}% - 3px)`; setBar.className = 'kt-set ' + (w === 'set' ? 'ok' : w === 'runny' || w === 'stiff' ? 'off' : 'near'); }
+        state.innerHTML = o.burnt ? '<b class="down">Burnt.</b> Scrape it out for the compost.' : o.ready ? `<b class="up">Off the heat.</b> ${o.ready.jars} jars of ${esc(o.ready.name)} to jar.` : !S.potCount(o) ? 'The pot is empty.' : !o.heat ? (dn > 0 ? `Off the heat at ${Math.floor(dn)}% · ${S.setWord(J.set)}.` : 'Set a heat to start.') : `${Math.floor(dn)}% cooked down · ${dn > hi ? '<b class="down">catching!</b>' : S.setWord(J.set) === 'set' ? '<b class="up">set: take it off!</b>' : S.setWord(J.set)}`;
+        for (const [k] of shown) { const m = mEls[k], v = J.taste[k], [a, b] = D.target[k], ok = v >= a && v <= b; m.querySelector('b').style.left = `calc(${Math.min(100, v / top(k) * 100)}% - 2px)`; m.querySelector('em').textContent = ok ? 'on' : v < a ? 'low' : 'high'; m.className = 'kt-m ' + (ok ? 'ok' : 'off'); }
         pairs.innerHTML = J.pairs.map(p => `<span class="chip ${p.good > 0 ? 'good' : 'bad'}">${esc(p.word)}</span>`).join('');
         note.textContent = J.note;
         const R = o.ready, gr = R ? R.grade : J.grade, nm = R ? R.name : J.name, each = R ? R.each : J.each, jars = R ? R.jars : J.jars;
         ban.innerHTML = S.potCount(o) || R ? `<span class="kt-g g${gr}">${S.GRADES[gr].word}</span> <b>${esc(nm)}</b><span>${jars} ${jars === 1 ? 'jar' : 'jars'} · <b>${formatMoney(each)}</b> a jar</span>` : '<b>An empty pot</b><span>Put crops in, set the heat, take it off when it sets</span>';
-        score.innerHTML = S.potCount(o) ? `<div class="pc-row"><span>Taste</span><span>${pct(J.balance)}%</span></div><div class="pc-row"><span>Cooking</span><span>${pct(J.cook)}%</span></div><div class="pc-row"><span>Stars in it</span><span>${pct(J.stars)}%</span></div><div class="pc-row"><span>Raw, at full price</span><span>${formatMoney(J.raw)}</span></div><div class="pc-row"><span>${S.GRADES[J.grade].word}</span><span>×${J.mult} · ${D.name} tops out at ×${D.cap}</span></div>` : '';
+        score.innerHTML = S.potCount(o) ? `<div class="pc-row"><span>Taste</span><span>${pct(J.balance)}%</span></div><div class="pc-row"><span>Set and cooking</span><span>${pct(J.cook)}%</span></div><div class="pc-row"><span>Stars in it</span><span>${pct(J.stars)}%</span></div><div class="pc-row"><span>Raw, at full price</span><span>${formatMoney(J.raw)}</span></div><div class="pc-row"><span>${S.GRADES[J.grade].word}</span><span>×${J.mult} · ${D.name} tops out at ×${D.cap}</span></div>` : '';
       };
       live(); this.stoveTimer = setInterval(live, 120);
       this.onClosePanel = () => { clearInterval(this.stoveTimer); this.stoveTimer = null; };
     }, 'stove');
-    this.openPanel.watch = () => JSON.stringify([o.heat, S.potCount(o), !!o.ready, o.ready?.jars, !!o.burnt, (o.done || 0) > 0, s.inventory.slots.map(it => it && it.kind + it.qty)]);
+    this.openPanel.watch = () => JSON.stringify([o.sugar, o.heat, S.potCount(o), !!o.ready, o.ready?.jars, !!o.burnt, (o.done || 0) > 0, s.inventory.slots.map(it => it && it.kind + it.qty)]);
+  }
+  // Build 245: the sugar works: root crops waiting, the sugar made, your root crops to load
+  openSugarWorks(x, y) {
+    const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'sugarworks') return; const SW = CONFIG.kitchen.sugarworks;
+    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('scoop'); g.save(); } this.refresh(); };
+    this.show('Sugar works', body => {
+      const powered = S.machinePowered(s, x, y);
+      body.appendChild(el('div', 'muted', `Root crops in, sugar out: ${SW.perHour} crops an hour while it has power. Each crop gives sugar by how sweet it is, so beetroot gives the most and a sweeter-bred beet more. A belt that ends at it brings it root crops; anything else waits on the belt.`));
+      body.appendChild(el('div', 'pc-sec', `Waiting · ${S.heldOf(o)} / ${SW.holds}`));
+      { const sl = el('div', 'pslots'); if (!o.held?.length) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); for (const h of o.held || []) { const p = this.pslot({ kind: 'crop', species: h.species, q: h.q, qty: h.qty }, s.species, { hover: true }); p.title = `${S.sugarYield(s.species[h.species])} sugar each`; sl.appendChild(p); } body.appendChild(sl); }
+      body.appendChild(el('div', powered ? 'muted' : 'pc-note warn', powered ? ((o.made || 0) >= SW.out ? 'Full of sugar: take it out.' : S.heldOf(o) ? `Working: about ${Math.ceil(S.heldOf(o) / SW.perHour)} h for what is waiting.` : 'Idle: give it root crops.') : 'No power: lay line under it to a generator.'));
+      body.appendChild(el('div', 'pc-sec', `Sugar made · ${o.made || 0}`));
+      { const b = el('button', o.made ? 'primary' : null, o.made ? `Take ${o.made} sugar` : 'Nothing made yet'); b.disabled = !o.made; b.onclick = () => done(S.takeMadeSugar(s, x, y)); body.appendChild(b); }
+      body.appendChild(el('div', 'pc-sec', 'Your root crops · click to put the stack in'));
+      { const grid = el('div', 'pslots'); let any = false; s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'crop' || !S.sugarTakes(s.species[it.species])) return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.title = `${S.sugarYield(s.species[it.species])} sugar each`; sl.onclick = () => done(S.loadSugarWorks(s, x, y, i)); grid.appendChild(sl); }); if (!any) grid.appendChild(el('div', 'muted', 'No root crops in your pockets. Beetroot seeds are at the seed merchant.')); body.appendChild(grid); }
+    }, 'sugarworks');
+    this.openPanel.watch = () => JSON.stringify([S.heldOf(o), o.made, s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
   // Build 242: the dispatch crate: what waits for the grocer's van, and your jars to put in
   openDispatch(x, y) {

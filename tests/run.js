@@ -2887,7 +2887,7 @@ await test('Build 242: the kitchen: shown once the farm has sold enough, opened 
   assert.ok(o.done > 70 && o.done < 86, 'set in the window: ' + o.done);
   const J = S.judge(s, o); assert.ok(J.jars === 5 && J.each > 0 && J.grade >= 1, JSON.stringify({ g: J.grade, b: J.balance, c: J.cook, n: J.name }));
   assert.ok(J.each * J.jars <= J.raw * S.DISHES.jam.cap + 0.01, 'never more than raw × the cap');
-  assert.match(J.name, /Jam$/);
+  assert.match(J.name, /Jam, no added sugar$/, "no sugar added: the label says so (Build 245)");
   assert.ok(S.takeOff(s, X + 1, y0).ok); assert.ok(S.jarIt(s, X + 1, y0).ok); assert.equal(S.potCount(o), 0, 'pot emptied once jarred');
   const di = s.inventory.slots.findIndex(it => it?.kind === 'dish'); const dish = s.inventory.slots[di]; assert.equal(dish.qty, 5); assert.equal(dish.label, "Cillian's Farm");
   assert.ok(S.putInDispatch(s, X + 2, y0, di).ok);
@@ -2910,6 +2910,35 @@ await test('Build 244: the kitchen\'s pieces lift whole: a dispatch crate with i
   const ft = W.tiles[K.y * W.w + K.x]; ft.kfloor = false; s.player.x = K.x + 0.5; s.player.y = K.y + 1.5;
   assert.match(S.placeObject(s, K.x, K.y).msg || '', /kitchen floor/, 'not off the floor'); ft.kfloor = true;
   s.player.x = K.x + 1.5; s.player.y = K.y + 1.6; assert.ok(S.placeObject(s, K.x + 1, K.y).ok, 'back down on the floor'); assert.equal(W.tiles[K.y * W.w + K.x + 1].obj.items[0].qty, 6);
+});
+await test('Build 245: the sugar works turns root crops into sugar by their sweetness; sugar in the pot sweetens a jam and helps it set; no sugar added, the label says so; a belt brings it root crops and leaves the rest', async () => {
+  const CAT = await import('../src/catalog.js'); const s = newFarm(41); s.lifetime = 20000; s.money = 9000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  const K = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(K.placed);
+  const beet = CAT.seedSpecies(s, 'beetroot'), straw = CAT.seedSpecies(s, 'strawberry'), blue = CAT.seedSpecies(s, 'blueberry'), carrot = byName(s, 'Carrot');
+  // power: a generator beside the floor, line under the whole floor
+  for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gx = K.x + K.w, gy = K.y; tile(gx, gy).obj = { kind: 'generator', fuel: 9, level: 2 }; tile(gx, gy).tilled = false; tile(gx, gy).crop = null; s.lineRev++;
+  addItem(s.inventory, { kind: 'sugarworks', qty: 1 }); const at = (x, y) => { s.player.x = x + 0.5; s.player.y = y + 1.2; };
+  at(K.x, K.y); { const r = S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === 'sugarworks'), K.x, K.y); assert.ok(r.ok, r.msg); }
+  const sw = tile(K.x, K.y).obj; assert.ok(S.machinePowered(s, K.x, K.y), 'powered');
+  addItem(s.inventory, { kind: 'crop', species: beet.id, q: 0, qty: 6 }); addItem(s.inventory, { kind: 'crop', species: straw.id, q: 0, qty: 4 });
+  assert.equal(S.loadSugarWorks(s, K.x, K.y, s.inventory.slots.findIndex(it => it?.species === straw.id)).ok, false, 'root crops only');
+  assert.ok(S.loadSugarWorks(s, K.x, K.y, s.inventory.slots.findIndex(it => it?.species === beet.id)).ok);
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; for (let m = 0; m < 70; m++) tickMinutes(s, 1);
+  assert.equal(sw.made, 6 * S.sugarYield(beet), `beets to sugar by their sweetness: ${sw.made}`); assert.ok(S.sugarYield(beet) > S.sugarYield(byName(s, 'Potato')), 'a beet gives more than a potato');
+  assert.ok(S.takeMadeSugar(s, K.x, K.y).ok); const sugarHave = () => s.inventory.slots.filter(it => it?.kind === 'sugar').reduce((a, it) => a + it.qty, 0); assert.equal(sugarHave(), sw.made === 0 ? 6 * S.sugarYield(beet) : 0);
+  // the pot: strawberries alone stay runny; a little sugar sets them, sweeter; no sugar, the label says so
+  const pot = { pot: [{ species: straw.id, qty: 10 }], done: 76 }, plain = S.judge(s, pot), sweet = S.judge(s, { ...pot, sugar: 2 });
+  assert.ok(sweet.taste.sweet > plain.taste.sweet && sweet.set > plain.set, 'sugar sweetens and helps it set'); assert.equal(S.setWord(plain.set) === 'set', false, 'strawberries alone are soft');
+  assert.match(plain.name, /no added sugar/); assert.doesNotMatch(sweet.name, /no added sugar/); assert.ok(Math.abs(sweet.raw - plain.raw - 2 * CONFIG.kitchen.sugar.worth) < 0.01, 'each spoon is worth a fixed amount');
+  const mix = S.judge(s, { pot: [{ species: straw.id, qty: 5 }, { species: blue.id, qty: 5 }], done: 70 }); assert.equal(S.setWord(mix.set), 'set', 'blueberry\'s pectin sets strawberries with no sugar: ' + mix.set);
+  const syrup = S.judge(s, { pot: [{ species: straw.id, qty: 10 }], done: 76, sugar: 12 }); assert.match(syrup.note, /sweet/, 'too much: cloying'); assert.ok(syrup.balance < sweet.balance);
+  // sugar into a real pot
+  at(K.x + 1, K.y); addItem(s.inventory, { kind: 'stove', qty: 1 }); assert.ok(S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === 'stove'), K.x + 1, K.y).ok); const st = tile(K.x + 1, K.y).obj;
+  assert.equal(S.addSugar(s, K.x + 1, K.y, 1).ok, false, 'crops first'); S.addToPot(s, K.x + 1, K.y, s.inventory.slots.findIndex(it => it?.species === straw.id), 4); assert.ok(S.addSugar(s, K.x + 1, K.y, 2).ok); assert.equal(st.sugar, 2);
+  assert.ok(S.takeSugar(s, K.x + 1, K.y, 1).ok); assert.equal(st.sugar, 1);
+  // a belt into the sugar works: beets in, a carrot too (a root), a strawberry waits
+  assert.equal(S.sinkKindAt(s, K.x, K.y), 'sugarworks'); const load = [{ species: straw.id, q: 0, qty: 2 }, { species: carrot.id, q: 0, qty: 3 }];
+  S.sugarWorksTake(s, sw, load); assert.equal(S.heldOf(sw), 3); assert.equal(load.length, 1); assert.equal(load[0].species, straw.id);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -81,3 +81,25 @@ export function vanSprite() {
     P.rect(26, 11, 1, 2, '#f6c453');   // headlamp
   });
 }
+// Build 245: the sugar works (16×24): a hopper of beets on top, the copper boiling pan, an iron firebox, and a spout
+// running white sugar into a sack at its foot. full: beets show in the hopper; made: the sack bulges
+export function sugarWorksSprite(full = false, made = false, on = false) {
+  return sprite(`sugarworks${full ? 1 : 0}${made ? 1 : 0}${on ? 1 : 0}`, 16, 24, P => {
+    const iron = '#3a3a42', ironHi = '#5a5a66', cu = '#c07a3c', cuLo = '#8a5228', cuHi = '#e8a564', wood = '#8c5a2b';
+    P.rect(3, 0, 10, 5, wood); P.rect(4, 5, 8, 2, wood); P.rect(3, 0, 10, 1, '#b07a3e'); P.rect(6, 7, 4, 1, '#6a4220');   // the hopper
+    if (full) { P.rect(4, 1, 8, 3, '#7a1f3a'); P.px(5, 1, '#a8325a'); P.px(9, 2, '#a8325a'); P.px(7, 1, '#4a8a3a'); P.px(10, 1, '#4a8a3a'); }   // beets
+    P.rect(2, 8, 12, 6, cu); P.rect(2, 8, 12, 1, cuHi); P.rect(2, 13, 12, 1, cuLo); P.rect(13, 9, 1, 4, cuLo); P.rect(5, 10, 6, 1, cuLo);   // the boiling pan
+    P.rect(3, 14, 10, 8, iron); P.rect(3, 14, 10, 1, ironHi); P.rect(5, 17, 6, 3, on ? '#e0762a' : '#1e1e24'); if (on) P.px(7, 18, '#ffd27a');   // the firebox
+    P.rect(3, 22, 2, 2, iron); P.rect(11, 22, 2, 2, iron);
+    P.rect(13, 12, 2, 1, ironHi); P.rect(14, 13, 1, 4, ironHi);   // the spout
+    P.rect(12, 18, 4, 6, '#c9b38a'); P.rect(12, 18, 4, 1, '#e2d2ae'); if (made) { P.rect(12, 17, 4, 2, '#fbf8f0'); P.px(13, 16, '#ffffff'); } P.rect(12, 21, 4, 1, '#a08a62');   // the sack
+  });
+}
+// a bag of sugar (16×16): white crystals heaped in a paper bag
+export function sugarIcon() {
+  return sprite('sugar', 16, 16, P => {
+    P.rect(4, 6, 8, 9, '#e9dcc0'); P.rect(4, 6, 8, 1, '#fbf3df'); P.rect(11, 7, 1, 8, '#c9b38a'); P.rect(4, 14, 8, 1, '#c9b38a');
+    P.rect(3, 4, 10, 3, '#fbf8f0'); P.rect(5, 3, 6, 1, '#ffffff'); P.px(4, 4, '#ffffff'); P.px(9, 5, '#e6eef2'); P.px(6, 5, '#e6eef2');
+    P.rect(5, 9, 6, 3, '#4a7f3a'); P.rect(6, 10, 4, 1, '#fbf3df');   // the label
+  });
+}

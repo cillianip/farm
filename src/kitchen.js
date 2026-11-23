@@ -45,18 +45,44 @@ export function tasteOf(sp, state = null) {
   const g = sp?.genome || {}, [tart, earthy, green, floral] = state ? characterOf(state, sp) : (BY_FAMILY[g.family] || [0.1, 0.3, 0.3, 0]);
   return { sweet: Math.min(1, (g.sugar ?? 0.4) * 1.05), tart, earthy, green, heat: Math.min(1, g.heat || 0), floral, body: Math.min(1, (g.size ?? 0.5) * 0.8 + (g.family === 'gourd' || g.family === 'grain' ? 0.2 : 0)) };
 }
+// Build 245: how a crop cooks down: its pectin (what makes jam set; tart fruit and thick skins have more) and how
+// watery it is (juicy crops take longer to cook down). By hand for the basics, the parents' average for a bred crop.
+const TEXTURE = {   // pectin, water
+  carrot: [0.35, 0.4], turnip: [0.2, 0.6], potato: [0.25, 0.4], tomato: [0.3, 0.85], pumpkin: [0.45, 0.6], corn: [0.2, 0.5], lavender: [0.2, 0.3],
+  radish: [0.15, 0.7], beetroot: [0.3, 0.5], onion: [0.2, 0.7], parsnip: [0.3, 0.4], lettuce: [0.05, 0.95], pea: [0.3, 0.5], strawberry: [0.3, 0.7],
+  wheat: [0.1, 0.15], garlic: [0.1, 0.3], chilli: [0.3, 0.6], cucumber: [0.1, 0.95], bean: [0.3, 0.5], cabbage: [0.15, 0.85], aubergine: [0.2, 0.75],
+  melon: [0.15, 0.9], blueberry: [0.6, 0.55], barley: [0.1, 0.15], sunflower: [0.2, 0.2],
+};
+const TEX = new Map();
+export function textureOf(state, sp, depth = 0) {
+  if (!sp) return [0.25, 0.5]; if (TEX.has(sp.id)) return TEX.get(sp.id);
+  const key = Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base;
+  let c = key && TEXTURE[key];
+  if (!c && sp.parents?.length && depth < 40) { const ps = sp.parents.map(id => textureOf(state, state.species[id], depth + 1)); c = [0, 1].map(i => Math.round(ps.reduce((a, p) => a + p[i], 0) / ps.length * 100) / 100); }
+  c = c || [0.25, 0.5]; TEX.set(sp.id, c); return c;
+}
 // the pot's taste: the average of what is in it, crop by crop
-export function mixTaste(state, pot) {
+export function mixTaste(state, pot, sugar = 0) {
   const out = Object.fromEntries(TASTES.map(([k]) => [k, 0])); let n = 0;
   for (const it of pot || []) { const t = tasteOf(state.species[it.species], state); for (const [k] of TASTES) out[k] += t[k] * it.qty; n += it.qty; }
   if (n) for (const [k] of TASTES) out[k] = Math.round(out[k] / n * 100) / 100;
+  if (n && sugar) out.sweet = Math.round((out.sweet + sugar / n * K().sugar.sweet) * 100) / 100;   // Build 245: added sugar on top of the crops' own
   return out;
 }
+// Build 245: how far it has set, 0 (runny) up: the pectin (sugar helps) times how far it has cooked down (watery crops less)
+export function setOf(state, o) {
+  const pot = o.pot || [], n = pot.reduce((a, it) => a + it.qty, 0); if (!n) return 0;
+  let P = 0, Wa = 0; for (const it of pot) { const sp = state.species[it.species], [p, w] = textureOf(state, sp); P += (p * 0.75 + (sp?.genome.skin ?? 0.5) * 0.25) * it.qty; Wa += w * it.qty; }
+  P /= n; Wa /= n; const r = (o.sugar || 0) / n, eff = P + 0.5 * Math.min(r, 0.7), cooked = Math.min(1, (o.done || 0) / 100) * (1 - 0.4 * Wa);
+  return Math.round(Math.min(1.3, eff * cooked * 2) * 100) / 100;
+}
+export const setWord = v => { const [lo, hi] = K().setBand; return v < lo * 0.5 ? 'runny' : v < lo ? 'nearly set' : v <= hi ? 'set' : v <= hi + 0.15 ? 'firm' : 'stiff'; };
+export function textureScore(v) { const [lo, hi] = K().setBand; if (v >= lo && v <= hi) return 1; return v < lo ? Math.max(0.3, 0.3 + 0.7 * v / lo) : Math.max(0.3, 1 - 0.7 * (v - hi) / (1.2 - hi)); }
 // Dish types. target: the taste it wants, each a [low, high] band; weight: how much each matters; cap: the most its
 // grade can multiply (simple dishes stop low; complex ones, later, go higher)
 export const DISHES = {
   jam: { name: 'Jam', jar: 'jar', perJar: 2, cap: 3,
-    target: { sweet: [0.62, 0.95], tart: [0.2, 0.5], earthy: [0, 0.12], green: [0, 0.15], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1] },
+    target: { sweet: [0.62, 1.1], tart: [0.2, 0.5], earthy: [0, 0.12], green: [0, 0.15], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1] },
     weight: { sweet: 1.4, tart: 0.8, earthy: 1.2, green: 1.2, heat: 0.6, floral: 0.4, body: 0 } },
 };
 // pairs that lift each other or clash, read off the pot's taste
@@ -77,43 +103,44 @@ export function balanceOf(dish, t) {
   return Math.max(0, 1 - 2.2 * miss / Math.max(1, wsum));
 }
 // the cooking: doneness 0..100; set between `window`, best at `best`; past it, it catches; 100 is burnt
+// Build 245: the doneness only says whether it is catching now: past the window's top it catches, at 100 it is burnt;
+// whether it has set is the set meter's job
 export function cookScore(done) {
-  const [lo, hi] = K().window, best = K().best;
+  const hi = K().window[1];
   if (done >= 100) return 0;
-  if (done < lo) return Math.max(0, 0.6 * done / lo);
-  if (done <= hi) return 1 - 0.4 * Math.abs(done - best) / Math.max(best - lo, hi - best);
-  return Math.max(0.1, 0.6 - 0.5 * (done - hi) / (100 - hi));
+  if (done <= hi) return 1;
+  return Math.max(0.1, 1 - 0.9 * (done - hi) / (100 - hi));
 }
 export const GRADES = [{ word: 'Poor', mult: 0.8 }, { word: 'Fair', mult: 1.5 }, { word: 'Good', mult: 2 }, { word: 'Fine', mult: 3 }, { word: 'Excellent', mult: 5 }, { word: 'Masterpiece', mult: 8 }];
 export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 0;   // a simple dish tops out at Fine; Excellent and Masterpiece wait for complex dishes
 // Everything about the pot as it stands: taste, balance, pairs, cooking, the grade and what each jar would fetch
 export function judge(state, o) {
   const dish = o.dish || 'jam', D = DISHES[dish], pot = o.pot || [], n = pot.reduce((a, it) => a + it.qty, 0);
-  const t = mixTaste(state, pot), pairs = pairsOf(t), bal = Math.max(0, Math.min(1, balanceOf(dish, t) + pairs.reduce((a, p) => a + p.good, 0)));
-  const stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0), slow = o.slowShare || 0;
+  const sugar = o.sugar || 0, t = mixTaste(state, pot, sugar), pairs = pairsOf(t), bal = Math.max(0, Math.min(1, balanceOf(dish, t) + pairs.reduce((a, p) => a + p.good, 0)));
+  const set = setOf(state, o), texture = textureScore(set), stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0) * texture, slow = o.slowShare || 0;
   const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeOfScore(score), mult = Math.min(D.cap, GRADES[grade].mult);
-  const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0)), jars = Math.floor(n / D.perJar);
+  const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0) + sugar * K().sugar.worth), jars = Math.floor(n / D.perJar);
   const each = jars ? r2(raw * mult / jars) : 0;
-  return { dish, taste: t, pairs, balance: bal, cook, stars, score, grade, mult, raw, jars, each, n, name: dishName(state, pot, dish, t), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0) };
+  return { dish, taste: t, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
 }
 // ---------- names and notes ----------
 const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
-export function dishName(state, pot, dish, t = mixTaste(state, pot)) {
+export function dishName(state, pot, dish, t = mixTaste(state, pot), sugar = 0) {
   const D = DISHES[dish], lead = leadOf(pot).filter((it, i, a) => a.findIndex(b => b.species === it.species) === i), nm = id => state.species[id]?.name || '?';
   if (!lead.length) return `Empty pot`;
   const word = lead.some(it => state.species[it.species]?.genome.traits?.golden) ? 'Golden ' : lead.some(it => state.species[it.species]?.genome.traits?.glowing) ? 'Glowing ' : t.heat >= 0.15 ? (t.heat >= 0.45 ? 'Fiery ' : 'Spiced ') : t.floral >= 0.2 ? 'Scented ' : '';
   const n = lead.reduce((a, it) => a + it.qty, 0), main = lead.filter(it => it.qty / n >= 0.2);
   const what = main.length > 2 ? 'Harvest' : main.length === 2 ? `${nm(main[0].species)} & ${nm(main[1].species)}` : nm(lead[0].species);
-  return `${word}${what} ${D.name}`;
+  return `${word}${what} ${D.name}${dish === 'jam' && !sugar ? ', no added sugar' : ''}`;   /* Build 245: what the label says, so its own line at the van */
 }
-export function tastingNote(state, pot, dish, t, pairs, bal, done) {
+export function tastingNote(state, pot, dish, t, pairs, bal, done, set = 0.6) {
   if (!pot?.length) return 'Nothing in the pot yet.';
   if (done >= 100) return 'Burnt black. Only the compost will want it.';
   const bad = pairs.find(p => p.good < 0), good = pairs.find(p => p.good > 0), T = DISHES[dish].target;
   let s = bal >= 0.85 ? 'Spot on for a jam' : bal >= 0.6 ? 'A decent jam' : bal >= 0.35 ? 'Not much of a jam' : 'Hardly a jam at all';
-  if (t.sweet < T.sweet[0] - 0.15) s += ': it needs something much sweeter'; else if (t.sweet < T.sweet[0]) s += ': a touch more sweetness'; else if (t.green > T.green[1] + 0.2) s += ': it tastes of the vegetable patch'; else if (t.earthy > T.earthy[1] + 0.2) s += ': it tastes of the field'; else if (t.tart < T.tart[0]) s += ': flat, it wants something tart';
+  if (t.sweet > T.sweet[1] + 0.15) s += ': cloyingly sweet'; else if (t.sweet > T.sweet[1]) s += ': a little too sweet'; else if (t.sweet < T.sweet[0] - 0.15) s += ': bland, it needs something much sweeter'; else if (t.sweet < T.sweet[0]) s += ': a touch more sweetness'; else if (t.green > T.green[1] + 0.2) s += ': it tastes of the vegetable patch'; else if (t.earthy > T.earthy[1] + 0.2) s += ': it tastes of the field'; else if (t.tart < T.tart[0]) s += ': flat, it wants something tart';
   if (bad) s += `. ${bad.word[0].toUpperCase() + bad.word.slice(1)}`; else if (good) s += `. ${good.word[0].toUpperCase() + good.word.slice(1)}`;
-  const [lo, hi] = K().window; s += done < lo * 0.5 ? '.' : done < lo ? '. Still runny.' : done <= hi ? '. Set just right.' : '. It is catching on the bottom!';
+  const hi = K().window[1], w = setWord(set); s += done > hi ? '. It is catching on the bottom!' : done < 5 ? '.' : w === 'runny' ? '. Runny: it hasn\'t set.' : w === 'nearly set' ? '. Nearly set.' : w === 'set' ? '. Set just right.' : w === 'firm' ? '. A little firm.' : '. Stiff as glue.';
   return s.replace(/\.\./g, '.');
 }
 
@@ -137,6 +164,17 @@ export function takeFromPot(state, x, y, i) {
   const p = o.pot[i], left = addItem(state.inventory, { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty }); if (left === p.qty) return fail('No pocket free');
   if (left) p.qty = left; else o.pot.splice(i, 1); return { ok: true, msg: '' };
 }
+// Build 245: sugar into the pot, a spoon at a time from your pockets or the porch chest (out again before it cooks)
+export function addSugar(state, x, y, n = 1) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove') return fail(''); if (o.ready || o.burnt) return fail('Not now');
+  if (!potCount(o)) return fail('Crops in the pot first'); let k = 0;
+  for (; k < n; k++) { let got = false; for (const inv of invs(state)) { const i = inv.slots.findIndex(it => it?.kind === 'sugar'); if (i >= 0) { removeFromSlot(inv, i, 1); got = true; break; } } if (!got) break; }
+  if (!k) return fail('No sugar: the sugar works makes it from beetroot'); o.sugar = (o.sugar || 0) + k; return { ok: true, msg: '' };
+}
+export function takeSugar(state, x, y, n = 1) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove' || !o.sugar) return fail(''); if ((o.done || 0) > 0) return fail('It is cooking: what is in stays in');
+  const k = Math.min(n, o.sugar), left = addItem(state.inventory, { kind: 'sugar', qty: k }); if (left === k) return fail('No pocket free'); o.sugar -= k - left; return { ok: true, msg: '' };
+}
 export function setHeat(state, x, y, h) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove' || !(h >= 0 && h < K().heats.length)) return fail('');
   if (h && !potCount(o)) return fail('Put something in the pot first'); if (h && (o.ready || o.burnt)) return fail(o.burnt ? 'Scrape the burnt pot out first' : 'Jar what is in the pot first');
@@ -157,7 +195,7 @@ export function takeOff(state, x, y) {
   if (o.burnt) return fail('Burnt: scrape it out'); if (!(o.done > 0)) return fail('It hasn\'t cooked yet: turn the heat on');
   const J = judge(state, o); if (!J.jars) return fail(`Too little for a jar: ${DISHES[J.dish].perJar} crops make one`);
   o.heat = 0; state.lineRev = (state.lineRev || 0) + 1;
-  o.ready = { dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species) };
+  o.ready = { sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species) };
   const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) });
   e.made += J.jars; if (J.grade > e.best) { e.best = J.grade; e.note = J.note; e.each = J.each; } e.colours = o.ready.colours; e.from = o.ready.from;
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} jars' worth, ${formatMoney(J.each)} each` };
@@ -170,7 +208,7 @@ export function jarIt(state, x, y) {
   let made = 0;
   while (made < R.jars && takeJar(state)) { if (addItem(state.inventory, { ...dishIt })) { addItem(state.inventory, { kind: 'jar', qty: 1 }); break; } made++; }
   if (!made) return fail('No pocket free for the jars');
-  R.jars -= made; if (!R.jars) { o.ready = null; o.pot = []; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0; }
+  R.jars -= made; if (!R.jars) { o.ready = null; o.pot = []; o.sugar = 0; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0; }
   return { ok: true, msg: R.jars ? `${made} jarred: ${R.jars} more wait in the pot` : '', float: `${made} jars` };
 }
 const invs = state => [state.inventory, state.chest];
@@ -179,7 +217,7 @@ function takeJar(state) { for (const inv of invs(state)) { const i = inv.slots.f
 export function scrapeOut(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (!o?.burnt) return fail('');
   const n = Math.max(1, Math.ceil(potCount(o) / 4)); if (!hasRoom(state.inventory, { kind: 'withered', qty: n })) return fail('No pocket free');
-  addItem(state.inventory, { kind: 'withered', qty: n }); o.pot = []; o.burnt = false; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0;
+  addItem(state.inventory, { kind: 'withered', qty: n }); o.pot = []; o.sugar = 0; o.burnt = false; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0;
   return { ok: true, msg: 'Scraped out: it will do for the compost', float: 'Scraped' };
 }
 // bedtime: you never leave a stove on overnight
@@ -214,4 +252,41 @@ export function vanNight(state) {
   out.total = r2(out.total); if (!out.count) return null;
   state.money = r2(state.money + out.total); earn(state, 'kitchen', out.total); state.stats.sold = (state.stats.sold || 0) + out.count;
   return out;
+}
+
+// ---------- the sugar works (Build 245) ----------
+// Root crops in (beetroot best), sugar out: each crop gives sugar by its sugar gene, so a sweeter-bred beet makes more.
+// It works while it has power, a few crops an hour; loaded by hand or off a belt that ends at it. Sugar is a pantry
+// ingredient worth a fixed amount in a dish, whatever it came from.
+export const sugarWorksTiles = state => objTiles(state, 'sugarworks');
+export const sugarYield = sp => Math.max(1, Math.round((sp?.genome.sugar ?? 0.4) * K().sugarworks.perSugar));
+export const sugarTakes = sp => sp?.genome.family === 'root';
+export const heldOf = o => (o?.held || []).reduce((a, it) => a + it.qty, 0);
+export function loadSugarWorks(state, x, y, slotIndex, n = Infinity) {
+  const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'sugarworks') return fail('');
+  if (it?.kind !== 'crop' || !sugarTakes(state.species[it.species])) return fail('It takes root crops: beetroot gives the most sugar');
+  const room = K().sugarworks.holds - heldOf(o); if (room <= 0) return fail('It is full');
+  const take = Math.min(n, it.qty, room); o.held = o.held || []; const have = o.held.find(h => h.species === it.species); if (have) have.qty += take; else o.held.push({ species: it.species, q: it.q || 0, qty: take });
+  removeFromSlot(state.inventory, slotIndex, take); return { ok: true, msg: '', float: `+${take}` };
+}
+// off a belt: the root crops it has room for; anything else waits on the belt
+export function sugarWorksTake(state, o, load) {
+  let moved = 0; o.held = o.held || [];
+  for (let i = 0; i < load.length; i++) { const it = load[i]; if (it.product || !sugarTakes(state.species[it.species])) continue; const room = K().sugarworks.holds - heldOf(o); if (room <= 0) break;
+    const take = Math.min(room, it.qty), have = o.held.find(h => h.species === it.species); if (have) have.qty += take; else o.held.push({ species: it.species, q: it.q || 0, qty: take }); it.qty -= take; moved += take; if (!it.qty) { load.splice(i, 1); i--; } }
+  return moved;
+}
+export function sugarTick(state, dtMinutes) {
+  const SW = K().sugarworks;
+  for (const { x, y, t } of sugarWorksTiles(state)) {
+    const o = t.obj; if (o.off || !heldOf(o) || (o.made || 0) >= SW.out || !machinePowered(state, x, y)) continue;
+    o.prog = (o.prog || 0) + SW.perHour * dtMinutes / 60;
+    while (o.prog >= 1 && heldOf(o) && (o.made || 0) < SW.out) { o.prog -= 1; const h = o.held[0]; o.made = (o.made || 0) + sugarYield(state.species[h.species]); h.qty--; if (!h.qty) o.held.shift(); }
+    if (!heldOf(o)) o.prog = 0;
+  }
+}
+export function takeMadeSugar(state, x, y) {
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'sugarworks' || !o.made) return fail('No sugar made yet');
+  const left = addItem(state.inventory, { kind: 'sugar', qty: o.made }); if (left === o.made) return fail('No pocket free');
+  const got = o.made - left; o.made = left; return { ok: true, msg: '', float: `+${got} sugar` };
 }

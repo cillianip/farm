@@ -73,6 +73,8 @@ export function itemName(it, species) {
   if (it.kind === 'withered') return 'Withered plant';
   if (it.kind === 'dish') return it.name;   // Build 242: the kitchen
   if (it.kind === 'jar') return 'Empty jar';
+  if (it.kind === 'sugar') return 'Sugar';
+  if (it.kind === 'sugarworks') return 'Sugar works';
   if (it.kind === 'kfloor') return 'Kitchen floor';
   if (it.kind === 'stove') return 'Stove';
   if (it.kind === 'dispatch') return 'Dispatch crate';

@@ -192,6 +192,7 @@ export function kitchenItems(state) {
     { id: 'kfloor', group: 'Kitchen', name: `Kitchen floor ×${KC.floor.pack}`, effect: 'Quarry tiles, laid one at a time like beds. Every kitchen station stands on the floor; power line and pipe can run under it. The hoe lifts a tile back', level: '', price: KC.floor.price, blocked: no },
     { id: 'stove', group: 'Kitchen', name: 'Stove', effect: `A range with a pot, on the power line. Fill the pot with up to ${KC.pot} crops, set the heat and take it off when it sets. Low is slow and kind, high is quick and burns. Draws ${KC.heats.slice(1).map(h => h.power).join(' / ')} power by its heat`, level: '', price: KC.stove.price, blocked: no },
     { id: 'jars', group: 'Kitchen', name: `Jars ×${KC.jars.pack}`, effect: `Glass jars with lids, labelled ${labelOf(state)}. Every jar of jam goes into one; only jarred goods go to the van`, level: '', price: KC.jars.price, blocked: no },
+    { id: 'sugarworks', group: 'Kitchen', name: 'Sugar works', effect: `Root crops in, sugar out, while it has power: ${KC.sugarworks.perHour} crops an hour. Each crop gives sugar by how sweet it is, so beetroot gives most, and a sweeter-bred beet more. Load it by hand or run a belt to it. It stands on the kitchen floor, on the power line, and draws ${KC.sugarworks.power} power`, level: '', price: KC.sugarworks.price, blocked: no },   // Build 245
     { id: 'dispatch', group: 'Kitchen', name: 'Dispatch crate', effect: `The grocer's van empties every dispatch crate each evening. Holds ${KC.dispatch.holds} jars. It stands on the kitchen floor`, level: '', price: KC.dispatch.price, blocked: no },
   ];
   for (const it of items) it.afford = !it.blocked && state.money >= it.price;
@@ -275,6 +276,7 @@ export function collectParcels(state) {
     else if (o.id === 'jars') { const it = { kind: 'jar', qty: CONFIG.kitchen.jars.pack }; const left = addItem(state.inventory, it); if (left && addItem(state.chest, { ...it, qty: left })) { keep.push(o); lines.push('Jars: no room in your pockets or the chest'); continue; } lines.push(`Jars ×${CONFIG.kitchen.jars.pack}, labelled ${labelOf(state)}`); }
     else if (o.id === 'stove') { if (!land(o, { kind: 'stove', qty: 1 }, 'Stove: set it on the kitchen floor, with power line under it')) continue; }
     else if (o.id === 'dispatch') { if (!land(o, { kind: 'dispatch', qty: 1 }, 'Dispatch crate: set it on the kitchen floor')) continue; }
+    else if (o.id === 'sugarworks') { if (!land(o, { kind: 'sugarworks', qty: 1 }, 'Sugar works: set it on the kitchen floor, on the power line')) continue; }
     else if (o.id === 'stall') { state.unlocks = { ...(state.unlocks || {}), stall: true }; lines.push('Market stall licence: your stall on the square is yours to open'); }   // Build 237
     else if (o.id === 'contracts') { state.unlocks = { ...(state.unlocks || {}), contracts: true }; lines.push('Contract board: buyers will pin orders on the board in the bay'); }
     else if (o.id === 'deed') { state.deeds = (state.deeds || 0) + 1; lines.push('Land deed: claim a plot'); }
