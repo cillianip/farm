@@ -981,11 +981,12 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet'];
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign'];   // Build 244: the kitchen's pieces too
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
+  if (t.obj.kind === 'stove') t.obj.heat = 0;   // Build 244: lifted, it comes off the heat
   state.carriedThing = t.obj; t.obj = null; state.carrying = 'thing';
   state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
   return { ok: true, msg: '' };
@@ -1026,6 +1027,8 @@ export function placeObject(state, x, y) {
     if (o?.kind === 'dryer' && !t.line) return fail('The dryer stands on power line');
     if (o?.kind === 'pusher' && (!t.line || !inBayOf(state, x, y))) return fail(PUSHER_WHERE);
     if (o?.kind === 'pallet' && !inBayOf(state, x, y)) return fail(PALLET_WHERE);
+    if ((o?.kind === 'stove' || o?.kind === 'dispatch') && !t.kfloor) return fail(`The ${o.kind === 'stove' ? 'stove' : 'dispatch crate'} stands on the kitchen floor`);   // Build 244
+    if (o?.kind === 'stove' && !t.line) return fail('The stove stands on the power line: lay line under the floor');
     t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: '' };
   }

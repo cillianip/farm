@@ -225,7 +225,7 @@ export class Game {
       if (t?.obj && !['chest', 'dcrate'].includes(t.obj.kind)) { const r = S.forkLiftThing(s, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
     }
     if (this.hit && this.hit.kind === 'dcrate' && this.state.forklift?.mounted) { const r = S.forkLift(this.state, this.hit.x, this.hit.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, this.hit.x + 0.5, this.hit.y - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
-    if (this.hit && (MOVABLE.includes(this.hit.kind) || this.hit.kind === 'fchest' || this.hit.kind === 'dcrate' || this.hit.kind === 'dryer' || this.hit.kind === 'pusher' || (this.hit.kind === 'pallet' && !(this.hotbarItem()?.kind === 'crop' || this.hotbarItem()?.kind === 'product'))) && !this.action && !this.ui.openPanel) { this.press = { t: 0, hit: this.hit }; return; }   // Build 196: the dryer and the racks and bins bought after lift by holding too
+    if (this.hit && (MOVABLE.includes(this.hit.kind) || this.hit.kind === 'fchest' || this.hit.kind === 'dcrate' || this.hit.kind === 'dryer' || this.hit.kind === 'pusher' || this.hit.kind === 'ksign' || (this.hit.kind === 'stove' && this.hotbarItem()?.kind !== 'crop') || (this.hit.kind === 'dispatch' && this.hotbarItem()?.kind !== 'dish') || (this.hit.kind === 'pallet' && !(this.hotbarItem()?.kind === 'crop' || this.hotbarItem()?.kind === 'product'))) && !this.action && !this.ui.openPanel) { this.press = { t: 0, hit: this.hit }; return; }   // Build 196: the dryer and the racks and bins bought after lift by holding too
     this.click();
   }
   mouseUp() {
@@ -662,7 +662,7 @@ export class Game {
       else this.nudgeAt = null;
     }
     this.moving = false;
-    if (this.press) { this.press.t += dt; if (this.press.t >= CONFIG.player.pickUpSeconds) { const h = this.press.hit, r = h.kind === 'fchest' ? S.pickUpChest(s, h.x, h.y) : h.kind === 'dcrate' ? S.pickUpCrate(s, h.x, h.y) : h.extra || h.kind === 'dryer' || h.kind === 'pusher' || h.kind === 'pallet' ? S.pickUpThing(s, h.x, h.y) : S.pickUp(s, h.kind); if (r.msg) this.ui.toast(r.msg); this.press = null; } }
+    if (this.press) { this.press.t += dt; if (this.press.t >= CONFIG.player.pickUpSeconds) { const h = this.press.hit, r = h.kind === 'fchest' ? S.pickUpChest(s, h.x, h.y) : h.kind === 'dcrate' ? S.pickUpCrate(s, h.x, h.y) : h.extra || h.kind === 'dryer' || h.kind === 'pusher' || h.kind === 'pallet' || h.kind === 'stove' || h.kind === 'dispatch' || h.kind === 'ksign' ? S.pickUpThing(s, h.x, h.y) : S.pickUp(s, h.kind); if (r.msg) this.ui.toast(r.msg); this.press = null; } }
     if (this.ui.openPanel?.tick) { this.panelT = (this.panelT || 0) + dt; if (this.panelT > 0.5) { this.panelT = 0; this.ui.openPanel.tick(); } }
     if (this.action) { const a = this.action; a.t += dt; if (a.period && a.t >= a.nextSound && a.nextSound < a.dur - 0.08) { a.nextSound += a.period; this.sound.play(ACTION_SOUND[a.type]); } if (a.t >= a.dur) this.finishAction(); }
     else if (s.player.sit) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => this.keys.has(k))) { s.player.sit = null; s.player.y = 9.4; } }   // up off the bench
@@ -1261,9 +1261,9 @@ export class Game {
       const bobPx = playerBob(frame) * CONFIG.scale;   // overlays ride the walk bob
       if (s.carrying) {   // the object rides above the raised hands
         const bob = bobPx, key = s.carrying;
-        const th = s.carriedThing, img = key === 'thing' ? (th?.kind === 'pallet' ? palletSprite(S.palletCount(th) ? 2 : 0) : th?.kind === 'pusher' ? pusherSprite(0) : th?.kind === 'dryer' ? dryerSprite(0, !!th.out?.length, th.level || 0) : th?.kind === 'seedrack' ? seedRackSprite(0, s.seedRack.level || 0) : compostSprite(S.compostLevel(s, th))) : key === 'dcrate' ? crateSprite(S.dcrateCount(s.carriedCrate || {}) ? 1 : 0, true) : key === 'chest' ? chestSprite(false, true, s.carriedChest?.level || 0) : key === 'bench' ? benchSprite(0) : key === 'compost' ? compostSprite(0) : key === 'seedrack' ? seedRackSprite(S.seedRackReady(s) ? 2 : 0, s.seedRack.level || 0) : rackSprite(key === 'rackHoe' ? 'hoe' : 'can', s.rack[key === 'rackHoe' ? 'hoe' : 'can']);
-        const h = img.height * CONFIG.scale;
-        ctx.drawImage(img, px, py - h + 4 * CONFIG.scale + bob, T, h);
+        const th = s.carriedThing, img = key === 'thing' ? (th?.kind === 'stove' ? stoveSprite(0, th.pot?.length ? S.potColour(s, th) : null, !!th.burnt) : th?.kind === 'dispatch' ? dispatchSprite((th.items || []).slice(0, 4).map(d => d.colours?.[0] || null)) : th?.kind === 'ksign' ? roadSignSprite('KITCHEN') : th?.kind === 'pallet' ? palletSprite(S.palletCount(th) ? 2 : 0) : th?.kind === 'pusher' ? pusherSprite(0) : th?.kind === 'dryer' ? dryerSprite(0, !!th.out?.length, th.level || 0) : th?.kind === 'seedrack' ? seedRackSprite(0, s.seedRack.level || 0) : compostSprite(S.compostLevel(s, th))) : key === 'dcrate' ? crateSprite(S.dcrateCount(s.carriedCrate || {}) ? 1 : 0, true) : key === 'chest' ? chestSprite(false, true, s.carriedChest?.level || 0) : key === 'bench' ? benchSprite(0) : key === 'compost' ? compostSprite(0) : key === 'seedrack' ? seedRackSprite(S.seedRackReady(s) ? 2 : 0, s.seedRack.level || 0) : rackSprite(key === 'rackHoe' ? 'hoe' : 'can', s.rack[key === 'rackHoe' ? 'hoe' : 'can']);
+        const h = img.height * CONFIG.scale, wd = img.width > 24 ? img.width * CONFIG.scale : T;   // Build 244: a wide thing (the kitchen sign) keeps its width
+        ctx.drawImage(img, px - (wd - T) / 2, py - h + 4 * CONFIG.scale + bob, wd, h);
       }
       const held = heldNow;
       if (!this.action && !s.carrying && !s.barrow?.held && held?.kind === 'tool') ctx.drawImage(heldOverlay(held.tool, p.dir), px, py + bobPx, T, PLAYER_H * CONFIG.scale);

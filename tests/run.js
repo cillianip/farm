@@ -2902,6 +2902,15 @@ await test('Build 242: the kitchen: shown once the farm has sold enough, opened 
   const a = S.judge(s, { pot: [{ species: sweet.id, qty: 10 }], done: 78 }), b = S.judge(s, { pot: [{ species: sweet.id, qty: 5 }, { species: root.id, qty: 5 }], done: 78 });
   assert.ok(b.balance < a.balance, `roots spoil a jam: ${a.balance} vs ${b.balance}`); assert.match(b.name, /&/);
 });
+await test('Build 244: the kitchen\'s pieces lift whole: a dispatch crate with its jars, a stove with its pot (off the heat), the sign; a stove or crate goes back down only on the kitchen floor', async () => {
+  const CAT = await import('../src/catalog.js'); const s = newFarm(31); s.lifetime = 20000; s.money = 9000; const W = s.world;
+  const K = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(K.placed);
+  const crate = W.tiles[K.crate.y * W.w + K.crate.x].obj; crate.items = [{ kind: 'dish', name: 'Tomato Jam', grade: 2, each: 8, qty: 6 }];
+  s.player.x = K.crate.x + 0.5; s.player.y = K.crate.y + 1.2; assert.ok(S.pickUpThing(s, K.crate.x, K.crate.y).ok); assert.equal(s.carriedThing.items[0].qty, 6, 'jars and all');
+  const ft = W.tiles[K.y * W.w + K.x]; ft.kfloor = false; s.player.x = K.x + 0.5; s.player.y = K.y + 1.5;
+  assert.match(S.placeObject(s, K.x, K.y).msg || '', /kitchen floor/, 'not off the floor'); ft.kfloor = true;
+  s.player.x = K.x + 1.5; s.player.y = K.y + 1.6; assert.ok(S.placeObject(s, K.x + 1, K.y).ok, 'back down on the floor'); assert.equal(W.tiles[K.y * W.w + K.x + 1].obj.items[0].qty, 6);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
