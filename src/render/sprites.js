@@ -166,7 +166,7 @@ export function signSprite(flag = false) {
   return sprite('sign' + (flag ? 'F' : ''), 36, 24, (P, ctx) => {
     P.rect(17, 11, 2, 13, PAL.woodDark); P.px(17, 13, PAL.wood);
     P.rect(1, 1, 34, 11, PAL.woodLight); P.rect(1, 1, 34, 1, '#c99a66'); P.rect(1, 11, 34, 1, PAL.woodDark); P.rect(1, 1, 1, 11, PAL.wood); P.rect(34, 1, 1, 11, PAL.woodDark);
-    drawText(ctx, 'DELIVERY', 3, 4, '#3b2314', 1);
+    drawText(ctx, 'DELIVERY', 3, 4, '#fbeccb', 1, '#3b2314');
     P.px(2, 2, PAL.metalDark); P.px(33, 2, PAL.metalDark); P.px(2, 10, PAL.metalDark); P.px(33, 10, PAL.metalDark);
     if (flag) { P.rect(19, 13, 6, 1, '#f6c453'); P.rect(19, 14, 5, 1, '#f6c453'); P.rect(19, 15, 4, 1, '#e9a93a'); P.rect(19, 16, 2, 1, '#e9a93a'); P.px(19, 17, '#b57a1f'); }
   }, 'rgba(40,25,15,0.9)');
@@ -1343,7 +1343,7 @@ export function roadSignSprite(label = 'MARKET') {
   return sprite('roadsign' + label, 36, 24, (P, ctx) => {
     P.rect(17, 11, 2, 13, PAL.woodDark); P.px(17, 13, PAL.wood);
     P.rect(1, 1, 34, 11, PAL.woodLight); P.rect(1, 1, 34, 1, '#c99a66'); P.rect(1, 11, 34, 1, PAL.woodDark); P.rect(1, 1, 1, 11, PAL.wood); P.rect(34, 1, 1, 11, PAL.woodDark);
-    drawText(ctx, label, Math.round((36 - textWidth(label, 1)) / 2), 4, '#3b2314', 1);
+    drawText(ctx, label, Math.round((36 - textWidth(label, 1)) / 2), 4, '#fbeccb', 1, '#3b2314');   // Build 241: light lettering, a dark edge: reads on the wood
     P.px(2, 2, PAL.metalDark); P.px(33, 2, PAL.metalDark); P.px(2, 10, PAL.metalDark); P.px(33, 10, PAL.metalDark);
   });
 }
