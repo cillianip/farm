@@ -6,7 +6,7 @@ import { CONFIG } from './config.js';
 export const itemKey = it => it.kind === 'dish' ? `dish:${it.name}:${it.grade}:${it.each}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
-export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle';   // Build 153: a bottle is its own thing (its sips left)
+export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.kind !== 'tray';   // Build 153: a bottle is its own thing (its sips left)
 // true when addItem would take all of it (a stack with room, or a free slot)
 // how high a stack goes: pockets hold few crops and few bags (Build 212: a basket adds pockets, not stack); seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
 export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
@@ -76,6 +76,9 @@ export function itemName(it, species) {
   if (it.kind === 'jar') return 'Empty jar';
   if (it.kind === 'sugar') return 'Sugar';
   if (it.kind === 'sugarworks') return 'Sugar works';
+  if (it.kind === 'flour') return `${species[it.species]?.name || '?'} flour`;   // Build 248: the bakery
+  if (it.kind === 'tray') return `Tray: ${it.name || 'dough'}`;
+  { const nm = { yeast: 'Yeast', salt: 'Salt', breadbag: 'Bread bag', mill: 'Mill', crock: 'Yeast crock', bowl: 'Mixing bowl', oven: 'Oven' }[it.kind]; if (nm) return nm; }
   if (it.kind === 'kfloor') return 'Kitchen floor';
   if (it.kind === 'stove') return 'Stove';
   if (it.kind === 'dispatch') return 'Dispatch crate';

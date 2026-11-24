@@ -708,7 +708,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 #panel-box[data-key="dryer"] { width: 720px; max-width: 96vw; } #panel-box[data-key="dryer"] .station-row > div:first-child { flex: 1; min-width: 0; } #panel-box[data-key="dryer"] .station-row > .details { flex: 0 0 240px; }
 .facts { display: flex; flex-direction: column; gap: 7px; margin: 6px 0 8px; } .facts > div { display: flex; flex-direction: column; gap: 2px; } .facts i { font-style: normal; font-size: 7px; letter-spacing: 1px; text-transform: uppercase; color: #8a6a3a; } .facts b { font-weight: normal; font-size: 9px; color: #3b2314; } .facts small { font-size: 7px; color: #6b5b4a; }
 /* Build 242: the kitchen */
-#panel-box[data-key="stove"] { width: 760px; max-width: 96vw; }
+#panel-box[data-key="stove"] { width: 760px; max-width: 96vw; } #panel-box[data-key="bowl"] { width: 820px; max-width: 96vw; } #panel-box[data-key="oven"], #panel-box[data-key="crock"], #panel-box[data-key="mill"] { width: 620px; max-width: 96vw; }
 .kt-ban { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #3b2314; color: #f5e6c3; padding: 8px 12px; margin-bottom: 10px; font-size: 10px; border: 2px solid #1f120a; }
 .kt-ban > span:last-child { margin-left: auto; font-size: 8px; color: #e8d4a8; } .kt-ban b { font-weight: normal; }
 .kt-row { display: flex; gap: 16px; align-items: flex-start; } .kt-left { flex: 1; min-width: 0; } .kt-right { flex: 0 0 300px; background: #efdcb0; border: 2px solid #c9a86c; padding: 8px 10px; }
@@ -747,3 +747,14 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .flt-g { font-size: 7px; color: #8c5a2b; text-transform: uppercase; letter-spacing: 1px; padding-top: 5px; }
 .flt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; } .flt-row button { margin: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .flt-slots .pslot { width: 40px; height: 40px; } .flt-slots .pslot canvas { width: 32px; height: 32px; left: 2px; top: 2px; }
+
+/* Build 248: the bakery */
+.kt-top { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; } .kt-top .grow { flex: 1; min-width: 0; line-height: 1.7; } .kt-art { image-rendering: pixelated; background: #efdcb0; border: 2px solid #c9a86c; padding: 8px; flex: none; }
+.kt-steps { display: flex; flex-direction: column; gap: 4px; font-size: 8px; } .kt-step { display: flex; gap: 8px; align-items: center; padding: 5px 8px; background: #efe3c4; border: 2px solid transparent; color: #8a7a5a; line-height: 1.6; } .kt-step > b { width: 16px; text-align: center; color: #a08a62; } .kt-step span b { color: inherit; margin-right: 4px; }
+.kt-step.on { background: #fff5d8; border-color: #e9a93a; color: #3b2314; } .kt-step.on > b { color: #b57a1f; } .kt-step.done { color: #5f8a3f; } .kt-step.done > b { color: #5f8a3f; }
+.kt-pinch { display: grid; grid-template-columns: 52px 30px 26px 30px 1fr; gap: 6px; align-items: center; font-size: 8px; margin: 4px 0; } .kt-pinch b { text-align: center; font-weight: normal; font-size: 10px; } .kt-pinch button { min-width: 0; padding: 3px 0; }
+.kt-done.water b { background: linear-gradient(#8cc6f0, #3f82c4); } .kt-done.yeast b { background: linear-gradient(#fbf3d8, #d9c592); } .kt-done.rise b { background: linear-gradient(#f3e2bd, #d8b988); } .kt-done.bake b { background: linear-gradient(#f0d49a, #d9a860); }
+.kt-done.rise.set b, .kt-done.bake.set b { background: linear-gradient(#f0b848, #b8741e); } .kt-done.rise.hot b, .kt-done.bake.hot b { background: linear-gradient(#ff7a4a, #b8301a); }
+.kt-done .best, .kt-mbar .best { position: absolute; top: 0; bottom: 0; width: 2px; background: #6a4ab0; z-index: 2; } .kt-done .best { background: #fff5d8; }
+.kt-card { background: #fff9e6; border: 2px solid #c9a86c; padding: 10px 14px; margin-top: 6px; font-size: 8px; line-height: 1.9; display: flex; flex-direction: column; max-width: 420px; } .kt-card p { margin: 6px 0 0; } .kt-card > b { margin-bottom: 4px; }
+#panel-box[data-key="bowl"] .kt-m { grid-template-columns: 56px 1fr 46px; } .kt-parts { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }

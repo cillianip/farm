@@ -2962,6 +2962,40 @@ await test('Build 247: a fuel tank keeps every generator on its line topped up a
   S.meterFuel(s, 720); tile(X + 1, Y).obj.off = true; s.lineRev++; S.meterFuel(s, 1440); const half = S.generatorNight(s, X + 1, Y); assert.ok(half > 0 && half < CONFIG.power.generator.tiers[2].fuelPerDay, 'half the day: less ' + half);
   const before = tile(X, Y).obj.fuel; tile(X, Y).obj.run = 0; s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; tile(X, Y).obj.off = true; S.sleep(s); assert.equal(tile(X, Y).obj.fuel, before, 'off all day burns nothing'); assert.equal(tile(X + 1, Y).obj.fuel, 45, 'burned, and topped up from the tank');
 });
+await test('Build 248: bread end to end: grain milled to its own flour, yeast started from fruit and grown on sugar, a dough mixed, kneaded, risen, shaped, baked golden, bagged and taken by the van; flour decides what rises', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(71); s.lifetime = 20000; s.money = 20000; s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  const K = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(K.placed); for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true;
+  const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev++;
+  s.inventory.slots = s.inventory.slots.map(() => null); const slot = f => s.inventory.slots.findIndex(it => it && f(it)), give = it => assert.equal(addItem(s.inventory, it), 0, 'room'), at = (x, y) => { s.player.x = x + 0.5; s.player.y = y + 1.2; };
+  for (const [i, kind] of ['mill', 'crock', 'bowl', 'oven'].entries()) { give({ kind, qty: 1 }); at(K.x + i, K.y); const r = S.useItem(s, slot(it => it.kind === kind), K.x + i, K.y); assert.ok(r.ok, kind + ': ' + r.msg); }
+  const [mx, cx, bx, ox] = [0, 1, 2, 3].map(i => K.x + i), Y = K.y, wheat = CAT.seedSpecies(s, 'wheat'), barley = CAT.seedSpecies(s, 'barley'), corn = CAT.seedSpecies(s, 'corn'), straw = CAT.seedSpecies(s, 'strawberry');
+  // the mill: grain only, one for one, its own flour; a belt too
+  give({ kind: 'crop', species: straw.id, q: 0, qty: 6 }); assert.equal(S.loadMill(s, mx, Y, slot(it => it.species === straw.id)).ok, false, 'grain only');
+  give({ kind: 'crop', species: wheat.id, q: 0, qty: 12 }); assert.ok(S.loadMill(s, mx, Y, slot(it => it.species === wheat.id)).ok); s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; for (let m = 0; m < 70; m++) tickMinutes(s, 1);
+  assert.equal(S.flourIn(tile(mx, Y).obj), 12); assert.ok(S.takeFlour(s, mx, Y).ok); assert.equal(s.inventory.slots[slot(it => it.kind === 'flour')].qty, 12);
+  assert.equal(S.sinkKindAt(s, mx, Y), 'mill'); { const load = [{ species: straw.id, q: 0, qty: 2 }, { species: barley.id, q: 0, qty: 3 }]; S.millTake(s, tile(mx, Y).obj, load); assert.equal(load.length, 1, 'the strawberries wait'); tile(mx, Y).obj.held = []; }
+  // the crock: mash, water, two nights, strain, then sugar
+  assert.equal(S.crockPress(s, cx, Y).ok, false, 'fruit first'); assert.ok(S.crockAddFruit(s, cx, Y, slot(it => it.species === straw.id)).ok); for (let i = 0; i < CONFIG.kitchen.crock.presses; i++) assert.ok(S.crockPress(s, cx, Y).ok);
+  s.can.water = 8; for (let i = 0; i < CONFIG.kitchen.crock.water; i++) assert.ok(S.crockPour(s, cx, Y).ok); const ck = tile(cx, Y).obj; assert.equal(S.crockStage(ck), 'ferment'); assert.equal(S.scoopYeast(s, cx, Y).ok, false);
+  S.sleep(s); assert.equal(S.crockStage(ck), 'ferment', 'not after one night'); s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; ck.left -= 16 * 60; S.sleep(s); assert.equal(S.crockStage(ck), 'strain', 'after two'); assert.ok(S.crockStrain(s, cx, Y).ok);
+  give({ kind: 'sugar', qty: 4 }); s.can.water = 8; assert.ok(S.crockFeed(s, cx, Y, 4).ok); const y0 = ck.yeast; S.crockTick(s, 12 * 60); assert.ok(ck.yeast > y0 * 2, 'it grows: ' + ck.yeast); for (let h = 0; h < 48; h++) S.crockTick(s, 60); assert.ok(Math.abs(ck.yeast - 20) < 0.01, 'four to a sugar: ' + ck.yeast);
+  assert.ok(S.scoopYeast(s, cx, Y, 99).ok); assert.equal(Math.round(ck.yeast), CONFIG.kitchen.crock.keep, 'some always stays in');
+  // the bowl
+  give({ kind: 'salt', qty: 12 }); s.can.water = 8; assert.equal(S.pourWater(s, bx, Y).ok, false, 'flour first'); assert.ok(S.addToBowl(s, bx, Y, slot(it => it.kind === 'flour')).ok); for (let i = 0; i < 8; i++) assert.ok(S.pourWater(s, bx, Y).ok); assert.equal(s.can.water, 0);
+  assert.ok(S.addPinch(s, bx, Y, 'yeast', 2).ok); assert.ok(S.addPinch(s, bx, Y, 'salt', 3).ok); const bo = tile(bx, Y).obj; for (let i = 0; i < CONFIG.kitchen.bowl.knead; i++) assert.ok(S.kneadDough(s, bx, Y).ok); assert.equal(S.addPinch(s, bx, Y, 'salt', 1).ok, false, 'kneaded: closed');
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; for (let m = 0; m < 400 && bo.proof < 95; m++) tickMinutes(s, 1); const slow = S.riseRate({ flour: [{ qty: 12 }], yeast: 1 }), fast = S.riseRate({ flour: [{ qty: 12 }], yeast: 4 }); assert.ok(fast > slow * 1.8, 'more yeast, faster');
+  const p0 = bo.proof; assert.ok(p0 >= 95 && p0 < 100, 'risen ' + p0); S.sleep(s); assert.equal(bo.proof, p0, 'it rests overnight'); assert.ok(S.ontoTray(s, bx, Y).ok); assert.equal(S.doughIn(bo), 0); assert.ok(slot(it => it.kind === 'tray') >= 0);
+  // the oven
+  assert.ok(S.trayIn(s, ox, Y, slot(it => it.kind === 'tray')).ok); const oo = tile(ox, Y).obj; assert.ok(S.setOven(s, ox, Y, 2).ok); assert.equal(S.machinePower(oo), 3); s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; for (let m = 0; m < 48; m++) tickMinutes(s, 1); assert.equal(S.bakeWord(oo.tray.baked), 'golden');
+  assert.ok(S.breadOut(s, ox, Y).ok); assert.equal(oo.ready.grade, 2, 'a Good loaf: ' + JSON.stringify(oo.ready)); assert.equal(oo.ready.name, 'Wheat Loaf'); assert.equal(S.ensureKitchen(s).book['Wheat Loaf'].mix.water, 8); assert.equal(S.bagIt(s, ox, Y).ok, false, 'no bags'); give({ kind: 'breadbag', qty: 12 }); assert.ok(S.bagIt(s, ox, Y).ok); assert.equal(oo.ready, null);
+  const di = slot(it => it.kind === 'dish'); assert.equal(s.inventory.slots[di].qty, 4); at(K.crate.x, K.crate.y); assert.ok(S.putInDispatch(s, K.crate.x, K.crate.y, di).ok); const r = S.sleep(s); assert.equal(r.van.count, 4);
+  // a save in the middle keeps it all
+  bo.flour = [{ species: wheat.id, q: 0, qty: 3 }]; const s2 = deserialize(serialize(s)); assert.equal(S.doughIn((s2.state || s2).world.tiles[Y * W.w + bx].obj), 3);
+  // flour decides: a loaf wants gluten; every flour makes a decent flatbread; an overproofed loaf collapses; a yeasted bread pays more than jam, grade for grade
+  const G2 = (shape, sp, o = {}) => S.judgeBread(s, { shape, flour: [{ species: sp.id, q: 0, qty: 12 }], water: Math.round(12 * S.flourOf(s, sp)[1] * (shape === 'flat' ? 0.85 : 1)), salt: 3, yeast: shape === 'flat' ? 0 : 2, knead: 100, proof: shape === 'flat' ? 0 : 98, riseMins: 240, baked: 72, bakeMins: 10, heatMins: shape === 'flat' ? 30 : 20, ...o });
+  assert.equal(G2('loaf', wheat).grade, 2); assert.equal(G2('loaf', barley).grade, 0); assert.equal(G2('loaf', corn).grade, 0); for (const sp of [wheat, barley, corn]) assert.equal(G2('flat', sp).grade, 2, 'flat ' + sp.name);
+  assert.ok(G2('loaf', wheat, { proof: 140 }).grade < 2, 'collapsed'); assert.match(G2('loaf', wheat, { proof: 140 }).note, /collapsed/); assert.match(G2('loaf', barley).note, /gluten/); assert.ok(G2('loaf', wheat, { baked: 99 }).score < G2('loaf', wheat).score); assert.ok(S.BREADS.loaf.mults[2] > S.GRADES[2].mult);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

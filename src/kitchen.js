@@ -231,7 +231,7 @@ export const dispatchTiles = state => objTiles(state, 'dispatch');
 export const dispatchCount = o => (o?.items || []).reduce((a, it) => a + it.qty, 0);
 export function putInDispatch(state, x, y, slotIndex, n = Infinity) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'dispatch') return fail('');
-  if (it?.kind !== 'dish') return fail('Only jarred, labelled goods go in for the van');
+  if (it?.kind !== 'dish') return fail('Only jars and bags under your label go in for the van');
   const room = K().dispatch.holds - dispatchCount(o); if (room <= 0) return fail('The dispatch crate is full');
   const take = Math.min(n, it.qty, room); o.items = o.items || []; const key = dishKey(it), have = o.items.find(d => dishKey(d) === key);
   if (have) have.qty += take; else o.items.push({ ...it, qty: take }); removeFromSlot(state.inventory, slotIndex, take);
