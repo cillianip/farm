@@ -2996,6 +2996,13 @@ await test('Build 248: bread end to end: grain milled to its own flour, yeast st
   assert.equal(G2('loaf', wheat).grade, 2); assert.equal(G2('loaf', barley).grade, 0); assert.equal(G2('loaf', corn).grade, 0); for (const sp of [wheat, barley, corn]) assert.equal(G2('flat', sp).grade, 2, 'flat ' + sp.name);
   assert.ok(G2('loaf', wheat, { proof: 140 }).grade < 2, 'collapsed'); assert.match(G2('loaf', wheat, { proof: 140 }).note, /collapsed/); assert.match(G2('loaf', barley).note, /gluten/); assert.ok(G2('loaf', wheat, { baked: 99 }).score < G2('loaf', wheat).score); assert.ok(S.BREADS.loaf.mults[2] > S.GRADES[2].mult);
 });
+await test('Build 249: a bread is priced by its flour: what is in the dough counts at its plain price, never for more than the flour, so a dear crop baked in pays less than it would sell for', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(73), wheat = CAT.seedSpecies(s, 'wheat'), straw = CAT.seedSpecies(s, 'strawberry'), pump = CAT.seedSpecies(s, 'pumpkin');
+  const J = extra => S.judgeBread(s, { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 400, baked: 72, bakeMins: 10, heatMins: 20 });
+  const plain = J([]), berry = J([{ species: straw.id, q: 0, qty: 4 }]), dear = J([{ species: pump.id, q: 0, qty: 4 }]), flour = salePrice(s, { species: wheat.id, q: 0 }) * 12, total = j => j.each * j.bags;
+  assert.ok(Math.abs(total(berry) - (berry.raw * berry.mult + berry.inIt)) < 0.05, 'a cheap one counts in full, unmultiplied'); assert.equal(berry.grade, 3); assert.ok(total(berry) > total(plain), 'and lifts the grade');
+  assert.ok(dear.inIt > flour && Math.abs(dear.inCounts - flour) < 0.02, 'a dear one counts only up to the flour'); assert.ok(total(dear) - total(plain) < dear.inIt, 'better sold');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

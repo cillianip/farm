@@ -162,8 +162,11 @@ export function judgeBread(state, d) {
   const inOven = (d.baked || 0) > 0, bake = inOven ? bakeScore(d.baked) : 1, heat = inOven && d.bakeMins ? clamp(1 - 0.12 * Math.abs(d.heatMins / d.bakeMins - B.heat), 0.6) : 1;
   const craft = water * salt * rise * bake * heat, stars = all ? [...(d.flour || []), ...(d.extra || [])].reduce((a, it) => a + (it.q || 0) * it.qty, 0) / all / 3 : 0, slow = d.yeast ? clamp(((d.riseMins || 0) - 150) / 170) : 0;
   const score = n ? Math.min(1, balance * (0.4 + 0.46 * craft) + 0.1 * stars + 0.05 * slow * balance) : 0, grade = gradeOfScore(score), mult = B.mults[grade];
-  const raw = r2([...(d.flour || []), ...(d.extra || [])].reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0) + (d.sugar || 0) * K().sugar.worth + Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth);
-  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, water, salt, rise, bake, heat, craft, stars, slow, score, grade, mult, raw, bags, each: bags ? r2(raw * mult / bags) : 0, n, ex };
+  // Build 249: a bread is priced by its flour: the grade multiplies the flour, yeast and salt; what is put in the dough counts at
+  // its plain price, and together never for more than the flour is worth, so a costly crop is better sold than baked in
+  const worth = list => (list || []).reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0), grain = worth(d.flour), inIt = r2(worth(d.extra) + (d.sugar || 0) * K().sugar.worth), inCounts = r2(Math.min(inIt, grain));
+  const raw = r2(grain + Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth);
+  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, water, salt, rise, bake, heat, craft, stars, slow, score, grade, mult, raw, inIt, inCounts, bags, each: bags ? r2((raw * mult + inCounts) / bags) : 0, n, ex };
   J.name = breadName(state, d, t); J.note = breadNote(state, d, J); return J;
 }
 const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
@@ -191,7 +194,7 @@ export function breadNote(state, d, J) {
   if (J.balance < 0.9) says.push([J.balance, bad ? `${bad.word[0].toUpperCase() + bad.word.slice(1)}.` : t.sweet > BREAD_TARGET.sweet[1] ? 'Too sweet for a bread.' : t.heat > BREAD_TARGET.heat[1] ? 'Too hot: fewer of those.' : t.floral > BREAD_TARGET.floral[1] ? 'Soapy: fewer flowers.' : t.tart > BREAD_TARGET.tart[1] ? 'Sour.' : 'The taste is off for a bread.']);
   says.sort((a, b) => a[0] - b[0]);
   const head = !says.length ? `${d.shape === 'rolls' ? '' : 'A '}${J.grade >= 3 ? 'fine' : J.grade === 2 ? 'good, honest' : 'plain'} ${B.name.toLowerCase()}`.replace(/^./, c => c.toUpperCase()) : '';
-  return says.length ? says[0][1] : `${head}${good ? `: ${good.word}` : J.stars < 0.2 && J.grade < 3 ? (d.yeast && J.slow < 0.5 ? '. A slower rise, starred grain or something in the dough would lift it' : '. Starred grain or something in the dough would lift it') : ''}.`;
+  return says.length ? says[0][1] : `${head}${good ? `: ${good.word}` : J.stars < 0.2 && J.grade < 3 ? (d.yeast && J.slow < 0.5 ? `. A slower rise, starred grain or ${J.ex ? 'something tastier' : 'something'} in the dough would lift it` : `. Starred grain or ${J.ex ? 'something tastier' : 'something'} in the dough would lift it`) : ''}.`;
 }
 
 // ---------- the mixing bowl ----------
