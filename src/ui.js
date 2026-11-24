@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon } from './render/kitchen.js';
+import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon } from './render/kitchen.js';
 import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
@@ -33,7 +33,6 @@ function setDetails(d, html) { d.innerHTML = html; const h = d.offsetHeight; if 
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 // Build 242: a sprite that isn't square, centred on a square canvas so the icon keeps its shape
-function squareOf(img) { const n = Math.max(img.width, img.height), c = document.createElement('canvas'); c.width = n; c.height = n; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, Math.floor((n - img.width) / 2), n - img.height); return c; }
 export function itemIcon(item, species, size = 48) {
   const c = document.createElement('canvas'); c.width = size; c.height = size;
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -44,6 +43,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'product') { const sp = species[item.species]; src = sp ? driedSprite(sp) : null; }
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));
   else if (item.kind === 'fuel') src = fuelIcon();
+  else if (item.kind === 'fueltank') src = stationIcon('fueltank');   // Build 247
   else if (item.kind === 'cover') src = coverIcon();
   else if (item.kind === 'bottle') src = bottleIcon(item.sips ?? 0);
   else if (item.kind === 'sprinkler') src = sprinklerSprite(item.level || 0, 0);
@@ -54,13 +54,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'seedrack') src = seedRackIcon();   // Build 195
   else if (item.kind === 'compostbin') src = compostBinIcon();
   else if (item.kind === 'withered') src = witheredSprite();
-  else if (item.kind === 'dish' || item.kind === 'jar') src = jarSprite(item.kind === 'dish' ? item.colours : null);   // Build 242: the kitchen
-  else if (item.kind === 'kfloor') src = kfloorTile(1);
-  else if (item.kind === 'sugar') src = sugarIcon();   // Build 245
-  else if (item.kind === 'sugarworks') src = squareOf(sugarWorksSprite(true, true));
-  else if (item.kind === 'stove') src = squareOf(stoveSprite(0));
-  else if (item.kind === 'dispatch') src = squareOf(dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]));
-  else if (item.kind === 'ksign') src = squareOf(roadSignSprite('KITCHEN'));
+  else if (kitchenIcon(item)) src = kitchenIcon(item);   // Build 247: the kitchen's, all in one place
   else if (item.kind === 'pulled') { const sp = species[item.species]; src = sp ? cropSprite(sp, item.unknown ? 1 : 2, 0) : witheredSprite(); }
   if (src) ctx.drawImage(src, 0, 0, size, size);
   return c;
@@ -233,6 +227,8 @@ export class UI {
     } else if (it.kind === 'generator') {
       const G = CONFIG.power.generator;
       html += `<div class="pc-row"><span>Makes</span><span>${G.power} power</span></div><div class="pc-row"><span>Fuel</span><span>up to ${G.fuelPerDay === 1 ? 'a can' : G.fuelPerDay + ' cans'} a night, by what its line draws; holds ${G.tank || CONFIG.fuel.tank}</span></div><div class="pc-note">Set it on your land, pour fuel in with cans in hand, and lay power line from it. Each machine on the line draws its share; when the line asks for more than the generator makes, the nearest run. Click it to switch it off and on: off, it burns nothing. The hoe picks it up.</div>`;
+    } else if (it.kind === 'fueltank') {
+      html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.fueltank.holds} cans</span></div><div class="pc-note">Stand it on or beside power line: it keeps every generator on that line topped up.</div>`;   // Build 247
     } else if (it.kind === 'fuel') {
       html += `<div class="pc-row"><span>Runs</span><span>a generator or an engine for a night</span></div><div class="pc-row"><span>Tank</span><span>generator ${CONFIG.power.generator.tiers.map(t => t.tank).join(' / ')}, engine ${CONFIG.fuel.tank}</span></div><div class="pc-note">Click a generator or an engine with it in hand to pour cans in, as many as the tank takes. Off, a generator burns nothing. The hoe gives the cans back when it picks the machine up.</div>`;
     } else if (it.kind === 'line') {
@@ -492,7 +488,7 @@ export class UI {
     const s = this.state, kit = which === 'kitchen';
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = item.id === 'sugarworks' ? sugarWorksSprite(true, true) : item.id === 'kitchen' || item.id === 'stove' ? stoveSprite(item.id === 'kitchen' ? 2 : 0, item.id === 'kitchen' ? [350, 0.7, 0.45] : null) : item.id === 'kfloor' ? kfloorTile(1) : item.id === 'jars' ? jarSprite(null) : item.id === 'dispatch' ? dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]) : item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck2?\d?$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = item.id === 'sugarworks' ? sugarWorksSprite(true, true) : item.id === 'kitchen' || item.id === 'stove' ? stoveSprite(item.id === 'kitchen' ? 2 : 0, item.id === 'kitchen' ? [350, 0.7, 0.45] : null) : item.id === 'kfloor' ? kfloorTile(1) : item.id === 'jars' ? jarSprite(null) : item.id === 'dispatch' ? dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]) : item.id === 'fueltank' ? stationIcon('fueltank') : item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck2?\d?$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };

@@ -8,7 +8,7 @@ import { serialize, deserialize, applyOffline, openSave } from '../src/save.js';
 import { formatMoney, titleFor, salePrice } from '../src/economy.js';
 import { makeCompost } from '../src/fertiliser.js';
 import { addItem, makeInventory, itemKey, roomFor, itemName } from '../src/items.js';
-import { FARM_ORIGIN } from '../src/world.js';
+import { FARM_ORIGIN, isOwnedFarmland } from '../src/world.js';
 import * as W from '../src/world.js';
 import { bankItems } from '../src/catalog.js';   // Build 222
 const WB = W.BUILDINGS;
@@ -2944,6 +2944,23 @@ await test('Build 246: the filter has a Sweet type (sweet enough for jam or the 
   const CAT = await import('../src/catalog.js'); const s = newFarm(51), sweet = S.FILTER_TYPES.find(f => f[0] === 'sweet');
   assert.ok(sweet[2]({}, CAT.seedSpecies(s, 'strawberry')) && !sweet[2]({}, byName(s, 'Potato')), 'strawberries are sweet, potatoes not');
   const grouped = S.FILTER_GROUPS.flatMap(g => g[1]); assert.deepEqual([...grouped].sort(), S.FILTER_TYPES.map(f => f[0]).sort(), 'every type in a group, once');
+});
+await test('Build 247: a fuel tank keeps every generator on its line topped up and lifts with its fuel; fuel is charged by the day, so cooking costs and switching off at bedtime saves nothing', async () => {
+  const s = newFarm(61), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; let X = 0, Y = 0;
+  for (let y = 2; y < W.h - 2 && !X; y++) for (let x = 2; x < W.w - 8 && !X; x++) if ([0, 1, 2, 3, 4, 5].every(i => isOwnedFarmland(W, x + i, y) && !tile(x + i, y).obj && !tile(x + i, y).crop)) { X = x; Y = y; }
+  assert.ok(X, 'a run of farmland'); for (let i = 0; i < 6; i++) { tile(X + i, Y).tilled = false; tile(X + i, Y).line = true; }
+  tile(X, Y).obj = { kind: 'generator', level: 2, fuel: 1 }; tile(X + 1, Y).obj = { kind: 'generator', level: 2, fuel: 0 }; s.lineRev = (s.lineRev || 0) + 1;
+  s.player.x = X + 2.5; s.player.y = Y + 0.5; addItem(s.inventory, { kind: 'fueltank', qty: 1 }); { const r = S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === 'fueltank'), X + 3, Y); assert.ok(r.ok, r.msg); }
+  const tk = tile(X + 3, Y).obj; assert.equal(S.tankFeeds(s, X + 3, Y).length, 2); tk.fuel = 150; S.tankTick(s);
+  assert.equal(tile(X, Y).obj.fuel, 45); assert.equal(tile(X + 1, Y).obj.fuel, 45); assert.equal(tk.fuel, 150 - 44 - 45);
+  assert.ok(S.pickUpThing(s, X + 3, Y).ok); assert.equal(s.carriedThing.fuel, 61, 'fuel and all'); assert.ok(S.placeObject(s, X + 3, Y).ok);
+  // metered by the day: 12 hours of a full load then off all night is half the burn, and off at the last minute saves only that minute
+  tile(X, Y).obj.off = true; tile(X + 1, Y).obj.run = 0; tile(X + 1, Y).obj.runMins = 0; s.lineRev++;
+  tile(X + 5, Y).obj = { kind: 'stove', heat: 3, pot: [], done: 0 }; tile(X + 4, Y).obj = { kind: 'dryer', level: 0, held: [], out: [] }; s.lineRev++;
+  S.meterFuel(s, 720); tile(X + 1, Y).obj.off = true; s.lineRev++; S.meterFuel(s, 1);
+  assert.ok(S.generatorNight(s, X + 1, Y) >= 0.75, 'a day run, then off: the day is charged'); tile(X + 1, Y).obj.off = false;
+  S.meterFuel(s, 720); tile(X + 1, Y).obj.off = true; s.lineRev++; S.meterFuel(s, 1440); const half = S.generatorNight(s, X + 1, Y); assert.ok(half > 0 && half < CONFIG.power.generator.tiers[2].fuelPerDay, 'half the day: less ' + half);
+  const before = tile(X, Y).obj.fuel; tile(X, Y).obj.run = 0; s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; tile(X, Y).obj.off = true; S.sleep(s); assert.equal(tile(X, Y).obj.fuel, before, 'off all day burns nothing'); assert.equal(tile(X + 1, Y).obj.fuel, 45, 'burned, and topped up from the tank');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

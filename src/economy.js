@@ -26,12 +26,13 @@ export function titleFor(lifetime) {
 }
 // Machines sell second-hand (Build 171: moved here from sim.js): the cart pays `crate.secondHand` of the list price,
 // a shopper at your stall up to `market.sell.usedWorth` of it
-export const SELLABLE = ['sprinkler', 'pump', 'generator', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'pipe', 'line', 'belt', 'chest', 'dcrate'];
+export const SELLABLE = ['sprinkler', 'pump', 'generator', 'fueltank', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'pipe', 'line', 'belt', 'chest', 'dcrate'];
 export function listPrice(it) {
   const C = CONFIG;
   switch (it.kind) {
     case 'sprinkler': return C.sprinkler.tiers[it.level || 0].price;
     case 'pump': return C.pump.tiers[it.level || 0].price;
+    case 'fueltank': return C.power.fueltank.price;
     case 'generator': return C.power.generator.tiers[Math.min(2, it.level || 0)].price;
     case 'picker': return C.power.picker.tiers[Math.min(2, it.level || 0)].price;
     case 'planter': return C.power.planter.tiers[Math.min(2, it.level || 0)].price;

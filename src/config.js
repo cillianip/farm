@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 246,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 247,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -71,7 +71,7 @@ export const CONFIG = {
   // toward the powered hopper it reaches (the hopper's motor drives the belt, which is why it draws more power),
   // each tile holding `holds` crops. A hopper beside the crate tips into it when the cart comes; a hopper anywhere
   // else is a store you empty by hand. Tiers (faster, stronger) come later with a level like pumps.
-  power: { generator: { price: 600, fuelPerDay: 1, power: 6, idleBurn: 0.25, tiers: [{ name: 'Generator', power: 6, fuelPerDay: 1, tank: 10, price: 600 }, { name: 'Generator II', power: 12, fuelPerDay: 2, tank: 24, price: 1400 }, { name: 'Generator III', power: 20, fuelPerDay: 3, tank: 45, price: 3000 }] }, line: { packSize: 10, packPrice: 25 },   // generator tiers (Build 82): more power, more cans a night   // Build 210: a bigger tank each generator tier; fuelPerDay is its burn flat out, less when its line draws less (never under idleBurn of it)
+  power: { generator: { price: 600, fuelPerDay: 1, power: 6, idleBurn: 0.25, tiers: [{ name: 'Generator', power: 6, fuelPerDay: 1, tank: 10, price: 600 }, { name: 'Generator II', power: 12, fuelPerDay: 2, tank: 24, price: 1400 }, { name: 'Generator III', power: 20, fuelPerDay: 3, tank: 45, price: 3000 }] }, line: { packSize: 10, packPrice: 25 }, fueltank: { price: 800, holds: 200 },   // generator tiers (Build 82): more power, more cans a night   // Build 210: a bigger tank each generator tier; fuelPerDay is its burn flat out, less when its line draws less (never under idleBurn of it)
     belt: { packSize: 10, packPrice: 40, holds: 4, stepMinutes: 6, tick: 1.5, tiers: [{ name: 'Belt', every: 4, packPrice: 40 }, { name: 'Belt II', every: 2, packPrice: 160 }, { name: 'Belt III', every: 1, packPrice: 600 }] },   // Build 217: the belts step every `tick` game minutes; a tier's tile moves its crops on every `every`th (6, 3, 1.5 minutes)
     picker: { price: 250, radius: 1, perHour: 1, holds: 6, power: 1, tiers: [{ name: 'Picker', radius: 1, block: 1, perHour: 4, holds: 8, power: 1, price: 250 }, { name: 'Picker II', radius: 2, block: 2, perHour: 8, holds: 16, power: 2, price: 600 }, { name: 'Picker III', radius: 3, block: 3, perHour: 16, holds: 32, power: 3, price: 1300 }] },   // a tier reaches as far as the sprinkler of the same tier: stacked on it (Build 89) they work the same square
     // The planter (Build 81): on powered line like a picker; holds seeds and bags you load by hand; once an hour it plants the empty

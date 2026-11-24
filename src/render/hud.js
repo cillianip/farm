@@ -6,6 +6,7 @@ import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
 import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
+import { kitchenIcon } from './kitchen.js';
 
 const U = 3;   // HUD pixel unit in CSS px
 const FONT = '"Press Start 2P", monospace';
@@ -103,14 +104,14 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'bottle') return bottleIcon(it.sips ?? 0);
   if (it.kind === 'sprinkler') return sprinklerSprite(it.level || 0, 0);
   if (it.kind === 'pump') return pumpIcon(it.level || 0);
-  if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
+  if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet', 'fueltank'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
   if (it.kind === 'pipe') return pipeSprite(10);
   if (it.kind === 'chest') return chestSprite(false, false, it.level || 0);
   if (it.kind === 'seedrack') return seedRackIcon();   // Build 195
   if (it.kind === 'compostbin') return compostBinIcon();
   if (it.kind === 'withered') return witheredSprite();
   if (it.kind === 'pulled') { const sp = species[it.species]; return sp ? cropSprite(sp, it.unknown ? 1 : 2, 0) : witheredSprite(); }
-  return null;
+  return kitchenIcon(it);   // Build 247: jars, jam, sugar and the kitchen's pieces (or null)
 }
 
 export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {

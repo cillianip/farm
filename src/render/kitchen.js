@@ -2,6 +2,7 @@
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
 import { pixelDrawer, makeCanvas, hsl } from './palette.js';
 import { drawText } from './font.js';
+import { roadSignSprite } from './sprites.js';
 
 const cache = new Map();
 function sprite(key, w, h, draw) {
@@ -102,4 +103,21 @@ export function sugarIcon() {
     P.rect(3, 4, 10, 3, '#fbf8f0'); P.rect(5, 3, 6, 1, '#ffffff'); P.px(4, 4, '#ffffff'); P.px(9, 5, '#e6eef2'); P.px(6, 5, '#e6eef2');
     P.rect(5, 9, 6, 3, '#4a7f3a'); P.rect(6, 10, 4, 1, '#fbf3df');   // the label
   });
+}
+// Build 247: the picture of every kitchen thing as an item, square, in one place: pockets, hands, chests and panels all
+// read it from here (the hotbar drew none of them). null for anything that isn't the kitchen's.
+const SQ = new Map();
+const square = (key, img) => { if (!SQ.has(key)) { const n = Math.max(img.width, img.height), [c, ctx] = makeCanvas(n, n); ctx.drawImage(img, Math.floor((n - img.width) / 2), n - img.height); SQ.set(key, c); } return SQ.get(key); };
+export function kitchenIcon(it) {
+  switch (it.kind) {
+    case 'dish': return jarSprite(it.colours);
+    case 'jar': return jarSprite(null);
+    case 'kfloor': return kfloorTile(1);
+    case 'sugar': return sugarIcon();
+    case 'sugarworks': return square('sugarworks', sugarWorksSprite(true, true));
+    case 'stove': return square('stove', stoveSprite(0));
+    case 'dispatch': return square('dispatch', dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]));
+    case 'ksign': return square('ksign', roadSignSprite('KITCHEN'));
+    default: return null;
+  }
 }

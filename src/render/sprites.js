@@ -664,7 +664,7 @@ export function fitIcon(key, img) {
 }
 export const pumpIcon = (level = 0) => fitIcon(`pump${level}`, pumpSprite(level, 0));
 export const stationIcon = kind =>   // a digit on a tiered machine (picker2) picks its tier
-  kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
+  kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'fueltank' ? fitIcon('fueltank', fuelTankSprite(3)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
 // Belt: a dark rubber band on a frame, 8 wide, running to each neighbour in `mask` (1 up, 2 right, 4 down, 8 left),
 // drawn over pipe and line. `dir` is the way it carries (0 up, 1 right, 2 down, 3 left; -1 still): chevrons point
 // that way and `frame` (0–3) slides them along. A still belt shows plain treads.
@@ -761,6 +761,23 @@ export function generatorSprite(frame = 0, level = 0) {
     }
     P.rect(1, 16, 1, 2, PAL.woodDark); P.rect(14, 16, 1, 2, PAL.woodDark);
     if (frame) { const y = frame === 1 ? 0 : 1, xs = level === 2 ? [5, 12] : [13]; for (const x of xs) { P.px(x, y, 'rgba(120,120,130,0.8)'); P.px(x + 1, y, 'rgba(120,120,130,0.5)'); } }
+  });
+}
+// Build 247: the fuel tank (16×24): a red drum up on steel legs, banded, a sight glass showing how full, the hose and its
+// nozzle hung at the side. fill 0..4
+export function fuelTankSprite(fill = 0) {
+  return sprite(`fueltank${fill}`, 16, 24, P => {
+    const red = '#b84a3c', hi = '#e07f72', lo = '#8f3730', deep = '#6a2620', steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d';
+    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
+    for (const x of [2, 12]) { P.rect(x, 13, 2, 10, steel); P.rect(x, 13, 1, 10, steelHi); P.rect(x - 1, 22, 4, 1, steelLo); }
+    for (let i = 0; i < 4; i++) { P.px(4 + i, 15 + i, steelLo); P.px(11 - i, 15 + i, steelLo); }   // the cross brace
+    P.rect(4, 19, 8, 1, steelLo);
+    P.rect(1, 3, 14, 10, red); P.rect(0, 4, 1, 8, lo); P.rect(15, 4, 1, 8, deep);   // the drum
+    P.rect(1, 3, 14, 1, hi); P.rect(1, 4, 13, 1, hi); P.rect(1, 10, 14, 2, lo); P.rect(1, 12, 14, 1, deep);
+    P.rect(4, 3, 1, 10, deep); P.rect(11, 3, 1, 10, deep);   // the bands
+    P.rect(6, 1, 4, 2, steel); P.rect(6, 1, 4, 1, steelHi); P.px(7, 0, steel); P.px(8, 0, steel);   // the filler cap
+    P.rect(6, 5, 4, 6, steelLo); P.rect(7, 6, 2, 4, '#23262f'); if (fill) P.rect(7, 10 - fill, 2, fill, fill === 1 ? '#e0762a' : '#f6c453');   // the sight glass
+    P.rect(8, 13, 1, 3, steelLo); P.rect(9, 15, 2, 1, '#23262f'); P.rect(11, 15, 1, 5, '#23262f'); P.px(10, 20, '#23262f'); P.px(9, 19, steelHi); P.px(9, 18, steel);   // the hose
   });
 }
 // The picker (16×20): a post with a jointed arm and a basket at its foot; frames swing the arm; `full` shows crops.

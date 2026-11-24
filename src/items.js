@@ -54,6 +54,7 @@ export function itemName(it, species) {
   if (it.kind === 'generator') return CONFIG.power.generator.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'line') return 'Power line';
   if (it.kind === 'fuel') return 'Fuel';
+  if (it.kind === 'fueltank') return 'Fuel tank';   // Build 247
   if (it.kind === 'cover') return 'Bed cover';
   if (it.kind === 'bottle') return it.sips > 0 ? `Water bottle (${it.sips}/4)` : 'Empty bottle';
   if (it.kind === 'belt') return CONFIG.power.belt.tiers[Math.min(2, it.level || 0)].name;   // Build 217: Belt, Belt II, Belt III
