@@ -4,7 +4,7 @@
 // Cooking: each crop brings a taste from its genes (sweet, tart, earthy, heat, floral, body). A dish has a target taste;
 // the closer the pot lands, the better, and some pairs lift each other or clash. The heat sets how fast it cooks: take
 // it off in the set window. Everything shows live. A dish is worth what went into it at full price, times one multiplier
-// for its grade (capped by how complex the dish is), shared over the jars: nothing comes from nothing, nothing compounds.
+// for its grade (eased off for dear crops, see cookedWorth; capped by how complex the dish is), shared over the jars: nothing comes from nothing, nothing compounds.
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
@@ -113,6 +113,11 @@ export function cookScore(done) {
 }
 export const GRADES = [{ word: 'Poor', mult: 0.8 }, { word: 'Fair', mult: 1.5 }, { word: 'Good', mult: 2 }, { word: 'Fine', mult: 3 }, { word: 'Excellent', mult: 5 }, { word: 'Masterpiece', mult: 8 }];
 export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 0;   // a simple dish tops out at Fine; Excellent and Masterpiece wait for complex dishes
+// Build 250: what one crop is worth cooked. Its own price always counts; the grade adds to it, in full on the first `knee`
+// dollars and less and less above, so a dearer crop always makes a dearer dish but never multiplies out of all
+// proportion. `share`: how much of that gain it gets (a crop stirred into a dough, less than what the dish is made of).
+export const gainOn = p => { const { knee, ease } = K().pay; return p <= knee ? p : knee * Math.pow(p / knee, ease); };
+export const cookedWorth = (p, mult, share = 1) => mult < 1 ? p * mult : p + (mult - 1) * share * gainOn(p);
 // Everything about the pot as it stands: taste, balance, pairs, cooking, the grade and what each jar would fetch
 export function judge(state, o) {
   const dish = o.dish || 'jam', D = DISHES[dish], pot = o.pot || [], n = pot.reduce((a, it) => a + it.qty, 0);
@@ -120,8 +125,8 @@ export function judge(state, o) {
   const set = setOf(state, o), texture = textureScore(set), stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0) * texture, slow = o.slowShare || 0;
   const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeOfScore(score), mult = Math.min(D.cap, GRADES[grade].mult);
   const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0) + sugar * K().sugar.worth), jars = Math.floor(n / D.perJar);
-  const each = jars ? r2(raw * mult / jars) : 0;
-  return { dish, taste: t, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
+  const total = r2(pot.reduce((a, it) => a + cookedWorth(salePrice(state, { species: it.species, q: it.q || 0 }), mult) * it.qty, 0) + sugar * K().sugar.worth * mult), each = jars ? r2(total / jars) : 0;
+  return { dish, taste: t, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
 }
 // ---------- names and notes ----------
 const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);

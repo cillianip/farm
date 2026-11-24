@@ -9,7 +9,7 @@ import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { salePrice, formatMoney } from './economy.js';
 import { dayOf, objTiles, machinePowered } from './sim.js';
 import { WILD_NAMES } from './genetics.js';
-import { tasteOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen } from './kitchen.js';
+import { tasteOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, cookedWorth } from './kitchen.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
@@ -117,8 +117,8 @@ export function crockTick(state, dtMinutes) {
 // ---------- shapes ----------
 // water: how wet it should feel (1 is what the flour drinks); lift: how far it should rise (its gluten × how far it has
 // proofed); proof: the band shown on the rise bar; heat: the oven it likes; mults: what each grade pays (yeasted breads take
-// more steps, so more); packs: how many to a bag
-const RISEN = [1, 2, 3, 4.5], FLAT = [0.8, 1.5, 2, 3];
+// more steps than flatbread, flatbread more than jam); packs: how many to a bag
+const RISEN = [1, 2, 3, 4.5], FLAT = [0.9, 1.75, 2.5, 3.75];
 export const BREADS = {
   loaf: { name: 'Loaf', many: 'loaves', bag: 'loaf', water: [0.88, 1.12], lift: [0.52, 1], proof: [75, 110], heat: 2, mults: RISEN, pack: 1, says: 'Strong flour, a full rise, a medium oven' },
   rolls: { name: 'Rolls', many: 'bags of 3', bag: 'bag of 3', water: [0.82, 1.06], lift: [0.45, 1], proof: [60, 105], heat: 2, mults: RISEN, pack: 3, says: 'Fairly strong flour, a shorter rise, a medium oven' },
@@ -162,11 +162,12 @@ export function judgeBread(state, d) {
   const inOven = (d.baked || 0) > 0, bake = inOven ? bakeScore(d.baked) : 1, heat = inOven && d.bakeMins ? clamp(1 - 0.12 * Math.abs(d.heatMins / d.bakeMins - B.heat), 0.6) : 1;
   const craft = water * salt * rise * bake * heat, stars = all ? [...(d.flour || []), ...(d.extra || [])].reduce((a, it) => a + (it.q || 0) * it.qty, 0) / all / 3 : 0, slow = d.yeast ? clamp(((d.riseMins || 0) - 150) / 170) : 0;
   const score = n ? Math.min(1, balance * (0.4 + 0.46 * craft) + 0.1 * stars + 0.05 * slow * balance) : 0, grade = gradeOfScore(score), mult = B.mults[grade];
-  // Build 249: a bread is priced by its flour: the grade multiplies the flour, yeast and salt; what is put in the dough counts at
-  // its plain price, and together never for more than the flour is worth, so a costly crop is better sold than baked in
-  const worth = list => (list || []).reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0), grain = worth(d.flour), inIt = r2(worth(d.extra) + (d.sugar || 0) * K().sugar.worth), inCounts = r2(Math.min(inIt, grain));
-  const raw = r2(grain + Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth);
-  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, water, salt, rise, bake, heat, craft, stars, slow, score, grade, mult, raw, inIt, inCounts, bags, each: bags ? r2((raw * mult + inCounts) / bags) : 0, n, ex };
+  // Build 250: flour is cooked into the bread and gains by the grade like any dish; what is stirred in always counts its own
+  // price and a share of that gain (and loses with a poor one), so caviar makes a dearer loaf, but the flour makes the bread
+  const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), worth = list => (list || []).reduce((a, it) => a + price(it) * it.qty, 0), sugarW = (d.sugar || 0) * K().sugar.worth, inM = grade ? mult : 0.8;
+  const pinches = Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth, inIt = r2(worth(d.extra) + sugarW), raw = r2(worth(d.flour) + pinches + inIt);
+  const total = r2((d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pinches * mult + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), inM, K().pay.inDough) * it.qty, 0) + cookedWorth(sugarW, inM, K().pay.inDough));
+  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, water, salt, rise, bake, heat, craft, stars, slow, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
   J.name = breadName(state, d, t); J.note = breadNote(state, d, J); return J;
 }
 const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));

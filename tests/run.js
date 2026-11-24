@@ -2996,12 +2996,17 @@ await test('Build 248: bread end to end: grain milled to its own flour, yeast st
   assert.equal(G2('loaf', wheat).grade, 2); assert.equal(G2('loaf', barley).grade, 0); assert.equal(G2('loaf', corn).grade, 0); for (const sp of [wheat, barley, corn]) assert.equal(G2('flat', sp).grade, 2, 'flat ' + sp.name);
   assert.ok(G2('loaf', wheat, { proof: 140 }).grade < 2, 'collapsed'); assert.match(G2('loaf', wheat, { proof: 140 }).note, /collapsed/); assert.match(G2('loaf', barley).note, /gluten/); assert.ok(G2('loaf', wheat, { baked: 99 }).score < G2('loaf', wheat).score); assert.ok(S.BREADS.loaf.mults[2] > S.GRADES[2].mult);
 });
-await test('Build 249: a bread is priced by its flour: what is in the dough counts at its plain price, never for more than the flour, so a dear crop baked in pays less than it would sell for', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(73), wheat = CAT.seedSpecies(s, 'wheat'), straw = CAT.seedSpecies(s, 'strawberry'), pump = CAT.seedSpecies(s, 'pumpkin');
-  const J = extra => S.judgeBread(s, { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 400, baked: 72, bakeMins: 10, heatMins: 20 });
-  const plain = J([]), berry = J([{ species: straw.id, q: 0, qty: 4 }]), dear = J([{ species: pump.id, q: 0, qty: 4 }]), flour = salePrice(s, { species: wheat.id, q: 0 }) * 12, total = j => j.each * j.bags;
-  assert.ok(Math.abs(total(berry) - (berry.raw * berry.mult + berry.inIt)) < 0.05, 'a cheap one counts in full, unmultiplied'); assert.equal(berry.grade, 3); assert.ok(total(berry) > total(plain), 'and lifts the grade');
-  assert.ok(dear.inIt > flour && Math.abs(dear.inCounts - flour) < 0.02, 'a dear one counts only up to the flour'); assert.ok(total(dear) - total(plain) < dear.inIt, 'better sold');
+await test('Build 250: every dish scales with its crops: a dear crop always makes a dearer dish, but its gain eases off; what is stirred into a dough gains a share of it; flatbread pays between jam and a loaf', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(73), wheat = CAT.seedSpecies(s, 'wheat'), straw = CAT.seedSpecies(s, 'strawberry'), pump = CAT.seedSpecies(s, 'pumpkin'), near = (a, b, m) => assert.ok(Math.abs(a - b) < 0.1, `${m}: ${a} / ${b}`);
+  near(S.cookedWorth(5, 3), 15, 'cheap: in full'); assert.ok(S.cookedWorth(400, 3) > 500 && S.cookedWorth(400, 3) < 700, 'dear: eased off ' + S.cookedWorth(400, 3)); near(S.cookedWorth(400, 0.8), 320, 'a poor dish wastes it');
+  let last = 0, lastGain = 0; for (let p = 1; p < 2000; p += 7) { const v = S.cookedWorth(p, 3); assert.ok(v > last && v - p > lastGain, 'always more, and a bigger gain'); last = v; lastGain = v - p; }
+  const J = (extra, shape = 'loaf') => S.judgeBread(s, { shape, flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 400, baked: 72, bakeMins: 10, heatMins: 20 });
+  const plain = J([]), berry = J([{ species: straw.id, q: 0, qty: 4 }]), dear = J([{ species: pump.id, q: 0, qty: 4 }]);
+  assert.equal(berry.grade, 3); assert.ok(berry.total > plain.total, 'a good flavour lifts the grade'); assert.ok(dear.total > plain.total + dear.inIt, 'a dear one is never worth less than it sells for'); assert.ok(dear.total < plain.total + dear.inIt * 1.7, 'and gains less than the flour does');
+  // bred flour scales: a wheat worth more makes a bread worth more
+  const p0 = salePrice(s, { species: wheat.id, q: 0 }), p3 = salePrice(s, { species: wheat.id, q: 3 }); assert.ok(p3 > p0);
+  const starred = S.judgeBread(s, { shape: 'loaf', flour: [{ species: wheat.id, q: 3, qty: 12 }], water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 400 }); assert.ok(starred.total > plain.total);
+  for (let g = 0; g < 4; g++) assert.ok(S.BREADS.flat.mults[g] > S.GRADES[g].mult && S.BREADS.flat.mults[g] < S.BREADS.loaf.mults[g]);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
