@@ -155,7 +155,7 @@ export function judgeBread(state, d) {
   for (const it of [...(d.flour || []), ...(d.extra || [])]) { const v = tasteOf(state.species[it.species], state); for (const [k] of TASTES) t[k] += v[k] * it.qty; }
   if (all) for (const [k] of TASTES) t[k] = r2(t[k] / all); if (all && d.sugar) t.sweet = r2(t.sweet + d.sugar / all * K().sugar.sweet);
   let gluten = 0, soak = 0; for (const f of d.flour || []) { const [g, w] = flourOf(state, state.species[f.species]); gluten += g * f.qty; soak += w * f.qty; } if (n) { gluten = r2(gluten / n); soak = soak / n; }
-  const feel = n && soak ? (d.water || 0) / n / soak : 0, lift = r2(gluten * riseHeld((d.knead || 0) >= 100 ? d.proof || 0 : d.yeast && B.lift[0] ? 100 : 0));   // not kneaded yet: as if it rose well
+  const feel = n && soak ? (d.water || 0) / n / soak : 0, weigh = n ? 1 - K().bowl.heavy * clamp((ex / n - K().bowl.light) / (1 - K().bowl.light)) : 1, lift = r2(gluten * weigh * riseHeld((d.knead || 0) >= 100 ? d.proof || 0 : d.yeast && B.lift[0] ? 100 : 0));   // not kneaded yet: as if it rose well
   let miss = 0, ws = 0; for (const [k] of TASTES) { const [lo, hi] = BREAD_TARGET[k], w = BREAD_WEIGHT[k], v = t[k]; ws += w; miss += w * (v < lo ? lo - v : v > hi ? v - hi : 0); }
   const fruity = (d.extra || []).some(it => crockFruit(state.species[it.species])), pairs = breadPairs(t, fruity);
   const balance = clamp(0.94 - 2.2 * miss / ws + clamp(pairs.reduce((a, p) => a + p.good, 0), -0.3, 0.1));   // a plain bread is good; something in it can make it better
@@ -168,7 +168,7 @@ export function judgeBread(state, d) {
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), worth = list => (list || []).reduce((a, it) => a + price(it) * it.qty, 0), sugarW = (d.sugar || 0) * K().sugar.worth, inM = grade ? mult : 0.8;
   const pinches = Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth, inIt = r2(worth(d.extra) + sugarW), raw = r2(worth(d.flour) + pinches + inIt);
   const total = r2((d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pinches * mult + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), inM, it.cut ? K().chop.inDough : K().pay.inDough) * it.qty, 0) + cookedWorth(sugarW, inM, K().pay.inDough));
-  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
+  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
   J.name = breadName(state, d, t); J.note = breadNote(state, d, J); return J;
 }
 export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
@@ -186,7 +186,8 @@ export function breadNote(state, d, J) {
   if (J.water < 1) says.push([J.water, J.feel < B.water[0] ? 'Too dry: it wants more water.' : 'Too wet: more flour, or less water next time.']);
   if (J.salt < 1) says.push([J.salt + 0.06, d.salt / J.n * 12 > 4 ? 'Too salty.' : d.salt ? 'A touch more salt.' : 'No salt: a little flat.']);
   const top = J.gluten;   // the most this flour could lift
-  if (top < B.lift[0]) says.push([Math.max(0.1, Math.pow(top / B.lift[0], 2.5)), J.gluten < 0.08 ? `No gluten in this flour, so it can't rise: a flatbread suits it.` : `Too little gluten to rise as ${d.shape === 'rolls' ? 'rolls' : 'a loaf'}: wheat would lift it, or make it a flatbread.`]);
+  if (top >= B.lift[0] && J.gluten * J.weigh < B.lift[0]) says.push([Math.max(0.1, Math.pow(J.gluten * J.weigh / B.lift[0], 2.5)), 'So much stirred in that it can\'t rise: less of it, or stronger flour.']);   // Build 257
+  else if (top < B.lift[0]) says.push([Math.max(0.1, Math.pow(top / B.lift[0], 2.5)), J.gluten < 0.08 ? `No gluten in this flour, so it can't rise: a flatbread suits it.` : `Too little gluten to rise as ${d.shape === 'rolls' ? 'rolls' : 'a loaf'}: wheat would lift it, or make it a flatbread.`]);
   else if (B.lift[0] > 0 && !d.yeast) says.push([0.15, 'No yeast: it won\'t rise.']);
   else if (kneaded && J.rise < 1 && J.lift < B.lift[0] && (d.proof || 0) > 110) says.push([J.rise, 'Left to rise too long: it has collapsed.']);
   else if (kneaded && J.rise < 1 && J.lift < B.lift[0]) says.push([J.rise, baked ? 'Dense: it hadn\'t risen enough.' : 'It needs longer to rise.']);

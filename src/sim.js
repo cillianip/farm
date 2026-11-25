@@ -1334,10 +1334,19 @@ export function dryerOuts(state, x, y) {
   const w = state.world, net = beltNet(state), idx = (a, b) => b * w.w + a;
   return N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy), back: (i + 2) % 4, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k) && beltDir(state, o.x, o.y) !== o.back).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
 }
-// Build 254: the belts that start at a kitchen machine: leading straight away, or beside it with nothing else running into them
+// Build 254: the belts that start at a kitchen machine: leading straight away, or, with none of those, starting beside it (Build 257)
 export function makerOuts(state, x, y) {
   const w = state.world, net = beltNet(state);
-  return N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: (y + dy) * w.w + x + dx, i, x: x + dx, y: y + dy })).filter(o => { if (!o.t?.belt || !net.dist.has(o.k)) return false; if (isSorter(o.t.obj?.kind)) return true; const d = beltDir(state, o.x, o.y); return d === o.i || (d !== (o.i + 2) % 4 && beltBack(state, o.x, o.y, d, false) < 0); }).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
+  const by = N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: (y + dy) * w.w + x + dx, i, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k)), away = by.filter(o => isSorter(o.t.obj?.kind) ? !(net.outs.get(o.k) || []).some(q => q.k === y * w.w + x) : beltDir(state, o.x, o.y) === o.i);
+  return (away.length ? away : by.filter(o => { const d = beltDir(state, o.x, o.y); return d >= 0 && d !== (o.i + 2) % 4 && beltBack(state, o.x, o.y, d, false) < 0; })).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
+}
+// Build 257: the sides of a machine belts come in by (0 north, 1 east, 2 south, 3 west)
+export function beltsIn(state, x, y) { const w = state.world, net = beltNet(state, true), k0 = y * w.w + x; return [0, 1, 2, 3].filter(j => { const k = (y + N4[j][1]) * w.w + x + N4[j][0], t = tileAt(w, x + N4[j][0], y + N4[j][1]); return !!t?.belt && (isSorter(t.obj?.kind) ? (net.outs.get(k) || []).some(o => o.k === k0) : t.bdir === (j + 2) % 4); }); }
+// does the belt into that side bring flour: some on it, or a mill where it starts
+export function bringsFlour(state, x, y, j) {
+  const w = state.world; let cx = x + N4[j][0], cy = y + N4[j][1]; const seen = new Set();
+  for (let guard = 0; guard < 80; guard++) { const t = tileAt(w, cx, cy), k = cy * w.w + cx; if (!t?.belt || seen.has(k)) return false; seen.add(k); if (t.load?.some(p => p.g?.kind === 'flour')) return true; let next = null; for (let i = 0; i < 4; i++) { const nx = cx + N4[i][0], ny = cy + N4[i][1], n = tileAt(w, nx, ny); if (n?.obj?.kind === 'mill' && makerOuts(state, nx, ny).some(q => q.k === k)) return true; if (n?.belt && (isSorter(n.obj?.kind) || n.bdir === (i + 2) % 4) && !seen.has(ny * w.w + nx)) next = next || [nx, ny]; } if (!next) return false; [cx, cy] = next; }
+  return false;
 }
 export const heldCount = held => (held || []).reduce((n, it) => n + it.qty, 0);
 const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product : ''}${it.g ? ':' + (it.g.kind === 'tray' ? it.g.id || Math.random() : itemKey(it.g)) : ''}${it.pass ? ':pass' : ''}`;
@@ -1545,7 +1554,7 @@ export function beltStep(state) {
     if ((state.beltTick || 0) % beltEvery(t)) continue;   // Build 217: not this tile's beat
     if (isSorter(t.obj?.kind)) { splitStep(state, t, x, y, net); continue; }
     const nx = net.next.get(k); if (!nx) continue; const n = w.tiles[nx.k];   // Build 183: on the way it points, only
-    if (nx.sink) { const was = unitsOf(t.load), h0 = was.length; sinkTake(state, n, t.load); const m = h0 - heldCount(t.load); recMove(k, null, null, ctr(nx.k), m, was.slice(0, m)); }
+    if (nx.sink) { const was = unitsOf(t.load), h0 = was.length; sinkTake(state, n, t.load, (t.bdir + 2) % 4); const m = h0 - heldCount(t.load); recMove(k, null, null, ctr(nx.k), m, was.slice(0, m)); }
     else if (net.dist.has(nx.k)) recMove(k, null, nx.k, null, pour(t.load, n.load = n.load || [], B.holds, true, n.obj?.kind === 'gate' && !!n.obj.pass?.includes((t.bdir + 2) % 4)));   // Build 236: into a gate by a side set to go straight through
   }
   for (const { x, y, t } of machineTiles(state, 'picker')) {
@@ -1608,10 +1617,10 @@ export const beltAnim = state => BELT_ANIM.get(state) || null;
 function tipInto(held, crate) { crate.items = crate.items || []; while (held.length && !held[0].g) { const room = CONFIG.truck.crateHolds - dcrateCount(crate); if (room <= 0) return; const it = held[0], take = Math.min(room, it.qty), key = pileKey(it); const have = crate.items.find(c => pileKey(c) === key); if (have) have.qty += take; else crate.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; if (!it.qty) held.shift(); } }
 // What a sink takes off the belt tile before it: a hopper or a dryer as much as it holds, a chest as much as its slots take,
 // the compost bin crops only (dried goods ride past), as much as its cap takes and only while its lid is open.
-function sinkTake(state, n, load) {
+function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which side of it the belt comes in by
   if (n.obj?.kind === 'hopper') return pour(load, n.obj.held = n.obj.held || [], CONFIG.power.hopper.holds);
   if (n.obj?.kind === 'dispatch') return dispatchTake(state, n.obj, load);   // Build 254
-  if (FACTORY.includes(n.obj?.kind)) return factoryTake(state, n.obj, load);
+  if (FACTORY.includes(n.obj?.kind)) return factoryTake(state, n.obj, load, side);
   if (n.obj?.kind === 'mill') return millTake(state, n.obj, load);   // Build 248: grain in
   if (n.obj?.kind === 'sugarworks') return sugarWorksTake(state, n.obj, load);   // Build 245: root crops in; the rest wait on the belt
   if (n.obj?.kind === 'dryer') {   // Build 208: in the line. With a belt leading on, it takes what is worth drying while its top
@@ -1739,7 +1748,7 @@ export const DIR_WORD = ['north', 'east', 'south', 'west'];
 // one crop from a pile entry to an output; true when it went
 function sendOne(state, load, i, o) {
   const { pass, ...it } = load[i], one = [{ ...it, qty: 1 }];
-  if (o.sink) sinkTake(state, o.tile, one); else pour(one, o.tile.load = o.tile.load || [], CONFIG.power.belt.holds, true);
+  if (o.sink) sinkTake(state, o.tile, one, (o.dir + 2) % 4); else pour(one, o.tile.load = o.tile.load || [], CONFIG.power.belt.holds, true);
   if (one.length) return false;
   load[i].qty--; if (!load[i].qty) load.splice(i, 1);
   if (REC) { const [dx, dy] = N4[o.dir]; recMove(null, [o.x - dx + 0.5, o.y - dy + 0.5], o.sink ? null : o.y * state.world.w + o.x, o.sink ? [o.x + 0.5, o.y + 0.5] : null, 1); }   // Build 171: off the plate, for the screen

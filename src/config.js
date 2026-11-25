@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 256,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 257,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -223,7 +223,7 @@ export const CONFIG = {
     sugar: { sweet: 0.8, worth: 1 }, setBand: [0.4, 0.8], sugarworks: { price: 1200, holds: 24, perHour: 6, perSugar: 4, out: 99, power: 2 },
     // Build 248: the bakery. The mill; the crock (yeast: fruit, presses, cups of water, how long it ferments; then `start` spoons that grow by `grow` an hour on sugar, `perSugar` each, up to `cap`, `keep` always left in); the bowl; the oven
     mill: { price: 1000, holds: 24, perHour: 12, out: 99, power: 2 }, crock: { price: 350, fruit: 6, presses: 5, water: 3, fermentMins: 2400, start: 4, cap: 40, perSugar: 4, grow: 0.15, keep: 2, worth: 0.5 },
-    bowl: { price: 300, flour: 12, extra: 4, perBag: 3, knead: 5 }, oven: { price: 1400, window: [62, 82], heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.9, power: 2 }, { name: 'Medium', rate: 1.5, power: 3 }, { name: 'High', rate: 3, power: 5 }] },
+    bowl: { price: 300, flour: 12, extra: 12, light: 1 / 3, heavy: 0.45, perBag: 3, knead: 5 }, oven: { price: 1400, window: [62, 82], heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.9, power: 2 }, { name: 'Medium', rate: 1.5, power: 3 }, { name: 'High', rate: 3, power: 5 }] },
     // Build 251: the cutting board. bodies: how many pieces of bread a bag holds and how many slice-widths long each is; food: hunger a width fills; by grade, how much more it fills and the energy per point; slice: the thickest that still counts as a slice of a loaf
     cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13 }, fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
     // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one (bread goes stale there just the same). What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
