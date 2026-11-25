@@ -171,7 +171,7 @@ export function judgeBread(state, d) {
   const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
   J.name = breadName(state, d, t); J.note = breadNote(state, d, J); return J;
 }
-const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
+export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
 export function breadName(state, d, t) {
   const B = breadOf(d), fl = lead(d.flour), n = sum(fl), nm = id => state.species[id]?.name || '?'; if (!n) return `Empty bowl`;
   const main = fl.filter(f => f.qty / n >= 0.25), grain = fl[0].qty / n >= 0.75 ? nm(fl[0].species) : main.length > 2 ? 'Harvest' : main.length === 2 ? `${nm(main[0].species)} & ${nm(main[1].species)}` : nm(fl[0].species);
@@ -265,12 +265,16 @@ export function bakeTick(state, dtMinutes) {
   for (const { x, y, t } of ovenTiles(state)) { const o = t.obj; if (!o.heat || !o.tray || o.burnt || !machinePowered(state, x, y)) continue;
     const H = ovenHeat(o), d = o.tray; d.baked = Math.min(100, d.baked + H.rate * dtMinutes); d.bakeMins += dtMinutes; d.heatMins += o.heat * dtMinutes; if (d.baked >= 100) { o.burnt = true; o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; } }
 }
+// into the recipe book, by hand or machine
+export function noteBread(state, J, d, colours, from) {
+  const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: d.shape, made: 0, best: -1, day: dayOf(state) });
+  e.made += J.bags; if (J.score > (e.score ?? -1)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; e.mix = { flour: J.n, water: r2(d.water || 0), salt: d.salt || 0, yeast: d.yeast || 0, sugar: d.sugar || 0, extra: J.ex, proof: Math.round(d.proof || 0), baked: Math.round(d.baked), heat: Math.round(d.heatMins / Math.max(1, d.bakeMins)) }; } e.colours = colours; e.from = from;
+}
 export function breadOut(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail('Nothing in it'); if (o.burnt) return fail('Burnt: scrape it out'); if (!(o.tray.baked > 0)) return fail('It hasn\'t baked yet: turn the heat on');
   const d = o.tray, J = judgeBread(state, d); o.heat = 0; o.tray = null; state.lineRev = (state.lineRev || 0) + 1;
   o.ready = { dish: d.shape, name: J.name, grade: J.grade, each: J.each, bags: J.bags, made: state.minutes, note: J.note, colours: breadColours(state, d), from: lead(d.flour).concat(lead(d.extra)).map(it => it.species) };
-  const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: d.shape, made: 0, best: -1, day: dayOf(state) });
-  e.made += J.bags; if (J.score > (e.score ?? -1)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; e.mix = { flour: J.n, water: d.water || 0, salt: d.salt || 0, yeast: d.yeast || 0, sugar: d.sugar || 0, extra: J.ex, proof: Math.round(d.proof || 0), baked: Math.round(d.baked), heat: Math.round(d.heatMins / Math.max(1, d.bakeMins)) }; } e.colours = o.ready.colours; e.from = o.ready.from;
+  noteBread(state, J, d, o.ready.colours, o.ready.from);
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.bags} to bag, ${formatMoney(J.each)} each` };
 }
 export function bagIt(state, x, y) {

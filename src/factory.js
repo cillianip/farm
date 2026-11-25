@@ -5,18 +5,18 @@
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot, itemKey } from './items.js';
-import { formatMoney } from './economy.js';
-import { objTiles, machinePowered, storesFor, heldCount, demandFactor } from './sim.js';
-import { judge, heatOf, noteDish, potColours, labelOf, DISHES, leadOf } from './kitchen.js';
-import { isSpoiled } from './cold.js';
+import { objTiles, machinePowered, storesFor, heldCount, pipeFed } from './sim.js';
+import { judgeBread, breadOf, flourOf, riseRate, mixTint, breadColours, noteBread, lead, flourItem } from './bakery.js';
+import { judge, noteDish, potColours, labelOf, leadOf } from './kitchen.js';
+import { isSpoiled, isFrozen } from './cold.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
 const sum = list => (list || []).reduce((a, it) => a + it.qty, 0);
-export const FACTORY = ['kettle', 'packer'];
+export const FACTORY = ['kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat'];
 export const factoryTiles = state => FACTORY.flatMap(k => objTiles(state, k));
 // what rides a belt besides crops: the item itself, carried in the pile as `g`
-export const goodsPile = (it, qty = it.qty) => { const { qty: _, ...g } = it; return { species: '', q: 0, qty, product: 'goods', g }; };
+export const goodsPile = (it, qty = it.qty) => { const { qty: _, ...g } = it; if (g.kind === 'tray' && !g.id) g.id = 't' + Math.random().toString(36).slice(2, 9); return { species: '', q: 0, qty, product: 'goods', g }; };
 export const GOODS = ['flour', 'sugar', 'yeast', 'salt', 'dish', 'loose', 'tray', 'slice', 'jar', 'breadbag'];
 export const ridesBelt = it => !!it && (it.kind === 'crop' || it.kind === 'product' || GOODS.includes(it.kind));
 export const packOf = dish => dish === 'jam' ? 'jar' : 'breadbag';   // what a dish is sold in
@@ -35,9 +35,16 @@ export const needOf = o => o?.need || null;
 function push(o, pile) { o.out = o.out || []; const key = itemKey(pile.g), have = o.out.find(p => p.g && itemKey(p.g) === key && p.g.kind !== 'tray'); if (have) have.qty += pile.qty; else o.out.push(pile); }
 
 // ---------- the jam kettle ----------
-export const kettleSet = o => ({ batch: 24, sugar: 6, heat: 2, until: 78, ...(o?.set || {}) });
-const LIMITS = { batch: [2, 24], sugar: [0, 24], heat: [1, 3], until: [50, 95] };
-export function setKettle(state, x, y, key, v) { const o = at(state, x, y, 'kettle'), L = LIMITS[key]; if (!o || !L) return fail(''); o.set = { ...kettleSet(o), [key]: Math.max(L[0], Math.min(L[1], Math.round(v))) }; if (key === 'heat') state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '' }; }
+// what each machine can be set to: [as it comes, least, most]. Wetness is how the dough should feel, 100 just right: the water for it depends on the flour
+export const SETTINGS = {
+  kettle: { batch: [24, 2, 24], sugar: [6, 0, 24], heat: [2, 1, 3], until: [78, 50, 95] },
+  mixer: { extra: [0, 0, 4], wet: [100, 60, 140], salt: [3, 0, 8], yeast: [2, 0, 8], sugar: [0, 0, 8] },
+  proofer: { until: [98, 20, 110] }, tunnel: { heat: [2, 1, 3], until: [72, 40, 95] }, packer: {}, vat: {},
+};
+export const factorySet = o => ({ ...Object.fromEntries(Object.entries(SETTINGS[o?.kind] || {}).map(([k, [d]]) => [k, d])), ...(o?.set || {}) });
+export const kettleSet = factorySet;
+export function setFactory(state, x, y, key, v) { const o = at(state, x, y), L = SETTINGS[o?.kind]?.[key]; if (!L) return fail(''); o.set = { ...factorySet(o), [key]: Math.max(L[1], Math.min(L[2], Math.round(v))) }; if (key === 'heat') state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '' }; }
+export const setKettle = setFactory;
 export const kettleHeat = o => K().heats[kettleSet(o).heat];
 // the batch as it will be: what is in the pot now, the sugar and the timing it is set to
 export const kettleJudge = (state, o) => { const s = kettleSet(o); return judge(state, { dish: 'jam', pot: o.pot || [], sugar: o.done > 0 ? o.sugar || 0 : s.sugar, done: Math.max(o.done || 0, s.until), slowShare: o.allMins ? (o.slowMins || 0) / o.allMins : s.heat === 1 ? 1 : 0 }); };
@@ -77,12 +84,68 @@ function packerTick(state, x, y, o, dt) {
   while (o.prog >= 1 && heldCount(o.out) < P.out) { const b = o.box.find(b => o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags'] > 0); if (!b) break; o.prog -= 1; o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags']--; push(o, goodsPile(packed(state, b.g), 1)); b.qty--; if (!b.qty) o.box = o.box.filter(p => p.qty > 0); }
   return null;
 }
-const TICK = { kettle: kettleTick, packer: packerTick };
-export function factoryTick(state, dt) {
-  for (const { x, y, t } of factoryTiles(state)) { const o = t.obj; if (o.off) { o.need = null; continue; } o.need = machinePowered(state, x, y) ? TICK[o.kind](state, x, y, o, dt) : stop('No power: the line under it needs a generator with power to spare'); }
+// ---------- the mixer ----------
+// Flour and whatever else comes in, water off the pipe under it, salt, yeast and sugar out of the chests: kneaded and onto a tray
+export const mixerShape = o => o?.shape || 'loaf';
+export function setMixerShape(state, x, y, shape) { const o = at(state, x, y, 'mixer'); if (!o || !['loaf', 'rolls', 'flat'].includes(shape)) return fail(''); o.shape = shape; return { ok: true, msg: '' }; }
+const soakOf = (state, flour) => { const n = sum(flour); return n ? flour.reduce((a, f) => a + flourOf(state, state.species[f.species])[1] * f.qty, 0) / n : 0; };
+// the dough as it is set: the water it takes follows the flour that came
+export const mixerDough = (state, o) => { const S = factorySet(o), flour = o.flour || [], shape = mixerShape(o), B = breadOf({ shape }), mid = (B.water[0] + B.water[1]) / 2; return { shape, flour: flour.map(f => ({ ...f })), extra: (o.extra || []).map(e => ({ ...e })), water: Math.round(sum(flour) * soakOf(state, flour) * mid * S.wet) / 100, salt: S.salt, yeast: S.yeast, sugar: S.sugar }; };
+const pileAdd = (list, species, q, n) => { const h = list.find(p => p.species === species && (p.q || 0) === q); if (h) h.qty += n; else list.push({ species, q, qty: n }); };
+export function mixerTake(state, o, load) {
+  const M = K().mixer, S = factorySet(o); let moved = boxTake(o, 'salt', 'salt', M.box, load) + boxTake(o, 'yeast', 'yeast', M.box, load) + boxTake(o, 'sugarBox', 'sugar', M.box, load); if (o.prog > 0) return moved;
+  o.flour = o.flour || []; o.extra = o.extra || [];
+  for (let i = 0; i < load.length;) { const it = load[i], fl = it.g?.kind === 'flour', room = fl ? M.flour - sum(o.flour) : !it.product && state.species[it.species] ? S.extra - sum(o.extra) : 0; if (room <= 0) { i++; continue; } const k = Math.min(room, it.qty); pileAdd(fl ? o.flour : o.extra, fl ? it.g.species : it.species, (fl ? it.g.q : it.q) || 0, k); it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else i++; }
+  return moved;
+}
+function mixerTick(state, x, y, o, dt) {
+  const M = K().mixer, S = factorySet(o); for (const [key, kind] of [['salt', 'salt'], ['yeast', 'yeast'], ['sugarBox', 'sugar']]) if (S[key === 'sugarBox' ? 'sugar' : key]) stock(state, x, y, o, key, kind, M.box);
+  if (!(o.prog > 0)) {
+    if (heldCount(o.out) >= M.out) return stop('Its way out is full: lay a belt leading away to a proofer or an oven');
+    if (sum(o.flour) < M.flour) return wait(`Waiting for flour: ${sum(o.flour)} of ${M.flour}`); if (sum(o.extra) < S.extra) return wait(`Waiting for crops to stir in: ${sum(o.extra)} of ${S.extra}`);
+    for (const [key, set, word] of [['salt', S.salt, 'salt'], ['yeast', S.yeast, 'yeast'], ['sugarBox', S.sugar, 'sugar']]) if ((o[key] || 0) < set) return stop(`Not enough ${word}: it wants ${set}, it has ${o[key] || 0}. Put some in a chest on its power line${word === 'salt' ? '' : ', or belt it in'}`);
+    if (!pipeFed(state, x, y)) return stop('No water: run pipe from the well under it');
+  }
+  o.prog = (o.prog || 0) + dt; if (o.prog < M.minutes) return null;
+  const d = mixerDough(state, o); o.salt -= S.salt || 0; o.yeast -= S.yeast || 0; o.sugarBox -= S.sugar || 0; for (const k of ['salt', 'yeast', 'sugarBox']) o[k] = Math.max(0, o[k] || 0); state.water = state.water || { pours: 0 }; state.water.pours += d.water;
+  Object.assign(d, { knead: 100, proof: 0, riseMins: 0 }); const J = judgeBread(state, d); o.last = { name: J.name }; push(o, goodsPile({ kind: 'tray', name: J.name, dough: d, tint: mixTint(state, d.flour) }, 1)); o.flour = []; o.extra = []; o.prog = 0; return null;
+}
+// ---------- the proofer ----------
+// a warm cabinet: trays of dough rise in it, each goes on when it has risen as far as set (one with no yeast straight away)
+const traysTake = (o, cap, load, ok = () => true) => { let moved = 0; o.trays = o.trays || []; for (let i = 0; i < load.length;) { const it = load[i]; if (it.g?.kind !== 'tray' || !ok(it.g) || o.trays.length >= cap) { i++; continue; } o.trays.push(it.g); it.qty--; moved++; if (!it.qty) load.splice(i, 1); else i++; } return moved; };
+export const trayDone = (o, g) => !g.dough.yeast || (g.dough.proof || 0) >= factorySet(o).until;
+function prooferTick(state, x, y, o, dt) {
+  o.trays = o.trays || []; for (const g of o.trays) { const d = g.dough; if (!d.yeast || isFrozen(g, state.minutes)) continue; d.proof = Math.min(150, (d.proof || 0) + riseRate(d) * dt); d.riseMins = (d.riseMins || 0) + dt; }
+  o.out = o.out || []; while (o.out.length < 2) { const i = o.trays.findIndex(g => trayDone(o, g)); if (i < 0) break; o.out.push(goodsPile({ ...o.trays.splice(i, 1)[0], qty: 1 })); }
+  if (o.trays.some(g => trayDone(o, g))) return stop('Dough is ready and has no way out: lay a belt leading away to an oven'); return o.trays.length ? null : wait('Waiting for trays of dough');
+}
+// ---------- the belt oven ----------
+export const tunnelHeat = o => K().oven.heats[factorySet(o).heat];
+const bakedAs = (o, d) => { const S = factorySet(o); return { ...d, baked: Math.max(d.baked || 0, S.until), bakeMins: 1, heatMins: S.heat }; };
+export const tunnelJudge = (state, o, g) => judgeBread(state, bakedAs(o, g.dough));
+function tunnelTick(state, x, y, o, dt) {
+  const T = K().tunnel, S = factorySet(o); o.trays = o.trays || []; let stuck = false;
+  for (let i = 0; i < o.trays.length;) {
+    const g = o.trays[i], d = g.dough; if ((d.baked || 0) < S.until) d.baked = Math.min(S.until, (d.baked || 0) + tunnelHeat(o).rate * dt); if (d.baked < S.until) { i++; continue; } if (heldCount(o.out) >= T.out) { stuck = true; i++; continue; }
+    const D = bakedAs(o, d), J = judgeBread(state, D), colours = breadColours(state, D); noteBread(state, J, D, colours, lead(d.flour).concat(lead(d.extra)).map(it => it.species)); push(o, goodsPile({ kind: 'loose', dish: d.shape, name: J.name, grade: J.grade, each: J.each, colours, made: state.minutes }, J.bags)); o.last = { name: J.name, grade: J.grade, jars: J.bags, each: J.each }; o.trays.splice(i, 1);
+  }
+  return stuck ? stop('Its way out is full: lay a belt leading away to a packer') : o.trays.length ? null : wait('Waiting for trays of dough');
+}
+// ---------- the yeast vat ----------
+// Started with a few spoons from a crock, it grows on sugar and piped water, keeps some back to grow from and gives the rest
+function vatTick(state, x, y, o, dt) {
+  const V = K().vat; stock(state, x, y, o, 'sugarBox', 'sugar', V.sugarBox); if (!(o.yeast > 0)) return stop('Nothing growing in it: start it with a few spoons of yeast from a crock');
+  o.out = o.out || []; const spare = Math.floor(o.yeast - V.keep + 1e-6); if (spare > 0 && heldCount(o.out) < 24) { const n = Math.min(spare, 24 - heldCount(o.out)); push(o, goodsPile({ kind: 'yeast' }, n)); o.yeast -= n; }
+  if (o.yeast >= V.cap) return stop('Full of yeast: lay a belt leading away, or take some'); if (!(o.food > 0)) { if (!(o.sugarBox > 0)) return stop('No sugar: put some in a chest on its power line, or belt it in'); if (!pipeFed(state, x, y)) return stop('No water: run pipe from the well under it'); o.sugarBox--; o.food = V.perSugar; state.water = state.water || { pours: 0 }; state.water.pours += V.cups; }
+  const g = Math.min(o.food, o.yeast * V.grow * dt / 60, V.cap - o.yeast); o.yeast += g; o.food -= g; return null;
+}
+const TICK = { kettle: kettleTick, packer: packerTick, mixer: mixerTick, proofer: prooferTick, tunnel: tunnelTick, vat: vatTick };
+export function factoryTick(state, dt, asleep = false) {
+  for (const { x, y, t } of factoryTiles(state)) { const o = t.obj; if (asleep && o.kind !== 'vat') continue; if (o.off) { o.need = null; continue; } o.need = machinePowered(state, x, y) ? TICK[o.kind](state, x, y, o, dt) : stop('No power: the line under it needs a generator with power to spare'); }
 }
 // off a belt into whichever machine it ends at
-export const factoryTake = (state, o, load) => o.kind === 'kettle' ? kettleTake(state, o, load) : packerTake(state, o, load);
+const TAKE = { kettle: kettleTake, packer: packerTake, mixer: mixerTake, proofer: (s, o, load) => traysTake(o, K().proofer.holds, load), tunnel: (s, o, load) => traysTake(o, K().tunnel.holds, load, g => !isFrozen(g, s.minutes)), vat: (s, o, load) => boxTake(o, 'sugarBox', 'sugar', K().vat.sugarBox, load) + (o.yeast > 0 ? 0 : boxTake(o, 'yeast', 'yeast', K().vat.keep, load)) };
+export const factoryTake = (state, o, load) => TAKE[o.kind](state, o, load);
 // the van's crate at the end of a belt: what is packed and still good
 export function dispatchTake(state, o, load) {
   let moved = 0; o.items = o.items || [];
@@ -90,11 +153,12 @@ export function dispatchTake(state, o, load) {
   return moved;
 }
 // ---------- by hand ----------
-export const factoryWants = (o, it) => o?.kind === 'kettle' ? it?.kind === 'crop' || it?.kind === 'sugar' : ['loose', 'jar', 'breadbag'].includes(it?.kind);
+const WANTS = { kettle: ['crop', 'sugar'], packer: ['loose', 'jar', 'breadbag'], mixer: ['flour', 'crop', 'salt', 'yeast', 'sugar'], proofer: ['tray'], tunnel: ['tray'], vat: ['yeast', 'sugar'] };
+export const factoryWants = (o, it) => !!it && !!WANTS[o?.kind]?.includes(it.kind);
 export function loadFactory(state, x, y, slotIndex, n = Infinity) {
-  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o || !it) return fail(''); if (!factoryWants(o, it)) return fail(o.kind === 'kettle' ? 'It takes crops and sugar' : 'It takes loose food, jars and bread bags');
+  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o || !it) return fail(''); if (!factoryWants(o, it)) return fail('It doesn\'t take that');
   if (o.kind === 'kettle' && it.kind === 'crop' && o.done > 0) return fail('It is cooking: what is in stays in');
-  const q = Math.min(n, it.qty), load = [it.kind === 'crop' ? { species: it.species, q: it.q || 0, qty: q } : goodsPile(it, q)], moved = factoryTake(state, o, load); if (!moved) return fail('It is full'); removeFromSlot(state.inventory, slotIndex, moved); return { ok: true, msg: '', float: `+${moved}` };
+  const q = Math.min(n, it.qty), load = [it.kind === 'crop' ? { species: it.species, q: it.q || 0, qty: q } : goodsPile(it, q)], moved = factoryTake(state, o, load); if (!moved) return fail(isFrozen(it, state.minutes) ? 'Frozen hard: let it thaw' : o.kind === 'mixer' && it.kind === 'crop' && !factorySet(o).extra ? 'It is set to stir nothing in' : o.kind === 'vat' && it.kind === 'yeast' ? 'It is growing already' : 'It is full'); removeFromSlot(state.inventory, slotIndex, moved); return { ok: true, msg: '', float: `+${moved}` };
 }
 export function takeOut(state, x, y) {
   const o = at(state, x, y); if (!o?.out?.length) return fail('Nothing made yet'); let n = 0;
@@ -102,8 +166,10 @@ export function takeOut(state, x, y) {
 }
 // what waits in it uncooked, back to your pockets
 export function emptyFactory(state, x, y) {
-  const o = at(state, x, y); if (!o) return fail(''); if (o.done > 0) return fail('It is cooking: what is in stays in'); let n = 0; const back = (list, mk) => list.filter(p => { const left = addItem(state.inventory, mk(p)); n += p.qty - left; p.qty = left; return left > 0; });
+  const o = at(state, x, y); if (!o) return fail(''); if (o.done > 0 || o.prog > 0 && o.kind === 'mixer') return fail('It is at work: what is in stays in'); let n = 0; const back = (list, mk) => list.filter(p => { const left = addItem(state.inventory, mk(p)); n += p.qty - left; p.qty = left; return left > 0; });
   if (o.pot?.length) o.pot = back(o.pot, p => ({ kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty })); if (o.box?.length) o.box = back(o.box, p => ({ ...p.g, qty: p.qty }));
-  for (const [key, kind] of [['sugarBox', 'sugar'], ['jars', 'jar'], ['bags', 'breadbag']]) if (o[key]) { const left = addItem(state.inventory, { kind, qty: o[key] }); n += o[key] - left; o[key] = left; }
+  if (o.flour?.length) o.flour = back(o.flour, p => flourItem(state, p)); if (o.extra?.length) o.extra = back(o.extra, p => ({ kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty }));
+  if (o.trays?.length) o.trays = o.trays.filter(g => { if (g.dough.baked > 0 || addItem(state.inventory, { ...g, qty: 1 })) return true; n++; return false; });
+  for (const [key, kind] of [['sugarBox', 'sugar'], ['jars', 'jar'], ['bags', 'breadbag'], ['salt', 'salt'], ...(o.kind === 'mixer' ? [['yeast', 'yeast']] : [])]) if (o[key]) { const left = addItem(state.inventory, { kind, qty: o[key] }); n += o[key] - left; o[key] = left; }
   return n ? { ok: true, msg: '', float: `+${n} back` } : fail('Nothing to take back');
 }

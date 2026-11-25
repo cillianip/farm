@@ -246,6 +246,55 @@ export function packerSprite(g = null, frame = 0) {
     P.rect(0, 17, 16, 3, sd); for (let i = 0; i < 4; i++) { P.rect(i * 4 + frame % 2, 17, 2, 3, st); P.px(i * 4 + frame % 2, 17, sl); } P.rect(0, 20, 16, 1, '#2e323d'); P.rect(2, 21, 2, 2, dk); P.rect(12, 21, 2, 2, dk);   // rollers
   });
 }
+// the mixer (16×28): a big enamel stand mixer, its head over a steel bowl, a dough hook that turns, a sack funnel behind
+export function mixerSprite(c = null, frame = 0, on = false) {
+  return sprite(`mixer${ckey(c)}${frame}${on ? 1 : 0}`, 16, 28, P => {
+    const b = '#c94f43', hi = '#ec8a78', lo = '#96342c', dk = '#641f1a', st = '#aab3bf', sl = '#e4e9ef', sd = '#6b7482', f = c || [38, 0.4, 0.85];
+    P.rect(1, 26, 14, 2, 'rgba(30,20,10,0.3)');
+    P.rect(10, 1, 5, 3, '#d8ccb0'); P.rect(10, 1, 5, 1, '#f3ead2'); P.rect(11, 4, 3, 2, '#bfb293'); P.px(12, 1, tint(f));   // the sack funnel
+    P.rect(2, 5, 12, 5, b); P.rect(1, 6, 1, 3, b); P.rect(2, 5, 12, 1, hi); P.rect(1, 6, 1, 1, hi); P.rect(2, 9, 12, 1, lo); P.rect(14, 6, 1, 4, lo); P.rect(4, 7, 4, 1, '#f3ead2'); P.px(11, 7, on ? '#8ef07a' : '#3a5a36');   // the head
+    P.rect(10, 10, 5, 13, b); P.rect(10, 10, 1, 13, hi); P.rect(14, 10, 1, 13, dk); P.rect(12, 12, 1, 8, lo);   // the arm
+    const hx = [4, 5, 6, 5][frame]; P.rect(5, 10, 2, 2, sd); P.rect(hx, 12, 1, 3, st); P.rect(hx + (frame % 2 ? 1 : -1), 14, 1, 2, sl);   // the hook
+    if (c) { P.rect(2, 14, 7, 2, tint(f)); P.rect(3, 13, 5, 1, tint(f, 0.06)); P.px([3, 6, 7, 4][frame], 13, tint(f, 0.14)); }
+    P.rect(1, 15, 9, 2, st); P.rect(1, 15, 9, 1, sl); P.rect(2, 17, 7, 4, st); P.rect(2, 17, 2, 4, sl); P.rect(8, 17, 1, 4, sd); P.rect(3, 21, 5, 1, sd);   // the bowl
+    P.rect(1, 22, 14, 4, b); P.rect(1, 22, 14, 1, hi); P.rect(1, 25, 14, 1, dk); P.rect(3, 23, 1, 1, '#f2d25a'); P.rect(5, 23, 1, 1, '#f3ead2'); P.rect(15, 18, 1, 5, '#4f8ec4');   // the base, its knobs, the water pipe
+  });
+}
+// the proofer (16×28): a tall glass-fronted cabinet, trays of dough on its racks, a warm light. n: 0..4 racks full
+export function prooferSprite(n = 0, c = null) {
+  return sprite(`proofer${n}${ckey(c)}`, 16, 28, P => {
+    const b = '#d9c9a0', hi = '#f4e9cc', lo = '#ab976a', dk = '#7a6840', f = c || [38, 0.4, 0.85];
+    P.rect(1, 26, 14, 2, 'rgba(30,20,10,0.3)');
+    P.rect(1, 1, 14, 25, b); P.rect(1, 1, 14, 1, hi); P.rect(1, 1, 1, 24, hi); P.rect(14, 2, 1, 24, lo); P.rect(1, 25, 14, 1, dk); P.rect(2, 26, 2, 1, dk); P.rect(12, 26, 2, 1, dk);
+    P.rect(3, 4, 10, 18, n ? '#8a5a2c' : '#4a3826'); P.rect(3, 4, 10, 1, '#2e2014'); P.rect(4, 5, 8, 1, n ? '#f0b050' : '#6a5238');   // the window, its lamp
+    for (let i = 0; i < 4; i++) { const y = 9 + i * 4; P.rect(3, y, 10, 1, '#c9ced6'); P.rect(3, y + 1, 10, 1, '#4d5460'); if (i < n) { P.rect(4, y - 2, 3, 2, tint(f)); P.rect(9, y - 2, 3, 2, tint(f)); P.px(5, y - 3, tint(f, 0.06)); P.px(10, y - 3, tint(f, 0.06)); P.px(6, y - 1, tint(f, -0.12)); P.px(11, y - 1, tint(f, -0.12)); } }
+    P.rect(4, 5, 1, 15, 'rgba(255,255,255,0.22)'); P.rect(6, 5, 1, 4, 'rgba(255,255,255,0.18)'); P.rect(13, 12, 1, 4, '#8b96a3'); P.rect(4, 23, 3, 1, '#c8503a'); P.rect(9, 23, 1, 1, n ? '#8ef07a' : '#5a6a50'); P.rect(6, 2, 4, 1, lo);   // the glass, the handle, the dial
+  });
+}
+// the belt oven (16×26): a long brick-and-steel tunnel with a belt running through its glow, a short flue
+export function tunnelSprite(heat = 0, bread = null, frame = 0) {
+  return sprite(`tunnel${heat}${ckey(bread)}${frame}`, 16, 26, P => {
+    const b = '#c8704a', bl = '#dc8f66', bd = '#96492e', st = '#9aa3b0', sl = '#d4dbe4', sd = '#565e6b';
+    P.rect(0, 24, 16, 2, 'rgba(30,20,10,0.3)');
+    P.rect(10, 0, 4, 6, st); P.rect(10, 0, 1, 6, sl); P.rect(9, 0, 6, 1, sd); P.rect(13, 1, 1, 5, sd);   // the flue
+    P.rect(1, 5, 14, 2, b); P.rect(0, 7, 16, 11, b); P.rect(1, 5, 14, 1, bl); P.rect(0, 7, 1, 11, bl); P.rect(15, 7, 1, 11, bd); for (let y = 6; y < 18; y += 3) for (let x = (y % 2 ? 2 : 4); x < 16; x += 4) P.px(x, y, bd);
+    P.rect(0, 8, 16, 1, st); P.rect(0, 8, 16, 1, sl); P.rect(0, 16, 16, 1, sd);   // steel bands
+    const glow = ['#2a1a14', '#7a2f14', '#d0601e', '#f59a34'][heat]; P.rect(2, 10, 12, 5, '#5a2c1a'); P.rect(3, 10, 10, 5, glow); if (heat) { P.rect(4, 10, 8, 1, ['', '#a8441a', '#f08a2a', '#ffd27a'][heat]); P.px(4 + frame * 2, 11, '#ffd27a'); P.px(11 - frame * 2, 10, '#fff1b8'); }
+    if (bread) { const o = frame; for (const x of [3 + o, 8 + o]) if (x < 11) { P.rect(x, 12, 3, 2, tint(bread)); P.rect(x, 12, 2, 1, tint(bread, 0.1)); } }
+    P.rect(2, 14, 12, 1, '#3f4452');
+    P.rect(0, 18, 16, 3, sd); for (let i = 0; i < 4; i++) { P.rect(i * 4 + frame % 2, 18, 2, 3, st); P.px(i * 4 + frame % 2, 18, sl); } P.rect(0, 21, 16, 1, '#2e323d'); P.rect(1, 22, 2, 3, '#3a3f4a'); P.rect(13, 22, 2, 3, '#3a3f4a'); P.rect(6, 22, 4, 2, '#4a7a5c'); P.px(7, 22, heat ? '#8ef07a' : '#2f5540');   // the belt through it
+  });
+}
+// the yeast vat (16×28): a steel tank with a domed lid and a glass window of working yeast, its pipe and tap wheel
+export function vatSprite(fill = 0, frame = 0) {
+  return sprite(`vat${fill}${frame}`, 16, 28, P => {
+    const st = '#a9b4c0', hi = '#e2e9f0', lo = '#74808e', dk = '#4b5562';
+    P.rect(1, 26, 14, 2, 'rgba(30,20,10,0.3)');
+    P.rect(5, 1, 6, 2, st); P.rect(5, 1, 6, 1, hi); P.rect(7, 0, 2, 1, dk); P.rect(3, 3, 10, 2, st); P.rect(3, 3, 10, 1, hi); P.rect(2, 5, 12, 17, st); P.rect(2, 5, 2, 17, hi); P.rect(12, 5, 2, 17, lo); P.rect(2, 5, 12, 1, lo); P.rect(3, 22, 10, 1, lo); P.rect(5, 23, 6, 1, dk); P.rect(3, 23, 2, 4, dk); P.rect(11, 23, 2, 4, dk);   // the tank
+    P.rect(5, 8, 5, 11, '#2e3a40'); if (fill) { const h = 3 + fill * 2; P.rect(5, 19 - h, 5, h, '#ead9a8'); P.rect(5, 19 - h, 5, 1, '#fbf3d8'); P.px(6 + frame % 3, 18 - ((frame * 2) % Math.max(1, h)), '#fffaf0'); P.px(8 - frame % 2, 19 - h + 1, '#cdb87c'); P.px(5 + frame, 19 - h, '#ffffff'); } P.rect(5, 8, 1, 11, 'rgba(255,255,255,0.25)'); P.rect(4, 7, 7, 1, dk); P.rect(4, 19, 7, 1, dk); P.rect(4, 8, 1, 11, dk); P.rect(10, 8, 1, 11, lo);   // the window
+    P.rect(14, 10, 2, 2, '#4f8ec4'); P.rect(15, 12, 1, 12, '#4f8ec4'); P.rect(14, 10, 2, 1, '#8cc6f0'); P.px(12, 15, '#c8382a'); P.px(13, 14, '#c8382a'); P.px(13, 16, '#8a2418'); P.px(12, 9, fill ? '#8ef07a' : '#5a6a50');   // its water, its wheel
+  });
+}
 // made but not packed (16×16): jam in a steel tub, bread bare
 export function looseIcon(dish = 'jam', colours = null) {
   return sprite(`loose${dish}${ckey(colours?.[0])}${ckey(colours?.[1])}`, 16, 16, P => {
@@ -372,6 +421,10 @@ const CUT_FULL = { loaf: 16, rolls: 4, flat: 8 };
 // each bakery station as it stands, for the world, your arms and its panel
 export function bakeryLook(S, state, o, frame = 0) {
   if (o.kind === 'kettle') return kettleSprite(o.pot?.length ? S.potColour(state, o) : null, o.done > 0, frame % 4);   // Build 254
+  if (o.kind === 'mixer') return mixerSprite(o.flour?.length ? S.mixTint(state, o.flour) : null, o.prog > 0 ? frame % 4 : 0, o.prog > 0);   // Build 255
+  if (o.kind === 'proofer') return prooferSprite(Math.min(4, Math.ceil((o.trays || []).length / 2)), (o.trays || [])[0]?.tint || null);
+  if (o.kind === 'tunnel') return tunnelSprite((o.trays || []).length ? S.factorySet(o).heat : 0, (o.trays || [])[0] ? S.breadColours(state, o.trays[0].dough)[0] : null, frame % 4);
+  if (o.kind === 'vat') return vatSprite(Math.min(3, Math.ceil((o.yeast || 0) / 8)), o.need || o.off ? 0 : frame % 4);
   if (o.kind === 'packer') return packerSprite(o.box?.[0]?.g || null, !o.need && !o.off && !!o.box?.length ? frame % 4 : 0);
   if (o.kind === 'fridge' || o.kind === 'freezer') return coldSprite(o.kind, (o.slots || []).filter(Boolean).length);   // Build 252
   if (o.kind === 'cutboard') return cutboardSprite(o.bread ? o.bread.dish : null, o.bread?.colours, Math.min(6, S.cutsIn(o)), (o.parts || []).flat().reduce((a, [, w]) => a + w, 0));   // Build 251
@@ -406,6 +459,10 @@ export function kitchenIcon(it) {
     case 'bowl': return square('bowl', bowlSprite('rise', 3));
     case 'loose': return looseIcon(it.dish, it.colours);   // Build 254
     case 'kettle': return square('kettle', kettleSprite([350, 0.7, 0.45], true, 1));
+    case 'mixer': return square('mixer', mixerSprite([38, 0.5, 0.8], 1, true));
+    case 'proofer': return square('proofer', prooferSprite(3, [38, 0.5, 0.82]));
+    case 'tunnel': return square('tunnel', tunnelSprite(2, [32, 0.6, 0.5], 1));
+    case 'vat': return square('vat', vatSprite(2, 1));
     case 'packer': return square('packer', packerSprite({ dish: 'jam', colours: [[350, 0.7, 0.45]] }, 1));
     case 'fridge': case 'freezer': return square(it.kind, coldSprite(it.kind, 0));   // Build 252
     case 'slice': return sliceIcon(it.dish, it.w, it.colours);   // Build 251
