@@ -16,12 +16,14 @@ import { palletTake, contractNight, contractWants, noteEnRoute } from './contrac
 export * from './contracts.js';   // Build 199
 import { cookTick, bedtimeStoves, vanNight, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
+import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf } from './planting.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake } from './bakery.js';
 export * from './bakery.js';   // Build 248
 export * from './board.js';   // Build 251
 export * from './cold.js';   // Build 252
+export * from './planting.js';   // Build 253
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
@@ -930,7 +932,7 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1);
     t.obj = item.kind === 'dryer' ? { kind: 'dryer', level: item.level || 0, held: [], out: [], doing: null } : item.kind === 'planter' ? { kind: 'planter', level: item.level || 0, seeds: [], bags: [] } : item.kind === 'picker' ? { kind: 'picker', level: item.level || 0, held: [] } : { kind: item.kind, held: [] }; state.lineRev = (state.lineRev || 0) + 1;
     const beltBy = N4.some(([dx, dy]) => tileAt(state.world, x + dx, y + dy)?.belt);
-    return { ok: true, msg: machinePowered(state, x, y) ? item.kind === 'planter' ? 'Load it with seeds, and bags if you have them: it plants the empty beds around it' : beltBy ? '' : item.kind === 'picker' ? 'Lay belt beside it to a hopper, or empty it by hand' : item.kind === 'dryer' ? 'Run belt to it, or load it by hand; belt leading away carries what it dries' : 'Run belt to it from the pickers' : linePowered(state, x, y) ? 'No power: the generator runs all it can' : 'Dead: no generator on this line', float: 'Set' };
+    return { ok: true, msg: machinePowered(state, x, y) ? item.kind === 'planter' ? 'Load it with seeds, and bags if you have them: it plants the empty beds around it. P shows what every planter sows' : beltBy ? '' : item.kind === 'picker' ? 'Lay belt beside it to a hopper, or empty it by hand' : item.kind === 'dryer' ? 'Run belt to it, or load it by hand; belt leading away carries what it dries' : 'Run belt to it from the pickers' : linePowered(state, x, y) ? 'No power: the generator runs all it can' : 'Dead: no generator on this line', float: 'Set' };
   }
   if (item.kind === 'pipe') {   // on open ground, or under a bed: the bed stays a bed
     if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track) return fail('Pipe goes on clear ground');
@@ -972,7 +974,7 @@ export function harvestYield(state, t, x, y) {
 }
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
-function clearReaped(t, g) { if (g.regrow) { t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; } else t.crop = null; t.fert = null; }
+function clearReaped(t, g, way = false) { if (g.regrow && !way) { t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; } else t.crop = null; t.fert = null; }
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
@@ -984,7 +986,7 @@ export function harvest(state, t, x, y) {
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
   state.stats.harvests++; tally(state, sp.id, 'harvested', count);
   c.harvests++;
-  clearReaped(t, sp.genome);
+  clearReaped(t, sp.genome, sp.genome.regrow && makesWay(state, x, y, sp.id));   // Build 253
   const got = count - leftP;
   return { ok: true, msg: '', float: `+${count} ${sp.name}${leftP ? ' (' + leftP + ' in the barrow)' : ''}`, species: sp.id, count };
 }
@@ -1737,7 +1739,7 @@ function splitStep(state, t, x, y) {
       const key = demandKey(t.load[i]);
       for (let guard = 0; guard < 16 && t.load[i] && demandKey(t.load[i]) === key; guard++) {
         const it = t.load[i]; if (it.pass) { if (!sendOne(state, t.load, i, A)) break; continue; }   // Build 236: in by a side set to go straight through: to sell, not counted
-        const Nc = gateCropN(o, it.species, N), can = !it.product && (it.q || 0) <= gateMaxQ(o) && Nc > 0, n = o.kept[key] || 0, keep = can && n % Nc === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
+        const Nc = noSeedOf(state).has(it.species) ? 0 : gateCropN(o, it.species, N), can = !it.product && (it.q || 0) <= gateMaxQ(o) && Nc > 0, n = o.kept[key] || 0, keep = can && n % Nc === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
         if (!send(i, keep ? B : A, keep ? A : B)) break; if (can) o.kept[key] = n + 1;
       }
     }
@@ -1867,7 +1869,7 @@ export function pickerTick(state, dtMinutes = 0) {
           const bt = tileAt(w, j.x, j.y), c = bt?.crop; reserved.delete(j.y * w.w + j.x);
           const g = c && !c.dead && c.growth >= 100 && state.species[c.speciesId]?.genome;
           if (!g) { o.job = null; continue; }   // gone by the time the boom got there
-          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); c.harvests++; clearReaped(bt, g);
+          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); c.harvests++; clearReaped(bt, g, g.regrow && makesWay(state, j.x, j.y, produce.species));
           j.taken = produce; if (SFX.length < 40) SFX.push({ type: 'snip', x: j.x, y: j.y });
         }
         if (now < j.done) break;
@@ -1942,23 +1944,23 @@ export function planterTick(state, dtMinutes = 0) {
           if (now < j.drop) break;
           const b = tileAt(w, j.x, j.y); reserved.delete(j.y * w.w + j.x); j.sown = true;
           if (b && b.tilled && b.crop && !b.crop.dead && !b.fert && !b.obj && o.bags.length) { const bag = o.bags[0]; b.fert = bag.fert; bag.qty--; if (!bag.qty) o.bags.shift(); j.what = 'fert'; }   // Build 232: a growing plant whose bed has no fertiliser (a regrowing crop just picked) gets a bag worked in round it
-          else if (b && b.tilled && !b.crop && !b.obj) {
+          else if (b && b.tilled && !b.crop && !b.obj && !o.paused) {
             if (!b.fert && o.bags.length) { const bag = o.bags[0]; b.fert = bag.fert; bag.qty--; if (!bag.qty) o.bags.shift(); j.what = 'fert'; }
-            if (o.seeds.length) { const sd = o.seeds[0]; tally(state, sd.species, 'planted'); b.crop = { speciesId: sd.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: j.drop, harvests: 0, v: (j.x * 7 + j.y * 13 + Math.floor(j.drop)) % 4 }; sd.qty--; if (!sd.qty) o.seeds.shift(); today(state).planted++; planted++; j.what = 'seed'; if (SFX.length < 40) SFX.push({ type: 'plant', x: j.x, y: j.y }); }
+            const sd = sowFrom(o); if (sd) { tally(state, sd.species, 'planted'); b.crop = { speciesId: sd.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: j.drop, harvests: 0, v: (j.x * 7 + j.y * 13 + Math.floor(j.drop)) % 4 }; sd.qty--; if (!sd.qty) o.seeds = o.seeds.filter(p => p.qty > 0); today(state).planted++; planted++; j.what = 'seed'; if (SFX.length < 40) SFX.push({ type: 'plant', x: j.x, y: j.y }); }
           }
         }
         if (now < j.done) break;
         o.job = null; o.lastDone = j.done; continue;
       }
-      if (!o.seeds.length && !o.bags.length) break;
+      const seedy = !!sowFrom(o); if (!seedy && !o.bags.length) break;   // Build 253: paused, it sows nothing
       let best = null; for (let dy = -P.radius; dy <= P.radius; dy++) for (let dx = -P.radius; dx <= P.radius; dx++) {
         const b = tileAt(w, x + dx, y + dy); if (!b || !b.tilled || b.obj || reserved.has((y + dy) * w.w + x + dx)) continue;
-        if (b.crop ? (b.crop.dead || b.fert || !o.bags.length) : (!o.seeds.length && (b.fert || !o.bags.length))) continue;   // Build 232: an empty bed to sow (or fertilise), or a growing one that needs a bag
+        if (b.crop ? (b.crop.dead || b.fert || !o.bags.length) : (!seedy && (o.paused || b.fert || !o.bags.length))) continue;   // Build 232: an empty bed to sow (or fertilise), or a growing one that needs a bag
         const d = Math.abs(dx) + Math.abs(dy); if (!best || d < best.d || (d === best.d && (y + dy < best.y || (y + dy === best.y && x + dx < best.x)))) best = { d, x: x + dx, y: y + dy };
       }
       if (!best) break;
       const dur = 60 / P.perHour, start = Math.min(now, Math.max(now - dtMinutes, o.lastDone ?? -Infinity));   // straight on from the last trip when a long tick is caught up
-      o.job = { x: best.x, y: best.y, start, drop: start + dur * PLANT_DROP, done: start + dur, sown: false, seed: o.seeds[0]?.species ?? null }; reserved.add(best.y * w.w + best.x);
+      o.job = { x: best.x, y: best.y, start, drop: start + dur * PLANT_DROP, done: start + dur, sown: false, seed: sowFrom(o)?.species ?? null }; reserved.add(best.y * w.w + best.x);
     }
   }
   if (planted) { const D = today(state); D.autoPlanted = (D.autoPlanted || 0) + planted; }
@@ -1992,7 +1994,7 @@ export function loadPlanter(state, slotIndex, x, y, n = Infinity) {
   if (it.kind === 'seed') {
     const room = C.seeds - o.seeds.reduce((s, p) => s + p.qty, 0); if (room <= 0) return fail('Its seed box is full');
     const take = Math.min(n, it.qty, room); removeFromSlot(state.inventory, slotIndex, take);
-    const have = o.seeds.find(p => p.species === it.species); if (have) have.qty += take; else o.seeds.push({ species: it.species, qty: take }); o.crop = it.species;   // Build 181: the crop it refills with
+    const have = o.seeds.find(p => p.species === it.species); if (have) have.qty += take; else o.seeds.push({ species: it.species, qty: take }); o.crop = it.species; if (o.was === o.crop) delete o.was; delete o.paused; state.planRev = (state.planRev || 0) + 1;   // Build 181: the crop it refills with
     return { ok: true, msg: '', float: `+${take} seeds`, count: take };
   }
   const room = C.bags - o.bags.reduce((s, p) => s + p.qty, 0); if (room <= 0) return fail('It holds no more fertiliser');
@@ -2069,8 +2071,7 @@ export function supplyPass(state) {
   for (const { x, y, t } of planters) {
     const o = t.obj, k = y * w.w + x, list = stores.get(net.comp.get(k)); if (!list || o.off || !net.on.has(k)) continue;
     o.seeds = o.seeds || []; o.bags = o.bags || []; if (!o.crop && o.seeds[0]) o.crop = o.seeds[0].species;   // a planter from before: the seeds it holds
-    let room = C.seeds - o.seeds.reduce((a, p) => a + p.qty, 0);
-    if (o.crop && room > 0) for (const ch of list) for (const sl of ch.slots) { if (room <= 0) break; if (sl?.kind !== 'seed' || sl.species !== o.crop) continue; const take = Math.min(room, sl.qty); sl.qty -= take; room -= take; const have = o.seeds.find(p => p.species === o.crop); if (have) have.qty += take; else o.seeds.push({ species: o.crop, qty: take }); }
+    refillPlanter(o, list); settlePlanter(state, o, x, y);   // Build 253: its crop's seeds, or while changing crop what there is
     let broom = C.bags - o.bags.reduce((a, p) => a + p.qty, 0);
     if (broom > 0) for (const ch of list) for (const sl of ch.slots) { if (broom <= 0) break; if (sl?.kind !== 'fert') continue; if (o.fertOnly && fertKey(sl.fert) !== o.fertOnly) continue; const take = Math.min(broom, sl.qty), key = sl.fert.id || sl.fert.name; sl.qty -= take; broom -= take; const have = o.bags.find(p => (p.fert.id || p.fert.name) === key); if (have) have.qty += take; else o.bags.push({ fert: sl.fert, qty: take }); }   // Build 230: shown a bag, it takes only that kind
     for (const ch of list) ch.slots = ch.slots.map(sl => sl && sl.qty > 0 ? sl : null);

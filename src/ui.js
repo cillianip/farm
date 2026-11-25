@@ -5,7 +5,7 @@ import { itemName, itemKey, isFood } from './items.js';
 import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, drawCutScene } from './render/kitchen.js';
-import { chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
@@ -695,6 +695,59 @@ export class UI {
     }, 'sugarworks');
     this.openPanel.watch = () => JSON.stringify([S.heldOf(o), o.made, s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
+  // Build 253: the planting plan: the beds as they stand, every planter's block on them; pick blocks, then pick a seed
+  openPlan(pick = null) {
+    const s = this.state, g = this.game; this.planSel = new Set((pick || []).map(p => `${p.x},${p.y}`));
+    this.show('Planting plan', body => {
+      const plan = S.plantingPlan(s), key = p => `${p.x},${p.y}`, sel = () => plan.filter(p => this.planSel.has(key(p)));
+      if (!plan.length) { body.appendChild(el('div', 'muted', 'No planters yet. Set one by some beds (the sign at your land sells them) and this is where you tell it, and every other one, what to sow.')); return; }
+      if (![...this.planSel].some(k => plan.some(p => key(p) === k))) this.planSel.clear();
+      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('rackPlace'); g.save(); } this.refresh(); };
+      const row = el('div', 'plan-row'), left = el('div', 'plan-left'), right = el('div', 'plan-right'); row.append(left, right); body.appendChild(row);
+      // the map
+      const x0 = Math.min(...plan.map(p => p.x - p.r)) - 1, y0 = Math.min(...plan.map(p => p.y - p.r)) - 1, x1 = Math.max(...plan.map(p => p.x + p.r)) + 1, y1 = Math.max(...plan.map(p => p.y + p.r)) + 1, W = x1 - x0 + 1, H = y1 - y0 + 1;
+      const c = document.createElement('canvas'); c.width = W * 16; c.height = H * 16; c.className = 'plan-map'; const z = Math.max(1, Math.min(4, Math.floor(Math.min(620 / c.width, 500 / c.height) * 4) / 4)); c.style.width = `min(100%, ${c.width * z}px)`; left.appendChild(el('div', 'plan-step', '<b>1</b> Click a block on the map, or drag over several')); left.appendChild(c);
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; let over = null, drag = false;
+      const at = e => { const r = c.getBoundingClientRect(), tx = Math.floor((e.clientX - r.left) * c.width / r.width / 16) + x0, ty = Math.floor((e.clientY - r.top) * c.height / r.height / 16) + y0; let best = null; for (const p of plan) { const d = Math.max(Math.abs(p.x - tx), Math.abs(p.y - ty)); if (d <= p.r && (!best || d < best.d)) best = { p, d }; } return best?.p || null; };
+      const paint = () => {
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = s.world.tiles[y * s.world.w + x], px = (x - x0) * 16, py = (y - y0) * 16; if (!t || x < 0 || y < 0 || x >= s.world.w) { ctx.fillStyle = '#5f8f45'; ctx.fillRect(px, py, 16, 16); continue; }
+          ctx.drawImage(t.tilled ? soilTile(1, (x * 3 + y) % 2) : grassTile((x * 7 + y * 13) % 3, 1), px, py, 16, 16); if (t.kfloor) ctx.drawImage(kfloorTile(x + y), px, py); if (t.belt) { ctx.fillStyle = 'rgba(58,58,74,0.75)'; ctx.fillRect(px + 2, py + 2, 12, 12); }
+          if (t.crop && s.species[t.crop.speciesId]) ctx.drawImage(t.crop.dead ? witheredSprite() : cropSprite(s.species[t.crop.speciesId], S.cropStage(t.crop), t.crop.v || 0), px, py);
+          if (t.obj?.kind === 'chest') ctx.drawImage(chestSprite(false, false, t.obj.level || 0), px, py); else if (t.obj && !t.obj.kind.startsWith('planter') && !S.isPlanter(t)) { ctx.fillStyle = 'rgba(40,30,24,0.55)'; ctx.fillRect(px + 4, py + 4, 8, 8); } }
+        for (const p of plan) {   // each block: a tint and a frame of its crop's colour, bright when picked
+          const px = (p.x - p.r - x0) * 16, py = (p.y - p.r - y0) * 16, n = (2 * p.r + 1) * 16, on = this.planSel.has(key(p)), ge = p.crop && s.species[p.crop]?.genome, col = ge ? (ge.traits?.golden ? [45, 95, 55] : [ge.hue1, Math.round(Math.max(0.45, ge.sat1) * 100), 55]) : [0, 0, 60];
+          ctx.fillStyle = p.paused ? 'rgba(30,30,40,0.45)' : `hsla(${col[0]},${col[1]}%,${col[2]}%,${on ? 0.34 : over === p ? 0.28 : 0.16})`; ctx.fillRect(px, py, n, n);
+          ctx.lineWidth = on ? 3 : 2; ctx.strokeStyle = on ? '#ffffff' : p.paused ? '#b8b8c4' : `hsl(${col[0]},${col[1]}%,${col[2]}%)`; ctx.strokeRect(px + 2, py + 2, n - 4, n - 4); if (on) { ctx.lineWidth = 1; ctx.strokeStyle = '#3b2314'; ctx.strokeRect(px + 4, py + 4, n - 8, n - 8); }
+        }
+        for (const p of plan) {   // and on its planter a card with what it sows
+          const px = (p.x - x0) * 16 + 8, py = (p.y - y0) * 16 + 8, two = p.was && !p.paused, w = two ? 44 : 22; ctx.fillStyle = '#3b2314'; ctx.fillRect(px - w / 2, py - 11, w, 22); ctx.fillStyle = p.paused ? '#c9c9d4' : p.off || !p.on ? '#e0c8b8' : '#fff5d8'; ctx.fillRect(px - w / 2 + 1, py - 10, w - 2, 20);
+          const icon = (id, x) => { const sp = s.species[id]; if (sp) ctx.drawImage(produceSprite(sp), x, py - 8, 16, 16); };
+          if (two) { icon(p.was, px - 20); ctx.fillStyle = '#a0562f'; ctx.fillRect(px - 2, py - 1, 4, 2); ctx.fillRect(px + 1, py - 3, 1, 6); ctx.fillRect(px + 2, py - 2, 1, 4); icon(p.crop, px + 4); }
+          else if (p.crop) icon(p.crop, px - 8); else { ctx.fillStyle = '#8a7a5a'; ctx.fillRect(px - 3, py - 1, 6, 2); }
+          if (p.paused) { ctx.fillStyle = '#3b2314'; ctx.fillRect(px - 5, py - 6, 4, 12); ctx.fillRect(px + 1, py - 6, 4, 12); ctx.fillStyle = '#ffd36a'; ctx.fillRect(px - 4, py - 5, 2, 10); ctx.fillRect(px + 2, py - 5, 2, 10); }
+        }
+      };
+      const side = () => {
+        right.innerHTML = ''; const list = sel(), crops = S.planCrops(s, plan), names = [...new Set(list.map(p => p.crop))];
+        right.appendChild(el('div', 'plan-step', `<b>2</b> ${list.length ? 'Click what it should grow' : 'Then click what it should grow'}`));
+        const box = el('div', 'plan-box' + (list.length ? '' : ' dim')); right.appendChild(box);
+        box.appendChild(el('div', 'plan-now', !list.length ? 'Nothing picked yet.' : `<b>${list.length} ${list.length === 1 ? 'planter' : 'planters'}</b> · ${list.reduce((a, p) => a + p.beds, 0)} beds · now ${names.map(id => esc(s.species[id]?.name || 'nothing')).join(', ')}${list.every(p => p.paused) ? ', paused' : ''}`));
+        const grid = el('div', 'plan-seeds'), seeds = S.planSeeds(s, list), same = names.length === 1 && !list.some(p => p.paused) ? names[0] : null;
+        for (const e of seeds) { const sp = s.species[e.species], sl = this.pslot({ kind: 'crop', species: e.species, qty: 1 }, s.species), cell = el('div', 'plan-seed' + (e.species === same ? ' on' : '') + (list.length && !e.store ? ' far' : '')); cell.append(sl, el('div', 'plan-name', esc(sp.name)), el('div', 'plan-qty', list.length ? (e.store ? `${e.store} seeds` : `${e.else} elsewhere`) : `${e.store + e.else} seeds`)); cell.title = list.length && !e.store ? 'Not in a chest on their power line yet: put the seeds in one. Until then they keep sowing what they have.' : sp.name; if (list.length) cell.onclick = () => { done(S.setPlanCrop(s, list, e.species)); if (!e.store) this.toast('Its seeds aren\'t in a chest on their power line yet: put them in one'); }; grid.appendChild(cell); }
+        if (!seeds.length) grid.appendChild(el('div', 'muted', 'You have no seeds. The seed rack makes them from crops.')); box.appendChild(grid);
+        const acts = el('div', 'plan-acts'); if (list.length) { const all = list.every(p => p.paused), b = el('button', 'small', all ? 'Sow again' : 'Pause sowing'); b.onclick = () => done(S.setPlanPaused(s, list, !all)); acts.appendChild(b); const n = el('button', 'small', 'Pick none'); n.onclick = () => { this.planSel.clear(); paint(); side(); }; acts.appendChild(n); } box.appendChild(acts);
+        if (list.some(p => p.was)) box.appendChild(el('div', 'pc-note', 'Changing over: each bed takes the new crop when it comes free. A regrowing plant makes way after its next picking. Until there is new seed, the old is sown.'));
+        else if (list.length && list.every(p => p.paused)) box.appendChild(el('div', 'pc-note', 'Paused: what grows is still picked, no bed is sown, and everything else runs on.'));
+        right.appendChild(el('div', 'pc-sec', 'Growing now · click to pick all of it'));
+        for (const R of crops) { const sp = s.species[R.species], r = el('div', 'plan-crop' + (R.planters.length && R.planters.every(p => this.planSel.has(key(p))) ? ' on' : '')), low = R.seeds < Math.max(4, R.planters.length * 2); r.append(itemIcon({ kind: 'crop', species: R.species, qty: 1 }, s.species, 32), el('div', 'grow', `<b>${esc(sp.name)}</b><br><span class="muted">${R.beds} beds · ${R.planters.length} ${R.planters.length === 1 ? 'planter' : 'planters'}${R.paused ? ` · ${R.paused === R.planters.length ? 'paused' : R.paused + ' paused'}` : ''}</span>`), el('div', 'plan-left-n' + (low && !sp.genome.regrow && !R.paused ? ' low' : ''), `${R.seeds}<br><span>seeds left</span>`)); r.onclick = () => { this.planSel = new Set(R.planters.map(key)); paint(); side(); g.sound.play('ui'); }; right.appendChild(r); }
+      };
+      c.onmousedown = e => { const p = at(e); drag = true; if (!e.shiftKey && !(p && this.planSel.has(key(p)) && this.planSel.size === 1)) this.planSel.clear(); else if (p && !e.shiftKey) { this.planSel.clear(); paint(); side(); return; } if (p) { this.planSel.add(key(p)); g.sound.play('ui'); } paint(); side(); };
+      c.onmousemove = e => { const p = at(e); if (drag && e.buttons && p && !this.planSel.has(key(p))) { this.planSel.add(key(p)); paint(); side(); } if (!e.buttons) drag = false; if (over !== p) { over = p; c.style.cursor = p ? 'pointer' : 'default'; paint(); } };
+      c.onmouseleave = () => { over = null; paint(); };
+      paint(); side();
+    }, 'plan');
+    this.openPanel.watch = () => JSON.stringify([Math.floor(s.minutes / 20), s.planRev]);
+  }
   // Build 252: the fridge and the freezer: what is on the shelves, how each dough is coming on, your own food to put in
   openCold(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (!S.COLD.includes(o?.kind)) return; const fr = o.kind === 'fridge', C = CONFIG.kitchen[o.kind], nm = fr ? 'Fridge' : 'Freezer';
@@ -987,7 +1040,8 @@ export class UI {
         if (cur && !kinds.some(k => k.key === cur)) ch.appendChild(el('span', 'pl-fert-gone', `${esc(cur)} (none about now)`));
         for (const k of kinds) { const b = el('button', k.key === cur ? 'small primary' : 'small', esc(k.fert.name || k.key)); b.onclick = () => { S.setPlanterFert(s, x, y, k.key); g.sound.play('ui'); this.refresh(); }; ch.appendChild(b); }
         fx.appendChild(ch); left.appendChild(fx); }
-      const btns = el('div'); btns.style.marginTop = '6px';
+      if (o.paused || (o.was && o.was !== o.crop)) left.appendChild(el('div', 'pl-crop', o.paused ? 'Paused on the planting plan: it sows nothing, and still fertilises.' : `Changing over from ${esc(s.species[o.was]?.name || 'the old crop')} as its beds come free.`));   // Build 253
+      const btns = el('div'); btns.style.marginTop = '6px'; const pb = el('button', 'small primary', 'Planting plan (P)'); pb.style.marginRight = '6px'; pb.onclick = () => this.openPlan([{ x, y }]); btns.appendChild(pb);
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => { S.toggleMachine(s, x, y); g.sound.play('switch'); this.refresh(); }; btns.appendChild(sw);
       if (ns + nb) { const back = el('button', 'small', 'Take it all back'); back.style.marginLeft = '6px'; back.onclick = () => { const r = S.unloadPlanter(s, x, y); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; btns.appendChild(back); }
       left.appendChild(btns);
@@ -2437,7 +2491,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', 'Save'));
       body.appendChild(el('div', null, 'The game saves when you sleep and every 30 seconds. The farm stands still while the game is closed or the tab is hidden: nothing grows, dries or withers behind your back.'));
       body.appendChild(el('div', 'pc-sec', 'Keys'));
-      body.appendChild(el('div', null, 'WASD or arrows walk · 1–5 pick a pocket · E uses what you stand by · N shows the network view (what is fed, powered and running) · F3 shows the frame rate and lag spikes · Esc opens this.'));
+      body.appendChild(el('div', null, 'WASD or arrows walk · 1–5 pick a pocket · E uses what you stand by · N shows the network view (what is fed, powered and running) · P opens the planting plan (what every planter sows) · F3 shows the frame rate and lag spikes · Esc opens this.'));
       const row = el('div'); row.style.margin = '8px 0';
       const save = el('button', null, 'Save now'); save.onclick = () => { g.save(); this.toast('Saved'); };
       const exp = el('button', null, 'Export to text'); exp.onclick = () => { ta.value = g.exportSave(); ta.select(); };

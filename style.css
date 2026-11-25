@@ -771,3 +771,17 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .kt-shelves { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; justify-items: center; padding: 12px 10px; background: linear-gradient(#e9f3f5, #cfe2e8); border: 3px solid #a39268; margin-bottom: 8px; } .kt-shelves.freezer { background: linear-gradient(#dcecf7, #aecbe0); border-color: #4d6a80; }
 .kt-shelves .pslot { background: #f6fbfc; box-shadow: 0 5px 0 -1px #9fb8c2; border-color: #8aa6b2; }
 .kt-dough { display: grid; grid-template-columns: 150px 1fr 210px; gap: 8px; align-items: center; font-size: 8px; margin: 4px 0; } .kt-dough > b { font-weight: normal; } .kt-dough .kt-done { margin: 0; }
+
+/* Build 253: the planting plan */
+#panel-box[data-key="plan"] { width: 1040px; max-width: 97vw; }
+.plan-row { display: flex; gap: 16px; align-items: flex-start; } .plan-left { flex: 1; min-width: 0; } .plan-right { flex: 0 0 372px; }
+.plan-step { font-size: 10px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; } .plan-step b { background: #3b2314; color: #f6c453; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-weight: normal; flex: none; }
+.plan-map { display: block; image-rendering: pixelated; border: 3px solid #3b2314; }
+.plan-box { background: #efdcb0; border: 2px solid #c9a86c; padding: 8px; margin-bottom: 8px; } .plan-box.dim .plan-seeds { opacity: 0.5; } .plan-now { font-size: 8px; line-height: 1.7; margin-bottom: 6px; } .plan-now b { font-weight: normal; color: #8c5a2b; }
+.plan-seeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 214px; overflow-y: auto; }
+.plan-seed { background: #fff5d8; border: 2px solid #c9a86c; padding: 5px 2px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; } .plan-seed:hover { border-color: #e9a93a; background: #fffbe9; } .plan-seed.on { border-color: #4a8a3a; background: #e3efd2; } .plan-seed.far { opacity: 0.6; } .plan-box.dim .plan-seed { cursor: default; }
+.plan-seed .pslot { width: 44px; height: 44px; box-shadow: none; border: none; background: none; pointer-events: none; } .plan-seed .pslot canvas { width: 40px; height: 40px; }
+.plan-name { font-size: 7px; line-height: 1.4; min-height: 18px; overflow-wrap: anywhere; } .plan-qty { font-size: 7px; color: #8c5a2b; }
+.plan-acts { display: flex; gap: 6px; margin-top: 8px; }
+.plan-crop { display: flex; gap: 8px; align-items: center; font-size: 8px; line-height: 1.6; padding: 4px 6px; border: 2px solid transparent; cursor: pointer; } .plan-crop b { font-weight: normal; } .plan-crop:hover { background: #f0dfb4; } .plan-crop.on { border-color: #3b2314; background: #fff5d8; } .plan-crop .grow { flex: 1; }
+.plan-left-n { text-align: right; font-size: 10px; } .plan-left-n span { font-size: 7px; color: #8a6a44; } .plan-left-n.low { color: #a0462f; }
