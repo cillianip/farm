@@ -185,5 +185,11 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
       }
     } else text(ctx, String((i + 1) % 10), r.x + 2 * U, r.y + 2 * U, 6, '#b8a080');
   });
-  return { money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
+  // Build 260: something has stopped: a sign beside the pockets with how many, a click opens the list
+  let sign = null; const P = extra.problems; if (P?.length) {
+    const stops = P.filter(p => p.k === 'stop').reduce((a, p) => a + p.n, 0), n = stops || P.length, w = 20 * U, x = hb.x - w - 4 * U, y = hb.y + 2 * U, hot = stops > 0, bob = hot && Math.floor(Date.now() / 450) % 2 ? -U : 0; sign = { x, y, w, h: 20 * U };
+    ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y + bob, w, 20 * U); ctx.fillStyle = hot ? '#ffd84a' : '#e4cf9f'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, 18 * U); ctx.fillStyle = hot ? '#fff1b0' : '#f5e6c3'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, U);
+    const c = hot ? '#a02818' : '#8a6a44', cx = x + 6 * U; ctx.fillStyle = c; ctx.fillRect(cx, y + 5 * U + bob, 2 * U, 6 * U); ctx.fillRect(cx, y + 13 * U + bob, 2 * U, 2 * U); text(ctx, String(n), x + 14 * U, y + 7 * U + bob, n > 99 ? 8 : 11, c, 'center');
+  }
+  return { sign, money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
 }

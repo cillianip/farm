@@ -219,6 +219,7 @@ export class Game {
   mouseDown() {
     const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), slot = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
     if (slot >= 0) { this.drag = { from: slot, x0: this.mouse.x, y0: this.mouse.y, moved: false }; return; }
+    { const R = this.hudRects?.sign, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openProblems(); }   // Build 260
     { const R = this.hudRects?.money, m = this.mouse; if (R && !this.state.carrying && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openStats(); }   // Build 202
     this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty;   // Build 191: what was in hand when the press began, and the tile it already acted on
     if (this.state.carrying) return this.placeCarried();
@@ -1437,7 +1438,8 @@ export class Game {
       if (lb > 0) { ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, this.vw, lb); ctx.fillRect(0, this.vh - lb, this.vw, lb); }
     }
     if (this.title || this.cut || this.intro || this.arrive) return;
-    this.hudRects = drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money });
+    this.hudRects = drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money, problems: s.market?.at ? null : this.problemList() });
+    this.drawPointer(ctx);
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {
       const cs = 3, hit = this.hit || (s.carrying ? { label: s.carrying === 'thing' && s.carriedThing?.kind === 'dryer' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line ? 'The dryer stands on power line' : s.carrying === 'thing' && s.carriedThing?.kind === 'pusher' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && (!tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line || !S.inBayOf(s, this.mouse.tx, this.mouse.ty)) ? 'It stands on power line in the bay' : s.carrying === 'thing' && s.carriedThing?.kind === 'pallet' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !S.inBayOf(s, this.mouse.tx, this.mouse.ty) ? 'The pallet goes in the loading bay' : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : 'Needs open grass in reach' } : null);
@@ -1458,6 +1460,15 @@ export class Game {
   // An hour's walk each way, behind the fade. The sim moves the clock; if the night catches you on the road you wake at home.
   // Build 126: the trip between the farm and the market: a quick fade to black, a short walk along the road while the
   // place changes out of sight, then the destination fades in. Nothing can be clicked meanwhile.
+  // Build 260: what has stopped, read again every second or so
+  problemList() { const now = performance.now(); if (!this.probs || now - this.probsAt > 1200) { this.probs = S.problems(this.state); this.probsAt = now; } return this.probs; }
+  // the arrow to one you picked: over it if you can see it, else at the edge of the screen; gone when you get there
+  drawPointer(ctx) {
+    const P = this.pointTo, p = this.state.player, u = CONFIG.scale; if (!P) return; if (Math.hypot(p.x - P.x - 0.5, p.y - P.y - 0.5) < 2 || this.state.market?.at || performance.now() > P.until) { this.pointTo = null; return; }
+    const sx = (P.x + 0.5) * T - this.cam.x, sy = (P.y + 0.2) * T - this.cam.y, m = 60, inside = sx > m && sx < this.vw - m && sy > m + 40 && sy < this.vh - m - 60, now = performance.now();
+    const arrow = (x, y, a, size) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); for (const [g, c] of [[1.35, '#3b2314'], [1, '#ffd84a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(size * g, 0); ctx.lineTo(-size * 0.55 * g, -size * 0.75 * g); ctx.lineTo(-size * 0.2 * g, 0); ctx.lineTo(-size * 0.55 * g, size * 0.75 * g); ctx.closePath(); ctx.fill(); } ctx.restore(); };
+    if (inside) arrow(sx, sy - 22 * u / 2 - Math.abs(Math.sin(now / 220)) * 5 * u, Math.PI / 2, 6 * u); else { const cx = this.vw / 2, cy = this.vh / 2, a = Math.atan2(sy - cy, sx - cx), k = Math.min((cx - 50) / Math.max(0.01, Math.abs(Math.cos(a))), (cy - 110) / Math.max(0.01, Math.abs(Math.sin(a)))); arrow(cx + Math.cos(a) * (k + Math.sin(now / 200) * 5), cy + Math.sin(a) * (k + Math.sin(now / 200) * 5), a, 8 * u); }
+  }
   // Build 254: the sign over a machine that is missing something
   needSign(ctx, cx, by, u) { const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(cx + x * u), Math.round(by + y * u), w * u, h * u); }; R(-4, -11, 9, 10, '#3b2314'); R(-1, -1, 3, 1, '#3b2314'); R(0, 0, 1, 1, '#3b2314'); R(-3, -10, 7, 8, '#ffd84a'); R(-3, -10, 7, 1, '#fff1b0'); R(0, -9, 1, 4, '#a02818'); R(0, -4, 1, 1, '#a02818'); R(-1, -9, 3, 1, '#a02818'); R(-1, -8, 3, 1, '#a02818'); }
   beltPut(x, y) {

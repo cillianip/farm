@@ -1,0 +1,37 @@
+// The problem list (Build 260): everything on the farm that has stopped, and why, and what is about to go wrong. Read off
+// the farm as it is, nothing stored. Waiting for its feed is a machine's normal life, so it isn't a problem; switched off
+// by you isn't either. k: 'stop' (it has stopped) or 'soon' (it will). Like ones nearby are one line with a count.
+import { CONFIG } from './config.js';
+import { itemName } from './items.js';
+import { BUILDINGS } from './world.js';
+import { machineTiles, machinePowered, linePowered, machineStatus, generatorTiles, generatorTier, generatorBurn, fuelOf, pumpTiles, pumpTier, pipeFed, objTiles, chestTiles, heldCount } from './sim.js';
+import { FACTORY, factoryTiles } from './factory.js';
+import { plantingPlan } from './planting.js';
+import { keepOf, ageOf, isFrozen, isSpoiled, coldTiles, coldOn } from './cold.js';
+import { dispatchCount } from './kitchen.js';
+
+const sum = list => (list || []).reduce((a, it) => a + it.qty, 0);
+export function problems(state) {
+  const out = [], add = (k, icon, name, msg, x, y, key = name + msg) => { const have = out.find(p => p.key === key && Math.hypot(p.x - x, p.y - y) < 14); if (have) have.n++; else out.push({ k, icon, name, msg, x, y, n: 1, key }); };
+  // power and fuel first: they explain most of the rest
+  for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; if (o.off) continue; const nm = generatorTier(o).name; if (!fuelOf(o)) add('stop', o, nm, 'out of fuel', x, y); else if (fuelOf(o) <= generatorBurn(state, x, y)) add('soon', o, nm, `fuel for tonight only (${Math.round(fuelOf(o) * 4) / 4} left)`, x, y, nm + 'low'); }
+  for (const { x, y, t } of pumpTiles(state)) { const o = t.obj; if (pumpTier(o).fuelPerDay && pipeFed(state, x, y) && !fuelOf(o)) add('stop', o, pumpTier(o).name, 'out of fuel', x, y); }
+  for (const { x, y, t } of machineTiles(state)) {
+    const o = t.obj, nm = itemName(o, state.species); if (o.off || FACTORY.includes(o.kind) || (o.kind === 'stove' || o.kind === 'oven') && !o.heat) continue;
+    if (!machinePowered(state, x, y)) { if (['fridge', 'freezer'].includes(o.kind) ? o.slots.some(Boolean) : true) add('stop', o, nm, linePowered(state, x, y) ? 'no power: the generators run all they can' : 'no power: nothing feeds its line', x, y); continue; }
+    if (o.kind === 'picker' && heldCount(o.held) >= (CONFIG.power.picker.tiers[Math.min(2, o.level || 0)].holds)) add('stop', o, nm, 'full: nothing takes its crops', x, y);
+    else if ((o.kind === 'hopper' || o.kind === 'dryer' || o.kind === 'pusher') && machineStatus(state, x, y) === 'stop') add('stop', o, nm, o.kind === 'hopper' ? 'full: the crate it tips into is too' : o.kind === 'dryer' ? 'its way out is full' : 'the truck is full', x, y);
+    else if (o.kind === 'mill' && sum(o.out) >= CONFIG.kitchen.mill.out) add('stop', o, nm, 'full of flour', x, y);
+    else if (o.kind === 'sugarworks' && (o.made || 0) >= CONFIG.kitchen.sugarworks.out) add('stop', o, nm, 'full of sugar', x, y);
+  }
+  for (const { x, y, t } of factoryTiles(state)) { const o = t.obj; if (!o.off && o.need?.k === 'stop') add('stop', o, itemName(o, state.species), o.need.msg[0].toLowerCase() + o.need.msg.slice(1), x, y); }
+  for (const p of plantingPlan(state)) { if (p.off || !p.on || p.paused || !p.crop || p.box || p.store || p.o.seeds?.length) continue; const free = []; for (let dy = -p.r; dy <= p.r; dy++) for (let dx = -p.r; dx <= p.r; dx++) { const b = state.world.tiles[(p.y + dy) * state.world.w + p.x + dx]; if (b?.tilled && !b.crop && !b.obj) free.push(b); } if (free.length) add('stop', { kind: 'planter', level: p.o.level }, 'Planter', `no ${state.species[p.crop]?.name || ''} seeds in the chests on its line`, p.x, p.y); }
+  for (const kind of ['stove', 'oven']) for (const { x, y, t } of objTiles(state, kind)) if (t.obj.burnt) add('stop', t.obj, itemName(t.obj, state.species), 'burnt: scrape it out', x, y);
+  for (const { x, y, t } of objTiles(state, 'dispatch')) if (dispatchCount(t.obj) >= CONFIG.kitchen.dispatch.holds) add('stop', t.obj, 'Dispatch crate', 'full until the van comes', x, y);
+  // food about to go mouldy, wherever it is kept (a freezer's is safe while it has power)
+  const spoil = (items, x, y, where, scale = 1) => { let n = 0, it0 = null; for (const it of items) { const P = it && keepOf(it); if (!P || isFrozen(it, state.minutes) || isSpoiled(it, state.minutes)) continue; if ((P.spoil - ageOf(it, state.minutes)) / (scale === 'fridge' ? Math.max(0.1, P.fridge) : 1) <= 1) { n += it.qty; it0 = it0 || it; } } if (n) add('soon', it0, `${n} ${itemName(it0, state.species)}${n > it0.qty ? ' and more' : ''}`, `going mouldy within a day, ${where}`, x, y, 'spoil' + where + x + y); };
+  spoil(state.inventory.slots, state.player.x, state.player.y, 'in your pockets'); spoil(state.chest.slots, BUILDINGS.chest.x, BUILDINGS.chest.y, 'in the porch chest'); for (const { x, y, t } of chestTiles(state)) spoil(t.obj.slots, x, y, 'in a chest'); for (const { x, y, t } of coldTiles(state)) if (!(t.obj.kind === 'freezer' && coldOn(state, x, y))) spoil(t.obj.slots, x, y, `in the ${t.obj.kind}`, t.obj.kind === 'fridge' && coldOn(state, x, y) ? 'fridge' : 1); for (const { x, y, t } of objTiles(state, 'dispatch')) spoil(t.obj.items || [], x, y, 'in the dispatch crate');
+  // crops dying of thirst or damp
+  const w = state.world; let sick = null, ns = 0; for (let k = 0; k < w.tiles.length; k++) { const c = w.tiles[k].crop; if (c && !c.dead && c.growth < 100 && c.health < 40) { ns++; sick = sick ?? k; } } if (ns) add('soon', { kind: 'withered' }, `${ns} ${ns === 1 ? 'plant' : 'plants'}`, 'close to dying', sick % w.w, Math.floor(sick / w.w));
+  return out.sort((a, b) => (a.k === 'stop' ? 0 : 1) - (b.k === 'stop' ? 0 : 1));
+}

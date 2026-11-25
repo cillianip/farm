@@ -27,6 +27,7 @@ export * from './cold.js';   // Build 252
 export * from './planting.js';   // Build 253
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
+export * from './problems.js';   // Build 260
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },

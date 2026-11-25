@@ -759,6 +759,15 @@ export class UI {
     }, 'factory');
     this.openPanel.watch = () => JSON.stringify([o.off, (o.pot || []).map(p => p.qty), o.sugarBox, (o.box || []).map(p => p.qty), (o.flour || []).map(p => p.qty), (o.extra || []).map(p => p.qty), (o.trays || []).length, o.salt, o.kind === 'mixer' && o.yeast, o.shape, o.prog > 0, (o.jars || 0) > 0, (o.bags || 0) > 0, (o.out || []).map(p => p.qty), o.done > 0, s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
+  // Build 260: what has stopped, and why; click one and an arrow shows the way
+  openProblems() {
+    const s = this.state, g = this.game;
+    this.show('What needs you', body => {
+      const list = S.problems(s), part = (title, k) => { const L = list.filter(p => p.k === k); if (!L.length) return; body.appendChild(el('div', 'pc-sec', `${title} · ${L.reduce((a, p) => a + p.n, 0)}`)); for (const p of L) { const r = el('div', 'prob ' + k); r.append(itemIcon(p.icon, s.species, 36), el('div', 'grow', `<b>${p.n > 1 ? `${p.n} × ` : ''}${esc(p.name)}</b><br><span>${esc(p.msg)}</span>`)); const far = Math.round(Math.hypot(p.x + 0.5 - s.player.x, p.y + 0.5 - s.player.y)); const b = el('button', 'small', far < 3 ? 'Right here' : `Show me · ${far} steps`); r.appendChild(b); r.onclick = () => { g.pointTo = { x: p.x, y: p.y, until: performance.now() + 60000 }; this.closePanel(); }; body.appendChild(r); } };
+      part('Stopped', 'stop'); part('Soon', 'soon'); if (!list.length) body.appendChild(el('div', 'prob-none', 'Everything is running.'));
+    }, 'problems');
+    this.openPanel.watch = () => JSON.stringify(S.problems(s).map(p => [p.key, p.n]));
+  }
   // Build 259: how a dish is made, as a picture. fresh: a dish (or its machines) has just opened
   openHowTo(dish = 'jam', mode = 'hand', fresh = null) {
     const g = this.game; let d = dish, m = mode;
@@ -775,7 +784,7 @@ export class UI {
   // Build 258: the kitchen's ladder: what is open, what is next and how far off it is
   ladderStrip(body) {
     const s = this.state, box = el('div', 'kt-ladder'); S.rungs().forEach(R => { const st = S.rungState(s, R), [t, n] = Object.entries(R.need || {})[0] || [], have = t ? Math.min(n, S.soldOf(s, t)) : 0, d = el('div', 'kt-rung ' + st); d.onclick = () => { const c = S.RUNG_CARD[R.id]; if (c) this.openHowTo(c[0], c[1]); }; d.title = 'How to make it'; d.innerHTML = `<b>${esc(R.title || R.name)}</b>${st === 'open' ? '<i>open</i>' : st === 'ready' ? `<i>ready: ${formatMoney(R.fee)}</i>` : `<div class="kt-done"><b style="width:${have / n * 100}%"></b></div><i>${have} / ${n} ${t === 'jam' ? 'jars' : 'bags'}</i>`}`; box.appendChild(d); }); body.appendChild(box);
-    if (!s.kitchen.all) body.appendChild(el('div', 'pc-note', 'Each step opens on what the one before has sold to the van. Only what sells at Good or better counts.'));
+    if (!s.kitchen.all) body.appendChild(el('div', 'pc-note', 'Each step opens on what the one before has sold to the van. Only what sells at Good or better, at full price, counts: the first dozen of a kind each night, so a few kinds climb faster than a heap of one.'));
   }
   // Build 253: the planting plan: the beds as they stand, every planter's block on them; pick blocks, then pick a seed
   openPlan(pick = null) {
