@@ -3025,6 +3025,33 @@ await test('Build 251: the cutting board: bread is cut where you like, thin to t
   // the floor
   for (const p of [500, 5000, 1e5, 1e7]) assert.ok(S.cookedWorth(p, 3) >= p * 1.5 - 0.01, 'half as much again: ' + p); assert.ok(S.cookedWorth(400, 3) < 620); let last = 0; for (let p = 1; p < 5000; p += 3) { const v = S.gainOn(p); assert.ok(v > last); last = v; }
 });
+await test('Build 252: shelf life: cooked food ages wherever it lies and pays less as it does, a freezer stops it, dough rises slowly in a fridge overnight and bakes better, the van takes 12 of a dish, mouldy bread is compost', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(75); s.lifetime = 20000; s.money = 20000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, KC = CONFIG.kitchen;
+  for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev++;
+  s.inventory.slots = s.inventory.slots.map(() => null); const slot = f => s.inventory.slots.findIndex(it => it && f(it)), give = it => assert.equal(addItem(s.inventory, it), 0, 'room');
+  for (const [i, kind] of ['fridge', 'freezer'].entries()) { give({ kind, qty: 1 }); s.player.x = X + i + 0.5; s.player.y = Y + 1.2; const r = S.useItem(s, slot(it => it.kind === kind), X + i, Y); assert.ok(r.ok, r.msg); assert.equal(tile(X + i, Y).obj.slots.length, KC[kind].slots); }
+  assert.equal(S.machinePower(tile(X, Y).obj), 2); assert.ok(S.coldOn(s, X + 1, Y)); const D = 1440, now = () => s.minutes, loaf = (o = {}) => ({ kind: 'dish', dish: 'loaf', name: 'Wheat Loaf', grade: 2, each: 10, colours: [[34, 0.6, 0.5]], made: now(), qty: 1, ...o });
+  // ageing needs no ticking; jam and raw crops never do
+  const L = loaf(); assert.equal(S.freshness(L, now()), 1); assert.equal(S.freshness(L, now() + D), 1); assert.ok(Math.abs(S.freshness(L, now() + 3 * D) - 0.5) < 1e-9); assert.equal(S.freshness(L, now() + 5 * D), 0); assert.equal(S.eachNow(L, now() + 3 * D), 5); assert.equal(S.freshness({ kind: 'dish', dish: 'jam', each: 5, qty: 1 }, now() + 99 * D), 1); assert.equal(S.freshness({ kind: 'crop', species: 'x', qty: 1 }, 1e9), 1);
+  // stacks by the day it was made
+  give(loaf()); give(loaf()); give(loaf({ made: now() - 2 * D })); assert.deepEqual(s.inventory.slots.filter(Boolean).map(i => i.qty), [2, 1]);
+  // the freezer stops it and it thaws by itself; the fridge doesn't keep bread
+  assert.ok(S.intoCold(s, X + 1, Y, slot(it => it.qty === 2)).ok); assert.ok(S.intoCold(s, X, Y, slot(it => it.kind === 'dish')).ok); give({ kind: 'sugar', qty: 1 }); assert.equal(S.intoCold(s, X, Y, slot(it => it.kind === 'sugar')).ok, false, 'food only');
+  s.minutes = (S.dayOf(s) - 1) * D + 9 * 60; for (let i = 0; i < 3; i++) { tile(X + K.w, Y); S.sleep(s); } const F = tile(X + 1, Y).obj, R = tile(X, Y).obj; assert.ok(S.ageOf(F.slots[0], now()) < 0.6, 'frozen: ' + S.ageOf(F.slots[0], now())); assert.ok(S.ageOf(R.slots[0], now()) > 4, 'the fridge: ' + S.ageOf(R.slots[0], now()));
+  assert.ok(S.outOfCold(s, X + 1, Y, 0, 1).ok); const fi = slot(it => it.kind === 'dish'), fr = s.inventory.slots[fi]; assert.ok(S.isFrozen(fr, now())); s.minutes += KC.freezer.thaw + 1; assert.ok(!S.isFrozen(fr, now())); assert.ok(S.freshNote(fr, now()).startsWith('Fresh'));
+  F.off = true; s.lineRev++; const a0 = S.ageOf(F.slots[0], now()); tickMinutes(s, 120); assert.ok(S.ageOf(F.slots[0], now()) > a0 + 0.05, 'off: it ages again');
+  // mouldy: not eaten, not sold, not cut; the compost takes it
+  s.inventory.slots = s.inventory.slots.map(() => null); give(loaf({ made: now() - 6 * D })); s.hunger = 20; assert.ok(S.isSpoiled(s.inventory.slots[0], now())); assert.equal(S.putInDispatch(s, K.crate.x, K.crate.y, 0).ok, false); s.inventory.slots[0] = { ...S.pieceOf(loaf({ made: now() - 6 * D }), 2) }; assert.equal(S.eat(s, 0).ok, false); assert.ok(S.addToCompost(s, 0, 1).ok); assert.equal(s.compost.inputs[0].species, null);
+  s.inventory.slots[0] = S.pieceOf(loaf(), 2); const g1 = S.eat(s, 0).gain; s.hunger = 20; s.inventory.slots[0] = S.pieceOf(loaf({ made: now() - 2 * D }), 2); const g2 = S.eat(s, 0).gain; assert.ok(g2 < g1 && g2 > g1 * 0.6, 'stale fills less');
+  // the van: 12 of a dish in full, less for older, frozen waits
+  s.minutes = (S.dayOf(s) - 1) * D + 18 * 60; const cr = tile(K.crate.x, K.crate.y).obj; cr.items = [loaf({ qty: 13 })]; let v = S.sleep(s).van; assert.ok(Math.abs(v.total - 126) < 0.01, '12 in full: ' + v.total);
+  s.minutes = (S.dayOf(s) - 1) * D + 18 * 60; cr.items = [loaf({ made: now() - 2 * D + 120, qty: 2 }), loaf({ name: 'B', fz: now() + 6 * 60 })]; v = S.sleep(s).van; assert.ok(v.total < 20 && v.total > 14, 'older pays less ' + v.total); assert.equal(v.left, 1); assert.equal(cr.items.length, 1);
+  // overnight dough: rises at a fifth of the pace, and a plain loaf comes out Fine
+  const wheat = CAT.seedSpecies(s, 'wheat'), dough = { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], water: 8, salt: 3, yeast: 2, knead: 100, proof: 58, riseMins: 138 }; s.inventory.slots = s.inventory.slots.map(() => null); R.slots = R.slots.map(() => null); give({ kind: 'tray', name: 'Wheat Loaf', dough, qty: 1 }); assert.ok(S.intoCold(s, X, Y, 0).ok);
+  s.minutes = (S.dayOf(s) - 1) * D + 22 * 60; S.sleep(s); const d2 = R.slots[0].dough; assert.ok(d2.proof > 90 && d2.proof < 110, 'risen overnight: ' + d2.proof); assert.equal(d2.cold, 480); const baked = o => S.judgeBread(s, { ...d2, baked: 72, bakeMins: 48, heatMins: 96, ...o }); assert.equal(baked({}).grade, 3, 'Fine: ' + baked({}).score); assert.equal(baked({ cold: 0 }).grade, 2);
+  // an old save's bread starts fresh now
+  const old = JSON.parse(serialize(s)); old.build = 251; old.inventory.slots[0] = { ...loaf(), made: undefined }; old.world.tiles[Y * W.w + X + 2].obj = { kind: 'cutboard', bread: { dish: 'loaf', name: 'x', grade: 2, each: 1 }, parts: [[[0, 16]]] }; const op = openSave(JSON.stringify(old), old.savedAt).state; assert.equal(op.inventory.slots[0].made, op.minutes); assert.equal(op.world.tiles[Y * W.w + X + 2].obj.bread.made, op.minutes);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

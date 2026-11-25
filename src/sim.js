@@ -16,14 +16,17 @@ import { palletTake, contractNight, contractWants, noteEnRoute } from './contrac
 export * from './contracts.js';   // Build 199
 import { cookTick, bedtimeStoves, vanNight, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
+import { coldTick, stampOld, coldInv, freshness, isSpoiled, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake } from './bakery.js';
 export * from './bakery.js';   // Build 248
 export * from './board.js';   // Build 251
+export * from './cold.js';   // Build 252
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
   mill: { name: 'mill', line: true, make: () => ({ held: [], out: [], prog: 0 }) }, crock: { name: 'yeast crock', make: () => ({ stage: 'empty' }) }, bowl: { name: 'mixing bowl', make: () => ({ shape: 'loaf' }) }, oven: { name: 'oven', line: true, make: () => ({ heat: 0, tray: null }) },
+  fridge: { name: 'fridge', line: true, make: () => coldInv('fridge') }, freezer: { name: 'freezer', line: true, make: () => coldInv('freezer') },   // Build 252
   cutboard: { name: 'cutting board', make: () => ({ bread: null, parts: [] }) },   // Build 251
 };
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
@@ -176,6 +179,7 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 252) stampOld(state);   // Build 252
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
@@ -391,6 +395,7 @@ export function tick(state, dtMinutes, opts = {}) {
   }
   meterFuel(state, dtMinutes);   // Build 247
   crockTick(state, dtMinutes);   // Build 248: yeast works day and night
+  coldTick(state, dtMinutes);   // Build 252: and so does the cold
   // evaporation (sun only: not at night)
   const hr = hourOf(state);
   if (hr >= 6 && hr < 20) { const ev = CONFIG.soil.evaporationPerHour * evaporationFactor(state) * dtH; for (const t of w.tiles) if (t.moisture > 0) t.moisture = Math.max(0, t.moisture - ev * (t.fert?.stats?.waterKeep ? 1 - t.fert.stats.waterKeep : 1)); }
@@ -463,8 +468,8 @@ export function drink(state) {
 export function eat(state, slotIndex) {
   const it = state.inventory.slots[slotIndex];
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
-    if (state.hunger >= 97) return fail('Not hungry');
-    const gain = Math.min(100 - state.hunger, sliceFood(it)), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1);
+    if (state.hunger >= 97) return fail('Not hungry'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
+    const gain = Math.min(100 - state.hunger, Math.round(sliceFood(it) * (0.7 + 0.3 * freshness(it, state.minutes)))), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1);
     state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(state.energyMax, state.energy + energy);
     return { ok: true, msg: '', float: `Ate ${/^half|^most/.test(word) ? '' : 'a '}${word}  +${energy} energy`, gain, energy };
   }
@@ -490,7 +495,7 @@ const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 // ---------- delivery crate ----------
 export const crateCount = state => state.crate.items.reduce((n, it) => n + it.qty, 0);
 // The buyer's price for the nth crop of one kind in a pickup: the first `full` at full price, then the steps.
-export function demandFactor(n) { const D = CONFIG.demand; if (n <= D.full) return 1; return D.steps[Math.min(D.steps.length - 1, Math.floor((n - D.full - 1) / D.full))]; }
+export function demandFactor(n, D = CONFIG.demand) { if (n <= D.full) return 1; return D.steps[Math.min(D.steps.length - 1, Math.floor((n - D.full - 1) / D.full))]; }
 // What a pickup pays for these items: one line per species (the starred ones go to the buyer first).
 export function priceCrate(state, items, before = {}) {   // Build 218: before: how many of each the truck already sold today (the midday run), so the day's full-price share is shared
   const bySp = new Map();
@@ -1008,7 +1013,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1291,7 +1296,7 @@ export const isGenerator = t => t?.obj?.kind === 'generator';
 export const generatorTier = o => CONFIG.power.generator.tiers[Math.min(2, o?.level || 0)];
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven';   // Build 242: the stove draws by its heat; Build 245: the sugar works
+export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer';   // Build 242: the stove draws by its heat; Build 245: the sugar works
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1304,7 +1309,7 @@ export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
 export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
-export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
+export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {
@@ -2262,7 +2267,7 @@ export function sleep(state, opts = {}) {
   const L = ledger(state), D = L.today;
   D.tilled = w.tiles.filter(t => t.tilled).length; D.emptyBeds = w.tiles.filter(t => t.tilled && !t.crop).length; D.owned = w.chunks.length * CONFIG.world.chunk * CONFIG.world.chunk;
   report.sale = collectCrate(state, true);
-  report.van = vanNight(state); if (report.van) { D.sale += report.van.total; report.lines.push(`The grocer's van took ${report.van.count} ${report.van.count === 1 ? 'item' : 'items'}: +${formatMoney(report.van.total)}.`); }   // Build 242
+  report.van = vanNight(state); if (report.van) { D.sale += report.van.total; if (report.van.count) report.lines.push(`The grocer's van took ${report.van.count} ${report.van.count === 1 ? 'item' : 'items'}: +${formatMoney(report.van.total)}.`); if (report.van.left) note('farm', `The grocer's van left ${report.van.left} in the dispatch crate: still frozen, or gone mouldy.`); }   // Build 242
   report.contracts = contractNight(state); if (report.contracts) D.sale += Math.max(0, report.contracts.paid);   // Build 199
   D.sale += report.sale?.total || 0; D.sold += report.sale?.count || 0; D.day = dayOf(state) - 1;   // the midday pickup already counted its share
   { const pours = state.water?.pours || 0, bill = waterBill(pours);   // the water bill: the sprinklers' metered water in pours, taken out of the night's money
@@ -2553,6 +2558,7 @@ export function takeBreedResult(state) {
 // The bin is filled by hand, one plant at a time (crops or the withered plants the hoe clears). The lid shuts when you
 // sleep; by morning the heap is fertiliser, one bag per three plants, its stats drawn from what went in.
 export const COMPOSTABLE = ['crop', 'withered', 'pulled'];
+export const compostable = (state, it) => !!it && (COMPOSTABLE.includes(it.kind) || isSpoiled(it, state.minutes));   // Build 252: and what has gone mouldy
 export const compostCount = (state, cp = state.compost) => cp.inputs.reduce((s, i) => s + i.qty, 0);
 export const compostTier = state => CONFIG.fertiliser.compostTiers[Math.min(CONFIG.fertiliser.compostTiers.length - 1, state?.compost?.level || 0)];
 export const compostCap = state => compostTier(state).max;
@@ -2567,14 +2573,14 @@ export function canCompost(state, cp = state.compost) {
 }
 export function addToCompost(state, slotIndex, n = 1, cp = state.compost) {
   const it = state.inventory.slots[slotIndex];
-  if (!it || !COMPOSTABLE.includes(it.kind)) return fail('Only crops and pulled or withered plants rot down');
+  if (!compostable(state, it)) return fail('Only crops, pulled or withered plants and spoiled food rot down');
   const chk = canCompost(state, cp); if (!chk.ok) return chk;
   const room = compostCap(state) - compostCount(state, cp);
   const take = removeFromSlot(state.inventory, slotIndex, Math.min(n, room));
   const species = it.kind === 'crop' ? it.species : null, q = it.q || 0;
   const have = cp.inputs.find(i => i.species === species && (i.q || 0) === q);
   if (have) have.qty += take.qty; else cp.inputs.push({ species, q, qty: take.qty });
-  const name = species ? state.species[species]?.name || 'crop' : it.kind === 'pulled' ? 'plant' : 'withered plant';
+  const name = species ? state.species[species]?.name || 'crop' : it.kind === 'pulled' ? 'plant' : it.kind === 'withered' ? 'withered plant' : 'spoiled bread';
   return { ok: true, msg: '', float: `+${take.qty} ${name}`, added: take.qty, full: compostCount(state, cp) >= compostCap(state) };
 }
 // Take one plant back out of the heap (before the lid shuts).

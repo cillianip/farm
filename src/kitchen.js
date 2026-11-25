@@ -7,7 +7,8 @@
 // for its grade (eased off for dear crops, see cookedWorth; capped by how complex the dish is), shared over the jars: nothing comes from nothing, nothing compounds.
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
-import { addItem, removeFromSlot, hasRoom } from './items.js';
+import { addItem, removeFromSlot, hasRoom, madeKey } from './items.js';
+import { freshness, isFrozen, isSpoiled } from './cold.js';
 import { salePrice, formatMoney, earn } from './economy.js';
 import { dayOf, objTiles, machinePowered, demandFactor } from './sim.js';
 import { WILD_NAMES } from './genetics.js';
@@ -237,24 +238,25 @@ export const dispatchCount = o => (o?.items || []).reduce((a, it) => a + it.qty,
 export function putInDispatch(state, x, y, slotIndex, n = Infinity) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'dispatch') return fail('');
   if (it?.kind !== 'dish') return fail('Only jars and bags under your label go in for the van');
+  if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: the grocer won\'t have it');
   const room = K().dispatch.holds - dispatchCount(o); if (room <= 0) return fail('The dispatch crate is full');
   const take = Math.min(n, it.qty, room); o.items = o.items || []; const key = dishKey(it), have = o.items.find(d => dishKey(d) === key);
-  if (have) have.qty += take; else o.items.push({ ...it, qty: take }); removeFromSlot(state.inventory, slotIndex, take);
-  return { ok: true, msg: '', float: `+${take} for the van` };
+  if (have) { have.qty += take; if (it.fz) have.fz = Math.max(have.fz || 0, it.fz); } else o.items.push({ ...it, qty: take }); removeFromSlot(state.inventory, slotIndex, take);
+  return { ok: true, msg: isFrozen(it, state.minutes) ? 'Frozen: the van takes it once it has thawed' : '', float: `+${take} for the van` };
 }
 export function takeFromDispatch(state, x, y, i) {
   const o = tileAt(state.world, x, y)?.obj, d = o?.items?.[i]; if (!d) return fail('');
   const left = addItem(state.inventory, { ...d }); if (left === d.qty) return fail('No pocket free'); if (left) d.qty = left; else o.items.splice(i, 1); return { ok: true, msg: '' };
 }
-export const dishKey = it => `${it.name}:${it.grade}:${it.each}`;
+export const dishKey = it => `${it.name}:${it.grade}:${it.each}${madeKey(it)}`;
 // The van, each evening: every jar in the dispatch crates, its own line by dish name: the first few of each at full
 // price, then cheaper, like the truck's buyer
 export function vanNight(state) {
   const crates = dispatchTiles(state); if (!crates.length) return null;
-  const by = new Map(), out = { total: 0, count: 0, lines: [] };
-  for (const { t } of crates) { for (const d of t.obj.items || []) { const e = by.get(d.name) || { name: d.name, units: [] }; for (let i = 0; i < d.qty; i++) e.units.push(d.each); by.set(d.name, e); } t.obj.items = []; }
-  for (const e of by.values()) { e.units.sort((a, b) => b - a); let tot = 0, cut = 0; e.units.forEach((v, i) => { const f = demandFactor(i + 1); tot += v * f; if (f < 1) cut++; }); tot = r2(tot); out.total += tot; out.count += e.units.length; out.lines.push({ name: e.name, qty: e.units.length, total: tot, cut }); }
-  out.total = r2(out.total); if (!out.count) return null;
+  const by = new Map(), out = { total: 0, count: 0, lines: [], left: 0 }, at = (dayOf(state) - 1) * 1440 - (24 - K().vanHour) * 60;   // Build 252: as it all stood when the van came, the evening before
+  for (const { t } of crates) { const stay = []; for (const d of t.obj.items || []) { const f = freshness(d, at); if (f <= 0 || isFrozen(d, at)) { stay.push(d); out.left += d.qty; continue; } const e = by.get(d.name) || { name: d.name, units: [] }; for (let i = 0; i < d.qty; i++) e.units.push(d.each * f); by.set(d.name, e); } t.obj.items = stay; }
+  for (const e of by.values()) { e.units.sort((a, b) => b - a); let tot = 0, cut = 0; e.units.forEach((v, i) => { const f = demandFactor(i + 1, K().demand); tot += v * f; if (f < 1) cut++; }); tot = r2(tot); out.total += tot; out.count += e.units.length; out.lines.push({ name: e.name, qty: e.units.length, total: tot, cut }); }
+  out.total = r2(out.total); if (!out.count) return out.left ? out : null;
   state.money = r2(state.money + out.total); earn(state, 'kitchen', out.total); state.stats.sold = (state.stats.sold || 0) + out.count;
   return out;
 }

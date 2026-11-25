@@ -4,7 +4,8 @@
 import { CONFIG } from './config.js';
 import { pieceWord } from './board.js';
 
-export const itemKey = it => it.kind === 'slice' ? `slice:${it.name}:${it.grade}:${it.w}` : it.kind === 'dish' ? `dish:${it.name}:${it.grade}:${it.each}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
+export const madeKey = it => (it.made == null ? '' : ':' + Math.floor(it.made / 1440)) + (it.fz ? 'f' : '');   // Build 252: food that goes off stacks by the day it was made (a frozen one by itself)
+export const itemKey = it => it.kind === 'slice' ? `slice:${it.name}:${it.grade}:${it.w}${madeKey(it)}` : it.kind === 'dish' ? `dish:${it.name}:${it.grade}:${it.each}${madeKey(it)}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
 export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.kind !== 'tray';   // Build 153: a bottle is its own thing (its sips left)
@@ -21,7 +22,7 @@ export function addItem(inv, item) {
   const key = itemKey(item);
   const max = stackMax(inv, item);
   if (stackable(item)) for (const s of inv.slots) {
-    if (s && itemKey(s) === key && s.qty < max) { const take = Math.min(max - s.qty, qty); s.qty += take; qty -= take; if (!qty) return 0; }
+    if (s && itemKey(s) === key && s.qty < max) { const take = Math.min(max - s.qty, qty); if (item.made != null && s.made != null) s.made = (s.made * s.qty + item.made * take) / (s.qty + take); if (item.fz) s.fz = Math.max(s.fz || 0, item.fz); s.qty += take; qty -= take; if (!qty) return 0; }
   }
   for (let i = 0; i < inv.slots.length && qty > 0; i++) {
     if (!inv.slots[i]) { const take = stackable(item) ? Math.min(max, qty) : 1; inv.slots[i] = { ...item, qty: take }; qty -= take; }
@@ -79,7 +80,7 @@ export function itemName(it, species) {
   if (it.kind === 'sugarworks') return 'Sugar works';
   if (it.kind === 'flour') return `${species[it.species]?.name || '?'} flour`;   // Build 248: the bakery
   if (it.kind === 'tray') return `Tray: ${it.name || 'dough'}`;
-  { const nm = { yeast: 'Yeast', salt: 'Salt', breadbag: 'Bread bag', mill: 'Mill', crock: 'Yeast crock', bowl: 'Mixing bowl', oven: 'Oven', cutboard: 'Cutting board' }[it.kind]; if (nm) return nm; }
+  { const nm = { yeast: 'Yeast', salt: 'Salt', breadbag: 'Bread bag', mill: 'Mill', crock: 'Yeast crock', bowl: 'Mixing bowl', oven: 'Oven', cutboard: 'Cutting board', fridge: 'Fridge', freezer: 'Freezer' }[it.kind]; if (nm) return nm; }
   if (it.kind === 'slice') return `${pieceWord(it.dish, it.w)} · ${it.name}`;   // Build 251
   if (it.kind === 'kfloor') return 'Kitchen floor';
   if (it.kind === 'stove') return 'Stove';

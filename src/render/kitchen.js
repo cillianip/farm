@@ -217,6 +217,26 @@ export function trayIcon(shape = 'loaf', c = [38, 0.4, 0.82]) {
     if (shape === 'loaf') { blob(1, 6, 4); blob(9, 6, 4); P.px(4, 8, tint(c, -0.16)); P.px(12, 8, tint(c, -0.16)); } else if (shape === 'rolls') { blob(1, 4, 3); blob(6, 4, 3); blob(11, 4, 3); } else { blob(1, 7, 1); blob(8, 7, 1); P.px(4, 11, tint(c, -0.16)); P.px(11, 11, tint(c, -0.16)); }
   });
 }
+// ---------- the fridge and the freezer (Build 252) ----------
+// both 16×28: the fridge a rounded cream enamel with a chrome handle and a green trim; the freezer a steel-blue chest of
+// drawers with frost on it. `n`: how many shelves are used (a note on the door, frost)
+export function coldSprite(kind = 'fridge', n = 0) {
+  return sprite(`cold${kind}${Math.min(3, Math.ceil(n / 4))}`, 16, 28, P => {
+    const k = Math.min(3, Math.ceil(n / 4)), fr = kind === 'fridge', c = fr ? '#efe4c8' : '#9db8c9', hi = fr ? '#fffaea' : '#cfe2ee', lo = fr ? '#cdbd98' : '#708ea3', dk = fr ? '#a39268' : '#4d6a80', ch = '#dfe6ec', chd = '#8b96a3';
+    P.rect(1, 26, 14, 2, 'rgba(30,20,10,0.3)');
+    P.rect(2, 1, 12, 1, hi); P.rect(1, 2, 14, 24, c); P.rect(2, 1, 12, 2, hi); P.rect(1, 2, 1, 22, hi); P.rect(14, 3, 1, 23, lo); P.rect(13, 4, 1, 21, lo); P.rect(1, 25, 14, 1, dk); P.rect(2, 26, 2, 1, '#3a3026'); P.rect(12, 26, 2, 1, '#3a3026');
+    if (fr) {
+      P.rect(1, 9, 14, 1, dk); P.rect(2, 10, 11, 1, hi); P.rect(2, 4, 1, 4, '#ffffff'); P.rect(2, 12, 1, 9, '#ffffff');   // the small door over the big one
+      P.rect(11, 5, 1, 3, ch); P.rect(12, 5, 1, 3, chd); P.rect(11, 12, 1, 6, ch); P.rect(12, 12, 1, 6, chd);   // chrome handles
+      P.rect(4, 6, 4, 1, '#5f9a6e'); P.rect(2, 22, 11, 1, '#5f9a6e'); P.rect(2, 23, 11, 1, '#4a7f5a');   // the badge, the green trim
+      if (k) { P.rect(4, 13, 4, 4, '#fff6d8'); P.rect(4, 13, 4, 1, '#d9453d'); P.px(5, 15, '#8a7a5a'); P.px(6, 15, '#8a7a5a'); } if (k > 1) { P.rect(6, 18, 3, 3, '#bfe0f0'); P.px(7, 18, '#e9a93a'); }   // notes on the door
+    } else {
+      for (const y of [8, 14, 20]) { P.rect(1, y, 14, 1, dk); P.rect(2, y + 1, 12, 1, hi); } for (const y of [5, 11, 17, 22]) { P.rect(5, y, 6, 1, ch); P.rect(5, y + 1, 6, 1, chd); }   // four drawers
+      const s = '#f4fbff'; P.px(7, 3, s); P.px(6, 3, s); P.px(8, 3, s); P.px(7, 2, s); P.px(7, 4, s);   // a snowflake
+      for (const [x, y] of [[1, 2], [2, 2], [13, 2], [3, 8], [10, 14], [4, 20]].slice(0, 2 + k + 1)) { P.px(x, y, s); P.px(x + 1, y, '#dff0fa'); P.px(x, y + 1, '#dff0fa'); }   // frost
+    }
+  });
+}
 // ---------- the cutting board (Build 251) ----------
 // a bread's colours: crust in light, shade and rim, and the crumb inside
 const breadTones = colours => { const a = colours?.[0] || [32, 0.6, 0.5], [h, s, l] = a; return { c: tint(a), hi: tint(a, 0.1), hi2: tint(a, 0.18), lo: tint(a, -0.1), dk: tint(a, -0.2), crumb: hsl(h + 8, Math.min(0.8, s * 1.15), Math.min(0.9, 0.62 + l * 0.42)), crumb2: hsl(h + 5, Math.min(0.65, s * 0.95), Math.min(0.82, 0.52 + l * 0.42)), rim: tint(a, -0.06), f: colours?.[1] ? tint(colours[1]) : null }; };
@@ -312,6 +332,7 @@ export function drawCutScene(ctx, o, { aim = null, knife = null, crumbs = [] } =
 const CUT_FULL = { loaf: 16, rolls: 4, flat: 8 };
 // each bakery station as it stands, for the world, your arms and its panel
 export function bakeryLook(S, state, o, frame = 0) {
+  if (o.kind === 'fridge' || o.kind === 'freezer') return coldSprite(o.kind, (o.slots || []).filter(Boolean).length);   // Build 252
   if (o.kind === 'cutboard') return cutboardSprite(o.bread ? o.bread.dish : null, o.bread?.colours, Math.min(6, S.cutsIn(o)), (o.parts || []).flat().reduce((a, [, w]) => a + w, 0));   // Build 251
   if (o.kind === 'mill') return millSprite(S.grainIn(o) > 0, S.flourIn(o) ? S.mixTint(state, o.out) : null, frame);
   if (o.kind === 'crock') { const st = S.crockStage(o); return crockSprite(st === 'empty' ? ((o.pressed || 0) >= 2 ? 'pulp' : o.fruit?.length ? 'fruit' : 'empty') : st, st === 'live' ? Math.min(3, Math.ceil((o.yeast || 0) / 13)) : 0, frame % 2); }
@@ -342,6 +363,7 @@ export function kitchenIcon(it) {
     case 'mill': return square('mill', millSprite(true, [38, 0.5, 0.85]));
     case 'crock': return square('crock', crockSprite('live', 3));
     case 'bowl': return square('bowl', bowlSprite('rise', 3));
+    case 'fridge': case 'freezer': return square(it.kind, coldSprite(it.kind, 0));   // Build 252
     case 'slice': return sliceIcon(it.dish, it.w, it.colours);   // Build 251
     case 'cutboard': return square('cutboard', cutboardSprite('loaf', [[34, 0.62, 0.5]], 3, 16));
     case 'oven': return square('oven', ovenSprite(2, [32, 0.6, 0.5]));

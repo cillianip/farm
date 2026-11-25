@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { objTiles } from './sim.js';
+import { isFrozen, isSpoiled } from './cold.js';
 
 const B = () => CONFIG.kitchen.cutboard;
 const fail = msg => ({ ok: false, msg });
@@ -16,13 +17,13 @@ export const cuttable = it => it?.kind === 'dish' && !!B().bodies[it.dish];
 export const pieceWord = (dish, w) => dish === 'loaf' ? (w === 1 ? 'Thin slice' : w === 2 ? 'Slice' : w <= B().slice ? 'Thick slice' : 'Uncut end') : dish === 'rolls' ? (w >= 4 ? 'Roll' : w === 2 ? 'Half a roll' : w === 1 ? 'Bite of roll' : 'Most of a roll') : w >= 8 ? 'Flatbread' : w <= 2 ? 'Strip of flatbread' : 'Piece of flatbread';
 export const sliceFood = it => Math.round(B().food[it.dish] * it.w * B().fills[it.grade]);
 export const sliceEnergy = it => B().energy[it.grade];   // energy for each point of hunger it fills
-export const pieceOf = (bread, w) => ({ kind: 'slice', dish: bread.dish, name: bread.name, grade: bread.grade, w, colours: bread.colours, qty: 1 });
+export const pieceOf = (bread, w) => ({ kind: 'slice', dish: bread.dish, name: bread.name, grade: bread.grade, w, colours: bread.colours, ...(bread.made != null ? { made: bread.made } : {}), qty: 1 });
 const loose = (o, w) => o.bread.dish !== 'loaf' || w <= B().slice;   // a big end of a loaf stays on the board until it is cut up
 export const cutsIn = o => (o?.parts || []).reduce((a, p) => a + Math.max(0, p.length - 1), 0) + (o?.taken || 0);
 export const toTake = o => (o?.parts || []).flat().filter(([, w]) => loose(o, w)).length;
 
 export function putOnBoard(state, x, y, slotIndex) {
-  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!cuttable(it)) return fail('Bread goes on the board'); if (o.bread) return fail('There is bread on it already');
+  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!cuttable(it)) return fail('Bread goes on the board'); if (o.bread) return fail('There is bread on it already'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
   const { qty, ...bread } = it, [n, len] = B().bodies[it.dish]; o.bread = bread; o.parts = Array.from({ length: n }, () => [[0, len]]); o.taken = 0; removeFromSlot(state.inventory, slotIndex, 1);
   return { ok: true, msg: '', float: 'On the board' };
 }
