@@ -16,6 +16,7 @@ export const keepOf = it => it?.kind === 'slice' ? K().keep.slice : it?.kind ===
 export const ageOf = (it, now) => it?.made == null ? 0 : Math.max(0, now - it.made) / DAY;   // in days
 // 1 fresh, falling to 0 as it spoils: the share of its price it still fetches, like a crop past ripe
 export function freshness(it, now) { const P = keepOf(it); if (!P) return 1; const a = ageOf(it, now); return a <= P.fresh ? 1 : Math.max(0, 1 - (a - P.fresh) / (P.spoil - P.fresh)); }
+export const isPoor = it => (it?.kind === 'dish' || it?.kind === 'loose') && it.grade === 0;   // Build 258: nobody buys it
 export const isSpoiled = (it, now) => !!keepOf(it) && freshness(it, now) <= 0;
 export const isFrozen = (it, now) => !!it?.fz && it.fz > now;
 export const freshWord = f => f >= 1 ? 'Fresh' : f > 0.6 ? 'Past its best' : f > 0 ? 'Stale' : 'Mouldy';

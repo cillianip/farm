@@ -18,7 +18,7 @@ import { cookTick, bedtimeStoves, vanNight, heatOf, sugarTick, sugarWorksTake } 
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf } from './planting.js';
-import { coldTick, stampOld, coldInv, freshness, isSpoiled, isFrozen } from './cold.js';
+import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake, flourItem } from './bakery.js';
 export * from './bakery.js';   // Build 248
@@ -26,6 +26,7 @@ export * from './board.js';   // Build 251
 export * from './cold.js';   // Build 252
 export * from './planting.js';   // Build 253
 export * from './factory.js';   // Build 254
+export * from './ladder.js';   // Build 258
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
@@ -186,6 +187,7 @@ export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetim
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
   if ((state.build || 0) < 252) stampOld(state);   // Build 252
+  if ((state.build || 0) < 258 && state.kitchen?.on) state.kitchen.all = true;   // Build 258: a kitchen from before the ladder keeps everything
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
@@ -1650,10 +1652,10 @@ function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which s
   if (cp) {
     if (cp.running || cp.ready) return 0;
     for (let i = load.length - 1; i >= 0; i--) {
-      const it = load[i]; if (it.product) continue;
+      const it = load[i]; if (it.product && !(it.g && compostable(state, it.g))) continue;
       const room = compostCap(state) - compostCount(state, cp); if (room <= 0) break;
-      const take = Math.min(room, it.qty), have = cp.inputs.find(p => p.species === it.species && (p.q || 0) === (it.q || 0));
-      if (have) have.qty += take; else cp.inputs.push({ species: it.species, q: it.q || 0, qty: take });
+      const take = Math.min(room, it.qty), sp0 = it.g ? null : it.species, have = cp.inputs.find(p => p.species === sp0 && (p.q || 0) === (it.q || 0));
+      if (have) have.qty += take; else cp.inputs.push({ species: sp0, q: it.q || 0, qty: take });
       it.qty -= take; moved += take; if (!it.qty) load.splice(i, 1);
     }
   }
@@ -1791,7 +1793,7 @@ function splitStep(state, t, x, y) {
 // o.rest = dir. A filter from before (one rule, one side) is read into that the first time it is looked at.
 export const FILTER_TYPES = [
   ['regrow', 'Regrows', (it, sp) => !!sp?.genome.regrow], ['once', 'Doesn\'t regrow', (it, sp) => !!sp && !sp.genome.regrow],
-  ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product && !it.g], ['goods', 'Kitchen goods', it => !!it.g && it.g.kind !== 'dish'], ['packed', 'Packed food', it => it.g?.kind === 'dish'],   // Build 254
+  ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product && !it.g], ['goods', 'Kitchen goods', it => !!it.g && it.g.kind !== 'dish'], ['packed', 'Packed food', it => it.g?.kind === 'dish'], ['poor', 'Poor food', it => isPoor(it.g)],   // Build 254
   ['golden', 'Golden', (it, sp) => !!sp?.genome.traits?.golden], ['glowing', 'Glowing', (it, sp) => !!sp?.genome.traits?.glowing],
   ['sweet', 'Sweet', (it, sp) => (sp?.genome.sugar ?? 0) >= 0.6],   // Build 246: sweet enough for jam (or for the sugar works)
   ['frostHardy', 'Frost-hardy', (it, sp) => !!sp?.genome.traits?.frostHardy], ['bounty', 'Bounty', (it, sp) => !!sp?.genome.traits?.multiHarvest],
@@ -1802,7 +1804,7 @@ export const FILTER_TYPES = [
 ];
 const FTYPE = Object.fromEntries(FILTER_TYPES.map(([k, w, f]) => [k, { word: w, test: f }]));
 // Build 246: the panel shows the types in groups
-export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract', 'goods', 'packed']]];
+export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract', 'goods', 'packed', 'poor']]];
 export const FILTER_CROPS = 6;   // samples a way holds
 export function filterSetup(state, o, outs) {
   const two = outs.slice(0, 2);
@@ -2591,7 +2593,7 @@ export function takeBreedResult(state) {
 // The bin is filled by hand, one plant at a time (crops or the withered plants the hoe clears). The lid shuts when you
 // sleep; by morning the heap is fertiliser, one bag per three plants, its stats drawn from what went in.
 export const COMPOSTABLE = ['crop', 'withered', 'pulled'];
-export const compostable = (state, it) => !!it && (COMPOSTABLE.includes(it.kind) || isSpoiled(it, state.minutes));   // Build 252: and what has gone mouldy
+export const compostable = (state, it) => !!it && (COMPOSTABLE.includes(it.kind) || isSpoiled(it, state.minutes) || isPoor(it));   // Build 252: and what has gone mouldy; Build 258: and what nobody would buy
 export const compostCount = (state, cp = state.compost) => cp.inputs.reduce((s, i) => s + i.qty, 0);
 export const compostTier = state => CONFIG.fertiliser.compostTiers[Math.min(CONFIG.fertiliser.compostTiers.length - 1, state?.compost?.level || 0)];
 export const compostCap = state => compostTier(state).max;

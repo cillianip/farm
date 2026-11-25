@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 257,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 258,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -223,18 +223,24 @@ export const CONFIG = {
     sugar: { sweet: 0.8, worth: 1 }, setBand: [0.4, 0.8], sugarworks: { price: 1200, holds: 24, perHour: 6, perSugar: 4, out: 99, power: 2 },
     // Build 248: the bakery. The mill; the crock (yeast: fruit, presses, cups of water, how long it ferments; then `start` spoons that grow by `grow` an hour on sugar, `perSugar` each, up to `cap`, `keep` always left in); the bowl; the oven
     mill: { price: 1000, holds: 24, perHour: 12, out: 99, power: 2 }, crock: { price: 350, fruit: 6, presses: 5, water: 3, fermentMins: 2400, start: 4, cap: 40, perSugar: 4, grow: 0.15, keep: 2, worth: 0.5 },
-    bowl: { price: 300, flour: 12, extra: 12, light: 1 / 3, heavy: 0.45, perBag: 3, knead: 5 }, oven: { price: 1400, window: [62, 82], heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.9, power: 2 }, { name: 'Medium', rate: 1.5, power: 3 }, { name: 'High', rate: 3, power: 5 }] },
+    bowl: { price: 300, flour: 12, extra: 12, light: 1 / 3, heavy: 0.45, perBag: 3, knead: 1 }, oven: { price: 1400, window: [62, 82], heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.9, power: 2 }, { name: 'Medium', rate: 1.5, power: 3 }, { name: 'High', rate: 3, power: 5 }] },
     // Build 251: the cutting board. bodies: how many pieces of bread a bag holds and how many slice-widths long each is; food: hunger a width fills; by grade, how much more it fills and the energy per point; slice: the thickest that still counts as a slice of a loaf
     cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13 }, fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
-    // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one (bread goes stale there just the same). What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
-    keep: { loaf: { fresh: 1, spoil: 5, fridge: 1 }, rolls: { fresh: 1, spoil: 5, fridge: 1 }, flat: { fresh: 1, spoil: 4, fridge: 1 }, slice: { fresh: 0.5, spoil: 3, fridge: 1 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 } },
+    // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one. What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
+    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 } },
     fridge: { price: 900, slots: 10, power: 2, rise: 0.2, coldMins: 480, coldLift: 0.06 }, freezer: { price: 1600, slots: 10, power: 3, thaw: 180 }, demand: { full: 12, steps: [0.6, 0.4] }, vanHour: 20,
     // Build 254: the kitchen's machines. The kettle draws a point more than a stove at the same heat
     // Build 255: the bread line. Mixer: minutes a batch; the proofer's trays; the belt oven's trays and what it draws over the oven's heat; the vat keeps `keep` spoons and gives the rest
     // Build 256: chopping. A board's worth of crops, two cuts each; chopped crops cook down `quick` faster, add `mult` to a jam's multiplier, and stirred into a dough gain `inDough` of the gain in place of pay.inDough
     chop: { batch: 12, cuts: 2, quick: 0.4, mult: 0.2, inDough: 0.5 }, chopper: { price: 1400, power: 2, perHour: 90, holds: 24, out: 24 },
-    mixer: { price: 2200, power: 3, minutes: 20, flour: 12, out: 4, box: 24 }, proofer: { price: 1500, power: 1, holds: 8 }, tunnel: { price: 3200, holds: 3, extra: 1, out: 24 }, vat: { price: 1900, power: 1, cap: 60, keep: 12, sugarBox: 24, perSugar: 4, grow: 0.15, cups: 0.25 },
+    mixer: { price: 6000, power: 3, minutes: 20, flour: 12, out: 4, box: 24 }, proofer: { price: 4000, power: 1, holds: 8 }, tunnel: { price: 8000, holds: 3, extra: 1, out: 24 }, vat: { price: 4000, power: 1, cap: 60, keep: 12, sugarBox: 24, perSugar: 4, grow: 0.15, cups: 0.25 },
     kettle: { price: 2600, sugarBox: 48, out: 24, extra: 1 }, packer: { price: 1800, power: 2, perHour: 60, holds: 24, box: 24, out: 24 },
+    // Build 258: the ladder. need: sold at Good or better, by type; fee: paid once to open it; items: what it lets you order. copyGrowth: each machine you have makes the next dearer
+    copyGrowth: 1.5, ladder: [
+      { id: 'jam', name: 'Jam', items: [] },
+      { id: 'jamline', name: 'Jam machines', need: { jam: 48 }, items: ['kettle', 'packer', 'chopper'] },
+      { id: 'bakery', name: 'the bakery', title: 'Bread', need: { jam: 300 }, fee: 6000, items: ['mill', 'crock', 'bowl', 'oven', 'salt', 'breadbags', 'fridge', 'freezer'] },
+      { id: 'breadline', name: 'Bread machines', need: { bread: 48 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] }],
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night

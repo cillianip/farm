@@ -8,7 +8,7 @@ import { addItem, removeFromSlot, itemKey } from './items.js';
 import { objTiles, machinePowered, storesFor, heldCount, pipeFed } from './sim.js';
 import { judgeBread, breadOf, flourOf, riseRate, mixTint, breadColours, noteBread, lead, flourItem } from './bakery.js';
 import { addPile, cutQuick, choppedItem, ingItem, judge, noteDish, potColours, labelOf, leadOf } from './kitchen.js';
-import { isSpoiled, isFrozen } from './cold.js';
+import { isSpoiled, isFrozen, isPoor } from './cold.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
@@ -94,9 +94,10 @@ export function packerTake(state, o, load) {
 function packerTick(state, x, y, o, dt) {
   const P = K().packer; stock(state, x, y, o, 'jars', 'jar', P.box); stock(state, x, y, o, 'bags', 'breadbag', P.box);
   if (!sum(o.box)) { o.prog = 0; return wait('Waiting for something to pack'); } if (heldCount(o.out) >= P.out) return stop('Its way out is full: lay a belt leading away, or take what is packed');
-  const ready = o.box.find(b => o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags'] > 0); if (!ready) return stop(`No ${packOf(o.box[0].g.dish) === 'jar' ? 'jars' : 'bread bags'}: put some in a chest on its power line`);
+  const good = o.box.filter(b => !isPoor(b.g)); if (!good.length) return stop(`Poor ${o.box[0].g.name}: the grocer won't have it. Take it out, or filter Poor food off before it`);
+  const ready = good.find(b => o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags'] > 0); if (!ready) return stop(`No ${packOf(good[0].g.dish) === 'jar' ? 'jars' : 'bread bags'}: put some in a chest on its power line`);
   o.prog = (o.prog || 0) + P.perHour * dt / 60;
-  while (o.prog >= 1 && heldCount(o.out) < P.out) { const b = o.box.find(b => o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags'] > 0); if (!b) break; o.prog -= 1; o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags']--; push(o, goodsPile(packed(state, b.g), 1)); b.qty--; if (!b.qty) o.box = o.box.filter(p => p.qty > 0); }
+  while (o.prog >= 1 && heldCount(o.out) < P.out) { const b = o.box.find(b => !isPoor(b.g) && o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags'] > 0); if (!b) break; o.prog -= 1; o[packOf(b.g.dish) === 'jar' ? 'jars' : 'bags']--; push(o, goodsPile(packed(state, b.g), 1)); b.qty--; if (!b.qty) o.box = o.box.filter(p => p.qty > 0); }
   return null;
 }
 // ---------- the mixer ----------
@@ -170,7 +171,7 @@ export const factoryTake = (state, o, load, side = null) => TAKE[o.kind](state, 
 // the van's crate at the end of a belt: what is packed and still good
 export function dispatchTake(state, o, load) {
   let moved = 0; o.items = o.items || [];
-  for (let i = 0; i < load.length;) { const it = load[i], room = K().dispatch.holds - sum(o.items); if (room <= 0) break; if (it.g?.kind !== 'dish' || isSpoiled(it.g, state.minutes)) { i++; continue; } const k = Math.min(room, it.qty), key = itemKey(it.g), h = o.items.find(d => itemKey(d) === key); if (h) h.qty += k; else o.items.push({ ...it.g, qty: k }); it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else i++; }
+  for (let i = 0; i < load.length;) { const it = load[i], room = K().dispatch.holds - sum(o.items); if (room <= 0) break; if (it.g?.kind !== 'dish' || isSpoiled(it.g, state.minutes) || isPoor(it.g)) { i++; continue; } const k = Math.min(room, it.qty), key = itemKey(it.g), h = o.items.find(d => itemKey(d) === key); if (h) h.qty += k; else o.items.push({ ...it.g, qty: k }); it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else i++; }
   return moved;
 }
 // ---------- by hand ----------

@@ -231,6 +231,15 @@ export function pourWater(state, x, y) {
   const o = bowlAt(state, x, y); if (!o) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in'); if (!sum(o.flour)) return fail('Flour first'); if ((o.water || 0) >= 16) return fail('It would spill over');
   if (state.can.water < 1) return fail('The can is empty. Fill it at the well.'); state.can.water--; o.water = (o.water || 0) + 1; return { ok: true, msg: '', float: '+1 cup' };
 }
+// Build 258: the usual: the water the flour drinks, a spoon of salt to four flour and of yeast to six, as far as they are to
+// hand. Says what it couldn't find.
+export function usualDough(state, x, y) {
+  const o = bowlAt(state, x, y), n = sum(o?.flour); if (!o) return fail(''); if (!n) return fail('Flour first'); if (!mixing(o)) return fail('It is kneaded: what is in stays in');
+  const B = breadOf(o), soak = o.flour.reduce((a, f) => a + flourOf(state, state.species[f.species])[1] * f.qty, 0), want = Math.round(soak * (B.water[0] + B.water[1]) / 2), short = [];
+  while ((o.water || 0) < want && state.can.water >= 1) { state.can.water--; o.water = (o.water || 0) + 1; } if ((o.water || 0) < want) short.push(`${want - (o.water || 0)} more cups of water`);
+  for (const [k, w] of [['salt', Math.round(n / 4)], ['yeast', B.lift[0] ? Math.max(1, Math.round(n / 6)) : 0]]) { while ((o[k] || 0) < w && takeOne(state, k)) o[k] = (o[k] || 0) + 1; if ((o[k] || 0) < w) short.push(k); }
+  return { ok: true, msg: short.length ? `Still wants ${short.join(', ')}` : '' };
+}
 export function pourOff(state, x, y) { const o = bowlAt(state, x, y); if (!o || !o.water) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in'); o.water--; return { ok: true, msg: '' }; }
 export function kneadDough(state, x, y) {
   const o = bowlAt(state, x, y), BW = K().bowl; if (!o) return fail(''); if (sum(o.flour) < BW.perBag) return fail(`${BW.perBag} flour at least`); if (!o.water) return fail('Dry flour: pour some water in');
@@ -276,7 +285,7 @@ export function breadOut(state, x, y) {
   const d = o.tray, J = judgeBread(state, d); o.heat = 0; o.tray = null; state.lineRev = (state.lineRev || 0) + 1;
   o.ready = { dish: d.shape, name: J.name, grade: J.grade, each: J.each, bags: J.bags, made: state.minutes, note: J.note, colours: breadColours(state, d), from: lead(d.flour).concat(lead(d.extra)).map(it => it.species) };
   noteBread(state, J, d, o.ready.colours, o.ready.from);
-  return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.bags} to bag, ${formatMoney(J.each)} each` };
+  return { ok: true, msg: J.grade ? `${GRADES[J.grade].word} ${J.name}: ${J.bags} to bag, ${formatMoney(J.each)} each` : `Poor ${J.name}: the grocer won't have it` };
 }
 export function bagIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.kind === 'oven' && o.ready; if (!R) return fail('Nothing ready to bag'); if (!toHand(state, 'breadbag')) return fail('No bread bags: order some at the Kitchen supplies sign');
