@@ -785,3 +785,9 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .plan-acts { display: flex; gap: 6px; margin-top: 8px; }
 .plan-crop { display: flex; gap: 8px; align-items: center; font-size: 8px; line-height: 1.6; padding: 4px 6px; border: 2px solid transparent; cursor: pointer; } .plan-crop b { font-weight: normal; } .plan-crop:hover { background: #f0dfb4; } .plan-crop.on { border-color: #3b2314; background: #fff5d8; } .plan-crop .grow { flex: 1; }
 .plan-left-n { text-align: right; font-size: 10px; } .plan-left-n span { font-size: 7px; color: #8a6a44; } .plan-left-n.low { color: #a0462f; }
+
+/* Build 254: the kitchen's machines */
+#panel-box[data-key="factory"] { width: 680px; max-width: 96vw; }
+.fx-need { font-size: 9px; padding: 6px 10px; margin: -4px 0 10px; border-left: 6px solid; } .fx-need.ok { background: #e3efd2; border-color: #4a8a3a; } .fx-need.wait { background: #f7e6c0; border-color: #e9a93a; } .fx-need.stop { background: #f6dcd2; border-color: #c8503a; color: #8a2a18; }
+.fx-set { display: grid; grid-template-columns: 64px 24px 1fr 24px 124px; gap: 6px; align-items: center; font-size: 8px; margin: 5px 0; } .fx-set b { font-weight: normal; text-align: right; } .fx-set button { margin: 0; padding: 2px 0; } .fx-set input { width: 100%; accent-color: #b57a1f; }
+.fx-io { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .fx-sup { display: flex; gap: 10px; margin-top: 8px; font-size: 9px; } .fx-sup span { background: #efdcb0; border: 2px solid #c9a86c; padding: 6px 10px; } .fx-sup span.none { background: #f6dcd2; border-color: #c8503a; color: #8a2a18; } .fx-sup b { font-weight: normal; font-size: 12px; }

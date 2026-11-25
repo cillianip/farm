@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 253,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 254,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -229,6 +229,8 @@ export const CONFIG = {
     // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one (bread goes stale there just the same). What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
     keep: { loaf: { fresh: 1, spoil: 5, fridge: 1 }, rolls: { fresh: 1, spoil: 5, fridge: 1 }, flat: { fresh: 1, spoil: 4, fridge: 1 }, slice: { fresh: 0.5, spoil: 3, fridge: 1 } },
     fridge: { price: 900, slots: 10, power: 2, rise: 0.2, coldMins: 480, coldLift: 0.06 }, freezer: { price: 1600, slots: 10, power: 3, thaw: 180 }, demand: { full: 12, steps: [0.6, 0.4] }, vanHour: 20,
+    // Build 254: the kitchen's machines. The kettle draws a point more than a stove at the same heat
+    kettle: { price: 2600, sugarBox: 48, out: 24, extra: 1 }, packer: { price: 1800, power: 2, perHour: 60, holds: 24, box: 24, out: 24 },
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night

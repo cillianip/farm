@@ -12,7 +12,7 @@ const B = () => CONFIG.kitchen.cutboard;
 const fail = msg => ({ ok: false, msg });
 const at = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'cutboard' ? o : null; };
 export const cutboardTiles = state => objTiles(state, 'cutboard');
-export const cuttable = it => it?.kind === 'dish' && !!B().bodies[it.dish];
+export const cuttable = it => (it?.kind === 'dish' || it?.kind === 'loose') && !!B().bodies[it.dish];
 // what a piece of width w is called: loaf slices by thickness, rolls in halves, flatbread in strips
 export const pieceWord = (dish, w) => dish === 'loaf' ? (w === 1 ? 'Thin slice' : w === 2 ? 'Slice' : w <= B().slice ? 'Thick slice' : 'Uncut end') : dish === 'rolls' ? (w >= 4 ? 'Roll' : w === 2 ? 'Half a roll' : w === 1 ? 'Bite of roll' : 'Most of a roll') : w >= 8 ? 'Flatbread' : w <= 2 ? 'Strip of flatbread' : 'Piece of flatbread';
 export const sliceFood = it => Math.round(B().food[it.dish] * it.w * B().fills[it.grade]);

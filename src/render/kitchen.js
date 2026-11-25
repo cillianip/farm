@@ -217,6 +217,45 @@ export function trayIcon(shape = 'loaf', c = [38, 0.4, 0.82]) {
     if (shape === 'loaf') { blob(1, 6, 4); blob(9, 6, 4); P.px(4, 8, tint(c, -0.16)); P.px(12, 8, tint(c, -0.16)); } else if (shape === 'rolls') { blob(1, 4, 3); blob(6, 4, 3); blob(11, 4, 3); } else { blob(1, 7, 1); blob(8, 7, 1); P.px(4, 11, tint(c, -0.16)); P.px(11, 11, tint(c, -0.16)); }
   });
 }
+// ---------- the kitchen's machines (Build 254) ----------
+// the jam kettle (16×28): a tall copper pan in a steel cradle, a stirrer turning in it from a motor on a post, a gauge, a spout
+export function kettleSprite(fill = null, on = false, frame = 0) {
+  return sprite(`kettle${ckey(fill)}${on ? 1 : 0}${frame}`, 16, 28, P => {
+    const c = '#c4703a', hi = '#eaa468', lo = '#8f4a20', dk = '#5f2f14', st = '#9aa3b0', sl = '#d4dbe4', sd = '#5a6270';
+    P.rect(1, 26, 14, 2, 'rgba(30,20,10,0.3)');
+    P.rect(13, 2, 2, 22, st); P.rect(13, 2, 1, 22, sl); P.rect(14, 3, 1, 21, sd); P.rect(6, 1, 9, 3, '#4a7a5c'); P.rect(6, 1, 9, 1, '#6fa382'); P.rect(6, 3, 9, 1, '#2f5540'); P.px(8, 2, '#f2d25a');   // the post and its motor
+    P.rect(7, 4, 2, 5, st); P.rect(7, 4, 1, 5, sl);   // the stirrer's shaft
+    P.rect(1, 9, 12, 2, hi); P.rect(1, 10, 12, 1, c); P.rect(2, 11, 10, 8, c); P.rect(3, 19, 8, 2, lo); P.rect(5, 21, 4, 1, dk); P.rect(2, 11, 2, 7, hi); P.rect(10, 11, 2, 9, lo); P.rect(1, 11, 1, 5, lo); P.rect(12, 11, 1, 6, dk);   // the pan
+    if (fill) { P.rect(2, 9, 10, 1, jamColour(fill, 0.04)); P.rect(3, 8, 8, 1, jamColour(fill, 0.1)); const bx = [3, 8, 5, 10][frame]; P.px(bx, 8, jamColour(fill, 0.24)); if (on) { P.rect([4, 6, 9, 6][frame], 8, 2, 1, sl); P.px([9, 4, 4, 10][frame], 7, jamColour(fill, 0.18)); } } else P.rect(2, 9, 10, 1, dk);
+    P.rect(0, 18, 14, 2, st); P.rect(0, 18, 14, 1, sl); P.rect(1, 20, 2, 6, st); P.rect(1, 20, 1, 6, sl); P.rect(11, 20, 2, 6, sd); P.rect(3, 23, 8, 1, sd);   // the cradle
+    P.rect(5, 12, 4, 4, '#f3ead2'); P.rect(5, 12, 4, 1, '#3b2314'); P.rect(5, 15, 4, 1, '#3b2314'); P.px(5, 13, '#3b2314'); P.px(8, 13, '#3b2314'); P.px(7, on ? 13 : 14, '#c8382a');   // the gauge
+    if (on) { P.rect(4, 24, 6, 2, '#f08a2a'); P.px(5 + frame % 3, 23, '#ffd27a'); P.px(8 - frame % 2, 24, '#ffd27a'); } else P.rect(4, 24, 6, 1, '#3a3030');   // the burner
+  });
+}
+// the packer (16×24): a green machine with rollers through it, a window with what it is packing, a roll of your labels on top
+export function packerSprite(g = null, frame = 0) {
+  return sprite(`packer${g?.dish || ''}${ckey(g?.colours?.[0])}${frame}`, 16, 24, P => {
+    const c = '#4f8a78', hi = '#79b5a2', lo = '#34614f', dk = '#21433a', st = '#8f98a6', sl = '#cfd6e0', sd = '#555d6b';
+    P.rect(0, 22, 16, 2, 'rgba(30,20,10,0.3)');
+    P.rect(2, 1, 5, 5, '#f3ead2'); P.rect(2, 1, 5, 1, '#fffaea'); P.rect(4, 3, 1, 1, '#8a7a5a'); P.rect(2, 5, 5, 1, '#c9bb96'); P.rect(6, 4, 4, 2, '#5f9a4a'); P.rect(6, 4, 4, 1, '#8fc476'); P.px(9 - frame % 2, 5, '#f3ead2');   // the label roll
+    P.rect(11, 2, 3, 4, '#d9a84e'); P.px(12, 1, frame % 2 ? '#ff6a4a' : '#8a3a2a');   // a lamp
+    P.rect(1, 6, 14, 11, c); P.rect(1, 6, 14, 1, hi); P.rect(1, 6, 1, 10, hi); P.rect(14, 7, 1, 10, lo); P.rect(1, 16, 14, 1, dk);
+    P.rect(3, 8, 10, 7, '#1c2a28'); P.rect(3, 8, 10, 1, '#0f1817'); P.rect(3, 14, 10, 1, '#3f4f4c');   // the window
+    if (g) { const x = 4 + [0, 1, 3, 4][frame]; if (g.dish === 'jam') { P.rect(x, 10, 4, 4, jamColour(g.colours?.[0])); P.rect(x, 9, 4, 1, '#e2c35a'); P.px(x, 10, 'rgba(255,255,255,0.6)'); P.rect(x + 1, 12, 2, 1, '#f3ead2'); } else { P.rect(x, 11, 4, 3, '#e9dcc0'); P.rect(x, 10, 4, 1, tint(g.colours?.[0] || [32, 0.6, 0.5])); P.rect(x + 1, 12, 2, 1, '#4a7f3a'); } }
+    P.rect(frame < 2 ? 6 : 8, 8, 2, 2, st); P.px(frame < 2 ? 6 : 8, 8, sl);   // the arm
+    P.rect(0, 17, 16, 3, sd); for (let i = 0; i < 4; i++) { P.rect(i * 4 + frame % 2, 17, 2, 3, st); P.px(i * 4 + frame % 2, 17, sl); } P.rect(0, 20, 16, 1, '#2e323d'); P.rect(2, 21, 2, 2, dk); P.rect(12, 21, 2, 2, dk);   // rollers
+  });
+}
+// made but not packed (16×16): jam in a steel tub, bread bare
+export function looseIcon(dish = 'jam', colours = null) {
+  return sprite(`loose${dish}${ckey(colours?.[0])}${ckey(colours?.[1])}`, 16, 16, P => {
+    if (dish === 'jam') { const j = colours?.[0]; P.rect(2, 6, 12, 8, '#aab3bf'); P.rect(2, 6, 2, 8, '#dde3ea'); P.rect(12, 6, 2, 8, '#767f8c'); P.rect(3, 13, 10, 1, '#5a6270'); P.rect(1, 5, 14, 2, '#cfd6e0'); P.rect(2, 5, 12, 2, jamColour(j)); P.rect(4, 4, 8, 1, jamColour(j, 0.06)); P.rect(6, 3, 4, 1, jamColour(j, 0.1)); P.px(5, 5, jamColour(j, 0.22)); P.px(9, 4, jamColour(j, 0.22)); return; }
+    const T = breadTones(colours);
+    if (dish === 'loaf') { P.rect(2, 5, 12, 8, T.c); P.rect(3, 4, 10, 1, T.hi); P.rect(2, 5, 11, 1, T.hi); P.rect(2, 12, 12, 1, T.dk); P.rect(13, 5, 1, 8, T.lo); for (const x of [4, 7, 10]) { P.px(x, 5, T.crumb); P.px(x + 1, 6, T.crumb); P.px(x + 1, 7, T.dk); } if (T.f) { P.px(5, 9, T.f); P.px(9, 10, T.f); P.px(11, 8, T.f); } }
+    else if (dish === 'rolls') for (const [x, y] of [[1, 8], [9, 8], [5, 4]]) { P.rect(x, y + 1, 6, 4, T.c); P.rect(x + 1, y, 4, 1, T.hi); P.px(x + 1, y + 1, T.hi); P.rect(x, y + 4, 6, 1, T.lo); if (T.f) P.px(x + 3, y + 2, T.f); }
+    else for (const y of [4, 8]) { P.rect(3, y, 10, 1, T.hi); P.rect(1, y + 1, 14, 2, T.c); P.rect(3, y + 3, 10, 1, T.dk); P.px(5, y + 1, T.dk); P.px(10, y + 2, T.dk); if (T.f) P.px(8, y + 1, T.f); }
+  });
+}
 // ---------- the fridge and the freezer (Build 252) ----------
 // both 16×28: the fridge a rounded cream enamel with a chrome handle and a green trim; the freezer a steel-blue chest of
 // drawers with frost on it. `n`: how many shelves are used (a note on the door, frost)
@@ -332,6 +371,8 @@ export function drawCutScene(ctx, o, { aim = null, knife = null, crumbs = [] } =
 const CUT_FULL = { loaf: 16, rolls: 4, flat: 8 };
 // each bakery station as it stands, for the world, your arms and its panel
 export function bakeryLook(S, state, o, frame = 0) {
+  if (o.kind === 'kettle') return kettleSprite(o.pot?.length ? S.potColour(state, o) : null, o.done > 0, frame % 4);   // Build 254
+  if (o.kind === 'packer') return packerSprite(o.box?.[0]?.g || null, !o.need && !o.off && !!o.box?.length ? frame % 4 : 0);
   if (o.kind === 'fridge' || o.kind === 'freezer') return coldSprite(o.kind, (o.slots || []).filter(Boolean).length);   // Build 252
   if (o.kind === 'cutboard') return cutboardSprite(o.bread ? o.bread.dish : null, o.bread?.colours, Math.min(6, S.cutsIn(o)), (o.parts || []).flat().reduce((a, [, w]) => a + w, 0));   // Build 251
   if (o.kind === 'mill') return millSprite(S.grainIn(o) > 0, S.flourIn(o) ? S.mixTint(state, o.out) : null, frame);
@@ -363,6 +404,9 @@ export function kitchenIcon(it) {
     case 'mill': return square('mill', millSprite(true, [38, 0.5, 0.85]));
     case 'crock': return square('crock', crockSprite('live', 3));
     case 'bowl': return square('bowl', bowlSprite('rise', 3));
+    case 'loose': return looseIcon(it.dish, it.colours);   // Build 254
+    case 'kettle': return square('kettle', kettleSprite([350, 0.7, 0.45], true, 1));
+    case 'packer': return square('packer', packerSprite({ dish: 'jam', colours: [[350, 0.7, 0.45]] }, 1));
     case 'fridge': case 'freezer': return square(it.kind, coldSprite(it.kind, 0));   // Build 252
     case 'slice': return sliceIcon(it.dish, it.w, it.colours);   // Build 251
     case 'cutboard': return square('cutboard', cutboardSprite('loaf', [[34, 0.62, 0.5]], 3, 16));

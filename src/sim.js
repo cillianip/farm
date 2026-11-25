@@ -16,19 +16,22 @@ import { palletTake, contractNight, contractWants, noteEnRoute } from './contrac
 export * from './contracts.js';   // Build 199
 import { cookTick, bedtimeStoves, vanNight, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
+import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, ridesBelt, FACTORY } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf } from './planting.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
-import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake } from './bakery.js';
+import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake, flourItem } from './bakery.js';
 export * from './bakery.js';   // Build 248
 export * from './board.js';   // Build 251
 export * from './cold.js';   // Build 252
 export * from './planting.js';   // Build 253
+export * from './factory.js';   // Build 254
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
   mill: { name: 'mill', line: true, make: () => ({ held: [], out: [], prog: 0 }) }, crock: { name: 'yeast crock', make: () => ({ stage: 'empty' }) }, bowl: { name: 'mixing bowl', make: () => ({ shape: 'loaf' }) }, oven: { name: 'oven', line: true, make: () => ({ heat: 0, tray: null }) },
   fridge: { name: 'fridge', line: true, make: () => coldInv('fridge') }, freezer: { name: 'freezer', line: true, make: () => coldInv('freezer') },   // Build 252
+  kettle: { name: 'jam kettle', line: true, make: () => ({ pot: [], done: 0, out: [] }) }, packer: { name: 'packer', line: true, make: () => ({ box: [], out: [], jars: 0, bags: 0 }) },   // Build 254
   cutboard: { name: 'cutting board', make: () => ({ bread: null, parts: [] }) },   // Build 251
 };
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
@@ -392,6 +395,7 @@ export function tick(state, dtMinutes, opts = {}) {
     cookTick(state, dtMinutes);   // Build 242: the pots on the stoves
     sugarTick(state, dtMinutes);   // Build 245
     millTick(state, dtMinutes); riseTick(state, dtMinutes); bakeTick(state, dtMinutes);   // Build 248
+    factoryTick(state, dtMinutes);   // Build 254
     if (state.truck?.midday && hourOf(state) >= CONFIG.truck.midday.hour && hourOf(state) < 20 && state.truck.noonDay !== dayOf(state)) { const r = middayRun(state); if (r && !r.empty) state.noonRun = r; }   // Build 218
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
@@ -1015,7 +1019,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1298,7 +1302,7 @@ export const isGenerator = t => t?.obj?.kind === 'generator';
 export const generatorTier = o => CONFIG.power.generator.tiers[Math.min(2, o?.level || 0)];
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer';   // Build 242: the stove draws by its heat; Build 245: the sugar works
+export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1311,7 +1315,7 @@ export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
 export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
-export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
+export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {
@@ -1329,11 +1333,17 @@ export function dryerOuts(state, x, y) {
   const w = state.world, net = beltNet(state), idx = (a, b) => b * w.w + a;
   return N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: idx(x + dx, y + dy), back: (i + 2) % 4, x: x + dx, y: y + dy })).filter(o => o.t?.belt && net.dist.has(o.k) && beltDir(state, o.x, o.y) !== o.back).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
 }
+// Build 254: the belts that start at a kitchen machine: leading straight away, or beside it with nothing else running into them
+export function makerOuts(state, x, y) {
+  const w = state.world, net = beltNet(state);
+  return N4.map(([dx, dy], i) => ({ t: tileAt(w, x + dx, y + dy), k: (y + dy) * w.w + x + dx, i, x: x + dx, y: y + dy })).filter(o => { if (!o.t?.belt || !net.dist.has(o.k)) return false; if (isSorter(o.t.obj?.kind)) return true; const d = beltDir(state, o.x, o.y); return d === o.i || (d !== (o.i + 2) % 4 && beltBack(state, o.x, o.y, d, false) < 0); }).sort((a, b) => net.dist.get(a.k) - net.dist.get(b.k));
+}
 export const heldCount = held => (held || []).reduce((n, it) => n + it.qty, 0);
-const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product : ''}${it.pass ? ':pass' : ''}`;
-function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) }); }
+const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product : ''}${it.g ? ':' + (it.g.kind === 'tray' ? it.g.id || Math.random() : itemKey(it.g)) : ''}${it.pass ? ':pass' : ''}`;
+const pileCopy = (it, qty) => ({ species: it.species, q: it.q || 0, qty, ...(it.product ? { product: it.product } : {}), ...(it.g ? { g: it.g } : {}) });   // Build 254: `g`, the item itself, for what isn't a crop
+function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push(pileCopy(it, it.qty)); }
 // a pile entry as an item for your pockets, the crate or the counter
-export const pileItem = it => ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
+export const pileItem = it => it.g ? { ...it.g, qty: it.qty } : ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
 export function generatorTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isGenerator(t)) out.push({ x, y, t }); } return out; }
 export function machineTiles(state, kind = null) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isMachine(t) && (!kind || t.obj.kind === kind)) out.push({ x, y, t }); for (const o of stackOf(t)) if (!kind || o.kind === kind) out.push({ x, y, t: viewOf(t, o) }); } return out; }
 // The line network: connected runs of power line, each powered by the generators standing on or beside it (their
@@ -1382,17 +1392,18 @@ export const hopperByCrate = (x, y, state = null) => (!state?.truck && Math.abs(
 // Move crops from one pile to another, as much as fits under `cap`. Returns how many moved.
 function pour(from, to, cap, fifo = false, pass = false) { let n = 0; while (from.length && heldCount(to) < cap) { const it = from[0], take = Math.min(cap - heldCount(to), it.qty); if (fifo) addTail(to, { ...it, qty: take, ...(pass ? { pass: 1 } : {}) }); else addHeld(to, { ...it, qty: take }); it.qty -= take; n += take; if (!it.qty) from.shift(); } return n; }
 // Build 171: on a belt the piles keep their order, front first: a pile only grows if it is the last one
-function addTail(held, it) { const last = held[held.length - 1]; if (last && pileKey(last) === pileKey(it)) last.qty += it.qty; else held.push({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}), ...(it.pass ? { pass: 1 } : {}) }); }
+function addTail(held, it) { const last = held[held.length - 1]; if (last && pileKey(last) === pileKey(it)) last.qty += it.qty; else held.push({ ...pileCopy(it, it.qty), ...(it.pass ? { pass: 1 } : {}) }); }
 // The belt network (Build 183: every belt has its own way, t.bdir 0 up 1 right 2 down 3 left, set as it is laid). A belt
 // hands its crops to the tile it points at: a belt, or a hopper, dryer, crate, chest, compost bin or seed rack at its end.
 // A filter, gate or splitter sends on to every belt beside it that doesn't point into it (and a sink beside it). A run
 // moves when the belts joined to it end at a powered hopper or dryer (their motors drive it); `dist` is how many tiles
 // from the end each running tile is (the end first when stepping, so a crop moves a tile a step). `shape` = as if every
 // hopper and dryer had power, for drawing. Cached until belt is laid, turned or lifted (state.beltRev) or power changes.
+export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer'];   // Build 254: kitchen machines that take from a belt and put on one
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
-  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : null;
+  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : FACTORY.includes(o?.kind) ? o.kind : null;
 }
 export function beltNet(state, shape = false) {
   const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
@@ -1422,8 +1433,9 @@ export function beltNet(state, shape = false) {
     if (n.belt) { next.set(k, { k: nk }); link(k, nk); } else { const sk = sinkKindAt(state, nx, ny); if (sk) next.set(k, { k: nk, sink: sk }); }
   }
   // which runs move: joined (either way along the links) to an end at a working motor
-  const motor = (nk, kind) => (kind === 'hopper' || kind === 'dryer') && (shape || pnet.on.has(nk));
+  const motor = (nk, kind) => (kind === 'hopper' || kind === 'dryer' || MAKERS.includes(kind)) && (shape || pnet.on.has(nk));   // Build 254: the kitchen's machines drive the belts that end at them
   const live = new Set(), stack = [];
+  for (let k = 0; k < w.tiles.length; k++) { const o = w.tiles[k].obj; if (!o || !MAKERS.includes(o.kind) || !(shape || pnet.on.has(k))) continue; const x = k % w.w, y = (k - x) / w.w; for (let i = 0; i < 4; i++) { const nk = idx(x + N4[i][0], y + N4[i][1]), n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && n.bdir !== (i + 2) % 4 && !fedFrom(x + N4[i][0], y + N4[i][1], (i + 2) % 4)) stack.push(nk); } }   // and the ones that start at them
   for (const k of belts) { const n = next.get(k); if (n?.sink && motor(n.k, n.sink)) stack.push(k); for (const o of outs.get(k) || []) if (o.sink && motor(o.k, o.sink)) stack.push(k); }
   const adj = k => [...(next.get(k) && !next.get(k).sink ? [next.get(k).k] : []), ...(outs.get(k) || []).filter(o => !o.sink).map(o => o.k), ...(prev.get(k) || [])];
   while (stack.length) { const k = stack.pop(); if (live.has(k)) continue; live.add(k); for (const j of adj(k)) if (!live.has(j)) stack.push(j); }
@@ -1455,7 +1467,7 @@ function layBeltDir(state, x, y) {
       lt.bdir = toNew; return toNew; }   // else the last one turns to this, and this goes on the same way
   }
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === (i + 2) % 4) return n.bdir; }   // carry on from a belt pointing in
-  for (const kinds of [['hopper', 'dryer'], ['crate', 'chest', 'compost', 'rack', 'pallet']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
+  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === i) return i; }   // right behind a run, in line: feed it (one alongside stays its own)
   return FACE_DIR[state.player.dir] ?? 1;
 }
@@ -1551,6 +1563,13 @@ export function beltStep(state) {
     const by = dryerOuts(state, x, y);
     for (const o of by) { recMove(null, [x + 0.5, y + 0.5], o.k, null, pour(t.obj.out, o.t.load = o.t.load || [], B.holds, true)); if (!t.obj.out.length) break; }
   }
+  for (const kind of MAKERS) for (const { x, y, t } of objTiles(state, kind)) {   // Build 254: what the kitchen's machines made, onto the belts that start at them
+    if (!pw.on.has(idx(x, y)) || (kind === 'sugarworks' ? !t.obj.made : !t.obj.out?.length)) continue;
+    const by = makerOuts(state, x, y); if (!by.length) continue;
+    const pile = kind === 'mill' ? t.obj.out.map(f => goodsPile(flourItem(state, f))) : kind === 'sugarworks' ? [goodsPile({ kind: 'sugar', qty: t.obj.made })] : t.obj.out;
+    for (const o of by) { recMove(null, [x + 0.5, y + 0.5], o.k, null, pour(pile, o.t.load = o.t.load || [], B.holds, true)); if (!pile.length) break; }
+    if (kind === 'mill') t.obj.out = pile.map(p => ({ species: p.g.species, q: p.g.q || 0, qty: p.qty })); else if (kind === 'sugarworks') t.obj.made = heldCount(pile);
+  }
   // where each crop on a moved tile was before this step, slot by slot, front first
   const R = REC; REC = null; const anim = { tiles: new Map(), gone: [], tick: state.beltTick || 0 };
   const sorter = k => isSorter(w.tiles[k].obj?.kind), slot = (k, i) => { const x = k % w.w; return beltSlot(state, x, (k - x) / w.w, i); };
@@ -1585,11 +1604,13 @@ function beltBack(state, x, y, d, shape) {
 }
 export const beltAnim = state => BELT_ANIM.get(state) || null;
 // a hopper's held pile into a delivery crate, as much as fits
-function tipInto(held, crate) { crate.items = crate.items || []; while (held.length) { const room = CONFIG.truck.crateHolds - dcrateCount(crate); if (room <= 0) return; const it = held[0], take = Math.min(room, it.qty), key = pileKey(it); const have = crate.items.find(c => pileKey(c) === key); if (have) have.qty += take; else crate.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; if (!it.qty) held.shift(); } }
+function tipInto(held, crate) { crate.items = crate.items || []; while (held.length && !held[0].g) { const room = CONFIG.truck.crateHolds - dcrateCount(crate); if (room <= 0) return; const it = held[0], take = Math.min(room, it.qty), key = pileKey(it); const have = crate.items.find(c => pileKey(c) === key); if (have) have.qty += take; else crate.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; if (!it.qty) held.shift(); } }
 // What a sink takes off the belt tile before it: a hopper or a dryer as much as it holds, a chest as much as its slots take,
 // the compost bin crops only (dried goods ride past), as much as its cap takes and only while its lid is open.
 function sinkTake(state, n, load) {
   if (n.obj?.kind === 'hopper') return pour(load, n.obj.held = n.obj.held || [], CONFIG.power.hopper.holds);
+  if (n.obj?.kind === 'dispatch') return dispatchTake(state, n.obj, load);   // Build 254
+  if (FACTORY.includes(n.obj?.kind)) return factoryTake(state, n.obj, load);
   if (n.obj?.kind === 'mill') return millTake(state, n.obj, load);   // Build 248: grain in
   if (n.obj?.kind === 'sugarworks') return sugarWorksTake(state, n.obj, load);   // Build 245: root crops in; the rest wait on the belt
   if (n.obj?.kind === 'dryer') {   // Build 208: in the line. With a belt leading on, it takes what is worth drying while its top
@@ -1607,7 +1628,7 @@ function sinkTake(state, n, load) {
     return moved;
   }
   let moved = 0;
-  if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length) { const room = CONFIG.truck.crateHolds - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
+  if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length && !load[0].g) { const room = CONFIG.truck.crateHolds - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
   if (n.obj?.kind === 'chest') return fillChests(state, n, load);
   if (n.obj?.kind === 'pallet') return palletTake(state, n.obj, load);   // Build 199: only what a contract still wants; the rest waits
   const rack = rackAt(state, n);
@@ -1759,8 +1780,8 @@ function splitStep(state, t, x, y) {
 // what no way names goes the way marked for everything else. Kept on the filter by direction: o.ways[dir] = { types, crops },
 // o.rest = dir. A filter from before (one rule, one side) is read into that the first time it is looked at.
 export const FILTER_TYPES = [
-  ['regrow', 'Regrows', (it, sp) => !!sp?.genome.regrow], ['once', 'Doesn\'t regrow', (it, sp) => !sp?.genome.regrow],
-  ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product],
+  ['regrow', 'Regrows', (it, sp) => !!sp?.genome.regrow], ['once', 'Doesn\'t regrow', (it, sp) => !!sp && !sp.genome.regrow],
+  ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product && !it.g], ['goods', 'Kitchen goods', it => !!it.g && it.g.kind !== 'dish'], ['packed', 'Packed food', it => it.g?.kind === 'dish'],   // Build 254
   ['golden', 'Golden', (it, sp) => !!sp?.genome.traits?.golden], ['glowing', 'Glowing', (it, sp) => !!sp?.genome.traits?.glowing],
   ['sweet', 'Sweet', (it, sp) => (sp?.genome.sugar ?? 0) >= 0.6],   // Build 246: sweet enough for jam (or for the sugar works)
   ['frostHardy', 'Frost-hardy', (it, sp) => !!sp?.genome.traits?.frostHardy], ['bounty', 'Bounty', (it, sp) => !!sp?.genome.traits?.multiHarvest],
@@ -1771,7 +1792,7 @@ export const FILTER_TYPES = [
 ];
 const FTYPE = Object.fromEntries(FILTER_TYPES.map(([k, w, f]) => [k, { word: w, test: f }]));
 // Build 246: the panel shows the types in groups
-export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract']]];
+export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract', 'goods', 'packed']]];
 export const FILTER_CROPS = 6;   // samples a way holds
 export function filterSetup(state, o, outs) {
   const two = outs.slice(0, 2);
@@ -1970,6 +1991,7 @@ export function planterTick(state, dtMinutes = 0) {
 // is powered but has nothing to work on, null when it is fine, off or unpowered (those show already). Chests only as belt sinks.
 export function machineStatus(state, x, y) {
   const t = tileAt(state.world, x, y);
+  if (FACTORY.includes(t?.obj?.kind)) return t.obj.off ? null : t.obj.need?.k || null;   // Build 254
   if (isTower(t)) { let st = null; for (const o of t.stack) { const k = statusOf(state, x, y, o); if (k === 'stop') return 'stop'; st = st || k; } return st; }
   return statusOf(state, x, y, t?.obj);
 }
@@ -2018,7 +2040,7 @@ export function unloadPlanter(state, x, y, only = null) {
 export function drainHoppers(state) { const n = drainHoppersInto(state); if (n && SFX.length < 40) SFX.push({ type: 'cascade', x: BUILDINGS.crate.x, y: BUILDINGS.crate.y }); return n; }
 function drainHoppersInto(state) {
   let moved = 0;
-  const tip = (held, items, cap, count) => { while (held.length) { const room = cap - count(); if (room <= 0) return; const it = held[0], take = Math.min(room, it.qty), key = pileKey(it); const have = items.find(c => pileKey(c) === key); if (have) have.qty += take; else items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) held.shift(); } };
+  const tip = (held, items, cap, count) => { while (held.length && !held[0].g) { const room = cap - count(); if (room <= 0) return; const it = held[0], take = Math.min(room, it.qty), key = pileKey(it); const have = items.find(c => pileKey(c) === key); if (have) have.qty += take; else items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) held.shift(); } };
   for (const { x, y, t } of machineTiles(state, 'hopper')) {
     if (!hopperByCrate(x, y, state)) continue;   // a hopper elsewhere is a store you empty by hand
     const held = t.obj.held || [];
@@ -2032,10 +2054,10 @@ function drainHoppersInto(state) {
 export function putOnBelt(state, slotIndex, x, y, n = Infinity) {
   const t = tileAt(state.world, x, y), it = state.inventory.slots[slotIndex];
   if (!t?.belt || t.obj || !it) return fail('');
-  if (it.kind !== 'crop' && it.kind !== 'product') return fail('Only crops ride the belt');
+  if (!ridesBelt(it)) return fail('That doesn\'t ride the belt');
   if (!inReach(state, x, y)) return fail('Too far');
   t.load = t.load || []; const room = CONFIG.power.belt.holds - heldCount(t.load); if (room <= 0) return fail('That bit of belt is full');
-  const take = Math.min(room, it.qty, n); addTail(t.load, { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) }); removeFromSlot(state.inventory, slotIndex, take);
+  const take = Math.min(room, it.qty, n); addTail(t.load, it.kind === 'crop' || it.kind === 'product' ? { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) } : goodsPile(it, take)); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: '', float: `+${take} on the belt`, count: take };
 }
 // Build 181: supplies without belts. The seed rack puts finished seeds, and the compost bin its bags, into a field chest

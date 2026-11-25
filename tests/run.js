@@ -3070,6 +3070,34 @@ await test('Build 253: the planting plan: planters change crop together from the
   assert.equal(S.noSeedOf(s).has(carrot.id), false); S.setPlanPaused(s, L, true); assert.ok(S.noSeedOf(s).has(carrot.id)); assert.equal(S.sowFrom(pl[0]), null); tile(X - 1, Y).crop = null; tile(X - 1, Y).fert = null; pl[0].bags = [{ fert: { name: 'f', stats: {} }, qty: 2 }]; for (const k of [0]) tile(X - 1, Y - 1).fert = { name: 'f', stats: {} }; for (let i = 0; i < 60; i++) tickMinutes(s, 1); assert.equal(tile(X - 1, Y).crop, null); assert.equal(tile(X - 1, Y).fert, null, 'no bag on a bare bed'); S.setPlanPaused(s, L, false); for (let i = 0; i < 90; i++) tickMinutes(s, 1); assert.equal(tile(X - 1, Y).crop?.speciesId, carrot.id);
   const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X].obj.crop, carrot.id);
 });
+await test('Build 254: the jam line: belts carry anything; crops into the kettle, sugar off the sugar works, jam into the packer, jars out of a chest on the line, and packed into the van\'s crate, with no hands; what is missing is said', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(77); s.lifetime = 20000; s.money = 50000; s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen;
+  let X = 0, Y = 0; for (let y = 3; y < W.h - 6 && !X; y++) for (let x = 2; x < W.w - 14; x++) { let ok = true; for (let dy = -1; dy <= 3 && ok; dy++) for (let dx = 0; dx <= 12; dx++) { const t = tile(x + dx, y + dy); if (!t || t.t !== 'grass' || t.obj) { ok = false; break; } } if (ok) { X = x; Y = y; break; } } assert.ok(X, 'room');
+  const put = (x, y, obj) => { const t = tile(x, y); t.tilled = false; t.crop = null; t.kfloor = true; t.line = true; t.obj = obj; return t.obj; }, belt = (x, y, d) => { const t = tile(x, y); t.tilled = false; t.crop = null; t.belt = true; t.bdir = d; t.line = true; };
+  for (let dx = 0; dx <= 12; dx++) tile(X + dx, Y + 1).line = true; put(X + 12, Y + 1, { kind: 'generator', fuel: 45, level: 2 });
+  belt(X, Y, 1); belt(X + 1, Y, 1); const ket = put(X + 2, Y, S.STATIONS.kettle.make()); ket.kind = 'kettle'; belt(X + 3, Y, 1); belt(X + 4, Y, 1); const pk = put(X + 5, Y, S.STATIONS.packer.make()); pk.kind = 'packer'; belt(X + 6, Y, 1); belt(X + 7, Y, 1); const dc = put(X + 8, Y, { kind: 'dispatch', items: [] });
+  const ch = put(X + 5, Y + 1, { kind: 'chest', level: 0, slots: Array(8).fill(null) }); s.lineRev = (s.lineRev || 0) + 1; s.beltRev = (s.beltRev || 0) + 1;
+  assert.ok(S.beltRunning(s, X, Y), 'the kettle drives the belt into it'); assert.ok(S.beltRunning(s, X + 3, Y)); assert.ok(S.beltRunning(s, X + 6, Y), 'the packer drives the belt out of it, to a crate with no motor'); assert.deepEqual(S.makerOuts(s, X + 2, Y).map(o => o.x), [X + 3], 'out of the far side only');
+  const straw = CAT.seedSpecies(s, 'strawberry'); s.minutes = (S.dayOf(s) - 1) * 1440 + 7 * 60; const run = n => { for (let i = 0; i < n; i++) tickMinutes(s, 1); }; run(1); assert.equal(ket.need.k, 'wait'); assert.equal(pk.need.k, 'wait');
+  // fed by the belt; no sugar anywhere: it stops and says so
+  let fed = 0; const feed = () => { const t = tile(X, Y); t.load = t.load || []; if (fed < 48 && S.heldCount(t.load) < 2) { t.load.push({ species: straw.id, q: 0, qty: 1 }); fed++; } }; for (let i = 0; i < 400 && (ket.pot || []).reduce((a, p) => a + p.qty, 0) < 24; i++) { feed(); run(1); } assert.equal(ket.pot[0].qty, 24); run(2); assert.equal(ket.need.k, 'stop'); assert.match(ket.need.msg, /sugar/i); assert.equal(S.machineStatus(s, X + 2, Y), 'stop');
+  ch.slots[0] = { kind: 'sugar', qty: 40 }; run(6); assert.ok(ket.sugarBox > 0 || ket.done > 0, 'out of the chest on its line'); run(1); assert.ok(ket.done > 0, 'cooking');
+  // no jars: the packer stops; jars: packed and into the crate
+  run(90); assert.equal(pk.need.k, 'stop'); assert.match(pk.need.msg, /jars/); ch.slots[1] = { kind: 'jar', qty: 30 }; run(120); assert.ok(dc.items.length, 'in the crate'); assert.equal(dc.items[0].kind, 'dish'); assert.equal(dc.items[0].label, S.labelOf(s)); const n1 = dc.items.reduce((a, d) => a + d.qty, 0); assert.equal(n1, 12, 'a batch of 24 is 12 jars');
+  // the same jam by hand: the same grade and price
+  const J = S.judge(s, { dish: 'jam', pot: [{ species: straw.id, q: 0, qty: 24 }], sugar: 6, done: 78 }); assert.equal(dc.items[0].grade, J.grade); assert.ok(Math.abs(dc.items[0].each - J.each) < 0.02); assert.ok(S.ensureKitchen(s).book[J.name], 'in the recipe book');
+  assert.ok(S.sleep(s).van.count >= 12);
+  // what it's fed is what it makes
+  const blue = CAT.seedSpecies(s, 'blueberry'); ket.pot = [{ species: blue.id, q: 0, qty: 24 }]; ket.sugarBox = 24; ket.done = 0; s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; run(120); assert.match(ket.last.name, /Blueberry/);
+  assert.ok(S.setKettle(s, X + 2, Y, 'until', 200).ok); assert.equal(S.kettleSet(ket).until, 95); assert.equal(S.machinePower(ket), 3); S.setKettle(s, X + 2, Y, 'heat', 3); assert.equal(S.machinePower(ket), 5);
+  // the mill puts its flour on a belt, the sugar works its sugar; a chest takes them; hoppers never tip them in a truck crate
+  ket.off = true;   // or it would stock up from that chest too: it is on its line
+  const ml = put(X, Y + 3, { kind: 'mill', held: [], out: [{ species: CAT.seedSpecies(s, 'wheat').id, q: 0, qty: 5 }], prog: 0 }); belt(X + 1, Y + 3, 1); belt(X + 2, Y + 3, 1); const c2 = put(X + 3, Y + 3, { kind: 'chest', level: 0, slots: Array(8).fill(null) }); const sw = put(X + 5, Y + 3, { kind: 'sugarworks', held: [], made: 9, prog: 0 }); belt(X + 6, Y + 3, 1); const c3 = put(X + 7, Y + 3, { kind: 'chest', level: 0, slots: Array(8).fill(null) }); for (let dx = 0; dx <= 8; dx++) for (const dy of [2, 3]) tile(X + dx, Y + dy).line = true; s.lineRev++; s.beltRev++; run(40);
+  assert.equal(c2.slots[0]?.kind, 'flour'); assert.equal(c2.slots[0].qty, 5); assert.equal(c2.slots[0].species, CAT.seedSpecies(s, 'wheat').id); assert.equal(c3.slots[0]?.kind, 'sugar'); assert.equal(c3.slots[0].qty, 9); assert.equal(sw.made, 0);
+  // by hand onto a belt and back off it
+  s.inventory.slots = s.inventory.slots.map(() => null); s.inventory.slots[0] = { kind: 'salt', qty: 3 }; s.player.x = X + 1.5; s.player.y = Y + 4.2; assert.ok(S.putOnBelt(s, 0, X + 1, Y + 3).ok); assert.equal(s.inventory.slots[0], null); assert.ok(S.takeHeld(s, X + 1, Y + 3).ok); assert.equal(s.inventory.slots[0].kind, 'salt'); assert.equal(S.ridesBelt({ kind: 'tool' }), false);
+  const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X + 2].obj.kind, 'kettle');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

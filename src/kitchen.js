@@ -130,7 +130,7 @@ export function judge(state, o) {
   return { dish, taste: t, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
 }
 // ---------- names and notes ----------
-const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
+export const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
 export function dishName(state, pot, dish, t = mixTaste(state, pot), sugar = 0) {
   const D = DISHES[dish], lead = leadOf(pot).filter((it, i, a) => a.findIndex(b => b.species === it.species) === i), nm = id => state.species[id]?.name || '?';
   if (!lead.length) return `Empty pot`;
@@ -195,6 +195,8 @@ export function cookTick(state, dtMinutes) {
     if (o.done >= 100) { o.burnt = true; o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; }
   }
 }
+// into the recipe book, by hand or machine
+export function noteDish(state, J, n, colours, from) { const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) }); e.made += n; if (J.grade > e.best) { e.best = J.grade; e.note = J.note; e.each = J.each; } e.colours = colours; e.from = from; }
 // Take it off the heat: the batch is what it is now, and waits in the pot to be jarred
 export function takeOff(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove') return fail(''); if (!potCount(o)) return fail('The pot is empty');
@@ -202,8 +204,7 @@ export function takeOff(state, x, y) {
   const J = judge(state, o); if (!J.jars) return fail(`Too little for a jar: ${DISHES[J.dish].perJar} crops make one`);
   o.heat = 0; state.lineRev = (state.lineRev || 0) + 1;
   o.ready = { sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species) };
-  const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) });
-  e.made += J.jars; if (J.grade > e.best) { e.best = J.grade; e.note = J.note; e.each = J.each; } e.colours = o.ready.colours; e.from = o.ready.from;
+  noteDish(state, J, J.jars, o.ready.colours, o.ready.from);
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} jars' worth, ${formatMoney(J.each)} each` };
 }
 // Into jars from your pockets (and the chest by the porch); each jar carries your label
@@ -230,7 +231,7 @@ export function scrapeOut(state, x, y) {
 export function bedtimeStoves(state) { let n = 0; for (const { t } of stoveTiles(state)) if (t.obj.heat) { t.obj.heat = 0; n++; } if (n) state.lineRev = (state.lineRev || 0) + 1; return n; }
 // the colours a jar shows: the lead crop's, then the second's
 export const potColour = (state, o) => potColours(state, o.pot)[0] || null;
-function potColours(state, pot) { return leadOf(pot).slice(0, 2).map(it => { const g = state.species[it.species]?.genome || {}; return g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5]; }); }
+export function potColours(state, pot) { return leadOf(pot).slice(0, 2).map(it => { const g = state.species[it.species]?.genome || {}; return g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5]; }); }
 
 // ---------- the dispatch crate and the grocer's van ----------
 export const dispatchTiles = state => objTiles(state, 'dispatch');
