@@ -7,8 +7,9 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { objTiles } from './sim.js';
 import { isFrozen, isSpoiled } from './cold.js';
+import { choppedItem } from './kitchen.js';
 
-const B = () => CONFIG.kitchen.cutboard;
+const K = () => CONFIG.kitchen, B = () => K().cutboard;
 const fail = msg => ({ ok: false, msg });
 const at = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'cutboard' ? o : null; };
 export const cutboardTiles = state => objTiles(state, 'cutboard');
@@ -19,11 +20,23 @@ export const sliceFood = it => Math.round(B().food[it.dish] * it.w * B().fills[i
 export const sliceEnergy = it => B().energy[it.grade];   // energy for each point of hunger it fills
 export const pieceOf = (bread, w) => ({ kind: 'slice', dish: bread.dish, name: bread.name, grade: bread.grade, w, colours: bread.colours, ...(bread.made != null ? { made: bread.made } : {}), qty: 1 });
 const loose = (o, w) => o.bread.dish !== 'loaf' || w <= B().slice;   // a big end of a loaf stays on the board until it is cut up
+// Build 256: crops, a board's worth at a time, two cuts each: o.chop = { species, q, cuts: [a number of cuts for each] }
+export const choppable = it => it?.kind === 'crop';
+export const boardTakes = it => cuttable(it) || choppable(it);
+export const chopDone = o => (o?.chop?.cuts || []).filter(c => c >= K().chop.cuts).length;
+export const onBoard = o => !!(o?.bread || o?.chop);
+export function chopAt(state, x, y, i) { const o = at(state, x, y), c = o?.chop?.cuts; if (!c || !(i >= 0 && i < c.length) || c[i] >= K().chop.cuts) return fail(''); c[i]++; return { ok: true, msg: '', done: c[i] >= K().chop.cuts }; }
+export function takeChopped(state, x, y) {
+  const o = at(state, x, y), C = o?.chop, n = chopDone(o); if (!n) return fail('Chop some first'); const left = addItem(state.inventory, choppedItem(state, C.species, C.q, n)), got = n - left; if (!got) return fail('No pocket free');
+  let k = got; C.cuts = C.cuts.filter(c => !(c >= K().chop.cuts && k-- > 0)); if (!C.cuts.length) o.chop = null; return { ok: true, msg: left ? 'No pocket for the rest' : '', float: `+${got} chopped` };
+}
 export const cutsIn = o => (o?.parts || []).reduce((a, p) => a + Math.max(0, p.length - 1), 0) + (o?.taken || 0);
 export const toTake = o => (o?.parts || []).flat().filter(([, w]) => loose(o, w)).length;
 
 export function putOnBoard(state, x, y, slotIndex) {
-  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!cuttable(it)) return fail('Bread goes on the board'); if (o.bread) return fail('There is bread on it already'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
+  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!boardTakes(it)) return fail('Bread or crops go on the board'); if (onBoard(o)) return fail('There is something on it already');
+  if (choppable(it)) { const n = Math.min(K().chop.batch, it.qty); o.chop = { species: it.species, q: it.q || 0, cuts: Array(n).fill(0) }; removeFromSlot(state.inventory, slotIndex, n); return { ok: true, msg: '', float: `${n} on the board` }; }
+  if (o.bread) return fail('There is bread on it already'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
   const { qty, ...bread } = it, [n, len] = B().bodies[it.dish]; o.bread = bread; o.parts = Array.from({ length: n }, () => [[0, len]]); o.taken = 0; removeFromSlot(state.inventory, slotIndex, 1);
   return { ok: true, msg: '', float: 'On the board' };
 }
@@ -41,6 +54,7 @@ export function takeSlices(state, x, y) {
 }
 // uncut, it goes back in its bag
 export function offBoard(state, x, y) {
-  const o = at(state, x, y); if (!o?.bread) return fail(''); if (cutsIn(o)) return fail('Cut bread doesn\'t go back in the bag'); const it = { ...o.bread, qty: 1 };
+  const o = at(state, x, y); if (o?.chop) { const C = o.chop, n = C.cuts.filter(c => !c).length; if (!n) return fail('They are cut: chop them up'); const left = addItem(state.inventory, { kind: 'crop', species: C.species, q: C.q, qty: n }); let k = n - left; if (!k) return fail('No pocket free'); C.cuts = C.cuts.filter(c => c || k-- <= 0); if (!C.cuts.length) o.chop = null; return { ok: true, msg: '', float: 'Taken back' }; }
+  if (!o?.bread) return fail(''); if (cutsIn(o)) return fail('Cut bread doesn\'t go back in the bag'); const it = { ...o.bread, qty: 1 };
   if (!hasRoom(state.inventory, it)) return fail('No pocket free'); addItem(state.inventory, it); o.bread = null; o.parts = []; return { ok: true, msg: '', float: 'Back in its bag' };
 }

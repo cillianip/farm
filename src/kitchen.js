@@ -124,10 +124,10 @@ export function judge(state, o) {
   const dish = o.dish || 'jam', D = DISHES[dish], pot = o.pot || [], n = pot.reduce((a, it) => a + it.qty, 0);
   const sugar = o.sugar || 0, t = mixTaste(state, pot, sugar), pairs = pairsOf(t), bal = Math.max(0, Math.min(1, balanceOf(dish, t) + pairs.reduce((a, p) => a + p.good, 0)));
   const set = setOf(state, o), texture = textureScore(set), stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0) * texture, slow = o.slowShare || 0;
-  const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeOfScore(score), mult = Math.min(D.cap, GRADES[grade].mult);
+  const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeOfScore(score), cutting = cutShare(pot), mult = r2(Math.min(D.cap, GRADES[grade].mult) + (grade ? K().chop.mult * cutting : 0));
   const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0) + sugar * K().sugar.worth), jars = Math.floor(n / D.perJar);
   const total = r2(pot.reduce((a, it) => a + cookedWorth(salePrice(state, { species: it.species, q: it.q || 0 }), mult) * it.qty, 0) + sugar * K().sugar.worth * mult), each = jars ? r2(total / jars) : 0;
-  return { dish, taste: t, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
+  return { dish, cutting, taste: t, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
 }
 // ---------- names and notes ----------
 export const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
@@ -153,21 +153,29 @@ export function tastingNote(state, pot, dish, t, pairs, bal, done, set = 0.6) {
 // ---------- the stove ----------
 export const stoveTiles = state => objTiles(state, 'stove');
 export const heatOf = o => K().heats[Math.max(0, Math.min(K().heats.length - 1, o?.heat || 0))];
+// Build 256: what may go in a dish, whole or chopped; a pile of it, and the item back. Piles of the two don't mix (`cut`)
+export const isIngredient = it => it?.kind === 'crop' || it?.kind === 'chopped';
+export const ingPile = (it, qty) => ({ species: it.species, q: it.q || 0, qty, ...(it.kind === 'chopped' ? { cut: 1, made: it.made } : {}) });
+const cropHue = (state, id) => { const g = state.species[id]?.genome || {}; return [g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5], [g.hue2 ?? g.hue1 ?? 0, g.sat2 ?? g.sat1 ?? 0.6, g.light2 ?? g.light1 ?? 0.5]]; };
+export const choppedItem = (state, species, q, qty, made = state.minutes) => ({ kind: 'chopped', species, q: q || 0, qty, made, colours: cropHue(state, species) });
+export const ingItem = (state, p) => p.cut ? choppedItem(state, p.species, p.q, p.qty, p.made) : { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty };
+export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && !b.cut === !p.cut); if (h) { if (p.cut) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
+export const cutShare = list => { const n = (list || []).reduce((a, p) => a + p.qty, 0); return n ? list.reduce((a, p) => a + (p.cut ? p.qty : 0), 0) / n : 0; };
+export const cutQuick = list => 1 + K().chop.quick * cutShare(list);
 export const potCount = o => (o?.pot || []).reduce((a, it) => a + it.qty, 0);
 export function addToPot(state, x, y, slotIndex, n = 1) {
   const t = tileAt(state.world, x, y), o = t?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'stove') return fail('');
   if (o.ready || o.burnt) return fail(o.burnt ? 'Scrape the burnt pot out first' : 'Jar what is in the pot first');
-  if (it?.kind !== 'crop') return fail('Only fresh crops go in the pot');
+  if (!isIngredient(it)) return fail('Only crops go in the pot, whole or chopped'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');
   const room = K().pot - potCount(o); if (room <= 0) return fail(`The pot holds ${K().pot}`);
-  const take = Math.min(n, it.qty, room); o.pot = o.pot || []; const have = o.pot.find(p => p.species === it.species && (p.q || 0) === (it.q || 0));
-  if (have) have.qty += take; else o.pot.push({ species: it.species, q: it.q || 0, qty: take });
+  const take = Math.min(n, it.qty, room); addPile(o.pot = o.pot || [], ingPile(it, take));
   removeFromSlot(state.inventory, slotIndex, take); o.dish = o.dish || 'jam';
   return { ok: true, msg: '', float: `+${take}` };
 }
 export function takeFromPot(state, x, y, i) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove' || !o.pot?.[i]) return fail('');
   if ((o.done || 0) > 0) return fail('It is cooking: what is in stays in');
-  const p = o.pot[i], left = addItem(state.inventory, { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty }); if (left === p.qty) return fail('No pocket free');
+  const p = o.pot[i], left = addItem(state.inventory, ingItem(state, p)); if (left === p.qty) return fail('No pocket free');
   if (left) p.qty = left; else o.pot.splice(i, 1); return { ok: true, msg: '' };
 }
 // Build 245: sugar into the pot, a spoon at a time from your pockets or the porch chest (out again before it cooks)
@@ -190,7 +198,7 @@ export function setHeat(state, x, y, h) {
 export function cookTick(state, dtMinutes) {
   for (const { x, y, t } of stoveTiles(state)) {
     const o = t.obj; if (!o.heat || !potCount(o) || o.ready || o.burnt || !machinePowered(state, x, y)) continue;
-    const H = heatOf(o), before = o.done || 0; o.done = Math.min(100, before + H.rate * dtMinutes);
+    const H = heatOf(o), before = o.done || 0; o.done = Math.min(100, before + H.rate * cutQuick(o.pot) * dtMinutes);
     o.slowMins = (o.slowMins || 0) + (o.heat === 1 ? dtMinutes : 0); o.allMins = (o.allMins || 0) + dtMinutes; o.slowShare = o.slowMins / o.allMins;
     if (o.done >= 100) { o.burnt = true; o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; }
   }

@@ -32,7 +32,7 @@ export const STATIONS = {
   mill: { name: 'mill', line: true, make: () => ({ held: [], out: [], prog: 0 }) }, crock: { name: 'yeast crock', make: () => ({ stage: 'empty' }) }, bowl: { name: 'mixing bowl', make: () => ({ shape: 'loaf' }) }, oven: { name: 'oven', line: true, make: () => ({ heat: 0, tray: null }) },
   fridge: { name: 'fridge', line: true, make: () => coldInv('fridge') }, freezer: { name: 'freezer', line: true, make: () => coldInv('freezer') },   // Build 252
   kettle: { name: 'jam kettle', line: true, make: () => ({ pot: [], done: 0, out: [] }) }, packer: { name: 'packer', line: true, make: () => ({ box: [], out: [], jars: 0, bags: 0 }) },   // Build 254
-  mixer: { name: 'mixer', line: true, make: () => ({ flour: [], extra: [], out: [], shape: 'loaf' }) }, proofer: { name: 'proofer', line: true, make: () => ({ trays: [], out: [] }) }, tunnel: { name: 'belt oven', line: true, make: () => ({ trays: [], out: [] }) }, vat: { name: 'yeast vat', line: true, make: () => ({ yeast: 0, out: [] }) },   // Build 255
+  mixer: { name: 'mixer', line: true, make: () => ({ flour: [], extra: [], out: [], shape: 'loaf' }) }, proofer: { name: 'proofer', line: true, make: () => ({ trays: [], out: [] }) }, tunnel: { name: 'belt oven', line: true, make: () => ({ trays: [], out: [] }) }, vat: { name: 'yeast vat', line: true, make: () => ({ yeast: 0, out: [] }) }, chopper: { name: 'chopper', line: true, make: () => ({ box: [], out: [] }) },   // Build 255
   cutboard: { name: 'cutting board', make: () => ({ bread: null, parts: [] }) },   // Build 251
 };
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
@@ -1020,7 +1020,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1400,7 +1400,7 @@ function addTail(held, it) { const last = held[held.length - 1]; if (last && pil
 // moves when the belts joined to it end at a powered hopper or dryer (their motors drive it); `dist` is how many tiles
 // from the end each running tile is (the end first when stepping, so a crop moves a tile a step). `shape` = as if every
 // hopper and dryer had power, for drawing. Cached until belt is laid, turned or lifted (state.beltRev) or power changes.
-export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat'];   // Build 254: kitchen machines that take from a belt and put on one
+export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper'];   // Build 254: kitchen machines that take from a belt and put on one
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
@@ -2604,7 +2604,7 @@ export function addToCompost(state, slotIndex, n = 1, cp = state.compost) {
   const species = it.kind === 'crop' ? it.species : null, q = it.q || 0;
   const have = cp.inputs.find(i => i.species === species && (i.q || 0) === q);
   if (have) have.qty += take.qty; else cp.inputs.push({ species, q, qty: take.qty });
-  const name = species ? state.species[species]?.name || 'crop' : it.kind === 'pulled' ? 'plant' : it.kind === 'withered' ? 'withered plant' : 'spoiled bread';
+  const name = species ? state.species[species]?.name || 'crop' : it.kind === 'pulled' ? 'plant' : it.kind === 'withered' ? 'withered plant' : 'spoiled food';
   return { ok: true, msg: '', float: `+${take.qty} ${name}`, added: take.qty, full: compostCount(state, cp) >= compostCap(state) };
 }
 // Take one plant back out of the heap (before the lid shuts).
