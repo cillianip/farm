@@ -1,0 +1,102 @@
+// The how-to cards (Build 259): how each kind of dish is made, as a picture: plates joined by dotted arrows, each with
+// the station and what goes into it, lit one after another. By hand and by machine. 1 unit = 1 pixel, drawn big.
+import { makeCanvas, hsl } from './palette.js';
+import { produceSprite } from './crops.js';
+import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
+import { chestSprite, pipeSprite, pickerSprite } from './sprites.js';
+import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon } from './kitchen.js';
+
+export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
+const FONT = '"Press Start 2P", monospace';
+const SP = {}, crop = k => produceSprite(SP[k] = SP[k] || makeSpecies(WILD_BASES[k], { name: WILD_NAMES[k] }));
+const RED = [355, 0.8, 0.45], CREAM = [38, 0.45, 0.84], CRUST = [32, 0.65, 0.5];
+const drop = () => { if (!SP.drop) { const [c, x] = makeCanvas(16, 16); const R = (a, b, w, h, k) => { x.fillStyle = k; x.fillRect(a, b, w, h); }; R(7, 1, 2, 2, '#3f8fd6'); R(6, 3, 4, 2, '#3f8fd6'); R(5, 5, 6, 2, '#3f8fd6'); R(4, 7, 8, 5, '#3f8fd6'); R(5, 12, 6, 2, '#3f8fd6'); R(5, 7, 2, 4, '#a9d8f7'); R(6, 5, 1, 2, '#a9d8f7'); R(10, 8, 1, 4, '#2a6cb0'); SP.drop = c; } return SP.drop; };
+const moon = () => { if (!SP.moon) { const [c, x] = makeCanvas(16, 16); const R = (a, b, w, h, k) => { x.fillStyle = k; x.fillRect(a, b, w, h); }; R(5, 2, 6, 1, '#f6d86a'); R(4, 3, 5, 2, '#f6d86a'); R(3, 5, 5, 6, '#f6d86a'); R(4, 11, 5, 2, '#f6d86a'); R(5, 13, 6, 1, '#f6d86a'); R(4, 5, 1, 5, '#fff3b8'); R(12, 4, 1, 1, '#fff3b8'); R(13, 9, 2, 1, '#fff3b8'); SP.moon = c; } return SP.moon; };
+// the cards. A node: at x,y its plate; art(frame) its picture; `add` what goes in there; `face` gives it one; opt: an extra step
+const van = f => vanSprite();
+const CARDS = {
+  jam: {
+    hand: { nodes: [
+      { x: 36, y: 88, label: 'Fruit', art: () => crop('strawberry'), face: [8, 9], pair: () => crop('blueberry'), tip: 'Sweet fruit with a bit of sharpness. Any crops can go in: the taste is yours to find.' },
+      { x: 106, y: 88, label: 'Pot', art: () => stoveSprite(0, RED), add: [[sugarIcon, 'SUGAR']], tip: 'Up to 24 crops in the pot at the stove. A spoon of sugar to four of them is the usual.' },
+      { x: 176, y: 88, label: 'Cook', art: f => stoveSprite(2, RED), steam: true, tip: 'Set the heat. Low is slow and a little better, high is quick and burns.' },
+      { x: 246, y: 88, label: 'Off when set', art: () => stoveSprite(0, RED), meter: true, tip: 'Take it off in the green. Too soon is runny, too late is burnt: only Good or better counts.' },
+      { x: 246, y: 166, label: 'Jar it', big: true, art: () => jarSprite([RED]), face: [8, 10], tip: 'Into jars from your pockets. It keeps for ever.' },
+      { x: 150, y: 166, label: 'Sell', art: van, wide: true, tip: 'In the dispatch crate: the grocer\'s van comes each night and pays full price for 12 of a kind.' },
+      { x: 60, y: 166, label: 'Chop it', opt: true, art: () => cutboardSprite('chop', [RED], 3, 16), tip: 'If you like: chopped on the cutting board first, it cooks faster and makes a dearer jam.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 6, 1], [6, 1, 1]] },
+    machine: { nodes: [
+      { x: 36, y: 88, label: 'Field', art: () => pickerSprite(0, true, 0), add: [[() => crop('strawberry'), '']], tip: 'Pickers put the fruit on a belt. What you send is what it makes: change the crop, change the jam.' },
+      { x: 112, y: 88, label: 'Kettle', art: f => kettleSprite(RED, true, f), steam: true, add: [[sugarIcon, 'SUGAR']], tip: 'Set the batch, the sugar, the heat and when to stop. Two belts in: an amount for each keeps a mix.' },
+      { x: 188, y: 88, label: 'Packer', art: f => packerSprite({ dish: 'jam', colours: [RED] }, f), add: [[() => jarSprite(null), 'JARS']], tip: 'Jars it under your label.' },
+      { x: 274, y: 88, label: 'Crate', big: true, art: () => jarSprite([RED]), face: [8, 10], tip: 'A belt into the dispatch crate.' },
+      { x: 274, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van empties it every night.' },
+      { x: 150, y: 166, label: 'Chest', opt: true, art: () => chestSprite(false, false, 0), tip: 'A field chest with power line under it: sugar and jars come out of it by themselves.' },
+      { x: 60, y: 166, label: 'Chopper', opt: true, art: f => chopperSprite(RED, f), tip: 'If you like: chopped on the way in, it cooks faster and sells dearer.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [5, 2, 1], [0, 6, 1], [6, 1, 1]] },
+  },
+  bread: {
+    hand: { nodes: [
+      { x: 34, y: 88, label: 'Grain', art: () => crop('wheat'), face: [8, 8], tip: 'Wheat rises best. Barley and corn make flatbread; a grain you bred takes after its parents.' },
+      { x: 102, y: 88, label: 'Mill', art: f => millSprite(true, CREAM, f), tip: 'Grain to flour, one for one.' },
+      { x: 170, y: 88, label: 'Mix', art: () => bowlSprite('wet', 0, CREAM), add: [[drop, ''], [saltIcon, ''], [yeastIcon, '']], tip: 'Press The usual for water, salt and yeast, stir in any crops you like, then knead.' },
+      { x: 238, y: 88, label: 'Rise', art: f => bowlSprite('rise', 1 + (f % 4), CREAM), clock: true, tip: 'Leave it until it has doubled. More yeast is quicker, less tastes better.' },
+      { x: 306, y: 88, label: 'Shape', art: () => trayIcon('loaf', CREAM), tip: 'Onto a tray: a loaf, rolls or flatbread.' },
+      { x: 306, y: 166, label: 'Bake', art: f => ovenSprite(2, CRUST), steam: true, meter: true, tip: 'Medium for loaves and rolls, hot for flatbread. Take it out golden.' },
+      { x: 222, y: 166, label: 'Bag it', big: true, art: () => breadSprite('loaf', [CRUST]), face: [8, 11], tip: 'Into bags. Sell it the day it is baked, or freeze it: it goes stale.' },
+      { x: 140, y: 166, label: 'Sell', art: van, wide: true, tip: 'In the dispatch crate for the van.' },
+      { x: 54, y: 166, label: 'Yeast', opt: true, art: f => crockSprite('live', 3, f % 2), add: [[() => crop('strawberry'), ''], [drop, ''], [moon, '']], tip: 'Once: 6 sweet fruit, mashed, with water, two nights in the crock. After that it grows on sugar.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [8, 2, 1]] },
+    machine: { nodes: [
+      { x: 30, y: 88, label: 'Field', art: () => pickerSprite(0, true, 0), add: [[() => crop('wheat'), '']], tip: 'Pickers put the grain on a belt.' },
+      { x: 96, y: 88, label: 'Mill', art: f => millSprite(true, CREAM, f), tip: 'Grain to flour, straight onto the next belt.' },
+      { x: 164, y: 88, label: 'Mixer', art: f => mixerSprite(CREAM, f, true), add: [[drop, ''], [saltIcon, '']], tip: 'Pipe under it for water; salt, yeast and sugar out of a chest on its line. Crops in by a belt of their own.' },
+      { x: 234, y: 88, label: 'Proofer', art: () => prooferSprite(3, CREAM), clock: true, tip: 'Trays rise here and go on when they have risen as far as you set.' },
+      { x: 304, y: 88, label: 'Belt oven', art: f => tunnelSprite(2, CRUST, f), steam: true, tip: 'Bakes to just what you set.' },
+      { x: 304, y: 166, label: 'Packer', art: f => packerSprite({ dish: 'loaf', colours: [CRUST] }, f), add: [[breadBagIcon, 'BAGS']], tip: 'Bags it under your label; the bags come out of a chest on its line.' },
+      { x: 220, y: 166, label: 'Crate', big: true, art: () => breadSprite('loaf', [CRUST]), face: [8, 11], tip: 'A belt into the dispatch crate.' },
+      { x: 138, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van empties it every night.' },
+      { x: 52, y: 166, label: 'Yeast vat', opt: true, art: f => vatSprite(2, f), add: [[sugarIcon, ''], [drop, '']], tip: 'Started once with a few spoons from a crock, it grows day and night. Belt it to a chest on the line.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [8, 2, 1]] },
+  },
+};
+export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread']];
+export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
+export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };
+export const HOW_STEP = 1500;   // ms a plate stays lit
+export function drawHow(ctx, card, title, now, lit, fresh = 0) {
+  ctx.setTransform(HOW_Z, 0, 0, HOW_Z, 0, 0); ctx.imageSmoothingEnabled = false;
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }, frame = Math.floor(now / 220) % 4;
+  const disc = (cx, cy, r, c) => { ctx.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } };
+  // the card: cream, a gingham edge, the title on a ribbon
+  R(0, 0, HOW_W, HOW_H, '#fdf3d9'); for (let y = 10; y < HOW_H; y += 12) for (let x = 10 + (y % 24 ? 6 : 0); x < HOW_W; x += 12) R(x, y, 1, 1, '#f1e0b4');
+  for (let x = 0; x < HOW_W; x += 8) for (const y of [0, HOW_H - 8]) { R(x, y, 8, 8, (x / 8) % 2 ? '#f6c9bf' : '#fff8ea'); R(x, y + ((x / 8) % 2 ? 0 : 4), 8, 4, (x / 8) % 2 ? '#d9564a' : '#f6c9bf'); }
+  const words = (t, x, y, size, c, o = null) => { ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (o) { ctx.fillStyle = o; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [0, 2]]) ctx.fillText(t, x + a * 0.8, y + b * 0.8); } ctx.fillStyle = c; ctx.fillText(t, x, y); };
+  ctx.font = `${32 / 3}px ${FONT}`; const tw = Math.round(ctx.measureText(title).width), bx = Math.round((HOW_W - tw) / 2); R(bx - 22, 12, 12, 17, '#8f2c22'); R(bx + tw + 10, 12, 12, 17, '#8f2c22'); R(bx - 22, 18, 5, 6, '#fdf3d9'); R(bx + tw + 17, 18, 5, 6, '#fdf3d9'); R(bx - 12, 8, tw + 24, 21, '#3b2314'); R(bx - 11, 9, tw + 22, 19, '#d9453d'); R(bx - 11, 9, tw + 22, 2, '#f08a7d'); R(bx - 11, 26, tw + 22, 2, '#a8302a'); words(title, HOW_W / 2, 19, 32 / 3, '#fff8e2', '#7a1f18');
+  // the dotted ways between the plates, marching
+  for (const [a, b, opt] of card.edges) {
+    const A = card.nodes[a], B = card.nodes[b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, s0 = 26, s1 = L - 28, hot = b === lit, col = opt ? '#c9a86c' : hot ? '#e8743a' : '#b5834f';
+    for (let d = s0 + (now / 60) % 7; d < s1 - 4; d += 7) R(A.x + ux * d - 1, A.y + uy * d - 1, 3, 3, col);
+    const hx = A.x + ux * s1, hy = A.y + uy * s1; for (let i = 0; i < 6; i++) for (const sgn of [-1, 1]) R(hx - ux * i - uy * sgn * i * 0.8 - 1, hy - uy * i + ux * sgn * i * 0.8 - 1, 2, 2, col);
+  }
+  card.nodes.forEach((n, i) => {
+    const on = i === lit, bob = on ? Math.round(Math.abs(Math.sin(now / 170)) * -3) : 0, r = n.big ? 27 : 23, ring = n.opt ? '#c9a86c' : on ? '#e8743a' : '#8fb35f';
+    if (n.big) for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + now / 2600; for (let d = 26; d < 36 + (k % 2) * 5; d += 2) R(n.x + Math.cos(a) * d - 1, n.y + Math.sin(a) * d - 1, 3, 3, k % 2 ? '#ffd86a' : '#ffe9a6'); }   // the finished dish shines
+    disc(n.x + 1, n.y + 3, r, 'rgba(90,60,20,0.22)'); disc(n.x, n.y, r, '#3b2314'); disc(n.x, n.y, r - 1, ring); disc(n.x, n.y, r - 3, '#ffffff'); disc(n.x, n.y, r - 5, on ? '#fff4cf' : '#f4f6ee');
+    if (n.opt) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; R(n.x + Math.cos(a) * (r - 2) - 1, n.y + Math.sin(a) * (r - 2) - 1, 2, 2, '#fdf3d9'); }
+    // its picture, stood on the plate
+    const img = n.art(frame), z = n.wide ? 1.35 : n.big ? 3 : 2, w = img.width * z, h = img.height * z, iy = n.y + (n.big ? 21 : 15) - h + (h < 34 ? -(34 - h) / 2 + 2 : 0) + bob;
+    if (n.pair) { const p = n.pair(); ctx.drawImage(p, n.x - 1, Math.round(n.y - 13) + bob, 24, 24); ctx.drawImage(img, n.x - 21, Math.round(n.y - 13) + bob, 28, 28); }
+    else ctx.drawImage(img, Math.round(n.x - w / 2), Math.round(iy), w, h);
+    if (n.face) { const q = n.big ? 1.4 : 1, fx = n.pair ? n.x - 7 : n.x, fy = n.pair ? n.y + 2 + bob : Math.round(iy) + n.face[1] * z, blink = Math.floor(now / 160) % 22 === 0; for (const s of [-1, 1]) { R(fx + s * 4 * q - 1, fy - 3 + (blink ? 1 : 0), 2 * q, blink ? 1 : 3 * q, '#2a1a12'); if (!blink) R(fx + s * 4 * q - 1, fy - 3, 1, 1, '#ffffff'); R(fx + s * 7 * q - 1, fy + 1, 2 * q, q, '#ff9a8a'); } R(fx - 2, fy + 1, 1, 1, '#2a1a12'); R(fx - 1, fy + 2, 2, 1, '#2a1a12'); R(fx + 1, fy + 1, 1, 1, '#2a1a12'); }
+    if (n.steam) for (let k = 0; k < 3; k++) { const t = ((now / 1300) + k / 3) % 1, s = 2 + Math.round(t * 2); ctx.fillStyle = `rgba(150,140,125,${(0.5 * (1 - t)).toFixed(2)})`; ctx.fillRect(Math.round(n.x - 8 + k * 7 + Math.sin(t * 5 + k) * 2), Math.round(n.y - 24 - t * 14), s, s); }
+    if (n.meter) { const t = (now / 1800) % 1, mx = n.x - 17, my = n.y + 17; R(mx - 1, my - 1, 36, 7, '#3b2314'); R(mx, my, 34, 5, '#f3e2bd'); R(mx + 20, my, 8, 5, '#6fbf4a'); R(mx + 28, my, 6, 5, '#e0503c'); R(mx + Math.round(t * 25), my - 2, 2, 9, '#3b2314'); }
+    if (n.clock) { const a = now / 500; disc(n.x + 19, n.y + 13, 8, '#3b2314'); disc(n.x + 19, n.y + 13, 7, '#ffffff'); for (let d = 0; d < 5; d++) { R(n.x + 19 + Math.cos(a) * d, n.y + 13 + Math.sin(a) * d, 1, 1, '#d9453d'); if (d < 4) R(n.x + 19 + Math.cos(a / 8) * d, n.y + 13 + Math.sin(a / 8) * d, 1, 1, '#3b2314'); } }
+    // what goes in here: little bubbles over the plate, each with a plus
+    (n.add || []).forEach(([im, word], k, all) => { const ax = n.x + (k - (all.length - 1) / 2) * 20 + (all.length === 1 ? 20 : 0), ay = n.y - r - (all.length === 1 ? -6 : 1) + Math.round(Math.sin(now / 300 + k) * 1.2); disc(ax, ay, 10, '#3b2314'); disc(ax, ay, 9, '#fff8e2'); const p = im(); ctx.drawImage(p, Math.round(ax - 7), Math.round(ay - 7), 14, 14); R(ax - 12, ay + 3, 7, 3, '#3b2314'); R(ax - 10, ay + 1, 3, 7, '#3b2314'); R(ax - 11, ay + 4, 5, 1, '#7ac04a'); R(ax - 9, ay + 2, 1, 5, '#7ac04a'); });
+    // its number and its name on a tag
+    const word = n.label, lw = (ctx.font = `${16 / 3}px ${FONT}`, Math.round(ctx.measureText(word).width)), ly = n.y + r + (n.meter ? 2 : -3); R(n.x - lw / 2 - 5, ly - 1, lw + 10, 12, '#3b2314'); R(n.x - lw / 2 - 4, ly, lw + 8, 10, on ? '#ffd86a' : n.opt ? '#f3e2bd' : '#ffffff'); words(word, n.x, ly + 5.3, 16 / 3, '#3b2314');
+    if (!n.opt) { const no = String(i + 1); disc(n.x - r + 5, n.y - r + 8, 7, '#3b2314'); disc(n.x - r + 5, n.y - r + 8, 6, on ? '#e8743a' : '#5f9a3f'); words(no, n.x - r + 5.5, n.y - r + 8.6, 16 / 3, '#ffffff'); }
+  });
+  if (fresh > 0) for (let k = 0; k < 60; k++) { const t = ((now / 2600) + (k * 0.618) % 1) % 1; R(((k * 53) % HOW_W) + Math.sin(now / 400 + k) * 5, t * HOW_H, 2, 3, ['#e8743a', '#7ac04a', '#ffd86a', '#6fb1e8', '#d9453d'][k % 5]); }   // confetti for a new dish
+}

@@ -13,6 +13,7 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import * as DIAG from './diag.js';
+import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, howCard, howAt, drawHow } from './render/howto.js';
 import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import { drawText, textWidth } from './render/font.js';
 import * as M from './market.js';
@@ -297,11 +298,16 @@ export class UI {
     $('panel-title').textContent = title; const body = $('panel-body'); body.innerHTML = ''; if (fresh) body.style.minHeight = '';
     if (!this.openPanel) this.game.sound.play(key === 'chest' ? 'chest' : 'ui');
     $('panel-box').dataset.key = key || '';   // Build 144: some panels (the cellar's tables) are wider
-    builder(body); const pn = $('panel'); pn.classList.remove('hidden');
+    builder(body); const pn = $('panel'); pn.classList.remove('hidden'); this.howButton(title, key);
     requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('open')));
     this.openPanel = { title, builder, key }; this.renderHotbar();
     // Build 210: an open panel never shrinks below the height it opened at, so what it shows on hover can't make it jump
     if (fresh) requestAnimationFrame(() => { if (this.openPanel?.title !== title) return; const cs = getComputedStyle(body); body.style.minHeight = (cs.boxSizing === 'border-box' ? body.offsetHeight : body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) + 'px'; });
+  }
+  // Build 259: a kitchen station's panel has a button to its how-to card
+  howButton(title, key) {
+    document.getElementById('panel-how')?.remove(); const NAMES = { 'Jam kettle': 'kettle', Packer: 'packer', Chopper: 'chopper', Mixer: 'mixer', Proofer: 'proofer', 'Belt oven': 'tunnel', 'Yeast vat': 'vat' }, k = key === 'factory' ? NAMES[title] : key, card = S.HOWTO[k] || (title === 'Kitchen supplies' ? ['jam', 'hand'] : null); if (!card) return;
+    const b = el('button', null, 'How to make it'); b.id = 'panel-how'; b.onclick = () => { const [d, m] = k === 'packer' && S.soldOf(this.state, 'bread') > 0 ? ['bread', 'machine'] : card; this.openHowTo(d, m); }; $('panel-head').insertBefore(b, $('panel-close'));
   }
   refresh() { if (this.panelHover) this.hideHover();   // Build 143: the slot under the mouse goes with the rebuild, so its card must too
     if (this.openPanel) { const b = $('panel-body'); const sc = b.scrollTop; b.innerHTML = ''; this.openPanel.builder(b); b.scrollTop = sc; } this.renderHotbar(); this.updateHud(); }
@@ -753,9 +759,22 @@ export class UI {
     }, 'factory');
     this.openPanel.watch = () => JSON.stringify([o.off, (o.pot || []).map(p => p.qty), o.sugarBox, (o.box || []).map(p => p.qty), (o.flour || []).map(p => p.qty), (o.extra || []).map(p => p.qty), (o.trays || []).length, o.salt, o.kind === 'mixer' && o.yeast, o.shape, o.prog > 0, (o.jars || 0) > 0, (o.bags || 0) > 0, (o.out || []).map(p => p.qty), o.done > 0, s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
+  // Build 259: how a dish is made, as a picture. fresh: a dish (or its machines) has just opened
+  openHowTo(dish = 'jam', mode = 'hand', fresh = null) {
+    const g = this.game; let d = dish, m = mode;
+    this.show(fresh ? 'Something new to make' : 'How to make it', body => {
+      const tabs = el('div', 'how-tabs'); if (!fresh) { const ds = el('div'), ms = el('div'); for (const [k, w] of HOW_DISHES) { const b = el('button', d === k ? 'primary' : null, w); b.onclick = () => { d = k; this.refresh(); g.sound.play('ui'); }; ds.appendChild(b); } for (const [k, w] of [['hand', 'By hand'], ['machine', 'By machine']]) { const b = el('button', m === k ? 'primary' : null, w); b.onclick = () => { m = k; this.refresh(); g.sound.play('ui'); }; ms.appendChild(b); } tabs.append(ds, ms); body.appendChild(tabs); }
+      const card = howCard(d, m), c = document.createElement('canvas'); c.width = HOW_W * HOW_Z; c.height = HOW_H * HOW_Z; c.className = 'how-card'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; const tip = el('div', 'how-tip'); body.appendChild(tip);
+      let over = -1, last = -1; const t0 = performance.now(); c.onmousemove = e => { const r = c.getBoundingClientRect(); over = howAt(card, (e.clientX - r.left) * HOW_W / r.width, (e.clientY - r.top) * HOW_H / r.height); c.style.cursor = over >= 0 ? 'pointer' : 'default'; }; c.onmouseleave = () => { over = -1; };
+      const main = card.nodes.map((n, i) => i).filter(i => !card.nodes[i].opt), title = `${fresh ? 'New: ' : ''}${HOW_DISHES.find(([k]) => k === d)[1]}${m === 'machine' ? ' by machine' : ''}`;
+      const paint = now => { if (!c.isConnected) return; const lit = over >= 0 ? over : main[Math.floor((now - t0) / HOW_STEP) % main.length]; drawHow(ctx, card, title, now, lit, fresh ? 1 : 0); if (lit !== last) { last = lit; const n = card.nodes[lit]; tip.innerHTML = `<b>${n.opt ? 'Extra' : lit + 1}</b><span>${esc(n.tip)}</span>`; } requestAnimationFrame(paint); };
+      requestAnimationFrame(paint);
+      if (fresh) { const b = el('button', 'primary', 'Let\'s make some'); b.onclick = () => this.closePanel(); body.appendChild(b); }
+    }, 'howto');
+  }
   // Build 258: the kitchen's ladder: what is open, what is next and how far off it is
   ladderStrip(body) {
-    const s = this.state, box = el('div', 'kt-ladder'); S.rungs().forEach(R => { const st = S.rungState(s, R), [t, n] = Object.entries(R.need || {})[0] || [], have = t ? Math.min(n, S.soldOf(s, t)) : 0, d = el('div', 'kt-rung ' + st); d.innerHTML = `<b>${esc(R.title || R.name)}</b>${st === 'open' ? '<i>open</i>' : st === 'ready' ? `<i>ready: ${formatMoney(R.fee)}</i>` : `<div class="kt-done"><b style="width:${have / n * 100}%"></b></div><i>${have} / ${n} ${t === 'jam' ? 'jars' : 'bags'}</i>`}`; box.appendChild(d); }); body.appendChild(box);
+    const s = this.state, box = el('div', 'kt-ladder'); S.rungs().forEach(R => { const st = S.rungState(s, R), [t, n] = Object.entries(R.need || {})[0] || [], have = t ? Math.min(n, S.soldOf(s, t)) : 0, d = el('div', 'kt-rung ' + st); d.onclick = () => { const c = S.RUNG_CARD[R.id]; if (c) this.openHowTo(c[0], c[1]); }; d.title = 'How to make it'; d.innerHTML = `<b>${esc(R.title || R.name)}</b>${st === 'open' ? '<i>open</i>' : st === 'ready' ? `<i>ready: ${formatMoney(R.fee)}</i>` : `<div class="kt-done"><b style="width:${have / n * 100}%"></b></div><i>${have} / ${n} ${t === 'jam' ? 'jars' : 'bags'}</i>`}`; box.appendChild(d); }); body.appendChild(box);
     if (!s.kitchen.all) body.appendChild(el('div', 'pc-note', 'Each step opens on what the one before has sold to the van. Only what sells at Good or better counts.'));
   }
   // Build 253: the planting plan: the beds as they stand, every planter's block on them; pick blocks, then pick a seed

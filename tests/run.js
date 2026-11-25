@@ -3175,6 +3175,10 @@ await test('Build 258: the kitchen\'s ladder: each rung opens on what the one be
   // before the ladder: everything stays open
   const old = JSON.parse(serialize(s)); old.build = 257; old.kitchen = { on: true, book: {} }; const op = openSave(JSON.stringify(old), old.savedAt).state; assert.equal(S.rungBlock(op, 'mixer'), null); assert.equal(CAT.kitchenItems(op).find(i => i.id === 'bakery'), undefined); const fresh = openSave(serialize(s), Date.now()).state; assert.equal(fresh.kitchen.all, undefined);
 });
+await test('Build 259: each rung of the kitchen shows its how-to card once when it opens, every station has one, an older kitchen isn\'t shown any by itself', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(82); s.lifetime = 20000; s.money = 50000; assert.equal(S.newCard(s), null); CAT.placeOrder(s, 'kitchen'); assert.deepEqual(S.newCard(s), { id: 'jam', card: ['jam', 'hand'] }); S.cardSeen(s, 'jam'); assert.equal(S.newCard(s), null); s.kitchen.sold = { jam: 48 }; assert.equal(S.newCard(s).id, 'jamline'); S.cardSeen(s, 'jamline'); s.kitchen.sold.jam = 300; assert.equal(S.newCard(s), null, 'not until its fee is paid'); s.kitchen.rungs = { bakery: true }; assert.deepEqual(S.newCard(s).card, ['bread', 'hand']); s.kitchen.all = true; assert.equal(S.newCard(s), null);
+  for (const R of S.rungs()) for (const id of R.items) if (S.STATIONS[id] && !['fridge', 'freezer'].includes(id)) assert.ok(S.HOWTO[id], id);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -17,6 +17,11 @@ const typeWord = { jam: 'jars of jam', bread: 'bags of bread' };
 export const needWords = (state, R) => Object.entries(R.need || {}).map(([t, n]) => `${n} ${typeWord[t]} sold at Good or better (${Math.min(n, soldOf(state, t))} so far)`).join(', ');
 // why a thing can't be ordered yet, or null
 export function rungBlock(state, id) { const R = rungOf(id); if (!R) return null; const st = rungState(state, R); return st === 'open' ? null : st === 'ready' ? `Open ${R.name} first` : `Needs ${needWords(state, R)}`; }
+// Build 259: which how-to card each thing belongs to, and the first card you haven't been shown of a rung that is open
+export const HOWTO = { stove: ['jam', 'hand'], sugarworks: ['jam', 'hand'], cutboard: ['jam', 'hand'], kettle: ['jam', 'machine'], packer: ['jam', 'machine'], chopper: ['jam', 'machine'], mill: ['bread', 'hand'], crock: ['bread', 'hand'], bowl: ['bread', 'hand'], oven: ['bread', 'hand'], mixer: ['bread', 'machine'], proofer: ['bread', 'machine'], tunnel: ['bread', 'machine'], vat: ['bread', 'machine'] };
+export const RUNG_CARD = { jam: ['jam', 'hand'], jamline: ['jam', 'machine'], bakery: ['bread', 'hand'], breadline: ['bread', 'machine'] };
+export function newCard(state) { if (!state.kitchen?.on || state.kitchen.all) return null; const seen = state.kitchen.cards || {}, R = rungs().find(R => RUNG_CARD[R.id] && !seen[R.id] && rungState(state, R) === 'open'); return R ? { id: R.id, card: RUNG_CARD[R.id] } : null; }
+export function cardSeen(state, id) { if (state.kitchen) state.kitchen.cards = { ...(state.kitchen.cards || {}), [id]: true }; }
 // what the next of a machine costs: more for each you have, set out, in hand, in a chest or on its way
 export function machinesOwned(state, kind) {
   const inInv = inv => (inv?.slots || []).reduce((a, it) => a + (it?.kind === kind ? it.qty : 0), 0);

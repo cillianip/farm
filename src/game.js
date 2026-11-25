@@ -162,7 +162,9 @@ export class Game {
     if (cap !== C.cap) { C.cap = cap; this.ui.caption(cap); }
     if (C.t > after + 7) this.endKitchenCut();
   }
-  endKitchenCut() { if (!this.kcut) return; this.kcut = null; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now(); }
+  endKitchenCut() { if (!this.kcut) return; this.kcut = null; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now(); this.cardCheck(); }
+  // Build 259: something new to make: its card, once, when nothing else is open
+  cardCheck() { const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
   endArrival() {
     if (!this.intro && !this.arrive && !this.cut) return;
     const p = this.state.player; p.x = PLAYER_START.x; p.y = PLAYER_START.y; p.dir = 'down';
@@ -765,6 +767,7 @@ export class Game {
     }
     this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping, CZ.inVault(s) ? 1 : CZ.inCellar(s) || HL.inHall(s) ? 0.75 : 0);   // snow falls quietly; Build 210: muffled down in the cellar, gone in the Vault
     this.updateLoops(dt);
+    if ((this.cardT = (this.cardT || 0) - dt) <= 0) { this.cardT = 2; this.cardCheck(); }   // Build 259
     { const P = this.ui.openPanel; if (P?.watch && (this.watchT = (this.watchT || 0) - dt) <= 0) { this.watchT = 0.25; const sig = P.watch(); if (P.sig !== undefined && sig !== P.sig) this.ui.refresh(); P.sig = sig; } }   // Build 194: an open machine panel follows what the machine does
     // hold the button and sweep: ripe crops are picked, and with seeds, the can or the hoe in hand each new bed under the
     // cursor is planted, watered (only if it wants it) or hoed, one after another, the way Minecraft keeps acting while you hold
