@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 260,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 261,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -236,6 +236,7 @@ export const CONFIG = {
     mixer: { price: 6000, power: 3, minutes: 20, flour: 12, out: 4, box: 24 }, proofer: { price: 4000, power: 1, holds: 8 }, tunnel: { price: 8000, holds: 3, extra: 1, out: 24 }, vat: { price: 4000, power: 1, cap: 60, keep: 12, sugarBox: 24, perSugar: 4, grow: 0.15, cups: 0.25 },
     kettle: { price: 2600, sugarBox: 48, out: 24, extra: 1 }, packer: { price: 1800, power: 2, perHour: 60, holds: 24, box: 24, out: 24 },
     // Build 258: the ladder. need: sold at Good or better, by type; fee: paid once to open it; items: what it lets you order. copyGrowth: each machine you have makes the next dearer
+    book: { keep: 12, log: 30 },   // Build 261: recipes you can keep for the machines, and how many others the book remembers
     copyGrowth: 1.5, ladder: [
       { id: 'jam', name: 'Jam', items: [] },
       { id: 'jamline', name: 'Jam machines', need: { jam: 48 }, items: ['kettle', 'packer', 'chopper'] },

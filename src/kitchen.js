@@ -208,7 +208,15 @@ export function cookTick(state, dtMinutes) {
   }
 }
 // into the recipe book, by hand or machine
-export function noteDish(state, J, n, colours, from) { const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) }); e.made += n; if (J.grade > e.best) { e.best = J.grade; e.note = J.note; e.each = J.each; } e.colours = colours; e.from = from; }
+export const partsOf = list => (list || []).map(p => [p.species, p.qty, p.cut ? 1 : 0]);   // what went in, kept small
+export function noteDish(state, J, n, colours, from, mix = null) { const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) }); e.made += n; e.last = Math.round(state.minutes); if (e.score != null ? J.score > e.score : J.grade >= e.best) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; if (mix) e.mix = mix; } e.colours = colours; e.from = from; pruneBook(state); }
+// Build 261: the book remembers what you kept and the last few you tried
+export function pruneBook(state) { const B = ensureKitchen(state).book, loose = Object.keys(B).filter(n => !B[n].kept).sort((a, b) => (B[b].last || 0) - (B[a].last || 0)); for (const n of loose.slice(K().book.log)) delete B[n]; }
+export const keptRecipes = (state, want = () => true) => { const B = ensureKitchen(state).book; return Object.keys(B).filter(n => B[n].kept && B[n].mix && want(B[n])).sort(); };
+export function keepRecipe(state, name, on = true) {
+  const e = ensureKitchen(state).book[name]; if (!e) return fail('Not in the book'); if (!on) { delete e.kept; return { ok: true, msg: `${name} is no longer kept` }; }
+  if (!e.mix) return fail('From before recipes were written down: make it once more to keep it'); if (e.best < 1) return fail('Poor: not one to keep'); if (keptRecipes(state).length >= K().book.keep) return fail(`The book keeps ${K().book.keep}: let one go first`); e.kept = true; return { ok: true, msg: `${name} kept: a machine can be set like it` };
+}
 // Take it off the heat: the batch is what it is now, and waits in the pot to be jarred
 export function takeOff(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove') return fail(''); if (!potCount(o)) return fail('The pot is empty');
@@ -216,7 +224,7 @@ export function takeOff(state, x, y) {
   const J = judge(state, o); if (!J.jars) return fail(`Too little for a jar: ${DISHES[J.dish].perJar} crops make one`);
   o.heat = 0; state.lineRev = (state.lineRev || 0) + 1;
   o.ready = { sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species) };
-  noteDish(state, J, J.jars, o.ready.colours, o.ready.from);
+  noteDish(state, J, J.jars, o.ready.colours, o.ready.from, { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : 2, until: Math.round(o.done || 0) });
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} jars' worth, ${formatMoney(J.each)} each` };
 }
 // Into jars from your pockets (and the chest by the porch); each jar carries your label

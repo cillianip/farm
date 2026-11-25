@@ -806,3 +806,8 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 
 /* Build 260: the problem list */
 #panel-box[data-key="problems"] { width: 620px; max-width: 96vw; } .prob { display: flex; gap: 12px; align-items: center; padding: 7px 10px; margin-bottom: 4px; font-size: 9px; line-height: 1.7; border-left: 6px solid; cursor: pointer; } .prob b { font-weight: normal; } .prob span { color: #6b5b4a; font-size: 8px; } .prob.stop { background: #f6dcd2; border-color: #c8503a; } .prob.soon { background: #f7e6c0; border-color: #e9a93a; } .prob:hover { filter: brightness(1.04); } .prob .grow { flex: 1; } .prob button { flex: none; } .prob canvas { flex: none; } .prob-none { text-align: center; padding: 26px; font-size: 10px; color: #3f7a1f; }
+
+/* Build 261: kept recipes */
+.kt-brow.kept { background: #e3efd2; padding: 3px 4px; } .kt-brow button { flex: none; margin: 0; } .kt-brow .grow { min-width: 0; line-height: 1.6; }
+.fx-like { display: grid; grid-template-columns: 84px 1fr; gap: 6px; align-items: center; font-size: 8px; margin: 5px 0; } .fx-like select { font-family: inherit; font-size: 8px; padding: 4px; background: #fff9e6; border: 2px solid #3b2314; color: #3b2314; min-width: 0; } .fx-like i { font-style: normal; color: #8a6a44; }
+.fx-wants { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: #efdcb0; border: 2px solid #c9a86c; padding: 4px 8px; margin-bottom: 6px; font-size: 8px; } .fx-wants > div { display: flex; gap: 4px; align-items: center; } .fx-wants b { font-weight: normal; } .fx-wants i { font-style: normal; color: #8a6a44; font-size: 7px; }
