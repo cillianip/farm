@@ -217,8 +217,102 @@ export function trayIcon(shape = 'loaf', c = [38, 0.4, 0.82]) {
     if (shape === 'loaf') { blob(1, 6, 4); blob(9, 6, 4); P.px(4, 8, tint(c, -0.16)); P.px(12, 8, tint(c, -0.16)); } else if (shape === 'rolls') { blob(1, 4, 3); blob(6, 4, 3); blob(11, 4, 3); } else { blob(1, 7, 1); blob(8, 7, 1); P.px(4, 11, tint(c, -0.16)); P.px(11, 11, tint(c, -0.16)); }
   });
 }
+// ---------- the cutting board (Build 251) ----------
+// a bread's colours: crust in light, shade and rim, and the crumb inside
+const breadTones = colours => { const a = colours?.[0] || [32, 0.6, 0.5], [h, s, l] = a; return { c: tint(a), hi: tint(a, 0.1), hi2: tint(a, 0.18), lo: tint(a, -0.1), dk: tint(a, -0.2), crumb: hsl(h + 8, Math.min(0.8, s * 1.15), Math.min(0.9, 0.62 + l * 0.42)), crumb2: hsl(h + 5, Math.min(0.65, s * 0.95), Math.min(0.82, 0.52 + l * 0.42)), rim: tint(a, -0.06), f: colours?.[1] ? tint(colours[1]) : null }; };
+// on the floor (16×20): a small scrubbed table, the board on it, a knife, and the bread with its cuts
+export function cutboardSprite(dish = null, colours = null, cuts = 0, left = 16) {
+  return sprite(`cutboard${dish}${ckey(colours?.[0])}${ckey(colours?.[1])}${cuts}:${left}`, 16, 20, P => {
+    const w = '#c9a06a', wl = '#e2bf88', wd = '#8f6a3c', dk = '#6a4c28', b = '#a8693a', bl = '#c98a52', bd = '#74431f';
+    P.rect(1, 18, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(0, 9, 16, 4, w); P.rect(0, 9, 16, 1, wl); P.rect(0, 12, 16, 1, wd); P.rect(1, 13, 2, 6, wd); P.rect(13, 13, 2, 6, dk); P.rect(3, 13, 10, 1, dk); P.rect(3, 16, 10, 1, wd);
+    P.rect(1, 7, 13, 4, b); P.rect(1, 7, 13, 1, bl); P.rect(1, 10, 13, 1, bd); P.px(2, 8, bd); P.px(6, 9, bl); P.px(9, 8, bl);   // the board
+    if (!dish) { P.rect(3, 8, 6, 1, '#dfe4ea'); P.rect(3, 9, 6, 1, '#a9b2bd'); P.rect(9, 8, 4, 1, '#3b2314'); return; }   // the knife lies on it
+    P.rect(13, 5, 1, 4, '#dfe4ea'); P.rect(13, 3, 1, 2, '#3b2314'); P.px(12, 8, '#a9b2bd');   // stood against the board
+    const T = breadTones(colours);
+    if (dish === 'loaf') { const L = Math.max(3, Math.round(left * 10 / 16)); P.rect(2, 4, L, 5, T.c); P.rect(3, 3, Math.max(1, L - 2), 1, T.hi); P.rect(2, 4, L, 1, T.hi); P.rect(2, 8, L, 1, T.lo); if (T.f) { P.px(4, 6, T.f); if (L > 6) P.px(8, 5, T.f); } for (let i = 0; i < cuts && i * 2 + 4 < L + 2; i++) { const cx = 2 + L - 2 - i * 2; P.rect(cx, 4, 1, 5, T.crumb); } if (cuts) P.rect(1 + L, 5, 1, 4, T.crumb); else if (left < 16) P.rect(1 + L, 5, 1, 4, T.crumb); }
+    else if (dish === 'rolls') { const n = Math.max(1, Math.ceil(left / 4)); for (let i = 0; i < n; i++) { const x = 2 + i * 4; P.rect(x, 6, 3, 3, T.c); P.rect(x, 5, 3, 1, T.hi); P.rect(x, 8, 3, 1, T.lo); if (i < cuts) P.rect(x + 1, 6, 1, 3, T.crumb); } }
+    else { P.rect(2, 6, 10, 3, T.c); P.rect(3, 5, 8, 1, T.hi); P.rect(3, 8, 8, 1, T.lo); P.px(5, 7, T.dk); P.px(9, 6, T.dk); for (let i = 0; i < Math.min(4, cuts); i++) P.rect(4 + i * 2, 5, 1, 4, T.dk); }
+  });
+}
+// a piece in your pocket (16×16): a slice face on, thicker ones with more side showing
+export function sliceIcon(dish = 'loaf', w = 2, colours = null) {
+  return sprite(`slice${dish}${Math.min(w, 5)}${ckey(colours?.[0])}${ckey(colours?.[1])}`, 16, 16, P => {
+    const T = breadTones(colours), R2 = (x, c) => { P.rect(x + 1, 2, 8, 1, c); P.rect(x, 3, 10, 4, c); P.rect(x + 1, 7, 8, 7, c); };   // a slice's outline: a domed top on a narrower body
+    if (dish === 'loaf') {
+      const d = Math.min(5, w), sx = Math.max(0, 4 - Math.floor(d / 2)), fx = sx + d;
+      for (let i = 0; i < d; i++) { R2(sx + i, i === 0 ? T.c : T.lo); P.px(sx + i + 1, 2, T.hi); }
+      R2(fx, T.rim); P.rect(fx + 1, 3, 8, 4, T.crumb); P.rect(fx + 2, 7, 6, 6, T.crumb); P.rect(fx + 7, 4, 2, 3, T.crumb2); P.rect(fx + 7, 7, 1, 6, T.crumb2); P.rect(fx + 2, 12, 6, 1, T.crumb2);
+      for (const [a, b] of [[3, 5], [5, 8], [3, 10], [6, 5]]) P.px(fx + a, b, T.crumb2); if (T.f) { P.px(fx + 3, 8, T.f); P.px(fx + 6, 10, T.f); P.px(fx + 5, 4, T.f); }
+    } else if (dish === 'rolls') {
+      const L = w >= 4 ? 14 : w === 3 ? 10 : w === 2 ? 8 : 5, x = Math.floor((16 - L) / 2), cut = w < 4;
+      P.rect(x, 8, L, 5, T.c); P.rect(x + 1, 6, L - 1 - (cut ? 0 : 1), 2, T.c); P.rect(x + 3, 4, L - 3 - (cut ? 0 : 3), 2, T.hi); P.rect(x + 1, 6, 3, 1, T.hi); P.rect(x, 8, 1, 4, T.hi); P.rect(x, 12, L, 1, T.lo); P.rect(x + 1, 13, L - 2, 1, T.dk); P.px(x + 4, 7, T.lo); if (T.f) { P.px(x + 2, 9, T.f); P.px(x + L - 4, 7, T.f); }
+      if (cut) { P.rect(x + L - 3, 4, 4, 10, T.rim); P.rect(x + L - 2, 5, 2, 8, T.crumb); P.px(x + L - 1, 8, T.crumb2); P.px(x + L - 2, 11, T.crumb2); }
+    } else {
+      const L = w >= 8 ? 14 : w <= 2 ? 5 : 9, x = Math.floor((16 - L) / 2); P.rect(x, 4, L, 9, T.c); P.rect(x, 4, L, 1, T.hi); P.rect(x, 12, L, 1, T.lo); P.rect(x + 1, 3, L - 2, 1, T.hi); P.rect(x + 1, 13, L - 2, 1, T.dk); for (const [a, b] of [[1, 6], [3, 9], [6, 5], [8, 10], [11, 7]]) if (a < L - 1) P.rect(x + a, b, 2 > L - a ? 1 : 2, 1, T.dk); if (w < 8) P.rect(x + L - 1, 4, 1, 9, T.crumb); if (T.f) { P.px(x + 2, 7, T.f); P.px(x + L - 3, 10, T.f); }
+    }
+  });
+}
+// the big board in its panel, CUT_W × CUT_H pixels. Where each piece lies: {b, p, len, x, w, unit, from, top, base}
+export const CUT_W = 176, CUT_H = 84;
+const CUT = { loaf: { unit: 7, base: 66, h: 34 }, rolls: { unit: 10, base: 64, h: 24 }, flat: { unit: 8, base: 73, h: 34 } };
+export function cutLayout(o) {
+  if (!o.bread) return []; const C = CUT[o.bread.dish], out = [], gap = 2, between = 6; let x = 0;
+  o.parts.forEach((row, b) => { if (b) x += between; row.forEach(([from, len], p) => { if (p) x += gap; out.push({ b, p, len, x, w: len * C.unit, unit: C.unit, from, top: C.base - C.h, base: C.base }); x += len * C.unit; }); });
+  const off = Math.floor((CUT_W - x) / 2); for (const P of out) P.x += off; return out;
+}
+const noise = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+function drawPiece(ctx, dish, colours, P, full) {
+  const T = breadTones(colours), C = CUT[dish], R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }, N = full * C.unit, x0 = P.x;
+  if (dish !== 'flat') R(x0 + 1, P.base - 1, P.w, 3, 'rgba(50,25,8,0.35)');   // its shadow on the board
+  for (let i = 0; i < P.w; i++) {
+    const n = P.from * C.unit + i, e = Math.min(n, N - 1 - n) + 0.5, x = x0 + i;   // how far along the whole bread, and from its nearer end
+    if (dish === 'flat') {   // from above: a round of it
+      const u = (n + 0.5) / N * 2 - 1, half = Math.round(Math.sqrt(Math.max(0, 1 - u * u * 0.94)) * C.h / 2), my = P.base - C.h / 2;
+      R(x, my + half, 1, 3, 'rgba(50,25,8,0.4)'); R(x, my - half, 1, half * 2, T.c); R(x, my - half, 1, 1, T.hi2); R(x, my - half + 1, 1, 2, T.hi); R(x, my + half - 3, 1, 2, T.lo); R(x, my + half - 1, 1, 2, T.dk);
+      for (let k = 0; k < 3; k++) { const yy = Math.floor(noise(n * 3 + k * 17 + 5) * (half * 2 - 8)) - half + 4; if (half > 6 && noise(n + k * 31) > 0.72) R(x, my + yy, 1, 2, T.dk); else if (half > 6 && noise(n * 5 + k * 7) > 0.86) R(x, my + yy, 1, 1, T.hi2); }
+      if (T.f && half > 6 && n % 7 === 3) { const yy = Math.floor(noise(n) * (half * 2 - 10)) - half + 5; R(x, my + yy, 1, 2, T.f); }
+    } else {
+      const r = dish === 'loaf' ? 13 : 17, round = e < r ? Math.sqrt(1 - ((r - e) / r) ** 2) : 1, h = Math.max(3, Math.round(C.h * ((dish === 'loaf' ? 0.5 : 0.35) + (dish === 'loaf' ? 0.5 : 0.65) * round)) - (e < 2 ? 3 : 0)), top = P.base - h;
+      R(x, top, 1, h, T.c); R(x, top, 1, 2, T.hi2); R(x, top + 2, 1, Math.max(1, Math.round(h * 0.22)), T.hi); R(x, P.base - Math.round(h * 0.3), 1, Math.round(h * 0.3), T.lo); R(x, P.base - 2, 1, 2, T.dk);
+      if (e < 2) R(x, top + 2, 1, h - 3, n < N / 2 ? T.hi : T.lo);
+      if (dish === 'loaf') { const s = (n + 4) % 18; if (n > 8 && n < N - 8 && s < 7) { R(x, top + 1 + s, 1, 3, T.crumb2); R(x, top + 4 + s, 1, 1, T.dk); R(x, top + s, 1, 1, T.hi2); } }   // the baker's slashes
+      else if (Math.abs(n - N / 2) < 5) { const k = Math.abs(n - N / 2) | 0; R(x, top + 3 + (k >> 1), 1, 2, T.lo); }
+      if (noise(n * 1.7) > 0.55) R(x, P.base - 5 - Math.floor(noise(n * 2.3) * (h - 14 > 0 ? h - 14 : 1)), 1, 1, noise(n) > 0.5 ? T.lo : T.hi);
+      if (T.f && n % 6 === 2) R(x, P.base - 6 - Math.floor(noise(n + 9) * Math.max(1, h - 15)), 2, 2, T.f);
+      if (noise(n * 4.1) > 0.8) R(x, top + 1, 1, 1, '#fff3d6');   // a dusting of flour
+    }
+  }
+  // the cut face shows on the right of every piece that isn't the bread's end, and lit on the left
+  const face = (x, n) => {
+    const e = Math.min(n, N - n); if (dish === 'flat') { const u = n / N * 2 - 1, half = Math.round(Math.sqrt(Math.max(0, 1 - u * u * 0.94)) * C.h / 2), my = P.base - C.h / 2; R(x, my - half, 1, half * 2 + 1, T.crumb); return; }
+    const r = dish === 'loaf' ? 13 : 17, round = e < r ? Math.sqrt(1 - ((r - e) / r) ** 2) : 1, h = Math.round(C.h * ((dish === 'loaf' ? 0.5 : 0.35) + (dish === 'loaf' ? 0.5 : 0.65) * round)), top = P.base - h;
+    R(x - 3, top + 3, 4, h - 4, T.rim); R(x - 2, top + 1, 2, 2, T.rim); R(x - 2, top + 4, 2, h - 6, T.crumb); R(x - 1, top + 3, 1, h - 5, T.crumb); R(x, top + 6, 1, h - 9, T.crumb2);
+    for (let k = 0; k < 4; k++) R(x - 2 + (k % 2), top + 6 + Math.floor(noise(n + k * 13) * (h - 12)), 1, 1, T.crumb2); if (T.f) { R(x - 2, top + 7 + Math.floor(noise(n + 3) * (h - 14)), 2, 2, T.f); }
+  };
+  if (P.from + P.len < full) face(x0 + P.w - 1, (P.from + P.len) * C.unit);
+}
+export function drawCutScene(ctx, o, { aim = null, knife = null, crumbs = [] } = {}) {
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  R(0, 0, CUT_W, CUT_H, '#8a8f86'); for (let y = 0; y < 26; y += 9) for (let x = (y % 2) * 7 - 7; x < CUT_W; x += 15) { R(x, y, 14, 8, '#e8e2d2'); R(x, y, 14, 1, '#f8f4e8'); R(x, y + 7, 14, 1, '#cfc7b2'); }   // tiles on the wall
+  R(0, 27, CUT_W, CUT_H, '#c9a06a'); R(0, 27, CUT_W, 1, '#6a4c28'); R(0, 28, CUT_W, 1, '#ecd0a0'); for (let y = 36; y < CUT_H; y += 13) { R(0, y, CUT_W, 1, '#a9824d'); R(0, y + 1, CUT_W, 1, '#d6b07a'); } for (let i = 0; i < 26; i++) R(noise(i) * CUT_W, 30 + noise(i + 40) * 52, 5 + noise(i + 80) * 9, 1, '#b98f58');   // the table
+  R(5, 38, CUT_W - 10, 42, 'rgba(50,28,10,0.4)'); R(3, 36, CUT_W - 6, 41, '#a8693a'); R(3, 36, CUT_W - 6, 1, '#d69a62'); R(3, 37, CUT_W - 6, 1, '#be7d48'); R(3, 74, CUT_W - 6, 3, '#74431f'); R(3, 36, 1, 40, '#c98a52'); R(CUT_W - 4, 37, 1, 40, '#74431f');   // the board
+  for (let i = 0; i < 34; i++) { const x = 6 + noise(i + 3) * (CUT_W - 40), w = 8 + noise(i + 11) * 22; R(x, 39 + noise(i + 23) * 33, w, 1, i % 3 ? '#98592d' : '#b97a46'); } for (let i = 0; i < 12; i++) R(20 + noise(i + 60) * 130, 42 + noise(i + 70) * 22, 1, 4 + noise(i + 5) * 6, '#8d5228');   // grain, and old knife marks
+  R(CUT_W - 14, 54, 5, 5, '#5f3518'); R(CUT_W - 13, 55, 3, 3, '#c9a06a');   // the hanging hole
+  if (o.bread) { const full = CUT_FULL[o.bread.dish]; for (const P of cutLayout(o)) drawPiece(ctx, o.bread.dish, o.bread.colours, P, full); }
+  if (aim) for (let y = aim.top - 2; y < aim.base + 3; y += 4) R(aim.cx, y, 1, 2, '#fff8e2');   // where it would cut
+  for (const m of crumbs) R(m.x, m.y, 1, 1, '#f3dfae');
+  if (knife) {   // held across the bread, its handle to you; a cut saws it to and fro and sinks it through
+    const [kx, top, k] = knife, x = Math.round(kx), saw = k == null ? 0 : Math.round(Math.sin(k * 26) * 4), y = Math.round(top - 12 + (k == null ? -4 : Math.min(1, k / 0.8) * 10)) + saw, L = 44;
+    if (k == null) R(x + 4, y + 6, 4, L, 'rgba(40,22,8,0.22)');
+    R(x + 1, y, 1, 3, '#cfd6de'); R(x, y + 3, 4, L, '#cfd6de'); R(x + 2, y + 1, 1, 2, '#eef2f6'); R(x + 1, y + 3, 1, L, '#f4f7fa'); R(x + 3, y + 3, 1, L, '#98a2ae'); for (let i = 0; i < L; i += 2) R(x, y + 3 + i, 1, 1, '#98a2ae');
+    R(x - 1, y + L + 3, 6, 2, '#8a7a52'); R(x, y + L + 5, 4, 16, '#4a2c16'); R(x, y + L + 5, 1, 16, '#7a4d2a'); R(x + 3, y + L + 5, 1, 16, '#2c180b'); for (const a of [8, 13, 18]) R(x + 1, y + L + a, 1, 1, '#d9b36a');
+  }
+}
+const CUT_FULL = { loaf: 16, rolls: 4, flat: 8 };
 // each bakery station as it stands, for the world, your arms and its panel
 export function bakeryLook(S, state, o, frame = 0) {
+  if (o.kind === 'cutboard') return cutboardSprite(o.bread ? o.bread.dish : null, o.bread?.colours, Math.min(6, S.cutsIn(o)), (o.parts || []).flat().reduce((a, [, w]) => a + w, 0));   // Build 251
   if (o.kind === 'mill') return millSprite(S.grainIn(o) > 0, S.flourIn(o) ? S.mixTint(state, o.out) : null, frame);
   if (o.kind === 'crock') { const st = S.crockStage(o); return crockSprite(st === 'empty' ? ((o.pressed || 0) >= 2 ? 'pulp' : o.fruit?.length ? 'fruit' : 'empty') : st, st === 'live' ? Math.min(3, Math.ceil((o.yeast || 0) / 13)) : 0, frame % 2); }
   if (o.kind === 'bowl') { const n = S.doughIn(o), c = n ? S.mixTint(state, o.flour) : null, p = o.proof || 0; return bowlSprite(!n ? 'empty' : (o.knead || 0) >= 100 ? 'rise' : o.knead ? 'dough' : o.water ? 'wet' : 'flour', (o.knead || 0) >= 100 ? (p > 125 ? 1 : p > 110 ? 2 : Math.min(4, 1 + Math.floor(p / 28))) : 0, c); }
@@ -248,6 +342,8 @@ export function kitchenIcon(it) {
     case 'mill': return square('mill', millSprite(true, [38, 0.5, 0.85]));
     case 'crock': return square('crock', crockSprite('live', 3));
     case 'bowl': return square('bowl', bowlSprite('rise', 3));
+    case 'slice': return sliceIcon(it.dish, it.w, it.colours);   // Build 251
+    case 'cutboard': return square('cutboard', cutboardSprite('loaf', [[34, 0.62, 0.5]], 3, 16));
     case 'oven': return square('oven', ovenSprite(2, [32, 0.6, 0.5]));
     default: return null;
   }

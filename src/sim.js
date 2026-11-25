@@ -16,12 +16,15 @@ import { palletTake, contractNight, contractWants, noteEnRoute } from './contrac
 export * from './contracts.js';   // Build 199
 import { cookTick, bedtimeStoves, vanNight, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
+import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake } from './bakery.js';
 export * from './bakery.js';   // Build 248
+export * from './board.js';   // Build 251
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
   mill: { name: 'mill', line: true, make: () => ({ held: [], out: [], prog: 0 }) }, crock: { name: 'yeast crock', make: () => ({ stage: 'empty' }) }, bowl: { name: 'mixing bowl', make: () => ({ shape: 'loaf' }) }, oven: { name: 'oven', line: true, make: () => ({ heat: 0, tray: null }) },
+  cutboard: { name: 'cutting board', make: () => ({ bread: null, parts: [] }) },   // Build 251
 };
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
 export { collectParcels };
@@ -459,6 +462,12 @@ export function drink(state) {
 }
 export function eat(state, slotIndex) {
   const it = state.inventory.slots[slotIndex];
+  if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
+    if (state.hunger >= 97) return fail('Not hungry');
+    const gain = Math.min(100 - state.hunger, sliceFood(it)), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1);
+    state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(state.energyMax, state.energy + energy);
+    return { ok: true, msg: '', float: `Ate ${/^half|^most/.test(word) ? '' : 'a '}${word}  +${energy} energy`, gain, energy };
+  }
   if (!it || it.kind !== 'crop') return fail('Only produce can be eaten');
   const sp = state.species[it.species];
   if (state.hunger >= 97) return fail('Not hungry');
@@ -999,7 +1008,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');

@@ -3008,6 +3008,23 @@ await test('Build 250: every dish scales with its crops: a dear crop always make
   const starred = S.judgeBread(s, { shape: 'loaf', flour: [{ species: wheat.id, q: 3, qty: 12 }], water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 400 }); assert.ok(starred.total > plain.total);
   for (let g = 0; g < 4; g++) assert.ok(S.BREADS.flat.mults[g] > S.GRADES[g].mult && S.BREADS.flat.mults[g] < S.BREADS.loaf.mults[g]);
 });
+await test('Build 251: the cutting board: bread is cut where you like, thin to thick, taken off and eaten; a big end stays, an uncut loaf goes back in its bag; and cooking always adds a share, however dear the crop', async () => {
+  const CAT = await import('../src/catalog.js'), { deserialize, serialize } = await import('../src/save.js'), s = newFarm(74); s.lifetime = 20000; s.money = 20000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
+  s.inventory.slots = s.inventory.slots.map(() => null); const slot = f => s.inventory.slots.findIndex(it => it && f(it)), give = it => assert.equal(addItem(s.inventory, it), 0, 'room');
+  give({ kind: 'cutboard', qty: 1 }); s.player.x = X + 0.5; s.player.y = Y + 1.2; assert.ok(S.useItem(s, slot(it => it.kind === 'cutboard'), X, Y).ok); const o = tile(X, Y).obj; assert.equal(o.kind, 'cutboard');
+  const loaf = { kind: 'dish', dish: 'loaf', name: 'Wheat Loaf', grade: 2, each: 9, colours: [[34, 0.6, 0.5]], label: "x's Farm" }; give({ kind: 'dish', dish: 'jam', name: 'Jam', grade: 2, each: 5, qty: 1 }); assert.equal(S.putOnBoard(s, X, Y, slot(it => it.dish === 'jam')).ok, false, 'no jam'); s.inventory.slots[slot(it => it.dish === 'jam')] = null;
+  give({ ...loaf, qty: 2 }); assert.ok(S.putOnBoard(s, X, Y, slot(it => it.dish === 'loaf')).ok); assert.equal(s.inventory.slots[slot(it => it.dish === 'loaf')].qty, 1); assert.equal(S.putOnBoard(s, X, Y, slot(it => it.dish === 'loaf')).ok, false, 'one at a time');
+  assert.equal(S.takeSlices(s, X, Y).ok, false, 'uncut'); assert.ok(S.offBoard(s, X, Y).ok); assert.equal(s.inventory.slots[slot(it => it.dish === 'loaf')].qty, 2, 'back in its bag, as it was'); assert.ok(S.putOnBoard(s, X, Y, slot(it => it.dish === 'loaf')).ok);
+  assert.equal(S.cutBread(s, X, Y, 0, 0, 0).ok, false); assert.equal(S.cutBread(s, X, Y, 0, 0, 16).ok, false); assert.ok(S.cutBread(s, X, Y, 0, 0, 1).ok); assert.ok(S.cutBread(s, X, Y, 0, 1, 2).ok); assert.ok(S.cutBread(s, X, Y, 0, 2, 2).ok); assert.deepEqual(o.parts, [[[0, 1], [1, 2], [3, 2], [5, 11]]]); assert.equal(S.offBoard(s, X, Y).ok, false, 'cut: no going back');
+  const s2 = deserialize(serialize(s)); assert.deepEqual((s2.state || s2).world.tiles[Y * W.w + X].obj.parts, o.parts);
+  assert.ok(S.takeSlices(s, X, Y).ok); assert.deepEqual(o.parts, [[[5, 11]]], 'the end stays'); assert.equal(s.inventory.slots[slot(it => it.kind === 'slice' && it.w === 2)].qty, 2, 'alike stack'); assert.equal(s.inventory.slots[slot(it => it.kind === 'slice' && it.w === 1)].qty, 1);
+  assert.equal(itemName(s.inventory.slots[slot(it => it.w === 1)], s.species), 'Thin slice · Wheat Loaf');
+  const thin = S.sliceFood({ dish: 'loaf', w: 1, grade: 2 }), two = S.sliceFood({ dish: 'loaf', w: 2, grade: 2 }); assert.equal(two, thin * 2); assert.ok(two > CONFIG.needs.eatBase + CONFIG.needs.eatPerSize * 0.4, 'a slice fills more than a carrot'); assert.ok(S.sliceFood({ dish: 'loaf', w: 2, grade: 3 }) > two);
+  s.hunger = 20; s.energy = 10; const r = S.eat(s, slot(it => it.w === 2)); assert.ok(r.ok); assert.equal(s.hunger, 20 + two); assert.equal(s.energy, 10 + Math.round(two * 0.8)); s.hunger = 95; assert.equal(S.eat(s, slot(it => it.w === 2)).gain, 5, 'only what you can eat'); s.hunger = 100; assert.equal(S.eat(s, slot(it => it.w === 1)).ok, false);
+  o.parts = [[]]; o.bread = null; give({ kind: 'dish', dish: 'rolls', name: 'Wheat Rolls', grade: 2, each: 9, qty: 1 }); assert.ok(S.putOnBoard(s, X, Y, slot(it => it.dish === 'rolls' && it.kind === 'dish')).ok); assert.equal(o.parts.length, 3); assert.ok(S.cutBread(s, X, Y, 1, 0, 2).ok); assert.equal(S.toTake(o), 4); assert.ok(S.takeSlices(s, X, Y).ok); assert.equal(o.bread, null, 'an empty board');
+  // the floor
+  for (const p of [500, 5000, 1e5, 1e7]) assert.ok(S.cookedWorth(p, 3) >= p * 1.5 - 0.01, 'half as much again: ' + p); assert.ok(S.cookedWorth(400, 3) < 620); let last = 0; for (let p = 1; p < 5000; p += 3) { const v = S.gainOn(p); assert.ok(v > last); last = v; }
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

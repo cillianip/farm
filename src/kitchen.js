@@ -115,8 +115,8 @@ export const GRADES = [{ word: 'Poor', mult: 0.8 }, { word: 'Fair', mult: 1.5 },
 export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 0;   // a simple dish tops out at Fine; Excellent and Masterpiece wait for complex dishes
 // Build 250: what one crop is worth cooked. Its own price always counts; the grade adds to it, in full on the first `knee`
 // dollars and less and less above, so a dearer crop always makes a dearer dish but never multiplies out of all
-// proportion. `share`: how much of that gain it gets (a crop stirred into a dough, less than what the dish is made of).
-export const gainOn = p => { const { knee, ease } = K().pay; return p <= knee ? p : knee * Math.pow(p / knee, ease); };
+// proportion; Build 251: and never less than `floor` of it, so cooking is worth it however dear the crop gets. `share`: how much of that gain it gets (a crop stirred into a dough, less than what the dish is made of).
+export const gainOn = p => { const { knee, ease, floor } = K().pay; return p <= knee ? p : Math.max(floor * p, knee * Math.pow(p / knee, ease)); };
 export const cookedWorth = (p, mult, share = 1) => mult < 1 ? p * mult : p + (mult - 1) * share * gainOn(p);
 // Everything about the pot as it stands: taste, balance, pairs, cooking, the grade and what each jar would fetch
 export function judge(state, o) {

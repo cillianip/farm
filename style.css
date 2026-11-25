@@ -758,3 +758,8 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .kt-done .best, .kt-mbar .best { position: absolute; top: 0; bottom: 0; width: 2px; background: #6a4ab0; z-index: 2; } .kt-done .best { background: #fff5d8; }
 .kt-card { background: #fff9e6; border: 2px solid #c9a86c; padding: 10px 14px; margin-top: 6px; font-size: 8px; line-height: 1.9; display: flex; flex-direction: column; max-width: 420px; } .kt-card p { margin: 6px 0 0; } .kt-card > b { margin-bottom: 4px; }
 #panel-box[data-key="bowl"] .kt-m { grid-template-columns: 56px 1fr 46px; } .kt-parts { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+
+/* Build 251: the cutting board */
+#panel-box[data-key="cutboard"] { width: 800px; max-width: 96vw; }
+.kt-cut { display: block; width: 100%; aspect-ratio: 176 / 84; image-rendering: pixelated; border: 3px solid #3b2314; cursor: none; margin-bottom: 8px; }
+.kt-acts.row { flex-direction: row; gap: 8px; margin-bottom: 8px; }
