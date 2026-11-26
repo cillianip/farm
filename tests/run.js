@@ -3310,6 +3310,18 @@ await test('Build 268: jam aims at a fruit jam or a chilli jam; a second fruit l
   assert.equal(J([['strawberry', 12], ['blueberry', 12]], 6, 1).grade, 3, 'slow-cooked'); assert.equal(J([['carrot', 24]]).grade, 0); assert.equal(J([['tomato', 24]], 0).grade, 0);
   assert.equal(J([['strawberry', 9], ['blueberry', 9], ['chilli', 6]], 9).style, 'chilli'); assert.ok(J([['strawberry', 22], ['lavender', 2]]).grade >= 2, 'a hint of flowers'); assert.ok(J([['strawberry', 16], ['lavender', 8]]).grade <= 1);
 });
+await test('Build 269: a dish is named after up to three lead crops, A to Z; no more Harvest or Garden lumping', async () => {
+  const CAT = await import('../src/catalog.js'), B = await import('../src/bakery.js'), s = newFarm(99), sp = k => CAT.seedSpecies(s, k), pot = list => list.map(([k, q]) => ({ species: sp(k).id, q: 0, qty: q }));
+  const jam = list => S.judge(s, { dish: 'jam', pot: pot(list), sugar: 6, done: 78 }).name, soup = list => S.soupName(s, pot(list), { heat: 0 }, 0, 0);
+  assert.equal(jam([['strawberry', 12], ['blueberry', 8], ['melon', 6]]), 'Blueberry, Melon & Strawberry Jam');
+  assert.equal(jam([['strawberry', 8], ['blueberry', 12], ['melon', 6]]), 'Blueberry, Melon & Strawberry Jam', 'named A to Z: the same crops are one line at the van');
+  assert.equal(jam([['strawberry', 12], ['strawberry', 4], ['blueberry', 8]]), 'Blueberry & Strawberry Jam', 'piles of one crop count together');
+  assert.equal(soup([['pea', 6], ['bean', 6], ['carrot', 6], ['radish', 6]]).split(',').length, 2, 'four even: three named');
+  assert.ok(!/Garden|Harvest/.test(soup([['pea', 6], ['bean', 6], ['carrot', 6]])));
+  const loaf = B.breadName(s, { flour: pot([['wheat', 10], ['barley', 6], ['corn', 6]]), extra: pot([['strawberry', 2], ['blueberry', 2], ['chilli', 1]]) }, { sweet: 0 });
+  assert.ok(!/Garden|Harvest/.test(loaf) && /^Barley, Sweetcorn & Wheat Loaf with Blueberry, Chilli & Strawberry$/.test(loaf), loaf);
+  assert.equal(B.breadName(s, { flour: pot([['wheat', 10]]), extra: pot([['strawberry', 2]]) }, { sweet: 0 }), 'Strawberry Wheat Loaf', 'a short one as before');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

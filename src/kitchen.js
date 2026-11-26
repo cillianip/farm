@@ -151,12 +151,15 @@ export function judge(state, o) {
 }
 // ---------- names and notes ----------
 export const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
+// Build 269: a dish is named after its lead crops, up to three ("Pea, Bean & Carrot"), piles of one crop counted together, ties by crop
+export const leadKinds = pot => (pot || []).reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
+export const andList = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} & ${a[a.length - 1]}`;
+export const leadWords = (state, lead, cut) => { const n = lead.reduce((a, it) => a + it.qty, 0), nm = id => state.species[id]?.name || '?', main = lead.filter(it => it.qty / n >= cut); return andList((main.length ? main : lead).slice(0, 3).map(it => nm(it.species)).sort()); };   // none in the lead: an even mix, so its first three; named A to Z, so the same crops are one name at the van whatever their shares
 export function dishName(state, pot, dish, t = mixTaste(state, pot), sugar = 0) {
-  const D = DISHES[dish], lead = leadOf(pot).filter((it, i, a) => a.findIndex(b => b.species === it.species) === i), nm = id => state.species[id]?.name || '?';
+  const D = DISHES[dish], lead = leadKinds(pot);
   if (!lead.length) return `Empty pot`;
   const word = lead.some(it => state.species[it.species]?.genome.traits?.golden) ? 'Golden ' : lead.some(it => state.species[it.species]?.genome.traits?.glowing) ? 'Glowing ' : t.heat >= 0.15 ? (t.heat >= 0.45 ? 'Fiery ' : 'Spiced ') : t.floral >= 0.2 ? 'Scented ' : '';
-  const n = lead.reduce((a, it) => a + it.qty, 0), main = lead.filter(it => it.qty / n >= 0.2);
-  const what = main.length > 2 ? 'Harvest' : main.length === 2 ? `${nm(main[0].species)} & ${nm(main[1].species)}` : nm(lead[0].species);
+  const what = leadWords(state, lead, 0.2);
   return `${word}${what} ${D.name}${dish === 'jam' && !sugar ? ', no added sugar' : ''}`;   /* Build 245: what the label says, so its own line at the van */
 }
 export function tastingNote(state, pot, dish, t, pairs, bal, done, set = 0.6) {
@@ -356,10 +359,10 @@ export function judgeSoup(state, o) {
   J.name = soupName(state, pot, t, whole, smooth); J.note = soupNote(state, o, J); return J;
 }
 export function soupName(state, pot, t, whole, smooth = 0) {
-  const lead = leadOf(pot).reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty), nm = id => state.species[id]?.name || '?';
+  const lead = leadKinds(pot);
   if (!lead.length) return 'Empty pot';
   const word = lead.some(it => state.species[it.species]?.genome.traits?.golden) ? 'Golden ' : lead.some(it => state.species[it.species]?.genome.traits?.glowing) ? 'Glowing ' : t.heat >= 0.15 ? (t.heat >= 0.4 ? 'Fiery ' : 'Spiced ') : '';
-  const n = lead.reduce((a, it) => a + it.qty, 0), main = lead.filter(it => it.qty / n >= 0.2), what = main.length > 2 ? 'Garden' : main.length === 2 ? `${nm(main[0].species)} & ${nm(main[1].species)}` : nm(lead[0].species);
+  const what = leadWords(state, lead, 0.2);
   return `${word}${smooth >= 0.5 ? 'Smooth ' : ''}${what} ${whole >= 0.5 && smooth < 0.5 ? 'Broth' : 'Soup'}`;
 }
 export function soupNote(state, o, J) {

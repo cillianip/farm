@@ -10,7 +10,7 @@ import { salePrice, formatMoney } from './economy.js';
 import { dayOf, objTiles, machinePowered } from './sim.js';
 import { isFrozen, isSpoiled } from './cold.js';
 import { WILD_NAMES } from './genetics.js';
-import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem } from './kitchen.js';
+import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem, leadWords, andList } from './kitchen.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
@@ -187,9 +187,9 @@ export function judgeBread(state, d) {
 export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
 export function breadName(state, d, t) {
   const B = breadOf(d), fl = lead(d.flour), n = sum(fl), nm = id => state.species[id]?.name || '?'; if (!n) return `Empty bowl`;
-  const main = fl.filter(f => f.qty / n >= 0.25), grain = fl[0].qty / n >= 0.75 ? nm(fl[0].species) : main.length > 2 ? 'Harvest' : main.length === 2 ? `${nm(main[0].species)} & ${nm(main[1].species)}` : nm(fl[0].species);
-  const ex = lead(d.extra).filter(it => it.species !== fl[0].species), add = !ex.length ? '' : ex.length === 1 ? nm(ex[0].species) + ' ' : ex.length === 2 ? `${nm(ex[0].species)} & ${nm(ex[1].species)} ` : 'Garden ';
-  return `${d.sugar && t.sweet >= 0.4 ? 'Sweet ' : ''}${add}${grain} ${B.name}`;
+  const grain = fl[0].qty / n >= 0.75 ? nm(fl[0].species) : leadWords(state, fl, 0.25);   // Build 269: up to three flours by name
+  const ex = lead(d.extra).filter(it => it.species !== fl[0].species).slice(0, 3), add = andList(ex.map(it => nm(it.species)).sort()), long = ex.length + grain.split(/, | & /).length > 3;   // a long list of extras goes after "with"
+  return `${d.sugar && t.sweet >= 0.4 ? 'Sweet ' : ''}${add && !long ? add + ' ' : ''}${grain} ${B.name}${add && long ? ' with ' + add : ''}`;
 }
 // one line: what is holding it back most, and what would help
 export function breadNote(state, d, J) {
