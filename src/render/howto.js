@@ -4,7 +4,7 @@ import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
 import { chestSprite, pipeSprite, pickerSprite } from './sprites.js';
-import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon } from './kitchen.js';
+import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite } from './kitchen.js';
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
 const FONT = '"Press Start 2P", monospace';
@@ -71,6 +71,15 @@ const CARDS = {
       { x: 60, y: 166, label: 'Chop it', opt: true, art: () => cutboardSprite('chop', [[28, 0.7, 0.5]], 3, 16), tip: 'If you like: chunks stay hearty, diced cooks quicker, fine melts in. Keep chopping on the board to cut finer.' },
       { x: 306, y: 88, label: 'Croutons', opt: true, art: () => sliceIcon('loaf', 2, [CRUST]), tip: 'If you like: day-old slices of bread on top, a step up in price. Fresh bread is for eating.' }],
       edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 6, 1], [6, 1, 1], [7, 4, 1]] },
+    machine: { nodes: [   // Build 263
+      { x: 36, y: 88, label: 'Field', art: () => pickerSprite(0, true, 0), add: [[() => crop('carrot'), '']], tip: 'Pickers put the crops on a belt. Two or three belts in, with an amount for each, keep a mix.' },
+      { x: 112, y: 88, label: 'Soup kettle', art: f => stockpotSprite(BROTH, true, f), steam: true, add: [[drop, 'PIPE'], [saltIcon, 'SALT']], tip: 'Set the batch, the water for each crop, the salt, the heat and how long it simmers. Pipe from the well under it.' },
+      { x: 188, y: 88, label: 'Packer', art: f => packerSprite({ dish: 'soup', colours: [BROTH] }, f), add: [[() => tubSprite(null), 'TUBS']], tip: 'Tubs it under your label.' },
+      { x: 274, y: 88, label: 'Crate', big: true, art: () => tubSprite([BROTH, GREEN]), face: [8, 12], tip: 'A belt into the dispatch crate. It keeps a day: freeze what the van can\'t take tonight.' },
+      { x: 274, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van empties it every night.' },
+      { x: 150, y: 166, label: 'Chest', opt: true, art: () => chestSprite(false, false, 0), add: [[() => sliceIcon('loaf', 2, [CRUST]), '']], tip: 'A field chest with power line under it: salt, tubs and day-old bread for croutons come out of it by themselves.' },
+      { x: 60, y: 166, label: 'Chopper', opt: true, art: f => chopperSprite([28, 0.7, 0.5], f), tip: 'If you like: set to chunks, diced or fine, on the way in.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [5, 2, 1], [0, 6, 1], [6, 1, 1]] },
   },
 };
 export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup']];

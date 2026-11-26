@@ -3246,6 +3246,33 @@ await test('Build 262: soup: water makes it soup once the ladder opens it; cut s
   tile(X + 2, Y).obj = { kind: 'stove', ...S.STATIONS.stove.make(), pot: [{ species: onion.id, q: 0, qty: 4 }], done: 30, heat: 2 }; s.can.water = 8; assert.match(S.addWater(s, X + 2, Y, 1).msg, /jam on the boil/);
   const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X + 1].obj.kind, 'stove');
 });
+await test('Build 263: the soup kettle: crops, salt and day-old bread in, water off the pipe, simmered as set, tubs at the packer; the chopper set to a size; set like a kept soup; its own rung', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(93); s.lifetime = 20000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, sp = k => CAT.seedSpecies(s, k), carrot = sp('carrot'), potato = sp('potato'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
+  for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev = (s.lineRev || 0) + 1;
+  s.inventory.slots = s.inventory.slots.map(() => null); const inv = s.inventory.slots, run = m => { for (let i = 0; i < m; i++) { S.factoryTick(s, 1); } };
+  s.kitchen.sold = { jam: 400, bread: 400, soup: 10 }; s.kitchen.rungs = { bakery: true, soup: true }; assert.match(S.rungBlock(s, 'stockpot'), /48 tubs of soup/); s.kitchen.sold.soup = 48; assert.equal(S.rungBlock(s, 'stockpot'), null);
+  const put = (x, y, ob) => { const t = tile(x, y); t.obj = ob; t.kfloor = true; t.line = true; t.tilled = false; t.crop = null; t.belt = false; return ob; }, pot = put(X + 2, Y, { kind: 'stockpot', ...S.STATIONS.stockpot.make() }); s.lineRev++;
+  inv[0] = S.choppedItem(s, carrot.id, 0, 12, s.minutes, 2); inv[1] = S.choppedItem(s, potato.id, 0, 12, s.minutes, 1); inv[2] = { kind: 'salt', qty: 8 };
+  for (const i of [0, 1, 2]) assert.ok(S.loadFactory(s, X + 2, Y, i).ok); assert.equal(pot.saltBox, 8); assert.equal(pot.pot.find(p => p.cut).size, 2, 'diced stays diced');
+  for (const [k, v] of [['water', 100], ['salt', 6], ['mins', 40], ['heat', 2]]) S.setFactory(s, X + 2, Y, k, v); const pre = S.stockpotJudge(s, pot); assert.ok(pre.n === 24 && pre.jars === 12);
+  run(1); assert.match(pot.need.msg, /No water/); assert.ok(!S.potStarted(pot));
+  { const well = (await import('../src/world.js')).BUILDINGS.well, path = []; let cx = well.x, cy = well.y + 1; while (cx !== X + 2) { path.push([cx, cy]); cx += Math.sign(X + 2 - cx); } while (cy !== Y) { path.push([cx, cy]); cy += Math.sign(Y - cy); } path.push([X + 2, Y], [X + 2, Y + 1]); for (const [a, b] of path) tile(a, b).pipe = true; let n = 0; for (const [a, b] of path) if (!tile(a, b).obj && !tile(a, b).belt && n < 3) { tile(a, b).tilled = false; tile(a, b).crop = null; tile(a, b).obj = { kind: 'pump', level: 2, fuel: 9 }; n++; } s.pipeRev = (s.pipeRev || 0) + 1; } assert.ok(S.pipeFed(s, X + 2, Y), 'fed');
+  run(1); assert.equal(pot.need, null); assert.ok(S.potStarted(pot)); assert.equal(pot.waterIn, 24); assert.equal(pot.saltBox, 2); inv[3] = { kind: 'crop', species: potato.id, q: 0, qty: 2 }; assert.match(S.loadFactory(s, X + 2, Y, 3).msg, /simmering/); assert.equal(S.emptyFactory(s, X + 2, Y).ok, false);
+  run(39); assert.ok(!S.potStarted(pot), 'done'); const out = pot.out[0].g; assert.equal(out.kind, 'loose'); assert.equal(out.dish, 'soup'); assert.equal(pot.out[0].qty, 12); assert.equal(out.grade, pre.grade, 'the preview was right'); assert.ok(out.grade >= 2, out.name); assert.ok(out.made != null);
+  const e = s.kitchen.book[out.name]; assert.equal(e.dish, 'soup'); assert.equal(e.mix.water, 24); assert.equal(e.mix.mins, 40);
+  // croutons: day-old slices only, by hand or from the chests on its line
+  S.setFactory(s, X + 2, Y, 'croutons', 2); inv[0] = S.choppedItem(s, carrot.id, 0, 12, s.minutes, 1); inv[1] = { kind: 'crop', species: potato.id, q: 0, qty: 12 }; S.loadFactory(s, X + 2, Y, 0); S.loadFactory(s, X + 2, Y, 1); inv[2] = { kind: 'salt', qty: 8 }; S.loadFactory(s, X + 2, Y, 2);
+  run(1); assert.match(pot.need.msg, /day-old bread/); inv[4] = { kind: 'slice', dish: 'loaf', name: 'Wheat Loaf', grade: 2, w: 2, made: s.minutes, qty: 2 }; assert.match(S.loadFactory(s, X + 2, Y, 4).msg, /Day-old/); inv[4].made = s.minutes - 1440; assert.ok(S.loadFactory(s, X + 2, Y, 4).ok); run(1); assert.equal(pot.need, null); assert.equal(pot.croutons, 2);
+  // too little water on high: it takes it off as it starts to catch
+  run(60); pot.out = []; for (const [k, v] of [['water', 40], ['heat', 3], ['mins', 360], ['croutons', 0]]) S.setFactory(s, X + 2, Y, k, v); inv[0] = { kind: 'crop', species: potato.id, q: 0, qty: 24 }; S.loadFactory(s, X + 2, Y, 0); inv[2] = { kind: 'salt', qty: 8 }; S.loadFactory(s, X + 2, Y, 2); run(200); assert.ok(pot.out.length && !S.potStarted(pot), 'taken off before it burnt');
+  // the packer: tubs out of a chest on its line
+  const pk = put(X + 3, Y, { kind: 'packer', ...S.STATIONS.packer.make() }), ch = put(X + 3, Y + 1, { kind: 'chest', level: 0, slots: Array(16).fill(null) }); ch.slots[0] = { kind: 'tub', qty: 12 }; s.lineRev++; pk.box = [S.goodsPile(out, 3)]; run(10); assert.equal(pk.out[0].g.kind, 'dish'); assert.equal(pk.out[0].g.dish, 'soup'); assert.ok(pk.tubs > 0 && pk.tubs < 12);
+  // the chopper, set fine: slower, and fine comes out
+  const cp = put(X + 1, Y + 1, { kind: 'chopper', ...S.STATIONS.chopper.make() }); s.lineRev++; S.setFactory(s, X + 1, Y + 1, 'size', 3); assert.equal(S.chopperRate(cp), KC.chopper.perHour / 3); cp.box = [{ species: carrot.id, q: 0, qty: 4 }]; run(10); assert.ok(cp.out[0], JSON.stringify(cp.need)); assert.equal(cp.out[0].g.size, 3);
+  // set like a kept soup
+  assert.ok(S.keepRecipe(s, out.name).ok); for (const k of ['water', 'mins', 'salt']) S.setFactory(s, X + 2, Y, k, 0); assert.ok(S.setLike(s, X + 2, Y, out.name).ok); const F = S.factorySet(pot); assert.equal(F.water, 100); assert.equal(F.mins, 40); assert.equal(F.salt, 6); assert.equal(F.batch, 24); assert.deepEqual(S.recipeWants(pot, e).map(w => w[2]).sort(), [1, 2]);
+  assert.equal(S.likeFor('mixer')(e), false, 'not bread'); const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X + 2].obj.kind, 'stockpot');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

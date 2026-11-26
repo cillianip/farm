@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 262,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 263,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -235,7 +235,8 @@ export const CONFIG = {
     // Build 262: two cuts chop a crop in chunks, four dice it, six chop it fine (`sizes`: the cuts for each)
     chop: { batch: 12, cuts: 2, sizes: [2, 4, 6], quick: 0.4, mult: 0.2, inDough: 0.5 }, chopper: { price: 1400, power: 2, perHour: 90, holds: 24, out: 24 },
     mixer: { price: 6000, power: 3, minutes: 20, flour: 12, out: 4, box: 24 }, proofer: { price: 4000, power: 1, holds: 8 }, tunnel: { price: 8000, holds: 3, extra: 1, out: 24 }, vat: { price: 4000, power: 1, cap: 60, keep: 12, sugarBox: 24, perSugar: 4, grow: 0.15, cups: 0.25 },
-    kettle: { price: 2600, sugarBox: 48, out: 24, extra: 1 }, packer: { price: 1800, power: 2, perHour: 60, holds: 24, box: 24, out: 24 },
+    kettle: { price: 2600, sugarBox: 48, out: 24, extra: 1 }, stockpot: { price: 3500, power: 1, extra: 1, box: 24, out: 24 },   // Build 263: the soup kettle draws a point over the stove's heat
+    packer: { price: 1800, power: 2, perHour: 60, holds: 24, box: 24, out: 24 },
     // Build 258: the ladder. need: sold at Good or better, by type; fee: paid once to open it; items: what it lets you order. copyGrowth: each machine you have makes the next dearer
     // Build 262: soup. Water in the pot makes it soup. soften: how far a chunk softens a minute for each point of the heat's rate, times its size's `speed` (whole, chunks, diced, fine); raw under `raw`, mush past `mush` (whole and fine never do);
     // boil: cups a minute each heat boils off; under `dry` cups a crop it catches; rich: the band of crops given up for each cup; past `deepRich`, slow and long (`deepMins`) it is a broth and earns `deep`; tender chunks earn `hearty`; a stale slice tops `crouton.tubs` tubs; a pour of the can is `pour` cups
@@ -246,7 +247,8 @@ export const CONFIG = {
       { id: 'jamline', name: 'Jam machines', need: { jam: 48 }, items: ['kettle', 'packer', 'chopper'] },
       { id: 'bakery', name: 'the bakery', title: 'Bread', need: { jam: 300 }, fee: 6000, items: ['mill', 'crock', 'bowl', 'oven', 'salt', 'breadbags', 'fridge', 'freezer'] },
       { id: 'breadline', name: 'Bread machines', need: { bread: 48 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] },
-      { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 300 }, fee: 25000, items: ['tubs'] }],
+      { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 300 }, fee: 25000, items: ['tubs'] },
+      { id: 'soupline', name: 'Soup machines', need: { soup: 48 }, items: ['stockpot'] }],
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night

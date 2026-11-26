@@ -80,7 +80,7 @@ export function itemName(it, species) {
   if (it.kind === 'sugarworks') return 'Sugar works';
   if (it.kind === 'flour') return `${species[it.species]?.name || '?'} flour`;   // Build 248: the bakery
   if (it.kind === 'tray') return `Tray: ${it.name || 'dough'}`;
-  { const nm = { yeast: 'Yeast', salt: 'Salt', breadbag: 'Bread bag', mill: 'Mill', crock: 'Yeast crock', bowl: 'Mixing bowl', oven: 'Oven', cutboard: 'Cutting board', fridge: 'Fridge', freezer: 'Freezer', kettle: 'Jam kettle', packer: 'Packer', mixer: 'Mixer', proofer: 'Proofer', tunnel: 'Belt oven', vat: 'Yeast vat', chopper: 'Chopper' }[it.kind]; if (nm) return nm; }
+  { const nm = { yeast: 'Yeast', salt: 'Salt', breadbag: 'Bread bag', mill: 'Mill', crock: 'Yeast crock', bowl: 'Mixing bowl', oven: 'Oven', cutboard: 'Cutting board', fridge: 'Fridge', freezer: 'Freezer', kettle: 'Jam kettle', packer: 'Packer', mixer: 'Mixer', proofer: 'Proofer', tunnel: 'Belt oven', vat: 'Yeast vat', chopper: 'Chopper', stockpot: 'Soup kettle' }[it.kind]; if (nm) return nm; }
   if (it.kind === 'chopped') return `${['', 'Chopped', 'Diced', 'Finely chopped'][it.size || 1]} ${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 256
   if (it.kind === 'slice') return `${pieceWord(it.dish, it.w)} · ${it.name}`;   // Build 251
   if (it.kind === 'kfloor') return 'Kitchen floor';

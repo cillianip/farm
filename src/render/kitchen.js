@@ -249,6 +249,24 @@ export function kettleSprite(fill = null, on = false, frame = 0) {
     if (on) { P.rect(4, 24, 6, 2, '#f08a2a'); P.px(5 + frame % 3, 23, '#ffd27a'); P.px(8 - frame % 2, 24, '#ffd27a'); } else P.rect(4, 24, 6, 1, '#3a3030');   // the burner
   });
 }
+// Build 263: the soup kettle (16×28): a tall steel stockpot on a gas ring, a water pipe bent over its rim from behind,
+// a dial and a green control box; the soup shows at the top and bubbles when it is on
+export function stockpotSprite(fill = null, on = false, frame = 0) {
+  return sprite(`stockpot${ckey(fill)}${on ? 1 : 0}${frame}`, 16, 28, P => {
+    const st = '#aab3bf', hi = '#dde3ea', lo = '#7d8693', dk = '#4f5763', pipe = '#6f8ea6', pipeHi = '#a9c4d8', wood = '#9a6438', woodHi = '#c98a52';
+    P.rect(1, 26, 14, 2, 'rgba(30,20,10,0.3)');
+    P.rect(0, 2, 2, 11, pipe); P.rect(0, 2, 1, 11, pipeHi); P.rect(0, 1, 6, 2, pipe); P.rect(0, 1, 6, 1, pipeHi); P.rect(4, 3, 2, 2, pipe); P.px(4, 3, pipeHi); P.rect(0, 6, 3, 2, '#c94a3a'); P.px(0, 6, '#e87a6a');   // the water pipe over the rim, its red valve
+    P.rect(11, 2, 2, 6, wood); P.rect(11, 2, 1, 6, woodHi); P.rect(10, 1, 3, 1, wood);   // a ladle left in it
+    P.rect(2, 7, 13, 1, hi); P.rect(2, 8, 13, 1, lo);   // the lip
+    if (fill) { P.rect(3, 8, 11, 1, soupColour(fill)); P.px([5, 8, 10, 6][frame], 8, soupColour(fill, 0.15)); if (on) { P.px([9, 5, 7, 4][frame], 7, soupColour(fill, 0.08)); P.px([4, 9, 6, 8][frame], 5 + frame % 2, 'rgba(240,240,240,0.75)'); } } else P.rect(3, 8, 11, 1, '#3a3f48');
+    P.rect(3, 9, 11, 12, st); P.rect(3, 9, 2, 12, hi); P.rect(12, 9, 2, 12, lo); P.rect(4, 21, 9, 1, st); P.rect(4, 21, 1, 1, hi); P.rect(11, 21, 2, 1, lo); P.rect(5, 22, 7, 1, dk);   // the pot, rounded at the foot
+    P.rect(1, 10, 2, 2, dk); P.rect(14, 10, 2, 2, dk); P.px(1, 10, lo); P.px(15, 10, lo); P.px(4, 10, '#eef2f6'); P.px(12, 10, dk);   // handles and rivets
+    P.rect(6, 13, 4, 1, dk); P.rect(5, 14, 6, 3, dk); P.rect(6, 17, 4, 1, dk); P.rect(6, 14, 4, 3, '#f3ead2'); P.px(6, 16, '#3b2314'); P.px(7, 15, '#3b2314'); P.px(8, on && frame % 2 ? 15 : 14, '#c8382a'); P.px(9, 16, '#d9a84e');   // the round dial, its needle
+    P.rect(5, 18, 6, 2, '#4f8a78'); P.rect(5, 18, 6, 1, '#79b5a2'); P.px(9, 19, on ? '#8ef07a' : '#5a6a50');   // the switch plate
+    P.rect(2, 23, 13, 1, '#5a5a66'); P.rect(2, 24, 13, 1, '#3a3a42'); P.rect(3, 25, 2, 1, '#2c2c33'); P.rect(12, 25, 2, 1, '#2c2c33');   // the gas ring
+    if (on) for (const x of [5, 8, 11]) { P.px(x, 22, '#6fb1e8'); P.px(x + (frame % 2), 22, frame % 2 ? '#ffd27a' : '#a9d8f7'); }
+  });
+}
 // the packer (16×24): a green machine with rollers through it, a window with what it is packing, a roll of your labels on top
 export function packerSprite(g = null, frame = 0) {
   return sprite(`packer${g?.dish || ''}${ckey(g?.colours?.[0])}${frame}`, 16, 24, P => {
@@ -258,7 +276,7 @@ export function packerSprite(g = null, frame = 0) {
     P.rect(11, 2, 3, 4, '#d9a84e'); P.px(12, 1, frame % 2 ? '#ff6a4a' : '#8a3a2a');   // a lamp
     P.rect(1, 6, 14, 11, c); P.rect(1, 6, 14, 1, hi); P.rect(1, 6, 1, 10, hi); P.rect(14, 7, 1, 10, lo); P.rect(1, 16, 14, 1, dk);
     P.rect(3, 8, 10, 7, '#1c2a28'); P.rect(3, 8, 10, 1, '#0f1817'); P.rect(3, 14, 10, 1, '#3f4f4c');   // the window
-    if (g) { const x = 4 + [0, 1, 3, 4][frame]; if (g.dish === 'jam') { P.rect(x, 10, 4, 4, jamColour(g.colours?.[0])); P.rect(x, 9, 4, 1, '#e2c35a'); P.px(x, 10, 'rgba(255,255,255,0.6)'); P.rect(x + 1, 12, 2, 1, '#f3ead2'); } else { P.rect(x, 11, 4, 3, '#e9dcc0'); P.rect(x, 10, 4, 1, tint(g.colours?.[0] || [32, 0.6, 0.5])); P.rect(x + 1, 12, 2, 1, '#4a7f3a'); } }
+    if (g) { const x = 4 + [0, 1, 3, 4][frame]; if (g.dish === 'soup') { P.rect(x, 9, 4, 1, '#f4f1ea'); P.rect(x, 10, 4, 4, soupColour(g.colours?.[0])); P.rect(x, 11, 4, 1, '#f5e6c3'); P.px(x, 10, 'rgba(255,255,255,0.6)'); } else if (g.dish === 'jam') { P.rect(x, 10, 4, 4, jamColour(g.colours?.[0])); P.rect(x, 9, 4, 1, '#e2c35a'); P.px(x, 10, 'rgba(255,255,255,0.6)'); P.rect(x + 1, 12, 2, 1, '#f3ead2'); } else { P.rect(x, 11, 4, 3, '#e9dcc0'); P.rect(x, 10, 4, 1, tint(g.colours?.[0] || [32, 0.6, 0.5])); P.rect(x + 1, 12, 2, 1, '#4a7f3a'); } }
     P.rect(frame < 2 ? 6 : 8, 8, 2, 2, st); P.px(frame < 2 ? 6 : 8, 8, sl);   // the arm
     P.rect(0, 17, 16, 3, sd); for (let i = 0; i < 4; i++) { P.rect(i * 4 + frame % 2, 17, 2, 3, st); P.px(i * 4 + frame % 2, 17, sl); } P.rect(0, 20, 16, 1, '#2e323d'); P.rect(2, 21, 2, 2, dk); P.rect(12, 21, 2, 2, dk);   // rollers
   });
@@ -476,6 +494,7 @@ const CUT_FULL = { loaf: 16, rolls: 4, flat: 8 };
 // each bakery station as it stands, for the world, your arms and its panel
 export function bakeryLook(S, state, o, frame = 0) {
   if (o.kind === 'kettle') return kettleSprite(o.pot?.length ? S.potColour(state, o) : null, o.done > 0, frame % 4);   // Build 254
+  if (o.kind === 'stockpot') return stockpotSprite(o.pot?.length ? S.soupColours(state, o.pot)[0] : null, S.potStarted(o) && !o.need && !o.off, frame % 4);   // Build 263
   if (o.kind === 'chopper') return chopperSprite(o.box?.[0] ? S.choppedItem(state, o.box[0].species, 0, 1).colours[0] : null, o.box?.length && !o.need && !o.off ? frame % 4 : 0);   // Build 256
   if (o.kind === 'mixer') return mixerSprite(o.flour?.length ? S.mixTint(state, o.flour) : null, o.prog > 0 ? frame % 4 : 0, o.prog > 0);   // Build 255
   if (o.kind === 'proofer') return prooferSprite(Math.min(4, Math.ceil((o.trays || []).length / 2)), (o.trays || [])[0]?.tint || null);
@@ -516,6 +535,7 @@ export function kitchenIcon(it) {
     case 'bowl': return square('bowl', bowlSprite('rise', 3));
     case 'loose': return looseIcon(it.dish, it.colours);   // Build 254
     case 'kettle': return square('kettle', kettleSprite([350, 0.7, 0.45], true, 1));
+    case 'stockpot': return square('stockpot', stockpotSprite([28, 0.6, 0.5], true, 1));   // Build 263
     case 'chopped': return choppedIcon(it.colours, it.size || 1);   // Build 256
     case 'chopper': return square('chopper', chopperSprite([100, 0.6, 0.45], 1));
     case 'mixer': return square('mixer', mixerSprite([38, 0.5, 0.8], 1, true));
