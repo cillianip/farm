@@ -10,7 +10,7 @@ import { salePrice, formatMoney } from './economy.js';
 import { dayOf, objTiles, machinePowered } from './sim.js';
 import { isFrozen, isSpoiled } from './cold.js';
 import { WILD_NAMES } from './genetics.js';
-import { tasteOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem } from './kitchen.js';
+import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem } from './kitchen.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
@@ -128,6 +128,18 @@ export const BREADS = {
 export const breadOf = d => BREADS[d?.shape] || BREADS.loaf;
 export const BREAD_TARGET = { sweet: [0.1, 0.75], tart: [0, 0.25], earthy: [0.2, 0.75], green: [0, 0.2], heat: [0, 0.28], floral: [0, 0.28], body: [0, 1] };
 const BREAD_WEIGHT = { sweet: 1, tart: 1, earthy: 0.8, green: 1.4, heat: 0.8, floral: 0.8, body: 0 };
+// Build 267: what a loaf aims at. Plain is the flour's own taste, and tops out below a loaf with something in it; a savoury,
+// fruit or spiced loaf is the flour moved so far by what is stirred in (and sugar), so it works for any flour, bred ones too,
+// and wants the right amount of the right thing. Each taste falls off gently from its ideal.
+export const BREAD_STYLES = { plain: { word: 'plain', cap: 0.9, shift: {} }, savoury: { word: 'savoury', shift: { green: 0.09, tart: 0.03, sweet: -0.03 } }, fruit: { word: 'fruit', shift: { sweet: 0.2, tart: 0.1, earthy: -0.12, green: -0.02 } }, spiced: { word: 'spiced', shift: { heat: 0.1, tart: 0.06, green: 0.05, sweet: -0.03 } } };
+export const BREAD_TASTES = [['sweet', 'Sweet'], ['tart', 'Sharp'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral']];
+export const BREAD_TOL = { sweet: 0.08, tart: 0.04, earthy: 0.1, green: 0.04, heat: 0.04, floral: 0.05 };
+const BREAD_W = { sweet: 1, tart: 0.6, earthy: 0.6, green: 1, heat: 0.8, floral: 0.8 };
+export const breadIdeal = (base, style) => Object.fromEntries(BREAD_TASTES.map(([k]) => [k, Math.max(0, (base[k] || 0) + (BREAD_STYLES[style].shift[k] || 0))]));
+export function breadPeak(t, base) {
+  let best = null; for (const style of Object.keys(BREAD_STYLES)) { const I = breadIdeal(base, style), per = {}; let c = 0, w = 0; for (const [k] of BREAD_TASTES) { const d = (t[k] - I[k]) / BREAD_TOL[k]; per[k] = Math.exp(-0.5 * d * d); c += BREAD_W[k] * per[k]; w += BREAD_W[k]; } const fit = c / w * (BREAD_STYLES[style].cap || 1); if (!best || fit > best.fit) best = { style, fit, peak: c / w, per, ideal: I }; }
+  return best;
+}
 export function breadPairs(t, fruity = false) {
   const out = [];
   if (fruity && t.sweet >= 0.35 && t.tart >= 0.08 && t.tart <= 0.25) out.push({ k: 'fruit', good: 0.06, word: 'a sharp bite of fruit' });
@@ -156,9 +168,10 @@ export function judgeBread(state, d) {
   if (all) for (const [k] of TASTES) t[k] = r2(t[k] / all); if (all && d.sugar) t.sweet = r2(t.sweet + d.sugar / all * K().sugar.sweet);
   let gluten = 0, soak = 0; for (const f of d.flour || []) { const [g, w] = flourOf(state, state.species[f.species]); gluten += g * f.qty; soak += w * f.qty; } if (n) { gluten = r2(gluten / n); soak = soak / n; }
   const feel = n && soak ? (d.water || 0) / n / soak : 0, weigh = n ? 1 - K().bowl.heavy * clamp((ex / n - K().bowl.light) / (1 - K().bowl.light)) : 1, lift = r2(gluten * weigh * riseHeld((d.knead || 0) >= 100 ? d.proof || 0 : d.yeast && B.lift[0] ? 100 : 0));   // not kneaded yet: as if it rose well
-  let miss = 0, ws = 0; for (const [k] of TASTES) { const [lo, hi] = BREAD_TARGET[k], w = BREAD_WEIGHT[k], v = t[k]; ws += w; miss += w * (v < lo ? lo - v : v > hi ? v - hi : 0); }
-  const fruity = (d.extra || []).some(it => crockFruit(state.species[it.species])), pairs = breadPairs(t, fruity);
-  const balance = clamp(0.94 - 2.2 * miss / ws + clamp(pairs.reduce((a, p) => a + p.good, 0), -0.3, 0.1));   // a plain bread is good; something in it can make it better
+  const base = Object.fromEntries(TASTES.map(([k]) => [k, 0])); for (const it of d.flour || []) { const v = tasteOf(state.species[it.species], state); for (const [k] of TASTES) base[k] += v[k] * it.qty / Math.max(1, n); }
+  const fruity = (d.extra || []).some(it => crockFruit(state.species[it.species])), pairs = breadPairs(t, fruity), P = breadPeak(t, base);
+  { const wet = all ? (d.extra || []).reduce((a, it) => a + Math.max(0, textureOf(state, state.species[it.species])[1] - 0.7) / 0.3 * it.qty, 0) / all : 0; if (wet > 0.03) pairs.push({ k: 'soggy', good: -Math.min(0.4, (wet - 0.03) * 3), word: 'soggy: too watery a crop for a dough' }); }   // Build 267: lettuce, cucumber, melon and the like wet a dough through
+  const balance = n ? clamp(P.fit + 0.3 * clamp(pairs.filter(p => p.good > 0).reduce((a, p) => a + p.good, 0), 0, 0.12) + clamp(pairs.filter(p => p.good < 0).reduce((a, p) => a + p.good, 0), -0.4, 0)) : 0;   // Build 267: a plain bread is good; the right thing in it, in the right amount, makes it better
   const water = band(feel, B.water, 2.2), salt = saltScore(d.salt || 0, n), rise = lift < B.lift[0] ? Math.max(0.1, Math.pow(lift / B.lift[0], 2.5)) : lift > B.lift[1] ? clamp(1 - 1.4 * (lift - B.lift[1]), 0.45) : 1;
   const inOven = (d.baked || 0) > 0, bake = inOven ? bakeScore(d.baked) : 1, heat = inOven && d.bakeMins ? clamp(1 - 0.12 * Math.abs(d.heatMins / d.bakeMins - B.heat), 0.6) : 1;
   const craft = water * salt * rise * bake * heat, stars = all ? [...(d.flour || []), ...(d.extra || [])].reduce((a, it) => a + (it.q || 0) * it.qty, 0) / all / 3 : 0, slow = d.yeast ? clamp(((d.riseMins || 0) - 150) / 170) : 0, cold = d.yeast ? clamp((d.cold || 0) / K().fridge.coldMins) : 0;   // Build 252: overnight in the fridge
@@ -168,7 +181,7 @@ export function judgeBread(state, d) {
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), worth = list => (list || []).reduce((a, it) => a + price(it) * it.qty, 0), sugarW = (d.sugar || 0) * K().sugar.worth, inM = grade ? mult : 0.8;
   const pinches = Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth, inIt = r2(worth(d.extra) + sugarW), raw = r2(worth(d.flour) + pinches + inIt);
   const total = r2((d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pinches * mult + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), inM, it.cut ? K().chop.inDough : K().pay.inDough) * it.qty, 0) + cookedWorth(sugarW, inM, K().pay.inDough));
-  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
+  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, style: P.style, peak: P.peak, per: P.per, ideal: P.ideal, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
   J.name = breadName(state, d, t); J.note = breadNote(state, d, J); return J;
 }
 export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
@@ -194,9 +207,10 @@ export function breadNote(state, d, J) {
   else if (kneaded && J.lift > B.lift[1]) says.push([J.rise, 'Puffy for a flatbread: less yeast, or less time.']);
   if (baked && J.bake < 1) says.push([J.bake, d.baked < K().oven.window[0] ? 'Pale: longer in the oven.' : 'Too dark: out sooner.']);
   if (baked && J.heat < 0.95) says.push([J.heat, B.heat === 3 ? 'It wants a hotter oven.' : d.heatMins / d.bakeMins > B.heat ? 'The oven was too hot for it.' : 'The oven was too cool for it.']);
-  if (J.balance < 0.9) says.push([J.balance, bad ? `${bad.word[0].toUpperCase() + bad.word.slice(1)}.` : t.sweet > BREAD_TARGET.sweet[1] ? 'Too sweet for a bread.' : t.heat > BREAD_TARGET.heat[1] ? 'Too hot: fewer of those.' : t.floral > BREAD_TARGET.floral[1] ? 'Soapy: fewer flowers.' : t.tart > BREAD_TARGET.tart[1] ? 'Sour.' : 'The taste is off for a bread.']);
+  if (J.balance < 0.85 && J.ex) { const miss = BREAD_TASTES.map(([k]) => k).sort((a, b) => J.per[a] - J.per[b])[0], hi = t[miss] > J.ideal[miss], w = BREAD_STYLES[J.style].word;   // Build 267: what keeps it from the loaf it is nearest
+    says.push([J.balance, bad ? `${bad.word[0].toUpperCase() + bad.word.slice(1)}.` : ({ sweet: hi ? `Too sweet for a ${w} loaf.` : 'It wants more sweetness: more fruit, or a spoon of sugar.', tart: hi ? 'Sour.' : 'It wants a sharp bite.', earthy: hi ? 'Heavy and earthy.' : 'Thin on the grain: less stirred in.', green: hi ? 'Too leafy.' : 'It wants more of the savoury things: an onion, garlic.', heat: hi ? 'Too hot: fewer of those.' : 'It wants a little more warmth.', floral: hi ? 'Soapy: fewer flowers.' : '' })[miss] || 'The taste is off for a bread.']); }
   says.sort((a, b) => a[0] - b[0]);
-  const head = !says.length ? `${d.shape === 'rolls' ? '' : 'A '}${J.grade >= 3 ? 'fine' : J.grade === 2 ? 'good, honest' : 'plain'} ${B.name.toLowerCase()}`.replace(/^./, c => c.toUpperCase()) : '';
+  const head = !says.length ? `${d.shape === 'rolls' ? '' : 'A '}${J.grade >= 3 ? 'fine' : J.grade === 2 ? 'good, honest' : 'plain'} ${J.style !== 'plain' ? BREAD_STYLES[J.style].word + ' ' : ''}${B.name.toLowerCase()}`.replace(/^./, c => c.toUpperCase()) : '';
   return says.length ? says[0][1] : `${head}${J.cold >= 0.6 ? ', deep in flavour from a night in the cold' : ''}${good ? `: ${good.word}` : J.stars < 0.2 && J.grade < 3 ? (d.yeast && J.slow < 0.5 ? `. A slower rise, a night in the fridge, starred grain or ${J.ex ? 'something tastier' : 'something'} in the dough would lift it` : `. Starred grain or ${J.ex ? 'something tastier' : 'something'} in the dough would lift it`) : ''}.`;
 }
 

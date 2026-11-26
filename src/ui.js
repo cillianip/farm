@@ -997,6 +997,7 @@ export class UI {
   }
   // a meter with the band it should land in, and your best go at this bread marked on it
   bandMeter(label, [lo, hi], top, mark = null) { const m = el('div', 'kt-m'); m.innerHTML = `<span>${label}</span><div class="kt-mbar"><i class="band" style="left:${lo / top * 100}%;width:${(Math.min(hi, top) - lo) / top * 100}%"></i>${mark != null ? `<i class="best" title="Your best" style="left:${Math.min(100, mark / top * 100)}%"></i>` : ''}<b></b></div><em></em>`;
+    m.band = (a, b) => { lo = a; hi = b; const i = m.querySelector('.band'); i.style.left = a / top * 100 + '%'; i.style.width = (Math.min(b, top) - a) / top * 100 + '%'; };   // Build 267: a band that moves
     m.set = (v, word, ok = v >= lo && v <= hi) => { m.querySelector('b').style.left = `calc(${Math.min(100, v / top * 100)}% - 2px)`; m.querySelector('em').textContent = word ?? (ok ? 'on' : v < lo ? 'low' : 'high'); m.className = 'kt-m ' + (ok ? 'ok' : 'off'); }; return m; }
   openBowl(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'bowl') return; const BW = CONFIG.kitchen.bowl;
@@ -1025,8 +1026,8 @@ export class UI {
       // the dough against the shape
       right.appendChild(el('div', 'pc-sec', `${B.name}: the dough it wants`)); const meters = el('div', 'kt-meters'); right.appendChild(meters); const per = v => n ? v / n * 12 : 0;
       const mW = this.bandMeter('Water', B.water, 1.6, best && J0.soak ? best.water / best.flour / J0.soak : null), mS = this.bandMeter('Salt', [2, 4], 8, best ? best.salt / best.flour * 12 : null), mG = this.bandMeter('Gluten', [Math.min(0.9, B.lift[0]), B.lift[0] ? 1 : 1], 1), mL = this.bandMeter('Lift', B.lift, 1);
-      meters.append(mW, mS, mG, mL); right.appendChild(el('div', 'pc-sec', 'Taste')); const tm = el('div', 'kt-meters'), tEls = {}; right.appendChild(tm);
-      for (const [k, w] of S.TASTES) if (k !== 'body') { tEls[k] = this.bandMeter(w, S.BREAD_TARGET[k], k === 'sweet' ? 1.3 : 1); tm.appendChild(tEls[k]); }
+      meters.append(mW, mS, mG, mL); const tHead = el('div', 'pc-sec', 'Taste'); right.appendChild(tHead); const tm = el('div', 'kt-meters'), tEls = {}; right.appendChild(tm);
+      for (const [k, w] of S.BREAD_TASTES) { tEls[k] = this.bandMeter(w, [0, 0], k === 'sweet' ? 1.3 : 1); tm.appendChild(tEls[k]); }
       const pairs = el('div', 'kt-pairs'), note = el('div', 'kt-note'), score = el('div', 'kt-score'); right.append(pairs, note, score);
       this.pocketGrid(body, 'Your flour and crops · click to put them in', it => it.kind === 'flour' || (S.isIngredient(it) && n > 0), (i, it) => { if (!open) return this.toast('It is kneaded: what is in stays in'); done(S.addToBowl(s, x, y, i, it.kind === 'flour' ? Infinity : 1), 'scoop'); }, 'No flour in your pockets: the mill grinds grain.');
       { const d = document.createElement('details'); d.className = 'cz-how'; d.innerHTML = '<summary>On the card: a plain wheat loaf</summary><div class="kt-card"><b>A plain wheat loaf</b><span>12 wheat flour</span><span>8 cups of water</span><span>3 spoons of salt</span><span>2 spoons of yeast</span><p>Knead it smooth. Leave it until it has doubled, then shape it onto a tray. Bake on medium until golden, and no longer.</p><p>The rest you can find out: every flour takes water and rises in its own way, and hovering over one tells you how.</p></div>'; body.appendChild(d); }
@@ -1036,7 +1037,7 @@ export class UI {
         const J = S.judgeBread(s, o), p = o.proof || 0, rate = S.riseRate(o); art.paint();
         ban.innerHTML = n ? `<span class="kt-g g${up ? J.grade : 0}">${up ? S.GRADES[J.grade].word : 'Dough'}</span> <b>${esc(J.name)}</b><span>${J.bags} ${J.bags === 1 ? 'bag' : 'bags'}${up ? ` · <b>${formatMoney(J.each)}</b> each if baked well` : ''}</span>` : '<b>An empty bowl</b><span>Flour, water, salt, yeast: then knead it</span>';
         mW.set(J.feel, J.feel < B.water[0] ? 'dry' : J.feel > B.water[1] ? 'wet' : 'on'); mS.set(per(o.salt || 0)); mG.set(J.gluten, S.glutenWord(J.gluten), B.lift[0] ? J.gluten >= B.lift[0] : true); mL.set(J.lift, up || !o.yeast || J.lift < B.lift[0] ? undefined : 'could');
-        for (const k in tEls) tEls[k].set(J.taste[k]);
+        tHead.textContent = J.n ? `Taste: ${J.style === 'plain' ? 'a plain loaf' : `aiming at a ${S.BREAD_STYLES[J.style].word} loaf`}` : 'Taste'; for (const k in tEls) { if (J.ideal) tEls[k].band(Math.max(0, J.ideal[k] - S.BREAD_TOL[k] * 0.7), J.ideal[k] + S.BREAD_TOL[k] * 0.7); tEls[k].set(J.taste[k], undefined, J.per ? J.per[k] >= 0.8 : undefined); }
         if (up) { rise.querySelector('b').style.width = Math.min(100, p / pMax * 100) + '%'; rise.className = 'kt-done rise' + (p > 110 ? ' hot' : p >= B.proof[0] && p <= B.proof[1] ? ' set' : ''); state.innerHTML = !o.yeast ? 'No yeast in it: it stays as it is.' : `${S.riseWord(p)} · ${Math.floor(p)}%${p < B.proof[0] && rate ? ` · ready in about ${Math.ceil((B.proof[0] - p) / rate)} minutes` : p > 110 ? ' · <b class="down">shape it now!</b>' : p >= B.proof[0] && p <= B.proof[1] ? ' · <b class="up">ready to shape</b>' : ''}`; }
         else state.textContent = !n ? '' : kn ? `${Math.round(kn)}% kneaded.` : !o.water ? 'Dry flour: pour water in.' : `The dough feels ${S.feelWord(J.feel, B.water)}.`;
         pairs.innerHTML = J.pairs.map(pp => `<span class="chip ${pp.good > 0 ? 'good' : 'bad'}">${esc(pp.word)}</span>`).join(''); note.textContent = J.note;

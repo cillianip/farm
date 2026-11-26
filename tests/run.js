@@ -3000,8 +3000,8 @@ await test('Build 250: every dish scales with its crops: a dear crop always make
   const CAT = await import('../src/catalog.js'), s = newFarm(73), wheat = CAT.seedSpecies(s, 'wheat'), straw = CAT.seedSpecies(s, 'strawberry'), pump = CAT.seedSpecies(s, 'pumpkin'), near = (a, b, m) => assert.ok(Math.abs(a - b) < 0.1, `${m}: ${a} / ${b}`);
   near(S.cookedWorth(5, 3), 15, 'cheap: in full'); assert.ok(S.cookedWorth(400, 3) > 500 && S.cookedWorth(400, 3) < 700, 'dear: eased off ' + S.cookedWorth(400, 3)); near(S.cookedWorth(400, 0.8), 320, 'a poor dish wastes it');
   let last = 0, lastGain = 0; for (let p = 1; p < 2000; p += 7) { const v = S.cookedWorth(p, 3); assert.ok(v > last && v - p > lastGain, 'always more, and a bigger gain'); last = v; lastGain = v - p; }
-  const J = (extra, shape = 'loaf') => S.judgeBread(s, { shape, flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 400, baked: 72, bakeMins: 10, heatMins: 20 });
-  const plain = J([]), berry = J([{ species: straw.id, q: 0, qty: 4 }]), dear = J([{ species: pump.id, q: 0, qty: 4 }]);
+  const J = (extra, shape = 'loaf', sugar = 0) => S.judgeBread(s, { shape, flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, sugar, water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 400, baked: 72, bakeMins: 10, heatMins: 20 });
+  const plain = J([]), berry = J([{ species: straw.id, q: 0, qty: 3 }], 'loaf', 2), dear = J([{ species: pump.id, q: 0, qty: 4 }]);
   assert.equal(berry.grade, 3); assert.ok(berry.total > plain.total, 'a good flavour lifts the grade'); assert.ok(dear.total > plain.total + dear.inIt, 'a dear one is never worth less than it sells for'); assert.ok(dear.total < plain.total + dear.inIt * 1.7, 'and gains less than the flour does');
   // bred flour scales: a wheat worth more makes a bread worth more
   const p0 = salePrice(s, { species: wheat.id, q: 0 }), p3 = salePrice(s, { species: wheat.id, q: 3 }); assert.ok(p3 > p0);
@@ -3048,7 +3048,7 @@ await test('Build 252: shelf life: cooked food ages wherever it lies and pays le
   s.minutes = (S.dayOf(s) - 1) * D + 18 * 60; cr.items = [loaf({ made: now() - 2 * D + 120, qty: 2 }), loaf({ name: 'B', fz: now() + 6 * 60 })]; v = S.sleep(s).van; assert.ok(v.total < 20 && v.total > 14, 'older pays less ' + v.total); assert.equal(v.left, 1); assert.equal(cr.items.length, 1);
   // overnight dough: rises at a fifth of the pace, and a plain loaf comes out Fine
   const wheat = CAT.seedSpecies(s, 'wheat'), dough = { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], water: 8, salt: 3, yeast: 2, knead: 100, proof: 58, riseMins: 138 }; s.inventory.slots = s.inventory.slots.map(() => null); R.slots = R.slots.map(() => null); give({ kind: 'tray', name: 'Wheat Loaf', dough, qty: 1 }); assert.ok(S.intoCold(s, X, Y, 0).ok);
-  s.minutes = (S.dayOf(s) - 1) * D + 22 * 60; S.sleep(s); const d2 = R.slots[0].dough; assert.ok(d2.proof > 90 && d2.proof < 110, 'risen overnight: ' + d2.proof); assert.equal(d2.cold, 480); const baked = o => S.judgeBread(s, { ...d2, baked: 72, bakeMins: 48, heatMins: 96, ...o }); assert.equal(baked({}).grade, 3, 'Fine: ' + baked({}).score); assert.equal(baked({ cold: 0 }).grade, 2);
+  s.minutes = (S.dayOf(s) - 1) * D + 22 * 60; S.sleep(s); const d2 = R.slots[0].dough; assert.ok(d2.proof > 90 && d2.proof < 110, 'risen overnight: ' + d2.proof); assert.equal(d2.cold, 480); const baked = o => S.judgeBread(s, { ...d2, baked: 72, bakeMins: 48, heatMins: 96, ...o }); assert.ok(baked({}).score > baked({ cold: 0 }).score + 0.04, 'the night in the cold tells'); const savoury = { extra: [{ species: CAT.seedSpecies(s, 'onion').id, q: 0, qty: 4 }, { species: CAT.seedSpecies(s, 'garlic').id, q: 0, qty: 2 }] }; assert.equal(baked(savoury).grade, 3, 'Fine: ' + baked(savoury).score + ' ' + baked(savoury).note);   // Build 267: a plain loaf tops out at Good
   // an old save's bread starts fresh now
   const old = JSON.parse(serialize(s)); old.build = 251; old.inventory.slots[0] = { ...loaf(), made: undefined }; old.world.tiles[Y * W.w + X + 2].obj = { kind: 'cutboard', bread: { dish: 'loaf', name: 'x', grade: 2, each: 1 }, parts: [[[0, 16]]] }; const op = openSave(JSON.stringify(old), old.savedAt).state; assert.equal(op.inventory.slots[0].made, op.minutes); assert.equal(op.world.tiles[Y * W.w + X + 2].obj.bread.made, op.minutes);
 });
@@ -3291,6 +3291,17 @@ await test('Build 266: blending: a stick blender at the stove, once it is soft; 
   const GARDEN = [['carrot', 5], ['potato', 5], ['bean', 5], ['tomato', 5], ['cabbage', 4]], [, chunky] = cook(GARDEN, 40), [, blitzed] = cook(GARDEN, 40, 38); assert.ok(chunky.hearty > blitzed.hearty && chunky.score > blitzed.score, chunky.score + ' ' + blitzed.score);
   // the soup kettle's preview blends too, if it is set to
   const pot = { kind: 'stockpot', pot: PUMP.map(([k, q]) => ({ species: sp(k).id, q: 0, qty: q, cut: 1 })), set: { batch: 24, water: 100, salt: 6, croutons: 0, heat: 2, mins: 45, blend: 1 } }; assert.ok(S.stockpotJudge(s, pot).smooth > 0.99); pot.set.blend = 0; assert.ok(S.stockpotJudge(s, pot).smooth < 0.01);
+});
+await test('Build 267: bread aims at a loaf: plain tops out at Good; savoury, fruit and spiced loaves are the flour moved by the right amount; watery crops make it soggy; a bred flour works the same', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(97), sp = k => CAT.seedSpecies(s, k), wheat = sp('wheat');
+  const B = (extra, sugar = 0, flour = wheat) => S.judgeBread(s, { shape: 'loaf', flour: [{ species: flour.id, q: 0, qty: 12 }], extra: extra.map(([k, q]) => ({ species: sp(k).id, q: 0, qty: q })), sugar, water: 8, salt: 3, yeast: 2, knead: 100, proof: 98, riseMins: 300, baked: 72 });
+  const plain = B([]); assert.equal(plain.style, 'plain'); assert.equal(plain.grade, 2);
+  const sav = B([['onion', 4], ['garlic', 2]]); assert.equal(sav.style, 'savoury'); assert.equal(sav.grade, 3, sav.note);
+  const fruit = B([['strawberry', 3]], 2); assert.equal(fruit.style, 'fruit'); assert.equal(fruit.grade, 3, fruit.note); assert.ok(B([['strawberry', 8]], 6).grade < 3, 'too much');
+  assert.equal(B([['chilli', 3], ['turnip', 1]]).style, 'spiced');
+  const soggy = B([['potato', 2], ['cucumber', 4]]); assert.ok(soggy.pairs.some(p => p.k === 'soggy') && soggy.grade < 3, soggy.note); assert.match(B([['lavender', 4]]).note, /Soapy/);
+  // a bred flour: its own plain is its own taste
+  const { sp: child } = S.breedChild(wheat, sp('barley'), 4242, { species: s.species }); if (child) { s.species[child.id] = child; assert.equal(B([], 0, child).style, 'plain'); assert.ok(B([], 0, child).balance >= 0.89); }
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
