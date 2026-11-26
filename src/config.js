@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 264,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 265,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -239,8 +239,8 @@ export const CONFIG = {
     packer: { price: 1800, power: 2, perHour: 60, holds: 24, box: 24, out: 24 },
     // Build 258: the ladder. need: sold at Good or better, by type; fee: paid once to open it; items: what it lets you order. copyGrowth: each machine you have makes the next dearer
     // Build 262: soup. Water in the pot makes it soup. soften: how far a chunk softens a minute for each point of the heat's rate, times its size's `speed` (whole, chunks, diced, fine); raw under `raw`, mush past `mush` (whole and fine never do);
-    // boil: cups a minute each heat boils off; under `dry` cups a crop it catches; rich: the band of crops given up for each cup (Build 264: narrower, and the water boils off faster, so too much is boiled down); past `deepRich`, slow and long (`deepMins`) it is a broth and earns `deep`; tender chunks earn `hearty`; a stale slice tops `crouton.tubs` tubs; a pour of the can is `pour` cups
-    soup: { perTub: 2, water: 36, pour: 3, mults: [0.8, 1.5, 3.5, 5], soften: 1 / 64, speed: [0.35, 1, 1.6, 2.6], raw: 0.6, mush: [0, 2.2, 1.8, 0], boil: [0, 0.02, 0.06, 0.15], dry: 0.3, rich: [0.9, 1.7], deepRich: 1.4, deepMins: 180, deep: 0.08, hearty: 0.04, crouton: { tubs: 2, mult: 0.5 } }, tubs: { pack: 12, price: 5 },
+    // boil: cups a minute each heat boils off; under `dry` cups a crop it catches; rich: the band of crops given up for each cup (Build 264: narrower, and the water boils off faster, so too much is boiled down); past `deepRich`, slow and long (`deepMins`) it is a broth and earns `deep`; tender chunks earn `hearty`; a stale slice tops `crouton.tubs` tubs; a pour of the can is `pour` cups. Build 265: Excellent from `excellent`; depth: how flat one crop is, full at `depth[1]` crops' worth; good pairs count `pairs` of themselves; fruit and flowers spoil past a share, by so much; soak: what soaks it up, from nothing to full to stodgy
+    soup: { perTub: 2, water: 36, pour: 3, mults: [0.8, 1.5, 3.5, 5, 7], excellent: 0.95, depth: [0.82, 4], pairs: 0.3, fruit: [0.08, 1.6], flower: [0.05, 2.5], soak: [0.12, 0.3, 0.55], soften: 1 / 64, speed: [0.35, 1, 1.6, 2.6], raw: 0.6, mush: [0, 2.2, 1.8, 0], boil: [0, 0.02, 0.06, 0.15], dry: 0.3, rich: [0.9, 1.7], deepRich: 1.4, deepMins: 180, deep: 0.08, hearty: 0.06, crouton: { tubs: 2, mult: 0.5 } }, tubs: { pack: 12, price: 5 },
     book: { keep: 12, log: 30 },   // Build 261: recipes you can keep for the machines, and how many others the book remembers
     copyGrowth: 1.5, ladder: [
       { id: 'jam', name: 'Jam', items: [] },
