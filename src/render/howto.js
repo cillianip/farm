@@ -65,7 +65,7 @@ const CARDS = {
       { x: 36, y: 88, label: 'Veg', art: () => crop('carrot'), face: [8, 9], pair: () => crop('onion'), tip: 'Anything from the field and the garden: roots, greens, a bit of tomato or chilli. Fruit and flowers spoil it.' },
       { x: 106, y: 88, label: 'Pot', art: () => stoveSprite(0, BROTH), add: [[drop, 'WATER'], [saltIcon, 'SALT']], tip: 'Crops in the pot at the stove, about a cup of water for each from the can, and salt. The water makes it soup.' },
       { x: 176, y: 88, label: 'Simmer', art: f => stoveSprite(2, BROTH), steam: true, clock: true, tip: 'Chopped pieces want to go tender: not raw, not mush. Low and long, whole crops make a rich broth.' },
-      { x: 246, y: 88, label: 'Rich enough', art: () => stoveSprite(0, BROTH), meter: true, tip: 'The water boils off and it gets richer. Thin is poor; nearly dry it catches, so top it up from the can.' },
+      { x: 246, y: 88, label: 'Rich enough', art: () => stoveSprite(0, BROTH), meter: true, tip: 'The water boils off and it gets richer. Thin is poor; nearly dry it catches, so top it up from the can. Pumpkin or tomato soup: blend it smooth once it is soft.' },
       { x: 306, y: 166, label: 'Ladle it', big: true, art: () => tubSprite([BROTH, GREEN]), face: [8, 12], tip: 'Into tubs. It keeps a day, about four in the fridge.' },
       { x: 200, y: 166, label: 'Sell', art: van, wide: true, tip: 'In the dispatch crate for the van.' },
       { x: 60, y: 166, label: 'Chop it', opt: true, art: () => cutboardSprite('chop', [[28, 0.7, 0.5]], 3, 16), tip: 'If you like: chunks stay hearty, diced cooks quicker, fine melts in. Keep chopping on the board to cut finer.' },

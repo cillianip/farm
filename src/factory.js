@@ -42,7 +42,7 @@ export const SETTINGS = {
   mixer: { s0: [0, 0, 12], s1: [0, 0, 12], s2: [0, 0, 12], s3: [0, 0, 12], extra: [0, 0, 12], wet: [100, 60, 140], salt: [3, 0, 8], yeast: [2, 0, 8], sugar: [0, 0, 8] },
   proofer: { until: [98, 20, 110] }, tunnel: { heat: [2, 1, 3], until: [72, 40, 95] }, packer: {}, vat: {}, chopper: { size: [1, 1, 3] },
   // Build 263: the soup kettle. water: cups for each crop, in hundredths; croutons: day-old slices a batch; mins: how long it simmers
-  stockpot: { s0: [0, 0, 24], s1: [0, 0, 24], s2: [0, 0, 24], s3: [0, 0, 24], batch: [24, 2, 24], water: [100, 40, 200], salt: [6, 0, 12], croutons: [0, 0, 12], heat: [2, 1, 3], mins: [45, 10, 360] },
+  stockpot: { s0: [0, 0, 24], s1: [0, 0, 24], s2: [0, 0, 24], s3: [0, 0, 24], batch: [24, 2, 24], water: [100, 40, 200], salt: [6, 0, 12], croutons: [0, 0, 12], heat: [2, 1, 3], mins: [45, 10, 360], blend: [0, 0, 1] },
 };
 export const factorySet = o => ({ ...Object.fromEntries(Object.entries(SETTINGS[o?.kind] || {}).map(([k, [d]]) => [k, d])), ...(o?.set || {}) });
 export const kettleSet = factorySet;
@@ -184,7 +184,7 @@ export function stockpotJudge(state, o) {
   const sim = { dish: 'soup', pot: (o.pot || []).map(p => ({ ...p, qty: p.qty * k })), water: on ? o.water || 0 : cropsWanted(o) * S.water / 100, salt: on ? o.salt || 0 : S.salt, croutons: on ? o.croutons || 0 : S.croutons, heat: S.heat, done: o.done || 0, allMins: o.allMins || 0, slowMins: o.slowMins || 0 };
   if (!n) return judgeSoup(state, sim); const H = K().heats[S.heat];
   while (sim.allMins < S.mins && !(sim.done > K().window[1])) { const d = Math.min(2, S.mins - sim.allMins); soupTick(sim, H, d); sim.allMins += d; if (S.heat === 1) sim.slowMins += d; }
-  sim.slowShare = sim.allMins ? sim.slowMins / sim.allMins : 0; return judgeSoup(state, sim);
+  if (S.blend) for (const p of sim.pot) p.blend = 1; sim.slowShare = sim.allMins ? sim.slowMins / sim.allMins : 0; return judgeSoup(state, sim);
 }
 function stockpotTick(state, x, y, o, dt) {
   const P = K().stockpot, S = factorySet(o); stock(state, x, y, o, 'saltBox', 'salt', P.box); if (S.croutons) stock(state, x, y, o, 'crumbs', 'slice', P.box, stale(state));
@@ -199,7 +199,8 @@ function stockpotTick(state, x, y, o, dt) {
   }
   o.heat = S.heat; soupTick(o, K().heats[S.heat], dt); o.allMins = (o.allMins || 0) + dt; if (S.heat === 1) o.slowMins = (o.slowMins || 0) + dt; o.slowShare = o.slowMins / o.allMins;
   if (o.allMins >= S.mins || (o.done || 0) > K().window[1]) {
-    const J = judgeSoup(state, o), colours = soupColours(state, o.pot); noteDish(state, J, J.jars, colours, leadOf(o.pot).map(it => it.species), { crops: partsOf(o.pot), water: Math.round(o.waterIn || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: S.heat, mins: S.mins });
+    if (S.blend) for (const p of o.pot) p.blend = 1;   // Build 266: blended at the end, if it is set to
+    const J = judgeSoup(state, o), colours = soupColours(state, o.pot); noteDish(state, J, J.jars, colours, leadOf(o.pot).map(it => it.species), { crops: partsOf(o.pot), blend: S.blend, water: Math.round(o.waterIn || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: S.heat, mins: S.mins });
     if (J.jars) push(o, goodsPile({ kind: 'loose', dish: 'soup', name: J.name, grade: J.grade, each: J.each, colours, made: Math.round(state.minutes) }, J.jars)); o.last = { name: J.name, grade: J.grade, jars: J.jars, each: J.each };
     o.pot = []; o.got = {}; o.salt = 0; o.croutons = 0; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0; delete o.water; delete o.waterIn; delete o.dish;
   }
@@ -228,7 +229,7 @@ export function beltCrop(state, x, y, j) { const N = [[0, -1], [1, 0], [0, 1], [
 export function setLike(state, x, y, name) {
   const o = at(state, x, y), e = ensureKitchen(state).book[name], ok = likeFor(o?.kind); if (!o || !e?.kept || !ok?.(e) || !e.mix) return fail(''); const M = e.mix, put = {}, wants = recipeWants(o, e), total = wants.reduce((a, p) => a + p[1], 0);
   if (o.kind === 'kettle') { const n = M.crops.reduce((a, p) => a + p[1], 0); Object.assign(put, { batch: total, sugar: Math.round((M.sugar || 0) * total / Math.max(1, n)), heat: M.heat || 2, until: M.until || 78 }); }
-  else if (o.kind === 'stockpot') { const n = Math.max(1, M.crops.reduce((a, p) => a + p[1], 0)); Object.assign(put, { batch: total, water: Math.round((M.water || n) / n * 100), salt: Math.round((M.salt || 0) * total / n), croutons: Math.round((M.croutons || 0) * total / n), heat: M.heat || 2, mins: M.mins || 45 }); }   // Build 263
+  else if (o.kind === 'stockpot') { const n = Math.max(1, M.crops.reduce((a, p) => a + p[1], 0)); Object.assign(put, { batch: total, water: Math.round((M.water || n) / n * 100), salt: Math.round((M.salt || 0) * total / n), croutons: Math.round((M.croutons || 0) * total / n), heat: M.heat || 2, mins: M.mins || 45, blend: M.blend || 0 }); }   // Build 263
   else if (o.kind === 'mixer') { const k = 12 / Math.max(1, M.flour || 12); Object.assign(put, { extra: total, wet: M.wet || 100, salt: Math.round((M.salt || 0) * k), yeast: Math.round((M.yeast || 0) * k), sugar: Math.round((M.sugar || 0) * k) }); o.shape = M.shape || e.dish; }
   else if (o.kind === 'proofer') put.until = M.yeast ? M.proof || 98 : 20; else Object.assign(put, { heat: M.heat || 2, until: M.baked || 72 });
   // two belts or more and each crop on one: the amounts by belt

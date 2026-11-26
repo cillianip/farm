@@ -76,6 +76,17 @@ export function tubSprite(colours = null) {
     P.px(3, 7, 'rgba(255,255,255,0.7)');
   });
 }
+// Build 266: the stick blender (16×16): a cream handle with a green button, a steel shaft, the blade's bell at its foot, on the slant
+export function blenderIcon() {
+  return sprite('blender', 16, 16, P => {
+    const ol = '#2b3a26', cr = '#5f9a4a', crLo = '#3f6f32', st = '#aab3bf', sl = '#e4e9ef', sd = '#5f6875';
+    for (let i = 0; i < 6; i++) { P.rect(10 - i, i, 5, 1, ol); P.rect(11 - i, i, 3, 1, i ? cr : '#8fc476'); P.px(13 - i, i, crLo); }   // the handle, outlined
+    P.px(11, 1, '#f3ead2'); P.px(10, 2, '#e05a3a');   // its button
+    P.rect(4, 6, 4, 2, ol); P.rect(5, 6, 2, 1, sd);   // the collar
+    for (let i = 0; i < 3; i++) { P.rect(3 - i, 8 + i, 3, 1, ol); P.px(4 - i, 8 + i, sl); }   // the shaft
+    P.rect(0, 10, 7, 1, ol); P.rect(0, 11, 7, 4, ol); P.rect(0, 11, 6, 1, sl); P.rect(0, 12, 6, 2, st); P.px(1, 12, '#ffffff'); P.rect(2, 13, 2, 1, sd);   // the bell over the blade
+  });
+}
 // The dispatch crate (16×18): slatted, stencilled for the van; the jars in it stand up over the front, in their jam's
 // colours (up to four show). cols: [[h,s,l], ...]
 export function dispatchSprite(cols = []) {
@@ -519,6 +530,7 @@ export function kitchenIcon(it) {
     case 'dish': return it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262
+    case 'blender': return blenderIcon();   // Build 266
     case 'kfloor': return kfloorTile(1);
     case 'sugar': return sugarIcon();
     case 'sugarworks': return square('sugarworks', sugarWorksSprite(true, true));

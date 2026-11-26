@@ -168,7 +168,7 @@ export const choppedItem = (state, species, q, qty, made = state.minutes, size =
 export const ingItem = (state, p) => p.cut ? choppedItem(state, p.species, p.q, p.qty, p.made, p.size) : { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty };
 // Build 262: how finely a pile is cut: 0 whole, 1 chunks, 2 diced, 3 fine; and piles only join at the same size and softness
 export const sizeOf = p => p?.cut || p?.kind === 'chopped' ? (p.size || 1) : 0;
-export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0)); if (h) { if (p.cut) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
+export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0) && !b.blend === !p.blend); if (h) { if (p.cut) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
 export const cutShare = list => { const n = (list || []).reduce((a, p) => a + p.qty, 0); return n ? list.reduce((a, p) => a + (p.cut ? p.qty : 0), 0) / n : 0; };
 export const cutQuick = list => 1 + K().chop.quick * cutShare(list);
 export const potCount = o => (o?.pot || []).reduce((a, it) => a + it.qty, 0);
@@ -233,7 +233,7 @@ export function takeOff(state, x, y) {
   const J = judge(state, o), D = DISHES[J.dish]; if (!J.jars) return fail(`Too little for a ${D.jar}: ${D.perJar} crops make one`);
   o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; const soup = J.dish === 'soup';
   o.ready = { sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: soup ? soupColours(state, o.pot) : potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species), ...(soup ? { made: Math.round(state.minutes) } : {}) };
-  noteDish(state, J, J.jars, o.ready.colours, o.ready.from, soup ? { crops: partsOf(o.pot), water: Math.round(o.waterIn || o.water || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : (o.slowShare || 0) > 0 ? 2 : 3, mins: Math.round(o.allMins || 0) } : { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : 2, until: Math.round(o.done || 0) });
+  noteDish(state, J, J.jars, o.ready.colours, o.ready.from, soup ? { crops: partsOf(o.pot), blend: o.pot.some(p => p.blend) ? 1 : 0, water: Math.round(o.waterIn || o.water || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : (o.slowShare || 0) > 0 ? 2 : 3, mins: Math.round(o.allMins || 0) } : { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : 2, until: Math.round(o.done || 0) });
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} ${D.jar}s' worth, ${formatMoney(J.each)} each` };
 }
 // Into jars from your pockets (and the chest by the porch); each jar carries your label
@@ -283,8 +283,8 @@ export const richnessOf = o => r2((o?.pot || []).reduce((a, p) => a + p.qty * gi
 export function richWord(r) { const [lo, hi] = SO().rich; return r < lo * 0.6 ? 'watery' : r < lo ? 'thin' : r < SO().deepRich ? 'just right' : r <= hi ? 'rich' : r <= hi + 0.6 ? 'thick' : 'more stew than soup'; }
 export function richScore(r) { const [lo, hi] = SO().rich; return r < lo ? Math.max(0.15, Math.pow(r / lo, 2.5)) : r > hi ? Math.max(0.3, 1 - 0.8 * (r - hi)) : 1; }
 // a piece as you eat it: 1, less raw or gone to mush; and what it is called
-export function pieceScore(p) { const s = p.soft || 0, z = sizeOf(p), m = SO().mush[z]; if (z === 3) return 1; if (s < SO().raw) return Math.max(0.35, 0.35 + 0.65 * s / SO().raw); return m && s > m ? Math.max(0.45, 1 - 0.5 * (s - m)) : 1; }
-export function bitWord(p) { const s = p.soft || 0, z = sizeOf(p), m = SO().mush[z]; if (z === 3) return s >= 1 ? 'melted in' : 'melting in'; return s < SO().raw * 0.5 ? 'raw' : s < SO().raw ? 'still firm' : m && s > m ? 'mush' : m && s > m * 0.85 ? 'nearly mush' : 'tender'; }
+export function pieceScore(p) { const s = p.soft || 0, z = sizeOf(p), m = SO().mush[z]; if (p.blend) return s < SO().raw ? Math.max(0.35, 0.35 + 0.65 * s / SO().raw) : 1; if (z === 3) return 1; if (s < SO().raw) return Math.max(0.35, 0.35 + 0.65 * s / SO().raw); return m && s > m ? Math.max(0.45, 1 - 0.5 * (s - m)) : 1; }
+export function bitWord(p) { const s = p.soft || 0, z = sizeOf(p), m = SO().mush[z]; if (p.blend) return s < SO().raw ? 'gritty' : 'smooth'; if (z === 3) return s >= 1 ? 'melted in' : 'melting in'; return s < SO().raw * 0.5 ? 'raw' : s < SO().raw ? 'still firm' : m && s > m ? 'mush' : m && s > m * 0.85 ? 'nearly mush' : 'tender'; }
 const shareOf = (pot, f) => { const n = (pot || []).reduce((a, p) => a + p.qty, 0); return n ? pot.reduce((a, p) => a + (f(p) ? p.qty : 0), 0) / n : 0; };
 // Build 265: what a soup aims at. Three styles, each an ideal taste (savoury is earthy and green together); a pot is judged
 // by the one it comes nearest, and falls off gently either side of it. One crop alone is bland (depth, by how much of
@@ -295,9 +295,10 @@ export const SOUP_STYLES = {
   tangy: { word: 'bright, tangy soup', ideal: { savoury: 0.5, sweet: 0.42, tart: 0.35, heat: 0.05, body: 0.3 }, tol: { savoury: 0.22, sweet: 0.15, tart: 0.12, heat: 0.15, body: 0.35 } } };
 export const SOUP_TASTES = [['savoury', 'Savoury'], ['sweet', 'Sweet'], ['tart', 'Sharp'], ['heat', 'Heat'], ['body', 'Body']];
 const SOUP_W = { savoury: 1.2, sweet: 0.9, tart: 0.6, heat: 0.5, body: 0.3 };
-export function soupPeak(t) {
+// `smooth`: how much of it is blended; the smooth styles count for less while it is lumpy, so a chunky pot is judged as the garden soup it is
+export function soupPeak(t, smooth = 1) {
   const tt = { ...t, savoury: t.earthy + t.green }; let best = null;
-  for (const [style, St] of Object.entries(SOUP_STYLES)) { let c = 0, w = 0; const per = {}; for (const [k] of SOUP_TASTES) { const d = (tt[k] - St.ideal[k]) / St.tol[k]; per[k] = Math.exp(-0.5 * d * d); c += SOUP_W[k] * per[k]; w += SOUP_W[k]; } if (!best || c / w > best.peak) best = { style, peak: c / w, per, tt }; }
+  for (const [style, St] of Object.entries(SOUP_STYLES)) { let c = 0, w = 0; const per = {}; for (const [k] of SOUP_TASTES) { const d = (tt[k] - St.ideal[k]) / St.tol[k]; per[k] = Math.exp(-0.5 * d * d); c += SOUP_W[k] * per[k]; w += SOUP_W[k]; } const fit = c / w * (style === 'garden' ? 1 : 1 - SO().lumpy * (1 - smooth)); if (!best || fit > best.fit) best = { ...(best || {}), style, peak: c / w, fit, per, tt }; if (!best.alt || c / w > best.altPeak) Object.assign(best, { alt: style, altPeak: c / w }); }
   return best;
 }
 // how well a crop soaks up a soup and gives it body: by hand for the basics, the parents' average for a bred one
@@ -318,7 +319,7 @@ export function soupPairs(t) {
   return out;
 }
 export function judgeSoup(state, o) {
-  const SP = SO(), pot = o.pot || [], n = potCount(o), D = DISHES.soup, sugar = o.sugar || 0, t = soupTaste(state, pot, sugar), pairs = soupPairs(t), P = soupPeak(t);
+  const SP = SO(), pot = o.pot || [], n = potCount(o), D = DISHES.soup, sugar = o.sugar || 0, t = soupTaste(state, pot, sugar), pairs = soupPairs(t), smooth = shareOf(pot, p => p.blend) + 0.5 * shareOf(pot, p => !p.blend && sizeOf(p) === 3), P = soupPeak(t, smooth);
   // depth: how many crops it really is, by how much of each (one garlic in a pot of potatoes is still potato soup)
   const share = new Map(); for (const p of pot) share.set(p.species, (share.get(p.species) || 0) + p.qty / Math.max(1, n)); const kinds = n ? 1 / [...share.values()].reduce((a, v) => a + v * v, 0) : 0, depth = SP.depth[0] + (1 - SP.depth[0]) * Math.min(1, Math.max(0, (kinds - 1) / (SP.depth[1] - 1)));
   const by = f => [...share].reduce((a, [id, v]) => a + v * f(state.species[id]), 0), fruit = by(sp => fruitOf(state, sp)), flower = by(sp => tasteOf(sp, state).floral);
@@ -327,24 +328,26 @@ export function judgeSoup(state, o) {
   if (t.green > 0.75) pairs.push({ k: 'green', good: -Math.min(0.35, (t.green - 0.75) * 2), word: 'it tastes of cut grass' });
   const lift = pairs.filter(p => p.good > 0).reduce((a, p) => a + p.good, 0) * SP.pairs, spoil = Math.min(0.5, -pairs.filter(p => p.good < 0).reduce((a, p) => a + p.good, 0));
   const balance = n ? Math.max(0, Math.min(1, P.peak * depth + lift - spoil)) : 0;
-  const rich = richnessOf(o), rs = richScore(rich), texture = n ? pot.reduce((a, p) => a + pieceScore(p) * p.qty, 0) / n : 1, salt = saltScore(o.salt || 0, n), cook = cookScore(o.done || 0), craft = rs * texture * salt * cook;
+  const rich = richnessOf(o), rs = richScore(rich), texture = n ? pot.reduce((a, p) => a + pieceScore(p) * p.qty, 0) / n : 1, salt = saltScore(o.salt || 0, n), cook = cookScore(o.done || 0), craft = rs * texture * salt * cook;   // Build 266: times lumpy, below
   const stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, whole = shareOf(pot, p => !sizeOf(p));
   const deep = (o.slowShare || 0) * Math.min(1, (o.allMins || 0) / SP.deepMins) * (rich >= SP.deepRich ? 1 : 0.4);
   // hearty: what soaks it up, tender (whole and half-cooked count for less); too much is stodgy
-  const soak = n ? pot.reduce((a, p) => a + soakOf(state, state.species[p.species]) * p.qty * (bitWord(p) === 'tender' || bitWord(p).startsWith('melt') ? 1 : 0.4), 0) / n : 0, [s0, s1, s2] = SP.soak, hearty = Math.min(1, Math.max(0, (soak - s0) / (s1 - s0))) * (soak > s2 ? Math.max(0, 1 - (soak - s2) * 2.5) : 1);
-  const score = n ? Math.min(1, balance * (0.45 + 0.47 * craft) + 0.1 * stars + (SP.deep * deep + SP.hearty * hearty) * balance) : 0, grade = score >= SP.excellent ? 4 : gradeOfScore(score), cutting = cutShare(pot), jars = Math.floor(n / D.perJar);
+  // Build 266: what is ready soaks it up (tender, melted or blended soft); the bonus for it is for the right form: chunks in a garden soup, smooth in the others, which are lumpy unblended
+  const ready = p => ['tender', 'melted in', 'melting in', 'smooth'].includes(bitWord(p)), soak = n ? pot.reduce((a, p) => a + soakOf(state, state.species[p.species]) * p.qty * (ready(p) ? 1 : 0.4), 0) / n : 0, [s0, s1, s2] = SP.soak, body = Math.min(1, Math.max(0, (soak - s0) / (s1 - s0))) * (soak > s2 ? Math.max(0, 1 - (soak - s2) * 2.5) : 1);
+  const chunks = shareOf(pot, p => !p.blend && sizeOf(p) !== 3), hearty = body * (P.style === 'garden' ? chunks : smooth), lumpy = P.style === 'garden' ? 1 : 1 - SP.lumpy * (1 - smooth);
+  const score = n ? Math.min(1, balance * (0.45 + 0.47 * craft * lumpy) + 0.1 * stars + (SP.deep * deep + SP.hearty * hearty) * balance) : 0, grade = score >= SP.excellent ? 4 : gradeOfScore(score), cutting = cutShare(pot), jars = Math.floor(n / D.perJar);
   const croutons = jars ? Math.min(1, (o.croutons || 0) * SP.crouton.tubs / jars) : 0, mult = r2(SP.mults[grade] + (grade ? K().chop.mult * cutting + SP.crouton.mult * croutons : 0));
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), sw = Math.min(o.salt || 0, usualSalt(o)) * K().salt.worth;   // salt past the usual adds nothing
   const raw = r2(pot.reduce((a, it) => a + price(it) * it.qty, 0) + sw + sugar * K().sugar.worth), total = r2(pot.reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + (sw + sugar * K().sugar.worth) * mult), each = jars ? r2(total / jars) : 0;
-  const J = { dish: 'soup', taste: t, savoury: P.tt.savoury, style: P.style, peak: P.peak, per: P.per, depth, kinds, fruit, flower, soak, pairs, balance, rich, richScore: rs, texture, salt, cook, craft, stars, whole, deep, hearty, croutons, cutting, sugar, score, grade, mult, raw, total, jars, each, n };
-  J.name = soupName(state, pot, t, whole); J.note = soupNote(state, o, J); return J;
+  const J = { dish: 'soup', taste: t, savoury: P.tt.savoury, style: P.style, alt: P.alt, altPeak: P.altPeak, peak: P.peak, per: P.per, depth, kinds, fruit, flower, soak, pairs, balance, rich, richScore: rs, texture, salt, cook, craft, stars, whole, deep, hearty, body, smooth, lumpy, blended: pot.some(p => p.blend), croutons, cutting, sugar, score, grade, mult, raw, total, jars, each, n };
+  J.name = soupName(state, pot, t, whole, smooth); J.note = soupNote(state, o, J); return J;
 }
-export function soupName(state, pot, t, whole) {
+export function soupName(state, pot, t, whole, smooth = 0) {
   const lead = leadOf(pot).reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty), nm = id => state.species[id]?.name || '?';
   if (!lead.length) return 'Empty pot';
   const word = lead.some(it => state.species[it.species]?.genome.traits?.golden) ? 'Golden ' : lead.some(it => state.species[it.species]?.genome.traits?.glowing) ? 'Glowing ' : t.heat >= 0.15 ? (t.heat >= 0.4 ? 'Fiery ' : 'Spiced ') : '';
   const n = lead.reduce((a, it) => a + it.qty, 0), main = lead.filter(it => it.qty / n >= 0.2), what = main.length > 2 ? 'Garden' : main.length === 2 ? `${nm(main[0].species)} & ${nm(main[1].species)}` : nm(lead[0].species);
-  return `${word}${what} ${whole >= 0.5 ? 'Broth' : 'Soup'}`;
+  return `${word}${smooth >= 0.5 ? 'Smooth ' : ''}${what} ${whole >= 0.5 && smooth < 0.5 ? 'Broth' : 'Soup'}`;
 }
 export function soupNote(state, o, J) {
   if (!potCount(o)) return 'Nothing in the pot yet.'; if ((o.done || 0) >= 100) return 'Burnt black. Only the compost will want it.';
@@ -355,9 +358,10 @@ export function soupNote(state, o, J) {
   if (J.depth < 0.9) s += '. Bland on its own: it wants other crops with it';
   if (bad) s += `. ${bad.word[0].toUpperCase() + bad.word.slice(1)}`; else if (good) s += `. ${good.word[0].toUpperCase() + good.word.slice(1)}`;
   if (J.soak < SO().soak[0] + 0.05) s += '. Nothing in it to soak it up: beans, peas, potato or grain'; else if (J.soak > SO().soak[2] + 0.1) s += '. Stodgy: too much starch';
+  if (J.lumpy < 0.97) s += `. Lumpy: a ${St.word} wants blending`; else if (J.alt !== J.style && J.altPeak > J.peak + 0.03) s += `. Blended smooth, it would make a better ${SOUP_STYLES[J.alt].word}`; else if (J.style === 'garden' && J.smooth > 0.5) s += '. Blended: no chunks to bite on';
   if (!started(o)) return `${s}. ${o.water ? 'Set a heat to simmer it.' : 'Add water to make it soup.'}`.replace(/\.\./g, '.');
   const w = richWord(J.rich); s += w === 'watery' ? '. Watery' : w === 'thin' ? '. Thin: simmer it down' : w === 'rich' ? '. Rich' : w === 'thick' ? '. Thick: a little water' : w === 'more stew than soup' ? '. More stew than soup: add water' : '';
-  const raw = (o.pot || []).some(p => bitWord(p) === 'raw' && sizeOf(p) !== 3), mush = (o.pot || []).some(p => bitWord(p) === 'mush'); s += raw ? '. Some of it is still raw' : mush ? '. The pieces have gone to mush' : '';
+  const raw = (o.pot || []).some(p => bitWord(p) === 'raw' && sizeOf(p) !== 3), gritty = (o.pot || []).some(p => bitWord(p) === 'gritty'), mush = (o.pot || []).some(p => bitWord(p) === 'mush'); s += gritty ? '. Gritty: it was blended before it was soft' : raw ? '. Some of it is still raw' : mush ? '. The pieces have gone to mush' : '';
   if (!o.salt) s += '. It wants salt'; if ((o.done || 0) > K().window[1]) s += '. It is catching on the bottom: add water!';
   return (s + '.').replace(/\.\./g, '.');
 }
@@ -404,6 +408,13 @@ export function addCroutons(state, x, y, slotIndex) {
   const k = Math.min(want, it.qty); removeFromSlot(state.inventory, slotIndex, k); o.croutons = (o.croutons || 0) + k;
   if (o.ready) { const J = judgeSoup(state, o); o.ready.each = J.each; o.ready.name = J.name; }
   return { ok: true, msg: '', float: `+${k} croutons` };
+}
+// Build 266: the stick blender, from your pockets or the porch chest: everything in the pot goes smooth (gritty if it wasn't soft yet)
+export const hasBlender = state => invs(state).some(inv => inv.slots.some(it => it?.kind === 'blender'));
+export function blendPot(state, x, y) {
+  const o = stoveAt(state, x, y); if (!o || o.dish !== 'soup') return fail('Only soup gets blended'); if (o.ready || o.burnt) return fail(o.burnt ? 'Burnt: scrape it out' : 'Blend it before it comes off the heat');
+  if (!started(o)) return fail('Simmer it soft first'); if (!hasBlender(state)) return fail('No stick blender: order one at the Kitchen supplies sign'); if (o.pot.every(p => p.blend)) return fail('It is smooth already');
+  for (const p of o.pot) p.blend = 1; return { ok: true, msg: o.pot.some(p => (p.soft || 0) < SO().raw) ? 'Blended, but some of it was still hard: gritty' : '', float: 'Blended' };
 }
 export const stoveTakes = it => isIngredient(it) || it?.tool === 'can' || it?.kind === 'salt' || it?.kind === 'slice';
 // soup shows the lead crop's colour, paler and cloudier

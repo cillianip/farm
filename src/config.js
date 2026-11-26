@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 265,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 266,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -240,14 +240,14 @@ export const CONFIG = {
     // Build 258: the ladder. need: sold at Good or better, by type; fee: paid once to open it; items: what it lets you order. copyGrowth: each machine you have makes the next dearer
     // Build 262: soup. Water in the pot makes it soup. soften: how far a chunk softens a minute for each point of the heat's rate, times its size's `speed` (whole, chunks, diced, fine); raw under `raw`, mush past `mush` (whole and fine never do);
     // boil: cups a minute each heat boils off; under `dry` cups a crop it catches; rich: the band of crops given up for each cup (Build 264: narrower, and the water boils off faster, so too much is boiled down); past `deepRich`, slow and long (`deepMins`) it is a broth and earns `deep`; tender chunks earn `hearty`; a stale slice tops `crouton.tubs` tubs; a pour of the can is `pour` cups. Build 265: Excellent from `excellent`; depth: how flat one crop is, full at `depth[1]` crops' worth; good pairs count `pairs` of themselves; fruit and flowers spoil past a share, by so much; soak: what soaks it up, from nothing to full to stodgy
-    soup: { perTub: 2, water: 36, pour: 3, mults: [0.8, 1.5, 3.5, 5, 7], excellent: 0.95, depth: [0.82, 4], pairs: 0.3, fruit: [0.08, 1.6], flower: [0.05, 2.5], soak: [0.12, 0.3, 0.55], soften: 1 / 64, speed: [0.35, 1, 1.6, 2.6], raw: 0.6, mush: [0, 2.2, 1.8, 0], boil: [0, 0.02, 0.06, 0.15], dry: 0.3, rich: [0.9, 1.7], deepRich: 1.4, deepMins: 180, deep: 0.08, hearty: 0.06, crouton: { tubs: 2, mult: 0.5 } }, tubs: { pack: 12, price: 5 },
+    soup: { perTub: 2, water: 36, pour: 3, mults: [0.8, 1.5, 3.5, 5, 7], excellent: 0.95, lumpy: 0.3, depth: [0.82, 4], pairs: 0.3, fruit: [0.08, 1.6], flower: [0.05, 2.5], soak: [0.12, 0.3, 0.55], soften: 1 / 64, speed: [0.35, 1, 1.6, 2.6], raw: 0.6, mush: [0, 2.2, 1.8, 0], boil: [0, 0.02, 0.06, 0.15], dry: 0.3, rich: [0.9, 1.7], deepRich: 1.4, deepMins: 180, deep: 0.08, hearty: 0.06, crouton: { tubs: 2, mult: 0.5 } }, tubs: { pack: 12, price: 5 }, blender: { price: 150 },
     book: { keep: 12, log: 30 },   // Build 261: recipes you can keep for the machines, and how many others the book remembers
     copyGrowth: 1.5, ladder: [
       { id: 'jam', name: 'Jam', items: [] },
       { id: 'jamline', name: 'Jam machines', need: { jam: 48 }, items: ['kettle', 'packer', 'chopper'] },
       { id: 'bakery', name: 'the bakery', title: 'Bread', need: { jam: 300 }, fee: 6000, items: ['mill', 'crock', 'bowl', 'oven', 'salt', 'breadbags', 'fridge', 'freezer'] },
       { id: 'breadline', name: 'Bread machines', need: { bread: 48 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] },
-      { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 300 }, fee: 25000, items: ['tubs'] },
+      { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 300 }, fee: 25000, items: ['tubs', 'blender'] },
       { id: 'soupline', name: 'Soup machines', need: { soup: 48 }, items: ['stockpot'] }],
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
