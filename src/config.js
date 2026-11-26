@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 267,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 268,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -217,7 +217,8 @@ export const CONFIG = {
   // Kitchen supplies sign, a dispatch crate and some floor. Heats: how fast the pot cooks (doneness a game minute) and
   // the power it draws. It sets between `window`, best at `best`; 100 is burnt.
   kitchen: { gate: 10000, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
-    price: 3000, startFloor: 12, floor: { pack: 12, price: 60 }, stove: { price: 900 }, pot: 24, jars: { pack: 12, price: 6 }, dispatch: { price: 250, holds: 96 },
+    price: 3000, startFloor: 12, floor: { pack: 12, price: 60 }, stove: { price: 900 }, pot: 24, jars: { pack: 12, price: 6 }, jamDepth: [0.95, 2.5],   // Build 268: one fruit alone is this much plainer; full at so many fruits' worth
+    dispatch: { price: 250, holds: 96 },
     heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.8, power: 1 }, { name: 'Medium', rate: 1.6, power: 2 }, { name: 'High', rate: 3.2, power: 4 }], window: [70, 86], best: 78,
     // Build 245: sugar (a spoon per unit; `sweet` is how far one per crop lifts the sweetness; `worth` what one adds to a dish), the set (a jam is set between setBand), the sugar works
     sugar: { sweet: 0.8, worth: 1 }, setBand: [0.4, 0.8], sugarworks: { price: 1200, holds: 24, perHour: 6, perSugar: 4, out: 99, power: 2 },

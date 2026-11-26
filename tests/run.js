@@ -2878,7 +2878,7 @@ await test('Build 242: the kitchen: shown once the farm has sold enough, opened 
   at(X, y0); assert.match(S.useItem(s, inv('stove'), X, y0).msg, /kitchen floor/, 'not off the floor');
   at(X + 1, y0); { const r = S.useItem(s, inv('stove'), X + 1, y0); assert.ok(r.ok, r.msg); } at(X + 2, y0); { const r = S.useItem(s, inv('dispatch'), X + 2, y0); assert.ok(r.ok, r.msg); }
   // a sweet berry jam: strawberries if there are any, else the sweetest bush or vine crop
-  const sweet = Object.values(s.species).filter(sp => ['bush', 'vine'].includes(sp.genome.family)).sort((a, b) => (b.genome.sugar || 0) - (a.genome.sugar || 0))[0];
+  const sweet = (await import('../src/catalog.js')).seedSpecies(s, 'strawberry');   // Build 268: a fruit; a tomato with no sugar isn't much of a jam
   addItem(s.inventory, { kind: 'crop', species: sweet.id, q: 0, qty: 10 });
   const ci = s.inventory.slots.findIndex(it => it?.kind === 'crop' && it.species === sweet.id); assert.ok(S.addToPot(s, X + 1, y0, ci, 10).ok);
   const o = tile(X + 1, y0).obj; assert.equal(S.potCount(o), 10);
@@ -3302,6 +3302,13 @@ await test('Build 267: bread aims at a loaf: plain tops out at Good; savoury, fr
   const soggy = B([['potato', 2], ['cucumber', 4]]); assert.ok(soggy.pairs.some(p => p.k === 'soggy') && soggy.grade < 3, soggy.note); assert.match(B([['lavender', 4]]).note, /Soapy/);
   // a bred flour: its own plain is its own taste
   const { sp: child } = S.breedChild(wheat, sp('barley'), 4242, { species: s.species }); if (child) { s.species[child.id] = child; assert.equal(B([], 0, child).style, 'plain'); assert.ok(B([], 0, child).balance >= 0.89); }
+});
+await test('Build 268: jam aims at a fruit jam or a chilli jam; a second fruit lifts it, slow cooking makes it Fine; vegetables and flowers by how much is in', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(99), sp = k => CAT.seedSpecies(s, k);
+  const J = (list, sugar = 6, slow = 0) => S.judge(s, { dish: 'jam', pot: list.map(([k, q]) => ({ species: sp(k).id, q: 0, qty: q })), sugar, done: 78, slowShare: slow });
+  const straw = J([['strawberry', 24]]), mixed = J([['strawberry', 12], ['blueberry', 12]]); assert.equal(straw.style, 'fruit'); assert.equal(straw.grade, 2); assert.ok(mixed.score > straw.score && mixed.depth > straw.depth);
+  assert.equal(J([['strawberry', 12], ['blueberry', 12]], 6, 1).grade, 3, 'slow-cooked'); assert.equal(J([['carrot', 24]]).grade, 0); assert.equal(J([['tomato', 24]], 0).grade, 0);
+  assert.equal(J([['strawberry', 9], ['blueberry', 9], ['chilli', 6]], 9).style, 'chilli'); assert.ok(J([['strawberry', 22], ['lavender', 2]]).grade >= 2, 'a hint of flowers'); assert.ok(J([['strawberry', 16], ['lavender', 8]]).grade <= 1);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

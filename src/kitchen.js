@@ -92,6 +92,17 @@ export const DISHES = {
     target: { sweet: [0.12, 0.6], tart: [0.03, 0.3], earthy: [0.3, 0.8], green: [0.1, 0.5], heat: [0, 0.3], floral: [0, 0.06], body: [0.15, 1] },
     weight: { sweet: 1, tart: 0.5, earthy: 1, green: 0.8, heat: 0.6, floral: 1.2, body: 0.4 } },
 };
+// Build 268: what a jam aims at: a fruit jam (sweet and sharp, nothing of the field) or a chilli jam (sweet heat). Each taste
+// falls off gently from its ideal; one fruit alone is a little plainer than two or three (by how much of each)
+export const JAM_STYLES = {
+  fruit: { word: 'fruit jam', ideal: { sweet: 1, tart: 0.42, earthy: 0, green: 0, heat: 0, floral: 0.03 }, tol: { sweet: 0.16, tart: 0.13, earthy: 0.08, green: 0.07, heat: 0.06, floral: 0.08 } },
+  chilli: { word: 'chilli jam', ideal: { sweet: 0.9, tart: 0.4, earthy: 0, green: 0.08, heat: 0.2, floral: 0 }, tol: { sweet: 0.18, tart: 0.13, earthy: 0.08, green: 0.08, heat: 0.06, floral: 0.06 } } };
+export const JAM_TASTES = [['sweet', 'Sweet'], ['tart', 'Sharp'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral']];
+const JAM_W = { sweet: 1.2, tart: 0.8, earthy: 1, green: 1, heat: 0.6, floral: 0.5 };
+export function jamPeak(t) {
+  let best = null; for (const [style, St] of Object.entries(JAM_STYLES)) { let c = 0, w = 0; const per = {}; for (const [k] of JAM_TASTES) { const d = (t[k] - St.ideal[k]) / St.tol[k]; per[k] = Math.exp(-0.5 * d * d); c += JAM_W[k] * per[k]; w += JAM_W[k]; } if (!best || c / w > best.peak) best = { style, peak: c / w, per }; }
+  return best;
+}
 // pairs that lift each other or clash, read off the pot's taste
 export function pairsOf(t) {
   const out = [];
@@ -129,12 +140,14 @@ export const cookedWorth = (p, mult, share = 1) => mult < 1 ? p * mult : p + (mu
 export function judge(state, o) {
   if (o.dish === 'soup') return judgeSoup(state, o);
   const dish = o.dish || 'jam', D = DISHES[dish], pot = o.pot || [], n = pot.reduce((a, it) => a + it.qty, 0);
-  const sugar = o.sugar || 0, t = mixTaste(state, pot, sugar), pairs = pairsOf(t), bal = Math.max(0, Math.min(1, balanceOf(dish, t) + pairs.reduce((a, p) => a + p.good, 0)));
+  const sugar = o.sugar || 0, t = mixTaste(state, pot, sugar), pairs = pairsOf(t), P = jamPeak(t), share = new Map(); for (const p of pot) share.set(p.species, (share.get(p.species) || 0) + p.qty / Math.max(1, n));
+  const kinds = n ? 1 / [...share.values()].reduce((a, v) => a + v * v, 0) : 0, depth = K().jamDepth[0] + (1 - K().jamDepth[0]) * Math.min(1, Math.max(0, (kinds - 1) / (K().jamDepth[1] - 1)));
+  const bal = n ? Math.max(0, Math.min(1, P.peak * depth + 0.3 * Math.min(0.12, pairs.filter(p => p.good > 0).reduce((a, p) => a + p.good, 0)) + Math.max(-0.4, pairs.filter(p => p.good < 0).reduce((a, p) => a + p.good, 0)))) : 0;   // Build 268
   const set = setOf(state, o), texture = textureScore(set), stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0) * texture, slow = o.slowShare || 0;
   const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeOfScore(score), cutting = cutShare(pot), mult = r2(Math.min(D.cap, GRADES[grade].mult) + (grade ? K().chop.mult * cutting : 0));
   const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0) + sugar * K().sugar.worth), jars = Math.floor(n / D.perJar);
   const total = r2(pot.reduce((a, it) => a + cookedWorth(salePrice(state, { species: it.species, q: it.q || 0 }), mult) * it.qty, 0) + sugar * K().sugar.worth * mult), each = jars ? r2(total / jars) : 0;
-  return { dish, cutting, taste: t, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
+  return { dish, cutting, taste: t, style: P.style, peak: P.peak, per: P.per, depth, kinds, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
 }
 // ---------- names and notes ----------
 export const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
