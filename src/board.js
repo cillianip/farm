@@ -25,10 +25,15 @@ export const choppable = it => it?.kind === 'crop';
 export const boardTakes = it => cuttable(it) || choppable(it);
 export const chopDone = o => (o?.chop?.cuts || []).filter(c => c >= K().chop.cuts).length;
 export const onBoard = o => !!(o?.bread || o?.chop);
-export function chopAt(state, x, y, i) { const o = at(state, x, y), c = o?.chop?.cuts; if (!c || !(i >= 0 && i < c.length) || c[i] >= K().chop.cuts) return fail(''); c[i]++; return { ok: true, msg: '', done: c[i] >= K().chop.cuts }; }
+// Build 262: go on chopping and it gets finer: chunks, diced, fine (K().chop.sizes, the cuts for each)
+export const cutSize = c => { const Z = K().chop.sizes; return c >= Z[2] ? 3 : c >= Z[1] ? 2 : c >= Z[0] ? 1 : 0; };
+export const CUT_NAME = ['Whole', 'Chunks', 'Diced', 'Fine'];
+export function chopAt(state, x, y, i) { const o = at(state, x, y), c = o?.chop?.cuts; if (!c || !(i >= 0 && i < c.length) || c[i] >= K().chop.sizes[2]) return fail(''); c[i]++; return { ok: true, msg: '', done: c[i] >= K().chop.cuts, size: cutSize(c[i]) }; }
+// everything chopped into your pockets, a stack for each size
 export function takeChopped(state, x, y) {
-  const o = at(state, x, y), C = o?.chop, n = chopDone(o); if (!n) return fail('Chop some first'); const left = addItem(state.inventory, choppedItem(state, C.species, C.q, n)), got = n - left; if (!got) return fail('No pocket free');
-  let k = got; C.cuts = C.cuts.filter(c => !(c >= K().chop.cuts && k-- > 0)); if (!C.cuts.length) o.chop = null; return { ok: true, msg: left ? 'No pocket for the rest' : '', float: `+${got} chopped` };
+  const o = at(state, x, y), C = o?.chop, n = chopDone(o); if (!n) return fail('Chop some first'); let got = 0, short = false;
+  for (const z of [1, 2, 3]) { const m = C.cuts.filter(c => cutSize(c) === z).length; if (!m) continue; const g = m - addItem(state.inventory, choppedItem(state, C.species, C.q, m, state.minutes, z)); if (g < m) short = true; let k = g; C.cuts = C.cuts.filter(c => !(cutSize(c) === z && k-- > 0)); got += g; }
+  if (!got) return fail('No pocket free'); if (!C.cuts.length) o.chop = null; return { ok: true, msg: short ? 'No pocket for the rest' : '', float: `+${got} chopped` };
 }
 export const cutsIn = o => (o?.parts || []).reduce((a, p) => a + Math.max(0, p.length - 1), 0) + (o?.taken || 0);
 export const toTake = o => (o?.parts || []).flat().filter(([, w]) => loose(o, w)).length;

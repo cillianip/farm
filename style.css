@@ -795,7 +795,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .fx-tray span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Build 258: the kitchen's ladder */
-.kt-ladder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; } .kt-rung { background: #e4cf9f; border: 2px solid #c9a86c; padding: 7px 8px; font-size: 8px; display: flex; flex-direction: column; gap: 4px; min-height: 46px; } .kt-rung b { font-weight: normal; } .kt-rung i { font-style: normal; font-size: 7px; color: #8a6a44; } .kt-rung.open { background: #e3efd2; border-color: #4a8a3a; } .kt-rung.open i { color: #3f7a1f; } .kt-rung.ready { background: #fff5d8; border-color: #e9a93a; } .kt-rung.ready i { color: #a0562f; } .kt-rung .kt-done { height: 8px; margin: 0; border-width: 1px; }
+.kt-ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; } .kt-rung { background: #e4cf9f; border: 2px solid #c9a86c; padding: 7px 8px; font-size: 8px; display: flex; flex-direction: column; gap: 4px; min-height: 46px; } .kt-rung b { font-weight: normal; } .kt-rung i { font-style: normal; font-size: 7px; color: #8a6a44; } .kt-rung.open { background: #e3efd2; border-color: #4a8a3a; } .kt-rung.open i { color: #3f7a1f; } .kt-rung.ready { background: #fff5d8; border-color: #e9a93a; } .kt-rung.ready i { color: #a0562f; } .kt-rung .kt-done { height: 8px; margin: 0; border-width: 1px; }
 
 /* Build 259: the how-to cards */
 #panel-box[data-key="howto"] { width: min(1000px, 97vw, calc((92vh - 230px) * 1.654)); max-height: 94vh; } #panel-box[data-key="plan"], #panel-box[data-key="factory"], #panel-box[data-key="cutboard"] { max-height: 88vh; } #panel-how { margin-left: auto; margin-right: 10px; font-size: 8px; padding: 3px 8px; }
@@ -811,3 +811,10 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .kt-brow.kept { background: #e3efd2; padding: 3px 4px; } .kt-brow button { flex: none; margin: 0; } .kt-brow .grow { min-width: 0; line-height: 1.6; }
 .fx-like { display: grid; grid-template-columns: 84px 1fr; gap: 6px; align-items: center; font-size: 8px; margin: 5px 0; } .fx-like select { font-family: inherit; font-size: 8px; padding: 4px; background: #fff9e6; border: 2px solid #3b2314; color: #3b2314; min-width: 0; } .fx-like i { font-style: normal; color: #8a6a44; }
 .fx-wants { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: #efdcb0; border: 2px solid #c9a86c; padding: 4px 8px; margin-bottom: 6px; font-size: 8px; } .fx-wants > div { display: flex; gap: 4px; align-items: center; } .fx-wants b { font-weight: normal; } .fx-wants i { font-style: normal; color: #8a6a44; font-size: 7px; }
+
+/* Build 262: soup at the stove: each pile softening, the richness bar, water in pours */
+.kt-bits { display: flex; flex-direction: column; gap: 3px; margin: 2px 0 6px; }
+.kt-bit { display: grid; grid-template-columns: 178px 1fr 66px; gap: 6px; align-items: center; font-size: 8px; } .kt-bit span i { font-style: normal; color: #8a6a44; } .kt-bit em { font-style: normal; font-size: 7px; text-align: right; } .kt-bit em.ok { color: #3f7a1f; } .kt-bit em.off { color: #a0462f; }
+.kt-mbar .mush { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(160, 70, 47, 0.3); border-left: 1px solid #a0462f; }
+.kt-set.rich { background: linear-gradient(90deg, #cfe3ef, #e9d6a8 40%, #b07a3a 80%, #7a4a22); }
+.kt-spoons.water i { background: #8cc6f0; border-color: #3f82c4; }

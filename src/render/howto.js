@@ -4,12 +4,12 @@ import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
 import { chestSprite, pipeSprite, pickerSprite } from './sprites.js';
-import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon } from './kitchen.js';
+import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon } from './kitchen.js';
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
 const FONT = '"Press Start 2P", monospace';
 const SP = {}, crop = k => produceSprite(SP[k] = SP[k] || makeSpecies(WILD_BASES[k], { name: WILD_NAMES[k] }));
-const RED = [355, 0.8, 0.45], CREAM = [38, 0.45, 0.84], CRUST = [32, 0.65, 0.5];
+const RED = [355, 0.8, 0.45], CREAM = [38, 0.45, 0.84], CRUST = [32, 0.65, 0.5], BROTH = [28, 0.6, 0.5], GREEN = [100, 0.5, 0.42];
 const drop = () => { if (!SP.drop) { const [c, x] = makeCanvas(16, 16); const R = (a, b, w, h, k) => { x.fillStyle = k; x.fillRect(a, b, w, h); }; R(7, 1, 2, 2, '#3f8fd6'); R(6, 3, 4, 2, '#3f8fd6'); R(5, 5, 6, 2, '#3f8fd6'); R(4, 7, 8, 5, '#3f8fd6'); R(5, 12, 6, 2, '#3f8fd6'); R(5, 7, 2, 4, '#a9d8f7'); R(6, 5, 1, 2, '#a9d8f7'); R(10, 8, 1, 4, '#2a6cb0'); SP.drop = c; } return SP.drop; };
 const moon = () => { if (!SP.moon) { const [c, x] = makeCanvas(16, 16); const R = (a, b, w, h, k) => { x.fillStyle = k; x.fillRect(a, b, w, h); }; R(5, 2, 6, 1, '#f6d86a'); R(4, 3, 5, 2, '#f6d86a'); R(3, 5, 5, 6, '#f6d86a'); R(4, 11, 5, 2, '#f6d86a'); R(5, 13, 6, 1, '#f6d86a'); R(4, 5, 1, 5, '#fff3b8'); R(12, 4, 1, 1, '#fff3b8'); R(13, 9, 2, 1, '#fff3b8'); SP.moon = c; } return SP.moon; };
 // the cards. A node: at x,y its plate; art(frame) its picture; `add` what goes in there; `face` gives it one; opt: an extra step
@@ -59,8 +59,21 @@ const CARDS = {
       { x: 52, y: 166, label: 'Yeast vat', opt: true, art: f => vatSprite(2, f), add: [[sugarIcon, ''], [drop, '']], tip: 'Started once with a few spoons from a crock, it grows day and night. Belt it to a chest on the line.' }],
       edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [8, 2, 1]] },
   },
+  // Build 262
+  soup: {
+    hand: { nodes: [
+      { x: 36, y: 88, label: 'Veg', art: () => crop('carrot'), face: [8, 9], pair: () => crop('onion'), tip: 'Anything from the field and the garden: roots, greens, a bit of tomato or chilli. Fruit and flowers spoil it.' },
+      { x: 106, y: 88, label: 'Pot', art: () => stoveSprite(0, BROTH), add: [[drop, 'WATER'], [saltIcon, 'SALT']], tip: 'Crops in the pot at the stove, about a cup of water for each from the can, and salt. The water makes it soup.' },
+      { x: 176, y: 88, label: 'Simmer', art: f => stoveSprite(2, BROTH), steam: true, clock: true, tip: 'Chopped pieces want to go tender: not raw, not mush. Low and long, whole crops make a rich broth.' },
+      { x: 246, y: 88, label: 'Rich enough', art: () => stoveSprite(0, BROTH), meter: true, tip: 'The water boils off and it gets richer. Thin is poor; nearly dry it catches, so top it up from the can.' },
+      { x: 306, y: 166, label: 'Ladle it', big: true, art: () => tubSprite([BROTH, GREEN]), face: [8, 12], tip: 'Into tubs. It keeps a day, about four in the fridge.' },
+      { x: 200, y: 166, label: 'Sell', art: van, wide: true, tip: 'In the dispatch crate for the van.' },
+      { x: 60, y: 166, label: 'Chop it', opt: true, art: () => cutboardSprite('chop', [[28, 0.7, 0.5]], 3, 16), tip: 'If you like: chunks stay hearty, diced cooks quicker, fine melts in. Keep chopping on the board to cut finer.' },
+      { x: 306, y: 88, label: 'Croutons', opt: true, art: () => sliceIcon('loaf', 2, [CRUST]), tip: 'If you like: day-old slices of bread on top, a step up in price. Fresh bread is for eating.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 6, 1], [6, 1, 1], [7, 4, 1]] },
+  },
 };
-export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread']];
+export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup']];
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
 export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };
 export const HOW_STEP = 1500;   // ms a plate stays lit
