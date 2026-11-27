@@ -1278,6 +1278,7 @@ export class UI {
   }
   openCrate() {
     const s = this.state, g = this.game;
+    if (s.truck) return this.openTruck();   // Build 273: the truck has its own panel
     this.show(s.truck ? S.truckTier(s).name : 'Delivery crate', body => {
       const row = el('div', 'station-row');
       const left = el('div'); left.appendChild(el('div', 'pc-sec', s.truck ? `On the ${s.truck2 ? 'beds' : 'bed'} · ${S.allLoaded(s)} / ${S.allTruckSlots(s)} crates` : `Inside · ${S.crateCount(s)} / ${s.crate.capacity}`));
@@ -1313,6 +1314,38 @@ export class UI {
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to sell. Harvest something first. A machine in a pocket sells second-hand.'));
       body.appendChild(grid);
     }, 'crate');
+  }
+  // Build 273: the truck: a table of what is on it, a crop a row (how many, how many at the
+  // buyer's price, what it fetches tonight), and what still waits in the bay or outside it, not loaded
+  openTruck() {
+    const s = this.state, g = this.game;
+    this.show(S.truckTier(s).name, body => {
+      const B = S.bayBoard(s), on = S.allCrateItems(s);
+      body.appendChild(el('div', 'pc-sec', `On the ${s.truck2 ? 'beds' : 'bed'} · ${B.loaded} / ${B.slots} crates · ${B.count} crops`));
+      if (!on.length) body.appendChild(el('div', 'muted', 'Nothing loaded yet. Carry a crate onto the truck, or let a crate pusher load it.'));
+      if (B.lines.length) {
+        const tb = el('table', 'st-table tk-table'); tb.innerHTML = '<tr><th>What</th><th>How many</th><th>At full price</th><th>Tonight</th></tr>';
+        for (const l of B.lines) { const tr = document.createElement('tr'), td = document.createElement('td'), ic = l.species ? itemIcon({ kind: l.product ? 'product' : 'crop', product: l.product, species: l.species, qty: 1 }, s.species, 22) : itemIcon({ kind: l.kind, level: l.level || 0, qty: 1 }, s.species, 22);
+          const nm = el('span', 'tk-name'); nm.appendChild(ic); nm.appendChild(document.createTextNode(l.name)); td.appendChild(nm); tr.appendChild(td);
+          tr.insertAdjacentHTML('beforeend', `<td>×${l.qty}</td><td class="${l.cut ? 'down' : ''}">${l.species ? (l.cut ? `${l.full}, ${l.cut} cheaper` : 'all') : 'second-hand'}</td><td>${formatMoney(l.total)}</td>`); tb.appendChild(tr); }
+        tb.insertAdjacentHTML('beforeend', `<tr class="tk-total"><td>Tonight</td><td>×${B.count}</td><td></td><td>+${formatMoney(B.total)}</td></tr>`);
+        body.appendChild(tb);
+        if (B.lines.some(l => l.cut)) body.appendChild(el('div', 'pc-note', `The buyer takes ${CONFIG.demand.full} of a kind at full price; the rest sell cheaper. Mix your crops.`));
+      }
+      // what is not on the truck yet
+      if (B.waiting || B.outside) {
+        const wait = new Map(); for (const { t } of S.dcrateTiles(s)) for (const it of t.obj.items || []) { const n = it.kind ? itemName(it, s.species) : (it.product ? 'Dried ' : '') + (s.species[it.species]?.name || '?'); wait.set(n, (wait.get(n) || 0) + it.qty); }
+        body.appendChild(el('div', 'pc-sec', `Not on the truck yet · ${B.waiting} in ${B.crates} crate${B.crates === 1 ? '' : 's'} in the bay${B.outside ? `, ${B.outside} in crates outside it` : ''}`));
+        body.appendChild(el('div', 'tk-wait', [...wait].sort((a, b) => b[1] - a[1]).map(([n, q]) => `<span>${esc(n)} ×${q}</span>`).join('')));
+        body.appendChild(el('div', 'pc-note', 'Only what is on the truck sells tonight. Load the full crates, or let a crate pusher do it.'));
+      }
+      const btns = el('div', 'pc-sec amt-row'); const gb = el('button', 'small', 'How the truck works'); gb.onclick = () => this.openTruckGuide(); btns.appendChild(gb); const cb = el('button', 'small', 'Contracts'); cb.onclick = () => this.openContracts(); btns.appendChild(cb); body.appendChild(btns);
+      if (g.demo) {   // model farm only: try each size without buying it
+        const tr = el('div', 'pc-sec amt-row'); tr.appendChild(el('span', null, 'Model farm · try a truck: '));
+        CONFIG.truck.tiers.forEach((tier, i) => { const b = el('button', (s.truck.level || 0) === i ? 'primary small' : 'small', tier.name.replace(' truck', '')); b.onclick = () => { const r = S.demoTruck(s, i); this.toast(r.msg); g.sound.play('stake'); this.refresh(); }; tr.appendChild(b); });
+        body.appendChild(tr);
+      }
+    }, 'truck');
   }
   // Build 199: the board in the bay: the contracts you run, and the offers pinned up this morning
   openContracts() {

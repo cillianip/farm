@@ -211,7 +211,14 @@ export const heatOf = o => K().heats[Math.max(0, Math.min(K().heats.length - 1, 
 export const isIngredient = it => it?.kind === 'crop' || it?.kind === 'chopped';
 export const ingPile = (it, qty) => ({ species: it.species, q: it.q || 0, qty, ...(it.kind === 'chopped' ? { cut: 1, made: it.made, ...(it.size > 1 ? { size: it.size } : {}) } : {}) });
 const cropHue = (state, id) => { const g = state.species[id]?.genome || {}; return [g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5], [g.hue2 ?? g.hue1 ?? 0, g.sat2 ?? g.sat1 ?? 0.6, g.light2 ?? g.light1 ?? 0.5]]; };
-export const choppedItem = (state, species, q, qty, made = state.minutes, size = 1) => ({ kind: 'chopped', species, q: q || 0, qty, made, ...(size > 1 ? { size } : {}), colours: cropHue(state, species) });
+// Build 273: what a crop looks like inside, for its cut faces and chopped pieces: by hand where it isn't just a paler skin
+// (a purple passion fruit is yellow inside, a potato white); herbs and leaves chop into torn bits of leaf, not cubes
+const INSIDE = { passionfruit: [45, 0.85, 0.6], pineapple: [52, 0.85, 0.74], lemon: [55, 0.9, 0.78], lime: [80, 0.6, 0.7], hazelnut: [38, 0.45, 0.8], peanut: [36, 0.4, 0.82], tomato: [5, 0.75, 0.6], beetroot: [335, 0.65, 0.42], aubergine: [50, 0.35, 0.84], melon: [30, 0.8, 0.66], pumpkin: [28, 0.9, 0.62], potato: [50, 0.45, 0.86], turnip: [55, 0.2, 0.9], radish: [0, 0, 0.95], cucumber: [90, 0.4, 0.8], onion: [60, 0.25, 0.9], strawberry: [355, 0.75, 0.68] };
+export const LEAFY = new Set(['basil', 'mint', 'lettuce', 'cabbage']);
+const baseKey = sp => sp && (Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base);
+export const insideOf = sp => { const g = sp?.genome || {}, k = baseKey(sp); return INSIDE[k] || [g.hue1 ?? 0, (g.sat1 ?? 0.6) * 0.75, Math.min(0.86, (g.light1 ?? 0.5) + 0.22)]; };
+export const leafyOf = sp => LEAFY.has(baseKey(sp));
+export const choppedItem = (state, species, q, qty, made = state.minutes, size = 1) => ({ kind: 'chopped', species, q: q || 0, qty, made, ...(size > 1 ? { size } : {}), colours: [...cropHue(state, species), insideOf(state.species[species])], ...(leafyOf(state.species[species]) ? { leaf: true } : {}) });
 export const ingItem = (state, p) => p.cut ? choppedItem(state, p.species, p.q, p.qty, p.made, p.size) : { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty };
 // Build 262: how finely a pile is cut: 0 whole, 1 chunks, 2 diced, 3 fine; and piles only join at the same size and softness
 export const sizeOf = p => p?.cut || p?.kind === 'chopped' ? (p.size || 1) : 0;

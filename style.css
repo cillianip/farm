@@ -818,3 +818,11 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .kt-mbar .mush { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(160, 70, 47, 0.3); border-left: 1px solid #a0462f; }
 .kt-set.rich { background: linear-gradient(90deg, #cfe3ef, #e9d6a8 40%, #b07a3a 80%, #7a4a22); }
 .kt-spoons.water i { background: #8cc6f0; border-color: #3f82c4; }
+
+/* Build 273: the truck's table */
+.tk-table .tk-name { display: inline-flex; align-items: center; gap: 6px; }
+.tk-table .tk-name canvas { width: 22px; height: 22px; image-rendering: pixelated; }
+.tk-table td.down { color: #a0462f; }
+.tk-table tr.tk-total td { border-top: 2px solid #3b2314; border-bottom: none; color: #8a5a10; padding-top: 5px; }
+.tk-wait { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0; font-size: 9px; }
+.tk-wait span { white-space: nowrap; }

@@ -4,6 +4,7 @@ import { pixelDrawer, makeCanvas, hsl } from './palette.js';
 import { drawText } from './font.js';
 import { roadSignSprite } from './sprites.js';
 import { produceSprite } from './crops.js';
+import { insideOf } from '../kitchen.js';   // Build 273
 
 const cache = new Map();
 function sprite(key, w, h, draw) {
@@ -358,10 +359,15 @@ export function chopperSprite(c = null, frame = 0) {
 }
 // chopped crops (16×16): a little heap of cubes on a board's corner, skin and flesh
 // Build 262: diced, smaller cubes in a bigger heap; fine, a low heap of bits
-export function choppedIcon(colours = null, size = 1) {
-  return sprite(`chopped${size}${ckey(colours?.[0])}${ckey(colours?.[1])}`, 16, 16, P => {
-    const a = colours?.[0] || [0, 0.7, 0.5], f = [a[0], a[1] * 0.75, Math.min(0.86, a[2] + 0.22)];
+export function choppedIcon(colours = null, size = 1, leaf = false) {
+  return sprite(`chopped${size}${leaf ? 'L' : ''}${ckey(colours?.[0])}${ckey(colours?.[1])}${ckey(colours?.[2])}`, 16, 16, P => {
+    const a = colours?.[0] || [0, 0.7, 0.5], f = colours?.[2] || [a[0], a[1] * 0.75, Math.min(0.86, a[2] + 0.22)];   // Build 273: its own inside colour when it has one
     P.rect(1, 13, 14, 2, '#a8693a'); P.rect(1, 13, 14, 1, '#d69a62');
+    if (leaf && size < 3) {   // Build 273: torn leaves, bigger or smaller, a darker vein down each
+      const bits = size === 2 ? [[2, 10], [5, 11], [8, 10], [11, 11], [3, 7], [7, 7], [10, 8], [5, 4], [8, 4]] : [[1, 9], [6, 10], [10, 9], [3, 5], [8, 5], [5, 1]], w = size === 2 ? 3 : 5, h = size === 2 ? 2 : 3;
+      bits.forEach(([x, y], i) => { P.rect(x, y, w, h, tint(a, i % 2 ? 0.06 : 0)); P.px(x + (i % 2 ? w - 1 : 0), y, 'transparent'); P.rect(x + 1, y + (h >> 1), w - 2, 1, tint(a, -0.14)); P.px(x + 1, y, tint(a, 0.14)); });
+      return;
+    }
     if (size === 2) { for (const [x, y] of [[1, 10], [4, 10], [7, 10], [10, 10], [13, 11], [2, 7], [5, 7], [8, 7], [11, 8], [4, 4], [7, 4], [6, 1]]) { P.rect(x, y, 3, 3, tint(f)); P.rect(x, y, 3, 1, tint(a)); P.px(x + 2, y + 2, tint(f, -0.14)); P.px(x + 2, y + 1, tint(f, -0.08)); } return; }
     if (size === 3) { for (let i = 0; i < 46; i++) { const x = 2 + Math.floor(noise(i * 3 + 1) * 12), top = 12 - Math.round(4 * Math.sin(Math.PI * (x - 1) / 14)), y = top + Math.floor(noise(i * 7 + 2) * (13 - top)); P.px(x, y, i % 4 ? tint(f, (i % 3 - 1) * 0.06) : tint(a)); } return; }
     for (const [x, y] of [[1, 9], [6, 9], [11, 9], [3, 5], [8, 5], [6, 1]]) { P.rect(x, y, 4, 4, tint(f)); P.rect(x, y, 4, 1, tint(a)); P.rect(x, y, 1, 4, tint(a, 0.05)); P.rect(x + 3, y + 1, 1, 3, tint(f, -0.14)); P.rect(x + 1, y + 3, 3, 1, tint(f, -0.14)); P.px(x + 1, y + 1, tint(f, 0.12)); }
@@ -476,6 +482,7 @@ function drawPiece(ctx, dish, colours, P, full) {
 }
 // Build 262: the cells of a crop's picture that have something in them, cut k by k, for a heap of diced bits
 const BITS = new Map();
+const SOLID = new Map(), solidOf = img => { if (SOLID.has(img)) return SOLID.get(img); const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data, m = new Uint8Array(img.width * img.height); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 128 ? 1 : 0; SOLID.set(img, m); return m; };   // Build 273: which pixels of a sprite are solid, for drawing its cut faces
 function bitsOf(img, k) { const key = img; let m = BITS.get(key); if (!m) BITS.set(key, m = new Map()); if (m.has(k)) return m.get(k); const w = img.width, h = img.height, cw = w / k, ch = h / k, out = []; let px = null; try { px = img.getContext('2d').getImageData(0, 0, w, h).data; } catch {}
   for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { let on = 0, all = 0; if (px) for (let y = Math.floor(b * ch); y < Math.floor((b + 1) * ch); y++) for (let x = Math.floor(a * cw); x < Math.floor((a + 1) * cw); x++) { all++; if (px[(y * w + x) * 4 + 3] > 0) on++; } if (!px || on / Math.max(1, all) > 0.6) out.push([a * cw, b * ch, cw, ch]); }
   if (!out.length) out.push([w / 4, h / 4, w / 2, h / 2]); m.set(k, out); return out; }
@@ -489,9 +496,10 @@ export function drawCutScene(ctx, o, { aim = null, knife = null, crumbs = [], sp
   for (let i = 0; i < 34; i++) { const x = 6 + noise(i + 3) * (CUT_W - 40), w = 8 + noise(i + 11) * 22; R(x, 39 + noise(i + 23) * 33, w, 1, i % 3 ? '#98592d' : '#b97a46'); } for (let i = 0; i < 12; i++) R(20 + noise(i + 60) * 130, 42 + noise(i + 70) * 22, 1, 4 + noise(i + 5) * 6, '#8d5228');   // grain, and old knife marks
   R(CUT_W - 14, 54, 5, 5, '#5f3518'); R(CUT_W - 13, 55, 3, 3, '#c9a06a');   // the hanging hole
   if (o.bread) { const full = CUT_FULL[o.bread.dish]; for (const P of cutLayout(o)) drawPiece(ctx, o.bread.dish, o.bread.colours, P, full); }
-  if (o.chop && species) { const img = produceSprite(species), w = img.width, h = img.height, hw = w >> 1, hh = h >> 1; for (const P of chopSpots(o)) { R(P.x + 2, P.y + 14, 12, 2, 'rgba(50,25,8,0.35)');   // whole, halved, quartered
-    if (!P.cuts) ctx.drawImage(img, P.x, P.y, 16, 16); else if (P.cuts === 1) { ctx.drawImage(img, 0, 0, hw, h, P.x - 1, P.y, 8, 16); ctx.drawImage(img, hw, 0, w - hw, h, P.x + 9, P.y + 1, 8, 16); } else if (P.cuts < 4) for (const [a, b, dx, dy] of [[0, 0, -2, -1], [1, 0, 10, 0], [0, 1, -1, 10], [1, 1, 11, 9]]) ctx.drawImage(img, a * hw, b * hh, hw, hh, P.x + dx, P.y + dy, 8, 8);
-    else { const fine = P.cuts >= 6, cells = bitsOf(img, fine ? 6 : 4), d = fine ? 3 : 5, rows = fine ? [7, 6, 4, 2] : [4, 3, 2, 1]; let n = 0; rows.forEach((m, r) => { for (let c = 0; c < m; c++, n++) { const [sx, sy, cw, ch] = cells[Math.floor(noise(n * 13 + P.x) * cells.length)]; ctx.drawImage(img, sx, sy, cw, ch, Math.round(P.x + 8 - m * d / 2 + c * d + (noise(n + P.y) - 0.5) * 1.5), Math.round(P.y + 15 - (r + 1) * (d - 1)), d, d); } }); } } }   // Build 262: diced, then fine: a heap of bits
+  if (o.chop && species) { const img = produceSprite(species), w = img.width, h = img.height, hw = w >> 1, hh = h >> 1, M = solidOf(img), face = tint(insideOf(species)); for (const P of chopSpots(o)) { R(P.x + 2, P.y + 14, 12, 2, 'rgba(50,25,8,0.35)');   // whole, halved, quartered
+    if (!P.cuts) ctx.drawImage(img, P.x, P.y, 16, 16); else if (P.cuts === 1) { ctx.drawImage(img, 0, 0, hw, h, P.x - 1, P.y, 8, 16); ctx.drawImage(img, hw, 0, w - hw, h, P.x + 9, P.y + 1, 8, 16); for (let y = 0; y < h; y++) { if (M[y * w + hw - 1]) R(P.x - 2 + hw, P.y + y, 1, 1, face); if (M[y * w + hw]) R(P.x + 9, P.y + 1 + y, 1, 1, face); } }
+    else if (P.cuts < 4) for (const [a, b, dx, dy] of [[0, 0, -2, -1], [1, 0, 10, 0], [0, 1, -1, 10], [1, 1, 11, 9]]) { ctx.drawImage(img, a * hw, b * hh, hw, hh, P.x + dx, P.y + dy, 8, 8); const cx = a ? hw : hw - 1, cy = b ? hh : hh - 1; for (let i = 0; i < 8; i++) { const sy = b * hh + i, sx = a * hw + i; if (M[sy * w + cx]) R(P.x + dx + cx - a * hw, P.y + dy + i, 1, 1, face); if (M[cy * w + sx]) R(P.x + dx + i, P.y + dy + cy - b * hh, 1, 1, face); } }   // Build 273: the cut faces show the inside
+    else { const fine = P.cuts >= 6, cells = bitsOf(img, fine ? 6 : 4), d = fine ? 3 : 5, rows = fine ? [7, 6, 4, 2] : [4, 3, 2, 1]; let n = 0; rows.forEach((m, r) => { for (let c = 0; c < m; c++, n++) { const [sx, sy, cw, ch] = cells[Math.floor(noise(n * 13 + P.x) * cells.length)], bx = Math.round(P.x + 8 - m * d / 2 + c * d + (noise(n + P.y) - 0.5) * 1.5), by = Math.round(P.y + 15 - (r + 1) * (d - 1)); ctx.drawImage(img, sx, sy, cw, ch, bx, by, d, d); if (n % 2 && M[Math.floor(sy + ch / 2) * w + Math.floor(sx + cw / 2)]) R(bx + 1, by + 1, d - 2, d - 2, face); } }); } } }   // Build 262: diced, then fine: a heap of bits (Build 273: half of them showing the inside)
   if (aim) for (let y = aim.top - 2; y < aim.base + 3; y += 4) R(aim.cx, y, 1, 2, '#fff8e2');   // where it would cut
   for (const m of crumbs) R(m.x, m.y, 1, 1, m.c || '#f3dfae');
   if (knife) {   // held across the bread, its handle to you; a cut saws it to and fro and sinks it through
@@ -548,7 +556,7 @@ export function kitchenIcon(it) {
     case 'loose': return looseIcon(it.dish, it.colours);   // Build 254
     case 'kettle': return square('kettle', kettleSprite([350, 0.7, 0.45], true, 1));
     case 'stockpot': return square('stockpot', stockpotSprite([28, 0.6, 0.5], true, 1));   // Build 263
-    case 'chopped': return choppedIcon(it.colours, it.size || 1);   // Build 256
+    case 'chopped': return choppedIcon(it.colours, it.size || 1, !!it.leaf);   // Build 256
     case 'chopper': return square('chopper', chopperSprite([100, 0.6, 0.45], 1));
     case 'mixer': return square('mixer', mixerSprite([38, 0.5, 0.8], 1, true));
     case 'proofer': return square('proofer', prooferSprite(3, [38, 0.5, 0.82]));

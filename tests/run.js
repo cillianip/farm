@@ -3395,6 +3395,16 @@ await test('Build 272: basil, mint, hazelnut and peanut: herby and nutty notes; 
   const word = list => jam(list).pairs.find(p => p.k === 'herb-fruit')?.word || ''; assert.match(word([['strawberry', 23], ['basil', 1]]), /basil/); assert.match(word([['strawberry', 23], ['mint', 1]]), /mint/);
   assert.equal(bread([['basil', 1]], 0).style, 'herb'); assert.equal(bread([['hazelnut', 2]], 0).style, 'nut'); assert.ok(bread([['peanut', 2]], 0).grade >= 2);
 });
+await test('Build 273: a crop chopped shows its inside (a passion fruit is yellow inside, a potato white); herbs chop into leaves; the truck panel sums what is on it and what waits in the bay', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(7), sp = k => CAT.seedSpecies(s, k);
+  const pf = S.choppedItem(s, sp('passionfruit').id, 0, 3); assert.equal(pf.colours.length, 3); assert.ok(pf.colours[2][0] > 30 && pf.colours[2][0] < 60, 'yellow inside'); assert.ok(!pf.leaf);
+  assert.ok(S.choppedItem(s, sp('basil').id, 0, 3).leaf && S.choppedItem(s, sp('lettuce').id, 0, 3).leaf, 'leaves chop into leaves');
+  assert.ok(S.insideOf(sp('potato'))[2] > 0.8); const c = S.insideOf(sp('carrot')), g = sp('carrot').genome; assert.equal(c[0], g.hue1, 'a crop without its own inside: a paler skin');
+  // the truck panel's numbers: what is loaded, what waits
+  s.money = 50000; s.crate.extensions = 3; assert.ok(CAT.placeOrder(s, 'truck').ok); S.sleep(s); S.collectParcels(s);
+  S.truckOf(s, 0).bed = [{ items: [{ species: sp('lemon').id, q: 0, qty: 12 }, { species: sp('carrot').id, q: 0, qty: 10 }] }];
+  const B = S.bayBoard(s); assert.equal(B.count, 22); assert.deepEqual(B.lines.map(l => [l.name, l.qty, l.full, l.cut]).sort(), [['Carrot', 10, 8, 2], ['Lemon', 12, 8, 4]]);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
