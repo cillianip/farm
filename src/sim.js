@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2 } from './world.js';
 import { makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
-import { starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
+import { warmthGrowth, starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
@@ -376,7 +376,7 @@ export function tick(state, dtMinutes, opts = {}) {
     if (mf > 0 && c.growth < 100 && c.growth > 0) t.moisture = Math.max(0, moistureOf(t) - CONFIG.soil.uptakePerHour * g.thirst * thirstK * (0.3 + 0.7 * c.growth / 100) * dtH);   // the plant drinks, more in summer and most in a heatwave
     if (mf > 0 && c.growth < 100) {
       const hrNow = hourOf(state), night = hrNow >= 20 || hrNow < CONFIG.time.wakeHour;
-      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * CONFIG.seasons.growth[season] * (t.cover ? CONFIG.cover.growth : 1);
+      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * CONFIG.seasons.growth[season] * warmthGrowth(g, season) * (t.cover ? CONFIG.cover.growth : 1);
       c.growth = Math.min(100, c.growth + (dtH / g.growHours) * 100 * speed);
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
     }
@@ -1815,11 +1815,11 @@ export const FILTER_TYPES = [
   ['contract', 'For a contract', (it, sp, state) => !!state && contractWants(state, it)],   // Build 199: what a contract still needs
   ['bred', 'Bred', (it, sp) => !!sp?.parents], ['sterile', 'Sterile', (it, sp) => !!sp?.sterile],
   ['root', 'Roots', (it, sp) => sp?.genome.family === 'root'], ['gourd', 'Gourds', (it, sp) => sp?.genome.family === 'gourd'], ['vine', 'Vine fruit', (it, sp) => sp?.genome.family === 'vine'],
-  ['grain', 'Grain', (it, sp) => sp?.genome.family === 'grain'], ['bush', 'Berries', (it, sp) => sp?.genome.family === 'bush'], ['flower', 'Flowers', (it, sp) => sp?.genome.family === 'flower'],
+  ['grain', 'Grain', (it, sp) => sp?.genome.family === 'grain'], ['bush', 'Berries', (it, sp) => sp?.genome.family === 'bush'], ['flower', 'Flowers', (it, sp) => sp?.genome.family === 'flower'], ['tree', 'Tree fruit', (it, sp) => sp?.genome.family === 'tree'],
 ];
 const FTYPE = Object.fromEntries(FILTER_TYPES.map(([k, w, f]) => [k, { word: w, test: f }]));
 // Build 246: the panel shows the types in groups
-export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract', 'goods', 'packed', 'poor']]];
+export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower', 'tree']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract', 'goods', 'packed', 'poor']]];
 export const FILTER_CROPS = 6;   // samples a way holds
 export function filterSetup(state, o, outs) {
   const two = outs.slice(0, 2);

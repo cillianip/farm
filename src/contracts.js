@@ -17,10 +17,10 @@ import { creditMove, creditOf } from './bank.js';
 
 const K = () => CONFIG.contracts;
 const BUYERS = { any: ['A grocer', 'A greengrocer chain', 'A hotel kitchen', 'A school kitchen', 'A hospital kitchen'], root: ['A soup kitchen', 'A crisp maker'], gourd: ['A restaurant', 'A soup kitchen'], vine: ['A juice bar', 'A pickling works'],
-  grain: ['A bakery', 'A mill', 'A brewer'], bush: ['A preserves maker', 'A juice bar'], flower: ['A florist', 'A perfumer'], heat: ['A hot sauce maker', 'A spice merchant'], dried: ['A trail-mix maker', 'A spice merchant'] };
+  grain: ['A bakery', 'A mill', 'A brewer'], bush: ['A preserves maker', 'A juice bar'], flower: ['A florist', 'A perfumer'], heat: ['A hot sauce maker', 'A spice merchant'], dried: ['A trail-mix maker', 'A spice merchant'], tree: ['A juice bar', 'A marmalade maker'] };
 export const TRAIT_WORDS = { regrow: 'that regrow', frostHardy: 'that are frost-hardy', golden: 'that are golden', glowing: 'that glow', bounty: 'with bounty' };
 const TRAIT_AND = { regrow: 'and regrow', frostHardy: 'and are frost-hardy', golden: 'and are golden', glowing: 'and glow', bounty: 'and have bounty' };
-const FAMILY_WORDS = { root: 'roots', gourd: 'gourds', vine: 'vine fruit', grain: 'grain', bush: 'berries', flower: 'flowers' };
+const FAMILY_WORDS = { root: 'roots', gourd: 'gourds', vine: 'vine fruit', grain: 'grain', bush: 'berries', flower: 'flowers', tree: 'tree fruit' };
 const hasTrait = (sp, k) => k === 'regrow' ? !!sp?.genome.regrow : k === 'bounty' ? !!sp?.genome.traits?.multiHarvest : !!sp?.genome.traits?.[k];
 
 export function contractsOf(state) {

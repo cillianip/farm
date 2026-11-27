@@ -97,6 +97,12 @@ function drawFoliage(P, g, scale, C, r) {
       return null;
     }
     case 'bush': {
+      if (g.leafShape === 'blade') {   // Build 271: a bush with blade leaves grows as a rosette, the fruit sat up in the middle (a pineapple)
+        const n = 5 + Math.round(dens * 3);
+        for (let i = 0; i < n; i++) { const a = Math.PI * (0.16 + 0.68 * i / (n - 1)), len = (3 + h * 0.6) * (0.85 + 0.3 * r()), tx = Math.max(1, Math.min(14, 8 + Math.cos(a) * len * 0.95)), ty = 14 - Math.sin(a) * len;
+          P.line(8, 13, Math.round(tx), Math.round(ty), i % 2 ? C.leafDark : C.leaf); P.px(Math.round(tx), Math.round(ty), C.leafLight); }
+        return [[8, Math.round(13 - h * 0.45)]];
+      }
       const rad = Math.max(2, Math.round(h * 0.45));
       const cy = 13 - rad;
       P.disc(8, cy, rad, C.leaf);
@@ -139,6 +145,15 @@ function drawFoliage(P, g, scale, C, r) {
       }
       return anchors;
     }
+    case 'tree': {   // Build 271: a small tree: a trunk and a round crown of leaves, the fruit hung in it
+      const rad = Math.max(2, Math.round(2 + h * 0.3)), cy = Math.max(rad, 14 - Math.round(h * 0.75) - rad + 2);
+      P.rect(7, cy, 2, 15 - cy, PAL.woodDark); P.px(8, cy + 2, PAL.wood); P.px(7, 14, PAL.wood); P.px(9, 14, PAL.woodDark);
+      if (scale === 1) { P.line(8, cy + 2, 5, cy, PAL.woodDark); P.line(8, cy + 1, 11, cy - 1, PAL.woodDark); }
+      P.disc(8, cy, rad, C.leaf); P.disc(8 - Math.round(rad * 0.6), cy + 1, Math.max(1, rad - 2), C.leaf); P.disc(8 + Math.round(rad * 0.6), cy + 1, Math.max(1, rad - 2), C.leaf);
+      for (let i = 0; i < rad * rad * (0.8 + dens); i++) { const a = r() * Math.PI * 2, d = r() * rad; P.px(8 + Math.cos(a) * d, cy + Math.sin(a) * d, r() < 0.45 ? C.leafLight : C.leafDark); }
+      for (let a = 0; a < Math.PI * 2; a += 0.4) if (Math.sin(a) > -0.2) P.px(Math.round(8 + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad), C.leafDark);
+      return [[8, cy], rad];
+    }
     case 'gourd': {
       const spots = [[4, 11], [11, 10], [7, 12], [13, 13], [2, 13]];
       const n = 2 + Math.round(dens * 3);
@@ -175,6 +190,12 @@ function drawProduceSet(P, g, C, r, anchors) {
     const n = Math.min(anchors.length, Math.max(1, count));
     const order = anchors.map((a, i) => i).sort((a, b) => Math.abs(a - (anchors.length - 1) / 2) - Math.abs(b - (anchors.length - 1) / 2));
     for (let k = 0; k < n; k++) { const [x, top] = anchors[order[k]]; if (g.archetype === 'ear') drawProduce(P, g, x + (k % 2 ? 1 : -1), top + 4, Math.max(2, size - 1), C, r()); else drawProduce(P, g, x, Math.max(2, top - 1), Math.max(2, size - 1), C, r()); }
+  } else if (fam === 'tree' && anchors) {   // Build 271: fruit hung round the crown
+    const [[x0, cy], rad] = anchors, spots = [[-0.6, 0.05], [0.45, 0.4], [-0.1, 0.65], [0.25, -0.5], [-0.75, 0.6], [0.8, -0.05], [0.55, -0.6], [-0.45, -0.55]];   // small at this size: two by two, lit from the top left
+    for (let i = 0; i < Math.min(count, 8); i++) { const [dx, dy] = spots[i], fx = Math.round(x0 + dx * rad) - 1, fy = Math.round(cy + dy * rad); P.rect(fx, fy, 2, 2, C.main); P.px(fx, fy, C.light); P.px(fx + 1, fy + 1, C.dark); P.px(fx + 1, fy + 2, C.outline); }
+  } else if (fam === 'bush' && g.leafShape === 'blade' && anchors) {   // the rosette's fruit, sat up in the middle
+    const [x, y] = anchors[0]; drawProduce(P, g, x, y - 3, 3, C, r());
+    for (let i = 1; i < Math.min(count, 4); i++) drawProduce(P, g, x + (i % 2 ? -4 : 4), y + 2, Math.max(2, size - 2), C, r());
   } else if (fam === 'flower' && anchors) {
     for (const [x, top] of anchors) drawProduce(P, g, x, Math.max(size / 2 | 0, top - 1), size + Math.round(g.count / 3), C, r());
   } else {

@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 
-export const FAMILIES = ['root', 'bush', 'vine', 'grain', 'flower', 'gourd'];
+export const FAMILIES = ['root', 'bush', 'vine', 'grain', 'flower', 'gourd', 'tree'];   // Build 271: small fruit trees
 export const ARCHETYPES = ['taper', 'lumpy', 'bulb', 'crown', 'cluster', 'pod', 'elongated', 'ribbed', 'ear', 'head', 'spiky', 'star', 'berry', 'waisted'];
 export const PATTERNS = ['none', 'stripes', 'spots', 'gradient'];
 export const LEAF_SHAPES = ['round', 'pointed', 'frond', 'blade'];
@@ -28,7 +28,7 @@ export const RARE_TRAITS = ['golden', 'glowing', 'multiHarvest', 'frostHardy']; 
 
 // Gene table. type: cat (categorical) | num (0..1 unless min/max) | int | bool. w = rarity weight function.
 export const GENES = [
-  { k: 'family', type: 'cat', values: FAMILIES, w: v => ({ root: 0, bush: 0.5, gourd: 1, vine: 1, grain: 1, flower: 2 })[v] },
+  { k: 'family', type: 'cat', values: FAMILIES, w: v => ({ root: 0, bush: 0.5, gourd: 1, vine: 1, grain: 1, flower: 2, tree: 1 })[v] },
   { k: 'archetype', type: 'cat', values: ARCHETYPES, w: v => ({ taper: 0, lumpy: 0, bulb: 0, crown: 1, cluster: 1, pod: 1, elongated: 1, ribbed: 1.5, ear: 1.5, head: 1.5, spiky: 5, star: 7, waisted: 1.5 })[v] },
   { k: 'surface', type: 'cat', values: SURFACES, w: (v, g) => g && (v === defaultSurface(g.archetype) || shownSurface(g) !== v) ? 0 : ({ smooth: 0, bumpy: 0.5, ribbed: 1, spiky: 2, warty: 1, netted: 1.5 })[v] },
   { k: 'elongation', type: 'num' }, { k: 'width', type: 'num' }, { k: 'bumpiness', type: 'num' },
@@ -55,7 +55,11 @@ export const GENES = [
   // Build 192: heat, shown in Scoville. The chilli starts hot, every other crop at none; breeding the hottest is a long
   // chase (see scoville). Not in the id, so older species keep theirs; rare only when really hot
   { k: 'heat', type: 'num', noId: true, def: 0, w: v => v >= 0.9 ? 3 : v >= 0.75 ? 1.5 : 0 },
+  // Build 271: how much it loves the heat: the tropical crops grow faster in summer and slower in winter (see warmthGrowth).
+  // Every older crop has none; like heat, a child of two parents without it has none, so older crosses come out the same
+  { k: 'warmth', type: 'num', noId: true, def: 0 },
 ];
+export const warmthGrowth = (g, season) => 1 + (g?.warmth || 0) * (CONFIG.seasons.warmth?.[season] || 0);
 // Scoville from the heat gene: none at 0, the chilli's 0.45 about 15,000 (a hot cayenne), 0.8 about 400,000, 1 about 2.5 million
 export const scoville = h => !(h > 0.02) ? 0 : (v => v < 1000 ? Math.round(v / 10) * 10 : v < 100000 ? Math.round(v / 100) * 100 : Math.round(v / 1000) * 1000)(228.6 * (Math.exp(9.3 * h) - 1));
 export const scovilleText = h => `${scoville(h).toLocaleString('en-US')} Scoville`;
@@ -155,6 +159,7 @@ const NOUNS = {
   vine:   { taper: 'Hopvine', lumpy: 'Kiwi', bulb: 'Grape', crown: 'Passionfruit', cluster: 'Grape', pod: 'Pea', elongated: 'Cucumber', ribbed: 'Melon', ear: 'Loofah', head: 'Hopflower', spiky: 'Thornvine', star: 'Starvine', waisted: 'Bottlegourd' },
   grain:  { taper: 'Rye', lumpy: 'Buckwheat', bulb: 'Millet', crown: 'Amaranth', cluster: 'Oat', pod: 'Lentil', elongated: 'Barley', ribbed: 'Sorghum', ear: 'Corn', head: 'Wheat', spiky: 'Spikegrass', star: 'Stargrain', waisted: 'Twingrain' },
   flower: { taper: 'Lily', lumpy: 'Poppy', bulb: 'Tulip', crown: 'Rose', cluster: 'Lavender', pod: 'Lupin', elongated: 'Iris', ribbed: 'Dahlia', ear: 'Foxglove', head: 'Sunflower', spiky: 'Thistle', star: 'Starbloom', waisted: 'Bellflower' },
+  tree:   { taper: 'Plantain', lumpy: 'Quince', bulb: 'Lemon', crown: 'Pomegranate', cluster: 'Cherry', pod: 'Carob', elongated: 'Mango', ribbed: 'Carambola', ear: 'Hazel', head: 'Orange', spiky: 'Durian', star: 'Starfruit', waisted: 'Pear', berry: 'Olive' },
   gourd:  { taper: 'Zucchini', lumpy: 'Squash', bulb: 'Melon', crown: 'Marrow', cluster: 'Gourdlet', pod: 'Luffa', elongated: 'Marrow', ribbed: 'Pumpkin', ear: 'Calabash', head: 'Cabbage', spiky: 'Spikegourd', star: 'Stargourd', waisted: 'Butternut' },
 };
 const SYLL = ['va', 'lo', 'ri', 'ne', 'ka', 'mu', 'so', 'ti', 'el', 'ar', 'is', 'on', 'ue', 'ya', 'fen', 'dor', 'mir', 'tal', 'quo', 'zel'];
@@ -257,16 +262,23 @@ export const WILD_BASES = {
   blueberry: { ...BASE, family: 'bush', archetype: 'cluster', elongation: 0.5, width: 0.6, hue1: 230, sat1: 0.55, light1: 0.4, leafShape: 'pointed', height: 0.45, count: 5, growHours: 14, size: 0.15, regrow: true, ripeHours: 18, thirst: 0.55, sugar: 0.75, skin: 0.2 },
   barley: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.7, width: 0.3, hue1: 60, sat1: 0.42, light1: 0.72, hue2: 50, sat2: 0.4, light2: 0.55, top: 'none', leafShape: 'blade', height: 0.7, count: 3, growHours: 8, size: 0.25, thirst: 0.3, hardiness: 0.85, sugar: 0.35, skin: 0.65 },
   sunflower: { ...BASE, family: 'flower', archetype: 'head', elongation: 0.45, width: 0.7, hue1: 48, sat1: 0.95, light1: 0.55, hue2: 25, sat2: 0.6, light2: 0.25, pattern: 'gradient', top: 'stem', leafShape: 'round', height: 0.95, count: 1, growHours: 20, size: 0.6, thirst: 0.5, hardiness: 0.6, sugar: 0.3, skin: 0.5 },
+  // Build 271: tropical and citrus. Tender in a frost (low hardiness) and summer-loving (warmth). The pineapple grows in a
+  // rosette of spiky leaves; the passion fruit climbs; lemon and lime are small trees, slow to their first crop, then picked again and again
+  pineapple: { ...BASE, family: 'bush', archetype: 'elongated', surface: 'netted', elongation: 0.62, width: 0.55, bumpiness: 0.2, tip: 0.3, hue1: 42, sat1: 0.85, light1: 0.5, hue2: 95, sat2: 0.5, light2: 0.35, top: 'crown', leafShape: 'blade', leafHue: 120, height: 0.5, count: 1, growHours: 34, size: 0.7, thirst: 0.45, hardiness: 0.2, warmth: 0.9, sugar: 0.8, skin: 0.85 },
+  passionfruit: { ...BASE, family: 'vine', archetype: 'crown', elongation: 0.5, width: 0.55, bumpiness: 0.35, hue1: 290, sat1: 0.45, light1: 0.3, hue2: 50, sat2: 0.8, light2: 0.6, top: 'stem', leafShape: 'pointed', leafHue: 115, height: 0.8, count: 3, growHours: 16, size: 0.3, regrow: true, ripeHours: 22, thirst: 0.6, hardiness: 0.3, warmth: 0.8, sugar: 0.6, skin: 0.7 },
+  lemon: { ...BASE, family: 'tree', archetype: 'lumpy', surface: 'smooth', elongation: 0.6, width: 0.55, bumpiness: 0, tip: 0.6, hue1: 52, sat1: 0.9, light1: 0.6, top: 'none', leafShape: 'round', leafHue: 125, leafDensity: 0.7, height: 0.9, count: 4, growHours: 40, size: 0.35, regrow: true, ripeHours: 24, thirst: 0.5, hardiness: 0.35, warmth: 0.5, sugar: 0.25, skin: 0.7 },
+  lime: { ...BASE, family: 'tree', archetype: 'crown', elongation: 0.5, width: 0.5, tip: 0.3, hue1: 88, sat1: 0.75, light1: 0.5, top: 'none', leafShape: 'round', leafHue: 135, leafDensity: 0.8, height: 0.85, count: 4, growHours: 36, size: 0.3, regrow: true, ripeHours: 22, thirst: 0.5, hardiness: 0.25, warmth: 0.8, sugar: 0.2, skin: 0.6 },
 };
 export const WILD_NAMES = { ...STARTER_NAMES, radish: 'Radish', beetroot: 'Beetroot', onion: 'Onion', parsnip: 'Parsnip', lettuce: 'Lettuce', pea: 'Pea', strawberry: 'Strawberry', wheat: 'Wheat',
-  garlic: 'Garlic', chilli: 'Chilli', cucumber: 'Cucumber', bean: 'Bean', cabbage: 'Cabbage', aubergine: 'Eggplant', melon: 'Melon', blueberry: 'Blueberry', barley: 'Barley', sunflower: 'Sunflower' };
+  garlic: 'Garlic', chilli: 'Chilli', cucumber: 'Cucumber', bean: 'Bean', cabbage: 'Cabbage', aubergine: 'Eggplant', melon: 'Melon', blueberry: 'Blueberry', barley: 'Barley', sunflower: 'Sunflower',
+  pineapple: 'Pineapple', passionfruit: 'Passion fruit', lemon: 'Lemon', lime: 'Lime' };
 
 // A bird seed: a wild base with small random variation in its numeric genes (never rare traits).
 export function wildSpecies(rng, baseKey = rng.pick(Object.keys(WILD_BASES))) {
   const base = WILD_BASES[baseKey], J = CONFIG.wild;
   const g = { ...base, traits: {} };
   for (const spec of GENES) {
-    if (spec.type !== 'num' || (spec.k === 'heat' && !base.heat)) continue;   // Build 192: a bird never brings heat to a crop that has none
+    if (spec.type !== 'num' || (spec.k === 'heat' && !base.heat) || (spec.k === 'warmth' && !base.warmth)) continue;   // Build 192: a bird never brings heat to a crop that has none (Build 271: nor warmth)
     const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;
     const jit = spec.k === 'growHours' ? J.growJitter * base.growHours : J.numericJitter * (spec.wrap ? 30 : range);
     g[spec.k] = base[spec.k] + rng.gauss() * jit * 0.5;
@@ -307,7 +319,7 @@ export function cross(a, b, seed, opts = {}) {
     } else if (spec.type === 'bool') {
       from = r() < 0.5 ? 'A' : 'B'; v = from === 'A' ? va : vb;
       if (r.chance(mutChance)) { before = v; v = !v; mutations.push(spec.k); mutationMass += 1; }
-    } else if (spec.k === 'heat' && !(va > 0) && !(vb > 0)) { from = 'A'; v = 0;   // Build 192: no heat in either parent, none in the child
+    } else if ((spec.k === 'heat' || spec.k === 'warmth') && !(va > 0) && !(vb > 0)) { from = 'A'; v = 0;   // Build 192: no heat in either parent, none in the child (Build 271: nor warmth)
     } else {
       const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;
       if (spec.wrap) {

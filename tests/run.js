@@ -210,7 +210,7 @@ await test('a bird drops an unknown wild seed on bare tilled soil', () => {
   const r = S.birdDrop(s); assert.ok(r && r.x === X && r.y === Y);
   const t = s.world.tiles[Y * s.world.w + X]; assert.ok(t.crop.unknown); const sp = s.species[t.crop.speciesId]; assert.ok(sp.wild && sp.name.startsWith('Wild ')); assert.ok(['common', 'uncommon'].includes(sp.tier));
   for (const v of Object.values(sp.genome.traits)) assert.equal(v, false);
-  wet(s, t); tickMinutes(s, sp.genome.growHours * 60 + 1); assert.ok(!t.crop.unknown, 'revealed when ripe');
+  for (let h = 0; h < sp.genome.growHours * 3 && t.crop.unknown; h++) { wet(s, t); tickMinutes(s, 60); } assert.ok(!t.crop.unknown, 'revealed when ripe: ' + sp.name + ' ' + t.crop.growth);   // Build 271: hour by hour, watered (it may be a slow one)
 });
 await test('sleeping before midnight goes to 6am next day, after midnight to 6am same day', () => {
   const s = newFarm(1); s.minutes = 22 * 60; S.sleep(s); assert.equal(S.dayOf(s), 2);
@@ -1895,9 +1895,9 @@ await test('the Mutation bag: only a bag with Mutation goes on the bench, only i
   assert.ok(S.startBreed(s).ok); assert.equal(s.breeder.bag, null, 'the bag went into the cross'); assert.ok(Math.abs(s.breeder.running.mutationBonus - k) < 1e-9, 'and its bonus with it');
   S.clearBreederBag(s);   // nothing on the slot: nothing happens
 });
-await test('seed book checklist: six finite lists (48 things), found from the species you know, each pointing at the first crop it was seen on; a new find ticks it', () => {
+await test('seed book checklist: six finite lists (49 things since the trees of Build 271), found from the species you know, each pointing at the first crop it was seen on; a new find ticks it', () => {
   const s = newFarm(2), cats = S.discoveryChecklist(s);
-  assert.equal(cats.reduce((n, c) => n + c.all.length, 0), 48);
+  assert.equal(cats.reduce((n, c) => n + c.all.length, 0), 49);
   const shapes = cats.find(c => c.key === 'shape'); assert.ok(shapes.found.taper && !shapes.found.star);
   const star = G.makeSpecies({ ...Object.values(s.species)[0].genome, archetype: 'star', traits: { glowing: true } }); s.species[star.id] = star; s.discovered.push(star.id);
   const again = S.discoveryChecklist(s); assert.equal(again.find(c => c.key === 'shape').found.star, star.id); assert.equal(again.find(c => c.key === 'trait').found.glowing, star.id);
@@ -3344,6 +3344,34 @@ await test('Build 270: food does things to you: soup warms you through, jam a ru
   s.effects = {}; s.hunger = 40; S.eat(s, slot(dish('soup', 2, { salty: 0.8 }))); assert.ok(S.fx(s, 'salty') > 0);
   // what a well-fed farmer spends on the hoe
   s.effects = {}; S.addEffect(s, 'fed', 60, 1); assert.ok(Math.abs(S.workMul(s) - (1 - F.fed.work)) < 1e-9); tickMinutes(s, 61); assert.equal(S.workMul(s), 1, 'runs out');
+});
+await test('Build 271: pineapple, passion fruit, lemon and lime: tropical and citrus notes only they carry, small trees, summer-loving and frost-tender; tropical jam, marmalade, a lemon loaf', async () => {
+  const CAT = await import('../src/catalog.js'), G = await import('../src/genetics.js'), s = newFarm(7), sp = k => CAT.seedSpecies(s, k), id = k => sp(k).id;
+  for (const k of ['pineapple', 'passionfruit', 'lemon', 'lime']) { const g = G.WILD_BASES[k]; assert.ok(G.WILD_NAMES[k] && g.warmth > 0 && g.hardiness < 0.4, k); }
+  assert.equal(G.WILD_BASES.lemon.family, 'tree'); assert.ok(G.WILD_BASES.lemon.regrow && G.WILD_BASES.lemon.growHours > 30, 'a tree: slow to its first crop, then picked again');
+  assert.ok(G.warmthGrowth(G.WILD_BASES.pineapple, 1) > 1 && G.warmthGrowth(G.WILD_BASES.pineapple, 3) < 1, 'faster in summer, slower in winter'); assert.equal(G.warmthGrowth(G.WILD_BASES.carrot, 3), 1);
+  const melon = S.bedRatePerDay(s, sp('melon')); for (const k of ['pineapple', 'passionfruit', 'lemon', 'lime']) { const r = S.bedRatePerDay(s, sp(k)); assert.ok(r > melon * 0.7 && r < melon * 1.5, k + ' pays like the rest: ' + r); }
+  // the notes come only from crops that have them
+  const T = k => S.tasteOf(sp(k), s); assert.ok(T('lemon').citrus > 0.8 && T('pineapple').tropical > 0.8 && T('strawberry').citrus === 0 && T('carrot').tropical === 0);
+  const child = (a, b) => { for (let seed = 1; seed < 99; seed++) { const r = G.cross(sp(a).genome, sp(b).genome, seed); if (r.outcome !== 'success') continue; const c = G.makeSpecies(r.child, { parents: [id(a), id(b)] }); s.species[c.id] = c; return c; } };
+  const berry = child('strawberry', 'blueberry'); assert.equal(S.tasteOf(berry, s).tropical, 0); assert.equal(S.tasteOf(berry, s).citrus, 0); assert.equal(berry.genome.warmth, 0, 'no warmth from parents without it');
+  const lb = S.tasteOf(child('lemon', 'strawberry'), s); assert.ok(lb.citrus > 0.3 && lb.citrus < 0.6, 'half a lemon: ' + lb.citrus);
+  assert.equal(G.cross(sp('carrot').genome, sp('potato').genome, 5).child.warmth, 0);
+  // jam: lemon and lime are not the same
+  const jam = (list, sugar) => S.judge(s, { dish: 'jam', pot: list.map(([k, q]) => ({ species: id(k), q: 0, qty: q })), sugar, done: 55, slowShare: 1 });
+  assert.equal(jam([['pineapple', 12], ['passionfruit', 12]], 6).style, 'tropical'); assert.equal(jam([['lemon', 24]], 24).style, 'marmalade'); assert.equal(jam([['strawberry', 20], ['lemon', 4]], 9).style, 'fruit');
+  assert.ok(jam([['lemon', 24]], 24).score > jam([['lime', 24]], 24).score, 'lemon makes the better marmalade');
+  const pk = J => J.pairs.map(p => p.k); assert.ok(pk(jam([['strawberry', 20], ['lemon', 4]], 9)).includes('lemon-fruit') && !pk(jam([['strawberry', 20], ['lime', 4]], 9)).includes('lemon-fruit'), 'a squeeze of lemon');
+  assert.ok(pk(jam([['pineapple', 18], ['lime', 6]], 9)).includes('lime-tropical') && !pk(jam([['pineapple', 18], ['lemon', 6]], 9)).includes('lime-tropical'), 'lime with tropical fruit');
+  // soup: a squeeze lifts, a lot is sour, tropical fruit is a fruit salad
+  const H = S.heatOf({ heat: 2 }), soup = list => { const o = { kind: 'stove', dish: 'soup', heat: 2, pot: list.map(([k, q]) => ({ species: id(k), q: 0, qty: q, cut: 1 })), done: 0, allMins: 0, slowMins: 0, slowShare: 0 }; o.water = S.usualPours(o) * CONFIG.kitchen.soup.pour; o.salt = S.usualSalt(o); for (let m = 0; m < 40; m++) { S.soupTick(o, H, 1); o.allMins++; } return S.judgeSoup(s, o); };
+  assert.ok(pk(soup([['carrot', 6], ['turnip', 6], ['potato', 6], ['chilli', 5], ['lime', 1]])).includes('citrus')); assert.ok(pk(soup([['carrot', 6], ['turnip', 6], ['potato', 6], ['lemon', 6]])).includes('sour'));
+  assert.equal(soup([['pumpkin', 12], ['pineapple', 12]]).grade, 0);
+  // bread: a lemon loaf
+  const loaf = S.judgeBread(s, { shape: 'loaf', flour: [{ species: id('wheat'), q: 0, qty: 12 }], extra: [{ species: id('lemon'), q: 0, qty: 1 }], water: 8, salt: 3, yeast: 2, sugar: 2, knead: 100, proof: 98, riseMins: 300, baked: 72 });
+  assert.equal(loaf.style, 'citrus'); assert.ok(loaf.grade >= 2);
+  // the filter knows tree fruit
+  assert.ok(S.FILTER_TYPES.some(f => f[0] === 'tree'));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

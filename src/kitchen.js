@@ -26,7 +26,7 @@ export const ensureKitchen = state => state.kitchen || (state.kitchen = { on: fa
 // ---------- taste ----------
 // Build 243: each basic crop has its own character (tart, earthy, green, floral), set by hand; sweet and heat come from
 // the genes (sugar, heat), body from size. A bred crop takes the average of its parents' characters, all the way down.
-export const TASTES = [['sweet', 'Sweet'], ['tart', 'Tart'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral'], ['body', 'Body']];
+export const TASTES = [['sweet', 'Sweet'], ['tart', 'Tart'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral'], ['body', 'Body'], ['tropical', 'Tropical'], ['citrus', 'Citrus']];
 const CHARACTER = {   // tart, earthy, green, floral
   carrot: [0.05, 0.6, 0.15, 0], turnip: [0.05, 0.7, 0.2, 0], potato: [0.02, 0.8, 0.1, 0], tomato: [0.55, 0.05, 0.15, 0], pumpkin: [0.05, 0.35, 0.05, 0],
   corn: [0.02, 0.4, 0.15, 0], lavender: [0.02, 0.05, 0.2, 0.9], radish: [0.1, 0.6, 0.3, 0], beetroot: [0.1, 0.75, 0.05, 0], onion: [0.15, 0.5, 0.3, 0],
@@ -34,19 +34,27 @@ const CHARACTER = {   // tart, earthy, green, floral
   garlic: [0, 0.6, 0.4, 0], chilli: [0.3, 0.05, 0.3, 0], cucumber: [0.1, 0.05, 0.85, 0], bean: [0.05, 0.2, 0.7, 0], cabbage: [0.05, 0.25, 0.8, 0],
   aubergine: [0.05, 0.2, 0.4, 0], melon: [0.2, 0.02, 0.1, 0.05], blueberry: [0.5, 0, 0.02, 0.05], barley: [0, 0.65, 0.1, 0], sunflower: [0, 0.3, 0.1, 0.4],
 };
-const BY_FAMILY = { root: [0.05, 0.7, 0.15, 0], gourd: [0.05, 0.3, 0.1, 0], vine: [0.2, 0.1, 0.5, 0], grain: [0, 0.6, 0.1, 0], bush: [0.45, 0.02, 0.05, 0.03], flower: [0.02, 0.05, 0.2, 0.85] };
+// Build 271: two notes only some basics carry, tropical and citrus. Breeding mixes them by share like the rest, so a
+// strawberry × blueberry stays a berry: a new note only comes from a crop that has it. Lemon is sour with a scent of
+// flowers and a little sweetness; lime is sharper and greener.
+const NOTES = {   // tropical, citrus
+  pineapple: [0.9, 0.05], passionfruit: [0.8, 0.06], lemon: [0, 0.9], lime: [0.05, 0.95],
+};
+Object.assign(CHARACTER, { pineapple: [0.4, 0, 0.02, 0.05], passionfruit: [0.65, 0, 0.03, 0.2], lemon: [0.8, 0, 0.05, 0.2], lime: [0.85, 0, 0.25, 0] });
+for (const k of Object.keys(CHARACTER)) CHARACTER[k] = [...CHARACTER[k], ...(NOTES[k] || [0, 0])];
+const BY_FAMILY = { root: [0.05, 0.7, 0.15, 0, 0, 0], gourd: [0.05, 0.3, 0.1, 0, 0, 0], vine: [0.2, 0.1, 0.5, 0, 0, 0], grain: [0, 0.6, 0.1, 0, 0, 0], bush: [0.45, 0.02, 0.05, 0.03, 0, 0], flower: [0.02, 0.05, 0.2, 0.85, 0, 0], tree: [0.5, 0.05, 0.1, 0.05, 0, 0.3] };
 const CHAR = new Map();
 export function characterOf(state, sp, depth = 0) {
-  if (!sp) return [0.1, 0.3, 0.3, 0]; if (CHAR.has(sp.id)) return CHAR.get(sp.id);
+  if (!sp) return [0.1, 0.3, 0.3, 0, 0, 0]; if (CHAR.has(sp.id)) return CHAR.get(sp.id);
   const key = Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base;
   let c = key && CHARACTER[key];
   if (!c && sp.parents?.length && depth < 40) { const ps = sp.parents.map(id => characterOf(state, state.species[id], depth + 1)); c = ps[0].map((_, i) => Math.round(ps.reduce((a, p) => a + p[i], 0) / ps.length * 100) / 100); }
-  c = c || BY_FAMILY[sp.genome?.family] || [0.1, 0.3, 0.3, 0]; CHAR.set(sp.id, c); return c;
+  c = c || BY_FAMILY[sp.genome?.family] || [0.1, 0.3, 0.3, 0, 0, 0]; CHAR.set(sp.id, c); return c;
 }
 // what one crop tastes of, 0..1 each
 export function tasteOf(sp, state = null) {
-  const g = sp?.genome || {}, [tart, earthy, green, floral] = state ? characterOf(state, sp) : (BY_FAMILY[g.family] || [0.1, 0.3, 0.3, 0]);
-  return { sweet: Math.min(1, (g.sugar ?? 0.4) * 1.05), tart, earthy, green, heat: Math.min(1, g.heat || 0), floral, body: Math.min(1, (g.size ?? 0.5) * 0.8 + (g.family === 'gourd' || g.family === 'grain' ? 0.2 : 0)) };
+  const g = sp?.genome || {}, [tart, earthy, green, floral, tropical = 0, citrus = 0] = state ? characterOf(state, sp) : (BY_FAMILY[g.family] || [0.1, 0.3, 0.3, 0, 0, 0]);
+  return { sweet: Math.min(1, (g.sugar ?? 0.4) * 1.05), tart, earthy, green, heat: Math.min(1, g.heat || 0), floral, body: Math.min(1, (g.size ?? 0.5) * 0.8 + (g.family === 'gourd' || g.family === 'grain' ? 0.2 : 0)), tropical, citrus };
 }
 // Build 245: how a crop cooks down: its pectin (what makes jam set; tart fruit and thick skins have more) and how
 // watery it is (juicy crops take longer to cook down). By hand for the basics, the parents' average for a bred crop.
@@ -55,6 +63,7 @@ const TEXTURE = {   // pectin, water
   radish: [0.15, 0.7], beetroot: [0.3, 0.5], onion: [0.2, 0.7], parsnip: [0.3, 0.4], lettuce: [0.05, 0.95], pea: [0.3, 0.5], strawberry: [0.3, 0.7],
   wheat: [0.1, 0.15], garlic: [0.1, 0.3], chilli: [0.3, 0.6], cucumber: [0.1, 0.95], bean: [0.3, 0.5], cabbage: [0.15, 0.85], aubergine: [0.2, 0.75],
   melon: [0.15, 0.9], blueberry: [0.6, 0.55], barley: [0.1, 0.15], sunflower: [0.2, 0.2],
+  pineapple: [0.2, 0.8], passionfruit: [0.45, 0.6], lemon: [0.5, 0.5], lime: [0.45, 0.55],   // Build 271: citrus peel is full of pectin
 };
 const TEX = new Map();
 export function textureOf(state, sp, depth = 0) {
@@ -85,22 +94,26 @@ export function textureScore(v) { const [lo, hi] = K().setBand; if (v >= lo && v
 // grade can multiply (simple dishes stop low; complex ones, later, go higher)
 export const DISHES = {
   jam: { name: 'Jam', jar: 'jar', perJar: 2, cap: 3,
-    target: { sweet: [0.62, 1.1], tart: [0.2, 0.5], earthy: [0, 0.12], green: [0, 0.15], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1] },
-    weight: { sweet: 1.4, tart: 0.8, earthy: 1.2, green: 1.2, heat: 0.6, floral: 0.4, body: 0 } },
+    target: { sweet: [0.62, 1.1], tart: [0.2, 0.5], earthy: [0, 0.12], green: [0, 0.15], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1], tropical: [0, 1], citrus: [0, 1] },
+    weight: { sweet: 1.4, tart: 0.8, earthy: 1.2, green: 1.2, heat: 0.6, floral: 0.4, body: 0, tropical: 0, citrus: 0 } },
   // Build 262: soup wants the field and the garden, a little sweet, a little sharp, some heat if you like; never flowers
   soup: { name: 'Soup', jar: 'tub', perJar: 2, cap: 7,
-    target: { sweet: [0.12, 0.6], tart: [0.03, 0.3], earthy: [0.3, 0.8], green: [0.1, 0.5], heat: [0, 0.3], floral: [0, 0.06], body: [0.15, 1] },
-    weight: { sweet: 1, tart: 0.5, earthy: 1, green: 0.8, heat: 0.6, floral: 1.2, body: 0.4 } },
+    target: { sweet: [0.12, 0.6], tart: [0.03, 0.3], earthy: [0.3, 0.8], green: [0.1, 0.5], heat: [0, 0.3], floral: [0, 0.06], body: [0.15, 1], tropical: [0, 0.05], citrus: [0, 0.12] },
+    weight: { sweet: 1, tart: 0.5, earthy: 1, green: 0.8, heat: 0.6, floral: 1.2, body: 0.4, tropical: 1, citrus: 0.8 } },
 };
 // Build 268: what a jam aims at: a fruit jam (sweet and sharp, nothing of the field) or a chilli jam (sweet heat). Each taste
 // falls off gently from its ideal; one fruit alone is a little plainer than two or three (by how much of each)
 export const JAM_STYLES = {
-  fruit: { word: 'fruit jam', ideal: { sweet: 1, tart: 0.42, earthy: 0, green: 0, heat: 0, floral: 0.03 }, tol: { sweet: 0.16, tart: 0.13, earthy: 0.08, green: 0.07, heat: 0.06, floral: 0.08 } },
-  chilli: { word: 'chilli jam', ideal: { sweet: 0.9, tart: 0.4, earthy: 0, green: 0.08, heat: 0.2, floral: 0 }, tol: { sweet: 0.18, tart: 0.13, earthy: 0.08, green: 0.08, heat: 0.06, floral: 0.06 } } };
-export const JAM_TASTES = [['sweet', 'Sweet'], ['tart', 'Sharp'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral']];
-const JAM_W = { sweet: 1.2, tart: 0.8, earthy: 1, green: 1, heat: 0.6, floral: 0.5 };
+  fruit: { word: 'fruit jam', ideal: { sweet: 1, tart: 0.42, earthy: 0, green: 0, heat: 0, floral: 0.03, tropical: 0, citrus: 0.04 }, tol: { sweet: 0.16, tart: 0.13, earthy: 0.08, green: 0.07, heat: 0.06, floral: 0.08, tropical: 0.06, citrus: 0.08 } },
+  chilli: { word: 'chilli jam', ideal: { sweet: 0.9, tart: 0.4, earthy: 0, green: 0.08, heat: 0.2, floral: 0, tropical: 0, citrus: 0.08 }, tol: { sweet: 0.18, tart: 0.13, earthy: 0.08, green: 0.08, heat: 0.06, floral: 0.06, tropical: 0.12, citrus: 0.1 } },
+  // Build 271: a tropical jam (pineapple, passion fruit, a lift of lime) and a marmalade (citrus and plenty of sugar, a
+  // touch of the peel's bitterness)
+  tropical: { word: 'tropical jam', need: { tropical: 0.15 }, ideal: { sweet: 0.95, tart: 0.5, earthy: 0, green: 0.04, heat: 0, floral: 0.05, tropical: 0.75, citrus: 0.15 }, tol: { sweet: 0.16, tart: 0.14, earthy: 0.08, green: 0.07, heat: 0.06, floral: 0.08, tropical: 0.2, citrus: 0.1 } },
+  marmalade: { word: 'marmalade', need: { citrus: 0.25 }, ideal: { sweet: 1.05, tart: 0.62, earthy: 0, green: 0.04, heat: 0, floral: 0.1, tropical: 0, citrus: 0.75 }, tol: { sweet: 0.15, tart: 0.13, earthy: 0.08, green: 0.06, heat: 0.06, floral: 0.06, tropical: 0.1, citrus: 0.2 } } };
+export const JAM_TASTES = [['sweet', 'Sweet'], ['tart', 'Sharp'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral'], ['tropical', 'Tropical'], ['citrus', 'Citrus']];
+const JAM_W = { sweet: 1.2, tart: 0.8, earthy: 1, green: 1, heat: 0.6, floral: 0.5, tropical: 0.8, citrus: 0.8 };
 export function jamPeak(t) {
-  let best = null; for (const [style, St] of Object.entries(JAM_STYLES)) { let c = 0, w = 0; const per = {}; for (const [k] of JAM_TASTES) { const d = (t[k] - St.ideal[k]) / St.tol[k]; per[k] = Math.exp(-0.5 * d * d); c += JAM_W[k] * per[k]; w += JAM_W[k]; } if (!best || c / w > best.peak) best = { style, peak: c / w, per }; }
+  let best = null; for (const [style, St] of Object.entries(JAM_STYLES)) { if (Object.entries(St.need || {}).some(([k, v]) => (t[k] || 0) < v)) continue; let c = 0, w = 0; const per = {}; for (const [k] of JAM_TASTES) { const d = (t[k] - St.ideal[k]) / St.tol[k]; per[k] = Math.exp(-0.5 * d * d); c += JAM_W[k] * per[k]; w += JAM_W[k]; } if (!best || c / w > best.peak) best = { style, peak: c / w, per }; }   // Build 271: a tropical jam needs tropical fruit, a marmalade citrus
   return best;
 }
 // pairs that lift each other or clash, read off the pot's taste
@@ -112,6 +125,11 @@ export function pairsOf(t) {
   if (t.sweet >= 0.4 && t.green >= 0.3) out.push({ k: 'sweet-green', good: -0.12, word: 'green and sweet don\'t belong together: like peas in jam' });
   if (t.floral >= 0.25 && t.heat >= 0.25) out.push({ k: 'floral-heat', good: -0.1, word: 'the heat burns the flowers away' });
   if (t.floral >= 0.15 && t.floral <= 0.45 && t.sweet >= 0.5) out.push({ k: 'floral-sweet', good: 0.04, word: 'a scent of flowers' });
+  // Build 271: citrus
+  if (t.citrus >= 0.03 && t.citrus <= 0.2 && t.floral >= 0.055 && t.tropical < 0.1 && t.heat < 0.05) out.push({ k: 'lemon-fruit', good: 0.06, word: 'a squeeze of lemon brightens the fruit' });   // lemon's scent: lime hasn't it
+  if (t.citrus >= 0.08 && t.green >= 0.05 && t.tropical >= 0.2) out.push({ k: 'lime-tropical', good: 0.06, word: 'lime and tropical fruit: made for each other' });   // lime's green edge: lemon hasn't it
+  if (t.citrus >= 0.05 && t.heat >= 0.1) out.push({ k: 'citrus-heat', good: 0.04, word: 'citrus and chilli wake each other up' });
+  if (t.citrus >= 0.4 && t.sweet >= 0.85 && t.floral >= 0.06) out.push({ k: 'marmalade', good: 0.05, word: 'bitter-sweet and fragrant: a proper marmalade' });
   return out;
 }
 // how close the taste lands to the dish's target: 1 inside every band, less the further out
@@ -336,6 +354,9 @@ export function soupPairs(t) {
   if (t.earthy >= 0.35 && t.heat >= 0.08 && t.heat <= 0.4) out.push({ k: 'earthy-heat', good: 0.08, word: 'the warmth wakes the roots up' });
   if (t.tart >= 0.12 && t.sweet >= 0.25 && t.sweet <= 0.6) out.push({ k: 'tart-sweet', good: 0.05, word: 'a little sweet, a little sharp' });
   if (t.earthy >= 0.35 && t.green >= 0.2 && t.green <= 0.5) out.push({ k: 'earthy-green', good: 0.05, word: 'roots and greens: a garden in a bowl' });
+  if (t.citrus >= 0.02 && t.citrus <= 0.1 && t.tropical < 0.05) out.push({ k: 'citrus', good: 0.04, word: 'a squeeze of citrus lifts it' });   // Build 271
+  if (t.citrus > 0.16) out.push({ k: 'sour', good: -Math.min(0.4, (t.citrus - 0.16) * 2), word: 'sour as a lemon: far too much citrus' });
+  if (t.tropical > 0.06) out.push({ k: 'tropical', good: -Math.min(0.4, (t.tropical - 0.06) * 2.5), word: 'it tastes like a fruit salad' });
   return out;
 }
 export function judgeSoup(state, o) {

@@ -126,15 +126,16 @@ export const BREADS = {
   flat: { name: 'Flatbread', many: 'bags of 2', bag: 'bag of 2', water: [0.7, 1], lift: [0, 0.45], proof: [0, 50], heat: 3, mults: FLAT, pack: 2, says: 'Any flour, little or no rise, a hot quick oven' },
 };
 export const breadOf = d => BREADS[d?.shape] || BREADS.loaf;
-export const BREAD_TARGET = { sweet: [0.1, 0.75], tart: [0, 0.25], earthy: [0.2, 0.75], green: [0, 0.2], heat: [0, 0.28], floral: [0, 0.28], body: [0, 1] };
-const BREAD_WEIGHT = { sweet: 1, tart: 1, earthy: 0.8, green: 1.4, heat: 0.8, floral: 0.8, body: 0 };
+export const BREAD_TARGET = { sweet: [0.1, 0.75], tart: [0, 0.25], earthy: [0.2, 0.75], green: [0, 0.2], heat: [0, 0.28], floral: [0, 0.28], body: [0, 1], tropical: [0, 0.15], citrus: [0, 0.2] };
+const BREAD_WEIGHT = { sweet: 1, tart: 1, earthy: 0.8, green: 1.4, heat: 0.8, floral: 0.8, body: 0, tropical: 0.8, citrus: 0.8 };
 // Build 267: what a loaf aims at. Plain is the flour's own taste, and tops out below a loaf with something in it; a savoury,
 // fruit or spiced loaf is the flour moved so far by what is stirred in (and sugar), so it works for any flour, bred ones too,
 // and wants the right amount of the right thing. Each taste falls off gently from its ideal.
-export const BREAD_STYLES = { plain: { word: 'plain', cap: 0.9, shift: {} }, savoury: { word: 'savoury', shift: { green: 0.09, tart: 0.03, sweet: -0.03 } }, fruit: { word: 'fruit', shift: { sweet: 0.2, tart: 0.1, earthy: -0.12, green: -0.02 } }, spiced: { word: 'spiced', shift: { heat: 0.1, tart: 0.06, green: 0.05, sweet: -0.03 } } };
-export const BREAD_TASTES = [['sweet', 'Sweet'], ['tart', 'Sharp'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral']];
-export const BREAD_TOL = { sweet: 0.08, tart: 0.04, earthy: 0.1, green: 0.04, heat: 0.04, floral: 0.05 };
-const BREAD_W = { sweet: 1, tart: 0.6, earthy: 0.6, green: 1, heat: 0.8, floral: 0.8 };
+export const BREAD_STYLES = { plain: { word: 'plain', cap: 0.9, shift: {} }, savoury: { word: 'savoury', shift: { green: 0.09, tart: 0.03, sweet: -0.03 } }, fruit: { word: 'fruit', shift: { sweet: 0.2, tart: 0.1, earthy: -0.12, green: -0.02 } }, spiced: { word: 'spiced', shift: { heat: 0.1, tart: 0.06, green: 0.05, sweet: -0.03 } },
+  citrus: { word: 'lemon', shift: { citrus: 0.12, sweet: 0.15, tart: 0.06, floral: 0.03, earthy: -0.1 } } };   // Build 271: a lemon loaf: citrus, sugar and a little sharpness
+export const BREAD_TASTES = [['sweet', 'Sweet'], ['tart', 'Sharp'], ['earthy', 'Earthy'], ['green', 'Green'], ['heat', 'Heat'], ['floral', 'Floral'], ['tropical', 'Tropical'], ['citrus', 'Citrus']];
+export const BREAD_TOL = { sweet: 0.08, tart: 0.04, earthy: 0.1, green: 0.04, heat: 0.04, floral: 0.05, tropical: 0.1, citrus: 0.05 };
+const BREAD_W = { sweet: 1, tart: 0.6, earthy: 0.6, green: 1, heat: 0.8, floral: 0.8, tropical: 0.6, citrus: 0.8 };
 export const breadIdeal = (base, style) => Object.fromEntries(BREAD_TASTES.map(([k]) => [k, Math.max(0, (base[k] || 0) + (BREAD_STYLES[style].shift[k] || 0))]));
 export function breadPeak(t, base) {
   let best = null; for (const style of Object.keys(BREAD_STYLES)) { const I = breadIdeal(base, style), per = {}; let c = 0, w = 0; for (const [k] of BREAD_TASTES) { const d = (t[k] - I[k]) / BREAD_TOL[k]; per[k] = Math.exp(-0.5 * d * d); c += BREAD_W[k] * per[k]; w += BREAD_W[k]; } const fit = c / w * (BREAD_STYLES[style].cap || 1); if (!best || fit > best.fit) best = { style, fit, peak: c / w, per, ideal: I }; }

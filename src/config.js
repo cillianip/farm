@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 270,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 271,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -137,7 +137,8 @@ export const CONFIG = {
     hail: { share: 0.33, health: 30 }, storm: { share: 0.2, health: 18 }, heat: { thirst: 1.6, humidity: [12, 28] },
     // Build 168: the worst days close the road to the market: a storm can be a gale, snow a blizzard, frost a hard one (sheet ice)
     closed: { storm: 0.35, snow: 0.25, frost: 0.3 } },
-  seasons: { length: 7, names: ['Spring', 'Summer', 'Autumn', 'Winter'], growth: [1.1, 1, 1, 0.8], thirst: [1, 1.25, 1, 0.85], rain: [0.32, 0.12, 0.24, 0.16] },
+  // Build 271: warmth: what a crop's warmth gene (0–1) adds to its growth each season (summer faster, winter slower)
+  seasons: { length: 7, names: ['Spring', 'Summer', 'Autumn', 'Winter'], growth: [1.1, 1, 1, 0.8], warmth: [0, 0.3, 0, -0.45], thirst: [1, 1.25, 1, 0.85], rain: [0.32, 0.12, 0.24, 0.16] },
   // Humidity 0–100 is rolled each morning (rain days are near 100). Evaporation × (evapBase − humidity/100 × evapSpan):
   // dry air (20%) dries beds at full speed, a rainy day (95%) at about a third.
   weather: { humidityRain: [85, 98], humidityRange: [20, 70], evapBase: 1.2, evapSpan: 0.9, drainPerTurn: 35 },
