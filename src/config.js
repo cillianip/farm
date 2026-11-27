@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 269,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 270,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -279,6 +279,15 @@ export const CONFIG = {
     wakeFloor: 0.4,                                                         // waking energy = max × (floor + (1 − floor) × lower of hunger/thirst)
     eatEnergyPerHunger: 0.6, drinkEnergy: 5,                                // food gives energy right away (fraction of the hunger it restores); a drink gives a little
     eatBase: 15, eatPerSize: 35 },                                          // hunger restored by one produce: base + size × perSize
+  // Build 270: what food does to you. A tub of soup or a jar of jam fills `dish` (soup tops up thirst too), more the better it is
+  // made (`fill` by grade); a good one gives an effect as strong as `power` by grade, lasting its `mins` (half at the weakest).
+  // warm: soup, hunger and thirst go down slower; steady: bread, hunger slower; sugar: jam, faster walking, then a dip (slower,
+  // and some energy); fed: Excellent or better, work costs less energy. The bad: hot (heat over `at`: thirst faster, and a gulp
+  // of it at once), salty (salt past the usual), queasy (Poor, or going off below `fresh`: slower, and some energy).
+  food: { dish: { soup: 50, jam: 30 }, soupThirst: 20, fill: [0.7, 1, 1.15, 1.3, 1.45, 1.6], energy: 0.1, power: [0, 0.4, 0.6, 0.8, 1, 1],
+    warm: { mins: 240, hunger: 0.4, thirst: 0.4 }, steady: { mins: 300, hunger: 0.35 }, sugar: { mins: 60, walk: 0.2 }, dip: { mins: 30, walk: 0.12, energy: 6 },
+    fed: { mins: 180, work: 0.3, grade: 4 }, hot: { at: 0.12, full: 0.5, mins: 90, thirst: 1.5, gulp: 25 }, salty: { mins: 90, thirst: 1, gulp: 10 },
+    queasy: { fresh: 0.5, mins: 120, walk: 0.2, energy: 5 } },
   // crateSpeed (Build 96): a delivery crate slows you from the first number (empty) to the second (full)
   player: { speed: 5.5, reach: 1.7, carrySpeed: 0.55, crateSpeed: [0.5, 0.3], pickUpSeconds: 0.5,     // tiles per second, tiles; carrying slows you; hold LMB this long to lift
     heavyAt: 40, heavySpeed: 0.75 },                                           // this many crops in your pockets and you walk slower

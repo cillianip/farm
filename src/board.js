@@ -7,7 +7,7 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { objTiles } from './sim.js';
 import { isFrozen, isSpoiled } from './cold.js';
-import { choppedItem } from './kitchen.js';
+import { choppedItem, biteOf } from './kitchen.js';
 
 const K = () => CONFIG.kitchen, B = () => K().cutboard;
 const fail = msg => ({ ok: false, msg });
@@ -18,7 +18,7 @@ export const cuttable = it => (it?.kind === 'dish' || it?.kind === 'loose') && !
 export const pieceWord = (dish, w) => dish === 'loaf' ? (w === 1 ? 'Thin slice' : w === 2 ? 'Slice' : w <= B().slice ? 'Thick slice' : 'Uncut end') : dish === 'rolls' ? (w >= 4 ? 'Roll' : w === 2 ? 'Half a roll' : w === 1 ? 'Bite of roll' : 'Most of a roll') : w >= 8 ? 'Flatbread' : w <= 2 ? 'Strip of flatbread' : 'Piece of flatbread';
 export const sliceFood = it => Math.round(B().food[it.dish] * it.w * B().fills[it.grade]);
 export const sliceEnergy = it => B().energy[it.grade];   // energy for each point of hunger it fills
-export const pieceOf = (bread, w) => ({ kind: 'slice', dish: bread.dish, name: bread.name, grade: bread.grade, w, colours: bread.colours, ...(bread.made != null ? { made: bread.made } : {}), qty: 1 });
+export const pieceOf = (bread, w) => ({ kind: 'slice', dish: bread.dish, name: bread.name, grade: bread.grade, w, colours: bread.colours, ...biteOf(bread), ...(bread.made != null ? { made: bread.made } : {}), qty: 1 });
 const loose = (o, w) => o.bread.dish !== 'loaf' || w <= B().slice;   // a big end of a loaf stays on the board until it is cut up
 // Build 256: crops, a board's worth at a time, two cuts each: o.chop = { species, q, cuts: [a number of cuts for each] }
 export const choppable = it => it?.kind === 'crop';

@@ -10,7 +10,7 @@ import { salePrice, formatMoney } from './economy.js';
 import { dayOf, objTiles, machinePowered } from './sim.js';
 import { isFrozen, isSpoiled } from './cold.js';
 import { WILD_NAMES } from './genetics.js';
-import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem, leadWords, andList } from './kitchen.js';
+import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem, leadWords, andList, saltyOf, bite, biteOf } from './kitchen.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
@@ -181,7 +181,7 @@ export function judgeBread(state, d) {
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), worth = list => (list || []).reduce((a, it) => a + price(it) * it.qty, 0), sugarW = (d.sugar || 0) * K().sugar.worth, inM = grade ? mult : 0.8;
   const pinches = Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth, inIt = r2(worth(d.extra) + sugarW), raw = r2(worth(d.flour) + pinches + inIt);
   const total = r2((d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pinches * mult + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), inM, it.cut ? K().chop.inDough : K().pay.inDough) * it.qty, 0) + cookedWorth(sugarW, inM, K().pay.inDough));
-  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', taste: t, style: P.style, peak: P.peak, per: P.per, ideal: P.ideal, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
+  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', salty: saltyOf(d.salt || 0, n), taste: t, style: P.style, peak: P.peak, per: P.per, ideal: P.ideal, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
   J.name = breadName(state, d, t); J.note = breadNote(state, d, J); return J;
 }
 export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
@@ -297,13 +297,13 @@ export function noteBread(state, J, d, colours, from) {
 export function breadOut(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail('Nothing in it'); if (o.burnt) return fail('Burnt: scrape it out'); if (!(o.tray.baked > 0)) return fail('It hasn\'t baked yet: turn the heat on');
   const d = o.tray, J = judgeBread(state, d); o.heat = 0; o.tray = null; state.lineRev = (state.lineRev || 0) + 1;
-  o.ready = { dish: d.shape, name: J.name, grade: J.grade, each: J.each, bags: J.bags, made: state.minutes, note: J.note, colours: breadColours(state, d), from: lead(d.flour).concat(lead(d.extra)).map(it => it.species) };
+  o.ready = { ...bite(J), dish: d.shape, name: J.name, grade: J.grade, each: J.each, bags: J.bags, made: state.minutes, note: J.note, colours: breadColours(state, d), from: lead(d.flour).concat(lead(d.extra)).map(it => it.species) };
   noteBread(state, J, d, o.ready.colours, o.ready.from);
   return { ok: true, msg: J.grade ? `${GRADES[J.grade].word} ${J.name}: ${J.bags} to bag, ${formatMoney(J.each)} each` : `Poor ${J.name}: the grocer won't have it` };
 }
 export function bagIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.kind === 'oven' && o.ready; if (!R) return fail('Nothing ready to bag'); if (!toHand(state, 'breadbag')) return fail('No bread bags: order some at the Kitchen supplies sign');
-  const it = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, colours: R.colours, label: labelOf(state), made: R.made ?? state.minutes, qty: 1 }; let made = 0;
+  const it = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, colours: R.colours, label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes, qty: 1 }; let made = 0;
   while (made < R.bags && takeOne(state, 'breadbag')) { if (addItem(state.inventory, { ...it })) { addItem(state.inventory, { kind: 'breadbag', qty: 1 }); break; } made++; }
   if (!made) return fail('No pocket free for the bread'); R.bags -= made; if (!R.bags) o.ready = null;
   return { ok: true, msg: o.ready ? `${made} bagged: ${o.ready.bags} more wait in the oven` : '', float: `${made} bagged` };

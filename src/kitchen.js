@@ -135,6 +135,10 @@ export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 
 // dollars and less and less above, so a dearer crop always makes a dearer dish but never multiplies out of all
 // proportion; Build 251: and never less than `floor` of it, so cooking is worth it however dear the crop gets. `share`: how much of that gain it gets (a crop stirred into a dough, less than what the dish is made of).
 export const gainOn = p => { const { knee, ease, floor } = K().pay; return p <= knee ? p : Math.max(floor * p, knee * Math.pow(p / knee, ease)); };
+// Build 270: what a dish carries to whoever eats it: its heat, and how far past the usual its salt went (0 at twice the usual or less; see food.js)
+export const saltyOf = (salt, n) => n ? Math.round(Math.max(0, (salt / n * 12 - 4) / 4) * 100) / 100 : 0;
+export const biteOf = x => ({ ...(x?.hot ? { hot: x.hot } : {}), ...(x?.salty ? { salty: x.salty } : {}) });
+export const bite = J => biteOf({ hot: (J.taste?.heat || 0) >= 0.05 ? Math.round(J.taste.heat * 100) / 100 : 0, salty: J.salty || 0 });
 export const cookedWorth = (p, mult, share = 1) => mult < 1 ? p * mult : p + (mult - 1) * share * gainOn(p);
 // Everything about the pot as it stands: taste, balance, pairs, cooking, the grade and what each jar would fetch
 export function judge(state, o) {
@@ -248,7 +252,7 @@ export function takeOff(state, x, y) {
   if (o.burnt) return fail('Burnt: scrape it out'); if (!started(o)) return fail('It hasn\'t cooked yet: turn the heat on');
   const J = judge(state, o), D = DISHES[J.dish]; if (!J.jars) return fail(`Too little for a ${D.jar}: ${D.perJar} crops make one`);
   o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; const soup = J.dish === 'soup';
-  o.ready = { sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: soup ? soupColours(state, o.pot) : potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species), ...(soup ? { made: Math.round(state.minutes) } : {}) };
+  o.ready = { ...bite(J), sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: soup ? soupColours(state, o.pot) : potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species), ...(soup ? { made: Math.round(state.minutes) } : {}) };
   noteDish(state, J, J.jars, o.ready.colours, o.ready.from, soup ? { crops: partsOf(o.pot), blend: o.pot.some(p => p.blend) ? 1 : 0, water: Math.round(o.waterIn || o.water || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : (o.slowShare || 0) > 0 ? 2 : 3, mins: Math.round(o.allMins || 0) } : { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : 2, until: Math.round(o.done || 0) });
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} ${D.jar}s' worth, ${formatMoney(J.each)} each` };
 }
@@ -257,7 +261,7 @@ export function jarIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.ready; if (!R) return fail('Nothing ready to jar');
   const pack = DISHES[R.dish]?.jar || 'jar', words = pack === 'tub' ? ['tubs', 'ladled', 'Kitchen supplies sign'] : ['jars', 'jarred', 'Kitchen supplies sign'];
   const have = invs(state).reduce((a, inv) => a + inv.slots.reduce((b, it) => b + (it?.kind === pack ? it.qty : 0), 0), 0); if (!have) return fail(`No empty ${words[0]}: order some at the ${words[2]}`);
-  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, colours: R.colours, label: labelOf(state), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
+  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, colours: R.colours, label: labelOf(state), ...biteOf(R), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
   let made = 0;
   while (made < R.jars && takeJar(state, pack)) { if (addItem(state.inventory, { ...dishIt })) { addItem(state.inventory, { kind: pack, qty: 1 }); break; } made++; }
   if (!made) return fail(`No pocket free for the ${words[0]}`);
@@ -355,7 +359,7 @@ export function judgeSoup(state, o) {
   const croutons = jars ? Math.min(1, (o.croutons || 0) * SP.crouton.tubs / jars) : 0, mult = r2(SP.mults[grade] + (grade ? K().chop.mult * cutting + SP.crouton.mult * croutons : 0));
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), sw = Math.min(o.salt || 0, usualSalt(o)) * K().salt.worth;   // salt past the usual adds nothing
   const raw = r2(pot.reduce((a, it) => a + price(it) * it.qty, 0) + sw + sugar * K().sugar.worth), total = r2(pot.reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + (sw + sugar * K().sugar.worth) * mult), each = jars ? r2(total / jars) : 0;
-  const J = { dish: 'soup', taste: t, savoury: P.tt.savoury, style: P.style, alt: P.alt, altPeak: P.altPeak, peak: P.peak, per: P.per, depth, kinds, fruit, flower, soak, pairs, balance, rich, richScore: rs, texture, salt, cook, craft, stars, whole, deep, hearty, body, smooth, lumpy, blended: pot.some(p => p.blend), croutons, cutting, sugar, score, grade, mult, raw, total, jars, each, n };
+  const J = { dish: 'soup', salty: saltyOf(o.salt || 0, n), taste: t, savoury: P.tt.savoury, style: P.style, alt: P.alt, altPeak: P.altPeak, peak: P.peak, per: P.per, depth, kinds, fruit, flower, soak, pairs, balance, rich, richScore: rs, texture, salt, cook, craft, stars, whole, deep, hearty, body, smooth, lumpy, blended: pot.some(p => p.blend), croutons, cutting, sugar, score, grade, mult, raw, total, jars, each, n };
   J.name = soupName(state, pot, t, whole, smooth); J.note = soupNote(state, o, J); return J;
 }
 export function soupName(state, pot, t, whole, smooth = 0) {

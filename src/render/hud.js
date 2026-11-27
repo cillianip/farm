@@ -7,6 +7,7 @@ import { fertLook } from '../fertiliser.js';
 import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon } from './kitchen.js';
+import { activeEffects } from '../food.js';
 
 const U = 3;   // HUD pixel unit in CSS px
 const FONT = '"Press Start 2P", monospace';
@@ -50,7 +51,24 @@ const ICONS = {
   flower: { rows: ['..ppp..', '.ppypp.', '..ppp..', '...g...', '.g.g...', '..gg...'], pal: { p: '#d76ba3', y: '#f6c453', g: '#6fae3e' } },
   night: { rows: ['..www..', '.ww....', 'ww.....', '.ww....', '..www..'], pal: { w: '#4a5a86' } },
   cloud: { rows: ['..ggg..', '.ggggg.', 'ggggggg', '.ggggg.'], pal: { g: '#9aa3b2' } },
+  // Build 270: what you last ate
+  warm: { rows: ['.w..w..', '..w..w.', '.w..w..', 'kkkkkkk', 'kssssk.', '.kssk..', '..kk...'], pal: { w: '#ffffff', k: '#8a5a2b', s: '#e9a93a' } },
+  steady: { rows: ['.kkkkk.', 'kbbbbbk', 'kbcccbk', 'kbcccbk', 'kbcccbk', 'kbbbbbk', '.kkkkk.'], pal: { k: '#8a5a2b', b: '#c08a4a', c: '#f3dfb0' } },
+  sugar: { rows: ['.kkkkk.', '.wwwww.', 'wrrrrrw', 'wrlrrrw', 'wrrrrrw', 'wrrrrrw', '.wwwww.'], pal: { k: '#8a5a2b', w: '#cfe3ee', r: '#c8323c', l: '#f08a7d' } },
+  fed: { rows: ['...y...', '...y...', 'yyyyyyy', '.yyyyy.', '..yyy..', '.yy.yy.', 'y.....y'], pal: { y: '#e9a93a' } },
+  dip: { rows: ['...b...', '...b...', '...b...', 'b..b..b', '.b.b.b.', '..bbb..', '...b...'], pal: { b: '#8a6a44' } },
+  hot: { rows: ['...g...', '..gg...', '.rrr...', '.rrrr..', '..rrrr.', '...rrr.', '....rr.'], pal: { g: '#6fae3e', r: '#d9453d' } },
+  salty: { rows: ['.kkkkk.', '.k.k.k.', '.kkkkk.', '.wwwww.', '.wwwww.', '.wwwww.', '.kkkkk.'], pal: { k: '#7d8696', w: '#f4f6fa' } },
+  queasy: { rows: ['..ggg..', '.g...g.', 'g..g..g', 'g.g.g.g', 'g..g..g', '.g...g.', '..ggg..'], pal: { g: '#5fae4a' } },
 };
+// Build 270: an effect's icon in a little frame; its edge is the clock, lit from the top middle round, going dark as it runs out
+function effectIcon(ctx, e, x, y) {
+  const n = 12, cells = []; for (let i = 0; i < n; i++) cells.push([i, 0]); for (let j = 1; j < n; j++) cells.push([n - 1, j]); for (let i = n - 2; i >= 0; i--) cells.push([i, n - 1]); for (let j = n - 2; j > 0; j--) cells.push([0, j]);
+  const start = cells.findIndex(([i, j]) => i === n / 2 && j === 0), lit = Math.ceil(e.share * cells.length);
+  ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y, n * U, n * U); ctx.fillStyle = e.good ? '#eef5dc' : '#f7e1d8'; ctx.fillRect(x + U, y + U, (n - 2) * U, (n - 2) * U);
+  ctx.fillStyle = e.good ? '#6fae3e' : '#d9533a'; for (let k = 0; k < lit; k++) { const [i, j] = cells[(start + k) % cells.length]; ctx.fillRect(x + i * U, y + j * U, U, U); }
+  const I = ICONS[e.k]; if (I) icon(ctx, I.rows, x + 2.5 * U, y + 2.5 * U, I.pal);
+}
 // Build 233: the same little icons for the DOM (the morning paper's column heads), px CSS pixels to a cell
 export function paperIcon(name, px = 2) {
   const ic = ICONS[name] || ICONS.sun, c = document.createElement('canvas'), w = Math.max(...ic.rows.map(r => r.length));
@@ -166,6 +184,8 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   if (tired) { const tw = 3 * bw + 2 * 4 * U; ctx.fillStyle = blink ? '#a0462f' : COL.frameDark; ctx.fillRect(bx, by - 20 * U, tw, 9 * U); ctx.fillStyle = COL.paper; ctx.fillRect(bx + U, by - 19 * U, tw - 2 * U, 7 * U); text(ctx, 'TIRED', bx + tw / 2, by - 17.5 * U, 8, '#a0462f', 'center'); }
   bar(ctx, bx + bw + 4 * U, by, bw, bh, (state.hunger ?? 100) / 100, '#d9533a', '#f08a73', 'apple');
   bar(ctx, bx + 2 * (bw + 4 * U), by, bw, bh, (state.thirst ?? 100) / 100, '#3f8fd6', '#8cc6f0', 'drop');
+  // Build 270: what you last ate, beside the bars: up from the bottom in threes, a hover says what each does and how long is left
+  const effects = activeEffects(state).map((e, i) => { const x = bx - (16 + 15 * Math.floor(i / 3)) * U, y = by + bh - 12 * U - (i % 3) * 15 * U; effectIcon(ctx, e, x, y); const m = Math.ceil(e.left), t = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; return { x, y, w: 12 * U, h: 12 * U, label: `${e.name} · ${t} · ${e.says}` }; });
   // hotbar (bottom-centre)
   const hb = hotbarRects(vw, vh, state.inventory.slots.length);
   panel(ctx, hb.x, hb.y, hb.w, hb.h);
@@ -191,5 +211,5 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
     ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y + bob, w, 20 * U); ctx.fillStyle = hot ? '#ffd84a' : '#e4cf9f'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, 18 * U); ctx.fillStyle = hot ? '#fff1b0' : '#f5e6c3'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, U);
     const c = hot ? '#a02818' : '#8a6a44', cx = x + 6 * U; ctx.fillStyle = c; ctx.fillRect(cx, y + 5 * U + bob, 2 * U, 6 * U); ctx.fillRect(cx, y + 13 * U + bob, 2 * U, 2 * U); text(ctx, String(n), x + 14 * U, y + 7 * U + bob, n > 99 ? 8 : 11, c, 'center');
   }
-  return { sign, money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
+  return { sign, effects, money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
 }

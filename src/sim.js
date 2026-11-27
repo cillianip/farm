@@ -28,6 +28,8 @@ export * from './planting.js';   // Build 253
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
 export * from './problems.js';   // Build 260
+import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, dishFood, isEatenDish } from './food.js';
+export * from './food.js';   // Build 270
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
@@ -177,7 +179,7 @@ export function fitPockets(state) {
 }
 export const carriedCount = state => state.inventory.slots.reduce((n, it) => n + (it && it.kind !== 'tool' ? it.qty : 0), 0);
 export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
-export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1); };
+export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1) * walkMul(state); };
 export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSlow : 1;
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 // Build 237: unlocks. Bought ones are flags; earned ones open at a lifetime of sales (and stay open: lifetime only grows)
@@ -358,8 +360,9 @@ export function tick(state, dtMinutes, opts = {}) {
   // needs
   const N = CONFIG.needs;
   const drain = opts.asleep ? N.sleepDrain : 1;
-  state.hunger = Math.max(0, (state.hunger ?? 100) - dtH * drain * 100 / N.hungerHours);
-  state.thirst = Math.max(0, (state.thirst ?? 100) - dtH * drain * 100 / N.thirstHours);
+  state.hunger = Math.max(0, (state.hunger ?? 100) - dtH * drain * hungerMul(state) * 100 / N.hungerHours);   // Build 270: what you last ate changes how fast
+  state.thirst = Math.max(0, (state.thirst ?? 100) - dtH * drain * thirstMul(state) * 100 / N.thirstHours);
+  effectsTick(state);
   if (state.hunger <= 0 || state.thirst <= 0) state.energy = Math.max(0, state.energy - N.starvingEnergyPerHour * dtH);
   if (state.market?.at) M.marketTick(state, dtMinutes);
   const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
@@ -481,8 +484,18 @@ export function eat(state, slotIndex) {
     if (state.hunger >= 97) return fail('Not hungry'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
     const gain = Math.min(100 - state.hunger, Math.round(sliceFood(it) * (0.7 + 0.3 * freshness(it, state.minutes)))), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1);
     state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(state.energyMax, state.energy + energy);
-    return { ok: true, msg: '', float: `Ate ${/^half|^most/.test(word) ? '' : 'a '}${word}  +${energy} energy`, gain, energy };
+    const fx = [...goodOf(state, 'steady', it.grade), ...badOf(state, it)];   // Build 270: bread keeps you steady
+    return { ok: true, msg: '', float: `Ate ${/^half|^most/.test(word) ? '' : 'a '}${word}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
   }
+  if (isEatenDish(it)) {   // Build 270: a tub of soup or a jar of jam, eaten from the pocket; the empty comes back if there is room
+    if (state.hunger >= 97) return fail('Not hungry'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');
+    const F = CONFIG.food, gain = Math.min(100 - state.hunger, dishFood(it)), energy = Math.round(gain * CONFIG.needs.eatEnergyPerHunger * (1 + F.energy * (it.grade || 0))), food = { ...it };
+    removeFromSlot(state.inventory, slotIndex, 1); addItem(state.inventory, { kind: it.dish === 'soup' ? 'tub' : 'jar', qty: 1 });
+    state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(state.energyMax, state.energy + energy); if (it.dish === 'soup') state.thirst = Math.min(100, (state.thirst ?? 100) + F.soupThirst);
+    const fx = [...goodOf(state, it.dish === 'soup' ? 'warm' : 'sugar', it.grade), ...badOf(state, food)];
+    return { ok: true, msg: '', float: `${it.dish === 'soup' ? 'Ate the soup' : 'Ate the jam'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
+  }
+  if (it?.kind === 'dish') return fail('Cut it on the board first: bread is eaten by the slice');
   if (!it || it.kind !== 'crop') return fail('Only produce can be eaten');
   const sp = state.species[it.species];
   if (state.hunger >= 97) return fail('Not hungry');
@@ -491,7 +504,8 @@ export function eat(state, slotIndex) {
   state.hunger = Math.min(100, state.hunger + gain);
   const energy = Math.round(gain * CONFIG.needs.eatEnergyPerHunger);
   state.energy = Math.min(state.energyMax, state.energy + energy);
-  return { ok: true, msg: '', float: `Ate a ${sp?.name || 'crop'}  +${energy} energy`, gain, energy };
+  const fx = badOf(state, { hot: sp?.genome.heat || 0 });   // Build 270: a raw chilli is hot
+  return { ok: true, msg: '', float: `Ate a ${sp?.name || 'crop'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
 }
 export function takeTools(state) {
   let n = 0;
@@ -710,7 +724,7 @@ export function collectCrate(state, night = false) {
 // Build 168: the yard round the house is yours: machines may stand on its grass (beds stay on the plots)
 const inYard = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && !t.track && x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1; };
 export function inReach(state, x, y) { return dist(state.player.x, state.player.y, x + 0.5, y + 0.5) <= CONFIG.player.reach; }
-function spend(state, e) { if (state.energy < e) return false; state.energy = Math.max(0, state.energy - e); return true; }
+function spend(state, e) { e *= workMul(state); if (state.energy < e) return false; state.energy = Math.max(0, state.energy - e); return true; }   // Build 270: well fed, work costs less
 const fail = msg => ({ ok: false, msg });
 
 export function canTiles(state, x, y) {
@@ -990,7 +1004,7 @@ export function harvest(state, t, x, y) {
   const produce = harvestYield(state, t, x, y), count = produce.qty;
   // Build 93: all of it or none of it, so nothing is lost; what doesn't fit your pockets goes in the barrow you're pushing
   const B = state.barrow?.held ? state.barrow.slots : null, fitP = roomFor(state.inventory, produce), fitB = B ? roomFor(B, produce) : 0;
-  if (count && fitP + fitB < count) { state.energy += CONFIG.energy.harvest; return fail(fitP + fitB ? `Pockets full: room for ${fitP + fitB} of the ${count}` : `Pockets full: no pocket for ${sp.name}${produce.q ? ' of that grade' : ''}. Each kind and grade takes its own`); }
+  if (count && fitP + fitB < count) { state.energy += CONFIG.energy.harvest * workMul(state); return fail(fitP + fitB ? `Pockets full: room for ${fitP + fitB} of the ${count}` : `Pockets full: no pocket for ${sp.name}${produce.q ? ' of that grade' : ''}. Each kind and grade takes its own`); }
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
   state.stats.harvests++; tally(state, sp.id, 'harvested', count);
   c.harvests++;

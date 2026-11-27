@@ -1,0 +1,62 @@
+// Build 270: what eating does to you. A dish leaves an effect for a while: good ones from good cooking (soup warms you
+// through, bread keeps you steady, jam gives a sugar rush and then a dip, an Excellent dish leaves you well fed), bad ones
+// from heat, salt and food that is Poor or going off. Each runs on game minutes; it shows as an icon by the bars and a sign
+// on you. They work through the bars you already have: how fast hunger and thirst go down, how fast you walk, what work costs.
+import { CONFIG } from './config.js';
+import { freshness } from './cold.js';
+
+const F = () => CONFIG.food;
+export const EFFECTS = {
+  warm: { name: 'Warmed through', good: true, says: 'Hunger and thirst go down slower' },
+  steady: { name: 'Steady', good: true, says: 'Hunger goes down slower' },
+  sugar: { name: 'Sugar rush', good: true, says: 'You walk faster. A dip follows' },
+  fed: { name: 'Well fed', good: true, says: 'Work costs less energy' },
+  dip: { name: 'Sugar dip', good: false, says: 'You walk a little slower' },
+  hot: { name: 'Overheated', good: false, says: 'Thirst goes down faster' },
+  salty: { name: 'Too salty', good: false, says: 'Thirst goes down faster' },
+  queasy: { name: 'Queasy', good: false, says: 'You walk slower' },
+};
+export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'dip', 'hot', 'salty', 'queasy'];
+const effs = state => state.effects || (state.effects = {});
+// how strong an effect is now (0 when it isn't on you)
+export const fx = (state, k) => { const e = state.effects?.[k]; return e && e.until > state.minutes ? e.power : 0; };
+// what is on you, in order: { k, name, good, says, power, left (minutes), share (of its time still to run) }
+export const activeEffects = state => ORDER.filter(k => fx(state, k) > 0).map(k => { const e = state.effects[k], left = e.until - state.minutes; return { k, ...EFFECTS[k], power: e.power, left, share: Math.max(0, Math.min(1, left / Math.max(1, e.until - e.from))) }; });
+// a fresh dose: as long again from now, and the stronger of the two
+export function addEffect(state, k, mins, power = 1) {
+  if (!(mins > 0) || !(power > 0)) return; const E = effs(state), now = state.minutes, was = fx(state, k) ? E[k] : null;
+  E[k] = { from: now, until: Math.max(now + mins, was?.until || 0), power: Math.round(Math.max(power, was?.power || 0) * 100) / 100 };
+}
+// each tick: what has run out goes; a sugar rush that ends leaves a dip
+export function effectsTick(state) {
+  const E = state.effects; if (!E) return;
+  for (const k of Object.keys(E)) { if (E[k].until > state.minutes) continue; const p = E[k].power; delete E[k];
+    if (k === 'sugar') { addEffect(state, 'dip', F().dip.mins, p); state.energy = Math.max(0, state.energy - F().dip.energy * p); } }
+}
+// what they do to the bars, walking and work
+export const hungerMul = state => Math.max(0.3, (1 - F().warm.hunger * fx(state, 'warm')) * (1 - F().steady.hunger * fx(state, 'steady')));
+export const thirstMul = state => Math.max(0.3, (1 - F().warm.thirst * fx(state, 'warm')) * (1 + F().hot.thirst * fx(state, 'hot')) * (1 + F().salty.thirst * fx(state, 'salty')));
+export const walkMul = state => (1 + F().sugar.walk * fx(state, 'sugar')) * (1 - F().dip.walk * fx(state, 'dip')) * (1 - F().queasy.walk * fx(state, 'queasy'));
+export const workMul = state => 1 - F().fed.work * fx(state, 'fed');
+// how strong the good of a dish this well made is
+const power = grade => F().power[Math.max(0, Math.min(F().power.length - 1, grade || 0))];
+const len = (mins, p) => Math.round(mins * (0.5 + 0.5 * Math.min(1, p)));
+// the bad of a food, from its heat, salt, grade and freshness (a raw crop has only its heat); words for the float
+export function badOf(state, food) {
+  const out = [], H = F().hot;
+  if ((food.hot || 0) >= H.at) { const p = Math.min(1.6, food.hot / H.full); addEffect(state, 'hot', len(H.mins, p), p); state.thirst = Math.max(0, (state.thirst ?? 100) - H.gulp * p); out.push(food.hot >= 0.4 ? 'Fiery!' : 'Hot'); }
+  if ((food.salty || 0) > 0) { const p = Math.min(1.5, food.salty); addEffect(state, 'salty', len(F().salty.mins, p), p); state.thirst = Math.max(0, (state.thirst ?? 100) - F().salty.gulp * p); out.push('Salty'); }
+  const fresh = food.made != null ? freshness(food, state.minutes) : 1, Q = F().queasy;
+  if (food.grade === 0 || fresh < Q.fresh) { const p = Math.max(food.grade === 0 ? 0.6 : 0, fresh < Q.fresh ? 1 - fresh / Q.fresh * 0.5 : 0); addEffect(state, 'queasy', len(Q.mins, p), p); state.energy = Math.max(0, state.energy - Q.energy * p); out.push('Queasy'); }
+  return out;
+}
+// the good of a dish: which effect its kind gives, as strong as its grade; Excellent or better leaves you well fed too
+export function goodOf(state, kind, grade) {
+  const p = power(grade), out = []; if (!p) return out;
+  if (kind) { addEffect(state, kind, len(F()[kind].mins, p), p); out.push(EFFECTS[kind].name); }
+  if (grade >= F().fed.grade) { addEffect(state, 'fed', F().fed.mins, 1); out.push(EFFECTS.fed.name); }
+  return out;
+}
+// what a tub of soup or a jar of jam fills, by how well it is made
+export const dishFood = it => Math.round((F().dish[it.dish] || 0) * F().fill[Math.max(0, Math.min(F().fill.length - 1, it.grade || 0))]);
+export const isEatenDish = it => it?.kind === 'dish' && !!F().dish[it.dish];

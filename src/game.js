@@ -46,6 +46,8 @@ function placeBarrow(b, p) {
   b.x = b.dx + w / 2 - 0.5; b.y = b.dy + h - 1;
 }   // how long a crate takes to fly onto the truck
 
+// Build 270: the farmer, green about the face and hands when queasy (the skin's two colours swapped; made once per frame of the sprite)
+const QUEASY = new WeakMap(), SICK = [[[241, 199, 161], [204, 214, 150]], [[217, 167, 132], [168, 180, 116]]], queasySprite = img => { let c = QUEASY.get(img); if (c) return c; c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) for (const [f, t] of SICK) if (a[i] === f[0] && a[i + 1] === f[1] && a[i + 2] === f[2]) { a[i] = t[0]; a[i + 1] = t[1]; a[i + 2] = t[2]; } g.putImageData(d, 0, 0); QUEASY.set(img, c); return c; };
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -415,6 +417,7 @@ export class Game {
     const it = this.hotbarItem(), p = this.state.player;   // eat: the cursor on your own body while holding produce, and no ripe crop under it
     if (it?.kind === 'bottle' && it.sips > 0 && this.mouseOnPlayer()) return { kind: 'sip', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink (${it.sips} left)`, near: null };   // Build 153
     if (it?.kind === 'slice' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.sliceFood(it)))} food)`, near: null };   // Build 251
+    if (S.isEatenDish(it) && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.dishFood(it)))} food)`, near: null };   // Build 270
     if (it?.kind === 'crop' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat the ${this.state.species[it.species]?.name || 'crop'}`, near: null };
     return null;
   }
@@ -1277,13 +1280,27 @@ export class Game {
     } });
     return { p, px, py };
   }
+  // Build 270: what you last ate, on you: hot (red cheeks, sweat running off), salty (a thought of water), warmed through
+  // (steam off the head), a sugar rush (dust at the feet as you go), well fed (a sparkle now and then)
+  drawFoodSigns(ctx, s, p, px, py, now, bob) {
+    const u = CONFIG.scale, on = k => S.fx(s, k) > 0, dot = (x, y, c, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(px + x * u, py + Math.round(y) * u + bob, w * u, h * u); };
+    if (on('hot')) {
+      if (p.dir === 'down') { dot(5, 10, '#e8786a'); dot(10, 10, '#e8786a'); } else if (p.dir !== 'up') dot(p.dir === 'left' ? 5 : 10, 10, '#e8786a');
+      for (const [x, ph] of [[4, 0], [11, 0.5]]) { const k = (now / 900 + ph) % 1; if (k < 0.7) { dot(x, 7 + k * 6, '#8cc6f0'); dot(x, 8 + k * 6, '#dff3ff'); } }
+    }
+    if (on('salty') && !s.carrying) { const y = -8 + Math.round(Math.sin(now / 400)), x = p.dir === 'left' ? 1 : 10; ctx.fillStyle = '#3b2314'; ctx.fillRect(px + x * u, py + y * u + bob, 7 * u, 7 * u); dot(x + 1, y + 1, '#ffffff', 5, 5); dot(x + 3, y + 1, '#3f8fd6'); dot(x + 2, y + 2, '#3f8fd6', 3, 1); dot(x + 2, y + 3, '#3f8fd6', 3, 2); dot(x + 2, y + 3, '#a9d8f7'); dot(x + (p.dir === 'left' ? 5 : 1), y + 7, '#3b2314'); dot(x + (p.dir === 'left' ? 6 : 0), y + 8, '#3b2314'); }
+    if (on('warm')) for (let i = 0; i < 3; i++) { const k = (now / 1600 + i / 3) % 1, a = (0.85 * (1 - k * k)).toFixed(2); ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(px + Math.round(6 + i * 1.5 + Math.sin(k * 6 + i * 2) * 1.5) * u, py + Math.round(1 - k * 8) * u + bob, (k < 0.5 ? 2 : 1) * u, (k < 0.5 ? 2 : 1) * u); }
+    if (on('sugar') && this.moving) for (let i = 0; i < 2; i++) { const k = (now / 450 + i / 2) % 1, back = p.dir === 'left' ? 11 + k * 3 : p.dir === 'right' ? 4 - k * 3 : 4 + i * 7; ctx.fillStyle = `rgba(214,190,140,${(0.7 * (1 - k)).toFixed(2)})`; ctx.fillRect(px + Math.round(back) * u, py + Math.round(21 - k * 2) * u, (k < 0.5 ? 2 : 1) * u, u); }
+    if (on('fed')) { const c = Math.floor(now / 1700), k = (now % 1700) / 1700; if (k < 0.3) { const x = [2, 13, 3, 12, 8][c % 5], y = [6, 9, 14, 4, 1][c % 5]; dot(x, y, '#fff1b8'); dot(x - 1, y, '#f6c453'); dot(x + 1, y, '#f6c453'); dot(x, y - 1, '#f6c453'); dot(x, y + 1, '#f6c453'); } }
+  }
   drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame) {
     {
       if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
       const sipF = act === 'sip' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
       const pose = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
-      const spr = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale;
+      const spr0 = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale, sick = S.fx(s, 'queasy') > 0, spr = sick ? queasySprite(spr0) : spr0;   // Build 270: queasy, a green tinge
+      if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
         const F = s.forklift, left = F.face === 'left', jx = this.jolt ? Math.round(Math.sin(this.jolt * 90) * u0) : 0, fx = px + jx;
         // Build 98: how high the forks are: a crate just lifted comes up off the ground, a load rises to the bed and the forks come back down
@@ -1317,6 +1334,7 @@ export class Game {
       } else if (p.sit) ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0);   // Build 142: sat down: lower on the seat, the bench's back hiding the legs
       else ctx.drawImage(spr, px, py, T, PLAYER_H * CONFIG.scale);
       const bobPx = playerBob(frame) * CONFIG.scale;   // overlays ride the walk bob
+      if (!p.sit) this.drawFoodSigns(ctx, s, p, px, py, now, bobPx);   // Build 270
       if (s.carrying) {   // the object rides above the raised hands
         const bob = bobPx, key = s.carrying;
         const th = s.carriedThing, img = key === 'thing' ? (['mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot'].includes(th?.kind) ? bakeryLook(S, s, th, 0) : th?.kind === 'fueltank' ? fuelTankSprite(Math.min(4, Math.ceil(S.inTank(th) / S.fuelTank(th) * 4))) : th?.kind === 'sugarworks' ? sugarWorksSprite(S.heldOf(th) > 0, (th.made || 0) > 0) : th?.kind === 'stove' ? stoveSprite(0, th.pot?.length ? S.potColour(s, th) : null, !!th.burnt) : th?.kind === 'dispatch' ? dispatchSprite((th.items || []).slice(0, 4).map(crateLook)) : th?.kind === 'ksign' ? roadSignSprite('KITCHEN') : th?.kind === 'pallet' ? palletSprite(S.palletCount(th) ? 2 : 0) : th?.kind === 'pusher' ? pusherSprite(0) : th?.kind === 'dryer' ? dryerSprite(0, !!th.out?.length, th.level || 0) : th?.kind === 'seedrack' ? seedRackSprite(0, s.seedRack.level || 0) : compostSprite(S.compostLevel(s, th))) : key === 'dcrate' ? crateSprite(S.dcrateCount(s.carriedCrate || {}) ? 1 : 0, true) : key === 'chest' ? chestSprite(false, true, s.carriedChest?.level || 0) : key === 'bench' ? benchSprite(0) : key === 'compost' ? compostSprite(0) : key === 'seedrack' ? seedRackSprite(S.seedRackReady(s) ? 2 : 0, s.seedRack.level || 0) : rackSprite(key === 'rackHoe' ? 'hoe' : 'can', s.rack[key === 'rackHoe' ? 'hoe' : 'can']);
@@ -1443,7 +1461,8 @@ export class Game {
     this.drawPointer(ctx);
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {
-      const cs = 3, hit = this.hit || (s.carrying ? { label: s.carrying === 'thing' && s.carriedThing?.kind === 'dryer' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line ? 'The dryer stands on power line' : s.carrying === 'thing' && s.carriedThing?.kind === 'pusher' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && (!tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line || !S.inBayOf(s, this.mouse.tx, this.mouse.ty)) ? 'It stands on power line in the bay' : s.carrying === 'thing' && s.carriedThing?.kind === 'pallet' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !S.inBayOf(s, this.mouse.tx, this.mouse.ty) ? 'The pallet goes in the loading bay' : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : 'Needs open grass in reach' } : null);
+      const fxHit = (this.hudRects?.effects || []).find(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);   // Build 270
+      const cs = 3, hit = fxHit ? { label: fxHit.label } : this.hit || (s.carrying ? { label: s.carrying === 'thing' && s.carriedThing?.kind === 'dryer' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line ? 'The dryer stands on power line' : s.carrying === 'thing' && s.carriedThing?.kind === 'pusher' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && (!tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line || !S.inBayOf(s, this.mouse.tx, this.mouse.ty)) ? 'It stands on power line in the bay' : s.carrying === 'thing' && s.carriedThing?.kind === 'pallet' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !S.inBayOf(s, this.mouse.tx, this.mouse.ty) ? 'The pallet goes in the loading bay' : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : 'Needs open grass in reach' } : null);
       if (this.press && this.press.t > 0.08) {   // lift progress ring under the cursor
         ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#f6c453'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, this.press.t / CONFIG.player.pickUpSeconds)); ctx.stroke();

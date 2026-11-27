@@ -3322,6 +3322,29 @@ await test('Build 269: a dish is named after up to three lead crops, A to Z; no 
   assert.ok(!/Garden|Harvest/.test(loaf) && /^Barley, Sweetcorn & Wheat Loaf with Blueberry, Chilli & Strawberry$/.test(loaf), loaf);
   assert.equal(B.breadName(s, { flour: pot([['wheat', 10]]), extra: pot([['strawberry', 2]]) }, { sweet: 0 }), 'Strawberry Wheat Loaf', 'a short one as before');
 });
+await test('Build 270: food does things to you: soup warms you through, jam a rush then a dip, bread steady, Excellent well fed; heat, salt and Poor food the other way', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(99), F = CONFIG.food, slot = it => { s.inventory.slots = s.inventory.slots.map(() => null); addItem(s.inventory, it); return 0; };
+  const dish = (d, grade, more = {}) => ({ kind: 'dish', dish: d, name: 'Test', grade, each: 10, colours: [], made: s.minutes, qty: 2, ...more });
+  s.hunger = 20; s.thirst = 50; s.energy = 50;
+  let r = S.eat(s, slot(dish('soup', 3))); assert.ok(r.ok && r.gain === Math.round(F.dish.soup * F.fill[3]), JSON.stringify(r));
+  assert.equal(s.thirst, 50 + F.soupThirst, 'soup is mostly water'); assert.ok(s.inventory.slots.some(it => it?.kind === 'tub'), 'the empty tub comes back');
+  assert.equal(S.fx(s, 'warm'), F.power[3]); assert.ok(S.hungerMul(s) < 1 && S.thirstMul(s) < 1); assert.deepEqual(S.activeEffects(s).map(e => e.k), ['warm']);
+  const h0 = s.hunger; tickMinutes(s, 60); const warmDrop = h0 - s.hunger; s.effects = {}; const h1 = s.hunger; tickMinutes(s, 60); assert.ok(warmDrop < h1 - s.hunger, 'hunger goes down slower while warm');
+  s.hunger = 40; const w0 = S.walkFactor(s); S.eat(s, slot(dish('jam', 2))); assert.ok(S.walkFactor(s) > w0, 'a sugar rush'); const e0 = s.energy;
+  tickMinutes(s, F.sugar.mins + 5); assert.equal(S.fx(s, 'sugar'), 0); assert.ok(S.fx(s, 'dip') > 0 && S.walkFactor(s) < w0 && s.energy < e0, 'then a dip');
+  s.effects = {}; s.hunger = 40; s.thirst = 80; S.eat(s, slot(dish('soup', 2, { hot: 0.45 }))); assert.ok(S.fx(s, 'hot') > 0 && S.thirstMul(s) > 1 && s.thirst < 80 + F.soupThirst, 'fiery: thirsty');
+  s.effects = {}; s.hunger = 40; S.eat(s, slot(dish('soup', 0))); assert.ok(S.fx(s, 'queasy') > 0 && S.fx(s, 'warm') === 0 && S.walkFactor(s) < 1, 'Poor: queasy, no good');
+  s.effects = {}; s.hunger = 40; S.eat(s, slot(dish('soup', 4))); assert.ok(S.fx(s, 'fed') > 0 && S.workMul(s) < 1, 'Excellent: well fed');
+  s.effects = {}; s.hunger = 40; s.minutes += 0; const old = dish('soup', 3, { made: s.minutes - 1440 * (CONFIG.kitchen.keep.soup.spoil - 0.3) }); S.eat(s, slot(old)); assert.ok(S.fx(s, 'queasy') > 0, 'going off: queasy');
+  s.hunger = 40; assert.ok(!S.eat(s, slot(dish('loaf', 3))).ok, 'bread by the slice');
+  s.effects = {}; s.hunger = 40; s.thirst = 80; const ch = CAT.seedSpecies(s, 'chilli'); S.eat(s, slot({ kind: 'crop', species: ch.id, q: 0, qty: 1 })); assert.ok(S.fx(s, 'hot') > 0 && s.thirst < 80, 'a raw chilli is hot');
+  // salt past the usual: the pot's tubs are salty
+  const sp = k => CAT.seedSpecies(s, k).id, pot = { kind: 'stove', dish: 'soup', heat: 2, pot: [{ species: sp('carrot'), q: 0, qty: 12, cut: 1 }, { species: sp('potato'), q: 0, qty: 12, cut: 1 }], water: 30, done: 0, allMins: 40, slowMins: 0, slowShare: 0 };
+  assert.equal(S.judgeSoup(s, { ...pot, salt: 6 }).salty, 0); assert.ok(S.judgeSoup(s, { ...pot, salt: 20 }).salty > 0); assert.ok(S.bite(S.judgeSoup(s, { ...pot, salt: 20 })).salty > 0);
+  s.effects = {}; s.hunger = 40; S.eat(s, slot(dish('soup', 2, { salty: 0.8 }))); assert.ok(S.fx(s, 'salty') > 0);
+  // what a well-fed farmer spends on the hoe
+  s.effects = {}; S.addEffect(s, 'fed', 60, 1); assert.ok(Math.abs(S.workMul(s) - (1 - F.fed.work)) < 1e-9); tickMinutes(s, 61); assert.equal(S.workMul(s), 1, 'runs out');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
