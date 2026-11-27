@@ -3373,6 +3373,28 @@ await test('Build 271: pineapple, passion fruit, lemon and lime: tropical and ci
   // the filter knows tree fruit
   assert.ok(S.FILTER_TYPES.some(f => f[0] === 'tree'));
 });
+await test('Build 272: basil, mint, hazelnut and peanut: herby and nutty notes; basil with tomato, mint with peas, a groundnut stew, herb and nut loaves; a pot without the new notes scores as it did before them', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(7), sp = k => CAT.seedSpecies(s, k), id = k => sp(k).id;
+  for (const k of ['basil', 'mint', 'hazelnut', 'peanut']) assert.ok(G.WILD_NAMES[k] && G.WILD_BASES[k], k);
+  assert.ok(G.WILD_BASES.basil.regrow && G.WILD_BASES.mint.regrow && G.WILD_BASES.basil.hardiness < 0.3 && G.WILD_BASES.mint.hardiness > 0.8, 'basil tender, mint hardy; both cut again and again');
+  assert.equal(G.WILD_BASES.hazelnut.family, 'tree'); assert.ok(!G.WILD_BASES.hazelnut.warmth && G.WILD_BASES.hazelnut.hardiness > 0.8); assert.equal(G.WILD_BASES.peanut.family, 'root');
+  const T = k => S.tasteOf(sp(k), s); assert.ok(T('basil').herby > 0.8 && T('peanut').nutty > 0.7 && T('carrot').herby === 0 && T('carrot').nutty === 0);
+  // a pot with none of the new notes is judged as it was in Build 270
+  const jam = (list, sugar = 6, done = 60) => S.judge(s, { dish: 'jam', pot: list.map(([k, q]) => ({ species: id(k), q: 0, qty: q })), sugar, done, slowShare: 1 });
+  const bread = (extra, sugar = 2) => S.judgeBread(s, { shape: 'loaf', flour: [{ species: id('wheat'), q: 0, qty: 12 }], extra: extra.map(([k, q]) => ({ species: id(k), q: 0, qty: q })), water: 8, salt: 3, yeast: 2, sugar, knead: 100, proof: 98, riseMins: 300, baked: 72 });
+  assert.equal(jam([['carrot', 24]]).score.toFixed(3), '0.269'); assert.equal(jam([['strawberry', 12], ['blueberry', 12]]).score.toFixed(3), '0.926'); assert.equal(jam([['tomato', 24]]).score.toFixed(3), '0.558');
+  assert.equal(bread([]).score.toFixed(3), '0.693'); assert.equal(bread([['onion', 2]]).score.toFixed(3), '0.659'); assert.equal(bread([['strawberry', 3]]).score.toFixed(3), '0.904');
+  // soup: basil with tomato, mint with peas, a handful is plenty; peanut and chilli
+  const H = S.heatOf({ heat: 2 }), soup = (list, blend) => { const o = { kind: 'stove', dish: 'soup', heat: 2, pot: list.map(([k, q]) => ({ species: id(k), q: 0, qty: q, cut: 1 })), done: 0, allMins: 0, slowMins: 0, slowShare: 0 }; o.water = S.usualPours(o) * CONFIG.kitchen.soup.pour; o.salt = S.usualSalt(o); for (let m = 0; m < 40; m++) { S.soupTick(o, H, 1); o.allMins++; } if (blend) for (const p of o.pot) p.blend = 1; return S.judgeSoup(s, o); };
+  const pk = J => J.pairs.map(p => p.k);
+  assert.ok(pk(soup([['tomato', 10], ['onion', 6], ['carrot', 7], ['basil', 1]], 1)).includes('basil-tomato') && !pk(soup([['tomato', 10], ['onion', 6], ['carrot', 7], ['mint', 1]], 1)).includes('basil-tomato'));
+  assert.ok(pk(soup([['pea', 12], ['potato', 6], ['onion', 5], ['mint', 1]], 1)).includes('pea-mint') && !pk(soup([['pea', 12], ['potato', 6], ['onion', 5], ['basil', 1]], 1)).includes('pea-mint'));
+  assert.ok(pk(soup([['carrot', 6], ['turnip', 6], ['potato', 6], ['basil', 6]])).includes('hedge'));
+  const stew = soup([['peanut', 6], ['potato', 6], ['tomato', 4], ['chilli', 4], ['onion', 4]], 1); assert.equal(stew.style, 'nutty'); assert.ok(stew.grade >= 3 && pk(stew).includes('nut-heat'), 'a groundnut stew: ' + stew.grade);
+  // jam: a leaf of basil or mint; bread: herb and nut loaves
+  const word = list => jam(list).pairs.find(p => p.k === 'herb-fruit')?.word || ''; assert.match(word([['strawberry', 23], ['basil', 1]]), /basil/); assert.match(word([['strawberry', 23], ['mint', 1]]), /mint/);
+  assert.equal(bread([['basil', 1]], 0).style, 'herb'); assert.equal(bread([['hazelnut', 2]], 0).style, 'nut'); assert.ok(bread([['peanut', 2]], 0).grade >= 2);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
