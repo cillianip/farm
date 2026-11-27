@@ -86,6 +86,7 @@ export function itemName(it, species) {
   if (it.kind === 'kfloor') return 'Kitchen floor';
   if (it.kind === 'stove') return 'Stove';
   if (it.kind === 'dispatch') return 'Dispatch crate';
+  if (it.kind === 'vanstop') return 'Van stop';   // Build 275
   if (it.kind === 'ksign') return 'Kitchen supplies sign';
   if (it.kind === 'pulled') return it.unknown ? 'Pulled sprout' : `Pulled ${species[it.species]?.name || 'plant'}`;
   return it.kind;

@@ -111,6 +111,24 @@ export function vanSprite() {
     P.rect(26, 11, 1, 2, '#f6c453');   // headlamp
   });
 }
+// Build 275: the grocer's van parked at its stop, seen from behind (16 wide): cream, the green band, the rear doors with
+// their windows, tail lamps, a bumper and the wheels; a bigger van stands taller. loaded: crates show through the windows
+export function vanBackSprite(level = 0, loaded = 0) {
+  const W = 24, h = 30 + level * 4;
+  return sprite(`vanback${level}${loaded ? 1 : 0}`, W, h, P => {
+    const body = '#efe3c4', bodyLo = '#cbbd98', green = '#4a7f3a', bot = h - 1, base = bot - 6;   // base: the body's bottom edge, above the bumper
+    P.rect(1, 2, W - 2, base - 2, body); P.rect(2, 1, W - 4, 1, '#fbf3df'); P.rect(1, 2, W - 2, 1, '#fbf3df');
+    P.rect(1, 2, 1, base - 2, bodyLo); P.rect(W - 2, 2, 1, base - 2, bodyLo);
+    if (level) { P.rect(3, 0, W - 6, 1, '#8b93a6'); P.px(3, 1, '#5c6273'); P.px(W - 4, 1, '#5c6273'); }   // a roof rail on the bigger ones
+    const band = base - 9; P.rect(1, band, W - 2, 3, green); P.rect(1, band + 3, W - 2, 1, '#3a6a2e'); P.rect(5, band + 1, W - 10, 1, '#6a9f52');
+    const mid = W >> 1; P.rect(mid, 4, 1, base - 5, '#9a8c6a');   // where the doors meet
+    for (const x of [3, mid + 2]) { P.rect(x, 4, mid - 5, 6, loaded ? '#8a5a2b' : '#9bd3ee'); P.px(x, 4, loaded ? '#b07a3e' : '#d8f0fa'); P.px(x + 1, 4, loaded ? '#b07a3e' : '#d8f0fa'); if (loaded) { P.rect(x, 7, mid - 5, 1, '#5f3518'); P.px(x + 2, 5, '#d9b35a'); } }
+    P.rect(mid - 2, band + 5, 1, 2, '#5a5a66'); P.rect(mid + 2, band + 5, 1, 2, '#5a5a66');   // handles
+    P.rect(1, base - 5, 2, 4, '#d9453d'); P.rect(W - 3, base - 5, 2, 4, '#d9453d'); P.px(1, base - 5, '#f08a7d'); P.px(W - 2, base - 5, '#f08a7d');   // tail lamps
+    P.rect(0, base, W, 3, '#5c6273'); P.rect(0, base, W, 1, '#8b93a6'); P.rect(mid - 3, base + 1, 6, 1, '#f6c453');   // bumper, plate
+    P.rect(2, base + 3, 5, 3, '#2a2a2a'); P.rect(W - 7, base + 3, 5, 3, '#2a2a2a'); P.px(3, base + 3, '#4a4a4a'); P.px(W - 6, base + 3, '#4a4a4a');   // wheels
+  });
+}
 // Build 245: the sugar works (16×24): a hopper of beets on top, the copper boiling pan, an iron firebox, and a spout
 // running white sugar into a sack at its foot. full: beets show in the hopper; made: the sack bulges
 export function sugarWorksSprite(full = false, made = false, on = false) {
@@ -544,6 +562,7 @@ export function kitchenIcon(it) {
     case 'sugarworks': return square('sugarworks', sugarWorksSprite(true, true));
     case 'stove': return square('stove', stoveSprite(0));
     case 'dispatch': return square('dispatch', dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]));
+    case 'vanstop': case 'van1': case 'van2': return square('vanstop' + (it.kind === 'van2' ? 2 : it.kind === 'van1' ? 1 : 0), vanBackSprite(it.kind === 'van2' ? 2 : it.kind === 'van1' ? 1 : 0, 1));   // Build 275
     case 'ksign': return square('ksign', roadSignSprite('KITCHEN'));
     case 'flour': return flourIcon(it.tint);   // Build 248: the bakery
     case 'yeast': return yeastIcon();

@@ -502,17 +502,7 @@ export function takeFromDispatch(state, x, y, i) {
   const left = addItem(state.inventory, { ...d }); if (left === d.qty) return fail('No pocket free'); if (left) d.qty = left; else o.items.splice(i, 1); return { ok: true, msg: '' };
 }
 export const dishKey = it => `${it.name}:${it.grade}:${it.each}${madeKey(it)}`;
-// The van, each evening: every jar in the dispatch crates, its own line by dish name: the first few of each at full
-// price, then cheaper, like the truck's buyer
-export function vanNight(state) {
-  const crates = dispatchTiles(state); if (!crates.length) return null;
-  const by = new Map(), out = { total: 0, count: 0, lines: [], left: 0 }, at = (dayOf(state) - 1) * 1440 - (24 - K().vanHour) * 60;   // Build 252: as it all stood when the van came, the evening before
-  for (const { t } of crates) { const stay = []; for (const d of t.obj.items || []) { const f = freshness(d, at); if (f <= 0 || isFrozen(d, at) || isPoor(d)) { stay.push(d); out.left += d.qty; continue; } const e = by.get(d.name) || { name: d.name, units: [] }; for (let i = 0; i < d.qty; i++) e.units.push({ v: d.each * f, d }); by.set(d.name, e); } t.obj.items = stay; }
-  for (const e of by.values()) { e.units.sort((a, b) => b.v - a.v); let tot = 0, cut = 0; e.units.forEach(({ v, d }, i) => { const f = demandFactor(i + 1, K().demand); if (f === 1) noteVan(state, d.dish, d.grade, 1);   /* Build 260: only what sold at full price counts for the ladder */ tot += v * f; if (f < 1) cut++; }); tot = r2(tot); out.total += tot; out.count += e.units.length; out.lines.push({ name: e.name, qty: e.units.length, total: tot, cut }); }
-  out.total = r2(out.total); if (!out.count) return out.left ? out : null;
-  state.money = r2(state.money + out.total); earn(state, 'kitchen', out.total); state.stats.sold = (state.stats.sold || 0) + out.count;
-  return out;
-}
+// Build 275: the van is in van.js now: food goes out in delivery crates on the van, which has crate slots like the truck
 
 // ---------- the sugar works (Build 245) ----------
 // Root crops in (beetroot best), sugar out: each crop gives sugar by its sugar gene, so a sweeter-bred beet makes more.

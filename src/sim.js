@@ -14,7 +14,7 @@ import * as HL from './hall.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
-import { cookTick, bedtimeStoves, vanNight, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
+import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf } from './planting.js';
@@ -30,6 +30,8 @@ export * from './ladder.js';   // Build 258
 export * from './problems.js';   // Build 260
 import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, dishFood, isEatenDish } from './food.js';
 export * from './food.js';   // Build 270
+import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefusal, vanStopOk, vanStop, placeVanStop, VAN_WHERE } from './van.js';
+export * from './van.js';   // Build 275
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
@@ -189,6 +191,10 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  { let had = false;   // Build 275: dispatch crates became delivery crates, where they stood, food and all; the van came with its stop
+    for (const t of state.world.tiles) if (t.obj?.kind === 'dispatch') { t.obj = { kind: 'dcrate', items: t.obj.items || [] }; had = true; }
+    for (const inv of [state.inventory, state.chest]) if (inv?.slots) inv.slots.forEach((it, i) => { if (it?.kind === 'dispatch') { inv.slots[i] = null; had = true; } });
+    if ((state.kitchen?.on || had) && !state.van) { state.van = { level: 0, bed: [] }; if (!vanStop(state) && !placeVanStop(state)) addItem(state.chest, { kind: 'vanstop', qty: 1 }); state.beltRev = (state.beltRev || 0) + 1; } }
   if ((state.build || 0) < 252) stampOld(state);   // Build 252
   if ((state.build || 0) < 258 && state.kitchen?.on) state.kitchen.all = true;   // Build 258: a kitchen from before the ladder keeps everything
   M.ensureMarket(state);
@@ -223,7 +229,7 @@ export function migrate(state) {
   for (const sl of state.inventory.slots) if (sl && sl.qty > stackMax(state.inventory, sl)) { const over = sl.qty - stackMax(state.inventory, sl); sl.qty -= over; addItem(state.chest, { ...sl, qty: over }); }  if (state.truck === true) state.truck = { level: 0, bed: [] };   // Build 76: the truck is a thing with a bed
   for (const sp of Object.values(state.species || {})) if (sp?.name && /\bAubergine\b/.test(sp.name)) sp.name = sp.name.replace(/\bAubergine\b/g, 'Eggplant');   // Build 187: the aubergine is called an eggplant
   if (state.truck) { for (let y = 27; y <= 28; y++) for (let x = 30; x <= 47; x++) { const t = tileAt(state.world, x, y); if (t?.t === 'truck' && !isTruckTile(x, y, state.truck.level)) t.t = 'grass'; }   // Build 186: a big truck parked further left before gives that ground back
-    parkTruck(state); for (const { t } of dcrateTiles(state)) { const o = t.obj, extra = dcrateCount(o) - crateHolds(state); if (extra > 0) { let left = extra; for (let i = o.items.length - 1; i >= 0 && left > 0; i--) { const take = Math.min(left, o.items[i].qty); o.items[i].qty -= take; left -= take; if (!o.items[i].qty) o.items.splice(i, 1); } } } }   // older crates held 36
+    parkTruck(state); for (const { t } of dcrateTiles(state)) { const o = t.obj, extra = foodCrate(o) ? 0 : dcrateCount(o) - crateHolds(state); if (extra > 0) { let left = extra; for (let i = o.items.length - 1; i >= 0 && left > 0; i--) { const take = Math.min(left, o.items[i].qty); o.items[i].qty -= take; left -= take; if (!o.items[i].qty) o.items.splice(i, 1); } } } }   // older crates held 36
   for (const inv of [state.inventory, state.chest]) inv.slots.forEach((it, i) => { if (it?.kind === 'dcrate') inv.slots[i] = null; });   // crates are free now (Build 75): bought ones are just gone
   const ct = tileAt(state.world, BUILDINGS.chest.x, BUILDINGS.chest.y);
   if (ct && ct.t === 'grass') { ct.t = 'chest'; ct.tilled = false; ct.crop = null; }
@@ -627,6 +633,7 @@ export function loadTruck(state) {
   if (truckAway(state, b)) return fail(AWAY_MSG);
   if (near.d > CONFIG.player.reach + 0.3) return fail('Too far');
   if (!dcrateCount(state.carriedCrate)) { state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }   // the haulier takes an empty back
+  if (foodCrate(state.carriedCrate)) return fail('Food goes on the van, at its stop by the kitchen: the truck takes crops');   // Build 275
   if (!handLoads(state, b)) return fail(`The ${truckTier(state, b).name.toLowerCase()}'s bed is too high to lift a crate onto by hand: load it with the forklift`);
   const T = truckOf(state, b), bed = T.bed = T.bed || []; if (bed.length >= truckSlots(state, b)) return fail(`The truck is full: ${truckSlots(state, b)} crates`);
   bed.push({ items: state.carriedCrate.items }); state.carriedCrate = null; state.carrying = null;
@@ -637,7 +644,7 @@ export const handLoads = (state, b = 0) => !(truckOf(state, b)?.level > 0);   //
 // bed while there is a slot, and the haulier's empty is set down in its place, so the hopper beside it keeps filling.
 // A half-full crate waits for you. state.pushed lists where each one went from, for the screen.
 export const PALLET_WHERE = 'The contract pallet goes on the gravel of the loading bay, where the truck collects it';
-export const PUSHER_WHERE = 'The crate pusher stands on power line on the gravel of the loading bay';
+export const PUSHER_WHERE = 'The crate pusher stands on power line: on the gravel of the loading bay for the truck, or on the kitchen floor for the van';
 export const pusherCrates = (state, x, y) => N4.map(([dx, dy]) => ({ x: x + dx, y: y + dy, t: tileAt(state.world, x + dx, y + dy) })).filter(c => isDcrate(c.t) && inBayOf(state, c.x, c.y));
 export function pusherPass(state) {
   if (!state.truck) return 0;
@@ -645,7 +652,7 @@ export function pusherPass(state) {
   for (const { x, y, t } of machineTiles(state, 'pusher')) {
     if (t.obj.off || !pw.on.has(y * w.w + x)) continue;
     for (const c of pusherCrates(state, x, y)) {
-      if (dcrateCount(c.t.obj) < crateHolds(state)) continue;
+      if (dcrateCount(c.t.obj) < crateHolds(state) || foodCrate(c.t.obj)) continue;   // Build 275: food waits for the van
       const to = nearestTruck(state, x + 0.5, y + 0.5).find(q => !truckAway(state, q.b) && (truckOf(state, q.b).bed || []).length < truckSlots(state, q.b));   // Build 219: the nearest truck that is here and has room (Build 218: not one out on its midday run)
       if (!to) return n;
       const T = truckOf(state, to.b), bed = T.bed = T.bed || [];
@@ -664,8 +671,9 @@ export const bayCrates = state => dcrateTiles(state).filter(({ x, y }) => inBayO
 // Empty hands on the bay's gravel: a crate goes there. The haulier's crates are free and there is no end of them.
 export function setCrate(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t) return fail('');
-  if (!state.truck) return fail('The truck has to come first');
-  if (!inBayOf(state, x, y)) return fail('Crates go on the gravel of the loading bay');
+  const kit = t.kfloor && state.van;   // Build 275: on the kitchen floor too, for the van
+  if (!state.truck && !kit) return fail('The truck has to come first');
+  if (!inBayOf(state, x, y) && !kit) return fail(state.van ? 'Crates go on the gravel of the loading bay, or the kitchen floor' : 'Crates go on the gravel of the loading bay');
   if (t.t !== 'grass' || t.track || t.tilled || t.obj) return fail(t.obj ? 'Something stands there' : 'Not here');
   if (!inReach(state, x, y)) return fail('Too far');
   t.obj = { kind: 'dcrate', items: [] }; state.beltRev = (state.beltRev || 0) + 1;
@@ -693,16 +701,20 @@ export function crateWorth(state, items) {
 export const allCrateItems = state => state.truck ? truckBays(state).flatMap(b => (truckOf(state, b).bed || []).flatMap(c => c.items || [])) : [...state.crate.items];   // Build 219: both beds
 export const bayWaiting = state => bayCrates(state).reduce((n, { t }) => n + dcrateCount(t.obj), 0);   // crops in crates on the gravel, not loaded yet
 // the board by the bay: what is waiting, what it fetches tonight, and what sits in crates outside the bay
-export function bayBoard(state) { const P = priceCrate(state, allCrateItems(state)); const outside = dcrateTiles(state).filter(({ x, y }) => !inBayOf(state, x, y)).reduce((n, { t }) => n + dcrateCount(t.obj), 0); return { count: P.count, total: P.total, lines: P.lines, loaded: allLoaded(state), slots: allTruckSlots(state), crates: bayCrates(state).length, waiting: bayWaiting(state), outside }; }
+export function bayBoard(state) { const P = priceCrate(state, allCrateItems(state)); const outside = dcrateTiles(state).filter(({ x, y, t }) => !inBayOf(state, x, y) && !foodCrate(t.obj)).reduce((n, { t }) => n + dcrateCount(t.obj), 0); return { count: P.count, total: P.total, lines: P.lines, loaded: allLoaded(state), slots: allTruckSlots(state), crates: bayCrates(state).length, waiting: bayWaiting(state), outside }; }
 // A crop in hand into a delivery crate: crops and dried goods only, as much as fits.
 // inv: where it comes from, your pockets or (Build 100) the barrow you are pushing, tipped in one crop at a time
 export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.inventory) {
   const t = tileAt(state.world, x, y), it = inv.slots[slotIndex]; if (!isDcrate(t) || !it) return fail('');
-  if (!isFood(it)) return fail('Crops and dried goods go in a delivery crate');
+  const food = isFoodItem(it);   // Build 275: packed food goes in a crate too, for the van; a crate holds food or crops, never both
+  if (!isFood(it) && !food) return fail('Crops, dried goods or packed food go in a delivery crate');
   if (!inReach(state, x, y)) return fail('Too far');
-  const o = t.obj, room = crateHolds(state) - dcrateCount(o); if (room <= 0) return fail('The crate is full. The truck comes tonight.');
-  const take = Math.min(n, it.qty, room); removeFromSlot(inv, slotIndex, take);
-  const key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) });
+  if (food) { const why = foodRefusal(state, it); if (why) return fail(why); if (produceCrate(t.obj)) return fail('This crate has crops in it: food goes in a crate of its own, for the van'); }
+  else if (foodCrate(t.obj)) return fail('This crate has food in it: crops go in a crate of their own, for the truck');
+  const o = t.obj, room = crateHolds(state) - dcrateCount(o); if (room <= 0) return fail(`The crate is full. The ${food ? 'van' : 'truck'} comes tonight.`);
+  const take = Math.min(n, it.qty, room); removeFromSlot(inv, slotIndex, take); o.items = o.items || [];
+  if (food) { const key = dishKey(it), have = o.items.find(c => isFoodItem(c) && dishKey(c) === key); if (have) have.qty += take; else o.items.push({ ...it, qty: take }); }
+  else { const key = pileKey(it), have = o.items.find(c => !isFoodItem(c) && pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); }
   return { ok: true, msg: '', float: `+${take} ${it.kind === 'crop' ? state.species[it.species]?.name || 'crop' : itemName(it, state.species)}`, count: take, full: dcrateCount(o) >= crateHolds(state) };
 }
 // The overnight pickup: everything in the crate, and in every delivery crate, is sold at today's prices.
@@ -710,7 +722,7 @@ export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.in
 // once, and the crates come back empty on the next night's truck. The noon pickup only takes what is in them.
 export function collectCrate(state, night = false) {
   drainHoppers(state);   // the hoppers tip into the crates first, as much as fits
-  if (night) { pusherPass(state); delete state.pushed; }   // Build 198: and a pusher ships what that filled
+  if (night) { pusherPass(state); vanPusherPass(state); delete state.pushed; }   // Build 198: and a pusher ships what that filled (Build 275: the van's too)
   const items = allCrateItems(state);
   let sale = null;
   if (items.length) {
@@ -727,7 +739,7 @@ export function collectCrate(state, night = false) {
 }
 
 // Build 168: the yard round the house is yours: machines may stand on its grass (beds stay on the plots)
-const inYard = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && !t.track && x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1; };
+export const inYard = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && !t.track && x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1; };
 export function inReach(state, x, y) { return dist(state.player.x, state.player.y, x + 0.5, y + 0.5) <= CONFIG.player.reach; }
 function spend(state, e) { e *= workMul(state); if (state.energy < e) return false; state.energy = Math.max(0, state.energy - e); return true; }   // Build 270: well fed, work costs less
 const fail = msg => ({ ok: false, msg });
@@ -938,6 +950,11 @@ export function useItem(state, slotIndex, x, y) {
     if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y)) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt) return fail(t.obj ? 'Something stands there' : 'Set it on your own clear ground');
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'ksign' }; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: 'Click it for Kitchen supplies', float: 'Set' };
   }
+  if (item.kind === 'vanstop') {   // Build 275: where the grocer's van pulls up: your own ground beside the kitchen floor
+    if (vanStop(state)) return fail('The van has its stop: lift it to move it'); if (!vanStopOk(state, x, y)) return fail(t.obj ? 'Something stands there' : VAN_WHERE);
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'vanstop' }; state.van = state.van || { level: 0, bed: [] }; state.beltRev = (state.beltRev || 0) + 1;
+    return { ok: true, msg: '', float: 'The van pulls up' };
+  }
   if (item.kind === 'pallet') {   // Build 199: the contract pallet, on the bay's gravel
     if (t.obj || t.belt || t.t !== 'grass' || t.track || !inBayOf(state, x, y)) return fail(t.obj ? 'Something stands there' : PALLET_WHERE);
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'pallet', items: [] }; state.beltRev = (state.beltRev || 0) + 1;
@@ -945,7 +962,7 @@ export function useItem(state, slotIndex, x, y) {
   }
   if (item.kind === 'pusher') {   // Build 198: on powered line, on the bay's gravel
     if (t.obj) return fail('Something stands there');
-    if (!t.line || !inBayOf(state, x, y)) return fail(PUSHER_WHERE);
+    if (!t.line || !(inBayOf(state, x, y) || (t.kfloor && state.van))) return fail(PUSHER_WHERE);
     if (t.belt) return fail('Not on the belt: beside it');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
@@ -1042,7 +1059,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'vanstop', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1086,8 +1103,9 @@ export function placeObject(state, x, y) {
   if (key === 'thing') { const t = tileAt(state.world, x, y), o = state.carriedThing;   // Build 196: a dryer goes back on power line, a rack or bin on open grass
     if (!canPlaceAt(state, x, y) || t.belt) return fail(t?.tilled && !t.crop && !t.obj ? 'Not on a bed' : 'Not here');
     if (o?.kind === 'dryer' && !t.line) return fail('The dryer stands on power line');
-    if (o?.kind === 'pusher' && (!t.line || !inBayOf(state, x, y))) return fail(PUSHER_WHERE);
+    if (o?.kind === 'pusher' && (!t.line || !(inBayOf(state, x, y) || (t.kfloor && state.van)))) return fail(PUSHER_WHERE);
     if (o?.kind === 'pallet' && !inBayOf(state, x, y)) return fail(PALLET_WHERE);
+    if (o?.kind === 'vanstop' && !vanStopOk(state, x, y)) return fail(VAN_WHERE);   // Build 275
     if (o?.kind === 'fueltank' && !(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || isCleared(state.world, x, y))) return fail('Set it on your own land');
     if (STATIONS[o?.kind] && !t.kfloor) return fail(`The ${STATIONS[o.kind].name} stands on the kitchen floor`);   // Build 244
     if (STATIONS[o?.kind]?.line && !t.line) return fail(`The ${STATIONS[o.kind].name} stands on the power line: lay line under the floor`);
@@ -1589,7 +1607,7 @@ export function beltStep(state) {
   for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (n?.obj?.kind === 'pallet' && t.obj.held.length) palletTake(state, n.obj, t.obj.held); }   // Build 199: what a contract wants onto the pallet first
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj, crateHolds(state)); }   // a hopper by a crate tips in as it goes
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isChest(n) && t.obj.held.length) fillChests(state, n, t.obj.held); } }   // Build 167: and into the chests beside it, crates first
-  pusherPass(state);   // Build 198: full crates by a pusher go onto the truck, and empties take their place
+  pusherPass(state); vanPusherPass(state);   // Build 198: full crates by a pusher go onto the truck, and empties take their place (Build 275: food onto the van)
   for (const { x, y, t } of machineTiles(state, 'dryer')) {
     if (!pw.on.has(idx(x, y)) || !t.obj.out?.length) continue;
     const by = dryerOuts(state, x, y);
@@ -1660,7 +1678,9 @@ function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which s
     return moved;
   }
   let moved = 0;
-  if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length && !load[0].g) { const room = crateHolds(state) - dcrateCount(o); if (room <= 0) break; const it = load[0], take = Math.min(room, it.qty), key = pileKey(it), have = o.items.find(c => pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
+  if (n.obj?.kind === 'dcrate') { const o = n.obj; o.items = o.items || []; while (load.length) { const it = load[0], food = it.g?.kind === 'dish'; if ((it.g && !food) || (food ? produceCrate(o) : foodCrate(o))) break; const room = crateHolds(state) - dcrateCount(o); if (room <= 0) break; const take = Math.min(room, it.qty);   // Build 275: packed food off the packer too; a crate holds food or crops, and what doesn't belong waits
+    if (food) { const key = dishKey(it.g), have = o.items.find(c => isFoodItem(c) && dishKey(c) === key); if (have) have.qty += take; else o.items.push({ ...it.g, qty: take }); } else { const key = pileKey(it), have = o.items.find(c => !isFoodItem(c) && pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); }
+    it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
   if (n.obj?.kind === 'chest') return fillChests(state, n, load);
   if (n.obj?.kind === 'pallet') return palletTake(state, n.obj, load);   // Build 199: only what a contract still wants; the rest waits
   const rack = rackAt(state, n);
@@ -2220,8 +2240,8 @@ export function forkLoad(state) {
   if (near.d > CONFIG.player.reach + 0.6) return fail('Too far');
   if (p.x > TS.x + 0.6) return fail('Drive round to the tailgate: the open end of the truck, on its left');   // Build 98: the forks go in over the tailgate
   const T = truckOf(state, b), bed = T.bed = T.bed || [], room = truckSlots(state, b); let n = 0;
-  for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (bed.length >= room) break; bed.push({ items: c.items }); f.crates.splice(i, 1); n++; }
-  if (!n) return fail(f.crates.length ? (bed.length >= room ? `The truck is full: ${room} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
+  let food = 0; for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (foodCrate(c)) { food++; continue; } if (bed.length >= room) break; bed.push({ items: c.items }); f.crates.splice(i, 1); n++; }   // Build 275: food stays on the forks for the van
+  if (!n) return fail(food ? 'Food goes on the van, at its stop by the kitchen: the truck takes crops' : f.crates.length ? (bed.length >= room ? `The truck is full: ${room} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
   return { ok: true, msg: '', float: `Loaded ${n}: ${bed.length} / ${room}`, n, b };
 }
 // ---------- the model farm ----------
@@ -2406,11 +2426,13 @@ export function setUpKitchen(state) {
   state.kitchen = { ...(state.kitchen || {}), on: true, book: state.kitchen?.book || {} };
   const give = it => { const left = addItem(state.inventory, it); if (left) addItem(state.chest, { ...it, qty: left }); };
   give({ kind: 'stove', qty: 1 }); give({ kind: 'jar', qty: CONFIG.kitchen.jars.pack });
-  if (!best) { give({ kind: 'ksign', qty: 1 }); give({ kind: 'dispatch', qty: 1 }); give({ kind: 'kfloor', qty: W * H }); return { placed: false }; }
+  state.van = state.van || { level: 0, bed: [] };   // Build 275: the grocer's van, with its stop
+  if (!best) { give({ kind: 'ksign', qty: 1 }); give({ kind: 'vanstop', qty: 1 }); give({ kind: 'kfloor', qty: W * H }); return { placed: false }; }
   const tiles = []; for (let dy = 0; dy < H; dy++) for (let dx = 0; dx < W; dx++) { const t = tileAt(w, best.x + dx, best.y + dy); t.kfloor = true; tiles.push((best.y + dy) * w.w + best.x + dx); }
-  const crate = { x: best.x + W - 1, y: best.y + H - 1 }; tileAt(w, crate.x, crate.y).obj = { kind: 'dispatch', items: [] }; tileAt(w, best.sign.x, best.sign.y).obj = { kind: 'ksign' };
+  const crate = { x: best.x + W - 1, y: best.y + H - 1 }; tileAt(w, crate.x, crate.y).obj = { kind: 'dcrate', items: [] }; tileAt(w, best.sign.x, best.sign.y).obj = { kind: 'ksign' };
+  const stop = placeVanStop(state); if (!stop) give({ kind: 'vanstop', qty: 1 });
   state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
-  return { placed: true, x: best.x, y: best.y, w: W, h: H, tiles, crate, sign: best.sign };
+  return { placed: true, x: best.x, y: best.y, w: W, h: H, tiles, crate, sign: best.sign, stop };
 }
 
 // ---------- land ----------
