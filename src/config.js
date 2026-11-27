@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 273,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 274,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -255,7 +255,8 @@ export const CONFIG = {
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night
   truck: { midday: { price: 4500, hour: 12, away: 60 }, second: [6000, 9000, 13000],   // Build 219: the second truck's tiers, in its own lane   // Build 218: the midday run: the truck also goes at noon with what is loaded, back an hour later
-    crateHolds: 24, emptiesOut: 4, tiers: [{ name: 'Small truck', slots: 4, price: 800 }, { name: 'Medium truck', slots: 8, price: 1500 }, { name: 'Large truck', slots: 12, price: 2200 }] },
+    crateHolds: 24, emptiesOut: 4,   // Build 274: crateHolds is the first size's; every delivery crate on the farm is the size you have bought
+    crates: [{ name: 'Crate', many: 'crates', holds: 24, forks: 3 }, { name: 'Big crate', many: 'big crates', holds: 48, price: 6000, forks: 3, carry: 0.75 }, { name: 'Bulk bin', many: 'bulk bins', holds: 96, price: 15000, forks: 2 }], tiers: [{ name: 'Small truck', slots: 4, price: 800 }, { name: 'Medium truck', slots: 8, price: 1500 }, { name: 'Large truck', slots: 12, price: 2200 }] },
   // What drying does to a price: a dried crop is worth its fresh price × (base + sugar × the sugar gene), so a bland crop loses
   // by drying and a sweet one doubles; stars count for half as much once it is dried (the product is the thing, not the fruit).
   // Dried goods are their own line at the cart's buyer (their own `demand.full`) and the market's shoppers ask for them by name.

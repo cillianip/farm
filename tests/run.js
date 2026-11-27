@@ -3405,6 +3405,21 @@ await test('Build 273: a crop chopped shows its inside (a passion fruit is yello
   S.truckOf(s, 0).bed = [{ items: [{ species: sp('lemon').id, q: 0, qty: 12 }, { species: sp('carrot').id, q: 0, qty: 10 }] }];
   const B = S.bayBoard(s); assert.equal(B.count, 22); assert.deepEqual(B.lines.map(l => [l.name, l.qty, l.full, l.cut]).sort(), [['Carrot', 10, 8, 2], ['Lemon', 12, 8, 4]]);
 });
+await test('Build 274: bigger crates: big crates (48) then bulk bins (96) for every delivery crate; the pusher waits for a full one; old saves keep them full; a bulk bin only goes by forklift or pusher', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(7), carrot = CAT.seedSpecies(s, 'carrot');
+  assert.equal(S.crateHolds(s), 24); s.money = 90000; s.crate.extensions = 3;
+  const offer = id => CAT.catalog(s).find(i => i.id === id); assert.match(offer('crates1').blocked || '', /truck/, 'the truck first');
+  assert.ok(CAT.placeOrder(s, 'truck').ok); S.sleep(s); S.collectParcels(s);
+  assert.ok(!offer('crates1').blocked && /Needs big crates/.test(offer('crates2').blocked || ''), 'big crates, then bulk bins');
+  assert.ok(CAT.placeOrder(s, 'crates1').ok); S.sleep(s); S.collectParcels(s); assert.equal(S.crateSize(s), 1); assert.equal(S.crateHolds(s), 48);
+  const bay = S.bayCrates(s).length ? S.bayCrates(s)[0] : null, W = await import('../src/world.js'), b = W.bayRect(S.bayLevel(s)); let at = bay; if (!at) for (let y = b.y0; y <= b.y1 && !at; y++) for (let x = b.x0; x <= b.x1 && !at; x++) { const t = s.world.tiles[y * s.world.w + x]; if (!t.track && !t.obj) { t.obj = { kind: 'dcrate', items: [] }; at = { x, y, t }; } }
+  at.t.obj.items = [{ species: carrot.id, q: 0, qty: 40 }]; S.migrate(s); assert.equal(S.dcrateCount(at.t.obj), 40, 'an old save keeps a big crate as it is');
+  addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 20 }); s.player.x = at.x + 0.5; s.player.y = at.y + 1.5; const ci = s.inventory.slots.findIndex(it => it?.kind === 'crop');
+  const r = S.putInDcrate(s, ci, at.x, at.y, 20); assert.ok(r.ok); assert.equal(S.dcrateCount(at.t.obj), 48, 'fills to 48');
+  assert.ok(CAT.placeOrder(s, 'crates2').ok); S.sleep(s); S.collectParcels(s); assert.equal(S.crateHolds(s), 96);
+  s.player.x = at.x + 0.5; s.player.y = at.y + 1.2; assert.match(S.pickUpCrate(s, at.x, at.y).msg, /too heavy/, 'a bulk bin is not lifted by hand');
+  assert.equal(S.crateKind(s).forks, 2);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

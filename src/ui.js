@@ -159,7 +159,7 @@ export class UI {
     }
     if (tile.obj?.kind === 'dcrate') {   // Build 171: what is in it, and what it fetches if it goes on tonight
       const its = tile.obj.items || [], n = S.dcrateCount(tile.obj);
-      html += `<div class="pc-sec">Inside</div>${bar(n / CONFIG.truck.crateHolds * 100, '#f6c453')}`;
+      html += `<div class="pc-sec">Inside</div>${bar(n / S.crateHolds(s) * 100, '#f6c453')}`;
       if (n) { const P = S.crateWorth(s, its);
         for (const l of P.lines) { html += `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>`; if (l.cut) html += `<div class="pc-row muted"><span>&nbsp;&nbsp;${l.full} at the buyer's price, ${l.cut} sold on cheaper</span><span></span></div>`; }
         html += `<div class="pc-row"><span>If it goes tonight</span><span>+${formatMoney(P.total)}</span></div>`;
@@ -1262,15 +1262,15 @@ export class UI {
   // Delivery crate: what is inside and what it pays tonight, your produce as slots to add.
   // Build 94: how the truck works, shown once when it first parks and from its panel after
   openTruckGuide() {
-    const s = this.state, n = S.truckSlots(s), holds = CONFIG.truck.crateHolds;
+    const s = this.state, n = S.truckSlots(s), holds = S.crateHolds(s);
     this.show('How the truck works', body => {
       const steps = [
         ['1 · Crates are free', 'Click any open gravel in the loading bay, beside the truck, to set a crate down. Set as many as you like; nothing to buy. Too many? The hoe lifts an empty one away, or carry it to the truck and it goes back.'],
         ['2 · Fill a crate', `A crate holds ${holds}. Click it with crops or dried goods in hand. A hopper standing beside a crate tips into it as the belt runs, and a belt can end at a crate.`],
-        ['3 · Lift it', 'Hold the click on a crate to pick it up. You walk slower carrying it. Any crate with something in it can go on the truck.'],
+        ['3 · Lift it', S.crateSize(s) >= 2 ? 'A bulk bin is too heavy to lift by hand: the forklift takes two at a time, and a crate pusher loads them.' : `Hold the click on a ${S.crateKind(s).name.toLowerCase()} to pick it up. You walk slower carrying it${S.crateSize(s) ? ', slower still than a small crate' : ''}. Any crate with something in it can go on the truck.`],
         ['4 · Load the truck', S.handLoads(s) ? `Carry it over and click the truck: it goes in over the tailgate. Your ${S.truckTier(s).name.toLowerCase()} takes ${n} crates. A full crate is heavy: you walk slowly with it.` : `Your ${S.truckTier(s).name.toLowerCase()} takes ${n} crates, and its bed is too high to lift one onto by hand: get on the forklift, lift crates onto the forks and click the truck.`],
         ['5 · It leaves at night', 'The truck drives off overnight with what is on its bed and pays for it; you see it under Sold last night. The board by the bay shows tonight\'s count and money. Crates left on the gravel wait for tomorrow.'],
-        S.handLoads(s) ? ['6 · Later', 'The forklift lifts three crates at a time and loads them all with one click. The medium and large trucks carry more, but their beds are too high for hands: only the forklift loads them.'] : ['6 · The forklift', 'It lifts three crates at a time and loads them all with one click. Drive it up to a crate and click to lift.'],
+        S.handLoads(s) ? ['6 · Later', `The forklift lifts ${S.crateKind(s).forks} ${S.crateKind(s).many} at a time and loads them all with one click. The medium and large trucks carry more, but their beds are too high for hands: only the forklift loads them.`] : ['6 · The forklift', `It lifts ${S.crateKind(s).forks} ${S.crateKind(s).many} at a time and loads them all with one click. Drive it up to a crate and click to lift.`],
       ];
       for (const [h, t] of steps) { body.appendChild(el('div', 'pc-sec', h)); body.appendChild(el('div', 'pc-note', t)); }
       const ok = el('button', 'primary', 'Got it'); ok.onclick = () => this.closePanel(); body.appendChild(ok);
