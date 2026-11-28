@@ -871,3 +871,4 @@ button.small.done { background: #cfe6a8; }
 .coop-arrow { min-width: 0; padding: 6px 3px; margin: 0; font-size: 9px; line-height: 1; background: #f6c453; border: 2px solid #3b2314; box-shadow: 1px 1px 0 #3b2314; }
 .coop-arrow:hover { background: #ffd978; }
 .coop-slot.mine { background: #fffbe9; outline: 2px solid #f6c453; outline-offset: 1px; }
+#game.walking #coop-banner { display: none; }   /* Build 289: the road is the road */

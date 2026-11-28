@@ -83,7 +83,7 @@ export function itemIcon(item, species, size = 48) {
 
 export class UI {
   constructor(game) {
-    this.game = game;
+    this.game = game; this.root = ROOT;   // Build 289
     this.held = null;   // {inv, index} item picked up in a slot UI
     this.openPanel = null;
     try { this.helpOpen = localStorage.getItem('farm.help') === '1'; } catch { this.helpOpen = false; }   // Build 171: the hover card's how-it-works, kept open or shut
@@ -91,6 +91,10 @@ export class UI {
     $('panel').addEventListener('mousedown', e => { if (e.target === $('panel')) this.closePanel(); });
   }
   get state() { return this.game.state; }
+  // Build 289: a lookup inside this UI's own page (the document, or the hidden copy a co-op guest's panels are drawn in), for
+  // the cellar's games that draw as they run
+  q(sel) { return (this.root || document).querySelector(sel); }
+  qa(sel) { return (this.root || document).querySelectorAll(sel); }
 
   // ---------- HUD ----------
   updateHud() {
@@ -1951,7 +1955,7 @@ export class UI {
     const s = this.state, g = this.game, C = CONFIG.casino.wheel, K = CZ.WHEEL_KINDS, n = CZ.WHEEL.length;
     this.wheelBets = this.wheelBets || {}; this.wheelChip = this.wheelChip || 5;
     const total = () => Object.values(this.wheelBets).reduce((a, b) => a + b, 0), SZ = 44, SC = 5;
-    const paint = () => { const cv = document.querySelector('.wheel-canvas'); if (!cv) return; const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(wheelImage(CZ.WHEEL, K, this.wheelTurn ?? 0, SZ, this.spinning ? -1 : this.wheelHi ?? -1, !this.spinning && this.wheelHi != null && this.wheelGlow !== false), 0, 0, SZ * SC, SZ * SC); };
+    const paint = () => { const cv = this.q('.wheel-canvas'); if (!cv) return; const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(wheelImage(CZ.WHEEL, K, this.wheelTurn ?? 0, SZ, this.spinning ? -1 : this.wheelHi ?? -1, !this.spinning && this.wheelHi != null && this.wheelGlow !== false), 0, 0, SZ * SC, SZ * SC); };
     this.show('The harvest wheel', body => {
       this.casinoHead(body, [`House edge ${Math.round(C.edge * 100)}%`, `$${C.min}–$${C.max} a spin`, `${n} segments`], ['Put chips on one or more kinds of crop.', 'Spin. If it stops on a kind you backed, that bet pays its stake × the payout shown.', 'The fewer segments a kind has, the more it pays. Right-click a kind to take its chips back.']);
       const felt = el('div', 'cz-felt wheel-felt'), cv = document.createElement('canvas'); cv.width = SZ * SC; cv.height = SZ * SC; cv.className = 'wheel-canvas'; felt.appendChild(cv);
@@ -2100,8 +2104,8 @@ export class UI {
           const n = r.track.length, dur = Math.min(11000, 4500 + n * 170), t0 = performance.now();
           const step = now => {
             const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)); this.raceProg = r.track[k];
-            document.querySelectorAll('.race-runner').forEach(el2 => { const i = +el2.dataset.i, pr = this.raceProg[i], st = stageOf(pr); el2.style.left = `calc(${(pr * 100).toFixed(1)}% - ${(pr * 44).toFixed(0)}px)`; if (el2.dataset.st != st) { el2.dataset.st = st; el2.innerHTML = ''; el2.appendChild(icon(race.runners[i].key, st)); } });
-            document.querySelectorAll('.race-fill').forEach(el2 => { el2.style.width = `${(this.raceProg[+el2.dataset.i] * 100).toFixed(1)}%`; });
+            this.qa('.race-runner').forEach(el2 => { const i = +el2.dataset.i, pr = this.raceProg[i], st = stageOf(pr); el2.style.left = `calc(${(pr * 100).toFixed(1)}% - ${(pr * 44).toFixed(0)}px)`; if (el2.dataset.st != st) { el2.dataset.st = st; el2.innerHTML = ''; el2.appendChild(icon(race.runners[i].key, st)); } });
+            this.qa('.race-fill').forEach(el2 => { el2.style.width = `${(this.raceProg[+el2.dataset.i] * 100).toFixed(1)}%`; });
             if (f < 1) { requestAnimationFrame(step); return; }
             this.racing = false; this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); g.sound.play('cheer'); setTimeout(() => this.resultSound(r.staked, r.won), 500); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453');
             this.updateHud(); this.refresh();
@@ -2223,7 +2227,7 @@ export class UI {
       const L = live(); if (!L || L.R.over) return; const t = (now - L.R.t0) / 1000; if (t < 0) return;
       const m = CZ.crashMult(t), gm = L.gm;
       if (gm.phase === 'run' && gm.auto && m >= gm.auto && gm.auto <= gm.point) { const r = CZ.crashCash(s, gm.auto); if (r.ok) paid(r); }
-      gm.bots.forEach((b, i) => { if (!L.R.botsOut[i] && b.out <= gm.point && m >= b.out) { L.R.botsOut[i] = true; const e = document.querySelector(`.cr-bot[data-i="${i}"] .st`); if (e) { e.textContent = `cashed ${multTxt(b.out)}`; e.className = 'st up'; } } });
+      gm.bots.forEach((b, i) => { if (!L.R.botsOut[i] && b.out <= gm.point && m >= b.out) { L.R.botsOut[i] = true; const e = this.q(`.cr-bot[data-i="${i}"] .st`); if (e) { e.textContent = `cashed ${multTxt(b.out)}`; e.className = 'st up'; } } });
       if (m >= gm.point) { L.R.over = true; L.R.endAt = now; if (gm.phase === 'run') { CZ.crashEnd(s); g.sound.play('lose'); g.save(); } else g.sound.play('drop'); this.crShake = now; this.refresh(); }
     };
     const draw = (ctx, now) => {
@@ -2420,7 +2424,7 @@ export class UI {
       wrap.appendChild(side); body.appendChild(wrap);
       const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.setTransform(SC, 0, 0, SC, 0, 0);
       cancelAnimationFrame(this.pkRaf);
-      const loop = now => { if (this.openPanel?.key !== 'pk') return; draw(ctx, now); const nEl = document.querySelector('.pk-n'), nb = CZ.pkState(s).balls - this.pkPending; if (nEl && nEl.textContent !== String(nb)) { nEl.textContent = nb; const wEl = document.querySelector('.pk-w'); if (wEl) wEl.textContent = `worth ${formatMoney(nb * PK.ballValue)}`; } const fv = document.querySelector('.pk-fever'), F = CZ.pkState(s).fever; if (fv) { fv.className = `pk-fever${F > 0 ? ' on' : ''}`; fv.textContent = F > 0 ? `FEVER · gate open · ${F} balls` : 'Gate shut'; } this.pkRaf = requestAnimationFrame(loop); };
+      const loop = now => { if (this.openPanel?.key !== 'pk') return; draw(ctx, now); const nEl = this.q('.pk-n'), nb = CZ.pkState(s).balls - this.pkPending; if (nEl && nEl.textContent !== String(nb)) { nEl.textContent = nb; const wEl = this.q('.pk-w'); if (wEl) wEl.textContent = `worth ${formatMoney(nb * PK.ballValue)}`; } const fv = this.q('.pk-fever'), F = CZ.pkState(s).fever; if (fv) { fv.className = `pk-fever${F > 0 ? ' on' : ''}`; fv.textContent = F > 0 ? `FEVER · gate open · ${F} balls` : 'Gate shut'; } this.pkRaf = requestAnimationFrame(loop); };
       this.pkRaf = requestAnimationFrame(loop);
       window.removeEventListener('keydown', this.pkKeyD); window.removeEventListener('keyup', this.pkKeyU);
       this.pkKeyD = e => { if (e.key === ' ' && this.openPanel?.key === 'pk') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) startShoot(); } };
@@ -2450,7 +2454,7 @@ export class UI {
       this.plHit = { k: f.slot, n: f.rows, t0: performance.now() };
       if (f.mult >= 50) { g.sound.play('bigwin'); this.plFlash = performance.now(); } else if (f.mult >= 3) g.sound.play('win'); else if (f.mult >= 1) g.sound.play('chip'); else g.sound.play('drop');
       if (f.won > f.bet) g.addFloat(`+${formatMoney(f.won - f.bet)}`, s.player.x, s.player.y - 1.6, '#f6c453');
-      this.updateHud(); const st = document.querySelector('.pl-stats'); if (st) st.innerHTML = statsHtml(); const hi = document.querySelector('.pl-hist'); if (hi) hi.innerHTML = histHtml();
+      this.updateHud(); const st = this.q('.pl-stats'); if (st) st.innerHTML = statsHtml(); const hi = this.q('.pl-hist'); if (hi) hi.innerHTML = histHtml();
     };
     const statsHtml = () => { const S0 = this.plStats, net = S0.won - S0.staked; return `<span>Balls <b>${S0.n}</b></span><span>Bet <b>${formatMoney(S0.staked)}</b></span><span>Back <b>${formatMoney(S0.won)}</b></span><span>Net <b class="${net >= 0 ? 'up' : 'down'}">${net >= 0 ? '+' : '-'}${formatMoney(Math.abs(net))}</b></span>`; };
     const histHtml = () => this.plHist.map(h => `<i style="background:${slotCol(h.k, h.n)}">×${multTxt(h.mult)}</i>`).join('') || '<span class="muted">No balls yet</span>';

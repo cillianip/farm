@@ -113,8 +113,15 @@ export function wakeHere(state) {
   const m = ensureMarket(state); m.npcs = []; m.nextAt = null; m.haggle = null; m.open = false;
   if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 };
 }
-export function arrive(state, dest) {
+// Build 289: shared: in co-op someone else is already at the market (arriving) or still there (leaving), so its day goes on
+// as it is (the shoppers, the stall, a bargain going): only this farmer comes or goes
+export function arrive(state, dest, shared = false) {
   const m = ensureMarket(state);
+  if (shared) {
+    if (dest === 'market') { m.at = true; m.room = 'square'; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
+    else { m.at = false; m.room = 'square'; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
+    return;
+  }
   m.haggle = null; m.open = false; m.room = 'square';   // Build 132: you open the stall yourself each visit; Build 138: you arrive in the square, not the cellar
   if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }

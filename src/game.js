@@ -211,16 +211,17 @@ export class Game {
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
-      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
-      if (this.coop?.visiting && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
+      if (this.trip?.walk) { if (k === 'tab') { e.preventDefault(); this.spectate = this.coop?.nextWatch(this.spectate) ?? null; return; } if (!['m', 'p', 'escape'].includes(k)) return; }   // Build 289: on the walk: the map, the plan, the settings, a look at the farm
+      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
+      if (this.coop?.visiting && !this.trip?.walk && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
       else if (k === 'e') this.interactKey();
       else if (k === 'f3') { e.preventDefault(); this.showPerf = !this.showPerf; }
       else if (k === 'i' && !this.ui.openPanel) { this.ui.helpOpen = !this.ui.helpOpen; this.ui.lastCard = null; try { localStorage.setItem('farm.help', this.ui.helpOpen ? '1' : ''); } catch {} }   // Build 171: how things work, on the hover card
       else if (k === 'n' && !this.ui.openPanel) { this.netView = !this.netView; if (this.netView) this.ui.toast('Network view: what is fed, powered and running. N hides it.'); }
-      else if (k === 'm' && (!this.ui.openPanel || this.ui.openPanel.key === 'map') && !this.state.market?.at && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openMap(); }   // Build 278: the farm map
-      else if (k === 'p' && (!this.ui.openPanel || this.ui.openPanel.key === 'plan') && !this.state.market?.at && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openPlan(); }   // Build 253
+      else if (k === 'm' && (!this.ui.openPanel || this.ui.openPanel.key === 'map') && (!this.state.market?.at || this.trip) && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openMap(); }   // Build 278: the farm map
+      else if (k === 'p' && (!this.ui.openPanel || this.ui.openPanel.key === 'plan') && (!this.state.market?.at || this.trip) && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openPlan(); }   // Build 253
       else if (k === 'escape' && this.ui.openPanel) this.ui.closePanel();
       else if (k === 'escape' && this.landMode) { this.landMode = false; this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
       else if (k === 'escape' && !this.sleeping) this.ui.openSettings();   // nothing open: the settings (sound, save)
@@ -625,7 +626,7 @@ export class Game {
     if (t.t === 'truck' && S.truckAway(this.state, tbH)) return { title: S.truckTier(this.state, tbH).name, sub: 'Out on its midday run: back at 1pm with room for the night\'s load.' };   // Build 218
     if (t.t === 'truck') { const tier = S.truckTier(this.state, tbH), n = S.truckOf(this.state, tbH)?.bed?.length || 0; return { title: (tbH ? S.TRUCK_ORDINAL[tbH] + ' truck: ' : '') + tier.name, sub: `${n} / ${tier.slots} crates on the bed.`, help: 'Carry a crate to it and click to load. It leaves at night with what is loaded and is back empty by morning.' }; }
     if (this.state.truck && S.inBayOf(this.state, x, y) && t.t === 'grass' && !t.tilled && !t.obj) return { title: 'Loading bay', sub: 'Gravel beside the truck: click with empty hands to set a crate here.', help: 'Crates are free. A hopper beside one tips into it as the belt runs, and a belt can end at one. Hold on a crate to lift it and carry it to the truck; any crate with something in it goes on.' };
-    if (t.t === 'roadsign') return { title: 'To the market', sub: 'Click the sign to set off: an hour down the track. Open 8 to 6; shoppers buy at your stall, merchants sell seeds and hardware.' };
+    if (t.t === 'roadsign') return { title: 'To the market', sub: 'Click the sign to set off: an hour down the track. Open 8 to 7; shoppers buy at your stall, merchants sell seeds and hardware.' };
     if (t.t === 'seedrack' || t.obj?.kind === 'seedrack') { const rack = S.rackAt(this.state, t); return { title: this.state.seedRack.level ? 'Seed rack II' : 'Seed rack', sub: S.activeTray(this.state, rack) ? `${rack.trays.length} ${rack.trays.length === 1 ? 'tray' : 'trays'}` : 'Lay a crop on a tray. It dries into seeds.', help: 'A belt that ends at it loads a crop on each free tray. A field chest touching it gets the seeds as they dry: stand that chest on the power line and the planters on the line take them.' }; }   // Build 195: any rack
     if (t.t === 'crate') return { title: 'Delivery crate', sub: 'Drop crops in. The cart collects them at night and pays in the morning.' };
     if (t.obj?.kind === 'sprinkler' && S.isTower(t) && !plain) { const sp = this.tileInfo(x, y, true); return { title: S.sprinklerTier(t.obj).name + ' with ' + t.stack.map(o => S.machineTier(o).name).join(' and '), sub: 'The hoe takes the top one off first.', parts: [{ head: S.sprinklerTier(t.obj).name, text: sp.sub.replace(' The hoe picks it up.', '') }, ...this.towerParts(t)] }; }   // Build 168: a section a machine
@@ -725,9 +726,10 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.intro && !this.arrive) { this.moving = false; if (!this.ui.openPanel) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
+    document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road
     if (this.stairs) this.updateStairs(dt);
     if (this.kcut) {   // Build 243: the kitchen going up: no time passes; the view eases over to it
       this.updateKitchenCut(dt);
@@ -748,8 +750,8 @@ export class Game {
     if (!this.sleeping) {
       const events = S.advance(s, dt);
       for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.coop?.morning(e.report, (CONFIG.time.wakeHour - 2) * 60, !!e.forced); this.save(); this.ui.openMorning(e.report); }
-      for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453'); this.sound.play('coin'); } }
-      for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3');
+      for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453', 'square'); if (s.market?.at) this.sound.play('coin'); } }   // Build 289: a sale while only a co-op friend is at the market shows there
+      for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3', 'square');
       if (s.market?.events?.length) s.market.events = [];
       this.ui.haggleCard(); this.ui.renderGuide();   // Build 166
       // Build 164: down in the cellar, a word now and then about the farm, if anything up there needs you
@@ -861,20 +863,20 @@ export class Game {
   // the host's vehicles out of reach (the host is on them), the farm here rather than at the market, and words and sounds
   // going to the guest instead of the host's screen. Everything is put back after, whatever happens.
   asGuest(C, fn) {
-    const s = this.state, keep = {}, keepS = {}, F = s.forklift, B = s.barrow, mk = s.market;
+    const s = this.state, keep = {}, keepS = {}, F = s.forklift, B = s.barrow, mk = M.ensureMarket(s), place0 = { at: mk.at, room: mk.room, farmPos: mk.farmPos };
     for (const k of GUEST_HANDS) { keep[k] = this[k]; this[k] = C.g[k]; }
     for (const k of OWN_KEYS) { keepS[k] = s[k]; s[k] = C.own[k]; }
     keepS.player = s.player; s.player = C.player; const can = s.can.water; s.can.water = C.own.canWater || 0;
     if (F?.mounted) s.forklift = { ...F, mounted: false, busy: true }; else if (F && F.by === C.slot) F.mounted = true;   // Build 287: the host's wheels out of reach; the guest's own, theirs
     if (B?.held) s.barrow = { ...B, held: false, busy: true }; else if (B && B.by === C.slot) B.held = true;
-    if (mk?.at) s.market = { ...mk, at: null, room: null };
+    Object.assign(mk, C.place || { at: false, room: 'square', farmPos: null });   // Build 289: where they are, on the real market (its shoppers and stall are everyone's)
     const ui = this.ui, snd = this.sound; if (!this.guest) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C;
     try { fn(); } catch (e) { DIAG.logError(e, 'co-op guest'); }
     finally {
       this.ui = ui; this.sound = snd; this.guest = null;
       if (s.forklift !== F) s.forklift = F; else if (F) { if (F.mounted) { F.by = C.slot; F.mounted = false; } else if (F.by === C.slot) F.by = null; }   // got on, or got off
       if (s.barrow !== B) s.barrow = B; else if (B) { if (B.held) { B.by = C.slot; B.held = false; } else if (B.by === C.slot) B.by = null; }
-      if (mk?.at) s.market = mk;
+      C.place = { at: mk.at, room: mk.room, farmPos: mk.farmPos }; Object.assign(mk, place0);
       C.own.canWater = s.can.water; s.can.water = can; C.player = s.player; s.player = keepS.player;
       for (const k of OWN_KEYS) { C.own[k] = s[k]; s[k] = keepS[k]; }
       for (const k of GUEST_HANDS) { C.g[k] = this[k]; this[k] = keep[k]; }
@@ -1019,7 +1021,7 @@ export class Game {
     if (pl) w.push(`${S.machineTier(pl).name}: ${(pl.seeds || []).reduce((a, p) => a + p.qty, 0)} seeds, ${(pl.bags || []).reduce((a, p) => a + p.qty, 0)} fertiliser${pl.off ? ', off' : ''}; click with seeds or fertiliser to load it, E to open.`);
     return w.join(' ') + ' The hoe takes the top one off.';
   }
-  addFloat(text, x, y, color) { this.floats.push({ text, x, y, color, t: 0 }); this.coop?.shareFloat(text, x, y, color); }   // Build 284: guests see it too
+  addFloat(text, x, y, color, place = null) { const here = place || this.coop?.placeOf(this.state) || 'farm'; if (!this.coop?.role || here === this.coop.myPlace()) this.floats.push({ text, x, y, color, t: 0 }); this.coop?.shareFloat(text, x, y, color, here); }   // Build 284/289: guests see it too, where it happened
   // Crates just loaded fly from where you stand to their places on the bed, one after another (Build 87)
   flyToTruck(n, fork = null, b = 0) { const bed = S.truckOf(this.state, b)?.bed || [], p = this.state.player; for (let k = 0; k < n; k++) this.flying.push(fork ? { idx: bed.length - n + k, x0: fork.x, y0: fork.y - (n - 1 - k) * 6 / 16, w0: 9, h0: 8, arc: 0.15, t: -k * 0.14, b } : { idx: bed.length - n + k, x0: p.x - 0.45, y0: p.y - 1.1, t: -k * 0.14, b }); }   // Build 219: b, which truck   // fork: where the top of the bottom crate on the raised forks is
   // footprints: small dark marks where each foot landed, fading over a few seconds; drawn on the ground under everything
@@ -1073,6 +1075,7 @@ export class Game {
   render(now) {
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
+    if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
     if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
@@ -1318,7 +1321,7 @@ export class Game {
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
     this.pushPrints(ctx, cx, cy, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
-    if (!this.title) for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => P.act !== undefined ? this.drawAs(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy) });   // Build 281: the others on the farm
+    this.pushOthers(ctx, s, cx, cy, now, drawables);
     if (this.bird) {
       const f = this.bird.t / CONFIG.bird.flightSeconds, bx = (this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200), by = (this.bird.y - 2.5) * T - cy + Math.sin(f * Math.PI * 4) * 6;
       drawables.push({ y: 1e9, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect((this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200) - 12, (this.bird.y + 0.5) * T - cy - 3, 24, 6); ctx.drawImage(birdSprite(Math.floor(now / 110) % 2), bx - 6 * CONFIG.scale, by, 12 * CONFIG.scale, 10 * CONFIG.scale); if (this.bird.dropped && f < 0.75) { const d = (f - 0.5) / 0.25; ctx.drawImage(splatSprite(), (this.bird.x + 0.5) * T - cx - 8, by + d * ((this.bird.y + 0.5) * T - cy - by), 16, 16); } } });
@@ -1414,6 +1417,8 @@ export class Game {
     ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(P.x * T) - cx - 10, Math.round(P.y * T) - cy + 6, 20, 5);
     ctx.drawImage(farmerSprite(P.look || 0, P.dir || 'down', frame), px, py, T, PLAYER_H * u);
   }
+  // Build 281/289: the others where you are (the farm, the square, the cellar, the Vault or the Exchange)
+  pushOthers(ctx, s, cx, cy, now, drawables) { if (this.title || !this.coop) return; for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => P.act !== undefined ? this.drawAs(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy) }); }
   // Build 282/284: any co-op farmer as they are, on any screen: on the forklift, behind the barrow, carrying, holding what is
   // in their hand, at work, with their food signs, in their look. The farmer drawing reads the game's own hands and the
   // farm's, so for this one figure they are made theirs (P is their pose from coop.poses); then everything is put back.
@@ -1593,7 +1598,7 @@ export class Game {
       if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, txt = dir === 'hallIn' ? 'THE EXCHANGE' : dir === 'hallOut' ? 'THE MARKET' : dir === 'vaultIn' ? 'THE VAULT' : dir === 'down' || dir === 'vaultOut' ? 'THE ROOT CELLAR' : 'THE MARKET', sub = dir === 'hallIn' ? 'SHARES · THE BANK · THE TREASURY' : dir === 'down' ? 'OPEN ALL HOURS' : dir === 'vaultIn' ? 'HIGH STAKES' : '';
         drawText(ctx, txt, (this.vw - textWidth(txt, sc)) / 2, this.vh / 2 - 6 * sc, `rgba(246,196,83,${ca.toFixed(2)})`, sc, null);
         if (sub) drawText(ctx, sub, (this.vw - textWidth(sub, 2)) / 2, this.vh / 2 + 4 * sc, `rgba(245,230,195,${(ca * 0.8).toFixed(2)})`, 2, null); } }
-    if (this.trip) { const t0 = this.trip.t, a = t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
+    if (this.trip) { const t0 = this.trip.t, W = this.trip.walk, a = W ? (t0 < 0.35 ? t0 / 0.35 : t0 >= W - 0.45 ? Math.max(0, 1 - (t0 - (W - 0.45)) / 0.45) : this.inWatch ? 0 : 1) : t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
     if (this.arrive) {   // the arrival on the farm: out of breath, the deed, and the letterbox bars until the very end
       const A = this.arrive, P = s.player, pxx = P.x * T - cx, pyy = P.y * T - cy - 16 * CONFIG.scale;
       if (A.stage === 'breath' || (A.stage === 'deed' && A.t < 1.2)) for (let i = 0; i < 3; i++) { const k = (A.all * 1.6 + i / 3) % 1; ctx.fillStyle = `rgba(255,255,255,${(0.7 * (1 - k)).toFixed(2)})`; const r = (1 + Math.round(k * 2)) * CONFIG.scale; ctx.fillRect(Math.round(pxx + 4 * CONFIG.scale + k * 8 * CONFIG.scale), Math.round(pyy - k * 6 * CONFIG.scale), r, r); }
@@ -1647,24 +1652,47 @@ export class Game {
     const r = S.takeHeld(s, h.x, h.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, h.x + 0.5, h.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); }
   }
   travelTo(dest) {
-    if (this.guest) return this.ui.toast('Going to the market together comes later');   // Build 284
     if (this.travelling || this.sleeping) return;
     const s = this.state, chk = M.depart(s, dest); if (!chk.ok) { this.ui.toast(chk.msg); return; }
+    if (this.coop?.together) return this.coop.walk(dest);   // Build 289: in co-op the hour's walk is walked: the clock is everyone's
     this.travelling = true; this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; s.player.sit = null;
     this.trip = { t: 0, dest, moved: false };
   }
   updateTrip(dt) {
     const T0 = this.trip, s = this.state; T0.t += Math.max(dt, this.realDt || 0);
+    if (T0.walk) {   // Build 289: co-op: the walk takes the hour as it passes; a guest's arrival is the host's to make, so the dark holds for it
+      const W = T0.walk; if (T0.remote && !T0.landed && T0.t > W - 0.45) T0.t = W - 0.45;
+      if (!T0.moved && T0.t >= W - 0.45) { T0.moved = true; if (!T0.remote) this.coop.arriveHost(T0.dest); }
+      if (T0.t >= W) { this.trip = null; this.travelling = false; this.spectate = null; this.ui.toast(T0.dest === 'farm' ? 'Home.' : M.marketOpen(s) ? 'The market. Click your stall to price things and put them out.' : 'The square is shut for the day (shoppers come 8 to 7). The Root Cellar, on the right, never shuts.'); }
+      return;
+    }
     if (T0.moved && T0.t > 2.95 && (T0.settle || 0) < 3 && (T0.hold = (T0.hold || 0) + (this.realDt || dt)) < 4) T0.t = 2.95;   // Build 187: stay dark until the place has drawn three smooth frames (at most 4 s), so it never fades in half made
     if (!T0.moved && T0.t >= 1.6) { T0.moved = true; T0.r = S.travel(s, T0.dest); this.save(); }
     if (T0.t >= 3.4) {
       const r = T0.r, dest = T0.dest; this.trip = null; this.travelling = false;
       for (const e of r?.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
-      if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall to price things and put them out.' : 'The square is shut for the day (shoppers come 8 to 6). The Root Cellar, on the right, never shuts.');
+      if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall to price things and put them out.' : 'The square is shut for the day (shoppers come 8 to 7). The Root Cellar, on the right, never shuts.');
       if (r?.ok && dest === 'farm') this.ui.toast('Home.');
     }
   }
 
+  // Build 289: the co-op walk to or from the market: the road for the whole hour (the grocer's van goes by, birds lift off),
+  // with what you can do on the way along the bottom: the map, the plan, the settings, and a look at the farm
+  walkLook(lt, d, home) { const wx = S.weatherToday(this.state); return { key: 'walk', d, lt, home, rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', long: true }; }
+  drawWalk(now) {
+    const T0 = this.trip, ctx = this.ctx; drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, this.walkLook(T0.t - 0.35, T0.walk - 0.8, T0.dest === 'farm'), this.coop?.visiting ? this.coop.look : null);
+    const left = Math.max(0, Math.ceil(T0.walk - T0.t)), canWatch = this.coop?.watchList().length, txt = `${left}s to ${T0.dest === 'farm' ? 'the farm' : 'the market'} · M map · P plan${canWatch ? ' · Tab: look at the farm' : ''}`;
+    const sc = 2, tw = textWidth(txt, sc), x = Math.round((this.vw - tw) / 2), y = this.vh - 7 * sc - 18; ctx.fillStyle = 'rgba(28,20,14,0.72)'; ctx.fillRect(x - 8, y - 6, tw + 16, 5 * sc + 12); drawText(ctx, txt, x, y, '#f5e6c3', sc, null);
+  }
+  // a look at the farm while you walk: the farm drawn round whoever you watch, you not in it, then back as it was
+  renderWatch(now) {
+    const s = this.state, P = this.coop.watchTarget(this.spectate); if (!P) { this.spectate = null; return this.drawWalk(now); }
+    const mk = M.ensureMarket(s), at0 = mk.at, room0 = mk.room, p0 = s.player, cam0 = { x: this.cam.x, y: this.cam.y }, hide0 = this.hidePlayer;
+    mk.at = false; mk.room = 'square'; s.player = { x: P.x, y: P.y, dir: P.dir || 'down', name: P.name }; this.followCam(s); this.hidePlayer = true; this.inWatch = true;
+    try { this.render(now); } finally { mk.at = at0; mk.room = room0; s.player = p0; this.cam.x = cam0.x; this.cam.y = cam0.y; this.hidePlayer = hide0; this.inWatch = false; }
+    const ctx = this.ctx, txt = `Watching ${P.name || 'a friend'} on the farm · Tab: next · ${Math.max(0, Math.ceil(this.trip.walk - this.trip.t))}s on the road`, sc = 2, tw = textWidth(txt, sc), x = Math.round((this.vw - tw) / 2), y = 84;
+    ctx.fillStyle = 'rgba(28,20,14,0.78)'; ctx.fillRect(x - 8, y - 6, tw + 16, 5 * sc + 12); drawText(ctx, txt, x, y, '#f5e6c3', sc, null);
+  }
   // Build 138: the Root Cellar: stone walls and lanterns, a plank floor and a red rug, the stairs up in the back wall,
   // the cashier's bar, the harvest wheel on the wall over its betting rail, the basket table and the seed race with
   // their dealers, a few regulars, barrels; then the lantern light and a dark edge.
@@ -1700,6 +1728,7 @@ export class Game {
     Cl.patrons.forEach((q, i) => { const at = CZ.patronAt(q, i, now / 1000), fr = at.moving ? Math.floor(now / 140 + i) % 4 : 0;   // Build 143: the regulars wander and look about
       drawables.push({ y: at.y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(at.x * T) - cx - 10, Math.round(at.y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(q.v, at.dir, fr), Math.round(at.x * T - T / 2) - cx, Math.round(at.y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } }); });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    this.pushOthers(ctx, s, cx, cy, now, drawables);   // Build 289: co-op friends in the same place
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
     // the light: warm pools round each lantern; dark at the edges. Build 151: drawn once into a canvas and reused (nine
     // big gradients a frame made the cellar crawl), with the flicker as a gentle change in its strength
@@ -1775,6 +1804,7 @@ export class Game {
     for (let k = 0; k < 3; k++) drawables.push({ y: V.bar.y + 1.4, draw: () => img(stoolSprite(), X(V.bar.x + 0.5 + k) - 5 * u, Y(V.bar.y + 1.7) - 10 * u) });
     drawables.push({ y: V.counter.y + V.counter.h, draw: () => img(ballCounterSprite(), X(V.counter.x), Y(V.counter.y + V.counter.h) - 28 * u) });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    this.pushOthers(ctx, s, cx, cy, now, drawables);   // Build 289: co-op friends in the same place
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
     for (const t of V.bj) img(chandelierSprite(Math.floor(now / 400) % 2), X(t.x + t.w / 2) - 14 * u, Y(2.1));   // the chandeliers, hanging over the tables
     // the light: warm pools under the lamps, the clock's own glow; dark at the edges
@@ -1864,6 +1894,7 @@ export class Game {
     for (const q of H.plants) drawables.push({ y: q.y + 0.2, draw: () => img(palmSprite(), X(q.x) - 8 * u, Y(q.y + 0.2) - 22 * u) });
     H.walkers.forEach((q, i) => { const at = CZ.patronAt(q, i, now / 1000); person(q.v, at.x, at.y, at.dir, at.moving ? Math.floor(now / 140 + i) % 4 : 0); });
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    this.pushOthers(ctx, s, cx, cy, now, drawables);   // Build 289: co-op friends in the same place
     drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
     for (const sh of shouts) { const tw = textWidth(sh.t, u), bx = Math.round(X(sh.x) - tw / 2 - 3 * u), by = Math.round(Y(sh.y)), col = /SELL|DOWN|OUCH|-\d/.test(sh.t) ? '#b8402a' : /DONE/.test(sh.t) ? '#2a1a10' : '#2f8a3a';   // the shouts, over everything
       ctx.fillStyle = '#2a1a10'; ctx.fillRect(bx - u, by - u, tw + 8 * u, 9 * u); ctx.fillStyle = '#fffbe6'; ctx.fillRect(bx, by, tw + 6 * u, 7 * u); ctx.fillRect(Math.round(X(sh.x)) - u, by + 7 * u, 2 * u, 2 * u);
@@ -1930,6 +1961,7 @@ export class Game {
   // dark, the place's name; then you come out at the other end, growing back to your size as you step off.
   useStairs(dir) {
     if (this.guest) return;
+    if (this.coop?.visiting) { const now = performance.now(); if (!(this.stairsAsk > now - 1500)) { this.stairsAsk = now; this.coop.input('stairs', { dir }); } return; }   // Build 289: the host takes a guest through the door
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.state.carrying) { this.ui.toast('Put down what you carry first'); return; }
     { const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
@@ -1938,13 +1970,25 @@ export class Game {
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
   }
+  // Build 289: through a door: the place changes, and where you come out (for the stairs' walk, and for a guest straight away)
+  stairsChange(dir) {
+    const s = this.state, r = dir === 'hallIn' ? HL.goHall(s) : dir === 'hallOut' ? HL.leaveHall(s, { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.3 }) : dir === 'down' ? CZ.goDown(s) : dir === 'vaultIn' ? CZ.goVault(s) : dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door);
+    return { r, to: dir === 'hallIn' ? HL.HALL.foot : dir === 'hallOut' ? MARKET.exchange.out : dir === 'down' ? CZ.CELLAR.foot : dir === 'vaultIn' ? CZ.VAULT.foot : dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out };
+  }
+  // a guest at a door, on the host, as them: shut or not, then in (no walk: their screen fades on its own)
+  guestStairs(dir) {
+    if (this.state.carrying) return this.ui.toast('Put down what you carry first');
+    const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;
+    if (shut) return this.ui.toast(shut);
+    const { r, to } = this.stairsChange(dir), p = this.state.player; p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toast(r.msg); this.sound.play('move');
+  }
   updateStairs(dt) {
     const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9; st.t += dt;
     const ease = k => k * k * (3 - 2 * k);
     if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
     if (!st.done && st.t >= IN + 0.4) {   // in the dark: the place changes
-      st.done = true; const r = st.dir === 'hallIn' ? HL.goHall(s) : st.dir === 'hallOut' ? HL.leaveHall(s, { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.3 }) : st.dir === 'down' ? CZ.goDown(s) : st.dir === 'vaultIn' ? CZ.goVault(s) : st.dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door); st.msg = r.msg;
-      st.from = { x: p.x, y: p.y }; st.to = st.dir === 'hallIn' ? HL.HALL.foot : st.dir === 'hallOut' ? MARKET.exchange.out : st.dir === 'down' ? CZ.CELLAR.foot : st.dir === 'vaultIn' ? CZ.VAULT.foot : st.dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out;
+      st.done = true; const { r, to } = this.stairsChange(st.dir); st.msg = r.msg;
+      st.from = { x: p.x, y: p.y }; st.to = to;
     }
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
     const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' ? 'up' : 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
@@ -2016,7 +2060,7 @@ export class Game {
     if (x === MARKET.homeSign.x && y === MARKET.homeSign.y) return { title: 'To the farm', sub: "An hour's walk back down the track." };
     { const Ex = MARKET.exchange; if (x >= Math.floor(Ex.x) && x < Ex.x + Ex.w && y >= Ex.y - 1 && y <= Ex.y + Ex.h) return { title: 'The Exchange', sub: S.exchangeOpen(s) ? `Shares, the Bank and the Treasury, under one roof. The market is ${EX.moodWord(s)}. Walk up into the door to go in.` : S.lockWords('Shut to you. Shares, the Bank and the Treasury: the Exchange', CONFIG.unlocks.exchange, s) }; }
     if (x >= MARKET.gate.x && x < MARKET.gate.x + MARKET.gate.w && y >= MARKET.gate.y0) return { title: 'The gate', sub: 'Shoppers come and go this way.' };
-    if (M.paved(x, y)) return { title: 'The square', sub: M.marketOpen(s) ? 'Shoppers walk the round between 8 and 6 and buy as they pass your counter.' : 'Quiet: the market is shut.' };
+    if (M.paved(x, y)) return { title: 'The square', sub: M.marketOpen(s) ? 'Shoppers walk the round between 8 and 7 and buy as they pass your counter.' : 'Quiet: the market is shut.' };
     return { title: '' };
   }
   // The market scene: the square under the trees, the fountain, three stalls across the top, the shoppers on their round, you.
@@ -2083,6 +2127,7 @@ export class Game {
     }
     this.pushPrints(ctx, cx, cy, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    this.pushOthers(ctx, s, cx, cy, now, drawables);   // Build 289: co-op friends in the same place
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
     if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);   // Build 154

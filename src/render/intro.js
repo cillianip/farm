@@ -118,6 +118,11 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const hr = S.hour ?? 12, tod = hr < 5 || hr >= 21 ? 'night' : hr < 7 ? 'dawn' : hr >= 18 ? 'dusk' : 'day';
     const sky = S.rain || S.snow ? { ...SKIES[tod], bands: SKIES[tod].grey, orb: SKIES[tod].moon ? SKIES[tod].orb : SKIES[tod].bands[2], cloud: SKIES[tod].greyCloud } : SKIES[tod];
     land(scroll, 0, ry, sky); road(ry, scroll * 1.4);
+    if (S.long) {   // Build 289: the co-op walk is the whole hour: the country bus goes by now and then, and birds cross over
+      const bp = (lt + 6) % 15; if (bp < 4.5) bus(Math.round(-BW + bp / 4.5 * (W + BW)), ry - BH - 7 + (Math.floor(lt * 6) % 2), lt * 12);
+      const fp = (lt + 2) % 8, by0 = Math.round(H * 0.2) + Math.round(Math.sin(lt * 0.7) * 3);
+      if (fp < 5) for (let i = 0; i < 4; i++) { const bx = W + 8 - fp * 58 + i * 9, byy = by0 + (i % 2) * 4 + i, up = Math.floor(lt * 8 + i) % 2; R(bx, byy, 1, 1, '#2b2a33'); R(bx - 1, byy - up, 1, 1, '#2b2a33'); R(bx + 1, byy - up, 1, 1, '#2b2a33'); R(bx - 2, byy - 1 + up, 1, 1, '#2b2a33'); R(bx + 2, byy - 1 + up, 1, 1, '#2b2a33'); }
+    }
     if (tod !== 'day') { ctx.fillStyle = SKIES[tod].tint; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); }   // the land in the evening light, or the dark
     const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
     // Build 188: at night the lantern is held out in front, on the arm, and its light falls in steps round it
