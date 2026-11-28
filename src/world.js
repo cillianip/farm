@@ -45,6 +45,12 @@ export const inPad2 = (x, y) => x >= PAD2.x0 && x <= PAD2.x1 && y >= PAD2.y0 && 
 export const LANE3 = { x0: 34, x1: 43, y0: 35, y1: 41 }, LANE4 = { x0: 34, x1: 43, y0: 42, y1: 44 };   // cut out of the forest when the third (lane 3 and the pad) and the fourth truck (lane 4 and a verge) come
 const inRect = (R, x, y) => x >= R.x0 && x <= R.x1 && y >= R.y0 && y <= R.y1;
 export const inLane3 = (x, y) => inRect(LANE3, x, y), inLane4 = (x, y) => inRect(LANE4, x, y);
+// Build 277: the grocer's van parks in a yard of its own, east of the house yard and north of the track (never farmland):
+// a pad of gravel you walk onto from the yard, and the van's lane below it, nose to the east like the trucks.
+export const VAN_LENGTHS = [3, 4, 4];
+export const vanSpotOf = (level = 0) => ({ x: 39, y: 22, w: VAN_LENGTHS[Math.max(0, Math.min(VAN_LENGTHS.length - 1, level || 0))], h: 2 });
+export const VAN_PAD = { x0: 36, x1: 42, y0: 18, y1: 21 }, VAN_YARD = { x0: 36, x1: 43, y0: 17, y1: 24 };
+export const inVanPad = (x, y) => inRect(VAN_PAD, x, y), inVanYard = (x, y) => inRect(VAN_YARD, x, y);
 export const LANE2 = { x0: 34, x1: 43, y0: 33, y1: 35 };   // its lane (33–34) and a verge below it, so the trees stand back from its wheels
 export const inLane2 = (x, y) => x >= LANE2.x0 && x <= LANE2.x1 && y >= LANE2.y0 && y <= LANE2.y1;
 export const BAY_GROUND = { x0: 33, x1: 43, y0: 29, y1: 32 };   // Build 186: x1 43, past the large truck's nose;   // x1 41 (Build 109): the trees stand back from the longer trucks' noses and the sign   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
@@ -95,6 +101,7 @@ export function isCleared(world, x, y) {
   if (world.bay && (inBayGround(x, y) || isTruckTile(x, y, TRUCK_LENGTHS.length - 1))) return true;   // Build 120: the bay is cleared when the truck comes, not before
   if (world.lane2 && inLane2(x, y)) return true;   // Build 219: and the second lane when the second truck comes
   if ((world.lane3 && inLane3(x, y)) || (world.lane4 && inLane4(x, y))) return true;   // Build 276: the third and fourth
+  if (world.vanyard && inVanYard(x, y)) return true;   // Build 277: the van's yard, when the kitchen comes
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }

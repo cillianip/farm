@@ -1,35 +1,37 @@
-// Build 275: the grocer's van. Food goes out the way crops do: in delivery crates, onto a vehicle with crate slots. The van
-// parks at its stop, on your own ground beside the kitchen floor. Carry a crate to it (the small van's floor is low enough),
-// lift crates on with the forklift, or let a crate pusher on the kitchen floor load the full ones. A crate holds food or
+// Build 275: the grocer's van. Food goes out the way crops do: in delivery crates, onto a vehicle with crate slots.
+// Build 277: it parks in a yard of its own by the track, beside a pad of gravel, and never moves. Carry a crate to it (the
+// small van's floor is low enough), lift crates on with the forklift, or let a crate pusher on its pad load the full ones. A crate holds food or
 // crops, never both: food goes on the van, crops on the truck. At night the van sells what is on it, a dish name at a time:
 // the first few of each at full price, then cheaper, like the truck's buyer.
 import { CONFIG } from './config.js';
-import { tileAt, isOwnedFarmland, BUILDINGS } from './world.js';
+import { tileAt, vanSpotOf, inVanPad, VAN_YARD, VAN_PAD } from './world.js';
 import { freshness, isFrozen, isPoor, isSpoiled } from './cold.js';
 import { noteVan } from './ladder.js';
 import { earn } from './economy.js';
-import { objTiles, machineTiles, lineNet, inReach, dcrateCount, crateHolds, crateKind, dayOf, demandFactor, inYard } from './sim.js';
+import { machineTiles, lineNet, dcrateCount, crateHolds, crateKind, dayOf, demandFactor, pileItem, beltTier } from './sim.js';
+import { addItem } from './items.js';
 
 const V = () => CONFIG.kitchen.van, K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100;
 const N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const vanTier = state => V().tiers[Math.min(V().tiers.length - 1, state.van?.level || 0)];
 export const vanSlots = state => state.van ? vanTier(state).slots : 0;
-export const vanStop = state => objTiles(state, 'vanstop')[0] || null;
+export const vanStop = state => state.van ? vanSpotOf(state.van.level) : null;   // Build 277: where it stands, {x, y, w, h}
+export const vanDist = (state, x, y) => { const V = vanStop(state); if (!V) return Infinity; const cx = Math.min(Math.max(x, V.x), V.x + V.w), cy = Math.min(Math.max(y, V.y), V.y + V.h); return Math.hypot(x - cx, y - cy); };
+export const isVanTile = (state, x, y) => { const V = vanStop(state); return !!V && x >= V.x && x < V.x + V.w && y >= V.y && y < V.y + V.h; };
+export const inVanPadOf = (state, x, y) => !!state.van && inVanPad(x, y);
 export const vanLoaded = state => state.van?.bed?.length || 0;
 export const vanItems = state => (state.van?.bed || []).flatMap(c => c.items || []);
 // what a crate holds: food (jars, tubs, bags under your label) or crops; never both
 export const isFoodItem = it => it?.kind === 'dish';
 export const foodCrate = o => (o?.items || []).some(isFoodItem);
 export const produceCrate = o => (o?.items || []).some(it => !isFoodItem(it));
-export const VAN_WHERE = 'The van stop goes on your own clear ground right beside the kitchen floor, where the van can pull up';
-export const vanStopOk = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && !t.track && !t.tilled && !t.crop && !t.obj && !t.belt && !t.kfloor && (isOwnedFarmland(state.world, x, y) || inYard(state, x, y)) && N4.some(([dx, dy]) => tileAt(state.world, x + dx, y + dy)?.kfloor); };
 // a crate goes on the van: from your hands (the small van only), or from the forks
 function onVan(state, items) { const bed = state.van.bed = state.van.bed || []; bed.push({ items }); return bed.length; }
 export function loadVan(state) {
   if (state.carrying !== 'dcrate' || !state.carriedCrate) return fail('Carry a crate to the van');
-  const st = vanStop(state); if (!state.van || !st) return fail('No van');
-  if (!inReach(state, st.x, st.y)) return fail('Too far');
+  if (!state.van) return fail('No van');
+  if (vanDist(state, state.player.x, state.player.y) > CONFIG.player.reach + 0.3) return fail('Too far');
   const c = state.carriedCrate; if (!dcrateCount(c)) { state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }
   if (produceCrate(c)) return fail('Crops go on the truck: the van takes food');
   if (state.van.level > 0) return fail(`The ${vanTier(state).name.toLowerCase()}'s floor is too high to lift a crate onto by hand: load it with the forklift`);
@@ -38,21 +40,21 @@ export function loadVan(state) {
   return { ok: true, msg: '', float: `Loaded ${n} / ${vanSlots(state)}` };
 }
 export function forkLoadVan(state) {
-  const f = state.forklift; if (!f?.mounted) return fail(''); const st = vanStop(state); if (!state.van || !st) return fail('No van');
-  if (Math.hypot(state.player.x - st.x - 0.5, state.player.y - st.y - 0.5) > CONFIG.player.reach + 0.8) return fail('Too far');
+  const f = state.forklift; if (!f?.mounted) return fail(''); if (!state.van) return fail('No van');
+  if (vanDist(state, state.player.x, state.player.y) > CONFIG.player.reach + 0.8) return fail('Too far');
   let n = 0, crops = 0;
   for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (produceCrate(c)) { crops++; continue; } if (vanLoaded(state) >= vanSlots(state)) break; onVan(state, c.items); f.crates.splice(i, 1); n++; }
   if (!n) return fail(crops ? 'Crops go on the truck: the van takes food' : f.crates.length ? (vanLoaded(state) >= vanSlots(state) ? `The van is full: ${vanSlots(state)} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
   return { ok: true, msg: '', float: `Loaded ${n}: ${vanLoaded(state)} / ${vanSlots(state)}`, n };
 }
-// a crate pusher on the kitchen floor: each full crate of food touching it goes on the van while it has a slot, an empty set down in its place
-export const kitchenPusherCrates = (state, x, y) => N4.map(([dx, dy]) => ({ x: x + dx, y: y + dy, t: tileAt(state.world, x + dx, y + dy) })).filter(c => c.t?.obj?.kind === 'dcrate' && c.t.kfloor);
+// a crate pusher on the van's pad: each full crate of food touching it goes on the van while it has a slot, an empty set down in its place
+export const vanPusherCrates = (state, x, y) => N4.map(([dx, dy]) => ({ x: x + dx, y: y + dy, t: tileAt(state.world, x + dx, y + dy) })).filter(c => c.t?.obj?.kind === 'dcrate' && inVanPad(c.x, c.y));
 export function vanPusherPass(state) {
-  if (!state.van || !vanStop(state)) return 0;
+  if (!state.van) return 0;
   const w = state.world, pw = lineNet(state); let n = 0;
   for (const { x, y, t } of machineTiles(state, 'pusher')) {
-    if (t.obj.off || !t.kfloor || !pw.on.has(y * w.w + x)) continue;
-    for (const c of kitchenPusherCrates(state, x, y)) {
+    if (t.obj.off || !inVanPad(x, y) || !pw.on.has(y * w.w + x)) continue;
+    for (const c of vanPusherCrates(state, x, y)) {
       if (dcrateCount(c.t.obj) < crateHolds(state) || produceCrate(c.t.obj)) continue;
       if (vanLoaded(state) >= vanSlots(state)) return n;
       onVan(state, c.t.obj.items); c.t.obj = { kind: 'dcrate', items: [] }; n++;
@@ -80,9 +82,17 @@ export function vanNight(state) {
 // food into a crate by hand: jars, tubs and bags under your label, not gone off, not Poor, not frozen; a crate of crops won't take them
 export const foodRefusal = (state, it) => isSpoiled(it, state.minutes) ? 'It has gone mouldy: the grocer won\'t have it' : isPoor(it) ? 'Poor: the grocer won\'t have it. Eat it, or compost it' : isFrozen(it, state.minutes) ? 'Frozen: let it thaw before it goes in a crate' : null;
 export const crateWord = state => crateKind(state).name.toLowerCase();
-// where the van stop goes when the kitchen is set up, or an older farm gets its van: the free spot beside the kitchen floor nearest the house door
-export function placeVanStop(state) {
-  const w = state.world, door = BUILDINGS.house.door; let best = null;
-  for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { if (!vanStopOk(state, x, y)) continue; const d = Math.hypot(x - door.x, y - door.y); if (!best || d < best.d) best = { x, y, d }; }
-  if (!best) return null; tileAt(w, best.x, best.y).obj = { kind: 'vanstop' }; state.beltRev = (state.beltRev || 0) + 1; return { x: best.x, y: best.y };
+// Build 277: the van comes to its yard (with the kitchen, or a bigger van): the yard is cut out of the forest, a track runs
+// in behind it, and anything left where the longer van now stands goes back to the farm chest
+const padFree = state => { for (let y = VAN_PAD.y1; y >= VAN_PAD.y0; y--) for (let x = VAN_PAD.x0; x <= VAN_PAD.x1; x++) { const t = tileAt(state.world, x, y); if (t && t.t === 'grass' && !t.obj && !t.belt && !t.track) return t; } return null; };
+export function parkVan(state) {
+  if (!state.van) return null; const w = state.world, V = vanStop(state), back = it => addItem(state.chest, it); w.vanyard = true;
+  for (let y = V.y; y < V.y + V.h; y++) for (let x = VAN_YARD.x0; x < V.x; x++) { const t = tileAt(w, x, y); if (t && t.t === 'grass' && !t.obj && !t.belt) { t.track = true; t.tilled = false; t.crop = null; } }
+  for (let y = V.y; y < V.y + V.h; y++) for (let x = V.x; x < V.x + V.w; x++) { const t = tileAt(w, x, y); if (!t || !(t.t === 'grass' || t.t === 'van')) continue;
+    if (t.belt) { back({ kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); delete t.bt; for (const it of t.load || []) back(pileItem(it)); }
+    if (t.obj && t.t === 'grass') { const o = t.obj, free = o.kind === 'dcrate' && padFree(state); if (free) free.obj = o; else if (o.kind !== 'dcrate') { const it = { kind: o.kind, qty: 1 }; if (o.level != null) it.level = o.level; back(it); } }   // a crate goes up onto the pad, anything else to the chest
+    t.t = 'van'; t.tilled = false; t.crop = null; t.obj = null; t.belt = false; t.load = null; t.track = false; }
+  const p = state.player; if (p && p.x >= V.x - 0.3 && p.x < V.x + V.w + 0.3 && p.y >= V.y - 0.3 && p.y < V.y + V.h + 0.3) p.y = V.y - 0.6;   // nobody left standing where it parks: up onto the pad
+  for (const f of [state.forklift, state.barrow]) if (f && !f.mounted && !f.held && f.x + 0.5 >= V.x && f.x + 0.5 < V.x + V.w && f.y + 0.5 >= V.y && f.y + 0.5 < V.y + V.h) { f.y = V.y - 1; f.dx = f.dy = undefined; }
+  state.beltRev = (state.beltRev || 0) + 1; return V;
 }

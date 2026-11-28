@@ -129,6 +129,38 @@ export function vanBackSprite(level = 0, loaded = 0) {
     P.rect(2, base + 3, 5, 3, '#2a2a2a'); P.rect(W - 7, base + 3, 5, 3, '#2a2a2a'); P.px(3, base + 3, '#4a4a4a'); P.px(W - 6, base + 3, '#4a4a4a');   // wheels
   });
 }
+// Build 277: the grocer's van parked in its yard, side on like the trucks (nose to the right): a cream box van with a green
+// band, its name over the side door, which stands slid open so the crates show inside, stacked from the floor up; a low cab
+// at the front. Small 3 tiles long (4 crates), medium 4 (8), large 4 and taller (12). door: where the crates go, 9×8 each.
+export const VAN_ART = [
+  { w: 48, h: 40, cab: 34, door: { x: 6, y: 10, cols: 2, rows: 2 }, wheels: [9, 39] },
+  { w: 64, h: 42, cab: 50, door: { x: 6, y: 10, cols: 4, rows: 2 }, wheels: [10, 22, 55] },
+  { w: 64, h: 48, cab: 50, door: { x: 6, y: 8, cols: 4, rows: 3 }, wheels: [10, 22, 55] },
+];
+export const vanArt = level => VAN_ART[Math.max(0, Math.min(VAN_ART.length - 1, level || 0))];
+export function parkedVanSprite(level = 0) {
+  const A = vanArt(level), R = 4, wy = A.h - 2 - R, chY = wy - 3, bot = chY - 1, D = A.door, dw = D.cols * 9 + 2, dh = D.rows * 8 + 2;
+  return sprite(`parkedVan:${level}`, A.w, A.h, (P, ctx) => {
+    const body = '#efe3c4', bodyLo = '#cbbd98', hi = '#fbf3df', green = '#4a7f3a', greenLo = '#3a6a2e', top = level === 2 ? 1 : 3;
+    P.rect(1, top, A.cab - 1, bot - top + 1, body); P.rect(1, top, A.cab - 1, 1, hi); P.rect(1, top, 1, bot - top + 1, bodyLo); P.rect(A.cab - 1, top + 1, 1, bot - top, bodyLo);   // the box
+    if (level) { P.rect(3, top - 1, A.cab - 6, 1, '#8b93a6'); }   // a roof rail on the bigger ones
+    P.rect(1, bot - 3, A.cab - 1, 3, green); P.rect(1, bot, A.cab - 1, 1, greenLo); P.rect(D.x + dw + 2, bot - 2, A.cab - D.x - dw - 4, 1, '#6a9f52');   // the band
+    drawText(ctx, 'GROCER', D.x + 1, top + 1, '#3b5a2e', 1, null);
+    P.rect(D.x - 1, D.y - 1, dw + 2, dh + 2, '#9a8c6a'); P.rect(D.x, D.y, dw, dh, '#3a2a1c'); P.rect(D.x, D.y, dw, 1, '#2a1c12');   // the doorway, open, dark inside
+    for (let r = 1; r < D.rows; r++) P.rect(D.x, D.y + 1 + r * 8, dw, 1, '#5a4430');   // shelves
+    const sx = D.x + dw + 1; if (sx + 3 < A.cab - 1) { P.rect(sx, D.y - 1, 3, dh + 2, bodyLo); P.rect(sx, D.y - 1, 1, dh + 2, '#b5a780'); P.rect(sx + 1, D.y + (dh >> 1), 1, 2, '#5a5a66'); }   // the door, slid back, its handle
+    const ct = bot - 17; P.rect(A.cab, ct, A.w - A.cab - 1, bot - ct + 1, body); P.rect(A.cab, ct, A.w - A.cab - 3, 1, hi);   // the cab, lower than the box
+    P.rect(A.cab + 2, ct + 3, A.w - A.cab - 7, 6, '#9bd3ee'); P.rect(A.cab + 2, ct + 3, A.w - A.cab - 7, 1, '#d8f0fa'); P.rect(A.w - 4, ct + 2, 2, 7, '#a8d4f0');   // side window, windscreen
+    P.rect(A.cab + 1, ct + 10, 1, bot - ct - 13, bodyLo); P.rect(A.cab + 4, ct + 11, 2, 1, '#5a5a66');   // the door seam and handle
+    P.rect(A.cab, bot - 3, A.w - A.cab - 1, 3, green); P.rect(A.cab, bot, A.w - A.cab - 1, 1, greenLo);
+    P.rect(A.w - 3, bot - 6, 2, 2, '#f6c453'); P.rect(A.w - 3, bot - 1, 3, 2, '#5c6273');   // lamp, bumper
+    P.rect(0, chY, A.w - 1, 3, '#3f444f'); P.rect(0, chY + 2, A.w - 1, 1, '#2a2a2a');   // the chassis
+    for (const wx of A.wheels) { P.disc(wx, wy, R + 1, '#3a2a1a'); P.disc(wx, wy, R, '#2a2a2a'); P.disc(wx, wy, R - 1, '#444'); P.disc(wx, wy, 1, '#8b93a6'); }
+    P.rect(1, A.h - 2, A.w - 2, 2, 'rgba(30,20,10,0.25)');
+  });
+}
+// where the i-th crate stands in the doorway (sprite pixels): the floor row first, left to right, then the shelf above
+export const vanSlotAt = (level, i) => { const D = vanArt(level).door, r = Math.floor(i / D.cols), c = i % D.cols; return [D.x + 1 + c * 9, D.y + 1 + (D.rows - 1 - r) * 8]; };
 // Build 245: the sugar works (16×24): a hopper of beets on top, the copper boiling pan, an iron firebox, and a spout
 // running white sugar into a sack at its foot. full: beets show in the hopper; made: the sack bulges
 export function sugarWorksSprite(full = false, made = false, on = false) {
@@ -562,7 +594,7 @@ export function kitchenIcon(it) {
     case 'sugarworks': return square('sugarworks', sugarWorksSprite(true, true));
     case 'stove': return square('stove', stoveSprite(0));
     case 'dispatch': return square('dispatch', dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]));
-    case 'vanstop': case 'van1': case 'van2': return square('vanstop' + (it.kind === 'van2' ? 2 : it.kind === 'van1' ? 1 : 0), vanBackSprite(it.kind === 'van2' ? 2 : it.kind === 'van1' ? 1 : 0, 1));   // Build 275
+    case 'van': case 'vanstop': case 'van1': case 'van2': { const lv = it.kind === 'van2' ? 2 : it.kind === 'van1' ? 1 : 0; return square('vanside' + lv, parkedVanSprite(lv)); }   // Build 275
     case 'ksign': return square('ksign', roadSignSprite('KITCHEN'));
     case 'flour': return flourIcon(it.tint);   // Build 248: the bakery
     case 'yeast': return yeastIcon();

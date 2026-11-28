@@ -22,7 +22,7 @@ const CARDS = {
       { x: 176, y: 88, label: 'Cook', art: f => stoveSprite(2, RED), steam: true, tip: 'Set the heat. Low is slow and a little better, high is quick and burns.' },
       { x: 246, y: 88, label: 'Off when set', art: () => stoveSprite(0, RED), meter: true, tip: 'Take it off in the green. Too soon is runny, too late is burnt: only Good or better counts.' },
       { x: 246, y: 166, label: 'Jar it', big: true, art: () => jarSprite([RED]), face: [8, 10], tip: 'Into jars from your pockets. It keeps for ever.' },
-      { x: 150, y: 166, label: 'Sell', art: van, wide: true, tip: 'In a delivery crate on the kitchen floor, then onto the grocer\'s van at its stop: it goes each night and pays full price for 12 of a kind.' },
+      { x: 150, y: 166, label: 'Sell', art: van, wide: true, tip: 'In a delivery crate on the kitchen floor, then onto the grocer\'s van in its yard north of the track: it goes each night and pays full price for 12 of a kind.' },
       { x: 60, y: 166, label: 'Chop it', opt: true, art: () => cutboardSprite('chop', [RED], 3, 16), tip: 'If you like: chopped on the cutting board first, it cooks faster and makes a dearer jam.' }],
       edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 6, 1], [6, 1, 1]] },
     machine: { nodes: [

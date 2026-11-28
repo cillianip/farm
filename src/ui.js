@@ -209,7 +209,7 @@ export class UI {
       html += `<div class="pc-sub">${esc(it.label || S.labelOf(s))} · <span class="kt-g g${it.grade}">${S.GRADES[it.grade]?.word || ''}</span></div>`;
       if (S.isPoor(it)) html += '<div class="pc-note warn">Poor: the grocer won\'t have it. Eat it, or put it in the compost.</div>'; else { const now = S.eachNow(it, s.minutes); html += `<div class="pc-row"><span>The van pays</span><span>${formatMoney(now)}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(now * it.qty)}</span>` : ''}${now < it.each ? ` <span class="muted">fresh ${formatMoney(it.each)}</span>` : ''}</span></div>`; html += freshLine(it, s); }
       if (e?.note) html += `<div class="pc-note">${esc(e.note)}</div>`;
-      html += `<div class="pc-note">Put it in a delivery crate on the kitchen floor and onto the grocer's van at its stop: it goes each night.${S.cuttable(it) ? ' Or cut it up on a cutting board and eat it.' : ''}</div>`;
+      html += `<div class="pc-note">Put it in a delivery crate on the kitchen floor and onto the grocer's van in its yard north of the track: it goes each night.${S.cuttable(it) ? ' Or cut it up on a cutting board and eat it.' : ''}</div>`;
     } else if (it.kind === 'chopped' && s.species[it.species]) {   // Build 256
       html += `<div class="pc-row"><span>Whole, it sells for</span><span>${formatMoney(salePrice(s, { kind: 'crop', species: it.species, q: it.q }))}</span></div>${freshLine(it, s)}<div class="pc-note">For cooking, not for the truck. In a pot it cooks down up to ${Math.round(CONFIG.kitchen.chop.quick * 100)}% faster and adds up to ${CONFIG.kitchen.chop.mult} to the jam's multiplier; in a dough it gains half what the flour does, not a third. A fridge keeps it three times as long.</div>`;
     } else if (it.kind === 'loose') {   // Build 254: off a machine, not packed yet
@@ -1355,7 +1355,7 @@ export class UI {
     this.show(S.vanTier(s).name, body => {
       const P = S.vanPrice(s, S.vanItems(s)), waiting = S.dcrateTiles(s).filter(({ t }) => S.foodCrate(t.obj));
       body.appendChild(el('div', 'pc-sec', `On the van · ${S.vanLoaded(s)} / ${S.vanSlots(s)} crates · ${P.count + P.left} jars, tubs and bags`));
-      if (!S.vanLoaded(s)) body.appendChild(el('div', 'muted', 'Nothing loaded yet. Fill a crate with food on the kitchen floor and carry it here, load it from the forklift, or let a crate pusher on the kitchen floor do it.'));
+      if (!S.vanLoaded(s)) body.appendChild(el('div', 'muted', 'Nothing loaded yet. Fill a crate with food (on the kitchen floor, or on the van\'s gravel) and carry it here, load it from the forklift, or let a crate pusher on the van\'s gravel do it. Belts can bring food from the kitchen to crates on the gravel.'));
       if (P.lines.length) {
         const tb = el('table', 'st-table tk-table'); tb.innerHTML = '<tr><th>What</th><th>How many</th><th>At full price</th><th>Tonight</th></tr>';
         for (const l of P.lines) { const tr = document.createElement('tr'), td = document.createElement('td'), nm = el('span', 'tk-name'); nm.appendChild(itemIcon({ kind: 'dish', dish: l.dish, colours: l.colours, qty: 1 }, s.species, 22)); nm.appendChild(document.createTextNode(l.name)); td.appendChild(nm); tr.appendChild(td);
