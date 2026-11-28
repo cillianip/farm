@@ -9,6 +9,12 @@ import { Link, packFarm, unpackFarm } from './net.js';
 import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
 import { PLAYER_START } from './world.js';
+import { makeInventory } from './items.js';
+
+// Build 282: what is each farmer's own, not the farm's: pockets, what is held over the head, energy and needs, food effects.
+// A guest keeps theirs across each copy of the farm the host sends; the host's own are kept aside to draw the host by.
+export const OWN_KEYS = ['inventory', 'carrying', 'energy', 'energyMax', 'hunger', 'thirst', 'effects'];
+const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots), pocket: true, basket: 0 }, carrying: null, energy: CONFIG.energy.max, energyMax: CONFIG.energy.max, hunger: 100, thirst: 100, effects: {} });
 
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
@@ -86,7 +92,9 @@ export class Coop {
       const ph = this.phase;
       if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) l.send({ t: 'start', fresh: this.fresh }); this.fresh = false; this.sendFarm(true); } }
       if (ph !== 'play') return;
-      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const g = this.game, p = g.state.player, ps = [{ slot: 0, name: p.name || 'Host', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving, away: !!g.state.market?.at || !!g.trip }];
+      { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
+        if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
+      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const g = this.game, p = g.state.player, a = g.action, ps = [{ slot: 0, name: p.name || 'Host', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving, away: !!g.state.market?.at || !!g.trip, sel: g.selected, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, slot: a.slot, x: a.x, y: a.y } : null }];
         for (const l of G) { const P = this.peers.get(l.slot); if (P?.seen) ps.push({ slot: l.slot, name: l.name, x: P.tx, y: P.ty, dir: P.dir, moving: P.moving }); }
         for (const l of G) l.send({ t: 'all', ps }); }
       if (now - this.lastFarm >= FARM_EVERY) this.sendFarm();
@@ -130,16 +138,18 @@ export class Coop {
     if (m.t === 'full') { this.full = m.max; return; }
     if (m.t === 'lobby') { this.lobby = m; if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; return; }
-    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) continue; seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); Object.assign(P, { name: q.name, tx: q.x, ty: q.y, dir: q.dir, moving: !!q.moving, away: !!q.away }); }
+    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) continue; seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.away; Object.assign(P, { name: q.name, tx: q.x, ty: q.y, dir: q.dir, moving: !!q.moving, away: !!q.away, sel: q.sel || 0, act: q.act || null });
+        if (this.visiting && was !== undefined && was !== P.away) this.ui.toast(P.away ? `${q.name} went down the track to the market` : `${q.name} is back on the farm`); }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
     if (m.t !== 'farm' || this.role !== 'guest') return;
     let json, st; try { json = await unpackFarm(m.p); st = deserialize(json); } catch { return; }
     const g = this.game, first = !this.own;
     if (first) {
       if (!g.title && !g.demo) g.save(); this.own = { state: g.state, title: g.title };
-      const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', sit: null };
+      const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', sit: null }; this.mine = freshOwn(); this.game.selected = 0;
       g.title = null; this.ui.hideTitle?.(); this.ui.closePanel(); this.ui.setGuest?.(true);
     }
+    this.hostOwn = {}; for (const k of OWN_KEYS) { this.hostOwn[k] = st[k]; st[k] = this.mine[k]; }   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) { st.market.at = null; st.market.room = null; }   // a guest stays on the farm: the square and its rooms come later
     g.state = st;
     if (first) { if (this.fresh) g.startArrival(); else this.ui.toast(`On ${this.host}'s farm. WASD walks. Working it together comes next.`); g.last = performance.now(); }
@@ -149,7 +159,7 @@ export class Coop {
   // back to your own farm (or title), the link kept or not
   restoreOwn() {
     const g = this.game; if (!this.own) return; g.intro = null; g.arrive = null; this.ui.caption?.(''); this.ui.hideSkip?.();
-    g.state = this.own.state; g.title = this.own.title; this.own = null; this.me = null; this.ui.setGuest?.(false); this.ui.renderHotbar?.();
+    g.state = this.own.state; g.title = this.own.title; this.own = null; this.me = null; this.mine = null; this.hostOwn = null; g.selected = 0; this.ui.setGuest?.(false); this.ui.renderHotbar?.();
   }
   // the host went back to the title: back to the lobby, still linked
   backToLobby() { const g = this.game; this.restoreOwn(); this.peers.clear(); if (!g.title) g.title = { hasSave: true }; this.ui.showTitle(); this.ui.openCoop(); }

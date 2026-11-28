@@ -4,6 +4,7 @@
 import { tileAt, isTree, viewBounds, YARD, BUILDINGS, CHUNK, chunkOfTile, ownsChunk, chunkInRange, chunkOrigin, isOwnedFarmland, CHUNK_RANGE } from '../world.js';
 import * as S from '../sim.js';
 import { drawText, textWidth } from './font.js';
+import { FARMER_TAGS } from './sprites.js';
 
 export const MAP_GROUPS = [
   { name: 'Fields', items: [['Farmland', '#6fa04a'], ['Beds', '#7a5230'], ['Crops', '#8cc43e'], ['Machines and belts', '#46405a']] },
@@ -35,7 +36,7 @@ function tileLook(state, x, y) {
 }
 
 // the map at z screen pixels a tile; returns the canvas and how many tiles of each kind, for the key
-export function drawFarmMap(state, z = 12) {
+export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others: the co-op friends on the farm, a dot each in their colour
   const w = state.world, V = viewBounds(w), W = V.x1 - V.x0, H = V.y1 - V.y0;
   const c = document.createElement('canvas'); c.width = W * z; c.height = H * z; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
   const box = {}, count = { fields: 0, beds: 0, crops: 0, kitchen: 0, buy: 0 };
@@ -61,6 +62,7 @@ export function drawFarmMap(state, z = 12) {
   if (box.van) label('VAN', ...mid(box.van, 't'), '#fbf3df');
   { const Hs = BUILDINGS.house; label('HOUSE', Hs.x + Hs.w / 2 - V.x0, Hs.y - V.y0 + 1, '#f5e6c3'); }
   // you: a dot with a dark ring
+  for (const P of others) { const ox = Math.round((P.x - V.x0) * z - z / 2), oy = Math.round((P.y - V.y0) * z - z / 2); ctx.fillStyle = '#1c140e'; ctx.fillRect(ox, oy, z, z); ctx.fillStyle = FARMER_TAGS[(P.slot || 0) % FARMER_TAGS.length]; ctx.fillRect(ox + 2, oy + 2, z - 4, z - 4); }
   const p = state.player; if (p) { const px = (p.x - V.x0) * z, py = (p.y - V.y0) * z; ctx.fillStyle = '#1c140e'; ctx.fillRect(Math.round(px - z / 2), Math.round(py - z / 2), z, z); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(px - z / 2) + 2, Math.round(py - z / 2) + 2, z - 4, z - 4); ctx.fillStyle = '#d9453d'; ctx.fillRect(Math.round(px - z / 2) + 3, Math.round(py - z / 2) + 3, z - 6, z - 6); }
   return { canvas: c, count, bounds: V };
 }

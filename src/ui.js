@@ -924,12 +924,12 @@ export class UI {
   openMap() {
     const s = this.state;
     this.show('Farm map', body => {
-      const M = drawFarmMap(s, 12), c = M.canvas; c.className = 'farm-map'; body.appendChild(c);
+      const M = drawFarmMap(s, 12, this.game.coop?.others() || []), c = M.canvas; c.className = 'farm-map'; body.appendChild(c);
       const k = M.count, trucks = S.truckBays(s).length, all = (CHUNK_RANGE.cxMax - CHUNK_RANGE.cxMin + 1) * (CHUNK_RANGE.cyMax - CHUNK_RANGE.cyMin + 1), own = all - k.buy;
       const facts = { Fields: `${k.fields} tiles of farmland, ${k.beds} beds, ${k.crops} growing`, Kitchen: s.kitchen?.on ? `${k.kitchen} tiles of kitchen floor` : 'Not built yet', Delivery: s.truck ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'}, ${S.allTruckSlots(s)} crate slots${s.van ? `; the ${S.vanTier(s).name.toLowerCase()}, ${S.vanSlots(s)}` : ''}` : 'The porch crate', Home: `${own} of ${all} plots of land owned` };
       const key = el('div', 'fm-key');
       for (const g of MAP_GROUPS) { const col = el('div', 'fm-group'); col.appendChild(el('div', 'fm-head', g.name)); col.appendChild(el('div', 'fm-fact', esc(facts[g.name] || ''))); for (const [nm, cl] of g.items) { const r = el('div', 'fm-item'); const sw = el('span', 'fm-sw'); sw.style.background = cl; r.appendChild(sw); r.appendChild(document.createTextNode(nm)); col.appendChild(r); } key.appendChild(col); }
-      body.appendChild(key); body.appendChild(el('div', 'pc-note', 'The red dot is you. Dotted squares are land you can still buy. M opens and closes the map.'));
+      body.appendChild(key); body.appendChild(el('div', 'pc-note', `The red dot is you${this.game.coop?.others().length ? '; your friends are a dot each, in their shirt colour' : ''}. Dotted squares are land you can still buy. M opens and closes the map.`));
     }, 'map');
   }
   openPlan(pick = null) {

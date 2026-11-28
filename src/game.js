@@ -1219,7 +1219,7 @@ export class Game {
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
     this.pushPrints(ctx, cx, cy, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
-    if (!this.title) for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => this.drawFarmer(ctx, P, cx, cy, true) });   // Build 281: the others on the farm
+    if (!this.title) for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => P.slot === 0 && this.coop.hostOwn ? this.drawHost(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy, true) });   // Build 281: the others on the farm
     if (this.bird) {
       const f = this.bird.t / CONFIG.bird.flightSeconds, bx = (this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200), by = (this.bird.y - 2.5) * T - cy + Math.sin(f * Math.PI * 4) * 6;
       drawables.push({ y: 1e9, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect((this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200) - 12, (this.bird.y + 0.5) * T - cy - 3, 24, 6); ctx.drawImage(birdSprite(Math.floor(now / 110) % 2), bx - 6 * CONFIG.scale, by, 12 * CONFIG.scale, 10 * CONFIG.scale); if (this.bird.dropped && f < 0.75) { const d = (f - 0.5) / 0.25; ctx.drawImage(splatSprite(), (this.bird.x + 0.5) * T - cx - 8, by + d * ((this.bird.y + 0.5) * T - cy - by), 16, 16); } } });
@@ -1317,6 +1317,18 @@ export class Game {
     if (!tag || !P.name) return;
     const sc = Math.max(2, u - 1), tw = textWidth(P.name, sc), lx = Math.round(P.x * T - cx - tw / 2), ly = py - 7 * sc - 4;
     ctx.fillStyle = 'rgba(28,20,14,0.8)'; ctx.fillRect(lx - 3, ly - 3, tw + 6, 5 * sc + 6); drawText(ctx, P.name, lx, ly, FARMER_TAGS[(P.slot || 0) % FARMER_TAGS.length], sc, null);
+  }
+  // Build 282: on a guest's screen, the host as they are: on the forklift, behind the barrow, carrying, holding a tool, at work.
+  // The farmer drawing reads the game's own hands and the farm's, so for this one figure they are the host's: their action,
+  // their pocket in hand, their pockets, what they hold up, their food; then everything is put back.
+  drawHost(ctx, s, P, cx, cy, now) {
+    const keep = { action: this.action, forkAnim: this.forkAnim, jolt: this.jolt, moving: this.moving, selected: this.selected, state: this.state };
+    const hs = { ...s, ...this.coop.hostOwn, player: P }, u = CONFIG.scale, frame = P.moving ? Math.floor(P.walkT * 7) % 4 : 0;
+    const px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
+    try { this.action = P.act || null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = P.sel || 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame); }
+    finally { Object.assign(this, keep); }
+    const sc = Math.max(2, u - 1), tw = textWidth(P.name, sc), lx = Math.round(P.x * T - cx - tw / 2), ly = py - 7 * sc - 4 - (s.forklift?.mounted ? 6 * u : 0);
+    ctx.fillStyle = 'rgba(28,20,14,0.8)'; ctx.fillRect(lx - 3, ly - 3, tw + 6, 5 * sc + 6); drawText(ctx, P.name, lx, ly, FARMER_TAGS[0], sc, null);
   }
   // Build 270: what you last ate, on you: hot (red cheeks, sweat running off), salty (a thought of water), warmed through
   // (steam off the head), a sugar rush (dust at the feet as you go), well fed (a sparkle now and then)
