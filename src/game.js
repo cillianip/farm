@@ -726,7 +726,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road
@@ -1484,7 +1484,8 @@ export class Game {
         ctx.drawImage(spr, 0, 10, 16, PLAYER_H - 10, px, py + 10 * u0, T, (PLAYER_H - 10) * u0);
         ctx.drawImage(spr, 0, 0, 16, 10, px, py + u0, T, 10 * u0);
         if (Math.floor(now / 1200) % 2 === 0) { const sxx = p.dir === 'left' ? px + 3 * u0 : px + 12 * u0, syy = py + 6 * u0 + (Math.floor(now / 300) % 2) * u0; ctx.fillStyle = '#8cc6f0'; ctx.fillRect(sxx, syy, u0, 2 * u0); ctx.fillStyle = '#dff3ff'; ctx.fillRect(sxx, syy, u0, u0); }
-      } else if (p.sit) ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0);   // Build 142: sat down: lower on the seat, the bench's back hiding the legs
+      } else if (p.sit === 'bed') { ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0); const lg = PLAYER_H - 16, half = Math.ceil(lg / 2); ctx.drawImage(spr, 0, 16, 16, lg, px, py + 20 * u0, T, half * u0); }   // Build 292: on the porch step: sat, the knees up and the legs folded under, no bench to hide them
+      else if (p.sit) ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0);   // Build 142: sat down: lower on the seat, the bench's back hiding the legs
       else ctx.drawImage(spr, px, py, T, PLAYER_H * CONFIG.scale);
       const bobPx = playerBob(frame) * CONFIG.scale;   // overlays ride the walk bob
       if (!p.sit) this.drawFoodSigns(ctx, s, p, px, py, now, bobPx);   // Build 270

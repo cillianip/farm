@@ -3511,6 +3511,11 @@ await test('Build 291: the tables\' small moves (the wheel\'s log, the next race
   st.market.cellar.egg = { phase: 'over' }; CZ.eggSeen(st); assert.equal(st.market.cellar.egg.seen, true);
   for (const k of CZ.OWN_TABLES) assert.equal(typeof k, 'string');
 });
+await test('Build 292: the model farm makes strawberry jam by machine, from the field to the van\'s crate', async () => {
+  const st = S.makeModelFarm(), w = st.world, D = W.tileAt(w, 37, 35).obj;
+  for (let m = 0; m < 180; m++) { st.minutes += 1; S.tick(st, 1); }
+  const jam = (D.items || []).filter(i => i.dish === 'jam'); assert.ok(jam.length && jam[0].qty > 0, 'jars in the crate'); assert.match(jam[0].name, /Strawberry/); assert.ok(jam[0].grade >= 2, 'good jam');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

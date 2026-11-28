@@ -2287,6 +2287,25 @@ export function makeModelFarm() {
   const stock = [[{ kind: 'seed', species: carrot.id, qty: 40 }, { kind: 'fuel', qty: 12 }, { kind: 'cover', qty: 12 }], [{ kind: 'crop', species: carrot.id, qty: 99 }, { kind: 'crop', species: carrot.id, qty: 60 }], [{ kind: 'belt', qty: 30 }, { kind: 'line', qty: 30 }, { kind: 'pipe', qty: 20 }]];
   [26, 27, 28].forEach((x, lv) => { const o = { kind: "chest", level: lv, slots: new Array(chestSlots(lv)).fill(null) }; for (const it of stock[lv]) addItem(o, it); tile(x, 28).obj = o; });
   setChestLabel(tile(26, 28).obj, { text: 'SEEDS', item: { kind: 'seed', species: carrot.id } }); setChestLabel(tile(27, 28).obj, { text: 'CARROTS' }); setChestLabel(tile(28, 28).obj, { text: 'PARTS', item: { kind: 'belt' } });
+  // Build 292: strawberry jam, made by machines from field to van. A second block below the first, strawberries at every
+  // stage under a tower; its picker sets them on a belt east into the kitchen: the jam kettle, a belt to the packer, a belt
+  // down to the van's crate. One generator powers the tower and the kitchen; the chest on its line holds sugar and jars.
+  for (const key of ['0,2', '1,2', '2,2', '0,3', '1,3', '2,3']) if (!w.chunks.includes(key)) w.chunks.push(key);
+  const straw = makeSpecies(WILD_BASES.strawberry, { name: WILD_NAMES.strawberry, shop: true, discoveredDay: null }); state.species[straw.id] = state.species[straw.id] || straw;
+  for (let y = 26; y <= 34; y++) tile(32, y).pipe = true; for (let x = 29; x <= 31; x++) tile(x, 34).pipe = true;   // water on down from the first block's pipe
+  tile(32, 30).obj = { kind: 'pump', level: 1 };
+  k = 0; for (const y of [32, 33, 35, 36]) for (let x = 27; x <= 31; x++) { const t = tile(x, y); t.tilled = true; t.moisture = 55; t.crop = { speciesId: straw.id, growth: k % 2 ? 100 : (k * 29 + 11) % 100, health: 100, ripeAt: null, dead: false, plantedAt: state.minutes, harvests: 0, v: k % 4 }; if (t.crop.growth >= 100) t.crop.ripeAt = state.minutes; k++; }
+  tile(29, 34).obj = { kind: 'sprinkler', level: 1 }; tile(29, 34).stack = [{ kind: 'planter', level: 1, seeds: [{ species: straw.id, qty: 30 }], bags: [] }, { kind: 'picker', level: 1, held: [] }];
+  tile(26, 34).obj = { kind: 'generator', level: 1, fuel: 10 }; for (let x = 26; x <= 36; x++) tile(x, 34).line = true;
+  state.kitchen = { ...(state.kitchen || {}), on: true, book: state.kitchen?.book || {} };
+  for (let y = 33; y <= 35; y++) for (let x = 33; x <= 37; x++) tile(x, y).kfloor = true;
+  for (const x of [30, 31, 32, 33, 35, 37]) { tile(x, 34).belt = true; tile(x, 34).load = []; tile(x, 34).bdir = x === 37 ? 2 : 1; }   // east, and the last one down into the crate
+  tile(34, 34).obj = { ...STATIONS.kettle.make(), kind: 'kettle', set: { batch: 12, sugar: 4 } };   // twelve strawberries and four sugar: Good jam
+  tile(36, 34).obj = { ...STATIONS.packer.make(), kind: 'packer' };
+  tile(37, 35).obj = { ...STATIONS.dispatch.make(), kind: 'dispatch' }; tile(37, 35).line = false;
+  tile(33, 33).line = true; tile(33, 33).obj = { kind: 'chest', level: 1, slots: new Array(chestSlots(1)).fill(null) }; addItem(tile(33, 33).obj, { kind: 'sugar', qty: 99 }); addItem(tile(33, 33).obj, { kind: 'jar', qty: 99 }); addItem(tile(33, 33).obj, { kind: 'jar', qty: 99 });
+  setChestLabel(tile(33, 33).obj, { text: 'KITCHEN', item: { kind: 'sugar' } });
+  state.van = state.van || { level: 0, bed: [] }; parkVan(state);
   state.lineRev = 1; state.beltRev = 1; state.pipeRev = 1;
   state.player.x = 29.5; state.player.y = 28.5; state.player.dir = 'up';
   state.minutes = (dayOf(state) - 1) * 1440 + 9 * 60;

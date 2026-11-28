@@ -307,7 +307,7 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
+  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko|cutboard)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
     $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
@@ -1091,18 +1091,19 @@ export class UI {
   }
   // Build 251: the cutting board. The bread lies big on the board; the knife follows the mouse and a click cuts where it is
   openCutboard(x, y) {
-    const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'cutboard') return;
+    const s = this.state, g = this.game; let o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'cutboard') return;
+    const board = () => { const b = s.world.tiles[y * s.world.w + x]?.obj; if (b?.kind === 'cutboard') o = b; return o; };   // Build 292: the board as it is now (a guest's farm is sent afresh)
     this.show('Cutting board', body => {
-      const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+      board(); const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); }, move = (name, args, snd) => this.cz(name, [x, y, ...args], r => done(r, snd), 'S');
       const ban = el('div', 'kt-ban'); body.appendChild(ban);
       const c = document.createElement('canvas'); c.width = CUT_W; c.height = CUT_H; c.className = 'kt-cut'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
       const hint = el('div', 'kt-state'), acts = el('div', 'kt-acts row'), take = el('button', 'primary'), back = el('button', null, 'Put it back in its bag'); body.append(hint, acts); acts.append(take, back);
-      take.onclick = () => done(o.chop ? S.takeChopped(s, x, y) : S.takeSlices(s, x, y), 'scoop'); back.onclick = () => done(S.offBoard(s, x, y), 'rackPlace');
+      take.onclick = () => move(o.chop ? 'takeChopped' : 'takeSlices', [], 'scoop'); back.onclick = () => move('offBoard', [], 'rackPlace');
       let mouse = null, cut = null; const crumbs = [];
       const spot = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * CUT_W / r.width, (e.clientY - r.top) * CUT_H / r.height]; };
       const aim = () => { if (!o.bread || !mouse) return null; for (const P of cutLayout(o)) if (P.len > 1 && mouse[0] >= P.x - 2 && mouse[0] < P.x + P.w + 2 && mouse[1] > 14) { const w = Math.max(1, Math.min(P.len - 1, Math.round((mouse[0] - P.x) / P.unit))); return { ...P, cutW: w, cx: P.x + w * P.unit }; } return null; };
       c.onmousemove = e => { mouse = spot(e); }; c.onmouseleave = () => { mouse = null; };
-      let overI = -1, dip = 0; const chopping = e => { if (!o.chop) return; const i = chopSpots(o).findIndex(P => Math.abs(mouse[0] - P.x - 8) < 9 && Math.abs(mouse[1] - P.y - 8) < 12); if (i === overI) return; overI = i; if (i < 0 || !(e.buttons & 1)) return; hit(i); }, hit = i => { if (!S.chopAt(s, x, y, i).ok) return; dip = performance.now(); g.sound.play('chop'); const P = chopSpots(o)[i]; for (let k = 0; k < 4; k++) crumbs.push({ c: P.c, x: P.x + 8 + (Math.random() - 0.5) * 8, y: P.y + 8, vx: (Math.random() - 0.5) * 0.8, vy: -0.5 - Math.random() * 0.4, base: P.y + 14 + Math.random() * 3 }); label(); if (S.chopDone(o) === o.chop.cuts.length) g.save(); };
+      let overI = -1, dip = 0; const chopping = e => { if (!o.chop) return; const i = chopSpots(o).findIndex(P => Math.abs(mouse[0] - P.x - 8) < 9 && Math.abs(mouse[1] - P.y - 8) < 12); if (i === overI) return; overI = i; if (i < 0 || !(e.buttons & 1)) return; hit(i); }, hit = i => this.cz('chopAt', [x, y, i], r => { if (!r.ok) return; dip = performance.now(); g.sound.play('chop'); const P = chopSpots(o)[i]; for (let k = 0; k < 4; k++) crumbs.push({ c: P.c, x: P.x + 8 + (Math.random() - 0.5) * 8, y: P.y + 8, vx: (Math.random() - 0.5) * 0.8, vy: -0.5 - Math.random() * 0.4, base: P.y + 14 + Math.random() * 3 }); label(); if (S.chopDone(o) === o.chop.cuts.length) g.save(); }, 'S');
       c.onmousedown = e => { if (!o.chop) return; mouse = spot(e); overI = -1; chopping({ buttons: 1 }); }; c.addEventListener('mousemove', e => { mouse = spot(e); chopping(e); });
       c.onclick = e => { if (o.chop) return; mouse = spot(e); const A = aim(); if (!A || cut) return; cut = { A, t: performance.now() }; g.sound.play('knife'); };
       const label = () => {
@@ -1114,14 +1115,14 @@ export class UI {
         hint.innerHTML = !B ? 'Click some bread or crops below to put them on the board.' : A && !cut ? `${food(A.cutW)} <span class="muted">|</span> ${food(A.len - A.cutW)}` : 'Click along the bread to cut it there. Thin or thick is up to you: the thicker the piece, the more it fills.';
       };
       const paint = now => {
-        if (!c.isConnected) return; const A = aim(); let k = null;
-        if (cut) { k = Math.min(1, (now - cut.t) / 340); if (k > 0.75 && !cut.did) { cut.did = true; const { A: a } = cut; S.cutBread(s, x, y, a.b, a.p, a.cutW); g.save(); for (let i = 0; i < 9; i++) crumbs.push({ x: a.cx + (Math.random() - 0.5) * 6, y: a.base - Math.random() * 10, vx: (Math.random() - 0.5) * 0.5, vy: -0.4 - Math.random() * 0.5, base: a.base + 2 + Math.random() * 3, t: 0 }); label(); } if (k >= 1) cut = null; }
+        if (!c.isConnected) return; board(); const A = aim(); let k = null;
+        if (cut) { k = Math.min(1, (now - cut.t) / 340); if (k > 0.75 && !cut.did) { cut.did = true; const { A: a } = cut; this.cz('cutBread', [x, y, a.b, a.p, a.cutW], () => { g.save(); label(); }, 'S'); for (let i = 0; i < 9; i++) crumbs.push({ x: a.cx + (Math.random() - 0.5) * 6, y: a.base - Math.random() * 10, vx: (Math.random() - 0.5) * 0.5, vy: -0.4 - Math.random() * 0.5, base: a.base + 2 + Math.random() * 3, t: 0 }); label(); } if (k >= 1) cut = null; }
         for (const m of crumbs) if (m.y < m.base || m.vy < 0) { m.x += m.vx; m.y += m.vy; m.vy += 0.09; } if (crumbs.length > 60) crumbs.splice(0, crumbs.length - 60);
         drawCutScene(ctx, o, { aim: cut ? null : A, knife: cut ? [cut.A.cx, cut.A.top, k] : mouse ? (o.chop ? [mouse[0], mouse[1] - 14, now - dip < 110 ? 0.5 : null, true] : [A ? A.cx : mouse[0], A ? A.top : 24, null]) : null, crumbs: o.bread || o.chop ? crumbs : [], species: o.chop ? s.species[o.chop.species] : null });
         requestAnimationFrame(paint);
       };
       label(); requestAnimationFrame(paint); c.addEventListener('mousemove', label); c.addEventListener('mouseleave', label);
-      if (!S.onBoard(o)) this.pocketGrid(body, `Your bread and crops · click to put on the board (crops, ${CONFIG.kitchen.chop.batch} at a time)`, it => S.boardTakes(it), i => done(S.putOnBoard(s, x, y, i), 'rackPlace'), 'No bread or crops in your pockets.');
+      if (!S.onBoard(o)) this.pocketGrid(body, `Your bread and crops · click to put on the board (crops, ${CONFIG.kitchen.chop.batch} at a time)`, it => S.boardTakes(it), i => move('putOnBoard', [i], 'rackPlace'), 'No bread or crops in your pockets.');
     }, 'cutboard');
     this.openPanel.watch = () => JSON.stringify([!!o.bread, o.chop?.cuts.length, s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
@@ -1987,7 +1988,7 @@ export class UI {
   }
   // Build 291: a move at a cellar table, then what follows from it. Here it is made at once; on a co-op guest's screen it is
   // asked of the host, who makes it as them, and the table carries on when the answer comes (the game drawn here, smoothly)
-  cz(name, args, then) { const g = this.game; if (g.coop?.visiting) return g.coop.czAsk(name, args, then); then(CZ[name](this.state, ...args)); }
+  cz(name, args, then, mod = 'CZ') { const g = this.game; if (g.coop?.visiting) return g.coop.czAsk(name, args, then, mod); then((mod === 'S' ? S : CZ)[name](this.state, ...args)); }   // Build 292: mod 'S' for the cutting board's moves
   // Build 210: a stake the table won't take; past your daily limit, the game closes on you
   czRefused(r) { if (r.limit) this.closePanel(); this.toast(r.msg); }
   resultSound(staked, won) { this.game.sound.play(won >= staked * 5 && won > 0 ? 'bigwin' : won > staked ? 'win' : 'lose'); }   // Build 156
@@ -2712,8 +2713,8 @@ export class UI {
   // Build 166: the beginner's notebook: a small card under the money panel with the step you're on, ticked off by doing
   // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
   renderGuide() {
-    const s = this.state, g = this.game, G = s.guide; let card = document.getElementById('guide-card');
-    const hide = !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.stairs || g.sleeping || this.openPanel;
+    const s = this.state, g = this.game, V = g.coop?.visiting, G = V ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : s.guide; let card = document.getElementById('guide-card');   // Build 292: a guest's notebook follows the farm's steps; folding or closing it is theirs
+    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.stairs || g.sleeping || this.openPanel || (V && S.guideStep(s) < 0);
     if (hide) { if (card) card.style.display = 'none'; return; }
     const i = S.guideStep(s), N = S.GUIDE_STEPS.length, key = `${i}:${G.small ? 1 : 0}`;
     if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }
@@ -2913,7 +2914,8 @@ export class UI {
       if (g.coop?.visiting) { reset.textContent = 'Leave, to the title'; reset.onclick = () => { g.coop.leave(); g.toTitle(); }; }   // Build 290: on a friend's farm nothing saves here and nothing is imported over theirs
       for (const b of g.coop?.visiting ? [exp, reset] : [save, exp, imp, reset]) { row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
       // Build 152: the problem report: errors and lag spikes the game noticed, to copy and send
-      const guideBtn = el('button', null, s.guide?.hidden ? 'Show the notebook' : 'Hide the notebook'); guideBtn.onclick = () => { s.guide = s.guide || {}; s.guide.hidden = !s.guide.hidden; this.guideKey = null; this.refresh(); };   // Build 166
+      const gd = g.coop?.visiting ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : null;   // Build 292: on a friend's farm, your own notebook's
+      const guideBtn = el('button', null, (gd || s.guide)?.hidden ? 'Show the notebook' : 'Hide the notebook'); guideBtn.onclick = () => { if (gd) gd.hidden = !gd.hidden; else { s.guide = s.guide || {}; s.guide.hidden = !s.guide.hidden; } this.guideKey = null; this.refresh(); };   // Build 166
       row.appendChild(guideBtn); row.appendChild(document.createTextNode(' '));
       const diagBtn = el('button', null, 'Problem report'); diagBtn.onclick = () => { ta.value = DIAG.report(); ta.select(); this.toast('Copy the text below and send it over'); };
       const diagClr = el('button', null, 'Clear report'); diagClr.onclick = () => { DIAG.clearDiag(); this.toast('Cleared'); };
