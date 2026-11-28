@@ -2305,6 +2305,37 @@ export function makeModelFarm() {
   tile(37, 35).obj = { ...STATIONS.dispatch.make(), kind: 'dispatch' }; tile(37, 35).line = false;
   tile(33, 33).line = true; tile(33, 33).obj = { kind: 'chest', level: 1, slots: new Array(chestSlots(1)).fill(null) }; addItem(tile(33, 33).obj, { kind: 'sugar', qty: 99 }); addItem(tile(33, 33).obj, { kind: 'jar', qty: 99 }); addItem(tile(33, 33).obj, { kind: 'jar', qty: 99 });
   setChestLabel(tile(33, 33).obj, { text: 'KITCHEN', item: { kind: 'sugar' } });
+  // Build 293: soup and bread, by machine too. Helpers: a tower over a block of one crop, a run of belt one way, a chest of supplies
+  const crop = key => { const sp = makeSpecies(WILD_BASES[key], { name: WILD_NAMES[key], shop: true, discoveredDay: null }); return state.species[sp.id] = state.species[sp.id] || sp; };
+  const block = (sp, tx, ty, seed) => { let n = 0; for (const y of [ty - 2, ty - 1, ty + 1, ty + 2]) for (let x = tx - 2; x <= tx + 2; x++) { const t = tile(x, y); t.tilled = true; t.moisture = 55; t.crop = { speciesId: sp.id, growth: n % 2 ? 100 : (n * seed + 11) % 100, health: 100, ripeAt: null, dead: false, plantedAt: state.minutes, harvests: 0, v: n % 4 }; if (t.crop.growth >= 100) t.crop.ripeAt = state.minutes; n++; }
+    tile(tx, ty).obj = { kind: 'sprinkler', level: 1 }; tile(tx, ty).stack = [{ kind: 'planter', level: 1, seeds: [{ species: sp.id, qty: 30 }], bags: [] }, { kind: 'picker', level: 1, held: [] }]; };
+  const belt = (cells, dir) => { for (const [x, y] of cells) { const t = tile(x, y); t.belt = true; t.load = []; t.bdir = dir; } };
+  const run = (x0, x1, y) => { const out = []; for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) out.push([x, y]); return out; }, col = (x, y0, y1) => { const out = []; for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) out.push([x, y]); return out; };
+  const station = (x, y, kind, set) => { tile(x, y).obj = { ...STATIONS[kind].make(), kind, ...(set ? { set } : {}) }; };
+  const supplies = (x, y, label, icon, items) => { const o = { kind: 'chest', level: 1, slots: new Array(chestSlots(1)).fill(null) }; for (const it of items) addItem(o, it); setChestLabel(o, { text: label, item: { kind: icon } }); tile(x, y).obj = o; tile(x, y).line = true; };
+  // soup, to the west: tomatoes above, onions below, each block's belt into the soup kettle from its own side (eight
+  // tomatoes from the north, four onions from the south: Good onion and tomato soup), then the packer and the van's crate
+  for (let cx = -3; cx <= -1; cx++) for (let cy = 0; cy <= 3; cy++) if (!w.chunks.includes(`${cx},${cy}`)) w.chunks.push(`${cx},${cy}`);
+  block(crop('tomato'), 22, 25, 31); block(crop('onion'), 22, 32, 37);
+  for (const [x, y] of [...run(22, 28, 25), ...col(25, 26, 32), ...run(22, 24, 32), ...run(17, 24, 28)]) tile(x, y).pipe = true;   // on from the carrots' pipe, under the path
+  tile(25, 27).obj = { kind: 'pump', level: 1 };
+  for (const [x, y] of [...run(19, 22, 25), ...col(19, 26, 31), ...run(19, 22, 32), ...run(15, 18, 28)]) tile(x, y).line = true;
+  tile(19, 29).obj = { kind: 'generator', level: 2, fuel: 20 };   // a Generator III: two towers and the kitchen draw 13
+  for (let y = 27; y <= 31; y++) for (let x = 14; x <= 18; x++) tile(x, y).kfloor = true;
+  belt(run(17, 21, 25), 3); tile(17, 25).bdir = 2; belt(col(17, 26, 27), 2); belt(run(17, 21, 32), 3); tile(17, 32).bdir = 0; belt(col(17, 29, 31), 0);
+  station(17, 28, 'stockpot', { batch: 12, s0: 8, s2: 4, water: 100, salt: 4, mins: 90, heat: 2, blend: 1 });
+  belt([[16, 28]], 3); station(15, 28, 'packer'); belt([[15, 29]], 2); station(15, 30, 'dispatch'); tile(15, 29).line = false;
+  supplies(18, 29, 'SOUP', 'salt', [{ kind: 'salt', qty: 99 }, { kind: 'tub', qty: 99 }, { kind: 'tub', qty: 99 }]);
+  // bread, to the south: a block of wheat; the mill, the mixer (water off the pipe under it, salt and yeast from the chest),
+  // the proofer, the belt oven, the packer and the van's crate in a row on the kitchen floor
+  for (let cx = 0; cx <= 3; cx++) for (let cy = 4; cy <= 5; cy++) if (!w.chunks.includes(`${cx},${cy}`)) w.chunks.push(`${cx},${cy}`);
+  block(crop('wheat'), 29, 42, 41);
+  for (const [x, y] of [...col(32, 35, 42), ...run(29, 34, 42)]) tile(x, y).pipe = true; tile(32, 38).obj = { kind: 'pump', level: 1 };
+  for (const [x, y] of run(26, 40, 42)) tile(x, y).line = true; tile(26, 42).obj = { kind: 'generator', level: 2, fuel: 20 };
+  for (let y = 41; y <= 43; y++) for (let x = 32; x <= 41; x++) tile(x, y).kfloor = true;
+  belt([[30, 42], [31, 42], [33, 42], [35, 42], [37, 42], [39, 42]], 1); belt([[41, 42]], 2);
+  station(32, 42, 'mill'); station(34, 42, 'mixer', { wet: 90, salt: 4, yeast: 4, sugar: 0 }); station(36, 42, 'proofer'); station(38, 42, 'tunnel', { heat: 2, until: 66 }); station(40, 42, 'packer'); station(41, 43, 'dispatch');
+  supplies(33, 41, 'BREAD', 'yeast', [{ kind: 'salt', qty: 99 }, { kind: 'yeast', qty: 99 }, { kind: 'breadbag', qty: 99 }, { kind: 'breadbag', qty: 99 }]);
   state.van = state.van || { level: 0, bed: [] }; parkVan(state);
   state.lineRev = 1; state.beltRev = 1; state.pipeRev = 1;
   state.player.x = 29.5; state.player.y = 28.5; state.player.dir = 'up';

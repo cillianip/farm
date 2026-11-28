@@ -2721,7 +2721,7 @@ await test('Build 229: a filter set to "for a contract" stops sending once enoug
   s.minutes += 200; assert.ok(want({ ...good }), 'ones that never arrive lapse, and the filter sends again');
 });
 await test('Build 230: a planter shown a bag tops up only with bags of that kind from the chests on its line; with none chosen it takes any', () => {
-  const s = S.makeModelFarm(), w = s.world, P = S.machineTiles(s, 'planter')[0], net = S.lineNet(s), c = net.comp.get(P.y * w.w + P.x);
+  const s = S.makeModelFarm(), w = s.world, P = S.machineTiles(s, 'planter').find(p => p.x === 29 && p.y === 25), net = S.lineNet(s), c = net.comp.get(P.y * w.w + P.x);   // the carrot block's (Build 293: the model farm has more planters now)
   const spot = [...net.comp.entries()].find(([k, cc]) => cc === c && !w.tiles[k].obj && !w.tiles[k].stack?.length && !w.tiles[k].tilled); assert.ok(spot, 'a free line tile');
   const T = w.tiles[spot[0]]; T.obj = { kind: 'chest', size: 0, slots: Array(12).fill(null) }; s.lineRev = (s.lineRev || 0) + 1;
   const A = { name: 'Quick compost', stats: { speed: 0.5 } }, B = { name: 'Rich compost', stats: { quality: 0.5 } };
@@ -3515,6 +3515,13 @@ await test('Build 292: the model farm makes strawberry jam by machine, from the 
   const st = S.makeModelFarm(), w = st.world, D = W.tileAt(w, 37, 35).obj;
   for (let m = 0; m < 180; m++) { st.minutes += 1; S.tick(st, 1); }
   const jam = (D.items || []).filter(i => i.dish === 'jam'); assert.ok(jam.length && jam[0].qty > 0, 'jars in the crate'); assert.match(jam[0].name, /Strawberry/); assert.ok(jam[0].grade >= 2, 'good jam');
+});
+await test('Build 293: the model farm makes onion and tomato soup and wheat bread by machine too, each to its van crate', async () => {
+  const st = S.makeModelFarm(), w = st.world, soup = W.tileAt(w, 15, 30).obj, bread = W.tileAt(w, 41, 43).obj;
+  for (let m = 0; m < 420; m++) { st.minutes += 1; S.tick(st, 1); }
+  const got = (D, dish) => (D.items || []).filter(i => i.dish === dish);
+  assert.ok(got(soup, 'soup')[0]?.qty > 0 && got(soup, 'soup')[0].grade >= 2, 'good soup in its crate');
+  const loaves = (bread.items || []).filter(i => i.kind === 'dish' && i.dish !== 'soup' && i.dish !== 'jam'); assert.ok(loaves[0]?.qty > 0 && loaves[0].grade >= 2, 'good bread in its crate');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

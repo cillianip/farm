@@ -57,7 +57,12 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
   const sc = z >= 10 ? 2 : 1, label = (txt, tx, ty, col) => { const tw = textWidth(txt, sc), lx = Math.round(Math.max(2, Math.min(c.width - tw - 2, tx * z - tw / 2))), ly = Math.round(Math.max(2, Math.min(c.height - 7 * sc - 2, ty * z - 3 * sc))); ctx.fillStyle = 'rgba(28,20,14,0.78)'; ctx.fillRect(lx - 3, ly - 3, tw + 6, 5 * sc + 6); drawText(ctx, txt, lx, ly, col, sc, null); };
   const mid = (b, k = 'c') => k === 'c' ? [b.sx / b.n - V.x0 + 0.5, b.sy / b.n - V.y0 + 0.5] : [(b.x0 + b.x1 + 1) / 2 - V.x0, b.y0 - V.y0 - 0.2];
   if (box.fields) label('FIELDS', ...mid(box.fields), '#e8f5c8');
-  if (box.kitchen) label('KITCHEN', ...mid(box.kitchen), '#ffd2b8');
+  { // Build 293: each patch of kitchen floor its own label (a farm can have more than one kitchen)
+    const seen = new Set(), key = (x, y) => y * w.w + x;
+    for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) { if (seen.has(key(x, y)) || !tileAt(w, x, y)?.kfloor) continue;
+      const q = [[x, y]]; seen.add(key(x, y)); let n = 0, sx = 0, sy = 0;
+      while (q.length) { const [a, b] = q.pop(); n++; sx += a; sy += b; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(a + dx, b + dy); if (!seen.has(k) && tileAt(w, a + dx, b + dy)?.kfloor) { seen.add(k); q.push([a + dx, b + dy]); } } }
+      if (n >= 4) label('KITCHEN', sx / n - V.x0 + 0.5, sy / n - V.y0 + 0.5, '#ffd2b8'); } }
   if (box.bay) label(S.truckBays(state).length > 1 ? 'TRUCKS' : 'TRUCK', ...mid(box.bay), '#d4e6fa');
   if (box.van) label('VAN', ...mid(box.van, 't'), '#fbf3df');
   { const Hs = BUILDINGS.house; label('HOUSE', Hs.x + Hs.w / 2 - V.x0, Hs.y - V.y0 + 1, '#f5e6c3'); }
