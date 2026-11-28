@@ -12,6 +12,7 @@ import { PLAYER_START } from './world.js';
 import { makeInventory } from './items.js';
 import { drainNeeds } from './sim.js';
 import * as M from './market.js';
+import * as CZ from './casino.js';
 import { LOOK_COUNT, playerLook, setPlayerLook } from './render/sprites.js';
 import { inRoot, panelSnapshot, pathFrom, standIn } from './ui.js';
 
@@ -35,6 +36,10 @@ function pose(base, own, g, extra) {
   return { ...base, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, x: a.x, y: a.y } : null, held: held || null, carrying: own.carrying || null, cc: own.carriedCrate || null, ct: own.carriedThing || null, ch: own.carriedChest || null, fx, ...extra };
 }
 
+// Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
+export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko'];
+export const LOCAL_KEYS = new Set(['wheel', 'basket', 'race', 'egg', 'crash', 'bj', 'pk', 'plinko']);
+const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'racePost', 'raceNext', 'raceStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
 const FARM_EVERY = 2000, ME_EVERY = 66, BACKUP_EVERY = 30000;
@@ -104,6 +109,7 @@ export class Coop {
       if (k === 'openPanel') return C.rui?.openPanel || null;
       if (k === 'closePanel') return () => this.panelClose(C);
       if (k === 'refresh') return () => this.panelRefresh(C);
+      if (LOCAL_GAMES.includes(k)) return (...args) => { this.panelClose(C); C.localGame = k; send({ t: 'game', m: k, args }); };   // Build 291: a table: opened on their screen
       const v = this.ui[k]; if (typeof v !== 'function') return v;
       if (/^open/.test(k) || k === 'show') return (...args) => this.panelOpen(C, k, args);
       return () => {};
@@ -137,14 +143,20 @@ export class Coop {
     });
     if (!ran) return; if (card !== C.hoverCard) { C.hoverCard = card; C.link.send({ t: 'hover', html: card }); } this.sendPanel(C);
   }
-  panelClose(C) { if (C.rui?.openPanel) this.asPanel(C, R => R.closePanel()); }
+  panelClose(C) { if (C.localGame) { C.localGame = null; C.link.send({ t: 'panel', close: true }); } if (C.rui?.openPanel) this.asPanel(C, R => R.closePanel()); }
+  // Build 291: a guest's move at a table, made here as them; the answer goes back with their cellar and the purse as they now stand
+  czDo(C, m) {
+    const g = this.game; let r = { ok: false, msg: '' }, cel = null;
+    if (CZ_MOVES.has(m.name) && Array.isArray(m.args)) g.asGuest(C, () => { r = CZ[m.name](g.state, ...m.args) ?? { ok: true, msg: '' }; cel = JSON.parse(JSON.stringify(CZ.ensureCellar(g.state))); });
+    C.link.send({ t: 'czr', id: m.id, r, cel, money: g.state.money }); g.save(); this.touched(C, true);
+  }
   sendPanel(C) {
     const R = C.rui; if (!R?.openPanel) { if (C.lastPanel) { C.lastPanel = ''; C.link.send({ t: 'panel', close: true }); } return; }
     C.panelSentAt = performance.now(); const snap = panelSnapshot(C.skel), sig = snap.title + '|' + snap.how + '|' + snap.html + '|' + snap.pics.join(); if (sig === C.lastPanel) return; C.lastPanel = sig; C.link.send({ t: 'panel', ...snap });   // Build 290: a canvas redrawn counts as a change
   }
   // a guest clicked, shift-clicked, ticked or typed in their panel: the same element on their copy here gets it
   panelEvent(C, m) {
-    const R = C.rui; if (m.type === 'hover') return this.panelHoverAt(C, m.path);
+    const R = C.rui; if (m.type === 'hover') { if (R && m.help != null && R.helpOpen !== !!m.help) { R.helpOpen = !!m.help; C.hoverEl = null; } return this.panelHoverAt(C, m.path); }   // Build 291: their I (how things work) on the cards too
     if (m.type === 'how') { if (R?.openPanel) { this.asPanel(C, () => C.skel.querySelector('#panel-how')?.click()); this.sendPanel(C); } return; }
     if (!R?.openPanel || !Array.isArray(m.path)) return;
     const at0 = (body, e) => { const r = e.getBoundingClientRect(); return m.fx != null ? { clientX: r.left + m.fx * r.width, clientY: r.top + m.fy * r.height } : {}; };   // Build 290: the same spot on this copy's canvas
@@ -178,7 +190,8 @@ export class Coop {
       else if (m.k === 'up') { g.mouseHeld = false; g.lastHoldKey = null; g.holdT = 0; g.mouseUp(); }
       else if (m.k === 'right') { g.aimHit(); g.rightClick(); }
       else if (m.k === 'e') { g.aimHit(); g.interactKey(); }   // Build 285: E opens what they stand by
-      else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);   // Build 289: through a door at the market
+      else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
+      else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
       else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan'].includes(m.m)) g.ui[m.m]();
       else if (m.k === 'haggle' && C.place?.at && ['accept', 'counter', 'refuse'].includes(m.act)) this.ui.haggleDo(m.act, m.price);   // Build 290: a guest answers the shopper at the stall
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
@@ -205,6 +218,7 @@ export class Coop {
   // after a guest did something: their pockets and needs back to them if changed, and the farm to everyone soon
   touched(C, changed) {
     const j = JSON.stringify(C.own); if (j !== C.sent) { C.sent = j; C.link.send({ t: 'own', own: C.own }); changed = true; }
+    if (!!C.g.landMode !== !!C.sentLand) { C.sentLand = !!C.g.landMode; C.link.send({ t: 'land', on: C.sentLand }); }   // Build 291: a deed in hand: the plots light up on their screen
     if (changed) this.dirty = true;
   }
   // ---------- Build 289: places ----------
@@ -287,9 +301,10 @@ export class Coop {
   hostMsg(m, l) {
     if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
       const C = l.C; if (C && !C.trip && performance.now() - (C.placeSent || 0) > 900) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.player.sit = m.sit || null; C.g.moving = !!m.moving; this.carryWheels(C); if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouseHeld = !!m.held && C.g.mouseHeld; const n = C.own.inventory?.slots?.length || 1; if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0)); } return; }
+    if (m.t === 'in' && m.k === 'cz' && l.C) { this.czDo(l.C, m); return; }
     if (m.t === 'in' && l.C) { this.guestInput(l.C, m); return; }
     if (m.t === 'uiev' && l.C) { this.panelEvent(l.C, m); return; }
-    if (m.t === 'uiclose' && l.C) { this.panelClose(l.C); return; }
+    if (m.t === 'uiclose' && l.C) { if (m.local) l.C.localGame = null; else this.panelClose(l.C); return; }
     if (m.t === 'wake' && l.C) { this.wakeVote(l.C); return; }
     if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === (m.look | 0) % LOOK_COUNT) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
@@ -373,7 +388,7 @@ export class Coop {
     if (m.t === 'full') { this.full = m.max; return; }
     if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = mine.look | 0; } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; return; }
-    if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { for (const k of OWN_KEYS) g.state[k] = this.mine[k]; g.state.can.water = this.mine.canWater || 0; } return; }   // Build 284: your pockets and needs, as the host has them
+    if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { for (const k of OWN_KEYS) g.state[k] = this.mine[k]; g.state.can.water = this.mine.canWater || 0; this.ownTables(g.state); } return; }   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
@@ -384,7 +399,12 @@ export class Coop {
     if (m.t === 'night') { if (!this.visiting) return; const g = this.game; g.sleeping = true; g.ui.hideHover?.(); g.ui.closePanel(); document.getElementById('fade')?.classList.add('on'); return; }
     if (m.t === 'morning') { if (!this.visiting) return; const g = this.game, p = g.state.player; g.sleeping = false; document.getElementById('fade')?.classList.remove('on'); if (p.sit === 'bed') { p.sit = null; p.y += 0.8; } this.beds = null; this.ui.coopBanner?.(); if (m.report) setTimeout(() => this.ui.openMorning(m.report), 500); return; }
     if (m.t === 'hover') { if (this.visiting) this.ui.remoteHover(m.html); return; }
-    if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
+    if (m.t === 'land') { if (this.visiting) this.game.landMode = !!m.on; return; }
+    if (m.t === 'game') { if (!this.visiting || !LOCAL_GAMES.includes(m.m)) return; const U = this.ui; if (U.openPanel) { U.openPanel.remote = false; U.openPanel.key = ''; U.closePanel(); } U[m.m](...(Array.isArray(m.args) ? m.args : [])); return; }   // Build 291: a table, drawn here
+    if (m.t === 'czr') { const then = this.czWait?.get(m.id); this.czWait?.delete(m.id); if (!this.visiting) return; const s = this.game.state;
+      if (m.cel && s.market) { const c = CZ.ensureCellar(s); for (const k of Object.keys(c)) if (!(k in m.cel)) delete c[k]; Object.assign(c, m.cel); if (this.mine) { this.mine.cellar = {}; for (const k of CZ.OWN_TABLES) if (m.cel[k] != null) this.mine.cellar[k] = m.cel[k]; } }
+      if (m.money != null) s.money = m.money; then?.(m.r || { ok: false, msg: '' }); return; }
+    if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } else if (LOCAL_KEYS.has(this.ui.openPanel?.key)) this.ui.closePanel(); } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
     if (m.t === 'float') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace()) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
     if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
     if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.place; Object.assign(P, q, { look: q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving });
@@ -398,9 +418,9 @@ export class Coop {
       const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', sit: null }; this.mine = this.mine || freshOwn(); this.game.selected = 0;
       g.title = null; this.ui.hideTitle?.(); this.ui.closePanel(); this.ui.setGuest?.(true);
     }
-    for (const k of OWN_KEYS) st[k] = this.mine[k]; st.can.water = this.mine.canWater || 0;   // Build 282: your own pockets and needs, not a copy of the host's
+    for (const k of OWN_KEYS) st[k] = this.mine[k]; st.can.water = this.mine.canWater || 0; this.ownTables(st);   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) Object.assign(st.market, this.place || { at: false, room: 'square', farmPos: null });   // Build 289: where this guest is (the host keeps it)
-    g.state = st;
+    if (first) g.state = st; else { const cur = g.state; for (const k of Object.keys(cur)) if (!(k in st)) delete cur[k]; Object.assign(cur, st); }   // Build 291: the same farm object, filled afresh: an open table holds on to it
     if (first) { if (this.fresh) g.startArrival(); else g.startJoin(this.host); g.last = performance.now(); }   // Build 288: a walk up the track when joining a game going
     this.ui.renderHotbar?.(); this.ui.coopBanner?.();
     if (performance.now() - this.lastBackup > BACKUP_EVERY || first) { this.lastBackup = performance.now(); try { localStorage.setItem(COOP_BACKUP_KEY, JSON.stringify({ host: this.host, at: Date.now(), save: json })); } catch {} }
@@ -408,7 +428,11 @@ export class Coop {
   myGuestPlace() { const g = this.game; return g.trip && !g.inWatch ? 'road' : this.placeOf(g.state); }
   // Build 285: a guest's panel: what they did in it, and closing it
   uiEvent(m) { if (this.visiting) this.links[0]?.send({ t: 'uiev', ...m }); }
-  uiClose() { if (this.visiting) this.links[0]?.send({ t: 'uiclose' }); }
+  uiClose(local = false) { if (this.visiting) this.links[0]?.send({ t: 'uiclose', local }); }
+  // Build 291: a move at a table, asked of the host; then() runs with the answer
+  czAsk(name, args, then) { if (!this.visiting) return; const id = this.czN = (this.czN || 0) + 1; (this.czWait || (this.czWait = new Map())).set(id, then); this.links[0]?.send({ t: 'in', k: 'cz', name, args, id }); }
+  // your own games at the tables over the cellar the host sent (the farm comes with the host's)
+  ownTables(st) { if (!st.market) return; const c = CZ.ensureCellar(st), mine = this.mine?.cellar || {}; for (const k of CZ.OWN_TABLES) { if (mine[k] != null) c[k] = mine[k]; else delete c[k]; } }
   // Build 284: a guest's press, let go, right-click or pocket swap, sent to the host with where the cursor is on the farm
   input(k, extra = {}) { if (!this.visiting) return; const w = this.game.worldMouse(); if (k === 'down') this.game.mouseHeld = true; if (k === 'up') this.game.mouseHeld = false; this.links[0]?.send({ t: 'in', k, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), ...extra }); }
   // back to your own farm (or title), the link kept or not

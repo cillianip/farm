@@ -193,7 +193,7 @@ export class Game {
   }
 
   toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
-  save() { if (this.demo || this.title || this.coop?.visiting) return; saveLocal(this.state); this.lastSave = performance.now(); }
+  save() { if (this.demo || this.title || this.coop?.visiting) return; if (this.guest) { this.saveAfter = true; return; } saveLocal(this.state); this.lastSave = performance.now(); }   // Build 291: not while a guest's things are swapped in: once they are back
   exportSave() { return serialize(this.state); }
   importSave(text) { const { state } = openSave(text); this.state = state; this.save(); this.ui.refresh(); }   // upgraded like a stored save
   retryRescue(text) { this.importSave(text); dropRescue(); }
@@ -223,7 +223,7 @@ export class Game {
       else if (k === 'm' && (!this.ui.openPanel || this.ui.openPanel.key === 'map') && (!this.state.market?.at || this.trip) && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openMap(); }   // Build 278: the farm map
       else if (k === 'p' && (!this.ui.openPanel || this.ui.openPanel.key === 'plan') && (!this.state.market?.at || this.trip) && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openPlan(); }   // Build 253
       else if (k === 'escape' && this.ui.openPanel) this.ui.closePanel();
-      else if (k === 'escape' && this.landMode) { this.landMode = false; this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
+      else if (k === 'escape' && this.landMode) { this.landMode = false; if (this.coop?.visiting) this.coop.input('land'); this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
       else if (k === 'escape' && !this.sleeping) this.ui.openSettings();   // nothing open: the settings (sound, save)
     });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
@@ -869,6 +869,7 @@ export class Game {
     keepS.player = s.player; s.player = C.player; const can = s.can.water; s.can.water = C.own.canWater || 0;
     if (F?.mounted) s.forklift = { ...F, mounted: false, busy: true }; else if (F && F.by === C.slot) F.mounted = true;   // Build 287: the host's wheels out of reach; the guest's own, theirs
     if (B?.held) s.barrow = { ...B, held: false, busy: true }; else if (B && B.by === C.slot) B.held = true;
+    const cel = CZ.ensureCellar(s), cel0 = {}; for (const k of CZ.OWN_TABLES) { cel0[k] = cel[k]; if (C.own.cellar?.[k] != null) cel[k] = C.own.cellar[k]; else delete cel[k]; }   // Build 291: their own games at the tables
     Object.assign(mk, C.place || { at: false, room: 'square', farmPos: null });   // Build 289: where they are, on the real market (its shoppers and stall are everyone's)
     const ui = this.ui, snd = this.sound; if (!this.guest) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C;
     try { fn(); } catch (e) { DIAG.logError(e, 'co-op guest'); }
@@ -877,9 +878,11 @@ export class Game {
       if (s.forklift !== F) s.forklift = F; else if (F) { if (F.mounted) { F.by = C.slot; F.mounted = false; } else if (F.by === C.slot) F.by = null; }   // got on, or got off
       if (s.barrow !== B) s.barrow = B; else if (B) { if (B.held) { B.by = C.slot; B.held = false; } else if (B.by === C.slot) B.by = null; }
       C.place = { at: mk.at, room: mk.room, farmPos: mk.farmPos }; Object.assign(mk, place0);
+      C.own.cellar = {}; for (const k of CZ.OWN_TABLES) { if (cel[k] != null) C.own.cellar[k] = cel[k]; if (cel0[k] != null) cel[k] = cel0[k]; else delete cel[k]; }
       C.own.canWater = s.can.water; s.can.water = can; C.player = s.player; s.player = keepS.player;
       for (const k of OWN_KEYS) { C.own[k] = s[k]; s[k] = keepS[k]; }
       for (const k of GUEST_HANDS) { C.g[k] = this[k]; this[k] = keep[k]; }
+      if (this.saveAfter) { this.saveAfter = false; this.save(); }
     }
   }
   // what the cursor is on, and its card (Build 284: a guest aims and reads cards on their own screen too)

@@ -48,6 +48,13 @@ export function ensureCellar(state) {
     m.cellar.clock = null; } }   // Build 155: Liar's Seeds is gone (a game left open in a save is dropped)
   return m.cellar;
 }
+// Build 291: each farmer's own games at the tables (a co-op guest plays their own hand, not the host's); the rest of the
+// cellar (the wheel's last spins, the crash log, the day's takings) is everyone's
+export const OWN_TABLES = ['basket', 'egg', 'crash', 'bj', 'pk', 'race', 'clock'];
+// the small moves the tables' panels made on the cellar themselves, as moves (so a guest's can be made by the host)
+export function wheelLog(state, kind) { const c = ensureCellar(state); if (WHEEL_KINDS[kind]) c.history = [...(c.history || []), kind].slice(-20); return { ok: true, msg: '' }; }
+export function raceNext(state) { ensureCellar(state).race = null; racePost(state); return { ok: true, msg: '' }; }
+export function eggSeen(state) { const g = ensureCellar(state).egg; if (g) g.seen = true; return { ok: true, msg: '' }; }
 export const inCellar = state => !!state.market?.at && (state.market.room === 'cellar' || state.market.room === 'vault');   // Build 203: below the market, either room
 
 // Down the steps and back up. Going down shuts your stall: nobody minds it while you are below.

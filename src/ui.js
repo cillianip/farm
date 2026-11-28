@@ -307,7 +307,7 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); }   // Build 285; Build 290: its card goes with it
+  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
     $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
@@ -965,7 +965,7 @@ export class UI {
     body.addEventListener('input', e => { if (this.openPanel?.remote) send('input', e.target, e.target.value); }, true);
     // Build 290: hovering: what is under the cursor goes to the host, whose card (and details box) come back
     let over = '', hold = null, drag = null, dragged = false;
-    const hoverTo = e => { const p = e ? pathTo(body, e) : null, k = p ? p.join('.') : ''; if (k === over) return; over = k; this.game.coop.uiEvent({ type: 'hover', path: p }); };
+    const hoverTo = e => { const p = e ? pathTo(body, e) : null, k = p ? p.join('.') : ''; if (k === over) return; over = k; this.game.coop.uiEvent({ type: 'hover', path: p, help: !!this.helpOpen }); };
     body.addEventListener('mouseover', e => { if (this.openPanel?.remote && !drag?.live) hoverTo(e.target); }, true);
     body.addEventListener('mouseleave', () => { if (!this.openPanel?.remote) return; hoverTo(null); this.hideHover(); });
     // a canvas you draw or aim on (not a slot's picture): its presses and moves go across, the moves at most 30 a second
@@ -1985,6 +1985,9 @@ export class UI {
     requestAnimationFrame(() => requestAnimationFrame(() => { ic.style.transform = `translate(${x1 - x0}px, ${y1 - y0}px) scale(0.85)`; }));
     setTimeout(() => { ic.remove(); g.sound.play('drop'); const fl = el('div', 'slot-flash'); Object.assign(fl.style, { left: R.x + 'px', top: R.y + 'px', width: R.w + 'px', height: R.h + 'px' }); game.appendChild(fl); setTimeout(() => fl.remove(), 600); this.renderHotbar(); }, 600);
   }
+  // Build 291: a move at a cellar table, then what follows from it. Here it is made at once; on a co-op guest's screen it is
+  // asked of the host, who makes it as them, and the table carries on when the answer comes (the game drawn here, smoothly)
+  cz(name, args, then) { const g = this.game; if (g.coop?.visiting) return g.coop.czAsk(name, args, then); then(CZ[name](this.state, ...args)); }
   // Build 210: a stake the table won't take; past your daily limit, the game closes on you
   czRefused(r) { if (r.limit) this.closePanel(); this.toast(r.msg); }
   resultSound(staked, won) { this.game.sound.play(won >= staked * 5 && won > 0 ? 'bigwin' : won > staked ? 'win' : 'lose'); }   // Build 156
@@ -2027,7 +2030,7 @@ export class UI {
       bar.appendChild(el('div', 'cz-total', `<span>on the table</span><b>${formatMoney(total())}</b>`));
       const spin = el('button', 'cz-go', this.spinning ? '...' : 'SPIN'); spin.disabled = !total() || this.spinning;
       spin.onclick = () => {
-        if (this.spinning) return; const r = CZ.spinWheel(s, this.wheelBets); if (!r.ok) { this.czRefused(r); return; } g.save();   // saved at once: reloading can't take a spin back
+        if (this.spinning || this.wheelAsk) return; this.wheelAsk = true; this.cz('spinWheel', [this.wheelBets], r => { this.wheelAsk = false; if (!r.ok) { this.czRefused(r); return; } g.save();   // saved at once: reloading can't take a spin back
         this.spinning = true; this.wheelResult = null; this.wheelHi = null; clearInterval(this.wheelFlash); g.sound.play('move'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();   // Build 163: the winnings stay hidden till it stops
         const from = this.wheelTurn ?? 0, base = -(r.seg + 0.3 + Math.random() * 0.4) / n * 2 * Math.PI, two = 2 * Math.PI;
         const to = base - two * (Math.ceil((base - from) / two) + 4), dur = 3800, t0 = performance.now();
@@ -2036,7 +2039,7 @@ export class UI {
           { const seg = Math.floor(-this.wheelTurn / (2 * Math.PI) * n); if (seg !== this.wheelSeg) { this.wheelSeg = seg; g.sound.play('tick'); } }   // Build 156: a tick for every peg past the pointer
           if (f < 1) { requestAnimationFrame(step); return; }
           this.wheelTurn = ((to % two) + two) % two; this.spinning = false; this.wheelHi = r.seg; this.wheelResult = r;
-          const c = s.market.cellar; c.history = [...(c.history || []), r.kind].slice(-20);
+          this.cz('wheelLog', [r.kind], () => {});
           const settle = () => { this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); this.resultSound(r.staked, r.won); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
           if (r.jackpot) {   // the jackpot: the multipliers tick over, slowing, then stop on the one it is
             const J = C.jackpot; this.jackpotRolling = true; let tick = 0; const roll = () => { tick++; this.jackpotShow = tick < 14 ? J[tick % J.length] : r.jackpot; g.sound.play('tick'); this.refresh(); if (tick < 14) setTimeout(roll, 70 + tick * 22); else { this.jackpotRolling = false; settle(); } }; roll();
@@ -2044,7 +2047,7 @@ export class UI {
           let blinks = 0; this.wheelGlow = true; this.wheelFlash = setInterval(() => { blinks++; this.wheelGlow = blinks >= 9 ? true : blinks % 2 === 0; paint(); if (blinks >= 9) clearInterval(this.wheelFlash); }, 220);   // the segment it stopped on flashes, then stays lit
           if (!r.jackpot) this.refresh();
         };
-        requestAnimationFrame(step);
+        requestAnimationFrame(step); });
       };
       bar.appendChild(spin); body.appendChild(bar);
       requestAnimationFrame(paint);
@@ -2073,11 +2076,11 @@ export class UI {
         felt.appendChild(row); this.basketFresh = false;
         if (live) {
           const act = el('div', 'cz-bar');
-          const dr = el('button', 'cz-go', 'DRAW'); dr.onclick = () => { const r = CZ.basketDraw(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.basketFresh = true; const B0 = CZ.BASKET_CARDS[r.card];
+          const dr = el('button', 'cz-go', 'DRAW'); dr.onclick = () => this.cz('basketDraw', [], r => { if (!r.ok) { this.toast(r.msg); return; } g.save(); this.basketFresh = true; const B0 = CZ.BASKET_CARDS[r.card];
             g.sound.play(r.spoiled ? 'rottenEgg' : B0?.pest ? 'pest' : r.card === 'golden' ? 'golden' : 'card');   // Build 156
             if (r.spoiled) setTimeout(() => g.sound.play('lose'), 450); else if (r.won != null) { setTimeout(() => this.resultSound(CZ.basketGame(s).stake, r.won), 300); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); }
-            this.updateHud(); this.refresh(); };
-          const co = el('button', 'cz-go gold', `CASH OUT ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => { const r = CZ.basketCash(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.resultSound(game.stake, r.won); if (r.won > 0) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
+            this.updateHud(); this.refresh(); });
+          const co = el('button', 'cz-go gold', `CASH OUT ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => this.cz('basketCash', [], r => { if (!r.ok) { this.toast(r.msg); return; } g.save(); this.resultSound(game.stake, r.won); if (r.won > 0) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); });
           act.appendChild(dr); act.appendChild(co); felt.appendChild(act);
         } else { felt.appendChild(this.resultBanner(game.stake, game.spoiled ? 0 : game.won, game.spoiled ? `a second ${B[game.spoiled].name.toLowerCase()}` : `cashed out at ×${game.worth.toFixed(2)}`));
           const nx = CZ.basketNext(s); if (nx) {   // Build 185: what was coming, up to the card that would have spoiled it
@@ -2089,7 +2092,7 @@ export class UI {
       body.appendChild(felt);
       if (!live) {
         const bar = el('div', 'cz-bar'); bar.appendChild(this.chipRow([1, 5, 10, 25, 50, 100], this.basketChip, v => { this.basketChip = v; this.refresh(); }));
-        const st = el('button', 'cz-go', `DEAL · ${formatMoney(this.basketChip)}`); st.onclick = () => { const r = CZ.basketStart(s, this.basketChip); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('deal'); this.updateHud(); this.refresh(); }; bar.appendChild(st); body.appendChild(bar);
+        const st = el('button', 'cz-go', `DEAL · ${formatMoney(this.basketChip)}`); st.onclick = () => this.cz('basketStart', [this.basketChip], r => { if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('deal'); this.updateHud(); this.refresh(); }); bar.appendChild(st); body.appendChild(bar);
       }
     }, 'basket');
   }
@@ -2097,6 +2100,7 @@ export class UI {
   // then the race (nothing to press while they run), then the result and the next race.
   openRace() {
     const s = this.state, g = this.game, C = CONFIG.casino.race, hum = s.humidity ?? 45;
+    if (g.coop?.visiting) { const c0 = CZ.ensureCellar(s); if (!(c0.race && (c0.race.over || c0.race.forecast))) return this.cz('racePost', [], () => this.openRace()); }   // Build 291: a guest's race is posted by the host
     const current = () => { const c = CZ.ensureCellar(s); return c.race && (c.race.over || c.race.forecast) ? c.race : CZ.racePost(s); };   // Build 162: the race on the table, run or not; only Next race posts another
     let race = current();
     this.raceBets = this.raceBets || {}; this.raceFc = this.raceFc || {}; this.raceChip = this.raceChip || 5; this.racePick = this.racePick || {};
@@ -2137,14 +2141,14 @@ export class UI {
       body.appendChild(felt);
       const bar = el('div', 'cz-bar');
       if (this.racing) bar.appendChild(el('div', 'cz-total', '<span>Racing... no bets now</span>'));
-      else if (race.over) { const nx = el('button', 'cz-go', 'NEXT RACE'); nx.onclick = () => { CZ.ensureCellar(s).race = null; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = null; CZ.racePost(s); g.save(); this.refresh(); }; bar.appendChild(nx); }
+      else if (race.over) { const nx = el('button', 'cz-go', 'NEXT RACE'); nx.onclick = () => this.cz('raceNext', [], () => { this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = null; g.save(); this.refresh(); }); bar.appendChild(nx); }
       else {
         bar.appendChild(this.chipRow([1, 5, 10, 25, 50], this.raceChip, v => { this.raceChip = v; this.refresh(); }));
         bar.appendChild(el('div', 'cz-total', `<span>on the race</span><b>${formatMoney(tot())}</b>`));
         const clr = el('button', 'small', 'Clear'); clr.disabled = !tot(); clr.onclick = () => { this.raceBets = {}; this.raceFc = {}; this.refresh(); }; bar.appendChild(clr);   // Build 185
         const go = el('button', 'cz-go', 'START'); go.disabled = !tot();
         go.onclick = () => {
-          if (this.racing) return; const r = CZ.raceStart(s, this.raceBets, this.raceFc); if (!r.ok) { this.czRefused(r); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();
+          if (this.racing || this.raceAsk) return; this.raceAsk = true; this.cz('raceStart', [this.raceBets, this.raceFc], r => { this.raceAsk = false; if (!r.ok) { this.czRefused(r); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();
           const n = r.track.length, dur = Math.min(11000, 4500 + n * 170), t0 = performance.now();
           const step = now => {
             const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)); this.raceProg = r.track[k];
@@ -2154,7 +2158,7 @@ export class UI {
             this.racing = false; this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); g.sound.play('cheer'); setTimeout(() => this.resultSound(r.staked, r.won), 500); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453');
             this.updateHud(); this.refresh();
           };
-          requestAnimationFrame(step);
+          requestAnimationFrame(step); });
         };
         bar.appendChild(go);
       }
@@ -2226,25 +2230,25 @@ export class UI {
       body.appendChild(felt);
       const bar = el('div', 'cz-bar');
       if (game && game.phase === 'over') {   // the result, a moment, then back to the start
-        const back = () => { clearTimeout(this.eggTimer); this.eggTimer = null; game.seen = true; g.save(); this.refresh(); };
+        const back = () => { clearTimeout(this.eggTimer); this.eggTimer = null; this.cz('eggSeen', [], () => { g.save(); this.refresh(); }); };
         const ok = el('button', 'cz-go', 'BACK TO THE TABLE'); ok.onclick = back; bar.appendChild(ok);
-        this.eggTimer = setTimeout(() => { if (this.openPanel?.key === 'egg') back(); else game.seen = true; }, 6000);
+        this.eggTimer = setTimeout(() => { if (this.openPanel?.key === 'egg') back(); else this.cz('eggSeen', [], () => {}); }, 6000);
       } else if (!game) {
         bar.appendChild(this.chipRow([5, 10, 25, 50, 100], this.eggChip, v => { this.eggChip = v; this.refresh(); }));
         bar.appendChild(el('div', 'cz-total', `<span>pot if all four sit · shared by crates sold</span><b>${formatMoney(this.eggChip * 4)}</b>`));
-        const go = el('button', 'cz-go', `SIT DOWN · ${formatMoney(this.eggChip)}`); go.onclick = () => { const r = CZ.eggStart(s, this.eggChip); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('deal'); this.eggSel = []; this.updateHud(); this.refresh(); }; bar.appendChild(go);
+        const go = el('button', 'cz-go', `SIT DOWN · ${formatMoney(this.eggChip)}`); go.onclick = () => this.cz('eggStart', [this.eggChip], r => { if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('deal'); this.eggSel = []; this.updateHud(); this.refresh(); }); bar.appendChild(go);
       } else if (game.phase === 'reveal') {   // Build 156: the next round deals itself after a moment (or now)
-        const next = () => { clearTimeout(this.eggTimer); this.eggTimer = null; if (CZ.eggGame(s)?.phase !== 'reveal') return; CZ.eggNextRound(s); g.save(); g.sound.play('deal'); this.eggSel = []; this.refresh(); };
+        const next = () => { clearTimeout(this.eggTimer); this.eggTimer = null; if (CZ.eggGame(s)?.phase !== 'reveal') return; this.cz('eggNextRound', [], () => { g.save(); g.sound.play('deal'); this.eggSel = []; this.refresh(); }); };
         const nx = el('button', 'cz-go', 'NEXT ROUND'); nx.onclick = next; bar.appendChild(nx); bar.appendChild(el('div', 'cz-total', '<span>dealing in a moment...</span>'));
         this.eggTimer = setTimeout(() => { if (this.openPanel?.key === 'egg') next(); }, 4000); }
       else if (game.turn === 0) {
         const n = this.eggSel.length, lay = el('button', 'cz-go gold', n ? `LAY ${n} AS ${CZ.cropWord(game.crop, n).toUpperCase()}` : 'PICK 1–3 CARDS'); lay.disabled = !n;
-        lay.onclick = () => { const r = CZ.eggPlay(s, this.eggSel); if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); g.sound.play('card'); this.refresh(); }; bar.appendChild(lay);
-        if (game.last) { const rb = el('button', 'cz-go', 'ROTTEN!'); rb.onclick = () => { const r = CZ.eggCall(s); if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); this.eggCallSounds(r); this.refresh(); }; bar.appendChild(rb); }
+        lay.onclick = () => this.cz('eggPlay', [this.eggSel], r => { if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); g.sound.play('card'); this.refresh(); }); bar.appendChild(lay);
+        if (game.last) { const rb = el('button', 'cz-go', 'ROTTEN!'); rb.onclick = () => this.cz('eggCall', [], r => { if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); this.eggCallSounds(r); this.refresh(); }); bar.appendChild(rb); }
         bar.appendChild(el('div', 'cz-total', `<span>click cards to pick them</span>`));
       } else {
         bar.appendChild(el('div', 'cz-total', `<span>${esc(game.players[game.turn].name)} is thinking...</span>`));
-        this.eggTimer = setTimeout(() => { this.eggTimer = null; if (this.openPanel?.key !== 'egg') return; const r = CZ.eggBotStep(s); g.save(); if (r.reveal) this.eggCallSounds(r); else g.sound.play('card'); this.refresh(); }, 1300);
+        this.eggTimer = setTimeout(() => { this.eggTimer = null; if (this.openPanel?.key !== 'egg') return; this.cz('eggBotStep', [], r => { g.save(); if (r.reveal) this.eggCallSounds(r); else g.sound.play('card'); this.refresh(); }); }, 1300);
       }
       body.appendChild(bar);
     }, 'egg');
@@ -2260,19 +2264,19 @@ export class UI {
     const multTxt = m => '×' + m.toFixed(2), col = m => m < 2 ? '#e0604a' : m < 10 ? '#5fd16a' : '#ffe27a';
     const live = () => { const R = this.crRun, gm = CZ.crashGame(s); return R && gm && gm.n === R.n ? { R, gm } : null; };
     const go = () => {
-      if (this.crRun && !this.crRun.over) return;
-      const r = CZ.crashStart(s, this.crBet, this.crAuto); if (!r.ok) { this.czRefused(r); return; }
-      this.crRun = { n: r.round.n, t0: performance.now() + 2200, over: false, botsOut: [] }; this.crStats.n++; this.crStats.staked += this.crBet;
-      g.sound.play('chip'); g.save(); this.updateHud(); this.refresh();
+      if ((this.crRun && !this.crRun.over) || this.crAsk) return; this.crAsk = true;
+      this.cz('crashStart', [this.crBet, this.crAuto], r => { this.crAsk = false; if (!r.ok) { this.czRefused(r); return; }
+        this.crRun = { n: r.round.n, t0: performance.now() + 2200, over: false, botsOut: [] }; this.crStats.n++; this.crStats.staked += this.crBet;
+        g.sound.play('chip'); g.save(); this.updateHud(); this.refresh(); });
     };
-    const cash = () => { const L = live(); if (!L || L.gm.phase !== 'run') return; const m = Math.max(1, CZ.crashMult((performance.now() - L.R.t0) / 1000)), r = CZ.crashCash(s, m); if (!r.ok) return; paid(r); };
+    const cash = () => { const L = live(); if (!L || L.gm.phase !== 'run' || L.R.asked) return; const m = Math.max(1, CZ.crashMult((performance.now() - L.R.t0) / 1000)); L.R.asked = true; this.cz('crashCash', [m], r => { L.R.asked = false; if (r.ok) paid(r); }); };   // Build 291: asked once, till the answer
     const paid = r => { this.crStats.won += r.got; g.save(); this.updateHud(); this.resultSound(this.crBet, r.got); if (r.got > this.crBet) g.addFloat(`+${formatMoney(r.got - this.crBet)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
     const tick = now => {   // the round's clock: auto cash-out, the regulars, the crash
       const L = live(); if (!L || L.R.over) return; const t = (now - L.R.t0) / 1000; if (t < 0) return;
       const m = CZ.crashMult(t), gm = L.gm;
-      if (gm.phase === 'run' && gm.auto && m >= gm.auto && gm.auto <= gm.point) { const r = CZ.crashCash(s, gm.auto); if (r.ok) paid(r); }
+      if (gm.phase === 'run' && gm.auto && m >= gm.auto && gm.auto <= gm.point && !L.R.asked) { L.R.asked = true; this.cz('crashCash', [gm.auto], r => { L.R.asked = false; if (r.ok) paid(r); }); }
       gm.bots.forEach((b, i) => { if (!L.R.botsOut[i] && b.out <= gm.point && m >= b.out) { L.R.botsOut[i] = true; const e = this.q(`.cr-bot[data-i="${i}"] .st`); if (e) { e.textContent = `cashed ${multTxt(b.out)}`; e.className = 'st up'; } } });
-      if (m >= gm.point) { L.R.over = true; L.R.endAt = now; if (gm.phase === 'run') { CZ.crashEnd(s); g.sound.play('lose'); g.save(); } else g.sound.play('drop'); this.crShake = now; this.refresh(); }
+      if (m >= gm.point) { L.R.over = true; L.R.endAt = now; if (gm.phase === 'run') { this.cz('crashEnd', [], () => { g.save(); this.refresh(); }); g.sound.play('lose'); } else g.sound.play('drop'); this.crShake = now; this.refresh(); }
     };
     const draw = (ctx, now) => {
       ctx.fillStyle = '#12161c'; ctx.fillRect(0, 0, W, H);
@@ -2296,7 +2300,7 @@ export class UI {
       if (gm?.out && R) { const tx = `YOU CASHED ${mc(gm.out)}  +${formatMoney(gm.got)}`; drawText(ctx, tx, Math.round(W / 2 - textWidth(tx, 1) / 2), 70, '#ffe27a', 1, null); }
     };
     this.show('Crash', body => {
-      this.onClosePanel = () => { cancelAnimationFrame(this.crRaf); window.removeEventListener('keydown', this.crKey); const L = live(); if (L && L.gm.phase === 'run') { const t = (performance.now() - L.R.t0) / 1000, m = Math.max(1, CZ.crashMult(t)); const r = m < L.gm.point ? CZ.crashCash(s, m) : CZ.crashEnd(s); if (r.got) { this.crStats.won += r.got; this.toast(`You walked away at ${multTxt(Math.max(1, m))}: ${formatMoney(r.got)}.`); } g.save(); this.updateHud(); } this.crRun = null; };
+      this.onClosePanel = () => { cancelAnimationFrame(this.crRaf); window.removeEventListener('keydown', this.crKey); const L = live(); if (L && L.gm.phase === 'run') { const t = (performance.now() - L.R.t0) / 1000, m = Math.max(1, CZ.crashMult(t)); this.cz(m < L.gm.point ? 'crashCash' : 'crashEnd', m < L.gm.point ? [m] : [], r => { if (r.got) { this.crStats.won += r.got; this.toast(`You walked away at ${multTxt(Math.max(1, m))}: ${formatMoney(r.got)}.`); } g.save(); this.updateHud(); }); } this.crRun = null; };
       this.casinoHead(body, [`$${C.min}–$${C.max.toLocaleString('en-US')} a round`, 'Pays back about 97%', 'Up to ×1,000'], ['Pick a bet and press BET (or Space). After a short count the multiplier starts at ×1.00 and climbs, faster and faster.', 'Press CASH OUT (or Space) whenever you like: you are paid your bet times the multiplier at that moment. If it crashes first, the bet is lost.', 'Where it crashes is drawn when the round starts, and nothing before tells you. Half of rounds get past about ×1.9, one in ten past ×10; three in a hundred crash at once.', 'Auto cash-out takes you out by itself at the multiplier you set, if the round gets that far. Close the panel mid-round and you are cashed out where it stands.', 'The regulars bet too, and cash out where they like; what they do has no bearing on where the round crashes.']);
       const L = live(), running = L && !L.R.over, R = L?.R;
       const wrap = el('div', 'cr-wrap'), left = el('div', 'cr-left'), cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC; cv.className = 'cr-graph'; left.appendChild(cv);
@@ -2371,14 +2375,14 @@ export class UI {
       this.bjSeen = live ? live.hands.map(h => h.cards.length) : [];
       const bar = el('div', 'cz-bar');
       if (playing) {
-        const act = (label, fn, ok = true, cls = 'cz-go') => { const b = el('button', cls, label); b.disabled = !ok; b.onclick = () => { const r = fn(s); if (!r.ok) { if (r.msg) this.czRefused(r); return; } after(r); }; bar.appendChild(b); };
-        act('HIT', CZ.bjHit); act('STAND', CZ.bjStand, true, 'cz-go gold'); act('DOUBLE', CZ.bjDouble, CZ.bjCanDouble(live), 'cz-go small-go'); act('SPLIT', CZ.bjSplit, CZ.bjCanSplit(live), 'cz-go small-go');
+        const act = (label, fn, ok = true, cls = 'cz-go') => { const b = el('button', cls, label); b.disabled = !ok; b.onclick = () => { if (this.bjAsk) return; this.bjAsk = true; this.cz(fn, [], r => { this.bjAsk = false; if (!r.ok) { if (r.msg) this.czRefused(r); return; } after(r); }); }; bar.appendChild(b); };
+        act('HIT', 'bjHit'); act('STAND', 'bjStand', true, 'cz-go gold'); act('DOUBLE', 'bjDouble', CZ.bjCanDouble(live), 'cz-go small-go'); act('SPLIT', 'bjSplit', CZ.bjCanSplit(live), 'cz-go small-go');
       } else if (!this.bjBusy) {
         bar.appendChild(this.chipRow(chips, this.bjChip, v => { this.bjChip = v; if (this.bjBet + v > T.max) { this.toast(`The table takes at most $${T.max.toLocaleString('en-US')} a hand`); return; } this.bjBet += v; g.sound.play('chip'); this.refresh(); }));
         bar.appendChild(el('div', 'cz-total', `<span>bet</span><b>${formatMoney(this.bjBet)}</b>`));
         const clr = el('button', 'small', 'Clear'); clr.disabled = !this.bjBet; clr.onclick = () => { this.bjBet = 0; this.refresh(); }; bar.appendChild(clr);
         const deal = el('button', 'cz-go', over ? 'DEAL AGAIN' : 'DEAL'); deal.disabled = this.bjBet < T.min;
-        deal.onclick = () => { const r = CZ.bjDeal(s, table, this.bjBet); if (!r.ok) { this.czRefused(r); return; } this.bjSeen = []; g.sound.play('deal'); after(r); };
+        deal.onclick = () => { if (this.bjAsk) return; this.bjAsk = true; this.cz('bjDeal', [table, this.bjBet], r => { this.bjAsk = false; if (!r.ok) { this.czRefused(r); return; } this.bjSeen = []; g.sound.play('deal'); after(r); }); };
         bar.appendChild(deal);
       }
       body.appendChild(bar);
@@ -2393,8 +2397,9 @@ export class UI {
     const SC = 2, W = 132, H = 200, cx = c => 10 + c * 11, ry = r => 16 + r * 13;
     const stopShoot = () => { clearInterval(this.pkTimer); this.pkTimer = null; };
     const shoot = () => {
-      const r = CZ.pkShoot(s, this.pkAim, m); if (!r.ok) { stopShoot(); this.toast(r.msg); return; }
-      this.pkPending += r.win; this.pkFlights.push({ ...r, t0: performance.now() }); g.sound.play('tick');
+      if (this.pkAsk) return; this.pkAsk = true;   // Build 291: one ball asked for at a time
+      this.cz('pkShoot', [this.pkAim, m], r => { this.pkAsk = false; if (!r.ok) { stopShoot(); this.toast(r.msg); return; }
+        this.pkPending += r.win; this.pkFlights.push({ ...r, t0: performance.now() }); g.sound.play('tick'); });
     };
     const startShoot = () => { if (this.pkTimer) return; shoot(); this.pkTimer = setInterval(shoot, 280); window.addEventListener('mouseup', stopShoot, { once: true }); };   // let go anywhere and it stops
     const land = f => {   // a ball arrives: its winnings show, a start spins the reels, a jackpot opens the gate
@@ -2464,7 +2469,7 @@ export class UI {
       const aim = el('div', 'pk-aim'); aim.appendChild(el('span', '', 'Aim')); const rg = el('input'); rg.type = 'range'; rg.min = 0; rg.max = 100; rg.value = Math.round(this.pkAim * 100); rg.oninput = () => { this.pkAim = rg.value / 100; }; aim.appendChild(rg); aim.appendChild(el('span', 'muted', 'left · middle · right')); side.appendChild(aim);
       const hold = el('button', 'cz-go pk-hold', 'HOLD TO SHOOT'); hold.onmousedown = e => { e.preventDefault(); startShoot(); }; hold.onmouseup = hold.onmouseleave = stopShoot; side.appendChild(hold);
       side.appendChild(el('div', 'muted', 'or hold Space'));
-      const feed = el('div', 'pk-feed'); feed.appendChild(el('span', '', 'Feed it:')); for (const a of PK.feeds) { const b = el('button', 'small', `${formatMoney(a)} · ${a / PK.ballValue} balls`); b.onclick = () => { const r = CZ.pkFeed(s, a); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`Paid ${formatMoney(a)}: +${a / PK.ballValue} balls in your tray.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; feed.appendChild(b); } side.appendChild(feed);
+      const feed = el('div', 'pk-feed'); feed.appendChild(el('span', '', 'Feed it:')); for (const a of PK.feeds) { const b = el('button', 'small', `${formatMoney(a)} · ${a / PK.ballValue} balls`); b.onclick = () => this.cz('pkFeed', [a], r => { if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`Paid ${formatMoney(a)}: +${a / PK.ballValue} balls in your tray.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }); feed.appendChild(b); } side.appendChild(feed);
       wrap.appendChild(side); body.appendChild(wrap);
       const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.setTransform(SC, 0, 0, SC, 0, 0);
       cancelAnimationFrame(this.pkRaf);
@@ -2488,9 +2493,10 @@ export class UI {
     const multTxt = v => v >= 1000 ? (v / 1000) + 'K' : v < 1 ? String(v).replace(/^0/, '') : String(v);
     const stopDrop = () => { clearInterval(this.plTimer); this.plTimer = null; };
     const drop = () => {
-      const r = CZ.plinkoDrop(s, this.plBet, this.plRows, this.plRisk); if (!r.ok) { stopDrop(); this.czRefused(r); return; }
-      this.moneyHeld = (this.moneyHeld || 0) + r.won; this.plStats.n++; this.plStats.staked += r.bet;
-      this.plFlights.push({ ...r, rows: this.plRows, risk: this.plRisk, t0: performance.now() }); g.sound.play('tick'); this.updateHud(); g.save();
+      if (this.plAsk) return; this.plAsk = true; const rows = this.plRows, risk = this.plRisk;   // Build 291: one ball asked for at a time
+      this.cz('plinkoDrop', [this.plBet, rows, risk], r => { this.plAsk = false; if (!r.ok) { stopDrop(); this.czRefused(r); return; }
+        this.moneyHeld = (this.moneyHeld || 0) + r.won; this.plStats.n++; this.plStats.staked += r.bet;
+        this.plFlights.push({ ...r, rows, risk, t0: performance.now() }); g.sound.play('tick'); this.updateHud(); g.save(); });
     };
     const startDrop = () => { if (this.plTimer) return; drop(); this.plTimer = setInterval(drop, 330); window.addEventListener('mouseup', stopDrop, { once: true }); };
     const land = f => {

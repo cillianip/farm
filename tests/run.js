@@ -3504,6 +3504,13 @@ await test('Build 287: a saved farm opens with the forklift and barrow free, who
   const { state } = SV.openSave(SV.serialize(st)); assert.equal(state.forklift.by, undefined); assert.equal(state.barrow.by, undefined);
   assert.equal(SV.deserialize(SV.serialize(st)).forklift.by, 2, 'a guest\'s copy of the farm keeps who has what');
 });
+await test('Build 291: the tables\' small moves (the wheel\'s log, the next race, a finished egg game seen) are moves a co-op guest can ask for', async () => {
+  const CZ = await import('../src/casino.js'), st = S.createState(); CZ.ensureCellar(st);
+  assert.ok(CZ.wheelLog(st, 'root').ok); assert.deepEqual(st.market.cellar.history, ['root']); CZ.wheelLog(st, 'nonsense'); assert.equal(st.market.cellar.history.length, 1, 'only a real kind');
+  const r0 = CZ.racePost(st); r0.over = true; assert.ok(CZ.raceNext(st).ok); assert.ok(st.market.cellar.race && !st.market.cellar.race.over, 'a fresh race posted');
+  st.market.cellar.egg = { phase: 'over' }; CZ.eggSeen(st); assert.equal(st.market.cellar.egg.seen, true);
+  for (const k of CZ.OWN_TABLES) assert.equal(typeof k, 'string');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
