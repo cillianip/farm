@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI, itemIcon } from './ui.js';
-import { Coop, SPOTS } from './coop.js';   // Build 279
+import { Coop, SPOTS, savedLook } from './coop.js';   // Build 279
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
 import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
@@ -13,7 +13,7 @@ import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
-import { fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, FARMER_TAGS, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -69,6 +69,7 @@ export class Game {
     this.sound = new Sound();
     this.ui = new UI(this);
     this.coop = new Coop(this);   // Build 279: co-op on the same Wi-Fi
+    setPlayerLook(savedLook());   // Build 283: your farmer's look
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.bindInput();
@@ -975,7 +976,7 @@ export class Game {
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
-    if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.slot : 0); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
+    if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     const ctx = this.ctx, s = this.state, w = s.world;
@@ -1219,7 +1220,7 @@ export class Game {
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
     this.pushPrints(ctx, cx, cy, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
-    if (!this.title) for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => P.slot === 0 && this.coop.hostOwn ? this.drawHost(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy, true) });   // Build 281: the others on the farm
+    if (!this.title) for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => P.slot === 0 && this.coop.hostOwn ? this.drawHost(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy) });   // Build 281: the others on the farm
     if (this.bird) {
       const f = this.bird.t / CONFIG.bird.flightSeconds, bx = (this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200), by = (this.bird.y - 2.5) * T - cy + Math.sin(f * Math.PI * 4) * 6;
       drawables.push({ y: 1e9, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect((this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200) - 12, (this.bird.y + 0.5) * T - cy - 3, 24, 6); ctx.drawImage(birdSprite(Math.floor(now / 110) % 2), bx - 6 * CONFIG.scale, by, 12 * CONFIG.scale, 10 * CONFIG.scale); if (this.bird.dropped && f < 0.75) { const d = (f - 0.5) / 0.25; ctx.drawImage(splatSprite(), (this.bird.x + 0.5) * T - cx - 8, by + d * ((this.bird.y + 0.5) * T - cy - by), 16, 16); } } });
@@ -1291,7 +1292,7 @@ export class Game {
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
-    if (this.coop?.visiting) { drawables.push({ y: p.y, draw: () => this.drawFarmer(ctx, { ...p, slot: this.coop.slot, moving: this.moving, walkT: this.walkT }, cx, cy, false) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
+    if (this.coop?.visiting) { drawables.push({ y: p.y, draw: () => this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy, false) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
@@ -1309,26 +1310,21 @@ export class Game {
     } });
     return { p, px, py };
   }
-  // Build 281: a co-op farmer: the shadow, the figure in their slot's colours, and (for the others) their name above
-  drawFarmer(ctx, P, cx, cy, tag) {
+  // Build 281: a co-op farmer: the shadow and the figure in their look (Build 283: the look tells them apart, no name tag)
+  drawFarmer(ctx, P, cx, cy) {
     const u = CONFIG.scale, frame = P.moving ? Math.floor(P.walkT * 7) % 4 : 0, px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
     ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(P.x * T) - cx - 10, Math.round(P.y * T) - cy + 6, 20, 5);
-    ctx.drawImage(farmerSprite(P.slot || 0, P.dir || 'down', frame), px, py, T, PLAYER_H * u);
-    if (!tag || !P.name) return;
-    const sc = Math.max(2, u - 1), tw = textWidth(P.name, sc), lx = Math.round(P.x * T - cx - tw / 2), ly = py - 7 * sc - 4;
-    ctx.fillStyle = 'rgba(28,20,14,0.8)'; ctx.fillRect(lx - 3, ly - 3, tw + 6, 5 * sc + 6); drawText(ctx, P.name, lx, ly, FARMER_TAGS[(P.slot || 0) % FARMER_TAGS.length], sc, null);
+    ctx.drawImage(farmerSprite(P.look || 0, P.dir || 'down', frame), px, py, T, PLAYER_H * u);
   }
   // Build 282: on a guest's screen, the host as they are: on the forklift, behind the barrow, carrying, holding a tool, at work.
   // The farmer drawing reads the game's own hands and the farm's, so for this one figure they are the host's: their action,
   // their pocket in hand, their pockets, what they hold up, their food; then everything is put back.
   drawHost(ctx, s, P, cx, cy, now) {
-    const keep = { action: this.action, forkAnim: this.forkAnim, jolt: this.jolt, moving: this.moving, selected: this.selected, state: this.state };
+    const keep = { action: this.action, forkAnim: this.forkAnim, jolt: this.jolt, moving: this.moving, selected: this.selected, state: this.state }, look0 = playerLook();
     const hs = { ...s, ...this.coop.hostOwn, player: P }, u = CONFIG.scale, frame = P.moving ? Math.floor(P.walkT * 7) % 4 : 0;
     const px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
-    try { this.action = P.act || null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = P.sel || 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame); }
-    finally { Object.assign(this, keep); }
-    const sc = Math.max(2, u - 1), tw = textWidth(P.name, sc), lx = Math.round(P.x * T - cx - tw / 2), ly = py - 7 * sc - 4 - (s.forklift?.mounted ? 6 * u : 0);
-    ctx.fillStyle = 'rgba(28,20,14,0.8)'; ctx.fillRect(lx - 3, ly - 3, tw + 6, 5 * sc + 6); drawText(ctx, P.name, lx, ly, FARMER_TAGS[0], sc, null);
+    try { setPlayerLook(P.look || 0); this.action = P.act || null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = P.sel || 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame); }
+    finally { Object.assign(this, keep); setPlayerLook(look0); }
   }
   // Build 270: what you last ate, on you: hot (red cheeks, sweat running off), salty (a thought of water), warmed through
   // (steam off the head), a sugar rush (dust at the feet as you go), well fed (a sparkle now and then)

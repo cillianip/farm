@@ -1052,12 +1052,26 @@ export const playerBob = frame => frame % 2 ? -1 : 0;   // body lifts a pixel mi
 // A short, round farmer (22 px). pose: 'idle' (arms swing), 'carry' (both arms up), 'hold' (one arm out holding
 // something; facing down the arm points at the camera so only the hand shows), 'drink' (hands to the mouth),
 // 'plant' (one arm reaching down to the soil).
-export const playerSprite = (dir, frame, pose = 'idle') => figureSprite(C, 'player', dir, frame, pose);
-// Build 281: co-op farmers. The host wears the red shirt; each friend who joins gets the next look, and their name tag the
-// shirt's colour so you can tell who is who across the field
-const FARMER_LOOKS = [{}, { shirt: '#4f8a3c', shirtDark: '#3b6b2c', hat: '#cdb67c', hatDark: '#a48f58' }, { shirt: '#e0a23a', shirtDark: '#b7801f', bib: '#5b4a8c', bibDark: '#44376b', strap: '#6e5da6' }, { shirt: '#7d5fb0', shirtDark: '#5f468c', hair: '#2e2018', bib: '#3f6b5a', bibDark: '#2f5244', strap: '#548a74' }];
-export const FARMER_TAGS = ['#f08a76', '#9bd877', '#f6c453', '#c9aaf2'];
-export const farmerSprite = (slot, dir, frame, pose = 'idle') => slot ? figureSprite({ ...C, ...FARMER_LOOKS[slot % FARMER_LOOKS.length] }, `farmer${slot}`, dir, frame, pose) : playerSprite(dir, frame, pose);
+export const playerSprite = (dir, frame, pose = 'idle') => farmerSprite(LOOK, dir, frame, pose);   // Build 283: in your chosen look
+// Build 281/283: co-op farmers. Eight looks (shirt, overalls, hat, skin), one each: nobody shares a look in a game, so you
+// can tell who is who across the field without a name over anyone's head. Your look is yours, on your own farm too.
+const FARMER_LOOKS = [
+  {},
+  { shirt: '#4f8a3c', shirtDark: '#3b6b2c', hat: '#cdb67c', hatDark: '#a48f58' },
+  { shirt: '#e0a23a', shirtDark: '#b7801f', bib: '#5b4a8c', bibDark: '#44376b', strap: '#6e5da6', skin: '#c68e6a', skinDark: '#a87352', hair: '#2e2018' },
+  { shirt: '#7d5fb0', shirtDark: '#5f468c', bib: '#3f6b5a', bibDark: '#2f5244', strap: '#548a74', hair: '#2e2018', skin: '#8d5a3b', skinDark: '#714630' },
+  { shirt: '#5aa6d6', shirtDark: '#3f86b6', bib: '#7a5230', bibDark: '#5e3e22', strap: '#8f6a44', hat: '#5a4636', hatDark: '#433427', band: '#c8553d' },
+  { shirt: '#e07aa0', shirtDark: '#bd5a80', hat: '#efe3c4', hatDark: '#cdbf9c', band: '#c8553d', hair: '#a8552a', skin: '#e8b48c', skinDark: '#cc9670' },
+  { shirt: '#e8e2d4', shirtDark: '#c4bba8', bib: '#a8403a', bibDark: '#83302b', strap: '#c0574f', hair: '#d9b25a', hat: '#7a5230', hatDark: '#5e3e22', band: '#e8e2d4' },
+  { shirt: '#e0763a', shirtDark: '#b85a26', bib: '#3a5a32', bibDark: '#2b4425', strap: '#4e7444', skin: '#a8714c', skinDark: '#8a5a3a', hair: '#1f1712' },
+];
+export const LOOK_COUNT = FARMER_LOOKS.length;
+export const FARMER_TAGS = ['#f08a76', '#9bd877', '#f6c453', '#c9aaf2', '#8fd0f5', '#f5a3c4', '#f2ede2', '#f5a06a'];   // a bright mark of each look's shirt, for the map and the lobby
+export const farmerSprite = (look, dir, frame, pose = 'idle') => { look = ((look | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT; return look ? figureSprite({ ...C, ...FARMER_LOOKS[look] }, `farmer${look}`, dir, frame, pose) : figureSprite(C, 'player', dir, frame, pose); };
+// the look your own farmer is drawn in (the player sprite); set from your choice at start, and swapped for a moment to draw another
+let LOOK = 0;
+export const setPlayerLook = i => { LOOK = ((i | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT; };
+export const playerLook = () => LOOK;
 export function figureSprite(C, key, dir, frame, pose = 'idle') {
   return sprite(`${key}${dir}${frame}${pose}`, 16, PLAYER_H, P => {
     const step = frame === 1 ? 1 : frame === 3 ? -1 : 0;      // which leg is forward

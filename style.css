@@ -866,3 +866,8 @@ button.small.done { background: #cfe6a8; }
 .coop-row { display: flex; gap: 8px; margin-top: 8px; }
 .coop-choose { display: flex; gap: 10px; margin: 10px 0; } .coop-choose button { flex: 1; padding: 12px 6px; font-size: 11px; }
 #game.cut #coop-banner { display: none; }   /* Build 281: not over a cutscene */
+/* Build 283: your look, with arrows either side */
+.coop-look { display: flex; align-items: center; gap: 2px; }
+.coop-arrow { min-width: 0; padding: 6px 3px; margin: 0; font-size: 9px; line-height: 1; background: #f6c453; border: 2px solid #3b2314; box-shadow: 1px 1px 0 #3b2314; }
+.coop-arrow:hover { background: #ffd978; }
+.coop-slot.mine { background: #fffbe9; outline: 2px solid #f6c453; outline-offset: 1px; }

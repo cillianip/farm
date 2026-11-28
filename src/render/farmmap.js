@@ -62,7 +62,7 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
   if (box.van) label('VAN', ...mid(box.van, 't'), '#fbf3df');
   { const Hs = BUILDINGS.house; label('HOUSE', Hs.x + Hs.w / 2 - V.x0, Hs.y - V.y0 + 1, '#f5e6c3'); }
   // you: a dot with a dark ring
-  for (const P of others) { const ox = Math.round((P.x - V.x0) * z - z / 2), oy = Math.round((P.y - V.y0) * z - z / 2); ctx.fillStyle = '#1c140e'; ctx.fillRect(ox, oy, z, z); ctx.fillStyle = FARMER_TAGS[(P.slot || 0) % FARMER_TAGS.length]; ctx.fillRect(ox + 2, oy + 2, z - 4, z - 4); }
+  for (const P of others) { const ox = Math.round((P.x - V.x0) * z - z / 2), oy = Math.round((P.y - V.y0) * z - z / 2); ctx.fillStyle = '#1c140e'; ctx.fillRect(ox, oy, z, z); ctx.fillStyle = FARMER_TAGS[(P.look || 0) % FARMER_TAGS.length]; ctx.fillRect(ox + 2, oy + 2, z - 4, z - 4); }
   const p = state.player; if (p) { const px = (p.x - V.x0) * z, py = (p.y - V.y0) * z; ctx.fillStyle = '#1c140e'; ctx.fillRect(Math.round(px - z / 2), Math.round(py - z / 2), z, z); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(px - z / 2) + 2, Math.round(py - z / 2) + 2, z - 4, z - 4); ctx.fillStyle = '#d9453d'; ctx.fillRect(Math.round(px - z / 2) + 3, Math.round(py - z / 2) + 3, z - 6, z - 6); }
   return { canvas: c, count, bounds: V };
 }

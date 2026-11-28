@@ -845,10 +845,13 @@ export class UI {
     const run = (what, fn) => async () => { U.err = ''; U.busy = what; this.refresh(); try { await fn(); } catch (e) { U.err = e.message || String(e); } U.busy = ''; if (this.openPanel?.key === 'coop') this.refresh(); };
     const btn = (label, cls, fn, to) => { const b = el('button', cls, label); b.onclick = fn; to.appendChild(b); return b; };
     // the four places at the table: each farmer in their colours, an empty place a shadow
-    const slots = (players, body) => { const row = el('div', 'coop-slots');
-      for (let k = 0; k < C.max; k++) { const P = players.find(q => q.slot === k), card = el('div', `coop-slot${P ? ' on' : ''}`), cv = document.createElement('canvas'); cv.width = 16; cv.height = 22; cv.className = 'coop-face';
-        const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P ? k : 0, 'down', 0), 0, 0); card.appendChild(cv);
-        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', FARMER_TAGS[k]); row.appendChild(card); }
+    // Build 283: your own place has arrows to change your look; a look someone else wears is skipped
+    const slots = (players, body, mine) => { const row = el('div', 'coop-slots');
+      for (let k = 0; k < C.max; k++) { const P = players.find(q => q.slot === k), card = el('div', `coop-slot${P ? ' on' : ''}${P && k === mine ? ' mine' : ''}`), cv = document.createElement('canvas'); cv.width = 16; cv.height = 22; cv.className = 'coop-face';
+        const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P ? P.look || 0 : 0, 'down', 0), 0, 0);
+        if (P && k === mine) { const face = el('div', 'coop-look'), arrow = (d, t) => { const b = el('button', 'coop-arrow', t); b.title = d < 0 ? 'Previous look' : 'Next look'; b.onclick = () => { C.cycleLook(d); g.sound.play('ui'); this.refresh(); }; return b; }; face.appendChild(arrow(-1, '◀')); face.appendChild(cv); face.appendChild(arrow(1, '▶')); card.appendChild(face); }
+        else card.appendChild(cv);
+        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', FARMER_TAGS[(P.look || 0) % FARMER_TAGS.length]); row.appendChild(card); }
       body.appendChild(row); };
     const joinSteps = body => {
       const j1 = el('div', 'coop-step'); j1.appendChild(el('div', 'plan-step', '<b>1</b> Paste the code the host sends you'));
@@ -875,20 +878,20 @@ export class UI {
     this.show('Co-op', body => {
       if (U.err) body.appendChild(el('div', 'pc-note warn', esc(U.err)));
       if (C.visiting) {   // on a friend's farm
-        body.appendChild(el('div', 'pc-sec', `${esc(C.host)}'s farm`)); slots(C.roster(), body);
+        body.appendChild(el('div', 'pc-sec', `${esc(C.host)}'s farm`)); slots(C.roster(), body, C.slot);
         body.appendChild(el('div', 'pc-note', 'You walk your own farmer here; working the farm together comes next. Their farm runs on their computer and is saved there. Yours is safe and untouched; Leave takes you back to it, and a copy of theirs is kept in your browser in case theirs is ever lost.'));
         btn('Leave', 'primary', () => C.leave('Back on your own farm'), body); return;
       }
       if (C.inLobby) {   // linked, in the host's lobby
-        const L = C.lobby; body.appendChild(el('div', 'pc-sec', `${esc(C.host)}'s game`)); slots(C.roster(), body);
+        const L = C.lobby; body.appendChild(el('div', 'pc-sec', `${esc(C.host)}'s game`)); slots(C.roster(), body, C.slot); body.appendChild(el('div', 'pc-note', 'Pick your look with the arrows: everyone wears a different one.'));
         if (L) body.appendChild(el('div', 'coop-farm', `Farm: <b>${esc(L.farm)}</b>`));
         body.appendChild(el('div', 'pc-note coop-status wait', L?.phase === 'play' ? 'The game is on: bringing you in…' : `Waiting for ${esc(C.host)} to press Play`));
         btn('Leave', 'small', () => { C.leave('Left the game'); U.mode = ''; U.reply = ''; U.joinIn = ''; this.openCoop(); }, body); return;
       }
       if (C.role === 'joining' || U.mode === 'join') { body.appendChild(el('div', 'pc-sec', 'Join a game')); joinSteps(body); return; }
       if (C.role === 'host' || U.mode === 'host') {
-        const lobby = !!g.title, hasSave = !!g.title?.hasSave, players = C.role === 'host' ? C.roster() : [{ slot: 0, name: g.state.player.name || 'You' }], n = players.length;
-        body.appendChild(el('div', 'pc-sec', lobby ? 'Your game' : 'Playing together')); slots(players, body);
+        const lobby = !!g.title, hasSave = !!g.title?.hasSave, players = C.role === 'host' ? C.roster() : [{ slot: 0, name: g.state.player.name || 'You', look: C.myLook }], n = players.length;
+        body.appendChild(el('div', 'pc-sec', lobby ? 'Your game' : 'Playing together')); slots(players, body, 0);
         if (n < C.max) inviteSteps(body); else body.appendChild(el('div', 'pc-note', `All ${C.max} places are taken.`));
         if (lobby) {
           body.appendChild(el('div', 'pc-sec', 'The farm'));

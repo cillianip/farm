@@ -4,7 +4,7 @@
 // 4 the forest (the walk through, out of breath, the deed in close-up while the captions tell of the raffle).
 // Everything is in world pixels (CONFIG.scale screen pixels each). drawIntro returns the line to caption, if any.
 import { CONFIG } from '../config.js';
-import { farmerSprite, villagerSprite, treeSprite } from './sprites.js';
+import { playerSprite, farmerSprite, villagerSprite, treeSprite } from './sprites.js';
 import { drawText, textWidth } from './font.js';
 
 export const SHOTS = [{ key: 'road', d: 6 }, { key: 'bus', d: 9.5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 125: the deed is read at the farm, not in the forest
@@ -69,8 +69,8 @@ const SKIES = {
   dusk: { bands: ['#2b2a55', '#423e70', '#64588a', '#93699a', '#c47c86', '#eeaa62'], grey: ['#3e3f55', '#4b4c63', '#5c5c72', '#706e82', '#868293', '#9d97a3'], orb: '#ffcf7a', orbX: 0.16, orbY: 30, orbR: 8, cloud: '#e2a28e', greyCloud: '#8a8696', tint: 'rgba(170,90,120,0.22)' },
   night: { bands: ['#0b1028', '#0f1632', '#141d3d', '#1a2447', '#202c50', '#27355a'], grey: ['#14182a', '#191e31', '#1e2438', '#242a3f', '#2a3046', '#30374d'], orb: '#e8ecf5', orbX: 0.78, orbY: 14, orbR: 6, moon: true, stars: true, cloud: '#2c3658', greyCloud: '#252b3e', tint: 'rgba(8,12,40,0.55)' },
 };
-export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, slot = 0) {   // Build 281: slot: a co-op friend sees their own farmer, in their colours
-  const fig = (dir, frame, pose) => farmerSprite(slot, dir, frame, pose);
+export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = null) {   // Build 281/283: look: a co-op friend sees their own farmer, in their look
+  const fig = (dir, frame, pose) => look == null ? playerSprite(dir, frame, pose) : farmerSprite(look, dir, frame, pose);
   const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = force || shotAt(t), lt = S.lt;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
   const img = (im, x, y, w = im.width, h = im.height, flip = false) => { if (!flip) return ctx.drawImage(im, Math.round(x) * u, Math.round(y) * u, w * u, h * u); ctx.save(); ctx.translate((Math.round(x) + w) * u, Math.round(y) * u); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, w * u, h * u); ctx.restore(); };

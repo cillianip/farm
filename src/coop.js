@@ -10,6 +10,11 @@ import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
 import { PLAYER_START } from './world.js';
 import { makeInventory } from './items.js';
+import { LOOK_COUNT, playerLook, setPlayerLook } from './render/sprites.js';
+
+// Build 283: your farmer's look, kept in the browser (not the save): yours on every farm, and what you ask for when you join
+export const LOOK_KEY = 'farm.look';
+export const savedLook = () => { try { return (+localStorage.getItem(LOOK_KEY) || 0) % LOOK_COUNT; } catch { return 0; } };
 
 // Build 282: what is each farmer's own, not the farm's: pockets, what is held over the head, energy and needs, food effects.
 // A guest keeps theirs across each copy of the farm the host sends; the host's own are kept aside to draw the host by.
@@ -25,7 +30,7 @@ export const SPOTS = [[0, 0], [1, 0.1], [-1, 0.1], [0, 1]];
 export class Coop {
   constructor(game) {
     this.game = game; this.role = null; this.links = []; this.pending = null; this.status = null;
-    this.host = ''; this.slot = 0; this.lobby = null; this.own = null; this.me = null; this.fresh = false; this.pick = 'continue';
+    this.host = ''; this.slot = 0; this.lobby = null; this.own = null; this.me = null; this.fresh = false; this.pick = 'continue'; this.look = 0;
     this.peers = new Map(); this.lastFarm = 0; this.lastMe = 0; this.lastBackup = 0; this.packing = false; this.sentPhase = null;
   }
   get ui() { return this.game.ui; }
@@ -41,7 +46,7 @@ export class Coop {
   redraw() { if (this.ui.openPanel?.key === 'coop') this.ui.refresh(); this.ui.coopBanner?.(); }
   // everyone in the game, the host first: { slot, name }
   roster() {
-    if (this.role === 'host') return [{ slot: 0, name: this.game.state.player.name || 'Host' }, ...this.guests.map(l => ({ slot: l.slot, name: l.name }))].sort((a, b) => a.slot - b.slot);
+    if (this.role === 'host') return [{ slot: 0, name: this.game.state.player.name || 'Host', look: playerLook() }, ...this.guests.map(l => ({ slot: l.slot, name: l.name, look: l.look }))].sort((a, b) => a.slot - b.slot);
     return this.lobby?.players || [];
   }
 
@@ -59,15 +64,27 @@ export class Coop {
   }
   // Start over: forget a half-made code
   dropPending() { const L = this.pending; this.pending = null; if (L && !L.name) { this.links = this.links.filter(x => x !== L); L.onClose = null; L.close(); } if (this.role === 'host' && !this.links.length) this.role = null; this.status = null; }
+  // Build 283: looks. Nobody shares one: a look someone else wears is skipped
+  get mySlot() { return this.role === 'guest' ? this.slot : 0; }
+  get myLook() { return this.role === 'guest' ? this.look : playerLook(); }
+  takenLooks(but) { return new Set(this.roster().filter(p => p.slot !== but).map(p => p.look)); }
+  freeLook(want, slot) { const T = this.takenLooks(slot); for (let n = 0; n < LOOK_COUNT; n++) { const k = ((want | 0) + n) % LOOK_COUNT; if (!T.has(k)) return k; } return 0; }
+  cycleLook(d) { const T = this.takenLooks(this.mySlot); let k = this.myLook; for (let n = 0; n < LOOK_COUNT; n++) { k = (k + d + LOOK_COUNT) % LOOK_COUNT; if (!T.has(k)) break; } this.setLook(k); }
+  setLook(k) {
+    try { localStorage.setItem(LOOK_KEY, String(k)); } catch {}
+    if (this.role === 'guest') { this.look = k; if (!this.own) setPlayerLook(k); this.links[0]?.send({ t: 'look', look: k }); this.redraw(); }
+    else { setPlayerLook(k); if (this.role === 'host') this.sendLobby(); else this.redraw(); }
+  }
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
     if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } } return; }
+    if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === (m.look | 0) % LOOK_COUNT) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
     if (m.build !== CONFIG.build) { l.send({ t: 'old', build: CONFIG.build }); l.old = true; setTimeout(() => l.close(), 300); this.say('host', 'fail', `${m.name || 'Your friend'} has a different version of the game (build ${m.build}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.`); return; }
     const slot = this.freeSlot(); if (slot < 0) { l.send({ t: 'full', max: this.max }); l.old = true; setTimeout(() => l.close(), 300); return; }
-    l.name = String(m.name || 'Guest').slice(0, 14); l.slot = slot; if (this.pending === l) this.pending = null;
-    this.peers.set(slot, { slot, name: l.name, x: 0, y: 0, tx: 0, ty: 0, dir: 'down', moving: false, walkT: 0, seen: false });
-    l.send({ t: 'welcome', host: this.game.state.player.name || 'Host', build: CONFIG.build, slot });
+    l.look = this.freeLook(m.look, slot); l.name = String(m.name || 'Guest').slice(0, 14); l.slot = slot; if (this.pending === l) this.pending = null;
+    this.peers.set(slot, { slot, name: l.name, look: l.look, x: 0, y: 0, tx: 0, ty: 0, dir: 'down', moving: false, walkT: 0, seen: false });
+    l.send({ t: 'welcome', host: this.game.state.player.name || 'Host', build: CONFIG.build, slot, look: l.look });
     this.sendLobby();
     if (this.phase === 'play') { l.send({ t: 'start', fresh: false }); this.sendFarm(true); }
     this.ui.toast(`${l.name} joined`); this.say('host', 'ok', `Linked: ${l.name} is in`); this.game.sound.play('ui');
@@ -94,8 +111,8 @@ export class Coop {
       if (ph !== 'play') return;
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
-      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const g = this.game, p = g.state.player, a = g.action, ps = [{ slot: 0, name: p.name || 'Host', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving, away: !!g.state.market?.at || !!g.trip, sel: g.selected, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, slot: a.slot, x: a.x, y: a.y } : null }];
-        for (const l of G) { const P = this.peers.get(l.slot); if (P?.seen) ps.push({ slot: l.slot, name: l.name, x: P.tx, y: P.ty, dir: P.dir, moving: P.moving }); }
+      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const g = this.game, p = g.state.player, a = g.action, ps = [{ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving, away: !!g.state.market?.at || !!g.trip, sel: g.selected, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, slot: a.slot, x: a.x, y: a.y } : null }];
+        for (const l of G) { const P = this.peers.get(l.slot); if (P?.seen) ps.push({ slot: l.slot, name: l.name, look: l.look, x: P.tx, y: P.ty, dir: P.dir, moving: P.moving }); }
         for (const l of G) l.send({ t: 'all', ps }); }
       if (now - this.lastFarm >= FARM_EVERY) this.sendFarm();
     } else if (this.visiting && now - this.lastMe >= ME_EVERY) {
@@ -128,17 +145,17 @@ export class Coop {
   async join(code) {
     if (this.role === 'host' && this.guests.length) throw new Error('Friends are in your game: close it first');
     this.hush(); this.role = 'joining'; this.status = null; this.lobby = null; this.peers.clear(); this.myName = this.game.state.player.name || 'Guest';
-    const L = new Link({ onOpen: l => { l.send({ t: 'hello', name: this.myName, build: CONFIG.build }); this.say('guest', 'busy', 'Linked. Saying hello…'); }, onMsg: m => this.guestMsg(m), onClose: () => this.lost(),
+    const L = new Link({ onOpen: l => { l.send({ t: 'hello', name: this.myName, build: CONFIG.build, look: playerLook() }); this.say('guest', 'busy', 'Linked. Saying hello…'); }, onMsg: m => this.guestMsg(m), onClose: () => this.lost(),
       onState: st => { if (st === 'connecting') this.say('guest', 'busy', 'The host pasted your reply. Linking…'); } });
     this.links.push(L); const reply = await L.answer(code); this.say('guest', 'wait', 'Waiting for the host to paste your reply. It keeps: no rush.'); return reply;
   }
   async guestMsg(m) {
-    if (m.t === 'welcome') { this.host = m.host || 'the host'; this.slot = m.slot || 1; this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
+    if (m.t === 'welcome') { this.host = m.host || 'the host'; this.slot = m.slot || 1; this.look = m.look | 0; this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
     if (m.t === 'old') { this.old = m.build; return; }
     if (m.t === 'full') { this.full = m.max; return; }
-    if (m.t === 'lobby') { this.lobby = m; if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
+    if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = mine.look | 0; } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; return; }
-    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) continue; seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.away; Object.assign(P, { name: q.name, tx: q.x, ty: q.y, dir: q.dir, moving: !!q.moving, away: !!q.away, sel: q.sel || 0, act: q.act || null });
+    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) continue; seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.away; Object.assign(P, { name: q.name, look: q.look | 0, tx: q.x, ty: q.y, dir: q.dir, moving: !!q.moving, away: !!q.away, sel: q.sel || 0, act: q.act || null });
         if (this.visiting && was !== undefined && was !== P.away) this.ui.toast(P.away ? `${q.name} went down the track to the market` : `${q.name} is back on the farm`); }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
     if (m.t !== 'farm' || this.role !== 'guest') return;
