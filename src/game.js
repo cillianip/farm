@@ -199,7 +199,8 @@ export class Game {
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
-      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/284: on a friend's farm: walk, pockets, the map and the settings; E opens things in the next step
+      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
+      if (this.coop?.visiting && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
       else if (k === 'e') this.interactKey();
@@ -229,7 +230,8 @@ export class Game {
   // Press on a movable object: a short press uses it, holding lifts it. Everything else acts on press.
   mouseDown() {
     if (this.coop?.visiting) {   // Build 284: a guest: the map and their own pockets here, everything else done by the host as them
-      const R = this.hudRects?.map, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openMap();
+      const R = this.hudRects?.map, m = this.mouse, on = R => R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h; if (on(R)) return this.ui.openMap();
+      if (on(this.hudRects?.sign)) return this.coop.input('open', { m: 'openProblems' }); if (on(this.hudRects?.money)) return this.coop.input('open', { m: 'openStats' });   // Build 285
       const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), slot = hb.slots.findIndex(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h);
       if (slot >= 0) { this.drag = { from: slot, x0: m.x, y0: m.y, moved: false }; return; }
       return this.coop.input('down');
@@ -852,7 +854,7 @@ export class Game {
     for (const k of OWN_KEYS) { keepS[k] = s[k]; s[k] = C.own[k]; }
     keepS.player = s.player; s.player = C.player; const can = s.can.water; s.can.water = C.own.canWater || 0;
     if (F?.mounted) s.forklift = { ...F, mounted: false }; if (B?.held) s.barrow = { ...B, held: false }; if (mk?.at) s.market = { ...mk, at: null, room: null };
-    const ui = this.ui, snd = this.sound; this.ui = C.ui; this.sound = C.sound; this.guest = C;
+    const ui = this.ui, snd = this.sound; if (!this.guest) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C;
     try { fn(); } catch (e) { DIAG.logError(e, 'co-op guest'); }
     finally {
       this.ui = ui; this.sound = snd; this.guest = null;
@@ -1298,7 +1300,7 @@ export class Game {
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
     { // the E marker (Build 88): a key cap over the station E opens. It fades in and out and slides when the station changes
-      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.arrive && !this.coop?.visiting ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
+      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.arrive ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
       const M = this.eMark = this.eMark || { x: 0, y: 0, a: 0 }, dt = Math.min(0.1, (now - (M.t || now)) / 1000); M.t = now;
       if (show) { const gx = t.b.x + t.b.w / 2, gy = t.b.y - 0.02; if (M.a < 0.05) { M.x = gx; M.y = gy; } else { const k = Math.min(1, dt * 14); M.x += (gx - M.x) * k; M.y += (gy - M.y) * k; } }
       M.a = Math.max(0, Math.min(1, M.a + (show ? 6 : -6) * dt));

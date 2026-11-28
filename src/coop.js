@@ -11,6 +11,7 @@ import { CONFIG } from './config.js';
 import { PLAYER_START } from './world.js';
 import { makeInventory } from './items.js';
 import { LOOK_COUNT, playerLook, setPlayerLook } from './render/sprites.js';
+import { inRoot, panelSnapshot, pathFrom } from './ui.js';
 
 // Build 283: your farmer's look, kept in the browser (not the save): yours on every farm, and what you ask for when you join
 export const LOOK_KEY = 'farm.look';
@@ -44,7 +45,8 @@ export class Coop {
     this.host = ''; this.slot = 0; this.lobby = null; this.own = null; this.me = null; this.fresh = false; this.pick = 'continue'; this.look = 0;
     this.peers = new Map(); this.lastFarm = 0; this.lastMe = 0; this.lastBackup = 0; this.packing = false; this.sentPhase = null;
   }
-  get ui() { return this.game.ui; }
+  get snd() { if (!this.game.guest) this.realSound = this.game.sound; return this.realSound || this.game.sound; }   // and the host's own speaker
+  get ui() { if (!this.game.guest) this.realUI = this.game.ui; return this.realUI || this.game.ui; }   // Build 285: the host's own screen, even while a guest's is swapped in
   get max() { return CONFIG.coop?.maxPlayers || 4; }
   get guests() { return this.links.filter(l => l.state === 'open' && l.name); }
   get visiting() { return this.role === 'guest' && !!this.own; }   // on someone else's farm
@@ -92,15 +94,49 @@ export class Coop {
     const s = this.game.state, book = s.coopPlayers || (s.coopPlayers = {}), own = book[l.name] || (book[l.name] = freshOwn()), [dx, dy] = SPOTS[l.slot % SPOTS.length];
     const C = { slot: l.slot, name: l.name, link: l, own, g: hands(), player: { x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', name: l.name }, wx: PLAYER_START.x, wy: PLAYER_START.y, sent: '' };
     let lastNote = 0; const send = m => l.send(m);
+    // Build 285: their screen. Words go to them; a panel opened for them is drawn here on a hidden copy, as them, and sent
     C.ui = new Proxy({}, { get: (_, k) => {
       if (k === 'toast') return msg => { if (msg) send({ t: 'toast', msg }); };
-      if (k === 'openPanel') return null;
+      if (k === 'openPanel') return C.rui?.openPanel || null;
+      if (k === 'closePanel') return () => this.panelClose(C);
+      if (k === 'refresh') return () => this.panelRefresh(C);
       const v = this.ui[k]; if (typeof v !== 'function') return v;
-      if (/^open/.test(k)) return () => { if (performance.now() - lastNote > 3000) { lastNote = performance.now(); send({ t: 'toast', msg: 'Opening things comes in the next step: for now the host opens it' }); } };
+      if (/^open/.test(k) || k === 'show') return (...args) => this.panelOpen(C, k, args);
       return () => {};
     } });
     C.sound = new Proxy({}, { get: (_, k) => k === 'play' ? name => this.shareSound(name, C.player.x, C.player.y) : () => {} });
     return C;
+  }
+  // ---------- Build 285: a guest's panels ----------
+  // each guest has a UI of their own on the host, drawing into a hidden copy of the panel; its words go to them
+  uiFor(C) {
+    if (C.rui) return C.rui; const g = this.game, skel = C.skel = document.getElementById('panel').cloneNode(true);
+    skel.querySelector('#panel-body').innerHTML = ''; skel.querySelector('#panel-how')?.remove();
+    const R = inRoot(skel, () => new this.ui.constructor(g)); R.toast = msg => { if (msg) C.link.send({ t: 'toast', msg }); };
+    const close0 = R.closePanel.bind(R); R.closePanel = () => { const was = !!R.openPanel; inRoot(skel, close0); if (was) { C.lastPanel = ''; C.link.send({ t: 'panel', close: true }); } };
+    return C.rui = R;
+  }
+  // run fn as the guest, with their UI drawing into their copy
+  asPanel(C, fn) { const R = this.uiFor(C); let out; const inGuest = this.game.guest === C, run = () => { out = inRoot(C.skel, () => fn(R)); }; if (inGuest) run(); else this.game.asGuest(C, run); return out; }
+  panelOpen(C, k, args) { const R = this.uiFor(C); if (typeof R[k] !== 'function') return; this.asPanel(C, R => R[k](...args)); this.sendPanel(C); }
+  panelRefresh(C) { if (!C.rui?.openPanel) return; this.asPanel(C, R => R.refresh()); this.sendPanel(C); }
+  panelClose(C) { if (C.rui?.openPanel) this.asPanel(C, R => R.closePanel()); }
+  sendPanel(C) {
+    const R = C.rui; if (!R?.openPanel) { if (C.lastPanel) { C.lastPanel = ''; C.link.send({ t: 'panel', close: true }); } return; }
+    const snap = panelSnapshot(C.skel), sig = snap.title + '|' + snap.html; if (sig === C.lastPanel) return; C.lastPanel = sig; C.link.send({ t: 'panel', ...snap });
+  }
+  // a guest clicked, shift-clicked, ticked or typed in their panel: the same element on their copy here gets it
+  panelEvent(C, m) {
+    const R = C.rui; if (!R?.openPanel || !Array.isArray(m.path)) return;
+    this.asPanel(C, R => {
+      const body = C.skel.querySelector('#panel-body'); let at = pathFrom(body, m.path);
+      if (at && (m.type === 'click' || m.type === 'contextmenu') && m.text && !(at.textContent || '').trim().startsWith(m.text.slice(0, 12))) at = [...body.querySelectorAll('button, .pslot, [onclick]')].find(e => (e.textContent || '').trim().slice(0, 40) === m.text) || null;   // it moved: find it by its words
+      if (!at) return C.link.send({ t: 'toast', msg: 'That changed just now: try again' });
+      if (m.type === 'click' || m.type === 'contextmenu') at.dispatchEvent(new MouseEvent(m.type, { bubbles: true, cancelable: true, shiftKey: !!m.shift, button: m.type === 'contextmenu' ? 2 : 0 }));
+      else { if (at.type === 'checkbox' || at.type === 'radio') at.checked = !!m.value; else at.value = m.value; at.dispatchEvent(new Event(m.type, { bubbles: true })); }
+      if (m.type !== 'input' && R.openPanel) R.refresh();
+    });
+    if (m.type !== 'input') this.sendPanel(C); this.touched(C, true);
   }
   get ctxs() { return this.guests.map(l => l.C).filter(Boolean); }
   // a guest pressed, let go, right-clicked or swapped two pockets: the host does it as them, now
@@ -111,6 +147,8 @@ export class Coop {
       if (m.k === 'down') { g.mouseHeld = true; g.aimHit(); g.mouseDown(); }
       else if (m.k === 'up') { g.mouseHeld = false; g.lastHoldKey = null; g.holdT = 0; g.mouseUp(); }
       else if (m.k === 'right') { g.aimHit(); g.rightClick(); }
+      else if (m.k === 'e') { g.aimHit(); g.interactKey(); }   // Build 285: E opens what they stand by
+      else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan'].includes(m.m)) g.ui[m.m]();
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
     });
     this.touched(C, true);
@@ -118,7 +156,9 @@ export class Coop {
   // every frame on the host: each guest's action runs on, their held button sweeps, and so on
   guestTicks(dt) {
     const g = this.game; if (this.role !== 'host' || this.phase !== 'play') return;
-    for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); this.touched(C, a0 !== C.g.action || p0 !== C.g.press); }
+    const now = performance.now();
+    for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); this.touched(C, a0 !== C.g.action || p0 !== C.g.press);
+      if (C.rui?.openPanel && now - (C.panelAt || 0) > 700) { C.panelAt = now; this.panelRefresh(C); } }   // Build 285: an open panel keeps up with the farm
   }
   // after a guest did something: their pockets and needs back to them if changed, and the farm to everyone soon
   touched(C, changed) {
@@ -139,7 +179,7 @@ export class Coop {
   shareFloat(text, x, y, color) { if (this.role === 'host' && this.phase === 'play') for (const l of this.guests) l.send({ t: 'float', a: [text, x, y, color] }); }
   shareSound(name, x, y, fromFarm = false) {
     if (this.role !== 'host' || this.phase !== 'play') return;
-    const g = this.game, p = g.state.player; if (!fromFarm && !g.state.market?.at && Math.hypot(x - p.x, y - p.y) < 9) g.sound.play(name);   // the host hears a guest's work nearby
+    const g = this.game, p = g.state.player; if (!fromFarm && !g.state.market?.at && Math.hypot(x - p.x, y - p.y) < 9) this.snd.play(name);   // the host hears a guest's work nearby
     for (const l of this.guests) l.send({ t: 'sfx', n: name, x, y });
   }
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
@@ -147,6 +187,8 @@ export class Coop {
     if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
       const C = l.C; if (C) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.g.moving = !!m.moving; if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouseHeld = !!m.held && C.g.mouseHeld; const n = C.own.inventory?.slots?.length || 1; if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0)); } return; }
     if (m.t === 'in' && l.C) { this.guestInput(l.C, m); return; }
+    if (m.t === 'uiev' && l.C) { this.panelEvent(l.C, m); return; }
+    if (m.t === 'uiclose' && l.C) { this.panelClose(l.C); return; }
     if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === (m.look | 0) % LOOK_COUNT) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
     if (m.build !== CONFIG.build) { l.send({ t: 'old', build: CONFIG.build }); l.old = true; setTimeout(() => l.close(), 300); this.say('host', 'fail', `${m.name || 'Your friend'} has a different version of the game (build ${m.build}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.`); return; }
@@ -227,6 +269,7 @@ export class Coop {
     if (m.t === 'start') { this.fresh = !!m.fresh; return; }
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { for (const k of OWN_KEYS) g.state[k] = this.mine[k]; g.state.can.water = this.mine.canWater || 0; } return; }   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
+    if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
     if (m.t === 'float') { if (this.visiting) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
     if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
     if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.away; Object.assign(P, q, { look: q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving, away: !!q.away });
@@ -247,6 +290,9 @@ export class Coop {
     this.ui.renderHotbar?.(); this.ui.coopBanner?.();
     if (performance.now() - this.lastBackup > BACKUP_EVERY || first) { this.lastBackup = performance.now(); try { localStorage.setItem(COOP_BACKUP_KEY, JSON.stringify({ host: this.host, at: Date.now(), save: json })); } catch {} }
   }
+  // Build 285: a guest's panel: what they did in it, and closing it
+  uiEvent(m) { if (this.visiting) this.links[0]?.send({ t: 'uiev', ...m }); }
+  uiClose() { if (this.visiting) this.links[0]?.send({ t: 'uiclose' }); }
   // Build 284: a guest's press, let go, right-click or pocket swap, sent to the host with where the cursor is on the farm
   input(k, extra = {}) { if (!this.visiting) return; const w = this.game.worldMouse(); if (k === 'down') this.game.mouseHeld = true; if (k === 'up') this.game.mouseHeld = false; this.links[0]?.send({ t: 'in', k, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), ...extra }); }
   // back to your own farm (or title), the link kept or not

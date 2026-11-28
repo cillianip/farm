@@ -27,7 +27,23 @@ import { savedCopy } from './save.js';
 const isDone = it => /^(You have|All trays|Biggest|Sharpest|Quickest|Fully extended)/.test(it.blocked || '');   // bought, or as far as it goes
 const shapeWord = g => `${shownSurface(g) !== defaultSurface(g.archetype) ? shownSurface(g) + ' ' : ''}${g.archetype}${g.shapeMix > 0 ? '–' + g.shape2 : ''} ${g.family}`;   // the skin only when it is not the shape's own
 
-const $ = id => document.getElementById(id);
+// Build 285: the page the UI draws into. Normally the document; while the host draws a co-op guest's panel, a hidden copy
+// of the panel (inRoot), so the guest's panel never touches the host's screen. An element the copy lacks (the money, the
+// hotbar) is a stand-in nobody sees.
+let ROOT = document; const STANDIN = {};
+const $ = id => ROOT === document ? document.getElementById(id) : ROOT.querySelector('#' + id) || STANDIN[id] || (STANDIN[id] = document.createElement('div'));
+export const inRoot = (root, fn) => { const r0 = ROOT; ROOT = root; try { return fn(); } finally { ROOT = r0; } };
+// what a guest is sent of a panel the host drew for them: its words and layout, and each canvas's picture
+export function panelSnapshot(root) {
+  const body = root.querySelector('#panel-body'), copy = body.cloneNode(true), cv = body.querySelectorAll('canvas'), cc = copy.querySelectorAll('canvas'), pics = [], seen = new Map();
+  cc.forEach((c, i) => { let u = ''; try { u = cv[i].toDataURL(); } catch {} if (!seen.has(u)) { seen.set(u, pics.length); pics.push(u); } c.dataset.pic = seen.get(u); });
+  const ia = body.querySelectorAll('input, select, textarea'), ib = copy.querySelectorAll('input, select, textarea');
+  ib.forEach((x, i) => { if (x.type === 'checkbox' || x.type === 'radio') { if (ia[i].checked) x.setAttribute('checked', ''); else x.removeAttribute('checked'); } else if (x.tagName === 'TEXTAREA') x.textContent = ia[i].value; else x.setAttribute('value', ia[i].value); });
+  return { title: root.querySelector('#panel-title').textContent, key: root.querySelector('#panel-box').dataset.key || '', html: copy.innerHTML, pics };
+}
+// where an element sits under the panel body, as child indexes, and back
+const pathTo = (body, e) => { const p = []; while (e && e !== body) { const par = e.parentElement; if (!par) return null; p.unshift([...par.children].indexOf(e)); e = par; } return e === body ? p : null; };
+export const pathFrom = (body, p) => p.reduce((n, i) => n?.children[i], body);
 // money a day for the cards: short, no cents past $10
 const perDay = v => (v >= 1000 ? formatMoney(v) : '$' + (v >= 10 ? Math.round(v) : v.toFixed(1))) + ' a day';
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -284,7 +300,8 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
+  closePanel() { if (this.openPanel?.remote && ROOT === document) this.game.coop?.uiClose();   // Build 285
+    $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
   holdSlots() {
@@ -313,7 +330,7 @@ export class UI {
   }
   // Build 259: a kitchen station's panel has a button to its how-to card
   howButton(title, key) {
-    document.getElementById('panel-how')?.remove(); const NAMES = { 'Jam kettle': 'kettle', Packer: 'packer', Chopper: 'chopper', Mixer: 'mixer', Proofer: 'proofer', 'Belt oven': 'tunnel', 'Yeast vat': 'vat', 'Soup kettle': 'stockpot' }, k = key === 'factory' ? NAMES[title] : key, card = S.HOWTO[k] || (title === 'Kitchen supplies' ? ['jam', 'hand'] : null); if (!card) return;
+    $('panel-how')?.remove(); const NAMES = { 'Jam kettle': 'kettle', Packer: 'packer', Chopper: 'chopper', Mixer: 'mixer', Proofer: 'proofer', 'Belt oven': 'tunnel', 'Yeast vat': 'vat', 'Soup kettle': 'stockpot' }, k = key === 'factory' ? NAMES[title] : key, card = S.HOWTO[k] || (title === 'Kitchen supplies' ? ['jam', 'hand'] : null); if (!card) return;
     const b = el('button', null, 'How to make it'); b.id = 'panel-how'; b.onclick = () => { const st = this.openPanel?.stove, [d, m] = k === 'packer' && S.soldOf(this.state, 'bread') > 0 ? ['bread', 'machine'] : k === 'stove' && st && S.isSoup(st) ? ['soup', 'hand'] : card; this.openHowTo(d, m); }; $('panel-head').insertBefore(b, $('panel-close'));
   }
   refresh() { if (this.panelHover) this.hideHover();   // Build 143: the slot under the mouse goes with the rebuild, so its card must too
@@ -914,6 +931,28 @@ export class UI {
       btn('Join a game', 'primary', () => { U.mode = 'join'; U.err = ''; this.refresh(); }, row); body.appendChild(row);
       body.appendChild(el('div', 'pc-note', 'Both of you need the same version of the game: if one of you has just updated, both refresh the page first. Each code works once.'));
     }, 'coop');
+  }
+  // Build 285: a co-op guest's panel, drawn by the host as them: shown here as it came, with each click, shift-click and
+  // typed value sent back to be done there. The host sends the panel again whenever it changes.
+  showRemote(m) {
+    const fresh = !this.openPanel?.remote || this.openPanel.title !== m.title;
+    $('panel-title').textContent = m.title; $('panel-box').dataset.key = m.key || ''; document.getElementById('panel-how')?.remove();
+    const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName);
+    if (typing && !fresh) return;   // not while they type: the next copy brings it
+    const sc = body.scrollTop; body.innerHTML = m.html; body.scrollTop = sc; if (fresh) body.style.minHeight = '';
+    const imgs = (m.pics || []).map(u => { const im = new Image(); im.src = u; return im; });
+    body.querySelectorAll('canvas[data-pic]').forEach(c => { const im = imgs[+c.dataset.pic]; if (!im) return; const put = () => { const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }; if (im.complete) put(); else im.onload = put; });
+    if (!this.openPanel) this.game.sound.play(m.key === 'chest' ? 'chest' : 'ui');
+    const pn = $('panel'); pn.classList.remove('hidden'); requestAnimationFrame(() => pn.classList.add('open'));
+    this.openPanel = { title: m.title, key: m.key, remote: true, builder: () => {} }; this.remoteWired();
+  }
+  remoteWired() {
+    if (this.remoteReady) return; this.remoteReady = true; const body = $('panel-body');
+    const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, shift: !!window.event?.shiftKey, text: (e.textContent || '').trim().slice(0, 40) }); };
+    body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
+    body.addEventListener('contextmenu', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); send('contextmenu', e.target); }, true);   // right-click moves one
+    body.addEventListener('change', e => { if (this.openPanel?.remote) send('change', e.target, e.target.type === 'checkbox' || e.target.type === 'radio' ? e.target.checked : e.target.value); }, true);
+    body.addEventListener('input', e => { if (this.openPanel?.remote) send('input', e.target, e.target.value); }, true);
   }
   // the line under the screen while a farm is shared or visited
   coopBanner() {
