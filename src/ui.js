@@ -250,6 +250,9 @@ export class UI {
     } else if (it.kind === 'yeast') { html += `<div class="pc-note">Live yeast from the crock. Spoon it into a dough at the mixing bowl: more rises faster, less rises slower and tastes better.</div>`;
     } else if (it.kind === 'salt') { html += `<div class="pc-note">From the cart: the farm can't make it. About 3 spoons to 12 flour; none is a little flat, too much is too much.</div>`;
     } else if (it.kind === 'breadbag') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Bread goes in from the oven: open it and click Bag it.</div>`;
+    } else if (it.kind === 'tray' && it.dough?.pie) { const J = S.judgePie(s, it.dough); html += `<div class="pc-sub">${J.pies} ${J.pies === 1 ? 'pie' : 'pies'}, filled and closed: into the oven</div><div class="pc-row"><span>As it stands</span><span><span class="kt-g g${J.grade}">${S.GRADES[J.grade].word}</span> · ${formatMoney(J.each)} each</span></div><div class="pc-row"><span>Filling</span><span>${S.wetWord(J.wet)} · ${S.LIDS[J.lid].name.toLowerCase()} lid</span></div>${S.isFrozen(it, s.minutes) ? freshLine(it, s) : ''}<div class="pc-note">${esc(J.note)}</div>`;   // Build 294
+    } else if (it.kind === 'tray' && it.dough?.shape === 'pastry') { const n = S.piesOf(it.dough); html += `<div class="pc-sub">Pastry for ${n} ${n === 1 ? 'pie' : 'pies'}</div><div class="pc-note">Put it on a cutting board to fill it: crops, chopped crops or jam, about ${CONFIG.kitchen.pie.fill} a pie. Then a lid, then the oven.</div>`;
+    } else if (it.kind === 'piebox') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Pies go in from the oven: open it and click Box them.</div>`;
     } else if (it.kind === 'tray') { const J = S.judgeBread(s, it.dough); html += `<div class="pc-sub">${J.bags} ${J.bags === 1 ? 'bag' : 'bags'} of ${esc(J.name)}, shaped and ready for the oven</div>${it.dough.yeast ? `<div class="pc-row"><span>Risen</span><span>${S.riseWord(it.dough.proof || 0)} <span class="muted">${Math.floor(it.dough.proof || 0)}%</span></span></div>` : ''}${it.dough.cold ? `<div class="pc-row"><span>In the cold</span><span>${Math.round(it.dough.cold / 60)} h</span></div>` : ''}${S.isFrozen(it, s.minutes) ? freshLine(it, s) : ''}<div class="pc-note">${esc(J.note)}</div>`;
     } else if (it.kind === 'sugar') { html += `<div class="pc-note">Refined sugar from the sugar works. Spoon it into the pot at the stove, where it sweetens the jam and helps it set, into a dough, or feed it to the yeast. Each spoon adds ${formatMoney(CONFIG.kitchen.sugar.worth)} to what the dish is worth.</div>`;   // Build 245
     } else if (it.kind === 'jar') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Jam goes in from the stove: open the stove and click Jar it.</div>`;
@@ -1095,6 +1098,7 @@ export class UI {
     const board = () => { const b = s.world.tiles[y * s.world.w + x]?.obj; if (b?.kind === 'cutboard') o = b; return o; };   // Build 292: the board as it is now (a guest's farm is sent afresh)
     this.show('Cutting board', body => {
       board(); const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); }, move = (name, args, snd) => this.cz(name, [x, y, ...args], r => done(r, snd), 'S');
+      if (o.pie) return this.pieBoard(body, o, move);   // Build 294: a pie being filled
       const ban = el('div', 'kt-ban'); body.appendChild(ban);
       const c = document.createElement('canvas'); c.width = CUT_W; c.height = CUT_H; c.className = 'kt-cut'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
       const hint = el('div', 'kt-state'), acts = el('div', 'kt-acts row'), take = el('button', 'primary'), back = el('button', null, 'Put it back in its bag'); body.append(hint, acts); acts.append(take, back);
@@ -1122,9 +1126,34 @@ export class UI {
         requestAnimationFrame(paint);
       };
       label(); requestAnimationFrame(paint); c.addEventListener('mousemove', label); c.addEventListener('mouseleave', label);
-      if (!S.onBoard(o)) this.pocketGrid(body, `Your bread and crops · click to put on the board (crops, ${CONFIG.kitchen.chop.batch} at a time)`, it => S.boardTakes(it), i => move('putOnBoard', [i], 'rackPlace'), 'No bread or crops in your pockets.');
+      if (!S.onBoard(o)) this.pocketGrid(body, `Your bread, crops and pastry · click to put on the board (crops, ${CONFIG.kitchen.chop.batch} at a time)`, it => S.boardTakes(it), i => move('putOnBoard', [i], 'rackPlace'), 'No bread or crops in your pockets.');
     }, 'cutboard');
     this.openPanel.watch = () => JSON.stringify([!!o.bread, o.chop?.cuts.length, s.inventory.slots.map(it => it && it.kind + it.qty)]);
+  }
+  // Build 294: filling a pie on the cutting board. The pies as they stand; how wet the filling is against the lids; the lid;
+  // what is in it (click to take back); your crops, chopped crops and jam to fill it with; then close it onto its tray
+  pieBoard(body, o, move) {
+    const s = this.state, pie = o.pie, F = S.fillingOf(s, pie), C = CONFIG.kitchen.pie, want = S.fillWanted(pie.dough), lidNow = pie.lid || S.lidFor(F.wet, F.jamShare), suits = S.lidFor(F.wet, F.jamShare);
+    const J = S.judgePie(s, { ...pie.dough, pie: { fill: pie.fill, jam: pie.jam, lid: lidNow } }), pies = S.piesOf(pie.dough);
+    body.appendChild(el('div', 'kt-ban', F.units ? `<span class="kt-g g${J.grade}">${S.GRADES[J.grade].word}</span> <b>${esc(J.name)}</b><span>${J.pies} ${J.pies === 1 ? 'pie' : 'pies'} · ${formatMoney(J.each)} each${pie.lid ? '' : ' with a ' + S.LIDS[suits].name.toLowerCase() + ' lid'}</span>` : `<b>Pastry for ${pies} ${pies === 1 ? 'pie' : 'pies'}</b><span>fill it from your pockets</span>`));
+    const c = document.createElement('canvas'); c.width = CUT_W; c.height = CUT_H; c.className = 'kt-cut'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; drawCutScene(ctx, o, {});
+    // the filling: how full, and how wet against the lids
+    const fullBar = el('div', 'kt-done'); fullBar.innerHTML = `<b style="width:${Math.min(100, F.units / Math.max(1, want) * 100)}%"></b>`; body.appendChild(el('div', 'pc-row', `<span>Filling</span><span>${F.units} of ${want}${F.units >= want ? ' · full' : ''}</span>`)); body.appendChild(fullBar);
+    if (F.units) {
+      const bands = [[0, C.bands[0], 'Closed'], [C.bands[0], C.bands[1], 'Vented'], [C.bands[1], C.soggy, 'Lattice'], [C.soggy, 1, 'Soggy']], wet = el('div', 'pie-wet');
+      wet.innerHTML = bands.map(([a, b, w]) => `<i class="${w.toLowerCase()}${F.jamShare < 0.5 && S.lidFor(F.wet, F.jamShare) === w.toLowerCase() ? ' on' : ''}" style="left:${a * 100}%;width:${(b - a) * 100}%">${w}</i>`).join('') + `<b style="left:calc(${Math.min(100, F.wet * 100)}% - 2px)"></b>`;
+      body.appendChild(el('div', 'pc-row', `<span>How wet</span><span>${S.wetWord(F.wet)}${F.jamShare >= 0.5 ? ' · jam: an open tart suits it' : ` · a ${S.LIDS[suits].name.toLowerCase()} lid suits it`}</span>`)); body.appendChild(wet);
+      const lids = el('div', 'kt-heat'); for (const k of S.LID_ORDER) { const L = S.LIDS[k], b = el('button', pie.lid === k ? 'primary small' : 'small', L.name); b.title = L.says; b.onclick = () => move('setLid', [k], 'ui'); lids.appendChild(b); } body.appendChild(el('div', 'pc-sec', 'Lid')); body.appendChild(lids);
+      body.appendChild(el('div', 'kt-state', esc(J.note)));
+    }
+    // what is in it: click a pile to take it back
+    if (F.units) { const row = el('div', 'pslots'); pie.fill.forEach((p, i) => { const sl = this.pslot(S.ingItem(s, p), s.species, { hover: true }); sl.title = 'Click to take it back'; sl.onclick = () => move('unfillPie', ['fill', i], 'rackPlace'); row.appendChild(sl); }); pie.jam.forEach((j, i) => { const sl = this.pslot(j, s.species, { hover: true }); sl.title = 'Click to take it back (into an empty jar)'; sl.onclick = () => move('unfillPie', ['jam', i], 'rackPlace'); row.appendChild(sl); }); body.appendChild(el('div', 'pc-sec', 'In it · click to take back')); body.appendChild(row); }
+    // to fill it with: a click puts one in, shift-click all you can; hold to go on
+    body.appendChild(el('div', 'pc-sec', 'Fill it with · crops, chopped crops or jam (shift-click: all that fits)')); const grid = el('div', 'pslots'); let any = false;
+    s.inventory.slots.forEach((it, i) => { if (!it || !(S.isIngredient(it) || (it.kind === 'dish' && it.dish === 'jam'))) return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = e => move('fillPie', [i, e?.shiftKey ? 99 : 1], 'rackPlace'); grid.appendChild(sl); });
+    if (!any) grid.appendChild(el('div', 'muted', 'No crops, chopped crops or jam in your pockets.')); body.appendChild(grid);
+    const acts = el('div', 'kt-acts row'), close = el('button', 'primary', !F.units ? 'Fill it first' : !pie.lid ? 'Pick a lid' : `Close ${pies === 1 ? 'it' : 'them'}: onto the tray`); close.disabled = !F.units || !pie.lid; close.onclick = () => move('closePie', [], 'rackPlace');
+    const off = el('button', null, 'Off the board, as it is'); off.onclick = () => move('offBoard', [], 'rackPlace'); acts.append(close, off); body.appendChild(acts);
   }
   // Build 248: the bakery's panels. A big picture of the station, as it stands, leads each of them.
   stationArt(get, scale = 5) { const c = document.createElement('canvas'); c.className = 'kt-art'; const paint = () => { const img = get(); c.width = img.width; c.height = img.height; c.style.width = img.width * scale + 'px'; c.style.height = img.height * scale + 'px'; c.getContext('2d').drawImage(img, 0, 0); }; paint(); c.paint = paint; return c; }
@@ -1249,23 +1278,24 @@ export class UI {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'oven') return; const OV = CONFIG.kitchen.oven;
     this.show('Oven', body => {
       const done = (r, snd = 'switch') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
-      const powered = S.machinePowered(s, x, y), d = o.tray, B = d && S.breadOf(d), name = d && S.judgeBread(s, d).name, best = name && S.ensureKitchen(s).book[name]?.mix;
+      const jd = t => t.pie ? S.judgePie(s, t) : S.judgeBread(s, t), unit = t => t?.pie ? ['pie', 'pies', 'box', 'boxes'] : ['bag', 'bags', 'bag', 'bags'];   // Build 294: a pie is judged as a pie, and boxed
+      const powered = S.machinePowered(s, x, y), d = o.tray, B = d && S.breadOf(d), name = d && jd(d).name, best = name && S.ensureKitchen(s).book[name]?.mix;
       const ban = el('div', 'kt-ban'); body.appendChild(ban);
       const top = el('div', 'kt-top'), art = this.stationArt(() => bakeryLook(S, s, o, Math.floor(Date.now() / 300) % 2), 7); top.appendChild(art); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       r.appendChild(el('div', 'pc-sec', 'Heat')); const hs = el('div', 'kt-heat'); OV.heats.forEach((h, k) => { const b = el('button', (o.heat || 0) === k ? 'primary small' : 'small', `${h.name}${k ? ` · ${h.power} power` : ''}`); b.disabled = !!o.ready || !!o.burnt || (k > 0 && !d); b.onclick = () => done(S.setOven(s, x, y, k)); hs.appendChild(b); }); r.appendChild(hs);
-      r.appendChild(el('div', o.heat && !powered ? 'pc-note warn' : 'muted', o.heat && !powered ? 'No power: the line under the floor needs a generator. It isn\'t baking.' : d ? `${B.name} likes ${OV.heats[B.heat].name.toLowerCase()}. Hotter is quicker, and burns quicker.` : 'Loaves and rolls like a medium oven; flatbread a hot one.'));
+      r.appendChild(el('div', o.heat && !powered ? 'pc-note warn' : 'muted', o.heat && !powered ? 'No power: the line under the floor needs a generator. It isn\'t baking.' : d ? `${d.pie ? 'A pie' : B.name} likes ${OV.heats[d.pie ? CONFIG.kitchen.pie.heat : B.heat].name.toLowerCase()}. Hotter is quicker, and burns quicker.` : 'Loaves, rolls and pies like a medium oven; flatbread a hot one.'));
       r.appendChild(el('div', 'pc-sec', 'Bake')); const bar = el('div', 'kt-done bake'); bar.innerHTML = `<i class="win" style="left:${OV.window[0]}%;width:${OV.window[1] - OV.window[0]}%"></i><i class="hot" style="left:${OV.window[1]}%;width:${100 - OV.window[1]}%"></i>${best?.baked ? `<i class="best" style="left:${best.baked}%"></i>` : ''}<b></b>`; r.appendChild(bar);
       const state = el('div', 'kt-state'), note = el('div', 'kt-note'), acts = el('div', 'kt-acts'); r.append(state, note, acts);
       if (o.burnt) { const b = el('button', 'primary', 'Scrape it out'); b.onclick = () => done(S.scrapeOven(s, x, y), 'dig'); acts.appendChild(b); }
-      else if (o.ready) { const bags = S.toHand(s, 'breadbag'), b = el('button', bags ? 'primary' : null, `Bag it · ${o.ready.bags} to bag (${bags} bags to hand)`); b.disabled = !bags; b.onclick = () => done(S.bagIt(s, x, y), 'rackPlace'); acts.appendChild(b); { const k = this.keepButton(o.ready.name, false); if (k) acts.appendChild(k); } if (!bags) acts.appendChild(el('div', 'muted', 'No bread bags in your pockets or the porch chest: order some at the Kitchen supplies sign.')); }
+      else if (o.ready) { const pie = o.ready.dish === 'pie', bags = S.toHand(s, pie ? 'piebox' : 'breadbag'), b = el('button', bags ? 'primary' : null, pie ? `Box them · ${o.ready.bags} to box (${bags} boxes to hand)` : `Bag it · ${o.ready.bags} to bag (${bags} bags to hand)`); b.disabled = !bags; b.onclick = () => done(S.bagIt(s, x, y), 'rackPlace'); acts.appendChild(b); { const k = this.keepButton(o.ready.name, false); if (k) acts.appendChild(k); } if (!bags) acts.appendChild(el('div', 'muted', `No ${pie ? 'pie boxes' : 'bread bags'} in your pockets or the porch chest: order some at the Kitchen supplies sign.`)); }
       else if (d?.baked > 0) { const b = el('button', 'primary', 'Take it out of the oven'); b.onclick = () => done(S.breadOut(s, x, y), 'scoop'); acts.appendChild(b); }
       else if (d) { const b = el('button', null, 'Take the tray back'); b.onclick = () => done(S.trayOut(s, x, y), 'scoop'); acts.appendChild(b); }
-      if (!d && !o.ready) this.pocketGrid(body, 'Your trays · click to put one in', it => it.kind === 'tray', i => done(S.trayIn(s, x, y, i), 'rackPlace'), 'No tray in your pockets: the mixing bowl shapes dough onto one.');
-      this.recipeBook(body, e => S.BREADS[e.dish]);
+      if (!d && !o.ready) this.pocketGrid(body, 'Your trays · click to put one in', it => it.kind === 'tray' && !S.isPastry(it), i => done(S.trayIn(s, x, y, i), 'rackPlace'), 'No tray in your pockets: the mixing bowl shapes dough onto one (pastry is filled on the cutting board first).');
+      this.recipeBook(body, e => S.BREADS[e.dish] || e.dish === 'pie');
       const live = () => {
-        if (!bar.isConnected) { clearInterval(this.stoveTimer); return; } art.paint(); const J = d && S.judgeBread(s, d), b = d?.baked || 0, R = o.ready;
+        if (!bar.isConnected) { clearInterval(this.stoveTimer); return; } art.paint(); const J = d && jd(d), b = d?.baked || 0, R = o.ready, U = unit(d || (R?.dish === 'pie' ? { pie: 1 } : null)), nJ = J ? J.pies ?? J.bags : 0;
         bar.querySelector('b').style.width = b + '%'; bar.className = 'kt-done bake' + (b > OV.window[1] ? ' hot' : b >= OV.window[0] ? ' set' : '');
-        ban.innerHTML = R ? `<span class="kt-g g${R.grade}">${S.GRADES[R.grade].word}</span> <b>${esc(R.name)}</b><span>${R.bags} to bag · <b>${formatMoney(R.each)}</b> each</span>` : d && !o.burnt ? `<span class="kt-g g${J.grade}">${S.GRADES[J.grade].word}</span> <b>${esc(J.name)}</b><span>${J.bags} ${J.bags === 1 ? 'bag' : 'bags'} · <b>${formatMoney(J.each)}</b> each${b ? ' taken out now' : ' if baked well'}</span>` : o.burnt ? '<b>Burnt</b><span>It will do for the compost</span>' : '<b>An empty oven</b><span>A tray of dough from the mixing bowl goes in</span>';
+        ban.innerHTML = R ? `<span class="kt-g g${R.grade}">${S.GRADES[R.grade].word}</span> <b>${esc(R.name)}</b><span>${R.bags} to ${U[2]} · <b>${formatMoney(R.each)}</b> each</span>` : d && !o.burnt ? `<span class="kt-g g${J.grade}">${S.GRADES[J.grade].word}</span> <b>${esc(J.name)}</b><span>${nJ} ${nJ === 1 ? U[0] : U[1]} · <b>${formatMoney(J.each)}</b> each${b ? ' taken out now' : ' if baked well'}</span>` : o.burnt ? '<b>Burnt</b><span>It will do for the compost</span>' : '<b>An empty oven</b><span>A tray of dough from the mixing bowl goes in</span>';
         state.innerHTML = o.burnt ? '<b class="down">Burnt.</b>' : R ? `<b class="up">Out of the oven.</b> ${esc(R.note || '')}` : !d ? '' : !b ? (o.heat ? 'Warming up.' : 'Set a heat to start.') : `${Math.floor(b)}% · ${b > OV.window[1] ? '<b class="down">burning!</b>' : b >= OV.window[0] ? '<b class="up">golden: take it out!</b>' : S.bakeWord(b)}`; note.textContent = d && !o.burnt ? J.note : '';
       };
       live(); this.stoveTimer = setInterval(live, 120); this.onClosePanel = () => { clearInterval(this.stoveTimer); this.stoveTimer = null; };

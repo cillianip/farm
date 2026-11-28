@@ -4,7 +4,7 @@ import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
 import { chestSprite, pipeSprite, pickerSprite } from './sprites.js';
-import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite } from './kitchen.js';
+import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon } from './kitchen.js';
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
 const FONT = '"Press Start 2P", monospace';
@@ -81,8 +81,21 @@ const CARDS = {
       { x: 60, y: 166, label: 'Chopper', opt: true, art: f => chopperSprite([28, 0.7, 0.5], f), tip: 'If you like: set to chunks, diced or fine, on the way in.' }],
       edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [5, 2, 1], [0, 6, 1], [6, 1, 1]] },
   },
+  // Build 294
+  pie: {
+    hand: { nodes: [
+      { x: 34, y: 88, label: 'Flour', art: () => flourIcon(CREAM), tip: 'Any flour makes pastry: wheat is easiest to work. No yeast: pastry doesn\'t rise.' },
+      { x: 102, y: 88, label: 'Pastry', art: () => bowlSprite('wet', 0, CREAM), add: [[drop, ''], [saltIcon, '']], tip: 'At the mixing bowl pick Pastry: flour, water and salt. The usual gets it right. Knead it, then onto a tray: 3 flour a pie.' },
+      { x: 170, y: 88, label: 'Fill it', art: () => cutboardSprite('pie', [CREAM, RED], 3, 16), add: [[() => crop('strawberry'), ''], [() => crop('potato'), '']], tip: 'On the cutting board: crops, chopped crops or jam, about 3 a pie. Fruit, the field or pumpkin: each makes its own kind of pie.' },
+      { x: 238, y: 88, label: 'Lid', art: () => pieTrayIcon(CREAM, RED, 'lattice'), tip: 'Match the lid to how wet the filling is: dry wants it closed, juicy vented or a lattice, jam an open tart. Too watery soaks the pastry: mix in a drier crop.' },
+      { x: 306, y: 88, label: 'Bake', art: f => ovenSprite(2, CRUST, false, RED), steam: true, meter: true, tip: 'A medium oven. Take it out golden.' },
+      { x: 306, y: 166, label: 'Box it', big: true, art: () => pieSprite('lattice', [CRUST, RED]), face: [8, 6], tip: 'Into pie boxes from your pockets. It keeps about a day, longer in the fridge.' },
+      { x: 200, y: 166, label: 'Sell', art: van, wide: true, tip: 'In a delivery crate, onto the van.' },
+      { x: 60, y: 166, label: 'Jam', opt: true, art: () => jarSprite([RED]), tip: 'If you like: a jar of jam from the stove sweetens a fruit pie, or on its own makes an open tart.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [7, 2, 1]] },
+  },
 };
-export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup']];
+export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie']];
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
 export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };
 export const HOW_STEP = 1500;   // ms a plate stays lit

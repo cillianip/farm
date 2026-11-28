@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 293,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 294,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -231,7 +231,7 @@ export const CONFIG = {
     // Build 251: the cutting board. bodies: how many pieces of bread a bag holds and how many slice-widths long each is; food: hunger a width fills; by grade, how much more it fills and the energy per point; slice: the thickest that still counts as a slice of a loaf
     cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13 }, fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
     // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one. What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
-    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 } },
+    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
     fridge: { price: 900, slots: 10, power: 2, rise: 0.2, coldMins: 480, coldLift: 0.06 }, freezer: { price: 1600, slots: 10, power: 3, thaw: 180 }, demand: { full: 12, steps: [0.6, 0.4] }, vanHour: 20,
     // Build 254: the kitchen's machines. The kettle draws a point more than a stove at the same heat
     // Build 255: the bread line. Mixer: minutes a batch; the proofer's trays; the belt oven's trays and what it draws over the oven's heat; the vat keeps `keep` spoons and gives the rest
@@ -252,7 +252,10 @@ export const CONFIG = {
       { id: 'bakery', name: 'the bakery', title: 'Bread', need: { jam: 300 }, fee: 6000, items: ['mill', 'crock', 'bowl', 'oven', 'salt', 'breadbags', 'fridge', 'freezer'] },
       { id: 'breadline', name: 'Bread machines', need: { bread: 48 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] },
       { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 300 }, fee: 25000, items: ['tubs', 'blender'] },
-      { id: 'soupline', name: 'Soup machines', need: { soup: 48 }, items: ['stockpot'] }],
+      { id: 'soupline', name: 'Soup machines', need: { soup: 48 }, items: ['stockpot'] },
+      { id: 'pie', name: 'pies', title: 'Pie', need: { soup: 300 }, fee: 60000, items: ['pieboxes'] }],   // Build 294
+    // Build 294: pie. fill: crops' worth of filling a pie (a jar of jam is jarUnits); wet bands: under bands[0] wants a closed lid, under bands[1] vented, above a lattice; past soggy it soaks the pastry (soak: how fast); chopped is cutDrier drier; depth: one kind of filling is depth[0] as good, full at depth[1] kinds; heat: the oven it likes; a jar's gain share in it is jamShare
+    pie: { fill: 3, jarUnits: 2, jamWet: 0.3, cutDrier: 0.05, bands: [0.5, 0.66], soggy: 0.8, soak: 3, depth: [0.88, 3], heat: 2, excellent: 0.95, mults: [0.8, 2, 4, 5.5, 7.5], jamShare: 0.3 }, pieboxes: { pack: 12, price: 6 },
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night
@@ -288,7 +291,7 @@ export const CONFIG = {
   // warm: soup, hunger and thirst go down slower; steady: bread, hunger slower; sugar: jam, faster walking, then a dip (slower,
   // and some energy); fed: Excellent or better, work costs less energy. The bad: hot (heat over `at`: thirst faster, and a gulp
   // of it at once), salty (salt past the usual), queasy (Poor, or going off below `fresh`: slower, and some energy).
-  food: { dish: { soup: 50, jam: 30 }, soupThirst: 20, fill: [0.7, 1, 1.15, 1.3, 1.45, 1.6], energy: 0.1, power: [0, 0.4, 0.6, 0.8, 1, 1],
+  food: { dish: { soup: 50, jam: 30, pie: 60 }, soupThirst: 20, fill: [0.7, 1, 1.15, 1.3, 1.45, 1.6], energy: 0.1, power: [0, 0.4, 0.6, 0.8, 1, 1],
     warm: { mins: 240, hunger: 0.4, thirst: 0.4 }, steady: { mins: 300, hunger: 0.35 }, sugar: { mins: 60, walk: 0.2 }, dip: { mins: 30, walk: 0.12, energy: 6 },
     fed: { mins: 180, work: 0.3, grade: 4 }, hot: { at: 0.12, full: 0.5, mins: 90, thirst: 1.5, gulp: 25 }, salty: { mins: 90, thirst: 1, gulp: 10 },
     queasy: { fresh: 0.5, mins: 120, walk: 0.2, energy: 5 } },

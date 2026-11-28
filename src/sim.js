@@ -23,6 +23,7 @@ import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake, flourItem } from './bakery.js';
 export * from './bakery.js';   // Build 248
 export * from './board.js';   // Build 251
+export * from './pie.js';   // Build 294
 export * from './cold.js';   // Build 252
 export * from './planting.js';   // Build 253
 export * from './factory.js';   // Build 254
@@ -505,10 +506,10 @@ export function eat(state, slotIndex) {
   if (isEatenDish(it)) {   // Build 270: a tub of soup or a jar of jam, eaten from the pocket; the empty comes back if there is room
     if (state.hunger >= 97) return fail('Not hungry'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');
     const F = CONFIG.food, gain = Math.min(100 - state.hunger, dishFood(it)), energy = Math.round(gain * CONFIG.needs.eatEnergyPerHunger * (1 + F.energy * (it.grade || 0))), food = { ...it };
-    removeFromSlot(state.inventory, slotIndex, 1); addItem(state.inventory, { kind: it.dish === 'soup' ? 'tub' : 'jar', qty: 1 });
+    removeFromSlot(state.inventory, slotIndex, 1); if (it.dish !== 'pie') addItem(state.inventory, { kind: it.dish === 'soup' ? 'tub' : 'jar', qty: 1 });   // Build 294: a pie's box goes with it
     state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(state.energyMax, state.energy + energy); if (it.dish === 'soup') state.thirst = Math.min(100, (state.thirst ?? 100) + F.soupThirst);
-    const fx = [...goodOf(state, it.dish === 'soup' ? 'warm' : 'sugar', it.grade), ...badOf(state, food)];
-    return { ok: true, msg: '', float: `${it.dish === 'soup' ? 'Ate the soup' : 'Ate the jam'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
+    const fx = [...goodOf(state, it.dish === 'soup' ? 'warm' : it.dish === 'pie' ? 'steady' : 'sugar', it.grade), ...badOf(state, food)];   // Build 294: a pie keeps you steady, like bread
+    return { ok: true, msg: '', float: `${it.dish === 'soup' ? 'Ate the soup' : it.dish === 'pie' ? 'Ate the pie' : 'Ate the jam'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
   }
   if (it?.kind === 'dish') return fail('Cut it on the board first: bread is eaten by the slice');
   if (!it || it.kind !== 'crop') return fail('Only produce can be eaten');

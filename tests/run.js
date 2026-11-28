@@ -3523,6 +3523,30 @@ await test('Build 293: the model farm makes onion and tomato soup and wheat brea
   assert.ok(got(soup, 'soup')[0]?.qty > 0 && got(soup, 'soup')[0].grade >= 2, 'good soup in its crate');
   const loaves = (bread.items || []).filter(i => i.kind === 'dish' && i.dish !== 'soup' && i.dish !== 'jam'); assert.ok(loaves[0]?.qty > 0 && loaves[0].grade >= 2, 'good bread in its crate');
 });
+await test('Build 294: pie by hand: pastry in the bowl, filled and lidded on the board, baked and boxed; the lid must suit how wet the filling is, a watery one goes soggy, and it pays more than bread', async () => {
+  const st = S.createState(11), w = st.world, T = (x, y) => w.tiles[y * w.w + x], G2 = await import('../src/genetics.js');
+  const sp = k => { const s0 = G2.makeSpecies(G2.WILD_BASES[k], { name: G2.WILD_NAMES[k], shop: true }); st.species[s0.id] = st.species[s0.id] || s0; return st.species[s0.id]; };
+  st.kitchen = { on: true, book: {} }; st.inventory = makeInventory(10); st.can.water = 20;
+  for (const [x, k] of [[30, 'bowl'], [31, 'cutboard'], [32, 'oven']]) { T(x, 24).kfloor = true; T(x, 24).line = true; T(x, 24).obj = { ...S.STATIONS[k].make(), kind: k }; }
+  T(29, 24).line = true; T(29, 24).obj = { kind: 'generator', level: 1, fuel: 10 }; st.lineRev = 9;
+  const slot = f => st.inventory.slots.findIndex(f); addItem(st.inventory, { kind: 'flour', species: sp('wheat').id, q: 0, qty: 12 }); addItem(st.inventory, { kind: 'salt', qty: 12 });
+  addItem(st.inventory, { kind: 'crop', species: sp('strawberry').id, q: 0, qty: 6 }); addItem(st.inventory, { kind: 'crop', species: sp('blueberry').id, q: 0, qty: 6 }); addItem(st.inventory, { kind: 'piebox', qty: 12 });
+  S.setShape(st, 30, 24, 'pastry'); S.addToBowl(st, 30, 24, slot(i => i?.kind === 'flour'), 99); S.usualDough(st, 30, 24); assert.ok(!T(30, 24).obj.yeast, 'no yeast in pastry');
+  while ((T(30, 24).obj.knead || 0) < 100) S.kneadDough(st, 30, 24); assert.ok(S.ontoTray(st, 30, 24).ok);
+  assert.ok(!S.trayIn(st, 32, 24, slot(i => i?.kind === 'tray')).ok, 'unfilled pastry is not baked');
+  assert.ok(S.putOnBoard(st, 31, 24, slot(i => i?.kind === 'tray')).ok); S.fillPie(st, 31, 24, slot(i => i?.species === sp('strawberry').id), 99); S.fillPie(st, 31, 24, slot(i => i?.species === sp('blueberry').id), 99);
+  const pie = T(31, 24).obj.pie, F = S.fillingOf(st, pie); assert.equal(F.units, 12); assert.ok(!S.closePie(st, 31, 24).ok, 'a lid first');
+  const judge = lid => S.judgePie(st, { ...pie.dough, pie: { ...pie, lid } }), best = S.lidFor(F.wet, F.jamShare); assert.ok(judge(best).score > judge('closed').score && judge(best).score > judge('open').score, 'the lid that suits it is best');
+  S.setLid(st, 31, 24, best); assert.ok(S.closePie(st, 31, 24).ok); assert.ok(S.trayIn(st, 32, 24, slot(i => i?.kind === 'tray')).ok); S.setOven(st, 32, 24, 2);
+  const ov = T(32, 24).obj; for (let m = 0; m < 400 && ov.tray.baked < 72; m++) { st.minutes++; S.tick(st, 1); }
+  assert.ok(S.breadOut(st, 32, 24).ok); assert.ok(ov.ready.grade >= 2, 'a good pie'); assert.equal(ov.ready.bags, 4); assert.ok(S.bagIt(st, 32, 24).ok);
+  const it = st.inventory.slots.find(i => i?.dish === 'pie'); assert.ok(it && it.qty === 4 && it.lid === best, 'four boxed pies');
+  const raw = ov.ready, J = S.judgePie(st, { shape: 'pastry', flour: [{ species: sp('wheat').id, q: 0, qty: 12 }], water: 6, salt: 3, knead: 100, pie: { fill: [{ species: sp('tomato').id, q: 0, qty: 12 }], jam: [], lid: 'lattice' } });
+  assert.ok(J.soggy < 1, 'tomato alone soaks the pastry');
+  const P2 = S.judgePie(st, { shape: 'pastry', flour: [{ species: sp('wheat').id, q: 0, qty: 12 }], water: 6, salt: 3, knead: 100, pie: { fill: [{ species: sp('strawberry').id, q: 0, qty: 6 }, { species: sp('blueberry').id, q: 0, qty: 6 }], jam: [], lid: best } });
+  assert.ok(P2.total / P2.raw > 3.2, 'a Good pie pays more than a Good loaf on cheap crops: ' + (P2.total / P2.raw).toFixed(2));
+  st.hunger = 40; const r = S.eat(st, slot(i => i?.dish === 'pie')); assert.ok(r.ok && r.fx.includes('Steady'));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
