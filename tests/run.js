@@ -3478,6 +3478,20 @@ await test('Build 277: the van parks in a yard of its own north of the track, ne
   ow.tiles[21 * ow.w + 28].obj = { kind: 'vanstop' }; o.chest.slots[3] = { kind: 'vanstop', qty: 1 }; S.migrate(o);
   assert.ok(!ow.tiles.some(t => t.obj?.kind === 'vanstop') && !o.chest.slots.some(i => i?.kind === 'vanstop'), 'the stop is gone'); assert.ok(ow.vanyard && ow.tiles[22 * ow.w + 39].t === 'van', 'the van parked');
 });
+await test('Build 279: co-op codes: a browser\'s connection note packs to about a hundred characters and back; bad codes give a plain reason', async () => {
+  const N = await import('../src/net.js');
+  const sdp = ['v=0', 'o=- 7341913802005253542 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=extmap-allow-mixed', 'a=msid-semantic: WMS', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+    'a=candidate:3559051551 1 udp 2113937151 ed5cd61f-522e-4e6f-83c9-a5ab1f21b23c.local 57888 typ host generation 0 network-cost 999', 'a=candidate:1599543084 1 udp 2113937151 192.168.1.18 65165 typ host generation 0 network-cost 999', 'a=candidate:9 1 tcp 1518280447 192.168.1.18 9 typ host tcptype active generation 0',
+    'a=ice-ufrag:N0+j', 'a=ice-pwd:uO3eQUaVpc0V3pc8cK6oCP7Q', 'a=ice-options:trickle', 'a=fingerprint:sha-256 8E:4B:D2:F5:35:B6:35:A4:91:A6:1C:B9:B8:6D:9E:6C:11:B6:B5:6E:5C:8B:42:D8:DE:EF:3A:D9:FC:D2:B4:11', 'a=setup:actpass', 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144'].join('\r\n') + '\r\n';
+  const code = N.packSdp(sdp, 'o'); assert.ok(code.length < 130, `${code.length} characters`); assert.ok(!/\s/.test(code));
+  const back = N.unpackCode(code); assert.equal(back.type, 'offer');
+  for (const line of ['a=ice-ufrag:N0+j', 'a=ice-pwd:uO3eQUaVpc0V3pc8cK6oCP7Q', 'a=fingerprint:sha-256 8E:4B:D2:F5:35:B6:35:A4:91:A6:1C:B9:B8:6D:9E:6C:11:B6:B5:6E:5C:8B:42:D8:DE:EF:3A:D9:FC:D2:B4:11', 'a=setup:actpass']) assert.ok(back.sdp.includes(line), line);
+  assert.match(back.sdp, /ed5cd61f-522e-4e6f-83c9-a5ab1f21b23c\.local 57888 typ host/); assert.match(back.sdp, /192\.168\.1\.18 65165 typ host/); assert.ok(!/tcp/.test(back.sdp), 'only udp');
+  const reply = N.packSdp(sdp.replace('a=setup:actpass', 'a=setup:active'), 'a'); assert.equal(N.unpackCode(reply).type, 'answer'); assert.match(N.unpackCode(reply).sdp, /a=setup:active/);
+  assert.equal(N.unpackCode('  ' + code.slice(0, 40) + '\n' + code.slice(40) + ' ').sdp, back.sdp, 'spaces and line breaks from pasting are ignored');
+  assert.throws(() => N.unpackCode('hello'), /not a farm code/); assert.throws(() => N.unpackCode(code.replace(/~[^~]+~\*/, '~abc~*')), /cut short/);
+  const json = JSON.stringify({ a: 'x'.repeat(5000) }); assert.equal(await N.unpackFarm(await N.packFarm(json)), json, 'the farm packs and unpacks');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
