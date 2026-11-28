@@ -133,6 +133,13 @@ export class Game {
     const p = this.state.player, o = this.arrivalOffset(); p.x = 42.6 + o; p.y = 27.6; p.dir = 'left';
     this.ui.showSkip(() => this.endArrival());
   }
+  // Build 288: a co-op friend joining a game already going: no bus and no raffle, just the walk up the track to the house,
+  // with whose farm it is. Skip, Esc, Space or Enter ends it.
+  startJoin(host) {
+    this.intro = null; const p = this.state.player, o = this.arrivalOffset(); p.x = 42.6 + o; p.y = 27.6; p.dir = 'left'; p.sit = null;
+    this.arrive = { stage: 'join', t: 0, all: 0, stepT: 0, seg: 0, path: [[33.6, 27.6], [31.5, 27.6], [30.5, 25.2], [30.5, 21.2]], host, cap: '' };
+    this.ui.showSkip(() => this.endArrival());
+  }
   arrivalOffset() { return this.coop?.visiting ? this.coop.slot * 0.9 : 0; }   // Build 281: friends arriving together walk in a line, not on top of each other
   updateArrival(dt) {
     if (this.intro) { this.intro.t += dt; if (this.intro.t >= INTRO_LEN) { this.intro = null; this.arrive = { stage: 'walk', t: 0, all: 0, stepT: 0, path: [[33.6, 27.6], [31.5, 27.6], [30.5, 25.2], [30.5, 21.2], [28.5, 19.6]], seg: 0 }; this.ui.caption(''); } return; }
@@ -145,6 +152,11 @@ export class Game {
       const line = A.t < 2.6 ? 'You never meant to win the raffle.' : A.t < 5.4 ? 'One ticket, bought for a cake stall\'s sake. The prize nobody else wanted.' : 'And yet the deed says it is yours: a house, a well, and a lot of weeds.';
       if (line !== A.cap) { A.cap = line; this.ui.caption(line); }
       if (A.t > 8.4) { A.stage = 'pan'; A.t = 0; A.cap = ''; this.ui.caption(''); A.cam0 = { x: this.cam.x, y: this.cam.y }; }
+    } else if (A.stage === 'join') {
+      const line = A.t < 3.2 ? `You walk up the track to ${A.host}'s farm.` : 'Your own hoe and watering can are in your pockets.';
+      if (line !== A.cap) { A.cap = line; this.ui.caption(line); }
+      if (A.seg < A.path.length && walkTo(A.path[A.seg][0], A.path[A.seg][1], 2.8)) A.seg++;
+      if (A.seg >= A.path.length) { this.moving = false; p.dir = 'down'; if (A.done == null) A.done = A.t; if (A.t - A.done > 1.2) this.endArrival(); }
     } else if (A.stage === 'pan') {
       if (A.seg < A.path.length && walkTo(A.path[A.seg][0], A.path[A.seg][1], 2.4)) A.seg++;
       if (A.seg >= A.path.length) { this.moving = false; p.dir = A.t > 6 ? 'down' : 'up'; }
@@ -1586,7 +1598,7 @@ export class Game {
       const A = this.arrive, P = s.player, pxx = P.x * T - cx, pyy = P.y * T - cy - 16 * CONFIG.scale;
       if (A.stage === 'breath' || (A.stage === 'deed' && A.t < 1.2)) for (let i = 0; i < 3; i++) { const k = (A.all * 1.6 + i / 3) % 1; ctx.fillStyle = `rgba(255,255,255,${(0.7 * (1 - k)).toFixed(2)})`; const r = (1 + Math.round(k * 2)) * CONFIG.scale; ctx.fillRect(Math.round(pxx + 4 * CONFIG.scale + k * 8 * CONFIG.scale), Math.round(pyy - k * 6 * CONFIG.scale), r, r); }
       if (A.stage === 'deed') drawDeed(ctx, this.vw, this.vh, Math.min(1, A.t / 0.6) * (A.t > 7.8 ? Math.max(0, 1 - (A.t - 7.8) / 0.6) : 1), P.name);
-      const bars = A.stage === 'pan' ? Math.max(0, 1 - Math.max(0, A.t - 5.5) / 1.5) : 1, lb = Math.round(this.vh * 0.1 * bars);
+      const bars = A.stage === 'pan' ? Math.max(0, 1 - Math.max(0, A.t - 5.5) / 1.5) : A.stage === 'join' && A.done != null ? Math.max(0, 1 - (A.t - A.done) / 1.2) : 1, lb = Math.round(this.vh * 0.1 * bars);
       if (lb > 0) { ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, this.vw, lb); ctx.fillRect(0, this.vh - lb, this.vw, lb); }
     }
     if (this.title || this.cut || this.intro || this.arrive) return;

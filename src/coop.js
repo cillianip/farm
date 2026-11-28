@@ -343,7 +343,7 @@ export class Coop {
     for (const k of OWN_KEYS) st[k] = this.mine[k]; st.can.water = this.mine.canWater || 0;   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) { st.market.at = null; st.market.room = null; }   // a guest stays on the farm: the square and its rooms come later
     g.state = st;
-    if (first) { if (this.fresh) g.startArrival(); else this.ui.toast(`On ${this.host}'s farm. WASD walks. Working it together comes next.`); g.last = performance.now(); }
+    if (first) { if (this.fresh) g.startArrival(); else g.startJoin(this.host); g.last = performance.now(); }   // Build 288: a walk up the track when joining a game going
     this.ui.renderHotbar?.(); this.ui.coopBanner?.();
     if (performance.now() - this.lastBackup > BACKUP_EVERY || first) { this.lastBackup = performance.now(); try { localStorage.setItem(COOP_BACKUP_KEY, JSON.stringify({ host: this.host, at: Date.now(), save: json })); } catch {} }
   }
