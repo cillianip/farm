@@ -3547,6 +3547,16 @@ await test('Build 294: pie by hand: pastry in the bowl, filled and lidded on the
   assert.ok(P2.total / P2.raw > 3.2, 'a Good pie pays more than a Good loaf on cheap crops: ' + (P2.total / P2.raw).toFixed(2));
   st.hunger = 40; const r = S.eat(st, slot(i => i?.dish === 'pie')); assert.ok(r.ok && r.fx.includes('Steady'));
 });
+await test('Build 295: pie judging holds up: raw grain and a garlic-heavy filling never make a Good pie, sugar balances a sharp fruit pie, chilli makes a spiced pie, a watery or flowery filling fails', async () => {
+  const st = S.createState(7), G2 = await import('../src/genetics.js'), SP = {}; for (const k of Object.keys(G2.WILD_BASES)) { const s0 = G2.makeSpecies(G2.WILD_BASES[k], { name: G2.WILD_NAMES[k], shop: true }); st.species[s0.id] = st.species[s0.id] || s0; SP[k] = st.species[s0.id]; }
+  const base = { shape: 'pastry', flour: [{ species: SP.wheat.id, q: 0, qty: 12 }], water: 6, salt: 3, knead: 100, baked: 72, bakeMins: 48, heatMins: 96 };
+  const best = (mix, sugars = [0]) => { let b = null; for (const lid of S.LID_ORDER) for (const sugar of sugars) { const J = S.judgePie(st, { ...base, pie: { fill: mix.map(([k, q]) => ({ species: SP[k].id, q: 0, qty: q })), jam: [], lid, sugar } }); if (!b || J.score > b.score) b = J; } return b; };
+  assert.ok(best([['onion', 6], ['wheat', 6]]).grade < 2, 'raw grain in the filling'); assert.equal(best([['wheat', 12]]).grade, 0);
+  assert.ok(best([['carrot', 4], ['garlic', 8]]).grade < 2, 'mostly garlic'); assert.ok(best([['carrot', 4], ['onion', 4], ['garlic', 4]]).grade >= 2, 'garlic as a seasoning is fine');
+  assert.ok(best([['blueberry', 12]], [0, 1, 2, 3]).score > best([['blueberry', 12]]).score, 'sugar helps a sharp fruit pie'); assert.ok(best([['blueberry', 12]], [0, 1, 2, 3]).grade >= 2);
+  const sp = best([['potato', 4], ['turnip', 4], ['chilli', 4]], [0, 2]); assert.equal(sp.style, 'spiced'); assert.ok(sp.grade >= 2); assert.match(sp.name, /^(Spiced|Fiery) /);
+  assert.equal(best([['melon', 12]]).grade, 0, 'melon alone floods it'); assert.equal(best([['sunflower', 12]], [0, 4]).grade, 0, 'flowers are soapy');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
