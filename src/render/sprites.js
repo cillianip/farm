@@ -1053,6 +1053,11 @@ export const playerBob = frame => frame % 2 ? -1 : 0;   // body lifts a pixel mi
 // something; facing down the arm points at the camera so only the hand shows), 'drink' (hands to the mouth),
 // 'plant' (one arm reaching down to the soil).
 export const playerSprite = (dir, frame, pose = 'idle') => figureSprite(C, 'player', dir, frame, pose);
+// Build 281: co-op farmers. The host wears the red shirt; each friend who joins gets the next look, and their name tag the
+// shirt's colour so you can tell who is who across the field
+const FARMER_LOOKS = [{}, { shirt: '#4f8a3c', shirtDark: '#3b6b2c', hat: '#cdb67c', hatDark: '#a48f58' }, { shirt: '#e0a23a', shirtDark: '#b7801f', bib: '#5b4a8c', bibDark: '#44376b', strap: '#6e5da6' }, { shirt: '#7d5fb0', shirtDark: '#5f468c', hair: '#2e2018', bib: '#3f6b5a', bibDark: '#2f5244', strap: '#548a74' }];
+export const FARMER_TAGS = ['#f08a76', '#9bd877', '#f6c453', '#c9aaf2'];
+export const farmerSprite = (slot, dir, frame, pose = 'idle') => slot ? figureSprite({ ...C, ...FARMER_LOOKS[slot % FARMER_LOOKS.length] }, `farmer${slot}`, dir, frame, pose) : playerSprite(dir, frame, pose);
 export function figureSprite(C, key, dir, frame, pose = 'idle') {
   return sprite(`${key}${dir}${frame}${pose}`, 16, PLAYER_H, P => {
     const step = frame === 1 ? 1 : frame === 3 ? -1 : 0;      // which leg is forward

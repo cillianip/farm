@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 280,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 281,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -292,6 +292,7 @@ export const CONFIG = {
     fed: { mins: 180, work: 0.3, grade: 4 }, hot: { at: 0.12, full: 0.5, mins: 90, thirst: 1.5, gulp: 25 }, salty: { mins: 90, thirst: 1, gulp: 10 },
     queasy: { fresh: 0.5, mins: 120, walk: 0.2, energy: 5 } },
   // crateSpeed (Build 96): a delivery crate slows you from the first number (empty) to the second (full)
+  coop: { maxPlayers: 4 },   // Build 281: you and three friends on one farm
   player: { speed: 5.5, reach: 1.7, carrySpeed: 0.55, crateSpeed: [0.5, 0.3], pickUpSeconds: 0.5,     // tiles per second, tiles; carrying slows you; hold LMB this long to lift
     heavyAt: 40, heavySpeed: 0.75 },                                           // this many crops in your pockets and you walk slower
   inventory: { slots: 5, hotbar: 5, stack: 99, cropStack: [12, 24, 36], fertStack: 10 },   // pockets hold few crops (Build 85): a basket raises the stack; seeds are light and stack to 99; chests and counters stack to 99

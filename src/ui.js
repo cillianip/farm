@@ -8,6 +8,7 @@ import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColou
 import { soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
+import { farmerSprite, FARMER_TAGS } from './render/sprites.js';   // Build 281
 import { CHUNK_RANGE } from './world.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
@@ -829,8 +830,11 @@ export class UI {
   // Build 253: the planting plan: the beds as they stand, every planter's block on them; pick blocks, then pick a seed
   // Build 279: co-op on the same Wi-Fi: share this farm (make a code, paste the reply) or join one (paste the code, send a reply).
   // The codes go by copy and paste, however you like to send them; nothing passes through any server.
+  // Build 279/281: co-op. Not in a game: Host a game, or Join one. The host's side is the lobby: four slots, an invite for
+  // each friend (a code each way), which farm, and Play. A guest's side: the code steps, then the same lobby until the host
+  // presses Play. In a game already going the host can still invite: the newcomer comes in by the house.
   openCoop() {
-    const g = this.game, C = g.coop, U = this.coopUI || (this.coopUI = { code: '', reply: '', hostIn: '', joinIn: '', err: '', busy: '' });
+    const g = this.game, C = g.coop, U = this.coopUI || (this.coopUI = { code: '', hostIn: '', joinIn: '', reply: '', err: '', busy: '', mode: '', name: '' });
     const box = (val, ro, ph, on) => { const t = el('textarea', 'coop-code'); t.value = val; t.readOnly = ro; t.placeholder = ph || ''; t.spellcheck = false; t.rows = 3; if (on) t.oninput = () => on(t.value); if (ro) t.onclick = () => t.select(); return t; };
     // Build 280: on a plain http address (a phone opening the host's Mac) the browser's clipboard is shut, so the old way of copying
     // stands in; the button itself says whether it worked, since a toast hides behind the panel
@@ -839,18 +843,26 @@ export class UI {
       b.textContent = ok ? 'Copied' : 'Select the code above and copy it'; b.classList.toggle('done', ok); clearTimeout(b.tm); b.tm = setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 2500); }; return b; };
     const status = (who, body) => { const st = C.status; if (st?.who !== who) return; body.appendChild(el('div', `pc-note coop-status ${st.kind === 'ok' ? 'good' : st.kind === 'fail' ? 'warn' : 'wait'}`, esc(st.text))); };
     const run = (what, fn) => async () => { U.err = ''; U.busy = what; this.refresh(); try { await fn(); } catch (e) { U.err = e.message || String(e); } U.busy = ''; if (this.openPanel?.key === 'coop') this.refresh(); };
-    this.show('Co-op', body => {
-      body.appendChild(el('div', 'pc-note', 'Play one farm together on the same Wi-Fi: one purse, one farm. For now a friend who joins watches your farm live; working it together comes next. You swap a code each way once, by copy and paste (a message, AirDrop, anything); then the link holds until one of you closes the game.'));
-      if (U.err) body.appendChild(el('div', 'pc-note warn', esc(U.err)));
-      if (C.watching) {
-        body.appendChild(el('div', 'pc-sec', `Watching ${esc(C.host)}'s farm`));
-        body.appendChild(el('div', 'pc-note', 'Their farm runs on their computer and is saved there. Yours is safe and untouched; Leave takes you back to it. A copy of theirs is kept in your browser in case theirs is ever lost.'));
-        const b = el('button', 'primary', 'Leave'); b.onclick = () => C.leave(`Back on your own farm`); body.appendChild(b); return;
-      }
-      // sharing your farm
-      body.appendChild(el('div', 'pc-sec', 'Share your farm'));
-      const guests = C.guests; if (guests.length) body.appendChild(el('div', 'pc-note good', `Watching now: ${guests.map(l => esc(l.name || 'a friend')).join(', ')}`));
-      const s1 = el('div', 'coop-step'); s1.appendChild(el('div', 'plan-step', '<b>1</b> Make your code and send it to your friend'));
+    const btn = (label, cls, fn, to) => { const b = el('button', cls, label); b.onclick = fn; to.appendChild(b); return b; };
+    // the four places at the table: each farmer in their colours, an empty place a shadow
+    const slots = (players, body) => { const row = el('div', 'coop-slots');
+      for (let k = 0; k < C.max; k++) { const P = players.find(q => q.slot === k), card = el('div', `coop-slot${P ? ' on' : ''}`), cv = document.createElement('canvas'); cv.width = 16; cv.height = 22; cv.className = 'coop-face';
+        const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P ? k : 0, 'down', 0), 0, 0); card.appendChild(cv);
+        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', FARMER_TAGS[k]); row.appendChild(card); }
+      body.appendChild(row); };
+    const joinSteps = body => {
+      const j1 = el('div', 'coop-step'); j1.appendChild(el('div', 'plan-step', '<b>1</b> Paste the code the host sends you'));
+      j1.appendChild(box(U.joinIn, false, 'their code', v => { U.joinIn = v; }));
+      const rp = el('button', 'primary', U.busy === 'join' ? 'Making…' : 'Make my reply'); rp.disabled = !!U.busy; rp.onclick = run('join', async () => { U.reply = await C.join(U.joinIn); }); j1.appendChild(rp); body.appendChild(j1);
+      if (C.status?.who === 'guest' && C.status.kind === 'fail') U.reply = '';   // that reply is spent
+      if (U.reply) { const j2 = el('div', 'coop-step'); j2.appendChild(el('div', 'plan-step', '<b>2</b> Send this reply back to the host, then wait here'));
+        j2.appendChild(box(U.reply, true)); j2.appendChild(copyBtn(U.reply)); body.appendChild(j2); }
+      status('guest', body);
+      const row = el('div', 'coop-row'); btn('Start over', 'small', () => { C.hush(); C.role = null; C.status = null; U.joinIn = ''; U.reply = ''; U.err = ''; this.refresh(); }, row); btn('Back', 'small', () => { C.hush(); C.role = null; C.status = null; U.joinIn = ''; U.reply = ''; U.mode = ''; U.err = ''; this.refresh(); }, row); body.appendChild(row);
+    };
+    const inviteSteps = body => {
+      body.appendChild(el('div', 'pc-sec', 'Invite a friend'));
+      const s1 = el('div', 'coop-step'); s1.appendChild(el('div', 'plan-step', '<b>1</b> Make a code and send it to your friend'));
       const mk = el('button', 'primary', U.busy === 'make' ? 'Making…' : U.code ? 'Make a new code' : 'Make my code'); mk.disabled = !!U.busy; mk.onclick = run('make', async () => { U.code = await C.invite(); U.hostIn = ''; }); s1.appendChild(mk);
       if (U.code) { s1.appendChild(box(U.code, true)); s1.appendChild(copyBtn(U.code)); }
       body.appendChild(s1);
@@ -858,26 +870,56 @@ export class UI {
         s2.appendChild(box(U.hostIn, false, 'their reply', v => { U.hostIn = v; }));
         const go = el('button', 'primary', U.busy === 'accept' ? 'Connecting…' : 'Connect'); go.disabled = !!U.busy; go.onclick = run('accept', async () => { await C.acceptReply(U.hostIn); U.code = ''; U.hostIn = ''; }); s2.appendChild(go); body.appendChild(s2); }
       status('host', body);
-      if (guests.length) { const st = el('button', 'small', 'Stop sharing'); st.onclick = () => { C.stopSharing(); this.refresh(); }; body.appendChild(st); }
-      // joining a friend's
-      body.appendChild(el('div', 'pc-sec', 'Join a friend\'s farm'));
-      const j1 = el('div', 'coop-step'); j1.appendChild(el('div', 'plan-step', '<b>1</b> Paste the code the host sends you'));
-      j1.appendChild(box(U.joinIn, false, 'their code', v => { U.joinIn = v; }));
-      const rp = el('button', 'primary', U.busy === 'join' ? 'Making…' : 'Make my reply'); rp.disabled = !!U.busy; rp.onclick = run('join', async () => { U.reply = await C.join(U.joinIn); }); j1.appendChild(rp); body.appendChild(j1);
-      if (C.status?.who === 'guest' && C.status.kind === 'fail') U.reply = '';   // that reply is spent
-      if (U.reply) { const j2 = el('div', 'coop-step'); j2.appendChild(el('div', 'plan-step', '<b>2</b> Send this reply back to the host. Their farm appears here once they paste it'));
-        j2.appendChild(box(U.reply, true)); j2.appendChild(copyBtn(U.reply)); body.appendChild(j2); }
-      status('guest', body);
+      if (U.code || U.hostIn) { const row = el('div', 'coop-row'); btn('Start over', 'small', () => { C.dropPending(); U.code = ''; U.hostIn = ''; U.err = ''; this.refresh(); }, row); body.appendChild(row); }
+    };
+    this.show('Co-op', body => {
+      if (U.err) body.appendChild(el('div', 'pc-note warn', esc(U.err)));
+      if (C.visiting) {   // on a friend's farm
+        body.appendChild(el('div', 'pc-sec', `${esc(C.host)}'s farm`)); slots(C.roster(), body);
+        body.appendChild(el('div', 'pc-note', 'You walk your own farmer here; working the farm together comes next. Their farm runs on their computer and is saved there. Yours is safe and untouched; Leave takes you back to it, and a copy of theirs is kept in your browser in case theirs is ever lost.'));
+        btn('Leave', 'primary', () => C.leave('Back on your own farm'), body); return;
+      }
+      if (C.inLobby) {   // linked, in the host's lobby
+        const L = C.lobby; body.appendChild(el('div', 'pc-sec', `${esc(C.host)}'s game`)); slots(C.roster(), body);
+        if (L) body.appendChild(el('div', 'coop-farm', `Farm: <b>${esc(L.farm)}</b>`));
+        body.appendChild(el('div', 'pc-note coop-status wait', L?.phase === 'play' ? 'The game is on: bringing you in…' : `Waiting for ${esc(C.host)} to press Play`));
+        btn('Leave', 'small', () => { C.leave('Left the game'); U.mode = ''; U.reply = ''; U.joinIn = ''; this.openCoop(); }, body); return;
+      }
+      if (C.role === 'joining' || U.mode === 'join') { body.appendChild(el('div', 'pc-sec', 'Join a game')); joinSteps(body); return; }
+      if (C.role === 'host' || U.mode === 'host') {
+        const lobby = !!g.title, hasSave = !!g.title?.hasSave, players = C.role === 'host' ? C.roster() : [{ slot: 0, name: g.state.player.name || 'You' }], n = players.length;
+        body.appendChild(el('div', 'pc-sec', lobby ? 'Your game' : 'Playing together')); slots(players, body);
+        if (n < C.max) inviteSteps(body); else body.appendChild(el('div', 'pc-note', `All ${C.max} places are taken.`));
+        if (lobby) {
+          body.appendChild(el('div', 'pc-sec', 'The farm'));
+          const pick = hasSave ? C.pick : 'new', row = el('div', 'coop-picks');
+          if (hasSave) btn(`Carry on: ${esc(g.state.player.name || 'your')}'s farm, ${S.seasonName(g.state)} ${S.seasonDay(g.state)}`, `coop-pick${pick === 'continue' ? ' sel' : ''}`, () => { C.setPick('continue'); this.refresh(); }, row);
+          btn('A new farm, everyone starts together', `coop-pick${pick === 'new' ? ' sel' : ''}`, () => { C.setPick('new'); this.refresh(); }, row); body.appendChild(row);
+          if (pick === 'new' && hasSave) body.appendChild(el('div', 'pc-note', 'Your farm now is put aside, not lost: Settings → Save still has it.'));
+          let nameIn = null; if (pick === 'new' && !g.state.player.name) { nameIn = el('input'); nameIn.type = 'text'; nameIn.maxLength = 14; nameIn.className = 'label-name'; nameIn.placeholder = 'your name'; nameIn.value = U.name; nameIn.oninput = () => { U.name = nameIn.value; }; body.appendChild(nameIn); }
+          const go = btn(`Play · ${n} ${n === 1 ? 'player' : 'players'}`, 'primary coop-play', () => { if (pick === 'new') C.pick = 'new'; const nm = (U.name || '').trim().replace(/\s+/g, ' '); U.code = ''; U.hostIn = ''; U.mode = ''; C.dropPending(); C.play(nm || null); }, body);
+          if (n < 2) { go.disabled = true; body.appendChild(el('div', 'pc-note', 'Play opens once a friend has joined. To play alone, close this and pick from the title.')); }
+        } else body.appendChild(el('div', 'pc-note', 'Friends who join now come in by the house.'));
+        const row = el('div', 'coop-row');
+        if (C.guests.length) btn('Close the game', 'small', () => { C.stopSharing(); U.code = ''; U.hostIn = ''; U.mode = ''; this.refresh(); }, row);
+        else btn('Back', 'small', () => { C.dropPending(); U.code = ''; U.hostIn = ''; U.mode = ''; U.err = ''; this.refresh(); }, row);
+        body.appendChild(row); return;
+      }
+      body.appendChild(el('div', 'pc-note', `Play one farm together on the same Wi-Fi, up to ${C.max} of you: one purse, one farm, a farmer each. You swap a code each way with each friend, by copy and paste (a message, AirDrop, anything); then the link holds until one of you closes the game. Nothing goes through the internet.`));
+      const row = el('div', 'coop-choose');
+      btn(g.title ? 'Host a game' : 'Invite friends to this farm', 'primary', () => { U.mode = 'host'; U.err = ''; this.refresh(); }, row);
+      btn('Join a game', 'primary', () => { U.mode = 'join'; U.err = ''; this.refresh(); }, row); body.appendChild(row);
       body.appendChild(el('div', 'pc-note', 'Both of you need the same version of the game: if one of you has just updated, both refresh the page first. Each code works once.'));
     }, 'coop');
   }
-  // the line under the screen while a farm is shared or watched
+  // the line under the screen while a farm is shared or visited
   coopBanner() {
     const C = this.game.coop; let b = document.getElementById('coop-banner');
-    const txt = C?.watching ? `Watching ${esc(C.host)}'s farm · Esc, then Co-op, to leave` : C?.role === 'host' && C.guests.length ? `Sharing your farm with ${C.guests.map(l => esc(l.name || 'a friend')).join(', ')}` : '';
+    const txt = C?.visiting ? `On ${esc(C.host)}'s farm · Esc, then Co-op, to leave` : C?.role === 'host' && C.guests.length && !this.game.title ? `Playing with ${C.guests.map(l => esc(l.name || 'a friend')).join(', ')}` : '';
     if (!txt) { if (b) b.remove(); return; }
     if (!b) { b = el('div'); b.id = 'coop-banner'; document.getElementById('game').appendChild(b); } b.innerHTML = txt;
   }
+  setGuest(on) { document.getElementById('game')?.classList.toggle('coop-guest', !!on); this.coopBanner(); }
   // Build 278: the farm map (M, or the map button by the pockets): the whole farm from above, each part coloured by what it is for
   openMap() {
     const s = this.state;
@@ -2658,8 +2700,8 @@ export class UI {
     if (!text) { c.classList.remove('on'); return; }
     c.textContent = text; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
   }
-  showSkip(fn) { let b = document.getElementById('skip'); if (!b) { b = el('button', null, 'Skip ▸'); b.id = 'skip'; document.getElementById('game').appendChild(b); } b.onclick = () => fn(); b.classList.remove('hidden'); }
-  hideSkip() { const b = document.getElementById('skip'); if (b) b.classList.add('hidden'); }
+  showSkip(fn) { document.getElementById('game')?.classList.add('cut'); let b = document.getElementById('skip'); if (!b) { b = el('button', null, 'Skip ▸'); b.id = 'skip'; document.getElementById('game').appendChild(b); } b.onclick = () => fn(); b.classList.remove('hidden'); }
+  hideSkip() { const b = document.getElementById('skip'); if (b) b.classList.add('hidden'); document.getElementById('game')?.classList.remove('cut'); }
   hideTitle() { const root = document.getElementById('title'); if (root) root.classList.add('hidden'); }
   // Build 202: the stats panel, three tabs. What the farm has done, its crops one by one, and where the money came from.
   openStats() {
@@ -2731,7 +2773,7 @@ export class UI {
       // sound: three sliders and a mute, kept in the browser rather than the save
       const snd = g.sound, P = snd.prefs;
       { const b = el('button', 'primary', 'Statistics'); b.onclick = () => this.openStats(); body.appendChild(b); }   // Build 202
-      { const b = el('button', 'primary', g.coop?.watching ? 'Co-op: leave' : 'Co-op (same Wi-Fi)'); b.onclick = () => this.openCoop(); body.appendChild(b); }   // Build 279
+      { const b = el('button', 'primary', g.coop?.visiting ? 'Co-op: leave' : 'Co-op (same Wi-Fi)'); b.onclick = () => this.openCoop(); body.appendChild(b); }   // Build 279
       body.appendChild(el('div', 'pc-sec', 'Sound'));
       const slider = (label, key) => {
         const row = el('div', 'set-row'); row.appendChild(el('span', null, label));

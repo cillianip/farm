@@ -848,3 +848,21 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 @keyframes coopWait { 50% { border-color: #e9a93a; } }
 button.small.done { background: #cfe6a8; }
 .t-row .t-small { flex: 1 0 auto; }
+/* Build 281: the co-op lobby: four places at the table, the farm to play, Play */
+.coop-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 10px; }
+.coop-slot { --tag: #8a6a44; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 7px; background: #efe0bb; border: 2px dashed #c9a86c; min-width: 0; }
+.coop-slot.on { background: #fff8e6; border: 2px solid #3b2314; box-shadow: inset 0 -4px 0 var(--tag); }
+.coop-face { width: 48px; height: 66px; image-rendering: pixelated; }
+.coop-slot:not(.on) .coop-face { filter: brightness(0); opacity: .14; }
+.coop-name { font-size: 9px; color: #3b2314; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coop-slot:not(.on) .coop-name { color: #a08560; }
+.coop-role { font-size: 7px; color: #8a6a44; min-height: 8px; }
+.coop-farm { font-size: 9px; color: #5a3a1e; margin: 4px 0; }
+.coop-picks { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.coop-pick { text-align: left; background: #f9efd6; border: 2px solid #c9a86c; padding: 8px 10px; font-size: 9px; color: #5a3a1e; }
+.coop-pick.sel { background: #fff6dd; border-color: #3b2314; box-shadow: 0 0 0 2px #f6c45399, inset 4px 0 0 #6fa04a; color: #3b2314; }
+.coop-play { display: block; width: 100%; margin: 10px 0 4px; padding: 10px; font-size: 12px; }
+.coop-play:disabled { opacity: .5; }
+.coop-row { display: flex; gap: 8px; margin-top: 8px; }
+.coop-choose { display: flex; gap: 10px; margin: 10px 0; } .coop-choose button { flex: 1; padding: 12px 6px; font-size: 11px; }
+#game.cut #coop-banner { display: none; }   /* Build 281: not over a cutscene */

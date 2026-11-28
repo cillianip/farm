@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
 import { UI, itemIcon } from './ui.js';
-import { Coop } from './coop.js';   // Build 279
+import { Coop, SPOTS } from './coop.js';   // Build 279
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
 import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
@@ -13,7 +13,7 @@ import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
-import { fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, FARMER_TAGS, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -129,13 +129,14 @@ export class Game {
   // Skip, Esc, Space or Enter jumps to the end.
   startArrival() {
     this.intro = { t: 0, cap: '' }; this.arrive = null;
-    const p = this.state.player; p.x = 42.6; p.y = 27.6; p.dir = 'left';
+    const p = this.state.player, o = this.arrivalOffset(); p.x = 42.6 + o; p.y = 27.6; p.dir = 'left';
     this.ui.showSkip(() => this.endArrival());
   }
+  arrivalOffset() { return this.coop?.visiting ? this.coop.slot * 0.9 : 0; }   // Build 281: friends arriving together walk in a line, not on top of each other
   updateArrival(dt) {
     if (this.intro) { this.intro.t += dt; if (this.intro.t >= INTRO_LEN) { this.intro = null; this.arrive = { stage: 'walk', t: 0, all: 0, stepT: 0, path: [[33.6, 27.6], [31.5, 27.6], [30.5, 25.2], [30.5, 21.2], [28.5, 19.6]], seg: 0 }; this.ui.caption(''); } return; }
     const A = this.arrive, p = this.state.player, name = p.name || 'farmer'; A.t += dt; A.all += dt;
-    const walkTo = (tx, ty, sp) => { const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), st = sp * dt; if (d <= st) { p.x = tx; p.y = ty; return true; } p.x += dx / d * st; p.y += dy / d * st; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); this.moving = true; this.walkT += dt; A.stepT -= dt; if (A.stepT <= 0) { A.stepT = 0.34; this.sound.play('step'); } return false; };
+    const AO = this.arrivalOffset(), walkTo = (tx, ty, sp) => { tx += AO; const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), st = sp * dt; if (d <= st) { p.x = tx; p.y = ty; return true; } p.x += dx / d * st; p.y += dy / d * st; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); this.moving = true; this.walkT += dt; A.stepT -= dt; if (A.stepT <= 0) { A.stepT = 0.34; this.sound.play('step'); } return false; };
     this.moving = false;
     if (A.stage === 'walk') { if (walkTo(37.6, 27.6, 1.9)) { A.stage = 'breath'; A.t = 0; p.dir = 'up'; } }
     else if (A.stage === 'breath') { if (A.t > 1.8) { A.stage = 'deed'; A.t = 0; } }
@@ -173,13 +174,13 @@ export class Game {
   cardCheck() { const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
   endArrival() {
     if (!this.intro && !this.arrive && !this.cut) return;
-    const p = this.state.player; p.x = PLAYER_START.x; p.y = PLAYER_START.y; p.dir = 'down';
+    const p = this.state.player, [ox, oy] = this.coop?.visiting ? SPOTS[this.coop.slot % SPOTS.length] : [0, 0]; p.x = PLAYER_START.x + ox; p.y = PLAYER_START.y + oy; p.dir = 'down';
     this.intro = null; this.arrive = null; this.cut = null; this.moving = false; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now();
     this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · Esc for settings. Seeds: the market, down the track by the MARKET sign.');
   }
 
   toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
-  save() { if (this.demo || this.title || this.coop?.watching) return; saveLocal(this.state); this.lastSave = performance.now(); }
+  save() { if (this.demo || this.title || this.coop?.visiting) return; saveLocal(this.state); this.lastSave = performance.now(); }
   exportSave() { return serialize(this.state); }
   importSave(text) { const { state } = openSave(text); this.state = state; this.save(); this.ui.refresh(); }   // upgraded like a stored save
   retryRescue(text) { this.importSave(text); dropRescue(); }
@@ -197,7 +198,7 @@ export class Game {
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
-      if (this.coop?.watching && !['escape', 'm'].includes(k)) return;   // Build 279: watching a friend's farm: only the map and the settings
+      if (this.coop?.visiting && !['escape', 'm', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) return;   // Build 281: on a friend's farm: walk, the map and the settings, for now
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
       else if (k === 'e') this.interactKey();
@@ -211,6 +212,7 @@ export class Game {
       else if (k === 'escape' && !this.sleeping) this.ui.openSettings();   // nothing open: the settings (sound, save)
     });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    document.addEventListener('pointerdown', () => this.sound.unlock(), true);   // Build 281: any press on the page lets the music start (a browser allows sound only after one), panels and buttons included
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
@@ -225,7 +227,7 @@ export class Game {
   }
   // Press on a movable object: a short press uses it, holding lifts it. Everything else acts on press.
   mouseDown() {
-    if (this.coop?.watching) { const R = this.hudRects?.map, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) this.ui.openMap(); return; }   // Build 279: a guest only looks
+    if (this.coop?.visiting) { const R = this.hudRects?.map, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) this.ui.openMap(); return; }   // Build 279: a guest only looks, for now
     const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), slot = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
     if (slot >= 0) { this.drag = { from: slot, x0: this.mouse.x, y0: this.mouse.y, moved: false }; return; }
     { const R = this.hudRects?.sign, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openProblems(); }   // Build 260
@@ -660,7 +662,7 @@ export class Game {
     const gap = now - this.last, dt = Math.min(0.1, gap / 1000); this.last = now; this.realDt = Math.min(0.5, gap / 1000);   // Build 174: the walk keeps real time, so slow frames can't stretch it
     const t0 = performance.now();
     try { this.update(dt, now); } catch (e) { this.fault(e, 'update'); }
-    try { this.coop?.tick(now); } catch (e) { this.fault(e, 'coop'); }   // Build 279: the host sends the farm to whoever watches
+    try { this.coop?.tick(now, dt); } catch (e) { this.fault(e, 'coop'); }   // Build 279: the host sends the farm to whoever watches
     const t1 = performance.now();
     try { this.render(now); } catch (e) { this.fault(e, 'render'); }
     const t2 = performance.now(), work = t2 - t0;
@@ -690,7 +692,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.watching) { this.coop.follow(dt); this.followCam(s); this.hit = null; this.updateLoops(dt); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.intro && !this.arrive) { this.moving = false; if (!this.ui.openPanel) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hit = null; this.updateLoops(dt); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     if (this.stairs) this.updateStairs(dt);
@@ -776,12 +778,7 @@ export class Game {
     for (const f of this.flying) f.t += dt; this.flying = this.flying.filter(f => f.t < FLY_SECS);
     if (s.noonRun) { const r = s.noonRun; s.noonRun = null; this.ui.toast(`The midday run: ${r.crates} ${r.crates === 1 ? 'crate' : 'crates'} sold for ${formatMoney(r.total)}. Back at 1pm.`); this.sound.play('coin'); const Ts = S.truckSpotOf(s); if (!s.market?.at) this.addFloat(`+${formatMoney(r.total)}`, Ts.x + Ts.w / 2, Ts.y - 0.5, '#f6c453'); this.save(); }   // Build 218
     if (s.pushed?.length) { const P = this.pushAt || (this.pushAt = new Map()); for (const e of s.pushed) { const bed = S.truckOf(s, e.b || 0)?.bed || []; if (e.idx < bed.length) this.flying.push({ idx: e.idx, x0: e.x + 0.05, y0: e.y - 0.2, t: 0, b: e.b || 0 }); for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(s.world, e.x + dx, e.y + dy); if (t?.obj?.kind === 'pusher') P.set((e.y + dy) * s.world.w + e.x + dx, performance.now() + 500); } } delete s.pushed; if (!this.sleeping) this.sound.play('stake'); }   // Build 198: a pusher shoved a crate onto the truck
-    { // a footfall when a foot lands in the walk animation (frames 1 and 3): the sound, and a print left behind
-      const frame = this.moving && !this.action ? Math.floor(this.walkT * 7) % 4 : 0;
-      if (frame !== this.lastFrame && (frame === 1 || frame === 3)) { const p = s.player; let surf = 'grass'; if (s.market?.at) surf = M.paved(p.x, p.y) ? 'track' : 'grass'; else { const t = tileAt(s.world, Math.floor(p.x), Math.floor(p.y)); surf = t?.track ? 'track' : t?.tilled ? 'soil' : 'grass'; } this.sound.footfall(surf); }
-      this.lastFrame = frame;
-      for (const f of this.prints) f.t += dt; if (this.prints.length && this.prints[0].t > 9) this.prints = this.prints.filter(f => f.t < 9);
-    }
+    this.footsteps(s, dt);
     this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping, CZ.inVault(s) ? 1 : CZ.inCellar(s) || HL.inHall(s) ? 0.75 : 0);   // snow falls quietly; Build 210: muffled down in the cellar, gone in the Vault
     this.updateLoops(dt);
     if ((this.cardT = (this.cardT || 0) - dt) <= 0) { this.cardT = 2; this.cardCheck(); }   // Build 259
@@ -817,14 +814,14 @@ export class Game {
     let dx = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
     let dy = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
-    const fork = this.state.forklift?.mounted, wheels = fork || this.state.barrow?.held;
+    const V = this.coop?.visiting, fork = !V && this.state.forklift?.mounted, wheels = fork || (!V && this.state.barrow?.held);   // Build 281: a guest walks on their own feet, not the host's wheels
     if (!dx && !dy) { this.walkT = 0; this.rollV = 0; return; }
     const len = Math.hypot(dx, dy); dx /= len; dy /= len;
     p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
     if (fork) this.state.forklift.face = p.dir;   // Build 94: the forklift faces the way you drive, up and down too
     // Build 87: wheels take a moment to get going, the forklift longer than the barrow; feet don't
     this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork ? 0.5 : 0.3)) : 1;
-    const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (this.state.barrow?.held ? CONFIG.barrow.speed : 1) * (this.state.forklift?.mounted ? CONFIG.forklift.speed : 1) * wf;
+    const wf = V ? 1 : S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * (V ? 1 : S.carryFactor(this.state)) * (!V && this.state.barrow?.held ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed : 1) * wf;
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
     const free = HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !isBlockedAt(w, x - rad, y - rad) && !isBlockedAt(w, x + rad, y - rad) && !isBlockedAt(w, x - rad, y + rad) && !isBlockedAt(w, x + rad, y + rad);
@@ -844,14 +841,21 @@ export class Game {
     if (wheels && this.rollV > 0.5 && Math.hypot(p.x - x0, p.y - y0) < sp * 0.15) {   // ran into something: a thud, a jolt, start again
       this.rollV = 0; if (!this.jolt) { this.jolt = 0.18; this.sound.play('drop'); }
     }
-    if (this.state.forklift?.mounted) { this.state.forklift.x = p.x - 0.5; this.state.forklift.y = p.y - 0.5; }   // the forklift is under you
-    if (this.state.barrow?.held) {   // Build 92: in your hands, the way you face; Build 93: its wheel leaves a track
+    if (fork) { this.state.forklift.x = p.x - 0.5; this.state.forklift.y = p.y - 0.5; }   // the forklift is under you
+    if (!V && this.state.barrow?.held) {   // Build 92: in your hands, the way you face; Build 93: its wheel leaves a track
       const b = this.state.barrow; placeBarrow(b, p); this.trackDist = (this.trackDist || 0) + Math.hypot(p.x - x0, p.y - y0);
       if (this.trackDist >= 0.22) { this.trackDist = 0; const f = b.face, wx = f === 'right' ? b.dx + 16.5 / 16 : f === 'left' ? b.dx + 3.5 / 16 : b.dx + 0.5, wy = f === 'up' ? b.dy + 3 / 16 : b.dy + 14 / 16; this.prints.push({ x: wx, y: wy, t: 0, wheel: f === 'left' || f === 'right' ? 'h' : 'v' }); if (this.prints.length > 96) this.prints.shift(); }
     }
     this.printDist = (this.printDist || 0) + Math.hypot(p.x - x0, p.y - y0);   // a print every half tile or so, feet alternating
     if (this.printDist >= 0.55) { this.printDist = 0; const side = p.dir === 'left' || p.dir === 'right'; this.leftFoot = !this.leftFoot; this.prints.push({ x: p.x + (this.leftFoot ? -0.14 : 0.14) * (side ? 0.4 : 1), y: p.y + (side ? (this.leftFoot ? -0.06 : 0.06) : 0), t: 0 }); if (this.prints.length > 64) this.prints.shift(); }
     this.walkT += dt * Math.max(0.5, wf); this.moving = true;
+  }
+  // a footfall when a foot lands in the walk animation (frames 1 and 3): the sound, and a print left behind
+  footsteps(s, dt) {
+    const frame = this.moving && !this.action ? Math.floor(this.walkT * 7) % 4 : 0;
+    if (frame !== this.lastFrame && (frame === 1 || frame === 3)) { const p = s.player; let surf = 'grass'; if (s.market?.at) surf = M.paved(p.x, p.y) ? 'track' : 'grass'; else { const t = tileAt(s.world, Math.floor(p.x), Math.floor(p.y)); surf = t?.track ? 'track' : t?.tilled ? 'soil' : 'grass'; } this.sound.footfall(surf); }
+    this.lastFrame = frame;
+    for (const f of this.prints) f.t += dt; if (this.prints.length && this.prints[0].t > 9) this.prints = this.prints.filter(f => f.t < 9);
   }
   // Running things you can hear when near: each loop's level is how close the nearest one is. Nothing while asleep or on the road.
   updateLoops(dt) {
@@ -971,7 +975,7 @@ export class Game {
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
-    if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
+    if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.slot : 0); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     const ctx = this.ctx, s = this.state, w = s.world;
@@ -1215,6 +1219,7 @@ export class Game {
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
     this.pushPrints(ctx, cx, cy, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    if (!this.title) for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => this.drawFarmer(ctx, P, cx, cy, true) });   // Build 281: the others on the farm
     if (this.bird) {
       const f = this.bird.t / CONFIG.bird.flightSeconds, bx = (this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200), by = (this.bird.y - 2.5) * T - cy + Math.sin(f * Math.PI * 4) * 6;
       drawables.push({ y: 1e9, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect((this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200) - 12, (this.bird.y + 0.5) * T - cy - 3, 24, 6); ctx.drawImage(birdSprite(Math.floor(now / 110) % 2), bx - 6 * CONFIG.scale, by, 12 * CONFIG.scale, 10 * CONFIG.scale); if (this.bird.dropped && f < 0.75) { const d = (f - 0.5) / 0.25; ctx.drawImage(splatSprite(), (this.bird.x + 0.5) * T - cx - 8, by + d * ((this.bird.y + 0.5) * T - cy - by), 16, 16); } } });
@@ -1222,7 +1227,7 @@ export class Game {
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
     { // the E marker (Build 88): a key cap over the station E opens. It fades in and out and slides when the station changes
-      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.arrive && !this.coop?.watching ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
+      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.arrive && !this.coop?.visiting ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
       const M = this.eMark = this.eMark || { x: 0, y: 0, a: 0 }, dt = Math.min(0.1, (now - (M.t || now)) / 1000); M.t = now;
       if (show) { const gx = t.b.x + t.b.w / 2, gy = t.b.y - 0.02; if (M.a < 0.05) { M.x = gx; M.y = gy; } else { const k = Math.min(1, dt * 14); M.x += (gx - M.x) * k; M.y += (gy - M.y) * k; } }
       M.a = Math.max(0, Math.min(1, M.a + (show ? 6 : -6) * dt));
@@ -1286,6 +1291,7 @@ export class Game {
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
+    if (this.coop?.visiting) { drawables.push({ y: p.y, draw: () => this.drawFarmer(ctx, { ...p, slot: this.coop.slot, moving: this.moving, walkT: this.walkT }, cx, cy, false) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
@@ -1302,6 +1308,15 @@ export class Game {
       try { this.drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame); } finally { if (fx0) ctx.restore(); }
     } });
     return { p, px, py };
+  }
+  // Build 281: a co-op farmer: the shadow, the figure in their slot's colours, and (for the others) their name above
+  drawFarmer(ctx, P, cx, cy, tag) {
+    const u = CONFIG.scale, frame = P.moving ? Math.floor(P.walkT * 7) % 4 : 0, px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(P.x * T) - cx - 10, Math.round(P.y * T) - cy + 6, 20, 5);
+    ctx.drawImage(farmerSprite(P.slot || 0, P.dir || 'down', frame), px, py, T, PLAYER_H * u);
+    if (!tag || !P.name) return;
+    const sc = Math.max(2, u - 1), tw = textWidth(P.name, sc), lx = Math.round(P.x * T - cx - tw / 2), ly = py - 7 * sc - 4;
+    ctx.fillStyle = 'rgba(28,20,14,0.8)'; ctx.fillRect(lx - 3, ly - 3, tw + 6, 5 * sc + 6); drawText(ctx, P.name, lx, ly, FARMER_TAGS[(P.slot || 0) % FARMER_TAGS.length], sc, null);
   }
   // Build 270: what you last ate, on you: hot (red cheeks, sweat running off), salty (a thought of water), warmed through
   // (steam off the head), a sugar rush (dust at the feet as you go), well fed (a sparkle now and then)
