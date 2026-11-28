@@ -18,8 +18,19 @@ export const savedLook = () => { try { return (+localStorage.getItem(LOOK_KEY) |
 
 // Build 282: what is each farmer's own, not the farm's: pockets, what is held over the head, energy and needs, food effects.
 // A guest keeps theirs across each copy of the farm the host sends; the host's own are kept aside to draw the host by.
-export const OWN_KEYS = ['inventory', 'carrying', 'energy', 'energyMax', 'hunger', 'thirst', 'effects'];
-const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots), pocket: true, basket: 0 }, carrying: null, energy: CONFIG.energy.max, energyMax: CONFIG.energy.max, hunger: 100, thirst: 100, effects: {} });
+export const OWN_KEYS = ['inventory', 'carrying', 'carriedCrate', 'carriedThing', 'carriedChest', 'energy', 'energyMax', 'hunger', 'thirst', 'effects'];
+// a friend arrives with their own hoe and watering can: the rack's pair is the host's
+const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots), slots: [{ kind: 'tool', tool: 'hoe', qty: 1 }, { kind: 'tool', tool: 'can', qty: 1 }, ...new Array(Math.max(0, CONFIG.inventory.slots - 2)).fill(null)], pocket: true, basket: 0 }, carrying: null, carriedCrate: null, carriedThing: null, carriedChest: null, energy: CONFIG.energy.max, energyMax: CONFIG.energy.max, hunger: 100, thirst: 100, effects: {}, canWater: 0 });
+// Build 284: the game's own hands, per farmer: what is in hand, the action running, a press being held, the cursor and the
+// rest. The host keeps a set for each guest and swaps it in to run their clicks (game.asGuest)
+export const GUEST_HANDS = ['selected', 'action', 'press', 'hit', 'mouse', 'mouseHeld', 'holdFrom', 'lastHoldKey', 'holdT', 'dropAgain', 'drag', 'forkAnim', 'rollV', 'jolt', 'moving', 'walkT', 'landMode', 'heldKey', 'heldLabel', 'wasTired', 'wasHeavy', 'hotbarHover', 'playerFx', 'trip', 'travelling', 'stairs'];
+const hands = () => ({ selected: 0, action: null, press: null, hit: null, mouse: { x: 0, y: 0, tx: 0, ty: 0, inside: true }, mouseHeld: false, holdFrom: null, lastHoldKey: null, holdT: 0, dropAgain: false, drag: null, forkAnim: null, rollV: 0, jolt: 0, moving: false, walkT: 0, landMode: false, heldKey: '', heldLabel: null, wasTired: false, wasHeavy: false, hotbarHover: -1, playerFx: null, trip: null, travelling: false, stairs: null });
+// how a farmer looks this moment, for every screen: where, which way, at what, what in hand, what overhead, what they ate
+function pose(base, own, g, extra) {
+  const a = g.action, slots = own.inventory?.slots || [], held = a ? slots[a.slot] : slots[g.selected];
+  const fx = {}; for (const [k, e] of Object.entries(own.effects || {})) if (e) fx[k] = e;
+  return { ...base, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, x: a.x, y: a.y } : null, held: held || null, carrying: own.carrying || null, cc: own.carriedCrate || null, ct: own.carriedThing || null, ch: own.carriedChest || null, fx, ...extra };
+}
 
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
@@ -75,9 +86,67 @@ export class Coop {
     if (this.role === 'guest') { this.look = k; if (!this.own) setPlayerLook(k); this.links[0]?.send({ t: 'look', look: k }); this.redraw(); }
     else { setPlayerLook(k); if (this.role === 'host') this.sendLobby(); else this.redraw(); }
   }
+  // Build 284: a guest's farmer on the host: their things (kept in the farm's save by name, so they come back to them), their
+  // hands, where they stand and point, and a screen and speaker of their own (words and sounds go to them)
+  makeCtx(l) {
+    const s = this.game.state, book = s.coopPlayers || (s.coopPlayers = {}), own = book[l.name] || (book[l.name] = freshOwn()), [dx, dy] = SPOTS[l.slot % SPOTS.length];
+    const C = { slot: l.slot, name: l.name, link: l, own, g: hands(), player: { x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', name: l.name }, wx: PLAYER_START.x, wy: PLAYER_START.y, sent: '' };
+    let lastNote = 0; const send = m => l.send(m);
+    C.ui = new Proxy({}, { get: (_, k) => {
+      if (k === 'toast') return msg => { if (msg) send({ t: 'toast', msg }); };
+      if (k === 'openPanel') return null;
+      const v = this.ui[k]; if (typeof v !== 'function') return v;
+      if (/^open/.test(k)) return () => { if (performance.now() - lastNote > 3000) { lastNote = performance.now(); send({ t: 'toast', msg: 'Opening things comes in the next step: for now the host opens it' }); } };
+      return () => {};
+    } });
+    C.sound = new Proxy({}, { get: (_, k) => k === 'play' ? name => this.shareSound(name, C.player.x, C.player.y) : () => {} });
+    return C;
+  }
+  get ctxs() { return this.guests.map(l => l.C).filter(Boolean); }
+  // a guest pressed, let go, right-clicked or swapped two pockets: the host does it as them, now
+  guestInput(C, m) {
+    const g = this.game; if (!C || this.phase !== 'play' || g.sleeping || g.intro || g.arrive) return;
+    if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouse = g.guestMouse(C.wx, C.wy);
+    g.asGuest(C, () => {
+      if (m.k === 'down') { g.mouseHeld = true; g.aimHit(); g.mouseDown(); }
+      else if (m.k === 'up') { g.mouseHeld = false; g.lastHoldKey = null; g.holdT = 0; g.mouseUp(); }
+      else if (m.k === 'right') { g.aimHit(); g.rightClick(); }
+      else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
+    });
+    this.touched(C, true);
+  }
+  // every frame on the host: each guest's action runs on, their held button sweeps, and so on
+  guestTicks(dt) {
+    const g = this.game; if (this.role !== 'host' || this.phase !== 'play') return;
+    for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); this.touched(C, a0 !== C.g.action || p0 !== C.g.press); }
+  }
+  // after a guest did something: their pockets and needs back to them if changed, and the farm to everyone soon
+  touched(C, changed) {
+    const j = JSON.stringify(C.own); if (j !== C.sent) { C.sent = j; C.link.send({ t: 'own', own: C.own }); changed = true; }
+    if (changed) this.dirty = true;
+  }
+  // a new morning: guests wake rested too (Build 284: their hunger and thirst wait for the step where everyone sleeps)
+  morning() { if (this.role !== 'host') return; for (const C of this.ctxs) { C.own.energy = C.own.energyMax || CONFIG.energy.max; this.touched(C, true); } }
+  markDirty() { if (this.role === 'host') this.dirty = true; }
+  // everyone's pose, for the 15-a-second message: the host, then each guest
+  poses() {
+    const g = this.game, s = g.state, p = s.player, own = {}; for (const k of OWN_KEYS) own[k] = s[k];
+    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving, away: !!s.market?.at || !!g.trip }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
+    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, moving: !!C.g.moving }, C.own, C.g, {})); }
+    return out;
+  }
+  // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
+  shareFloat(text, x, y, color) { if (this.role === 'host' && this.phase === 'play') for (const l of this.guests) l.send({ t: 'float', a: [text, x, y, color] }); }
+  shareSound(name, x, y, fromFarm = false) {
+    if (this.role !== 'host' || this.phase !== 'play') return;
+    const g = this.game, p = g.state.player; if (!fromFarm && !g.state.market?.at && Math.hypot(x - p.x, y - p.y) < 9) g.sound.play(name);   // the host hears a guest's work nearby
+    for (const l of this.guests) l.send({ t: 'sfx', n: name, x, y });
+  }
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
-    if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } } return; }
+    if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
+      const C = l.C; if (C) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.g.moving = !!m.moving; if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouseHeld = !!m.held && C.g.mouseHeld; const n = C.own.inventory?.slots?.length || 1; if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0)); } return; }
+    if (m.t === 'in' && l.C) { this.guestInput(l.C, m); return; }
     if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === (m.look | 0) % LOOK_COUNT) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
     if (m.build !== CONFIG.build) { l.send({ t: 'old', build: CONFIG.build }); l.old = true; setTimeout(() => l.close(), 300); this.say('host', 'fail', `${m.name || 'Your friend'} has a different version of the game (build ${m.build}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.`); return; }
@@ -86,7 +155,7 @@ export class Coop {
     this.peers.set(slot, { slot, name: l.name, look: l.look, x: 0, y: 0, tx: 0, ty: 0, dir: 'down', moving: false, walkT: 0, seen: false });
     l.send({ t: 'welcome', host: this.game.state.player.name || 'Host', build: CONFIG.build, slot, look: l.look });
     this.sendLobby();
-    if (this.phase === 'play') { l.send({ t: 'start', fresh: false }); this.sendFarm(true); }
+    if (this.phase === 'play') { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: false }); this.sendFarm(true); l.send({ t: 'own', own: l.C.own }); }
     this.ui.toast(`${l.name} joined`); this.say('host', 'ok', `Linked: ${l.name} is in`); this.game.sound.play('ui');
   }
   // what the guests' lobby shows: who is in, and which farm
@@ -107,16 +176,14 @@ export class Coop {
     if (this.role === 'host') {
       const G = this.guests; if (!G.length) { this.sentPhase = this.phase; return; }
       const ph = this.phase;
-      if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) l.send({ t: 'start', fresh: this.fresh }); this.fresh = false; this.sendFarm(true); } }
+      if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: this.fresh }); l.send({ t: 'own', own: l.C.own }); } this.fresh = false; this.sendFarm(true); } else for (const l of G) l.C = null; }
       if (ph !== 'play') return;
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
-      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const g = this.game, p = g.state.player, a = g.action, ps = [{ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving, away: !!g.state.market?.at || !!g.trip, sel: g.selected, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, slot: a.slot, x: a.x, y: a.y } : null }];
-        for (const l of G) { const P = this.peers.get(l.slot); if (P?.seen) ps.push({ slot: l.slot, name: l.name, look: l.look, x: P.tx, y: P.ty, dir: P.dir, moving: P.moving }); }
-        for (const l of G) l.send({ t: 'all', ps }); }
-      if (now - this.lastFarm >= FARM_EVERY) this.sendFarm();
+      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const ps = this.poses(); for (const l of G) l.send({ t: 'all', ps }); }
+      if (now - this.lastFarm >= FARM_EVERY || (this.dirty && now - this.lastFarm >= 200)) { this.dirty = false; this.sendFarm(); }   // Build 284: soon after anyone changes the farm
     } else if (this.visiting && now - this.lastMe >= ME_EVERY) {
-      this.lastMe = now; const g = this.game, p = g.state.player; this.links[0]?.send({ t: 'me', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving });
+      this.lastMe = now; const g = this.game, p = g.state.player, w = g.worldMouse(); this.links[0]?.send({ t: 'me', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, moving: !!g.moving, sel: g.selected, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), held: !!g.mouseHeld });
     }
   }
   async sendFarm(now = false) {
@@ -132,7 +199,10 @@ export class Coop {
     }
   }
   // who to draw on this screen: the others on the farm with you
-  others() { if (this.role !== 'host' && !this.visiting) return []; return [...this.peers.values()].filter(P => P.seen && !P.away); }
+  others() {
+    if (this.role === 'host') { const ps = this.phase === 'play' ? this.poses() : []; return [...this.peers.values()].filter(P => P.seen).map(P => ({ ...(ps.find(q => q.slot === P.slot) || {}), x: P.x, y: P.y, walkT: P.walkT, moving: P.moving })); }
+    if (!this.visiting) return []; return [...this.peers.values()].filter(P => P.seen && !P.away);
+  }
   gone(l) {
     this.links = this.links.filter(x => x !== l); if (this.pending === l) this.pending = null;
     if (l.tried && !l.name && !l.old) this.say('host', 'fail', NO_LINK);   // the reply was pasted but the link never opened
@@ -155,7 +225,11 @@ export class Coop {
     if (m.t === 'full') { this.full = m.max; return; }
     if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = mine.look | 0; } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; return; }
-    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) continue; seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.away; Object.assign(P, { name: q.name, look: q.look | 0, tx: q.x, ty: q.y, dir: q.dir, moving: !!q.moving, away: !!q.away, sel: q.sel || 0, act: q.act || null });
+    if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { for (const k of OWN_KEYS) g.state[k] = this.mine[k]; g.state.can.water = this.mine.canWater || 0; } return; }   // Build 284: your pockets and needs, as the host has them
+    if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
+    if (m.t === 'float') { if (this.visiting) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
+    if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
+    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.away; Object.assign(P, q, { look: q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving, away: !!q.away });
         if (this.visiting && was !== undefined && was !== P.away) this.ui.toast(P.away ? `${q.name} went down the track to the market` : `${q.name} is back on the farm`); }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
     if (m.t !== 'farm' || this.role !== 'guest') return;
@@ -163,20 +237,22 @@ export class Coop {
     const g = this.game, first = !this.own;
     if (first) {
       if (!g.title && !g.demo) g.save(); this.own = { state: g.state, title: g.title };
-      const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', sit: null }; this.mine = freshOwn(); this.game.selected = 0;
+      const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', sit: null }; this.mine = this.mine || freshOwn(); this.game.selected = 0;
       g.title = null; this.ui.hideTitle?.(); this.ui.closePanel(); this.ui.setGuest?.(true);
     }
-    this.hostOwn = {}; for (const k of OWN_KEYS) { this.hostOwn[k] = st[k]; st[k] = this.mine[k]; }   // Build 282: your own pockets and needs, not a copy of the host's
+    for (const k of OWN_KEYS) st[k] = this.mine[k]; st.can.water = this.mine.canWater || 0;   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) { st.market.at = null; st.market.room = null; }   // a guest stays on the farm: the square and its rooms come later
     g.state = st;
     if (first) { if (this.fresh) g.startArrival(); else this.ui.toast(`On ${this.host}'s farm. WASD walks. Working it together comes next.`); g.last = performance.now(); }
     this.ui.renderHotbar?.(); this.ui.coopBanner?.();
     if (performance.now() - this.lastBackup > BACKUP_EVERY || first) { this.lastBackup = performance.now(); try { localStorage.setItem(COOP_BACKUP_KEY, JSON.stringify({ host: this.host, at: Date.now(), save: json })); } catch {} }
   }
+  // Build 284: a guest's press, let go, right-click or pocket swap, sent to the host with where the cursor is on the farm
+  input(k, extra = {}) { if (!this.visiting) return; const w = this.game.worldMouse(); if (k === 'down') this.game.mouseHeld = true; if (k === 'up') this.game.mouseHeld = false; this.links[0]?.send({ t: 'in', k, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), ...extra }); }
   // back to your own farm (or title), the link kept or not
   restoreOwn() {
     const g = this.game; if (!this.own) return; g.intro = null; g.arrive = null; this.ui.caption?.(''); this.ui.hideSkip?.();
-    g.state = this.own.state; g.title = this.own.title; this.own = null; this.me = null; this.mine = null; this.hostOwn = null; g.selected = 0; this.ui.setGuest?.(false); this.ui.renderHotbar?.();
+    g.state = this.own.state; g.title = this.own.title; this.own = null; this.me = null; this.mine = null; this.self = null; g.selected = 0; this.ui.setGuest?.(false); this.ui.renderHotbar?.();
   }
   // the host went back to the title: back to the lobby, still linked
   backToLobby() { const g = this.game; this.restoreOwn(); this.peers.clear(); if (!g.title) g.title = { hasSave: true }; this.ui.showTitle(); this.ui.openCoop(); }
