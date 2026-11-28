@@ -191,6 +191,7 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in
   for (const list of [state.orders, state.parcels]) for (const o of list || []) { if (o.id === 'truck21' || o.id === 'truck22') o.id = 'fleet2-' + o.id[6]; else if (o.id === 'truck2' && (state.truck?.level || 0) >= 2) o.id = 'fleet2-0'; }   // Build 276: the second truck's orders had ids of their own (truck2 was also the large truck's)
   { let had = false;   // Build 275: dispatch crates became delivery crates, where they stood, food and all; the van came with its stop
     for (const t of state.world.tiles) if (t.obj?.kind === 'dispatch') { t.obj = { kind: 'dcrate', items: t.obj.items || [] }; had = true; }

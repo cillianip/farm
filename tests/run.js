@@ -3499,6 +3499,11 @@ await test('Build 280: the guest reads the host\'s code without its addresses, s
     assert.ok(!/a=candidate/.test(quiet) && !/end-of-candidates/.test(quiet), 'no addresses, and no word that there are none');
     assert.match(quiet, /a=ice-ufrag:N0\+j/); assert.match(quiet, /a=fingerprint:sha-256 AB:/); });
 });
+await test('Build 287: a saved farm opens with the forklift and barrow free, whoever had them when it was saved', async () => {
+  const SV = await import('../src/save.js'), st = S.createState(); st.forklift = { x: 30, y: 30, face: 'right', mounted: false, crates: [], by: 2 }; st.barrow = { x: 31, y: 30, held: false, slots: { slots: [] }, by: 1 };
+  const { state } = SV.openSave(SV.serialize(st)); assert.equal(state.forklift.by, undefined); assert.equal(state.barrow.by, undefined);
+  assert.equal(SV.deserialize(SV.serialize(st)).forklift.by, 2, 'a guest\'s copy of the farm keeps who has what');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
