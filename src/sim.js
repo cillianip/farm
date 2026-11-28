@@ -366,15 +366,18 @@ export function rotFactor(state, crop) {
   return Math.max(0, 1 - over / (CONFIG.crop.rotHours * 60));
 }
 
-export function tick(state, dtMinutes, opts = {}) {
-  const C = CONFIG.crop, w = state.world, now = state.minutes, dtH = dtMinutes / 60;
-  // needs
-  const N = CONFIG.needs;
-  const drain = opts.asleep ? N.sleepDrain : 1;
+// needs: hunger and thirst run down (slower asleep, faster or slower by what you ate), food effects wear off, and an empty
+// belly or a dry throat costs energy. Build 286: its own step, so the host can run it for each co-op guest too
+export function drainNeeds(state, dtMinutes, asleep = false) {
+  const N = CONFIG.needs, dtH = dtMinutes / 60, drain = asleep ? N.sleepDrain : 1;
   state.hunger = Math.max(0, (state.hunger ?? 100) - dtH * drain * hungerMul(state) * 100 / N.hungerHours);   // Build 270: what you last ate changes how fast
   state.thirst = Math.max(0, (state.thirst ?? 100) - dtH * drain * thirstMul(state) * 100 / N.thirstHours);
   effectsTick(state);
   if (state.hunger <= 0 || state.thirst <= 0) state.energy = Math.max(0, state.energy - N.starvingEnergyPerHour * dtH);
+}
+export function tick(state, dtMinutes, opts = {}) {
+  const C = CONFIG.crop, w = state.world, now = state.minutes, dtH = dtMinutes / 60;
+  drainNeeds(state, dtMinutes, !!opts.asleep);
   if (state.market?.at) M.marketTick(state, dtMinutes);
   const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {

@@ -659,14 +659,15 @@ export class Game {
     p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   }
   afterMorning() { if (this.state.deeds > 0) this.landMode = true; }
-  goToSleep() {
-    if (this.guest) return this.ui.toast('Sleeping together comes later: for now the host puts the farm to bed');   // Build 284
+  goToSleep(together = false) {
+    if (!together && this.coop?.sleepVote()) return;   // Build 286: in co-op, going to bed is a vote; the last one in puts everyone to sleep
+    if (this.guest) return;
     if (this.sleeping) return;
-    this.sleeping = true; this.ui.hideHover();
+    this.sleeping = true; this.ui.hideHover(); this.coop?.night();
     const fade = document.getElementById('fade'); fade.classList.add('on');
     setTimeout(() => {   // dark, a few breaths of zzz, then the morning comes up slowly behind the report
-      const report = S.sleep(this.state);
-      this.save();
+      const m0 = this.state.minutes, report = S.sleep(this.state);
+      this.coop?.morning(report, this.state.minutes - m0); this.save();
       fade.classList.remove('on');
       this.sleeping = false;
       setTimeout(() => this.ui.openMorning(report), 500);
@@ -732,7 +733,7 @@ export class Game {
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 1.6);
     if (!this.sleeping) {
       const events = S.advance(s, dt);
-      for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.coop?.morning(); this.save(); this.ui.openMorning(e.report); }
+      for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.coop?.morning(e.report, (CONFIG.time.wakeHour - 2) * 60, !!e.forced); this.save(); this.ui.openMorning(e.report); }
       for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453'); this.sound.play('coin'); } }
       for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3');
       if (s.market?.events?.length) s.market.events = [];
@@ -748,7 +749,8 @@ export class Game {
     this.pressTick(dt);
     if (this.ui.openPanel?.tick) { this.panelT = (this.panelT || 0) + dt; if (this.panelT > 0.5) { this.panelT = 0; this.ui.openPanel.tick(); } }
     if (!this.actionTick(dt)) {
-      if (s.player.sit) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => this.keys.has(k))) { s.player.sit = null; s.player.y = 9.4; } }   // up off the bench
+      if (s.player.sit === 'bed') { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => this.keys.has(k))) { s.player.sit = null; s.player.y += 0.8; this.coop?.wakeVote(); } }   // Build 286: up off the porch step, out of the bedtime vote
+      else if (s.player.sit) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => this.keys.has(k))) { s.player.sit = null; s.player.y = 9.4; } }   // up off the bench
       else if (!this.ui.openPanel && !this.sleeping && !this.trip && !this.stairs) this.movePlayer(dt);
     }
     this.dropAgainTick();
@@ -888,6 +890,7 @@ export class Game {
     let dy = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
     const V = this.coop?.visiting, fork = !V && this.state.forklift?.mounted, wheels = fork || (!V && this.state.barrow?.held);   // Build 281: a guest walks on their own feet, not the host's wheels
+    if (p.sit === 'bed') { if (!dx && !dy) return; p.sit = null; p.y += 0.8; this.coop?.wakeVote(); }   // Build 286: a guest gets up off the porch step
     if (!dx && !dy) { this.walkT = 0; this.rollV = 0; return; }
     const len = Math.hypot(dx, dy); dx /= len; dy /= len;
     p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
@@ -1364,7 +1367,7 @@ export class Game {
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
-    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, x: p.x, y: p.y, dir: p.dir, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
+    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();

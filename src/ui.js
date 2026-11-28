@@ -958,8 +958,9 @@ export class UI {
   coopBanner() {
     const C = this.game.coop; let b = document.getElementById('coop-banner');
     const txt = C?.visiting ? `On ${esc(C.host)}'s farm · Esc, then Co-op, to leave` : C?.role === 'host' && C.guests.length && !this.game.title ? `Playing with ${C.guests.map(l => esc(l.name || 'a friend')).join(', ')}` : '';
-    if (!txt) { if (b) b.remove(); return; }
-    if (!b) { b = el('div'); b.id = 'coop-banner'; document.getElementById('game').appendChild(b); } b.innerHTML = txt;
+    const bed = C?.beds && (C.visiting || C.role === 'host') ? `Bed: ${C.beds.n}/${C.beds.of} ready · walk away to get up` : '';   // Build 286
+    if (!txt && !bed) { if (b) b.remove(); return; }
+    if (!b) { b = el('div'); b.id = 'coop-banner'; document.getElementById('game').appendChild(b); } b.innerHTML = bed ? `<b>${bed}</b>` : txt;
   }
   setGuest(on) { document.getElementById('game')?.classList.toggle('coop-guest', !!on); this.coopBanner(); }
   // Build 278: the farm map (M, or the map button by the pockets): the whole farm from above, each part coloured by what it is for
