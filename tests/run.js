@@ -2632,8 +2632,8 @@ await test('Build 218: the midday run: at noon the truck takes what is loaded, t
 await test('Build 219: a second truck in its own lane past the bay: bought after the large truck; loading goes to the truck you stand by, the pusher fills whichever has room, and both go at night and on the midday run', async () => {
   const { catalog } = await import('../src/catalog.js');
   const s = S.makeModelFarm(); s.money = 1e6; s.truck.level = 0;
-  assert.equal(catalog(s).find(i => i.id === 'truck2').blocked, 'Needs the large truck first');
-  s.truck.level = 2; S.parkTruck(s); assert.ok(!catalog(s).find(i => i.id === 'truck2').blocked);
+  assert.equal(catalog(s).find(i => i.id === 'fleet2-0').blocked, 'Needs the large truck first');
+  s.truck.level = 2; S.parkTruck(s); assert.ok(!catalog(s).find(i => i.id === 'fleet2-0').blocked);
   s.truck2 = { level: 0, bed: [] }; S.parkTruck(s, 1);
   const T2 = S.truckSpotOf(s, 1); assert.equal(W.tileAt(s.world, T2.x, T2.y).t, 'truck', 'it parks in its lane'); assert.ok(W.isCleared(s.world, W.LANE2.x0, W.LANE2.y0), 'its lane is cut out of the forest');
   assert.deepEqual(S.truckBays(s), [0, 1]); assert.equal(S.allTruckSlots(s), CONFIG.truck.tiers[2].slots + CONFIG.truck.tiers[0].slots);
@@ -3446,6 +3446,25 @@ await test('Build 275: food goes out like crops: in delivery crates on the kitch
   const o = newFarm(31); o.lifetime = 20000; o.money = 90000; const K2 = CAT.placeOrder(o, 'kitchen').kitchen; const ow = o.world;
   ow.tiles[K2.crate.y * ow.w + K2.crate.x].obj = { kind: 'dispatch', items: [jam(40)] }; ow.tiles[K2.stop.y * ow.w + K2.stop.x].obj = null; delete o.van; o.beltRev++;
   S.migrate(o); const was = ow.tiles[K2.crate.y * ow.w + K2.crate.x].obj; assert.equal(was.kind, 'dcrate'); assert.equal(S.dcrateCount(was), 40, 'all 40 jars kept'); assert.ok(o.van && S.vanStop(o), 'the van and its stop');
+});
+await test('Build 276: the large truck can be bought again (the second truck had its id); a third and fourth truck, each in its own lane, the third with a second pad; old second-truck orders keep their meaning', async () => {
+  const C = await import('../src/catalog.js'); const s = newFarm('T'); s.money = 1e7; s.lifetime = 1e7; s.crate.extensions = 3;
+  const buy = id => { const r = C.placeOrder(s, id); assert.ok(r.ok, id + ': ' + r.msg); S.sleep(s); S.collectParcels(s); };
+  for (const id of ['truck', 'forklift', 'truck1', 'truck2']) buy(id); assert.equal(s.truck.level, 2, 'truck2 is the large truck'); assert.ok(!s.truck2);
+  assert.ok(!C.catalog(s).some(i => i.id === 'fleet3-0'), 'the third shows once there is a second');
+  buy('fleet2-0'); assert.equal(C.catalog(s).find(i => i.id === 'fleet3-0').blocked, 'Needs the second truck at large first');
+  buy('fleet2-1'); buy('fleet2-2'); buy('fleet3-0');
+  const T3 = S.truckSpotOf(s, 2); assert.equal(W.tileAt(s.world, T3.x, T3.y).t, 'truck'); assert.ok(W.isCleared(s.world, 40, 39) && S.inBayOf(s, 40, 39), 'the second pad');
+  assert.ok(!S.inBayOf(s, 40, 35), 'the strip of grass between lanes 2 and 3 is not gravel');
+  assert.ok(!C.catalog(s).some(i => i.id === 'fleet4-0' && !i.blocked), 'the fourth needs the third at large'); buy('fleet3-1'); buy('fleet3-2'); buy('fleet4-0');
+  assert.deepEqual(S.truckBays(s), [0, 1, 2, 3]); assert.equal(S.allTruckSlots(s), 12 * 3 + 4);
+  for (let x = 26; x <= 33; x++) for (let y = 22; y <= 45; y++) assert.ok(!S.inBayOf(s, x, y), 'no lane or pad on farmland');
+  const sp = Object.keys(s.species)[0]; s.world.tiles[39 * s.world.w + 36].obj = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: S.crateHolds(s) }] };
+  const P = { x: 36, y: 40 }; s.world.tiles[P.y * s.world.w + P.x].obj = { kind: 'pusher' }; s.world.tiles[P.y * s.world.w + P.x].line = true;
+  const n4 = s.truck4.bed.length; S.pusherPass(s); if (S.machinePowered?.(s, P.x, P.y)) assert.equal(s.truck4.bed.length, n4 + 1, 'a pusher on the second pad fills the truck nearest');
+  s.truck3.bed = [{ items: [{ species: sp, q: 0, qty: 5 }] }]; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const rep = S.sleep(s); assert.ok(rep.sale.crates.shipped >= 1); assert.equal(s.truck3.bed.length, 0, 'every truck goes at night');
+  const o = newFarm('O'); o.truck = { level: 2, bed: [] }; o.orders = [{ id: 'truck2' }, { id: 'truck22' }]; S.migrate(o); assert.deepEqual(o.orders.map(x => x.id), ['fleet2-0', 'fleet2-2']);
+  const q = newFarm('Q'); q.truck = { level: 1, bed: [] }; q.orders = [{ id: 'truck2' }]; S.migrate(q); assert.equal(q.orders[0].id, 'truck2', 'a large truck order stays one');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

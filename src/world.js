@@ -36,6 +36,15 @@ export const truckSpot = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Ma
 export const TRUCK_SPOT = truckSpot(0);
 // Build 219: the second truck parks in a lane of its own along the bay's far (south) side, so the gravel lies between the two
 export const truckSpot2 = (level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 38, y: 33, w, h: 2 }; };
+// Build 276: up to four trucks. The east side of the track is never farmland, so their lanes are laid out once: lane 1 on the
+// track, the bay's gravel, lane 2; then a strip of grass, lane 3, a second pad of gravel, and lane 4. Each truck loads from its pad.
+export const LANE_Y = [27, 33, 36, 42];
+export const truckSpotB = (b = 0, level = 0) => { const w = TRUCK_LENGTHS[Math.max(0, Math.min(TRUCK_LENGTHS.length - 1, level || 0))]; return { x: 38, y: LANE_Y[b] || 27, w, h: 2 }; };
+export const PAD2 = { x0: 34, x1: 42, y0: 38, y1: 41 };   // the second pad, between lanes 3 and 4
+export const inPad2 = (x, y) => x >= PAD2.x0 && x <= PAD2.x1 && y >= PAD2.y0 && y <= PAD2.y1;
+export const LANE3 = { x0: 34, x1: 43, y0: 35, y1: 41 }, LANE4 = { x0: 34, x1: 43, y0: 42, y1: 44 };   // cut out of the forest when the third (lane 3 and the pad) and the fourth truck (lane 4 and a verge) come
+const inRect = (R, x, y) => x >= R.x0 && x <= R.x1 && y >= R.y0 && y <= R.y1;
+export const inLane3 = (x, y) => inRect(LANE3, x, y), inLane4 = (x, y) => inRect(LANE4, x, y);
 export const LANE2 = { x0: 34, x1: 43, y0: 33, y1: 35 };   // its lane (33–34) and a verge below it, so the trees stand back from its wheels
 export const inLane2 = (x, y) => x >= LANE2.x0 && x <= LANE2.x1 && y >= LANE2.y0 && y <= LANE2.y1;
 export const BAY_GROUND = { x0: 33, x1: 43, y0: 29, y1: 32 };   // Build 186: x1 43, past the large truck's nose;   // x1 41 (Build 109): the trees stand back from the longer trucks' noses and the sign   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
@@ -85,6 +94,7 @@ export function isCleared(world, x, y) {
   if (isTrack(x, y)) return true;
   if (world.bay && (inBayGround(x, y) || isTruckTile(x, y, TRUCK_LENGTHS.length - 1))) return true;   // Build 120: the bay is cleared when the truck comes, not before
   if (world.lane2 && inLane2(x, y)) return true;   // Build 219: and the second lane when the second truck comes
+  if ((world.lane3 && inLane3(x, y)) || (world.lane4 && inLane4(x, y))) return true;   // Build 276: the third and fourth
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }
