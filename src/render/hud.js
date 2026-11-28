@@ -211,5 +211,10 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
     ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y + bob, w, 20 * U); ctx.fillStyle = hot ? '#ffd84a' : '#e4cf9f'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, 18 * U); ctx.fillStyle = hot ? '#fff1b0' : '#f5e6c3'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, U);
     const c = hot ? '#a02818' : '#8a6a44', cx = x + 6 * U; ctx.fillStyle = c; ctx.fillRect(cx, y + 5 * U + bob, 2 * U, 6 * U); ctx.fillRect(cx, y + 13 * U + bob, 2 * U, 2 * U); text(ctx, String(n), x + 14 * U, y + 7 * U + bob, n > 99 ? 8 : 11, c, 'center');
   }
-  return { sign, effects, money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
+  // Build 278: the map button, right of the pockets: a folded paper map
+  let map = null; if (!state.market?.at) { const x = hb.x + hb.w + 4 * U, y = hb.y + 2 * U, w = 20 * U; map = { x, y, w, h: 20 * U };
+    ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y, w, 20 * U); ctx.fillStyle = '#e4cf9f'; ctx.fillRect(x + U, y + U, w - 2 * U, 18 * U);
+    const mx = x + 3 * U, my = y + 4 * U, cols = ['#7fae55', '#6a9a48', '#7fae55']; for (let i = 0; i < 3; i++) { ctx.fillStyle = cols[i]; ctx.fillRect(mx + i * 5 * U, my + (i % 2 ? U : 0), 4 * U, 11 * U); ctx.fillStyle = 'rgba(40,25,15,0.25)'; ctx.fillRect(mx + i * 5 * U + 3 * U, my + (i % 2 ? U : 0), U, 11 * U); }   // three folded panels
+    ctx.fillStyle = '#c0643f'; ctx.fillRect(mx + 6 * U, my + 3 * U, 2 * U, 2 * U); ctx.fillStyle = '#4f8fcf'; ctx.fillRect(mx + 11 * U, my + 7 * U, 2 * U, U); ctx.fillStyle = '#b89a68'; ctx.fillRect(mx + U, my + 8 * U, 12 * U, U); ctx.fillStyle = '#d9453d'; ctx.fillRect(mx + 2 * U, my + 3 * U, U, U); }   // the kitchen, a truck, the track, you
+  return { sign, effects, map, money: { x: pad, y: pad, w: pw, h: ph } };   // Build 202: a click on the money opens the stats
 }

@@ -201,6 +201,7 @@ export class Game {
       else if (k === 'f3') { e.preventDefault(); this.showPerf = !this.showPerf; }
       else if (k === 'i' && !this.ui.openPanel) { this.ui.helpOpen = !this.ui.helpOpen; this.ui.lastCard = null; try { localStorage.setItem('farm.help', this.ui.helpOpen ? '1' : ''); } catch {} }   // Build 171: how things work, on the hover card
       else if (k === 'n' && !this.ui.openPanel) { this.netView = !this.netView; if (this.netView) this.ui.toast('Network view: what is fed, powered and running. N hides it.'); }
+      else if (k === 'm' && (!this.ui.openPanel || this.ui.openPanel.key === 'map') && !this.state.market?.at && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openMap(); }   // Build 278: the farm map
       else if (k === 'p' && (!this.ui.openPanel || this.ui.openPanel.key === 'plan') && !this.state.market?.at && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openPlan(); }   // Build 253
       else if (k === 'escape' && this.ui.openPanel) this.ui.closePanel();
       else if (k === 'escape' && this.landMode) { this.landMode = false; this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
@@ -224,6 +225,7 @@ export class Game {
     const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), slot = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
     if (slot >= 0) { this.drag = { from: slot, x0: this.mouse.x, y0: this.mouse.y, moved: false }; return; }
     { const R = this.hudRects?.sign, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openProblems(); }   // Build 260
+    { const R = this.hudRects?.map, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openMap(); }   // Build 278
     { const R = this.hudRects?.money, m = this.mouse; if (R && !this.state.carrying && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openStats(); }   // Build 202
     this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty;   // Build 191: what was in hand when the press began, and the tile it already acted on
     if (this.state.carrying) return this.placeCarried();
@@ -1472,7 +1474,7 @@ export class Game {
     this.drawPointer(ctx);
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {
-      const fxHit = (this.hudRects?.effects || []).find(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);   // Build 270
+      const fxHit = [...(this.hudRects?.effects || []), ...(this.hudRects?.map ? [{ ...this.hudRects.map, label: 'Farm map  (M)' }] : [])].find(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);   // Build 270 (Build 278: and the map button)
       const cs = 3, hit = fxHit ? { label: fxHit.label } : this.hit || (s.carrying ? { label: s.carrying === 'thing' && s.carriedThing?.kind === 'dryer' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line ? 'The dryer stands on power line' : s.carrying === 'thing' && s.carriedThing?.kind === 'pusher' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && (!tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line || !S.inBayOf(s, this.mouse.tx, this.mouse.ty)) ? 'It stands on power line in the bay' : s.carrying === 'thing' && s.carriedThing?.kind === 'pallet' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !S.inBayOf(s, this.mouse.tx, this.mouse.ty) ? 'The pallet goes in the loading bay' : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : 'Needs open grass in reach' } : null);
       if (this.press && this.press.t > 0.08) {   // lift progress ring under the cursor
         ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, 0, Math.PI * 2); ctx.stroke();

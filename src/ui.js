@@ -7,6 +7,8 @@ import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
 import { soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
+import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
+import { CHUNK_RANGE } from './world.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
 import * as EX from './stocks.js';
@@ -825,6 +827,18 @@ export class UI {
     if (!s.kitchen.all) body.appendChild(el('div', 'pc-note', 'Each step opens on what the one before has sold to the van. Only what sells at Good or better, at full price, counts: the first dozen of a kind each night, so a few kinds climb faster than a heap of one.'));
   }
   // Build 253: the planting plan: the beds as they stand, every planter's block on them; pick blocks, then pick a seed
+  // Build 278: the farm map (M, or the map button by the pockets): the whole farm from above, each part coloured by what it is for
+  openMap() {
+    const s = this.state;
+    this.show('Farm map', body => {
+      const M = drawFarmMap(s, 12), c = M.canvas; c.className = 'farm-map'; body.appendChild(c);
+      const k = M.count, trucks = S.truckBays(s).length, all = (CHUNK_RANGE.cxMax - CHUNK_RANGE.cxMin + 1) * (CHUNK_RANGE.cyMax - CHUNK_RANGE.cyMin + 1), own = all - k.buy;
+      const facts = { Fields: `${k.fields} tiles of farmland, ${k.beds} beds, ${k.crops} growing`, Kitchen: s.kitchen?.on ? `${k.kitchen} tiles of kitchen floor` : 'Not built yet', Delivery: s.truck ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'}, ${S.allTruckSlots(s)} crate slots${s.van ? `; the ${S.vanTier(s).name.toLowerCase()}, ${S.vanSlots(s)}` : ''}` : 'The porch crate', Home: `${own} of ${all} plots of land owned` };
+      const key = el('div', 'fm-key');
+      for (const g of MAP_GROUPS) { const col = el('div', 'fm-group'); col.appendChild(el('div', 'fm-head', g.name)); col.appendChild(el('div', 'fm-fact', esc(facts[g.name] || ''))); for (const [nm, cl] of g.items) { const r = el('div', 'fm-item'); const sw = el('span', 'fm-sw'); sw.style.background = cl; r.appendChild(sw); r.appendChild(document.createTextNode(nm)); col.appendChild(r); } key.appendChild(col); }
+      body.appendChild(key); body.appendChild(el('div', 'pc-note', 'The red dot is you. Dotted squares are land you can still buy. M opens and closes the map.'));
+    }, 'map');
+  }
   openPlan(pick = null) {
     const s = this.state, g = this.game; this.planSel = new Set((pick || []).map(p => `${p.x},${p.y}`));
     this.show('Planting plan', body => {
