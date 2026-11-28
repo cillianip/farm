@@ -869,7 +869,8 @@ export class Game {
     const hbSlot = this.mouse.inside ? hotbarRects(this.vw, this.vh, this.state.inventory.slots.length).slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h) : -1;
     this.hotbarHover = hbSlot;
     if (this.mouse.inside && !this.ui.openPanel && hbSlot >= 0 && s.inventory.slots[hbSlot] && !this.drag?.moved) this.ui.hoverItem(s.inventory.slots[hbSlot], this.mouse.x, this.mouse.y);
-    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) { try { this.ui.hover(s.market?.at ? { t: 'away' } : tileAt(s.world, this.mouse.tx, this.mouse.ty), this.mouse.tx, this.mouse.ty, this.mouse.x, this.mouse.y); } catch (e) { this.fault(e, 'hover'); this.ui.hideHover(); } }   // Build 152: away from the farm there are no farm tiles under the cursor else if (!this.ui.panelHover) this.ui.hideHover();
+    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) { try { this.ui.hover(s.market?.at ? { t: 'away' } : tileAt(s.world, this.mouse.tx, this.mouse.ty), this.mouse.tx, this.mouse.ty, this.mouse.x, this.mouse.y); } catch (e) { this.fault(e, 'hover'); this.ui.hideHover(); } }
+    else if (!this.ui.panelHover) this.ui.hideHover();   // Build 152: away from the farm there are no farm tiles under the cursor; Build 284: this else was swallowed by the comment since Build 152
   }
   // what a co-op guest's farmer does this frame, on the host, as them (asGuest has swapped them in)
   guestTick(dt) { this.pressTick(dt); this.actionTick(dt); this.dropAgainTick(); this.needsWords(); this.aimHit(); this.sweepTick(dt); }
