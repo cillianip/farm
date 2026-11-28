@@ -831,8 +831,13 @@ export class UI {
   // The codes go by copy and paste, however you like to send them; nothing passes through any server.
   openCoop() {
     const g = this.game, C = g.coop, U = this.coopUI || (this.coopUI = { code: '', reply: '', hostIn: '', joinIn: '', err: '', busy: '' });
-    const box = (val, ro, ph, on) => { const t = el('textarea', 'coop-code'); t.value = val; t.readOnly = ro; t.placeholder = ph || ''; t.spellcheck = false; t.rows = 3; if (on) t.oninput = () => on(t.value); return t; };
-    const copyBtn = val => { const b = el('button', 'small', 'Copy'); b.onclick = async () => { try { await navigator.clipboard.writeText(val); this.toast('Copied'); } catch { this.toast('Select the code and copy it'); } }; return b; };
+    const box = (val, ro, ph, on) => { const t = el('textarea', 'coop-code'); t.value = val; t.readOnly = ro; t.placeholder = ph || ''; t.spellcheck = false; t.rows = 3; if (on) t.oninput = () => on(t.value); if (ro) t.onclick = () => t.select(); return t; };
+    // Build 280: on a plain http address (a phone opening the host's Mac) the browser's clipboard is shut, so the old way of copying
+    // stands in; the button itself says whether it worked, since a toast hides behind the panel
+    const copyBtn = val => { const b = el('button', 'small', 'Copy'); b.onclick = async () => { let ok = false; try { if (window.isSecureContext && navigator.clipboard) { await navigator.clipboard.writeText(val); ok = true; } } catch {}
+      if (!ok) { const t = document.createElement('textarea'); t.value = val; t.readOnly = true; t.style.cssText = 'position:fixed;left:-999px;top:0;opacity:0'; document.body.appendChild(t); t.select(); t.setSelectionRange(0, val.length); try { ok = document.execCommand('copy'); } catch {} t.remove(); }
+      b.textContent = ok ? 'Copied' : 'Select the code above and copy it'; b.classList.toggle('done', ok); clearTimeout(b.tm); b.tm = setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 2500); }; return b; };
+    const status = (who, body) => { const st = C.status; if (st?.who !== who) return; body.appendChild(el('div', `pc-note coop-status ${st.kind === 'ok' ? 'good' : st.kind === 'fail' ? 'warn' : 'wait'}`, esc(st.text))); };
     const run = (what, fn) => async () => { U.err = ''; U.busy = what; this.refresh(); try { await fn(); } catch (e) { U.err = e.message || String(e); } U.busy = ''; if (this.openPanel?.key === 'coop') this.refresh(); };
     this.show('Co-op', body => {
       body.appendChild(el('div', 'pc-note', 'Play one farm together on the same Wi-Fi: one purse, one farm. For now a friend who joins watches your farm live; working it together comes next. You swap a code each way once, by copy and paste (a message, AirDrop, anything); then the link holds until one of you closes the game.'));
@@ -851,15 +856,18 @@ export class UI {
       body.appendChild(s1);
       if (U.code) { const s2 = el('div', 'coop-step'); s2.appendChild(el('div', 'plan-step', '<b>2</b> Paste the reply your friend sends back'));
         s2.appendChild(box(U.hostIn, false, 'their reply', v => { U.hostIn = v; }));
-        const go = el('button', 'primary', U.busy === 'accept' ? 'Connecting…' : 'Connect'); go.disabled = !!U.busy; go.onclick = run('accept', async () => { await C.acceptReply(U.hostIn); U.code = ''; U.hostIn = ''; this.toast('Linking… the farm appears on their screen in a moment'); }); s2.appendChild(go); body.appendChild(s2); }
+        const go = el('button', 'primary', U.busy === 'accept' ? 'Connecting…' : 'Connect'); go.disabled = !!U.busy; go.onclick = run('accept', async () => { await C.acceptReply(U.hostIn); U.code = ''; U.hostIn = ''; }); s2.appendChild(go); body.appendChild(s2); }
+      status('host', body);
       if (guests.length) { const st = el('button', 'small', 'Stop sharing'); st.onclick = () => { C.stopSharing(); this.refresh(); }; body.appendChild(st); }
       // joining a friend's
       body.appendChild(el('div', 'pc-sec', 'Join a friend\'s farm'));
       const j1 = el('div', 'coop-step'); j1.appendChild(el('div', 'plan-step', '<b>1</b> Paste the code the host sends you'));
       j1.appendChild(box(U.joinIn, false, 'their code', v => { U.joinIn = v; }));
       const rp = el('button', 'primary', U.busy === 'join' ? 'Making…' : 'Make my reply'); rp.disabled = !!U.busy; rp.onclick = run('join', async () => { U.reply = await C.join(U.joinIn); }); j1.appendChild(rp); body.appendChild(j1);
+      if (C.status?.who === 'guest' && C.status.kind === 'fail') U.reply = '';   // that reply is spent
       if (U.reply) { const j2 = el('div', 'coop-step'); j2.appendChild(el('div', 'plan-step', '<b>2</b> Send this reply back to the host. Their farm appears here once they paste it'));
         j2.appendChild(box(U.reply, true)); j2.appendChild(copyBtn(U.reply)); body.appendChild(j2); }
+      status('guest', body);
       body.appendChild(el('div', 'pc-note', 'Both of you need the same version of the game: if one of you has just updated, both refresh the page first. Each code works once.'));
     }, 'coop');
   }

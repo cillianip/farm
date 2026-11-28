@@ -3492,6 +3492,13 @@ await test('Build 279: co-op codes: a browser\'s connection note packs to about 
   assert.throws(() => N.unpackCode('hello'), /not a farm code/); assert.throws(() => N.unpackCode(code.replace(/~[^~]+~\*/, '~abc~*')), /cut short/);
   const json = JSON.stringify({ a: 'x'.repeat(5000) }); assert.equal(await N.unpackFarm(await N.packFarm(json)), json, 'the farm packs and unpacks');
 });
+await test('Build 280: the guest reads the host\'s code without its addresses, so it waits to be called and its reply keeps', () => {
+  const sdp = ['v=0', 'a=candidate:1 1 udp 2113937151 192.168.1.18 65165 typ host generation 0', 'a=ice-ufrag:N0+j', 'a=ice-pwd:uO3eQUaVpc0V3pc8cK6oCP7Q', 'a=fingerprint:sha-256 ' + Array(32).fill('AB').join(':'), 'a=setup:actpass'].join('\r\n');
+  return import('../src/net.js').then(N => { const code = N.packSdp(sdp, 'o'), loud = N.unpackCode(code).sdp, quiet = N.unpackCode(code, true).sdp;
+    assert.match(loud, /a=candidate:.*192\.168\.1\.18/); assert.match(loud, /a=end-of-candidates/);
+    assert.ok(!/a=candidate/.test(quiet) && !/end-of-candidates/.test(quiet), 'no addresses, and no word that there are none');
+    assert.match(quiet, /a=ice-ufrag:N0\+j/); assert.match(quiet, /a=fingerprint:sha-256 AB:/); });
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

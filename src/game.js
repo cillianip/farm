@@ -687,9 +687,10 @@ export class Game {
       const ww = s.world.w * T, wh = s.world.h * T, k = now / 1000;
       this.cam.x = Math.max(0, Math.min(ww - this.vw, 30.5 * T - this.vw / 2 + Math.sin(k / 9) * 2.2 * T));
       this.cam.y = Math.max(0, Math.min(wh - this.vh, 17.5 * T - this.vh / 2 + Math.cos(k / 13) * 0.8 * T));
-      this.hit = null; return;
+      this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
+      return;
     }
-    if (this.coop?.watching) { this.coop.follow(dt); this.followCam(s); this.hit = null; for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.watching) { this.coop.follow(dt); this.followCam(s); this.hit = null; this.updateLoops(dt); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     if (this.stairs) this.updateStairs(dt);
@@ -854,7 +855,7 @@ export class Game {
   }
   // Running things you can hear when near: each loop's level is how close the nearest one is. Nothing while asleep or on the road.
   updateLoops(dt) {
-    const snd = this.sound; snd.tickLoops(dt);
+    const snd = this.sound; this.hushed = false; snd.tickLoops(dt);
     this.loopT = (this.loopT || 0) - dt; if (this.loopT > 0) return; this.loopT = 0.15;
     if (snd.previewUntil > performance.now()) return;
     const s = this.state, p = s.player, near = (pts, R = 7) => { let best = 0; for (const [x, y] of pts) best = Math.max(best, 1 - Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) / R); return Math.max(0, best); };

@@ -28,15 +28,18 @@ export function packSdp(sdp, kind) {
   return [CODE_TAG + kind + (SETUP_OF[setup] || 'a'), ufrag, pwd, b64u(fp.split(':').map(h => parseInt(h, 16))), ...[...new Set(cands)].slice(0, 4)].join(SEP);
 }
 // The code → a browser's note again, from the template. Throws with a plain reason when the code is not one of ours.
-export function unpackCode(code) {
+// Build 280: quiet, for the guest: the host's addresses are left out, so the guest waits to be called rather than calling.
+// A guest that calls first gives up after about 15 seconds of no answer, long before the host has pasted the reply; the
+// host calls once it has the reply, and the guest answers it then, however long the copying took.
+export function unpackCode(code, quiet = false) {
   const parts = String(code || '').replace(/\s+/g, '').split(SEP);
   const head = parts[0] || '';
   if (!head.startsWith(CODE_TAG) || parts.length < 5) throw new Error('That is not a farm code. Copy the whole code and paste it again');
   const kind = head[2], setup = SETUPS[head[3]] || 'actpass', [ufrag, pwd, fpb] = parts.slice(1, 4);
-  const cands = parts.slice(4).map((c, i) => { const k = c.lastIndexOf(':'), addr = unpackAddr(c.slice(0, k)), port = parseInt(c.slice(k + 1), 36); return `a=candidate:${i + 1} 1 udp ${2122260223 - i * 256} ${addr} ${port} typ host generation 0`; });
+  const cands = quiet ? [] : parts.slice(4).map((c, i) => { const k = c.lastIndexOf(':'), addr = unpackAddr(c.slice(0, k)), port = parseInt(c.slice(k + 1), 36); return `a=candidate:${i + 1} 1 udp ${2122260223 - i * 256} ${addr} ${port} typ host generation 0`; });
   const fp = hexOf(unb64u(fpb));
   if (fp.split(':').length !== 32) throw new Error('That code is cut short. Copy the whole code and paste it again');
-  const L = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', ...cands, 'a=end-of-candidates',
+  const L = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', ...cands, ...(cands.length ? ['a=end-of-candidates'] : []),
     `a=ice-ufrag:${ufrag}`, `a=ice-pwd:${pwd}`, 'a=ice-options:trickle', `a=fingerprint:sha-256 ${fp}`, `a=setup:${setup}`, 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144'];
   return { type: kind === 'a' ? 'answer' : 'offer', sdp: L.join('\r\n') + '\r\n' };
 }
@@ -76,7 +79,7 @@ export async function unpackFarm(p) {
 
 // One end of the link. The host keeps one per guest; a guest has one.
 export class Link {
-  constructor({ onOpen, onMsg, onClose }) { this.onOpen = onOpen; this.onMsg = onMsg; this.onClose = onClose; this.pc = null; this.ch = null; this.state = 'new'; this.closed = false; }
+  constructor({ onOpen, onMsg, onClose, onState }) { this.onOpen = onOpen; this.onMsg = onMsg; this.onClose = onClose; this.onState = onState; this.pc = null; this.ch = null; this.state = 'new'; this.closed = false; }
   watch(ch) {
     this.ch = ch;
     ch.onopen = () => { this.state = 'open'; this.onOpen?.(this); };
@@ -85,7 +88,7 @@ export class Link {
   }
   makePc() {
     const pc = this.pc = new RTCPeerConnection({ iceServers: [] });   // the same router: no outside servers, not even to look up an address
-    pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) setTimeout(() => { if (pc.connectionState !== 'connected') this.close(); }, pc.connectionState === 'disconnected' ? 4000 : 0); };
+    pc.onconnectionstatechange = () => { this.onState?.(pc.connectionState, this); if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) setTimeout(() => { if (pc.connectionState !== 'connected') this.close(); }, pc.connectionState === 'disconnected' ? 4000 : 0); };
     return pc;
   }
   // the host: a code to send to the guest
@@ -101,7 +104,7 @@ export class Link {
   }
   // the guest: the host's code in, a reply out
   async answer(code) {
-    const d = unpackCode(code); if (d.type !== 'offer') throw new Error('That is a reply code. Paste the code the host sends you');
+    const d = unpackCode(code, true); if (d.type !== 'offer') throw new Error('That is a reply code. Paste the code the host sends you');
     const pc = this.makePc(); pc.ondatachannel = e => this.watch(e.channel);
     await pc.setRemoteDescription(d); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); this.state = 'answered';
     return packSdp(pc.localDescription.sdp, 'a');
