@@ -726,7 +726,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road

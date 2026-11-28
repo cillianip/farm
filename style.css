@@ -872,3 +872,5 @@ button.small.done { background: #cfe6a8; }
 .coop-arrow:hover { background: #ffd978; }
 .coop-slot.mine { background: #fffbe9; outline: 2px solid #f6c453; outline-offset: 1px; }
 #game.walking #coop-banner { display: none; }   /* Build 289: the road is the road */
+/* Build 290: the copy of a co-op guest's panel the host draws for them: laid out on the page, never seen */
+#panel.coop-skel { position: fixed; left: -20000px; top: 0; right: auto; bottom: auto; width: 1280px; height: 800px; visibility: hidden; pointer-events: none; transition: none; }

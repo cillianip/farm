@@ -32,6 +32,7 @@ const shapeWord = g => `${shownSurface(g) !== defaultSurface(g.archetype) ? show
 // hotbar) is a stand-in nobody sees.
 let ROOT = document; const STANDIN = {};
 const $ = id => ROOT === document ? document.getElementById(id) : ROOT.querySelector('#' + id) || STANDIN[id] || (STANDIN[id] = document.createElement('div'));
+export const standIn = id => STANDIN[id] || null;   // Build 290: what a guest's hover card would show
 export const inRoot = (root, fn) => { const r0 = ROOT; ROOT = root; try { return fn(); } finally { ROOT = r0; } };
 // what a guest is sent of a panel the host drew for them: its words and layout, and each canvas's picture
 export function panelSnapshot(root) {
@@ -39,7 +40,7 @@ export function panelSnapshot(root) {
   cc.forEach((c, i) => { let u = ''; try { u = cv[i].toDataURL(); } catch {} if (!seen.has(u)) { seen.set(u, pics.length); pics.push(u); } c.dataset.pic = seen.get(u); });
   const ia = body.querySelectorAll('input, select, textarea'), ib = copy.querySelectorAll('input, select, textarea');
   ib.forEach((x, i) => { if (x.type === 'checkbox' || x.type === 'radio') { if (ia[i].checked) x.setAttribute('checked', ''); else x.removeAttribute('checked'); } else if (x.tagName === 'TEXTAREA') x.textContent = ia[i].value; else x.setAttribute('value', ia[i].value); });
-  return { title: root.querySelector('#panel-title').textContent, key: root.querySelector('#panel-box').dataset.key || '', html: copy.innerHTML, pics };
+  return { title: root.querySelector('#panel-title').textContent, key: root.querySelector('#panel-box').dataset.key || '', html: copy.innerHTML, pics, how: !!root.querySelector('#panel-how') };
 }
 // where an element sits under the panel body, as child indexes, and back
 const pathTo = (body, e) => { const p = []; while (e && e !== body) { const par = e.parentElement; if (!par) return null; p.unshift([...par.children].indexOf(e)); e = par; } return e === body ? p : null; };
@@ -50,6 +51,8 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 // Fill a details box without letting the panel shrink back: the box keeps the tallest height it has shown, so the
 // slots under the cursor never jump away and back as the card changes (the flicker at a slot's edge).
 function setDetails(d, html) { d.innerHTML = html; const h = d.offsetHeight; if (h > (d.minH || 0)) { d.minH = h; d.style.minHeight = h + 'px'; } }
+// Build 290: the stack under a drag: a copy of the slot, its picture drawn in again (a copied canvas comes blank)
+const ghostOf = sl => { const gh = sl.cloneNode(true), a = sl.querySelectorAll('canvas'); gh.querySelectorAll('canvas').forEach((c, i) => { try { c.getContext('2d').drawImage(a[i], 0, 0); } catch {} }); gh.className = 'pslot drag-ghost'; return gh; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 // Build 242: a sprite that isn't square, centred on a square canvas so the icon keeps its shape
@@ -304,7 +307,7 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { if (this.openPanel?.remote && ROOT === document) this.game.coop?.uiClose();   // Build 285
+  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); }   // Build 285; Build 290: its card goes with it
     $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
@@ -941,10 +944,12 @@ export class UI {
   showRemote(m) {
     const fresh = !this.openPanel?.remote || this.openPanel.title !== m.title;
     $('panel-title').textContent = m.title; $('panel-box').dataset.key = m.key || ''; document.getElementById('panel-how')?.remove();
+    if (m.how) { const b = el('button', null, 'How to make it'); b.id = 'panel-how'; b.onclick = () => this.game.coop.uiEvent({ type: 'how' }); $('panel-head').insertBefore(b, $('panel-close')); }   // Build 290: a kitchen station's how-to, for a guest too
     const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName);
     if (typing && !fresh) return;   // not while they type: the next copy brings it
     const sc = body.scrollTop; body.innerHTML = m.html; body.scrollTop = sc; if (fresh) body.style.minHeight = '';
-    const imgs = (m.pics || []).map(u => { const im = new Image(); im.src = u; return im; });
+    const cache = this.picCache || (this.picCache = new Map()); if (cache.size > 400) cache.clear();   // Build 290: pictures kept, so a panel sent again draws at once (no blink)
+    const imgs = (m.pics || []).map(u => { let im = cache.get(u); if (!im) { im = new Image(); im.src = u; cache.set(u, im); } return im; });
     body.querySelectorAll('canvas[data-pic]').forEach(c => { const im = imgs[+c.dataset.pic]; if (!im) return; const put = () => { const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }; if (im.complete) put(); else im.onload = put; });
     if (!this.openPanel) this.game.sound.play(m.key === 'chest' ? 'chest' : 'ui');
     const pn = $('panel'); pn.classList.remove('hidden'); requestAnimationFrame(() => pn.classList.add('open'));
@@ -952,11 +957,48 @@ export class UI {
   }
   remoteWired() {
     if (this.remoteReady) return; this.remoteReady = true; const body = $('panel-body');
-    const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, shift: !!window.event?.shiftKey, text: (e.textContent || '').trim().slice(0, 40) }); };
-    body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
+    const spot = (c, ev) => { const r = c.getBoundingClientRect(); return r.width && r.height ? { fx: +((ev.clientX - r.left) / r.width).toFixed(4), fy: +((ev.clientY - r.top) / r.height).toFixed(4) } : {}; };   // Build 290: where on a canvas, as a share of it
+    const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, ...(e.tagName === 'CANVAS' && window.event ? spot(e, window.event) : {}), shift: !!window.event?.shiftKey, text: e.closest('button') ? (e.textContent || '').trim().slice(0, 40) : '' }); };   // Build 290: words checked on buttons only: a slot's count changes as it is clicked
+    body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (dragged) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
     body.addEventListener('contextmenu', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); send('contextmenu', e.target); }, true);   // right-click moves one
     body.addEventListener('change', e => { if (this.openPanel?.remote) send('change', e.target, e.target.type === 'checkbox' || e.target.type === 'radio' ? e.target.checked : e.target.value); }, true);
     body.addEventListener('input', e => { if (this.openPanel?.remote) send('input', e.target, e.target.value); }, true);
+    // Build 290: hovering: what is under the cursor goes to the host, whose card (and details box) come back
+    let over = '', hold = null, drag = null, dragged = false;
+    const hoverTo = e => { const p = e ? pathTo(body, e) : null, k = p ? p.join('.') : ''; if (k === over) return; over = k; this.game.coop.uiEvent({ type: 'hover', path: p }); };
+    body.addEventListener('mouseover', e => { if (this.openPanel?.remote && !drag?.live) hoverTo(e.target); }, true);
+    body.addEventListener('mouseleave', () => { if (!this.openPanel?.remote) return; hoverTo(null); this.hideHover(); });
+    // a canvas you draw or aim on (not a slot's picture): its presses and moves go across, the moves at most 30 a second
+    let cvAt = 0, cvOn = null; const board = t => t?.tagName === 'CANVAS' && !t.closest('.pslot') && t.width > 80 ? t : null;
+    const cv = (ev, c, e) => { const p = pathTo(body, c); if (p) this.game.coop.uiEvent({ type: 'cv', ev, path: p, ...spot(c, e), buttons: e.buttons | 0, shift: !!e.shiftKey }); };
+    for (const ev of ['mousedown', 'mouseup']) body.addEventListener(ev, e => { const c = this.openPanel?.remote && board(e.target); if (c) cv(ev, c, e); }, true);
+    body.addEventListener('mousemove', e => { if (!this.openPanel?.remote) return; const c = board(e.target); if (cvOn && cvOn !== c && cvOn.isConnected) cv('mouseleave', cvOn, e); cvOn = c; if (!c) return; const now = performance.now(); if (now - cvAt < 33) return; cvAt = now; cv('mousemove', c, e); }, true);
+    window.addEventListener('mousemove', e => { this.remoteAt = [e.clientX, e.clientY]; if (hold) hold.at = [e.clientX, e.clientY]; if (this.panelHover && this.openPanel?.remote) this.placeRemoteHover();
+      if (drag && !drag.live && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) >= 6) { drag.live = true; dragged = true; this.hideHover(); hoverTo(null); const gh = ghostOf(drag.sl); document.body.appendChild(gh); drag.ghost = gh; drag.sl.classList.add('dragging'); }
+      if (drag?.live) { drag.ghost.style.left = (e.clientX - 28) + 'px'; drag.ghost.style.top = (e.clientY - 28) + 'px'; const to = document.elementFromPoint(e.clientX, e.clientY)?.closest('.pslot'); body.querySelectorAll('.pslot.over').forEach(x => x.classList.remove('over')); if (to && to !== drag.sl && body.contains(to) && to.dataset.inv && !to.classList.contains('locked')) to.classList.add('over'); } });
+    // holding a slot that goes on (data-hold): the same 0.38 seconds, then a click every 0.11 while held
+    const stopHold = () => { if (!hold) return; clearTimeout(hold.t); clearInterval(hold.i); hold = null; };
+    body.addEventListener('mousedown', e => {
+      if (!this.openPanel?.remote || e.button !== 0) return; stopHold();
+      const sl = e.target.closest('.pslot'); if (sl?.dataset.inv && !sl.classList.contains('locked') && !sl.classList.contains('empty')) drag = { sl, path: pathTo(body, sl), x0: e.clientX, y0: e.clientY, live: false, ghost: null };   // a stack to drag (the chest)
+      if (!e.target.closest('.pslot[data-hold]')) return;
+      hold = { at: [e.clientX, e.clientY] }; hold.t = setTimeout(() => { if (hold) hold.i = setInterval(() => { const at = hold && document.elementFromPoint(...hold.at)?.closest('.pslot[data-hold]'); if (!at || !body.contains(at) || !this.openPanel?.remote) return stopHold(); send('click', at); }, 110); }, 380);
+    }, true);
+    window.addEventListener('mouseup', e => {
+      stopHold(); const d = drag; drag = null; if (!d?.live) return;
+      d.ghost.remove(); body.querySelectorAll('.pslot.dragging, .pslot.over').forEach(x => x.classList.remove('dragging', 'over'));
+      const to = document.elementFromPoint(e.clientX, e.clientY)?.closest('.pslot'); if (to && to !== d.sl && body.contains(to) && to.dataset.inv && !to.classList.contains('locked') && this.openPanel?.remote) this.game.coop.uiEvent({ type: 'drag', path: d.path, to: pathTo(body, to) });
+      setTimeout(() => { dragged = false; }, 0);
+    });
+  }
+  // Build 290: the host's card for what a guest's cursor is on, shown beside it
+  remoteHover(html) {
+    const card = $('hover-card'); if (!html || !this.openPanel?.remote) { if (this.panelHover) this.hideHover(); return; }
+    card.innerHTML = html; this.lastCard = null; card.classList.remove('hidden'); this.panelHover = true; this.placeRemoteHover();
+  }
+  placeRemoteHover() {
+    const card = $('hover-card'), at = this.remoteAt; if (!at) return; const r = $('game').getBoundingClientRect(), x = at[0] - r.left, y = at[1] - r.top, gw = r.width, gh = r.height, cw = card.offsetWidth, ch = card.offsetHeight;
+    card.style.left = (x + 24 + cw <= gw - 8 ? x + 24 : Math.max(8, x - 24 - cw)) + 'px'; card.style.top = Math.min(gh - ch - 8, Math.max(8, y - 12)) + 'px';
   }
   // the line under the screen while a farm is shared or visited
   coopBanner() {
@@ -1374,7 +1416,7 @@ export class UI {
     };
     const onMove = e => {
       if (!drag) return;
-      if (!drag.live) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; drag.live = true; dragged = true; this.hideHover(); const gh = drag.sl.cloneNode(true); gh.className = 'pslot drag-ghost'; document.body.appendChild(gh); drag.ghost = gh; drag.sl.classList.add('dragging'); }
+      if (!drag.live) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; drag.live = true; dragged = true; this.hideHover(); const gh = ghostOf(drag.sl); document.body.appendChild(gh); drag.ghost = gh; drag.sl.classList.add('dragging'); }
       drag.ghost.style.left = (e.clientX - 28) + 'px'; drag.ghost.style.top = (e.clientY - 28) + 'px';
       const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.pslot');
       $('panel-body').querySelectorAll('.pslot.over').forEach(x => x.classList.remove('over'));
@@ -1388,6 +1430,7 @@ export class UI {
       if (over && over.dataset.inv && !over.classList.contains('locked')) { const to = invs[over.dataset.inv], ti = +over.dataset.i; if (!(to === inv && ti === i)) { S.moveSlot(s, inv, i, to, ti); this.game.sound.play(barrow && to === chest && inv !== chest ? 'drop' : 'move'); } }
       this.refresh();
     };
+    const dropOn = (a, b) => { if (!a?.dataset.inv || !b?.dataset.inv || b.classList.contains('locked')) return; const inv = invs[a.dataset.inv], i = +a.dataset.i, to = invs[b.dataset.inv], ti = +b.dataset.i; if (!inv?.slots[i] || inv.slots[i].kind === 'tool' || !to || (to === inv && ti === i)) return; S.moveSlot(s, inv, i, to, ti); this.game.sound.play(barrow && to === chest && inv !== chest ? 'drop' : 'move'); };   // Build 290: a co-op guest's drag, done here
     this.show(barrow ? 'Wheelbarrow' : field ? 'Field chest' : 'Chest', body => {
       if (!barrow) {   // the label (Build 106), first so a big chest's grid never hides it: a name you type and an item set beside it, both your choice
         const lab = chest.label || {};
@@ -1411,6 +1454,7 @@ export class UI {
       body.appendChild(grid(chest, s.inventory, '', 'chest'));
       body.appendChild(el('div', 'pc-note', 'Click a stack to move it across, right-click moves one. Drag a stack onto a slot to put it there. Tools stay on the rack.'));
     }, 'chest');
+    this.openPanel.drop = dropOn;
     window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
     this.onClosePanel = () => { endDrag(); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }
@@ -2631,7 +2675,7 @@ export class UI {
   cashDone(delta, msg) {
     const g = this.game, s = this.state; g.sound.play('register');
     if (delta) g.addFloat(`${delta > 0 ? '+' : '-'}${formatMoney(Math.abs(delta))}`, s.player.x, s.player.y - 1.6, delta > 0 ? '#7fe08a' : '#f08a73');
-    if (msg) this.toast(msg); this.updateHud(); const hb = document.querySelector('#panel-box'); if (hb) { hb.classList.remove('rung'); void hb.offsetWidth; hb.classList.add('rung'); }
+    if (msg) this.toast(msg); this.updateHud(); const hb = $('panel-box'); if (hb) { hb.classList.remove('rung'); void hb.offsetWidth; hb.classList.add('rung'); }
   }
   // The cashier: what the cellar has had from you, and given back, today and all told
   openCashier() {
@@ -2692,19 +2736,26 @@ export class UI {
     let card = document.getElementById('haggle-card');
     if (!h) { card?.remove(); return; }
     if (!card) { card = el('div', 'haggle-card'); card.id = 'haggle-card'; document.getElementById('game').appendChild(card); }
-    const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key), g = this.game, done = r => { if (!r.ok) { this.toast(r.msg); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } this.refresh(); };
+    const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key);
     card.innerHTML = '';
     card.appendChild(el('div', 'haggle-say', esc(h.line)));
     card.appendChild(el('div', 'haggle-pat', `Patience <span class="rep-pips">${Array.from({ length: CONFIG.market.sell.patience[1] }, (_, i) => `<i class="${i < h.patience ? 'on' : ''}"></i>`).join('')}</span> <span class="muted">· a greedy counter costs two</span>`));
     const tot = v => h.qty > 1 ? ` (${formatMoney(Math.round(v * h.qty * 100) / 100)} for ${h.qty})` : '';
     card.appendChild(el('div', 'muted', `${it ? esc(itemName(it, s.species)) : 'Your stock'} ×${h.qty} · your price ${formatMoney(h.tag)} each${tot(h.tag)} · they offer <b>${formatMoney(h.offer)}</b>${h.qty > 1 ? ' each' : ''}${tot(h.offer)}`));
     const row = el('div', 'haggle-row');
-    const ac = el('button', 'small primary', `Accept ${formatMoney(h.offer)}`); ac.onclick = () => done(M.acceptOffer(s)); row.appendChild(ac);
+    const ac = el('button', 'small primary', `Accept ${formatMoney(h.offer)}`); ac.onclick = () => this.haggleDo('accept'); row.appendChild(ac);
     const sl = el('input'); sl.type = 'range'; sl.min = h.offer; sl.max = h.tag; sl.step = 0.01; sl.value = Math.round((h.offer + h.tag) / 2 * 100) / 100; sl.className = 'haggle-slider';
-    const co = el('button', 'small', `Counter ${formatMoney(+sl.value)}`); sl.oninput = () => { co.innerHTML = `Counter ${formatMoney(+sl.value)}`; }; co.onclick = () => done(M.counterOffer(s, +sl.value));
+    const co = el('button', 'small', `Counter ${formatMoney(+sl.value)}`); sl.oninput = () => { co.innerHTML = `Counter ${formatMoney(+sl.value)}`; }; co.onclick = () => this.haggleDo('counter', +sl.value);
     row.appendChild(sl); row.appendChild(co);
-    const no = el('button', 'small', 'No deal'); no.onclick = () => done(M.refuseOffer(s)); row.appendChild(no);
+    const no = el('button', 'small', 'No deal'); no.onclick = () => this.haggleDo('refuse'); row.appendChild(no);
     card.appendChild(row);
+  }
+
+  // Build 290: an answer to the shopper. A co-op guest's goes to the host, who gives it as them (words and coins to them)
+  haggleDo(act, price) {
+    const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('haggle', { act, price });
+    const r = act === 'accept' ? M.acceptOffer(s) : act === 'counter' ? M.counterOffer(s, +price) : M.refuseOffer(s);
+    if (!r.ok) { g.ui.toast(r.msg); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } g.ui.refresh();
   }
 
   // The title screen (Build 117): the logo over the farm, and the choices. step: 'menu' | 'confirm' | 'name'
@@ -2853,7 +2904,8 @@ export class UI {
       const exp = el('button', null, 'Export to text'); exp.onclick = () => { ta.value = g.exportSave(); ta.select(); };
       const imp = el('button', null, 'Import from text'); imp.onclick = () => { try { g.importSave(ta.value); this.toast('Imported'); this.closePanel(); } catch (e) { this.toast('Import failed: ' + e.message); } };
       const reset = el('button', null, 'Title screen'); reset.onclick = () => g.toTitle();   // Build 117: a new farm starts from the title, where the old one is put aside first
-      for (const b of [save, exp, imp, reset]) { row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
+      if (g.coop?.visiting) { reset.textContent = 'Leave, to the title'; reset.onclick = () => { g.coop.leave(); g.toTitle(); }; }   // Build 290: on a friend's farm nothing saves here and nothing is imported over theirs
+      for (const b of g.coop?.visiting ? [exp, reset] : [save, exp, imp, reset]) { row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
       // Build 152: the problem report: errors and lag spikes the game noticed, to copy and send
       const guideBtn = el('button', null, s.guide?.hidden ? 'Show the notebook' : 'Hide the notebook'); guideBtn.onclick = () => { s.guide = s.guide || {}; s.guide.hidden = !s.guide.hidden; this.guideKey = null; this.refresh(); };   // Build 166
       row.appendChild(guideBtn); row.appendChild(document.createTextNode(' '));

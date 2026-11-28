@@ -13,7 +13,7 @@ import { makeInventory } from './items.js';
 import { drainNeeds } from './sim.js';
 import * as M from './market.js';
 import { LOOK_COUNT, playerLook, setPlayerLook } from './render/sprites.js';
-import { inRoot, panelSnapshot, pathFrom } from './ui.js';
+import { inRoot, panelSnapshot, pathFrom, standIn } from './ui.js';
 
 // Build 283: your farmer's look, kept in the browser (not the save): yours on every farm, and what you ask for when you join
 export const LOOK_KEY = 'farm.look';
@@ -57,7 +57,7 @@ export class Coop {
   get inLobby() { return this.role === 'guest' && !this.own; }      // linked, waiting for the host to press Play
   get phase() { return this.game.title ? 'lobby' : 'play'; }          // the host: the lobby is the title screen
   // close every link on purpose: no "the link closed" messages for it
-  hush() { const ls = this.links; this.links = []; for (const l of ls) { l.onClose = null; l.close(); } }
+  hush() { const ls = this.links; this.links = []; for (const l of ls) { l.onClose = null; l.close(); l.C?.skel?.remove(); } }
   // Build 280: how the link is going, for the Co-op panel: who ('host' or 'guest'), kind ('wait', 'busy', 'ok', 'fail') and words
   say(who, kind, text) { this.status = kind ? { who, kind, text } : null; this.redraw(); }
   redraw() { if (this.ui.openPanel?.key === 'coop') this.ui.refresh(); this.ui.coopBanner?.(); }
@@ -116,31 +116,50 @@ export class Coop {
   uiFor(C) {
     if (C.rui) return C.rui; const g = this.game, skel = C.skel = document.getElementById('panel').cloneNode(true);
     skel.querySelector('#panel-body').innerHTML = ''; skel.querySelector('#panel-how')?.remove();
+    skel.classList.remove('hidden'); skel.classList.add('open', 'coop-skel'); skel.setAttribute('aria-hidden', 'true'); for (const t of ['click', 'contextmenu', 'mousedown', 'mouseup', 'mousemove', 'change', 'input']) skel.addEventListener(t, e => e.stopPropagation()); document.body.appendChild(skel);   // Build 290: on the page but out of sight, so it lays out and its live parts keep going (they stop when off the page)
     const R = inRoot(skel, () => new this.ui.constructor(g)); R.toast = msg => { if (msg) C.link.send({ t: 'toast', msg }); };
-    const close0 = R.closePanel.bind(R); R.closePanel = () => { const was = !!R.openPanel; inRoot(skel, close0); if (was) { C.lastPanel = ''; C.link.send({ t: 'panel', close: true }); } };
+    const close0 = R.closePanel.bind(R); R.closePanel = () => { const was = !!R.openPanel; inRoot(skel, close0); if (was) { C.lastPanel = ''; C.hoverEl = C.hoverPath = C.hoverCard = null; C.link.send({ t: 'panel', close: true }); } };
     return C.rui = R;
   }
   // run fn as the guest, with their UI drawing into their copy
   asPanel(C, fn) { const R = this.uiFor(C); let out; const inGuest = this.game.guest === C, run = () => { out = inRoot(C.skel, () => fn(R)); }; if (inGuest) run(); else this.game.asGuest(C, run); return out; }
   panelOpen(C, k, args) { const R = this.uiFor(C); if (typeof R[k] !== 'function') return; this.asPanel(C, R => R[k](...args)); this.sendPanel(C); }
-  panelRefresh(C) { if (!C.rui?.openPanel) return; this.asPanel(C, R => R.refresh()); this.sendPanel(C); }
+  panelRefresh(C) { if (!C.rui?.openPanel) return; this.asPanel(C, R => R.refresh()); if (C.hoverPath) this.panelHoverAt(C, C.hoverPath); this.sendPanel(C); }
+  // Build 290: what a guest's cursor is on in their panel: it is hovered here as them (its card, its details box), and the
+  // card goes back to them. After the panel is rebuilt the same spot is hovered again, so the card and box stay up.
+  panelHoverAt(C, path) {
+    const R = C.rui; if (!R?.openPanel) return; C.hoverPath = Array.isArray(path) ? path : null; let card, ran = false;
+    this.asPanel(C, R => {
+      const body = C.skel.querySelector('#panel-body'); let at = C.hoverPath ? pathFrom(body, C.hoverPath) : null; while (at && at !== body && !at.onmouseenter) at = at.parentElement; if (at === body) at = null;
+      if (at === C.hoverEl) return; ran = true; const ev = { clientX: 0, clientY: 0, target: at, currentTarget: at, shiftKey: false, preventDefault() {}, stopPropagation() {} };
+      R.hideHover(); if (C.hoverEl?.isConnected) C.hoverEl.onmouseleave?.(ev); C.hoverEl = at; if (at) at.onmouseenter(ev);
+      const H = standIn('hover-card'); card = H && !H.classList.contains('hidden') && H.innerHTML.trim() ? H.innerHTML : null;
+    });
+    if (!ran) return; if (card !== C.hoverCard) { C.hoverCard = card; C.link.send({ t: 'hover', html: card }); } this.sendPanel(C);
+  }
   panelClose(C) { if (C.rui?.openPanel) this.asPanel(C, R => R.closePanel()); }
   sendPanel(C) {
     const R = C.rui; if (!R?.openPanel) { if (C.lastPanel) { C.lastPanel = ''; C.link.send({ t: 'panel', close: true }); } return; }
-    const snap = panelSnapshot(C.skel), sig = snap.title + '|' + snap.html; if (sig === C.lastPanel) return; C.lastPanel = sig; C.link.send({ t: 'panel', ...snap });
+    C.panelSentAt = performance.now(); const snap = panelSnapshot(C.skel), sig = snap.title + '|' + snap.how + '|' + snap.html + '|' + snap.pics.join(); if (sig === C.lastPanel) return; C.lastPanel = sig; C.link.send({ t: 'panel', ...snap });   // Build 290: a canvas redrawn counts as a change
   }
   // a guest clicked, shift-clicked, ticked or typed in their panel: the same element on their copy here gets it
   panelEvent(C, m) {
-    const R = C.rui; if (!R?.openPanel || !Array.isArray(m.path)) return;
+    const R = C.rui; if (m.type === 'hover') return this.panelHoverAt(C, m.path);
+    if (m.type === 'how') { if (R?.openPanel) { this.asPanel(C, () => C.skel.querySelector('#panel-how')?.click()); this.sendPanel(C); } return; }
+    if (!R?.openPanel || !Array.isArray(m.path)) return;
+    const at0 = (body, e) => { const r = e.getBoundingClientRect(); return m.fx != null ? { clientX: r.left + m.fx * r.width, clientY: r.top + m.fy * r.height } : {}; };   // Build 290: the same spot on this copy's canvas
+    if (m.type === 'cv') { if (!['mousedown', 'mouseup', 'mousemove', 'mouseleave'].includes(m.ev)) return; let moved = false; this.asPanel(C, () => { const body = C.skel.querySelector('#panel-body'), c = pathFrom(body, m.path); if (c?.tagName !== 'CANVAS') return; c.dispatchEvent(new MouseEvent(m.ev, { bubbles: m.ev !== 'mouseleave', cancelable: true, button: 0, buttons: m.buttons | 0, shiftKey: !!m.shift, ...at0(body, c) })); moved = true; });
+      if (moved) { if (m.ev === 'mousemove') C.panelSoon = true; else this.sendPanel(C); this.touched(C, m.ev === 'mouseup'); } return; }
+    if (m.type === 'drag') { if (!Array.isArray(m.to)) return; this.asPanel(C, R => { const body = C.skel.querySelector('#panel-body'), a = pathFrom(body, m.path)?.closest?.('.pslot'), b = pathFrom(body, m.to)?.closest?.('.pslot'); if (a && b) R.openPanel?.drop?.(a, b); if (R.openPanel) R.refresh(); }); if (C.hoverPath) this.panelHoverAt(C, C.hoverPath); this.sendPanel(C); this.touched(C, true); return; }   // Build 290: a stack dragged onto a slot
     this.asPanel(C, R => {
       const body = C.skel.querySelector('#panel-body'); let at = pathFrom(body, m.path);
       if (at && (m.type === 'click' || m.type === 'contextmenu') && m.text && !(at.textContent || '').trim().startsWith(m.text.slice(0, 12))) at = [...body.querySelectorAll('button, .pslot, [onclick]')].find(e => (e.textContent || '').trim().slice(0, 40) === m.text) || null;   // it moved: find it by its words
       if (!at) return C.link.send({ t: 'toast', msg: 'That changed just now: try again' });
-      if (m.type === 'click' || m.type === 'contextmenu') at.dispatchEvent(new MouseEvent(m.type, { bubbles: true, cancelable: true, shiftKey: !!m.shift, button: m.type === 'contextmenu' ? 2 : 0 }));
+      if (m.type === 'click' || m.type === 'contextmenu') at.dispatchEvent(new MouseEvent(m.type, { bubbles: true, cancelable: true, shiftKey: !!m.shift, button: m.type === 'contextmenu' ? 2 : 0, ...at0(body, at) }));
       else { if (at.type === 'checkbox' || at.type === 'radio') at.checked = !!m.value; else at.value = m.value; at.dispatchEvent(new Event(m.type, { bubbles: true })); }
       if (m.type !== 'input' && R.openPanel) R.refresh();
     });
-    if (m.type !== 'input') this.sendPanel(C); this.touched(C, true);
+    if (m.type !== 'input') { if (C.hoverPath) this.panelHoverAt(C, C.hoverPath); this.sendPanel(C); } this.touched(C, true);
   }
   // Build 287: a guest driving the forklift or pushing the barrow moves it with them
   carryWheels(C) {
@@ -161,6 +180,7 @@ export class Coop {
       else if (m.k === 'e') { g.aimHit(); g.interactKey(); }   // Build 285: E opens what they stand by
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);   // Build 289: through a door at the market
       else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan'].includes(m.m)) g.ui[m.m]();
+      else if (m.k === 'haggle' && C.place?.at && ['accept', 'counter', 'refuse'].includes(m.act)) this.ui.haggleDo(m.act, m.price);   // Build 290: a guest answers the shopper at the stall
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
     });
     if (C.trip) {}   // set off: their walk has begun
@@ -179,7 +199,8 @@ export class Coop {
       const pl = this.placeOfC(C); if (C.lastPlace && pl !== C.lastPlace) { const mine = this.myPlace(); if (pl === 'road') this.ui.toast(`${C.name} set off down the track`); else if (pl === mine) this.ui.toast(`${C.name} is here`); } C.lastPlace = pl;
     }
     for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); this.touched(C, a0 !== C.g.action || p0 !== C.g.press);
-      if (C.rui?.openPanel && now - (C.panelAt || 0) > 700) { C.panelAt = now; this.panelRefresh(C); } }   // Build 285: an open panel keeps up with the farm
+      if (C.rui?.openPanel && now - (C.panelAt || 0) > 700) { C.panelAt = now; this.panelRefresh(C); }   // Build 285: an open panel keeps up with the farm
+      else if (C.rui?.openPanel && (C.panelSoon || C.rui.stoveTimer) && now - (C.panelSentAt || 0) > 120) { C.panelSoon = false; this.sendPanel(C); } }   // Build 290: a live panel (the kitchen's) and a board being drawn on, about 8 times a second
   }
   // after a guest did something: their pockets and needs back to them if changed, and the farm to everyone soon
   touched(C, changed) {
@@ -299,7 +320,7 @@ export class Coop {
     if (this.role === 'host') {
       const G = this.guests; if (!G.length) { this.sentPhase = this.phase; return; }
       const ph = this.phase;
-      if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: this.fresh }); l.send({ t: 'own', own: l.C.own }); } this.fresh = false; this.sendFarm(true); } else for (const l of G) l.C = null; }
+      if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: this.fresh }); l.send({ t: 'own', own: l.C.own }); } this.fresh = false; this.sendFarm(true); } else for (const l of G) { l.C?.skel?.remove(); l.C = null; } }
       if (ph !== 'play') return;
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
@@ -331,6 +352,7 @@ export class Coop {
   gone(l) {
     this.links = this.links.filter(x => x !== l); if (this.pending === l) this.pending = null;
     if (l.tried && !l.name && !l.old) this.say('host', 'fail', NO_LINK);   // the reply was pasted but the link never opened
+    l.C?.skel?.remove();
     if (l.name) { this.peers.delete(l.slot); this.ui.toast(`${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home
     if (!this.links.length && this.role === 'host') this.role = null; this.redraw();
@@ -361,6 +383,7 @@ export class Coop {
     if (m.t === 'beds') { this.beds = m.n ? { n: m.n, of: m.of } : null; this.ui.coopBanner?.(); return; }
     if (m.t === 'night') { if (!this.visiting) return; const g = this.game; g.sleeping = true; g.ui.hideHover?.(); g.ui.closePanel(); document.getElementById('fade')?.classList.add('on'); return; }
     if (m.t === 'morning') { if (!this.visiting) return; const g = this.game, p = g.state.player; g.sleeping = false; document.getElementById('fade')?.classList.remove('on'); if (p.sit === 'bed') { p.sit = null; p.y += 0.8; } this.beds = null; this.ui.coopBanner?.(); if (m.report) setTimeout(() => this.ui.openMorning(m.report), 500); return; }
+    if (m.t === 'hover') { if (this.visiting) this.ui.remoteHover(m.html); return; }
     if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
     if (m.t === 'float') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace()) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
     if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
