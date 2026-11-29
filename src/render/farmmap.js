@@ -50,6 +50,7 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
   const ox = pad, oy = pad + top; R(ox - 4, oy - 4, W * z + 8, H * z + 8, '#3b2314'); R(ox - 2, oy - 2, W * z + 4, H * z + 4, '#8c5a2b');
   ctx.save(); ctx.translate(ox, oy);
   const box = {}, count = { fields: 0, beds: 0, crops: 0, kitchen: 0, buy: 0 };
+  const bigs = [];
   const P = (px, py, col) => R(px, py, 1, 1, col);
   // ---- the ground, tile by tile ----
   for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) {
@@ -75,7 +76,8 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
     // what stands on it
     const o = t.obj, B = t.belt; if (B) { const dir = t.bdir ?? -1, horiz = dir === 1 || dir === 3; R(px, py, z, z, '#3a3550'); R(px, py + (horiz ? 1 : 0), horiz ? z : 1, horiz ? 1 : z, '#6a6488'); R(horiz ? px : px + z - 2, horiz ? py + z - 2 : py, horiz ? z : 1, horiz ? 1 : z, '#25212f');
       if (dir >= 0 && (x + y) % 2 === 0) { const cx = px + z / 2, cy = py + z / 2, a = z * 0.22; for (let i = -2; i <= 2; i++) { const k = Math.abs(i); if (dir === 1) P(cx + a - k, cy + i, '#b4afc8'); else if (dir === 3) P(cx - a + k, cy + i, '#b4afc8'); else if (dir === 2) P(cx + i, cy + a - k, '#b4afc8'); else P(cx + i, cy - a + k, '#b4afc8'); } } }
-    if (o && t.t !== 'house' && !(o.kind === 'dcrate')) { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
+    if (o?.kind === 'generator' && o.station) bigs.push([px, py]);   // Build 307: the Power Station, drawn over its four tiles once the ground is down
+    else if (o && t.t !== 'house' && o.kind !== 'dcrate' && o.kind !== 'stationpart') { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
       if (k === 'chest' || k === 'fchest') { R(px + m, py + m + 1, q, q - 1, '#8c5a2b'); R(px + m, py + m + 1, q, 2, '#b07a3e'); R(px + m, py + z / 2, q, 1, '#5a3a1e'); P(px + z / 2, py + z / 2, '#f6c453'); }
       else if (k === 'sprinkler') { R(px + m, py + m, q, q, '#5c6273'); R(px + z / 2 - 1, py + m + 1, 2, q - 2, '#7fb4e6'); R(px + m + 1, py + z / 2 - 1, q - 2, 2, '#7fb4e6'); }
       else if (k === 'generator') { R(px + m, py + m + 1, q, q - 1, '#b8453a'); R(px + m, py + m + 1, q, 1, '#e07060'); P(px + z / 2, py + z / 2, '#f6c453'); }
@@ -86,6 +88,7 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
     if (L.area) { const b = box[L.area] || (box[L.area] = { x0: x, y0: y, x1: x, y1: y, n: 0, sx: 0, sy: 0 }); b.x0 = Math.min(b.x0, x); b.y0 = Math.min(b.y0, y); b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y); b.n++; b.sx += x; b.sy += y; }
     if (L.area === 'fields') { count.fields++; if (t.tilled) count.beds++; if (t.crop && !t.crop.dead) count.crops++; } if (L.area === 'kitchen') count.kitchen++;
   }
+  for (const [px, py] of bigs) { R(px + 2, py + 2, z * 2 - 4, z * 2 - 4, '#8f3730'); R(px + 3, py + 3, z * 2 - 6, z * 2 - 6, '#b8453a'); R(px + 3, py + 3, z * 2 - 6, 1, '#f6c453'); for (const a of [0.6, 1.4]) R(px + a * z - 1, py + 0.8 * z - 1, 3, 3, '#f6c453'); }
   // ---- the house under its roof, the well ----
   { const Hs = BUILDINGS.house, hx = (Hs.x - V.x0) * z, hy = (Hs.y - V.y0) * z, hw = Hs.w * z, hh = Hs.h * z;
     R(hx + 3, hy + 4, hw, hh, 'rgba(30,20,10,0.35)'); R(hx, hy, hw, hh, '#9a4a3a'); for (let yy = 4; yy < hh; yy += 4) R(hx, hy + yy, hw, 1, '#7a3428'); R(hx, hy, hw, 2, '#c0644e'); R(hx + hw / 2 - 1, hy, 2, hh, '#7a3428');

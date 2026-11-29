@@ -3600,6 +3600,37 @@ await test('Build 306: breeding a touch harder (Build 304) and patience gone: a 
   S.migrate(s); assert.equal(s.money, m + one * 4, 'four nights back'); assert.ok(!('left' in s.breeder.running) && !('nights' in s.breeder) && !('nights' in s.breeder.running));
   assert.ok(S.sleep(s).breeder && !s.breeder.running, 'comes up tonight');
 });
+await test('Build 307: four Generator IIIs in a square become a Power Station overnight; it shares its power by what each line draws; the crew moves it', () => {
+  const s = newFarm(7); s.money = 1e6; const w = s.world, T = (x, y) => W.tileAt(w, x, y), P = CONFIG.power.station;
+  // a free 2×2 of own open ground, with room beside it
+  const free = (x, y) => { const t = T(x, y); return t && isOwnedFarmland(w, x, y) && t.t === 'grass' && !t.obj && !t.crop && !t.track && !t.line; };
+  let at = null; for (let y = 0; y < w.h && !at; y++) for (let x = 0; x < w.w && !at; x++) if ([0, 1, 2, 3].every(dx => [0, 1, 2, 3].every(dy => free(x + dx, y + dy)))) at = { x, y };
+  assert.ok(at, 'room on the farm'); const { x, y } = at;
+  for (const [dx, dy] of S.STATION_TILES) T(x + dx, y + dy).obj = { kind: 'generator', level: 2, fuel: 40 };
+  assert.equal(S.genSquare(s, x + 1, y + 1).x, x); assert.equal(S.genSquare(s, x + 1, y + 1).y, y);
+  const m = s.money; assert.ok(S.bookStation(s, x + 1, y).ok); assert.equal(m - s.money, P.fee); assert.ok(!S.bookStation(s, x, y).ok, 'one job a night');
+  const rep = S.sleep(s); assert.match(rep.crew, /built a Power Station/); const st = S.stationAt(s, x + 1, y + 1);
+  assert.ok(st && st.x === x && st.y === y && S.isStation(T(x, y).obj), 'built, top-left holds it'); assert.equal(T(x + 1, y + 1).obj.kind, 'stationpart');
+  assert.equal(S.fuelOf(st.o), P.tank, 'the four tanks pour in, up to its own');
+  // a line off its far side, and a second line off its top: separate runs
+  for (let k = 0; k < 40; k++) { const t = T(x + 2 + k, y + 1); if (t) t.line = true; } for (let k = 1; k <= 8; k++) { const t = T(x, y - k); if (t) t.line = true; }
+  const put = (X, Y) => { const t = T(X, Y); t.obj = { kind: 'hopper', held: [] }; };
+  for (let k = 0; k < 35; k++) put(x + 2 + k, y + 1); for (let k = 2; k <= 4; k++) put(x, y - k);   // 70 power on one line, 6 on the other
+  s.lineRev++; const net = S.lineNet(s), all = [...Array(35).keys()].every(k => S.machinePowered(s, x + 2 + k, y + 1)) && [2, 3, 4].every(k => S.machinePowered(s, x, y - k));
+  assert.ok(all, 'both lines run: an even split would have left the long one 20 short');
+  assert.equal(S.genShares(s, x, y).length, 2);
+  // too big to lift
+  { const p = s.player; p.x = x + 0.5; p.y = y + 2.5; } s.forklift = { mounted: true, crates: [], x: x + 0.5, y: y + 2.5 }; assert.match(S.forkLiftThing(s, x, y + 1).msg, /crew/); s.forklift = null;
+  // the crew moves it: the plan, a spot, the fee, overnight
+  for (let k = 0; k < 40; k++) { const t = T(x + 2 + k, y + 1); if (t) { t.obj = null; t.line = false; } } for (let k = 1; k <= 8; k++) { const t = T(x, y - k); if (t) { t.obj = null; t.line = false; } } s.lineRev++;
+  assert.ok(S.takeStationPlan(s, x, y).ok); const pi = s.inventory.slots.findIndex(it => it?.kind === 'stationplan'); assert.ok(pi >= 0);
+  { const p = s.player; p.x = x + 1.5; p.y = y + 1.5; } const m2 = s.money; const r = S.useItem(s, pi, x + 1, y); assert.ok(r.ok, r.msg); assert.equal(m2 - s.money, S.stationMoveFee()); assert.equal(s.crew.job, 'move');
+  S.sleep(s); assert.ok(S.isStation(T(x + 1, y).obj) && !T(x, y).obj && T(x + 2, y + 1).obj.kind === 'stationpart', 'moved one tile over, overlapping its old spot');
+  // cancelling gives the fee back; a square no longer there gives it back in the morning
+  const S2 = newFarm(8); S2.money = 1e6; for (const [dx, dy] of S.STATION_TILES) W.tileAt(S2.world, x + dx, y + dy).obj = { kind: 'generator', level: 2, fuel: 1 };
+  const m3 = S2.money; S.bookStation(S2, x, y); assert.ok(S.cancelCrew(S2).ok); assert.equal(S2.money, m3);
+  S.bookStation(S2, x, y); W.tileAt(S2.world, x, y).obj = null; S.sleep(S2); assert.ok(S2.money >= m3 - 1, 'fee back') ; assert.ok(!S.stationAt(S2, x + 1, y + 1));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -609,7 +609,8 @@ export function parkTruck(state, b = 0) {
   const T = truckSpotOf(state, b), back = it => addItem(state.chest, it);
   for (let y = T.y; y < T.y + T.h; y++) for (let x = T.x; x < T.x + T.w; x++) { const t = tileAt(state.world, x, y); if (t && (t.t === 'grass' || t.t === 'truck')) {
     if (t.belt) { back({ kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); delete t.bt; for (const it of t.load || []) back(pileItem(it)); state.beltRev = (state.beltRev || 0) + 1; }
-    if (t.obj && t.t === 'grass') { const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; back(it); }
+    if (t.obj && t.t === 'grass' && (isStation(t.obj) || t.obj.kind === 'stationpart')) unbuildStation(state, x, y, back);   // Build 307: back to its four generators
+    else if (t.obj && t.t === 'grass') { const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; back(it); }
     t.t = 'truck'; t.tilled = false; t.crop = null; t.obj = null; t.belt = false; t.load = null; } }
   const inSpot = (x, y) => x >= T.x - 0.3 && x < T.x + T.w + 0.3 && y >= T.y - 0.3 && y < T.y + T.h + 0.3;   // nobody left standing where it parks
   if (state.player && inSpot(state.player.x, state.player.y)) state.player.y = T.y + T.h + 0.6;
@@ -811,6 +812,7 @@ export function useItem(state, slotIndex, x, y) {
       t.stack.pop(); if (!t.stack.length) delete t.stack; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
       return { ok: true, msg: '', float: 'Picked up' };
     }
+    if (t.obj && (isStation(t.obj) || t.obj.kind === 'stationpart')) return fail('The crew moves the Power Station: click it');   // Build 307
     if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : 'No pocket free'); }   // Build 171: the fuel in its tank comes back with it, or it stays put
       if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; t.obj = null; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
     // the belt sits over pipe and line, so the hoe lifts it first
@@ -872,6 +874,15 @@ export function useItem(state, slotIndex, x, y) {
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1); t.tilled = false; t.fert = null; t.obj = { kind: 'fueltank', fuel: 0 }; state.lineRev = (state.lineRev || 0) + 1;
     { const n = tankFeeds(state, x, y).length; return { ok: true, msg: n ? `It feeds ${n === 1 ? 'the generator' : n + ' generators'} on this line: pour fuel in` : 'Stand it on or beside power line: it feeds every generator on that line', float: 'Set' }; }
+  }
+  if (item.kind === 'stationplan') {   // Build 307: where the crew should move the station to (its top-left tile)
+    const from = { x: item.ax, y: item.ay }, st = stationAt(state, from.x, from.y); if (!st || st.x !== from.x || st.y !== from.y) { removeFromSlot(state.inventory, slotIndex, 1); return fail('The station is not where the plan was drawn'); }
+    if (state.crew) return fail('The crew is already booked for tonight');
+    if (x === from.x && y === from.y) return fail('It stands there already');
+    const fit = stationFits(state, x, y, from); if (!fit.ok) return fit;
+    const fee = stationMoveFee(); if (!pay(state, fee)) return fail(`The crew asks ${formatMoney(fee)} to move it`);
+    removeFromSlot(state.inventory, slotIndex, 1); state.crew = { job: 'move', from, x, y, fee };
+    return { ok: true, msg: 'The crew moves it tonight', float: 'Booked' };
   }
   if (item.kind === 'generator') {
     if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || (isCleared(state.world, x, y) && t.t === 'grass' && !isTruckTile(x, y, state.truck?.level))) || t.track || t.crop || t.obj) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : 'Set it on your own land');   // Build 168: the yard and the bay are yours too
@@ -1343,8 +1354,8 @@ export function generatorNight(state, x, y) { const o = tileAt(state.world, x, y
 export const fuelTankTiles = state => objTiles(state, 'fueltank');
 export const inTank = o => Math.floor((o?.fuel || 0) * 100) / 100;
 export function tankFeeds(state, x, y) {
-  const net = lineNet(state), w = state.world, comps = (a, b) => [[0, 0], ...N4].map(([dx, dy]) => net.comp.get((b + dy) * w.w + a + dx)).filter(c => c != null), mine = new Set(comps(x, y));
-  return mine.size ? generatorTiles(state).filter(g => comps(g.x, g.y).some(c => mine.has(c))) : [];
+  const net = lineNet(state), w = state.world, comps = (o, a, b) => genReach(o, a, b).map(([X, Y]) => net.comp.get(Y * w.w + X)).filter(c => c != null), mine = new Set(comps(null, x, y));
+  return mine.size ? generatorTiles(state).filter(g => comps(g.t.obj, g.x, g.y).some(c => mine.has(c))) : [];
 }
 export function tankTick(state) {
   for (const { x, y, t } of fuelTankTiles(state)) { if (!t.obj.fuel) continue;
@@ -1353,7 +1364,94 @@ export function tankTick(state) {
 // how many nights a tank's generators have, at what their lines draw now: the tank's cans and their own
 export function tankNights(state, x, y) { const gs = tankFeeds(state, x, y).filter(g => !g.t.obj.off), burn = gs.reduce((a, g) => a + generatorBurn(state, g.x, g.y), 0); return { gens: gs.length, burn, nights: burn ? Math.floor((inTank(tileAt(state.world, x, y)?.obj) + gs.reduce((a, g) => a + fuelOf(g.t.obj), 0)) / burn) : 0 }; }
 export const isGenerator = t => t?.obj?.kind === 'generator';
-export const generatorTier = o => CONFIG.power.generator.tiers[Math.min(2, o?.level || 0)];
+export const generatorTier = o => o?.station ? CONFIG.power.station : CONFIG.power.generator.tiers[Math.min(2, o?.level || 0)];
+// Build 307: the Power Station. Four Generator IIIs standing in a 2×2 square, the fee, and the crew comes overnight: by
+// morning the four are one station on the same four tiles. It is a generator (`station` set) on its top-left tile; the
+// other three hold a part pointing back to it. Line on or beside any of its tiles connects, and between separate lines it
+// shares its power by what each draws (a generator splits evenly). The crew moves it too, overnight, for a share of the fee.
+export const STATION_TILES = [[0, 0], [1, 0], [0, 1], [1, 1]];
+export const isStation = o => o?.kind === 'generator' && !!o.station;
+export function stationAt(state, x, y) {
+  const o = tileAt(state.world, x, y)?.obj; if (isStation(o)) return { x, y, o };
+  if (o?.kind === 'stationpart') { const a = tileAt(state.world, o.ax, o.ay)?.obj; if (isStation(a)) return { x: o.ax, y: o.ay, o: a }; }
+  return null;
+}
+// the tiles a generator's line can touch: its own and the four beside it; a station's four and the eight around them
+export function genReach(o, x, y) {
+  if (!isStation(o)) return [[0, 0], ...N4].map(([dx, dy]) => [x + dx, y + dy]);
+  const out = []; for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) if (!((dx === -1 || dx === 2) && (dy === -1 || dy === 2))) out.push([x + dx, y + dy]); return out;
+}
+const isGen3 = o => o?.kind === 'generator' && !o.station && (o.level || 0) >= 2;
+// the 2×2 square of Generator IIIs this one stands in (its top-left corner), or null
+export function genSquare(state, x, y) {
+  if (!isGen3(tileAt(state.world, x, y)?.obj)) return null;
+  for (const [ox, oy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const X = x + ox, Y = y + oy; if (STATION_TILES.every(([dx, dy]) => isGen3(tileAt(state.world, X + dx, Y + dy)?.obj))) return { x: X, y: Y }; }
+  return null;
+}
+export const stationFee = () => CONFIG.power.station.fee;
+export const stationMoveFee = () => Math.round(CONFIG.power.station.fee * CONFIG.power.station.moveShare);
+export function bookStation(state, x, y) {
+  const sq = genSquare(state, x, y); if (!sq) return fail('It takes four Generator IIIs standing in a square');
+  if (state.crew) return fail('The crew is already booked for tonight');
+  const fee = stationFee(); if (!pay(state, fee)) return fail(`The crew asks ${formatMoney(fee)}`);
+  state.crew = { job: 'build', x: sq.x, y: sq.y, fee };
+  return { ok: true, msg: 'The crew comes tonight: by morning the four are one Power Station' };
+}
+export function cancelCrew(state) {
+  const c = state.crew; if (!c) return fail('');
+  state.money += c.fee; state.crew = null;
+  return { ok: true, msg: `Crew cancelled: ${formatMoney(c.fee)} back` };
+}
+// the crew's plan for a move: held like an item, clicked where the station's top-left tile should go
+export function takeStationPlan(state, x, y) {
+  const st = stationAt(state, x, y); if (!st) return fail('');
+  if (state.crew) return fail('The crew is already booked for tonight');
+  if (state.inventory.slots.some(it => it?.kind === 'stationplan')) return fail('You have the plan already: click where it should go');
+  if (addItem(state.inventory, { kind: 'stationplan', qty: 1, ax: st.x, ay: st.y })) return fail('No pocket free');
+  return { ok: true, msg: 'Hold the plan and click where its top-left corner should go' };
+}
+// can the station stand with its top-left at (x, y)? Own ground, nothing growing or standing there but the station itself
+export function stationFits(state, x, y, from = null) {
+  for (const [dx, dy] of STATION_TILES) {
+    const X = x + dx, Y = y + dy, t = tileAt(state.world, X, Y); if (!t) return fail('Set it on your own land');
+    if (!(isOwnedFarmland(state.world, X, Y) || inYard(state, X, Y) || (isCleared(state.world, X, Y) && t.t === 'grass' && !isTruckTile(X, Y, state.truck?.level)))) return fail('All four tiles on your own land');
+    if (t.track || t.t !== 'grass') return fail('All four tiles on open ground');
+    if (t.crop) return fail('A plant grows there');
+    const own = from && t.obj && (t.obj === tileAt(state.world, from.x, from.y)?.obj || (t.obj.kind === 'stationpart' && t.obj.ax === from.x && t.obj.ay === from.y));
+    if (t.obj && !own) return fail('Something stands there');
+  }
+  return { ok: true };
+}
+function setStation(state, x, y, o) {
+  for (const [dx, dy] of STATION_TILES) { const t = tileAt(state.world, x + dx, y + dy); t.tilled = false; t.fert = null; t.obj = dx || dy ? { kind: 'stationpart', ax: x, ay: y } : o; }
+  state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
+}
+function clearStation(state, x, y) { for (const [dx, dy] of STATION_TILES) { const t = tileAt(state.world, x + dx, y + dy); if (t) t.obj = null; } state.lineRev = (state.lineRev || 0) + 1; }
+// a station back to its four generators (the truck's lane taking its ground): they and its fuel go to the farm chest
+export function unbuildStation(state, x, y, back) {
+  const st = stationAt(state, x, y); if (!st) return;
+  for (let i = 0; i < 4; i++) back({ kind: 'generator', level: 2, qty: 1 });
+  if (fuelOf(st.o)) back({ kind: 'fuel', qty: Math.floor(fuelOf(st.o)) });
+  clearStation(state, st.x, st.y);
+}
+// the crew's night: build or move, or the fee back if what they came for is no longer there
+export function crewNight(state) {
+  const c = state.crew; if (!c) return null; state.crew = null;
+  if (c.job === 'build') {
+    if (!STATION_TILES.every(([dx, dy]) => isGen3(tileAt(state.world, c.x + dx, c.y + dy)?.obj))) { state.money += c.fee; return `The crew came, but the four Generator IIIs were no longer in a square: ${formatMoney(c.fee)} back.`; }
+    const gens = STATION_TILES.map(([dx, dy]) => tileAt(state.world, c.x + dx, c.y + dy).obj), fuel = gens.reduce((a, o) => a + fuelOf(o), 0), T = CONFIG.power.station;
+    setStation(state, c.x, c.y, { kind: 'generator', level: 2, station: true, fuel: Math.min(T.tank, fuel) });
+    if (fuel > T.tank) addItem(state.chest, { kind: 'fuel', qty: Math.floor(fuel - T.tank) });
+    return `The crew built a Power Station from your four Generator IIIs: ${T.power} power on up to ${T.fuelPerDay} cans a night. Line on or beside any of its sides connects.`;
+  }
+  if (c.job === 'move') {
+    const st = stationAt(state, c.from.x, c.from.y), ok = st && st.x === c.from.x && st.y === c.from.y && stationFits(state, c.x, c.y, c.from).ok;
+    if (!ok) { state.money += c.fee; return `The crew came to move the Power Station, but the spot was taken: ${formatMoney(c.fee)} back.`; }
+    const o = st.o; clearStation(state, st.x, st.y); setStation(state, c.x, c.y, o);
+    return 'The crew moved the Power Station overnight.';
+  }
+  return null;
+}
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
 export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
@@ -1422,28 +1520,37 @@ export function lineNet(state) {
     const c = nComp++; comp.set(i, c); const q = [i];
     while (q.length) { const j = q.pop(), x = j % w.w, y = (j - x) / w.w; for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy); if (t?.line && !comp.has(idx(x + dx, y + dy))) { comp.set(idx(x + dx, y + dy), c); q.push(idx(x + dx, y + dy)); } } }
   }
-  const cap = new Array(nComp).fill(0), dist = new Map(), queue = [];
+  const cap = new Array(nComp).fill(0), dist = new Map(), queue = [], stations = [], gives = new Map();
   for (const { x, y, t } of generatorTiles(state)) {
     if (t.obj.off || !fuelOf(t.obj)) continue;   // switched off or out of fuel: no power
     const seen = new Set(), gen = t.obj;
-    for (const [dx, dy] of [[0, 0], ...N4]) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (!t?.line) continue; seen.add(comp.get(k)); if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } }
+    for (const [X, Y] of genReach(gen, x, y)) { const t = tileAt(w, X, Y), k = idx(X, Y); if (!t?.line) continue; seen.add(comp.get(k)); if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } }
+    if (isStation(gen)) { stations.push({ k: idx(x, y), comps: [...seen], P: generatorTier(gen).power }); continue; }   // Build 307: shared out below, once the lines' draw is known
+    gives.set(idx(x, y), [...seen].map(c => [c, generatorTier(gen).power / seen.size]));
     for (const c of seen) cap[c] += generatorTier(gen).power / seen.size;   // Build 235: touching two separate runs, it splits its power between them (it gave each all of it)
   }
   while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.line && !dist.has(k)) { dist.set(k, d + 1); queue.push(k); } } }
   const used = new Array(nComp).fill(0), on = new Set();
   const machines = machineTiles(state).filter(({ x, y, t }) => t.line && dist.has(idx(x, y))).sort((a, b) => dist.get(idx(a.x, a.y)) - dist.get(idx(b.x, b.y)));
   const demand = new Map(); for (const { x, y, t } of machines) { if (t.obj.off) continue; const k = idx(x, y); demand.set(k, (demand.get(k) || 0) + machinePower(t.obj)); }   // a tower's machines draw together
-  for (const [k, d] of demand) { const c = comp.get(k); if (used[c] + d <= cap[c]) { used[c] += d; on.add(k); } }
+  // Build 307: a station gives each of its lines what it still asks for after the generators on it; past its power, in
+  // proportion; any power to spare is spread evenly, so a machine switched on later still finds it
+  { const want = new Array(nComp).fill(0); for (const [k, d] of demand) want[comp.get(k)] += d;
+    for (const P of stations) { if (!P.comps.length) continue; const need = P.comps.map(c => Math.max(0, want[c] - cap[c])), tot = need.reduce((a, b) => a + b, 0);
+      const g = P.comps.map((c, i) => tot >= P.P ? P.P * need[i] / tot : need[i] + (P.P - tot) / P.comps.length);
+      P.comps.forEach((c, i) => { cap[c] += g[i]; }); gives.set(P.k, P.comps.map((c, i) => [c, g[i]])); } }
+  for (const [k, d] of demand) { const c = comp.get(k); if (used[c] + d <= cap[c] + 1e-9) { used[c] += d; on.add(k); } }
   const genLoad = new Map();   // Build 210: how much of each running generator's power its lines draw (0..1)
-  for (const { x, y, t } of generatorTiles(state)) { if (t.obj.off || !fuelOf(t.obj)) continue; let u = 0, c2 = 0; const seen = new Set();
-    for (const [dx, dy] of [[0, 0], ...N4]) { const k = idx(x + dx, y + dy), c = comp.get(k); if (c == null || seen.has(c) || !tileAt(w, x + dx, y + dy)?.line) continue; seen.add(c); u += cap[c] ? used[c] / cap[c] : 0; c2++; }
-    genLoad.set(idx(x, y), c2 ? u / c2 : 0); }   // the share of its power each of its runs draws, averaged
-  const net = { rev, w, comp, dist, cap, used, on, genLoad }; POW.set(state, net);
+  for (const { x, y, t } of generatorTiles(state)) { if (t.obj.off || !fuelOf(t.obj)) continue; const G = gives.get(idx(x, y)) || [], P = generatorTier(t.obj).power;
+    genLoad.set(idx(x, y), P ? G.reduce((a, [c, g]) => a + g * (cap[c] ? Math.min(1, used[c] / cap[c]) : 0), 0) / P : 0); }   // what it gives each line × the share of that line drawn
+  const net = { rev, w, comp, dist, cap, used, on, genLoad, gives }; POW.set(state, net);
   return net;
 }
 export const linePowered = (state, x, y) => !!tileAt(state.world, x, y)?.line && lineNet(state).dist.has(y * state.world.w + x);
 export const machinePowered = (state, x, y) => lineNet(state).on.has(y * state.world.w + x);
-export const generatorLive = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return !!o && !o.off && fuelOf(o) > 0 && [[0, 0], ...N4].some(([dx, dy]) => tileAt(state.world, x + dx, y + dy)?.line); };
+// Build 307: what a generator gives each line it touches, and how much of that the line draws: [{ c, give, draw }]
+export function genShares(state, x, y) { const net = lineNet(state), k = y * state.world.w + x; return (net.gives.get(k) || []).map(([c, g]) => ({ c, give: g, draw: net.cap[c] ? g * Math.min(1, net.used[c] / net.cap[c]) : 0 })); }
+export const generatorLive = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return !!o && !o.off && fuelOf(o) > 0 && genReach(o, x, y).some(([X, Y]) => tileAt(state.world, X, Y)?.line); };
 // The switch on a generator: off, it makes no power and burns no fuel.
 export function toggleGenerator(state, x, y) {
   const t = tileAt(state.world, x, y); if (!isGenerator(t)) return fail('');
@@ -2222,6 +2329,7 @@ export function forkLift(state, x, y) {
 export function forkLiftThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first');
   const t = tileAt(state.world, x, y); if (!t?.obj || ['chest', 'dcrate'].includes(t.obj.kind)) return fail('');
+  if (isStation(t.obj) || t.obj.kind === 'stationpart') return fail('Too heavy for the forks: the crew moves it');   // Build 307
   if (f.thing || f.crates.length) return fail('The forks are full');
   if (t.cover) return fail('Take the cover off first: the hoe lifts it');
   if (!inReach(state, x, y)) return fail('Too far');
@@ -2483,6 +2591,7 @@ export function sleep(state, opts = {}) {
   if (report.loan?.paid) report.lines.push(`The bank took ${formatMoney(report.loan.taken)} of the night's sales: the loan is paid off.`);
   else if (report.loan?.late) report.lines.push(`The loan is overdue: ${report.loan.taken ? `the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales, and` : 'the bank'} added ${formatMoney(report.loan.interest)} interest. ${formatMoney(report.loan.owed)} still owed.`);
   else if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the Bank in the Exchange.`);
+  { const said = crewNight(state); if (said) { report.crew = said; note('farm', said); } }   // Build 307: the crew's night
   // breeder
   if (state.breeder.running) { report.breeder = resolveBreed(state); if (state.breeder.queue) { state.breeder.running = state.breeder.queue; state.breeder.queue = null; report.breeder2 = resolveBreed(state); } }
   { const bins = allBins(state), made = bins.filter(B => composting.has(B.cp) && B.cp.ready);

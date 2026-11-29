@@ -4,7 +4,7 @@ import { loanRate, pct } from '../bank.js';
 import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
-import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
+import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon } from './kitchen.js';
 import { activeEffects } from '../food.js';
@@ -118,6 +118,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'product') { const sp = species[it.species]; return sp ? driedSprite(sp, sized) : null; }
   if (it.kind === 'fert') return fertIcon(fertLook(it.fert));
   if (it.kind === 'fuel') return fuelIcon();
+  if (it.kind === 'stationplan') return stationPlanIcon();   // Build 307
   if (it.kind === 'cover') return coverIcon();
   if (it.kind === 'bottle') return bottleIcon(it.sips ?? 0);
   if (it.kind === 'sprinkler') return sprinklerSprite(it.level || 0, 0);

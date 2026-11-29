@@ -786,6 +786,35 @@ export function generatorSprite(frame = 0, level = 0) {
     if (frame) { const y = frame === 1 ? 0 : 1, xs = level === 2 ? [5, 12] : [13]; for (const x of xs) { P.px(x, y, 'rgba(120,120,130,0.8)'); P.px(x + 1, y, 'rgba(120,120,130,0.5)'); } }
   });
 }
+// Build 307: the Power Station (32×40, four tiles): the generator's red iron grown into an engine house on a concrete
+// plinth, gold rim along the eaves, three coil windows that glow while it runs, a big flywheel in the middle turning with
+// the frame, louvred vents either side, two tall stacks banded in gold, and the insulators on the roof the power leaves by.
+export function powerStationSprite(frame = 0) {
+  return sprite(`station${frame}`, 32, 40, P => {
+    const lit = frame ? PAL.gold : PAL.metal, conc = '#9a958a', concHi = '#c2bdb0', concLo = '#6a665e';
+    P.rect(1, 37, 31, 3, 'rgba(30,20,10,0.28)');
+    P.rect(1, 32, 30, 6, conc); P.rect(1, 32, 30, 1, concHi); P.rect(1, 37, 30, 1, concLo); for (const x of [8, 16, 24]) P.rect(x, 33, 1, 4, concLo);   // the plinth
+    for (const x of [6, 23]) { P.rect(x, 1, 3, 14, PAL.metalDark); P.rect(x, 1, 1, 14, PAL.metal); P.rect(x - 1, 0, 5, 1, PAL.metalDark); P.rect(x, 5, 3, 1, PAL.gold); }   // the stacks
+    P.rect(2, 13, 28, 20, PAL.roofDark); P.rect(3, 14, 26, 18, PAL.roof); P.rect(2, 13, 28, 1, PAL.gold); P.rect(3, 14, 26, 1, '#d9736a');   // the engine house
+    for (const x of [11, 20]) P.rect(x, 15, 1, 17, PAL.roofDark);
+    for (const x of [3, 9, 22, 28]) for (const y of [16, 30]) P.px(x, y, '#e8a090');   // rivets
+    for (const x of [4, 13, 23]) { P.rect(x, 16, 5, 5, PAL.metalDark); P.rect(x + 1, 17, 3, 3, lit); }   // the coil windows
+    for (let i = 0; i < 3; i++) { P.rect(4, 24 + i * 2, 5, 1, PAL.metalDark); P.rect(23, 24 + i * 2, 5, 1, PAL.metalDark); }   // the vents
+    P.disc(16, 27, 4, PAL.metalDark); P.disc(16, 27, 3, PAL.metal); P.rect(15, 26, 2, 2, PAL.outline);   // the flywheel
+    { const sp = [[15, 24], [18, 26], [16, 29], [13, 27]][frame % 4]; P.rect(sp[0], sp[1], 2, 2, PAL.metalLight); }
+    for (const x of [13, 16, 19]) { P.rect(x, 9, 1, 4, PAL.woodDark); P.rect(x - 1, 9, 3, 1, '#ece4d2'); P.rect(x - 1, 11, 3, 1, '#ece4d2'); }   // the insulators
+    if (frame) { const y = frame % 2 ? 0 : 1; for (const x of [7, 24]) { P.px(x, y, 'rgba(120,120,130,0.8)'); P.px(x + 1, y, 'rgba(120,120,130,0.5)'); } }
+  });
+}
+// Build 307: the crew's plan for moving the station: a rolled-out blue sheet with the 2×2 square drawn on it in white
+export function stationPlanIcon() {
+  return sprite('stationplan', 16, 16, P => {
+    P.rect(1, 3, 14, 11, '#2f5f9e'); P.rect(1, 3, 14, 1, '#4a7fc0'); P.rect(1, 13, 14, 1, '#234a7c');
+    P.rect(0, 3, 1, 11, '#d8cfb8'); P.rect(15, 3, 1, 11, '#d8cfb8');   // the rolled ends
+    P.rect(4, 5, 7, 7, '#e8eef8'); P.rect(5, 6, 5, 5, '#2f5f9e'); P.rect(7, 5, 1, 7, '#e8eef8'); P.rect(4, 8, 7, 1, '#e8eef8');
+    P.rect(12, 6, 1, 1, '#e8eef8'); P.rect(12, 9, 1, 1, '#e8eef8'); P.px(13, 11, '#f6c453');
+  });
+}
 // Build 247: the fuel tank (16×24): a red drum up on steel legs, banded, a sight glass showing how full, the hose and its
 // nozzle hung at the side. fill 0..4
 export function fuelTankSprite(fill = 0) {
