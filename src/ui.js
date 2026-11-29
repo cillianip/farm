@@ -798,7 +798,7 @@ export class UI {
         const lids = el('div', 'kt-heat'); S.LID_ORDER.forEach((k, i) => { const b = el('button', S.factorySet(o).lid === i ? 'primary small' : 'small', S.LIDS[k].name); b.title = S.LIDS[k].says; b.onclick = () => done(S.setFactory(s, x, y, 'lid', i)); lids.appendChild(b); }); r.appendChild(el('div', 'pc-sec', 'Lid')); r.appendChild(lids);
         const say = el('div', 'kt-note'); r.appendChild(say); trays(KC.piefill.holds, t => `<div class="fx-tray"><span>${esc(t.name)}</span><em>${S.piesOf(t.dough)} pies</em></div>`);
         live.push(() => { const k2 = S.factorySet(o), pie = { fill: o.pot || [], jam: o.jam || [], sugar: k2.sugar, lid: S.LID_ORDER[k2.lid] }, F = S.fillingOf(s, pie), t = o.trays?.[0], J = t && F.units ? S.judgePie(s, { ...t.dough, pie }) : null;
-          say.textContent = J ? `As it is set, baked well: ${J.note}` : F.units ? `A ${S.wetWord(F.wet)} filling: a ${S.LIDS[S.lidFor(F.wet, F.jamShare)].name.toLowerCase()} lid suits it.` : 'A mixer set to Pastry sends it trays. Belt it the filling, and send what it makes on to a belt oven.';
+          say.textContent = J ? `As it is set, baked well: ${J.note}` : F.units ? `A ${S.wetWord(F.wet)} filling. ${S.LIDS[pie.lid].says}.` : 'A mixer set to Pastry sends it trays. Belt it the filling, and send what it makes on to a belt oven.';
           ban.innerHTML = J ? banner(J.grade, J.name, `${J.pies} pies · <b>${formatMoney(J.each)}</b> each if baked well`) : o.last ? banner(o.last.grade, o.last.name, `last tray: ${o.last.jars} pies`) : '<b>A pie filler</b><span>Pastry and filling in, pies on their way to the oven</span>'; });
       } else if (o.kind === 'mixer') {
         const sh = el('div', 'kt-heat'); for (const k of Object.keys(S.BREADS)) { const b = el('button', S.mixerShape(o) === k ? 'primary small' : 'small', S.BREADS[k].name); b.onclick = () => done(S.setMixerShape(s, x, y, k)); sh.appendChild(b); } r.appendChild(sh);
@@ -1140,17 +1140,18 @@ export class UI {
   // Build 294: filling a pie on the cutting board. The pies as they stand; how wet the filling is against the lids; the lid;
   // what is in it (click to take back); your crops, chopped crops and jam to fill it with; then close it onto its tray
   pieBoard(body, o, move) {
-    const s = this.state, pie = o.pie, F = S.fillingOf(s, pie), C = CONFIG.kitchen.pie, want = S.fillWanted(pie.dough), lidNow = pie.lid || S.lidFor(F.wet, F.jamShare), suits = S.lidFor(F.wet, F.jamShare);
+    const s = this.state, pie = o.pie, F = S.fillingOf(s, pie), C = CONFIG.kitchen.pie, want = S.fillWanted(pie.dough), lidNow = pie.lid || 'closed';
     const J = S.judgePie(s, { ...pie.dough, pie: { fill: pie.fill, jam: pie.jam, sugar: pie.sugar || 0, lid: lidNow } }), pies = S.piesOf(pie.dough);
-    body.appendChild(el('div', 'kt-ban', F.units ? `<span class="kt-g g${J.grade}">${S.GRADES[J.grade].word}</span> <b>${esc(J.name)}</b><span>${J.pies} ${J.pies === 1 ? 'pie' : 'pies'} · ${formatMoney(J.each)} each${pie.lid ? '' : ' with a ' + S.LIDS[suits].name.toLowerCase() + ' lid'}</span>` : `<b>Pastry for ${pies} ${pies === 1 ? 'pie' : 'pies'}</b><span>fill it from your pockets</span>`));
+    body.appendChild(el('div', 'kt-ban', F.units ? `<span class="kt-g g${J.grade}">${S.GRADES[J.grade].word}</span> <b>${esc(J.name)}</b><span>${J.pies} ${J.pies === 1 ? 'pie' : 'pies'} · ${formatMoney(J.each)} each</span>` : `<b>Pastry for ${pies} ${pies === 1 ? 'pie' : 'pies'}</b><span>fill it from your pockets</span>`));
     const c = document.createElement('canvas'); c.width = CUT_W; c.height = CUT_H; c.className = 'kt-cut'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; drawCutScene(ctx, o, {});
     // the filling: how full, and how wet against the lids
     const fullBar = el('div', 'kt-done'); fullBar.innerHTML = `<b style="width:${Math.min(100, F.units / Math.max(1, want) * 100)}%"></b>`; body.appendChild(el('div', 'pc-row', `<span>Filling</span><span>${F.units} of ${want}${F.units >= want ? ' · full' : ''}</span>`)); body.appendChild(fullBar);
     if (F.units) {
-      const bands = [[0, C.bands[0], 'Closed'], [C.bands[0], C.bands[1], 'Vented'], [C.bands[1], C.soggy, 'Lattice'], [C.soggy, 1, 'Soggy']], wet = el('div', 'pie-wet');
-      wet.innerHTML = bands.map(([a, b, w]) => `<i class="${w.toLowerCase()}${F.jamShare < 0.5 && S.lidFor(F.wet, F.jamShare) === w.toLowerCase() ? ' on' : ''}" style="left:${a * 100}%;width:${(b - a) * 100}%">${w}</i>`).join('') + `<b style="left:calc(${Math.min(100, F.wet * 100)}% - 2px)"></b>`;
-      body.appendChild(el('div', 'pc-row', `<span>How wet</span><span>${S.wetWord(F.wet)}${F.jamShare >= 0.5 ? ' · jam: an open tart suits it' : ` · a ${S.LIDS[suits].name.toLowerCase()} lid suits it`}</span>`)); body.appendChild(wet);
-      const lids = el('div', 'kt-heat'); for (const k of S.LID_ORDER) { const L = S.LIDS[k], b = el('button', pie.lid === k ? 'primary small' : 'small', L.name); b.title = L.says; b.onclick = () => move('setLid', [k], 'ui'); lids.appendChild(b); } body.appendChild(el('div', 'pc-sec', 'Lid')); body.appendChild(lids);
+      const bands = [[0, C.bands[0], 'Dry'], [C.bands[0], C.bands[1], 'Juicy'], [C.bands[1], C.soggy, 'Very juicy'], [C.soggy, 1, 'Soggy']], wet = el('div', 'pie-wet');   // Build 299: how juicy, and where it soaks the pastry
+      wet.innerHTML = bands.map(([a, b, w], i) => `<i class="b${i}${F.wet >= a && (F.wet < b || i === 3) ? ' on' : ''}" style="left:${a * 100}%;width:${(b - a) * 100}%">${w}</i>`).join('') + `<b style="left:calc(${Math.min(100, F.wet * 100)}% - 2px)"></b>`;
+      body.appendChild(el('div', 'pc-row', `<span>How juicy</span><span>${S.wetWord(F.wet)}${F.wet > C.soggy || F.watery > C.wateryShare ? ' · it will soak the pastry' : ''}</span>`)); body.appendChild(wet);
+      const lids = el('div', 'kt-heat'); for (const k of S.LID_ORDER) { const L = S.LIDS[k], b = el('button', pie.lid === k ? 'primary small' : 'small', L.name); b.title = L.says; b.onclick = () => move('setLid', [k], 'ui'); lids.appendChild(b); } body.appendChild(el('div', 'pc-sec', 'Lid · your choice: the look, the name, and how fast it bakes')); body.appendChild(lids);
+      if (pie.lid) body.appendChild(el('div', 'muted', S.LIDS[pie.lid].says + '.'));
       body.appendChild(el('div', 'kt-state', esc(J.note)));
     }
     // what is in it: click a pile to take it back

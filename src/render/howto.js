@@ -87,7 +87,7 @@ const CARDS = {
       { x: 34, y: 88, label: 'Flour', art: () => flourIcon(CREAM), tip: 'Any flour makes pastry: wheat is easiest to work. No yeast: pastry doesn\'t rise.' },
       { x: 102, y: 88, label: 'Pastry', art: () => bowlSprite('wet', 0, CREAM), add: [[drop, ''], [saltIcon, '']], tip: 'At the mixing bowl pick Pastry: flour, water and salt. The usual gets it right. Knead it, then onto a tray: 3 flour a pie.' },
       { x: 170, y: 88, label: 'Fill it', art: () => cutboardSprite('pie', [CREAM, RED], 3, 16), add: [[() => crop('strawberry'), ''], [() => crop('potato'), '']], tip: 'On the cutting board: crops, chopped crops or jam, about 3 a pie. Fruit, the field or pumpkin: each makes its own kind of pie.' },
-      { x: 238, y: 88, label: 'Lid', art: () => pieTrayIcon(CREAM, RED, 'lattice'), tip: 'Match the lid to how wet the filling is: dry wants it closed, juicy vented or a lattice, jam an open tart. Too watery soaks the pastry: mix in a drier crop.' },
+      { x: 238, y: 88, label: 'Lid', art: () => pieTrayIcon(CREAM, RED, 'lattice'), tip: 'Pick a lid: closed, vented, a lattice, or none for a tart. It is the look and the name; a closed pie bakes slowest, a tart quickest. A filling that is too watery soaks the pastry whatever the lid.' },
       { x: 306, y: 88, label: 'Bake', art: f => ovenSprite(2, CRUST, false, RED), steam: true, meter: true, tip: 'A medium oven. Take it out golden.' },
       { x: 306, y: 166, label: 'Box it', big: true, art: () => pieSprite('lattice', [CRUST, RED]), face: [8, 6], tip: 'Into pie boxes from your pockets. It keeps about a day, longer in the fridge.' },
       { x: 200, y: 166, label: 'Sell', art: van, wide: true, tip: 'In a delivery crate, onto the van.' },

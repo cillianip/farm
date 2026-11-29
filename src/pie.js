@@ -23,21 +23,15 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 // the lids, from the most closed to the most open: how much steam each lets out
 export const LIDS = {
-  closed: { name: 'Closed', word: 'Pie', vent: 0, says: 'A whole lid with a slit: keeps a dry filling moist' },
-  vented: { name: 'Vented', word: 'Pie', vent: 0.4, says: 'A lid cut with vents: for a filling with some juice' },
-  lattice: { name: 'Lattice', word: 'Lattice Pie', vent: 0.75, says: 'Woven strips: lets a juicy filling steam off' },
-  open: { name: 'Open', word: 'Tart', vent: 1, says: 'No lid: for jam, already set' },
+  closed: { name: 'Closed', word: 'Pie', vent: 0, says: 'A whole lid with a slit for the steam: bakes slowest' },
+  vented: { name: 'Vented', word: 'Pie', vent: 0.4, says: 'A lid cut with vents, the filling peeping through: bakes a little quicker' },
+  lattice: { name: 'Lattice', word: 'Lattice Pie', vent: 0.75, says: 'Woven strips over the filling: bakes quicker still' },
+  open: { name: 'Open', word: 'Tart', vent: 1, says: 'No lid, the filling shining: a tart, bakes quickest' },
 };
 export const LID_ORDER = ['closed', 'vented', 'lattice', 'open'];
-// the lid a filling this wet wants (jam's own wants an open tart)
-export function lidFor(wet, jamShare = 0) { if (jamShare >= 0.5) return 'open'; return wet < P().bands[0] ? 'closed' : wet < P().bands[1] ? 'vented' : 'lattice'; }
-// how well the lid suits the filling, 0.35..1
-export function lidFit(lid, wet, jamShare = 0) {
-  const want = lidFor(wet, jamShare), L = LID_ORDER; if (lid === want) return 1;
-  if (lid === 'open') return jamShare >= 0.25 ? 0.8 : 0.5;   // an open crop pie dries and scorches on top
-  if (want === 'open') return lid === 'lattice' ? 0.85 : lid === 'vented' ? 0.75 : 0.6;   // jam under a lid: fine, but why hide it
-  return [1, 0.72, 0.45][Math.min(2, Math.abs(L.indexOf(lid) - L.indexOf(want)))];
-}
+// Build 299: the lid is yours: it changes the look and the name, and how fast the pie bakes (a closed lid keeps the steam
+// in and bakes slowest, an open tart quickest), never the grade
+export const lidBake = lid => CONFIG.kitchen.pie.lidBake[lid] ?? 1;
 // what each pie aims at: a fruit pie (sweet and sharp), a savoury pie (the field: earthy, green, a little sweet) and a
 // harvest pie (pumpkin, the sweet roots: sweet and earthy). Each taste falls off gently from its ideal
 export const PIE_STYLES = {
@@ -118,7 +112,7 @@ export function pieOff(state, x, y) {
 export function judgePie(state, d) {
   const C = P(), pie = d.pie || { fill: [], jam: [], lid: 'closed' }, pastry = judgeBread(state, { ...d, shape: 'pastry', baked: 0 }), n = sum(d.flour), pies = piesOf(d), F = fillingOf(state, pie), lid = pie.lid || 'closed';
   const want = pies * C.fill, full = want ? clamp(F.units / want) : 0, thin = full >= 1 ? 1 : 0.55 + 0.45 * full;
-  const fit = lidFit(lid, F.wet, F.jamShare), soggy = Math.min(F.wet > C.soggy ? clamp(1 - (F.wet - C.soggy) * C.soak, 0.4) : 1, F.watery > C.wateryShare ? clamp(1 - (F.watery - C.wateryShare) * 1.6, 0.4) : 1),   /* Build 295: so much of a watery crop (melon, tomato, cucumber) floods it, whatever else is in */ Pk = piePeak(F.t);
+  const fit = 1, soggy = Math.min(F.wet > C.soggy ? clamp(1 - (F.wet - C.soggy) * C.soak, 0.4) : 1, F.watery > C.wateryShare ? clamp(1 - (F.watery - C.wateryShare) * 1.6, 0.4) : 1),   /* Build 295: so much of a watery crop (melon, tomato, cucumber) floods it, whatever else is in */ Pk = piePeak(F.t);
   const kinds = new Set(pie.fill.map(p => p.species)).size + (pie.jam.length ? 1 : 0), depth = clamp(C.depth[0] + (1 - C.depth[0]) * (kinds - 1) / (C.depth[1] - 1), C.depth[0], 1);
   const soapy = F.t.floral > C.floral ? clamp(1 - 2.5 * (F.t.floral - C.floral), 0.3) : 1, gravel = F.grain > 0 ? clamp(1 - C.grain * F.grain, 0.2) : 1, garlic = F.garlic > C.garlic ? clamp(1 - C.garlicSlope * (F.garlic - C.garlic), 0.3) : 1;   // Build 295: raw grain bakes like gravel; garlic is a seasoning
   const clash = Pk.style !== 'fruit' ? (F.sharp > C.sharpShare ? clamp(1 - 1.5 * (F.sharp - C.sharpShare), 0.5) : 1) : F.veg > C.sharpShare ? clamp(1 - 1.5 * (F.veg - C.sharpShare), 0.5) : 1;
@@ -143,13 +137,12 @@ export function pieName(state, pie, lid = pie?.lid || 'closed') {
 // one line: what is holding it back most, and what would help
 export function pieNote(state, d, J) {
   if (!J.n) return 'No pastry.'; if (!J.units) return 'Pastry and nothing in it yet: fill it with crops, chopped crops or jam.'; if ((d.baked || 0) >= 100) return 'Burnt black. Only the compost will want it.';
-  const want = LIDS[lidFor(J.wet, J.jamShare)].name.toLowerCase(), says = [];
+  const says = [];
   if (J.soggy < 1) says.push([J.soggy, `A soggy bottom: the filling is too watery. Mix in a drier crop, or jam.`]);
   if (J.gravel < 1) says.push([J.gravel * 0.8, 'Raw grain bakes as hard as gravel: grain goes to the mill, not in a pie.']);   // Build 295
   if (J.garlic < 1) says.push([J.garlic * 0.9, 'Far too much garlic: a little goes a long way.']);
   if (J.soapy < 1) says.push([J.soapy * 0.9, 'Soapy: flowers are for a scent, not a filling.']);
   if (J.clash < 1) says.push([J.clash * 0.9, J.style === 'fruit' ? 'Vegetables in a fruit pie: keep it to the fruit.' : 'Sweet or sharp fruit fights the vegetables: keep it to them, or make it a fruit pie.']);
-  if (J.fit < 1) says.push([J.fit, J.lid === 'open' && J.jamShare < 0.5 ? 'Open, the top dries and scorches: give it a lid.' : `A ${J.wet < 0.5 ? 'dry' : 'juicy'} filling: it wants a ${want} lid.`]);
   if (J.thin < 1) says.push([J.thin, `Thin: ${J.units} of the ${J.want} it holds. Fill it up.`]);
   if (J.pastry.water < 1) says.push([J.pastry.water, J.pastry.feel < BREADS.pastry.water[0] ? 'The pastry is dry and cracks: a little more water.' : 'The pastry is wet and tough: less water next time.']);
   if (J.pastry.salt < 1) says.push([J.pastry.salt + 0.06, d.salt ? 'The pastry wants a touch more salt.' : 'No salt in the pastry: a little flat.']);

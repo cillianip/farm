@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 298,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 299,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -257,9 +257,10 @@ export const CONFIG = {
       { id: 'pie', name: 'pies', title: 'Pie', need: { soup: 300 }, fee: 60000, items: ['pieboxes'] },
       { id: 'pieline', name: 'Pie machines', need: { pie: 48 }, items: ['piefill'] }],   // Build 296   // Build 294
     // Build 295: grain: raw grain's penalty a share; garlic: past this share it is too much; sugarMax spoons at most; soften: how much of sugar's sweetness takes off the sharpness; past wateryShare of crops `watery` or wetter it floods; floral past this is soapy; Build 296: past sharpShare of crops this sharp, a harvest pie clashes
+    // Build 299: lidBake: how fast each lid bakes, against an uncovered loaf's pace (the lid never changes the grade)
     // Build 298: garlic past a fifth (garlicSlope how hard); a third of a very watery crop (melon, cucumber, lettuce: `watery` and up) floods it; vegetables (vegGreen or vegEarthy and up) clash in a fruit pie
     // Build 294: pie. fill: crops' worth of filling a pie (a jar of jam is jarUnits); wet bands: under bands[0] wants a closed lid, under bands[1] vented, above a lattice; past soggy it soaks the pastry (soak: how fast); chopped is cutDrier drier; depth: one kind of filling is depth[0] as good, full at depth[1] kinds; heat: the oven it likes; a jar's gain share in it is jamShare
-    pie: { fill: 3, jarUnits: 2, jamWet: 0.3, cutDrier: 0.05, bands: [0.5, 0.66], soggy: 0.8, soak: 3, depth: [0.88, 3], heat: 2, excellent: 0.95, mults: [0.8, 2, 4, 5.5, 7.5], jamShare: 0.3, grain: 2, garlic: 0.2, garlicSlope: 1.2, sugarMax: 12, soften: 0.6, watery: 0.88, wateryShare: 0.25, floral: 0.2, sharp: 0.4, dessert: 0.75, sharpShare: 0.2, vegGreen: 0.12, vegEarthy: 0.25 }, pieboxes: { pack: 12, price: 6 },
+    pie: { fill: 3, jarUnits: 2, jamWet: 0.3, cutDrier: 0.05, bands: [0.5, 0.66], soggy: 0.8, soak: 3, depth: [0.88, 3], heat: 2, excellent: 0.95, mults: [0.8, 2, 4, 5.5, 7.5], jamShare: 0.3, grain: 2, garlic: 0.2, garlicSlope: 1.2, sugarMax: 12, soften: 0.6, watery: 0.88, wateryShare: 0.25, floral: 0.2, sharp: 0.4, dessert: 0.75, sharpShare: 0.2, vegGreen: 0.12, vegEarthy: 0.25, lidBake: { closed: 0.85, vented: 0.95, lattice: 1, open: 1.15 } }, pieboxes: { pack: 12, price: 6 },
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night

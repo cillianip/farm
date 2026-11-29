@@ -3536,7 +3536,7 @@ await test('Build 294: pie by hand: pastry in the bowl, filled and lidded on the
   assert.ok(!S.trayIn(st, 32, 24, slot(i => i?.kind === 'tray')).ok, 'unfilled pastry is not baked');
   assert.ok(S.putOnBoard(st, 31, 24, slot(i => i?.kind === 'tray')).ok); S.fillPie(st, 31, 24, slot(i => i?.species === sp('strawberry').id), 99); S.fillPie(st, 31, 24, slot(i => i?.species === sp('blueberry').id), 99);
   const pie = T(31, 24).obj.pie, F = S.fillingOf(st, pie); assert.equal(F.units, 12); assert.ok(!S.closePie(st, 31, 24).ok, 'a lid first');
-  const judge = lid => S.judgePie(st, { ...pie.dough, pie: { ...pie, lid } }), best = S.lidFor(F.wet, F.jamShare); assert.ok(judge(best).score > judge('closed').score && judge(best).score > judge('open').score, 'the lid that suits it is best');
+  const judge = lid => S.judgePie(st, { ...pie.dough, pie: { ...pie, lid } }), best = 'lattice'; assert.ok(S.LID_ORDER.every(l => Math.abs(judge(l).score - judge(best).score) < 1e-9), 'the lid never changes the grade (Build 299)'); assert.ok(S.lidBake('closed') < S.lidBake('open'), 'a closed pie bakes slower than a tart');
   S.setLid(st, 31, 24, best); assert.ok(S.closePie(st, 31, 24).ok); assert.ok(S.trayIn(st, 32, 24, slot(i => i?.kind === 'tray')).ok); S.setOven(st, 32, 24, 2);
   const ov = T(32, 24).obj; for (let m = 0; m < 400 && ov.tray.baked < 72; m++) { st.minutes++; S.tick(st, 1); }
   assert.ok(S.breadOut(st, 32, 24).ok); assert.ok(ov.ready.grade >= 2, 'a good pie'); assert.equal(ov.ready.bags, 4); assert.ok(S.bagIt(st, 32, 24).ok);

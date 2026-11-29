@@ -10,7 +10,7 @@ import { salePrice, formatMoney } from './economy.js';
 import { dayOf, objTiles, machinePowered } from './sim.js';
 import { isFrozen, isSpoiled } from './cold.js';
 import { WILD_NAMES } from './genetics.js';
-import { judgePie, pieColours, notePie, isPastry, isPieTray } from './pie.js';   // Build 294
+import { judgePie, pieColours, notePie, isPastry, isPieTray, lidBake } from './pie.js';   // Build 294
 import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem, leadWords, andList, saltyOf, bite, biteOf, counts } from './kitchen.js';
 
 const K = () => CONFIG.kitchen;
@@ -293,7 +293,7 @@ export function trayOut(state, x, y) {
 export function setOven(state, x, y, h) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !(h >= 0 && h < K().oven.heats.length)) return fail(''); if (h && !o.tray) return fail('Put a tray in first'); if (h && o.burnt) return fail('Scrape it out first'); o.heat = h; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '' }; }
 export function bakeTick(state, dtMinutes) {
   for (const { x, y, t } of ovenTiles(state)) { const o = t.obj; if (!o.heat || !o.tray || o.burnt || !machinePowered(state, x, y)) continue;
-    const H = ovenHeat(o), d = o.tray; d.baked = Math.min(100, d.baked + H.rate * dtMinutes); d.bakeMins += dtMinutes; d.heatMins += o.heat * dtMinutes; if (d.baked >= 100) { o.burnt = true; o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; } }
+    const H = ovenHeat(o), d = o.tray; d.baked = Math.min(100, d.baked + H.rate * (d.pie ? lidBake(d.pie.lid) : 1) * dtMinutes); d.bakeMins += dtMinutes; d.heatMins += o.heat * dtMinutes; if (d.baked >= 100) { o.burnt = true; o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; } }
 }
 // into the recipe book, by hand or machine
 export function noteBread(state, J, d, colours, from) {

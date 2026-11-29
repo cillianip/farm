@@ -877,6 +877,6 @@ button.small.done { background: #cfe6a8; }
 /* Build 294: how wet a pie's filling is, against the lids that suit it */
 .pie-wet { position: relative; height: 18px; background: #2a1a10; border: 2px solid #1f120a; margin: 4px 0 6px; }
 .pie-wet i { position: absolute; top: 0; bottom: 0; font-style: normal; font-size: 6px; color: #f5e6c3; display: flex; align-items: center; justify-content: center; opacity: 0.55; border-right: 1px solid #1f120a; }
-.pie-wet i.closed { background: #8a5a2a; } .pie-wet i.vented { background: #a0743a; } .pie-wet i.lattice { background: #b8904a; } .pie-wet i.soggy { background: #6a7a8a; }
+.pie-wet i.b0 { background: #8a5a2a; } .pie-wet i.b1 { background: #a0743a; } .pie-wet i.b2 { background: #b8904a; } .pie-wet i.b3 { background: #6a7a8a; }
 .pie-wet i.on { opacity: 1; box-shadow: inset 0 0 0 2px #f6c453; }
 .pie-wet b { position: absolute; top: -3px; bottom: -3px; width: 4px; background: #fbf3df; border: 1px solid #1f120a; z-index: 2; }

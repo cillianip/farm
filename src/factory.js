@@ -9,7 +9,7 @@ import { objTiles, machinePowered, storesFor, heldCount, pipeFed } from './sim.j
 import { judgeBread, breadOf, flourOf, riseRate, mixTint, breadColours, noteBread, lead, flourItem } from './bakery.js';
 import { addPile, ensureKitchen, partsOf, cutQuick, choppedItem, ingItem, judge, noteDish, potColours, labelOf, leadOf, judgeSoup, soupTick, soupColours, croutonOk, bite, biteOf } from './kitchen.js';
 import { isSpoiled, isFrozen, isPoor } from './cold.js';
-import { judgePie, pieColours, notePie, LID_ORDER, piesOf } from './pie.js';   // Build 296
+import { judgePie, pieColours, notePie, LID_ORDER, piesOf, lidBake } from './pie.js';   // Build 296
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
@@ -150,7 +150,7 @@ export const tunnelJudge = (state, o, g) => g.dough?.pie ? judgePie(state, baked
 function tunnelTick(state, x, y, o, dt) {
   const T = K().tunnel, S = factorySet(o); o.trays = o.trays || []; let stuck = false;
   for (let i = 0; i < o.trays.length;) {
-    const g = o.trays[i], d = g.dough; if ((d.baked || 0) < S.until) d.baked = Math.min(S.until, (d.baked || 0) + tunnelHeat(o).rate * dt); if (d.baked < S.until) { i++; continue; } if (heldCount(o.out) >= T.out) { stuck = true; i++; continue; }
+    const g = o.trays[i], d = g.dough; if ((d.baked || 0) < S.until) d.baked = Math.min(S.until, (d.baked || 0) + tunnelHeat(o).rate * (d.pie ? lidBake(d.pie.lid) : 1) * dt); if (d.baked < S.until) { i++; continue; } if (heldCount(o.out) >= T.out) { stuck = true; i++; continue; }
     const D = bakedAs(o, d); if (d.pie) { const J = judgePie(state, D), colours = pieColours(state, D); notePie(state, J, D, colours); push(o, goodsPile({ kind: 'loose', ...bite(J), dish: 'pie', name: J.name, grade: J.grade, each: J.each, colours, lid: J.lid, made: state.minutes }, J.pies)); o.last = { name: J.name, grade: J.grade, jars: J.pies, each: J.each }; o.trays.splice(i, 1); continue; }   // Build 296: a tray of pies
     const J = judgeBread(state, D), colours = breadColours(state, D); noteBread(state, J, D, colours, lead(d.flour).concat(lead(d.extra)).map(it => it.species)); push(o, goodsPile({ kind: 'loose', ...bite(J), dish: d.shape, name: J.name, grade: J.grade, each: J.each, colours, made: state.minutes }, J.bags)); o.last = { name: J.name, grade: J.grade, jars: J.bags, each: J.each }; o.trays.splice(i, 1);
   }
