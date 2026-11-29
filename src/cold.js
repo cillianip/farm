@@ -50,7 +50,8 @@ export function coldTick(state, dtMinutes) {
     for (const it of o.slots) { if (!it) continue;
       if (o.kind === 'freezer') { if (it.made != null) it.made += dtMinutes; it.fz = state.minutes + C.thaw; continue; }
       if (it.made != null) it.made += dtMinutes * (1 - (keepOf(it)?.fridge ?? 1));
-      const d = it.dough; if (d?.yeast && (d.knead || 0) >= 100 && !isFrozen(it, state.minutes)) { d.proof = Math.min(150, (d.proof || 0) + coldRise(d) * dtMinutes); d.riseMins = (d.riseMins || 0) + dtMinutes; d.cold = (d.cold || 0) + dtMinutes; } }
+      const d = it.dough; if (d?.yeast && (d.knead || 0) >= 100 && !isFrozen(it, state.minutes)) { d.proof = Math.min(150, (d.proof || 0) + coldRise(d) * dtMinutes); d.riseMins = (d.riseMins || 0) + dtMinutes; d.cold = (d.cold || 0) + dtMinutes; }
+      else if (d?.shape === 'pastry' && !isFrozen(it, state.minutes)) d.rest = (d.rest || 0) + dtMinutes; }   // Build 301: pastry rests in the cold before it is filled
   }
   if (Math.floor((state.minutes - dtMinutes) / 60) !== Math.floor(state.minutes / 60)) for (const slots of [state.inventory.slots, state.chest.slots, ...chestTiles(state).map(c => c.t.obj.slots), ...objTiles(state, 'fridge').map(c => c.t.obj.slots)]) for (const it of slots) if (it?.fz && it.fz <= state.minutes) delete it.fz;   // thawed: it stacks with the rest again
 }

@@ -11,7 +11,7 @@ export const soldOf = (state, type) => state.kitchen?.sold?.[type] || 0;
 export const rungs = () => K().ladder;
 const metNeed = (state, R) => !R.need || Object.entries(R.need).every(([t, n]) => soldOf(state, t) >= n);
 // open: its things can be ordered. ready: its need is met but its fee isn't paid
-export function rungState(state, R) { if (!state.kitchen?.on) return 'shut'; if (state.kitchen.all) return 'open'; if (!metNeed(state, R)) return 'shut'; return R.fee && !state.kitchen.rungs?.[R.id] ? 'ready' : 'open'; }
+export function rungState(state, R) { if (!state.kitchen?.on) return 'shut'; if (state.kitchen.all || state.kitchen.rungs?.[R.id] && (R.fee || !R.need || state.kitchen.rungs[R.id] === true)) return 'open'; if (!metNeed(state, R)) return 'shut'; return R.fee && !state.kitchen.rungs?.[R.id] ? 'ready' : 'open'; }
 export const rungOf = id => rungs().find(R => R.items.includes(id)) || null;
 const typeWord = { jam: 'jars of jam', bread: 'bags of bread', soup: 'tubs of soup', pie: 'pies' };
 export const needWords = (state, R) => Object.entries(R.need || {}).map(([t, n]) => `${n} ${typeWord[t]} sold at Good or better and at full price (${Math.min(n, soldOf(state, t))} so far)`).join(', ');

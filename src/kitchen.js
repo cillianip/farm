@@ -157,7 +157,11 @@ export function cookScore(done) {
   return Math.max(0.1, 1 - 0.9 * (done - hi) / (100 - hi));
 }
 export const GRADES = [{ word: 'Poor', mult: 0.8 }, { word: 'Fair', mult: 1.5 }, { word: 'Good', mult: 2 }, { word: 'Fine', mult: 3 }, { word: 'Excellent', mult: 5 }, { word: 'Masterpiece', mult: 8 }];
-export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 0;   // a simple dish tops out at Fine; Excellent and Masterpiece wait for complex dishes
+export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 0;
+// Build 301: the grade for a score, in every dish. Excellent (from K().excellent.score) needs starred crops as well, a star
+// or more on average: plain crops, however well made, top out at Fine
+export const gradeFor = (score, stars) => score >= K().excellent.score && stars >= K().excellent.stars - 1e-9 ? 4 : gradeOfScore(score);
+export const excellentNote = J => J.score >= K().excellent.score && J.grade < 4 ? ' Starred crops would make it Excellent.' : '';   // Fine at most from a score alone: Excellent also needs starred crops (gradeFor); Masterpiece waits for complex dishes
 // Build 250: what one crop is worth cooked. Its own price always counts; the grade adds to it, in full on the first `knee`
 // dollars and less and less above, so a dearer crop always makes a dearer dish but never multiplies out of all
 // proportion; Build 251: and never less than `floor` of it, so cooking is worth it however dear the crop gets. `share`: how much of that gain it gets (a crop stirred into a dough, less than what the dish is made of).
@@ -175,10 +179,11 @@ export function judge(state, o) {
   const kinds = n ? 1 / [...share.values()].reduce((a, v) => a + v * v, 0) : 0, depth = K().jamDepth[0] + (1 - K().jamDepth[0]) * Math.min(1, Math.max(0, (kinds - 1) / (K().jamDepth[1] - 1)));
   const bal = n ? Math.max(0, Math.min(1, P.peak * depth + 0.3 * Math.min(0.12, pairs.filter(p => p.good > 0).reduce((a, p) => a + p.good, 0)) + Math.max(-0.4, pairs.filter(p => p.good < 0).reduce((a, p) => a + p.good, 0)))) : 0;   // Build 268
   const set = setOf(state, o), texture = textureScore(set), stars = n ? pot.reduce((a, it) => a + (it.q || 0) * it.qty, 0) / n / 3 : 0, cook = cookScore(o.done || 0) * texture, slow = o.slowShare || 0;
-  const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeOfScore(score), cutting = cutShare(pot), mult = r2(Math.min(D.cap, GRADES[grade].mult) + (grade ? K().chop.mult * cutting : 0));
+  const score = n ? Math.min(1, bal * (0.6 + 0.3 * cook) + stars * 0.1 + 0.05 * slow * bal) : 0,   /* Build 243: the cooking multiplies the taste: a bad jam cooked well is still bad */ grade = gradeFor(score, stars), cutting = cutShare(pot), mult = r2(K().jamMults[grade] + (grade ? K().chop.mult * cutting : 0));
   const raw = r2(pot.reduce((a, it) => a + salePrice(state, { species: it.species, q: it.q || 0 }) * it.qty, 0) + sugar * K().sugar.worth), jars = Math.floor(n / D.perJar);
   const total = r2(pot.reduce((a, it) => a + cookedWorth(salePrice(state, { species: it.species, q: it.q || 0 }), mult) * it.qty, 0) + sugar * K().sugar.worth * mult), each = jars ? r2(total / jars) : 0;
-  return { dish, cutting, taste: t, style: P.style, peak: P.peak, per: P.per, depth, kinds, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
+  const R = { dish, cutting, taste: t, style: P.style, peak: P.peak, per: P.per, depth, kinds, pairs, balance: bal, cook, set, texture, sugar, stars, score, grade, mult, raw, total, jars, each, n, name: dishName(state, pot, dish, t, sugar), note: tastingNote(state, pot, dish, t, pairs, bal, o.done || 0, set) };
+  R.note += excellentNote(R); return R;
 }
 // ---------- names and notes ----------
 export const leadOf = pot => [...(pot || [])].sort((a, b) => b.qty - a.qty);
@@ -400,12 +405,12 @@ export function judgeSoup(state, o) {
   // Build 266: what is ready soaks it up (tender, melted or blended soft); the bonus for it is for the right form: chunks in a garden soup, smooth in the others, which are lumpy unblended
   const ready = p => ['tender', 'melted in', 'melting in', 'smooth'].includes(bitWord(p)), soak = n ? pot.reduce((a, p) => a + soakOf(state, state.species[p.species]) * p.qty * (ready(p) ? 1 : 0.4), 0) / n : 0, [s0, s1, s2] = SP.soak, body = Math.min(1, Math.max(0, (soak - s0) / (s1 - s0))) * (soak > s2 ? Math.max(0, 1 - (soak - s2) * 2.5) : 1);
   const chunks = shareOf(pot, p => !p.blend && sizeOf(p) !== 3), hearty = body * (P.style === 'garden' ? chunks : smooth), lumpy = P.style === 'garden' ? 1 : 1 - SP.lumpy * (1 - smooth);
-  const score = n ? Math.min(1, balance * (0.45 + 0.47 * craft * lumpy) + 0.1 * stars + (SP.deep * deep + SP.hearty * hearty) * balance) : 0, grade = score >= SP.excellent ? 4 : gradeOfScore(score), cutting = cutShare(pot), jars = Math.floor(n / D.perJar);
+  const score = n ? Math.min(1, balance * (0.45 + 0.47 * craft * lumpy) + 0.1 * stars + (SP.deep * deep + SP.hearty * hearty) * balance) : 0, grade = gradeFor(score, stars), cutting = cutShare(pot), jars = Math.floor(n / D.perJar);
   const croutons = jars ? Math.min(1, (o.croutons || 0) * SP.crouton.tubs / jars) : 0, mult = r2(SP.mults[grade] + (grade ? K().chop.mult * cutting + SP.crouton.mult * croutons : 0));
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), sw = Math.min(o.salt || 0, usualSalt(o)) * K().salt.worth;   // salt past the usual adds nothing
   const raw = r2(pot.reduce((a, it) => a + price(it) * it.qty, 0) + sw + sugar * K().sugar.worth), total = r2(pot.reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + (sw + sugar * K().sugar.worth) * mult), each = jars ? r2(total / jars) : 0;
   const J = { dish: 'soup', salty: saltyOf(o.salt || 0, n), taste: t, savoury: P.tt.savoury, style: P.style, alt: P.alt, altPeak: P.altPeak, peak: P.peak, per: P.per, depth, kinds, fruit, flower, soak, pairs, balance, rich, richScore: rs, texture, salt, cook, craft, stars, whole, deep, hearty, body, smooth, lumpy, blended: pot.some(p => p.blend), croutons, cutting, sugar, score, grade, mult, raw, total, jars, each, n };
-  J.name = soupName(state, pot, t, whole, smooth); J.note = soupNote(state, o, J); return J;
+  J.name = soupName(state, pot, t, whole, smooth); J.note = soupNote(state, o, J) + excellentNote(J); return J;
 }
 export function soupName(state, pot, t, whole, smooth = 0) {
   const lead = leadKinds(pot);

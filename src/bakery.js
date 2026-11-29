@@ -11,6 +11,7 @@ import { dayOf, objTiles, machinePowered } from './sim.js';
 import { isFrozen, isSpoiled } from './cold.js';
 import { WILD_NAMES } from './genetics.js';
 import { judgePie, pieColours, notePie, isPastry, isPieTray, lidBake } from './pie.js';   // Build 294
+import { gradeFor, excellentNote } from './kitchen.js';
 import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem, leadWords, andList, saltyOf, bite, biteOf, counts } from './kitchen.js';
 
 const K = () => CONFIG.kitchen;
@@ -120,7 +121,7 @@ export function crockTick(state, dtMinutes) {
 // water: how wet it should feel (1 is what the flour drinks); lift: how far it should rise (its gluten × how far it has
 // proofed); proof: the band shown on the rise bar; heat: the oven it likes; mults: what each grade pays (yeasted breads take
 // more steps than flatbread, flatbread more than jam); packs: how many to a bag
-const RISEN = [1, 2, 3, 4.5], FLAT = [0.9, 1.75, 2.5, 3.75];
+const RISEN = [1, 2, 3, 4.5, 6], FLAT = [0.9, 1.75, 2.5, 3.75, 5];   // Build 301: and Excellent
 export const BREADS = {
   loaf: { name: 'Loaf', many: 'loaves', bag: 'loaf', water: [0.88, 1.12], lift: [0.52, 1], proof: [75, 110], heat: 2, mults: RISEN, pack: 1, says: 'Strong flour, a full rise, a medium oven' },
   rolls: { name: 'Rolls', many: 'bags of 3', bag: 'bag of 3', water: [0.82, 1.06], lift: [0.45, 1], proof: [60, 105], heat: 2, mults: RISEN, pack: 3, says: 'Fairly strong flour, a shorter rise, a medium oven' },
@@ -180,14 +181,14 @@ export function judgeBread(state, d) {
   const water = band(feel, B.water, 2.2), salt = saltScore(d.salt || 0, n), rise = lift < B.lift[0] ? Math.max(0.1, Math.pow(lift / B.lift[0], 2.5)) : lift > B.lift[1] ? clamp(1 - 1.4 * (lift - B.lift[1]), 0.45) : 1;
   const inOven = (d.baked || 0) > 0, bake = inOven ? bakeScore(d.baked) : 1, heat = inOven && d.bakeMins ? clamp(1 - 0.12 * Math.abs(d.heatMins / d.bakeMins - B.heat), 0.6) : 1;
   const craft = water * salt * rise * bake * heat, stars = all ? [...(d.flour || []), ...(d.extra || [])].reduce((a, it) => a + (it.q || 0) * it.qty, 0) / all / 3 : 0, slow = d.yeast ? clamp(((d.riseMins || 0) - 150) / 170) : 0, cold = d.yeast ? clamp((d.cold || 0) / K().fridge.coldMins) : 0;   // Build 252: overnight in the fridge
-  const score = n ? Math.min(1, balance * (0.4 + 0.46 * craft) + 0.1 * stars + (0.05 * slow + K().fridge.coldLift * cold) * balance) : 0, grade = gradeOfScore(score), mult = B.mults[grade];
+  const score = n ? Math.min(1, balance * (0.4 + 0.46 * craft) + 0.1 * stars + (0.05 * slow + K().fridge.coldLift * cold) * balance) : 0, grade = gradeFor(score, stars), mult = B.mults[grade];
   // Build 250: flour is cooked into the bread and gains by the grade like any dish; what is stirred in always counts its own
   // price and a share of that gain (and loses with a poor one), so caviar makes a dearer loaf, but the flour makes the bread
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), worth = list => (list || []).reduce((a, it) => a + price(it) * it.qty, 0), sugarW = (d.sugar || 0) * K().sugar.worth, inM = grade ? mult : 0.8;
   const pinches = Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth, inIt = r2(worth(d.extra) + sugarW), raw = r2(worth(d.flour) + pinches + inIt);
   const total = r2((d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pinches * mult + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), inM, it.cut ? K().chop.inDough : K().pay.inDough) * it.qty, 0) + cookedWorth(sugarW, inM, K().pay.inDough));
   const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', salty: saltyOf(d.salt || 0, n), taste: t, style: P.style, peak: P.peak, per: P.per, ideal: P.ideal, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
-  J.name = breadName(state, d, t); J.note = breadNote(state, d, J); return J;
+  J.name = breadName(state, d, t); J.note = breadNote(state, d, J) + excellentNote(J); return J;
 }
 export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => b.species === it.species); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (a.species < b.species ? -1 : 1));
 export function breadName(state, d, t) {

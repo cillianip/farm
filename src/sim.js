@@ -205,6 +205,9 @@ export function migrate(state) {
     if (state.van && !state.world.vanyard) parkVan(state); }
   if ((state.build || 0) < 252) stampOld(state);   // Build 252
   if ((state.build || 0) < 258 && state.kitchen?.on) state.kitchen.all = true;   // Build 258: a kitchen from before the ladder keeps everything
+  // Build 301: the ladder was raised; what a kitchen had open under the old numbers stays open
+  if ((state.build || 0) < 301 && state.kitchen?.on && !state.kitchen.all) { const K0 = state.kitchen, sold = K0.sold || {}, OLD = { jamline: ['jam', 48], bakery: ['jam', 300], breadline: ['bread', 48], soup: ['bread', 300], soupline: ['soup', 48], pie: ['soup', 300], pieline: ['pie', 48] }, FEE = ['bakery', 'soup', 'pie'];
+    K0.rungs = { ...(K0.rungs || {}) }; for (const [id, [t, n]] of Object.entries(OLD)) if ((sold[t] || 0) >= n && (!FEE.includes(id) || K0.rungs[id])) K0.rungs[id] = true; }
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now

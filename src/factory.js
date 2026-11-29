@@ -41,8 +41,9 @@ function push(o, pile) { o.out = o.out || []; const key = itemKey(pile.g), have 
 export const SETTINGS = {
   kettle: { s0: [0, 0, 24], s1: [0, 0, 24], s2: [0, 0, 24], s3: [0, 0, 24], batch: [24, 2, 24], sugar: [6, 0, 24], heat: [2, 1, 3], until: [78, 50, 95] },
   mixer: { s0: [0, 0, 12], s1: [0, 0, 12], s2: [0, 0, 12], s3: [0, 0, 12], extra: [0, 0, 12], wet: [100, 60, 140], salt: [3, 0, 8], yeast: [2, 0, 8], sugar: [0, 0, 8] },
-  proofer: { until: [98, 20, 110] }, tunnel: { heat: [2, 1, 3], until: [72, 40, 95] }, packer: {}, vat: {}, chopper: { size: [1, 1, 3] },
-  piefill: { s0: [0, 0, 12], s1: [0, 0, 12], s2: [0, 0, 12], s3: [0, 0, 12], batch: [12, 3, 12], sugar: [0, 0, 12], lid: [1, 0, 3] },   // Build 296: crops a tray, by belt if you like; spoons of sugar; the lid (closed, vented, lattice, open)
+  // Build 301: the proofer's rest: hours a risen tray waits in the cool before it goes on (a night in the fridge, near enough)
+  proofer: { until: [98, 20, 110], rest: [0, 0, 12] }, tunnel: { heat: [2, 1, 3], until: [72, 40, 95] }, packer: {}, vat: {}, chopper: { size: [1, 1, 3] },
+  piefill: { s0: [0, 0, 12], s1: [0, 0, 12], s2: [0, 0, 12], s3: [0, 0, 12], batch: [12, 3, 12], sugar: [0, 0, 12], lid: [1, 0, 3], rest: [0, 0, 12] },   // Build 301: rest: hours the pastry rests in it, cool, before it is filled   // Build 296: crops a tray, by belt if you like; spoons of sugar; the lid (closed, vented, lattice, open)
   // Build 263: the soup kettle. water: cups for each crop, in hundredths; croutons: day-old slices a batch; mins: how long it simmers
   stockpot: { s0: [0, 0, 24], s1: [0, 0, 24], s2: [0, 0, 24], s3: [0, 0, 24], batch: [24, 2, 24], water: [100, 40, 200], salt: [6, 0, 12], croutons: [0, 0, 12], heat: [2, 1, 3], mins: [45, 10, 360], blend: [0, 0, 1] },
 };
@@ -138,10 +139,15 @@ function mixerTick(state, x, y, o, dt) {
 // a warm cabinet: trays of dough rise in it, each goes on when it has risen as far as set (one with no yeast straight away)
 const traysTake = (o, cap, load, ok = () => true) => { let moved = 0; o.trays = o.trays || []; for (let i = 0; i < load.length;) { const it = load[i]; if (it.g?.kind !== 'tray' || !ok(it.g) || o.trays.length >= cap) { i++; continue; } o.trays.push(it.g); it.qty--; moved++; if (!it.qty) load.splice(i, 1); else i++; } return moved; };
 export const trayDone = (o, g) => !g.dough.yeast || (g.dough.proof || 0) >= factorySet(o).until;
+// Build 301: once risen, a tray rests in the cool as long as the proofer is set to (rising slowly, as in a fridge), and
+// gains machineRest of what a night in the fridge gives
+const rested = (o, g) => (g.restMins || 0) >= factorySet(o).rest * 60;
 function prooferTick(state, x, y, o, dt) {
-  o.trays = o.trays || []; for (const g of o.trays) { const d = g.dough; if (!d.yeast || isFrozen(g, state.minutes)) continue; d.proof = Math.min(150, (d.proof || 0) + riseRate(d) * dt); d.riseMins = (d.riseMins || 0) + dt; }
-  o.out = o.out || []; while (o.out.length < 2) { const i = o.trays.findIndex(g => trayDone(o, g)); if (i < 0) break; o.out.push(goodsPile({ ...o.trays.splice(i, 1)[0], qty: 1 })); }
-  if (o.trays.some(g => trayDone(o, g))) return stop('Dough is ready and has no way out: lay a belt leading away to an oven'); return o.trays.length ? null : wait('Waiting for trays of dough');
+  o.trays = o.trays || []; for (const g of o.trays) { const d = g.dough; if (isFrozen(g, state.minutes)) continue; const done = trayDone(o, g), resting = done && factorySet(o).rest > 0;
+    if (resting) { g.restMins = (g.restMins || 0) + dt; d.cold = (d.cold || 0) + dt * K().machineRest; }
+    if (d.yeast) { d.proof = Math.min(150, (d.proof || 0) + riseRate(d) * (resting ? K().fridge.rise : 1) * dt); d.riseMins = (d.riseMins || 0) + dt; } }
+  o.out = o.out || []; while (o.out.length < 2) { const i = o.trays.findIndex(g => trayDone(o, g) && rested(o, g)); if (i < 0) break; const { restMins, ...g } = o.trays.splice(i, 1)[0]; o.out.push(goodsPile({ ...g, qty: 1 })); }
+  if (o.trays.some(g => trayDone(o, g) && rested(o, g))) return stop('Dough is ready and has no way out: lay a belt leading away to an oven'); return o.trays.length ? null : wait('Waiting for trays of dough');
 }
 // ---------- the belt oven ----------
 export const tunnelHeat = o => K().oven.heats[factorySet(o).heat];
@@ -224,10 +230,12 @@ function piefillTick(state, x, y, o, dt) {
   const C = K().piefill, S = factorySet(o); if (S.sugar) stock(state, x, y, o, 'sugarBox', 'sugar', C.box); o.trays = o.trays || [];
   if (heldCount(o.out) >= C.out) return stop('Its way out is full: lay a belt leading away to a belt oven');
   if (!o.trays.length) { o.prog = 0; return wait('Waiting for a tray of pastry off a mixer set to Pastry'); }
+  for (const t of o.trays) if ((t.restMins || 0) < S.rest * 60) { t.restMins = (t.restMins || 0) + dt; t.dough.rest = (t.dough.rest || 0) + dt * K().machineRest; }   // Build 301: resting, every tray in it at once
+  if ((o.trays[0].restMins || 0) < S.rest * 60) return wait(`Resting the pastry: ${Math.floor((o.trays[0].restMins || 0) / 60)} of ${S.rest} hours`);
   const want = Math.min(cropsWanted(o), piesOf(o.trays[0].dough) * K().pie.fill); if (pieUnits(o) < want) { const m = shortOf(o); return wait(`Waiting for the filling: ${pieUnits(o)} of ${want}${m && sideSum(o) ? ' · ' + m : ''}`); }
   if ((o.sugarBox || 0) < S.sugar) return stop(`Not enough sugar: it wants ${S.sugar}, it has ${o.sugarBox || 0}. Put some in a chest on its power line, or belt it in`);
   o.prog = (o.prog || 0) + dt; if (o.prog < C.mins) return null;
-  const tray = o.trays.shift(), pie = { fill: o.pot, jam: o.jam || [], sugar: S.sugar, lid: LID_ORDER[S.lid] || 'vented' }; pie.hue = (pie.fill.length ? potColours(state, pie.fill)[0] : pie.jam[0]?.colours?.[0]) || null;
+  const { restMins, ...tray } = o.trays.shift(), pie = { fill: o.pot, jam: o.jam || [], sugar: S.sugar, lid: LID_ORDER[S.lid] || 'vented' }; pie.hue = (pie.fill.length ? potColours(state, pie.fill)[0] : pie.jam[0]?.colours?.[0]) || null;
   const d = { ...tray.dough, pie }, J = judgePie(state, d); o.sugarBox -= S.sugar; push(o, goodsPile({ kind: 'tray', name: J.name, dough: d, tint: tray.tint }, 1)); o.last = { name: J.name, grade: J.grade, jars: J.pies, each: J.each };
   o.pot = []; o.jam = []; o.got = {}; o.prog = 0; return null;
 }

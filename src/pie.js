@@ -10,6 +10,7 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { salePrice } from './economy.js';
 import { isFrozen, isSpoiled } from './cold.js';
+import { gradeFor, excellentNote } from './kitchen.js';
 import { TASTES, tasteOf, textureOf, GRADES, gradeOfScore, labelOf, ensureKitchen, pruneBook, cookedWorth, gainOn, addPile, isIngredient, ingPile, ingItem, leadKinds, leadWords, andList, counts, potColours, biteOf, partsOf } from './kitchen.js';
 import { judgeBread, bakeScore, breadColours, mixTint, BREADS } from './bakery.js';
 import { dayOf } from './sim.js';
@@ -120,13 +121,13 @@ export function judgePie(state, d) {
   const balance = F.units ? clamp(Pk.peak * (Pk.style === 'harvest' ? 1 : depth) * gravel * garlic * soapy * clash) : 0;
   const inOven = (d.baked || 0) > 0, bake = inOven ? bakeScore(d.baked) : 1, heat = inOven && d.bakeMins ? clamp(1 - 0.12 * Math.abs(d.heatMins / d.bakeMins - C.heat), 0.6) : 1;
   const craft = pastry.water * pastry.salt * fit * soggy * thin * bake * heat, stars = F.units ? (pie.fill.reduce((a, p) => a + (p.q || 0) * p.qty, 0) + pie.jam.reduce((a, j) => a + (j.grade || 0) / 3 * C.jarUnits * j.qty, 0)) / F.units / 3 : 0;
-  const score = n && F.units ? Math.min(1, balance * (0.4 + 0.5 * craft) + 0.1 * stars) : 0, grade = score >= C.excellent ? 4 : gradeOfScore(score), mult = C.mults[grade];
+  const rest = clamp((d.rest || 0) / K().fridge.coldMins), score = n && F.units ? Math.min(1, balance * (0.4 + 0.5 * craft) + 0.1 * stars + C.restLift * rest * balance) : 0, grade = gradeFor(score, stars),   /* Build 301: pastry rested cold before it was filled */ mult = C.mults[grade];
   // worth: the pastry's flour, cooked like any dish; the filling's crops in full; a jar of jam counts its own price and a small part of the gain (it was cooked once already)
   const price = it => salePrice(state, { species: it.species, q: it.q || 0 }), pinches = Math.min(d.salt || 0, n / 3) * K().salt.worth, sugarW = (F.sugar || 0) * K().sugar.worth;
   const raw = r2((d.flour || []).reduce((a, it) => a + price(it) * it.qty, 0) + pie.fill.reduce((a, it) => a + price(it) * it.qty, 0) + pie.jam.reduce((a, j) => a + (j.each || 0) * j.qty, 0) + pinches + sugarW);
   const total = r2(cookedWorth(sugarW, grade ? mult : 0.8, K().pay.inDough) + (d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pie.fill.reduce((a, it) => a + cookedWorth(price(it), mult, it.cut ? 1 + K().chop.mult / 2 : 1) * it.qty, 0) + pie.jam.reduce((a, j) => a + cookedWorth(j.each || 0, grade ? mult : 0.8, C.jamShare) * j.qty, 0) + pinches * mult);
   const salty = pastry.salty || 0, J = { dish: 'pie', gravel, garlic, soapy, clash, sugar: F.sugar || 0, lid, taste: F.t, wet: F.wet, jamShare: F.jamShare, units: F.units, want, full, thin, fit, soggy, style: Pk.style, peak: Pk.peak, per: Pk.per, ideal: Pk.ideal, depth, balance, pastry, bake, heat, craft, stars, score, grade, mult, raw, total, pies, each: pies ? r2(total / pies) : 0, n, salty };
-  J.name = pieName(state, pie, lid); J.note = pieNote(state, d, J); return J;
+  J.rest = rest; J.name = pieName(state, pie, lid); J.note = pieNote(state, d, J) + excellentNote(J); return J;
 }
 export function pieName(state, pie, lid = pie?.lid || 'closed') {
   const lead = leadKinds(pie?.fill), jam = (pie?.jam || [])[0]; if (!lead.length && !jam) return 'Empty pastry';

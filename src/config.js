@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 300,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 301,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -240,27 +240,28 @@ export const CONFIG = {
     chop: { batch: 12, cuts: 2, sizes: [2, 4, 6], quick: 0.4, mult: 0.2, inDough: 0.5 }, chopper: { price: 1400, power: 2, perHour: 90, holds: 24, out: 24 },
     mixer: { price: 6000, power: 3, minutes: 20, flour: 12, out: 4, box: 24 }, proofer: { price: 4000, power: 1, holds: 8 }, tunnel: { price: 8000, holds: 3, extra: 1, out: 24 }, vat: { price: 4000, power: 1, cap: 60, keep: 12, sugarBox: 24, perSugar: 4, grow: 0.15, cups: 0.25 },
     kettle: { price: 2600, sugarBox: 48, out: 24, extra: 1 }, stockpot: { price: 3500, power: 1, extra: 1, box: 24, out: 24 },   // Build 263: the soup kettle draws a point over the stove's heat
-    piefill: { price: 5000, power: 2, holds: 2, out: 4, box: 24, mins: 10 },   // Build 296: the pie filler: pastry trays it holds, pies waiting to go out, sugar it keeps, minutes to fill and close a tray
+    piefill: { price: 5000, power: 2, holds: 8, out: 4, box: 24, mins: 10 },   // Build 296: the pie filler: pastry trays it holds, pies waiting to go out, sugar it keeps, minutes to fill and close a tray
     packer: { price: 1800, power: 2, perHour: 60, holds: 24, box: 24, out: 24 },
     // Build 258: the ladder. need: sold at Good or better, by type; fee: paid once to open it; items: what it lets you order. copyGrowth: each machine you have makes the next dearer
     // Build 262: soup. Water in the pot makes it soup. soften: how far a chunk softens a minute for each point of the heat's rate, times its size's `speed` (whole, chunks, diced, fine); raw under `raw`, mush past `mush` (whole and fine never do);
     // boil: cups a minute each heat boils off; under `dry` cups a crop it catches; rich: the band of crops given up for each cup (Build 264: narrower, and the water boils off faster, so too much is boiled down); past `deepRich`, slow and long (`deepMins`) it is a broth and earns `deep`; tender chunks earn `hearty`; a stale slice tops `crouton.tubs` tubs; a pour of the can is `pour` cups. Build 265: Excellent from `excellent`; depth: how flat one crop is, full at `depth[1]` crops' worth; good pairs count `pairs` of themselves; fruit and flowers spoil past a share, by so much; soak: what soaks it up, from nothing to full to stodgy
     soup: { perTub: 2, water: 36, pour: 3, mults: [0.8, 1.5, 3.5, 5, 7], excellent: 0.95, lumpy: 0.3, depth: [0.82, 4], pairs: 0.3, fruit: [0.08, 1.6], flower: [0.05, 2.5], soak: [0.12, 0.3, 0.55], soften: 1 / 64, speed: [0.35, 1, 1.6, 2.6], raw: 0.6, mush: [0, 2.2, 1.8, 0], boil: [0, 0.02, 0.06, 0.15], dry: 0.3, rich: [0.9, 1.7], deepRich: 1.4, deepMins: 180, deep: 0.08, hearty: 0.06, crouton: { tubs: 2, mult: 0.5 } }, tubs: { pack: 12, price: 5 }, blender: { price: 150 },
-    book: { keep: 12, log: 30 },   // Build 261: recipes you can keep for the machines, and how many others the book remembers
+    book: { keep: 12, log: 30 }, excellent: { score: 0.95, stars: 1 / 3 }, jamMults: [0.8, 1.5, 2, 3, 4], machineRest: 0.75,   // Build 261: recipes you can keep for the machines, and how many others the book remembers
     copyGrowth: 1.5, ladder: [
       { id: 'jam', name: 'Jam', items: [] },
-      { id: 'jamline', name: 'Jam machines', need: { jam: 48 }, items: ['kettle', 'packer', 'chopper'] },
-      { id: 'bakery', name: 'the bakery', title: 'Bread', need: { jam: 300 }, fee: 6000, items: ['mill', 'crock', 'bowl', 'oven', 'salt', 'breadbags', 'fridge', 'freezer'] },
-      { id: 'breadline', name: 'Bread machines', need: { bread: 48 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] },
-      { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 300 }, fee: 25000, items: ['tubs', 'blender'] },
-      { id: 'soupline', name: 'Soup machines', need: { soup: 48 }, items: ['stockpot'] },
-      { id: 'pie', name: 'pies', title: 'Pie', need: { soup: 300 }, fee: 60000, items: ['pieboxes'] },
-      { id: 'pieline', name: 'Pie machines', need: { pie: 48 }, items: ['piefill'] }],   // Build 296   // Build 294
+      { id: 'jamline', name: 'Jam machines', need: { jam: 100 }, items: ['kettle', 'packer', 'chopper'] },
+      { id: 'bakery', name: 'the bakery', title: 'Bread', need: { jam: 500 }, fee: 10000, items: ['mill', 'crock', 'bowl', 'oven', 'salt', 'breadbags', 'fridge', 'freezer'] },
+      { id: 'breadline', name: 'Bread machines', need: { bread: 100 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] },
+      { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 500 }, fee: 40000, items: ['tubs', 'blender'] },
+      { id: 'soupline', name: 'Soup machines', need: { soup: 100 }, items: ['stockpot'] },
+      { id: 'pie', name: 'pies', title: 'Pie', need: { soup: 500 }, fee: 100000, items: ['pieboxes'] },
+      { id: 'pieline', name: 'Pie machines', need: { pie: 100 }, items: ['piefill'] }],
+    // Build 301: the ladder raised (needs 48 to 100, 300 to 500; fees $6,000/$25,000/$60,000 to $10,000/$40,000/$100,000); Excellent needs a score of excellent.score and on average excellent.stars stars; jam's multiplier by grade; machineRest: how much of a cold rest a machine gives against a fridge   // Build 294
     // Build 295: grain: raw grain's penalty a share; garlic: past this share it is too much; sugarMax spoons at most; soften: how much of sugar's sweetness takes off the sharpness; past wateryShare of crops `watery` or wetter it floods; floral past this is soapy; Build 296: past sharpShare of crops this sharp, a harvest pie clashes
     // Build 299: lidBake: how fast each lid bakes, against an uncovered loaf's pace (the lid never changes the grade)
     // Build 298: garlic past a fifth (garlicSlope how hard); a third of a very watery crop (melon, cucumber, lettuce: `watery` and up) floods it; vegetables (vegGreen or vegEarthy and up) clash in a fruit pie
     // Build 294: pie. fill: crops' worth of filling a pie (a jar of jam is jarUnits); wet bands: under bands[0] wants a closed lid, under bands[1] vented, above a lattice; past soggy it soaks the pastry (soak: how fast); chopped is cutDrier drier; depth: one kind of filling is depth[0] as good, full at depth[1] kinds; heat: the oven it likes; a jar's gain share in it is jamShare
-    pie: { fill: 3, jarUnits: 2, jamWet: 0.3, cutDrier: 0.05, bands: [0.5, 0.66], soggy: 0.8, soak: 3, depth: [0.88, 3], heat: 2, excellent: 0.95, mults: [0.8, 2, 4, 5.5, 7.5], jamShare: 0.3, grain: 2, garlic: 0.2, garlicSlope: 1.2, sugarMax: 12, soften: 0.6, watery: 0.88, wateryShare: 0.25, floral: 0.2, sharp: 0.4, dessert: 0.75, sharpShare: 0.2, vegGreen: 0.12, vegEarthy: 0.25, lidBake: { closed: 0.85, vented: 0.95, lattice: 1, open: 1.15 } }, pieboxes: { pack: 12, price: 6 },
+    pie: { fill: 3, jarUnits: 2, jamWet: 0.3, cutDrier: 0.05, bands: [0.5, 0.66], soggy: 0.8, soak: 3, depth: [0.88, 3], heat: 2, excellent: 0.95, mults: [0.8, 2, 4, 5.5, 7.5], jamShare: 0.3, grain: 2, garlic: 0.2, garlicSlope: 1.2, sugarMax: 12, soften: 0.6, watery: 0.88, wateryShare: 0.25, floral: 0.2, sharp: 0.4, dessert: 0.75, sharpShare: 0.2, vegGreen: 0.12, vegEarthy: 0.25, lidBake: { closed: 0.85, vented: 0.95, lattice: 1, open: 1.15 }, restLift: 0.06 }, pieboxes: { pack: 12, price: 6 },
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
   contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night
