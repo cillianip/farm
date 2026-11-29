@@ -828,8 +828,6 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .tk-wait span { white-space: nowrap; }
 /* Build 278: the farm map */
 #panel-box[data-key="map"] { width: 820px; max-width: 97vw; max-height: 94vh; }
-.bench-nights { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 9px; }   /* Build 304 */
-.bench-nights b { min-width: 58px; text-align: center; }
 .farm-map { display: block; width: 100%; max-height: 64vh; object-fit: contain; image-rendering: pixelated; margin: 0 auto 10px; }   /* Build 303: the canvas has its own frame */
 .fm-key { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .fm-head { font-weight: bold; margin-bottom: 2px; }

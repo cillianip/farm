@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
 import { makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
-import { warmthGrowth, starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES, patientTrait, patienceOf } from './genetics.js';
+import { warmthGrowth, starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
@@ -206,6 +206,10 @@ export function migrate(state) {
   if ((state.build || 0) < 252) stampOld(state);   // Build 252
   if ((state.build || 0) < 258 && state.kitchen?.on) state.kitchen.all = true;   // Build 258: a kitchen from before the ladder keeps everything
   // Build 301: the ladder was raised; what a kitchen had open under the old numbers stays open
+  // Build 306: patience (Builds 304–305, nights under the glass) is gone: a cross still under the glass comes up tonight as
+  // a one-night cross, and the extra nights paid for go back to the purse
+  if ((state.build || 0) < 306 && state.breeder) { const b = state.breeder; delete b.nights;
+    for (const run of [b.running, b.queue]) if (run) { const A = state.species[run.a], B = state.species[run.b]; if (run.nights > 1 && A && B) state.money += breedCost(state, A, B) * (run.nights - 1); delete run.nights; delete run.left; } }
   if ((state.build || 0) < 301 && state.kitchen?.on && !state.kitchen.all) { const K0 = state.kitchen, sold = K0.sold || {}, OLD = { jamline: ['jam', 48], bakery: ['jam', 300], breadline: ['bread', 48], soup: ['bread', 300], soupline: ['soup', 48], pie: ['soup', 300], pieline: ['pie', 48] }, FEE = ['bakery', 'soup', 'pie'];
     K0.rungs = { ...(K0.rungs || {}) }; for (const [id, [t, n]] of Object.entries(OLD)) if ((sold[t] || 0) >= n && (!FEE.includes(id) || K0.rungs[id])) K0.rungs[id] = true; }
   M.ensureMarket(state);
@@ -2480,11 +2484,7 @@ export function sleep(state, opts = {}) {
   else if (report.loan?.late) report.lines.push(`The loan is overdue: ${report.loan.taken ? `the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales, and` : 'the bank'} added ${formatMoney(report.loan.interest)} interest. ${formatMoney(report.loan.owed)} still owed.`);
   else if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the Bank in the Exchange.`);
   // breeder
-  // Build 304: each glass counts down its nights (a save from before has none left to count: it comes up tonight)
-  { const b = state.breeder, glasses = ['running', 'queue'].filter(k => b[k]);
-    for (const k of glasses) b[k].left = (b[k].left ?? 1) - 1;
-    for (const k of glasses) if (b[k].left <= 0) { const out = resolveBreed(state, k); if (report.breeder) report.breeder2 = out; else report.breeder = out; }
-    if (!b.running && b.queue) { b.running = b.queue; b.queue = null; } }
+  if (state.breeder.running) { report.breeder = resolveBreed(state); if (state.breeder.queue) { state.breeder.running = state.breeder.queue; state.breeder.queue = null; report.breeder2 = resolveBreed(state); } }
   { const bins = allBins(state), made = bins.filter(B => composting.has(B.cp) && B.cp.ready);
     if (made.length) report.compost = made.map(B => `${B.cp.ready.name} ×${B.cp.readyCount || 1}`).join(', ');
     for (const B of bins) { const heap = compostCount(state, B.cp); if (heap && !B.cp.running && !B.cp.ready) note('farm', `${bins.length > 1 ? 'A' : 'The'} compost bin holds ${heap}; it needs ${CONFIG.fertiliser.compostMinInputs} to start.`); } }
@@ -2574,8 +2574,6 @@ export function setBreederParent(state, which, slotIndex) {
 // the cross's mutation chances are multiplied by 1 + Mutation × mutationBonusPerPoint. Used up when the cross starts.
 export const bagBonus = bag => 1 + (bag?.fert?.stats?.mutation || 0) * CONFIG.fertiliser.mutationBonusPerPoint;
 export const benchBonus = state => bagBonus(state.breeder.bag);
-export const benchNights = state => Math.max(1, Math.min(CONFIG.genetics.patience.maxNights, Math.round(state.breeder.nights || 1)));   // Build 304: how many nights the next cross stays under the glass
-export function setBenchNights(state, n) { state.breeder.nights = Math.max(1, Math.min(CONFIG.genetics.patience.maxNights, Math.round(n) || 1)); return { ok: true }; }
 export function setBreederBag(state, slotIndex) {
   const it = state.inventory.slots[slotIndex];
   if (!it || it.kind !== 'fert') return fail('Needs a compost bag');
@@ -2633,12 +2631,12 @@ export function discoveryChecklist(state) {
 export function clearBreederBag(state) { const b = state.breeder.bag; if (b) { addItem(state.inventory, b); state.breeder.bag = null; } }
 // The odds of a pair, worked out from the rules (exact, not sampled): the chance of each kind of mutation, and of each
 // rare trait in the child, at a given bonus. For the bench to show before and after a bag.
-export function breedOdds(A, B, bonus = 1, nights = 1) {
+export function breedOdds(A, B, bonus = 1) {
   const G = CONFIG.genetics, m = Math.min(0.6, G.mutationChance * bonus), cf = A.genome.family !== B.genome.family;
   const traits = {};
   for (const t of RARE_TRAITS) {
     const n = (A.genome.traits?.[t] ? 1 : 0) + (B.genome.traits?.[t] ? 1 : 0);
-    traits[t] = { p: patientTrait(n === 2 ? G.rareInheritBoth : n === 1 ? G.rareInheritOne : cf ? G.rareGainChance * G.rareGainCrossFamilyBonus * bonus : 0, n > 0, nights), inherited: n > 0 };
+    traits[t] = { p: n === 2 ? G.rareInheritBoth : n === 1 ? G.rareInheritOne : cf ? G.rareGainChance * G.rareGainCrossFamilyBonus * bonus : 0, inherited: n > 0 };
   }
   return { shape: m, colour: 1 - (1 - m) ** 2, pattern: m, skin: m, any: 1 - (1 - m) ** (GENES.length - 1), traits, crossFamily: cf };
 }
@@ -2647,36 +2645,35 @@ export function clearBreederParent(state, which) { const cur = state.breeder[whi
 const breedSeed = (state, A, B) => hashString(`${[A.id, B.id].sort().join("|")}|${state.seed}|${state.stats.breeds}|${dayOf(state)}`);
 const breedOrder = (A, B) => A.id < B.id ? [A, B] : [B, A];   // and the genomes meet the dice in a fixed order too; only the name keeps the bench order
 // What the bench says before you commit: the instability of this pairing (the roll itself stays hidden).
-export function breedPreview(state, bonus = 1, nights = 1) {
+export function breedPreview(state, bonus = 1) {
   const b = state.breeder; if (!b.a || !b.b) return null;
   const A = state.species[b.a.species], B = state.species[b.b.species];
   const seed = breedSeed(state, A, B);
-  const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed, { mutationBonus: bonus, nights });
-  return { instability: res.instability, crossFamily: res.crossFamily, cost: breedCost(state, A, B, nights), night: breedCost(state, A, B), sterile: A.sterile || B.sterile };
+  const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed, { mutationBonus: bonus });
+  return { instability: res.instability, crossFamily: res.crossFamily, cost: breedCost(state, A, B), sterile: A.sterile || B.sterile };
 }
 export const benchGlasses = state => 1 + Math.min(1, state.breeder.level || 0);   // how many pairs a night
 export const benchHasRoom = state => benchGlasses(state) > 1 && !state.breeder.queue;   // a second glass free while the first is under way
-export function startBreed(state, mutationBonus = benchBonus(state), nights = benchNights(state)) {
+export function startBreed(state, mutationBonus = benchBonus(state)) {
   const b = state.breeder;
   if (b.running && !benchHasRoom(state)) return fail('Already breeding');
   if (!b.a || !b.b) return fail('Needs two parents');
   const A = state.species[b.a.species], B = state.species[b.b.species];
   if (A.sterile || B.sterile) return fail('Sterile plants cannot breed');
-  const cost = breedCost(state, A, B, nights);
+  const cost = breedCost(state, A, B);
   if (!pay(state, cost)) return fail(`Needs $${cost}`);
   const seed = breedSeed(state, A, B);
-  const run = { a: A.id, b: B.id, seed, mutationBonus, startedDay: dayOf(state), nights, left: nights };   // Build 304: left: nights still to go
+  const run = { a: A.id, b: B.id, seed, mutationBonus, startedDay: dayOf(state) };
   if (b.running) b.queue = run; else b.running = run;
   b.a = null; b.b = null; b.bag = null;   // the bag goes into this cross
   state.stats.breeds++;
-  const when = nights > 1 ? `results in ${nights} nights` : 'results in the morning';
-  return { ok: true, msg: b.queue ? `Under the second glass… ${when}` : `Breeding… ${when}` };
+  return { ok: true, msg: b.queue ? 'Under the second glass… results in the morning' : 'Breeding… results in the morning' };
 }
 // One cross the way the breeder does it: the parents in a fixed order, the child named after both, sterile marked, a
 // name already taken given a variant word. The breeding lab calls this too, so it shows what the game would give.
 // species: id → species (for names already taken). Returns { res, sp } (sp null when it withered or reverted).
-export function breedChild(A, B, seed, { mutationBonus = 1, species = {}, day = 1, nights = 1 } = {}) {
-  const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed, { mutationBonus, nights });
+export function breedChild(A, B, seed, { mutationBonus = 1, species = {}, day = 1 } = {}) {
+  const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed, { mutationBonus });
   if (res.outcome !== 'success' && res.outcome !== 'sterile') return { res, sp: null };
   const sterile = res.outcome === 'sterile';
   let sp = makeSpecies(res.child, { sterile, parents: [A.id, B.id], discoveredDay: day, name: blendName(A.name, B.name) }); sp.blended = true;
@@ -2687,10 +2684,10 @@ export function breedChild(A, B, seed, { mutationBonus = 1, species = {}, day = 
   }
   return { res, sp };
 }
-export function resolveBreed(state, which = 'running') {
-  const run = state.breeder[which]; if (!run) return null;
+export function resolveBreed(state) {
+  const run = state.breeder.running; if (!run) return null;
   const A = state.species[run.a], B = state.species[run.b];
-  const { res, sp } = breedChild(A, B, run.seed, { mutationBonus: run.mutationBonus, nights: run.nights || 1, species: state.species, day: dayOf(state) });
+  const { res, sp } = breedChild(A, B, run.seed, { mutationBonus: run.mutationBonus, species: state.species, day: dayOf(state) });
   const out = { outcome: res.outcome, instability: res.instability, mutations: res.mutations, parents: [A.name, B.name], species: null, seeds: 0, isNew: false };
   const r = makeRng(run.seed ^ 0x9e3779b9);
   if (sp) {
@@ -2705,7 +2702,7 @@ export function resolveBreed(state, which = 'running') {
   } else if (res.outcome === 'revert') {
     out.species = A.id; out.seeds = 2;
   }
-  state.breeder[which] = null;
+  state.breeder.running = null;
   state.breeder.lastResult = out;
   // the seeds wait on the bench until you go and take them
   const waiting = out.seeds ? { species: out.species, seeds: out.seeds, outcome: out.outcome } : null;

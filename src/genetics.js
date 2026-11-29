@@ -303,14 +303,6 @@ export function starterSpecies() {
 }
 
 // ---------- crossing ----------
-// Build 304: how far a cross left under the glass for this many nights has come toward the most patience can give (0 at one
-// night, 0.5 at 1 + half, never 1)
-export const patienceOf = nights => 1 - 0.5 ** (Math.max(0, (nights || 1) - 1) / CONFIG.genetics.patience.half);
-// a rare trait's chance after patience: one from nothing multiplied up, one passed down closing part of its gap to certain
-export function patientTrait(p, inherited, nights) {
-  const f = patienceOf(nights), P = CONFIG.genetics.patience;
-  return !p || !f ? p : inherited ? p + (1 - p) * P.inherit * f : p * (1 + P.gain * f);
-}
 // Returns { outcome: 'success'|'sterile'|'wither'|'revert', child, instability, mutations: [gene names], seed }.
 // Deterministic for the same (a, b, seed). opts.mutationBonus multiplies the mutation chance (fertiliser, neighbours).
 export function cross(a, b, seed, opts = {}) {
@@ -362,7 +354,6 @@ export function cross(a, b, seed, opts = {}) {
   for (const t of RARE_TRAITS) {
     const n = (A.traits[t] ? 1 : 0) + (B.traits[t] ? 1 : 0);
     let p = n === 2 ? G.rareInheritBoth : n === 1 ? G.rareInheritOne : crossFamily ? G.rareGainChance * G.rareGainCrossFamilyBonus * (opts.mutationBonus || 1) : 0;   // from nothing: cross-family only
-    p = patientTrait(p, n > 0, opts.nights);
     child.traits[t] = r.chance(p);
     if (child.traits[t] && n === 0) { mutations.push('trait:' + t); mutationMass += 1.5; }
     traitLog.push({ t, inA: !!A.traits[t], inB: !!B.traits[t], p, got: child.traits[t] });
@@ -394,7 +385,7 @@ export function cross(a, b, seed, opts = {}) {
   const norm = normaliseGenome(child);
   for (const l of log) l.after = norm[l.k];   // report the clamped/rounded value the child really gets
   const parts = { family: crossFamily ? G.familyDistancePenalty : 0, mutation: mutationMass * G.mutationInstability, rarity: (rarityScore(A) + rarityScore(B)) * G.rarityInstability, heat: Math.max(0, Math.max(A.heat || 0, B.heat || 0) - G.heatStable) * G.heatInstability };   // Build 192: the hottest plants are the touchiest
-  let instability = (parts.family + parts.mutation + parts.rarity + parts.heat + (G.baseInstability || 0)) * (1 - G.patience.steady * patienceOf(opts.nights));
+  let instability = parts.family + parts.mutation + parts.rarity + parts.heat + (G.baseInstability || 0);
   instability = clamp(instability, G.minInstability, G.maxInstability);
 
   let outcome = 'success';
