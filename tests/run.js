@@ -3552,10 +3552,11 @@ await test('Build 295: pie judging holds up: raw grain and a garlic-heavy fillin
   const base = { shape: 'pastry', flour: [{ species: SP.wheat.id, q: 0, qty: 12 }], water: 6, salt: 3, knead: 100, baked: 72, bakeMins: 48, heatMins: 96 };
   const best = (mix, sugars = [0]) => { let b = null; for (const lid of S.LID_ORDER) for (const sugar of sugars) { const J = S.judgePie(st, { ...base, pie: { fill: mix.map(([k, q]) => ({ species: SP[k].id, q: 0, qty: q })), jam: [], lid, sugar } }); if (!b || J.score > b.score) b = J; } return b; };
   assert.ok(best([['onion', 6], ['wheat', 6]]).grade < 2, 'raw grain in the filling'); assert.equal(best([['wheat', 12]]).grade, 0);
-  assert.ok(best([['carrot', 4], ['garlic', 8]]).grade < 2, 'mostly garlic'); assert.ok(best([['carrot', 4], ['onion', 4], ['garlic', 4]]).grade >= 2, 'garlic as a seasoning is fine');
+  assert.ok(best([['carrot', 4], ['garlic', 8]]).grade < 2, 'mostly garlic'); assert.ok(best([['carrot', 5], ['onion', 5], ['garlic', 2]]).grade >= 2, 'garlic as a seasoning is fine'); assert.ok(best([['carrot', 4], ['onion', 4], ['garlic', 4]]).score < best([['carrot', 5], ['onion', 5], ['garlic', 2]]).score, 'a third garlic is too much');
   assert.ok(best([['blueberry', 12]], [0, 1, 2, 3]).score > best([['blueberry', 12]]).score, 'sugar helps a sharp fruit pie'); assert.ok(best([['blueberry', 12]], [0, 1, 2, 3]).grade >= 2);
   const sp = best([['potato', 4], ['turnip', 4], ['chilli', 4]], [0, 2]); assert.equal(sp.style, 'spiced'); assert.ok(sp.grade >= 2); assert.match(sp.name, /^(Spiced|Fiery) /);
-  assert.equal(best([['melon', 12]]).grade, 0, 'melon alone floods it'); assert.equal(best([['sunflower', 12]], [0, 4]).grade, 0, 'flowers are soapy');
+  assert.equal(best([['melon', 12]]).grade, 0, 'melon alone floods it');
+  assert.ok(best([['strawberry', 8], ['tomato', 4]], [0, 2, 3]).score < best([['strawberry', 8], ['blueberry', 4]], [0, 2, 3]).score, 'tomato does not belong in a fruit pie'); assert.ok(best([['cabbage', 4], ['potato', 4], ['onion', 4]], [0, 1]).grade >= 2, 'a cabbage pie is fine'); assert.equal(best([['sunflower', 12]], [0, 4]).grade, 0, 'flowers are soapy');
 });
 await test('Build 296: pie by machine: the mixer makes pastry, the pie filler fills and lids it, the belt oven bakes it, the packer boxes it; the model farm\'s line puts Good pumpkin pies in its crate, and its corner has all a pie by hand takes', async () => {
   const st = S.makeModelFarm(), w = st.world, D = W.tileAt(w, 23, 39).obj;
