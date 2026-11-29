@@ -3592,6 +3592,25 @@ await test('Build 302: no code hides behind a comment: in every source file, not
     if (idx >= 0 && line.slice(0, idx).trim() && CODE.test(line.slice(idx + 2))) bad.push(`${f}:${i + 1}: ${line.slice(idx, idx + 100)}`); });
   assert.deepEqual(bad, [], 'code after a comment: put the note on its own line');
 });
+await test('Build 304: patience: more nights under the glass steady the cross and lift the rare-trait odds, never to certain; the glass counts its nights', () => {
+  const G = CONFIG.genetics, s = newFarm(41); s.money = 1e9; s.hasBench = true; const sps = Object.values(s.species), A = sps[0], B = sps.find(x => x.genome.family !== A.genome.family);
+  const o1 = S.breedOdds(A, B, 1, 1), o7 = S.breedOdds(A, B, 1, 7), o100 = S.breedOdds(A, B, 1, 100);
+  assert.ok(o7.traits.golden.p > o1.traits.golden.p && o100.traits.golden.p > o7.traits.golden.p, 'more nights, better odds');
+  assert.ok(o100.traits.golden.p < 0.1, 'a trait from nothing stays rare');
+  for (const p of [G.rareInheritOne, G.rareInheritBoth]) assert.ok(S.breedOdds(A, B, 1, 100) && p < 1 && (p + (1 - p) * G.patience.inherit) < 1, 'passed down: never certain');
+  s.breeder.a = { kind: 'seed', species: A.id, qty: 1 }; s.breeder.b = { kind: 'seed', species: B.id, qty: 1 };
+  const r1 = S.breedPreview(s, 1, 1).instability, r14 = S.breedPreview(s, 1, 14).instability; assert.ok(r14 < r1 && r14 >= G.minInstability, 'steadier');
+  S.setBenchNights(s, 3); assert.equal(S.benchNights(s), 3); S.setBenchNights(s, 999); assert.equal(S.benchNights(s), G.patience.maxNights); S.setBenchNights(s, 3);
+  assert.ok(/3 nights/.test(S.startBreed(s).msg)); assert.equal(s.breeder.running.nights, 3);
+  assert.ok(!S.sleep(s).breeder && s.breeder.running, 'not after one night'); assert.ok(!S.sleep(s).breeder, 'nor two');
+  assert.ok(S.sleep(s).breeder && !s.breeder.running, 'on the third');
+  // a short cross under the second glass comes up before a long one under the first
+  s.breeder.level = 1; s.breeder.result = s.breeder.result2 = null; S.setBenchNights(s, 5); s.breeder.a = { kind: 'seed', species: A.id, qty: 1 }; s.breeder.b = { kind: 'seed', species: B.id, qty: 1 }; S.startBreed(s);
+  S.setBenchNights(s, 1); s.breeder.a = { kind: 'seed', species: A.id, qty: 1 }; s.breeder.b = { kind: 'seed', species: B.id, qty: 1 }; S.startBreed(s);
+  assert.ok(S.sleep(s).breeder && s.breeder.running?.left === 4 && !s.breeder.queue, 'the one-night cross came up; the five-night one waits');
+  // a cross started before Build 304 has no count: it comes up tonight as it always did
+  s.breeder.running.left = undefined; assert.ok(S.sleep(s).breeder && !s.breeder.running);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

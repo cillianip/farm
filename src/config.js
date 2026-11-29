@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 303,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 304,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -340,8 +340,13 @@ export const CONFIG = {
     familyDistancePenalty: 0.35, // instability added when parents are different families
     mutationInstability: 0.12,   // instability per unit of mutation mass
     rarityInstability: 0.006,    // instability per point of combined parent rarity
-    minInstability: 0.04, maxInstability: 0.9,
-    rareInheritOne: 0.25, rareInheritBoth: 0.75, rareGainChance: 0.012,
+    minInstability: 0.06, maxInstability: 0.9,
+    baseInstability: 0.02,   // Build 304: every cross a touch riskier (and the floor 0.04 → 0.06)
+    rareInheritOne: 0.25, rareInheritBoth: 0.75, rareGainChance: 0.011,   // Build 304: a rare trait from nothing a touch rarer (was 0.012)
+    // Build 304: patience. A cross can stay under the glass for more nights: each night steadies it and lifts the rare-trait
+    // odds, with the gains halving every `half` nights, so the odds creep toward a ceiling they never reach. At the limit:
+    // risk × (1 − steady), a trait from nothing × (1 + gain), a passed-down one closes `inherit` of its gap to certain.
+    patience: { half: 7, steady: 0.5, gain: 2, inherit: 0.3, maxNights: 100 },
     rareGainCrossFamilyBonus: 2.5,   // multiplies rareGainChance; a rare trait appears from nothing ONLY when the families differ (same-family crosses only inherit)
     failureSplit: { sterile: 0.5, wither: 0.3, revert: 0.2 },
     // Hybrid vigour (the vigor gene, 0–1): a cross between families takes the better parent's vigour plus a step; a

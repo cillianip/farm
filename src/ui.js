@@ -462,28 +462,31 @@ export class UI {
     };
   }
   // Breeding bench: two parent slots, a verdict box, your seeds and produce to pick parents from. Breed runs overnight.
+  nightsLeft(...runs) { const L = runs.map(r => r && (r.left ?? 1)).filter(v => v > 1); return L.length ? `, ${L.join(' and ')} nights to go` : ''; }   // Build 304
   openBench() {
     const s = this.state, g = this.game, b = s.breeder;
     let details;
     const spDetails = sp => `<div class="pc-name tier-${sp.tier}">${esc(sp.name)}</div><div class="pc-note">${sp.tier} · gen ${sp.genome.gen || 0}</div><div class="pc-row"><span>Harvest</span><span>${sp.genome.count} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div><div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(sp.genome)} pours/day</span></div><div class="pc-note">${esc(traitList(sp).join(' · '))}</div>${sp.sterile ? '<div class="pc-note">Sterile: cannot breed.</div>' : ''}` + traitRows(sp);
     const verdict = () => {
-      if (b.running && !S.benchHasRoom(s) && !(b.a && b.b)) { const A = s.species[b.running.a], B = s.species[b.running.b], Q = b.queue && [s.species[b.queue.a], s.species[b.queue.b]]; return `<div class="pc-name">${esc(A.name)} × ${esc(B.name)}</div>` + (Q ? `<div class="pc-name">${esc(Q[0].name)} × ${esc(Q[1].name)}</div><div class="pc-note">Two seedlings under two glasses. Sleep to see what they become.</div>` : `<div class="pc-note">A seedling is under the glass. Sleep to see what it becomes.</div>`); }
-      if (b.running && !b.a && !b.b) { const A = s.species[b.running.a], B = s.species[b.running.b]; return `<div class="pc-name">${esc(A.name)} × ${esc(B.name)}</div><div class="pc-note">Under the first glass. The second is free: pick two more parents below for tonight.</div>`; }
+      if (b.running && !S.benchHasRoom(s) && !(b.a && b.b)) { const A = s.species[b.running.a], B = s.species[b.running.b], Q = b.queue && [s.species[b.queue.a], s.species[b.queue.b]]; return `<div class="pc-name">${esc(A.name)} × ${esc(B.name)}</div>` + (Q ? `<div class="pc-name">${esc(Q[0].name)} × ${esc(Q[1].name)}</div><div class="pc-note">Two seedlings under two glasses${this.nightsLeft(b.running, b.queue)}. Sleep to see what they become.</div>` : `<div class="pc-note">A seedling is under the glass${this.nightsLeft(b.running)}. Sleep to see what it becomes.</div>`); }
+      if (b.running && !b.a && !b.b) { const A = s.species[b.running.a], B = s.species[b.running.b]; return `<div class="pc-name">${esc(A.name)} × ${esc(B.name)}</div><div class="pc-note">Under the first glass${this.nightsLeft(b.running)}. The second is free: pick two more parents below.</div>`; }
       if (b.result) { const sp = s.species[b.result.species]; return `<div class="pc-name tier-${sp?.tier}">${esc(sp?.name || '?')}</div><div class="pc-row"><span>On the bench</span><span><b>${b.result.seeds} seeds</b></span></div><div class="pc-note">Click the glowing slot to take them.</div>`; }
       if (!b.a && !b.b) return `<div class="muted">Pick two parents below. Seeds or produce both work: one of each is used up.</div>`;
       if (!b.a || !b.b) return `<div class="muted">One more parent.</div>`;
-      const bonus = S.benchBonus(s), pv = S.breedPreview(s), pvBag = b.bag ? S.breedPreview(s, bonus) : null; if (!pv) return '';
-      const risk = Math.round(pv.instability * 100), riskBag = pvBag ? Math.round(pvBag.instability * 100) : null;
+      // Build 304: what the bag and the nights under the glass change, against one night with no bag
+      const bonus = b.bag ? S.benchBonus(s) : 1, n = S.benchNights(s), changed = !!b.bag || n > 1, pv = S.breedPreview(s), pvNow = changed ? S.breedPreview(s, bonus, n) : null; if (!pv) return '';
+      const risk = Math.round(pv.instability * 100), riskNow = pvNow ? Math.round(pvNow.instability * 100) : risk;
       // Build 115: the odds of this pair; with a Mutation bag in, before → after on the lines it changes
-      const A = s.species[b.a.species], B = s.species[b.b.species], o0 = S.breedOdds(A, B, 1), o1 = b.bag ? S.breedOdds(A, B, bonus) : null;
+      const A = s.species[b.a.species], B = s.species[b.b.species], o0 = S.breedOdds(A, B, 1), o1 = changed ? S.breedOdds(A, B, bonus, n) : null;
       const pc = p => { const v = p * 100; return v <= 0 ? '0%' : v < 10 && Math.abs(v - Math.round(v)) > 0.05 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`; };
       const TRAIT_NAME = { golden: 'Golden', glowing: 'Glowing', multiHarvest: 'Bounty', frostHardy: 'Frost-hardy' };
       const line = (label, p0, p1) => `<div class="pc-row odds"><span>${label}</span><span>${p1 != null && pc(p1) !== pc(p0) ? `${pc(p0)} → <b class="up">${pc(p1)}</b>` : `<b>${pc(p0)}</b>`}</span></div>`;
-      let odds = `<div class="pc-sec">Odds${b.bag ? ' · with the bag' : ''}</div>` + line('New shape', o0.shape, o1?.shape) + line('New colour', o0.colour, o1?.colour) + line('New pattern', o0.pattern, o1?.pattern) + line('New skin', o0.skin, o1?.skin);
+      let odds = `<div class="pc-sec">Odds${[b.bag && 'with the bag', n > 1 && `${n} nights`].filter(Boolean).map(t => ` · ${t}`).join('')}</div>` + line('New shape', o0.shape, o1?.shape) + line('New colour', o0.colour, o1?.colour) + line('New pattern', o0.pattern, o1?.pattern) + line('New skin', o0.skin, o1?.skin);
       for (const [t, v] of Object.entries(o0.traits)) if (v.p > 0) odds += line(`${TRAIT_NAME[t] || t}${v.inherited ? ' ↓' : ''}`, v.p, o1?.traits[t].p);
-      if (Object.values(o0.traits).some(v => v.inherited)) odds += `<div class="pc-note">↓ passed down from a parent: a bag does not change those.</div>`;
-      if (riskBag != null && riskBag !== risk) odds += `<div class="pc-note">More mutations make the cross less steady: risk ${risk}% → ${riskBag}%.</div>`;
-      return `<div class="pc-name">${esc(s.species[b.a.species].name)} × ${esc(s.species[b.b.species].name)}</div><div class="pc-row"><span>Risk of failure</span><span><b>${risk}%</b></span></div>${bar(risk, risk > 50 ? '#d9453d' : '#e8a23b')}<div class="pc-row"><span>Cost</span><span>${formatMoney(pv.cost)}</span></div><div class="pc-note">${pv.crossFamily ? 'Different families: riskier, and the only way a rare trait appears from nothing.' : 'Same family: safer. Rare traits only pass down, never appear.'}</div>` + odds;
+      if (Object.values(o0.traits).some(v => v.inherited)) odds += `<div class="pc-note">↓ passed down from a parent: a bag does not change those; more nights do, a little.</div>`;
+      if (b.bag) odds += `<div class="pc-note">More mutations make the cross less steady.</div>`;
+      if (n > 1) odds += `<div class="pc-note">Each night under the glass steadies the cross and lifts the rare-trait odds, but less each night: it never gets to certain.</div>`;
+      return `<div class="pc-name">${esc(s.species[b.a.species].name)} × ${esc(s.species[b.b.species].name)}</div><div class="pc-row"><span>${riskNow !== risk ? 'Risk' : 'Risk of failure'}</span><span>${riskNow !== risk ? `${risk}% → <b>${riskNow}%</b>` : `<b>${risk}%</b>`}</span></div>${bar(riskNow, riskNow > 50 ? '#d9453d' : '#e8a23b')}<div class="pc-row"><span>Cost</span><span>${formatMoney(pv.cost)}</span></div><div class="pc-note">${pv.crossFamily ? 'Different families: riskier, and the only way a rare trait appears from nothing.' : 'Same family: safer. Rare traits only pass down, never appear.'}</div>` + odds;
     };
     this.show('Breeding bench', body => {
       const info = el('button', 'info-btn', 'i'); body.appendChild(info);
@@ -511,7 +514,13 @@ export class UI {
         rs.onmouseenter = () => { if (sp) setDetails(details, spDetails(sp) + `<div class="pc-note">${res.seeds} seeds. Click to take them.</div>`); }; rs.onmouseleave = () => { setDetails(details, verdict()); };
         slots.appendChild(rs);
       }
-      const go = el('button', 'primary', busy ? 'Breeding…' : b.running ? 'Second glass tonight' : 'Breed overnight'); go.disabled = busy || !b.a || !b.b; go.style.marginTop = '6px';
+      if (!busy) {   // Build 304: how many nights the cross stays under the glass
+        const n = S.benchNights(s), r = el('div', 'bench-nights'), set = v => { S.setBenchNights(s, v); this.refresh(); };
+        const mi = el('button', 'small', '−'); mi.disabled = n <= 1; mi.onclick = () => set(n > 14 ? n - 7 : n - 1);
+        const pl = el('button', 'small', '+'); pl.disabled = n >= CONFIG.genetics.patience.maxNights; pl.onclick = () => set(n >= 14 ? n + 7 : n + 1);
+        r.appendChild(el('span', null, 'Under the glass')); r.appendChild(mi); r.appendChild(el('b', null, `${n} ${n === 1 ? 'night' : 'nights'}`)); r.appendChild(pl); left.appendChild(r);
+      }
+      const nn = S.benchNights(s), go = el('button', 'primary', busy ? 'Breeding…' : nn > 1 ? `${b.running ? 'Second glass' : 'Breed'}: ${nn} nights` : b.running ? 'Second glass tonight' : 'Breed overnight'); go.disabled = busy || !b.a || !b.b; go.style.marginTop = '6px';
       go.onclick = () => { const r = S.startBreed(s); this.toast(r.msg); this.refresh(); };
       left.appendChild(go);
       const book = el('button', null, 'Seed book'); book.style.margin = '6px 0 0 6px'; book.onclick = () => this.openLineage(); left.appendChild(book);
