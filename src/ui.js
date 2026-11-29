@@ -1028,7 +1028,7 @@ export class UI {
       const facts = { Fields: `${k.fields} tiles of farmland, ${k.beds} beds, ${k.crops} growing`, Kitchen: s.kitchen?.on ? `${k.kitchen} tiles of kitchen floor` : 'Not built yet', Delivery: s.truck ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'}, ${S.allTruckSlots(s)} crate slots${s.van ? `; the ${S.vanTier(s).name.toLowerCase()}, ${S.vanSlots(s)}` : ''}` : 'The porch crate', Home: `${own} of ${all} plots of land owned` };
       const key = el('div', 'fm-key');
       for (const g of MAP_GROUPS) { const col = el('div', 'fm-group'); col.appendChild(el('div', 'fm-head', g.name)); col.appendChild(el('div', 'fm-fact', esc(facts[g.name] || ''))); for (const [nm, cl] of g.items) { const r = el('div', 'fm-item'); const sw = el('span', 'fm-sw'); sw.style.background = cl; r.appendChild(sw); r.appendChild(document.createTextNode(nm)); col.appendChild(r); } key.appendChild(col); }
-      body.appendChild(key); body.appendChild(el('div', 'pc-note', `The red dot is you${this.game.coop?.others().length ? '; your friends are a dot each, in their shirt colour' : ''}. Dotted squares are land you can still buy. M opens and closes the map.`));
+      body.appendChild(key); body.appendChild(el('div', 'pc-note', `The pin marked YOU is you${this.game.coop?.others().length ? '; your friends are a pin each, in their shirt colour' : ''}. Belts show the way they run; dotted squares are land you can still buy. M opens and closes the map.`));
     }, 'map');
   }
   openPlan(pick = null) {

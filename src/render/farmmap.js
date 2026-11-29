@@ -1,10 +1,10 @@
 // Build 278: the farm map. The whole farm from above, a few pixels a tile, coloured by what each part is for: the fields
 // (greens and browns), the kitchen (terracotta), delivery (greys and the trucks' blue, the van's cream) and the house.
 // Each area gets its name on the map; land you could still buy is shaded and outlined chunk by chunk.
-import { tileAt, isTree, viewBounds, YARD, BUILDINGS, CHUNK, chunkOfTile, ownsChunk, chunkInRange, chunkOrigin, isOwnedFarmland, CHUNK_RANGE } from '../world.js';
+import { tileAt, isTree, viewBounds, YARD, BUILDINGS, CHUNK, chunkOfTile, ownsChunk, chunkInRange, chunkOrigin, isOwnedFarmland, CHUNK_RANGE, vanSpotOf } from '../world.js';
 import * as S from '../sim.js';
 import { drawText, textWidth } from './font.js';
-import { FARMER_TAGS } from './sprites.js';
+import { FARMER_TAGS, playerLook } from './sprites.js';
 
 export const MAP_GROUPS = [
   { name: 'Fields', items: [['Farmland', '#6fa04a'], ['Beds', '#7a5230'], ['Crops', '#8cc43e'], ['Machines and belts', '#46405a']] },
@@ -35,39 +35,94 @@ function tileLook(state, x, y) {
   return { c: shade('#8fb862', wob), area: null };   // cleared ground round the bay and the lanes
 }
 
-// the map at z screen pixels a tile; returns the canvas and how many tiles of each kind, for the key
-export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others: the co-op friends on the farm, a dot each in their colour
-  const w = state.world, V = viewBounds(w), W = V.x1 - V.x0, H = V.y1 - V.y0;
-  const c = document.createElement('canvas'); c.width = W * z; c.height = H * z; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+// Build 303: the map drawn as a map: each kind of ground with its own texture (treetops for the forest, tufts in the grass,
+// furrows in the beds, crops that grow, ruts in the track, speckled gravel, tiled floors), the belts with the way they run,
+// the house under its roof, the trucks and the van as themselves, pins for you and your friends, on parchment with a
+// title and a compass. z: screen pixels a tile (12 makes the textures read)
+const hash = (x, y, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others: the co-op friends on the farm, a pin each in their colour
+  const w = state.world, V = viewBounds(w), W = V.x1 - V.x0, H = V.y1 - V.y0, pad = Math.round(z * 1.3), top = Math.round(z * 1.4);
+  const c = document.createElement('canvas'); c.width = W * z + pad * 2; c.height = H * z + pad * 2 + top; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  const R = (x, y, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), ww, hh); };
+  // the parchment it is drawn on
+  R(0, 0, c.width, c.height, '#3b2314'); R(3, 3, c.width - 6, c.height - 6, '#e4cf9f'); R(5, 5, c.width - 10, c.height - 10, '#f0dcae');
+  for (let i = 0; i < 140; i++) R(6 + hash(i, 1) * (c.width - 14), 6 + hash(i, 2) * (c.height - 14), 2, 1, 'rgba(140,100,50,0.12)');
+  const ox = pad, oy = pad + top; R(ox - 4, oy - 4, W * z + 8, H * z + 8, '#3b2314'); R(ox - 2, oy - 2, W * z + 4, H * z + 4, '#8c5a2b');
+  ctx.save(); ctx.translate(ox, oy);
   const box = {}, count = { fields: 0, beds: 0, crops: 0, kitchen: 0, buy: 0 };
+  const P = (px, py, col) => R(px, py, 1, 1, col);
+  // ---- the ground, tile by tile ----
   for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) {
-    const L = tileLook(state, x, y); if (!L) continue; const px = (x - V.x0) * z, py = (y - V.y0) * z, t = tileAt(w, x, y);
-    ctx.fillStyle = L.c; ctx.fillRect(px, py, z, z);
-    if (t.crop && !t.crop.dead && L.area === 'fields') { ctx.fillStyle = shade(C['Beds'], 0.9); ctx.fillRect(px, py, z, z); ctx.fillStyle = L.c; const r = Math.max(2, Math.round(z * (0.3 + 0.5 * Math.min(1, t.crop.growth / 100)))); ctx.fillRect(px + ((z - r) >> 1), py + ((z - r) >> 1), r, r);   // green, bigger as it grows
-      const g = state.species[t.crop.speciesId]?.genome; if (g && t.crop.growth >= 100) { ctx.fillStyle = `hsl(${g.hue1},${Math.round(Math.max(0.35, g.sat1) * 85)}%,${Math.round(Math.max(0.35, Math.min(0.62, g.light1)) * 100)}%)`; const f = Math.max(2, Math.round(z / 4)); ctx.fillRect(px + ((z - f) >> 1), py + ((z - f) >> 1), f, f); } }   // ripe: a dot of the fruit's colour
-    if (t.obj?.kind === 'dcrate') { ctx.fillStyle = '#8c5a2b'; ctx.fillRect(px + 2, py + 2, z - 4, z - 4); ctx.fillStyle = '#c08a4a'; ctx.fillRect(px + 2, py + 2, z - 4, 2); }
+    const L = tileLook(state, x, y); if (!L) continue; const px = (x - V.x0) * z, py = (y - V.y0) * z, t = tileAt(w, x, y), h1 = hash(x, y), h2 = hash(x, y, 1);
+    if (isTree(w, x, y)) {   // a treetop: round, lit from the top left
+      const buy = L.area === 'buy', base = buy ? '#3b6a35' : '#24461f', leaf = buy ? '#4f8546' : '#33612c', hi = buy ? '#6aa25a' : '#477a3c', dk = buy ? '#2e5629' : '#1b3518';
+      R(px, py, z, z, base); const cx = px + z / 2 + (h1 - 0.5) * z * 0.25, cy = py + z / 2 + (h2 - 0.5) * z * 0.25, r = z * (0.42 + h1 * 0.12);
+      for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) { const d = xx * xx + yy * yy; if (d > r * r) continue; const lit = xx + yy < -r * 0.5, shade = xx + yy > r * 0.7; P(cx + xx, cy + yy, lit ? hi : shade ? dk : leaf); }
+    } else if (t.kfloor) {   // quarry tiles
+      for (let yy = 0; yy < 2; yy++) for (let xx = 0; xx < 2; xx++) { R(px + xx * z / 2, py + yy * z / 2, z / 2, z / 2, (xx + yy + x + y) % 2 ? '#c0643f' : '#b05a39'); } R(px, py + z / 2, z, 1, '#8a3e26'); R(px + z / 2, py, 1, z, '#8a3e26');
+    } else if (t.track) {   // the track: worn earth, two ruts
+      R(px, py, z, z, shade(C['Track'], 1 - h1 * 0.06)); R(px, py + Math.round(z * 0.3), z, 1, '#9c7f52'); R(px, py + Math.round(z * 0.7), z, 1, '#9c7f52'); if (h2 > 0.6) P(px + h1 * z, py + z / 2, '#d6bd8a');
+    } else if (t.t === 'truck' || t.t === 'van' || S.inVanPadOf(state, x, y) || (state.truck && S.inBayOf(state, x, y))) {   // gravel (the vehicles are drawn over it)
+      R(px, py, z, z, '#a49e90'); for (let k = 0; k < 6; k++) P(px + hash(x, y, k + 3) * z, py + hash(x, y, k + 9) * z, k % 2 ? '#8a8478' : '#c4bfb2');
+    } else if (t.tilled || (t.crop && !t.crop.dead)) {   // a bed: furrows; a crop: a sprout that grows, its fruit's colour when ripe
+      R(px, py, z, z, shade(C['Beds'], 1 - h1 * 0.08)); R(px, py + Math.round(z * 0.33), z, 1, '#5f3f24'); R(px, py + Math.round(z * 0.7), z, 1, '#5f3f24');
+      if (t.crop && !t.crop.dead) { const g = Math.min(1, t.crop.growth / 100), cx = px + z / 2, cy = py + z / 2 + 1, s = Math.max(1, Math.round(z * (0.12 + 0.28 * g)));
+        R(cx - 0.5, cy - s, 1, s + 1, '#4f8a2c'); R(cx - s, cy - s * 0.4, s, 1, '#8cc43e'); R(cx + 0.5, cy - s * 0.7, s, 1, '#8cc43e');
+        const sp = state.species[t.crop.speciesId]?.genome; if (sp && t.crop.growth >= 100) { const fc = `hsl(${sp.hue1},${Math.round(Math.max(0.35, sp.sat1) * 85)}%,${Math.round(Math.max(0.35, Math.min(0.62, sp.light1)) * 100)}%)`, f = Math.max(2, Math.round(z / 3.5)); R(cx - f / 2, cy - f / 2, f, f, fc); P(cx - f / 2, cy - f / 2, 'rgba(255,255,255,0.6)'); } }
+    } else {   // grass: the field's, the yard's, the cleared ground's, with a few tufts
+      R(px, py, z, z, L.c); for (let k = 0; k < 3; k++) if (hash(x, y, k + 20) > 0.45) { const tx = px + hash(x, y, k + 30) * (z - 2), ty = py + hash(x, y, k + 40) * (z - 3); R(tx, ty, 1, 2, 'rgba(40,70,20,0.35)'); P(tx + 1, ty + 1, 'rgba(40,70,20,0.25)'); }
+    }
+    // what stands on it
+    const o = t.obj, B = t.belt; if (B) { const dir = t.bdir ?? -1, horiz = dir === 1 || dir === 3; R(px, py, z, z, '#3a3550'); R(px, py + (horiz ? 1 : 0), horiz ? z : 1, horiz ? 1 : z, '#6a6488'); R(horiz ? px : px + z - 2, horiz ? py + z - 2 : py, horiz ? z : 1, horiz ? 1 : z, '#25212f');
+      if (dir >= 0 && (x + y) % 2 === 0) { const cx = px + z / 2, cy = py + z / 2, a = z * 0.22; for (let i = -2; i <= 2; i++) { const k = Math.abs(i); if (dir === 1) P(cx + a - k, cy + i, '#b4afc8'); else if (dir === 3) P(cx - a + k, cy + i, '#b4afc8'); else if (dir === 2) P(cx + i, cy + a - k, '#b4afc8'); else P(cx + i, cy - a + k, '#b4afc8'); } } }
+    if (o && t.t !== 'house' && !(o.kind === 'dcrate')) { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
+      if (k === 'chest' || k === 'fchest') { R(px + m, py + m + 1, q, q - 1, '#8c5a2b'); R(px + m, py + m + 1, q, 2, '#b07a3e'); R(px + m, py + z / 2, q, 1, '#5a3a1e'); P(px + z / 2, py + z / 2, '#f6c453'); }
+      else if (k === 'sprinkler') { R(px + m, py + m, q, q, '#5c6273'); R(px + z / 2 - 1, py + m + 1, 2, q - 2, '#7fb4e6'); R(px + m + 1, py + z / 2 - 1, q - 2, 2, '#7fb4e6'); }
+      else if (k === 'generator') { R(px + m, py + m + 1, q, q - 1, '#b8453a'); R(px + m, py + m + 1, q, 1, '#e07060'); P(px + z / 2, py + z / 2, '#f6c453'); }
+      else if (k === 'pump') { const cx = px + z / 2, cy = py + z / 2; for (let i = -3; i <= 3; i++) { P(cx + i, cy + i, '#f0e6d0'); P(cx + i, cy - i, '#f0e6d0'); } P(cx, cy, '#8c5a2b'); }
+      else if (t.kfloor) { R(px + m, py + m, q, q, '#6e3424'); R(px + m + 1, py + m + 1, q - 2, 2, '#f6c453'); }   // a kitchen station, lit
+      else { R(px + m, py + m, q, q, '#46405a'); R(px + m, py + m, q, 1, '#6a6488'); P(px + z / 2, py + z / 2 - 1, '#f6c453'); } }   // a machine, its lamp lit
+    if (o?.kind === 'dcrate') { R(px + 2, py + 2, z - 4, z - 4, '#8c5a2b'); R(px + 2, py + 2, z - 4, 2, '#c08a4a'); R(px + 2, py + z / 2, z - 4, 1, '#5a3a1e'); }
     if (L.area) { const b = box[L.area] || (box[L.area] = { x0: x, y0: y, x1: x, y1: y, n: 0, sx: 0, sy: 0 }); b.x0 = Math.min(b.x0, x); b.y0 = Math.min(b.y0, y); b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y); b.n++; b.sx += x; b.sy += y; }
     if (L.area === 'fields') { count.fields++; if (t.tilled) count.beds++; if (t.crop && !t.crop.dead) count.crops++; } if (L.area === 'kitchen') count.kitchen++;
   }
+  // ---- the house under its roof, the well ----
+  { const Hs = BUILDINGS.house, hx = (Hs.x - V.x0) * z, hy = (Hs.y - V.y0) * z, hw = Hs.w * z, hh = Hs.h * z;
+    R(hx + 3, hy + 4, hw, hh, 'rgba(30,20,10,0.35)'); R(hx, hy, hw, hh, '#9a4a3a'); for (let yy = 4; yy < hh; yy += 4) R(hx, hy + yy, hw, 1, '#7a3428'); R(hx, hy, hw, 2, '#c0644e'); R(hx + hw / 2 - 1, hy, 2, hh, '#7a3428');
+    R(hx + hw - z * 1.3, hy - z * 0.35, z * 0.5, z * 0.7, '#8a7a6a'); R(hx + hw - z * 1.3, hy - z * 0.35, z * 0.5, 2, '#b4a490');   // the chimney
+    const dx = (Hs.door.x - V.x0) * z; R(dx + z * 0.25, hy + hh, z * 0.5, z * 0.35, '#5a3a1e'); }
+  { const Wl = BUILDINGS.well, wx = (Wl.x - V.x0) * z, wy = (Wl.y - V.y0) * z; R(wx + 1, wy + 1, z - 2, z - 2, '#8a8478'); R(wx + 3, wy + 3, z - 6, z - 6, '#4f8fcf'); P(wx + 4, wy + 4, '#9fd0f5'); }
+  // ---- the trucks and the van, parked ----
+  const vehicle = (T, body, trim, cab, len) => { const vx = (T.x - V.x0) * z, vy = (T.y - V.y0) * z, vw = len * z, vh = T.h * z;
+    R(vx + 2, vy + 3, vw, vh, 'rgba(30,20,10,0.35)'); R(vx, vy + 2, vw - z, vh - 4, body); for (let i = z; i < vw - z; i += z / 2) R(vx + i, vy + 2, 1, vh - 4, trim); R(vx, vy + 2, vw - z, 2, 'rgba(255,255,255,0.25)');
+    R(vx + vw - z, vy + 3, z, vh - 6, cab); R(vx + vw - z * 0.55, vy + 5, z * 0.4, vh - 10, '#cfe6f5'); for (const wx of [vx + z * 0.6, vx + vw - z * 1.6, vx + vw - z * 0.5]) { R(wx - 2, vy, 4, 2, '#1c1c22'); R(wx - 2, vy + vh - 2, 4, 2, '#1c1c22'); } };
+  for (const b of S.truckBays(state)) { const T = S.truckSpotOf(state, b); if (tileAt(w, T.x, T.y)?.t === 'truck' || tileAt(w, T.x + 1, T.y)?.t === 'truck') vehicle(T, '#8a6a44', '#6a4e30', '#4f8fcf', T.w); }
+  if (state.van && w.vanyard) { const Vs = vanSpotOf(state.van.level || 0); if ([0, 1, 2].some(k => tileAt(w, Vs.x + k, Vs.y)?.t === 'van')) vehicle(Vs, '#efe3c4', '#4a7f3a', '#dcd0b0', Vs.w); }
   // land to buy: a dotted outline round each chunk
-  ctx.strokeStyle = 'rgba(214,232,170,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+  ctx.strokeStyle = 'rgba(232,240,200,0.6)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   for (let cy = CHUNK_RANGE.cyMin; cy <= CHUNK_RANGE.cyMax; cy++) for (let cx = CHUNK_RANGE.cxMin; cx <= CHUNK_RANGE.cxMax; cx++) { if (ownsChunk(w, cx, cy)) continue; const o = chunkOrigin(cx, cy); count.buy++; ctx.strokeRect((o.x - V.x0) * z + 1.5, (o.y - V.y0) * z + 1.5, CHUNK * z - 3, CHUNK * z - 3); }
   ctx.setLineDash([]);
-  // the names: each area's own label at its middle, on a dark plate
-  const sc = z >= 10 ? 2 : 1, label = (txt, tx, ty, col) => { const tw = textWidth(txt, sc), lx = Math.round(Math.max(2, Math.min(c.width - tw - 2, tx * z - tw / 2))), ly = Math.round(Math.max(2, Math.min(c.height - 7 * sc - 2, ty * z - 3 * sc))); ctx.fillStyle = 'rgba(28,20,14,0.78)'; ctx.fillRect(lx - 3, ly - 3, tw + 6, 5 * sc + 6); drawText(ctx, txt, lx, ly, col, sc, null); };
+  // the edges of the world fade into the forest
+  { const e = z * 2.5; for (const [x0, y0, x1, y1, ww, hh, xx, yy] of [[0, 0, e, 0, e, H * z, 0, 0], [W * z, 0, W * z - e, 0, e, H * z, W * z - e, 0], [0, 0, 0, e, W * z, e, 0, 0], [0, H * z, 0, H * z - e, W * z, e, 0, H * z - e]]) { const gr = ctx.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(12,24,10,0.55)'); gr.addColorStop(1, 'rgba(12,24,10,0)'); ctx.fillStyle = gr; ctx.fillRect(xx, yy, ww, hh); } }
+  // the names: each area's own label at its middle, on a plate
+  const sc = z >= 10 ? 2 : 1, label = (txt, tx, ty, col) => { const tw = textWidth(txt, sc), lx = Math.round(Math.max(2, Math.min(W * z - tw - 2, tx * z - tw / 2))), ly = Math.round(Math.max(2, Math.min(H * z - 7 * sc - 2, ty * z - 3 * sc))); R(lx - 4, ly - 4, tw + 8, 5 * sc + 8, '#3b2314'); R(lx - 3, ly - 3, tw + 6, 5 * sc + 6, 'rgba(36,24,14,0.9)'); R(lx - 3, ly - 3, tw + 6, 1, 'rgba(255,240,200,0.25)'); drawText(ctx, txt, lx, ly, col, sc, null); };
   const mid = (b, k = 'c') => k === 'c' ? [b.sx / b.n - V.x0 + 0.5, b.sy / b.n - V.y0 + 0.5] : [(b.x0 + b.x1 + 1) / 2 - V.x0, b.y0 - V.y0 - 0.2];
   if (box.fields) label('FIELDS', ...mid(box.fields), '#e8f5c8');
-  { // Build 293: each patch of kitchen floor its own label (a farm can have more than one kitchen)
-    const seen = new Set(), key = (x, y) => y * w.w + x;
+  { const seen = new Set(), key = (x, y) => y * w.w + x;   // Build 293: each patch of kitchen floor its own label (a farm can have more than one kitchen)
     for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) { if (seen.has(key(x, y)) || !tileAt(w, x, y)?.kfloor) continue;
       const q = [[x, y]]; seen.add(key(x, y)); let n = 0, sx = 0, sy = 0;
       while (q.length) { const [a, b] = q.pop(); n++; sx += a; sy += b; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(a + dx, b + dy); if (!seen.has(k) && tileAt(w, a + dx, b + dy)?.kfloor) { seen.add(k); q.push([a + dx, b + dy]); } } }
       if (n >= 4) label('KITCHEN', sx / n - V.x0 + 0.5, sy / n - V.y0 + 0.5, '#ffd2b8'); } }
   if (box.bay) label(S.truckBays(state).length > 1 ? 'TRUCKS' : 'TRUCK', ...mid(box.bay), '#d4e6fa');
   if (box.van) label('VAN', ...mid(box.van, 't'), '#fbf3df');
-  { const Hs = BUILDINGS.house; label('HOUSE', Hs.x + Hs.w / 2 - V.x0, Hs.y - V.y0 + 1, '#f5e6c3'); }
-  // you: a dot with a dark ring
-  for (const P of others) { const ox = Math.round((P.x - V.x0) * z - z / 2), oy = Math.round((P.y - V.y0) * z - z / 2); ctx.fillStyle = '#1c140e'; ctx.fillRect(ox, oy, z, z); ctx.fillStyle = FARMER_TAGS[(P.look || 0) % FARMER_TAGS.length]; ctx.fillRect(ox + 2, oy + 2, z - 4, z - 4); }
-  const p = state.player; if (p) { const px = (p.x - V.x0) * z, py = (p.y - V.y0) * z; ctx.fillStyle = '#1c140e'; ctx.fillRect(Math.round(px - z / 2), Math.round(py - z / 2), z, z); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(px - z / 2) + 2, Math.round(py - z / 2) + 2, z - 4, z - 4); ctx.fillStyle = '#d9453d'; ctx.fillRect(Math.round(px - z / 2) + 3, Math.round(py - z / 2) + 3, z - 6, z - 6); }
+  { const Hs = BUILDINGS.house; label('HOUSE', Hs.x + Hs.w / 2 - V.x0, Hs.y - V.y0 + 1.5, '#f5e6c3'); }
+  // pins: your friends in their shirt colours, and you
+  const pin = (px, py, col, you) => { const r = Math.round(z * 0.55), cx = Math.round(px), cy = Math.round(py - r - 2); R(cx - 1, cy + r - 1, 3, r + 2, '#1c140e'); for (let yy = -r - 1; yy <= r + 1; yy++) for (let xx = -r - 1; xx <= r + 1; xx++) { const d = xx * xx + yy * yy; if (d <= (r + 1) * (r + 1)) P(cx + xx, cy + yy, '#1c140e'); } for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) if (xx * xx + yy * yy <= r * r) P(cx + xx, cy + yy, col); R(cx - 1, cy - 1, 3, 3, '#ffffff'); if (you) { const tw = textWidth('YOU', 1); R(cx - tw / 2 - 2, cy - r - 10, tw + 4, 8, '#1c140e'); drawText(ctx, 'YOU', cx - tw / 2, cy - r - 9, '#ffffff', 1, null); } };
+  for (const Q of others) pin((Q.x - V.x0) * z, (Q.y - V.y0) * z, FARMER_TAGS[(Q.look || 0) % FARMER_TAGS.length], false);
+  const p = state.player; if (p) pin((p.x - V.x0) * z, (p.y - V.y0) * z, FARMER_TAGS[playerLook() % FARMER_TAGS.length] || '#d9453d', true);
+  ctx.restore();
+  // the title and a compass, on the parchment
+  { const name = state.player?.name ? `${state.player.name.toUpperCase()}'S FARM` : 'YOUR FARM', day = `DAY ${S.dayOf(state)}`, ts = 2, tw = textWidth(name, ts); drawText(ctx, name, pad, pad - 2, '#3b2314', ts, null); drawText(ctx, day, pad + tw + 10, pad + 3, '#8c5a2b', 1, null);
+    const cx = c.width - pad - 8, cy = pad + 6; R(cx - 1, cy - 9, 3, 18, '#8c5a2b'); R(cx - 9, cy - 1, 18, 3, '#8c5a2b'); for (let i = 0; i < 5; i++) R(cx - i, cy - 9 + i, i * 2 + 1, 1, '#3b2314'); drawText(ctx, 'N', cx - 2, cy - 18, '#3b2314', 1, null); }
   return { canvas: c, count, bounds: V };
 }
