@@ -3583,6 +3583,15 @@ await test('Build 301: Excellent needs starred crops and is reachable in every d
   const s = newFarm(5); s.kitchen = { on: true, book: {}, sold: { jam: 300, bread: 60 }, rungs: { bakery: true } }; s.build = 300; S.migrate(s);
   assert.equal(S.rungState(s, R('jamline')), 'open'); assert.equal(S.rungState(s, R('bakery')), 'open'); assert.equal(S.rungState(s, R('breadline')), 'open', 'opened at 48 under the old ladder'); assert.equal(S.rungState(s, R('soup')), 'shut');
 });
+await test('Build 302: no code hides behind a comment: in every source file, nothing after a // reads like code (a note put mid-line swallows the rest of that line)', async () => {
+  const fs = await import('node:fs'), url = await import('node:url'), path = await import('node:path'), root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+  const files = [...fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js')).map(f => 'src/' + f), ...fs.readdirSync(path.join(root, 'src/render')).filter(f => f.endsWith('.js')).map(f => 'src/render/' + f)];
+  const CODE = /([\w\]\)]\.\w+\(|\w\.\w+\s*[+\-*]?=[^=>]|\b(const|var) \w+\s*=|\blet \w+\s*=|\) => |\)\s*\{\s*\w|\w\([\d'"`[{]|\b\w+: [\[{]\s*\w+:|\b\w+: \{ \w+: )/, bad = [];
+  for (const f of files) fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((line, i) => {
+    let idx = -1; for (const m of line.matchAll(/\/\//g)) { const before = line.slice(0, m.index), odd = c => (before.split(c).length - 1) % 2; if (odd("'") || odd('"') || odd('`') || before.endsWith('\\') || before.endsWith(':')) continue; idx = m.index; break; }
+    if (idx >= 0 && line.slice(0, idx).trim() && CODE.test(line.slice(idx + 2))) bad.push(`${f}:${i + 1}: ${line.slice(idx, idx + 100)}`); });
+  assert.deepEqual(bad, [], 'code after a comment: put the note on its own line');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
