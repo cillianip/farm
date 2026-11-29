@@ -41,6 +41,7 @@ export const STATIONS = {
   kettle: { name: 'jam kettle', line: true, make: () => ({ pot: [], done: 0, out: [] }) }, packer: { name: 'packer', line: true, make: () => ({ box: [], out: [], jars: 0, bags: 0 }) },   // Build 254
   mixer: { name: 'mixer', line: true, make: () => ({ flour: [], extra: [], out: [], shape: 'loaf' }) }, proofer: { name: 'proofer', line: true, make: () => ({ trays: [], out: [] }) }, tunnel: { name: 'belt oven', line: true, make: () => ({ trays: [], out: [] }) }, vat: { name: 'yeast vat', line: true, make: () => ({ yeast: 0, out: [] }) }, chopper: { name: 'chopper', line: true, make: () => ({ box: [], out: [] }) }, stockpot: { name: 'soup kettle', line: true, make: () => ({ pot: [], out: [] }) },   // Build 255; Build 263 the soup kettle
   cutboard: { name: 'cutting board', make: () => ({ bread: null, parts: [] }) },   // Build 251
+  piefill: { name: 'pie filler', line: true, make: () => ({ trays: [], pot: [], jam: [], out: [] }) },   // Build 296
 };
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
 export { collectParcels };
@@ -1065,7 +1066,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1454,7 +1455,7 @@ function addTail(held, it) { const last = held[held.length - 1]; if (last && pil
 // moves when the belts joined to it end at a powered hopper or dryer (their motors drive it); `dist` is how many tiles
 // from the end each running tile is (the end first when stepping, so a crop moves a tile a step). `shape` = as if every
 // hopper and dryer had power, for drawing. Cached until belt is laid, turned or lifted (state.beltRev) or power changes.
-export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot'];   // Build 254: kitchen machines that take from a belt and put on one
+export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 254: kitchen machines that take from a belt and put on one
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
@@ -2337,6 +2338,28 @@ export function makeModelFarm() {
   belt([[30, 42], [31, 42], [33, 42], [35, 42], [37, 42], [39, 42]], 1); belt([[41, 42]], 2);
   station(32, 42, 'mill'); station(34, 42, 'mixer', { wet: 90, salt: 4, yeast: 4, sugar: 0 }); station(36, 42, 'proofer'); station(38, 42, 'tunnel', { heat: 2, until: 66 }); station(40, 42, 'packer'); station(41, 43, 'dispatch');
   supplies(33, 41, 'BREAD', 'yeast', [{ kind: 'salt', qty: 99 }, { kind: 'yeast', qty: 99 }, { kind: 'breadbag', qty: 99 }, { kind: 'breadbag', qty: 99 }]);
+  // Build 296: pie, both ways. To the south-west a block of wheat for the pastry and a block of pumpkins for the filling:
+  // the wheat goes up to the mill, the mixer makes pastry, the pie filler fills it with pumpkin and puts a vented lid on,
+  // the belt oven bakes it, the packer boxes it and the van's crate takes it: Good Pumpkin Pie. Beside them a corner for
+  // making a pie by hand: the mixing bowl, a cutting board and an oven, and a chest with all it takes
+  for (let cx = -5; cx <= -1; cx++) for (let cy = 3; cy <= 5; cy++) if (!w.chunks.includes(`${cx},${cy}`)) w.chunks.push(`${cx},${cy}`);
+  block(crop('wheat'), 11, 42, 43); block(crop('pumpkin'), 21, 42, 47);
+  for (const [x, y] of [...col(25, 33, 42), ...run(11, 24, 42), ...col(16, 38, 41)]) tile(x, y).pipe = true; tile(25, 37).obj = { kind: 'pump', level: 1 }; tile(24, 42).obj = { kind: 'pump', level: 1 };
+  for (const [x, y] of run(8, 21, 42)) tile(x, y).line = true; tile(8, 42).obj = { kind: 'generator', level: 1, fuel: 20 };   // the towers' own line
+  for (let y = 37; y <= 39; y++) for (let x = 13; x <= 23; x++) tile(x, y).kfloor = true;
+  for (const [x, y] of run(13, 22, 38)) tile(x, y).line = true; tile(13, 38).obj = { kind: 'generator', level: 2, fuel: 20 };
+  belt(run(12, 13, 42), 1); belt(col(14, 39, 42), 0); belt(run(19, 20, 42), 3); belt(col(18, 39, 42), 0);   // wheat up to the mill, pumpkins up to the filler
+  belt([[15, 38], [17, 38], [19, 38], [21, 38]], 1); belt([[23, 38]], 2);
+  station(14, 38, 'mill'); station(16, 38, 'mixer', { wet: 100, salt: 3, yeast: 0, sugar: 0 }); tile(16, 38).obj.shape = 'pastry';
+  station(18, 38, 'piefill', { batch: 12, sugar: 0, lid: 1 }); station(20, 38, 'tunnel', { heat: 2, until: 72 }); station(22, 38, 'packer'); station(23, 39, 'dispatch');
+  supplies(15, 37, 'PIE', 'salt', [{ kind: 'salt', qty: 99 }, { kind: 'piebox', qty: 99 }, { kind: 'piebox', qty: 99 }, { kind: 'sugar', qty: 99 }]);
+  // the corner for a pie by hand
+  for (let y = 37; y <= 39; y++) for (let x = 7; x <= 11; x++) tile(x, y).kfloor = true;
+  for (const [x, y] of run(7, 10, 39)) tile(x, y).line = true; tile(10, 38).line = true; tile(7, 39).obj = { kind: 'generator', level: 0, fuel: 10 };
+  station(8, 38, 'bowl'); station(9, 38, 'cutboard'); station(10, 38, 'oven');
+  { const o = { kind: 'chest', level: 2, slots: new Array(chestSlots(2)).fill(null) }; const flour = { kind: 'flour', species: crop('wheat').id, q: 0, qty: 36 }; flour.tint = [38, 0.5, 0.8];
+    for (const it of [flour, { kind: 'salt', qty: 24 }, { kind: 'sugar', qty: 24 }, { kind: 'piebox', qty: 24 }, { kind: 'crop', species: crop('strawberry').id, q: 0, qty: 24 }, { kind: 'crop', species: crop('blueberry').id, q: 0, qty: 24 }, { kind: 'crop', species: crop('potato').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('onion').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('carrot').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('chilli').id, q: 0, qty: 6 }, { kind: 'crop', species: crop('pumpkin').id, q: 0, qty: 12 }]) addItem(o, it);
+    setChestLabel(o, { text: 'PIE KIT', item: { kind: 'piebox' } }); tile(11, 38).obj = o; }
   state.van = state.van || { level: 0, bed: [] }; parkVan(state);
   state.lineRev = 1; state.beltRev = 1; state.pipeRev = 1;
   state.player.x = 29.5; state.player.y = 28.5; state.player.dir = 'up';

@@ -3557,6 +3557,14 @@ await test('Build 295: pie judging holds up: raw grain and a garlic-heavy fillin
   const sp = best([['potato', 4], ['turnip', 4], ['chilli', 4]], [0, 2]); assert.equal(sp.style, 'spiced'); assert.ok(sp.grade >= 2); assert.match(sp.name, /^(Spiced|Fiery) /);
   assert.equal(best([['melon', 12]]).grade, 0, 'melon alone floods it'); assert.equal(best([['sunflower', 12]], [0, 4]).grade, 0, 'flowers are soapy');
 });
+await test('Build 296: pie by machine: the mixer makes pastry, the pie filler fills and lids it, the belt oven bakes it, the packer boxes it; the model farm\'s line puts Good pumpkin pies in its crate, and its corner has all a pie by hand takes', async () => {
+  const st = S.makeModelFarm(), w = st.world, D = W.tileAt(w, 23, 39).obj;
+  for (let m = 0; m < 300; m++) { st.minutes += 1; S.tick(st, 1); }
+  const pies = (D.items || []).filter(i => i.dish === 'pie'); assert.ok(pies.length && pies[0].qty >= 4, 'boxed pies in the crate'); assert.match(pies[0].name, /Pumpkin/); assert.ok(pies[0].grade >= 2); assert.equal(pies[0].lid, 'vented');
+  const kit = W.tileAt(w, 11, 38).obj, has = k => kit.slots.some(i => i?.kind === k); assert.ok(['flour', 'salt', 'sugar', 'piebox', 'crop'].every(has), 'the pie kit');
+  for (const [x, k] of [[8, 'bowl'], [9, 'cutboard'], [10, 'oven']]) assert.equal(W.tileAt(w, x, 38).obj.kind, k);
+  assert.ok(S.machinePowered(st, 10, 38), 'the corner\'s oven has power');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
