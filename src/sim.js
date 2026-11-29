@@ -2351,8 +2351,9 @@ export function makeModelFarm() {
   belt(run(12, 13, 42), 1); belt(col(14, 39, 42), 0); belt(run(19, 20, 42), 3); belt(col(18, 39, 42), 0);   // wheat up to the mill, pumpkins up to the filler
   belt([[15, 38], [17, 38], [19, 38], [21, 38]], 1); belt([[23, 38]], 2);
   station(14, 38, 'mill'); station(16, 38, 'mixer', { wet: 100, salt: 3, yeast: 0, sugar: 0 }); tile(16, 38).obj.shape = 'pastry';
-  station(18, 38, 'piefill', { batch: 12, sugar: 0, lid: 1 }); station(20, 38, 'tunnel', { heat: 2, until: 72 }); station(22, 38, 'packer'); station(23, 39, 'dispatch');
+  station(18, 38, 'piefill', { batch: 12, sugar: 3, lid: 1 }); station(20, 38, 'tunnel', { heat: 2, until: 72 }); station(22, 38, 'packer'); station(23, 39, 'dispatch');
   supplies(15, 37, 'PIE', 'salt', [{ kind: 'salt', qty: 99 }, { kind: 'piebox', qty: 99 }, { kind: 'piebox', qty: 99 }, { kind: 'sugar', qty: 99 }]);
+  // (Build 297: the pie filler adds three spoons of sugar to twelve pumpkins, as a pumpkin pie wants)
   // the corner for a pie by hand
   for (let y = 37; y <= 39; y++) for (let x = 7; x <= 11; x++) tile(x, y).kfloor = true;
   for (const [x, y] of run(7, 10, 39)) tile(x, y).line = true; tile(10, 38).line = true; tile(7, 39).obj = { kind: 'generator', level: 0, fuel: 10 };
