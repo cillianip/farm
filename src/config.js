@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 304,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 305,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -346,7 +346,8 @@ export const CONFIG = {
     // Build 304: patience. A cross can stay under the glass for more nights: each night steadies it and lifts the rare-trait
     // odds, with the gains halving every `half` nights, so the odds creep toward a ceiling they never reach. At the limit:
     // risk × (1 − steady), a trait from nothing × (1 + gain), a passed-down one closes `inherit` of its gap to certain.
-    patience: { half: 7, steady: 0.5, gain: 2, inherit: 0.3, maxNights: 100 },
+    // Build 305: slower and bigger, so a long wait keeps paying all the way to 100 nights (each night is paid for: see breedCost)
+    patience: { half: 30, steady: 0.6, gain: 5, inherit: 0.6, maxNights: 100 },
     rareGainCrossFamilyBonus: 2.5,   // multiplies rareGainChance; a rare trait appears from nothing ONLY when the families differ (same-family crosses only inherit)
     failureSplit: { sterile: 0.5, wither: 0.3, revert: 0.2 },
     // Hybrid vigour (the vigor gene, 0–1): a cross between families takes the better parent's vigour plus a step; a

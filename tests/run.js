@@ -3596,12 +3596,13 @@ await test('Build 304: patience: more nights under the glass steady the cross an
   const G = CONFIG.genetics, s = newFarm(41); s.money = 1e9; s.hasBench = true; const sps = Object.values(s.species), A = sps[0], B = sps.find(x => x.genome.family !== A.genome.family);
   const o1 = S.breedOdds(A, B, 1, 1), o7 = S.breedOdds(A, B, 1, 7), o100 = S.breedOdds(A, B, 1, 100);
   assert.ok(o7.traits.golden.p > o1.traits.golden.p && o100.traits.golden.p > o7.traits.golden.p, 'more nights, better odds');
-  assert.ok(o100.traits.golden.p < 0.1, 'a trait from nothing stays rare');
+  assert.ok(o100.traits.golden.p < 0.2, 'a trait from nothing stays rare');
+  { assert.ok(S.breedOdds(A, B, 1, 100).traits.golden.p > S.breedOdds(A, B, 1, 60).traits.golden.p * 1.1, 'Build 305: the last forty nights still pay'); }
   for (const p of [G.rareInheritOne, G.rareInheritBoth]) assert.ok(S.breedOdds(A, B, 1, 100) && p < 1 && (p + (1 - p) * G.patience.inherit) < 1, 'passed down: never certain');
   s.breeder.a = { kind: 'seed', species: A.id, qty: 1 }; s.breeder.b = { kind: 'seed', species: B.id, qty: 1 };
   const r1 = S.breedPreview(s, 1, 1).instability, r14 = S.breedPreview(s, 1, 14).instability; assert.ok(r14 < r1 && r14 >= G.minInstability, 'steadier');
   S.setBenchNights(s, 3); assert.equal(S.benchNights(s), 3); S.setBenchNights(s, 999); assert.equal(S.benchNights(s), G.patience.maxNights); S.setBenchNights(s, 3);
-  assert.ok(/3 nights/.test(S.startBreed(s).msg)); assert.equal(s.breeder.running.nights, 3);
+  { const one = S.breedPreview(s, 1, 1).cost; assert.equal(S.breedPreview(s, 1, 3).cost, one * 3, 'Build 305: three nights, three times the price'); const m = s.money; assert.ok(/3 nights/.test(S.startBreed(s).msg)); assert.equal(m - s.money, one * 3); } assert.equal(s.breeder.running.nights, 3);
   assert.ok(!S.sleep(s).breeder && s.breeder.running, 'not after one night'); assert.ok(!S.sleep(s).breeder, 'nor two');
   assert.ok(S.sleep(s).breeder && !s.breeder.running, 'on the third');
   // a short cross under the second glass comes up before a long one under the first

@@ -2652,7 +2652,7 @@ export function breedPreview(state, bonus = 1, nights = 1) {
   const A = state.species[b.a.species], B = state.species[b.b.species];
   const seed = breedSeed(state, A, B);
   const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed, { mutationBonus: bonus, nights });
-  return { instability: res.instability, crossFamily: res.crossFamily, cost: breedCost(state, A, B), sterile: A.sterile || B.sterile };
+  return { instability: res.instability, crossFamily: res.crossFamily, cost: breedCost(state, A, B, nights), night: breedCost(state, A, B), sterile: A.sterile || B.sterile };
 }
 export const benchGlasses = state => 1 + Math.min(1, state.breeder.level || 0);   // how many pairs a night
 export const benchHasRoom = state => benchGlasses(state) > 1 && !state.breeder.queue;   // a second glass free while the first is under way
@@ -2662,7 +2662,7 @@ export function startBreed(state, mutationBonus = benchBonus(state), nights = be
   if (!b.a || !b.b) return fail('Needs two parents');
   const A = state.species[b.a.species], B = state.species[b.b.species];
   if (A.sterile || B.sterile) return fail('Sterile plants cannot breed');
-  const cost = breedCost(state, A, B);
+  const cost = breedCost(state, A, B, nights);
   if (!pay(state, cost)) return fail(`Needs $${cost}`);
   const seed = breedSeed(state, A, B);
   const run = { a: A.id, b: B.id, seed, mutationBonus, startedDay: dayOf(state), nights, left: nights };   // Build 304: left: nights still to go

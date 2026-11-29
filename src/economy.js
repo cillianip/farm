@@ -1,7 +1,8 @@
 import { CONFIG } from './config.js';
 const E = CONFIG.economy;
 export const seedBookBonus = state => Math.max(0, state.discovered.length - Object.values(state.species).filter(s => s.shop).length) * E.seedBookBonusPerSpecies;
-export function breedCost(state, a, b) { return Math.round(E.breedCostBase + (a.rarity + b.rarity) * 1.5 + Math.sqrt(state.stats.breeds) * 3); }
+// Build 305: nights: each night under the glass is paid for, the one-night price again
+export function breedCost(state, a, b, nights = 1) { return Math.round(E.breedCostBase + (a.rarity + b.rarity) * 1.5 + Math.sqrt(state.stats.breeds) * 3) * Math.max(1, nights || 1); }
 
 export function salePrice(state, item) {
   const sp = state.species[item.species]; if (!sp) return 0;
