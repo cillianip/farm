@@ -13,7 +13,7 @@ import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
-import { EMOTES, emoteIcon, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -1451,15 +1451,15 @@ export class Game {
     const bx = Math.max(4, Math.min(this.vw - 13 * u - 4, Math.round(x * T) - cx - Math.round(6.5 * u))), by = Math.max(4, Math.round(y * T) - cy - PLAYER_H * u + 3 * u - 14 * u + rise * u);
     ctx.save(); if (left < 300) ctx.globalAlpha = Math.max(0, left / 300); ctx.drawImage(img, bx, by, 13 * u, 13 * u); ctx.restore();
   }
-  // sat on the ground (knees up, as on the porch step), flat out (the figure turned a quarter: a clean pixel turn), or a
+  // sat on the ground hugging the knees, flat on the back with the hat over the face (Build 312: poses of their own), or a
   // tumble: a hop and a roll in quarter turns, landing on the feet with a little squash. Only the drawing moves: where you
   // stand, and what you bump into, never change.
   drawEmoteBody(ctx, p, px, py, cx, cy, now, E) {
     const u = CONFIG.scale, t = now - E.at, feet = py + PLAYER_H * u, gx = Math.round(p.x * T) - cx, gy = Math.round(p.y * T) - cy + 6;
     const shadow = w => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(gx - w / 2, gy, w, 5); };
-    if (E.id === 'sit') { const sp = playerSprite(p.dir, 0, 'idle'), lg = PLAYER_H - 16, half = Math.ceil(lg / 2); shadow(20); ctx.drawImage(sp, 0, 0, 16, 16, px, py + 4 * u, T, 16 * u); ctx.drawImage(sp, 0, 16, 16, lg, px, py + 20 * u, T, half * u); return; }
+    if (E.id === 'sit') { shadow(22); ctx.drawImage(playerRest('sit', p.dir), px, py, T, PLAYER_H * u); return; }   // Build 312: poses of their own
+    if (E.id === 'lie') { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(gx - 11 * u, gy - 2 * u, 22 * u, 5); { const L = p.dir === 'left'; ctx.drawImage(playerRest('lie', p.dir), gx - (L ? 18 : 13) * u, feet - 11 * u, 31 * u, 12 * u); }; return; }
     const sp = playerSprite('down', 0, 'idle');
-    if (E.id === 'lie') { shadow(PLAYER_H * u); ctx.save(); ctx.translate(px + T / 2, feet - 8 * u); ctx.rotate(p.dir === 'left' ? -Math.PI / 2 : Math.PI / 2); ctx.drawImage(sp, -T / 2, -PLAYER_H * u / 2, T, PLAYER_H * u); ctx.restore(); return; }
     const k = Math.min(1, t / 1000), q = k < 0.8 ? Math.floor(k / 0.2) : 0, hop = k < 0.8 ? Math.round(Math.sin(k / 0.8 * Math.PI) * 7) * u : 0, turn = p.dir === 'left' ? -1 : 1;
     shadow(hop ? 14 : 20);
     if (!q) { const sq = k >= 0.8 ? u : 0; ctx.drawImage(playerSprite(p.dir, 0, 'idle'), px, py + sq - hop, T, PLAYER_H * u - sq); return; }
@@ -1476,7 +1476,10 @@ export class Game {
     ctx.fillStyle = 'rgba(20,14,8,0.5)'; ctx.beginPath(); ctx.arc(ox, oy, R + 11 * u, 0, Math.PI * 2); ctx.fill();
     EMOTES.forEach((D, i) => { const a = i * Math.PI * 2 / n, x = Math.round(ox + Math.sin(a) * R - 6.5 * u), y = Math.round(oy - Math.cos(a) * R - 6.5 * u), on = hov === D.id;
       ctx.fillStyle = on ? '#f6c453' : '#3b2314'; ctx.fillRect(x - u, y - u, 15 * u, 15 * u); ctx.fillStyle = on ? '#fff6d8' : '#f0dcae'; ctx.fillRect(x, y, 13 * u, 13 * u); ctx.drawImage(emoteIcon(D.id), x + 2 * u, y + 2 * u, 9 * u, 9 * u); });
-    const name = hov ? EMOTE_BY[hov].name.toUpperCase() : 'POINT AND LET GO', h = 2, tw = textWidth(name, h); const ly = oy + 16 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(ox - tw / 2 - 4, ly - 4, tw + 8, 5 * h + 8); drawText(ctx, name, Math.round(ox - tw / 2), ly, '#f6ecd2', h, null);   // under the feet, clear of the face
+    const h = 3, tag = (name, x, y, ax) => { const tw = textWidth(name, h), bx = Math.round(x - tw * ax), by = Math.round(y - 5 * h / 2); ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 5, by - 5, tw + 10, 5 * h + 10); ctx.fillStyle = '#f6c453'; ctx.fillRect(bx - 5, by + 5 * h + 3, tw + 10, 2); drawText(ctx, name, bx, by, '#f6ecd2', h, null); };
+    if (!hov) return tag('POINT AND LET GO', ox, oy + 18 * u, 0.5);   // under the feet, clear of the face
+    const a = EMOTES.findIndex(D => D.id === hov) * Math.PI * 2 / n, sx = Math.sin(a), sy = -Math.cos(a);   // Build 312: the name beside the one pointed at, out past the ring
+    tag(EMOTE_BY[hov].name.toUpperCase(), ox + sx * (R + 13 * u), oy + sy * (R + 13 * u), sx > 0.3 ? 0 : sx < -0.3 ? 1 : 0.5);
   }
   // Build 281: a co-op farmer: the shadow and the figure in their look (Build 283: the look tells them apart, no name tag)
   drawFarmer(ctx, P, cx, cy) {

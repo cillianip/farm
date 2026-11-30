@@ -85,6 +85,14 @@ export function itemIcon(item, species, size = 48) {
   return c;
 }
 
+// Build 312: the controls, as Settings lists them
+const CONTROLS = [
+  [['W', 'A', 'S', 'D'], 'Walk (the arrow keys too)'], [['Click'], 'Use what you hold on the tile you point at'], [['Hold click'], 'Pick up a machine, a rack or a chest to carry it'],
+  [['Right click'], 'Take the crops off a belt or out of a machine'], [['E'], 'Open or use what you stand by'], [['1 – 0'], 'Pick a pocket (the mouse wheel too)'],
+  [['Drag'], 'Move things between pockets'], [['T'], 'Hold for emotes, point at one, let go'], [['M'], 'The farm map'], [['P'], 'The planting plan'],
+  [['N'], 'The network view: what is fed, powered and running'], [['I'], 'How things work, on the hover card'], [['Tab'], 'On the walk to the market: watch a friend'],
+  [['Space', 'Enter'], 'Skip a scene'], [['F3'], 'Frame rate and lag spikes'], [['Esc'], 'Close a panel, or open Settings'],
+];
 export class UI {
   constructor(game) {
     this.game = game; this.root = ROOT;   // Build 289
@@ -137,7 +145,7 @@ export class UI {
   hover(tile, x, y, screenX, screenY) {
     const card = $('hover-card');
     const s = this.state;
-    if (!tile || this.game.hit?.kind === 'eat') { card.classList.add('hidden'); return; }
+    if (!tile || this.game.hit?.kind === 'eat' || this.game.emoteWheel) { card.classList.add('hidden'); return; }   // Build 312: not over the emote wheel
     const info = this.game.tileInfo(x, y);
     if (!info) { card.classList.add('hidden'); return; }   // Build 152: nothing to say here (the cellar's bare floor crashed this)
     let html = `<div class="pc-title">${esc(info.title)}${info.help ? `<span class="pc-info${this.helpOpen ? ' on' : ''}" title="Press I">i</span>` : ''}</div>`;   // Build 171: how it works sits behind the i (the I key)
@@ -3076,10 +3084,10 @@ export class UI {
       for (const [label, mode] of [['Sharp', 'sharp'], ['Fast', 'fast']]) { const b = el('button', CONFIG.render === mode ? 'primary small' : 'small', label); b.onclick = () => { try { localStorage.setItem('farm-render', mode); } catch {} g.save(); location.reload(); }; rrow.appendChild(b); }
       rrow.appendChild(el('span', 'muted', 'Fast helps an old machine'));
       body.appendChild(rrow);
+      body.appendChild(el('div', 'pc-sec', 'Controls'));   // Build 312: every key and click, as a list
+      { const box = el('div', 'ctl-list'); for (const [keys, what] of CONTROLS) { const k = el('div', 'ctl-keys'); for (const c of keys) k.appendChild(el('kbd', null, esc(c))); box.append(k, el('div', null, esc(what))); } body.appendChild(box); }
       body.appendChild(el('div', 'pc-sec', 'Save'));
       body.appendChild(el('div', null, 'The game saves when you sleep and every 30 seconds. The farm stands still while the game is closed or the tab is hidden: nothing grows, dries or withers behind your back.'));
-      body.appendChild(el('div', 'pc-sec', 'Keys'));
-      body.appendChild(el('div', null, 'WASD or arrows walk · 1–5 pick a pocket · E uses what you stand by · N shows the network view (what is fed, powered and running) · P opens the planting plan (what every planter sows) · F3 shows the frame rate and lag spikes · Esc opens this.'));
       const row = el('div'); row.style.margin = '8px 0';
       const save = el('button', null, 'Save now'); save.onclick = () => { g.save(); this.toast('Saved'); };
       const exp = el('button', null, 'Export to text'); exp.onclick = () => { ta.value = g.exportSave(); ta.select(); };

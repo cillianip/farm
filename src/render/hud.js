@@ -207,10 +207,14 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
     } else text(ctx, String((i + 1) % 10), r.x + 2 * U, r.y + 2 * U, 6, '#b8a080');
   });
   // Build 260: something has stopped: a sign beside the pockets with how many, a click opens the list
-  let sign = null; const P = extra.problems; if (P?.length) {
-    const stops = P.filter(p => p.k === 'stop').reduce((a, p) => a + p.n, 0), n = stops || P.length, w = 20 * U, x = hb.x - w - 4 * U, y = hb.y + 2 * U, hot = stops > 0, bob = hot && Math.floor(Date.now() / 450) % 2 ? -U : 0; sign = { x, y, w, h: 20 * U };
-    ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y + bob, w, 20 * U); ctx.fillStyle = hot ? '#ffd84a' : '#e4cf9f'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, 18 * U); ctx.fillStyle = hot ? '#fff1b0' : '#f5e6c3'; ctx.fillRect(x + U, y + U + bob, w - 2 * U, U);
-    const c = hot ? '#a02818' : '#8a6a44', cx = x + 6 * U; ctx.fillStyle = c; ctx.fillRect(cx, y + 5 * U + bob, 2 * U, 6 * U); ctx.fillRect(cx, y + 13 * U + bob, 2 * U, 2 * U); text(ctx, String(n), x + 14 * U, y + 7 * U + bob, n > 99 ? 8 : 11, c, 'center');
+  let sign = null; const P = extra.problems; if (P?.length) {   // Build 312: a warning triangle in the middle, the count on a tag at the corner
+    const stops = P.filter(p => p.k === 'stop').reduce((a, p) => a + p.n, 0), n = stops || P.reduce((a, p) => a + p.n, 0), w = 20 * U, x = hb.x - w - 4 * U, hot = stops > 0, y = hb.y + 2 * U + (hot && Math.floor(Date.now() / 450) % 2 ? -U : 0); sign = { x, y: hb.y + 2 * U, w, h: 20 * U };
+    ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y, w, 20 * U); ctx.fillStyle = '#e4cf9f'; ctx.fillRect(x + U, y + U, w - 2 * U, 18 * U);
+    const c = hot ? '#d0402a' : '#9a7a50', mid = x + w / 2;
+    for (let r = 0; r < 8; r++) { const hw = r * U, ry = y + 2 * U + r * 2 * U; ctx.fillStyle = COL.frameDark; ctx.fillRect(mid - hw - U, ry, 2 * hw + 2 * U, 2 * U); ctx.fillStyle = hot ? '#ffd84a' : '#f5e6c3'; ctx.fillRect(mid - hw, ry, 2 * hw, r === 7 ? U : 2 * U); }   // outlined, in steps of two
+    ctx.fillStyle = c; ctx.fillRect(mid - U, y + 7 * U, 2 * U, 5 * U); ctx.fillRect(mid - U, y + 13 * U, 2 * U, 2 * U);   // the mark
+    const label = n > 99 ? '99+' : String(n), tw = (ctx.font = `8px ${FONT}`, Math.max(7 * U, Math.round(ctx.measureText(label).width) + 4 * U)), tx = x + w - tw + 3 * U, ty = y - 3 * U;
+    ctx.fillStyle = COL.frameDark; ctx.fillRect(tx, ty, tw, 9 * U); ctx.fillStyle = hot ? '#c8402a' : '#8a6a44'; ctx.fillRect(tx + U, ty + U, tw - 2 * U, 7 * U); text(ctx, label, tx + tw / 2, ty + 2 * U, 8, '#fff4d6', 'center');
   }
   // Build 278: the map button, right of the pockets: a folded paper map
   let map = null; if (!state.market?.at) { const x = hb.x + hb.w + 4 * U, y = hb.y + 2 * U, w = 20 * U; map = { x, y, w, h: 20 * U };
