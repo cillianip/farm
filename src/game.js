@@ -13,7 +13,7 @@ import * as HL from './hall.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
-import { waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { EMOTES, emoteIcon, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -21,6 +21,7 @@ import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { drawText, textWidth } from './render/font.js';
+const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
 import { formatMoney } from './economy.js';
 import { fertLook } from './fertiliser.js';
 import { catalogueFlag, markCatalogueSeen } from './catalog.js';
@@ -189,7 +190,7 @@ export class Game {
     if (!this.intro && !this.arrive && !this.cut) return;
     const p = this.state.player, [ox, oy] = this.coop?.visiting ? SPOTS[this.coop.slot % SPOTS.length] : [0, 0]; p.x = PLAYER_START.x + ox; p.y = PLAYER_START.y + oy; p.dir = 'down';
     this.intro = null; this.arrive = null; this.cut = null; this.moving = false; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now();
-    this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · Esc for settings. Seeds: the market, down the track by the MARKET sign.');
+    this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · hold T to emote · Esc for settings. Seeds: the market, down the track by the MARKET sign.');
   }
 
   toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
@@ -212,11 +213,12 @@ export class Game {
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (this.trip?.walk) { if (k === 'tab') { e.preventDefault(); this.spectate = this.coop?.nextWatch(this.spectate) ?? null; return; } if (!['m', 'p', 'escape'].includes(k)) return; }   // Build 289: on the walk: the map, the plan, the settings, a look at the farm
-      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
+      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
       if (this.coop?.visiting && !this.trip?.walk && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
       else if (k === 'e') this.interactKey();
+      else if (k === 't' && !e.repeat && !this.ui.openPanel && !this.sleeping) this.emoteWheel = { at: performance.now() };   // Build 310: hold for the emote wheel
       else if (k === 'f3') { e.preventDefault(); this.showPerf = !this.showPerf; }
       else if (k === 'i' && !this.ui.openPanel) { this.ui.helpOpen = !this.ui.helpOpen; this.ui.lastCard = null; try { localStorage.setItem('farm.help', this.ui.helpOpen ? '1' : ''); } catch {} }   // Build 171: how things work, on the hover card
       else if (k === 'n' && !this.ui.openPanel) { this.netView = !this.netView; if (this.netView) this.ui.toast('Network view: what is fed, powered and running. N hides it.'); }
@@ -226,12 +228,12 @@ export class Game {
       else if (k === 'escape' && this.landMode) { this.landMode = false; if (this.coop?.visiting) this.coop.input('land'); this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
       else if (k === 'escape' && !this.sleeping) this.ui.openSettings();   // nothing open: the settings (sound, save)
     });
-    window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === 't' && this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); } });   // Build 310: let go of T on an emote
     document.addEventListener('pointerdown', () => this.sound.unlock(), true);   // Build 281: any press on the page lets the music start (a browser allows sound only after one), panels and buttons included
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
     window.addEventListener('mouseup', e => { if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); { const n = this.state.inventory.slots.length; this.selected = (this.selected + (e.deltaY > 0 ? 1 : n - 1)) % n; } }, { passive: false });
     c.addEventListener('contextmenu', e => { e.preventDefault(); if (!this.title && !this.trip && !this.ui.openPanel && !this.sleeping) this.rightClick(); });   // Build 179: right-click takes crops off a belt or out of a machine
@@ -1411,7 +1413,8 @@ export class Game {
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
-    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
+    { const E = this.emoteOf(null, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, p.x, p.y, cx, cy, now) }); }   // Build 310: over everything
+    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
@@ -1425,9 +1428,54 @@ export class Game {
         else if (CZ.inCellar(s)) { const Cs = CZ.CELLAR.stairs, sx0 = Cs.x * T - cx, sy0 = Cs.y * T - cy; ctx.rect(sx0 + 3 * u1, sy0 + 4 * u1, 26 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
         else { const Ce = MARKET.cellar, sx0 = Ce.x * T - cx, sy0 = (Ce.y + Ce.h) * T - cy - 36 * u1; ctx.rect(sx0 + 10 * u1, sy0 + 19 * u1, 12 * u1, 17 * u1); ctx.rect(-9999, sy0 + 36 * u1, 99999, 99999); }
         ctx.clip(); ctx.translate(fxp, fyp); ctx.scale(fx0.scale, fx0.scale); ctx.translate(-fxp, -fyp); ctx.filter = `brightness(${(1 - fx0.dark).toFixed(2)})`; }   // Build 143: going in at a door: smaller and darker
-      try { this.drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame); } finally { if (fx0) ctx.restore(); }
+      try { this.drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame, this.emoteOf(null, now)); } finally { if (fx0) ctx.restore(); }
     } });
     return { p, px, py };
+  }
+  // Build 310: emotes. Yours starts here; a friend's arrives with their pose (an id and a count, so a new one restarts).
+  doEmote(id) {
+    const D = EMOTE_BY[id], s = this.state, p = s.player; if (!D) return;
+    if (D.body && D.id !== 'wave' && (s.carrying || s.forklift?.mounted || s.barrow?.held || p.sit || this.action)) { this.ui.toast('Not while your hands are full'); return; }
+    this.emote = { id, at: performance.now(), n: (this.emoteN = (this.emoteN || 0) + 1) };
+  }
+  // the emote on a farmer now: yours (P null; it ends when its time is up, and sitting, lying or tumbling ends when you move or
+  // set to work), or a friend's from what they sent, timed from when it first reached this screen
+  emoteOf(P, now) {
+    if (!P) { const E = this.emote, D = E && EMOTE_BY[E.id]; if (!E) return null; if (now - E.at > (D.body ? D.ms : CONFIG.emoteMs) || (D.body && D.id !== 'wave' && (this.moving || this.action))) { this.emote = null; return null; } return E; }
+    if (!P.emo) return null; const seen = (this.emoSeen ||= {}), k = P.slot ?? 'me'; if (seen[k]?.n !== P.emo.n) seen[k] = { n: P.emo.n, at: now }; return { id: P.emo.id, at: seen[k].at, n: P.emo.n };
+  }
+  // the bubble over the head: pops up a couple of pixels, fades at the end; kept on the screen
+  drawBubble(ctx, E, x, y, cx, cy, now) {
+    const u = CONFIG.scale, t = now - E.at, img = emoteBubble(E.id), rise = t < 120 ? 2 : 0, left = CONFIG.emoteMs - t;
+    const bx = Math.max(4, Math.min(this.vw - 13 * u - 4, Math.round(x * T) - cx - Math.round(6.5 * u))), by = Math.max(4, Math.round(y * T) - cy - PLAYER_H * u + 3 * u - 14 * u + rise * u);
+    ctx.save(); if (left < 300) ctx.globalAlpha = Math.max(0, left / 300); ctx.drawImage(img, bx, by, 13 * u, 13 * u); ctx.restore();
+  }
+  // sat on the ground (knees up, as on the porch step), flat out (the figure turned a quarter: a clean pixel turn), or a
+  // tumble: a hop and a roll in quarter turns, landing on the feet with a little squash. Only the drawing moves: where you
+  // stand, and what you bump into, never change.
+  drawEmoteBody(ctx, p, px, py, cx, cy, now, E) {
+    const u = CONFIG.scale, t = now - E.at, feet = py + PLAYER_H * u, gx = Math.round(p.x * T) - cx, gy = Math.round(p.y * T) - cy + 6;
+    const shadow = w => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(gx - w / 2, gy, w, 5); };
+    if (E.id === 'sit') { const sp = playerSprite(p.dir, 0, 'idle'), lg = PLAYER_H - 16, half = Math.ceil(lg / 2); shadow(20); ctx.drawImage(sp, 0, 0, 16, 16, px, py + 4 * u, T, 16 * u); ctx.drawImage(sp, 0, 16, 16, lg, px, py + 20 * u, T, half * u); return; }
+    const sp = playerSprite('down', 0, 'idle');
+    if (E.id === 'lie') { shadow(PLAYER_H * u); ctx.save(); ctx.translate(px + T / 2, feet - 8 * u); ctx.rotate(p.dir === 'left' ? -Math.PI / 2 : Math.PI / 2); ctx.drawImage(sp, -T / 2, -PLAYER_H * u / 2, T, PLAYER_H * u); ctx.restore(); return; }
+    const k = Math.min(1, t / 1000), q = k < 0.8 ? Math.floor(k / 0.2) : 0, hop = k < 0.8 ? Math.round(Math.sin(k / 0.8 * Math.PI) * 7) * u : 0, turn = p.dir === 'left' ? -1 : 1;
+    shadow(hop ? 14 : 20);
+    if (!q) { const sq = k >= 0.8 ? u : 0; ctx.drawImage(playerSprite(p.dir, 0, 'idle'), px, py + sq - hop, T, PLAYER_H * u - sq); return; }
+    ctx.save(); ctx.translate(px + T / 2, py + Math.round(PLAYER_H * u / 2) - hop); ctx.rotate(turn * q * Math.PI / 2); ctx.drawImage(sp, -T / 2, -Math.round(PLAYER_H * u / 2), T, PLAYER_H * u); ctx.restore();
+  }
+  // which emote the mouse points at on the wheel (none near the middle)
+  wheelPick() {
+    const u = CONFIG.scale, p = this.state.player, dx = this.mouse.x - (p.x * T - this.cam.x), dy = this.mouse.y - (p.y * T - this.cam.y - 10 * u);
+    if (Math.hypot(dx, dy) < 12 * u) return null;
+    const n = EMOTES.length, i = Math.round(((Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2 / n)) % n; return EMOTES[i].id;
+  }
+  drawEmoteWheel(ctx) {
+    const u = CONFIG.scale, p = this.state.player, ox = Math.round(p.x * T - this.cam.x), oy = Math.round(p.y * T - this.cam.y - 10 * u), R = 32 * u, hov = this.wheelPick(), n = EMOTES.length;
+    ctx.fillStyle = 'rgba(20,14,8,0.5)'; ctx.beginPath(); ctx.arc(ox, oy, R + 11 * u, 0, Math.PI * 2); ctx.fill();
+    EMOTES.forEach((D, i) => { const a = i * Math.PI * 2 / n, x = Math.round(ox + Math.sin(a) * R - 6.5 * u), y = Math.round(oy - Math.cos(a) * R - 6.5 * u), on = hov === D.id;
+      ctx.fillStyle = on ? '#f6c453' : '#3b2314'; ctx.fillRect(x - u, y - u, 15 * u, 15 * u); ctx.fillStyle = on ? '#fff6d8' : '#f0dcae'; ctx.fillRect(x, y, 13 * u, 13 * u); ctx.drawImage(emoteIcon(D.id), x + 2 * u, y + 2 * u, 9 * u, 9 * u); });
+    const name = hov ? EMOTE_BY[hov].name.toUpperCase() : 'POINT AND LET GO', h = 2, tw = textWidth(name, h); const ly = oy + 16 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(ox - tw / 2 - 4, ly - 4, tw + 8, 5 * h + 8); drawText(ctx, name, Math.round(ox - tw / 2), ly, '#f6ecd2', h, null);   // under the feet, clear of the face
   }
   // Build 281: a co-op farmer: the shadow and the figure in their look (Build 283: the look tells them apart, no name tag)
   drawFarmer(ctx, P, cx, cy) {
@@ -1436,7 +1484,7 @@ export class Game {
     ctx.drawImage(farmerSprite(P.look || 0, P.dir || 'down', frame), px, py, T, PLAYER_H * u);
   }
   // Build 281/289: the others where you are (the farm, the square, the cellar, the Vault or the Exchange)
-  pushOthers(ctx, s, cx, cy, now, drawables) { if (this.title || !this.coop) return; for (const P of this.coop.others()) drawables.push({ y: P.y, draw: () => P.act !== undefined ? this.drawAs(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy) }); }
+  pushOthers(ctx, s, cx, cy, now, drawables) { if (this.title || !this.coop) return; for (const P of this.coop.others()) { drawables.push({ y: P.y, draw: () => P.act !== undefined ? this.drawAs(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy) }); const E = this.emoteOf(P, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, P.x, P.y, cx, cy, now) }); } }
   // Build 282/284: any co-op farmer as they are, on any screen: on the forklift, behind the barrow, carrying, holding what is
   // in their hand, at work, with their food signs, in their look. The farmer drawing reads the game's own hands and the
   // farm's, so for this one figure they are made theirs (P is their pose from coop.poses); then everything is put back.
@@ -1445,7 +1493,8 @@ export class Game {
     const F = s.forklift, B = s.barrow, hs = { ...s, inventory: { slots: [P.held || null] }, carrying: P.carrying || null, carriedCrate: P.cc || null, carriedThing: P.ct || null, carriedChest: P.ch || null, effects: P.fx || {}, player: P,
       forklift: P.fork ? { ...F, mounted: true } : F?.mounted ? { ...F, mounted: false } : F, barrow: P.bar ? { ...B, held: true } : B?.held ? { ...B, held: false } : B };
     const u = CONFIG.scale, frame = P.moving ? Math.floor((P.walkT || 0) * 7) % 4 : 0, px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
-    try { setPlayerLook(P.look || 0); this.action = P.act ? { ...P.act, slot: 0 } : null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame); }
+    const E = P.emoLocal ? this.emoteOf(null, now) : this.emoteOf(P, now);   // Build 310: their emote, or yours as a guest
+    try { setPlayerLook(P.look || 0); this.action = P.act ? { ...P.act, slot: 0 } : null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame, E); }
     finally { Object.assign(this, keep); setPlayerLook(look0); }
   }
   // Build 270: what you last ate, on you: hot (red cheeks, sweat running off), salty (a thought of water), warmed through
@@ -1461,12 +1510,15 @@ export class Game {
     if (on('sugar') && this.moving) for (let i = 0; i < 2; i++) { const k = (now / 450 + i / 2) % 1, back = p.dir === 'left' ? 11 + k * 3 : p.dir === 'right' ? 4 - k * 3 : 4 + i * 7; ctx.fillStyle = `rgba(214,190,140,${(0.7 * (1 - k)).toFixed(2)})`; ctx.fillRect(px + Math.round(back) * u, py + Math.round(21 - k * 2) * u, (k < 0.5 ? 2 : 1) * u, u); }
     if (on('fed')) { const c = Math.floor(now / 1700), k = (now % 1700) / 1700; if (k < 0.3) { const x = [2, 13, 3, 12, 8][c % 5], y = [6, 9, 14, 4, 1][c % 5]; dot(x, y, '#fff1b8'); dot(x - 1, y, '#f6c453'); dot(x + 1, y, '#f6c453'); dot(x, y - 1, '#f6c453'); dot(x, y + 1, '#f6c453'); } }
   }
-  drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame) {
+  drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame, E = null) {
     {
+      const bodyE = E && ['sit', 'lie', 'tumble'].includes(E.id) && !s.forklift?.mounted && !s.carrying && !s.barrow?.held && !p.sit ? E : null;   // Build 310: an emote that moves the whole figure
+      if (bodyE) { this.drawEmoteBody(ctx, p, px, py, cx, cy, now, bodyE); return; }
       if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
       const sipF = act === 'sip' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
-      const pose = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
+      const pose0 = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
+      const pose = E?.id === 'wave' && pose0 === 'idle' ? (Math.floor((now - E.at) / 200) % 2 ? 'wave2' : 'wave') : pose0;   // Build 310: a wave, the hand rocking
       const spr0 = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale, sick = S.fx(s, 'queasy') > 0, spr = sick ? queasySprite(spr0) : spr0;   // Build 270: queasy, a green tinge
       if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
@@ -1636,7 +1688,8 @@ export class Game {
         ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#f6c453'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, this.press.t / CONFIG.player.pickUpSeconds)); ctx.stroke();
       }
-      if (hit) {   // prompt above the hand cursor
+      if (this.emoteWheel) this.drawEmoteWheel(ctx);   // Build 310: the wheel, under the cursor
+      if (hit && !this.emoteWheel) {   // prompt above the hand cursor
         ctx.font = `9px "Press Start 2P", monospace`; ctx.textAlign = 'left'; const tw = Math.ceil(ctx.measureText(hit.label).width);   // the HUD may leave textAlign at 'right'
         const lx = Math.min(this.vw - tw - 16, Math.max(4, this.mouse.x + 10)), ly = Math.max(4, this.mouse.y - 34);
         ctx.fillStyle = '#3b2314'; ctx.fillRect(lx - 3, ly - 3, tw + 18, 22); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(lx, ly, tw + 12, 16);

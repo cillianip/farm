@@ -290,8 +290,8 @@ export class Coop {
   // everyone's pose, for the 15-a-second message: the host, then each guest
   poses() {
     const g = this.game, s = g.state, p = s.player, own = {}; for (const k of OWN_KEYS) own[k] = s[k];
-    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, moving: !!g.moving, place: g.trip ? 'road' : this.placeOf(s) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
-    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, moving: !!C.g.moving, place: this.placeOfC(C) }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot })); }
+    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip ? 'road' : this.placeOf(s) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
+    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C) }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot })); }
     return out;
   }
   // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
@@ -303,7 +303,7 @@ export class Coop {
   }
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
-    if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
+    if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; P.emo = m.emo || null; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
       const C = l.C; if (C && !C.trip && performance.now() - (C.placeSent || 0) > 900) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.player.sit = m.sit || null; C.g.moving = !!m.moving; this.carryWheels(C); if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouseHeld = !!m.held && C.g.mouseHeld; const n = C.own.inventory?.slots?.length || 1; if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0)); } return; }
     if (m.t === 'in' && m.k === 'cz' && l.C) { this.czDo(l.C, m); return; }
     if (m.t === 'in' && l.C) { this.guestInput(l.C, m); return; }
@@ -347,7 +347,7 @@ export class Coop {
       if (now - (this.lastMk || 0) >= 200) { this.lastMk = now; const mk = this.game.state.market, away = G.filter(l => l.C && !l.C.trip && l.C.place?.at); if (mk && away.length) { const m = { t: 'mk', npcs: mk.npcs, haggle: mk.haggle, open: mk.open, counter: mk.counter }; for (const l of away) l.send(m); } }   // Build 289: the shoppers move smoothly for a guest at the market
       if (now - this.lastFarm >= FARM_EVERY || (this.dirty && now - this.lastFarm >= 200)) { this.dirty = false; this.sendFarm(); }   // Build 284: soon after anyone changes the farm
     } else if (this.visiting && now - this.lastMe >= ME_EVERY) {
-      this.lastMe = now; const g = this.game, p = g.state.player, w = g.worldMouse(); this.links[0]?.send({ t: 'me', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, moving: !!g.moving, sel: g.selected, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), held: !!g.mouseHeld });
+      this.lastMe = now; const g = this.game, p = g.state.player, w = g.worldMouse(); this.links[0]?.send({ t: 'me', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, sel: g.selected, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), held: !!g.mouseHeld });
     }
   }
   async sendFarm(now = false) {

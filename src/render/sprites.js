@@ -838,6 +838,40 @@ export function stationPlanIcon() {
     P.rect(12, 6, 1, 1, '#e8eef8'); P.rect(12, 9, 1, 1, '#e8eef8'); P.px(13, 11, '#f6c453');
   });
 }
+// Build 310: emotes. Each a 9×9 pixel icon (drawn here, in the game's own palette: no emoji), shown in a speech bubble over
+// the head; the body ones (wave, sit, lie down, tumble) move the figure instead and only have an icon on the wheel.
+export const EMOTES = [
+  { id: 'happy', name: 'Happy' }, { id: 'laugh', name: 'Laugh' }, { id: 'sad', name: 'Sad' }, { id: 'angry', name: 'Cross' },
+  { id: 'wow', name: 'Oh!' }, { id: 'huh', name: 'Huh?' }, { id: 'sleepy', name: 'Sleepy' }, { id: 'thumbs', name: 'Good' },
+  { id: 'wave', name: 'Wave', body: true, ms: 1600 }, { id: 'sit', name: 'Sit down', body: true, ms: Infinity }, { id: 'lie', name: 'Lie down', body: true, ms: Infinity }, { id: 'tumble', name: 'Tumble', body: true, ms: 1000 },
+];
+export function emoteIcon(id) {
+  return sprite(`emote:${id}`, 9, 9, P => {
+    const O = '#3b2314', face = col => { for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const d = (x - 4) ** 2 + (y - 4) ** 2; if (d <= 17) P.px(x, y, d >= 11 ? O : col); } P.px(2, 2, '#fff6c8'); };
+    if (id === 'happy') { face('#f6c453'); P.px(3, 3, O); P.px(5, 3, O); P.px(2, 5, O); P.px(6, 5, O); P.rect(3, 6, 3, 1, O); }
+    else if (id === 'laugh') { face('#f6c453'); P.px(2, 3, O); P.px(3, 2, O); P.px(5, 2, O); P.px(6, 3, O); P.rect(2, 5, 5, 2, O); P.rect(3, 6, 3, 1, '#d9574a'); }
+    else if (id === 'sad') { face('#f6c453'); P.px(3, 3, O); P.px(5, 3, O); P.rect(3, 5, 3, 1, O); P.px(2, 6, O); P.px(6, 6, O); P.px(2, 4, '#5aa8f0'); P.px(2, 5, '#5aa8f0'); }
+    else if (id === 'angry') { face('#e8705e'); P.px(2, 2, O); P.px(3, 3, O); P.px(6, 2, O); P.px(5, 3, O); P.rect(3, 6, 3, 1, O); }
+    else if (id === 'wow') { P.rect(3, 0, 3, 6, O); P.rect(4, 0, 1, 5, '#e0503f'); P.rect(3, 6, 3, 3, O); P.px(4, 7, '#e0503f'); }
+    else if (id === 'huh') { const Q = '#3f8fd6'; P.rect(2, 0, 5, 1, O); P.px(1, 1, O); P.px(7, 1, O); P.rect(2, 1, 5, 1, Q); P.px(1, 2, O); P.px(2, 2, Q); P.px(6, 2, Q); P.px(7, 2, O); P.px(6, 3, Q); P.px(7, 3, O); P.rect(4, 4, 2, 1, Q); P.px(6, 4, O); P.px(4, 5, Q); P.px(3, 5, O); P.px(5, 5, O); P.rect(3, 7, 3, 2, O); P.px(4, 7, Q); }
+    else if (id === 'sleepy') { const Z = '#5a6fb8'; P.rect(3, 0, 4, 1, Z); P.px(5, 1, Z); P.px(4, 2, Z); P.rect(3, 3, 4, 1, Z); P.rect(0, 5, 3, 1, Z); P.px(1, 6, Z); P.rect(0, 7, 3, 1, Z); }
+    else if (id === 'thumbs') { const S = '#f1c7a1', D = '#c98f6a'; P.rect(3, 0, 2, 4, O); P.px(4, 1, S); P.px(4, 2, S); P.rect(1, 4, 7, 5, O); P.rect(2, 4, 5, 4, S); P.rect(5, 5, 2, 1, D); P.rect(5, 7, 2, 1, D); P.rect(0, 4, 1, 5, '#4b7fc4'); }
+    else if (id === 'wave') { const S = '#f1c7a1'; P.rect(1, 3, 7, 6, O); for (const x of [1, 3, 5]) P.rect(x, 0, 3, 4, O); for (const x of [2, 4, 6]) P.rect(x, 1, 1, 3, S); P.rect(2, 4, 5, 4, S); P.rect(8, 4, 1, 3, O); P.px(7, 5, S); }
+    else { const F = '#4b7fc4', H = '#f1c7a1';   // the body ones: a little figure
+      if (id === 'sit') { P.rect(1, 0, 3, 3, H); P.rect(1, 3, 3, 3, F); P.rect(1, 6, 7, 2, '#4a3b6b'); P.rect(7, 6, 1, 3, '#3a2a1a'); P.rect(0, 8, 9, 1, O); }
+      else if (id === 'lie') { P.rect(0, 4, 3, 3, H); P.rect(3, 4, 3, 3, F); P.rect(6, 5, 3, 2, '#4a3b6b'); P.rect(0, 8, 9, 1, O); }
+      else { P.rect(3, 3, 3, 3, F); P.px(4, 4, H); for (const [x, y] of [[1, 1], [2, 0], [6, 0], [7, 1], [8, 3], [7, 7], [6, 8], [2, 8], [1, 7], [0, 5]]) P.px(x, y, O); P.px(8, 2, O); P.px(7, 2, O); }
+    }
+  });
+}
+// the speech bubble an emote shows in (13×12): white, outlined, a tail down toward the head
+export function emoteBubble(id) {
+  return sprite(`bubble:${id}`, 13, 13, (P, ctx) => {
+    const O = '#3b2314'; P.rect(1, 0, 11, 1, O); P.rect(0, 1, 1, 9, O); P.rect(12, 1, 1, 9, O); P.rect(1, 10, 11, 1, O); P.rect(1, 1, 11, 9, '#fffdf6'); P.rect(1, 9, 11, 1, '#e6dccb');
+    P.rect(4, 10, 3, 1, '#fffdf6'); P.px(4, 11, O); P.px(6, 11, O); P.px(5, 11, '#fffdf6'); P.px(5, 12, O); P.px(3, 10, O); P.px(7, 10, O);
+    ctx.drawImage(emoteIcon(id), 2, 1);
+  });
+}
 // Build 247: the fuel tank (16×24): a red drum up on steel legs, banded, a sight glass showing how full, the hose and its
 // nozzle hung at the side. fill 0..4
 export function fuelTankSprite(fill = 0) {
@@ -1158,6 +1192,10 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     } else if (pose === 'push') {   // both hands forward on the barrow's handles
       if (!side) { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); }
       else { rect(10, 11, 5, 1, C.shirtDark); px(14, 11, C.skinDark); rect(11, 12, 4, 1, C.shirt); px(15, 12, C.skin); px(15, 11, C.skin); }
+    } else if (pose === 'wave' || pose === 'wave2') {   // Build 310: one arm up, the hand rocking side to side; the other at rest
+      const hx = pose === 'wave2' ? 13 : 12;
+      if (!side) { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 6 + bob, 1, 4, C.shirtDark); rect(hx, 4 + bob, 1, 2, C.skin); px(hx === 12 ? 13 : 12, 4 + bob, C.skin); }
+      else { rect(3, 10 + bob, 2, 3, C.shirtDark); px(3, 13 + bob, C.skin); rect(11, 6 + bob, 1, 5, C.shirt); rect(hx - 1, 4 + bob, 1, 2, C.skin); px(hx === 12 ? 12 : 11, 4 + bob, C.skin); }
     } else if (pose === 'hold') {
       if (dir === 'down') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); rect(7, 13 + bob, 2, 1, C.skin); }   // the near hand, arm foreshortened
       else if (dir === 'up') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); }
