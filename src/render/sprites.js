@@ -806,6 +806,29 @@ export function powerStationSprite(frame = 0) {
     if (frame) { const y = frame % 2 ? 0 : 1; for (const x of [7, 24]) { P.px(x, y, 'rgba(120,120,130,0.8)'); P.px(x + 1, y, 'rgba(120,120,130,0.5)'); } }
   });
 }
+// Build 308: the Water Tower (32×48, four tiles): a wooden tank banded in iron up on four steel legs with cross bracing,
+// a slate cone for a roof, a ladder up the right leg, the riser pipe down the middle and the engine's grey block at its
+// foot, puffing while it runs; a ripple of light runs round the tank's top when the water moves.
+export function waterTowerSprite(frame = 0) {
+  return sprite(`wtower${frame}`, 32, 48, P => {
+    const wood = '#a8743f', woodHi = '#c99358', woodLo = '#7a522b', hoop = '#4a4f5c', slate = '#55607a', slateHi = '#7a87a3', slateLo = '#3b4458';
+    P.rect(2, 45, 29, 3, 'rgba(30,20,10,0.28)');
+    for (const x of [11, 19]) P.rect(x, 22, 2, 24, PAL.metalDark);   // the back legs
+    for (let i = 0; i < 9; i++) { P.px(7 + i, 26 + i * 2, PAL.metalDark); P.px(24 - i, 26 + i * 2, PAL.metalDark); }   // the bracing
+    P.rect(6, 32, 20, 1, PAL.metalDark);
+    for (const x of [4, 26]) { P.rect(x, 22, 2, 24, PAL.metal); P.rect(x, 22, 1, 24, PAL.metalLight); P.rect(x - 1, 45, 4, 1, PAL.metalDark); }   // the front legs
+    for (let y = 24; y < 45; y += 3) P.rect(28, y, 2, 1, PAL.woodDark); P.rect(30, 22, 1, 23, PAL.woodDark);   // the ladder
+    P.rect(15, 22, 2, 18, PAL.metalDark); P.rect(15, 22, 1, 18, PAL.metal);   // the riser
+    P.rect(10, 38, 12, 7, PAL.metalDark); P.rect(11, 39, 10, 5, PAL.metal); P.rect(11, 39, 10, 1, PAL.metalLight); P.rect(13, 41, 2, 2, frame ? PAL.gold : PAL.metalLight);   // the engine
+    P.rect(19, 34, 2, 5, PAL.metalDark); P.rect(18, 33, 4, 1, PAL.metalDark);
+    P.rect(2, 9, 28, 14, wood); for (let x = 4; x < 30; x += 3) P.rect(x, 9, 1, 14, woodLo); P.rect(2, 9, 2, 14, woodHi); P.rect(28, 9, 2, 14, woodLo);   // the tank's staves
+    for (const y of [11, 16, 21]) P.rect(1, y, 30, 1, hoop);
+    P.rect(1, 22, 30, 1, woodLo);
+    for (let i = 0; i < 7; i++) P.rect(2 + i * 2, 8 - i, 28 - i * 4, 1, i < 2 ? slate : i % 2 ? slateHi : slate);   // the roof
+    P.rect(1, 8, 30, 1, slateLo); P.rect(15, 0, 2, 2, PAL.metalDark);
+    if (frame) { const k = frame % 4; P.rect(4 + k * 6, 9, 3, 1, '#9fd0f5'); const y = frame % 2 ? 31 : 32; P.px(20, y, 'rgba(120,120,130,0.8)'); P.px(21, y, 'rgba(120,120,130,0.5)'); }
+  });
+}
 // Build 307: the crew's plan for moving the station: a rolled-out blue sheet with the 2×2 square drawn on it in white
 export function stationPlanIcon() {
   return sprite('stationplan', 16, 16, P => {

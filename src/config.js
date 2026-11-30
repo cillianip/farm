@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 307,                  // bump every build: a save from an older build is copied aside before it is upgraded
+  build: 308,                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
 
@@ -103,7 +103,10 @@ export const CONFIG = {
     { name: 'Hand pump', head: 16, price: 200 },   // priced so two of them cost a windmill and give less, on two tiles
     { name: 'Windmill', head: 36, price: 400 },
     { name: 'Engine', head: 180, price: 1200, fuelPerDay: 1 },   // five windmills of head on one tile for three windmills' money; it burns a can a night (see `fuel`)
-  ] },
+  ],
+  // Build 308: the Water Tower: four Engines in a square and the fee, built by the crew overnight. More flow than the four
+  // (720 on 4 cans) on less fuel; the crew moves it for `moveShare` of the fee
+  tower: { name: 'Water Tower', head: 900, fuelPerDay: 3, tank: 60, fee: 4000, moveShare: 0.1 } },
   // Fuel is a thing you carry: the catalogue sells it by the can, you pour cans into a generator or an engine, and each
   // running one burns `fuelPerDay` cans a night. A tank holds `tank` cans. Empty, the machine stops until you fill it.
   fuel: { price: 8, packSize: 5, tank: 7 },

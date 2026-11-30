@@ -6,7 +6,7 @@ import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours 
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
 import { soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
-import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
+import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
 import { farmerSprite, FARMER_TAGS } from './render/sprites.js';   // Build 281
 import { CHUNK_RANGE } from './world.js';
@@ -1092,14 +1092,46 @@ export class UI {
       const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => powerStationSprite(1), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       r.appendChild(el('div', 'muted', `Four Generator IIIs stand in a square. The crew can build them into one Power Station overnight, on the same four tiles: ${T.power} power on up to ${T.fuelPerDay} cans a night, where the four make ${G3.power * 4} on ${G3.fuelPerDay * 4}. Their fuel goes into it, and line on or beside any of its sides connects.`));
-      const c = s.crew, here = c?.job === 'build' && c.x === sq.x && c.y === sq.y;
-      if (here) { r.appendChild(el('div', 'pc-row', '<span>The crew</span><span><b>comes tonight</b></span>')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); r.appendChild(b); }
-      else if (c) r.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
-      else { const b = el('button', 'primary', `Book the crew · ${formatMoney(S.stationFee())}`); b.disabled = s.money < S.stationFee(); b.onclick = () => done(S.bookStation(s, x, y)); r.appendChild(b); }
+      this.bigBookSection(r, sq, 'station', done);
       body.appendChild(el('div', 'pc-sec', 'This generator'));
       const row = el('div', 'pc-row'); row.innerHTML = `<span>${o.off ? 'Switched off' : 'Running'}</span><span>${S.fuelText(S.fuelOf(o))} / ${S.fuelTank(o)} cans</span>`; body.appendChild(row);
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => done(S.toggleGenerator(s, x, y)); body.appendChild(sw);
     }, 'gensquare');
+  }
+  // Build 308: the crew's move, for anything four tiles big
+  bigMoveSection(body, x, y, done) {
+    const s = this.state, g = this.game, c = s.crew, kind = S.bigKind(S.bigAt(s, x, y)?.o);
+    body.appendChild(el('div', 'pc-sec', 'Moving it'));
+    if (c?.job === 'move' && c.from.x === x && c.from.y === y) { body.appendChild(el('div', 'muted', 'The crew moves it tonight.')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); body.appendChild(b); }
+    else if (c) body.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
+    else { body.appendChild(el('div', 'muted', `Too big to lift. The crew moves it overnight for ${formatMoney(S.bigMoveFee(kind))}: take their plan, then click where its top-left corner should go${kind === 'tower' ? ' (on pipe)' : ''}. It is off for that night.`)); const b = el('button', 'small', "Take the crew's plan"); b.onclick = () => { const q = S.takeStationPlan(s, x, y); if (q.msg) this.toast(q.msg); if (q.ok) { g.save(); this.closePanel(); } }; body.appendChild(b); }
+  }
+  // Build 308: the crew's booking, for four of a kind in a square
+  bigBookSection(r, sq, kind, done) {
+    const s = this.state, c = s.crew, here = c?.job === 'build' && (c.kind || 'station') === kind && c.x === sq.x && c.y === sq.y;
+    if (here) { r.appendChild(el('div', 'pc-row', '<span>The crew</span><span><b>comes tonight</b></span>')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); r.appendChild(b); }
+    else if (c) r.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
+    else { const b = el('button', 'primary', `Book the crew · ${formatMoney(S.bigFee(kind))}`); b.disabled = s.money < S.bigFee(kind); b.onclick = () => done(S.bookBig(s, sq.x, sq.y, kind)); r.appendChild(b); }
+  }
+  openEngSquare(x, y) {
+    const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj, sq = S.engineSquare(s, x, y); if (!sq) return; const T = CONFIG.pump.tower, E3 = CONFIG.pump.tiers[2];
+    this.show('Engine', body => {
+      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => waterTowerSprite(1), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
+      r.appendChild(el('div', 'muted', `Four Engines stand in a square. The crew can build them into one Water Tower overnight, on the same four tiles: ${T.head} tiles of flow on ${T.fuelPerDay} cans a night, where the four give ${E3.head * 4} on ${E3.fuelPerDay * 4}. Their fuel goes into it, and it joins the pipe where the water first reaches it.`));
+      this.bigBookSection(r, sq, 'tower', done);
+      const row = el('div', 'pc-row'); row.innerHTML = `<span>This engine</span><span>${S.fuelText(S.fuelOf(o))} / ${S.fuelTank(o)} cans</span>`; body.appendChild(row);
+    }, 'engsquare');
+  }
+  openTower(x, y) {
+    const s = this.state, g = this.game, st = S.waterTowerAt(s, x, y); if (!st) return; const o = st.o, T = CONFIG.pump.tower; x = st.x; y = st.y;
+    this.show(T.name, body => {
+      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const on = S.pumpInFlow(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => waterTowerSprite(on ? 1 : 0), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
+      const f = S.fuelOf(o), row = (a, b) => { const d = el('div', 'pc-row'); d.innerHTML = `<span>${a}</span><span>${b}</span>`; r.appendChild(d); };
+      row('Adds', `${T.head} tiles of flow`); row('Now', !S.pumpWet(s, x, y) ? 'dry: no fed pipe under it' : !f ? 'no fuel' : on ? '<b>running</b>' : 'idle'); row('Tank', `${S.fuelText(f)} / ${S.fuelTank(o)} cans`); row('Burns', `${T.fuelPerDay} cans a night while the water reaches it`);
+      this.bigMoveSection(body, x, y, done);
+    }, 'wtower');
   }
   openStation(x, y) {
     const s = this.state, g = this.game, st = S.stationAt(s, x, y); if (!st) return; const o = st.o, T = CONFIG.power.station; x = st.x; y = st.y;
@@ -1111,11 +1143,7 @@ export class UI {
       row('Makes', `${T.power} power`); row('Drawn now', o.off ? 'switched off' : !f ? 'no fuel' : `<b>${drawn}</b> on ${sh.length} ${sh.length === 1 ? 'line' : 'lines'}`); row('Tank', `${S.fuelText(f)} / ${S.fuelTank(o)} cans`); row('Burns', `${S.fuelText(burn)} a night at this load`);
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => done(S.toggleGenerator(s, x, y)); r.appendChild(sw);
       if (sh.length > 1) { body.appendChild(el('div', 'pc-sec', 'Its lines · each gets what it draws')); sh.forEach((q, i) => { const d = el('div', 'pc-row'); d.innerHTML = `<span>Line ${i + 1}</span><span>draws ${Math.round(q.draw * 10) / 10} of ${Math.round(q.give * 10) / 10}</span>`; body.appendChild(d); }); }
-      body.appendChild(el('div', 'pc-sec', 'Moving it'));
-      const c = s.crew;
-      if (c?.job === 'move' && c.from.x === x && c.from.y === y) { body.appendChild(el('div', 'muted', 'The crew moves it tonight.')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); body.appendChild(b); }
-      else if (c) body.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
-      else { body.appendChild(el('div', 'muted', `Too big to lift. The crew moves it overnight for ${formatMoney(S.stationMoveFee())}: take their plan, then click where its top-left corner should go. It is off for that night.`)); const b = el('button', 'small', "Take the crew's plan"); b.onclick = () => { const q = S.takeStationPlan(s, x, y); if (q.msg) this.toast(q.msg); if (q.ok) { g.save(); this.closePanel(); } }; body.appendChild(b); }
+      this.bigMoveSection(body, x, y, done);
     }, 'station');
   }
   openCold(x, y) {

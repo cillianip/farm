@@ -12,7 +12,7 @@ import { loanRate, bondRate, bondValue, pct, ensureBank, buyBond, creditOf, cred
 
 const r2 = v => Math.round(v * 100) / 100;
 // sprinklers you own: set on the land, in your pockets or in the chest (sim.js has the same count; this file cannot import sim)
-const pumpCount = (state, lv) => { const held = inv => inv.slots.reduce((n, it) => n + (it?.kind === 'pump' && (it.level || 0) === lv ? it.qty : 0), 0); return state.world.tiles.filter(t => t.obj?.kind === 'pump' && (t.obj.level || 0) === lv).length + held(state.inventory) + held(state.chest); };
+const pumpCount = (state, lv) => { const held = inv => inv.slots.reduce((n, it) => n + (it?.kind === 'pump' && (it.level || 0) === lv ? it.qty : 0), 0); return state.world.tiles.filter(t => t.obj?.kind === 'pump' && !t.obj.wt && (t.obj.level || 0) === lv).length + held(state.inventory) + held(state.chest); };
 const sprinklerCount = (state, lv) => { const held = inv => inv.slots.reduce((n, it) => n + (it?.kind === 'sprinkler' && (it.level || 0) === lv ? it.qty : 0), 0); return state.world.tiles.filter(t => t.obj?.kind === 'sprinkler' && (t.obj.level || 0) === lv).length + held(state.inventory) + held(state.chest); };
 const pendingCount = (state, id) => state.orders.filter(o => o.id === id).length;
 
@@ -79,7 +79,7 @@ export function catalog(state) {
   }
   for (const [lv, tier] of CONFIG.pump.tiers.entries()) {
     const owned = pumpCount(state, lv) + pendingCount(state, 'pump' + lv);
-    items.push({ id: 'pump' + lv, group: 'Water', family: 'Pump', tier: tier.name.replace(' pump', ''), name: tier.name, effect: `Adds ${tier.head} tiles of flow from where it stands${tier.stillBelow != null ? ` · only ${tier.calmHead} on a calm day` : tier.fuelPerDay ? ` · burns ${tier.fuelPerDay === 1 ? 'a can' : tier.fuelPerDay + ' cans'} of fuel a night` : ''}`, level: owned ? `${owned} owned` : '', price: tier.price, blocked: null });
+    items.push({ id: 'pump' + lv, group: 'Water', family: 'Pump', tier: tier.name.replace(' pump', ''), name: tier.name, effect: `Adds ${tier.head} tiles of flow from where it stands${tier.stillBelow != null ? ` · only ${tier.calmHead} on a calm day` : tier.fuelPerDay ? ` · burns ${tier.fuelPerDay === 1 ? 'a can' : tier.fuelPerDay + ' cans'} of fuel a night` : ''}${lv === 2 ? ` · four in a square: the crew builds them into a ${CONFIG.pump.tower.name} (${CONFIG.pump.tower.head} tiles of flow)` : ''}`, level: owned ? `${owned} owned` : '', price: tier.price, blocked: null });
   }
   { const PW = CONFIG.power, count = (kind) => { const held = inv => inv.slots.reduce((n, it) => n + (it?.kind === kind ? it.qty : 0), 0); return state.world.tiles.filter(t => t.obj?.kind === kind).length + held(state.inventory) + held(state.chest); };
     const owned = kind => { const n = count(kind) + pendingCount(state, kind); return n ? `${n} owned` : ''; };

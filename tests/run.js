@@ -3610,7 +3610,7 @@ await test('Build 307: four Generator IIIs in a square become a Power Station ov
   assert.equal(S.genSquare(s, x + 1, y + 1).x, x); assert.equal(S.genSquare(s, x + 1, y + 1).y, y);
   const m = s.money; assert.ok(S.bookStation(s, x + 1, y).ok); assert.equal(m - s.money, P.fee); assert.ok(!S.bookStation(s, x, y).ok, 'one job a night');
   const rep = S.sleep(s); assert.match(rep.crew, /built a Power Station/); const st = S.stationAt(s, x + 1, y + 1);
-  assert.ok(st && st.x === x && st.y === y && S.isStation(T(x, y).obj), 'built, top-left holds it'); assert.equal(T(x + 1, y + 1).obj.kind, 'stationpart');
+  assert.ok(st && st.x === x && st.y === y && S.isStation(T(x, y).obj), 'built, top-left holds it'); assert.equal(T(x + 1, y + 1).obj.kind, 'bigpart');
   assert.equal(S.fuelOf(st.o), P.tank, 'the four tanks pour in, up to its own');
   // a line off its far side, and a second line off its top: separate runs
   for (let k = 0; k < 40; k++) { const t = T(x + 2 + k, y + 1); if (t) t.line = true; } for (let k = 1; k <= 8; k++) { const t = T(x, y - k); if (t) t.line = true; }
@@ -3625,11 +3625,27 @@ await test('Build 307: four Generator IIIs in a square become a Power Station ov
   for (let k = 0; k < 40; k++) { const t = T(x + 2 + k, y + 1); if (t) { t.obj = null; t.line = false; } } for (let k = 1; k <= 8; k++) { const t = T(x, y - k); if (t) { t.obj = null; t.line = false; } } s.lineRev++;
   assert.ok(S.takeStationPlan(s, x, y).ok); const pi = s.inventory.slots.findIndex(it => it?.kind === 'stationplan'); assert.ok(pi >= 0);
   { const p = s.player; p.x = x + 1.5; p.y = y + 1.5; } const m2 = s.money; const r = S.useItem(s, pi, x + 1, y); assert.ok(r.ok, r.msg); assert.equal(m2 - s.money, S.stationMoveFee()); assert.equal(s.crew.job, 'move');
-  S.sleep(s); assert.ok(S.isStation(T(x + 1, y).obj) && !T(x, y).obj && T(x + 2, y + 1).obj.kind === 'stationpart', 'moved one tile over, overlapping its old spot');
+  S.sleep(s); assert.ok(S.isStation(T(x + 1, y).obj) && !T(x, y).obj && T(x + 2, y + 1).obj.kind === 'bigpart', 'moved one tile over, overlapping its old spot');
   // cancelling gives the fee back; a square no longer there gives it back in the morning
   const S2 = newFarm(8); S2.money = 1e6; for (const [dx, dy] of S.STATION_TILES) W.tileAt(S2.world, x + dx, y + dy).obj = { kind: 'generator', level: 2, fuel: 1 };
   const m3 = S2.money; S.bookStation(S2, x, y); assert.ok(S.cancelCrew(S2).ok); assert.equal(S2.money, m3);
   S.bookStation(S2, x, y); W.tileAt(S2.world, x, y).obj = null; S.sleep(S2); assert.ok(S2.money >= m3 - 1, 'fee back') ; assert.ok(!S.stationAt(S2, x + 1, y + 1));
+});
+await test('Build 308: four Engines in a square become a Water Tower: more flow on less fuel, joined where the water first reaches it; old station parts renamed', () => {
+  const s = newFarm(9); s.money = 1e6; const w = s.world, T = (x, y) => W.tileAt(w, x, y), WL = W.BUILDINGS.well, y0 = WL.y + 1, end = w.w - 2, far = [end, y0];
+  for (let x = WL.x; x <= end; x++) T(x, y0).pipe = true; T(WL.x + 1, y0 + 1).pipe = T(WL.x + 2, y0 + 1).pipe = true;   // a run east from beside the well, the square's lower half under it
+  for (const [dx, dy] of S.STATION_TILES) T(WL.x + 1 + dx, y0 + dy).obj = { kind: 'pump', level: 2, fuel: 7 };
+  s.pipeRev++; const before = S.headAt(s, ...far); assert.ok(S.engineSquare(s, WL.x + 2, y0 + 1));
+  assert.ok(S.bookBig(s, WL.x + 2, y0 + 1, 'tower').ok); assert.equal(s.crew.kind, 'tower');
+  const rep = S.sleep(s); assert.match(rep.crew, /Water Tower/); const st = S.waterTowerAt(s, WL.x + 2, y0 + 1); assert.ok(st && st.x === WL.x + 1 && st.y === y0);
+  s.pipeRev++; assert.ok(S.pumpInFlow(s, st.x, st.y), 'in the flow'); const after = S.headAt(s, ...far); assert.ok(after > before, `more flow at the far end: ${before} → ${after}`);
+  const f0 = S.fuelOf(st.o); assert.ok(f0 > 0 && f0 <= CONFIG.pump.tower.tank); S.sleep(s); assert.equal(S.fuelOf(st.o), f0 - CONFIG.pump.tower.fuelPerDay, 'burns its cans a night');
+  // it stands on pipe: a spot with none is refused for a move
+  let dry = null; for (let y = 0; y < w.h && !dry; y++) for (let x = 0; x < w.w && !dry; x++) if (S.STATION_TILES.every(([dx, dy]) => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && t.t === 'grass' && !t.obj && !t.crop && !t.pipe && !t.track; })) dry = { x, y };
+  assert.match(S.bigFits(s, dry.x, dry.y, { x: st.x, y: st.y }).msg, /pipe/);
+  // a Build 307 save: its station's parts come back as the shared part
+  const o = newFarm(3); W.tileAt(o.world, 5, 5).obj = { kind: 'generator', level: 2, station: true, fuel: 1 }; W.tileAt(o.world, 6, 5).obj = { kind: 'stationpart', ax: 5, ay: 5 }; o.build = 307; S.migrate(o);
+  assert.equal(W.tileAt(o.world, 6, 5).obj.kind, 'bigpart'); assert.ok(S.stationAt(o, 6, 5));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
