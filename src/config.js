@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 310,
+  build: 311,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -122,7 +122,11 @@ export const CONFIG = {
   // a loan's cost over it, and treasury bonds: sizes, terms in nights, a long bond paying `longBonus` × the rate
   // Build 216: the Exchange: commission each way; the market's mood (kept, nudged); a night's chance of news / a rumour for each company;
   // how much of a rumour's effect is priced in at once; a gold strike / a bust; the seed company on bad / fair weather; season results' spread
-  exchange: { growth: 0.002, fee: 0.005, moodKeep: 0.85, moodVol: 0.004, news: 0.05, rumour: 0.04, priced: 0.5, strike: 0.006, bust: 0.005, weatherUp: 0.03, weatherDrag: 0.0075, earnings: 0.04 },
+  exchange: { growth: 0.002, fee: 0.005, moodKeep: 0.85, moodVol: 0.004, news: 0.05, rumour: 0.04, priced: 0.5, strike: 0.006, bust: 0.005, weatherUp: 0.03, weatherDrag: 0.0075, earnings: 0.04,
+    // Build 311: the trading day: prices tick every half hour from `open` to `close` (`steps` of them), carrying `daySplit` of a
+    // day's jitter and a shared market wobble; the rest comes overnight, after hours, in `nightTicks` hourly prices (news lands as
+    // a jump at one of them). `turnover`: the share of a company's stock that changes hands in a day
+    open: 8, close: 19, steps: 22, daySplit: 0.5, tickMarket: 0.0012, nightTicks: 13, turnover: 0.003 },
   // Build 228: the rate has no floor or ceiling: it moves in proportion (log), a part of the way toward start × e^(tilt × outlook) each season, so the further out it is the harder it's pulled back
   bank: { rate: { start: 0.0015, vol: 0.12, follow: 0.6, tilt: 0.45 }, loanBase: 0.006, loanSpread: 3, bonds: { sizes: [1000, 10000, 50000, 250000], terms: [7, 28], longBonus: 1.2, sellFee: 0.0025 },
     // Build 227: the valley's outlook: kept season to season by `keep`, nudged by `vol`; the long bond's rate leans toward where lenders

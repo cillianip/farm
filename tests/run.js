@@ -3647,6 +3647,30 @@ await test('Build 308: four Engines in a square become a Water Tower: more flow 
   const o = newFarm(3); W.tileAt(o.world, 5, 5).obj = { kind: 'generator', level: 2, station: true, fuel: 1 }; W.tileAt(o.world, 6, 5).obj = { kind: 'stationpart', ax: 5, ay: 5 }; o.build = 307; S.migrate(o);
   assert.equal(W.tileAt(o.world, 6, 5).obj.kind, 'bigpart'); assert.ok(S.stationAt(o, 6, 5));
 });
+await test('Build 311: the Exchange trades through the day and after hours; stop-loss, take-profit and limit buy orders fill at the first price past their line', async () => {
+  const EX = await import('../src/stocks.js'), E = CONFIG.exchange; const s = newFarm(12); s.money = 1e5; const X = EX.ensureEx(s);
+  assert.ok(X.close && X.candles.MILL.length === 28 && X.eps.MILL > 0 && Array.isArray(X.orders), 'an older ledger gets its new parts');
+  EX.exBuy(s, 'TRUK', 20000); const p0 = X.prices.TRUK;
+  assert.ok(!EX.setOrder(s, 'TRUK', 'stop', p0 * 1.01).ok, 'a stop goes below the price'); assert.ok(!EX.setOrder(s, 'TRUK', 'take', p0 * 0.99).ok, 'a take goes above it');
+  assert.ok(!EX.setOrder(s, 'HILL', 'stop', 10).ok, 'nothing to protect'); assert.ok(!EX.setOrder(s, 'MILL', 'buy', X.prices.MILL * 0.97, 0).ok, 'a buy needs a sum');
+  assert.ok(EX.setOrder(s, 'TRUK', 'stop', p0 * 0.98).ok && EX.setOrder(s, 'TRUK', 'take', p0 * 1.5).ok && EX.setOrder(s, 'MILL', 'buy', X.prices.MILL * 0.5, 5000).ok);
+  // a day: a price every half hour from the open
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 7 * 60; S.tick(s, 1); assert.ok(!X.sess, 'shut before the open');
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 12 * 60; S.tick(s, 1); assert.equal(X.sess.step, 8, 'four hours: eight half hours'); assert.equal(X.sess.ticks.MILL.length, 9);
+  assert.ok(X.sess.hi.MILL >= X.sess.lo.MILL && X.sess.vol.MILL > 0);
+  // force a fall past the stop: it sells at the first price past the line, not at the line, and takes the take-profit with it
+  X.prices.TRUK = p0 * 0.9; s.minutes += 30; S.tick(s, 1); const f = X.fills[0];
+  assert.ok(f && f.kind === 'stop' && f.at < f.price && !X.holdings.TRUK, 'sold below the stop'); assert.ok(!EX.orderOf(s, 'TRUK', 'take'), 'the pair goes with it');
+  // the night: the day runs to its close, a candle, a close, after-hours prices
+  const nc = X.candles.MILL.length; const r = S.sleep(s); assert.ok(X.candles.MILL.length >= Math.min(28, nc), 'a candle for the day'); assert.equal(X.night.MILL.length, E.nightTicks);
+  assert.equal(X.prices.MILL, X.night.MILL.at(-1), 'the morning is where the night ended');
+  // a limit buy fills when the price drops to it
+  X.prices.MILL = X.orders.find(o => o.kind === 'buy').price * 0.99; s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60 + 31; const m = s.money; S.tick(s, 1);
+  assert.ok(X.holdings.MILL?.shares > 0 && s.money < m && !EX.orderOf(s, 'MILL', 'buy'), 'bought on the dip');
+  const st = EX.exStats(s, 'MILL'); assert.ok(st.cap > 0 && st.pe > 0 && st.hi4 >= st.lo4 && st.avg > 0);
+  // the same seed and day trade the same
+  const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

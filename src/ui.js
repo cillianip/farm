@@ -2694,25 +2694,55 @@ export class UI {
       const X = EX.ensureEx(s), worth = EX.portfolioValue(s), cost = Object.values(X.holdings).reduce((a, h) => a + h.cost, 0), gain = worth - cost;
       body.appendChild(el('div', 'ex-top', `<span>Cash <b>${formatMoney(s.money)}</b></span><span>Your shares <b>${formatMoney(worth)}</b>${cost ? ` <i class="${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? '+' : '-'}${formatMoney(Math.abs(gain))}</i>` : ''}</span><span>The market is <b>${EX.moodWord(s)}</b></span><span>Bank rate <b>${pct(bankRate(s))}</b> a night</span>`));
       const wrap = el('div', 'ex-wrap'), board = el('div', 'ex-board');
-      board.appendChild(el('div', 'ex-row ex-hd', '<span>Company</span><span>Price</span><span>Tonight</span><span>Last 4 weeks</span><span>Dividend</span><span>You hold</span>'));
+      board.appendChild(el('div', 'ex-row ex-hd', '<span>Company</span><span>Price</span><span>Since close</span><span>Last 4 weeks</span><span>Dividend</span><span>You hold</span>'));
       for (const c of EX.COMPANIES) {
         const p = X.prices[c.id], ch = EX.change(s, c.id), h = X.holdings[c.id], off = X.delisted[c.id], row = el('div', `ex-row${this.exPick === c.id ? ' sel' : ''}${off ? ' off' : ''}`);
         row.innerHTML = `<span><b>${c.id}</b> ${esc(c.name)}</span><span>${off ? '—' : money(p)}</span><span class="${ch >= 0 ? 'up' : 'down'}">${off ? 'bust' : `${ch >= 0 ? '▲' : '▼'} ${(Math.abs(ch) * 100).toFixed(1)}%`}</span><span class="sp"></span><span class="${X.divs[c.id] ? 'ex-div' : 'muted'}">${X.divs[c.id] ? '● pays ' + (X.divs[c.id] * 100).toFixed(1) + '%' : 'no dividend'}</span><span>${h ? `${h.shares.toLocaleString('en-US')} · ${formatMoney(h.shares * p)}` : ''}</span>`;
-        row.querySelector('.sp').appendChild(spark(X.hist[c.id]));
+        row.querySelector('.sp').appendChild(spark([...(X.candles[c.id] || []).map(k => k.c), X.prices[c.id]]));   // Build 311: the closes, and now
         row.onclick = () => { this.exPick = c.id; this.refresh(); }; board.appendChild(row);
       }
-      // the one picked: what it is, its chart, buy and sell
-      const c = EX.company(this.exPick), p = X.prices[c.id], h = X.holdings[c.id], off = X.delisted[c.id], det = el('div', 'ex-det');
-      det.appendChild(el('div', 'ex-name', `<b>${esc(c.name)}</b> <span>${c.id} · ${off ? `not trading until day ${off}` : money(p) + ' a share'}</span>`));
+      // the one picked: what it is, its chart, its numbers, buy and sell, and the orders waiting on it
+      const c = EX.company(this.exPick), p = X.prices[c.id], h = X.holdings[c.id], off = X.delisted[c.id], det = el('div', 'ex-det'), st = EX.exStats(s, c.id), open = EX.tradingNow(s);
+      det.appendChild(el('div', 'ex-name', `<b>${esc(c.name)}</b> <span>${c.id} · ${off ? `not trading until day ${off}` : money(p) + ' a share'} · ${open ? '<i class="up">market open</i>' : 'market shut: after-hours trading overnight'}</span>`));
       det.appendChild(el('div', 'pc-note', esc(c.about)));
-      { const days = CONFIG.seasons.length - ((S.dayOf(s) - 1) % CONFIG.seasons.length); det.appendChild(el('div', `pc-note ${X.divs[c.id] ? 'ex-div' : ''}`, X.divs[c.id] ? `Pays a dividend: ${(X.divs[c.id] * 100).toFixed(1)}% of its price at the end of each season, next in ${days} ${days === 1 ? 'day' : 'days'}${h ? ` (about ${formatMoney(h.shares * p * X.divs[c.id])} on your shares)` : ''}.` : 'Pays no dividend: you make money only if the price goes up.')); }   // Build 221
-      const big = spark(X.hist[c.id], 300, 70, true); big.className = 'ex-chart'; det.appendChild(big);
-      if (h) det.appendChild(el('div', 'pc-row', `<span>You hold ${h.shares.toLocaleString('en-US')} shares, paid ${formatMoney(h.cost)}</span><span class="${h.shares * p >= h.cost ? 'up' : 'down'}">now ${formatMoney(h.shares * p)}</span>`));
-      const act = (label, fn, cls = 'small') => { const b = el('button', cls, label); b.disabled = !!off; b.onclick = () => { const r = fn(); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.cashDone(r.got ? r.got : -r.cost, r.msg); this.refresh(); }; return b; };   // Build 232: the till rings
+      // Build 311: the chart: four weeks of candles, or today (the night before dim, then the day so far); the order lines on it
+      { const mode = this.exChart || 'days', tabs = el('div', 'ex-tabs'); for (const [k, nm] of [['days', '4 weeks'], ['today', 'Today']]) { const b = el('button', 'small' + (k === mode ? ' on' : ''), nm); b.onclick = () => { this.exChart = k; this.refresh(); }; tabs.appendChild(b); } det.appendChild(tabs);
+        const cv = document.createElement('canvas'); cv.width = 440; cv.height = 170; cv.className = 'ex-chart ex-big'; det.appendChild(cv);
+        const orders = X.orders.filter(o => o.id === c.id), drag = { kind: null, at: null };
+        const draw = () => this.exDrawChart(cv, mode, X, c.id, orders, st.avg, drag); draw();
+        // drag a line to move its order (a little way off it, nothing moves); let go to set it
+        const yToPrice = y => { const R = cv._range; return R ? R.hi - (y - R.top) / R.h * (R.hi - R.lo) : null; }, yOf = e => { const r = cv.getBoundingClientRect(); return (e.clientY - r.top) * cv.height / r.height; };
+        cv.onpointerdown = e => { const y = yOf(e), R = cv._range; if (!R) return; const near = orders.map(o => ({ o, d: Math.abs(R.y(o.price) - y) })).sort((a, b) => a.d - b.d)[0]; if (near && near.d < 8) { drag.kind = near.o.kind; drag.at = near.o.price; cv.setPointerCapture(e.pointerId); } };
+        cv.onpointermove = e => { if (!drag.kind) return; drag.at = Math.max(0.05, Math.round(yToPrice(yOf(e)) * 100) / 100); draw(); };
+        cv.onpointerup = () => { if (!drag.kind) return; const o = orders.find(q => q.kind === drag.kind), r = EX.setOrder(s, c.id, drag.kind, drag.at, o?.dollars || 0); drag.kind = null; if (r.msg) this.toast(r.msg); if (r.ok) g.save(); this.refresh(); };
+      }
+      // the numbers
+      { const pc = v => `${(v * 100).toFixed(1)}%`, big = v => v >= 1e9 ? `$${(v / 1e9).toFixed(2)}bn` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}m` : formatMoney(v);
+        const rng = (a, b) => `${a.toFixed(2)}–${b.toFixed(2)}`, rows = [['Open', money(st.open)], ['Day range', rng(st.lo, st.hi)], ['Prev. close', money(st.close)], ['Volume', st.volume.toLocaleString('en-US')],
+          ['4-wk range', rng(st.lo4, st.hi4)], ['Mkt value', big(st.cap)], ['EPS (yr)', st.eps > 0 ? `$${st.eps.toFixed(2)}` : 'a loss'], ['P/E', st.pe ? st.pe.toFixed(1) : '—'],
+          ['Yield (yr)', st.yieldYr ? pc(st.yieldYr) : 'none'], ['Swings/day', pc(st.daySd)], ['Beta', st.beta.toFixed(1)], ['Shares', (c.shares / 1e6).toFixed(1) + 'm']];
+        const g2 = el('div', 'ex-stats'); g2.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join(''); det.appendChild(g2); }
+      { const days = CONFIG.seasons.length - ((S.dayOf(s) - 1) % CONFIG.seasons.length); if (X.divs[c.id]) det.appendChild(el('div', 'pc-note ex-div', `Pays ${(X.divs[c.id] * 100).toFixed(1)}% of its price at the end of each season, next in ${days} ${days === 1 ? 'day' : 'days'}${h ? ` (about ${formatMoney(h.shares * p * X.divs[c.id])} on your shares)` : ''}.`)); }
+      if (h) { const v = h.shares * p, gn = v - h.cost; det.appendChild(el('div', 'pc-row', `<span>You hold ${h.shares.toLocaleString('en-US')} at ${money(h.cost / h.shares)} each</span><span class="${gn >= 0 ? 'up' : 'down'}">${formatMoney(v)} · ${gn >= 0 ? '+' : '-'}${formatMoney(Math.abs(gn))} (${(gn / h.cost * 100).toFixed(1)}%)</span>`)); }
+      const act = (label, fn, cls = 'small') => { const b = el('button', cls, label); b.disabled = !!off; b.onclick = () => { const r = fn(); if (!r.ok) { this.toast(r.msg); return; } g.save(); if (r.got || r.cost) this.cashDone(r.got ? r.got : -r.cost, r.msg); else this.toast(r.msg); this.refresh(); }; return b; };   // Build 232: the till rings
       const buys = el('div', 'ex-acts'); buys.appendChild(el('span', '', 'Buy')); for (const a of [1000, 10000, 100000]) buys.appendChild(act(formatMoney(a), () => EX.exBuy(s, c.id, a))); buys.appendChild(act('All my cash', () => EX.exBuy(s, c.id, s.money)));
       const sells = el('div', 'ex-acts'); sells.appendChild(el('span', '', 'Sell')); for (const [l, f] of [['a quarter', 0.25], ['half', 0.5], ['all', 1]]) { const b = act(l, () => EX.exSell(s, c.id, f)); b.disabled = !h || !!off; sells.appendChild(b); }
       det.appendChild(buys); det.appendChild(sells);
-      det.appendChild(el('div', 'pc-note', `Each trade costs ${(CONFIG.exchange.fee * 100).toFixed(1)}%. Prices move overnight; dividends are paid at the end of each season on what you hold.`));
+      // Build 311: orders: a line each on the chart (drag it to move it), set here by price
+      { const box = el('div', 'ex-orders'); box.appendChild(el('div', 'pc-sec', 'Orders · they wait, day and night'));
+        const row = (kind, presets, note) => { const o = EX.orderOf(s, c.id, kind), r = el('div', `ex-order ${kind}`), inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.01'; inp.min = '0.05'; inp.value = (o?.price ?? p * presets[0]).toFixed(2);
+          r.appendChild(el('span', 'ex-ok', `${EX.ORDER_WORDS[kind]}${o ? ` <b>${money(o.price)}</b> <i>${((o.price / p - 1) * 100).toFixed(1)}%</i>` : ' <i>none</i>'}`)); r.appendChild(inp);
+          for (const k of presets) { const b = el('button', 'small', `${k < 1 ? '' : '+'}${Math.round((k - 1) * 100)}%`); b.onclick = () => { inp.value = (p * k).toFixed(2); }; r.appendChild(b); }
+          let amt = null; if (kind === 'buy') { amt = document.createElement('input'); amt.type = 'number'; amt.step = '100'; amt.min = '0'; amt.value = String(o?.dollars ?? 1000); amt.title = 'How much to spend'; r.appendChild(el('span', 'muted', 'spend $')); r.appendChild(amt); }
+          r.appendChild(act(o ? 'Move' : 'Set', () => EX.setOrder(s, c.id, kind, +inp.value, amt ? +amt.value : 0)));
+          if (o) r.appendChild(act('Cancel', () => EX.cancelOrder(s, c.id, kind)));
+          if (kind !== 'buy' && !h) r.querySelectorAll('button, input').forEach(x => { x.disabled = true; });
+          box.appendChild(r); box.appendChild(el('div', 'pc-note', note)); };
+        row('stop', [0.95, 0.9], 'Sells all you hold if the price falls to it. It sells at the first price past the line: after bad news in the night that can be well under it.');
+        row('take', [1.1, 1.2], 'Sells all you hold if the price rises to it. When one of the pair fills, the other goes.');
+        row('buy', [0.95, 0.9], 'Buys for the sum you set if the price drops to it, at the first price past the line, if the cash is there.');
+        det.appendChild(box); }
+      det.appendChild(el('div', 'pc-note', `Each trade costs ${(CONFIG.exchange.fee * 100).toFixed(1)}%. The market trades ${CONFIG.exchange.open}am to ${CONFIG.exchange.close - 12}pm, a price every half hour; overnight the after-hours trade goes on and the news comes in.`));
       wrap.appendChild(board); wrap.appendChild(det); body.appendChild(wrap);
       { const hs = Object.entries(X.holdings), tr = el('div', 'ex-track');   // Build 221: your shares, win and loss
         tr.appendChild(el('div', 'pc-sec', 'Your shares'));
@@ -2726,12 +2756,44 @@ export class UI {
         body.appendChild(tr); }
       // the news
       const nw = el('div', 'ex-news'); nw.appendChild(el('div', 'pc-sec', `This morning · day ${X.day || S.dayOf(s)}`));
-      if (!X.news.length) nw.appendChild(el('div', 'muted', 'Nothing much in the papers. Prices move overnight.'));
+      { const mine = X.fills.filter(f => f.day >= (X.day || 0) - 1).slice(0, 6); for (const f of mine) nw.appendChild(el('div', `ex-item ${f.kind === 'buy' ? 'confirmed' : f.gain >= 0 ? 'confirmed' : 'scandal'}`, `<b>${f.id}</b> ${f.when === 'night' ? 'After hours: ' : ''}${esc(EX.fillWords(f))}`)); }   // Build 311: what your orders did
+      if (!X.news.length) nw.appendChild(el('div', 'muted', 'Nothing much in the papers.'));
       for (const n of X.news) nw.appendChild(el('div', `ex-item ${n.kind}`, `<b>${n.id}</b> ${esc(n.text)}`));
       if (X.rumours.length) { nw.appendChild(el('div', 'pc-sec', 'Rumours going round')); for (const q of X.rumours) { const n = Math.max(1, q.due - S.dayOf(s)); nw.appendChild(el('div', 'ex-item rumour', `<b>${q.id}</b> "${esc(EX.rumourClaim(q))}" · said by ${esc(q.source)} (${EX.sourceWord(q.source)}) · whether it's true should be out in about ${n} ${n === 1 ? 'night' : 'nights'}. It is already half in the price.`)); } }   // Build 221: what it claims, and how far to trust it
-      const how = document.createElement('details'); how.className = 'cz-how'; how.innerHTML = `<summary>How the Exchange works</summary><ul><li>Buy shares in any of six businesses; sell them back any time you are here. Prices move once a night.</li><li>What moves them: each company's own fortunes, the mood of the whole market (booms and slumps run for a while), the bank's rate (when it rises, prices dip, the borrowers' most), the seasons, the weather, and the news.</li><li>News is in the price by morning. Rumours come first, from sources that are right more or less often: the Gazette usually, market talk half the time, a man in the tavern seldom. A rumour is half believed at once; when the truth comes out the price follows it, or gives the rumour back.</li><li>Steady companies pay dividends at the end of each season. Golden Acre Mining pays none: it is a lottery ticket, and it can go bust.</li><li>Shares are slower and riskier than bonds, and steadier than the casino.</li></ul>`;
+      const how = document.createElement('details'); how.className = 'cz-how'; how.innerHTML = `<summary>How the Exchange works</summary><ul><li>Buy shares in any of six businesses; sell them back any time you are here. The market trades 8am to 7pm, a price every half hour; after hours it goes on overnight, and the night's news lands somewhere in it.</li><li>Orders wait for you, day and night: a stop-loss sells if the price falls to it, a take-profit if it rises to it, a limit buy buys if it drops to it. Each fills at the first price past its line, so after bad news in the night a stop can sell well under it. Drag a line on the chart to move it.</li><li>The numbers: Volume is shares traded today; EPS a year's earnings a share; P/E the price over that; Yield the dividend a year; Swings how far it moves on a usual day; Beta how hard it follows the whole market.</li><li>What moves them: each company's own fortunes, the mood of the whole market (booms and slumps run for a while), the bank's rate (when it rises, prices dip, the borrowers' most), the seasons, the weather, and the news.</li><li>News is in the price by morning. Rumours come first, from sources that are right more or less often: the Gazette usually, market talk half the time, a man in the tavern seldom. A rumour is half believed at once; when the truth comes out the price follows it, or gives the rumour back.</li><li>Steady companies pay dividends at the end of each season. Golden Acre Mining pays none: it is a lottery ticket, and it can go bust.</li><li>Shares are slower and riskier than bonds, and steadier than the casino.</li></ul>`;
       nw.appendChild(how); body.appendChild(nw);
     }, 'ex');
+    { const X = EX.ensureEx(s); this.openPanel.watch = () => document.activeElement?.closest?.('#panel') && document.activeElement.tagName === 'INPUT' ? this.openPanel.sig : `${X.sess?.step}|${X.day}|${X.fills.length}|${X.orders.length}`; }   // Build 311: prices move while it is open
+  }
+  // Build 311: the Exchange's chart. days: the last four weeks as candles (open, high, low, close: green up, red down) and
+  // today's so far; today: last night's after-hours prices dim, then the day's half hours. Order lines across it: the
+  // stop-loss red, the take-profit green, a limit buy blue; what you paid a share dotted grey. The range keeps them in view.
+  exDrawChart(cv, mode, X, id, orders, avg, drag) {
+    const x = cv.getContext('2d'), W = cv.width, H = cv.height, padR = 56, top = 8, h = H - 18, Ss = X.sess;
+    x.fillStyle = '#15161a'; x.fillRect(0, 0, W, H);
+    const cs = [...(X.candles[id] || [])]; if (Ss) cs.push({ o: Ss.open[id], h: Ss.hi[id], l: Ss.lo[id], c: X.prices[id], today: true });
+    const night = X.night?.[id] || [], day = Ss?.ticks[id] || [X.prices[id]], line = mode === 'today' ? [...night, ...day] : null;
+    const levels = orders.map(o => drag.kind === o.kind ? drag.at : o.price); if (avg) levels.push(avg);
+    const vals = mode === 'today' ? [...line, ...levels] : [...cs.flatMap(k => [k.h, k.l]), ...levels];
+    let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 || hi * 0.02; lo -= pad; hi += pad;
+    const y = v => top + (hi - v) / (hi - lo) * h; cv._range = { lo, hi, top, h, y };
+    x.strokeStyle = 'rgba(255,255,255,0.07)'; x.lineWidth = 1; for (let i = 0; i <= 4; i++) { const yy = Math.round(top + h * i / 4) + 0.5; x.beginPath(); x.moveTo(0, yy); x.lineTo(W - padR, yy); x.stroke(); x.fillStyle = 'rgba(255,255,255,0.35)'; x.font = '9px monospace'; x.fillText((hi - (hi - lo) * i / 4).toFixed(2), W - padR + 4, yy + 3); }
+    if (mode === 'today') {
+      const n = Math.max(2, night.length + CONFIG.exchange.steps + 1), xs = i => 4 + i / (n - 1) * (W - padR - 8);
+      if (night.length) { x.fillStyle = 'rgba(90,110,170,0.12)'; x.fillRect(xs(0), top, xs(night.length - 1) - xs(0) + 2, h); x.fillStyle = 'rgba(160,175,220,0.6)'; x.fillText('after hours', xs(0) + 3, top + 10); }
+      const up = X.prices[id] >= (X.close[id] || X.prices[id]);
+      line.forEach((v, i) => { if (!i) return; x.strokeStyle = i < night.length ? 'rgba(170,180,210,0.6)' : up ? '#5fd16a' : '#e0604a'; x.lineWidth = 2; x.beginPath(); x.moveTo(xs(i - 1), y(line[i - 1])); x.lineTo(xs(i), y(v)); x.stroke(); });
+      if (!Ss) { x.fillStyle = 'rgba(255,255,255,0.45)'; x.fillText(`opens at ${CONFIG.exchange.open}am`, xs(night.length) + 6, top + 10); }
+    } else {
+      const n = cs.length, cw = (W - padR - 8) / Math.max(1, n);
+      cs.forEach((k, i) => { const cx = 4 + i * cw + cw / 2, upk = k.c >= k.o, col = upk ? '#5fd16a' : '#e0604a'; x.strokeStyle = col; x.lineWidth = 1; x.beginPath(); x.moveTo(Math.round(cx) + 0.5, y(k.h)); x.lineTo(Math.round(cx) + 0.5, y(k.l)); x.stroke();
+        const y0 = y(Math.max(k.o, k.c)), y1 = y(Math.min(k.o, k.c)); x.fillStyle = col; x.globalAlpha = k.today ? 0.6 : 1; x.fillRect(Math.round(cx - cw * 0.32), Math.round(y0), Math.max(2, Math.round(cw * 0.64)), Math.max(1, Math.round(y1 - y0))); x.globalAlpha = 1; });
+    }
+    const hline = (v, col, label, dash) => { const yy = Math.round(y(v)) + 0.5; x.strokeStyle = col; x.lineWidth = 1.5; x.setLineDash(dash); x.beginPath(); x.moveTo(0, yy); x.lineTo(W - padR, yy); x.stroke(); x.setLineDash([]); x.fillStyle = col; x.fillRect(W - padR, yy - 7, padR, 14); x.fillStyle = '#15161a'; x.font = 'bold 9px monospace'; x.fillText(label, W - padR + 3, yy + 3); };
+    if (avg) hline(avg, '#9a9a9a', `PAID ${avg.toFixed(2)}`, [2, 3]);
+    const COL = { stop: '#e0604a', take: '#5fd16a', buy: '#5aa8f0' }, WORD = { stop: 'STOP', take: 'TAKE', buy: 'BUY' };
+    for (const o of orders) { const v = drag.kind === o.kind ? drag.at : o.price; hline(v, COL[o.kind], `${WORD[o.kind]} ${v.toFixed(2)}`, [6, 4]); }
+    { const yy = Math.round(y(X.prices[id])); x.fillStyle = '#f6c453'; x.fillRect(W - padR, yy - 7, padR, 14); x.fillStyle = '#15161a'; x.font = 'bold 9px monospace'; x.fillText(X.prices[id].toFixed(2), W - padR + 3, yy + 3); }
   }
   // Build 222: the Bank's counter in the Exchange: today's rate, your loan, borrowing and paying back
   openBank() {

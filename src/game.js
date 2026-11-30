@@ -761,6 +761,7 @@ export class Game {
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 1.6);
     if (!this.sleeping) {
       const events = S.advance(s, dt);
+      { const F = s.ex?.fills?.[0]; if (F !== this.exLastFill) { if (this.exLastFill !== undefined && F && F.when === 'day') this.ui.toast(`The Exchange: ${EX.fillWords(F)}`); this.exLastFill = F; } }   // Build 311: an order that fills while you are out
       for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.coop?.morning(e.report, (CONFIG.time.wakeHour - 2) * 60, !!e.forced); this.save(); this.ui.openMorning(e.report); }
       for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453', 'square'); if (s.market?.at) this.sound.play('coin'); } }   // Build 289: a sale while only a co-op friend is at the market shows there
       for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3', 'square');

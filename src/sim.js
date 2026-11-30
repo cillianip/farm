@@ -9,7 +9,7 @@ import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
 import * as M from './market.js';
 import { loanRate, bankNight, creditMove, creditWord } from './bank.js';
-import { exNight } from './stocks.js';
+import { exNight, exClock } from './stocks.js';
 import * as HL from './hall.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
@@ -432,6 +432,7 @@ export function tick(state, dtMinutes, opts = {}) {
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
   meterFuel(state, dtMinutes);   // Build 247
+  if (state.ex) exClock(state);   // Build 311: the Exchange trades every half hour of the market's day
   crockTick(state, dtMinutes);   // Build 248: yeast works day and night
   factoryTick(state, dtMinutes, !!opts.asleep);   // Build 254: the machines (at night only the yeast vat goes on)
   coldTick(state, dtMinutes);   // Build 252: and so does the cold
