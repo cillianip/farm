@@ -3671,6 +3671,20 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 313: two save slots: the old key is slot 1, a farm put aside moves into slot 2, saves go to the slot you play, an import replaces only its slot', async () => {
+  const SV = await import('../src/save.js'), store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  try {
+    const a = S.createState(); a.player.name = 'Ann'; const b = S.createState(); b.player.name = 'Bo';
+    store.set(SV.SAVE_KEY, SV.serialize(a)); assert.equal(SV.activeSlot(), 0); assert.equal(SV.slotFarm(0).player.name, 'Ann', 'an old save is slot 1');
+    store.set(SV.BACKUP_KEY, JSON.stringify({ build: 'new farm', at: 1, save: SV.serialize(b) })); assert.ok(SV.adoptAside()); assert.equal(SV.slotFarm(1).player.name, 'Bo', 'the farm put aside shows as slot 2');
+    assert.ok(!SV.adoptAside(), 'only into a free slot');
+    SV.setActiveSlot(1); const r = SV.loadLocal(); assert.equal(r.state.player.name, 'Bo'); r.state.money = 777; SV.saveLocal(r.state);
+    assert.equal(SV.slotFarm(1).money, 777, 'saved into slot 2'); assert.equal(SV.slotFarm(0).player.name, 'Ann', 'slot 1 untouched');
+    const c = S.createState(); c.player.name = 'Cy'; SV.putInSlot(0, SV.serialize(c)); assert.equal(SV.slotFarm(0).player.name, 'Cy', 'imported into slot 1');
+    assert.equal(JSON.parse(store.get(SV.BACKUP_KEY)).save && SV.deserialize(JSON.parse(store.get(SV.BACKUP_KEY)).save).player.name, 'Ann', 'what it replaced is kept aside');
+    assert.equal(SV.slotFarm(1).money, 777, 'and the other slot is untouched');
+  } finally { delete globalThis.localStorage; }
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

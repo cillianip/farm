@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
-import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside } from './save.js';
+import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside, adoptAside, activeSlot, setActiveSlot, slotRaw, SLOTS } from './save.js';
 import { UI, itemIcon } from './ui.js';
 import { Coop, SPOTS, savedLook, OWN_KEYS, GUEST_HANDS } from './coop.js';   // Build 279
 import * as CZ from './casino.js';
@@ -89,6 +89,7 @@ export class Game {
   }
   boot() {
     if (new URLSearchParams(location.search).has('demo')) { this.demo = true; this.offlineReport = 'Test kit: the barrow and three chest sizes beside you, the forklift and full crates in the bay, the big basket in your pockets. Open the truck to try each size.'; return S.makeModelFarm(); }
+    adoptAside(); if (!slotRaw(activeSlot())) { const other = [...Array(SLOTS).keys()].find(i => slotRaw(i)); if (other !== undefined) setActiveSlot(other); }   // Build 313: two slots
     const r = loadLocal();
     // Build 117: every visit opens on the title screen, the farm drawn behind it; nothing runs or saves until you choose
     if (r?.state) {
@@ -119,8 +120,13 @@ export class Game {
   }
   // the title screen's choices (Build 117)
   continueFarm() { this.title = null; this.ui.hideTitle(); this.last = performance.now(); if (this.offlineReport) { this.ui.toast(this.offlineReport); this.offlineReport = null; } }
-  startNewFarm(name) {
-    setAside('new farm'); clearLocal();
+  // Build 313: play the farm in a slot (the title and the co-op lobby): load it, with the time it was away
+  playSlot(i) {
+    const r = loadLocal(Date.now(), i); if (!r?.state) { this.ui.toast(r?.rescued ? `That farm could not be opened: ${r.rescued}` : 'That slot is empty'); return false; }
+    this.save(); setActiveSlot(i); this.state = r.state; this.offlineReport = r.hours > 0.1 ? `Welcome back: ${r.hours.toFixed(1)} game hours passed while you were away.` : null; this.title = { hasSave: true }; this.ui.refresh(); return true;
+  }
+  startNewFarm(name, slot = activeSlot()) {
+    if (slotRaw(slot)) setAside('replaced', slot); setActiveSlot(slot); clearLocal(slot);   // Build 313: in the slot chosen; a farm there was warned about first
     this.state = S.createState(); this.state.player.name = name;
     this.title = null; this.ui.hideTitle(); this.save(); this.ui.refresh(); this.last = performance.now();
     this.startArrival();
@@ -196,7 +202,7 @@ export class Game {
   toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
   save() { if (this.demo || this.title || this.coop?.visiting) return; if (this.guest) { this.saveAfter = true; return; } saveLocal(this.state); this.lastSave = performance.now(); }   // Build 291: not while a guest's things are swapped in: once they are back
   exportSave() { return serialize(this.state); }
-  importSave(text) { const { state } = openSave(text); this.state = state; this.save(); this.ui.refresh(); }   // upgraded like a stored save
+  importSave(text, slot = activeSlot()) { const { state } = openSave(text); if (slotRaw(slot)) setAside('replaced', slot); if (slot !== activeSlot()) { this.save(); setActiveSlot(slot); } this.state = state; if (!this.demo) saveLocal(state); if (this.title) { this.title.hasSave = true; this.ui.showTitle(); } this.ui.refresh(); }   // upgraded like a stored save (Build 313: into a slot; what was there goes to the backup)
   retryRescue(text) { this.importSave(text); dropRescue(); }
   newGame() { clearLocal(); this.state = S.createState(); this.save(); this.ui.closePanel(); this.ui.refresh(); this.ui.toast('A fresh farm.'); }
   earned(amount) { if (amount > 0) { this.addFloat(`+${formatMoney(amount)}`, this.state.player.x, this.state.player.y - 1.2, '#f6c453'); this.sound.play('coin'); } }

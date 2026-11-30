@@ -330,7 +330,7 @@ export class Coop {
   // the host presses Play: everyone goes in. A new farm starts with the arrival, for everyone at once
   play(name) {
     const g = this.game;
-    if (this.pick === 'new' || !g.title?.hasSave) { this.fresh = true; g.startNewFarm(name || g.state.player.name || 'Farmer'); } else g.continueFarm();
+    if (this.pick === 'new' || !g.title?.hasSave) { this.fresh = true; g.startNewFarm(name || g.state.player.name || 'Farmer', this.newSlot ?? undefined); } else g.continueFarm();   // Build 313: in the slot the host chose
     this.ui.closePanel();
   }
   // every frame: the host sends where everyone is often and the whole farm now and then; a guest sends where they are

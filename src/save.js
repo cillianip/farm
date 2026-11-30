@@ -35,12 +35,28 @@ export function applyOffline(state, nowReal = Date.now()) {
   const events = advance(state, realSeconds);
   return { hours: realSeconds * gameMinutesPerRealSecond() / 60, events };
 }
-export function saveLocal(state) { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch { return false; } }
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+// Build 313: two save slots. The first keeps the old key, so every farm saved before is slot 1; which one you play is
+// kept in the browser too. A farm put aside by a new one before this build (the hidden backup) moves into slot 2 if
+// that is free, so it shows on the title instead of only in Settings.
+export const SLOTS = 2, SLOT_KEYS = [SAVE_KEY, 'farm-save-v1-slot2'], ACTIVE_KEY = 'farm-slot';
+export const activeSlot = () => { const i = +get(ACTIVE_KEY) || 0; return i >= 0 && i < SLOTS ? i : 0; };
+export const setActiveSlot = i => set(ACTIVE_KEY, String(i));
+export const slotRaw = i => get(SLOT_KEYS[i]);
+export function slotFarm(i) { const raw = slotRaw(i); if (!raw) return null; try { return deserialize(raw); } catch { return { broken: true }; } }
+export function adoptAside() {
+  if (slotRaw(1)) return false; let b; try { b = JSON.parse(get(BACKUP_KEY)); } catch { return false; }
+  if (!b?.save || b.build !== 'new farm' || b.save === slotRaw(0)) return false;
+  try { deserialize(b.save); } catch { return false; }
+  return set(SLOT_KEYS[1], b.save);
+}
+// a save text checked and opened into a slot (Settings' import): the slot's old farm goes to the backup first
+export function putInSlot(i, json) { const r = openSave(json); setAside('replaced', i); set(SLOT_KEYS[i], serialize(r.state)); return r; }
+export function saveLocal(state) { try { localStorage.setItem(SLOT_KEYS[activeSlot()], serialize(state)); return true; } catch { return false; } }
 // The game's start-up load. Returns null (no save), { state, hours, from } or { rescued: message }.
-export function loadLocal(nowReal = Date.now()) {
-  const raw = get(SAVE_KEY); if (!raw) return null;
+export function loadLocal(nowReal = Date.now(), slot = activeSlot()) {
+  const raw = get(SLOT_KEYS[slot]); if (!raw) return null;
   try {
     const r = openSave(raw, nowReal);
     if (r.from !== CONFIG.build) set(BACKUP_KEY, JSON.stringify({ build: r.from, at: Date.now(), save: raw }));
@@ -52,8 +68,9 @@ export function loadLocal(nowReal = Date.now()) {
     return { rescued: msg };
   }
 }
-// Starting a new farm over an old one (Build 117): the old save goes to the backup slot first, so Settings can still show it
-export function setAside(reason = 'new farm') { const raw = get(SAVE_KEY); if (raw) set(BACKUP_KEY, JSON.stringify({ build: reason, at: Date.now(), save: raw })); }
+// Starting a new farm over an old one (Build 117): the old save goes to the backup first, so Settings can still show it
+// (Build 313: only when a farm is replaced after the warning; a new farm in a free slot touches nothing)
+export function setAside(reason = 'new farm', slot = activeSlot()) { const raw = get(SLOT_KEYS[slot]); if (raw) set(BACKUP_KEY, JSON.stringify({ build: reason, at: Date.now(), save: raw })); }
 export const savedCopy = which => { try { return JSON.parse(get(which === 'rescue' ? RESCUE_KEY : BACKUP_KEY)); } catch { return null; } };
 export const dropRescue = () => { try { localStorage.removeItem(RESCUE_KEY); } catch {} };
-export function clearLocal() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
+export function clearLocal(slot = activeSlot()) { try { localStorage.removeItem(SLOT_KEYS[slot]); } catch {} }

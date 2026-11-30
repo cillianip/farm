@@ -23,7 +23,7 @@ import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, pulls, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
 import { growRealMinutes, RARE_TRAITS, shownSurface, defaultSurface, scoville, scovilleText, makeSpecies, STARTER_GENOMES } from './genetics.js';
-import { savedCopy } from './save.js';
+import { savedCopy, SLOTS, activeSlot, slotRaw, slotFarm, deserialize } from './save.js';
 const isDone = it => /^(You have|All trays|Biggest|Sharpest|Quickest|Fully extended)/.test(it.blocked || '');   // bought, or as far as it goes
 const shapeWord = g => `${shownSurface(g) !== defaultSurface(g.archetype) ? shownSurface(g) + ' ' : ''}${g.archetype}${g.shapeMix > 0 ? '–' + g.shape2 : ''} ${g.family}`;   // the skin only when it is not the shape's own
 
@@ -938,12 +938,19 @@ export class UI {
         if (n < C.max) inviteSteps(body); else body.appendChild(el('div', 'pc-note', `All ${C.max} places are taken.`));
         if (lobby) {
           body.appendChild(el('div', 'pc-sec', 'The farm'));
-          const pick = hasSave ? C.pick : 'new', row = el('div', 'coop-picks');
-          if (hasSave) btn(`Carry on: ${esc(g.state.player.name || 'your')}'s farm, ${S.seasonName(g.state)} ${S.seasonDay(g.state)}`, `coop-pick${pick === 'continue' ? ' sel' : ''}`, () => { C.setPick('continue'); this.refresh(); }, row);
-          btn('A new farm, everyone starts together', `coop-pick${pick === 'new' ? ' sel' : ''}`, () => { C.setPick('new'); this.refresh(); }, row); body.appendChild(row);
-          if (pick === 'new' && hasSave) body.appendChild(el('div', 'pc-note', 'Your farm now is put aside, not lost: Settings → Save still has it.'));
+          // Build 313: either save slot, or a new farm in a free slot (or, when both are full, in the one the host says to replace)
+          const pick = hasSave ? C.pick : 'new', row = el('div', 'coop-picks'), me = activeSlot(), free = [...Array(SLOTS).keys()].find(i => !slotRaw(i));
+          for (let i = 0; i < SLOTS; i++) if (slotRaw(i)) btn(`Carry on: ${esc(this.slotLine(i))}`, `coop-pick${pick === 'continue' && i === me ? ' sel' : ''}`, () => { if (i !== me && !g.playSlot(i)) return; C.setPick('continue'); this.refresh(); }, row);
+          btn('A new farm, everyone starts together', `coop-pick${pick === 'new' ? ' sel' : ''}`, () => { C.newSlot = free ?? null; C.setPick('new'); this.refresh(); }, row); body.appendChild(row);
+          if (pick === 'continue' && hasSave) { const r = el('div', 'coop-row'); btn('Download a copy first', 'small', () => this.downloadSlot(me), r); body.appendChild(r); body.appendChild(el('div', 'pc-note', 'The farm is saved on this computer only, as you play. A copy in your downloads keeps it safe; Settings → Import brings it back.')); }
+          if (pick === 'new' && free === undefined && hasSave) {
+            body.appendChild(el('div', 'pc-note', 'Both save slots have a farm. Pick the one the new farm replaces:')); const r = el('div', 'coop-picks');
+            for (let i = 0; i < SLOTS; i++) btn(`Replace slot ${i + 1}: ${esc(this.slotLine(i))}`, `coop-pick${C.newSlot === i ? ' sel' : ''}`, () => { C.newSlot = i; this.refresh(); }, r); body.appendChild(r);
+            if (C.newSlot != null) { body.appendChild(el('div', 'pc-row trait bad', `This farm is gone once you press Play: ${esc(this.slotLine(C.newSlot))}`)); const r2 = el('div', 'coop-row'); btn('Download its save first', 'small', () => this.downloadSlot(C.newSlot), r2); body.appendChild(r2); }
+          } else if (pick === 'new' && hasSave) body.appendChild(el('div', 'pc-note', `The new farm goes in slot ${free + 1}. Your farm stays as it is in its slot.`));
           let nameIn = null; if (pick === 'new' && !g.state.player.name) { nameIn = el('input'); nameIn.type = 'text'; nameIn.maxLength = 14; nameIn.className = 'label-name'; nameIn.placeholder = 'your name'; nameIn.value = U.name; nameIn.oninput = () => { U.name = nameIn.value; }; body.appendChild(nameIn); }
           const go = btn(`Play · ${n} ${n === 1 ? 'player' : 'players'}`, 'primary coop-play', () => { if (pick === 'new') C.pick = 'new'; const nm = (U.name || '').trim().replace(/\s+/g, ' '); U.code = ''; U.hostIn = ''; U.mode = ''; C.dropPending(); C.play(nm || null); }, body);
+          if (pick === 'new' && hasSave && free === undefined && C.newSlot == null) go.disabled = true;
           if (n < 2) { go.disabled = true; body.appendChild(el('div', 'pc-note', 'Play opens once a friend has joined. To play alone, close this and pick from the title.')); }
         } else body.appendChild(el('div', 'pc-note', 'Friends who join now come in by the house.'));
         const row = el('div', 'coop-row');
@@ -2947,9 +2954,20 @@ export class UI {
     if (!r.ok) { g.ui.toast(r.msg); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } g.ui.refresh();
   }
 
-  // The title screen (Build 117): the logo over the farm, and the choices. step: 'menu' | 'confirm' | 'name'
-  showTitle(step = 'menu') {
-    const g = this.game, s = g.state, hasSave = g.title?.hasSave;
+  // Build 313: a save slot in a line (whose farm, the season and day, the money), and its save downloaded as a file
+  slotLine(i) {
+    const f = slotRaw(i) && slotFarm(i); if (!f) return 'Empty'; if (f.broken) return 'A save this version cannot open';
+    try { return `${f.player?.name || 'Your farm'} · ${S.seasonName(f)} ${S.seasonDay(f)} · day ${S.dayOf(f)} · ${formatMoney(f.money)}`; } catch { return `Slot ${i + 1}: a farm`; }
+  }
+  downloadSlot(i) {
+    const g = this.game; if (i === activeSlot() && !g.title) g.save(); const raw = slotRaw(i); if (!raw) return this.toast('That slot is empty');
+    const f = slotFarm(i), nm = String(f?.player?.name || 'farm').replace(/[^A-Za-z0-9-]+/g, '').toLowerCase() || 'farm', when = f?.broken ? '' : (() => { try { return `-${S.seasonName(f)}-${S.seasonDay(f)}`.toLowerCase(); } catch { return ''; } })();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'text/plain' })); a.download = `farm-${nm}${when}.txt`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    this.toast('Saved to your downloads');
+  }
+  // The title screen (Build 117): the logo over the farm, and the choices. step: 'menu' | 'replace' | 'confirm' | 'name'
+  showTitle(step = 'menu', slot = null) {
+    const g = this.game, s = g.state, hasSave = g.title?.hasSave, me = activeSlot(), free = [...Array(SLOTS).keys()].find(i => !slotRaw(i));
     let root = document.getElementById('title');
     if (!root) { root = el('div'); root.id = 'title'; document.getElementById('game').appendChild(root); }
     root.innerHTML = ''; root.classList.remove('hidden');
@@ -2962,19 +2980,25 @@ export class UI {
     const btn = (label, cls, fn, to = box) => { const b = el('button', `t-plank ${cls || ''}`, `<span>${label}</span>`); b.style.animationDelay = `${-(n++ * 1.37) % 4}s`; b.onclick = () => { g.sound.unlock(); g.sound.play('ui'); fn(); }; to.appendChild(b); return b; };
     if (step === 'menu') {
       if (hasSave) { const c = btn('Continue', 't-main', () => g.continueFarm()); c.appendChild(el('div', 't-tag', `${who} · ${where}`)); }
-      btn('New farm', hasSave ? '' : 't-main', () => this.showTitle(hasSave ? 'confirm' : 'name'));
+      for (let i = 0; i < SLOTS; i++) { const f = i !== me && slotRaw(i) && slotFarm(i); if (!f) continue; const c = btn('Your other farm', 't-other', () => { if (g.playSlot(i)) g.continueFarm(); }); c.appendChild(el('div', 't-tag', esc(this.slotLine(i)))); }   // Build 313: the second slot
+      btn('New farm', hasSave ? '' : 't-main', () => free !== undefined ? this.showTitle('name', free) : this.showTitle('replace'));
       const row = el('div', 't-row'); box.appendChild(row);
       btn('Model farm', 't-small', () => { location.search = '?demo'; }, row);
       btn('Co-op', 't-small', () => this.openCoop(), row);   // Build 279: join a friend's farm from here
       btn('Settings', 't-small', () => this.openSettings(), row);
+    } else if (step === 'replace') {   // Build 313: both slots full: which farm the new one takes the place of
+      box.appendChild(el('div', 't-note', `<b>Both save slots have a farm.</b><br>Pick the one the new farm replaces. You will be asked again before anything is lost.`));
+      for (let i = 0; i < SLOTS; i++) { const c = btn(`Replace slot ${i + 1}`, '', () => this.showTitle('confirm', i)); c.appendChild(el('div', 't-tag', esc(this.slotLine(i)))); }
+      btn('Back', 't-small', () => this.showTitle('menu'));
     } else if (step === 'confirm') {
-      box.appendChild(el('div', 't-note', `<b>Start a new farm?</b><br>${who} · ${where} will be put aside. Its save can still be found in Settings, but you will play the new one.`));
-      btn('Yes, start over', 't-danger', () => this.showTitle('name'));
-      btn('Keep my farm', '', () => this.showTitle('menu'));
+      box.appendChild(el('div', 't-note', `<b>Replace this farm?</b><br>${esc(this.slotLine(slot))}<br><br>The new farm takes its slot and this one is gone from the title. Download its save first to keep it: Settings → Import brings it back.`));
+      btn('Download its save', '', () => this.downloadSlot(slot));
+      btn('Replace it', 't-danger', () => this.showTitle('name', slot));
+      btn('Keep it', 't-small', () => this.showTitle('menu'));
     } else {
       const note = el('div', 't-note', '<b>What is your name?</b>'); box.appendChild(note);
       const inp = el('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'label-name t-name'; inp.placeholder = 'your name'; note.appendChild(inp);
-      const go = btn('Begin', 't-main', () => { const nm = inp.value.trim().replace(/\s+/g, ' ') || 'Farmer'; g.startNewFarm(nm); });
+      const go = btn('Begin', 't-main', () => { const nm = inp.value.trim().replace(/\s+/g, ' ') || 'Farmer'; g.startNewFarm(nm, slot ?? me); });
       inp.onkeydown = e => { if (e.key === 'Enter') go.click(); };
       btn('Back', 't-small', () => this.showTitle('menu'));
       setTimeout(() => inp.focus(), 0);
@@ -3088,13 +3112,23 @@ export class UI {
       { const box = el('div', 'ctl-list'); for (const [keys, what] of CONTROLS) { const k = el('div', 'ctl-keys'); for (const c of keys) k.appendChild(el('kbd', null, esc(c))); box.append(k, el('div', null, esc(what))); } body.appendChild(box); }
       body.appendChild(el('div', 'pc-sec', 'Save'));
       body.appendChild(el('div', null, 'The game saves when you sleep and every 30 seconds. The farm stands still while the game is closed or the tab is hidden: nothing grows, dries or withers behind your back.'));
-      const row = el('div'); row.style.margin = '8px 0';
+      // Build 313: the two save slots, each with its download; an import asks which slot, and warns before it replaces a farm
+      const host = !g.coop?.visiting && !g.demo;
+      if (host) { const box = el('div', 'save-slots'); for (let i = 0; i < SLOTS; i++) { const r = el('div', 'save-slot'); r.appendChild(el('div', 'grow', `<b>Slot ${i + 1}${i === activeSlot() && !g.title ? ' · playing now' : ''}</b><br><span>${esc(this.slotLine(i))}</span>`)); if (slotRaw(i)) { const d = el('button', 'small', 'Download'); d.onclick = () => this.downloadSlot(i); r.appendChild(d); } box.appendChild(r); } body.appendChild(box); }
+      const row = el('div'), ask = el('div', 'imp-ask'); row.style.margin = '8px 0';
+      const take = (text, i) => { try { g.importSave(text, i); this.toast('Imported'); this.closePanel(); } catch (e) { this.toast('Import failed: ' + e.message); } };
+      const askSlot = text => { try { deserialize(text); } catch (e) { return this.toast('Import failed: ' + e.message); } ask.innerHTML = ''; ask.appendChild(el('div', 'pc-note', 'Import into which slot?'));
+        for (let i = 0; i < SLOTS; i++) { const b = el('button', 'small', `Slot ${i + 1}: ${esc(this.slotLine(i))}`); b.onclick = () => { if (!slotRaw(i)) return take(text, i); ask.innerHTML = ''; ask.appendChild(el('div', 'pc-row trait bad', `This replaces ${esc(this.slotLine(i))}. Download it first to keep it.`)); for (const [w, f] of [['Download it', () => this.downloadSlot(i)], ['Replace it', () => take(text, i)], ['Cancel', () => { ask.innerHTML = ''; }]]) { const c = el('button', 'small', w); c.onclick = f; ask.appendChild(c); ask.appendChild(document.createTextNode(' ')); } }; ask.appendChild(b); ask.appendChild(document.createTextNode(' ')); }
+        const c = el('button', 'small', 'Cancel'); c.onclick = () => { ask.innerHTML = ''; }; ask.appendChild(c); };
       const save = el('button', null, 'Save now'); save.onclick = () => { g.save(); this.toast('Saved'); };
       const exp = el('button', null, 'Export to text'); exp.onclick = () => { ta.value = g.exportSave(); ta.select(); };
-      const imp = el('button', null, 'Import from text'); imp.onclick = () => { try { g.importSave(ta.value); this.toast('Imported'); this.closePanel(); } catch (e) { this.toast('Import failed: ' + e.message); } };
+      const imp = el('button', null, 'Import from text'); imp.onclick = () => askSlot(ta.value);
+      const file = el('input'); file.type = 'file'; file.accept = '.txt,.json,text/plain'; file.style.display = 'none'; file.onchange = async () => { const f = file.files?.[0]; if (f) askSlot(await f.text()); file.value = ''; };
+      const impF = el('button', null, 'Import from file'); impF.onclick = () => file.click(); body.appendChild(file);
       const reset = el('button', null, 'Title screen'); reset.onclick = () => g.toTitle();   // Build 117: a new farm starts from the title, where the old one is put aside first
       if (g.coop?.visiting) { reset.textContent = 'Leave, to the title'; reset.onclick = () => { g.coop.leave(); g.toTitle(); }; }   // Build 290: on a friend's farm nothing saves here and nothing is imported over theirs
-      for (const b of g.coop?.visiting ? [exp, reset] : [save, exp, imp, reset]) { row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
+      for (const b of host ? [save, exp, imp, impF, reset] : [reset]) {   // Build 313: saving and moving farms is the host's; a guest has none of it
+        row.appendChild(b); row.appendChild(document.createTextNode(' ')); }
       // Build 152: the problem report: errors and lag spikes the game noticed, to copy and send
       const gd = g.coop?.visiting ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : null;   // Build 292: on a friend's farm, your own notebook's
       const guideBtn = el('button', null, (gd || s.guide)?.hidden ? 'Show the notebook' : 'Hide the notebook'); guideBtn.onclick = () => { if (gd) gd.hidden = !gd.hidden; else { s.guide = s.guide || {}; s.guide.hidden = !s.guide.hidden; } this.guideKey = null; this.refresh(); };   // Build 166
@@ -3102,7 +3136,7 @@ export class UI {
       const diagBtn = el('button', null, 'Problem report'); diagBtn.onclick = () => { ta.value = DIAG.report(); ta.select(); this.toast('Copy the text below and send it over'); };
       const diagClr = el('button', null, 'Clear report'); diagClr.onclick = () => { DIAG.clearDiag(); this.toast('Cleared'); };
       row.appendChild(diagBtn); row.appendChild(document.createTextNode(' ')); row.appendChild(diagClr);
-      body.appendChild(row);
+      body.appendChild(row); body.appendChild(ask);
       const ta = el('textarea'); ta.placeholder = 'Save text appears here / paste a save here'; body.appendChild(ta);
       // copies kept by the loader (Build 102): the farm as it was before the last update, and a farm this version could not open
       const before = savedCopy('backup'), lost = savedCopy('rescue');
@@ -3116,7 +3150,7 @@ export class UI {
       }
       if (before && before.build) {
         const r3 = el('div'); r3.style.margin = '6px 0';
-        const b = el('button', 'small', `Show the save from before the update (build ${before.build})`); b.onclick = () => { ta.value = before.save; ta.select(); };
+        const b = el('button', 'small', typeof before.build === 'number' ? `Show the save from before the update (build ${before.build})` : 'Show the save of the farm last replaced'); b.onclick = () => { ta.value = before.save; ta.select(); };
         r3.appendChild(b); body.appendChild(r3);
       }
     });
