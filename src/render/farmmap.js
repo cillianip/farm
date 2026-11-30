@@ -40,7 +40,7 @@ function tileLook(state, x, y) {
 // the house under its roof, the trucks and the van as themselves, pins for you and your friends, on parchment with a
 // title and a compass. z: screen pixels a tile (12 makes the textures read)
 const hash = (x, y, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
-export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others: the co-op friends on the farm, a pin each in their colour
+export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Build 282: others: the co-op friends on the farm, a pin each in their colour; Build 309: layer: all, water, power or belts
   const w = state.world, V = viewBounds(w), W = V.x1 - V.x0, H = V.y1 - V.y0, pad = Math.round(z * 1.3), top = Math.round(z * 1.4);
   const c = document.createElement('canvas'); c.width = W * z + pad * 2; c.height = H * z + pad * 2 + top; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
   const R = (x, y, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), ww, hh); };
@@ -52,6 +52,20 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
   const box = {}, count = { fields: 0, beds: 0, crops: 0, kitchen: 0, buy: 0 };
   const bigs = [];
   const P = (px, py, col) => R(px, py, 1, 1, col);
+  // Build 309: what stands on a tile: belts with the way they run, a mark for each kind of thing
+  const stuff = (x, y, px, py, t, lit = false) => {   // lit: the belts layer, belts in a brighter purple with white arrows
+    const BC = lit ? ['#7d6fc4', '#b3a8ee', '#463d80', '#ffffff'] : ['#3a3550', '#6a6488', '#25212f', '#b4afc8'];
+    const o = t.obj, B = t.belt; if (B) { const dir = t.bdir ?? -1, horiz = dir === 1 || dir === 3; R(px, py, z, z, BC[0]); R(px, py + (horiz ? 1 : 0), horiz ? z : 1, horiz ? 1 : z, BC[1]); R(horiz ? px : px + z - 2, horiz ? py + z - 2 : py, horiz ? z : 1, horiz ? 1 : z, BC[2]);
+      if (dir >= 0 && (x + y) % 2 === 0) { const cx = px + z / 2, cy = py + z / 2, a = z * 0.22; for (let i = -2; i <= 2; i++) { const k = Math.abs(i); if (dir === 1) P(cx + a - k, cy + i, BC[3]); else if (dir === 3) P(cx - a + k, cy + i, BC[3]); else if (dir === 2) P(cx + i, cy + a - k, BC[3]); else P(cx + i, cy - a + k, BC[3]); } } }
+    if (o && !o.station && !o.wt && t.t !== 'house' && o.kind !== 'dcrate' && o.kind !== 'bigpart') { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
+      if (k === 'chest' || k === 'fchest') { R(px + m, py + m + 1, q, q - 1, '#8c5a2b'); R(px + m, py + m + 1, q, 2, '#b07a3e'); R(px + m, py + z / 2, q, 1, '#5a3a1e'); P(px + z / 2, py + z / 2, '#f6c453'); }
+      else if (k === 'sprinkler') { R(px + m, py + m, q, q, '#5c6273'); R(px + z / 2 - 1, py + m + 1, 2, q - 2, '#7fb4e6'); R(px + m + 1, py + z / 2 - 1, q - 2, 2, '#7fb4e6'); }
+      else if (k === 'generator') { R(px + m, py + m + 1, q, q - 1, '#b8453a'); R(px + m, py + m + 1, q, 1, '#e07060'); P(px + z / 2, py + z / 2, '#f6c453'); }
+      else if (k === 'pump') { const cx = px + z / 2, cy = py + z / 2; for (let i = -3; i <= 3; i++) { P(cx + i, cy + i, '#f0e6d0'); P(cx + i, cy - i, '#f0e6d0'); } P(cx, cy, '#8c5a2b'); }
+      else if (t.kfloor) { R(px + m, py + m, q, q, '#6e3424'); R(px + m + 1, py + m + 1, q - 2, 2, '#f6c453'); }   // a kitchen station, lit
+      else { R(px + m, py + m, q, q, '#46405a'); R(px + m, py + m, q, 1, '#6a6488'); P(px + z / 2, py + z / 2 - 1, '#f6c453'); } }   // a machine, its lamp lit
+    if (o?.kind === 'dcrate') { R(px + 2, py + 2, z - 4, z - 4, '#8c5a2b'); R(px + 2, py + 2, z - 4, 2, '#c08a4a'); R(px + 2, py + z / 2, z - 4, 1, '#5a3a1e'); }
+  };
   // ---- the ground, tile by tile ----
   for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) {
     const L = tileLook(state, x, y); if (!L) continue; const px = (x - V.x0) * z, py = (y - V.y0) * z, t = tileAt(w, x, y), h1 = hash(x, y), h2 = hash(x, y, 1);
@@ -73,22 +87,14 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
     } else {   // grass: the field's, the yard's, the cleared ground's, with a few tufts
       R(px, py, z, z, L.c); for (let k = 0; k < 3; k++) if (hash(x, y, k + 20) > 0.45) { const tx = px + hash(x, y, k + 30) * (z - 2), ty = py + hash(x, y, k + 40) * (z - 3); R(tx, ty, 1, 2, 'rgba(40,70,20,0.35)'); P(tx + 1, ty + 1, 'rgba(40,70,20,0.25)'); }
     }
-    // what stands on it
-    const o = t.obj, B = t.belt; if (B) { const dir = t.bdir ?? -1, horiz = dir === 1 || dir === 3; R(px, py, z, z, '#3a3550'); R(px, py + (horiz ? 1 : 0), horiz ? z : 1, horiz ? 1 : z, '#6a6488'); R(horiz ? px : px + z - 2, horiz ? py + z - 2 : py, horiz ? z : 1, horiz ? 1 : z, '#25212f');
-      if (dir >= 0 && (x + y) % 2 === 0) { const cx = px + z / 2, cy = py + z / 2, a = z * 0.22; for (let i = -2; i <= 2; i++) { const k = Math.abs(i); if (dir === 1) P(cx + a - k, cy + i, '#b4afc8'); else if (dir === 3) P(cx - a + k, cy + i, '#b4afc8'); else if (dir === 2) P(cx + i, cy + a - k, '#b4afc8'); else P(cx + i, cy - a + k, '#b4afc8'); } } }
-    if ((o?.kind === 'generator' && o.station) || o?.wt) bigs.push([px, py, !!o.wt]);   // Build 307: the Power Station, drawn over its four tiles once the ground is down
-    else if (o && t.t !== 'house' && o.kind !== 'dcrate' && o.kind !== 'bigpart') { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
-      if (k === 'chest' || k === 'fchest') { R(px + m, py + m + 1, q, q - 1, '#8c5a2b'); R(px + m, py + m + 1, q, 2, '#b07a3e'); R(px + m, py + z / 2, q, 1, '#5a3a1e'); P(px + z / 2, py + z / 2, '#f6c453'); }
-      else if (k === 'sprinkler') { R(px + m, py + m, q, q, '#5c6273'); R(px + z / 2 - 1, py + m + 1, 2, q - 2, '#7fb4e6'); R(px + m + 1, py + z / 2 - 1, q - 2, 2, '#7fb4e6'); }
-      else if (k === 'generator') { R(px + m, py + m + 1, q, q - 1, '#b8453a'); R(px + m, py + m + 1, q, 1, '#e07060'); P(px + z / 2, py + z / 2, '#f6c453'); }
-      else if (k === 'pump') { const cx = px + z / 2, cy = py + z / 2; for (let i = -3; i <= 3; i++) { P(cx + i, cy + i, '#f0e6d0'); P(cx + i, cy - i, '#f0e6d0'); } P(cx, cy, '#8c5a2b'); }
-      else if (t.kfloor) { R(px + m, py + m, q, q, '#6e3424'); R(px + m + 1, py + m + 1, q - 2, 2, '#f6c453'); }   // a kitchen station, lit
-      else { R(px + m, py + m, q, q, '#46405a'); R(px + m, py + m, q, 1, '#6a6488'); P(px + z / 2, py + z / 2 - 1, '#f6c453'); } }   // a machine, its lamp lit
-    if (o?.kind === 'dcrate') { R(px + 2, py + 2, z - 4, z - 4, '#8c5a2b'); R(px + 2, py + 2, z - 4, 2, '#c08a4a'); R(px + 2, py + z / 2, z - 4, 1, '#5a3a1e'); }
+    // what stands on it (a layer draws its own over the dimmed ground instead)
+    { const o = t.obj; if ((o?.kind === 'generator' && o.station) || o?.wt) bigs.push([px, py, !!o.wt]); }   // Build 307: the four-tile builds, drawn once the ground is down
+    if (layer === 'all') stuff(x, y, px, py, t);
     if (L.area) { const b = box[L.area] || (box[L.area] = { x0: x, y0: y, x1: x, y1: y, n: 0, sx: 0, sy: 0 }); b.x0 = Math.min(b.x0, x); b.y0 = Math.min(b.y0, y); b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y); b.n++; b.sx += x; b.sy += y; }
     if (L.area === 'fields') { count.fields++; if (t.tilled) count.beds++; if (t.crop && !t.crop.dead) count.crops++; } if (L.area === 'kitchen') count.kitchen++;
   }
-  for (const [px, py, wt] of bigs) { if (wt) { R(px + 3, py + 3, z * 2 - 6, z * 2 - 6, '#6a4a2a'); R(px + 5, py + 5, z * 2 - 10, z * 2 - 10, '#a8743f'); R(px + 7, py + 7, z * 2 - 14, z * 2 - 14, '#4f8fcf'); R(px + 8, py + 8, 3, 2, '#9fd0f5'); continue; } R(px + 2, py + 2, z * 2 - 4, z * 2 - 4, '#8f3730'); R(px + 3, py + 3, z * 2 - 6, z * 2 - 6, '#b8453a'); R(px + 3, py + 3, z * 2 - 6, 1, '#f6c453'); for (const a of [0.6, 1.4]) R(px + a * z - 1, py + 0.8 * z - 1, 3, 3, '#f6c453'); }   // Build 308: the water tower, a tank seen from above
+  const big = (px, py, wt) => { if (wt) { R(px + 3, py + 3, z * 2 - 6, z * 2 - 6, '#6a4a2a'); R(px + 5, py + 5, z * 2 - 10, z * 2 - 10, '#a8743f'); R(px + 7, py + 7, z * 2 - 14, z * 2 - 14, '#4f8fcf'); R(px + 8, py + 8, 3, 2, '#9fd0f5'); return; } R(px + 2, py + 2, z * 2 - 4, z * 2 - 4, '#8f3730'); R(px + 3, py + 3, z * 2 - 6, z * 2 - 6, '#b8453a'); R(px + 3, py + 3, z * 2 - 6, 1, '#f6c453'); for (const a of [0.6, 1.4]) R(px + a * z - 1, py + 0.8 * z - 1, 3, 3, '#f6c453'); };   // Build 308: the water tower, a tank seen from above
+  if (layer === 'all') for (const [px, py, wt] of bigs) big(px, py, wt);
   // ---- the house under its roof, the well ----
   { const Hs = BUILDINGS.house, hx = (Hs.x - V.x0) * z, hy = (Hs.y - V.y0) * z, hw = Hs.w * z, hh = Hs.h * z;
     R(hx + 3, hy + 4, hw, hh, 'rgba(30,20,10,0.35)'); R(hx, hy, hw, hh, '#9a4a3a'); for (let yy = 4; yy < hh; yy += 4) R(hx, hy + yy, hw, 1, '#7a3428'); R(hx, hy, hw, 2, '#c0644e'); R(hx + hw / 2 - 1, hy, 2, hh, '#7a3428');
@@ -101,6 +107,32 @@ export function drawFarmMap(state, z = 12, others = []) {   // Build 282: others
     R(vx + vw - z, vy + 3, z, vh - 6, cab); R(vx + vw - z * 0.55, vy + 5, z * 0.4, vh - 10, '#cfe6f5'); for (const wx of [vx + z * 0.6, vx + vw - z * 1.6, vx + vw - z * 0.5]) { R(wx - 2, vy, 4, 2, '#1c1c22'); R(wx - 2, vy + vh - 2, 4, 2, '#1c1c22'); } };
   for (const b of S.truckBays(state)) { const T = S.truckSpotOf(state, b); if (tileAt(w, T.x, T.y)?.t === 'truck' || tileAt(w, T.x + 1, T.y)?.t === 'truck') vehicle(T, '#8a6a44', '#6a4e30', '#4f8fcf', T.w); }
   if (state.van && w.vanyard) { const Vs = vanSpotOf(state.van.level || 0); if ([0, 1, 2].some(k => tileAt(w, Vs.x + k, Vs.y)?.t === 'van')) vehicle(Vs, '#efe3c4', '#4a7f3a', '#dcd0b0', Vs.w); }
+  // Build 309: a layer: everything else dimmed, and one network drawn clear over it as connected runs, with its own marks
+  if (layer !== 'all') {
+    R(0, 0, W * z, H * z, 'rgba(14,22,12,0.62)');
+    const lw = Math.max(2, Math.round(z / 4)), at = (x, y) => [(x - V.x0) * z, (y - V.y0) * z];
+    const runs = (has, col) => { for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) { const t = tileAt(w, x, y); if (!has(t, x, y)) continue; const [px, py] = at(x, y), cx = px + z / 2 - lw / 2, cy = py + z / 2 - lw / 2, k = col(x, y);
+      R(cx - 1, cy - 1, lw + 2, lw + 2, 'rgba(0,0,0,0.35)'); R(cx, cy, lw, lw, k);
+      if (has(tileAt(w, x + 1, y), x + 1, y)) R(cx, cy, z + lw, lw, k); if (has(tileAt(w, x, y + 1), x, y + 1)) R(cx, cy, lw, z + lw, k); } };
+    const dot = (x, y, col, r = Math.max(2, Math.round(z / 4))) => { const [px, py] = at(x, y), cx = Math.round(px + z / 2), cy = Math.round(py + z / 2); R(cx - r - 1, cy - r - 1, r * 2 + 3, r * 2 + 3, '#1c140e'); R(cx - r, cy - r, r * 2 + 1, r * 2 + 1, col); };
+    if (layer === 'water') {
+      const Pr = S.pressure(state), Wl = BUILDINGS.well, idx = (x, y) => y * w.w + x;
+      runs(t => !!t?.pipe, (x, y) => Pr.wet.has(idx(x, y)) ? '#5aa8f0' : '#8b93a6');
+      { const [px, py] = at(Wl.x, Wl.y); R(px, py, z, z, '#1c140e'); R(px + 1, py + 1, z - 2, z - 2, '#7a7468'); R(px + 3, py + 3, z - 6, z - 6, '#4f8fcf'); P(px + 4, py + 4, '#cfe8fb'); }
+      for (const [px, py, wt] of bigs) if (wt) big(px, py, wt);
+      for (const { x, y, t } of S.pumpTiles(state)) if (!t.obj.wt) { const [px, py] = at(x, y), cx = px + z / 2, cy = py + z / 2, on = S.pumpInFlow(state, x, y), k = on ? '#ffffff' : '#9a9a9a'; for (let i = -3; i <= 3; i++) { R(cx + i - 1, cy + i - 1, 2, 2, k); R(cx + i - 1, cy - i - 1, 2, 2, k); } }
+      for (const { x, y } of S.sprinklerTiles(state)) dot(x, y, S.sprinklerFed(state, x, y) ? '#7fe07f' : '#e0605a');
+    } else if (layer === 'power') {
+      runs(t => !!t?.line, (x, y) => S.linePowered(state, x, y) ? '#f6c453' : '#8b8478');
+      for (const [px, py, wt] of bigs) if (!wt) big(px, py, wt);
+      for (const { x, y, t } of S.generatorTiles(state)) if (!t.obj.station) { const [px, py] = at(x, y), live = S.generatorLive(state, x, y); R(px + 1, py + 1, z - 2, z - 2, '#1c140e'); R(px + 2, py + 2, z - 4, z - 4, live ? '#d9574a' : '#7a4a44'); R(px + 2, py + 2, z - 4, 1, live ? '#f6c453' : '#9a8a70'); }
+      for (const { x, y } of S.fuelTankTiles(state)) { const [px, py] = at(x, y); R(px + 2, py + 1, z - 4, z - 2, '#1c140e'); R(px + 3, py + 2, z - 6, z - 4, '#b84a3c'); }
+      for (const { x, y, t } of S.machineTiles(state)) if (t.line) dot(x, y, t.obj.off ? '#8b8478' : S.machinePowered(state, x, y) ? '#7fe07f' : '#e0605a', Math.max(1, Math.round(z / 6)));
+    } else if (layer === 'belts') {
+      const ON_BELTS = ['sprinkler', 'pump', 'generator', 'fueltank', 'bigpart'];   // what has nothing to do with belts stays dimmed
+      for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) { const t = tileAt(w, x, y); if (t?.belt || (t?.obj && t.t !== 'house' && !ON_BELTS.includes(t.obj.kind))) { const [px, py] = at(x, y); stuff(x, y, px, py, t, true); } }
+    }
+  }
   // land to buy: a dotted outline round each chunk
   ctx.strokeStyle = 'rgba(232,240,200,0.6)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   for (let cy = CHUNK_RANGE.cyMin; cy <= CHUNK_RANGE.cyMax; cy++) for (let cx = CHUNK_RANGE.cxMin; cx <= CHUNK_RANGE.cxMax; cx++) { if (ownsChunk(w, cx, cy)) continue; const o = chunkOrigin(cx, cy); count.buy++; ctx.strokeRect((o.x - V.x0) * z + 1.5, (o.y - V.y0) * z + 1.5, CHUNK * z - 3, CHUNK * z - 3); }

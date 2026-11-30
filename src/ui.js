@@ -1024,7 +1024,18 @@ export class UI {
   openMap() {
     const s = this.state;
     this.show('Farm map', body => {
-      const M = drawFarmMap(s, 12, this.game.coop?.others() || []), c = M.canvas; c.className = 'farm-map'; body.appendChild(c);
+      // Build 309: layers: everything, or one network drawn clear over the rest
+      const LAYERS = [['all', 'Everything'], ['water', 'Water'], ['power', 'Power'], ['belts', 'Belts']], layer = LAYERS.some(([k]) => k === this.mapLayer) ? this.mapLayer : 'all';
+      { const tabs = el('div', 'fm-tabs'); for (const [k, nm] of LAYERS) { const b = el('button', 'small' + (k === layer ? ' on' : ''), nm); b.onclick = () => { this.mapLayer = k; this.openMap(); }; tabs.appendChild(b); } body.appendChild(tabs); }
+      const M = drawFarmMap(s, 12, this.game.coop?.others() || [], layer), c = M.canvas; c.className = 'farm-map'; body.appendChild(c);
+      if (layer !== 'all') {
+        const Pr = S.pressure(s), net = S.lineNet(s), made = Math.round(net.cap.reduce((a, b) => a + b, 0)), drawn = Math.round(net.used.reduce((a, b) => a + b, 0)), belts = s.world.tiles.filter(t => t.belt).length;
+        const L = { water: { fact: `${Pr.on.size} of ${Pr.fed} sprinklers on the pipe running · ${Pr.running} ${Pr.running === 1 ? 'pump' : 'pumps'} in the flow`, items: [['Pipe the water reaches', '#5aa8f0'], ['Dry pipe', '#8b93a6'], ['Sprinkler running', '#7fe07f'], ['Sprinkler dry', '#e0605a'], ['Pump in the flow (white X)', '#ffffff']] },
+          power: { fact: `${made} power made · ${drawn} drawn`, items: [['Powered line', '#f6c453'], ['Dead line', '#8b8478'], ['Generator', '#d9574a'], ['Machine running', '#7fe07f'], ['Machine without power', '#e0605a']] },
+          belts: { fact: `${belts} tiles of belt`, items: [['Belt (arrows: the way it runs)', '#7d6fc4'], ['Machine', '#46405a'], ['Chest or crate', '#8c5a2b'], ['Kitchen station', '#6e3424']] } }[layer];
+        const key = el('div', 'fm-key fm-one'), col = el('div', 'fm-group'); col.appendChild(el('div', 'fm-fact', esc(L.fact))); for (const [nm, cl] of L.items) { const r = el('div', 'fm-item'); const sw = el('span', 'fm-sw'); sw.style.background = cl; r.appendChild(sw); r.appendChild(document.createTextNode(nm)); col.appendChild(r); } key.appendChild(col); body.appendChild(key);
+        body.appendChild(el('div', 'pc-note', 'Everything else is dimmed so this one reads clearly. M opens and closes the map.')); return;
+      }
       const k = M.count, trucks = S.truckBays(s).length, all = (CHUNK_RANGE.cxMax - CHUNK_RANGE.cxMin + 1) * (CHUNK_RANGE.cyMax - CHUNK_RANGE.cyMin + 1), own = all - k.buy;
       const facts = { Fields: `${k.fields} tiles of farmland, ${k.beds} beds, ${k.crops} growing`, Kitchen: s.kitchen?.on ? `${k.kitchen} tiles of kitchen floor` : 'Not built yet', Delivery: s.truck ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'}, ${S.allTruckSlots(s)} crate slots${s.van ? `; the ${S.vanTier(s).name.toLowerCase()}, ${S.vanSlots(s)}` : ''}` : 'The porch crate', Home: `${own} of ${all} plots of land owned` };
       const key = el('div', 'fm-key');
