@@ -64,7 +64,7 @@ export class Coop {
   get inLobby() { return this.role === 'guest' && !this.own; }      // linked, waiting for the host to press Play
   get phase() { return this.game.title ? 'lobby' : 'play'; }          // the host: the lobby is the title screen
   // close every link on purpose: no "the link closed" messages for it
-  hush() { const ls = this.links; this.links = []; for (const l of ls) { l.onClose = null; l.close(); l.C?.skel?.remove(); } }
+  hush() { const ls = this.links; this.links = []; for (const l of ls) { if (l.state === 'open') l.send({ t: 'bye' }); l.onClose = null; setTimeout(() => l.close(), 150); l.C?.skel?.remove(); } }   // Build 317: a goodbye first, so a leaving isn't taken for a drop
   // Build 280: how the link is going, for the Co-op panel: who ('host' or 'guest'), kind ('wait', 'busy', 'ok', 'fail') and words
   say(who, kind, text) { this.status = kind ? { who, kind, text } : null; this.redraw(); }
   redraw() { if (this.ui.openPanel?.key === 'coop') this.ui.refresh(); this.ui.coopBanner?.(); }
@@ -79,7 +79,7 @@ export class Coop {
     if (this.role === 'guest' || this.role === 'joining') throw new Error('Leave the game you joined first');
     if (this.guests.length >= this.max - 1) throw new Error(`The game is full: ${this.max} players at most`);
     this.role = 'host'; if (this.pending && this.pending.state !== 'open') this.pending.close(); this.status = null;
-    const L = this.pending = new Link({ onOpen: () => this.say('host', 'busy', 'Linked. Saying hello…'), onMsg: (m, l) => this.hostMsg(m, l), onClose: l => this.gone(l) });
+    const L = this.pending = new Link({ onOpen: () => this.say('host', 'busy', 'Linked. Saying hello…'), onMsg: (m, l) => this.hostMsg(m, l), onClose: l => this.gone(l), onState: (st, l) => this.shaky(st, l.name) });
     this.links.push(L); return await L.offer();
   }
   async acceptReply(code) {
@@ -103,7 +103,8 @@ export class Coop {
   // hands, where they stand and point, and a screen and speaker of their own (words and sounds go to them)
   makeCtx(l) {
     const s = this.game.state, book = s.coopPlayers || (s.coopPlayers = {}), own = book[l.name] || (book[l.name] = freshOwn()), [dx, dy] = SPOTS[l.slot % SPOTS.length];
-    const C = { slot: l.slot, name: l.name, link: l, own, g: hands(), place: { at: false, room: 'square', farmPos: null }, player: { x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', name: l.name }, wx: PLAYER_START.x, wy: PLAYER_START.y, sent: '' };
+    const back = this.spots?.get(l.name); this.spots?.delete(l.name);
+    const C = { slot: l.slot, name: l.name, link: l, own, g: hands(), place: { at: false, room: 'square', farmPos: null }, player: { x: back ? back.x : PLAYER_START.x + dx, y: back ? back.y : PLAYER_START.y + dy, dir: back?.dir || 'down', name: l.name }, wx: PLAYER_START.x, wy: PLAYER_START.y, sent: '' };
     let lastNote = 0; const send = m => l.send(m);
     // Build 285: their screen. Words go to them; a panel opened for them is drawn here on a hidden copy, as them, and sent
     C.ui = new Proxy({}, { get: (_, k) => {
@@ -303,6 +304,7 @@ export class Coop {
   }
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
+    if (m.t === 'bye') { l.bye = true; return; }   // Build 317: they meant to go
     if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; P.emo = m.emo || null; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
       const C = l.C; if (C && !C.trip && performance.now() - (C.placeSent || 0) > 900) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.player.sit = m.sit || null; C.g.moving = !!m.moving; this.carryWheels(C); if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouseHeld = !!m.held && C.g.mouseHeld; const n = C.own.inventory?.slots?.length || 1; if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0)); } return; }
     if (m.t === 'in' && m.k === 'cz' && l.C) { this.czDo(l.C, m); return; }
@@ -368,11 +370,20 @@ export class Coop {
     if (this.role === 'host') { const ps = this.phase === 'play' ? this.poses() : []; return [...this.peers.values()].filter(P => P.seen).map(P => ({ ...(ps.find(q => q.slot === P.slot) || {}), x: P.x, y: P.y, walkT: P.walkT, moving: P.moving })).filter(P => P.place === here); }
     if (!this.visiting) return []; return [...this.peers.values()].filter(P => P.seen && P.place === here);
   }
+  panelState() { return this.ui.coopUI || (this.ui.coopUI = { code: '', hostIn: '', joinIn: '', reply: '', err: '', busy: '', mode: '', name: '' }); }   // the Co-op panel's own fields (see ui.openCoop)
+  // Build 317: a link going quiet and coming back, said on both sides
+  shaky(st, who) {
+    if (!who) return;
+    if (st === 'disconnected') { this.wobbly = true; this.ui.toast(`The link to ${who} is shaky: holding on…`); }
+    else if (st === 'connected' && this.wobbly) { this.wobbly = false; this.ui.toast(`Back in touch with ${who}`); }
+  }
   gone(l) {
+    if (l.name && l.C && !l.C.place?.at) (this.spots || (this.spots = new Map())).set(l.name, { x: l.C.player.x, y: l.C.player.y, dir: l.C.player.dir });   // Build 317: back where they stood
+    if (l.name && !l.bye && this.phase === 'play') Object.assign(this.panelState(), { mode: 'host', code: '', hostIn: '', err: '' });   // the panel ready to make them a new code
     this.links = this.links.filter(x => x !== l); if (this.pending === l) this.pending = null;
     if (l.tried && !l.name && !l.old) this.say('host', 'fail', NO_LINK);   // the reply was pasted but the link never opened
     l.C?.skel?.remove();
-    if (l.name) { this.peers.delete(l.slot); this.ui.toast(`${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
+    if (l.name) { this.peers.delete(l.slot); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home
     if (!this.links.length && this.role === 'host') this.role = null; this.redraw();
   }
@@ -381,12 +392,13 @@ export class Coop {
   // ---------- a guest ----------
   async join(code) {
     if (this.role === 'host' && this.guests.length) throw new Error('Friends are in your game: close it first');
-    this.hush(); this.role = 'joining'; this.status = null; this.lobby = null; this.peers.clear(); this.myName = this.game.state.player.name || 'Guest';
+    this.hush(); this.role = 'joining'; this.status = null; this.lobby = null; this.peers.clear(); this.byeFrom = false; this.myName = this.game.state.player.name || 'Guest';
     const L = new Link({ onOpen: l => { l.send({ t: 'hello', name: this.myName, build: CONFIG.build, look: playerLook() }); this.say('guest', 'busy', 'Linked. Saying hello…'); }, onMsg: m => this.guestMsg(m), onClose: () => this.lost(),
-      onState: st => { if (st === 'connecting') this.say('guest', 'busy', 'The host pasted your reply. Linking…'); } });
+      onState: st => { if (st === 'connecting') this.say('guest', 'busy', 'The host pasted your reply. Linking…'); else this.shaky(st, this.host); } });
     this.links.push(L); const reply = await L.answer(code); this.say('guest', 'wait', 'Waiting for the host to paste your reply. It keeps: no rush.'); return reply;
   }
   async guestMsg(m) {
+    if (m.t === 'bye') { this.byeFrom = true; return; }   // Build 317: the host closed the game on purpose
     if (m.t === 'welcome') { this.host = m.host || 'the host'; this.slot = m.slot || 1; this.look = m.look | 0; this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
     if (m.t === 'old') { this.old = m.build; return; }
     if (m.t === 'full') { this.full = m.max; return; }
@@ -452,7 +464,8 @@ export class Coop {
     this.role = null; this.host = ''; this.status = null; this.lobby = null; this.peers.clear(); this.ui.closePanel(); this.ui.coopBanner?.(); if (msg) this.ui.toast(msg);
   }
   lost() {
-    if (this.own) return this.leave(`The link to ${this.host} closed. Their farm is saved on their computer; you are back on your own.`);
+    if (this.own && this.byeFrom) { this.byeFrom = false; return this.leave(`${this.host} closed the game. Their farm is saved on their computer; you are back on your own.`); }
+    if (this.own) { const who = this.host; this.leave(); this.say('guest', 'fail', `The link to ${who} dropped. You are back on your own farm. Ask ${who} for a new code and paste it below: your things on their farm wait for you.`); Object.assign(this.panelState(), { mode: 'join', joinIn: '', reply: '', err: '' }); this.ui.openCoop(); return; }   // Build 317: straight back to the join steps
     if (this.role !== 'joining' && this.role !== 'guest') return;   // not in a game yet: say why on the panel, which stays open
     const old = this.old, full = this.full, was = this.role === 'guest' ? this.host : ''; this.old = null; this.full = null; this.hush(); this.role = null; this.lobby = null; this.peers.clear();
     this.say('guest', 'fail', old ? `The host has a different version of the game (build ${old}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.` : full ? `That game is full: ${full} players at most.` : was ? `${was} closed the game.` : NO_LINK);
