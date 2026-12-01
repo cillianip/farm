@@ -680,6 +680,11 @@ export function pumpSprite(level = 0, frame = 0) {
   });
 }
 // A tall sprite as a pocket icon: scaled to fit a 16×16 slot (the windmill is two tiles tall).
+// Build 318: one drying tray on its own, seeds spread on it, for the catalogue (so it isn't the rack again)
+export const trayIcon = () => sprite('tray-icon', 16, 16, P => {
+  P.rect(1, 6, 14, 7, '#6b4423'); P.rect(2, 7, 12, 5, '#c8955a'); P.rect(2, 7, 12, 1, '#dcae74'); P.rect(1, 12, 14, 1, '#4a2e16'); P.rect(2, 13, 2, 1, '#4a2e16'); P.rect(12, 13, 2, 1, '#4a2e16');
+  for (const [x, y, c] of [[3, 9, '#5a3a1e'], [5, 8, '#e8c07a'], [6, 10, '#5a3a1e'], [8, 9, '#e8c07a'], [9, 8, '#5a3a1e'], [10, 10, '#e8c07a'], [12, 9, '#5a3a1e'], [4, 11, '#e8c07a'], [11, 11, '#5a3a1e'], [7, 11, '#5a3a1e']]) P.px(x, y, c);
+});
 export const seedRackIcon = () => fitIcon('seedrack-icon', seedRackSprite(0));   // Build 195: another rack or bin, as a pocket icon
 export const compostBinIcon = () => fitIcon('compostbin-icon', compostSprite(0));
 export function fitIcon(key, img) {
@@ -846,7 +851,7 @@ export const EMOTES = [
   { id: 'wave', name: 'Wave', body: true, ms: 1600 }, { id: 'sit', name: 'Sit down', body: true, ms: Infinity }, { id: 'lie', name: 'Lie down', body: true, ms: Infinity }, { id: 'tumble', name: 'Tumble', body: true, ms: 1000 },
 ];
 export function emoteIcon(id) {
-  return sprite(`emote:${id}`, 9, 9, P => {
+  return sprite(`emote2:${id}`, 9, 9, P => {
     const O = '#3b2314', face = col => { for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const d = (x - 4) ** 2 + (y - 4) ** 2; if (d <= 17) P.px(x, y, d >= 11 ? O : col); } P.px(2, 2, '#fff6c8'); };
     if (id === 'happy') { face('#f6c453'); P.px(3, 3, O); P.px(5, 3, O); P.px(2, 5, O); P.px(6, 5, O); P.rect(3, 6, 3, 1, O); }
     else if (id === 'laugh') { face('#f6c453'); P.px(2, 3, O); P.px(3, 2, O); P.px(5, 2, O); P.px(6, 3, O); P.rect(2, 5, 5, 2, O); P.rect(3, 6, 3, 1, '#d9574a'); }
@@ -854,7 +859,7 @@ export function emoteIcon(id) {
     else if (id === 'angry') { face('#e8705e'); P.px(2, 2, O); P.px(3, 3, O); P.px(6, 2, O); P.px(5, 3, O); P.rect(3, 6, 3, 1, O); }
     else if (id === 'wow') { P.rect(3, 0, 3, 6, O); P.rect(4, 0, 1, 5, '#e0503f'); P.rect(3, 6, 3, 3, O); P.px(4, 7, '#e0503f'); }
     else if (id === 'huh') { const Q = '#3f8fd6'; P.rect(2, 0, 5, 1, O); P.px(1, 1, O); P.px(7, 1, O); P.rect(2, 1, 5, 1, Q); P.px(1, 2, O); P.px(2, 2, Q); P.px(6, 2, Q); P.px(7, 2, O); P.px(6, 3, Q); P.px(7, 3, O); P.rect(4, 4, 2, 1, Q); P.px(6, 4, O); P.px(4, 5, Q); P.px(3, 5, O); P.px(5, 5, O); P.rect(3, 7, 3, 2, O); P.px(4, 7, Q); }
-    else if (id === 'sleepy') { const Z = '#5a6fb8'; P.rect(3, 0, 4, 1, Z); P.px(5, 1, Z); P.px(4, 2, Z); P.rect(3, 3, 4, 1, Z); P.rect(0, 5, 3, 1, Z); P.px(1, 6, Z); P.rect(0, 7, 3, 1, Z); }
+    else if (id === 'sleepy') { const E = '#8a6234'; face('#f6c453'); P.rect(2, 4, 2, 1, O); P.rect(5, 4, 2, 1, O); P.rect(2, 5, 2, 1, E); P.rect(5, 5, 2, 1, E); P.px(4, 7, O); }   // Build 318: lids half down over the eyes, a small yawn
     else if (id === 'thumbs') { const S = '#f1c7a1', D = '#c98f6a'; P.rect(3, 0, 2, 4, O); P.px(4, 1, S); P.px(4, 2, S); P.rect(1, 4, 7, 5, O); P.rect(2, 4, 5, 4, S); P.rect(5, 5, 2, 1, D); P.rect(5, 7, 2, 1, D); P.rect(0, 4, 1, 5, '#4b7fc4'); }
     else if (id === 'wave') { const S = '#f1c7a1'; P.rect(1, 3, 7, 6, O); for (const x of [1, 3, 5]) P.rect(x, 0, 3, 4, O); for (const x of [2, 4, 6]) P.rect(x, 1, 1, 3, S); P.rect(2, 4, 5, 4, S); P.rect(8, 4, 1, 3, O); P.px(7, 5, S); }
     else { const F = '#4b7fc4', H = '#f1c7a1';   // the body ones: a little figure
@@ -866,7 +871,7 @@ export function emoteIcon(id) {
 }
 // the speech bubble an emote shows in (13×12): white, outlined, a tail down toward the head
 export function emoteBubble(id) {
-  return sprite(`bubble:${id}`, 13, 13, (P, ctx) => {
+  return sprite(`bubble2:${id}`, 13, 13, (P, ctx) => {
     const O = '#3b2314'; P.rect(1, 0, 11, 1, O); P.rect(0, 1, 1, 9, O); P.rect(12, 1, 1, 9, O); P.rect(1, 10, 11, 1, O); P.rect(1, 1, 11, 9, '#fffdf6'); P.rect(1, 9, 11, 1, '#e6dccb');
     P.rect(4, 10, 3, 1, '#fffdf6'); P.px(4, 11, O); P.px(6, 11, O); P.px(5, 11, '#fffdf6'); P.px(5, 12, O); P.px(3, 10, O); P.px(7, 10, O);
     ctx.drawImage(emoteIcon(id), 2, 1);

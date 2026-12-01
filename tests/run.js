@@ -3671,6 +3671,17 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 318: Q drops what is in hand in front of you; others pick it up by walking over it, you only once you have stepped away', () => {
+  const s = arm(newFarm(12)), carrot = byName(s, 'Carrot'), p = s.player; p.name = 'Cillian'; p.dir = 'right';
+  addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 5 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop');
+  assert.ok(S.dropHeld(s, ci, false).ok); assert.equal(s.drops.length, 1); assert.equal(s.drops[0].item.qty, 1, 'Shift+Q: one');
+  assert.ok(S.dropHeld(s, ci, true).ok); assert.equal(s.inventory.slots[ci], null); assert.equal(s.drops[1].item.qty, 4); assert.ok(s.drops[1].x > p.x, 'in front');
+  assert.equal(S.pickDrops(s), 0, 'not back into your own hands at once');
+  const x0 = p.x; p.x += 2; S.pickDrops(s); p.x = x0 + 0.6; assert.equal(S.pickDrops(s), 5, 'stepped away and back: both piles'); assert.equal(s.drops.length, 0);
+  assert.ok(!S.dropHeld(s, s.inventory.slots.findIndex(i => !i), true).ok, 'empty hands drop nothing');
+  // someone else picks it up straight away
+  assert.ok(S.dropHeld(s, s.inventory.slots.findIndex(i => i?.kind === 'crop'), true).ok); p.name = 'Sam'; p.x = s.drops[0].x; p.y = s.drops[0].y; assert.equal(S.pickDrops(s), 5);
+});
 await test('Build 315: a fuel tank hooks to one generator beside it, a Power Station by any side, one tank each; the fuel truck fills it at night and the paper counts the bill', () => {
   const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000;
   let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2, 3, 4].every(dx => [0, 1, 2].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };

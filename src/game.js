@@ -219,7 +219,8 @@ export class Game {
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (this.trip?.walk) { if (k === 'tab') { e.preventDefault(); this.spectate = this.coop?.nextWatch(this.spectate) ?? null; return; } if (!['m', 'p', 'escape'].includes(k)) return; }   // Build 289: on the walk: the map, the plan, the settings, a look at the farm
-      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
+      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'q', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
+      if (k === 'q' && !e.repeat && !this.ui.openPanel && !this.trip && !this.sleeping) { if (this.coop?.visiting) this.coop.input('drop', { all: !e.shiftKey }); else this.dropKey(!e.shiftKey); return; }   // Build 318: drop what is in hand (Shift: just one)
       if (this.coop?.visiting && !this.trip?.walk && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
@@ -782,6 +783,7 @@ export class Game {
       else this.nudgeAt = null;
     }
     this.moving = false;
+    if (!this.coop?.visiting) this.pickTick();   // Build 318: walking over what was dropped (a guest's runs on the host)
     this.pressTick(dt);
     if (this.ui.openPanel?.tick) { this.panelT = (this.panelT || 0) + dt; if (this.panelT > 0.5) { this.panelT = 0; this.ui.openPanel.tick(); } }
     if (!this.actionTick(dt)) {
@@ -925,7 +927,7 @@ export class Game {
       if (A.t >= (A.kind === 'load' ? FORK.load : FORK.lift)) this.forkAnim = null;
     }
   }
-  guestTick(dt) { this.pressTick(dt); this.actionTick(dt); this.dropAgainTick(); this.needsWords(); this.aimHit(); this.sweepTick(dt); this.forkAnimTick(dt); }
+  guestTick(dt) { this.pickTick(); this.pressTick(dt); this.actionTick(dt); this.dropAgainTick(); this.needsWords(); this.aimHit(); this.sweepTick(dt); this.forkAnimTick(dt); }
   followCam(s) {
     // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
     const V = HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
@@ -1359,6 +1361,7 @@ export class Game {
     } });
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
     this.pushPrints(ctx, cx, cy, drawables);
+    this.pushDrops(ctx, s, cx, cy, now, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);
     if (this.bird) {
@@ -1407,8 +1410,7 @@ export class Game {
     // drying progress over the seed rack
     for (const SR of racks) { const shownTray = S.activeTray(s, SR.rack); if (!shownTray || S.seedRackReady(s, SR.rack)) continue; const bx = SR.x * T - cx + 8, by = (SR.y + 1) * T - cy - 28 * CONFIG.scale - 6, bw = T - 16, f = S.trayProgress(s, shownTray); ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6); ctx.fillStyle = '#e8a23b'; ctx.fillRect(bx, by, Math.round(bw * Math.max(0, Math.min(1, f))), 6); }
     // progress bar over the tile being worked
-    if (this.action && !['fill', 'drink', 'eat'].includes(this.action.type)) { const a = this.action, bx = a.x * T - cx + 8, by = a.y * T - cy - 10, bw = T - 16; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6); ctx.fillStyle = a.type === 'hoe' ? '#b5834f' : a.type === 'drop' || a.type === 'dry' || a.type === 'compost' ? '#f6c453' : '#3f8fd6'; ctx.fillRect(bx, by, Math.round(bw * a.t / a.dur), 6); }
-    else if (this.action) { const a = this.action, bx = Math.round(p.x * T) - cx - 24, by = py - 14; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, 52, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, 48, 6); ctx.fillStyle = a.type === 'eat' ? '#f6c453' : '#3f8fd6'; ctx.fillRect(bx, by, Math.round(48 * a.t / a.dur), 6); }
+    if (!this.coop?.visiting && this.action) this.drawActBar(ctx, this.action, p.x, p.y, cx, cy);   // a co-op guest's own comes from the host (see pushPlayer)
     // cursor: outline the soil tile, or highlight the object under the mouse with a prompt
     if (this.mouse.inside && !this.ui.openPanel) {
       const hit = this.hit, u = CONFIG.scale;
@@ -1434,7 +1436,7 @@ export class Game {
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
     { const E = this.emoteOf(null, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, p.x, p.y, cx, cy, now) }); }   // Build 310: over everything
-    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
+    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); if (me?.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, me.act, p.x, p.y, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
@@ -1465,9 +1467,25 @@ export class Game {
     if (!P.emo) return null; const seen = (this.emoSeen ||= {}), k = P.slot ?? 'me'; if (seen[k]?.n !== P.emo.n) seen[k] = { n: P.emo.n, at: now }; return { id: P.emo.id, at: seen[k].at, n: P.emo.n };
   }
   // the bubble over the head: pops up a couple of pixels, fades at the end; kept on the screen
+  // Build 318: what lies dropped on the ground, bobbing a little over its shadow
+  pushDrops(ctx, s, cx, cy, now, drawables) {
+    const u = CONFIG.scale; (s.drops || []).forEach((d, i) => { const img = itemSprite(d.item, s.species); if (!img) return; const x = Math.round(d.x * T - cx), y = Math.round(d.y * T - cy), b = Math.round(Math.abs(Math.sin(now / 420 + i)) * 2) * u;
+      drawables.push({ y: d.y, draw: () => { ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.fillRect(x - 4 * u, y - u, 8 * u, 2 * u); ctx.drawImage(img, x - 5 * u, y - 11 * u - b, 10 * u, 10 * u); if (d.item.qty > 1) { ctx.font = `${3 * u}px "Press Start 2P", monospace`; ctx.fillStyle = '#3b2314'; ctx.fillText(String(d.item.qty), x + 3 * u + 1, y - 2 * u - b + 1); ctx.fillStyle = '#fff6d8'; ctx.fillText(String(d.item.qty), x + 3 * u, y - 2 * u - b); } } }); });
+  }
+  // Build 318: Q drops what is in hand in front of you; walking over a drop picks it up
+  dropKey(all) { const r = S.dropHeld(this.state, this.selected, all); if (r.msg) this.ui.toast(r.msg); if (r.ok) { const p = this.state.player; this.addFloat(r.float, p.x, p.y - 1.1, '#ffffff'); this.sound.play('drop'); this.save(); if (this.coop) this.coop.dirty = true; this.ui.renderHotbar?.(); } }
+  pickTick() { const n = S.pickDrops(this.state); if (!n) return; const p = this.state.player; this.addFloat(`+${n}`, p.x, p.y - 1.1, '#f6c453'); this.sound.play('pickup'); this.save(); if (this.coop) this.coop.dirty = true; this.ui.renderHotbar?.(); }
+  // the bar over what a farmer is working on (Build 318: anyone's, from their pose): over the tile for work on one, over the
+  // farmer for filling the can, a drink or a bite
+  drawActBar(ctx, a, fx, fy, cx, cy) {
+    const u = CONFIG.scale, tile = !['fill', 'drink', 'eat'].includes(a.type) && a.x != null, f = Math.max(0, Math.min(1, a.t / (a.dur || 1)));
+    const bw = tile ? T - 16 : 48, bx = tile ? a.x * T - cx + 8 : Math.round(fx * T) - cx - 24, by = tile ? a.y * T - cy - 10 : Math.round(fy * T) - cy - PLAYER_H * u + 3 * u - 14;
+    ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6);
+    ctx.fillStyle = a.type === 'hoe' ? '#b5834f' : a.type === 'drop' || a.type === 'dry' || a.type === 'compost' || a.type === 'eat' ? '#f6c453' : '#3f8fd6'; ctx.fillRect(bx, by, Math.round(bw * f), 6);
+  }
   drawBubble(ctx, E, x, y, cx, cy, now) {
-    const u = CONFIG.scale, t = now - E.at, img = emoteBubble(E.id), rise = t < 120 ? 2 : 0, left = CONFIG.emoteMs - t;
-    const bx = Math.max(4, Math.min(this.vw - 13 * u - 4, Math.round(x * T) - cx - Math.round(6.5 * u))), by = Math.max(4, Math.round(y * T) - cy - PLAYER_H * u + 3 * u - 14 * u + rise * u);
+    const u = CONFIG.scale, t = now - E.at, img = emoteBubble(E.id), hop = Math.round(3 * Math.abs(Math.sin(t * Math.PI / 340))), left = CONFIG.emoteMs - t;   // Build 318: it keeps hopping while it shows
+    const bx = Math.max(4, Math.min(this.vw - 13 * u - 4, Math.round(x * T) - cx - Math.round(6.5 * u))), by = Math.max(4, Math.round(y * T) - cy - PLAYER_H * u + 3 * u - 14 * u - hop * u);
     ctx.save(); if (left < 300) ctx.globalAlpha = Math.max(0, left / 300); ctx.drawImage(img, bx, by, 13 * u, 13 * u); ctx.restore();
   }
   // sat on the ground hugging the knees, flat on the back with the hat over the face (Build 312: poses of their own), or a
@@ -1507,7 +1525,7 @@ export class Game {
     ctx.drawImage(farmerSprite(P.look || 0, P.dir || 'down', frame), px, py, T, PLAYER_H * u);
   }
   // Build 281/289: the others where you are (the farm, the square, the cellar, the Vault or the Exchange)
-  pushOthers(ctx, s, cx, cy, now, drawables) { if (this.title || !this.coop) return; for (const P of this.coop.others()) { drawables.push({ y: P.y, draw: () => P.act !== undefined ? this.drawAs(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy) }); const E = this.emoteOf(P, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, P.x, P.y, cx, cy, now) }); } }
+  pushOthers(ctx, s, cx, cy, now, drawables) { if (this.title || !this.coop) return; for (const P of this.coop.others()) { drawables.push({ y: P.y, draw: () => P.act !== undefined ? this.drawAs(ctx, s, P, cx, cy, now) : this.drawFarmer(ctx, P, cx, cy) }); if (P.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, P.act, P.x, P.y, cx, cy) }); const E = this.emoteOf(P, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, P.x, P.y, cx, cy, now) }); } }
   // Build 282/284: any co-op farmer as they are, on any screen: on the forklift, behind the barrow, carrying, holding what is
   // in their hand, at work, with their food signs, in their look. The farmer drawing reads the game's own hands and the
   // farm's, so for this one figure they are made theirs (P is their pose from coop.poses); then everything is put back.

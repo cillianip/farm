@@ -104,7 +104,7 @@ export class Coop {
   makeCtx(l) {
     const s = this.game.state, book = s.coopPlayers || (s.coopPlayers = {}), own = book[l.name] || (book[l.name] = freshOwn()), [dx, dy] = SPOTS[l.slot % SPOTS.length];
     const back = this.spots?.get(l.name); this.spots?.delete(l.name);
-    const C = { slot: l.slot, name: l.name, link: l, own, g: hands(), place: { at: false, room: 'square', farmPos: null }, player: { x: back ? back.x : PLAYER_START.x + dx, y: back ? back.y : PLAYER_START.y + dy, dir: back?.dir || 'down', name: l.name }, wx: PLAYER_START.x, wy: PLAYER_START.y, sent: '' };
+    const C = { back: back || null, slot: l.slot, name: l.name, link: l, own, g: hands(), place: { at: false, room: 'square', farmPos: null }, player: { x: back ? back.x : PLAYER_START.x + dx, y: back ? back.y : PLAYER_START.y + dy, dir: back?.dir || 'down', name: l.name }, wx: PLAYER_START.x, wy: PLAYER_START.y, sent: '' };
     let lastNote = 0; const send = m => l.send(m);
     // Build 285: their screen. Words go to them; a panel opened for them is drawn here on a hidden copy, as them, and sent
     C.ui = new Proxy({}, { get: (_, k) => {
@@ -189,12 +189,13 @@ export class Coop {
   // a guest pressed, let go, right-clicked or swapped two pockets: the host does it as them, now
   guestInput(C, m) {
     const g = this.game; if (!C || this.phase !== 'play' || g.sleeping || g.intro || g.arrive) return;
-    if (C.trip) return; if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouse = g.guestMouse(C.wx, C.wy); const x0 = C.player.x, y0 = C.player.y, pl0 = `${!!C.place.at}|${C.place.room}`;
+    if (C.trip) return; if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min((C.own.inventory?.slots?.length || 1) - 1, m.sel | 0)); C.g.mouse = g.guestMouse(C.wx, C.wy); const x0 = C.player.x, y0 = C.player.y, pl0 = `${!!C.place.at}|${C.place.room}`;
     g.asGuest(C, () => {
       if (m.k === 'down') { g.mouseHeld = true; g.aimHit(); g.mouseDown(); }
       else if (m.k === 'up') { g.mouseHeld = false; g.lastHoldKey = null; g.holdT = 0; g.mouseUp(); }
       else if (m.k === 'right') { g.aimHit(); g.rightClick(); }
-      else if (m.k === 'e') { g.aimHit(); g.interactKey(); }   // Build 285: E opens what they stand by
+      else if (m.k === 'e') { g.aimHit(); g.interactKey(); }
+      else if (m.k === 'drop') g.dropKey(m.all !== false);   // Build 318: Q   // Build 285: E opens what they stand by
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
       else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
       else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan'].includes(m.m)) g.ui[m.m]();
@@ -320,7 +321,7 @@ export class Coop {
     this.peers.set(slot, { slot, name: l.name, look: l.look, x: 0, y: 0, tx: 0, ty: 0, dir: 'down', moving: false, walkT: 0, seen: false });
     l.send({ t: 'welcome', host: this.game.state.player.name || 'Host', build: CONFIG.build, slot, look: l.look });
     this.sendLobby();
-    if (this.phase === 'play') { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: false }); this.sendFarm(true); l.send({ t: 'own', own: l.C.own }); }
+    if (this.phase === 'play') { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: false, at: l.C.back }); this.sendFarm(true); l.send({ t: 'own', own: l.C.own }); }
     this.ui.toast(`${l.name} joined`); this.say('host', 'ok', `Linked: ${l.name} is in`); this.game.sound.play('ui');
   }
   // what the guests' lobby shows: who is in, and which farm
@@ -341,7 +342,7 @@ export class Coop {
     if (this.role === 'host') {
       const G = this.guests; if (!G.length) { this.sentPhase = this.phase; return; }
       const ph = this.phase;
-      if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: this.fresh }); l.send({ t: 'own', own: l.C.own }); } this.fresh = false; this.sendFarm(true); } else for (const l of G) { l.C?.skel?.remove(); l.C = null; } }
+      if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: this.fresh, at: l.C.back }); l.send({ t: 'own', own: l.C.own }); } this.fresh = false; this.sendFarm(true); } else for (const l of G) { l.C?.skel?.remove(); l.C = null; } }
       if (ph !== 'play') return;
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
@@ -399,11 +400,11 @@ export class Coop {
   }
   async guestMsg(m) {
     if (m.t === 'bye') { this.byeFrom = true; return; }   // Build 317: the host closed the game on purpose
-    if (m.t === 'welcome') { this.host = m.host || 'the host'; this.slot = m.slot || 1; this.look = m.look | 0; this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
+    if (m.t === 'welcome') { this.host = m.host || 'the host'; this.hostBuild = m.build; this.slot = m.slot || 1; this.look = m.look | 0; this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
     if (m.t === 'old') { this.old = m.build; return; }
     if (m.t === 'full') { this.full = m.max; return; }
     if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = mine.look | 0; } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
-    if (m.t === 'start') { this.fresh = !!m.fresh; return; }
+    if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; return; }   // Build 318: at: where they stood before a drop
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); for (const k of OWN_KEYS) g.state[k] = this.mine[k]; g.state.can.water = this.mine.canWater || 0; this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
@@ -432,13 +433,16 @@ export class Coop {
     const g = this.game, first = !this.own;
     if (first) {
       if (!g.title && !g.demo) g.save(); this.own = { state: g.state, title: g.title };
-      const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: PLAYER_START.x + dx, y: PLAYER_START.y + dy, dir: 'down', sit: null }; this.mine = this.mine || freshOwn(); this.game.selected = 0;
+      const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: this.at ? this.at.x : PLAYER_START.x + dx, y: this.at ? this.at.y : PLAYER_START.y + dy, dir: this.at?.dir || 'down', sit: null }; this.mine = this.mine || freshOwn(); this.game.selected = 0;
       g.title = null; this.ui.hideTitle?.(); this.ui.closePanel(); this.ui.setGuest?.(true);
     }
     for (const k of OWN_KEYS) st[k] = this.mine[k]; st.can.water = this.mine.canWater || 0; this.ownTables(st);   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) Object.assign(st.market, this.place || { at: false, room: 'square', farmPos: null });   // Build 289: where this guest is (the host keeps it)
     if (first) g.state = st; else { const cur = g.state; for (const k of Object.keys(cur)) if (!(k in st)) delete cur[k]; Object.assign(cur, st); }   // Build 291: the same farm object, filled afresh: an open table holds on to it
-    if (first) { if (this.fresh) g.startArrival(); else g.startJoin(this.host); g.last = performance.now(); }   // Build 288: a walk up the track when joining a game going
+    if (first) {   // Build 318: the whole arrival, as in solo, on a new farm or the first time on a farm still on its first day; otherwise straight in
+      const seen = this.arrived || (this.arrived = new Set()), firstDay = S.dayOf(st) === 1 && !this.at && !seen.has(this.host);
+      if (this.fresh || firstDay) g.startArrival(); else this.ui.toast(this.at ? `Back on ${this.host}'s farm` : `On ${this.host}'s farm: your own hoe and watering can are in your pockets`);
+      seen.add(this.host); this.at = null; g.last = performance.now(); }
     this.ui.renderHotbar?.(); this.ui.coopBanner?.();
     if (performance.now() - this.lastBackup > BACKUP_EVERY || first) { this.lastBackup = performance.now(); try { localStorage.setItem(COOP_BACKUP_KEY, JSON.stringify({ host: this.host, at: Date.now(), save: json })); } catch {} }
   }
@@ -451,7 +455,7 @@ export class Coop {
   // your own games at the tables over the cellar the host sent (the farm comes with the host's)
   ownTables(st) { if (!st.market) return; const c = CZ.ensureCellar(st), mine = this.mine?.cellar || {}; for (const k of CZ.OWN_TABLES) { if (mine[k] != null) c[k] = mine[k]; else delete c[k]; } }
   // Build 284: a guest's press, let go, right-click or pocket swap, sent to the host with where the cursor is on the farm
-  input(k, extra = {}) { if (!this.visiting) return; const w = this.game.worldMouse(); if (k === 'down') this.game.mouseHeld = true; if (k === 'up') this.game.mouseHeld = false; this.links[0]?.send({ t: 'in', k, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), ...extra }); }
+  input(k, extra = {}) { if (!this.visiting) return; const w = this.game.worldMouse(); if (k === 'down') this.game.mouseHeld = true; if (k === 'up') this.game.mouseHeld = false; this.links[0]?.send({ t: 'in', k, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), sel: this.game.selected, ...extra }); }   // Build 318: the pocket in hand with every press, not only with the next step
   // back to your own farm (or title), the link kept or not
   restoreOwn() {
     const g = this.game; if (!this.own) return; g.intro = null; g.arrive = null; this.ui.caption?.(''); this.ui.hideSkip?.();

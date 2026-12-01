@@ -903,3 +903,8 @@ button.small.done { background: #cfe6a8; }
 .imp-ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .imp-ask:empty { display: none; } .imp-ask > div { flex-basis: 100%; }
 .coop-pick { line-height: 1.6; }
+
+/* Build 318: the build number at the top of the Co-op panel, to compare */
+.coop-build { font-size: 9px; color: var(--muted); text-align: right; margin: -4px 0 6px; }
+/* Build 318: while the game's files load (the page is dark until then) */
+#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f3ead8; font-family: "Press Start 2P", monospace; font-size: 12px; letter-spacing: 1px; z-index: 50; pointer-events: none; }
