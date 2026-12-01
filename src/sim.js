@@ -17,7 +17,7 @@ export * from './contracts.js';   // Build 199
 import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
-import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf } from './planting.js';
+import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake, flourItem } from './bakery.js';
@@ -697,7 +697,7 @@ export function setCrate(state, x, y) {
   const kit = (t.kfloor || inVanPadOf(state, x, y)) && state.van;   // Build 275: on the kitchen floor too, for the van (Build 277: and the van's own gravel)
   if (!state.truck && !kit) return fail('The truck has to come first');
   if (!inBayOf(state, x, y) && !kit) return fail(state.van ? 'Crates go on the gravel of the loading bay, the van\'s gravel, or the kitchen floor' : 'Crates go on the gravel of the loading bay');
-  if (t.t !== 'grass' || t.track || t.tilled || t.obj) return fail(t.obj ? 'Something stands there' : 'Not here');
+  if (t.t !== 'grass' || t.track || t.tilled || t.obj || t.belt) return fail(t.obj ? 'Something stands there' : t.belt ? 'A belt runs there' : 'Not here');
   if (!inReach(state, x, y)) return fail('Too far');
   t.obj = { kind: 'dcrate', items: [] }; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: 'Set' };
@@ -1897,9 +1897,10 @@ export const gateMaxQ = o => o?.maxQ ?? 1;   // Build 179: the most stars a kept
 export function setGateMaxQ(state, x, y, q) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'gate' || !(q >= 0 && q <= 3)) return fail(''); o.maxQ = q; return { ok: true, msg: '' }; }
 // Does this way out of a gate lead to a sale (a delivery crate, or a hopper beside a crate)? true, false, or null when it
 // can't tell (the belt runs through another splitter, filter or gate first). Followed along the belt; cached until it changes.
+// Build 314: wayEnd is where the belt stops: { kind, x, y } (kind as sinkKindAt, or null for nothing), or null past a sorter
 const SALE = new Map();
-function leadsToSale(state, out) {
-  if (out.sink) return out.sink === 'crate' || (out.sink === 'hopper' && hopperByCrate(out.x, out.y, state));
+function wayEnd(state, out) {
+  if (out.sink) return { kind: out.sink, x: out.x, y: out.y };
   const w = state.world, key = `${state.beltRev || 0}:${state.lineRev || 0}:${out.x},${out.y}`; if (SALE.has(key)) return SALE.get(key);
   if (SALE.size > 500) SALE.clear();
   let x = out.x, y = out.y, ans = null;
@@ -1907,11 +1908,13 @@ function leadsToSale(state, out) {
     if (isSorter(tileAt(w, x, y)?.obj?.kind)) break;
     const d = beltDir(state, x, y); if (d < 0) break;
     const nx = x + N4[d][0], ny = y + N4[d][1], nt = tileAt(w, nx, ny);
-    if (!nt?.belt) { ans = isDcrate(nt) ? true : nt?.obj?.kind === 'hopper' ? hopperByCrate(nx, ny, state) : false; break; }
+    if (!nt?.belt) { ans = { kind: sinkKindAt(state, nx, ny), x: nx, y: ny }; break; }
     x = nx; y = ny;
   }
   SALE.set(key, ans); return ans;
 }
+function leadsToSale(state, out) { const e = wayEnd(state, out); return e ? e.kind === 'crate' || (e.kind === 'hopper' && hopperByCrate(e.x, e.y, state)) : null; }
+export const toSeed = (state, out) => ['chest', 'rack'].includes(wayEnd(state, out)?.kind);
 // a gate's two ways: the one that leads to a sale (when exactly one does), the other for the rest; swapped by hand if need be
 export function gateSides(state, x, y, o, outs = splitOutputs(state, x, y)) {
   const sale = outs.map(oo => leadsToSale(state, oo)), auto = sale.filter(v => v === true).length === 1;
@@ -1958,13 +1961,13 @@ function splitStep(state, t, x, y) {
       if (!sent) break;
     }
   } else if (o.kind === 'gate') {   // one in N of each fresh crop kept for seed, the rest to sell; jammed one way, the other
-    const { A, B } = gateSides(state, x, y, o, outs), N = gateKeepN(o); o.kept = o.kept || {};
+    const { A, B } = gateSides(state, x, y, o, outs), N = gateKeepN(o), seedy = toSeed(state, B); o.kept = o.kept || {};
     const send = (i, first, other) => sendOne(state, t.load, i, first) ? first : first !== other && sendOne(state, t.load, i, other) ? other : null;
     for (let i = t.load.length - 1; i >= 0; i--) {
       const key = demandKey(t.load[i]);
       for (let guard = 0; guard < 16 && t.load[i] && demandKey(t.load[i]) === key; guard++) {
         const it = t.load[i]; if (it.pass) { if (!sendOne(state, t.load, i, A)) break; continue; }   // Build 236: in by a side set to go straight through: to sell, not counted
-        const Nc = noSeedOf(state).has(it.species) ? 0 : gateCropN(o, it.species, N), can = !it.product && (it.q || 0) <= gateMaxQ(o) && Nc > 0, n = o.kept[key] || 0, keep = can && n % Nc === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
+        const Nc = noSeedOf(state).has(it.species) || seedy && seedEnough(state).has(it.species) ? 0 : gateCropN(o, it.species, N), can = !it.product && (it.q || 0) <= gateMaxQ(o) && Nc > 0, n = o.kept[key] || 0, keep = can && n % Nc === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
         if (!send(i, keep ? B : A, keep ? A : B)) break; if (can) o.kept[key] = n + 1;
       }
     }
@@ -2057,15 +2060,15 @@ export function swapFilter(state, x, y) { const t = tileAt(state.world, x, y); i
 export function describeSplit(state, x, y) {
   const t = tileAt(state.world, x, y), o = t?.obj, outs = splitOutputs(state, x, y), word = oo => `${DIR_WORD[oo.dir]}${oo.sink ? ' into the ' + oo.sink : ''}`;
   if (!o) return { title: '' };
-  const title = o.kind === 'splitter' ? 'Splitter' : o.kind === 'gate' ? 'Seed gate' : 'Filter';
+  const title = o.kind === 'splitter' ? 'Even splitter' : o.kind === 'gate' ? 'Splitter' : 'Filter';
   if (!beltRunning(state, x, y)) return { title, sub: beltStill(state, x, y) };
   if (o.kind === 'gate') {
     if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
-    const { A, B, auto } = gateSides(state, x, y, o, outs), N = gateKeepN(o);
-    return { title, sub: `Keeps 1 in ${N} of each crop${gateMaxQ(o) < 3 ? ` with ${gateMaxQ(o) ? 'up to ' + gateMaxQ(o) + (gateMaxQ(o) === 1 ? ' star' : ' stars') : 'no stars'}` : ''} for seed, ${word(B)}; the rest, and all dried goods, go ${word(A)} to sell. A way that is full sends to the other.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: click it to choose.'}`,
+    const { A, B, auto } = gateSides(state, x, y, o, outs), N = gateKeepN(o), full = toSeed(state, B) ? [...seedEnough(state)].map(id => state.species[id]?.name).filter(Boolean) : [];
+    return { title, sub: `Keeps 1 in ${N} of each crop${gateMaxQ(o) < 3 ? ` with ${gateMaxQ(o) ? 'up to ' + gateMaxQ(o) + (gateMaxQ(o) === 1 ? ' star' : ' stars') : 'no stars'}` : ''} for seed, ${word(B)}; the rest, and all dried goods, go ${word(A)} to sell. A way that is full sends to the other.${auto || o.swap ? '' : ' It can\'t tell which way leads to a crate: click it to choose.'}${full.length ? ` Seed enough already of ${full.slice(0, 3).join(', ')}${full.length > 3 ? ` and ${full.length - 3} more` : ''}: all of ${full.length === 1 ? 'it' : 'them'} to sell until the planters use some.` : ''}`,
       help: `For seeds: the first of each crop, then every ${N === 2 ? 'other one' : N + ([, 'st', 'nd', 'rd'][N % 100 > 10 && N % 100 < 14 ? 0 : N % 10] || 'th')}, goes ${word(B)}, to a chest for the seed rack. If that way is jammed full they go to sell instead, and if the selling way is full they go ${word(B)}: the belt only stops when both are. To keep only crops that don't regrow, put a filter set to regrowing crops before it. Click it to set the ratio (1 in ${GATE_KEEP.join(', ')}) and which way the kept ones go.` };
   }
-  if (o.kind === 'splitter') return { title: 'Splitter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `Sends each crop in turn: ${outs.map(word).join(', ')}.` };
+  if (o.kind === 'splitter') return { title: 'Even splitter', sub: outs.length < 2 ? 'Only one way out: it needs belt leading away on two sides.' : `Sends each crop in turn: ${outs.map(word).join(', ')}.` };
   if (outs.length < 2) return { title, sub: 'Only one way out: it needs belt leading away on two sides.' };
   const F = filterSetup(state, o, outs), part = oo => { const ws = filterWords(state, F.ways[oo.dir]), r = F.rest === oo, w = word(oo); return `${w[0].toUpperCase() + w.slice(1)} takes ${ws ? ws + (r ? ', and everything else' : '') : r ? 'everything else' : 'nothing yet'}`; };
   return { title, sub: F.two.map(part).join('. ') + '.', help: 'Click it to set it up: each way out names what it takes, by type (regrows, dried, golden, a family…) or by crops you put in from your pockets. A crop goes the way that names it; what no way names goes the way marked for everything else.' };
@@ -2381,7 +2384,7 @@ export function forkSetThing(state, x, y) {
 export function forkDrop(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail(''); if (!f.crates.length) return fail('Nothing on the forks');
   const t = tileAt(state.world, x, y); if (!t) return fail('');
-  if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.obj || isTruckTile(x, y, state.truck?.level)) return fail(t?.obj ? 'Something stands there' : 'Not here');
+  if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.obj || t.belt || isTruckTile(x, y, state.truck?.level)) return fail(t?.obj ? 'Something stands there' : t.belt ? 'A belt runs there' : 'Not here');
   if (!inReach(state, x, y)) return fail('Too far');
   t.obj = { kind: 'dcrate', items: f.crates.pop().items }; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: 'Set down' };
@@ -2516,6 +2519,8 @@ export function makeModelFarm() {
 }
 
 // ---------- sleep ----------
+// Build 314: every dollar the night moved, as the paper's ledger adds it up (its 'The night' row)
+export const nightNet = r => Math.round(((r.sale?.total || 0) + (r.van?.total || 0) + (r.contracts?.paid || 0) + (r.bank?.paid || 0) + (r.exchange?.divs || 0) - (r.water?.bill || 0) - (r.loan?.taken || 0)) * 100) / 100;
 export function sleep(state, opts = {}) {
   const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [], notes: {} };
   const note = (k, t) => { report.lines.push(t); (report.notes[k] ||= []).push(t); };   // Build 233: each line also filed under its column of the morning paper
@@ -2597,6 +2602,7 @@ export function sleep(state, opts = {}) {
     const wx = report.weather || {}, ex = exNight(state, { day: dayOf(state), season: seasonIndex(state), badWeather: !!(wx.frost || wx.hail || wx.storm), rateMoved: bk.moved || 0, seasonEnd: seasonDay(state) === 1 && dayOf(state) > 1 });   // Build 216: the Exchange
     if (ex.lines.length || ex.holdings.length) { report.lines.push(...ex.lines); report.exchange = ex; }
     const bonds = state.bank?.bonds || []; if (bonds.length) report.bonds = { n: bonds.length, amount: Math.round(bonds.reduce((a, b) => a + b.amount, 0) * 100) / 100, next: Math.min(...bonds.map(b => b.due)) - dayOf(state) }; }   // Build 234: the bonds you hold, for the paper
+  D.takings = nightNet(report);   // Build 314: the night's whole ledger, for tomorrow's paper to set beside
   report.yesterday = D; report.dayBefore = L.yesterday; report.picked = D.picked || 0;
   L.history.push(D); if (L.history.length > 7) L.history.shift();
   L.yesterday = D; L.today = freshDay();

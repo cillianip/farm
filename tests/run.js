@@ -3671,6 +3671,26 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 314: the paper sets the whole night against the whole night before; no crate on a belt in the bay; a splitter stops keeping seed once there is enough; a full picker by a belt is no problem', async () => {
+  const s = newFarm(31); assert.equal(S.nightNet({ sale: { total: 100 }, van: { total: 50 }, contracts: { paid: -5 }, water: { bill: 10 }, loan: { taken: 20 } }), 115);
+  S.sleep(s); const r2 = S.sleep(s); assert.equal(typeof r2.dayBefore.takings, 'number', 'the night before kept its total');
+  // the bay: a belt tile takes no crate
+  s.truck = { level: 0 }; const b = W.BAY, bt = W.tileAt(s.world, b.x0 + 1, b.y0); s.player.x = b.x0 + 1.5; s.player.y = b.y0 + 1.5;
+  bt.belt = true; bt.bdir = 1; let r = S.setCrate(s, b.x0 + 1, b.y0); assert.ok(!r.ok); assert.match(r.msg, /belt/); bt.belt = false; delete bt.bdir; assert.ok(S.setCrate(s, b.x0 + 1, b.y0).ok, 'without the belt it does');
+  // seed enough: a planter's beds against the seed in its box and the chests
+  const w = s.world, T = (x, y) => W.tileAt(w, x, y), carrot = byName(s, 'Carrot');
+  let at = null; for (let y = 2; y < w.h - 2 && !at; y++) for (let x = 2; x < w.w - 2 && !at; x++) if ([-1, 0, 1].every(dx => [-1, 0, 1].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && t.t === 'grass' && !t.obj && !t.track; }))) at = { x, y };
+  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) T(at.x + dx, at.y + dy).tilled = true;
+  T(at.x, at.y).obj = { kind: 'planter', level: 0, crop: carrot.id, seeds: [{ species: carrot.id, qty: 4 }], bags: [] }; s.planRev = (s.planRev || 0) + 1;
+  assert.ok(!S.seedEnough(s).has(carrot.id), '4 seeds for 8 beds: keep some');
+  T(at.x, at.y).obj.seeds[0].qty = 12; s.planRev++; assert.ok(S.seedEnough(s).has(carrot.id), '12: enough');
+  T(at.x, at.y).obj.paused = true; s.planRev++; assert.ok(!S.seedEnough(s).has(carrot.id), 'paused planters want none: noSeedOf covers them');
+  // a full picker: a problem with no belt beside it, none with one
+  const P = await import('../src/problems.js'); T(at.x, at.y).obj = { kind: 'picker', level: 0, held: [{ kind: 'crop', species: carrot.id, qty: CONFIG.power.picker.tiers[0].holds }] };
+  const full = () => P.problems(s).some(p => /full/.test(p.msg)), powered = S.machinePowered(s, at.x, at.y);
+  if (powered) assert.ok(full(), 'no belt: flagged');
+  T(at.x + 1, at.y).belt = true; T(at.x + 1, at.y).bdir = 1; T(at.x + 2, at.y).belt = true; T(at.x + 2, at.y).bdir = 1; s.beltRev = (s.beltRev || 0) + 1; assert.ok(!full(), 'beside a belt: just busy');
+});
 await test('Build 313: two save slots: the old key is slot 1, a farm put aside moves into slot 2, saves go to the slot you play, an import replaces only its slot', async () => {
   const SV = await import('../src/save.js'), store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   try {

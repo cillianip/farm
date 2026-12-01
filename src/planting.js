@@ -1,11 +1,12 @@
 // The planting plan (Build 253): what every planter sows, seen and changed on one map. A planter keeps `crop` (what it sows
 // and refills with), `paused` (it sows nothing; its fertiliser still goes on) and `was`, the crop it is changing from: it
 // sows the new one as beds come free, the old one only while it has no seed of the new, and a regrowing plant of the old
-// crop makes way after its next picking. Seed gates keep no seed of a crop whose planters are all paused.
+// crop makes way after its next picking. Splitters keep no seed of a crop whose
+// planters are all paused, or once there is seed enough to sow every bed again (Build 314).
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem } from './items.js';
-import { machineTiles, machineTier, lineNet, chestTiles, stackedOf } from './sim.js';
+import { machineTiles, machineTier, lineNet, chestTiles, stackedOf, allRacks, seedsFromProduce } from './sim.js';
 
 const seedQty = list => (list || []).reduce((a, p) => a + p.qty, 0);
 const bump = state => { state.planRev = (state.planRev || 0) + 1; };
@@ -67,4 +68,16 @@ export function noSeedOf(state) {
   const key = `${state.planRev || 0}:${Math.floor(state.minutes / 30)}`, c = CACHE.get(state); if (c?.key === key) return c.set;
   const live = new Set(), gone = new Set(); for (const { t } of machineTiles(state, 'planter')) { const o = t.obj, k = planCropOf(o); if (k) (o.paused ? gone : live).add(k); if (o.was) live.add(o.was); }
   for (const k of live) gone.delete(k); CACHE.set(state, { key, set: gone }); return gone;
+}
+// Build 314: crops with seed enough already: in chests, planter boxes and on the drying trays, at least one sowing of every
+// bed their planters reach. A splitter keeps none of them until the planters have used some.
+const ENOUGH = new WeakMap();
+export function seedEnough(state) {
+  const key = `${state.planRev || 0}:${Math.floor(state.minutes / 30)}`, c = ENOUGH.get(state); if (c?.key === key) return c.set;
+  const beds = new Map(), have = new Map(), add = (m, k, n) => m.set(k, (m.get(k) || 0) + n);
+  for (const { x, y, t } of machineTiles(state, 'planter')) { const o = t.obj, k = planCropOf(o); if (k && !o.paused) add(beds, k, reachBeds(state, x, y, machineTier(o).radius).length); for (const p of o.seeds || []) add(have, p.species, p.qty); }
+  for (const { t } of chestTiles(state)) for (const it of t.obj.slots) if (it?.kind === 'seed') add(have, it.species, it.qty);
+  for (const R of allRacks(state)) for (const T of R.rack.trays || []) { const sp = T.item && state.species[T.item.species]; if (sp) add(have, T.item.species, T.item.seeds ?? seedsFromProduce(sp)); }
+  const set = new Set(); for (const [k, n] of beds) if ((have.get(k) || 0) >= Math.max(10, n)) set.add(k);
+  ENOUGH.set(state, { key, set }); return set;
 }

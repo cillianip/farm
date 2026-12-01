@@ -1,10 +1,11 @@
 // The problem list (Build 260): everything on the farm that has stopped, and why, and what is about to go wrong. Read off
 // the farm as it is, nothing stored. Waiting for its feed is a machine's normal life, so it isn't a problem; switched off
-// by you isn't either. k: 'stop' (it has stopped) or 'soon' (it will). Like ones nearby are one line with a count.
+// by you isn't either, nor is full while the belt beside it is only slow (Build 314). k: 'stop' (it has stopped) or
+// 'soon' (it will). Like ones nearby are one line with a count.
 import { CONFIG } from './config.js';
 import { itemName } from './items.js';
 import { BUILDINGS, vanSpotOf } from './world.js';
-import { pumpWet, machineTiles, machinePowered, linePowered, machineStatus, generatorTiles, generatorTier, generatorBurn, fuelOf, pumpTiles, pumpTier, pipeFed, objTiles, chestTiles, heldCount } from './sim.js';
+import { pumpWet, machineTiles, machinePowered, linePowered, machineStatus, generatorTiles, generatorTier, generatorBurn, fuelOf, pumpTiles, pumpTier, pipeFed, objTiles, chestTiles, heldCount, beltNet } from './sim.js';
 import { FACTORY, factoryTiles } from './factory.js';
 import { plantingPlan } from './planting.js';
 import { keepOf, ageOf, isFrozen, isSpoiled, coldTiles, coldOn } from './cold.js';
@@ -12,6 +13,7 @@ import { dispatchCount } from './kitchen.js';
 
 const sum = list => (list || []).reduce((a, it) => a + it.qty, 0);
 export function problems(state) {
+  const net = beltNet(state), W = state.world.w, beltBeside = (x, y) => [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => net.dist.has((y + dy) * W + x + dx));
   const out = [], add = (k, icon, name, msg, x, y, key = name + msg) => { const have = out.find(p => p.key === key && Math.hypot(p.x - x, p.y - y) < 14); if (have) have.n++; else out.push({ k, icon, name, msg, x, y, n: 1, key }); };
   // power and fuel first: they explain most of the rest
   for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; if (o.off) continue; const nm = generatorTier(o).name; if (!fuelOf(o)) add('stop', o, nm, 'out of fuel', x, y); else if (fuelOf(o) <= generatorBurn(state, x, y)) add('soon', o, nm, `fuel for tonight only (${Math.round(fuelOf(o) * 4) / 4} left)`, x, y, nm + 'low'); }
@@ -19,8 +21,8 @@ export function problems(state) {
   for (const { x, y, t } of machineTiles(state)) {
     const o = t.obj, nm = itemName(o, state.species); if (o.off || FACTORY.includes(o.kind) || (o.kind === 'stove' || o.kind === 'oven') && !o.heat) continue;
     if (!machinePowered(state, x, y)) { if (['fridge', 'freezer'].includes(o.kind) ? o.slots.some(Boolean) : true) add('stop', o, nm, linePowered(state, x, y) ? 'no power: the generators run all they can' : 'no power: nothing feeds its line', x, y); continue; }
-    if (o.kind === 'picker' && heldCount(o.held) >= (CONFIG.power.picker.tiers[Math.min(2, o.level || 0)].holds)) add('stop', o, nm, 'full: nothing takes its crops', x, y);
-    else if ((o.kind === 'hopper' || o.kind === 'dryer' || o.kind === 'pusher') && machineStatus(state, x, y) === 'stop') add('stop', o, nm, o.kind === 'hopper' ? 'full: the crate it tips into is too' : o.kind === 'dryer' ? 'its way out is full' : 'the truck is full', x, y);
+    // Build 314: full behind a busy belt or a full truck is how a line runs, so full is only a problem with no belt to take it
+    if ((o.kind === 'picker' || o.kind === 'dryer') && machineStatus(state, x, y) === 'stop' && !beltBeside(x, y)) add('stop', o, nm, 'full: no belt beside it takes its crops', x, y);
     else if (o.kind === 'mill' && sum(o.out) >= CONFIG.kitchen.mill.out) add('stop', o, nm, 'full of flour', x, y);
     else if (o.kind === 'sugarworks' && (o.made || 0) >= CONFIG.kitchen.sugarworks.out) add('stop', o, nm, 'full of sugar', x, y);
   }

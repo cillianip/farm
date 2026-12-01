@@ -68,10 +68,10 @@ export function itemName(it, species) {
   if (it.kind === 'pallet') return 'Contract pallet';
   if (it.kind === 'dryer') return CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, it.level || 0)].name;
   if (it.kind === 'chest') return CONFIG.chest.field.tiers[Math.min(CONFIG.chest.field.tiers.length - 1, it.level || 0)].name;
-  if (it.kind === 'splitter') return 'Splitter';
+  if (it.kind === 'splitter') return 'Even splitter';
   if (it.kind === 'dcrate') return 'Delivery crate';
   if (it.kind === 'filter') return 'Filter';
-  if (it.kind === 'gate') return 'Seed gate';
+  if (it.kind === 'gate') return 'Splitter';   // Build 314: the seed gate, renamed
   if (it.kind === 'seedrack') return 'Seed rack';   // Build 195: another one
   if (it.kind === 'compostbin') return 'Compost bin';
   if (it.kind === 'withered') return 'Withered plant';

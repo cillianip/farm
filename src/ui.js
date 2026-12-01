@@ -622,10 +622,10 @@ export class UI {
   // Build 178: the seed gate's panel: how many it keeps, and which way the kept ones go
   openGate(x, y) {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'gate') return;
-    this.show('Seed gate', body => {
+    this.show('Splitter', body => {
       const v = S.gateView(s, x, y), name = d => S.DIR_WORD[d][0].toUpperCase() + S.DIR_WORD[d].slice(1), word = oo => `${name(oo.dir)}${oo.sink ? ', into the ' + oo.sink : ''}`;
       const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
-      body.appendChild(el('div', 'muted', 'Keeps some of every crop back for seed: the first of each, then every Nth, goes the kept way; the rest, and all dried goods, go the other way to sell. If one way is jammed full they go the other way.'));
+      body.appendChild(el('div', 'muted', 'Sends some of every crop one way: the first of each, then every Nth, goes the kept way; the rest, and all dried goods, go the other way to sell. If one way is jammed full they go the other way.'));
       body.appendChild(el('div', 'pc-sec', 'Keep'));
       const ks = el('div', 'flt-chips'); S.GATE_KEEP.map((n, k) => [n, k]).sort((a, b) => a[0] - b[0]).forEach(([n, k]) => { const b = el('button', !o.keepN && S.gateKeepIdx(o) === k ? 'primary small' : 'small', n === 2 ? '1 in 2 (half)' : `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); });
       { const cu = el('span', 'gate-custom'), cur = S.gateKeepN(o), step = d => { const r = S.setGateKeepN(s, x, y, Math.min(S.GATE_CUSTOM[1], Math.max(S.GATE_CUSTOM[0], cur + d))); done(r); };   // Build 232: any ratio
@@ -650,15 +650,16 @@ export class UI {
         s.inventory.slots.forEach(it => { if (!it || !['crop', 'product', 'seed'].includes(it.kind) || seen.has(it.species) || it.species in per) return; seen.add(it.species);
           const sl = this.pslot({ kind: 'crop', species: it.species, qty: 1 }, s.species); sl.title = `${s.species[it.species]?.name || '?'}: give it its own ratio (it reads it, you keep it)`; sl.onclick = () => done(S.setGateCropN(s, x, y, it.species, S.gateKeepN(o))); grid.appendChild(sl); });
         if (seen.size && ids.length < S.GATE_PER) { body.appendChild(el('div', 'flt-lbl', 'Your crops · click one to give it its own ratio')); body.appendChild(grid); } }
-      body.appendChild(el('div', 'pc-sec', 'Kept for seed go'));
+      body.appendChild(el('div', 'pc-sec', 'The kept ones go'));
       if (!v?.A) { body.appendChild(el('div', 'muted', esc(v?.why || 'It needs belt leading away on two sides.'))); return; }
       if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it works once the belt runs.')));
       const ws = el('div', 'flt-chips'); for (const oo of v.outs.slice(0, 2)) { const b = el('button', oo.dir === v.B.dir ? 'primary small' : 'small', esc(word(oo))); b.onclick = () => done(S.setGateWay(s, x, y, oo.dir)); ws.appendChild(b); } body.appendChild(ws);
       const N = S.gateKeepN(o); body.appendChild(el('div', 'muted', `1 in ${N} of each crop${S.gateMaxQ(o) < 3 ? ` with ${S.gateMaxQ(o) ? 'up to ' + '★'.repeat(S.gateMaxQ(o)) : 'no stars'}` : ''} goes ${esc(word(v.B).toLowerCase())}; the rest, and dried goods, go ${esc(word(v.A).toLowerCase())} to sell.`));
+      if (S.toSeed(s, v.B)) { const full = [...S.seedEnough(s)].map(id => s.species[id]?.name).filter(Boolean); body.appendChild(el('div', full.length ? 'pc-note' : 'muted', full.length ? `Seed enough already of ${esc(full.join(', '))}: every bed its planters reach can be sown again, so all of it goes to sell until they use some.` : 'Toward a chest or the seed rack it keeps seed only while there is too little to sow every bed the planters reach again.')); }   // Build 314
       body.appendChild(el('div', 'pc-sec', 'Ways in'));   // Build 236: a way in can skip the count
       if (!v.ins.length) body.appendChild(el('div', 'muted', 'No belt runs into it yet.'));
       else { const is = el('div', 'gate-ins'); for (const d of v.ins) { const r = el('div', 'gate-in'), p = o.pass?.includes(d); r.appendChild(el('span', null, `<b>From the ${esc(S.DIR_WORD[d])}</b>`));
-          const a = el('button', p ? 'small' : 'primary small', 'Through the gate'), b = el('button', p ? 'primary small' : 'small', `Straight on to ${esc(name(v.A.dir).toLowerCase())}`); a.onclick = () => { if (p) done(S.toggleGatePass(s, x, y, d)); }; b.onclick = () => { if (!p) done(S.toggleGatePass(s, x, y, d)); }; r.appendChild(a); r.appendChild(b); is.appendChild(r); }
+          const a = el('button', p ? 'small' : 'primary small', 'Through the splitter'), b = el('button', p ? 'primary small' : 'small', `Straight on to ${esc(name(v.A.dir).toLowerCase())}`); a.onclick = () => { if (p) done(S.toggleGatePass(s, x, y, d)); }; b.onclick = () => { if (!p) done(S.toggleGatePass(s, x, y, d)); }; r.appendChild(a); r.appendChild(b); is.appendChild(r); }
         body.appendChild(is); body.appendChild(el('div', 'muted', `Straight on: what comes in that side goes ${esc(word(v.A).toLowerCase())} to sell and isn't counted, so it doesn't change the 1 in N for the rest.`)); }
     }, 'gate');
   }
@@ -1756,7 +1757,7 @@ export class UI {
       // the headline: the night's biggest story
       const br = report.breeder, brSp = br?.species ? s.species[br.species] : null, done = (report.contracts?.lines || []).find(l => / has all /.test(l));
       const hold = report.exchange?.holdings || [], bust = hold.find(h => h.bust), mover = [...hold].filter(h => !h.bust && h.was && Math.abs(h.price / h.was - 1) >= 0.05 && Math.abs(h.move) >= 25).sort((a, b) => Math.abs(b.move) - Math.abs(a.move))[0];   // Build 234: your own shares make news
-      const sold = report.sale?.total || 0, before = report.dayBefore?.sale, wxNote = start => (N.weather || []).find(l => l.startsWith(start)) || '';
+      const sold = report.sale?.total || 0, before = report.dayBefore?.takings, tonight = S.nightNet(report), wxNote = start => (N.weather || []).find(l => l.startsWith(start)) || '';
       const [head, deck] = brSp && br.isNew && br.outcome === 'success' ? [`New crop bred: ${brSp.name}`, `${br.parents[0]} × ${br.parents[1]} gave ${plural(br.seeds, 'seed', 'seeds')}. They wait on the bench.`]
         : bust ? [`${bust.id} goes bust`, `Your ${bust.shares.toLocaleString('en-US')} shares are worthless: ${formatMoney(-bust.move)} gone.`]
         : H.died ? [`Weather kills ${plural(H.died, 'crop', 'crops')}`, (N.weather || []).find(l => l.includes('did not survive')) || '']
@@ -1769,7 +1770,7 @@ export class UI {
         : report.season ? [`${report.season} arrives`, (N.season || [])[0] || '']
         : wx.closed ? ['Road to the market closed', (N.town || [])[0] || '']
         : report.bank?.moved ? [`Bank ${report.bank.moved > 0 ? 'raises' : 'cuts'} its rate`, report.bank.lines[0]]
-        : sold ? [`${s.truck ? 'Truck' : 'Cart'} fetches ${formatMoney(sold)}`, before ? `${sold >= before ? 'Up' : 'Down'} ${formatMoney(Math.abs(sold - before))} on the night before.` : `${plural(report.sale.count, 'crop', 'crops')} sold.`]
+        : sold ? [`${s.truck ? 'Truck' : 'Cart'} fetches ${formatMoney(sold)}`, before ? `The night ${tonight >= before ? 'up' : 'down'} ${formatMoney(Math.abs(tonight - before))} on the night before.` : `${plural(report.sale.count, 'crop', 'crops')} sold.`]
         : ['A quiet night on the farm', report.night || 'You slept well.'];
       paper.appendChild(el('div', 'np-head', esc(head))); if (deck) paper.appendChild(el('div', 'np-deck', esc(deck)));
       const night = [report.night || 'You slept well.', ...(N.night || [])].filter(l => l !== deck);
@@ -1818,7 +1819,7 @@ export class UI {
       if (report.loan?.taken) { row('The bank took its share', money(-report.loan.taken), 'down'); net -= report.loan.taken; }
       if (led.children.length > 1 || !sold && led.children.length) row('The night', money(Math.round(net * 100) / 100), `total ${net >= 0 ? 'up' : 'down'}`);
       const takings = [led.children.length ? led : `${s.truck ? 'The truck' : 'The cart'} had nothing to take.`];
-      if (sold && before) takings.push(el('div', 'np-line muted', `The night before: ${formatMoney(before)} <span class="${sold >= before ? 'up' : 'down'}">${sold >= before ? '▲' : '▼'} ${formatMoney(Math.abs(sold - before))}</span>`));
+      if (led.children.length && before != null) takings.push(el('div', 'np-line muted', `The night before: ${money(before)} <span class="${tonight >= before ? 'up' : 'down'}">${tonight >= before ? '▲' : '▼'} ${formatMoney(Math.abs(tonight - before))}</span>`));   // Build 314: the whole night against the whole night
       if (report.loan?.fee) takings.push(el('div', 'np-line down', `The loan went overdue: a ${formatMoney(report.loan.fee)} late fee, and your name in town took a knock (${esc(creditWord(s))}).`));   // Build 238
       if (report.loan?.paid) takings.push(el('div', 'np-line up', 'The loan is paid off.'));
       else if (report.loan?.late) takings.push(el('div', 'np-line muted', `The loan is overdue: ${formatMoney(report.loan.interest)} interest added, ${formatMoney(report.loan.owed)} owed. The bank takes a quarter of each night's sales until it is paid.`));
