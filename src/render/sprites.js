@@ -764,6 +764,79 @@ export function lineSprite(mask = 0, powered = false) {
 }
 // The generator (16×20): a boxed motor in red iron on skids, a coil window, a stack; frames puff. Tiers change the
 // shape (Build 87): II bolts a flywheel on the side, III is a longer block with a gold rim, two windows and two stacks.
+// Build 316: pixel maps for the animals: one character a pixel, '.' clear, the rest looked up in a palette
+function grid(P, rows, pal, ox = 0, oy = 0) { rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const c = pal[r[x]]; if (c) P.px(ox + x, oy + y, c); } }); }
+// The hen (15×15), facing right: a round body, a small head with its comb, the tail fanned up behind. Frames: 0 standing,
+// 1 mid-step, 2 pecking (head down at the ground). Looks: 0 white, 1 brown, 2 black with a green sheen.
+export const HEN_LOOKS = 3;
+const HEN_PAL = [{ o: '#6b5642', w: '#f7f2e8', h: '#ffffff', s: '#d9cdb6' }, { o: '#4e2c16', w: '#c47c3e', h: '#e0a066', s: '#97582a' }, { o: '#16141b', w: '#3b3746', h: '#5e7a6c', s: '#28252f' }];
+const HEN = [
+  '.........rrr...',
+  '........orRro..',
+  '.......owwwwo..',
+  '.......owwwewb.',
+  '.oo....owwwwbB.',
+  'ohwo..owwwwro..',
+  'ohwwoowwwwwro..',
+  'owhwwwwwwwwwo..',
+  'owwhhwwwwwwwwo.',
+  '.owwhhhwwwwwso.',
+  '..owsswwwwssso.',
+  '...oossssssoo..',
+  '.....oooooo....',
+];
+const HEN_PECK = [
+  '...............',
+  '...............',
+  '...............',
+  '.oo............',
+  'ohwo...........',
+  'ohwwo..........',
+  'ohwwooooooo....',
+  'owhwwwwwwwwo...',
+  'owwhhwwwwwwwo..',
+  '.owwhhhwwwworRr',
+  '..owsswwwwowwwo',
+  '...oossssowewbB',
+  '.....oooooowro.',
+];
+export function henSprite(look = 0, frame = 0) {
+  return sprite(`hen${look}:${frame}`, 15, 15, P => {
+    const pal = { ...HEN_PAL[look % HEN_LOOKS], r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
+    P.rect(3, 13, 9, 2, 'rgba(30,20,10,0.25)');
+    const L = '#e8a33a'; if (frame === 1) { P.px(5, 13, L); P.rect(4, 14, 2, 1, L); P.px(8, 13, L); P.rect(9, 13, 1, 1, L); P.px(10, 13, L); } else { P.px(6, 13, L); P.rect(5, 14, 2, 1, L); P.px(8, 13, L); P.rect(8, 14, 2, 1, L); }
+    grid(P, frame === 2 ? HEN_PECK : HEN, pal);
+  });
+}
+// The coop (16×24): a plank henhouse on short legs under a red roof, its door with a ramp down to the grass, a nest box
+// on its side that shows eggs when there are some, and a trough in front: `feed` 0 empty, 1 some grain, 2 full.
+export function coopSprite(eggs = 0, feed = 0) {
+  return sprite(`coop${eggs ? 1 : 0}:${feed}`, 16, 24, P => {
+    const W = '#b98250', Wl = '#8f5f34', Wh = '#d6a26a', D = '#4a2c16', R = '#c4553c', Rl = '#9a3c2c', Rh = '#e0806a', O = '#5a2418', dark = '#2a1a10';
+    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
+    for (const x of [2, 12]) { P.rect(x, 18, 2, 5, Wl); P.px(x + 1, 18, D); }
+    P.rect(1, 8, 14, 11, W); P.rect(1, 8, 1, 11, Wl); P.rect(14, 8, 1, 11, Wl); P.rect(2, 9, 12, 1, Wl);
+    for (const y of [12, 15]) P.rect(2, y, 12, 1, Wl); P.rect(2, 10, 1, 8, Wh);
+    P.rect(1, 18, 14, 1, D);
+    P.rect(5, 12, 4, 6, D); P.rect(6, 13, 2, 5, dark); P.rect(5, 11, 4, 1, D); P.px(5, 11, W); P.px(8, 11, W);   // the door, arched
+    for (let k = 0; k < 5; k++) { P.rect(5 - k, 18 + k, 3, 1, Wh); P.px(7 - k, 18 + k, Wl); }   // the ramp
+    P.rect(10, 11, 4, 4, D); P.rect(11, 12, 2, 2, dark); P.rect(10, 10, 4, 1, Rl);   // the nest box
+    if (eggs) { P.px(11, 13, '#f3ead8'); P.px(12, 12, '#fffaf0'); P.px(12, 13, '#d8c9ad'); }
+    for (let r = 0; r < 9; r++) { const x0 = Math.max(0, 7 - r), x1 = Math.min(15, 8 + r); P.rect(x0, r, x1 - x0 + 1, 1, r === 8 ? Rl : r % 2 ? R : Rh); P.px(x0, r, O); P.px(x1, r, O); }
+    P.rect(7, 0, 2, 1, O);
+    P.rect(9, 20, 6, 3, '#7c828e'); P.rect(9, 20, 6, 1, '#a3a9b4'); P.rect(9, 22, 6, 1, '#4c5260'); P.px(9, 21, '#4c5260'); P.px(14, 21, '#4c5260');   // the trough
+    if (feed) { P.rect(10, 20, 4, 1, '#e2b648'); P.px(11, 20, '#f4d880'); if (feed > 1) { P.rect(10, 19, 4, 1, '#e2b648'); P.px(11, 18, '#f4d880'); P.px(12, 18, '#e2b648'); P.px(12, 19, '#f4d880'); P.px(10, 19, '#b88a2e'); } }
+  });
+}
+// An egg (6×7) and a pocket icon of three in straw
+const EGG = ['..oo..', '.ohwo.', '.ohwo.', 'ohwwwo', 'owwwso', 'owwsso', '.oooo.'];
+export const eggSprite = () => sprite('egg3', 6, 7, P => grid(P, EGG, { o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }));
+export const henEggIcon = () => sprite('egg-icon3', 16, 16, P => {
+  P.rect(2, 11, 12, 3, '#c9a04a'); P.rect(1, 12, 14, 2, '#a8822e'); for (const x of [2, 5, 9, 12]) P.px(x, 11, '#e6c46a');
+  const pal = { o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }; grid(P, EGG, pal, 5, 1); grid(P, EGG, pal, 1, 5); grid(P, EGG, pal, 9, 5);
+});
+export const henIcon = (look = 1) => sprite(`hen-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(henSprite(look, 0), 0, 1));
+export const coopIcon = () => fitIcon('coop', coopSprite(1, 2));
 export function generatorSprite(frame = 0, level = 0) {
   return sprite(`generator${frame}:${level}`, 16, 20, P => {
     P.rect(1, 18, 14, 2, 'rgba(30,20,10,0.28)');

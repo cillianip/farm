@@ -5,6 +5,7 @@ export function breedCost(state, a, b) { return Math.round(E.breedCostBase + (a.
 
 export function salePrice(state, item) {
   const sp = state.species[item.species]; if (!sp) return 0;
+  if (item.kind === 'egg' || item.product === 'egg') return sp.value * CONFIG.hens.eggMult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state));   // Build 316: twice the grain its hen ate
   const dried = item.kind === 'product' || !!item.product;
   const quality = 1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue * (dried ? CONFIG.dried.starValue : 1);
   return sp.value * (dried ? driedFactor(sp) : 1) * quality * (1 + seedBookBonus(state));

@@ -4,7 +4,7 @@ import { loanRate, pct } from '../bank.js';
 import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
-import { bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
+import { henEggIcon, henIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon } from './kitchen.js';
 import { activeEffects } from '../food.js';
@@ -128,6 +128,9 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'chest') return chestSprite(false, false, it.level || 0);
   if (it.kind === 'seedrack') return seedRackIcon();   // Build 195
   if (it.kind === 'compostbin') return compostBinIcon();
+  if (it.kind === 'egg') return henEggIcon();   // Build 316
+  if (it.kind === 'hen') return henIcon(1);
+  if (it.kind === 'coop') return coopIcon();
   if (it.kind === 'withered') return witheredSprite();
   if (it.kind === 'pulled') { const sp = species[it.species]; return sp ? cropSprite(sp, it.unknown ? 1 : 2, 0) : witheredSprite(); }
   return kitchenIcon(it);   // Build 247: jars, jam, sugar and the kitchen's pieces (or null)

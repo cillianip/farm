@@ -10,6 +10,7 @@ import { FACTORY, factoryTiles } from './factory.js';
 import { plantingPlan } from './planting.js';
 import { keepOf, ageOf, isFrozen, isSpoiled, coldTiles, coldOn } from './cold.js';
 import { dispatchCount } from './kitchen.js';
+import { coopTiles, feedIn, happyHens } from './hens.js';
 
 const sum = list => (list || []).reduce((a, it) => a + it.qty, 0);
 export function problems(state) {
@@ -28,6 +29,8 @@ export function problems(state) {
   }
   for (const { x, y, t } of factoryTiles(state)) { const o = t.obj; if (!o.off && o.need?.k === 'stop') add('stop', o, itemName(o, state.species), o.need.msg[0].toLowerCase() + o.need.msg.slice(1), x, y); }
   for (const p of plantingPlan(state)) { if (p.off || !p.on || p.paused || !p.crop || p.box || p.store || p.o.seeds?.length) continue; const free = []; for (let dy = -p.r; dy <= p.r; dy++) for (let dx = -p.r; dx <= p.r; dx++) { const b = state.world.tiles[(p.y + dy) * state.world.w + p.x + dx]; if (b?.tilled && !b.crop && !b.obj) free.push(b); } if (free.length) add('stop', { kind: 'planter', level: p.o.level }, 'Planter', `no ${state.species[p.crop]?.name || ''} seeds in the chests on its line`, p.x, p.y); }
+  for (const { x, y, t } of coopTiles(state)) { const o = t.obj, n = o.hens.length; if (!n) continue;   // Build 316: hens with no grain, or no room to roam, lay nothing
+    if (!feedIn(o)) add('stop', o, 'Coop', 'no grain in the trough: no eggs tonight', x, y); else { const ok = happyHens(state, x, y, o); if (ok < n) add('stop', o, 'Coop', `room to roam for ${ok} of ${n} hens: clear the grass around it`, x, y); } }
   for (const kind of ['stove', 'oven']) for (const { x, y, t } of objTiles(state, kind)) if (t.obj.burnt) add('stop', t.obj, itemName(t.obj, state.species), 'burnt: scrape it out', x, y);
   { const st = state.van ? { ...vanSpotOf(state.van.level), t: { obj: { kind: 'van' } } } : null; if (st && (state.van.bed?.length || 0) >= CONFIG.kitchen.van.tiers[Math.min(2, state.van.level || 0)].slots && objTiles(state, 'dcrate').some(({ t }) => (t.obj.items || []).some(it => it.kind === 'dish') && (t.obj.items || []).reduce((a, it) => a + it.qty, 0) >= CONFIG.truck.crates[Math.min(2, state.crateSize || 0)].holds)) add('stop', st.t.obj, 'The van', 'full: full crates of food wait for tomorrow', st.x, st.y); }   // Build 275: the van, not a dispatch crate (Build 277: where it parks)
   // food about to go mouldy, wherever it is kept (a freezer's is safe while it has power)
