@@ -1816,6 +1816,7 @@ export class UI {
       if (report.bank?.paid) { row('Bonds came due', money(report.bank.paid), 'up'); net += report.bank.paid; }
       if (report.exchange?.divs) { row('Dividends', money(report.exchange.divs), 'up'); net += report.exchange.divs; }
       if (report.water) { row(`Water · ${plural(report.water.pours, 'pour', 'pours')}`, money(-report.water.bill), 'down'); net -= report.water.bill; }
+      if (report.fuelBill?.bill) { row(`Fuel delivery · ${plural(Math.round(report.fuelBill.cans), 'can', 'cans')}`, money(-report.fuelBill.bill), 'down'); net -= report.fuelBill.bill; }   // Build 315
       if (report.loan?.taken) { row('The bank took its share', money(-report.loan.taken), 'down'); net -= report.loan.taken; }
       if (led.children.length > 1 || !sold && led.children.length) row('The night', money(Math.round(net * 100) / 100), `total ${net >= 0 ? 'up' : 'down'}`);
       const takings = [led.children.length ? led : `${s.truck ? 'The truck' : 'The cart'} had nothing to take.`];

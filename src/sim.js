@@ -872,11 +872,12 @@ export function useItem(state, slotIndex, x, y) {
     t.obj = { kind: 'pump', level: item.level || 0 }; state.pipeRev = (state.pipeRev || 0) + 1;
     return { ok: true, msg: !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here. Stand it nearer the well' : '', float: 'Set' };
   }
-  if (item.kind === 'fueltank') {   // Build 247: one tank for every generator on the line it stands by
+  if (item.kind === 'fueltank') {   // Build 247 (Build 315: one generator, beside it)
     if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || (isCleared(state.world, x, y) && t.t === 'grass' && !isTruckTile(x, y, state.truck?.level))) || t.track || t.crop || t.obj || t.belt) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : 'Set it on your own land');
+    { const sp = tankSpot(state, x, y); if (!sp.ok) return fail(sp.msg); }   // Build 315: beside the generator it feeds
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1); t.tilled = false; t.fert = null; t.obj = { kind: 'fueltank', fuel: 0 }; state.lineRev = (state.lineRev || 0) + 1;
-    { const n = tankFeeds(state, x, y).length; return { ok: true, msg: n ? `It feeds ${n === 1 ? 'the generator' : n + ' generators'} on this line: pour fuel in` : 'Stand it on or beside power line: it feeds every generator on that line', float: 'Set' }; }
+    return { ok: true, msg: 'Hooked up: the fuel truck fills it tonight, or pour fuel in now', float: 'Set' };
   }
   if (item.kind === 'stationplan') {   // Build 307: where the crew should move the station to (its top-left tile)
     const from = { x: item.ax, y: item.ay }, st = bigAt(state, from.x, from.y); if (!st || st.x !== from.x || st.y !== from.y) { removeFromSlot(state.inventory, slotIndex, 1); return fail('It is not where the plan was drawn'); }
@@ -1134,6 +1135,7 @@ export function placeObject(state, x, y) {
     if (o?.kind === 'pusher' && (!t.line || !(inBayOf(state, x, y) || inVanPadOf(state, x, y)))) return fail(PUSHER_WHERE);
     if (o?.kind === 'pallet' && !inBayOf(state, x, y)) return fail(PALLET_WHERE);
     if (o?.kind === 'fueltank' && !(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || isCleared(state.world, x, y))) return fail('Set it on your own land');
+    if (o?.kind === 'fueltank') { const sp = tankSpot(state, x, y); if (!sp.ok) return fail(sp.msg); }
     if (STATIONS[o?.kind] && !t.kfloor) return fail(`The ${STATIONS[o.kind].name} stands on the kitchen floor`);   // Build 244
     if (STATIONS[o?.kind]?.line && !t.line) return fail(`The ${STATIONS[o.kind].name} stands on the power line: lay line under the floor`);
     t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
@@ -1357,12 +1359,36 @@ export function meterFuel(state, dtMinutes) {
   for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; o.runMins = (o.runMins || 0) + dtMinutes; if (!o.off && fuelOf(o)) o.run = (o.run || 0) + dtMinutes * Math.max(G.idleBurn, Math.min(1, net.genLoad.get(y * state.world.w + x) || 0)); }
 }
 export function generatorNight(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (!o?.runMins) return o?.off ? 0 : generatorBurn(state, x, y); return Math.ceil(generatorTier(o).fuelPerDay * Math.min(1, (o.run || 0) / o.runMins) * 4 - 1e-6) / 4; }
-// Build 247: the fuel tank tops up every generator on the line it stands on or beside, whenever one has room
+// Build 247: the fuel tank tops up its generator whenever it has room. Build 315: it hooks to one generator beside it (a
+// Power Station by any of its four tiles), and a generator takes one tank: tanks claim in tile order, each the first free
+// one north, east, south, west. The fuel truck fills every hooked tank at night (see fuelDelivery).
 export const fuelTankTiles = state => objTiles(state, 'fueltank');
 export const inTank = o => Math.floor((o?.fuel || 0) * 100) / 100;
-export function tankFeeds(state, x, y) {
-  const net = lineNet(state), w = state.world, comps = (o, a, b) => genReach(o, a, b).map(([X, Y]) => net.comp.get(Y * w.w + X)).filter(c => c != null), mine = new Set(comps(null, x, y));
-  return mine.size ? generatorTiles(state).filter(g => comps(g.t.obj, g.x, g.y).some(c => mine.has(c))) : [];
+const LINKS = new WeakMap();
+export function tankLinks(state) {
+  const w = state.world, key = `${state.lineRev || 0}:${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`, c = LINKS.get(state); if (c?.key === key && c.w === w) return c.map;
+  const used = new Set(), map = new Map();
+  for (const { x, y } of fuelTankTiles(state)) for (let i = 0; i < 4; i++) {
+    const nx = x + N4[i][0], ny = y + N4[i][1], n = tileAt(w, nx, ny), g = isGenerator(n) ? { x: nx, y: ny } : stationAt(state, nx, ny); if (!g) continue;
+    const gk = g.y * w.w + g.x; if (used.has(gk)) continue; used.add(gk); map.set(y * w.w + x, { x: g.x, y: g.y, t: tileAt(w, g.x, g.y), side: i }); break;
+  }
+  LINKS.set(state, { key, w, map }); return map;
+}
+export const tankGen = (state, x, y) => tankLinks(state).get(y * state.world.w + x) || null;
+// a free generator beside this tile for a tank to hook to, or why not
+export function tankSpot(state, x, y) {
+  const w = state.world, taken = new Set([...tankLinks(state).entries()].filter(([k]) => k !== y * w.w + x).map(([, g]) => g.y * w.w + g.x)); let near = false;
+  for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, g = isGenerator(tileAt(w, nx, ny)) ? { x: nx, y: ny } : stationAt(state, nx, ny); if (!g) continue; near = true; if (!taken.has(g.y * w.w + g.x)) return { ok: true, g }; }
+  return { ok: false, msg: near ? 'That generator has a tank already: one each' : 'Set it beside a generator: it hooks to that one' };
+}
+export function tankFeeds(state, x, y) { const g = tankGen(state, x, y); return g ? [{ x: g.x, y: g.y, t: g.t }] : []; }
+// Build 315: the fuel truck at night: every hooked tank back to full at the catalogue's price a can, as far as the money goes
+export function fuelDelivery(state) {
+  const P = CONFIG.fuel.price, H = CONFIG.power.fueltank.holds; let cans = 0, bill = 0, short = 0;
+  for (const { x, y, t } of fuelTankTiles(state)) { if (!tankGen(state, x, y)) continue;
+    const want = Math.max(0, H - (t.obj.fuel || 0)), n = Math.min(want, Math.max(0, Math.floor(state.money / P * 100) / 100)); if (n < want) short++; if (n <= 0) continue;
+    const b = Math.round(n * P * 100) / 100; t.obj.fuel = Math.round(((t.obj.fuel || 0) + n) * 100) / 100; state.money = Math.max(0, Math.round((state.money - b) * 100) / 100); cans += n; bill += b; }
+  return cans || short ? { cans: Math.round(cans * 100) / 100, bill: Math.round(bill * 100) / 100, short } : null;
 }
 export function tankTick(state) {
   for (const { x, y, t } of fuelTankTiles(state)) { if (!t.obj.fuel) continue;
@@ -2520,7 +2546,7 @@ export function makeModelFarm() {
 
 // ---------- sleep ----------
 // Build 314: every dollar the night moved, as the paper's ledger adds it up (its 'The night' row)
-export const nightNet = r => Math.round(((r.sale?.total || 0) + (r.van?.total || 0) + (r.contracts?.paid || 0) + (r.bank?.paid || 0) + (r.exchange?.divs || 0) - (r.water?.bill || 0) - (r.loan?.taken || 0)) * 100) / 100;
+export const nightNet = r => Math.round(((r.sale?.total || 0) + (r.van?.total || 0) + (r.contracts?.paid || 0) + (r.bank?.paid || 0) + (r.exchange?.divs || 0) - (r.water?.bill || 0) - (r.fuelBill?.bill || 0) - (r.loan?.taken || 0)) * 100) / 100;
 export function sleep(state, opts = {}) {
   const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [], notes: {} };
   const note = (k, t) => { report.lines.push(t); (report.notes[k] ||= []).push(t); };   // Build 233: each line also filed under its column of the morning paper
@@ -2584,8 +2610,9 @@ export function sleep(state, opts = {}) {
     for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pumpWet(state, x, y)) burn(t.obj, pumpTier(t.obj).fuelPerDay);
     tankTick(state);
     for (const { x, y, t } of generatorTiles(state)) { const n = generatorNight(state, x, y); if (n) burn(t.obj, n); else if (!t.obj.off && !fuelOf(t.obj)) dry++; t.obj.run = 0; t.obj.runMins = 0; }   // Build 210: by what its line draws; Build 247: over the whole day
+    report.fuelBill = fuelDelivery(state); if (report.fuelBill) { D.fuelBill = report.fuelBill.bill; if (report.fuelBill.short) note('farm', `The fuel truck could not fill ${report.fuelBill.short === 1 ? 'a tank' : report.fuelBill.short + ' tanks'}: the money ran short.`); }   // Build 315
     tankTick(state);
-    for (const { x, y } of fuelTankTiles(state)) { const T = tankNights(state, x, y); if (T.gens && T.nights < 3) note('farm', `The fuel tank is low: ${T.nights === 0 ? 'less than a night' : T.nights === 1 ? 'one night' : T.nights + ' nights'} left on its line.`); }
+    for (const { x, y } of fuelTankTiles(state)) { const T = tankNights(state, x, y); if (T.gens && T.nights < 3) note('farm', `A fuel tank is low: ${T.nights === 0 ? 'less than a night' : T.nights === 1 ? 'one night' : T.nights + ' nights'} left for its generator.`); }
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
   if (state.loan) {   // the bank: interest each night on what you owe (Build 238: late too); past the grace a fee once, a mark on your credit, and its share of the night's sales
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;

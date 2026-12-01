@@ -2944,15 +2944,15 @@ await test('Build 246: the filter has a Sweet type (sweet enough for jam or the 
   assert.ok(sweet[2]({}, CAT.seedSpecies(s, 'strawberry')) && !sweet[2]({}, byName(s, 'Potato')), 'strawberries are sweet, potatoes not');
   const grouped = S.FILTER_GROUPS.flatMap(g => g[1]); assert.deepEqual([...grouped].sort(), S.FILTER_TYPES.map(f => f[0]).sort(), 'every type in a group, once');
 });
-await test('Build 247: a fuel tank keeps every generator on its line topped up and lifts with its fuel; fuel is charged by the day, so cooking costs and switching off at bedtime saves nothing', async () => {
+await test('Build 247: a fuel tank keeps its generator topped up (Build 315: the one beside it) and lifts with its fuel; fuel is charged by the day, so cooking costs and switching off at bedtime saves nothing', async () => {
   const s = newFarm(61), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; let X = 0, Y = 0;
   for (let y = 2; y < W.h - 2 && !X; y++) for (let x = 2; x < W.w - 8 && !X; x++) if ([0, 1, 2, 3, 4, 5].every(i => isOwnedFarmland(W, x + i, y) && !tile(x + i, y).obj && !tile(x + i, y).crop)) { X = x; Y = y; }
   assert.ok(X, 'a run of farmland'); for (let i = 0; i < 6; i++) { tile(X + i, Y).tilled = false; tile(X + i, Y).line = true; }
   tile(X, Y).obj = { kind: 'generator', level: 2, fuel: 1 }; tile(X + 1, Y).obj = { kind: 'generator', level: 2, fuel: 0 }; s.lineRev = (s.lineRev || 0) + 1;
-  s.player.x = X + 2.5; s.player.y = Y + 0.5; addItem(s.inventory, { kind: 'fueltank', qty: 1 }); { const r = S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === 'fueltank'), X + 3, Y); assert.ok(r.ok, r.msg); }
-  const tk = tile(X + 3, Y).obj; assert.equal(S.tankFeeds(s, X + 3, Y).length, 2); tk.fuel = 150; S.tankTick(s);
-  assert.equal(tile(X, Y).obj.fuel, 45); assert.equal(tile(X + 1, Y).obj.fuel, 45); assert.equal(tk.fuel, 150 - 44 - 45);
-  assert.ok(S.pickUpThing(s, X + 3, Y).ok); assert.equal(s.carriedThing.fuel, 61, 'fuel and all'); assert.ok(S.placeObject(s, X + 3, Y).ok);
+  s.player.x = X + 2.5; s.player.y = Y + 0.5; addItem(s.inventory, { kind: 'fueltank', qty: 1 }); assert.match(S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === 'fueltank'), X + 3, Y).msg, /beside a generator/); { const r = S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === 'fueltank'), X + 2, Y); assert.ok(r.ok, r.msg); }
+  const tk = tile(X + 2, Y).obj; assert.equal(S.tankFeeds(s, X + 2, Y).length, 1); tk.fuel = 150; S.tankTick(s);
+  assert.equal(tile(X, Y).obj.fuel, 1, 'not the one further along the line'); assert.equal(tile(X + 1, Y).obj.fuel, 45); assert.equal(tk.fuel, 150 - 45);
+  assert.ok(S.pickUpThing(s, X + 2, Y).ok); assert.equal(s.carriedThing.fuel, 105, "fuel and all"); s.player.x = X + 3.5; { const r = S.placeObject(s, X + 2, Y); assert.ok(r.ok, r.msg); }
   // metered by the day: 12 hours of a full load then off all night is half the burn, and off at the last minute saves only that minute
   tile(X, Y).obj.off = true; tile(X + 1, Y).obj.run = 0; tile(X + 1, Y).obj.runMins = 0; s.lineRev++;
   tile(X + 5, Y).obj = { kind: 'stove', heat: 3, pot: [], done: 0 }; tile(X + 4, Y).obj = { kind: 'dryer', level: 0, held: [], out: [] }; s.lineRev++;
@@ -3670,6 +3670,25 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   const st = EX.exStats(s, 'MILL'); assert.ok(st.cap > 0 && st.pe > 0 && st.hi4 >= st.lo4 && st.avg > 0);
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
+});
+await test('Build 315: a fuel tank hooks to one generator beside it, a Power Station by any side, one tank each; the fuel truck fills it at night and the paper counts the bill', () => {
+  const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000;
+  let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2, 3, 4].every(dx => [0, 1, 2].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };
+  const { x, y } = at; for (let dx = 0; dx < 5; dx++) for (let dy = 0; dy < 3; dy++) { T(x + dx, y + dy).tilled = false; T(x + dx, y + dy).crop = null; }
+  T(x + 1, y + 1).obj = { kind: 'generator', level: 0, fuel: 0 }; s.lineRev++;
+  s.player.x = x + 1.5; s.player.y = y + 2.5; addItem(s.inventory, { kind: 'fueltank', qty: 2 }); const ti = () => s.inventory.slots.findIndex(it => it?.kind === 'fueltank');
+  assert.ok(S.useItem(s, ti(), x + 2, y + 1).ok); assert.deepEqual([S.tankGen(s, x + 2, y + 1).x, S.tankGen(s, x + 2, y + 1).side], [x + 1, 3], 'hooked to the one west of it');
+  assert.match(S.useItem(s, ti(), x, y + 1).msg, /tank already/, 'one tank a generator');
+  // the night: the generator burns, the truck fills the tank, the tank tops the generator back up
+  const m = s.money, rep = S.sleep(s), tk = T(x + 2, y + 1).obj;
+  assert.equal(tk.fuel + T(x + 1, y + 1).obj.fuel >= CONFIG.power.fueltank.holds, true); assert.ok(rep.fuelBill && rep.fuelBill.bill > 0); assert.equal(Math.round(rep.fuelBill.cans * CONFIG.fuel.price * 100) / 100, rep.fuelBill.bill);
+  assert.ok(m - s.money >= rep.fuelBill.bill - 0.01, 'paid'); assert.equal(S.nightNet({ fuelBill: { bill: 10 } }), -10);
+  // short of money: only what it can pay
+  tk.fuel = 0; s.money = 16; const r2 = S.fuelDelivery(s); assert.equal(r2.cans, 2); assert.equal(r2.short, 1); assert.equal(s.money, 0);
+  // a Power Station by any of its four tiles
+  T(x + 2, y + 1).obj = null; const P = { x: x + 3, y }; T(P.x, P.y).obj = { kind: 'generator', level: 2, station: true, fuel: 0 }; for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) T(P.x + dx, P.y + dy).obj = { kind: 'bigpart', ax: P.x, ay: P.y };
+  T(x + 4, y + 2).obj = { kind: 'fueltank', fuel: 50 }; s.lineRev++; const g = S.tankGen(s, x + 4, y + 2); assert.ok(g && g.x === P.x && g.y === P.y, 'under its bottom-right tile');
+  S.tankTick(s); assert.ok(S.fuelOf(T(P.x, P.y).obj) > 0, 'it tops the station');
 });
 await test('Build 314: the paper sets the whole night against the whole night before; no crate on a belt in the bay; a splitter stops keeping seed once there is enough; a full picker by a belt is no problem', async () => {
   const s = newFarm(31); assert.equal(S.nightNet({ sale: { total: 100 }, van: { total: 50 }, contracts: { paid: -5 }, water: { bill: 10 }, loan: { taken: 20 } }), 115);
