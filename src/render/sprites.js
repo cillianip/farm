@@ -814,6 +814,42 @@ export function henSprite(look = 0, frame = 0) {
     grid(P, frame === 2 ? HEN_PECK : HEN, pal);
   });
 }
+// Build 332: the rooster (15×16), upright, a tall comb and wattles, his sickle tail arched over his back (dark with a green
+// sheen on the brown and black birds, white on the white), and a chick (9×8), a round yellow ball with a dot of an eye
+const ROOSTER = [
+  '.tt......r.r...',
+  'tTTt....rrrrr..',
+  't.tTt...orRro..',
+  '...tTt.owwwwo..',
+  '..ttTt.owwwewb.',
+  '.tTtTo.owwwwbB.',
+  '.tTTowwwwwwro..',
+  '..tTwwwwwwwRo..',
+  '.owTwhwwwwwwo..',
+  'owwwhhwwwwwwwo.',
+  '.owwhhhwwwwwso.',
+  '..owsswwwwssso.',
+  '...oossssssoo..',
+  '.....oooooo....',
+];
+const ROOSTER_TAIL = [{ t: '#d9cdb6', T: '#ffffff' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#121016', T: '#4f7a62' }];
+export function roosterSprite(look = 0, frame = 0) {
+  return sprite(`rooster${look}:${frame}`, 15, 16, P => {
+    const pal = { ...HEN_PAL[look % HEN_LOOKS], ...ROOSTER_TAIL[look % HEN_LOOKS], r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
+    P.rect(3, 14, 9, 2, 'rgba(30,20,10,0.25)');
+    const L = '#e8a33a'; if (frame === 1) { P.px(5, 14, L); P.rect(4, 15, 2, 1, L); P.px(8, 14, L); P.rect(9, 14, 1, 1, L); P.px(10, 14, L); } else { P.px(6, 14, L); P.rect(5, 15, 2, 1, L); P.px(8, 14, L); P.rect(8, 15, 2, 1, L); }
+    grid(P, ROOSTER, pal);
+  });
+}
+const CHICK = ['...ooo...', '..oyyyo..', '..oyyeob.', '.ooyyyoB.', 'oyyyyyyo.', 'oYyyyyYo.', '.oYYYYo..', '..L..L...'];
+export const chickSprite = (frame = 0) => sprite(`chick${frame}`, 9, 9, P => { P.rect(1, 7, 7, 2, 'rgba(30,20,10,0.25)'); grid(P, frame === 1 ? CHICK.map((r, i) => i === 7 ? '...L.L...' : r) : CHICK, { o: '#9a7414', y: '#ffe066', Y: '#f2c23a', e: '#1b1511', b: '#f29b3d', B: '#c47522', L: '#e8a33a' }); });
+export const roosterIcon = (look = 1) => sprite(`rooster-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(roosterSprite(look, 0), 0, 0));
+// crated birds, for the butcher: a slatted crate, two heads looking out between the slats
+export const birdCrateIcon = () => sprite('bird-crate', 16, 16, (P, ctx) => {
+  const W = '#c99a5b', Wl = '#9c6f38', D = '#5a3a1c';
+  ctx.drawImage(henSprite(1, 0), 4, -3, 10, 10); ctx.drawImage(henSprite(0, 0), 0, -1, 10, 10);
+  P.rect(1, 6, 14, 9, D); P.rect(2, 7, 12, 7, W); for (const y of [9, 12]) P.rect(2, y, 12, 1, Wl); for (const x of [5, 10]) P.rect(x, 7, 1, 7, Wl); P.rect(2, 7, 12, 1, '#e0b878');
+});
 // The coop (16×24): a plank henhouse on short legs under a red roof, its door with a ramp down to the grass, a nest box
 // on its side that shows eggs when there are some, and a trough in front: `feed` 0 empty, 1 some grain, 2 full.
 export function coopSprite(eggs = 0, feed = 0) {

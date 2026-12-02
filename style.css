@@ -931,4 +931,6 @@ button.small.done { background: #cfe6a8; }
 /* Build 327: the coop's panel */
 .hen-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
 .hen-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; background: #efdcb0; border: 2px solid #c9a86c; }
-.hen-card canvas { width: 45px; height: 45px; image-rendering: pixelated; }
+.hen-card canvas { width: 45px; height: 48px; image-rendering: pixelated; }
+.hen-card .hen-tag { font-size: 9px; color: #6b4a2a; }
+.hen-card .hen-btns { display: flex; gap: 4px; }   /* Build 332 */

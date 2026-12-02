@@ -3678,8 +3678,8 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   const cx = X + 2, cy = Y + 2; for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; }
   s.player.x = cx + 0.5; s.player.y = cy + 1.5; addItem(s.inventory, { kind: 'coop', qty: 1 }); assert.ok(S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'coop'), cx, cy).ok);
   const o = tile(cx, cy).obj; assert.equal(o.kind, 'coop');
-  addItem(s.inventory, { kind: 'hen', qty: 5 }); const hi = () => s.inventory.slots.findIndex(i => i?.kind === 'hen');
-  for (let k = 0; k < HC.perCoop; k++) assert.ok(S.addHen(s, hi(), cx, cy).ok); assert.match(S.addHen(s, hi(), cx, cy).msg, /houses 4/);
+  const hi = () => { let k = s.inventory.slots.findIndex(i => i?.kind === 'hen'); if (k < 0) { k = s.inventory.slots.findIndex(i => !i); s.inventory.slots[k] = { kind: 'hen', qty: 1 }; } return k; };
+  for (let k = 0; k < HC.perCoop; k++) assert.ok(S.addHen(s, hi(), cx, cy).ok); assert.match(S.addHen(s, hi(), cx, cy).msg, /houses 6/); o.hens.length = 4;   // Build 332: six to a coop; four for what follows
   tile(cx + 1, cy + 2).obj = { kind: 'feeder', feed: [] }; const fd = tile(cx + 1, cy + 2).obj; s.beltRev = (s.beltRev || 0) + 1;   // Build 327: the grain in a feeder of its own
   assert.ok(!S.feedFeeder(s, s.inventory.slots.findIndex(i => i?.kind === 'seed'), cx + 1, cy + 2).ok, 'seeds are not feed');
   s.inventory.slots = s.inventory.slots.map(i => i?.kind === 'seed' || i?.kind === 'hen' ? null : i);
@@ -3702,6 +3702,26 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   s2.minutes = (S.dayOf(s2) - 1) * 1440 + 9 * 60; s2.beltClock = 0; for (let i = 0; i < CONFIG.power.belt.stepMinutes * 12; i++) tickMinutes(s2, 1);
   assert.equal(S.eggsIn(t2(X + 3, y0).obj), 0, 'eggs out'); const items = t2(X + 6, y0 + 1).obj.items; assert.ok(items.some(i => i.product === 'egg' && i.qty === 2), JSON.stringify(items)); assert.ok(S.priceCrate(s2, items).lines.some(l => /-fed eggs/.test(l.name)));
   const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.feederTake(s2, { kind: 'feeder', feed: [] }, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
+});
+await test('Build 332: a rooster makes the eggs fertile; a hen sits on one and a chick hatches, then grows; an old hen lays half as often; birds carried keep themselves; a bird crated is named for its grain', async () => {
+  const s = arm(newFarm(22)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), x = X + 2, y = Y + 2, d = S.today(s);
+  const o = { kind: 'coop', hens: [{ look: 0, born: d - 8 }, { look: 1, born: d - 8 }, { look: 2, sex: 'rooster', born: d - 8 }], eggs: [], feed: [{ species: corn.id, q: 1, qty: 300 }], hatch: true }; W.tiles[y * W.w + x].obj = o; s.beltRev = (s.beltRev || 0) + 1;
+  const night = () => { const r = S.henNight(s); s.minutes += 1440; return r; };
+  let r = night(); assert.ok(o.sitting, 'a hen sits'); assert.equal(r.laid, 1, 'the other lays'); assert.ok(o.hens[2].fed && o.hens[2].fed.species === corn.id, 'he ate');
+  night(); night(); night(); assert.equal(o.sitting, undefined); assert.equal(o.hens.length, 4); const chick = o.hens[3]; assert.ok(chick.chick, 'a chick');
+  s.player.x = x + 0.5; s.player.y = y + 1.5; assert.ok(!S.crateBird(s, x, y, 3).ok, 'too small'); assert.ok(!S.pickHen(s, x, y, 3, true).ok);
+  o.hatch = false; for (let k = 0; k < HC.growNights; k++) night(); assert.ok(!chick.chick, 'grown up');
+  // no rooster, no sitting
+  const o2 = { kind: 'coop', hens: [{ look: 0, born: S.today(s) - 8 }], eggs: [], feed: [{ species: corn.id, q: 0, qty: 50 }], hatch: true }; W.tiles[(y + 6) * W.w + x].obj = o2; s.beltRev++;
+  night(); assert.equal(o2.sitting, undefined); assert.equal(o2.eggs[0]?.qty, 1);
+  // an old hen lays about every other night
+  o2.hens[0].born = S.today(s) - HC.layDays - 1; o2.eggs = []; for (let k = 0; k < 40; k++) { night(); o2.eggs.length && (o2.eggs[0].qty > 23) && (o2.eggs = []); } const laid = (o2.eggs[0]?.qty || 0); assert.ok(laid > 8 && laid < 32, 'old hen laid ' + laid);
+  // carried and back: a rooster stays a rooster, his age with him
+  const born = o.hens[2].born; r = S.pickHen(s, x, y, 2, true); assert.ok(r.ok, r.msg); const slot = s.inventory.slots.findIndex(i => i?.kind === 'rooster'); assert.ok(slot >= 0); assert.equal(s.inventory.slots[slot].born, born);
+  assert.ok(S.addHen(s, slot, x, y).ok); assert.ok(S.isRooster(o.hens[o.hens.length - 1])); assert.equal(o.hens[o.hens.length - 1].born, born);
+  // crated: corn-fed chickens, its star with it, stacking
+  const n0 = o.hens.length; r = S.crateBird(s, x, y, 0); assert.ok(r.ok, r.msg); assert.equal(o.hens.length, n0 - 1); S.crateBird(s, x, y, 0);
+  const crate = s.inventory.slots.find(i => i?.kind === 'bird'); assert.equal(crate.species, corn.id); assert.equal(crate.q, 1); assert.equal(crate.qty, 2);
 });
 await test('Build 329: a coop has a grain dish of its own, filled by hand and eaten from first; the feeder is the bigger, belt-fed way', async () => {
   const s = arm(newFarm(20)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), wheat = CAT.seedSpecies(s, 'wheat'), x = X + 2, y = Y + 2, inv = s.inventory.slots;

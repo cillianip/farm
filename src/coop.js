@@ -40,7 +40,7 @@ function pose(base, own, g, extra) {
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
 export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard'];
 export const LOCAL_KEYS = new Set(['wheel', 'basket', 'race', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard']);
-const S_MOVES = new Set(['takeEggs', 'pickHen', 'addHen', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
+const S_MOVES = new Set(['takeEggs', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'racePost', 'raceNext', 'raceStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';

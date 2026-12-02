@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 329,
+  build: 332,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -112,7 +112,8 @@ export const CONFIG = {
   // running one burns `fuelPerDay` cans a night. A tank holds `tank` cans. Empty, the machine stops until you fill it.
   fuel: { price: 8, packSize: 5, tank: 7 },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
-  hens: { gate: 5000, perCoop: 4, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12 },   // Build 329: dishHolds, the coop's own grain dish, filled by hand   // Build 327: the feeder, and how far from a coop its hens come to eat
+  hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12,
+    roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6 },   // Build 332: a rooster makes the eggs fertile; with hatching on, a hen sits on one for hatchNights instead of laying, and the chick is grown in growNights. A hen past layDays lays oldLay as often   // Build 329: dishHolds, the coop's own grain dish, filled by hand   // Build 327: the feeder, and how far from a coop its hens come to eat
   // Build 322: tending. A growing plant now and then wants a hand (a weed beside it, bugs on its leaves): chance a half hour,
   // between minGrowth and maxGrowth %, gone by itself after lastHours. Seeing to it: `growth` % more grown at once, and each
   // tend (up to maxTends) a starPerTend chance of a star more at harvest. Nothing is lost by leaving it. Build 328: only on beds no planter reaches.

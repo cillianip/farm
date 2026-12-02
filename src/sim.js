@@ -223,6 +223,7 @@ export function migrate(state) {
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
+  for (const { t } of objTiles(state, 'coop')) for (const b of t.obj.hens) if (b.born == null) b.born = Math.floor((state.minutes || 0) / 1440) - CONFIG.hens.boughtAge;   // Build 332: hens from before have an age
   catchUpGoals(state);   // Build 323: a farm under way passes the goals it has already met
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
     if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
@@ -920,7 +921,8 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = item.kind === 'feeder' ? newFeeder() : newCoop(); state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: item.kind === 'feeder' ? `It feeds the hens of a coop within ${CONFIG.hens.feedReach} of it: grain in by hand or by belt` : 'Hens need room: each wants ' + CONFIG.hens.room + ' tiles of open grass near the coop, and a feeder close by', float: 'Set' };
   }
-  if (item.kind === 'hen') return fail('Click a coop with her to move her in');
+  if (item.kind === 'hen' || item.kind === 'rooster') return fail(`Click a coop with ${item.kind === 'hen' ? 'her' : 'him'} to move ${item.kind === 'hen' ? 'her' : 'him'} in`);
+  if (item.kind === 'bird') return fail('Crated birds go to the butcher');   // Build 332
   if (item.kind === 'seedrack' || item.kind === 'compostbin') {   // Build 195: another seed rack or compost bin, on open grass
     if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
     if (!spend(state, E.place)) return fail('Too tired');
@@ -2581,7 +2583,7 @@ export function makeModelFarm() {
   state.van = state.van || { level: 0, bed: [] }; parkVan(state);
   { const ok = (x, y) => { const t = tile(x, y); return t && roamable(state, x, y) && !t.pipe && !t.line; };   // Build 316: a coop of four hens on open grass, corn in the trough and eggs in the nest
     let at = null; for (let y = 4; y < w.h - 4 && !at; y++) for (let x = 4; x < w.w - 4 && !at; x++) { let n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (ok(x + dx, y + dy)) n++; if (n === 25) at = { x, y }; }
-    if (at) { const corn = crop('corn'); tile(at.x, at.y).obj = { kind: 'coop', hens: [{ look: 0 }, { look: 1 }, { look: 2 }, { look: 1 }], eggs: [{ species: corn.id, q: 0, qty: 6 }], born: 4 }; tile(at.x + 2, at.y + 1).obj = { kind: 'feeder', feed: [{ species: corn.id, q: 0, qty: 30 }] }; state.modelCoop = at; } }   // Build 327: its feeder beside it
+    if (at) { const corn = crop('corn'); tile(at.x, at.y).obj = { kind: 'coop', hens: (d => [{ look: 0, born: d - 12 }, { look: 1, born: d - 9 }, { look: 2, born: d - 50 }, { look: 1, sex: 'rooster', born: d - 10 }, { look: 0, chick: true, born: d - 1 }])(Math.floor(state.minutes / 1440)), hatch: true, eggs: [{ species: corn.id, q: 0, qty: 6 }], born: 5 }; tile(at.x + 2, at.y + 1).obj = { kind: 'feeder', feed: [{ species: corn.id, q: 0, qty: 30 }] }; state.modelCoop = at; } }   // Build 327: its feeder beside it (Build 332: a rooster, a chick, an old hen, hatching on)
   state.lineRev = 1; state.beltRev = 1; state.pipeRev = 1;
   state.player.x = 29.5; state.player.y = 28.5; state.player.dir = 'up';
   state.minutes = (dayOf(state) - 1) * 1440 + 9 * 60;
@@ -2658,8 +2660,9 @@ export function sleep(state, opts = {}) {
     tankTick(state);
     for (const { x, y } of fuelTankTiles(state)) { const T = tankNights(state, x, y); if (T.gens && T.nights < 3) note('farm', `A fuel tank is low: ${T.nights === 0 ? 'less than a night' : T.nights === 1 ? 'one night' : T.nights + ' nights'} left for its generator.`); }
     { const hn = henNight(state); if (hn) { report.hens = hn;   // Build 316
-      if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in the trough.`);
-      if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'hen' : 'hens'} had no room to roam and laid nothing: clear the grass around the coop.`); if (hn.full) note('farm', 'A nest box is full: collect the eggs, or lay a belt beside the coop to take them.'); } }
+      if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);
+      if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'hen' : 'hens'} had no room to roam and laid nothing: clear the grass around the coop.`); if (hn.full) note('farm', 'A nest box is full: collect the eggs, or lay a belt beside the coop to take them.');
+      if (hn.hatched) note('farm', `${hn.hatched === 1 ? 'A chick' : hn.hatched + ' chicks'} hatched in the night.`); if (hn.grown) note('farm', `${hn.grown === 1 ? 'A chick has' : hn.grown + ' chicks have'} grown up.`); } }   // Build 332
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
   if (state.loan) {   // the bank: interest each night on what you owe (Build 238: late too); past the grace a fee once, a mark on your credit, and its share of the night's sales
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;

@@ -10,10 +10,10 @@ export const itemKey = it => it.kind === 'chopped' ? `chopped:${it.species}:${it
 export const asPile = it => ({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.kind === 'egg' ? { product: 'egg' } : it.product ? { product: it.product } : {}) });
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
-export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.kind !== 'tray';   // Build 153: a bottle is its own thing (its sips left)
+export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.kind !== 'tray' && it.kind !== 'hen' && it.kind !== 'rooster';   // Build 332: a bird you carry is herself (her age, what she ate)   // Build 153: a bottle is its own thing (its sips left)
 // true when addItem would take all of it (a stack with room, or a free slot)
 // how high a stack goes: pockets hold few crops and few bags (Build 212: a basket adds pockets, not stack); seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
-export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
+export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg' || item.kind === 'bird') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
 export const hasRoom = (inv, item) => { const key = itemKey(item); return inv.slots.some(s => !s || (stackable(item) && itemKey(s) === key && s.qty + item.qty <= stackMax(inv, item))); };
 
 // how many of this item would fit (Build 93)
@@ -52,6 +52,8 @@ export function itemName(it, species) {
   if (it.kind === 'crop') return `${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'egg') return `${species[it.species]?.name || 'Grain'}-fed eggs${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 316
   if (it.kind === 'hen') return 'Hen';
+  if (it.kind === 'rooster') return 'Rooster';   // Build 332
+  if (it.kind === 'bird') return `${species[it.species]?.name || 'Grain'}-fed chickens, crated${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'coop') return 'Coop';
   if (it.kind === 'feeder') return 'Feeder';
   if (it.kind === 'product') return `Dried ${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
