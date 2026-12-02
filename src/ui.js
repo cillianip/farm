@@ -575,22 +575,29 @@ export class UI {
       if (!kit) body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
       const items = kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = kit ? ['Kitchen', 'Bakery', 'Soup', 'Machines'] : ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Land', 'Bank'];   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
       const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your name in town: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
+      // Build 321: by kind (each group cheapest first) or by price (one list, cheapest first, its group on a tag): the way up
+      if (!kit) { const sw = el('div', 'cat-sort'); for (const [k, w] of [['kind', 'By kind'], ['price', 'By price']]) { const t = el('button', 'small' + ((this.catSort || 'kind') === k ? ' primary' : ''), w); t.onclick = () => { this.catSort = k; this.refresh(); }; sw.appendChild(t); } body.appendChild(sw); }
+      const byPrice = !kit && this.catSort === 'price', units = [], haves = new Map();
+      this.catTier = this.catTier || {};
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
-        body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
-        const seen = new Set(), have = [];
+        const seen = new Set();
         for (const first of list) {
           // a family (Sprinkler I/II/III, the pumps, the loans) is one row with a chip a tier: the chip picks which one the row shows and orders
           let fam = first.family ? list.filter(i => i.family === first.family) : [first];
           if (first.family) { if (seen.has(first.family)) continue; seen.add(first.family); }
           // Build 174: what you have (or have maxed) leaves the list; a family shows only what comes next, and a name in the line below
-          { const left = fam.filter(f => !isDone(f)); if (!left.length) { have.push(first.family ? `${first.family} (${fam[fam.length - 1].tier})` : first.name); continue; } fam = left; }
-          this.catTier = this.catTier || {};
-          const sel = first.family ? Math.min(this.catTier[first.family] ?? 0, fam.length - 1) : 0, item = fam[sel];
+          { const left = fam.filter(f => !isDone(f)); if (!left.length) { (haves.get(gname) || haves.set(gname, []).get(gname)).push(first.family ? `${first.family} (${fam[fam.length - 1].tier})` : first.name); continue; } fam = left; }
+          const sel = first.family ? Math.min(this.catTier[first.family] ?? 0, fam.length - 1) : 0;
+          units.push({ gname, first, fam, sel, item: fam[sel] });
+        }
+      }
+      const cost = u => u.item.blocked ? Infinity : u.item.price || 0, money = u => u.gname === 'Bank';
+      const drawRow = ({ first, fam, sel, item }, to, chip) => {
           const row = el('div', 'cat-row' + (item.blocked ? ' blocked' : item.afford ? ' afford' : ' cant'));
           row.appendChild(icon(item));
           const grow = el('div', 'grow');
-          const head = el('div', 'cat-head-line', `<b>${esc(first.family || item.name)}</b>`);
+          const head = el('div', 'cat-head-line', `<b>${esc(first.family || item.name)}</b>${chip ? `<span class="cat-chip">${esc(chip)}</span>` : ''}`);
           if (first.family) fam.forEach((f, i) => { const c = el('button', 'tier' + (i === sel ? ' sel' : '') + (f.blocked ? ' off' : ''), esc(f.tier)); c.title = f.blocked || f.effect; c.onclick = () => { this.catTier[first.family] = i; this.refresh(); }; head.appendChild(c); });
           if (item.level) head.appendChild(el('span', 'muted', esc(item.level)));
           grow.appendChild(head);
@@ -610,8 +617,17 @@ export class UI {
           };
           row.appendChild(b);
           row.appendChild(el('div', 'cat-desc', `${first.family ? `<span>${esc(item.name)}</span> · ` : ''}<span class="muted">${esc(item.blocked || item.effect)}</span>${item.why && !item.blocked ? `<br><span class="why">${esc(item.why)}</span>` : ''}`));
-          body.appendChild(row);
-        }
+          to.appendChild(row);
+      };
+      if (byPrice) {   // the bank's loans and bonds keep their own place at the end
+        const shop = units.filter(u => !money(u)).sort((x, y) => cost(x) - cost(y));
+        body.appendChild(el('div', 'pc-sec', 'Cheapest first <span class="muted">· what you can\'t buy yet waits at the end</span>'));
+        for (const u of shop) drawRow(u, body, u.gname);
+        const bank = units.filter(money); if (bank.length) { body.appendChild(el('div', 'pc-sec', 'Bank')); for (const u of bank) drawRow(u, body); }
+      } else for (const gname of groups) {
+        const list = units.filter(u => u.gname === gname), have = haves.get(gname) || []; if (!list.length && !have.length) continue;
+        body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
+        for (const u of gname === 'Bank' ? list : [...list].sort((x, y) => cost(x) - cost(y))) drawRow(u, body);
         if (have.length) body.appendChild(el('div', 'pc-note', `You have ${have.map(esc).join(' · ')}`));
       }
     }, 'catalogue');
