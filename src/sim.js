@@ -18,6 +18,7 @@ import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake } f
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
+import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake, flourItem } from './bakery.js';
@@ -27,6 +28,7 @@ export * from './pie.js';   // Build 294
 export * from './cold.js';   // Build 252
 export * from './planting.js';   // Build 253
 export * from './drops.js';   // Build 318
+export * from './goals.js';   // Build 323
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
 export * from './problems.js';   // Build 260
@@ -77,6 +79,7 @@ export function createState(seed = randomSeed()) {
     crate: { items: [], capacity: CONFIG.crate.capacity, lastSale: null, pickups: 0, pendingPickup: null },   // items: {species, q, qty}; pickups 1 = the cart also comes at noon
     seedRack: { trays: [{ item: null, readyAt: null, startedAt: null }] },   // trays: item {species, q, seeds}, readyAt in game minutes
     guide: { hidden: false, small: false },        // Build 166: the beginner's notebook
+    goals: { chapter: 0, done: [] },               // Build 323: the notebook's goals after the basics
     orders: [], deeds: 0, unlocks: { stall: true },   // Build 237: what you have bought or earned your way into (see CONFIG.unlocks); Build 320: the stall from the start
                             // catalogue orders on tonight's cart; land deeds waiting to be claimed
     objects: Object.fromEntries(MOVABLE.map(k => [k, BUILDINGS[k] ? { x: BUILDINGS[k].x, y: BUILDINGS[k].y } : null])),   // movable objects' positions (bench: null until placed)
@@ -218,6 +221,7 @@ export function migrate(state) {
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
+  catchUpGoals(state);   // Build 323: a farm under way passes the goals it has already met
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
     if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
     st.crops = st.crops || {}; st.played = st.played || 0; st.walked = st.walked || 0; st.drove = st.drove || 0; }
@@ -2959,7 +2963,8 @@ export function takeCompost(state, cp = state.compost) {
   if (!cp.ready) return fail('Nothing ready');
   const n = Math.max(1, cp.readyCount || 1), left = addItem(state.inventory, { kind: 'fert', fert: cp.ready, qty: n });
   if (left === n) return fail('Your pockets are full');
-  const got = n - left; if (left) cp.readyCount = left; else { cp.ready = null; cp.readyCount = 0; }
-  return { ok: true, msg: '', float: `+${got} ${cp.ready ? cp.ready.name : ''}`.trim(), taken: got };
+  const got = n - left, nm = cp.ready.name; if (left) cp.readyCount = left; else { cp.ready = null; cp.readyCount = 0; }
+  state.stats.composted = (state.stats.composted || 0) + got;   // Build 323: counted for the notebook's goals
+  return { ok: true, msg: '', float: `+${got} ${nm || ''}`.trim(), taken: got };
 }
 export { salePrice, breedCost, seedBookBonus, countItem, removeByKey, addItem, buyableChunks, chunkOrigin };

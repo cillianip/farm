@@ -2924,21 +2924,26 @@ export class UI {
   // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
   renderGuide() {
     const s = this.state, g = this.game, V = g.coop?.visiting, G = V ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : s.guide; let card = document.getElementById('guide-card');   // Build 292: a guest's notebook follows the farm's steps; folding or closing it is theirs
-    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.stairs || g.sleeping || this.openPanel || (V && S.guideStep(s) < 0);
+    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.stairs || g.sleeping || this.openPanel;
     if (hide) { if (card) card.style.display = 'none'; return; }
-    const i = S.guideStep(s), N = S.GUIDE_STEPS.length, key = `${i}:${G.small ? 1 : 0}`;
+    const i = S.guideStep(s), N = S.GUIDE_STEPS.length, GV = i < 0 ? S.goalsView(s) : null, key = `${i}:${G.small ? 1 : 0}:${GV ? `${GV.index}:${GV.goals?.map(g => g.have).join(',')}` : ''}`;   // Build 323: the goals' progress redraws it
     if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }
     card.style.display = '';
     if (key === this.guideKey) return;
-    if (this.guideKey != null && +this.guideKey.split(':')[0] !== i) { g.sound.play('ui'); card.classList.remove('ding'); void card.offsetWidth; card.classList.add('ding'); }   // a step done
+    if (this.guideKey != null && (+this.guideKey.split(':')[0] !== i || this.guideKey.split(':')[2] !== key.split(':')[2])) { g.sound.play('ui'); card.classList.remove('ding'); void card.offsetWidth; card.classList.add('ding'); }   // a step done
     this.guideKey = key; card.innerHTML = '';
-    const head = el('div', 'guide-head', i < 0 ? 'Notebook · the basics, done' : `Notebook · step ${i + 1} of ${N}`);
+    const head = el('div', 'guide-head', i < 0 ? (GV.chapter ? `Notebook · goals ${GV.index + 1} of ${GV.n}` : 'Notebook · every goal done') : `Notebook · step ${i + 1} of ${N}`);
     const fold = el('button', 'guide-btn', G.small ? '+' : '–'); fold.title = G.small ? 'Show the tip' : 'Fold it away'; fold.onclick = () => { G.small = !G.small; this.renderGuide(); };
     const shut = el('button', 'guide-btn', '×'); shut.title = 'Close the notebook (Settings brings it back)'; shut.onclick = () => { G.hidden = true; this.toast('The notebook is in Settings if you want it back.'); this.renderGuide(); };
     head.appendChild(fold); head.appendChild(shut); card.appendChild(head);
-    if (i < 0) {
-      card.appendChild(el('div', 'guide-title', 'You know the basics'));
-      if (!G.small) card.appendChild(el('div', 'guide-hint', 'More when you\'re ready: breed two crops at the bench for new kinds; compost withered plants; sprinklers and pumps water for you; and under the market, the Root Cellar.'));
+    if (i < 0 && !GV.chapter) {
+      card.appendChild(el('div', 'guide-title', 'Every goal done'));
+      if (!G.small) card.appendChild(el('div', 'guide-hint', 'The rest is yours to choose: the hens, the kitchen, the Exchange, the Root Cellar, or the finest crop you can breed.'));
+    } else if (i < 0) {   // Build 323: the chapter's three goals, ticked or how far along, the hint for the next and what it pays
+      const C = GV.chapter, fmt = (g, v) => g.money ? formatMoney(v) : String(v); card.appendChild(el('div', 'guide-title', esc(C.title)));
+      const list = el('div', 'goal-list'); for (const g of GV.goals) list.appendChild(el('div', `goal${g.done ? ' done' : ''}`, `<i></i><span>${esc(g.title)}</span>${!g.done && g.of > 1 ? `<b>${fmt(g, g.have)} / ${fmt(g, g.of)}</b>` : ''}`)); card.appendChild(list);
+      const next = GV.goals.find(g => !g.done); if (!G.small && next) card.appendChild(el('div', 'guide-hint', esc(next.hint)));
+      if (!G.small) card.appendChild(el('div', 'goal-reward', `All three: +${formatMoney(C.reward.money)}${C.reward.item ? ` and ${C.reward.item.qty} ${C.reward.item.kind === 'fuel' ? 'cans of fuel' : C.reward.item.kind}` : ''}`));
     } else {
       card.appendChild(el('div', 'guide-title', S.GUIDE_STEPS[i].title));
       if (!G.small) { card.appendChild(el('div', 'guide-hint', S.GUIDE_STEPS[i].hint)); const dots = el('div', 'guide-dots'); for (let k = 0; k < N; k++) dots.appendChild(el('i', k < i ? 'done' : k === i ? 'now' : '')); card.appendChild(dots); }

@@ -3670,6 +3670,18 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 323: the notebook goes on as goals, three a chapter; a chapter done pays and opens the next; a ticked goal stays ticked; a farm from before passes what it has done, unpaid', () => {
+  const s = newFarm(15); assert.deepEqual(s.goals, { chapter: 0, done: [] });
+  let v = S.goalsView(s); assert.equal(v.chapter.title, 'Getting going'); assert.ok(v.goals.every(g => !g.done));
+  s.stats.harvests = 20; s.stats.tended = 5; assert.equal(S.goalsCheck(s), null, 'two of three');
+  s.stats.harvests = 0; assert.ok(S.goalsView(s).goals[0].done, 'ticked for good');
+  const m = s.money; s.lifetime = 120; const C = S.goalsCheck(s); assert.equal(C.title, 'Getting going'); assert.equal(s.money, m + 50); assert.equal(s.goals.chapter, 1);
+  assert.equal(S.goalsCheck(s), null, 'paid once'); assert.equal(S.goalsView(s).chapter.title, 'A bigger farm');
+  // an old farm far along: no goals yet; migrate passes the chapters it has met without paying
+  const o = newFarm(16); delete o.goals; o.stats.harvests = 500; o.stats.tended = 50; o.lifetime = 50000; const m0 = o.money;
+  for (let k = 0; k < 25; k++) o.world.tiles[(Y + 1) * o.world.w + X + k % 8 + Math.floor(k / 8) * o.world.w].tilled = true;
+  S.migrate(o); assert.ok(o.goals.chapter >= 1, 'chapter ' + o.goals.chapter); assert.equal(o.money, m0, 'unpaid');
+});
 await test('Build 322: a growing plant now and then wants a hand; seeing to it grows it on and counts toward a star; left alone the want passes', () => {
   const s = arm(newFarm(14)), W = s.world, carrot = byName(s, 'Carrot'), TD = CONFIG.tend, x = X + 1, y = Y + 1, t = W.tiles[y * W.w + x];
   t.tilled = true; t.moisture = 60; t.obj = null; t.crop = { speciesId: carrot.id, growth: 40, health: 100, harvests: 0, planted: s.minutes };

@@ -788,6 +788,8 @@ export class Game {
     }
     this.moving = false;
     if (!this.coop?.visiting) this.pickTick();   // Build 318: walking over what was dropped (a guest's runs on the host)
+    if (!this.coop?.visiting && !this.demo && S.guideStep(this.state) < 0 && (this.goalT = (this.goalT || 0) + dt) > 1) { this.goalT = 0; const C = S.goalsCheck(this.state);   // Build 323: the notebook's goals
+      if (C) { this.ui.toast(`Notebook: "${C.title}" done. +${formatMoney(C.reward.money)}${C.reward.item ? ` and ${C.reward.item.qty} cans of fuel` : ''}`); this.sound.play('cheer'); this.save(); this.ui.updateHud(); if (this.coop) this.coop.dirty = true; } }
     this.pressTick(dt);
     if (this.ui.openPanel?.tick) { this.panelT = (this.panelT || 0) + dt; if (this.panelT > 0.5) { this.panelT = 0; this.ui.openPanel.tick(); } }
     if (!this.actionTick(dt)) {
