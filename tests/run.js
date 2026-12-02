@@ -3671,6 +3671,15 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 331: the barrow in your hands goes to the market and back; one let go of stays where it is; no more caterpillars', () => {
+  const s = newFarm(21), corn = byName(s, 'Carrot'); s.minutes = 9 * 60; s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'crop', species: corn.id, q: 0, qty: 30 };
+  assert.ok(S.travel(s, 'market').ok); assert.equal(s.barrow.at, 'market'); assert.ok(s.barrow.held); assert.ok(Math.hypot(s.barrow.x + 0.5 - s.player.x, s.barrow.y - s.player.y) < 1, 'beside you'); assert.equal(s.barrow.slots.slots[0].qty, 30, 'what is in it comes too');
+  assert.ok(S.travel(s, 'farm').ok); assert.equal(s.barrow.at, undefined, 'home with you');
+  S.travel(s, 'market'); s.barrow.held = false; S.travel(s, 'farm'); assert.equal(s.barrow.at, 'market', 'left in the square');
+  S.travel(s, 'market'); assert.equal(s.barrow.at, 'market'); assert.ok(!s.barrow.held);
+  const W = s.world, t = W.tiles[(Y + 1) * W.w + X + 1]; t.tilled = true; t.crop = { speciesId: corn.id, growth: 40, health: 100, harvests: 0, planted: s.minutes, need: 'bugs', needAt: s.minutes };
+  tickMinutes(s, 1); assert.equal(t.crop.need, undefined, 'old caterpillars gone');
+});
 await test('Build 328: the beds a planter reaches never want a hand; a want there already goes', () => {
   const s = arm(newFarm(19)), W = s.world, carrot = byName(s, 'Carrot'), x = X + 1, y = Y + 1, t = W.tiles[y * W.w + x];
   t.tilled = true; t.moisture = 60; t.obj = null; t.crop = { speciesId: carrot.id, growth: 40, health: 100, harvests: 0, planted: s.minutes, need: 'bugs', needAt: s.minutes };

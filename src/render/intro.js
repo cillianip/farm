@@ -4,7 +4,7 @@
 // 4 the forest (the walk through, out of breath, the deed in close-up while the captions tell of the raffle).
 // Everything is in world pixels (CONFIG.scale screen pixels each). drawIntro returns the line to caption, if any.
 import { CONFIG } from '../config.js';
-import { playerSprite, farmerSprite, villagerSprite, treeSprite } from './sprites.js';
+import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite } from './sprites.js';
 import { drawText, textWidth } from './font.js';
 
 export const SHOTS = [{ key: 'road', d: 6 }, { key: 'bus', d: 9.5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 125: the deed is read at the farm, not in the forest
@@ -127,9 +127,10 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
     // Build 188: at night the lantern is held out in front, on the arm, and its light falls in steps round it
     const night = tod === 'night' || (tod === 'dusk' && hr >= 19), hx = fx + (S.home ? 0 : 15), hy = ry - PH + 2 + 13 + (frame % 2 ? -1 : 0);
-    if (night) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (tod === 'dusk') ctx.globalAlpha = 0.45; img(g, hx - g.width / 2, hy + 5 - g.height / 2); ctx.restore(); }
-    img(fig(S.home ? 'left' : 'right', frame, night ? 'hold' : 'idle'), fx, ry - PH + 2);
-    if (night) lantern(R, hx, hy, Math.floor(lt * 9) % 3 > 0);
+    if (night && !S.barrow) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (tod === 'dusk') ctx.globalAlpha = 0.45; img(g, hx - g.width / 2, hy + 5 - g.height / 2); ctx.restore(); }
+    img(fig(S.home ? 'left' : 'right', frame, S.barrow ? 'push' : night ? 'hold' : 'idle'), fx, ry - PH + 2);
+    if (S.barrow) { const b = barrowViewSprite('side', true, !!S.barrow.full), bob = frame % 2 ? 0 : 1; img(b, S.home ? fx - 20 : fx + 14, ry - 13 - bob, b.width, b.height, !!S.home); }   // Build 331: the barrow pushed along the road, ahead of you
+    else if (night) lantern(R, hx, hy, Math.floor(lt * 9) % 3 > 0);
     if (S.heat && tod === 'day') { ctx.fillStyle = 'rgba(255,196,92,0.14)'; ctx.fillRect(0, 0, W * u, H * u); }   // a heatwave's glare
     if (S.frost && !S.snow) { ctx.fillStyle = 'rgba(205,228,255,0.18)'; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); for (let i = 0; i < 60; i++) R((i * 53) % W, Math.round(ry * 0.58) + 3 + (i * 29) % (H - Math.round(ry * 0.58) - 3), 1, 1, '#eef6ff'); }   // rime on the fields
     const txt = S.home ? 'AN HOUR\'S WALK HOME...' : 'AN HOUR\'S WALK TO THE MARKET...', tw = textWidth(txt, 1) * 2;

@@ -104,7 +104,7 @@ export function depart(state, dest) {
   if (dest === 'market' && state.weather?.closed && state.weather.day === dayOf(state)) return fail({ gale: 'The road is closed today: a gale has brought trees down. Try tomorrow.', blizzard: 'The road is closed today: a blizzard has buried it. Try tomorrow.', ice: 'The road is closed today: it\'s sheet ice. Try tomorrow.' }[state.weather.closed] || 'The road is closed today.');   // Build 168: going home is always allowed
   // Build 143: no longer too late to go: the square shuts at six, but the Root Cellar under it never does
   if (dest === 'market') m.farmPos = { x: state.player.x, y: state.player.y, dir: state.player.dir };
-  if (state.barrow) state.barrow.held = false;   // the barrow stays home
+  if (state.barrow?.held) state.barrow.going = true;   // Build 331: the barrow in your hands comes along (one let go of stays where it is)
   if (state.forklift?.mounted) { state.forklift.mounted = false; state.forklift.x = state.player.x - 0.5; state.forklift.y = state.player.y - 0.5; }   // and so does the forklift
   return { ok: true, msg: '' };
 }
@@ -116,6 +116,11 @@ export function wakeHere(state) {
 // Build 289: shared: in co-op someone else is already at the market (arriving) or still there (leaving), so its day goes on
 // as it is (the shoppers, the stall, a bargain going): only this farmer comes or goes
 export function arrive(state, dest, shared = false) {
+  const B = state.barrow, bring = !!B?.held && !!B.going; if (B) delete B.going;
+  arriveAt(state, dest, shared);
+  if (bring) { if (dest === 'market') B.at = 'market'; else delete B.at; B.x = state.player.x - 0.5; B.y = state.player.y; B.dx = null; }   // Build 331: brought along, it stands where you arrive, in your hands
+}
+function arriveAt(state, dest, shared) {
   const m = ensureMarket(state);
   if (shared) {
     if (dest === 'market') { m.at = true; m.room = 'square'; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
