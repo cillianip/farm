@@ -84,7 +84,8 @@ export function addHen(state, slotIndex, x, y) {
   if (!inReach(state, x, y)) return fail('Too far');
   if (o.hens.length >= H().perCoop) return fail(`A coop houses ${H().perCoop} birds`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1;
-  o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? today(state) - H().boughtAge, meals: it.meals || 0, ...(it.fed ? { fed: it.fed } : {}) });   // Build 332: as she was, or bought grown
+  o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? today(state) - H().boughtAge, meals: it.meals ?? CONFIG.butcher.bands[1].meals,   // Build 335: bought grown
+    ...(it.fed ? { fed: it.fed } : {}) });   // Build 332: as she was, or bought grown
   const happy = happyHens(state, x, y, o);
   return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} birds: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'Hens need grain: click the coop with some, or set a feeder by it', float: it.kind === 'rooster' ? 'The rooster moves in' : 'A hen moves in' };
 }

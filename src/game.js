@@ -25,7 +25,7 @@ import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { drawText, textWidth } from './render/font.js';
 const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
 const WHEEL_RINGS = [EMOTES.filter(e => !e.body), EMOTES.filter(e => e.body)], WHEEL_R = [22, 44];   // Build 319: the wheel's rings and their radii, in art pixels
-import { formatMoney } from './economy.js';
+import { formatMoney, birdValue, salePrice } from './economy.js';
 import { fertLook } from './fertiliser.js';
 import { catalogueFlag, markCatalogueSeen } from './catalog.js';
 import * as M from './market.js';
@@ -638,7 +638,25 @@ export class Game {
     if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y, '#ffffff');
   }
   // what the hover card shows as the tile's title
+  // Build 335: the bird under the mouse, out on the grass (where the clock puts her)
+  birdAtMouse() {
+    const s = this.state; if (s.market?.at || !S.hensOut(s) || !this.mouse.inside) return null;
+    const wx = (this.mouse.x + this.cam.x) / T, wy = (this.mouse.y + this.cam.y) / T, roam = S.roamOf(s), tm = this.henMinutes ?? s.minutes; let best = null;
+    for (const { x, y, t } of S.coopTiles(s)) t.obj.hens.forEach((b, i) => { const p = S.henPos(s, x, y, i, roam.get(y * s.world.w + x) || [], tm), d = Math.abs(wx - p.x) + Math.abs(wy - (p.y - 0.4)); if (Math.abs(wx - p.x) < 0.5 && wy > p.y - 0.95 && wy < p.y + 0.15 && (!best || d < best.d)) best = { d, x, y, i, b }; });
+    return best;
+  }
+  // its card: what it is, its age, how plump, what it ate, what it lays, what the butcher would give
+  birdInfo(B) {
+    const s = this.state, b = B.b, HC = CONFIG.hens, BC = CONFIG.butcher, band = S.birdBand(b), sp = b.fed && s.species[b.fed.species], age = S.birdAge(s, b), word = S.birdWord(s, b);
+    const it = sp ? { kind: 'bird', species: b.fed.species, q: b.fed.q || 0, level: band } : null, v = it ? birdValue(s, it) : 0;
+    const lays = b.chick ? `A chick: grown in ${Math.max(0, HC.growNights - age)} ${HC.growNights - age === 1 ? 'night' : 'nights'}.` : S.isRooster(b) ? 'Lays nothing: with him in the coop the eggs are fertile.' : sp ? `Lays an egg a night worth ${formatMoney(salePrice(s, { kind: 'egg', species: b.fed.species, q: b.fed.q || 0 }))}${S.pastBest(s, b) ? ', now every other night' : ''}.` : 'Lays once she has eaten here.';
+    const next = BC.bands[band + 1], parts = [{ head: 'Plumpness', text: `${BC.bands[band].name}: ${b.meals || 0} meals here${next ? `, ${next.name} at ${next.meals}` : ''}` }];
+    if (sp) parts.push({ head: 'At the butcher', text: `${formatMoney(v)} as ${S.isRooster(b) ? 'he' : 'she'} is · ${formatMoney(v * BC.cuts.whole)} cut whole · ${formatMoney(v * (BC.cuts.breast * 2 + BC.cuts.leg * 2 + BC.cuts.bones))} in pieces` });
+    return { title: word, sub: `${age} ${age === 1 ? 'day' : 'days'} old · ${sp ? `${sp.name}-fed${b.fed.q ? ' ' + '★'.repeat(b.fed.q) : ''}` : 'not fed here yet'}. ${lays}`, parts,
+      help: `A bird is named for the grain it ate last, and fills out with every meal on your farm: small, then grown at ${BC.bands[1].meals}, plump at ${BC.bands[2].meals}. The butcher pays by the grain and the plumpness, stars and all. A hen past ${HC.layDays} days lays every other night. Click to pick ${S.isRooster(b) ? 'him' : 'her'} up.` };
+  }
   tileInfo(x, y, plain = false) {
+    if (!plain) { const B = this.birdAtMouse(); if (B) return this.birdInfo(B); }   // Build 335
     if (BU.inButcher(this.state)) return y < 5 && x >= 2 && x < 10 ? { title: 'The butcher', sub: 'Brings birds crated at your coop: buys them as they are, or cuts them for a fee.' } : null;   // Build 333
     if (HL.inHall(this.state)) return this.hallInfo(x, y);   // Build 222
     if (CZ.inVault(this.state)) return this.vaultInfo(x, y);   // Build 203

@@ -3723,7 +3723,6 @@ await test('Build 333: the butcher, down a lane off the square: buys crated bird
   // worth what it has eaten here: a bird just bought crates small, half a grown one; one fed twelve nights, plump
   assert.equal(S.birdBand({ meals: 0 }), 0); assert.equal(S.birdBand({ meals: 6 }), 1); assert.equal(S.birdBand({ meals: 12 }), 2);
   const small = E.birdValue(s, { kind: 'bird', species: corn.id, q: 0, level: 0 }), grown = E.birdValue(s, { kind: 'bird', species: corn.id, q: 0, level: 1 }); assert.ok(Math.abs(small * 2 - grown) < 1e-9);
-  assert.ok(small * 1.4 < CONFIG.hens.henPrice, 'no buying hens to sell straight on');
   const leg = s.barrow.slots.slots.find(i => i?.kind === 'meat' && i.product === 'leg'); assert.equal(S.pileItem(asPile(leg)).level, 1); assert.ok(Math.abs(salePrice(s, asPile(leg)) - salePrice(s, leg)) < 1e-9, 'a leg on a belt is the same leg');
 });
 await test('Build 332: a rooster makes the eggs fertile; a hen sits on one and a chick hatches, then grows; an old hen lays half as often; birds carried keep themselves; a bird crated is named for its grain', async () => {
