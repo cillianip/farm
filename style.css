@@ -418,7 +418,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 
 /* Build 171: the hover card's i: how a thing works, opened and shut with the I key */
 .pc-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pc-info { flex: none; width: 13px; height: 13px; line-height: 13px; text-align: center; font-size: 8px; background: #c9a97a; color: #3b2314; box-shadow: 0 0 0 2px #3b2314; }
+.pc-info { flex: none; height: 13px; line-height: 13px; padding: 0 4px; text-align: center; font-size: 7px; background: #c9a97a; color: #3b2314; box-shadow: 0 0 0 2px #3b2314; white-space: nowrap; }   /* Build 326: says it is the I key */
 .pc-info.on { background: #3b2314; color: #f6c453; }
 .pc-help { margin: 4px 0; padding: 5px 6px; background: rgba(201,169,122,.25); border-left: 3px solid #c9a97a; color: #6f5a3e; font-size: 8px; line-height: 1.6; }
 .pc-help-head { color: #3b2314; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
@@ -771,7 +771,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .kt-acts.row { flex-direction: row; gap: 8px; margin-bottom: 8px; }
 
 /* Build 252: shelf life, the fridge and the freezer */
-.pslot .fresh { position: absolute; left: 3px; right: 3px; top: 2px; height: 4px; background: #2a1a10; } .pslot .fresh b { display: block; height: 100%; background: #6fae3e; } .pslot .fresh.old b { background: #e9a93a; } .pslot .fresh.bad b { background: #c8503a; } .pslot .fresh.ice b { background: #8fd0f5; }
+.pslot .fresh { position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; background: #6fae3e; border: 2px solid #2a1a10; } .pslot .fresh.old { background: #e9a93a; } .pslot .fresh.bad { background: #c8503a; } .pslot .fresh.ice { background: #8fd0f5; }   /* Build 326: a dot, not a bar */
 .pc-fresh { font-size: 8px; margin: 3px 0; padding: 2px 5px; background: #e3efd2; color: #3f7a1f; } .pc-fresh.old { background: #f7e6c0; color: #8a5a14; } .pc-fresh.bad { background: #f6dcd2; color: #a0462f; } .pc-fresh.ice { background: #d8ecf7; color: #2f6a96; }
 #panel-box[data-key="cold"] { width: 640px; max-width: 96vw; }
 .kt-shelves { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; justify-items: center; padding: 12px 10px; background: linear-gradient(#e9f3f5, #cfe2e8); border: 3px solid #a39268; margin-bottom: 8px; } .kt-shelves.freezer { background: linear-gradient(#dcecf7, #aecbe0); border-color: #4d6a80; }

@@ -201,7 +201,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
     if (it) {
       const img = itemSprite(it, state.species); if (img) ctx.drawImage(img, r.x + 2 * U, r.y + 2 * U, r.w - 4 * U, r.h - 4 * U);
       if (it.kind !== 'tool' && it.qty > 1) text(ctx, String(it.qty), r.x + r.w - 2 * U, r.y + r.h - 4 * U, 7, COL.text, 'right');
-      { const L = S.freshLook(it, state.minutes); if (L) { const fw = r.w - 4 * U; ctx.fillStyle = '#2a1a10'; ctx.fillRect(r.x + 2 * U, r.y + 2 * U, fw, U); ctx.fillStyle = L.frozen ? '#8fd0f5' : L.f >= 1 ? '#6fae3e' : L.f > 0.6 ? '#e9a93a' : '#c8503a'; ctx.fillRect(r.x + 2 * U, r.y + 2 * U, Math.max(U, Math.round(fw * L.f)), U); } }   // Build 252: how fresh it is
+      { const L = S.freshLook(it, state.minutes); if (L) { ctx.fillStyle = '#2a1a10'; ctx.fillRect(r.x + 2 * U, r.y + 2 * U, 3 * U, 3 * U); ctx.fillStyle = L.frozen ? '#8fd0f5' : L.f >= 1 ? '#6fae3e' : L.f > 0.6 ? '#e9a93a' : '#c8503a'; ctx.fillRect(r.x + 2.5 * U, r.y + 2.5 * U, 2 * U, 2 * U); } }   // Build 252: how fresh it is (Build 326: a dot in the corner, not a bar; the card says how fresh)
       if (it.kind === 'tool' && it.tool === 'can') {   // water level
         const fw = r.w - 4 * U, f = state.can.water / state.can.capacity;
         ctx.fillStyle = '#2a1a10'; ctx.fillRect(r.x + 2 * U, r.y + r.h - 3 * U, fw, U);

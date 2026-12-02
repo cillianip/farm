@@ -151,7 +151,7 @@ export class UI {
     if (!tile || this.game.hit?.kind === 'eat' || this.game.emoteWheel) { card.classList.add('hidden'); return; }   // Build 312: not over the emote wheel
     const info = this.game.tileInfo(x, y);
     if (!info) { card.classList.add('hidden'); return; }   // Build 152: nothing to say here (the cellar's bare floor crashed this)
-    let html = `<div class="pc-title">${esc(info.title)}${info.help ? `<span class="pc-info${this.helpOpen ? ' on' : ''}" title="Press I">i</span>` : ''}</div>`;   // Build 171: how it works sits behind the i (the I key)
+    let html = `<div class="pc-title">${esc(info.title)}${info.help ? `<span class="pc-info${this.helpOpen ? ' on' : ''}">${this.helpOpen ? 'I: less' : 'I: how it works'}</span>` : ''}</div>`;   // Build 171: how it works sits behind the i (the I key)
     if (info.sub) html += `<div class="pc-sub">${esc(info.sub)}</div>`;
     if (info.help) html += this.helpOpen ? `<div class="pc-help"><div class="pc-help-head">How it works</div>${esc(info.help)}</div>` : '';
     for (const p of info.parts || []) html += `<div class="pc-part"><div class="pc-part-head">${esc(p.head)}</div><div class="pc-sub">${esc(p.text)}</div></div>`;   // Build 168: a section a machine
@@ -181,7 +181,7 @@ export class UI {
         const f = tile.fert?.stats || {}, fmtMin = v => v < 1 ? 'under a minute' : `~${Math.ceil(v)} min`;
         if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * growRealMinutes(g) / factor : null, mins = base == null ? null : base / (1 + (f.speed || 0)); html += `<div class="pc-row"><span>Ripe in</span><span>${mins == null ? 'not growing (dry)' : f.speed && fmtMin(base) !== fmtMin(mins) ? `${fmtMin(base)} → ${fmtMin(mins)}` : fmtMin(mins)}</span></div>`; }
         if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
-        if (c.need) html += `<div class="pc-note good">${c.need === 'weed' ? 'A weed has come up beside it: click to pull it.' : 'Bugs on its leaves: click to pick them off.'} Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
+        if (c.need) html += `<div class="pc-note good">${c.need === 'weed' ? 'A weed has come up beside it: click to pull it.' : 'Caterpillars on its leaves: click to pick them off.'} Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
         if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>` + traitRows(sp);
@@ -413,7 +413,7 @@ export class UI {
   // A slot showing an item (or a hint when empty).
   pslot(item, species, opts = {}) {
     const sl = el('div', 'pslot' + (item ? '' : ' empty') + (opts.cls ? ' ' + opts.cls : ''));
-    if (item) { sl.appendChild(itemIcon(item, species, 44)); if (item.qty > 1) sl.appendChild(el('div', 'qty', `×${item.qty}`)); { const L = S.freshLook(item, this.state.minutes); if (L) { const b = el('div', 'fresh' + (L.frozen ? ' ice' : L.f >= 1 ? '' : L.f > 0.6 ? ' old' : ' bad'), `<b style="width:${Math.round(Math.max(0.06, L.f) * 100)}%"></b>`); sl.appendChild(b); } } }
+    if (item) { sl.appendChild(itemIcon(item, species, 44)); if (item.qty > 1) sl.appendChild(el('div', 'qty', `×${item.qty}`)); { const L = S.freshLook(item, this.state.minutes); if (L) { const b = el('div', 'fresh' + (L.frozen ? ' ice' : L.f >= 1 ? '' : L.f > 0.6 ? ' old' : ' bad')); b.title = L.frozen ? 'Frozen' : S.freshWord(L.f); sl.appendChild(b); } } }
     else if (opts.hint) sl.appendChild(el('div', 'hint', opts.hint));
     if (item && opts.hover) {   // the same card as the hotbar, over the slot
       const at = e => { const r = $('game').getBoundingClientRect(); this.panelHover = true; this.hoverItem(item, e.clientX - r.left, e.clientY - r.top); };
@@ -1244,7 +1244,7 @@ export class UI {
         requestAnimationFrame(paint);
       };
       label(); requestAnimationFrame(paint); c.addEventListener('mousemove', label); c.addEventListener('mouseleave', label);
-      if (!S.onBoard(o)) this.pocketGrid(body, `Your bread, crops and pastry · click to put on the board (crops, ${CONFIG.kitchen.chop.batch} at a time)`, it => S.boardTakes(it), i => move('putOnBoard', [i], 'rackPlace'), 'No bread or crops in your pockets.');
+      if (!S.onBoard(o) || (o.chop && o.chop.cuts.length < CONFIG.kitchen.chop.batch)) this.pocketGrid(body, o.chop ? `Add more · a click puts one on, shift-click as many as fit (${CONFIG.kitchen.chop.batch} at most)` : `Your bread, crops and pastry · a click puts one crop on, shift-click as many as fit (${CONFIG.kitchen.chop.batch} at most)`, it => o.chop ? it.kind === 'crop' && it.species === o.chop.species && (it.q || 0) === o.chop.q : S.boardTakes(it), (i, it, e) => move('putOnBoard', [i, e?.shiftKey ? 99 : 1], 'rackPlace'), o.chop ? 'No more of it in your pockets.' : 'No bread or crops in your pockets.');   // Build 326
     }, 'cutboard');
     this.openPanel.watch = () => JSON.stringify([!!o.bread, o.chop?.cuts.length, s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
@@ -1280,7 +1280,7 @@ export class UI {
   // the slots of your pockets that a station takes, each put in with a click
   pocketGrid(body, title, want, go, none) {
     const s = this.state; body.appendChild(el('div', 'pc-sec', title)); const grid = el('div', 'pslots'); let any = false;
-    s.inventory.slots.forEach((it, i) => { if (!it || !want(it)) return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.onclick = () => go(i, it); grid.appendChild(sl); });
+    s.inventory.slots.forEach((it, i) => { if (!it || !want(it)) return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.onclick = e => go(i, it, e); grid.appendChild(sl); });
     if (!any) grid.appendChild(el('div', 'muted', none)); body.appendChild(grid);
   }
   // what a recipe is made of, in words

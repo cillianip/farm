@@ -3126,7 +3126,7 @@ await test('Build 256: chopping: crops on the board take two cuts each and come 
   const CAT = await import('../src/catalog.js'), s = newFarm(79); s.lifetime = 20000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, straw = CAT.seedSpecies(s, 'strawberry'), wheat = CAT.seedSpecies(s, 'wheat'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
   for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev = (s.lineRev || 0) + 1;
   s.inventory.slots = s.inventory.slots.map(() => null); const inv = s.inventory.slots, slot = f => s.inventory.slots.findIndex(it => it && f(it)); tile(X, Y).obj = { kind: 'cutboard', ...S.STATIONS.cutboard.make() }; const o = tile(X, Y).obj;
-  inv[0] = { kind: 'crop', species: straw.id, q: 1, qty: 12 }; assert.ok(S.putOnBoard(s, X, Y, 0).ok); assert.equal(o.chop.cuts.length, 12); assert.equal(inv[0], null); assert.equal(S.takeChopped(s, X, Y).ok, false); inv[1] = { kind: 'dish', dish: 'loaf', name: 'l', grade: 2, each: 1, qty: 1 }; assert.equal(S.putOnBoard(s, X, Y, 1).ok, false, 'taken'); inv[1] = null;
+  inv[0] = { kind: 'crop', species: straw.id, q: 1, qty: 12 }; assert.ok(S.putOnBoard(s, X, Y, 0, 99).ok); assert.equal(o.chop.cuts.length, 12); assert.equal(inv[0], null); assert.equal(S.takeChopped(s, X, Y).ok, false); inv[1] = { kind: 'dish', dish: 'loaf', name: 'l', grade: 2, each: 1, qty: 1 }; assert.equal(S.putOnBoard(s, X, Y, 1).ok, false, 'taken'); inv[1] = null;
   for (let i = 0; i < 10; i++) { assert.ok(S.chopAt(s, X, Y, i).ok); assert.equal(S.chopAt(s, X, Y, i).done, true); } S.chopAt(s, X, Y, 10); assert.equal(S.chopDone(o), 10); assert.ok(S.takeChopped(s, X, Y).ok); const ci = slot(it => it.kind === 'chopped'); assert.equal(s.inventory.slots[ci].qty, 10); assert.equal(s.inventory.slots[ci].q, 1); assert.equal(itemName(s.inventory.slots[ci], s.species), 'Chopped Strawberry ★');
   assert.ok(S.offBoard(s, X, Y).ok); assert.equal(o.chop.cuts.length, 1, 'a half-cut one stays'); S.chopAt(s, X, Y, 0); assert.ok(S.takeChopped(s, X, Y).ok); assert.equal(o.chop, null); assert.equal(s.inventory.slots[ci].qty, 11);
   // in the pot: faster, dearer, apart from whole ones, and back out as it was
@@ -3215,7 +3215,7 @@ await test('Build 262: soup: water makes it soup once the ladder opens it; cut s
   for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev = (s.lineRev || 0) + 1;
   s.inventory.slots = s.inventory.slots.map(() => null); const inv = s.inventory.slots, slot = f => inv.findIndex(it => it && f(it));
   // the board: keep chopping and it gets finer
-  tile(X, Y).obj = { kind: 'cutboard', ...S.STATIONS.cutboard.make() }; const bd = tile(X, Y).obj; inv[0] = { kind: 'crop', species: carrot.id, q: 0, qty: 12 }; assert.ok(S.putOnBoard(s, X, Y, 0).ok);
+  tile(X, Y).obj = { kind: 'cutboard', ...S.STATIONS.cutboard.make() }; const bd = tile(X, Y).obj; inv[0] = { kind: 'crop', species: carrot.id, q: 0, qty: 12 }; assert.ok(S.putOnBoard(s, X, Y, 0, 99).ok);
   for (let i = 0; i < 12; i++) for (let k = 0; k < [2, 4, 6][i % 3]; k++) assert.ok(S.chopAt(s, X, Y, i).ok); assert.equal(S.chopAt(s, X, Y, 2).ok, false, 'six cuts is as fine as it goes');
   assert.ok(S.takeChopped(s, X, Y).ok); assert.equal(bd.chop, null); const sizes = inv.filter(it => it?.kind === 'chopped').map(it => [it.size || 1, it.qty, itemName(it, s.species)]).sort(); assert.deepEqual(sizes, [[1, 4, 'Chopped Carrot'], [2, 4, 'Diced Carrot'], [3, 4, 'Finely chopped Carrot']]);
   assert.notEqual(itemKey(inv[slot(it => it.size === 2)]), itemKey(inv[slot(it => it.kind === 'chopped' && !it.size)]));
@@ -3398,7 +3398,7 @@ await test('Build 273: a crop chopped shows its inside (a passion fruit is yello
   const CAT = await import('../src/catalog.js'), s = newFarm(7), sp = k => CAT.seedSpecies(s, k);
   const pf = S.choppedItem(s, sp('passionfruit').id, 0, 3); assert.equal(pf.colours.length, 3); assert.ok(pf.colours[2][0] > 30 && pf.colours[2][0] < 60, 'yellow inside'); assert.ok(!pf.leaf);
   assert.ok(S.choppedItem(s, sp('basil').id, 0, 3).leaf && S.choppedItem(s, sp('lettuce').id, 0, 3).leaf, 'leaves chop into leaves');
-  assert.ok(S.insideOf(sp('potato'))[2] > 0.8); const c = S.insideOf(sp('carrot')), g = sp('carrot').genome; assert.equal(c[0], g.hue1, 'a crop without its own inside: a paler skin');
+  assert.ok(S.insideOf(sp('potato'))[2] > 0.8); const c = S.insideOf(sp('parsnip')), g = sp('parsnip').genome; assert.equal(c[0], g.hue1, 'a crop without its own inside: a paler skin');
   // the truck panel's numbers: what is loaded, what waits
   s.money = 50000; s.crate.extensions = 3; assert.ok(CAT.placeOrder(s, 'truck').ok); S.sleep(s); S.collectParcels(s);
   S.truckOf(s, 0).bed = [{ items: [{ species: sp('lemon').id, q: 0, qty: 12 }, { species: sp('carrot').id, q: 0, qty: 10 }] }];
@@ -3701,6 +3701,15 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   s2.minutes = (S.dayOf(s2) - 1) * 1440 + 9 * 60; s2.beltClock = 0; for (let i = 0; i < CONFIG.power.belt.stepMinutes * 12; i++) tickMinutes(s2, 1);
   assert.equal(S.eggsIn(t2(X + 3, y0).obj), 0, 'eggs out'); const items = t2(X + 6, y0 + 1).obj.items; assert.ok(items.some(i => i.product === 'egg' && i.qty === 2), JSON.stringify(items)); assert.ok(S.priceCrate(s2, items).lines.some(l => /-fed eggs/.test(l.name)));
   const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.coopTake(s2, t2(X + 3, y0).obj, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
+});
+await test('Build 326: the board takes crops one at a time (shift for as many as fit), more of the same joining them, not another crop', () => {
+  const s = arm(newFarm(18)), W = s.world, carrot = byName(s, 'Carrot'), turnip = byName(s, 'Turnip'), inv = s.inventory.slots; s.player.x = X + 0.5; s.player.y = Y + 1.5;
+  W.tiles[Y * W.w + X].obj = { kind: 'cutboard', ...S.STATIONS.cutboard.make() }; const o = W.tiles[Y * W.w + X].obj;
+  inv[2] = { kind: 'crop', species: carrot.id, q: 0, qty: 5 }; inv[3] = { kind: 'crop', species: turnip.id, q: 0, qty: 3 };
+  assert.ok(S.putOnBoard(s, X, Y, 2).ok); assert.equal(o.chop.cuts.length, 1); assert.equal(inv[2].qty, 4);
+  assert.ok(S.putOnBoard(s, X, Y, 2).ok); assert.equal(o.chop.cuts.length, 2);
+  assert.ok(!S.putOnBoard(s, X, Y, 3).ok, 'one crop at a time');
+  assert.ok(S.putOnBoard(s, X, Y, 2, 99).ok); assert.equal(o.chop.cuts.length, 5); assert.equal(inv[2], null);
 });
 await test('Build 325: the seed book stops at +20%; apple, cherry and peach are basics, small trees picked again and again, priced among the other trees', () => {
   const s = newFarm(17), carrot = byName(s, 'Carrot');

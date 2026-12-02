@@ -39,10 +39,12 @@ export function takeChopped(state, x, y) {
 export const cutsIn = o => (o?.parts || []).reduce((a, p) => a + Math.max(0, p.length - 1), 0) + (o?.taken || 0);
 export const toTake = o => (o?.parts || []).flat().filter(([, w]) => loose(o, w)).length;
 
-export function putOnBoard(state, x, y, slotIndex) {
-  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!boardTakes(it)) return fail('Bread, crops or pastry go on the board'); if (onBoard(o)) return fail('There is something on it already');
+export function putOnBoard(state, x, y, slotIndex, want = 1) {   // Build 326: crops one at a time (want: how many; more of the same crop join those on it)
+  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!boardTakes(it)) return fail('Bread, crops or pastry go on the board'); if (onBoard(o) && !(o.chop && choppable(it))) return fail('There is something on it already');
   if (it.kind === 'tray') return pastryOnBoard(state, x, y, slotIndex);   // Build 294
-  if (choppable(it)) { const n = Math.min(K().chop.batch, it.qty); o.chop = { species: it.species, q: it.q || 0, cuts: Array(n).fill(0) }; removeFromSlot(state.inventory, slotIndex, n); return { ok: true, msg: '', float: `${n} on the board` }; }
+  if (choppable(it)) { const C = o.chop; if (C && (C.species !== it.species || (C.q || 0) !== (it.q || 0))) return fail('One crop at a time: chop these first');
+    const room = K().chop.batch - (C ? C.cuts.length : 0); if (room <= 0) return fail(`The board holds ${K().chop.batch}`); const n = Math.min(room, it.qty, Math.max(1, want | 0));
+    if (C) C.cuts.push(...Array(n).fill(0)); else o.chop = { species: it.species, q: it.q || 0, cuts: Array(n).fill(0) }; removeFromSlot(state.inventory, slotIndex, n); return { ok: true, msg: '', float: `${o.chop.cuts.length} on the board` }; }
   if (o.bread) return fail('There is bread on it already'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
   const { qty, ...bread } = it, [n, len] = B().bodies[it.dish]; o.bread = bread; o.parts = Array.from({ length: n }, () => [[0, len]]); o.taken = 0; removeFromSlot(state.inventory, slotIndex, 1);
   return { ok: true, msg: '', float: 'On the board' };
