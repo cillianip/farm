@@ -226,7 +226,8 @@ await test('money formats and titles', () => {
 await test('the sale price is the species value, stars and the seed book bonus', () => {
   const s = newFarm(1); const carrot = byName(s, 'Carrot');
   assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value) < 1e-9, 'no bonus yet');
-  s.discovered.push('made-up'); assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value * (1 + CONFIG.economy.seedBookBonusPerSpecies)) < 1e-9, 'one discovery');
+  s.species.bought = { id: 'bought', name: 'Bought', value: 1, genome: carrot.genome }; s.discovered.push('bought'); assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value) < 1e-9, 'Build 324: a bought one adds nothing');
+  s.species.bred = { id: 'bred', name: 'Bred', value: 1, genome: carrot.genome, parents: [carrot.id, carrot.id] }; s.discovered.push('bred'); assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value * (1 + CONFIG.economy.seedBookBonusPerSpecies)) < 1e-9, 'one bred');
   assert.ok(Math.abs(salePrice(s, { species: carrot.id, q: 2 }) / salePrice(s, { species: carrot.id }) - (1 + 2 * CONFIG.fertiliser.qualityStarValue)) < 1e-9, 'two stars');
 });
 await test('a deed claims only a plot touching your land, and the trees come down', () => {
@@ -836,7 +837,7 @@ await test('breeding pays: each generation steps the price up about ×1.5, and t
   for (let gen = 1; gen <= 6; gen++) { const step = v(gen) / v(gen - 1); assert.ok(step > 1.4 && step < 1.6, `gen ${gen}: ×${step.toFixed(2)}`); }
   assert.ok(v(5) > 5 * v(0), 'five generations: more than five times the starter');
   const s = newFarm(25); const n0 = s.discovered.length, carrot = byName(s, 'Carrot');
-  const p0 = S.salePrice(s, { species: carrot.id }); s.discovered.push('x1', 'x2'); const p1 = S.salePrice(s, { species: carrot.id });
+  const p0 = S.salePrice(s, { species: carrot.id }); for (const id of ['x1', 'x2']) s.species[id] = { id, name: id, value: 1, genome: carrot.genome, parents: [carrot.id] }; s.discovered.push('x1', 'x2'); const p1 = S.salePrice(s, { species: carrot.id });
   assert.ok(Math.abs(p1 / p0 - (1 + 2 * CONFIG.economy.seedBookBonusPerSpecies)) < 1e-9, `${p0} → ${p1}`); assert.equal(s.discovered.length, n0 + 2);
 });
 await test('old saves: bred species named by the family table are renamed after their parents', () => {

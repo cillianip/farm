@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
-import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
+import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
 import { trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
@@ -1828,7 +1828,7 @@ export class UI {
         const ls = [...report.sale.lines].sort((a, b) => b.total - a.total);
         for (const l of ls.slice(0, 6)) row(`${esc(l.name)} ×${l.qty}${l.cut ? ` (${l.cut} cheaper)` : ''}`, formatMoney(l.total), 'sub');
         if (ls.length > 6) row(`${ls.length - 6} more kinds`, formatMoney(ls.slice(6).reduce((v, l) => v + l.total, 0)), 'sub');
-        if (seedBookBonus(s)) row(`Seed book, ${s.discovered.length} species`, `+${Math.round(seedBookBonus(s) * 100)}% a sale`, 'sub');
+        if (seedBookBonus(s)) row(`Seed book, ${bredInBook(s)} bred`, `+${Math.round(seedBookBonus(s) * 100)}% a sale`, 'sub');
       }
       if (report.van?.total) { row(`The grocer's van · ${report.van.count} ${report.van.count === 1 ? 'item' : 'items'}`, money(report.van.total), 'up'); net += report.van.total; for (const l of report.van.lines.slice(0, 4)) row(`${esc(l.name)} ×${l.qty}${l.cut ? ` (${l.cut} cheaper)` : ''}`, formatMoney(l.total), 'sub'); }   // Build 242
       if (report.contracts?.paid) { row('Contracts', money(report.contracts.paid), report.contracts.paid >= 0 ? 'up' : 'down'); net += report.contracts.paid; }
@@ -1941,7 +1941,7 @@ export class UI {
       const base = byFamily(known.filter(sp => !sp.parents && !sp.wild)), wild = byFamily(known.filter(sp => !sp.parents && sp.wild));
       body.appendChild(el('div', 'muted', `${known.length} species known · ${bred.length} bred by you`));
       { const hot = known.filter(sp => (sp.genome.heat || 0) > 0.02).sort((a, b) => b.genome.heat - a.genome.heat)[0]; if (hot) body.appendChild(el('div', 'pc-note', `Hottest you know: <b>${esc(hot.name)}</b>, ${scovilleText(hot.genome.heat)}. Cross your two hottest; the top is over ${scoville(1).toLocaleString('en-US')}.`)); }   // Build 192: the heat chase
-      body.appendChild(el('div', 'pc-note', `Every species beyond the starters adds +${Math.round(CONFIG.economy.seedBookBonusPerSpecies * 100)}% to every sale. Right now: <b class="up">+${Math.round(seedBookBonus(s) * 100)}%</b>. Each generation of breeding steps the price up about ×1.5.`));
+      body.appendChild(el('div', 'pc-note', `Every species you have bred adds +${Math.round(CONFIG.economy.seedBookBonusPerSpecies * 100)}% to every sale, for good (bought and wild ones don't count). Right now: <b class="up">+${Math.round(seedBookBonus(s) * 100)}%</b>. Each generation of breeding steps the price up about ×1.5.`));
       const icon = sp => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(cropSprite(sp, 3), 0, 0, 40, 40); return c; };
       const chips = sp => { const g = sp.genome, out = roles(sp).map(r => r.replace(/:.*$/, '')); if ((g.heat || 0) > 0.02) out.push(scovilleText(g.heat)); for (const t of RARE_TRAITS) if (g.traits?.[t]) out.unshift(TRAIT[t]); if (sp.sterile) out.push('sterile'); return out.map(c => `<span class="lin-chip">${esc(c)}</span>`).join(''); };
       const row = sp => {
