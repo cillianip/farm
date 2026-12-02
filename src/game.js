@@ -38,6 +38,7 @@ const T = CONFIG.tile * CONFIG.scale;   // CSS pixels per tile
 // Draw a sprite, mirrored left-to-right when `flip` (the forklift facing left)
 function drawFacing(ctx, img, x, y, w, h, flip) { if (!flip) return ctx.drawImage(img, x, y, w, h); ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, w, h); ctx.restore(); }
 const FLY_SECS = 0.65;
+const barrowHere = s => !!s.barrow && (s.barrow.at === 'market') === !!s.market?.at;   // Build 331: the barrow goes to the market with you, and can be left there
 const FORK = { lift: 0.4, rise: 0.4, load: 0.85 };   // Build 98: seconds the forks take to lift a crate, to rise to the truck's bed, and the whole load
 // Build 92: where a pushed barrow stands, so its handle ends sit in the player's hands (in world pixels from the player's
 // position: the player sprite's feet are 3 below it, the hands 6 above it to the side, 4 above it facing up or down).
@@ -315,6 +316,7 @@ export class Game {
       for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
+      if (barrowHere(this.state)) { const b = this.state.barrow; near({ x: b.x, y: b.y, w: 1, h: 1 }, () => this.ui.openChest(b.slots)); }   // Build 331: the barrow you brought
       if (best) best.open(); return;
     }
     const t = this.eTarget(); if (t) t.open();
@@ -323,7 +325,7 @@ export class Game {
   eStations() {
     const s = this.state, out = [['seedrack', { ...S.objectPos(s, 'seedrack'), w: 1, h: 1 }, () => this.ui.openSeedRack()], ['crate', s.truck ? { x: -99, y: -99, w: 0, h: 0 } : BUILDINGS.crate, () => s.parcels?.length ? this.interact({ kind: 'crate', near: BUILDINGS.crate }) : this.ui.openCrate()], ['sign', BUILDINGS.sign, () => this.openSign()], ['chest', BUILDINGS.chest, () => this.ui.openChest()]];
     for (const { x, y, t } of S.chestTiles(s)) out.push(['fchest', { x, y, w: 1, h: 1 }, () => this.ui.openChest(t.obj), x, y]);
-    if (s.barrow) out.push(['barrow', { x: s.barrow.x, y: s.barrow.y, w: 1, h: 1 }, () => this.ui.openChest(s.barrow.slots)]);
+    if (barrowHere(s)) out.push(['barrow', { x: s.barrow.x, y: s.barrow.y, w: 1, h: 1 }, () => this.ui.openChest(s.barrow.slots)]);
     if (s.forklift?.mounted) out.push(['forklift', { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, () => { const r = S.mountForklift(s); if (r.float) this.sound.play('drop'); }]);
     const BP = S.objectPos(s, 'bench'); if (BP && s.carrying !== 'bench') out.push(['bench', { ...BP, w: 1, h: 1 }, () => this.ui.openBench()]);
     const CP = S.objectPos(s, 'compost'); if (CP && s.carrying !== 'compost') out.push(['compost', { ...CP, w: 1, h: 1 }, () => this.ui.openCompost()]);
@@ -421,7 +423,7 @@ export class Game {
     for (const CP of S.placedBins(s)) { const cp = CP.cp;   // Build 195: every bin
       out.push({ kind: 'compost', x: CP.x, y: CP.y, unit: cp, extra: !CP.main, near: { x: CP.x, y: CP.y, w: 1, h: 1 }, rect: [CP.x * 16, (CP.y + 1) * 16 - 20 + 1, 16, 19], label: (cp.ready ? (it && it.kind !== 'fert' ? 'Compost ready: empty hands to take it' : 'Take the compost') : cp.running ? 'Rotting down, ready by morning' : S.compostable(s, it) ? (S.compostCount(s, cp) >= S.compostCap(s) ? 'The bin is full' : 'Drop it in') : 'Compost bin') + '  (E: open, hold: pick up)' }); }
     if (s.forklift && !s.market?.at) { const F = s.forklift; if (F.mounted) out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: 'Get off  (E)' }); else out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: F.crates.length ? `Forklift · ${F.crates.length} on the forks. Get on` : 'Get on the forklift' }); }
-    if (s.barrow && !s.market?.at) { const b = s.barrow, bx = Math.round(b.x), by = Math.round(b.y); out.push({ kind: 'barrow', x: bx, y: by, near: { x: b.x, y: b.y, w: 1, h: 1 }, rect: [Math.round((b.dx ?? b.x) * 16), Math.round((b.dy ?? b.y + 1 - 14 / 16) * 16), b.face === 'up' || b.face === 'down' ? 16 : 20, b.face === 'up' ? 26 : 14], label: b.held ? (it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Let go of the barrow  (E: open)') : it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Take the handles  (E: open)' }); }
+    if (barrowHere(s)) out.push(this.barrowHit(s, it));
     const Ch = B.chest; out.push({ kind: 'chest', near: Ch, rect: [Ch.x * 16 - 1, (Ch.y + 1) * 16 - 15, 18, 15], label: it && it.kind !== 'tool' ? `Put away  (E: open)` : 'Chest  (E: open)' });
     for (const { x, y, t } of S.chestTiles(s)) out.push({ kind: 'fchest', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16 - 1, (y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : t.obj.label?.text ? `Field chest "${t.obj.label.text}"` : 'Field chest') + '  (E: open, hold: pick up)' });
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.generatorTiles(s)) { const big = S.isStation(t.obj); out.push({ kind: 'generator', x, y, near: { x, y, w: big ? 2 : 1, h: big ? 2 : 1 }, rect: big ? [x * 16, (y + 2) * 16 - 40, 32, 40] : [x * 16, (y + 1) * 16 - 20, 16, 20], label: it?.kind === 'fuel' ? `Pour a can in (${S.fuelText(S.fuelOf(t.obj))} / ${S.fuelTank(t.obj)})  (hold: keep pouring)` : big ? 'Power Station  (open)' : S.genSquare(s, x, y) ? 'Four in a square  (open: the crew)' : t.obj.off ? 'Switch on' : 'Switch off' }); }   // Build 307: the station, and four in a square
@@ -473,7 +475,7 @@ export class Game {
     for (const o of this.interactables()) { const [x, y, w, h] = o.rect; if (mx >= x && mx < x + w && my >= y && my < y + h) return o; }
     const away = !!this.state.market?.at;   // Build 154: at the market and in the cellar there are no beds to harvest, but you can still eat and drink
     const t = away ? null : tileAt(this.state.world, this.mouse.tx, this.mouse.ty);
-    if (t?.crop?.need && !t.crop.dead && t.crop.growth < 100) return { kind: 'tend', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: t.crop.need === 'weed' ? 'Pull the weed' : 'Pick off the caterpillars', near: null };   // Build 322
+    if (t?.crop?.need && !t.crop.dead && t.crop.growth < 100) return { kind: 'tend', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: 'Pull the weed', near: null };   // Build 322
     if (t?.crop && !t.crop.dead && t.crop.growth >= 100) return { kind: 'harvest', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: 'Harvest', near: null };
     const it = this.hotbarItem(), p = this.state.player;   // eat: the cursor on your own body while holding produce, and no ripe crop under it
     if (it?.kind === 'bottle' && it.sips > 0 && this.mouseOnPlayer()) return { kind: 'sip', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink (${it.sips} left)`, near: null };   // Build 153
@@ -1131,7 +1133,7 @@ export class Game {
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
-    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
+    if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', barrow: this.myBarrowLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
@@ -1261,7 +1263,7 @@ export class Game {
         if (rot > 0) ctx.filter = `sepia(${(0.85 * rot).toFixed(2)}) saturate(${(1 - 0.55 * rot).toFixed(2)}) brightness(${(1 - 0.3 * rot).toFixed(2)})`;
         ctx.drawImage(stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0), sx, sy + (rot > 0 ? Math.round(rot * 2) * CONFIG.scale : 0), T, T);
         if (rot > 0) { ctx.filter = 'none'; const u = CONFIG.scale, n = Math.min(5, Math.floor(rot * 6)); ctx.fillStyle = 'rgba(70,40,15,0.75)'; for (let k = 0; k < n; k++) { const [ox, oy] = [[5, 6], [10, 4], [7, 10], [12, 9], [4, 11]][k]; ctx.fillRect(sx + ox * u, sy + oy * u, 2 * u, u); ctx.fillRect(sx + (ox + 1) * u, sy + (oy + 1) * u, u, u); } }
-        if ((t.crop.need && !t.crop.dead) || (this.tendFx && this.tendFx.x === x && this.tendFx.y === y)) this.drawNeed(ctx, t.crop, x, y, sx, sy, now);   // Build 322: a weed or bugs, and seeing to them
+        if ((t.crop.need && !t.crop.dead) || (this.tendFx && this.tendFx.x === x && this.tendFx.y === y)) this.drawNeed(ctx, t.crop, x, y, sx, sy, now);   // Build 322: a weed, and pulling it
         if (stage === 3 && !this.ui.openPanel) {   // Build 100: cream while it keeps, orange in its last quarter (or last 6 hours) before it starts to spoil, brown once it does, with a fly
           const left = S.ripeHoursLeft(s, t.crop), soon = rot <= 0.04 && left != null && left < Math.min(6, 0.25 * sp.genome.ripeHours);
           this.cropArrows.push(() => this.drawArrow(sx + T / 2, sy - 14, now, rot > 0.04 ? '#c9925a' : soon ? '#ffb45a' : '#fff1b8', rot > 0.04 ? '#8a5a2b' : soon ? '#e0702a' : '#f6c453'));   // Build 190: drawn later, over the trees
@@ -1349,12 +1351,7 @@ export class Game {
     } });
     { const BP = S.objectPos(s, 'bench'); if (BP && s.carrying !== 'bench') { const st = s.breeder.running ? 2 : s.breeder.a || s.breeder.b ? 1 : 0; drawables.push({ y: BP.y + 1, draw: () => { ctx.drawImage(benchSprite(st, Math.floor(now / 350) % 2), BP.x * T - cx, (BP.y + 1) * T - cy - 28 * CONFIG.scale, T, 28 * CONFIG.scale); if ((s.breeder.result || s.breeder.result2)) { const sp = s.species[(s.breeder.result || s.breeder.result2).species], u = CONFIG.scale; if (sp) ctx.drawImage(seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1), BP.x * T - cx + 3 * u, (BP.y + 1) * T - cy - 24 * u, 10 * u, 8 * u); } } }); } }
     for (const CP of bins) { const lv = S.compostLevel(s, CP.cp); drawables.push({ y: CP.y + 1, draw: () => ctx.drawImage(compostSprite(lv), CP.x * T - cx, (CP.y + 1) * T - cy - 20 * CONFIG.scale, T, 20 * CONFIG.scale) }); }
-    if (s.barrow) {   // Build 92: drawn in front of you pushing toward the camera, behind you pushing away, beside you otherwise
-      const b = s.barrow, u = CONFIG.scale, full = b.slots.slots.some(Boolean), face = b.face || 'right', side = face === 'left' || face === 'right', view = side ? 'side' : face;
-      if (b.dx == null) { b.dx = b.x + 0.5 - BARROW_W[view] / 32; b.dy = b.y + 1 - BARROW_H[view] / 16; }
-      const sortY = b.held ? s.player.y + (face === 'down' ? 0.001 : -0.001) : b.dy + (BARROW_H[view] - 3) / 16;
-      drawables.push({ y: sortY, draw: () => drawFacing(ctx, barrowViewSprite(view, !!b.held || b.by != null, full), Math.round(b.dx * T) - cx - u, Math.round(b.dy * T) - cy - u, (BARROW_W[view] + 2) * u, (BARROW_H[view] + 2) * u, face === 'left') });
-    }
+    this.pushBarrow(ctx, s, cx, cy, drawables);
     if (s.forklift && !s.forklift.mounted && s.forklift.by == null) { const F = s.forklift, u = CONFIG.scale; drawables.push({ y: F.y + 1, draw: () => { const left = F.face === 'left', fx0 = Math.round(F.x * T) - cx, fy0 = Math.round((F.y + 1) * T) - cy - 20 * u;
       const thingIcon = F.thing ? itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species) : null;   // Build 225: a machine left on the forks
       if (F.face === 'down' || F.face === 'up') { const crate = (i, y) => crateAt(ctx, crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true, S.crateSize(s)), fx0 + 3.5 * u, y, 9 * u, 8 * u);
@@ -1501,22 +1498,17 @@ export class Game {
     if (!P.emo) return null; const seen = (this.emoSeen ||= {}), k = P.slot ?? 'me'; if (seen[k]?.n !== P.emo.n) seen[k] = { n: P.emo.n, at: now }; return { id: P.emo.id, at: seen[k].at, n: P.emo.n };
   }
   // the bubble over the head: pops up a couple of pixels, fades at the end; kept on the screen
-  // Build 322: what a growing plant wants: a weed beside it (tugged and wobbling while someone pulls it) or bugs crawling on its
-  // leaves; then, for a moment, the weed flung away or the bugs flying off
+  // Build 322: what a growing plant wants: a weed beside it (tugged and wobbling while someone pulls it); then, for a moment,
+  // the weed flung away (Build 331: weeds only, the caterpillars are gone)
   drawNeed(ctx, c, x, y, sx, sy, now) {
     const u = CONFIG.scale, F = this.tendFx;
     if (c.need) {
       const mine = this.action?.type === 'tend' && this.action.x === x && this.action.y === y ? this.action : null, a = mine || (this.coop ? this.coop.others().map(P => P.act).find(q => q?.type === 'tend' && q.x === x && q.y === y) : null), f = a ? Math.min(1, a.t / (a.dur || 1)) : 0;
       if (c.need === 'weed') { const wob = f ? Math.round(Math.sin(now / 45) * (1 + f)) * u : 0; ctx.drawImage(weedSprite(), sx + u + wob, sy + 8 * u - Math.round(f * 3) * u, 8 * u, 8 * u); }
-      else for (let i = 0; i < 2; i++) {   // Build 326: caterpillars, inching along the leaves: green with a darker stripe and a dark head, humping as they go
-        const k = now / (f ? 120 : 260) + i * 3 + x, step = Math.floor(k) % 4, dir = i ? -1 : 1, bx = sx + Math.round(i ? 10 - (k % 6) : 3 + (k % 6)) * u, by = sy + (i ? 10 : 6) * u;
-        for (let s2 = 0; s2 < 4; s2++) { const hump = (s2 === 1 || s2 === 2) && step % 2 ? -u : 0, px = bx - dir * s2 * u; ctx.fillStyle = '#2c4a14'; ctx.fillRect(px - u * 0, by + hump - u, u, u); ctx.fillStyle = s2 % 2 ? '#7fbf2e' : '#a8dc4a'; ctx.fillRect(px, by + hump, u, u * 2); }
-        ctx.fillStyle = '#3a2416'; ctx.fillRect(bx + dir * u, by, u, u * 2); ctx.fillStyle = '#ffe9a8'; ctx.fillRect(bx + dir * u, by, u, u); }
     }
     if (F && F.x === x && F.y === y) { const k = (now - F.at) / 600; if (k >= 1) { this.tendFx = null; return; }
       ctx.save(); ctx.globalAlpha = 1 - k;
       if (F.need === 'weed') { ctx.translate(sx + 5 * u + k * 10 * u, sy + 9 * u - Math.sin(k * Math.PI) * 10 * u); ctx.rotate(k * 4); ctx.drawImage(weedSprite(), -4 * u, -4 * u, 8 * u, 8 * u); }
-      else { ctx.fillStyle = '#8ac43a'; for (const [dx, dy] of [[-1, -1], [1, -1.4]]) ctx.fillRect(sx + Math.round(8 + dx * k * 10) * u, sy + Math.round(8 + dy * k * 8) * u, 2 * u, u); }
       ctx.restore(); }
   }
   // Build 318: what lies dropped on the ground, bobbing a little over its shadow
@@ -1843,7 +1835,7 @@ export class Game {
     if (T0.walk) {   // Build 289: co-op: the walk takes the hour as it passes; a guest's arrival is the host's to make, so the dark holds for it
       const W = T0.walk; if (T0.remote && !T0.landed && T0.t > W - 0.45) T0.t = W - 0.45;
       if (!T0.moved && T0.t >= W - 0.45) { T0.moved = true; if (!T0.remote) this.coop.arriveHost(T0.dest); }
-      if (T0.t >= W) { this.trip = null; this.travelling = false; this.spectate = null; this.ui.toast(T0.dest === 'farm' ? 'Home.' : M.marketOpen(s) ? 'The market. Click your stall to price things and put them out.' : 'The square is shut for the day (shoppers come 8 to 7). The Root Cellar, on the right, never shuts.'); }
+      if (T0.t >= W) { this.trip = null; this.travelling = false; this.spectate = null; this.ui.toast(T0.dest === 'farm' ? (s.barrow?.at === 'market' ? 'Home. The barrow is still at the market.' : 'Home.') : M.marketOpen(s) ? 'The market. Click your stall to price things and put them out.' : 'The square is shut for the day (shoppers come 8 to 7). The Root Cellar, on the right, never shuts.'); }
       return;
     }
     if (T0.moved && T0.t > 2.95 && (T0.settle || 0) < 3 && (T0.hold = (T0.hold || 0) + (this.realDt || dt)) < 4) T0.t = 2.95;   // Build 187: stay dark until the place has drawn three smooth frames (at most 4 s), so it never fades in half made
@@ -1852,13 +1844,14 @@ export class Game {
       const r = T0.r, dest = T0.dest; this.trip = null; this.travelling = false;
       for (const e of r?.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
       if (r?.ok && dest === 'market') this.ui.toast(M.marketOpen(s) ? 'The market. Click your stall to price things and put them out.' : 'The square is shut for the day (shoppers come 8 to 7). The Root Cellar, on the right, never shuts.');
-      if (r?.ok && dest === 'farm') this.ui.toast('Home.');
+      if (r?.ok && dest === 'farm') this.ui.toast(s.barrow?.at === 'market' ? 'Home. The barrow is still at the market.' : 'Home.');
     }
   }
 
   // Build 289: the co-op walk to or from the market: the road for the whole hour (the grocer's van goes by, birds lift off),
   // with what you can do on the way along the bottom: the map, the plan, the settings, and a look at the farm
-  walkLook(lt, d, home) { const wx = S.weatherToday(this.state); return { key: 'walk', d, lt, home, rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', long: true }; }
+  myBarrowLook() { const B = this.state.barrow, mine = this.coop?.visiting ? !!B && B.by === this.coop.slot : !!B?.held; return mine ? { full: B.slots.slots.some(Boolean) } : null; }   // Build 331: pushed along the road
+  walkLook(lt, d, home) { const wx = S.weatherToday(this.state); return { key: 'walk', d, lt, home, barrow: this.myBarrowLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', long: true }; }
   drawWalk(now) {
     const T0 = this.trip, ctx = this.ctx; drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, this.walkLook(T0.t - 0.35, T0.walk - 0.8, T0.dest === 'farm'), this.coop?.visiting ? this.coop.look : null);
     const left = Math.max(0, Math.ceil(T0.walk - T0.t)), canWatch = this.coop?.watchList().length, txt = `${left}s to ${T0.dest === 'farm' ? 'the farm' : 'the market'} · M map · P plan${canWatch ? ' · Tab: look at the farm' : ''}`;
@@ -2144,6 +2137,7 @@ export class Game {
     if (this.coop?.visiting) { const now = performance.now(); if (!(this.stairsAsk > now - 1500)) { this.stairsAsk = now; this.coop.input('stairs', { dir }); } return; }   // Build 289: the host takes a guest through the door
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.state.carrying) { this.ui.toast('Put down what you carry first'); return; }
+    if (this.state.barrow?.held && this.state.market?.at) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
     { const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
       if (shut) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(shut); } return; } }
     const s = this.state, p = s.player, door = dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
@@ -2158,6 +2152,7 @@ export class Game {
   // a guest at a door, on the host, as them: shut or not, then in (no walk: their screen fades on its own)
   guestStairs(dir) {
     if (this.state.carrying) return this.ui.toast('Put down what you carry first');
+    if (this.state.barrow?.held) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
     const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;
     if (shut) return this.ui.toast(shut);
     const { r, to } = this.stairsChange(dir), p = this.state.player; p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toast(r.msg); this.sound.play('move');
@@ -2185,11 +2180,13 @@ export class Game {
     out.push({ kind: 'race', near: Cl.race, rect: [Cl.race.x * 16, Cl.race.y * 16 - 8, 64, 38], label: 'The seed race  (E: play)' });
     return out;
   }
+  barrowHit(s, it) { const b = s.barrow, bx = Math.round(b.x), by = Math.round(b.y); return { kind: 'barrow', x: bx, y: by, near: { x: b.x, y: b.y, w: 1, h: 1 }, rect: [Math.round((b.dx ?? b.x) * 16), Math.round((b.dy ?? b.y + 1 - 14 / 16) * 16), b.face === 'up' || b.face === 'down' ? 16 : 20, b.face === 'up' ? 26 : 14], label: b.held ? (it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Let go of the barrow  (E: open)') : it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Take the handles  (E: open)' }; }
   marketInteractables() {
     const s = this.state, it = this.hotbarItem(), out = [];
     if (HL.inHall(s)) return this.hallInteractables();   // Build 222
     if (CZ.inVault(s)) return this.vaultInteractables();   // Build 203
     if (CZ.inCellar(s)) return this.cellarInteractables();
+    if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
       if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: M.sellable(it) ? 'Price it and put it out' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
@@ -2244,6 +2241,16 @@ export class Game {
     return { title: '' };
   }
   // The market scene: the square under the trees, the fountain, three stalls across the top, the shoppers on their round, you.
+  // Build 92: drawn in front of you pushing toward the camera, behind you pushing away, beside you otherwise (Build 331:
+  // where it is, the farm or the market square)
+  pushBarrow(ctx, s, cx, cy, drawables) {
+    if (!barrowHere(s)) return;
+    if (s.barrow.held && s.barrow.dx == null) placeBarrow(s.barrow, s.player);   // just arrived with it: in your hands, the way you face
+      const b = s.barrow, u = CONFIG.scale, full = b.slots.slots.some(Boolean), face = b.face || 'right', side = face === 'left' || face === 'right', view = side ? 'side' : face;
+      if (b.dx == null) { b.dx = b.x + 0.5 - BARROW_W[view] / 32; b.dy = b.y + 1 - BARROW_H[view] / 16; }
+      const sortY = b.held ? s.player.y + (face === 'down' ? 0.001 : -0.001) : b.dy + (BARROW_H[view] - 3) / 16;
+      drawables.push({ y: sortY, draw: () => drawFacing(ctx, barrowViewSprite(view, !!b.held || b.by != null, full), Math.round(b.dx * T) - cx - u, Math.round(b.dy * T) - cy - u, (BARROW_W[view] + 2) * u, (BARROW_H[view] + 2) * u, face === 'left') });
+  }
   renderMarket(now) {
     if (HL.inHall(this.state)) return this.renderHall(now);   // Build 222
     if (CZ.inVault(this.state)) return this.renderVault(now);   // Build 203
@@ -2306,6 +2313,7 @@ export class Game {
       } });
     }
     this.pushPrints(ctx, cx, cy, drawables);
+    this.pushBarrow(ctx, s, cx, cy, drawables);   // Build 331: brought along
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);   // Build 289: co-op friends in the same place
     drawables.sort((a, b) => a.y - b.y);
