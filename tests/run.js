@@ -3707,16 +3707,22 @@ await test('Build 333: the butcher, down a lane off the square: buys crated bird
   const M = await import('../src/market.js'), E = await import('../src/economy.js'), CAT = await import('../src/catalog.js'), s = newFarm(24), BC = CONFIG.butcher, corn = CAT.seedSpecies(s, 'corn');
   assert.ok(M.walkable(21.5, 9.5), 'the gap in the trees'); assert.ok(!M.walkable(21.5, 5.5) && !M.walkable(21.5, 11.5), 'trees either side'); assert.ok(M.walkable(26.5, 9.5), 'the lane'); assert.ok(!M.walkable(25, 5), 'the shop');
   s.minutes = 9 * 60; S.travel(s, 'market'); assert.ok(S.goButcher(s).ok); assert.ok(S.inButcher(s)); assert.ok(S.butcherWalkable(S.BUTCHER.foot.x, S.BUTCHER.foot.y));
-  const inv = s.inventory.slots; inv[2] = { kind: 'bird', species: corn.id, q: 0, qty: 3 }; const v = E.birdValue(s, inv[2]); assert.ok(v > 0);
-  const m0 = s.money, l0 = s.lifetime || 0; let r = S.sellBirds(s, 'pocket', 2, 1); assert.ok(r.ok, r.msg); assert.ok(Math.abs(s.money - (m0 + v)) < 0.02); assert.ok(s.lifetime > l0); assert.equal(inv[2].qty, 2);
-  s.money = 1000; r = S.cutBirds(s, 'pocket', 2, 'pieces', 1); assert.ok(r.ok, r.msg); assert.ok(Math.abs(s.money - (1000 - S.cutFee(s, { kind: 'bird', species: corn.id, q: 0 }))) < 0.02);
+  const inv = s.inventory.slots, bird = m => ({ look: 0, born: 0, meals: m, fed: { species: corn.id, q: 0 } }), v = E.birdValue(s, { kind: 'bird', species: corn.id, q: 0, level: 1 }); assert.ok(v > 0);
+  // the crate in your arms (Build 336): sold as it is
+  s.carrying = 'birds'; s.carriedBirds = { birds: [bird(8), bird(8)] }; const m0 = s.money, l0 = s.lifetime || 0; let r = S.sellBirds(s, 'carried', 0); assert.ok(r.ok, r.msg);
+  assert.ok(Math.abs(s.money - (m0 + 2 * v)) < 0.02); assert.ok(s.lifetime > l0); assert.equal(s.carrying, null);
+  // cut into pieces: the cuts to your pockets, the fee paid
+  s.carrying = 'birds'; s.carriedBirds = { birds: [bird(8)] }; s.money = 1000; r = S.cutBirds(s, 'carried', 0, 'pieces'); assert.ok(r.ok, r.msg); assert.ok(Math.abs(s.money - (1000 - S.cutFee(s, { kind: 'bird', species: corn.id, q: 0, level: 1 }))) < 0.02);
   const cut = c => s.inventory.slots.filter(i => i?.kind === 'meat' && i.product === c).reduce((a, i) => a + i.qty, 0);
   assert.equal(cut('breast'), 2); assert.equal(cut('leg'), 2); assert.equal(cut('bones'), 1);
-  s.inventory.slots = s.inventory.slots.map(i => i?.kind === 'meat' ? null : i); r = S.cutBirds(s, 'pocket', s.inventory.slots.findIndex(i => i?.kind === 'bird'), 'whole'); assert.ok(r.ok, r.msg); assert.equal(cut('whole'), 1);
+  // crated birds from before, in a pocket: still taken
+  s.inventory.slots = s.inventory.slots.map(i => i?.kind === 'meat' ? null : i); s.inventory.slots[2] = { kind: 'bird', species: corn.id, q: 0, level: 1, qty: 1 }; r = S.cutBirds(s, 'pocket', 2, 'whole'); assert.ok(r.ok, r.msg); assert.equal(cut('whole'), 1);
   const whole = s.inventory.slots.find(i => i?.kind === 'meat'); assert.ok(Math.abs(salePrice(s, whole) - v * BC.cuts.whole) < 1e-9); assert.match(itemName(whole, s.species), /-fed chicken, whole/);
-  // from the barrow left at the market
-  s.barrow = S.makeBarrow(5, 5); s.barrow.at = 'market'; s.barrow.slots.slots[0] = { kind: 'bird', species: corn.id, q: 1, qty: 4 }; assert.equal(S.birdStacks(s).filter(b => b.from === 'barrow').length, 1);
+  // a crate in the barrow left at the market: the cuts go in the barrow
+  s.barrow = S.makeBarrow(5, 5); s.barrow.at = 'market'; s.barrow.slots.slots[0] = { kind: 'bcrate', birds: [bird(8), bird(8), bird(8), bird(8)], qty: 1 }; assert.equal(S.birdStacks(s).filter(b => b.from === 'barrow').length, 1);
   r = S.cutBirds(s, 'barrow', 0, 'pieces'); assert.ok(r.ok, r.msg); assert.equal(s.barrow.slots.slots.filter(i => i?.kind === 'meat' && i.product === 'leg').reduce((a, i) => a + i.qty, 0), 8);
+  // an unfed bird: not yet
+  s.carrying = 'birds'; s.carriedBirds = { birds: [{ look: 0, meals: 0 }] }; assert.ok(!S.sellBirds(s, 'carried', 0).ok); s.carrying = null; delete s.carriedBirds;
   // out, home, and into the cart's crate: priced as chicken
   S.leaveButcher(s, { x: 26, y: 8 }); S.travel(s, 'farm'); s.crate.items = []; const wi = s.inventory.slots.findIndex(i => i?.kind === 'meat'); assert.ok(S.putInCrate(s, wi, 1).ok);
   const P = S.priceCrate(s, s.crate.items); assert.ok(P.lines.some(l => /chicken, whole/.test(l.name) && l.qty === 1), JSON.stringify(P.lines));
@@ -3726,24 +3732,21 @@ await test('Build 333: the butcher, down a lane off the square: buys crated bird
   const leg = s.barrow.slots.slots.find(i => i?.kind === 'meat' && i.product === 'leg'); assert.equal(S.pileItem(asPile(leg)).level, 1); assert.ok(Math.abs(salePrice(s, asPile(leg)) - salePrice(s, leg)) < 1e-9, 'a leg on a belt is the same leg');
 });
 await test('Build 332: a rooster makes the eggs fertile; a hen sits on one and a chick hatches, then grows; an old hen lays half as often; birds carried keep themselves; a bird crated is named for its grain', async () => {
-  const s = arm(newFarm(22)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), x = X + 2, y = Y + 2, d = S.today(s);
-  const o = { kind: 'coop', hens: [{ look: 0, born: d - 8 }, { look: 1, born: d - 8 }, { look: 2, sex: 'rooster', born: d - 8 }], eggs: [], feed: [{ species: corn.id, q: 1, qty: 300 }], hatch: true }; W.tiles[y * W.w + x].obj = o; s.beltRev = (s.beltRev || 0) + 1;
+  const s = arm(newFarm(22)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), x = X + 2, y = Y + 2, d = S.henDay(s);
+  const o = { kind: 'coop', hens: [{ look: 0, born: d - 8 }, { look: 1, born: d - 8 }, { look: 2, sex: 'rooster', born: d - 8 }], eggs: [], feed: [{ species: corn.id, q: 1, qty: 300 }], }; W.tiles[y * W.w + x].obj = o; s.beltRev = (s.beltRev || 0) + 1;
   const night = () => { const r = S.henNight(s); s.minutes += 1440; return r; };
-  let r = night(); assert.ok(o.sitting, 'a hen sits'); assert.equal(r.laid, 1, 'the other lays'); assert.ok(o.hens[2].fed && o.hens[2].fed.species === corn.id, 'he ate');
+  let r, k = 0; do { r = night(); k++; } while (!o.sitting && k < 40); assert.ok(o.sitting, 'a hen sits, now and then'); assert.equal(r.laid, 1, 'the other lays'); assert.ok(o.hens[2].fed && o.hens[2].fed.species === corn.id, 'he ate');
   night(); night(); night(); assert.equal(o.sitting, undefined); assert.equal(o.hens.length, 4); const chick = o.hens[3]; assert.ok(chick.chick, 'a chick');
   s.player.x = x + 0.5; s.player.y = y + 1.5; assert.ok(!S.crateBird(s, x, y, 3).ok, 'too small'); assert.ok(!S.pickHen(s, x, y, 3, true).ok);
-  o.hatch = false; for (let k = 0; k < HC.growNights; k++) night(); assert.ok(!chick.chick, 'grown up');
+  const rooster = o.hens.splice(2, 1)[0]; for (let k = 0; k < HC.growNights; k++) night(); o.hens.push(rooster); assert.ok(!chick.chick, 'grown up');
   // no rooster, no sitting
-  const o2 = { kind: 'coop', hens: [{ look: 0, born: S.today(s) - 8 }], eggs: [], feed: [{ species: corn.id, q: 0, qty: 50 }], hatch: true }; W.tiles[(y + 6) * W.w + x].obj = o2; s.beltRev++;
+  const o2 = { kind: 'coop', hens: [{ look: 0, born: S.henDay(s) - 8 }], eggs: [], feed: [{ species: corn.id, q: 0, qty: 50 }] }; W.tiles[(y + 6) * W.w + x].obj = o2; s.beltRev++;
   night(); assert.equal(o2.sitting, undefined); assert.equal(o2.eggs[0]?.qty, 1);
   // an old hen lays about every other night
-  o2.hens[0].born = S.today(s) - HC.layDays - 1; o2.eggs = []; for (let k = 0; k < 40; k++) { night(); o2.eggs.length && (o2.eggs[0].qty > 23) && (o2.eggs = []); } const laid = (o2.eggs[0]?.qty || 0); assert.ok(laid > 8 && laid < 32, 'old hen laid ' + laid);
+  o2.hens[0].born = S.henDay(s) - HC.layDays - 1; o2.eggs = []; for (let k = 0; k < 40; k++) { night(); o2.eggs.length && (o2.eggs[0].qty > 23) && (o2.eggs = []); } const laid = (o2.eggs[0]?.qty || 0); assert.ok(laid > 8 && laid < 32, 'old hen laid ' + laid);
   // carried and back: a rooster stays a rooster, his age with him
-  const born = o.hens[2].born; r = S.pickHen(s, x, y, 2, true); assert.ok(r.ok, r.msg); const slot = s.inventory.slots.findIndex(i => i?.kind === 'rooster'); assert.ok(slot >= 0); assert.equal(s.inventory.slots[slot].born, born);
-  assert.ok(S.addHen(s, slot, x, y).ok); assert.ok(S.isRooster(o.hens[o.hens.length - 1])); assert.equal(o.hens[o.hens.length - 1].born, born);
-  // crated: corn-fed chickens, its star with it, stacking
-  const n0 = o.hens.length; r = S.crateBird(s, x, y, 0); assert.ok(r.ok, r.msg); assert.equal(o.hens.length, n0 - 1); S.crateBird(s, x, y, 0);
-  const crate = s.inventory.slots.find(i => i?.kind === 'bird'); assert.equal(crate.species, corn.id); assert.equal(crate.q, 1); assert.equal(crate.qty, 2);
+  const ri = o.hens.findIndex(b => S.isRooster(b) && !b.chick), born = o.hens[ri].born; r = S.pickHen(s, x, y, ri, true); assert.ok(r.ok, r.msg); assert.equal(S.carriedBirds(s)[0].born, born);
+  assert.ok(S.releaseBirds(s, x, y).ok); assert.ok(S.isRooster(o.hens[o.hens.length - 1])); assert.equal(o.hens[o.hens.length - 1].born, born);
 });
 await test('Build 329: a coop has a grain dish of its own, filled by hand and eaten from first; the feeder is the bigger, belt-fed way', async () => {
   const s = arm(newFarm(20)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), wheat = CAT.seedSpecies(s, 'wheat'), x = X + 2, y = Y + 2, inv = s.inventory.slots;
@@ -3753,6 +3756,34 @@ await test('Build 329: a coop has a grain dish of its own, filled by hand and ea
   assert.ok(!S.feedCoop(s, 2, x, y).ok, 'the dish is full'); const v = S.coopView(s, x, y); assert.equal(v.dish, HC.dishHolds); assert.equal(v.feed, HC.dishHolds + 10);
   S.henNight(s); assert.equal(S.dishIn(W.tiles[y * W.w + x].obj), HC.dishHolds - 2, 'from the dish first'); assert.equal(S.feedIn(W.tiles[y * W.w + x + 2].obj), 10);
   inv[3] = { kind: 'crop', species: byName(s, 'Carrot').id, q: 0, qty: 3 }; assert.ok(!S.feedCoop(s, 3, x, y).ok, 'grain only');
+});
+await test('Build 336: fences make a pen whose coops share their grass and their roosters; birds go in a crate in your arms, four to it, six crates to a barrow, never a pocket', async () => {
+  const s = arm(newFarm(26)), W = s.world, T = (x, y) => W.tiles[y * W.w + x], HC = CONFIG.hens, Wd = await import('../src/world.js');
+  const ok = (x, y) => T(x, y)?.t === 'grass' && Wd.isCleared(W, x, y) && !Wd.inVanYard(x, y) && !Wd.inBayGround(x, y); let x0 = -1, y0 = -1;
+  for (let y = 1; y < W.h - 8 && x0 < 0; y++) for (let x = 1; x < W.w - 10 && x0 < 0; x++) { let good = true; for (let yy = y; yy <= y + 5 && good; yy++) for (let xx = x; xx <= x + 6 && good; xx++) good = ok(xx, yy); if (good) { x0 = x; y0 = y; } }
+  assert.ok(x0 >= 0, 'a clear patch');
+  for (let y = y0; y <= y0 + 5; y++) for (let x = x0; x <= x0 + 6; x++) { const t = T(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  const hens = n => Array.from({ length: n }, (_, i) => ({ look: i % 3, born: 0, meals: 6 })), A = { kind: 'coop', hens: [{ look: 1, sex: 'rooster', born: 0, meals: 6 }], eggs: [] }, B = { kind: 'coop', hens: hens(3), eggs: [] };
+  T(x0 + 2, y0 + 2).obj = A; T(x0 + 4, y0 + 2).obj = B; s.beltRev = (s.beltRev || 0) + 1;
+  assert.ok(!S.flockAt(s, x0 + 4, y0 + 2).pen); assert.ok(!S.roosterWith(s, x0 + 4, y0 + 2, B), 'apart, no rooster with the hens');
+  // a ring of fence round both, a gate in it
+  for (let x = x0; x <= x0 + 6; x++) { T(x, y0).obj = { kind: 'fence' }; T(x, y0 + 5).obj = { kind: 'fence' }; } for (let y = y0; y <= y0 + 5; y++) { T(x0, y).obj = { kind: 'fence' }; T(x0 + 6, y).obj = { kind: 'fence' }; }
+  T(x0 + 3, y0 + 5).obj = { kind: 'fgate' }; s.beltRev++;
+  const F = S.flockAt(s, x0 + 4, y0 + 2); assert.ok(F.pen); assert.equal(F.coops.length, 2); assert.equal(S.flockAt(s, x0 + 2, y0 + 2), F, 'one pen');
+  assert.equal(F.tiles.length, 5 * 4 - 2, 'the grass inside, less the coops'); assert.ok(S.roosterWith(s, x0 + 4, y0 + 2, B), 'he roams with them now');
+  assert.equal(S.happyHens(s, x0 + 2, y0 + 2, A) + S.happyHens(s, x0 + 4, y0 + 2, B), 4, 'room shared');
+  // a gap: open ground again
+  T(x0 + 6, y0 + 2).obj = null; s.beltRev++; assert.ok(!S.flockAt(s, x0 + 4, y0 + 2).pen);
+  T(x0 + 6, y0 + 2).obj = { kind: 'fence' }; s.beltRev++;
+  // the crate in your arms: four at most, then into a coop or the barrow
+  s.player.x = x0 + 4.5; s.player.y = y0 + 3.4; B.hens.push(...hens(3)); s.beltRev++;
+  for (let k = 0; k < 4; k++) assert.ok(S.crateBird(s, x0 + 4, y0 + 2, 0).ok); assert.ok(!S.crateBird(s, x0 + 4, y0 + 2, 0).ok, 'the crate is full'); assert.equal(S.carriedBirds(s).length, 4);
+  s.barrow = S.makeBarrow(x0 + 4, y0 + 3); assert.ok(S.crateToBarrow(s).ok); assert.equal(s.carrying, null); assert.equal(s.barrow.slots.slots[0].birds.length, 4);
+  assert.equal(addItem(s.inventory, { kind: 'bcrate', birds: [], qty: 1 }), 1, 'never in a pocket'); assert.equal(addItem(s.barrow.slots, { kind: 'bird', species: 'x', q: 0, qty: 10 }), 0); assert.ok(s.barrow.slots.slots.filter(i => i?.kind === 'bird').every(i => i.qty <= HC.crateHolds));
+  // pushing the barrow, click the coop: they go back in
+  s.barrow.slots.slots = s.barrow.slots.slots.map(i => i?.kind === 'bird' ? null : i); s.barrow.held = true; const n0 = B.hens.length; assert.ok(S.releaseBirds(s, x0 + 4, y0 + 2).ok); assert.equal(B.hens.length, n0 + 4); assert.equal(s.barrow.slots.slots[0], null);
+  // a crate of birds comes along to the market and into the butcher's
+  s.barrow.held = false; s.carrying = 'birds'; s.carriedBirds = { birds: hens(2) }; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; assert.ok(S.travel(s, 'market').ok); assert.ok(S.goButcher(s).ok); assert.equal(S.carriedBirds(s).length, 2);
 });
 await test('Build 334: breeding bends past generation 10: each generation adds less, never nothing; crops at or under it unchanged', async () => {
   const G = await import('../src/genetics.js'), C = CONFIG.genetics, step = g => Math.pow(CONFIG.tiers.rateGrowth, G.genRarity(g + 1) - G.genRarity(g));
@@ -3795,8 +3826,8 @@ await test('Build 327: a hen is where the clock says, the same on every screen, 
   for (let m = 0; m < 120; m += 0.1) { const p = S.henPos(s, cx, cy, 0, tiles, s.minutes + m), q = S.henPos(s, cx, cy, 0, tiles, s.minutes + m + 0.1); if (p.walking && q.walking) { moves++; if (Math.abs(q.x - p.x) > 1e-6 && Math.abs(q.y - p.y) > 1e-6) diag++; } assert.ok(Math.abs(p.x - cx - 0.5) <= 3 && Math.abs(p.y - cy - 0.5) <= 3, 'on the coop\'s grass'); }
   assert.ok(moves > 20 && diag <= moves * 0.1, `across, then up or down: ${diag} of ${moves} steps turned a corner`);
   const p = S.henPos(s, cx, cy, 0, tiles); s.player.x = p.x; s.player.y = p.y + 0.5; s.inventory.slots = s.inventory.slots.map(() => null);
-  assert.ok(S.pickHen(s, cx, cy, 0).ok); assert.equal(T(cx, cy).obj.hens.length, 0); const it = s.inventory.slots.find(i => i?.kind === 'hen'); assert.equal(it.level, 2);
-  s.player.x = cx + 0.5; s.player.y = cy + 1.4; assert.ok(S.addHen(s, s.inventory.slots.indexOf(it), cx, cy).ok); assert.equal(T(cx, cy).obj.hens[0].look, 2, 'her look kept');
+  assert.ok(S.pickHen(s, cx, cy, 0).ok); assert.equal(T(cx, cy).obj.hens.length, 0); assert.equal(s.carrying, 'birds'); assert.equal(S.carriedBirds(s)[0].look, 2);   // Build 336: into the crate in your arms
+  s.player.x = cx + 0.5; s.player.y = cy + 1.4; assert.ok(S.releaseBirds(s, cx, cy).ok); assert.equal(T(cx, cy).obj.hens[0].look, 2, 'her look kept'); assert.equal(s.carrying, null);
   s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; assert.ok(!S.pickHen(s, cx, cy, 0).ok, 'roosting at night'); assert.ok(S.pickHen(s, cx, cy, 0, true).ok, 'but from the coop itself');
 });
 await test('Build 325: the seed book stops at +20%; apple, cherry and peach are basics, small trees picked again and again, priced among the other trees', () => {

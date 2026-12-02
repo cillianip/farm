@@ -23,7 +23,7 @@ export const savedLook = () => { try { const v = localStorage.getItem(LOOK_KEY) 
 
 // Build 282: what is each farmer's own, not the farm's: pockets, what is held over the head, energy and needs, food effects.
 // A guest keeps theirs across each copy of the farm the host sends; the host's own are kept aside to draw the host by.
-export const OWN_KEYS = ['inventory', 'carrying', 'carriedCrate', 'carriedThing', 'carriedChest', 'energy', 'energyMax', 'hunger', 'thirst', 'effects'];
+export const OWN_KEYS = ['inventory', 'carrying', 'carriedCrate', 'carriedThing', 'carriedChest', 'carriedBirds', 'energy', 'energyMax', 'hunger', 'thirst', 'effects'];
 // a friend arrives with their own hoe and watering can: the rack's pair is the host's
 const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots), slots: [{ kind: 'tool', tool: 'hoe', qty: 1 }, { kind: 'tool', tool: 'can', qty: 1 }, ...new Array(Math.max(0, CONFIG.inventory.slots - 2)).fill(null)], pocket: true, basket: 0 }, carrying: null, carriedCrate: null, carriedThing: null, carriedChest: null, energy: CONFIG.energy.max, energyMax: CONFIG.energy.max, hunger: 100, thirst: 100, effects: {}, canWater: 0 });
 // Build 284: the game's own hands, per farmer: what is in hand, the action running, a press being held, the cursor and the
@@ -40,7 +40,7 @@ function pose(base, own, g, extra) {
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
 export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard'];
 export const LOCAL_KEYS = new Set(['wheel', 'basket', 'race', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard']);
-const S_MOVES = new Set(['takeEggs', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
+const S_MOVES = new Set(['takeEggs', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'racePost', 'raceNext', 'raceStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';

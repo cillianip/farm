@@ -919,6 +919,12 @@ export function useItem(state, slotIndex, x, y) {
     t.tilled = false; t.fert = null; t.obj = { kind: 'generator', level: item.level || 0 }; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: generatorLive(state, x, y) ? '' : 'Lay line from it: pickers and hoppers stand on the line', float: 'Set' };
   }
+  if (item.kind === 'fence' || item.kind === 'fgate') {   // Build 336: on open grass; the hoe takes it up again
+    if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor || inVanYard(x, y) || inBayGround(x, y)) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : 'On open grass');
+    if (!inReach(state, x, y)) return fail('Too far');
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: item.kind }; state.beltRev = (state.beltRev || 0) + 1;
+    return { ok: true, msg: '', float: '' };
+  }
   if (item.kind === 'coop' || item.kind === 'feeder') {   // Build 316: on open grass; the hens need more of it round about (Build 327: and the feeder)
     if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor || inVanYard(x, y) || inBayGround(x, y)) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
     if (!spend(state, E.place)) return fail('Too tired');

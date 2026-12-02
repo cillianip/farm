@@ -10,11 +10,12 @@ export const itemKey = it => it.kind === 'chopped' ? `chopped:${it.species}:${it
 export const asPile = it => ({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.kind === 'egg' ? { product: 'egg' } : it.kind === 'meat' ? { product: `m:${it.product}:${it.level ?? 1}` } : it.product ? { product: it.product } : {}) });   // Build 333: meat as 'm:' and its cut
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
-export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.kind !== 'tray' && it.kind !== 'hen' && it.kind !== 'rooster';   // Build 332: a bird you carry is herself (her age, what she ate)   // Build 153: a bottle is its own thing (its sips left)
+export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.kind !== 'tray' && it.kind !== 'hen' && it.kind !== 'rooster' && it.kind !== 'bcrate';   // Build 332: a bird you carry is herself (her age, what she ate); Build 336: a crate of birds is its own   // Build 153: a bottle is its own thing (its sips left)
 // true when addItem would take all of it (a stack with room, or a free slot)
 // how high a stack goes: pockets hold few crops and few bags (Build 212: a basket adds pockets, not stack); seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
-export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg' || item.kind === 'bird' || item.kind === 'meat') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
-export const hasRoom = (inv, item) => { const key = itemKey(item); return inv.slots.some(s => !s || (stackable(item) && itemKey(s) === key && s.qty + item.qty <= stackMax(inv, item))); };
+export const stackMax = (inv, item) => { if (item.kind === 'bcrate') return inv?.pocket ? 0 : 1; if (item.kind === 'bird' && !inv?.pocket) return CONFIG.hens.crateHolds;   // Build 336: no crate of birds in a pocket; a crate holds four
+  if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg' || item.kind === 'bird' || item.kind === 'meat') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
+export const hasRoom = (inv, item) => { if (stackMax(inv, item) <= 0) return false; const key = itemKey(item); return inv.slots.some(s => !s || (stackable(item) && itemKey(s) === key && s.qty + item.qty <= stackMax(inv, item))); };
 
 // how many of this item would fit (Build 93)
 export function roomFor(inv, item) { const key = itemKey(item), max = stackMax(inv, item); if (!stackable(item)) return inv.slots.filter(s => !s).length; let n = 0; for (const s of inv.slots) { if (!s) n += max; else if (itemKey(s) === key) n += Math.max(0, max - s.qty); } return n; }
@@ -22,7 +23,7 @@ export function roomFor(inv, item) { const key = itemKey(item), max = stackMax(i
 export function addItem(inv, item) {
   let qty = item.qty;
   const key = itemKey(item);
-  const max = stackMax(inv, item);
+  const max = stackMax(inv, item); if (max <= 0) return qty;
   if (stackable(item)) for (const s of inv.slots) {
     if (s && itemKey(s) === key && s.qty < max) { const take = Math.min(max - s.qty, qty); if (item.made != null && s.made != null) s.made = (s.made * s.qty + item.made * take) / (s.qty + take); if (item.fz) s.fz = Math.max(s.fz || 0, item.fz); s.qty += take; qty -= take; if (!qty) return 0; }
   }
@@ -53,6 +54,9 @@ export function itemName(it, species) {
   if (it.kind === 'egg') return `${species[it.species]?.name || 'Grain'}-fed eggs${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 316
   if (it.kind === 'hen') return 'Hen';
   if (it.kind === 'rooster') return 'Rooster';   // Build 332
+  if (it.kind === 'bcrate') return `A crate of ${it.birds.length} ${it.birds.length === 1 ? 'bird' : 'birds'}`;   // Build 336
+  if (it.kind === 'fence') return 'Fence';
+  if (it.kind === 'fgate') return 'Gate';
   if (it.kind === 'meat') { const g = species[it.species]?.name || 'Grain', st = it.q ? ' ' + '★'.repeat(it.q) : ''; const b = it.level != null && it.level !== 1 ? ` (${CONFIG.butcher.bands[it.level]?.name})` : ''; return ({ whole: `${g}-fed chicken, whole`, breast: `${g}-fed chicken breast`, leg: `${g}-fed chicken leg`, bones: `Chicken bones, for stock` })[it.product] + b + st; }   // Build 333
   if (it.kind === 'bird') return `${species[it.species]?.name || 'Grain'}-fed chickens, ${CONFIG.butcher.bands[it.level ?? 1]?.name || 'grown'}, crated${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'coop') return 'Coop';

@@ -850,6 +850,29 @@ export const birdCrateIcon = () => sprite('bird-crate', 16, 16, (P, ctx) => {
   ctx.drawImage(henSprite(1, 0), 4, -3, 10, 10); ctx.drawImage(henSprite(0, 0), 0, -1, 10, 10);
   P.rect(1, 6, 14, 9, D); P.rect(2, 7, 12, 7, W); for (const y of [9, 12]) P.rect(2, y, 12, 1, Wl); for (const x of [5, 10]) P.rect(x, 7, 1, 7, Wl); P.rect(2, 7, 12, 1, '#e0b878');
 });
+// Build 336: a fence (16×16), a post with rails out to each neighbour that is a fence or a gate (mask: 1 N, 2 E, 4 S, 8 W),
+// and a gate: two posts and a plank leaf with a brace across, standing open while someone is in it
+const FW = { o: '#4a2c16', w: '#9c6b3c', l: '#c9955c', d: '#6e4524' };
+export function fenceSprite(mask = 0) {
+  return sprite(`fence${mask}`, 16, 16, P => {
+    const rail = (x, y, w, h) => { P.rect(x, y, w, h, FW.w); P.rect(x, y, w, 1, FW.l); P.rect(x, y + h, w, 1, 'rgba(30,20,10,0.25)'); };
+    if (mask & 1) { P.rect(7, 0, 2, 6, FW.d); P.px(7, 0, FW.w); }
+    if (mask & 4) { P.rect(7, 13, 2, 3, FW.d); }
+    if (mask & 8) { rail(0, 6, 8, 2); rail(0, 10, 8, 2); }
+    if (mask & 2) { rail(8, 6, 8, 2); rail(8, 10, 8, 2); }
+    P.rect(6, 14, 4, 1, 'rgba(30,20,10,0.3)'); P.rect(6, 3, 4, 11, FW.o); P.rect(7, 4, 2, 9, FW.w); P.rect(7, 4, 1, 9, FW.l); P.rect(6, 3, 4, 1, FW.d);   // the post
+  });
+}
+export function fenceGateSprite(across = true, open = false) {
+  return sprite(`fgate${across ? 1 : 0}${open ? 1 : 0}`, 16, 16, P => {
+    const post = (x, y) => { P.rect(x, y, 3, 11, FW.o); P.rect(x + 1, y + 1, 1, 9, FW.l); };
+    if (across) { post(0, 3); post(13, 3); if (open) { P.rect(3, 4, 2, 9, FW.d); P.rect(3, 4, 1, 9, FW.l); P.px(4, 3, '#c9c4b8'); }
+      else { P.rect(3, 5, 10, 2, FW.w); P.rect(3, 10, 10, 2, FW.w); P.rect(3, 5, 10, 1, FW.l); for (let k = 0; k < 6; k++) P.rect(4 + k * 1.6 | 0, 10 - k, 2, 1, FW.d); P.rect(3, 5, 1, 7, FW.o); P.rect(12, 5, 1, 7, FW.o); P.px(12, 7, '#c9c4b8'); } }
+    else { post(6, 0); if (!open) { P.rect(7, 3, 2, 11, FW.w); P.rect(7, 3, 1, 11, FW.l); P.rect(6, 8, 4, 1, FW.d); } P.rect(6, 13, 4, 3, FW.o); P.rect(7, 13, 2, 2, FW.l); }
+  });
+}
+export const fenceIcon = () => sprite('fence-icon', 16, 16, (P, ctx) => { ctx.drawImage(fenceSprite(10), 0, 0); });
+export const fenceGateIcon = () => sprite('fgate-icon', 16, 16, (P, ctx) => { ctx.drawImage(fenceGateSprite(true, false), 0, 0); });
 // The coop (16×24): a plank henhouse on short legs under a red roof, its door with a ramp down to the grass, a nest box
 // on its side that shows eggs when there are some, and a trough in front: `feed` 0 empty, 1 some grain, 2 full.
 export function coopSprite(eggs = 0, feed = 0) {
