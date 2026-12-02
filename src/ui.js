@@ -2090,7 +2090,7 @@ export class UI {
         const row = el('div', 'cat-row' + (s.money >= o.price ? ' afford' : ' cant'));
         const left = M.stockLeft(s, key, o), out = left === 0;
         row.appendChild(itemIcon(o.item, s.species, 40));   // Build 135: whatever it is, its own icon
-        const grow = el('div', 'grow'); grow.appendChild(el('div', 'cat-head-line', `<b>${esc(o.name)}</b>${left != null ? ` <span class="muted">· ${out ? 'sold out' : left + ' left'}</span>` : ''}`)); row.appendChild(grow);
+        const grow = el('div', 'grow'); grow.appendChild(el('div', 'cat-head-line', `<b class="nowrap">${esc(o.name)}</b>${left != null ? `<span class="muted cat-left">${out ? 'sold out' : left + ' left'}</span>` : ''}`)); row.appendChild(grow);   // Build 338: what is left under the name, so a long name never breaks
         const d = H.deals[o.id], ask = d ? d.ask : o.price, paid = r => { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.gotItem(o.item); };   // Build 162: into your pocket
         const per = o.item?.qty > 1 && (o.item.kind === 'crop' || o.item.kind === 'product') ? `<small>${formatMoney(Math.round(ask / o.item.qty * 100) / 100)} each</small>` : '';   // Build 159: a bunch's price, and what that is for one
         row.appendChild(el('div', 'cat-price', (ask < o.price ? `<s class="muted">${formatMoney(o.price)}</s> ${formatMoney(ask)}` : formatMoney(o.price)) + per));
@@ -3197,6 +3197,8 @@ export class UI {
       const snd = g.sound, P = snd.prefs;
       { const b = el('button', 'primary', 'Statistics'); b.onclick = () => this.openStats(); body.appendChild(b); }   // Build 202
       { const b = el('button', 'primary', g.coop?.visiting ? 'Co-op: leave' : 'Co-op (same Wi-Fi)'); b.onclick = () => this.openCoop(); body.appendChild(b); }   // Build 279
+      { const W = g.coop?.who() || []; if (W.length) { body.appendChild(el('div', 'pc-sec', `Playing now · ${W.length}`)); const PLACE = { farm: 'on the farm', road: 'on the road', square: 'at the market', hall: 'in the Exchange', butcher: 'at the butcher', cellar: 'in the Root Cellar', vault: 'in the Vault' };
+        const list = el('div', 'who-list'); for (const P of W) { const r = el('div', 'who-row'), cv = document.createElement('canvas'); cv.width = 16; cv.height = 22; cv.className = 'coop-face'; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P.look || 0, 'down', 0), 0, 0); r.style.setProperty('--tag', lookTag(P.look)); r.append(cv, el('div', 'grow', `<b>${esc(P.name || 'Farmer')}</b>${P.mine ? ' <span class="muted">· you</span>' : P.slot === 0 ? ' <span class="muted">· host</span>' : ''}<br><span class="muted">${PLACE[P.place] || 'about'}</span>`)); list.appendChild(r); } body.appendChild(list); } }
       body.appendChild(el('div', 'pc-sec', 'Sound'));
       const slider = (label, key) => {
         const row = el('div', 'set-row'); row.appendChild(el('span', null, label));
@@ -3221,6 +3223,10 @@ export class UI {
       rrow.appendChild(el('span', 'muted', 'Fast helps an old machine'));
       body.appendChild(rrow);
       { const r = el('div', 'coop-row'), b = el('button', 'small', 'Your farmer: change your look'); b.onclick = () => this.openLookMaker(); r.appendChild(b); body.appendChild(r); }   // Build 319
+      // Build 338: your name, as your friends see it and on your kitchen's labels; and who is playing now
+      { const r = el('div', 'set-row'), inp = el('input'), visiting = !!g.coop?.visiting; r.appendChild(el('span', null, 'Name')); inp.type = 'text'; inp.maxLength = 14; inp.className = 'label-name'; inp.value = (visiting ? g.coop.myName : s.player?.name) || ''; inp.placeholder = 'your name'; inp.disabled = visiting || !!g.demo;
+        const set = () => { const nm = inp.value.trim().replace(/\s+/g, ' ').slice(0, 14); if (!nm || nm === s.player?.name) return; s.player.name = nm; try { localStorage.setItem('farm-name', nm); } catch {} g.save(); g.coop?.markDirty?.(); this.toast(`You are ${nm} now`); };
+        inp.onchange = set; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); }; r.appendChild(inp); if (visiting) r.appendChild(el('span', 'muted', 'change it on your own farm')); body.appendChild(r); }
       body.appendChild(el('div', 'pc-sec', 'Controls'));   // Build 312: every key and click, as a list
       { const box = el('div', 'ctl-list'); for (const [keys, what] of CONTROLS) { const k = el('div', 'ctl-keys'); for (const c of keys) k.appendChild(el('kbd', null, esc(c))); box.append(k, el('div', null, esc(what))); } body.appendChild(box); }
       body.appendChild(el('div', 'pc-sec', 'Save'));

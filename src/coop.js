@@ -231,13 +231,18 @@ export class Coop {
   // ---------- Build 289: places ----------
   // where a farmer is: 'farm', a room of the market ('square', 'cellar', 'vault', 'hall'), or 'road' on the walk between
   placeOf(s) { return s.market?.at ? s.market.room || 'square' : 'farm'; }
+  // Build 338: everyone in the game now and where they are, for Settings
+  who() {
+    if (this.role !== 'host' && !this.visiting) return [];
+    return this.roster().map(P => { const mine = P.slot === (this.role === 'host' ? 0 : this.slot), l = this.guests.find(q => q.slot === P.slot), place = mine ? this.myPlace() : this.role === 'host' ? (l?.C ? this.placeOfC(l.C) : 'farm') : this.peers.get(P.slot)?.place || 'farm'; return { ...P, mine, place }; });
+  }
   placeOfC(C) { return C.trip ? 'road' : C.place?.at ? C.place.room || 'square' : 'farm'; }
   myPlace() { const g = this.game; if (this.role === 'guest') return this.myGuestPlace(); if (g.guest) return this.hostPlace || 'farm'; return this.hostPlace = g.trip && !g.inWatch ? 'road' : this.placeOf(g.state); }
   // in co-op a trip to or from the market is walked: the hour passes for everyone as it does
   get together() { return (this.role === 'host' && this.phase === 'play' && this.guests.length > 0) || this.visiting; }
   walk(dest) {
     const g = this.game, secs = CONFIG.market.travelMinutes * CONFIG.time.dayRealSeconds / 1440, C = g.guest;
-    if (C) { C.trip = { dest, until: performance.now() + secs * 1000 }; C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs }); this.panelClose(C); return; }
+    if (C) { C.trip = { dest, secs, until: performance.now() + secs * 1000 }; C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs }); this.panelClose(C); return; }
     g.travelling = true; g.ui.hideHover(); g.ui.closePanel(); g.action = null; g.press = null; g.state.player.sit = null; g.spectate = null; g.trip = { t: 0, dest, walk: secs, moved: false };
   }
   // the host reaches the market or home: the market's day goes on as it is if a friend is there
@@ -293,8 +298,8 @@ export class Coop {
   // everyone's pose, for the 15-a-second message: the host, then each guest
   poses() {
     const g = this.game, s = g.state, p = s.player, own = {}; for (const k of OWN_KEYS) own[k] = s[k];
-    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip ? 'road' : this.placeOf(s) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
-    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C) }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot })); }
+    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip ? 'road' : this.placeOf(s), road: g.trip ? { home: g.trip.dest === 'farm', k: +Math.min(1, g.trip.t / (g.trip.walk || 1)).toFixed(3) } : null }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
+    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C), road: C.trip ? { home: C.trip.dest === 'farm', k: +Math.max(0, Math.min(1, 1 - (C.trip.until - performance.now()) / ((C.trip.secs || 1) * 1000))).toFixed(3) } : null }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot })); }
     return out;
   }
   // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
@@ -394,7 +399,7 @@ export class Coop {
   // ---------- a guest ----------
   async join(code) {
     if (this.role === 'host' && this.guests.length) throw new Error('Friends are in your game: close it first');
-    this.hush(); this.role = 'joining'; this.status = null; this.lobby = null; this.peers.clear(); this.byeFrom = false; this.myName = this.game.state.player.name || 'Guest';
+    this.hush(); this.role = 'joining'; this.status = null; this.lobby = null; this.peers.clear(); this.byeFrom = false; this.myName = this.game.state.player.name || (() => { try { return localStorage.getItem('farm-name'); } catch { return null; } })() || 'Guest';   // Build 338: the name from Settings
     const L = new Link({ onOpen: l => { l.send({ t: 'hello', name: this.myName, build: CONFIG.build, look: playerLook() }); this.say('guest', 'busy', 'Linked. Saying hello…'); }, onMsg: m => this.guestMsg(m), onClose: () => this.lost(),
       onState: st => { if (st === 'connecting') this.say('guest', 'busy', 'The host pasted your reply. Linking…'); else this.shaky(st, this.host); } });
     this.links.push(L); const reply = await L.answer(code); this.say('guest', 'wait', 'Waiting for the host to paste your reply. It keeps: no rush.'); return reply;
@@ -426,7 +431,7 @@ export class Coop {
     if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } else if (LOCAL_KEYS.has(this.ui.openPanel?.key)) this.ui.closePanel(); } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
     if (m.t === 'float') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace()) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
     if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
-    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.place; Object.assign(P, q, { look: q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving });
+    if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.place; Object.assign(P, q, { look: typeof q.look === 'string' ? q.look : q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving });
         if (this.visiting && was !== undefined && was !== P.place) { const mine = this.myGuestPlace(); if (P.place === 'road') this.ui.toast(`${q.name} set off down the track`); else if (P.place === mine) this.ui.toast(`${q.name} is here`); } }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
     if (m.t !== 'farm' || this.role !== 'guest') return;

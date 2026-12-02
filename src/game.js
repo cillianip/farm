@@ -660,8 +660,14 @@ export class Game {
     return { title: `${S.featherName(b)} ${word.toLowerCase()}`, sub: `${S.parentsLine(b) ? S.parentsLine(b)[0].toUpperCase() + S.parentsLine(b).slice(1) + '. ' : ''}${age} ${age === 1 ? 'day' : 'days'} old · ${sp ? `${sp.name}-fed${b.fed.q ? ' ' + '★'.repeat(b.fed.q) : ''}` : 'not fed here yet'}. ${lays}`, parts,
       help: `Feathers come from the mother or the father, now and then one of the rare three (buff, blue, red); a hen lays on so many of her nights, about the mean of her parents', so breed good layers with each other. A bird is named for the grain it ate last, and fills out with every meal on your farm: small, then grown at ${BC.bands[1].meals}, plump at ${BC.bands[2].meals}. The butcher pays by the grain and the plumpness, stars and all. A hen past ${HC.layDays} days lays every other night. Click to put ${S.isRooster(b) ? 'him' : 'her'} in the crate in your arms, four to a crate.` };
   }
+  // Build 338: something dropped, under the mouse: what it is, and how to get it
+  dropAtMouse() {
+    const s = this.state; if (s.market?.at || !s.drops?.length || !this.mouse.inside) return null;
+    const wx = (this.mouse.x + this.cam.x) / T, wy = (this.mouse.y + this.cam.y) / T; return s.drops.find(d => Math.abs(wx - d.x) < 0.4 && wy > d.y - 0.75 && wy < d.y + 0.1) || null;
+  }
   tileInfo(x, y, plain = false) {
     if (!plain) { const B = this.birdAtMouse(); if (B) return this.birdInfo(B); }   // Build 335
+    if (!plain) { const D = this.dropAtMouse(); if (D) { const mine = D.by === S.whoMark(this.state.player); return { title: `${D.item.qty > 1 ? D.item.qty + ' × ' : ''}${itemName(D.item, this.state.species)}`, sub: `On the ground${D.name ? `, dropped by ${mine ? 'you' : D.name}` : ''}. Walk over it to pick it up${mine && !D.left ? ': step away first, then come back' : ''}.` }; } }
     if (BU.inButcher(this.state)) return y < 5 && x >= 2 && x < 10 ? { title: 'The butcher', sub: 'Brings birds crated at your coop: buys them as they are, or cuts them for a fee.' } : null;   // Build 333
     if (HL.inHall(this.state)) return this.hallInfo(x, y);   // Build 222
     if (CZ.inVault(this.state)) return this.vaultInfo(x, y);   // Build 203
@@ -1584,8 +1590,7 @@ export class Game {
     if (E.id === 'flex') { const b = beat(300) % 2; shadow(20); at(playerSprite('down', 0, b ? 'flex2' : 'flex'), 0, -b * u); return; }
     if (E.id === 'clap') { shadow(20); at(playerSprite('down', 0, beat(140) % 2 ? 'clap' : 'clap2')); return; }
     if (E.id === 'chicken') { const b = beat(160); shadow(20); at(playerSprite('down', b % 2 ? 1 : 3, b % 2 ? 'flap' : 'flap2'), (b % 4 < 2 ? -1 : 1) * u, -(b % 2) * u); return; }
-    if (E.id === 'bow') { const k = t / 1500, dip = k < 0.2 ? k / 0.2 : k < 0.75 ? 1 : Math.max(0, 1 - (k - 0.75) / 0.2), off = Math.round(dip * 4) * u, img = playerSprite('down', 0, 'idle'), cut = 16; shadow(20);
-      ctx.drawImage(img, 0, cut, 16, PLAYER_H - cut, px, py + cut * u, T, (PLAYER_H - cut) * u); ctx.drawImage(img, 0, 0, 16, cut, px, py + off, T, cut * u); return; }
+    if (E.id === 'bow') { const k = t / 1500; shadow(20); at(playerSprite('down', 0, k < 0.12 || (k > 0.78 && k < 0.9) ? 'bow1' : k < 0.78 ? 'bow2' : 'idle')); return; }   // Build 338: the head goes down and comes back up
     if (E.id === 'flop') { const L = p.dir === 'left', s0 = L ? -1 : 1, fall = Math.min(1, t / 260), ang = (t < 1300 ? fall * fall : Math.max(0, 1 - (t - 1300) / 220)) * Math.PI / 2 * s0; shadow(ang ? 26 : 20);
       ctx.save(); ctx.translate(px + T / 2, feet); ctx.rotate(ang); ctx.drawImage(playerSprite(L ? 'left' : 'right', 0, 'idle'), -T / 2, -PLAYER_H * u, T, PLAYER_H * u); ctx.restore();
       if (t > 240 && t < 760) { const k = (t - 240) / 520; ctx.fillStyle = `rgba(225,214,190,${(0.9 * (1 - k)).toFixed(2)})`; for (const [dx, dy] of [[0, 0], [3, -2], [-2, -3]]) ctx.fillRect(px + T / 2 + s0 * (PLAYER_H - 2 + dx + k * 3) * u, feet + (dy - k * 3) * u, 2 * u, 2 * u); }   // a puff of dust where the face lands
@@ -1654,7 +1659,7 @@ export class Game {
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
       const sipF = act === 'sip' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
       const pose0 = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' || act === 'tend' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
-      const pose = E?.id === 'wave' && pose0 === 'idle' ? (Math.floor((now - E.at) / 200) % 2 ? 'wave2' : 'wave') : pose0;   // Build 310: a wave, the hand rocking
+      const doze = E?.id === 'sleepy' && !s.forklift?.mounted, pose = E?.id === 'wave' && pose0 === 'idle' ? (Math.floor((now - E.at) / 200) % 2 ? 'wave2' : 'wave') : doze && pose0 === 'idle' ? 'doze' : pose0;   // Build 310: a wave, the hand rocking; Build 338: sleepy shuts the eyes
       const spr0 = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale, sick = S.fx(s, 'queasy') > 0, spr = sick ? queasySprite(spr0) : spr0;   // Build 270: queasy, a green tinge
       if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
@@ -1683,10 +1688,10 @@ export class Game {
         ctx.fillStyle = '#c2c8d6'; ctx.fillRect(tx, fy, 9 * u0, u0); ctx.fillStyle = '#5c6273'; ctx.fillRect(tx, fy + u0, 9 * u0, u0);   // the forks
         for (let i = 0; i < list.length; i++) crateAt(ctx, crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true, S.crateSize(s)), fx + (left ? -6 : 13) * u0, fy - 8 * u0 - i * 6 * u0, 9 * u0, 8 * u0); return;
       }
-      if (S.isTired(s) && !s.carrying) {   // worn out: the head sinks a pixel into the shoulders, and a drop of sweat
+      if ((S.isTired(s) || (doze && (now - E.at) % 1000 > 500)) && !s.carrying && !p.sit) {   // worn out: the head sinks a pixel into the shoulders, and a drop of sweat (Build 338: sleepy, it nods)
         ctx.drawImage(spr, 0, 10, 16, PLAYER_H - 10, px, py + 10 * u0, T, (PLAYER_H - 10) * u0);
         ctx.drawImage(spr, 0, 0, 16, 10, px, py + u0, T, 10 * u0);
-        if (Math.floor(now / 1200) % 2 === 0) { const sxx = p.dir === 'left' ? px + 3 * u0 : px + 12 * u0, syy = py + 6 * u0 + (Math.floor(now / 300) % 2) * u0; ctx.fillStyle = '#8cc6f0'; ctx.fillRect(sxx, syy, u0, 2 * u0); ctx.fillStyle = '#dff3ff'; ctx.fillRect(sxx, syy, u0, u0); }
+        if (S.isTired(s) && Math.floor(now / 1200) % 2 === 0) { const sxx = p.dir === 'left' ? px + 3 * u0 : px + 12 * u0, syy = py + 6 * u0 + (Math.floor(now / 300) % 2) * u0; ctx.fillStyle = '#8cc6f0'; ctx.fillRect(sxx, syy, u0, 2 * u0); ctx.fillStyle = '#dff3ff'; ctx.fillRect(sxx, syy, u0, u0); }
       } else if (p.sit === 'bed') { ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0); const lg = PLAYER_H - 16, half = Math.ceil(lg / 2); ctx.drawImage(spr, 0, 16, 16, lg, px, py + 20 * u0, T, half * u0); }   // Build 292: on the porch step: sat, the knees up and the legs folded under, no bench to hide them
       else if (p.sit) ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0);   // Build 142: sat down: lower on the seat, the bench's back hiding the legs
       else ctx.drawImage(spr, px, py, T, PLAYER_H * CONFIG.scale);
@@ -1889,7 +1894,11 @@ export class Game {
   myBarrowLook() { const B = this.state.barrow, mine = this.coop?.visiting ? !!B && B.by === this.coop.slot : !!B?.held; return mine ? { full: B.slots.slots.some(Boolean) } : null; }   // Build 331: pushed along the road
   walkLook(lt, d, home) { const wx = S.weatherToday(this.state); return { key: 'walk', d, lt, home, barrow: this.myBarrowLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', long: true }; }
   drawWalk(now) {
-    const T0 = this.trip, ctx = this.ctx; drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, this.walkLook(T0.t - 0.35, T0.walk - 0.8, T0.dest === 'farm'), this.coop?.visiting ? this.coop.look : null);
+    const T0 = this.trip, ctx = this.ctx, k = T0.t / (T0.walk || 1), home = T0.dest === 'farm';
+    // Build 338: friends on the road too: one going your way walks beside you, ahead or behind by how far apart you set off; one
+    // coming the other way meets you and passes when your two walks add up to the whole road
+    const others = (this.coop?.others() || []).filter(P => P.road).map(P => ({ look: P.look, home: P.road.home, dx: P.road.home === home ? (P.road.k - k) * 900 : (1 - k - P.road.k) * 1400 })).filter(o => Math.abs(o.dx) < 400);
+    drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, { ...this.walkLook(T0.t - 0.35, T0.walk - 0.8, home), others }, this.coop?.visiting ? this.coop.look : null);
     const left = Math.max(0, Math.ceil(T0.walk - T0.t)), canWatch = this.coop?.watchList().length, txt = `${left}s to ${T0.dest === 'farm' ? 'the farm' : 'the market'} · M map · P plan${canWatch ? ' · Tab: look at the farm' : ''}`;
     const sc = 2, tw = textWidth(txt, sc), x = Math.round((this.vw - tw) / 2), y = this.vh - 7 * sc - 18; ctx.fillStyle = 'rgba(28,20,14,0.72)'; ctx.fillRect(x - 8, y - 6, tw + 16, 5 * sc + 12); drawText(ctx, txt, x, y, '#f5e6c3', sc, null);
   }

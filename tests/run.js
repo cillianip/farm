@@ -3757,6 +3757,16 @@ await test('Build 329: a coop has a grain dish of its own, filled by hand and ea
   S.henNight(s); assert.equal(S.dishIn(W.tiles[y * W.w + x].obj), HC.dishHolds - 2, 'from the dish first'); assert.equal(S.feedIn(W.tiles[y * W.w + x + 2].obj), 10);
   inv[3] = { kind: 'crop', species: byName(s, 'Carrot').id, q: 0, qty: 3 }; assert.ok(!S.feedCoop(s, 3, x, y).ok, 'grain only');
 });
+await test('Build 338: a fuel tank holds 30, so a tank left fuller by an older build is not filled until it burns down; a drop is marked by who dropped it, not their name', () => {
+  const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000; assert.equal(CONFIG.power.fueltank.holds, 30);
+  let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2].every(dx => [0, 1, 2].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };
+  const { x, y } = at; for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 3; dy++) { T(x + dx, y + dy).tilled = false; T(x + dx, y + dy).crop = null; }
+  T(x + 1, y + 1).obj = { kind: 'generator', level: 0, fuel: 0 }; T(x + 2, y + 1).obj = { kind: 'fueltank', fuel: 120 }; s.lineRev = (s.lineRev || 0) + 1;
+  assert.equal(S.fuelDelivery(s), null, 'an old full tank: nothing to buy'); T(x + 2, y + 1).obj.fuel = 4; const r = S.fuelDelivery(s); assert.equal(r.cans, 26); assert.equal(T(x + 2, y + 1).obj.fuel, 30);
+  const carrot = byName(s, 'Carrot'), p = s.player; p.name = 'Farmer'; addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 3 }); assert.ok(S.dropHeld(s, s.inventory.slots.findIndex(i => i?.kind === 'crop'), true).ok);
+  assert.equal(s.drops[0].by, p.uid); assert.equal(s.drops[0].name, 'Farmer'); p.x = s.drops[0].x; p.y = s.drops[0].y; assert.equal(S.pickDrops(s), 0, 'not yours back at once');
+  const me = p.uid; p.uid = 'guest'; assert.equal(S.pickDrops(s), 3, 'a friend also called Farmer takes it'); p.uid = me;
+});
 await test('Build 337: chicks take their feathers from mother or father, now and then a rare colour; a hen lays on her share of nights, a chick about the mean of its parents', () => {
   const HC = CONFIG.hens, mum = { look: 0, lay: 1 }, dad = { look: 2, lay: 0.9 }; let m = 0, d = 0, rare = 0;
   for (let k = 0; k < 2000; k++) { const c = S.inherit(mum, dad, 'k' + k); if (c.look === 0) m++; else if (c.look === 2) d++; else { assert.ok(c.look >= 3 && c.look <= 5); rare++; } assert.ok(c.lay >= 0.95 - HC.lay.jitter - 1e-9 && c.lay <= 1); assert.deepEqual(c.mum, { look: 0 }); }
@@ -3890,7 +3900,7 @@ await test('Build 318: Q drops what is in hand in front of you; others pick it u
   const x0 = p.x; p.x += 2; S.pickDrops(s); p.x = x0 + 0.6; assert.equal(S.pickDrops(s), 5, 'stepped away and back: both piles'); assert.equal(s.drops.length, 0);
   assert.ok(!S.dropHeld(s, s.inventory.slots.findIndex(i => !i), true).ok, 'empty hands drop nothing');
   // someone else picks it up straight away
-  assert.ok(S.dropHeld(s, s.inventory.slots.findIndex(i => i?.kind === 'crop'), true).ok); p.name = 'Sam'; p.x = s.drops[0].x; p.y = s.drops[0].y; assert.equal(S.pickDrops(s), 5);
+  assert.ok(S.dropHeld(s, s.inventory.slots.findIndex(i => i?.kind === 'crop'), true).ok); p.uid = 'another'; p.x = s.drops[0].x; p.y = s.drops[0].y; assert.equal(S.pickDrops(s), 5, 'Build 338: another farmer, even one with the same name');
 });
 await test('Build 315: a fuel tank hooks to one generator beside it, a Power Station by any side, one tank each; the fuel truck fills it at night and the paper counts the bill', () => {
   const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000;

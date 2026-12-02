@@ -1012,7 +1012,7 @@ export function emoteIcon(id) {
     else if (id === 'angry') { face('#e8705e'); P.px(2, 2, O); P.px(3, 3, O); P.px(6, 2, O); P.px(5, 3, O); P.rect(3, 6, 3, 1, O); }
     else if (id === 'wow') { P.rect(3, 0, 3, 6, O); P.rect(4, 0, 1, 5, '#e0503f'); P.rect(3, 6, 3, 3, O); P.px(4, 7, '#e0503f'); }
     else if (id === 'huh') { const Q = '#3f8fd6'; P.rect(2, 0, 5, 1, O); P.px(1, 1, O); P.px(7, 1, O); P.rect(2, 1, 5, 1, Q); P.px(1, 2, O); P.px(2, 2, Q); P.px(6, 2, Q); P.px(7, 2, O); P.px(6, 3, Q); P.px(7, 3, O); P.rect(4, 4, 2, 1, Q); P.px(6, 4, O); P.px(4, 5, Q); P.px(3, 5, O); P.px(5, 5, O); P.rect(3, 7, 3, 2, O); P.px(4, 7, Q); }
-    else if (id === 'sleepy') { const E = '#8a6234'; face('#f6c453'); P.rect(2, 4, 2, 1, O); P.rect(5, 4, 2, 1, O); P.rect(2, 5, 2, 1, E); P.rect(5, 5, 2, 1, E); P.px(4, 7, O); }   // Build 318: lids half down over the eyes, a small yawn
+    else if (id === 'sleepy') { const B = '#3f6fb6', L = '#8fb4e8'; P.rect(0, 4, 5, 1, B); P.px(3, 5, B); P.px(2, 6, B); P.px(1, 7, B); P.rect(0, 8, 5, 1, B); P.rect(5, 0, 4, 1, L); P.px(7, 1, L); P.px(6, 2, L); P.rect(5, 3, 4, 1, L); }   // Build 338: a big Z and a little one (the farmer's own eyes close)
     else if (id === 'thumbs') { const S = '#f1c7a1', D = '#c98f6a'; P.rect(3, 0, 2, 4, O); P.px(4, 1, S); P.px(4, 2, S); P.rect(1, 4, 7, 5, O); P.rect(2, 4, 5, 4, S); P.rect(5, 5, 2, 1, D); P.rect(5, 7, 2, 1, D); P.rect(0, 4, 1, 5, '#4b7fc4'); }
     else if (id === 'wave') { const S = '#f1c7a1'; P.rect(1, 3, 7, 6, O); for (const x of [1, 3, 5]) P.rect(x, 0, 3, 4, O); for (const x of [2, 4, 6]) P.rect(x, 1, 1, 3, S); P.rect(2, 4, 5, 4, S); P.rect(8, 4, 1, 3, O); P.px(7, 5, S); }
     else { const F = '#4b7fc4', H = '#f1c7a1';   // the body ones: a little figure
@@ -1359,13 +1359,14 @@ export const playerRest = (kind, dir) => farmerRest(LOOK, kind, dir);
 // Build 319: the head, its hair and its hat, for the standing and the sitting farmer. y: the top row of the face. Long hair
 // and a ponytail hang behind it; a bun and spikes stand up when there is no hat. Hats: the straw hat, a cap with its peak
 // toward where you face, a beanie with a bobble, a bandana knotted at the back.
-function drawHead(px, rect, C, dir, y) {
+function drawHead(px, rect, C, dir, y, shut = false) {
   const side = dir === 'left' || dir === 'right', H = C.hair, st = C.hairStyle || 'short', hat = C.hatStyle ?? (C.hat ? 'straw' : null), h = y - 4;
   if (st === 'long') { if (dir === 'up') rect(4, y + 1, 8, 7, H); else if (side) rect(4, y + 1, 2, 6, H); else { rect(4, y + 1, 1, 6, H); rect(11, y + 1, 1, 6, H); } }
   if (st === 'pony') { if (dir === 'up') rect(7, y + 5, 2, 3, H); else if (side) { rect(3, y + 2, 2, 2, H); rect(2, y + 4, 2, 2, H); } }
   rect(5, y, 6, 6, C.skin); px(5, y + 5, C.skinDark); px(10, y + 5, C.skinDark);
   if (st !== 'bald') { if (dir === 'up') rect(5, y, 6, 5, H); else { rect(5, y, 6, 1, H); px(5, y + 1, H); px(10, y + 1, H); if (side) { px(10, y + 2, H); rect(5, y + 1, 1, 3, H); } } }
-  if (dir === 'down') { px(6, y + 3, C.eye); px(9, y + 3, C.eye); px(7, y + 5, C.skinDark); px(8, y + 5, C.skinDark); }
+  if (shut) { if (dir === 'down') { rect(5, y + 3, 2, 1, C.eye); rect(9, y + 3, 2, 1, C.eye); px(7, y + 5, C.skinDark); px(8, y + 5, C.skinDark); } else if (side) rect(9, y + 3, 2, 1, C.eye); }   // Build 338: eyes shut, a line each
+  else if (dir === 'down') { px(6, y + 3, C.eye); px(9, y + 3, C.eye); px(7, y + 5, C.skinDark); px(8, y + 5, C.skinDark); }
   else if (side) px(9, y + 3, C.eye);
   if (hat === 'straw') { rect(2, h + 3, 12, 1, C.hat); rect(3, h + 4, 10, 1, C.hatDark); rect(5, h + 1, 6, 2, C.hat); rect(4, h + 2, 8, 1, C.band); rect(6, h, 4, 1, C.hat); px(6, h + 1, '#ecc57a'); }
   else if (hat === 'cap') { rect(5, h + 2, 6, 1, C.hat); rect(4, h + 3, 8, 1, C.hat); px(7, h + 2, C.band); px(5, h + 3, C.band); if (dir === 'down') rect(4, h + 4, 8, 1, C.hatDark); else if (side) { rect(4, h + 4, 7, 1, C.hat); rect(10, h + 4, 4, 1, C.hatDark); } else { rect(4, h + 4, 8, 1, C.hat); px(7, h + 4, C.band); } }
@@ -1474,7 +1475,10 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
       rect(3 + step, 10 + bob, 2, 3, C.shirtDark); px(3 + step, 13 + bob, C.skin); px(4 + step, 13 + bob, C.skin);
       rect(11 - step, 11 + bob, 1, 2, C.shirt); px(11 - step, 13 + bob, C.skin);
     }
-    drawHead(px, rect, C, dir, 4 + bob);   // head (rows 4–9), hair and hat
+    // Build 338: a bow (toward you): the head goes down in front of the chest, half way (bow1, eyes shut) then all the way (bow2,
+    // the top of the head and the hat to see); doze: eyes shut where you stand
+    if (pose === 'bow2') { rect(4, 10 + bob, 8, 2, C.shirtDark); drawHead(px, rect, C, 'up', 7 + bob); }
+    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' ? 1 : 0), pose === 'doze' || pose === 'bow1');   // head (rows 4–9), hair and hat
   }, 'rgba(40,25,15,0.95)');
 }
 

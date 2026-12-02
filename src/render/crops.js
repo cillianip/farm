@@ -54,16 +54,18 @@ function fitted(P, draw) {
     }
   }
 }
+// Build 338: a leafy herb (a bush of little leaf clusters: mint, basil) leans to a true leaf green, not the sea green its hue says
+const herb = g => g.family === 'bush' && g.archetype === 'cluster' && !g.traits?.golden, herbHue = h => h > 118 && h < 180 ? 112 + (h - 112) * 0.35 : h;
 export function colours(g) {
-  const golden = g.traits?.golden;
-  const h1 = golden ? 45 : g.hue1, s1 = golden ? 0.95 : g.sat1, l1 = golden ? 0.55 : g.light1;
+  const golden = g.traits?.golden, hb = herb(g), leafHue = hb ? herbHue(g.leafHue) : g.leafHue;
+  const h1 = golden ? 45 : hb ? herbHue(g.hue1) : g.hue1, s1 = golden ? 0.95 : hb && h1 !== g.hue1 ? Math.max(g.sat1, 0.62) : g.sat1, l1 = golden ? 0.55 : g.light1;
   return {
     main: hsl(h1, s1, l1), dark: hsl(h1, s1, Math.max(0.1, l1 - 0.18)), shade: hsl(h1, s1, Math.max(0.1, l1 - 0.09)),
     light: hsl(h1, Math.min(1, s1), Math.min(0.95, l1 + 0.17)), outline: hsl(h1, Math.min(1, s1 + 0.1), Math.min(0.26, Math.max(0.06, l1 - 0.32))),
     second: hsl(g.hue2, g.sat2, g.light2),
-    leaf: hsl(g.leafHue, 0.55, 0.38), leafDark: hsl(g.leafHue, 0.55, 0.27), leafLight: hsl(g.leafHue, 0.6, 0.5),
+    leaf: hsl(leafHue, 0.55, 0.38), leafDark: hsl(leafHue, 0.55, 0.27), leafLight: hsl(leafHue, 0.6, 0.5),
     netting: hsl(g.hue2, Math.min(0.35, g.sat2), Math.max(0.68, g.light2)),
-    stem: hsl(g.leafHue - 20, 0.4, 0.3), leafLine: hsl(g.leafHue - 10, 0.5, 0.16), glow: hsl(h1, 0.9, 0.8, 0.45), frost: '#dff3ff',
+    stem: hsl(leafHue - 20, 0.4, 0.3), leafLine: hsl(leafHue - 10, 0.5, 0.16), glow: hsl(h1, 0.9, 0.8, 0.45), frost: '#dff3ff',
   };
 }
 const DEAD = { leafLine: '#3a3229', netting: '#a5957a', main: PAL.withered, dark: PAL.witheredDark, shade: PAL.witheredDark, light: '#a5957a', outline: '#4a4034', second: PAL.witheredDark, leaf: PAL.withered, leafDark: PAL.witheredDark, leafLight: '#a5957a', stem: PAL.witheredDark, glow: 'transparent', frost: 'transparent' };
@@ -254,7 +256,8 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
   if (PROFILE[g.archetype] && PROFILE[g.shape2] && (g.shapeMix > 0 || warped(g) || !DRAWN.has(g.archetype))) {
     // a body drawn from its outline: two shapes mixed (a blend), bent by bulge and pinch, roughened by bumpiness; the
     // lead shape's crown or stem on top. Pure textbook shapes keep their own drawings below.
-    const pa = PROFILE[g.archetype], pb = PROFILE[g.shape2], m = g.shapeMix;
+    const nut = fam === 'root' && g.archetype === 'waisted' && g.shapeMix < 0.5;   // Build 338: a peanut: two even lobes, a pale shell pitted all over, no green on it
+    const pa = nut ? PEANUT : PROFILE[g.archetype], pb = PROFILE[g.shape2], m = g.shapeMix;
     const asp = pa.asp * (1 - m) + pb.asp * m, R = (w + h) / 2;
     const hw = Math.max(1.5, Math.min(icon ? cap : maxW + 1, R / Math.sqrt(asp) * (0.8 + g.width * 0.4)));
     const hh = Math.max(2, Math.min(icon ? cap : maxH + 1, Math.round(R * Math.sqrt(asp) * (0.8 + g.elongation * 0.4))));
@@ -275,7 +278,8 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
     }
     if (fam === 'root' && (g.archetype === 'taper' || g.shape2 === 'taper')) for (let y = -hh + 2; y < hh; y += 2) { const rw = hw * prof((y + hh) / (2 * hh)); if (rw > 1.5) put(cx + curve(y) - Math.round(rw) + 1, cy + y, C.dark); }   // a carrot in it keeps its rings
     let top = -hh; while (top < hh && !buf.has(K(cx + curve(top), cy + top))) top++;
-    if (g.archetype === 'pod') { put(cx + curve(top), cy + top - 1, C.stem); put(cx + curve(top) + 1, cy + top - 2, C.leafLight); }
+    if (nut) { for (let y = -hh + 1; y < hh; y++) for (let x = -Math.ceil(hw); x <= hw; x++) if ((x * 2 + y * 3 + 64) % 5 === 0 && N4.every(([dx, dy]) => inside(x + dx, y + dy))) put(cx + curve(y) + x, cy + y, C.shade); put(cx + curve(top), cy + top - 1, C.dark); }
+    else if (g.archetype === 'pod') { put(cx + curve(top), cy + top - 1, C.stem); put(cx + curve(top) + 1, cy + top - 2, C.leafLight); }
     else topCrown(put, cx + curve(top), cy + top - 1, C, g, fam !== 'root');
   } else switch (g.archetype) {
     case 'taper': {            // carrot / chilli / strawberry: shoulders at the top, point below
@@ -299,8 +303,10 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       break;
     }
     case 'lumpy': {            // potato: an oval with bumps and a few dark eyes
-      const bumps = Array.from({ length: 4 }, () => [r.range(-w, w), r.range(-h * 0.6, h * 0.6), 1 + r() * (1 + g.bumpiness * 2)]);
-      fillShape((x, y) => ell(x, y, w, Math.max(1, h * 0.7)) || bumps.some(([bx, by, br]) => (x - bx) ** 2 + (y - by) ** 2 <= br * br));
+      // Build 338: the bumps sit just inside the edge and stay small, so even a little potato in the hand reads round, not cut
+      const rh = Math.max(1, h * 0.7), bumps = Array.from({ length: 4 }, () => { const a = r() * Math.PI * 2; return [Math.cos(a) * w * 0.7, Math.sin(a) * rh * 0.7, w < 4 ? 0 : 0.8 + r() * (0.4 + g.bumpiness)]; });
+      fillShape((x, y) => ell(x, y, w + 0.3, rh * 1.15 + 0.3) || bumps.some(([bx, by, br]) => (x - bx) ** 2 + (y - by) ** 2 <= br * br));
+      if (w >= 3) { put(cx - Math.round(w * 0.35), cy - 1, C.shade); put(cx + Math.round(w * 0.3), cy + Math.round(rh * 0.4), C.shade); if (w >= 4) put(cx + 1, cy - Math.round(rh * 0.5), C.shade); }   // a few eyes
       break;
     }
     case 'bulb': {             // turnip / onion: round bulb, papery lines, a root tail, stalks or leaves on top
@@ -352,6 +358,15 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       break;
     }
     case 'elongated': {        // parsnip / cucumber / pepper: long, narrower at the bottom
+      if (fam === 'bush' && g.leafShape === 'blade') {   // Build 338: a pineapple: a full oval, criss-crossed, and its crown of spiky leaves standing tall
+        const rw = Math.max(2, Math.round(w * 0.95)), rh = Math.max(3, h);
+        fillShape((x, y) => ell(x - curve(y), y, rw + 0.2, rh));
+        for (let y = -rh + 2; y < rh - 1; y++) for (let x = -rw + 1; x < rw; x++) if ((x + y + 64) % 3 === 0 && (x - y + 64) % 3 === 0 && ell(x, y, rw - 0.6, rh - 0.8)) put(cx + x + curve(y), cy + y, C.dark);   // the eyes of the diamond pattern
+        const tx = cx + curve(-rh), ty = cy - rh - 1, D = C.leafDark, L = C.leaf, Hi = C.leafLight;
+        for (let i = 0; i < 5; i++) put(tx, ty - i, i >= 3 ? Hi : L);                                   // the middle leaf, tallest
+        for (const s of [-1, 1]) { put(tx + s, ty, s < 0 ? D : L); put(tx + s * 2, ty - 1, s < 0 ? D : L); put(tx + s * 3, ty - 2, s < 0 ? L : Hi); put(tx + s * 2, ty + 1, D); put(tx + s * 3, ty + 1, s < 0 ? D : L); }   // a spike out each way, and a short one low down, the gaps between them dark
+        break;
+      }
       if (fam === 'bush') {   // Build 187: an eggplant: a narrow shoulder swelling to a full round bottom, a green cap; a thin-bred one stays thin
         const rw = Math.max(1, Math.round(w * 1.05)), rh = h + 1, wAt = y => Math.max(0.8, rw * (0.5 + 0.5 * Math.min(1, (y + rh) / (1.3 * rh))));
         fillShape((x, y) => ell(x - curve(y), y, wAt(y), rh));
@@ -541,6 +556,7 @@ function finish(P, buf, g, C, r, clipY, icon) {
 // shapes. Each one is the outline its own drawing above makes.
 const circ = t => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2));
 const DRAWN = new Set(['taper', 'berry', 'lumpy', 'bulb', 'crown', 'elongated', 'ribbed', 'spiky', 'pod']);   // shapes with a drawing of their own
+const PEANUT = { asp: 2.1, f: t => Math.max(0.88 * circ(t / 0.52), circ((t - 0.48) / 0.52)) * (1 - 0.22 * Math.exp(-(((t - 0.5) / 0.1) ** 2))) };   // Build 338
 const PROFILE = {
   waisted:   { asp: 1.7, f: t => Math.max(0.58 * circ(t / 0.46), circ((t - 0.4) / 0.6)) },   // butternut, peanut: a small neck over a big bulb, a waist between
   crown:     { asp: 1.0, f: t => circ(t) },

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 337,
+  build: 338,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -72,7 +72,7 @@ export const CONFIG = {
   // toward the powered hopper it reaches (the hopper's motor drives the belt, which is why it draws more power),
   // each tile holding `holds` crops. A hopper beside the crate tips into it when the cart comes; a hopper anywhere
   // else is a store you empty by hand. Tiers (faster, stronger) come later with a level like pumps.
-  power: { generator: { price: 600, fuelPerDay: 1, power: 6, idleBurn: 0.25, tiers: [{ name: 'Generator', power: 6, fuelPerDay: 1, tank: 10, price: 600 }, { name: 'Generator II', power: 12, fuelPerDay: 2, tank: 24, price: 1400 }, { name: 'Generator III', power: 20, fuelPerDay: 3, tank: 45, price: 3000 }] }, line: { packSize: 10, packPrice: 25 }, fueltank: { price: 800, holds: 200 },   // generator tiers (Build 82): more power, more cans a night   // Build 210: a bigger tank each generator tier; fuelPerDay is its burn flat out, less when its line draws less (never under idleBurn of it)
+  power: { generator: { price: 600, fuelPerDay: 1, power: 6, idleBurn: 0.25, tiers: [{ name: 'Generator', power: 6, fuelPerDay: 1, tank: 10, price: 600 }, { name: 'Generator II', power: 12, fuelPerDay: 2, tank: 24, price: 1400 }, { name: 'Generator III', power: 20, fuelPerDay: 3, tank: 45, price: 3000 }] }, line: { packSize: 10, packPrice: 25 }, fueltank: { price: 800, holds: 30 },   // Build 338: 30, not 200: the truck tops it up every night and the most anything burns in one is 9   // generator tiers (Build 82): more power, more cans a night   // Build 210: a bigger tank each generator tier; fuelPerDay is its burn flat out, less when its line draws less (never under idleBurn of it)
     // Build 307: the Power Station: four Generator IIIs in a square and the fee, built by the crew overnight. More than the
     // four (80 power on 12 cans) on less fuel; the crew moves it for `moveShare` of the fee
     station: { name: 'Power Station', power: 100, fuelPerDay: 9, tank: 150, fee: 8000, moveShare: 0.1 },
