@@ -413,8 +413,8 @@ export function tick(state, dtMinutes, opts = {}) {
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
     }
     { const TD = CONFIG.tend;   // Build 322: now and then it wants a hand; left alone, the want passes
-      if (c.need && (c.growth >= 100 || now - (c.needAt || 0) > TD.lastHours * 60)) { delete c.need; delete c.needAt; }
-      else if (!c.need && c.growth > TD.minGrowth && c.growth < TD.maxGrowth && Math.floor((now - dtMinutes) / 30) !== Math.floor(now / 30)) { const r = makeRng(state.seed ^ hashString(`tend${x},${y},${Math.floor(now / 30)}`)); if (r.chance(TD.perHalfHour)) { c.need = r.chance(0.5) ? 'weed' : 'bugs'; c.needAt = now; } } }
+      if (c.need && (c.growth >= 100 || now - (c.needAt || 0) > TD.lastHours * 60 || planterBeds(state).has(y * state.world.w + x))) { delete c.need; delete c.needAt; }   // Build 328: never on a planter's beds
+      else if (!c.need && c.growth > TD.minGrowth && c.growth < TD.maxGrowth && Math.floor((now - dtMinutes) / 30) !== Math.floor(now / 30) && !planterBeds(state).has(y * state.world.w + x)) { const r = makeRng(state.seed ^ hashString(`tend${x},${y},${Math.floor(now / 30)}`)); if (r.chance(TD.perHalfHour)) { c.need = r.chance(0.5) ? 'weed' : 'bugs'; c.needAt = now; } } }
     if (m < CONFIG.soil.droughtBelow) {            // drought stress
       const loss = C.dryHealthLossPerHour * (0.5 + g.thirst) * (1 - 0.6 * Math.min(1, g.hardiness + (f.hardiness || 0)));
       c.health -= loss * dtH;
@@ -552,6 +552,14 @@ export function takeTools(state) {
 
 // ---------- actions ----------
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+// Build 328: the beds a planter reaches. Its fields are the automated farm: no weeds or caterpillars to see to there, only
+// on the beds you sow by hand. Worked out again each half hour.
+const PBEDS = new WeakMap();
+export function planterBeds(state) {
+  const key = `${Math.floor(state.minutes / 30)}:${state.beltRev || 0}:${state.lineRev || 0}`, c = PBEDS.get(state); if (c?.key === key && c.w === state.world) return c.set;
+  const set = new Set(), w = state.world.w; for (const { x, y, t } of machineTiles(state, 'planter')) { const r = machineTier(t.obj).radius; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) set.add((y + dy) * w + x + dx); }
+  PBEDS.set(state, { key, w: state.world, set }); return set;
+}
 // ---------- delivery crate ----------
 export const crateCount = state => state.crate.items.reduce((n, it) => n + it.qty, 0);
 // The buyer's price for the nth crop of one kind in a pickup: the first `full` at full price, then the steps.

@@ -3671,6 +3671,13 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 328: the beds a planter reaches never want a hand; a want there already goes', () => {
+  const s = arm(newFarm(19)), W = s.world, carrot = byName(s, 'Carrot'), x = X + 1, y = Y + 1, t = W.tiles[y * W.w + x];
+  t.tilled = true; t.moisture = 60; t.obj = null; t.crop = { speciesId: carrot.id, growth: 40, health: 100, harvests: 0, planted: s.minutes, need: 'bugs', needAt: s.minutes };
+  W.tiles[y * W.w + x + 1].obj = { kind: 'planter', level: 0, seeds: [], bags: [] }; s.lineRev = (s.lineRev || 0) + 1;
+  tickMinutes(s, 1); assert.equal(t.crop.need, undefined, 'cleared under the planter');
+  for (let k = 0; k < 600; k++) { tickMinutes(s, 30); t.crop.growth = 40; t.moisture = 60; assert.equal(t.crop.need, undefined); }
+});
 await test('Build 326: the board takes crops one at a time (shift for as many as fit), more of the same joining them, not another crop', () => {
   const s = arm(newFarm(18)), W = s.world, carrot = byName(s, 'Carrot'), turnip = byName(s, 'Turnip'), inv = s.inventory.slots; s.player.x = X + 0.5; s.player.y = Y + 1.5;
   W.tiles[Y * W.w + X].obj = { kind: 'cutboard', ...S.STATIONS.cutboard.make() }; const o = W.tiles[Y * W.w + X].obj;
