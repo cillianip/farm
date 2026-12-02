@@ -3671,6 +3671,12 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 325: the seed book stops at +20%; apple, cherry and peach are basics, small trees picked again and again, priced among the other trees', () => {
+  const s = newFarm(17), carrot = byName(s, 'Carrot');
+  for (let k = 0; k < 15; k++) { const id = 'b' + k; s.species[id] = { id, name: id, value: 1, genome: carrot.genome, parents: [carrot.id] }; s.discovered.push(id); }
+  assert.equal(S.seedBookBonus(s), CONFIG.economy.seedBookBonusMax);
+  for (const k of ['apple', 'cherry', 'peach']) { const b = G.WILD_BASES[k]; assert.equal(b.family, 'tree'); assert.ok(b.regrow); const v = G.makeSpecies(b, { name: k }).value * b.count; assert.ok(v > 10 && v < 40, `${k}: ${v.toFixed(1)} a picking`); }
+});
 await test('Build 323: the notebook goes on as goals, three a chapter; a chapter done pays and opens the next; a ticked goal stays ticked; a farm from before passes what it has done, unpaid', () => {
   const s = newFarm(15); assert.deepEqual(s.goals, { chapter: 0, done: [] });
   let v = S.goalsView(s); assert.equal(v.chapter.title, 'Getting going'); assert.ok(v.goals.every(g => !g.done));

@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 const E = CONFIG.economy;
 // Build 324: only what you bred counts (bought seeds and the birds' wild ones did too, so buying every packet paid)
 export const bredInBook = state => state.discovered.filter(id => state.species[id]?.parents?.length).length;
-export const seedBookBonus = state => bredInBook(state) * E.seedBookBonusPerSpecies;
+export const seedBookBonus = state => Math.min(E.seedBookBonusMax, bredInBook(state) * E.seedBookBonusPerSpecies);   // Build 325: at most +20%
 export function breedCost(state, a, b) { return Math.round(E.breedCostBase + (a.rarity + b.rarity) * 1.5 + Math.sqrt(state.stats.breeds) * 3); }
 
 export function salePrice(state, item) {

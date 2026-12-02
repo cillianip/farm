@@ -46,9 +46,11 @@ const CHARACTER = {   // tart, earthy, green, floral
 const NOTES = {   // tropical, citrus, herby, nutty
   pineapple: [0.9, 0.05, 0, 0], passionfruit: [0.8, 0.06, 0, 0], lemon: [0, 0.9, 0, 0], lime: [0.05, 0.95, 0, 0],
   basil: [0, 0, 0.9, 0], mint: [0, 0, 0.9, 0], hazelnut: [0, 0, 0, 0.9], peanut: [0, 0, 0, 0.8],
+  apple: [0, 0, 0, 0], cherry: [0, 0, 0, 0.05], peach: [0.15, 0, 0, 0],   // Build 325: a cherry's stone gives a hint of almond, a peach a little of the tropics
 };
 Object.assign(CHARACTER, { pineapple: [0.4, 0, 0.02, 0.05], passionfruit: [0.65, 0, 0.03, 0.2], lemon: [0.8, 0, 0.05, 0.2], lime: [0.85, 0, 0.25, 0],
-  basil: [0.05, 0.05, 0.45, 0.3], mint: [0.05, 0.02, 0.55, 0], hazelnut: [0.02, 0.3, 0.02, 0], peanut: [0.02, 0.45, 0.05, 0] });
+  basil: [0.05, 0.05, 0.45, 0.3], mint: [0.05, 0.02, 0.55, 0], hazelnut: [0.02, 0.3, 0.02, 0], peanut: [0.02, 0.45, 0.05, 0],
+  apple: [0.45, 0.05, 0.15, 0.1], cherry: [0.55, 0, 0.02, 0.15], peach: [0.25, 0, 0.02, 0.3] });   // Build 325: the apple sharp and a little green, the cherry tart, the peach soft and flowery
 for (const k of Object.keys(CHARACTER)) CHARACTER[k] = [...CHARACTER[k], ...(NOTES[k] || [0, 0, 0, 0])];
 const BY_FAMILY = { root: [0.05, 0.7, 0.15, 0, 0, 0, 0, 0], gourd: [0.05, 0.3, 0.1, 0, 0, 0, 0, 0], vine: [0.2, 0.1, 0.5, 0, 0, 0, 0, 0], grain: [0, 0.6, 0.1, 0, 0, 0, 0, 0], bush: [0.45, 0.02, 0.05, 0.03, 0, 0, 0, 0], flower: [0.02, 0.05, 0.2, 0.85, 0, 0, 0, 0], tree: [0.5, 0.05, 0.1, 0.05, 0, 0.3, 0, 0] };
 const CHAR = new Map();
@@ -71,7 +73,7 @@ const TEXTURE = {   // pectin, water
   radish: [0.15, 0.7], beetroot: [0.3, 0.5], onion: [0.2, 0.7], parsnip: [0.3, 0.4], lettuce: [0.05, 0.95], pea: [0.3, 0.5], strawberry: [0.3, 0.7],
   wheat: [0.1, 0.15], garlic: [0.1, 0.3], chilli: [0.3, 0.6], cucumber: [0.1, 0.95], bean: [0.3, 0.5], cabbage: [0.15, 0.85], aubergine: [0.2, 0.75],
   melon: [0.15, 0.9], blueberry: [0.6, 0.55], barley: [0.1, 0.15], sunflower: [0.2, 0.2],
-  pineapple: [0.2, 0.8], passionfruit: [0.45, 0.6], lemon: [0.5, 0.5], lime: [0.45, 0.55], basil: [0.05, 0.6], mint: [0.05, 0.6], hazelnut: [0.1, 0.1], peanut: [0.15, 0.15],   // Build 271: citrus peel is full of pectin
+  pineapple: [0.2, 0.8], passionfruit: [0.45, 0.6], lemon: [0.5, 0.5], lime: [0.45, 0.55], basil: [0.05, 0.6], mint: [0.05, 0.6], hazelnut: [0.1, 0.1], peanut: [0.15, 0.15], apple: [0.55, 0.55], cherry: [0.25, 0.75], peach: [0.3, 0.7],   // Build 271: citrus peel is full of pectin (Build 325: and an apple's core)
 };
 const TEX = new Map();
 export function textureOf(state, sp, depth = 0) {
@@ -218,7 +220,7 @@ export const ingPile = (it, qty) => ({ species: it.species, q: it.q || 0, qty, .
 const cropHue = (state, id) => { const g = state.species[id]?.genome || {}; return [g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5], [g.hue2 ?? g.hue1 ?? 0, g.sat2 ?? g.sat1 ?? 0.6, g.light2 ?? g.light1 ?? 0.5]]; };
 // Build 273: what a crop looks like inside, for its cut faces and chopped pieces: by hand where it isn't just a paler skin
 // (a purple passion fruit is yellow inside, a potato white); herbs and leaves chop into torn bits of leaf, not cubes
-const INSIDE = { passionfruit: [45, 0.85, 0.6], pineapple: [52, 0.85, 0.74], lemon: [55, 0.9, 0.78], lime: [80, 0.6, 0.7], hazelnut: [38, 0.45, 0.8], peanut: [36, 0.4, 0.82], tomato: [5, 0.75, 0.6], beetroot: [335, 0.65, 0.42], aubergine: [50, 0.35, 0.84], melon: [30, 0.8, 0.66], pumpkin: [28, 0.9, 0.62], potato: [50, 0.45, 0.86], turnip: [55, 0.2, 0.9], radish: [0, 0, 0.95], cucumber: [90, 0.4, 0.8], onion: [60, 0.25, 0.9], strawberry: [355, 0.75, 0.68] };
+const INSIDE = { apple: [45, 0.45, 0.86], cherry: [350, 0.75, 0.35], peach: [32, 0.85, 0.68], passionfruit: [45, 0.85, 0.6], pineapple: [52, 0.85, 0.74], lemon: [55, 0.9, 0.78], lime: [80, 0.6, 0.7], hazelnut: [38, 0.45, 0.8], peanut: [36, 0.4, 0.82], tomato: [5, 0.75, 0.6], beetroot: [335, 0.65, 0.42], aubergine: [50, 0.35, 0.84], melon: [30, 0.8, 0.66], pumpkin: [28, 0.9, 0.62], potato: [50, 0.45, 0.86], turnip: [55, 0.2, 0.9], radish: [0, 0, 0.95], cucumber: [90, 0.4, 0.8], onion: [60, 0.25, 0.9], strawberry: [355, 0.75, 0.68] };
 export const LEAFY = new Set(['basil', 'mint', 'lettuce', 'cabbage']);
 const baseKey = sp => sp && (Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base);
 export const insideOf = sp => { const g = sp?.genome || {}, k = baseKey(sp); return INSIDE[k] || [g.hue1 ?? 0, (g.sat1 ?? 0.6) * 0.75, Math.min(0.86, (g.light1 ?? 0.5) + 0.22)]; };
