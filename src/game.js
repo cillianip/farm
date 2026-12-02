@@ -654,11 +654,11 @@ export class Game {
   birdInfo(B) {
     const s = this.state, b = B.b, HC = CONFIG.hens, BC = CONFIG.butcher, band = S.birdBand(b), sp = b.fed && s.species[b.fed.species], age = S.birdAge(s, b), word = S.birdWord(s, b);
     const it = sp ? { kind: 'bird', species: b.fed.species, q: b.fed.q || 0, level: band } : null, v = it ? birdValue(s, it) : 0;
-    const lays = b.chick ? `A chick: grown in ${Math.max(0, HC.growNights - age)} ${HC.growNights - age === 1 ? 'night' : 'nights'}.` : S.isRooster(b) ? 'Lays nothing: with him in the coop the eggs are fertile.' : sp ? `Lays an egg a night worth ${formatMoney(salePrice(s, { kind: 'egg', species: b.fed.species, q: b.fed.q || 0 }))}${S.pastBest(s, b) ? ', now every other night' : ''}.` : 'Lays once she has eaten here.';
+    const pct = Math.round(S.layOf(b) * (S.pastBest(s, b) ? HC.oldLay : 1) * 100), lays = b.chick ? `A chick: grown in ${Math.max(0, HC.growNights - age)} ${HC.growNights - age === 1 ? 'night' : 'nights'}.` : S.isRooster(b) ? `Lays nothing: the hens with him lay fertile eggs. His daughters lay about ${Math.round(S.layOf(b) * 100)}% of nights from his side.` : sp ? `Lays on ${pct}% of nights${S.pastBest(s, b) ? ' (old now)' : ''}, an egg worth ${formatMoney(salePrice(s, { kind: 'egg', species: b.fed.species, q: b.fed.q || 0 }))}.` : `Lays on ${pct}% of nights once she has eaten here.`;   // Build 337: her laying gene
     const next = BC.bands[band + 1], parts = [{ head: 'Plumpness', text: `${BC.bands[band].name}: ${b.meals || 0} meals here${next ? `, ${next.name} at ${next.meals}` : ''}` }];
     if (sp) parts.push({ head: 'At the butcher', text: `${formatMoney(v)} as ${S.isRooster(b) ? 'he' : 'she'} is · ${formatMoney(v * BC.cuts.whole)} cut whole · ${formatMoney(v * (BC.cuts.breast * 2 + BC.cuts.leg * 2 + BC.cuts.bones))} in pieces` });
-    return { title: word, sub: `${age} ${age === 1 ? 'day' : 'days'} old · ${sp ? `${sp.name}-fed${b.fed.q ? ' ' + '★'.repeat(b.fed.q) : ''}` : 'not fed here yet'}. ${lays}`, parts,
-      help: `A bird is named for the grain it ate last, and fills out with every meal on your farm: small, then grown at ${BC.bands[1].meals}, plump at ${BC.bands[2].meals}. The butcher pays by the grain and the plumpness, stars and all. A hen past ${HC.layDays} days lays every other night. Click to put ${S.isRooster(b) ? 'him' : 'her'} in the crate in your arms, four to a crate.` };
+    return { title: `${S.featherName(b)} ${word.toLowerCase()}`, sub: `${S.parentsLine(b) ? S.parentsLine(b)[0].toUpperCase() + S.parentsLine(b).slice(1) + '. ' : ''}${age} ${age === 1 ? 'day' : 'days'} old · ${sp ? `${sp.name}-fed${b.fed.q ? ' ' + '★'.repeat(b.fed.q) : ''}` : 'not fed here yet'}. ${lays}`, parts,
+      help: `Feathers come from the mother or the father, now and then one of the rare three (buff, blue, red); a hen lays on so many of her nights, about the mean of her parents', so breed good layers with each other. A bird is named for the grain it ate last, and fills out with every meal on your farm: small, then grown at ${BC.bands[1].meals}, plump at ${BC.bands[2].meals}. The butcher pays by the grain and the plumpness, stars and all. A hen past ${HC.layDays} days lays every other night. Click to put ${S.isRooster(b) ? 'him' : 'her'} in the crate in your arms, four to a crate.` };
   }
   tileInfo(x, y, plain = false) {
     if (!plain) { const B = this.birdAtMouse(); if (B) return this.birdInfo(B); }   // Build 335
@@ -1491,7 +1491,7 @@ export class Game {
     if (!S.hensOut(s)) return;
     const w = s.world, roam = S.roamOf(s);
     for (const { x, y, t } of S.coopTiles(s)) t.obj.hens.forEach((hen, i) => {
-      const p = S.henPos(s, x, y, i, roam.get(y * w.w + x) || [], tm), img = hen.chick ? chickSprite(p.walking ? p.frame : 0) : S.isRooster(hen) ? roosterSprite(hen.look || 0, p.frame === 2 ? 0 : p.frame) : henSprite(hen.look || 0, p.frame), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy) - p.bob * u;   // Build 332: roosters stand tall (no peck), chicks scurry
+      const p = S.henPos(s, x, y, i, roam.get(y * w.w + x) || [], tm), img = hen.chick ? chickSprite(p.walking ? p.frame : 0, hen.look || 0) : S.isRooster(hen) ? roosterSprite(hen.look || 0, p.frame === 2 ? 0 : p.frame) : henSprite(hen.look || 0, p.frame), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy) - p.bob * u;   // Build 332: roosters stand tall (no peck), chicks scurry
       const iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1;
       drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(img, hx - ox * u, hy - oy * u, iw * u, ih * u); } });
     });

@@ -774,8 +774,9 @@ export function lineSprite(mask = 0, powered = false) {
 // Build 316: the animals are pixel maps too (see grid, with the weed)
 // The hen (15×15), facing right: a round body, a small head with its comb, the tail fanned up behind. Frames: 0 standing,
 // 1 mid-step, 2 pecking (head down at the ground). Looks: 0 white, 1 brown, 2 black with a green sheen.
-export const HEN_LOOKS = 3;
-const HEN_PAL = [{ o: '#6b5642', w: '#f7f2e8', h: '#ffffff', s: '#d9cdb6' }, { o: '#4e2c16', w: '#c47c3e', h: '#e0a066', s: '#97582a' }, { o: '#16141b', w: '#3b3746', h: '#5e7a6c', s: '#28252f' }];
+export const HEN_LOOKS = 6;   // Build 337: and three rare ones, buff, blue and red, that turn up in chicks
+const HEN_PAL = [{ o: '#6b5642', w: '#f7f2e8', h: '#ffffff', s: '#d9cdb6' }, { o: '#4e2c16', w: '#c47c3e', h: '#e0a066', s: '#97582a' }, { o: '#16141b', w: '#3b3746', h: '#5e7a6c', s: '#28252f' },
+  { o: '#6b4a1c', w: '#e8b85a', h: '#f8dc94', s: '#bf8a34' }, { o: '#2e3440', w: '#8a97a8', h: '#bcc8d6', s: '#66727f' }, { o: '#3a140a', w: '#a8402a', h: '#d0684a', s: '#7a2a18' }];
 const HEN = [
   '.........rrr...',
   '........orRro..',
@@ -832,7 +833,7 @@ const ROOSTER = [
   '...oossssssoo..',
   '.....oooooo....',
 ];
-const ROOSTER_TAIL = [{ t: '#d9cdb6', T: '#ffffff' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#121016', T: '#4f7a62' }];
+const ROOSTER_TAIL = [{ t: '#d9cdb6', T: '#ffffff' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#121016', T: '#4f7a62' }, { t: '#8a5a1c', T: '#d89a3a' }, { t: '#2e3440', T: '#5a6a80' }, { t: '#1f2b25', T: '#3f6b52' }];
 export function roosterSprite(look = 0, frame = 0) {
   return sprite(`rooster${look}:${frame}`, 15, 16, P => {
     const pal = { ...HEN_PAL[look % HEN_LOOKS], ...ROOSTER_TAIL[look % HEN_LOOKS], r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
@@ -842,7 +843,8 @@ export function roosterSprite(look = 0, frame = 0) {
   });
 }
 const CHICK = ['...ooo...', '..oyyyo..', '..oyyeob.', '.ooyyyoB.', 'oyyyyyyo.', 'oYyyyyYo.', '.oYYYYo..', '..L..L...'];
-export const chickSprite = (frame = 0) => sprite(`chick${frame}`, 9, 9, P => { P.rect(1, 7, 7, 2, 'rgba(30,20,10,0.25)'); grid(P, frame === 1 ? CHICK.map((r, i) => i === 7 ? '...L.L...' : r) : CHICK, { o: '#9a7414', y: '#ffe066', Y: '#f2c23a', e: '#1b1511', b: '#f29b3d', B: '#c47522', L: '#e8a33a' }); });
+const CHICK_PAL = [{ o: '#9a7414', y: '#ffe066', Y: '#f2c23a' }, { o: '#6b4a1c', y: '#d9a066', Y: '#b07a44' }, { o: '#16141b', y: '#4a4656', Y: '#2e2b36' }, { o: '#8a6418', y: '#ffd27a', Y: '#e8b04a' }, { o: '#2e3440', y: '#a8b4c2', Y: '#7e8a98' }, { o: '#4a1a0c', y: '#d98a5a', Y: '#b0603a' }];   // Build 337: a chick shows the feathers it will have
+export const chickSprite = (frame = 0, look = 0) => sprite(`chick${frame}:${look}`, 9, 9, P => { P.rect(1, 7, 7, 2, 'rgba(30,20,10,0.25)'); grid(P, frame === 1 ? CHICK.map((r, i) => i === 7 ? '...L.L...' : r) : CHICK, { ...CHICK_PAL[look % CHICK_PAL.length], e: '#1b1511', b: '#f29b3d', B: '#c47522', L: '#e8a33a' }); });
 export const roosterIcon = (look = 1) => sprite(`rooster-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(roosterSprite(look, 0), 0, 0));
 // crated birds, for the butcher: a slatted crate, two heads looking out between the slats
 export const birdCrateIcon = () => sprite('bird-crate', 16, 16, (P, ctx) => {

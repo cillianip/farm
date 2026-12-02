@@ -3757,6 +3757,17 @@ await test('Build 329: a coop has a grain dish of its own, filled by hand and ea
   S.henNight(s); assert.equal(S.dishIn(W.tiles[y * W.w + x].obj), HC.dishHolds - 2, 'from the dish first'); assert.equal(S.feedIn(W.tiles[y * W.w + x + 2].obj), 10);
   inv[3] = { kind: 'crop', species: byName(s, 'Carrot').id, q: 0, qty: 3 }; assert.ok(!S.feedCoop(s, 3, x, y).ok, 'grain only');
 });
+await test('Build 337: chicks take their feathers from mother or father, now and then a rare colour; a hen lays on her share of nights, a chick about the mean of its parents', () => {
+  const HC = CONFIG.hens, mum = { look: 0, lay: 1 }, dad = { look: 2, lay: 0.9 }; let m = 0, d = 0, rare = 0;
+  for (let k = 0; k < 2000; k++) { const c = S.inherit(mum, dad, 'k' + k); if (c.look === 0) m++; else if (c.look === 2) d++; else { assert.ok(c.look >= 3 && c.look <= 5); rare++; } assert.ok(c.lay >= 0.95 - HC.lay.jitter - 1e-9 && c.lay <= 1); assert.deepEqual(c.mum, { look: 0 }); }
+  assert.ok(m > 800 && d > 800 && rare > 50 && rare < 220, [m, d, rare].join(' '));
+  const s = arm(newFarm(27)), W = s.world, CAT_corn = Object.values(s.species).find(sp => sp.genome.family === 'grain'), x = X + 2, y = Y + 2;
+  const o = { kind: 'coop', hens: [{ look: 1, born: S.henDay(s), lay: 0.5 }], eggs: [], feed: [{ species: CAT_corn.id, q: 0, qty: 999 }] }; W.tiles[y * W.w + x].obj = o; s.beltRev = (s.beltRev || 0) + 1;
+  for (let k = 0; k < 60; k++) { S.henNight(s); s.minutes += 1440; } const laid = o.eggs.reduce((a, e) => a + e.qty, 0); assert.ok(laid > 18 && laid < 42, 'lay 0.5: ' + laid);
+  // a hatch remembers its parents
+  o.eggs = []; o.hens = [{ look: 3, born: S.henDay(s), lay: 1 }, { look: 4, sex: 'rooster', born: S.henDay(s), lay: 1 }]; let k = 0; while (o.hens.length < 3 && k++ < 80) { S.henNight(s); s.minutes += 1440; }
+  const chick = o.hens[2]; assert.ok(chick, 'a chick'); assert.deepEqual([chick.mum.look, chick.dad.look], [3, 4]); assert.match(S.parentsLine(chick), /buff hen and the blue rooster/);
+});
 await test('Build 336: fences make a pen whose coops share their grass and their roosters; birds go in a crate in your arms, four to it, six crates to a barrow, never a pocket', async () => {
   const s = arm(newFarm(26)), W = s.world, T = (x, y) => W.tiles[y * W.w + x], HC = CONFIG.hens, Wd = await import('../src/world.js');
   const ok = (x, y) => T(x, y)?.t === 'grass' && Wd.isCleared(W, x, y) && !Wd.inVanYard(x, y) && !Wd.inBayGround(x, y); let x0 = -1, y0 = -1;

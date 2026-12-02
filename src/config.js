@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 336,
+  build: 337,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -115,7 +115,8 @@ export const CONFIG = {
   butcher: { meatMult: 8, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }] },   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12,
     roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,
-    broody: 0.3, penMax: 160, crateHolds: 4, fencePack: 10, fencePrice: 30, gatePrice: 25 },   // Build 336: with a rooster about, the chance a night a hen in a coop with room goes broody; the most ground a pen can be; birds to a crate; fences and gates   // Build 332: a rooster makes the eggs fertile; with hatching on, a hen sits on one for hatchNights instead of laying, and the chick is grown in growNights. A hen past layDays lays oldLay as often   // Build 329: dishHolds, the coop's own grain dish, filled by hand   // Build 327: the feeder, and how far from a coop its hens come to eat
+    broody: 0.3, penMax: 160, crateHolds: 4, fencePack: 10, fencePrice: 30, gatePrice: 25,
+    lay: { bought: [0.8, 1], jitter: 0.06, min: 0.5, old: 0.9 }, rareFeather: 0.06 },   // Build 337: a hen lays on `lay` of her nights: bought ones between the two, a chick the mean of her mother's and father's give or take jitter; birds from before 0.9. A chick's feathers are her mother's or her father's, or now and then (rareFeather) one of the rare three   // Build 336: with a rooster about, the chance a night a hen in a coop with room goes broody; the most ground a pen can be; birds to a crate; fences and gates   // Build 332: a rooster makes the eggs fertile; with hatching on, a hen sits on one for hatchNights instead of laying, and the chick is grown in growNights. A hen past layDays lays oldLay as often   // Build 329: dishHolds, the coop's own grain dish, filled by hand   // Build 327: the feeder, and how far from a coop its hens come to eat
   // Build 322: tending. A growing plant now and then wants a hand (a weed beside it; Build 331: no more bugs): chance a half hour,
   // between minGrowth and maxGrowth %, gone by itself after lastHours. Seeing to it: `growth` % more grown at once, and each
   // tend (up to maxTends) a starPerTend chance of a star more at harvest. Nothing is lost by leaving it. Build 328: only on beds no planter reaches.
