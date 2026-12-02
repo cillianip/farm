@@ -2810,11 +2810,10 @@ await test('Build 236: a seed gate gives a crop its own ratio (0 keeps none, 1 k
 });
 await test('Build 237: a new farm has the stall and contract board to buy and the cellar and Exchange to earn; an old save keeps all it had; a bulk order is sized to what you sell a night, pays its bigger bonus and takes no slot', async () => {
   const CAT = await import('../src/catalog.js'), M = await import('../src/market.js'), CZ = await import('../src/casino.js'), HL = await import('../src/hall.js');
-  const s = S['createState'](5); assert.deepEqual(s.unlocks, {}); s.money = 5000;
-  assert.equal(S.stallOpen(s), false); s.market.at = true; assert.equal(M.setOpen(s, true).ok, false, 'no licence, no stall'); s.market.at = false;
+  const s = S['createState'](5); assert.deepEqual(s.unlocks, { stall: true }, 'Build 320: the stall from the start'); s.money = 5000;
+  assert.ok(S.stallOpen(s)); assert.ok(!CAT.catalog(s).some(i => i.id === 'stall'), 'no licence to buy');
   assert.ok(CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'the board needs the truck');
-  assert.ok(CAT.placeOrder(s, 'stall').ok); s.truck = { level: 0, bed: [] }; assert.ok(!CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'with the truck'); assert.ok(CAT.placeOrder(s, 'contracts').ok);
-  assert.equal(CAT.catalog(s).find(i => i.id === 'stall').blocked, 'You have it');
+  s.truck = { level: 0, bed: [] }; assert.ok(!CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'with the truck'); assert.ok(CAT.placeOrder(s, 'contracts').ok);
   s.minutes = 20 * 60; S.sleep(s); S.collectParcels(s);
   assert.ok(S.stallOpen(s) && S.contractsOn(s), 'delivered: ' + JSON.stringify(s.unlocks));
   assert.ok(S.contractsOf(s).offers.length > 0, 'offers on the board once it is up');

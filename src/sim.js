@@ -77,7 +77,7 @@ export function createState(seed = randomSeed()) {
     crate: { items: [], capacity: CONFIG.crate.capacity, lastSale: null, pickups: 0, pendingPickup: null },   // items: {species, q, qty}; pickups 1 = the cart also comes at noon
     seedRack: { trays: [{ item: null, readyAt: null, startedAt: null }] },   // trays: item {species, q, seeds}, readyAt in game minutes
     guide: { hidden: false, small: false },        // Build 166: the beginner's notebook
-    orders: [], deeds: 0, unlocks: {},   // Build 237: what you have bought or earned your way into (see CONFIG.unlocks)
+    orders: [], deeds: 0, unlocks: { stall: true },   // Build 237: what you have bought or earned your way into (see CONFIG.unlocks); Build 320: the stall from the start
                             // catalogue orders on tonight's cart; land deeds waiting to be claimed
     objects: Object.fromEntries(MOVABLE.map(k => [k, BUILDINGS[k] ? { x: BUILDINGS[k].x, y: BUILDINGS[k].y } : null])),   // movable objects' positions (bench: null until placed)
     parcels: [], hasBench: false,
@@ -217,6 +217,7 @@ export function migrate(state) {
     K0.rungs = { ...(K0.rungs || {}) }; for (const [id, [t, n]] of Object.entries(OLD)) if ((sold[t] || 0) >= n && (!FEE.includes(id) || K0.rungs[id])) K0.rungs[id] = true; }
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
+  state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
     if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
     st.crops = st.crops || {}; st.played = st.played || 0; st.walked = st.walked || 0; st.drove = st.drove || 0; }
@@ -2769,7 +2770,7 @@ export const GUIDE_STEPS = [
   { key: 'plant', title: 'Plant your seeds', hint: 'Pick the seeds in your pocket bar (1–5), then click the hoed bed.' },
   { key: 'water', title: 'Water the bed', hint: 'Fill the can at the well (click it with the can), then click the bed. Dry beds don\'t grow.' },
   { key: 'harvest', title: 'Harvest a crop', hint: 'When the plant is ripe an arrow bobs over it: click it. Keep the beds watered meanwhile.' },
-  { key: 'sell', title: 'Sell something', hint: 'Drop crops in the crate by the porch: the cart buys them overnight. Later, a stall licence from the catalogue gives you your own stall at the market.' },
+  { key: 'sell', title: 'Sell something', hint: 'Drop crops in the crate by the porch: the cart buys them overnight. Or take them down the track to your own stall at the market, set your prices and haggle: it pays more.' },
   { key: 'sleep', title: 'Sleep', hint: 'Click your bed in the house to end the day. The crate is paid for overnight.' },
   { key: 'order', title: 'Order from the catalogue', hint: 'The DELIVERY sign by the track is the catalogue: click it and order something (another seed tray, a better can, a sprinkler). It comes on tonight\'s cart.' },
 ];
