@@ -7,7 +7,7 @@ import * as S from '../src/sim.js';
 import { serialize, deserialize, applyOffline, openSave } from '../src/save.js';
 import { formatMoney, titleFor, salePrice } from '../src/economy.js';
 import { makeCompost } from '../src/fertiliser.js';
-import { addItem, makeInventory, itemKey, roomFor, itemName } from '../src/items.js';
+import { addItem, makeInventory, itemKey, roomFor, itemName, asPile } from '../src/items.js';
 import { FARM_ORIGIN, isOwnedFarmland } from '../src/world.js';
 import * as W from '../src/world.js';
 import { bankItems } from '../src/catalog.js';   // Build 222
@@ -3702,6 +3702,29 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   s2.minutes = (S.dayOf(s2) - 1) * 1440 + 9 * 60; s2.beltClock = 0; for (let i = 0; i < CONFIG.power.belt.stepMinutes * 12; i++) tickMinutes(s2, 1);
   assert.equal(S.eggsIn(t2(X + 3, y0).obj), 0, 'eggs out'); const items = t2(X + 6, y0 + 1).obj.items; assert.ok(items.some(i => i.product === 'egg' && i.qty === 2), JSON.stringify(items)); assert.ok(S.priceCrate(s2, items).lines.some(l => /-fed eggs/.test(l.name)));
   const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.feederTake(s2, { kind: 'feeder', feed: [] }, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
+});
+await test('Build 333: the butcher, down a lane off the square: buys crated birds as they are, or cuts them whole or into pieces for a fee; cut meat sells by the cart for more', async () => {
+  const M = await import('../src/market.js'), E = await import('../src/economy.js'), CAT = await import('../src/catalog.js'), s = newFarm(24), BC = CONFIG.butcher, corn = CAT.seedSpecies(s, 'corn');
+  assert.ok(M.walkable(21.5, 9.5), 'the gap in the trees'); assert.ok(!M.walkable(21.5, 5.5) && !M.walkable(21.5, 11.5), 'trees either side'); assert.ok(M.walkable(26.5, 9.5), 'the lane'); assert.ok(!M.walkable(25, 5), 'the shop');
+  s.minutes = 9 * 60; S.travel(s, 'market'); assert.ok(S.goButcher(s).ok); assert.ok(S.inButcher(s)); assert.ok(S.butcherWalkable(S.BUTCHER.foot.x, S.BUTCHER.foot.y));
+  const inv = s.inventory.slots; inv[2] = { kind: 'bird', species: corn.id, q: 0, qty: 3 }; const v = E.birdValue(s, inv[2]); assert.ok(v > 0);
+  const m0 = s.money, l0 = s.lifetime || 0; let r = S.sellBirds(s, 'pocket', 2, 1); assert.ok(r.ok, r.msg); assert.ok(Math.abs(s.money - (m0 + v)) < 0.02); assert.ok(s.lifetime > l0); assert.equal(inv[2].qty, 2);
+  s.money = 1000; r = S.cutBirds(s, 'pocket', 2, 'pieces', 1); assert.ok(r.ok, r.msg); assert.ok(Math.abs(s.money - (1000 - S.cutFee(s, { kind: 'bird', species: corn.id, q: 0 }))) < 0.02);
+  const cut = c => s.inventory.slots.filter(i => i?.kind === 'meat' && i.product === c).reduce((a, i) => a + i.qty, 0);
+  assert.equal(cut('breast'), 2); assert.equal(cut('leg'), 2); assert.equal(cut('bones'), 1);
+  s.inventory.slots = s.inventory.slots.map(i => i?.kind === 'meat' ? null : i); r = S.cutBirds(s, 'pocket', s.inventory.slots.findIndex(i => i?.kind === 'bird'), 'whole'); assert.ok(r.ok, r.msg); assert.equal(cut('whole'), 1);
+  const whole = s.inventory.slots.find(i => i?.kind === 'meat'); assert.ok(Math.abs(salePrice(s, whole) - v * BC.cuts.whole) < 1e-9); assert.match(itemName(whole, s.species), /-fed chicken, whole/);
+  // from the barrow left at the market
+  s.barrow = S.makeBarrow(5, 5); s.barrow.at = 'market'; s.barrow.slots.slots[0] = { kind: 'bird', species: corn.id, q: 1, qty: 4 }; assert.equal(S.birdStacks(s).filter(b => b.from === 'barrow').length, 1);
+  r = S.cutBirds(s, 'barrow', 0, 'pieces'); assert.ok(r.ok, r.msg); assert.equal(s.barrow.slots.slots.filter(i => i?.kind === 'meat' && i.product === 'leg').reduce((a, i) => a + i.qty, 0), 8);
+  // out, home, and into the cart's crate: priced as chicken
+  S.leaveButcher(s, { x: 26, y: 8 }); S.travel(s, 'farm'); s.crate.items = []; const wi = s.inventory.slots.findIndex(i => i?.kind === 'meat'); assert.ok(S.putInCrate(s, wi, 1).ok);
+  const P = S.priceCrate(s, s.crate.items); assert.ok(P.lines.some(l => /chicken, whole/.test(l.name) && l.qty === 1), JSON.stringify(P.lines));
+  // worth what it has eaten here: a bird just bought crates small, half a grown one; one fed twelve nights, plump
+  assert.equal(S.birdBand({ meals: 0 }), 0); assert.equal(S.birdBand({ meals: 6 }), 1); assert.equal(S.birdBand({ meals: 12 }), 2);
+  const small = E.birdValue(s, { kind: 'bird', species: corn.id, q: 0, level: 0 }), grown = E.birdValue(s, { kind: 'bird', species: corn.id, q: 0, level: 1 }); assert.ok(Math.abs(small * 2 - grown) < 1e-9);
+  assert.ok(small * 1.4 < CONFIG.hens.henPrice, 'no buying hens to sell straight on');
+  const leg = s.barrow.slots.slots.find(i => i?.kind === 'meat' && i.product === 'leg'); assert.equal(S.pileItem(asPile(leg)).level, 1); assert.ok(Math.abs(salePrice(s, asPile(leg)) - salePrice(s, leg)) < 1e-9, 'a leg on a belt is the same leg');
 });
 await test('Build 332: a rooster makes the eggs fertile; a hen sits on one and a chick hatches, then grows; an old hen lays half as often; birds carried keep themselves; a bird crated is named for its grain', async () => {
   const s = arm(newFarm(22)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), x = X + 2, y = Y + 2, d = S.today(s);

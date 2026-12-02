@@ -25,7 +25,7 @@ const fail = msg => ({ ok: false, msg });
 // hardware stall either side of it, two more farmers' stalls on the flanks (bakery, flowers) and two across the bottom
 // either side of the gate (dairy, honey), seen from behind as they face the fountain. Two long benches look at it too.
 export const MARKET = {
-  w: 22, h: 14,
+  w: 31, h: 14,   // Build 333: wider, for the butcher's lane past the trees on the right
   stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 4, w: 3, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },   // Build 127: yours is an open stall, its counter on row 4
   deco: [   // other people's stalls: scenery. Each pitch has its regulars; see stallsToday for who is there on a given day
     { x: 13.7, y: 4, home: 'greengrocer', vendor: 6 },   // Build 135: real goods on every stall; Build 226: the greengrocer moved up beside the hardware stall, where the Exchange's kiosk stood; the dried-goods pitch gave way to the Exchange (dried goods still come as a visitor)
@@ -35,7 +35,7 @@ export const MARKET = {
   ],
   fountain: { x: 9, y: 6, w: 4, h: 3 },                      // Build 127: four tiles wide, two bowls
   store: { x: 12, y: 4 },                                    // the chest, on the ground beside your counter
-  seats: [{ x: 6, y: 10, w: 3, face: 'up' }, { x: 13, y: 10, w: 3, face: 'up' }],   // three-seat benches below the fountain, looking at it
+  seats: [{ x: 6, y: 10, w: 3, face: 'up' }, { x: 13, y: 10, w: 3, face: 'up' }, { x: 23, y: 11, w: 2, face: 'up' }],   // Build 333: a bench on the lane, looking at the shop   // three-seat benches below the fountain, looking at it
   gate: { x: 10, w: 2, y0: 12 },                             // the track into the square, from the bottom edge
   homeSign: { x: 13, y: 12 },                                // beside the gate, off the shoppers' round
   start: { x: 11, y: 11.5 },
@@ -44,7 +44,11 @@ export const MARKET = {
   // Build 127: the ring the shoppers walk between their errands, round the fountain: NW, your counter, NE, SE, bottom, SW
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
-  bounds: { x0: 1.0, x1: 21.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square
+  bounds: { x0: 1.0, x1: 30.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square (Build 333: and the lane's)
+  // Build 333: the butcher's lane, through a gap in the trees on the square's right: the shop facing it, a bench, a sign at the gap
+  lane: { x0: 20, x1: 29, y0: 9, y1: 10 }, gap: { x: 21, y0: 9, y1: 10 },
+  butcher: { x: 23.2, y: 3.6, w: 5, h: 4.4, door: { x: 26.55, y: 7.75 }, out: { x: 26.55, y: 8.55 } },
+  laneSign: { x: 19.6, y: 8 },
   exchange: { x: 1.2, y: 6.9, w: 4.75, h: 4.5, door: { x: 3.575, y: 11.45 }, out: { x: 3.575, y: 12.05 } },   // Build 226: bigger, on the square's left side   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
 };
 function stallFoot(x, y, back = false) { return { x: x + 0.05, y: y - 0.2, w: 1.9, h: back ? 1.55 : 1.2 }; }   // (a stall seen from behind has its keeper on our side)
@@ -57,6 +61,8 @@ const BLOCKED = [
   ...MARKET.deco.map(d => stallFoot(d.x, d.y, d.back)),
   { x: 9, y: 4, w: 3, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter and the chest beside it: nothing else of the stall is in the way
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
+  { x: 20.9, y: 0, w: 1.2, h: MARKET.gap.y0 }, { x: 20.9, y: MARKET.gap.y1 + 1, w: 1.2, h: 4 },   // Build 333: the trees between the square and the lane, but for the gap
+  { x: MARKET.butcher.x, y: MARKET.butcher.y, w: MARKET.butcher.w, h: MARKET.butcher.h - 0.4 }, { x: MARKET.laneSign.x, y: MARKET.laneSign.y, w: 1, h: 1 },
 ];
 // Build 121/135: what the other stalls can be (sprite variant, name, a line, what they sell). Everything on them is a
 // real thing in the game, to buy to use, or to sell on at your stall: anything but bred crops.
@@ -83,7 +89,7 @@ export function stallsToday(state) {
 }
 export const FAMILIES = ['root', 'gourd', 'vine', 'grain', 'bush', 'flower'];
 export const stallFront = key => { const st = MARKET.stalls[key]; return { x: st.x + st.w / 2, y: st.y + 2.5 }; };   // where a shopper stands to buy
-export const paved = (x, y) => { const P = MARKET.paved; return x >= P.x0 && x <= P.x1 && y >= P.y0 && y <= P.y1; };
+export const paved = (x, y) => { const P = MARKET.paved, L = MARKET.lane, B = MARKET.butcher; return (x >= P.x0 && x <= P.x1 && y >= P.y0 && y <= P.y1) || (x >= L.x0 && x <= L.x1 && y >= L.y0 && y <= L.y1) || (x >= B.x + 2 && x <= B.x + 4 && y >= 8 && y < 9); };   // Build 333: and the lane, a step up to the shop's door
 
 export function makeMarket() {
   return { at: false, counter: makeInventory(CONFIG.market.counterSlots), store: makeInventory(CONFIG.market.storeSlots), npcs: [], nextAt: null, count: 0, farmPos: null,
@@ -178,7 +184,7 @@ function walkTo(n, [tx, ty], step) {
   return false;
 }
 // The bench seats: where you sit, the ring point it is reached from
-export const seatsOf = () => MARKET.seats.flatMap((b, bi) => Array.from({ length: b.w }, (_, k) => ({ x: b.x + k + 0.5, y: b.y + 0.35, ring: bi === 0 ? 5 : 3, bench: bi })));
+export const seatsOf = () => MARKET.seats.filter(b => b.x < 20).flatMap((b, bi) => Array.from({ length: b.w }, (_, k) => ({ x: b.x + k + 0.5, y: b.y + 0.35, ring: bi === 0 ? 5 : 3, bench: bi })));   // Build 333: shoppers keep to the square
 // Where an errand goes: where to stand, which ring point it is reached from, which way to face, for how long
 function spotFor(state, key, taken) {
   const R = MARKET.ring;

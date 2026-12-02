@@ -10,6 +10,8 @@ import * as DIAG from './diag.js';
 import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
+import * as BU from './butcher.js';   // Build 333
+import { butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon } from './render/butcher.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
@@ -306,6 +308,7 @@ export class Game {
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
+      if (BU.inButcher(this.state)) { const Bc = BU.BUTCHER.counter; near({ x: Bc.x, y: Bc.y, w: Bc.w, h: 2 }, () => this.ui.openButcher()); if (best) best.open(); return; }   // Build 333
       if (HL.inHall(this.state)) { const H = HL.HALL; near(H.counter, () => this.ui.openExchange()); near(H.bank, () => this.ui.openBank()); near(H.treasury, () => this.ui.openTreasury()); if (best) best.open(); return; }   // Build 222
       if (CZ.inVault(this.state)) { const Mn = CZ.VAULT.mine; near({ x: Mn.x - 0.7, y: Mn.y - 0.4, w: 1.4, h: 1.6 }, () => this.ui.openClock()); near(CZ.VAULT.bar, () => this.ui.openCashier()); CZ.VAULT.bj.forEach((_, i) => { const st = CZ.bjSeat(i); near({ x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, () => this.ui.openBlackjack(i)); }); CZ.VAULT.pachinko.forEach((x, i) => near({ x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, () => this.ui.openPachinko(i))); CZ.VAULT.plinko.forEach((x, i) => near({ x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, () => this.ui.openPlinko(i))); { const Cn = CZ.VAULT.counter; near({ x: Cn.x, y: Cn.y, w: Cn.w, h: 1.8 }, () => this.ui.openPkCounter()); } if (best) best.open(); return; }   // Build 209: your stand; Build 213: your seat at a blackjack table
       if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the wheel, the bar, the tables (Build 143: checked first, so the square's stalls are never "near" down here; the stairs you walk up)
@@ -581,6 +584,8 @@ export class Game {
       case 'treasury': { this.ui.openTreasury(); return true; }
       case 'paper': { this.ui.openGazette(); return true; }   // Build 233; Build 236: the Exchange's own paper, the markets only
       case 'hallDoor': { this.useStairs('hallIn'); return true; }
+      case 'butcherDoor': { this.useStairs('butcherIn'); return true; }   // Build 333
+      case 'butcher': { this.ui.openButcher(); return true; }
       case 'pkc': { this.ui.openPkCounter(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
@@ -634,6 +639,7 @@ export class Game {
   }
   // what the hover card shows as the tile's title
   tileInfo(x, y, plain = false) {
+    if (BU.inButcher(this.state)) return y < 5 && x >= 2 && x < 10 ? { title: 'The butcher', sub: 'Brings birds crated at your coop: buys them as they are, or cuts them for a fee.' } : null;   // Build 333
     if (HL.inHall(this.state)) return this.hallInfo(x, y);   // Build 222
     if (CZ.inVault(this.state)) return this.vaultInfo(x, y);   // Build 203
     if (CZ.inCellar(this.state)) return this.cellarInfo(x, y);   // Build 143: the cellar's own things, not the square's
@@ -742,7 +748,7 @@ export class Game {
     this.perfTick(now, gap, work);
     requestAnimationFrame(t => this.frame(t));
   }
-  whereNow() { const s = this.state; return [HL.inHall(s) ? 'hall' : CZ.inVault(s) ? 'vault' : CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
+  whereNow() { const s = this.state; return [BU.inButcher(s) ? 'butcher' : HL.inHall(s) ? 'hall' : CZ.inVault(s) ? 'vault' : CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
   fault(e, where) { if (DIAG.logError(e, `${where} · ${this.whereNow()}`)) this.ui.toast('Something went wrong. Settings → Problem report has the details.'); this.action = null; }
   // F3: the frame rate and the worst frame of the last few seconds, in a corner
   perfTick(now, gap, work) {
@@ -949,7 +955,7 @@ export class Game {
   guestTick(dt) { this.pickTick(); this.pressTick(dt); this.actionTick(dt); this.dropAgainTick(); this.needsWords(); this.aimHit(); this.sweepTick(dt); this.forkAnimTick(dt); }
   followCam(s) {
     // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
-    const V = HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
+    const V = BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
   }
@@ -969,15 +975,17 @@ export class Game {
     const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed : 1) * wf;   // Build 287: a guest's own energy and pockets
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
-    const free = HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !isBlockedAt(w, x - rad, y - rad) && !isBlockedAt(w, x + rad, y - rad) && !isBlockedAt(w, x - rad, y + rad) && !isBlockedAt(w, x + rad, y + rad);
+    const free = BU.inButcher(this.state) ? body(BU.butcherWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !isBlockedAt(w, x - rad, y - rad) && !isBlockedAt(w, x + rad, y - rad) && !isBlockedAt(w, x - rad, y + rad) && !isBlockedAt(w, x + rad, y + rad);
     const x0 = p.x, y0 = p.y;
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
     if (stuck || free(p.x + dx * sp, p.y)) p.x += dx * sp;
     if (stuck || free(p.x, p.y + dy * sp)) p.y += dy * sp;
     { const d = Math.hypot(p.x - x0, p.y - y0), st = this.state.stats; if (st && d > 0) st[fork ? 'drove' : 'walked'] = (st[fork ? 'drove' : 'walked'] || 0) + d; }   // Build 202: a tile is a metre
-    if (dy > 0 && HL.inHall(this.state) && !this.stairs && Math.abs(p.x - HL.HALL.door.x) < 0.6 && p.y > HL.HALL.h - 1.6) this.useStairs('hallOut');   // Build 222: out of the Exchange's front door
-    else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !CZ.inCellar(this.state) && !this.stairs && Math.abs(p.x - MARKET.exchange.door.x) < 0.5 && p.y < MARKET.exchange.door.y + 0.25 && p.y > MARKET.exchange.door.y - 0.4) this.useStairs('hallIn');   // and in at it; Build 236: only at the door's step, not anywhere in line with it behind the building
-    else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !this.stairs) {   // Build 143: walk up into the cellar's door, or up its stairs
+    if (dy > 0 && BU.inButcher(this.state) && !this.stairs && Math.abs(p.x - BU.BUTCHER.door.x) < 0.6 && p.y > BU.BUTCHER.h - 1.6) this.useStairs('butcherOut');   // Build 333: out of the butcher's door
+    else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.butcher.door.x) < 0.5 && p.y < MARKET.butcher.door.y + 0.25 && p.y > MARKET.butcher.door.y - 0.4) this.useStairs('butcherIn');   // and in
+    else if (dy > 0 && HL.inHall(this.state) && !this.stairs && Math.abs(p.x - HL.HALL.door.x) < 0.6 && p.y > HL.HALL.h - 1.6) this.useStairs('hallOut');   // Build 222: out of the Exchange's front door
+    else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !BU.inButcher(this.state) && !CZ.inCellar(this.state) && !this.stairs && Math.abs(p.x - MARKET.exchange.door.x) < 0.5 && p.y < MARKET.exchange.door.y + 0.25 && p.y > MARKET.exchange.door.y - 0.4) this.useStairs('hallIn');   // and in at it; Build 236: only at the door's step, not anywhere in line with it behind the building
+    else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !BU.inButcher(this.state) && !this.stairs) {   // Build 143: walk up into the cellar's door, or up its stairs
       const vault = CZ.inVault(this.state), D = vault ? { x: CZ.VAULT.door.x, y: 2.75, r: 0.75 } : CZ.inCellar(this.state) ? { x: CZ.CELLAR.door.x, y: 2.75, r: 0.75 } : { x: MARKET.cellar.door.x, y: 6.4, r: 0.55 };
       if (Math.abs(p.x - D.x) < D.r && p.y < D.y) this.useStairs(vault ? 'vaultOut' : CZ.inCellar(this.state) ? 'up' : 'down');
       else if (!vault && CZ.inCellar(this.state) && Math.abs(p.x - CZ.CELLAR_VAULT_DOOR.at.x) < 0.75 && p.y < 2.75) {   // Build 203: the iron door to the Vault
@@ -1200,7 +1208,7 @@ export class Game {
           const live = an && an.n === units.length, still = S.isSorter(t.obj?.kind);
           units.forEach((it, j) => { const sp = s.species[it.species]; if (!sp && !it.g) return;
             const [rx, ry] = still ? [x + 0.5, y + 0.5] : S.beltSlot(s, x, y, j), f = live && an.from[j] ? an.from[j] : [rx, ry], wx = f[0] + (rx - f[0]) * ease, wy = f[1] + (ry - f[1]) * ease;
-            drawables.push({ y: wy + 0.05, draw: () => it.product === 'egg' ? ctx.drawImage(eggSprite(), Math.round(wx * T - cx - 3 * u), Math.round(wy * T - cy - 4 * u), 6 * u, 7 * u) : ctx.drawImage(it.g ? kitchenIcon(it.g) : it.product ? driedSprite(sp, true) : produceSprite(sp, true), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 4.5 * u), 8 * u, 8 * u) }); });   // Build 316: eggs small   // Build 175: square and upright, as in a crate (not squashed)
+            drawables.push({ y: wy + 0.05, draw: () => it.product === 'egg' ? ctx.drawImage(eggSprite(), Math.round(wx * T - cx - 3 * u), Math.round(wy * T - cy - 4 * u), 6 * u, 7 * u) : it.product?.startsWith?.('m:') ? ctx.drawImage(meatIcon(it.product.split(':')[1]), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 6 * u), 8 * u, 8 * u) : ctx.drawImage(it.g ? kitchenIcon(it.g) : it.product ? driedSprite(sp, true) : produceSprite(sp, true), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 4.5 * u), 8 * u, 8 * u) }); });   // Build 316: eggs small   // Build 175: square and upright, as in a crate (not squashed)
         }
       }
       { const dc = !tree && !t.kfloor && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
@@ -1766,7 +1774,7 @@ export class Game {
       const t0 = this.stairs.t - 0.9, D = 1.9, a = t0 < 0 ? 0 : t0 < 0.4 ? t0 / 0.4 : t0 < D - 0.4 ? 1 : Math.max(0, 1 - (t0 - (D - 0.4)) / 0.5);
       if (a > 0) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
       const ca = t0 < 0.25 ? 0 : t0 < 0.55 ? (t0 - 0.25) / 0.3 : t0 < D - 0.5 ? 1 : Math.max(0, 1 - (t0 - (D - 0.5)) / 0.3);
-      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, txt = dir === 'hallIn' ? 'THE EXCHANGE' : dir === 'hallOut' ? 'THE MARKET' : dir === 'vaultIn' ? 'THE VAULT' : dir === 'down' || dir === 'vaultOut' ? 'THE ROOT CELLAR' : 'THE MARKET', sub = dir === 'hallIn' ? 'SHARES · THE BANK · THE TREASURY' : dir === 'down' ? 'OPEN ALL HOURS' : dir === 'vaultIn' ? 'HIGH STAKES' : '';
+      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, txt = dir === 'butcherIn' ? "THE BUTCHER'S" : dir === 'butcherOut' ? 'THE MARKET' : dir === 'hallIn' ? 'THE EXCHANGE' : dir === 'hallOut' ? 'THE MARKET' : dir === 'vaultIn' ? 'THE VAULT' : dir === 'down' || dir === 'vaultOut' ? 'THE ROOT CELLAR' : 'THE MARKET', sub = dir === 'hallIn' ? 'SHARES · THE BANK · THE TREASURY' : dir === 'down' ? 'OPEN ALL HOURS' : dir === 'vaultIn' ? 'HIGH STAKES' : '';
         drawText(ctx, txt, (this.vw - textWidth(txt, sc)) / 2, this.vh / 2 - 6 * sc, `rgba(246,196,83,${ca.toFixed(2)})`, sc, null);
         if (sub) drawText(ctx, sub, (this.vw - textWidth(sub, 2)) / 2, this.vh / 2 + 4 * sc, `rgba(245,230,195,${(ca * 0.8).toFixed(2)})`, 2, null); } }
     if (this.trip) { const t0 = this.trip.t, W = this.trip.walk, a = W ? (t0 < 0.35 ? t0 / 0.35 : t0 >= W - 0.45 ? Math.max(0, 1 - (t0 - (W - 0.45)) / 0.45) : this.inWatch ? 0 : 1) : t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
@@ -2140,14 +2148,14 @@ export class Game {
     if (this.state.barrow?.held && this.state.market?.at) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
     { const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
       if (shut) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(shut); } return; } }
-    const s = this.state, p = s.player, door = dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
+    const s = this.state, p = s.player, door = dir === 'butcherIn' ? { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.5 } : dir === 'butcherOut' ? BU.BUTCHER.door : dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
   }
   // Build 289: through a door: the place changes, and where you come out (for the stairs' walk, and for a guest straight away)
   stairsChange(dir) {
-    const s = this.state, r = dir === 'hallIn' ? HL.goHall(s) : dir === 'hallOut' ? HL.leaveHall(s, { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.3 }) : dir === 'down' ? CZ.goDown(s) : dir === 'vaultIn' ? CZ.goVault(s) : dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door);
-    return { r, to: dir === 'hallIn' ? HL.HALL.foot : dir === 'hallOut' ? MARKET.exchange.out : dir === 'down' ? CZ.CELLAR.foot : dir === 'vaultIn' ? CZ.VAULT.foot : dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out };
+    const s = this.state, r = dir === 'butcherIn' ? BU.goButcher(s) : dir === 'butcherOut' ? BU.leaveButcher(s, { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.3 }) : dir === 'hallIn' ? HL.goHall(s) : dir === 'hallOut' ? HL.leaveHall(s, { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.3 }) : dir === 'down' ? CZ.goDown(s) : dir === 'vaultIn' ? CZ.goVault(s) : dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door);
+    return { r, to: dir === 'butcherIn' ? BU.BUTCHER.foot : dir === 'butcherOut' ? MARKET.butcher.out : dir === 'hallIn' ? HL.HALL.foot : dir === 'hallOut' ? MARKET.exchange.out : dir === 'down' ? CZ.CELLAR.foot : dir === 'vaultIn' ? CZ.VAULT.foot : dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out };
   }
   // a guest at a door, on the host, as them: shut or not, then in (no walk: their screen fades on its own)
   guestStairs(dir) {
@@ -2155,18 +2163,18 @@ export class Game {
     if (this.state.barrow?.held) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
     const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;
     if (shut) return this.ui.toast(shut);
-    const { r, to } = this.stairsChange(dir), p = this.state.player; p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toast(r.msg); this.sound.play('move');
+    const { r, to } = this.stairsChange(dir), p = this.state.player; p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' || dir === 'butcherIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toast(r.msg); this.sound.play('move');
   }
   updateStairs(dt) {
     const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9; st.t += dt;
     const ease = k => k * k * (3 - 2 * k);
-    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
+    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' || st.dir === 'butcherOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
     if (!st.done && st.t >= IN + 0.4) {   // in the dark: the place changes
       st.done = true; const { r, to } = this.stairsChange(st.dir); st.msg = r.msg;
       st.from = { x: p.x, y: p.y }; st.to = to;
     }
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
-    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' ? 'up' : 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
+    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' ? 'up' : 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
     this.playerFx = { scale: 0.55 + 0.45 * e, dark: 0.7 * (1 - e) };
     if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; this.save(); if (st.msg) this.ui.toast(st.msg); }
   }
@@ -2186,6 +2194,8 @@ export class Game {
     if (HL.inHall(s)) return this.hallInteractables();   // Build 222
     if (CZ.inVault(s)) return this.vaultInteractables();   // Build 203
     if (CZ.inCellar(s)) return this.cellarInteractables();
+    if (BU.inButcher(s)) { const Bc = BU.BUTCHER.counter; return [{ kind: 'butcher', near: { x: Bc.x, y: Bc.y, w: Bc.w, h: 2 }, rect: [Bc.x * 16, (Bc.y + 1) * 16 - 26, Bc.w * 16, 26], label: 'The butcher  (E: open)' }]; }   // Build 333
+    { const Bd = MARKET.butcher; out.push({ kind: 'butcherDoor', near: { x: Bd.door.x - 0.5, y: Bd.door.y - 0.5, w: 1, h: 1.5 }, rect: [Math.round((Bd.door.x - 0.6) * 16), Math.round((Bd.y + Bd.h) * 16 - 40), 20, 38], label: "The butcher's  (walk in)" }); }
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
@@ -2251,7 +2261,33 @@ export class Game {
       const sortY = b.held ? s.player.y + (face === 'down' ? 0.001 : -0.001) : b.dy + (BARROW_H[view] - 3) / 16;
       drawables.push({ y: sortY, draw: () => drawFacing(ctx, barrowViewSprite(view, !!b.held || b.by != null, full), Math.round(b.dx * T) - cx - u, Math.round(b.dy * T) - cy - u, (BARROW_W[view] + 2) * u, (BARROW_H[view] + 2) * u, face === 'left') });
   }
+  // Build 333: inside the butcher's: the tiled floor, white walls, the price board, the cold room's door, the counter with
+  // its glass case and the butcher behind it, a block with a cleaver in it at the back
+  renderButcher(now) {
+    const ctx = this.ctx, s = this.state, u = CONFIG.scale, B = BU.BUTCHER, W = B.w, Hh = B.h, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
+    const X = x => x * T - cx, Y = y => y * T - cy, img = (im, x, y, w = im.width, h = im.height) => ctx.drawImage(im, Math.round(x), Math.round(y), w * u, h * u);
+    ctx.fillStyle = '#16120e'; ctx.fillRect(0, 0, this.vw, this.vh);
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) img(y < 2 && x > 0 && x < W - 1 ? butcherWallTile(y) : x === 0 || x === W - 1 || y === Hh - 1 || y < 2 ? butcherEdgeTile() : butcherFloorTile(x, y), X(x), Y(y));
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(X(1), Y(2), (W - 2) * T, 3 * u);
+    img(coldDoorSprite(), X(B.cold.x), Y(B.cold.y));
+    { const bx = X(B.board.x), by = Y(B.board.y), bw = Math.round(B.board.w * T), bh = 23 * u; ctx.fillStyle = '#3e2a1c'; ctx.fillRect(bx - u, by - u, bw + 2 * u, bh + 2 * u); ctx.fillStyle = '#1f2e28'; ctx.fillRect(bx, by, bw, bh);
+      ['BIRDS BOUGHT', 'WHOLE OR PIECES', 'CUT TO ORDER'].forEach((t, k) => drawText(ctx, t, bx + Math.round((bw - textWidth(t, u)) / 2), by + (3 + k * 7) * u, k ? '#f5e6c3' : '#e9c25a', u, null)); }   // the board, in chalk
+    img(hallDoorSprite(/^butcher/.test(this.stairs?.dir || '')), X(B.door.x) - 16 * u, Y(Hh - 1));
+    const drawables = [];
+    drawables.push({ y: B.block.y + 1, draw: () => img(chopBlockSprite(), X(B.block.x), Y(B.block.y + 1) - 18 * u) });
+    drawables.push({ y: B.keeper.y, draw: () => ctx.drawImage(villagerSprite(11, 'down', Math.floor(now / 900) % 6 === 0 ? 1 : 0), Math.round(X(B.keeper.x) - T / 2), Math.round(Y(B.keeper.y)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) });
+    drawables.push({ y: B.counter.y + 1, draw: () => img(butcherCounterSprite(B.counter.w * 16), X(B.counter.x), Y(B.counter.y + 1) - 26 * u) });
+    drawables.push({ y: B.seat.y + 0.3, draw: () => img(butcherStoolSprite(), X(B.seat.x) - 6 * u, Y(B.seat.y + 0.3) - 14 * u) });
+    drawables.push({ y: B.plant.y + 0.3, draw: () => img(palmSprite(), X(B.plant.x) - 8 * u, Y(B.plant.y + 0.3) - palmSprite().height * u) });
+    const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    this.pushOthers(ctx, s, cx, cy, now, drawables);
+    drawables.sort((a, b) => a.y - b.y);
+    for (const d of drawables) d.draw();
+    if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
+    this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: Hh });
+  }
   renderMarket(now) {
+    if (BU.inButcher(this.state)) return this.renderButcher(now);   // Build 333
     if (HL.inHall(this.state)) return this.renderHall(now);   // Build 222
     if (CZ.inVault(this.state)) return this.renderVault(now);   // Build 203
     if (CZ.inCellar(this.state)) return this.renderCellar(now);
@@ -2261,9 +2297,9 @@ export class Game {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = x * T - cx, sy = y * T - cy; const gate = x >= G.x && x < G.x + G.w && y >= G.y0; if (gate) ctx.drawImage(trackTile((x + y) % 3), sx, sy, T, T); else if (M.paved(x, y)) ctx.drawImage(cobbleTile((x * 5 + y * 3) % 4), sx, sy, T, T); else ctx.drawImage(grassTile((x * 7 + y * 13) % 6), sx, sy, T, T); }
     const drawables = [];
     const Ce = MARKET.cellar, inGap = (x, y) => x >= Ce.x && x < Ce.x + Ce.w && y >= Ce.y - 1 && y <= Ce.y + Ce.h;   // Build 138: the trees part for the cellar's mound
-    for (let x = 20; x < W; x++) ctx.drawImage(trackTile((x + 6) % 3), x * T - cx, (Ce.y + Ce.h) * T - cy, T, T);   // a path round to it
+    for (let x = 20; x < 22; x++) ctx.drawImage(trackTile((x + 6) % 3), x * T - cx, (Ce.y + Ce.h) * T - cy, T, T);   // a path round to it
     drawables.push({ y: Ce.y + Ce.h, draw: () => { ctx.drawImage(cellarEntranceSprite(), Ce.x * T - cx, (Ce.y + Ce.h) * T - cy - 36 * u, 32 * u, 36 * u); } });   // Build 143: its name on a plank over the arch
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((y <= 1 || y >= H - 1 || x === 0 || x === W - 1) && !(y >= H - 1 && x >= G.x && x < G.x + G.w) && !inGap(x, y)) { const v = (x * 7 + y * 13) % 3; drawables.push({ y: y + 1, draw: () => ctx.drawImage(treeSprite(v), x * T - cx - 2 * u, y * T - cy - T, 20 * u, 32 * u) }); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((y <= 1 || y >= H - 1 || x === 0 || x === W - 1 || (x === MARKET.gap.x && (y < MARKET.gap.y0 || y > MARKET.gap.y1))) && !(y >= H - 1 && x >= G.x && x < G.x + G.w) && !inGap(x, y)) { const v = (x * 7 + y * 13) % 3; drawables.push({ y: y + 1, draw: () => ctx.drawImage(treeSprite(v), x * T - cx - 2 * u, y * T - cy - T, 20 * u, 32 * u) }); }
     for (const st of Object.values(MARKET.stalls)) {
       const sx = st.x * T - cx;
       if (st.key === 'yours') {
@@ -2290,6 +2326,7 @@ export class Game {
       if (d.back) drawables.push({ y: d.y + 1.3, draw: () => { ctx.drawImage(stallBackSprite(d.variant), sx, sy, 32 * u, 28 * u); if (shut) { this.tarp(ctx, sx, sy, u); return; } setOut(18); ctx.drawImage(keeper, sx + 8 * u, sy + 10 * u, T, PLAYER_H * u); } });   // across the square: the keeper on our side, facing the fountain
       else drawables.push({ y: d.y + 1, draw: () => { if (!shut) ctx.drawImage(keeper, sx + 8 * u, sy + 4 * u, T, PLAYER_H * u); ctx.drawImage(stallSprite(d.variant), sx, sy, 32 * u, 28 * u); if (shut) this.tarp(ctx, sx, sy, u); else setOut(19); } });   // the keeper behind the counter, under the awning
     }
+    { const Bd = MARKET.butcher, open = /^butcher/.test(this.stairs?.dir || ''), Ls = MARKET.laneSign; drawables.push({ y: Bd.y + Bd.h, draw: () => ctx.drawImage(butcherFrontSprite(open), Bd.x * T - cx, (Bd.y + Bd.h) * T - cy - 72 * u, 80 * u, 72 * u) }); drawables.push({ y: Ls.y + 1, draw: () => ctx.drawImage(roadSignSprite('BUTCHER'), Ls.x * T - cx - 10 * u, (Ls.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // Build 333: the butcher's, down the lane, and a sign at the gap
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
     { const Ex = MARKET.exchange, ups = EX.COMPANIES.slice(0, 3).map(c => EX.change(s, c.id) >= 0 ? 1 : 0), open = /^hall/.test(this.stairs?.dir || ''); drawables.push({ y: Ex.y + Ex.h, draw: () => ctx.drawImage(exchangeFrontSprite(open, ups), Ex.x * T - cx, (Ex.y + Ex.h) * T - cy - 72 * u, 76 * u, 72 * u) }); }   // Build 222: the Exchange's front
     for (const n of m.npcs) {

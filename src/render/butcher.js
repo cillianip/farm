@@ -1,0 +1,67 @@
+// The butcher's art (Build 333): the shop front on its lane off the square, the shop inside (a tiled floor, white tiles
+// on the walls, the counter with its glass case, the cold room's steel door), and the cuts as pocket icons. Pixel art at
+// 1 unit = 1 pixel, cached.
+import { pixelDrawer, makeCanvas } from './palette.js';
+import { drawText } from './font.js';
+import { grid } from './sprites.js';
+
+const cache = new Map();
+function sprite(key, w, h, draw) {
+  if (cache.has(key)) return cache.get(key);
+  const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); cache.set(key, c); return c;
+}
+const label = (ctx, t, cx, y, col) => drawText(ctx, t, Math.round(cx - (t.length * 4 - 1) / 2), y, col, 1, null);
+const GREEN = ['#2f5a3e', '#3f7a58', '#21402c', '#5c9a74'], TILE = ['#f2efe8', '#d9d4c8', '#ffffff'], RED = '#c4453a', GOLD = '#e9c25a';
+
+// The front (80×72): a slate roof edge, a green fascia with BUTCHER in gold, a red and white awning over the big window
+// (a glass case inside, a few cuts on show), a green tiled base, the door on the right with a glass pane
+export function butcherFrontSprite(open = false) {
+  return sprite(`bFront${open ? 1 : 0}`, 80, 72, (P, ctx) => {
+    P.rect(0, 0, 80, 4, '#4a4f5a'); P.rect(0, 3, 80, 1, '#2f333b'); P.rect(66, 0, 6, 2, '#7a3a2a');   // the roof's edge, a chimney pot
+    P.rect(1, 4, 78, 60, TILE[0]); for (let y = 24; y < 52; y += 4) P.rect(1, y, 78, 1, TILE[1]); for (let y = 24; y < 52; y += 4) for (let x = (y / 4) % 2 ? 1 : 5; x < 79; x += 8) P.px(x, y + 1, TILE[1]);   // white tiles
+    P.rect(4, 6, 72, 10, GREEN[2]); P.rect(5, 7, 70, 8, GREEN[0]); P.rect(5, 7, 70, 1, GREEN[3]); label(ctx, 'BUTCHER', 40, 9, GOLD);   // the fascia
+    for (let x = 2; x < 78; x++) { const red = Math.floor((x - 2) / 6) % 2 === 0; P.rect(x, 17, 1, 6, red ? RED : '#f7f1e6'); if (x % 6 < 3) P.px(x, 23, red ? RED : '#f7f1e6'); }   // the awning, scalloped
+    P.rect(2, 17, 76, 1, '#8a2c24'); P.rect(2, 22, 76, 1, 'rgba(0,0,0,0.12)');
+    P.rect(5, 27, 42, 25, '#3a2c26'); P.rect(6, 28, 40, 23, '#5c4a40');   // the window: the shop inside
+    P.rect(8, 40, 36, 9, '#b8c8cc'); P.rect(8, 40, 36, 1, '#e6f0f2'); P.rect(8, 48, 36, 1, '#7a8a8e');   // the glass case
+    for (const [x, c] of [[10, '#f0d2b4'], [17, '#e8a08a'], [24, '#d98a6a'], [31, '#f0d2b4'], [38, '#e8a08a']]) { P.rect(x, 43, 5, 3, c); P.px(x, 43, '#fff3e6'); }   // cuts on trays
+    P.rect(18, 31, 16, 6, '#efe6d2'); P.rect(19, 32, 14, 1, '#7a5a3a'); P.rect(19, 34, 10, 1, '#7a5a3a');   // a price card
+    P.rect(6, 28, 1, 23, 'rgba(255,255,255,0.25)'); for (let k = 0; k < 8; k++) P.px(40 - k, 29 + k, 'rgba(255,255,255,0.35)');   // the glass's shine
+    P.rect(1, 52, 78, 12, GREEN[1]); for (let x = 1; x < 79; x += 6) P.rect(x, 52, 1, 12, GREEN[0]); P.rect(1, 52, 78, 1, GREEN[3]); P.rect(1, 58, 78, 1, GREEN[0]);   // the green tiled base
+    P.rect(53, 26, 20, 38, '#2a1e18'); P.rect(54, 27, 18, 37, open ? '#100c0a' : GREEN[0]);   // the door
+    if (!open) { P.rect(56, 29, 14, 14, '#a8c4ca'); P.rect(56, 29, 14, 1, '#e6f0f2'); P.rect(57, 46, 12, 1, GREEN[2]); P.rect(57, 52, 12, 1, GREEN[2]); P.px(69, 47, GOLD); P.px(69, 48, '#b8902a'); label(ctx, 'OPEN', 63, 33, RED); }
+    P.rect(50, 64, 26, 3, '#b8b0a0'); P.rect(50, 64, 26, 1, '#d8d0c0'); P.rect(0, 64, 80, 1, 'rgba(0,0,0,0.25)');   // the step
+  });
+}
+// inside: the floor, small black and white tiles; the walls, white tiles over a green band; the edge, dark wood
+export const butcherFloorTile = (x, y) => sprite(`bFloor${(x + y) % 2}`, 16, 16, P => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) P.rect(i * 4, j * 4, 4, 4, (i + j + x + y) % 2 ? '#2b2b30' : '#e9e6df'); P.rect(0, 0, 16, 1, 'rgba(0,0,0,0.06)'); });
+export const butcherWallTile = row => sprite(`bWall${row}`, 16, 16, P => { P.rect(0, 0, 16, 16, TILE[0]); for (let y = 3; y < 16; y += 4) P.rect(0, y, 16, 1, TILE[1]); for (let y = 0; y < 16; y += 4) P.px((y / 4) % 2 ? 3 : 11, y + 1, TILE[1]); if (row === 1) { P.rect(0, 10, 16, 4, GREEN[1]); P.rect(0, 10, 16, 1, GREEN[3]); P.rect(0, 14, 16, 2, '#cfc9bc'); } });
+export const butcherEdgeTile = () => sprite('bEdge', 16, 16, P => { P.rect(0, 0, 16, 16, '#3e2a1c'); P.rect(0, 0, 16, 1, '#5a3e2a'); P.rect(0, 8, 16, 1, '#2e1e14'); });
+// the counter (112×26): a wooden back where the butcher works, a glass case in front with the cuts on trays
+export function butcherCounterSprite(w = 112) {
+  return sprite(`bCounter${w}`, w, 26, P => {
+    P.rect(0, 0, w, 4, '#8a5a34'); P.rect(0, 0, w, 1, '#b07a4a');   // the top, a wooden board
+    P.rect(0, 4, w, 18, '#2a1e18'); P.rect(1, 5, w - 2, 16, '#b8c8cc'); P.rect(1, 5, w - 2, 1, '#e6f0f2');   // the glass
+    for (let k = 0, x = 4; x + 12 < w; k++, x += 15) { P.rect(x, 12, 12, 6, '#f2efe8'); const c = ['#f0d2b4', '#e8a08a', '#d98a6a'][k % 3]; P.rect(x + 1, 13, 10, 4, c); P.rect(x + 2, 13, 3, 1, '#fff3e6'); P.rect(x + 6, 9, 4, 3, '#efe6d2'); P.px(x + 7, 10, '#7a5a3a'); }   // trays of cuts, a price card on each
+    P.rect(1, 18, w - 2, 1, '#7a8a8e'); P.rect(0, 22, w, 4, GREEN[1]); P.rect(0, 22, w, 1, GREEN[3]);
+    for (let k = 0; k < 10; k++) P.px(6 + k * 2, 6 + k, 'rgba(255,255,255,0.35)');
+  });
+}
+export const chopBlockSprite = () => sprite('bBlock', 16, 18, P => { P.rect(2, 4, 12, 13, '#8a5a34'); P.rect(2, 4, 12, 3, '#c49060'); for (const x of [4, 8, 11]) P.px(x, 5, '#8a5a34'); P.rect(2, 16, 12, 1, '#5a3a1c'); P.rect(4, 1, 2, 5, '#5a3a1c'); P.rect(3, 0, 6, 3, '#c8ccd2'); P.rect(3, 0, 6, 1, '#eef0f2'); });   // a block with a cleaver in it
+export const coldDoorSprite = () => sprite('bCold', 28, 30, P => { P.rect(0, 0, 28, 30, '#7d8a92'); P.rect(2, 2, 24, 28, '#aab6bd'); P.rect(2, 2, 24, 1, '#d6dee2'); P.rect(21, 12, 3, 8, '#5d6870'); P.rect(22, 13, 1, 6, '#d6dee2'); for (const y of [6, 24]) P.rect(3, y, 4, 2, '#5d6870'); P.rect(7, 4, 12, 5, '#3f6a8a'); P.rect(8, 5, 10, 1, '#cfe6f2'); });   // the cold room's steel door, a blue sign on it
+export const butcherStoolSprite = () => sprite('bStool', 12, 14, P => { P.rect(1, 2, 10, 3, '#8a5a34'); P.rect(1, 2, 10, 1, '#b07a4a'); for (const x of [2, 9]) P.rect(x, 5, 1, 8, '#5a3a1c'); P.rect(2, 9, 8, 1, '#5a3a1c'); });
+
+// the cuts (16×16): a whole bird, plucked and plump, its legs up; a breast; a leg; the bones, tied for stock. Each on a
+// sheet of butcher's paper
+const WHOLE = ['................', '..oo........oo..', '.ohho......ohho.', '..oho......oho..', '...oso....oso...', '...osooooooso...', '..osssssssssso..', '.osshhsssssssso.', '.osshssssssssSo.', '.ossssssssssSSo.', '..ossssssssSSo..', '...oooooooooo...', 'pppppppppppppppp', 'PPPPPPPPPPPPPPPP'];
+const BREAST = ['......oooo......', '....oosssso.....', '...oshhsssso....', '..oshssssssso...', '..osssssssssso..', '..ossssssssSSo..', '...ossssssSSo...', '....ooSSSSoo....', '......oooo......', 'pppppppppppppppp', 'PPPPPPPPPPPPPPPP'];
+const LEG = ['..........WW....', '.........WhhW...', '..........WhW...', '.........WhW....', '....oooooWo.....', '...ossssssso....', '..osshhsssso....', '..osshsssssSo...', '..ossssssSSSo...', '...osssSSSSo....', '....oooooo......', 'pppppppppppppppp', 'PPPPPPPPPPPPPPPP'];
+const MEAT = { o: '#9a5a44', s: '#f2c4a4', S: '#dc9c80', h: '#fff0e4', W: '#a8987c', p: '#e8dcc0', P: '#c9b894' };
+export function meatIcon(cut = 'whole') {
+  return sprite(`meat2:${cut}`, 16, 16, P => {
+    if (cut === 'whole') return grid(P, WHOLE, MEAT, 0, 1);
+    if (cut === 'breast') return grid(P, BREAST, MEAT, 0, 4);
+    if (cut === 'leg') return grid(P, LEG, { ...MEAT, h: '#f8f2e6' }, 0, 2);
+    P.rect(2, 12, 12, 3, MEAT.p); P.rect(2, 14, 12, 1, MEAT.P); for (const [x, y] of [[3, 6], [6, 4], [9, 6]]) { P.rect(x, y, 2, 8, '#f4ecdc'); P.rect(x, y, 2, 1, '#ffffff'); P.rect(x, y + 7, 2, 1, '#c9bca4'); } P.rect(2, 9, 12, 1, '#b5532b');   // the bones, tied with string
+  });
+}

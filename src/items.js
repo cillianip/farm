@@ -7,13 +7,13 @@ import { pieceWord } from './board.js';
 export const madeKey = it => (it.made == null ? '' : ':' + Math.floor(it.made / 1440)) + (it.fz ? 'f' : '');   // Build 252: food that goes off stacks by the day it was made (a frozen one by itself)
 export const itemKey = it => it.kind === 'chopped' ? `chopped:${it.species}:${it.q || 0}${it.size > 1 ? ':z' + it.size : ''}${madeKey(it)}` : it.kind === 'slice' ? `slice:${it.name}:${it.grade}:${it.w}${madeKey(it)}` : it.kind === 'dish' || it.kind === 'loose' ? `${it.kind}:${it.name}:${it.grade}:${it.each}${madeKey(it)}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}`;
 // Build 316: an item as a pile on a belt or in a crate: crops and dried goods as they are, an egg as its grain with product 'egg'
-export const asPile = it => ({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.kind === 'egg' ? { product: 'egg' } : it.product ? { product: it.product } : {}) });
+export const asPile = it => ({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.kind === 'egg' ? { product: 'egg' } : it.kind === 'meat' ? { product: `m:${it.product}:${it.level ?? 1}` } : it.product ? { product: it.product } : {}) });   // Build 333: meat as 'm:' and its cut
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
 export const makeInventory = n => ({ slots: new Array(n).fill(null) });
 export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.kind !== 'tray' && it.kind !== 'hen' && it.kind !== 'rooster';   // Build 332: a bird you carry is herself (her age, what she ate)   // Build 153: a bottle is its own thing (its sips left)
 // true when addItem would take all of it (a stack with room, or a free slot)
 // how high a stack goes: pockets hold few crops and few bags (Build 212: a basket adds pockets, not stack); seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
-export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg' || item.kind === 'bird') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
+export const stackMax = (inv, item) => { if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg' || item.kind === 'bird' || item.kind === 'meat') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
 export const hasRoom = (inv, item) => { const key = itemKey(item); return inv.slots.some(s => !s || (stackable(item) && itemKey(s) === key && s.qty + item.qty <= stackMax(inv, item))); };
 
 // how many of this item would fit (Build 93)
@@ -53,7 +53,8 @@ export function itemName(it, species) {
   if (it.kind === 'egg') return `${species[it.species]?.name || 'Grain'}-fed eggs${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 316
   if (it.kind === 'hen') return 'Hen';
   if (it.kind === 'rooster') return 'Rooster';   // Build 332
-  if (it.kind === 'bird') return `${species[it.species]?.name || 'Grain'}-fed chickens, crated${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
+  if (it.kind === 'meat') { const g = species[it.species]?.name || 'Grain', st = it.q ? ' ' + '★'.repeat(it.q) : ''; const b = it.level != null && it.level !== 1 ? ` (${CONFIG.butcher.bands[it.level]?.name})` : ''; return ({ whole: `${g}-fed chicken, whole`, breast: `${g}-fed chicken breast`, leg: `${g}-fed chicken leg`, bones: `Chicken bones, for stock` })[it.product] + b + st; }   // Build 333
+  if (it.kind === 'bird') return `${species[it.species]?.name || 'Grain'}-fed chickens, ${CONFIG.butcher.bands[it.level ?? 1]?.name || 'grown'}, crated${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'coop') return 'Coop';
   if (it.kind === 'feeder') return 'Feeder';
   if (it.kind === 'product') return `Dried ${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;

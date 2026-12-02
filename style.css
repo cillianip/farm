@@ -934,3 +934,6 @@ button.small.done { background: #cfe6a8; }
 .hen-card canvas { width: 45px; height: 48px; image-rendering: pixelated; }
 .hen-card .hen-tag { font-size: 9px; color: #6b4a2a; }
 .hen-card .hen-btns { display: flex; gap: 4px; }   /* Build 332 */
+.butch-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #c9a86c; }   /* Build 333 */
+.butch-info { flex: 1; font-size: 10px; line-height: 1.5; }
+.butch-btns { display: flex; flex-direction: column; gap: 3px; }

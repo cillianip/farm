@@ -2,7 +2,8 @@
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
-import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
+import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours, birdValue } from './economy.js';
+import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
 import { henSprite, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
@@ -82,6 +83,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'hen') src = henIcon(item.level ?? 1);
   else if (item.kind === 'rooster') src = roosterIcon(item.level ?? 1);   // Build 332
   else if (item.kind === 'bird') src = birdCrateIcon();
+  else if (item.kind === 'meat') src = meatIcon(item.product);   // Build 333
   else if (item.kind === 'feeder') src = feederIcon();
   else if (item.kind === 'coop') src = coopIcon();
   else if (item.kind === 'withered') src = witheredSprite();
@@ -3145,7 +3147,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', `Birds · ${v.hens} / ${HC.perCoop}`));
       const row = el('div', 'hen-row'); if (!v.hens) row.appendChild(el('div', 'muted', 'No birds yet: hens and roosters come from the catalogue. Click the coop with one to move it in.'));
       o.hens.forEach((hen, i) => { const card = el('div', 'hen-card'), cv = document.createElement('canvas'); cv.width = 15; cv.height = 16; const cx = cv.getContext('2d'), img = hen.chick ? chickSprite(0) : S.isRooster(hen) ? roosterSprite(hen.look || 0, 0) : henSprite(hen.look || 0, 0); cx.imageSmoothingEnabled = false; cx.drawImage(img, Math.floor((15 - img.width) / 2), 16 - img.height); card.appendChild(cv);   // Build 332: hens, roosters, chicks
-        card.appendChild(el('div', 'hen-tag', `${S.birdWord(s, hen)} · ${S.birdAge(s, hen)} ${S.birdAge(s, hen) === 1 ? 'day' : 'days'}`));
+        card.appendChild(el('div', 'hen-tag', `${S.birdWord(s, hen)} · ${S.birdAge(s, hen)} ${S.birdAge(s, hen) === 1 ? 'day' : 'days'}${hen.chick ? '' : ' · ' + CONFIG.butcher.bands[S.birdBand(hen)].name}`));   // Build 333: and how well fed
         if (!hen.chick) { const bs = el('div', 'hen-btns'), b = el('button', 'small', 'Pick up'); b.onclick = () => this.cz('pickHen', [x, y, i, true], r => done(r, 'pickup'), 'S'); bs.appendChild(b); const c = el('button', 'small', 'Crate'); c.title = 'Into a crate, for the butcher at the market'; c.onclick = () => this.cz('crateBird', [x, y, i], r => done(r, 'pickup'), 'S'); bs.appendChild(c); card.appendChild(bs); }
         row.appendChild(card); });
       body.appendChild(row);
@@ -3159,6 +3161,28 @@ export class UI {
       if (v.eggs) { const r = el('div', 'coop-row'), b = el('button', 'primary small', 'Take the eggs'); b.onclick = () => this.cz('takeEggs', [x, y], r2 => done(r2, 'pickup'), 'S'); r.appendChild(b); body.appendChild(r); }
       body.appendChild(el('div', 'pc-note', `Every bird eats a grain a night. A hen lays an egg named for it, worth ${HC.eggMult}× that grain; past ${HC.layDays} days, every other night. With a grown rooster and hatching on, a hen sits on an egg for ${HC.hatchNights} nights instead, and the chick, a hen or a rooster, is grown ${HC.growNights} nights later. Crate a bird for the butcher at the market.`));
     }, 'henhouse');
+  }
+  // Build 333: the butcher's counter: crated birds from your pockets, or from the barrow if it waits at the market; sold as
+  // they are, or cut (a fee a bird) whole or into pieces, the cuts going back where the birds came from
+  openButcher() {
+    const s = this.state, g = this.game, BC = CONFIG.butcher, per = BC.cuts.breast * 2 + BC.cuts.leg * 2 + BC.cuts.bones;
+    const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.2, r.float[0] === '+' ? '#f6c453' : '#e0604a'); } this.refresh(); };
+    this.show("The butcher's", body => {
+      body.appendChild(el('div', 'pc-note', '"Bring me birds crated at your coop. I buy them as they are, or I cut them for you: whole, or in pieces, two breasts, two legs and the bones for stock. Cut meat fetches more, by the cart or the truck."'));
+      const stacks = S.birdStacks(s);
+      if (!stacks.length) body.appendChild(el('div', 'muted', `No crated birds on you${s.barrow?.at === 'market' ? ' or in the barrow' : ''}. Crate them in the coop's panel; a barrow full of crates comes along to the market.`));
+      for (const { from, slot, it } of stacks) {
+        const v = birdValue(s, it), fee = S.cutFee(s, it), row = el('div', 'butch-row');
+        row.appendChild(this.pslot(it, s.species, { hover: true }));
+        const info = el('div', 'butch-info'); info.appendChild(el('div', '', `${itemName(it, s.species)} · ${it.qty}${from === 'barrow' ? ' · in the barrow' : ''}`));
+        info.appendChild(el('div', 'muted', `${formatMoney(v)} a bird as it is · cut for ${formatMoney(fee)}: whole sells for ${formatMoney(v * BC.cuts.whole)}, the pieces for ${formatMoney(v * per)}`)); row.appendChild(info);
+        const bs = el('div', 'butch-btns');
+        const b1 = el('button', 'small primary', `Sell for ${formatMoney(v * it.qty)}`); b1.onclick = () => this.cz('sellBirds', [from, slot], r => done(r, 'coins'), 'S'); bs.appendChild(b1);
+        const b2 = el('button', 'small', 'Cut whole'); b2.onclick = () => this.cz('cutBirds', [from, slot, 'whole'], r => done(r, 'scoop'), 'S'); bs.appendChild(b2);
+        const b3 = el('button', 'small', 'Cut in pieces'); b3.onclick = () => this.cz('cutBirds', [from, slot, 'pieces'], r => done(r, 'scoop'), 'S'); bs.appendChild(b3);
+        row.appendChild(bs); body.appendChild(row);
+      }
+    }, 'butcher');
   }
   openSettings() {
     const g = this.game, s = this.state;   // Build 193: the notebook button (Build 166) needs the farm; without it Settings never opened

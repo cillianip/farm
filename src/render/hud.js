@@ -7,6 +7,7 @@ import { fertLook } from '../fertiliser.js';
 import { feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon } from './kitchen.js';
+import { meatIcon } from './butcher.js';
 import { activeEffects } from '../food.js';
 
 const U = 3;   // HUD pixel unit in CSS px
@@ -132,6 +133,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'hen') return henIcon(it.level ?? 1);
   if (it.kind === 'rooster') return roosterIcon(it.level ?? 1);   // Build 332
   if (it.kind === 'bird') return birdCrateIcon();
+  if (it.kind === 'meat') return meatIcon(it.product);   // Build 333
   if (it.kind === 'feeder') return feederIcon();
   if (it.kind === 'coop') return coopIcon();
   if (it.kind === 'withered') return witheredSprite();

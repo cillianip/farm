@@ -11,6 +11,7 @@ import * as M from './market.js';
 import { loanRate, bankNight, creditMove, creditWord } from './bank.js';
 import { exNight, exClock } from './stocks.js';
 import * as HL from './hall.js';
+import * as BU from './butcher.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
@@ -20,6 +21,7 @@ import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHe
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
 import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
 export * from './hens.js';   // Build 316
+export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
@@ -223,7 +225,7 @@ export function migrate(state) {
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
-  for (const { t } of objTiles(state, 'coop')) for (const b of t.obj.hens) if (b.born == null) b.born = Math.floor((state.minutes || 0) / 1440) - CONFIG.hens.boughtAge;   // Build 332: hens from before have an age
+  for (const { t } of objTiles(state, 'coop')) for (const b of t.obj.hens) { if (b.born == null) b.born = Math.floor((state.minutes || 0) / 1440) - CONFIG.hens.boughtAge; if (b.meals == null) b.meals = CONFIG.butcher.bands[1].meals; }   // Build 332: hens from before have an age (Build 333: and are grown)
   catchUpGoals(state);   // Build 323: a farm under way passes the goals it has already met
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
     if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
@@ -243,6 +245,7 @@ export function migrate(state) {
     const ok = (f, x, y) => [[-0.32, -0.12], [0.32, -0.12], [-0.32, 0.1], [0.32, 0.1]].every(([dx, dy]) => f(x + dx, y + dy));
     if (room && !ok(CZ.cellarWalkable, p.x, p.y)) { p.x = CZ.CELLAR.foot.x; p.y = CZ.CELLAR.foot.y; p.sit = null; }
     else if (state.market.room === 'hall') { if (!ok(HL.hallWalkable, p.x, p.y)) { p.x = HL.HALL.foot.x; p.y = HL.HALL.foot.y; p.sit = null; } }   // Build 222
+    else if (state.market.room === 'butcher') { if (!ok(BU.butcherWalkable, p.x, p.y)) { p.x = BU.BUTCHER.foot.x; p.y = BU.BUTCHER.foot.y; p.sit = null; } }   // Build 333
     else if (state.market.room === 'vault') { if (!ok(CZ.vaultWalkable, p.x, p.y)) { p.x = CZ.VAULT.foot.x; p.y = CZ.VAULT.foot.y; p.sit = null; } }   // Build 203
     else if (!room && !ok(M.walkable, p.x, p.y)) { p.x = M.MARKET.start.x; p.y = M.MARKET.start.y; p.sit = null; } }
   if (state.market) state.market.layout127 = true;
@@ -582,7 +585,7 @@ export function priceCrate(state, items, before = {}) {   // Build 218: before: 
     for (const it of its.slice().sort((a, b) => (b.q || 0) - (a.q || 0))) { const each = salePrice(state, it); for (let i = 0; i < it.qty; i++) { n++; const f = demandFactor(n0 + n); total += each * f; if (f === 1) full++; else cut++; } }
     total = Math.round(total * 100) / 100;
     const spId = its[0].species, dried = !!its[0].product;
-    lines.push({ name: its[0].product === 'egg' ? `${state.species[spId]?.name || '?'}-fed eggs` : (dried ? 'Dried ' : '') + (state.species[spId]?.name || '?'), species: spId, product: its[0].product || null, qty: n, each: n ? total / n : 0, total, full, cut });
+    lines.push({ name: its[0].product === 'egg' ? `${state.species[spId]?.name || '?'}-fed eggs` : its[0].product?.startsWith?.('m:') ? itemName(pileItem({ ...its[0], q: 0 }), state.species) : (dried ? 'Dried ' : '') + (state.species[spId]?.name || '?'), species: spId, product: its[0].product || null, qty: n, each: n ? total / n : 0, total, full, cut });
   }
   return { lines, total: Math.round(lines.reduce((v, l) => v + l.total, 0) * 100) / 100, count: lines.reduce((n, l) => n + l.qty, 0) };
 }
@@ -595,13 +598,13 @@ const crateKey = it => it.kind && it.kind !== 'crop' && it.kind !== 'product' ? 
 export function putInCrate(state, slotIndex, n = Infinity) {
   const it = state.inventory.slots[slotIndex];
   if (state.truck) return fail('The porch crate is gone: fill a crate in the bay and load the truck');
-  if (!it || (!isFood(it) && it.kind !== 'egg' && !SELLABLE.includes(it.kind))) return fail('Crops go in the crate, and machines to sell second-hand');
+  if (!it || (!isFood(it) && it.kind !== 'egg' && it.kind !== 'meat' && !SELLABLE.includes(it.kind))) return fail('Crops go in the crate, and machines to sell second-hand');
   const room = state.crate.capacity - crateCount(state);
   if (room <= 0) { today(state).crateRefused++; return fail('The crate is full. The cart comes tonight.'); }
   const take = Math.min(n, it.qty, room);
   removeFromSlot(state.inventory, slotIndex, take);
   const key = crateKey(asPile(it)), have = state.crate.items.find(c => crateKey(c) === key);
-  if (have) have.qty += take; else state.crate.items.push(isFood(it) || it.kind === 'egg' ? { ...asPile(it), qty: take } : { kind: it.kind, level: it.level || 0, qty: take });
+  if (have) have.qty += take; else state.crate.items.push(isFood(it) || it.kind === 'egg' || it.kind === 'meat' ? { ...asPile(it), qty: take } : { kind: it.kind, level: it.level || 0, qty: take });
   const name = it.kind === 'crop' ? state.species[it.species]?.name || 'crop' : itemName(it, state.species);
   const full = crateCount(state) >= state.crate.capacity;
   if (full && today(state).crateFullAt == null) today(state).crateFullAt = hourOf(state);
@@ -750,7 +753,7 @@ export function bayBoard(state) { const P = priceCrate(state, allCrateItems(stat
 export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.inventory) {
   const t = tileAt(state.world, x, y), it = inv.slots[slotIndex]; if (!isDcrate(t) || !it) return fail('');
   const food = isFoodItem(it);   // Build 275: packed food goes in a crate too, for the van; a crate holds food or crops, never both
-  if (!isFood(it) && it.kind !== 'egg' && !food) return fail('Crops, dried goods, eggs or packed food go in a delivery crate');
+  if (!isFood(it) && it.kind !== 'egg' && it.kind !== 'meat' && !food) return fail('Crops, dried goods, eggs, meat or packed food go in a delivery crate');
   if (!inReach(state, x, y)) return fail('Too far');
   if (food) { const why = foodRefusal(state, it); if (why) return fail(why); if (produceCrate(t.obj)) return fail('This crate has crops in it: food goes in a crate of its own, for the van'); }
   else if (foodCrate(t.obj)) return fail('This crate has food in it: crops go in a crate of their own, for the truck');
@@ -1601,7 +1604,7 @@ const pileKey = it => `${it.species}:${it.q || 0}${it.product ? ':' + it.product
 const pileCopy = (it, qty) => ({ species: it.species, q: it.q || 0, qty, ...(it.product ? { product: it.product } : {}), ...(it.g ? { g: it.g } : {}) });   // Build 254: `g`, the item itself, for what isn't a crop
 function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push(pileCopy(it, it.qty)); }
 // a pile entry as an item for your pockets, the crate or the counter
-export const pileItem = it => it.g ? { ...it.g, qty: it.qty } : it.product === 'egg' ? { kind: 'egg', species: it.species, q: it.q || 0, qty: it.qty } : ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
+export const pileItem = it => it.g ? { ...it.g, qty: it.qty } : it.product === 'egg' ? { kind: 'egg', species: it.species, q: it.q || 0, qty: it.qty } : it.product?.startsWith?.('m:') ? { kind: 'meat', product: it.product.split(':')[1], level: +(it.product.split(':')[2] ?? 1), species: it.species, q: it.q || 0, qty: it.qty } : ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
 export function generatorTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isGenerator(t)) out.push({ x, y, t }); } return out; }
 export function machineTiles(state, kind = null) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isMachine(t) && (!kind || t.obj.kind === kind)) out.push({ x, y, t }); for (const o of stackOf(t)) if (!kind || o.kind === kind) out.push({ x, y, t: viewOf(t, o) }); } return out; }
 // The line network: connected runs of power line, each powered by the generators standing on or beside it (their
@@ -2333,7 +2336,7 @@ export function putOnBelt(state, slotIndex, x, y, n = Infinity) {
   if (!ridesBelt(it)) return fail('That doesn\'t ride the belt');
   if (!inReach(state, x, y)) return fail('Too far');
   t.load = t.load || []; const room = CONFIG.power.belt.holds - heldCount(t.load); if (room <= 0) return fail('That bit of belt is full');
-  const take = Math.min(room, it.qty, n); addTail(t.load, it.kind === 'egg' ? { ...asPile(it), qty: take } : it.kind === 'crop' || it.kind === 'product' ? { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) } : goodsPile(it, take)); removeFromSlot(state.inventory, slotIndex, take);
+  const take = Math.min(room, it.qty, n); addTail(t.load, it.kind === 'egg' || it.kind === 'meat' ? { ...asPile(it), qty: take } : it.kind === 'crop' || it.kind === 'product' ? { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) } : goodsPile(it, take)); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: '', float: `+${take} on the belt`, count: take };
 }
 // Build 181: supplies without belts. The seed rack puts finished seeds, and the compost bin its bags, into a field chest

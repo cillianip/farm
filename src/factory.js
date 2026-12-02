@@ -19,7 +19,7 @@ export const factoryTiles = state => FACTORY.flatMap(k => objTiles(state, k));
 // what rides a belt besides crops: the item itself, carried in the pile as `g`
 export const goodsPile = (it, qty = it.qty) => { const { qty: _, ...g } = it; if (g.kind === 'tray' && !g.id) g.id = 't' + Math.random().toString(36).slice(2, 9); return { species: '', q: 0, qty, product: 'goods', g }; };
 export const GOODS = ['chopped', 'flour', 'sugar', 'yeast', 'salt', 'dish', 'loose', 'tray', 'slice', 'jar', 'breadbag', 'tub', 'piebox'];
-export const ridesBelt = it => !!it && (it.kind === 'crop' || it.kind === 'product' || it.kind === 'egg' || GOODS.includes(it.kind));
+export const ridesBelt = it => !!it && (it.kind === 'crop' || it.kind === 'product' || it.kind === 'egg' || it.kind === 'meat' || GOODS.includes(it.kind));
 export const packOf = dish => dish === 'jam' ? 'jar' : dish === 'soup' ? 'tub' : dish === 'pie' ? 'piebox' : 'breadbag';   // what a dish is sold in
 const PACK_BOX = { jar: 'jars', breadbag: 'bags', tub: 'tubs', piebox: 'pieboxes' }, PACK_WORD = { jar: 'jars', breadbag: 'bread bags', tub: 'tubs', piebox: 'pie boxes' }, boxOf = dish => PACK_BOX[packOf(dish)];
 const at = (state, x, y, kind) => { const o = tileAt(state.world, x, y)?.obj; return o && (kind ? o.kind === kind : FACTORY.includes(o.kind)) ? o : null; };

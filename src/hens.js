@@ -35,6 +35,7 @@ export const isRooster = b => b?.sex === 'rooster';
 export const hasRooster = o => o.hens.some(b => isRooster(b) && !b.chick);
 export const birdAge = (state, b) => b.born == null ? 0 : today(state) - b.born;
 export const pastBest = (state, b) => !isRooster(b) && !b.chick && birdAge(state, b) >= H().layDays;
+export const birdBand = b => { const B = CONFIG.butcher.bands; let k = 0; B.forEach((x, i) => { if ((b.meals || 0) >= x.meals) k = i; }); return k; };   // Build 333: small, grown, plump, by the meals eaten here
 export const birdWord = (state, b) => b.chick ? 'Chick' : isRooster(b) ? 'Rooster' : pastBest(state, b) ? 'Old hen' : 'Hen';
 // Room to roam: open grass near each coop, each tile to the first coop that reaches it. Cached for ten game minutes.
 const ROAM = new WeakMap();
@@ -83,7 +84,7 @@ export function addHen(state, slotIndex, x, y) {
   if (!inReach(state, x, y)) return fail('Too far');
   if (o.hens.length >= H().perCoop) return fail(`A coop houses ${H().perCoop} birds`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1;
-  o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? today(state) - H().boughtAge, ...(it.fed ? { fed: it.fed } : {}) });   // Build 332: as she was, or bought grown
+  o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? today(state) - H().boughtAge, meals: it.meals || 0, ...(it.fed ? { fed: it.fed } : {}) });   // Build 332: as she was, or bought grown
   const happy = happyHens(state, x, y, o);
   return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} birds: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'Hens need grain: click the coop with some, or set a feeder by it', float: it.kind === 'rooster' ? 'The rooster moves in' : 'A hen moves in' };
 }
@@ -123,7 +124,7 @@ export function pickHen(state, x, y, i, atCoop = false) {   // atCoop: from the 
   if (atCoop) { if (!inReach(state, x, y)) return fail('Too far'); }
   else { if (!hensOut(state)) return fail('She is roosting in the coop'); const p = henPos(state, x, y, i, roamOf(state).get(y * state.world.w + x) || []); if (Math.hypot(p.x - state.player.x, p.y - state.player.y) > CONFIG.player.reach + 0.6) return fail('Too far'); }
   if (hen.chick) return fail('Too small: leave the chick with the hens');
-  const rooster = isRooster(hen); if (addItem(state.inventory, { kind: rooster ? 'rooster' : 'hen', level: hen.look || 0, born: hen.born ?? today(state), ...(hen.fed ? { fed: hen.fed } : {}), qty: 1 })) return fail('No pocket free');
+  const rooster = isRooster(hen); if (addItem(state.inventory, { kind: rooster ? 'rooster' : 'hen', level: hen.look || 0, born: hen.born ?? today(state), meals: hen.meals || 0, ...(hen.fed ? { fed: hen.fed } : {}), qty: 1 })) return fail('No pocket free');
   o.hens.splice(i, 1); return { ok: true, msg: '', float: rooster ? 'Picked him up' : 'Picked her up' };
 }
 // Build 332: a grown bird into a crate for the butcher: crated birds stack, named for the grain they ate last
@@ -132,7 +133,7 @@ export function crateBird(state, x, y, i) {
   if (!inReach(state, x, y)) return fail('Too far');
   if (b.chick) return fail('Too small: let the chick grow');
   const fed = b.fed || sources(state, x, y, o).find(l => l.length)?.[0]; if (!fed) return fail('Feed the birds first: a bird is named for what it ate');
-  if (addItem(state.inventory, { kind: 'bird', species: fed.species, q: fed.q || 0, qty: 1 })) return fail('No pocket free');
+  if (addItem(state.inventory, { kind: 'bird', species: fed.species, q: fed.q || 0, level: birdBand(b), qty: 1 })) return fail('No pocket free');
   o.hens.splice(i, 1); return { ok: true, msg: '', float: 'Crated, for the butcher' };
 }
 export function setHatch(state, x, y, on) {
@@ -148,7 +149,7 @@ export function henNight(state) {
     const o = t.obj, happy = happyHens(state, x, y, o), src = sources(state, x, y, o), sitting = o.sitting; let broody = sitting ? 1 : 0;
     o.hens.forEach((b, i) => {
       const list = src.find(l => l.length), g = list?.[0]; if (!g) { if (!b.chick && !isRooster(b)) hungry++; return; }
-      g.qty--; if (!g.qty) list.shift(); b.fed = { species: g.species, q: g.q || 0 };
+      g.qty--; if (!g.qty) list.shift(); b.fed = { species: g.species, q: g.q || 0 }; b.meals = (b.meals || 0) + 1;
       if (b.chick || isRooster(b)) return;
       if (i >= happy) { cramped++; return; }
       if (broody) { broody--; return; }   // she is sitting on the clutch
