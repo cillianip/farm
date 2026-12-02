@@ -3,7 +3,8 @@
 import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
-import { chestSprite, pipeSprite, pickerSprite } from './sprites.js';
+import { chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon } from './sprites.js';
+import { cropSprite } from './crops.js';
 import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon } from './kitchen.js';
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
@@ -107,6 +108,45 @@ const CARDS = {
   },
 };
 export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie']];
+// Build 339: how the farm runs itself, for a beginner: water, power, picking and sowing, on the same cards as the kitchen's
+const fit = (key, img) => { if (!SP['fit:' + key]) { const [c, x] = makeCanvas(16, 16), k = Math.min(16 / img.width, 16 / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k); x.imageSmoothingEnabled = false; x.drawImage(img, Math.round((16 - w) / 2), 16 - h, w, h); SP['fit:' + key] = c; } return SP['fit:' + key]; };
+const grow = (k, stage) => cropSprite(SP[k] = SP[k] || makeSpecies(WILD_BASES[k], { name: WILD_NAMES[k] }), stage);
+const wetBed = (k, stage) => { const key = 'bed:' + k + stage; if (!SP[key]) { const [c, x] = makeCanvas(16, 16); x.drawImage(soilTile(2, 0), 0, 0); x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.fillRect(2, 10, 12, 5); x.fillRect(1, 11, 14, 3); x.globalCompositeOperation = 'source-over'; x.drawImage(grow(k, stage), 0, 0); SP[key] = c; } return SP[key]; };   // a watered bed with its plant
+const planIcon = () => { if (!SP.plan) { const [c, x] = makeCanvas(16, 16), R = (a, b, w, h, k) => { x.fillStyle = k; x.fillRect(a, b, w, h); }; R(1, 2, 14, 12, '#3b2314'); R(2, 3, 12, 10, '#f3e2bd'); R(3, 4, 4, 4, '#e0503f'); R(9, 4, 4, 4, '#f2b33d'); R(3, 9, 4, 3, '#7ac04a'); R(9, 9, 4, 3, '#7ac04a'); R(4, 5, 2, 2, '#ffffff'); SP.plan = c; } return SP.plan; };
+CARDS.water = { machine: { nodes: [
+  { x: 40, y: 88, label: 'Well', art: f => fit('well' + (f % 2), wellSprite(f % 2)), tip: 'Everything starts at the well: its flow reaches a few tiles of pipe.' },
+  { x: 124, y: 88, label: 'Pipe', art: () => pipeSprite(10, true), tip: 'Lay it from the well a tile at a time, over grass or under beds. Every tile it travels costs a little of the flow.' },
+  { x: 208, y: 88, label: 'Sprinkler', art: f => sprinklerSprite(0, f), tip: 'Stand it on the pipe among the beds. It waters the square round it by itself; the bigger ones reach further.' },
+  { x: 296, y: 88, label: 'Beds stay wet', big: true, art: () => wetBed('tomato', 2), tip: 'The beds in reach stay watered: no more trips with the can. Rain does the same for free.' },
+  { x: 124, y: 166, label: 'Pump', opt: true, art: f => fit('pump' + f, pumpSprite(1, f)), tip: 'Pipe dry at the far end? A pump on it adds flow: a hand pump, a windmill, or an engine that burns fuel.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [4, 1, 1]] } };
+CARDS.power = { machine: { nodes: [
+  { x: 40, y: 88, label: 'Fuel', art: () => fuelIcon(), tip: 'Generators burn cans of fuel from the catalogue. Click the generator with a can in hand to pour one in.' },
+  { x: 124, y: 88, label: 'Generator', art: () => stationIcon('generator'), tip: 'It makes power for the line laid from it while it has fuel. A bigger one makes more and burns more.' },
+  { x: 208, y: 88, label: 'Power line', art: () => lineSprite(10, true), tip: 'Lay it like pipe, from the generator. Machines standing on it draw power; it can share a tile with pipe and belt.' },
+  { x: 296, y: 88, label: 'Machines', big: true, art: () => stationIcon('picker'), pair: () => stationIcon('planter'), tip: 'Pickers, planters, hoppers, dryers: each draws some power. Ask for more than the generator makes and the far ones stop.' },
+  { x: 124, y: 166, label: 'Fuel tank', opt: true, art: () => stationIcon('fueltank'), tip: 'Set beside a generator, it keeps it topped up, and the fuel truck fills it again every night. You never pour again.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [4, 1, 1]] } };
+CARDS.picking = { machine: { nodes: [
+  { x: 36, y: 88, label: 'Ripe beds', art: () => wetBed('tomato', 3), tip: 'Ripe crops in a picker\'s reach. One crop to a block keeps it simple.' },
+  { x: 112, y: 88, label: 'Picker', art: f => stationIcon('picker'), tip: 'On powered line beside the beds: it picks what is ripe in its square into its basket, a few an hour.' },
+  { x: 190, y: 88, label: 'Belt', art: f => beltSprite(10, 1, f), tip: 'Lay belt from beside the picker. Its basket tips onto it, and the belt carries the crops along a tile at a time.' },
+  { x: 272, y: 88, label: 'Hopper', art: () => stationIcon('hopper'), tip: 'At the belt\'s end, on powered line. Its motor is what moves the belt: no powered hopper, no moving belt.' },
+  { x: 272, y: 166, label: 'Crate', art: () => stationIcon('dcrate'), tip: 'Stand the hopper beside a delivery crate in the loading bay and it tips in as the belt runs.' },
+  { x: 176, y: 166, label: 'Truck', big: true, art: () => stationIcon('truck'), tip: 'Full crates go on the truck, which drives off at night and pays. The first 8 of each crop a night get full price.' },
+  { x: 72, y: 166, label: 'Pusher', opt: true, art: () => stationIcon('pusher'), tip: 'A crate pusher on powered line in the bay puts full crates on the truck for you, and sets an empty down.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [6, 5, 1]] } };
+CARDS.sowing = { machine: { nodes: [
+  { x: 36, y: 88, label: 'Crops', art: () => crop('carrot'), tip: 'Seed comes from your own crops.' },
+  { x: 112, y: 88, label: 'Seed rack', art: () => seedRackIcon(), tip: 'Dry crops on the seed rack and they give seed back.' },
+  { x: 190, y: 88, label: 'Chest', art: () => chestSprite(false, false, 0), tip: 'A field chest standing on the planters\' power line. Put the seed in it, and compost bags too if you like.' },
+  { x: 272, y: 88, label: 'Planter', art: () => stationIcon('planter'), tip: 'On powered line by the beds: once an hour it sows the empty beds in its reach, with seed from a chest on its line.' },
+  { x: 272, y: 166, label: 'Beds sown', big: true, art: () => wetBed('carrot', 2), tip: 'Beds fill again by themselves. Put a picker on the same beds and the block runs itself.' },
+  { x: 176, y: 166, label: 'The plan', opt: true, art: () => planIcon(), tip: 'P opens the planting plan: pick blocks on the map, then the crop each sows. A bed changes over when it next comes free.' },
+  { x: 72, y: 166, label: 'Compost', opt: true, art: () => compostBinIcon(), tip: 'Bags in the chest too: the planter works one into each bed it sows, for bigger crops.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 3, 1], [6, 2, 1]] } };
+export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing']];
+
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
 export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };
 export const HOW_STEP = 1500;   // ms a plate stays lit

@@ -32,6 +32,7 @@ export * from './pie.js';   // Build 294
 export * from './cold.js';   // Build 252
 export * from './planting.js';   // Build 253
 export * from './drops.js';   // Build 318
+export * from './gossip.js';   // Build 339
 export * from './goals.js';   // Build 323
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258

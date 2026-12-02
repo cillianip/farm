@@ -3757,6 +3757,12 @@ await test('Build 329: a coop has a grain dish of its own, filled by hand and ea
   S.henNight(s); assert.equal(S.dishIn(W.tiles[y * W.w + x].obj), HC.dishHolds - 2, 'from the dish first'); assert.equal(S.feedIn(W.tiles[y * W.w + x + 2].obj), 10);
   inv[3] = { kind: 'crop', species: byName(s, 'Carrot').id, q: 0, qty: 3 }; assert.ok(!S.feedCoop(s, 3, x, y).ok, 'grain only');
 });
+await test('Build 339: the paper\'s odds and ends: two different stories a morning, the same ones for the same day, your crops and name filled in; a quiet night gets a headline', () => {
+  const s = newFarm(7); s.player.name = 'Cillian'; const a = S.valleyNews(s, 5, 2), b = S.valleyNews(s, 5, 2);
+  assert.equal(a.length, 2); assert.notEqual(a[0], a[1]); assert.deepEqual(a, b, 'the same morning reads the same');
+  for (let d = 1; d < 120; d++) for (const l of S.valleyNews(s, d, 2)) assert.ok(!/[{}]/.test(l), 'nothing left unfilled: ' + l);
+  const q = S.quietHead(s, 3); assert.equal(q.length, 2); assert.ok(q[0] && q[1]);
+});
 await test('Build 338: a fuel tank holds 30, so a tank left fuller by an older build is not filled until it burns down; a drop is marked by who dropped it, not their name', () => {
   const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000; assert.equal(CONFIG.power.fueltank.holds, 30);
   let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2].every(dx => [0, 1, 2].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };

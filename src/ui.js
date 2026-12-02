@@ -17,7 +17,7 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import * as DIAG from './diag.js';
-import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, howCard, howAt, drawHow } from './render/howto.js';
+import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, howCard, howAt, drawHow } from './render/howto.js';
 import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import { drawText, textWidth } from './render/font.js';
 import * as M from './market.js';
@@ -884,14 +884,16 @@ export class UI {
   // Build 259: how a dish is made, as a picture. fresh: a dish (or its machines) has just opened
   openHowTo(dish = 'jam', mode = 'hand', fresh = null) {
     const g = this.game; let d = dish, m = mode;
-    this.show(fresh ? 'Something new to make' : 'How to make it', body => {
-      const tabs = el('div', 'how-tabs'); if (!fresh) { const ds = el('div'), ms = el('div'); for (const [k, w] of HOW_DISHES) { const b = el('button', d === k ? 'primary' : null, w); b.onclick = () => { d = k; this.refresh(); g.sound.play('ui'); }; ds.appendChild(b); } for (const [k, w] of [['hand', 'By hand'], ['machine', 'By machine']]) { const b = el('button', m === k ? 'primary' : null, w); b.onclick = () => { m = k; this.refresh(); g.sound.play('ui'); }; ms.appendChild(b); } tabs.append(ds, ms); body.appendChild(tabs); }
+    const farm = HOW_FARM.some(([k]) => k === dish), LIST = farm ? HOW_FARM : HOW_DISHES;   // Build 339: the farm's own cards, how it runs itself
+    this.show(farm ? (fresh ? 'Something new on the farm' : 'How the farm runs itself') : fresh ? 'Something new to make' : 'How to make it', body => {
+      const tabs = el('div', 'how-tabs'); if (!fresh) { const ds = el('div'), ms = el('div'); for (const [k, w] of LIST) { const b = el('button', d === k ? 'primary' : null, w); b.onclick = () => { d = k; this.refresh(); g.sound.play('ui'); }; ds.appendChild(b); } for (const [k, w] of farm ? [] : [['hand', 'By hand'], ['machine', 'By machine']]) { const b = el('button', m === k ? 'primary' : null, w); b.onclick = () => { m = k; this.refresh(); g.sound.play('ui'); }; ms.appendChild(b); } tabs.append(ds, ms); body.appendChild(tabs); }
       const card = howCard(d, m) || howCard(d, m = 'hand'), c = document.createElement('canvas'); c.width = HOW_W * HOW_Z; c.height = HOW_H * HOW_Z; c.className = 'how-card'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; const tip = el('div', 'how-tip'); body.appendChild(tip);
       let over = -1, last = -1; const t0 = performance.now(); c.onmousemove = e => { const r = c.getBoundingClientRect(); over = howAt(card, (e.clientX - r.left) * HOW_W / r.width, (e.clientY - r.top) * HOW_H / r.height); c.style.cursor = over >= 0 ? 'pointer' : 'default'; }; c.onmouseleave = () => { over = -1; };
-      const main = card.nodes.map((n, i) => i).filter(i => !card.nodes[i].opt), title = `${fresh ? 'New: ' : ''}${HOW_DISHES.find(([k]) => k === d)[1]}${m === 'machine' ? ' by machine' : ''}`;
+      const main = card.nodes.map((n, i) => i).filter(i => !card.nodes[i].opt), title = `${fresh ? 'New: ' : ''}${LIST.find(([k]) => k === d)[1]}${farm ? ' on its own' : m === 'machine' ? ' by machine' : ''}`;
       const paint = now => { if (!c.isConnected) return; const lit = over >= 0 ? over : main[Math.max(0, Math.floor((now - t0) / HOW_STEP)) % main.length]; drawHow(ctx, card, title, now, lit, fresh ? 1 : 0); if (lit !== last) { last = lit; const n = card.nodes[lit]; tip.innerHTML = `<b>${n.opt ? 'Extra' : lit + 1}</b><span>${esc(n.tip)}</span>`; } requestAnimationFrame(paint); };
       requestAnimationFrame(paint);
-      if (fresh) { const b = el('button', 'primary', 'Let\'s make some'); b.onclick = () => this.closePanel(); body.appendChild(b); }
+      if (farm && !fresh) body.appendChild(el('div', 'pc-note', 'Hover a plate to read it. N shows your pipes, power line and belts on the farm; the model farm in Settings has all of it set up and running.'));
+      if (fresh) { const b = el('button', 'primary', farm ? 'Got it' : 'Let\'s make some'); b.onclick = () => this.closePanel(); body.appendChild(b); }
     }, 'howto');
   }
   // Build 258: the kitchen's ladder: what is open, what is next and how far off it is
@@ -1800,7 +1802,7 @@ export class UI {
         : wx.closed ? ['Road to the market closed', (N.town || [])[0] || '']
         : report.bank?.moved ? [`Bank ${report.bank.moved > 0 ? 'raises' : 'cuts'} its rate`, report.bank.lines[0]]
         : sold ? [`${s.truck ? 'Truck' : 'Cart'} fetches ${formatMoney(sold)}`, before ? `The night ${tonight >= before ? 'up' : 'down'} ${formatMoney(Math.abs(tonight - before))} on the night before.` : `${plural(report.sale.count, 'crop', 'crops')} sold.`]
-        : ['A quiet night on the farm', report.night || 'You slept well.'];
+        : S.quietHead(s, report.day);   // Build 339: a night with no story gets one of the valley's (how you slept is on the strip under it)
       paper.appendChild(el('div', 'np-head', esc(head))); if (deck) paper.appendChild(el('div', 'np-deck', esc(deck)));
       const night = [report.night || 'You slept well.', ...(N.night || [])].filter(l => l !== deck);
       { const strip = el('div', 'np-strip'); strip.appendChild(paperIcon('night')); strip.appendChild(el('span', null, esc(night.join(' ')))); paper.appendChild(strip); }
@@ -1863,6 +1865,7 @@ export class UI {
       if (report.compost) farm.push(`The compost rotted down: ${report.compost} waits in the bin.`);
       if (report.delivery?.count) { farm.push(`The cart left ${report.delivery.count === 1 ? 'a parcel' : report.delivery.count + ' parcels'} in the crate. Click the crate to open ${report.delivery.count === 1 ? 'it' : 'them'}.`); const list = el('ul', 'mr-list'); for (const p of s.parcels || []) list.appendChild(el('li', null, esc(p.name))); farm.push(list); }
       sec(left, 'sprout', 'On the farm', farm.length ? farm : ['All quiet in the beds.']);
+      sec(left, 'flower', 'Around the valley', S.valleyNews(s, report.day, 2));   // Build 339: odds and ends
       // the weather: last night, today's air, tomorrow
       const wIcon = wx.snow ? 'snow' : wx.storm ? 'storm' : wx.hail ? 'hail' : wx.frost ? 'frost' : report.rain ? 'rain' : wx.heat ? 'heat' : 'night';
       const weather = N.weather?.length ? N.weather.filter(l => l !== deck) : [report.rain ? 'It rained overnight: every field is watered.' : 'A dry night.'];
@@ -3196,6 +3199,7 @@ export class UI {
       // sound: three sliders and a mute, kept in the browser rather than the save
       const snd = g.sound, P = snd.prefs;
       { const b = el('button', 'primary', 'Statistics'); b.onclick = () => this.openStats(); body.appendChild(b); }   // Build 202
+      { const b = el('button', 'primary', 'How the farm runs itself'); b.onclick = () => this.openHowTo('water', 'machine'); body.appendChild(b); }   // Build 339
       { const b = el('button', 'primary', g.coop?.visiting ? 'Co-op: leave' : 'Co-op (same Wi-Fi)'); b.onclick = () => this.openCoop(); body.appendChild(b); }   // Build 279
       { const W = g.coop?.who() || []; if (W.length) { body.appendChild(el('div', 'pc-sec', `Playing now · ${W.length}`)); const PLACE = { farm: 'on the farm', road: 'on the road', square: 'at the market', hall: 'in the Exchange', butcher: 'at the butcher', cellar: 'in the Root Cellar', vault: 'in the Vault' };
         const list = el('div', 'who-list'); for (const P of W) { const r = el('div', 'who-row'), cv = document.createElement('canvas'); cv.width = 16; cv.height = 22; cv.className = 'coop-face'; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P.look || 0, 'down', 0), 0, 0); r.style.setProperty('--tag', lookTag(P.look)); r.append(cv, el('div', 'grow', `<b>${esc(P.name || 'Farmer')}</b>${P.mine ? ' <span class="muted">· you</span>' : P.slot === 0 ? ' <span class="muted">· host</span>' : ''}<br><span class="muted">${PLACE[P.place] || 'about'}</span>`)); list.appendChild(r); } body.appendChild(list); } }

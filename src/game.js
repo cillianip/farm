@@ -405,7 +405,7 @@ export class Game {
     if (S.ridesBelt(it) && t?.belt && !t.obj) return this.beltPut(tx, ty);   // Build 179
     const r = S.useItem(s, this.selected, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, tx + 0.5, ty, '#ffffff');
     if (r.ok && it.kind === 'fert') this.sound.play('fertilise');
-    { const snd = { mill: 'pumpSet', crock: 'drop', bowl: 'drop', cutboard: 'drop', fridge: 'pumpSet', freezer: 'pumpSet', kettle: 'pumpSet', packer: 'pumpSet', mixer: 'pumpSet', proofer: 'pumpSet', tunnel: 'pumpSet', vat: 'pumpSet', chopper: 'pumpSet', oven: 'pumpSet', fueltank: 'pumpSet', kfloor: 'post', sugarworks: 'pumpSet', stove: 'pumpSet', dispatch: 'drop', ksign: 'stake', sprinkler: 'sprinklerSet', pipe: 'pipeLay', pump: 'pumpSet', generator: 'pumpSet', line: 'post', belt: 'beltLay', picker: 'pumpSet', planter: 'pumpSet', hopper: 'pumpSet', pusher: 'pumpSet', pallet: 'drop', dryer: 'pumpSet', splitter: 'pipeLay', filter: 'pipeLay', dcrate: 'stake', fuel: 'fuelPour', chest: 'drop' }[it.kind]; if (r.ok && snd) { this.sound.play(snd); this.save(); } }
+    { const snd = { mill: 'pumpSet', crock: 'drop', bowl: 'drop', cutboard: 'drop', fridge: 'pumpSet', freezer: 'pumpSet', kettle: 'pumpSet', packer: 'pumpSet', mixer: 'pumpSet', proofer: 'pumpSet', tunnel: 'pumpSet', vat: 'pumpSet', chopper: 'pumpSet', oven: 'pumpSet', fueltank: 'pumpSet', kfloor: 'post', sugarworks: 'pumpSet', stove: 'pumpSet', dispatch: 'drop', ksign: 'stake', sprinkler: 'sprinklerSet', pipe: 'pipeLay', pump: 'pumpSet', generator: 'pumpSet', line: 'post', belt: 'beltLay', picker: 'pumpSet', planter: 'pumpSet', hopper: 'pumpSet', pusher: 'pumpSet', pallet: 'drop', dryer: 'pumpSet', splitter: 'pipeLay', filter: 'pipeLay', dcrate: 'stake', fuel: 'fuelPour', chest: 'drop' }[it.kind]; if (r.ok && snd) { this.sound.play(snd); this.save(); } if (r.ok) this.firstHow(it.kind); }
   }
   hotbarItem() { return this.state.inventory.slots[this.selected]; }
   placeBarrowFor(b, p) { placeBarrow(b, p); }   // Build 287: for a guest pushing it
@@ -1557,6 +1557,11 @@ export class Game {
   pushDrops(ctx, s, cx, cy, now, drawables) {
     const u = CONFIG.scale; (s.drops || []).forEach((d, i) => { const img = itemSprite(d.item, s.species); if (!img) return; const x = Math.round(d.x * T - cx), y = Math.round(d.y * T - cy), b = Math.round(Math.abs(Math.sin(now / 420 + i)) * 2) * u;
       drawables.push({ y: d.y, draw: () => { ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.fillRect(x - 4 * u, y - u, 8 * u, 2 * u); ctx.drawImage(img, x - 5 * u, y - 11 * u - b, 10 * u, 10 * u); if (d.item.qty > 1) { ctx.font = `${3 * u}px "Press Start 2P", monospace`; ctx.fillStyle = '#3b2314'; ctx.fillText(String(d.item.qty), x + 3 * u + 1, y - 2 * u - b + 1); ctx.fillStyle = '#fff6d8'; ctx.fillText(String(d.item.qty), x + 3 * u, y - 2 * u - b); } } }); });
+  }
+  // Build 339: the first sprinkler, generator, picker or planter set down opens its card on how that part of the farm runs itself
+  firstHow(kind) {
+    const card = { sprinkler: 'water', generator: 'power', picker: 'picking', planter: 'sowing' }[kind], s = this.state; if (!card || this.guest || this.demo || this.coop?.visiting) return;
+    const G = s.guides || (s.guides = {}); if (G['how-' + card]) return; G['how-' + card] = true; setTimeout(() => { if (!this.ui.openPanel && !this.sleeping && !this.trip) this.ui.openHowTo(card, 'machine', true); }, 700);
   }
   // Build 318: Q drops what is in hand in front of you; walking over a drop picks it up
   dropKey(all) { const r = S.dropHeld(this.state, this.selected, all); if (r.msg) this.ui.toast(r.msg); if (r.ok) { const p = this.state.player; this.addFloat(r.float, p.x, p.y - 1.1, '#ffffff'); this.sound.play('drop'); this.save(); if (this.coop) this.coop.dirty = true; this.ui.renderHotbar?.(); } }
