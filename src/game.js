@@ -214,7 +214,7 @@ export class Game {
   bindInput() {
     const c = this.canvas;
     window.addEventListener('keydown', e => {
-      const k = e.key.toLowerCase(); this.sound.unlock();
+      const k = e.key.toLowerCase(); this.sound.unlock(); this.shiftHeld = e.shiftKey;
       if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
@@ -236,7 +236,7 @@ export class Game {
       else if (k === 'escape' && this.landMode) { this.landMode = false; if (this.coop?.visiting) this.coop.input('land'); this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
       else if (k === 'escape' && !this.sleeping) this.ui.openSettings();   // nothing open: the settings (sound, save)
     });
-    window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); this.keys.delete(k); if (k === 't' && this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); } });   // Build 310: let go of T on an emote
+    window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); this.keys.delete(k); this.shiftHeld = e.shiftKey; if (k === 't' && this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); } });   // Build 310: let go of T on an emote
     document.addEventListener('pointerdown', () => this.sound.unlock(), true);   // Build 281: any press on the page lets the music start (a browser allows sound only after one), panels and buttons included
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
@@ -469,7 +469,7 @@ export class Game {
     for (const o of this.interactables()) { const [x, y, w, h] = o.rect; if (mx >= x && mx < x + w && my >= y && my < y + h) return o; }
     const away = !!this.state.market?.at;   // Build 154: at the market and in the cellar there are no beds to harvest, but you can still eat and drink
     const t = away ? null : tileAt(this.state.world, this.mouse.tx, this.mouse.ty);
-    if (t?.crop?.need && !t.crop.dead && t.crop.growth < 100) return { kind: 'tend', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: t.crop.need === 'weed' ? 'Pull the weed' : 'Pick off the bugs', near: null };   // Build 322
+    if (t?.crop?.need && !t.crop.dead && t.crop.growth < 100) return { kind: 'tend', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: t.crop.need === 'weed' ? 'Pull the weed' : 'Pick off the caterpillars', near: null };   // Build 322
     if (t?.crop && !t.crop.dead && t.crop.growth >= 100) return { kind: 'harvest', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: 'Harvest', near: null };
     const it = this.hotbarItem(), p = this.state.player;   // eat: the cursor on your own body while holding produce, and no ripe crop under it
     if (it?.kind === 'bottle' && it.sips > 0 && this.mouseOnPlayer()) return { kind: 'sip', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink (${it.sips} left)`, near: null };   // Build 153
@@ -541,7 +541,7 @@ export class Game {
       // Build 248: the bakery
       case 'kettle': case 'packer': case 'mixer': case 'proofer': case 'tunnel': case 'vat': case 'chopper': case 'stockpot': case 'piefill': { const ob = tileAt(s.world, o.x, o.y).obj; if (S.factoryWants(ob, it)) { const r = S.loadFactory(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.8, '#f6c453'); this.sound.play('rackPlace'); this.save(); } return true; } this.ui.openFactory(o.x, o.y); return true; }   // Build 254
       case 'fridge': case 'freezer': { if (S.coldTakes(it)) { const r = S.intoCold(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.8, '#bfe3f5'); this.sound.play('fridge'); this.save(); } return true; } this.ui.openCold(o.x, o.y); return true; }   // Build 252
-      case 'cutboard': { const ob = tileAt(s.world, o.x, o.y).obj; if (!S.onBoard(ob) && S.boardTakes(it)) { const r = S.putOnBoard(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (!r.ok) return true; this.sound.play('rackPlace'); this.save(); } this.ui.openCutboard(o.x, o.y); return true; }   // Build 251: bread in hand goes on, and the board opens
+      case 'cutboard': { const ob = tileAt(s.world, o.x, o.y).obj; if ((!S.onBoard(ob) || (ob.chop && it?.kind === 'crop')) && S.boardTakes(it)) { const r = S.putOnBoard(s, o.x, o.y, this.selected, this.shiftHeld ? 99 : 1); if (r.msg) this.ui.toast(r.msg); if (!r.ok) return true; this.sound.play('rackPlace'); this.save(); } this.ui.openCutboard(o.x, o.y); return true; }   // Build 251: bread in hand goes on, and the board opens
       case 'mill': case 'crock': case 'bowl': case 'oven': {
         const ob = tileAt(s.world, o.x, o.y).obj, act = (r, snd) => { if (r.msg) this.ui.toast(r.msg); if (r.ok) { if (r.float) this.addFloat(r.float, o.x + 0.5, o.y - 0.6, '#f6c453'); this.sound.play(snd); this.save(); } return true; };
         if (o.kind === 'mill') { if (it?.kind === 'crop') return act(S.loadMill(s, o.x, o.y, this.selected), 'rackPlace'); if (!it && S.flourIn(ob)) return act(S.takeFlour(s, o.x, o.y), 'scoop'); this.ui.openMill(o.x, o.y); return true; }
@@ -1481,14 +1481,15 @@ export class Game {
     if (c.need) {
       const mine = this.action?.type === 'tend' && this.action.x === x && this.action.y === y ? this.action : null, a = mine || (this.coop ? this.coop.others().map(P => P.act).find(q => q?.type === 'tend' && q.x === x && q.y === y) : null), f = a ? Math.min(1, a.t / (a.dur || 1)) : 0;
       if (c.need === 'weed') { const wob = f ? Math.round(Math.sin(now / 45) * (1 + f)) * u : 0; ctx.drawImage(weedSprite(), sx + u + wob, sy + 8 * u - Math.round(f * 3) * u, 8 * u, 8 * u); }
-      else for (let i = 0; i < 4; i++) { const k = now / (f ? 250 : 800) + i * 1.6 + x, bx = sx + Math.round(6 + Math.cos(k) * 4 + (i % 2) * 2) * u, by = sy + Math.round(5 + Math.sin(k * 1.3) * 3 + i * 1.5) * u, red = i === 1;   // beetles, one of them a ladybird
-        const dir = Math.cos(k) > 0 ? 1 : -1, hx = dir > 0 ? bx + 2 * u : bx - u; ctx.fillStyle = '#1a120c'; ctx.fillRect(hx, by, u, u); ctx.fillRect(bx, by + 2 * u, u, u); ctx.fillRect(bx + u, by - u, u, u);   // head, a leg each side
-        ctx.fillStyle = red ? '#d8432e' : '#4e3b26'; ctx.fillRect(bx, by, 2 * u, 2 * u); ctx.fillStyle = red ? '#1a120c' : '#8a7050'; ctx.fillRect(bx + (red ? u : 0), by + (red ? u : 0), u, u); }
+      else for (let i = 0; i < 2; i++) {   // Build 326: caterpillars, inching along the leaves: green with a darker stripe and a dark head, humping as they go
+        const k = now / (f ? 120 : 260) + i * 3 + x, step = Math.floor(k) % 4, dir = i ? -1 : 1, bx = sx + Math.round(i ? 10 - (k % 6) : 3 + (k % 6)) * u, by = sy + (i ? 10 : 6) * u;
+        for (let s2 = 0; s2 < 4; s2++) { const hump = (s2 === 1 || s2 === 2) && step % 2 ? -u : 0, px = bx - dir * s2 * u; ctx.fillStyle = '#2c4a14'; ctx.fillRect(px - u * 0, by + hump - u, u, u); ctx.fillStyle = s2 % 2 ? '#7fbf2e' : '#a8dc4a'; ctx.fillRect(px, by + hump, u, u * 2); }
+        ctx.fillStyle = '#3a2416'; ctx.fillRect(bx + dir * u, by, u, u * 2); ctx.fillStyle = '#ffe9a8'; ctx.fillRect(bx + dir * u, by, u, u); }
     }
     if (F && F.x === x && F.y === y) { const k = (now - F.at) / 600; if (k >= 1) { this.tendFx = null; return; }
       ctx.save(); ctx.globalAlpha = 1 - k;
       if (F.need === 'weed') { ctx.translate(sx + 5 * u + k * 10 * u, sy + 9 * u - Math.sin(k * Math.PI) * 10 * u); ctx.rotate(k * 4); ctx.drawImage(weedSprite(), -4 * u, -4 * u, 8 * u, 8 * u); }
-      else { ctx.fillStyle = '#231a12'; for (const [dx, dy] of [[-1, -1], [1, -1.4], [0.2, -1.8]]) ctx.fillRect(sx + Math.round(8 + dx * k * 10) * u, sy + Math.round(8 + dy * k * 8) * u, 2 * u, u); }
+      else { ctx.fillStyle = '#8ac43a'; for (const [dx, dy] of [[-1, -1], [1, -1.4]]) ctx.fillRect(sx + Math.round(8 + dx * k * 10) * u, sy + Math.round(8 + dy * k * 8) * u, 2 * u, u); }
       ctx.restore(); }
   }
   // Build 318: what lies dropped on the ground, bobbing a little over its shadow

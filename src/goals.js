@@ -13,7 +13,7 @@ const bredHarvested = state => Object.entries(state.stats.crops || {}).some(([id
 export const GOAL_CHAPTERS = [
   { title: 'Getting going', reward: { money: 50 }, goals: [
     { key: 'harvest20', title: 'Harvest 20 crops', hint: 'Keep the beds watered and pick what ripens.', of: 20, have: s => s.stats.harvests || 0 },
-    { key: 'tend5', title: 'Tend 5 plants', hint: 'A weed or bugs on a growing plant: click it to see to it. It grows on, and may ripen with a star.', of: 5, have: s => s.stats.tended || 0 },
+    { key: 'tend5', title: 'Tend 5 plants', hint: 'A weed or caterpillars on a growing plant: click it to see to it. It grows on, and may ripen with a star.', of: 5, have: s => s.stats.tended || 0 },
     { key: 'earn100', title: 'Earn $100', hint: 'The cart buys what is in the crate overnight; your stall at the market pays more.', of: 100, have: s => Math.floor(s.lifetime || 0), money: true } ] },
   { title: 'A bigger farm', reward: { money: 120 }, goals: [
     { key: 'beds20', title: 'Have 20 beds', hint: 'Hoe more of your land. More beds, more to sell.', of: 20, have: s => count(s, t => t.tilled) },

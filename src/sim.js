@@ -1034,7 +1034,7 @@ export function tendCrop(state, x, y) {
   if (!spend(state, TD.energy)) return fail('Too tired');
   const was = c.need; delete c.need; delete c.needAt; c.tends = Math.min(TD.maxTends, (c.tends || 0) + 1); c.growth = Math.min(99.9, c.growth + TD.growth);
   state.stats.tended = (state.stats.tended || 0) + 1;
-  return { ok: true, msg: '', float: was === 'weed' ? 'Weeded' : 'Bugs off', need: was };
+  return { ok: true, msg: '', float: was === 'weed' ? 'Weeded' : 'Caterpillars off', need: was };
 }
 function harvestOrInspect(state, t, x, y) {
   if (t.crop && !t.crop.dead && t.crop.growth >= 100) return harvest(state, t, x, y);
