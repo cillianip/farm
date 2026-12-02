@@ -817,7 +817,7 @@ export function henSprite(look = 0, frame = 0) {
 // The coop (16×24): a plank henhouse on short legs under a red roof, its door with a ramp down to the grass, a nest box
 // on its side that shows eggs when there are some, and a trough in front: `feed` 0 empty, 1 some grain, 2 full.
 export function coopSprite(eggs = 0, feed = 0) {
-  return sprite(`coop${eggs ? 1 : 0}:${feed}`, 16, 24, P => {
+  return sprite(`coop2${eggs ? 1 : 0}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart
     const W = '#b98250', Wl = '#8f5f34', Wh = '#d6a26a', D = '#4a2c16', R = '#c4553c', Rl = '#9a3c2c', Rh = '#e0806a', O = '#5a2418', dark = '#2a1a10';
     P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
     for (const x of [2, 12]) { P.rect(x, 18, 2, 5, Wl); P.px(x + 1, 18, D); }
@@ -830,8 +830,6 @@ export function coopSprite(eggs = 0, feed = 0) {
     if (eggs) { P.px(11, 13, '#f3ead8'); P.px(12, 12, '#fffaf0'); P.px(12, 13, '#d8c9ad'); }
     for (let r = 0; r < 9; r++) { const x0 = Math.max(0, 7 - r), x1 = Math.min(15, 8 + r); P.rect(x0, r, x1 - x0 + 1, 1, r === 8 ? Rl : r % 2 ? R : Rh); P.px(x0, r, O); P.px(x1, r, O); }
     P.rect(7, 0, 2, 1, O);
-    P.rect(9, 20, 6, 3, '#7c828e'); P.rect(9, 20, 6, 1, '#a3a9b4'); P.rect(9, 22, 6, 1, '#4c5260'); P.px(9, 21, '#4c5260'); P.px(14, 21, '#4c5260');   // the trough
-    if (feed) { P.rect(10, 20, 4, 1, '#e2b648'); P.px(11, 20, '#f4d880'); if (feed > 1) { P.rect(10, 19, 4, 1, '#e2b648'); P.px(11, 18, '#f4d880'); P.px(12, 18, '#e2b648'); P.px(12, 19, '#f4d880'); P.px(10, 19, '#b88a2e'); } }
   });
 }
 // An egg (6×7) and a pocket icon of three in straw
@@ -843,6 +841,18 @@ export const henEggIcon = () => sprite('egg-icon3', 16, 16, P => {
 });
 export const henIcon = (look = 1) => sprite(`hen-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(henSprite(look, 0), 0, 1));
 export const coopIcon = () => fitIcon('coop', coopSprite(1, 2));
+// Build 327: the feeder (16×16): a wooden trough on two trestles, grain heaped in it by how full it is (0 empty, 1 some, 2 full)
+export function feederSprite(feed = 0) {
+  return sprite(`feeder${feed}`, 16, 16, P => {
+    const W = '#b98250', Wl = '#8f5f34', Wh = '#d6a26a', D = '#4a2c16', G = '#e2b648', Gh = '#f4d880', Gd = '#b88a2e';
+    P.rect(1, 14, 14, 2, 'rgba(30,20,10,0.28)');
+    for (const x of [2, 12]) { P.rect(x, 10, 2, 5, Wl); P.px(x, 14, D); P.px(x + 1, 14, D); }   // the trestles
+    P.rect(1, 6, 14, 2, D); P.rect(2, 7, 12, 1, '#2a1a10');   // the open top, dark inside
+    if (feed) { P.rect(2, 7, 12, 1, G); P.px(4, 7, Gh); P.px(9, 7, Gh); if (feed > 1) { P.rect(3, 6, 10, 1, G); P.rect(5, 5, 6, 1, G); P.px(6, 5, Gh); P.px(8, 6, Gh); P.px(11, 6, Gd); } }
+    P.rect(1, 8, 14, 4, W); P.rect(1, 8, 14, 1, Wh); P.rect(1, 11, 14, 1, Wl); P.rect(0, 7, 1, 5, Wl); P.rect(15, 7, 1, 5, D); P.px(5, 9, Wl); P.px(10, 10, Wl);   // the trough's front planks
+  });
+}
+export const feederIcon = () => feederSprite(2);
 // The generator (16×20): a boxed motor in red iron on skids, a coil window, a stack; frames puff. Tiers change the
 // shape (Build 87): II bolts a flywheel on the side, III is a longer block with a gold rim, two windows and two stacks.
 export function generatorSprite(frame = 0, level = 0) {

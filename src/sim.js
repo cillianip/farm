@@ -18,7 +18,7 @@ import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake } f
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
-import { newCoop, coopTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
+import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
 export * from './hens.js';   // Build 316
 import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
@@ -906,11 +906,11 @@ export function useItem(state, slotIndex, x, y) {
     t.tilled = false; t.fert = null; t.obj = { kind: 'generator', level: item.level || 0 }; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: generatorLive(state, x, y) ? '' : 'Lay line from it: pickers and hoppers stand on the line', float: 'Set' };
   }
-  if (item.kind === 'coop') {   // Build 316: on open grass; the hens need more of it round about
+  if (item.kind === 'coop' || item.kind === 'feeder') {   // Build 316: on open grass; the hens need more of it round about (Build 327: and the feeder)
     if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor || inVanYard(x, y) || inBayGround(x, y)) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
     if (!spend(state, E.place)) return fail('Too tired');
-    removeFromSlot(state.inventory, slotIndex, 1); t.obj = newCoop(); state.beltRev = (state.beltRev || 0) + 1;
-    return { ok: true, msg: 'Hens need room: each wants ' + CONFIG.hens.room + ' tiles of open grass near the coop', float: 'Set' };
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = item.kind === 'feeder' ? newFeeder() : newCoop(); state.beltRev = (state.beltRev || 0) + 1;
+    return { ok: true, msg: item.kind === 'feeder' ? `It feeds the hens of a coop within ${CONFIG.hens.feedReach} of it: grain in by hand or by belt` : 'Hens need room: each wants ' + CONFIG.hens.room + ' tiles of open grass near the coop, and a feeder close by', float: 'Set' };
   }
   if (item.kind === 'hen') return fail('Click a coop with her to move her in');
   if (item.kind === 'seedrack' || item.kind === 'compostbin') {   // Build 195: another seed rack or compost bin, on open grass
@@ -1117,7 +1117,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['coop', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['coop', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1660,7 +1660,7 @@ export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proof
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
-  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'coop' ? 'coop' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : FACTORY.includes(o?.kind) ? o.kind : null;
+  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'feeder' ? 'feeder' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : FACTORY.includes(o?.kind) ? o.kind : null;
 }
 export function beltNet(state, shape = false) {
   const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
@@ -1724,7 +1724,7 @@ function layBeltDir(state, x, y) {
       lt.bdir = toNew; return toNew; }   // else the last one turns to this, and this goes on the same way
   }
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === (i + 2) % 4) return n.bdir; }   // carry on from a belt pointing in
-  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet', 'coop']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
+  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet', 'feeder']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === i) return i; }   // right behind a run, in line: feed it (one alongside stays its own)
   return FACE_DIR[state.player.dir] ?? 1;
 }
@@ -1872,7 +1872,7 @@ function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which s
   if (n.obj?.kind === 'dispatch') return dispatchTake(state, n.obj, load);   // Build 254
   if (FACTORY.includes(n.obj?.kind)) return factoryTake(state, n.obj, load, side);
   if (n.obj?.kind === 'mill') return millTake(state, n.obj, load);   // Build 248: grain in
-  if (n.obj?.kind === 'coop') return coopTake(state, n.obj, load);   // Build 316: grain into the trough
+  if (n.obj?.kind === 'feeder') return feederTake(state, n.obj, load);   // Build 316: grain into the trough (Build 327: the feeder's)
   if (n.obj?.kind === 'sugarworks') return sugarWorksTake(state, n.obj, load);   // Build 245: root crops in; the rest wait on the belt
   if (n.obj?.kind === 'dryer') {   // Build 208: in the line. With a belt leading on, it takes what is worth drying while its top
     // has room; everything else (bland crops, dried ones, what doesn't fit) goes on its tray and out the far side
@@ -2573,7 +2573,7 @@ export function makeModelFarm() {
   state.van = state.van || { level: 0, bed: [] }; parkVan(state);
   { const ok = (x, y) => { const t = tile(x, y); return t && roamable(state, x, y) && !t.pipe && !t.line; };   // Build 316: a coop of four hens on open grass, corn in the trough and eggs in the nest
     let at = null; for (let y = 4; y < w.h - 4 && !at; y++) for (let x = 4; x < w.w - 4 && !at; x++) { let n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (ok(x + dx, y + dy)) n++; if (n === 25) at = { x, y }; }
-    if (at) { const corn = crop('corn'); tile(at.x, at.y).obj = { kind: 'coop', hens: [{ look: 0 }, { look: 1 }, { look: 2 }, { look: 1 }], feed: [{ species: corn.id, q: 0, qty: 30 }], eggs: [{ species: corn.id, q: 0, qty: 6 }], born: 4 }; state.modelCoop = at; } }
+    if (at) { const corn = crop('corn'); tile(at.x, at.y).obj = { kind: 'coop', hens: [{ look: 0 }, { look: 1 }, { look: 2 }, { look: 1 }], eggs: [{ species: corn.id, q: 0, qty: 6 }], born: 4 }; tile(at.x + 2, at.y + 1).obj = { kind: 'feeder', feed: [{ species: corn.id, q: 0, qty: 30 }] }; state.modelCoop = at; } }   // Build 327: its feeder beside it
   state.lineRev = 1; state.beltRev = 1; state.pipeRev = 1;
   state.player.x = 29.5; state.player.y = 28.5; state.player.dir = 'up';
   state.minutes = (dayOf(state) - 1) * 1440 + 9 * 60;

@@ -53,6 +53,7 @@ export function itemName(it, species) {
   if (it.kind === 'egg') return `${species[it.species]?.name || 'Grain'}-fed eggs${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 316
   if (it.kind === 'hen') return 'Hen';
   if (it.kind === 'coop') return 'Coop';
+  if (it.kind === 'feeder') return 'Feeder';
   if (it.kind === 'product') return `Dried ${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'fert') return it.fert.name;
   if (it.kind === 'sprinkler') return CONFIG.sprinkler.tiers[it.level || 0].name;

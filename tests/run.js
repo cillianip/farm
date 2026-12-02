@@ -3680,11 +3680,12 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   const o = tile(cx, cy).obj; assert.equal(o.kind, 'coop');
   addItem(s.inventory, { kind: 'hen', qty: 5 }); const hi = () => s.inventory.slots.findIndex(i => i?.kind === 'hen');
   for (let k = 0; k < HC.perCoop; k++) assert.ok(S.addHen(s, hi(), cx, cy).ok); assert.match(S.addHen(s, hi(), cx, cy).msg, /houses 4/);
-  assert.ok(!S.feedCoop(s, s.inventory.slots.findIndex(i => i?.kind === 'seed'), cx, cy).ok, 'seeds are not feed');
+  tile(cx + 1, cy + 2).obj = { kind: 'feeder', feed: [] }; const fd = tile(cx + 1, cy + 2).obj; s.beltRev = (s.beltRev || 0) + 1;   // Build 327: the grain in a feeder of its own
+  assert.ok(!S.feedFeeder(s, s.inventory.slots.findIndex(i => i?.kind === 'seed'), cx + 1, cy + 2).ok, 'seeds are not feed');
   s.inventory.slots = s.inventory.slots.map(i => i?.kind === 'seed' || i?.kind === 'hen' ? null : i);
-  addItem(s.inventory, { kind: 'crop', species: corn.id, q: 0, qty: 6 }); assert.ok(S.feedCoop(s, s.inventory.slots.findIndex(i => i?.kind === 'crop' && i.species === corn.id), cx, cy).ok); assert.equal(S.feedIn(o), 6);
+  addItem(s.inventory, { kind: 'crop', species: corn.id, q: 0, qty: 6 }); assert.ok(S.feedFeeder(s, s.inventory.slots.findIndex(i => i?.kind === 'crop' && i.species === corn.id), cx + 1, cy + 2).ok); assert.equal(S.feedIn(fd), 6); assert.equal(S.coopView(s, cx, cy).feed, 6);
   assert.equal(S.coopView(s, cx, cy).happy, 4, '24 tiles of grass, 16 needed');
-  let r = S.sleep(s); assert.equal(r.hens.laid, 4); assert.equal(S.eggsIn(o), 4); assert.equal(S.feedIn(o), 2);
+  let r = S.sleep(s); assert.equal(r.hens.laid, 4); assert.equal(S.eggsIn(o), 4); assert.equal(S.feedIn(fd), 2);
   assert.ok(S.takeEggs(s, cx, cy).ok); const egg = s.inventory.slots.find(i => i?.kind === 'egg'); assert.equal(egg.qty, 4); assert.equal(itemName(egg, s.species), 'Sweetcorn-fed eggs');
   assert.equal(salePrice(s, egg), salePrice(s, { kind: 'crop', species: corn.id, q: 0 }) * HC.eggMult);
   // cramped: beds all round leave room for one hen; she lays, the rest eat and lay nothing
@@ -3700,7 +3701,7 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   t2(X + 3, y0).obj = { kind: 'coop', hens: [{ look: 0 }], feed: [], eggs: [{ species: corn2.id, q: 0, qty: 2 }] }; t2(X + 6, y0).obj = { kind: 'hopper', held: [] }; t2(X + 6, y0 + 1).obj = { kind: 'dcrate', items: [] }; s2.lineRev = (s2.lineRev || 0) + 1; s2.beltRev = (s2.beltRev || 0) + 1;
   s2.minutes = (S.dayOf(s2) - 1) * 1440 + 9 * 60; s2.beltClock = 0; for (let i = 0; i < CONFIG.power.belt.stepMinutes * 12; i++) tickMinutes(s2, 1);
   assert.equal(S.eggsIn(t2(X + 3, y0).obj), 0, 'eggs out'); const items = t2(X + 6, y0 + 1).obj.items; assert.ok(items.some(i => i.product === 'egg' && i.qty === 2), JSON.stringify(items)); assert.ok(S.priceCrate(s2, items).lines.some(l => /-fed eggs/.test(l.name)));
-  const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.coopTake(s2, t2(X + 3, y0).obj, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
+  const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.feederTake(s2, { kind: 'feeder', feed: [] }, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
 });
 await test('Build 326: the board takes crops one at a time (shift for as many as fit), more of the same joining them, not another crop', () => {
   const s = arm(newFarm(18)), W = s.world, carrot = byName(s, 'Carrot'), turnip = byName(s, 'Turnip'), inv = s.inventory.slots; s.player.x = X + 0.5; s.player.y = Y + 1.5;
@@ -3710,6 +3711,19 @@ await test('Build 326: the board takes crops one at a time (shift for as many as
   assert.ok(S.putOnBoard(s, X, Y, 2).ok); assert.equal(o.chop.cuts.length, 2);
   assert.ok(!S.putOnBoard(s, X, Y, 3).ok, 'one crop at a time');
   assert.ok(S.putOnBoard(s, X, Y, 2, 99).ok); assert.equal(o.chop.cuts.length, 5); assert.equal(inv[2], null);
+});
+await test('Build 327: a hen is where the clock says, the same on every screen, walking across then up or down; picked up she keeps her look and moves into another coop', () => {
+  const s = arm(newFarm(19)), W = s.world, T = (x, y) => W.tiles[y * W.w + x], cx = X + 2, cy = Y + 2;
+  for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = T(x, y); t.tilled = false; t.crop = null; t.obj = null; }
+  T(cx, cy).obj = { kind: 'coop', hens: [{ look: 2 }], eggs: [] }; s.beltRev = (s.beltRev || 0) + 1; s.minutes = (S.dayOf(s) - 1) * 1440 + 10 * 60;
+  const tiles = S.roamOf(s).get(cy * W.w + cx); const a = S.henPos(s, cx, cy, 0, tiles), b = S.henPos(s, cx, cy, 0, tiles);
+  assert.deepEqual(a, b, 'the same everywhere'); let diag = 0, moves = 0;
+  for (let m = 0; m < 120; m += 0.1) { const p = S.henPos(s, cx, cy, 0, tiles, s.minutes + m), q = S.henPos(s, cx, cy, 0, tiles, s.minutes + m + 0.1); if (p.walking && q.walking) { moves++; if (Math.abs(q.x - p.x) > 1e-6 && Math.abs(q.y - p.y) > 1e-6) diag++; } assert.ok(Math.abs(p.x - cx - 0.5) <= 3 && Math.abs(p.y - cy - 0.5) <= 3, 'on the coop\'s grass'); }
+  assert.ok(moves > 20 && diag <= moves * 0.1, `across, then up or down: ${diag} of ${moves} steps turned a corner`);
+  const p = S.henPos(s, cx, cy, 0, tiles); s.player.x = p.x; s.player.y = p.y + 0.5; s.inventory.slots = s.inventory.slots.map(() => null);
+  assert.ok(S.pickHen(s, cx, cy, 0).ok); assert.equal(T(cx, cy).obj.hens.length, 0); const it = s.inventory.slots.find(i => i?.kind === 'hen'); assert.equal(it.level, 2);
+  s.player.x = cx + 0.5; s.player.y = cy + 1.4; assert.ok(S.addHen(s, s.inventory.slots.indexOf(it), cx, cy).ok); assert.equal(T(cx, cy).obj.hens[0].look, 2, 'her look kept');
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; assert.ok(!S.pickHen(s, cx, cy, 0).ok, 'roosting at night'); assert.ok(S.pickHen(s, cx, cy, 0, true).ok, 'but from the coop itself');
 });
 await test('Build 325: the seed book stops at +20%; apple, cherry and peach are basics, small trees picked again and again, priced among the other trees', () => {
   const s = newFarm(17), carrot = byName(s, 'Carrot');
