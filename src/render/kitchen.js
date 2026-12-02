@@ -62,20 +62,21 @@ export function jarSprite(colours = null) {
     P.px(4, 6, '#ffffff'); P.px(4, 7, 'rgba(255,255,255,0.6)');   // shine
   });
 }
-// Build 262: a tub of soup (16×16): clear, wider at the top, a white lid, the soup showing through with bits in it,
-// your label round the middle. Empty, it is clear
+// Build 262: a tub of soup (16×16). Build 330: low and wide, a deli tub, not a cup: the soup seen from above through
+// its clear lid, bits in it, a short body with your label round it. Empty, it is clear
 export const soupColour = (c, d = 0) => { const [h, s, l] = c || [30, 0.5, 0.5]; return hsl(h, Math.min(0.75, s * 0.85), Math.max(0.2, Math.min(0.72, l * 0.85 + 0.1 + d))); };
 export function tubSprite(colours = null) {
   const a = colours?.[0], b = colours?.[1];
-  return sprite(`tub:${ckey(a)}:${ckey(b)}`, 16, 16, P => {
-    const lid = '#f4f1ea', lidLo = '#c9c4b8', edge = '#9fb0b6', clear = '#dcecef';
-    P.rect(1, 3, 14, 2, lid); P.rect(1, 3, 14, 1, '#ffffff'); P.rect(1, 5, 14, 1, lidLo); P.rect(3, 2, 10, 1, lidLo);   // the lid, pressed on
-    for (let y = 6; y < 15; y++) { const i = Math.floor((y - 6) / 4), x0 = 2 + i, w = 12 - i * 2; P.rect(x0, y, w, 1, a ? soupColour(a, y < 8 ? 0.04 : 0) : clear); P.px(x0, y, edge); P.px(x0 + w - 1, y, edge); }
-    P.rect(4, 14, 8, 1, edge);
-    if (a) { const bit = b ? soupColour(b, -0.12) : soupColour(a, -0.16); for (const [x, y] of [[4, 7], [9, 8], [6, 12], [10, 12], [5, 13]]) P.px(x, y, bit); P.px(11, 7, soupColour(a, 0.16)); }
-    else { P.rect(4, 7, 1, 6, '#ffffff'); }
-    P.rect(3, 9, 10, 2, '#f5e6c3'); P.rect(3, 9, 10, 1, '#fbf0d6'); P.rect(5, 10, 6, 1, '#4f7a3a');   // the label: your farm's
-    P.px(3, 7, 'rgba(255,255,255,0.7)');
+  return sprite(`tub2:${ckey(a)}:${ckey(b)}`, 16, 16, P => {
+    const rim = '#f4f1ea', rimLo = '#c9c4b8', edge = '#8c9ca3', clear = '#dcecef', top = d => a ? soupColour(a, d) : clear, side = d => a ? soupColour(a, d - 0.06) : '#c8dde1';
+    P.rect(2, 15, 12, 1, 'rgba(30,20,10,0.25)');
+    P.rect(3, 4, 10, 1, edge); P.rect(1, 5, 2, 1, edge); P.rect(13, 5, 2, 1, edge); P.px(1, 6, edge); P.px(14, 6, edge);   // the lid's flat round top
+    P.rect(3, 5, 10, 1, top(0.08)); P.rect(2, 6, 12, 1, top(0)); P.px(3, 5, 'rgba(255,255,255,0.8)'); P.px(4, 5, 'rgba(255,255,255,0.5)');   // the soup through it
+    if (a) { const bit = b ? soupColour(b, -0.14) : soupColour(a, -0.2); for (const [x, y] of [[6, 5], [10, 5], [8, 6], [12, 6], [4, 6]]) P.px(x, y, bit); P.px(9, 5, soupColour(a, 0.2)); }
+    P.rect(1, 7, 14, 1, rim); P.rect(1, 8, 14, 1, rimLo);   // the lid's rim, pressed on
+    P.rect(2, 9, 12, 5, side(0)); P.rect(2, 9, 1, 5, edge); P.rect(13, 9, 1, 5, edge); P.rect(3, 14, 10, 1, edge);   // the short body
+    P.rect(3, 9, 1, 5, 'rgba(255,255,255,0.45)'); P.rect(12, 9, 1, 5, 'rgba(0,0,0,0.12)');
+    P.rect(4, 10, 8, 2, '#f5e6c3'); P.rect(4, 10, 8, 1, '#fbf0d6'); P.rect(6, 11, 4, 1, '#4f7a3a');   // the label: your farm's
   });
 }
 // Build 266: the stick blender (16×16): a cream handle with a green button, a steel shaft, the blade's bell at its foot, on the slant
