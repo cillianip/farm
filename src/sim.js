@@ -221,6 +221,7 @@ export function migrate(state) {
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
+  for (const sp of Object.values(state.species || {})) if ((sp.genome?.gen || 0) > CONFIG.genetics.softFrom) { const f = makeSpecies(sp.genome, { name: sp.name }); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; }   // Build 334: crops bred past the soft cap priced by it
   catchUpGoals(state);   // Build 323: a farm under way passes the goals it has already met
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
     if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }

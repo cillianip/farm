@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 331,
+  build: 334,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -365,6 +365,7 @@ export const CONFIG = {
     // sells about 15–22% dearer than its blend would, and the step passes down.
     vigorStep: 0.3, vigorJitter: 0.15, vigorFade: 0.85, vigorValue: 0.5,
     generationRarity: 3.5, maxGenerationRarity: Infinity,   // each generation adds this much rarity: about ×1.5 on the price, uncapped (the Cookie Clicker curve)
+    softFrom: 10, softSpan: 8,   // Build 334: a soft cap. Past generation softFrom each generation adds less (softSpan / (softSpan + gens past it) of the full step): ×1.5 a generation at 10, about ×1.25 at 20, ×1.1 at 40, never quite stopping
     // No premium for care genes: the cart buys a carrot and cannot tell how often it was watered. Thirst and hardiness pay
     // in your time (fewer pours, fewer withered beds), not in the price.
     breederSeedsOnSuccess: [2, 4],
