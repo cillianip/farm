@@ -4,7 +4,7 @@
 import { tileAt, isTree, viewBounds, YARD, BUILDINGS, CHUNK, chunkOfTile, ownsChunk, chunkInRange, chunkOrigin, isOwnedFarmland, CHUNK_RANGE, vanSpotOf } from '../world.js';
 import * as S from '../sim.js';
 import { drawText, textWidth } from './font.js';
-import { FARMER_TAGS, playerLook } from './sprites.js';
+import { lookTag, FARMER_TAGS, playerLook } from './sprites.js';
 
 export const MAP_GROUPS = [
   { name: 'Fields', items: [['Farmland', '#6fa04a'], ['Beds', '#7a5230'], ['Crops', '#8cc43e'], ['Machines and belts', '#46405a']] },
@@ -153,8 +153,8 @@ export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Bu
   { const Hs = BUILDINGS.house; label('HOUSE', Hs.x + Hs.w / 2 - V.x0, Hs.y - V.y0 + 1.5, '#f5e6c3'); }
   // pins: your friends in their shirt colours, and you
   const pin = (px, py, col, you) => { const r = Math.round(z * 0.55), cx = Math.round(px), cy = Math.round(py - r - 2); R(cx - 1, cy + r - 1, 3, r + 2, '#1c140e'); for (let yy = -r - 1; yy <= r + 1; yy++) for (let xx = -r - 1; xx <= r + 1; xx++) { const d = xx * xx + yy * yy; if (d <= (r + 1) * (r + 1)) P(cx + xx, cy + yy, '#1c140e'); } for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) if (xx * xx + yy * yy <= r * r) P(cx + xx, cy + yy, col); R(cx - 1, cy - 1, 3, 3, '#ffffff'); if (you) { const tw = textWidth('YOU', 1); R(cx - tw / 2 - 2, cy - r - 10, tw + 4, 8, '#1c140e'); drawText(ctx, 'YOU', cx - tw / 2, cy - r - 9, '#ffffff', 1, null); } };
-  for (const Q of others) pin((Q.x - V.x0) * z, (Q.y - V.y0) * z, FARMER_TAGS[(Q.look || 0) % FARMER_TAGS.length], false);
-  const p = state.player; if (p) pin((p.x - V.x0) * z, (p.y - V.y0) * z, FARMER_TAGS[playerLook() % FARMER_TAGS.length] || '#d9453d', true);
+  for (const Q of others) pin((Q.x - V.x0) * z, (Q.y - V.y0) * z, lookTag(Q.look), false);
+  const p = state.player; if (p) pin((p.x - V.x0) * z, (p.y - V.y0) * z, lookTag(playerLook()) || '#d9453d', true);
   ctx.restore();
   // the title and a compass, on the parchment
   { const name = state.player?.name ? `${state.player.name.toUpperCase()}'S FARM` : 'YOUR FARM', day = `DAY ${S.dayOf(state)}`, ts = 2, tw = textWidth(name, ts); drawText(ctx, name, pad, pad - 2, '#3b2314', ts, null); drawText(ctx, day, pad + tw + 10, pad + 3, '#8c5a2b', 1, null);

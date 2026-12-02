@@ -226,7 +226,8 @@ await test('money formats and titles', () => {
 await test('the sale price is the species value, stars and the seed book bonus', () => {
   const s = newFarm(1); const carrot = byName(s, 'Carrot');
   assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value) < 1e-9, 'no bonus yet');
-  s.discovered.push('made-up'); assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value * (1 + CONFIG.economy.seedBookBonusPerSpecies)) < 1e-9, 'one discovery');
+  s.species.bought = { id: 'bought', name: 'Bought', value: 1, genome: carrot.genome }; s.discovered.push('bought'); assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value) < 1e-9, 'Build 324: a bought one adds nothing');
+  s.species.bred = { id: 'bred', name: 'Bred', value: 1, genome: carrot.genome, parents: [carrot.id, carrot.id] }; s.discovered.push('bred'); assert.ok(Math.abs(salePrice(s, { species: carrot.id }) - carrot.value * (1 + CONFIG.economy.seedBookBonusPerSpecies)) < 1e-9, 'one bred');
   assert.ok(Math.abs(salePrice(s, { species: carrot.id, q: 2 }) / salePrice(s, { species: carrot.id }) - (1 + 2 * CONFIG.fertiliser.qualityStarValue)) < 1e-9, 'two stars');
 });
 await test('a deed claims only a plot touching your land, and the trees come down', () => {
@@ -836,7 +837,7 @@ await test('breeding pays: each generation steps the price up about ×1.5, and t
   for (let gen = 1; gen <= 6; gen++) { const step = v(gen) / v(gen - 1); assert.ok(step > 1.4 && step < 1.6, `gen ${gen}: ×${step.toFixed(2)}`); }
   assert.ok(v(5) > 5 * v(0), 'five generations: more than five times the starter');
   const s = newFarm(25); const n0 = s.discovered.length, carrot = byName(s, 'Carrot');
-  const p0 = S.salePrice(s, { species: carrot.id }); s.discovered.push('x1', 'x2'); const p1 = S.salePrice(s, { species: carrot.id });
+  const p0 = S.salePrice(s, { species: carrot.id }); for (const id of ['x1', 'x2']) s.species[id] = { id, name: id, value: 1, genome: carrot.genome, parents: [carrot.id] }; s.discovered.push('x1', 'x2'); const p1 = S.salePrice(s, { species: carrot.id });
   assert.ok(Math.abs(p1 / p0 - (1 + 2 * CONFIG.economy.seedBookBonusPerSpecies)) < 1e-9, `${p0} → ${p1}`); assert.equal(s.discovered.length, n0 + 2);
 });
 await test('old saves: bred species named by the family table are renamed after their parents', () => {
@@ -2810,11 +2811,10 @@ await test('Build 236: a seed gate gives a crop its own ratio (0 keeps none, 1 k
 });
 await test('Build 237: a new farm has the stall and contract board to buy and the cellar and Exchange to earn; an old save keeps all it had; a bulk order is sized to what you sell a night, pays its bigger bonus and takes no slot', async () => {
   const CAT = await import('../src/catalog.js'), M = await import('../src/market.js'), CZ = await import('../src/casino.js'), HL = await import('../src/hall.js');
-  const s = S['createState'](5); assert.deepEqual(s.unlocks, {}); s.money = 5000;
-  assert.equal(S.stallOpen(s), false); s.market.at = true; assert.equal(M.setOpen(s, true).ok, false, 'no licence, no stall'); s.market.at = false;
+  const s = S['createState'](5); assert.deepEqual(s.unlocks, { stall: true }, 'Build 320: the stall from the start'); s.money = 5000;
+  assert.ok(S.stallOpen(s)); assert.ok(!CAT.catalog(s).some(i => i.id === 'stall'), 'no licence to buy');
   assert.ok(CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'the board needs the truck');
-  assert.ok(CAT.placeOrder(s, 'stall').ok); s.truck = { level: 0, bed: [] }; assert.ok(!CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'with the truck'); assert.ok(CAT.placeOrder(s, 'contracts').ok);
-  assert.equal(CAT.catalog(s).find(i => i.id === 'stall').blocked, 'You have it');
+  s.truck = { level: 0, bed: [] }; assert.ok(!CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'with the truck'); assert.ok(CAT.placeOrder(s, 'contracts').ok);
   s.minutes = 20 * 60; S.sleep(s); S.collectParcels(s);
   assert.ok(S.stallOpen(s) && S.contractsOn(s), 'delivered: ' + JSON.stringify(s.unlocks));
   assert.ok(S.contractsOf(s).offers.length > 0, 'offers on the board once it is up');
@@ -3701,6 +3701,57 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   s2.minutes = (S.dayOf(s2) - 1) * 1440 + 9 * 60; s2.beltClock = 0; for (let i = 0; i < CONFIG.power.belt.stepMinutes * 12; i++) tickMinutes(s2, 1);
   assert.equal(S.eggsIn(t2(X + 3, y0).obj), 0, 'eggs out'); const items = t2(X + 6, y0 + 1).obj.items; assert.ok(items.some(i => i.product === 'egg' && i.qty === 2), JSON.stringify(items)); assert.ok(S.priceCrate(s2, items).lines.some(l => /-fed eggs/.test(l.name)));
   const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.coopTake(s2, t2(X + 3, y0).obj, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
+});
+await test('Build 325: the seed book stops at +20%; apple, cherry and peach are basics, small trees picked again and again, priced among the other trees', () => {
+  const s = newFarm(17), carrot = byName(s, 'Carrot');
+  for (let k = 0; k < 15; k++) { const id = 'b' + k; s.species[id] = { id, name: id, value: 1, genome: carrot.genome, parents: [carrot.id] }; s.discovered.push(id); }
+  assert.equal(S.seedBookBonus(s), CONFIG.economy.seedBookBonusMax);
+  for (const k of ['apple', 'cherry', 'peach']) { const b = G.WILD_BASES[k]; assert.equal(b.family, 'tree'); assert.ok(b.regrow); const v = G.makeSpecies(b, { name: k }).value * b.count; assert.ok(v > 10 && v < 40, `${k}: ${v.toFixed(1)} a picking`); }
+});
+await test('Build 323: the notebook goes on as goals, three a chapter; a chapter done pays and opens the next; a ticked goal stays ticked; a farm from before passes what it has done, unpaid', () => {
+  const s = newFarm(15); assert.deepEqual(s.goals, { chapter: 0, done: [] });
+  let v = S.goalsView(s); assert.equal(v.chapter.title, 'Getting going'); assert.ok(v.goals.every(g => !g.done));
+  s.stats.harvests = 20; s.stats.tended = 5; assert.equal(S.goalsCheck(s), null, 'two of three');
+  s.stats.harvests = 0; assert.ok(S.goalsView(s).goals[0].done, 'ticked for good');
+  const m = s.money; s.lifetime = 120; const C = S.goalsCheck(s); assert.equal(C.title, 'Getting going'); assert.equal(s.money, m + 50); assert.equal(s.goals.chapter, 1);
+  assert.equal(S.goalsCheck(s), null, 'paid once'); assert.equal(S.goalsView(s).chapter.title, 'A bigger farm');
+  // an old farm far along: no goals yet; migrate passes the chapters it has met without paying
+  const o = newFarm(16); delete o.goals; o.stats.harvests = 500; o.stats.tended = 50; o.lifetime = 50000; const m0 = o.money;
+  for (let k = 0; k < 25; k++) o.world.tiles[(Y + 1) * o.world.w + X + k % 8 + Math.floor(k / 8) * o.world.w].tilled = true;
+  S.migrate(o); assert.ok(o.goals.chapter >= 1, 'chapter ' + o.goals.chapter); assert.equal(o.money, m0, 'unpaid');
+});
+await test('Build 322: a growing plant now and then wants a hand; seeing to it grows it on and counts toward a star; left alone the want passes', () => {
+  const s = arm(newFarm(14)), W = s.world, carrot = byName(s, 'Carrot'), TD = CONFIG.tend, x = X + 1, y = Y + 1, t = W.tiles[y * W.w + x];
+  t.tilled = true; t.moisture = 60; t.obj = null; t.crop = { speciesId: carrot.id, growth: 40, health: 100, harvests: 0, planted: s.minutes };
+  let n = 0; for (let k = 0; k < 600 && !t.crop.need; k++) { tickMinutes(s, 30); n++; t.crop.growth = 40; t.moisture = 60; }
+  assert.ok(['weed', 'bugs'].includes(t.crop.need), 'a want came up after ' + n + ' half hours');
+  s.player.x = x + 0.5; s.player.y = y + 1.4; const g0 = t.crop.growth, r = S.tendCrop(s, x, y); assert.ok(r.ok, r.msg);
+  assert.equal(t.crop.need, undefined); assert.equal(t.crop.tends, 1); assert.ok(Math.abs(t.crop.growth - (g0 + TD.growth)) < 1e-9); assert.ok(!S.tendCrop(s, x, y).ok, 'nothing to see to now');
+  // left alone, it passes
+  t.crop.need = 'weed'; t.crop.needAt = s.minutes; tickMinutes(s, TD.lastHours * 60 + 31); assert.equal(t.crop.need, undefined);
+  // tends toward a star: with the most tends, the harvest has a star more about three times in four
+  let stars = 0; for (let k = 0; k < 200; k++) { t.crop = { speciesId: carrot.id, growth: 100, health: 100, harvests: 0, tends: TD.maxTends }; s.stats.harvests = k; if (S.harvestYield(s, t, x, y).q > 0) stars++; }
+  assert.ok(stars > 110 && stars < 190, 'stars ' + stars); assert.equal(t.crop.tends, 0, 'counted afresh after a harvest');
+});
+await test('Build 319: a look of your own is a code of seven parts; ready looks stay numbers; anything else reads as the first', async () => {
+  const SP = await import('../src/render/sprites.js');
+  const parts = { skin: 2, hair: 3, style: 1, hat: 2, hatCol: 4, shirt: 5, bib: 6 }, code = SP.lookCode(parts);
+  assert.equal(code, 'c:2.3.1.2.4.5.6'); assert.deepEqual(SP.lookParts(code), parts); assert.equal(SP.normLook(code), code);
+  assert.equal(SP.normLook(3), 3); assert.equal(SP.normLook(SP.LOOK_COUNT + 2), 2); assert.equal(SP.normLook('nonsense'), 0); assert.equal(SP.normLook('c:1.2'), 0);
+  const P = SP.lookPalette(code); assert.equal(P.hairStyle, 'long'); assert.equal(P.hatStyle, 'beanie'); assert.equal(P.shirt, SP.LOOK_PARTS.shirt[5][0]);
+  assert.equal(SP.lookPalette(SP.lookCode({ ...parts, hat: SP.LOOK_PARTS.hat.indexOf('none') })).hat, null, 'no hat');
+  assert.equal(SP.lookPalette(2).hatStyle, 'straw'); assert.equal(SP.lookParts(SP.lookCode(SP.partsOfLook(4))).shirt, SP.partsOfLook(4).shirt, 'a ready look as parts');
+});
+await test('Build 318: Q drops what is in hand in front of you; others pick it up by walking over it, you only once you have stepped away', () => {
+  const s = arm(newFarm(12)), carrot = byName(s, 'Carrot'), p = s.player; p.name = 'Cillian'; p.dir = 'right';
+  addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 5 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop');
+  assert.ok(S.dropHeld(s, ci, false).ok); assert.equal(s.drops.length, 1); assert.equal(s.drops[0].item.qty, 1, 'Shift+Q: one');
+  assert.ok(S.dropHeld(s, ci, true).ok); assert.equal(s.inventory.slots[ci], null); assert.equal(s.drops[1].item.qty, 4); assert.ok(s.drops[1].x > p.x, 'in front');
+  assert.equal(S.pickDrops(s), 0, 'not back into your own hands at once');
+  const x0 = p.x; p.x += 2; S.pickDrops(s); p.x = x0 + 0.6; assert.equal(S.pickDrops(s), 5, 'stepped away and back: both piles'); assert.equal(s.drops.length, 0);
+  assert.ok(!S.dropHeld(s, s.inventory.slots.findIndex(i => !i), true).ok, 'empty hands drop nothing');
+  // someone else picks it up straight away
+  assert.ok(S.dropHeld(s, s.inventory.slots.findIndex(i => i?.kind === 'crop'), true).ok); p.name = 'Sam'; p.x = s.drops[0].x; p.y = s.drops[0].y; assert.equal(S.pickDrops(s), 5);
 });
 await test('Build 315: a fuel tank hooks to one generator beside it, a Power Station by any side, one tank each; the fuel truck fills it at night and the paper counts the bill', () => {
   const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000;

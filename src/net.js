@@ -8,6 +8,7 @@
 // Those go in the code, about 100 characters; the rest is put back from a template on the other side.
 
 export const CODE_TAG = 'F1';
+export const SHAKY_MS = 30000;
 const SEP = '~';
 const SETUPS = { a: 'actpass', c: 'active', p: 'passive' }, SETUP_OF = { actpass: 'a', active: 'c', passive: 'p' };
 const b64u = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -88,7 +89,9 @@ export class Link {
   }
   makePc() {
     const pc = this.pc = new RTCPeerConnection({ iceServers: [] });   // the same router: no outside servers, not even to look up an address
-    pc.onconnectionstatechange = () => { this.onState?.(pc.connectionState, this); if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) setTimeout(() => { if (pc.connectionState !== 'connected') this.close(); }, pc.connectionState === 'disconnected' ? 4000 : 0); };
+    // Build 317: 'disconnected' is often a Wi-Fi blip that mends itself: hold on SHAKY_MS before giving up (it was 4 s, which threw
+    // friends out on any hiccup); 'failed' and 'closed' are final
+    pc.onconnectionstatechange = () => { const st = pc.connectionState; this.onState?.(st, this); clearTimeout(this.drop); if (st === 'failed' || st === 'closed') this.close(); else if (st === 'disconnected') this.drop = setTimeout(() => { if (pc.connectionState !== 'connected') this.close(); }, SHAKY_MS); };
     return pc;
   }
   // the host: a code to send to the guest

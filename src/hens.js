@@ -5,7 +5,7 @@
 // together share it, the first one claiming a tile. A hen without room eats and lays nothing. Grain comes by hand or by
 // belt (the coop is the end of a belt), and eggs go out onto a belt beside the coop that leads away. Hens never die.
 import { CONFIG } from './config.js';
-import { tileAt, isCleared } from './world.js';
+import { tileAt, isCleared, inVanYard, inBayGround } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
@@ -22,7 +22,7 @@ export const henFood = (state, it) => it?.kind === 'crop' && !it.product && stat
 export const henLook = (x, y, n) => hashString(`hen${x},${y},${n}`) % 3;
 // Room to roam: open grass near each coop, each tile to the first coop that reaches it. Cached for ten game minutes.
 const ROAM = new WeakMap();
-export const roamable = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && isCleared(state.world, x, y) && !t.tilled && !t.obj && !t.belt && !t.track && !t.crop && !t.kfloor; };
+export const roamable = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && isCleared(state.world, x, y) && !t.tilled && !t.obj && !t.belt && !t.track && !t.crop && !t.kfloor && !inVanYard(x, y) && !inBayGround(x, y); };   // grass: not the gravel of the bay or the van's yard
 export function roamOf(state) {
   const w = state.world, key = `${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`, c = ROAM.get(state); if (c?.key === key && c.w === w) return c.map;
   const used = new Set(), map = new Map(), R = H().radius;

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 316,
+  build: 326,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -113,6 +113,10 @@ export const CONFIG = {
   fuel: { price: 8, packSize: 5, tank: 7 },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
   hens: { gate: 5000, perCoop: 4, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150 },
+  // Build 322: tending. A growing plant now and then wants a hand (a weed beside it, bugs on its leaves): chance a half hour,
+  // between minGrowth and maxGrowth %, gone by itself after lastHours. Seeing to it: `growth` % more grown at once, and each
+  // tend (up to maxTends) a starPerTend chance of a star more at harvest. Nothing is lost by leaving it.
+  tend: { perHalfHour: 0.02, minGrowth: 8, maxGrowth: 92, lastHours: 8, growth: 6, starPerTend: 0.25, maxTends: 3, seconds: 1.1, energy: 0.5 },
   // The bank, at the delivery sign. One loan at a time: the money comes at once, and every night the bank adds
   // `nightly` of what you owe as interest. Nothing is taken from you: you pay back what you like, when you like, in
   // the catalogue (`payments`, or everything). The rate is the same at every size; bigger loans open once you have
@@ -330,7 +334,7 @@ export const CONFIG = {
     compostBinCost: 60,
     breedCostBase: 5,                 // + rarity-based extra
     seedPriceFraction: 0.35,          // catalogue seed price as a fraction of one harvest's value
-    seedBookBonusPerSpecies: 0.02,    // +2% sale price per species discovered beyond the starters
+    seedBookBonusPerSpecies: 0.02, seedBookBonusMax: 0.2,   // +2% sale price per species you have bred (Build 324: bred only), at most +20% (Build 325)
     rainChance: 0.2,
   },
 

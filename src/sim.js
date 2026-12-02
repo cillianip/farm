@@ -1,7 +1,7 @@
 // The rules of the game: time, growth, actions, the crate and the cart, sleep, breeding, compost. Pure JS, testable in Node.
 import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
-import { createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
+import { inVanYard, inBayGround, createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
 import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
 import { warmthGrowth, starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally } from './economy.js';
@@ -18,8 +18,9 @@ import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake } f
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
-import { newCoop, coopTake, henNight, coopTiles, eggsIn } from './hens.js';
+import { newCoop, coopTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
 export * from './hens.js';   // Build 316
+import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake, flourItem } from './bakery.js';
@@ -28,6 +29,8 @@ export * from './board.js';   // Build 251
 export * from './pie.js';   // Build 294
 export * from './cold.js';   // Build 252
 export * from './planting.js';   // Build 253
+export * from './drops.js';   // Build 318
+export * from './goals.js';   // Build 323
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
 export * from './problems.js';   // Build 260
@@ -78,7 +81,8 @@ export function createState(seed = randomSeed()) {
     crate: { items: [], capacity: CONFIG.crate.capacity, lastSale: null, pickups: 0, pendingPickup: null },   // items: {species, q, qty}; pickups 1 = the cart also comes at noon
     seedRack: { trays: [{ item: null, readyAt: null, startedAt: null }] },   // trays: item {species, q, seeds}, readyAt in game minutes
     guide: { hidden: false, small: false },        // Build 166: the beginner's notebook
-    orders: [], deeds: 0, unlocks: {},   // Build 237: what you have bought or earned your way into (see CONFIG.unlocks)
+    goals: { chapter: 0, done: [] },               // Build 323: the notebook's goals after the basics
+    orders: [], deeds: 0, unlocks: { stall: true },   // Build 237: what you have bought or earned your way into (see CONFIG.unlocks); Build 320: the stall from the start
                             // catalogue orders on tonight's cart; land deeds waiting to be claimed
     objects: Object.fromEntries(MOVABLE.map(k => [k, BUILDINGS[k] ? { x: BUILDINGS[k].x, y: BUILDINGS[k].y } : null])),   // movable objects' positions (bench: null until placed)
     parcels: [], hasBench: false,
@@ -218,6 +222,8 @@ export function migrate(state) {
     K0.rungs = { ...(K0.rungs || {}) }; for (const [id, [t, n]] of Object.entries(OLD)) if ((sold[t] || 0) >= n && (!FEE.includes(id) || K0.rungs[id])) K0.rungs[id] = true; }
   M.ensureMarket(state);
   if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
+  state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
+  catchUpGoals(state);   // Build 323: a farm under way passes the goals it has already met
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
     if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
     st.crops = st.crops || {}; st.played = st.played || 0; st.walked = st.walked || 0; st.drove = st.drove || 0; }
@@ -408,6 +414,9 @@ export function tick(state, dtMinutes, opts = {}) {
       c.growth = Math.min(100, c.growth + (dtH / g.growHours) * 100 * speed);
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
     }
+    { const TD = CONFIG.tend;   // Build 322: now and then it wants a hand; left alone, the want passes
+      if (c.need && (c.growth >= 100 || now - (c.needAt || 0) > TD.lastHours * 60)) { delete c.need; delete c.needAt; }
+      else if (!c.need && c.growth > TD.minGrowth && c.growth < TD.maxGrowth && Math.floor((now - dtMinutes) / 30) !== Math.floor(now / 30)) { const r = makeRng(state.seed ^ hashString(`tend${x},${y},${Math.floor(now / 30)}`)); if (r.chance(TD.perHalfHour)) { c.need = r.chance(0.5) ? 'weed' : 'bugs'; c.needAt = now; } } }
     if (m < CONFIG.soil.droughtBelow) {            // drought stress
       const loss = C.dryHealthLossPerHour * (0.5 + g.thirst) * (1 - 0.6 * Math.min(1, g.hardiness + (f.hardiness || 0)));
       c.health -= loss * dtH;
@@ -898,7 +907,7 @@ export function useItem(state, slotIndex, x, y) {
     return { ok: true, msg: generatorLive(state, x, y) ? '' : 'Lay line from it: pickers and hoppers stand on the line', float: 'Set' };
   }
   if (item.kind === 'coop') {   // Build 316: on open grass; the hens need more of it round about
-    if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
+    if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor || inVanYard(x, y) || inBayGround(x, y)) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = newCoop(); state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: 'Hens need room: each wants ' + CONFIG.hens.room + ' tiles of open grass near the coop', float: 'Set' };
@@ -1026,6 +1035,16 @@ export function useItem(state, slotIndex, x, y) {
   }
   return harvestOrInspect(state, t, x, y);
 }
+// Build 322: seeing to what a growing plant wants: the weed pulled or the bugs picked off. It grows on a little at once, and
+// each time counts toward a star at harvest.
+export function tendCrop(state, x, y) {
+  const t = tileAt(state.world, x, y), c = t?.crop, TD = CONFIG.tend; if (!c?.need || c.dead) return fail('');
+  if (!inReach(state, x, y)) return fail('Too far');
+  if (!spend(state, TD.energy)) return fail('Too tired');
+  const was = c.need; delete c.need; delete c.needAt; c.tends = Math.min(TD.maxTends, (c.tends || 0) + 1); c.growth = Math.min(99.9, c.growth + TD.growth);
+  state.stats.tended = (state.stats.tended || 0) + 1;
+  return { ok: true, msg: '', float: was === 'weed' ? 'Weeded' : 'Bugs off', need: was };
+}
 function harvestOrInspect(state, t, x, y) {
   if (t.crop && !t.crop.dead && t.crop.growth >= 100) return harvest(state, t, x, y);
   return fail('');
@@ -1050,6 +1069,7 @@ export function harvestYield(state, t, x, y) {
   if (f.yield) { count += Math.floor(f.yield * 3); if (r.chance((f.yield * 3) % 1)) count++; }
   let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
   if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
+  if (c.tends) { if (q < 3 && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
   const rot = rotFactor(state, c);
   if (rot < 0.5) count = Math.max(1, Math.round(count * rot * 2));
   return { kind: 'crop', species: sp.id, q, qty: count };
@@ -2551,6 +2571,9 @@ export function makeModelFarm() {
     for (const it of [flour, { kind: 'salt', qty: 24 }, { kind: 'sugar', qty: 24 }, { kind: 'piebox', qty: 24 }, { kind: 'crop', species: crop('strawberry').id, q: 0, qty: 24 }, { kind: 'crop', species: crop('blueberry').id, q: 0, qty: 24 }, { kind: 'crop', species: crop('potato').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('onion').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('carrot').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('chilli').id, q: 0, qty: 6 }, { kind: 'crop', species: crop('pumpkin').id, q: 0, qty: 12 }]) addItem(o, it);
     setChestLabel(o, { text: 'PIE KIT', item: { kind: 'piebox' } }); tile(11, 38).obj = o; }
   state.van = state.van || { level: 0, bed: [] }; parkVan(state);
+  { const ok = (x, y) => { const t = tile(x, y); return t && roamable(state, x, y) && !t.pipe && !t.line; };   // Build 316: a coop of four hens on open grass, corn in the trough and eggs in the nest
+    let at = null; for (let y = 4; y < w.h - 4 && !at; y++) for (let x = 4; x < w.w - 4 && !at; x++) { let n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (ok(x + dx, y + dy)) n++; if (n === 25) at = { x, y }; }
+    if (at) { const corn = crop('corn'); tile(at.x, at.y).obj = { kind: 'coop', hens: [{ look: 0 }, { look: 1 }, { look: 2 }, { look: 1 }], feed: [{ species: corn.id, q: 0, qty: 30 }], eggs: [{ species: corn.id, q: 0, qty: 6 }], born: 4 }; state.modelCoop = at; } }
   state.lineRev = 1; state.beltRev = 1; state.pipeRev = 1;
   state.player.x = 29.5; state.player.y = 28.5; state.player.dir = 'up';
   state.minutes = (dayOf(state) - 1) * 1440 + 9 * 60;
@@ -2784,7 +2807,7 @@ export const GUIDE_STEPS = [
   { key: 'plant', title: 'Plant your seeds', hint: 'Pick the seeds in your pocket bar (1–5), then click the hoed bed.' },
   { key: 'water', title: 'Water the bed', hint: 'Fill the can at the well (click it with the can), then click the bed. Dry beds don\'t grow.' },
   { key: 'harvest', title: 'Harvest a crop', hint: 'When the plant is ripe an arrow bobs over it: click it. Keep the beds watered meanwhile.' },
-  { key: 'sell', title: 'Sell something', hint: 'Drop crops in the crate by the porch: the cart buys them overnight. Later, a stall licence from the catalogue gives you your own stall at the market.' },
+  { key: 'sell', title: 'Sell something', hint: 'Drop crops in the crate by the porch: the cart buys them overnight. Or take them down the track to your own stall at the market, set your prices and haggle: it pays more.' },
   { key: 'sleep', title: 'Sleep', hint: 'Click your bed in the house to end the day. The crate is paid for overnight.' },
   { key: 'order', title: 'Order from the catalogue', hint: 'The DELIVERY sign by the track is the catalogue: click it and order something (another seed tray, a better can, a sprinkler). It comes on tonight\'s cart.' },
 ];
@@ -2959,7 +2982,8 @@ export function takeCompost(state, cp = state.compost) {
   if (!cp.ready) return fail('Nothing ready');
   const n = Math.max(1, cp.readyCount || 1), left = addItem(state.inventory, { kind: 'fert', fert: cp.ready, qty: n });
   if (left === n) return fail('Your pockets are full');
-  const got = n - left; if (left) cp.readyCount = left; else { cp.ready = null; cp.readyCount = 0; }
-  return { ok: true, msg: '', float: `+${got} ${cp.ready ? cp.ready.name : ''}`.trim(), taken: got };
+  const got = n - left, nm = cp.ready.name; if (left) cp.readyCount = left; else { cp.ready = null; cp.readyCount = 0; }
+  state.stats.composted = (state.stats.composted || 0) + got;   // Build 323: counted for the notebook's goals
+  return { ok: true, msg: '', float: `+${got} ${nm || ''}`.trim(), taken: got };
 }
 export { salePrice, breedCost, seedBookBonus, countItem, removeByKey, addItem, buyableChunks, chunkOrigin };

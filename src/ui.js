@@ -2,13 +2,13 @@
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
-import { formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
+import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours } from './economy.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
-import { henEggIcon, henIcon, coopIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
-import { farmerSprite, FARMER_TAGS } from './render/sprites.js';   // Build 281
+import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
 import { CHUNK_RANGE } from './world.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
@@ -92,7 +92,7 @@ export function itemIcon(item, species, size = 48) {
 const CONTROLS = [
   [['W', 'A', 'S', 'D'], 'Walk (the arrow keys too)'], [['Click'], 'Use what you hold on the tile you point at'], [['Hold click'], 'Pick up a machine, a rack or a chest to carry it'],
   [['Right click'], 'Take the crops off a belt or out of a machine'], [['E'], 'Open or use what you stand by'], [['1 – 0'], 'Pick a pocket (the mouse wheel too)'],
-  [['Drag'], 'Move things between pockets'], [['T'], 'Hold for emotes, point at one, let go'], [['M'], 'The farm map'], [['P'], 'The planting plan'],
+  [['Drag'], 'Move things between pockets'], [['T'], 'Hold for emotes, point at one, let go'], [['M'], 'The farm map'], [['P'], 'The planting plan'], [['Q'], 'Drop what is in hand (Shift+Q: just one); walk over it to pick it up'],
   [['N'], 'The network view: what is fed, powered and running'], [['I'], 'How things work, on the hover card'], [['Tab'], 'On the walk to the market: watch a friend'],
   [['Space', 'Enter'], 'Skip a scene'], [['F3'], 'Frame rate and lag spikes'], [['Esc'], 'Close a panel, or open Settings'],
 ];
@@ -181,6 +181,8 @@ export class UI {
         const f = tile.fert?.stats || {}, fmtMin = v => v < 1 ? 'under a minute' : `~${Math.ceil(v)} min`;
         if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * growRealMinutes(g) / factor : null, mins = base == null ? null : base / (1 + (f.speed || 0)); html += `<div class="pc-row"><span>Ripe in</span><span>${mins == null ? 'not growing (dry)' : f.speed && fmtMin(base) !== fmtMin(mins) ? `${fmtMin(base)} → ${fmtMin(mins)}` : fmtMin(mins)}</span></div>`; }
         if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
+        if (c.need) html += `<div class="pc-note good">${c.need === 'weed' ? 'A weed has come up beside it: click to pull it.' : 'Bugs on its leaves: click to pick them off.'} Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
+        if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
         if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>` + traitRows(sp);
       }
@@ -555,7 +557,7 @@ export class UI {
     const s = this.state, kit = which === 'kitchen';
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const src = ['mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'].includes(item.id) ? kitchenIcon({ kind: item.id }) : item.id === 'bakery' ? kitchenIcon({ kind: 'oven' }) : item.id === 'soup' ? kitchenIcon({ kind: 'dish', dish: 'soup', colours: [[28, 0.55, 0.5]] }) : item.id === 'tubs' ? kitchenIcon({ kind: 'tub' }) : item.id === 'blender' ? kitchenIcon({ kind: 'blender' }) : item.id === 'salt' ? kitchenIcon({ kind: 'salt' }) : item.id === 'breadbags' ? kitchenIcon({ kind: 'breadbag' }) : item.id === 'sugarworks' ? sugarWorksSprite(true, true) : item.id === 'kitchen' || item.id === 'stove' ? stoveSprite(item.id === 'kitchen' ? 2 : 0, item.id === 'kitchen' ? [350, 0.7, 0.45] : null) : item.id === 'kfloor' ? kfloorTile(1) : item.id === 'jars' ? jarSprite(null) : item.id === 'van1' || item.id === 'van2' ? kitchenIcon({ kind: item.id }) : item.id === 'crates1' || item.id === 'crates2' ? crateSprite(2, true, +item.id.slice(-1)) : item.id === 'dispatch' ? dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]) : item.id === 'coop' ? coopIcon() : item.id === 'hen' ? henIcon(1) : item.id === 'fueltank' ? stationIcon('fueltank') : item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' || item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck\d?$/.test(item.id) || /^fleet\d-\d$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
+      const src = ['mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'].includes(item.id) ? kitchenIcon({ kind: item.id }) : item.id === 'bakery' ? kitchenIcon({ kind: 'oven' }) : item.id === 'soup' ? kitchenIcon({ kind: 'dish', dish: 'soup', colours: [[28, 0.55, 0.5]] }) : item.id === 'tubs' ? kitchenIcon({ kind: 'tub' }) : item.id === 'blender' ? kitchenIcon({ kind: 'blender' }) : item.id === 'salt' ? kitchenIcon({ kind: 'salt' }) : item.id === 'breadbags' ? kitchenIcon({ kind: 'breadbag' }) : item.id === 'sugarworks' ? sugarWorksSprite(true, true) : item.id === 'kitchen' || item.id === 'stove' ? stoveSprite(item.id === 'kitchen' ? 2 : 0, item.id === 'kitchen' ? [350, 0.7, 0.45] : null) : item.id === 'kfloor' ? kfloorTile(1) : item.id === 'jars' ? jarSprite(null) : item.id === 'van1' || item.id === 'van2' ? kitchenIcon({ kind: item.id }) : item.id === 'crates1' || item.id === 'crates2' ? crateSprite(2, true, +item.id.slice(-1)) : item.id === 'dispatch' ? dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]) : item.id === 'coop' ? coopIcon() : item.id === 'hen' ? henIcon(1) : item.id === 'fueltank' ? stationIcon('fueltank') : item.id === 'stall' ? stallSprite(0) : item.id === 'contracts' ? boardSprite() : item.id === 'can' ? toolIcon('can') : item.id === 'hoe' ? toolIcon('hoe') : item.id === 'tray' || item.id === 'tray2' ? trayIcon() : item.id === 'seedrack' ? seedRackSprite(0) : item.id === 'crate' ? crateSprite(0) : item.id === 'deed' ? treeSprite(0) : item.id === 'pickup' ? cartSprite(0) : item.id === 'hands' ? handsIcon() : item.id === 'bench' ? benchSprite(0) : item.id === 'compost' || item.id === 'compostbin' ? compostSprite(1) : item.id === 'bin' ? compostSprite(2) : item.id === 'glass' ? benchSprite(2) : item.id.startsWith('chest') ? chestSprite(false, false, +item.id.slice(5) || 0) : item.id === 'dcrate' ? crateSprite(0, true) : /^truck\d?$/.test(item.id) || /^fleet\d-\d$/.test(item.id) || item.id === 'midday' ? stationIcon('truck') : item.id === 'cover' ? coverIcon() : item.id === 'basket' ? basketIcon() : item.id === 'barrow' ? barrowSprite(false) : item.id === 'forklift' ? forkliftSprite() : item.id.startsWith('sprinkler') ? sprinklerSprite(+item.id.slice(9) || 0, 1) : item.id.startsWith('pump') ? pumpIcon(+item.id.slice(4) || 0) : /^belt\d$/.test(item.id) ? stationIcon('belt') : ['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.id) || /^(generator|picker|planter|dryer)\d$/.test(item.id) ? stationIcon(item.id) : item.id === 'fuel' ? fuelIcon() : item.id.startsWith('repay:') || item.id.startsWith('loan:') || item.id.startsWith('bond:') || item.id === 'bonds' ? coinIcon() : item.id === 'pipe' ? pipeSprite(10, true) : item.species ? seedIcon(Math.round(item.species.genome.hue1), item.species.genome.sat1, item.species.genome.light1) : null;
       if (src) { const sc = Math.min(48 / src.width, 48 / src.height); ctx.drawImage(src, (48 - src.width * sc) / 2, (48 - src.height * sc) / 2, src.width * sc, src.height * sc); }
       return c;
     };
@@ -578,22 +580,29 @@ export class UI {
       if (!kit) body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
       const items = kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = kit ? ['Kitchen', 'Bakery', 'Soup', 'Machines'] : ['Tools', 'Stations', 'Water', 'Power', 'Processing', 'Livestock', 'Land', 'Bank'];   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
       const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your name in town: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
+      // Build 321: by kind (each group cheapest first) or by price (one list, cheapest first, its group on a tag): the way up
+      if (!kit) { const sw = el('div', 'cat-sort'); for (const [k, w] of [['kind', 'By kind'], ['price', 'By price']]) { const t = el('button', 'small' + ((this.catSort || 'kind') === k ? ' primary' : ''), w); t.onclick = () => { this.catSort = k; this.refresh(); }; sw.appendChild(t); } body.appendChild(sw); }
+      const byPrice = !kit && this.catSort === 'price', units = [], haves = new Map();
+      this.catTier = this.catTier || {};
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
-        body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
-        const seen = new Set(), have = [];
+        const seen = new Set();
         for (const first of list) {
           // a family (Sprinkler I/II/III, the pumps, the loans) is one row with a chip a tier: the chip picks which one the row shows and orders
           let fam = first.family ? list.filter(i => i.family === first.family) : [first];
           if (first.family) { if (seen.has(first.family)) continue; seen.add(first.family); }
           // Build 174: what you have (or have maxed) leaves the list; a family shows only what comes next, and a name in the line below
-          { const left = fam.filter(f => !isDone(f)); if (!left.length) { have.push(first.family ? `${first.family} (${fam[fam.length - 1].tier})` : first.name); continue; } fam = left; }
-          this.catTier = this.catTier || {};
-          const sel = first.family ? Math.min(this.catTier[first.family] ?? 0, fam.length - 1) : 0, item = fam[sel];
+          { const left = fam.filter(f => !isDone(f)); if (!left.length) { (haves.get(gname) || haves.set(gname, []).get(gname)).push(first.family ? `${first.family} (${fam[fam.length - 1].tier})` : first.name); continue; } fam = left; }
+          const sel = first.family ? Math.min(this.catTier[first.family] ?? 0, fam.length - 1) : 0;
+          units.push({ gname, first, fam, sel, item: fam[sel] });
+        }
+      }
+      const cost = u => u.item.blocked ? Infinity : u.item.price || 0, money = u => u.gname === 'Bank';
+      const drawRow = ({ first, fam, sel, item }, to, chip) => {
           const row = el('div', 'cat-row' + (item.blocked ? ' blocked' : item.afford ? ' afford' : ' cant'));
           row.appendChild(icon(item));
           const grow = el('div', 'grow');
-          const head = el('div', 'cat-head-line', `<b>${esc(first.family || item.name)}</b>`);
+          const head = el('div', 'cat-head-line', `<b>${esc(first.family || item.name)}</b>${chip ? `<span class="cat-chip">${esc(chip)}</span>` : ''}`);
           if (first.family) fam.forEach((f, i) => { const c = el('button', 'tier' + (i === sel ? ' sel' : '') + (f.blocked ? ' off' : ''), esc(f.tier)); c.title = f.blocked || f.effect; c.onclick = () => { this.catTier[first.family] = i; this.refresh(); }; head.appendChild(c); });
           if (item.level) head.appendChild(el('span', 'muted', esc(item.level)));
           grow.appendChild(head);
@@ -613,8 +622,17 @@ export class UI {
           };
           row.appendChild(b);
           row.appendChild(el('div', 'cat-desc', `${first.family ? `<span>${esc(item.name)}</span> · ` : ''}<span class="muted">${esc(item.blocked || item.effect)}</span>${item.why && !item.blocked ? `<br><span class="why">${esc(item.why)}</span>` : ''}`));
-          body.appendChild(row);
-        }
+          to.appendChild(row);
+      };
+      if (byPrice) {   // the bank's loans and bonds keep their own place at the end
+        const shop = units.filter(u => !money(u)).sort((x, y) => cost(x) - cost(y));
+        body.appendChild(el('div', 'pc-sec', 'Cheapest first <span class="muted">· what you can\'t buy yet waits at the end</span>'));
+        for (const u of shop) drawRow(u, body, u.gname);
+        const bank = units.filter(money); if (bank.length) { body.appendChild(el('div', 'pc-sec', 'Bank')); for (const u of bank) drawRow(u, body); }
+      } else for (const gname of groups) {
+        const list = units.filter(u => u.gname === gname), have = haves.get(gname) || []; if (!list.length && !have.length) continue;
+        body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
+        for (const u of gname === 'Bank' ? list : [...list].sort((x, y) => cost(x) - cost(y))) drawRow(u, body);
         if (have.length) body.appendChild(el('div', 'pc-note', `You have ${have.map(esc).join(' · ')}`));
       }
     }, 'catalogue');
@@ -898,8 +916,8 @@ export class UI {
         const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P ? P.look || 0 : 0, 'down', 0), 0, 0);
         if (P && k === mine) { const face = el('div', 'coop-look'), arrow = (d, t) => { const b = el('button', 'coop-arrow', t); b.title = d < 0 ? 'Previous look' : 'Next look'; b.onclick = () => { C.cycleLook(d); g.sound.play('ui'); this.refresh(); }; return b; }; face.appendChild(arrow(-1, '◀')); face.appendChild(cv); face.appendChild(arrow(1, '▶')); card.appendChild(face); }
         else card.appendChild(cv);
-        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', FARMER_TAGS[(P.look || 0) % FARMER_TAGS.length]); row.appendChild(card); }
-      body.appendChild(row); };
+        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', lookTag(P.look)); row.appendChild(card); }
+      body.appendChild(row); if (mine != null) { const r = el('div', 'coop-row'), b = el('button', 'small', 'Your farmer: make your own look'); b.onclick = () => this.openLookMaker(() => this.openCoop()); r.appendChild(b); body.appendChild(r); } };   // Build 319
     const joinSteps = body => {
       const j1 = el('div', 'coop-step'); j1.appendChild(el('div', 'plan-step', '<b>1</b> Paste the code the host sends you'));
       j1.appendChild(box(U.joinIn, false, 'their code', v => { U.joinIn = v; }));
@@ -923,6 +941,7 @@ export class UI {
       if (U.code || U.hostIn) { const row = el('div', 'coop-row'); btn('Start over', 'small', () => { C.dropPending(); U.code = ''; U.hostIn = ''; U.err = ''; this.refresh(); }, row); body.appendChild(row); }
     };
     this.show('Co-op', body => {
+      body.appendChild(el('div', 'coop-build', `Your game: build ${CONFIG.build}${C.hostBuild && C.role === 'guest' ? ` · ${esc(C.host)}'s: build ${C.hostBuild}` : ''}. Everyone needs the same build.`));   // Build 318
       if (U.err) body.appendChild(el('div', 'pc-note warn', esc(U.err)));
       if (C.visiting) {   // on a friend's farm
         body.appendChild(el('div', 'pc-sec', `${esc(C.host)}'s farm`)); slots(C.roster(), body, C.slot);
@@ -1812,7 +1831,7 @@ export class UI {
         const ls = [...report.sale.lines].sort((a, b) => b.total - a.total);
         for (const l of ls.slice(0, 6)) row(`${esc(l.name)} ×${l.qty}${l.cut ? ` (${l.cut} cheaper)` : ''}`, formatMoney(l.total), 'sub');
         if (ls.length > 6) row(`${ls.length - 6} more kinds`, formatMoney(ls.slice(6).reduce((v, l) => v + l.total, 0)), 'sub');
-        if (seedBookBonus(s)) row(`Seed book, ${s.discovered.length} species`, `+${Math.round(seedBookBonus(s) * 100)}% a sale`, 'sub');
+        if (seedBookBonus(s)) row(`Seed book, ${bredInBook(s)} bred`, `+${Math.round(seedBookBonus(s) * 100)}% a sale`, 'sub');
       }
       if (report.van?.total) { row(`The grocer's van · ${report.van.count} ${report.van.count === 1 ? 'item' : 'items'}`, money(report.van.total), 'up'); net += report.van.total; for (const l of report.van.lines.slice(0, 4)) row(`${esc(l.name)} ×${l.qty}${l.cut ? ` (${l.cut} cheaper)` : ''}`, formatMoney(l.total), 'sub'); }   // Build 242
       if (report.contracts?.paid) { row('Contracts', money(report.contracts.paid), report.contracts.paid >= 0 ? 'up' : 'down'); net += report.contracts.paid; }
@@ -1925,7 +1944,7 @@ export class UI {
       const base = byFamily(known.filter(sp => !sp.parents && !sp.wild)), wild = byFamily(known.filter(sp => !sp.parents && sp.wild));
       body.appendChild(el('div', 'muted', `${known.length} species known · ${bred.length} bred by you`));
       { const hot = known.filter(sp => (sp.genome.heat || 0) > 0.02).sort((a, b) => b.genome.heat - a.genome.heat)[0]; if (hot) body.appendChild(el('div', 'pc-note', `Hottest you know: <b>${esc(hot.name)}</b>, ${scovilleText(hot.genome.heat)}. Cross your two hottest; the top is over ${scoville(1).toLocaleString('en-US')}.`)); }   // Build 192: the heat chase
-      body.appendChild(el('div', 'pc-note', `Every species beyond the starters adds +${Math.round(CONFIG.economy.seedBookBonusPerSpecies * 100)}% to every sale. Right now: <b class="up">+${Math.round(seedBookBonus(s) * 100)}%</b>. Each generation of breeding steps the price up about ×1.5.`));
+      body.appendChild(el('div', 'pc-note', `Every species you have bred adds +${Math.round(CONFIG.economy.seedBookBonusPerSpecies * 100)}% to every sale, for good, up to +${Math.round(CONFIG.economy.seedBookBonusMax * 100)}% (bought and wild ones don't count). Right now: <b class="up">+${Math.round(seedBookBonus(s) * 100)}%</b>. Each generation of breeding steps the price up about ×1.5.`));
       const icon = sp => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(cropSprite(sp, 3), 0, 0, 40, 40); return c; };
       const chips = sp => { const g = sp.genome, out = roles(sp).map(r => r.replace(/:.*$/, '')); if ((g.heat || 0) > 0.02) out.push(scovilleText(g.heat)); for (const t of RARE_TRAITS) if (g.traits?.[t]) out.unshift(TRAIT[t]); if (sp.sterile) out.push('sterile'); return out.map(c => `<span class="lin-chip">${esc(c)}</span>`).join(''); };
       const row = sp => {
@@ -2908,21 +2927,26 @@ export class UI {
   // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
   renderGuide() {
     const s = this.state, g = this.game, V = g.coop?.visiting, G = V ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : s.guide; let card = document.getElementById('guide-card');   // Build 292: a guest's notebook follows the farm's steps; folding or closing it is theirs
-    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.stairs || g.sleeping || this.openPanel || (V && S.guideStep(s) < 0);
+    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.stairs || g.sleeping || this.openPanel;
     if (hide) { if (card) card.style.display = 'none'; return; }
-    const i = S.guideStep(s), N = S.GUIDE_STEPS.length, key = `${i}:${G.small ? 1 : 0}`;
+    const i = S.guideStep(s), N = S.GUIDE_STEPS.length, GV = i < 0 ? S.goalsView(s) : null, key = `${i}:${G.small ? 1 : 0}:${GV ? `${GV.index}:${GV.goals?.map(g => g.have).join(',')}` : ''}`;   // Build 323: the goals' progress redraws it
     if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }
     card.style.display = '';
     if (key === this.guideKey) return;
-    if (this.guideKey != null && +this.guideKey.split(':')[0] !== i) { g.sound.play('ui'); card.classList.remove('ding'); void card.offsetWidth; card.classList.add('ding'); }   // a step done
+    if (this.guideKey != null && (+this.guideKey.split(':')[0] !== i || this.guideKey.split(':')[2] !== key.split(':')[2])) { g.sound.play('ui'); card.classList.remove('ding'); void card.offsetWidth; card.classList.add('ding'); }   // a step done
     this.guideKey = key; card.innerHTML = '';
-    const head = el('div', 'guide-head', i < 0 ? 'Notebook · the basics, done' : `Notebook · step ${i + 1} of ${N}`);
+    const head = el('div', 'guide-head', i < 0 ? (GV.chapter ? `Notebook · goals ${GV.index + 1} of ${GV.n}` : 'Notebook · every goal done') : `Notebook · step ${i + 1} of ${N}`);
     const fold = el('button', 'guide-btn', G.small ? '+' : '–'); fold.title = G.small ? 'Show the tip' : 'Fold it away'; fold.onclick = () => { G.small = !G.small; this.renderGuide(); };
     const shut = el('button', 'guide-btn', '×'); shut.title = 'Close the notebook (Settings brings it back)'; shut.onclick = () => { G.hidden = true; this.toast('The notebook is in Settings if you want it back.'); this.renderGuide(); };
     head.appendChild(fold); head.appendChild(shut); card.appendChild(head);
-    if (i < 0) {
-      card.appendChild(el('div', 'guide-title', 'You know the basics'));
-      if (!G.small) card.appendChild(el('div', 'guide-hint', 'More when you\'re ready: breed two crops at the bench for new kinds; compost withered plants; sprinklers and pumps water for you; and under the market, the Root Cellar.'));
+    if (i < 0 && !GV.chapter) {
+      card.appendChild(el('div', 'guide-title', 'Every goal done'));
+      if (!G.small) card.appendChild(el('div', 'guide-hint', 'The rest is yours to choose: the hens, the kitchen, the Exchange, the Root Cellar, or the finest crop you can breed.'));
+    } else if (i < 0) {   // Build 323: the chapter's three goals, ticked or how far along, the hint for the next and what it pays
+      const C = GV.chapter, fmt = (g, v) => g.money ? formatMoney(v) : String(v); card.appendChild(el('div', 'guide-title', esc(C.title)));
+      const list = el('div', 'goal-list'); for (const g of GV.goals) list.appendChild(el('div', `goal${g.done ? ' done' : ''}`, `<i></i><span>${esc(g.title)}</span>${!g.done && g.of > 1 ? `<b>${fmt(g, g.have)} / ${fmt(g, g.of)}</b>` : ''}`)); card.appendChild(list);
+      const next = GV.goals.find(g => !g.done); if (!G.small && next) card.appendChild(el('div', 'guide-hint', esc(next.hint)));
+      if (!G.small) card.appendChild(el('div', 'goal-reward', `All three: +${formatMoney(C.reward.money)}${C.reward.item ? ` and ${C.reward.item.qty} ${C.reward.item.kind === 'fuel' ? 'cans of fuel' : C.reward.item.kind}` : ''}`));
     } else {
       card.appendChild(el('div', 'guide-title', S.GUIDE_STEPS[i].title));
       if (!G.small) { card.appendChild(el('div', 'guide-hint', S.GUIDE_STEPS[i].hint)); const dots = el('div', 'guide-dots'); for (let k = 0; k < N; k++) dots.appendChild(el('i', k < i ? 'done' : k === i ? 'now' : '')); card.appendChild(dots); }
@@ -3005,8 +3029,9 @@ export class UI {
       const inp = el('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'label-name t-name'; inp.placeholder = 'your name'; note.appendChild(inp);
       const go = btn('Begin', 't-main', () => { const nm = inp.value.trim().replace(/\s+/g, ' ') || 'Farmer'; g.startNewFarm(nm, slot ?? me); });
       inp.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+      btn('Your farmer', 't-small', () => this.openLookMaker());   // Build 319: your look, before you begin
       btn('Back', 't-small', () => this.showTitle('menu'));
-      setTimeout(() => inp.focus(), 0);
+      let first = false; try { first = !localStorage.getItem('farm.look'); } catch {} if (first) setTimeout(() => this.openLookMaker(), 0); else setTimeout(() => inp.focus(), 0);
     }
   }
   // Build 118: the arrival's caption box and its Skip button
@@ -3045,8 +3070,8 @@ export class UI {
         row('Time played', time(st.played));
         row('Walked', dist(st.walked));
         if (st.drove) row('Driven on the forklift', dist(st.drove));
+        if (st.tended) row('Plants tended by hand', num(st.tended));   // Build 322
         if (s.market?.lifetime?.trips) row('Trips to market', num(s.market.lifetime.trips));
-        if (st.birds) row('Seeds dropped by birds', num(st.birds));
         if (since) body.appendChild(el('div', 'pc-note', `Time and distance: ${since}`));
       } else if (this.statsTab === 'crops') {
         sec('All crops');
@@ -3069,7 +3094,7 @@ export class UI {
         const inc = st.income || {};
         sec('Lifetime sales');
         row('<b>All told</b>', `<b>${formatMoney(s.lifetime || 0)}</b>`);
-        row('By truck', formatMoney(inc.truck || 0));
+        row(s.truck ? 'By the cart and the truck' : 'By the cart', formatMoney(inc.truck || 0));   // Build 318: the cart's sales count here too
         row('At your stall', formatMoney(inc.stall || 0));
         row('From contracts', formatMoney(inc.contracts || 0));
         if (st.since && (s.contracts?.done || s.contracts?.failed || s.contracts?.active?.some(c => c.paid))) body.appendChild(el('div', 'pc-note', `Contract pay before build ${st.since} was not kept apart, so it is missing here.`));
@@ -3082,6 +3107,31 @@ export class UI {
           body.appendChild(el('div', 'pc-note', 'Casino winnings are not sales: they never count toward your title.')); }
       }
     }, 'stats');
+  }
+  // Build 319: make your farmer. A big preview turning and walking, and arrows for each part; Random rolls them all. Saved in
+  // this browser (not the farm), so it is you on every farm and in co-op. then: what to do on Done (back to the Co-op panel).
+  openLookMaker(then = null) {
+    const g = this.game, C = g.coop, NAMES = { skin: 'Skin', hair: 'Hair colour', style: 'Hair', hat: 'Hat', hatCol: 'Hat colour', shirt: 'Shirt', bib: 'Overalls' };
+    const WORDS = { style: ['Short', 'Long', 'Ponytail', 'Top knot', 'Spiky', 'Bald'], hat: ['Straw hat', 'Cap', 'Beanie', 'Bandana', 'No hat'] };
+    let parts = partsOfLook(C ? C.myLook : 0);
+    const apply = () => { const code = lookCode(parts); if (C) C.setLook(code); else { try { localStorage.setItem('farm.look', code); } catch {} } };
+    this.show('Your farmer', body => {
+      const wrap = el('div', 'lm-wrap'), cv = document.createElement('canvas'); cv.width = 16 * 6; cv.height = 22 * 6; cv.className = 'lm-preview'; wrap.appendChild(cv);
+      const rows = el('div', 'lm-rows'); wrap.appendChild(rows); body.appendChild(wrap);
+      const draw = () => { const ctx = cv.getContext('2d'), t = performance.now() / 1000, dir = ['down', 'right', 'up', 'left'][Math.floor(t / 1.6) % 4], fr = Math.floor(t * 6) % 4; ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(farmerSprite(lookCode(parts), dir, fr), 0, 0, cv.width, cv.height); if (cv.isConnected) requestAnimationFrame(draw); };
+      requestAnimationFrame(draw);
+      const fill = () => { rows.innerHTML = '';
+        for (const k of LOOK_ORDER) { if (k === 'hatCol' && LOOK_PARTS.hat[parts.hat] === 'none') continue;
+          const r = el('div', 'lm-row'), n = LOOK_PARTS[k].length, v = parts[k], col = Array.isArray(LOOK_PARTS[k][v]) ? LOOK_PARTS[k][v][0] : k === 'hair' ? LOOK_PARTS.hair[v] : null;
+          const arrow = (d, t) => { const b = el('button', 'coop-arrow', t); b.onclick = () => { parts[k] = (parts[k] + d + n) % n; apply(); fill(); g.sound.play('ui'); }; return b; };
+          r.appendChild(el('span', 'lm-name', NAMES[k])); r.appendChild(arrow(-1, '◀'));
+          r.appendChild(el('span', 'lm-val', col ? `<i style="background:${col}"></i>${v + 1} / ${n}` : esc(WORDS[k][v]))); r.appendChild(arrow(1, '▶')); rows.appendChild(r); } };
+      fill();
+      const bar = el('div', 'coop-row');
+      const rnd = el('button', 'small', 'Random'); rnd.onclick = () => { for (const k of LOOK_ORDER) parts[k] = Math.floor(Math.random() * LOOK_PARTS[k].length); apply(); fill(); g.sound.play('ui'); }; bar.appendChild(rnd);
+      const done = el('button', 'primary', 'Done'); done.onclick = () => { apply(); this.closePanel(); then?.(); }; bar.appendChild(done);
+      body.appendChild(bar); body.appendChild(el('div', 'pc-note', 'Kept in this browser: you look like this on every farm, and to friends in co-op.'));
+    }, 'look');
   }
   openSettings() {
     const g = this.game, s = this.state;   // Build 193: the notebook button (Build 166) needs the farm; without it Settings never opened
@@ -3113,6 +3163,7 @@ export class UI {
       for (const [label, mode] of [['Sharp', 'sharp'], ['Fast', 'fast']]) { const b = el('button', CONFIG.render === mode ? 'primary small' : 'small', label); b.onclick = () => { try { localStorage.setItem('farm-render', mode); } catch {} g.save(); location.reload(); }; rrow.appendChild(b); }
       rrow.appendChild(el('span', 'muted', 'Fast helps an old machine'));
       body.appendChild(rrow);
+      { const r = el('div', 'coop-row'), b = el('button', 'small', 'Your farmer: change your look'); b.onclick = () => this.openLookMaker(); r.appendChild(b); body.appendChild(r); }   // Build 319
       body.appendChild(el('div', 'pc-sec', 'Controls'));   // Build 312: every key and click, as a list
       { const box = el('div', 'ctl-list'); for (const [keys, what] of CONTROLS) { const k = el('div', 'ctl-keys'); for (const c of keys) k.appendChild(el('kbd', null, esc(c))); box.append(k, el('div', null, esc(what))); } body.appendChild(box); }
       body.appendChild(el('div', 'pc-sec', 'Save'));
