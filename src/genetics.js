@@ -108,11 +108,16 @@ export function canonical(g) {
 export const genomeId = g => 'sp_' + hashString(canonical(g)).toString(36);
 
 // ---------- rarity, tier, price ----------
+// Build 334: the rarity generations give: full steps up to softFrom, then a bend (the log of the generations past it)
+export function genRarity(gen) {
+  const G = CONFIG.genetics, a = Math.min(gen, G.softFrom) * G.generationRarity; if (gen <= G.softFrom) return a;
+  return a + G.generationRarity * G.softSpan * Math.log(1 + (gen - G.softFrom) / G.softSpan);
+}
 export function rarityScore(g) {
   let s = 0;
   for (const spec of GENES) if (spec.w) s += spec.w(g[spec.k], g) || 0;
   for (const t of RARE_TRAITS) if (g.traits?.[t]) s += TRAIT_WEIGHT[t];
-  s += Math.min(CONFIG.genetics.maxGenerationRarity, (g.gen || 0) * CONFIG.genetics.generationRarity);
+  s += Math.min(CONFIG.genetics.maxGenerationRarity, genRarity(g.gen || 0));
   return r2(s);
 }
 export function tierOf(score) {

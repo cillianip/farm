@@ -3755,6 +3755,13 @@ await test('Build 329: a coop has a grain dish of its own, filled by hand and ea
   S.henNight(s); assert.equal(S.dishIn(W.tiles[y * W.w + x].obj), HC.dishHolds - 2, 'from the dish first'); assert.equal(S.feedIn(W.tiles[y * W.w + x + 2].obj), 10);
   inv[3] = { kind: 'crop', species: byName(s, 'Carrot').id, q: 0, qty: 3 }; assert.ok(!S.feedCoop(s, 3, x, y).ok, 'grain only');
 });
+await test('Build 334: breeding bends past generation 10: each generation adds less, never nothing; crops at or under it unchanged', async () => {
+  const G = await import('../src/genetics.js'), C = CONFIG.genetics, step = g => Math.pow(CONFIG.tiers.rateGrowth, G.genRarity(g + 1) - G.genRarity(g));
+  for (let g = 0; g < C.softFrom; g++) assert.ok(Math.abs(G.genRarity(g + 1) - G.genRarity(g) - C.generationRarity) < 1e-9, 'full steps to ' + C.softFrom);
+  assert.ok(step(10) > 1.4 && step(20) < 1.3 && step(20) > 1.15 && step(40) < 1.12 && step(40) > 1.05, [step(10), step(20), step(40)].join(' '));
+  const s = newFarm(25), carrot = byName(s, 'Carrot'), deep = { ...carrot, id: 'deep', genome: { ...carrot.genome, gen: 30 }, value: 99999, rarity: 999 }, near = { ...carrot, id: 'near', genome: { ...carrot.genome, gen: 7 }, value: 123.45 };
+  s.species.deep = deep; s.species.near = near; S.migrate(s); assert.ok(s.species.deep.value < 99999); assert.equal(s.species.near.value, 123.45, 'left as it was');
+});
 await test('Build 331: the barrow in your hands goes to the market and back; one let go of stays where it is; no more caterpillars', () => {
   const s = newFarm(21), corn = byName(s, 'Carrot'); s.minutes = 9 * 60; s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'crop', species: corn.id, q: 0, qty: 30 };
   assert.ok(S.travel(s, 'market').ok); assert.equal(s.barrow.at, 'market'); assert.ok(s.barrow.held); assert.ok(Math.hypot(s.barrow.x + 0.5 - s.player.x, s.barrow.y - s.player.y) < 1, 'beside you'); assert.equal(s.barrow.slots.slots[0].qty, 30, 'what is in it comes too');
