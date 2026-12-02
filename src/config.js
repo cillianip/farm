@@ -112,7 +112,7 @@ export const CONFIG = {
   // running one burns `fuelPerDay` cans a night. A tank holds `tank` cans. Empty, the machine stops until you fill it.
   fuel: { price: 8, packSize: 5, tank: 7 },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
-  hens: { gate: 5000, perCoop: 4, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3 },   // Build 327: the feeder, and how far from a coop its hens come to eat
+  hens: { gate: 5000, perCoop: 4, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12 },   // Build 329: dishHolds, the coop's own grain dish, filled by hand   // Build 327: the feeder, and how far from a coop its hens come to eat
   // Build 322: tending. A growing plant now and then wants a hand (a weed beside it, bugs on its leaves): chance a half hour,
   // between minGrowth and maxGrowth %, gone by itself after lastHours. Seeing to it: `growth` % more grown at once, and each
   // tend (up to maxTends) a starPerTend chance of a star more at harvest. Nothing is lost by leaving it. Build 328: only on beds no planter reaches.

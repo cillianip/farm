@@ -817,7 +817,8 @@ export function henSprite(look = 0, frame = 0) {
 // The coop (16×24): a plank henhouse on short legs under a red roof, its door with a ramp down to the grass, a nest box
 // on its side that shows eggs when there are some, and a trough in front: `feed` 0 empty, 1 some grain, 2 full.
 export function coopSprite(eggs = 0, feed = 0) {
-  return sprite(`coop2${eggs ? 1 : 0}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart
+  const g = feed ? (feed > 6 ? 2 : 1) : 0;
+  return sprite(`coop3${eggs ? 1 : 0}${g}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart (Build 329: a grain dish by the ramp, filled by hand)
     const W = '#b98250', Wl = '#8f5f34', Wh = '#d6a26a', D = '#4a2c16', R = '#c4553c', Rl = '#9a3c2c', Rh = '#e0806a', O = '#5a2418', dark = '#2a1a10';
     P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
     for (const x of [2, 12]) { P.rect(x, 18, 2, 5, Wl); P.px(x + 1, 18, D); }
@@ -830,6 +831,8 @@ export function coopSprite(eggs = 0, feed = 0) {
     if (eggs) { P.px(11, 13, '#f3ead8'); P.px(12, 12, '#fffaf0'); P.px(12, 13, '#d8c9ad'); }
     for (let r = 0; r < 9; r++) { const x0 = Math.max(0, 7 - r), x1 = Math.min(15, 8 + r); P.rect(x0, r, x1 - x0 + 1, 1, r === 8 ? Rl : r % 2 ? R : Rh); P.px(x0, r, O); P.px(x1, r, O); }
     P.rect(7, 0, 2, 1, O);
+    P.rect(8, 22, 5, 1, 'rgba(30,20,10,0.3)'); P.rect(8, 20, 5, 2, '#7d8a92'); P.rect(9, 21, 3, 1, '#5d6870'); P.rect(8, 20, 5, 1, '#a9b6bd');   // the dish
+    if (g) { const Y = '#e6c046', y = '#b8902a'; P.rect(9, 20, 3, 1, y); P.px(9, 20, Y); P.px(11, 20, Y); if (g > 1) { P.rect(9, 19, 3, 1, Y); P.px(10, 19, y); } }
   });
 }
 // An egg (6×7) and a pocket icon of three in straw

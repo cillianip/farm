@@ -5,7 +5,8 @@
 // grass within `radius` of the coop (no beds, no machines), `room` tiles a hen; coops close together share it, the first
 // one claiming a tile. A hen without room eats and lays nothing. Grain comes to a feeder by hand or by belt, and eggs go
 // out onto a belt beside the coop that leads away. By day each hen walks her own way round, the same on every screen, and
-// can be picked up and carried to another coop. Hens never die.
+// can be picked up and carried to another coop. Hens never die. Build 329: a coop has a grain dish of its own, filled by hand
+// (`dishHolds`) and eaten from first: the feeder is the automated way, a bigger trough a belt can fill.
 import { CONFIG } from './config.js';
 import { tileAt, isCleared, inVanYard, inBayGround } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
@@ -21,6 +22,7 @@ export const newCoop = () => ({ kind: 'coop', hens: [], eggs: [] });
 export const feederTiles = state => objTiles(state, 'feeder');
 export const newFeeder = () => ({ kind: 'feeder', feed: [] });
 export const feedIn = o => sum(o?.feed);
+export const dishIn = o => sum(o?.feed);   // a coop's own dish: the same list, kept on the coop
 export const eggsIn = o => sum(o?.eggs);
 export const henFood = (state, it) => it?.kind === 'crop' && !it.product && state.species[it.species]?.genome.family === 'grain';
 export const henLook = (x, y, n) => hashString(`hen${x},${y},${n}`) % 3;
@@ -45,7 +47,7 @@ export const coopFeed = (state, x, y, o) => sources(state, x, y, o).reduce((a, l
 export function coopView(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return null;
   const n = o.hens.length, room = roomAt(state, x, y), happy = happyHens(state, x, y, o), feed = coopFeed(state, x, y, o);
-  return { hens: n, room, happy, need: n * H().room, feed, feeders: feedersFor(state, x, y).length, eggs: eggsIn(o), nights: n ? Math.floor(feed / n) : null };
+  return { hens: n, room, happy, need: n * H().room, feed, dish: dishIn(o), feeders: feedersFor(state, x, y).length, eggs: eggsIn(o), nights: n ? Math.floor(feed / n) : null };
 }
 // which coops a feeder feeds
 export const coopsFed = (state, x, y) => coopTiles(state).filter(c => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) <= H().feedReach);
@@ -58,13 +60,21 @@ export function feedFeeder(state, slotIndex, x, y, n = Infinity) {
   const take = Math.min(n, it.qty, room); addPile(o.feed, it, take); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: coopsFed(state, x, y).length ? '' : `It feeds the hens of a coop within ${H().feedReach} of it`, float: `+${take} grain` };
 }
+export function feedCoop(state, slotIndex, x, y, n = Infinity) {   // Build 329: by hand, into the coop's own dish
+  const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'coop') return fail('');
+  if (!inReach(state, x, y)) return fail('Too far');
+  if (!henFood(state, it)) return fail('Hens eat grain: corn, wheat, barley and what is bred from them');
+  const room = H().dishHolds - dishIn(o); if (room <= 0) return fail(`The dish holds ${H().dishHolds}: a feeder holds more`);
+  o.feed = o.feed || []; const take = Math.min(n, it.qty, room); addPile(o.feed, it, take); removeFromSlot(state.inventory, slotIndex, take);
+  return { ok: true, msg: '', float: `+${take} grain` };
+}
 export function addHen(state, slotIndex, x, y) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'coop' || it?.kind !== 'hen') return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
   if (o.hens.length >= H().perCoop) return fail(`A coop houses ${H().perCoop} hens`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1; o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born) });
   const happy = happyHens(state, x, y, o);
-  return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} hens: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'She needs grain: a feeder by the coop', float: 'A hen moves in' };
+  return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} hens: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'She needs grain: click the coop with some, or set a feeder by it', float: 'A hen moves in' };
 }
 export function takeEggs(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return fail('');
