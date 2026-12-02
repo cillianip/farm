@@ -3703,6 +3703,13 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   assert.equal(S.eggsIn(t2(X + 3, y0).obj), 0, 'eggs out'); const items = t2(X + 6, y0 + 1).obj.items; assert.ok(items.some(i => i.product === 'egg' && i.qty === 2), JSON.stringify(items)); assert.ok(S.priceCrate(s2, items).lines.some(l => /-fed eggs/.test(l.name)));
   const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.feederTake(s2, { kind: 'feeder', feed: [] }, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
 });
+await test('Build 328: the beds a planter reaches never want a hand; a want there already goes', () => {
+  const s = arm(newFarm(19)), W = s.world, carrot = byName(s, 'Carrot'), x = X + 1, y = Y + 1, t = W.tiles[y * W.w + x];
+  t.tilled = true; t.moisture = 60; t.obj = null; t.crop = { speciesId: carrot.id, growth: 40, health: 100, harvests: 0, planted: s.minutes, need: 'bugs', needAt: s.minutes };
+  W.tiles[y * W.w + x + 1].obj = { kind: 'planter', level: 0, seeds: [], bags: [] }; s.lineRev = (s.lineRev || 0) + 1;
+  tickMinutes(s, 1); assert.equal(t.crop.need, undefined, 'cleared under the planter');
+  for (let k = 0; k < 600; k++) { tickMinutes(s, 30); t.crop.growth = 40; t.moisture = 60; assert.equal(t.crop.need, undefined); }
+});
 await test('Build 326: the board takes crops one at a time (shift for as many as fit), more of the same joining them, not another crop', () => {
   const s = arm(newFarm(18)), W = s.world, carrot = byName(s, 'Carrot'), turnip = byName(s, 'Turnip'), inv = s.inventory.slots; s.player.x = X + 0.5; s.player.y = Y + 1.5;
   W.tiles[Y * W.w + X].obj = { kind: 'cutboard', ...S.STATIONS.cutboard.make() }; const o = W.tiles[Y * W.w + X].obj;
