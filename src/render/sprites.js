@@ -849,6 +849,9 @@ export const EMOTES = [
   { id: 'happy', name: 'Happy' }, { id: 'laugh', name: 'Laugh' }, { id: 'sad', name: 'Sad' }, { id: 'angry', name: 'Cross' },
   { id: 'wow', name: 'Oh!' }, { id: 'huh', name: 'Huh?' }, { id: 'sleepy', name: 'Sleepy' }, { id: 'thumbs', name: 'Good' },
   { id: 'wave', name: 'Wave', body: true, ms: 1600 }, { id: 'sit', name: 'Sit down', body: true, ms: Infinity }, { id: 'lie', name: 'Lie down', body: true, ms: Infinity }, { id: 'tumble', name: 'Tumble', body: true, ms: 1000 },
+  // Build 319: goofier ones, the whole body
+  { id: 'dance', name: 'Dance', body: true, ms: 2400 }, { id: 'jump', name: 'Jump for joy', body: true, ms: 1400 }, { id: 'spin', name: 'Spin', body: true, ms: 1300 }, { id: 'flex', name: 'Flex', body: true, ms: 1800 },
+  { id: 'flop', name: 'Faceplant', body: true, ms: 1800 }, { id: 'bow', name: 'Bow', body: true, ms: 1500 }, { id: 'clap', name: 'Clap', body: true, ms: 1600 }, { id: 'chicken', name: 'Chicken', body: true, ms: 2200 },
 ];
 export function emoteIcon(id) {
   return sprite(`emote2:${id}`, 9, 9, P => {
@@ -865,6 +868,14 @@ export function emoteIcon(id) {
     else { const F = '#4b7fc4', H = '#f1c7a1';   // the body ones: a little figure
       if (id === 'sit') { P.rect(1, 0, 3, 3, H); P.rect(1, 3, 3, 3, F); P.rect(1, 6, 7, 2, '#4a3b6b'); P.rect(7, 6, 1, 3, '#3a2a1a'); P.rect(0, 8, 9, 1, O); }
       else if (id === 'lie') { P.rect(0, 4, 3, 3, H); P.rect(3, 4, 3, 3, F); P.rect(6, 5, 3, 2, '#4a3b6b'); P.rect(0, 8, 9, 1, O); }
+      else if (id === 'dance') { const D = '#4a3b6b'; P.rect(4, 0, 2, 2, H); P.rect(4, 2, 2, 3, F); P.px(6, 1, H); P.px(7, 0, H); P.px(3, 3, H); P.px(2, 4, H); P.px(4, 5, D); P.px(4, 6, D); P.px(3, 7, D); P.px(5, 5, D); P.px(6, 6, D); P.px(7, 6, D); }   // Build 319
+      else if (id === 'jump') { const D = '#4a3b6b'; P.rect(4, 1, 2, 2, H); P.rect(4, 3, 2, 2, F); P.px(3, 2, H); P.px(2, 1, H); P.px(6, 2, H); P.px(7, 1, H); P.px(3, 5, D); P.px(6, 5, D); P.rect(1, 8, 7, 1, O); }
+      else if (id === 'spin') { P.rect(4, 0, 2, 2, H); P.rect(4, 2, 2, 4, F); P.rect(4, 6, 2, 2, '#4a3b6b'); for (const [x, y] of [[1, 5], [1, 4], [2, 3], [7, 2], [8, 3], [8, 4], [0, 6], [8, 1]]) P.px(x, y, O); }
+      else if (id === 'flex') { P.rect(3, 0, 3, 2, H); P.rect(3, 3, 3, 3, F); P.px(1, 3, F); P.px(2, 3, F); P.px(1, 2, H); P.px(1, 1, H); P.px(6, 3, F); P.px(7, 3, F); P.px(7, 2, H); P.px(7, 1, H); P.rect(3, 6, 1, 2, '#4a3b6b'); P.rect(5, 6, 1, 2, '#4a3b6b'); }
+      else if (id === 'flop') { P.rect(0, 5, 5, 2, F); P.rect(5, 5, 2, 2, H); P.rect(0, 7, 9, 1, O); P.px(4, 2, '#f6c453'); P.px(6, 1, '#f6c453'); P.px(8, 3, '#f6c453'); }
+      else if (id === 'bow') { P.rect(6, 5, 1, 3, '#4a3b6b'); P.rect(3, 4, 4, 2, F); P.rect(1, 4, 2, 2, H); P.rect(0, 8, 9, 1, O); }
+      else if (id === 'clap') { P.rect(0, 2, 4, 7, O); P.rect(1, 3, 2, 5, H); P.rect(5, 2, 4, 7, O); P.rect(6, 3, 2, 5, H); P.px(1, 7, '#d9a784'); P.px(7, 7, '#d9a784'); P.px(4, 0, '#f6c453'); P.px(4, 2, '#f6c453'); P.px(3, 1, '#f6c453'); P.px(5, 1, '#f6c453'); }   // two palms meeting, a spark between
+      else if (id === 'chicken') { P.rect(1, 3, 5, 4, '#f7f2e8'); P.rect(4, 1, 3, 3, '#f7f2e8'); P.px(4, 0, '#e0453a'); P.px(5, 0, '#e0453a'); P.px(7, 2, '#f2b33d'); P.px(8, 2, '#f2b33d'); P.px(5, 2, O); P.px(6, 4, '#e0453a'); P.rect(2, 7, 1, 2, '#e8a33a'); P.rect(4, 7, 1, 2, '#e8a33a'); P.px(1, 3, '#d9cdb6'); P.px(2, 6, '#d9cdb6'); }
       else { P.rect(3, 3, 3, 3, F); P.px(4, 4, H); for (const [x, y] of [[1, 1], [2, 0], [6, 0], [7, 1], [8, 3], [7, 7], [6, 8], [2, 8], [1, 7], [0, 5]]) P.px(x, y, O); P.px(8, 2, O); P.px(7, 2, O); }
     }
   });
@@ -1158,16 +1169,63 @@ const FARMER_LOOKS = [
 ];
 export const LOOK_COUNT = FARMER_LOOKS.length;
 export const FARMER_TAGS = ['#f08a76', '#9bd877', '#f6c453', '#c9aaf2', '#8fd0f5', '#f5a3c4', '#f2ede2', '#f5a06a'];   // a bright mark of each look's shirt, for the map and the lobby
-export const farmerSprite = (look, dir, frame, pose = 'idle') => { look = ((look | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT; return look ? figureSprite({ ...C, ...FARMER_LOOKS[look] }, `farmer${look}`, dir, frame, pose) : figureSprite(C, 'player', dir, frame, pose); };
+// Build 319: a farmer of your own making. A look is one of the ready ones (a number) or a code 'c:' and seven numbers, one
+// per part: skin, hair colour, hair style, hat, hat colour, shirt, overalls. Anything else reads as the first ready look.
+export const LOOK_PARTS = {
+  skin: [['#f1c7a1', '#d9a784'], ['#e8b48c', '#cc9670'], ['#c68e6a', '#a87352'], ['#a8714c', '#8a5a3a'], ['#8d5a3b', '#714630'], ['#5e3a26', '#4a2c1c']],
+  hair: ['#6b4423', '#2e2018', '#a8552a', '#d9b25a', '#e8e2d4', '#8a8a92', '#c0607f', '#4f72c4', '#4f9a5a'],
+  style: ['short', 'long', 'pony', 'bun', 'spiky', 'bald'],
+  hat: ['straw', 'cap', 'beanie', 'bandana', 'none'],
+  hatCol: [['#d9a84e', '#b4863a', '#8f5a1f'], ['#c8553d', '#a0412f', '#f3ead8'], ['#4a6fa5', '#365582', '#f3ead8'], ['#4f8a3c', '#3b6b2c', '#f6c453'], ['#5a4636', '#433427', '#c8553d'], ['#e8e2d4', '#c4bba8', '#c8553d'], ['#e07aa0', '#bd5a80', '#fff6d8'], ['#2e2a36', '#1e1b24', '#e0763a']],
+  shirt: [['#c8553d', '#a0412f'], ['#4f8a3c', '#3b6b2c'], ['#e0a23a', '#b7801f'], ['#7d5fb0', '#5f468c'], ['#5aa6d6', '#3f86b6'], ['#e07aa0', '#bd5a80'], ['#e8e2d4', '#c4bba8'], ['#e0763a', '#b85a26'], ['#3a3a44', '#27272f'], ['#f0d860', '#c8b03c']],
+  bib: [['#4a6fa5', '#365582', '#5f84bd'], ['#5b4a8c', '#44376b', '#6e5da6'], ['#3f6b5a', '#2f5244', '#548a74'], ['#7a5230', '#5e3e22', '#8f6a44'], ['#a8403a', '#83302b', '#c0574f'], ['#3a5a32', '#2b4425', '#4e7444'], ['#4a4a52', '#35353c', '#5e5e68'], ['#c49a5a', '#a07c42', '#d8b072']],
+};
+export const LOOK_ORDER = ['skin', 'hair', 'style', 'hat', 'hatCol', 'shirt', 'bib'];
+export const lookParts = look => { const m = typeof look === 'string' && /^c:(\d+\.){6}\d+$/.test(look) ? look.slice(2).split('.').map(Number) : null; return m ? Object.fromEntries(LOOK_ORDER.map((k, i) => [k, m[i] % LOOK_PARTS[k].length])) : null; };
+export const lookCode = parts => 'c:' + LOOK_ORDER.map(k => parts[k] | 0).join('.');
+export const normLook = look => lookParts(look) ? look : ((look | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT;
+// a ready look as parts, to start making your own from it
+export function partsOfLook(look) {
+  const P = lookParts(look); if (P) return P; const L = { ...C, ...FARMER_LOOKS[normLook(look)] }, find = (k, c) => Math.max(0, LOOK_PARTS[k].findIndex(v => (Array.isArray(v) ? v[0] : v) === c));
+  return { skin: find('skin', L.skin), hair: find('hair', L.hair), style: 0, hat: 0, hatCol: find('hatCol', L.hat), shirt: find('shirt', L.shirt), bib: find('bib', L.bib) };
+}
+export function lookPalette(look) {
+  const P = lookParts(look); if (!P) { const n = normLook(look); return { ...C, ...FARMER_LOOKS[n], hatStyle: 'straw', hairStyle: 'short' }; }
+  const T = LOOK_PARTS, [skin, skinDark] = T.skin[P.skin], [shirt, shirtDark] = T.shirt[P.shirt], [bib, bibDark, strap] = T.bib[P.bib], [hat, hatDark, band] = T.hatCol[P.hatCol], hs = T.hat[P.hat];
+  return { ...C, skin, skinDark, hair: T.hair[P.hair], shirt, shirtDark, bib, bibDark, strap, hat: hs === 'none' ? null : hat, hatDark, band, hatStyle: hs === 'none' ? null : hs, hairStyle: T.style[P.style] };
+}
+export const lookKey = look => { const n = normLook(look); return typeof n === 'string' ? 'f' + n.slice(2) : n ? `farmer${n}` : 'player'; };
+export const lookTag = look => { const n = normLook(look); return typeof n === 'string' ? LOOK_PARTS.shirt[lookParts(n).shirt][0] : FARMER_TAGS[n]; };   // the bright mark for the map and the lobby
+export const farmerSprite = (look, dir, frame, pose = 'idle') => figureSprite(lookPalette(look), lookKey(look), dir, frame, pose);
 // the look your own farmer is drawn in (the player sprite); set from your choice at start, and swapped for a moment to draw another
 let LOOK = 0;
-export const setPlayerLook = i => { LOOK = ((i | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT; };
+export const setPlayerLook = i => { LOOK = normLook(i); };
 export const playerLook = () => LOOK;
 // Build 312: sitting and lying down, drawn as poses of their own (Build 310 squashed and turned the standing figure).
 // Sat with the knees hugged (16×22, the standing size, so it sits where you stand), or flat on the back, eyes shut, the
 // hat off on the grass (31×12, the head toward where you faced). The same looks as the standing farmer.
-export const farmerRest = (look, kind, dir) => { look = ((look | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT; return restSprite(look ? { ...C, ...FARMER_LOOKS[look] } : C, `rest${look}`, kind, dir); };
+export const farmerRest = (look, kind, dir) => restSprite(lookPalette(look), `rest${lookKey(look)}`, kind, dir);
 export const playerRest = (kind, dir) => farmerRest(LOOK, kind, dir);
+// Build 319: the head, its hair and its hat, for the standing and the sitting farmer. y: the top row of the face. Long hair
+// and a ponytail hang behind it; a bun and spikes stand up when there is no hat. Hats: the straw hat, a cap with its peak
+// toward where you face, a beanie with a bobble, a bandana knotted at the back.
+function drawHead(px, rect, C, dir, y) {
+  const side = dir === 'left' || dir === 'right', H = C.hair, st = C.hairStyle || 'short', hat = C.hatStyle ?? (C.hat ? 'straw' : null), h = y - 4;
+  if (st === 'long') { if (dir === 'up') rect(4, y + 1, 8, 7, H); else if (side) rect(4, y + 1, 2, 6, H); else { rect(4, y + 1, 1, 6, H); rect(11, y + 1, 1, 6, H); } }
+  if (st === 'pony') { if (dir === 'up') rect(7, y + 5, 2, 3, H); else if (side) { rect(3, y + 2, 2, 2, H); rect(2, y + 4, 2, 2, H); } }
+  rect(5, y, 6, 6, C.skin); px(5, y + 5, C.skinDark); px(10, y + 5, C.skinDark);
+  if (st !== 'bald') { if (dir === 'up') rect(5, y, 6, 5, H); else { rect(5, y, 6, 1, H); px(5, y + 1, H); px(10, y + 1, H); if (side) { px(10, y + 2, H); rect(5, y + 1, 1, 3, H); } } }
+  if (dir === 'down') { px(6, y + 3, C.eye); px(9, y + 3, C.eye); px(7, y + 5, C.skinDark); px(8, y + 5, C.skinDark); }
+  else if (side) px(9, y + 3, C.eye);
+  if (hat === 'straw') { rect(2, h + 3, 12, 1, C.hat); rect(3, h + 4, 10, 1, C.hatDark); rect(5, h + 1, 6, 2, C.hat); rect(4, h + 2, 8, 1, C.band); rect(6, h, 4, 1, C.hat); px(6, h + 1, '#ecc57a'); }
+  else if (hat === 'cap') { rect(5, h + 2, 6, 1, C.hat); rect(4, h + 3, 8, 1, C.hat); px(7, h + 2, C.band); px(5, h + 3, C.band); if (dir === 'down') rect(4, h + 4, 8, 1, C.hatDark); else if (side) { rect(4, h + 4, 7, 1, C.hat); rect(10, h + 4, 4, 1, C.hatDark); } else { rect(4, h + 4, 8, 1, C.hat); px(7, h + 4, C.band); } }
+  else if (hat === 'beanie') { rect(5, h + 1, 6, 3, C.hat); rect(4, h + 2, 1, 2, C.hat); rect(11, h + 2, 1, 2, C.hat); rect(4, h + 4, 8, 1, C.hatDark); px(6, h + 2, C.hatDark); px(9, h + 2, C.hatDark); px(7, h, C.band); px(8, h, C.band); }
+  else if (hat === 'bandana') { rect(5, h + 2, 6, 1, C.hat); rect(4, h + 3, 8, 2, C.hat); px(6, h + 3, C.band); px(9, h + 3, C.band); px(7, h + 4, C.band); if (side) { rect(3, h + 4, 2, 1, C.hatDark); px(2, h + 5, C.hatDark); px(3, h + 5, C.hatDark); } else if (dir === 'up') rect(7, h + 5, 2, 2, C.hatDark); }
+  else if (st === 'bald') { rect(5, h + 3, 6, 1, C.skin); rect(4, h + 4, 8, 1, C.skin); px(6, h + 3, C.skinDark === '#d9a784' ? '#f9dcc0' : C.skin); }
+  else { rect(5, h + 3, 6, 1, H); rect(4, h + 4, 8, 1, H); px(4, h + 5, H); px(11, h + 5, H);
+    if (st === 'bun') { rect(7, h, 2, 1, H); rect(6, h + 1, 4, 1, H); rect(7, h + 2, 2, 1, H); }   // a round knot on a little neck
+    else if (st === 'spiky') { for (const x of [4, 6, 8, 10]) px(x, h + 2, H); px(5, h + 1, H); px(9, h + 1, H); } }
+}
 function restSprite(C, key, kind, dir) {
   const lie = kind === 'lie', side = dir === 'left' || dir === 'right', flip = lie ? dir !== 'left' : dir === 'left', W = lie ? 31 : 16, H = lie ? 12 : PLAYER_H;
   return sprite(`${key}${kind}${lie ? flip : dir}`, W, H, P => {
@@ -1184,13 +1242,7 @@ function restSprite(C, key, kind, dir) {
       else { rect(o + 2, 3, 1, 6, C.hair); }
       return;
     }
-    const dy = 5, head = () => {   // the standing head, five rows lower
-      const y = 4 + dy + 2; rect(5, y, 6, 6, C.skin); px(5, y + 5, C.skinDark); px(10, y + 5, C.skinDark);
-      if (dir === 'up') rect(5, y, 6, 5, C.hair);
-      else { rect(5, y, 6, 1, C.hair); px(5, y + 1, C.hair); px(10, y + 1, C.hair); if (!side) { px(6, y + 3, C.eye); px(9, y + 3, C.eye); px(7, y + 5, C.skinDark); px(8, y + 5, C.skinDark); } else { px(9, y + 3, C.eye); px(10, y + 2, C.hair); rect(5, y + 1, 1, 3, C.hair); } }
-      const h = y - 4; if (C.hat) { rect(2, h + 3, 12, 1, C.hat); rect(3, h + 4, 10, 1, C.hatDark); rect(5, h + 1, 6, 2, C.hat); rect(4, h + 2, 8, 1, C.band); rect(6, h, 4, 1, C.hat); px(6, h + 1, '#ecc57a'); }
-      else { rect(5, h + 3, 6, 1, C.hair); rect(4, h + 4, 8, 1, C.hair); px(4, h + 5, C.hair); px(11, h + 5, C.hair); }
-    };
+    const dy = 5, head = () => drawHead(px, rect, C, dir, 4 + dy + 2);   // the standing head, five rows lower
     if (side) {   // facing right (flipped for the left): back upright, knees up, an arm round them
       rect(4, 17, 5, 4, C.shirt); rect(4, 17, 1, 4, C.shirtDark);
       rect(4, 20, 5, 2, C.bibDark); rect(8, 19, 2, 2, C.bib); rect(9, 18, 2, 1, C.bib); rect(10, 16, 2, 2, C.bib);   // seat, thigh up to the knee
@@ -1249,6 +1301,17 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
       const hx = pose === 'wave2' ? 13 : 12;
       if (!side) { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 6 + bob, 1, 4, C.shirtDark); rect(hx, 4 + bob, 1, 2, C.skin); px(hx === 12 ? 13 : 12, 4 + bob, C.skin); }
       else { rect(3, 10 + bob, 2, 3, C.shirtDark); px(3, 13 + bob, C.skin); rect(11, 6 + bob, 1, 5, C.shirt); rect(hx - 1, 4 + bob, 1, 2, C.skin); px(hx === 12 ? 12 : 11, 4 + bob, C.skin); }
+    } else if (pose === 'flex' || pose === 'flex2') {   // Build 319: both arms up, bent at the elbow, fists by the ears (flex2 pumped higher)
+      const f = pose === 'flex2' ? 1 : 0;
+      rect(1, 10 + bob, 3, 1, C.shirt); rect(1, 7 + bob - f, 1, 3 + f, C.skin); px(2, 7 + bob - f, C.skin); px(2, 9 + bob, C.shirt);
+      rect(12, 10 + bob, 3, 1, C.shirtDark); rect(14, 7 + bob - f, 1, 3 + f, C.skin); px(13, 7 + bob - f, C.skin); px(13, 9 + bob, C.shirtDark);
+    } else if (pose === 'clap' || pose === 'clap2') {   // hands together in front of the chest, or just apart
+      rect(3, 10 + bob, 1, 2, C.shirt); rect(12, 10 + bob, 1, 2, C.shirtDark);
+      if (pose === 'clap') { rect(4, 12 + bob, 2, 1, C.shirt); rect(10, 12 + bob, 2, 1, C.shirtDark); rect(6, 12 + bob, 4, 1, C.skin); px(7, 11 + bob, C.skin); px(8, 11 + bob, C.skin); }
+      else { px(4, 12 + bob, C.shirt); px(11, 12 + bob, C.shirtDark); rect(4, 10 + bob, 1, 2, C.skin); rect(11, 10 + bob, 1, 2, C.skin); }
+    } else if (pose === 'flap' || pose === 'flap2') {   // elbows out like wings, the hands tucked in at the armpits, flapping
+      const w = pose === 'flap' ? 9 : 11;
+      rect(1, w + bob, 3, 1, C.shirt); px(3, 10 + bob, C.shirt); rect(12, w + bob, 3, 1, C.shirtDark); px(12, 10 + bob, C.shirtDark); px(4, 11 + bob, C.skin); px(11, 11 + bob, C.skin);
     } else if (pose === 'hold') {
       if (dir === 'down') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); rect(7, 13 + bob, 2, 1, C.skin); }   // the near hand, arm foreshortened
       else if (dir === 'up') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); }
@@ -1261,19 +1324,7 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
       rect(3 + step, 10 + bob, 2, 3, C.shirtDark); px(3 + step, 13 + bob, C.skin); px(4 + step, 13 + bob, C.skin);
       rect(11 - step, 11 + bob, 1, 2, C.shirt); px(11 - step, 13 + bob, C.skin);
     }
-    // head (rows 4–9)
-    rect(5, 4 + bob, 6, 6, C.skin); px(5, 9 + bob, C.skinDark); px(10, 9 + bob, C.skinDark);
-    if (dir === 'up') { rect(5, 4 + bob, 6, 5, C.hair); }
-    else {
-      rect(5, 4 + bob, 6, 1, C.hair); px(5, 5 + bob, C.hair); px(10, 5 + bob, C.hair);
-      if (dir === 'down') { px(6, 7 + bob, C.eye); px(9, 7 + bob, C.eye); px(7, 9 + bob, C.skinDark); px(8, 9 + bob, C.skinDark); }
-      else { px(9, 7 + bob, C.eye); px(10, 6 + bob, C.hair); rect(5, 5 + bob, 1, 3, C.hair); }
-    }
-    // straw hat, or a bare head of hair
-    if (C.hat) {
-      rect(2, 3 + bob, 12, 1, C.hat); rect(3, 4 + bob, 10, 1, C.hatDark);
-      rect(5, 1 + bob, 6, 2, C.hat); rect(4, 2 + bob, 8, 1, C.band); rect(6, 0 + bob, 4, 1, C.hat); px(6, 1 + bob, '#ecc57a');
-    } else { rect(5, 3 + bob, 6, 1, C.hair); rect(4, 4 + bob, 8, 1, C.hair); px(4, 5 + bob, C.hair); px(11, 5 + bob, C.hair); }
+    drawHead(px, rect, C, dir, 4 + bob);   // head (rows 4–9), hair and hat
   }, 'rgba(40,25,15,0.95)');
 }
 

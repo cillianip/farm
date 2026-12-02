@@ -22,6 +22,7 @@ import { itemName, itemKey } from './items.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { drawText, textWidth } from './render/font.js';
 const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
+const WHEEL_RINGS = [EMOTES.filter(e => !e.body), EMOTES.filter(e => e.body)], WHEEL_R = [22, 44];   // Build 319: the wheel's rings and their radii, in art pixels
 import { formatMoney } from './economy.js';
 import { fertLook } from './fertiliser.js';
 import { catalogueFlag, markCatalogueSeen } from './catalog.js';
@@ -1496,6 +1497,20 @@ export class Game {
     const shadow = w => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(gx - w / 2, gy, w, 5); };
     if (E.id === 'sit') { shadow(22); ctx.drawImage(playerRest('sit', p.dir), px, py, T, PLAYER_H * u); return; }   // Build 312: poses of their own
     if (E.id === 'lie') { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(gx - 11 * u, gy - 2 * u, 22 * u, 5); { const L = p.dir === 'left'; ctx.drawImage(playerRest('lie', p.dir), gx - (L ? 18 : 13) * u, feet - 11 * u, 31 * u, 12 * u); }; return; }
+    // Build 319: the goofy ones. at: the farmer drawn moved (dx, dy) and squashed (sq) from where they stand
+    const at = (img, dx = 0, dy = 0, sq = 0) => ctx.drawImage(img, px + dx, py + dy + sq, T, PLAYER_H * u - sq), beat = ms => Math.floor(t / ms);
+    if (E.id === 'dance') { const b = beat(240); shadow(18); at(playerSprite(b % 2 ? 'right' : 'left', b % 2 ? 1 : 3, b % 4 >= 2 ? 'carry' : 'idle'), 0, t % 240 < 120 ? -2 * u : 0); return; }
+    if (E.id === 'jump') { const k = t % 700, air = k < 560, hh = air ? Math.round(Math.sin(k / 560 * Math.PI) * 10) : 0; shadow(hh > 4 ? 12 : 20); at(playerSprite('down', 0, air ? 'carry' : 'idle'), 0, -hh * u, air ? 0 : 2 * u); return; }
+    if (E.id === 'spin') { const k = Math.min(1, t / 1200), a = k * k * (3 - 2 * k) * 12, lift = k > 0.1 && k < 0.9 ? 2 * u : 0; shadow(lift ? 16 : 20); at(playerSprite(['down', 'right', 'up', 'left'][Math.floor(a) % 4], 0, 'idle'), 0, -lift); return; }
+    if (E.id === 'flex') { const b = beat(300) % 2; shadow(20); at(playerSprite('down', 0, b ? 'flex2' : 'flex'), 0, -b * u); return; }
+    if (E.id === 'clap') { shadow(20); at(playerSprite('down', 0, beat(140) % 2 ? 'clap' : 'clap2')); return; }
+    if (E.id === 'chicken') { const b = beat(160); shadow(20); at(playerSprite('down', b % 2 ? 1 : 3, b % 2 ? 'flap' : 'flap2'), (b % 4 < 2 ? -1 : 1) * u, -(b % 2) * u); return; }
+    if (E.id === 'bow') { const k = t / 1500, dip = k < 0.2 ? k / 0.2 : k < 0.75 ? 1 : Math.max(0, 1 - (k - 0.75) / 0.2), off = Math.round(dip * 4) * u, img = playerSprite('down', 0, 'idle'), cut = 16; shadow(20);
+      ctx.drawImage(img, 0, cut, 16, PLAYER_H - cut, px, py + cut * u, T, (PLAYER_H - cut) * u); ctx.drawImage(img, 0, 0, 16, cut, px, py + off, T, cut * u); return; }
+    if (E.id === 'flop') { const L = p.dir === 'left', s0 = L ? -1 : 1, fall = Math.min(1, t / 260), ang = (t < 1300 ? fall * fall : Math.max(0, 1 - (t - 1300) / 220)) * Math.PI / 2 * s0; shadow(ang ? 26 : 20);
+      ctx.save(); ctx.translate(px + T / 2, feet); ctx.rotate(ang); ctx.drawImage(playerSprite(L ? 'left' : 'right', 0, 'idle'), -T / 2, -PLAYER_H * u, T, PLAYER_H * u); ctx.restore();
+      if (t > 240 && t < 760) { const k = (t - 240) / 520; ctx.fillStyle = `rgba(225,214,190,${(0.9 * (1 - k)).toFixed(2)})`; for (const [dx, dy] of [[0, 0], [3, -2], [-2, -3]]) ctx.fillRect(px + T / 2 + s0 * (PLAYER_H - 2 + dx + k * 3) * u, feet + (dy - k * 3) * u, 2 * u, 2 * u); }   // a puff of dust where the face lands
+      return; }
     const sp = playerSprite('down', 0, 'idle');
     const k = Math.min(1, t / 1000), q = k < 0.8 ? Math.floor(k / 0.2) : 0, hop = k < 0.8 ? Math.round(Math.sin(k / 0.8 * Math.PI) * 7) * u : 0, turn = p.dir === 'left' ? -1 : 1;
     shadow(hop ? 14 : 20);
@@ -1504,19 +1519,20 @@ export class Game {
   }
   // which emote the mouse points at on the wheel (none near the middle)
   wheelPick() {
-    const u = CONFIG.scale, p = this.state.player, dx = this.mouse.x - (p.x * T - this.cam.x), dy = this.mouse.y - (p.y * T - this.cam.y - 10 * u);
-    if (Math.hypot(dx, dy) < 12 * u) return null;
-    const n = EMOTES.length, i = Math.round(((Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2 / n)) % n; return EMOTES[i].id;
+    const u = CONFIG.scale, p = this.state.player, dx = this.mouse.x - (p.x * T - this.cam.x), dy = this.mouse.y - (p.y * T - this.cam.y - 10 * u), d = Math.hypot(dx, dy);
+    if (d < 12 * u) return null;
+    const ring = WHEEL_RINGS[d < (WHEEL_R[0] + WHEEL_R[1]) / 2 * u ? 0 : 1], n = ring.length, i = Math.round(((Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2 / n)) % n; return ring[i].id;
   }
+  // Build 319: two rings, the faces inside and what the whole body does outside
   drawEmoteWheel(ctx) {
-    const u = CONFIG.scale, p = this.state.player, ox = Math.round(p.x * T - this.cam.x), oy = Math.round(p.y * T - this.cam.y - 10 * u), R = 32 * u, hov = this.wheelPick(), n = EMOTES.length;
-    ctx.fillStyle = 'rgba(20,14,8,0.5)'; ctx.beginPath(); ctx.arc(ox, oy, R + 11 * u, 0, Math.PI * 2); ctx.fill();
-    EMOTES.forEach((D, i) => { const a = i * Math.PI * 2 / n, x = Math.round(ox + Math.sin(a) * R - 6.5 * u), y = Math.round(oy - Math.cos(a) * R - 6.5 * u), on = hov === D.id;
-      ctx.fillStyle = on ? '#f6c453' : '#3b2314'; ctx.fillRect(x - u, y - u, 15 * u, 15 * u); ctx.fillStyle = on ? '#fff6d8' : '#f0dcae'; ctx.fillRect(x, y, 13 * u, 13 * u); ctx.drawImage(emoteIcon(D.id), x + 2 * u, y + 2 * u, 9 * u, 9 * u); });
+    const u = CONFIG.scale, p = this.state.player, ox = Math.round(p.x * T - this.cam.x), oy = Math.round(p.y * T - this.cam.y - 10 * u), hov = this.wheelPick();
+    ctx.fillStyle = 'rgba(20,14,8,0.5)'; ctx.beginPath(); ctx.arc(ox, oy, (WHEEL_R[1] + 11) * u, 0, Math.PI * 2); ctx.fill();
+    WHEEL_RINGS.forEach((ring, r) => ring.forEach((D, i) => { const R = WHEEL_R[r] * u, a = i * Math.PI * 2 / ring.length, x = Math.round(ox + Math.sin(a) * R - 6.5 * u), y = Math.round(oy - Math.cos(a) * R - 6.5 * u), on = hov === D.id;
+      ctx.fillStyle = on ? '#f6c453' : '#3b2314'; ctx.fillRect(x - u, y - u, 15 * u, 15 * u); ctx.fillStyle = on ? '#fff6d8' : r ? '#e6d2a4' : '#f0dcae'; ctx.fillRect(x, y, 13 * u, 13 * u); ctx.drawImage(emoteIcon(D.id), x + 2 * u, y + 2 * u, 9 * u, 9 * u); }));
     const h = 3, tag = (name, x, y, ax) => { const tw = textWidth(name, h), bx = Math.round(x - tw * ax), by = Math.round(y - 5 * h / 2); ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 5, by - 5, tw + 10, 5 * h + 10); ctx.fillStyle = '#f6c453'; ctx.fillRect(bx - 5, by + 5 * h + 3, tw + 10, 2); drawText(ctx, name, bx, by, '#f6ecd2', h, null); };
-    if (!hov) return tag('POINT AND LET GO', ox, oy + 18 * u, 0.5);   // under the feet, clear of the face
-    const a = EMOTES.findIndex(D => D.id === hov) * Math.PI * 2 / n, sx = Math.sin(a), sy = -Math.cos(a);   // Build 312: the name beside the one pointed at, out past the ring
-    tag(EMOTE_BY[hov].name.toUpperCase(), ox + sx * (R + 13 * u), oy + sy * (R + 13 * u), sx > 0.3 ? 0 : sx < -0.3 ? 1 : 0.5);
+    if (!hov) return tag('POINT AND LET GO', ox, oy + 8 * u, 0.5);   // in the middle, between the rings
+    const ring = WHEEL_RINGS.find(R => R.some(D => D.id === hov)), a = ring.findIndex(D => D.id === hov) * Math.PI * 2 / ring.length, sx = Math.sin(a), sy = -Math.cos(a), R = (WHEEL_R[1] + 13) * u;   // Build 312: the name beside the one pointed at, out past the rings
+    tag(EMOTE_BY[hov].name.toUpperCase(), ox + sx * R, oy + sy * R, sx > 0.3 ? 0 : sx < -0.3 ? 1 : 0.5);
   }
   // Build 281: a co-op farmer: the shadow and the figure in their look (Build 283: the look tells them apart, no name tag)
   drawFarmer(ctx, P, cx, cy) {
@@ -1553,7 +1569,7 @@ export class Game {
   }
   drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame, E = null) {
     {
-      const bodyE = E && ['sit', 'lie', 'tumble'].includes(E.id) && !s.forklift?.mounted && !s.carrying && !s.barrow?.held && !p.sit ? E : null;   // Build 310: an emote that moves the whole figure
+      const bodyE = E && EMOTE_BY[E.id]?.body && E.id !== 'wave' && !s.forklift?.mounted && !s.carrying && !s.barrow?.held && !p.sit ? E : null;   // Build 310: an emote that moves the whole figure
       if (bodyE) { this.drawEmoteBody(ctx, p, px, py, cx, cy, now, bodyE); return; }
       if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;

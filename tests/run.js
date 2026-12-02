@@ -3671,6 +3671,15 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 319: a look of your own is a code of seven parts; ready looks stay numbers; anything else reads as the first', async () => {
+  const SP = await import('../src/render/sprites.js');
+  const parts = { skin: 2, hair: 3, style: 1, hat: 2, hatCol: 4, shirt: 5, bib: 6 }, code = SP.lookCode(parts);
+  assert.equal(code, 'c:2.3.1.2.4.5.6'); assert.deepEqual(SP.lookParts(code), parts); assert.equal(SP.normLook(code), code);
+  assert.equal(SP.normLook(3), 3); assert.equal(SP.normLook(SP.LOOK_COUNT + 2), 2); assert.equal(SP.normLook('nonsense'), 0); assert.equal(SP.normLook('c:1.2'), 0);
+  const P = SP.lookPalette(code); assert.equal(P.hairStyle, 'long'); assert.equal(P.hatStyle, 'beanie'); assert.equal(P.shirt, SP.LOOK_PARTS.shirt[5][0]);
+  assert.equal(SP.lookPalette(SP.lookCode({ ...parts, hat: SP.LOOK_PARTS.hat.indexOf('none') })).hat, null, 'no hat');
+  assert.equal(SP.lookPalette(2).hatStyle, 'straw'); assert.equal(SP.lookParts(SP.lookCode(SP.partsOfLook(4))).shirt, SP.partsOfLook(4).shirt, 'a ready look as parts');
+});
 await test('Build 318: Q drops what is in hand in front of you; others pick it up by walking over it, you only once you have stepped away', () => {
   const s = arm(newFarm(12)), carrot = byName(s, 'Carrot'), p = s.player; p.name = 'Cillian'; p.dir = 'right';
   addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 5 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop');

@@ -8,7 +8,7 @@ import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColou
 import { trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
-import { farmerSprite, FARMER_TAGS } from './render/sprites.js';   // Build 281
+import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
 import { CHUNK_RANGE } from './world.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems } from './catalog.js';
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
@@ -895,8 +895,8 @@ export class UI {
         const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P ? P.look || 0 : 0, 'down', 0), 0, 0);
         if (P && k === mine) { const face = el('div', 'coop-look'), arrow = (d, t) => { const b = el('button', 'coop-arrow', t); b.title = d < 0 ? 'Previous look' : 'Next look'; b.onclick = () => { C.cycleLook(d); g.sound.play('ui'); this.refresh(); }; return b; }; face.appendChild(arrow(-1, '◀')); face.appendChild(cv); face.appendChild(arrow(1, '▶')); card.appendChild(face); }
         else card.appendChild(cv);
-        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', FARMER_TAGS[(P.look || 0) % FARMER_TAGS.length]); row.appendChild(card); }
-      body.appendChild(row); };
+        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', lookTag(P.look)); row.appendChild(card); }
+      body.appendChild(row); if (mine != null) { const r = el('div', 'coop-row'), b = el('button', 'small', 'Your farmer: make your own look'); b.onclick = () => this.openLookMaker(() => this.openCoop()); r.appendChild(b); body.appendChild(r); } };   // Build 319
     const joinSteps = body => {
       const j1 = el('div', 'coop-step'); j1.appendChild(el('div', 'plan-step', '<b>1</b> Paste the code the host sends you'));
       j1.appendChild(box(U.joinIn, false, 'their code', v => { U.joinIn = v; }));
@@ -3003,8 +3003,9 @@ export class UI {
       const inp = el('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'label-name t-name'; inp.placeholder = 'your name'; note.appendChild(inp);
       const go = btn('Begin', 't-main', () => { const nm = inp.value.trim().replace(/\s+/g, ' ') || 'Farmer'; g.startNewFarm(nm, slot ?? me); });
       inp.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+      btn('Your farmer', 't-small', () => this.openLookMaker());   // Build 319: your look, before you begin
       btn('Back', 't-small', () => this.showTitle('menu'));
-      setTimeout(() => inp.focus(), 0);
+      let first = false; try { first = !localStorage.getItem('farm.look'); } catch {} if (first) setTimeout(() => this.openLookMaker(), 0); else setTimeout(() => inp.focus(), 0);
     }
   }
   // Build 118: the arrival's caption box and its Skip button
@@ -3080,6 +3081,31 @@ export class UI {
       }
     }, 'stats');
   }
+  // Build 319: make your farmer. A big preview turning and walking, and arrows for each part; Random rolls them all. Saved in
+  // this browser (not the farm), so it is you on every farm and in co-op. then: what to do on Done (back to the Co-op panel).
+  openLookMaker(then = null) {
+    const g = this.game, C = g.coop, NAMES = { skin: 'Skin', hair: 'Hair colour', style: 'Hair', hat: 'Hat', hatCol: 'Hat colour', shirt: 'Shirt', bib: 'Overalls' };
+    const WORDS = { style: ['Short', 'Long', 'Ponytail', 'Top knot', 'Spiky', 'Bald'], hat: ['Straw hat', 'Cap', 'Beanie', 'Bandana', 'No hat'] };
+    let parts = partsOfLook(C ? C.myLook : 0);
+    const apply = () => { const code = lookCode(parts); if (C) C.setLook(code); else { try { localStorage.setItem('farm.look', code); } catch {} } };
+    this.show('Your farmer', body => {
+      const wrap = el('div', 'lm-wrap'), cv = document.createElement('canvas'); cv.width = 16 * 6; cv.height = 22 * 6; cv.className = 'lm-preview'; wrap.appendChild(cv);
+      const rows = el('div', 'lm-rows'); wrap.appendChild(rows); body.appendChild(wrap);
+      const draw = () => { const ctx = cv.getContext('2d'), t = performance.now() / 1000, dir = ['down', 'right', 'up', 'left'][Math.floor(t / 1.6) % 4], fr = Math.floor(t * 6) % 4; ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(farmerSprite(lookCode(parts), dir, fr), 0, 0, cv.width, cv.height); if (cv.isConnected) requestAnimationFrame(draw); };
+      requestAnimationFrame(draw);
+      const fill = () => { rows.innerHTML = '';
+        for (const k of LOOK_ORDER) { if (k === 'hatCol' && LOOK_PARTS.hat[parts.hat] === 'none') continue;
+          const r = el('div', 'lm-row'), n = LOOK_PARTS[k].length, v = parts[k], col = Array.isArray(LOOK_PARTS[k][v]) ? LOOK_PARTS[k][v][0] : k === 'hair' ? LOOK_PARTS.hair[v] : null;
+          const arrow = (d, t) => { const b = el('button', 'coop-arrow', t); b.onclick = () => { parts[k] = (parts[k] + d + n) % n; apply(); fill(); g.sound.play('ui'); }; return b; };
+          r.appendChild(el('span', 'lm-name', NAMES[k])); r.appendChild(arrow(-1, '◀'));
+          r.appendChild(el('span', 'lm-val', col ? `<i style="background:${col}"></i>${v + 1} / ${n}` : esc(WORDS[k][v]))); r.appendChild(arrow(1, '▶')); rows.appendChild(r); } };
+      fill();
+      const bar = el('div', 'coop-row');
+      const rnd = el('button', 'small', 'Random'); rnd.onclick = () => { for (const k of LOOK_ORDER) parts[k] = Math.floor(Math.random() * LOOK_PARTS[k].length); apply(); fill(); g.sound.play('ui'); }; bar.appendChild(rnd);
+      const done = el('button', 'primary', 'Done'); done.onclick = () => { apply(); this.closePanel(); then?.(); }; bar.appendChild(done);
+      body.appendChild(bar); body.appendChild(el('div', 'pc-note', 'Kept in this browser: you look like this on every farm, and to friends in co-op.'));
+    }, 'look');
+  }
   openSettings() {
     const g = this.game, s = this.state;   // Build 193: the notebook button (Build 166) needs the farm; without it Settings never opened
     this.show('Settings', body => {
@@ -3110,6 +3136,7 @@ export class UI {
       for (const [label, mode] of [['Sharp', 'sharp'], ['Fast', 'fast']]) { const b = el('button', CONFIG.render === mode ? 'primary small' : 'small', label); b.onclick = () => { try { localStorage.setItem('farm-render', mode); } catch {} g.save(); location.reload(); }; rrow.appendChild(b); }
       rrow.appendChild(el('span', 'muted', 'Fast helps an old machine'));
       body.appendChild(rrow);
+      { const r = el('div', 'coop-row'), b = el('button', 'small', 'Your farmer: change your look'); b.onclick = () => this.openLookMaker(); r.appendChild(b); body.appendChild(r); }   // Build 319
       body.appendChild(el('div', 'pc-sec', 'Controls'));   // Build 312: every key and click, as a list
       { const box = el('div', 'ctl-list'); for (const [keys, what] of CONTROLS) { const k = el('div', 'ctl-keys'); for (const c of keys) k.appendChild(el('kbd', null, esc(c))); box.append(k, el('div', null, esc(what))); } body.appendChild(box); }
       body.appendChild(el('div', 'pc-sec', 'Save'));

@@ -14,12 +14,12 @@ import { drainNeeds } from './sim.js';
 import * as S from './sim.js';
 import * as M from './market.js';
 import * as CZ from './casino.js';
-import { LOOK_COUNT, playerLook, setPlayerLook } from './render/sprites.js';
+import { LOOK_COUNT, playerLook, setPlayerLook, normLook, lookParts } from './render/sprites.js';
 import { inRoot, panelSnapshot, pathFrom, standIn } from './ui.js';
 
 // Build 283: your farmer's look, kept in the browser (not the save): yours on every farm, and what you ask for when you join
 export const LOOK_KEY = 'farm.look';
-export const savedLook = () => { try { return (+localStorage.getItem(LOOK_KEY) || 0) % LOOK_COUNT; } catch { return 0; } };
+export const savedLook = () => { try { const v = localStorage.getItem(LOOK_KEY) || ''; return normLook(v.startsWith('c:') ? v : +v || 0); } catch { return 0; } };   // Build 319: a ready look's number, or a code of your own
 
 // Build 282: what is each farmer's own, not the farm's: pockets, what is held over the head, energy and needs, food effects.
 // A guest keeps theirs across each copy of the farm the host sends; the host's own are kept aside to draw the host by.
@@ -92,8 +92,9 @@ export class Coop {
   get mySlot() { return this.role === 'guest' ? this.slot : 0; }
   get myLook() { return this.role === 'guest' ? this.look : playerLook(); }
   takenLooks(but) { return new Set(this.roster().filter(p => p.slot !== but).map(p => p.look)); }
-  freeLook(want, slot) { const T = this.takenLooks(slot); for (let n = 0; n < LOOK_COUNT; n++) { const k = ((want | 0) + n) % LOOK_COUNT; if (!T.has(k)) return k; } return 0; }
-  cycleLook(d) { const T = this.takenLooks(this.mySlot); let k = this.myLook; for (let n = 0; n < LOOK_COUNT; n++) { k = (k + d + LOOK_COUNT) % LOOK_COUNT; if (!T.has(k)) break; } this.setLook(k); }
+  freeLook(want, slot) { if (lookParts(want)) return want;   // Build 319: a look of your own: shared looks only matter among the ready ones
+    const T = this.takenLooks(slot); for (let n = 0; n < LOOK_COUNT; n++) { const k = ((want | 0) + n) % LOOK_COUNT; if (!T.has(k)) return k; } return 0; }
+  cycleLook(d) { const T = this.takenLooks(this.mySlot); let k = typeof this.myLook === 'number' ? this.myLook : 0; for (let n = 0; n < LOOK_COUNT; n++) { k = (k + d + LOOK_COUNT) % LOOK_COUNT; if (!T.has(k)) break; } this.setLook(k); }
   setLook(k) {
     try { localStorage.setItem(LOOK_KEY, String(k)); } catch {}
     if (this.role === 'guest') { this.look = k; if (!this.own) setPlayerLook(k); this.links[0]?.send({ t: 'look', look: k }); this.redraw(); }
@@ -313,7 +314,7 @@ export class Coop {
     if (m.t === 'uiev' && l.C) { this.panelEvent(l.C, m); return; }
     if (m.t === 'uiclose' && l.C) { if (m.local) l.C.localGame = null; else this.panelClose(l.C); return; }
     if (m.t === 'wake' && l.C) { this.wakeVote(l.C); return; }
-    if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === (m.look | 0) % LOOK_COUNT) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
+    if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === normLook(m.look)) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
     if (m.build !== CONFIG.build) { l.send({ t: 'old', build: CONFIG.build }); l.old = true; setTimeout(() => l.close(), 300); this.say('host', 'fail', `${m.name || 'Your friend'} has a different version of the game (build ${m.build}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.`); return; }
     const slot = this.freeSlot(); if (slot < 0) { l.send({ t: 'full', max: this.max }); l.old = true; setTimeout(() => l.close(), 300); return; }
@@ -400,10 +401,10 @@ export class Coop {
   }
   async guestMsg(m) {
     if (m.t === 'bye') { this.byeFrom = true; return; }   // Build 317: the host closed the game on purpose
-    if (m.t === 'welcome') { this.host = m.host || 'the host'; this.hostBuild = m.build; this.slot = m.slot || 1; this.look = m.look | 0; this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
+    if (m.t === 'welcome') { this.host = m.host || 'the host'; this.hostBuild = m.build; this.slot = m.slot || 1; this.look = normLook(m.look); this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
     if (m.t === 'old') { this.old = m.build; return; }
     if (m.t === 'full') { this.full = m.max; return; }
-    if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = mine.look | 0; } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
+    if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = normLook(mine.look); } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; return; }   // Build 318: at: where they stood before a drop
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); for (const k of OWN_KEYS) g.state[k] = this.mine[k]; g.state.can.water = this.mine.canWater || 0; this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
