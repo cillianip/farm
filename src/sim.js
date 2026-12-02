@@ -408,6 +408,9 @@ export function tick(state, dtMinutes, opts = {}) {
       c.growth = Math.min(100, c.growth + (dtH / g.growHours) * 100 * speed);
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
     }
+    { const TD = CONFIG.tend;   // Build 322: now and then it wants a hand; left alone, the want passes
+      if (c.need && (c.growth >= 100 || now - (c.needAt || 0) > TD.lastHours * 60)) { delete c.need; delete c.needAt; }
+      else if (!c.need && c.growth > TD.minGrowth && c.growth < TD.maxGrowth && Math.floor((now - dtMinutes) / 30) !== Math.floor(now / 30)) { const r = makeRng(state.seed ^ hashString(`tend${x},${y},${Math.floor(now / 30)}`)); if (r.chance(TD.perHalfHour)) { c.need = r.chance(0.5) ? 'weed' : 'bugs'; c.needAt = now; } } }
     if (m < CONFIG.soil.droughtBelow) {            // drought stress
       const loss = C.dryHealthLossPerHour * (0.5 + g.thirst) * (1 - 0.6 * Math.min(1, g.hardiness + (f.hardiness || 0)));
       c.health -= loss * dtH;
@@ -1019,6 +1022,16 @@ export function useItem(state, slotIndex, x, y) {
   }
   return harvestOrInspect(state, t, x, y);
 }
+// Build 322: seeing to what a growing plant wants: the weed pulled or the bugs picked off. It grows on a little at once, and
+// each time counts toward a star at harvest.
+export function tendCrop(state, x, y) {
+  const t = tileAt(state.world, x, y), c = t?.crop, TD = CONFIG.tend; if (!c?.need || c.dead) return fail('');
+  if (!inReach(state, x, y)) return fail('Too far');
+  if (!spend(state, TD.energy)) return fail('Too tired');
+  const was = c.need; delete c.need; delete c.needAt; c.tends = Math.min(TD.maxTends, (c.tends || 0) + 1); c.growth = Math.min(99.9, c.growth + TD.growth);
+  state.stats.tended = (state.stats.tended || 0) + 1;
+  return { ok: true, msg: '', float: was === 'weed' ? 'Weeded' : 'Bugs off', need: was };
+}
 function harvestOrInspect(state, t, x, y) {
   if (t.crop && !t.crop.dead && t.crop.growth >= 100) return harvest(state, t, x, y);
   return fail('');
@@ -1043,6 +1056,7 @@ export function harvestYield(state, t, x, y) {
   if (f.yield) { count += Math.floor(f.yield * 3); if (r.chance((f.yield * 3) % 1)) count++; }
   let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
   if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
+  if (c.tends) { if (q < 3 && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
   const rot = rotFactor(state, c);
   if (rot < 0.5) count = Math.max(1, Math.round(count * rot * 2));
   return { kind: 'crop', species: sp.id, q, qty: count };

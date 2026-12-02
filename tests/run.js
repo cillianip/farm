@@ -3670,6 +3670,19 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   // the same seed and day trade the same
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
+await test('Build 322: a growing plant now and then wants a hand; seeing to it grows it on and counts toward a star; left alone the want passes', () => {
+  const s = arm(newFarm(14)), W = s.world, carrot = byName(s, 'Carrot'), TD = CONFIG.tend, x = X + 1, y = Y + 1, t = W.tiles[y * W.w + x];
+  t.tilled = true; t.moisture = 60; t.obj = null; t.crop = { speciesId: carrot.id, growth: 40, health: 100, harvests: 0, planted: s.minutes };
+  let n = 0; for (let k = 0; k < 600 && !t.crop.need; k++) { tickMinutes(s, 30); n++; t.crop.growth = 40; t.moisture = 60; }
+  assert.ok(['weed', 'bugs'].includes(t.crop.need), 'a want came up after ' + n + ' half hours');
+  s.player.x = x + 0.5; s.player.y = y + 1.4; const g0 = t.crop.growth, r = S.tendCrop(s, x, y); assert.ok(r.ok, r.msg);
+  assert.equal(t.crop.need, undefined); assert.equal(t.crop.tends, 1); assert.ok(Math.abs(t.crop.growth - (g0 + TD.growth)) < 1e-9); assert.ok(!S.tendCrop(s, x, y).ok, 'nothing to see to now');
+  // left alone, it passes
+  t.crop.need = 'weed'; t.crop.needAt = s.minutes; tickMinutes(s, TD.lastHours * 60 + 31); assert.equal(t.crop.need, undefined);
+  // tends toward a star: with the most tends, the harvest has a star more about three times in four
+  let stars = 0; for (let k = 0; k < 200; k++) { t.crop = { speciesId: carrot.id, growth: 100, health: 100, harvests: 0, tends: TD.maxTends }; s.stats.harvests = k; if (S.harvestYield(s, t, x, y).q > 0) stars++; }
+  assert.ok(stars > 110 && stars < 190, 'stars ' + stars); assert.equal(t.crop.tends, 0, 'counted afresh after a harvest');
+});
 await test('Build 319: a look of your own is a code of seven parts; ready looks stay numbers; anything else reads as the first', async () => {
   const SP = await import('../src/render/sprites.js');
   const parts = { skin: 2, hair: 3, style: 1, hat: 2, hatCol: 4, shirt: 5, bib: 6 }, code = SP.lookCode(parts);

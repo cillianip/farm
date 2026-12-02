@@ -78,6 +78,10 @@ export function grassTile(variant, season = 1, patch = 0) {
 }
 // Small things on the grass (Build 122), drawn only on plain untouched grass, so they never stand in the way:
 // kind 0 tall grass, 1 weeds with seed heads, 2 a clump of wildflowers, 3 mushrooms, 4 mossy pebbles, 5 a stepping stone
+function grid(P, rows, pal, ox = 0, oy = 0) { rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const c = pal[r[x]]; if (c) P.px(ox + x, oy + y, c); } }); }   // a pixel map: one character a pixel, '.' clear
+// Build 322: a weed come up beside a growing plant (8×8): a dandelion, jagged leaves and a yellow head
+const WEED = ['...y....', '..yYy...', '...y....', '...s..L.', 'L..s.LL.', 'LL.s.l..', '.lLsll..', '..lll...'];
+export const weedSprite = () => sprite('weed', 8, 8, P => grid(P, WEED, { y: '#f6d44a', Y: '#e0a92a', s: '#4f8a3a', l: '#3f7a2e', L: '#5c9a3a' }), 'rgba(40,30,15,0.6)');
 export function decorSprite(kind, v = 0, season = 1) {
   return sprite(`decor${kind}:${v}:${season}`, 16, 16, P => {
     const r = makeRng(1500 + kind * 31 + v), G = GRASS[season] || GRASS[1], winter = season === 3;
