@@ -151,6 +151,7 @@ export class Game {
     this.arrive = { stage: 'join', t: 0, all: 0, stepT: 0, seg: 0, path: [[33.6, 27.6], [31.5, 27.6], [30.5, 25.2], [30.5, 21.2]], host, cap: '' };
     this.ui.showSkip(() => this.endArrival());
   }
+  crewLooks() { const C = this.coop; if (!C || !(C.role === 'host' ? C.guests.length : C.visiting)) return []; const me = C.role === 'host' ? 0 : C.slot; return C.roster().filter(P => P.slot !== me).map(P => P.look ?? 0).slice(0, 3); }   // Build 341: the friends starting the farm with you, for the intro
   arrivalOffset() { return this.coop?.visiting ? this.coop.slot * 0.9 : 0; }   // Build 281: friends arriving together walk in a line, not on top of each other
   updateArrival(dt) {
     if (this.intro) { this.intro.t += dt; if (this.intro.t >= INTRO_LEN) { this.intro = null; this.arrive = { stage: 'walk', t: 0, all: 0, stepT: 0, path: [[33.6, 27.6], [31.5, 27.6], [30.5, 25.2], [30.5, 21.2], [28.5, 19.6]], seg: 0 }; this.ui.caption(''); } return; }
@@ -1183,7 +1184,7 @@ export class Game {
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
     if (this.trip && this.trip.t >= 0.35 && this.trip.t < 2.95) { const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', barrow: this.myBarrowLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard' }); return; }   // Build 126: on the road
-    if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
+    if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null, this.crewLooks()); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     const ctx = this.ctx, s = this.state, w = s.world;

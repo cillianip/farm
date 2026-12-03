@@ -69,8 +69,9 @@ const SKIES = {
   dusk: { bands: ['#2b2a55', '#423e70', '#64588a', '#93699a', '#c47c86', '#eeaa62'], grey: ['#3e3f55', '#4b4c63', '#5c5c72', '#706e82', '#868293', '#9d97a3'], orb: '#ffcf7a', orbX: 0.16, orbY: 30, orbR: 8, cloud: '#e2a28e', greyCloud: '#8a8696', tint: 'rgba(170,90,120,0.22)' },
   night: { bands: ['#0b1028', '#0f1632', '#141d3d', '#1a2447', '#202c50', '#27355a'], grey: ['#14182a', '#191e31', '#1e2438', '#242a3f', '#2a3046', '#30374d'], orb: '#e8ecf5', orbX: 0.78, orbY: 14, orbR: 6, moon: true, stars: true, cloud: '#2c3658', greyCloud: '#252b3e', tint: 'rgba(8,12,40,0.55)' },
 };
-export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = null) {   // Build 281/283: look: a co-op friend sees their own farmer, in their look
+export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = null, crew = []) {   // Build 281/283: look: a co-op friend sees their own farmer, in their look   // Build 341: crew: the looks of the friends who came too
   const fig = (dir, frame, pose) => look == null ? playerSprite(dir, frame, pose) : farmerSprite(look, dir, frame, pose);
+  const mate = (i, dir, frame) => farmerSprite(crew[i] ?? 0, dir, frame, 'idle');
   const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = force || shotAt(t), lt = S.lt;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
   const img = (im, x, y, w = im.width, h = im.height, flip = false) => { if (!flip) return ctx.drawImage(im, Math.round(x) * u, Math.round(y) * u, w * u, h * u); ctx.save(); ctx.translate((Math.round(x) + w) * u, Math.round(y) * u); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, w * u, h * u); ctx.restore(); };
@@ -171,10 +172,12 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const stand = lt >= 4.6, walkT = Math.max(0, Math.min(1, (lt - 5.2) / 1.6)), fx = seatX - 7 + walkT * (front - 22 - seatX);
     for (const sx of seats) if (sx !== seatX) { seatBack(sx); seatBase(sx); }
     seatBack(seatX);
+    const free = seats.filter(x => x !== seatX).sort((a, b) => Math.abs(a - seatX) - Math.abs(b - seatX)), mates = crew.map((_, i) => free[i] ?? null);   // Build 341: friends in the seats near you; one more stands at the back
+    if (!stand) mates.forEach((sx, i) => { if (sx == null) { img(mate(i, 'right', 0), bx + 5, floor - PH); suitcase(R, bx + 15, floor - 10); return; } ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); img(mate(i, 'right', 0), sx - 8, floor - PH - 3); ctx.restore(); seatBase(sx); suitcase(R, sx + 4, floor - 8); });
     if (!stand) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); img(fig('right', 0, 'idle'), seatX - 8, floor - PH - 3); ctx.restore(); }
     seatBase(seatX);
     if (!stand) suitcase(R, seatX + 4, floor - 8);   // at their feet
-    else { const frame = walkT > 0 && walkT < 1 ? Math.floor(lt * 7) % 4 : 0; img(fig('right', frame, 'idle'), fx, floor - PH); suitcase(R, fx + 10, floor - 10); }
+    else { const frame = walkT > 0 && walkT < 1 ? Math.floor(lt * 7) % 4 : 0; mates.forEach((sx, i) => { sx = sx ?? bx + 12; const mx = Math.min(fx - 21 * (i + 1), sx - 7 + walkT * (front - 22 - sx)); img(mate(i, 'right', walkT > 0 && walkT < 1 ? (frame + i + 1) % 4 : 0), mx, floor - PH); suitcase(R, mx + 10, floor - 10); }); img(fig('right', frame, 'idle'), fx, floor - PH); suitcase(R, fx + 10, floor - 10); }   // Build 341: up with you, and along behind
     if (lt >= 7) bubble(fx + 4, floor - PH - 12, 'THANK YOU!');
     if (lt >= 8.3) bubble(dx - 40, floor - PH - 26, 'MIND HOW YOU GO.');
   } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a trail opens into the forest, signposted to the farm
@@ -193,6 +196,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const go = Math.max(0, lt - 1), bxx = W * 0.22 + go * go * 26;
     if (bxx < W + 10) bus(Math.round(bxx), ry - BH - 2, go * 12);
     const fx = Math.round(W * 0.16), face = lt > 3.2 ? 'up' : 'right';
+    crew.forEach((_, i) => { const mx = fx + 22 * (i + 1), mf = lt > 3.4 + i * 0.3 ? 'up' : 'right'; img(mate(i, mf, 0), mx, ry - PH + 1); suitcase(R, mx + (mf === 'up' ? 11 : 10), ry - 10); });   // Build 341: friends off the bus too, in a row beside you
     img(fig(face, 0, 'idle'), fx, ry - PH + 2); suitcase(R, fx + (face === 'up' ? 11 : 10), ry - 9);
     if (go > 0 && go < 1.6) for (let i = 0; i < 6; i++) disc(bxx - 4 - i * 4, ry - 3 - (i % 2) * 2, 2 + (i % 2), `rgba(220,210,190,${(0.6 - go * 0.35).toFixed(2)})`);
   } else {   // 4: the forest walk: the wind in the trees, leaves coming down, birds going over
@@ -209,6 +213,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (let i = 0; i < 14; i++) { const k = (t * 0.25 + i * 0.137) % 1, lx = ((i * 53 + k * 60 + wind * 30 - scroll * 0.5) % W + W) % W, ly = k * gy; R(lx, ly, 2, 1, ['#d9822b', '#e6b13a', '#6faa4f', '#b8452e'][i % 4]); }   // leaves coming down
     const bt = (t * 0.6) % 3; if (bt < 1.6) for (let b = 0; b < 3; b++) { const bx2 = -10 + bt / 1.6 * (W + 20) - b * 9, by2 = 14 + b * 5 + Math.sin(t * 6 + b) * 2, wing = Math.floor(t * 8 + b) % 2; R(bx2, by2, 3, 1, '#2a2a2a'); R(bx2 - (wing ? 2 : 1), by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); R(bx2 + 3, by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); }   // birds going over
     const fx = Math.round(W * 0.42), frame = Math.floor(lt * 7) % 4;
+    crew.forEach((_, i) => { const mx = fx - 22 * (i + 1), mf = Math.floor(lt * 7 + i + 1) % 4; img(mate(i, 'right', mf), mx, gy - PH + 1); suitcase(R, mx + 10, gy - 9); });   // Build 341: friends walking in behind
     img(fig('right', frame, 'idle'), fx, gy - PH + 1); suitcase(R, fx + 10, gy - 9);
     for (let x = -20, i = 0; x < W + 30; x += 17, i++) { const sx = ((x - scroll * 1.4) % (W + 40) + W + 40) % (W + 40) - 20, sway = Math.round(wind + Math.sin(t * 2 + i)); for (const [dx, dy] of [[0, 0], [3, -3], [6, -1], [-3, -2]]) R(sx + dx + (dy < -1 ? sway : 0), gy + 2 + dy, 2, 6, i % 2 ? '#3f7a3a' : '#4f8a3a'); }   // ferns in front
   }
