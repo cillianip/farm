@@ -3961,6 +3961,13 @@ await test('Build 313: two save slots: the old key is slot 1, a farm put aside m
     assert.equal(SV.slotFarm(1).money, 777, 'and the other slot is untouched');
   } finally { delete globalThis.localStorage; }
 });
+await test('Build 342: the kitchen floor lifts with the hoe at no energy, and lays again', async () => {
+  const CAT = await import('../src/catalog.js'); const s = newFarm(21); s.lifetime = CONFIG.kitchen.gate; s.money = 10000;
+  const k = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(k.placed); const W = s.world, i = k.tiles[0], x = i % W.w, y = (i - x) / W.w;
+  s.player.x = x + 0.5; s.player.y = y + 1.2; S.takeTool(s, 'hoe'); const hoe = s.inventory.slots.findIndex(it => it?.kind === 'tool'); s.energy = 0.2;
+  const r = S.useItem(s, hoe, x, y); assert.ok(r.ok, r.msg); assert.ok(!W.tiles[i].kfloor, 'lifted'); assert.equal(s.energy, 0.2, 'no energy spent');
+  const f = s.inventory.slots.findIndex(it => it?.kind === 'kfloor'); assert.ok(f >= 0, 'in a pocket'); assert.ok(S.useItem(s, f, x, y).ok && W.tiles[i].kfloor, 'laid again');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -390,7 +390,7 @@ export class Coop {
     this.links = this.links.filter(x => x !== l); if (this.pending === l) this.pending = null;
     if (l.tried && !l.name && !l.old) this.say('host', 'fail', NO_LINK);   // the reply was pasted but the link never opened
     l.C?.skel?.remove();
-    if (l.name) { this.peers.delete(l.slot); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
+    if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home
     if (!this.links.length && this.role === 'host') this.role = null; this.redraw();
   }

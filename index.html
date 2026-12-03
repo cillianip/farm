@@ -8,6 +8,12 @@
 </head>
 <body>
 <div id="loading">Loading the farm…</div>
+<script>   // Build 342: a slow load says so, and a failed one says what to do, rather than sitting on "Loading" for ever
+  (function () { var hint = function (t) { var d = document.getElementById('loading'); if (d) d.textContent = t; };
+    var slow = setTimeout(function () { hint('Still loading… a slow connection, or the game was just updated. If nothing changes, reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac).'); }, 12000);
+    window.addEventListener('error', function () { if (!window.farm) { clearTimeout(slow); hint('The farm could not load (the game may be mid-update). Reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac).'); } }, true);
+  })();
+</script>
 <div id="game">
   <canvas id="canvas"></canvas>
   <div id="hover-card" class="hidden"></div>

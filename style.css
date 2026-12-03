@@ -909,7 +909,7 @@ button.small.done { background: #cfe6a8; }
 /* Build 318: the build number at the top of the Co-op panel, to compare */
 .coop-build { font-size: 9px; color: var(--muted); text-align: right; margin: -4px 0 6px; }
 /* Build 318: while the game's files load (the page is dark until then) */
-#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f3ead8; font-family: "Press Start 2P", monospace; font-size: 12px; letter-spacing: 1px; z-index: 50; pointer-events: none; }
+#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f3ead8; font-family: "Press Start 2P", monospace; font-size: 12px; letter-spacing: 1px; z-index: 50; pointer-events: none; text-align: center; line-height: 2; padding: 0 15%; }
 /* Build 319: make your farmer */
 .lm-wrap { display: flex; gap: 14px; align-items: flex-start; }
 .lm-preview { image-rendering: pixelated; background: #8fc06a; border: 3px solid #3b2314; flex: none; }
