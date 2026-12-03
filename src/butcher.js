@@ -14,7 +14,7 @@ export const BUTCHER = {
   w: 12, h: 9,
   door: { x: 6, y: 8.2 }, foot: { x: 6, y: 6.9 },        // the front door, in the bottom wall
   counter: { x: 2.5, y: 3.6, w: 7, h: 1 }, keeper: { x: 6, y: 3.2 },
-  block: { x: 1.2, y: 2.4 }, cold: { x: 9.6, y: 0.4 }, board: { x: 3.4, y: 0.25, w: 5.2 },
+  block: { x: 1.2, y: 2.4 }, cold: { x: 9.05, y: 0.125 }, rail: { x: 1.1, y: 0.3 }, links: { x: 8.66, y: 0.3 }, board: { x: 3.4, y: 0.25, w: 5.2 },   // Build 343: the cold room's door on the wall, standing on the floor line; birds on a rail, sausages on a nail
   seat: { x: 1.4, y: 6.6 }, plant: { x: 10.4, y: 6.6 },
 };
 const SOLID = [{ x: 0, y: 0, w: BUTCHER.w, h: BUTCHER.counter.y + 1.2 }, { x: BUTCHER.seat.x - 0.2, y: BUTCHER.seat.y - 0.3, w: 1.2, h: 0.6 }, { x: BUTCHER.plant.x - 0.4, y: BUTCHER.plant.y - 0.3, w: 0.8, h: 0.6 }];

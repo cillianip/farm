@@ -47,7 +47,7 @@ export const MARKET = {
   bounds: { x0: 1.0, x1: 30.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square (Build 333: and the lane's)
   // Build 333: the butcher's lane, through a gap in the trees on the square's right: the shop facing it, a bench, a sign at the gap
   lane: { x0: 20, x1: 29, y0: 9, y1: 10 }, gap: { x: 21, y0: 9, y1: 10 },
-  butcher: { x: 23.2, y: 3.6, w: 5, h: 4.4, door: { x: 26.55, y: 7.75 }, out: { x: 26.55, y: 8.55 } },
+  butcher: { x: 23.2, y: 3.6, w: 5, h: 4.4, door: { x: 27.1, y: 7.75 }, out: { x: 27.1, y: 8.55 } },   // Build 343: the door where it is drawn
   laneSign: { x: 19.6, y: 8 },
   exchange: { x: 1.2, y: 6.9, w: 4.75, h: 4.5, door: { x: 3.575, y: 11.45 }, out: { x: 3.575, y: 12.05 } },   // Build 226: bigger, on the square's left side   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
 };
@@ -184,7 +184,7 @@ function walkTo(n, [tx, ty], step) {
   return false;
 }
 // The bench seats: where you sit, the ring point it is reached from
-export const seatsOf = () => MARKET.seats.filter(b => b.x < 20).flatMap((b, bi) => Array.from({ length: b.w }, (_, k) => ({ x: b.x + k + 0.5, y: b.y + 0.35, ring: bi === 0 ? 5 : 3, bench: bi })));   // Build 333: shoppers keep to the square
+export const seatsOf = (all = false) => MARKET.seats.map((b, bi) => [b, bi]).filter(([b]) => all || b.x < 20).flatMap(([b, bi]) => Array.from({ length: b.w }, (_, k) => ({ x: b.x + k + 0.5, y: b.y + 0.35, ring: bi === 0 ? 5 : 3, bench: bi })));   // Build 333: shoppers keep to the square
 // Where an errand goes: where to stand, which ring point it is reached from, which way to face, for how long
 function spotFor(state, key, taken) {
   const R = MARKET.ring;

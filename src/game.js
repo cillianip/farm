@@ -11,7 +11,7 @@ import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite,
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BU from './butcher.js';   // Build 333
-import { butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon } from './render/butcher.js';
+import { butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon, meatRailSprite, sausageSprite } from './render/butcher.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
@@ -604,7 +604,7 @@ export class Game {
       case 'bayspot': { const r = s.forklift?.mounted && s.forklift.crates.length ? S.forkDrop(s, o.x, o.y) : S.setCrate(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y, '#ffffff'); this.sound.play('stake'); this.save(); } return true; }
       case 'mstore': { const ch = s.market.store; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.near.x + 0.5, o.near.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
       case 'seat': {   // Build 127/128: sit on the free seat nearest where you clicked ('seat', not 'bench': that is the breeding bench), facing the fountain; any move stands you up
-        const taken = M.seatTaken(s), mx = (this.mouse.x + this.cam.x) / T, seat = M.seatsOf().filter(q => q.bench === o.bench && !taken.has(`${q.x},${q.y}`)).sort((a, b) => Math.abs(a.x - mx) - Math.abs(b.x - mx))[0];
+        const taken = M.seatTaken(s), mx = (this.mouse.x + this.cam.x) / T, seat = M.seatsOf(true).filter(q => q.bench === o.bench && !taken.has(`${q.x},${q.y}`)).sort((a, b) => Math.abs(a.x - mx) - Math.abs(b.x - mx))[0];
         if (!seat) { this.ui.toast('No room on this bench'); return true; }
         s.player.sit = `${seat.x},${seat.y}`; s.player.x = seat.x; s.player.y = seat.y; s.player.dir = 'up'; this.sound.play('drop'); return true;
       }
@@ -810,7 +810,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road
@@ -2195,15 +2195,19 @@ export class Game {
   // dark, the place's name; then you come out at the other end, growing back to your size as you step off.
   useStairs(dir) {
     if (this.guest) return;
-    if (this.coop?.visiting) { const now = performance.now(); if (!(this.stairsAsk > now - 1500)) { this.stairsAsk = now; this.coop.input('stairs', { dir }); } return; }   // Build 289: the host takes a guest through the door
     if (this.stairs || this.travelling || this.sleeping) return;
+    if (this.coop?.visiting) { const p = this.state.player; this.ui.hideHover(); this.ui.closePanel(); p.sit = null; this.keys.clear(); this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, start: { x: p.x, y: p.y }, to: this.stairsDoor(dir), done: false, remote: true }; this.sound.play('move'); return; }   // Build 289: the host takes a guest through the door   // Build 343: the guest walks into it on their own screen first; the host is asked in the dark
     if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir))) { this.ui.toast('Put down what you carry first'); return; }
     if (this.state.barrow?.held && this.state.market?.at) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
     { const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
       if (shut) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(shut); } return; } }
-    const s = this.state, p = s.player, door = dir === 'butcherIn' ? { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.5 } : dir === 'butcherOut' ? BU.BUTCHER.door : dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
+    const s = this.state, p = s.player, door = this.stairsDoor(dir);
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
+  }
+  // where a door's walk-in ends, for each way through
+  stairsDoor(dir) {
+    return dir === 'butcherIn' ? { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.5 } : dir === 'butcherOut' ? BU.BUTCHER.door : dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
   }
   // Build 289: through a door: the place changes, and where you come out (for the stairs' walk, and for a guest straight away)
   stairsChange(dir) {
@@ -2222,14 +2226,20 @@ export class Game {
     const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9; st.t += dt;
     const ease = k => k * k * (3 - 2 * k);
     if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' || st.dir === 'butcherOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
-    if (!st.done && st.t >= IN + 0.4) {   // in the dark: the place changes
+    if (st.remote && !st.done && st.t >= IN + 0.4) { st.done = true; st.asked = st.t; this.coop.input('stairs', { dir: st.dir }); }   // Build 343: a guest: the host is asked now, in the dark
+    if (st.remote && !st.landed) {   // hold the dark until the host has moved them; refused or lost: back out where they were
+      if (st.t > IN + DARK - 0.05) st.t = IN + DARK - 0.05; this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 };
+      if ((st.waited = (st.waited || 0) + dt) > 4) { Object.assign(p, st.start); this.stairs = null; this.playerFx = null; }
+      return;
+    }
+    if (!st.remote && !st.done && st.t >= IN + 0.4) {   // in the dark: the place changes
       st.done = true; const { r, to } = this.stairsChange(st.dir); st.msg = r.msg;
       st.from = { x: p.x, y: p.y }; st.to = to;
     }
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
     const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' ? 'up' : 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
     this.playerFx = { scale: 0.55 + 0.45 * e, dark: 0.7 * (1 - e) };
-    if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; this.save(); if (st.msg) this.ui.toast(st.msg); }
+    if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; if (!st.remote) this.save(); if (st.msg) this.ui.toast(st.msg); }
   }
   // Build 138: what you can use in the cellar
   cellarInteractables() {
@@ -2295,7 +2305,8 @@ export class Game {
     }
     if (x === MARKET.store.x && y === MARKET.store.y) return { title: 'Tent chest', sub: `${s.market.store.slots.filter(Boolean).length} / ${s.market.store.slots.length} slots. Stock you leave here waits for your next visit.` };
     if (x >= F.x && x < F.x + F.w && y >= F.y && y < F.y + F.h) return { title: 'The fountain', sub: 'Empty hands to drink.' };
-    if (MARKET.seats.some(q => y === q.y && x >= q.x && x < q.x + (q.w || 1))) return { title: 'A bench', sub: 'A seat looking at the fountain.' };
+    if (MARKET.seats.some(q => y === q.y && x >= q.x && x < q.x + (q.w || 1))) return { title: 'A bench', sub: x >= 20 ? 'A seat on the lane, looking at the butcher\'s.' : 'A seat looking at the fountain.' };
+    { const Bd = MARKET.butcher; if (x >= Math.floor(Bd.x) && x < Bd.x + Bd.w && y >= Math.floor(Bd.y) && y < Bd.y + Bd.h) return { title: "The butcher's", sub: 'Birds bought whole or in pieces, cut to order. Walk in at the door.' }; }   // Build 343
     for (const d of M.stallsToday(s)) if (y >= d.y - 1 && y <= d.y + 1 && x >= d.x && x < d.x + 2) return { title: d.name, sub: d.sub };
     if (x === MARKET.homeSign.x && y === MARKET.homeSign.y) return { title: 'To the farm', sub: "An hour's walk back down the track." };
     { const Ex = MARKET.exchange; if (x >= Math.floor(Ex.x) && x < Ex.x + Ex.w && y >= Ex.y - 1 && y <= Ex.y + Ex.h) return { title: 'The Exchange', sub: S.exchangeOpen(s) ? `Shares, the Bank and the Treasury, under one roof. The market is ${EX.moodWord(s)}. Walk up into the door to go in.` : S.lockWords('Shut to you. Shares, the Bank and the Treasury: the Exchange', CONFIG.unlocks.exchange, s) }; }
@@ -2322,7 +2333,7 @@ export class Game {
     ctx.fillStyle = '#16120e'; ctx.fillRect(0, 0, this.vw, this.vh);
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) img(y < 2 && x > 0 && x < W - 1 ? butcherWallTile(y) : x === 0 || x === W - 1 || y === Hh - 1 || y < 2 ? butcherEdgeTile() : butcherFloorTile(x, y), X(x), Y(y));
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(X(1), Y(2), (W - 2) * T, 3 * u);
-    img(coldDoorSprite(), X(B.cold.x), Y(B.cold.y));
+    img(coldDoorSprite(), X(B.cold.x), Y(B.cold.y)); img(meatRailSprite(), X(B.rail.x), Y(B.rail.y)); img(sausageSprite(), X(B.links.x), Y(B.links.y));   // Build 343: birds hung on the wall
     { const bx = X(B.board.x), by = Y(B.board.y), bw = Math.round(B.board.w * T), bh = 23 * u; ctx.fillStyle = '#3e2a1c'; ctx.fillRect(bx - u, by - u, bw + 2 * u, bh + 2 * u); ctx.fillStyle = '#1f2e28'; ctx.fillRect(bx, by, bw, bh);
       ['BIRDS BOUGHT', 'WHOLE OR PIECES', 'CUT TO ORDER'].forEach((t, k) => drawText(ctx, t, bx + Math.round((bw - textWidth(t, u)) / 2), by + (3 + k * 7) * u, k ? '#f5e6c3' : '#e9c25a', u, null)); }   // the board, in chalk
     img(hallDoorSprite(/^butcher/.test(this.stairs?.dir || '')), X(B.door.x) - 16 * u, Y(Hh - 1));

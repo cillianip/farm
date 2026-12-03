@@ -57,6 +57,15 @@ const WHOLE = ['................', '..oo........oo..', '.ohho......ohho.', '..oh
 const BREAST = ['......oooo......', '....oosssso.....', '...oshhsssso....', '..oshssssssso...', '..osssssssssso..', '..ossssssssSSo..', '...ossssssSSo...', '....ooSSSSoo....', '......oooo......', 'pppppppppppppppp', 'PPPPPPPPPPPPPPPP'];
 const LEG = ['..........WW....', '.........WhhW...', '..........WhW...', '.........WhW....', '....oooooWo.....', '...ossssssso....', '..osshhsssso....', '..osshsssssSo...', '..ossssssSSSo...', '...osssSSSSo....', '....oooooo......', 'pppppppppppppppp', 'PPPPPPPPPPPPPPPP'];
 const MEAT = { o: '#9a5a44', s: '#f2c4a4', S: '#dc9c80', h: '#fff0e4', W: '#a8987c', p: '#e8dcc0', P: '#c9b894' };
+// Build 343: a steel rail on the wall with two plucked birds hung by their feet from its hooks; a string of sausages on a nail
+export const meatRailSprite = () => sprite('bRail', 35, 20, (P, ctx) => {
+  P.rect(0, 0, 2, 5, '#5d6870'); P.rect(33, 0, 2, 5, '#5d6870'); P.rect(0, 2, 35, 2, '#8a949c'); P.rect(0, 2, 35, 1, '#c8d0d6');   // the rail on its brackets
+  for (const hx of [8, 25]) { P.rect(hx, 4, 1, 3, '#5d6870'); P.px(hx + 1, 6, '#5d6870'); ctx.drawImage(meatIcon('whole'), 0, 1, 16, 12, hx - 7, 6, 16, 12); }   // the hooks, a bird on each
+});
+export const sausageSprite = () => sprite('bSausage', 5, 20, P => {
+  P.rect(1, 0, 2, 2, '#5d6870'); P.px(2, 2, '#e8dcc0');   // the nail, the string
+  for (let k = 0; k < 4; k++) { const y = 3 + k * 4; P.rect(1, y, 3, 3, '#b8574a'); P.px(1, y, '#d8806e'); P.px(3, y + 2, '#8a3a30'); if (k < 3) P.px(2, y + 3, '#e8dcc0'); }
+});
 export function meatIcon(cut = 'whole') {
   return sprite(`meat2:${cut}`, 16, 16, P => {
     if (cut === 'whole') return grid(P, WHOLE, MEAT, 0, 1);

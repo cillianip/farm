@@ -157,7 +157,7 @@ export class UI {
     const s = this.state;
     if (!tile || this.game.hit?.kind === 'eat' || this.game.emoteWheel) { card.classList.add('hidden'); return; }   // Build 312: not over the emote wheel
     const info = this.game.tileInfo(x, y);
-    if (!info) { card.classList.add('hidden'); return; }   // Build 152: nothing to say here (the cellar's bare floor crashed this)
+    if (!info || !info.title) { card.classList.add('hidden'); return; }   // Build 343: an empty card is no card   // Build 152: nothing to say here (the cellar's bare floor crashed this)
     let html = `<div class="pc-title">${esc(info.title)}${info.help ? `<span class="pc-info${this.helpOpen ? ' on' : ''}">${this.helpOpen ? 'I: less' : 'I: how it works'}</span>` : ''}</div>`;   // Build 171: how it works sits behind the i (the I key)
     if (info.sub) html += `<div class="pc-sub">${esc(info.sub)}</div>`;
     if (info.help) html += this.helpOpen ? `<div class="pc-help"><div class="pc-help-head">How it works</div>${esc(info.help)}</div>` : '';
@@ -604,7 +604,7 @@ export class UI {
           units.push({ gname, first, fam, sel, item: fam[sel] });
         }
       }
-      const cost = u => u.item.blocked ? Infinity : u.item.price || 0, money = u => u.gname === 'Bank';
+      const cost = u => { const p = u.fam.filter(f => !f.blocked).map(f => f.price || 0); return p.length ? Math.min(...p) : Infinity; }, money = u => u.gname === 'Bank';   // Build 343: a family sorts by its cheapest tier, so picking a dearer one doesn't move the row
       const drawRow = ({ first, fam, sel, item }, to, chip) => {
           const row = el('div', 'cat-row' + (item.blocked ? ' blocked' : item.afford ? ' afford' : ' cant'));
           row.appendChild(icon(item));
