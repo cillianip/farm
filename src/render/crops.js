@@ -55,10 +55,11 @@ function fitted(P, draw) {
   }
 }
 // Build 338: a leafy herb (a bush of little leaf clusters: mint, basil) leans to a true leaf green, not the sea green its hue says
+const limeLike = g => g.family === 'tree' && g.archetype === 'crown' && g.hue1 >= 60 && g.hue1 <= 130 && !g.traits?.golden;   // Build 340: a lime's own deeper green, not a yellow-green
 const herb = g => g.family === 'bush' && g.archetype === 'cluster' && !g.traits?.golden, herbHue = h => h > 118 && h < 180 ? 112 + (h - 112) * 0.35 : h;
 export function colours(g) {
   const golden = g.traits?.golden, hb = herb(g), leafHue = hb ? herbHue(g.leafHue) : g.leafHue;
-  const h1 = golden ? 45 : hb ? herbHue(g.hue1) : g.hue1, s1 = golden ? 0.95 : hb && h1 !== g.hue1 ? Math.max(g.sat1, 0.62) : g.sat1, l1 = golden ? 0.55 : g.light1;
+  const lm = limeLike(g), h1 = golden ? 45 : hb ? herbHue(g.hue1) : lm ? Math.max(g.hue1, 94) : g.hue1, s1 = golden ? 0.95 : hb && h1 !== g.hue1 ? Math.max(g.sat1, 0.62) : lm ? Math.min(g.sat1, 0.68) : g.sat1, l1 = golden ? 0.55 : lm ? Math.min(g.light1, 0.47) : g.light1;
   return {
     main: hsl(h1, s1, l1), dark: hsl(h1, s1, Math.max(0.1, l1 - 0.18)), shade: hsl(h1, s1, Math.max(0.1, l1 - 0.09)),
     light: hsl(h1, Math.min(1, s1), Math.min(0.95, l1 + 0.17)), outline: hsl(h1, Math.min(1, s1 + 0.1), Math.min(0.26, Math.max(0.06, l1 - 0.32))),
@@ -253,6 +254,16 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
   const ell = (x, y, rw, rh) => (x * x) / (rw * rw + 0.01) + (y * y) / (rh * rh + 0.01) <= 1.05;
   const curve = (y) => Math.round(g.curve * (y / Math.max(1, h)) * (y / Math.max(1, h)) * w * 0.8);
   const fam = g.family;
+  // Build 340: citrus: an oval lying on a slant, a nub at the flower end (a lemon has one at both), a pitted peel, a leaf at the stalk
+  const citrus = lemon => {
+    const a = lemon ? Math.max(2.4, w + 0.9) : Math.max(1.5, (w + h) / 2.1), b = lemon ? Math.max(1.8, a * 0.74) : a * 0.9, co = Math.cos(-0.4), si = Math.sin(-0.4);
+    const U = (x, y) => x * co + y * si, V = (x, y) => y * co - x * si, nub = a >= 2.5 ? 1.3 : 0.8;
+    const inC = (x, y) => { const u = U(x, y), v = V(x, y); return ell(u, v, a, b) || (Math.abs(v) <= 0.6 && (u >= 0 ? u <= a + nub : lemon && u >= -a - nub)); };
+    fillShape(inC);
+    if (lemon && a >= 3.5) for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if ((x * 2 + y * 3 + 40) % 7 === 0 && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => inC(x + dx, y + dy)) && buf.get(K(cx + x, cy + y)) === C.main) put(cx + x, cy + y, C.shade);   // the pitted peel
+    const ex = Math.round(-(a + 0.2) * co), ey = Math.round(-(a + 0.2) * si);   // the stalk end, low on the left, and a leaf on it
+    put(cx + ex, cy + ey - 1, C.stem); put(cx + ex - 1, cy + ey - 2, C.leaf); put(cx + ex, cy + ey - 2, C.leafLight); if (a >= 3) put(cx + ex - 1, cy + ey - 3, C.leafLight);
+  };
   if (PROFILE[g.archetype] && PROFILE[g.shape2] && (g.shapeMix > 0 || warped(g) || !DRAWN.has(g.archetype))) {
     // a body drawn from its outline: two shapes mixed (a blend), bent by bulge and pinch, roughened by bumpiness; the
     // lead shape's crown or stem on top. Pure textbook shapes keep their own drawings below.
@@ -303,6 +314,7 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       break;
     }
     case 'lumpy': {            // potato: an oval with bumps and a few dark eyes
+      if (fam === 'tree') { citrus(true); break; }   // Build 340: on a tree it is a lemon
       // Build 338: the bumps sit just inside the edge and stay small, so even a little potato in the hand reads round, not cut
       const rh = Math.max(1, h * 0.7), bumps = Array.from({ length: 4 }, () => { const a = r() * Math.PI * 2; return [Math.cos(a) * w * 0.7, Math.sin(a) * rh * 0.7, w < 4 ? 0 : 0.8 + r() * (0.4 + g.bumpiness)]; });
       fillShape((x, y) => ell(x, y, w + 0.3, rh * 1.15 + 0.3) || bumps.some(([bx, by, br]) => (x - bx) ** 2 + (y - by) ** 2 <= br * br));
@@ -318,6 +330,7 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       break;
     }
     case 'crown': {            // tomato / beetroot: a sphere with a leafy crown
+      if (limeLike(g)) { citrus(false); break; }   // Build 340: a lime
       const rr = Math.max(1, Math.round((w + h) / 2.2));
       fillShape((x, y) => x * x + y * y <= rr * rr + rr * 0.5);
       if (fam === 'root') { put(cx, cy + rr + 1, C.dark); put(cx + 1, cy + rr + 2, C.outline); }

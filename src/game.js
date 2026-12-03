@@ -251,6 +251,7 @@ export class Game {
     window.addEventListener('beforeunload', () => this.save());
     document.addEventListener('visibilitychange', () => {   // the farm stands still while the tab is hidden; nothing catches up on return
       if (document.hidden) this.save(); else this.last = performance.now();
+      clearInterval(this.bgTimer); this.bgTimer = document.hidden ? setInterval(() => this.backTick(), 250) : null;   // Build 340: a host's farm goes on for the friends on it
     });
   }
   // Press on a movable object: a short press uses it, holding lifts it. Everything else acts on press.
@@ -778,6 +779,14 @@ export class Game {
     this.lastVisible = document.hidden ? 0 : now;
     this.perfTick(now, gap, work);
     requestAnimationFrame(t => this.frame(t));
+  }
+  // Build 340: a host with friends on the farm, the tab hidden: no frames come, so the farm and the walk are run from a timer
+  // (the browser slows it to about once a second), in tenths of a second as the frames would, and the farm sent on
+  backTick() {
+    if (!document.hidden || this.coop?.role !== 'host' || !this.coop.together || this.title) return;
+    const now = performance.now(), gap = Math.min(60, (now - this.last) / 1000); this.last = now;
+    for (let left = gap; left > 0.0001; left -= 0.1) { const dt = Math.min(0.1, left); this.realDt = dt; try { this.update(dt, now); } catch (e) { this.fault(e, 'update'); } }
+    try { this.coop.tick(now, Math.min(0.1, gap)); } catch (e) { this.fault(e, 'coop'); }
   }
   whereNow() { const s = this.state; return [BU.inButcher(s) ? 'butcher' : HL.inHall(s) ? 'hall' : CZ.inVault(s) ? 'vault' : CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
   fault(e, where) { if (DIAG.logError(e, `${where} · ${this.whereNow()}`)) this.ui.toast('Something went wrong. Settings → Problem report has the details.'); this.action = null; }
@@ -1878,6 +1887,7 @@ export class Game {
   }
   updateTrip(dt) {
     const T0 = this.trip, s = this.state; T0.t += Math.max(dt, this.realDt || 0);
+    if (T0.walk && T0.at) T0.t = Math.max(T0.t, (performance.now() - T0.at) / 1000);   // Build 340: the walk keeps the clock on the wall, so a hidden tab doesn't hold it up
     if (T0.walk) {   // Build 289: co-op: the walk takes the hour as it passes; a guest's arrival is the host's to make, so the dark holds for it
       const W = T0.walk; if (T0.remote && !T0.landed && T0.t > W - 0.45) T0.t = W - 0.45;
       if (!T0.moved && T0.t >= W - 0.45) { T0.moved = true; if (!T0.remote) this.coop.arriveHost(T0.dest); }

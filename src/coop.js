@@ -243,7 +243,7 @@ export class Coop {
   walk(dest) {
     const g = this.game, secs = CONFIG.market.travelMinutes * CONFIG.time.dayRealSeconds / 1440, C = g.guest;
     if (C) { C.trip = { dest, secs, until: performance.now() + secs * 1000 }; C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs }); this.panelClose(C); return; }
-    g.travelling = true; g.ui.hideHover(); g.ui.closePanel(); g.action = null; g.press = null; g.state.player.sit = null; g.spectate = null; g.trip = { t: 0, dest, walk: secs, moved: false };
+    g.travelling = true; g.ui.hideHover(); g.ui.closePanel(); g.action = null; g.press = null; g.state.player.sit = null; g.spectate = null; g.trip = { t: 0, dest, walk: secs, moved: false, at: performance.now() };
   }
   // the host reaches the market or home: the market's day goes on as it is if a friend is there
   arriveHost(dest) { const g = this.game, shared = this.ctxs.some(C => !C.trip && C.place?.at); M.arrive(g.state, dest, shared); g.save(); this.dirty = true; }
@@ -415,7 +415,7 @@ export class Coop {
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
-    if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false }; return; }
+    if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }
     if (m.t === 'place') { if (!this.visiting) return; const g = this.game, s = g.state, p = s.player; this.place = m.place; const mk = M.ensureMarket(s); Object.assign(mk, m.place); Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir, sit: null }); g.cam && g.followCam(s); if (g.trip?.remote) { g.trip.landed = true; if (g.trip.t < g.trip.walk - 0.45) g.trip.t = g.trip.walk - 0.45; } return; }
     if (m.t === 'pos') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir }); return; }
     if (m.t === 'beds') { this.beds = m.n ? { n: m.n, of: m.of } : null; this.ui.coopBanner?.(); return; }
