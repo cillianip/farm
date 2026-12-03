@@ -171,7 +171,7 @@ export class UI {
     }
     if (tile.crop) {
       const c = tile.crop, sp = s.species[c.speciesId], g = sp.genome, stage = S.cropStage(c);
-      const m = S.feltMoisture(tile, g), factor = S.moistureGrowthFactor(m);
+      const m = S.feltMoisture(tile, g), wg = S.weatherGrowth(s, g, !!tile.cover), factor = S.moistureGrowthFactor(m) * wg;   // Build 344: the season and the day's weather in the estimate
       let name, hint = '';
       if (c.dead) name = c.unknown ? 'A withered plant' : `Withered ${sp.name}`;
       else if (c.unknown) { name = stage === 0 ? 'A seed' : stage === 1 ? 'An unknown sprout' : `Looks like a ${FAMILY_WORD[g.family]}`; hint = c.fromBird && stage === 0 ? 'Dropped by a bird. Keep the soil moist.' : stage === 1 ? 'Too small to tell yet.' : 'You\'ll know it when it ripens.'; }
@@ -187,6 +187,7 @@ export class UI {
         if (stage === 3 && rf < 1) html += `<div class="pc-note warn">Overripe: left standing too long. Worth ${Math.round(rf * 100)}% of its price now, and it withers in ~${Math.ceil(rf * CONFIG.crop.rotHours)} h unless you pick it.</div>`;
         const f = tile.fert?.stats || {}, fmtMin = v => v < 1 ? 'under a minute' : `~${Math.ceil(v)} min`;
         if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * growRealMinutes(g) / factor : null, mins = base == null ? null : base / (1 + (f.speed || 0)); html += `<div class="pc-row"><span>Ripe in</span><span>${mins == null ? 'not growing (dry)' : f.speed && fmtMin(base) !== fmtMin(mins) ? `${fmtMin(base)} → ${fmtMin(mins)}` : fmtMin(mins)}</span></div>`; }
+        if (stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
         if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;

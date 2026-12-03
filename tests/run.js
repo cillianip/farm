@@ -1842,7 +1842,7 @@ await test('seasons: four of seven days from spring; winter grows slower and sum
   const s = newFarm(2), at = d => { s.minutes = (d - 1) * 1440 + 8 * 60; };
   at(1); assert.equal(S.seasonName(s), 'Spring'); assert.equal(S.seasonDay(s), 1);
   at(8); assert.equal(S.seasonName(s), 'Summer'); at(22); assert.equal(S.seasonName(s), 'Winter'); assert.equal(S.seasonDay(s), 1); at(29); assert.equal(S.seasonName(s), 'Spring');
-  assert.ok(CONFIG.seasons.growth.every(g => g >= 0.75), 'no season stops growth');
+  assert.ok(CONFIG.seasons.growth.every(g => g >= 0.5), 'no season stops growth');   // Build 344: winter 0.6, a cover gives most of it back
   s.minutes = 6 * 1440 + 20 * 60; const r = S.sleep(s); assert.equal(S.seasonName(s), 'Summer'); assert.ok(r.lines.some(l => l.startsWith('Summer has come')), 'the morning says so');
 });
 await test('weather: the night rolls the forecast\'s own odds; frost chills and sets back but spares frost-hardy crops and covered beds; hail bruises, and a bruise costs a star or a crop at harvest; a healthy crop survives a night', () => {
@@ -1863,7 +1863,7 @@ await test('weather: the night rolls the forecast\'s own odds; frost chills and 
   const c = beds[1].crop; c.growth = 100; c.ripeAt = s.minutes; c.health = 100;
   const y = S.harvestYield(s, beds[1], 0, 0); assert.equal(y.qty, Math.max(1, s.species[c.speciesId].genome.count - c.bruised), 'a bruise costs one of the yield when there are no stars');
 });
-await test('bed covers: bought in a pack, set over a bed with a click, the hoe takes one off and gives it back; a covered crop grows a tenth slower; machines wait for the cover to come off', async () => {
+await test('bed covers: bought in a pack, set over a bed with a click, the hoe takes one off and gives it back; a covered crop grows as fast on a fine day (Build 344); machines wait for the cover to come off', async () => {
   const { placeOrder, deliverOrders } = await import('../src/catalog.js');
   const s = arm(newFarm(3)); s.money = 500; s.player.x = X + 0.5; s.player.y = Y + 0.5;
   assert.ok(placeOrder(s, 'cover').ok); deliverOrders(s); S.collectParcels(s);
@@ -1877,8 +1877,8 @@ await test('bed covers: bought in a pack, set over a bed with a click, the hoe t
   // growth: the same crop side by side, one covered
   const u = s.world.tiles[Y * s.world.w + X + 1], sp = Object.values(s.species).find(p => p.name === 'Carrot');
   for (const b of [t, u]) { b.tilled = true; b.moisture = 60; b.crop = { speciesId: sp.id, growth: 20, health: 100, ripeAt: null, dead: false, plantedAt: 0, harvests: 0 }; }
-  t.cover = true; tickMinutes(s, 60);
-  assert.ok(Math.abs((t.crop.growth - 20) / (u.crop.growth - 20) - CONFIG.cover.growth) < 0.01, 'a tenth slower under the cover');
+  t.cover = true; s.weather = null; tickMinutes(s, 60);
+  assert.ok(Math.abs((t.crop.growth - 20) / (u.crop.growth - 20) - 1) < 0.01, 'no slower under the cover on a fine day');
 });
 await test('the Mutation bag: only a bag with Mutation goes on the bench, only its Mutation counts, it raises the mutation and rare-from-nothing odds but not inherited ones, and it goes into the cross', () => {
   const s = newFarm(6); s.money = 500; const sp = n => Object.values(s.species).find(x => x.name === n);
@@ -3967,6 +3967,16 @@ await test('Build 342: the kitchen floor lifts with the hoe at no energy, and la
   s.player.x = x + 0.5; s.player.y = y + 1.2; S.takeTool(s, 'hoe'); const hoe = s.inventory.slots.findIndex(it => it?.kind === 'tool'); s.energy = 0.2;
   const r = S.useItem(s, hoe, x, y); assert.ok(r.ok, r.msg); assert.ok(!W.tiles[i].kfloor, 'lifted'); assert.equal(s.energy, 0.2, 'no energy spent');
   const f = s.inventory.slots.findIndex(it => it?.kind === 'kfloor'); assert.ok(f >= 0, 'in a pocket'); assert.ok(S.useItem(s, f, x, y).ok && W.tiles[i].kfloor, 'laid again');
+});
+await test('Build 344: cold and bad weather slow crops; a bed cover gives most of it back and costs nothing in fine weather', () => {
+  const s = newFarm(5), g = { ...G.STARTER_GENOMES.carrot, warmth: 0, hardiness: 0, traits: {} };
+  const day = d => { s.minutes = (d - 1) * 1440 + 10 * 60; }, wx = w => { s.weather = { day: S.dayOf(s), ...w }; };
+  day(9); s.weather = null; assert.equal(S.weatherGrowth(s, g, false), 1, 'a fine summer day'); assert.equal(S.weatherGrowth(s, g, true), 1, 'a cover costs nothing then');
+  wx({ frost: true }); const bare = S.weatherGrowth(s, g, false), cov = S.weatherGrowth(s, g, true);
+  assert.ok(bare <= 0.5 + 1e-9, 'frost halves it'); assert.ok(cov > 0.85 && cov < 1, 'covered: close to normal');
+  assert.ok(S.weatherGrowth(s, { ...g, traits: { frostHardy: true } }, false) === 1, 'frost-hardy: not slowed by frost');
+  day(23); s.weather = null; const winter = S.weatherGrowth(s, g, false); assert.ok(winter < 0.7, 'winter is slow'); assert.ok(S.weatherGrowth(s, g, true) > 0.85, 'a cover all but undoes it');
+  day(2); s.weather = null; assert.ok(S.weatherGrowth(s, g, true) > 1, 'spring stays quick under a cover');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

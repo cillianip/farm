@@ -740,7 +740,7 @@ export class Game {
     if (t.track) return { title: 'Cart track', sub: 'The road the delivery cart comes up at night. It leads out of the clearing.' };
     if (isTree(w, x, y)) return { title: 'Forest', sub: 'Not your land yet.' };
     if (t.tilled) { const under = t.pipe && t.line ? ' Pipe and line run under it.' : t.pipe ? ` Pipe runs under it${S.pipeFed(this.state, x, y) ? `, ${S.headAt(this.state, x, y)} of the flow left` : ', dry'}.` : t.line ? ` Line runs under it${S.linePowered(this.state, x, y) ? '' : ', dead'}.` : '';
-      if (t.cover) return { title: 'Covered bed', sub: `A fleece over it: frost, hail and storm wind pass it by, rain and sprinklers still water it. It grows ${Math.round((1 - CONFIG.cover.growth) * 100)}% slower while covered. The hoe takes the cover off.${under}` };
+      if (t.cover) return { title: 'Covered bed', sub: `A fleece over it: frost, hail and storm wind pass it by, rain and sprinklers still water it. ${t.crop && !t.crop.dead ? (sp => sp ? ` Growing at ${Math.round(S.weatherGrowth(this.state, sp.genome, true) * 100)}% speed today (${Math.round(S.weatherGrowth(this.state, sp.genome, false) * 100)}% without the cover).` : '')(this.state.species[t.crop.speciesId]) : ''} The hoe takes the cover off.${under}` };
       return { title: 'Tilled soil', sub: ((S.moistureOf(t) > CONFIG.soil.soggyAbove ? 'Waterlogged. Turn it with the hoe to drain.' : t.crop?.dead ? 'Clear it with the hoe.' : t.crop ? '' : 'Ready for a seed. The hoe flattens it back to grass.') + under).trim() }; }
     return { title: 'Grass', sub: 'Hoe it to make a bed.' };
   }

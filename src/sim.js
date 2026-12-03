@@ -159,6 +159,14 @@ export const CLOSED_WORDS = { gale: 'A gale: trees are down across the road, and
 export const roadClosed = state => { const wx = weatherToday(state); return wx?.closed || null; };
 export const forecastLine = fc => { const w = forecastWords(fc); return w.length ? `Tomorrow: ${w.map(e => `${Math.round(e.p * 100)}% ${e.word}`).join(', ')}.` : 'Tomorrow looks fair.'; };
 export const weatherToday = state => state.weather && state.weather.day === dayOf(state) ? state.weather : null;
+// Build 344: how fast a crop grows for the season and the day's weather, 1 in fine weather (more in spring, or in summer
+// for a warmth lover). Cold and bad weather slow it, frost and snow less for a hardy one; a cover gives most of it back.
+export function weatherGrowth(state, g, covered = false) {
+  const season = seasonIndex(state), wx = weatherToday(state), S = CONFIG.weatherEvents.slow, hardy = g?.traits?.frostHardy ? 1 : (g?.hardiness || 0) * 0.5;
+  let k = CONFIG.seasons.growth[season] * warmthGrowth(g, season);
+  if (wx) { if (wx.frost) k *= 1 - (1 - S.frost) * (1 - hardy); if (wx.snow) k *= 1 - (1 - (wx.closed === 'blizzard' ? S.blizzard : S.snow)) * (1 - hardy); if (wx.storm) k *= S.storm; if (wx.hail) k *= S.hail; }
+  return covered && k < 1 ? 1 - (1 - k) * (1 - CONFIG.cover.keep) : k;
+}
 // The night's weather on the crops. Covered beds and dead crops are spared. Returns what happened, for the morning.
 function weatherDamage(state, wx, r) {
   const E = CONFIG.weatherEvents, out = { frost: 0, hardy: 0, hail: 0, storm: 0, died: 0 };
@@ -416,7 +424,7 @@ export function tick(state, dtMinutes, opts = {}) {
     if (mf > 0 && c.growth < 100 && c.growth > 0) t.moisture = Math.max(0, moistureOf(t) - CONFIG.soil.uptakePerHour * g.thirst * thirstK * (0.3 + 0.7 * c.growth / 100) * dtH);   // the plant drinks, more in summer and most in a heatwave
     if (mf > 0 && c.growth < 100) {
       const hrNow = hourOf(state), night = hrNow >= 20 || hrNow < CONFIG.time.wakeHour;
-      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * CONFIG.seasons.growth[season] * warmthGrowth(g, season) * (t.cover ? CONFIG.cover.growth : 1);
+      const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * weatherGrowth(state, g, !!t.cover);   // Build 344: season, weather and the cover
       c.growth = Math.min(100, c.growth + (dtH / g.growHours) * 100 * speed);
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
     }
