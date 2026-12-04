@@ -2221,6 +2221,10 @@ export function machinePass(state) {
 // boom out, cuts it at `cut` and is back with it at `done`, when it drops into the basket. A trip takes 60 / perHour game
 // minutes, so the tier's rate is the speed you can watch. Called every tick; a long tick runs the trips it covers.
 export const pickMinutes = o => 60 / machineTier(o).perHour;
+// Build 352: a Picker II or III can wait for the peak: fruit that ripens on the plant is left until it is at its peak (or past
+// it, if the peak came in the night); everything else it picks as soon as it is grown, as ever
+export const pickerWaits = o => !!o?.peak && (o.level || 0) >= 1;
+export function togglePeak(state, x, y) { const o = stackedOf(tileAt(state.world, x, y), 'picker'); if (!o) return fail(''); if ((o.level || 0) < 1) return fail('Picker II and III can wait for the peak'); o.peak = !o.peak; if (!o.peak) return { ok: true, msg: '', float: 'Picks when grown', peak: false }; return { ok: true, msg: '', float: 'Waits for the peak', peak: true }; }
 export const PICK_CUT = 0.55;   // the share of a trip spent reaching out and cutting; the rest carries it back
 export function pickerTick(state, dtMinutes = 0) {
   const net = lineNet(state), w = state.world, now = state.minutes; let picked = 0;
@@ -2245,6 +2249,7 @@ export function pickerTick(state, dtMinutes = 0) {
       if (heldCount(held) >= P.holds) break;
       let best = null; for (let dy = -P.radius; dy <= P.radius; dy++) for (let dx = -P.radius; dx <= P.radius; dx++) {
         const bt = tileAt(w, x + dx, y + dy), c = bt?.crop; if (!c || c.dead || c.growth < 100 || reserved.has((y + dy) * w.w + x + dx)) continue;
+        if (pickerWaits(o) && ripeness(state, c) < 1) continue;   // Build 352
         if (!best || (c.ripeAt ?? 0) < (best.c.ripeAt ?? 0)) best = { c, x: x + dx, y: y + dy };
       }
       if (!best) break;

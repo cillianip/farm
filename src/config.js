@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 351,
+  build: 352,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -77,7 +77,7 @@ export const CONFIG = {
     // four (80 power on 12 cans) on less fuel; the crew moves it for `moveShare` of the fee
     station: { name: 'Power Station', power: 100, fuelPerDay: 9, tank: 150, fee: 8000, moveShare: 0.1 },
     belt: { packSize: 10, packPrice: 40, holds: 4, stepMinutes: 6, tick: 1.5, tiers: [{ name: 'Belt', every: 4, packPrice: 40 }, { name: 'Belt II', every: 2, packPrice: 160 }, { name: 'Belt III', every: 1, packPrice: 600 }] },   // Build 217: the belts step every `tick` game minutes; a tier's tile moves its crops on every `every`th (6, 3, 1.5 minutes)
-    picker: { price: 250, radius: 1, perHour: 1, holds: 6, power: 1, tiers: [{ name: 'Picker', radius: 1, block: 1, perHour: 4, holds: 8, power: 1, price: 250 }, { name: 'Picker II', radius: 2, block: 2, perHour: 8, holds: 16, power: 2, price: 600 }, { name: 'Picker III', radius: 3, block: 3, perHour: 16, holds: 32, power: 3, price: 1300 }] },   // a tier reaches as far as the sprinkler of the same tier: stacked on it (Build 89) they work the same square
+    picker: { price: 250, radius: 1, perHour: 1, holds: 6, power: 1, tiers: [{ name: 'Picker', radius: 1, block: 1, perHour: 4, holds: 8, power: 1, price: 250 }, { name: 'Picker II', radius: 2, block: 2, perHour: 8, holds: 16, power: 2, price: 650 }, { name: 'Picker III', radius: 3, block: 3, perHour: 16, holds: 32, power: 3, price: 1400 }] },   // Build 352: II and III a little dearer, for waiting for the peak; a tier reaches as far as the sprinkler of the same tier: stacked on it (Build 89) they work the same square
     // The planter (Build 81): on powered line like a picker; holds seeds and bags you load by hand; once an hour it plants the empty
     // beds in its reach with the seed it holds, working a bag in first when it has one. Planting and fertilising in one machine.
     planter: { seeds: 30, bags: 10, tiers: [{ name: 'Planter', radius: 1, block: 1, perHour: 2, power: 1, price: 350 }, { name: 'Planter II', radius: 2, block: 2, perHour: 4, power: 2, price: 800 }, { name: 'Planter III', radius: 3, block: 3, perHour: 6, power: 3, price: 1700 }] },

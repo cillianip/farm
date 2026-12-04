@@ -4053,6 +4053,20 @@ await test('Build 350: co-op: a friend\'s work runs on the host as them: their p
   for (const [n, f] of Object.entries(acts)) { s.thirst = 30; s.hunger = 30; const was = Object.fromEntries(Object.keys(s).map(k => [k, JSON.stringify(s[k])])); assert.ok(f().ok, n);
     for (const k of Object.keys(s)) if (JSON.stringify(s[k]) !== was[k]) assert.ok(FA.OWN_KEYS.includes(k) || k === 'can' || FARM.includes(k), `${n} changed state.${k}: a farmer's own (add it to OWN_KEYS in farmer.js) or the farm's (add it to FARM here)?`); }
 });
+await test('Build 352: a Picker II or III can wait for the peak: fruit that ripens on is left until then (and picked at it, a star more); everything else it picks when grown; a Picker I cannot', () => {
+  const s = S.makeModelFarm(), w = s.world, at = (x, y) => w.tiles[y * w.w + x], mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; s.species[sp.id] = sp; return sp; };
+  const pm = S.machineTiles(s, 'picker')[0], px = pm.x, py = pm.y, pk = pm.t.obj; pk.level = 0; pk.held = []; pk.job = null;
+  assert.equal(S.togglePeak(s, px, py).ok, false, 'a Picker I picks when grown'); pk.level = 1; assert.ok(S.togglePeak(s, px, py).peak); assert.ok(S.pickerWaits(pk));
+  const straw = mk('strawberry'), carrot = mk('carrot'), R = S.machineTier(pk).radius; s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60;
+  const beds = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const c = at(px + dx, py + dy).crop; if (c) { Object.assign(c, { speciesId: straw.id, growth: 100, dead: false, health: 100, ripeAt: s.minutes, harvests: 0 }); beds.push(c); } }
+  assert.ok(beds.length >= 2, 'beds in reach'); Object.assign(beds[0], { speciesId: carrot.id });
+  const cx = beds[0]; S.pickerTick(s, 0); assert.ok(pk.job, 'the carrot: picked as ever'); const jt = pk.job; assert.equal(at(jt.x, jt.y).crop, cx);
+  s.minutes = jt.done; S.pickerTick(s, 0); pk.held = []; pk.job = null; at(jt.x, jt.y).crop = null;
+  S.pickerTick(s, 0); assert.ok(!pk.job, 'unripe strawberries wait');
+  s.minutes += straw.genome.ripeHours * 60 * CONFIG.crop.ripenShare; S.pickerTick(s, 0); assert.ok(pk.job, 'at the peak it goes');
+  const j2 = pk.job; s.minutes = j2.cut + 0.01; S.pickerTick(s, 0); assert.ok(j2.taken && j2.taken.q >= 1, 'a star for the peak');
+  S.togglePeak(s, px, py); assert.ok(!S.pickerWaits(pk), 'switched back');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
