@@ -917,7 +917,7 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1);
     t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     const dry = !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here' : '';
-    return { ok: true, msg: dry || (item.kind === 'desal' && !t.line ? 'Lay power line under it: the filter needs power' : ''), float: 'Set' };
+    return { ok: true, msg: dry || (item.kind === 'desal' && !desalRunning(state, x, y) ? `No pressure: it pushes the water through with ${CONFIG.clean.desal.draw} tiles of flow, ${headAt(state, x, y)} reach here. A pump before it adds more` : ''), float: 'Set' };
   }
   if (item.kind === 'pump') {
     if (!t.pipe || t.obj) return fail(t.obj ? 'Something stands there' : 'A pump sits on a pipe');
@@ -1362,7 +1362,7 @@ export function pumpTiles(state) { const w = state.world, out = []; for (let y =
 export function pressure(state) {
   const net = pipeNet(state), h = humidityOf(state);
   if (net.pressure && net.pressureH === h) return net.pressure;
-  const w = state.world, idx = (x, y) => y * w.w + x, head = new Map(), on = new Set(), wet = new Set(), pumpsOn = new Set();
+  const w = state.world, idx = (x, y) => y * w.w + x, head = new Map(), on = new Set(), wet = new Set(), pumpsOn = new Set(), filters = new Set();
   let pumps = 0, running = 0, fed = 0;
   const order = [...net.set].sort((a, b) => net.dist.get(a) - net.dist.get(b));
   const next = i => { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i), out = []; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d + 1) out.push(k); } return out; };
@@ -1371,7 +1371,7 @@ export function pressure(state) {
   // Build 308: the pump on a tile: its own, or the water tower any of whose tiles it is (its head joins once, where the water first reaches it)
   const pumpOn = i => { const t = w.tiles[i], o = t.obj; if (isPump(t) && !o.wt) return { t, k: i }; if (isWaterTower(o) || isBigPart(o)) { const ax = o.wt ? i % w.w : o.ax, ay = o.wt ? (i - i % w.w) / w.w : o.ay, a = tileAt(w, ax, ay); if (isWaterTower(a?.obj)) return { t: a, k: idx(ax, ay), tower: true }; } return null; }, towers = new Set();
   const need = new Map();
-  const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : 0; if (out.length) n += 1 + out.reduce((a, k) => a + needOf(k), 0); if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };
+  const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : isDesal(t) && !t.obj.off ? CONFIG.clean.desal.draw : 0; if (out.length) n += 1 + out.reduce((a, k) => a + needOf(k), 0); if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };
   const give = (k, v) => { if (v > 0) head.set(k, (head.get(k) || 0) + v); };
   const exits = order.filter(i => net.dist.get(i) === 1);
   for (const i of exits) head.set(i, Math.floor(CONFIG.pump.wellHead / exits.length));
@@ -1379,6 +1379,7 @@ export function pressure(state) {
     const t = w.tiles[i], hIn = head.get(i) || 0; let r = hIn;
     if (hIn > 0) wet.add(i);
     if (isSprinkler(t)) { fed++; const d = sprinklerTier(t.obj).draw; if (hIn >= d) { on.add(i); r -= d; } }
+    if (isDesal(t) && !t.obj.off && hIn >= CONFIG.clean.desal.draw) { filters.add(i); r -= CONFIG.clean.desal.draw; }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
     { const P = pumpOn(i); if (P && !towers.has(P.k)) { if (!P.tower) pumps++; if (hIn > 0 && pumpRunning(state, P.t)) { running++; pumpsOn.add(P.k); r += pumpHead(state, P.t.obj); if (P.tower) { towers.add(P.k); pumps++; } } } }
     const out = next(i); if (!out.length || r <= 1) continue;
     if (out.length === 1) { give(out[0], r - 1); continue; }
@@ -1389,14 +1390,14 @@ export function pressure(state) {
     const each = Math.floor(left / kids.length); left -= each * kids.length;
     kids.forEach(([k], j) => give(k, got[j] + each + (j === kids.length - 1 ? left : 0)));
   }
-  net.pressure = { head, on, wet, fed, pumps, running, pumpsOn }; net.pressureH = h;
+  net.pressure = { head, on, wet, fed, pumps, running, pumpsOn, filters }; net.pressureH = h;
   return net.pressure;
 }
-// Build 349: clean water. A water filter (a machine on the pipe, powered by line under it, switched on, in the flow) cleans
-// what passes it: a pipe tile carries clean water when it is a running filter, or every tile the flow reaches it from
+// Build 349: clean water. A water filter on the pipe, switched on, cleans what passes it (Build 350: run by the flow's own
+// pressure, `clean.desal.draw` tiles of it, not by power line): a pipe tile carries clean water when it is a running filter, or every tile the flow reaches it from
 // does. Everything else is the well's brackish water.
 export const isDesal = t => t?.obj?.kind === 'desal';
-export const desalRunning = (state, x, y) => { const t = tileAt(state.world, x, y); return isDesal(t) && !t.obj.off && !!t.line && machinePowered(state, x, y) && pipeFed(state, x, y); };
+export const desalRunning = (state, x, y) => isDesal(tileAt(state.world, x, y)) && pressure(state).filters.has(y * state.world.w + x);
 const CLEAN = new WeakMap();
 export function cleanPipes(state) {
   const net = pipeNet(state), P = pressure(state), L = lineNet(state), hit = CLEAN.get(state); if (hit && hit.P === P && hit.L === L) return hit.set;
@@ -1619,7 +1620,7 @@ export function crewNight(state) {
 }
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'desal' || t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
+export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1632,12 +1633,13 @@ export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
 export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
-export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'desal' ? { name: 'Water filter', power: CONFIG.clean.desal.power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
+export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {
   const t = tileAt(state.world, x, y);
   if (isTower(t)) { const off = !t.stack[0].off; for (const o of t.stack) o.off = off; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: off ? 'Off' : 'On', off }; }
+  if (isDesal(t)) { t.obj.off = !t.obj.off; state.pipeRev = (state.pipeRev || 0) + 1; return { ok: true, msg: '', float: t.obj.off ? 'Off' : 'On', off: t.obj.off }; }   // Build 350: the water filter's switch: off, the water goes past it, the pressure on with it
   if (!isMachine(t)) return fail('');
   t.obj.off = !t.obj.off; state.lineRev = (state.lineRev || 0) + 1;
   return { ok: true, msg: '', float: t.obj.off ? 'Off' : 'On', off: t.obj.off };

@@ -4009,20 +4009,20 @@ await test('Build 347: compost stops at three stars; tending and picking at the 
   const early = Array.from({ length: 30 }, (_, i) => { s.stats.harvests = i; return S.harvestYield(s, t, 1, 1).q; }); assert.ok(early.every(q => q === 3), 'the bag alone stops at three');
   t.crop.tends = 10; assert.equal(S.harvestYield(s, t, 1, 1).q, 4, 'a well tended plant: four'); t.crop.tends = 10; t.crop.ripeAt = s.minutes - sp.genome.ripeHours * 60 * CONFIG.crop.ripenShare; assert.equal(S.harvestYield(s, t, 1, 1).q, 4, 'never past four');
 });
-await test('Build 349: the well is brackish; a powered filter on the pipe cleans the line after it; beds keep how clean their water is; rain washes; clean-grown crops give more; the tank; CO2 at night', () => {
+await test('Build 349: the well is brackish; a filter on the pipe cleans the line after it (Build 350: run by the flow\'s pressure); beds keep how clean their water is; rain washes; clean-grown crops give more; the tank; CO2 at night', () => {
   const s = arm(newFarm(1)); const W = s.world, well = WB.well, tile = (x, y) => W.tiles[y * W.w + x]; s.humidity = 50; s.money = 1000;
   // drinking: the well's water leaves you salty, clean water doesn't
   s.thirst = 40; S.drink(s); assert.ok(S.fx(s, 'salty') > 0, 'brackish'); s.effects = {}; s.thirst = 40; S.drink(s, true); assert.ok(!(S.fx(s, 'salty') > 0), 'clean');
-  // a line from the well with a windmill near it, a filter part way, a sprinkler past it
+  // a line from the well, a filter part way, a sprinkler past it; no pump yet
   const row = Y + 1; for (let y = well.y + 1; y <= row; y++) tile(well.x, y).pipe = true; for (let x = X - 1; x <= well.x; x++) tile(x, row).pipe = true;
-  tile(well.x, well.y + 1).obj = { kind: 'pump', level: 0 }; tile(X + 3, row).obj = { kind: 'desal' }; tile(X, row).obj = { kind: 'sprinkler' }; s.pipeRev = 1;
+  tile(X + 3, row).obj = { kind: 'desal' }; tile(X, row).obj = { kind: 'sprinkler' }; s.pipeRev = 1;
   for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1]]) { const t = tile(X + dx, row + dy); t.tilled = true; t.moisture = 0; t.cw = 0; }
+  assert.ok(!S.desalRunning(s, X + 3, row) && !S.pipeClean(s, X, row), 'the well alone: too little pressure, the water goes past it brackish');
+  tile(well.x, well.y + 1).obj = { kind: 'pump', level: 2, fuel: 5 }; s.pipeRev++;   // an engine by the well
   assert.ok(S.sprinklerFed(s, X, row), 'the sprinkler runs');
-  assert.ok(!S.pipeClean(s, X, row), 'no power: the filter does nothing');
-  tile(X + 3, row).line = true; tile(X + 3, row + 1).line = true; tile(X + 4, row + 1).obj = { kind: 'generator', fuel: 5 }; s.lineRev = 1;
   assert.ok(S.desalRunning(s, X + 3, row)); assert.ok(S.pipeClean(s, X, row) && S.pipeClean(s, X + 2, row), 'clean past the filter'); assert.ok(!S.pipeClean(s, X + 5, row), 'brackish before it');
   s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; S.sprinklerPass(s, 60); const bed = tile(X, row - 1); assert.ok(bed.moisture > 0 && bed.cw > 0.99, 'sprayed clean');
-  assert.ok(S.toggleMachine(s, X + 3, row).off); assert.ok(!S.pipeClean(s, X, row), 'switched off'); S.toggleMachine(s, X + 3, row);
+  const hOn = S.headAt(s, X + 2, row); assert.ok(S.toggleMachine(s, X + 3, row).off); assert.ok(!S.pipeClean(s, X, row), 'switched off'); assert.equal(S.headAt(s, X + 2, row), hOn + CONFIG.clean.desal.draw, 'its pressure goes on'); S.toggleMachine(s, X + 3, row); assert.ok(S.pipeClean(s, X, row));
   // the can: the well's water mixes in as brackish
   s.can.water = 0; s.can.clean = 0; S.fillCan(s); assert.equal(s.can.clean, 0); const b2 = tile(X + 1, row + 1); b2.moisture = 20; b2.cw = 1; S.wetBed(b2, 20, 0); assert.ok(Math.abs(b2.cw - 0.5) < 1e-9, 'half and half');
   // rain washes most of the salt down
