@@ -4008,6 +4008,35 @@ await test('Build 347: compost stops at three stars; tending and picking at the 
   const early = Array.from({ length: 30 }, (_, i) => { s.stats.harvests = i; return S.harvestYield(s, t, 1, 1).q; }); assert.ok(early.every(q => q === 3), 'the bag alone stops at three');
   t.crop.tends = 10; assert.equal(S.harvestYield(s, t, 1, 1).q, 4, 'a well tended plant: four'); t.crop.tends = 10; t.crop.ripeAt = s.minutes - sp.genome.ripeHours * 60 * CONFIG.crop.ripenShare; assert.equal(S.harvestYield(s, t, 1, 1).q, 4, 'never past four');
 });
+await test('Build 349: the well is brackish; a powered filter on the pipe cleans the line after it; beds keep how clean their water is; rain washes; clean-grown crops give more; the tank; CO2 at night', () => {
+  const s = arm(newFarm(1)); const W = s.world, well = WB.well, tile = (x, y) => W.tiles[y * W.w + x]; s.humidity = 50; s.money = 1000;
+  // drinking: the well's water leaves you salty, clean water doesn't
+  s.thirst = 40; S.drink(s); assert.ok(S.fx(s, 'salty') > 0, 'brackish'); s.effects = {}; s.thirst = 40; S.drink(s, true); assert.ok(!(S.fx(s, 'salty') > 0), 'clean');
+  // a line from the well with a windmill near it, a filter part way, a sprinkler past it
+  const row = Y + 1; for (let y = well.y + 1; y <= row; y++) tile(well.x, y).pipe = true; for (let x = X - 1; x <= well.x; x++) tile(x, row).pipe = true;
+  tile(well.x, well.y + 1).obj = { kind: 'pump', level: 0 }; tile(X + 3, row).obj = { kind: 'desal' }; tile(X, row).obj = { kind: 'sprinkler' }; s.pipeRev = 1;
+  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1]]) { const t = tile(X + dx, row + dy); t.tilled = true; t.moisture = 0; t.cw = 0; }
+  assert.ok(S.sprinklerFed(s, X, row), 'the sprinkler runs');
+  assert.ok(!S.pipeClean(s, X, row), 'no power: the filter does nothing');
+  tile(X + 3, row).line = true; tile(X + 3, row + 1).line = true; tile(X + 4, row + 1).obj = { kind: 'generator', fuel: 5 }; s.lineRev = 1;
+  assert.ok(S.desalRunning(s, X + 3, row)); assert.ok(S.pipeClean(s, X, row) && S.pipeClean(s, X + 2, row), 'clean past the filter'); assert.ok(!S.pipeClean(s, X + 5, row), 'brackish before it');
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 8 * 60; S.sprinklerPass(s, 60); const bed = tile(X, row - 1); assert.ok(bed.moisture > 0 && bed.cw > 0.99, 'sprayed clean');
+  assert.ok(S.toggleMachine(s, X + 3, row).off); assert.ok(!S.pipeClean(s, X, row), 'switched off'); S.toggleMachine(s, X + 3, row);
+  // the can: the well's water mixes in as brackish
+  s.can.water = 0; s.can.clean = 0; S.fillCan(s); assert.equal(s.can.clean, 0); const b2 = tile(X + 1, row + 1); b2.moisture = 20; b2.cw = 1; S.wetBed(b2, 20, 0); assert.ok(Math.abs(b2.cw - 0.5) < 1e-9, 'half and half');
+  // rain washes most of the salt down
+  b2.cw = 0; s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; const fc = S.forecastFor ? null : null; s.forecast = { rain: true, chance: 100 }; S.sleep(s);
+  if (s.rainToday) assert.ok(b2.cw >= 1 - CONFIG.clean.rainKeep - 1e-9, 'rain washed it');
+  // grown on clean water: more at harvest
+  const carrot = byName(s, 'Carrot'), base = carrot.genome.count, t = { tilled: true, moisture: 60, crop: { speciesId: carrot.id, growth: 100, ripeAt: s.minutes, health: 100, harvests: 0 } };
+  const avg = cs => { let n = 0; for (let i = 0; i < 200; i++) { s.stats.harvests = i; t.crop.cs = cs; t.crop.ch = 10; n += S.harvestYield(s, t, 1, 1).qty; } return n / 200; };
+  assert.equal(avg(0), base, 'brackish: as ever'); assert.ok(Math.abs(avg(10) - base * (1 + CONFIG.clean.yield)) < 0.2, 'clean: a quarter more');
+  // the water tank: fills from the clean line, you drink from it and fill the can there
+  tile(X + 1, row).obj = { kind: 'cistern', water: 0, clean: 0 }; s.pipeRev++; S.cisternTick(s, 600); const ct = tile(X + 1, row).obj; assert.ok(ct.water > 10 && ct.clean > 0.99);
+  s.effects = {}; s.thirst = 30; S.drinkCistern(s, X + 1, row); assert.ok(!(S.fx(s, 'salty') > 0), 'clean from the tank'); s.can.water = 0; s.can.clean = 0; assert.ok(S.fillCanAt(s, X + 1, row).ok); assert.ok(s.can.water > 0 && s.can.clean > 0.99);
+  // CO2: a night's fuel, in kg
+  const before = s.stats.co2 || 0; s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; const rep = S.sleep(s); assert.ok(rep.co2 > 0 && s.stats.co2 > before, 'the generator and the engine burned'); assert.equal(S.co2Text(53.6), '54 kg'); assert.equal(S.co2Text(1340), '1.34 tonnes');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

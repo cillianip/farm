@@ -696,7 +696,7 @@ export function fitIcon(key, img) {
 }
 export const pumpIcon = (level = 0) => fitIcon(`pump${level}`, pumpSprite(level, 0));
 export const stationIcon = kind =>   // a digit on a tiered machine (picker2) picks its tier
-  kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'fueltank' ? fitIcon('fueltank', fuelTankSprite(3)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
+  kind === 'desal' ? fitIcon('desal', desalSprite(true, 0)) : kind === 'cistern' ? fitIcon('cistern', cisternSprite(3, true)) : kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'fueltank' ? fitIcon('fueltank', fuelTankSprite(3)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
 // Belt: a dark rubber band on a frame, 8 wide, running to each neighbour in `mask` (1 up, 2 right, 4 down, 8 left),
 // drawn over pipe and line. `dir` is the way it carries (0 up, 1 right, 2 down, 3 left; -1 still): chevrons point
 // that way and `frame` (0–3) slides them along. A still belt shows plain treads.
@@ -1053,6 +1053,37 @@ export function fuelTankSprite(fill = 0) {
     P.rect(6, 1, 4, 2, steel); P.rect(6, 1, 4, 1, steelHi); P.px(7, 0, steel); P.px(8, 0, steel);   // the filler cap
     P.rect(6, 5, 4, 6, steelLo); P.rect(7, 6, 2, 4, '#23262f'); if (fill) P.rect(7, 10 - fill, 2, fill, fill === 1 ? '#e0762a' : '#f6c453');   // the sight glass
     P.rect(8, 13, 1, 3, steelLo); P.rect(9, 15, 2, 1, '#23262f'); P.rect(11, 15, 1, 5, '#23262f'); P.px(10, 20, '#23262f'); P.px(9, 19, steelHi); P.px(9, 18, steel);   // the hose
+  });
+}
+// Build 349: the water filter (16×24): two pale pressure vessels on a steel skid, the line's water in and out through blue
+// pipe at its foot, a gauge, and a lamp: green while it runs, dark when it doesn't; drops in the sight tube as it works
+export function desalSprite(on = false, frame = 0) {
+  return sprite(`desal${on ? 1 : 0}${on ? frame % 3 : 0}`, 16, 24, P => {
+    const wh = '#e9eef2', whHi = '#ffffff', whLo = '#b9c4cc', whDeep = '#8d99a3', steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d', blue = '#3f8fd6', blueLo = '#2a6aa6', ink = '#23262f';
+    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(1, 19, 14, 3, steel); P.rect(1, 19, 14, 1, steelHi); P.rect(1, 21, 14, 1, steelLo);   // the skid
+    P.rect(6, 6, 4, 13, steelLo); P.rect(6, 6, 4, 1, steel); P.rect(7, 7, 2, 11, steel); P.rect(7, 7, 1, 11, steelHi);   // the frame between them
+    for (const x0 of [1, 10]) { P.rect(x0, 4, 5, 15, wh); P.rect(x0, 4, 1, 15, whHi); P.rect(x0 + 3, 4, 1, 15, whLo); P.rect(x0 + 4, 4, 1, 15, whDeep);   // a vessel, lit from the left
+      P.rect(x0 + 1, 3, 3, 1, wh); P.px(x0 + 1, 3, whHi); P.px(x0 + 2, 2, whLo);   // its domed top
+      P.rect(x0, 7, 5, 1, whDeep); P.rect(x0, 15, 5, 1, whDeep); }   // the bands
+    P.rect(0, 17, 1, 2, blue); P.rect(15, 17, 1, 2, blue); P.rect(5, 17, 6, 2, blue); P.rect(5, 17, 6, 1, '#7fb4e6'); P.px(0, 17, '#7fb4e6'); P.px(15, 17, '#7fb4e6');   // the line's water in, across and out
+    P.rect(6, 9, 4, 4, ink); P.rect(7, 10, 2, 2, '#f4f6fa'); P.px(8, 10, ink);   // the gauge
+    P.rect(7, 4, 2, 2, ink); P.px(7, 4, on ? '#b8f5a8' : steelLo); P.px(8, 4, on ? '#5cd65c' : '#3a3f4d'); P.px(7, 5, on ? '#5cd65c' : '#3a3f4d'); P.px(8, 5, on ? '#2f9a3a' : '#2a2e38');   // the lamp
+    P.rect(8, 14, 1, 3, '#cfe3ee'); if (on) P.px(8, 14 + frame % 3, blue);   // the sight tube
+  });
+}
+// Build 349: the water tank (16×24): a round corrugated tank of galvanised steel on a low stand, a cone lid with its inlet,
+// a brass tap at the foot and a sight gauge showing how full (fill 0..4), blue when the water in it is clean, grey-green brackish
+export function cisternSprite(fill = 0, clean = false) {
+  return sprite(`cistern${fill}${clean ? 'c' : 'b'}`, 16, 24, P => {
+    const g = '#a9b4bc', gHi = '#d6dde2', gLo = '#7f8a93', gDeep = '#5e6870', wood = '#7a5230', woodLo = '#5a3a1e', brass = '#d9a84e', brassLo = '#a07a2e', ink = '#23262f';
+    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(1, 20, 14, 2, wood); P.rect(1, 21, 14, 1, woodLo);   // the stand
+    P.rect(1, 6, 14, 14, g); P.rect(1, 6, 2, 14, gHi); P.rect(12, 6, 2, 14, gLo); P.rect(14, 6, 1, 14, gDeep); P.rect(0, 7, 1, 12, gLo); P.rect(15, 7, 1, 12, gDeep);   // the drum, lit from the left
+    for (let y = 8; y < 20; y += 2) { P.rect(1, y, 14, 1, gLo); P.rect(1, y, 2, 1, g); }   // the corrugations
+    P.rect(2, 4, 12, 2, gLo); P.rect(2, 4, 12, 1, g); P.rect(4, 3, 8, 1, gHi); P.rect(6, 2, 4, 1, g); P.rect(7, 1, 2, 1, gLo);   // the cone lid and its inlet
+    P.rect(3, 9, 2, 9, gDeep); P.rect(3, 10, 2, 7, '#cfd8dd'); if (fill) P.rect(3, 17 - Math.round(fill * 7 / 4), 2, Math.round(fill * 7 / 4), clean ? '#3f8fd6' : '#7f9a7a');   // the sight gauge
+    P.rect(9, 17, 3, 1, brass); P.rect(11, 17, 1, 2, brassLo); P.px(10, 16, brassLo); P.px(9, 16, ink);   // the tap
   });
 }
 // The picker (16×20): a post with a jointed arm and a basket at its foot; frames swing the arm; `full` shows crops.

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 348,
+  build: 349,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -110,7 +110,13 @@ export const CONFIG = {
   tower: { name: 'Water Tower', head: 900, fuelPerDay: 3, tank: 60, fee: 4000, moveShare: 0.1 } },
   // Fuel is a thing you carry: the catalogue sells it by the can, you pour cans into a generator or an engine, and each
   // running one burns `fuelPerDay` cans a night. A tank holds `tank` cans. Empty, the machine stops until you fill it.
-  fuel: { price: 8, packSize: 5, tank: 7 },
+  fuel: { price: 8, packSize: 5, tank: 7, litres: 20, co2PerLitre: 2.68 },   // Build 349: a can is 20 litres of diesel; burning a litre gives 2.68 kg of CO2
+  // Build 349: clean water. The well and the pipes from it give brackish water: crops grow on it as they always have, but
+  // a bed watered clean (through a water filter on the line, from a water tank filled clean, or by rain, which washes the
+  // salt down: rainKeep is the share of it left) yields up to `yield` more. Brackish water to drink quenches, then leaves you
+  // thirsty sooner (the salty effect, `drink`). The filter is a machine on the pipe, powered by line under it; the tank
+  // stands on pipe, fills from it (`fillPerHour` pours an hour) and catches `rain` pours on a wet day.
+  clean: { yield: 0.25, rainKeep: 0.3, drink: { mins: 120, power: 0.6 }, desal: { price: 900, power: 3 }, cistern: { price: 350, holds: 40, fillPerHour: 6, rain: 20 } },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
   butcher: { meatMult: 8, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }] },   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12,

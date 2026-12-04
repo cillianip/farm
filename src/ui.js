@@ -69,6 +69,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));
   else if (item.kind === 'fuel') src = fuelIcon();
   else if (item.kind === 'fueltank') src = stationIcon('fueltank');   // Build 247
+  else if (item.kind === 'desal' || item.kind === 'cistern') src = stationIcon(item.kind);   // Build 349
   else if (item.kind === 'stationplan') src = stationPlanIcon();   // Build 307
   else if (item.kind === 'cover') src = coverIcon();
   else if (item.kind === 'bottle') src = bottleIcon(item.sips ?? 0);
@@ -167,6 +168,7 @@ export class UI {
       const col = { dry: '#c98a3c', moist: '#7fb04a', wet: '#3f8fd6', soggy: '#5a4ea8' }[st];
       const note = { dry: 'Too dry to grow. Water it.', moist: 'Growing slowly. A little more water.', wet: 'Just right.', soggy: 'Waterlogged: roots can\'t breathe.' }[st];
       html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${st}</span></div>${bar(m, col)}<div class="pc-note">${note}</div>`;
+      if (m > 0) html += `<div class="pc-row"><span>Its water</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
       if (tile.fert) html += `<div class="pc-row"><span>Fertiliser</span><span>${esc(tile.fert.name)}</span></div><div class="pc-note">${esc(fertDescribe(tile.fert))}</div>`;
     }
     if (tile.crop) {
@@ -191,6 +193,7 @@ export class UI {
         if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * growRealMinutes(g) / factor : null, mins = base == null ? null : base / (1 + (f.speed || 0)); html += `<div class="pc-row"><span>Ripe in</span><span>${mins == null ? 'not growing (dry)' : f.speed && fmtMin(base) !== fmtMin(mins) ? `${fmtMin(base)} → ${fmtMin(mins)}` : fmtMin(mins)}</span></div>`; }
         if (stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
         if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
+        if (!c.unknown && c.ch > 0) { const cl = S.cleanShare(c); html += `<div class="pc-row"><span>Grown on</span><span>${Math.round(cl * 100)}% clean water${cl > 0.005 ? ` · +${Math.round(cl * CONFIG.clean.yield * 100)}% at harvest` : ''}</span></div>`; }   // Build 349
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
@@ -300,6 +303,10 @@ export class UI {
     } else if (it.kind === 'generator') {
       const G = CONFIG.power.generator;
       html += `<div class="pc-row"><span>Makes</span><span>${G.power} power</span></div><div class="pc-row"><span>Fuel</span><span>up to ${G.fuelPerDay === 1 ? 'a can' : G.fuelPerDay + ' cans'} a night, by what its line draws; holds ${G.tank || CONFIG.fuel.tank}</span></div><div class="pc-note">Set it on your land, pour fuel in with cans in hand, and lay power line from it. Each machine on the line draws its share; when the line asks for more than the generator makes, the nearest run. Click it to switch it off and on: off, it burns nothing. The hoe picks it up.</div>`;
+    } else if (it.kind === 'desal') {   // Build 349
+      html += `<div class="pc-row"><span>Draws</span><span>${CONFIG.clean.desal.power} power</span></div><div class="pc-note">Set it on the pipe and lay power line under it. Water past it comes out clean: crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more.</div>`;
+    } else if (it.kind === 'cistern') {
+      html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.clean.cistern.holds} pours</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
     } else if (it.kind === 'fueltank') {
       html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.fueltank.holds} cans</span></div><div class="pc-note">Stand it on or beside power line: it keeps every generator on that line topped up.</div>`;   // Build 247
     } else if (it.kind === 'fuel') {
@@ -1863,7 +1870,7 @@ export class UI {
       // on the farm
       const farm = [...(N.farm || [])];
       if (report.picked) farm.push(`The pickers took ${plural(report.picked, 'crop', 'crops')}.`);
-      if (report.fuel?.cans) farm.push(`Engines and generators burned ${plural(report.fuel.cans, 'can', 'cans')} of fuel.`);
+      if (report.fuel?.cans) farm.push(`Engines and generators burned ${plural(report.fuel.cans, 'can', 'cans')} of fuel: ${S.co2Text(report.co2 || 0)} of CO2 into the air.`);   // Build 349
       if (report.fuel?.dry) farm.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
       if (report.compost) farm.push(`The compost rotted down: ${report.compost} waits in the bin.`);
       if (report.delivery?.count) { farm.push(`The cart left ${report.delivery.count === 1 ? 'a parcel' : report.delivery.count + ' parcels'} in the crate. Click the crate to open ${report.delivery.count === 1 ? 'it' : 'them'}.`); const list = el('ul', 'mr-list'); for (const p of s.parcels || []) list.appendChild(el('li', null, esc(p.name))); farm.push(list); }
@@ -3084,6 +3091,7 @@ export class UI {
         row('Walked', dist(st.walked));
         if (st.drove) row('Driven on the forklift', dist(st.drove));
         if (st.tended) row('Plants tended by hand', num(st.tended));   // Build 322
+        if (st.co2) { sec('The air'); row('CO2 from fuel, all told', S.co2Text(st.co2)); row('This season', S.co2Text(st.co2Season?.k === `${Math.floor((S.dayOf(s) - 1) / CONFIG.seasons.length)}` ? st.co2Season.kg : 0)); body.appendChild(el('div', 'pc-note', `Counted from what engines and generators burn: a can is ${CONFIG.fuel.litres} litres of diesel, ${CONFIG.fuel.co2PerLitre} kg of CO2 a litre.`)); }   // Build 349
         if (s.market?.lifetime?.trips) row('Trips to market', num(s.market.lifetime.trips));
         if (since) body.appendChild(el('div', 'pc-note', `Time and distance: ${since}`));
       } else if (this.statsTab === 'crops') {

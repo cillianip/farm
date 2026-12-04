@@ -60,6 +60,8 @@ export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Bu
     if (o && !o.station && !o.wt && t.t !== 'house' && o.kind !== 'dcrate' && o.kind !== 'bigpart') { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
       if (k === 'chest' || k === 'fchest') { R(px + m, py + m + 1, q, q - 1, '#8c5a2b'); R(px + m, py + m + 1, q, 2, '#b07a3e'); R(px + m, py + z / 2, q, 1, '#5a3a1e'); P(px + z / 2, py + z / 2, '#f6c453'); }
       else if (k === 'sprinkler') { R(px + m, py + m, q, q, '#5c6273'); R(px + z / 2 - 1, py + m + 1, 2, q - 2, '#7fb4e6'); R(px + m + 1, py + z / 2 - 1, q - 2, 2, '#7fb4e6'); }
+      else if (k === 'desal') { R(px + m, py + m, q, q, '#e9eef2'); R(px + z / 2 - 1, py + m, 2, q, '#5c6273'); P(px + z / 2, py + m + 1, '#5cd65c'); }   // Build 349
+      else if (k === 'cistern') { R(px + m, py + m, q, q, '#a9b4bc'); R(px + m + 1, py + m + 1, q - 2, q - 2, '#3f8fd6'); }
       else if (k === 'generator') { R(px + m, py + m + 1, q, q - 1, '#b8453a'); R(px + m, py + m + 1, q, 1, '#e07060'); P(px + z / 2, py + z / 2, '#f6c453'); }
       else if (k === 'pump') { const cx = px + z / 2, cy = py + z / 2; for (let i = -3; i <= 3; i++) { P(cx + i, cy + i, '#f0e6d0'); P(cx + i, cy - i, '#f0e6d0'); } P(cx, cy, '#8c5a2b'); }
       else if (t.kfloor) { R(px + m, py + m, q, q, '#6e3424'); R(px + m + 1, py + m + 1, q - 2, 2, '#f6c453'); }   // a kitchen station, lit
@@ -129,7 +131,7 @@ export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Bu
       for (const { x, y } of S.fuelTankTiles(state)) { const [px, py] = at(x, y); R(px + 2, py + 1, z - 4, z - 2, '#1c140e'); R(px + 3, py + 2, z - 6, z - 4, '#b84a3c'); }
       for (const { x, y, t } of S.machineTiles(state)) if (t.line) dot(x, y, t.obj.off ? '#8b8478' : S.machinePowered(state, x, y) ? '#7fe07f' : '#e0605a', Math.max(1, Math.round(z / 6)));
     } else if (layer === 'belts') {
-      const ON_BELTS = ['sprinkler', 'pump', 'generator', 'fueltank', 'bigpart'];   // what has nothing to do with belts stays dimmed
+      const ON_BELTS = ['sprinkler', 'pump', 'generator', 'fueltank', 'bigpart', 'desal', 'cistern'];   // what has nothing to do with belts stays dimmed
       for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) { const t = tileAt(w, x, y); if (t?.belt || (t?.obj && t.t !== 'house' && !ON_BELTS.includes(t.obj.kind))) { const [px, py] = at(x, y); stuff(x, y, px, py, t, true); } }
     }
   }

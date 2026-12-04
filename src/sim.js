@@ -37,7 +37,7 @@ export * from './goals.js';   // Build 323
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
 export * from './problems.js';   // Build 260
-import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish } from './food.js';
+import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish, addEffect } from './food.js';
 export * from './food.js';   // Build 270
 import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefusal, vanStop, parkVan, inVanPadOf } from './van.js';
 export * from './van.js';   // Build 275
@@ -366,6 +366,10 @@ export function cropStage(crop) {
   return 0;
 }
 export const moistureOf = tile => tile.moisture || 0;
+// Build 349: water into a bed, `clean` 0..1 (the well's brackish to clean): the soil's water mixes, t.cw its clean share
+export function wetBed(t, add, clean = 0) { const m = moistureOf(t); if (!(add > 0)) return; t.cw = Math.round(((t.cw || 0) * m + clean * add) / (m + add) * 1000) / 1000; t.moisture = m + add; }
+// how clean the water a crop has grown on has been, over its growing, 0..1
+export const cleanShare = c => c?.ch > 0 ? Math.min(1, (c.cs || 0) / c.ch) : 0;
 export const isWet = tile => moistureOf(tile) >= CONFIG.soil.growMin;
 // 'dry' | 'moist' | 'wet' | 'soggy'
 export function moistureState(tile) { const m = moistureOf(tile), S = CONFIG.soil; return m < S.growMin ? 'dry' : m < S.idealMin ? 'moist' : m <= S.soggyAbove ? 'wet' : 'soggy'; }
@@ -433,6 +437,7 @@ export function tick(state, dtMinutes, opts = {}) {
       const speed = mf * (night ? C.nightGrowth : 1) * (1 + (f.speed || 0)) * neighbourSpeciesBonus(state, x, y, c.speciesId) * weatherGrowth(state, g, !!t.cover);   // Build 344: season, weather and the cover
       c.growth = Math.min(100, c.growth + (dtH / g.growHours) * 100 * speed);
       if (c.growth >= 99.999) { c.growth = 100; c.ripeAt = now; }
+      c.cs = Math.round(((c.cs || 0) + (t.cw || 0) * dtH) * 1000) / 1000; c.ch = Math.round(((c.ch || 0) + dtH) * 1000) / 1000;   // Build 349: the water it grew on
     }
     { const TD = CONFIG.tend;   // Build 322: now and then it wants a hand; left alone, the want passes
       if (c.need && (c.need !== 'weed' || c.growth >= 100 || now - (c.needAt || 0) > TD.lastHours * 60 || planterBeds(state).has(y * state.world.w + x))) { delete c.need; delete c.needAt; }   // Build 328: never on a planter's beds
@@ -449,7 +454,7 @@ export function tick(state, dtMinutes, opts = {}) {
   }
   // sprinklers: while you are awake, a pour for any bed in reach the moment it dries below the band
   if (!opts.asleep) {
-    sprinklerPass(state, dtMinutes); const hr0 = hourOf(state);
+    sprinklerPass(state, dtMinutes); cisternTick(state, dtMinutes); const hr0 = hourOf(state);
     if (Math.floor((now - dtMinutes) / 60) !== Math.floor(now / 60) && hr0 >= CONFIG.time.wakeHour && hr0 < 20) machinePass(state);   // planters work once an hour
     planterTick(state, dtMinutes);   // planters swing a drill out to one bed at a time (Build 98)
     pickerTick(state, dtMinutes);   // pickers work all the time you are awake, one crop per swing of the boom
@@ -505,7 +510,7 @@ export function birdDrop(state) {
   state.stats.birds++;
   return { x, y, species: sp.id };
 }
-export function fillCan(state) { if (state.can.water < state.can.capacity) today(state).fills++; state.can.water = state.can.capacity; return { ok: true, msg: '' }; }
+export function fillCan(state, clean = 0, n = null) { const C = state.can, add = Math.max(0, Math.min(C.capacity - C.water, n ?? C.capacity)); if (add > 0) today(state).fills++; C.clean = C.water + add > 0 ? Math.round(((C.clean || 0) * C.water + clean * add) / (C.water + add) * 100) / 100 : 0; C.water += add; return { ok: true, msg: '', add }; }   // Build 349: what is in the can, and how clean (0 the well's, 1 clean)
 export function takeTool(state, tool) {
   if (!state.rack[tool]) return fail('The rack is empty');
   if (addItem(state.inventory, { kind: 'tool', tool, qty: 1 })) return fail('Pockets full');
@@ -530,10 +535,11 @@ export function sip(state, slotIndex) {
   const energy = Math.round(CONFIG.needs.drinkEnergy * (state.thirst - was) / 100); state.energy = Math.min(state.energyMax, state.energy + energy);
   return { ok: true, msg: '', float: it.sips ? `Refreshing · ${it.sips} sip${it.sips === 1 ? '' : 's'} left` : 'The last of it' };
 }
-export function drink(state) {
+export function drink(state, clean = false) {
   const was = state.thirst ?? 100; if (was >= 95) return { ok: true, msg: '', float: 'Not thirsty' };
   const energy = Math.round(CONFIG.needs.drinkEnergy * (100 - was) / 100);
   state.thirst = 100; state.energy = Math.min(state.energyMax, state.energy + energy);
+  if (!clean) { const D = CONFIG.clean.drink; addEffect(state, 'salty', D.mins, D.power); return { ok: true, msg: '', float: `Brackish${energy > 0 ? `  +${energy} energy` : ''} · you'll be thirsty again sooner` }; }   // Build 349: the well's water
   return { ok: true, msg: '', float: energy > 0 ? `Refreshing  +${energy} energy` : 'Refreshing' };
 }
 export function eat(state, slotIndex) {
@@ -874,7 +880,7 @@ export function useItem(state, slotIndex, x, y) {
     const beds = canTiles(state, x, y).map(([tx, ty]) => tileAt(state.world, tx, ty)).filter(tt => tt && tt.tilled);
     if (!beds.length) return fail(t.tilled ? '' : 'Only tilled soil takes water');
     if (!spend(state, E.water)) return fail('Too tired');   // energy first: no pour, no wet bed, no water lost
-    for (const tt of beds) tt.moisture = Math.min(100, (tt.moisture || 0) + CONFIG.soil.waterPerPour);   // a second pour can waterlog: the hoe turns it
+    for (const tt of beds) wetBed(tt, Math.min(CONFIG.soil.waterPerPour, 100 - moistureOf(tt)), state.can.clean || 0);   // a second pour can waterlog: the hoe turns it (Build 349: as clean as the can)
     state.can.water--;
     return { ok: true, msg: '' };
   }
@@ -903,6 +909,15 @@ export function useItem(state, slotIndex, x, y) {
     t.tilled = false; t.fert = null; t.obj = { kind: 'sprinkler', level: item.level || 0 }; state.pipeRev = (state.pipeRev || 0) + 1;
     if (under) { t.stack = [under]; state.lineRev = (state.lineRev || 0) + 1; }
     return { ok: true, msg: !pipeLinked(state, x, y) ? 'Dry: it needs pipe under it that reaches the well' : sprinklerFed(state, x, y) ? '' : `No pressure: ${headAt(state, x, y)} ${headAt(state, x, y) === 1 ? 'tile' : 'tiles'} of flow ${headAt(state, x, y) === 1 ? 'reaches' : 'reach'} here, it drinks ${sprinklerTier(t.obj).draw}. A pump nearer the well adds more`, float: 'Set' };
+  }
+  if (item.kind === 'desal' || item.kind === 'cistern') {   // Build 349: the water filter and the water tank sit on the pipe
+    if (!t.pipe || t.obj) return fail(t.obj ? 'Something stands there' : `The ${item.kind === 'desal' ? 'filter' : 'tank'} sits on a pipe`);
+    if (t.belt) return fail('Not on a belt');
+    if (!spend(state, E.place)) return fail('Too tired');
+    removeFromSlot(state.inventory, slotIndex, 1);
+    t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    const dry = !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here' : '';
+    return { ok: true, msg: dry || (item.kind === 'desal' && !t.line ? 'Lay power line under it: the filter needs power' : ''), float: 'Set' };
   }
   if (item.kind === 'pump') {
     if (!t.pipe || t.obj) return fail(t.obj ? 'Something stands there' : 'A pump sits on a pipe');
@@ -1105,14 +1120,15 @@ export function harvestYield(state, t, x, y) {
   let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
   if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
   if (c.tends) { if (q < CONFIG.crop.starMax && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
-  if (q < CONFIG.crop.starMax && atPeak(state, c)) q++;   // Build 346: fruit picked at its peak (Build 347: the bag stops at three stars; tending and the peak go on to four)
+  if (q < CONFIG.crop.starMax && atPeak(state, c)) q++;
+  { const cl = cleanShare(c); if (cl > 0) { const extra = count * CONFIG.clean.yield * cl; count += Math.floor(extra); if (r.chance(extra % 1)) count++; } }   // Build 349: grown on clean water, more of it   // Build 346: fruit picked at its peak (Build 347: the bag stops at three stars; tending and the peak go on to four)
   const rot = rotFactor(state, c);
   if (rot < 0.5) count = Math.max(1, Math.round(count * rot * 2));
   return { kind: 'crop', species: sp.id, q, qty: count };
 }
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
-function clearReaped(t, g, way = false) { if (g.regrow && !way) { t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; } else t.crop = null; t.fert = null; }
+function clearReaped(t, g, way = false) { if (g.regrow && !way) { t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else t.crop = null; t.fert = null; }
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
@@ -1333,6 +1349,7 @@ export const fuelOf = obj => obj?.fuel || 0;
 // Build 210: how many cans a tank holds: a generator's grows with its tier; an engine's is the plain tank
 export const fuelTank = obj => obj?.kind === 'fueltank' ? CONFIG.power.fueltank.holds : obj?.kind === 'generator' ? (generatorTier(obj).tank || CONFIG.fuel.tank) : obj?.wt ? CONFIG.pump.tower.tank : CONFIG.fuel.tank;
 export const fuelText = n => (Math.round(n * 100) / 100).toString();
+export const co2Text = kg => kg >= 1000 ? `${(kg / 1000).toFixed(kg >= 10000 ? 1 : 2)} tonnes` : `${Math.round(kg)} kg`;   // Build 349
 // Build 210: what a generator burns a night: its full burn × how much of its power its line draws, never under the idle share; in quarter cans
 export function generatorBurn(state, x, y) { const o = tileAt(state.world, x, y)?.obj, G = generatorTier(o), f = lineNet(state).genLoad?.get(y * state.world.w + x) ?? 0; return Math.ceil(G.fuelPerDay * Math.max(CONFIG.power.generator.idleBurn, Math.min(1, f)) * 4) / 4; }
 export function pumpTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isPump(t)) out.push({ x, y, t }); } return out; }
@@ -1375,6 +1392,31 @@ export function pressure(state) {
   net.pressure = { head, on, wet, fed, pumps, running, pumpsOn }; net.pressureH = h;
   return net.pressure;
 }
+// Build 349: clean water. A water filter (a machine on the pipe, powered by line under it, switched on, in the flow) cleans
+// what passes it: a pipe tile carries clean water when it is a running filter, or every tile the flow reaches it from
+// does. Everything else is the well's brackish water.
+export const isDesal = t => t?.obj?.kind === 'desal';
+export const desalRunning = (state, x, y) => { const t = tileAt(state.world, x, y); return isDesal(t) && !t.obj.off && !!t.line && machinePowered(state, x, y) && pipeFed(state, x, y); };
+const CLEAN = new WeakMap();
+export function cleanPipes(state) {
+  const net = pipeNet(state), P = pressure(state), L = lineNet(state), hit = CLEAN.get(state); if (hit && hit.P === P && hit.L === L) return hit.set;
+  const w = state.world, set = new Set(), order = [...net.set].filter(i => P.wet.has(i)).sort((a, b) => net.dist.get(a) - net.dist.get(b));
+  for (const i of order) { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i);
+    if (desalRunning(state, x, y)) { set.add(i); continue; }
+    const up = N4.map(([dx, dy]) => (y + dy) * w.w + x + dx).filter(k => net.dist.get(k) === d - 1 && P.wet.has(k)); if (up.length && up.every(k => set.has(k))) set.add(i); }
+  CLEAN.set(state, { P, L, set }); return set;
+}
+export const pipeClean = (state, x, y) => cleanPipes(state).has(y * state.world.w + x);
+// Build 349: the water tank. On pipe it fills from the flow, as clean as the water reaching it; rain tops it up clean.
+// You drink from it and fill the can there. o.water in pours, o.clean its clean share
+export const isCistern = t => t?.obj?.kind === 'cistern';
+export function fillCistern(o, add, clean) { const H = CONFIG.clean.cistern.holds, w = o.water || 0, n = Math.max(0, Math.min(H - w, add)); if (n <= 0) return 0; o.clean = Math.round(((o.clean || 0) * w + clean * n) / (w + n) * 1000) / 1000; o.water = Math.round((w + n) * 100) / 100; return n; }
+export function cisternTick(state, dtMinutes) {
+  for (const { x, y, t } of objTiles(state, 'cistern')) if (pipeFed(state, x, y)) fillCistern(t.obj, CONFIG.clean.cistern.fillPerHour * dtMinutes / 60, pipeClean(state, x, y) ? 1 : 0);
+}
+export const cisternClean = o => (o?.clean || 0) >= 0.5;
+export function drinkCistern(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cistern') return fail(''); if ((state.thirst ?? 100) < 95 && (o.water || 0) < 1) return fail('The tank is empty'); const r = drink(state, cisternClean(o)); if (r.float !== 'Not thirsty') o.water = Math.round(Math.max(0, (o.water || 0) - 1) * 100) / 100; return r; }
+export function fillCanAt(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cistern') return fail(''); const C = state.can; if (C.water >= C.capacity) return fail('The can is already full'); const n = Math.min(C.capacity - C.water, Math.floor(o.water || 0)); if (n <= 0) return fail('The tank is empty'); fillCan(state, o.clean || 0, n); o.water = Math.round((o.water - n) * 100) / 100; return { ok: true, msg: '', float: `+${n} ${n === 1 ? 'pour' : 'pours'}${cisternClean(o) ? ' · clean' : ''}` }; }
 // a pump that adds to the flow: turning, and standing where the flow reaches
 export const pumpInFlow = (state, x, y) => pressure(state).pumpsOn.has(y * state.world.w + x);
 // Build 308: water reaches it: a pump's own tile, or any of a water tower's four
@@ -1396,7 +1438,7 @@ export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes) 
   let water = 0;
   for (const { x, y } of sprinklerTiles(state)) {
     if (!sprinklerFed(state, x, y)) continue;   // dry (no line to the well) or the flow runs out before it
-    const R = sprinklerTier(tileAt(w, x, y).obj).radius;
+    const R = sprinklerTier(tileAt(w, x, y).obj).radius, clean = pipeClean(state, x, y) ? 1 : 0;   // Build 349: through a filter, clean
     let sprayed = false;
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       const t = tileAt(w, x + dx, y + dy);
@@ -1405,7 +1447,7 @@ export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes) 
       if (!t.spray && m < S0.idealMin) t.spray = true;   // dropped out of the band: the sprinkler turns to it
       if (!t.spray) continue;
       const add = Math.min(rate, topTo - m);
-      if (add > 0) { t.moisture = m + add; water += add; sprayed = true; }
+      if (add > 0) { wetBed(t, add, clean); water += add; sprayed = true; }
       if (moistureOf(t) >= topTo - 1e-9) t.spray = false;
     }
     if (sprayed) tileAt(w, x, y).obj.sprayUntil = state.minutes + Math.max(3, dtMinutes * 2);
@@ -1577,7 +1619,7 @@ export function crewNight(state) {
 }
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
+export const isMachine = t => t?.obj?.kind === 'desal' || t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1590,7 +1632,7 @@ export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
 export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
-export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
+export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'desal' ? { name: 'Water filter', power: CONFIG.clean.desal.power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {
@@ -2624,6 +2666,7 @@ export function sleep(state, opts = {}) {
   const note = (k, t) => { report.lines.push(t); (report.notes[k] ||= []).push(t); };   // Build 233: each line also filed under its column of the morning paper
   if (bedtimeOvens(state)) note('farm', 'You turned the oven off before bed: the tray waits as it was.');   // Build 248
   if (bedtimeStoves(state)) note('farm', 'You turned the stove off before bed: the pot waits as it was.');   // Build 242
+  if (!state.brackish) { state.brackish = true; note('farm', 'The well water is brackish. Crops grow on it as they always have, but to drink it leaves you thirsty again sooner. Clean water is better: the market fountain, the bar\'s bottles, rain. A water filter on the pipe makes the line\'s water clean, and crops grown on clean water give more.'); }   // Build 349: once
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
   const awayAt = state.market?.at ? state.market.room : null;   // Build 226: you pass out where you stand, and wake there (the cellar never shuts; the square and the Exchange don't mind)
   if (awayAt) note('night', awayAt === 'cellar' || awayAt === 'vault' ? `You slept it off in the ${awayAt === 'vault' ? 'Vault' : 'Root Cellar'}, where you dropped.` : awayAt === 'hall' ? 'You slept it off on a bench in the Exchange.' : 'You slept it off on a bench in the square.');   // Build 143: open all night: you wake where you were
@@ -2665,7 +2708,8 @@ export function sleep(state, opts = {}) {
   if (seasonDay(state) === 1) { report.season = seasonName(state); note('season', `${report.season} has come.${report.season === 'Winter' ? ' Crops grow slower in the cold.' : report.season === 'Summer' ? ' Crops drink more in the heat.' : report.season === 'Spring' ? ' Crops grow a little faster, and it rains more.' : ''}`); }
   state.rainToday = report.rain;
   { const [lo, hi] = report.rain ? CONFIG.weather.humidityRain : report.weather?.heat ? CONFIG.weatherEvents.heat.humidity : CONFIG.weather.humidityRange; state.humidity = Math.round(r.range(lo, hi)); report.humidity = state.humidity; }
-  for (const t of w.tiles) if (t.tilled) t.moisture = report.rain ? Math.max(t.moisture || 0, CONFIG.soil.rainMoisture) : Math.max(0, (t.moisture || 0) - CONFIG.soil.nightDry);
+  for (const t of w.tiles) if (t.tilled) { if (report.rain) { t.moisture = Math.max(t.moisture || 0, CONFIG.soil.rainMoisture); t.cw = Math.round((1 - (1 - (t.cw || 0)) * CONFIG.clean.rainKeep) * 1000) / 1000; } else t.moisture = Math.max(0, (t.moisture || 0) - CONFIG.soil.nightDry); }   // Build 349: rain washes the salt down
+  if (report.rain) for (const { t } of objTiles(state, 'cistern')) fillCistern(t.obj, CONFIG.clean.cistern.rain, 1);   // and fills the water tanks
   state.bird.today = 0;
   // close the day's ledger: field facts at bedtime, then the sale
   const L = ledger(state), D = L.today;
@@ -2689,6 +2733,7 @@ export function sleep(state, opts = {}) {
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'hen' : 'hens'} had no room to roam and laid nothing: clear the grass around the coop.`); if (hn.full) note('farm', 'A nest box is full: collect the eggs, or lay a belt beside the coop to take them.');
       if (hn.hatched) note('farm', `${hn.hatched === 1 ? 'A chick' : hn.hatched + ' chicks'} hatched in the night.`); if (hn.grown) note('farm', `${hn.grown === 1 ? 'A chick has' : hn.grown + ' chicks have'} grown up.`); } }   // Build 332
+    if (cans) { const F = CONFIG.fuel, kg = Math.round(cans * F.litres * F.co2PerLitre * 10) / 10, st = state.stats || (state.stats = {}), sk = `${Math.floor(Math.max(0, dayOf(state) - 2) / CONFIG.seasons.length)}`; st.co2 = Math.round(((st.co2 || 0) + kg) * 10) / 10; if (st.co2Season?.k !== sk) st.co2Season = { k: sk, kg: 0 }; st.co2Season.kg = Math.round((st.co2Season.kg + kg) * 10) / 10; D.co2 = kg; report.co2 = kg; }   // Build 349: what the fuel put in the air
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
   if (state.loan) {   // the bank: interest each night on what you owe (Build 238: late too); past the grace a fee once, a mark on your credit, and its share of the night's sales
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;
@@ -2725,7 +2770,7 @@ export function sleep(state, opts = {}) {
     if (wx.heat) note('weather', 'A heatwave today: beds dry out fast and crops drink more.');
     if (report.forecast) note('forecast', forecastLine(report.forecast)); }
   if (report.water) report.lines.push(`Water bill: ${report.water.pours} sprinkler pours, −${formatMoney(report.water.bill)}.`);
-  if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned.`);
+  if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned, ${co2Text(report.co2 || 0)} of CO2.`);
   if (report.fuel?.dry) report.lines.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
   if (report.picked) report.lines.push(`The pickers took ${report.picked} crops.`);
   if (report.loan?.fee) report.lines.push(`The loan is overdue: the bank adds a ${Math.round(CONFIG.loan.lateFee * 100)}% late fee (${formatMoney(report.loan.fee)}) and your name in town takes a knock: ${creditWord(state)}. Word gets round the square too.`);   // Build 238
