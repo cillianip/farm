@@ -1313,7 +1313,7 @@ export class Game {
         const stage = S.cropStage(t.crop);
         const rf = stage === 3 ? S.rotFactor(s, t.crop) : 1, rot = 1 - rf;   // overripe: the plant browns and sags, spots appear, the arrow goes brown
         if (rot > 0) ctx.filter = `sepia(${(0.85 * rot).toFixed(2)}) saturate(${(1 - 0.55 * rot).toFixed(2)}) brightness(${(1 - 0.3 * rot).toFixed(2)})`;
-        ctx.drawImage(stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0), sx, sy + (rot > 0 ? Math.round(rot * 2) * CONFIG.scale : 0), T, T);
+        ctx.drawImage(stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1), sx, sy + (rot > 0 ? Math.round(rot * 2) * CONFIG.scale : 0), T, T);
         if (rot > 0) { ctx.filter = 'none'; const u = CONFIG.scale, n = Math.min(5, Math.floor(rot * 6)); ctx.fillStyle = 'rgba(70,40,15,0.75)'; for (let k = 0; k < n; k++) { const [ox, oy] = [[5, 6], [10, 4], [7, 10], [12, 9], [4, 11]][k]; ctx.fillRect(sx + ox * u, sy + oy * u, 2 * u, u); ctx.fillRect(sx + (ox + 1) * u, sy + (oy + 1) * u, u, u); } }
         if ((t.crop.need && !t.crop.dead) || (this.tendFx && this.tendFx.x === x && this.tendFx.y === y)) this.drawNeed(ctx, t.crop, x, y, sx, sy, now);   // Build 322: a weed, and pulling it
         if (stage === 3 && !this.ui.openPanel) {   // Build 100: cream while it keeps, orange in its last quarter (or last 6 hours) before it starts to spoil, brown once it does, with a fly

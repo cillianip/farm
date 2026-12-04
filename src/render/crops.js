@@ -8,13 +8,19 @@ import { canonical, shownSurface, warped } from '../genetics.js';
 
 const cache = new Map();
 
-export function cropSprite(species, stage, v = 0) {
-  const key = species.id + ':' + stage + (stage === 0 ? ':' + v : '');
+export function cropSprite(species, stage, v = 0, unripe = false) {
+  const key = species.id + ':' + stage + (stage === 0 ? ':' + v : '') + (unripe ? ':u' : '');
   if (cache.has(key)) return cache.get(key);
   const [c, ctx] = makeCanvas(16, 16);
-  drawCrop(pixelDrawer(ctx), species.genome, stage, v);
+  drawCrop(pixelDrawer(ctx), unripe ? unripeGenome(species.genome) : species.genome, stage, v);
   cache.set(key, c);
   return c;
+}
+// Build 348: fruit grown but not yet at its peak: its colours drawn toward a pale green, the leaves as they are
+export function unripeGenome(g) {
+  const tree = g.family === 'tree', aim = tree ? 62 : 90, toward = h => { let d = aim - h; if (d > 180) d -= 360; if (d < -180) d += 360; return (h + d * 0.9 + 360) % 360; }, U = { ...g, traits: { ...(g.traits || {}), golden: false } };   // on a tree a yellower green, so the fruit still shows against the leaves
+  U.hue1 = toward(g.hue1); U.sat1 = 0.4 + 0.25 * g.sat1; U.light1 = 0.5 * g.light1 + (tree ? 0.4 : 0.25); if (g.hue2 != null) { U.hue2 = toward(g.hue2); U.sat2 = 0.35 + 0.25 * (g.sat2 ?? 0.5); U.light2 = 0.5 * (g.light2 ?? 0.5) + 0.27; }
+  return U;
 }
 // Produce icon alone. Cached. The inventory uses one fixed size so slots stay readable; sized (Build 87) draws it at the
 // size gene instead, a pea small and a giant pumpkin filling the sprite, for produce lying in the world (belts, crates, stalls).
