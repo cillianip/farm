@@ -4067,6 +4067,19 @@ await test('Build 352: a Picker II or III can wait for the peak: fruit that ripe
   const j2 = pk.job; s.minutes = j2.cut + 0.01; S.pickerTick(s, 0); assert.ok(j2.taken && j2.taken.q >= 1, 'a star for the peak');
   S.togglePeak(s, px, py); assert.ok(!S.pickerWaits(pk), 'switched back');
 });
+await test('Build 353: a bird is worth the average of everything it ate, named for what it ate most of: one dear meal at the end no longer makes it dear; birds from before keep their worth', async () => {
+  const HN = await import('../src/hens.js'), BU = await import('../src/butcher.js'), { birdValue, salePrice } = await import('../src/economy.js');
+  const s = newFarm(1), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; s.species[sp.id] = sp; return sp; }, corn = mk('corn'), barley = mk('barley'), feed = (b, sp, n) => { for (let i = 0; i < n; i++) { HN.eatMeal(s, b, { species: sp.id, q: 0 }); b.fed = { species: sp.id, q: 0 }; b.meals = (b.meals || 0) + 1; } };
+  const allCorn = { look: 0, meals: 0 }; feed(allCorn, corn, 12); const trick = { look: 0, meals: 0 }; feed(trick, barley, 11); feed(trick, corn, 1);
+  const v = b => BU.birdWorth(s, b), plump = CONFIG.butcher.bands[2].mult * CONFIG.butcher.meatMult;
+  assert.ok(Math.abs(v(allCorn) - corn.value * plump) < 0.01, 'all corn: as before');
+  assert.ok(Math.abs(v(trick) - (11 * barley.value + corn.value) / 12 * plump) < 0.05, 'the average, not the last meal'); assert.equal(BU.asMeat(s, trick).species, barley.id, 'named for barley');
+  const old = { look: 0, meals: 12, fed: { species: corn.id, q: 0 } }; assert.ok(Math.abs(v(old) - corn.value * plump) < 0.01, 'a bird from before: as it was');
+  feed(old, barley, 12); assert.ok(v(old) < corn.value * plump * 0.7 && v(old) > barley.value * plump, 'from then on, every meal counts');
+  // cut meat carries the mix through pockets, belts and crates
+  const m = { kind: 'meat', product: 'breast', ...BU.asMeat(s, trick), qty: 2 }; m.kind = 'meat'; const pile = asPile(m), back = S.pileItem(pile);
+  assert.equal(back.f, m.f); assert.ok(Math.abs(salePrice(s, back) - birdValue(s, m) * CONFIG.butcher.cuts.breast) < 0.01); assert.notEqual(itemKey(m), itemKey({ ...m, f: undefined }), 'mixes stack apart');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

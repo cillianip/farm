@@ -7,8 +7,10 @@ export function breedCost(state, a, b) { return Math.round(E.breedCostBase + (a.
 
 // Build 333: a bird as it is, at the butcher's: meatMult × the grain it ate last, stars and all
 export const meatCut = it => it.kind === 'meat' ? it.product : it.product?.startsWith?.('m:') ? it.product.slice(2).split(':')[0] : null;
+// Build 353: meat from a bird fed a mix: its worth against the grain it is named for (1 when left off)
+export const dietOf = it => it.f ?? (it.product?.startsWith?.('m:') ? +(it.product.split(':')[3] ?? 1) : 1);
 const bandOf = it => it.kind === 'meat' || it.kind === 'bird' ? it.level ?? 1 : it.product?.startsWith?.('m:') ? +(it.product.split(':')[2] ?? 1) : 1;
-export const birdValue = (state, it) => { const sp = state.species[it.species], B = CONFIG.butcher.bands; return sp ? sp.value * CONFIG.butcher.meatMult * B[Math.min(B.length - 1, bandOf(it))].mult * (1 + (it.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) : 0; };   // Build 333: its band, small to plump
+export const birdValue = (state, it) => { const sp = state.species[it.species], B = CONFIG.butcher.bands; return sp ? sp.value * CONFIG.butcher.meatMult * B[Math.min(B.length - 1, bandOf(it))].mult * dietOf(it) * (1 + (it.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) : 0; };   // Build 333: its band, small to plump
 export function salePrice(state, item) {
   const sp = state.species[item.species]; if (!sp) return 0;
   { const cut = meatCut(item); if (cut) return birdValue(state, item) * (CONFIG.butcher.cuts[cut] || 0); }   // Build 333: cut meat

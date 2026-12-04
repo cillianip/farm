@@ -48,6 +48,14 @@ export const isRooster = b => b?.sex === 'rooster';
 export const hasRooster = o => o.hens.some(b => isRooster(b) && !b.chick);
 export const birdAge = (state, b) => b.born == null ? 0 : henDay(state) - b.born;
 export const pastBest = (state, b) => !isRooster(b) && !b.chick && birdAge(state, b) >= H().layDays;
+// Build 353: what a bird ate, for the butcher: every meal counts, not just the last. `diet` counts meals by grain (the one
+// it ate most of names it), `worth` adds up what they were worth (stars and all) over `dn` meals. A bird from before
+// starts as if every meal it had was its last.
+export const mealWorth = (state, species, q = 0) => (state.species[species]?.value || 0) * (1 + (q || 0) * CONFIG.fertiliser.qualityStarValue);
+export function eatMeal(state, b, g) {
+  if (!b.dn && b.fed) { const n = Math.max(1, b.meals || 1); b.dn = n; b.worth = mealWorth(state, b.fed.species, b.fed.q) * n; b.diet = { [b.fed.species]: n }; }
+  b.dn = (b.dn || 0) + 1; b.worth = Math.round(((b.worth || 0) + mealWorth(state, g.species, g.q)) * 1000) / 1000; (b.diet || (b.diet = {}))[g.species] = (b.diet[g.species] || 0) + 1;
+}
 export const birdBand = b => { const B = CONFIG.butcher.bands; let k = 0; B.forEach((x, i) => { if ((b.meals || 0) >= x.meals) k = i; }); return k; };   // Build 333: small, grown, plump, by the meals eaten here
 export const parentsLine = b => b.mum && b.dad ? `child of the ${FEATHERS[b.mum.look % FEATHERS.length].toLowerCase()} hen and the ${FEATHERS[b.dad.look % FEATHERS.length].toLowerCase()} rooster` : '';   // Build 337
 export const birdWord = (state, b) => b.chick ? 'Chick' : isRooster(b) ? 'Rooster' : pastBest(state, b) ? 'Old hen' : 'Hen';
@@ -204,7 +212,7 @@ export function henNight(state) {
     const o = t.obj, happy = happyHens(state, x, y, o), src = sources(state, x, y, o), sitting = o.sitting; let broody = sitting ? 1 : 0;
     o.hens.forEach((b, i) => {
       const list = src.find(l => l.length), g = list?.[0]; if (!g) { if (!b.chick && !isRooster(b)) hungry++; return; }
-      g.qty--; if (!g.qty) list.shift(); b.fed = { species: g.species, q: g.q || 0 }; b.meals = (b.meals || 0) + 1;
+      g.qty--; if (!g.qty) list.shift(); eatMeal(state, b, g); b.fed = { species: g.species, q: g.q || 0 }; b.meals = (b.meals || 0) + 1;
       if (b.chick || isRooster(b)) return;
       if (i >= happy) { cramped++; return; }
       if (broody) { broody--; return; }   // she is sitting on the clutch

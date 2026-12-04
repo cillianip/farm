@@ -5,7 +5,7 @@
 import { ensureMarket } from './market.js';
 import { CONFIG } from './config.js';
 import { addItem } from './items.js';
-import { birdBand } from './hens.js';
+import { birdBand, mealWorth } from './hens.js';
 import { birdValue, earn, formatMoney } from './economy.js';
 
 const fail = msg => ({ ok: false, msg });
@@ -45,11 +45,15 @@ export function birdStacks(state) {
 }
 const lotOf = (state, from, slot) => from === 'carried' ? (state.carrying === 'birds' ? state.carriedBirds.birds : null) : (it => it?.kind === 'bird' || it?.kind === 'bcrate' ? asBirds(it) : null)(invOf(state, from)?.slots[slot]);
 const clearLot = (state, from, slot) => { if (from === 'carried') { state.carrying = null; delete state.carriedBirds; } else invOf(state, from).slots[slot] = null; };
-export const asMeat = b => b.fed ? { kind: 'bird', species: b.fed.species, q: b.fed.q || 0, level: birdBand(b) } : null;
-export const birdWorth = (state, b) => { const it = asMeat(b); return it ? birdValue(state, it) : 0; };
+// Build 353: a bird as meat: named for the grain it ate most of, worth the average of all its meals (`f`: that average over
+// the named grain's own worth; left off at 1). A bird from before is worth its last meal, as it was
+export const asMeat = (state, b) => { if (!b.fed) return null; const band = birdBand(b); if (!b.dn) return { kind: 'bird', species: b.fed.species, q: b.fed.q || 0, level: band };
+  const main = Object.entries(b.diet || {}).sort((a, c) => c[1] - a[1])[0]?.[0] || b.fed.species, base = mealWorth(state, main), f = base ? Math.round(b.worth / b.dn / base * 100) / 100 : 1;
+  return { kind: 'bird', species: main, q: 0, level: band, ...(f !== 1 ? { f } : {}) }; };
+export const birdWorth = (state, b) => { const it = asMeat(state, b); return it ? birdValue(state, it) : 0; };
 export const lotWorth = (state, birds) => birds.reduce((a, b) => a + birdWorth(state, b), 0);
 export const cutFee = (state, it) => Math.round(birdValue(state, it) * BC().fee * 100) / 100;
-export const lotFee = (state, birds) => Math.round(birds.reduce((a, b) => a + (asMeat(b) ? cutFee(state, asMeat(b)) : 0), 0) * 100) / 100;
+export const lotFee = (state, birds) => Math.round(birds.reduce((a, b) => a + (asMeat(state, b) ? cutFee(state, asMeat(state, b)) : 0), 0) * 100) / 100;
 export const PIECES = [['breast', 2], ['leg', 2], ['bones', 1]];
 export function sellBirds(state, from, slot) {
   const birds = lotOf(state, from, slot); if (!birds?.length) return fail('');
@@ -63,7 +67,7 @@ export function cutBirds(state, from, slot, way) {
   const birds = lotOf(state, from, slot); if (!birds?.length) return fail('');
   if (birds.some(b => !b.fed)) return fail('A bird in it has not eaten on your farm yet: the butcher cuts them fed');
   const fee = lotFee(state, birds); if (state.money < fee) return fail(`The cutting is ${formatMoney(fee)}`);
-  const outs = []; for (const b of birds) { const m = asMeat(b); for (const [cut, per] of way === 'whole' ? [['whole', 1]] : PIECES) outs.push({ kind: 'meat', product: cut, species: m.species, q: m.q, level: m.level, qty: per }); }
+  const outs = []; for (const b of birds) { const m = asMeat(state, b); for (const [cut, per] of way === 'whole' ? [['whole', 1]] : PIECES) outs.push({ kind: 'meat', product: cut, species: m.species, q: m.q, level: m.level, ...(m.f ? { f: m.f } : {}), qty: per }); }
   const dest = from === 'barrow' ? state.barrow.slots : state.inventory, trial = { ...dest, slots: dest.slots.map((it, k) => from === 'barrow' && k === slot ? null : it && { ...it }) };
   if (outs.some(o => addItem(trial, o))) return fail(from === 'barrow' ? 'No room in the barrow for the cuts' : 'No room in your pockets for the cuts');
   clearLot(state, from, slot); for (const o of outs) addItem(dest, o);
