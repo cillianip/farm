@@ -57,6 +57,7 @@ const ICONS = {
   steady: { rows: ['.kkkkk.', 'kbbbbbk', 'kbcccbk', 'kbcccbk', 'kbcccbk', 'kbbbbbk', '.kkkkk.'], pal: { k: '#8a5a2b', b: '#c08a4a', c: '#f3dfb0' } },
   sugar: { rows: ['.kkkkk.', '.wwwww.', 'wrrrrrw', 'wrlrrrw', 'wrrrrrw', 'wrrrrrw', '.wwwww.'], pal: { k: '#8a5a2b', w: '#cfe3ee', r: '#c8323c', l: '#f08a7d' } },
   fed: { rows: ['...y...', '...y...', 'yyyyyyy', '.yyyyy.', '..yyy..', '.yy.yy.', 'y.....y'], pal: { y: '#e9a93a' } },
+  sour: { rows: ['....g..', '..yyg..', '.yyyyy.', 'yywyyyy', '.yyyyyo', '..yyy..', '.......'], pal: { g: '#6fae3e', y: '#f2d23c', w: '#fff6b0', o: '#c9a21c' } },   // Build 345: a lemon
   dip: { rows: ['...b...', '...b...', '...b...', 'b..b..b', '.b.b.b.', '..bbb..', '...b...'], pal: { b: '#8a6a44' } },
   hot: { rows: ['...g...', '..gg...', '.rrr...', '.rrrr..', '..rrrr.', '...rrr.', '....rr.'], pal: { g: '#6fae3e', r: '#d9453d' } },
   salty: { rows: ['.kkkkk.', '.k.k.k.', '.kkkkk.', '.wwwww.', '.wwwww.', '.wwwww.', '.kkkkk.'], pal: { k: '#7d8696', w: '#f4f6fa' } },

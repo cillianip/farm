@@ -3978,6 +3978,14 @@ await test('Build 344: cold and bad weather slow crops; a bed cover gives most o
   day(23); s.weather = null; const winter = S.weatherGrowth(s, g, false); assert.ok(winter < 0.7, 'winter is slow'); assert.ok(S.weatherGrowth(s, g, true) > 0.85, 'a cover all but undoes it');
   day(2); s.weather = null; assert.ok(S.weatherGrowth(s, g, true) > 1, 'spring stays quick under a cover');
 });
+await test('Build 345: a crop eaten raw reacts: a lemon sour, a peach sweet, a melon juicy, a carrot nothing', () => {
+  const eatRaw = k => { const s = S.createState(1); s.hunger = 40; s.thirst = 50; const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; s.species[sp.id] = sp; s.inventory.slots[5] = { kind: 'crop', species: sp.id, qty: 1 }; const r = S.eat(s, 5); return { s, r }; };
+  const L = eatRaw('lemon'); assert.ok(L.r.fx.includes('So sour!')); assert.ok(L.s.thirst > 50, 'the mouth waters'); assert.ok(S.fx(L.s, 'sour') > 0);
+  const t0 = L.s.thirst, plain = S.createState(1); plain.thirst = t0; plain.hunger = 100; L.s.hunger = 100; S.tick(L.s, 20); S.tick(plain, 20); assert.ok(L.s.thirst > plain.thirst, 'thirst goes down slower while it lasts');
+  const P = eatRaw('peach'); assert.ok(P.r.fx.includes('Sweet') && S.fx(P.s, 'sugar') > 0 && S.fx(P.s, 'sugar') < 0.5, 'a small sugar rush');
+  const M = eatRaw('melon'); assert.ok(M.r.fx.includes('Refreshing') && M.s.thirst > 60);
+  const C = eatRaw('carrot'); assert.deepEqual(C.r.fx, []); assert.equal(C.s.thirst, 50);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

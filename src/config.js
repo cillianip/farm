@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 344,
+  build: 345,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -322,7 +322,9 @@ export const CONFIG = {
   food: { dish: { soup: 50, jam: 30, pie: 60 }, soupThirst: 20, fill: [0.7, 1, 1.15, 1.3, 1.45, 1.6], energy: 0.1, power: [0, 0.4, 0.6, 0.8, 1, 1],
     warm: { mins: 240, hunger: 0.4, thirst: 0.4 }, steady: { mins: 300, hunger: 0.35 }, sugar: { mins: 60, walk: 0.2 }, dip: { mins: 30, walk: 0.12, energy: 6 },
     fed: { mins: 180, work: 0.3, grade: 4 }, hot: { at: 0.12, full: 0.5, mins: 90, thirst: 1.5, gulp: 25 }, salty: { mins: 90, thirst: 1, gulp: 10 },
-    queasy: { fresh: 0.5, mins: 120, walk: 0.2, energy: 5 } },
+    queasy: { fresh: 0.5, mins: 120, walk: 0.2, energy: 5 },
+    // Build 345: a crop eaten raw. sour: from this tart up the mouth waters (sip: thirst back at full strength; thirst goes down slower by `thirst`), `very` says so louder; sweet: a small sugar rush; juicy: from this much water it quenches
+    raw: { sour: { at: 0.45, full: 0.85, very: 0.75, mins: 60, thirst: 0.35, sip: 8 }, sweet: { at: 0.78, top: 0.95, power: 0.4, mins: 60 }, juicy: { at: 0.85, sip: 15 } } },
   // crateSpeed (Build 96): a delivery crate slows you from the first number (empty) to the second (full)
   coop: { maxPlayers: 4 },   // Build 281: you and three friends on one farm
   player: { speed: 5.5, reach: 1.7, carrySpeed: 0.55, crateSpeed: [0.5, 0.3], pickUpSeconds: 0.5,     // tiles per second, tiles; carrying slows you; hold LMB this long to lift

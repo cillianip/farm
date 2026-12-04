@@ -10,13 +10,14 @@ export const EFFECTS = {
   warm: { name: 'Warmed through', good: true, says: 'Hunger and thirst go down slower' },
   steady: { name: 'Steady', good: true, says: 'Hunger goes down slower' },
   sugar: { name: 'Sugar rush', good: true, says: 'You walk faster. A dip follows' },
+  sour: { name: 'Mouth watering', good: true, says: 'Thirst goes down slower' },   // Build 345: from a sour crop, raw
   fed: { name: 'Well fed', good: true, says: 'Work costs less energy' },
   dip: { name: 'Sugar dip', good: false, says: 'You walk a little slower' },
   hot: { name: 'Overheated', good: false, says: 'Thirst goes down faster' },
   salty: { name: 'Too salty', good: false, says: 'Thirst goes down faster' },
   queasy: { name: 'Queasy', good: false, says: 'You walk slower' },
 };
-export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'dip', 'hot', 'salty', 'queasy'];
+export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'sour', 'dip', 'hot', 'salty', 'queasy'];
 const effs = state => state.effects || (state.effects = {});
 // how strong an effect is now (0 when it isn't on you)
 export const fx = (state, k) => { const e = state.effects?.[k]; return e && e.until > state.minutes ? e.power : 0; };
@@ -35,7 +36,7 @@ export function effectsTick(state) {
 }
 // what they do to the bars, walking and work
 export const hungerMul = state => Math.max(0.3, (1 - F().warm.hunger * fx(state, 'warm')) * (1 - F().steady.hunger * fx(state, 'steady')));
-export const thirstMul = state => Math.max(0.3, (1 - F().warm.thirst * fx(state, 'warm')) * (1 + F().hot.thirst * fx(state, 'hot')) * (1 + F().salty.thirst * fx(state, 'salty')));
+export const thirstMul = state => Math.max(0.3, (1 - F().warm.thirst * fx(state, 'warm')) * (1 - F().raw.sour.thirst * fx(state, 'sour')) * (1 + F().hot.thirst * fx(state, 'hot')) * (1 + F().salty.thirst * fx(state, 'salty')));
 export const walkMul = state => (1 + F().sugar.walk * fx(state, 'sugar')) * (1 - F().dip.walk * fx(state, 'dip')) * (1 - F().queasy.walk * fx(state, 'queasy'));
 export const workMul = state => 1 - F().fed.work * fx(state, 'fed');
 // how strong the good of a dish this well made is
@@ -48,6 +49,16 @@ export function badOf(state, food) {
   if ((food.salty || 0) > 0) { const p = Math.min(1.5, food.salty); addEffect(state, 'salty', len(F().salty.mins, p), p); state.thirst = Math.max(0, (state.thirst ?? 100) - F().salty.gulp * p); out.push('Salty'); }
   const fresh = food.made != null ? freshness(food, state.minutes) : 1, Q = F().queasy;
   if (food.grade === 0 || fresh < Q.fresh) { const p = Math.max(food.grade === 0 ? 0.6 : 0, fresh < Q.fresh ? 1 - fresh / Q.fresh * 0.5 : 0); addEffect(state, 'queasy', len(Q.mins, p), p); state.energy = Math.max(0, state.energy - Q.energy * p); out.push('Queasy'); }
+  return out;
+}
+// Build 345: what a crop eaten raw does, the same for everyone: a sour one makes the mouth water (a little thirst back, and
+// thirst goes down slower for a while), a very sweet one gives a small sugar rush (the dip follows), a juicy one quenches.
+// taste: tasteOf the crop; water: its share of water (textureOf). Words for the float
+export function rawOf(state, taste, water = 0) {
+  const R = F().raw, out = [], quench = n => { state.thirst = Math.min(100, (state.thirst ?? 100) + n); };
+  if ((taste.tart || 0) >= R.sour.at) { const p = Math.round((0.4 + 0.6 * Math.min(1, (taste.tart - R.sour.at) / (R.sour.full - R.sour.at))) * 100) / 100; addEffect(state, 'sour', len(R.sour.mins, p), p); quench(R.sour.sip * p); out.push(taste.tart >= R.sour.very ? 'So sour!' : 'Sour!'); }
+  if ((taste.sweet || 0) >= R.sweet.at) { const p = Math.round(R.sweet.power * (0.6 + 0.4 * Math.min(1, (taste.sweet - R.sweet.at) / (R.sweet.top - R.sweet.at))) * 100) / 100; addEffect(state, 'sugar', len(R.sweet.mins, p), p); out.push('Sweet'); }
+  if (water >= R.juicy.at) { quench(R.juicy.sip * Math.min(1, water)); out.push('Refreshing'); }
   return out;
 }
 // the good of a dish: which effect its kind gives, as strong as its grade; Excellent or better leaves you well fed too

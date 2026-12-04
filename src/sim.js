@@ -15,7 +15,7 @@ import * as BU from './butcher.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
-import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake } from './kitchen.js';
+import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
@@ -37,7 +37,7 @@ export * from './goals.js';   // Build 323
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
 export * from './problems.js';   // Build 260
-import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, dishFood, isEatenDish } from './food.js';
+import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish } from './food.js';
 export * from './food.js';   // Build 270
 import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefusal, vanStop, parkVan, inVanPadOf } from './van.js';
 export * from './van.js';   // Build 275
@@ -556,7 +556,7 @@ export function eat(state, slotIndex) {
   state.hunger = Math.min(100, state.hunger + gain);
   const energy = Math.round(gain * CONFIG.needs.eatEnergyPerHunger);
   state.energy = Math.min(state.energyMax, state.energy + energy);
-  const fx = badOf(state, { hot: sp?.genome.heat || 0 });   // Build 270: a raw chilli is hot
+  const fx = [...badOf(state, { hot: sp?.genome.heat || 0 }), ...(sp ? rawOf(state, tasteOf(sp, state), textureOf(state, sp)[1]) : [])];   // Build 270: a raw chilli is hot (Build 345: a lemon sour, a peach sweet, a melon juicy)
   return { ok: true, msg: '', float: `Ate a ${sp?.name || 'crop'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
 }
 export function takeTools(state) {
