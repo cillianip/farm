@@ -4000,6 +4000,14 @@ await test('Build 346: fruit ripens on after it is grown; picked at its peak it 
   const halves = Array.from({ length: 40 }, (_, i) => { const m = { id: 'sp_mix' + i, name: 'Mix', parents: [straw.id, carrot.id], genome: { ...straw.genome } }; s.species[m.id] = m; return S.ripensOf(s, m); });
   assert.ok(halves.some(Boolean) && !halves.every(Boolean), 'one ripening parent: some children do');
 });
+await test('Build 347: compost stops at three stars; tending and picking at the peak can make four', () => {
+  const s = S.createState(1), sp = G.makeSpecies(G.WILD_BASES.strawberry); sp.base = 'strawberry'; s.species[sp.id] = sp;
+  const t = { tilled: true, moisture: 60, fert: { stats: { quality: 0.95 } }, crop: { speciesId: sp.id, growth: 100, ripeAt: s.minutes - sp.genome.ripeHours * 60 * CONFIG.crop.ripenShare, health: 100, harvests: 0 } };
+  assert.ok(S.atPeak(s, t.crop)); const qs = Array.from({ length: 30 }, (_, i) => { s.stats.harvests = i; return S.harvestYield(s, t, 1, 1).q; });
+  assert.ok(qs.every(q => q === 4), 'best compost (three) and the peak: four'); t.crop.ripeAt = s.minutes;
+  const early = Array.from({ length: 30 }, (_, i) => { s.stats.harvests = i; return S.harvestYield(s, t, 1, 1).q; }); assert.ok(early.every(q => q === 3), 'the bag alone stops at three');
+  t.crop.tends = 10; assert.equal(S.harvestYield(s, t, 1, 1).q, 4, 'a well tended plant: four'); t.crop.tends = 10; t.crop.ripeAt = s.minutes - sp.genome.ripeHours * 60 * CONFIG.crop.ripenShare; assert.equal(S.harvestYield(s, t, 1, 1).q, 4, 'never past four');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1104,8 +1104,8 @@ export function harvestYield(state, t, x, y) {
   if (f.yield) { count += Math.floor(f.yield * 3); if (r.chance((f.yield * 3) % 1)) count++; }
   let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
   if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
-  if (c.tends) { if (q < 3 && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }
-  if (q < 3 && atPeak(state, c)) q++;   // Build 346: fruit picked at its peak   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
+  if (c.tends) { if (q < CONFIG.crop.starMax && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
+  if (q < CONFIG.crop.starMax && atPeak(state, c)) q++;   // Build 346: fruit picked at its peak (Build 347: the bag stops at three stars; tending and the peak go on to four)
   const rot = rotFactor(state, c);
   if (rot < 0.5) count = Math.max(1, Math.round(count * rot * 2));
   return { kind: 'crop', species: sp.id, q, qty: count };
@@ -2062,7 +2062,7 @@ function splitStep(state, t, x, y) {
       const key = demandKey(t.load[i]);
       for (let guard = 0; guard < 16 && t.load[i] && demandKey(t.load[i]) === key; guard++) {
         const it = t.load[i]; if (it.pass) { if (!sendOne(state, t.load, i, A)) break; continue; }   // Build 236: in by a side set to go straight through: to sell, not counted
-        const Nc = noSeedOf(state).has(it.species) || seedy && seedEnough(state).has(it.species) ? 0 : gateCropN(o, it.species, N), can = !it.product && (it.q || 0) <= gateMaxQ(o) && Nc > 0, n = o.kept[key] || 0, keep = can && n % Nc === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
+        const Nc = noSeedOf(state).has(it.species) || seedy && seedEnough(state).has(it.species) ? 0 : gateCropN(o, it.species, N), can = !it.product && (gateMaxQ(o) >= 3 || (it.q || 0) <= gateMaxQ(o)) && Nc > 0, n = o.kept[key] || 0, keep = can && n % Nc === 0;   // the first of each, then every Nth; Build 179: starred ones above the cap always sell
         if (!send(i, keep ? B : A, keep ? A : B)) break; if (can) o.kept[key] = n + 1;
       }
     }

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 346,
+  build: 347,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -300,6 +300,7 @@ export const CONFIG = {
     dryHealthLossPerHour: 4, // base health lost per dry hour (scaled by thirst and hardiness)
     wetHealthGainPerHour: 2,
     soggyHealthLossPerHour: 3,
+    starMax: 4,              // Build 347: a crop's most stars. Compost gives up to three; a tended plant, and fruit picked at its peak, can go on to four
     ripenShare: 0.6,         // Build 346: a crop that ripens on the plant takes this share of its ripe window to reach its peak (a star more if picked then); the rest it holds there
     rotHours: 48,            // after the ripe window, value falls to 0 over this long (two days: it browns visibly first), then the crop dies
     regrowResetTo: 55,       // growth % a regrowing crop drops back to after harvest
