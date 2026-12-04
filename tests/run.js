@@ -11,6 +11,7 @@ import { addItem, makeInventory, itemKey, roomFor, itemName, asPile } from '../s
 import { FARM_ORIGIN, isOwnedFarmland } from '../src/world.js';
 import * as W from '../src/world.js';
 import { bankItems } from '../src/catalog.js';   // Build 222
+import * as FA from '../src/farmer.js';   // Build 350
 const WB = W.BUILDINGS;
 const X = FARM_ORIGIN.x + 1, Y = FARM_ORIGIN.y + 1;
 // Build 237: a new farm starts with the stall, contracts, cellar and Exchange shut; the older tests play with them open
@@ -4036,6 +4037,21 @@ await test('Build 349: the well is brackish; a powered filter on the pipe cleans
   s.effects = {}; s.thirst = 30; S.drinkCistern(s, X + 1, row); assert.ok(!(S.fx(s, 'salty') > 0), 'clean from the tank'); s.can.water = 0; s.can.clean = 0; assert.ok(S.fillCanAt(s, X + 1, row).ok); assert.ok(s.can.water > 0 && s.can.clean > 0.99);
   // CO2: a night's fuel, in kg
   const before = s.stats.co2 || 0; s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; const rep = S.sleep(s); assert.ok(rep.co2 > 0 && s.stats.co2 > before, 'the generator and the engine burned'); assert.equal(S.co2Text(53.6), '54 kg'); assert.equal(S.co2Text(1340), '1.34 tonnes');
+});
+await test('Build 350: co-op: a friend\'s work runs on the host as them: their pockets, needs and whole can (how clean too) theirs, the host\'s left alone; what a farmer\'s own work touches is either theirs or the farm\'s', () => {
+  const s = arm(newFarm(1)), W = s.world; W.tiles[Y * W.w + X].obj = { kind: 'cistern', water: 30, clean: 1 }; s.can.water = 2; s.can.clean = 0; s.thirst = 90;
+  const host = JSON.stringify([s.can, s.thirst, s.effects, s.inventory]), guest = { inventory: s.inventory, energy: 50, energyMax: 100, hunger: 80, thirst: 20, effects: {}, canWater: 0 };   // as saved before Build 350
+  guest.inventory = JSON.parse(JSON.stringify(s.inventory)); let back = FA.wear(s, guest); assert.equal(s.can.water, 0, 'their can, empty'); assert.equal(s.can.capacity, CONFIG.can.capacity, 'the farm\'s size');
+  assert.ok(S.fillCanAt(s, X, Y).ok); assert.ok(S.drinkCistern(s, X, Y).ok); back();
+  assert.equal(JSON.stringify([s.can, s.thirst, s.effects, s.inventory]), host, 'the host\'s own untouched'); assert.ok(guest.can.water > 0 && guest.can.clean > 0.99 && guest.thirst > 20, 'the friend\'s'); assert.ok(W.tiles[Y * W.w + X].obj.water < 30, 'the tank went down');
+  back = FA.wear(s, guest); assert.ok(s.can.clean > 0.99, 'still theirs next time'); back();
+  // their own screen: the farm as sent, with their things in it
+  const st = JSON.parse(JSON.stringify(s)); FA.dress(st, guest); assert.equal(st.can.water, guest.can.water); assert.equal(st.can.clean, guest.can.clean); assert.equal(st.thirst, guest.thirst);
+  // a guard for what comes later: anything a farmer's own work changes is theirs (OWN_KEYS, the can) or the farm's (listed here)
+  const FARM = ['world', 'ledger', 'stats'], carrot = byName(s, 'Carrot'); addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 3 });
+  const acts = { drink: () => S.drink(s), fountain: () => S.drink(s, true), tank: () => S.drinkCistern(s, X, Y), well: () => { s.can.water = 0; return S.fillCan(s); }, tankCan: () => { s.can.water = 0; return S.fillCanAt(s, X, Y); }, eat: () => S.eat(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')) };
+  for (const [n, f] of Object.entries(acts)) { s.thirst = 30; s.hunger = 30; const was = Object.fromEntries(Object.keys(s).map(k => [k, JSON.stringify(s[k])])); assert.ok(f().ok, n);
+    for (const k of Object.keys(s)) if (JSON.stringify(s[k]) !== was[k]) assert.ok(FA.OWN_KEYS.includes(k) || k === 'can' || FARM.includes(k), `${n} changed state.${k}: a farmer's own (add it to OWN_KEYS in farmer.js) or the farm's (add it to FARM here)?`); }
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

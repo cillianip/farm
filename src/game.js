@@ -4,7 +4,8 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside, adoptAside, activeSlot, setActiveSlot, slotRaw, SLOTS } from './save.js';
 import { UI, itemIcon } from './ui.js';
-import { Coop, SPOTS, savedLook, OWN_KEYS, GUEST_HANDS } from './coop.js';   // Build 279
+import { Coop, SPOTS, savedLook, GUEST_HANDS } from './coop.js';   // Build 279
+import { wear } from './farmer.js';   // Build 350
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
 import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
@@ -964,8 +965,7 @@ export class Game {
   asGuest(C, fn) {
     const s = this.state, keep = {}, keepS = {}, F = s.forklift, B = s.barrow, mk = M.ensureMarket(s), place0 = { at: mk.at, room: mk.room, farmPos: mk.farmPos };
     for (const k of GUEST_HANDS) { keep[k] = this[k]; this[k] = C.g[k]; }
-    for (const k of OWN_KEYS) { keepS[k] = s[k]; s[k] = C.own[k]; }
-    keepS.player = s.player; s.player = C.player; const can = s.can.water; s.can.water = C.own.canWater || 0;
+    const unwear = wear(s, C.own); keepS.player = s.player; s.player = C.player;   // Build 350: their pockets, needs and can (all of what is in it, how clean too)
     if (F?.mounted) s.forklift = { ...F, mounted: false, busy: true }; else if (F && F.by === C.slot) F.mounted = true;   // Build 287: the host's wheels out of reach; the guest's own, theirs
     if (B?.held) s.barrow = { ...B, held: false, busy: true }; else if (B && B.by === C.slot) B.held = true;
     const cel = CZ.ensureCellar(s), cel0 = {}; for (const k of CZ.OWN_TABLES) { cel0[k] = cel[k]; if (C.own.cellar?.[k] != null) cel[k] = C.own.cellar[k]; else delete cel[k]; }   // Build 291: their own games at the tables
@@ -978,8 +978,7 @@ export class Game {
       if (s.barrow !== B) s.barrow = B; else if (B) { if (B.held) { B.by = C.slot; B.held = false; } else if (B.by === C.slot) B.by = null; }
       C.place = { at: mk.at, room: mk.room, farmPos: mk.farmPos }; Object.assign(mk, place0);
       C.own.cellar = {}; for (const k of CZ.OWN_TABLES) { if (cel[k] != null) C.own.cellar[k] = cel[k]; if (cel0[k] != null) cel[k] = cel0[k]; else delete cel[k]; }
-      C.own.canWater = s.can.water; s.can.water = can; C.player = s.player; s.player = keepS.player;
-      for (const k of OWN_KEYS) { C.own[k] = s[k]; s[k] = keepS[k]; }
+      C.player = s.player; s.player = keepS.player; unwear();
       for (const k of GUEST_HANDS) { C.g[k] = this[k]; this[k] = keep[k]; }
       if (this.saveAfter) { this.saveAfter = false; this.save(); }
     }
@@ -1403,7 +1402,7 @@ export class Game {
     { const R = S.roadSignPos(s), u = CONFIG.scale, lift = s.truck ? 16 * u : 0;   // with a truck parked in front the sign stands on a taller post, its board above the roof
       drawables.push({ y: R.y + 1, draw: () => { if (lift) { ctx.fillStyle = '#4a2f16'; ctx.fillRect(R.x * T - cx + 7 * u, (R.y + 1) * T - cy - 6 * u - lift, 2 * u, lift + 4 * u); ctx.fillStyle = '#6b4423'; ctx.fillRect(R.x * T - cx + 7 * u, (R.y + 1) * T - cy - 6 * u - lift, u, lift + 4 * u); }
         ctx.drawImage(roadSignSprite('MARKET'), R.x * T - cx - 10 * u, (R.y + 1) * T - cy - 24 * u - lift, 36 * u, 24 * u); } }); }   // the way to the market
-    drawables.push({ y: Wl.y + 1, draw: () => ctx.drawImage(wellSprite((this.action?.type === 'fill' || this.action?.type === 'drink') && !this.action.cistern && !this.action.clean ? Math.floor(now / 200) % 2 : 0), Wl.x * T - cx - 4 * CONFIG.scale, (Wl.y + 1) * T - cy - 32 * CONFIG.scale, 24 * CONFIG.scale, 32 * CONFIG.scale) });
+    drawables.push({ y: Wl.y + 1, draw: () => ctx.drawImage(wellSprite([this.action && { ...this.action, src: this.action.cistern ? 'tank' : this.action.clean ? 'clean' : null }, ...(this.coop?.others() || []).map(P => P.act)].some(a => (a?.type === 'fill' || a?.type === 'drink') && !a.src) ? Math.floor(now / 200) % 2 : 0), Wl.x * T - cx - 4 * CONFIG.scale, (Wl.y + 1) * T - cy - 32 * CONFIG.scale, 24 * CONFIG.scale, 32 * CONFIG.scale) });   // Build 350: the bucket goes for anyone drawing from it, a friend too
     const racks = S.allRacks(s), bins = S.placedBins(s);   // Build 195: every rack and bin, the first and the ones bought after
     for (const SR of racks) drawables.push({ y: SR.y + 1, draw: () => {
       const u = CONFIG.scale, rx = SR.x * T - cx, ry = (SR.y + 1) * T - cy - 28 * u;

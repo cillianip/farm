@@ -21,11 +21,12 @@ import { inRoot, panelSnapshot, pathFrom, standIn } from './ui.js';
 export const LOOK_KEY = 'farm.look';
 export const savedLook = () => { try { const v = localStorage.getItem(LOOK_KEY) || ''; return normLook(v.startsWith('c:') ? v : +v || 0); } catch { return 0; } };   // Build 319: a ready look's number, or a code of your own
 
-// Build 282: what is each farmer's own, not the farm's: pockets, what is held over the head, energy and needs, food effects.
-// A guest keeps theirs across each copy of the farm the host sends; the host's own are kept aside to draw the host by.
-export const OWN_KEYS = ['inventory', 'carrying', 'carriedCrate', 'carriedThing', 'carriedChest', 'carriedBirds', 'energy', 'energyMax', 'hunger', 'thirst', 'effects'];
+// Build 282: what is each farmer's own, not the farm's (Build 350: listed in farmer.js). A guest keeps theirs across each
+// copy of the farm the host sends; the host's own are kept aside to draw the host by.
+import { OWN_KEYS, dress } from './farmer.js';
+export { OWN_KEYS };
 // a friend arrives with their own hoe and watering can: the rack's pair is the host's
-const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots), slots: [{ kind: 'tool', tool: 'hoe', qty: 1 }, { kind: 'tool', tool: 'can', qty: 1 }, ...new Array(Math.max(0, CONFIG.inventory.slots - 2)).fill(null)], pocket: true, basket: 0 }, carrying: null, carriedCrate: null, carriedThing: null, carriedChest: null, energy: CONFIG.energy.max, energyMax: CONFIG.energy.max, hunger: 100, thirst: 100, effects: {}, canWater: 0 });
+const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots), slots: [{ kind: 'tool', tool: 'hoe', qty: 1 }, { kind: 'tool', tool: 'can', qty: 1 }, ...new Array(Math.max(0, CONFIG.inventory.slots - 2)).fill(null)], pocket: true, basket: 0 }, carrying: null, carriedCrate: null, carriedThing: null, carriedChest: null, energy: CONFIG.energy.max, energyMax: CONFIG.energy.max, hunger: 100, thirst: 100, effects: {}, can: { water: 0 } });
 // Build 284: the game's own hands, per farmer: what is in hand, the action running, a press being held, the cursor and the
 // rest. The host keeps a set for each guest and swaps it in to run their clicks (game.asGuest)
 export const GUEST_HANDS = ['selected', 'action', 'press', 'hit', 'mouse', 'mouseHeld', 'holdFrom', 'lastHoldKey', 'holdT', 'dropAgain', 'drag', 'forkAnim', 'rollV', 'jolt', 'moving', 'walkT', 'landMode', 'heldKey', 'heldLabel', 'wasTired', 'wasHeavy', 'hotbarHover', 'playerFx', 'trip', 'travelling', 'stairs'];
@@ -34,7 +35,7 @@ const hands = () => ({ selected: 0, action: null, press: null, hit: null, mouse:
 function pose(base, own, g, extra) {
   const a = g.action, slots = own.inventory?.slots || [], held = a ? slots[a.slot] : slots[g.selected];
   const fx = {}; for (const [k, e] of Object.entries(own.effects || {})) if (e) fx[k] = e;
-  return { ...base, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, x: a.x, y: a.y } : null, held: held || null, carrying: own.carrying || null, cc: own.carriedCrate || null, ct: own.carriedThing || null, ch: own.carriedChest || null, fx, ...extra };
+  return { ...base, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, x: a.x, y: a.y, src: a.cistern ? 'tank' : a.clean ? 'clean' : null } : null, held: held || null, carrying: own.carrying || null, cc: own.carriedCrate || null, ct: own.carriedThing || null, ch: own.carriedChest || null, fx, ...extra };
 }
 
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
@@ -411,7 +412,7 @@ export class Coop {
     if (m.t === 'full') { this.full = m.max; return; }
     if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = normLook(mine.look); } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; return; }   // Build 318: at: where they stood before a drop
-    if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); for (const k of OWN_KEYS) g.state[k] = this.mine[k]; g.state.can.water = this.mine.canWater || 0; this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
+    if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
@@ -442,7 +443,7 @@ export class Coop {
       const [dx, dy] = SPOTS[this.slot % SPOTS.length]; this.me = { ...st.player, name: this.myName, x: this.at ? this.at.x : PLAYER_START.x + dx, y: this.at ? this.at.y : PLAYER_START.y + dy, dir: this.at?.dir || 'down', sit: null }; this.mine = this.mine || freshOwn(); this.game.selected = 0;
       g.title = null; this.ui.hideTitle?.(); this.ui.closePanel(); this.ui.setGuest?.(true);
     }
-    for (const k of OWN_KEYS) st[k] = this.mine[k]; st.can.water = this.mine.canWater || 0; this.ownTables(st);   // Build 282: your own pockets and needs, not a copy of the host's
+    dress(st, this.mine); this.ownTables(st);   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) Object.assign(st.market, this.place || { at: false, room: 'square', farmPos: null });   // Build 289: where this guest is (the host keeps it)
     if (first) g.state = st; else { const cur = g.state; for (const k of Object.keys(cur)) if (!(k in st)) delete cur[k]; Object.assign(cur, st); }   // Build 291: the same farm object, filled afresh: an open table holds on to it
     if (first) {   // Build 318: the whole arrival, as in solo, on a new farm or the first time on a farm still on its first day; otherwise straight in
