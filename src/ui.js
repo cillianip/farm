@@ -180,10 +180,12 @@ export class UI {
       if (!c.unknown) html += `<div class="pc-note">${sp.tier} · gen ${g.gen || 0}</div>`;   // Build 236
       if (hint) html += `<div class="pc-note">${esc(hint)}</div>`;
       if (!c.dead) {
-        const rf = S.rotFactor(s, c), stageName = stage === 3 ? (rf < 1 ? 'Overripe' : 'Ripe') : ['Seed', 'Sprout', 'Growing'][stage];
-        html += `<div class="pc-row"><span>${stageName}</span><span>${Math.floor(c.growth)}%</span></div>${bar(c.growth, '#5cb85c')}`;
+        const rf = S.rotFactor(s, c), rp = stage === 3 && c.ripeAt != null && S.ripensOf(s, sp) ? S.ripeness(s, c) : null, stageName = stage === 3 ? (rf < 1 ? 'Overripe' : rp == null ? 'Ripe' : rp < 1 ? 'Ripening' : 'At its peak') : ['Seed', 'Sprout', 'Growing'][stage];   // Build 346: fruit ripens on after it is grown
+        html += rp != null && rf >= 1 ? `<div class="pc-row"><span>${stageName}</span><span>${Math.floor(rp * 100)}%</span></div>${bar(rp * 100, '#e9a93a')}` : `<div class="pc-row"><span>${stageName}</span><span>${Math.floor(c.growth)}%</span></div>${bar(c.growth, '#5cb85c')}`;
         html += `<div class="pc-row"><span>Health</span><span>${Math.round(c.health)}%</span></div>${bar(c.health, c.health > 50 ? '#5cb85c' : '#d9453d')}`;
-        if (stage === 3 && rf >= 1) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note">Ripe. Click it to harvest.${left != null ? ` It keeps for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
+        if (stage === 3 && rf >= 1 && rp != null && rp < 1) { const h = (1 - rp) * g.ripeHours * CONFIG.crop.ripenShare; html += `<div class="pc-note">Grown: you can pick it now. Left on the plant it ripens on, and at its peak (in ${h < 1 ? 'under an hour' : '~' + Math.ceil(h) + ' h'}) it picks with a star more.</div>`; }
+        else if (stage === 3 && rf >= 1 && rp != null) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note good">At its peak: pick it now for a star more.${left != null ? ` It holds for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
+        else if (stage === 3 && rf >= 1) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note">Ripe. Click it to harvest.${left != null ? ` It keeps for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
         if (stage === 3 && rf < 1) html += `<div class="pc-note warn">Overripe: left standing too long. Worth ${Math.round(rf * 100)}% of its price now, and it withers in ~${Math.ceil(rf * CONFIG.crop.rotHours)} h unless you pick it.</div>`;
         const f = tile.fert?.stats || {}, fmtMin = v => v < 1 ? 'under a minute' : `~${Math.ceil(v)} min`;
         if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * growRealMinutes(g) / factor : null, mins = base == null ? null : base / (1 + (f.speed || 0)); html += `<div class="pc-row"><span>Ripe in</span><span>${mins == null ? 'not growing (dry)' : f.speed && fmtMin(base) !== fmtMin(mins) ? `${fmtMin(base)} → ${fmtMin(mins)}` : fmtMin(mins)}</span></div>`; }
@@ -192,7 +194,7 @@ export class UI {
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
-        if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>` + traitRows(sp);
+        if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>` + traitRows(sp, s);
       }
     }
     if (tile.t === 'seedrack' && S.activeTray(s)) {
@@ -240,7 +242,7 @@ export class UI {
     let html = `<div class="pc-title${sp ? ' tier-' + sp.tier : ''}">${esc(itemName(it, s.species))}${it.qty > 1 && it.kind !== 'tool' ? ` <span class="muted">×${it.qty}</span>` : ''}</div>`;
     if (it.kind === 'crop' && sp) {
       const hunger = CONFIG.needs.eatBase + CONFIG.needs.eatPerSize * g.size, energy = Math.round(hunger * CONFIG.needs.eatEnergyPerHunger), [lo, hi] = S.seedRange(sp);
-      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
+      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
       html += `<div class="pc-row"><span>Eat</span><span>+${Math.round(hunger)} food · +${energy} energy</span></div>`;
       html += sp.sterile ? `<div class="pc-row"><span>On the rack</span><span>nothing (sterile)</span></div>` : `<div class="pc-row"><span>On the rack</span><span>${lo === hi ? lo : `${lo}–${hi}`} seeds</span></div>`;
@@ -281,7 +283,7 @@ export class UI {
     } else if (it.kind === 'blender') { html += '<div class="pc-note">At the stove, Blend it turns a simmering soup smooth. Pumpkin and tomato soups want it; a garden soup loses its chunks. Blend once it is soft, or it is gritty.</div>';   // Build 266
     } else if (it.kind === 'tub') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Soup goes in from the stove: open the stove and click Ladle it.</div>`;   // Build 262
     } else if (it.kind === 'seed' && sp) {
-      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp);
+      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
       html += `<div class="pc-row"><span>Ripens in</span><span>${growRealMinutes(g).toFixed(1)} min</span></div>`;
       html += `<div class="pc-row"><span>Harvest</span><span>${g.count} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div>`;
       html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>`;
@@ -487,7 +489,7 @@ export class UI {
   openBench() {
     const s = this.state, g = this.game, b = s.breeder;
     let details;
-    const spDetails = sp => `<div class="pc-name tier-${sp.tier}">${esc(sp.name)}</div><div class="pc-note">${sp.tier} · gen ${sp.genome.gen || 0}</div><div class="pc-row"><span>Harvest</span><span>${sp.genome.count} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div><div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(sp.genome)} pours/day</span></div><div class="pc-note">${esc(traitList(sp).join(' · '))}</div>${sp.sterile ? '<div class="pc-note">Sterile: cannot breed.</div>' : ''}` + traitRows(sp);
+    const spDetails = sp => `<div class="pc-name tier-${sp.tier}">${esc(sp.name)}</div><div class="pc-note">${sp.tier} · gen ${sp.genome.gen || 0}</div><div class="pc-row"><span>Harvest</span><span>${sp.genome.count} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div><div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(sp.genome)} pours/day</span></div><div class="pc-note">${esc(traitList(sp).join(' · '))}</div>${sp.sterile ? '<div class="pc-note">Sterile: cannot breed.</div>' : ''}` + traitRows(sp, s);
     const verdict = () => {
       if (b.running && !S.benchHasRoom(s) && !(b.a && b.b)) { const A = s.species[b.running.a], B = s.species[b.running.b], Q = b.queue && [s.species[b.queue.a], s.species[b.queue.b]]; return `<div class="pc-name">${esc(A.name)} × ${esc(B.name)}</div>` + (Q ? `<div class="pc-name">${esc(Q[0].name)} × ${esc(Q[1].name)}</div><div class="pc-note">Two seedlings under two glasses. Sleep to see what they become.</div>` : `<div class="pc-note">A seedling is under the glass. Sleep to see what it becomes.</div>`); }
       if (b.running && !b.a && !b.b) { const A = s.species[b.running.a], B = s.species[b.running.b]; return `<div class="pc-name">${esc(A.name)} × ${esc(B.name)}</div><div class="pc-note">Under the first glass. The second is free: pick two more parents below for tonight.</div>`; }
@@ -3284,8 +3286,9 @@ export class UI {
 const FAMILY_WORD = { root: 'root vegetable', bush: 'fruit bush', vine: 'climbing vine', grain: 'grain', flower: 'flower', gourd: 'leafy sprawler', tree: 'small tree' };
 function bar(pct, color) { return `<div class="pc-bar"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:${color}"></div></div>`; }
 // The genes that matter to the farmer, each with a mark (▲ good, ▼ bad) and what it does. Shown as rows on the cards.
-export function traitNotes(sp) {
+export function traitNotes(sp, state = null) {
   const g = sp.genome, out = [];
+  if (S.ripensOf(state, sp)) out.push({ word: 'ripens on', good: 1, why: 'a star at its peak' });   // Build 346
   if (g.thirst < 0.3) out.push({ word: 'low water', good: 1, why: 'fewer pours a day' });
   else if (g.thirst > 0.7) out.push({ word: 'thirsty', good: -1, why: 'dries the bed fast' });
   if (g.hardiness > 0.7) out.push({ word: 'hardy', good: 1, why: 'rarely withers' });
@@ -3301,7 +3304,7 @@ export function traitNotes(sp) {
   if (sp.sterile) out.push({ word: 'sterile', good: -1, why: 'its seeds are dead' });
   return out;
 }
-export const traitRows = sp => traitNotes(sp).map(n => `<div class="pc-row trait ${n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
+export const traitRows = (sp, state = null) => traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
 export function traitList(sp) {
   const g = sp.genome, out = [];
   out.push(shapeWord(g));

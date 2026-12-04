@@ -61,6 +61,20 @@ export function characterOf(state, sp, depth = 0) {
   if (!c && sp.parents?.length && depth < 40) { const ps = sp.parents.map(id => characterOf(state, state.species[id], depth + 1)); c = ps[0].map((_, i) => Math.round(ps.reduce((a, p) => a + p[i], 0) / ps.length * 100) / 100); }
   c = c || BY_FAMILY[sp.genome?.family] || [0.1, 0.3, 0.3, 0, 0, 0, 0, 0]; CHAR.set(sp.id, c); return c;
 }
+// Build 346: fruit that goes on ripening on the plant once it is grown, and picked at its peak earns a star more. The basics
+// by hand (not citrus, not the tomato); a bred crop takes it from its parents: both, it ripens; neither, it doesn't; one of
+// the two, half such crops do (which half fixed by the crop, so it never changes its mind)
+export const RIPENS = new Set(['strawberry', 'blueberry', 'melon', 'pineapple', 'passionfruit', 'apple', 'cherry', 'peach']);
+const RIP = new Map();
+export function ripensOf(state, sp, depth = 0) {
+  if (!sp) return false; if (RIP.has(sp.id)) return RIP.get(sp.id);
+  const key = Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base;
+  let v = false;
+  if (key && CHARACTER[key]) v = RIPENS.has(key);
+  else if (sp.parents?.length && state && depth < 40) { const ps = sp.parents.map(id => ripensOf(state, state.species[id], depth + 1)); v = ps.every(Boolean) || (ps.some(Boolean) && [...String(sp.id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 2 === 0); }
+  else if (!state) return false;
+  RIP.set(sp.id, v); return v;
+}
 // what one crop tastes of, 0..1 each
 export function tasteOf(sp, state = null) {
   const g = sp?.genome || {}, [tart, earthy, green, floral, tropical = 0, citrus = 0, herby = 0, nutty = 0] = state ? characterOf(state, sp) : (BY_FAMILY[g.family] || [0.1, 0.3, 0.3, 0, 0, 0, 0, 0]);

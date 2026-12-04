@@ -3986,6 +3986,20 @@ await test('Build 345: a crop eaten raw reacts: a lemon sour, a peach sweet, a m
   const M = eatRaw('melon'); assert.ok(M.r.fx.includes('Refreshing') && M.s.thirst > 60);
   const C = eatRaw('carrot'); assert.deepEqual(C.r.fx, []); assert.equal(C.s.thirst, 50);
 });
+await test('Build 346: fruit ripens on after it is grown; picked at its peak it earns a star, then it rots as before', () => {
+  const s = S.createState(1), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; s.species[sp.id] = sp; return sp; };
+  const straw = mk('strawberry'), carrot = mk('carrot'), lemon = mk('lemon'), tomato = mk('tomato');
+  assert.ok(S.ripensOf(s, straw)); assert.ok(!S.ripensOf(s, carrot) && !S.ripensOf(s, lemon) && !S.ripensOf(s, tomato), 'not roots, citrus or the tomato');
+  const t = { tilled: true, moisture: 60, crop: { speciesId: straw.id, growth: 100, ripeAt: s.minutes, health: 100, harvests: 0 } };
+  assert.equal(S.ripeness(s, t.crop), 0); assert.ok(!S.atPeak(s, t.crop)); assert.equal(S.harvestYield(s, t, 1, 1).q, 0, 'picked early: no star, and no less');
+  s.minutes += straw.genome.ripeHours * 60 * CONFIG.crop.ripenShare; assert.equal(S.ripeness(s, t.crop), 1); assert.ok(S.atPeak(s, t.crop)); assert.equal(S.harvestYield(s, t, 1, 1).q, 1, 'at its peak: a star');
+  s.minutes += straw.genome.ripeHours * 60; assert.ok(S.rotFactor(s, t.crop) < 1 && !S.atPeak(s, t.crop), 'past it: overripe, no star');
+  const c = { tilled: true, crop: { speciesId: carrot.id, growth: 100, ripeAt: s.minutes - 60, health: 100, harvests: 0 } }; assert.equal(S.ripeness(s, c.crop), 1); assert.ok(!S.atPeak(s, c.crop)); assert.equal(S.harvestYield(s, c, 2, 2).q, 0);
+  const blue = mk('blueberry'), kid = { id: 'sp_kid1', name: 'Berry cross', parents: [straw.id, blue.id], genome: { ...straw.genome } }, none = { id: 'sp_kid2', name: 'Root cross', parents: [carrot.id, lemon.id], genome: { ...carrot.genome } };
+  s.species[kid.id] = kid; s.species[none.id] = none; assert.ok(S.ripensOf(s, kid), 'two ripening parents'); assert.ok(!S.ripensOf(s, none), 'neither');
+  const halves = Array.from({ length: 40 }, (_, i) => { const m = { id: 'sp_mix' + i, name: 'Mix', parents: [straw.id, carrot.id], genome: { ...straw.genome } }; s.species[m.id] = m; return S.ripensOf(s, m); });
+  assert.ok(halves.some(Boolean) && !halves.every(Boolean), 'one ripening parent: some children do');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

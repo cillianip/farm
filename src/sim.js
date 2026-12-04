@@ -15,7 +15,7 @@ import * as BU from './butcher.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
-import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf } from './kitchen.js';
+import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf, ripensOf } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
@@ -392,6 +392,12 @@ function neighbourSpeciesBonus(state, x, y, speciesId) {
 // rot factor 1 → fresh, 0 → about to die. Only meaningful when ripe.
 // Game hours a ripe crop keeps before it starts to rot (null if not ripe).
 export function ripeHoursLeft(state, crop) { if (!crop || crop.growth < 100 || crop.ripeAt == null) return null; const sp = speciesOfCrop(state, crop); return Math.max(0, (crop.ripeAt + sp.genome.ripeHours * 60 - state.minutes) / 60); }
+// Build 346: how far a crop that ripens on the plant has come since it was grown, 0..1 (1: at its peak); anything else is 1 once grown
+export function ripeness(state, crop) {
+  if (!crop || crop.growth < 100 || crop.ripeAt == null) return 0; const sp = speciesOfCrop(state, crop);
+  return ripensOf(state, sp) ? Math.min(1, (state.minutes - crop.ripeAt) / Math.max(1, sp.genome.ripeHours * 60 * CONFIG.crop.ripenShare)) : 1;
+}
+export const atPeak = (state, crop) => !!crop && !crop.dead && ripensOf(state, speciesOfCrop(state, crop)) && ripeness(state, crop) >= 1 && rotFactor(state, crop) >= 1;
 export function rotFactor(state, crop) {
   if (!crop || crop.growth < 100 || crop.ripeAt == null) return 1;
   const sp = speciesOfCrop(state, crop);
@@ -1098,7 +1104,8 @@ export function harvestYield(state, t, x, y) {
   if (f.yield) { count += Math.floor(f.yield * 3); if (r.chance((f.yield * 3) % 1)) count++; }
   let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
   if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
-  if (c.tends) { if (q < 3 && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
+  if (c.tends) { if (q < 3 && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }
+  if (q < 3 && atPeak(state, c)) q++;   // Build 346: fruit picked at its peak   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
   const rot = rotFactor(state, c);
   if (rot < 0.5) count = Math.max(1, Math.round(count * rot * 2));
   return { kind: 'crop', species: sp.id, q, qty: count };
