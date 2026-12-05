@@ -22,7 +22,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const invs = state => [state.inventory, state.chest];
 export const toHand = (state, kind) => invs(state).reduce((a, inv) => a + inv.slots.reduce((n, it) => n + (it?.kind === kind ? it.qty : 0), 0), 0);
 function takeOne(state, kind) { for (const inv of invs(state)) { const i = inv.slots.findIndex(it => it?.kind === kind); if (i >= 0) { removeFromSlot(inv, i, 1); return true; } } return false; }
-const put = (list, it, n) => { if (it.kind === 'meat') return addPile(list, ingPile(it, n)); addPile(list, it.kind === 'chopped' || it.cut ? { species: it.species, q: it.q || 0, qty: n, cut: 1, made: it.made } : { species: it.species, q: it.q || 0, qty: n }); };
+const put = (list, it, n) => { if (it.kind === 'meat' || it.kind === 'milk') return addPile(list, ingPile(it, n)); addPile(list, it.kind === 'chopped' || it.cut ? { species: it.species, q: it.q || 0, qty: n, cut: 1, made: it.made } : { species: it.species, q: it.q || 0, qty: n }); };
 
 // ---------- the mill ----------
 export const millTiles = state => objTiles(state, 'mill');
@@ -168,15 +168,18 @@ export const bakeWord = b => { const [lo, hi] = K().oven.window; return b < lo *
 export const feelWord = (v, [lo, hi]) => v < lo - 0.2 ? 'dry and crumbly' : v < lo ? 'a little stiff' : v <= hi ? 'just right' : v <= hi + 0.2 ? 'sticky' : 'a puddle';
 export const riseWord = p => p < 15 ? 'just mixed' : p < 60 ? 'rising' : p < 75 ? 'well risen' : p <= 110 ? 'doubled' : p < 125 ? 'collapsing' : 'collapsed';
 // Everything about a dough as it stands (in the bowl, on a tray or in the oven). Not baked yet: judged as if baked well.
+// Build 362: milk in a dough: a cup of liquid a bottle, and no weight to hold the rise down
+export const milkCups = list => (list || []).reduce((a, it) => a + (it.milk ? it.qty : 0), 0);
 export function judgeBread(state, d) {
-  const B = breadOf(d), n = sum(d.flour), ex = sum(d.extra), all = n + ex, t = Object.fromEntries(TASTES.map(([k]) => [k, 0]));
+  const B = breadOf(d), n = sum(d.flour), ex = sum(d.extra), mk = milkCups(d.extra), all = n + ex, t = Object.fromEntries(TASTES.map(([k]) => [k, 0]));
   for (const it of [...(d.flour || []), ...(d.extra || [])]) { const v = tasteOf(spOf(state, it), state); for (const [k] of TASTES) t[k] += v[k] * it.qty; }
   if (all) for (const [k] of TASTES) t[k] = r2(t[k] / all); if (all && d.sugar) t.sweet = r2(t.sweet + d.sugar / all * K().sugar.sweet);
   let gluten = 0, soak = 0; for (const f of d.flour || []) { const [g, w] = flourOf(state, state.species[f.species]); gluten += g * f.qty; soak += w * f.qty; } if (n) { gluten = r2(gluten / n); soak = soak / n; }
-  const feel = n && soak ? (d.water || 0) / n / soak : 0, weigh = n ? 1 - K().bowl.heavy * clamp((ex / n - K().bowl.light) / (1 - K().bowl.light)) : 1, lift = r2(gluten * weigh * riseHeld((d.knead || 0) >= 100 ? d.proof || 0 : d.yeast && B.lift[0] ? 100 : 0));   // not kneaded yet: as if it rose well
+  const feel = n && soak ? ((d.water || 0) + mk) / n / soak : 0, weigh = n ? 1 - K().bowl.heavy * clamp(((ex - mk) / n - K().bowl.light) / (1 - K().bowl.light)) : 1, lift = r2(gluten * weigh * riseHeld((d.knead || 0) >= 100 ? d.proof || 0 : d.yeast && B.lift[0] ? 100 : 0));   // not kneaded yet: as if it rose well
   const base = Object.fromEntries(TASTES.map(([k]) => [k, 0])); for (const it of d.flour || []) { const v = tasteOf(spOf(state, it), state); for (const [k] of TASTES) base[k] += v[k] * it.qty / Math.max(1, n); }
   const fruity = (d.extra || []).some(it => crockFruit(spOf(state, it))), pairs = breadPairs(t, fruity), P = breadPeak(t, base);
   { const wet = all ? (d.extra || []).reduce((a, it) => a + Math.max(0, textureOf(state, spOf(state, it))[1] - 0.7) / 0.3 * it.qty, 0) / all : 0; if (wet > 0.03) pairs.push({ k: 'soggy', good: -Math.min(0.4, (wet - 0.03) * 3), word: 'soggy: too watery a crop for a dough' }); }
+  if (mk && d.shape !== 'pastry') pairs.push({ k: 'milk', good: 0.06, word: 'milk in the dough: a soft, rich crumb' });   // Build 362
   if ((d.baked || 0) > 0 && d.baked < K().oven.window[0] && hasMeat(d.extra)) pairs.unshift({ k: 'pink', good: -0.4, word: 'the chicken in it is still pink: longer in the oven' });   // Build 355   // Build 267: lettuce, cucumber, melon and the like wet a dough through
   const balance = n ? clamp(P.fit + 0.3 * clamp(pairs.filter(p => p.good > 0).reduce((a, p) => a + p.good, 0), 0, 0.12) + clamp(pairs.filter(p => p.good < 0).reduce((a, p) => a + p.good, 0), -0.4, 0)) : 0;   // Build 267: a plain bread is good; the right thing in it, in the right amount, makes it better
   const water = band(feel, B.water, 2.2), salt = saltScore(d.salt || 0, n), rise = lift < B.lift[0] ? Math.max(0.1, Math.pow(lift / B.lift[0], 2.5)) : lift > B.lift[1] ? clamp(1 - 1.4 * (lift - B.lift[1]), 0.45) : 1;
@@ -195,7 +198,7 @@ export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.fi
 export function breadName(state, d, t) {
   const B = breadOf(d), fl = lead(d.flour), n = sum(fl), nm = id => state.species[id]?.name || '?'; if (!n) return `Empty bowl`;
   const grain = fl[0].qty / n >= 0.75 ? nm(fl[0].species) : leadWords(state, fl, 0.25);   // Build 269: up to three flours by name
-  const ex = lead(d.extra).filter(it => it.meat || it.species !== fl[0].species).slice(0, 3), add = andList(ex.map(it => it.meat ? 'Chicken' : nm(it.species)).sort()), long = ex.length + grain.split(/, | & /).length > 3;   // a long list of extras goes after "with"
+  const ex = lead(d.extra).filter(it => it.meat || it.milk || it.species !== fl[0].species).slice(0, 3), add = andList(ex.map(it => it.meat ? 'Chicken' : it.milk ? 'Milk' : nm(it.species)).sort()), long = ex.length + grain.split(/, | & /).length > 3;   // a long list of extras goes after "with"
   return `${d.sugar && t.sweet >= 0.4 ? 'Sweet ' : ''}${add && !long ? add + ' ' : ''}${grain} ${B.name}${add && long ? ' with ' + add : ''}`;
 }
 // one line: what is holding it back most, and what would help
@@ -257,7 +260,7 @@ export function pourWater(state, x, y) {
 // hand. Says what it couldn't find.
 export function usualDough(state, x, y) {
   const o = bowlAt(state, x, y), n = sum(o?.flour); if (!o) return fail(''); if (!n) return fail('Flour first'); if (!mixing(o)) return fail('It is kneaded: what is in stays in');
-  const B = breadOf(o), soak = o.flour.reduce((a, f) => a + flourOf(state, state.species[f.species])[1] * f.qty, 0), want = Math.round(soak * (B.water[0] + B.water[1]) / 2), short = [];
+  const B = breadOf(o), soak = o.flour.reduce((a, f) => a + flourOf(state, state.species[f.species])[1] * f.qty, 0), want = Math.round(soak * (B.water[0] + B.water[1]) / 2) - milkCups(o.extra), short = [];   // Build 362: milk in it stands for some of the water
   while ((o.water || 0) < want && state.can.water >= 1) { state.can.water--; o.water = (o.water || 0) + 1; } if ((o.water || 0) < want) short.push(`${want - (o.water || 0)} more cups of water`);
   for (const [k, w] of [['salt', Math.round(n / 4)], ['yeast', B.lift[0] ? Math.max(1, Math.round(n / 6)) : 0]]) { while ((o[k] || 0) < w && takeOne(state, k)) o[k] = (o[k] || 0) + 1; if ((o[k] || 0) < w) short.push(k); }
   return { ok: true, msg: short.length ? `Still wants ${short.join(', ')}` : '' };

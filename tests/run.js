@@ -4184,6 +4184,22 @@ await test('Build 361: the forklift lifts a cow off the pasture as she is and le
   assert.match(S.mountForklift(s).msg, /barn first/); s.player.x = bx + 5.5; s.player.y = by + 1.5; assert.match(S.forkSetThing(s, bx + 4, by).msg, /barn/);
   assert.ok(S.forkSetThing(s, bx + 5, by).ok); const moved = tile(bx + 5, by).obj.herd[0]; assert.equal(moved.look, 4); assert.equal(moved.yield, 0.95, 'as she was'); assert.equal(s.forklift.thing, null); assert.ok(S.mountForklift(s).ok);
 });
+await test('Build 362: milk in the kitchen: a splash makes a soup creamy (a cream soup, named so), too sharp a soup curdles it, and in a dough it stands for water and softens the crumb; pies refuse it; the soup kettle and the mixer take it', async () => {
+  const s = newFarm(1), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, corn = mk('corn'), wheat = mk('wheat'), V = Object.fromEntries(['onion', 'potato', 'carrot', 'bean', 'tomato', 'lemon'].map(k => [k, mk(k)]));
+  const milk = qty => ({ species: corn.id, q: 0, qty, milk: 1, soft: 1, made: s.minutes }), veg = (list, n = 1) => list.map(([k, q]) => ({ species: V[k].id, q: 0, qty: q * n, cut: 1 }));
+  const cook = (pot, mins = 40) => { const o = { dish: 'soup', pot, water: 24, salt: 6, heat: 2 }, H = S.heatOf(o); for (let m = 0; m < mins; m++) { S.soupTick(o, H, 1); o.allMins = (o.allMins || 0) + 1; } return S.judgeSoup(s, o); };
+  const base = [['potato', 8], ['onion', 6], ['carrot', 4], ['bean', 2]], plain = cook(veg(base)), cream = cook([...veg(base), milk(4)]);
+  assert.ok(cream.pairs.some(p => p.k === 'creamy'), cream.note); assert.match(cream.name, /^Cream of /); assert.ok(!/Milk/.test(cream.name)); assert.ok(cream.score > plain.score - 0.02, `${cream.score} ${plain.score}`);
+  const sharp = cook([...veg([['tomato', 8], ['lemon', 6], ['onion', 4]]), milk(4)]); assert.equal(sharp.pairs[0].k, 'curdled');
+  assert.ok(cook([...veg(base), milk(20)]).pairs.some(p => p.k === 'milky'), 'more milk than soup');
+  const item = { kind: 'milk', species: corn.id, q: 0, made: s.minutes, qty: 3 }; assert.deepEqual(S.ingItem(s, S.ingPile(item, 3)), item);
+  // a dough: each bottle a cup of its water, and a softer crumb
+  const d = (water, extra) => S.judgeBread(s, { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water, salt: 3, yeast: 2, knead: 100, proof: 90 });
+  const dry = d(4, []), wet = d(4, [milk(3)]); assert.ok(wet.feel > dry.feel && Math.abs(wet.feel - d(7, []).feel) < 1e-9, 'three bottles, three cups'); assert.ok(wet.pairs.some(p => p.k === 'milk')); assert.match(wet.name, /Milk/);
+  // pies refuse it; the soup kettle and the mixer take it off a belt, the jam kettle doesn't
+  const X0 = 3, Y0 = 3; s.world.tiles[Y0 * s.world.w + X0].obj = { kind: 'cutboard', pie: { dough: { shape: 'pastry', flour: [{ species: wheat.id, q: 0, qty: 3 }] }, fill: [], jam: [], sugar: 0, lid: null } }; s.inventory.slots[0] = { ...item }; s.player.x = X0 + 0.5; s.player.y = Y0 + 1.5; assert.match(S.fillPie(s, X0, Y0, 0, 1).msg, /soup and bread/);
+  const belt = () => [asPile({ ...item, qty: 2 })]; assert.equal(S.factoryTake(s, { kind: 'stockpot', ...S.STATIONS.stockpot.make() }, belt()), 2); assert.equal(S.factoryTake(s, { kind: 'kettle', ...S.STATIONS.kettle.make() }, belt()), 0);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
