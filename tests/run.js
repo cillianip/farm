@@ -4247,6 +4247,14 @@ await test('Build 366: an egg looks as dear as its grain (four looks by the grai
   const line = S.feederLine(s, cx + 2, cy); assert.match(line, /10 Sweetcorn ★/); assert.match(line, /a coop/); assert.match(line, /about 5 nights/);
   tile(cx + 2, cy).obj = null; tile(cx, cy).obj.feed = [{ species: corn.id, q: 0, qty: 4 }]; assert.equal(S.coopView(s, cx, cy).feed, 4);
 });
+await test('Build 367: a crate in your arms can stand on the track (not where a truck parks); over a truck that would take it, loadTruck(dry) says so without loading', async () => {
+  const s = newFarm(1); S.ensureTruck ? S.ensureTruck(s) : null; if (!s.truck) { s.truck = { level: 0, bed: [] }; S.parkTruck(s); }
+  const tr = W.TRACK.find(p => !S.underTruck(s, p.x, p.y)), parked = W.TRACK.find(p => S.underTruck(s, p.x, p.y));
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 4 }] }; s.player.x = tr.x + 0.5; s.player.y = tr.y - 0.5;
+  assert.ok(S.crateSpot(s, tr.x, tr.y), 'the track takes a crate'); if (parked) assert.ok(!S.crateSpot(s, parked.x, parked.y), 'not under the truck');
+  const T = S.truckSpotOf(s, 0); s.player.x = T.x - 0.3; s.player.y = T.y + 1; const bed = (s.truck.bed || []).length; assert.ok(S.loadTruck(s, true).ok); assert.equal((s.truck.bed || []).length, bed, 'dry: nothing loaded'); assert.equal(s.carrying, 'dcrate');
+  s.player.x = tr.x + 0.5; s.player.y = tr.y - 0.5; assert.ok(S.placeObject(s, tr.x, tr.y).ok); assert.equal(W.tileAt(s.world, tr.x, tr.y).obj.kind, 'dcrate');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

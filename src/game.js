@@ -308,6 +308,13 @@ export class Game {
     const p = this.press; this.press = null;
     if (p && p.t < CONFIG.player.pickUpSeconds) this.interact(p.hit);
   }
+  // Build 367: a crate in your arms over the truck or the van: which, its outline, and whether it would go on now
+  crateTarget() {
+    const s = this.state, { tx, ty } = this.mouse; if (s.carrying !== 'dcrate') return null;
+    if (s.truck && tileAt(s.world, tx, ty)?.t === 'truck') { const b = S.truckBays(s).find(k => { const T = S.truckSpotOf(s, k); return tx >= T.x && tx < T.x + T.w && ty >= T.y && ty < T.y + T.h; }) ?? 0, Ts = S.truckSpotOf(s, b), A = truckArt(S.truckOf(s, b).level); return { kind: 'truck', rect: [(Ts.x + Ts.w) * 16 - A.w, (Ts.y + Ts.h) * 16 - A.h, A.w, A.h], ok: S.loadTruck(s, true).ok }; }
+    if (s.van && S.isVanTile(s, tx, ty)) { const V = S.vanStop(s), A = vanArt(s.van.level); return { kind: 'van', rect: [(V.x + V.w) * 16 - A.w, (V.y + V.h) * 16 - A.h, A.w, A.h], ok: S.loadVan(s, true).ok }; }
+    return null;
+  }
   placeCarried() {
     const s = this.state, { tx, ty } = this.mouse;
     if (s.carrying === 'birds') {   // Build 336: a crate of birds: into a coop, or into the barrow
@@ -1548,8 +1555,9 @@ export class Game {
     // cursor: outline the soil tile, or highlight the object under the mouse with a prompt
     if (this.mouse.inside && !this.ui.openPanel) {
       const hit = this.hit, u = CONFIG.scale;
-      if (s.carrying && s.carrying !== 'birds') {   // where it would land
-        const ok = S.canPlaceAt(s, this.mouse.tx, this.mouse.ty);
+      const CT = this.crateTarget(); if (CT?.ok) this.outlineHit(ctx, CT, cx, cy, now);   // Build 367: it would go on: the truck (or van) outlined, not a red tile
+      else if (s.carrying && s.carrying !== 'birds' && !CT) {   // where it would land
+        const ok = s.carrying === 'dcrate' ? S.crateSpot(s, this.mouse.tx, this.mouse.ty) : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty);   // Build 367: a crate may stand on the track
         ctx.fillStyle = ok ? 'rgba(255,241,184,0.25)' : 'rgba(217,69,61,0.25)'; ctx.fillRect(this.mouse.tx * T - cx, this.mouse.ty * T - cy, T, T);
         ctx.strokeStyle = ok ? 'rgba(255,241,184,0.9)' : 'rgba(217,69,61,0.9)'; ctx.lineWidth = 3; ctx.strokeRect(this.mouse.tx * T - cx + 2, this.mouse.ty * T - cy + 2, T - 4, T - 4);
       } else if (hit) this.outlineHit(ctx, hit, cx, cy, now);
@@ -1916,7 +1924,7 @@ export class Game {
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {
       const fxHit = [...(this.hudRects?.effects || []), ...(this.hudRects?.map ? [{ ...this.hudRects.map, label: 'Farm map  (M)' }] : [])].find(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);   // Build 270 (Build 278: and the map button)
-      const cs = 3, hit = fxHit ? { label: fxHit.label } : this.hit || (s.carrying ? { label: s.carrying === 'birds' ? `A crate of ${S.carriedBirds(s).length}: click a coop, or the barrow` : s.carrying === 'thing' && s.carriedThing?.kind === 'dryer' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line ? 'The dryer stands on power line' : s.carrying === 'thing' && s.carriedThing?.kind === 'pusher' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && (!tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line || !S.inBayOf(s, this.mouse.tx, this.mouse.ty)) ? 'It stands on power line in the bay' : s.carrying === 'thing' && s.carriedThing?.kind === 'pallet' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !S.inBayOf(s, this.mouse.tx, this.mouse.ty) ? 'The pallet goes in the loading bay' : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) ? 'Put it down here' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : 'Needs open grass in reach' } : null);
+      const cs = 3, hit = fxHit ? { label: fxHit.label } : this.hit || (s.carrying ? { label: s.carrying === 'birds' ? `A crate of ${S.carriedBirds(s).length}: click a coop, or the barrow` : s.carrying === 'thing' && s.carriedThing?.kind === 'dryer' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line ? 'The dryer stands on power line' : s.carrying === 'thing' && s.carriedThing?.kind === 'pusher' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && (!tileAt(s.world, this.mouse.tx, this.mouse.ty)?.line || !S.inBayOf(s, this.mouse.tx, this.mouse.ty)) ? 'It stands on power line in the bay' : s.carrying === 'thing' && s.carriedThing?.kind === 'pallet' && S.canPlaceAt(s, this.mouse.tx, this.mouse.ty) && !S.inBayOf(s, this.mouse.tx, this.mouse.ty) ? 'The pallet goes in the loading bay' : this.crateTarget() ? (this.crateTarget().ok ? `Load it onto the ${this.crateTarget().kind}` : `Click to load the ${this.crateTarget().kind}`) : (s.carrying === 'dcrate' ? S.crateSpot(s, this.mouse.tx, this.mouse.ty) : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty)) ? 'Put it down here' : s.carrying === 'dcrate' && tileAt(s.world, this.mouse.tx, this.mouse.ty)?.track && S.underTruck(s, this.mouse.tx, this.mouse.ty) ? 'That is where the truck parks' : tileAt(s.world, this.mouse.tx, this.mouse.ty)?.tilled ? 'Not on a bed: open grass only' : s.carrying === 'dcrate' ? 'Needs open grass or the track, in reach' : 'Needs open grass in reach' } : null);
       if (this.press && this.press.t > 0.08) {   // lift progress ring under the cursor
         ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#f6c453'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(this.mouse.x, this.mouse.y + 30, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, this.press.t / CONFIG.player.pickUpSeconds)); ctx.stroke();

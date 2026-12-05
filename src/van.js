@@ -28,14 +28,14 @@ export const foodCrate = o => (o?.items || []).some(isFoodItem);
 export const produceCrate = o => (o?.items || []).some(it => !isFoodItem(it));
 // a crate goes on the van: from your hands (the small van only), or from the forks
 function onVan(state, items) { const bed = state.van.bed = state.van.bed || []; bed.push({ items }); return bed.length; }
-export function loadVan(state) {
+export function loadVan(state, dry = false) {   // Build 367: dry, only whether it would go on
   if (state.carrying !== 'dcrate' || !state.carriedCrate) return fail('Carry a crate to the van');
   if (!state.van) return fail('No van');
   if (vanDist(state, state.player.x, state.player.y) > CONFIG.player.reach + 0.3) return fail('Too far');
-  const c = state.carriedCrate; if (!dcrateCount(c)) { state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }
+  const c = state.carriedCrate; if (!dcrateCount(c)) { if (dry) return { ok: true }; state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }
   if (produceCrate(c)) return fail('Crops go on the truck: the van takes food');
   if (state.van.level > 0) return fail(`The ${vanTier(state).name.toLowerCase()}'s floor is too high to lift a crate onto by hand: load it with the forklift`);
-  if (vanLoaded(state) >= vanSlots(state)) return fail(`The van is full: ${vanSlots(state)} crates`);
+  if (vanLoaded(state) >= vanSlots(state)) return fail(`The van is full: ${vanSlots(state)} crates`); if (dry) return { ok: true };
   const n = onVan(state, c.items); state.carriedCrate = null; state.carrying = null;
   return { ok: true, msg: '', float: `Loaded ${n} / ${vanSlots(state)}` };
 }

@@ -700,16 +700,16 @@ function middayRunOne(state, T) {
   T.bed = []; T.away = state.minutes + CONFIG.truck.midday.away;
   return { crates: bed.length, count, total };
 }
-export function loadTruck(state) {
+export function loadTruck(state, dry = false) {   // Build 367: dry, only whether it would go on (for the outline)
   if (state.carrying !== 'dcrate' || !state.carriedCrate) return fail('Carry a crate to the truck');
   if (!state.truck) return fail('No truck');
   const p = state.player, near = nearestTruck(state, p.x, p.y)[0], b = near.b;   // Build 219: the truck you stand by
   if (truckAway(state, b)) return fail(AWAY_MSG);
   if (near.d > CONFIG.player.reach + 0.3) return fail('Too far');
-  if (!dcrateCount(state.carriedCrate)) { state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }   // the haulier takes an empty back
+  if (!dcrateCount(state.carriedCrate)) { if (dry) return { ok: true }; state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }   // the haulier takes an empty back
   if (foodCrate(state.carriedCrate)) return fail('Food goes on the van, in its yard north of the track: the truck takes crops');   // Build 275
   if (!handLoads(state, b)) return fail(`The ${truckTier(state, b).name.toLowerCase()}'s bed is too high to lift a crate onto by hand: load it with the forklift`);
-  const T = truckOf(state, b), bed = T.bed = T.bed || []; if (bed.length >= truckSlots(state, b)) return fail(`The truck is full: ${truckSlots(state, b)} crates`);
+  const T = truckOf(state, b), bed = T.bed || []; if (bed.length >= truckSlots(state, b)) return fail(`The truck is full: ${truckSlots(state, b)} crates`); if (dry) return { ok: true }; T.bed = bed;
   bed.push({ items: state.carriedCrate.items }); state.carriedCrate = null; state.carrying = null;
   return { ok: true, msg: '', float: `Loaded ${bed.length} / ${truckSlots(state, b)}`, b };
 }
@@ -1236,6 +1236,12 @@ export function canPlaceAt(state, x, y) {
   const p = state.player; if (Math.floor(p.x) === x && Math.floor(p.y) === y) return false;
   return inReach(state, x, y);
 }
+// Build 367: a crate can also stand on the track, where it is handy for the truck's tailgate, but never where a truck parks
+export const underTruck = (state, x, y) => truckBays(state).some(b => { const T = truckSpotOf(state, b); return x >= T.x && x < T.x + T.w && y >= T.y && y < T.y + T.h; });
+export function crateSpot(state, x, y) {
+  if (canPlaceAt(state, x, y)) return true; const t = tileAt(state.world, x, y), p = state.player;
+  return !!t?.track && !t.obj && !t.belt && !t.crop && !underTruck(state, x, y) && !(Math.floor(p.x) === x && Math.floor(p.y) === y) && inReach(state, x, y);
+}
 export function placeObject(state, x, y) {
   const key = state.carrying; if (!key) return fail('Nothing to place');
   if (key === 'thing') { const t = tileAt(state.world, x, y), o = state.carriedThing;   // Build 196: a dryer goes back on power line, a rack or bin on open grass
@@ -1250,7 +1256,7 @@ export function placeObject(state, x, y) {
     t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: '' };
   }
-  if (!canPlaceAt(state, x, y)) { const t = tileAt(state.world, x, y); return fail(t?.tilled && inReach(state, x, y) && !t.crop && !t.obj ? (key === 'chest' && t.line ? 'Not on a bed. Run the line one tile out onto grass and set the chest there' : 'Not on a bed') : 'Not here'); }   // Build 188: say why
+  if (!(key === 'dcrate' ? crateSpot(state, x, y) : canPlaceAt(state, x, y))) { const t = tileAt(state.world, x, y); return fail(key === 'dcrate' && t?.track && underTruck(state, x, y) ? 'That is where the truck parks' : t?.tilled && inReach(state, x, y) && !t.crop && !t.obj ? (key === 'chest' && t.line ? 'Not on a bed. Run the line one tile out onto grass and set the chest there' : 'Not on a bed') : 'Not here'); }   // Build 188: say why
   if (key === 'dcrate') { tileAt(state.world, x, y).obj = state.carriedCrate || { kind: 'dcrate', items: [] }; state.carriedCrate = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }
   if (key === 'chest') { tileAt(state.world, x, y).obj = state.carriedChest || { kind: 'chest', level: 0, slots: new Array(chestSlots(0)).fill(null) }; state.carriedChest = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }
   tileAt(state.world, x, y).t = key;
@@ -2604,7 +2610,7 @@ export function forkSetThing(state, x, y) {
 export function forkDrop(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail(''); if (!f.crates.length) return fail('Nothing on the forks');
   const t = tileAt(state.world, x, y); if (!t) return fail('');
-  if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.obj || t.belt || isTruckTile(x, y, state.truck?.level)) return fail(t?.obj ? 'Something stands there' : t.belt ? 'A belt runs there' : 'Not here');
+  if (!isCleared(state.world, x, y) || t.t !== 'grass' || (t.track && underTruck(state, x, y)) || t.tilled || t.obj || t.belt || isTruckTile(x, y, state.truck?.level)) return fail(t?.obj ? 'Something stands there' : t.belt ? 'A belt runs there' : t.track ? 'That is where the truck parks' : 'Not here');   // Build 367: the track too
   if (!inReach(state, x, y)) return fail('Too far');
   t.obj = { kind: 'dcrate', items: f.crates.pop().items }; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: 'Set down' };
