@@ -4234,6 +4234,11 @@ await test('Build 364: animals with no grain make nothing: a chick or calf grows
   const bx = X + 8, by = Y + 8; for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 3; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; } s.beltRev++;
   tile(bx, by).obj = { ...S.newBarn(), herd: [{ look: 0, calf: true, born: S.cowDay(s) }] }; const b = tile(bx, by).obj; for (let n = 0; n < CONFIG.cows.growNights + 2; n++) { s.minutes += 1440; S.cowNight(s); } assert.ok(b.herd[0].calf, 'an unfed calf stays a calf');
 });
+await test('Build 365: what\'s new: every build adds its own short lines, newest first, a player sees only what came after the build they last saw', async () => {
+  const { CHANGES, changesSince } = await import('../src/changes.js');
+  assert.equal(CHANGES[0].build, CONFIG.build, 'this build has its lines in src/changes.js'); assert.ok(CHANGES.every((c, i) => !i || c.build < CHANGES[i - 1].build), 'newest first');
+  assert.ok(CHANGES.every(c => c.lines.length && c.lines.every(l => l.length <= 80)), 'short lines'); assert.deepEqual(changesSince(CONFIG.build), []); assert.equal(changesSince(CONFIG.build - 1)[0].build, CONFIG.build);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

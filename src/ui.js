@@ -17,6 +17,7 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import * as DIAG from './diag.js';
+import { CHANGES } from './changes.js';   // Build 365
 import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, howCard, howAt, drawHow } from './render/howto.js';
 import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import { drawText, textWidth } from './render/font.js';
@@ -896,6 +897,16 @@ export class UI {
       part('Stopped', 'stop'); part('Soon', 'soon'); if (!list.length) body.appendChild(el('div', 'prob-none', 'Everything is running.'));
     }, 'problems');
     this.openPanel.watch = () => JSON.stringify(S.problems(s).map(p => [p.key, p.n]));
+  }
+  // Build 365: what's new since this player last played: a few short lines an update, newest first
+  openNews(list = CHANGES.slice(0, 6), again = false) {
+    this.show(again ? 'Recent updates' : 'What\'s new', body => {
+      if (!again) body.appendChild(el('div', 'muted', 'Since you last played:'));
+      const ul = el('ul', 'news-list'); let n = 0; const MAX = 40;
+      for (const c of list) for (const line of c.lines) { if (n++ >= MAX) continue; ul.appendChild(el('li', null, esc(line))); }
+      body.appendChild(ul); if (n > MAX) body.appendChild(el('div', 'muted', `and ${n - MAX} more`));
+      const b = el('button', 'primary', 'Back to the farm'); b.onclick = () => this.closePanel(); body.appendChild(b);
+    }, 'news');
   }
   // Build 259: how a dish is made, as a picture. fresh: a dish (or its machines) has just opened
   openHowTo(dish = 'jam', mode = 'hand', fresh = null) {
@@ -3258,6 +3269,7 @@ export class UI {
       const snd = g.sound, P = snd.prefs;
       { const b = el('button', 'primary', 'Statistics'); b.onclick = () => this.openStats(); body.appendChild(b); }   // Build 202
       { const b = el('button', 'primary', 'How the farm runs itself'); b.onclick = () => this.openHowTo('water', 'machine'); body.appendChild(b); }   // Build 339
+      { const b = el('button', null, 'Recent updates'); b.style.marginLeft = '6px'; b.onclick = () => this.openNews(CHANGES.slice(0, 6), true); body.appendChild(b); }   // Build 365
       { const b = el('button', 'primary', g.coop?.visiting ? 'Co-op: leave' : 'Co-op (same Wi-Fi)'); b.onclick = () => this.openCoop(); body.appendChild(b); }   // Build 279
       { const W = g.coop?.who() || []; if (W.length) { body.appendChild(el('div', 'pc-sec', `Playing now · ${W.length}`)); const PLACE = { farm: 'on the farm', road: 'on the road', square: 'at the market', hall: 'in the Exchange', butcher: 'at the butcher', cellar: 'in the Root Cellar', vault: 'in the Vault' };
         const list = el('div', 'who-list'); for (const P of W) { const r = el('div', 'who-row'), cv = document.createElement('canvas'); cv.width = 16; cv.height = 22; cv.className = 'coop-face'; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P.look || 0, 'down', 0), 0, 0); r.style.setProperty('--tag', lookTag(P.look)); r.append(cv, el('div', 'grow', `<b>${esc(P.name || 'Farmer')}</b>${P.mine ? ' <span class="muted">· you</span>' : P.slot === 0 ? ' <span class="muted">· host</span>' : ''}<br><span class="muted">${PLACE[P.place] || 'about'}</span>`)); list.appendChild(r); } body.appendChild(list); } }

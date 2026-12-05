@@ -945,3 +945,7 @@ button.small.done { background: #cfe6a8; }
 .who-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
 .who-row { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border: 2px solid #c9a86c; border-left: 6px solid var(--tag, #c9a86c); background: #f9efd6; }
 .who-row canvas { width: 32px; height: 44px; image-rendering: pixelated; }
+
+/* Build 365: what's new */
+.news-list { margin: 8px 0 12px 20px; padding: 0; line-height: 1.8; }
+.news-list li { margin: 2px 0; }

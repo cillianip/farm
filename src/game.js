@@ -2,6 +2,7 @@
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
+import { CHANGES, SEEN_KEY, changesSince } from './changes.js';   // Build 365
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside, adoptAside, activeSlot, setActiveSlot, slotRaw, SLOTS } from './save.js';
 import { UI, itemIcon } from './ui.js';
 import { Coop, SPOTS, savedLook, GUEST_HANDS } from './coop.js';   // Build 279
@@ -97,7 +98,7 @@ export class Game {
     adoptAside(); if (!slotRaw(activeSlot())) { const other = [...Array(SLOTS).keys()].find(i => slotRaw(i)); if (other !== undefined) setActiveSlot(other); }   // Build 313: two slots
     const r = loadLocal();
     // Build 117: every visit opens on the title screen, the farm drawn behind it; nothing runs or saves until you choose
-    if (r?.state) {
+    if (r?.state) { this.savedFrom = r.from;   // Build 365: the build this farm was last saved in, for what's new
       if (r.hours > 0.1) this.offlineReport = `Welcome back: ${r.hours.toFixed(1)} game hours passed while you were away.`;
       this.title = { hasSave: true }; return r.state;
     }
@@ -197,6 +198,14 @@ export class Game {
   }
   endKitchenCut() { if (!this.kcut) return; this.kcut = null; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now(); this.cardCheck(); }
   // Build 259: something new to make: its card, once, when nothing else is open
+  // Build 365: once after an update, on each player's own screen: the short lines of every update since they last saw it.
+  // A new player (no farm here before, nothing seen) starts from now and is shown nothing.
+  newsCheck() {
+    if (this.demo || this.title || this.ui.openPanel || this.sleeping || this.kcut || this.trip || this.state.market?.at) return;
+    let seen = null; try { seen = localStorage.getItem(SEEN_KEY); } catch {} seen = seen == null ? this.savedFrom ?? null : +seen;
+    try { localStorage.setItem(SEEN_KEY, String(CONFIG.build)); } catch {}
+    if (seen == null || !(seen < CONFIG.build)) return; const list = changesSince(seen); if (list.length) this.ui.openNews(list);
+  }
   cardCheck() { const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
   endArrival() {
     if (!this.intro && !this.arrive && !this.cut) return;
@@ -928,7 +937,7 @@ export class Game {
     this.footsteps(s, dt);
     this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping, CZ.inVault(s) ? 1 : CZ.inCellar(s) || HL.inHall(s) ? 0.75 : 0);   // snow falls quietly; Build 210: muffled down in the cellar, gone in the Vault
     this.updateLoops(dt);
-    if ((this.cardT = (this.cardT || 0) - dt) <= 0) { this.cardT = 2; this.cardCheck(); }   // Build 259
+    if ((this.cardT = (this.cardT || 0) - dt) <= 0) { this.cardT = 2; this.newsCheck(); this.cardCheck(); }   // Build 259 (Build 365: what's new first)
     { const P = this.ui.openPanel; if (P?.watch && (this.watchT = (this.watchT || 0) - dt) <= 0) { this.watchT = 0.25; const sig = P.watch(); if (P.sig !== undefined && sig !== P.sig) this.ui.refresh(); P.sig = sig; } }   // Build 194: an open machine panel follows what the machine does
     this.sweepTick(dt);
     this.coop?.guestTicks(dt);   // Build 284: each co-op guest's work, done here as them
