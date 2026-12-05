@@ -5,7 +5,7 @@ import { CONFIG } from './config.js';
 import { pieceWord } from './board.js';
 
 export const madeKey = it => (it.made == null ? '' : ':' + Math.floor(it.made / 1440)) + (it.fz ? 'f' : '');   // Build 252: food that goes off stacks by the day it was made (a frozen one by itself)
-export const itemKey = it => it.kind === 'chopped' ? `chopped:${it.species}:${it.q || 0}${it.size > 1 ? ':z' + it.size : ''}${madeKey(it)}` : it.kind === 'slice' ? `slice:${it.name}:${it.grade}:${it.w}${madeKey(it)}` : it.kind === 'dish' || it.kind === 'loose' ? `${it.kind}:${it.name}:${it.grade}:${it.each}${madeKey(it)}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}${it.f != null && it.f !== 1 ? ':f' + it.f : ''}${it.u ? ':u' : ''}${it.kind === 'meat' || it.kind === 'milk' ? madeKey(it) : ''}`;
+export const itemKey = it => it.kind === 'chopped' ? `chopped:${it.species}:${it.q || 0}${it.size > 1 ? ':z' + it.size : ''}${madeKey(it)}` : it.kind === 'slice' ? `slice:${it.name}:${it.grade}:${it.w}${madeKey(it)}` : it.kind === 'dish' || it.kind === 'loose' ? `${it.kind}:${it.name}:${it.grade}:${it.each}${madeKey(it)}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}${it.f != null && it.f !== 1 ? ':f' + it.f : ''}${it.u ? ':u' : ''}${it.kind === 'meat' || it.kind === 'milk' || it.kind === 'butter' ? madeKey(it) : ''}`;
 // Build 316: an item as a pile on a belt or in a crate: crops and dried goods as they are, an egg as its grain with product 'egg'
 export const asPile = it => ({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.u ? { u: 1 } : {}), ...(it.kind === 'egg' ? { product: 'egg' } : it.kind === 'milk' ? { product: 'milk', ...(it.made != null ? { made: it.made } : {}) } : it.kind === 'meat' ? { product: `m:${it.product}:${it.level ?? 1}${it.f != null && it.f !== 1 ? ':' + it.f : ''}`, ...(it.made != null ? { made: it.made } : {}) } : it.product ? { product: it.product } : {}) });   // Build 333: meat as 'm:' and its cut
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
@@ -14,7 +14,7 @@ export const stackable = it => it.kind !== 'tool' && it.kind !== 'bottle' && it.
 // true when addItem would take all of it (a stack with room, or a free slot)
 // how high a stack goes: pockets hold few crops and few bags (Build 212: a basket adds pockets, not stack); seeds and parts stack high; a chest or a counter stacks everything high; a barrow has its own cap
 export const stackMax = (inv, item) => { if (item.kind === 'bcrate') return inv?.pocket ? 0 : 1; if (item.kind === 'bird' && !inv?.pocket) return CONFIG.hens.crateHolds;   // Build 336: no crate of birds in a pocket; a crate holds four
-  if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg' || item.kind === 'milk' || item.kind === 'bird' || item.kind === 'meat') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
+  if (inv?.pocket) { if (item.kind === 'crop' || item.kind === 'product' || item.kind === 'egg' || item.kind === 'milk' || item.kind === 'butter' || item.kind === 'bird' || item.kind === 'meat') return CONFIG.inventory.cropStack[0]; if (item.kind === 'fert') return CONFIG.inventory.fertStack; } return inv?.stackCap || CONFIG.inventory.stack; };
 export const hasRoom = (inv, item) => { if (stackMax(inv, item) <= 0) return false; const key = itemKey(item); return inv.slots.some(s => !s || (stackable(item) && itemKey(s) === key && s.qty + item.qty <= stackMax(inv, item))); };
 
 // how many of this item would fit (Build 93)
@@ -53,6 +53,9 @@ export function itemName(it, species) {
   if (it.kind === 'crop') return `${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'egg') return `${species[it.species]?.name || 'Grain'}-fed eggs${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'milk') return `${species[it.species]?.name || 'Grain'}-fed milk${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 360
+  if (it.kind === 'butter') return `${species[it.species]?.name || 'Grain'}-fed butter${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 363: a block, unwrapped
+  if (it.kind === 'bpaper') return 'Butter paper';
+  if (it.kind === 'churn') return 'Butter churn';
   if (it.kind === 'barn') return 'Barn';
   if (it.kind === 'cow') return 'Cow';
   if (it.kind === 'bull') return 'Bull';   // Build 316

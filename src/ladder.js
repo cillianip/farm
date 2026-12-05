@@ -6,7 +6,7 @@ import { objTiles } from './sim.js';
 
 const K = () => CONFIG.kitchen;
 export const GOOD = 2;   // the grade that counts
-export const dishType = dish => dish === 'jam' || dish === 'soup' || dish === 'pie' ? dish : 'bread';
+export const dishType = dish => dish === 'jam' || dish === 'soup' || dish === 'pie' || dish === 'butter' ? dish : 'bread';   // Build 363: butter is its own
 export const soldOf = (state, type) => state.kitchen?.sold?.[type] || 0;
 export const rungs = () => K().ladder;
 const metNeed = (state, R) => !R.need || Object.entries(R.need).every(([t, n]) => soldOf(state, t) >= n);
@@ -18,7 +18,7 @@ export const needWords = (state, R) => Object.entries(R.need || {}).map(([t, n])
 // why a thing can't be ordered yet, or null
 export function rungBlock(state, id) { const R = rungOf(id); if (!R) return null; const st = rungState(state, R); return st === 'open' ? null : st === 'ready' ? `Open ${R.name} first` : `Needs ${needWords(state, R)}`; }
 // Build 259: which how-to card each thing belongs to, and the first card you haven't been shown of a rung that is open
-export const HOWTO = { stove: ['jam', 'hand'], sugarworks: ['jam', 'hand'], cutboard: ['jam', 'hand'], kettle: ['jam', 'machine'], packer: ['jam', 'machine'], chopper: ['jam', 'machine'], mill: ['bread', 'hand'], crock: ['bread', 'hand'], bowl: ['bread', 'hand'], oven: ['bread', 'hand'], mixer: ['bread', 'machine'], proofer: ['bread', 'machine'], tunnel: ['bread', 'machine'], vat: ['bread', 'machine'], tubs: ['soup', 'hand'], stockpot: ['soup', 'machine'] , piefill: ['pie', 'machine']};
+export const HOWTO = { churn: ['butter', 'hand'], stove: ['jam', 'hand'], sugarworks: ['jam', 'hand'], cutboard: ['jam', 'hand'], kettle: ['jam', 'machine'], packer: ['jam', 'machine'], chopper: ['jam', 'machine'], mill: ['bread', 'hand'], crock: ['bread', 'hand'], bowl: ['bread', 'hand'], oven: ['bread', 'hand'], mixer: ['bread', 'machine'], proofer: ['bread', 'machine'], tunnel: ['bread', 'machine'], vat: ['bread', 'machine'], tubs: ['soup', 'hand'], stockpot: ['soup', 'machine'] , piefill: ['pie', 'machine']};
 export const RUNG_CARD = { jam: ['jam', 'hand'], jamline: ['jam', 'machine'], bakery: ['bread', 'hand'], breadline: ['bread', 'machine'], soup: ['soup', 'hand'], soupline: ['soup', 'machine'], pie: ['pie', 'hand'], pieline: ['pie', 'machine'] };
 export function newCard(state) { if (!state.kitchen?.on || state.kitchen.all) return null; const seen = state.kitchen.cards || {}, R = rungs().find(R => RUNG_CARD[R.id] && !seen[R.id] && rungState(state, R) === 'open'); return R ? { id: R.id, card: RUNG_CARD[R.id] } : null; }
 export function cardSeen(state, id) { if (state.kitchen) state.kitchen.cards = { ...(state.kitchen.cards || {}), [id]: true }; }

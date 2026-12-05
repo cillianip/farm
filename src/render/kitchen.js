@@ -207,6 +207,24 @@ export function millSprite(full = false, made = null, frame = 0) {
     if (made) { P.rect(5, 18, 6, 2, tint(made, 0.06)); P.rect(6, 17, 4, 1, tint(made, 0.12)); P.px(9, 19, tint(made, -0.08)); }
   });
 }
+// Build 363: the butter churn (16×24): an oak barrel on a stand, bound with iron, a crank on its side turned by a small
+// motor; `milk` shows at the bung, `made` a block on the board beside it, `frame` turns the crank
+export function churnSprite(milk = false, made = false, frame = 0) {
+  return sprite(`churn${milk ? 1 : 0}${made ? 1 : 0}:${frame % 4}`, 16, 24, P => {
+    const w = '#9a6a3a', wl = '#c08a50', wd = '#6a4522', iron = '#4a4e58', ironHi = '#7d8494';
+    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(2, 16, 2, 6, wd); P.rect(12, 16, 2, 6, wd); P.rect(2, 19, 12, 1, wd);   // the stand
+    P.rect(3, 5, 10, 11, w); P.rect(2, 7, 1, 7, wd); P.rect(13, 7, 1, 7, wd); P.rect(4, 5, 2, 11, wl); P.rect(11, 5, 2, 11, wd);   // the barrel
+    for (const y of [6, 10, 14]) { P.rect(2, y, 12, 1, iron); P.px(4, y, ironHi); }
+    P.rect(5, 3, 6, 2, wd); P.rect(6, 2, 4, 1, w); if (milk) P.rect(7, 2, 2, 1, '#f6f4ee');   // the lid and bung
+    const a = [[0, -3], [3, 0], [0, 3], [-3, 0]][frame % 4]; P.rect(14, 9, 1, 2, iron); P.px(14 + Math.sign(a[0]), 10 + Math.sign(a[1]) * 2, ironHi); P.px(15, 10 + Math.sign(a[1]) * 2 || 10, '#b8b0a0');   // the crank
+    if (made) { P.rect(0, 17, 5, 3, '#c9a46a'); P.rect(1, 16, 3, 2, '#f2d77a'); P.px(1, 16, '#fbe9a8'); }   // a block on the board
+  });
+}
+// Build 363: a block of butter (unwrapped), a packet of it (wrapped in paper under your label), and the paper
+export const butterIcon = () => sprite('butter-block', 16, 16, P => { P.rect(2, 7, 12, 6, '#f0cf6a'); P.rect(2, 7, 12, 1, '#fbe6a0'); P.rect(2, 12, 12, 1, '#c9a443'); P.rect(13, 7, 1, 6, '#d8b450'); P.rect(9, 7, 1, 6, '#e2bf58'); P.rect(1, 13, 14, 1, 'rgba(40,30,15,0.25)'); });
+export const butterPacketIcon = () => sprite('butter-packet', 16, 16, P => { P.rect(2, 6, 12, 7, '#f4efe2'); P.rect(2, 6, 12, 1, '#ffffff'); P.rect(2, 12, 12, 1, '#cfc6b2'); P.rect(2, 8, 12, 3, '#f2d36e'); P.rect(5, 9, 6, 1, '#b8862a'); P.px(2, 6, '#e2dccb'); P.rect(1, 13, 14, 1, 'rgba(40,30,15,0.25)'); });
+export const bpaperIcon = () => sprite('butter-paper', 16, 16, P => { for (let i = 0; i < 3; i++) { P.rect(3 - i, 5 + i * 2, 11, 5, i === 2 ? '#fbf8ef' : '#e8e2d2'); P.rect(3 - i, 5 + i * 2, 11, 1, '#ffffff'); } P.rect(4, 11, 6, 1, '#d6b45a'); });
 // The yeast crock (16×18): a salt-glazed stoneware jar with a cloth over it. stage empty / fruit / pulp / ferment / strain / live; fill 0..3; frame bubbles
 export function crockSprite(stage = 'empty', fill = 0, frame = 0) {
   return sprite(`crock${stage}${fill}${frame}`, 16, 18, P => {
@@ -669,6 +687,7 @@ export function bakeryLook(S, state, o, frame = 0) {
   if (o.kind === 'fridge' || o.kind === 'freezer') return coldSprite(o.kind, (o.slots || []).filter(Boolean).length);   // Build 252
   if (o.kind === 'cutboard' && o.pie) return cutboardSprite('pie', [o.pie.tint || [38, 0.4, 0.82], o.pie.hue || null], ['closed', 'vented', 'lattice', 'open'].indexOf(o.pie.lid), 16);   // Build 294
   if (o.kind === 'cutboard') return cutboardSprite(o.bread ? o.bread.dish : o.chop ? 'chop' : null, o.bread?.colours || (o.chop ? S.choppedItem(state, o.chop.species, 0, 1).colours : null), o.chop ? S.chopDone(o) : Math.min(6, S.cutsIn(o)), (o.parts || []).flat().reduce((a, [, w]) => a + w, 0));   // Build 251
+  if (o.kind === 'churn') return churnSprite((o.milk || []).length > 0, (o.out || []).length > 0, frame);   // Build 363
   if (o.kind === 'mill') return millSprite(S.grainIn(o) > 0, S.flourIn(o) ? S.mixTint(state, o.out) : null, frame);
   if (o.kind === 'crock') { const st = S.crockStage(o); return crockSprite(st === 'empty' ? ((o.pressed || 0) >= 2 ? 'pulp' : o.fruit?.length ? 'fruit' : 'empty') : st, st === 'live' ? Math.min(3, Math.ceil((o.yeast || 0) / 13)) : 0, frame % 2); }
   if (o.kind === 'bowl') { const n = S.doughIn(o), c = n ? S.mixTint(state, o.flour) : null, p = o.proof || 0; return bowlSprite(!n ? 'empty' : (o.knead || 0) >= 100 ? 'rise' : o.knead ? 'dough' : o.water ? 'wet' : 'flour', (o.knead || 0) >= 100 ? (p > 125 ? 1 : p > 110 ? 2 : Math.min(4, 1 + Math.floor(p / 28))) : 0, c); }
@@ -684,7 +703,10 @@ export const pieFill = pie => pie?.hue || pie?.jam?.[0]?.colours?.[0] || null;
 export const crateLook = d => d.dish === 'pie' ? { pie: true, c: d.colours?.[0] || [34, 0.65, 0.52], f: d.colours?.[1] || [350, 0.6, 0.4] } : d.dish === 'soup' ? { soup: true, c: d.colours?.[0] || [30, 0.5, 0.5] } : d.dish && d.dish !== 'jam' ? { bread: true, c: d.colours?.[0] || [32, 0.6, 0.5] } : d.colours?.[0] || null;
 export function kitchenIcon(it) {
   switch (it.kind) {
-    case 'dish': return it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
+    case 'butter': return butterIcon();   // Build 363
+    case 'bpaper': return bpaperIcon();
+    case 'churn': return square('churn', churnSprite(true, true, 0));
+    case 'dish': return it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262
     case 'blender': return blenderIcon();   // Build 266

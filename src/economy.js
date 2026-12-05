@@ -17,6 +17,7 @@ const keptFresh = (it, now, P) => { if (it.made == null) return 1; const a = Mat
 export function salePrice(state, item) {
   const sp = state.species[item.species]; if (!sp) return 0;
   { const cut = meatCut(item); if (cut) return birdValue(state, item) * (CONFIG.butcher.cuts[cut] || 0) * meatFresh(item, state.minutes || 0); }   // Build 333: cut meat
+  if (item.kind === 'butter') return sp.value * CONFIG.cows.milkMult * CONFIG.kitchen.churn.per * CONFIG.kitchen.churn.mult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) * keptFresh(item, state.minutes || 0, CONFIG.kitchen.keep.butter);   // Build 363: a block, from its milk
   if (item.kind === 'milk' || item.product === 'milk') return sp.value * CONFIG.cows.milkMult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) * keptFresh(item, state.minutes || 0, CONFIG.kitchen.keep.milk);   // Build 360: milk, as eggs, and it goes off
   if (item.kind === 'egg' || item.product === 'egg') return sp.value * CONFIG.hens.eggMult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state));   // Build 316: twice the grain its hen ate
   const dried = item.kind === 'product' || !!item.product;

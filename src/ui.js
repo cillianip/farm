@@ -905,7 +905,7 @@ export class UI {
       const tabs = el('div', 'how-tabs'); if (!fresh) { const ds = el('div'), ms = el('div'); for (const [k, w] of LIST) { const b = el('button', d === k ? 'primary' : null, w); b.onclick = () => { d = k; this.refresh(); g.sound.play('ui'); }; ds.appendChild(b); } for (const [k, w] of farm ? [] : [['hand', 'By hand'], ['machine', 'By machine']]) { const b = el('button', m === k ? 'primary' : null, w); b.onclick = () => { m = k; this.refresh(); g.sound.play('ui'); }; ms.appendChild(b); } tabs.append(ds, ms); body.appendChild(tabs); }
       const card = howCard(d, m) || howCard(d, m = 'hand'), c = document.createElement('canvas'); c.width = HOW_W * HOW_Z; c.height = HOW_H * HOW_Z; c.className = 'how-card'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; const tip = el('div', 'how-tip'); body.appendChild(tip);
       let over = -1, last = -1; const t0 = performance.now(); c.onmousemove = e => { const r = c.getBoundingClientRect(); over = howAt(card, (e.clientX - r.left) * HOW_W / r.width, (e.clientY - r.top) * HOW_H / r.height); c.style.cursor = over >= 0 ? 'pointer' : 'default'; }; c.onmouseleave = () => { over = -1; };
-      const main = card.nodes.map((n, i) => i).filter(i => !card.nodes[i].opt), title = `${fresh ? 'New: ' : ''}${LIST.find(([k]) => k === d)[1]}${farm ? ' on its own' : m === 'machine' ? ' by machine' : ''}`;
+      const main = card.nodes.map((n, i) => i).filter(i => !card.nodes[i].opt), title = `${fresh ? 'New: ' : ''}${LIST.find(([k]) => k === d)[1]}${farm ? (['hens', 'cows', 'solar'].includes(d) ? '' : ' on its own') : m === 'machine' ? ' by machine' : ''}`;
       const paint = now => { if (!c.isConnected) return; const lit = over >= 0 ? over : main[Math.max(0, Math.floor((now - t0) / HOW_STEP)) % main.length]; drawHow(ctx, card, title, now, lit, fresh ? 1 : 0); if (lit !== last) { last = lit; const n = card.nodes[lit]; tip.innerHTML = `<b>${n.opt ? 'Extra' : lit + 1}</b><span>${esc(n.tip)}</span>`; } requestAnimationFrame(paint); };
       requestAnimationFrame(paint);
       if (farm && !fresh) body.appendChild(el('div', 'pc-note', 'Hover a plate to read it. N shows your pipes, power line and belts on the farm; the model farm in Settings has all of it set up and running.'));
@@ -1340,6 +1340,23 @@ export class UI {
     }, 'mill');
     this.openPanel.watch = () => JSON.stringify([S.grainIn(o), S.flourIn(o), s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
+  // Build 363: the butter churn: milk in, blocks out, wrapped for selling
+  openChurn(x, y) {
+    const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'churn') return; const C = CONFIG.kitchen.churn;
+    const done = (r, snd = 'scoop') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    this.show('Butter churn', body => {
+      const powered = S.machinePowered(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bakeryLook(S, s, o, 0))); top.appendChild(el('div', 'grow muted', `Milk in, butter out: ${C.per} bottles make a block every ${C.mins / 60 === 1 ? 'hour' : C.mins / 60 + ' hours'} while it has power, worth ${C.mult}× the milk. Butter keeps a few days, far longer in the fridge. It goes in a dough at the mixing bowl, or wrapped in butter paper it sells by the van.`)); body.appendChild(top);
+      body.appendChild(el('div', 'pc-sec', `Milk · ${S.churnMilk(o)} / ${C.holds}`));
+      { const sl = el('div', 'pslots'); if (!o.milk?.length) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); for (const m of o.milk || []) sl.appendChild(this.pslot({ kind: 'milk', species: m.species, q: m.q, made: m.made, qty: m.qty }, s.species, { hover: true })); body.appendChild(sl); }
+      body.appendChild(el('div', powered && !o.off ? 'muted' : 'pc-note warn', o.off ? 'Switched off.' : !powered ? 'No power: lay line under it to a generator.' : S.churnButter(o) >= C.out ? 'Full of butter: take it out.' : S.churnMilk(o) >= C.per ? `Churning: ${Math.max(1, Math.ceil(C.mins - (o.prog || 0)))} minutes to the next block.` : `Idle: ${C.per} bottles make a block.`));
+      body.appendChild(el('div', 'pc-sec', `Butter · ${S.churnButter(o)}`));
+      { const sl = el('div', 'pslots'); for (const b of o.out || []) sl.appendChild(this.pslot({ kind: 'butter', species: b.species, q: b.q, made: b.made, qty: b.qty }, s.species, { hover: true })); if (!S.churnButter(o)) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); body.appendChild(sl);
+        const r = el('div', 'coop-row'), b1 = el('button', S.churnButter(o) ? 'primary small' : 'small', 'Take the butter'); b1.disabled = !S.churnButter(o); b1.onclick = () => done(S.takeButter(s, x, y)); r.appendChild(b1);
+        const pockets = s.inventory.slots.some(it => it?.kind === 'butter'), b2 = el('button', 'small', 'Wrap it to sell'); b2.disabled = !S.churnButter(o) && !pockets; b2.title = 'A sheet of butter paper a block, from your pockets or the porch chest: the butter here and in your pockets'; b2.onclick = () => done(S.wrapButter(s, x, y), 'drop'); r.appendChild(b2); body.appendChild(r); }
+      this.pocketGrid(body, 'Your milk · click to pour the stack in', it => it.kind === 'milk', i => done(S.loadChurn(s, x, y, i)), 'No milk in your pockets. Cows give it at the barn.');
+    }, 'churn');
+    this.openPanel.watch = () => JSON.stringify([S.churnMilk(o), S.churnButter(o), Math.floor((o.prog || 0) / 5), s.inventory.slots.map(it => it && it.kind + it.qty)]);
+  }
   // the crock: four steps down the side, the one you are on lit
   openCrock(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'crock') return; const C = CONFIG.kitchen.crock;
@@ -1401,7 +1418,7 @@ export class UI {
       meters.append(mW, mS, mG, mL); const tHead = el('div', 'pc-sec', 'Taste'); right.appendChild(tHead); const tm = el('div', 'kt-meters'), tEls = {}; right.appendChild(tm);
       for (const [k, w] of S.BREAD_TASTES) { tEls[k] = this.bandMeter(w, [0, 0], k === 'sweet' ? 1.3 : 1); tm.appendChild(tEls[k]); }
       const pairs = el('div', 'kt-pairs'), note = el('div', 'kt-note'), score = el('div', 'kt-score'); right.append(pairs, note, score);
-      this.pocketGrid(body, 'Your flour and crops · click to put them in', it => it.kind === 'flour' || (S.isIngredient(it) && n > 0), (i, it) => { if (!open) return this.toast('It is kneaded: what is in stays in'); done(S.addToBowl(s, x, y, i, it.kind === 'flour' ? Infinity : 1), 'scoop'); }, 'No flour in your pockets: the mill grinds grain.');
+      this.pocketGrid(body, 'Your flour and crops · click to put them in', it => it.kind === 'flour' || ((S.isIngredient(it) || it.kind === 'butter') && n > 0), (i, it) => { if (!open) return this.toast('It is kneaded: what is in stays in'); done(S.addToBowl(s, x, y, i, it.kind === 'flour' ? Infinity : 1), 'scoop'); }, 'No flour in your pockets: the mill grinds grain.');
       { const d = document.createElement('details'); d.className = 'cz-how'; d.innerHTML = '<summary>On the card: a plain wheat loaf</summary><div class="kt-card"><b>A plain wheat loaf</b><span>12 wheat flour</span><span>8 cups of water</span><span>3 spoons of salt</span><span>2 spoons of yeast</span><p>Knead it smooth. Leave it until it has doubled, then shape it onto a tray. Bake on medium until golden, and no longer.</p><p>The rest you can find out: every flour takes water and rises in its own way, and hovering over one tells you how.</p></div>'; body.appendChild(d); }
       this.recipeBook(body, e => S.BREADS[e.dish]);
       const live = () => {

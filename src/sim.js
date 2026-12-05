@@ -23,6 +23,8 @@ import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable }
 export * from './hens.js';   // Build 316
 import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
+import { churnTick } from './dairy.js';
+export * from './dairy.js';   // Build 363
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
@@ -46,7 +48,7 @@ export * from './van.js';   // Build 275
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
-  mill: { name: 'mill', line: true, make: () => ({ held: [], out: [], prog: 0 }) }, crock: { name: 'yeast crock', make: () => ({ stage: 'empty' }) }, bowl: { name: 'mixing bowl', make: () => ({ shape: 'loaf' }) }, oven: { name: 'oven', line: true, make: () => ({ heat: 0, tray: null }) },
+  mill: { name: 'mill', line: true, make: () => ({ held: [], out: [], prog: 0 }) }, churn: { name: 'butter churn', line: true, make: () => ({ milk: [], out: [], prog: 0 }) }, crock: { name: 'yeast crock', make: () => ({ stage: 'empty' }) }, bowl: { name: 'mixing bowl', make: () => ({ shape: 'loaf' }) }, oven: { name: 'oven', line: true, make: () => ({ heat: 0, tray: null }) },   // Build 363: the churn
   fridge: { name: 'fridge', line: true, make: () => coldInv('fridge') }, freezer: { name: 'freezer', line: true, make: () => coldInv('freezer') },   // Build 252
   kettle: { name: 'jam kettle', line: true, make: () => ({ pot: [], done: 0, out: [] }) }, packer: { name: 'packer', line: true, make: () => ({ box: [], out: [], jars: 0, bags: 0 }) },   // Build 254
   mixer: { name: 'mixer', line: true, make: () => ({ flour: [], extra: [], out: [], shape: 'loaf' }) }, proofer: { name: 'proofer', line: true, make: () => ({ trays: [], out: [] }) }, tunnel: { name: 'belt oven', line: true, make: () => ({ trays: [], out: [] }) }, vat: { name: 'yeast vat', line: true, make: () => ({ yeast: 0, out: [] }) }, chopper: { name: 'chopper', line: true, make: () => ({ box: [], out: [] }) }, stockpot: { name: 'soup kettle', line: true, make: () => ({ pot: [], out: [] }) },   // Build 255; Build 263 the soup kettle
@@ -466,6 +468,7 @@ export function tick(state, dtMinutes, opts = {}) {
     cookTick(state, dtMinutes);   // Build 242: the pots on the stoves
     sugarTick(state, dtMinutes);   // Build 245
     millTick(state, dtMinutes); riseTick(state, dtMinutes); bakeTick(state, dtMinutes);   // Build 248
+    churnTick(state, dtMinutes);   // Build 363
     if (state.truck?.midday && hourOf(state) >= CONFIG.truck.midday.hour && hourOf(state) < 20 && state.truck.noonDay !== dayOf(state)) { const r = middayRun(state); if (r && !r.empty) state.noonRun = r; }   // Build 218
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
@@ -1194,7 +1197,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['coop', 'barn', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['coop', 'barn', 'churn', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1679,7 +1682,7 @@ export function crewNight(state) {
 }
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
+export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'churn' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1692,7 +1695,7 @@ export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
 export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
-export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
+export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'churn' ? { name: 'Butter churn', power: CONFIG.kitchen.churn.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {

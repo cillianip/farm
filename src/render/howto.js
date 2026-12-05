@@ -3,9 +3,9 @@
 import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
-import { chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon } from './sprites.js';
+import { chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon, coopIcon, henIcon, henEggIcon, feederIcon, roosterIcon, birdCrateIcon, barnSprite, cowSprite, milkIcon, solarSprite, batterySprite, cableSprite, fenceIcon, forkliftSprite } from './sprites.js';
 import { cropSprite } from './crops.js';
-import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon } from './kitchen.js';
+import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon, churnSprite, butterIcon, butterPacketIcon, bpaperIcon } from './kitchen.js';
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
 const FONT = '"Press Start 2P", monospace';
@@ -107,7 +107,17 @@ const CARDS = {
       edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [7, 2, 1]] },
   },
 };
-export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie']];
+// Build 363: butter, from the barn's milk
+CARDS.butter = { hand: { nodes: [
+  { x: 40, y: 88, label: 'Milk', art: () => milkIcon(), tip: 'Cows give milk at the barn each night. Take it from the churn there, or belt it away.' },
+  { x: 124, y: 88, label: 'Churn', art: f => churnSprite(true, false, f), tip: 'A butter churn on the kitchen floor, on the power line. Pour milk in: three bottles make a block, an hour apiece.' },
+  { x: 208, y: 88, label: 'Butter', art: () => butterIcon(), tip: 'A block, worth more than its milk. It keeps a few days; in the fridge it keeps for weeks.' },
+  { x: 296, y: 88, label: 'In a dough', big: true, art: () => bowlSprite('rise', 3), tip: 'Into the mixing bowl with the flour: pastry turns short and flaky (a better pie), a loaf rich.' },
+  { x: 208, y: 166, label: 'Wrap it', art: () => butterPacketIcon(), tip: 'Butter can\'t be sold as it is. Click the churn with butter paper in hand: wrapped under your label, it is a packet.' },
+  { x: 112, y: 166, label: 'Sell', art: van, wide: true, tip: 'Packets go in a dispatch crate like jars of jam, and the grocer\'s van takes them each night.' },
+  { x: 296, y: 166, label: 'Fridge', opt: true, art: () => coldSprite('fridge', 3), tip: 'Blocks and packets keep about ten times as long in the fridge.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [6, 2, 1]] } };
+export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie'], ['butter', 'Butter']];
 // Build 339: how the farm runs itself, for a beginner: water, power, picking and sowing, on the same cards as the kitchen's
 const fit = (key, img) => { if (!SP['fit:' + key]) { const [c, x] = makeCanvas(16, 16), k = Math.min(16 / img.width, 16 / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k); x.imageSmoothingEnabled = false; x.drawImage(img, Math.round((16 - w) / 2), 16 - h, w, h); SP['fit:' + key] = c; } return SP['fit:' + key]; };
 const grow = (k, stage) => cropSprite(SP[k] = SP[k] || makeSpecies(WILD_BASES[k], { name: WILD_NAMES[k] }), stage);
@@ -145,7 +155,34 @@ CARDS.sowing = { machine: { nodes: [
   { x: 176, y: 166, label: 'The plan', opt: true, art: () => planIcon(), tip: 'P opens the planting plan: pick blocks on the map, then the crop each sows. A bed changes over when it next comes free.' },
   { x: 72, y: 166, label: 'Compost', opt: true, art: () => compostBinIcon(), tip: 'Bags in the chest too: the planter works one into each bed it sows, for bigger crops.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 3, 1], [6, 2, 1]] } };
-export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing']];
+// Build 363: the animals and the sun
+CARDS.hens = { machine: { nodes: [
+  { x: 40, y: 88, label: 'Coop', art: () => coopIcon(), tip: 'Set a coop on open grass. Each hen needs 4 tiles of open grass near it to roam, or she lays nothing.' },
+  { x: 124, y: 88, label: 'Hens', art: () => henIcon(1), tip: 'Hens come from the catalogue: click the coop with one to move her in. Six to a coop.' },
+  { x: 208, y: 88, label: 'Grain', art: () => crop('corn'), tip: 'Each hen eats a grain a night: click the coop with grain for its dish, or set a feeder near it (a belt can fill a feeder).' },
+  { x: 296, y: 88, label: 'Eggs', big: true, art: () => henEggIcon(), tip: 'Each night a hen lays an egg named for the grain she ate, worth twice it. Take them from the coop, or let a belt beside it carry them away.' },
+  { x: 208, y: 166, label: 'Sell', art: () => stationIcon('dcrate'), tip: 'Eggs go in a delivery crate for the truck.' },
+  { x: 112, y: 166, label: 'Rooster', opt: true, art: () => roosterIcon(1), tip: 'With a rooster about, now and then a hen sits on an egg and a chick hatches. Fences make a pen they share.' },
+  { x: 40, y: 166, label: 'Butcher', opt: true, art: () => birdCrateIcon(), tip: 'Picked up into a crate, birds can go to the butcher at the market: sold as they are, or cut.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [6, 1, 1]] } };
+CARDS.cows = { machine: { nodes: [
+  { x: 40, y: 88, label: 'Barn', art: () => barnSprite(1, 1), tip: 'Set a barn on open grass. Each cow needs 9 tiles of open grass near it to graze, or she gives no milk.' },
+  { x: 124, y: 88, label: 'Cows', art: () => cowSprite(0, 0, 'cow'), tip: 'Cows come from the catalogue: click the barn with one to move her in. Four to a barn.' },
+  { x: 208, y: 88, label: 'Grain', art: () => crop('corn'), tip: 'A cow eats three grain a night, from the barn\'s trough or a feeder near it. Short of grain, she gives no milk.' },
+  { x: 296, y: 88, label: 'Milk', big: true, art: () => milkIcon(), tip: 'Fed and grazing, a cow gives up to three bottles a night into the churn, named for the grain. It goes off in three days: sell it, cook with it, or keep it in the fridge.' },
+  { x: 208, y: 166, label: 'Sell', art: () => stationIcon('dcrate'), tip: 'Milk goes in a delivery crate for the truck. A belt beside the barn carries it away.' },
+  { x: 112, y: 166, label: 'Bull', opt: true, art: () => cowSprite(2, 0, 'bull'), tip: 'With a bull grazing with them, now and then a cow is in calf: a calf is born nine nights later.' },
+  { x: 40, y: 166, label: 'Forklift', opt: true, art: () => fit('forklift', forkliftSprite()), tip: 'On the forklift, click a cow at grass to lift her, then a barn with room to let her in.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [6, 1, 1]] } };
+CARDS.solar = { machine: { nodes: [
+  { x: 40, y: 88, label: 'Panels', art: () => solarSprite(2), tip: 'Solar panels make power from the sun: the most at noon, nothing at night, less under cloud and in winter.' },
+  { x: 124, y: 88, label: 'Cable', art: () => cableSprite(10, true), tip: 'Solar cable, its own wire along the ground: the panels on it charge every battery on it.' },
+  { x: 208, y: 88, label: 'Battery', art: () => batterySprite(3), tip: 'Set a battery beside a generator, on the cable. What the generator supplies comes out of it first.' },
+  { x: 296, y: 88, label: 'Generator', big: true, art: () => stationIcon('generator'), tip: 'The generator still feeds the line and sets how much power it gets. With charge in its battery it burns no fuel at all.' },
+  { x: 296, y: 166, label: 'Machines', art: () => stationIcon('picker'), tip: 'Everything on its power line runs as before.' },
+  { x: 176, y: 166, label: 'Fuel', opt: true, art: () => fuelIcon(), tip: 'On a dark week the battery runs flat and the generator burns fuel again: keep a little in it.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 3, 1]] } };
+export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power']];
 
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
 export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };

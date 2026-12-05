@@ -4200,6 +4200,25 @@ await test('Build 362: milk in the kitchen: a splash makes a soup creamy (a crea
   const X0 = 3, Y0 = 3; s.world.tiles[Y0 * s.world.w + X0].obj = { kind: 'cutboard', pie: { dough: { shape: 'pastry', flour: [{ species: wheat.id, q: 0, qty: 3 }] }, fill: [], jam: [], sugar: 0, lid: null } }; s.inventory.slots[0] = { ...item }; s.player.x = X0 + 0.5; s.player.y = Y0 + 1.5; assert.match(S.fillPie(s, X0, Y0, 0, 1).msg, /soup and bread/);
   const belt = () => [asPile({ ...item, qty: 2 })]; assert.equal(S.factoryTake(s, { kind: 'stockpot', ...S.STATIONS.stockpot.make() }, belt()), 2); assert.equal(S.factoryTake(s, { kind: 'kettle', ...S.STATIONS.kettle.make() }, belt()), 0);
 });
+await test('Build 363: butter: the churn on power makes a block from three bottles an hour, worth more than the milk; wrapped in butter paper it is a packet the van takes; in pastry it is flaky (a better pie), in a loaf rich', async () => {
+  const { salePrice } = await import('../src/economy.js'), s = newFarm(1), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, corn = mk('corn'), wheat = mk('wheat'), V = { onion: mk('onion'), potato: mk('potato') }, KC = CONFIG.kitchen.churn;
+  const w = s.world, T = (x, y) => w.tiles[y * w.w + x]; let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2].every(dx => [0, 1].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };
+  const { x, y } = at; T(x, y).obj = { kind: 'generator', level: 0, fuel: 5 }; T(x + 1, y).line = true; T(x + 1, y).kfloor = true; T(x + 1, y).obj = { kind: 'churn', ...S.STATIONS.churn.make() }; s.lineRev = (s.lineRev || 0) + 1; s.player.x = x + 1.5; s.player.y = y + 1.5;
+  const o = T(x + 1, y).obj, milk = { kind: 'milk', species: corn.id, q: 0, made: s.minutes, qty: 7 }; s.inventory.slots[0] = { ...milk };
+  assert.ok(S.loadChurn(s, x + 1, y, 0).ok); assert.equal(S.churnMilk(o), 7); assert.ok(S.machinePowered(s, x + 1, y));
+  S.churnTick(s, KC.mins - 1); assert.equal(S.churnButter(o), 0); S.churnTick(s, 1); assert.equal(S.churnButter(o), 1); assert.equal(S.churnMilk(o), 4); S.churnTick(s, KC.mins); S.churnTick(s, KC.mins); assert.equal(S.churnButter(o), 2, 'one bottle left over waits');
+  const block = { kind: 'butter', species: corn.id, q: 0, made: s.minutes, qty: 1 }, bv = salePrice(s, block); assert.ok(Math.abs(bv - salePrice(s, { ...milk, qty: 1 }) * KC.per * KC.mult) < 0.01, 'worth more than its milk');
+  assert.ok(!S.coldTakes({ kind: 'crop' }) && S.coldTakes(block)); assert.ok(S.keepOf(block).fridge < 0.2, 'keeps far longer in the fridge');
+  // sold only wrapped: the crate won't take a block; wrapped, a packet the dispatch crate and van take
+  assert.match(S.wrapButter(s, x + 1, y).msg, /butter paper/); addItem(s.inventory, { kind: 'bpaper', qty: 12 }); const r = S.wrapButter(s, x + 1, y); assert.ok(r.ok, r.msg); assert.equal(S.churnButter(o), 0);
+  const pk = s.inventory.slots.find(i => i?.kind === 'dish' && i.dish === 'butter'); assert.equal(pk.qty, 2); assert.ok(Math.abs(pk.each - bv) < 0.01); assert.match(pk.name, /Butter/); assert.equal(S.dishType('butter'), 'butter');
+  // in a dough
+  const d = (shape, extra) => S.judgeBread(s, { shape, flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: shape === 'pastry' ? 5 : 7, salt: 3, yeast: shape === 'pastry' ? 0 : 2, knead: 100, proof: 90 });
+  const bu = { species: corn.id, q: 0, qty: 2, butter: 1, made: s.minutes }; assert.ok(d('pastry', [bu]).pairs.some(p => p.k === 'flaky')); assert.ok(d('loaf', [bu]).pairs.some(p => p.k === 'rich')); assert.equal(d('loaf', [bu]).feel, d('loaf', []).feel, 'butter is not water');
+  const pie = extra => S.judgePie(s, { shape: 'pastry', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: 5, salt: 3, knead: 100, pie: { fill: [{ species: V.onion.id, q: 0, qty: 6 }, { species: V.potato.id, q: 0, qty: 6 }], jam: [], lid: 'vented' } });
+  assert.ok(pie([bu]).score > pie([]).score, 'a butter crust makes a better pie'); assert.ok(pie([bu]).total > pie([]).total);
+  assert.deepEqual(S.ingItem(s, S.ingPile(block, 1)), block);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
