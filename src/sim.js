@@ -21,7 +21,7 @@ import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHe
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
 import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
 export * from './hens.js';   // Build 316
-import { newBarn, cowNight, barnTiles, milkIn } from './cows.js';
+import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
@@ -2548,6 +2548,7 @@ export function putInBarrow(state, slotIndex, n = Infinity) {
 export function makeForklift(x, y) { return { x, y, crates: [], mounted: false }; }
 export function mountForklift(state) {
   const f = state.forklift; if (!f) return fail('No forklift');
+  if (f.mounted && f.thing?.kind === 'cattle') return fail('Let her into a barn first: click one with room');   // Build 361
   if (f.mounted) { f.mounted = false; f.x = state.player.x - 0.5; f.y = state.player.y - 0.5; return { ok: true, msg: '', float: 'Off' }; }
   if (state.carrying) return fail('Put down what you carry first');
   if (state.barrow?.held) return fail('Let go of the barrow first');
@@ -2577,9 +2578,19 @@ export function forkLiftThing(state, x, y) {
   f.thing = t.obj; t.obj = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1;
   return { ok: true, msg: '', float: 'Lifted, as it is' };
 }
+// Build 361: a cow (a bull, a calf) out at grass comes up onto the forks as she is, and goes into any barn with room
+export function forkLiftCow(state, bx, by, i) {
+  const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const o = tileAt(state.world, bx, by)?.obj, b = o?.kind === 'barn' && o.herd[i]; if (!b) return fail('');
+  if (f.thing || f.crates.length) return fail('The forks are full'); if (!cowsOut(state)) return fail('The cattle are in the barn for the night');
+  const p = cowPos(state, bx, by, i, grazeOf(state).get(by * state.world.w + bx) || []); if (Math.hypot(p.x - state.player.x, p.y - state.player.y) > CONFIG.player.reach + 1.2) return fail('Too far');
+  f.thing = { kind: 'cattle', level: b.look || 0, b }; o.herd.splice(i, 1); state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: '', float: `Lifted the ${cowWord(state, b).toLowerCase()}` };
+}
 export function forkSetThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted || !f.thing) return fail('Nothing on the forks');
   if (!inReach(state, x, y)) return fail('Too far');
+  if (f.thing.kind === 'cattle') { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('She goes into a barn: click one with room');   // Build 361
+    if (o.herd.length >= CONFIG.cows.perBarn) return fail(`A barn houses ${CONFIG.cows.perBarn} cattle`); o.herd.push(f.thing.b); f.thing = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Into the barn' }; }
   const o = f.thing, it = { kind: o.kind, qty: 1, ...(o.level != null ? { level: o.level } : {}) }, keep = state.inventory.slots, sel = state.selected;
   state.inventory.slots = [...keep, it]; let r;   // placed by the rules for a new one of its kind, from a pocket of its own, then swapped for the one on the forks
   try { r = useItem(state, keep.length, x, y); } finally { state.inventory.slots = keep; state.selected = sel; }

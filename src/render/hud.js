@@ -141,6 +141,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'coop') return coopIcon();
   if (it.kind === 'barn') return barnIcon();   // Build 360
   if (it.kind === 'cow' || it.kind === 'bull') return cowIcon(it.kind, it.kind === 'bull' ? 2 : 0);
+  if (it.kind === 'cattle') return cowIcon('cow', it.level || 0);   // Build 361: a cow on the forks
   if (it.kind === 'milk') return milkIcon();
   if (it.kind === 'withered') return witheredSprite();
   if (it.kind === 'pulled') { const sp = species[it.species]; return sp ? cropSprite(sp, it.unknown ? 1 : 2, 0) : witheredSprite(); }

@@ -4174,6 +4174,16 @@ await test('Build 360: cows: a barn on open grass, shut till the gate; each cow 
   // milk rides belts as a pile and keeps its age
   assert.equal(asPile({ kind: 'milk', species: corn.id, q: 0, made: 5, qty: 2 }).product, 'milk'); assert.equal(S.pileItem(asPile({ kind: 'milk', species: corn.id, q: 0, made: 5, qty: 2 })).made, 5);
 });
+await test('Build 361: the forklift lifts a cow off the pasture as she is and lets her into another barn with room; you cannot get off with her on the forks', async () => {
+  const s = newFarm(5), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], corn = byName(s, 'Sweetcorn'); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 11 * 60;
+  const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 5; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  tile(bx, by).obj = { ...S.newBarn(), herd: [{ look: 4, born: 0, yield: 0.95, fed: { species: corn.id, q: 0 } }] }; tile(bx + 5, by).obj = S.newBarn(); s.beltRev = (s.beltRev || 0) + 1;
+  s.forklift = S.makeForklift(bx, by + 1); s.player.x = bx + 0.5; s.player.y = by + 1.5; assert.ok(S.mountForklift(s).ok);
+  const p = S.cowPos(s, bx, by, 0, S.grazeOf(s).get(by * Wd.w + bx)); s.player.x = p.x; s.player.y = p.y + 0.3;
+  assert.ok(S.forkLiftCow(s, bx, by, 0).ok); assert.equal(tile(bx, by).obj.herd.length, 0); assert.equal(s.forklift.thing.kind, 'cattle');
+  assert.match(S.mountForklift(s).msg, /barn first/); s.player.x = bx + 5.5; s.player.y = by + 1.5; assert.match(S.forkSetThing(s, bx + 4, by).msg, /barn/);
+  assert.ok(S.forkSetThing(s, bx + 5, by).ok); const moved = tile(bx + 5, by).obj.herd[0]; assert.equal(moved.look, 4); assert.equal(moved.yield, 0.95, 'as she was'); assert.equal(s.forklift.thing, null); assert.ok(S.mountForklift(s).ok);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

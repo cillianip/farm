@@ -274,6 +274,7 @@ export class Game {
     if (this.state.carrying) return this.placeCarried();
     if (this.state.forklift?.mounted && !this.forkAnim) {   // Build 225: on the forklift, a machine comes up whole and goes down whole
       const s = this.state, F = s.forklift, tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty);
+      { const K = !F.thing && !F.crates.length && this.cowAtMouse(); if (K) { const r = S.forkLiftCow(s, K.x, K.y, K.i); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, s.player.x, s.player.y - 1, '#f6c453'); this.sound.play('pickup'); this.save(); } return; } }   // Build 361: a cow onto the forks
       if (F.thing) { const r = S.forkSetThing(s, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return; }
       if (t?.obj && !['chest', 'dcrate'].includes(t.obj.kind)) { const r = S.forkLiftThing(s, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }
     }
@@ -1762,7 +1763,7 @@ export class Game {
         const fy = py + 19 * u0 - L * u0, mx = fx + (left ? 2 : 12) * u0, tx = fx + (left ? -5 : 12) * u0;
         ctx.fillStyle = '#5c6273'; ctx.fillRect(mx, fy - 7 * u0, 2 * u0, 8 * u0); ctx.fillStyle = '#8b93a6'; ctx.fillRect(mx + (left ? u0 : 0), fy - 7 * u0, u0, 7 * u0);   // the carriage on the mast
         ctx.fillStyle = '#c2c8d6'; ctx.fillRect(tx, fy, 9 * u0, u0); ctx.fillStyle = '#5c6273'; ctx.fillRect(tx, fy + u0, 9 * u0, u0);   // the forks
-        for (let i = 0; i < list.length; i++) crateAt(ctx, crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true, S.crateSize(s)), fx + (left ? -6 : 13) * u0, fy - 8 * u0 - i * 6 * u0, 9 * u0, 8 * u0); return;
+        for (let i = 0; i < list.length; i++) { if (list[i] === F.thing && F.thing) ctx.drawImage(itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species), fx + (left ? -7 : 12) * u0, fy - 9 * u0, 11 * u0, 11 * u0); else crateAt(ctx, crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true, S.crateSize(s)), fx + (left ? -6 : 13) * u0, fy - 8 * u0 - i * 6 * u0, 9 * u0, 8 * u0); } return;   // Build 361: a machine (or a cow) rides side on as its icon, not as a crate
       }
       if ((S.isTired(s) || (doze && (now - E.at) % 1000 > 500)) && !s.carrying && !p.sit) {   // worn out: the head sinks a pixel into the shoulders, and a drop of sweat (Build 338: sleepy, it nods)
         ctx.drawImage(spr, 0, 10, 16, PLAYER_H - 10, px, py + 10 * u0, T, (PLAYER_H - 10) * u0);
