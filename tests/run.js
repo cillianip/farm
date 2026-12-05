@@ -4144,6 +4144,11 @@ await test('Build 358: solar: panels on the solar cable charge the batteries on 
   g.fuel = 0; b.charge = 40; const rep = S.sleep(s); assert.ok(!rep.fuel?.dry, 'running on the battery is not running dry');
   T(x + 4, y + 1).obj = null; s.lineRev++; assert.equal(S.cableAt(s, x + 3, y + 1).panels, 2);
 });
+await test('Build 359: solar is late in the game: panels, batteries and cable are shut in the catalogue until the farm has sold the gate', async () => {
+  const CA = await import('../src/catalog.js'), s = newFarm(1), row = id => CA.catalog(s).find(i => i.id === id);
+  s.lifetime = 1000; for (const id of ['solar', 'battery', 'cable']) assert.match(row(id).blocked || '', /Opens once the farm has sold/, id);
+  s.lifetime = CONFIG.solar.gate; for (const id of ['solar', 'battery', 'cable']) assert.equal(row(id).blocked, null, id);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 358,
+  build: 359,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -110,11 +110,12 @@ export const CONFIG = {
   tower: { name: 'Water Tower', head: 900, fuelPerDay: 3, tank: 60, fee: 4000, moveShare: 0.1 } },
   // Fuel is a thing you carry: the catalogue sells it by the can, you pour cans into a generator or an engine, and each
   // running one burns `fuelPerDay` cans a night. A tank holds `tank` cans. Empty, the machine stops until you fill it.
-  fuel: { price: 8, packSize: 5, tank: 7, litres: 20, co2PerLitre: 2.68 },
+  fuel: { price: 8, packSize: 5, tank: 7, litres: 20, co2PerLitre: 2.68 },   // Build 349: a can is 20 litres of diesel; burning a litre gives 2.68 kg of CO2
   // Build 358: solar. Panels on the solar cable charge the batteries on the same run of it, by daylight (`day`, a curve
   // through noon), the sky (clear at `clear` humidity or under, `dim` less at `clear` + `cloudy`) and the season. A battery
   // hooked to a generator beside it pays for what that generator supplies, in power-hours, before any fuel burns.
-  solar: { panel: { price: 80, power: 2 }, battery: { price: 500, holds: 80 }, cable: { packSize: 10, packPrice: 25 }, day: [6, 20], clear: 30, cloudy: 60, dim: 0.7, season: [0.9, 1, 0.7, 0.45] },   // Build 349: a can is 20 litres of diesel; burning a litre gives 2.68 kg of CO2
+  solar: { gate: 50000, panel: { price: 300, power: 2 }, battery: { price: 2000, holds: 80 }, cable: { packSize: 10, packPrice: 25 },   // Build 359: late in the game: shut till the farm has sold `gate`, so the early farm still fuels by hand
+    day: [6, 20], clear: 30, cloudy: 60, dim: 0.7, season: [0.9, 1, 0.7, 0.45] },
   // Build 349: clean water. The well and the pipes from it give brackish water: crops grow on it as they always have, but
   // a bed watered clean (through a water filter on the line, from a water tank filled clean, or by rain, which washes the
   // salt down: rainKeep is the share of it left) yields up to `yield` more. Brackish water to drink quenches, then leaves you
