@@ -128,7 +128,7 @@ export function addHen(state, slotIndex, x, y) {
   if (!inReach(state, x, y)) return fail('Too far');
   if (o.hens.length >= H().perCoop) return fail(`A coop houses ${H().perCoop} birds`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1;
-  o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? henDay(state) - H().boughtAge, meals: it.meals ?? CONFIG.butcher.bands[1].meals, lay: it.lay ?? boughtLay(x, y, o.born),   // Build 335: bought grown
+  o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? henDay(state) - H().boughtAge, meals: it.meals ?? CONFIG.butcher.bands[1].meals, lay: it.lay ?? boughtLay(x, y, o.born), ...(it.meals == null ? { dn: CONFIG.butcher.bands[1].meals, worth: CONFIG.butcher.bands[1].meals * H().boughtFeed, diet: {} } : {}),   /* Build 364: the meals she had before your farm count as plain feed, so one dear meal can't make her dear */   // Build 335: bought grown
     ...(it.fed ? { fed: it.fed } : {}) });   // Build 332: as she was, or bought grown
   const happy = happyHens(state, x, y, o);
   return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} birds: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'Hens need grain: click the coop with some, or set a feeder by it', float: it.kind === 'rooster' ? 'The rooster moves in' : 'A hen moves in' };
@@ -209,21 +209,22 @@ export function crateToBarrow(state) {
 export function henNight(state) {
   let laid = 0, hungry = 0, cramped = 0, full = 0, hatched = 0, grown = 0; const day = henDay(state), HC = H();
   for (const { x, y, t } of coopTiles(state)) {
-    const o = t.obj, happy = happyHens(state, x, y, o), src = sources(state, x, y, o), sitting = o.sitting; let broody = sitting ? 1 : 0;
+    const o = t.obj, happy = happyHens(state, x, y, o), src = sources(state, x, y, o), sitting = o.sitting; let broody = sitting ? 1 : 0, sat = false;   // Build 364: a clutch only comes on while the hen on it is fed
     o.hens.forEach((b, i) => {
       const list = src.find(l => l.length), g = list?.[0]; if (!g) { if (!b.chick && !isRooster(b)) hungry++; return; }
       g.qty--; if (!g.qty) list.shift(); eatMeal(state, b, g); b.fed = { species: g.species, q: g.q || 0 }; b.meals = (b.meals || 0) + 1;
+      if (b.chick) b.gn = (b.gn ?? Math.max(0, day - (b.born ?? day) - 1)) + 1;   // Build 364: a chick grows only on the nights it is fed
       if (b.chick || isRooster(b)) return;
       if (i >= happy) { cramped++; return; }
-      if (broody) { broody--; return; }   // she is sitting on the clutch
+      if (broody) { broody--; sat = true; return; }   // she is sitting on the clutch
       if (hashString(`lay${x},${y},${i},${day}`) % 1000 >= layOf(b) * (pastBest(state, b) ? HC.oldLay : 1) * 1000) return;   // Build 337: her laying gene (and age)
       if (!o.sitting && o.hens.length < HC.perCoop && roosterWith(state, x, y, o) && hashString(`brood${x},${y},${day}`) % 100 < HC.broody * 100) { const F = flockAt(state, x, y), dads = (F.pen ? F.coops.map(q => q.t.obj) : [o]).flatMap(c => c.hens.filter(r => isRooster(r) && !r.chick)), dad = dads[hashString(`dad${x},${y},${day}`) % dads.length];
         o.sitting = { species: g.species, q: g.q || 0, nights: 0, mum: { look: b.look || 0, lay: layOf(b) }, dad: { look: dad.look || 0, lay: layOf(dad) } }; return; }   // Build 336: natural: a rooster about, room for a chick, and now and then
       if (eggsIn(o) >= HC.nestHolds) { full++; return; }
       addPile(o.eggs, g, 1); laid++;
     });
-    if (sitting) { sitting.nights++; if (sitting.nights >= HC.hatchNights) { delete o.sitting; if (o.hens.length < HC.perCoop) { o.born = (o.born || 0) + 1; o.hens.push({ ...inherit(sitting.mum || { look: henLook(x, y, o.born) }, sitting.dad || { look: henLook(x, y, o.born + 1) }, `${x},${y},${o.born}`), ...(hashString(`sex${x},${y},${o.born}`) % 2 ? { sex: 'rooster' } : {}), chick: true, born: day, fed: { species: sitting.species, q: sitting.q } }); hatched++; } } }
-    for (const b of o.hens) if (b.chick && day - (b.born ?? day) >= HC.growNights) { delete b.chick; grown++; }
+    if (sitting && sat) { sitting.nights++; if (sitting.nights >= HC.hatchNights) { delete o.sitting; if (o.hens.length < HC.perCoop) { o.born = (o.born || 0) + 1; o.hens.push({ ...inherit(sitting.mum || { look: henLook(x, y, o.born) }, sitting.dad || { look: henLook(x, y, o.born + 1) }, `${x},${y},${o.born}`), ...(hashString(`sex${x},${y},${o.born}`) % 2 ? { sex: 'rooster' } : {}), chick: true, born: day, fed: { species: sitting.species, q: sitting.q } }); hatched++; } } }
+    for (const b of o.hens) if (b.chick && (b.gn ?? 0) >= HC.growNights) { delete b.chick; delete b.gn; grown++; }
   }
   return laid || hungry || cramped || full || hatched || grown ? { laid, hungry, cramped, full, hatched, grown } : null;
 }

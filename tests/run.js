@@ -4219,6 +4219,21 @@ await test('Build 363: butter: the churn on power makes a block from three bottl
   assert.ok(pie([bu]).score > pie([]).score, 'a butter crust makes a better pie'); assert.ok(pie([bu]).total > pie([]).total);
   assert.deepEqual(S.ingItem(s, S.ingPile(block, 1)), block);
 });
+await test('Build 364: animals with no grain make nothing: a chick or calf grows only on the nights it is fed, a clutch or a calf on the way waits while they go hungry; a bought hen\'s earlier meals count as plain feed at the butcher', async () => {
+  const BU = await import('../src/butcher.js'), s = newFarm(5), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], corn = byName(s, 'Sweetcorn'), HC = CONFIG.hens;
+  const cx = X + 2, cy = Y + 2; for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; } s.beltRev = (s.beltRev || 0) + 1;
+  const day = S.henDay(s); tile(cx, cy).obj = { ...S.newCoop(), hens: [{ look: 0, chick: true, born: day }] }; const o = tile(cx, cy).obj;
+  for (let n = 0; n < HC.growNights + 2; n++) { s.minutes += 1440; S.henNight(s); } assert.ok(o.hens[0].chick, 'never fed: still a chick');
+  for (let n = 0; n < HC.growNights; n++) { o.feed = [{ species: corn.id, q: 0, qty: 1 }]; s.minutes += 1440; S.henNight(s); } assert.ok(!o.hens[0].chick, 'fed: grown');
+  o.hens = [{ look: 0, born: day - 10, meals: 8, lay: 1 }]; o.sitting = { species: corn.id, q: 0, nights: 0, mum: { look: 0 }, dad: { look: 1 } }; s.minutes += 1440; S.henNight(s); assert.equal(o.sitting.nights, 0, 'a hungry hen\'s clutch waits');
+  o.feed = [{ species: corn.id, q: 0, qty: 1 }]; s.minutes += 1440; S.henNight(s); assert.equal(o.sitting.nights, 1);
+  // a bought hen fed one dear meal is not worth that meal fourteen times
+  s.inventory.slots[0] = { kind: 'hen', qty: 1 }; s.player.x = cx + 0.5; s.player.y = cy + 1.5; o.hens = []; delete o.sitting; assert.ok(S.addHen(s, 0, cx, cy).ok); const hen = o.hens[0];
+  const dear = { ...corn, id: 'dear', value: 500 }; s.species.dear = dear; o.feed = [{ species: 'dear', q: 0, qty: 1 }]; S.henNight(s); assert.ok(BU.birdWorth(s, hen) < dear.value * CONFIG.butcher.meatMult * 0.3, 'six plain meals before'); assert.ok(BU.birdWorth(s, hen) > CONFIG.hens.boughtFeed * CONFIG.butcher.meatMult);
+  // a calf the same
+  const bx = X + 8, by = Y + 8; for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 3; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; } s.beltRev++;
+  tile(bx, by).obj = { ...S.newBarn(), herd: [{ look: 0, calf: true, born: S.cowDay(s) }] }; const b = tile(bx, by).obj; for (let n = 0; n < CONFIG.cows.growNights + 2; n++) { s.minutes += 1440; S.cowNight(s); } assert.ok(b.herd[0].calf, 'an unfed calf stays a calf');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

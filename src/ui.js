@@ -1644,7 +1644,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', `Pockets · ${S.carriedCount(s)} things${S.isHeavy(s) ? ' · heavy' : ''}`));
       body.appendChild(grid(s.inventory, chest, 'pocket', 'pocket'));
       const used = chest.slots.filter(Boolean).length;
-      body.appendChild(el('div', 'pc-sec', `${field ? 'Field chest' : 'Chest'} · ${used} / ${chest.slots.length} slots`));
+      body.appendChild(el('div', 'pc-sec', `${barrow ? 'Wheelbarrow' : field ? 'Field chest' : 'Chest'} · ${used} / ${chest.slots.length} slots`));   // Build 364: the barrow said field chest
       body.appendChild(grid(chest, s.inventory, '', 'chest'));
       body.appendChild(el('div', 'pc-note', 'Click a stack to move it across, right-click moves one. Drag a stack onto a slot to put it there. Tools stay on the rack.'));
     }, 'chest');

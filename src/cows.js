@@ -119,21 +119,23 @@ export function cowPos(state, bx, by, i, tiles, minutes = state.minutes) {
 export function cowNight(state) {
   let milked = 0, hungry = 0, cramped = 0, full = 0, born = 0, grown = 0; const day = cowDay(state), CC = C();
   for (const { x, y, t } of barnTiles(state)) {
-    const o = t.obj, happy = happyCows(state, x, y, o), src = sources(state, x, y, o); o.milk = o.milk || [];
+    const o = t.obj, happy = happyCows(state, x, y, o), src = sources(state, x, y, o); let fedMum = false; o.milk = o.milk || [];   // Build 364: a calf on the way only comes on while the cows are fed
     o.herd.forEach((b, i) => {
       const want = b.calf ? 1 : CC.eats; let ate = 0, g = null;
       for (let k = 0; k < want; k++) { const list = src.find(l => l.length), p = list?.[0]; if (!p) break; p.qty--; if (!p.qty) list.shift(); eatMeal(state, b, p); g = { species: p.species, q: p.q || 0 }; ate++; }
       if (g) { b.fed = g; b.meals = (b.meals || 0) + 1; }
+      if (b.calf && ate >= want) b.gn = (b.gn ?? Math.max(0, day - (b.born ?? day) - 1)) + 1;   // Build 364: a calf grows only on the nights it is fed
       if (b.calf || isBull(b)) return;
       if (ate < want) { hungry++; return; }
+      fedMum = true;
       if (i >= happy) { cramped++; return; }
       const n = Math.max(0, Math.round(CC.milk * yieldOf(b) * (cowPastBest(state, b) ? CC.oldMilk : 1)));
       const room = CC.churnHolds - milkIn(o); if (room <= 0) { full++; } else if (n) { const k = Math.min(n, room); const h = o.milk.find(m => m.species === g.species && (m.q || 0) === g.q && Math.floor((m.made || 0) / 1440) === day); if (h) h.qty += k; else o.milk.push({ species: g.species, q: g.q, qty: k, made: Math.round(state.minutes) }); milked += k; }
       if (!o.expecting && o.herd.length < CC.perBarn && bullWith(state, x, y, o) && hashString(`calve${x},${y},${day}`) % 100 < CC.calve * 100) { const F = herdAt(state, x, y), dads = (F.pen ? F.barns.map(q => q.t.obj) : [o]).flatMap(c => c.herd.filter(r => isBull(r) && !r.calf)), dad = dads[hashString(`bull${x},${y},${day}`) % dads.length];
         o.expecting = { nights: 0, species: g.species, q: g.q, mum: { look: b.look || 0, yield: yieldOf(b) }, dad: { look: dad.look || 0, yield: yieldOf(dad) } }; }
     });
-    if (o.expecting) { const e = o.expecting; e.nights++; if (e.nights >= CC.calfNights) { delete o.expecting; if (o.herd.length < CC.perBarn) { o.born = (o.born || 0) + 1; o.herd.push({ ...inheritCow(e.mum, e.dad, `${x},${y},${o.born}`), ...(hashString(`csex${x},${y},${o.born}`) % 2 ? { sex: 'bull' } : {}), calf: true, born: day, fed: { species: e.species, q: e.q } }); born++; } } }
-    for (const b of o.herd) if (b.calf && day - (b.born ?? day) >= CC.growNights) { delete b.calf; grown++; }
+    if (o.expecting && fedMum) { const e = o.expecting; e.nights++; if (e.nights >= CC.calfNights) { delete o.expecting; if (o.herd.length < CC.perBarn) { o.born = (o.born || 0) + 1; o.herd.push({ ...inheritCow(e.mum, e.dad, `${x},${y},${o.born}`), ...(hashString(`csex${x},${y},${o.born}`) % 2 ? { sex: 'bull' } : {}), calf: true, born: day, fed: { species: e.species, q: e.q } }); born++; } } }
+    for (const b of o.herd) if (b.calf && (b.gn ?? 0) >= CC.growNights) { delete b.calf; delete b.gn; grown++; }
   }
   return milked || hungry || cramped || full || born || grown ? { milked, hungry, cramped, full, born, grown } : null;
 }
