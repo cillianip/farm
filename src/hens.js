@@ -106,6 +106,14 @@ export function coopView(state, x, y) {
 }
 // which coops a feeder feeds
 export const coopsFed = (state, x, y) => coopTiles(state).filter(c => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) <= H().feedReach);
+// Build 366: a feeder's card: the grain in it by name, the coops and barns that eat from it, and about how long it lasts
+// if they ate from it alone (a coop's own dish and nearer feeders go first, so it is a rough guide)
+export function feederLine(state, x, y) {
+  const o = tileAt(state.world, x, y)?.obj, f = feedIn(o), coops = coopsFed(state, x, y), barns = objTiles(state, 'barn').filter(c => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) <= CONFIG.cows.feedReach);
+  const kinds = (o?.feed || []).map(p => `${p.qty} ${state.species[p.species]?.name || '?'}${p.q ? ' ' + '★'.repeat(p.q) : ''}`).join(', ');
+  const eat = coops.reduce((a, c) => a + c.t.obj.hens.length, 0) + barns.reduce((a, b) => a + b.t.obj.herd.reduce((k, c) => k + (c.calf ? 1 : CONFIG.cows.eats), 0), 0), who = [coops.length ? `${coops.length === 1 ? 'a coop' : coops.length + ' coops'}` : '', barns.length ? `${barns.length === 1 ? 'a barn' : barns.length + ' barns'}` : ''].filter(Boolean).join(' and ');
+  return `${f} / ${H().feedHolds} grain${kinds ? `: ${kinds}` : ''}. ${who ? `Feeds ${who}${eat && f ? `: about ${Math.floor(f / eat)} ${Math.floor(f / eat) === 1 ? 'night' : 'nights'} on its own` : ''}.` : `Nothing to feed within ${H().feedReach}.`}${f ? '' : ' Empty: fill it with grain, or end a belt at it.'}`;
+}
 // by hand: grain into a feeder, a hen into the coop, the eggs into your pockets
 export function feedFeeder(state, slotIndex, x, y, n = Infinity) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'feeder') return fail('');

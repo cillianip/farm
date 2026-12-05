@@ -6,7 +6,7 @@ import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFacto
 import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
-import { barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
 import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
@@ -81,7 +81,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'chest') src = chestSprite(false, false, item.level || 0);
   else if (item.kind === 'seedrack') src = seedRackIcon();   // Build 195
   else if (item.kind === 'compostbin') src = compostBinIcon();
-  else if (item.kind === 'egg') src = henEggIcon();   // Build 316
+  else if (item.kind === 'egg') src = henEggIcon(eggLook(species[item.species]));   // Build 316
   else if (item.kind === 'hen') src = henIcon(item.level ?? 1);
   else if (item.kind === 'rooster') src = roosterIcon(item.level ?? 1);   // Build 332
   else if (item.kind === 'bird' || item.kind === 'bcrate') src = birdCrateIcon();

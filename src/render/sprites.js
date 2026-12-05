@@ -946,10 +946,15 @@ export function coopSprite(eggs = 0, feed = 0) {
 }
 // An egg (6×7) and a pocket icon of three in straw
 const EGG = ['..oo..', '.ohwo.', '.ohwo.', 'ohwwwo', 'owwwso', 'owwsso', '.oooo.'];
-export const eggSprite = () => sprite('egg3', 6, 7, P => grid(P, EGG, { o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }));
-export const henEggIcon = () => sprite('egg-icon3', 16, 16, P => {
+// Build 366: an egg looks as dear as the grain its hen ate: cream (common), speckled brown (uncommon), pale blue (rare),
+// golden (epic and legendary)
+const EGG_PAL = [{ o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }, { o: '#5a3a1c', w: '#c48a52', h: '#e0ad78', s: '#9a6638' }, { o: '#3f6670', w: '#a9d4dd', h: '#e2f4f7', s: '#7fb2bd' }, { o: '#7a5a12', w: '#f2c94a', h: '#fff2b0', s: '#c99a22' }];
+export const eggLook = sp => Math.min(3, Math.max(0, ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(sp?.tier)));
+const egg = (P, look, ox, oy) => { grid(P, EGG, EGG_PAL[look], ox, oy); if (look === 1) { P.px(ox + 2, oy + 3, '#6e4626'); P.px(ox + 4, oy + 4, '#6e4626'); P.px(ox + 1, oy + 5, '#6e4626'); } if (look === 3) P.px(ox + 2, oy + 1, '#ffffff'); };
+export const eggSprite = (look = 0) => sprite(`egg4:${look}`, 6, 7, P => egg(P, look, 0, 0));
+export const henEggIcon = (look = 0) => sprite(`egg-icon4:${look}`, 16, 16, P => {
   P.rect(2, 11, 12, 3, '#c9a04a'); P.rect(1, 12, 14, 2, '#a8822e'); for (const x of [2, 5, 9, 12]) P.px(x, 11, '#e6c46a');
-  const pal = { o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }; grid(P, EGG, pal, 5, 1); grid(P, EGG, pal, 1, 5); grid(P, EGG, pal, 9, 5);
+  egg(P, look, 5, 1); egg(P, look, 1, 5); egg(P, look, 9, 5);
 });
 export const henIcon = (look = 1) => sprite(`hen-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(henSprite(look, 0), 0, 1));
 export const coopIcon = () => fitIcon('coop', coopSprite(1, 2));

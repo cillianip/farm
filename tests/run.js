@@ -4239,6 +4239,14 @@ await test('Build 365: what\'s new: every build adds its own short lines, newest
   assert.equal(CHANGES[0].build, CONFIG.build, 'this build has its lines in src/changes.js'); assert.ok(CHANGES.every((c, i) => !i || c.build < CHANGES[i - 1].build), 'newest first');
   assert.ok(CHANGES.every(c => c.lines.length && c.lines.every(l => l.length <= 80)), 'short lines'); assert.deepEqual(changesSince(CONFIG.build), []); assert.equal(changesSince(CONFIG.build - 1)[0].build, CONFIG.build);
 });
+await test('Build 366: an egg looks as dear as its grain (four looks by the grain\'s tier); a feeder\'s card names its grain and who eats from it; a coop with grain only in its own dish is not told it has none', async () => {
+  const R = await import('../src/render/sprites.js').catch(() => null); if (R?.eggLook) { assert.deepEqual(['common', 'uncommon', 'rare', 'epic', 'legendary'].map(t => R.eggLook({ tier: t })), [0, 1, 2, 3, 3]); assert.equal(R.eggLook(null), 0); }
+  const s = newFarm(5), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], corn = byName(s, 'Sweetcorn'), cx = X + 2, cy = Y + 2;
+  for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; } s.beltRev = (s.beltRev || 0) + 1;
+  tile(cx, cy).obj = { ...S.newCoop(), hens: [{ look: 0 }, { look: 1 }] }; tile(cx + 2, cy).obj = { ...S.newFeeder(), feed: [{ species: corn.id, q: 1, qty: 10 }] };
+  const line = S.feederLine(s, cx + 2, cy); assert.match(line, /10 Sweetcorn ★/); assert.match(line, /a coop/); assert.match(line, /about 5 nights/);
+  tile(cx + 2, cy).obj = null; tile(cx, cy).obj.feed = [{ species: corn.id, q: 0, qty: 4 }]; assert.equal(S.coopView(s, cx, cy).feed, 4);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

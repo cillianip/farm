@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 366, lines: ['Eggs look as dear as their grain: cream, speckled, blue, golden', 'A feeder\'s card shows its grain, who eats it and how long it lasts', 'A coop with grain in its own dish no longer says it has none'] },
   { build: 365, lines: ['This list: what changed, once after each update', 'How-to cards with short tips'] },
   { build: 364, lines: ['Hungry animals make nothing: chicks and calves only grow when fed', 'A clutch or a calf on the way waits while its mother goes hungry'] },
   { build: 363, lines: ['Butter churn (Kitchen supplies): milk into butter', 'Butter in pastry makes a flaky crust, in a loaf a rich one', 'Wrap butter in butter paper to sell it by the van', 'How-to cards for hens, cows, solar power and butter'] },
