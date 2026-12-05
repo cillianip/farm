@@ -5,7 +5,7 @@
 import { CONFIG } from './config.js';
 import { itemName } from './items.js';
 import { BUILDINGS, vanSpotOf } from './world.js';
-import { pumpWet, machineTiles, machinePowered, linePowered, machineStatus, generatorTiles, generatorTier, generatorBurn, fuelOf, pumpTiles, pumpTier, pipeFed, objTiles, chestTiles, heldCount, beltNet } from './sim.js';
+import { pumpWet, machineTiles, machinePowered, linePowered, machineStatus, generatorTiles, generatorTier, generatorBurn, fuelOf, genFed, chargeOf, genBattery, pumpTiles, pumpTier, pipeFed, objTiles, chestTiles, heldCount, beltNet } from './sim.js';
 import { FACTORY, factoryTiles } from './factory.js';
 import { plantingPlan } from './planting.js';
 import { keepOf, ageOf, isFrozen, isSpoiled, coldTiles, coldOn } from './cold.js';
@@ -17,7 +17,7 @@ export function problems(state) {
   const net = beltNet(state), W = state.world.w, beltBeside = (x, y) => [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => net.dist.has((y + dy) * W + x + dx));
   const out = [], add = (k, icon, name, msg, x, y, key = name + msg) => { const have = out.find(p => p.key === key && Math.hypot(p.x - x, p.y - y) < 14); if (have) have.n++; else out.push({ k, icon, name, msg, x, y, n: 1, key }); };
   // power and fuel first: they explain most of the rest
-  for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; if (o.off) continue; const nm = generatorTier(o).name; if (!fuelOf(o)) add('stop', o, nm, 'out of fuel', x, y); else if (fuelOf(o) <= generatorBurn(state, x, y)) add('soon', o, nm, `fuel for tonight only (${Math.round(fuelOf(o) * 4) / 4} left)`, x, y, nm + 'low'); }
+  for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; if (o.off) continue; const nm = generatorTier(o).name; if (!genFed(state, x, y, o)) add('stop', o, nm, 'out of fuel', x, y); else if (fuelOf(o) && !chargeOf(genBattery(state, x, y)) && fuelOf(o) <= generatorBurn(state, x, y)) add('soon', o, nm, `fuel for tonight only (${Math.round(fuelOf(o) * 4) / 4} left)`, x, y, nm + 'low'); }
   for (const { x, y, t } of pumpTiles(state)) { const o = t.obj; if (pumpTier(o).fuelPerDay && pumpWet(state, x, y) && !fuelOf(o)) add('stop', o, pumpTier(o).name, 'out of fuel', x, y); }
   for (const { x, y, t } of machineTiles(state)) {
     const o = t.obj, nm = itemName(o, state.species); if (o.off || FACTORY.includes(o.kind) || (o.kind === 'stove' || o.kind === 'oven') && !o.heat) continue;

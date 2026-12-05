@@ -125,7 +125,7 @@ CARDS.power = { machine: { nodes: [
   { x: 124, y: 88, label: 'Generator', art: () => stationIcon('generator'), tip: 'It makes power for the line laid from it while it has fuel. A bigger one makes more and burns more.' },
   { x: 208, y: 88, label: 'Power line', art: () => lineSprite(10, true), tip: 'Lay it like pipe, from the generator. Machines standing on it draw power; it can share a tile with pipe and belt.' },
   { x: 296, y: 88, label: 'Machines', big: true, art: () => stationIcon('picker'), pair: () => stationIcon('planter'), tip: 'Pickers, planters, hoppers, dryers: each draws some power. Ask for more than the generator makes and the far ones stop.' },
-  { x: 124, y: 166, label: 'Fuel tank', opt: true, art: () => stationIcon('fueltank'), tip: 'Set beside a generator, it keeps it topped up, and the fuel truck fills it again every night. You never pour again.' }],
+  { x: 124, y: 166, label: 'Fuel tank', opt: true, art: () => stationIcon('fueltank'), tip: 'Set beside a generator, it keeps it topped up. It holds 30 cans: fill it once and the generator runs a good while.' }],
   edges: [[0, 1], [1, 2], [2, 3], [4, 1, 1]] } };
 CARDS.picking = { machine: { nodes: [
   { x: 36, y: 88, label: 'Ripe beds', art: () => wetBed('tomato', 3), tip: 'Ripe crops in a picker\'s reach. One crop to a block keeps it simple.' },

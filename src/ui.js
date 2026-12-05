@@ -69,7 +69,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));
   else if (item.kind === 'fuel') src = fuelIcon();
   else if (item.kind === 'fueltank') src = stationIcon('fueltank');   // Build 247
-  else if (item.kind === 'desal' || item.kind === 'cistern') src = stationIcon(item.kind);   // Build 349
+  else if (['desal', 'cistern', 'solar', 'battery', 'cable'].includes(item.kind)) src = stationIcon(item.kind);   // Build 349 (Build 358: solar)
   else if (item.kind === 'stationplan') src = stationPlanIcon();   // Build 307
   else if (item.kind === 'cover') src = coverIcon();
   else if (item.kind === 'bottle') src = bottleIcon(item.sips ?? 0);
@@ -309,7 +309,9 @@ export class UI {
     } else if (it.kind === 'cistern') {
       html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.clean.cistern.holds} pours</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
     } else if (it.kind === 'fueltank') {
-      html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.fueltank.holds} cans</span></div><div class="pc-note">Stand it on or beside power line: it keeps every generator on that line topped up.</div>`;   // Build 247
+      html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.fueltank.holds} cans</span></div><div class="pc-note">Set it beside a generator: it keeps that one topped up. Fill it by hand.</div>`;   // Build 247 (Build 358)
+    } else if (it.kind === 'solar' || it.kind === 'battery' || it.kind === 'cable') {   // Build 358
+      const SO = CONFIG.solar; html += it.kind === 'solar' ? `<div class="pc-row"><span>Makes</span><span>up to ${SO.panel.power} power in full sun</span></div><div class="pc-note">Set it on solar cable that runs to a battery.</div>` : it.kind === 'battery' ? `<div class="pc-row"><span>Holds</span><span>${SO.battery.holds} power-hours</span></div><div class="pc-note">Set it beside a generator, on solar cable from the panels. Its generator draws on it before it burns fuel.</div>` : `<div class="pc-note">Lay it from the panels to a battery. It runs apart from the power line.</div>`;
     } else if (it.kind === 'fuel') {
       html += `<div class="pc-row"><span>Runs</span><span>a generator or an engine for a night</span></div><div class="pc-row"><span>Tank</span><span>generator ${CONFIG.power.generator.tiers.map(t => t.tank).join(' / ')}, engine ${CONFIG.fuel.tank}</span></div><div class="pc-note">Click a generator or an engine with it in hand to pour cans in, as many as the tank takes. Off, a generator burns nothing. The hoe gives the cans back when it picks the machine up.</div>`;
     } else if (it.kind === 'line') {
@@ -1209,7 +1211,7 @@ export class UI {
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => powerStationSprite(S.generatorLive(s, x, y) ? 1 : 0), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       const f = S.fuelOf(o), burn = S.generatorBurn(s, x, y), sh = S.genShares(s, x, y), drawn = Math.round(sh.reduce((a, q) => a + q.draw, 0) * 10) / 10;
       const row = (a, b) => { const d = el('div', 'pc-row'); d.innerHTML = `<span>${a}</span><span>${b}</span>`; r.appendChild(d); };
-      row('Makes', `${T.power} power`); row('Drawn now', o.off ? 'switched off' : !f ? 'no fuel' : `<b>${drawn}</b> on ${sh.length} ${sh.length === 1 ? 'line' : 'lines'}`); row('Tank', `${S.fuelText(f)} / ${S.fuelTank(o)} cans`); row('Burns', `${S.fuelText(burn)} a night at this load`);
+      row('Makes', `${T.power} power`); row('Drawn now', o.off ? 'switched off' : !S.genFed(s, x, y, o) ? 'no fuel' : `<b>${drawn}</b> on ${sh.length} ${sh.length === 1 ? 'line' : 'lines'}`); row('Tank', `${S.fuelText(f)} / ${S.fuelTank(o)} cans`); row('Burns', `${S.fuelText(burn)} a night at this load`); { const b = S.genBattery(s, x, y); if (b) row('Battery', `${Math.round(S.chargeOf(b))} / ${S.batteryHolds()}: it pays first`); }   // Build 358
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => done(S.toggleGenerator(s, x, y)); r.appendChild(sw);
       if (sh.length > 1) { body.appendChild(el('div', 'pc-sec', 'Its lines · each gets what it draws')); sh.forEach((q, i) => { const d = el('div', 'pc-row'); d.innerHTML = `<span>Line ${i + 1}</span><span>draws ${Math.round(q.draw * 10) / 10} of ${Math.round(q.give * 10) / 10}</span>`; body.appendChild(d); }); }
       this.bigMoveSection(body, x, y, done);

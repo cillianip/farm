@@ -70,6 +70,9 @@ export function itemName(it, species) {
   if (it.kind === 'line') return 'Power line';
   if (it.kind === 'fuel') return 'Fuel';
   if (it.kind === 'fueltank') return 'Fuel tank';   // Build 247
+  if (it.kind === 'cable') return 'Solar cable';   // Build 358
+  if (it.kind === 'solar') return 'Solar panel';
+  if (it.kind === 'battery') return 'Battery';
   if (it.kind === 'desal') return 'Water filter';   // Build 349
   if (it.kind === 'cistern') return 'Water tank';
   if (it.kind === 'stationplan') return "The crew's plan";   // Build 307: where to move the Power Station

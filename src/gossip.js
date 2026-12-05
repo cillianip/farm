@@ -49,7 +49,7 @@ const ODDS = [
   'The butcher says business is slow but tender.',
   'The card dealer at the Root Cellar smiled, for the first time on record. Regulars are alarmed.',
   'The postman reports a week with no dogs. The dog reports a week with no postman.',
-  'The fuel truck driver says tanks of 200 cans were "frankly showing off".',
+  'The old fuel truck driver has taken up beekeeping. He says the bees never ask for a top-up.',
   'A retired farmer remembers when crops grew with no belts, no pickers and nobody watching. "Dark times," she says.',
   'A strawberry left on the seed rack too long is now a raisin with ambitions.',
   'The pineapple has its crown back. "I always had it," the pineapple says.',

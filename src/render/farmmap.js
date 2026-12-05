@@ -131,7 +131,7 @@ export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Bu
       for (const { x, y } of S.fuelTankTiles(state)) { const [px, py] = at(x, y); R(px + 2, py + 1, z - 4, z - 2, '#1c140e'); R(px + 3, py + 2, z - 6, z - 4, '#b84a3c'); }
       for (const { x, y, t } of S.machineTiles(state)) if (t.line) dot(x, y, t.obj.off ? '#8b8478' : S.machinePowered(state, x, y) ? '#7fe07f' : '#e0605a', Math.max(1, Math.round(z / 6)));
     } else if (layer === 'belts') {
-      const ON_BELTS = ['sprinkler', 'pump', 'generator', 'fueltank', 'bigpart', 'desal', 'cistern'];   // what has nothing to do with belts stays dimmed
+      const ON_BELTS = ['sprinkler', 'pump', 'generator', 'fueltank', 'bigpart', 'desal', 'cistern', 'solar', 'battery'];   // what has nothing to do with belts stays dimmed
       for (let y = V.y0; y < V.y1; y++) for (let x = V.x0; x < V.x1; x++) { const t = tileAt(w, x, y); if (t?.belt || (t?.obj && t.t !== 'house' && !ON_BELTS.includes(t.obj.kind))) { const [px, py] = at(x, y); stuff(x, y, px, py, t, true); } }
     }
   }

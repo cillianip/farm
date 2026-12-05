@@ -3769,7 +3769,7 @@ await test('Build 338: a fuel tank holds 30, so a tank left fuller by an older b
   let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2].every(dx => [0, 1, 2].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };
   const { x, y } = at; for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 3; dy++) { T(x + dx, y + dy).tilled = false; T(x + dx, y + dy).crop = null; }
   T(x + 1, y + 1).obj = { kind: 'generator', level: 0, fuel: 0 }; T(x + 2, y + 1).obj = { kind: 'fueltank', fuel: 120 }; s.lineRev = (s.lineRev || 0) + 1;
-  assert.equal(S.fuelDelivery(s), null, 'an old full tank: nothing to buy'); T(x + 2, y + 1).obj.fuel = 4; const r = S.fuelDelivery(s); assert.equal(r.cans, 26); assert.equal(T(x + 2, y + 1).obj.fuel, 30);
+  S.tankTick(s); assert.ok(T(x + 1, y + 1).obj.fuel > 0, 'an old fuller tank still feeds its generator (Build 358: no truck to fill it)');
   const carrot = byName(s, 'Carrot'), p = s.player; p.name = 'Farmer'; addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 3 }); assert.ok(S.dropHeld(s, s.inventory.slots.findIndex(i => i?.kind === 'crop'), true).ok);
   assert.equal(s.drops[0].by, p.uid); assert.equal(s.drops[0].name, 'Farmer'); p.x = s.drops[0].x; p.y = s.drops[0].y; assert.equal(S.pickDrops(s), 0, 'not yours back at once');
   const me = p.uid; p.uid = 'guest'; assert.equal(S.pickDrops(s), 3, 'a friend also called Farmer takes it'); p.uid = me;
@@ -3909,7 +3909,7 @@ await test('Build 318: Q drops what is in hand in front of you; others pick it u
   // someone else picks it up straight away
   assert.ok(S.dropHeld(s, s.inventory.slots.findIndex(i => i?.kind === 'crop'), true).ok); p.uid = 'another'; p.x = s.drops[0].x; p.y = s.drops[0].y; assert.equal(S.pickDrops(s), 5, 'Build 338: another farmer, even one with the same name');
 });
-await test('Build 315: a fuel tank hooks to one generator beside it, a Power Station by any side, one tank each; the fuel truck fills it at night and the paper counts the bill', () => {
+await test('Build 315: a fuel tank hooks to one generator beside it, a Power Station by any side, one tank each (Build 358: filled by hand, no truck)', () => {
   const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000;
   let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2, 3, 4].every(dx => [0, 1, 2].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };
   const { x, y } = at; for (let dx = 0; dx < 5; dx++) for (let dy = 0; dy < 3; dy++) { T(x + dx, y + dy).tilled = false; T(x + dx, y + dy).crop = null; }
@@ -3917,12 +3917,9 @@ await test('Build 315: a fuel tank hooks to one generator beside it, a Power Sta
   s.player.x = x + 1.5; s.player.y = y + 2.5; addItem(s.inventory, { kind: 'fueltank', qty: 2 }); const ti = () => s.inventory.slots.findIndex(it => it?.kind === 'fueltank');
   assert.ok(S.useItem(s, ti(), x + 2, y + 1).ok); assert.deepEqual([S.tankGen(s, x + 2, y + 1).x, S.tankGen(s, x + 2, y + 1).side], [x + 1, 3], 'hooked to the one west of it');
   assert.match(S.useItem(s, ti(), x, y + 1).msg, /tank already/, 'one tank a generator');
-  // the night: the generator burns, the truck fills the tank, the tank tops the generator back up
-  const m = s.money, rep = S.sleep(s), tk = T(x + 2, y + 1).obj;
-  assert.equal(tk.fuel + T(x + 1, y + 1).obj.fuel >= CONFIG.power.fueltank.holds, true); assert.ok(rep.fuelBill && rep.fuelBill.bill > 0); assert.equal(Math.round(rep.fuelBill.cans * CONFIG.fuel.price * 100) / 100, rep.fuelBill.bill);
-  assert.ok(m - s.money >= rep.fuelBill.bill - 0.01, 'paid'); assert.equal(S.nightNet({ fuelBill: { bill: 10 } }), -10);
-  // short of money: only what it can pay
-  tk.fuel = 0; s.money = 16; const r2 = S.fuelDelivery(s); assert.equal(r2.cans, 2); assert.equal(r2.short, 1); assert.equal(s.money, 0);
+  // Build 358: no fuel truck: the tank is a store you fill by hand, and it tops its generator up
+  const m = s.money, rep = S.sleep(s), tk = T(x + 2, y + 1).obj; assert.ok(!rep.fuelBill, 'no truck'); assert.equal(tk.fuel || 0, 0); assert.ok(m - s.money < 50, 'no fuel bill');
+  addItem(s.inventory, { kind: 'fuel', qty: 3 }); for (let k = 0; k < 3; k++) assert.ok(S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === 'fuel'), x + 2, y + 1).ok); assert.equal(T(x + 1, y + 1).obj.fuel, 3, 'poured into the tank, it goes on to the generator');
   // a Power Station by any of its four tiles
   T(x + 2, y + 1).obj = null; const P = { x: x + 3, y }; T(P.x, P.y).obj = { kind: 'generator', level: 2, station: true, fuel: 0 }; for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) T(P.x + dx, P.y + dy).obj = { kind: 'bigpart', ax: P.x, ay: P.y };
   T(x + 4, y + 2).obj = { kind: 'fueltank', fuel: 50 }; s.lineRev++; const g = S.tankGen(s, x + 4, y + 2); assert.ok(g && g.x === P.x && g.y === P.y, 'under its bottom-right tile');
@@ -4125,6 +4122,27 @@ await test('Build 357: raw chicken goes off: cut at the butcher it carries the m
   const leg = { kind: 'meat', product: 'leg', species: corn.id, q: 0, level: 2, made: s.minutes - 100, qty: 2 }; assert.equal(S.pileItem(asPile(leg)).made, leg.made, 'its age rides the belt'); assert.equal(S.ingItem(s, S.ingPile(leg, 2)).made, leg.made, 'and the pot');
   assert.notEqual(itemKey(leg), itemKey({ ...leg, made: leg.made - 2 * 1440 }), 'different days stack apart');
   const old = { inventory: { slots: [{ kind: 'meat', product: 'leg', species: corn.id, q: 0, qty: 1 }] } }; S.stampOld({ ...s, ...old, chest: { slots: [] }, world: { tiles: [] } }); assert.equal(old.inventory.slots[0].made, s.minutes, 'meat from before starts fresh now');
+});
+await test('Build 358: solar: panels on the solar cable charge the batteries on it by the sun; a battery hooked to a generator pays for what it supplies before any fuel burns, so a generator with no fuel runs on it; flat, it stops', async () => {
+  const s = newFarm(41), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 5000;
+  let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2, 3, 4].every(dx => [0, 1, 2].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj; }))) at = { x, y };
+  const { x, y } = at; for (let dx = 0; dx < 5; dx++) for (let dy = 0; dy < 3; dy++) { T(x + dx, y + dy).tilled = false; T(x + dx, y + dy).crop = null; }
+  s.player.x = x + 2.5; s.player.y = y + 2.5; const use = (kind, X, Y, extra = {}) => { s.player.x = X + 0.5; s.player.y = Y + 1.5; addItem(s.inventory, { kind, qty: 1, ...extra }); return S.useItem(s, s.inventory.slots.findIndex(it => it?.kind === kind), X, Y); };
+  T(x, y + 1).obj = { kind: 'generator', level: 0, fuel: 0 }; T(x, y + 2).line = true; T(x + 1, y + 2).line = true; T(x + 1, y + 2).obj = { kind: 'hopper' }; s.lineRev++;
+  assert.match(use('battery', x + 3, y + 1).msg, /beside a generator/); assert.ok(use('battery', x + 1, y + 1).ok); assert.deepEqual([S.batteryGen(s, x + 1, y + 1).x, S.batteryGen(s, x + 1, y + 1).y], [x, y + 1]);
+  for (const X of [x + 1, x + 2, x + 3, x + 4]) { const r = use('cable', X, y + 1); assert.ok(r.ok, r.msg); } for (const X of [x + 2, x + 3, x + 4]) assert.ok(use('solar', X, y + 1).ok);
+  assert.deepEqual(S.cableAt(s, x + 3, y + 1), { c: S.cableAt(s, x + 3, y + 1).c, panels: 3, batteries: 1 });
+  const g = T(x, y + 1).obj, b = T(x + 1, y + 1).obj; assert.ok(!S.genFed(s, x, y + 1), 'no fuel, no charge: dead'); assert.ok(!S.machinePowered(s, x + 1, y + 2));
+  // a sunny noon: the panels charge the battery, and the generator runs on it
+  s.humidity = 25; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 13 * 60; assert.ok(S.sunOf(s) > 0.8); S.solarTick(s, 60); assert.ok(b.charge > 4 && b.charge <= 3 * CONFIG.solar.panel.power, 'an hour of three panels'); assert.ok(S.genFed(s, x, y + 1)); assert.ok(S.machinePowered(s, x + 1, y + 2), 'the hopper runs on the sun');
+  const c0 = b.charge; S.meterFuel(s, 60); assert.ok(b.charge < c0, 'its generator draws on it'); assert.ok(!g.run, 'and no fuel was counted');
+  // at night nothing charges; flat, the generator stops; with fuel it burns again
+  s.minutes += 10 * 60; assert.equal(S.sunOf(s), 0); const c1 = b.charge; S.solarTick(s, 60); assert.equal(b.charge, c1); b.charge = 0.01; S.meterFuel(s, 60); assert.equal(b.charge, 0); assert.ok(!S.genFed(s, x, y + 1)); assert.ok(!S.machinePowered(s, x + 1, y + 2), 'flat and no fuel: dark');
+  g.fuel = 2; s.lineRev++; S.meterFuel(s, 60); assert.ok(g.run > 0, 'on fuel again'); b.charge = S.batteryHolds(); s.lineRev++; g.run = 0; S.meterFuel(s, 60); assert.ok(!g.run, 'charged: the fuel waits');
+  // cloud and winter dim the sun; the night with a charged battery is not a dry generator
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 13 * 60; const clear = S.sunOf(s); s.humidity = 80; assert.ok(S.sunOf(s) < clear * 0.5);
+  g.fuel = 0; b.charge = 40; const rep = S.sleep(s); assert.ok(!rep.fuel?.dry, 'running on the battery is not running dry');
+  T(x + 4, y + 1).obj = null; s.lineRev++; assert.equal(S.cableAt(s, x + 3, y + 1).panels, 2);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

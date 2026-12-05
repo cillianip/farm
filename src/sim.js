@@ -467,6 +467,7 @@ export function tick(state, dtMinutes, opts = {}) {
     if (state.truck?.midday && hourOf(state) >= CONFIG.truck.midday.hour && hourOf(state) < 20 && state.truck.noonDay !== dayOf(state)) { const r = middayRun(state); if (r && !r.empty) state.noonRun = r; }   // Build 218
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
+  solarTick(state, dtMinutes);   // Build 358: the sun into the batteries
   meterFuel(state, dtMinutes);   // Build 247
   if (state.ex) exClock(state);   // Build 311: the Exchange trades every half hour of the market's day
   crockTick(state, dtMinutes);   // Build 248: yeast works day and night
@@ -868,6 +869,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.kfloor) { if (!hasRoom(state.inventory, { kind: 'kfloor', qty: 1 })) return fail('No pocket free'); addItem(state.inventory, { kind: 'kfloor', qty: 1 }); t.kfloor = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Floor up' }; }   // Build 242: the floor first, then what runs under it   // Build 342: no energy: moving your own floor isn't work
     // under a bed they stay put: flatten the bed first, then the hoe lifts them
     if (t.pipe && !t.tilled) { if (!hasRoom(state.inventory, { kind: 'pipe', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'pipe', qty: 1 }); t.pipe = false; state.pipeRev = (state.pipeRev || 0) + 1; return { ok: true, msg: '', float: 'Pipe up' }; }
+    if (t.cable) { if (!hasRoom(state.inventory, { kind: 'cable', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'cable', qty: 1 }); t.cable = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Cable up' }; }   // Build 358
     if (t.line && !t.tilled) { if (!hasRoom(state.inventory, { kind: 'line', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'line', qty: 1 }); t.line = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Line up' }; }
     if (t.track) return fail('The track stays a track');
     if (!isOwnedFarmland(state.world, x, y)) return fail(t.t === 'grass' ? 'Not your land' : '');
@@ -931,7 +933,7 @@ export function useItem(state, slotIndex, x, y) {
     { const sp = tankSpot(state, x, y); if (!sp.ok) return fail(sp.msg); }   // Build 315: beside the generator it feeds
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1); t.tilled = false; t.fert = null; t.obj = { kind: 'fueltank', fuel: 0 }; state.lineRev = (state.lineRev || 0) + 1;
-    return { ok: true, msg: 'Hooked up: the fuel truck fills it tonight, or pour fuel in now', float: 'Set' };
+    return { ok: true, msg: 'Hooked up: pour fuel in, and it keeps its generator topped up', float: 'Set' };
   }
   if (item.kind === 'stationplan') {   // Build 307: where the crew should move the station to (its top-left tile)
     const from = { x: item.ax, y: item.ay }, st = bigAt(state, from.x, from.y); if (!st || st.x !== from.x || st.y !== from.y) { removeFromSlot(state.inventory, slotIndex, 1); return fail('It is not where the plan was drawn'); }
@@ -984,6 +986,20 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1);
     t.line = true; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: '', float: (linePowered(state, x, y) ? 'Laid' : 'Laid (dead)') + (t.tilled ? ' under the bed' : '') };
+  }
+  // Build 358: solar cable on open ground (not under a bed); a panel or a battery stands on your own land, a battery beside a generator
+  if (item.kind === 'cable') {
+    if (!isCleared(state.world, x, y) || t.t !== 'grass') return fail('Cable goes on clear ground'); if (t.tilled) return fail('Not under a bed: flatten it first');
+    if (t.cable) return fail('Cable is already laid here'); if (!spend(state, E.place)) return fail('Too tired');
+    removeFromSlot(state.inventory, slotIndex, 1); t.cable = true; state.lineRev = (state.lineRev || 0) + 1;
+    return { ok: true, msg: '', float: 'Laid' };
+  }
+  if (item.kind === 'solar' || item.kind === 'battery') {
+    if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || (isCleared(state.world, x, y) && t.t === 'grass' && !isTruckTile(x, y, state.truck?.level))) || t.track || t.crop || t.obj || t.belt || t.tilled) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on your own land');
+    if (item.kind === 'battery') { const sp = tankSpot(state, x, y, 'battery'); if (!sp.ok) return fail(sp.msg); }
+    if (!spend(state, E.place)) return fail('Too tired');
+    removeFromSlot(state.inventory, slotIndex, 1); t.fert = null; t.obj = item.kind === 'battery' ? { kind: 'battery', charge: 0 } : { kind: 'solar' }; state.lineRev = (state.lineRev || 0) + 1;
+    return { ok: true, msg: t.cable ? '' : item.kind === 'solar' ? 'Lay solar cable under it to a battery' : 'Hooked up: lay solar cable under it from the panels', float: 'Set' };
   }
   if (item.kind === 'fuel') {
     if (!burnsFuel(t.obj) && t.obj?.kind !== 'fueltank') return fail(t.obj?.kind === 'pump' ? 'It burns nothing' : 'Fuel goes into a generator, an engine or a fuel tank');
@@ -1464,40 +1480,74 @@ const N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 // count for as long as they ran), and charged at night by the day's average. `run` is the share-minutes, `runMins` the day's.
 export function meterFuel(state, dtMinutes) {
   const net = lineNet(state), G = CONFIG.power.generator;
-  for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; o.runMins = (o.runMins || 0) + dtMinutes; if (!o.off && fuelOf(o)) o.run = (o.run || 0) + dtMinutes * Math.max(G.idleBurn, Math.min(1, net.genLoad.get(y * state.world.w + x) || 0)); }
+  for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; o.runMins = (o.runMins || 0) + dtMinutes; if (o.off) continue; const b = genBattery(state, x, y); if (!fuelOf(o) && !chargeOf(b)) continue;
+    const share = Math.max(G.idleBurn, Math.min(1, net.genLoad.get(y * state.world.w + x) || 0)); let cover = 0;
+    if (chargeOf(b)) { const need = generatorTier(o).power * share * dtMinutes / 60, take = Math.min(chargeOf(b), need); b.charge = Math.round((chargeOf(b) - take) * 1000) / 1000; b.gave = Math.round(((b.gave || 0) + take) * 1000) / 1000; cover = need ? take / need : 1; if (!chargeOf(b)) state.lineRev = (state.lineRev || 0) + 1; }   // Build 358: the battery pays first
+    if (fuelOf(o)) o.run = (o.run || 0) + dtMinutes * share * (1 - cover); }
 }
+// ---------- solar (Build 358) ----------
+// Panels stand on the solar cable and charge every battery on the same run of it, evenly, as far as each has room; past
+// that the sun goes to waste. A battery hooked to the generator beside it (as a fuel tank is) pays for what that
+// generator supplies, idle draw and all, before any fuel burns; the generator still sets how much its line gets.
+export const chargeOf = o => o?.charge || 0;
+export const batteryHolds = () => CONFIG.solar.battery.holds;
+export function sunOf(state) {
+  const S = CONFIG.solar, h = hourOf(state), [a, b] = S.day; if (h <= a || h >= b) return 0;
+  const cloud = Math.max(0, Math.min(1, (humidityOf(state) - S.clear) / S.cloudy));
+  return Math.round(Math.sin(Math.PI * (h - a) / (b - a)) * (1 - S.dim * cloud) * S.season[seasonIndex(state)] * 1000) / 1000;
+}
+export const panelNow = state => Math.round(CONFIG.solar.panel.power * sunOf(state) * 100) / 100;   // what one panel makes this minute
+// the runs of solar cable, cached with the line network
+const CAB = new WeakMap();
+export function cableNet(state) {
+  const w = state.world, rev = state.lineRev || 0, hit = CAB.get(state); if (hit && hit.rev === rev && hit.w === w) return hit;
+  const comp = new Map(); let n = 0;
+  for (let i = 0; i < w.tiles.length; i++) { if (!w.tiles[i].cable || comp.has(i)) continue; const c = n++; comp.set(i, c); const q = [i];
+    while (q.length) { const j = q.pop(), x = j % w.w, y = (j - x) / w.w; for (const [dx, dy] of N4) { const k = (y + dy) * w.w + x + dx, t = tileAt(w, x + dx, y + dy); if (t?.cable && !comp.has(k)) { comp.set(k, c); q.push(k); } } } }
+  const panels = new Array(n).fill(0), bats = Array.from({ length: n }, () => []);
+  for (const { x, y, t } of objTiles(state, 'solar')) { const c = comp.get(y * w.w + x); if (c != null) panels[c]++; }
+  for (const { x, y, t } of objTiles(state, 'battery')) { const c = comp.get(y * w.w + x); if (c != null) bats[c].push({ x, y }); }
+  const net = { rev, w, comp, panels, bats }; CAB.set(state, net); return net;
+}
+export const cableAt = (state, x, y) => { const net = cableNet(state), c = net.comp.get(y * state.world.w + x); return c == null ? null : { c, panels: net.panels[c], batteries: net.bats[c].length }; };
+export function solarTick(state, dtMinutes) {
+  const p = panelNow(state); if (p <= 0) return; const net = cableNet(state), H = batteryHolds();
+  for (let c = 0; c < net.panels.length; c++) { if (!net.panels[c] || !net.bats[c].length) continue;
+    let left = net.panels[c] * p * dtMinutes / 60, list = net.bats[c].map(({ x, y }) => tileAt(state.world, x, y).obj).filter(b => chargeOf(b) < H);
+    while (left > 1e-9 && list.length) { const each = left / list.length; left = 0; for (const b of list) { const take = Math.min(each, H - chargeOf(b)); if (!chargeOf(b) && take > 0) state.lineRev = (state.lineRev || 0) + 1; b.charge = Math.round((chargeOf(b) + take) * 1000) / 1000; b.got = Math.round(((b.got || 0) + take) * 1000) / 1000; left += each - take; } list = list.filter(b => chargeOf(b) < H - 1e-6); } }
+}
+// a generator runs while it has fuel or its battery has charge
+export const genFed = (state, x, y, o = tileAt(state.world, x, y)?.obj) => !!o && (fuelOf(o) > 0 || chargeOf(genBattery(state, x, y)) > 0);
 export function generatorNight(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (!o?.runMins) return o?.off ? 0 : generatorBurn(state, x, y); return Math.ceil(generatorTier(o).fuelPerDay * Math.min(1, (o.run || 0) / o.runMins) * 4 - 1e-6) / 4; }
 // Build 247: the fuel tank tops up its generator whenever it has room. Build 315: it hooks to one generator beside it (a
 // Power Station by any of its four tiles), and a generator takes one tank: tanks claim in tile order, each the first free
-// one north, east, south, west. The fuel truck fills every hooked tank at night (see fuelDelivery).
+// one north, east, south, west. Build 358: no fuel truck any more: you fill a tank by hand.
 export const fuelTankTiles = state => objTiles(state, 'fueltank');
 export const inTank = o => Math.floor((o?.fuel || 0) * 100) / 100;
 const LINKS = new WeakMap();
-export function tankLinks(state) {
-  const w = state.world, key = `${state.lineRev || 0}:${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`, c = LINKS.get(state); if (c?.key === key && c.w === w) return c.map;
+export const tankLinks = state => hookLinks(state, 'fueltank');
+// Build 358: a battery hooks to a generator the same way, one each (a generator can have a tank and a battery)
+export const batteryLinks = state => hookLinks(state, 'battery');
+function hookLinks(state, kind) {
+  const w = state.world, key = `${state.lineRev || 0}:${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`; let all = LINKS.get(state); if (!all || all.w !== w) LINKS.set(state, all = { w }); const c = all[kind]; if (c?.key === key) return c.map;
   const used = new Set(), map = new Map();
-  for (const { x, y } of fuelTankTiles(state)) for (let i = 0; i < 4; i++) {
+  for (const { x, y } of objTiles(state, kind)) for (let i = 0; i < 4; i++) {
     const nx = x + N4[i][0], ny = y + N4[i][1], n = tileAt(w, nx, ny), g = isGenerator(n) ? { x: nx, y: ny } : stationAt(state, nx, ny); if (!g) continue;
     const gk = g.y * w.w + g.x; if (used.has(gk)) continue; used.add(gk); map.set(y * w.w + x, { x: g.x, y: g.y, t: tileAt(w, g.x, g.y), side: i }); break;
   }
-  LINKS.set(state, { key, w, map }); return map;
+  all[kind] = { key, map }; return map;
 }
 export const tankGen = (state, x, y) => tankLinks(state).get(y * state.world.w + x) || null;
-// a free generator beside this tile for a tank to hook to, or why not
-export function tankSpot(state, x, y) {
-  const w = state.world, taken = new Set([...tankLinks(state).entries()].filter(([k]) => k !== y * w.w + x).map(([, g]) => g.y * w.w + g.x)); let near = false;
+export const batteryGen = (state, x, y) => batteryLinks(state).get(y * state.world.w + x) || null;
+// the battery hooked to the generator at x, y (a station by its top-left tile), or null
+export const genBattery = (state, x, y) => { for (const [k, g] of batteryLinks(state)) if (g.x === x && g.y === y) return state.world.tiles[k].obj; return null; };
+// a free generator beside this tile for a tank (or a battery) to hook to, or why not
+export function tankSpot(state, x, y, kind = 'fueltank') {
+  const w = state.world, taken = new Set([...hookLinks(state, kind).entries()].filter(([k]) => k !== y * w.w + x).map(([, g]) => g.y * w.w + g.x)); let near = false;
   for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, g = isGenerator(tileAt(w, nx, ny)) ? { x: nx, y: ny } : stationAt(state, nx, ny); if (!g) continue; near = true; if (!taken.has(g.y * w.w + g.x)) return { ok: true, g }; }
-  return { ok: false, msg: near ? 'That generator has a tank already: one each' : 'Set it beside a generator: it hooks to that one' };
+  return { ok: false, msg: near ? `That generator has a ${kind === 'battery' ? 'battery' : 'tank'} already: one each` : 'Set it beside a generator: it hooks to that one' };
 }
 export function tankFeeds(state, x, y) { const g = tankGen(state, x, y); return g ? [{ x: g.x, y: g.y, t: g.t }] : []; }
-// Build 315: the fuel truck at night: every hooked tank back to full at the catalogue's price a can, as far as the money goes
-export function fuelDelivery(state) {
-  const P = CONFIG.fuel.price, H = CONFIG.power.fueltank.holds; let cans = 0, bill = 0, short = 0;
-  for (const { x, y, t } of fuelTankTiles(state)) { if (!tankGen(state, x, y)) continue;
-    const want = Math.max(0, H - (t.obj.fuel || 0)), n = Math.min(want, Math.max(0, Math.floor(state.money / P * 100) / 100)); if (n < want) short++; if (n <= 0) continue;
-    const b = Math.round(n * P * 100) / 100; t.obj.fuel = Math.round(((t.obj.fuel || 0) + n) * 100) / 100; state.money = Math.max(0, Math.round((state.money - b) * 100) / 100); cans += n; bill += b; }
-  return cans || short ? { cans: Math.round(cans * 100) / 100, bill: Math.round(bill * 100) / 100, short } : null;
-}
 export function tankTick(state) {
   for (const { x, y, t } of fuelTankTiles(state)) { if (!t.obj.fuel) continue;
     for (const g of tankFeeds(state, x, y)) { const o = g.t.obj, give = Math.min(t.obj.fuel, fuelTank(o) - fuelOf(o)); if (give <= 0) continue; if (!fuelOf(o)) state.lineRev = (state.lineRev || 0) + 1; o.fuel = fuelOf(o) + give; t.obj.fuel = Math.round((t.obj.fuel - give) * 100) / 100; if (!t.obj.fuel) break; } }
@@ -1689,7 +1739,7 @@ export function lineNet(state) {
   }
   const cap = new Array(nComp).fill(0), dist = new Map(), queue = [], stations = [], gives = new Map();
   for (const { x, y, t } of generatorTiles(state)) {
-    if (t.obj.off || !fuelOf(t.obj)) continue;   // switched off or out of fuel: no power
+    if (t.obj.off || !genFed(state, x, y, t.obj)) continue;   // switched off, or out of fuel and charge: no power
     const seen = new Set(), gen = t.obj;
     for (const [X, Y] of genReach(gen, x, y)) { const t = tileAt(w, X, Y), k = idx(X, Y); if (!t?.line) continue; seen.add(comp.get(k)); if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } }
     if (isStation(gen)) { stations.push({ k: idx(x, y), comps: [...seen], P: generatorTier(gen).power }); continue; }   // Build 307: shared out below, once the lines' draw is known
@@ -1708,7 +1758,7 @@ export function lineNet(state) {
       P.comps.forEach((c, i) => { cap[c] += g[i]; }); gives.set(P.k, P.comps.map((c, i) => [c, g[i]])); } }
   for (const [k, d] of demand) { const c = comp.get(k); if (used[c] + d <= cap[c] + 1e-9) { used[c] += d; on.add(k); } }
   const genLoad = new Map();   // Build 210: how much of each running generator's power its lines draw (0..1)
-  for (const { x, y, t } of generatorTiles(state)) { if (t.obj.off || !fuelOf(t.obj)) continue; const G = gives.get(idx(x, y)) || [], P = generatorTier(t.obj).power;
+  for (const { x, y, t } of generatorTiles(state)) { if (t.obj.off || !genFed(state, x, y, t.obj)) continue; const G = gives.get(idx(x, y)) || [], P = generatorTier(t.obj).power;
     genLoad.set(idx(x, y), P ? G.reduce((a, [c, g]) => a + g * (cap[c] ? Math.min(1, used[c] / cap[c]) : 0), 0) / P : 0); }   // what it gives each line × the share of that line drawn
   const net = { rev, w, comp, dist, cap, used, on, genLoad, gives }; POW.set(state, net);
   return net;
@@ -1717,7 +1767,7 @@ export const linePowered = (state, x, y) => !!tileAt(state.world, x, y)?.line &&
 export const machinePowered = (state, x, y) => lineNet(state).on.has(y * state.world.w + x);
 // Build 307: what a generator gives each line it touches, and how much of that the line draws: [{ c, give, draw }]
 export function genShares(state, x, y) { const net = lineNet(state), k = y * state.world.w + x; return (net.gives.get(k) || []).map(([c, g]) => ({ c, give: g, draw: net.cap[c] ? g * Math.min(1, net.used[c] / net.cap[c]) : 0 })); }
-export const generatorLive = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return !!o && !o.off && fuelOf(o) > 0 && genReach(o, x, y).some(([X, Y]) => tileAt(state.world, X, Y)?.line); };
+export const generatorLive = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return !!o && !o.off && genFed(state, x, y, o) && genReach(o, x, y).some(([X, Y]) => tileAt(state.world, X, Y)?.line); };
 // The switch on a generator: off, it makes no power and burns no fuel.
 export function toggleGenerator(state, x, y) {
   const t = tileAt(state.world, x, y); if (!isGenerator(t)) return fail('');
@@ -2732,9 +2782,9 @@ export function sleep(state, opts = {}) {
     const burn = (obj, n) => { if (!fuelOf(obj)) { dry++; return; } obj.fuel = Math.max(0, obj.fuel - n); cans += n; if (!obj.fuel) dry++; };
     for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pumpWet(state, x, y)) burn(t.obj, pumpTier(t.obj).fuelPerDay);
     tankTick(state);
-    for (const { x, y, t } of generatorTiles(state)) { const n = generatorNight(state, x, y); if (n) burn(t.obj, n); else if (!t.obj.off && !fuelOf(t.obj)) dry++; t.obj.run = 0; t.obj.runMins = 0; }   // Build 210: by what its line draws; Build 247: over the whole day
-    report.fuelBill = fuelDelivery(state); if (report.fuelBill) { D.fuelBill = report.fuelBill.bill; if (report.fuelBill.short) note('farm', `The fuel truck could not fill ${report.fuelBill.short === 1 ? 'a tank' : report.fuelBill.short + ' tanks'}: the money ran short.`); }   // Build 315
-    tankTick(state);
+    for (const { x, y, t } of generatorTiles(state)) { const n = generatorNight(state, x, y); if (n) burn(t.obj, n); else if (!t.obj.off && !fuelOf(t.obj) && !chargeOf(genBattery(state, x, y))) dry++; t.obj.run = 0; t.obj.runMins = 0; }   // Build 210: by what its line draws; Build 247: over the whole day
+    tankTick(state);   // Build 358: no fuel truck any more: a tank is a store you fill by hand
+    for (const { t } of objTiles(state, 'battery')) { t.obj.got = 0; t.obj.gave = 0; }   // the day's in and out, for its card
     for (const { x, y } of fuelTankTiles(state)) { const T = tankNights(state, x, y); if (T.gens && T.nights < 3) note('farm', `A fuel tank is low: ${T.nights === 0 ? 'less than a night' : T.nights === 1 ? 'one night' : T.nights + ' nights'} left for its generator.`); }
     { const hn = henNight(state); if (hn) { report.hens = hn;   // Build 316
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);

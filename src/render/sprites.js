@@ -696,7 +696,7 @@ export function fitIcon(key, img) {
 }
 export const pumpIcon = (level = 0) => fitIcon(`pump${level}`, pumpSprite(level, 0));
 export const stationIcon = kind =>   // a digit on a tiered machine (picker2) picks its tier
-  kind === 'desal' ? fitIcon('desal', desalSprite(true, 0)) : kind === 'cistern' ? fitIcon('cistern', cisternSprite(3, true)) : kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'fueltank' ? fitIcon('fueltank', fuelTankSprite(3)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : lineSprite(10, false);
+  kind === 'desal' ? fitIcon('desal', desalSprite(true, 0)) : kind === 'cistern' ? fitIcon('cistern', cisternSprite(3, true)) : kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'fueltank' ? fitIcon('fueltank', fuelTankSprite(3)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : kind === 'solar' ? fitIcon('solar', solarSprite(2)) : kind === 'battery' ? fitIcon('battery', batterySprite(3)) : kind === 'cable' ? cableSprite(10, true) : lineSprite(10, false);
 // Belt: a dark rubber band on a frame, 8 wide, running to each neighbour in `mask` (1 up, 2 right, 4 down, 8 left),
 // drawn over pipe and line. `dir` is the way it carries (0 up, 1 right, 2 down, 3 left; -1 still): chevrons point
 // that way and `frame` (0–3) slides them along. A still belt shows plain treads.
@@ -1040,6 +1040,38 @@ export function emoteBubble(id) {
 }
 // Build 247: the fuel tank (16×24): a red drum up on steel legs, banded, a sight glass showing how full, the hose and its
 // nozzle hung at the side. fill 0..4
+// Build 358: a solar panel (16×20) on its stand, tilted to the sun, a glint on its cells while it makes power (sun 0..2)
+export function solarSprite(sun = 0) {
+  return sprite(`solar${sun}`, 16, 20, P => {
+    const fr = '#a7afbf', frD = '#5c6273', cell = '#1d3566', grid = '#36589a', glint = '#a9ccff';
+    P.rect(1, 18, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(3, 12, 1, 7, frD); P.rect(12, 12, 1, 7, frD); P.rect(7, 13, 2, 6, frD); P.px(7, 13, fr); P.rect(3, 15, 10, 1, frD);   // the stand
+    P.rect(1, 3, 14, 10, fr); P.rect(1, 12, 14, 1, frD); P.rect(15, 4, 1, 8, frD);
+    P.rect(2, 4, 12, 8, cell); for (const x of [5, 8, 11]) P.rect(x, 4, 1, 8, grid); for (const y of [6, 9]) P.rect(2, y, 12, 1, grid);
+    if (sun) { P.px(3, 5, glint); P.px(4, 5, glint); P.px(3, 4, glint); if (sun > 1) { P.px(9, 7, glint); P.px(10, 7, glint); P.px(12, 10, glint); } }
+  });
+}
+// Build 358: a battery (16×18): a squat green box, its terminals on top, four bars for its charge (fill 0..4)
+export function batterySprite(fill = 0) {
+  return sprite(`battery${fill}`, 16, 18, P => {
+    const body = '#3f5a4c', hi = '#5f8270', lo = '#2a3d33', deep = '#1c2a23';
+    P.rect(1, 16, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(1, 5, 14, 11, body); P.rect(1, 5, 14, 1, hi); P.rect(1, 6, 1, 9, hi); P.rect(14, 6, 1, 10, lo); P.rect(1, 15, 14, 1, deep);
+    P.rect(3, 3, 3, 2, '#b84a3c'); P.px(4, 2, '#e07f72'); P.rect(10, 3, 3, 2, '#3a3f4d'); P.px(11, 2, '#8b93a6');   // + and -
+    P.rect(4, 8, 9, 5, deep); for (let i = 0; i < 4; i++) P.rect(5 + i * 2, 9, 1, 3, i < fill ? (fill === 1 ? '#e0762a' : '#7bd88f') : '#2f4239');
+  });
+}
+// Build 358: solar cable along the ground, off to one side of the posts (1 up, 2 right, 4 down, 8 left); its marks light while the sun runs in it
+export function cableSprite(mask = 0, live = false) {
+  return sprite(`cable${mask}${live ? 'l' : ''}`, 16, 16, P => {
+    const c = '#22222b', h = live ? '#e8c35a' : '#4b4b58', sh = 'rgba(20,15,10,0.25)';
+    const H = (a, b) => { P.rect(a, 13, b - a, 1, c); P.rect(a, 14, b - a, 1, sh); for (let x = a + 1; x < b; x += 4) P.px(x, 13, h); };
+    const V = (a, b) => { P.rect(4, a, 1, b - a, c); P.rect(5, a, 1, b - a, sh); for (let y = a + 1; y < b; y += 4) P.px(4, y, h); };
+    if (mask & 8) H(0, 5); if (mask & 2) H(4, 16); if (mask & 1) V(0, 14); if (mask & 4) V(13, 16);
+    if (!mask) { P.rect(2, 11, 5, 1, c); P.rect(2, 14, 5, 1, c); P.rect(2, 11, 1, 4, c); P.rect(6, 11, 1, 4, c); }   // a coil, laid on its own
+    P.rect(3, 12, 3, 3, c); P.px(4, 13, h);   // the joint
+  });
+}
 export function fuelTankSprite(fill = 0) {
   return sprite(`fueltank${fill}`, 16, 24, P => {
     const red = '#b84a3c', hi = '#e07f72', lo = '#8f3730', deep = '#6a2620', steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d';
