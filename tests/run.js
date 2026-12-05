@@ -4080,6 +4080,30 @@ await test('Build 353: a bird is worth the average of everything it ate, named f
   const m = { kind: 'meat', product: 'breast', ...BU.asMeat(s, trick), qty: 2 }; m.kind = 'meat'; const pile = asPile(m), back = S.pileItem(pile);
   assert.equal(back.f, m.f); assert.ok(Math.abs(salePrice(s, back) - birdValue(s, m) * CONFIG.butcher.cuts.breast) < 0.01); assert.notEqual(itemKey(m), itemKey({ ...m, f: undefined }), 'mixes stack apart');
 });
+await test('Build 355: chicken in the kitchen: breasts and legs in soup, pie and bread, bones in soup for stock; raw chicken ruins a dish; never a whole bird, never jam; the machines take it too', async () => {
+  const { salePrice } = await import('../src/economy.js');
+  const s = newFarm(1), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; s.species[sp.id] = sp; return sp; }, corn = mk('corn'), wheat = mk('wheat'), V = Object.fromEntries(['onion', 'potato', 'carrot', 'bean'].map(k => [k, mk(k)]));
+  const meat = (cut, qty) => ({ species: corn.id, q: 0, qty, meat: cut, level: 2 }), veg = () => [['onion', 6], ['potato', 6], ['carrot', 4], ['bean', 4]].map(([k, q]) => ({ species: V[k].id, q: 0, qty: q, cut: 1 }));
+  const cook = (pot, mins) => { const o = { dish: 'soup', pot, water: 24, salt: 6, heat: 2 }, H = S.heatOf(o); for (let m = 0; m < mins; m++) { S.soupTick(o, H, 1); o.allMins = (o.allMins || 0) + 1; } return S.judgeSoup(s, o); };
+  const plain = cook(veg(), 40), chick = cook([...veg(), meat('breast', 2), meat('leg', 2)], 40), pink = cook([...veg(), meat('breast', 2), meat('leg', 2)], 4);
+  assert.match(chick.name, /Chicken/); assert.ok(chick.pairs.some(p => p.k === 'chicken'), chick.note); assert.ok(chick.each > plain.each, 'chicken makes a dearer tub');
+  assert.equal(pink.pairs[0].k, 'pink'); assert.ok(pink.score < chick.score - 0.3, 'still pink: ruined'); assert.match(pink.note, /pink/);
+  assert.equal(S.bitWord({ ...meat('breast', 1), soft: 2.5 }), 'dry and stringy'); assert.equal(S.bitWord({ ...meat('leg', 1), soft: 2.5 }), 'tender', 'legs forgive');
+  assert.ok(Math.abs(S.richnessOf({ pot: [{ ...meat('bones', 1), soft: 1 }], water: 2 }) - CONFIG.kitchen.meat.stock * S.richnessOf({ pot: [{ species: V.potato.id, q: 0, qty: 1, soft: 1 }], water: 2 })) < 0.01, 'bones make stock');
+  const item = { kind: 'meat', product: 'leg', species: corn.id, q: 0, level: 2, f: 0.8, qty: 3 }; assert.deepEqual(S.ingItem(s, S.ingPile(item, 3)), item, 'in the pot and back, as it was');
+  assert.ok(Math.abs(S.pilePrice(s, S.ingPile(item, 1)) - salePrice(s, { ...item, qty: 1 })) < 1e-9, 'worth what the butcher pays');
+  // never a whole bird, never jam; bones only in soup
+  const X = 3, Y = 3, t = s.world.tiles[Y * s.world.w + X]; t.obj = { kind: 'stove', ...S.STATIONS.stove.make() }; s.inventory.slots[0] = { kind: 'meat', product: 'whole', species: corn.id, q: 0, level: 2, qty: 1 };
+  assert.match(S.addToPot(s, X, Y, 0, 1).msg, /whole bird/); s.inventory.slots[0] = { ...item, product: 'breast' }; assert.ok(S.addToPot(s, X, Y, 0, 3).ok); assert.match(S.setHeat(s, X, Y, 2).msg, /not a jam/);
+  assert.match(S.meatRefusal({ kind: 'meat', product: 'bones' }, false), /stock/); assert.equal(S.meatRefusal({ kind: 'meat', product: 'bones' }, true), null);
+  // pie and bread: baked pale, the chicken is still pink
+  const pie = baked => S.judgePie(s, { shape: 'pastry', flour: [{ species: wheat.id, q: 0, qty: 12 }], water: 6, salt: 3, knead: 100, baked, pie: { fill: [meat('breast', 4), { species: V.onion.id, q: 0, qty: 4 }, { species: V.potato.id, q: 0, qty: 4 }], jam: [], lid: 'vented' } });
+  assert.match(pie(30).note, /pink/); assert.equal(pie(72).pink, 1); assert.match(pie(72).name, /Chicken/); assert.equal(pie(72).style, 'savoury');
+  const loaf = S.judgeBread(s, { shape: 'flat', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra: [meat('leg', 3)], water: 6, salt: 3, knead: 100, baked: 30 }); assert.ok(loaf.pairs.some(p => p.k === 'pink'));
+  // machines: the soup kettle takes bones off a belt; the pie filler takes breasts but not bones; the jam kettle takes none
+  const belt = (cut, n) => [asPile({ ...item, product: cut, qty: n })], sp = { kind: 'stockpot', ...S.STATIONS.stockpot.make() }, pf = { kind: 'piefill', ...S.STATIONS.piefill.make() }, kt = { kind: 'kettle', ...S.STATIONS.kettle.make() };
+  assert.equal(S.factoryTake(s, sp, belt('bones', 2)), 2); assert.equal(sp.pot[0].meat, 'bones'); assert.equal(S.factoryTake(s, pf, belt('bones', 2)), 0); assert.equal(S.factoryTake(s, pf, belt('breast', 2)), 2); assert.equal(S.factoryTake(s, kt, belt('leg', 2)), 0);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

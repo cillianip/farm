@@ -4,10 +4,10 @@
 // of the field chests on its power line, like a planter's seeds.
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
-import { addItem, removeFromSlot, itemKey } from './items.js';
+import { addItem, removeFromSlot, itemKey, asPile } from './items.js';
 import { objTiles, machinePowered, storesFor, heldCount, pipeFed } from './sim.js';
 import { judgeBread, breadOf, flourOf, riseRate, mixTint, breadColours, noteBread, lead, flourItem } from './bakery.js';
-import { addPile, ensureKitchen, partsOf, cutQuick, choppedItem, ingItem, judge, noteDish, potColours, labelOf, leadOf, judgeSoup, soupTick, soupColours, croutonOk, bite, biteOf } from './kitchen.js';
+import { addPile, ensureKitchen, partsOf, cutQuick, choppedItem, ingItem, judge, noteDish, potColours, labelOf, leadOf, judgeSoup, soupTick, soupColours, croutonOk, bite, biteOf, meatRefusal } from './kitchen.js';
 import { isSpoiled, isFrozen, isPoor } from './cold.js';
 import { judgePie, pieColours, notePie, LID_ORDER, piesOf, lidBake } from './pie.js';   // Build 296
 
@@ -57,9 +57,9 @@ const listOf = o => POTS.includes(o.kind) ? o.pot = o.pot || [] : o.extra = o.ex
 function takeCrops(state, o, load, side) {   // off a belt (or by hand, side null): as many as the batch, and that side, still want
   let moved = 0; const split = sideSum(o) > 0, S = factorySet(o), list = listOf(o), got = o.got = o.got || {};
   for (let i = 0; i < load.length;) {
-    const it = load[i]; if (it.g?.kind === 'flour' || !ingOf(state, it, 1)) { i++; continue; }
+    const it = load[i]; if (it.g?.kind === 'flour' || !ingOf(state, it, 1, o.kind)) { i++; continue; }
     const left = cropsWanted(o) - sum(list), k0 = side != null ? side : split ? [0, 1, 2, 3].find(j => (S['s' + j] || 0) > (got[j] || 0)) : null; if (left <= 0 || (split && k0 == null)) break;
-    const k = Math.min(left, it.qty, split ? (S['s' + k0] || 0) - (got[k0] || 0) : Infinity); if (k <= 0) break; addPile(list, ingOf(state, it, k)); if (k0 != null) got[k0] = (got[k0] || 0) + k; it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else if (side != null) i++;
+    const k = Math.min(left, it.qty, split ? (S['s' + k0] || 0) - (got[k0] || 0) : Infinity); if (k <= 0) break; addPile(list, ingOf(state, it, k, o.kind)); if (k0 != null) got[k0] = (got[k0] || 0) + k; it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else if (side != null) i++;
   }
   return moved;
 }
@@ -71,7 +71,9 @@ export const kettleHeat = o => K().heats[kettleSet(o).heat];
 // the batch as it will be: what is in the pot now, the sugar and the timing it is set to
 export const kettleJudge = (state, o) => { const s = kettleSet(o); return judge(state, { dish: 'jam', pot: o.pot || [], sugar: o.done > 0 ? o.sugar || 0 : s.sugar * Math.min(1, sum(o.pot) / Math.max(1, cropsWanted(o))), done: Math.max(o.done || 0, s.until), slowShare: o.allMins ? (o.slowMins || 0) / o.allMins : s.heat === 1 ? 1 : 0 }); };
 // an ingredient as a belt brings it: a crop, or chopped (off a chopper); null for anything else
-const ingOf = (state, it, qty) => it.g?.kind === 'chopped' ? (isSpoiled(it.g, state.minutes) ? null : { species: it.g.species, q: it.g.q || 0, qty, cut: 1, made: it.g.made, ...(it.g.size > 1 ? { size: it.g.size } : {}) }) : !it.product && state.species[it.species] ? { species: it.species, q: it.q || 0, qty } : null;
+// Build 355: or a cut of chicken: breasts and legs for the soup kettle, the mixer and the pie filler, bones for the soup kettle only, never jam
+const meatOf = (it, qty, kind) => { const [, cut, level, f] = it.product.split(':'); return kind === 'kettle' || !['breast', 'leg', 'bones'].includes(cut) || (cut === 'bones' && kind !== 'stockpot') ? null : { species: it.species, q: it.q || 0, qty, meat: cut, level: +(level ?? 1), ...(f ? { f: +f } : {}) }; };
+const ingOf = (state, it, qty, kind) => it.product?.startsWith?.('m:') ? meatOf(it, qty, kind) : it.g?.kind === 'chopped' ? (isSpoiled(it.g, state.minutes) ? null : { species: it.g.species, q: it.g.q || 0, qty, cut: 1, made: it.g.made, ...(it.g.size > 1 ? { size: it.g.size } : {}) }) : !it.product && state.species[it.species] ? { species: it.species, q: it.q || 0, qty } : null;
 export function kettleTake(state, o, load, side = null) {
   let moved = boxTake(o, 'sugarBox', 'sugar', K().kettle.sugarBox, load); if (o.done > 0) return moved;
   return moved + takeCrops(state, o, load, side);
@@ -271,13 +273,13 @@ export function setLike(state, x, y, name) {
   return { ok: true, msg: '' };
 }
 // ---------- by hand ----------
-const WANTS = { piefill: ['crop', 'chopped', 'sugar', 'tray', 'loose'], stockpot: ['crop', 'chopped', 'salt', 'slice'], chopper: ['crop'], kettle: ['crop', 'chopped', 'sugar'], packer: ['loose', 'jar', 'breadbag', 'tub', 'piebox'], mixer: ['flour', 'crop', 'chopped', 'salt', 'yeast', 'sugar'], proofer: ['tray'], tunnel: ['tray'], vat: ['yeast', 'sugar'] };
+const WANTS = { piefill: ['crop', 'chopped', 'meat', 'sugar', 'tray', 'loose'], stockpot: ['crop', 'chopped', 'meat', 'salt', 'slice'], chopper: ['crop'], kettle: ['crop', 'chopped', 'sugar'], packer: ['loose', 'jar', 'breadbag', 'tub', 'piebox'], mixer: ['flour', 'crop', 'chopped', 'meat', 'salt', 'yeast', 'sugar'], proofer: ['tray'], tunnel: ['tray'], vat: ['yeast', 'sugar'] };
 export const factoryWants = (o, it) => !!it && !!WANTS[o?.kind]?.includes(it.kind);
 export function loadFactory(state, x, y, slotIndex, n = Infinity) {
-  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o || !it) return fail(''); if (!factoryWants(o, it)) return fail('It doesn\'t take that');
-  if (o.kind === 'kettle' && it.kind !== 'sugar' && o.done > 0) return fail('It is cooking: what is in stays in'); if (o.kind === 'stockpot' && (it.kind === 'crop' || it.kind === 'chopped') && potStarted(o)) return fail('It is simmering: what is in stays in');
+  const o = at(state, x, y), it = state.inventory.slots[slotIndex]; if (!o || !it) return fail(''); if (o.kind === 'kettle' && it.kind === 'meat') return fail('Chicken makes a soup, not a jam'); if (!factoryWants(o, it)) return fail('It doesn\'t take that'); { const no = meatRefusal(it, o.kind === 'stockpot'); if (no) return fail(no.replace('they go in soup', 'only the soup kettle takes them')); }
+  if (o.kind === 'kettle' && it.kind !== 'sugar' && o.done > 0) return fail('It is cooking: what is in stays in'); if (o.kind === 'stockpot' && (it.kind === 'crop' || it.kind === 'chopped' || it.kind === 'meat') && potStarted(o)) return fail('It is simmering: what is in stays in');
   if (o.kind === 'stockpot' && it.kind === 'slice' && !croutonOk(it, state.minutes)) return fail('Day-old bread makes croutons: this is fresh, or mouldy');
-  const q = Math.min(n, it.qty), load = [it.kind === 'crop' ? { species: it.species, q: it.q || 0, qty: q } : goodsPile(it, q)], moved = factoryTake(state, o, load); if (!moved) return fail(isFrozen(it, state.minutes) ? 'Frozen hard: let it thaw' : o.kind === 'mixer' && (it.kind === 'crop' || it.kind === 'chopped') && !cropsWanted(o) ? 'It is set to stir nothing in' : o.kind === 'vat' && it.kind === 'yeast' ? 'It is growing already' : 'It is full'); removeFromSlot(state.inventory, slotIndex, moved); return { ok: true, msg: '', float: `+${moved}` };
+  const q = Math.min(n, it.qty), load = [it.kind === 'crop' ? { species: it.species, q: it.q || 0, qty: q } : it.kind === 'meat' ? asPile({ ...it, qty: q }) : goodsPile(it, q)], moved = factoryTake(state, o, load); if (!moved) return fail(isFrozen(it, state.minutes) ? 'Frozen hard: let it thaw' : o.kind === 'mixer' && (it.kind === 'crop' || it.kind === 'chopped') && !cropsWanted(o) ? 'It is set to stir nothing in' : o.kind === 'vat' && it.kind === 'yeast' ? 'It is growing already' : 'It is full'); removeFromSlot(state.inventory, slotIndex, moved); return { ok: true, msg: '', float: `+${moved}` };
 }
 export function takeOut(state, x, y) {
   const o = at(state, x, y); if (!o?.out?.length) return fail('Nothing made yet'); let n = 0;
