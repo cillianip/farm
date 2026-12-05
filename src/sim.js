@@ -21,6 +21,8 @@ import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHe
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
 import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
 export * from './hens.js';   // Build 316
+import { newBarn, cowNight, barnTiles, milkIn } from './cows.js';
+export * from './cows.js';   // Build 360
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
@@ -608,7 +610,7 @@ export function priceCrate(state, items, before = {}) {   // Build 218: before: 
     for (const it of its.slice().sort((a, b) => (b.q || 0) - (a.q || 0))) { const each = salePrice(state, it); for (let i = 0; i < it.qty; i++) { n++; const f = demandFactor(n0 + n); total += each * f; if (f === 1) full++; else cut++; } }
     total = Math.round(total * 100) / 100;
     const spId = its[0].species, dried = !!its[0].product;
-    lines.push({ name: its[0].product === 'egg' ? `${state.species[spId]?.name || '?'}-fed eggs` : its[0].product?.startsWith?.('m:') ? itemName(pileItem({ ...its[0], q: 0 }), state.species) : (dried ? 'Dried ' : '') + (state.species[spId]?.name || '?'), species: spId, product: its[0].product || null, qty: n, each: n ? total / n : 0, total, full, cut });
+    lines.push({ name: its[0].product === 'egg' ? `${state.species[spId]?.name || '?'}-fed eggs` : its[0].product === 'milk' ? `${state.species[spId]?.name || '?'}-fed milk` : its[0].product?.startsWith?.('m:') ? itemName(pileItem({ ...its[0], q: 0 }), state.species) : (dried ? 'Dried ' : '') + (state.species[spId]?.name || '?'), species: spId, product: its[0].product || null, qty: n, each: n ? total / n : 0, total, full, cut });
   }
   return { lines, total: Math.round(lines.reduce((v, l) => v + l.total, 0) * 100) / 100, count: lines.reduce((n, l) => n + l.qty, 0) };
 }
@@ -621,13 +623,13 @@ const crateKey = it => it.kind && it.kind !== 'crop' && it.kind !== 'product' ? 
 export function putInCrate(state, slotIndex, n = Infinity) {
   const it = state.inventory.slots[slotIndex];
   if (state.truck) return fail('The porch crate is gone: fill a crate in the bay and load the truck');
-  if (!it || (!isFood(it) && it.kind !== 'egg' && it.kind !== 'meat' && !SELLABLE.includes(it.kind))) return fail('Crops go in the crate, and machines to sell second-hand');
+  if (!it || (!isFood(it) && it.kind !== 'egg' && it.kind !== 'milk' && it.kind !== 'meat' && !SELLABLE.includes(it.kind))) return fail('Crops go in the crate, and machines to sell second-hand');
   const room = state.crate.capacity - crateCount(state);
   if (room <= 0) { today(state).crateRefused++; return fail('The crate is full. The cart comes tonight.'); }
   const take = Math.min(n, it.qty, room);
   removeFromSlot(state.inventory, slotIndex, take);
   const key = crateKey(asPile(it)), have = state.crate.items.find(c => crateKey(c) === key);
-  if (have) have.qty += take; else state.crate.items.push(isFood(it) || it.kind === 'egg' || it.kind === 'meat' ? { ...asPile(it), qty: take } : { kind: it.kind, level: it.level || 0, qty: take });
+  if (have) have.qty += take; else state.crate.items.push(isFood(it) || it.kind === 'egg' || it.kind === 'milk' || it.kind === 'meat' ? { ...asPile(it), qty: take } : { kind: it.kind, level: it.level || 0, qty: take });
   const name = it.kind === 'crop' ? state.species[it.species]?.name || 'crop' : itemName(it, state.species);
   const full = crateCount(state) >= state.crate.capacity;
   if (full && today(state).crateFullAt == null) today(state).crateFullAt = hourOf(state);
@@ -776,7 +778,7 @@ export function bayBoard(state) { const P = priceCrate(state, allCrateItems(stat
 export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.inventory) {
   const t = tileAt(state.world, x, y), it = inv.slots[slotIndex]; if (!isDcrate(t) || !it) return fail('');
   const food = isFoodItem(it);   // Build 275: packed food goes in a crate too, for the van; a crate holds food or crops, never both
-  if (!isFood(it) && it.kind !== 'egg' && it.kind !== 'meat' && !food) return fail('Crops, dried goods, eggs, meat or packed food go in a delivery crate');
+  if (!isFood(it) && it.kind !== 'egg' && it.kind !== 'milk' && it.kind !== 'meat' && !food) return fail('Crops, dried goods, eggs, milk, meat or packed food go in a delivery crate');
   if (!inReach(state, x, y)) return fail('Too far');
   if (food) { const why = foodRefusal(state, it); if (why) return fail(why); if (produceCrate(t.obj)) return fail('This crate has crops in it: food goes in a crate of its own, for the van'); }
   else if (foodCrate(t.obj)) return fail('This crate has food in it: crops go in a crate of their own, for the truck');
@@ -862,7 +864,7 @@ export function useItem(state, slotIndex, x, y) {
       return { ok: true, msg: '', float: 'Picked up' };
     }
     if (t.obj && (isBig(t.obj) || isBigPart(t.obj))) return fail(`The crew moves the ${BIG[bigKind(bigAt(state, x, y)?.o)]?.().name || 'it'}: click it`);   // Build 307
-    if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : 'No pocket free'); }   // Build 171: the fuel in its tank comes back with it, or it stays put
+    if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.hens?.length || t.obj.herd?.length || t.obj.milk?.length || t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : 'No pocket free'); }   // Build 171: the fuel in its tank comes back with it, or it stays put
       if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; t.obj = null; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
     // the belt sits over pipe and line, so the hoe lifts it first
     if (t.belt) { if (t.load?.length) return fail('Empty it first'); if (!hasRoom(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); t.belt = false; delete t.bt; t.load = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Belt up' }; }
@@ -963,6 +965,13 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = item.kind === 'feeder' ? newFeeder() : newCoop(); state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: item.kind === 'feeder' ? `It feeds the hens of a coop within ${CONFIG.hens.feedReach} of it: grain in by hand or by belt` : 'Hens need room: each wants ' + CONFIG.hens.room + ' tiles of open grass near the coop, and a feeder close by', float: 'Set' };
   }
+  if (item.kind === 'barn') {   // Build 360: on open grass, with grass round it for the cows to graze
+    if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor || inVanYard(x, y) || inBayGround(x, y)) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
+    if (!spend(state, E.place)) return fail('Too tired');
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = newBarn(); state.beltRev = (state.beltRev || 0) + 1;
+    return { ok: true, msg: `Cows need grass: each wants ${CONFIG.cows.room} tiles of open grass within ${CONFIG.cows.radius} of the barn, and grain in its trough or a feeder close by`, float: 'Set' };
+  }
+  if (item.kind === 'cow' || item.kind === 'bull') return fail(`Click a barn with ${item.kind === 'cow' ? 'her' : 'him'} to move ${item.kind === 'cow' ? 'her' : 'him'} in`);
   if (item.kind === 'hen' || item.kind === 'rooster') return fail(`Click a coop with ${item.kind === 'hen' ? 'her' : 'him'} to move ${item.kind === 'hen' ? 'her' : 'him'} in`);
   if (item.kind === 'bird') return fail('Crated birds go to the butcher');   // Build 332
   if (item.kind === 'seedrack' || item.kind === 'compostbin') {   // Build 195: another seed rack or compost bin, on open grass
@@ -1185,7 +1194,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['coop', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['coop', 'barn', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1721,7 +1730,7 @@ const pileKey = it => `${it.species}:${it.q || 0}${it.u ? ':u' : ''}${it.made !=
 const pileCopy = (it, qty) => ({ species: it.species, q: it.q || 0, qty, ...(it.u ? { u: 1 } : {}), ...(it.made != null ? { made: it.made } : {}), ...(it.product ? { product: it.product } : {}), ...(it.g ? { g: it.g } : {}) });   // Build 254: `g`, the item itself, for what isn't a crop
 function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push(pileCopy(it, it.qty)); }
 // a pile entry as an item for your pockets, the crate or the counter
-export const pileItem = it => it.u ? { ...pileItem({ ...it, u: 0 }), u: 1 } : it.g ? { ...it.g, qty: it.qty } : it.product === 'egg' ? { kind: 'egg', species: it.species, q: it.q || 0, qty: it.qty } : it.product?.startsWith?.('m:') ? { kind: 'meat', product: it.product.split(':')[1], level: +(it.product.split(':')[2] ?? 1), ...(it.product.split(':')[3] ? { f: +it.product.split(':')[3] } : {}), ...(it.made != null ? { made: it.made } : {}), species: it.species, q: it.q || 0, qty: it.qty } : ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
+export const pileItem = it => it.u ? { ...pileItem({ ...it, u: 0 }), u: 1 } : it.g ? { ...it.g, qty: it.qty } : it.product === 'milk' ? { kind: 'milk', species: it.species, q: it.q || 0, qty: it.qty, ...(it.made != null ? { made: it.made } : {}) } : it.product === 'egg' ? { kind: 'egg', species: it.species, q: it.q || 0, qty: it.qty } : it.product?.startsWith?.('m:') ? { kind: 'meat', product: it.product.split(':')[1], level: +(it.product.split(':')[2] ?? 1), ...(it.product.split(':')[3] ? { f: +it.product.split(':')[3] } : {}), ...(it.made != null ? { made: it.made } : {}), species: it.species, q: it.q || 0, qty: it.qty } : ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
 export function generatorTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isGenerator(t)) out.push({ x, y, t }); } return out; }
 export function machineTiles(state, kind = null) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isMachine(t) && (!kind || t.obj.kind === kind)) out.push({ x, y, t }); for (const o of stackOf(t)) if (!kind || o.kind === kind) out.push({ x, y, t: viewOf(t, o) }); } return out; }
 // The line network: connected runs of power line, each powered by the generators standing on or beside it (their
@@ -1943,6 +1952,9 @@ export function beltStep(state) {
   for (const { x, y, t } of coopTiles(state)) { const o = t.obj; if (!eggsIn(o)) continue;   // Build 316: the eggs out onto a running belt beside the coop that leads away (not one feeding it)
     for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
       const pile = o.eggs.map(e => ({ ...e, product: 'egg' })); recMove(null, [x + 0.5, y + 0.6], k, null, pour(pile, b.load = b.load || [], B.holds, true)); o.eggs = pile.map(({ product, ...e }) => e); if (!o.eggs.length) break; } }
+  for (const { x, y, t } of barnTiles(state)) { const o = t.obj; if (!milkIn(o)) continue;   // Build 360: the milk out the same way
+    for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
+      const pile = o.milk.map(m => ({ ...m, product: 'milk' })); recMove(null, [x + 0.5, y + 0.6], k, null, pour(pile, b.load = b.load || [], B.holds, true)); o.milk = pile.map(({ product, ...m }) => m); if (!o.milk.length) break; } }
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
   for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (n?.obj?.kind === 'pallet' && t.obj.held.length) palletTake(state, n.obj, t.obj.held); }   // Build 199: what a contract wants onto the pallet first
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj, crateHolds(state)); }   // a hopper by a crate tips in as it goes
@@ -2458,7 +2470,7 @@ export function putOnBelt(state, slotIndex, x, y, n = Infinity) {
   if (!ridesBelt(it)) return fail('That doesn\'t ride the belt');
   if (!inReach(state, x, y)) return fail('Too far');
   t.load = t.load || []; const room = CONFIG.power.belt.holds - heldCount(t.load); if (room <= 0) return fail('That bit of belt is full');
-  const take = Math.min(room, it.qty, n); addTail(t.load, it.kind === 'egg' || it.kind === 'meat' ? { ...asPile(it), qty: take } : it.kind === 'crop' || it.kind === 'product' ? { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) } : goodsPile(it, take)); removeFromSlot(state.inventory, slotIndex, take);
+  const take = Math.min(room, it.qty, n); addTail(t.load, it.kind === 'egg' || it.kind === 'milk' || it.kind === 'meat' ? { ...asPile(it), qty: take } : it.kind === 'crop' || it.kind === 'product' ? { species: it.species, q: it.q || 0, qty: take, ...(it.kind === 'product' ? { product: it.product || 'dried' } : {}) } : goodsPile(it, take)); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: '', float: `+${take} on the belt`, count: take };
 }
 // Build 181: supplies without belts. The seed rack puts finished seeds, and the compost bin its bags, into a field chest
@@ -2786,6 +2798,10 @@ export function sleep(state, opts = {}) {
     tankTick(state);   // Build 358: no fuel truck any more: a tank is a store you fill by hand
     for (const { t } of objTiles(state, 'battery')) { t.obj.got = 0; t.obj.gave = 0; }   // the day's in and out, for its card
     for (const { x, y } of fuelTankTiles(state)) { const T = tankNights(state, x, y); if (T.gens && T.nights < 3) note('farm', `A fuel tank is low: ${T.nights === 0 ? 'less than a night' : T.nights === 1 ? 'one night' : T.nights + ' nights'} left for its generator.`); }
+    { const cn = cowNight(state); if (cn) { report.cows = cn;   // Build 360
+      if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
+      if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
+      if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
     { const hn = henNight(state); if (hn) { report.hens = hn;   // Build 316
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'hen' : 'hens'} had no room to roam and laid nothing: clear the grass around the coop.`); if (hn.full) note('farm', 'A nest box is full: collect the eggs, or lay a belt beside the coop to take them.');

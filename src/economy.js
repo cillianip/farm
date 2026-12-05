@@ -12,10 +12,12 @@ export const dietOf = it => it.f ?? (it.product?.startsWith?.('m:') ? +(it.produ
 const bandOf = it => it.kind === 'meat' || it.kind === 'bird' ? it.level ?? 1 : it.product?.startsWith?.('m:') ? +(it.product.split(':')[2] ?? 1) : 1;
 export const birdValue = (state, it) => { const sp = state.species[it.species], B = CONFIG.butcher.bands; return sp ? sp.value * CONFIG.butcher.meatMult * B[Math.min(B.length - 1, bandOf(it))].mult * dietOf(it) * (1 + (it.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) : 0; };   // Build 333: its band, small to plump
 // Build 357: raw meat fetches less as it goes off (as cold.js freshness: in full while fresh, nothing once it has gone off)
-const meatFresh = (it, now) => { if (it.made == null) return 1; const P = CONFIG.kitchen.keep.meat, a = Math.max(0, now - it.made) / 1440; return a <= P.fresh ? 1 : Math.max(0, 1 - (a - P.fresh) / (P.spoil - P.fresh)); };
+const meatFresh = (it, now) => keptFresh(it, now, CONFIG.kitchen.keep.meat);
+const keptFresh = (it, now, P) => { if (it.made == null) return 1; const a = Math.max(0, now - it.made) / 1440; return a <= P.fresh ? 1 : Math.max(0, 1 - (a - P.fresh) / (P.spoil - P.fresh)); };
 export function salePrice(state, item) {
   const sp = state.species[item.species]; if (!sp) return 0;
   { const cut = meatCut(item); if (cut) return birdValue(state, item) * (CONFIG.butcher.cuts[cut] || 0) * meatFresh(item, state.minutes || 0); }   // Build 333: cut meat
+  if (item.kind === 'milk' || item.product === 'milk') return sp.value * CONFIG.cows.milkMult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) * keptFresh(item, state.minutes || 0, CONFIG.kitchen.keep.milk);   // Build 360: milk, as eggs, and it goes off
   if (item.kind === 'egg' || item.product === 'egg') return sp.value * CONFIG.hens.eggMult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state));   // Build 316: twice the grain its hen ate
   const dried = item.kind === 'product' || !!item.product;
   const quality = 1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue * (dried ? CONFIG.dried.starValue : 1);

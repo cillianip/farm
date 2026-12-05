@@ -16,7 +16,7 @@ import { butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile,
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
-import { solarSprite, batterySprite, cableSprite, desalSprite, cisternSprite, fenceSprite, fenceGateSprite, birdCrateIcon, feederSprite, weedSprite, henSprite, roosterSprite, chickSprite, coopSprite, eggSprite, EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
+import { cowSprite, barnSprite, solarSprite, batterySprite, cableSprite, desalSprite, cisternSprite, fenceSprite, fenceGateSprite, birdCrateIcon, feederSprite, weedSprite, henSprite, roosterSprite, chickSprite, coopSprite, eggSprite, EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -345,6 +345,7 @@ export class Game {
     for (const { x, y } of S.machineTiles(s, 'dryer')) out.push(['dryer', { x, y, w: 1, h: 1 }, () => this.ui.openDryer(x, y), x, y]);
     for (const { x, y, t } of S.machineTiles(s, 'picker')) if ((t.obj.level || 0) >= 1 && !S.stackedOf(t, 'planter')) out.push(['picker', { x, y, w: 1, h: 1 }, () => { const r = S.togglePeak(s, x, y); if (r.float) { this.addFloat(r.float, x + 0.5, y - 0.4, '#ffffff'); this.sound.play('switch'); this.save(); } }, x, y]);   // Build 352: E on a Picker II or III: wait for the peak, or not (on a tower, the planter's panel has it)
     for (const { x, y } of S.coopTiles(s)) out.push(['henhouse', { x, y, w: 1, h: 1 }, () => this.ui.openHenhouse(x, y), x, y]);   // Build 327
+    for (const { x, y } of S.barnTiles(s)) out.push(['barn', { x, y, w: 1, h: 1 }, () => this.ui.openBarn(x, y), x, y]);   // Build 360
     for (const { x, y } of S.machineTiles(s, 'planter')) { const tw = S.isTower(tileAt(s.world, x, y)); out.push(['planter', { x, y: tw ? y - 0.75 : y, w: 1, h: tw ? 1.75 : 1 }, () => this.ui.openPlanter(x, y), x, y]); }   // a tower's box starts at its top, for the E cap
     for (const { x, y } of S.palletTiles(s)) out.push(['pallet', { x, y, w: 1, h: 1 }, () => this.ui.openContracts(), x, y]);
     for (const { x, y } of S.stoveTiles(s)) out.push(['stove', { x, y, w: 1, h: 1 }, () => this.ui.openStove(x, y), x, y]);   // Build 242
@@ -445,6 +446,7 @@ export class Game {
       else if (S.engineSquare(s, x, y)) out.push({ kind: 'engsq', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 20, 16, 20], label: pour || 'Four in a square  (open: the crew)' }); }
     if ((!it || it.kind === 'hen' || it.kind === 'rooster') && S.hensOut(s)) { const roam = S.roamOf(s), tm = this.henMinutes ?? s.minutes; for (const { x, y, t } of S.coopTiles(s)) t.obj.hens.forEach((b, i) => { if (b.chick) return; const p = S.henPos(s, x, y, i, roam.get(y * s.world.w + x) || [], tm); out.push({ kind: 'hen', x, y, i, near: { x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 }, rect: [p.x * 16 - 7, p.y * 16 - 13, 14, 13], label: S.isRooster(b) ? 'Pick him up' : 'Pick her up' }); }); }   // Build 327: a hen, wherever she is now
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.coopTiles(s)) { const o = t.obj, e = S.eggsIn(o), HC = CONFIG.hens; out.push({ kind: 'coop', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 24, 16, 24], label: it?.kind === 'hen' || it?.kind === 'rooster' ? (o.hens.length >= HC.perCoop ? 'The coop is full' : `Move ${it.kind === 'hen' ? 'her' : 'him'} in (${o.hens.length} / ${HC.perCoop})`) : S.henFood(s, it) ? `Fill the grain dish (${S.dishIn(o)} / ${HC.dishHolds})` : e ? `Take ${e} ${e === 1 ? 'egg' : 'eggs'}  (E: open · hold: pick up)` : `Coop · ${o.hens.length} ${o.hens.length === 1 ? 'hen' : 'hens'}  (E: open · hold: pick up)` }); }   // Build 316
+    if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.barnTiles(s)) { const o = t.obj, m = S.milkIn(o), CW = CONFIG.cows; out.push({ kind: 'barn', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16 - 2, (y + 1) * 16 - 28, 20, 28], label: it?.kind === 'cow' || it?.kind === 'bull' ? (o.herd.length >= CW.perBarn ? 'The barn is full' : `Move ${it.kind === 'cow' ? 'her' : 'him'} in (${o.herd.length} / ${CW.perBarn})`) : S.cowFood(s, it) ? `Fill the trough (${S.troughIn(o)} / ${CW.troughHolds})` : m ? `Take ${m} ${m === 1 ? 'bottle' : 'bottles'} of milk  (E: open · hold: pick up)` : `Barn · ${o.herd.length} ${o.herd.length === 1 ? 'animal' : 'cattle'}  (E: open · hold: pick up)` }); }   // Build 360
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.feederTiles(s)) { const f = S.feedIn(t.obj), HC = CONFIG.hens; out.push({ kind: 'feeder', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16 + 4, 16, 12], label: S.henFood(s, it) ? `Fill the feeder (${f} / ${HC.feedHolds})` : `Feeder · ${f} / ${HC.feedHolds} grain  (hold: pick up)` }); }   // Build 327
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.objTiles(s, 'cistern')) { const o = t.obj, n = Math.floor(o.water || 0), cl = S.cisternClean(o) ? 'clean' : 'brackish';   // Build 349: the water tank
       out.push({ kind: 'cistern', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 24, 16, 24], label: it?.kind === 'tool' && it.tool === 'can' ? (s.can.water >= s.can.capacity ? 'The can is full' : n ? `Fill the can (${cl})` : 'The tank is empty') : !it ? (n ? `Drink (${cl})` : 'The tank is empty') : `Water tank · ${n} / ${CONFIG.clean.cistern.holds} pours, ${cl}` }); }
@@ -575,6 +577,8 @@ export class Game {
         if (it && it.kind !== 'crop' && it.kind !== 'product') { this.ui.toast('Empty hands, or a crop in hand, to take the crops'); return true; } const r = S.takeHeld(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; }   // Build 175: a crop in hand takes them too
       case 'hen': { const r = S.pickHen(s, o.x, o.y, o.i); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; }   // Build 327
       case 'feeder': { if (!S.henFood(s, it)) return true; const r = S.feedFeeder(s, this.selected, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }
+      case 'barn': { const r = S.cowFood(s, it) ? S.feedBarn(s, this.selected, o.x, o.y) : it?.kind === 'cow' || it?.kind === 'bull' ? S.addCow(s, this.selected, o.x, o.y) : S.takeMilk(s, o.x, o.y);   // Build 360
+        if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.8, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }
       case 'coop': { const r = s.barrow?.held && s.barrow.slots.slots.some(i => i?.kind === 'bcrate') ? S.releaseBirds(s, o.x, o.y) : S.henFood(s, it) ? S.feedCoop(s, this.selected, o.x, o.y) : it?.kind === 'hen' || it?.kind === 'rooster' ? S.addHen(s, this.selected, o.x, o.y) : it?.kind === 'bird' ? { ok: false, msg: 'Crated birds go to the butcher, at the market' } : S.takeEggs(s, o.x, o.y);   // Build 329: grain into its dish
         if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.6, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }   // Build 316
       case 'cistern': { const ob = tileAt(s.world, o.x, o.y)?.obj; if (!ob) return true;   // Build 349
@@ -662,6 +666,19 @@ export class Game {
     for (const { x, y, t } of S.coopTiles(s)) t.obj.hens.forEach((b, i) => { const p = S.henPos(s, x, y, i, roam.get(y * s.world.w + x) || [], tm), d = Math.abs(wx - p.x) + Math.abs(wy - (p.y - 0.4)); if (Math.abs(wx - p.x) < 0.5 && wy > p.y - 0.95 && wy < p.y + 0.15 && (!best || d < best.d)) best = { d, x, y, i, b }; });
     return best;
   }
+  // Build 360: the cow under the mouse, and her card
+  cowAtMouse() {
+    const s = this.state; if (s.market?.at || !S.cowsOut(s) || !this.mouse.inside) return null;
+    const wx = (this.mouse.x + this.cam.x) / T, wy = (this.mouse.y + this.cam.y) / T, graze = S.grazeOf(s), tm = this.henMinutes ?? s.minutes; let best = null;
+    for (const { x, y, t } of S.barnTiles(s)) t.obj.herd.forEach((b, i) => { const p = S.cowPos(s, x, y, i, graze.get(y * s.world.w + x) || [], tm), d = Math.abs(wx - p.x) + Math.abs(wy - (p.y - 0.5)); if (Math.abs(wx - p.x) < 0.8 && wy > p.y - 1.05 && wy < p.y + 0.1 && (!best || d < best.d)) best = { d, x, y, i, b }; });
+    return best;
+  }
+  cowInfo(K) {
+    const s = this.state, b = K.b, CW = CONFIG.cows, sp = b.fed && s.species[b.fed.species], age = S.cowAge(s, b), word = S.cowWord(s, b), pa = S.parentsOfCow(b);
+    const n = Math.round(CW.milk * S.yieldOf(b) * (S.cowPastBest(s, b) ? CW.oldMilk : 1)), gives = b.calf ? `A calf: grown in ${Math.max(0, CW.growNights - age)} ${CW.growNights - age === 1 ? 'night' : 'nights'}.` : S.isBull(b) ? `Gives no milk: the cows grazing with him now and then have a calf. His daughters give about ${Math.round(S.yieldOf(b) * 100)}% of a full milking from his side.` : `Gives ${n} ${n === 1 ? 'bottle' : 'bottles'} a night when fed full${S.cowPastBest(s, b) ? ' (old now)' : ''}${sp ? `, ${formatMoney(salePrice(s, { kind: 'milk', species: b.fed.species, q: b.fed.q || 0 }))} each` : ''}.`;
+    return { title: `${S.coatName(b)} ${word.toLowerCase()}`, sub: `${pa ? pa[0].toUpperCase() + pa.slice(1) + '. ' : ''}${age} ${age === 1 ? 'day' : 'days'} old · ${sp ? `${sp.name}-fed` : 'not fed here yet'}. ${gives}`,
+      help: `A coat comes from the mother or the father, now and then one of the rare three (silver, cream, ginger); a cow gives so much of a full milking, about the mean of her parents', so breed good milkers with each other. A cow eats ${CW.eats} grain a night (a calf one) and gives milk only when she ate her fill and has grass to graze. Past ${CW.milkDays} days she gives less.` };
+  }
   // its card: what it is, its age, how plump, what it ate, what it lays, what the butcher would give
   birdInfo(B) {
     const s = this.state, b = B.b, HC = CONFIG.hens, BC = CONFIG.butcher, band = S.birdBand(b), sp = b.fed && s.species[b.fed.species], age = S.birdAge(s, b), word = S.birdWord(s, b);
@@ -679,6 +696,7 @@ export class Game {
   }
   tileInfo(x, y, plain = false) {
     if (!plain) { const B = this.birdAtMouse(); if (B) return this.birdInfo(B); }   // Build 335
+    if (!plain) { const K = this.cowAtMouse(); if (K) return this.cowInfo(K); }   // Build 360
     if (!plain) { const D = this.dropAtMouse(); if (D) { const mine = D.by === S.whoMark(this.state.player); return { title: `${D.item.qty > 1 ? D.item.qty + ' × ' : ''}${itemName(D.item, this.state.species)}`, sub: `On the ground${D.name ? `, dropped by ${mine ? 'you' : D.name}` : ''}. Walk over it to pick it up${mine && !D.left ? ': step away first, then come back' : ''}.` }; } }
     if (BU.inButcher(this.state)) return y < 5 && x >= 2 && x < 10 ? { title: 'The butcher', sub: 'Brings birds crated at your coop: buys them as they are, or cuts them for a fee.' } : null;   // Build 333
     if (HL.inHall(this.state)) return this.hallInfo(x, y);   // Build 222
@@ -1292,6 +1310,7 @@ export class Game {
         if (on) sprays.push([sx, sy, S.sprinklerTier(t.obj).radius]); }
       if (t.obj?.kind === 'fence' || t.obj?.kind === 'fgate') { const nb = (dx, dy) => S.isFence(tileAt(s.world, x + dx, y + dy)?.obj), mask = (nb(0, -1) ? 1 : 0) | (nb(1, 0) ? 2 : 0) | (nb(0, 1) ? 4 : 0) | (nb(-1, 0) ? 8 : 0);   // Build 336
         const img = t.obj.kind === 'fence' ? fenceSprite(mask) : fenceGateSprite(!(mask & 5) || !!(mask & 10), Math.hypot(s.player.x - x - 0.5, s.player.y - y - 0.5) < 1.1 || (this.coop?.others() || []).some(P => Math.hypot(P.x - x - 0.5, P.y - y - 0.5) < 1.1)); drawables.push({ y: y + 0.9, draw: () => ctx.drawImage(img, sx, sy, T, T) }); }
+      if (t.obj?.kind === 'barn') { const o = t.obj; drawables.push({ y: y + 1, draw: () => ctx.drawImage(barnSprite(S.milkIn(o), S.troughIn(o)), sx - 2 * CONFIG.scale, sy + T - 28 * CONFIG.scale, 20 * CONFIG.scale, 28 * CONFIG.scale) }); }   // Build 360
       if (t.obj?.kind === 'coop') { const o = t.obj; drawables.push({ y: y + 1, draw: () => ctx.drawImage(coopSprite(S.eggsIn(o) ? 1 : 0, S.dishIn(o)), sx, sy + T - 24 * CONFIG.scale, T, 24 * CONFIG.scale) }); }   // Build 316
       if (t.obj?.kind === 'feeder') { const f = S.feedIn(t.obj); drawables.push({ y: y + 1, draw: () => ctx.drawImage(feederSprite(!f ? 0 : f < CONFIG.hens.feedHolds / 2 ? 1 : 2), sx, sy, T, T) }); }   // Build 327
       if (t.obj?.kind === 'fueltank') { const g = S.tankGen(s, x, y); if (g) drawables.push({ y: Math.max(y + 1, g.y + (S.isStation(g.t.obj) ? 2 : 1)) + 0.02, draw: () => this.drawHose(sx, sy, g.side) }); }   // Build 315
@@ -1459,6 +1478,7 @@ export class Game {
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
     this.pushPrints(ctx, cx, cy, drawables);
     this.pushHens(ctx, s, cx, cy, now, drawables);
+    this.pushCows(ctx, s, cx, cy, now, drawables);   // Build 360
     this.pushDrops(ctx, s, cx, cy, now, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);
@@ -1529,6 +1549,15 @@ export class Game {
   // You, pushed into the draw list: the sprite, what rides on the head or hangs from the hand, the action animations.
   // Build 316: the hens, out by day round their coop: each walks to a tile of its room to roam, stands, pecks, and walks
   // on; at night they are all inside. Only for the screen: where each is isn't saved.
+  pushCows(ctx, s, cx, cy, now, drawables) {   // Build 360: each cow where the clock puts her (cows.js cowPos), on the hens' clock
+    const u = CONFIG.scale, tm = this.henMinutes ?? s.minutes; if (!S.cowsOut(s)) return;
+    const w = s.world, graze = S.grazeOf(s);
+    for (const { x, y, t } of S.barnTiles(s)) t.obj.herd.forEach((b, i) => {
+      const p = S.cowPos(s, x, y, i, graze.get(y * w.w + x) || [], tm), img = cowSprite(b.look || 0, b.calf ? (p.walking ? p.frame : 0) : p.frame, b.calf ? 'calf' : S.isBull(b) ? 'bull' : 'cow'), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy);
+      const iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1;
+      drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(img, hx - ox * u, hy - oy * u, iw * u, ih * u); } });
+    });
+  }
   pushHens(ctx, s, cx, cy, now, drawables) {   // Build 327: each hen where the clock puts her (hens.js henPos); a guest's clock runs on smoothly between copies
     const u = CONFIG.scale, H = this.henClock || (this.henClock = { base: s.minutes, at: now }); if (s.minutes !== H.base) { H.base = s.minutes; H.at = now; }
     const tm = this.henMinutes = H.base + (this.coop?.visiting ? Math.min(6, (now - H.at) / 1000 * S.gameMinutesPerRealSecond()) : 0);

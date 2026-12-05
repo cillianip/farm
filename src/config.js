@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 359,
+  build: 360,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -124,6 +124,12 @@ export const CONFIG = {
   clean: { yield: 0.25, rainKeep: 0.3, drink: { mins: 120, power: 0.6 }, desal: { price: 900, draw: 12 }, cistern: { price: 350, holds: 40, fillPerHour: 6, rain: 20 } },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
   butcher: { meatMult: 14, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }] },   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it   // Build 354: meatMult 14 (was 8), so meat pays a little better than eggs
+  // Build 360: cows. Shut until the farm has sold `gate`. A barn houses `perBarn` cattle; a cow eats `eats` grain a night and,
+  // fed full with `room` tiles of grass to graze within `radius`, gives `milk` bottles × her yield gene into the churn, each
+  // worth `milkMult` × the grain she ate. A bull about: now and then (`calve` a night) a cow is in calf, born `calfNights` later
+  // and grown `growNights` after. Past `milkDays` a cow gives `oldMilk` as much. Coats: as the hens' feathers.
+  cows: { gate: 20000, perBarn: 4, barnPrice: 3000, cowPrice: 1200, bullPrice: 1500, eats: 3, milk: 3, milkMult: 2.5, churnHolds: 30, troughHolds: 30, radius: 3, room: 9, feedReach: 3, penMax: 300,
+    calve: 0.15, calfNights: 9, growNights: 14, milkDays: 80, oldMilk: 0.6, boughtAge: 20, yield: { bought: [0.8, 1], jitter: 0.06, min: 0.5 }, rareCoat: 0.06 },
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 4, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12,
     roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,
     broody: 0.3, penMax: 160, crateHolds: 4, fencePack: 10, fencePrice: 30, gatePrice: 25,
@@ -264,7 +270,7 @@ export const CONFIG = {
     // Build 251: the cutting board. bodies: how many pieces of bread a bag holds and how many slice-widths long each is; food: hunger a width fills; by grade, how much more it fills and the energy per point; slice: the thickest that still counts as a slice of a loaf
     cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13 }, fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
     // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one. What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
-    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, meat: { fresh: 0.5, spoil: 2, fridge: 0.2 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
+    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, meat: { fresh: 0.5, spoil: 2, fridge: 0.2 }, milk: { fresh: 1, spoil: 3, fridge: 0.25 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
     fridge: { price: 900, slots: 10, power: 2, rise: 0.2, coldMins: 480, coldLift: 0.06 }, freezer: { price: 1600, slots: 10, power: 3, thaw: 180 }, demand: { full: 12, steps: [0.6, 0.4] }, vanHour: 20,
     // Build 254: the kitchen's machines. The kettle draws a point more than a stove at the same heat
     // Build 255: the bread line. Mixer: minutes a batch; the proofer's trays; the belt oven's trays and what it draws over the oven's heat; the vat keeps `keep` spoons and gives the rest

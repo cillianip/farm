@@ -11,6 +11,7 @@ import { plantingPlan } from './planting.js';
 import { keepOf, ageOf, isFrozen, isSpoiled, coldTiles, coldOn } from './cold.js';
 import { dispatchCount } from './kitchen.js';
 import { coopTiles, coopFeed, happyHens } from './hens.js';
+import { barnTiles, barnFeed, happyCows } from './cows.js';
 
 const sum = list => (list || []).reduce((a, it) => a + it.qty, 0);
 export function problems(state) {
@@ -29,6 +30,8 @@ export function problems(state) {
   }
   for (const { x, y, t } of factoryTiles(state)) { const o = t.obj; if (!o.off && o.need?.k === 'stop') add('stop', o, itemName(o, state.species), o.need.msg[0].toLowerCase() + o.need.msg.slice(1), x, y); }
   for (const p of plantingPlan(state)) { if (p.off || !p.on || p.paused || !p.crop || p.box || p.store || p.o.seeds?.length) continue; const free = []; for (let dy = -p.r; dy <= p.r; dy++) for (let dx = -p.r; dx <= p.r; dx++) { const b = state.world.tiles[(p.y + dy) * state.world.w + p.x + dx]; if (b?.tilled && !b.crop && !b.obj) free.push(b); } if (free.length) add('stop', { kind: 'planter', level: p.o.level }, 'Planter', `no ${state.species[p.crop]?.name || ''} seeds in the chests on its line`, p.x, p.y); }
+  for (const { x, y, t } of barnTiles(state)) { const o = t.obj, n = o.herd.filter(b => !b.calf).length; if (!n) continue;   // Build 360: cows short of grain or grass give no milk
+    const eat = o.herd.reduce((a, b) => a + (b.calf ? 1 : CONFIG.cows.eats), 0); if (barnFeed(state, x, y, o) < eat) add('stop', o, 'Barn', `not enough grain for tonight (${barnFeed(state, x, y, o)} of ${eat}): some go without milk`, x, y); else { const ok = happyCows(state, x, y, o); if (ok < n) add('stop', o, 'Barn', `grass for ${ok} of ${n}: clear the ground around it`, x, y); } }
   for (const { x, y, t } of coopTiles(state)) { const o = t.obj, n = o.hens.length; if (!n) continue;   // Build 316: hens with no grain, or no room to roam, lay nothing
     if (!coopFeed(state, x, y, o)) add('stop', o, 'Coop', `no grain in its dish or a feeder near it: no eggs tonight`, x, y); else { const ok = happyHens(state, x, y, o); if (ok < n) add('stop', o, 'Coop', `room to roam for ${ok} of ${n} hens: clear the grass around it`, x, y); } }
   for (const kind of ['stove', 'oven']) for (const { x, y, t } of objTiles(state, kind)) if (t.obj.burnt) add('stop', t.obj, itemName(t.obj, state.species), 'burnt: scrape it out', x, y);

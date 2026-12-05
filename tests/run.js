@@ -4149,6 +4149,31 @@ await test('Build 359: solar is late in the game: panels, batteries and cable ar
   s.lifetime = 1000; for (const id of ['solar', 'battery', 'cable']) assert.match(row(id).blocked || '', /Opens once the farm has sold/, id);
   s.lifetime = CONFIG.solar.gate; for (const id of ['solar', 'battery', 'cable']) assert.equal(row(id).blocked, null, id);
 });
+await test('Build 360: cows: a barn on open grass, shut till the gate; each cow eats three grain and, with grass to graze, gives milk named for it at milkMult its price; milk goes off; a bull brings calves; milk rides belts with its age', async () => {
+  const CAT = await import('../src/catalog.js'), { salePrice } = await import('../src/economy.js'), s = arm(newFarm(5)), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], CW = CONFIG.cows, corn = byName(s, 'Sweetcorn');
+  assert.ok(CAT.catalog(s).find(i => i.id === 'barn')?.blocked); s.lifetime = CW.gate; assert.ok(!CAT.catalog(s).find(i => i.id === 'barn').blocked && !CAT.catalog(s).find(i => i.id === 'cow').blocked);
+  const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 3; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  s.player.x = bx + 0.5; s.player.y = by + 1.5; addItem(s.inventory, { kind: 'barn', qty: 1 }); assert.ok(S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'barn'), bx, by).ok);
+  const o = tile(bx, by).obj; assert.equal(o.kind, 'barn');
+  const ci = kind => { let k = s.inventory.slots.findIndex(i => i?.kind === kind); if (k < 0) { k = s.inventory.slots.findIndex(i => !i); s.inventory.slots[k] = { kind, qty: 1 }; } return k; };
+  for (let k = 0; k < CW.perBarn; k++) assert.ok(S.addCow(s, ci('cow'), bx, by).ok); assert.match(S.addCow(s, ci('cow'), bx, by).msg, /houses 4/); o.herd.length = 2;
+  assert.ok(S.happyCows(s, bx, by, o) === 2, 'grass for both');
+  // no grain: hungry, no milk; grain in the trough: milk named for it
+  let r = S.cowNight(s); assert.equal(r.hungry, 2); assert.equal(S.milkIn(o), 0);
+  s.inventory.slots[0] = { kind: 'crop', species: corn.id, q: 0, qty: 12 }; assert.ok(S.feedBarn(s, 0, bx, by).ok); assert.equal(S.troughIn(o), 12);
+  r = S.cowNight(s); assert.equal(S.troughIn(o), 6, 'three each'); const want = o.herd.reduce((a, b) => a + Math.round(CW.milk * S.yieldOf(b)), 0); assert.equal(r.milked, want); assert.equal(o.milk[0].species, corn.id); assert.ok(o.milk[0].made != null);
+  assert.ok(S.takeMilk(s, bx, by).ok); const m = s.inventory.slots.find(i => i?.kind === 'milk'); assert.ok(Math.abs(salePrice(s, { ...m, qty: 1 }) - corn.value * CW.milkMult) < 0.01, 'milkMult × the grain'); assert.match(itemName(m, s.species), /fed milk/);
+  assert.ok(S.coldTakes(m)); s.minutes += CONFIG.kitchen.keep.milk.spoil * 1440 + 10; assert.equal(salePrice(s, { ...m, qty: 1 }), 0, 'gone off'); assert.ok(S.isSpoiled(m, s.minutes));
+  // no grass: no milk
+  for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 3; x++) if (x !== bx || y !== by) tile(x, y).tilled = true; s.beltRev = (s.beltRev || 0) + 1; o.feed = [{ species: corn.id, q: 0, qty: 6 }];
+  r = S.cowNight(s); assert.equal(r.cramped, 2); for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 3; x++) tile(x, y).tilled = false; s.beltRev++;
+  // a bull: in time, a calf
+  assert.ok(S.addCow(s, ci('bull'), bx, by).ok); assert.ok(S.isBull(o.herd[2]) && S.bullWith(s, bx, by, o)); let calf = false;
+  for (let n = 0; n < 60 && !calf; n++) { o.feed = [{ species: corn.id, q: 0, qty: 30 }]; o.milk = []; s.minutes += 1440; S.cowNight(s); calf = o.herd.some(b => b.calf); }
+  assert.ok(calf, 'a calf is born'); const c = o.herd.find(b => b.calf); assert.ok(c.mum && c.dad && c.yield > 0);
+  // milk rides belts as a pile and keeps its age
+  assert.equal(asPile({ kind: 'milk', species: corn.id, q: 0, made: 5, qty: 2 }).product, 'milk'); assert.equal(S.pileItem(asPile({ kind: 'milk', species: corn.id, q: 0, made: 5, qty: 2 })).made, 5);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

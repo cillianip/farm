@@ -877,6 +877,54 @@ export const fenceIcon = () => sprite('fence-icon', 16, 16, (P, ctx) => { ctx.dr
 export const fenceGateIcon = () => sprite('fgate-icon', 16, 16, (P, ctx) => { ctx.drawImage(fenceGateSprite(true, false), 0, 0); });
 // The coop (16×24): a plank henhouse on short legs under a red roof, its door with a ramp down to the grass, a nest box
 // on its side that shows eggs when there are some, and a trough in front: `feed` 0 empty, 1 some grain, 2 full.
+// Build 360: cattle (26×17, facing right; a calf drawn smaller on the same canvas). Frames: 0 standing, 1 mid-step,
+// 2 grazing (head down at the grass). Coats: black and white, brown, red, and three rare ones (silver, cream, ginger).
+// Letters: o outline, w coat, s its shade, p patches, h horn, e eye, m muzzle, n nostril, u udder, k hoof and tail, r ring.
+export const COW_LOOKS = 6;
+const COW_PAL = [{ o: '#2b2420', w: '#f4f0e6', s: '#c9c1b0', p: '#2f2a28', k: '#3a2e26' }, { o: '#2a170c', w: '#9a6236', s: '#74461f', p: '#f1e6d2', k: '#2a1a10' }, { o: '#2a120b', w: '#a8452c', s: '#7e2f1c', p: '#f1e6d2', k: '#2a1a10' },
+  { o: '#25272c', w: '#c3c6cc', s: '#9a9ea8', p: '#7d828d', k: '#2c2e33' }, { o: '#3a2c1a', w: '#ecdcb6', s: '#c9b68c', p: '#ecdcb6', k: '#3a2c1a' }, { o: '#2e160a', w: '#c8692a', s: '#9b4c1a', p: '#e08a45', k: '#2e160a' }];
+const COW_MAP = [
+  ['.....................o....', '...........o........oho...', '.....oooooowooooooooohwoo.', '....oppppwwwwwwwpppppwwwwo', '..oowppppwwwwwwwwpwwwwwewo', '..owwppppwwwwwwwwwwwwwwmwo', '.oswwwwwwwwwppppwwwwwwmmmo', '.osswwwwwwwwppppwwwssommno', '.oossswwwpppwwwwwssso.ooo.', 'okkoosssssssssssssoo......', 'okoossowwsuuusssowwo......', '.o.ossowwooooossowwo......', '...ossowwo...ossowwo......', '...ossowwo...ossowwo......', '...okkokko...okkokko......', '....oo.oo.....oo.oo.......', '..........................'],
+  ['.....................o....', '...........o........oho...', '.....oooooowooooooooohwoo.', '....oppppwwwwwwwpppppwwwwo', '..oowppppwwwwwwwwpwwwwwewo', '..owwppppwwwwwwwwwwwwwwmwo', '.oswwwwwwwwwppppwwwwwwmmmo', '.osswwwwwwwwppppwwwssommno', '.oossswwwpppwwwwwssso.ooo.', 'okkoosssssssssssssoo......', 'oko.oswwosuuussooowwo.....', '.o..oswwooooosso.owwo.....', '....oswwo...osso.owwo.....', '....oswwo...osso.owwo.....', '....okkko...okko.okko.....', '.....ooo.....oo...oo......', '..........................'],
+  ['..........................', '...........o..............', '.....oooooowoooooo........', '....oppppwwwwwwwppo.......', '..oowppppwwwwwwwwpwo......', '..owwppppwwwwwwwwwwwo.....', '.oswwwwwwwwwppppwwwwso....', '.osswwwwwwwwppppwwwwwo....', '.oossswwwpppwwwwwsswwwoo..', 'okkoosssssssssssssooppwwo.', 'okoossowwsuuusssowwowwewo.', '.o.ossowwooooossowwowwmmmo', '...ossowwo...ossowwoowmmmo', '...ossowwo...ossowwo.oooo.', '...okkokko...okkokko......', '....oo.oo.....oo.oo.......', '..........................'],
+];
+const BULL_MAP = [
+  ['...................ohoo...', '...........o.ooooooohhho..', '.....oooooowowwwwwwoohhoo.', '....oppppwwwwwwwpppppwwwwo', '..oowppppwwwwwwwwpwwwwwewo', '..owwppppwwwwwwwwwwwwwwmwo', '.oswwwwwwwwwppppwwwwwwmmmo', '.osswwwwwwwwppppwwwssommro', '.oossswwwpppwwwwwssso.ooro', 'okkoosssssssssssssoo....o.', 'okoossowwsssssssowwo......', '.o.ossowwooooossowwo......', '...ossowwo...ossowwo......', '...ossowwo...ossowwo......', '...okkokko...okkokko......', '....oo.oo.....oo.oo.......', '..........................'],
+  ['...................ohoo...', '...........o.ooooooohhho..', '.....oooooowowwwwwwoohhoo.', '....oppppwwwwwwwpppppwwwwo', '..oowppppwwwwwwwwpwwwwwewo', '..owwppppwwwwwwwwwwwwwwmwo', '.oswwwwwwwwwppppwwwwwwmmmo', '.osswwwwwwwwppppwwwssommro', '.oossswwwpppwwwwwssso.ooro', 'okkoosssssssssssssoo....o.', 'oko.oswwossssssooowwo.....', '.o..oswwooooosso.owwo.....', '....oswwo...osso.owwo.....', '....oswwo...osso.owwo.....', '....okkko...okko.okko.....', '.....ooo.....oo...oo......', '..........................'],
+  ['..........................', '...........o.oooooo.......', '.....oooooowowwwwwwo......', '....oppppwwwwwwwpppo......', '..oowppppwwwwwwwwpwo......', '..owwppppwwwwwwwwwwwo.....', '.oswwwwwwwwwppppwwwwso....', '.osswwwwwwwwppppwwwwwo....', '.oossswwwpppwwwwwsswwwoo..', 'okkoosssssssssssssooppwwo.', 'okoossowwsssssssowwowwewo.', '.o.ossowwooooossowwowwmmmo', '...ossowwo...ossowwoowmmmo', '...ossowwo...ossowwo.oooo.', '...okkokko...okkokko......', '....oo.oo.....oo.oo.......', '..........................'],
+];
+const CALF_MAP = [
+  ['..........................', '..........................', '..........................', '..........................', '.................oooo.....', '.........ooooo..opwwwo....', '.......oowwwwwooowwweo....', '......owppwwwwwwwwwwmo....', '.....owwppwwwwwwwwwmmmo...', '.....oswwwwwpppwsooooo....', '....okosswwwwwsso.........', '.....osowsssssowo.........', '.....osowoooosowo.........', '.....osowo..osowo.........', '.....okoko..okoko.........', '......o.o....o.o..........', '..........................'],
+  ['..........................', '..........................', '..........................', '..........................', '.................oooo.....', '.........ooooo..opwwwo....', '.......oowwwwwooowwweo....', '......owppwwwwwwwwwwmo....', '.....owwppwwwwwwwwwmmmo...', '.....oswwwwwpppwsooooo....', '....okosswwwwwsso.........', '.....oowosssssoowo........', '......owooooso.owo........', '......owo..oso.owo........', '......oko..oko.oko........', '.......o....o...o.........', '..........................'],
+];
+export function cowSprite(look = 0, frame = 0, kind = 'cow') {
+  const map = kind === 'calf' ? CALF_MAP[frame % 2] : (kind === 'bull' ? BULL_MAP : COW_MAP)[frame % 3];
+  return sprite(`cow${kind}${look}:${frame}`, 26, 17, P => {
+    P.rect(4, 15, 18, 2, 'rgba(30,20,10,0.22)');
+    grid(P, map, { ...COW_PAL[look % COW_LOOKS], h: '#efe3c8', e: '#151012', m: '#e7a3a3', n: '#9c5b5b', u: '#e7a3a3', r: '#e2b23c' });
+  });
+}
+// Build 360: the barn (20×28 on its tile, a little wider than it): red boards, white trim, a gambrel roof, the hayloft
+// door and the big cross-braced doors; `milk` shows a churn by the door, `feed` grain in the trough
+export function barnSprite(milk = 0, feed = 0) {
+  return sprite(`barn${milk ? 1 : 0}${feed ? 1 : 0}`, 20, 28, P => {
+    const red = '#a8382c', redHi = '#c4513f', redLo = '#7e2a20', trim = '#efe6d6', trimLo = '#c9bda8', roof = '#4a3a36', roofHi = '#6a5650', dark = '#2a1d18';
+    P.rect(0, 26, 20, 2, 'rgba(30,20,10,0.28)');
+    P.rect(1, 12, 18, 15, red); for (let x = 2; x < 19; x += 3) P.rect(x, 12, 1, 15, redLo); P.rect(1, 12, 1, 15, redHi);   // the boards
+    P.rect(0, 9, 20, 3, roof); P.rect(2, 5, 16, 4, roof); P.rect(5, 2, 10, 3, roof); P.rect(7, 1, 6, 1, roof);   // the gambrel roof
+    P.rect(2, 5, 16, 1, roofHi); P.rect(5, 2, 10, 1, roofHi); P.rect(0, 9, 20, 1, roofHi);
+    P.rect(1, 12, 18, 1, trim); P.rect(8, 6, 4, 4, trim); P.rect(9, 7, 2, 3, dark); P.px(9, 7, '#4a3328');   // the hayloft
+    P.rect(4, 17, 12, 10, trim); P.rect(5, 18, 10, 9, red); P.rect(9, 18, 1, 9, trim); P.rect(10, 18, 1, 9, trimLo);   // the doors
+    for (let i = 0; i < 9; i++) { P.px(5 + Math.floor(i * 4 / 8), 18 + i, trim); P.px(8 - Math.floor(i * 3 / 8), 18 + i, trim); P.px(11 + Math.floor(i * 3 / 8), 18 + i, trim); P.px(14 - Math.floor(i * 4 / 8), 18 + i, trim); }
+    if (feed) { P.rect(15, 24, 5, 3, '#7a5530'); P.rect(16, 24, 3, 1, '#e8c66a'); }   // the trough by the wall, grain in it
+    if (milk) { P.rect(1, 22, 3, 5, '#b9c0c8'); P.rect(1, 22, 3, 1, '#e3e8ee'); P.rect(2, 21, 1, 1, '#8a929c'); }   // a churn by the door
+  });
+}
+// Build 360: a bottle of milk (16×16): a glass bottle, the milk white in it, a coloured cap
+export const milkIcon = () => sprite('milk-icon', 16, 16, P => {
+  P.rect(5, 4, 6, 11, '#3a4a5a'); P.rect(6, 2, 4, 2, '#3a4a5a'); P.rect(6, 5, 4, 9, '#f6f4ee'); P.rect(6, 5, 1, 9, '#ffffff'); P.rect(9, 6, 1, 8, '#d9d5cb');
+  P.rect(6, 1, 4, 2, '#3d7fc4'); P.rect(6, 1, 4, 1, '#6aa6e0'); P.rect(7, 3, 2, 2, '#f6f4ee');
+});
 export function coopSprite(eggs = 0, feed = 0) {
   const g = feed ? (feed > 6 ? 2 : 1) : 0;
   return sprite(`coop3${eggs ? 1 : 0}${g}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart (Build 329: a grain dish by the ramp, filled by hand)
@@ -905,6 +953,8 @@ export const henEggIcon = () => sprite('egg-icon3', 16, 16, P => {
 });
 export const henIcon = (look = 1) => sprite(`hen-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(henSprite(look, 0), 0, 1));
 export const coopIcon = () => fitIcon('coop', coopSprite(1, 2));
+export const barnIcon = () => fitIcon('barn', barnSprite(1, 1));   // Build 360
+export const cowIcon = (kind = 'cow', look = 0) => sprite(`cow-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(cowSprite(look, 0, kind), 0, 3, 16, 10); });
 // Build 327: the feeder (16×16): a wooden trough on two trestles, grain heaped in it by how full it is (0 empty, 1 some, 2 full)
 export function feederSprite(feed = 0) {
   return sprite(`feeder${feed}`, 16, 16, P => {
