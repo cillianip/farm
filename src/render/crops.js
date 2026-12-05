@@ -5,17 +5,23 @@
 import { hsl, pixelDrawer, makeCanvas, PAL } from './palette.js';
 import { makeRng, hashString } from '../rng.js';
 import { canonical, shownSurface, warped } from '../genetics.js';
+import { DRAWN as HAND, SAPLING } from './drawn.js';
 
 const cache = new Map();
 
-export function cropSprite(species, stage, v = 0, unripe = false) {
-  const key = species.id + ':' + stage + (stage === 0 ? ':' + v : '') + (unripe ? ':u' : '');
+// Build 356: bare: a regrowing plant picked before and growing its next crop, full size with nothing on it yet
+export function cropSprite(species, stage, v = 0, unripe = false, bare = false) {
+  const key = species.id + ':' + stage + (stage === 0 ? ':' + v : '') + (unripe ? ':u' : '') + (bare && stage === 2 ? ':b' : '');
   if (cache.has(key)) return cache.get(key);
-  const [c, ctx] = makeCanvas(16, 16);
-  drawCrop(pixelDrawer(ctx), unripe ? unripeGenome(species.genome) : species.genome, stage, v);
+  const [c, ctx] = makeCanvas(16, 16), D = drawnOf(species), P = pixelDrawer(ctx);
+  if (D && (stage === 2 || stage === 3)) paint(P, stage === 2 ? (bare ? D.bare : D.young) : unripe ? D.unripe : D.ripe);
+  else drawCrop(P, unripe ? unripeGenome(species.genome) : species.genome, stage, v, bare);
   cache.set(key, c);
   return c;
 }
+// Build 356: the hand-drawn crop a species is, if it is the basic one (not bred from it, not golden)
+export const drawnOf = sp => { if (!sp || sp.parents?.length || sp.genome?.traits?.golden) return null; const k = sp.base || sp.name?.replace(/^Wild /, '').toLowerCase(); return HAND[k] || null; };
+const paint = (P, art, at = (x, y) => [x, y]) => art.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { const [px, py] = at(x, y); P.px(px, py, art.pal[ch]); } }));
 // Build 348: fruit grown but not yet at its peak: its colours drawn toward a pale green, the leaves as they are
 export function unripeGenome(g) {
   const tree = g.family === 'tree', aim = tree ? 62 : 90, toward = h => { let d = aim - h; if (d > 180) d -= 360; if (d < -180) d += 360; return (h + d * 0.9 + 360) % 360; }, U = { ...g, traits: { ...(g.traits || {}), golden: false } };   // on a tree a yellower green, so the fruit still shows against the leaves
@@ -25,12 +31,14 @@ export function unripeGenome(g) {
 // Produce icon alone. Cached. The inventory uses one fixed size so slots stay readable; sized (Build 87) draws it at the
 // size gene instead, a pea small and a giant pumpkin filling the sprite, for produce lying in the world (belts, crates, stalls).
 export function produceScale(g) { return 2.5 + g.size * 4.5; }
-export function produceSprite(species, sized = false) {
-  const key = species.id + (sized ? ':sz' : ':icon');
+// Build 356: unripe: picked before its peak (an item's `u`), so it looks as it did on the plant
+export function produceSprite(species, sized = false, unripe = false) {
+  const key = species.id + (sized ? ':sz' : ':icon') + (unripe ? ':u' : '');
   if (cache.has(key)) return cache.get(key);
-  const [c, ctx] = makeCanvas(16, 16);
-  const P = pixelDrawer(ctx), g = species.genome;
-  fitted(P, (Q, k) => drawProduce(Q, g, 8, 8, (sized ? produceScale(g) : 6) - k, colours(g), 0, 16, 6 - k));
+  const [c, ctx] = makeCanvas(16, 16), D = drawnOf(species);
+  const P = pixelDrawer(ctx), g = unripe ? unripeGenome(species.genome) : species.genome;
+  if (D) { const k = sized ? Math.min(1, produceScale(g) / 6) : 1, o = 8 - 8 * k; paint(P, unripe ? D.fruitUnripe : D.fruit, (x, y) => [Math.floor(o + x * k), Math.floor(o + y * k)]); }   // the size gene shrinks the drawing, never past its own size
+  else fitted(P, (Q, k) => drawProduce(Q, g, 8, 8, (sized ? produceScale(g) : 6) - k, colours(g), 0, 16, 6 - k));
   cache.set(key, c);
   return c;
 }
@@ -79,14 +87,14 @@ const DEAD = { leafLine: '#3a3229', netting: '#a5957a', main: PAL.withered, dark
 
 // Where the seed landed: four arrangements of the three dots, so a row of beds does not repeat.
 const SEED_DOTS = [[[6, 12], [9, 11], [8, 13]], [[4, 7], [7, 8], [5, 10]], [[9, 5], [11, 7], [10, 9]], [[7, 4], [5, 6], [8, 7]]];
-export function drawCrop(P, g, stage, v = 0) {
+export function drawCrop(P, g, stage, v = 0, bare = false) {
   const C = stage === 'dead' ? DEAD : colours(g);
   const r = makeRng(hashString(canonical(g)));
   if (stage === 0) { const [a, b, c] = SEED_DOTS[v % SEED_DOTS.length]; P.px(a[0], a[1], PAL.soilDark); P.px(b[0], b[1], PAL.soilDark); P.px(c[0], c[1], '#5e4a2a'); return; }
-  if (stage === 1) { P.rect(8, 10, 1, 4, C.stem); P.rect(6, 9, 2, 2, C.leaf); P.rect(9, 10, 2, 2, C.leaf); P.px(6, 9, C.leafLight); P.px(10, 10, C.leafLight); return; }
+  if (stage === 1) { const R = { s: C.stem, l: C.leaf, L: C.leafLight }; SAPLING.forEach((row, y) => [...row].forEach((ch, x) => { if (R[ch]) P.px(x, y, R[ch]); })); return; }   // Build 356: Cillian's sapling, in the crop's own colours
   if (stage === 'dead') { drawFoliage(P, g, 0.7, C, r); for (let i = 0; i < 4; i++) P.px(r.int(3, 12), r.int(4, 12), 'transparent'); return; }
   const full = stage === 3;
-  const anchors = drawFoliage(P, g, full ? 1 : 0.7, C, r);
+  const anchors = drawFoliage(P, g, full || bare ? 1 : 0.7, C, r);
   if (full) drawProduceSet(P, g, C, r, anchors);
 }
 

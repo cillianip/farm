@@ -64,7 +64,7 @@ export function itemIcon(item, species, size = 48) {
   let src = null;
   if (item.kind === 'tool') src = toolIcon(item.tool);
   else if (item.kind === 'seed') { const g = species[item.species]?.genome; src = g ? seedIcon(Math.round(g.hue1), g.sat1, g.light1) : null; }
-  else if (item.kind === 'crop') { const sp = species[item.species]; src = sp ? produceSprite(sp) : null; }
+  else if (item.kind === 'crop') { const sp = species[item.species]; src = sp ? produceSprite(sp, false, !!item.u) : null; }
   else if (item.kind === 'product') { const sp = species[item.species]; src = sp ? driedSprite(sp) : null; }
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));
   else if (item.kind === 'fuel') src = fuelIcon();
@@ -247,6 +247,7 @@ export class UI {
       const hunger = CONFIG.needs.eatBase + CONFIG.needs.eatPerSize * g.size, energy = Math.round(hunger * CONFIG.needs.eatEnergyPerHunger), [lo, hi] = S.seedRange(sp);
       html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
+      if (it.u) html += `<div class="pc-note">Picked before its peak: it never got the star the peak gives.</div>`;   // Build 356
       html += `<div class="pc-row"><span>Eat</span><span>+${Math.round(hunger)} food · +${energy} energy</span></div>`;
       html += sp.sterile ? `<div class="pc-row"><span>On the rack</span><span>nothing (sterile)</span></div>` : `<div class="pc-row"><span>On the rack</span><span>${lo === hi ? lo : `${lo}–${hi}`} seeds</span></div>`;
       html += `<div class="pc-row"><span>In the dryer</span><span>${formatMoney(salePrice(s, { ...it, kind: 'product', product: 'dried' }))} each · ${dryHours(sp).toFixed(1)} h a batch</span></div>`;

@@ -116,7 +116,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (!it) return null;
   if (it.kind === 'tool') return toolIcon(it.tool);
   if (it.kind === 'seed') { const g = species[it.species]?.genome; return g ? seedIcon(Math.round(g.hue1), g.sat1, g.light1) : null; }
-  if (it.kind === 'crop') { const sp = species[it.species]; return sp ? produceSprite(sp, sized) : null; }
+  if (it.kind === 'crop') { const sp = species[it.species]; return sp ? produceSprite(sp, sized, !!it.u) : null; }
   if (it.kind === 'product') { const sp = species[it.species]; return sp ? driedSprite(sp, sized) : null; }
   if (it.kind === 'fert') return fertIcon(fertLook(it.fert));
   if (it.kind === 'fuel') return fuelIcon();

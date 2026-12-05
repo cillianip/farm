@@ -1264,7 +1264,7 @@ export class Game {
           const live = an && an.n === units.length, still = S.isSorter(t.obj?.kind);
           units.forEach((it, j) => { const sp = s.species[it.species]; if (!sp && !it.g) return;
             const [rx, ry] = still ? [x + 0.5, y + 0.5] : S.beltSlot(s, x, y, j), f = live && an.from[j] ? an.from[j] : [rx, ry], wx = f[0] + (rx - f[0]) * ease, wy = f[1] + (ry - f[1]) * ease;
-            drawables.push({ y: wy + 0.05, draw: () => it.product === 'egg' ? ctx.drawImage(eggSprite(), Math.round(wx * T - cx - 3 * u), Math.round(wy * T - cy - 4 * u), 6 * u, 7 * u) : it.product?.startsWith?.('m:') ? ctx.drawImage(meatIcon(it.product.split(':')[1]), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 6 * u), 8 * u, 8 * u) : ctx.drawImage(it.g ? kitchenIcon(it.g) : it.product ? driedSprite(sp, true) : produceSprite(sp, true), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 4.5 * u), 8 * u, 8 * u) }); });   // Build 316: eggs small   // Build 175: square and upright, as in a crate (not squashed)
+            drawables.push({ y: wy + 0.05, draw: () => it.product === 'egg' ? ctx.drawImage(eggSprite(), Math.round(wx * T - cx - 3 * u), Math.round(wy * T - cy - 4 * u), 6 * u, 7 * u) : it.product?.startsWith?.('m:') ? ctx.drawImage(meatIcon(it.product.split(':')[1]), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 6 * u), 8 * u, 8 * u) : ctx.drawImage(it.g ? kitchenIcon(it.g) : it.product ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 4.5 * u), 8 * u, 8 * u) }); });   // Build 316: eggs small   // Build 175: square and upright, as in a crate (not squashed)
         }
       }
       { const dc = !tree && !t.kfloor && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
@@ -1329,7 +1329,7 @@ export class Game {
         const stage = S.cropStage(t.crop);
         const rf = stage === 3 ? S.rotFactor(s, t.crop) : 1, rot = 1 - rf;   // overripe: the plant browns and sags, spots appear, the arrow goes brown
         if (rot > 0) ctx.filter = `sepia(${(0.85 * rot).toFixed(2)}) saturate(${(1 - 0.55 * rot).toFixed(2)}) brightness(${(1 - 0.3 * rot).toFixed(2)})`;
-        ctx.drawImage(stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1), sx, sy + (rot > 0 ? Math.round(rot * 2) * CONFIG.scale : 0), T, T);
+        ctx.drawImage(stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0), sx, sy + (rot > 0 ? Math.round(rot * 2) * CONFIG.scale : 0), T, T);
         if (rot > 0) { ctx.filter = 'none'; const u = CONFIG.scale, n = Math.min(5, Math.floor(rot * 6)); ctx.fillStyle = 'rgba(70,40,15,0.75)'; for (let k = 0; k < n; k++) { const [ox, oy] = [[5, 6], [10, 4], [7, 10], [12, 9], [4, 11]][k]; ctx.fillRect(sx + ox * u, sy + oy * u, 2 * u, u); ctx.fillRect(sx + (ox + 1) * u, sy + (oy + 1) * u, u, u); } }
         if ((t.crop.need && !t.crop.dead) || (this.tendFx && this.tendFx.x === x && this.tendFx.y === y)) this.drawNeed(ctx, t.crop, x, y, sx, sy, now);   // Build 322: a weed, and pulling it
         if (stage === 3 && !this.ui.openPanel) {   // Build 100: cream while it keeps, orange in its last quarter (or last 6 hours) before it starts to spoil, brown once it does, with a fly
@@ -1440,7 +1440,7 @@ export class Game {
       // what is inside sits in the hole: clipped to the opening, then the front boards are drawn back over it
       ctx.save(); ctx.beginPath(); ctx.rect(ox + 3 * u, oy - 6 * u, 14 * u, 11 * u); ctx.clip();
       const kinds = s.crate.items.slice(0, 6);
-      kinds.forEach((it, i) => { const sp = s.species[it.species]; if (!sp) return; const col = i % 3, row = Math.floor(i / 3); ctx.drawImage(produceSprite(sp, true), ox + (3 + col * 4) * u, oy + (crateLevel === 2 ? 0 : 2) * u - row * 2 * u, 6 * u, 6 * u); });
+      kinds.forEach((it, i) => { const sp = s.species[it.species]; if (!sp) return; const col = i % 3, row = Math.floor(i / 3); ctx.drawImage(produceSprite(sp, true, !!it.u), ox + (3 + col * 4) * u, oy + (crateLevel === 2 ? 0 : 2) * u - row * 2 * u, 6 * u, 6 * u); });
       if (s.parcels?.length) ctx.drawImage(parcelSprite(), ox + 4 * u, oy - 2 * u + Math.round(Math.sin(now / 300)) * u, 12 * u, 10 * u);
       ctx.restore();
       ctx.drawImage(cs, 0, 5, 20, 13, ox, oy + 5 * u, 20 * u, 13 * u);
@@ -2392,7 +2392,7 @@ export class Game {
         drawables.push({ y: st.y - 0.7, draw: () => ctx.drawImage(yourStallBackSprite(), sx, st.y * T - cy - 24 * u, 48 * u, 26 * u) });
         drawables.push({ y: st.y + 0.9, draw: () => {
           ctx.drawImage(yourStallFrontSprite(!!m.open), sx, st.y * T - cy, 48 * u, 14 * u);
-          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species], im = it.kind === 'fert' ? fertIcon(fertLook(it.fert)) : !sp ? null : it.kind === 'seed' ? seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1) : it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true); if (!im) continue; ctx.drawImage(im, sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
+          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species], im = it.kind === 'fert' ? fertIcon(fertLook(it.fert)) : !sp ? null : it.kind === 'seed' ? seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1) : it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u); if (!im) continue; ctx.drawImage(im, sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
         } });
       } else {
         const v = st.key === 'seeds' ? 1 : 2, sy = st.y * T - cy - 12 * u;

@@ -634,7 +634,7 @@ await test('the pitch fee and the ledger: a small fee the first time you open ea
   const fee = M.pitchFee(s); assert.ok(fee > 0 && fee < 3, 'small'); s.money = fee / 2; assert.ok(!M.setOpen(s, true).ok, 'no money, no pitch'); assert.ok(!s.market.open);
   s.money = 100; assert.ok(M.setOpen(s, true).ok); assert.equal(s.money, Math.round((100 - fee) * 100) / 100);
   M.setOpen(s, false); M.setOpen(s, true); assert.equal(s.money, Math.round((100 - fee) * 100) / 100, 'once a day');
-  const gi = M.stallsToday(s).findIndex(d => d.goods === 'crops'), o = M.vendorOffers(s, gi)[0]; assert.ok(M.buyFromMerchant(s, 'deco' + gi, o.id).ok);
+  const gi = M.stallsToday(s).findIndex(d => d.goods === 'crops'), o = M.vendorOffers(s, gi)[0]; s.money += 1000; assert.ok(M.buyFromMerchant(s, 'deco' + gi, o.id).ok);
   const t = M.ledgerRows(s).at(-1); assert.ok(t.live && t.fee === fee && t.spentTrade === o.price); assert.ok(M.dayNet(t) < 0, 'bought and sold nothing: a loss so far');
   S.travel(s, 'farm'); s.minutes = (S.dayOf(s)) * 1440 + 9 * 60; S.travel(s, 'market');
   const rows = M.ledgerRows(s); assert.equal(rows.length, 2); assert.ok(!rows[0].live && rows[0].fee === fee); assert.ok(!M.feePaid(s), 'a new day, a new fee');
@@ -4103,6 +4103,16 @@ await test('Build 355: chicken in the kitchen: breasts and legs in soup, pie and
   // machines: the soup kettle takes bones off a belt; the pie filler takes breasts but not bones; the jam kettle takes none
   const belt = (cut, n) => [asPile({ ...item, product: cut, qty: n })], sp = { kind: 'stockpot', ...S.STATIONS.stockpot.make() }, pf = { kind: 'piefill', ...S.STATIONS.piefill.make() }, kt = { kind: 'kettle', ...S.STATIONS.kettle.make() };
   assert.equal(S.factoryTake(s, sp, belt('bones', 2)), 2); assert.equal(sp.pot[0].meat, 'bones'); assert.equal(S.factoryTake(s, pf, belt('bones', 2)), 0); assert.equal(S.factoryTake(s, pf, belt('breast', 2)), 2); assert.equal(S.factoryTake(s, kt, belt('leg', 2)), 0);
+});
+await test('Build 356: the mango: a tropical tree that ripens on, drawn by hand while it is the basic crop; fruit picked before its peak is marked unripe and keeps apart through pockets and belts', async () => {
+  const R = await import('../src/render/crops.js').catch(() => null), s = newFarm(1), mango = G.makeSpecies(G.WILD_BASES.mango, { name: G.WILD_NAMES.mango }); s.species[mango.id] = mango;
+  assert.equal(G.WILD_NAMES.mango, 'Mango'); assert.ok(mango.genome.regrow && mango.genome.family === 'tree'); assert.ok(S.ripensOf(s, mango)); assert.ok(S.tasteOf(mango, s).tropical > 0.5);
+  if (R?.drawnOf) { assert.ok(R.drawnOf(mango), 'the shop mango is drawn by hand'); assert.ok(R.drawnOf({ ...mango, name: 'Wild Mango', base: 'mango' })); assert.equal(R.drawnOf({ ...mango, parents: ['a', 'b'] }), null, 'bred: from its genes'); assert.equal(R.drawnOf(byName(s, 'Carrot') || { name: 'Carrot', genome: {} }), null); }
+  const X = 2, Y = 2, t = s.world.tiles[Y * s.world.w + X]; t.crop = { speciesId: mango.id, growth: 100, ripeAt: s.minutes, harvests: 0 };
+  const early = S.harvestYield(s, t, X, Y); assert.equal(early.u, 1, 'just grown: unripe');
+  s.minutes += mango.genome.ripeHours * 60 * CONFIG.crop.ripenShare + 1; const peak = S.harvestYield(s, t, X, Y); assert.ok(!peak.u, 'at its peak: ripe'); assert.equal(peak.q, early.q + 1, 'and a star more');
+  assert.notEqual(itemKey(early), itemKey({ ...early, u: undefined }), 'unripe stacks apart'); assert.equal(S.pileItem(asPile(early)).u, 1, 'off a belt, still unripe'); assert.ok(!S.pileItem(asPile(peak)).u);
+  const lemon = G.makeSpecies(G.WILD_BASES.lemon, { name: G.WILD_NAMES.lemon }); s.species[lemon.id] = lemon; t.crop = { speciesId: lemon.id, growth: 100, ripeAt: s.minutes, harvests: 0 }; assert.ok(!S.harvestYield(s, t, X, Y).u, 'a crop that doesn\'t ripen on is never unripe');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
