@@ -4073,7 +4073,7 @@ await test('Build 353: a bird is worth the average of everything it ate, named f
   const allCorn = { look: 0, meals: 0 }; feed(allCorn, corn, 12); const trick = { look: 0, meals: 0 }; feed(trick, barley, 11); feed(trick, corn, 1);
   const v = b => BU.birdWorth(s, b), plump = CONFIG.butcher.bands[2].mult * CONFIG.butcher.meatMult;
   assert.ok(Math.abs(v(allCorn) - corn.value * plump) < 0.01, 'all corn: as before');
-  assert.ok(Math.abs(v(trick) - (11 * barley.value + corn.value) / 12 * plump) < 0.05, 'the average, not the last meal'); assert.equal(BU.asMeat(s, trick).species, barley.id, 'named for barley');
+  { const want = (11 * barley.value + corn.value) / 12 * plump; assert.ok(Math.abs(v(trick) - want) < want * 0.01, 'the average, not the last meal'); } assert.equal(BU.asMeat(s, trick).species, barley.id, 'named for barley');
   const old = { look: 0, meals: 12, fed: { species: corn.id, q: 0 } }; assert.ok(Math.abs(v(old) - corn.value * plump) < 0.01, 'a bird from before: as it was');
   feed(old, barley, 12); assert.ok(v(old) < corn.value * plump * 0.7 && v(old) > barley.value * plump, 'from then on, every meal counts');
   // cut meat carries the mix through pockets, belts and crates
