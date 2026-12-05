@@ -12,20 +12,20 @@ import { riseRate } from './bakery.js';
 const K = () => CONFIG.kitchen, DAY = 1440;
 const fail = msg => ({ ok: false, msg });
 // how long it keeps, or null for what keeps for ever: {fresh, spoil} in days, fridge: how fast it ages in one
-export const keepOf = it => it?.kind === 'slice' ? K().keep.slice : it?.kind === 'chopped' ? K().keep.chopped : it?.kind === 'dish' || it?.kind === 'loose' ? K().keep[it.dish] || null : null;
+export const keepOf = it => it?.kind === 'slice' ? K().keep.slice : it?.kind === 'chopped' ? K().keep.chopped : it?.kind === 'meat' ? K().keep.meat : it?.kind === 'dish' || it?.kind === 'loose' ? K().keep[it.dish] || null : null;
 export const ageOf = (it, now) => it?.made == null ? 0 : Math.max(0, now - it.made) / DAY;   // in days
 // 1 fresh, falling to 0 as it spoils: the share of its price it still fetches, like a crop past ripe
 export function freshness(it, now) { const P = keepOf(it); if (!P) return 1; const a = ageOf(it, now); return a <= P.fresh ? 1 : Math.max(0, 1 - (a - P.fresh) / (P.spoil - P.fresh)); }
 export const isPoor = it => (it?.kind === 'dish' || it?.kind === 'loose') && it.grade === 0;   // Build 258: nobody buys it
 export const isSpoiled = (it, now) => !!keepOf(it) && freshness(it, now) <= 0;
 export const isFrozen = (it, now) => !!it?.fz && it.fz > now;
-export const freshWord = f => f >= 1 ? 'Fresh' : f > 0.6 ? 'Past its best' : f > 0 ? 'Stale' : 'Mouldy';
+export const freshWord = (f, it = null) => f >= 1 ? 'Fresh' : f > 0.6 ? 'Past its best' : f > 0 ? (it?.kind === 'meat' ? 'Going off' : 'Stale') : it?.kind === 'meat' ? 'Gone off' : 'Mouldy';   // Build 357: raw chicken goes off, it doesn't go mouldy
 export const eachNow = (it, now) => Math.round((it.each || 0) * freshness(it, now) * 100) / 100;
 const hrs = d => { const h = Math.max(1, Math.round(d * 24)); return h < 36 ? `${h} h` : `${Math.round(h / 24)} days`; };
 // one line for its card: how it stands and how long that lasts
 export function freshNote(it, now) {
   const P = keepOf(it); if (isFrozen(it, now)) return `Frozen. Out of the freezer it thaws in about ${Math.max(1, Math.round((it.fz - now) / 60))} h.`; if (!P) return '';
-  const a = ageOf(it, now), f = freshness(it, now); return f >= 1 ? `Fresh for another ${hrs(P.fresh - a)}` : f > 0 ? `${freshWord(f)}: ${Math.round(f * 100)}% of its price, mouldy in ${hrs(P.spoil - a)}` : 'Mouldy: only the compost wants it';
+  const a = ageOf(it, now), f = freshness(it, now); return f >= 1 ? `Fresh for another ${hrs(P.fresh - a)}` : f > 0 ? `${freshWord(f, it)}: ${Math.round(f * 100)}% of its price, ${it.kind === 'meat' ? 'off' : 'mouldy'} in ${hrs(P.spoil - a)}` : `${freshWord(0, it)}: only the compost wants it`;
 }
 // for the bar on its slot: {f, frozen}, or null for what keeps
 export const freshLook = (it, now) => isFrozen(it, now) ? { f: 1, frozen: true } : keepOf(it) ? { f: freshness(it, now), frozen: false } : null;
@@ -34,11 +34,11 @@ export const freshLook = (it, now) => isFrozen(it, now) ? { f: 1, frozen: true }
 export const COLD = ['fridge', 'freezer'];
 export const coldTiles = state => COLD.flatMap(k => objTiles(state, k));
 export const coldInv = kind => ({ ...makeInventory(K()[kind].slots) });
-export const coldTakes = it => it?.kind === 'dish' || it?.kind === 'loose' || it?.kind === 'slice' || it?.kind === 'chopped' || it?.kind === 'tray';
+export const coldTakes = it => it?.kind === 'meat' || it?.kind === 'dish' || it?.kind === 'loose' || it?.kind === 'slice' || it?.kind === 'chopped' || it?.kind === 'tray';
 export const coldCount = o => (o?.slots || []).filter(Boolean).length;
 export const coldOn = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return !!o && !o.off && machinePowered(state, x, y); };
 export function intoCold(state, x, y, slotIndex, n = Infinity) {
-  const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (!COLD.includes(o?.kind) || !it) return fail(''); if (!coldTakes(it)) return fail('For cooked food, bread and trays of dough: raw crops keep as they are');
+  const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (!COLD.includes(o?.kind) || !it) return fail(''); if (!coldTakes(it)) return fail('For cooked food, bread, trays of dough and meat: raw crops keep as they are');
   if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
   const r = moveSome(state, state.inventory, slotIndex, o, n); return r.ok ? { ok: true, msg: '', float: `+${r.moved}` } : fail(o.kind === 'fridge' ? 'The fridge is full' : 'The freezer is full');
 }
@@ -57,6 +57,6 @@ export function coldTick(state, dtMinutes) {
 }
 // a save from before: what would go off starts fresh now
 export function stampOld(state) {
-  const now = state.minutes || 0, walk = v => { if (!v || typeof v !== 'object') return; if (Array.isArray(v)) { v.forEach(walk); return; } if (v.kind === 'dish' || v.kind === 'slice' || v.kind === 'chopped') { if (keepOf(v) && v.made == null) v.made = now; return; } if (v.dish && v.bags != null && v.made == null) v.made = now; if (v.kind === 'cutboard' && v.bread && v.bread.made == null) v.bread.made = now; for (const k in v) if (v[k] && typeof v[k] === 'object') walk(v[k]); };
+  const now = state.minutes || 0, walk = v => { if (!v || typeof v !== 'object') return; if (Array.isArray(v)) { v.forEach(walk); return; } if (v.kind === 'meat' || (typeof v.product === 'string' && v.product.startsWith('m:') && v.species != null)) { if (v.made == null) v.made = now; return; } if (v.kind === 'dish' || v.kind === 'slice' || v.kind === 'chopped') { if (keepOf(v) && v.made == null) v.made = now; return; } if (v.dish && v.bags != null && v.made == null) v.made = now; if (v.kind === 'cutboard' && v.bread && v.bread.made == null) v.bread.made = now; for (const k in v) if (v[k] && typeof v[k] === 'object') walk(v[k]); };
   walk(state.inventory); walk(state.chest); walk(state.barrow); walk(state.carrying); walk(state.carriedThing); walk(state.carriedChest); for (const t of state.world.tiles) if (t?.obj) walk(t.obj);
 }

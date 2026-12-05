@@ -63,11 +63,12 @@ export function sellBirds(state, from, slot) {
   return { ok: true, msg: `The butcher pays ${formatMoney(pay)} for ${k === 1 ? 'the bird' : k + ' birds'}`, float: `+${formatMoney(pay)}` };
 }
 // cut: 'whole' or 'pieces'; the cuts go in the barrow if the birds came from it, in your pockets otherwise, all or none
+// Build 357: cut meat carries `made`, the minute it came off the block: it goes off from then (slower in a fridge)
 export function cutBirds(state, from, slot, way) {
   const birds = lotOf(state, from, slot); if (!birds?.length) return fail('');
   if (birds.some(b => !b.fed)) return fail('A bird in it has not eaten on your farm yet: the butcher cuts them fed');
   const fee = lotFee(state, birds); if (state.money < fee) return fail(`The cutting is ${formatMoney(fee)}`);
-  const outs = []; for (const b of birds) { const m = asMeat(state, b); for (const [cut, per] of way === 'whole' ? [['whole', 1]] : PIECES) outs.push({ kind: 'meat', product: cut, species: m.species, q: m.q, level: m.level, ...(m.f ? { f: m.f } : {}), qty: per }); }
+  const outs = []; for (const b of birds) { const m = asMeat(state, b); for (const [cut, per] of way === 'whole' ? [['whole', 1]] : PIECES) outs.push({ kind: 'meat', product: cut, species: m.species, q: m.q, level: m.level, ...(m.f ? { f: m.f } : {}), made: Math.round(state.minutes), qty: per }); }
   const dest = from === 'barrow' ? state.barrow.slots : state.inventory, trial = { ...dest, slots: dest.slots.map((it, k) => from === 'barrow' && k === slot ? null : it && { ...it }) };
   if (outs.some(o => addItem(trial, o))) return fail(from === 'barrow' ? 'No room in the barrow for the cuts' : 'No room in your pockets for the cuts');
   clearLot(state, from, slot); for (const o of outs) addItem(dest, o);

@@ -30,7 +30,7 @@ export const hasMeat = list => (list || []).some(p => p.meat && p.meat !== 'bone
 export const spOf = (state, p) => p?.meat ? MEAT_SP[p.meat] : state.species[p?.species];   // what a pile is: a crop, or a cut of chicken
 export const kindKey = p => p.meat ? 'chicken' : p.species;   // chicken is one kind in a dish, whatever the cut
 export const pileName = (state, p) => p.meat ? (p.meat === 'bones' ? 'Chicken bones' : `Chicken ${p.meat}`) : spOf(state, p)?.name || '?';
-export const meatItemOf = p => ({ kind: 'meat', product: p.meat, species: p.species, q: p.q || 0, level: p.level ?? 1, ...(p.f != null && p.f !== 1 ? { f: p.f } : {}) });
+export const meatItemOf = p => ({ kind: 'meat', product: p.meat, species: p.species, q: p.q || 0, level: p.level ?? 1, ...(p.f != null && p.f !== 1 ? { f: p.f } : {}), ...(p.made != null ? { made: p.made } : {}) });
 export const pilePrice = (state, p) => salePrice(state, p.meat ? meatItemOf(p) : { species: p.species, q: p.q || 0 });
 // why a cut of chicken can't go in: a whole bird or a live one anywhere; bones anywhere but soup
 export const meatRefusal = (it, soup) => it?.kind === 'bird' || it?.kind === 'bcrate' ? 'Not a live bird! The butcher cuts it into pieces' : it?.kind === 'meat' && !MEAT_CUTS.includes(it.product) ? 'A whole bird won\'t go in: the butcher cuts it into pieces' : it?.kind === 'meat' && it.product === 'bones' && !soup ? 'Bones are for stock: they go in soup' : null;
@@ -250,7 +250,7 @@ export const stoveTiles = state => objTiles(state, 'stove');
 export const heatOf = o => K().heats[Math.max(0, Math.min(K().heats.length - 1, o?.heat || 0))];
 // Build 256: what may go in a dish, whole or chopped; a pile of it, and the item back. Piles of the two don't mix (`cut`)
 export const isIngredient = it => it?.kind === 'crop' || it?.kind === 'chopped' || isMeatIng(it);
-export const ingPile = (it, qty) => it.kind === 'meat' ? { species: it.species, q: it.q || 0, qty, meat: it.product, level: it.level ?? 1, ...(it.f != null && it.f !== 1 ? { f: it.f } : {}) } : ({ species: it.species, q: it.q || 0, qty, ...(it.kind === 'chopped' ? { cut: 1, made: it.made, ...(it.size > 1 ? { size: it.size } : {}) } : {}) });
+export const ingPile = (it, qty) => it.kind === 'meat' ? { species: it.species, q: it.q || 0, qty, meat: it.product, level: it.level ?? 1, ...(it.f != null && it.f !== 1 ? { f: it.f } : {}), ...(it.made != null ? { made: it.made } : {}) } : ({ species: it.species, q: it.q || 0, qty, ...(it.kind === 'chopped' ? { cut: 1, made: it.made, ...(it.size > 1 ? { size: it.size } : {}) } : {}) });
 const cropHue = (state, id) => { const g = state.species[id]?.genome || {}; return [g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5], [g.hue2 ?? g.hue1 ?? 0, g.sat2 ?? g.sat1 ?? 0.6, g.light2 ?? g.light1 ?? 0.5]]; };
 // Build 273: what a crop looks like inside, for its cut faces and chopped pieces: by hand where it isn't just a paler skin
 // (a purple passion fruit is yellow inside, a potato white); herbs and leaves chop into torn bits of leaf, not cubes
@@ -263,7 +263,7 @@ export const choppedItem = (state, species, q, qty, made = state.minutes, size =
 export const ingItem = (state, p) => p.meat ? { ...meatItemOf(p), qty: p.qty } : p.cut ? choppedItem(state, p.species, p.q, p.qty, p.made, p.size) : { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty };
 // Build 262: how finely a pile is cut: 0 whole, 1 chunks, 2 diced, 3 fine; and piles only join at the same size and softness
 export const sizeOf = p => p?.cut || p?.kind === 'chopped' ? (p.size || 1) : 0;
-export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && (b.meat || '') === (p.meat || '') && (b.level ?? 1) === (p.level ?? 1) && (b.f ?? 1) === (p.f ?? 1) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0) && !b.blend === !p.blend); if (h) { if (p.cut) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
+export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && (b.meat || '') === (p.meat || '') && (b.level ?? 1) === (p.level ?? 1) && (b.f ?? 1) === (p.f ?? 1) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0) && !b.blend === !p.blend); if (h) { if (p.cut || p.meat) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
 export const cutShare = list => { const n = (list || []).reduce((a, p) => a + p.qty, 0); return n ? list.reduce((a, p) => a + (p.cut ? p.qty : 0), 0) / n : 0; };
 export const cutQuick = list => 1 + K().chop.quick * cutShare(list);
 export const potCount = o => (o?.pot || []).reduce((a, it) => a + it.qty, 0);

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 356,
+  build: 357,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -259,7 +259,7 @@ export const CONFIG = {
     // Build 251: the cutting board. bodies: how many pieces of bread a bag holds and how many slice-widths long each is; food: hunger a width fills; by grade, how much more it fills and the energy per point; slice: the thickest that still counts as a slice of a loaf
     cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13 }, fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
     // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one. What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
-    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
+    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, meat: { fresh: 0.5, spoil: 2, fridge: 0.2 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
     fridge: { price: 900, slots: 10, power: 2, rise: 0.2, coldMins: 480, coldLift: 0.06 }, freezer: { price: 1600, slots: 10, power: 3, thaw: 180 }, demand: { full: 12, steps: [0.6, 0.4] }, vanHour: 20,
     // Build 254: the kitchen's machines. The kettle draws a point more than a stove at the same heat
     // Build 255: the bread line. Mixer: minutes a batch; the proofer's trays; the belt oven's trays and what it draws over the oven's heat; the vat keeps `keep` spoons and gives the rest

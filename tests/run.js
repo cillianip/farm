@@ -4114,6 +4114,18 @@ await test('Build 356: the mango: a tropical tree that ripens on, drawn by hand 
   assert.notEqual(itemKey(early), itemKey({ ...early, u: undefined }), 'unripe stacks apart'); assert.equal(S.pileItem(asPile(early)).u, 1, 'off a belt, still unripe'); assert.ok(!S.pileItem(asPile(peak)).u);
   const lemon = G.makeSpecies(G.WILD_BASES.lemon, { name: G.WILD_NAMES.lemon }); s.species[lemon.id] = lemon; t.crop = { speciesId: lemon.id, growth: 100, ripeAt: s.minutes, harvests: 0 }; assert.ok(!S.harvestYield(s, t, X, Y).u, 'a crop that doesn\'t ripen on is never unripe');
 });
+await test('Build 357: raw chicken goes off: cut at the butcher it carries the minute it was made, fetches less as it ages and nothing once off, keeps longer in the fridge, and its age rides through belts and the pot', async () => {
+  const BU = await import('../src/butcher.js'), { salePrice } = await import('../src/economy.js'), s = newFarm(1), corn = G.makeSpecies(G.WILD_BASES.corn); s.species[corn.id] = corn; s.money = 1000;
+  s.carrying = 'birds'; s.carriedBirds = { birds: [{ look: 0, meals: 12, fed: { species: corn.id, q: 0 } }] }; s.market = { at: true, room: 'butcher' }; assert.ok(BU.cutBirds(s, 'carried', 0, 'pieces').ok);
+  const br = s.inventory.slots.find(it => it?.kind === 'meat' && it.product === 'breast'); assert.equal(br.made, Math.round(s.minutes)); const fresh = salePrice(s, br);
+  assert.ok(S.coldTakes(br) && S.keepOf(br).fridge < 0.5, 'into the fridge, ageing slowly'); assert.equal(S.freshness(br, s.minutes + 0.4 * 1440), 1);
+  s.minutes += 1.25 * 1440; const mid = salePrice(s, br); assert.ok(mid < fresh * 0.6 && mid > 0, 'going off: worth less'); assert.match(S.freshNote(br, s.minutes), /Going off/);
+  s.minutes += 1440; assert.equal(salePrice(s, br), 0); assert.ok(S.isSpoiled(br, s.minutes)); assert.ok(S.compostable(s, br), 'gone off: the compost');
+  const X = 3, Y = 3, t = s.world.tiles[Y * s.world.w + X]; t.obj = { kind: 'stove', ...S.STATIONS.stove.make() }; const i = s.inventory.slots.indexOf(br); assert.match(S.addToPot(s, X, Y, i, 1).msg, /gone off/);
+  const leg = { kind: 'meat', product: 'leg', species: corn.id, q: 0, level: 2, made: s.minutes - 100, qty: 2 }; assert.equal(S.pileItem(asPile(leg)).made, leg.made, 'its age rides the belt'); assert.equal(S.ingItem(s, S.ingPile(leg, 2)).made, leg.made, 'and the pot');
+  assert.notEqual(itemKey(leg), itemKey({ ...leg, made: leg.made - 2 * 1440 }), 'different days stack apart');
+  const old = { inventory: { slots: [{ kind: 'meat', product: 'leg', species: corn.id, q: 0, qty: 1 }] } }; S.stampOld({ ...s, ...old, chest: { slots: [] }, world: { tiles: [] } }); assert.equal(old.inventory.slots[0].made, s.minutes, 'meat from before starts fresh now');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
