@@ -929,11 +929,12 @@ export class UI {
     this.show('Station office', body => {
       body.appendChild(el('div', 'pc-sec', 'Timetable'));
       for (const d of ST.nextTrains(s, 4)) body.appendChild(el('div', 'pc-row', `<span>Day ${d}${d === S.dayOf(s) ? ' (today)' : ''}</span><span>${hours}</span>`));
-      body.appendChild(el('div', 'pc-note', `A goods train every ${TC.every} days. On a train, the first ${TC.demand.full} of each crop pay full price, every one after ${Math.round(TC.demand.steps[0] * 100)}%, never lower. ${TS.name}: ${TS.wagons} wagons, ${ST.trainSlots(s)} crates, a ${formatMoney(TS.fee)} fee for each train that carries anything.`));
+      body.appendChild(el('div', 'pc-note', `A goods train every ${TC.every} days. On a train, the first ${TC.demand.full} of each crop pay full price, every one after ${Math.round(TC.demand.steps[0] * 100)}%, never lower. ${TS.name}: ${TS.wagons} wagons, ${ST.trainSlots(s)} crates, a ${formatMoney(TS.fee)} fee for each train that carries anything. The train takes only crates on a filed waybill: fill it in here.`));
       body.appendChild(el('div', 'pc-sec', 'Now'));
       body.appendChild(el('div', 'pc-row', `<span>On the train</span><span>${F.wagons.length} / ${ST.trainSlots(s)} crates</span>`));
       for (const l of q.lines || []) body.appendChild(el('div', 'pc-row', `<span>${esc(l.name)} × ${l.qty}${l.cut ? ` (${l.cut} at ${Math.round(TC.demand.steps[0] * 100)}%)` : ''}</span><span>${formatMoney(l.total)}</span>`));
       if (F.wagons.length) body.appendChild(el('div', 'pc-row', `<span>Less the ${formatMoney(q.fee)} fee</span><span>${ST.netWords(q.net)}</span>`));
+      if (F.wagons.length) body.appendChild(el('div', 'pc-row', `<span>On the waybill</span><span>${F.filed} of ${F.wagons.length} crates</span>`));   // Build 377
       body.appendChild(el('div', 'pc-row', `<span>In the yard</span><span>${F.yard.length} / ${TC.yard} crates</span>`));
       if (F.last) { body.appendChild(el('div', 'pc-sec', 'The last train')); body.appendChild(el('div', 'pc-note', `Day ${F.last.day}: ${esc(ST.lastTrainWords(F.last))}`)); }
     }, 'office');

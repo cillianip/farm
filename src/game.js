@@ -6,7 +6,7 @@ import * as RD from './road.js';   // Build 374
 import { drawRoad } from './render/road.js';
 import { drawCell, drawDesk } from './render/police.js';   // Build 375
 import * as ST from './station.js';   // Build 376
-import { drawStation } from './render/station.js';
+import { drawStation, drawWaybill } from './render/station.js';
 import { CHANGES, SEEN_KEY, changesSince } from './changes.js';   // Build 365
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside, adoptAside, activeSlot, setActiveSlot, slotRaw, SLOTS } from './save.js';
 import { UI, itemIcon } from './ui.js';
@@ -236,7 +236,7 @@ export class Game {
       const k = e.key.toLowerCase(); this.sound.unlock(); this.shiftHeld = e.shiftKey;
       if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
-      if (this.station) { if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // Build 376: the station takes the mouse
+      if (this.station) { if (this.station.paper && !this.ui.openPanel) { e.preventDefault(); this.paperKey(e); return; } if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // Build 376: the station takes the mouse (Build 377: the waybill the keys)
       if (this.jail) { if (this.jail.phase === 'cell' && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
       if (this.drive) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); } return; }   // Build 374: on the road, only the wheel and the pedals
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
@@ -261,12 +261,12 @@ export class Game {
     window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); this.keys.delete(k); this.shiftHeld = e.shiftKey; if (k === 't' && this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); } });   // Build 310: let go of T on an emote
     document.addEventListener('pointerdown', () => this.sound.unlock(), true);   // Build 281: any press on the page lets the music start (a browser allows sound only after one), panels and buttons included
     window.addEventListener('blur', () => this.keys.clear());
-    c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
+    c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.station?.paper?.down) this.paperMove(); if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.jail?.phase === 'cell') this.jail.skip = true; if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
-    window.addEventListener('mouseup', e => { if (this.station) this.station.press = null; if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.jail?.phase === 'cell') this.jail.skip = true; if (this.station?.paper && !this.ui.openPanel) { if (e.button === 0) this.paperDown(); return; } if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
+    window.addEventListener('mouseup', e => { if (this.station) { this.station.press = null; if (this.station.paper) this.paperUp(); } if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); { const n = this.state.inventory.slots.length; this.selected = (this.selected + (e.deltaY > 0 ? 1 : n - 1)) % n; } }, { passive: false });
-    c.addEventListener('contextmenu', e => { e.preventDefault(); if (this.station) { if (this.station.hover === 'yard' && !this.ui.openPanel) this.stationAct('yard', true); return; }   // Build 376
+    c.addEventListener('contextmenu', e => { e.preventDefault(); if (this.station) { if (this.station.hover === 'yard' && !this.ui.openPanel && !this.station.paper) this.stationAct('yard', true); return; }   // Build 376
       if (!this.title && !this.trip && !this.ui.openPanel && !this.sleeping) this.rightClick(); });   // Build 179: right-click takes crops off a belt or out of a machine
     window.addEventListener('beforeunload', () => this.save());
     document.addEventListener('visibilitychange', () => {   // the farm stands still while the tab is hidden; nothing catches up on return
@@ -354,30 +354,61 @@ export class Game {
     const events = S.advance(s, dt);
     if (events.some(e => e.type === 'sleep')) { const V = S.freightVehicle(s); if (V) delete V.at; this.station = null; this.sound.play('passout'); for (const e of events) if (e.type === 'sleep') this.ui.openMorning(e.report); this.ui.toast('You fell asleep at the station: someone drove you and the vehicle home.'); this.save(); return; }
     const tin = ST.trainIn(s), F = ST.ensureFreight(s);
+    if (St.paper) { const P = St.paper; if (!tin) { St.paper = null; this.ui.toast('The train left before the waybill was done.'); } else if (P.next && performance.now() > P.next) { P.next = 0; P.step = P.step === 'count' ? 'sign' : 'type'; } else if (P.step === 'stamp') { P.stampT += dt; if (!P.thud && P.stampT > 0.2) { P.thud = true; this.sound.play('stamp'); } if (P.stampT > 1.1) { const r = ST.fileWaybill(s, P.upTo); St.paper = null; this.ui.toast(r.msg); this.save(); } } }   // Build 377
     if (F.last?.id !== St.lastSeen) { St.lastSeen = F.last?.id; St.anim = { kind: 'out', t: 0, crates: F.last.crates }; this.ui.toast(ST.lastTrainWords(F.last)); this.sound.play('coin'); }
     else if (!tin && St.trainSeen) St.anim = { kind: 'out', t: 0, crates: 0 };
     if (tin && !St.trainSeen) St.anim = { kind: 'in', t: 0 };
     St.trainSeen = tin; if (St.anim) { St.anim.t += dt; if (St.anim.t > (St.anim.kind === 'in' ? 3 : 4)) St.anim = null; }
     for (const f of St.fly) f.k += dt / 0.35; St.fly = St.fly.filter(f => f.k < 1);
-    const m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); St.hover = h?.id || null;
+    const m = this.mouse, h = !St.paper && St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); St.hover = h?.id || null;
     if (St.press) { St.holdT = (St.holdT || 0) + dt; if (St.holdT > 0.32) { St.holdT = 0; if (!this.stationAct(St.press, St.shift, true)) St.press = null; } }
   }
   stationAct(id, shift = false, repeat = false) {
     const s = this.state, St = this.station; if (!St) return false;
-    if (id === 'office') { if (!repeat) this.ui.openStationOffice(); return false; }
-    if (id === 'home') { if (repeat) return false; const r = ST.leaveStation(s); if (!r.ok) return false; this.station = null; this.ui.closePanel(); this.keys.clear(); this.drive = { d: RD.newDrive(r.level, -1), load: r.load, slots: r.slots, caught: null }; this.save(); return false; }
+    if (id === 'office') { if (!repeat) { if (ST.trainIn(s) && ST.unfiled(s) > 0 && !St.anim) this.openWaybill(); else this.ui.openStationOffice(); } return false; }   // Build 377: crates on the train want a waybill first
+    if (id === 'home') { if (repeat) return false; const u = ST.trainIn(s) ? ST.unfiled(s) : 0, r = ST.leaveStation(s); if (!r.ok) return false; if (u) this.ui.toast(`${u} crate${u === 1 ? '' : 's'} on the train ${u === 1 ? 'has' : 'have'} no waybill: the train will leave ${u === 1 ? 'it' : 'them'} in the yard.`); this.station = null; this.ui.closePanel(); this.keys.clear(); this.drive = { d: RD.newDrive(r.level, -1), load: r.load, slots: r.slots, caught: null }; this.save(); return false; }
     if (St.anim?.kind === 'in' || (St.anim?.kind === 'out' && id === 'train')) return false;   // let it come to a stop
     const from = id === 'van' ? 'van' : id === 'yard' ? 'yard' : (ST.ensureFreight(s).yard.length ? 'yard' : 'van'), to = id === 'van' ? ST.vanGoes(s) : shift ? 'van' : 'train';
     const r = ST.moveCrate(s, from, to); if (!r.ok) { if (!repeat && r.msg) this.ui.toast(r.msg); return false; }
     St.fly.push({ from, to, k: 0 }); this.sound.play('drop'); if (!repeat) this.save(); return true;
   }
+  // Build 377: the waybill. Tick off every crate put on since the last one (a click each, or hold and sweep), sign in the box,
+  // type the goods line; the office stamps it and those crates go with the train
+  openWaybill() {
+    const s = this.state, F = ST.ensureFreight(s), upTo = F.wagons.length, n = upTo - F.filed; if (n <= 0) return;
+    this.station.paper = { step: 'count', upTo, crates: F.wagons.slice(F.filed).map(c => ({ sp: (c.items || []).find(it => s.species[it.species])?.species || null, ticked: false })), ink: [], inkLen: 0, typed: 0, target: ST.waybillLine(s, n), no: ST.waybillNo(s), day: F.wagonDay ?? S.dayOf(s), hits: null, down: false, next: 0, stampT: 0 };
+    this.sound.play('card');
+  }
+  paperHit(P) { const m = this.mouse, H = P.hits, inR = r => r && m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h; return { close: inR(H?.close), crate: (H?.crates || []).find(inR), sign: inR(H?.sign) ? H.sign : null }; }
+  paperDown() {
+    const P = this.station.paper, h = this.paperHit(P); if (h.close) { this.station.paper = null; this.sound.play('close'); return; }
+    P.down = true; if (P.next) return;
+    if (P.step === 'sign' && h.sign) { P.ink.push([]); this.paperMove(); return; }
+    this.paperMove();
+  }
+  paperMove() {
+    const P = this.station.paper, m = this.mouse; if (!P?.down || P.next) return;
+    if (P.step === 'count') { const c = this.paperHit(P).crate; if (c && !P.crates[c.i].ticked) { P.crates[c.i].ticked = true; this.sound.play('pencil'); if (P.crates.every(k => k.ticked)) P.next = performance.now() + 450; } }
+    if (P.step === 'sign' && P.ink.length) { const B = P.hits.sign, st = P.ink[P.ink.length - 1], pt = [Math.max(0, Math.min(1, (m.x - B.x) / B.w)), Math.max(0, Math.min(1, (m.y - B.y) / B.h))], last = st[st.length - 1];
+      if (last) { const d = Math.hypot((pt[0] - last[0]) * B.w, (pt[1] - last[1]) * B.h); if (d < 2) return; P.inkLen += d; if (Math.random() < 0.3) this.sound.play('pencil'); } st.push(pt); }
+  }
+  paperUp() {
+    const P = this.station.paper; P.down = false;
+    if (P.step === 'sign' && !P.next) { const xs = P.ink.flat().map(p => p[0]); if (P.inkLen > 140 && xs.length && Math.max(...xs) - Math.min(...xs) > 0.3) P.next = performance.now() + 500; }
+  }
+  paperKey(e) {
+    const P = this.station.paper, k = e.key; if (k === 'Escape') { this.station.paper = null; this.sound.play('close'); return; }
+    if (P.step !== 'type' || P.next || k.length !== 1) return;
+    if (k.toUpperCase() === P.target[P.typed]) { P.typed++; this.sound.play('typeKey'); if (P.typed >= P.target.length) { P.step = 'stamp'; P.stampT = 0; } }
+    else { P.bad = performance.now(); this.sound.play('typeBad'); }
+  }
   stationView(now) {
     const s = this.state, St = this.station, F = ST.ensureFreight(s), V = S.freightVehicle(s), TS = ST.trainSize(s), TC = CONFIG.freight.train, tin = ST.trainIn(s), q = ST.trainQuote(s);
     const hours = `${ST.hourWords(TC.arrive)}-${ST.hourWords(TC.depart)}`, A = St.anim, ease = k => 1 - (1 - k) * (1 - k);
     const trainX = A?.kind === 'in' ? (1 - ease(Math.min(1, A.t / 3))) * this.vw : A?.kind === 'out' ? -Math.pow(Math.min(1, A.t / 4), 2) * this.vw * 1.4 : tin ? 0 : null;
-    const goes = ST.vanGoes(s), name = S.truckTier(s, 3).name.toLowerCase(), n = V?.bed?.length || 0;
-    const tips = { van: n ? `${n} on your ${name}: click to move one ${goes === 'train' ? 'onto the train' : 'to the yard'} (hold for more)` : `Your ${name} is empty`, yard: F.yard.length ? `${F.yard.length} in the yard: click to put one on the train${tin ? '' : ' (when it is in)'}. Right-click: back on your ${name}` : 'The yard: crates wait here for the next train', train: `${F.wagons.length}/${ST.trainSlots(s)} on the train: ${q.net >= 0 ? formatMoney(q.net) : `a loss of ${formatMoney(-q.net)}`} after the ${formatMoney(TS.fee)} fee. It leaves at ${ST.hourWords(TC.depart)}`, office: 'The office: the timetable, the prices and the last train', home: `Drive back to the farm${n ? ` with ${n} crate${n === 1 ? '' : 's'}` : ''}` };
-    return { vanLevel: V?.level || 0, vanCrates: n, vanSlots: S.truckSlots(s, 3), yard: F.yard.length, yardMax: TC.yard, wagons: A?.kind === 'out' ? A.crates : F.wagons.length, wagonsN: TS.wagons, per: TS.per, trainX, next: ST.nextTrains(s, 3), hours, clock: S.clockText(s).toUpperCase(), status: tin ? `${TS.name} train in until ${ST.hourWords(TC.depart)}: ${F.wagons.length}/${ST.trainSlots(s)} crates on` : `No train in. Next: day ${ST.nextTrains(s, 1)[0]}, ${hours}`, look: playerLook(), facing: St.press ? (St.press === 'van' ? 'left' : 'right') : 'right', carrying: !!St.fly.length, fly: St.fly, hover: St.hover, tip: tips[St.hover] || null };
+    const goes = ST.vanGoes(s), name = S.truckTier(s, 3).name.toLowerCase(), n = V?.bed?.length || 0, u = tin ? ST.unfiled(s) : 0;
+    const tips = { van: n ? `${n} on your ${name}: click to move one ${goes === 'train' ? 'onto the train' : 'to the yard'} (hold for more)` : `Your ${name} is empty`, yard: F.yard.length ? `${F.yard.length} in the yard: click to put one on the train${tin ? '' : ' (when it is in)'}. Right-click: back on your ${name}` : 'The yard: crates wait here for the next train', train: `${F.wagons.length}/${ST.trainSlots(s)} on the train: ${q.net >= 0 ? formatMoney(q.net) : `a loss of ${formatMoney(-q.net)}`} after the ${formatMoney(TS.fee)} fee. It leaves at ${ST.hourWords(TC.depart)}${u ? `. ${u} without a waybill: the office` : ''}`, office: u && tin ? `${u} crate${u === 1 ? '' : 's'} on the train want${u === 1 ? 's' : ''} a waybill: click to fill it in` : 'The office: the timetable, the prices and the last train', home: `Drive back to the farm${n ? ` with ${n} crate${n === 1 ? '' : 's'}` : ''}` };
+    return { vanLevel: V?.level || 0, vanCrates: n, vanSlots: S.truckSlots(s, 3), yard: F.yard.length, yardMax: TC.yard, wagons: A?.kind === 'out' ? A.crates : F.wagons.length, wagonsN: TS.wagons, per: TS.per, trainX, next: ST.nextTrains(s, 3), hours, clock: S.clockText(s).toUpperCase(), status: tin ? `${TS.name} train in until ${ST.hourWords(TC.depart)}: ${F.wagons.length}/${ST.trainSlots(s)} crates on${u ? `, ${u} need a waybill` : ''}` : `No train in. Next: day ${ST.nextTrains(s, 1)[0]}, ${hours}`, look: playerLook(), facing: St.press ? (St.press === 'van' ? 'left' : 'right') : 'right', carrying: !!St.fly.length, fly: St.fly, hover: St.hover, tip: tips[St.hover] || null, unfiled: u };
   }
   // Build 375: the police station: a spell in the cell (the clock on the wall goes round the hours), then the front desk, where
   // the bail is paid, or you go home without the vehicle (it waits in the police yard; the bail is paid at the freight bay)
@@ -1335,7 +1366,7 @@ export class Game {
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null, this.crewLooks()); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
-    if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); return; }   // Build 376
+    if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = this.station.paper; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
     if (this.jail) { const J = this.jail; return J.phase === 'cell' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
     if (this.drive) { const D = this.drive; return drawRoad(this.ctx, this.vw, this.vh, D.d, now, { T, load: D.load, slots: D.slots, caught: D.caught, hint: D.d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' }); }   // Build 374
     const ctx = this.ctx, s = this.state, w = s.world;

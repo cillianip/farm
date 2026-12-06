@@ -171,6 +171,10 @@ export class Sound {
 // coins are paired sines, voices are a quiet tone under a breath. A recording in assets/sfx replaces any of them.
 const FX = {
   siren(t) { for (let k = 0; k < 4; k++) this.osc('square', k % 2 ? 620 : 820, t + k * 0.32, 0.3, 0.07, null, { to: k % 2 ? 820 : 620 }); },   // Build 375: the police, two-tone
+  typeKey(t) { this.noise(t, 0.018, 0.35, null, { type: 'bandpass', f: 2400, q: 3 }); this.osc('square', 140, t, 0.025, 0.06, null, { to: 90 }); },   // Build 377: a typewriter key
+  typeBad(t) { this.noise(t, 0.03, 0.3, null, { type: 'bandpass', f: 900, q: 2 }); this.osc('square', 110, t, 0.06, 0.05); },
+  pencil(t) { this.noise(t, 0.05, 0.12, null, { type: 'bandpass', f: 3800, to: 2600, q: 2, attack: 0.005 }); },
+  stamp(t) { this.noise(t, 0.06, 0.45, null, { f: 700, to: 200 }); this.osc('sine', 95, t, 0.12, 0.35, null, { to: 55 }); },
   crash(t) { this.noise(t, 0.35, 0.5, null, { f: 1800, to: 200 }); this.osc('sine', 70, t, 0.25, 0.4, null, { to: 40 }); for (let k = 0; k < 5; k++) this.noise(t + 0.08 + k * 0.05, 0.05, 0.18, null, { type: 'highpass', f: 4000 + k * 600 }); },   // metal and glass
   // --- you
   step(t) { this.noise(t, 0.09, 0.3, null, { f: 900, to: 350 }); this.osc('sine', 80, t, 0.06, 0.22, null, { to: 55 }); },                                   // grass: a crunch with weight under it

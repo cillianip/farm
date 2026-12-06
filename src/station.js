@@ -9,7 +9,7 @@ import { earn, tally, formatMoney } from './economy.js';
 
 const fail = msg => ({ ok: false, msg });
 const TC = () => CONFIG.freight.train;
-export function ensureFreight(state) { const F = state.freight || (state.freight = {}); F.yard = F.yard || []; F.wagons = F.wagons || []; F.size = F.size || 0; F.trains = F.trains || 0; return F; }
+export function ensureFreight(state) { const F = state.freight || (state.freight = {}); F.yard = F.yard || []; F.wagons = F.wagons || []; F.size = F.size || 0; F.trains = F.trains || 0; F.filed = Math.min(F.filed ?? F.wagons.length, F.wagons.length); return F; }   // Build 377: a train loaded before waybills came is taken as filed
 export const trainSize = state => TC().sizes[Math.min(TC().sizes.length - 1, ensureFreight(state).size || 0)];
 export const trainSlots = state => trainSize(state).wagons * trainSize(state).per;
 export const isTrainDay = day => day >= TC().first && (day - TC().first) % TC().every === 0;
@@ -20,7 +20,7 @@ export function nextTrains(state, n = 3) { const out = []; let d = dayOf(state);
 export const hourWords = h => h === 12 ? 'noon' : h < 12 ? `${h}am` : `${h - 12}pm`;
 // what a train pays for these crates: per crop, the first `full` at full price, then `cut`
 export const trainPrice = (state, crates) => priceCrate(state, crates.flatMap(c => c.items || []), {}, TC().demand);
-export function trainQuote(state) { const F = ensureFreight(state), P = trainPrice(state, F.wagons), fee = F.wagons.length ? trainSize(state).fee : 0; return { ...P, fee, net: Math.round((P.total - fee) * 100) / 100, crates: F.wagons.length }; }
+export function trainQuote(state, crates = ensureFreight(state).wagons) { const P = trainPrice(state, crates), fee = crates.length ? trainSize(state).fee : 0; return { ...P, fee, net: Math.round((P.total - fee) * 100) / 100, crates: crates.length }; }
 // one crate at a time: from your vehicle, to the train if it is in and has room, else to the yard; from the yard to the
 // train; or (back) from the yard onto your vehicle
 export function moveCrate(state, from, to) {
@@ -35,17 +35,26 @@ export function moveCrate(state, from, to) {
 }
 // a click on the vehicle or the yard: where its next crate goes
 export const vanGoes = state => trainIn(state) && ensureFreight(state).wagons.length < trainSlots(state) ? 'train' : 'yard';
+// Build 377: paperwork. The train takes only the crates on a filed waybill: the first `filed` on its wagons. Filling one in
+// is work done by hand at the office: tick off each crate, sign it, type its line. Crates put on after it was filed need a
+// waybill of their own; any still without one at the hour are left on the platform, in the yard, for the next train
+export const unfiled = state => { const F = ensureFreight(state); return F.wagons.length - F.filed; };
+export const waybillNo = state => ensureFreight(state).trains + 1;
+export const waybillLine = (state, n) => `${n} CRATE${n === 1 ? '' : 'S'} FOR THE DAY ${ensureFreight(state).wagonDay ?? dayOf(state)} TRAIN`;
+export function fileWaybill(state, upTo) { const F = ensureFreight(state); if (!trainIn(state)) return fail('The train has gone'); const n = Math.min(upTo, F.wagons.length) - F.filed; if (n <= 0) return fail('Nothing to file'); F.filed += n; return { ok: true, msg: `Waybill filed: ${n} crate${n === 1 ? '' : 's'} go with the train at ${hourWords(TC().depart)}.`, n }; }
 // every minute: the train leaves at its hour, and what it carries is paid for (also a train missed while the game was shut)
 export function stationTick(state) {
   const F = state.freight; if (!F?.wagons?.length) return;
   if (dayOf(state) === F.wagonDay && hourOf(state) < TC().depart) return;
-  const q = trainQuote(state); state.money = Math.round((state.money + q.net) * 100) / 100; earn(state, 'train', q.net);
-  state.stats.sold += q.count; for (const c of F.wagons) for (const it of c.items || []) tally(state, it.species, 'sold', it.qty);
-  F.trains++; F.last = { id: F.trains, day: F.wagonDay, crates: q.crates, count: q.count, total: q.total, fee: q.fee, net: q.net, lines: q.lines.map(l => ({ name: l.name, qty: l.qty, total: l.total, cut: l.cut })) };
-  F.wagons = []; delete F.wagonDay;
+  const go = F.wagons.slice(0, F.filed ?? F.wagons.length), left = F.wagons.slice(go.length);
+  const q = trainQuote(state, go); state.money = Math.round((state.money + q.net) * 100) / 100; earn(state, 'train', q.net);
+  state.stats.sold += q.count; for (const c of go) for (const it of c.items || []) tally(state, it.species, 'sold', it.qty);
+  F.trains++; F.last = { id: F.trains, day: F.wagonDay, crates: q.crates, count: q.count, total: q.total, fee: q.fee, net: q.net, left: left.length, lines: q.lines.map(l => ({ name: l.name, qty: l.qty, total: l.total, cut: l.cut })) };
+  F.yard.push(...left); F.wagons = []; F.filed = 0; delete F.wagonDay;
 }
 export const netWords = n => n >= 0 ? formatMoney(n) : `a loss of ${formatMoney(-n)}`;
-export const lastTrainWords = L => `The goods train left with ${L.crates} crate${L.crates === 1 ? '' : 's'}: ${formatMoney(L.total)}, less the ${formatMoney(L.fee)} fee: ${netWords(L.net)}.`;
+const plural = n => `${n} crate${n === 1 ? '' : 's'}`;
+export const lastTrainWords = L => (L.crates ? `The goods train left with ${plural(L.crates)}: ${formatMoney(L.total)}, less the ${formatMoney(L.fee)} fee: ${netWords(L.net)}.` : 'The goods train left empty.') + (L.left ? ` ${plural(L.left)} had no waybill: ${L.left === 1 ? 'it waits' : 'they wait'} in the station yard.` : '');
 // there and back: arriving takes the road's hour; leaving puts the vehicle back on the road
 export function arriveStation(state) { const V = freightVehicle(state); const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond()); if (V && !events.some(e => e.type === 'sleep')) V.at = 'station'; else if (V) delete V.at; ensureFreight(state); return { ok: true, events }; }
 export function leaveStation(state) { const V = freightVehicle(state); if (!V || V.at !== 'station') return fail('Not at the station'); V.at = 'road'; return { ok: true, msg: '', level: V.level || 0, load: (V.bed || []).length, slots: truckSlots(state, 3) }; }

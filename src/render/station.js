@@ -31,6 +31,7 @@ export function drawStation(ctx, vw, vh, now, V) {
   text(ctx, 'TRAINS', ox + ow * 0.64, oy + oh * 0.18 + c * 0.7, Math.max(8, Math.round(c * 0.3)), '#f5e6c3');
   V.next.forEach((d, i) => text(ctx, `DAY ${d}  ${V.hours}`, ox + ow * 0.64, oy + oh * 0.18 + c * (1.25 + i * 0.5), Math.max(7, Math.round(c * 0.24)), i ? '#cfc6b0' : '#f6c453'));
   R(ox + ow * 0.25, oy - c * 1.6, ow * 0.5, c * 0.8, '#f5e6c3'); text(ctx, 'OFFICE', ox + ow * 0.5, oy - c * 1.05, Math.max(8, Math.round(c * 0.32)), '#3b2314');
+  if (V.unfiled) { const bob = Math.sin(now / 260) * 3, fx = ox + ow * 0.18, fy = oy - c * 2.6 + bob; R(fx - c * 0.5, fy, c, c * 1.25, '#fffbe8'); for (let k = 1; k < 4; k++) R(fx - c * 0.35, fy + k * c * 0.28, c * 0.7, 2, '#b8ab98'); R(fx - 2, fy + c * 1.25, 4, oy - fy - c * 1.25, '#5a3a20'); text(ctx, '!', fx + c * 0.75, fy + c * 0.6, Math.max(10, Math.round(c * 0.5)), '#c94a2e'); }   // Build 377: a waybill waiting
   hits.push({ id: 'office', x: ox - 6, y: oy - c * 1.6, w: ow + 12, h: oh + c * 1.6 });
   // the yard: crates in stacks of four
   const yw = L.ycols * c + 12; R(L.yx - 6, G - 2, yw, 8, '#8a8478'); text(ctx, `YARD ${V.yard}/${V.yardMax}`, L.yx + yw / 2 - 6, G + c * 0.9, Math.max(8, Math.round(c * 0.3)), '#5a5248');
@@ -67,5 +68,50 @@ export function drawStation(ctx, vw, vh, now, V) {
   ctx.font = `10px ${FONT}`; const st = V.status, sw = ctx.measureText(st).width + 30; R(vw / 2 - sw / 2, 46, sw, 24, 'rgba(30,20,10,0.55)'); text(ctx, st, vw / 2, 63, 10, '#f6c453');
   const hb = { id: 'home', x: 14, y: 12, w: 170, h: 34 }; R(hb.x, hb.y, hb.w, hb.h, V.hover === 'home' ? '#e0705a' : '#c94a2e'); R(hb.x, hb.y + hb.h - 4, hb.w, 4, '#8f2f25'); text(ctx, '< DRIVE HOME', hb.x + hb.w / 2, hb.y + 22, 10); hits.push(hb);
   if (V.tip) { ctx.font = `10px ${FONT}`; const tw = ctx.measureText(V.tip).width + 30; R(vw / 2 - tw / 2, vh - 40, tw, 28, 'rgba(30,20,10,0.75)'); text(ctx, V.tip, vw / 2, vh - 21, 10); }
+  return hits;
+}
+// Build 377: the waybill, on a clipboard over the station: (1) every crate going, to tick off one by one; (2) a box to sign
+// in; (3) the goods line to type; then the office's stamp. P: { step, crates: [{ sp, ticked }], ink, typed, target, bad,
+// stampT, no, day }; `icon` draws a crate's produce. Returns where a click can land: the crates, the signing box, the close.
+export function drawWaybill(ctx, vw, vh, now, P, icon) {
+  const R = box(ctx), hits = { crates: [], sign: null, close: null }, n = P.crates.length;
+  R(0, 0, vw, vh, 'rgba(20,12,8,0.62)');
+  const pw = Math.round(Math.min(vw * 0.62, 680)), cols = Math.min(12, Math.max(6, Math.ceil(Math.sqrt(n * 2)))), rows = Math.ceil(n / cols);
+  const cs = Math.floor(Math.min((pw - 200) / cols, vh * 0.34 / rows, 44)), ph = Math.round(Math.min(vh * 0.9, 250 + rows * cs + 70));
+  const px = Math.round(vw / 2 - pw / 2), py = Math.round(vh / 2 - ph / 2 + 10);
+  R(px - 22, py - 30, pw + 44, ph + 52, '#8c5a2b'); R(px - 22, py - 30, pw + 44, 4, '#b07a3e'); R(px - 22, py + ph + 18, pw + 44, 4, '#5a3a20');   // the board
+  R(px, py, pw, ph, '#f5ecd6'); for (let y = py + 70; y < py + ph - 10; y += 22) R(px + 12, y, pw - 24, 1, '#dcd3e6'); R(px + 46, py, 1, ph, '#e8b4b0');   // the sheet, ruled
+  R(vw / 2 - 60, py - 40, 120, 26, '#9a9aa2'); R(vw / 2 - 52, py - 34, 104, 12, '#c0c0c8'); R(vw / 2 - 60, py - 16, 120, 4, '#6a6a72');   // the clip
+  const cb = { x: px + pw + 4, y: py - 26, w: 30, h: 30 }; R(cb.x, cb.y, cb.w, cb.h, '#c94a2e'); text(ctx, 'X', cb.x + 15, cb.y + 21, 12); hits.close = cb;
+  text(ctx, 'GOODS WAYBILL', px + 60, py + 34, 16, '#3b2314', 'left'); text(ctx, `No. ${P.no}`, px + pw - 20, py + 34, 12, '#3b2314', 'right');
+  text(ctx, `FARM TO CITY  ·  DAY ${P.day}`, px + 60, py + 56, 8, '#7a6a58', 'left');
+  const head = (k, s, y, on, done) => { text(ctx, `${k}. ${s}`, px + 60, y, 10, done ? '#5f8f4a' : on ? '#3b2314' : '#b8ab98', 'left'); if (done) text(ctx, 'DONE', px + pw - 20, y, 8, '#5f8f4a', 'right'); };
+  const step = ['count', 'sign', 'type', 'stamp'].indexOf(P.step);
+  // 1: count the crates, a tick on each; the tally in fives beside them
+  let y = py + 92; head(1, 'COUNT THE CRATES: CLICK EACH ONE', y, step === 0, step > 0); y += 14;
+  const gx = px + 60, done1 = P.crates.filter(c => c.ticked).length;
+  P.crates.forEach((c, i) => { const x = gx + (i % cols) * cs, yy = y + Math.floor(i / cols) * cs; crate(ctx, x, yy, cs - 4); if (c.sp) icon(ctx, c.sp, x + cs * 0.18, yy + cs * 0.12, cs * 0.6);
+    if (c.ticked) { ctx.strokeStyle = '#2e7d32'; ctx.lineWidth = Math.max(3, cs * 0.12); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + cs * 0.15, yy + cs * 0.5); ctx.lineTo(x + cs * 0.38, yy + cs * 0.75); ctx.lineTo(x + cs * 0.85, yy + cs * 0.15); ctx.stroke(); }
+    hits.crates.push({ i, x, y: yy, w: cs, h: cs }); });
+  { const tx = gx + cols * cs + 20; ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 2; ctx.lineCap = 'butt'; for (let k = 0; k < done1; k++) { const g = Math.floor(k / 5), j = k % 5, bx = tx + (g % 5) * 26, by = y + Math.floor(g / 5) * 26; ctx.beginPath(); if (j < 4) { ctx.moveTo(bx + j * 5, by); ctx.lineTo(bx + j * 5, by + 18); } else { ctx.moveTo(bx - 3, by + 15); ctx.lineTo(bx + 19, by + 3); } ctx.stroke(); }
+    text(ctx, `${done1} / ${n}`, px + pw - 20, y + rows * cs - 4, 10, '#3b2314', 'right'); }
+  y += rows * cs + 34;
+  // 2: sign it
+  head(2, 'SIGN HERE', y, step === 1, step > 1); y += 10;
+  const sb = { x: px + 60, y, w: Math.min(320, pw - 100), h: 64 }; R(sb.x, sb.y, sb.w, sb.h, step === 1 ? '#fffbe8' : '#f5ecd6'); R(sb.x, sb.y + sb.h - 14, sb.w, 2, '#7a6a58'); text(ctx, 'X', sb.x + 10, sb.y + sb.h - 20, 10, '#7a6a58', 'left'); hits.sign = sb;
+  ctx.strokeStyle = '#1e2a6b'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const st of P.ink) { ctx.beginPath(); st.forEach(([a, b], k) => { const X = sb.x + a * sb.w, Y = sb.y + b * sb.h; if (k) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); ctx.stroke(); }
+  y += sb.h + 30;
+  // 3: type the goods, on the dotted line
+  head(3, 'TYPE THE GOODS', y, step === 2, step > 2); y += 30;
+  ctx.font = `12px ${FONT}`; const cw = ctx.measureText('M').width, lx = px + 60; R(lx, y + 6, P.target.length * cw, 2, '#b8ab98');
+  if (step === 2 && now - (P.bad || -1e9) < 250) R(lx + P.typed * cw - 2, y - 16, cw + 4, 22, 'rgba(201,74,46,0.4)');
+  for (let k = 0; k < P.target.length; k++) text(ctx, P.target[k], lx + k * cw + cw / 2, y, 12, k < P.typed ? '#1d1d1d' : step === 2 ? '#c9bfae' : '#e3dccd');
+  if (step === 2 && Math.floor(now / 400) % 2) R(lx + P.typed * cw, y - 14, cw, 18, 'rgba(29,29,29,0.5)');
+  // the stamp, coming down
+  if (P.step === 'stamp') { const k = Math.min(1, (P.stampT || 0) / 0.22), z = 1 + (1 - k) * 1.2, a = Math.min(1, k * 1.4);
+    ctx.save(); ctx.translate(px + pw * 0.7, py + ph * 0.56); ctx.rotate(-0.22); ctx.scale(z, z); ctx.globalAlpha = a; ctx.strokeStyle = '#c62828'; ctx.lineWidth = 5; ctx.strokeRect(-110, -34, 220, 68); text(ctx, 'FILED', 0, 14, 28, '#c62828'); ctx.restore(); }
+  const tip = ['Click each crate to count it (hold and sweep for a row)', 'Sign in the box: hold the mouse and write', 'Type the line on the form, letter by letter', 'Filed'][step] || '';
+  ctx.font = `10px ${FONT}`; const tw = ctx.measureText(tip).width + 30; R(vw / 2 - tw / 2, vh - 34, tw, 26, 'rgba(30,20,10,0.8)'); text(ctx, tip, vw / 2, vh - 16, 10);
   return hits;
 }

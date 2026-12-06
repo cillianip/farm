@@ -4353,14 +4353,35 @@ await test('Build 376: the station: arrive with your load, crates one at a time 
   const q = ST.trainQuote(s), full = q.lines.map(l => l.total).reduce((x, y) => x + y, 0); assert.equal(q.crates, 8); assert.equal(q.count, 80); assert.equal(q.fee, TC.sizes[0].fee);
   for (const l of q.lines) { assert.equal(l.qty, 40); assert.equal(l.cut, 25); }
   const each = S.salePrice(s, { kind: 'crop', species: sp[0], q: 1 }), l0 = q.lines.find(l => l.qty === 40 && l.name === s.species[sp[0]].name); assert.ok(Math.abs(l0.total - each * (15 + 25 * 0.8)) < 0.05, `${l0.total} vs ${each * 35}`);
+  assert.ok(ST.fileWaybill(s, 8).ok, 'Build 377: the waybill');
   const m0 = s.money, l00 = s.lifetime; S.advance(s, 7 * 60 / S.gameMinutesPerRealSecond()); assert.ok(!ST.trainIn(s)); assert.equal(s.freight.wagons.length, 0);
   assert.ok(Math.abs(s.money - m0 - (full - q.fee)) < 0.05); assert.equal(s.freight.last.crates, 8); assert.ok(s.lifetime >= l00); assert.match(ST.lastTrainWords(s.freight.last), /left with 8 crates/);
   // the yard waits; a train missed while the game was shut still goes
   assert.equal(s.freight.yard.length, 2); const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.freight.yard.length, 2); assert.equal(back.truck4.at, undefined, 'a reload: home, the vehicle with it');
-  s.freight.wagons.push({ items: [{ species: sp[0], q: 1, qty: 5 }] }); s.freight.wagonDay = S.dayOf(s) - 1; const m1 = s.money; ST.stationTick(s); assert.equal(s.freight.wagons.length, 0); assert.ok(s.money !== m1);
+  s.freight.wagons.push({ items: [{ species: sp[0], q: 1, qty: 5 }] }); s.freight.wagonDay = S.dayOf(s) - 1; s.freight.filed = 1; const m1 = s.money; ST.stationTick(s); assert.equal(s.freight.wagons.length, 0); assert.ok(s.money !== m1);
   // home: the rest of the load comes back
   const lv = ST.leaveStation(s); assert.ok(lv.ok); assert.equal(lv.load, 2); const h = S.endDrive(s, { done: 'arrived', dir: -1 }); assert.match(h.msg, /2 crates still/); assert.equal(s.truck4.at, undefined); assert.ok(S.loadBays(s).includes(3));
   assert.deepEqual(ST.nextTrains({ ...s, minutes: (TC.first - 1) * 1440 + 17 * 60 }, 2), [TC.first + TC.every, TC.first + 2 * TC.every]);
+});
+await test('Build 377: paperwork: the train takes only crates on a filed waybill; crates put on after need their own; the rest are left in the yard; a train loaded before waybills is taken as filed', async () => {
+  const ST = await import('../src/station.js'), TC = CONFIG.freight.train, s = newFarm(52), sp = Object.keys(s.species);
+  s.truck4 = { level: 1, bed: Array.from({ length: 10 }, () => ({ items: [{ species: sp[0], q: 1, qty: 10 }] })), freight: true, at: 'station' };
+  s.minutes = (TC.first - 1) * 1440 + 10 * 60; assert.ok(ST.trainIn(s)); s.energy = 100;
+  for (let i = 0; i < 6; i++) assert.ok(ST.moveCrate(s, 'van', 'train').ok);
+  assert.equal(ST.unfiled(s), 6); assert.equal(ST.waybillLine(s, 6), `6 CRATES FOR THE DAY ${TC.first} TRAIN`); assert.equal(ST.waybillLine(s, 1), `1 CRATE FOR THE DAY ${TC.first} TRAIN`);
+  assert.ok(ST.fileWaybill(s, 6).ok); assert.equal(ST.unfiled(s), 0); assert.ok(!ST.fileWaybill(s, 6).ok, 'nothing new to file');
+  for (let i = 0; i < 3; i++) ST.moveCrate(s, 'van', 'train'); assert.equal(ST.unfiled(s), 3);
+  ST.fileWaybill(s, 8); assert.equal(s.freight.filed, 8, 'a waybill covers what was on when it was started');
+  const go = ST.trainQuote(s, s.freight.wagons.slice(0, 8)), m0 = s.money;
+  S.advance(s, 7 * 60 / S.gameMinutesPerRealSecond()); assert.ok(!ST.trainIn(s));
+  assert.equal(s.freight.last.crates, 8); assert.equal(s.freight.last.left, 1); assert.equal(s.freight.yard.length, 1, 'the one without a waybill waits in the yard'); assert.equal(s.freight.filed, 0);
+  assert.ok(Math.abs(s.money - m0 - go.net) < 0.05); assert.match(ST.lastTrainWords(s.freight.last), /left with 8 crates.*1 crate had no waybill: it waits/);
+  // none filed: the train goes empty, no fee
+  s.minutes = (TC.first + TC.every - 1) * 1440 + 10 * 60; ST.moveCrate(s, 'van', 'train'); const m1 = s.money; S.advance(s, 7 * 60 / S.gameMinutesPerRealSecond());
+  assert.equal(s.money, m1); assert.equal(s.freight.last.crates, 0); assert.match(ST.lastTrainWords(s.freight.last), /left empty\. 1 crate had no waybill/); assert.equal(s.freight.yard.length, 2);
+  assert.ok(!ST.fileWaybill(s, 1).ok, 'no train, no waybill');
+  // a 376 save with crates already on: taken as filed
+  const old = { ...s, freight: { yard: [], wagons: [{ items: [] }, { items: [] }], size: 0, trains: 1, wagonDay: 5 } }; ST.ensureFreight(old); assert.equal(old.freight.filed, 2);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
