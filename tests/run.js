@@ -4294,6 +4294,30 @@ await test('Build 373: the freight bay (shut for now): bought, it takes the four
     assert.equal(S.truckTier(s, 3).name, F.vehicles[0].name); assert.ok(S.handLoads(s, 3)); assert.equal(CA.freightItems(s)[0].blocked, null);
   } finally { F.open = false; }
 });
+await test('Build 374: the road to the station: a careful driver gets there both ways; over the limit, the wrong side, off the road, past the stop sign, through a red light or into a car and you are pulled over; the drive takes the hour from the farm', async () => {
+  const RD = await import('../src/road.js');
+  const careful = (dir, level = 0, opts = {}) => { const d = RD.newDrive(level, dir); let r = null;
+    for (let i = 0; i < 20000 && !r; i++) { const stop = dir > 0 ? RD.STOP_X : RD.STOP_X + 4, light = dir > 0 ? RD.LIGHT_X : RD.LIGHT_X + 3, to = x => (x - d.x) * dir;
+      let target = Math.min(RD.limitAt(d.x), RD.limitAt(d.x + dir * 6)) / RD.KMH - 0.4 + (opts.fast || 0);
+      if (!opts.noStop && !d.stopped && to(stop) > 0 && to(stop) < 4) target = to(stop) < 1.2 ? 0 : 1;
+      if (!opts.noLight && to(light) > 0 && to(light) < 5 && RD.lightAt(d.t) !== 'green') target = to(light) < 1.5 ? 0 : 1;
+      for (const c of RD.trafficAt(d.t, dir, d)) if (c.tractor && to(c.x) > 0 && to(c.x) < 4 && !opts.ram) target = Math.min(target, 1.5);
+      r = RD.stepDrive(d, { up: d.speed < target - 0.1, down: d.speed > target + 0.1, left: opts.left && d.x * dir > 20, right: false }, 0.05); }
+    return { r, d }; };
+  for (const dir of [1, -1]) for (const lv of [0, 1, 2]) { const { r, d } = careful(dir, lv); assert.equal(r?.done, 'arrived', `dir ${dir} level ${lv}: ${r?.why}`); assert.ok(d.t > 40 && d.t < 120, `about a minute: ${d.t}`); }
+  assert.match(careful(1, 0, { fast: 3 }).r.why, /in a 60 zone/);
+  assert.match(careful(1, 0, { noStop: true }).r.why, /stop sign/);
+  assert.match(careful(1, 0, { left: true }).r.why, /wrong side|off the road|Crashed/);
+  assert.match(careful(1, 0, { ram: true }).r.why, /tractor/);
+  let red = 0; for (let k = 0; k < 12; k++) { const d = RD.newDrive(0, 1); d.x = RD.LIGHT_X - 2; d.speed = 2; d.t = k; d.stopped = true; let r = null; for (let i = 0; i < 40 && !r; i++) r = RD.stepDrive(d, {}, 0.05); if (r?.done === 'arrest') { assert.match(r.why, /red light/); red++; } } assert.ok(red > 0 && red < 12, 'some starts meet the red');
+  const d = RD.newDrive(0, 1); d.y = 1.45; let r = null; for (let i = 0; i < 40 && !r; i++) r = RD.stepDrive(d, {}, 0.05); assert.match(r.why, /off the road/);
+  // on the farm: get in at the bay; the drive takes the market hour; the vehicle is home again with its load
+  const s = newFarm(31); s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; S.parkTruck(s, 3); const T = S.truckSpotOf(s, 3);
+  s.player.x = T.x + 20; s.player.y = T.y; assert.match(S.startDrive(s).msg, /Too far/);
+  s.player.x = T.x - 0.5; s.player.y = T.y + 1; const st = S.startDrive(s); assert.ok(st.ok, st.msg); assert.equal(st.load, 1); assert.equal(s.truck4.at, 'road'); assert.match(S.startDrive(s).msg, /out on the road/);
+  const m0 = s.minutes, e = S.endDrive(s, { done: 'arrest', why: 'Through a red light' }); assert.ok(Math.abs(s.minutes - m0 - CONFIG.market.travelMinutes) < 2, `an hour: ${s.minutes - m0}`); assert.match(e.msg, /red light/); assert.equal(s.truck4.at, undefined); assert.equal(s.truck4.bed.length, 1);
+  S.startDrive(s); const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.truck4.freight, true); assert.equal(back.truck4.at, undefined, 'a drive the tab closed on: home');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

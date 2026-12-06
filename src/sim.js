@@ -215,6 +215,7 @@ export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetim
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
   if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in
+  if (state.truck4) delete state.truck4.at;   // Build 374: a drive the tab closed on ends with it: the vehicle is home
   for (const list of [state.orders, state.parcels]) for (const o of list || []) { if (o.id === 'truck21' || o.id === 'truck22') o.id = 'fleet2-' + o.id[6]; else if (o.id === 'truck2' && (state.truck?.level || 0) >= 2) o.id = 'fleet2-0'; }   // Build 276: the second truck's orders had ids of their own (truck2 was also the large truck's)
   { let had = false;   // Build 275: dispatch crates became delivery crates, where they stood, food and all; the van came with its stop
     for (const t of state.world.tiles) if (t.obj?.kind === 'dispatch') { t.obj = { kind: 'dcrate', items: t.obj.items || [] }; had = true; }
@@ -352,6 +353,21 @@ export function advance(state, realSeconds) {
 
 // The walk to the market and back: an hour of the clock each way, and the farm goes on without you. If the night
 // catches you on the road the forced sleep puts you home.
+// Build 374: the freight run's drive. Standing by the freight vehicle at its bay, empty-handed, you get in and drive it out
+// onto the road; the road itself is the driver's own (src/road.js, in their browser). The drive takes as long as the
+// walk to market. For now (the station is the next piece) every drive ends back at the farm.
+export const freightVehicle = state => state.truck4?.freight ? state.truck4 : null;
+export function canDrive(state) {
+  const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail('It is out on the road');
+  if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
+  const T = truckSpotOf(state, 3), p = state.player, d = Math.hypot(p.x - Math.min(Math.max(p.x, T.x), T.x + T.w), p.y - Math.min(Math.max(p.y, T.y), T.y + T.h)); if (d > CONFIG.player.reach + 0.6) return fail('Too far: walk up to it');
+  return { ok: true, msg: '' };
+}
+export function startDrive(state) { const c = canDrive(state); if (!c.ok) return c; const F = freightVehicle(state); F.at = 'road'; return { ok: true, msg: '', level: F.level || 0, load: (F.bed || []).length, slots: truckSlots(state, 3) }; }
+export function endDrive(state, result = {}) {
+  const F = freightVehicle(state); const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond());
+  if (F) delete F.at; return { ok: true, msg: result.done === 'arrest' ? `Pulled over: ${result.why}. Sent home.` : 'At the station: the yard opens in the next build. Back home with the load.', events };
+}
 export function travel(state, dest) {
   const chk = M.depart(state, dest); if (!chk.ok) return chk;
   const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond());
