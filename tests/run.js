@@ -4383,7 +4383,7 @@ await test('Build 377: paperwork: the train takes only crates on a filed waybill
   // a 376 save with crates already on: taken as filed
   const old = { ...s, freight: { yard: [], wagons: [{ items: [] }, { items: [] }], size: 0, trains: 1, wagonDay: 5 } }; ST.ensureFreight(old); assert.equal(old.freight.filed, 2);
 });
-await test('Build 378: the station catalogue: a longer train, more departures, a refrigerated wagon (fresh crops pay more), the crane (the yard onto the train), a haulage contract (the yard and the bay to the train on train days, for a cut)', async () => {
+await test('Build 378: the station catalogue: a longer train, more departures, a refrigerated wagon (fresh crops pay more), the crane (the yard onto the train), a haulage contract (the bay load to the train on train days, for a cut)', async () => {
   const ST = await import('../src/station.js'), C = await import('../src/catalog.js'), TC = CONFIG.freight.train, s = newFarm(53), sp = Object.keys(s.species); s.money = 1e8;
   assert.ok(C.freightItems(s).filter(i => /^(train|dep)|reefer|crane|haul/.test(i.id)).every(i => i.blocked === 'The freight bay first'));
   s.truck4 = { level: 2, bed: Array.from({ length: 20 }, () => ({ items: [{ species: sp[0], q: 1, qty: 10 }] })), freight: true };
@@ -4399,14 +4399,26 @@ await test('Build 378: the station catalogue: a longer train, more departures, a
   // the haulier: on the train day, the yard first, then the bay's load, filed; a cut of what they make
   F.yard.push(...Array.from({ length: 5 }, () => ({ items: [{ species: sp[1], q: 1, qty: 10 }] }))); s.minutes = 5 * 1440 + 8 * 60;
   ST.stationTick(s); assert.equal(F.wagons.length, 0, 'not before the train is in');
-  s.minutes = 5 * 1440 + 9 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 25); assert.equal(F.yard.length, 0); assert.equal(s.truck4.bed.length, 0); assert.equal(ST.unfiled(s), 0); assert.equal(F.hauled, 25);
-  ST.stationTick(s); assert.equal(F.wagons.length, 25, 'once a day');
+  s.minutes = 5 * 1440 + 9 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 20, 'Build 380: the bay load only'); assert.equal(F.yard.length, 5); assert.equal(s.truck4.bed.length, 0); assert.equal(ST.unfiled(s), 0); assert.equal(F.hauled, 20);
+  assert.equal(s.truck4.at, 'haul', 'the vehicle goes with it'); assert.ok(!S.loadBays(s).includes(3)); assert.match(S.canDrive(s).msg, /haulier/);
+  ST.stationTick(s); assert.equal(F.wagons.length, 20, 'once a day');
   const q = ST.trainQuote(s), m0 = s.money; s.minutes = 5 * 1440 + 16 * 60; ST.stationTick(s);
-  const cut = Math.round((q.total + q.chill) * TC.haul.cut * 100) / 100; assert.ok(Math.abs(F.last.haul - cut) < 0.02); assert.ok(Math.abs(s.money - m0 - (q.net - cut)) < 0.05); assert.match(ST.lastTrainWords(F.last), /and the haulier's/);
+  const cut = Math.round((q.total + q.chill) * TC.haul.cut * 100) / 100; assert.ok(Math.abs(F.last.haul - cut) < 0.02); assert.ok(Math.abs(s.money - m0 - (q.net - cut)) < 0.05); assert.match(ST.lastTrainWords(F.last), /and the haulier's/); assert.equal(s.truck4.at, undefined, 'back home, empty');
   // away at the station: the haulier takes only the yard
-  s.truck4.bed.push({ items: [] }); s.truck4.at = 'station'; F.yard.push({ items: [] }); s.minutes = 7 * 1440 + 10 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 1); assert.equal(s.truck4.bed.length, 1);
+  s.truck4.bed.push({ items: [] }); s.truck4.at = 'station'; s.minutes = 7 * 1440 + 10 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 0); assert.equal(s.truck4.bed.length, 1);
   // the crane: yard to train one at a time is moveCrate; it needs the train in
   F.yard.push({ items: [] }, { items: [] }); assert.ok(ST.moveCrate(s, 'yard', 'train').ok);
+});
+await test('Build 380: bail not paid is a night in the cell: by morning the vehicle is let go, the police keeping crates worth the bail from the top of its load', async () => {
+  const s = newFarm(54), sp = Object.keys(s.species); s.energy = 100;
+  s.truck4 = { level: 1, bed: Array.from({ length: 10 }, () => ({ items: [{ species: sp[0], q: 1, qty: 10 }] })), freight: true };
+  const each = S.priceCrate(s, s.truck4.bed[0].items).total, bail = Math.round(each * 2.5);
+  s.truck4.impound = { bail, why: 'Through a red light', crime: 'red', day: S.dayOf(s) };
+  assert.ok(!S.loadBays(s).includes(3)); s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const r = S.sleep(s);
+  assert.equal(s.truck4.impound, undefined); assert.equal(s.truck4.bed.length, 7, 'three crates cover the bail'); assert.ok(S.loadBays(s).includes(3));
+  assert.equal(r.released.kept, 3); assert.ok(r.lines.some(l => /let your freight van go this morning, keeping 3 crates/.test(l)), r.lines.join(' | '));
+  s.truck4.impound = { bail: each * 100, why: 'x', day: 1 }; S.sleep(s); assert.equal(s.truck4.bed.length, 0, 'worth less than the bail: the whole load');
+  assert.equal(S.releaseImpound(s), null, 'nothing to release');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

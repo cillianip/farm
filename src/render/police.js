@@ -11,7 +11,7 @@ function bricks(ctx, x0, y0, w, h, base, line) { const R = box(ctx); R(x0, y0, w
 function clock(ctx, x, y, r, hours) { ctx.fillStyle = '#f5e6c3'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 4; ctx.stroke(); const a = (hours % 12) / 12 * Math.PI * 2 - Math.PI / 2, m = (hours % 1) * Math.PI * 2 - Math.PI / 2; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5); ctx.stroke(); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(m) * r * 0.8, y + Math.sin(m) * r * 0.8); ctx.stroke(); }
 function caption(ctx, vw, y, a, b) { ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `16px ${FONT}`; const w = Math.max(ctx.measureText(a).width, b ? ctx.measureText(b).width * 0.7 : 0) / 2 + 24; ctx.fillStyle = 'rgba(20,12,8,0.72)'; ctx.fillRect(vw / 2 - w, y - 30, w * 2, b ? 64 : 44); ctx.fillStyle = '#fff'; ctx.fillText(a, vw / 2, y); if (b) { ctx.font = `11px ${FONT}`; ctx.fillText(b, vw / 2, y + 24); } }
 // t: seconds into the scene; hours: the clock on the wall; look: your farmer's look
-export function drawCell(ctx, vw, vh, t, hours, look, why) {
+export function drawCell(ctx, vw, vh, t, hours, look, why, title = 'IN THE CELLS') {   // Build 380: the morning after too
   const R = box(ctx), u = Math.max(3, Math.round(Math.min(vw / 260, vh / 170))), cx = vw / 2, floor = vh * 0.72;
   bricks(ctx, 0, 0, vw, floor, '#6f7580', '#5b606a'); R(0, floor, vw, vh - floor, '#4a4d55'); for (let x = 0; x < vw; x += 48) R(x, floor, 2, vh - floor, '#3f4249');
   const wx = cx + 50 * u, wy = vh * 0.16, ww = 34 * u, wh = 22 * u; R(wx, wy, ww, wh, '#9cc7e8'); R(wx, wy + wh * 0.6, ww, wh * 0.4, '#bcd9ee'); for (let k = 1; k < 5; k++) R(wx + k * ww / 5 - u, wy, 2 * u, wh, '#2a2a30'); R(wx - 2 * u, wy - 2 * u, ww + 4 * u, 2 * u, '#2a2a30'); R(wx - 2 * u, wy + wh, ww + 4 * u, 2 * u, '#2a2a30');
@@ -20,7 +20,7 @@ export function drawCell(ctx, vw, vh, t, hours, look, why) {
   const tx = cx - 104 * u; R(tx, floor - 26 * u, 14 * u, 12 * u, '#e9e3d6'); R(tx, floor - 26 * u, 14 * u, 2 * u, '#ffffff'); R(tx + 2 * u, floor - 14 * u, 10 * u, 3 * u, '#d6d0c2'); R(tx - u, floor - 11 * u, 16 * u, 4 * u, '#e9e3d6'); R(tx + u, floor - 7 * u, 12 * u, 7 * u, '#d6d0c2'); R(tx + 4 * u, floor, 6 * u, 2 * u, 'rgba(0,0,0,0.2)');   // the cistern, the bowl, its foot
   clock(ctx, cx - 40 * u, vh * 0.2, 12 * u, hours);
   for (let x = 0; x < vw; x += 16 * u) { R(x + 6 * u, 0, 4 * u, vh, '#2a2a30'); R(x + 6 * u, 0, u, vh, '#4a4a52'); } R(0, vh * 0.1, vw, 4 * u, '#2a2a30'); R(0, vh * 0.86, vw, 4 * u, '#2a2a30');
-  caption(ctx, vw, vh - 30, 'IN THE CELLS', why);
+  caption(ctx, vw, vh - 30, title, why);
 }
 export function drawDesk(ctx, vw, vh, t, hours, look) {
   const R = box(ctx), u = Math.max(3, Math.round(Math.min(vw / 260, vh / 170))), cx = vw / 2, floor = vh * 0.56;

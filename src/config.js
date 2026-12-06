@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 379,
+  build: 380,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -144,8 +144,8 @@ export const CONFIG = {
     // yard holds `yard` crates; per crop the first `full` at full price, then `steps` (never lower); a fee per train that carries
     train: { first: 2, every: 3, arrive: 9, depart: 16, yard: 48, demand: { full: 15, steps: [0.8] }, sizes: [{ name: 'Short goods', wagons: 4, per: 6, fee: 5000, price: 0 }, { name: 'Long goods', wagons: 8, per: 6, fee: 10000, price: 200000 }, { name: 'Freight liner', wagons: 16, per: 6, fee: 20000, price: 600000 }],   // Build 379: fees ×5
       // Build 378: the station's catalogue: more departures, a refrigerated wagon (fresh crops pay `bonus` more), the yard crane
-      // (the whole yard onto the train, `each` seconds a crate), a haulage contract (on train days a haulier takes the yard and
-      // the freight bay's load to the train, paperwork and all, for `cut` of what those crates make)
+      // (the whole yard onto the train, `each` seconds a crate), a haulage contract (on train days the freight vehicle goes off on
+      // its own with its load to the train, paperwork and all, for `cut` of what those crates make; Build 380)
       departures: [{ name: 'Every three days', every: 3, price: 0 }, { name: 'Every other day', every: 2, price: 250000 }],   // Build 379: no daily train (an older save's is every other day)
       reefer: { price: 300000, bonus: 0.15 }, crane: { price: 400000, each: 0.15 }, haul: { price: 1500000, cut: 0.1 } } },
   beef: { mult: 230, fee: 0.1, boughtNights: 20, boughtFeed: 1.2, bands: [{ name: 'young', nights: 0, mult: 0.5 }, { name: 'grown', nights: 15, mult: 1 }, { name: 'prime', nights: 40, mult: 1.4 }],

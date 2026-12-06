@@ -918,7 +918,7 @@ export class UI {
       const tier = S.truckTier(s, 3), n = (F.bed || []).length;
       body.appendChild(el('div', 'pc-row', `<span>${esc(tier.name)}</span><span>${n} / ${tier.slots} crates</span>`));
       if (F.impound) { body.appendChild(el('div', 'pc-note', `In the police yard: ${esc(F.impound.why.toLowerCase())}. Bail ${formatMoney(F.impound.bail)} brings it back with its load.`)); const r0 = el('div', 'coop-row'), p0 = el('button', 'primary', `Pay bail ${formatMoney(F.impound.bail)}`); p0.disabled = s.money < F.impound.bail; p0.onclick = () => { const r = S.payBail(s); this.toast(r.msg); if (r.ok) { g.save(); this.openFreight(); } }; r0.appendChild(p0); body.appendChild(r0); return; }   // Build 375
-      body.appendChild(el('div', 'pc-note', F.at ? 'It is out on the road.' : 'Load it with crates (by hand, the forklift or a crate pusher), get in and drive it to the railway station. Mind the road: over the limit, on the wrong side, through a red light or past the stop sign without stopping, and the police take you in.'));
+      body.appendChild(el('div', 'pc-note', F.at === 'haul' ? 'It is with the haulier at the station: back when the train has left.' : F.at ? 'It is out on the road.' : 'Load it with crates (by hand, the forklift or a crate pusher), get in and drive it to the railway station. Mind the road: over the limit, on the wrong side, through a red light or past the stop sign without stopping, and the police take you in.'));
       { const Fr = ST.ensureFreight(s), TC = CONFIG.freight.train, d = ST.nextTrains(s, 1)[0]; body.appendChild(el('div', 'pc-row', `<span>Next goods train</span><span>${d === S.dayOf(s) ? 'today' : `day ${d}`}, ${ST.hourWords(TC.arrive)} to ${ST.hourWords(TC.depart)}</span>`)); if (Fr.yard.length) body.appendChild(el('div', 'pc-row', `<span>Waiting in the station yard</span><span>${Fr.yard.length} crates</span>`)); if (Fr.wagons.length) body.appendChild(el('div', 'pc-row', `<span>On the train</span><span>${Fr.wagons.length} crates</span>`)); }   // Build 376
       const r = el('div', 'coop-row'), b1 = el('button', 'primary', 'Drive to the station'); b1.onclick = () => g.startDrive(); r.appendChild(b1);
       const b2 = el('button', null, 'Freight catalogue'); b2.style.marginLeft = '6px'; b2.onclick = () => this.openCatalogue('freight'); r.appendChild(b2); body.appendChild(r);
@@ -930,7 +930,7 @@ export class UI {
     this.show('Station office', body => {
       body.appendChild(el('div', 'pc-sec', 'Timetable'));
       for (const d of ST.nextTrains(s, 4)) body.appendChild(el('div', 'pc-row', `<span>Day ${d}${d === S.dayOf(s) ? ' (today)' : ''}</span><span>${hours}</span>`));
-      body.appendChild(el('div', 'pc-note', `A goods train ${ST.trainEvery(s) === 1 ? 'every day' : `every ${ST.trainEvery(s)} days`}.${F.reefer ? ` Refrigerated wagon: fresh crops pay ${Math.round(TC.reefer.bonus * 100)}% more.` : ''}${F.haul ? ` The haulier brings the yard and the freight bay's load on train days, for ${Math.round(TC.haul.cut * 100)}% of what they make.` : ''} On a train, the first ${TC.demand.full} of each crop pay full price, every one after ${Math.round(TC.demand.steps[0] * 100)}%, never lower. ${TS.name}: ${TS.wagons} wagons, ${ST.trainSlots(s)} crates, a ${formatMoney(TS.fee)} fee for each train that carries anything. The train takes only crates on a filed waybill: fill it in here.`));
+      body.appendChild(el('div', 'pc-note', `A goods train ${ST.trainEvery(s) === 1 ? 'every day' : `every ${ST.trainEvery(s)} days`}.${F.reefer ? ` Refrigerated wagon: fresh crops pay ${Math.round(TC.reefer.bonus * 100)}% more.` : ''}${F.haul ? ` On train days the haulier brings the freight bay's load, for ${Math.round(TC.haul.cut * 100)}% of what it makes.` : ''} On a train, the first ${TC.demand.full} of each crop pay full price, every one after ${Math.round(TC.demand.steps[0] * 100)}%, never lower. ${TS.name}: ${TS.wagons} wagons, ${ST.trainSlots(s)} crates, a ${formatMoney(TS.fee)} fee for each train that carries anything. The train takes only crates on a filed waybill: fill it in here.`));
       body.appendChild(el('div', 'pc-sec', 'Now'));
       body.appendChild(el('div', 'pc-row', `<span>On the train</span><span>${F.wagons.length} / ${ST.trainSlots(s)} crates</span>`));
       for (const l of q.lines || []) body.appendChild(el('div', 'pc-row', `<span>${esc(l.name)} × ${l.qty}${l.cut ? ` (${l.cut} at ${Math.round(TC.demand.steps[0] * 100)}%)` : ''}</span><span>${formatMoney(l.total)}</span>`));
@@ -951,9 +951,10 @@ export class UI {
       body.appendChild(el('div', 'pc-row', `<span>Bail</span><span>${formatMoney(J.bail)}</span>`)); body.appendChild(el('div', 'pc-row', `<span>You have</span><span>${formatMoney(s.money)}</span>`));
       const r = el('div', 'coop-row'), pay = el('button', 'primary', `Pay ${formatMoney(J.bail)}`); pay.disabled = s.money < J.bail || !F?.impound;
       pay.onclick = () => { const x = S.payBail(s); if (!x.ok) { this.toast(x.msg); return; } this.onClosePanel = null; g.leaveJail(x.msg); }; r.appendChild(pay);
-      const home = el('button', null, 'Go home without it'); home.style.marginLeft = '6px'; home.onclick = () => { this.onClosePanel = null; g.leaveJail('Home by bus. The vehicle waits in the police yard: pay the bail at the freight bay.'); }; r.appendChild(home); body.appendChild(r);
+      const wait = el('button', null, 'Wait the night'); wait.style.marginLeft = '6px'; wait.onclick = () => g.jailNight(); r.appendChild(wait); body.appendChild(r);   // Build 380
+      body.appendChild(el('div', 'pc-note', 'Pay and you walk out now with the vehicle and its whole load. Or spend the night in the cell: in the morning you go free with the vehicle, but the police keep crates worth the bail.'));
     }, 'bail');
-    this.onClosePanel = () => g.leaveJail('Home by bus. The vehicle waits in the police yard: pay the bail at the freight bay.');
+    this.onClosePanel = () => g.jailNight();
   }
   // Build 365: what's new since this player last played: a few short lines an update, newest first
   openNews(list = CHANGES.slice(0, 6), again = false) {

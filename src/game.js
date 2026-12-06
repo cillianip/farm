@@ -237,7 +237,7 @@ export class Game {
       if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.station) { if (this.station.paper && !this.ui.openPanel) { e.preventDefault(); this.paperKey(e); return; } if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // Build 376: the station takes the mouse (Build 377: the waybill the keys)
-      if (this.jail) { if (this.jail.phase === 'cell' && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
+      if (this.jail) { if (['cell', 'morning'].includes(this.jail.phase) && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
       if (this.drive) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); } return; }   // Build 374: on the road, only the wheel and the pedals
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
@@ -263,7 +263,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.station?.paper?.down) this.paperMove(); if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.jail?.phase === 'cell') this.jail.skip = true; if (this.station?.paper && !this.ui.openPanel) { if (e.button === 0) this.paperDown(); return; } if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (['cell', 'morning'].includes(this.jail?.phase)) this.jail.skip = true; if (this.station?.paper && !this.ui.openPanel) { if (e.button === 0) this.paperDown(); return; } if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
     window.addEventListener('mouseup', e => { if (this.station) { this.station.press = null; if (this.station.paper) this.paperUp(); } if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); { const n = this.state.inventory.slots.length; this.selected = (this.selected + (e.deltaY > 0 ? 1 : n - 1)) % n; } }, { passive: false });
     c.addEventListener('contextmenu', e => { e.preventDefault(); if (this.station) { if (this.station.hover === 'yard' && !this.ui.openPanel && !this.station.paper) this.stationAct('yard', true); return; }   // Build 376
@@ -416,7 +416,16 @@ export class Game {
   // the bail is paid, or you go home without the vehicle (it waits in the police yard; the bail is paid at the freight bay)
   updateJail(dt) {
     const J = this.jail; J.t = (performance.now() - (J.at = J.at || performance.now())) / 1000;   // on the wall clock, whatever the frames
-    if (J.phase === 'cell' && (J.t > 5 || (J.t > 1 && J.skip))) { J.phase = 'desk'; J.at = performance.now(); J.t = 0; this.ui.openBail(); }
+    if (J.phase === 'cell' && (J.t > 5 || (J.t > 1 && J.skip))) { const slept = J.events.find(e => e.type === 'sleep'); J.skip = false; J.at = performance.now(); J.t = 0;
+      if (slept && !S.freightVehicle(this.state)?.impound) { J.phase = 'morning'; J.report = slept.report; J.events = []; } else { J.phase = 'desk'; this.ui.openBail(); } }   // Build 380: the night already passed in the cell
+    if (J.phase === 'morning' && (J.t > 4.5 || (J.t > 1 && J.skip))) { this.jail = null; this.keys.clear(); this.save(); this.ui.openMorning(J.report); }
+  }
+  // Build 380: bail not paid: the night in the cell. You sleep there; in the morning you are let go with the vehicle, less
+  // the crates the police kept (the morning report says how many)
+  jailNight() {
+    const J = this.jail; if (!J || J.phase !== 'desk') return; J.phase = 'night'; this.ui.onClosePanel = null; if (this.ui.openPanel) this.ui.closePanel();
+    const fade = document.getElementById('fade'); fade.classList.add('on'); this.sound.play('passout');
+    setTimeout(() => { const report = S.sleep(this.state); this.save(); fade.classList.remove('on'); J.phase = 'morning'; J.report = report; J.events = []; J.at = performance.now(); J.t = 0; J.skip = false; }, 2400);
   }
   leaveJail(msg) {
     const J = this.jail; if (!J) return; this.jail = null; this.keys.clear(); if (this.ui.openPanel?.key === 'bail') this.ui.closePanel();
@@ -1011,6 +1020,7 @@ export class Game {
     if (!this.sleeping) {
       const events = S.advance(s, dt);
       { const L = s.freight?.last; if (L && L.id !== this.trainSeenId) { if (this.trainSeenId !== undefined) this.ui.toast(ST.lastTrainWords(L)); this.trainSeenId = L.id; } }   // Build 376: the goods train left while you were home
+      { const H = s.freight?.haulOut, k = H ? `${H.day}:${H.n}` : null; if (k !== this.haulSeen) { if (this.haulSeen !== undefined && H) this.ui.toast(`The haulier has taken your ${H.n} crate${H.n === 1 ? '' : 's'} to the goods train.`); this.haulSeen = k; } }   // Build 380
       { const F = s.ex?.fills?.[0]; if (F !== this.exLastFill) { if (this.exLastFill !== undefined && F && F.when === 'day') this.ui.toast(`The Exchange: ${EX.fillWords(F)}`); this.exLastFill = F; } }   // Build 311: an order that fills while you are out
       for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.coop?.morning(e.report, (CONFIG.time.wakeHour - 2) * 60, !!e.forced); this.save(); this.ui.openMorning(e.report); }
       for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453', 'square'); if (s.market?.at) this.sound.play('coin'); } }   // Build 289: a sale while only a co-op friend is at the market shows there
@@ -1369,7 +1379,7 @@ export class Game {
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = this.station.paper; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
-    if (this.jail) { const J = this.jail; return J.phase === 'cell' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
+    if (this.jail) { const J = this.jail; if (J.phase === 'morning') { const R = J.report?.released; return drawCell(this.ctx, this.vw, this.vh, J.t, CONFIG.time.wakeHour + Math.min(1, J.t / 4.5) * 0.5, playerLook(), R?.kept ? `They kept ${R.kept} crate${R.kept === 1 ? '' : 's'} (${formatMoney(R.worth)}) for the bail` : 'Your vehicle waits outside', 'MORNING: FREE TO GO'); } return J.phase === 'cell' || J.phase === 'night' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
     if (this.drive) { const D = this.drive; return drawRoad(this.ctx, this.vw, this.vh, D.d, now, { T, load: D.load, slots: D.slots, caught: D.caught, hint: D.d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' }); }   // Build 374
     const ctx = this.ctx, s = this.state, w = s.world;
     const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);

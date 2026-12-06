@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 380, lines: ['No bail money? Wait the night in the cell: the police keep some crates', 'The haulage contract sends your freight vehicle to the train by itself'] },
   { build: 379, lines: ['Train fees are higher: $5K, $10K and $20K a train', 'No daily train: every three days, or every other day bought', 'A how-to card for the freight run, the first time at the station'] },
   { build: 378, lines: ['The station office sells longer trains and more departures', 'Also a refrigerated wagon, a yard crane and a haulage contract'] },
   { build: 377, lines: ['Trains take only crates on a waybill: fill it in at the office', 'Count each crate, sign it and type the line; then it is stamped'] },

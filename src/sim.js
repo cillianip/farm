@@ -359,7 +359,7 @@ export function advance(state, realSeconds) {
 // walk to market. For now (the station is the next piece) every drive ends back at the farm.
 export const freightVehicle = state => state.truck4?.freight ? state.truck4 : null;
 export function canDrive(state) {
-  const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail('It is out on the road'); if (F.impound) return fail(`Impounded: pay the ${formatMoney(F.impound.bail)} bail first`);
+  const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail(F.at === 'haul' ? 'It is with the haulier till the train leaves' : 'It is out on the road'); if (F.impound) return fail(`Impounded: pay the ${formatMoney(F.impound.bail)} bail first`);
   if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
   const T = truckSpotOf(state, 3), p = state.player, d = Math.hypot(p.x - Math.min(Math.max(p.x, T.x), T.x + T.w), p.y - Math.min(Math.max(p.y, T.y), T.y + T.h)); if (d > CONFIG.player.reach + 0.6) return fail('Too far: walk up to it');
   return { ok: true, msg: '' };
@@ -383,6 +383,14 @@ export function payBail(state) {
   const F = freightVehicle(state); if (!F?.impound) return fail('Nothing to pay'); const b = F.impound.bail;
   if (state.money < b) return fail(`Bail is ${formatMoney(b)}: you have ${formatMoney(state.money)}`);
   state.money = Math.round((state.money - b) * 100) / 100; delete F.impound; parkTruck(state, 3); return { ok: true, msg: `Bail paid: ${formatMoney(b)}. The ${truckTier(state, 3).name.toLowerCase()} is back in the bay with its load.` };
+}
+// Build 380: bail not paid: a night in the cell. In the morning the vehicle is let go, and the police keep crates worth the
+// bail from the top of its load (all of it, if the load is worth less)
+export function releaseImpound(state) {
+  const F = freightVehicle(state); if (!F?.impound) return null; const bail = F.impound.bail, bed = F.bed || (F.bed = []); let kept = 0, worth = 0;
+  while (bed.length && worth < bail) { worth += priceCrate(state, bed.pop().items || []).total; kept++; }
+  delete F.impound; parkTruck(state, 3); worth = Math.round(worth * 100) / 100;
+  return { kept, worth, line: `The police let your ${truckTier(state, 3).name.toLowerCase()} go this morning${kept ? `, keeping ${kept} crate${kept === 1 ? '' : 's'} (${formatMoney(worth)}) for the bail${bed.length ? '' : ': the whole load'}` : ''}.` };
 }
 export function endDrive(state, result = {}) {
   if (result.done === 'arrest') return arrestDrive(state, result);
@@ -2796,6 +2804,7 @@ export function sleep(state, opts = {}) {
   const note = (k, t) => { report.lines.push(t); (report.notes[k] ||= []).push(t); };   // Build 233: each line also filed under its column of the morning paper
   if (bedtimeOvens(state)) note('farm', 'You turned the oven off before bed: the tray waits as it was.');   // Build 248
   if (bedtimeStoves(state)) note('farm', 'You turned the stove off before bed: the pot waits as it was.');   // Build 242
+  { const R = releaseImpound(state); if (R) { note('farm', R.line); report.released = R; } }   // Build 380: the night in the cell is over
   if (!state.brackish) { state.brackish = true; note('farm', 'The well water is brackish. Crops grow on it as they always have, but to drink it leaves you thirsty again sooner. Clean water is better: the market fountain, the bar\'s bottles, rain. A water filter on the pipe makes the line\'s water clean, and crops grown on clean water give more.'); }   // Build 349: once
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
   const awayAt = state.market?.at ? state.market.room : null;   // Build 226: you pass out where you stand, and wake there (the cellar never shuts; the square and the Exchange don't mind)
