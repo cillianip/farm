@@ -42,7 +42,7 @@ export const pileName = (state, p) => p.milk ? 'Milk' : p.butter ? 'Butter' : p.
 export const meatItemOf = p => ({ kind: 'meat', product: p.meat, species: p.species, q: p.q || 0, level: p.level ?? 1, ...(p.f != null && p.f !== 1 ? { f: p.f } : {}), ...(p.made != null ? { made: p.made } : {}) });
 export const pilePrice = (state, p) => salePrice(state, p.butter ? butterItemOf(p) : p.milk ? milkItemOf(p) : p.meat ? meatItemOf(p) : { species: p.species, q: p.q || 0 });
 // why a cut of chicken can't go in: a whole bird or a live one anywhere; bones anywhere but soup
-export const meatRefusal = (it, soup) => it?.kind === 'bird' || it?.kind === 'bcrate' ? 'Not a live bird! The butcher cuts it into pieces' : it?.kind === 'meat' && !MEAT_CUTS.includes(it.product) ? 'A whole bird won\'t go in: the butcher cuts it into pieces' : it?.kind === 'meat' && it.product === 'bones' && !soup ? 'Bones are for stock: they go in soup' : null;
+export const meatRefusal = (it, soup) => it?.kind === 'bird' || it?.kind === 'bcrate' ? 'Not a live bird! The butcher cuts it into pieces' : it?.kind === 'meat' && CONFIG.beef.cuts[it.product] != null ? 'Beef doesn\'t go in the kitchen yet: it sells by the crate' : it?.kind === 'meat' && !MEAT_CUTS.includes(it.product) ? 'A whole bird won\'t go in: the butcher cuts it into pieces' : it?.kind === 'meat' && it.product === 'bones' && !soup ? 'Bones are for stock: they go in soup' : null;
 const fail = msg => ({ ok: false, msg });
 const r2 = v => Math.round(v * 100) / 100;
 export const kitchenOpen = state => !!state.kitchen?.on;

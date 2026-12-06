@@ -21,7 +21,7 @@ import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHe
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
 import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
 export * from './hens.js';   // Build 316
-import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
+import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
 import { churnTick } from './dairy.js';
 export * from './dairy.js';   // Build 363
@@ -2818,6 +2818,7 @@ export function sleep(state, opts = {}) {
     tankTick(state);   // Build 358: no fuel truck any more: a tank is a store you fill by hand
     for (const { t } of objTiles(state, 'battery')) { t.obj.got = 0; t.obj.gave = 0; }   // the day's in and out, for its card
     for (const { x, y } of fuelTankTiles(state)) { const T = tankNights(state, x, y); if (T.gens && T.nights < 3) note('farm', `A fuel tank is low: ${T.nights === 0 ? 'less than a night' : T.nights === 1 ? 'one night' : T.nights + ' nights'} left for its generator.`); }
+    { const bl = butcherLorry(state); if (bl) { report.lorry = bl; D.sale = (D.sale || 0) + bl.pay + bl.over; note('farm', `The butcher's lorry took ${bl.sold + bl.cut === 1 ? 'a beast' : bl.sold + bl.cut + ' cattle'}${bl.pay ? `: +${formatMoney(bl.pay)}` : ''}${bl.cut ? `. The beef from ${bl.cut === 1 ? 'one' : bl.cut} is in the porch chest${bl.over ? ` (what didn't fit he bought: +${formatMoney(bl.over)})` : ''}` : ''}.`); } }   // Build 370
     { const cn = cowNight(state); if (cn) { report.cows = cn;   // Build 360
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');

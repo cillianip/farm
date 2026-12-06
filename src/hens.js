@@ -217,7 +217,7 @@ export function crateToBarrow(state) {
 export function henNight(state) {
   let laid = 0, hungry = 0, cramped = 0, full = 0, hatched = 0, grown = 0; const day = henDay(state), HC = H();
   for (const { x, y, t } of coopTiles(state)) {
-    const o = t.obj, happy = happyHens(state, x, y, o), src = sources(state, x, y, o), sitting = o.sitting; let broody = sitting ? 1 : 0, sat = false;   // Build 364: a clutch only comes on while the hen on it is fed
+    const o = t.obj, happy = happyHens(state, x, y, o), src = sources(state, x, y, o), sitting = o.sitting; let broody = sitting ? 1 : 0, sat = false, left = eggsIn(o);   // Build 370: left: the eggs that were in the nest before tonight   // Build 364: a clutch only comes on while the hen on it is fed
     o.hens.forEach((b, i) => {
       const list = src.find(l => l.length), g = list?.[0]; if (!g) { if (!b.chick && !isRooster(b)) hungry++; return; }
       g.qty--; if (!g.qty) list.shift(); eatMeal(state, b, g); b.fed = { species: g.species, q: g.q || 0 }; b.meals = (b.meals || 0) + 1;
@@ -226,8 +226,10 @@ export function henNight(state) {
       if (i >= happy) { cramped++; return; }
       if (broody) { broody--; sat = true; return; }   // she is sitting on the clutch
       if (hashString(`lay${x},${y},${i},${day}`) % 1000 >= layOf(b) * (pastBest(state, b) ? HC.oldLay : 1) * 1000) return;   // Build 337: her laying gene (and age)
-      if (!o.sitting && o.hens.length < HC.perCoop && roosterWith(state, x, y, o) && hashString(`brood${x},${y},${day}`) % 100 < HC.broody * 100) { const F = flockAt(state, x, y), dads = (F.pen ? F.coops.map(q => q.t.obj) : [o]).flatMap(c => c.hens.filter(r => isRooster(r) && !r.chick)), dad = dads[hashString(`dad${x},${y},${day}`) % dads.length];
-        o.sitting = { species: g.species, q: g.q || 0, nights: 0, mum: { look: b.look || 0, lay: layOf(b) }, dad: { look: dad.look || 0, lay: layOf(dad) } }; return; }   // Build 336: natural: a rooster about, room for a chick, and now and then
+      // Build 370: she sits on an egg left in the nest: take them all and none hatch
+      if (!o.sitting && left > 0 && eggsIn(o) > 0 && o.hens.length < HC.perCoop && roosterWith(state, x, y, o) && hashString(`brood${x},${y},${day}`) % 100 < HC.broody * 100) { const F = flockAt(state, x, y), dads = (F.pen ? F.coops.map(q => q.t.obj) : [o]).flatMap(c => c.hens.filter(r => isRooster(r) && !r.chick)), dad = dads[hashString(`dad${x},${y},${day}`) % dads.length];
+        const egg = o.eggs[0]; egg.qty--; left--; if (!egg.qty) o.eggs.shift();
+        o.sitting = { species: egg.species, q: egg.q || 0, nights: 0, mum: { look: b.look || 0, lay: layOf(b) }, dad: { look: dad.look || 0, lay: layOf(dad) } }; return; }   // Build 336: natural: a rooster about, room for a chick, and now and then
       if (eggsIn(o) >= HC.nestHolds) { full++; return; }
       addPile(o.eggs, g, 1); laid++;
     });

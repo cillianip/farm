@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 370, lines: ['Beef: mark cattle in the barn for the butcher\'s lorry: sold, or cut into steaks, a roast, mince and bones', 'A hen only sits on an egg left in the nest: collect them all and no chicks hatch', 'Solar power in kW, batteries in kWh'] },
   { build: 369, lines: ['Effects by your bars are bigger, and glow when new', 'Hovering an effect shows what it does, not the ground behind it', 'A crate of birds shows each bird\'s head'] },
   { build: 368, lines: ['Eggs, milk, butter and meat in your pockets show their price and uses'] },
   { build: 367, lines: ['Carrying a crate over the truck or van outlines it when it can go on', 'Crates can stand on the track by the truck'] },

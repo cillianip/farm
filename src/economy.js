@@ -16,6 +16,7 @@ const meatFresh = (it, now) => keptFresh(it, now, CONFIG.kitchen.keep.meat);
 const keptFresh = (it, now, P) => { if (it.made == null) return 1; const a = Math.max(0, now - it.made) / 1440; return a <= P.fresh ? 1 : Math.max(0, 1 - (a - P.fresh) / (P.spoil - P.fresh)); };
 export function salePrice(state, item) {
   const sp = state.species[item.species]; if (!sp) return 0;
+  { const cut = meatCut(item); if (cut && CONFIG.beef.cuts[cut] != null) { const sp2 = state.species[item.species], B = CONFIG.beef.bands; return sp2.value * CONFIG.beef.mult * B[Math.min(B.length - 1, bandOf(item))].mult * dietOf(item) * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * CONFIG.beef.cuts[cut] * meatFresh(item, state.minutes || 0); } }   // Build 370: beef cuts
   { const cut = meatCut(item); if (cut) return birdValue(state, item) * (CONFIG.butcher.cuts[cut] || 0) * meatFresh(item, state.minutes || 0); }   // Build 333: cut meat
   if (item.kind === 'butter') return sp.value * CONFIG.cows.milkMult * CONFIG.kitchen.churn.per * CONFIG.kitchen.churn.mult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) * keptFresh(item, state.minutes || 0, CONFIG.kitchen.keep.butter);   // Build 363: a block, from its milk
   if (item.kind === 'milk' || item.product === 'milk') return sp.value * CONFIG.cows.milkMult * (1 + (item.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) * keptFresh(item, state.minutes || 0, CONFIG.kitchen.keep.milk);   // Build 360: milk, as eggs, and it goes off

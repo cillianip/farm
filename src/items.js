@@ -64,7 +64,7 @@ export function itemName(it, species) {
   if (it.kind === 'bcrate') return `A crate of ${it.birds.length} ${it.birds.length === 1 ? 'bird' : 'birds'}`;   // Build 336
   if (it.kind === 'fence') return 'Fence';
   if (it.kind === 'fgate') return 'Gate';
-  if (it.kind === 'meat') { const g = species[it.species]?.name || 'Grain', st = it.q ? ' ' + '★'.repeat(it.q) : ''; const b = it.level != null && it.level !== 1 ? ` (${CONFIG.butcher.bands[it.level]?.name})` : ''; return ({ whole: `${g}-fed chicken, whole`, breast: `${g}-fed chicken breast`, leg: `${g}-fed chicken leg`, bones: `Chicken bones, for stock` })[it.product] + b + st; }   // Build 333
+  if (it.kind === 'meat') { const g = species[it.species]?.name || 'Grain', st = it.q ? ' ' + '★'.repeat(it.q) : ''; const b = it.level != null && it.level !== 1 ? ` (${CONFIG.butcher.bands[it.level]?.name})` : ''; if (CONFIG.beef.cuts[it.product] != null) return ({ steak: `${g}-fed steak`, roast: `${g}-fed beef roast`, mince: `${g}-fed beef mince`, beefbones: 'Beef bones' })[it.product] + st;   /* Build 370: beef */ return ({ whole: `${g}-fed chicken, whole`, breast: `${g}-fed chicken breast`, leg: `${g}-fed chicken leg`, bones: `Chicken bones, for stock` })[it.product] + b + st; }   // Build 333
   if (it.kind === 'bird') return `${species[it.species]?.name || 'Grain'}-fed chickens, ${CONFIG.butcher.bands[it.level ?? 1]?.name || 'grown'}, crated${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'coop') return 'Coop';
   if (it.kind === 'feeder') return 'Feeder';

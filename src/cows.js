@@ -11,7 +11,8 @@ import { tileAt, isCleared } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
-import { roamable, isFence, feederTiles, henFood, eatMeal } from './hens.js';
+import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth } from './hens.js';
+import { formatMoney, earn } from './economy.js';
 
 const C = () => CONFIG.cows;
 const fail = msg => ({ ok: false, msg });
@@ -89,7 +90,8 @@ export function addCow(state, slotIndex, x, y) {
   if (!inReach(state, x, y)) return fail('Too far');
   if (o.herd.length >= C().perBarn) return fail(`A barn houses ${C().perBarn} cattle`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1;
-  o.herd.push({ look: it.level != null ? it.level % 3 : cowLook(x, y, o.born), ...(it.kind === 'bull' ? { sex: 'bull' } : {}), born: it.born ?? cowDay(state) - C().boughtAge, meals: it.meals ?? 0, yield: it.yield ?? boughtYield(x, y, o.born), ...(it.fed ? { fed: it.fed } : {}) });
+  const BF = CONFIG.beef;   // Build 370: a bought beast's meals before your farm count as plain feed
+  o.herd.push({ look: it.level != null ? it.level % 3 : cowLook(x, y, o.born), ...(it.kind === 'bull' ? { sex: 'bull' } : {}), born: it.born ?? cowDay(state) - C().boughtAge, meals: it.meals ?? BF.boughtNights, ...(it.meals == null ? { dn: BF.boughtNights * C().eats, worth: BF.boughtNights * C().eats * BF.boughtFeed, diet: {} } : {}), yield: it.yield ?? boughtYield(x, y, o.born), ...(it.fed ? { fed: it.fed } : {}) });
   return { ok: true, msg: happyCows(state, x, y, o) < o.herd.length ? `Not enough grass for ${o.herd.length}: each wants ${C().room} tiles of open grass near the barn` : barnFeed(state, x, y, o) ? '' : 'Cows need grain: click the barn with some, or set a feeder by it', float: it.kind === 'bull' ? 'The bull moves in' : 'A cow moves in' };
 }
 export function takeMilk(state, x, y) {
@@ -138,4 +140,35 @@ export function cowNight(state) {
     for (const b of o.herd) if (b.calf && (b.gn ?? 0) >= CC.growNights) { delete b.calf; delete b.gn; grown++; }
   }
   return milked || hungry || cramped || full || born || grown ? { milked, hungry, cramped, full, born, grown } : null;
+}
+
+// ---------- beef (Build 370) ----------
+// A beast as beef: named for the grain it ate most of, worth the average of all it ate, by its band (nights fed here)
+const BF = () => CONFIG.beef;
+export const beefBand = b => { let k = 0; BF().bands.forEach((x, i) => { if ((b.meals || 0) >= x.nights) k = i; }); return k; };
+export function asBeef(state, b) {
+  const main = Object.entries(b.diet || {}).sort((a, c) => c[1] - a[1])[0]?.[0] || b.fed?.species; if (!main) return null;
+  const base = mealWorth(state, main), avg = b.dn ? b.worth / b.dn : base, f = base ? Math.round(avg / base * 100) / 100 : 1;
+  return { species: main, q: 0, level: beefBand(b), ...(f !== 1 ? { f } : {}) };
+}
+export const beefValue = (state, it) => { const sp = state.species[it.species]; return sp ? sp.value * BF().mult * BF().bands[Math.min(BF().bands.length - 1, it.level ?? 1)].mult * (it.f ?? 1) * (1 + (it.q || 0) * CONFIG.fertiliser.qualityStarValue) : 0; };
+export const cowWorth = (state, b) => { const m = asBeef(state, b); return m ? Math.round(beefValue(state, m) * 100) / 100 : 0; };
+// mark a beast in the barn for the butcher's lorry tonight: 'sell' as it is, 'cut' into beef; the same again unmarks it
+export function markForButcher(state, x, y, i, way) {
+  const o = tileAt(state.world, x, y)?.obj, b = o?.kind === 'barn' && o.herd[i]; if (!b) return fail('');
+  if (b.calf) return fail('Too young: leave the calf with the herd'); if (!asBeef(state, b)) return fail('Not fed on your farm yet');
+  if (b.butcher === way) { delete b.butcher; return { ok: true, msg: 'Kept on the farm' }; }
+  b.butcher = way; return { ok: true, msg: way === 'sell' ? `The butcher's lorry takes ${cowWord(state, b).toLowerCase() === 'bull' ? 'him' : 'her'} tonight: ${formatMoney(cowWorth(state, b))}` : `Cut tonight for ${formatMoney(cowWorth(state, b) * BF().fee)}; the beef comes back to the porch chest` };
+}
+// The night: the lorry takes the marked cattle. Sold: paid. Cut: the fee paid (or sold as they are, short of it), the cuts
+// into the porch chest; what doesn't fit he buys at the cut price.
+export function butcherLorry(state) {
+  let sold = 0, cut = 0, pay = 0, fees = 0, over = 0; const day = cowDay(state);
+  for (const { t } of barnTiles(state)) { const o = t.obj, keep = [];
+    for (const b of o.herd) { if (!b.butcher) { keep.push(b); continue; } const m = asBeef(state, b), v = m ? beefValue(state, m) : 0;
+      if (b.butcher === 'cut' && state.money >= v * BF().fee) { const fee = Math.round(v * BF().fee * 100) / 100; state.money = Math.round((state.money - fee) * 100) / 100; fees += fee; cut++;
+        for (const [k, n] of BF().pieces) { const it = { kind: 'meat', product: k, beef: 1, species: m.species, q: 0, level: m.level, ...(m.f ? { f: m.f } : {}), made: Math.round(state.minutes), qty: n }, left = addItem(state.chest, it); if (left) { const p = Math.round(v * BF().cuts[k] * left * 100) / 100; state.money = Math.round((state.money + p) * 100) / 100; earn(state, 'butcher', p); over += p; } } }
+      else { state.money = Math.round((state.money + v) * 100) / 100; earn(state, 'butcher', v); pay += v; sold++; } }
+    o.herd = keep; }
+  return sold || cut ? { sold, cut, pay: Math.round(pay * 100) / 100, fees: Math.round(fees * 100) / 100, over: Math.round(over * 100) / 100, day } : null;
 }

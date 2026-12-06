@@ -4255,6 +4255,26 @@ await test('Build 367: a crate in your arms can stand on the track (not where a 
   const T = S.truckSpotOf(s, 0); s.player.x = T.x - 0.3; s.player.y = T.y + 1; const bed = (s.truck.bed || []).length; assert.ok(S.loadTruck(s, true).ok); assert.equal((s.truck.bed || []).length, bed, 'dry: nothing loaded'); assert.equal(s.carrying, 'dcrate');
   s.player.x = tr.x + 0.5; s.player.y = tr.y - 0.5; assert.ok(S.placeObject(s, tr.x, tr.y).ok); assert.equal(W.tileAt(s.world, tr.x, tr.y).obj.kind, 'dcrate');
 });
+await test('Build 370: beef: cattle marked in the barn go on the butcher\'s lorry at night, sold as they are or cut (a fee) into steaks, a roast, mince and bones in the porch chest; worth follows all they ate; a hen only sits on an egg left in the nest', async () => {
+  const { salePrice } = await import('../src/economy.js'), s = newFarm(5), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], corn = byName(s, 'Sweetcorn'), BF = CONFIG.beef;
+  const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 3; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; } s.beltRev = (s.beltRev || 0) + 1;
+  tile(bx, by).obj = S.newBarn(); const o = tile(bx, by).obj; s.player.x = bx + 0.5; s.player.y = by + 1.5;
+  for (const k of ['cow', 'cow', 'bull']) { s.inventory.slots[0] = { kind: k, qty: 1 }; assert.ok(S.addCow(s, 0, bx, by).ok); }
+  assert.equal(S.cowWorth(s, o.herd[0]), 0, 'not fed here yet: the butcher takes them fed'); o.feed = [{ species: corn.id, q: 0, qty: 9 }]; s.minutes += 1440; S.cowNight(s);
+  const bought = S.cowWorth(s, o.herd[0]); assert.ok(bought > 0 && bought < CONFIG.cows.cowPrice, `a bought cow is worth less than she cost: ${bought}`);
+  for (let n = 0; n < 40; n++) { o.feed = [{ species: corn.id, q: 0, qty: 9 }]; o.milk = []; s.minutes += 1440; S.cowNight(s); }
+  assert.equal(S.beefBand(o.herd[0]), 2, 'prime'); const prime = S.cowWorth(s, o.herd[0]); assert.ok(prime > bought * 2, `${prime} > ${bought}`); assert.equal(S.asBeef(s, o.herd[0]).species, corn.id);
+  // one sold, one cut; the calf can't go
+  assert.ok(S.markForButcher(s, bx, by, 0, 'sell').ok); assert.ok(S.markForButcher(s, bx, by, 1, 'cut').ok); s.money = 1000; const m0 = s.money, v1 = S.cowWorth(s, o.herd[1]);
+  const r = S.butcherLorry(s); assert.equal(r.sold, 1); assert.equal(r.cut, 1); assert.ok(o.herd.every(b => !b.butcher) && o.herd.some(b => S.isBull(b)), 'the bull stays'); assert.ok(Math.abs(s.money - (m0 + prime - v1 * BF.fee) - r.over) < 0.05);
+  const steak = s.chest.slots.find(i => i?.kind === 'meat' && i.product === 'steak'); assert.equal(steak.qty, 2); assert.ok(Math.abs(salePrice(s, { ...steak, qty: 1 }) - v1 * BF.cuts.steak) < 0.05); assert.match(itemName(steak, s.species), /steak/);
+  assert.match(S.meatRefusal({ kind: 'meat', product: 'steak' }, true), /kitchen/); o.herd.push({ look: 0, calf: true, born: S.cowDay(s), fed: { species: corn.id, q: 0 } }); assert.match(S.markForButcher(s, bx, by, 1, 'sell').msg, /young/);
+  // hens: with the nest emptied every morning, no hen ever sits
+  const s2 = newFarm(5), tile2 = (x, y) => s2.world.tiles[y * s2.world.w + x], cx = X + 2, cy = Y + 2; for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = tile2(x, y); t.tilled = false; t.crop = null; t.obj = null; } s2.beltRev = (s2.beltRev || 0) + 1;
+  tile2(cx, cy).obj = { ...S.newCoop(), hens: [{ look: 0, sex: 'rooster' }, { look: 1, lay: 1 }, { look: 2, lay: 1 }] }; const c = tile2(cx, cy).obj, corn2 = byName(s2, 'Sweetcorn'); let sat = false;
+  for (let n = 0; n < 40; n++) { c.feed = [{ species: corn2.id, q: 0, qty: 3 }]; c.eggs = []; s2.minutes += 1440; S.henNight(s2); if (c.sitting) sat = true; }
+  assert.ok(!sat, 'no egg left, no hen sits'); for (let n = 0; n < 60 && !c.sitting; n++) { c.feed = [{ species: corn2.id, q: 0, qty: 3 }]; s2.minutes += 1440; S.henNight(s2); } assert.ok(c.sitting, 'eggs left in the nest: in time one sits');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

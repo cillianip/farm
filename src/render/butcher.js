@@ -69,6 +69,11 @@ export const sausageSprite = () => sprite('bSausage', 5, 20, P => {
 export function meatIcon(cut = 'whole') {
   return sprite(`meat2:${cut}`, 16, 16, P => {
     if (cut === 'whole') return grid(P, WHOLE, MEAT, 0, 1);
+    // Build 370: beef: a T-bone steak, a tied roast, mince on butcher's paper, a marrow bone
+    if (cut === 'steak') { P.rect(2, 4, 12, 9, '#f2e6d0'); P.rect(3, 5, 10, 7, '#b8322a'); P.rect(3, 5, 10, 1, '#d4493e'); P.rect(4, 11, 8, 1, '#8a2219'); P.rect(8, 5, 1, 7, '#f4ecdc'); P.rect(5, 8, 7, 1, '#f4ecdc'); P.px(5, 6, '#e06a5c'); P.px(11, 9, '#e06a5c'); P.rect(1, 13, 14, 1, 'rgba(40,20,10,0.25)'); return; }
+    if (cut === 'roast') { P.rect(2, 6, 12, 7, '#9c3a26'); P.rect(2, 6, 12, 2, '#c4573e'); P.rect(2, 12, 12, 1, '#6e2416'); P.rect(1, 7, 1, 5, '#e8d8bc'); P.rect(14, 7, 1, 5, '#e8d8bc'); for (const x of [5, 8, 11]) P.rect(x, 6, 1, 7, '#efe3c4'); P.rect(1, 13, 14, 1, 'rgba(40,20,10,0.25)'); return; }
+    if (cut === 'mince') { P.rect(1, 11, 14, 3, '#f4efe2'); P.rect(1, 13, 14, 1, '#cfc6b2'); P.rect(3, 7, 10, 5, '#c0453a'); P.rect(5, 5, 6, 2, '#c0453a'); for (const [x, y] of [[4, 8], [7, 6], [10, 9], [6, 10], [9, 7], [12, 10], [5, 11]]) P.px(x, y, '#e8857a'); for (const [x, y] of [[6, 8], [9, 10], [11, 8], [7, 11]]) P.px(x, y, '#8a2a20'); return; }
+    if (cut === 'beefbones') { P.rect(3, 7, 10, 3, '#f1e8d6'); P.rect(1, 5, 4, 3, '#f1e8d6'); P.rect(1, 9, 4, 3, '#f1e8d6'); P.rect(11, 5, 4, 3, '#f1e8d6'); P.rect(11, 9, 4, 3, '#f1e8d6'); P.rect(6, 8, 4, 1, '#c26a54'); P.rect(3, 9, 10, 1, '#cbbfa6'); P.rect(1, 12, 14, 1, 'rgba(40,20,10,0.25)'); return; }
     if (cut === 'breast') return grid(P, BREAST, MEAT, 0, 4);
     if (cut === 'leg') return grid(P, LEG, { ...MEAT, h: '#f8f2e6' }, 0, 2);
     P.rect(2, 12, 12, 3, MEAT.p); P.rect(2, 14, 12, 1, MEAT.P); for (const [x, y] of [[3, 6], [6, 4], [9, 6]]) { P.rect(x, y, 2, 8, '#f4ecdc'); P.rect(x, y, 2, 1, '#ffffff'); P.rect(x, y + 7, 2, 1, '#c9bca4'); } P.rect(2, 9, 12, 1, '#b5532b');   // the bones, tied with string

@@ -175,9 +175,9 @@ CARDS.cows = { machine: { nodes: [
   { x: 40, y: 166, label: 'Forklift', opt: true, art: () => fit('forklift', forkliftSprite()), tip: 'On the forklift, lift a cow into another barn.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [6, 1, 1]] } };
 CARDS.solar = { machine: { nodes: [
-  { x: 40, y: 88, label: 'Panels', art: () => solarSprite(2), tip: 'Power from the sun: most at noon, none at night.' },
+  { x: 40, y: 88, label: 'Panels', art: () => solarSprite(2), tip: 'Up to 2 kW each in full sun; none at night.' },
   { x: 124, y: 88, label: 'Cable', art: () => cableSprite(10, true), tip: 'Its own wire: panels charge every battery on it.' },
-  { x: 208, y: 88, label: 'Battery', art: () => batterySprite(3), tip: 'Beside a generator, on the cable. It pays first.' },
+  { x: 208, y: 88, label: 'Battery', art: () => batterySprite(3), tip: 'Holds 80 kWh, beside a generator. It pays first.' },
   { x: 296, y: 88, label: 'Generator', big: true, art: () => stationIcon('generator'), tip: 'Still feeds the line. With charge, it burns no fuel.' },
   { x: 296, y: 166, label: 'Machines', art: () => stationIcon('picker'), tip: 'Everything on its line runs as before.' },
   { x: 176, y: 166, label: 'Fuel', opt: true, art: () => fuelIcon(), tip: 'A dark week? It burns fuel again: keep a little in.' }],
