@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 377,
+  build: 378,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -142,7 +142,12 @@ export const CONFIG = {
     bail: { min: 2000, mid: 0.05, rate: { stop: 0.03, off: 0.04, side: 0.05, red: 0.06, wrong: 0.06, tractor: 0.08, car: 0.1 }, speed: { base: 0.02, perKmh: 0.002, cap: 0.1 }, cellHours: 2 },
     // Build 376: the goods train: every `every` days from day `first`, at the platform from `arrive` to `depart` (hours); the
     // yard holds `yard` crates; per crop the first `full` at full price, then `steps` (never lower); a fee per train that carries
-    train: { first: 2, every: 3, arrive: 9, depart: 16, yard: 48, demand: { full: 15, steps: [0.8] }, sizes: [{ name: 'Short goods', wagons: 4, per: 6, fee: 1000 }, { name: 'Long goods', wagons: 8, per: 6, fee: 2000 }, { name: 'Freight liner', wagons: 16, per: 6, fee: 4000 }] } },
+    train: { first: 2, every: 3, arrive: 9, depart: 16, yard: 48, demand: { full: 15, steps: [0.8] }, sizes: [{ name: 'Short goods', wagons: 4, per: 6, fee: 1000, price: 0 }, { name: 'Long goods', wagons: 8, per: 6, fee: 2000, price: 200000 }, { name: 'Freight liner', wagons: 16, per: 6, fee: 4000, price: 600000 }],
+      // Build 378: the station's catalogue: more departures, a refrigerated wagon (fresh crops pay `bonus` more), the yard crane
+      // (the whole yard onto the train, `each` seconds a crate), a haulage contract (on train days a haulier takes the yard and
+      // the freight bay's load to the train, paperwork and all, for `cut` of what those crates make)
+      departures: [{ name: 'Every three days', every: 3, price: 0 }, { name: 'Every other day', every: 2, price: 250000 }, { name: 'Every day', every: 1, price: 750000 }],
+      reefer: { price: 300000, bonus: 0.15 }, crane: { price: 400000, each: 0.15 }, haul: { price: 1500000, cut: 0.1 } } },
   beef: { mult: 230, fee: 0.1, boughtNights: 20, boughtFeed: 1.2, bands: [{ name: 'young', nights: 0, mult: 0.5 }, { name: 'grown', nights: 15, mult: 1 }, { name: 'prime', nights: 40, mult: 1.4 }],
     cuts: { steak: 0.25, roast: 0.4, mince: 0.4, beefbones: 0.1 }, pieces: [['steak', 2], ['roast', 1], ['mince', 1], ['beefbones', 1]] },
   cows: { gate: 20000, perBarn: 4, barnPrice: 3000, cowPrice: 1200, bullPrice: 1500, eats: 3, milk: 3, milkMult: 2.5, churnHolds: 30, troughHolds: 30, radius: 3, room: 9, feedReach: 3, penMax: 300,

@@ -12,15 +12,17 @@ const TC = () => CONFIG.freight.train;
 export function ensureFreight(state) { const F = state.freight || (state.freight = {}); F.yard = F.yard || []; F.wagons = F.wagons || []; F.size = F.size || 0; F.trains = F.trains || 0; F.filed = Math.min(F.filed ?? F.wagons.length, F.wagons.length); return F; }   // Build 377: a train loaded before waybills came is taken as filed
 export const trainSize = state => TC().sizes[Math.min(TC().sizes.length - 1, ensureFreight(state).size || 0)];
 export const trainSlots = state => trainSize(state).wagons * trainSize(state).per;
-export const isTrainDay = day => day >= TC().first && (day - TC().first) % TC().every === 0;
-export const trainIn = state => isTrainDay(dayOf(state)) && hourOf(state) >= TC().arrive && hourOf(state) < TC().depart;
+export const trainEvery = state => TC().departures[Math.min(TC().departures.length - 1, ensureFreight(state).dep || 0)].every;   // Build 378: more departures bought
+export const isTrainDay = (day, every = TC().every) => day >= TC().first && (day - TC().first) % every === 0;
+export const trainIn = state => isTrainDay(dayOf(state), trainEvery(state)) && hourOf(state) >= TC().arrive && hourOf(state) < TC().depart;
 export const atStation = state => freightVehicle(state)?.at === 'station';
 // the next trains still to come (today's, if it hasn't left yet)
-export function nextTrains(state, n = 3) { const out = []; let d = dayOf(state); if (hourOf(state) >= TC().depart) d++; for (; out.length < n; d++) if (isTrainDay(d)) out.push(d); return out; }
+export function nextTrains(state, n = 3) { const out = []; let d = dayOf(state); if (hourOf(state) >= TC().depart) d++; for (; out.length < n; d++) if (isTrainDay(d, trainEvery(state))) out.push(d); return out; }
 export const hourWords = h => h === 12 ? 'noon' : h < 12 ? `${h}am` : `${h - 12}pm`;
 // what a train pays for these crates: per crop, the first `full` at full price, then `cut`
 export const trainPrice = (state, crates) => priceCrate(state, crates.flatMap(c => c.items || []), {}, TC().demand);
-export function trainQuote(state, crates = ensureFreight(state).wagons) { const P = trainPrice(state, crates), fee = crates.length ? trainSize(state).fee : 0; return { ...P, fee, net: Math.round((P.total - fee) * 100) / 100, crates: crates.length }; }
+const fresh = it => (!it.kind || it.kind === 'crop') && !it.product;   // Build 378: what the refrigerated wagon is for
+export function trainQuote(state, crates = ensureFreight(state).wagons) { const P = trainPrice(state, crates), fee = crates.length ? trainSize(state).fee : 0, chill = ensureFreight(state).reefer ? Math.round(priceCrate(state, crates.flatMap(c => c.items || []).filter(fresh), {}, TC().demand).total * TC().reefer.bonus * 100) / 100 : 0; return { ...P, fee, chill, net: Math.round((P.total + chill - fee) * 100) / 100, crates: crates.length }; }
 // one crate at a time: from your vehicle, to the train if it is in and has room, else to the yard; from the yard to the
 // train; or (back) from the yard onto your vehicle
 export function moveCrate(state, from, to) {
@@ -43,18 +45,28 @@ export const waybillNo = state => ensureFreight(state).trains + 1;
 export const waybillLine = (state, n) => `${n} CRATE${n === 1 ? '' : 'S'} FOR THE DAY ${ensureFreight(state).wagonDay ?? dayOf(state)} TRAIN`;
 export function fileWaybill(state, upTo) { const F = ensureFreight(state); if (!trainIn(state)) return fail('The train has gone'); const n = Math.min(upTo, F.wagons.length) - F.filed; if (n <= 0) return fail('Nothing to file'); F.filed += n; return { ok: true, msg: `Waybill filed: ${n} crate${n === 1 ? '' : 's'} go with the train at ${hourWords(TC().depart)}.`, n }; }
 // every minute: the train leaves at its hour, and what it carries is paid for (also a train missed while the game was shut)
+// Build 378: the haulage contract: once on a train day, when the train is in, the haulier takes the yard and then the freight
+// bay's load (if it is home) to the train, and files the waybill
+function haulTick(state) {
+  const F = state.freight; if (!F?.haul || F.hauledDay === dayOf(state) || !trainIn(state)) return; F.hauledDay = dayOf(state);
+  const V = freightVehicle(state), room = () => trainSlots(state) - F.wagons.length; let n = 0;
+  while (room() > 0 && F.yard.length) { F.wagons.push(F.yard.shift()); n++; }
+  if (V && !V.at && !V.impound) while (room() > 0 && V.bed?.length) { F.wagons.push(V.bed.pop()); n++; }
+  if (n) { F.wagonDay = dayOf(state); F.filed = F.wagons.length; F.hauled = (F.hauled || 0) + n; }
+}
 export function stationTick(state) {
-  const F = state.freight; if (!F?.wagons?.length) return;
+  const F = state.freight; if (!F) return; haulTick(state); if (!F.wagons?.length) return;
   if (dayOf(state) === F.wagonDay && hourOf(state) < TC().depart) return;
   const go = F.wagons.slice(0, F.filed ?? F.wagons.length), left = F.wagons.slice(go.length);
-  const q = trainQuote(state, go); state.money = Math.round((state.money + q.net) * 100) / 100; earn(state, 'train', q.net);
+  const q = trainQuote(state, go), haul = go.length && F.hauled ? Math.round((q.total + q.chill) * Math.min(1, F.hauled / go.length) * TC().haul.cut * 100) / 100 : 0; q.net = Math.round((q.net - haul) * 100) / 100;
+  state.money = Math.round((state.money + q.net) * 100) / 100; earn(state, 'train', q.net);
   state.stats.sold += q.count; for (const c of go) for (const it of c.items || []) tally(state, it.species, 'sold', it.qty);
-  F.trains++; F.last = { id: F.trains, day: F.wagonDay, crates: q.crates, count: q.count, total: q.total, fee: q.fee, net: q.net, left: left.length, lines: q.lines.map(l => ({ name: l.name, qty: l.qty, total: l.total, cut: l.cut })) };
-  F.yard.push(...left); F.wagons = []; F.filed = 0; delete F.wagonDay;
+  F.trains++; F.last = { id: F.trains, day: F.wagonDay, crates: q.crates, count: q.count, total: q.total, fee: q.fee, chill: q.chill, haul, net: q.net, left: left.length, lines: q.lines.map(l => ({ name: l.name, qty: l.qty, total: l.total, cut: l.cut })) };
+  F.yard.push(...left); F.wagons = []; F.filed = 0; F.hauled = 0; delete F.wagonDay;
 }
 export const netWords = n => n >= 0 ? formatMoney(n) : `a loss of ${formatMoney(-n)}`;
 const plural = n => `${n} crate${n === 1 ? '' : 's'}`;
-export const lastTrainWords = L => (L.crates ? `The goods train left with ${plural(L.crates)}: ${formatMoney(L.total)}, less the ${formatMoney(L.fee)} fee: ${netWords(L.net)}.` : 'The goods train left empty.') + (L.left ? ` ${plural(L.left)} had no waybill: ${L.left === 1 ? 'it waits' : 'they wait'} in the station yard.` : '');
+export const lastTrainWords = L => (L.crates ? `The goods train left with ${plural(L.crates)}: ${formatMoney(L.total + (L.chill || 0))}, less the ${formatMoney(L.fee)} fee${L.haul ? ` and the haulier's ${formatMoney(L.haul)}` : ''}: ${netWords(L.net)}.` : 'The goods train left empty.') + (L.left ? ` ${plural(L.left)} had no waybill: ${L.left === 1 ? 'it waits' : 'they wait'} in the station yard.` : '');
 // there and back: arriving takes the road's hour; leaving puts the vehicle back on the road
 export function arriveStation(state) { const V = freightVehicle(state); const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond()); if (V && !events.some(e => e.type === 'sleep')) V.at = 'station'; else if (V) delete V.at; ensureFreight(state); return { ok: true, events }; }
 export function leaveStation(state) { const V = freightVehicle(state); if (!V || V.at !== 'station') return fail('Not at the station'); V.at = 'road'; return { ok: true, msg: '', level: V.level || 0, load: (V.bed || []).length, slots: truckSlots(state, 3) }; }

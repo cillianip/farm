@@ -36,6 +36,11 @@ export function drawStation(ctx, vw, vh, now, V) {
   // the yard: crates in stacks of four
   const yw = L.ycols * c + 12; R(L.yx - 6, G - 2, yw, 8, '#8a8478'); text(ctx, `YARD ${V.yard}/${V.yardMax}`, L.yx + yw / 2 - 6, G + c * 0.9, Math.max(8, Math.round(c * 0.3)), '#5a5248');
   for (let i = 0; i < V.yard; i++) crate(ctx, L.yx + Math.floor(i / 4) * c, G - (i % 4 + 1) * c, c - 2);
+  if (V.crane) { const kx = L.yx + yw + c * 0.4, top = G - c * 6.2, swing = V.craneBusy ? Math.sin(now / 140) * c * 0.6 : 0, hx = L.yx + yw * 0.55 + swing;   // Build 378: the yard crane, its lattice tower, the jib over the yard, the hook
+    R(kx, top, c * 0.7, G - top, '#e0a020'); for (let y = top + c * 0.2; y < G - c * 0.3; y += c * 0.5) { R(kx + 3, y, c * 0.7 - 6, 3, '#9a6a10'); R(kx + 3, y, 3, c * 0.5, '#9a6a10'); }
+    R(L.yx - 4, top - c * 0.25, kx + c * 1.8 - L.yx + 4, c * 0.3, '#e0a020'); R(kx + c * 0.9, top - c * 0.1, c * 0.8, c * 0.5, '#5c6273'); R(kx - c * 0.1, top - c * 0.75, c * 0.9, c * 0.55, '#c94a2e'); R(kx + 2, top - c * 0.65, c * 0.35, c * 0.3, '#9cc7e8');
+    const hy = G - c * (V.craneBusy ? 4.6 + Math.sin(now / 90) * 0.4 : 5); R(hx - 1, top + c * 0.05, 2, hy - top, '#3a3a40'); R(hx - c * 0.25, hy, c * 0.5, c * 0.15, '#3a3a40'); R(hx - c * 0.25, hy, c * 0.1, c * 0.35, '#3a3a40'); R(hx + c * 0.15, hy, c * 0.1, c * 0.35, '#3a3a40');
+    hits.push({ id: 'crane', x: kx - c * 0.3, y: top - c * 0.8, w: c * 1.4, h: G - top + c * 0.8 }); }
   hits.push({ id: 'yard', x: L.yx - 6, y: G - 4.6 * c, w: yw, h: 5.6 * c });
   // your vehicle, backed up to the dock: the cab on the left, the bed of crates behind it
   const vx = L.vx, bx = vx + L.cab, by = G - c * 0.9, wy = G - c * 0.45;
@@ -114,4 +119,17 @@ export function drawWaybill(ctx, vw, vh, now, P, icon) {
   const tip = ['Click each crate to count it (hold and sweep for a row)', 'Sign in the box: hold the mouse and write', 'Type the line on the form, letter by letter', 'Filed'][step] || '';
   ctx.font = `10px ${FONT}`; const tw = ctx.measureText(tip).width + 30; R(vw / 2 - tw / 2, vh - 34, tw, 26, 'rgba(30,20,10,0.8)'); text(ctx, tip, vw / 2, vh - 16, 10);
   return hits;
+}
+// Build 378: the freight catalogue's pictures, 32 px: the van and lorry, a goods train, the clock of departures, the
+// refrigerated wagon, the crane, the haulier's lorry
+export function freightIcon(id) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 32; const ctx = c.getContext('2d'), R = box(ctx), wheel = (x, y, r = 2.5) => { ctx.fillStyle = '#1f1f22'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+  const lorry = (body, box2) => { R(2, 12, 9, 11, body); R(4, 14, 5, 4, '#9cc7e8'); R(11, box2 ? 8 : 16, 19, box2 ? 15 : 7, box2 || '#8c5a2b'); R(2, 22, 28, 3, '#3a3a40'); wheel(7, 26); wheel(24, 26); wheel(19, 26); };
+  if (/^freight/.test(id)) { lorry('#c94a2e', id === 'freight1' ? '#e9e3d6' : null); if (id !== 'freight1') for (let k = 0; k < 3; k++) crate(ctx, 12 + k * 6, 10, 6); }
+  else if (/^train/.test(id)) { R(1, 12, 9, 10, '#2f5a3a'); R(5, 8, 5, 5, '#2f5a3a'); R(6, 9, 3, 2, '#9cc7e8'); R(1, 12, 9, 2, '#f2d24a'); for (const x of [11, 21]) { R(x, 18, 9, 4, '#5c6273'); crate(ctx, x + 1, 12, 6); } R(10, 19, 2, 2, '#3a3a40'); R(20, 19, 2, 2, '#3a3a40'); R(0, 26, 32, 2, '#c0c0c8'); for (const x of [3, 8, 13, 18, 23, 28]) wheel(x, 24, 2); }
+  else if (/^dep/.test(id)) { ctx.fillStyle = '#f5e6c3'; ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.moveTo(16, 16); ctx.lineTo(16, 7); ctx.moveTo(16, 16); ctx.lineTo(22, 19); ctx.stroke(); for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; R(16 + Math.cos(a) * 10.5 - 0.5, 16 + Math.sin(a) * 10.5 - 0.5, 1.5, 1.5, '#7a6a58'); } }
+  else if (id === 'reefer') { R(2, 9, 28, 14, '#e9eef5'); R(2, 9, 28, 2, '#ffffff'); R(2, 21, 28, 2, '#9aa6b8'); ctx.strokeStyle = '#4a90c8'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(16 - Math.cos(a) * 5, 16 - Math.sin(a) * 5); ctx.lineTo(16 + Math.cos(a) * 5, 16 + Math.sin(a) * 5); ctx.stroke(); } R(0, 26, 32, 2, '#c0c0c8'); wheel(8, 25, 2.5); wheel(24, 25, 2.5); }
+  else if (id === 'crane') { R(20, 6, 5, 24, '#e0a020'); for (let y = 8; y < 28; y += 4) R(21, y, 3, 1, '#9a6a10'); R(3, 5, 27, 3, '#e0a020'); R(18, 2, 7, 4, '#c94a2e'); R(8, 8, 1, 10, '#3a3a40'); crate(ctx, 5, 18, 7); }
+  else if (id === 'haul') { lorry('#3f5f8a', '#d9d2c0'); R(13, 12, 14, 4, '#3f5f8a'); }
+  return c;
 }

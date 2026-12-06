@@ -4383,6 +4383,30 @@ await test('Build 377: paperwork: the train takes only crates on a filed waybill
   // a 376 save with crates already on: taken as filed
   const old = { ...s, freight: { yard: [], wagons: [{ items: [] }, { items: [] }], size: 0, trains: 1, wagonDay: 5 } }; ST.ensureFreight(old); assert.equal(old.freight.filed, 2);
 });
+await test('Build 378: the station catalogue: a longer train, more departures, a refrigerated wagon (fresh crops pay more), the crane (the yard onto the train), a haulage contract (the yard and the bay to the train on train days, for a cut)', async () => {
+  const ST = await import('../src/station.js'), C = await import('../src/catalog.js'), TC = CONFIG.freight.train, s = newFarm(53), sp = Object.keys(s.species); s.money = 1e8;
+  assert.ok(C.freightItems(s).filter(i => /^(train|dep)|reefer|crane|haul/.test(i.id)).every(i => i.blocked === 'The freight bay first'));
+  s.truck4 = { level: 2, bed: Array.from({ length: 20 }, () => ({ items: [{ species: sp[0], q: 1, qty: 10 }] })), freight: true };
+  const it = id => C.freightItems(s).find(i => i.id === id); assert.equal(it('train1').blocked, null); assert.match(it('train2').blocked, /Needs the long goods train/); assert.match(it('dep2').blocked, /Needs every other day/);
+  for (const id of ['train1', 'train2', 'dep1', 'dep2', 'reefer', 'crane', 'haul']) assert.ok(C.placeOrder(s, id).ok, id);
+  assert.equal(it('haul').blocked, 'You have it', 'ordered counts'); C.deliverOrders(s); C.collectParcels(s); const F = ST.ensureFreight(s);
+  assert.equal(F.size, 2); assert.equal(F.dep, 2); assert.ok(F.reefer && F.crane && F.haul); assert.equal(ST.trainSlots(s), 96); assert.equal(ST.trainEvery(s), 1); assert.deepEqual(ST.nextTrains({ ...s, minutes: 5 * 1440 + 8 * 60 }, 3), [6, 7, 8]);
+  // the refrigerated wagon: fresh crops 15% more; dried goods not
+  const box = [{ items: [{ species: sp[0], q: 1, qty: 10 }] }], dried = [{ items: [{ species: sp[0], q: 1, qty: 10, product: 'dried' }] }];
+  F.reefer = false; const q0 = ST.trainQuote(s, box), d0 = ST.trainQuote(s, dried); F.reefer = true; const q1 = ST.trainQuote(s, box), d1 = ST.trainQuote(s, dried);
+  assert.equal(q0.chill, 0); assert.ok(Math.abs(q1.chill - q0.total * TC.reefer.bonus) < 0.02); assert.ok(Math.abs(q1.net - q0.net - q1.chill) < 0.02); assert.equal(d1.chill, 0); assert.equal(d1.net, d0.net);
+  // the haulier: on the train day, the yard first, then the bay's load, filed; a cut of what they make
+  F.yard.push(...Array.from({ length: 5 }, () => ({ items: [{ species: sp[1], q: 1, qty: 10 }] }))); s.minutes = 6 * 1440 + 8 * 60;
+  ST.stationTick(s); assert.equal(F.wagons.length, 0, 'not before the train is in');
+  s.minutes = 6 * 1440 + 9 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 25); assert.equal(F.yard.length, 0); assert.equal(s.truck4.bed.length, 0); assert.equal(ST.unfiled(s), 0); assert.equal(F.hauled, 25);
+  ST.stationTick(s); assert.equal(F.wagons.length, 25, 'once a day');
+  const q = ST.trainQuote(s), m0 = s.money; s.minutes = 6 * 1440 + 16 * 60; ST.stationTick(s);
+  const cut = Math.round((q.total + q.chill) * TC.haul.cut * 100) / 100; assert.ok(Math.abs(F.last.haul - cut) < 0.02); assert.ok(Math.abs(s.money - m0 - (q.net - cut)) < 0.05); assert.match(ST.lastTrainWords(F.last), /and the haulier's/);
+  // away at the station: the haulier takes only the yard
+  s.truck4.bed.push({ items: [] }); s.truck4.at = 'station'; F.yard.push({ items: [] }); s.minutes = 7 * 1440 + 10 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 1); assert.equal(s.truck4.bed.length, 1);
+  // the crane: yard to train one at a time is moveCrate; it needs the train in
+  F.yard.push({ items: [] }, { items: [] }); assert.ok(ST.moveCrate(s, 'yard', 'train').ok);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
