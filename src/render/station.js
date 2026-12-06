@@ -89,7 +89,7 @@ export function drawWaybill(ctx, vw, vh, now, P, icon) {
   R(vw / 2 - 60, py - 40, 120, 26, '#9a9aa2'); R(vw / 2 - 52, py - 34, 104, 12, '#c0c0c8'); R(vw / 2 - 60, py - 16, 120, 4, '#6a6a72');   // the clip
   const cb = { x: px + pw + 4, y: py - 26, w: 30, h: 30 }; R(cb.x, cb.y, cb.w, cb.h, '#c94a2e'); text(ctx, 'X', cb.x + 15, cb.y + 21, 12); hits.close = cb;
   text(ctx, 'GOODS WAYBILL', px + 60, py + 34, 16, '#3b2314', 'left'); text(ctx, `No. ${P.no}`, px + pw - 20, py + 34, 12, '#3b2314', 'right');
-  text(ctx, `FARM TO CITY  ·  DAY ${P.day}`, px + 60, py + 56, 8, '#7a6a58', 'left');
+  text(ctx, `FARM TO CITY  ·  DAY ${P.day}  ·  THE TRAIN TAKES ONLY CRATES ON A WAYBILL`, px + 60, py + 56, 8, '#7a6a58', 'left');
   const head = (k, s, y, on, done) => { text(ctx, `${k}. ${s}`, px + 60, y, 10, done ? '#5f8f4a' : on ? '#3b2314' : '#b8ab98', 'left'); if (done) text(ctx, 'DONE', px + pw - 20, y, 8, '#5f8f4a', 'right'); };
   const step = ['count', 'sign', 'type', 'stamp'].indexOf(P.step);
   // 1: count the crates, a tick on each; the tally in fives beside them
@@ -130,6 +130,11 @@ export function freightIcon(id) {
   else if (/^dep/.test(id)) { ctx.fillStyle = '#f5e6c3'; ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.moveTo(16, 16); ctx.lineTo(16, 7); ctx.moveTo(16, 16); ctx.lineTo(22, 19); ctx.stroke(); for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; R(16 + Math.cos(a) * 10.5 - 0.5, 16 + Math.sin(a) * 10.5 - 0.5, 1.5, 1.5, '#7a6a58'); } }
   else if (id === 'reefer') { R(2, 9, 28, 14, '#e9eef5'); R(2, 9, 28, 2, '#ffffff'); R(2, 21, 28, 2, '#9aa6b8'); ctx.strokeStyle = '#4a90c8'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(16 - Math.cos(a) * 5, 16 - Math.sin(a) * 5); ctx.lineTo(16 + Math.cos(a) * 5, 16 + Math.sin(a) * 5); ctx.stroke(); } R(0, 26, 32, 2, '#c0c0c8'); wheel(8, 25, 2.5); wheel(24, 25, 2.5); }
   else if (id === 'crane') { R(20, 6, 5, 24, '#e0a020'); for (let y = 8; y < 28; y += 4) R(21, y, 3, 1, '#9a6a10'); R(3, 5, 27, 3, '#e0a020'); R(18, 2, 7, 4, '#c94a2e'); R(8, 8, 1, 10, '#3a3a40'); crate(ctx, 5, 18, 7); }
+  else if (id === 'road') { R(0, 10, 32, 14, '#5b5f66'); for (let x = 1; x < 32; x += 8) R(x, 16, 5, 2, '#f2f2f2'); R(20, 0, 2, 12, '#9a9aa2'); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(21, 5, 5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#c62828'; ctx.lineWidth = 2; ctx.stroke(); R(18, 4, 6, 2, '#1d1d1d'); R(2, 18, 9, 5, '#c94a2e'); R(3, 19, 3, 2, '#9cc7e8'); }   // Build 379: the how-to card's own
+  else if (id === 'yard') { R(0, 28, 32, 3, '#8a8478'); for (let k = 0; k < 7; k++) crate(ctx, 2 + (k % 3) * 9, 19 - Math.floor(k / 3) * 9, 9); }
+  else if (id === 'waybill') { R(5, 2, 22, 28, '#8c5a2b'); R(7, 5, 18, 23, '#f5ecd6'); R(12, 1, 8, 4, '#9a9aa2'); for (let y = 9; y < 22; y += 4) R(9, y, 12, 1, '#b8ab98'); ctx.strokeStyle = '#1e2a6b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(9, 25); ctx.quadraticCurveTo(13, 19, 16, 25); ctx.quadraticCurveTo(19, 28, 22, 23); ctx.stroke(); }
+  else if (id === 'paid') { ctx.fillStyle = '#f2c12e'; ctx.beginPath(); ctx.arc(16, 16, 12, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2; ctx.stroke(); text(ctx, '$', 16, 22, 14, '#8a6000'); }
+  else if (id === 'police') { R(6, 14, 20, 12, '#ffffff'); R(6, 18, 20, 3, '#1f2f5a'); R(10, 10, 12, 5, '#1f2f5a'); R(12, 7, 4, 3, '#2a6fdb'); R(16, 7, 4, 3, '#c62828'); wheel(10, 27); wheel(22, 27); }
   else if (id === 'haul') { lorry('#3f5f8a', '#d9d2c0'); R(13, 12, 14, 4, '#3f5f8a'); }
   return c;
 }

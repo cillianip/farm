@@ -343,7 +343,7 @@ export class Game {
   endDrive(result) {
     const s = this.state, r = S.endDrive(s, result); this.drive = null; this.keys.clear();
     if (result?.done === 'arrest') { this.jail = { phase: 'cell', t: 0, why: result.why, bail: r.bail, to: s.minutes / 60, from: s.minutes / 60 - CONFIG.freight.bail.cellHours, events: r.events || [] }; this.save(); return; }   // Build 375: to the cells
-    if (r.station) { const F = ST.ensureFreight(s); this.station = { fly: [], hits: [], hover: null, press: null, trainSeen: ST.trainIn(s), lastSeen: F.last?.id, anim: ST.trainIn(s) ? { kind: 'in', t: 0 } : null }; this.sound.play('cart'); this.save(); return; }   // Build 376: at the station
+    if (r.station) { const F = ST.ensureFreight(s); this.station = { fly: [], hits: [], hover: null, press: null, trainSeen: ST.trainIn(s), lastSeen: F.last?.id, anim: ST.trainIn(s) ? { kind: 'in', t: 0 } : null }; this.sound.play('cart'); this.firstHow('station'); this.save(); return; }   // Build 376: at the station (379: its how-to card the first time)
     for (const e of r.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
     if (r.msg) this.ui.toast(r.msg); this.save();
   }
@@ -1773,7 +1773,7 @@ export class Game {
   }
   // Build 339: the first sprinkler, generator, picker or planter set down opens its card on how that part of the farm runs itself
   firstHow(kind) {
-    const card = { sprinkler: 'water', generator: 'power', picker: 'picking', planter: 'sowing', coop: 'hens', barn: 'cows', solar: 'solar', battery: 'solar', churn: 'butter' }[kind], s = this.state; if (!card || this.guest || this.demo || this.coop?.visiting) return;   // Build 363: and the animals, the sun and butter
+    const card = { sprinkler: 'water', generator: 'power', picker: 'picking', planter: 'sowing', coop: 'hens', barn: 'cows', solar: 'solar', battery: 'solar', churn: 'butter', station: 'freight' }[kind], s = this.state; if (!card || this.guest || this.demo || this.coop?.visiting) return;   // Build 363: and the animals, the sun and butter
     const G = s.guides || (s.guides = {}); if (G['how-' + card]) return; G['how-' + card] = true; setTimeout(() => { if (!this.ui.openPanel && !this.sleeping && !this.trip) this.ui.openHowTo(card, card === 'butter' ? 'hand' : 'machine', true); }, 700);
   }
   // Build 318: Q drops what is in hand in front of you; walking over a drop picks it up

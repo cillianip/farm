@@ -5,6 +5,7 @@ import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
 import { chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon, coopIcon, henIcon, henEggIcon, feederIcon, roosterIcon, birdCrateIcon, barnSprite, cowSprite, milkIcon, solarSprite, batterySprite, cableSprite, fenceIcon, forkliftSprite } from './sprites.js';
 import { cropSprite } from './crops.js';
+import { freightIcon } from './station.js';   // Build 379
 import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon, churnSprite, butterIcon, butterPacketIcon, bpaperIcon } from './kitchen.js';
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
@@ -182,7 +183,18 @@ CARDS.solar = { machine: { nodes: [
   { x: 296, y: 166, label: 'Machines', art: () => stationIcon('picker'), tip: 'Everything on its line runs as before.' },
   { x: 176, y: 166, label: 'Fuel', opt: true, art: () => fuelIcon(), tip: 'A dark week? It burns fuel again: keep a little in.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 3, 1]] } };
-export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power']];
+// Build 379: the freight run, from the bay to the paid train
+const fr = id => SP['fit:fr:' + id] || fit('fr:' + id, freightIcon(id));
+CARDS.freight = { machine: { nodes: [
+  { x: 40, y: 88, label: 'Load', art: () => fr('freight2'), tip: 'Load your freight vehicle at the bay, lane 4.' },
+  { x: 124, y: 88, label: 'Drive', art: () => fr('road'), tip: 'Drive to the station: the limit, your side, lights, stop sign.' },
+  { x: 208, y: 88, label: 'Yard', art: () => fr('yard'), tip: 'No train in? Leave crates in the yard to wait for one.' },
+  { x: 296, y: 88, label: 'Train', big: true, art: () => fr('train1'), tip: 'On train days, 9am to 4pm. Click your vehicle or the yard.' },
+  { x: 208, y: 166, label: 'Waybill', art: () => fr('waybill'), tip: 'Click the office: tick each crate, sign, type the line.' },
+  { x: 112, y: 166, label: 'Paid', art: () => fr('paid'), tip: 'At 4pm: 15 of a crop at full price, then 80%, less the fee.' },
+  { x: 40, y: 166, label: 'Police', opt: true, art: () => fr('police'), tip: 'Break a rule: hours in the cell and bail for the vehicle.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [6, 1, 1]] } };
+export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power'], ['freight', 'Freight run']];
 
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
 export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };
