@@ -199,6 +199,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   const tired = S.isTired(state), blink = tired && Math.floor(Date.now() / 500) % 2 === 0;
   bar(ctx, bx, by, bw, bh, state.energy / state.energyMax, tired ? '#d9533a' : '#e9b93a', tired ? '#f08a73' : '#ffe08a', 'bolt');   // energy: red when you are worn out
   if (tired) { const tw = 3 * bw + 2 * 4 * U; ctx.fillStyle = blink ? '#a0462f' : COL.frameDark; ctx.fillRect(bx, by - 20 * U, tw, 9 * U); ctx.fillStyle = COL.paper; ctx.fillRect(bx + U, by - 19 * U, tw - 2 * U, 7 * U); text(ctx, 'TIRED', bx + tw / 2, by - 17.5 * U, 8, '#a0462f', 'center'); }
+  else if ((state.thirst ?? 100) < CONFIG.needs.weakBelow) { const tw = 3 * bw + 2 * 4 * U; ctx.fillStyle = Math.floor(Date.now() / 500) % 2 === 0 ? '#2f6fa0' : COL.frameDark; ctx.fillRect(bx, by - 20 * U, tw, 9 * U); ctx.fillStyle = COL.paper; ctx.fillRect(bx + U, by - 19 * U, tw - 2 * U, 7 * U); text(ctx, (state.thirst ?? 100) <= 0 ? 'DRIED OUT' : 'THIRSTY', bx + tw / 2, by - 17.5 * U, 8, '#2f6fa0', 'center'); }   // Build 371
   bar(ctx, bx + bw + 4 * U, by, bw, bh, (state.hunger ?? 100) / 100, '#d9533a', '#f08a73', 'apple');
   bar(ctx, bx + 2 * (bw + 4 * U), by, bw, bh, (state.thirst ?? 100) / 100, '#3f8fd6', '#8cc6f0', 'drop');
   // Build 270: what you last ate, beside the bars: up from the bottom in threes, a hover says what each does and how long is left

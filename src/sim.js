@@ -205,7 +205,7 @@ export function fitPockets(state) {
 export const carriedCount = state => state.inventory.slots.reduce((n, it) => n + (it && it.kind !== 'tool' ? it.qty : 0), 0);
 export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
 export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1) * walkMul(state); };
-export const actionFactor = state => isTired(state) ? CONFIG.needs.tiredActionSlow : 1;
+export const actionFactor = state => (isTired(state) ? CONFIG.needs.tiredActionSlow : 1) * ((state.thirst ?? 100) < CONFIG.needs.weakBelow ? CONFIG.needs.thirstySlow : 1);   // Build 371: thirsty, slower hands too
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 // Build 237: unlocks. Bought ones are flags; earned ones open at a lifetime of sales (and stay open: lifetime only grows)
 export const stallOpen = state => !!state.unlocks?.stall;
@@ -421,7 +421,7 @@ export function drainNeeds(state, dtMinutes, asleep = false) {
   state.hunger = Math.max(0, (state.hunger ?? 100) - dtH * drain * hungerMul(state) * 100 / N.hungerHours);   // Build 270: what you last ate changes how fast
   state.thirst = Math.max(0, (state.thirst ?? 100) - dtH * drain * thirstMul(state) * 100 / N.thirstHours);
   effectsTick(state);
-  if (state.hunger <= 0 || state.thirst <= 0) state.energy = Math.max(0, state.energy - N.starvingEnergyPerHour * dtH);
+  if (state.hunger <= 0 || state.thirst <= 0) state.energy = Math.max(0, state.energy - (state.thirst <= 0 ? N.dryEnergyPerHour : N.starvingEnergyPerHour) * dtH);   // Build 371: dried out drains far faster than hungry
 }
 export function tick(state, dtMinutes, opts = {}) {
   const C = CONFIG.crop, w = state.world, now = state.minutes, dtH = dtMinutes / 60;
@@ -2827,7 +2827,7 @@ export function sleep(state, opts = {}) {
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'hen' : 'hens'} had no room to roam and laid nothing: clear the grass around the coop.`); if (hn.full) note('farm', 'A nest box is full: collect the eggs, or lay a belt beside the coop to take them.');
       if (hn.hatched) note('farm', `${hn.hatched === 1 ? 'A chick' : hn.hatched + ' chicks'} hatched in the night.`); if (hn.grown) note('farm', `${hn.grown === 1 ? 'A chick has' : hn.grown + ' chicks have'} grown up.`); } }   // Build 332
-    if (cans) { const F = CONFIG.fuel, kg = Math.round(cans * F.litres * F.co2PerLitre * 10) / 10, st = state.stats || (state.stats = {}), sk = `${Math.floor(Math.max(0, dayOf(state) - 2) / CONFIG.seasons.length)}`; st.co2 = Math.round(((st.co2 || 0) + kg) * 10) / 10; if (st.co2Season?.k !== sk) st.co2Season = { k: sk, kg: 0 }; st.co2Season.kg = Math.round((st.co2Season.kg + kg) * 10) / 10; D.co2 = kg; report.co2 = kg; }   // Build 349: what the fuel put in the air
+    { const F = CONFIG.fuel, B = CONFIG.breath, birds = coopTiles(state).flatMap(c => c.t.obj.hens), herd = barnTiles(state).flatMap(c => c.t.obj.herd), life = Math.round((B.person + birds.reduce((a, b) => a + B.hen * (b.chick ? B.young : 1), 0) + herd.reduce((a, b) => a + B.cow * (b.calf ? B.young : 1), 0)) * 10) / 10, fuelKg = Math.round(cans * F.litres * F.co2PerLitre * 10) / 10, kg = Math.round((fuelKg + life) * 10) / 10, st = state.stats || (state.stats = {}),   /* Build 371: and what breathes on the farm: you and the animals */ sk = `${Math.floor(Math.max(0, dayOf(state) - 2) / CONFIG.seasons.length)}`; st.co2 = Math.round(((st.co2 || 0) + kg) * 10) / 10; if (st.co2Season?.k !== sk) st.co2Season = { k: sk, kg: 0 }; st.co2Season.kg = Math.round((st.co2Season.kg + kg) * 10) / 10; D.co2 = kg; report.co2 = kg; report.co2Fuel = fuelKg; report.co2Life = life; report.breathers = { birds: birds.length, herd: herd.length }; }   // Build 349: what the fuel put in the air
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
   if (state.loan) {   // the bank: interest each night on what you owe (Build 238: late too); past the grace a fee once, a mark on your credit, and its share of the night's sales
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;
@@ -2864,7 +2864,7 @@ export function sleep(state, opts = {}) {
     if (wx.heat) note('weather', 'A heatwave today: beds dry out fast and crops drink more.');
     if (report.forecast) note('forecast', forecastLine(report.forecast)); }
   if (report.water) report.lines.push(`Water bill: ${report.water.pours} sprinkler pours, −${formatMoney(report.water.bill)}.`);
-  if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned, ${co2Text(report.co2 || 0)} of CO2.`);
+  if (report.fuel?.cans) report.lines.push(`Fuel: ${report.fuel.cans} ${report.fuel.cans === 1 ? 'can' : 'cans'} burned, ${co2Text(report.co2Fuel || 0)} of CO2.`);
   if (report.fuel?.dry) report.lines.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
   if (report.picked) report.lines.push(`The pickers took ${report.picked} crops.`);
   if (report.loan?.fee) report.lines.push(`The loan is overdue: the bank adds a ${Math.round(CONFIG.loan.lateFee * 100)}% late fee (${formatMoney(report.loan.fee)}) and your name in town takes a knock: ${creditWord(state)}. Word gets round the square too.`);   // Build 238

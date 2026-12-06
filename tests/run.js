@@ -3881,7 +3881,7 @@ await test('Build 322: a growing plant now and then wants a hand; seeing to it g
   t.tilled = true; t.moisture = 60; t.obj = null; t.crop = { speciesId: carrot.id, growth: 40, health: 100, harvests: 0, planted: s.minutes };
   let n = 0; for (let k = 0; k < 600 && !t.crop.need; k++) { tickMinutes(s, 30); n++; t.crop.growth = 40; t.moisture = 60; }
   assert.ok(['weed', 'bugs'].includes(t.crop.need), 'a want came up after ' + n + ' half hours');
-  s.player.x = x + 0.5; s.player.y = y + 1.4; const g0 = t.crop.growth, r = S.tendCrop(s, x, y); assert.ok(r.ok, r.msg);
+  s.player.x = x + 0.5; s.player.y = y + 1.4; s.thirst = 100; s.hunger = 100; s.energy = s.energyMax; const g0 = t.crop.growth, r = S.tendCrop(s, x, y); assert.ok(r.ok, r.msg);   // Build 371: a farmer who has had a drink
   assert.equal(t.crop.need, undefined); assert.equal(t.crop.tends, 1); assert.ok(Math.abs(t.crop.growth - (g0 + TD.growth)) < 1e-9); assert.ok(!S.tendCrop(s, x, y).ok, 'nothing to see to now');
   // left alone, it passes
   t.crop.need = 'weed'; t.crop.needAt = s.minutes; tickMinutes(s, TD.lastHours * 60 + 31); assert.equal(t.crop.need, undefined);
@@ -4274,6 +4274,11 @@ await test('Build 370: beef: cattle marked in the barn go on the butcher\'s lorr
   tile2(cx, cy).obj = { ...S.newCoop(), hens: [{ look: 0, sex: 'rooster' }, { look: 1, lay: 1 }, { look: 2, lay: 1 }] }; const c = tile2(cx, cy).obj, corn2 = byName(s2, 'Sweetcorn'); let sat = false;
   for (let n = 0; n < 40; n++) { c.feed = [{ species: corn2.id, q: 0, qty: 3 }]; c.eggs = []; s2.minutes += 1440; S.henNight(s2); if (c.sitting) sat = true; }
   assert.ok(!sat, 'no egg left, no hen sits'); for (let n = 0; n < 60 && !c.sitting; n++) { c.feed = [{ species: corn2.id, q: 0, qty: 3 }]; s2.minutes += 1440; S.henNight(s2); } assert.ok(c.sitting, 'eggs left in the nest: in time one sits');
+});
+await test('Build 371: thirst has a cost (thirsty hands are slower, dried out drains energy fast); you and your animals breathe CO2 into each night\'s count; solar is dear', async () => {
+  const s = newFarm(1); s.thirst = 10; assert.ok(S.actionFactor(s) >= CONFIG.needs.thirstySlow - 1e-9); s.thirst = 100; assert.equal(S.actionFactor(s), 1);
+  assert.ok(CONFIG.needs.dryEnergyPerHour > CONFIG.needs.starvingEnergyPerHour); assert.ok(CONFIG.solar.panel.price >= 5000 && CONFIG.solar.battery.price >= 30000);
+  const rep = S.sleep(s); assert.ok(rep.co2Life >= CONFIG.breath.person, 'you breathe'); assert.ok(rep.co2 >= rep.co2Life);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
