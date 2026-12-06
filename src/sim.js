@@ -373,11 +373,11 @@ export function bailRate(result = {}) {
 }
 export function freightLoadValue(state) { const F = freightVehicle(state); return F ? priceCrate(state, (F.bed || []).flatMap(c => c.items || [])).total : 0; }
 export function bailFor(state, result = {}) { const B = CONFIG.freight.bail, r = bailRate(result); return Math.round(Math.max(B.min * r / B.mid, freightLoadValue(state) * r)); }
-export function arrestDrive(state, result = {}) {
-  const F = freightVehicle(state), bail = bailFor(state, result), minutes = CONFIG.market.travelMinutes + CONFIG.freight.bail.cellHours * 60;
+export function arrestDrive(state, result = {}, together = false) {   // Build 381: together (co-op): the clock ran for everyone on the way, and runs on
+  const F = freightVehicle(state), bail = bailFor(state, result), minutes = together ? 0 : CONFIG.market.travelMinutes + CONFIG.freight.bail.cellHours * 60;
   if (F) { delete F.at; F.impound = { bail, why: result.why || 'A road offence', crime: result.crime || null, day: dayOf(state) }; }
   state.stats.arrests = (state.stats.arrests || 0) + 1;
-  const events = advance(state, minutes / gameMinutesPerRealSecond()); return { ok: true, msg: '', bail, events };
+  const events = minutes ? advance(state, minutes / gameMinutesPerRealSecond()) : []; return { ok: true, msg: '', bail, events };
 }
 export function payBail(state) {
   const F = freightVehicle(state); if (!F?.impound) return fail('Nothing to pay'); const b = F.impound.bail;
@@ -392,10 +392,10 @@ export function releaseImpound(state) {
   delete F.impound; parkTruck(state, 3); worth = Math.round(worth * 100) / 100;
   return { kept, worth, line: `The police let your ${truckTier(state, 3).name.toLowerCase()} go this morning${kept ? `, keeping ${kept} crate${kept === 1 ? '' : 's'} (${formatMoney(worth)}) for the bail${bed.length ? '' : ': the whole load'}` : ''}.` };
 }
-export function endDrive(state, result = {}) {
-  if (result.done === 'arrest') return arrestDrive(state, result);
-  if (result.dir > 0) { const r = arriveStation(state); return { ok: true, msg: '', events: r.events, station: atStation(state) }; }   // Build 376: there
-  const F = freightVehicle(state); const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond());
+export function endDrive(state, result = {}, together = false) {
+  if (result.done === 'arrest') return arrestDrive(state, result, together);
+  if (result.dir > 0) { const r = arriveStation(state, together); return { ok: true, msg: '', events: r.events, station: atStation(state) }; }   // Build 376: there
+  const F = freightVehicle(state); const events = together ? [] : advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond());
   if (F) delete F.at; return { ok: true, msg: F?.bed?.length ? `Home. ${F.bed.length} crate${F.bed.length === 1 ? '' : 's'} still on the ${truckTier(state, 3).name.toLowerCase()}.` : 'Home.', events };
 }
 export function travel(state, dest) {

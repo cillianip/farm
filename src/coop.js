@@ -14,6 +14,8 @@ import { drainNeeds } from './sim.js';
 import * as S from './sim.js';
 import * as M from './market.js';
 import * as CZ from './casino.js';
+import * as ST from './station.js';   // Build 381
+import { formatMoney } from './economy.js';
 import { LOOK_COUNT, playerLook, setPlayerLook, normLook, lookParts } from './render/sprites.js';
 import { inRoot, panelSnapshot, pathFrom, standIn } from './ui.js';
 
@@ -191,7 +193,7 @@ export class Coop {
   // a guest pressed, let go, right-clicked or swapped two pockets: the host does it as them, now
   guestInput(C, m) {
     const g = this.game; if (!C || this.phase !== 'play' || g.sleeping || g.intro || g.arrive) return;
-    if (C.trip) return; if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min((C.own.inventory?.slots?.length || 1) - 1, m.sel | 0)); C.g.mouse = g.guestMouse(C.wx, C.wy); const x0 = C.player.x, y0 = C.player.y, pl0 = `${!!C.place.at}|${C.place.room}`;
+    if (C.trip || this.inRun(C.slot)) return; if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } if (m.sel != null && !C.g.action) C.g.selected = Math.max(0, Math.min((C.own.inventory?.slots?.length || 1) - 1, m.sel | 0)); C.g.mouse = g.guestMouse(C.wx, C.wy); const x0 = C.player.x, y0 = C.player.y, pl0 = `${!!C.place.at}|${C.place.room}`;
     g.asGuest(C, () => {
       if (m.k === 'down') { g.mouseHeld = true; g.aimHit(); g.mouseDown(); }
       else if (m.k === 'up') { g.mouseHeld = false; g.lastHoldKey = null; g.holdT = 0; g.mouseUp(); }
@@ -217,7 +219,7 @@ export class Coop {
     if (dm > 0 && dm < 240 && !g.state.market?.at) { const C0 = this.ctxs.find(C => !C.trip && C.place?.at); if (C0) g.asGuest(C0, () => M.marketTick(g.state, dm)); }   // Build 289: the market goes on while a friend is there
     for (const C of this.ctxs) {   // Build 289: a guest's walk ends: there, and their screen told
       if (C.trip && now >= C.trip.until) { const dest = C.trip.dest, shared = (!!g.state.market?.at && !g.trip) || this.ctxs.some(D => D !== C && !D.trip && D.place?.at); C.trip = null; g.asGuest(C, () => M.arrive(g.state, dest, shared)); if (dest === 'market') this.spread(C.player, C.slot); C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); C.placeSent = now; this.dirty = true; }
-      const pl = this.placeOfC(C); if (C.lastPlace && pl !== C.lastPlace) { const mine = this.myPlace(); if (pl === 'road') this.ui.toast(`${C.name} set off down the track`); else if (pl === mine) this.ui.toast(`${C.name} is here`); } C.lastPlace = pl;
+      const pl = this.placeOfC(C); if (C.lastPlace && pl !== C.lastPlace && !(pl === 'road' && this.inRun(C.slot))) { const mine = this.myPlace(); if (pl === 'road') this.ui.toast(`${C.name} set off down the track`); else if (pl === mine) this.ui.toast(`${C.name} is here`); } C.lastPlace = pl;
     }
     for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); this.touched(C, a0 !== C.g.action || p0 !== C.g.press);
       if (C.rui?.openPanel && now - (C.panelAt || 0) > 700) { C.panelAt = now; this.panelRefresh(C); }   // Build 285: an open panel keeps up with the farm
@@ -237,8 +239,8 @@ export class Coop {
     if (this.role !== 'host' && !this.visiting) return [];
     return this.roster().map(P => { const mine = P.slot === (this.role === 'host' ? 0 : this.slot), l = this.guests.find(q => q.slot === P.slot), place = mine ? this.myPlace() : this.role === 'host' ? (l?.C ? this.placeOfC(l.C) : 'farm') : this.peers.get(P.slot)?.place || 'farm'; return { ...P, mine, place }; });
   }
-  placeOfC(C) { return C.trip ? 'road' : C.place?.at ? C.place.room || 'square' : 'farm'; }
-  myPlace() { const g = this.game; if (this.role === 'guest') return this.myGuestPlace(); if (g.guest) return this.hostPlace || 'farm'; return this.hostPlace = g.trip && !g.inWatch ? 'road' : this.placeOf(g.state); }
+  placeOfC(C) { return C.trip || this.inRun(C.slot) ? 'road' : C.place?.at ? C.place.room || 'square' : 'farm'; }   // Build 381: out on the freight run
+  myPlace() { const g = this.game; if (this.role === 'guest') return this.myGuestPlace(); if (g.guest) return this.hostPlace || 'farm'; return this.hostPlace = (g.trip && !g.inWatch) || g.drive || g.station || g.jail ? 'road' : this.placeOf(g.state); }
   // in co-op a trip to or from the market is walked: the hour passes for everyone as it does
   get together() { return (this.role === 'host' && this.phase === 'play' && this.guests.length > 0) || this.visiting; }
   walk(dest) {
@@ -260,17 +262,18 @@ export class Coop {
   // you up again, and when everyone is in the night passes for all. True if the game should wait (or has gone to sleep).
   get playing() { return this.role === 'host' && this.phase === 'play' && this.ctxs.length > 0; }
   bedCount() { return (this.hostBed ? 1 : 0) + this.ctxs.filter(C => C.bed).length; }
+  voters() { return 1 + this.ctxs.length - (this.run?.waiting ? 1 : 0); }   // Build 381: one waiting the night in the cell sits out the vote
   sleepVote() {
     if (!this.playing) return false;
     const g = this.game, C = g.guest, slot = C ? C.slot : 0, [x, y] = BED_SEATS[slot % BED_SEATS.length];
     if (C) { if (!C.bed) { C.bed = true; Object.assign(C.player, { x, y, dir: 'down', sit: 'bed' }); C.link.send({ t: 'bed', x, y }); } }
     else if (!this.hostBed) { this.hostBed = true; Object.assign(g.state.player, { x, y, dir: 'down', sit: 'bed' }); g.keys.clear(); }
     if (this.checkBeds()) return true;
-    g.ui.toast(`Off to bed: waiting for the others (${this.bedCount()}/${1 + this.ctxs.length}). Walk away to get up.`); this.sendBeds(); return true;
+    g.ui.toast(`Off to bed: waiting for the others (${this.bedCount()}/${this.voters()}). Walk away to get up.`); this.sendBeds(); return true;
   }
   // everyone in (or the one still up just left): the night passes for all
   checkBeds() {
-    const n = this.bedCount(), of = 1 + this.ctxs.length; if (!n || n < of) return false;
+    const n = this.bedCount(), of = this.voters(); if (!n || n < of) return false;
     this.hostBed = false; for (const D of this.ctxs) D.bed = false; this.beds = null; setTimeout(() => this.game.goToSleep(true), 0); return true;
   }
   // up again: C is the guest who walked off, or nobody for the host
@@ -279,12 +282,12 @@ export class Coop {
     if (C) { if (!C.bed) return; C.bed = false; C.player.sit = null; } else { if (!this.hostBed) return; this.hostBed = false; }
     this.sendBeds();
   }
-  sendBeds() { const n = this.bedCount(), of = 1 + this.ctxs.length; this.beds = n ? { n, of } : null; for (const l of this.guests) l.send({ t: 'beds', n, of }); this.ui.coopBanner?.(); }
+  sendBeds() { const n = this.bedCount(), of = this.voters(); this.beds = n ? { n, of } : null; for (const l of this.guests) l.send({ t: 'beds', n, of }); this.ui.coopBanner?.(); }
   night() { if (this.playing) for (const l of this.guests) l.send({ t: 'night' }); }
   // a new morning: each guest slept as well as they were fed at bedtime, the night ran their needs down, and they get their
   // own morning card (forced: everyone passed out at 2am)
   morning(report, slept = 0, forced = false) {
-    if (this.role !== 'host') return; const g = this.game, F = CONFIG.needs.wakeFloor;
+    if (this.role !== 'host') return; const g = this.game, F = CONFIG.needs.wakeFloor; this.runOver();   // Build 381: a run still out comes home with the morning
     for (const C of this.ctxs) {
       const own = C.own, fed = Math.min(own.hunger ?? 100, own.thirst ?? 100) / 100;
       if (slept > 0) g.asGuest(C, () => drainNeeds(g.state, slept, true));
@@ -296,11 +299,62 @@ export class Coop {
     this.hostBed = false; this.beds = null; this.lastMin = g.state.minutes; if (g.state.player.sit === 'bed') g.state.player.sit = null; this.sendBeds();
   }
   markDirty() { if (this.role === 'host') this.dirty = true; }
+  // ---------- Build 381: the freight run together ----------
+  // One vehicle and one driver. Whoever stands by it when it sets off rides along and sees the road as it is driven (the
+  // driver's browser runs the road, as alone; the host passes on where the vehicle is). At the station everyone moves crates
+  // and fills in waybills; whoever leaves drives home, the rest ride. An arrest takes the driver to the cell and the riders
+  // to the front desk: anyone, a friend at home too (at the freight bay), can pay the bail and everyone is out with the
+  // vehicle and its load. Or the driver waits the night (the riders take the bus), sitting out the vote for bed, and is let
+  // go in the morning. The host keeps this.run: { driver, riders, phase: 'road' | 'station' | 'jail', waiting }
+  runSlots() { const R = this.run; return R ? [R.driver, ...R.riders] : []; }
+  inRun(slot) { return this.runSlots().includes(slot); }
+  runSend(slot, m) { if (slot === 0) this.game.runMsg(m); else this.guests.find(l => l.slot === slot)?.send({ ...m, t: 'fr' }); }
+  runTell(slot, msg) { if (slot === 0) this.ui.toast(msg); else this.guests.find(l => l.slot === slot)?.send({ t: 'toast', msg }); }
+  runOthers(msg) { if (!this.inRun(0)) this.ui.toast(msg); for (const l of this.guests) if (!this.inRun(l.slot)) l.send({ t: 'toast', msg }); }
+  runStart(driver) {
+    const g = this.game, s = g.state; if (this.run) { this.runTell(driver, 'The vehicle is already out'); return; }
+    const r = S.startDrive(s); if (!r.ok) { this.runTell(driver, r.msg); return; }
+    const T = S.truckSpotOf(s, 3), near = p => Math.hypot(p.x - (T.x + T.w / 2), p.y - (T.y + T.h / 2)) < 3.5, riders = [];
+    if (driver !== 0 && near(s.player) && !g.trip && !s.market?.at && !g.sleeping) riders.push(0);
+    for (const C of this.ctxs) if (C.slot !== driver && !C.trip && !C.place?.at && near(C.player)) riders.push(C.slot);
+    this.run = { driver, riders, phase: 'road' };
+    for (const k of this.runSlots()) { this.runSend(k, { a: 'drive', dir: 1, level: r.level, load: r.load, slots: r.slots, ride: k !== driver, by: this.nameOf(driver) }); if (k) { const C = this.ctxs.find(D => D.slot === k); if (C) { C.g.action = null; C.g.press = null; this.panelClose(C); } } }
+    this.runOthers(`${this.nameOf(driver)} set off for the station${riders.length ? ` with ${riders.map(k => this.nameOf(k)).join(' and ')}` : ''}`); this.dirty = true; g.save();
+  }
+  runIn(slot, m) {
+    const g = this.game, s = g.state, R = this.run; if (!R || !this.inRun(slot)) return;
+    if (m.a === 'd' && slot === R.driver && R.phase === 'road') { for (const k of R.riders) this.runSend(k, { a: 'd', x: m.x, y: m.y, heading: m.heading, speed: m.speed, time: m.time, tractors: m.tractors, caught: m.caught || null }); return; }
+    if (m.a === 'end' && slot === R.driver && R.phase === 'road') { const res = m.res || {}; this.runEnd({ done: res.done === 'arrest' ? 'arrest' : 'arrived', dir: res.dir < 0 ? -1 : 1, why: String(res.why || 'A road offence').slice(0, 80), crime: typeof res.crime === 'string' ? res.crime : null, over: +res.over || 0, limit: +res.limit || 0 }); return; }
+    if (R.phase === 'station') {
+      if (m.a === 'st' && ['van', 'yard'].includes(m.from) && ['yard', 'train', 'van'].includes(m.to)) { ST.moveCrate(s, m.from, m.to); this.dirty = true; return; }
+      if (m.a === 'file') { ST.fileWaybill(s, +m.upTo || 0); this.dirty = true; return; }
+      if (m.a === 'home') { const r = ST.leaveStation(s); if (!r.ok) return; R.riders = this.runSlots().filter(k => k !== slot); R.driver = slot; R.phase = 'road';
+        for (const k of this.runSlots()) this.runSend(k, { a: 'drive', dir: -1, level: r.level, load: r.load, slots: r.slots, ride: k !== slot, by: this.nameOf(slot) }); this.dirty = true; g.save(); return; }
+    }
+    if (R.phase === 'jail') {
+      if (m.a === 'bail') { const r = S.payBail(s); if (!r.ok) { this.runTell(slot, r.msg); return; } this.runFree(r.msg, slot); return; }
+      if (m.a === 'wait' && slot === R.driver) { R.waiting = true; for (const k of R.riders) this.runSend(k, { a: 'free', msg: `${this.nameOf(R.driver)} waits the night in the cell. You took the bus home.` }); R.riders = [];
+        this.runOthers(`${this.nameOf(R.driver)} waits the night in the cell: the night passes when the rest of you go to bed. Bail can still be paid at the freight bay.`); this.sendBeds(); this.checkBeds(); return; }
+      if (m.a === 'bus' && slot !== R.driver) { R.riders = R.riders.filter(k => k !== slot); this.runSend(slot, { a: 'free', msg: `Home by bus. ${this.nameOf(R.driver)} can still be bailed out at the freight bay.` }); return; }
+    }
+  }
+  runEnd(res) {
+    const g = this.game, s = g.state, R = this.run, r = S.endDrive(s, res, true), who = this.nameOf(R.driver);
+    if (res.done === 'arrest') { R.phase = 'jail'; for (const k of this.runSlots()) this.runSend(k, { a: 'jail', why: res.why, bail: r.bail, cell: k === R.driver, by: who }); this.runOthers(`${who} was arrested: ${res.why.toLowerCase()}. Bail ${formatMoney(r.bail)}, at the freight bay.`); }
+    else if (res.dir > 0 && r.station) { R.phase = 'station'; for (const k of this.runSlots()) this.runSend(k, { a: 'station' }); }
+    else { const slots = this.runSlots(); this.run = null; for (const k of slots) this.runSend(k, { a: 'home', msg: r.msg }); this.runOthers(`${who} is back from the station`); }
+    this.dirty = true; g.save();
+  }
+  // out of the police station: the bail is paid
+  runFree(msg, by = null) { const slots = this.runSlots(), R = this.run; this.run = null; for (const k of slots) this.runSend(k, { a: 'free', msg: k === R.driver && by != null && by !== k ? `${this.nameOf(by)} paid your bail. ${msg}` : msg }); if (by == null || !slots.includes(by)) this.runOthers(msg); this.sendBeds(); this.dirty = true; }
+  // the run cut short (the morning, a driver gone): everyone home, the vehicle with them; one waiting in the cell wakes there
+  runOver(msg = 'You all fell asleep on the run: someone drove you home.') { const R = this.run; if (!R) return; this.run = null; const V = S.freightVehicle(this.game.state); if (V && V.at !== 'haul') delete V.at;
+    for (const k of [R.driver, ...R.riders]) if (!(R.waiting && k === R.driver)) this.runSend(k, { a: 'home', msg: R.phase === 'jail' ? null : msg }); this.dirty = true; }
   // everyone's pose, for the 15-a-second message: the host, then each guest
   poses() {
     const g = this.game, s = g.state, p = s.player, own = {}; for (const k of OWN_KEYS) own[k] = s[k];
-    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip ? 'road' : this.placeOf(s), road: g.trip ? { home: g.trip.dest === 'farm', k: +Math.min(1, g.trip.t / (g.trip.walk || 1)).toFixed(3) } : null }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
-    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C), road: C.trip ? { home: C.trip.dest === 'farm', k: +Math.max(0, Math.min(1, 1 - (C.trip.until - performance.now()) / ((C.trip.secs || 1) * 1000))).toFixed(3) } : null }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot })); }
+    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip || this.inRun(0) ? 'road' : this.placeOf(s), road: g.trip ? { home: g.trip.dest === 'farm', k: +Math.min(1, g.trip.t / (g.trip.walk || 1)).toFixed(3) } : null, run: this.inRun(0) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
+    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C), run: this.inRun(l.slot), road: C.trip ? { home: C.trip.dest === 'farm', k: +Math.max(0, Math.min(1, 1 - (C.trip.until - performance.now()) / ((C.trip.secs || 1) * 1000))).toFixed(3) } : null }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot })); }
     return out;
   }
   // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
@@ -320,6 +374,7 @@ export class Coop {
     if (m.t === 'uiev' && l.C) { this.panelEvent(l.C, m); return; }
     if (m.t === 'uiclose' && l.C) { if (m.local) l.C.localGame = null; else this.panelClose(l.C); return; }
     if (m.t === 'wake' && l.C) { this.wakeVote(l.C); return; }
+    if (m.t === 'fr' && l.C) { this.runIn(l.slot, m); return; }   // Build 381
     if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === normLook(m.look)) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
     if (m.build !== CONFIG.build) { l.send({ t: 'old', build: CONFIG.build }); l.old = true; setTimeout(() => l.close(), 300); this.say('host', 'fail', `${m.name || 'Your friend'} has a different version of the game (build ${m.build}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.`); return; }
@@ -351,6 +406,7 @@ export class Coop {
       const ph = this.phase;
       if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: this.fresh, at: l.C.back }); l.send({ t: 'own', own: l.C.own }); } this.fresh = false; this.sendFarm(true); } else for (const l of G) { l.C?.skel?.remove(); l.C = null; } }
       if (ph !== 'play') return;
+      if (this.run?.phase === 'jail' && !S.freightVehicle(this.game.state)?.impound) this.runFree(`Bail paid: the ${S.truckTier(this.game.state, 3).name.toLowerCase()} is back in the bay with its load.`);   // Build 381: paid, at the desk or the freight bay
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
       if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const ps = this.poses(); for (const l of G) l.send({ t: 'all', ps }); }
@@ -392,6 +448,7 @@ export class Coop {
     if (l.tried && !l.name && !l.old) this.say('host', 'fail', NO_LINK);   // the reply was pasted but the link never opened
     l.C?.skel?.remove();
     if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
+    if (this.run && l.slot != null && this.inRun(l.slot)) { if (l.slot === this.run.driver) this.runOver(`${l.name} dropped out: the run is over, everyone home`); else this.run.riders = this.run.riders.filter(k => k !== l.slot); }   // Build 381
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home
     if (!this.links.length && this.role === 'host') this.role = null; this.redraw();
   }
@@ -414,6 +471,7 @@ export class Coop {
     if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; return; }   // Build 318: at: where they stood before a drop
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
+    if (m.t === 'fr') { if (this.visiting) this.game.runMsg(m); return; }   // Build 381: the freight run
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
     if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }
@@ -421,7 +479,7 @@ export class Coop {
     if (m.t === 'pos') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir }); return; }
     if (m.t === 'beds') { this.beds = m.n ? { n: m.n, of: m.of } : null; this.ui.coopBanner?.(); return; }
     if (m.t === 'night') { if (!this.visiting) return; const g = this.game; g.sleeping = true; g.ui.hideHover?.(); g.ui.closePanel(); document.getElementById('fade')?.classList.add('on'); return; }
-    if (m.t === 'morning') { if (!this.visiting) return; const g = this.game, p = g.state.player; g.sleeping = false; document.getElementById('fade')?.classList.remove('on'); if (p.sit === 'bed') { p.sit = null; p.y += 0.8; } this.beds = null; this.ui.coopBanner?.(); if (m.report) setTimeout(() => this.ui.openMorning(m.report), 500); return; }
+    if (m.t === 'morning') { if (!this.visiting) return; const g = this.game, p = g.state.player; g.sleeping = false; document.getElementById('fade')?.classList.remove('on'); if (p.sit === 'bed') { p.sit = null; p.y += 0.8; } this.beds = null; this.ui.coopBanner?.(); if (m.report) g.wakeAfter(m.report); return; }   // Build 381: one who waited the night wakes in the cell
     if (m.t === 'hover') { if (this.visiting) this.ui.remoteHover(m.html); return; }
     if (m.t === 'land') { if (this.visiting) this.game.landMode = !!m.on; return; }
     if (m.t === 'game') { if (!this.visiting || !LOCAL_GAMES.includes(m.m)) return; const U = this.ui; if (U.openPanel) { U.openPanel.remote = false; U.openPanel.key = ''; U.closePanel(); } U[m.m](...(Array.isArray(m.args) ? m.args : [])); return; }   // Build 291: a table, drawn here
@@ -433,7 +491,7 @@ export class Coop {
     if (m.t === 'float') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace()) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
     if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
     if (m.t === 'all') { const seen = new Set(); for (const q of m.ps || []) { if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.place; Object.assign(P, q, { look: typeof q.look === 'string' ? q.look : q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving });
-        if (this.visiting && was !== undefined && was !== P.place) { const mine = this.myGuestPlace(); if (P.place === 'road') this.ui.toast(`${q.name} set off down the track`); else if (P.place === mine) this.ui.toast(`${q.name} is here`); } }
+        if (this.visiting && was !== undefined && was !== P.place) { const mine = this.myGuestPlace(); if (P.place === 'road') { if (!q.run) this.ui.toast(`${q.name} set off down the track`); } else if (P.place === mine) this.ui.toast(`${q.name} is here`); } }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
     if (m.t !== 'farm' || this.role !== 'guest') return;
     let json, st; try { json = await unpackFarm(m.p); st = deserialize(json); } catch { return; }
@@ -453,7 +511,7 @@ export class Coop {
     this.ui.renderHotbar?.(); this.ui.coopBanner?.();
     if (performance.now() - this.lastBackup > BACKUP_EVERY || first) { this.lastBackup = performance.now(); try { localStorage.setItem(COOP_BACKUP_KEY, JSON.stringify({ host: this.host, at: Date.now(), save: json })); } catch {} }
   }
-  myGuestPlace() { const g = this.game; return g.trip && !g.inWatch ? 'road' : this.placeOf(g.state); }
+  myGuestPlace() { const g = this.game; return (g.trip && !g.inWatch) || g.drive || g.station || g.jail ? 'road' : this.placeOf(g.state); }
   // Build 285: a guest's panel: what they did in it, and closing it
   uiEvent(m) { if (this.visiting) this.links[0]?.send({ t: 'uiev', ...m }); }
   uiClose(local = false) { if (this.visiting) this.links[0]?.send({ t: 'uiclose', local }); }

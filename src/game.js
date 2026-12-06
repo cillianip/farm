@@ -327,19 +327,47 @@ export class Game {
   // Build 369: the HUD piece under the mouse (an effect, the map, the sign, the money), if any
   overHud() { const H = this.hudRects || {}, m = this.mouse, at = r => r && m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h; return (H.effects || []).find(at) || [H.map, H.sign, H.money].find(at) || null; }
   // Build 374: the freight run's drive: get in at the freight bay and drive to the station yourself. Your own browser runs the
-  // road (src/road.js); the farm only hears where it ended. Alone for now: in co-op it comes with the station.
+  // road (src/road.js); the farm only hears where it ended. Build 381: in co-op the host runs the run (coop.js): whoever
+  // stands by the vehicle rides along
   startDrive() {
-    const s = this.state; if (this.coop?.visiting || this.coop?.together) { this.ui.toast('Driving to the station is for one player for now: co-op runs come with the station'); return; }
+    const s = this.state; if (this.coop?.together && this.coop.role === 'host') { const slot = this.guest ? this.guest.slot : 0; this.ui.closePanel(); setTimeout(() => this.coop.runStart(slot), 0); return; }
+    if (this.coop?.visiting) return;
     const r = S.startDrive(s); if (!r.ok) { this.ui.toast(r.msg); return; }
     this.ui.closePanel(); this.ui.hideHover(); this.keys.clear(); this.action = null; this.press = null; this.sound.play('pickup');
     this.drive = { d: RD.newDrive(r.level, 1), load: r.load, slots: r.slots, caught: null, wait: 0 };
   }
   updateDrive(dt) {
-    const D = this.drive, k = this.keys; dt = Math.min(0.05, dt);
-    if (D.caught) { D.caught.t = (performance.now() - D.caught.since) / 1000; if (D.caught.t > 4.4) this.endDrive(D.d.done); return; }
+    const D = this.drive, k = this.keys, co = !!this.coop?.together; dt = Math.min(0.05, dt);
+    if (D.ride) { const d = D.d; if (D.caught) D.caught.t = (performance.now() - D.caught.since) / 1000; else { d.t += dt; d.x += Math.cos(d.heading) * d.speed * dt; d.y += Math.sin(d.heading) * d.speed * dt; } return; }   // Build 381: a rider: the driver's road, eased on between words
+    if (D.caught) { D.caught.t = (performance.now() - D.caught.since) / 1000; if (D.caught.t > 4.4) { if (!co) this.endDrive(D.d.done); else if (!D.sent) { D.sent = true; this.runOut({ a: 'end', res: D.d.done }); } } return; }
+    if (D.ended) return;
     const res = RD.stepDrive(D.d, { up: k.has('arrowup') || k.has('w'), down: k.has('arrowdown') || k.has('s'), left: k.has('arrowleft') || k.has('a'), right: k.has('arrowright') || k.has('d') }, dt);
-    if (res?.done === 'arrest') { D.caught = { ...res, t: 0, since: performance.now(), bail: S.bailFor(this.state, res) }; if (res.at) this.sound.play('crash'); this.sound.play('siren'); } else if (res?.done === 'arrived') this.endDrive({ ...res, dir: D.d.dir });
+    if (res?.done === 'arrest') { D.caught = { ...res, t: 0, since: performance.now(), bail: S.bailFor(this.state, res) }; if (res.at) this.sound.play('crash'); this.sound.play('siren'); }
+    else if (res?.done === 'arrived') { if (co) { D.ended = true; this.runOut({ a: 'end', res: { ...res, dir: D.d.dir } }); } else this.endDrive({ ...res, dir: D.d.dir }); }
+    if (co && (D.caught || performance.now() - (D.sentAt || 0) > 66)) { D.sentAt = performance.now(); const d = D.d, r3 = v => Math.round(v * 1000) / 1000; this.runOut({ a: 'd', x: r3(d.x), y: r3(d.y), heading: r3(d.heading), speed: r3(d.speed), time: r3(d.t), tractors: d.tractors, caught: D.caught ? { why: D.caught.why, at: D.caught.at || null, bail: D.caught.bail } : null }); }
   }
+  // Build 381: the run together. What this player does goes to the host (the host's own straight in); what the host says
+  // back comes here, for the host too
+  runOut(m) { const C = this.coop; if (!C) return; if (C.role === 'host') C.runIn(0, m); else C.links[0]?.send({ ...m, t: 'fr' }); }
+  runMsg(m) {
+    const s = this.state, U = this.ui;
+    if (m.a === 'drive') { this.station = null; this.jail = null; if (U.openPanel) U.closePanel(); U.hideHover?.(); this.keys.clear(); this.action = null; this.press = null; this.sound.play('pickup');
+      this.drive = { d: RD.newDrive(m.level || 0, m.dir || 1), load: m.load || 0, slots: m.slots || 6, caught: null, ride: !!m.ride, by: m.by || '' }; return; }
+    if (m.a === 'd') { const D = this.drive; if (!D?.ride) return; Object.assign(D.d, { x: +m.x || 0, y: +m.y || 0, heading: +m.heading || 0, speed: +m.speed || 0, t: +m.time || 0, tractors: Array.isArray(m.tractors) ? m.tractors : [] });
+      if (m.caught && !D.caught) { D.caught = { ...m.caught, t: 0, since: performance.now() }; if (m.caught.at) this.sound.play('crash'); this.sound.play('siren'); } return; }
+    if (m.a === 'station') { this.drive = null; const F = ST.ensureFreight(s); this.station = { fly: [], hits: [], hover: null, press: null, trainSeen: ST.trainIn(s), lastSeen: F.last?.id, anim: ST.trainIn(s) ? { kind: 'in', t: 0 } : null }; this.sound.play('cart'); this.firstHow('station'); return; }
+    if (m.a === 'jail') { this.drive = null; this.station = null; const h = s.minutes / 60; this.jail = { phase: m.cell ? 'cell' : 'desk', t: 0, why: m.why || 'A road offence', bail: +m.bail || 0, to: h, from: h - CONFIG.freight.bail.cellHours, events: [], together: true, rider: !m.cell, by: m.by || '' }; if (!m.cell) U.openBail(); return; }
+    if (m.a === 'free') { if (this.jail) { this.jail.events = []; this.leaveJail(m.msg); } else if (m.msg) U.toast(m.msg); return; }
+    if (m.a === 'home') { this.drive = null; this.station = null; if (this.jail && this.jail.phase !== 'wait') { this.jail = null; if (U.openPanel?.key === 'bail') { U.onClosePanel = null; U.closePanel(); } } if (m.msg) U.toast(m.msg); this.keys.clear(); return; }
+  }
+  // Build 381: the host out on the run (on the road, at the station, at the police): the farm goes on for the others
+  runBehind(dt) {
+    const C = this.coop; if (!C?.playing) return; const s = this.state;
+    if (!this.sleeping) { const events = S.advance(s, dt); for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); C.morning(e.report, (CONFIG.time.wakeHour - 2) * 60, !!e.forced); this.save(); this.wakeAfter(e.report); } }
+    C.guestTicks(dt);
+  }
+  // the morning's report, or for one who waited the night in the cell, the cell in the morning first
+  wakeAfter(report) { if (this.jail?.phase === 'wait') Object.assign(this.jail, { phase: 'morning', report, at: performance.now(), t: 0, skip: false }); else setTimeout(() => this.ui.openMorning(report), 500); }
   endDrive(result) {
     const s = this.state, r = S.endDrive(s, result); this.drive = null; this.keys.clear();
     if (result?.done === 'arrest') { this.jail = { phase: 'cell', t: 0, why: result.why, bail: r.bail, to: s.minutes / 60, from: s.minutes / 60 - CONFIG.freight.bail.cellHours, events: r.events || [] }; this.save(); return; }   // Build 375: to the cells
@@ -351,15 +379,15 @@ export class Game {
   // is in, else to the yard), the yard to put one on the train (right-click: back on your vehicle), hold to keep going
   updateStation(dt) {
     const s = this.state, St = this.station; dt = Math.min(0.1, dt);
-    const events = S.advance(s, dt);
+    const events = this.coop?.together ? [] : S.advance(s, dt);   // Build 381: in co-op the clock is the host's, run in runBehind
     if (events.some(e => e.type === 'sleep')) { const V = S.freightVehicle(s); if (V) delete V.at; this.station = null; this.sound.play('passout'); for (const e of events) if (e.type === 'sleep') this.ui.openMorning(e.report); this.ui.toast('You fell asleep at the station: someone drove you and the vehicle home.'); this.save(); return; }
     const tin = ST.trainIn(s), F = ST.ensureFreight(s);
-    if (St.paper) { const P = St.paper; if (!tin) { St.paper = null; this.ui.toast('The train left before the waybill was done.'); } else if (P.next && performance.now() > P.next) { P.next = 0; P.step = P.step === 'count' ? 'sign' : 'type'; } else if (P.step === 'stamp') { P.stampT += dt; if (!P.thud && P.stampT > 0.2) { P.thud = true; this.sound.play('stamp'); } if (P.stampT > 1.1) { const r = ST.fileWaybill(s, P.upTo); St.paper = null; this.ui.toast(r.msg); this.save(); } } }   // Build 377
+    if (St.paper) { const P = St.paper; if (!tin) { St.paper = null; this.ui.toast('The train left before the waybill was done.'); } else if (P.next && performance.now() > P.next) { P.next = 0; P.step = P.step === 'count' ? 'sign' : 'type'; } else if (P.step === 'stamp') { P.stampT += dt; if (!P.thud && P.stampT > 0.2) { P.thud = true; this.sound.play('stamp'); } if (P.stampT > 1.1) { const r = ST.fileWaybill(s, P.upTo); if (this.coop?.visiting) this.runOut({ a: 'file', upTo: P.upTo }); else this.coop?.markDirty(); St.paper = null; this.ui.toast(r.msg); this.save(); } } }   // Build 377
     if (F.last?.id !== St.lastSeen) { St.lastSeen = F.last?.id; St.anim = { kind: 'out', t: 0, crates: F.last.crates }; this.ui.toast(ST.lastTrainWords(F.last)); this.sound.play('coin'); }
     else if (!tin && St.trainSeen) St.anim = { kind: 'out', t: 0, crates: 0 };
     if (tin && !St.trainSeen) St.anim = { kind: 'in', t: 0 };
     St.trainSeen = tin; if (St.anim) { St.anim.t += dt; if (St.anim.t > (St.anim.kind === 'in' ? 3 : 4)) St.anim = null; }
-    if (St.crane) { const each = CONFIG.freight.train.crane.each; St.crane.t += dt; while (St.crane && St.crane.t > each) { St.crane.t -= each; const r = ST.moveCrate(s, 'yard', 'train'); if (!r.ok) { St.crane = null; this.save(); } else { St.fly.push({ from: 'yard', to: 'train', k: 0 }); this.sound.play('pickup'); } } }   // Build 378: crate after crate
+    if (St.crane) { const each = CONFIG.freight.train.crane.each; St.crane.t += dt; while (St.crane && St.crane.t > each) { St.crane.t -= each; const r = ST.moveCrate(s, 'yard', 'train'); if (!r.ok) { St.crane = null; this.save(); } else { if (this.coop?.visiting) this.runOut({ a: 'st', from: 'yard', to: 'train' }); else this.coop?.markDirty(); St.fly.push({ from: 'yard', to: 'train', k: 0 }); this.sound.play('pickup'); } } }   // Build 378: crate after crate
     for (const f of St.fly) f.k += dt / 0.35; St.fly = St.fly.filter(f => f.k < 1);
     const m = this.mouse, h = !St.paper && St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); St.hover = h?.id || null;
     if (St.press) { St.holdT = (St.holdT || 0) + dt; if (St.holdT > 0.32) { St.holdT = 0; if (!this.stationAct(St.press, St.shift, true)) St.press = null; } }
@@ -367,11 +395,13 @@ export class Game {
   stationAct(id, shift = false, repeat = false) {
     const s = this.state, St = this.station; if (!St) return false;
     if (id === 'office') { if (!repeat) { if (ST.trainIn(s) && ST.unfiled(s) > 0 && !St.anim) this.openWaybill(); else this.ui.openStationOffice(); } return false; }   // Build 377: crates on the train want a waybill first
+    if (id === 'home' && this.coop?.together) { if (!repeat) { const u = ST.trainIn(s) ? ST.unfiled(s) : 0; if (u) this.ui.toast(`${u} crate${u === 1 ? '' : 's'} on the train ${u === 1 ? 'has' : 'have'} no waybill: the train will leave ${u === 1 ? 'it' : 'them'} in the yard.`); this.runOut({ a: 'home' }); } return false; }   // Build 381: whoever leaves drives; the rest ride
     if (id === 'home') { if (repeat) return false; const u = ST.trainIn(s) ? ST.unfiled(s) : 0, r = ST.leaveStation(s); if (!r.ok) return false; if (u) this.ui.toast(`${u} crate${u === 1 ? '' : 's'} on the train ${u === 1 ? 'has' : 'have'} no waybill: the train will leave ${u === 1 ? 'it' : 'them'} in the yard.`); this.station = null; this.ui.closePanel(); this.keys.clear(); this.drive = { d: RD.newDrive(r.level, -1), load: r.load, slots: r.slots, caught: null }; this.save(); return false; }
     if (St.anim?.kind === 'in' || (St.anim?.kind === 'out' && id === 'train')) return false;   // let it come to a stop
     if (id === 'crane') { if (repeat || St.crane) return false; const r = !ST.trainIn(s) ? 'The crane loads the train, and it is not in' : !ST.ensureFreight(s).yard.length ? 'The yard is empty' : ''; if (r) this.ui.toast(r); else { St.crane = { t: 0 }; this.sound.play('pumpSet'); } return false; }   // Build 378: the yard crane
     const from = id === 'van' ? 'van' : id === 'yard' ? 'yard' : (ST.ensureFreight(s).yard.length ? 'yard' : 'van'), to = id === 'van' ? ST.vanGoes(s) : shift ? 'van' : 'train';
     const r = ST.moveCrate(s, from, to); if (!r.ok) { if (!repeat && r.msg) this.ui.toast(r.msg); return false; }
+    if (this.coop?.visiting) this.runOut({ a: 'st', from, to }); else this.coop?.markDirty();   // Build 381: the host's farm moves the same crate
     St.fly.push({ from, to, k: 0 }); this.sound.play('drop'); if (!repeat) this.save(); return true;
   }
   // Build 377: the waybill. Tick off every crate put on since the last one (a click each, or hold and sweep), sign in the box,
@@ -418,12 +448,14 @@ export class Game {
     const J = this.jail; J.t = (performance.now() - (J.at = J.at || performance.now())) / 1000;   // on the wall clock, whatever the frames
     if (J.phase === 'cell' && (J.t > 5 || (J.t > 1 && J.skip))) { const slept = J.events.find(e => e.type === 'sleep'); J.skip = false; J.at = performance.now(); J.t = 0;
       if (slept && !S.freightVehicle(this.state)?.impound) { J.phase = 'morning'; J.report = slept.report; J.events = []; } else { J.phase = 'desk'; this.ui.openBail(); } }   // Build 380: the night already passed in the cell
-    if (J.phase === 'morning' && (J.t > 4.5 || (J.t > 1 && J.skip))) { this.jail = null; this.keys.clear(); this.save(); this.ui.openMorning(J.report); }
+    if (J.phase === 'morning' && (J.t > 4.5 || (J.t > 1 && J.skip))) { this.jail = null; this.keys.clear(); this.save(); if (J.report) this.ui.openMorning(J.report); }
   }
   // Build 380: bail not paid: the night in the cell. You sleep there; in the morning you are let go with the vehicle, less
   // the crates the police kept (the morning report says how many)
   jailNight() {
-    const J = this.jail; if (!J || J.phase !== 'desk') return; J.phase = 'night'; this.ui.onClosePanel = null; if (this.ui.openPanel) this.ui.closePanel();
+    const J = this.jail; if (!J || J.phase !== 'desk') return; this.ui.onClosePanel = null;
+    if (J.together) { if (this.ui.openPanel) this.ui.closePanel(); if (J.rider) { this.runOut({ a: 'bus' }); return; } J.phase = 'wait'; this.runOut({ a: 'wait' }); return; }   // Build 381: a rider takes the bus; the driver waits for the others to go to bed
+    J.phase = 'night'; if (this.ui.openPanel) this.ui.closePanel();
     const fade = document.getElementById('fade'); fade.classList.add('on'); this.sound.play('passout');
     setTimeout(() => { const report = S.sleep(this.state); this.save(); fade.classList.remove('on'); J.phase = 'morning'; J.report = report; J.events = []; J.at = performance.now(); J.t = 0; J.skip = false; }, 2400);
   }
@@ -944,7 +976,7 @@ export class Game {
       this.coop?.morning(report, this.state.minutes - m0); this.save();
       fade.classList.remove('on');
       this.sleeping = false;
-      setTimeout(() => this.ui.openMorning(report), 500);
+      this.wakeAfter(report);   // Build 381: one who waited in the cell wakes there
     }, 2400);
   }
 
@@ -986,6 +1018,7 @@ export class Game {
   }
   update(dt, now) {
     const s = this.state;
+    if (this.jail || this.station || this.drive) this.runBehind(dt);   // Build 381: in co-op the farm goes on meanwhile
     if (this.jail) { this.ui.renderGuide(); return this.updateJail(dt); }   // Build 375
     if (this.station) { this.ui.renderGuide(); return this.updateStation(dt); }   // Build 376
     if (this.drive) { this.ui.renderGuide(); return this.updateDrive(dt); }   // Build 374: on the road, the drive is all there is (the notebook put away)
@@ -1379,8 +1412,8 @@ export class Game {
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = this.station.paper; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
-    if (this.jail) { const J = this.jail; if (J.phase === 'morning') { const R = J.report?.released; return drawCell(this.ctx, this.vw, this.vh, J.t, CONFIG.time.wakeHour + Math.min(1, J.t / 4.5) * 0.5, playerLook(), R?.kept ? `They kept ${R.kept} crate${R.kept === 1 ? '' : 's'} (${formatMoney(R.worth)}) for the bail` : 'Your vehicle waits outside', 'MORNING: FREE TO GO'); } return J.phase === 'cell' || J.phase === 'night' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
-    if (this.drive) { const D = this.drive; return drawRoad(this.ctx, this.vw, this.vh, D.d, now, { T, load: D.load, slots: D.slots, caught: D.caught, hint: D.d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' }); }   // Build 374
+    if (this.jail) { const J = this.jail; if (J.phase === 'morning') { const R = J.report?.released; return drawCell(this.ctx, this.vw, this.vh, J.t, CONFIG.time.wakeHour + Math.min(1, J.t / 4.5) * 0.5, playerLook(), R?.kept ? `They kept ${R.kept} crate${R.kept === 1 ? '' : 's'} (${formatMoney(R.worth)}) for the bail` : 'Your vehicle waits outside', 'MORNING: FREE TO GO'); } if (J.phase === 'wait') return drawCell(this.ctx, this.vw, this.vh, J.t, S.hourOf(this.state) + (this.state.minutes % 60) / 60, playerLook(), 'The others are at home: the night passes when they go to bed', 'WAITING FOR MORNING'); return J.phase === 'cell' || J.phase === 'night' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
+    if (this.drive) { const D = this.drive; return drawRoad(this.ctx, this.vw, this.vh, D.d, now, { T, load: D.load, slots: D.slots, caught: D.caught, hint: D.ride ? `Riding along with ${D.by}` : D.d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' }); }   // Build 374
     const ctx = this.ctx, s = this.state, w = s.world;
     const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
     ctx.fillStyle = '#2b4a26'; ctx.fillRect(0, 0, this.vw, this.vh);

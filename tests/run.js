@@ -4420,6 +4420,14 @@ await test('Build 380: bail not paid is a night in the cell: by morning the vehi
   s.truck4.impound = { bail: each * 100, why: 'x', day: 1 }; S.sleep(s); assert.equal(s.truck4.bed.length, 0, 'worth less than the bail: the whole load');
   assert.equal(S.releaseImpound(s), null, 'nothing to release');
 });
+await test('Build 381: the freight run together: arriving, coming home and an arrest take no time off the clock (it ran for everyone on the way)', async () => {
+  const ST = await import('../src/station.js'), s = newFarm(55), sp = Object.keys(s.species); s.energy = 100; s.money = 1e6;
+  s.truck4 = { level: 0, bed: [{ items: [{ species: sp[0], q: 1, qty: 10 }] }], freight: true }; S.parkTruck(s, 3); s.minutes = 4 * 1440 + 10 * 60; const T = S.truckSpotOf(s, 3); s.player.x = T.x - 0.5; s.player.y = T.y + 1;
+  const m0 = s.minutes; assert.ok(S.startDrive(s).ok); const a = S.endDrive(s, { done: 'arrived', dir: 1 }, true); assert.ok(a.station); assert.equal(s.minutes, m0);
+  assert.ok(ST.leaveStation(s).ok); const h = S.endDrive(s, { done: 'arrived', dir: -1 }, true); assert.match(h.msg, /Home/); assert.equal(s.minutes, m0); assert.equal(s.truck4.at, undefined);
+  assert.ok(S.startDrive(s).ok); const j = S.endDrive(s, { done: 'arrest', why: 'Through a red light', crime: 'red' }, true); assert.ok(j.bail > 0); assert.equal(s.minutes, m0); assert.ok(s.truck4.impound);
+  assert.ok(S.payBail(s).ok); assert.ok(S.startDrive(s).ok); S.endDrive(s, { done: 'arrest', why: 'x', crime: 'red' }); assert.ok(s.minutes > m0, 'alone, the cell takes its hours');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
