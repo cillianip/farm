@@ -3210,7 +3210,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', `Birds · ${v.hens} / ${HC.perCoop}`));
       const row = el('div', 'hen-row'); if (!v.hens) row.appendChild(el('div', 'muted', 'No birds yet: hens and roosters come from the catalogue. Click the coop with one to move it in.'));
       o.hens.forEach((hen, i) => { const card = el('div', 'hen-card'), cv = document.createElement('canvas'); cv.width = 15; cv.height = 16; const cx = cv.getContext('2d'), img = hen.chick ? chickSprite(0, hen.look || 0) : S.isRooster(hen) ? roosterSprite(hen.look || 0, 0) : henSprite(hen.look || 0, 0); cx.imageSmoothingEnabled = false; cx.drawImage(img, Math.floor((15 - img.width) / 2), 16 - img.height); card.appendChild(cv);   // Build 332: hens, roosters, chicks
-        card.appendChild(el('div', 'hen-tag', `${S.featherName(hen)} ${S.birdWord(s, hen).toLowerCase()} · ${S.birdAge(s, hen)} ${S.birdAge(s, hen) === 1 ? 'day' : 'days'}${hen.chick ? '' : ' · ' + CONFIG.butcher.bands[S.birdBand(hen)].name}${hen.chick || S.isRooster(hen) ? '' : ` · lays ${Math.round(S.layOf(hen) * 100)}%`}`));   // Build 337
+        card.appendChild(el('div', 'hen-tag', `${S.featherName(hen)} ${S.birdWord(s, hen).toLowerCase()} · ${S.birdKg(hen)} kg · ${S.birdAge(s, hen)} ${S.birdAge(s, hen) === 1 ? 'day' : 'days'}${hen.chick ? '' : ' · ' + CONFIG.butcher.bands[S.birdBand(hen)].name}${hen.chick || S.isRooster(hen) ? '' : ` · lays ${Math.round(S.layOf(hen) * 100)}%`}`));   // Build 337
         if (S.parentsLine(hen)) card.title = S.parentsLine(hen);   // Build 333: and how well fed
         if (!hen.chick) { const bs = el('div', 'hen-btns'), b = el('button', 'small', 'Into the crate'); b.title = 'Into the crate in your arms (four to a crate): for another coop, the barrow or the butcher'; b.onclick = () => this.cz('pickHen', [x, y, i, true], r => done(r, 'pickup'), 'S'); bs.appendChild(b); card.appendChild(bs); }   // Build 336
         row.appendChild(card); });
@@ -3236,7 +3236,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', `Cattle · ${v.cows} / ${CW.perBarn}`));
       const row = el('div', 'hen-row'); if (!v.cows) row.appendChild(el('div', 'muted', 'No cattle yet: cows and bulls come from the catalogue. Click the barn with one to move it in.'));
       o.herd.forEach(b => { const card = el('div', 'hen-card'), cv = document.createElement('canvas'); cv.width = 26; cv.height = 17; const cx = cv.getContext('2d'), img = cowSprite(b.look || 0, 0, b.calf ? 'calf' : S.isBull(b) ? 'bull' : 'cow'); cx.imageSmoothingEnabled = false; cx.drawImage(img, 0, 0); cv.style.width = '52px'; cv.style.height = '34px'; card.appendChild(cv);
-        card.appendChild(el('div', 'hen-tag', `${S.coatName(b)} ${S.cowWord(s, b).toLowerCase()} · ${S.cowAge(s, b)} ${S.cowAge(s, b) === 1 ? 'day' : 'days'}${b.calf || S.isBull(b) ? '' : ` · milks ${Math.round(S.yieldOf(b) * 100)}%`}`));
+        card.appendChild(el('div', 'hen-tag', `${S.coatName(b)} ${S.cowWord(s, b).toLowerCase()} · ${S.cowKg(b)} kg · ${S.cowAge(s, b)} ${S.cowAge(s, b) === 1 ? 'day' : 'days'}${b.calf || S.isBull(b) ? '' : ` · milks ${Math.round(S.yieldOf(b) * 100)}%`}`));
         if (S.parentsOfCow(b)) card.title = S.parentsOfCow(b);
         if (!b.calf && S.asBeef(s, b)) { const bs = el('div', 'hen-btns'), v = S.cowWorth(s, b);   // Build 370: to the butcher's lorry tonight
           for (const [way, word] of [['sell', `Sell ${formatMoney(v)}`], ['cut', 'Cut into beef']]) { const bb = el('button', b.butcher === way ? 'primary small' : 'small', b.butcher === way ? (way === 'sell' ? 'Going tonight' : 'Cut tonight') : word); bb.title = way === 'sell' ? 'The butcher\'s lorry takes it tonight and pays as it is' : `Cut tonight for ${formatMoney(v * CONFIG.beef.fee)}: steaks, a roast, mince and bones to the porch chest`; bb.onclick = () => this.cz('markForButcher', [x, y, o.herd.indexOf(b), way], r => done(r), 'S'); bs.appendChild(bb); }
@@ -3371,7 +3371,7 @@ function bar(pct, color) { return `<div class="pc-bar"><div style="width:${Math.
 // The genes that matter to the farmer, each with a mark (▲ good, ▼ bad) and what it does. Shown as rows on the cards.
 export function traitNotes(sp, state = null) {
   const g = sp.genome, out = [];
-  if (g.family === 'grain') out.push({ word: 'grain', good: 1, why: 'feeds hens and cows; the mill grinds it' });   // Build 371: say so
+  if (g.family === 'grain') out.push({ word: 'grain', good: 1, why: 'hens and cows eat it as it is; the mill makes flour of it for bread' });   // Build 371: say so
   if (S.ripensOf(state, sp)) out.push({ word: 'ripens on', good: 1, why: 'a star at its peak' });   // Build 346
   if (g.thirst < 0.3) out.push({ word: 'low water', good: 1, why: 'fewer pours a day' });
   else if (g.thirst > 0.7) out.push({ word: 'thirsty', good: -1, why: 'dries the bed fast' });

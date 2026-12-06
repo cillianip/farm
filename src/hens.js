@@ -58,6 +58,8 @@ export function eatMeal(state, b, g) {
 }
 export const birdBand = b => { const B = CONFIG.butcher.bands; let k = 0; B.forEach((x, i) => { if ((b.meals || 0) >= x.meals) k = i; }); return k; };   // Build 333: small, grown, plump, by the meals eaten here
 export const parentsLine = b => b.mum && b.dad ? `child of the ${FEATHERS[b.mum.look % FEATHERS.length].toLowerCase()} hen and the ${FEATHERS[b.dad.look % FEATHERS.length].toLowerCase()} rooster` : '';   // Build 337
+// Build 372: what a bird weighs, by how well it has eaten here: a chick, then filling out to plump
+export const birdKg = b => Math.round((b.chick ? 0.3 + 0.1 * (b.gn || 0) : 0.8 + 0.15 * Math.min(12, b.meals || 0)) * 10) / 10;
 export const birdWord = (state, b) => b.chick ? 'Chick' : isRooster(b) ? 'Rooster' : pastBest(state, b) ? 'Old hen' : 'Hen';
 // Room to roam: open grass near each coop, each tile to the first coop that reaches it. Cached for ten game minutes.
 // Build 336: or a pen. Fences (and their gates) closing off a patch of ground make a pen: every coop inside it shares all

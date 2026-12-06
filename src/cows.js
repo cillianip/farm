@@ -41,6 +41,8 @@ export const isBull = b => b?.sex === 'bull';
 export const hasBull = o => o.herd.some(b => isBull(b) && !b.calf);
 export const cowAge = (state, b) => b.born == null ? 0 : Math.max(0, cowDay(state) - b.born);
 export const cowPastBest = (state, b) => !isBull(b) && !b.calf && cowAge(state, b) >= C().milkDays;
+// Build 372: what a beast weighs, by how long it has been fed here: a calf, then up to prime
+export const cowKg = b => Math.round(b.calf ? 40 + 25 * (b.gn || 0) : (isBull(b) ? 480 : 400) + 6 * Math.min(40, b.meals || 0));
 export const cowWord = (state, b) => b.calf ? (isBull(b) ? 'Bull calf' : 'Calf') : isBull(b) ? 'Bull' : cowPastBest(state, b) ? 'Old cow' : 'Cow';
 export const parentsOfCow = b => b.mum && b.dad ? `calf of the ${COATS[b.mum.look % COATS.length].toLowerCase()} cow and the ${COATS[b.dad.look % COATS.length].toLowerCase()} bull` : '';
 // Room to graze, as the hens': a fenced pasture (up to `penMax` tiles) is shared by every barn in it; a barn in the open
