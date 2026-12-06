@@ -24,6 +24,7 @@ export * from './hens.js';   // Build 316
 import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
 import { churnTick } from './dairy.js';
+import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
@@ -215,7 +216,7 @@ export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetim
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
   if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in
-  if (state.truck4) delete state.truck4.at;   // Build 374: a drive the tab closed on ends with it: the vehicle is home
+  if (state.truck4) delete state.truck4.at;   // Build 374: a drive the tab closed on ends with it: the vehicle is home (Build 376: from the station too, with its load)
   for (const list of [state.orders, state.parcels]) for (const o of list || []) { if (o.id === 'truck21' || o.id === 'truck22') o.id = 'fleet2-' + o.id[6]; else if (o.id === 'truck2' && (state.truck?.level || 0) >= 2) o.id = 'fleet2-0'; }   // Build 276: the second truck's orders had ids of their own (truck2 was also the large truck's)
   { let had = false;   // Build 275: dispatch crates became delivery crates, where they stood, food and all; the van came with its stop
     for (const t of state.world.tiles) if (t.obj?.kind === 'dispatch') { t.obj = { kind: 'dcrate', items: t.obj.items || [] }; had = true; }
@@ -385,8 +386,9 @@ export function payBail(state) {
 }
 export function endDrive(state, result = {}) {
   if (result.done === 'arrest') return arrestDrive(state, result);
+  if (result.dir > 0) { const r = arriveStation(state); return { ok: true, msg: '', events: r.events, station: atStation(state) }; }   // Build 376: there
   const F = freightVehicle(state); const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond());
-  if (F) delete F.at; return { ok: true, msg: result.done === 'arrest' ? `Pulled over: ${result.why}. Sent home.` : 'At the station: the yard opens in the next build. Back home with the load.', events };
+  if (F) delete F.at; return { ok: true, msg: F?.bed?.length ? `Home. ${F.bed.length} crate${F.bed.length === 1 ? '' : 's'} still on the ${truckTier(state, 3).name.toLowerCase()}.` : 'Home.', events };
 }
 export function travel(state, dest) {
   const chk = M.depart(state, dest); if (!chk.ok) return chk;
@@ -505,6 +507,7 @@ export function tick(state, dtMinutes, opts = {}) {
     sugarTick(state, dtMinutes);   // Build 245
     millTick(state, dtMinutes); riseTick(state, dtMinutes); bakeTick(state, dtMinutes);   // Build 248
     churnTick(state, dtMinutes);   // Build 363
+    stationTick(state);   // Build 376: the goods train leaves at its hour
     if (state.truck?.midday && hourOf(state) >= CONFIG.truck.midday.hour && hourOf(state) < 20 && state.truck.noonDay !== dayOf(state)) { const r = middayRun(state); if (r && !r.empty) state.noonRun = r; }   // Build 218
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
@@ -635,7 +638,7 @@ export const crateCount = state => state.crate.items.reduce((n, it) => n + it.qt
 // The buyer's price for the nth crop of one kind in a pickup: the first `full` at full price, then the steps.
 export function demandFactor(n, D = CONFIG.demand) { if (n <= D.full) return 1; return D.steps[Math.min(D.steps.length - 1, Math.floor((n - D.full - 1) / D.full))]; }
 // What a pickup pays for these items: one line per species (the starred ones go to the buyer first).
-export function priceCrate(state, items, before = {}) {   // Build 218: before: how many of each the truck already sold today (the midday run), so the day's full-price share is shared
+export function priceCrate(state, items, before = {}, D = CONFIG.demand) {   // Build 376: D: the buyer's limit (the train's is its own)   // Build 218: before: how many of each the truck already sold today (the midday run), so the day's full-price share is shared
   const bySp = new Map();
   for (const it of items) { const k = it.kind && it.kind !== 'crop' && it.kind !== 'product' ? crateKey(it) : it.product ? `${it.species}:${it.product}` : it.species; if (!bySp.has(k)) bySp.set(k, []); bySp.get(k).push(it); }
   const lines = [];
@@ -646,7 +649,7 @@ export function priceCrate(state, items, before = {}) {   // Build 218: before: 
       continue;
     }
     let n = 0, total = 0, full = 0, cut = 0; const n0 = before[id] || 0;
-    for (const it of its.slice().sort((a, b) => (b.q || 0) - (a.q || 0))) { const each = salePrice(state, it); for (let i = 0; i < it.qty; i++) { n++; const f = demandFactor(n0 + n); total += each * f; if (f === 1) full++; else cut++; } }
+    for (const it of its.slice().sort((a, b) => (b.q || 0) - (a.q || 0))) { const each = salePrice(state, it); for (let i = 0; i < it.qty; i++) { n++; const f = demandFactor(n0 + n, D); total += each * f; if (f === 1) full++; else cut++; } }
     total = Math.round(total * 100) / 100;
     const spId = its[0].species, dried = !!its[0].product;
     lines.push({ name: its[0].product === 'egg' ? `${state.species[spId]?.name || '?'}-fed eggs` : its[0].product === 'milk' ? `${state.species[spId]?.name || '?'}-fed milk` : its[0].product?.startsWith?.('m:') ? itemName(pileItem({ ...its[0], q: 0 }), state.species) : (dried ? 'Dried ' : '') + (state.species[spId]?.name || '?'), species: spId, product: its[0].product || null, qty: n, each: n ? total / n : 0, total, full, cut });
@@ -683,7 +686,7 @@ export const bayLevel = state => state.truck2 ? 3 : 2;   // Build 235: the grave
 // Build 219: one truck or two. b 0 is the first (in the lane by the track), b 1 the second (the lane along the bay's far side)
 export const truckOf = (state, b = 0) => [state.truck, state.truck2, state.truck3, state.truck4][b];   // Build 276: up to four, b 2 and 3 in the lanes past the second
 export const truckBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b) && !truckOf(state, b).freight);   // Build 373: the trucks that go at night (not the freight vehicle)
-export const loadBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b) && !truckOf(state, b).impound);   // Build 375: an impounded vehicle is away   // everything crates are loaded onto, the freight vehicle too
+export const loadBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b) && !truckOf(state, b).impound && !truckOf(state, b).at);   // Build 375: an impounded vehicle is away (Build 376: and one on the road or at the station)   // everything crates are loaded onto, the freight vehicle too
 export const isFreightBay = (state, b) => !!truckOf(state, b)?.freight;
 export const TRUCK_ORDINAL = ['', 'Second', 'Third', 'Fourth'];
 export const truckTier = (state, b = 0) => truckOf(state, b)?.freight ? CONFIG.freight.vehicles[Math.min(CONFIG.freight.vehicles.length - 1, truckOf(state, b).level || 0)] : CONFIG.truck.tiers[Math.min(CONFIG.truck.tiers.length - 1, truckOf(state, b)?.level || 0)];

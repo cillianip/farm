@@ -4282,7 +4282,7 @@ await test('Build 371: thirst has a cost (thirsty hands are slower, dried out dr
 });
 await test('Build 373: the freight bay (shut for now): bought, it takes the fourth lane (a fourth truck bought back), your farm truck parks there and takes crates like a truck, but never leaves at night; its own catalogue sells bigger vehicles', async () => {
   const CA = await import('../src/catalog.js'), s = newFarm(1), F = CONFIG.freight; s.money = 5000000; s.lifetime = F.gate;
-  assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, 'Coming soon'); F.open = true;
+  const open0 = F.open; F.open = false; assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, 'Coming soon'); F.open = true;
   try {
     assert.match(CA.catalog(s).find(i => i.id === 'freight').blocked || '', /three trucks/);
     for (const [k, b] of [['truck', 0], ['truck2', 1], ['truck3', 2]]) { s[k] = { level: 2, bed: [] }; S.parkTruck(s, b); } s.truck4 = { level: 1, bed: [{ items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 3 }] }] }; S.parkTruck(s, 3);
@@ -4292,7 +4292,7 @@ await test('Build 373: the freight bay (shut for now): bought, it takes the four
     assert.ok(S.truckBays(s).every(b => !S.isFreightBay(s, b)) && S.loadBays(s).includes(3));
     s.truck4.bed = [{ items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 5 }] }]; S.sleep(s); assert.equal(s.truck4.bed.length, 1, 'it never leaves at night');
     assert.equal(S.truckTier(s, 3).name, F.vehicles[0].name); assert.ok(S.handLoads(s, 3)); assert.equal(CA.freightItems(s)[0].blocked, null);
-  } finally { F.open = false; }
+  } finally { F.open = open0; }
 });
 await test('Build 374: the road to the station: a careful driver gets there both ways; over the limit, the wrong side, off the road, past the stop sign, through a red light or into a car and you are pulled over; the drive takes the hour from the farm', async () => {
   const RD = await import('../src/road.js');
@@ -4338,6 +4338,29 @@ await test('Build 375: the police: crashes are the drawn boxes touching (yours t
   assert.equal(s.truck4.impound.bail, a.bail); assert.ok(!S.loadBays(s).includes(3), 'away from the bay'); assert.match(S.startDrive(s).msg, /Impounded/);
   const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.truck4.impound.bail, a.bail, 'still impounded after a reload');
   s.money = a.bail - 1; assert.ok(!S.payBail(s).ok); s.money = a.bail + 10; assert.ok(S.payBail(s).ok); assert.equal(s.money, 10); assert.equal(s.truck4.impound, undefined); assert.equal(s.truck4.bed.length, n0, 'the load comes back'); assert.ok(S.loadBays(s).includes(3));
+});
+await test('Build 376: the station: arrive with your load, crates one at a time to the train when it is in or to the yard; the train leaves at its hour and pays the first 15 of each crop in full, the rest at 80%, less its fee; drive home with the rest', async () => {
+  const ST = await import('../src/station.js'), TC = CONFIG.freight.train, s = newFarm(51), sp = Object.keys(s.species);
+  s.truck4 = { level: 1, bed: Array.from({ length: 12 }, (_, i) => ({ items: [{ species: sp[i % 2], q: 1, qty: 10 }] })), freight: true }; S.parkTruck(s, 3);
+  assert.ok(ST.isTrainDay(TC.first) && ST.isTrainDay(TC.first + TC.every) && !ST.isTrainDay(TC.first + 1));
+  s.minutes = (TC.first - 1) * 1440 + 7 * 60; const T = S.truckSpotOf(s, 3); s.player.x = T.x - 0.5; s.player.y = T.y + 1; s.energy = 100;
+  assert.ok(S.startDrive(s).ok); const a = S.endDrive(s, { done: 'arrived', dir: 1 }); assert.ok(a.station); assert.equal(s.truck4.at, 'station'); assert.ok(!S.loadBays(s).includes(3), 'away from the farm: no pusher fills it');
+  assert.ok(!ST.trainIn(s), '8am: not yet'); assert.equal(ST.vanGoes(s), 'yard'); assert.ok(ST.moveCrate(s, 'van', 'yard').ok); assert.match(ST.moveCrate(s, 'yard', 'train').msg, /No train in/);
+  assert.ok(ST.moveCrate(s, 'yard', 'van').ok); assert.equal(s.truck4.bed.length, 12);
+  S.advance(s, 2 * 60 / S.gameMinutesPerRealSecond()); assert.ok(ST.trainIn(s)); assert.equal(ST.vanGoes(s), 'train');
+  for (let i = 0; i < 8; i++) assert.ok(ST.moveCrate(s, 'van', 'train').ok); for (let i = 0; i < 2; i++) ST.moveCrate(s, 'van', 'yard');
+  // the price: per crop 40 on board: 15 full, 25 at 80%
+  const q = ST.trainQuote(s), full = q.lines.map(l => l.total).reduce((x, y) => x + y, 0); assert.equal(q.crates, 8); assert.equal(q.count, 80); assert.equal(q.fee, TC.sizes[0].fee);
+  for (const l of q.lines) { assert.equal(l.qty, 40); assert.equal(l.cut, 25); }
+  const each = S.salePrice(s, { kind: 'crop', species: sp[0], q: 1 }), l0 = q.lines.find(l => l.qty === 40 && l.name === s.species[sp[0]].name); assert.ok(Math.abs(l0.total - each * (15 + 25 * 0.8)) < 0.05, `${l0.total} vs ${each * 35}`);
+  const m0 = s.money, l00 = s.lifetime; S.advance(s, 7 * 60 / S.gameMinutesPerRealSecond()); assert.ok(!ST.trainIn(s)); assert.equal(s.freight.wagons.length, 0);
+  assert.ok(Math.abs(s.money - m0 - (full - q.fee)) < 0.05); assert.equal(s.freight.last.crates, 8); assert.ok(s.lifetime >= l00); assert.match(ST.lastTrainWords(s.freight.last), /left with 8 crates/);
+  // the yard waits; a train missed while the game was shut still goes
+  assert.equal(s.freight.yard.length, 2); const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.freight.yard.length, 2); assert.equal(back.truck4.at, undefined, 'a reload: home, the vehicle with it');
+  s.freight.wagons.push({ items: [{ species: sp[0], q: 1, qty: 5 }] }); s.freight.wagonDay = S.dayOf(s) - 1; const m1 = s.money; ST.stationTick(s); assert.equal(s.freight.wagons.length, 0); assert.ok(s.money !== m1);
+  // home: the rest of the load comes back
+  const lv = ST.leaveStation(s); assert.ok(lv.ok); assert.equal(lv.load, 2); const h = S.endDrive(s, { done: 'arrived', dir: -1 }); assert.match(h.msg, /2 crates still/); assert.equal(s.truck4.at, undefined); assert.ok(S.loadBays(s).includes(3));
+  assert.deepEqual(ST.nextTrains({ ...s, minutes: (TC.first - 1) * 1440 + 17 * 60 }, 2), [TC.first + TC.every, TC.first + 2 * TC.every]);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

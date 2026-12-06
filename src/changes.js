@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 376, lines: ['The freight run opens: at $1M sold, with three large trucks', 'Drive your crates to the station; a goods train every three days', 'On a train the first 15 of each crop pay in full, the rest 80%'] },
   { build: 375, lines: ['Coming soon: break a road rule and spend hours in the cells', 'Bail grows with the offence and the load; crashes show where you hit'] },
   { build: 374, lines: ['Coming soon: drive your freight to the station yourself, minding the road rules'] },
   { build: 373, lines: ['Coming soon: the freight bay, for a train run of your own', 'No new fourth trucks: their lane is for the freight bay (yours keeps going)'] },

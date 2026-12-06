@@ -1,4 +1,5 @@
 // DOM UI: HUD, hotbar, hover card, toasts and the panels (catalogue, chest, crate, seed rack, bench, compost, seed book, morning, settings).
+import * as ST from './station.js';   // Build 376
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
@@ -917,9 +918,25 @@ export class UI {
       body.appendChild(el('div', 'pc-row', `<span>${esc(tier.name)}</span><span>${n} / ${tier.slots} crates</span>`));
       if (F.impound) { body.appendChild(el('div', 'pc-note', `In the police yard: ${esc(F.impound.why.toLowerCase())}. Bail ${formatMoney(F.impound.bail)} brings it back with its load.`)); const r0 = el('div', 'coop-row'), p0 = el('button', 'primary', `Pay bail ${formatMoney(F.impound.bail)}`); p0.disabled = s.money < F.impound.bail; p0.onclick = () => { const r = S.payBail(s); this.toast(r.msg); if (r.ok) { g.save(); this.openFreight(); } }; r0.appendChild(p0); body.appendChild(r0); return; }   // Build 375
       body.appendChild(el('div', 'pc-note', F.at ? 'It is out on the road.' : 'Load it with crates (by hand, the forklift or a crate pusher), get in and drive it to the railway station. Mind the road: over the limit, on the wrong side, through a red light or past the stop sign without stopping, and the police take you in.'));
+      { const Fr = ST.ensureFreight(s), TC = CONFIG.freight.train, d = ST.nextTrains(s, 1)[0]; body.appendChild(el('div', 'pc-row', `<span>Next goods train</span><span>${d === S.dayOf(s) ? 'today' : `day ${d}`}, ${ST.hourWords(TC.arrive)} to ${ST.hourWords(TC.depart)}</span>`)); if (Fr.yard.length) body.appendChild(el('div', 'pc-row', `<span>Waiting in the station yard</span><span>${Fr.yard.length} crates</span>`)); if (Fr.wagons.length) body.appendChild(el('div', 'pc-row', `<span>On the train</span><span>${Fr.wagons.length} crates</span>`)); }   // Build 376
       const r = el('div', 'coop-row'), b1 = el('button', 'primary', 'Drive to the station'); b1.onclick = () => g.startDrive(); r.appendChild(b1);
       const b2 = el('button', null, 'Freight catalogue'); b2.style.marginLeft = '6px'; b2.onclick = () => this.openCatalogue('freight'); r.appendChild(b2); body.appendChild(r);
     }, 'freightbay');
+  }
+  // Build 376: the station office: the timetable, the price rule, what is on the train and in the yard, the last train
+  openStationOffice() {
+    const s = this.state, TC = CONFIG.freight.train, TS = ST.trainSize(s), F = ST.ensureFreight(s), q = ST.trainQuote(s), hours = `${ST.hourWords(TC.arrive)} to ${ST.hourWords(TC.depart)}`;
+    this.show('Station office', body => {
+      body.appendChild(el('div', 'pc-sec', 'Timetable'));
+      for (const d of ST.nextTrains(s, 4)) body.appendChild(el('div', 'pc-row', `<span>Day ${d}${d === S.dayOf(s) ? ' (today)' : ''}</span><span>${hours}</span>`));
+      body.appendChild(el('div', 'pc-note', `A goods train every ${TC.every} days. On a train, the first ${TC.demand.full} of each crop pay full price, every one after ${Math.round(TC.demand.steps[0] * 100)}%, never lower. ${TS.name}: ${TS.wagons} wagons, ${ST.trainSlots(s)} crates, a ${formatMoney(TS.fee)} fee for each train that carries anything.`));
+      body.appendChild(el('div', 'pc-sec', 'Now'));
+      body.appendChild(el('div', 'pc-row', `<span>On the train</span><span>${F.wagons.length} / ${ST.trainSlots(s)} crates</span>`));
+      for (const l of q.lines || []) body.appendChild(el('div', 'pc-row', `<span>${esc(l.name)} × ${l.qty}${l.cut ? ` (${l.cut} at ${Math.round(TC.demand.steps[0] * 100)}%)` : ''}</span><span>${formatMoney(l.total)}</span>`));
+      if (F.wagons.length) body.appendChild(el('div', 'pc-row', `<span>Less the ${formatMoney(q.fee)} fee</span><span>${ST.netWords(q.net)}</span>`));
+      body.appendChild(el('div', 'pc-row', `<span>In the yard</span><span>${F.yard.length} / ${TC.yard} crates</span>`));
+      if (F.last) { body.appendChild(el('div', 'pc-sec', 'The last train')); body.appendChild(el('div', 'pc-note', `Day ${F.last.day}: ${esc(ST.lastTrainWords(F.last))}`)); }
+    }, 'office');
   }
   // Build 375: the front desk after the hours in the cell: what you did, the bail, pay it or go home without
   // the vehicle. Closing it is going home without
@@ -3019,7 +3036,7 @@ export class UI {
   // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
   renderGuide() {
     const s = this.state, g = this.game, V = g.coop?.visiting, G = V ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : s.guide; let card = document.getElementById('guide-card');   // Build 292: a guest's notebook follows the farm's steps; folding or closing it is theirs
-    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.jail || g.stairs || g.sleeping || this.openPanel;
+    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.jail || g.station || g.stairs || g.sleeping || this.openPanel;
     if (hide) { if (card) card.style.display = 'none'; return; }
     const i = S.guideStep(s), N = S.GUIDE_STEPS.length, GV = i < 0 ? S.goalsView(s) : null, key = `${i}:${G.small ? 1 : 0}:${GV ? `${GV.index}:${GV.goals?.map(g => g.have).join(',')}` : ''}`;   // Build 323: the goals' progress redraws it
     if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }
