@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 383, lines: ['What\'s new shows every line, update by update', 'With the hoe, a kitchen floor tile lifts (no crate is set there)', 'The fuel tank is gone: any you had were bought back, fuel and all'] },
   { build: 382, lines: ['The freight bay has its picture in the catalogue'] },
   { build: 381, lines: ['Co-op freight run: friends by the vehicle ride along to the station', 'Everyone loads and files waybills; whoever leaves drives home', 'Arrested? A friend can pay bail, or you wait the night in the cell'] },
   { build: 380, lines: ['No bail money? Wait the night in the cell: the police keep some crates', 'The haulage contract sends your freight vehicle to the train by itself'] },

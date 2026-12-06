@@ -947,5 +947,7 @@ button.small.done { background: #cfe6a8; }
 .who-row canvas { width: 32px; height: 44px; image-rendering: pixelated; }
 
 /* Build 365: what's new */
-.news-list { margin: 8px 0 12px 20px; padding: 0; line-height: 1.8; }
+.news-box { max-height: 56vh; overflow-y: auto; margin: 6px 0 12px; padding-right: 6px; }   /* Build 383: all of it, scrolling */
+.news-box .news-head:first-child { margin-top: 0; border-top: none; padding-top: 0; }
+.news-list { margin: 4px 0 6px 20px; padding: 0; line-height: 1.8; }
 .news-list li { margin: 2px 0; }

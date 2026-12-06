@@ -136,7 +136,7 @@ CARDS.power = { machine: { nodes: [
   { x: 124, y: 88, label: 'Generator', art: () => stationIcon('generator'), tip: 'Makes power for its line while it has fuel.' },
   { x: 208, y: 88, label: 'Power line', art: () => lineSprite(10, true), tip: 'Lay it from the generator. Machines stand on it.' },
   { x: 296, y: 88, label: 'Machines', big: true, art: () => stationIcon('picker'), pair: () => stationIcon('planter'), tip: 'Each draws power. Past the limit, the far ones stop.' },
-  { x: 124, y: 166, label: 'Fuel tank', opt: true, art: () => stationIcon('fueltank'), tip: 'Beside a generator, it keeps it topped up: 30 cans.' }],
+  { x: 124, y: 166, label: 'Battery', opt: true, art: () => stationIcon('battery'), tip: 'Late on, solar panels charge it: no fuel burnt.' }],   // Build 383: no fuel tank
   edges: [[0, 1], [1, 2], [2, 3], [4, 1, 1]] } };
 CARDS.picking = { machine: { nodes: [
   { x: 36, y: 88, label: 'Ripe beds', art: () => wetBed('tomato', 3), tip: 'Ripe crops in a picker\'s reach.' },

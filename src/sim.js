@@ -216,6 +216,13 @@ export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetim
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
   if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in
+  { let back = 0, cans = 0;   // Build 383: the fuel tank is gone: each one bought back, its fuel poured into cans in the porch chest
+    const isTank = it => it?.kind === 'fueltank';
+    for (const t of state.world.tiles) if (t.obj?.kind === 'fueltank') { back += CONFIG.power.fueltank.price; cans += Math.floor(t.obj.fuel || 0); t.obj = null; }
+    for (const inv of [state.inventory, state.chest]) for (const [i, it] of (inv?.slots || []).entries()) if (isTank(it)) { back += CONFIG.power.fueltank.price * (it.qty || 1); inv.slots[i] = null; }
+    for (const k of ['orders', 'parcels']) if (state[k]?.some(o => o.id === 'fueltank')) { back += CONFIG.power.fueltank.price * state[k].filter(o => o.id === 'fueltank').length; state[k] = state[k].filter(o => o.id !== 'fueltank'); }
+    if (cans) { const left = addItem(state.chest, { kind: 'fuel', qty: cans }); back += (left || 0) * CONFIG.fuel.price; }
+    if (back) { state.money = Math.round(((state.money || 0) + back) * 100) / 100; state.lineRev = (state.lineRev || 0) + 1; state.notice = (`The fuel tanks are gone: ${formatMoney(back)} back${cans ? `, and their ${cans} cans of fuel in the porch chest` : ''}.`); } }   // Build 383: said once, on the farm
   if (state.truck4) delete state.truck4.at;   // Build 374: a drive the tab closed on ends with it: the vehicle is home (Build 376: from the station too, with its load)
   for (const list of [state.orders, state.parcels]) for (const o of list || []) { if (o.id === 'truck21' || o.id === 'truck22') o.id = 'fleet2-' + o.id[6]; else if (o.id === 'truck2' && (state.truck?.level || 0) >= 2) o.id = 'fleet2-0'; }   // Build 276: the second truck's orders had ids of their own (truck2 was also the large truck's)
   { let had = false;   // Build 275: dispatch crates became delivery crates, where they stood, food and all; the van came with its stop
@@ -1063,7 +1070,7 @@ export function useItem(state, slotIndex, x, y) {
     return { ok: true, msg: t.cable ? '' : item.kind === 'solar' ? 'Lay solar cable under it to a battery' : 'Hooked up: lay solar cable under it from the panels', float: 'Set' };
   }
   if (item.kind === 'fuel') {
-    if (!burnsFuel(t.obj) && t.obj?.kind !== 'fueltank') return fail(t.obj?.kind === 'pump' ? 'It burns nothing' : 'Fuel goes into a generator, an engine or a fuel tank');
+    if (!burnsFuel(t.obj) && t.obj?.kind !== 'fueltank') return fail(t.obj?.kind === 'pump' ? 'It burns nothing' : 'Fuel goes into a generator or an engine');
     const room = fuelTank(t.obj) - fuelOf(t.obj); if (room <= 0) return fail('The tank is full');
     const n = 1; removeFromSlot(state.inventory, slotIndex, n);   // Build 171: a can a click, so you pour what you mean to
     t.obj.fuel = Math.min(fuelTank(t.obj), fuelOf(t.obj) + n); state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;

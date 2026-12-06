@@ -961,9 +961,9 @@ export class UI {
   openNews(list = CHANGES.slice(0, 6), again = false) {
     this.show(again ? 'Recent updates' : 'What\'s new', body => {
       if (!again) body.appendChild(el('div', 'muted', 'Since you last played:'));
-      const ul = el('ul', 'news-list'); let n = 0; const MAX = 40;
-      for (const c of list) for (const line of c.lines) { if (n++ >= MAX) continue; ul.appendChild(el('li', null, esc(line))); }
-      body.appendChild(ul); if (n > MAX) body.appendChild(el('div', 'muted', `and ${n - MAX} more`));
+      const box = el('div', 'news-box');   // Build 383: every line, update by update, newest first, in a box that scrolls
+      for (const c of list) { box.appendChild(el('div', 'pc-sec news-head', `Update ${c.build}`)); const ul = el('ul', 'news-list'); for (const line of c.lines) ul.appendChild(el('li', null, esc(line))); box.appendChild(ul); }
+      body.appendChild(box);
       const b = el('button', 'primary', 'Back to the farm'); b.onclick = () => this.closePanel(); body.appendChild(b);
     }, 'news');
   }

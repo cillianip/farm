@@ -4428,6 +4428,15 @@ await test('Build 381: the freight run together: arriving, coming home and an ar
   assert.ok(S.startDrive(s).ok); const j = S.endDrive(s, { done: 'arrest', why: 'Through a red light', crime: 'red' }, true); assert.ok(j.bail > 0); assert.equal(s.minutes, m0); assert.ok(s.truck4.impound);
   assert.ok(S.payBail(s).ok); assert.ok(S.startDrive(s).ok); S.endDrive(s, { done: 'arrest', why: 'x', crime: 'red' }); assert.ok(s.minutes > m0, 'alone, the cell takes its hours');
 });
+await test('Build 383: the fuel tank is gone: not in the catalogue; a farm\'s own are bought back, their fuel in cans in the porch chest', async () => {
+  const C = await import('../src/catalog.js'), s = newFarm(56); s.money = 100; s.lifetime = 1e7;
+  assert.ok(!C.catalog(s).some(i => i.id === 'fueltank'));
+  const t = s.world.tiles.find(t => t.t === 'grass' && !t.obj); t.obj = { kind: 'fueltank', fuel: 12.6 }; addItem(s.inventory, { kind: 'fueltank', qty: 1 }); s.orders.push({ id: 'fueltank', name: 'Fuel tank', price: 800 });
+  S.migrate(s); const P = CONFIG.power.fueltank.price;
+  assert.equal(t.obj, null); assert.ok(!s.inventory.slots.some(i => i?.kind === 'fueltank')); assert.ok(!s.orders.some(o => o.id === 'fueltank'));
+  assert.equal(s.money, 100 + 3 * P); assert.ok(s.chest.slots.some(i => i?.kind === 'fuel' && i.qty >= 12)); assert.match(s.notice, /fuel tanks are gone/);
+  const m = s.money; S.migrate(s); assert.equal(s.money, m, 'once');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
