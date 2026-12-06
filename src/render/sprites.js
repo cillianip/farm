@@ -847,11 +847,20 @@ const CHICK_PAL = [{ o: '#9a7414', y: '#ffe066', Y: '#f2c23a' }, { o: '#6b4a1c',
 export const chickSprite = (frame = 0, look = 0) => sprite(`chick${frame}:${look}`, 9, 9, P => { P.rect(1, 7, 7, 2, 'rgba(30,20,10,0.25)'); grid(P, frame === 1 ? CHICK.map((r, i) => i === 7 ? '...L.L...' : r) : CHICK, { ...CHICK_PAL[look % CHICK_PAL.length], e: '#1b1511', b: '#f29b3d', B: '#c47522', L: '#e8a33a' }); });
 export const roosterIcon = (look = 1) => sprite(`rooster-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(roosterSprite(look, 0), 0, 0));
 // crated birds, for the butcher: a slatted crate, two heads looking out between the slats
-export const birdCrateIcon = () => sprite('bird-crate', 16, 16, (P, ctx) => {
-  const W = '#c99a5b', Wl = '#9c6f38', D = '#5a3a1c';
-  ctx.drawImage(henSprite(1, 0), 4, -3, 10, 10); ctx.drawImage(henSprite(0, 0), 0, -1, 10, 10);
-  P.rect(1, 6, 14, 9, D); P.rect(2, 7, 12, 7, W); for (const y of [9, 12]) P.rect(2, y, 12, 1, Wl); for (const x of [5, 10]) P.rect(x, 7, 1, 7, Wl); P.rect(2, 7, 12, 1, '#e0b878');
-});
+// Build 369: a crate of birds (16×16): a slatted wooden crate, a head poking out over the rim for each bird in it (up to
+// four), each in its own feathers, a rooster with his bigger comb; the birds' bodies show between the slats
+const BIRD_HEAD = ['.rr.', 'owwo', 'oweb', '.ww.'], ROOSTER_HEAD = ['rrr.', 'rwwo', 'oweb', '.ww.'];
+export function birdCrateSprite(birds = [{ look: 1 }, { look: 0 }]) {
+  const list = birds.slice(0, 4), key = list.map(b => `${b.look || 0}${b.sex === 'rooster' ? 'r' : ''}`).join('');
+  return sprite(`bird-crate2:${key}`, 16, 16, P => {
+    const W = '#c99a5b', Wl = '#9c6f38', D = '#5a3a1c', hi = '#e0b878';
+    list.forEach((b, i) => { const p = HEN_PAL[(b.look || 0) % HEN_LOOKS]; grid(P, b.sex === 'rooster' ? ROOSTER_HEAD : BIRD_HEAD, { o: p.o, w: p.w, r: '#e0453a', e: '#1b1511', b: '#f2b33d' }, [1, 6, 11, 3][i], i === 3 ? 0 : 2); });
+    P.rect(0, 6, 16, 10, D); P.rect(1, 7, 14, 8, W); P.rect(1, 7, 14, 1, hi);   // the crate
+    list.forEach((b, i) => { const p = HEN_PAL[(b.look || 0) % HEN_LOOKS]; P.rect([2, 7, 12, 4][i], 9, 2, 1, p.w); P.rect([2, 7, 12, 4][i], 12, 2, 1, p.s); });   // feathers between the slats
+    for (const y of [8, 11, 14]) P.rect(1, y, 14, 1, Wl); for (const x of [5, 10]) P.rect(x, 7, 1, 8, Wl);
+  });
+}
+export const birdCrateIcon = () => birdCrateSprite();
 // Build 336: a fence (16×16), a post with rails out to each neighbour that is a fence or a gate (mask: 1 N, 2 E, 4 S, 8 W),
 // and a gate: two posts and a plank leaf with a brace across, standing open while someone is in it
 const FW = { o: '#4a2c16', w: '#9c6b3c', l: '#c9955c', d: '#6e4524' };

@@ -6,7 +6,7 @@ import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFacto
 import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
-import { eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
 import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
@@ -84,7 +84,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'egg') src = henEggIcon(eggLook(species[item.species]));   // Build 316
   else if (item.kind === 'hen') src = henIcon(item.level ?? 1);
   else if (item.kind === 'rooster') src = roosterIcon(item.level ?? 1);   // Build 332
-  else if (item.kind === 'bird' || item.kind === 'bcrate') src = birdCrateIcon();
+  else if (item.kind === 'bird' || item.kind === 'bcrate') src = item.birds ? birdCrateSprite(item.birds) : birdCrateIcon();
   else if (item.kind === 'fence') src = fenceIcon();   // Build 336
   else if (item.kind === 'fgate') src = fenceGateIcon();
   else if (item.kind === 'meat') src = meatIcon(item.product);   // Build 333
@@ -243,6 +243,12 @@ export class UI {
     card.style.top = Math.min(gh - chh - 8, Math.max(8, screenY - 12)) + 'px';
   }
   hideHover() { $('hover-card').classList.add('hidden'); this.panelHover = false; }
+  // Build 369: a short card of its own (an effect by the bars), placed as the others are
+  hoverNote(title, text, screenX, screenY, good = true) {
+    const card = $('hover-card'), html = `<div class="pc-title">${esc(title)}</div><div class="pc-note${good ? '' : ' warn'}">${esc(text)}</div>`; if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; } card.classList.remove('hidden');
+    const gw = $('game').clientWidth, gh = $('game').clientHeight, cw = card.offsetWidth, chh = card.offsetHeight;
+    card.style.left = (screenX + 24 + cw <= gw - 8 ? screenX + 24 : Math.max(8, screenX - 24 - cw)) + 'px'; card.style.top = Math.min(gh - chh - 8, Math.max(8, screenY - 12)) + 'px';
+  }
   // the hotbar card: what the thing in your hand is and the few numbers that matter
   hoverItem(it, screenX, screenY) {
     const card = $('hover-card'), s = this.state, sp = it.species ? s.species[it.species] : null, g = sp?.genome;

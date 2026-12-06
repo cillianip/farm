@@ -22,7 +22,7 @@ const effs = state => state.effects || (state.effects = {});
 // how strong an effect is now (0 when it isn't on you)
 export const fx = (state, k) => { const e = state.effects?.[k]; return e && e.until > state.minutes ? e.power : 0; };
 // what is on you, in order: { k, name, good, says, power, left (minutes), share (of its time still to run) }
-export const activeEffects = state => ORDER.filter(k => fx(state, k) > 0).map(k => { const e = state.effects[k], left = e.until - state.minutes; return { k, ...EFFECTS[k], power: e.power, left, share: Math.max(0, Math.min(1, left / Math.max(1, e.until - e.from))) }; });
+export const activeEffects = state => ORDER.filter(k => fx(state, k) > 0).map(k => { const e = state.effects[k], left = e.until - state.minutes; return { k, ...EFFECTS[k], power: e.power, from: e.from, left, share: Math.max(0, Math.min(1, left / Math.max(1, e.until - e.from))) }; });
 // a fresh dose: as long again from now, and the stronger of the two
 export function addEffect(state, k, mins, power = 1) {
   if (!(mins > 0) || !(power > 0)) return; const E = effs(state), now = state.minutes, was = fx(state, k) ? E[k] : null;

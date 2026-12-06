@@ -4,7 +4,7 @@ import { loanRate, pct } from '../bank.js';
 import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
-import { eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
+import { birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon } from './kitchen.js';
 import { meatIcon } from './butcher.js';
@@ -29,8 +29,8 @@ function text(ctx, str, x, y, size, color, align = 'left') {
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillText(str, x + 2, y + 2);
   ctx.fillStyle = color; ctx.fillText(str, x, y);
 }
-function icon(ctx, rows, x, y, pal) {   // rows: strings of palette keys, '.' = empty
-  for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const k = rows[j][i]; if (k !== '.') { ctx.fillStyle = pal[k]; ctx.fillRect(x + i * U, y + j * U, U, U); } }
+function icon(ctx, rows, x, y, pal, u = U) {   // rows: strings of palette keys, '.' = empty; u: the cell size (Build 369)
+  for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const k = rows[j][i]; if (k !== '.') { ctx.fillStyle = pal[k]; ctx.fillRect(x + i * u, y + j * u, u, u); } }
 }
 const ICONS = {
   coin: { rows: ['.oooo.', 'oyyyyo', 'oyddyo', 'oyddyo', 'oyyyyo', '.oooo.'], pal: { o: '#b57a1f', y: '#f6c453', d: '#e9a93a' } },
@@ -64,12 +64,13 @@ const ICONS = {
   queasy: { rows: ['..ggg..', '.g...g.', 'g..g..g', 'g.g.g.g', 'g..g..g', '.g...g.', '..ggg..'], pal: { g: '#5fae4a' } },
 };
 // Build 270: an effect's icon in a little frame; its edge is the clock, lit from the top middle round, going dark as it runs out
-function effectIcon(ctx, e, x, y) {
-  const n = 12, cells = []; for (let i = 0; i < n; i++) cells.push([i, 0]); for (let j = 1; j < n; j++) cells.push([n - 1, j]); for (let i = n - 2; i >= 0; i--) cells.push([i, n - 1]); for (let j = n - 2; j > 0; j--) cells.push([0, j]);
+// Build 369: drawn a size bigger (u), and for its first while it glows and bobs so it is noticed
+function effectIcon(ctx, e, x, y, u = U, glow = 0) {
+  const n = 12, cells = []; if (glow > 0) { ctx.fillStyle = `rgba(255,214,90,${(0.55 * glow).toFixed(2)})`; ctx.fillRect(x - 2 * U, y - 2 * U, n * u + 4 * U, n * u + 4 * U); } for (let i = 0; i < n; i++) cells.push([i, 0]); for (let j = 1; j < n; j++) cells.push([n - 1, j]); for (let i = n - 2; i >= 0; i--) cells.push([i, n - 1]); for (let j = n - 2; j > 0; j--) cells.push([0, j]);
   const start = cells.findIndex(([i, j]) => i === n / 2 && j === 0), lit = Math.ceil(e.share * cells.length);
-  ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y, n * U, n * U); ctx.fillStyle = e.good ? '#eef5dc' : '#f7e1d8'; ctx.fillRect(x + U, y + U, (n - 2) * U, (n - 2) * U);
-  ctx.fillStyle = e.good ? '#6fae3e' : '#d9533a'; for (let k = 0; k < lit; k++) { const [i, j] = cells[(start + k) % cells.length]; ctx.fillRect(x + i * U, y + j * U, U, U); }
-  const I = ICONS[e.k]; if (I) icon(ctx, I.rows, x + 2.5 * U, y + 2.5 * U, I.pal);
+  ctx.fillStyle = COL.frameDark; ctx.fillRect(x, y, n * u, n * u); ctx.fillStyle = e.good ? '#eef5dc' : '#f7e1d8'; ctx.fillRect(x + u, y + u, (n - 2) * u, (n - 2) * u);
+  ctx.fillStyle = e.good ? '#6fae3e' : '#d9533a'; for (let k = 0; k < lit; k++) { const [i, j] = cells[(start + k) % cells.length]; ctx.fillRect(x + i * u, y + j * u, u, u); }
+  const I = ICONS[e.k]; if (I) icon(ctx, I.rows, x + 2.5 * u, y + 2.5 * u, I.pal, u);
 }
 // Build 233: the same little icons for the DOM (the morning paper's column heads), px CSS pixels to a cell
 export function paperIcon(name, px = 2) {
@@ -133,7 +134,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'egg') return henEggIcon(eggLook(species[it.species]));   // Build 316
   if (it.kind === 'hen') return henIcon(it.level ?? 1);
   if (it.kind === 'rooster') return roosterIcon(it.level ?? 1);   // Build 332
-  if (it.kind === 'bird' || it.kind === 'bcrate') return birdCrateIcon();
+  if (it.kind === 'bird' || it.kind === 'bcrate') return it.birds ? birdCrateSprite(it.birds) : birdCrateIcon();
   if (it.kind === 'fence') return fenceIcon();   // Build 336
   if (it.kind === 'fgate') return fenceGateIcon();
   if (it.kind === 'meat') return meatIcon(it.product);   // Build 333
@@ -201,7 +202,8 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   bar(ctx, bx + bw + 4 * U, by, bw, bh, (state.hunger ?? 100) / 100, '#d9533a', '#f08a73', 'apple');
   bar(ctx, bx + 2 * (bw + 4 * U), by, bw, bh, (state.thirst ?? 100) / 100, '#3f8fd6', '#8cc6f0', 'drop');
   // Build 270: what you last ate, beside the bars: up from the bottom in threes, a hover says what each does and how long is left
-  const effects = activeEffects(state).map((e, i) => { const x = bx - (16 + 15 * Math.floor(i / 3)) * U, y = by + bh - 12 * U - (i % 3) * 15 * U; effectIcon(ctx, e, x, y); const m = Math.ceil(e.left), t = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; return { x, y, w: 12 * U, h: 12 * U, label: `${e.name} · ${t} · ${e.says}` }; });
+  const now = typeof performance !== 'undefined' ? performance.now() : 0, eu = 4, es = 12 * eu;   // Build 369: a size bigger, and a new one glows and bobs for its first half hour
+  const effects = activeEffects(state).map((e, i) => { const age = state.minutes - (e.from ?? -999), fresh = age < 30 ? 1 - age / 30 : 0, bob = fresh ? Math.round(Math.abs(Math.sin(now / 220)) * 2 * U * fresh) : 0, x = bx - es - 4 * U - (es + 4 * U) * Math.floor(i / 3), y = by + bh - es - (i % 3) * (es + 4 * U) - bob; effectIcon(ctx, e, x, y, eu, fresh ? 0.5 + 0.5 * Math.sin(now / 160) : 0); const m = Math.ceil(e.left), t = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; return { x, y, w: es, h: es, label: `${e.name} · ${t}`, title: e.name, text: `${t} left. ${e.says}`, good: e.good }; });
   // hotbar (bottom-centre)
   const hb = hotbarRects(vw, vh, state.inventory.slots.length);
   panel(ctx, hb.x, hb.y, hb.w, hb.h);
