@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 373, lines: ['Coming soon: the freight bay, for a train run of your own', 'No new fourth trucks: their lane is for the freight bay (yours keeps going)'] },
   { build: 372, lines: ['Hens and cattle show their weight, growing as they are fed', 'A grain\'s card: animals eat it whole; the mill makes flour for bread'] },
   { build: 371, lines: ['Catalogue pictures for the filter, tank, solar, churn and paper', 'Solar is much dearer: panels $6,000, batteries $40,000', 'You and your animals breathe out CO2, counted each night', 'Grains say they are grain on their card', 'Thirsty hands work slower; dried out drains energy fast'] },
   { build: 370, lines: ['Beef: mark cattle in the barn for the butcher\'s lorry at night', 'Sold as they are, or cut into steaks, a roast, mince and bones', 'A hen only sits on an egg left in the nest: collect them all and no chicks hatch', 'Solar power in kW, batteries in kWh'] },

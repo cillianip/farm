@@ -3455,7 +3455,7 @@ await test('Build 276: the large truck can be bought again (the second truck had
   buy('fleet2-1'); buy('fleet2-2'); buy('fleet3-0');
   const T3 = S.truckSpotOf(s, 2); assert.equal(W.tileAt(s.world, T3.x, T3.y).t, 'truck'); assert.ok(W.isCleared(s.world, 40, 39) && S.inBayOf(s, 40, 39), 'the second pad');
   assert.ok(!S.inBayOf(s, 40, 35), 'the strip of grass between lanes 2 and 3 is not gravel');
-  assert.ok(!C.catalog(s).some(i => i.id === 'fleet4-0' && !i.blocked), 'the fourth needs the third at large'); buy('fleet3-1'); buy('fleet3-2'); buy('fleet4-0');
+  assert.ok(!C.catalog(s).some(i => i.id === 'fleet4-0' && !i.blocked), 'the fourth needs the third at large'); buy('fleet3-1'); buy('fleet3-2'); assert.ok(!C.catalog(s).some(i => i.id === 'fleet4-0'), 'Build 373: no new fourth trucks'); s.truck4 = { level: 0, bed: [] }; S.parkTruck(s, 3);   // one bought before keeps going
   assert.deepEqual(S.truckBays(s), [0, 1, 2, 3]); assert.equal(S.allTruckSlots(s), 12 * 3 + 4);
   for (let x = 26; x <= 33; x++) for (let y = 22; y <= 45; y++) assert.ok(!S.inBayOf(s, x, y), 'no lane or pad on farmland');
   const sp = Object.keys(s.species)[0]; s.world.tiles[39 * s.world.w + 36].obj = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: S.crateHolds(s) }] };
@@ -4279,6 +4279,20 @@ await test('Build 371: thirst has a cost (thirsty hands are slower, dried out dr
   const s = newFarm(1); s.thirst = 10; assert.ok(S.actionFactor(s) >= CONFIG.needs.thirstySlow - 1e-9); s.thirst = 100; assert.equal(S.actionFactor(s), 1);
   assert.ok(CONFIG.needs.dryEnergyPerHour > CONFIG.needs.starvingEnergyPerHour); assert.ok(CONFIG.solar.panel.price >= 5000 && CONFIG.solar.battery.price >= 30000);
   const rep = S.sleep(s); assert.ok(rep.co2Life >= CONFIG.breath.person, 'you breathe'); assert.ok(rep.co2 >= rep.co2Life);
+});
+await test('Build 373: the freight bay (shut for now): bought, it takes the fourth lane (a fourth truck bought back), your farm truck parks there and takes crates like a truck, but never leaves at night; its own catalogue sells bigger vehicles', async () => {
+  const CA = await import('../src/catalog.js'), s = newFarm(1), F = CONFIG.freight; s.money = 5000000; s.lifetime = F.gate;
+  assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, 'Coming soon'); F.open = true;
+  try {
+    assert.match(CA.catalog(s).find(i => i.id === 'freight').blocked || '', /three trucks/);
+    for (const [k, b] of [['truck', 0], ['truck2', 1], ['truck3', 2]]) { s[k] = { level: 2, bed: [] }; S.parkTruck(s, b); } s.truck4 = { level: 1, bed: [{ items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 3 }] }] }; S.parkTruck(s, 3);
+    assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, null); assert.ok(!CA.catalog(s).some(i => /^fleet4/.test(i.id) && !i.blocked) || s.truck4);
+    const m = s.money; s.orders = [{ id: 'freight', name: 'Freight bay', price: F.price }]; CA.deliverOrders(s); CA.collectParcels(s);
+    assert.ok(s.truck4.freight, 'the fourth lane is the freight bay'); assert.equal(s.money, m + CONFIG.truck.fourth[1], 'the fourth truck bought back');
+    assert.ok(S.truckBays(s).every(b => !S.isFreightBay(s, b)) && S.loadBays(s).includes(3));
+    s.truck4.bed = [{ items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 5 }] }]; S.sleep(s); assert.equal(s.truck4.bed.length, 1, 'it never leaves at night');
+    assert.equal(S.truckTier(s, 3).name, F.vehicles[0].name); assert.ok(S.handLoads(s, 3)); assert.equal(CA.freightItems(s)[0].blocked, null);
+  } finally { F.open = false; }
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -646,16 +646,18 @@ export const crateHolds = state => crateKind(state).holds;
 export const bayLevel = state => state.truck2 ? 3 : 2;   // Build 235: the gravel grows with the second truck
 // Build 219: one truck or two. b 0 is the first (in the lane by the track), b 1 the second (the lane along the bay's far side)
 export const truckOf = (state, b = 0) => [state.truck, state.truck2, state.truck3, state.truck4][b];   // Build 276: up to four, b 2 and 3 in the lanes past the second
-export const truckBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b));
+export const truckBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b) && !truckOf(state, b).freight);   // Build 373: the trucks that go at night (not the freight vehicle)
+export const loadBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b));   // everything crates are loaded onto, the freight vehicle too
+export const isFreightBay = (state, b) => !!truckOf(state, b)?.freight;
 export const TRUCK_ORDINAL = ['', 'Second', 'Third', 'Fourth'];
-export const truckTier = (state, b = 0) => CONFIG.truck.tiers[Math.min(CONFIG.truck.tiers.length - 1, truckOf(state, b)?.level || 0)];
+export const truckTier = (state, b = 0) => truckOf(state, b)?.freight ? CONFIG.freight.vehicles[Math.min(CONFIG.freight.vehicles.length - 1, truckOf(state, b).level || 0)] : CONFIG.truck.tiers[Math.min(CONFIG.truck.tiers.length - 1, truckOf(state, b)?.level || 0)];
 export const truckSlots = (state, b = 0) => truckOf(state, b) ? truckTier(state, b).slots : 0;
 export const allTruckSlots = state => truckBays(state).reduce((n, b) => n + truckSlots(state, b), 0);
 export const allLoaded = state => truckBays(state).reduce((n, b) => n + (truckOf(state, b).bed?.length || 0), 0);
 // the truck's tiles: solid ground it stands on
 export const truckSpotOf = (state, b = 0) => truckSpotB(b, truckOf(state, b)?.level || 0);
 // the truck nearest a point (the player, a pusher), of those that are here
-export const nearestTruck = (state, x, y) => truckBays(state).map(b => { const T = truckSpotOf(state, b), cx = Math.min(Math.max(x, T.x), T.x + T.w), cy = Math.min(Math.max(y, T.y), T.y + T.h); return { b, d: Math.hypot(x - cx, y - cy), T }; }).sort((a, b) => a.d - b.d);
+export const nearestTruck = (state, x, y) => loadBays(state).map(b => { const T = truckSpotOf(state, b), cx = Math.min(Math.max(x, T.x), T.x + T.w), cy = Math.min(Math.max(y, T.y), T.y + T.h); return { b, d: Math.hypot(x - cx, y - cy), T }; }).sort((a, b) => a.d - b.d);
 export function parkTruck(state, b = 0) {
   state.world.bay = true;   // the bay is cut out of the forest when the truck first comes
   if (b) { state.world['lane' + (b + 1)] = true; for (let y = LANE_Y[b]; y <= LANE_Y[b] + 1; y++) for (let x = LANE2.x0; x < 38; x++) { const t = tileAt(state.world, x, y); if (t && t.t === 'grass' && !t.obj && !t.belt) { t.track = true; t.tilled = false; t.crop = null; } } }   // Build 219: its lane, a track up to where it parks
@@ -713,7 +715,7 @@ export function loadTruck(state, dry = false) {   // Build 367: dry, only whethe
   bed.push({ items: state.carriedCrate.items }); state.carriedCrate = null; state.carrying = null;
   return { ok: true, msg: '', float: `Loaded ${bed.length} / ${truckSlots(state, b)}`, b };
 }
-export const handLoads = (state, b = 0) => !(truckOf(state, b)?.level > 0);   // only the small truck's bed is low enough to load by hand
+export const handLoads = (state, b = 0) => truckOf(state, b)?.freight ? (truckOf(state, b).level || 0) < 2 : !(truckOf(state, b)?.level > 0);   // Build 373: the freight van too, not the lorry   // only the small truck's bed is low enough to load by hand
 // Build 198: the crate pusher. On powered line on the bay's gravel; each crate touching it that is full goes onto the truck's
 // bed while there is a slot, and the haulier's empty is set down in its place, so the hopper beside it keeps filling.
 // A half-full crate waits for you. state.pushed lists where each one went from, for the screen.
@@ -1237,7 +1239,7 @@ export function canPlaceAt(state, x, y) {
   return inReach(state, x, y);
 }
 // Build 367: a crate can also stand on the track, where it is handy for the truck's tailgate, but never where a truck parks
-export const underTruck = (state, x, y) => truckBays(state).some(b => { const T = truckSpotOf(state, b); return x >= T.x && x < T.x + T.w && y >= T.y && y < T.y + T.h; });
+export const underTruck = (state, x, y) => loadBays(state).some(b => { const T = truckSpotOf(state, b); return x >= T.x && x < T.x + T.w && y >= T.y && y < T.y + T.h; });
 export function crateSpot(state, x, y) {
   if (canPlaceAt(state, x, y)) return true; const t = tileAt(state.world, x, y), p = state.player;
   return !!t?.track && !t.obj && !t.belt && !t.crop && !underTruck(state, x, y) && !(Math.floor(p.x) === x && Math.floor(p.y) === y) && inReach(state, x, y);
