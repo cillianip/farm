@@ -915,10 +915,24 @@ export class UI {
     this.show('Freight bay', body => {
       const tier = S.truckTier(s, 3), n = (F.bed || []).length;
       body.appendChild(el('div', 'pc-row', `<span>${esc(tier.name)}</span><span>${n} / ${tier.slots} crates</span>`));
+      if (F.impound) { body.appendChild(el('div', 'pc-note', `In the police yard: ${esc(F.impound.why.toLowerCase())}. Bail ${formatMoney(F.impound.bail)} brings it back with its load.`)); const r0 = el('div', 'coop-row'), p0 = el('button', 'primary', `Pay bail ${formatMoney(F.impound.bail)}`); p0.disabled = s.money < F.impound.bail; p0.onclick = () => { const r = S.payBail(s); this.toast(r.msg); if (r.ok) { g.save(); this.openFreight(); } }; r0.appendChild(p0); body.appendChild(r0); return; }   // Build 375
       body.appendChild(el('div', 'pc-note', F.at ? 'It is out on the road.' : 'Load it with crates (by hand, the forklift or a crate pusher), get in and drive it to the railway station. Mind the road: over the limit, on the wrong side, through a red light or past the stop sign without stopping, and the police take you in.'));
       const r = el('div', 'coop-row'), b1 = el('button', 'primary', 'Drive to the station'); b1.onclick = () => g.startDrive(); r.appendChild(b1);
       const b2 = el('button', null, 'Freight catalogue'); b2.style.marginLeft = '6px'; b2.onclick = () => this.openCatalogue('freight'); r.appendChild(b2); body.appendChild(r);
     }, 'freightbay');
+  }
+  // Build 375: the front desk after the hours in the cell: what you did, the bail, pay it or go home without
+  // the vehicle. Closing it is going home without
+  openBail() {
+    const s = this.state, g = this.game, F = S.freightVehicle(s), J = g.jail; if (!J) return;
+    this.show('Front desk', body => {
+      body.appendChild(el('div', 'pc-note', `"${esc(J.why)}. Your ${esc(S.truckTier(s, 3).name.toLowerCase())} and what's on it are in our yard. Bail is ${formatMoney(J.bail)}."`));
+      body.appendChild(el('div', 'pc-row', `<span>Bail</span><span>${formatMoney(J.bail)}</span>`)); body.appendChild(el('div', 'pc-row', `<span>You have</span><span>${formatMoney(s.money)}</span>`));
+      const r = el('div', 'coop-row'), pay = el('button', 'primary', `Pay ${formatMoney(J.bail)}`); pay.disabled = s.money < J.bail || !F?.impound;
+      pay.onclick = () => { const x = S.payBail(s); if (!x.ok) { this.toast(x.msg); return; } this.onClosePanel = null; g.leaveJail(x.msg); }; r.appendChild(pay);
+      const home = el('button', null, 'Go home without it'); home.style.marginLeft = '6px'; home.onclick = () => { this.onClosePanel = null; g.leaveJail('Home by bus. The vehicle waits in the police yard: pay the bail at the freight bay.'); }; r.appendChild(home); body.appendChild(r);
+    }, 'bail');
+    this.onClosePanel = () => g.leaveJail('Home by bus. The vehicle waits in the police yard: pay the bail at the freight bay.');
   }
   // Build 365: what's new since this player last played: a few short lines an update, newest first
   openNews(list = CHANGES.slice(0, 6), again = false) {
@@ -3005,7 +3019,7 @@ export class UI {
   // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
   renderGuide() {
     const s = this.state, g = this.game, V = g.coop?.visiting, G = V ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : s.guide; let card = document.getElementById('guide-card');   // Build 292: a guest's notebook follows the farm's steps; folding or closing it is theirs
-    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.stairs || g.sleeping || this.openPanel;
+    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.jail || g.stairs || g.sleeping || this.openPanel;
     if (hide) { if (card) card.style.display = 'none'; return; }
     const i = S.guideStep(s), N = S.GUIDE_STEPS.length, GV = i < 0 ? S.goalsView(s) : null, key = `${i}:${G.small ? 1 : 0}:${GV ? `${GV.index}:${GV.goals?.map(g => g.have).join(',')}` : ''}`;   // Build 323: the goals' progress redraws it
     if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }

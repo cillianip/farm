@@ -170,6 +170,8 @@ export class Sound {
 // water is a swept band with bubbles and drops, fibre is a transient and a crackle, particles are clusters of ticks,
 // coins are paired sines, voices are a quiet tone under a breath. A recording in assets/sfx replaces any of them.
 const FX = {
+  siren(t) { for (let k = 0; k < 4; k++) this.osc('square', k % 2 ? 620 : 820, t + k * 0.32, 0.3, 0.07, null, { to: k % 2 ? 820 : 620 }); },   // Build 375: the police, two-tone
+  crash(t) { this.noise(t, 0.35, 0.5, null, { f: 1800, to: 200 }); this.osc('sine', 70, t, 0.25, 0.4, null, { to: 40 }); for (let k = 0; k < 5; k++) this.noise(t + 0.08 + k * 0.05, 0.05, 0.18, null, { type: 'highpass', f: 4000 + k * 600 }); },   // metal and glass
   // --- you
   step(t) { this.noise(t, 0.09, 0.3, null, { f: 900, to: 350 }); this.osc('sine', 80, t, 0.06, 0.22, null, { to: 55 }); },                                   // grass: a crunch with weight under it
   stepSoil(t) { this.noise(t, 0.1, 0.26, null, { f: 500, to: 200 }); this.osc('sine', 70, t, 0.07, 0.24, null, { to: 50 }); },                                // soil: duller, softer

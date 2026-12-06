@@ -358,13 +358,33 @@ export function advance(state, realSeconds) {
 // walk to market. For now (the station is the next piece) every drive ends back at the farm.
 export const freightVehicle = state => state.truck4?.freight ? state.truck4 : null;
 export function canDrive(state) {
-  const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail('It is out on the road');
+  const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail('It is out on the road'); if (F.impound) return fail(`Impounded: pay the ${formatMoney(F.impound.bail)} bail first`);
   if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
   const T = truckSpotOf(state, 3), p = state.player, d = Math.hypot(p.x - Math.min(Math.max(p.x, T.x), T.x + T.w), p.y - Math.min(Math.max(p.y, T.y), T.y + T.h)); if (d > CONFIG.player.reach + 0.6) return fail('Too far: walk up to it');
   return { ok: true, msg: '' };
 }
 export function startDrive(state) { const c = canDrive(state); if (!c.ok) return c; const F = freightVehicle(state); F.at = 'road'; return { ok: true, msg: '', level: F.level || 0, load: (F.bed || []).length, slots: truckSlots(state, 3) }; }
+// Build 375: pulled over. Bail is a share of the load's worth by what was done (see CONFIG.freight.bail); the vehicle and
+// its load are impounded until it is paid; the drive's hour and the hours in the cell pass
+export function bailRate(result = {}) {
+  const B = CONFIG.freight.bail; if (result.crime === 'speed') return Math.min(B.speed.cap, B.speed.base + B.speed.perKmh * Math.max(0, result.over || 0));
+  return B.rate[result.crime] ?? B.mid;
+}
+export function freightLoadValue(state) { const F = freightVehicle(state); return F ? priceCrate(state, (F.bed || []).flatMap(c => c.items || [])).total : 0; }
+export function bailFor(state, result = {}) { const B = CONFIG.freight.bail, r = bailRate(result); return Math.round(Math.max(B.min * r / B.mid, freightLoadValue(state) * r)); }
+export function arrestDrive(state, result = {}) {
+  const F = freightVehicle(state), bail = bailFor(state, result), minutes = CONFIG.market.travelMinutes + CONFIG.freight.bail.cellHours * 60;
+  if (F) { delete F.at; F.impound = { bail, why: result.why || 'A road offence', crime: result.crime || null, day: dayOf(state) }; }
+  state.stats.arrests = (state.stats.arrests || 0) + 1;
+  const events = advance(state, minutes / gameMinutesPerRealSecond()); return { ok: true, msg: '', bail, events };
+}
+export function payBail(state) {
+  const F = freightVehicle(state); if (!F?.impound) return fail('Nothing to pay'); const b = F.impound.bail;
+  if (state.money < b) return fail(`Bail is ${formatMoney(b)}: you have ${formatMoney(state.money)}`);
+  state.money = Math.round((state.money - b) * 100) / 100; delete F.impound; parkTruck(state, 3); return { ok: true, msg: `Bail paid: ${formatMoney(b)}. The ${truckTier(state, 3).name.toLowerCase()} is back in the bay with its load.` };
+}
 export function endDrive(state, result = {}) {
+  if (result.done === 'arrest') return arrestDrive(state, result);
   const F = freightVehicle(state); const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond());
   if (F) delete F.at; return { ok: true, msg: result.done === 'arrest' ? `Pulled over: ${result.why}. Sent home.` : 'At the station: the yard opens in the next build. Back home with the load.', events };
 }
@@ -663,7 +683,7 @@ export const bayLevel = state => state.truck2 ? 3 : 2;   // Build 235: the grave
 // Build 219: one truck or two. b 0 is the first (in the lane by the track), b 1 the second (the lane along the bay's far side)
 export const truckOf = (state, b = 0) => [state.truck, state.truck2, state.truck3, state.truck4][b];   // Build 276: up to four, b 2 and 3 in the lanes past the second
 export const truckBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b) && !truckOf(state, b).freight);   // Build 373: the trucks that go at night (not the freight vehicle)
-export const loadBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b));   // everything crates are loaded onto, the freight vehicle too
+export const loadBays = state => [0, 1, 2, 3].filter(b => truckOf(state, b) && !truckOf(state, b).impound);   // Build 375: an impounded vehicle is away   // everything crates are loaded onto, the freight vehicle too
 export const isFreightBay = (state, b) => !!truckOf(state, b)?.freight;
 export const TRUCK_ORDINAL = ['', 'Second', 'Third', 'Fourth'];
 export const truckTier = (state, b = 0) => truckOf(state, b)?.freight ? CONFIG.freight.vehicles[Math.min(CONFIG.freight.vehicles.length - 1, truckOf(state, b).level || 0)] : CONFIG.truck.tiers[Math.min(CONFIG.truck.tiers.length - 1, truckOf(state, b)?.level || 0)];

@@ -4,6 +4,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import * as RD from './road.js';   // Build 374
 import { drawRoad } from './render/road.js';
+import { drawCell, drawDesk } from './render/police.js';   // Build 375
 import { CHANGES, SEEN_KEY, changesSince } from './changes.js';   // Build 365
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside, adoptAside, activeSlot, setActiveSlot, slotRaw, SLOTS } from './save.js';
 import { UI, itemIcon } from './ui.js';
@@ -233,6 +234,7 @@ export class Game {
       const k = e.key.toLowerCase(); this.sound.unlock(); this.shiftHeld = e.shiftKey;
       if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
+      if (this.jail) { if (this.jail.phase === 'cell' && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
       if (this.drive) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); } return; }   // Build 374: on the road, only the wheel and the pedals
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
@@ -258,7 +260,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.jail?.phase === 'cell') this.jail.skip = true; if (this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
     window.addEventListener('mouseup', e => { if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); { const n = this.state.inventory.slots.length; this.selected = (this.selected + (e.deltaY > 0 ? 1 : n - 1)) % n; } }, { passive: false });
     c.addEventListener('contextmenu', e => { e.preventDefault(); if (!this.title && !this.trip && !this.ui.openPanel && !this.sleeping) this.rightClick(); });   // Build 179: right-click takes crops off a belt or out of a machine
@@ -330,14 +332,26 @@ export class Game {
   }
   updateDrive(dt) {
     const D = this.drive, k = this.keys; dt = Math.min(0.05, dt);
-    if (D.caught) { D.wait += dt; if (D.wait > 2.6) this.endDrive(D.d.done); return; }
+    if (D.caught) { D.caught.t = (performance.now() - D.caught.since) / 1000; if (D.caught.t > 4.4) this.endDrive(D.d.done); return; }
     const res = RD.stepDrive(D.d, { up: k.has('arrowup') || k.has('w'), down: k.has('arrowdown') || k.has('s'), left: k.has('arrowleft') || k.has('a'), right: k.has('arrowright') || k.has('d') }, dt);
-    if (res?.done === 'arrest') { D.caught = res.why; this.sound.play('win'); } else if (res?.done === 'arrived') this.endDrive(res);
+    if (res?.done === 'arrest') { D.caught = { ...res, t: 0, since: performance.now(), bail: S.bailFor(this.state, res) }; if (res.at) this.sound.play('crash'); this.sound.play('siren'); } else if (res?.done === 'arrived') this.endDrive(res);
   }
   endDrive(result) {
     const s = this.state, r = S.endDrive(s, result); this.drive = null; this.keys.clear();
+    if (result?.done === 'arrest') { this.jail = { phase: 'cell', t: 0, why: result.why, bail: r.bail, to: s.minutes / 60, from: s.minutes / 60 - CONFIG.freight.bail.cellHours, events: r.events || [] }; this.save(); return; }   // Build 375: to the cells
     for (const e of r.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
     if (r.msg) this.ui.toast(r.msg); this.save();
+  }
+  // Build 375: the police station: a spell in the cell (the clock on the wall goes round the hours), then the front desk, where
+  // the bail is paid, or you go home without the vehicle (it waits in the police yard; the bail is paid at the freight bay)
+  updateJail(dt) {
+    const J = this.jail; J.t = (performance.now() - (J.at = J.at || performance.now())) / 1000;   // on the wall clock, whatever the frames
+    if (J.phase === 'cell' && (J.t > 5 || (J.t > 1 && J.skip))) { J.phase = 'desk'; J.at = performance.now(); J.t = 0; this.ui.openBail(); }
+  }
+  leaveJail(msg) {
+    const J = this.jail; if (!J) return; this.jail = null; this.keys.clear(); if (this.ui.openPanel?.key === 'bail') this.ui.closePanel();
+    if (msg) this.ui.toast(msg); this.save();
+    setTimeout(() => { for (const e of J.events) if (e.type === 'sleep') this.ui.openMorning(e.report); }, 300);   // once the desk's panel has gone
   }
   placeCarried() {
     const s = this.state, { tx, ty } = this.mouse;
@@ -401,7 +415,7 @@ export class Game {
     for (const { x, y } of S.cutboardTiles(s)) out.push(['cutboard', { x, y, w: 1, h: 1 }, () => this.ui.openCutboard(x, y), x, y]);   // Build 251
     for (const { x, y } of S.ovenTiles(s)) out.push(['oven', { x, y, w: 1, h: 1 }, () => this.ui.openOven(x, y), x, y]);
     for (const { x, y } of S.objTiles(s, 'ksign')) out.push(['ksign', { x, y, w: 1, h: 1 }, () => this.ui.openCatalogue('kitchen'), x, y]);   // Build 236: E on a contract pallet opens the contracts, as its label says
-    if (s.truck) { out.push(['board', BUILDINGS.board, () => this.ui.openCrate()]); for (const b of S.truckBays(s)) out.push(['truck', S.truckSpotOf(s, b), () => this.ui.openCrate()]); for (const b of S.loadBays(s).filter(b => S.isFreightBay(s, b))) out.push(['freight', S.truckSpotOf(s, b), () => this.ui.openFreight()]); }   // Build 373: E at the freight bay, its own catalogue
+    if (s.truck) { out.push(['board', BUILDINGS.board, () => this.ui.openCrate()]); for (const b of S.truckBays(s)) out.push(['truck', S.truckSpotOf(s, b), () => this.ui.openCrate()]); if (s.truck4?.freight) out.push(['freight', S.truckSpotOf(s, 3), () => this.ui.openFreight()]); }   // Build 375: impounded too, to pay the bail   // Build 373: E at the freight bay, its own catalogue
     return out;
   }
   // The one E would open: the station under the cursor if it is one and you are near it, else the nearest within reach.
@@ -496,6 +510,7 @@ export class Game {
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.fuelTankTiles(s)) out.push({ kind: 'fueltank', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 24, 16, 24], label: it?.kind === 'fuel' ? `Pour fuel in (${S.fuelText(S.inTank(t.obj))} / ${S.fuelTank(t.obj)})  (hold: keep pouring)` : `Fuel tank · ${S.fuelText(S.inTank(t.obj))} / ${S.fuelTank(t.obj)} cans${S.tankGen(s, x, y) ? '' : ' · not hooked up'}  (hold: pick up)` });   // Build 247
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) { const w = s.world; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.obj?.kind === 'filter') out.push({ kind: 'filter', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: 'Set up the filter' }); else if (t.obj?.kind === 'gate') out.push({ kind: 'gate', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: `Splitter · 1 in ${S.gateKeepN(t.obj)}  (click: set up)` }); } }
     for (const { x, y, t } of S.dcrateTiles(s)) { const n = S.dcrateCount(t.obj), fullD = n >= S.crateHolds(this.state); out.push({ kind: 'dcrate', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16 - 2, (y + 1) * 16 - 16, 20, 16], label: s.forklift?.mounted ? (s.forklift.crates.length >= S.crateKind(this.state).forks ? 'The forks are full' : `Lift onto the forks (${s.forklift.crates.length} / ${S.crateKind(this.state).forks})`) : s.barrow?.held ? (fullD ? 'Crate is full' : S.barrowFoodSlot(s) < 0 ? 'Nothing in the barrow to tip' : 'Tip the barrow in  (hold: keep tipping)') : (it && (it.kind === 'crop' || it.kind === 'product' || it.kind === 'dish') ? (fullD ? 'Crate is full' : 'Drop in the crate') : (it?.tool === 'hoe' && !n ? 'Lift the crate away' : `Crate · ${n} / ${S.crateHolds(this.state)}`)) + '  (hold: lift)' }); }
+    if (s.truck4?.freight && s.truck4.impound) { const Ts = S.truckSpotOf(s, 3); out.push({ kind: 'freight', b: 3, near: Ts, rect: [Ts.x * 16, Ts.y * 16, Ts.w * 16, Ts.h * 16], label: `Impounded: bail ${formatMoney(s.truck4.impound.bail)}  (click: the freight bay)` }); }   // Build 375: the empty bay
     for (const tb of S.loadBays(s).filter(b => S.isFreightBay(s, b))) { const TK = S.truckOf(s, tb), Ts = S.truckSpotOf(s, tb), tier = S.truckTier(s, tb), A = truckArt(TK.level); out.push({ kind: 'freight', b: tb, near: Ts, rect: [(Ts.x + Ts.w) * 16 - A.w, (Ts.y + Ts.h) * 16 - A.h, A.w, A.h], label: s.forklift?.mounted && s.forklift.crates.length ? (s.player.x > Ts.x + 0.6 ? 'Drive round to the tailgate, on the left, to load' : `Load the forks onto the ${tier.name.toLowerCase()} (${TK.bed?.length || 0} / ${tier.slots})`) : `${tier.name} · ${TK.bed?.length || 0} / ${tier.slots} crates for the station  (click: the freight bay)` }); }   // Build 373
     for (const tb of S.truckBays(s)) { const TK = S.truckOf(s, tb), Ts = S.truckSpotOf(s, tb), tier = S.truckTier(s, tb), A = truckArt(TK.level); out.push({ kind: 'truck', b: tb, near: Ts, rect: [(Ts.x + Ts.w) * 16 - A.w, (Ts.y + Ts.h) * 16 - A.h, A.w, A.h], label: s.forklift?.mounted && s.forklift.crates.length ? (s.player.x > Ts.x + 0.6 ? 'Drive round to the tailgate, on the left, to load' : `Load the forks onto the truck (${TK.bed?.length || 0} / ${tier.slots})`) : `${tier.name} · ${TK.bed?.length || 0} / ${tier.slots} crates loaded  (E: open)` }); }
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) {   // Build 242: the kitchen
@@ -766,6 +781,7 @@ export class Game {
     if (t.t === 'board') { const bb = S.bayBoard(this.state); return { title: 'Loading bay', sub: `${bb.count} going tonight, ${formatMoney(bb.total)}: ${bb.loaded} of ${bb.slots} crates on the truck.${bb.waiting ? ` ${bb.waiting} crops still wait in crates on the gravel.` : ''} ${S.contractsOf(this.state).offers.length} contract ${S.contractsOf(this.state).offers.length === 1 ? 'offer' : 'offers'} pinned up: E opens them. Click the truck for what is loaded.`, help: `Only crates on the truck go, and the contract pallet. It leaves at night and the money comes in the morning. The buyer pays full price for the first ${CONFIG.demand.full} of each kind, then less; a contract pays full price for all of it.` }; }
     const tbH = t.t === 'truck' ? S.nearestTruck(this.state, x + 0.5, y + 0.5)[0]?.b || 0 : 0;   // Build 219: which truck this is
     if (t.t === 'truck' && S.truckAway(this.state, tbH)) return { title: S.truckTier(this.state, tbH).name, sub: 'Out on its midday run: back at 1pm with room for the night\'s load.' };   // Build 218
+    if (t.t === 'truck' && this.state.truck4?.impound) { const Ts = S.truckSpotOf(this.state, 3); if (x >= Ts.x && x < Ts.x + Ts.w && y >= Ts.y && y < Ts.y + Ts.h) return { title: 'Freight bay: empty', sub: `The vehicle is in the police yard: ${this.state.truck4.impound.why.toLowerCase()}.`, help: `Bail ${formatMoney(this.state.truck4.impound.bail)} brings it back with its load. Click to pay.` }; }   // Build 375
     if (t.t === 'truck' && S.isFreightBay(this.state, tbH)) { const tier = S.truckTier(this.state, tbH), n = S.truckOf(this.state, tbH)?.bed?.length || 0; return { title: `Freight bay: ${tier.name.toLowerCase()}`, sub: `${n} / ${tier.slots} crates for the station.`, help: 'Load it with crates (by hand, the forklift or a crate pusher), then drive it to the railway station, where the trains take what the trucks can\'t sell at full price. It never leaves at night on its own. Click it for the freight bay\'s catalogue.' }; }   // Build 373
     if (t.t === 'truck') { const tier = S.truckTier(this.state, tbH), n = S.truckOf(this.state, tbH)?.bed?.length || 0; return { title: (tbH ? S.TRUCK_ORDINAL[tbH] + ' truck: ' : '') + tier.name, sub: `${n} / ${tier.slots} crates on the bed.`, help: 'Carry a crate to it and click to load. It leaves at night with what is loaded and is back empty by morning.' }; }
     if (this.state.truck && S.inBayOf(this.state, x, y) && t.t === 'grass' && !t.tilled && !t.obj) return { title: 'Loading bay', sub: 'Gravel beside the truck: click with empty hands to set a crate here.', help: 'Crates are free. A hopper beside one tips into it as the belt runs, and a belt can end at one. Hold on a crate to lift it and carry it to the truck; any crate with something in it goes on.' };
@@ -891,6 +907,7 @@ export class Game {
   }
   update(dt, now) {
     const s = this.state;
+    if (this.jail) { this.ui.renderGuide(); return this.updateJail(dt); }   // Build 375
     if (this.drive) { this.ui.renderGuide(); return this.updateDrive(dt); }   // Build 374: on the road, the drive is all there is (the notebook put away)
     if (this.title) {   // the title screen: the farm stands still while the view drifts slowly between the house and the well
       const ww = s.world.w * T, wh = s.world.h * T, k = now / 1000;
@@ -1279,6 +1296,7 @@ export class Game {
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null, this.crewLooks()); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
+    if (this.jail) { const J = this.jail; return J.phase === 'cell' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
     if (this.drive) { const D = this.drive; return drawRoad(this.ctx, this.vw, this.vh, D.d, now, { T, load: D.load, slots: D.slots, caught: D.caught, hint: D.d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' }); }   // Build 374
     const ctx = this.ctx, s = this.state, w = s.world;
     const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);

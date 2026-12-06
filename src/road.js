@@ -32,7 +32,15 @@ export function trafficAt(t, dir = 1, d = null) {
 // A drive: dir 1 to the station, -1 home. The car starts at the gate (or the station) in its lane, still
 export function newDrive(level = 0, dir = 1) { return { level, dir, t: 0, x: dir > 0 ? 1 : LENGTH - 1, y: 0.75 * dir, heading: dir > 0 ? 0 : Math.PI, speed: 0, over: { speed: 0, side: 0, off: 0 }, stopped: false, tractors: [], done: null }; }
 const SLACK = { speed: 5, overFor: 1, sideFor: 1.5, offFor: 0.6 };   // km/h over the limit allowed, and how long a slip may last
-// one step: input { up, down, left, right } (booleans); returns null, or { done: 'arrived' } or { done: 'arrest', why }
+// Build 375: a collision is two boxes touching exactly as they are drawn: yours turned to its heading, the others square to
+// the road (their length along it, their width across). The separating-axis test on the four edge directions
+export function corners(x, y, heading, len, wid) { const c = Math.cos(heading), s = Math.sin(heading), l = len / 2, w = wid / 2; return [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]); }
+export function boxesTouch(A, B) {
+  for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x0, y0] = P[i], [x1, y1] = P[(i + 1) % 4], nx = y0 - y1, ny = x1 - x0;
+    const pa = A.map(([x, y]) => x * nx + y * ny), pb = B.map(([x, y]) => x * nx + y * ny); if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false; }
+  return true;
+}
+// one step: input { up, down, left, right } (booleans); returns null, or { done: 'arrived' } or { done: 'arrest', why, crime }
 export function stepDrive(d, input, dt) {
   if (d.done) return d.done; const V = VEHICLES[Math.min(VEHICLES.length - 1, d.level || 0)];
   d.t += dt;
@@ -46,19 +54,22 @@ export function stepDrive(d, input, dt) {
   const kmh = Math.abs(d.speed) * KMH, ahead = (x0, x1) => d.dir > 0 ? px < x0 && d.x >= x0 : px > x1 && d.x <= x1;
   // the rules
   if (kmh > limitAt(d.x) + SLACK.speed) d.over.speed += dt; else d.over.speed = 0;
-  if (d.over.speed > SLACK.overFor) return arrest(d, `Doing ${Math.round(kmh)} in a ${limitAt(d.x)} zone`);
+  if (d.over.speed > SLACK.overFor) return arrest(d, `Doing ${Math.round(kmh)} in a ${limitAt(d.x)} zone`, 'speed', { over: Math.round(kmh - limitAt(d.x)), limit: limitAt(d.x) });
   if (Math.sign(d.y) === -d.dir && Math.abs(d.y) > 0.3) d.over.side += dt; else d.over.side = 0;
-  if (d.over.side > SLACK.sideFor) return arrest(d, 'Driving on the wrong side of the road');
+  if (d.over.side > SLACK.sideFor) return arrest(d, 'Driving on the wrong side of the road', 'side');
   if (Math.abs(d.y) > ROAD_HALF - 0.2) d.over.off += dt; else d.over.off = 0;
-  if (d.over.off > SLACK.offFor) return arrest(d, 'Driving off the road');
+  if (d.over.off > SLACK.offFor) return arrest(d, 'Driving off the road', 'off');
   const stopLine = d.dir > 0 ? STOP_X : STOP_X + 4, lightLine = d.dir > 0 ? LIGHT_X : LIGHT_X + 3;
   if (Math.abs(d.x - stopLine) < 3 && kmh < 3) d.stopped = true;
-  if (ahead(stopLine, stopLine) && !d.stopped) return arrest(d, 'Through the stop sign without stopping');
-  if (ahead(lightLine, lightLine) && lightAt(d.t) === 'red') return arrest(d, 'Through a red light');
+  if (ahead(stopLine, stopLine) && !d.stopped) return arrest(d, 'Through the stop sign without stopping', 'stop');
+  if (ahead(lightLine, lightLine) && lightAt(d.t) === 'red') return arrest(d, 'Through a red light', 'red');
   if (Math.abs(d.x - stopLine) > 6) d.stopped = false;
-  for (const c of trafficAt(d.t, d.dir, d)) if (Math.abs(c.x - d.x) < (c.len + V.len) / 2 - 0.1 && Math.abs(c.y - d.y) < (c.wid + V.wid) / 2 - 0.05) return arrest(d, c.tractor ? 'Ran into a tractor' : 'Crashed into another car');
+  const me = corners(d.x, d.y, d.heading, V.len, V.wid);
+  for (const c of trafficAt(d.t, d.dir, d)) if (Math.abs(c.x - d.x) < 4 && boxesTouch(me, corners(c.x, c.y, 0, c.len, c.wid))) return arrest(d, c.tractor ? 'Ran into a tractor' : 'Crashed into another car', c.tractor ? 'tractor' : 'car', { at: contact(me, c), hit: c.id });
   if (d.dir > 0 ? d.x >= LENGTH : d.x <= 0) { d.done = { done: 'arrived' }; return d.done; }
-  if (d.dir > 0 ? d.x < -1 : d.x > LENGTH + 1) return arrest(d, 'Driving the wrong way');
+  if (d.dir > 0 ? d.x < -1 : d.x > LENGTH + 1) return arrest(d, 'Driving the wrong way', 'wrong');
   return null;
 }
-function arrest(d, why) { d.done = { done: 'arrest', why }; d.speed = 0; return d.done; }
+// where they touched: the corner of yours nearest the other's middle, pulled halfway to its edge
+function contact(me, c) { const [x, y] = me.reduce((a, p) => Math.hypot(p[0] - c.x, p[1] - c.y) < Math.hypot(a[0] - c.x, a[1] - c.y) ? p : a); return { x: Math.max(c.x - c.len / 2, Math.min(c.x + c.len / 2, x)), y: (y + Math.max(c.y - c.wid / 2, Math.min(c.y + c.wid / 2, y))) / 2 }; }
+function arrest(d, why, crime, more = {}) { d.done = { done: 'arrest', why, crime, ...more }; d.speed = 0; return d.done; }

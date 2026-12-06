@@ -4315,8 +4315,29 @@ await test('Build 374: the road to the station: a careful driver gets there both
   const s = newFarm(31); s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; S.parkTruck(s, 3); const T = S.truckSpotOf(s, 3);
   s.player.x = T.x + 20; s.player.y = T.y; assert.match(S.startDrive(s).msg, /Too far/);
   s.player.x = T.x - 0.5; s.player.y = T.y + 1; const st = S.startDrive(s); assert.ok(st.ok, st.msg); assert.equal(st.load, 1); assert.equal(s.truck4.at, 'road'); assert.match(S.startDrive(s).msg, /out on the road/);
-  const m0 = s.minutes, e = S.endDrive(s, { done: 'arrest', why: 'Through a red light' }); assert.ok(Math.abs(s.minutes - m0 - CONFIG.market.travelMinutes) < 2, `an hour: ${s.minutes - m0}`); assert.match(e.msg, /red light/); assert.equal(s.truck4.at, undefined); assert.equal(s.truck4.bed.length, 1);
+  const m0 = s.minutes, e = S.endDrive(s, { done: 'arrest', why: 'Through a red light' }); assert.ok(Math.abs(s.minutes - m0 - CONFIG.market.travelMinutes - CONFIG.freight.bail.cellHours * 60) < 2, `the hour and the cell: ${s.minutes - m0}`); assert.ok(e.bail > 0); assert.equal(s.truck4.at, undefined); assert.equal(s.truck4.bed.length, 1); assert.match(s.truck4.impound.why, /red light/); delete s.truck4.impound;
   S.startDrive(s); const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.truck4.freight, true); assert.equal(back.truck4.at, undefined, 'a drive the tab closed on: home');
+});
+await test('Build 375: the police: crashes are the drawn boxes touching (yours turned as it is); bail is a share of the load by the offence, with a floor; impounded with its load until paid; the cell takes hours', async () => {
+  const RD = await import('../src/road.js'), B = CONFIG.freight.bail;
+  const at = (x, y, h, l, w) => RD.corners(x, y, h, l, w);
+  assert.ok(!RD.boxesTouch(at(0, 0, 0, 2, 1), at(2.01, 0, 0, 2, 1)), 'a hair apart: no crash'); assert.ok(RD.boxesTouch(at(0, 0, 0, 2, 1), at(1.99, 0, 0, 2, 1)), 'a hair over: a crash');
+  assert.ok(!RD.boxesTouch(at(0, 0, 0, 2, 1), at(0, 1.01, 0, 2, 1)) && RD.boxesTouch(at(0, 0, 0, 2, 1), at(0, 0.99, 0, 2, 1)), 'side by side the same');
+  assert.ok(!RD.boxesTouch(at(0, 0, Math.PI / 4, 2, 1), at(1.5, 1.2, 0, 1, 1)), 'turned: its corners are where they are drawn, not a square around it');
+  assert.ok(RD.boxesTouch(at(0, 0, Math.PI / 4, 2, 1), at(0.9, 0.9, 0, 0.6, 0.6)));
+  const d = RD.newDrive(0, 1); let c = null; for (let t = 10; t < 60 && !c; t += 0.25) { c = RD.trafficAt(t, 1, d).find(c => !c.tractor && c.x > 20 && c.x < 150); if (c) { d.t = t; d.x = c.x - 3.2; } }
+  d.y = 0.1; d.heading = -0.35; d.speed = 2.5; let r = null; for (let i = 0; i < 200 && !r; i++) r = RD.stepDrive(d, {}, 0.02);
+  assert.equal(r.crime, 'car'); assert.ok(Math.abs(r.at.x - d.x) < 2 && Math.abs(r.at.y + 0.75) < 0.6, 'the sparks where they touched');
+  // bail: by the offence; speeding by how far over
+  assert.equal(S.bailRate({ crime: 'stop' }), 0.03); assert.equal(S.bailRate({ crime: 'car' }), 0.1); assert.ok(S.bailRate({ crime: 'speed', over: 6 }) < S.bailRate({ crime: 'speed', over: 30 })); assert.equal(S.bailRate({ crime: 'speed', over: 500 }), B.speed.cap);
+  const s = newFarm(41), sp = Object.keys(s.species)[0]; s.truck4 = { level: 0, bed: [{ items: [{ species: sp, q: 1, qty: 40 }] }], freight: true }; S.parkTruck(s, 3);
+  assert.equal(S.bailFor(s, { crime: 'side' }), B.min, 'a light load: the floor'); assert.ok(S.bailFor(s, { crime: 'car' }) > S.bailFor(s, { crime: 'stop' }));
+  for (let k = 0; k < 5; k++) s.truck4.bed.push({ items: [{ species: sp, q: 3, qty: 40000 }] }); const v = S.freightLoadValue(s); assert.ok(v * 0.05 > B.min, `a big load: ${v}`); assert.equal(S.bailFor(s, { crime: 'side' }), Math.round(v * 0.05));
+  const T = S.truckSpotOf(s, 3); s.player.x = T.x - 0.5; s.player.y = T.y + 1; S.startDrive(s); const m0 = s.minutes, n0 = s.truck4.bed.length;
+  const a = S.endDrive(s, { done: 'arrest', why: 'Through a red light', crime: 'red' }); assert.equal(a.bail, Math.round(v * 0.06)); assert.ok(Math.abs(s.minutes - m0 - CONFIG.market.travelMinutes - B.cellHours * 60) < 2);
+  assert.equal(s.truck4.impound.bail, a.bail); assert.ok(!S.loadBays(s).includes(3), 'away from the bay'); assert.match(S.startDrive(s).msg, /Impounded/);
+  const back = deserialize(serialize(s)); S.migrate(back); assert.equal(back.truck4.impound.bail, a.bail, 'still impounded after a reload');
+  s.money = a.bail - 1; assert.ok(!S.payBail(s).ok); s.money = a.bail + 10; assert.ok(S.payBail(s).ok); assert.equal(s.money, 10); assert.equal(s.truck4.impound, undefined); assert.equal(s.truck4.bed.length, n0, 'the load comes back'); assert.ok(S.loadBays(s).includes(3));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
