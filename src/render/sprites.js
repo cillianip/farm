@@ -696,7 +696,7 @@ export function fitIcon(key, img) {
 }
 export const pumpIcon = (level = 0) => fitIcon(`pump${level}`, pumpSprite(level, 0));
 export const stationIcon = kind =>   // a digit on a tiered machine (picker2) picks its tier
-  kind === 'desal' ? fitIcon('desal', desalSprite(true, 0)) : kind === 'cistern' ? fitIcon('cistern', cisternSprite(3, true)) : kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'bin' ? fitIcon('bin', crateSprite(0, true, 2)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'fueltank' ? fitIcon('fueltank', fuelTankSprite(3)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : kind === 'solar' ? fitIcon('solar', solarSprite(2)) : kind === 'battery' ? fitIcon('battery', batterySprite(3)) : kind === 'cable' ? cableSprite(10, true) : lineSprite(10, false);
+  kind === 'coverrail' ? fitIcon('coverrail', coverRailSprite(2)) : kind === 'desal' ? fitIcon('desal', desalSprite(true, 0)) : kind === 'cistern' ? fitIcon('cistern', cisternSprite(3, true)) : kind === 'splitter' ? splitterSprite() : kind === 'filter' ? filterSprite() : kind === 'gate' ? gateSprite() : kind === 'dcrate' ? fitIcon('dcrate', crateSprite(0, true)) : kind === 'bin' ? fitIcon('bin', crateSprite(0, true, 2)) : kind === 'truck' || kind === 'truck1' || kind === 'truck2' ? fitIcon('truck', truckSprite(0)) : /^generator\d?$/.test(kind) ? fitIcon(kind, generatorSprite(0, +kind.slice(9) || 0)) : /^picker\d?$/.test(kind) ? fitIcon(kind, pickerSprite(0, false, +kind.slice(6) || 0)) : /^planter\d?$/.test(kind) ? fitIcon(kind, planterSprite(0, false, +kind.slice(7) || 0)) : kind === 'fueltank' ? fitIcon('fueltank', fuelTankSprite(3)) : kind === 'pusher' ? fitIcon('pusher', pusherSprite(0)) : kind === 'pallet' ? fitIcon('pallet', palletSprite(2)) : kind === 'hopper' ? fitIcon('hopper', hopperSprite(false)) : /^dryer\d?$/.test(kind) ? fitIcon(kind, dryerSprite(0, false, +kind.slice(5) || 0)) : kind === 'belt' ? beltSprite(10, 1, 0) : kind === 'solar' ? fitIcon('solar', solarSprite(2)) : kind === 'battery' ? fitIcon('battery', batterySprite(3)) : kind === 'cable' ? cableSprite(10, true) : lineSprite(10, false);
 // Belt: a dark rubber band on a frame, 8 wide, running to each neighbour in `mask` (1 up, 2 right, 4 down, 8 left),
 // drawn over pipe and line. `dir` is the way it carries (0 up, 1 right, 2 down, 3 left; -1 still): chevrons point
 // that way and `frame` (0–3) slides them along. A still belt shows plain treads.
@@ -1286,6 +1286,22 @@ export function contractPalletSprite(fills = [0, 0, 0, 0], cols = ['#c8935a'], d
     box(2, 6, 6, 6, 2); box(9, 6, 6, 6, 3);   // the back pair
     box(1, 11, 7, 6, 0); box(8, 11, 7, 6, 1);   // the front pair
     P.rect(10, 13, 4, 4, done ? '#e8f6d8' : '#f5efd8'); if (done) { P.px(11, 15, '#2f8a3a'); P.px(12, 16, '#2f8a3a'); P.px(13, 14, '#2f8a3a'); } else { P.rect(11, 14, 2, 1, '#9a8a6a'); P.rect(11, 16, 2, 1, '#9a8a6a'); P.px(13, 13, '#d9453d'); }   // the order slip
+  });
+}
+// Build 390: the cover rail (16×20): a steel rail on two short legs with a drum across it, a green motor at one end.
+// `fill` 0 is an empty drum (bare steel), 1 some fleece wound on, 2 a fat white roll; `out` shows the fleece run off the
+// drum down to the ground, as it does while it has beds covered.
+export function coverRailSprite(fill = 0, out = false) {
+  return sprite(`coverrail${fill}${out ? 'o' : ''}`, 16, 20, P => {
+    P.rect(1, 18, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(1, 15, 14, 2, PAL.metalDark); P.rect(1, 15, 14, 1, PAL.metal);                                 // the rail
+    P.rect(2, 9, 2, 7, PAL.metalDark); P.rect(12, 9, 2, 7, PAL.metalDark); P.px(2, 9, PAL.metal); P.px(12, 9, PAL.metal);   // legs
+    const r = [1, 2, 3][fill], top = 10 - r, h = 2 * r + 1;
+    if (fill) { P.rect(3, top, 10, h, '#cdd6e1'); P.rect(3, top, 10, 1, '#ffffff'); P.rect(3, top + 1, 10, Math.max(1, h - 3), '#eef2f7'); P.rect(3, top + h - 1, 10, 1, '#aab6c6'); }   // the fleece on the drum
+    else { P.rect(3, 9, 10, 2, PAL.metal); P.rect(3, 9, 10, 1, PAL.metalLight); }                     // bare drum
+    P.rect(2, 9, 1, 2, PAL.metalLight); P.rect(13, 9, 1, 2, PAL.metalLight);                          // its hubs
+    P.rect(12, 4, 4, 4, '#2f6b3a'); P.rect(12, 4, 4, 1, '#4f9a5a'); P.px(15, 6, '#f6c453');             // the motor
+    if (out) for (let y = 11; y < 15; y++) P.rect(4, y, 8, 1, y % 2 ? 'rgba(246,249,252,0.8)' : 'rgba(214,224,236,0.8)');   // fleece running off it
   });
 }
 // Build 198: the crate pusher (16×20): a squat steel housing on skids, a red motor on its back, a hazard stripe, and a ram

@@ -91,6 +91,7 @@ export function itemName(it, species) {
   if (it.kind === 'planter') return CONFIG.power.planter.tiers[Math.min(2, it.level || 0)].name;
   if (it.kind === 'hopper') return 'Hopper';
   if (it.kind === 'pusher') return 'Crate pusher';
+  if (it.kind === 'coverrail') return 'Cover rail';
   if (it.kind === 'pallet') return 'Contract pallet';
   if (it.kind === 'dryer') return CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, it.level || 0)].name;
   if (it.kind === 'chest') return CONFIG.chest.field.tiers[Math.min(CONFIG.chest.field.tiers.length - 1, it.level || 0)].name;

@@ -42,7 +42,7 @@ export function titleFor(lifetime) {
 }
 // Machines sell second-hand (Build 171: moved here from sim.js): the cart pays `crate.secondHand` of the list price,
 // a shopper at your stall up to `market.sell.usedWorth` of it
-export const SELLABLE = ['sprinkler', 'pump', 'generator', 'fueltank', 'desal', 'cistern', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'pipe', 'line', 'belt', 'chest', 'dcrate'];
+export const SELLABLE = ['sprinkler', 'pump', 'generator', 'fueltank', 'desal', 'cistern', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'pipe', 'line', 'belt', 'chest', 'dcrate', 'coverrail'];
 export function listPrice(it) {
   const C = CONFIG;
   switch (it.kind) {
@@ -55,6 +55,7 @@ export function listPrice(it) {
     case 'picker': return C.power.picker.tiers[Math.min(2, it.level || 0)].price;
     case 'planter': return C.power.planter.tiers[Math.min(2, it.level || 0)].price;
     case 'hopper': return C.power.hopper.price;
+    case 'coverrail': return C.power.coverrail.price;   // Build 390
     case 'dryer': return C.power.dryer.tiers[Math.min(C.power.dryer.tiers.length - 1, it.level || 0)].price;
     case 'chest': return C.chest.field.tiers[Math.min(C.chest.field.tiers.length - 1, it.level || 0)].price;
     case 'splitter': return C.power.splitter.price;

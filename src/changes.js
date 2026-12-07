@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 391, lines: ["A bed cover slows a crop a tenth in fine weather again, as it first did", "Cover rail (Power): like a sensor, it covers the beds around it", "the moment frost, hail or a storm comes, and rolls them in after"] },
   { build: 390, lines: ['The haulier only takes loads to the station yard, on days with no train', 'On train days you go yourself: the yard onto the train, the waybill', 'The haulage contract costs $750K'] },
   { build: 389, lines: ['Hens sit next to their coop in the catalogue', "A crop's card says what its clean water counts: its whole life so far"] },
   { build: 388, lines: ['Rain waters the beds while it falls, not only overnight', 'The churn takes milk by belt and wraps butter with paper from its line', 'Switch the haulier on or off at the freight bay'] },

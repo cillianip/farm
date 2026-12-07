@@ -171,7 +171,25 @@ export function weatherGrowth(state, g, covered = false) {
   const season = seasonIndex(state), wx = weatherToday(state), S = CONFIG.weatherEvents.slow, hardy = g?.traits?.frostHardy ? 1 : (g?.hardiness || 0) * 0.5;
   let k = CONFIG.seasons.growth[season] * warmthGrowth(g, season);
   if (wx) { if (wx.frost) k *= 1 - (1 - S.frost) * (1 - hardy); if (wx.snow) k *= 1 - (1 - (wx.closed === 'blizzard' ? S.blizzard : S.snow)) * (1 - hardy); if (wx.storm) k *= S.storm; if (wx.hail) k *= S.hail; }
-  return covered && k < 1 ? 1 - (1 - k) * (1 - CONFIG.cover.keep) : k;
+  return covered ? Math.min(CONFIG.cover.growth, k < 1 ? 1 - (1 - k) * (1 - CONFIG.cover.keep) : k) : k;   // Build 390: never past `cover.growth` under one
+}
+// Build 391: the cover rail, a sensor, not a forecast. On powered line, with bed covers loaded, it lays one over each bed in
+// its reach while the weather is on it (frost, hail, a storm; cold or snow, where a cover helps the crop grow) and rolls it
+// back in once it has passed. The night's weather is rolled at bedtime, and the rail covers up before it strikes.
+// Covers it finds on its beds become its own.
+export const railBeds = (state, x, y) => { const r = CONFIG.power.coverrail.radius, out = []; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const b = tileAt(state.world, x + dx, y + dy); if (b?.tilled && !b.obj) out.push(b); } return out; };
+export function railWants(state, t) { const g = t.crop && !t.crop.dead ? state.species[t.crop.speciesId]?.genome : null, wx = weatherToday(state); return !!(wx && (wx.hail || wx.storm || (wx.frost && !g?.traits?.frostHardy))) || weatherGrowth(state, g, true) > weatherGrowth(state, g, false); }
+const RAIL_AT = new WeakMap();
+export function coverRailPass(state) {
+  for (const { x, y, t } of machineTiles(state, 'coverrail')) {
+    const o = t.obj; if (o.off || !machinePowered(state, x, y)) continue;
+    for (const b of railBeds(state, x, y)) { const want = railWants(state, b); if (want && !b.cover && o.covers > 0) { b.cover = true; o.covers--; } else if (!want && b.cover) { b.cover = false; o.covers = (o.covers || 0) + 1; } }
+  }
+}
+export function loadRail(state, slotIndex, x, y) {
+  const t = tileAt(state.world, x, y), o = t?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'coverrail' || it?.kind !== 'cover') return fail('');
+  const room = CONFIG.power.coverrail.holds - (o.covers || 0), n = Math.min(room, it.qty); if (n <= 0) return fail(`It holds ${CONFIG.power.coverrail.holds} covers`);
+  removeFromSlot(state.inventory, slotIndex, n); o.covers = (o.covers || 0) + n; coverRailPass(state); return { ok: true, msg: '', float: `${n} cover${n === 1 ? '' : 's'} in` };
 }
 // The night's weather on the crops. Covered beds and dead crops are spared. Returns what happened, for the morning.
 function weatherDamage(state, wx, r) {
@@ -488,6 +506,7 @@ export function drainNeeds(state, dtMinutes, asleep = false) {
 export function tick(state, dtMinutes, opts = {}) {
   const C = CONFIG.crop, w = state.world, now = state.minutes, dtH = dtMinutes / 60;
   drainNeeds(state, dtMinutes, !!opts.asleep);
+  { const k = Math.floor(state.minutes / 10); if (RAIL_AT.get(state) !== k) { RAIL_AT.set(state, k); coverRailPass(state); } }   // Build 390: the cover rails, every ten minutes
   if (state.market?.at) M.marketTick(state, dtMinutes);
   const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
@@ -913,6 +932,7 @@ export function useItem(state, slotIndex, x, y) {
     if (!hasRoom(state.inventory, { kind: 'cover', qty: 1 })) return fail('No pocket free for the cover');
     addItem(state.inventory, { kind: 'cover', qty: 1 }); t.cover = false; return { ok: true, msg: '', float: 'Cover off' };
   }
+  if (item.kind === 'cover' && t.obj?.kind === 'coverrail') return loadRail(state, slotIndex, x, y);   // Build 390
   if (item.kind === 'cover') {
     if (!t.tilled) return fail('A cover goes over a bed');
     if (t.cover) return fail('Already covered');
@@ -941,8 +961,8 @@ export function useItem(state, slotIndex, x, y) {
       return { ok: true, msg: '', float: 'Picked up' };
     }
     if (t.obj && (isBig(t.obj) || isBigPart(t.obj))) return fail(`The crew moves the ${BIG[bigKind(bigAt(state, x, y)?.o)]?.().name || 'it'}: click it`);   // Build 307
-    if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.hens?.length || t.obj.herd?.length || t.obj.milk?.length || t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : 'No pocket free'); }   // Build 171: the fuel in its tank comes back with it, or it stays put
-      if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; t.obj = null; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
+    if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.hens?.length || t.obj.herd?.length || t.obj.milk?.length || t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel })) || (t.obj.covers > 0 && addItem(trial, { kind: 'cover', qty: t.obj.covers }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : t.obj.covers > 0 ? 'No pocket free for it and its covers' : 'No pocket free'); }   // Build 390: a cover rail's covers come back with it   // Build 171: the fuel in its tank comes back with it, or it stays put
+      if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; if (t.obj.covers > 0) addItem(state.inventory, { kind: 'cover', qty: t.obj.covers }); t.obj = null; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
     // the belt sits over pipe and line, so the hoe lifts it first
     if (t.belt) { if (t.load?.length) return fail('Empty it first'); if (!hasRoom(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); t.belt = false; delete t.bt; t.load = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Belt up' }; }
     if (t.kfloor) { if (!hasRoom(state.inventory, { kind: 'kfloor', qty: 1 })) return fail('No pocket free'); addItem(state.inventory, { kind: 'kfloor', qty: 1 }); t.kfloor = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Floor up' }; }   // Build 242: the floor first, then what runs under it   // Build 342: no energy: moving your own floor isn't work
@@ -1169,14 +1189,14 @@ export function useItem(state, slotIndex, x, y) {
     t.obj = { kind: 'pusher' }; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: machinePowered(state, x, y) ? 'Set a crate against it: each one that fills goes onto the truck' : 'No power yet: the line under it needs a generator', float: 'Set' };
   }
-  if (item.kind === 'picker' || item.kind === 'hopper' || item.kind === 'dryer' || item.kind === 'planter') {
-    if (!t.line || t.obj) return fail(t.obj ? 'Something stands there' : `A ${item.kind} stands on the power line`);
+  if (item.kind === 'picker' || item.kind === 'hopper' || item.kind === 'dryer' || item.kind === 'planter' || item.kind === 'coverrail') {
+    if (!t.line || t.obj) return fail(t.obj ? 'Something stands there' : item.kind === 'coverrail' ? 'A cover rail stands on the power line' : `A ${item.kind} stands on the power line`);
     if (t.belt) return fail('Not on the belt: beside it');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.obj = item.kind === 'dryer' ? { kind: 'dryer', level: item.level || 0, held: [], out: [], doing: null } : item.kind === 'planter' ? { kind: 'planter', level: item.level || 0, seeds: [], bags: [] } : item.kind === 'picker' ? { kind: 'picker', level: item.level || 0, held: [] } : { kind: item.kind, held: [] }; state.lineRev = (state.lineRev || 0) + 1;
+    t.obj = item.kind === 'coverrail' ? { kind: 'coverrail', covers: 0 } : item.kind === 'dryer' ? { kind: 'dryer', level: item.level || 0, held: [], out: [], doing: null } : item.kind === 'planter' ? { kind: 'planter', level: item.level || 0, seeds: [], bags: [] } : item.kind === 'picker' ? { kind: 'picker', level: item.level || 0, held: [] } : { kind: item.kind, held: [] }; state.lineRev = (state.lineRev || 0) + 1;
     const beltBy = N4.some(([dx, dy]) => tileAt(state.world, x + dx, y + dy)?.belt);
-    return { ok: true, msg: machinePowered(state, x, y) ? item.kind === 'planter' ? 'Load it with seeds, and bags if you have them: it plants the empty beds around it. P shows what every planter sows' : beltBy ? '' : item.kind === 'picker' ? 'Lay belt beside it to a hopper, or empty it by hand' : item.kind === 'dryer' ? 'Run belt to it, or load it by hand; belt leading away carries what it dries' : 'Run belt to it from the pickers' : linePowered(state, x, y) ? 'No power: the generator runs all it can' : 'Dead: no generator on this line', float: 'Set' };
+    return { ok: true, msg: machinePowered(state, x, y) ? item.kind === 'coverrail' ? 'Load it with bed covers: it lays them over the beds around it when the weather turns' : item.kind === 'planter' ? 'Load it with seeds, and bags if you have them: it plants the empty beds around it. P shows what every planter sows' : beltBy ? '' : item.kind === 'picker' ? 'Lay belt beside it to a hopper, or empty it by hand' : item.kind === 'dryer' ? 'Run belt to it, or load it by hand; belt leading away carries what it dries' : 'Run belt to it from the pickers' : linePowered(state, x, y) ? 'No power: the generator runs all it can' : 'Dead: no generator on this line', float: 'Set' };
   }
   if (item.kind === 'pipe') {   // on open ground, or under a bed: the bed stays a bed
     if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track) return fail('Pipe goes on clear ground');
@@ -1763,7 +1783,7 @@ export function crewNight(state) {
 }
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'churn' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
+export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'coverrail' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'churn' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1776,7 +1796,7 @@ export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
 export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
-export const machineTier = o => o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'churn' ? { name: 'Butter churn', power: CONFIG.kitchen.churn.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
+export const machineTier = o => o.kind === 'coverrail' ? { name: 'Cover rail', power: CONFIG.power.coverrail.power, radius: CONFIG.power.coverrail.radius } : o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'churn' ? { name: 'Butter churn', power: CONFIG.kitchen.churn.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {
@@ -2881,7 +2901,7 @@ export function sleep(state, opts = {}) {
       wx.closed = wx.storm && cr.chance(C.storm) ? 'gale' : wx.snow && cr.chance(C.snow) ? 'blizzard' : wx.frost && cr.chance(C.frost) ? 'ice' : null;
       if (wx.closed) note('town', CLOSED_WORDS[wx.closed] + (state.market?.at ? ' You can still go home.' : '')); }
     state.weather = wx; report.weather = wx; report.rain = wx.rain;
-    report.harm = weatherDamage(state, wx, r);
+    coverRailPass(state); report.harm = weatherDamage(state, wx, r);   // Build 391: the cover rails feel it come and cover up before it strikes
     state.forecast = forecastFor(wDay + 1, r); report.forecast = state.forecast;
   }
   if (seasonDay(state) === 1) { report.season = seasonName(state); note('season', `${report.season} has come.${report.season === 'Winter' ? ' Crops grow slower in the cold.' : report.season === 'Summer' ? ' Crops drink more in the heat.' : report.season === 'Spring' ? ' Crops grow a little faster, and it rains more.' : ''}`); }

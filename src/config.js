@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 390,
+  build: 391,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -95,7 +95,10 @@ export const CONFIG = {
     gate: { price: 150 },
     // Build 198: the crate pusher stands on powered line on the bay's gravel; a full crate touching it goes onto the truck while
     // it has a slot, and an empty is set down in its place. Sold after the medium truck; each one more dear by `extraGrowth`.
-    pusher: { name: 'Crate pusher', price: 2500, power: 1, extraGrowth: 1.6 } },
+    pusher: { name: 'Crate pusher', price: 2500, power: 1, extraGrowth: 1.6 },
+    // Build 390: the cover rail: on power line beside a block, it holds bed covers and lays them over the beds in `radius`
+    // while frost, hail, a storm or the cold is on them (Build 391: a sensor, not a forecast)
+    coverrail: { name: 'Cover rail', price: 1500, power: 1, radius: 4, holds: 80 } },
   // Flow has a range in tiles, like a signal. The well gives `wellHead` tiles of flow to the pipe leaving it; every tile
   // travelled costs 1; where the pipe splits, each branch gets what it asks for (the sprinklers and tiles beyond it) and
   // what none asked for is shared evenly, so a short stub never starves a long run; a sprinkler drinks its
@@ -192,7 +195,7 @@ export const CONFIG = {
   // takes one hit; only a weak one dies. Covered beds (Build 114) are spared. hardiness softens frost; frost-hardy is immune.
   // Bed covers (Build 114): a fleece pegged over a bed. It spares the crop frost, hail and storm wind, lets rain and
   // sprinklers through, and costs `growth` of its speed while it is on: leave it on in fine weather and you pay for it.
-  cover: { packSize: 6, price: 6, keep: 0.75 },   // Build 344: a cover gives back this share of the growth cold and bad weather take; in fine weather it costs nothing
+  cover: { packSize: 6, price: 6, keep: 0.75, growth: 0.9 },   // Build 344: a cover gives back this share of the growth cold and bad weather take   // Build 390: and, as in Build 114, it never grows faster than `growth` under one: a fleece left on in fine weather costs a tenth
   weatherEvents: { swing: [0.3, 2.2], maxOdds: 0.9,
     chances: [{ storm: 0.08 }, { heat: 0.18 }, { storm: 0.12 }, { frost: 0.3, hail: 0.1 }],   // spring, summer, autumn, winter (rain/snow is seasons.rain)
     frost: { health: 22, growth: 14, seedling: 1.6, nip: 0.6 },   // Build 187: growth 8 → 14, and `nip`: the chance a frost leaves lasting damage (× (1 − hardiness))

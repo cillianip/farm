@@ -79,7 +79,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'sprinkler') src = sprinklerSprite(item.level || 0, 0);
   else if (item.kind === 'pipe') src = pipeSprite(10);
   else if (item.kind === 'pump') src = pumpIcon(item.level || 0);
-  else if (['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet'].includes(item.kind)) src = stationIcon(item.level && ['generator', 'picker', 'planter', 'dryer'].includes(item.kind) ? item.kind + item.level : item.kind);
+  else if (['generator', 'line', 'belt', 'picker', 'hopper', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet', 'coverrail'].includes(item.kind)) src = stationIcon(item.level && ['generator', 'picker', 'planter', 'dryer'].includes(item.kind) ? item.kind + item.level : item.kind);
   else if (item.kind === 'chest') src = chestSprite(false, false, item.level || 0);
   else if (item.kind === 'seedrack') src = seedRackIcon();   // Build 195
   else if (item.kind === 'compostbin') src = compostBinIcon();
@@ -343,6 +343,8 @@ export class UI {
       html += `<div class="pc-note">Set it on the gravel of the loading bay. Crops a contract still needs go on it, and the truck takes them each night without using a crate slot.</div>`;
     } else if (it.kind === 'pusher') {   // Build 198
       html += `<div class="pc-row"><span>Ships</span><span>full crates</span></div><div class="pc-row"><span>Draws</span><span>${CONFIG.power.pusher.power} power</span></div><div class="pc-note">Stands on powered line on the gravel of the loading bay. Each crate touching it that fills goes onto the truck while it has a slot, and an empty takes its place. Half-full crates wait for you.</div>`;
+    } else if (it.kind === 'coverrail') {   // Build 390
+      const R = CONFIG.power.coverrail; html += `<div class="pc-row"><span>Reach</span><span>${R.radius} tiles each way</span></div><div class="pc-row"><span>Holds</span><span>${R.holds} bed covers</span></div><div class="pc-row"><span>Draws</span><span>${R.power} power</span></div><div class="pc-note">Set it on powered line beside the beds and click it with bed covers. It covers the beds the moment frost, hail or a storm comes (or the cold, where a cover helps), night or day, and rolls them back in once it has passed.</div>`;
     } else if (it.kind === 'hopper') {
       html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.hopper.holds} crops</span></div><div class="pc-row"><span>Draws</span><span>${CONFIG.power.hopper.power} power</span></div><div class="pc-note">Stands on powered line where the belt ends: its motor drives the belt, which is why it draws more. Beside the crate it tips into the crate when the cart comes, as much as fits. Anywhere else it is a store you empty with empty hands. The hoe picks it up.</div>`;
     } else if (it.kind === 'pipe') {
