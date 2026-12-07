@@ -174,7 +174,7 @@ export class UI {
       const col = { dry: '#c98a3c', moist: '#7fb04a', wet: '#3f8fd6', soggy: '#5a4ea8' }[st];
       const note = { dry: 'Too dry to grow. Water it.', moist: 'Growing slowly. A little more water.', wet: 'Just right.', soggy: 'Waterlogged: roots can\'t breathe.' }[st];
       html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${st}</span></div>${bar(m, col)}<div class="pc-note">${note}</div>`;
-      if (m > 0) html += `<div class="pc-row"><span>Its water</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
+      if (m > 0) html += `<div class="pc-row"><span>Water in it now</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
       if (tile.fert) html += `<div class="pc-row"><span>Fertiliser</span><span>${esc(tile.fert.name)}</span></div><div class="pc-note">${esc(fertDescribe(tile.fert))}</div>`;
     }
     if (tile.crop) {
@@ -199,7 +199,7 @@ export class UI {
         if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * growRealMinutes(g) / factor : null, mins = base == null ? null : base / (1 + (f.speed || 0)); html += `<div class="pc-row"><span>Ripe in</span><span>${mins == null ? 'not growing (dry)' : f.speed && fmtMin(base) !== fmtMin(mins) ? `${fmtMin(base)} → ${fmtMin(mins)}` : fmtMin(mins)}</span></div>`; }
         if (stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
         if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
-        if (!c.unknown && c.ch > 0) { const cl = S.cleanShare(c), up = Math.round(cl * CONFIG.clean.yield * 100); html += `<div class="pc-row"><span>Clean&nbsp;water</span><span>${Math.round(cl * 100)}% of its growing${up >= 1 ? ` · +${up}% at harvest` : ''}</span></div>`; }   // Build 349 (387: one label, no +0%)
+        if (!c.unknown && c.ch > 0) { const cl = S.cleanShare(c), up = Math.round(cl * CONFIG.clean.yield * 100); html += `<div class="pc-row"><span>Grown on clean</span><span>${Math.round(cl * 100)}% of its life so far${up >= 1 ? ` · +${up}% at harvest` : ''}</span></div><div class="pc-note">The soil's water now can differ: this counts every hour it has grown.</div>`; }   // Build 349 (387: one label, no +0%; 389: says what it counts)
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;

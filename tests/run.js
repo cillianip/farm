@@ -4501,6 +4501,10 @@ await test('Build 388: rain waters the beds while it falls (clean, up to a night
   const F = ST.ensureFreight(s); F.haul = true; F.noHaul = true; s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; s.minutes = (CONFIG.freight.train.first - 1) * 1440 + 10 * 60;
   ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'switched off: it stays'); F.noHaul = false; ST.stationTick(s); assert.equal(s.truck4.at, 'haul');
 });
+await test('Build 389: the hen follows the coop in the catalogue', async () => {
+  const { catalog } = await import('../src/catalog.js'), s = newFarm(1); s.lifetime = 1e9; const ids = catalog(s).filter(i => i.group === 'Livestock').map(i => i.id);
+  assert.equal(ids.indexOf('hen'), ids.indexOf('coop') + 1); assert.ok(ids.indexOf('hen') < ids.indexOf('barn'));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
