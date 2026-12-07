@@ -51,7 +51,8 @@ export function fileWaybill(state, upTo) { const F = ensureFreight(state); if (!
 // back empty once the train has left
 function haulTick(state) {
   const F = state.freight, V = freightVehicle(state); if (V?.at === 'haul' && !trainIn(state)) delete V.at;
-  if (!F?.haul || F.hauledDay === dayOf(state) || !trainIn(state) || !V || V.at || V.impound || !V.bed?.length) return; F.hauledDay = dayOf(state);
+  // Build 388: F.noHaul: the haulier switched off at the freight bay
+  if (!F?.haul || F.noHaul || F.hauledDay === dayOf(state) || !trainIn(state) || !V || V.at || V.impound || !V.bed?.length) return; F.hauledDay = dayOf(state);
   let n = 0; while (trainSlots(state) > F.wagons.length && V.bed.length) { F.wagons.push(V.bed.shift()); n++; }
   if (n) { V.at = 'haul'; F.wagonDay = dayOf(state); F.filed = F.wagons.length; F.hauled = (F.hauled || 0) + n; F.haulOut = { day: dayOf(state), n }; }
 }

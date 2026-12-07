@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 387,
+  build: 388,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -22,7 +22,8 @@ export const CONFIG = {
   // Soil moisture 0–100 %. Each pour adds waterPerPour; the sun takes evaporationPerHour; a night takes nightDry.
   // Plants grow between growMin and 100 %, fastest between idealMin and idealMax; drought stress below droughtBelow,
   // waterlogging (roots suffocate) above soggyAbove. A second pour on a wet bed waterlogs it; the hoe turns it dry.
-  soil: { waterPerPour: 35, evaporationPerHour: 2, nightDry: 15, rainMoisture: 85, growMin: 20, idealMin: 40, idealMax: 85, droughtBelow: 15, soggyAbove: 90,
+  soil: { waterPerPour: 35, evaporationPerHour: 2, nightDry: 15, rainMoisture: 85, rainPerHour: 8,   // Build 388: rain by day waters this much an hour, up to rainMoisture
+    growMin: 20, idealMin: 40, idealMax: 85, droughtBelow: 15, soggyAbove: 90,
     // The thirst gene (0–1): a plant drinks uptakePerHour × thirst from its tile while growing, and reads the soil
     // thirstShift × (0.5 − thirst) wetter than it is, so low-thirst plants grow in drier beds and need fewer pours.
     uptakePerHour: 7, thirstShift: 24 },   // the plant's drinking, not the sun, is most of what a bed loses: thirst 0.2 ≈ 1.5 pours a day, 0.8 ≈ 4

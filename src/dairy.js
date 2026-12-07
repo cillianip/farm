@@ -5,7 +5,8 @@
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
-import { objTiles, machinePowered, inReach } from './sim.js';
+import { objTiles, machinePowered, inReach, storesFor } from './sim.js';
+import { goodsPile } from './factory.js';   // Build 388
 import { isSpoiled } from './cold.js';
 import { salePrice } from './economy.js';
 import { labelOf } from './kitchen.js';
@@ -35,6 +36,22 @@ export function churnTick(state, dtMinutes) {
     let need = C().per, first = null, q = 3; while (need > 0 && o.milk.length) { const m = o.milk[0]; first = first || m; q = Math.min(q, m.q || 0); const k = Math.min(need, m.qty); m.qty -= k; need -= k; if (!m.qty) o.milk.shift(); }
     o.out = o.out || []; const made = Math.round(state.minutes), h = o.out.find(b => b.species === first.species && (b.q || 0) === q && Math.floor(b.made / 1440) === Math.floor(made / 1440)); if (h) h.qty++; else o.out.push({ species: first.species, q, qty: 1, made });
   }
+}
+// Build 388: milk off a belt from the barn, as much as it holds (not gone off); anything else rides on
+export function churnTake(state, o, load) {
+  let moved = 0; o.milk = o.milk || [];
+  for (let i = 0; i < load.length; i++) { const it = load[i]; if (it.product !== 'milk' || isSpoiled({ kind: 'milk', made: it.made }, state.minutes)) continue; const room = C().holds - churnMilk(o); if (room <= 0) break;
+    const k = Math.min(room, it.qty), h = o.milk.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) { h.qty += k; h.made = Math.min(h.made ?? it.made, it.made ?? h.made); } else o.milk.push({ species: it.species, q: it.q || 0, qty: k, ...(it.made != null ? { made: it.made } : {}) });
+    it.qty -= k; moved += k; if (!it.qty) { load.splice(i, 1); i--; } }
+  return moved;
+}
+// Build 388: with butter paper in a chest on its line, the churn wraps its blocks itself: up to `room` packets, ready to set
+// on a belt leading away (to the van's crates). The paper is fetched a stack at a time, at most every few minutes
+export function churnPackets(state, x, y, o, room) {
+  if (room <= 0 || !churnButter(o)) return [];
+  if ((o.paper || 0) < 1 && (o.paperLook ?? -99) <= state.minutes - 5) { o.paperLook = state.minutes; for (const ch of storesFor(state, x, y)) for (let i = 0; i < ch.slots.length && (o.paper || 0) < 20; i++) { const it = ch.slots[i]; if (it?.kind !== 'bpaper') continue; const k = Math.min(20 - (o.paper || 0), it.qty); removeFromSlot(ch, i, k); o.paper = (o.paper || 0) + k; } }
+  const out = []; for (const b of o.out) while (b.qty > 0 && out.length < room && (o.paper || 0) > 0 && !isSpoiled({ kind: 'butter', made: b.made }, state.minutes)) { out.push(goodsPile(packetOf(state, b), 1)); b.qty--; o.paper--; }
+  o.out = o.out.filter(b => b.qty > 0); return out;
 }
 // the blocks into your pockets, as they are, for the kitchen
 export function takeButter(state, x, y) {

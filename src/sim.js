@@ -23,7 +23,7 @@ import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable }
 export * from './hens.js';   // Build 316
 import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
-import { churnTick } from './dairy.js';
+import { churnTick, churnTake, churnPackets, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './butcher.js';   // Build 333
@@ -543,7 +543,8 @@ export function tick(state, dtMinutes, opts = {}) {
   coldTick(state, dtMinutes);   // Build 252: and so does the cold
   // evaporation (sun only: not at night)
   const hr = hourOf(state);
-  if (hr >= 6 && hr < 20) { const ev = CONFIG.soil.evaporationPerHour * evaporationFactor(state) * dtH; for (const t of w.tiles) if (t.moisture > 0) t.moisture = Math.max(0, t.moisture - ev * (t.fert?.stats?.waterKeep ? 1 - t.fert.stats.waterKeep : 1)); }
+  if (hr >= 6 && hr < 20 && state.rainToday && !weatherToday(state)?.snow) { const add = CONFIG.soil.rainPerHour * dtH, top = CONFIG.soil.rainMoisture; for (const t of w.tiles) if (t.tilled) { const m = t.moisture || 0, up = Math.max(0, Math.min(add, top - m)); if (up > 0) { t.cw = Math.round(((t.cw || 0) * m + up) / (m + up) * 1000) / 1000; t.moisture = m + up; } } }   // Build 388: rain waters the beds while it falls (clean water), up to where a night of rain leaves them; no drying under it
+  else if (hr >= 6 && hr < 20) { const ev = CONFIG.soil.evaporationPerHour * evaporationFactor(state) * dtH; for (const t of w.tiles) if (t.moisture > 0) t.moisture = Math.max(0, t.moisture - ev * (t.fert?.stats?.waterKeep ? 1 - t.fert.stats.waterKeep : 1)); }
   // birds: once there is bare tilled soil, a bird will come by now and then and drop a seed
   const B = state.bird;
   if (!opts.asleep && !B.pending && B.count < CONFIG.bird.maxTotal) {
@@ -1882,7 +1883,7 @@ export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proof
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
-  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'feeder' ? 'feeder' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : FACTORY.includes(o?.kind) ? o.kind : null;
+  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'feeder' ? 'feeder' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : o?.kind === 'churn' ? 'churn' : FACTORY.includes(o?.kind) ? o.kind : null;   // Build 388: the churn takes milk off a belt
 }
 export function beltNet(state, shape = false) {
   const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
@@ -1912,9 +1913,9 @@ export function beltNet(state, shape = false) {
     if (n.belt) { next.set(k, { k: nk }); link(k, nk); } else { const sk = sinkKindAt(state, nx, ny); if (sk) next.set(k, { k: nk, sink: sk }); }
   }
   // which runs move: joined (either way along the links) to an end at a working motor
-  const motor = (nk, kind) => (kind === 'hopper' || kind === 'dryer' || MAKERS.includes(kind)) && (shape || pnet.on.has(nk));   // Build 254: the kitchen's machines drive the belts that end at them
+  const motor = (nk, kind) => (kind === 'hopper' || kind === 'dryer' || kind === 'churn' || MAKERS.includes(kind)) && (shape || pnet.on.has(nk));   // Build 254: the kitchen's machines drive the belts that end at them (Build 388: the churn too)
   const live = new Set(), stack = [];
-  for (let k = 0; k < w.tiles.length; k++) { const o = w.tiles[k].obj; if (!o || !MAKERS.includes(o.kind) || !(shape || pnet.on.has(k))) continue; const x = k % w.w, y = (k - x) / w.w; for (let i = 0; i < 4; i++) { const nk = idx(x + N4[i][0], y + N4[i][1]), n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && n.bdir !== (i + 2) % 4 && !fedFrom(x + N4[i][0], y + N4[i][1], (i + 2) % 4)) stack.push(nk); } }   // and the ones that start at them
+  for (let k = 0; k < w.tiles.length; k++) { const o = w.tiles[k].obj; if (!o || !(MAKERS.includes(o.kind) || o.kind === 'churn') || !(shape || pnet.on.has(k))) continue; const x = k % w.w, y = (k - x) / w.w; for (let i = 0; i < 4; i++) { const nk = idx(x + N4[i][0], y + N4[i][1]), n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && n.bdir !== (i + 2) % 4 && !fedFrom(x + N4[i][0], y + N4[i][1], (i + 2) % 4)) stack.push(nk); } }   // and the ones that start at them
   for (const k of belts) { const n = next.get(k); if (n?.sink && motor(n.k, n.sink)) stack.push(k); for (const o of outs.get(k) || []) if (o.sink && motor(o.k, o.sink)) stack.push(k); }
   const adj = k => [...(next.get(k) && !next.get(k).sink ? [next.get(k).k] : []), ...(outs.get(k) || []).filter(o => !o.sink).map(o => o.k), ...(prev.get(k) || [])];
   while (stack.length) { const k = stack.pop(); if (live.has(k)) continue; live.add(k); for (const j of adj(k)) if (!live.has(j)) stack.push(j); }
@@ -1946,7 +1947,7 @@ function layBeltDir(state, x, y) {
       lt.bdir = toNew; return toNew; }   // else the last one turns to this, and this goes on the same way
   }
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === (i + 2) % 4) return n.bdir; }   // carry on from a belt pointing in
-  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet', 'feeder']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
+  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet', 'feeder', 'churn']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === i) return i; }   // right behind a run, in line: feed it (one alongside stays its own)
   return FACE_DIR[state.player.dir] ?? 1;
 }
@@ -2038,6 +2039,9 @@ export function beltStep(state) {
   for (const { x, y, t } of barnTiles(state)) { const o = t.obj; if (!milkIn(o)) continue;   // Build 360: the milk out the same way
     for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
       const pile = o.milk.map(m => ({ ...m, product: 'milk' })); recMove(null, [x + 0.5, y + 0.6], k, null, pour(pile, b.load = b.load || [], B.holds, true)); o.milk = pile.map(({ product, ...m }) => m); if (!o.milk.length) break; } }
+  for (const { x, y, t } of churnTiles(state)) { const o = t.obj; if (!o.out?.length) continue;   // Build 388: wrapped butter out the same way, while it has paper
+    for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
+      const piles = churnPackets(state, x, y, o, B.holds - heldCount(b.load || [])); if (!piles.length) continue; (b.load = b.load || []).push(...piles); recMove(null, [x + 0.5, y + 0.6], k, null, piles.length); if (!o.out.length) break; } }
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
   for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (n?.obj?.kind === 'pallet' && t.obj.held.length) palletTake(state, n.obj, t.obj.held); }   // Build 199: what a contract wants onto the pallet first
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj, fillCap(state, n.obj)); }   // a hopper by a crate tips in as it goes
@@ -2094,6 +2098,7 @@ function tipInto(held, crate, cap) { crate.items = crate.items || []; while (hel
 // the compost bin crops only (dried goods ride past), as much as its cap takes and only while its lid is open.
 function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which side of it the belt comes in by
   if (n.obj?.kind === 'hopper') return pour(load, n.obj.held = n.obj.held || [], CONFIG.power.hopper.holds);
+  if (n.obj?.kind === 'churn') return churnTake(state, n.obj, load);   // Build 388: the barn's milk, by belt
   if (n.obj?.kind === 'dispatch') return dispatchTake(state, n.obj, load);   // Build 254
   if (FACTORY.includes(n.obj?.kind)) return factoryTake(state, n.obj, load, side);
   if (n.obj?.kind === 'mill') return millTake(state, n.obj, load);   // Build 248: grain in

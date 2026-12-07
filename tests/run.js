@@ -4489,6 +4489,18 @@ await test('Build 387: everyone playing breathes (the CO2 counts each farmer in 
   assert.equal(CA.catalog(a).find(i => i.id === 'freight').family, undefined);
   b.company = 2; S.migrate(b); assert.equal(b.company, undefined);
 });
+await test('Build 388: rain waters the beds while it falls (clean, up to a night of rain\'s 85); the churn takes milk off a belt and, with butter paper, wraps its blocks for a belt; the haulier can be switched off', async () => {
+  const ST = await import('../src/station.js'), s = newFarm(64), t = s.world.tiles.find(t => t.t === 'grass' && !t.obj); t.tilled = true; t.moisture = 30; t.cw = 0;
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.rainToday = true; s.weather = null; S.advance(s, 24 * 1); assert.ok(t.moisture > 35, 'wetter after an hour of rain: ' + t.moisture); assert.ok(t.cw > 0.1, 'and cleaner');
+  S.advance(s, 24 * 12); assert.ok(t.moisture <= CONFIG.soil.rainMoisture + 0.01, 'never past ' + CONFIG.soil.rainMoisture);
+  s.rainToday = false; const m0 = t.moisture; S.advance(s, 24 * 2); assert.ok(t.moisture < m0, 'dries again in the sun');
+  const sp = Object.keys(s.species)[0], o = { kind: 'churn', milk: [], out: [] }, load = [{ species: sp, q: 0, qty: 5, product: 'milk', made: s.minutes }, { species: sp, q: 0, qty: 3 }];
+  assert.equal(S.churnTake(s, o, load), 5); assert.equal(S.churnMilk(o), 5); assert.equal(load.length, 1, 'the crops ride on');
+  o.out = [{ species: sp, q: 0, qty: 4, made: s.minutes }]; o.paper = 3; const P = S.churnPackets(s, 0, 0, o, 10);
+  assert.equal(P.length, 3, 'one sheet a block'); assert.equal(P[0].g.kind, 'dish'); assert.equal(P[0].g.dish, 'butter'); assert.equal(S.churnButter(o), 1); assert.equal(o.paper, 0);
+  const F = ST.ensureFreight(s); F.haul = true; F.noHaul = true; s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; s.minutes = (CONFIG.freight.train.first - 1) * 1440 + 10 * 60;
+  ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'switched off: it stays'); F.noHaul = false; ST.stationTick(s); assert.equal(s.truck4.at, 'haul');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
