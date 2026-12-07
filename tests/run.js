@@ -4584,6 +4584,22 @@ await test('Build 394: no name is lost between the modules sim.js passes on (two
   for (const m of mods) { const M = await import(`../src/${m}.js`); for (const k of Object.keys(M)) if (!(k in S)) lost.push(`${m}.${k}`); }
   assert.deepEqual(lost, [], 'clashing names: rename one');
 });
+await test('Build 395: the mixer stirs in eggs off a belt (and butter by hand), less water for each egg; the belt oven washes each tray with eggs belted in, and gives them back', async () => {
+  const s = newFarm(1), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, corn = mk('corn'), wheat = mk('wheat');
+  const o = { kind: 'mixer', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra: [], set: { extra: 4 } }, dry = S.mixerDough(s, o).water;
+  assert.equal(S.factoryTake(s, o, [{ species: corn.id, q: 0, qty: 3, product: 'egg' }]), 3); assert.equal(S.eggsInDough(o.extra), 3); assert.ok(S.mixerDough(s, o).water < dry, 'an egg stands for some water');
+  assert.ok(S.factoryWants(o, { kind: 'butter' }) && S.factoryWants(o, { kind: 'egg' }));
+  assert.equal(S.factoryTake(s, o, [{ species: corn.id, q: 0, qty: 1, g: { kind: 'butter', species: corn.id, q: 0, made: s.minutes } }]), 1); assert.ok(o.extra.some(p => p.butter));
+  assert.ok(S.judgeBread(s, S.mixerDough(s, o)).pairs.some(p => p.k === 'brioche'), 'brioche off the mixer');
+  // the belt oven
+  const w = s.world, T = (x, y) => w.tiles[y * w.w + x]; let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1].every(dx => { const t = T(x + dx, y); return t && isOwnedFarmland(w, x + dx, y) && !t.obj; })) at = { x, y };
+  const { x, y } = at; T(x, y).obj = { kind: 'generator', level: 2, fuel: 20 }; T(x + 1, y).line = true; T(x + 1, y).kfloor = true; T(x + 1, y).obj = { kind: 'tunnel', trays: [], out: [], set: { heat: 1, until: 70 } }; s.lineRev = (s.lineRev || 0) + 1; const tu = T(x + 1, y).obj;
+  const tray = { kind: 'tray', name: 'Wheat Loaf', dough: { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra: [], water: 7, salt: 3, yeast: 2, knead: 100, proof: 90 } };
+  S.factoryTake(s, tu, [{ species: corn.id, q: 0, qty: 2, product: 'egg' }, { g: tray, qty: 1 }]); assert.equal(S.eggsHeld(tu), 2); assert.equal(tu.trays.length, 1);
+  S.factoryTick(s, 1); assert.equal(tu.trays[0].dough.wash, 1, 'washed going in'); assert.equal(S.eggsHeld(tu), 1);
+  s.player.x = x + 1.5; s.player.y = y + 1.5; for (let i = 0; i < 300 && tu.trays.length; i++) S.factoryTick(s, 1); assert.ok(tu.trays.length === 0 && tu.out.length, 'baked');
+  assert.ok(S.emptyFactory(s, x + 1, y).ok); assert.ok(s.inventory.slots.some(i => i?.kind === 'egg' && i.qty === 1), 'the egg left comes back');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
