@@ -223,7 +223,7 @@ export class UI {
       else if (n) { const P = S.crateWorth(s, its);
         for (const l of P.lines) { html += `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>`; if (l.cut) html += `<div class="pc-row muted"><span>&nbsp;&nbsp;${l.full} at the buyer's price, ${l.cut} sold on cheaper</span><span></span></div>`; }
         html += `<div class="pc-row"><span>If it goes tonight</span><span>+${formatMoney(P.total)}</span></div>`;
-        if (P.lines.some(l => l.cut)) html += `<div class="pc-note">The buyer takes ${CONFIG.demand.full} of a kind at full price${P.loadedFirst ? ', counting what is on the truck already' : ''}; the rest sell on cheaper.</div>`; }
+        if (P.lines.some(l => l.cut)) html += `<div class="pc-note">The buyer takes ${CONFIG.demand.full} of a kind at full price${P.loadedFirst ? ', counting what is on the truck already' : ''}; the rest at ${Math.round(CONFIG.demand.steps[0] * 100)}%, never less.</div>`; }
       else html += `<div class="pc-note">Empty.</div>`;
     }
     if (tile.t === 'crate') {
@@ -231,7 +231,7 @@ export class UI {
       html += `<div class="pc-sec">Inside</div><div class="pc-row"><span>Filled</span><span>${n} / ${s.crate.capacity}</span></div>${bar(n / s.crate.capacity * 100, '#f6c453')}`;
       const P = S.priceCrate(s, S.allCrateItems(s));
       for (const l of P.lines) { html += `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>`; if (l.cut) html += `<div class="pc-row muted"><span>&nbsp;&nbsp;${l.full} at the buyer's price, ${l.cut} sold on cheaper</span><span></span></div>`; }
-      if (n) { html += `<div class="pc-row"><span>Tonight</span><span>+${formatMoney(P.total)}</span></div>`; if (P.lines.some(l => l.cut)) html += `<div class="pc-note">The buyer takes ${CONFIG.demand.full} of a kind at full price; the rest sell on cheaper.</div>`; }
+      if (n) { html += `<div class="pc-row"><span>Tonight</span><span>+${formatMoney(P.total)}</span></div>`; if (P.lines.some(l => l.cut)) html += `<div class="pc-note">The buyer takes ${CONFIG.demand.full} of a kind at full price; the rest at ${Math.round(CONFIG.demand.steps[0] * 100)}%, never less.</div>`; }
       else if (s.crate.lastSale) html += `<div class="pc-note">Last pickup: ${s.crate.lastSale.count} crops for ${formatMoney(s.crate.lastSale.total)}.</div>`;
       else html += `<div class="pc-note">Empty. Harvest something and drop it in.</div>`;
     }
@@ -1793,7 +1793,7 @@ export class UI {
           tr.insertAdjacentHTML('beforeend', `<td>×${l.qty}</td><td class="${l.cut ? 'down' : ''}">${l.species ? (l.cut ? `${l.full}, ${l.cut} cheaper` : 'all') : 'second-hand'}</td><td>${formatMoney(l.total)}</td>`); tb.appendChild(tr); }
         tb.insertAdjacentHTML('beforeend', `<tr class="tk-total"><td>Tonight</td><td>×${B.count}</td><td></td><td>+${formatMoney(B.total)}</td></tr>`);
         body.appendChild(tb);
-        if (B.lines.some(l => l.cut)) body.appendChild(el('div', 'pc-note', `The buyer takes ${CONFIG.demand.full} of a kind at full price; the rest sell cheaper. Mix your crops.`));
+        if (B.lines.some(l => l.cut)) body.appendChild(el('div', 'pc-note', `The buyer takes ${CONFIG.demand.full} of a kind at full price; the rest at ${Math.round(CONFIG.demand.steps[0] * 100)}%. Mix your crops.`));
       }
       // what is not on the truck yet
       if (B.waiting || B.outside) {

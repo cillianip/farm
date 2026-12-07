@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 385, lines: ['More crops to a harvest now pays: each one past the first adds 10%', 'Breeding climbs slower (about x1.3 a generation); your crops keep their price', 'The town pays 60% past 8 of a crop, never less (it used to drop to 40%)'] },
   { build: 384, lines: ['Bulk bins belong to the freight run now: buy them at the freight bay', 'Bins stack three high, and the forklift lifts a whole stack', 'Trains carry 16, 32 or 64 bins; the station yard holds one train', 'Had bulk bins? Your crates are big crates again, and the money is back'] },
   { build: 383, lines: ['What\'s new shows every line, update by update', 'With the hoe, a kitchen floor tile lifts (no crate is set there)', 'The fuel tank is gone: any you had were bought back, fuel and all'] },
   { build: 382, lines: ['The freight bay has its picture in the catalogue'] },

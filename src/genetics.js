@@ -109,15 +109,15 @@ export const genomeId = g => 'sp_' + hashString(canonical(g)).toString(36);
 
 // ---------- rarity, tier, price ----------
 // Build 334: the rarity generations give: full steps up to softFrom, then a bend (the log of the generations past it)
-export function genRarity(gen) {
-  const G = CONFIG.genetics, a = Math.min(gen, G.softFrom) * G.generationRarity; if (gen <= G.softFrom) return a;
-  return a + G.generationRarity * G.softSpan * Math.log(1 + (gen - G.softFrom) / G.softSpan);
+export function genRarity(gen, step = CONFIG.genetics.generationRarity) {
+  const G = CONFIG.genetics, a = Math.min(gen, G.softFrom) * step; if (gen <= G.softFrom) return a;
+  return a + step * G.softSpan * Math.log(1 + (gen - G.softFrom) / G.softSpan);
 }
 export function rarityScore(g) {
   let s = 0;
   for (const spec of GENES) if (spec.w) s += spec.w(g[spec.k], g) || 0;
   for (const t of RARE_TRAITS) if (g.traits?.[t]) s += TRAIT_WEIGHT[t];
-  s += Math.min(CONFIG.genetics.maxGenerationRarity, genRarity(g.gen || 0));
+  s += Math.min(CONFIG.genetics.maxGenerationRarity, genRarity(g.gen || 0)) + (g.legacy || 0);   // Build 385: a line bred before the step came down keeps what it had
   return r2(s);
 }
 export function tierOf(score) {
@@ -138,6 +138,7 @@ export function produceValue(g, rarity) {
   if (g.traits.golden) harvest *= 3;
   if (g.regrow) harvest *= 0.8;
   harvest *= 1 + CONFIG.genetics.vigorValue * (g.vigor || 0);   // hybrid vigour
+  harvest *= 1 + CONFIG.genetics.yieldValue * (g.count - 1);   // Build 385: more to a harvest is worth more, not just split finer
   return Math.max(0.1, r2(harvest / g.count));
 }
 
@@ -372,6 +373,7 @@ export function cross(a, b, seed, opts = {}) {
   }
   if (child.traits.multiHarvest) child.regrow = true;
   child.gen = Math.max(A.gen || 0, B.gen || 0) + 1;
+  { const lg = Math.max(A.legacy || 0, B.legacy || 0); if (lg > 0) child.legacy = lg; }   // Build 385: the older line's rarity goes down to its children
   { // the body: unless it just mutated into something new, it lands somewhere between the parents' shapes (own dice,
     // so the rest of the cross rolls as before)
     const al = log.find(l => l.k === 'archetype'), wA = shapeWeights(A), wB = shapeWeights(B);

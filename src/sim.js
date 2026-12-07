@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { inVanYard, inBayGround, createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
 import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
-import { warmthGrowth, starterSpecies, makeSpecies, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
+import { warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
@@ -96,6 +96,7 @@ export function createState(seed = randomSeed()) {
     parcels: [], hasBench: false,
     hoe: { level: 0 }, hands: { level: 0 },       // hoe and quick-hands upgrades from the catalogue
     ledger: { today: freshDay(), yesterday: null, history: [] },   // what each day produced and where it got stuck
+    legacy385: true,   // Build 385: a new farm is priced by the new rules from the start
     carrying: null,                               // key of the object held above the head, or null
   };
   return state;
@@ -228,6 +229,8 @@ export function migrate(state) {
     for (const t of state.world.tiles) { const o = t.obj; if (o?.kind !== 'dcrate' || o.bin || foodCrate(o)) continue; let over = dcrateCount(o) - CONFIG.truck.crates[1].holds; for (let i = (o.items || []).length - 1; i >= 0 && over > 0; i--) { const it = o.items[i], take = Math.min(over, it.qty); it.qty -= take; over -= take; moved += take; addItem(state.chest, pileItem({ ...it, qty: take })); if (!it.qty) o.items.splice(i, 1); } }
     state.notice = (state.notice ? state.notice + ' ' : '') + `Bulk bins now belong to the freight run: your crates are big crates again and ${formatMoney(back)} is back${moved ? `; ${moved} crops that no longer fit are in the porch chest` : ''}.`; }
   for (const k of ['orders', 'parcels']) if (state[k]?.some(o => o.id === 'crates2')) { state.money = Math.round(((state.money || 0) + CONFIG.truck.crates[2].price) * 100) / 100; state[k] = state[k].filter(o => o.id !== 'crates2'); }
+  if (!state.legacy385) { state.legacy385 = true;   // Build 385: the generation step came down (3.5 → 2.5): each crop bred before keeps its rarity, and its children inherit it; and a harvest of more is worth more, so every crop is priced again
+    for (const sp of Object.values(state.species || {})) { const g = sp.genome; if (!g) continue; const gen = g.gen || 0, lg = genRarity(gen, CONFIG.genetics.generationRarityWas) - genRarity(gen); if (lg > 0.001) g.legacy = Math.round(lg * 100) / 100; const f = makeSpecies(g, { name: sp.name }); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; } }
   if (state.truck4) delete state.truck4.at;   // Build 374: a drive the tab closed on ends with it: the vehicle is home (Build 376: from the station too, with its load)
   for (const list of [state.orders, state.parcels]) for (const o of list || []) { if (o.id === 'truck21' || o.id === 'truck22') o.id = 'fleet2-' + o.id[6]; else if (o.id === 'truck2' && (state.truck?.level || 0) >= 2) o.id = 'fleet2-0'; }   // Build 276: the second truck's orders had ids of their own (truck2 was also the large truck's)
   { let had = false;   // Build 275: dispatch crates became delivery crates, where they stood, food and all; the van came with its stop
