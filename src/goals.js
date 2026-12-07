@@ -39,6 +39,11 @@ export const GOAL_CHAPTERS = [
     { key: 'earn10k', title: 'Earn $10,000', hint: 'All told, from every sale.', of: 10000, have: s => Math.floor(s.lifetime || 0), money: true },
     { key: 'plots10', title: 'Own 10 plots', hint: 'Land deeds: each one dearer than the last.', of: 10, have: s => s.world.chunks.length },
     { key: 'kitchen', title: 'Open the kitchen', hint: 'In the catalogue once the farm has sold enough: cooking pays far more than the crops it uses.', of: 1, have: s => kitchenOpen(s) ? 1 : 0 } ] },
+  // Build 386: the last of the middle game: a farm that fills every truck and the van has outgrown the town. Done, the
+  // railway opens to it the next morning (the freight bay in the catalogue)
+  { title: 'Outgrow the town', reward: { money: 25000, freight: true }, goals: [
+    { key: 'trucksFull', title: 'Send the trucks out full', hint: 'Three large trucks, every slot a full big crate: 1,728 crops gone in one night.', of: 1728, have: s => s.stats.bestTruckNight || 0 },
+    { key: 'vanFull', title: 'Send the van out full', hint: 'The large van, all 12 of its slots loaded with food, in one night.', of: 12, have: s => s.stats.bestVanNight || 0 } ] },
 ];
 export const ensureGoals = state => state.goals || (state.goals = { chapter: 0, done: [] });
 // where you are: the chapter (null when all are done) and each of its goals with how far along it is
@@ -54,6 +59,7 @@ export function goalsCheck(state, quiet = false) {
   G.chapter++; if (quiet) return C;
   const R = C.reward; if (R.money) state.money = Math.round((state.money + R.money) * 100) / 100;
   if (R.item) { const left = addItem(state.inventory, { ...R.item }); if (left) addItem(state.chest, { ...R.item, qty: left }); }
+  if (R.freight) state.freightSoon = true;   // Build 386: the railway opens in the morning
   return C;
 }
 // a farm from before the goals: the chapters it has already done are passed by, without their rewards

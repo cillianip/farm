@@ -44,7 +44,8 @@ export function drawStation(ctx, vw, vh, now, V) {
     const hy = G - c * (V.craneBusy ? 4.6 + Math.sin(now / 90) * 0.4 : 5); R(hx - 1, top + c * 0.05, 2, hy - top, '#3a3a40'); R(hx - c * 0.25, hy, c * 0.5, c * 0.15, '#3a3a40'); R(hx - c * 0.25, hy, c * 0.1, c * 0.35, '#3a3a40'); R(hx + c * 0.15, hy, c * 0.1, c * 0.35, '#3a3a40');
     hits.push({ id: 'crane', x: kx - c * 0.3, y: top - c * 0.8, w: c * 1.4, h: G - top + c * 0.8 }); }
   hits.push({ id: 'yard', x: L.yx - 6, y: G - Math.max(4.6 * c, 3.6 * L.yc), w: yw, h: Math.max(5.6 * c, 4.6 * L.yc) });
-  // your vehicle, backed up to the dock: the cab on the left, the bed of crates behind it
+  // your vehicle, backed up to the dock: the cab on the left, the bed of crates behind it (Build 386: not in the railway's opening scene)
+  if (!V.scene) {
   const vx = L.vx, bx = vx + L.cab, by = G - c * 0.9, wy = G - c * 0.45;
   R(vx, G - c * 0.2, L.cab + L.bedW, c * 0.25, 'rgba(0,0,0,0.25)');
   R(vx, by - c * 1.7, L.cab, c * 1.7, '#c94a2e'); R(vx + 6, by - c * 1.5, L.cab * 0.5, c * 0.7, '#9cc7e8'); R(vx, by - c * 1.7, L.cab, 4, '#e0705a'); R(vx - 4, by - c * 0.35, 8, c * 0.25, '#ffe9a0');
@@ -55,6 +56,7 @@ export function drawStation(ctx, vw, vh, now, V) {
   hits.push({ id: 'van', x: vx - 6, y: by - Math.max(1.7, L.rows) * c - 16, w: L.cab + L.bedW + 12, h: Math.max(1.7, L.rows) * c + c * 1.4 });
   // you, between the vehicle and the yard
   const fx = bx + L.bedW + (L.yx - bx - L.bedW) / 2, fh = c * 1.9, img = farmerSprite(V.look, V.facing || 'right', 0, V.carrying ? 'carry' : 'idle'); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round(fx - fh * 16 / PLAYER_H / 2), Math.round(G - fh), Math.round(fh * 16 / PLAYER_H), Math.round(fh));
+  }
   // the train: the engine first (it leaves to the left), its wagons behind with what is on them
   if (V.trainX != null) {
     const tc = L.tc, x0 = Math.round(vw * 0.04 + V.trainX), top = rail - tc * 0.3; let x = x0;
@@ -68,12 +70,12 @@ export function drawStation(ctx, vw, vh, now, V) {
     if (!V.trainX) hits.push({ id: 'train', x: x0, y: top - tc * 3.2, w: x - x0, h: tc * 3.6 });
   } else text(ctx, `No train today. The next: day ${V.next[0]}, ${V.hours}`, vw / 2, rail - c * 0.6, Math.max(8, Math.round(c * 0.3)), '#f5e6c3');
   // crates on their way across
-  const at = id => id === 'van' ? [bx + L.bedW / 2, by - c * 1.5] : id === 'yard' ? [L.yx + Math.min(L.ycols - 1, Math.floor(V.yard / 3)) * L.yc + L.yc / 2, G - L.yc * 2] : [vw * 0.04 + L.locoW + L.wagW * 1.5, rail - L.tc * 1.5];
+  const at = id => id === 'van' ? [L.vx + L.cab + L.bedW / 2, G - c * 2.4] : id === 'yard' ? [L.yx + Math.min(L.ycols - 1, Math.floor(V.yard / 3)) * L.yc + L.yc / 2, G - L.yc * 2] : [vw * 0.04 + L.locoW + L.wagW * 1.5, rail - L.tc * 1.5];
   for (const f of V.fly || []) { const [ax, ay] = at(f.from), [bx2, by2] = at(f.to), k = f.k, x = ax + (bx2 - ax) * k, y = ay + (by2 - ay) * k - Math.sin(Math.PI * k) * c * 2; crate(ctx, x - c / 2, y - c / 2, c - 2, f.bin); }
   // the top bar: where and when; the way home
   ctx.font = `12px ${FONT}`; const bar = `STATION  ·  ${V.clock}`, bw = ctx.measureText(bar).width + 40; R(vw / 2 - bw / 2, 12, bw, 30, 'rgba(30,20,10,0.7)'); text(ctx, bar, vw / 2, 33, 12);
   ctx.font = `10px ${FONT}`; const st = V.status, sw = ctx.measureText(st).width + 30; R(vw / 2 - sw / 2, 46, sw, 24, 'rgba(30,20,10,0.55)'); text(ctx, st, vw / 2, 63, 10, '#f6c453');
-  const hb = { id: 'home', x: 14, y: 12, w: 170, h: 34 }; R(hb.x, hb.y, hb.w, hb.h, V.hover === 'home' ? '#e0705a' : '#c94a2e'); R(hb.x, hb.y + hb.h - 4, hb.w, 4, '#8f2f25'); text(ctx, '< DRIVE HOME', hb.x + hb.w / 2, hb.y + 22, 10); hits.push(hb);
+  if (!V.scene) { const hb = { id: 'home', x: 14, y: 12, w: 170, h: 34 }; R(hb.x, hb.y, hb.w, hb.h, V.hover === 'home' ? '#e0705a' : '#c94a2e'); R(hb.x, hb.y + hb.h - 4, hb.w, 4, '#8f2f25'); text(ctx, '< DRIVE HOME', hb.x + hb.w / 2, hb.y + 22, 10); hits.push(hb); }
   if (V.tip) { ctx.font = `10px ${FONT}`; const tw = ctx.measureText(V.tip).width + 30; R(vw / 2 - tw / 2, vh - 40, tw, 28, 'rgba(30,20,10,0.75)'); text(ctx, V.tip, vw / 2, vh - 21, 10); }
   return hits;
 }

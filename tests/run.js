@@ -4278,11 +4278,11 @@ await test('Build 371: thirst has a cost (thirsty hands are slower, dried out dr
   const rep = S.sleep(s); assert.ok(rep.co2Life >= CONFIG.breath.person, 'you breathe'); assert.ok(rep.co2 >= rep.co2Life);
 });
 await test('Build 373: the freight bay (shut for now): bought, it takes the fourth lane (a fourth truck bought back), your farm truck parks there and takes crates like a truck, but never leaves at night; its own catalogue sells bigger vehicles', async () => {
-  const CA = await import('../src/catalog.js'), s = newFarm(1), F = CONFIG.freight; s.money = 5000000; s.lifetime = F.gate;
+  const CA = await import('../src/catalog.js'), s = newFarm(1), F = CONFIG.freight; s.money = 5000000;
   const open0 = F.open; F.open = false; assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, 'Coming soon'); F.open = true;
   try {
-    assert.match(CA.catalog(s).find(i => i.id === 'freight').blocked || '', /three trucks/);
-    for (const [k, b] of [['truck', 0], ['truck2', 1], ['truck3', 2]]) { s[k] = { level: 2, bed: [] }; S.parkTruck(s, b); } s.truck4 = { level: 1, bed: [{ items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 3 }] }] }; S.parkTruck(s, 3);
+    assert.match(CA.catalog(s).find(i => i.id === 'freight').blocked || '', /Outgrow the town/, 'Build 386: the notebook opens it');
+    for (const [k, b] of [['truck', 0], ['truck2', 1], ['truck3', 2]]) { s[k] = { level: 2, bed: [] }; S.parkTruck(s, b); } s.freightOpen = true; s.truck4 = { level: 1, bed: [{ items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 3 }] }] }; S.parkTruck(s, 3);
     assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, null); assert.ok(!CA.catalog(s).some(i => /^fleet4/.test(i.id) && !i.blocked) || s.truck4);
     const m = s.money; s.orders = [{ id: 'freight', name: 'Freight bay', price: F.price }]; CA.deliverOrders(s); CA.collectParcels(s);
     assert.ok(s.truck4.freight, 'the fourth lane is the freight bay'); assert.equal(s.money, m + CONFIG.truck.fourth[1], 'the fourth truck bought back');
@@ -4469,6 +4469,18 @@ await test('Build 385: balance: each crop past the first in a harvest adds 10% t
   const r = G.cross(s.species.old.genome, carrot.genome, 3); assert.equal(r.child.legacy, s.species.old.genome.legacy, 'the child inherits it');
   const v = s.species.old.value; S.migrate(s); assert.equal(s.species.old.value, v, 'once');
   assert.ok(newFarm(60).legacy385, 'a new farm is priced by the new rules');
+});
+await test('Build 386: the notebook\'s last middle chapter, Outgrow the town: the trucks out full (1,728 in a night) and the van out full (12 slots); done, it pays and the railway opens the next morning: a headline, the freight bay in the catalogue, the opening scene', async () => {
+  const GL = await import('../src/goals.js'), CA = await import('../src/catalog.js'), s = newFarm(61); s.money = 100;
+  const k = GL.GOAL_CHAPTERS.findIndex(C => C.title === 'Outgrow the town'); assert.ok(k > 0 && k === GL.GOAL_CHAPTERS.length - 1, 'the last chapter for now');
+  s.goals = { chapter: k, done: [] }; assert.equal(GL.goalsCheck(s), null);
+  s.stats.bestTruckNight = 1728; s.stats.bestVanNight = 11; assert.equal(GL.goalsCheck(s), null, 'the van not yet');
+  s.stats.bestVanNight = 12; const C = GL.goalsCheck(s); assert.equal(C.title, 'Outgrow the town'); assert.equal(s.money, 100 + 25000); assert.ok(s.freightSoon); assert.ok(!s.freightOpen, 'not until morning');
+  assert.match(CA.catalog(s).find(i => i.id === 'freight').blocked || '', /Outgrow the town/);
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 21 * 60; const r = S.sleep(s); assert.ok(r.railway); assert.ok(s.freightOpen && s.freightCut); assert.ok(r.lines.some(l => /railway now takes goods/.test(l)));
+  assert.ok(!/Outgrow/.test(CA.catalog(s).find(i => i.id === 'freight').blocked || ''), 'open now (the trucks still first)');
+  // the nights are counted: a night's truck sale and the van's slots
+  const t = newFarm(62); t.truck = { level: 2, bed: [{ items: [{ species: Object.keys(t.species)[0], q: 0, qty: 48 }] }] }; S.parkTruck(t); S.collectCrate(t, true); assert.equal(t.stats.bestTruckNight, 48);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

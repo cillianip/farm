@@ -74,7 +74,7 @@ export function vanPrice(state, items, at = state.minutes, note = false) {
 // Build 260: only what sold at full price counts for the ladder). What fetched nothing is thrown away.
 export function vanNight(state) {
   if (!state.van) return null; const items = vanItems(state); if (!items.length) return null;
-  const at = (dayOf(state) - 1) * 1440 - (24 - K().vanHour) * 60, out = vanPrice(state, items, at, true); state.van.bed = [];
+  const at = (dayOf(state) - 1) * 1440 - (24 - K().vanHour) * 60, out = vanPrice(state, items, at, true); state.stats.bestVanNight = Math.max(state.stats.bestVanNight || 0, (state.van.bed || []).length); state.van.bed = [];   // Build 386: slots that went out, for the notebook
   if (!out.count) return out.left ? out : null;
   state.money = r2(state.money + out.total); earn(state, 'kitchen', out.total); state.stats.sold = (state.stats.sold || 0) + out.count;
   return out;

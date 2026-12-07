@@ -1893,7 +1893,7 @@ export class UI {
       const br = report.breeder, brSp = br?.species ? s.species[br.species] : null, done = (report.contracts?.lines || []).find(l => / has all /.test(l));
       const hold = report.exchange?.holdings || [], bust = hold.find(h => h.bust), mover = [...hold].filter(h => !h.bust && h.was && Math.abs(h.price / h.was - 1) >= 0.05 && Math.abs(h.move) >= 25).sort((a, b) => Math.abs(b.move) - Math.abs(a.move))[0];   // Build 234: your own shares make news
       const sold = report.sale?.total || 0, before = report.dayBefore?.takings, tonight = S.nightNet(report), wxNote = start => (N.weather || []).find(l => l.startsWith(start)) || '';
-      const [head, deck] = brSp && br.isNew && br.outcome === 'success' ? [`New crop bred: ${brSp.name}`, `${br.parents[0]} × ${br.parents[1]} gave ${plural(br.seeds, 'seed', 'seeds')}. They wait on the bench.`]
+      const [head, deck] = report.railway ? ['Railway opens to farm goods', (N.town || []).find(l => l.startsWith('The railway')) || ''] : brSp && br.isNew && br.outcome === 'success' ? [`New crop bred: ${brSp.name}`, `${br.parents[0]} × ${br.parents[1]} gave ${plural(br.seeds, 'seed', 'seeds')}. They wait on the bench.`]
         : bust ? [`${bust.id} goes bust`, `Your ${bust.shares.toLocaleString('en-US')} shares are worthless: ${formatMoney(-bust.move)} gone.`]
         : H.died ? [`Weather kills ${plural(H.died, 'crop', 'crops')}`, (N.weather || []).find(l => l.includes('did not survive')) || '']
         : wx.hail && H.hail ? [`Hail bruises ${plural(H.hail, 'crop', 'crops')}`, wxNote('Hail')]
@@ -1996,6 +1996,7 @@ export class UI {
       const ok = el('button', 'primary', reread ? 'Fold it up' : 'Good morning'), foot = el('div', 'np-foot'); foot.appendChild(ok); body.appendChild(foot);
       ok.onclick = () => { this.closePanel(); if (!reread) this.game.afterMorning(); };
     }, 'paper');
+    if (report.railway && !reread) this.onClosePanel = () => setTimeout(() => this.game.startTrainCut(), 300);   // Build 386: the paper put down, the railway's opening scene
   }
 
   // Build 236: the Exchange's own paper, from the newsstand in its lobby: the markets only (the farm's news is the
@@ -3042,7 +3043,7 @@ export class UI {
   // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
   renderGuide() {
     const s = this.state, g = this.game, V = g.coop?.visiting, G = V ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : s.guide; let card = document.getElementById('guide-card');   // Build 292: a guest's notebook follows the farm's steps; folding or closing it is theirs
-    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.jail || g.station || g.stairs || g.sleeping || this.openPanel;
+    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.jail || g.station || g.trainCut || g.stairs || g.sleeping || this.openPanel;
     if (hide) { if (card) card.style.display = 'none'; return; }
     const i = S.guideStep(s), N = S.GUIDE_STEPS.length, GV = i < 0 ? S.goalsView(s) : null, key = `${i}:${G.small ? 1 : 0}:${GV ? `${GV.index}:${GV.goals?.map(g => g.have).join(',')}` : ''}`;   // Build 323: the goals' progress redraws it
     if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 386, lines: ['A new notebook chapter, Outgrow the town: send the trucks and the van out full', 'Done, the railway opens to you the next morning: the freight bay'] },
   { build: 385, lines: ['More crops to a harvest now pays: each one past the first adds 10%', 'Breeding climbs slower (about x1.3 a generation); your crops keep their price', 'The town pays 60% past 8 of a crop, never less (it used to drop to 40%)'] },
   { build: 384, lines: ['Bulk bins belong to the freight run now: buy them at the freight bay', 'Bins stack three high, and the forklift lifts a whole stack', 'Trains carry 16, 32 or 64 bins; the station yard holds one train', 'Had bulk bins? Your crates are big crates again, and the money is back'] },
   { build: 383, lines: ['What\'s new shows every line, update by update', 'With the hoe, a kitchen floor tile lifts (no crate is set there)', 'The fuel tank is gone: any you had were bought back, fuel and all'] },
@@ -11,7 +12,7 @@ export const CHANGES = [
   { build: 379, lines: ['Train fees are higher: $5K, $10K and $20K a train', 'No daily train: every three days, or every other day bought', 'A how-to card for the freight run, the first time at the station'] },
   { build: 378, lines: ['The station office sells longer trains and more departures', 'Also a refrigerated wagon, a yard crane and a haulage contract'] },
   { build: 377, lines: ['Trains take only crates on a waybill: fill it in at the office', 'Count each crate, sign it and type the line; then it is stamped'] },
-  { build: 376, lines: ['The freight run opens: at $1M sold, with three large trucks', 'Drive your crates to the station; a goods train every three days', 'On a train the first 15 of each crop pay in full, the rest 80%'] },
+  { build: 376, lines: ['The freight run: drive your crates to the railway station yourself', 'Drive your crates to the station; a goods train every three days', 'On a train the first 15 of each crop pay in full, the rest 80%'] },
   { build: 375, lines: ['Coming soon: break a road rule and spend hours in the cells', 'Bail grows with the offence and the load; crashes show where you hit'] },
   { build: 374, lines: ['Coming soon: drive your freight to the station yourself, minding the road rules'] },
   { build: 373, lines: ['Coming soon: the freight bay, for a train run of your own', 'No new fourth trucks: their lane is for the freight bay (yours keeps going)'] },

@@ -874,7 +874,7 @@ export function collectCrate(state, night = false) {
   if (items.length) {
     const before = {}; if (night) for (const b of truckBays(state)) { const T = truckOf(state, b); if (T.noonDay === dayOf(state) - 1) for (const [k, n] of Object.entries(T.noonSold || {})) before[k] = (before[k] || 0) + n; }   // Build 218: what the midday run sold that day counts toward the full-price share (Build 219: both trucks)
     const { lines, total, count } = priceCrate(state, items, before);
-    state.money += total; earn(state, 'truck', total); state.stats.sold += count;
+    state.money += total; earn(state, 'truck', total); state.stats.sold += count; if (night) state.stats.bestTruckNight = Math.max(state.stats.bestTruckNight || 0, count);   // Build 386: for the notebook
     for (const it of items) tally(state, it.species, 'sold', it.qty);
     state.crate.items = []; sale = { count, total, lines, crates: null };
   }
@@ -2837,7 +2837,8 @@ export function sleep(state, opts = {}) {
   const note = (k, t) => { report.lines.push(t); (report.notes[k] ||= []).push(t); };   // Build 233: each line also filed under its column of the morning paper
   if (bedtimeOvens(state)) note('farm', 'You turned the oven off before bed: the tray waits as it was.');   // Build 248
   if (bedtimeStoves(state)) note('farm', 'You turned the stove off before bed: the pot waits as it was.');   // Build 242
-  { const R = releaseImpound(state); if (R) { note('farm', R.line); report.released = R; } }   // Build 380: the night in the cell is over
+  { const R = releaseImpound(state); if (R) { note('farm', R.line); report.released = R; } }
+  if (state.freightSoon) { delete state.freightSoon; state.freightOpen = true; state.freightCut = true; report.railway = true; note('town', 'The railway now takes goods from farms: a goods train every few days from the station down the road. The freight bay is in the catalogue.'); }   // Build 386   // Build 380: the night in the cell is over
   if (!state.brackish) { state.brackish = true; note('farm', 'The well water is brackish. Crops grow on it as they always have, but to drink it leaves you thirsty again sooner. Clean water is better: the market fountain, the bar\'s bottles, rain. A water filter on the pipe makes the line\'s water clean, and crops grown on clean water give more.'); }   // Build 349: once
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
   const awayAt = state.market?.at ? state.market.room : null;   // Build 226: you pass out where you stand, and wake there (the cellar never shuts; the square and the Exchange don't mind)
