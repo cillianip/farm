@@ -5,7 +5,7 @@
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
-import { objTiles, machinePowered, inReach, storesFor } from './sim.js';
+import { objTiles, machinePowered, inReach } from './sim.js';
 import { goodsPile } from './factory.js';   // Build 388
 import { isSpoiled } from './cold.js';
 import { salePrice } from './economy.js';
@@ -45,12 +45,11 @@ export function churnTake(state, o, load) {
     it.qty -= k; moved += k; if (!it.qty) { load.splice(i, 1); i--; } }
   return moved;
 }
-// Build 388: with butter paper in a chest on its line, the churn wraps its blocks itself: up to `room` packets, ready to set
-// on a belt leading away (to the van's crates). The paper is fetched a stack at a time, at most every few minutes
-export function churnPackets(state, x, y, o, room) {
+// Build 388: the blocks out onto a belt leading away. Build 396: plain, as they are (never gone off): a packer wraps them
+// to sell, or a mixer stirs them into a dough. Wrapping is the packer's job, as it is for every other food
+export function churnBlocks(state, o, room) {
   if (room <= 0 || !churnButter(o)) return [];
-  if ((o.paper || 0) < 1 && (o.paperLook ?? -99) <= state.minutes - 5) { o.paperLook = state.minutes; for (const ch of storesFor(state, x, y)) for (let i = 0; i < ch.slots.length && (o.paper || 0) < 20; i++) { const it = ch.slots[i]; if (it?.kind !== 'bpaper') continue; const k = Math.min(20 - (o.paper || 0), it.qty); removeFromSlot(ch, i, k); o.paper = (o.paper || 0) + k; } }
-  const out = []; for (const b of o.out) while (b.qty > 0 && out.length < room && (o.paper || 0) > 0 && !isSpoiled({ kind: 'butter', made: b.made }, state.minutes)) { out.push(goodsPile(packetOf(state, b), 1)); b.qty--; o.paper--; }
+  const out = []; let n = 0; for (const b of o.out) { if (isSpoiled({ kind: 'butter', made: b.made }, state.minutes)) continue; const k = Math.min(b.qty, room - n); if (k <= 0) break; out.push(goodsPile({ kind: 'butter', species: b.species, q: b.q || 0, made: b.made }, k)); b.qty -= k; n += k; }
   o.out = o.out.filter(b => b.qty > 0); return out;
 }
 // the blocks into your pockets, as they are, for the kitchen
@@ -62,17 +61,17 @@ export function takeButter(state, x, y) {
 // Wrapped for selling: every block in the churn and in your pockets, a sheet of butter paper each (pockets, then the porch
 // chest). A packet is worth what the block is, and keeps as butter keeps
 const invs = state => [state.inventory, state.chest];
-const paperLeft = state => invs(state).reduce((a, inv) => a + inv.slots.reduce((b, it) => b + (it?.kind === 'bpaper' ? it.qty : 0), 0), 0);
-function takePaper(state) { for (const inv of invs(state)) { const i = inv.slots.findIndex(it => it?.kind === 'bpaper'); if (i >= 0) { removeFromSlot(inv, i, 1); return true; } } return false; }
+const paperLeft = (state, o) => (o?.paper || 0) + invs(state).reduce((a, inv) => a + inv.slots.reduce((b, it) => b + (it?.kind === 'bpaper' ? it.qty : 0), 0), 0);   // Build 396: sheets a churn fetched before (388) are used first
+function takePaper(state, o) { if (o?.paper > 0) { o.paper--; return true; } for (const inv of invs(state)) { const i = inv.slots.findIndex(it => it?.kind === 'bpaper'); if (i >= 0) { removeFromSlot(inv, i, 1); return true; } } return false; }
 export const packetOf = (state, b) => ({ kind: 'dish', dish: 'butter', name: butterName(state, b), grade: (b.q || 0) >= 1 ? 3 : 2, each: Math.round(salePrice(state, { kind: 'butter', species: b.species, q: b.q || 0, made: b.made }) * 100) / 100, colours: [[48, 0.75, 0.72]], label: labelOf(state), made: b.made, qty: 1 });
 export function wrapButter(state, x, y) {
   const o = churnAt(state, x, y); if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
   const blocks = [...(o.out || []).map(b => ({ from: 'churn', b })), ...state.inventory.slots.map((it, i) => it?.kind === 'butter' ? { from: i, b: it } : null).filter(Boolean)];
-  if (!blocks.length) return fail('No butter to wrap: churn some, or bring blocks in your pockets'); if (!paperLeft(state)) return fail('No butter paper: order some at the Kitchen supplies sign');
+  if (!blocks.length) return fail('No butter to wrap: churn some, or bring blocks in your pockets'); if (!paperLeft(state, o)) return fail('No butter paper: order some at the Kitchen supplies sign');
   let n = 0;
   for (const { from, b } of blocks) while (b.qty > 0 && !isSpoiled({ kind: 'butter', made: b.made }, state.minutes)) {
-    if (!paperLeft(state)) break; if (addItem(state.inventory, packetOf(state, b))) break; takePaper(state); n++; b.qty--;
+    if (!paperLeft(state, o)) break; if (addItem(state.inventory, packetOf(state, b))) break; takePaper(state, o); n++; b.qty--;
     if (!b.qty) { if (from === 'churn') o.out = o.out.filter(x => x !== b); else state.inventory.slots[from] = null; }
   }
-  if (!n) return fail('No pocket free for the packets'); return { ok: true, msg: paperLeft(state) ? '' : 'That was the last of the butter paper', float: `${n} wrapped` };
+  if (!n) return fail('No pocket free for the packets'); return { ok: true, msg: paperLeft(state, o) ? '' : 'That was the last of the butter paper', float: `${n} wrapped` };
 }

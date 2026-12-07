@@ -23,7 +23,7 @@ import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable }
 export * from './hens.js';   // Build 316
 import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
-import { churnTick, churnTake, churnPackets, churnTiles } from './dairy.js';
+import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './butcher.js';   // Build 333
@@ -2079,9 +2079,9 @@ export function beltStep(state) {
   for (const { x, y, t } of barnTiles(state)) { const o = t.obj; if (!milkIn(o)) continue;   // Build 360: the milk out the same way
     for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
       const pile = o.milk.map(m => ({ ...m, product: 'milk' })); recMove(null, [x + 0.5, y + 0.6], k, null, pour(pile, b.load = b.load || [], B.holds, true)); o.milk = pile.map(({ product, ...m }) => m); if (!o.milk.length) break; } }
-  for (const { x, y, t } of churnTiles(state)) { const o = t.obj; if (!o.out?.length) continue;   // Build 388: wrapped butter out the same way, while it has paper
+  for (const { x, y, t } of churnTiles(state)) { const o = t.obj; if (!o.out?.length) continue;   // Build 388: butter out the same way (Build 396: plain blocks, for a packer or a mixer)
     for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
-      const piles = churnPackets(state, x, y, o, B.holds - heldCount(b.load || [])); if (!piles.length) continue; (b.load = b.load || []).push(...piles); recMove(null, [x + 0.5, y + 0.6], k, null, piles.length); if (!o.out.length) break; } }
+      const piles = churnBlocks(state, o, B.holds - heldCount(b.load || [])); if (!piles.length) continue; (b.load = b.load || []).push(...piles); recMove(null, [x + 0.5, y + 0.6], k, null, piles.length); if (!o.out.length) break; } }
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
   for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (n?.obj?.kind === 'pallet' && t.obj.held.length) palletTake(state, n.obj, t.obj.held); }   // Build 199: what a contract wants onto the pallet first
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj, fillCap(state, n.obj)); }   // a hopper by a crate tips in as it goes

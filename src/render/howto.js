@@ -114,7 +114,7 @@ CARDS.butter = { hand: { nodes: [
   { x: 124, y: 88, label: 'Churn', art: f => churnSprite(true, false, f), tip: 'On the kitchen floor and line: milk by hand or by belt.' },
   { x: 208, y: 88, label: 'Butter', art: () => butterIcon(), tip: 'Worth more than its milk. Keeps for weeks in the fridge.' },
   { x: 296, y: 88, label: 'In a dough', big: true, art: () => bowlSprite('rise', 3), tip: 'In the mixing bowl: flaky pastry, a rich loaf.' },
-  { x: 208, y: 166, label: 'Wrap it', art: () => butterPacketIcon(), tip: 'Butter paper by hand, or in a chest on its line.' },
+  { x: 208, y: 166, label: 'Wrap it', art: () => butterPacketIcon(), tip: 'Butter paper by hand, or belt it to a packer.' },
   { x: 112, y: 166, label: 'Sell', art: van, wide: true, tip: 'Packets go in the dispatch crate for the van.' },
   { x: 296, y: 166, label: 'Fridge', opt: true, art: () => coldSprite('fridge', 3), tip: 'About ten times as long in the fridge.' }],
   edges: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [6, 2, 1]] } };

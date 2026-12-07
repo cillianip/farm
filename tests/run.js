@@ -4495,15 +4495,15 @@ await test('Build 387: everyone playing breathes (the CO2 counts each farmer in 
   assert.equal(CA.catalog(a).find(i => i.id === 'freight').family, undefined);
   b.company = 2; S.migrate(b); assert.equal(b.company, undefined);
 });
-await test('Build 388: rain waters the beds while it falls (clean, up to a night of rain\'s 85); the churn takes milk off a belt and, with butter paper, wraps its blocks for a belt; the haulier can be switched off', async () => {
+await test('Build 388: rain waters the beds while it falls (clean, up to a night of rain\'s 85); the churn takes milk off a belt and sets its blocks on a belt; the haulier can be switched off', async () => {
   const ST = await import('../src/station.js'), s = newFarm(64), t = s.world.tiles.find(t => t.t === 'grass' && !t.obj); t.tilled = true; t.moisture = 30; t.cw = 0;
   s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; s.rainToday = true; s.weather = null; S.advance(s, 24 * 1); assert.ok(t.moisture > 35, 'wetter after an hour of rain: ' + t.moisture); assert.ok(t.cw > 0.1, 'and cleaner');
   S.advance(s, 24 * 12); assert.ok(t.moisture <= CONFIG.soil.rainMoisture + 0.01, 'never past ' + CONFIG.soil.rainMoisture);
   s.rainToday = false; const m0 = t.moisture; S.advance(s, 24 * 2); assert.ok(t.moisture < m0, 'dries again in the sun');
   const sp = Object.keys(s.species)[0], o = { kind: 'churn', milk: [], out: [] }, load = [{ species: sp, q: 0, qty: 5, product: 'milk', made: s.minutes }, { species: sp, q: 0, qty: 3 }];
   assert.equal(S.churnTake(s, o, load), 5); assert.equal(S.churnMilk(o), 5); assert.equal(load.length, 1, 'the crops ride on');
-  o.out = [{ species: sp, q: 0, qty: 4, made: s.minutes }]; o.paper = 3; const P = S.churnPackets(s, 0, 0, o, 10);
-  assert.equal(P.length, 3, 'one sheet a block'); assert.equal(P[0].g.kind, 'dish'); assert.equal(P[0].g.dish, 'butter'); assert.equal(S.churnButter(o), 1); assert.equal(o.paper, 0);
+  o.out = [{ species: sp, q: 0, qty: 4, made: s.minutes }]; const P = S.churnBlocks(s, o, 3);
+  assert.equal(P.length, 1); assert.equal(P[0].qty, 3, 'as much as the belt has room for'); assert.equal(P[0].g.kind, 'butter', 'plain blocks since 396'); assert.equal(S.churnButter(o), 1);
   const F = ST.ensureFreight(s); F.haul = true; F.noHaul = true; s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; s.minutes = CONFIG.freight.train.first * 1440 + 10 * 60;
   ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'switched off: it stays'); F.noHaul = false; ST.stationTick(s); assert.equal(s.truck4.at, 'haul');
 });
@@ -4599,6 +4599,19 @@ await test('Build 395: the mixer stirs in eggs off a belt (and butter by hand), 
   S.factoryTick(s, 1); assert.equal(tu.trays[0].dough.wash, 1, 'washed going in'); assert.equal(S.eggsHeld(tu), 1);
   s.player.x = x + 1.5; s.player.y = y + 1.5; for (let i = 0; i < 300 && tu.trays.length; i++) S.factoryTick(s, 1); assert.ok(tu.trays.length === 0 && tu.out.length, 'baked');
   assert.ok(S.emptyFactory(s, x + 1, y).ok); assert.ok(s.inventory.slots.some(i => i?.kind === 'egg' && i.qty === 1), 'the egg left comes back');
+});
+await test('Build 396: the churn belts plain blocks (never gone off); the packer wraps them with butter paper off its line; a churn\'s old sheets wrap by hand first', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0], ch = { kind: 'churn', milk: [], out: [{ species: sp, q: 0, qty: 2, made: s.minutes }, { species: sp, q: 0, qty: 5, made: s.minutes - 1440 * 400 }] };
+  const P = S.churnBlocks(s, ch, 10); assert.equal(P.reduce((a, p) => a + p.qty, 0), 2, 'gone-off butter stays in the churn'); assert.ok(S.ridesBelt({ kind: 'butter' }));
+  const w = s.world, T = (x, y) => w.tiles[y * w.w + x]; let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1].every(dx => { const t = T(x + dx, y); return t && isOwnedFarmland(w, x + dx, y) && !t.obj; })) at = { x, y };
+  const { x, y } = at; T(x, y).obj = { kind: 'generator', level: 2, fuel: 20 }; T(x + 1, y).line = true; T(x + 1, y).kfloor = true; T(x + 1, y).obj = { kind: 'packer', out: [] }; s.lineRev = (s.lineRev || 0) + 1; const pk = T(x + 1, y).obj;
+  assert.ok(S.factoryWants(pk, { kind: 'butter' }) && S.factoryWants(pk, { kind: 'bpaper' }));
+  assert.equal(S.factoryTake(s, pk, [...P, S.goodsPile({ kind: 'bpaper', qty: 1 })]), 3); assert.equal(pk.papers, 1);
+  for (let i = 0; i < 10; i++) S.factoryTick(s, 1); const out = pk.out.reduce((a, p) => a + p.qty, 0); assert.equal(out, 1, 'one sheet, one packet'); assert.equal(pk.out[0].g.dish, 'butter'); assert.equal(pk.out[0].g.kind, 'dish');
+  assert.match(S.needOf(pk)?.msg || '', /No butter paper/);
+  const c2 = { kind: 'churn', milk: [], out: [{ species: sp, q: 0, qty: 2, made: s.minutes }], paper: 2 }, cx = x + 1; T(cx, y + 1).obj = c2; s.player.x = cx + 0.5; s.player.y = y + 1.5;
+  for (const inv of [s.inventory, s.chest]) inv.slots = inv.slots.map(it => it?.kind === 'bpaper' ? null : it);
+  assert.ok(S.wrapButter(s, cx, y + 1).ok, 'the churn\'s own sheets'); assert.equal(c2.paper, 0); assert.ok(s.inventory.slots.some(it => it?.dish === 'butter' && it.qty === 2));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
