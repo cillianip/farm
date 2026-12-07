@@ -4393,14 +4393,20 @@ await test('Build 378: the station catalogue: a longer train, more departures, a
   const box = [{ items: [{ species: sp[0], q: 1, qty: 10 }] }], dried = [{ items: [{ species: sp[0], q: 1, qty: 10, product: 'dried' }] }];
   F.reefer = false; const q0 = ST.trainQuote(s, box), d0 = ST.trainQuote(s, dried); F.reefer = true; const q1 = ST.trainQuote(s, box), d1 = ST.trainQuote(s, dried);
   assert.equal(q0.chill, 0); assert.ok(Math.abs(q1.chill - q0.total * TC.reefer.bonus) < 0.02); assert.ok(Math.abs(q1.net - q0.net - q1.chill) < 0.02); assert.equal(d1.chill, 0); assert.equal(d1.net, d0.net);
-  // the haulier: on the train day, the yard first, then the bay's load, filed; a cut of what they make
-  F.yard.push(...Array.from({ length: 5 }, () => ({ items: [{ species: sp[1], q: 1, qty: 10 }] }))); s.minutes = 5 * 1440 + 8 * 60;
-  ST.stationTick(s); assert.equal(F.wagons.length, 0, 'not before the train is in');
-  s.minutes = 5 * 1440 + 9 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 20, 'Build 380: the bay load only'); assert.equal(F.yard.length, 5); assert.equal(s.truck4.bed.length, 0); assert.equal(ST.unfiled(s), 0); assert.equal(F.hauled, 20);
-  assert.equal(s.truck4.at, 'haul', 'the vehicle goes with it'); assert.ok(!S.loadBays(s).includes(3)); assert.match(S.canDrive(s).msg, /haulier/);
-  ST.stationTick(s); assert.equal(F.wagons.length, 20, 'once a day');
+  // Build 389: the haulier is a yard run: on a day with no train, the bay's load to the yard, home by the hour trains leave
+  F.yard.push(...Array.from({ length: 5 }, () => ({ items: [{ species: sp[1], q: 1, qty: 10 }] }))); s.minutes = 4 * 1440 + 8 * 60;
+  ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'not before 9am');
+  s.minutes = 4 * 1440 + 9 * 60; ST.stationTick(s); assert.equal(F.yard.length, 25); assert.equal(s.truck4.bed.length, 0); assert.equal(F.wagons.length, 0, 'it puts nothing on a train');
+  assert.ok(F.yard.slice(5).every(c => c.hauled) && !F.yard[0].hauled, 'its crates marked'); assert.equal(s.truck4.at, 'haul'); assert.ok(!S.loadBays(s).includes(3)); assert.match(S.canDrive(s).msg, /haulier/);
+  s.minutes = 4 * 1440 + 16 * 60; ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'home by 4pm');
+  s.truck4.bed.push({ items: [{ species: sp[0], q: 1, qty: 10 }] }); s.minutes = 4 * 1440 + 10 * 60; ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'once a day');
+  s.minutes = 5 * 1440 + 10 * 60; ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'not on a train day: you go'); s.truck4.bed = [];
+  // you put the yard on the train and file it; the haulier's cut is on its share of the goods
+  s.truck4.at = 'station'; while (F.yard.length) assert.ok(ST.moveCrate(s, 'yard', 'train').ok); assert.ok(ST.fileWaybill(s, F.wagons.length).ok);
   const q = ST.trainQuote(s), m0 = s.money; s.minutes = 5 * 1440 + 16 * 60; ST.stationTick(s);
-  const cut = Math.round((q.total + q.chill) * TC.haul.cut * 100) / 100; assert.ok(Math.abs(F.last.haul - cut) < 0.02); assert.ok(Math.abs(s.money - m0 - (q.net - cut)) < 0.05); assert.match(ST.lastTrainWords(F.last), /and the haulier's/); assert.equal(s.truck4.at, undefined, 'back home, empty');
+  const cut = Math.round((q.total + q.chill) * 0.8 * TC.haul.cut * 100) / 100; assert.ok(Math.abs(F.last.haul - cut) < 0.02); assert.ok(Math.abs(s.money - m0 - (q.net - cut)) < 0.05); assert.match(ST.lastTrainWords(F.last), /and the haulier's/);
+  // an old save mid-haul: its count becomes marks on the last crates
+  { const o = { wagons: [{ items: [] }, { items: [] }, { items: [] }], hauled: 2 }; ST.ensureFreight({ freight: o }); assert.deepEqual(o.wagons.map(c => !!c.hauled), [false, true, true]); assert.equal(o.hauled, undefined); }
   // away at the station: the haulier takes only the yard
   s.truck4.bed.push({ items: [] }); s.truck4.at = 'station'; s.minutes = 7 * 1440 + 10 * 60; ST.stationTick(s); assert.equal(F.wagons.length, 0); assert.equal(s.truck4.bed.length, 1);
   // the crane: yard to train one at a time is moveCrate; it needs the train in
@@ -4498,7 +4504,7 @@ await test('Build 388: rain waters the beds while it falls (clean, up to a night
   assert.equal(S.churnTake(s, o, load), 5); assert.equal(S.churnMilk(o), 5); assert.equal(load.length, 1, 'the crops ride on');
   o.out = [{ species: sp, q: 0, qty: 4, made: s.minutes }]; o.paper = 3; const P = S.churnPackets(s, 0, 0, o, 10);
   assert.equal(P.length, 3, 'one sheet a block'); assert.equal(P[0].g.kind, 'dish'); assert.equal(P[0].g.dish, 'butter'); assert.equal(S.churnButter(o), 1); assert.equal(o.paper, 0);
-  const F = ST.ensureFreight(s); F.haul = true; F.noHaul = true; s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; s.minutes = (CONFIG.freight.train.first - 1) * 1440 + 10 * 60;
+  const F = ST.ensureFreight(s); F.haul = true; F.noHaul = true; s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; s.minutes = CONFIG.freight.train.first * 1440 + 10 * 60;
   ST.stationTick(s); assert.equal(s.truck4.at, undefined, 'switched off: it stays'); F.noHaul = false; ST.stationTick(s); assert.equal(s.truck4.at, 'haul');
 });
 await test('Build 389: the hen follows the coop in the catalogue', async () => {

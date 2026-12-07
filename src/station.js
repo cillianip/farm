@@ -9,7 +9,7 @@ import { earn, tally, formatMoney } from './economy.js';
 
 const fail = msg => ({ ok: false, msg });
 const TC = () => CONFIG.freight.train;
-export function ensureFreight(state) { const F = state.freight || (state.freight = {}); F.yard = F.yard || []; F.wagons = F.wagons || []; F.size = F.size || 0; F.trains = F.trains || 0; F.filed = Math.min(F.filed ?? F.wagons.length, F.wagons.length); return F; }   // Build 377: a train loaded before waybills came is taken as filed
+export function ensureFreight(state) { const F = state.freight || (state.freight = {}); F.yard = F.yard || []; F.wagons = F.wagons || []; F.size = F.size || 0; F.trains = F.trains || 0; F.filed = Math.min(F.filed ?? F.wagons.length, F.wagons.length); if (F.hauled) { for (const c of F.wagons.slice(-F.hauled)) c.hauled = true; delete F.hauled; } return F; }   // Build 377: a train loaded before waybills came is taken as filed   // Build 389: the haulier's crates marked one by one, not counted
 export const trainSize = state => TC().sizes[Math.min(TC().sizes.length - 1, ensureFreight(state).size || 0)];
 export const trainSlots = state => trainSize(state).wagons * trainSize(state).per;
 export const yardMax = state => trainSlots(state);   // Build 384: the yard holds one full train
@@ -46,25 +46,28 @@ export const waybillNo = state => ensureFreight(state).trains + 1;
 export const waybillLine = (state, n) => `${n} CRATE${n === 1 ? '' : 'S'} FOR THE DAY ${ensureFreight(state).wagonDay ?? dayOf(state)} TRAIN`;
 export function fileWaybill(state, upTo) { const F = ensureFreight(state); if (!trainIn(state)) return fail('The train has gone'); const n = Math.min(upTo, F.wagons.length) - F.filed; if (n <= 0) return fail('Nothing to file'); F.filed += n; return { ok: true, msg: `Waybill filed: ${n} crate${n === 1 ? '' : 's'} go with the train at ${hourWords(TC().depart)}.`, n }; }
 // every minute: the train leaves at its hour, and what it carries is paid for (also a train missed while the game was shut)
-// Build 378: the haulage contract (Build 380: like the trucks): once on a train day, when the train is in, your freight
-// vehicle goes off with the haulier if it is home with a load; its crates go on the train, waybill and all, and it comes
-// back empty once the train has left
+// Build 378: the haulage contract. Build 389: a yard run, not the whole job: on a day with no train, from the hour trains
+// come in, your freight vehicle goes off with the haulier if it is home with a load, leaves its crates in the station yard
+// (as many as the yard has room for) and is home again by the hour trains leave. Putting them on a train and the waybill
+// stay yours. The haulier's crates are marked, and it takes its cut of what they make when a train carries them
 function haulTick(state) {
-  const F = state.freight, V = freightVehicle(state); if (V?.at === 'haul' && !trainIn(state)) delete V.at;
+  const F = state.freight, V = freightVehicle(state), day = dayOf(state), hr = hourOf(state);
+  if (V?.at === 'haul' && (F?.haulOut?.day !== day || hr >= TC().depart)) delete V.at;
   // Build 388: F.noHaul: the haulier switched off at the freight bay
-  if (!F?.haul || F.noHaul || F.hauledDay === dayOf(state) || !trainIn(state) || !V || V.at || V.impound || !V.bed?.length) return; F.hauledDay = dayOf(state);
-  let n = 0; while (trainSlots(state) > F.wagons.length && V.bed.length) { F.wagons.push(V.bed.shift()); n++; }
-  if (n) { V.at = 'haul'; F.wagonDay = dayOf(state); F.filed = F.wagons.length; F.hauled = (F.hauled || 0) + n; F.haulOut = { day: dayOf(state), n }; }
+  if (!F?.haul || F.noHaul || F.hauledDay === day || isTrainDay(day, trainEvery(state)) || hr < TC().arrive || hr >= TC().depart) return;
+  if (!V || V.at || V.impound || !V.bed?.length || F.yard.length >= yardMax(state)) return;
+  F.hauledDay = day; let n = 0; while (yardMax(state) > F.yard.length && V.bed.length) { const c = V.bed.shift(); c.hauled = true; F.yard.push(c); n++; }
+  V.at = 'haul'; F.haulOut = { day, n };
 }
 export function stationTick(state) {
   const F = state.freight; if (!F) return; haulTick(state); if (!F.wagons?.length) return;
   if (dayOf(state) === F.wagonDay && hourOf(state) < TC().depart) return;
   const go = F.wagons.slice(0, F.filed ?? F.wagons.length), left = F.wagons.slice(go.length);
-  const q = trainQuote(state, go), haul = go.length && F.hauled ? Math.round((q.total + q.chill) * Math.min(1, F.hauled / go.length) * TC().haul.cut * 100) / 100 : 0; q.net = Math.round((q.net - haul) * 100) / 100;
+  const q = trainQuote(state, go), qty = cs => cs.reduce((a, c) => a + (c.items || []).reduce((b, it) => b + (it.qty || 1), 0), 0), all = qty(go), hauled = qty(go.filter(c => c.hauled)), haul = hauled && all ? Math.round((q.total + q.chill) * hauled / all * TC().haul.cut * 100) / 100 : 0; q.net = Math.round((q.net - haul) * 100) / 100;   // Build 389: the cut on the haulier's share of the goods
   state.money = Math.round((state.money + q.net) * 100) / 100; earn(state, 'train', q.net);
   state.stats.sold += q.count; for (const c of go) for (const it of c.items || []) tally(state, it.species, 'sold', it.qty);
   F.trains++; F.last = { id: F.trains, day: F.wagonDay, crates: q.crates, count: q.count, total: q.total, fee: q.fee, chill: q.chill, haul, net: q.net, left: left.length, lines: q.lines.map(l => ({ name: l.name, qty: l.qty, total: l.total, cut: l.cut })) };
-  F.yard.push(...left); F.wagons = []; F.filed = 0; F.hauled = 0; delete F.wagonDay; haulTick(state);   // Build 380: the haulier's lorry comes home
+  F.yard.push(...left); F.wagons = []; F.filed = 0; delete F.wagonDay;
 }
 export const netWords = n => n >= 0 ? formatMoney(n) : `a loss of ${formatMoney(-n)}`;
 const plural = n => `${n} crate${n === 1 ? '' : 's'}`;

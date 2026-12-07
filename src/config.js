@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 389,
+  build: 390,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -149,7 +149,7 @@ export const CONFIG = {
       // (the whole yard onto the train, `each` seconds a crate), a haulage contract (on train days the freight vehicle goes off on
       // its own with its load to the train, paperwork and all, for `cut` of what those crates make; Build 380)
       departures: [{ name: 'Every three days', every: 3, price: 0 }, { name: 'Every other day', every: 2, price: 250000 }],   // Build 379: no daily train (an older save's is every other day)
-      reefer: { price: 300000, bonus: 0.15 }, crane: { price: 400000, each: 0.15 }, haul: { price: 1500000, cut: 0.1 } } },
+      reefer: { price: 300000, bonus: 0.15 }, crane: { price: 400000, each: 0.15 }, haul: { price: 750000, cut: 0.1 } } },
   beef: { mult: 230, fee: 0.1, boughtNights: 20, boughtFeed: 1.2, bands: [{ name: 'young', nights: 0, mult: 0.5 }, { name: 'grown', nights: 15, mult: 1 }, { name: 'prime', nights: 40, mult: 1.4 }],
     cuts: { steak: 0.25, roast: 0.4, mince: 0.4, beefbones: 0.1 }, pieces: [['steak', 2], ['roast', 1], ['mince', 1], ['beefbones', 1]] },
   cows: { gate: 20000, perBarn: 4, barnPrice: 3000, cowPrice: 1200, bullPrice: 1500, eats: 3, milk: 3, milkMult: 2.5, churnHolds: 30, troughHolds: 30, radius: 3, room: 9, feedReach: 3, penMax: 300,

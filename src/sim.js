@@ -375,7 +375,7 @@ export function advance(state, realSeconds) {
 // walk to market. For now (the station is the next piece) every drive ends back at the farm.
 export const freightVehicle = state => state.truck4?.freight ? state.truck4 : null;
 export function canDrive(state) {
-  const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail(F.at === 'haul' ? 'It is with the haulier till the train leaves' : 'It is out on the road'); if (F.impound) return fail(`Impounded: pay the ${formatMoney(F.impound.bail)} bail first`);
+  const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail(F.at === 'haul' ? 'It is with the haulier, at the station yard: back this afternoon' : 'It is out on the road'); if (F.impound) return fail(`Impounded: pay the ${formatMoney(F.impound.bail)} bail first`);
   if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
   const T = truckSpotOf(state, 3), p = state.player, d = Math.hypot(p.x - Math.min(Math.max(p.x, T.x), T.x + T.w), p.y - Math.min(Math.max(p.y, T.y), T.y + T.h)); if (d > CONFIG.player.reach + 0.6) return fail('Too far: walk up to it');
   return { ok: true, msg: '' };

@@ -1065,7 +1065,7 @@ export class Game {
     if (!this.sleeping) {
       const events = S.advance(s, dt);
       { const L = s.freight?.last; if (L && L.id !== this.trainSeenId) { if (this.trainSeenId !== undefined) this.ui.toast(ST.lastTrainWords(L)); this.trainSeenId = L.id; } }   // Build 376: the goods train left while you were home
-      { const H = s.freight?.haulOut, k = H ? `${H.day}:${H.n}` : null; if (k !== this.haulSeen) { if (this.haulSeen !== undefined && H) this.ui.toast(`The haulier has taken your ${H.n} crate${H.n === 1 ? '' : 's'} to the goods train.`); this.haulSeen = k; } }   // Build 380
+      { const H = s.freight?.haulOut, k = H ? `${H.day}:${H.n}` : null; if (k !== this.haulSeen) { if (this.haulSeen !== undefined && H) this.ui.toast(`The haulier has taken your ${H.n} crate${H.n === 1 ? '' : 's'} to the station yard.`); this.haulSeen = k; } }   // Build 380
       { const F = s.ex?.fills?.[0]; if (F !== this.exLastFill) { if (this.exLastFill !== undefined && F && F.when === 'day') this.ui.toast(`The Exchange: ${EX.fillWords(F)}`); this.exLastFill = F; } }   // Build 311: an order that fills while you are out
       for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.coop?.morning(e.report, (CONFIG.time.wakeHour - 2) * 60, !!e.forced); this.save(); this.ui.openMorning(e.report); }
       for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453', 'square'); if (s.market?.at) this.sound.play('coin'); } }   // Build 289: a sale while only a co-op friend is at the market shows there
