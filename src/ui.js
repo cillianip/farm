@@ -328,7 +328,7 @@ export class UI {
     } else if (it.kind === 'fueltank') {
       html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.fueltank.holds} cans</span></div><div class="pc-note">Set it beside a generator: it keeps that one topped up. Fill it by hand.</div>`;   // Build 247 (Build 358)
     } else if (it.kind === 'solar' || it.kind === 'battery' || it.kind === 'cable') {   // Build 358
-      const SO = CONFIG.solar; html += it.kind === 'solar' ? `<div class="pc-row"><span>Makes</span><span>up to ${SO.panel.power} kW in full sun</span></div><div class="pc-note">Set it on solar cable that runs to a battery.</div>` : it.kind === 'battery' ? `<div class="pc-row"><span>Holds</span><span>${SO.battery.holds} kWh</span></div><div class="pc-note">Set it beside a generator, on solar cable from the panels. Its generator draws on it before it burns fuel.</div>` : `<div class="pc-note">Lay it from the panels to a battery. It runs apart from the power line.</div>`;
+      const SO = CONFIG.solar; html += it.kind === 'solar' ? `<div class="pc-row"><span>Makes</span><span>up to ${SO.panel.power} kW in full sun</span></div><div class="pc-note">Set it on solar cable that runs to a battery.</div>` : it.kind === 'battery' ? `<div class="pc-row"><span>Holds</span><span>${SO.battery.holds} kWh</span></div><div class="pc-note">Set it beside a generator or an engine pump, on solar cable from the panels. What it hooks to draws on it before it burns fuel.</div>` : `<div class="pc-note">Lay it from the panels to a battery. It runs apart from the power line.</div>`;
     } else if (it.kind === 'fuel') {
       html += `<div class="pc-row"><span>Runs</span><span>a generator or an engine for a night</span></div><div class="pc-row"><span>Tank</span><span>generator ${CONFIG.power.generator.tiers.map(t => t.tank).join(' / ')}, engine ${CONFIG.fuel.tank}</span></div><div class="pc-note">Click a generator or an engine with it in hand to pour cans in, as many as the tank takes. Off, a generator burns nothing. The hoe gives the cans back when it picks the machine up.</div>`;
     } else if (it.kind === 'line') {
@@ -1016,6 +1016,10 @@ export class UI {
         else card.appendChild(cv);
         card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', lookTag(P.look)); row.appendChild(card); }
       body.appendChild(row); if (mine != null) { const r = el('div', 'coop-row'), b = el('button', 'small', 'Your farmer: make your own look'); b.onclick = () => this.openLookMaker(() => this.openCoop()); r.appendChild(b); body.appendChild(r); } };   // Build 319
+    // Build 392: Host or Join at the top, so a friend's code can always be pasted without hunting for Back at the bottom
+    const tabs = (body, on) => { if (on === 'host' ? C.guests.length || U.code : U.reply || C.role === 'joining') return; const row = el('div', 'coop-tabs');
+      for (const [m, label] of [['host', g.title ? 'Host a game' : 'Invite friends'], ['join', 'Join a friend']]) { const b = el('button', 'small' + (m === on ? ' primary' : ''), label); b.disabled = m === on; b.onclick = () => { if (on === 'host') C.dropPending(); else { C.hush(); C.role = null; C.status = null; } Object.assign(U, { code: '', hostIn: '', joinIn: '', reply: '', err: '', mode: m }); this.refresh(); }; row.appendChild(b); }
+      body.appendChild(row); };
     const joinSteps = body => {
       const j1 = el('div', 'coop-step'); j1.appendChild(el('div', 'plan-step', '<b>1</b> Paste the code the host sends you'));
       j1.appendChild(box(U.joinIn, false, 'their code', v => { U.joinIn = v; }));
@@ -1052,10 +1056,10 @@ export class UI {
         body.appendChild(el('div', 'pc-note coop-status wait', L?.phase === 'play' ? 'The game is on: bringing you in…' : `Waiting for ${esc(C.host)} to press Play`));
         btn('Leave', 'small', () => { C.leave('Left the game'); U.mode = ''; U.reply = ''; U.joinIn = ''; this.openCoop(); }, body); return;
       }
-      if (C.role === 'joining' || U.mode === 'join') { body.appendChild(el('div', 'pc-sec', 'Join a game')); joinSteps(body); return; }
+      if (C.role === 'joining' || U.mode === 'join') { tabs(body, 'join'); body.appendChild(el('div', 'pc-sec', 'Join a game')); joinSteps(body); return; }
       if (C.role === 'host' || U.mode === 'host') {
         const lobby = !!g.title, hasSave = !!g.title?.hasSave, players = C.role === 'host' ? C.roster() : [{ slot: 0, name: g.state.player.name || 'You', look: C.myLook }], n = players.length;
-        body.appendChild(el('div', 'pc-sec', lobby ? 'Your game' : 'Playing together')); slots(players, body, 0);
+        tabs(body, 'host'); body.appendChild(el('div', 'pc-sec', lobby ? 'Your game' : 'Playing together')); slots(players, body, 0);
         if (n < C.max) inviteSteps(body); else body.appendChild(el('div', 'pc-note', `All ${C.max} places are taken.`));
         if (lobby) {
           body.appendChild(el('div', 'pc-sec', 'The farm'));

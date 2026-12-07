@@ -556,6 +556,7 @@ export function tick(state, dtMinutes, opts = {}) {
   }
   solarTick(state, dtMinutes);   // Build 358: the sun into the batteries
   meterFuel(state, dtMinutes);   // Build 247
+  meterPumps(state, dtMinutes);   // Build 392: engines on a battery
   if (state.ex) exClock(state);   // Build 311: the Exchange trades every half hour of the market's day
   crockTick(state, dtMinutes);   // Build 248: yeast works day and night
   factoryTick(state, dtMinutes, !!opts.asleep);   // Build 254: the machines (at night only the yeast vat goes on)
@@ -1468,7 +1469,7 @@ export const headAt = (state, x, y) => pressure(state).head.get(y * state.world.
 export const isPump = t => t?.obj?.kind === 'pump';
 export const pumpTier = obj => obj?.wt ? CONFIG.pump.tower : CONFIG.pump.tiers[obj?.level || 0];
 // turning: fuelled and in wind; whether it is in the flow is pressure()'s business
-export function pumpRunning(state, t) { if (!isPump(t)) return false; const tier = pumpTier(t.obj); if (tier.fuelPerDay && !fuelOf(t.obj)) return false; return true; }
+export function pumpRunning(state, t) { if (!isPump(t)) return false; const tier = pumpTier(t.obj); if (tier.fuelPerDay && !fuelOf(t.obj) && !t.obj.onBat) return false; return true; }   // Build 392: or on its battery
 // A windmill in calm air (humidity under its stillBelow) turns slowly: calmHead instead of head.
 export const pumpCalm = (state, obj) => { const tier = pumpTier(obj); return tier.stillBelow != null && humidityOf(state) < tier.stillBelow; };
 export const pumpHead = (state, obj) => pumpCalm(state, obj) ? pumpTier(obj).calmHead : pumpTier(obj).head;
@@ -1598,6 +1599,17 @@ export function meterFuel(state, dtMinutes) {
     if (chargeOf(b)) { const need = generatorTier(o).power * share * dtMinutes / 60, take = Math.min(chargeOf(b), need); b.charge = Math.round((chargeOf(b) - take) * 1000) / 1000; b.gave = Math.round(((b.gave || 0) + take) * 1000) / 1000; cover = need ? take / need : 1; if (!chargeOf(b)) state.lineRev = (state.lineRev || 0) + 1; }   // Build 358: the battery pays first
     if (fuelOf(o)) o.run = (o.run || 0) + dtMinutes * share * (1 - cover); }
 }
+// Build 392: an engine or a Water Tower with a battery hooked to it runs on the battery first, `power` kW while it pumps;
+// what the battery can't cover is burnt as fuel at night (by share of the day, in quarter cans, as a generator's).
+// `onBat` says it has charge to run on; when that changes the flow is worked out again.
+export function meterPumps(state, dtMinutes) {
+  for (const { x, y, t } of pumpTiles(state)) { const o = t.obj, tier = pumpTier(o); if (!tier.fuelPerDay) continue;
+    const b = genBattery(state, x, y), on = chargeOf(b) > 0; if (!!o.onBat !== on) { if (on) o.onBat = true; else delete o.onBat; state.pipeRev = (state.pipeRev || 0) + 1; }
+    if (!b || !pumpWet(state, x, y)) continue; o.runMins = (o.runMins || 0) + dtMinutes; let cover = 0;
+    if (on) { const need = (tier.power || 0) * dtMinutes / 60, take = Math.min(chargeOf(b), need); b.charge = Math.round((chargeOf(b) - take) * 1000) / 1000; b.gave = Math.round(((b.gave || 0) + take) * 1000) / 1000; cover = need ? take / need : 1; }
+    o.run = (o.run || 0) + dtMinutes * (1 - cover); }
+}
+export function pumpNight(state, x, y) { const o = tileAt(state.world, x, y)?.obj, F = pumpTier(o).fuelPerDay || 0; if (!o?.runMins) return F; return Math.max(0, Math.ceil(F * Math.min(1, (o.run || 0) / o.runMins) * 4 - 1e-6) / 4); }
 // ---------- solar (Build 358) ----------
 // Panels stand on the solar cable and charge every battery on the same run of it, evenly, as far as each has room; past
 // that the sun goes to waste. A battery hooked to the generator beside it (as a fuel tank is) pays for what that
@@ -1645,7 +1657,7 @@ function hookLinks(state, kind) {
   const w = state.world, key = `${state.lineRev || 0}:${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`; let all = LINKS.get(state); if (!all || all.w !== w) LINKS.set(state, all = { w }); const c = all[kind]; if (c?.key === key) return c.map;
   const used = new Set(), map = new Map();
   for (const { x, y } of objTiles(state, kind)) for (let i = 0; i < 4; i++) {
-    const nx = x + N4[i][0], ny = y + N4[i][1], n = tileAt(w, nx, ny), g = isGenerator(n) ? { x: nx, y: ny } : stationAt(state, nx, ny); if (!g) continue;
+    const nx = x + N4[i][0], ny = y + N4[i][1], n = tileAt(w, nx, ny), g = isGenerator(n) ? { x: nx, y: ny } : stationAt(state, nx, ny) || (kind === 'battery' ? engineAt(state, nx, ny) : null); if (!g) continue;
     const gk = g.y * w.w + g.x; if (used.has(gk)) continue; used.add(gk); map.set(y * w.w + x, { x: g.x, y: g.y, t: tileAt(w, g.x, g.y), side: i }); break;
   }
   all[kind] = { key, map }; return map;
@@ -1657,9 +1669,11 @@ export const genBattery = (state, x, y) => { for (const [k, g] of batteryLinks(s
 // a free generator beside this tile for a tank (or a battery) to hook to, or why not
 export function tankSpot(state, x, y, kind = 'fueltank') {
   const w = state.world, taken = new Set([...hookLinks(state, kind).entries()].filter(([k]) => k !== y * w.w + x).map(([, g]) => g.y * w.w + g.x)); let near = false;
-  for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, g = isGenerator(tileAt(w, nx, ny)) ? { x: nx, y: ny } : stationAt(state, nx, ny); if (!g) continue; near = true; if (!taken.has(g.y * w.w + g.x)) return { ok: true, g }; }
-  return { ok: false, msg: near ? `That generator has a ${kind === 'battery' ? 'battery' : 'tank'} already: one each` : 'Set it beside a generator: it hooks to that one' };
+  for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, g = isGenerator(tileAt(w, nx, ny)) ? { x: nx, y: ny } : stationAt(state, nx, ny) || (kind === 'battery' ? engineAt(state, nx, ny) : null); if (!g) continue; near = true; if (!taken.has(g.y * w.w + g.x)) return { ok: true, g }; }
+  return { ok: false, msg: kind === 'battery' ? (near ? 'That one has a battery already: one each' : 'Set it beside a generator or an engine: it hooks to that one') : near ? 'That generator has a tank already: one each' : 'Set it beside a generator: it hooks to that one' };
 }
+// Build 392: an engine pump (or a Water Tower, by its top-left tile) a battery can hook to, or null
+export function engineAt(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (isPump({ obj: o }) && pumpTier(o).fuelPerDay && !o.wt) return { x, y }; const b = bigAt(state, x, y); return b && isWaterTower(b.o) ? { x: b.x, y: b.y } : null; }
 export function tankFeeds(state, x, y) { const g = tankGen(state, x, y); return g ? [{ x: g.x, y: g.y, t: g.t }] : []; }
 export function tankTick(state) {
   for (const { x, y, t } of fuelTankTiles(state)) { if (!t.obj.fuel) continue;
@@ -2922,7 +2936,7 @@ export function sleep(state, opts = {}) {
     state.water = { pours: 0 }; }
   { let cans = 0, dry = 0;   // engines on fed pipe and generators that are switched on burn a can each; one that runs out stops
     const burn = (obj, n) => { if (!fuelOf(obj)) { dry++; return; } obj.fuel = Math.max(0, obj.fuel - n); cans += n; if (!obj.fuel) dry++; };
-    for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pumpWet(state, x, y)) burn(t.obj, pumpTier(t.obj).fuelPerDay);
+    for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pumpWet(state, x, y)) { const n = pumpNight(state, x, y); if (n) burn(t.obj, n); t.obj.run = 0; t.obj.runMins = 0; }   // Build 392: less what its battery covered
     tankTick(state);
     for (const { x, y, t } of generatorTiles(state)) { const n = generatorNight(state, x, y); if (n) burn(t.obj, n); else if (!t.obj.off && !fuelOf(t.obj) && !chargeOf(genBattery(state, x, y))) dry++; t.obj.run = 0; t.obj.runMins = 0; }   // Build 210: by what its line draws; Build 247: over the whole day
     tankTick(state);   // Build 358: no fuel truck any more: a tank is a store you fill by hand

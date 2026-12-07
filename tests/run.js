@@ -4531,6 +4531,18 @@ await test('Build 390: the cover rail covers the beds while frost, hail or a sto
   S.coverRailPass(s); assert.ok(S.useItem(s, slot('tool'), X + 3, Y).ok, 'the hoe takes it up'); assert.equal(tile(X + 3, Y).obj, null);
   assert.ok(slot('coverrail') >= 0); assert.equal(s.inventory.slots.filter(i => i?.kind === 'cover').reduce((a, i) => a + i.qty, 0), n0, 'with its covers');
 });
+await test('Build 392: an engine pump runs on a battery hooked to it, and burns fuel only for what the battery could not cover', async () => {
+  const well = (await import('../src/world.js')).BUILDINGS.well, s = newFarm(8), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], E = CONFIG.pump.tiers[2];
+  const ex = well.x, ey = well.y + 1, bx = ex + 1; tile(ex, ey).pipe = true; tile(ex, ey).obj = { kind: 'pump', level: 2, fuel: 0 }; s.pipeRev = (s.pipeRev || 0) + 1;
+  assert.ok(S.tankSpot(s, bx, ey, 'battery').ok, 'a battery may hook to an engine'); tile(bx, ey).cable = true; tile(bx, ey).obj = { kind: 'battery', charge: 10 }; s.lineRev = (s.lineRev || 0) + 1;
+  const e = tile(ex, ey).obj; assert.ok(!S.pumpRunning(s, tile(ex, ey)), 'no fuel, not yet metered'); assert.deepEqual(S.batteryGen(s, bx, ey) && [S.batteryGen(s, bx, ey).x, S.batteryGen(s, bx, ey).y], [ex, ey]);
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; S.meterPumps(s, 1); assert.ok(e.onBat && S.pumpRunning(s, tile(ex, ey)), 'it runs on the battery'); assert.ok(S.pumpWet(s, ex, ey));
+  const c0 = tile(bx, ey).obj.charge; S.meterPumps(s, 60); assert.ok(Math.abs(c0 - tile(bx, ey).obj.charge - E.power) < 0.01, `${E.power} kWh an hour`); assert.equal(S.pumpNight(s, ex, ey), 0, 'nothing to burn');
+  S.meterPumps(s, 600); assert.equal(tile(bx, ey).obj.charge, 0); S.meterPumps(s, 1); assert.ok(!e.onBat && !S.pumpRunning(s, tile(ex, ey)), 'flat and no fuel: it stops');
+  e.fuel = 2; e.run = 0; e.runMins = 0; tile(bx, ey).obj.charge = E.power; S.meterPumps(s, 60); S.meterPumps(s, 180); const n = S.pumpNight(s, ex, ey); assert.equal(n, 0.75, 'an hour of four on the battery: three quarters of a can');
+  const rep = S.sleep(s); assert.ok(e.fuel < 2 && e.fuel >= 2 - E.fuelPerDay, 'never more than a can'); assert.ok(!rep.fuel?.dry);
+  e.runMins = 0; e.run = 0; tile(bx, ey).obj = null; s.lineRev = (s.lineRev || 0) + 1; assert.equal(S.pumpNight(s, ex, ey), E.fuelPerDay, 'without a battery: the full can, as ever');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
