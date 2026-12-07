@@ -436,7 +436,8 @@ export function buyAtAsk(state, key, id) { const H = haggleDay(state, key), d = 
 // The other stalls' goods today (Build 135): what each sells by its theme, in lots, a few of each, at its worth × the
 // stall's markup today. Decided by the farm and the day.
 const WILD_FRUIT = ['tomato', 'strawberry', 'pea', 'lavender', 'chilli', 'blueberry', 'melon', 'aubergine', 'sunflower'];   // Build 165: the newer fruit and flowers too
-const SHOP_STATS = ['speed', 'quality', 'yield', 'waterKeep', 'hardiness'];   // never Mutation: that one is earned
+const SHOP_STATS = ['speed', 'quality', 'yield', 'waterKeep', 'hardiness'];
+const STAT_DOES = { speed: 'the crop grows faster', quality: 'a better chance of stars', yield: 'more per harvest', waterKeep: 'the bed dries out slower', hardiness: 'the crop withers less' };   // Build 393: what each one does, on the row   // never Mutation: that one is earned
 export function vendorOffers(state, i) {
   const d = stallsToday(state)[i]; if (!d) return [];
   const V = CONFIG.market.sell.vendor, r = makeRng((state.seed || 1) ^ hashString(`goods:${d.theme}:${i}:${dayOf(state)}`)), mark = r.range(V.markup[0], V.markup[1]), out = [];
@@ -450,7 +451,7 @@ export function vendorOffers(state, i) {
   else if (d.goods === 'valley') crops(all.filter(k => !STARTER_KEYS.includes(k)), 3, 3);
   else if (d.goods === 'compost') {
     const rates = compostRates(state), budget = [0.25, 0.42, 0.62];
-    for (let g = 1; g <= 3; g++) { const st = r.pick(SHOP_STATS), fert = { name: `${STAT_LABEL[st]} compost ${GRADE_NUMERAL[g]}`, grade: g, stats: { [st]: budget[g - 1] }, budget: budget[g - 1], id: 'fm' + hashString(st + g).toString(36) }; add(`fert:${g}`, { kind: 'fert', fert, qty: 1 }, rates[g - 1], r.int(2, 5), { effect: `${STAT_LABEL[st]} · the going rate is ${formatMoney(rates[g - 1])}` }); }
+    for (let g = 1; g <= 3; g++) { const st = r.pick(SHOP_STATS), fert = { name: `${STAT_LABEL[st]} compost ${GRADE_NUMERAL[g]}`, grade: g, stats: { [st]: budget[g - 1] }, budget: budget[g - 1], id: 'fm' + hashString(st + g).toString(36) }; add(`fert:${g}`, { kind: 'fert', fert, qty: 1 }, rates[g - 1], r.int(2, 5), { effect: `${STAT_LABEL[st]}: ${STAT_DOES[st]} · the going rate is ${formatMoney(rates[g - 1])}` }); }
     out.forEach(o => { o.price = r2(o.worth); });   // the compost sellers' price is the going rate itself
   } else if (d.goods === 'used') {
     const P = CONFIG.power, used = [[{ kind: 'cover', qty: CONFIG.cover.packSize }, CONFIG.cover.price], [{ kind: 'fuel', qty: CONFIG.fuel.packSize }, CONFIG.fuel.price * CONFIG.fuel.packSize], [{ kind: 'pipe', qty: CONFIG.pipe.packSize }, CONFIG.pipe.packPrice], [{ kind: 'belt', qty: P.belt.packSize }, P.belt.packPrice]];

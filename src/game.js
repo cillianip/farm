@@ -244,7 +244,7 @@ export class Game {
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (this.trip?.walk) { if (k === 'tab') { e.preventDefault(); this.spectate = this.coop?.nextWatch(this.spectate) ?? null; return; } if (!['m', 'p', 'escape'].includes(k)) return; }   // Build 289: on the walk: the map, the plan, the settings, a look at the farm
       if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'q', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
-      if (k === 'q' && !e.repeat && !this.ui.openPanel && !this.trip && !this.sleeping) { if (this.coop?.visiting) this.coop.input('drop', { all: !e.shiftKey }); else this.dropKey(!e.shiftKey); return; }   // Build 318: drop what is in hand (Shift: just one)
+      if (k === 'q' && !e.repeat && !this.ui.openPanel && !this.trip && !this.sleeping) { if (this.coop?.visiting) this.coop.input('drop', { all: e.shiftKey }); else this.dropKey(e.shiftKey); return; }   // Build 318: drop what is in hand (Build 393: one at a time; Shift: the stack)
       if (this.coop?.visiting && !this.trip?.walk && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
       else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
@@ -305,13 +305,14 @@ export class Game {
     if (this.coop?.visiting) {   // Build 284: a pocket picked or two swapped (the swap is the host's to make), or the press let go
       const d = this.drag; this.drag = null; if (!d) return this.coop.input('up');
       const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), to = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
-      if (d.moved && to >= 0 && to !== d.from) this.coop.input('swap', { a: d.from, b: to }); else this.selected = d.from; return;
+      if (d.moved && to >= 0 && to !== d.from) this.coop.input('swap', { a: d.from, b: to }); else if (d.moved && to < 0 && this.outOfBar(hb) && this.state.inventory.slots[d.from]?.kind !== 'tool') this.dropFrom(d.from, true); else this.selected = d.from; return;
     }
     if (this.drag) {   // drop on another hotbar slot swaps; a plain click selects
       const d = this.drag; this.drag = null;
       const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), to = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
       const inv = this.state.inventory.slots;
       if (d.moved && to >= 0 && to !== d.from) { [inv[d.from], inv[to]] = [inv[to], inv[d.from]]; this.selected = to; this.sound.play('move'); }
+      else if (d.moved && to < 0 && this.outOfBar(hb) && inv[d.from] && inv[d.from].kind !== 'tool') this.dropFrom(d.from, true);   // Build 393: dragged out onto the farm: the stack drops, as in Minecraft
       else this.selected = d.from;
       return;
     }
@@ -1839,6 +1840,9 @@ export class Game {
     const G = s.guides || (s.guides = {}); if (G['how-' + card]) return; G['how-' + card] = true; setTimeout(() => { if (!this.ui.openPanel && !this.sleeping && !this.trip) this.ui.openHowTo(card, card === 'butter' ? 'hand' : 'machine', true); }, 700);
   }
   // Build 318: Q drops what is in hand in front of you; walking over a drop picks it up
+  // Build 393: a stack dragged out of the pockets onto the farm: all of it, in front of you
+  outOfBar(hb) { const top = Math.min(...hb.slots.map(r => r.y)); return this.mouse.y < top - 12; }   // Build 393: let go well above the pockets, not just between two
+  dropFrom(i, all = true) { this.selected = i; if (this.coop?.visiting) this.coop.input('drop', { all }); else this.dropKey(all); this.ui.renderHotbar?.(); }
   dropKey(all) { const r = S.dropHeld(this.state, this.selected, all); if (r.msg) this.ui.toast(r.msg); if (r.ok) { const p = this.state.player; this.addFloat(r.float, p.x, p.y - 1.1, '#ffffff'); this.sound.play('drop'); this.save(); if (this.coop) this.coop.dirty = true; this.ui.renderHotbar?.(); } }
   pickTick() { const n = S.pickDrops(this.state); if (!n) return; const p = this.state.player; this.addFloat(`+${n}`, p.x, p.y - 1.1, '#f6c453'); this.sound.play('pickup'); this.save(); if (this.coop) this.coop.dirty = true; this.ui.renderHotbar?.(); }
   // the bar over what a farmer is working on (Build 318: anyone's, from their pose): over the tile for work on one, over the

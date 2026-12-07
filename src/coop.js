@@ -175,7 +175,8 @@ export class Coop {
     this.asPanel(C, R => {
       const body = C.skel.querySelector('#panel-body'); let at = pathFrom(body, m.path);
       if (at && (m.type === 'click' || m.type === 'contextmenu') && m.text && !(at.textContent || '').trim().startsWith(m.text.slice(0, 12))) at = [...body.querySelectorAll('button, .pslot, [onclick]')].find(e => (e.textContent || '').trim().slice(0, 40) === m.text) || null;   // it moved: find it by its words
-      if (!at) return C.link.send({ t: 'toast', msg: 'That changed just now: try again' });
+      if (at && m.sig != null && (m.type === 'click' || m.type === 'contextmenu') && at.closest('.pslot')?.dataset.k !== m.sig) at = null;   // Build 393: the slot under that spot holds something else now (someone else just changed it): do nothing
+      if (!at) { this.sendPanel(C); return C.link.send({ t: 'toast', msg: 'That changed just now: try again' }); }
       if (m.type === 'click' || m.type === 'contextmenu') at.dispatchEvent(new MouseEvent(m.type, { bubbles: true, cancelable: true, shiftKey: !!m.shift, button: m.type === 'contextmenu' ? 2 : 0, ...at0(body, at) }));
       else { if (at.type === 'checkbox' || at.type === 'radio') at.checked = !!m.value; else at.value = m.value; at.dispatchEvent(new Event(m.type, { bubbles: true })); }
       if (m.type !== 'input' && R.openPanel) R.refresh();

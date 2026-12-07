@@ -106,7 +106,7 @@ export function itemIcon(item, species, size = 48) {
 const CONTROLS = [
   [['W', 'A', 'S', 'D'], 'Walk (the arrow keys too)'], [['Click'], 'Use what you hold on the tile you point at'], [['Hold click'], 'Pick up a machine, a rack or a chest to carry it'],
   [['Right click'], 'Take the crops off a belt or out of a machine'], [['E'], 'Open or use what you stand by'], [['1 – 0'], 'Pick a pocket (the mouse wheel too)'],
-  [['Drag'], 'Move things between pockets'], [['T'], 'Hold for emotes, point at one, let go'], [['M'], 'The farm map'], [['P'], 'The planting plan'], [['Q'], 'Drop what is in hand (Shift+Q: just one); walk over it to pick it up'],
+  [['Drag'], 'Move things between pockets'], [['T'], 'Hold for emotes, point at one, let go'], [['M'], 'The farm map'], [['P'], 'The planting plan'], [['Q'], 'Drop one of what is in hand (Shift+Q: the stack; or drag it out of the pockets); walk over it to pick it up'],
   [['N'], 'The network view: what is fed, powered and running'], [['I'], 'How things work, on the hover card'], [['Tab'], 'On the walk to the market: watch a friend'],
   [['Space', 'Enter'], 'Skip a scene'], [['F3'], 'Frame rate and lag spikes'], [['Esc'], 'Close a panel, or open Settings'],
 ];
@@ -259,10 +259,10 @@ export class UI {
       const hunger = CONFIG.needs.eatBase + CONFIG.needs.eatPerSize * g.size, energy = Math.round(hunger * CONFIG.needs.eatEnergyPerHunger), [lo, hi] = S.seedRange(sp);
       html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
-      if (it.u) html += `<div class="pc-note">Picked before its peak: it never got the star the peak gives.</div>`;   // Build 356
+      if (S.ripensOf(s, sp)) html += it.u ? `<div class="pc-row"><span>Ripeness</span><span class="warn-text">unripe</span></div><div class="pc-note">Picked before its peak. Left in a chest overnight it ripens and gains the star.</div>` : `<div class="pc-row"><span>Ripeness</span><span>ripe</span></div>`;   // Build 356 (393: says which, and a chest ripens it)
       html += `<div class="pc-row"><span>Eat</span><span>+${Math.round(hunger)} food · +${energy} energy</span></div>`;
       html += sp.sterile ? `<div class="pc-row"><span>On the rack</span><span>nothing (sterile)</span></div>` : `<div class="pc-row"><span>On the rack</span><span>${lo === hi ? lo : `${lo}–${hi}`} seeds</span></div>`;
-      html += `<div class="pc-row"><span>In the dryer</span><span>${formatMoney(salePrice(s, { ...it, kind: 'product', product: 'dried' }))} each · ${dryHours(sp).toFixed(1)} h a batch</span></div>`;
+      html += `<div class="pc-row"><span>Dried</span><span>${formatMoney(salePrice(s, { ...it, kind: 'product', product: 'dried' }))} · ${+dryHours(sp).toFixed(1)} h</span></div>`;   // Build 393: one line
       html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>`;
       html += `<div class="pc-note">Click yourself to eat it. Drop it in the crate to sell.</div>`;
     } else if ((it.kind === 'egg' || it.kind === 'milk' || it.kind === 'butter' || it.kind === 'meat') && sp) {   // Build 368: what the farm's animal food is worth and what it is for
@@ -451,7 +451,7 @@ export class UI {
 
   // A slot showing an item (or a hint when empty).
   pslot(item, species, opts = {}) {
-    const sl = el('div', 'pslot' + (item ? '' : ' empty') + (opts.cls ? ' ' + opts.cls : ''));
+    const sl = el('div', 'pslot' + (item ? '' : ' empty') + (opts.cls ? ' ' + opts.cls : '')); sl.dataset.k = item ? itemKey(item) : 'empty:' + (opts.hint || '');   // Build 393: what it holds, so a friend's click lands on the same thing or nothing
     if (item) { sl.appendChild(itemIcon(item, species, 44)); if (item.qty > 1) sl.appendChild(el('div', 'qty', `×${item.qty}`)); { const L = S.freshLook(item, this.state.minutes); if (L) { const b = el('div', 'fresh' + (L.frozen ? ' ice' : L.f >= 1 ? '' : L.f > 0.6 ? ' old' : ' bad')); b.title = L.frozen ? 'Frozen' : S.freshWord(L.f); sl.appendChild(b); } } }
     else if (opts.hint) sl.appendChild(el('div', 'hint', opts.hint));
     if (item && opts.hover) {   // the same card as the hotbar, over the slot
@@ -549,12 +549,12 @@ export class UI {
         const it = b[which];
         const sl = this.pslot(it, s.species, { hint: which === 'a' ? (b.running ? 'next A' : 'parent A') : (b.running ? 'next B' : 'parent B') });
         if (it) { const sp = s.species[it.species]; sl.onmouseenter = () => { setDetails(details, spDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, verdict()); }; }
-        if (it) sl.onclick = () => { S.clearBreederParent(s, which); this.refresh(); };
+        if (it) sl.onclick = () => { const r = S.clearBreederParent(s, which); if (r.msg) this.toast(r.msg); this.refresh(); };
         slots.appendChild(sl);
       }
       if (!busy) {   // Build 115: the third slot, a compost bag whose Mutation raises this cross's mutation chances
         const bag = b.bag, sl = this.pslot(bag, s.species, { hint: 'mutation bag' });
-        if (bag) { sl.onclick = () => { S.clearBreederBag(s); this.refresh(); }; sl.onmouseenter = () => setDetails(details, `<div class="pc-name">Mutation bag</div><div class="pc-row"><span>Mutation</span><span><b>+${Math.round(bag.fert.stats.mutation * 100)}%</b></span></div><div class="pc-row"><span>Mutation chances</span><span><b>×${S.bagBonus(bag).toFixed(2)}</b></span></div><div class="pc-note">On the bench only its Mutation counts; its other stats are for beds. It goes into the cross. Click to take it back.</div>`); sl.onmouseleave = () => setDetails(details, verdict()); }
+        if (bag) { sl.onclick = () => { const r = S.clearBreederBag(s); if (r.msg) this.toast(r.msg); this.refresh(); }; sl.onmouseenter = () => setDetails(details, `<div class="pc-name">Mutation bag</div><div class="pc-row"><span>Mutation</span><span><b>+${Math.round(bag.fert.stats.mutation * 100)}%</b></span></div><div class="pc-row"><span>Mutation chances</span><span><b>×${S.bagBonus(bag).toFixed(2)}</b></span></div><div class="pc-note">On the bench only its Mutation counts; its other stats are for beds. It goes into the cross. Click to take it back.</div>`); sl.onmouseleave = () => setDetails(details, verdict()); }
         slots.appendChild(sl);
       }
       left.appendChild(slots);
@@ -1109,7 +1109,7 @@ export class UI {
   remoteWired() {
     if (this.remoteReady) return; this.remoteReady = true; const body = $('panel-body');
     const spot = (c, ev) => { const r = c.getBoundingClientRect(); return r.width && r.height ? { fx: +((ev.clientX - r.left) / r.width).toFixed(4), fy: +((ev.clientY - r.top) / r.height).toFixed(4) } : {}; };   // Build 290: where on a canvas, as a share of it
-    const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, ...(e.tagName === 'CANVAS' && window.event ? spot(e, window.event) : {}), shift: !!window.event?.shiftKey, text: e.closest('button') ? (e.textContent || '').trim().slice(0, 40) : '' }); };   // Build 290: words checked on buttons only: a slot's count changes as it is clicked
+    const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, ...(e.tagName === 'CANVAS' && window.event ? spot(e, window.event) : {}), shift: !!window.event?.shiftKey, text: e.closest('button') ? (e.textContent || '').trim().slice(0, 40) : '', sig: e.closest('.pslot')?.dataset.k ?? null }); };   // Build 290: words checked on buttons only: a slot's count changes as it is clicked
     body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (dragged) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
     body.addEventListener('contextmenu', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); send('contextmenu', e.target); }, true);   // right-click moves one
     body.addEventListener('change', e => { if (this.openPanel?.remote) send('change', e.target, e.target.type === 'checkbox' || e.target.type === 'radio' ? e.target.checked : e.target.value); }, true);
@@ -1696,8 +1696,9 @@ export class UI {
     const onUp = e => {
       if (!drag) return;
       if (!drag.live) { drag = null; return; }
-      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.pslot');
+      const at = document.elementFromPoint(e.clientX, e.clientY), over = at?.closest('.pslot');
       const { inv, i } = drag; endDrag();
+      if (!at?.closest('#panel') && inv === s.inventory) { this.closePanel(); this.game.dropFrom(i, true); return; }   // Build 393: out of the panel, onto the farm: dropped
       if (over && over.dataset.inv && !over.classList.contains('locked')) { const to = invs[over.dataset.inv], ti = +over.dataset.i; if (!(to === inv && ti === i)) { S.moveSlot(s, inv, i, to, ti); this.game.sound.play(barrow && to === chest && inv !== chest ? 'drop' : 'move'); } }
       this.refresh();
     };
@@ -2212,8 +2213,8 @@ export class UI {
         row.appendChild(el('div', 'cat-price', (ask < o.price ? `<s class="muted">${formatMoney(o.price)}</s> ${formatMoney(ask)}` : formatMoney(o.price)) + per));
         const b = el('button', s.money >= ask && !out ? 'primary' : null, 'Buy'); b.disabled = s.money < ask || out;
         b.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } paid(r); this.haggleOpen = null; this.refresh(); };
-        row.appendChild(b);
-        const hb = el('button', this.haggleOpen === o.id ? 'small primary' : 'small', d?.agreed ? 'Agreed' : 'Haggle'); hb.disabled = out; hb.onclick = () => { this.haggleOpen = this.haggleOpen === o.id ? null : o.id; this.haggleLine = ''; this.refresh(); }; row.appendChild(hb);
+        const btns = el('div', 'cat-btns'); btns.appendChild(b); row.appendChild(btns);   // Build 393: Buy over Haggle, one column, so a narrow window never drops Haggle under the icon
+        const hb = el('button', this.haggleOpen === o.id ? 'small primary' : 'small', d?.agreed ? 'Agreed' : 'Haggle'); hb.disabled = out; hb.onclick = () => { this.haggleOpen = this.haggleOpen === o.id ? null : o.id; this.haggleLine = ''; this.refresh(); }; btns.appendChild(hb);
         if (this.haggleOpen === o.id) {   // the bargaining strip
           const strip = el('div', 'haggle-strip'), lo = Math.max(0.5, Math.round(o.price * 0.4 * 100) / 100);
           const dd = M.dealFor(s, key, o.id), pmax = CONFIG.market.haggle.patience[0] + CONFIG.market.haggle.patience[1];   // Build 135: their patience, in pips
@@ -3428,13 +3429,13 @@ function bar(pct, color) { return `<div class="pc-bar"><div style="width:${Math.
 export function traitNotes(sp, state = null) {
   const g = sp.genome, out = [];
   if (g.family === 'grain') out.push({ word: 'grain', good: 1, why: 'hens and cows eat it as it is; the mill makes flour of it for bread' });   // Build 371: say so
-  if (S.ripensOf(state, sp)) out.push({ word: 'ripens on', good: 1, why: 'a star at its peak' });   // Build 346
+  if (S.ripensOf(state, sp)) out.push({ word: 'ripens on plant', good: null, why: '+1 ★ at peak' });   // Build 346 (393: a fact of the crop, not a gene: no arrow)
   if (g.thirst < 0.3) out.push({ word: 'low water', good: 1, why: 'fewer pours a day' });
   else if (g.thirst > 0.7) out.push({ word: 'thirsty', good: -1, why: 'dries the bed fast' });
   if (g.hardiness > 0.7) out.push({ word: 'hardy', good: 1, why: 'rarely withers' });
   else if (g.hardiness < 0.3) out.push({ word: 'fragile', good: -1, why: 'withers when dry or soggy' });
   if (g.size > 0.75) out.push({ word: 'big', good: 1, why: 'sells dearer' }); else if (g.size < 0.25) out.push({ word: 'small', good: -1, why: 'sells cheaper' });
-  if (g.regrow) out.push({ word: 'regrows', good: 1, why: 'picks again, no replanting' });
+  if (g.regrow) out.push({ word: 'regrows', good: 1, why: 'picks again' });
   if ((g.sugar ?? 0.4) >= 0.7) out.push({ word: 'sweet', good: 1, why: `dries to ×${(CONFIG.dried.base + CONFIG.dried.sugar * g.sugar).toFixed(1)}` }); else if ((g.sugar ?? 0.4) <= 0.25) out.push({ word: 'bland', good: -1, why: 'loses by drying: sell it fresh' });
   if ((g.skin ?? 0.5) <= 0.3) out.push({ word: 'thin skin', good: 1, why: 'dries fast' }); else if ((g.skin ?? 0.5) >= 0.7) out.push({ word: 'thick skin', good: -1, why: 'slow in the dryer' });
   if ((g.heat || 0) > 0.02) out.push({ word: g.heat >= 0.9 ? 'record heat' : g.heat >= 0.75 ? 'searing' : g.heat >= 0.55 ? 'very hot' : g.heat >= 0.25 ? 'hot' : 'mild', good: g.heat >= 0.75 ? 1 : 0, why: scovilleText(g.heat) + (g.heat >= 0.75 ? ' · rare' : '') });   // Build 192: heat, in Scoville
@@ -3444,7 +3445,7 @@ export function traitNotes(sp, state = null) {
   if (sp.sterile) out.push({ word: 'sterile', good: -1, why: 'its seeds are dead' });
   return out;
 }
-export const traitRows = (sp, state = null) => traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
+export const traitRows = (sp, state = null) => traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good == null ? 'plain' : n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
 export function traitList(sp) {
   const g = sp.genome, out = [];
   out.push(shapeWord(g));

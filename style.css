@@ -112,6 +112,7 @@ textarea { width: 100%; height: 90px; background: #1a1428; color: var(--text); b
 .cat-row canvas { image-rendering: pixelated; flex: none; background: #e4cf9f; border: 2px solid #3b2314; }
 .cat-row .grow { flex: 1; line-height: 1.6; }
 .cat-row .cat-price { min-width: 64px; text-align: right; color: #8a5a10; }
+.cat-row .cat-btns { display: flex; flex-direction: column; gap: 4px; align-items: stretch; flex: none; }   /* Build 393 */
 .cat-row.blocked { opacity: .5; }
 .cat-row.cant { background: #efe2c6; border-color: #d8c49a; color: #7a6650; }
 .cat-row.cant canvas { opacity: .55; }
@@ -141,6 +142,7 @@ button.small { padding: 3px 7px; font-size: 8px; box-shadow: 1px 1px 0 #3b2314; 
 .mr-sec .sale { margin: 6px 0 0; }
 .mr-sec canvas { display: block; margin: 6px 0; }
 .pc-row.trait.good { color: #3f7a1f; } .pc-row.trait.bad { color: #a0462f; } .pc-row.trait.heat { color: #c4621a; }   /* Build 192: heat, neither good nor bad */
+.pc-row.trait.plain { color: #5a4a35; } .pc-row .warn-text { color: #a0462f; }   /* Build 393: a plain fact; unripe */
 .pc-row.trait { gap: 16px; } .pc-row.trait span:first-child { white-space: nowrap; } .pc-row.trait span:last-child { text-align: right; }
 .pc-row .up { color: #3f7a1f; } .pc-row .down { color: #a0462f; }
 .cat-row button { min-width: 64px; }

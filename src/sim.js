@@ -1234,6 +1234,12 @@ export function drainSoil(state, x, y) {
   return { ok: true, msg: '', float: 'Drained' };
 }
 // What a ripe plant gives: fruits by the count gene, fertiliser yield and stars, less when it has started to rot.
+// Build 393: fruit picked before its peak ripens in a chest overnight (the porch chest or a field chest), and gains the
+// star the peak would have given
+export function ripenInChests(state) {
+  let n = 0; for (const inv of [state.chest, ...chestTiles(state).map(c => c.t.obj)]) for (const it of inv?.slots || []) if (it?.kind === 'crop' && it.u) { delete it.u; it.q = Math.min(CONFIG.crop.starMax, (it.q || 0) + 1); n += it.qty || 1; }
+  return n;
+}
 export function harvestYield(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   const r = makeRng(state.seed ^ hashString(`${x},${y},${state.minutes},${state.stats.harvests}`));
@@ -2906,6 +2912,7 @@ export function sleep(state, opts = {}) {
     : opts.forced ? `You passed out at 2am and woke groggy with ${pct}% energy.`
     : fed < 0.5 ? `You slept ${need} and woke with ${pct}% energy. Eat and drink before bed.` : `You slept well. ${pct}% energy.`;
   if (opts.forced || fed < 0.5) report.lines.push(report.night);
+  { const n = ripenInChests(state); if (n) note('farm', `${n} unripe ${n === 1 ? 'fruit' : 'fruits'} ripened overnight in your chests, a star more each.`); }   // Build 393
   const w = state.world;
   { // the night's weather, rolled with exactly the odds the forecast gave (or the season's, on a farm that had none)
     const wDay = dayOf(state), fc = state.forecast?.day === wDay ? state.forecast : forecastFor(wDay, r), o = fc.odds;
@@ -3078,9 +3085,9 @@ export function setBreederParent(state, which, slotIndex) {
   if (!it || (it.kind !== 'crop' && it.kind !== 'seed')) return fail('Needs a crop or a seed');
   if (state.breeder.running && !benchHasRoom(state)) return fail('Breeder is busy');
   const cur = state.breeder[which];
-  if (cur) addItem(state.inventory, cur);
+  if (cur && it.qty > 1 && !hasRoom(state.inventory, cur)) return fail('No pocket free for the parent it replaces');   // Build 393: never lose the one it replaces
+  removeFromSlot(state.inventory, slotIndex, 1); if (cur) addItem(state.inventory, cur);
   state.breeder[which] = { kind: it.kind, species: it.species, q: it.q || 0, qty: 1 };
-  removeFromSlot(state.inventory, slotIndex, 1);
   return { ok: true };
 }
 // Build 115: a compost bag on the bench's third slot. Only its Mutation counts there (its other stats are for beds):
@@ -3092,8 +3099,8 @@ export function setBreederBag(state, slotIndex) {
   if (!it || it.kind !== 'fert') return fail('Needs a compost bag');
   if (!(it.fert?.stats?.mutation > 0)) return fail('This bag has no Mutation in it: on the bench only Mutation counts');
   if (state.breeder.running && !benchHasRoom(state)) return fail('Breeder is busy');
-  if (state.breeder.bag) addItem(state.inventory, state.breeder.bag);
-  state.breeder.bag = { ...it, qty: 1 }; removeFromSlot(state.inventory, slotIndex, 1);
+  const was = state.breeder.bag; if (was && it.qty > 1 && !hasRoom(state.inventory, was)) return fail('No pocket free for the bag it replaces');   // Build 393
+  state.breeder.bag = { ...it, qty: 1 }; removeFromSlot(state.inventory, slotIndex, 1); if (was) addItem(state.inventory, was);
   return { ok: true };
 }
 // The seed book's checklist (Build 116): six finite lists of what a crop can be, and the first known species showing
@@ -3141,7 +3148,7 @@ export function discoveryChecklist(state) {
   for (const c of cats) { c.found = {}; for (const sp of known) for (const v of c.of(sp.genome)) if (c.all.includes(v) && !c.found[v]) c.found[v] = sp.id; }
   return cats;
 }
-export function clearBreederBag(state) { const b = state.breeder.bag; if (b) { addItem(state.inventory, b); state.breeder.bag = null; } }
+export function clearBreederBag(state) { const b = state.breeder.bag; if (b) { if (!hasRoom(state.inventory, b)) return fail('No pocket free'); addItem(state.inventory, b); state.breeder.bag = null; } return { ok: true }; }   // Build 393: kept on the bench if there is no room
 // The odds of a pair, worked out from the rules (exact, not sampled): the chance of each kind of mutation, and of each
 // rare trait in the child, at a given bonus. For the bench to show before and after a bag.
 export function breedOdds(A, B, bonus = 1) {
@@ -3153,7 +3160,7 @@ export function breedOdds(A, B, bonus = 1) {
   }
   return { shape: m, colour: 1 - (1 - m) ** 2, pattern: m, skin: m, any: 1 - (1 - m) ** (GENES.length - 1), traits, crossFamily: cf };
 }
-export function clearBreederParent(state, which) { const cur = state.breeder[which]; if (cur) { addItem(state.inventory, cur); state.breeder[which] = null; } }
+export function clearBreederParent(state, which) { const cur = state.breeder[which]; if (cur) { if (!hasRoom(state.inventory, cur)) return fail('No pocket free'); addItem(state.inventory, cur); state.breeder[which] = null; } return { ok: true }; }   // Build 393: kept on the bench if there is no room
 // the same pair rolls the same dice whichever way round they sit on the bench
 const breedSeed = (state, A, B) => hashString(`${[A.id, B.id].sort().join("|")}|${state.seed}|${state.stats.breeds}|${dayOf(state)}`);
 const breedOrder = (A, B) => A.id < B.id ? [A, B] : [B, A];   // and the genomes meet the dice in a fixed order too; only the name keeps the bench order

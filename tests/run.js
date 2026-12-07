@@ -3898,7 +3898,7 @@ await test('Build 319: a look of your own is a code of seven parts; ready looks 
 await test('Build 318: Q drops what is in hand in front of you; others pick it up by walking over it, you only once you have stepped away', () => {
   const s = arm(newFarm(12)), carrot = byName(s, 'Carrot'), p = s.player; p.name = 'Cillian'; p.dir = 'right';
   addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 5 }); const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop');
-  assert.ok(S.dropHeld(s, ci, false).ok); assert.equal(s.drops.length, 1); assert.equal(s.drops[0].item.qty, 1, 'Shift+Q: one');
+  assert.ok(S.dropHeld(s, ci, false).ok); assert.equal(s.drops.length, 1); assert.equal(s.drops[0].item.qty, 1, 'Q: one');
   assert.ok(S.dropHeld(s, ci, true).ok); assert.equal(s.inventory.slots[ci], null); assert.equal(s.drops[1].item.qty, 4); assert.ok(s.drops[1].x > p.x, 'in front');
   assert.equal(S.pickDrops(s), 0, 'not back into your own hands at once');
   const x0 = p.x; p.x += 2; S.pickDrops(s); p.x = x0 + 0.6; assert.equal(S.pickDrops(s), 5, 'stepped away and back: both piles'); assert.equal(s.drops.length, 0);
@@ -4542,6 +4542,22 @@ await test('Build 392: an engine pump runs on a battery hooked to it, and burns 
   e.fuel = 2; e.run = 0; e.runMins = 0; tile(bx, ey).obj.charge = E.power; S.meterPumps(s, 60); S.meterPumps(s, 180); const n = S.pumpNight(s, ex, ey); assert.equal(n, 0.75, 'an hour of four on the battery: three quarters of a can');
   const rep = S.sleep(s); assert.ok(e.fuel < 2 && e.fuel >= 2 - E.fuelPerDay, 'never more than a can'); assert.ok(!rep.fuel?.dry);
   e.runMins = 0; e.run = 0; tile(bx, ey).obj = null; s.lineRev = (s.lineRev || 0) + 1; assert.equal(S.pumpNight(s, ex, ey), E.fuelPerDay, 'without a battery: the full can, as ever');
+});
+await test('Build 393: unripe fruit ripens in a chest overnight, a star more; in your pockets it stays unripe', () => {
+  const s = newFarm(2), sp = Object.values(s.species)[0]; s.chest.slots[0] = { kind: 'crop', species: sp.id, q: 1, qty: 3, u: 1 }; s.inventory.slots[3] = { kind: 'crop', species: sp.id, q: 0, qty: 2, u: 1 };
+  s.minutes = 22 * 60; const rep = S.sleep(s); assert.deepEqual(s.chest.slots[0], { kind: 'crop', species: sp.id, q: 2, qty: 3 }); assert.equal(s.inventory.slots[3].u, 1, 'pockets: no');
+  assert.ok(rep.lines.some(l => /3 unripe fruits ripened/.test(l)));
+  s.chest.slots[0] = { kind: 'crop', species: sp.id, q: CONFIG.crop.starMax, qty: 1, u: 1 }; S.ripenInChests(s); assert.equal(s.chest.slots[0].q, CONFIG.crop.starMax, 'never past the most stars');
+});
+await test('Build 393: the breeding bench never loses a parent: with no pocket free, swapping or taking one out is refused', () => {
+  const s = S.createState(3), sp = Object.keys(s.species), n = () => s.inventory.slots.filter(i => i?.kind === 'seed').reduce((a, i) => a + i.qty, 0) + (s.breeder.a ? 1 : 0) + (s.breeder.b ? 1 : 0);
+  s.inventory.slots = [{ kind: 'seed', species: sp[0], qty: 5 }, { kind: 'seed', species: sp[1], qty: 5 }, { kind: 'seed', species: sp[2], qty: 5 }, { kind: 'fuel', qty: 1 }, { kind: 'fuel', qty: 2 }];
+  s.breeder.a = { kind: 'seed', species: sp[3], q: 0, qty: 1 }; s.breeder.b = { kind: 'seed', species: sp[4], q: 0, qty: 1 }; const n0 = n();
+  assert.ok(!S.setBreederParent(s, 'b', 0).ok, 'no room for the one it replaces'); assert.equal(n(), n0); assert.equal(s.breeder.b.species, sp[4]);
+  assert.ok(!S.clearBreederParent(s, 'a').ok); assert.equal(s.breeder.a.species, sp[3], 'it stays on the bench');
+  s.inventory.slots[4] = null; assert.ok(S.setBreederParent(s, 'b', 0).ok); assert.equal(n(), n0, 'a free pocket: swapped, nothing lost');
+  s.inventory.slots = [{ kind: 'seed', species: sp[0], qty: 5 }, { kind: 'seed', species: sp[1], qty: 5 }, { kind: 'seed', species: sp[2], qty: 1 }, { kind: 'fuel', qty: 1 }, { kind: 'fuel', qty: 2 }]; const n1 = n();
+  assert.ok(S.setBreederParent(s, 'a', 2).ok, 'the last of a stack frees its own pocket'); assert.equal(n(), n1);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
