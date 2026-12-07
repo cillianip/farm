@@ -4559,6 +4559,31 @@ await test('Build 393: the breeding bench never loses a parent: with no pocket f
   s.inventory.slots = [{ kind: 'seed', species: sp[0], qty: 5 }, { kind: 'seed', species: sp[1], qty: 5 }, { kind: 'seed', species: sp[2], qty: 1 }, { kind: 'fuel', qty: 1 }, { kind: 'fuel', qty: 2 }]; const n1 = n();
   assert.ok(S.setBreederParent(s, 'a', 2).ok, 'the last of a stack frees its own pocket'); assert.equal(n(), n1);
 });
+await test('Build 394: eggs in the kitchen: in a dough golden and soft (with butter, a brioche crumb, better still), in pastry richer; an egg wash at the oven glazes bread and pie', async () => {
+  const s = newFarm(1), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, corn = mk('corn'), wheat = mk('wheat'), V = { onion: mk('onion'), potato: mk('potato') };
+  const d = (shape, extra, more = {}) => S.judgeBread(s, { shape, flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: shape === 'pastry' ? 5 : more.water ?? 6, salt: 3, yeast: shape === 'pastry' ? 0 : 2, knead: 100, proof: 90, ...more });
+  const egg = { species: corn.id, q: 0, qty: 2, egg: 1 }, bu = { species: corn.id, q: 0, qty: 2, butter: 1, made: s.minutes };
+  const plain = d('loaf', []), eg = d('loaf', [egg]), both = d('loaf', [egg, bu]), justBu = d('loaf', [bu]), wash = d('loaf', [], { wash: 1 });
+  assert.ok(eg.pairs.some(p => p.k === 'egg') && eg.score > plain.score, 'an egg lifts a loaf'); assert.ok(eg.feel > plain.feel, 'an egg is a little liquid');
+  assert.ok(both.pairs.some(p => p.k === 'brioche') && both.score > eg.score && both.score > justBu.score, 'egg and butter: brioche, better than either');
+  assert.ok(wash.pairs.some(p => p.k === 'wash') && wash.score > plain.score); assert.match(eg.name, /Egg/);
+  assert.ok(eg.score > d('loaf', [], { water: 7 }).score, 'an egg for some of the water beats the best plain loaf'); assert.ok(justBu.score > plain.score, 'butter no longer thins the taste: it helps a loaf');
+  const pie = (extra, more = {}) => S.judgePie(s, { shape: 'pastry', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra, water: 5, salt: 3, knead: 100, ...more, pie: { fill: [{ species: V.onion.id, q: 0, qty: 6 }, { species: V.potato.id, q: 0, qty: 6 }], jam: [], lid: 'vented' } });
+  assert.ok(pie([egg]).score > pie([]).score, 'egg in the pastry'); assert.ok(pie([], { wash: 1 }).score > pie([]).score, 'a washed pie'); assert.ok(pie([], { wash: 1 }).wash, 'it knows it was washed');
+  // in the bowl and at the oven, from your pockets
+  const w = s.world, T = (x, y) => w.tiles[y * w.w + x]; let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1].every(dx => { const t = T(x + dx, y); return t && isOwnedFarmland(w, x + dx, y) && !t.obj; })) at = { x, y };
+  const { x, y } = at; T(x, y).obj = { kind: 'bowl', ...S.STATIONS.bowl.make() }; T(x + 1, y).obj = { kind: 'oven', ...S.STATIONS.oven.make() }; s.player.x = x + 1; s.player.y = y + 1.5;
+  s.inventory.slots[0] = { kind: 'flour', species: wheat.id, q: 0, qty: 12 }; s.inventory.slots[1] = { kind: 'egg', species: corn.id, q: 1, qty: 3 };
+  assert.ok(!S.addToBowl(s, x, y, 1).ok, 'flour first'); assert.ok(S.addToBowl(s, x, y, 0).ok); assert.ok(S.addToBowl(s, x, y, 1, 1).ok); assert.equal(S.eggsInDough(T(x, y).obj.extra), 1); assert.equal(s.inventory.slots[1].qty, 2);
+  assert.ok(!S.eggWash(s, x + 1, y).ok, 'a tray in the oven first'); T(x + 1, y).obj.tray = { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], extra: [], water: 6, salt: 3, knead: 100, baked: 0, bakeMins: 0, heatMins: 0 };
+  assert.ok(S.eggWash(s, x + 1, y).ok); assert.equal(T(x + 1, y).obj.tray.wash, 1); assert.equal(s.inventory.slots[1].qty, 1); assert.ok(!S.eggWash(s, x + 1, y).ok, 'once');
+  T(x + 1, y).obj.tray.baked = 10; T(x + 1, y).obj.tray.wash = 0; assert.match(S.eggWash(s, x + 1, y).msg, /baking/);
+});
+await test('Build 394: no name is lost between the modules sim.js passes on (two of the same name drop both, silently)', async () => {
+  const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/sim.js', import.meta.url), 'utf8'), mods = [...src.matchAll(/^export \* from '\.\/([a-z]+)\.js'/gm)].map(m => m[1]), lost = [];
+  for (const m of mods) { const M = await import(`../src/${m}.js`); for (const k of Object.keys(M)) if (!(k in S)) lost.push(`${m}.${k}`); }
+  assert.deepEqual(lost, [], 'clashing names: rename one');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

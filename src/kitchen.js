@@ -33,14 +33,19 @@ const MILK_SP = { id: 'milk', name: 'Milk', milk: true, genome: { family: 'dairy
 // Build 363: butter, from the churn: a dough's fat, not its water
 const BUTTER = { taste: { sweet: 0.15, tart: 0, earthy: 0.02, green: 0, heat: 0, floral: 0, body: 0.9, tropical: 0, citrus: 0, herby: 0, nutty: 0.05 }, tex: [0, 0.1], soak: 0 };
 const BUTTER_SP = { id: 'butter', name: 'Butter', butter: true, genome: { family: 'dairy', traits: {}, hue1: 48, sat1: 0.75, light1: 0.7, sugar: 0.15, size: 0.4, heat: 0 } };
+// Build 394: eggs, from the coop: in a dough they enrich it (with butter, a brioche crumb), and a beaten egg brushed on
+// before the oven glazes the crust. No flavour of their own to speak of
+const EGG = { taste: { sweet: 0.1, tart: 0, earthy: 0.02, green: 0, heat: 0, floral: 0, body: 0.8, tropical: 0, citrus: 0, herby: 0, nutty: 0.05 }, tex: [0, 0.3], soak: 0 };
+const EGG_SP = { id: 'egg', name: 'Egg', egg: true, genome: { family: 'dairy', traits: {}, hue1: 40, sat1: 0.55, light1: 0.82, sugar: 0.1, size: 0.4, heat: 0 } };
+export const eggItemOf = p => ({ kind: 'egg', species: p.species, q: p.q || 0 });
 export const butterItemOf = p => ({ kind: 'butter', species: p.species, q: p.q || 0, ...(p.made != null ? { made: p.made } : {}) });
 export const milkItemOf = p => ({ kind: 'milk', species: p.species, q: p.q || 0, ...(p.made != null ? { made: p.made } : {}) });
 export const hasMeat = list => (list || []).some(p => p.meat && p.meat !== 'bones');
-export const spOf = (state, p) => p?.meat ? MEAT_SP[p.meat] : p?.milk ? MILK_SP : p?.butter ? BUTTER_SP : state.species[p?.species];   // what a pile is: a crop, or a cut of chicken
-export const kindKey = p => p.meat ? 'chicken' : p.milk ? 'milk' : p.butter ? 'butter' : p.species;   // chicken is one kind in a dish, whatever the cut
-export const pileName = (state, p) => p.milk ? 'Milk' : p.butter ? 'Butter' : p.meat ? (p.meat === 'bones' ? 'Chicken bones' : `Chicken ${p.meat}`) : spOf(state, p)?.name || '?';
+export const spOf = (state, p) => p?.meat ? MEAT_SP[p.meat] : p?.milk ? MILK_SP : p?.butter ? BUTTER_SP : p?.egg ? EGG_SP : state.species[p?.species];   // what a pile is: a crop, or a cut of chicken
+export const kindKey = p => p.meat ? 'chicken' : p.milk ? 'milk' : p.butter ? 'butter' : p.egg ? 'egg' : p.species;   // chicken is one kind in a dish, whatever the cut
+export const pileName = (state, p) => p.milk ? 'Milk' : p.butter ? 'Butter' : p.egg ? 'Egg' : p.meat ? (p.meat === 'bones' ? 'Chicken bones' : `Chicken ${p.meat}`) : spOf(state, p)?.name || '?';
 export const meatItemOf = p => ({ kind: 'meat', product: p.meat, species: p.species, q: p.q || 0, level: p.level ?? 1, ...(p.f != null && p.f !== 1 ? { f: p.f } : {}), ...(p.made != null ? { made: p.made } : {}) });
-export const pilePrice = (state, p) => salePrice(state, p.butter ? butterItemOf(p) : p.milk ? milkItemOf(p) : p.meat ? meatItemOf(p) : { species: p.species, q: p.q || 0 });
+export const pilePrice = (state, p) => salePrice(state, p.egg ? eggItemOf(p) : p.butter ? butterItemOf(p) : p.milk ? milkItemOf(p) : p.meat ? meatItemOf(p) : { species: p.species, q: p.q || 0 });
 // why a cut of chicken can't go in: a whole bird or a live one anywhere; bones anywhere but soup
 export const meatRefusal = (it, soup) => it?.kind === 'bird' || it?.kind === 'bcrate' ? 'Not a live bird! The butcher cuts it into pieces' : it?.kind === 'meat' && CONFIG.beef.cuts[it.product] != null ? 'Beef doesn\'t go in the kitchen yet: it sells by the crate' : it?.kind === 'meat' && !MEAT_CUTS.includes(it.product) ? 'A whole bird won\'t go in: the butcher cuts it into pieces' : it?.kind === 'meat' && it.product === 'bones' && !soup ? 'Bones are for stock: they go in soup' : null;
 const fail = msg => ({ ok: false, msg });
@@ -104,7 +109,7 @@ export function ripensOf(state, sp, depth = 0) {
 }
 // what one crop tastes of, 0..1 each
 export function tasteOf(sp, state = null) {
-  if (sp?.meat) return { ...MEAT[sp.meat].taste }; if (sp?.milk) return { ...MILK.taste }; if (sp?.butter) return { ...BUTTER.taste };
+  if (sp?.meat) return { ...MEAT[sp.meat].taste }; if (sp?.milk) return { ...MILK.taste }; if (sp?.butter) return { ...BUTTER.taste }; if (sp?.egg) return { ...EGG.taste };
   const g = sp?.genome || {}, [tart, earthy, green, floral, tropical = 0, citrus = 0, herby = 0, nutty = 0] = state ? characterOf(state, sp) : (BY_FAMILY[g.family] || [0.1, 0.3, 0.3, 0, 0, 0, 0, 0]);
   return { sweet: Math.min(1, (g.sugar ?? 0.4) * 1.05), tart, earthy, green, heat: Math.min(1, g.heat || 0), floral, body: Math.min(1, (g.size ?? 0.5) * 0.8 + (g.family === 'gourd' || g.family === 'grain' ? 0.2 : 0)), tropical, citrus, herby, nutty };
 }
@@ -119,7 +124,7 @@ const TEXTURE = {   // pectin, water
 };
 const TEX = new Map();
 export function textureOf(state, sp, depth = 0) {
-  if (sp?.meat) return MEAT[sp.meat].tex; if (sp?.milk) return MILK.tex; if (sp?.butter) return BUTTER.tex;
+  if (sp?.meat) return MEAT[sp.meat].tex; if (sp?.milk) return MILK.tex; if (sp?.butter) return BUTTER.tex; if (sp?.egg) return EGG.tex;
   if (!sp) return [0.25, 0.5]; if (TEX.has(sp.id)) return TEX.get(sp.id);
   const key = Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base;
   let c = key && TEXTURE[key];
@@ -259,7 +264,7 @@ export const stoveTiles = state => objTiles(state, 'stove');
 export const heatOf = o => K().heats[Math.max(0, Math.min(K().heats.length - 1, o?.heat || 0))];
 // Build 256: what may go in a dish, whole or chopped; a pile of it, and the item back. Piles of the two don't mix (`cut`)
 export const isIngredient = it => it?.kind === 'crop' || it?.kind === 'chopped' || isMeatIng(it) || it?.kind === 'milk';
-export const ingPile = (it, qty) => it.kind === 'butter' ? { species: it.species, q: it.q || 0, qty, butter: 1, ...(it.made != null ? { made: it.made } : {}) } : it.kind === 'milk' ? { species: it.species, q: it.q || 0, qty, milk: 1, soft: 1, ...(it.made != null ? { made: it.made } : {}) } : it.kind === 'meat' ? { species: it.species, q: it.q || 0, qty, meat: it.product, level: it.level ?? 1, ...(it.f != null && it.f !== 1 ? { f: it.f } : {}), ...(it.made != null ? { made: it.made } : {}) } : ({ species: it.species, q: it.q || 0, qty, ...(it.kind === 'chopped' ? { cut: 1, made: it.made, ...(it.size > 1 ? { size: it.size } : {}) } : {}) });
+export const ingPile = (it, qty) => it.kind === 'egg' ? { species: it.species, q: it.q || 0, qty, egg: 1 } : it.kind === 'butter' ? { species: it.species, q: it.q || 0, qty, butter: 1, ...(it.made != null ? { made: it.made } : {}) } : it.kind === 'milk' ? { species: it.species, q: it.q || 0, qty, milk: 1, soft: 1, ...(it.made != null ? { made: it.made } : {}) } : it.kind === 'meat' ? { species: it.species, q: it.q || 0, qty, meat: it.product, level: it.level ?? 1, ...(it.f != null && it.f !== 1 ? { f: it.f } : {}), ...(it.made != null ? { made: it.made } : {}) } : ({ species: it.species, q: it.q || 0, qty, ...(it.kind === 'chopped' ? { cut: 1, made: it.made, ...(it.size > 1 ? { size: it.size } : {}) } : {}) });
 const cropHue = (state, id) => { const g = state.species[id]?.genome || {}; return [g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5], [g.hue2 ?? g.hue1 ?? 0, g.sat2 ?? g.sat1 ?? 0.6, g.light2 ?? g.light1 ?? 0.5]]; };
 // Build 273: what a crop looks like inside, for its cut faces and chopped pieces: by hand where it isn't just a paler skin
 // (a purple passion fruit is yellow inside, a potato white); herbs and leaves chop into torn bits of leaf, not cubes
@@ -269,10 +274,10 @@ const baseKey = sp => sp && (Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] ===
 export const insideOf = sp => { const g = sp?.genome || {}, k = baseKey(sp); return INSIDE[k] || [g.hue1 ?? 0, (g.sat1 ?? 0.6) * 0.75, Math.min(0.86, (g.light1 ?? 0.5) + 0.22)]; };
 export const leafyOf = sp => LEAFY.has(baseKey(sp));
 export const choppedItem = (state, species, q, qty, made = state.minutes, size = 1) => ({ kind: 'chopped', species, q: q || 0, qty, made, ...(size > 1 ? { size } : {}), colours: [...cropHue(state, species), insideOf(state.species[species])], ...(leafyOf(state.species[species]) ? { leaf: true } : {}) });
-export const ingItem = (state, p) => p.butter ? { ...butterItemOf(p), qty: p.qty } : p.milk ? { ...milkItemOf(p), qty: p.qty } : p.meat ? { ...meatItemOf(p), qty: p.qty } : p.cut ? choppedItem(state, p.species, p.q, p.qty, p.made, p.size) : { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty };
+export const ingItem = (state, p) => p.egg ? { ...eggItemOf(p), qty: p.qty } : p.butter ? { ...butterItemOf(p), qty: p.qty } : p.milk ? { ...milkItemOf(p), qty: p.qty } : p.meat ? { ...meatItemOf(p), qty: p.qty } : p.cut ? choppedItem(state, p.species, p.q, p.qty, p.made, p.size) : { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty };
 // Build 262: how finely a pile is cut: 0 whole, 1 chunks, 2 diced, 3 fine; and piles only join at the same size and softness
 export const sizeOf = p => p?.cut || p?.kind === 'chopped' ? (p.size || 1) : 0;
-export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && (b.meat || '') === (p.meat || '') && !b.milk === !p.milk && !b.butter === !p.butter && (b.level ?? 1) === (p.level ?? 1) && (b.f ?? 1) === (p.f ?? 1) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0) && !b.blend === !p.blend); if (h) { if (p.cut || p.meat || p.milk || p.butter) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
+export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && (b.meat || '') === (p.meat || '') && !b.milk === !p.milk && !b.butter === !p.butter && !b.egg === !p.egg && (b.level ?? 1) === (p.level ?? 1) && (b.f ?? 1) === (p.f ?? 1) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0) && !b.blend === !p.blend); if (h) { if (p.cut || p.meat || p.milk || p.butter) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
 export const cutShare = list => { const n = (list || []).reduce((a, p) => a + p.qty, 0); return n ? list.reduce((a, p) => a + (p.cut ? p.qty : 0), 0) / n : 0; };
 export const cutQuick = list => 1 + K().chop.quick * cutShare(list);
 export const potCount = o => (o?.pot || []).reduce((a, it) => a + it.qty, 0);
@@ -419,7 +424,7 @@ export function soupPeak(t, smooth = 1) {
 const SOAK = { peanut: 0.8, hazelnut: 0.5, basil: 0.05, mint: 0.05, bean: 0.9, pea: 0.8, potato: 0.8, barley: 0.9, wheat: 0.7, corn: 0.6, pumpkin: 0.6, parsnip: 0.5, aubergine: 0.5, sunflower: 0.4, turnip: 0.4, carrot: 0.3, beetroot: 0.3, cabbage: 0.3, onion: 0.2, radish: 0.2, garlic: 0.1, tomato: 0.1 };
 const SOAKS = new Map();
 export function soakOf(state, sp, depth = 0) {
-  if (sp?.meat) return MEAT[sp.meat].soak; if (sp?.milk) return MILK.soak; if (sp?.butter) return BUTTER.soak;
+  if (sp?.meat) return MEAT[sp.meat].soak; if (sp?.milk) return MILK.soak; if (sp?.butter) return BUTTER.soak; if (sp?.egg) return EGG.soak;
   if (!sp) return 0.2; if (SOAKS.has(sp.id)) return SOAKS.get(sp.id); const key = Object.keys(WILD_NAMES).find(k => WILD_NAMES[k] === sp.name?.replace(/^Wild /, '').replace(/ \(sterile\)$/, '')) || sp.base;
   let v = key && key in WILD_NAMES ? SOAK[key] || 0 : null; if (v == null && sp.parents?.length && depth < 40) v = sp.parents.reduce((a, id) => a + soakOf(state, state.species[id], depth + 1), 0) / sp.parents.length;
   v = v ?? 0.2; SOAKS.set(sp.id, v); return v;

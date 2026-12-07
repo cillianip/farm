@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 394, lines: ["Eggs in the kitchen: in a dough, bread turns golden and soft", "Egg and butter together make a brioche crumb, better than either", "An egg in pastry makes a richer pie", "Egg wash: an egg in hand at the oven, before it bakes, glazes the crust", "Milk, butter and eggs no longer water down a dough's taste"] },
   { build: 393, lines: ["Unripe fruit ripens overnight in a chest, and gains its star", "A crop's card says if it is ripe; 'ripens on plant' is no longer an arrow", "Q drops one at a time; Shift+Q or dragging a stack out drops it all", "Fixed: two players on the breeding bench could lose a parent", "Market rows keep Buy and Haggle together; compost says what it does"] },
   { build: 392, lines: ["Co-op: Host or Join at the top, to paste a friend's code any time", "A battery beside an engine pump runs it on solar power before fuel", "An Engine draws 3 kW from it, a Water Tower 9"] },
   { build: 391, lines: ["A bed cover slows a crop a tenth in fine weather again, as it first did", "Cover rail (Power): like a sensor, it covers the beds around it", "the moment frost, hail or a storm comes, and rolls them in after"] },
