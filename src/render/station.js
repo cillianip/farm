@@ -4,15 +4,17 @@
 import { farmerSprite, PLAYER_H } from './sprites.js';
 const FONT = '"Press Start 2P", monospace';
 const box = ctx => (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-function crate(ctx, x, y, c) { const R = box(ctx); R(x, y, c, c, '#b07a3e'); R(x, y, c, Math.max(2, c * 0.12), '#d9a25e'); R(x, y + c * 0.45, c, Math.max(2, c * 0.1), '#8c5a2b'); R(x, y, Math.max(2, c * 0.1), c, '#8c5a2b'); R(x + c - Math.max(2, c * 0.1), y, Math.max(2, c * 0.1), c, '#8c5a2b'); R(x, y + c - 2, c, 2, '#5a3a20'); }
+// Build 384: a bulk bin, as the farm draws it: dark wood with a red band
+function bin(ctx, x, y, c) { const R = box(ctx), k = Math.max(2, c * 0.1); R(x, y, c, c, '#9a6a36'); R(x, y, c, k, '#c48a4a'); R(x, y + c * 0.42, c, k * 1.4, '#b8473a'); R(x, y, k, c, '#6b4a2a'); R(x + c - k, y, k, c, '#6b4a2a'); R(x, y + c - 2, c, 2, '#4a3220'); }   // as on the farm: wood, a red band
+function crate(ctx, x, y, c, isBin = false) { if (isBin) return bin(ctx, x, y, c); const R = box(ctx); R(x, y, c, c, '#b07a3e'); R(x, y, c, Math.max(2, c * 0.12), '#d9a25e'); R(x, y + c * 0.45, c, Math.max(2, c * 0.1), '#8c5a2b'); R(x, y, Math.max(2, c * 0.1), c, '#8c5a2b'); R(x + c - Math.max(2, c * 0.1), y, Math.max(2, c * 0.1), c, '#8c5a2b'); R(x, y + c - 2, c, 2, '#5a3a20'); }
 function text(ctx, s, x, y, px, col = '#fff', align = 'center') { ctx.font = `${px}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = col; ctx.fillText(s, x, y); }
 const GRID = { 6: [3, 2], 12: [4, 3], 24: [8, 3] };
 export function stationLayout(vw, vh, V) {
   const c = Math.round(Math.min(vw * 0.026, vh * 0.045)), G = Math.round(vh * 0.66), rail = Math.round(vh * 0.87);
   const [cols, rows] = GRID[V.vanSlots] || [Math.ceil(V.vanSlots / 3), 3], cab = Math.round(c * 2.2), vx = Math.round(vw * 0.03), bedW = cols * c + 8;
-  const yx = Math.round(Math.max(vx + cab + bedW + c * 1.6, vw * 0.36)), ycols = Math.ceil(V.yardMax / 4);
+  const yx = Math.round(Math.max(vx + cab + bedW + c * 1.6, vw * 0.36)), ycols = Math.ceil(V.yardMax / 3), yc = Math.max(8, Math.min(c, Math.floor((vw * 0.74 - c * 2.6 - yx) / ycols)));   // Build 384: stacks of three, as small as the yard needs
   const tc = Math.min(c, Math.floor(vw * 0.9 / (4.4 + V.wagonsN * 3.5))), wagW = tc * 3 + Math.round(tc * 0.5);
-  return { c, G, rail, cols, rows, cab, vx, bedW, yx, ycols, ox: Math.round(vw * 0.74), tc, wagW, locoW: Math.round(tc * 4.2) };
+  return { c, G, rail, cols, rows, cab, vx, bedW, yx, ycols, yc, ox: Math.round(vw * 0.74), tc, wagW, locoW: Math.round(tc * 4.2) };
 }
 export function drawStation(ctx, vw, vh, now, V) {
   const R = box(ctx), L = stationLayout(vw, vh, V), { c, G, rail } = L, hits = [];
@@ -34,14 +36,14 @@ export function drawStation(ctx, vw, vh, now, V) {
   if (V.unfiled) { const bob = Math.sin(now / 260) * 3, fx = ox + ow * 0.18, fy = oy - c * 2.6 + bob; R(fx - c * 0.5, fy, c, c * 1.25, '#fffbe8'); for (let k = 1; k < 4; k++) R(fx - c * 0.35, fy + k * c * 0.28, c * 0.7, 2, '#b8ab98'); R(fx - 2, fy + c * 1.25, 4, oy - fy - c * 1.25, '#5a3a20'); text(ctx, '!', fx + c * 0.75, fy + c * 0.6, Math.max(10, Math.round(c * 0.5)), '#c94a2e'); }   // Build 377: a waybill waiting
   hits.push({ id: 'office', x: ox - 6, y: oy - c * 1.6, w: ow + 12, h: oh + c * 1.6 });
   // the yard: crates in stacks of four
-  const yw = L.ycols * c + 12; R(L.yx - 6, G - 2, yw, 8, '#8a8478'); text(ctx, `YARD ${V.yard}/${V.yardMax}`, L.yx + yw / 2 - 6, G + c * 0.9, Math.max(8, Math.round(c * 0.3)), '#5a5248');
-  for (let i = 0; i < V.yard; i++) crate(ctx, L.yx + Math.floor(i / 4) * c, G - (i % 4 + 1) * c, c - 2);
+  const yw = L.ycols * L.yc + 12; R(L.yx - 6, G - 2, yw, 8, '#8a8478'); text(ctx, `YARD ${V.yard}/${V.yardMax}`, L.yx + yw / 2 - 6, G + c * 0.9, Math.max(8, Math.round(c * 0.3)), '#5a5248');
+  for (let i = 0; i < V.yard; i++) crate(ctx, L.yx + Math.floor(i / 3) * L.yc, G - (i % 3 + 1) * L.yc, L.yc - 2, V.yardBins?.[i]);
   if (V.crane) { const kx = L.yx + yw + c * 0.4, top = G - c * 6.2, swing = V.craneBusy ? Math.sin(now / 140) * c * 0.6 : 0, hx = L.yx + yw * 0.55 + swing;   // Build 378: the yard crane, its lattice tower, the jib over the yard, the hook
     R(kx, top, c * 0.7, G - top, '#e0a020'); for (let y = top + c * 0.2; y < G - c * 0.3; y += c * 0.5) { R(kx + 3, y, c * 0.7 - 6, 3, '#9a6a10'); R(kx + 3, y, 3, c * 0.5, '#9a6a10'); }
     R(L.yx - 4, top - c * 0.25, kx + c * 1.8 - L.yx + 4, c * 0.3, '#e0a020'); R(kx + c * 0.9, top - c * 0.1, c * 0.8, c * 0.5, '#5c6273'); R(kx - c * 0.1, top - c * 0.75, c * 0.9, c * 0.55, '#c94a2e'); R(kx + 2, top - c * 0.65, c * 0.35, c * 0.3, '#9cc7e8');
     const hy = G - c * (V.craneBusy ? 4.6 + Math.sin(now / 90) * 0.4 : 5); R(hx - 1, top + c * 0.05, 2, hy - top, '#3a3a40'); R(hx - c * 0.25, hy, c * 0.5, c * 0.15, '#3a3a40'); R(hx - c * 0.25, hy, c * 0.1, c * 0.35, '#3a3a40'); R(hx + c * 0.15, hy, c * 0.1, c * 0.35, '#3a3a40');
     hits.push({ id: 'crane', x: kx - c * 0.3, y: top - c * 0.8, w: c * 1.4, h: G - top + c * 0.8 }); }
-  hits.push({ id: 'yard', x: L.yx - 6, y: G - 4.6 * c, w: yw, h: 5.6 * c });
+  hits.push({ id: 'yard', x: L.yx - 6, y: G - Math.max(4.6 * c, 3.6 * L.yc), w: yw, h: Math.max(5.6 * c, 4.6 * L.yc) });
   // your vehicle, backed up to the dock: the cab on the left, the bed of crates behind it
   const vx = L.vx, bx = vx + L.cab, by = G - c * 0.9, wy = G - c * 0.45;
   R(vx, G - c * 0.2, L.cab + L.bedW, c * 0.25, 'rgba(0,0,0,0.25)');
@@ -49,7 +51,7 @@ export function drawStation(ctx, vw, vh, now, V) {
   R(bx, by - 6, L.bedW, 10, V.vanLevel === 2 ? '#5c6273' : '#8c5a2b'); R(vx, by + 2, L.cab + L.bedW, c * 0.25, '#3a3a40');
   for (const x of [vx + L.cab * 0.45, bx + L.bedW - c * 0.8, ...(V.vanLevel === 2 ? [bx + L.bedW - c * 1.7] : [])]) { ctx.fillStyle = '#1f1f22'; ctx.beginPath(); ctx.arc(x, wy, c * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#9a9aa2'; ctx.beginPath(); ctx.arc(x, wy, c * 0.16, 0, Math.PI * 2); ctx.fill(); }
   if (V.vanLevel === 1) { R(bx, by - L.rows * c - 10, L.bedW, 6, '#e9e3d6'); R(bx + L.bedW - 6, by - L.rows * c - 10, 6, L.rows * c + 6, '#e9e3d6'); }   // the van's box, its back open
-  for (let i = 0; i < V.vanCrates; i++) crate(ctx, bx + 4 + (i % L.cols) * c, by - 6 - (Math.floor(i / L.cols) + 1) * c, c - 2);
+  for (let i = 0; i < V.vanCrates; i++) crate(ctx, bx + 4 + (i % L.cols) * c, by - 6 - (Math.floor(i / L.cols) + 1) * c, c - 2, V.vanBins?.[i]);
   hits.push({ id: 'van', x: vx - 6, y: by - Math.max(1.7, L.rows) * c - 16, w: L.cab + L.bedW + 12, h: Math.max(1.7, L.rows) * c + c * 1.4 });
   // you, between the vehicle and the yard
   const fx = bx + L.bedW + (L.yx - bx - L.bedW) / 2, fh = c * 1.9, img = farmerSprite(V.look, V.facing || 'right', 0, V.carrying ? 'carry' : 'idle'); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round(fx - fh * 16 / PLAYER_H / 2), Math.round(G - fh), Math.round(fh * 16 / PLAYER_H), Math.round(fh));
@@ -61,13 +63,13 @@ export function drawStation(ctx, vw, vh, now, V) {
     x += L.locoW + 6; let n = V.wagons;
     for (let w = 0; w < V.wagonsN; w++) { R(x - 6, top - tc * 0.6, 6, 4, '#3a3a40'); R(x, top - tc * 0.35, L.wagW, tc * 0.35, '#5c6273'); R(x, top - tc * 0.35, L.wagW, 3, '#8b93a6');
       for (const k of [0.2, 0.8]) { ctx.fillStyle = '#1f1f22'; ctx.beginPath(); ctx.arc(x + L.wagW * k, rail - 2, tc * 0.28, 0, Math.PI * 2); ctx.fill(); }
-      for (let i = 0; i < V.per && n > 0; i++, n--) crate(ctx, x + Math.round(tc * 0.25) + (i % 3) * tc, top - tc * 0.35 - (Math.floor(i / 3) + 1) * tc, tc - 2);
+      const pc = V.per <= 4 ? 2 : 3, k0 = V.wagons - n; for (let i = 0; i < V.per && n > 0; i++, n--) crate(ctx, x + Math.round(tc * (pc === 2 ? 0.75 : 0.25)) + (i % pc) * tc, top - tc * 0.35 - (Math.floor(i / pc) + 1) * tc, tc - 2, V.wagonBins?.[k0 + i]);
       x += L.wagW + 6; }
     if (!V.trainX) hits.push({ id: 'train', x: x0, y: top - tc * 3.2, w: x - x0, h: tc * 3.6 });
   } else text(ctx, `No train today. The next: day ${V.next[0]}, ${V.hours}`, vw / 2, rail - c * 0.6, Math.max(8, Math.round(c * 0.3)), '#f5e6c3');
   // crates on their way across
-  const at = id => id === 'van' ? [bx + L.bedW / 2, by - c * 1.5] : id === 'yard' ? [L.yx + Math.min(L.ycols - 1, Math.floor(V.yard / 4)) * c + c / 2, G - c * 2] : [vw * 0.04 + L.locoW + L.wagW * 1.5, rail - L.tc * 1.5];
-  for (const f of V.fly || []) { const [ax, ay] = at(f.from), [bx2, by2] = at(f.to), k = f.k, x = ax + (bx2 - ax) * k, y = ay + (by2 - ay) * k - Math.sin(Math.PI * k) * c * 2; crate(ctx, x - c / 2, y - c / 2, c - 2); }
+  const at = id => id === 'van' ? [bx + L.bedW / 2, by - c * 1.5] : id === 'yard' ? [L.yx + Math.min(L.ycols - 1, Math.floor(V.yard / 3)) * L.yc + L.yc / 2, G - L.yc * 2] : [vw * 0.04 + L.locoW + L.wagW * 1.5, rail - L.tc * 1.5];
+  for (const f of V.fly || []) { const [ax, ay] = at(f.from), [bx2, by2] = at(f.to), k = f.k, x = ax + (bx2 - ax) * k, y = ay + (by2 - ay) * k - Math.sin(Math.PI * k) * c * 2; crate(ctx, x - c / 2, y - c / 2, c - 2, f.bin); }
   // the top bar: where and when; the way home
   ctx.font = `12px ${FONT}`; const bar = `STATION  ·  ${V.clock}`, bw = ctx.measureText(bar).width + 40; R(vw / 2 - bw / 2, 12, bw, 30, 'rgba(30,20,10,0.7)'); text(ctx, bar, vw / 2, 33, 12);
   ctx.font = `10px ${FONT}`; const st = V.status, sw = ctx.measureText(st).width + 30; R(vw / 2 - sw / 2, 46, sw, 24, 'rgba(30,20,10,0.55)'); text(ctx, st, vw / 2, 63, 10, '#f6c453');
@@ -135,6 +137,7 @@ export function freightIcon(id) {
   else if (id === 'waybill') { R(5, 2, 22, 28, '#8c5a2b'); R(7, 5, 18, 23, '#f5ecd6'); R(12, 1, 8, 4, '#9a9aa2'); for (let y = 9; y < 22; y += 4) R(9, y, 12, 1, '#b8ab98'); ctx.strokeStyle = '#1e2a6b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(9, 25); ctx.quadraticCurveTo(13, 19, 16, 25); ctx.quadraticCurveTo(19, 28, 22, 23); ctx.stroke(); }
   else if (id === 'paid') { ctx.fillStyle = '#f2c12e'; ctx.beginPath(); ctx.arc(16, 16, 12, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2; ctx.stroke(); text(ctx, '$', 16, 22, 14, '#8a6000'); }
   else if (id === 'police') { R(6, 14, 20, 12, '#ffffff'); R(6, 18, 20, 3, '#1f2f5a'); R(10, 10, 12, 5, '#1f2f5a'); R(12, 7, 4, 3, '#2a6fdb'); R(16, 7, 4, 3, '#c62828'); wheel(10, 27); wheel(22, 27); }
+  else if (id === 'bins') { R(2, 29, 28, 2, '#5a5248'); bin(ctx, 4, 17, 12); bin(ctx, 16, 17, 12); bin(ctx, 10, 5, 12); }   // Build 384
   else if (id === 'haul') { lorry('#3f5f8a', '#d9d2c0'); R(13, 12, 14, 4, '#3f5f8a'); }
   return c;
 }

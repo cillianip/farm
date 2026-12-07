@@ -3410,15 +3410,12 @@ await test('Build 274: bigger crates: big crates (48) then bulk bins (96) for ev
   assert.equal(S.crateHolds(s), 24); s.money = 90000; s.crate.extensions = 3;
   const offer = id => CAT.catalog(s).find(i => i.id === id); assert.match(offer('crates1').blocked || '', /truck/, 'the truck first');
   assert.ok(CAT.placeOrder(s, 'truck').ok); S.sleep(s); S.collectParcels(s);
-  assert.ok(!offer('crates1').blocked && /Needs big crates/.test(offer('crates2').blocked || ''), 'big crates, then bulk bins');
+  assert.ok(!offer('crates1').blocked && !offer('crates2'), 'big crates; bulk bins are the freight run\'s (Build 384)');
   assert.ok(CAT.placeOrder(s, 'crates1').ok); S.sleep(s); S.collectParcels(s); assert.equal(S.crateSize(s), 1); assert.equal(S.crateHolds(s), 48);
   const bay = S.bayCrates(s).length ? S.bayCrates(s)[0] : null, W = await import('../src/world.js'), b = W.bayRect(S.bayLevel(s)); let at = bay; if (!at) for (let y = b.y0; y <= b.y1 && !at; y++) for (let x = b.x0; x <= b.x1 && !at; x++) { const t = s.world.tiles[y * s.world.w + x]; if (!t.track && !t.obj) { t.obj = { kind: 'dcrate', items: [] }; at = { x, y, t }; } }
   at.t.obj.items = [{ species: carrot.id, q: 0, qty: 40 }]; S.migrate(s); assert.equal(S.dcrateCount(at.t.obj), 40, 'an old save keeps a big crate as it is');
   addItem(s.inventory, { kind: 'crop', species: carrot.id, q: 0, qty: 20 }); s.player.x = at.x + 0.5; s.player.y = at.y + 1.5; const ci = s.inventory.slots.findIndex(it => it?.kind === 'crop');
   const r = S.putInDcrate(s, ci, at.x, at.y, 20); assert.ok(r.ok); assert.equal(S.dcrateCount(at.t.obj), 48, 'fills to 48');
-  assert.ok(CAT.placeOrder(s, 'crates2').ok); S.sleep(s); S.collectParcels(s); assert.equal(S.crateHolds(s), 96);
-  s.player.x = at.x + 0.5; s.player.y = at.y + 1.2; assert.match(S.pickUpCrate(s, at.x, at.y).msg, /too heavy/, 'a bulk bin is not lifted by hand');
-  assert.equal(S.crateKind(s).forks, 2);
 });
 await test('Build 275: food goes out like crops: in delivery crates on the kitchen floor, onto the grocer\'s van at its stop (slots, by hand, forklift or pusher); a crate holds food or crops; the van sells at night; old dispatch crates become crates', async () => {
   const CAT = await import('../src/catalog.js'), s = newFarm(31); s.lifetime = 20000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
@@ -4390,7 +4387,7 @@ await test('Build 378: the station catalogue: a longer train, more departures, a
   const it = id => C.freightItems(s).find(i => i.id === id); assert.equal(it('train1').blocked, null); assert.match(it('train2').blocked, /Needs the long goods train/); assert.equal(it('dep2'), undefined, 'Build 379: no daily train');
   for (const id of ['train1', 'train2', 'dep1', 'reefer', 'crane', 'haul']) assert.ok(C.placeOrder(s, id).ok, id);
   assert.equal(it('haul').blocked, 'You have it', 'ordered counts'); C.deliverOrders(s); C.collectParcels(s); const F = ST.ensureFreight(s);
-  assert.equal(F.size, 2); assert.equal(F.dep, 1); assert.ok(F.reefer && F.crane && F.haul); assert.equal(ST.trainSlots(s), 96); assert.equal(ST.trainEvery(s), 2); assert.deepEqual(ST.nextTrains({ ...s, minutes: 5 * 1440 + 8 * 60 }, 3), [6, 8, 10]);
+  assert.equal(F.size, 2); assert.equal(F.dep, 1); assert.ok(F.reefer && F.crane && F.haul); assert.equal(ST.trainSlots(s), 64); assert.equal(ST.trainEvery(s), 2); assert.deepEqual(ST.nextTrains({ ...s, minutes: 5 * 1440 + 8 * 60 }, 3), [6, 8, 10]);
   F.dep = 2; assert.equal(ST.trainEvery(s), 2, 'a save that bought the daily train has every other day'); F.dep = 1;
   // the refrigerated wagon: fresh crops 15% more; dried goods not
   const box = [{ items: [{ species: sp[0], q: 1, qty: 10 }] }], dried = [{ items: [{ species: sp[0], q: 1, qty: 10, product: 'dried' }] }];
@@ -4436,6 +4433,30 @@ await test('Build 383: the fuel tank is gone: not in the catalogue; a farm\'s ow
   assert.equal(t.obj, null); assert.ok(!s.inventory.slots.some(i => i?.kind === 'fueltank')); assert.ok(!s.orders.some(o => o.id === 'fueltank'));
   assert.equal(s.money, 100 + 3 * P); assert.ok(s.chest.slots.some(i => i?.kind === 'fuel' && i.qty >= 12)); assert.match(s.notice, /fuel tanks are gone/);
   const m = s.money; S.migrate(s); assert.equal(s.money, m, 'once');
+});
+await test('Build 384: bulk bins are the freight run\'s: bought in packs, set on the bay, 96 each; stacked three high by the forklift; only the freight vehicle takes them; a farm that had bulk bins gets big crates and its money back; the yard holds one train', async () => {
+  const CAT = await import('../src/catalog.js'), ST = await import('../src/station.js'), W = await import('../src/world.js'), s = newFarm(57), sp = Object.keys(s.species)[0]; s.money = 1e7;
+  for (const [k, n] of [['truck', 0], ['truck2', 1], ['truck3', 2]]) { s[k] = { level: 2, bed: [] }; S.parkTruck(s, n); }
+  assert.ok(CAT.freightItems(s).find(i => i.id === 'bins').blocked, 'the freight bay first');
+  s.truck4 = { level: 2, bed: [], freight: true }; S.parkTruck(s, 3); assert.ok(CAT.placeOrder(s, 'bins').ok); CAT.deliverOrders(s); CAT.collectParcels(s);
+  const bi = s.inventory.slots.findIndex(i => i?.kind === 'bin'); assert.ok(bi >= 0); assert.equal(s.inventory.slots[bi].qty, CONFIG.freight.train.bins.pack);
+  const b = W.bayRect(S.bayLevel(s)), spots = []; for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) { const t = s.world.tiles[y * s.world.w + x]; if (!t.track && !t.obj && t.t === 'grass' && !t.belt && spots.length < 4) spots.push({ x, y, t }); }
+  const [A, B2, C3] = spots; s.player.x = A.x + 0.5; s.player.y = A.y + 1.2; assert.ok(S.useItem(s, bi, A.x, A.y).ok); assert.ok(S.isBin(A.t.obj)); assert.equal(S.crateHolds(s, A.t.obj), 96); assert.equal(S.crateHolds(s), 24, 'the farm\'s crates as they were');
+  A.t.obj.items = [{ species: sp, q: 0, qty: 96 }]; assert.match(S.pickUpCrate(s, A.x, A.y).msg, /too heavy/);
+  for (const P of [B2, C3]) { P.t.obj = { kind: 'dcrate', bin: true, items: [{ species: sp, q: 0, qty: 96 }] }; }
+  s.forklift = { x: A.x - 1, y: A.y, mounted: true, crates: [], face: 'right' }; s.player.x = A.x + 0.5; s.player.y = A.y + 0.5;
+  for (const P of [A, B2, C3]) { s.player.x = P.x + 0.5; s.player.y = P.y + 0.5; assert.ok(S.forkLift(s, P.x, P.y).ok); }
+  assert.equal(s.forklift.crates.length, 3); s.player.x = A.x + 0.5; s.player.y = A.y + 0.5; assert.match(S.forkLift(s, A.x, A.y).msg || '', /^$|forks/);
+  const dr = S.forkDrop(s, A.x, A.y); assert.ok(dr.ok); assert.equal(S.binStack(A.t.obj), 3, 'three high'); assert.equal(s.forklift.crates.length, 0);
+  assert.equal(S.fillCap(s, A.t.obj), S.dcrateCount(A.t.obj), 'nothing goes into a bin with others on top');
+  assert.ok(S.forkLift(s, A.x, A.y).ok); assert.equal(s.forklift.crates.length, 3, 'the forks take the stack'); assert.equal(A.t.obj, null);
+  const T0 = S.truckSpotOf(s, 0); s.player.x = T0.x - 0.5; s.player.y = T0.y + T0.h / 2; s.forklift.x = T0.x - 1; s.forklift.y = T0.y;
+  const near = S.nearestTruck(s, s.player.x, s.player.y)[0]; if (!S.isFreightBay(s, near.b)) assert.match(S.forkLoad(s).msg, /by rail/, 'a truck takes no bins');
+  const F4 = S.truckSpotOf(s, 3); s.player.x = F4.x - 0.5; s.player.y = F4.y + F4.h / 2; const lr = S.forkLoad(s); assert.ok(lr.ok, lr.msg); assert.equal(s.truck4.bed.length, 3); assert.ok(s.truck4.bed.every(c => c.bin));
+  assert.equal(ST.trainSlots(s), 16); assert.equal(ST.yardMax(s), 16);
+  // an older farm that bought bulk bins: big crates and the money back; what no longer fits goes to the chest
+  const o = newFarm(58), m0 = o.money; o.crateSize = 2; const t = o.world.tiles.find(t => t.t === 'grass' && !t.obj); t.obj = { kind: 'dcrate', items: [{ species: Object.keys(o.species)[0], q: 0, qty: 90 }] };
+  S.migrate(o); assert.equal(o.crateSize, 1); assert.equal(o.money, m0 + CONFIG.truck.crates[2].price); assert.equal(S.dcrateCount(t.obj), 48); assert.ok(o.chest.slots.some(i => i?.qty === 42)); assert.match(o.notice, /freight run/);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

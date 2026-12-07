@@ -77,6 +77,7 @@ export function itemName(it, species) {
   if (it.kind === 'line') return 'Power line';
   if (it.kind === 'fuel') return 'Fuel';
   if (it.kind === 'fueltank') return 'Fuel tank';   // Build 247
+  if (it.kind === 'bin') return 'Bulk bin';   // Build 384
   if (it.kind === 'cable') return 'Solar cable';   // Build 358
   if (it.kind === 'solar') return 'Solar panel';
   if (it.kind === 'battery') return 'Battery';

@@ -12,6 +12,7 @@ const TC = () => CONFIG.freight.train;
 export function ensureFreight(state) { const F = state.freight || (state.freight = {}); F.yard = F.yard || []; F.wagons = F.wagons || []; F.size = F.size || 0; F.trains = F.trains || 0; F.filed = Math.min(F.filed ?? F.wagons.length, F.wagons.length); return F; }   // Build 377: a train loaded before waybills came is taken as filed
 export const trainSize = state => TC().sizes[Math.min(TC().sizes.length - 1, ensureFreight(state).size || 0)];
 export const trainSlots = state => trainSize(state).wagons * trainSize(state).per;
+export const yardMax = state => trainSlots(state);   // Build 384: the yard holds one full train
 export const trainEvery = state => TC().departures[Math.min(TC().departures.length - 1, ensureFreight(state).dep || 0)].every;   // Build 378: more departures bought
 export const isTrainDay = (day, every = TC().every) => day >= TC().first && (day - TC().first) % every === 0;
 export const trainIn = state => isTrainDay(dayOf(state), trainEvery(state)) && hourOf(state) >= TC().arrive && hourOf(state) < TC().depart;
@@ -30,10 +31,10 @@ export function moveCrate(state, from, to) {
   const src = from === 'van' ? (V.bed = V.bed || []) : from === 'yard' ? F.yard : null; if (!src) return fail('');
   if (!src.length) return fail(from === 'van' ? 'Your vehicle is empty' : 'The yard is empty');
   if (to === 'train') { if (!trainIn(state)) return fail(`No train in: the next is day ${nextTrains(state, 1)[0]}, ${hourWords(TC().arrive)} to ${hourWords(TC().depart)}`); if (F.wagons.length >= trainSlots(state)) return fail('The train is full'); }
-  if (to === 'yard' && F.yard.length >= TC().yard) return fail(`The yard holds ${TC().yard} crates`);
+  if (to === 'yard' && F.yard.length >= yardMax(state)) return fail(`The yard holds ${yardMax(state)}: one full train`);
   if (to === 'van' && V.bed.length >= truckSlots(state, 3)) return fail('Your vehicle is full');
-  const dst = to === 'train' ? F.wagons : to === 'yard' ? F.yard : V.bed; dst.push(src.pop()); if (to === 'train') F.wagonDay = dayOf(state);
-  return { ok: true, msg: '', to };
+  const dst = to === 'train' ? F.wagons : to === 'yard' ? F.yard : V.bed, c = src.pop(); dst.push(c); if (to === 'train') F.wagonDay = dayOf(state);
+  return { ok: true, msg: '', to, bin: !!c.bin };
 }
 // a click on the vehicle or the yard: where its next crate goes
 export const vanGoes = state => trainIn(state) && ensureFreight(state).wagons.length < trainSlots(state) ? 'train' : 'yard';

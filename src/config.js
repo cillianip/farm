@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 383,
+  build: 384,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -142,7 +142,8 @@ export const CONFIG = {
     bail: { min: 2000, mid: 0.05, rate: { stop: 0.03, off: 0.04, side: 0.05, red: 0.06, wrong: 0.06, tractor: 0.08, car: 0.1 }, speed: { base: 0.02, perKmh: 0.002, cap: 0.1 }, cellHours: 2 },
     // Build 376: the goods train: every `every` days from day `first`, at the platform from `arrive` to `depart` (hours); the
     // yard holds `yard` crates; per crop the first `full` at full price, then `steps` (never lower); a fee per train that carries
-    train: { first: 2, every: 3, arrive: 9, depart: 16, yard: 48, demand: { full: 15, steps: [0.8] }, sizes: [{ name: 'Short goods', wagons: 4, per: 6, fee: 5000, price: 0 }, { name: 'Long goods', wagons: 8, per: 6, fee: 10000, price: 200000 }, { name: 'Freight liner', wagons: 16, per: 6, fee: 20000, price: 600000 }],   // Build 379: fees ×5
+    train: { first: 2, every: 3, arrive: 9, depart: 16, yard: 48, demand: { full: 15, steps: [0.8] }, sizes: [{ name: 'Short goods', wagons: 4, per: 4, fee: 5000, price: 0 }, { name: 'Long goods', wagons: 8, per: 4, fee: 10000, price: 200000 }, { name: 'Freight liner', wagons: 16, per: 4, fee: 20000, price: 600000 }],   // Build 379: fees ×5 (Build 384: four bins a wagon: 16, 32, 64)
+      bins: { pack: 6, price: 3000 },   // Build 384: bulk bins, freight only, sold six at a time
       // Build 378: the station's catalogue: more departures, a refrigerated wagon (fresh crops pay `bonus` more), the yard crane
       // (the whole yard onto the train, `each` seconds a crate), a haulage contract (on train days the freight vehicle goes off on
       // its own with its load to the train, paperwork and all, for `cut` of what those crates make; Build 380)
@@ -331,7 +332,7 @@ export const CONFIG = {
     bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night
   truck: { midday: { price: 4500, hour: 12, away: 60 }, second: [6000, 9000, 13000], third: [14000, 21000, 30000], fourth: [30000, 45000, 64000],   // Build 219: the second truck's tiers, in its own lane (Build 276: and a third and fourth, each in a lane of its own)   // Build 218: the midday run: the truck also goes at noon with what is loaded, back an hour later
     crateHolds: 24, emptiesOut: 4,   // Build 274: crateHolds is the first size's; every delivery crate on the farm is the size you have bought
-    crates: [{ name: 'Crate', many: 'crates', holds: 24, forks: 3 }, { name: 'Big crate', many: 'big crates', holds: 48, price: 6000, forks: 3, carry: 0.75 }, { name: 'Bulk bin', many: 'bulk bins', holds: 96, price: 15000, forks: 2 }], tiers: [{ name: 'Small truck', slots: 4, price: 800 }, { name: 'Medium truck', slots: 8, price: 1500 }, { name: 'Large truck', slots: 12, price: 2200 }] },
+    crates: [{ name: 'Crate', many: 'crates', holds: 24, forks: 3 }, { name: 'Big crate', many: 'big crates', holds: 48, price: 6000, forks: 3, carry: 0.75 }, { name: 'Bulk bin', many: 'bulk bins', holds: 96, price: 15000, forks: 3, stack: 3 }], tiers: [{ name: 'Small truck', slots: 4, price: 800 }, { name: 'Medium truck', slots: 8, price: 1500 }, { name: 'Large truck', slots: 12, price: 2200 }] },
   // What drying does to a price: a dried crop is worth its fresh price × (base + sugar × the sugar gene), so a bland crop loses
   // by drying and a sweet one doubles; stars count for half as much once it is dried (the product is the thing, not the fruit).
   // Dried goods are their own line at the cart's buyer (their own `demand.full`) and the market's shoppers ask for them by name.

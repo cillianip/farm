@@ -72,7 +72,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));
   else if (item.kind === 'fuel') src = fuelIcon();
   else if (item.kind === 'fueltank') src = stationIcon('fueltank');   // Build 247
-  else if (['desal', 'cistern', 'solar', 'battery', 'cable'].includes(item.kind)) src = stationIcon(item.kind);   // Build 349 (Build 358: solar)
+  else if (['desal', 'cistern', 'solar', 'battery', 'cable', 'bin'].includes(item.kind)) src = stationIcon(item.kind);   // Build 384: and the bulk bin   // Build 349 (Build 358: solar)
   else if (item.kind === 'stationplan') src = stationPlanIcon();   // Build 307
   else if (item.kind === 'cover') src = coverIcon();
   else if (item.kind === 'bottle') src = bottleIcon(item.sips ?? 0);
@@ -938,7 +938,7 @@ export class UI {
       if (q.chill) body.appendChild(el('div', 'pc-row', `<span>Refrigerated wagon</span><span>+${formatMoney(q.chill)}</span>`));   // Build 378
       if (F.wagons.length) body.appendChild(el('div', 'pc-row', `<span>Less the ${formatMoney(q.fee)} fee</span><span>${ST.netWords(q.net)}</span>`));
       if (F.wagons.length) body.appendChild(el('div', 'pc-row', `<span>On the waybill</span><span>${F.filed} of ${F.wagons.length} crates</span>`));   // Build 377
-      body.appendChild(el('div', 'pc-row', `<span>In the yard</span><span>${F.yard.length} / ${TC.yard} crates</span>`));
+      body.appendChild(el('div', 'pc-row', `<span>In the yard</span><span>${F.yard.length} / ${ST.yardMax(s)}</span>`));
       if (F.last) { body.appendChild(el('div', 'pc-sec', 'The last train')); body.appendChild(el('div', 'pc-note', `Day ${F.last.day}: ${esc(ST.lastTrainWords(F.last))}`)); }
       if (!g.coop?.visiting) { const r = el('div', 'coop-row'), b = el('button', null, 'Station catalogue'); b.onclick = () => this.openCatalogue('freight'); r.appendChild(b); body.appendChild(r); }   // Build 381: a friend orders at the freight bay   // Build 378: longer trains, more departures, the wagon, the crane, the haulier
     }, 'office');
