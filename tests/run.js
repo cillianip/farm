@@ -4482,6 +4482,13 @@ await test('Build 386: the notebook\'s last middle chapter, Outgrow the town: th
   // the nights are counted: a night's truck sale and the van's slots
   const t = newFarm(62); t.truck = { level: 2, bed: [{ items: [{ species: Object.keys(t.species)[0], q: 0, qty: 48 }] }] }; S.parkTruck(t); S.collectCrate(t, true); assert.equal(t.stats.bestTruckNight, 48);
 });
+await test('Build 387: everyone playing breathes (the CO2 counts each farmer in co-op); the freight bay row is one item, not a family; an old count of farmers is dropped on load', async () => {
+  const CA = await import('../src/catalog.js'), a = newFarm(63), b = newFarm(63); b.company = 3;
+  a.minutes = b.minutes = (S.dayOf(a) - 1) * 1440 + 21 * 60; const ra = S.sleep(a), rb = S.sleep(b);
+  assert.ok(Math.abs(rb.co2Life - ra.co2Life - 2 * CONFIG.breath.person) < 0.11, `${ra.co2Life} vs ${rb.co2Life}`); assert.equal(rb.breathers.people, 3);
+  assert.equal(CA.catalog(a).find(i => i.id === 'freight').family, undefined);
+  b.company = 2; S.migrate(b); assert.equal(b.company, undefined);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

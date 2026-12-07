@@ -149,7 +149,7 @@ export class Game {
   startArrival() {
     this.intro = { t: 0, cap: '' }; this.arrive = null;
     const p = this.state.player, o = this.arrivalOffset(); p.x = 42.6 + o; p.y = 27.6; p.dir = 'left';
-    this.ui.showSkip(() => this.endArrival());
+    this.ui.showSkip(() => this.skipCut('arrival', () => this.endArrival()));   // Build 387: in co-op, a vote
   }
   // Build 288: a co-op friend joining a game already going: no bus and no raffle, just the walk up the track to the house,
   // with whose farm it is. Skip, Esc, Space or Enter ends it.
@@ -212,10 +212,10 @@ export class Game {
     if (seen == null || !(seen < CONFIG.build)) return; const list = changesSince(seen); if (list.length) this.ui.openNews(list);
   }
   cardCheck() { const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
-  endArrival() {
-    if (!this.intro && !this.arrive && !this.cut) return;
+  endArrival(all = false) {
+    if (!this.intro && !this.arrive && !this.cut) return; const shared = this.arrive?.stage !== 'join';
     const p = this.state.player, [ox, oy] = this.coop?.visiting ? SPOTS[this.coop.slot % SPOTS.length] : [0, 0]; p.x = PLAYER_START.x + ox; p.y = PLAYER_START.y + oy; p.dir = 'down';
-    this.intro = null; this.arrive = null; this.cut = null; this.moving = false; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now();
+    this.intro = null; this.arrive = null; this.cut = null; this.moving = false; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now(); if (shared && !all) this.cutDone('arrival');
     this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · hold T to emote · Esc for settings. Seeds: the market, down the track by the MARKET sign.');
   }
 
@@ -240,7 +240,7 @@ export class Game {
       if (this.station) { if (this.station.paper && !this.ui.openPanel) { e.preventDefault(); this.paperKey(e); return; } if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // Build 376: the station takes the mouse (Build 377: the waybill the keys)
       if (this.jail) { if (['cell', 'morning'].includes(this.jail.phase) && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
       if (this.drive) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); } return; }   // Build 374: on the road, only the wheel and the pedals
-      if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endArrival(); } return; }   // the arrival: skip, nothing else
+      if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.skipCut(this.arrive?.stage === 'join' ? null : 'arrival', () => this.endArrival()); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (this.trip?.walk) { if (k === 'tab') { e.preventDefault(); this.spectate = this.coop?.nextWatch(this.spectate) ?? null; return; } if (!['m', 'p', 'escape'].includes(k)) return; }   // Build 289: on the walk: the map, the plan, the settings, a look at the farm
       if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'q', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
@@ -349,7 +349,13 @@ export class Game {
   }
   // Build 381: the run together. What this player does goes to the host (the host's own straight in); what the host says
   // back comes here, for the host too
-  startTrainCut() { const s = this.state; if (!s.freightCut || this.trainCut) return; delete s.freightCut; this.cutWait = 0; this.trainCut = { at: performance.now(), t: 0 }; this.keys.clear(); this.sound.play('cart'); this.save(); }   // Build 386
+  startTrainCut(fromPaper = false) { const s = this.state; if ((!s.freightCut && !fromPaper) || this.trainCut) return; delete s.freightCut; this.cutWait = 0; this.trainCut = { at: performance.now(), t: 0 }; this.keys.clear(); this.sound.play('cart'); this.save(); }   // Build 386 (387: a friend's paper opens it for them too)
+  endTrainCut(all = false) { if (!this.trainCut) return; this.trainCut = null; const s = this.state; (s.guides || (s.guides = {}))['how-freight'] = true; this.ui.openHowTo('freight', 'machine', true); this.save(); if (!all) this.cutDone('train'); }
+  // Build 387: a cutscene everyone in co-op watches ends for everyone at once. Skipping it, or seeing it through, is your
+  // vote; the host ends it for all when every farmer has voted. Alone, Skip just skips
+  skipCut(kind, end) { const C = this.coop; if (!kind || !C?.together) return end(); if (this.cutVote === kind) return; this.cutVote = kind; const b = document.getElementById('skip'); if (b) b.textContent = 'Waiting for the others…'; if (C.role === 'host') C.cutSkip(0, kind); else C.links[0]?.send({ t: 'cutskip', kind }); }
+  cutDone(kind) { const C = this.coop; if (!C?.together || this.cutVote === kind) { if (this.cutVote === kind) this.cutVote = null; return; } if (C.role === 'host') C.cutSkip(0, kind); else C.links[0]?.send({ t: 'cutskip', kind }); }
+  cutEndAll(kind) { this.cutVote = null; if (kind === 'arrival') this.endArrival(true); if (kind === 'train') this.endTrainCut(true); }
   runOut(m) { const C = this.coop; if (!C) return; if (C.role === 'host') C.runIn(0, m); else C.links[0]?.send({ ...m, t: 'fr' }); }
   runMsg(m) {
     const s = this.state, U = this.ui;
@@ -1022,7 +1028,7 @@ export class Game {
   update(dt, now) {
     const s = this.state;
     if (this.jail || this.station || this.drive || this.trainCut) this.runBehind(dt);   // Build 381: in co-op the farm goes on meanwhile
-    if (this.trainCut) { const C = this.trainCut; C.t = (performance.now() - C.at) / 1000; if (C.t > 9.5 || (C.skip && C.t > 1)) { this.trainCut = null; (s.guides || (s.guides = {}))['how-freight'] = true; this.ui.openHowTo('freight', 'machine', true); this.save(); } this.ui.renderGuide(); return; }   // Build 386
+    if (this.trainCut) { const C = this.trainCut; C.t = (performance.now() - C.at) / 1000; if (C.t > 9.5) this.endTrainCut(); else if (C.skip && C.t > 1) { C.skip = false; this.skipCut('train', () => this.endTrainCut()); } this.ui.renderGuide(); return; }   // Build 386 (387: a vote in co-op)
     if (this.jail) { this.ui.renderGuide(); return this.updateJail(dt); }   // Build 375
     if (this.station) { this.ui.renderGuide(); return this.updateStation(dt); }   // Build 376
     if (this.drive) { this.ui.renderGuide(); return this.updateDrive(dt); }   // Build 374: on the road, the drive is all there is (the notebook put away)
@@ -1418,7 +1424,7 @@ export class Game {
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     if (this.trainCut) { const C = this.trainCut, TS = CONFIG.freight.train.sizes[0], k = Math.min(1, C.t / 4), e = 1 - (1 - k) * (1 - k), TC = CONFIG.freight.train;   // Build 386: the railway's opening: a loaded goods train pulls in
-      drawStation(this.ctx, this.vw, this.vh, now, { scene: true, vanSlots: 6, vanCrates: 0, yard: 0, yardMax: TS.wagons * TS.per, wagons: TS.wagons * TS.per, wagonBins: new Array(TS.wagons * TS.per).fill(true), wagonsN: TS.wagons, per: TS.per, trainX: (1 - e) * this.vw, next: ST.nextTrains(this.state, 3), hours: `${ST.hourWords(TC.arrive)}-${ST.hourWords(TC.depart)}`, clock: 'THE RAILWAY', status: 'Goods trains, from the station down the road', look: playerLook(), fly: [], tip: C.t < 4.5 ? 'The goods line at the station opens to farms' : 'The freight bay is in the catalogue: load up and drive your crates here' }); return; }
+      drawStation(this.ctx, this.vw, this.vh, now, { scene: true, vanSlots: 6, vanCrates: 0, yard: 0, yardMax: TS.wagons * TS.per, wagons: TS.wagons * TS.per, wagonBins: new Array(TS.wagons * TS.per).fill(true), wagonsN: TS.wagons, per: TS.per, trainX: (1 - e) * this.vw, next: ST.nextTrains(this.state, 3), hours: `${ST.hourWords(TC.arrive)}-${ST.hourWords(TC.depart)}`, clock: 'THE RAILWAY', status: 'Goods trains, from the station down the road', look: playerLook(), fly: [], tip: this.cutVote === 'train' ? 'Waiting for the others to skip' : C.t < 4.5 ? 'The goods line at the station opens to farms' : 'The freight bay is in the catalogue: load up and drive your crates here' }); return; }
     if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = this.station.paper; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
     if (this.jail) { const J = this.jail; if (J.phase === 'morning') { const R = J.report?.released; return drawCell(this.ctx, this.vw, this.vh, J.t, CONFIG.time.wakeHour + Math.min(1, J.t / 4.5) * 0.5, playerLook(), R?.kept ? `They kept ${R.kept} crate${R.kept === 1 ? '' : 's'} (${formatMoney(R.worth)}) for the bail` : 'Your vehicle waits outside', 'MORNING: FREE TO GO'); } if (J.phase === 'wait') return drawCell(this.ctx, this.vw, this.vh, J.t, S.hourOf(this.state) + (this.state.minutes % 60) / 60, playerLook(), 'The others are at home: the night passes when they go to bed', 'WAITING FOR MORNING'); return J.phase === 'cell' || J.phase === 'night' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
     if (this.drive) { const D = this.drive; return drawRoad(this.ctx, this.vw, this.vh, D.d, now, { T, load: D.load, slots: D.slots, caught: D.caught, hint: D.ride ? `Riding along with ${D.by}` : D.d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' }); }   // Build 374

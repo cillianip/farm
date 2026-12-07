@@ -299,6 +299,12 @@ export class Coop {
     this.hostBed = false; this.beds = null; this.lastMin = g.state.minutes; if (g.state.player.sit === 'bed') g.state.player.sit = null; this.sendBeds();
   }
   markDirty() { if (this.role === 'host') this.dirty = true; }
+  // Build 387: a cutscene everyone watches (the arrival, the railway's opening): each farmer's Skip, or its end, is a vote;
+  // when all have voted it ends for all
+  cutSkip(slot, kind) {
+    if (this.role !== 'host' || !['arrival', 'train'].includes(kind)) return; const V = this.cutVotes || (this.cutVotes = new Map()), s = V.get(kind) || new Set(); s.add(slot); V.set(kind, s); this.cutCheck();
+  }
+  cutCheck() { for (const [kind, s] of this.cutVotes || []) if (s.size >= 1 + this.ctxs.length) { this.cutVotes.delete(kind); for (const l of this.guests) l.send({ t: 'cutend', kind }); this.game.cutEndAll(kind); } }
   // ---------- Build 381: the freight run together ----------
   // One vehicle and one driver. Whoever stands by it when it sets off rides along and sees the road as it is driven (the
   // driver's browser runs the road, as alone; the host passes on where the vehicle is). At the station everyone moves crates
@@ -375,6 +381,7 @@ export class Coop {
     if (m.t === 'uiclose' && l.C) { if (m.local) l.C.localGame = null; else this.panelClose(l.C); return; }
     if (m.t === 'wake' && l.C) { this.wakeVote(l.C); return; }
     if (m.t === 'fr' && l.C) { this.runIn(l.slot, m); return; }   // Build 381
+    if (m.t === 'cutskip' && l.C) { this.cutSkip(l.slot, m.kind); return; }   // Build 387
     if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === normLook(m.look)) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
     if (m.build !== CONFIG.build) { l.send({ t: 'old', build: CONFIG.build }); l.old = true; setTimeout(() => l.close(), 300); this.say('host', 'fail', `${m.name || 'Your friend'} has a different version of the game (build ${m.build}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.`); return; }
@@ -402,10 +409,11 @@ export class Coop {
   tick(now, dt = 0) {
     this.glide(dt);
     if (this.role === 'host') {
-      const G = this.guests; if (!G.length) { this.sentPhase = this.phase; return; }
+      const G = this.guests; if (!G.length) { delete this.game.state.company; this.sentPhase = this.phase; return; }
       const ph = this.phase;
       if (ph !== this.sentPhase) { this.sentPhase = ph; this.sendLobby(); if (ph === 'play') { for (const l of G) { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: this.fresh, at: l.C.back }); l.send({ t: 'own', own: l.C.own }); } this.fresh = false; this.sendFarm(true); } else for (const l of G) { l.C?.skel?.remove(); l.C = null; } }
       if (ph !== 'play') return;
+      this.game.state.company = 1 + this.ctxs.length;   // Build 387: every farmer here breathes
       if (this.run?.phase === 'jail' && !S.freightVehicle(this.game.state)?.impound) this.runFree(`Bail paid: the ${S.truckTier(this.game.state, 3).name.toLowerCase()} is back in the bay with its load.`);   // Build 381: paid, at the desk or the freight bay
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
@@ -449,6 +457,7 @@ export class Coop {
     l.C?.skel?.remove();
     if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
     if (this.run && l.slot != null && this.inRun(l.slot)) { if (l.slot === this.run.driver) this.runOver(`${l.name} dropped out: the run is over, everyone home`); else this.run.riders = this.run.riders.filter(k => k !== l.slot); }   // Build 381
+    for (const s of (this.cutVotes || new Map()).values()) s.delete(l.slot); this.cutCheck();   // Build 387: one gone no longer holds a cutscene up
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home
     if (!this.links.length && this.role === 'host') this.role = null; this.redraw();
   }
@@ -472,6 +481,7 @@ export class Coop {
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'fr') { if (this.visiting) this.game.runMsg(m); return; }   // Build 381: the freight run
+    if (m.t === 'cutend') { if (this.visiting) this.game.cutEndAll(m.kind); return; }   // Build 387
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
     if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }

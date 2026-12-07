@@ -199,7 +199,7 @@ export class UI {
         if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * growRealMinutes(g) / factor : null, mins = base == null ? null : base / (1 + (f.speed || 0)); html += `<div class="pc-row"><span>Ripe in</span><span>${mins == null ? 'not growing (dry)' : f.speed && fmtMin(base) !== fmtMin(mins) ? `${fmtMin(base)} → ${fmtMin(mins)}` : fmtMin(mins)}</span></div>`; }
         if (stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
         if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
-        if (!c.unknown && c.ch > 0) { const cl = S.cleanShare(c); html += `<div class="pc-row"><span>Grown on</span><span>${Math.round(cl * 100)}% clean water${cl > 0.005 ? ` · +${Math.round(cl * CONFIG.clean.yield * 100)}% at harvest` : ''}</span></div>`; }   // Build 349
+        if (!c.unknown && c.ch > 0) { const cl = S.cleanShare(c), up = Math.round(cl * CONFIG.clean.yield * 100); html += `<div class="pc-row"><span>Clean&nbsp;water</span><span>${Math.round(cl * 100)}% of its growing${up >= 1 ? ` · +${up}% at harvest` : ''}</span></div>`; }   // Build 349 (387: one label, no +0%)
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
@@ -1965,7 +1965,7 @@ export class UI {
       const farm = [...(N.farm || [])];
       if (report.picked) farm.push(`The pickers took ${plural(report.picked, 'crop', 'crops')}.`);
       if (report.fuel?.cans) farm.push(`Engines and generators burned ${plural(report.fuel.cans, 'can', 'cans')} of fuel: ${S.co2Text(report.co2Fuel ?? report.co2 ?? 0)} of CO2 into the air.`);   // Build 349
-      if (report.co2Life) farm.push(`Breathing on the farm (you${report.breathers?.birds ? `, ${plural(report.breathers.birds, 'bird', 'birds')}` : ''}${report.breathers?.herd ? `, ${plural(report.breathers.herd, 'head of cattle', 'cattle')}` : ''}): ${S.co2Text(report.co2Life)} of CO2.`);   // Build 371
+      if (report.co2Life) farm.push(`Breathing on the farm (you${report.breathers?.people > 1 ? ` and ${plural(report.breathers.people - 1, 'friend', 'friends')}` : ''}${report.breathers?.birds ? `, ${plural(report.breathers.birds, 'bird', 'birds')}` : ''}${report.breathers?.herd ? `, ${plural(report.breathers.herd, 'head of cattle', 'cattle')}` : ''}): ${S.co2Text(report.co2Life)} of CO2.`);   // Build 371
       if (report.fuel?.dry) farm.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
       if (report.compost) farm.push(`The compost rotted down: ${report.compost} waits in the bin.`);
       if (report.delivery?.count) { farm.push(`The cart left ${report.delivery.count === 1 ? 'a parcel' : report.delivery.count + ' parcels'} in the crate. Click the crate to open ${report.delivery.count === 1 ? 'it' : 'them'}.`); const list = el('ul', 'mr-list'); for (const p of s.parcels || []) list.appendChild(el('li', null, esc(p.name))); farm.push(list); }
@@ -1996,7 +1996,7 @@ export class UI {
       const ok = el('button', 'primary', reread ? 'Fold it up' : 'Good morning'), foot = el('div', 'np-foot'); foot.appendChild(ok); body.appendChild(foot);
       ok.onclick = () => { this.closePanel(); if (!reread) this.game.afterMorning(); };
     }, 'paper');
-    if (report.railway && !reread) this.onClosePanel = () => setTimeout(() => this.game.startTrainCut(), 300);   // Build 386: the paper put down, the railway's opening scene
+    if (report.railway && !reread) this.onClosePanel = () => setTimeout(() => this.game.startTrainCut(true), 300);   // Build 386: the paper put down, the railway's opening scene
   }
 
   // Build 236: the Exchange's own paper, from the newsstand in its lobby: the markets only (the farm's news is the
