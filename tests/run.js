@@ -4754,6 +4754,16 @@ await test('Build 407: a sprinkler keeps count of its pours today and the beds i
   S.sprinklerPass(s, 20); assert.ok(o.wBeds > 0 && o.wPours > 0, 'watering, counted'); assert.equal(o.wDay, S.dayOf(s));
   const p0 = o.wPours; S.sprinklerPass(s, 20); assert.ok(o.wPours > p0, 'adds up through the day');
 });
+await test('Build 408: the website\'s first stage: bought, built over a day, published only with its banner designed; live, it raises the rate by 0.05 and the buyers by a quarter', async () => {
+  const s = newFarm(1); s.money = 100000; S.buildWarehouse(s); S.openShop(s); const r0 = S.shopRate(s).total, d0 = S.shopDemand(s), N = S.webNext(s);
+  assert.equal(N.rateAfter, Math.round((r0 + 0.05) * 100) / 100); assert.ok(N.paceAfter > d0, 'it says what it will do');
+  assert.ok(S.buyWebStage(s).ok); assert.equal(s.money, 50000); assert.match(S.buyWebStage(s).msg, /One stage at a time/);
+  assert.match(S.publishStage(s).msg, /Still being built/); s.minutes += 1440; assert.match(S.publishStage(s).msg, /banner/);
+  S.setPage(s, { name: 'Cici <Acres>!!', c1: 3, c2: 3, logo: 'carrot' }); assert.equal(S.webOf(s).page.name, 'Cici Acres'); assert.ok(!S.bannerDone(s), 'two different colours');
+  S.setPage(s, { c2: 8, logo: 'nope' }); assert.equal(S.webOf(s).page.logo, 'carrot'); assert.ok(S.bannerDone(s));
+  assert.ok(S.publishStage(s).ok); assert.equal(S.shopRate(s).total, Math.round((r0 + 0.05) * 100) / 100); assert.equal(S.shopDemand(s), Math.round(d0 * 1.25));
+  assert.match(S.buyWebStage(s).msg, /Coming soon/, 'the next is not built yet');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

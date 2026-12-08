@@ -12,7 +12,7 @@ import { freshness, isFrozen, isPoor, keepOf } from './cold.js';   // Build 401:
 import { isFoodItem, foodCrate } from './van.js';
 import { nextTrains, trainSlots, ensureFreight } from './station.js';   // Build 400: far buyers' trains
 
-const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100;
+const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100, fail = msg => ({ ok: false, msg });
 export const ensureShop = state => state.shop || (state.shop = { open: false, pool: 0, demand: 0, stage: 0, reviews: [], log: [] });
 export const shopOpen = state => !!state.shop?.open;
 // opening: buyers to match what the farm already sells, in goods' worth
@@ -31,7 +31,7 @@ export const hasReefer = state => !!state.truck?.cold;   // Build 403: the refri
 export function shopRating(state) { const R = ensureShop(state).reviews; return R.length ? R.reduce((a, r) => a + r.stars, 0) / R.length : null; }
 // the rate, part by part: each shown on its own line
 export function shopRate(state, far = false, cold = false) {
-  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan), web = r2((S.stage || 0) * O().website), fr = far ? O().far : 0, cl = cold ? O().cold : 0;
+  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan), web = r2(webRate(state)), fr = far ? O().far : 0, cl = cold ? O().cold : 0;
   return { base: O().base, website: web, reviews: rev, far: fr, cold: cl, total: r2(O().base + web + rev + fr + cl) };
 }
 // Build 400: far buyers come with the railway (its freight bay on the farm): a second stream of orders, each for a train
@@ -40,7 +40,39 @@ export const shopFarDemand = state => farOpen(state) ? Math.round(shopDemand(sta
 // the train a far order goes on: the next one at least `trainMargin` hours off
 export function farTrainDay(state) { const TC = CONFIG.freight.train, [a, b] = nextTrains(state, 2), h = (state.minutes % 1440) / 60; return a === dayOf(state) && h > TC.depart - O().trainMargin ? b : a; }
 export const farPending = state => allCrates(state).filter(c => c.sold?.far && c.sold.day === farTrainDay(state)).length;
-export const shopDemand = state => Math.round(ensureShop(state).demand * (1 + 0.25 * (ensureShop(state).stage || 0)));   // dollars of goods a day, near buyers
+export const shopDemand = state => Math.round(ensureShop(state).demand * (1 + webPace(state)));   // dollars of goods a day, near buyers (Build 408: more with the website)
+// ---------- Build 408: the website ----------
+// Its stages are bought at the desk and built over game days; a built stage goes live when its design work is done (for
+// the first, the banner: a name, two colours, a logo) and you publish it. What each live stage adds is summed here
+export const webOf = state => { const S = ensureShop(state); return S.web || (S.web = { stage: 0, build: null, page: {} }); };
+const liveStages = state => O().web.slice(0, state.shop?.web?.stage || 0);
+export const webRate = state => liveStages(state).reduce((a, w) => a + (w.rate || 0), 0);
+export const webPace = state => liveStages(state).reduce((a, w) => a + (w.pace || 0), 0);
+export const webReady = state => { const b = state.shop?.web?.build; return !!b && dayOf(state) >= b.ready; };
+// the next stage to buy, and what it would do: the rate and the buyers' pace before and after
+export function webNext(state) {
+  const W = webOf(state), i = W.stage, st = O().web[i]; if (!st) return null; const r0 = shopRate(state).total, p0 = shopDemand(state);
+  return { i, ...st, rateNow: r0, rateAfter: r2(r0 + (st.rate || 0)), paceNow: p0, paceAfter: Math.round(ensureShop(state).demand * (1 + webPace(state) + (st.pace || 0))) };
+}
+export function buyWebStage(state) {
+  if (!shopOpen(state)) return fail('The shop is not open'); const W = webOf(state), N = webNext(state);
+  if (!N) return fail('Every stage is built'); if (W.build) return fail('One stage at a time: the one being built first'); if (!N.open) return fail('Coming soon');
+  if (state.money < N.price) return fail(`It costs ${'$' + N.price.toLocaleString()}`);
+  state.money = r2(state.money - N.price); W.build = { stage: N.i + 1, ready: dayOf(state) + N.days }; return { ok: true, msg: `Being built: ready on day ${W.build.ready}. Design it meanwhile.` };
+}
+// the banner: a name (letters, numbers, spaces, a few marks; up to 20), two colours and a logo from the lists
+export function setPage(state, f) {
+  const P = webOf(state).page, C = O().webColours;
+  if (f.name != null) P.name = String(f.name).replace(/[^A-Za-z0-9 '&.-]/g, '').slice(0, 20);
+  if (f.c1 != null && f.c1 >= 0 && f.c1 < C.length) P.c1 = f.c1 | 0; if (f.c2 != null && f.c2 >= 0 && f.c2 < C.length) P.c2 = f.c2 | 0;
+  if (f.logo != null && O().webLogos.includes(f.logo)) P.logo = f.logo; return { ok: true, msg: '' };
+}
+export const bannerDone = state => { const P = webOf(state).page; return !!P.name?.trim() && P.c1 != null && P.c2 != null && P.c1 !== P.c2 && !!P.logo; };
+export function publishStage(state) {
+  const W = webOf(state); if (!W.build) return fail('Nothing is being built'); if (!webReady(state)) return fail(`Still being built: ready on day ${W.build.ready}`);
+  if (W.build.stage === 1 && !bannerDone(state)) return fail('Finish the banner first: a name, two different colours and a logo');
+  W.stage = W.build.stage; W.build = null; return { ok: true, msg: `${O().web[W.stage - 1].name} is live` };
+}
 const dayNoise = state => 1 + (((hashString('shop' + dayOf(state)) % 1000) / 1000) * 2 - 1) * O().noise;   // a day busier or quieter, the same all day
 // every crate on the racks, where it stands
 export function shelvedCrates(state) { const out = []; if (!state.world.warehouse) return out; for (const R of rackSpots(state)) { const o = tileAt(state.world, R.x, R.y)?.obj; if (isRack(o)) o.shelves.forEach((c, i) => c && out.push({ c, x: R.x, y: R.y, i })); } return out; }

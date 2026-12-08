@@ -18,7 +18,8 @@ import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rat
 import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
-import { whIcon, whColdIcon, whReeferIcon } from './render/warehouse.js';   // Build 399 (407: the cold room's)
+import { whIcon, whColdIcon, whReeferIcon } from './render/warehouse.js';
+import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
 import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, howCard, howAt, drawHow } from './render/howto.js';
@@ -326,7 +327,7 @@ export class UI {
       const G = CONFIG.power.generator;
       html += `<div class="pc-row"><span>Makes</span><span>${G.power} power</span></div><div class="pc-row"><span>Fuel</span><span>up to ${G.fuelPerDay === 1 ? 'a can' : G.fuelPerDay + ' cans'} a night, by what its line draws; holds ${G.tank || CONFIG.fuel.tank}</span></div><div class="pc-note">Set it on your land, pour fuel in with cans in hand, and lay power line from it. Each machine on the line draws its share; when the line asks for more than the generator makes, the nearest run. Click it to switch it off and on: off, it burns nothing. The hoe picks it up.</div>`;
     } else if (it.kind === 'desal') {   // Build 349
-      html += `<div class="pc-row"><span>Takes</span><span>${CONFIG.clean.desal.draw} tiles of flow</span></div><div class="pc-note">Set it on the pipe with a pump before it: the pressure pushes the water through. Water past it comes out clean: crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more.</div>`;
+      html += `<div class="pc-row"><span>Pressure needed</span><span>${CONFIG.clean.desal.draw} (tiles of flow)</span></div><div class="pc-note">Set it on the pipe with a pump before it: the pressure pushes the water through. Water past it comes out clean: crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more.</div>`;
     } else if (it.kind === 'cistern') {
       html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.clean.cistern.holds} pours</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
     } else if (it.kind === 'fueltank') {
@@ -1431,6 +1432,8 @@ export class UI {
     const s = this.state, g = this.game;
     this.show('The online shop', body => {
       if (!S.shopOpen(s)) { body.appendChild(el('div', 'muted', 'The shop is not open yet.')); return; }
+      { const row = el('div', 'coop-tabs'); for (const [k, label] of [['shop', 'Orders'], ['web', 'Website']]) { const b = el('button', 'small' + ((this.deskTab || 'shop') === k ? ' primary' : ''), label); b.disabled = (this.deskTab || 'shop') === k; b.onclick = () => { this.deskTab = k; g.sound.play('ui'); this.refresh(); }; row.appendChild(b); } body.appendChild(row); }   // Build 408
+      if (this.deskTab === 'web') { this.webTab(body); return; }
       const R = S.shopRate(s), rt = S.shopRating(s), n = s.shop.reviews.length, pct = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
       const top = el('div', 'shop-top'); body.appendChild(top);
       top.appendChild(el('div', 'shop-stat', `<b>${rt == null ? '—' : rt.toFixed(1) + ' ★'}</b><span>${n ? `${n} review${n === 1 ? '' : 's'}` : 'no reviews yet'}</span>`));
@@ -1448,7 +1451,41 @@ export class UI {
       for (const r of L) { const w = S.goodsWorth(s, r.c), h = S.crateEta(s, r.c); body.appendChild(el('div', 'pc-row shop-row', `<span>${esc(S.crateWords(s, r.c))}<small>worth ${formatMoney(w)} · ${esc(where(r.c))}</small></span><span>${formatMoney(Math.round(w * R.total * 100) / 100)}<small>${h == null ? '' : h < 1 ? 'within the hour' : 'in ' + gameAndReal(h)}</small></span>`)); }
       if (s.shop.log.length) { body.appendChild(el('div', 'pc-sec', 'Last orders')); for (const o of s.shop.log.slice(0, 6)) body.appendChild(el('div', 'pc-row shop-row', `<span>Order ${o.no}<small>${o.far ? 'far buyer, by train' : 'near buyer, by truck'}</small></span><span>${formatMoney(o.value)}</span>`)); }
     }, 'shopdesk');
-    this.openPanel.watch = () => JSON.stringify([S.listedCrates(s).length, S.allCrates(s).filter(c => c.sold).length, s.shop?.reviews.length, Math.floor((s.shop?.pool || 0) / 10)]);
+    this.openPanel.watch = () => JSON.stringify([this.deskTab, S.listedCrates(s).length, S.allCrates(s).filter(c => c.sold).length, s.shop?.reviews.length, Math.floor((s.shop?.pool || 0) / 10), s.shop?.web?.stage, s.shop?.web?.build, S.dayOf(s)]);
+  }
+  // Build 408: the website, at the desk. Your shop's page as a buyer sees it; the stage being built and its design work (for
+  // the first, the banner: a name typed, two colours, a logo); then the next stage to buy, with what it does to the numbers
+  webTab(body) {
+    const s = this.state, g = this.game, OL = CONFIG.online, W = S.webOf(s), P = W.page, C = OL.webColours, done = r => { if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('register'); g.save(); } this.refresh(); };
+    const page = el('div', 'web-page'), slug = (P.name || 'your-farm').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'your-farm';
+    page.appendChild(el('div', 'web-bar', `<i></i><i></i><i></i><span>www.${esc(slug)}.farm</span>`));
+    const live = W.stage >= 1 || W.build?.stage === 1, ban = el('div', 'web-banner'); if (live && P.c1 != null) { ban.style.background = C[P.c1]; ban.style.color = C[P.c2 ?? 8]; }
+    if (P.logo) { const cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; cv.className = 'web-logo'; cv.getContext('2d').drawImage(webLogo(P.logo, C[P.c2 ?? 7]), 0, 0); ban.appendChild(cv); }
+    const nm = el('b', 'web-name', esc(P.name || (live ? 'Name your shop' : 'No page yet'))); ban.appendChild(nm); page.appendChild(ban);
+    const L = S.listedCrates(s); page.appendChild(el('div', 'web-body', W.stage >= 1 ? `<span>${L.length} ${L.length === 1 ? 'crate' : 'crates'} for sale</span>` : '<span class="muted">Buyers find the shop by its listings alone.</span>'));
+    if (!W.stage && !W.build) page.classList.add('blank'); body.appendChild(page);
+    if (W.stage) body.appendChild(el('div', 'web-now', `The site now: rate <b>+${S.webRate(s).toFixed(2)}</b> (×${S.shopRate(s).total.toFixed(2)} in all), buyers <b>+${Math.round(S.webPace(s) * 100)}%</b> (${formatMoney(S.shopDemand(s))} a day)`));   // Build 408: what it adds, in numbers
+    if (W.build) {
+      const st = OL.web[W.build.stage - 1], ready = S.webReady(s);
+      body.appendChild(el('div', 'pc-sec', `${esc(st.name)} · ${ready ? 'built: design it, then publish' : `being built, ready on day ${W.build.ready}`}`));
+      if (W.build.stage === 1) {
+        const r1 = el('div', 'web-field'); r1.appendChild(el('span', null, 'Shop name')); const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 20; inp.value = P.name || ''; inp.placeholder = 'Type a name';
+        inp.oninput = () => { S.setPage(s, { name: inp.value }); nm.textContent = P.name || 'Name your shop'; }; inp.onchange = () => { g.save(); this.refresh(); }; r1.appendChild(inp); body.appendChild(r1);
+        for (const [k, label] of [['c1', 'Banner colour'], ['c2', 'Lettering colour']]) { const r = el('div', 'web-field'); r.appendChild(el('span', null, label)); const sw = el('div', 'web-swatches');
+          C.forEach((c, i) => { const b = el('button', 'web-sw' + (P[k] === i ? ' on' : '')); b.style.background = c; b.title = c; b.onclick = () => { S.setPage(s, { [k]: i }); g.sound.play('ui'); g.save(); this.refresh(); }; sw.appendChild(b); }); r.appendChild(sw); body.appendChild(r); }
+        { const r = el('div', 'web-field'); r.appendChild(el('span', null, 'Logo')); const lg = el('div', 'web-swatches');
+          for (const k of OL.webLogos) { const b = el('button', 'web-lg' + (P.logo === k ? ' on' : '')), cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; cv.getContext('2d').drawImage(webLogo(k, C[P.c2 ?? 7]), 0, 0); b.appendChild(cv); b.title = k; if (P.c1 != null) b.style.background = C[P.c1]; b.onclick = () => { S.setPage(s, { logo: k }); g.sound.play('ui'); g.save(); this.refresh(); }; lg.appendChild(b); }
+          r.appendChild(lg); body.appendChild(r); }
+        if (P.c1 != null && P.c1 === P.c2) body.appendChild(el('div', 'pc-note warn', 'The banner and its lettering need different colours.'));
+      }
+      const pb = el('button', ready && (W.build.stage !== 1 || S.bannerDone(s)) ? 'primary' : null, 'Publish'); pb.disabled = !ready || (W.build.stage === 1 && !S.bannerDone(s)); pb.onclick = () => done(S.publishStage(s)); body.appendChild(pb);
+    }
+    const N = S.webNext(s);
+    body.appendChild(el('div', 'pc-sec', 'Stages'));
+    OL.web.forEach((st, i) => { const isLive = i < W.stage, isBuild = W.build?.stage === i + 1, isNext = !W.build && N?.i === i;
+      const row = el('div', 'pc-row shop-row web-stage' + (isLive ? ' sold' : ''), `<span><b>${i + 1}. ${esc(st.name)}</b><small>${isLive ? 'live' : isBuild ? 'being built' : `${formatMoney(st.price)} · ${st.days} ${st.days === 1 ? 'day' : 'days'} to build${st.open ? '' : ' · coming soon'}`}</small>${isNext && st.open ? `<small>Rate ×${N.rateNow.toFixed(2)} → ×${N.rateAfter.toFixed(2)} · buyers ${formatMoney(N.paceNow)} → ${formatMoney(N.paceAfter)} a day</small>` : ''}</span>`);
+      if (isNext && st.open) { const b = el('button', s.money >= st.price ? 'primary small' : 'small', 'Build it'); b.disabled = s.money < st.price; b.onclick = () => done(S.buyWebStage(s)); row.appendChild(b); }
+      body.appendChild(row); });
   }
   openChurn(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'churn') return; const C = CONFIG.kitchen.churn;

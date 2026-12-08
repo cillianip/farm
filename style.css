@@ -964,3 +964,18 @@ button.small.done { background: #cfe6a8; }
 /* Build 406: a bar with a stretch marked under it: the soil's just-right water */
 .pc-bar.banded { position: relative; } .pc-bar.banded > div { position: relative; }
 .pc-band { position: absolute; top: 0; bottom: 0; background: rgba(120, 200, 120, 0.28); border-left: 1px solid #8fd08f; border-right: 1px solid #8fd08f; }
+/* Build 408: the shop's website at the desk */
+.web-page { border: 3px solid #3b2314; background: #fbf7ec; margin: 4px 0 8px; }
+.web-page.blank { opacity: .6; }
+.web-bar { display: flex; align-items: center; gap: 4px; background: #d9cfb8; padding: 4px 6px; font-size: 7px; color: #5a4a36; }
+.web-bar i { width: 6px; height: 6px; border-radius: 50%; background: #b8a98c; display: inline-block; } .web-bar span { margin-left: 6px; background: #f3ead2; padding: 1px 6px; flex: 1; }
+.web-banner { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #c9bda8; color: #3b2314; min-height: 30px; }
+.web-logo { width: 24px; height: 24px; image-rendering: pixelated; } .web-name { font-size: 14px; letter-spacing: 1px; }
+.web-body { padding: 8px 12px; font-size: 8px; color: #5a4a36; min-height: 18px; }
+.web-field { display: flex; align-items: center; gap: 8px; margin: 4px 0; } .web-field > span { width: 96px; font-size: 8px; color: #8a6a44; }
+.web-field input { flex: 1; font: inherit; font-size: 10px; padding: 3px 5px; border: 2px solid #c9a86c; background: #fffaf0; }
+.web-swatches { display: flex; gap: 4px; flex-wrap: wrap; }
+.web-sw { width: 18px; height: 18px; padding: 0; border: 2px solid #3b2314; min-width: 0; } .web-sw.on { outline: 2px solid #f6c453; outline-offset: 1px; }
+.web-lg { width: 28px; height: 28px; padding: 2px; min-width: 0; } .web-lg canvas { width: 20px; height: 20px; image-rendering: pixelated; } .web-lg.on { outline: 2px solid #f6c453; outline-offset: 1px; }
+.web-stage { justify-content: space-between; } .web-stage span:first-child { text-align: left; align-items: flex-start; white-space: normal; }
+.web-logo { width: 36px; height: 36px; } .web-now { font-size: 8px; color: #3f6a4f; background: #e6f0dc; border: 2px solid #9cc28a; padding: 4px 6px; margin: -4px 0 8px; } .web-now b { color: #1f4a33; }

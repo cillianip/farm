@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 408, lines: ["The shop's website, at the warehouse desk: build your page,", "design its banner (a name, colours, a logo) and publish it:", "the shop pays more and draws more buyers, and it shows by how much", "The water filter says the pressure it needs and how much reaches it"] },
   { build: 407, lines: ["Co-op: a friend sees the catalogue's Ordered flash and the price float off", "Co-op: once the last deed is used, the claim mode ends on everyone's screen", "A sprinkler's card shows the beds it is watering now and its pours today", "The cover rail, cold room and refrigeration unit have catalogue pictures"] },
   { build: 406, lines: ["Sprinklers water through the night too: beds stay in the just-right band", "The soil card marks the just-right band on its water bar", "Grow times count the slower nights and the seasons to come, not just today"] },
   { build: 405, lines: ["Picking another item mid-action stops it: nothing is done", "Fixed: unripe fruit put in the compost bin came back out ripe", "Co-op: a friend's actions run smoothly on your screen, not in steps"] },
