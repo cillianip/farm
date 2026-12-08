@@ -1060,6 +1060,7 @@ export class Game {
     if (this.station) { this.ui.renderGuide(); return this.updateStation(dt); }   // Build 376
     if (this.drive) { this.ui.renderGuide(); return this.updateDrive(dt); }   // Build 374: on the road, the drive is all there is (the notebook put away)
     if (this.title) {   // the title screen: the farm stands still while the view drifts slowly between the house and the well
+      this.ui.renderGuide();   // Build 409: the notebook goes when the title comes (left up after a co-op game ended)
       const ww = s.world.w * T, wh = s.world.h * T, k = now / 1000;
       this.cam.x = Math.max(0, Math.min(ww - this.vw, 30.5 * T - this.vw / 2 + Math.sin(k / 9) * 2.2 * T));
       this.cam.y = Math.max(0, Math.min(wh - this.vh, 17.5 * T - this.vh / 2 + Math.cos(k / 13) * 0.8 * T));
