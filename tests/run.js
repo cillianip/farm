@@ -4678,6 +4678,25 @@ await test('Build 399: the warehouse bought opens the shop (the town stops buyin
   assert.ok(s.freightOpen && s.freightCut && s.truck4?.freight && !s.railBuild, 'built: the station, the freight bay');
   const o = newFarm(2); o.freightOpen = true; assert.equal(CA.catalog(o).find(i => i.id === 'freight').group, 'Stations', 'an old farm keeps its railway as it was'); assert.ok(CA.catalog(o).some(i => i.id === 'warehouse'), 'and is offered the shop');
 });
+await test('Build 400: far buyers come with the railway: they pay 0.25 more on the rate, want a crate on a named train, and the train pays for it as it leaves; a near order goes by truck, a far one only by the freight vehicle; a far order its train left without is cancelled', async () => {
+  const ST = await import('../src/station.js'), s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); S.buildWarehouse(s); S.openShop(s);
+  assert.ok(!S.farOpen(s), 'not without the railway'); s.freightOpen = true; s.truck4 = { level: 0, bed: [], freight: true }; S.parkTruck(s, 3); assert.ok(S.farOpen(s)); assert.ok(S.shopFarDemand(s) > 0);
+  const R = W.WH_RACKS[0]; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: 24 }] }; S.rackPut(s, R.x, R.y);
+  const c = S.shelvedCrates(s)[0].c, w = S.goodsWorth(s, c); s.shop.farPool = w; s.shop.pool = 0; S.shopTick(s, 0.001);
+  assert.ok(c.sold?.far, 'a far buyer'); assert.equal(c.sold.day, S.farTrainDay(s)); assert.equal(c.sold.value, Math.round(w * (0.8 + 0.25) * 100) / 100);
+  assert.match(S.saleWords(s, c), /train/);
+  S.rackTake(s, R.x, R.y); const Ts = S.truckSpotOf(s, 0); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1; assert.match(S.loadTruck(s).msg, /train|freight/, 'not on a truck');
+  // at the station: onto the train, and paid as it leaves
+  const F = ST.ensureFreight(s); s.carrying = null; F.wagons = [s.carriedCrate]; s.carriedCrate = null; F.filed = 1; F.wagonDay = c.sold.day;
+  s.minutes = (c.sold.day - 1) * 1440 + (CONFIG.freight.train.depart + 1) * 60; const m = s.money; ST.stationTick(s);
+  assert.equal(Math.round((s.money - m) * 100), Math.round((c.sold.value - ST.trainSize(s).fee) * 100), 'its price, less the train\'s fee'); assert.equal(F.wagons.length, 0); assert.equal(S.shopRating(s), 5);
+  // an unbought crate stays off the train
+  F.yard = [{ items: [{ species: sp, q: 0, qty: 5 }] }]; s.truck4.at = 'station'; s.minutes = (ST.nextTrains(s, 1)[0] - 1) * 1440 + 10 * 60; assert.match(ST.moveCrate(s, 'yard', 'train').msg, /far buyer/);
+  // missed: its train goes without it
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: 24 }] }; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; S.rackPut(s, R.x, R.y);
+  const c2 = S.shelvedCrates(s)[0].c; s.shop.farPool = 1e6; S.shopTick(s, 0.001); assert.ok(c2.sold?.far);
+  s.minutes = (c2.sold.day - 1) * 1440 + 21 * 60; const rep = S.sleep(s); assert.ok(rep.shop?.missed >= 1); assert.ok(!c2.sold, 'cancelled, listed again');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

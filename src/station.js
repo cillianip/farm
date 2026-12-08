@@ -6,6 +6,7 @@
 import { CONFIG } from './config.js';
 import { dayOf, hourOf, freightVehicle, priceCrate, truckSlots, advance, gameMinutesPerRealSecond } from './sim.js';
 import { earn, tally, formatMoney } from './economy.js';
+import { shopOpen, deliverWagons } from './shop.js';   // Build 400: far buyers
 
 const fail = msg => ({ ok: false, msg });
 const TC = () => CONFIG.freight.train;
@@ -23,13 +24,17 @@ export const hourWords = h => h === 12 ? 'noon' : h < 12 ? `${h}am` : `${h - 12}
 // what a train pays for these crates: per crop, the first `full` at full price, then `cut`
 export const trainPrice = (state, crates) => priceCrate(state, crates.flatMap(c => c.items || []), {}, TC().demand);
 const fresh = it => (!it.kind || it.kind === 'crop') && !it.product;   // Build 378: what the refrigerated wagon is for
-export function trainQuote(state, crates = ensureFreight(state).wagons) { const P = trainPrice(state, crates), fee = crates.length ? trainSize(state).fee : 0, chill = ensureFreight(state).reefer ? Math.round(priceCrate(state, crates.flatMap(c => c.items || []).filter(fresh), {}, TC().demand).total * TC().reefer.bonus * 100) / 100 : 0; return { ...P, fee, chill, net: Math.round((P.total + chill - fee) * 100) / 100, crates: crates.length }; }
+export function trainQuote(state, crates = ensureFreight(state).wagons) {
+  if (shopOpen(state)) { const ord = crates.filter(c => c.sold?.far), total = Math.round(ord.reduce((a, c) => a + c.sold.value, 0) * 100) / 100, fee = crates.length ? trainSize(state).fee : 0;   // Build 400: once the shop is open the train carries far buyers' orders, each paid at its price
+    return { lines: ord.map(c => ({ name: `Order ${c.sold.no}`, qty: (c.items || []).reduce((a, it) => a + (it.qty || 1), 0), total: c.sold.value, cut: 0 })), total, count: ord.reduce((a, c) => a + (c.items || []).reduce((b, it) => b + (it.qty || 1), 0), 0), fee, chill: 0, net: Math.round((total - fee) * 100) / 100, crates: crates.length }; }
+  const P = trainPrice(state, crates), fee = crates.length ? trainSize(state).fee : 0, chill = ensureFreight(state).reefer ? Math.round(priceCrate(state, crates.flatMap(c => c.items || []).filter(fresh), {}, TC().demand).total * TC().reefer.bonus * 100) / 100 : 0; return { ...P, fee, chill, net: Math.round((P.total + chill - fee) * 100) / 100, crates: crates.length }; }
 // one crate at a time: from your vehicle, to the train if it is in and has room, else to the yard; from the yard to the
 // train; or (back) from the yard onto your vehicle
 export function moveCrate(state, from, to) {
   const F = ensureFreight(state), V = freightVehicle(state); if (!V || V.at !== 'station') return fail('Your vehicle is not at the station');
   const src = from === 'van' ? (V.bed = V.bed || []) : from === 'yard' ? F.yard : null; if (!src) return fail('');
   if (!src.length) return fail(from === 'van' ? 'Your vehicle is empty' : 'The yard is empty');
+  if (to === 'train' && shopOpen(state) && !src[src.length - 1].sold?.far) return fail('Only a crate a far buyer has bought goes on the train: it waits in the yard');   // Build 400
   if (to === 'train') { if (!trainIn(state)) return fail(`No train in: the next is day ${nextTrains(state, 1)[0]}, ${hourWords(TC().arrive)} to ${hourWords(TC().depart)}`); if (F.wagons.length >= trainSlots(state)) return fail('The train is full'); }
   if (to === 'yard' && F.yard.length >= yardMax(state)) return fail(`The yard holds ${yardMax(state)}: one full train`);
   if (to === 'van' && V.bed.length >= truckSlots(state, 3)) return fail('Your vehicle is full');
@@ -63,6 +68,9 @@ export function stationTick(state) {
   const F = state.freight; if (!F) return; haulTick(state); if (!F.wagons?.length) return;
   if (dayOf(state) === F.wagonDay && hourOf(state) < TC().depart) return;
   const go = F.wagons.slice(0, F.filed ?? F.wagons.length), left = F.wagons.slice(go.length);
+  if (shopOpen(state)) { const d = deliverWagons(state, go), fee = go.length ? trainSize(state).fee : 0, net = Math.round((d.value - fee) * 100) / 100;   // Build 400: far orders paid at their price, the fee taken; anything not ordered stays in the yard
+    state.money = Math.round((state.money - fee) * 100) / 100; F.trains++; F.last = { id: F.trains, day: F.wagonDay, crates: d.n, count: d.count, total: d.value, fee, chill: 0, haul: 0, net, left: left.length + d.keep.length, lines: [] };
+    F.yard.push(...d.keep, ...left); F.wagons = []; F.filed = 0; delete F.wagonDay; return; }
   const q = trainQuote(state, go), qty = cs => cs.reduce((a, c) => a + (c.items || []).reduce((b, it) => b + (it.qty || 1), 0), 0), all = qty(go), hauled = qty(go.filter(c => c.hauled)), haul = hauled && all ? Math.round((q.total + q.chill) * hauled / all * TC().haul.cut * 100) / 100 : 0; q.net = Math.round((q.net - haul) * 100) / 100;   // Build 389: the cut on the haulier's share of the goods
   state.money = Math.round((state.money + q.net) * 100) / 100; earn(state, 'train', q.net);
   state.stats.sold += q.count; for (const c of go) for (const it of c.items || []) tally(state, it.species, 'sold', it.qty);

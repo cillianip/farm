@@ -8,6 +8,7 @@ import { salePrice, earn, tally } from './economy.js';
 import { isRack } from './warehouse.js';
 import { dayOf, ledger, isDcrate, truckBays, truckOf } from './sim.js';
 import { hashString } from './rng.js';
+import { nextTrains, trainSlots, ensureFreight } from './station.js';   // Build 400: far buyers' trains
 
 const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100;
 export const ensureShop = state => state.shop || (state.shop = { open: false, pool: 0, demand: 0, stage: 0, reviews: [], log: [] });
@@ -21,25 +22,36 @@ export function openShop(state) {
 export const goodsWorth = (state, c) => r2((c?.items || []).reduce((a, it) => a + salePrice(state, it) * (it.qty || 1), 0));
 export function shopRating(state) { const R = ensureShop(state).reviews; return R.length ? R.reduce((a, r) => a + r.stars, 0) / R.length : null; }
 // the rate, part by part: each shown on its own line
-export function shopRate(state) {
-  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan), web = r2((S.stage || 0) * O().website);
-  return { base: O().base, website: web, reviews: rev, total: r2(O().base + web + rev) };
+export function shopRate(state, far = false) {
+  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan), web = r2((S.stage || 0) * O().website), fr = far ? O().far : 0;
+  return { base: O().base, website: web, reviews: rev, far: fr, total: r2(O().base + web + rev + fr) };
 }
-export const shopDemand = state => Math.round(ensureShop(state).demand * (1 + 0.25 * (ensureShop(state).stage || 0)));   // dollars of goods a day
+// Build 400: far buyers come with the railway (its freight bay on the farm): a second stream of orders, each for a train
+export const farOpen = state => shopOpen(state) && !!state.freightOpen && !!state.truck4?.freight;
+export const shopFarDemand = state => farOpen(state) ? Math.round(shopDemand(state) * O().farDemand) : 0;
+// the train a far order goes on: the next one at least `trainMargin` hours off
+export function farTrainDay(state) { const TC = CONFIG.freight.train, [a, b] = nextTrains(state, 2), h = (state.minutes % 1440) / 60; return a === dayOf(state) && h > TC.depart - O().trainMargin ? b : a; }
+export const farPending = state => allCrates(state).filter(c => c.sold?.far && c.sold.day === farTrainDay(state)).length;
+export const shopDemand = state => Math.round(ensureShop(state).demand * (1 + 0.25 * (ensureShop(state).stage || 0)));   // dollars of goods a day, near buyers
 const dayNoise = state => 1 + (((hashString('shop' + dayOf(state)) % 1000) / 1000) * 2 - 1) * O().noise;   // a day busier or quieter, the same all day
 // every crate on the racks, where it stands
 export function shelvedCrates(state) { const out = []; if (!state.world.warehouse) return out; for (const R of WH_RACKS) { const o = tileAt(state.world, R.x, R.y)?.obj; if (isRack(o)) o.shelves.forEach((c, i) => c && out.push({ c, x: R.x, y: R.y, i })); } return out; }
 export const listedCrates = state => shelvedCrates(state).filter(r => !r.c.sold).sort((a, b) => (a.c.listedAt ?? 0) - (b.c.listedAt ?? 0));
 // how long until a listed crate sells, in game hours: the worth of those ahead of it, less what buyers have waiting, at the day's pace
 export function crateEta(state, c) {
-  const D = shopDemand(state); if (!D) return null; let ahead = 0; for (const r of listedCrates(state)) { ahead += goodsWorth(state, r.c); if (r.c === c) break; }
-  return Math.max(0, ahead - (state.shop?.pool || 0)) / D * 24;
+  const D = shopDemand(state) + shopFarDemand(state); if (!D) return null; let ahead = 0; for (const r of listedCrates(state)) { ahead += goodsWorth(state, r.c); if (r.c === c) break; }
+  return Math.max(0, ahead - (state.shop?.pool || 0) - (state.shop?.farPool || 0)) / D * 24;
 }
 // a minute: buyers come, and take the oldest crates their money reaches
 export function shopTick(state, dtMinutes) {
-  const S = state.shop; if (!S?.open) return; const L = listedCrates(state);
-  S.pool = (S.pool || 0) + shopDemand(state) / 1440 * dtMinutes * dayNoise(state); if (!L.length) { S.pool = Math.min(S.pool, shopDemand(state) / 24); return; }
-  for (const r of L) { const w = goodsWorth(state, r.c); if (w > S.pool) break; S.pool -= w; const rate = shopRate(state).total; r.c.sold = { at: state.minutes, worth: w, value: r2(w * rate), rate, no: (S.orders = (S.orders || 0) + 1) }; S.log.unshift({ no: r.c.sold.no, at: state.minutes, value: r.c.sold.value, what: (r.c.items || []).length }); S.log.length = Math.min(S.log.length, O().log); }
+  const S = state.shop; if (!S?.open) return; const L = listedCrates(state), k = dtMinutes / 1440 * dayNoise(state), far = farOpen(state);
+  S.pool = (S.pool || 0) + shopDemand(state) * k; S.farPool = far ? (S.farPool || 0) + shopFarDemand(state) * k : 0;
+  if (!L.length) { S.pool = Math.min(S.pool, shopDemand(state) / 24); S.farPool = Math.min(S.farPool, shopFarDemand(state) / 24); return; }
+  let room = far ? trainSlots(state) - farPending(state) : 0;   // Build 400: far buyers take what the next train has room for
+  for (const r of L) { const w = goodsWorth(state, r.c), byFar = far && room > 0 && S.farPool >= w; if (!byFar && w > S.pool) break;
+    if (byFar) { S.farPool -= w; room--; } else S.pool -= w; const rate = shopRate(state, byFar).total;
+    r.c.sold = { at: state.minutes, worth: w, value: r2(w * rate), rate, no: (S.orders = (S.orders || 0) + 1), ...(byFar ? { far: true, day: farTrainDay(state) } : {}) };
+    S.log.unshift({ no: r.c.sold.no, at: state.minutes, value: r.c.sold.value, far: byFar }); S.log.length = Math.min(S.log.length, O().log); }
 }
 const review = (state, stars) => { const S = ensureShop(state); S.reviews.push({ day: dayOf(state), stars }); if (S.reviews.length > O().reviews) S.reviews.shift(); };
 // on a truck's run: its bought crates are delivered and paid for; returns { n, value, crates } and takes them off the bed
@@ -49,6 +61,8 @@ export function deliverBed(state, bed) {
   value = r2(value); if (value > 0) { state.money = r2(state.money + value); earn(state, 'shop', value); state.stats.sold += count; const S = ensureShop(state); S.crops = (S.crops || 0) + count; }   // S.crops: toward the railway
   return { n, value, count, keep };
 }
+// Build 400: a train leaving with far orders: each paid at its value, a good review. Returns { n, value, count, keep }
+export const deliverWagons = (state, crates) => deliverBed(state, crates);
 // every crate on the farm, wherever it is: racks, the ground, your arms, the forks, the truck beds
 export function allCrates(state) {
   const out = shelvedCrates(state).map(r => r.c), w = state.world;
@@ -56,6 +70,8 @@ export function allCrates(state) {
   if (state.carrying === 'dcrate' && state.carriedCrate) out.push(state.carriedCrate);
   for (const c of state.forklift?.crates || []) out.push(c);
   if (state.truck) for (const b of truckBays(state)) for (const c of truckOf(state, b).bed || []) out.push(c);
+  for (const c of state.truck4?.freight ? state.truck4.bed || [] : []) out.push(c);   // Build 400: the freight vehicle, the yard, the train
+  if (state.freight) for (const c of [...(state.freight.yard || []), ...(state.freight.wagons || [])]) out.push(c);
   return out;
 }
 // where a crate is, in words, for the shop's screen
@@ -63,18 +79,19 @@ export function crateWhere(state, c) {
   for (const r of shelvedCrates(state)) if (r.c === c) return `rack ${WH_RACKS.findIndex(q => q.x === r.x && q.y === r.y) + 1}, ${['bottom', 'middle', 'top'][r.i]} shelf`;
   if (state.carriedCrate === c) return 'in your arms'; if (state.forklift?.crates?.includes(c)) return 'on the forklift';
   if (state.truck) for (const b of truckBays(state)) if ((truckOf(state, b).bed || []).includes(c)) return 'on the truck';
+  if (state.truck4?.freight && (state.truck4.bed || []).includes(c)) return 'on the freight vehicle'; if (state.freight?.yard?.includes(c)) return 'in the station yard'; if (state.freight?.wagons?.includes(c)) return 'on the train';
   const w = state.world; for (let i = 0; i < w.tiles.length; i++) if (w.tiles[i].obj === c) { const x = i % w.w, y = Math.floor(i / w.w); return inDispatch(x, y) ? 'on the dispatch row' : inWarehouse(x, y) ? 'on the warehouse floor' : 'out on the farm'; }
   return '';
 }
 // the night: a bought crate the trucks went without is cancelled (the buyer goes elsewhere) and it is listed again
 export function shopNight(state) {
   const S = state.shop; if (!S?.open) return null; let missed = 0;
-  for (const c of allCrates(state)) if (c.sold && state.minutes - c.sold.at >= O().grace) { delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); }
+  for (const c of allCrates(state)) if (c.sold && (c.sold.far ? c.sold.day <= dayOf(state) : state.minutes - c.sold.at >= O().grace)) { delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); }   // Build 400: a far order, once its train has gone
   return { missed };
 }
 // a crate's state in words, for cards and labels
 export function saleWords(state, c) {
-  if (c?.sold) return `Sold (order ${c.sold.no}): ${'$' + c.sold.value.toFixed(2)}, on the next truck`;
+  if (c?.sold) return `Sold (order ${c.sold.no}): ${'$' + c.sold.value.toFixed(2)}, ${c.sold.far ? `far: on the day ${c.sold.day} train` : 'on the next truck'}`;
   if (c?.listedAt != null && shopOpen(state)) { const h = crateEta(state, c); return `Listed: ${'$' + r2(goodsWorth(state, c) * shopRate(state).total).toFixed(2)}${h != null ? `, sells in ${h < 1 ? 'under an hour' : '~' + Math.ceil(h) + ' h'}` : ''}`; }
   return '';
 }

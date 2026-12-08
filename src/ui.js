@@ -1433,19 +1433,19 @@ export class UI {
       const R = S.shopRate(s), rt = S.shopRating(s), n = s.shop.reviews.length, pct = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
       const top = el('div', 'shop-top'); body.appendChild(top);
       top.appendChild(el('div', 'shop-stat', `<b>${rt == null ? '—' : rt.toFixed(1) + ' ★'}</b><span>${n ? `${n} review${n === 1 ? '' : 's'}` : 'no reviews yet'}</span>`));
-      top.appendChild(el('div', 'shop-stat', `<b>×${R.total.toFixed(2)}</b><span>base ${R.base.toFixed(2)}${R.website ? ` · website ${pct(R.website)}` : ''} · reviews ${pct(R.reviews)}</span>`));
-      top.appendChild(el('div', 'shop-stat', `<b>${formatMoney(S.shopDemand(s))} a day</b><span>of goods buyers take, about</span>`));
+      top.appendChild(el('div', 'shop-stat', `<b>×${R.total.toFixed(2)}</b><span>base ${R.base.toFixed(2)}${R.website ? ` · website ${pct(R.website)}` : ''} · reviews ${pct(R.reviews)}${S.farOpen(s) ? ` · far buyers ${pct(CONFIG.online.far)} more` : ''}</span>`));
+      top.appendChild(el('div', 'shop-stat', S.farOpen(s) ? `<b>${formatMoney(S.shopDemand(s) + S.shopFarDemand(s))} a day</b><span>of goods buyers take, about: ${formatMoney(S.shopDemand(s))} near, ${formatMoney(S.shopFarDemand(s))} far (up to ${ST.trainSlots(s)} crates a train)</span>` : `<b>${formatMoney(S.shopDemand(s))} a day</b><span>of goods buyers take, about</span>`));   // Build 400
       body.appendChild(el('div', 'muted', 'Buyers pay the shop\'s rate of what the goods fetch at the town\'s full price. Every crate on a rack is listed; the oldest sells first.'));
       const where = c => S.crateWhere(s, c);
       const sold = S.allCrates(s).filter(c => c.sold).sort((a, b) => a.sold.no - b.sold.no);
-      body.appendChild(el('div', 'pc-sec', `Bought, to go out on the next truck · ${sold.length}`));
+      body.appendChild(el('div', 'pc-sec', `Bought, to go out · ${sold.length}`));
       if (!sold.length) body.appendChild(el('div', 'muted', 'Nothing waiting.'));
-      for (const c of sold) body.appendChild(el('div', 'pc-row shop-row sold', `<span><b>Order ${c.sold.no}</b> ${esc(S.crateWords(s, c))}<small>${esc(where(c))}</small></span><span class="up">${formatMoney(c.sold.value)}</span>`));
+      for (const c of sold) body.appendChild(el('div', 'pc-row shop-row sold', `<span><b>Order ${c.sold.no}</b> ${esc(S.crateWords(s, c))}<small>${c.sold.far ? `far buyer: on the day ${c.sold.day} train` : 'near buyer: on the next truck'} · ${esc(where(c))}</small></span><span class="up">${formatMoney(c.sold.value)}<small>${c.sold.far ? 'Far' : 'Near'}</small></span>`));
       const L = S.listedCrates(s);
       body.appendChild(el('div', 'pc-sec', `Listed · ${L.length}`));
       if (!L.length) body.appendChild(el('div', 'muted', 'No crates on the racks. Set full crates on them to sell.'));
       for (const r of L) { const w = S.goodsWorth(s, r.c), h = S.crateEta(s, r.c); body.appendChild(el('div', 'pc-row shop-row', `<span>${esc(S.crateWords(s, r.c))}<small>worth ${formatMoney(w)} · ${esc(where(r.c))}</small></span><span>${formatMoney(Math.round(w * R.total * 100) / 100)}<small>${h == null ? '' : h < 1 ? 'within the hour' : 'in ' + gameAndReal(h)}</small></span>`)); }
-      if (s.shop.log.length) { body.appendChild(el('div', 'pc-sec', 'Last orders')); for (const o of s.shop.log.slice(0, 6)) body.appendChild(el('div', 'pc-row shop-row', `<span>Order ${o.no}</span><span>${formatMoney(o.value)}</span>`)); }
+      if (s.shop.log.length) { body.appendChild(el('div', 'pc-sec', 'Last orders')); for (const o of s.shop.log.slice(0, 6)) body.appendChild(el('div', 'pc-row shop-row', `<span>Order ${o.no}<small>${o.far ? 'far buyer, by train' : 'near buyer, by truck'}</small></span><span>${formatMoney(o.value)}</span>`)); }
     }, 'shopdesk');
     this.openPanel.watch = () => JSON.stringify([S.listedCrates(s).length, S.allCrates(s).filter(c => c.sold).length, s.shop?.reviews.length, Math.floor((s.shop?.pool || 0) / 10)]);
   }
