@@ -961,3 +961,6 @@ button.small.done { background: #cfe6a8; }
 .shop-row { align-items: flex-start; padding: 3px 0; border-bottom: 1px dotted #e0cfa8; }
 .shop-row span { display: flex; flex-direction: column; } .shop-row span:last-child { text-align: right; align-items: flex-end; white-space: nowrap; }
 .shop-row small { font-size: 7px; color: #8a6a44; margin-top: 1px; } .shop-row.sold b { color: #c0661c; }
+/* Build 406: a bar with a stretch marked under it: the soil's just-right water */
+.pc-bar.banded { position: relative; } .pc-bar.banded > div { position: relative; }
+.pc-band { position: absolute; top: 0; bottom: 0; background: rgba(120, 200, 120, 0.28); border-left: 1px solid #8fd08f; border-right: 1px solid #8fd08f; }

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 405,
+  build: 406,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -46,7 +46,7 @@ export const CONFIG = {
   bottle: { sips: 4, sip: 30 },
   // Quick hands: seconds per crop into the crate (or onto a tray) at each level. Level 1 is you, untrained.
   hands: { dropSeconds: [0.35, 0.22, 0.12] },
-  // Sprinkler I (stage 3, the first automation). Sits on a tile of your land and, while you are awake, gives a pour to
+  // Sprinkler I (stage 3, the first automation). Sits on a tile of your land and, day and night (Build 406), gives a pour to
   // any bed within radius the moment it dries below idealMin (planted or not, so a bed is wet when you plant it). It
   // never goes above the band, so it cannot waterlog. The water is metered: pricePerPour is charged against the night's sale. Sized so
   // a sprinkler over beds the cart can sell runs at 10–20% of what they earn, and one over beds it cannot sell loses

@@ -123,6 +123,18 @@ export function fieldValue(state) {
   return total;
 }
 // Plants grow at nightGrowth speed from 20:00 to wakeHour, so a day is worth fewer than 24 growing hours.
+// Build 406: game hours until a crop is grown, walked an hour at a time: slower at night, each coming day at its own
+// season (and the crop's liking for warmth), today's weather for the rest of today only, the soil as it is now. null when
+// it is not growing (too dry) or would take past `cap` hours
+export function growHoursLeft(state, t, c, g, extraSpeed = 0, cap = 24 * 120) {
+  const C = CONFIG.crop, mf = moistureGrowthFactor(feltMoisture(t, g)); if (!(mf > 0)) return null;
+  const today = dayOf(state), kToday = weatherGrowth(state, g, !!t.cover), N = CONFIG.seasons.names.length;
+  const kDay = day => { const si = Math.floor((day - 1) / CONFIG.seasons.length) % N, k = CONFIG.seasons.growth[si] * warmthGrowth(g, si); return t.cover ? Math.min(CONFIG.cover.growth, k < 1 ? 1 - (1 - k) * (1 - CONFIG.cover.keep) : k) : k; };
+  let left = 100 - (c.growth || 0), h = 0;
+  for (; left > 0 && h < cap; h++) { const min = state.minutes + h * 60, day = Math.floor(min / 1440) + 1, hr = Math.floor((min % 1440) / 60), night = hr >= 20 || hr < CONFIG.time.wakeHour;
+    left -= 100 / g.growHours * mf * (night ? C.nightGrowth : 1) * (1 + extraSpeed) * (day === today ? kToday : kDay(day)); }
+  return left > 0 ? null : h;
+}
 export const effectiveHoursPerDay = () => 24 - (24 - 20 + CONFIG.time.wakeHour) * (1 - CONFIG.crop.nightGrowth);
 export const humidityOf = state => state.humidity ?? 45;
 // The season (Build 111): which of the four, and the day within it, counted from day 1 (the first day of spring)
@@ -541,7 +553,7 @@ export function tick(state, dtMinutes, opts = {}) {
     if (c.growth >= 100 && rotFactor(state, c) <= 0) c.health = 0;
     if (c.health <= 0) { c.dead = true; c.health = 0; }
   }
-  // sprinklers: while you are awake, a pour for any bed in reach the moment it dries below the band
+  // sprinklers: day and night (Build 406), a pour for any bed in reach the moment it dries below the band
   if (!opts.asleep) {
     sprinklerPass(state, dtMinutes); cisternTick(state, dtMinutes); const hr0 = hourOf(state);
     if (Math.floor((now - dtMinutes) / 60) !== Math.floor(now / 60) && hr0 >= CONFIG.time.wakeHour && hr0 < 20) machinePass(state);   // planters work once an hour
@@ -1582,7 +1594,7 @@ export const waterBill = pours => Math.round(pours * CONFIG.sprinkler.pricePerPo
 // sprayMinutes, until it is a pour above the band (a bed with a withered plant is left alone). Called every tick with
 // the tick's minutes, so the soil darkens gradually and the meter counts the water, not the pours.
 export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes) {
-  const h = hourOf(state); if (h < CONFIG.time.wakeHour || h >= 20) return 0;
+  // Build 406: day and night (it ran only while you were awake, from Build 33: beds fell out of the band every night)
   const w = state.world, S0 = CONFIG.soil, rate = S0.waterPerPour / CONFIG.sprinkler.sprayMinutes * dtMinutes, topTo = Math.min(S0.idealMax, S0.idealMin + S0.waterPerPour);
   let water = 0;
   for (const { x, y } of sprinklerTiles(state)) {

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 406, lines: ["Sprinklers water through the night too: beds stay in the just-right band", "The soil card marks the just-right band on its water bar", "Grow times count the slower nights and the seasons to come, not just today"] },
   { build: 405, lines: ["Picking another item mid-action stops it: nothing is done", "Fixed: unripe fruit put in the compost bin came back out ripe", "Co-op: a friend's actions run smoothly on your screen, not in steps"] },
   { build: 404, lines: ["Fixed co-op: after making a second code, a friend could link but", "the host never saw them and the guest's lobby stayed empty"] },
   { build: 403, lines: ["The cold room (Online): a wing on the warehouse for milk and meat,", "where they keep cold while they wait for a buyer", "A refrigeration unit for your first truck: milk and meat go out on it,", "and far buyers get them by train in a refrigerated wagon", "Items and crates of milk or meat say they need cold"] },

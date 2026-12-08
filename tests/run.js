@@ -4737,6 +4737,17 @@ await test('Build 405: an unripe crop put in the compost bin comes back out unri
   s.inventory.slots[3] = { kind: 'crop', species: sp, q: 0, qty: 1 }; S.addToCompost(s, 3, 1); assert.equal(s.compost.inputs.length, 2, 'ripe and unripe kept apart');
   s.inventory.slots = s.inventory.slots.map((it, i) => i < 2 ? it : null); assert.ok(S.takeFromCompost(s, 0).ok); assert.ok(s.inventory.slots.some(it => it?.kind === 'crop' && it.u), 'out as it went in');
 });
+await test('Build 406: sprinklers keep their beds in the just-right band through the night too; a crop\'s grow estimate walks nights and seasons and matches growing it', async () => {
+  const s = S.makeModelFarm(), w = s.world, sp0 = S.sprinklerTiles(s)[0], R = S.sprinklerTier(W.tileAt(w, sp0.x, sp0.y).obj).radius, beds = [];
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const t = W.tileAt(w, sp0.x + dx, sp0.y + dy); if (t?.tilled) beds.push(t); }
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 21 * 60; for (const t of beds) t.moisture = 30;
+  let low = 100; for (let i = 0; i < 16; i++) { S.tick(s, 30); s.minutes += 30; if (i > 2) low = Math.min(low, ...beds.map(t => S.moistureOf(t))); }
+  assert.ok(low >= CONFIG.soil.idealMin - 3, `kept in the band overnight (lowest ${low.toFixed(1)})`);
+  const m = S.makeModelFarm(), sp = G.makeSpecies(G.WILD_BASES.mango); sp.base = 'mango'; sp.name = 'Mango'; m.species[sp.id] = sp; m.minutes = 21 * 1440 + 9 * 60; m.weather = null;
+  const tile = m.world.tiles.find(t => t.tilled && !t.obj); tile.crop = { speciesId: sp.id, growth: 2, health: 100, plantedAt: m.minutes }; tile.moisture = 60; tile.cover = false;
+  const est = S.growHoursLeft(m, tile, tile.crop, sp.genome); let h = 0; while (tile.crop.growth < 100 && h < 3000) { tile.moisture = 60; tile.crop.health = 100; S.tick(m, 60); m.minutes += 60; h++; }
+  assert.ok(Math.abs(est - h) <= 2, `estimate ${est} h, grown in ${h} h`);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -174,7 +174,7 @@ export class UI {
       const m = Math.round(S.moistureOf(tile)), st = S.moistureState(tile);
       const col = { dry: '#c98a3c', moist: '#7fb04a', wet: '#3f8fd6', soggy: '#5a4ea8' }[st];
       const note = { dry: 'Too dry to grow. Water it.', moist: 'Growing slowly. A little more water.', wet: 'Just right.', soggy: 'Waterlogged: roots can\'t breathe.' }[st];
-      html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${st}</span></div>${bar(m, col)}<div class="pc-note">${note}</div>`;
+      html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${st}</span></div>${bar(m, col, [CONFIG.soil.idealMin, CONFIG.soil.idealMax])}<div class="pc-note">${note}</div>`;   // Build 406: the just-right band marked
       if (m > 0) html += `<div class="pc-row"><span>Water in it now</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
       if (tile.fert) html += `<div class="pc-row"><span>Fertiliser</span><span>${esc(tile.fert.name)}</span></div><div class="pc-note">${esc(fertDescribe(tile.fert))}</div>`;
     }
@@ -198,8 +198,8 @@ export class UI {
         else if (stage === 3 && rf >= 1) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note">Ripe. Click it to harvest.${left != null ? ` It keeps for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
         if (stage === 3 && rf < 1) html += `<div class="pc-note warn">Overripe: left standing too long. Worth ${Math.round(rf * 100)}% of its price now, and it withers in ~${Math.ceil(rf * CONFIG.crop.rotHours)} h unless you pick it.</div>`;
         const f = tile.fert?.stats || {};
-        if (stage < 3) { const base = factor > 0 ? ((100 - c.growth) / 100) * g.growHours / factor : null, hrs = base == null ? null : base / (1 + (f.speed || 0)), rip = S.ripensOf(s, sp) ? g.ripeHours * CONFIG.crop.ripenShare : 0;   // Build 397: grown, then (fruit that ripens on) ripe; in game time, not real minutes
-          html += `<div class="pc-row"><span>Grown in</span><span>${hrs == null ? 'not growing (dry)' : f.speed && gameH(base) !== gameH(hrs) ? `${gameH(base)} → ${gameH(hrs)}` : gameH(hrs)}</span></div>`;
+        if (stage < 3) { const base = S.growHoursLeft(s, tile, c, g), hrs = f.speed ? S.growHoursLeft(s, tile, c, g, f.speed) : base, rip = S.ripensOf(s, sp) ? g.ripeHours * CONFIG.crop.ripenShare : 0;   // Build 397: grown, then (fruit that ripens on) ripe; in game time, not real minutes (Build 406: walked hour by hour through nights and seasons)
+          html += `<div class="pc-row"><span>Grown in</span><span>${hrs == null ? (factor > 0 ? 'over 120 days' : 'not growing (dry)') : f.speed && gameH(base) !== gameH(hrs) ? `${gameH(base)} → ${gameH(hrs)}` : gameH(hrs)}</span></div>`;
           if (rip && hrs != null) html += `<div class="pc-row"><span>Ripe in</span><span>${gameH(hrs + rip)}</span></div>`; }
         if (stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
         if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
@@ -239,7 +239,7 @@ export class UI {
       else if (s.crate.lastSale) html += `<div class="pc-note">Last pickup: ${s.crate.lastSale.count} crops for ${formatMoney(s.crate.lastSale.total)}.</div>`;
       else html += `<div class="pc-note">Empty. Harvest something and drop it in.</div>`;
     }
-    if (tile.tilled && !tile.obj && S.sprinklerCovers(s, x, y)) html += `<div class="pc-note">Under a sprinkler: topped up while you are awake.</div>`;
+    if (tile.tilled && !tile.obj && S.sprinklerCovers(s, x, y)) html += `<div class="pc-note">Under a sprinkler: kept in the just-right band, day and night.</div>`;   // Build 406
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; }
     card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
@@ -3457,7 +3457,7 @@ export class UI {
 }
 
 const FAMILY_WORD = { root: 'root vegetable', bush: 'fruit bush', vine: 'climbing vine', grain: 'grain', flower: 'flower', gourd: 'leafy sprawler', tree: 'small tree' };
-function bar(pct, color) { return `<div class="pc-bar"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:${color}"></div></div>`; }
+function bar(pct, color, band = null) { return `<div class="pc-bar${band ? ' banded' : ''}">${band ? `<i class="pc-band" style="left:${band[0]}%;width:${band[1] - band[0]}%"></i>` : ''}<div style="width:${Math.max(0, Math.min(100, pct))}%;background:${color}"></div></div>`; }   // Build 406: band, a stretch marked under it (the soil's just-right water)
 // The genes that matter to the farmer, each with a mark (▲ good, ▼ bad) and what it does. Shown as rows on the cards.
 export function traitNotes(sp, state = null) {
   const g = sp.genome, out = [];
