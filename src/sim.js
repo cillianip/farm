@@ -49,6 +49,7 @@ export * from './van.js';   // Build 275
 export * from './warehouse.js';   // Build 397
 export * from './shop.js';   // Build 399
 import { shopOpen, shopTick, deliverBed, shopNight } from './shop.js';
+import { coldCrate } from './warehouse.js';   // Build 403
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
@@ -808,6 +809,7 @@ export function loadTruck(state, dry = false) {   // Build 367: dry, only whethe
   if (foodCrate(state.carriedCrate)) return fail('Food goes on the van, in its yard north of the track: the truck takes crops');   // Build 275
   if (shopOpen(state) && !state.carriedCrate.sold) return fail('Only a crate a buyer has bought goes out now: set it on a rack in the warehouse to sell it');   // Build 399
   if (shopOpen(state) && !!state.carriedCrate.sold.far !== !!truckOf(state, b)?.freight) return fail(state.carriedCrate.sold.far ? 'A far buyer\'s crate goes by train: load it onto the freight vehicle' : 'A near buyer\'s crate goes on a truck, not the freight vehicle');   // Build 400
+  if (shopOpen(state) && coldCrate(state.carriedCrate) && !state.carriedCrate.sold.far && !truckOf(state, b)?.cold) return fail('Milk and meat go on the refrigerated truck: the first truck, once its unit is fitted');   // Build 403
   if (!handLoads(state, b)) return fail(`The ${truckTier(state, b).name.toLowerCase()}'s bed is too high to lift a crate onto by hand: load it with the forklift`);
   const T = truckOf(state, b), bed = T.bed || []; if (bed.length >= truckSlots(state, b)) return fail(`The truck is full: ${truckSlots(state, b)} crates`); if (dry) return { ok: true }; T.bed = bed;
   bed.push({ items: state.carriedCrate.items, ...(state.carriedCrate.sold ? { sold: state.carriedCrate.sold } : {}) }); state.carriedCrate = null; state.carrying = null;   // Build 399: a bought crate keeps its order
@@ -827,7 +829,7 @@ export function pusherPass(state) {
     if (t.obj.off || !pw.on.has(y * w.w + x)) continue;
     for (const c of pusherCrates(state, x, y)) {
       const bin = isBin(c.t.obj); if ((shopOpen(state) ? !c.t.obj.sold : dcrateCount(c.t.obj) < crateHolds(state, c.t.obj)) || foodCrate(c.t.obj) || c.t.obj.stack?.length) continue;   // Build 399: once the shop is open, only a bought crate, full or not   // Build 275: food waits for the van (Build 384: a stack of bins waits for the forklift)
-      const to = nearestTruck(state, x + 0.5, y + 0.5).find(q => !truckAway(state, q.b) && (!bin || isFreightBay(state, q.b)) && (!shopOpen(state) || !!c.t.obj.sold?.far === isFreightBay(state, q.b)) && (truckOf(state, q.b).bed || []).length < truckSlots(state, q.b));   // Build 384: a bin only onto the freight vehicle   // Build 219: the nearest truck that is here and has room (Build 218: not one out on its midday run)
+      const to = nearestTruck(state, x + 0.5, y + 0.5).find(q => !truckAway(state, q.b) && (!bin || isFreightBay(state, q.b)) && (!shopOpen(state) || !!c.t.obj.sold?.far === isFreightBay(state, q.b)) && (!shopOpen(state) || !coldCrate(c.t.obj) || isFreightBay(state, q.b) || !!truckOf(state, q.b).cold) && (truckOf(state, q.b).bed || []).length < truckSlots(state, q.b));   // Build 384: a bin only onto the freight vehicle   // Build 219: the nearest truck that is here and has room (Build 218: not one out on its midday run)
       if (!to) return n;
       const T = truckOf(state, to.b), bed = T.bed = T.bed || [];
       bed.push({ items: c.t.obj.items, ...(bin ? { bin: true } : {}), ...(c.t.obj.sold ? { sold: c.t.obj.sold } : {}) }); c.t.obj = { kind: 'dcrate', items: [], ...(bin ? { bin: true } : {}) }; n++;
@@ -2761,8 +2763,8 @@ export function forkLoad(state) {
   if (near.d > CONFIG.player.reach + 0.6) return fail('Too far');
   if (p.x > TS.x + 0.6) return fail('Drive round to the tailgate: the open end of the truck, on its left');   // Build 98: the forks go in over the tailgate
   const T = truckOf(state, b), bed = T.bed = T.bed || [], room = truckSlots(state, b); let n = 0;
-  let food = 0, bins = 0, unsold = 0; for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (foodCrate(c)) { food++; continue; } if (isBin(c) && !T.freight) { bins++; continue; } if (shopOpen(state) && (!c.sold || !!c.sold.far !== !!T.freight)) { unsold++; continue; } if (bed.length >= room) break; bed.push({ items: c.items, ...(isBin(c) ? { bin: true } : {}), ...(c.sold ? { sold: c.sold } : {}) }); f.crates.splice(i, 1); n++; }   // Build 384: bins only onto the freight vehicle   // Build 275: food stays on the forks for the van   // Build 400: far orders onto the freight vehicle, near ones onto a truck
-  if (!n) return fail(unsold ? (T.freight ? 'Only a crate a far buyer has bought goes by train' : 'Only a crate a near buyer has bought goes on a truck: far orders go by train') : bins ? 'Bulk bins go by rail: load them onto the freight vehicle' : food ? 'Food goes on the van, at its stop by the kitchen: the truck takes crops' : f.crates.length ? (bed.length >= room ? `The truck is full: ${room} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
+  let food = 0, bins = 0, unsold = 0, warm = 0; for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (foodCrate(c)) { food++; continue; } if (isBin(c) && !T.freight) { bins++; continue; } if (shopOpen(state) && (!c.sold || !!c.sold.far !== !!T.freight)) { unsold++; continue; } if (shopOpen(state) && coldCrate(c) && !T.freight && !T.cold) { warm++; continue; } if (bed.length >= room) break; bed.push({ items: c.items, ...(isBin(c) ? { bin: true } : {}), ...(c.sold ? { sold: c.sold } : {}) }); f.crates.splice(i, 1); n++; }   // Build 384: bins only onto the freight vehicle   // Build 275: food stays on the forks for the van   // Build 400: far orders onto the freight vehicle, near ones onto a truck
+  if (!n) return fail(warm ? 'Milk and meat go on the refrigerated truck: the first truck, once its unit is fitted' : unsold ? (T.freight ? 'Only a crate a far buyer has bought goes by train' : 'Only a crate a near buyer has bought goes on a truck: far orders go by train') : bins ? 'Bulk bins go by rail: load them onto the freight vehicle' : food ? 'Food goes on the van, at its stop by the kitchen: the truck takes crops' : f.crates.length ? (bed.length >= room ? `The truck is full: ${room} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
   return { ok: true, msg: '', float: `Loaded ${n}: ${bed.length} / ${room}`, n, b };
 }
 // ---------- the model farm ----------

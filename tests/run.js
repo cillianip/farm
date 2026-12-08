@@ -4718,6 +4718,19 @@ await test('Build 402: grow time leans to the longer parent the rarer the parent
   const s = newFarm(1); s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.contracts = { offers: [{ id: 1 }], active: [{ id: 9 }], next: 2, standing: 0 }; s.contracts.on = true;
   S.buildWarehouse(s); S.openShop(s); assert.equal(s.contracts.offers.length, 0, 'the offers come down'); assert.equal(s.contracts.active.length, 1, 'a taken one runs on');
 });
+await test('Build 403: the cold room: milk and meat crates list only on its racks (age slowly there) and pay 0.05 more; bought, they go only on a truck with the refrigeration unit, which gives far buyers them by train; items say they need cold', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); S.buildWarehouse(s); S.openShop(s);
+  const milk = () => ({ kind: 'dcrate', items: [{ species: sp, q: 0, qty: 12, product: 'milk', made: s.minutes }] }), R = W.WH_RACKS[0];
+  assert.equal(S.shipWay({ kind: 'milk', species: sp }), 'cold'); assert.equal(S.shipWay(milk()), 'cold'); assert.ok(S.coldCrate(milk()));
+  s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; s.carrying = 'dcrate'; s.carriedCrate = milk(); assert.match(S.rackPut(s, R.x, R.y).msg, /cold room/, 'not on the warm racks');
+  assert.ok(S.buildColdRoom(s)); assert.equal(W.isSolid(s.world, W.WH_COLD_DOOR.x, W.WH_COLD_DOOR.y), false, 'the door through'); assert.ok(W.isSolid(s.world, W.WH_COLD.x1, 31), 'its wall');
+  const CR = W.WH_COLD_RACKS[0]; s.player.x = CR.x + 0.5; s.player.y = CR.y + 1.5; assert.ok(S.rackPut(s, CR.x, CR.y).ok, 'onto a cold rack');
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: 24 }] }; assert.match(S.rackPut(s, CR.x, CR.y).msg, /milk and meat/); s.carrying = null; s.carriedCrate = null;
+  const c = S.shelvedCrates(s).find(r => r.x === CR.x).c, made0 = c.items[0].made; S.shopTick(s, 60); assert.ok(c.items[0].made > made0, 'it ages slowly in the cold');
+  s.shop.pool = 1e6; S.shopTick(s, 0.001); assert.ok(c.sold); assert.equal(c.sold.rate, Math.round((0.8 + 0.05) * 100) / 100, 'cold goods pay more');
+  S.rackTake(s, CR.x, CR.y); const Ts = S.truckSpotOf(s, 0); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1; assert.match(S.loadTruck(s).msg, /refrigerated/);
+  s.truck.cold = true; assert.ok(S.loadTruck(s).ok, 'onto the refrigerated truck');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

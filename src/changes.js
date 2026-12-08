@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 403, lines: ["The cold room (Online): a wing on the warehouse for milk and meat,", "where they keep cold while they wait for a buyer", "A refrigeration unit for your first truck: milk and meat go out on it,", "and far buyers get them by train in a refrigerated wagon", "Items and crates of milk or meat say they need cold"] },
   { build: 402, lines: ["Breeding: a cross's grow time leans to its slower parent, more so", "the rarer the parents: rare crops take time. It still varies", "Once the online shop opens, the contract board posts no new contracts"] },
   { build: 401, lines: ["Kitchen food sells through the online shop too: rack a crate of it,", "and once it is bought it goes in the van, not the truck", "Items and crates say how they go out: by truck or by the van"] },
   { build: 400, lines: ["Far buyers: with the railway, the online shop takes orders from far away", "A far order pays more and goes on a named train; near ones go by truck", "The shop's screen shows near and far orders apart"] },

@@ -310,8 +310,16 @@ export const truckArt = level => TRUCK_ART[Math.max(0, Math.min(TRUCK_ART.length
 export const TRUCK_BOX = { x0: 5, x1: 42, wallTop: 22 };   // the small truck's, kept for older callers
 // ground: the last row; wheels sit on it, the chassis just above their middles, the box and cab on the chassis
 const truckLines = A => { const wy = A.h - 2 - A.R, chY = wy - 3; return { wy, chY, bot: chY - 1 }; };
-export function truckFrontSprite(level = 0) {
+export function truckFrontSprite(level = 0, cold = false) {
   const A = truckArt(level), wt = A.wallTop, { bot } = truckLines(A);
+  if (cold) return sprite(`truckFrontC:${level}`, A.w, A.h, P => {   // Build 403: refrigerated: the box's near wall white and insulated, a blue band, the cooling unit on its front above the cab
+    P.rect(4, wt, A.bx1 - 3, bot - wt + 1, '#9fb0bf'); P.rect(5, wt + 1, A.bx1 - 5, bot - wt - 1, '#eef2f5'); P.rect(5, wt + 1, A.bx1 - 5, 1, '#ffffff');
+    for (let x = 12; x < A.bx1 - 1; x += 8) P.rect(x, wt + 1, 1, bot - wt - 1, '#d3dce4'); P.rect(5, Math.round((wt + bot) / 2), A.bx1 - 5, 2, '#5d8fc0');
+    P.rect(4, A.rim, 1, wt - A.rim, '#9fb0bf'); P.rect(A.bx1, A.rim, 1, wt - A.rim, '#9fb0bf');
+    const gh = bot - wt - 1; P.rect(0, wt + 2, 4, gh, '#9fb0bf'); P.rect(1, wt + 3, 2, gh - 2, '#eef2f5');
+    const ux = A.bx1 - 10, uy = A.rim - 6; P.rect(ux, uy, 10, 8, '#7d8b98'); P.rect(ux, uy, 10, 1, '#a3b1be'); P.disc(ux + 5, uy + 4, 2, '#2f3a44'); P.px(ux + 5, uy + 4, '#a3b1be'); P.px(ux + 8, uy + 2, '#7ee07a');
+    const sx = Math.round(A.bx1 / 2) - 2, sy = wt + 3; P.rect(sx + 2, sy, 1, 5, '#5d8fc0'); P.rect(sx, sy + 2, 5, 1, '#5d8fc0'); P.px(sx + 1, sy + 1, '#5d8fc0'); P.px(sx + 3, sy + 3, '#5d8fc0'); P.px(sx + 3, sy + 1, '#5d8fc0'); P.px(sx + 1, sy + 3, '#5d8fc0');   // a snowflake on its side
+  }, 'rgba(40,25,15,0.9)');
   return sprite(`truckFront9:${level}`, A.w, A.h, P => {
     P.rect(4, wt, A.bx1 - 3, bot - wt + 1, PAL.woodDark); P.rect(5, wt + 1, A.bx1 - 5, bot - wt - 1, PAL.wood); P.rect(5, wt + 1, A.bx1 - 5, 1, PAL.woodLight);   // the near wall
     for (let x = 10; x < A.bx1 - 1; x += 6) P.rect(x, wt + 1, 1, bot - wt - 1, PAL.woodDark);                                                                   // its planks
@@ -320,11 +328,11 @@ export function truckFrontSprite(level = 0) {
     const gh = bot - wt - 1; P.rect(0, wt + 2, 4, gh, PAL.woodDark); P.rect(1, wt + 3, 2, gh - 2, PAL.wood); P.px(1, wt + 3, PAL.woodLight); P.px(3, wt + 1, PAL.metalDark); P.px(2, wt, PAL.metalDark);   // the tailgate, open
   }, 'rgba(40,25,15,0.9)');
 }
-export function parkedTruckSprite(level = 0) {
+export function parkedTruckSprite(level = 0, cold = false) {   // Build 403: cold, the refrigerated box: white rim, a pale inside
   const A = truckArt(level), wt = A.wallTop, [cx, cw, ct] = A.cab, { wy, chY, bot } = truckLines(A), R = A.R;
-  return sprite(`parkedTruck9:${level}`, A.w, A.h, P => {
-    P.rect(4, A.rim, A.bx1 - 3, 2, PAL.woodDark); P.rect(5, A.rim, A.bx1 - 5, 1, PAL.woodLight);                                                 // the far rim
-    P.rect(5, A.rim + 2, A.bx1 - 5, wt - A.rim - 1, '#4a3220'); for (let y = A.rim + 3; y < wt + 1; y += 2) P.rect(5, y, A.bx1 - 5, 1, '#3d2a1a'); P.rect(5, A.rim + 2, A.bx1 - 5, 1, '#2e2014');   // the floor, from above
+  return sprite(`parkedTruck9:${level}${cold ? 'c' : ''}`, A.w, A.h, P => {
+    P.rect(4, A.rim, A.bx1 - 3, 2, cold ? '#9fb0bf' : PAL.woodDark); P.rect(5, A.rim, A.bx1 - 5, 1, cold ? '#ffffff' : PAL.woodLight);                                                 // the far rim
+    P.rect(5, A.rim + 2, A.bx1 - 5, wt - A.rim - 1, cold ? '#b9c6d2' : '#4a3220'); for (let y = A.rim + 3; y < wt + 1; y += 2) P.rect(5, y, A.bx1 - 5, 1, cold ? '#a9b7c4' : '#3d2a1a'); P.rect(5, A.rim + 2, A.bx1 - 5, 1, cold ? '#8ea0b0' : '#2e2014');   // the floor, from above
     // the cab: a tall box with a sloped windscreen at the front, a side window, a door, a lamp and a bumper
     const win = Math.round((bot - ct) * 0.42);
     P.rect(cx, ct, cw, bot - ct + 1, '#4f8fcf'); P.rect(cx, ct, cw - 3, 1, '#7fb4e6');

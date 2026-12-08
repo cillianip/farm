@@ -97,14 +97,14 @@ function shelfCrate(P, x, y, cols) {
 }
 // a rack: two orange uprights, three blue beams, a crate on each shelf that has one. `shelves`: bottom first, each null
 // or the label colours of its crate; `hi`: a shelf picked out (its crate outlined)
-export function whRackSprite(shelves = [], hi = []) {
-  const key = 'rack' + shelves.map(s => s ? s.join(',') : '-').join('|') + '/' + hi.join('');
+export function whRackSprite(shelves = [], hi = [], cold = false) {   // Build 403: cold, the cold room's: pale blue uprights, white beams
+  const key = 'rack' + (cold ? 'c' : '') + shelves.map(s => s ? s.join(',') : '-').join('|') + '/' + hi.join('');
   return sprite(key, 16, 30, P => {
     P.rect(1, 28, 14, 2, 'rgba(30,25,20,0.25)');
     const beamY = [27, 18, 9];
     for (let i = 0; i < 3; i++) { const by = beamY[i], cols = shelves[i]; if (cols) { shelfCrate(P, 2, by - 8, cols); if (hi[i]) { P.rect(1, by - 9, 14, 1, hi[i]); P.rect(1, by - 1, 14, 1, hi[i]); P.rect(1, by - 9, 1, 9, hi[i]); P.rect(14, by - 9, 1, 9, hi[i]); } } }
-    for (const by of beamY) { P.rect(1, by, 14, 2, '#3f6fb0'); P.rect(1, by, 14, 1, '#6a97d2'); }
-    for (const x of [0, 14]) { P.rect(x, 1, 2, 29, '#e07b2a'); P.rect(x, 1, 1, 29, '#f29a4e'); for (let y = 4; y < 28; y += 4) P.px(x + 1, y, '#a5541a'); }
+    for (const by of beamY) { P.rect(1, by, 14, 2, cold ? '#dfe8f0' : '#3f6fb0'); P.rect(1, by, 14, 1, cold ? '#ffffff' : '#6a97d2'); }
+    for (const x of [0, 14]) { P.rect(x, 1, 2, 29, cold ? '#7fb2d9' : '#e07b2a'); P.rect(x, 1, 1, 29, cold ? '#a9d0ec' : '#f29a4e'); for (let y = 4; y < 28; y += 4) P.px(x + 1, y, cold ? '#4f86b3' : '#a5541a'); }
     P.rect(0, 0, 16, 1, '#a5541a');
   });
 }
@@ -126,3 +126,23 @@ export const whIcon = () => sprite('whicon', 16, 16, P => {
   P.rect(0, 3, 16, 3, COPE); P.rect(0, 3, 16, 1, COPE_HI); P.rect(4, 8, 8, 7, '#3a3f46'); P.rect(4, 8, 8, 1, '#6f7a84');
   P.rect(5, 9, 1, 6, '#e07b2a'); P.rect(10, 9, 1, 6, '#e07b2a'); P.rect(5, 11, 6, 1, '#3f6fb0'); P.rect(6, 12, 4, 2, PAL.wood); P.rect(6, 9, 4, 2, PAL.woodLight);
 });
+// Build 403: the cold room. A pale floor with a frosty sheen, white insulated walls with blue trim, the cooling unit on its
+// back wall, and a strip curtain hung in its door
+export function whColdFloor(v = 0) {
+  return sprite('whcfloor' + (v % 4), 16, 16, P => {
+    P.rect(0, 0, 16, 16, ['#cfd9e2', '#cbd6df', '#d3dce5', '#c8d3dd'][v % 4]); P.rect(15, 0, 1, 16, '#b3c0cc'); P.rect(0, 15, 16, 1, '#b3c0cc'); P.rect(0, 0, 16, 1, '#e2e9ef');
+    for (const [x, y] of [[3 + v, 5], [11, 3 + v], [7, 11], [13 - v, 12]]) P.px(x, y, '#f4f8fb');
+  });
+}
+export function whColdTop() { return sprite('whctop', 16, 16, P => { P.rect(0, 0, 16, 16, '#dfe6ec'); P.rect(0, 0, 16, 2, '#f6f9fb'); P.rect(0, 15, 16, 1, '#9fb0bf'); P.rect(2, 4, 12, 8, '#cdd7e0'); P.rect(2, 4, 12, 1, '#b4c2ce'); P.rect(0, 13, 16, 1, '#5d8fc0'); }); }
+export function whColdBack(end = 0, unit = false) {
+  return sprite('whcback' + end + (unit ? 'u' : ''), 16, 24, P => {
+    P.rect(0, 0, 16, 24, '#eef2f5'); for (let x = 3; x < 16; x += 5) P.rect(x, 4, 1, 18, '#d3dce4');
+    P.rect(0, 0, 16, 4, '#8ea6bb'); P.rect(0, 0, 16, 1, '#b5c7d6'); P.rect(0, 19, 16, 2, '#5d8fc0'); P.rect(0, 22, 16, 2, '#9fb0bf');
+    if (end & 1) P.rect(0, 0, 2, 24, '#8ea6bb'); if (end & 2) P.rect(14, 0, 2, 24, '#8ea6bb');
+    if (unit) { P.rect(2, 5, 12, 9, '#7d8b98'); P.rect(2, 5, 12, 1, '#a3b1be'); P.disc(8, 9, 3, '#2f3a44'); P.rect(7, 8, 2, 2, '#a3b1be'); P.rect(3, 13, 10, 1, '#56626d'); P.px(12, 6, '#7ee07a'); }   // the cooling unit, its fan and lamp
+  });
+}
+export const whColdFront = () => sprite('whcfront', 16, 6, P => { P.rect(0, 0, 16, 6, '#e3e9ee'); for (let x = 3; x < 16; x += 5) P.rect(x, 0, 1, 5, '#cbd5de'); P.rect(0, 4, 16, 1, '#5d8fc0'); P.rect(0, 5, 16, 1, '#9fb0bf'); });
+// clear plastic strips hung in the door: you walk through them
+export const whStripCurtain = () => sprite('whstrip', 16, 16, P => { for (let x = 1; x < 16; x += 3) { P.rect(x, 0, 2, 15, 'rgba(200,225,240,0.45)'); P.rect(x, 0, 1, 15, 'rgba(255,255,255,0.5)'); } P.rect(0, 0, 16, 1, '#7d8b98'); });
