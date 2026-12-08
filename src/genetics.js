@@ -129,6 +129,8 @@ export function tierOf(score) {
   return 'common';
 }
 export const growRealMinutes = g => g.growHours * (CONFIG.time.dayRealSeconds / 24) / 60;
+// Build 397: a span of game hours in words, as the cards show grow and ripen times: "under an hour", "~5 h", "~2 days 3 h"
+export const gameHoursWord = v => { if (v < 1) return 'under an hour'; const h = Math.ceil(v), d = Math.floor(h / 24), r = h % 24; return d ? `~${d} day${d === 1 ? '' : 's'}${r ? ` ${r} h` : ''}` : `~${h} h`; };
 
 // value of one produce item; a harvest yields `count` of them
 export const ratePerMinute = rarity => CONFIG.tiers.rateBase * Math.pow(CONFIG.tiers.rateGrowth, rarity);

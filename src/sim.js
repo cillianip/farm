@@ -46,6 +46,7 @@ import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, raw
 export * from './food.js';   // Build 270
 import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefusal, vanStop, parkVan, inVanPadOf } from './van.js';
 export * from './van.js';   // Build 275
+export * from './warehouse.js';   // Build 397
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },

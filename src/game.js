@@ -28,7 +28,9 @@ import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
 import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
-import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
+import { cropSprite, produceSprite, driedSprite, colours as cropColours } from './render/crops.js';
+import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, WH_IN, WH_OUT } from './render/warehouse.js';   // Build 397
+import { WAREHOUSE, WH_DOORS, inWarehouse, isWhWall, whDockAt } from './world.js';
 import { drawText, textWidth } from './render/font.js';
 const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
 const WHEEL_RINGS = [EMOTES.filter(e => !e.body), EMOTES.filter(e => e.body)], WHEEL_R = [22, 44];   // Build 319: the wheel's rings and their radii, in art pixels
@@ -1251,7 +1253,7 @@ export class Game {
     const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed : 1) * wf;   // Build 287: a guest's own energy and pockets
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
-    const blk = (px, py) => isBlockedAt(w, px, py) || tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind === 'fence';   // Build 336: a fence stops you, a gate lets you by
+    const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
     const free = BU.inButcher(this.state) ? body(BU.butcherWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !blk(x - rad, y - rad) && !blk(x + rad, y - rad) && !blk(x - rad, y + rad) && !blk(x + rad, y + rad);
     const x0 = p.x, y0 = p.y;
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
@@ -1455,6 +1457,16 @@ export class Game {
         if (on) m |= 1 << i; }
       return m; };
     // ground + flat things
+    // Build 397: the warehouse. A west-wall tile beside a door carries that door's colour on the edge that meets it
+    const whEdges = (x, y) => x !== WAREHOUSE.x0 ? [] : ['in', 'out'].flatMap(k => WH_DOORS[k].y === y + 1 ? [[k === 'in' ? WH_IN : WH_OUT, 2]] : WH_DOORS[k].y === y - 1 ? [[k === 'in' ? WH_IN : WH_OUT, 0]] : []);
+    const crateCols = c => { const by = {}; for (const it of c?.items || []) by[it.species] = (by[it.species] || 0) + (it.qty || 1); return Object.keys(by).sort((a, b) => by[b] - by[a]).slice(0, 3).map(sp => s.species[sp]?.genome ? cropColours(s.species[sp].genome).main : '#b08a5a'); };
+    const whDraw = (x, y, t, sx, sy) => { const u = CONFIG.scale, W0 = WAREHOUSE;
+      if (y === W0.y0) drawables.push({ y: y + 0.99, draw: () => { ctx.drawImage(whBackWall((x === W0.x0 ? 1 : 0) | (x === W0.x1 ? 2 : 0)), sx, sy - 8 * u, T, 24 * u); if (x === W0.x0) { const g = whSign('WAREHOUSE'); ctx.drawImage(g, sx + Math.round((W0.x1 - W0.x0 + 1) * 8 - g.width / 2) * u, sy - 16 * u, g.width * u, g.height * u); } } });   // the name board stands on the roof's edge, over the racks
+      if (y === W0.y1) drawables.push({ y: y + 1, draw: () => ctx.drawImage(whFrontWall(), sx, sy + T, T, 6 * u) });
+      for (const k of ['in', 'out']) if (x === W0.x0 && WH_DOORS[k].y === y + 1) { const g = whDoorSign(k.toUpperCase(), k === 'in' ? WH_IN : WH_OUT); drawables.push({ y: y + 1, draw: () => ctx.drawImage(g, sx + Math.round((16 - g.width) / 2) * u, sy + 3 * u, g.width * u, g.height * u) }); }
+      if (t.obj?.kind === 'rack') { const sh = t.obj.shelves || [], cols = sh.map(c => c ? crateCols(c) : null), hi = sh.map(c => c?.sold ? '#ff9a2a' : ''); drawables.push({ y: y + 1, draw: () => ctx.drawImage(whRackSprite(cols, hi), sx, sy + T - 30 * u, T, 30 * u) }); }
+      if (t.obj?.kind === 'whdesk' && !t.obj.part) drawables.push({ y: y + 1, draw: () => ctx.drawImage(whDeskSprite(true), sx, sy + T - 26 * u, 2 * T, 26 * u) });
+    };
     const season = S.seasonIndex(s), look = S.seasonLook(s);   // Build 169: the land's colours, shaded between seasons
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const t = w.tiles[y * w.w + x], sx = x * T - cx, sy = y * T - cy;
@@ -1465,6 +1477,8 @@ export class Game {
       if (t.track || (w.bay && isTruckTile(x, y, 2)) || t.t === 'van') ctx.drawImage(trackTile(x % 3), sx, sy, T, T);   // Build 186: the road on under a truck's nose (Build 277: and under the van)
       else if (s.truck && (S.inBayOf(s, x, y) || t.t === 'truck') && (t.t === 'grass' || t.t === 'truck') && !t.tilled) ctx.drawImage(bayTile((S.inBayOf(s, x, y - 1) ? 0 : 1) | (S.inBayOf(s, x + 1, y) && !tileAt(w, x + 1, y)?.track ? 0 : 2) | (S.inBayOf(s, x, y + 1) ? 0 : 4) | (S.inBayOf(s, x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T);
       else if (S.inVanPadOf(s, x, y) && t.t === 'grass' && !t.tilled) { const P = (a, b) => S.inVanPadOf(s, a, b); ctx.drawImage(bayTile((P(x, y - 1) ? 0 : 1) | (P(x + 1, y) ? 0 : 2) | (P(x, y + 1) ? 0 : 4) | (P(x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T); }   // Build 277: the van's gravel
+      else if (w.warehouse && inWarehouse(x, y)) { if (isWhWall(x, y)) ctx.drawImage(whWallTop(whEdges(x, y)), sx, sy, T, T); else { ctx.drawImage(whFloorTile((x * 7 + y * 3) & 3), sx, sy, T, T); if (y === WAREHOUSE.y0 + 1) ctx.drawImage(whWallShadow(), sx, sy, T, T); for (const k of ['in', 'out']) if (WH_DOORS[k].x === x && WH_DOORS[k].y === y) ctx.drawImage(whArrow(k === 'in' ? WH_IN : WH_OUT, k === 'in' ? 1 : 3), sx, sy, T, T); } }   // Build 397: the warehouse's floor and wall tops
+      else if (w.warehouse && whDockAt(x, y)) ctx.drawImage(whDockTile(whDockAt(x, y)), sx, sy, T, T);
       else if (t.t === 'grass' && t.kfloor && !this.kcut?.hidden.has(y * w.w + x)) ctx.drawImage(kfloorTile((x * 7 + y * 3) & 3), sx, sy, T, T);   // Build 242: the kitchen floor; Build 243: laid tile by tile in its cutscene
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);
       else {
@@ -1499,7 +1513,7 @@ export class Game {
             drawables.push({ y: wy + 0.05, draw: () => it.product === 'egg' ? ctx.drawImage(eggSprite(eggLook(s.species[it.species])), Math.round(wx * T - cx - 3 * u), Math.round(wy * T - cy - 4 * u), 6 * u, 7 * u) : it.product?.startsWith?.('m:') ? ctx.drawImage(meatIcon(it.product.split(':')[1]), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 6 * u), 8 * u, 8 * u) : ctx.drawImage(it.g ? kitchenIcon(it.g) : it.product ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 4.5 * u), 8 * u, 8 * u) }); });   // Build 316: eggs small   // Build 175: square and upright, as in a crate (not squashed)
         }
       }
-      { const dc = !tree && !t.kfloor && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
+      { const dc = !tree && !t.kfloor && !(w.warehouse && (inWarehouse(x, y) || whDockAt(x, y))) && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
       if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(seasonal(se => treeSprite(t.v, se), look), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
         if (S.isTower(t)) {   // Build 89: the picker and planter stacked on its post, the sprinkler's head on top
@@ -1515,6 +1529,7 @@ export class Game {
         if (on) sprays.push([sx, sy, S.sprinklerTier(t.obj).radius]); }
       if (t.obj?.kind === 'fence' || t.obj?.kind === 'fgate') { const nb = (dx, dy) => S.isFence(tileAt(s.world, x + dx, y + dy)?.obj), mask = (nb(0, -1) ? 1 : 0) | (nb(1, 0) ? 2 : 0) | (nb(0, 1) ? 4 : 0) | (nb(-1, 0) ? 8 : 0);   // Build 336
         const img = t.obj.kind === 'fence' ? fenceSprite(mask) : fenceGateSprite(!(mask & 5) || !!(mask & 10), Math.hypot(s.player.x - x - 0.5, s.player.y - y - 0.5) < 1.1 || (this.coop?.others() || []).some(P => Math.hypot(P.x - x - 0.5, P.y - y - 0.5) < 1.1)); drawables.push({ y: y + 0.9, draw: () => ctx.drawImage(img, sx, sy, T, T) }); }
+      if (w.warehouse && inWarehouse(x, y)) whDraw(x, y, t, sx, sy);   // Build 397
       if (t.obj?.kind === 'barn') { const o = t.obj; drawables.push({ y: y + 1, draw: () => ctx.drawImage(barnSprite(S.milkIn(o), S.troughIn(o)), sx - 2 * CONFIG.scale, sy + T - 28 * CONFIG.scale, 20 * CONFIG.scale, 28 * CONFIG.scale) }); }   // Build 360
       if (t.obj?.kind === 'coop') { const o = t.obj; drawables.push({ y: y + 1, draw: () => ctx.drawImage(coopSprite(S.eggsIn(o) ? 1 : 0, S.dishIn(o)), sx, sy + T - 24 * CONFIG.scale, T, 24 * CONFIG.scale) }); }   // Build 316
       if (t.obj?.kind === 'feeder') { const f = S.feedIn(t.obj); drawables.push({ y: y + 1, draw: () => ctx.drawImage(feederSprite(!f ? 0 : f < CONFIG.hens.feedHolds / 2 ? 1 : 2), sx, sy, T, T) }); }   // Build 327

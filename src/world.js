@@ -53,6 +53,15 @@ export const VAN_PAD = { x0: 36, x1: 42, y0: 18, y1: 21 }, VAN_YARD = { x0: 36, 
 export const inVanPad = (x, y) => inRect(VAN_PAD, x, y), inVanYard = (x, y) => inRect(VAN_YARD, x, y);
 export const LANE2 = { x0: 34, x1: 43, y0: 33, y1: 35 };   // its lane (33–34) and a verge below it, so the trees stand back from its wheels
 export const inLane2 = (x, y) => x >= LANE2.x0 && x <= LANE2.x1 && y >= LANE2.y0 && y <= LANE2.y1;
+// Build 397: the warehouse, the online shop's store, in the forest past the trucks' noses, its west wall to the bay. A walled
+// floor you walk and drive into: walls round the edge, two doors in the west wall (OUT by the bay's gravel, IN below it),
+// each with a dock outside; two rows of racks, three shelves each; the shop's desk. Its ground is cleared when it is built
+export const WAREHOUSE = { x0: 45, x1: 54, y0: 29, y1: 35 }, WH_GROUND = { x0: 44, x1: 55, y0: 28, y1: 36 };
+export const WH_DOORS = { out: { x: 45, y: 31 }, in: { x: 45, y: 34 } }, WH_DOCKS = { out: { x: 44, y: 31 }, in: { x: 44, y: 34 } };
+export const WH_RACKS = [30, 33].flatMap(y => [46, 47, 48, 49, 50, 51].map(x => ({ x, y }))), WH_DESK = { x: 52, y: 30, w: 2 };
+export const inWarehouse = (x, y) => inRect(WAREHOUSE, x, y), inWhGround = (x, y) => inRect(WH_GROUND, x, y);
+export const isWhWall = (x, y) => inWarehouse(x, y) && (x === WAREHOUSE.x0 || x === WAREHOUSE.x1 || y === WAREHOUSE.y0 || y === WAREHOUSE.y1) && !Object.values(WH_DOORS).some(d => d.x === x && d.y === y);
+export const whDockAt = (x, y) => Object.keys(WH_DOCKS).find(k => WH_DOCKS[k].x === x && WH_DOCKS[k].y === y) || null;
 export const BAY_GROUND = { x0: 33, x1: 43, y0: 29, y1: 32 };   // Build 186: x1 43, past the large truck's nose;   // x1 41 (Build 109): the trees stand back from the longer trucks' noses and the sign   // the cleared ground around the bay: a margin so the forest's canopy never hangs over the crates
 export const inBayGround = (x, y) => (x >= BAY_GROUND.x0 && x <= BAY_GROUND.x1 && y >= BAY_GROUND.y0 && y <= BAY_GROUND.y1) || (x === BUILDINGS.board.x && y === BUILDINGS.board.y);
 export const isTruckTile = (x, y, level = 0) => { const T = truckSpot(level); return x >= T.x && x < T.x + T.w && y >= T.y && y < T.y + T.h; };
@@ -102,6 +111,7 @@ export function isCleared(world, x, y) {
   if (world.lane2 && inLane2(x, y)) return true;   // Build 219: and the second lane when the second truck comes
   if ((world.lane3 && inLane3(x, y)) || (world.lane4 && inLane4(x, y))) return true;   // Build 276: the third and fourth
   if (world.vanyard && inVanYard(x, y)) return true;   // Build 277: the van's yard, when the kitchen comes
+  if (world.warehouse && inWhGround(x, y)) return true;   // Build 397: the warehouse's ground
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }
@@ -110,6 +120,7 @@ export const isTree = (world, x, y) => { const t = tileAt(world, x, y); return !
 export function viewBounds(world) {
   let x1 = (world.bay ? BAY_GROUND.x1 : TRACK_END_X) + 4;   // Build 141: a tile more on the right and the top, room for the panels over the corners
   for (const key of world.chunks) { const [cx] = key.split(',').map(Number); x1 = Math.max(x1, FARM_ORIGIN.x + (cx + 1) * CHUNK + 3); }
+  if (world.warehouse) x1 = Math.max(x1, WH_GROUND.x1 + 4);   // Build 397
   return { x0: Math.max(0, FARM_ORIGIN.x + CHUNK_RANGE.cxMin * CHUNK - 3), y0: Math.max(0, YARD.y0 - 4), x1: Math.min(world.w, x1), y1: Math.min(world.h, FARM_ORIGIN.y + (CHUNK_RANGE.cyMax + 1) * CHUNK + 3) };
 }
 const TRACK_END_X = 40;
@@ -131,7 +142,7 @@ export function buyableChunks(world) {
 // The house blocks by its drawn walls, not by tiles: from the eave line down to the foundation's bottom edge, the
 // width of the walls (sprite px 4–92 of 96). The steps and porch below are open ground.
 export const HOUSE_WALLS = (() => { const H = BUILDINGS.house, bottom = H.y + H.h + 1; return { x0: H.x + 4 / 16, x1: H.x + 92 / 16, y0: bottom - 72 / 16, y1: bottom - 16 / 16 }; })();
-export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y); };
+export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y)); };   // Build 397: and the warehouse's walls
 // Can a point (world tile units, fractional) be stood on?
 export const isBlockedAt = (world, px, py) => isSolid(world, Math.floor(px), Math.floor(py)) || (px >= HOUSE_WALLS.x0 && px < HOUSE_WALLS.x1 && py >= HOUSE_WALLS.y0 && py < HOUSE_WALLS.y1);
 export const buildingAt = (world, x, y) => { const t = tileAt(world, x, y); return t && (BUILDINGS[t.t] || MOVABLE.includes(t.t)) ? t.t : null; };

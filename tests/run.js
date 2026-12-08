@@ -4613,6 +4613,17 @@ await test('Build 396: the churn belts plain blocks (never gone off); the packer
   for (const inv of [s.inventory, s.chest]) inv.slots = inv.slots.map(it => it?.kind === 'bpaper' ? null : it);
   assert.ok(S.wrapButter(s, cx, y + 1).ok, 'the churn\'s own sheets'); assert.equal(c2.paper, 0); assert.ok(s.inventory.slots.some(it => it?.dish === 'butter' && it.qty === 2));
 });
+await test('Build 397: grow and ripen times read in game time ("~5 days 8 h", not real minutes); the warehouse stands walled with its two doors open, its racks and desk in place', async () => {
+  assert.equal(G.gameHoursWord(0.4), 'under an hour'); assert.equal(G.gameHoursWord(5), '~5 h'); assert.equal(G.gameHoursWord(24), '~1 day'); assert.equal(G.gameHoursWord(127.5), '~5 days 8 h');
+  const s = newFarm(1), w = s.world; assert.equal(W.isSolid(w, 50, 30), true, 'forest before it is built');
+  assert.ok(S.buildWarehouse(s)); assert.ok(!S.buildWarehouse(s), 'once');
+  assert.equal(W.isSolid(w, W.WAREHOUSE.x0, 30), true, 'a wall'); for (const d of Object.values(W.WH_DOORS)) assert.equal(W.isSolid(w, d.x, d.y), false, 'a door');
+  for (const d of Object.values(W.WH_DOCKS)) assert.equal(W.isSolid(w, d.x, d.y), false, 'a dock outside');
+  assert.equal(W.isSolid(w, 50, 31), false, 'the aisle'); assert.equal(W.WH_RACKS.length * S.WH_SHELVES, 36, 'what three large trucks take');
+  for (const r of W.WH_RACKS) assert.ok(S.isRack(W.tileAt(w, r.x, r.y).obj)); assert.equal(W.tileAt(w, W.WH_DESK.x, W.WH_DESK.y).obj.kind, 'whdesk');
+  assert.ok(W.viewBounds(w).x1 > W.WAREHOUSE.x1, 'the camera reaches it');
+  const s2 = deserialize(serialize(s)); assert.ok(s2.world.warehouse && S.isRack(W.tileAt(s2.world, 46, 30).obj), 'it saves');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

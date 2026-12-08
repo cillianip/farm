@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import * as W from './world.js';
 import { BUILDINGS } from './world.js';
 import { pileItem, objTiles, parkTruck, parkVan, makeBarrow, makeForklift, extraCount, fitPockets, kitchenShown, kitchenOpen, labelOf, setUpKitchen, rungBlock, rungState, needWords, machinesOwned, machinePrice } from './sim.js';
-import { makeSpecies, WILD_BASES, WILD_NAMES } from './genetics.js';
+import { makeSpecies, WILD_BASES, WILD_NAMES, gameHoursWord } from './genetics.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem } from './items.js';
 import { formatMoney } from './economy.js';
@@ -184,8 +184,8 @@ export function markCatalogueSeen(state) { state.catalogueSeen = affordableKey(s
 // What a basic is good for, so the choice between packets means something.
 export function roles(sp) {
   const g = sp.genome, out = [];
-  const mins = g.growHours * CONFIG.time.dayRealSeconds / 24 / 60;
-  out.push(mins <= 2 ? `fast (${Math.round(mins * 10) / 10} min)` : mins >= 8 ? `slow (${Math.round(mins)} min)` : `${Math.round(mins * 10) / 10} min`);
+  const t = gameHoursWord(g.growHours);   // Build 397: game time, not real minutes
+  out.push(g.growHours <= 5 ? `fast (${t})` : g.growHours >= 20 ? `slow (${t})` : t);
   if (g.regrow) out.push('regrows');
   if (g.count >= 4) out.push('seed-rich'); else if (g.count >= 3) out.push(`${g.count} fruits`);
   if (g.thirst <= 0.3) out.push('needs little water'); else if (g.thirst >= 0.7) out.push('thirsty');

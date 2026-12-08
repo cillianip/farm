@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 397, lines: ["A growing crop's card says when it will be grown, and then when ripe", "Grow and ripen times are in game time (hours and days), not real minutes"] },
   { build: 396, lines: ["The churn sends plain butter down its belt: to a mixer, or to a packer", "The packer wraps butter with butter paper from a chest on its line"] },
   { build: 395, lines: ["The mixer stirs in eggs off a belt, and butter by hand: brioche by machine", "The belt oven takes eggs by belt and egg-washes each tray going in"] },
   { build: 394, lines: ["Eggs in the kitchen: in a dough, bread turns golden and soft", "Egg and butter together make a brioche crumb, better than either", "An egg in pastry makes a richer pie", "Egg wash: an egg in hand at the oven, before it bakes, glazes the crust", "Milk, butter and eggs no longer water down a dough's taste"] },
