@@ -942,9 +942,9 @@ export const milkIcon = () => sprite('milk-icon', 16, 16, P => {
   P.rect(5, 4, 6, 11, '#3a4a5a'); P.rect(6, 2, 4, 2, '#3a4a5a'); P.rect(6, 5, 4, 9, '#f6f4ee'); P.rect(6, 5, 1, 9, '#ffffff'); P.rect(9, 6, 1, 8, '#d9d5cb');
   P.rect(6, 1, 4, 2, '#3d7fc4'); P.rect(6, 1, 4, 1, '#6aa6e0'); P.rect(7, 3, 2, 2, '#f6f4ee');
 });
-export function coopSprite(eggs = 0, feed = 0) {
+export function coopSprite(eggs = 0, feed = 0, sitting = false) {   // Build 413: sitting, a hen on her egg in the doorway
   const g = feed ? (feed > 6 ? 2 : 1) : 0;
-  return sprite(`coop3${eggs ? 1 : 0}${g}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart (Build 329: a grain dish by the ramp, filled by hand)
+  return sprite(`coop3${eggs ? 1 : 0}${g}${sitting ? 's' : ''}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart (Build 329: a grain dish by the ramp, filled by hand)
     const W = '#b98250', Wl = '#8f5f34', Wh = '#d6a26a', D = '#4a2c16', R = '#c4553c', Rl = '#9a3c2c', Rh = '#e0806a', O = '#5a2418', dark = '#2a1a10';
     P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
     for (const x of [2, 12]) { P.rect(x, 18, 2, 5, Wl); P.px(x + 1, 18, D); }
@@ -955,6 +955,7 @@ export function coopSprite(eggs = 0, feed = 0) {
     for (let k = 0; k < 5; k++) { P.rect(5 - k, 18 + k, 3, 1, Wh); P.px(7 - k, 18 + k, Wl); }   // the ramp
     P.rect(10, 11, 4, 4, D); P.rect(11, 12, 2, 2, dark); P.rect(10, 10, 4, 1, Rl);   // the nest box
     if (eggs) { P.px(11, 13, '#f3ead8'); P.px(12, 12, '#fffaf0'); P.px(12, 13, '#d8c9ad'); }
+    if (sitting) { P.rect(5, 14, 4, 4, '#f4f1ea'); P.rect(5, 14, 4, 1, '#ffffff'); P.rect(6, 12, 2, 2, '#f4f1ea'); P.px(6, 11, '#d9453d'); P.px(7, 11, '#d9453d'); P.px(5, 13, '#e8a33a'); P.px(7, 12, '#2a1a10'); P.rect(5, 17, 4, 1, '#d8d0c0'); }   // her head in the doorway, settled on the nest
     for (let r = 0; r < 9; r++) { const x0 = Math.max(0, 7 - r), x1 = Math.min(15, 8 + r); P.rect(x0, r, x1 - x0 + 1, 1, r === 8 ? Rl : r % 2 ? R : Rh); P.px(x0, r, O); P.px(x1, r, O); }
     P.rect(7, 0, 2, 1, O);
     P.rect(8, 22, 5, 1, 'rgba(30,20,10,0.3)'); P.rect(8, 20, 5, 2, '#7d8a92'); P.rect(9, 21, 3, 1, '#5d6870'); P.rect(8, 20, 5, 1, '#a9b6bd');   // the dish

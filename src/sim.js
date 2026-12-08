@@ -1042,7 +1042,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.belt) return fail('Not on a belt');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0, lit: 1 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal', level: item.level || 0 } : { kind: 'cistern', water: 0, clean: 0, lit: 1, level: item.level || 0 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     const dry = !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here' : '';
     return { ok: true, msg: dry || (item.kind === 'desal' && !desalRunning(state, x, y) ? `No pressure: it pushes the water through with ${CONFIG.clean.desal.draw} tiles of flow, ${headAt(state, x, y)} reach here. A pump before it adds more` : ''), float: 'Set' };
   }
@@ -1581,8 +1581,12 @@ export const waterSource = (state, x, y) => pressure(state).outLab.get(y * state
 const tankEmptied = (state, before, o) => { if ((before > 0.01) !== ((o.water || 0) > 0.01)) state.pipeRev = (state.pipeRev || 0) + 1; };   // running dry or filling again changes the pressure past it
 export function drawTank(state, o, L) { const b = o.water || 0, n = Math.max(0, Math.min(b, L)); o.water = Math.round((b - n) * 1000) / 1000; tankEmptied(state, b, o); return n; }
 // Build 411: what each running filter can clean in `dtMinutes`, in litres: sprinklers after it take from it first, then the tanks it fills
-export function filterBudgets(state, dtMinutes) { const m = new Map(); for (const k of pressure(state).filters) m.set(k, CONFIG.clean.desal.lph * dtMinutes / 60); return m; }
-export function fillCistern(o, add, clean, state = null) { const b0 = o.water || 0, H = CONFIG.clean.cistern.holds, w = o.water || 0, n = Math.max(0, Math.min(H - w, add)); if (n <= 0) return 0; o.clean = Math.round(((o.clean || 0) * w + clean * n) / (w + n) * 1000) / 1000; o.water = Math.round((w + n) * 100) / 100; if (state) tankEmptied(state, b0, o); return n; }
+export function filterBudgets(state, dtMinutes) { const m = new Map(), w = state.world; for (const k of pressure(state).filters) m.set(k, desalLph(w.tiles[k]?.obj) * dtMinutes / 60); return m; }
+// Build 413: a filter's and a tank's tier: how fast it cleans, how much it holds
+export const desalTitle = o => (CONFIG.clean.desal.tiers[o?.level || 0] || CONFIG.clean.desal.tiers[0]).name;
+export const desalLph = o => (CONFIG.clean.desal.tiers[o?.level || 0] || CONFIG.clean.desal.tiers[0]).lph;
+export const tankHolds = o => (CONFIG.clean.cistern.tiers[o?.level || 0] || CONFIG.clean.cistern.tiers[0]).holds;
+export function fillCistern(o, add, clean, state = null) { const b0 = o.water || 0, H = tankHolds(o), w = o.water || 0, n = Math.max(0, Math.min(H - w, add)); if (n <= 0) return 0; o.clean = Math.round(((o.clean || 0) * w + clean * n) / (w + n) * 1000) / 1000; o.water = Math.round((w + n) * 100) / 100; if (state) tankEmptied(state, b0, o); return n; }
 // Build 411: in litres. A tank on pressured pipe fills at up to lineLph; through a filter, clean, as far as the filter has
 // to spare after its sprinklers; else brackish
 export function cisternTick(state, dtMinutes, budgets = filterBudgets(state, dtMinutes)) {

@@ -4772,7 +4772,7 @@ await test('Build 410: the shop counts orders a day, a crate each: a dearer crat
   const days = new Set(); for (let d = 0; d < 30; d++) { s.minutes = d * 1440 + 600; days.add(Math.round(S.shopToday(s) * 100)); } assert.ok(days.size > 10 && [...days].every(v => Math.abs(v) <= 25), 'each day its own');
   const old = newFarm(2); old.shop = { open: true, demand: 900, pool: 300, reviews: [], log: [] }; assert.equal(S.ensureShop(old).perDay, 9, 'an older shop counts orders');
 });
-await test('Build 411: water in litres: the filter costs little pressure and cleans 60 L an hour; a tank ends the pressure, and past it a pump pushes its water to sprinklers, which draw it down; an older tank lets the pressure through', async () => {
+await test('Build 411: water in litres: the filter costs little pressure and cleans at its rate; a tank ends the pressure, and past it a pump pushes its water to sprinklers, which draw it down; an older tank lets the pressure through', async () => {
   const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y), y0 = 16;
   for (let x = 35; x <= 43; x++) { const t = T(x, y0); t.obj = null; t.crop = null; t.tilled = false; t.pipe = true; }
   const lay = () => { s.pipeRev = (s.pipeRev || 0) + 1; };
@@ -4780,7 +4780,7 @@ await test('Build 411: water in litres: the filter costs little pressure and cle
   for (let dx = -1; dx <= 1; dx++) for (const dy of [-1, 1]) { const t = T(42 + dx, y0 + dy); t.obj = null; t.pipe = false; t.tilled = true; t.moisture = 20; t.crop = null; }
   assert.ok(S.desalRunning(s, 36, y0), 'the well\'s own pressure runs the filter'); assert.ok(!S.sprinklerFed(s, 42, y0), 'past an empty tank, nothing');
   s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; for (let i = 0; i < 60; i++) S.cisternTick(s, 1);
-  const tank = T(38, y0).obj; assert.ok(Math.abs(tank.water - 60) < 0.5, `the filter fills it at 60 L an hour (${tank.water})`); assert.ok(S.cisternClean(tank));
+  const tank = T(38, y0).obj; assert.ok(Math.abs(tank.water - 20) < 0.5, `the filter fills it at 20 L an hour (Build 413: the first filter) (${tank.water})`); assert.ok(S.cisternClean(tank));
   assert.ok(!S.sprinklerFed(s, 42, y0), 'water in it, but no pump after it'); T(39, y0).obj = { kind: 'pump', level: 0 }; lay();
   assert.ok(S.sprinklerFed(s, 42, y0), 'a pump beside the tank pushes its water on'); assert.ok(S.pipeClean(s, 42, y0), 'clean, as the tank is');
   const before = tank.water; S.sprinklerPass(s, 20, new Map()); assert.ok(tank.water < before, 'the sprinklers draw the tank down'); assert.ok(T(41, y0 - 1).cw > 0.5, 'and the beds get clean water (mixed with what was in them)');
@@ -4797,6 +4797,14 @@ await test('Build 412: a belt can run into a pen through a gap in its fence: the
   for (let x = 27; x <= 31; x++) for (const y of [23, 27]) T(x, y).obj = { kind: 'fence' }; for (let y = 24; y <= 26; y++) for (const x of [27, 31]) T(x, y).obj = { kind: 'fence' };
   T(29, 25).obj = S.newCoop ? S.newCoop(s) : { kind: 'coop', hens: [], eggs: [] }; T(31, 25).obj = null; s.beltRev = (s.beltRev || 0) + 1;
   assert.ok(!S.flockAt(s, 29, 25).pen, 'a gap: not a pen'); T(31, 25).belt = true; T(31, 25).bdir = 3; s.beltRev++; assert.ok(S.flockAt(s, 29, 25).pen, 'a belt in the gap closes it');
+});
+await test('Build 413: three water filters by how fast they clean (20, 50, 120 L an hour) and two tanks (2,000 and 10,000 L), in the catalogue by tier', async () => {
+  const CA = await import('../src/catalog.js'), s = newFarm(1); s.money = 1e6; const cat = CA.catalog(s);
+  for (const id of ['desal', 'desal1', 'desal2', 'cistern', 'cistern1']) assert.ok(cat.some(i => i.id === id), id);
+  assert.equal(S.desalLph({ kind: 'desal', level: 2 }), 120); assert.equal(S.tankHolds({ kind: 'cistern', level: 1 }), 10000); assert.equal(S.tankHolds({ kind: 'cistern' }), 2000);
+  s.orders = [{ id: 'desal2', name: 'Water filter III', price: 0 }, { id: 'cistern1', name: 'Large water tank', price: 0 }]; CA.deliverOrders(s); CA.collectParcels(s);
+  const all = [...s.inventory.slots, ...s.chest.slots]; assert.ok(all.some(it => it?.kind === 'desal' && it.level === 2) && all.some(it => it?.kind === 'cistern' && it.level === 1), 'they come as their tier');
+  const o = { kind: 'cistern', level: 1, water: 0, lit: 1 }; S.fillCistern(o, 5000, 1); assert.equal(o.water, 5000, 'a large tank holds more than 2,000');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

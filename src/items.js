@@ -81,8 +81,8 @@ export function itemName(it, species) {
   if (it.kind === 'cable') return 'Solar cable';   // Build 358
   if (it.kind === 'solar') return 'Solar panel';
   if (it.kind === 'battery') return 'Battery';
-  if (it.kind === 'desal') return 'Water filter';   // Build 349
-  if (it.kind === 'cistern') return 'Water tank';
+  if (it.kind === 'desal') return ['Water filter', 'Water filter II', 'Water filter III'][it.level || 0] || 'Water filter';   // Build 349
+  if (it.kind === 'cistern') return (it.level ? 'Large water tank' : 'Water tank');
   if (it.kind === 'stationplan') return "The crew's plan";   // Build 307: where to move the Power Station
   if (it.kind === 'cover') return 'Bed cover';
   if (it.kind === 'bottle') return it.sips > 0 ? `Water bottle (${it.sips}/4)` : 'Empty bottle';
