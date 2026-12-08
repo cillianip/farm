@@ -4791,6 +4791,13 @@ await test('Build 411: water in litres: the filter costs little pressure and cle
   // an older tank: in litres, and it lets the pressure through
   const o = newFarm(2), ot = W.tileAt(o.world, 30, 30); ot.obj = { kind: 'cistern', water: 20, clean: 1 }; S.migrate(o); assert.ok(ot.obj.lit && ot.obj.pass && ot.obj.water === 35, 'converted, and passes the pressure');
 });
+await test('Build 412: a belt can run into a pen through a gap in its fence: the belt closes the pen as the fence does', async () => {
+  const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y);
+  for (let y = 22; y <= 29; y++) for (let x = 26; x <= 33; x++) { const t = T(x, y); t.obj = null; t.crop = null; t.tilled = false; t.belt = false; }
+  for (let x = 27; x <= 31; x++) for (const y of [23, 27]) T(x, y).obj = { kind: 'fence' }; for (let y = 24; y <= 26; y++) for (const x of [27, 31]) T(x, y).obj = { kind: 'fence' };
+  T(29, 25).obj = S.newCoop ? S.newCoop(s) : { kind: 'coop', hens: [], eggs: [] }; T(31, 25).obj = null; s.beltRev = (s.beltRev || 0) + 1;
+  assert.ok(!S.flockAt(s, 29, 25).pen, 'a gap: not a pen'); T(31, 25).belt = true; T(31, 25).bdir = 3; s.beltRev++; assert.ok(S.flockAt(s, 29, 25).pen, 'a belt in the gap closes it');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

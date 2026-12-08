@@ -72,7 +72,8 @@ export const isFence = o => o?.kind === 'fence' || o?.kind === 'fgate';
 export const roamable = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && isCleared(state.world, x, y) && !t.tilled && !t.obj && !t.belt && !t.track && !t.crop && !t.kfloor && !inVanYard(x, y) && !inBayGround(x, y); };   // grass: not the gravel of the bay or the van's yard
 function penFrom(state, x0, y0) {   // the ground a coop stands in, up to the fences: a pen only if fences close it off all round, and in time
   const w = state.world, seen = new Set([y0 * w.w + x0]), todo = [[x0, y0]], max = H().penMax;
-  while (todo.length) { const [x, y] = todo.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = ny * w.w + nx, t = tileAt(w, nx, ny); if (seen.has(k) || (t && isFence(t.obj))) continue; if (!t || t.t !== 'grass' || !isCleared(w, nx, ny)) return null; seen.add(k); if (seen.size > max) return null; todo.push([nx, ny]); } }
+  while (todo.length) { const [x, y] = todo.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = ny * w.w + nx, t = tileAt(w, nx, ny); if (seen.has(k) || (t && (isFence(t.obj) || t.belt))) continue;   // Build 412: a belt closes a pen too (birds don't cross belts), so one can run in through a gap in the fence
+      if (!t || t.t !== 'grass' || !isCleared(w, nx, ny)) return null; seen.add(k); if (seen.size > max) return null; todo.push([nx, ny]); } }
   return seen;
 }
 export function flocksOf(state) {
