@@ -1162,6 +1162,19 @@ export function fuelTankSprite(fill = 0) {
 }
 // Build 349: the water filter (16×24): two pale pressure vessels on a steel skid, the line's water in and out through blue
 // pipe at its foot, a gauge, and a lamp: green while it runs, dark when it doesn't; drops in the sight tube as it works
+// Build 414: the Filtration plant, four filters built into one on a 2×2: a concrete pad, two rows of white pressure vessels
+// on a steel skid, a blue manifold between them, the control box with its lamp; running, water glints in the manifold
+export function plantSprite(on = false, frame = 0) {
+  return sprite(`fplant${on ? 1 : 0}${on ? frame % 3 : 0}`, 32, 40, P => {
+    const wh = '#e9eef2', whHi = '#ffffff', whLo = '#b9c4cc', steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d', blue = '#3f8fd6', blueLo = '#2a6aa6', pad = '#a9a59b';
+    P.rect(0, 38, 32, 2, 'rgba(30,20,10,0.28)'); P.rect(0, 30, 32, 8, pad); P.rect(0, 30, 32, 1, '#c4c0b6'); P.rect(0, 37, 32, 1, '#8f8b82');
+    P.rect(1, 27, 30, 4, steel); P.rect(1, 27, 30, 1, steelHi); P.rect(1, 30, 30, 1, steelLo);   // the skid
+    for (const [y0, h] of [[6, 21], [13, 15]]) for (let k = 0; k < 4; k++) { const x0 = 2 + k * 7; P.rect(x0, y0, 5, h, wh); P.rect(x0, y0, 1, h, whHi); P.rect(x0 + 3, y0, 1, h, whLo); P.rect(x0 + 4, y0, 1, h, '#8d99a3'); P.rect(x0, y0, 5, 1, whLo); P.rect(x0 + 1, y0 - 1, 3, 1, steelLo); }
+    P.rect(1, 22, 30, 2, blueLo); P.rect(1, 22, 30, 1, blue);   // the manifold
+    if (on) for (let k = 0; k < 4; k++) P.px(3 + k * 7 + frame * 2, 22, '#bfe9f7');
+    P.rect(24, 1, 7, 6, steel); P.rect(25, 2, 5, 3, '#2a2f36'); P.px(26, 3, on ? '#7ee07a' : '#d9453d'); P.rect(27, 7, 1, 3, steelLo);   // the control box
+  }, 'rgba(25,30,40,0.85)');
+}
 export function desalSprite(on = false, frame = 0) {
   return sprite(`desal${on ? 1 : 0}${on ? frame % 3 : 0}`, 16, 24, P => {
     const wh = '#e9eef2', whHi = '#ffffff', whLo = '#b9c4cc', whDeep = '#8d99a3', steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d', blue = '#3f8fd6', blueLo = '#2a6aa6', ink = '#23262f';

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 413,
+  build: 414,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -131,7 +131,10 @@ export const CONFIG = {
   // pressured pipe at up to `lineLph` (clean if a filter before it, up to what the filter has to spare) and with `rain` a
   // wet night; it ends the line's pressure: past it only `outHead` (enough to reach a pump beside it), and only while it
   // has water. A tank set before build 411 (o.pass) lets the pressure through as tanks did, in litres now
-  clean: { yield: 0.25, rainKeep: 0.3, drink: { mins: 120, power: 0.6 }, desal: { price: 900, draw: 2, lph: 20, tiers: [{ name: 'Water filter', lph: 20, price: 900 }, { name: 'Water filter II', lph: 50, price: 4000 }, { name: 'Water filter III', lph: 120, price: 15000 }] }, cistern: { price: 350, holds: 2000, lineLph: 240, rain: 100, outHead: 2, sip: 0.5, oldHolds: 40, tiers: [{ name: 'Water tank', holds: 2000, price: 350 }, { name: 'Large water tank', holds: 10000, price: 2500 }] } },   // Build 413: tiers sized to the farm (a filter III keeps some 550 beds clean: most of the land there is)
+  clean: { yield: 0.25, rainKeep: 0.3, drink: { mins: 120, power: 0.6 }, desal: { price: 900, draw: 2, lph: 20 }, cistern: { price: 350, holds: 2000, lineLph: 240, rain: 100, outHead: 2, sip: 0.5, oldHolds: 40 },
+    // Build 414: one filter (20 L an hour, some 90 beds); four standing in a square the crew builds overnight into a
+    // Filtration plant, enough for the whole farm (the land holds some 670 beds)
+    plant: { name: 'Filtration plant', lph: 160, fee: 3000, moveShare: 0.1 } },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
   butcher: { meatMult: 14, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }] },   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it   // Build 354: meatMult 14 (was 8), so meat pays a little better than eggs
   // Build 360: cows. Shut until the farm has sold `gate`. A barn houses `perBarn` cattle; a cow eats `eats` grain a night and,

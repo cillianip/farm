@@ -19,6 +19,7 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import { whIcon, whColdIcon, whReeferIcon } from './render/warehouse.js';
+import { plantSprite } from './render/sprites.js';   // Build 414
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
@@ -1272,6 +1273,16 @@ export class UI {
     if (here) { r.appendChild(el('div', 'pc-row', '<span>The crew</span><span><b>comes tonight</b></span>')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); r.appendChild(b); }
     else if (c) r.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
     else { const b = el('button', 'primary', `Book the crew · ${formatMoney(S.bigFee(kind))}`); b.disabled = s.money < S.bigFee(kind); b.onclick = () => done(S.bookBig(s, sq.x, sq.y, kind)); r.appendChild(b); }
+  }
+  // Build 414: four water filters in a square: the crew builds them into a Filtration plant overnight
+  openFilterSquare(x, y) {
+    const s = this.state, g = this.game, sq = S.filterSquare(s, x, y); if (!sq) return; const T = CONFIG.clean.plant, D = CONFIG.clean.desal;
+    this.show('Water filter', body => {
+      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => plantSprite(true, 1), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
+      r.appendChild(el('div', 'muted', `Four water filters stand in a square. The crew can build them into one ${T.name} overnight, on the same four tiles: ${T.lph} L an hour, where the four give ${D.lph * 4}. Enough for the whole farm.`));
+      this.bigBookSection(r, sq, 'plant', done);
+    }, 'filtersquare');
   }
   openEngSquare(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj, sq = S.engineSquare(s, x, y); if (!sq) return; const T = CONFIG.pump.tower, E3 = CONFIG.pump.tiers[2];

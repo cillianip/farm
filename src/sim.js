@@ -1042,7 +1042,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.belt) return fail('Not on a belt');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal', level: item.level || 0 } : { kind: 'cistern', water: 0, clean: 0, lit: 1, level: item.level || 0 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0, lit: 1 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     const dry = !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here' : '';
     return { ok: true, msg: dry || (item.kind === 'desal' && !desalRunning(state, x, y) ? `No pressure: it pushes the water through with ${CONFIG.clean.desal.draw} tiles of flow, ${headAt(state, x, y)} reach here. A pump before it adds more` : ''), float: 'Set' };
   }
@@ -1530,9 +1530,10 @@ export function pressure(state) {
   // What has to arrive at a tile for everything beyond it to run: its sprinkler's draw, a tile for the step on, and the
   // needs of every branch it feeds; a pump there pays for part of that, but something must still reach it to turn it.
   // Build 308: the pump on a tile: its own, or the water tower any of whose tiles it is (its head joins once, where the water first reaches it)
+  const desalOn = i => { const o = w.tiles[i]?.obj; if (o?.kind === 'desal') return o.off ? null : i; if (isBigPart(o)) { const k = idx(o.ax, o.ay), a = w.tiles[k]?.obj; if (isPlant(a) && !a.off) return k; } return null; };   // Build 414: a plant's four tiles are one filter
   const pumpOn = i => { const t = w.tiles[i], o = t.obj; if (isPump(t) && !o.wt) return { t, k: i }; if (isWaterTower(o) || isBigPart(o)) { const ax = o.wt ? i % w.w : o.ax, ay = o.wt ? (i - i % w.w) / w.w : o.ay, a = tileAt(w, ax, ay); if (isWaterTower(a?.obj)) return { t: a, k: idx(ax, ay), tower: true }; } return null; }, towers = new Set();
   const need = new Map();
-  const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : isDesal(t) && !t.obj.off ? CONFIG.clean.desal.draw : 0; if (out.length && !breaksPressure(t)) n += 1 + out.reduce((a, k) => a + needOf(k), 0); else if (breaksPressure(t)) n = 1; if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };   // Build 411: a tank only asks to be reached
+  const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : desalOn(i) != null ? CONFIG.clean.desal.draw : 0; if (out.length && !breaksPressure(t)) n += 1 + out.reduce((a, k) => a + needOf(k), 0); else if (breaksPressure(t)) n = 1; if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };   // Build 411: a tank only asks to be reached
   const give = (k, v) => { if (v > 0) head.set(k, (head.get(k) || 0) + v); };
   const exits = order.filter(i => net.dist.get(i) === 1);
   for (const i of exits) head.set(i, Math.floor(CONFIG.pump.wellHead / exits.length));
@@ -1540,9 +1541,9 @@ export function pressure(state) {
     const t = w.tiles[i], hIn = head.get(i) || 0; let r = hIn;
     if (hIn > 0) wet.add(i);
     if (isSprinkler(t)) { fed++; const d = sprinklerTier(t.obj).draw; if (hIn >= d) { on.add(i); r -= d; } }
-    if (isDesal(t) && !t.obj.off && hIn >= CONFIG.clean.desal.draw) { filters.add(i); r -= CONFIG.clean.desal.draw; }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
+    { const Dk = desalOn(i); if (Dk != null && !filters.has(Dk) && hIn >= CONFIG.clean.desal.draw) { filters.add(Dk); r -= CONFIG.clean.desal.draw; } }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
     { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i); let L0 = null; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d - 1 && outLab.has(k)) { L0 = outLab.get(k); if (wet.has(k)) break; } }   // Build 411: the water's source, from the tile it came from
-      L0 = L0 || { T: null, F: null }; lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null } : filters.has(i) ? { T: L0.T, F: i } : L0); }
+      L0 = L0 || { T: null, F: null }; lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null } : desalOn(i) != null && filters.has(desalOn(i)) ? { T: L0.T, F: desalOn(i) } : L0); }
     if (breaksPressure(t)) { tanks.add(i); r = (t.obj.water || 0) > 0.01 ? CONFIG.clean.cistern.outHead : 0; }   // Build 411: water falls into the tank and stops pushing: past it, only enough to reach a pump beside it, while it has water
     { const P = pumpOn(i); if (P && !towers.has(P.k)) { if (!P.tower) pumps++; if (hIn > 0 && pumpRunning(state, P.t)) { running++; pumpsOn.add(P.k); r += pumpHead(state, P.t.obj); if (P.tower) { towers.add(P.k); pumps++; } } } }
     const out = next(i); if (!out.length || r <= 1) continue;
@@ -1582,10 +1583,9 @@ const tankEmptied = (state, before, o) => { if ((before > 0.01) !== ((o.water ||
 export function drawTank(state, o, L) { const b = o.water || 0, n = Math.max(0, Math.min(b, L)); o.water = Math.round((b - n) * 1000) / 1000; tankEmptied(state, b, o); return n; }
 // Build 411: what each running filter can clean in `dtMinutes`, in litres: sprinklers after it take from it first, then the tanks it fills
 export function filterBudgets(state, dtMinutes) { const m = new Map(), w = state.world; for (const k of pressure(state).filters) m.set(k, desalLph(w.tiles[k]?.obj) * dtMinutes / 60); return m; }
-// Build 413: a filter's and a tank's tier: how fast it cleans, how much it holds
-export const desalTitle = o => (CONFIG.clean.desal.tiers[o?.level || 0] || CONFIG.clean.desal.tiers[0]).name;
-export const desalLph = o => (CONFIG.clean.desal.tiers[o?.level || 0] || CONFIG.clean.desal.tiers[0]).lph;
-export const tankHolds = o => (CONFIG.clean.cistern.tiers[o?.level || 0] || CONFIG.clean.cistern.tiers[0]).holds;
+export const desalTitle = o => o?.plant ? CONFIG.clean.plant.name : 'Water filter';   // Build 414: one filter, or the plant four make
+export const desalLph = o => o?.plant ? CONFIG.clean.plant.lph : CONFIG.clean.desal.lph;
+export const tankHolds = () => CONFIG.clean.cistern.holds;
 export function fillCistern(o, add, clean, state = null) { const b0 = o.water || 0, H = tankHolds(o), w = o.water || 0, n = Math.max(0, Math.min(H - w, add)); if (n <= 0) return 0; o.clean = Math.round(((o.clean || 0) * w + clean * n) / (w + n) * 1000) / 1000; o.water = Math.round((w + n) * 100) / 100; if (state) tankEmptied(state, b0, o); return n; }
 // Build 411: in litres. A tank on pressured pipe fills at up to lineLph; through a filter, clean, as far as the filter has
 // to spare after its sprinklers; else brackish
@@ -1746,11 +1746,12 @@ export const generatorTier = o => o?.station ? CONFIG.power.station : CONFIG.pow
 export const STATION_TILES = [[0, 0], [1, 0], [0, 1], [1, 1]];
 export const isStation = o => o?.kind === 'generator' && !!o.station;
 export const isWaterTower = o => o?.kind === 'pump' && !!o.wt;
-export const isBig = o => isStation(o) || isWaterTower(o);
+export const isPlant = o => o?.kind === 'desal' && !!o.plant;   // Build 414: the Filtration plant
+export const isBig = o => isStation(o) || isWaterTower(o) || isPlant(o);
 export const isBigPart = o => o?.kind === 'bigpart';
 // what a big thing is called and costs, by kind
-export const BIG = { station: () => CONFIG.power.station, tower: () => CONFIG.pump.tower };
-export const bigKind = o => isStation(o) ? 'station' : isWaterTower(o) ? 'tower' : null;
+export const BIG = { station: () => CONFIG.power.station, tower: () => CONFIG.pump.tower, plant: () => CONFIG.clean.plant };
+export const bigKind = o => isStation(o) ? 'station' : isWaterTower(o) ? 'tower' : isPlant(o) ? 'plant' : null;
 // the big thing on this tile, whichever of its four tiles: { x, y, o } at its top-left
 export function bigAt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (isBig(o)) return { x, y, o };
@@ -1765,7 +1766,7 @@ export function genReach(o, x, y) {
   const out = []; for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) if (!((dx === -1 || dx === 2) && (dy === -1 || dy === 2))) out.push([x + dx, y + dy]); return out;
 }
 // what four of make one: a Generator III, an Engine
-const MAKES = { station: o => o?.kind === 'generator' && !o.station && (o.level || 0) >= 2, tower: o => o?.kind === 'pump' && !o.wt && (o.level || 0) === 2 };
+const MAKES = { station: o => o?.kind === 'generator' && !o.station && (o.level || 0) >= 2, tower: o => o?.kind === 'pump' && !o.wt && (o.level || 0) === 2, plant: o => o?.kind === 'desal' && !o.plant };
 // the 2×2 square of four of a kind this one stands in (its top-left corner), or null
 export function squareOf(state, x, y, kind) {
   const is = MAKES[kind]; if (!is(tileAt(state.world, x, y)?.obj)) return null;
@@ -1774,12 +1775,13 @@ export function squareOf(state, x, y, kind) {
 }
 export const genSquare = (state, x, y) => squareOf(state, x, y, 'station');
 export const engineSquare = (state, x, y) => squareOf(state, x, y, 'tower');
+export const filterSquare = (state, x, y) => squareOf(state, x, y, 'plant');   // Build 414
 export const bigFee = kind => BIG[kind]().fee;
 export const bigMoveFee = kind => Math.round(BIG[kind]().fee * BIG[kind]().moveShare);
 export const stationFee = () => bigFee('station');
 export const stationMoveFee = () => bigMoveFee('station');
 export function bookBig(state, x, y, kind) {
-  const sq = squareOf(state, x, y, kind); if (!sq) return fail(kind === 'tower' ? 'It takes four Engines standing in a square' : 'It takes four Generator IIIs standing in a square');
+  const sq = squareOf(state, x, y, kind); if (!sq) return fail(kind === 'tower' ? 'It takes four Engines standing in a square' : kind === 'plant' ? 'It takes four water filters standing in a square' : 'It takes four Generator IIIs standing in a square');
   if (state.crew) return fail('The crew is already booked for tonight');
   const fee = bigFee(kind); if (!pay(state, fee)) return fail(`The crew asks ${formatMoney(fee)}`);
   state.crew = { job: 'build', kind, x: sq.x, y: sq.y, fee };
@@ -1833,8 +1835,9 @@ export const unbuildStation = unbuildBig;
 export function crewNight(state) {
   const c = state.crew; if (!c) return null; state.crew = null;
   if (c.job === 'build') {
-    const kind = c.kind || 'station', T = BIG[kind](), is = MAKES[kind], what = kind === 'tower' ? 'Engines' : 'Generator IIIs';
+    const kind = c.kind || 'station', T = BIG[kind](), is = MAKES[kind], what = kind === 'tower' ? 'Engines' : kind === 'plant' ? 'water filters' : 'Generator IIIs';
     if (!STATION_TILES.every(([dx, dy]) => is(tileAt(state.world, c.x + dx, c.y + dy)?.obj))) { state.money += c.fee; return `The crew came, but the four ${what} were no longer in a square: ${formatMoney(c.fee)} back.`; }
+    if (kind === 'plant') { setBig(state, c.x, c.y, { kind: 'desal', plant: true }); return `The crew built a Filtration plant from your four water filters: it cleans up to ${T.lph} L an hour, day and night, enough for the whole farm.`; }   // Build 414
     const olds = STATION_TILES.map(([dx, dy]) => tileAt(state.world, c.x + dx, c.y + dy).obj), fuel = olds.reduce((a, o) => a + fuelOf(o), 0);
     setBig(state, c.x, c.y, kind === 'tower' ? { kind: 'pump', level: 2, wt: true, fuel: Math.min(T.tank, fuel) } : { kind: 'generator', level: 2, station: true, fuel: Math.min(T.tank, fuel) });
     if (fuel > T.tank) addItem(state.chest, { kind: 'fuel', qty: Math.floor(fuel - T.tank) });

@@ -4798,13 +4798,15 @@ await test('Build 412: a belt can run into a pen through a gap in its fence: the
   T(29, 25).obj = S.newCoop ? S.newCoop(s) : { kind: 'coop', hens: [], eggs: [] }; T(31, 25).obj = null; s.beltRev = (s.beltRev || 0) + 1;
   assert.ok(!S.flockAt(s, 29, 25).pen, 'a gap: not a pen'); T(31, 25).belt = true; T(31, 25).bdir = 3; s.beltRev++; assert.ok(S.flockAt(s, 29, 25).pen, 'a belt in the gap closes it');
 });
-await test('Build 413: three water filters by how fast they clean (20, 50, 120 L an hour) and two tanks (2,000 and 10,000 L), in the catalogue by tier', async () => {
-  const CA = await import('../src/catalog.js'), s = newFarm(1); s.money = 1e6; const cat = CA.catalog(s);
-  for (const id of ['desal', 'desal1', 'desal2', 'cistern', 'cistern1']) assert.ok(cat.some(i => i.id === id), id);
-  assert.equal(S.desalLph({ kind: 'desal', level: 2 }), 120); assert.equal(S.tankHolds({ kind: 'cistern', level: 1 }), 10000); assert.equal(S.tankHolds({ kind: 'cistern' }), 2000);
-  s.orders = [{ id: 'desal2', name: 'Water filter III', price: 0 }, { id: 'cistern1', name: 'Large water tank', price: 0 }]; CA.deliverOrders(s); CA.collectParcels(s);
-  const all = [...s.inventory.slots, ...s.chest.slots]; assert.ok(all.some(it => it?.kind === 'desal' && it.level === 2) && all.some(it => it?.kind === 'cistern' && it.level === 1), 'they come as their tier');
-  const o = { kind: 'cistern', level: 1, water: 0, lit: 1 }; S.fillCistern(o, 5000, 1); assert.equal(o.water, 5000, 'a large tank holds more than 2,000');
+await test('Build 414: one water filter (20 L an hour); four in a square the crew builds overnight into a Filtration plant (160 L an hour), its four tiles one filter on the pipe', async () => {
+  const CA = await import('../src/catalog.js'), s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 1e6;
+  const cat = CA.catalog(s); assert.ok(cat.some(i => i.id === 'desal') && !cat.some(i => /^desal\d/.test(i.id)), 'one filter, no sizes');
+  for (let x = 35; x <= 40; x++) for (const y of [16, 17]) { const t = T(x, y); t.obj = null; t.pipe = true; }
+  for (const [x, y] of [[36, 16], [37, 16], [36, 17], [37, 17]]) T(x, y).obj = { kind: 'desal' }; T(35, 16).obj = { kind: 'pump', level: 0 }; s.pipeRev = (s.pipeRev || 0) + 1;
+  assert.ok(S.filterSquare(s, 37, 17)); const b = S.bookBig(s, 37, 17, 'plant'); assert.ok(b.ok, b.msg); const line = S.crewNight(s); assert.match(line, /Filtration plant/);
+  const o = T(36, 16).obj; assert.ok(S.isPlant(o) && S.isBigPart(T(37, 17).obj)); assert.equal(S.desalLph(o), 160);
+  assert.ok(S.desalRunning(s, 36, 16), 'it runs on the well\'s pressure'); const fb = S.filterBudgets(s, 60); assert.equal([...fb.values()].reduce((a, v) => a + v, 0), 160, 'one filter, 160 L an hour');
+  assert.ok(S.pipeFed(s, 38, 16) && S.pipeClean(s, 38, 16), 'the water past it is clean');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
