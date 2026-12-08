@@ -30,7 +30,7 @@ import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
 import { cropSprite, produceSprite, driedSprite, colours as cropColours } from './render/crops.js';
 import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, WH_IN, WH_OUT } from './render/warehouse.js';   // Build 397
-import { WAREHOUSE, WH_DOORS, inWarehouse, isWhWall, whDockAt } from './world.js';
+import { WAREHOUSE, WH_DOORS, WH_RACKS, inWarehouse, isWhWall, whDockAt } from './world.js';
 import { drawText, textWidth } from './render/font.js';
 const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
 const WHEEL_RINGS = [EMOTES.filter(e => !e.body), EMOTES.filter(e => e.body)], WHEEL_R = [22, 44];   // Build 319: the wheel's rings and their radii, in art pixels
@@ -477,6 +477,7 @@ export class Game {
   }
   placeCarried() {
     const s = this.state, { tx, ty } = this.mouse;
+    if (s.carrying === 'dcrate' && this.hit?.kind === 'whshelf') { this.interact(this.hit); return; }   // Build 398: onto a rack's shelf
     if (s.carrying === 'birds') {   // Build 336: a crate of birds: into a coop, or into the barrow
       const B = s.barrow, onBarrow = B && !s.market?.at === !B.at && Math.abs(tx - Math.round(B.x)) <= 1 && Math.abs(ty - Math.round(B.y)) <= 1, coop = tileAt(s.world, tx, ty)?.obj?.kind === 'coop' && !s.market?.at;
       const r = coop ? S.releaseBirds(s, tx, ty) : onBarrow ? S.crateToBarrow(s) : { ok: false, msg: s.market?.at ? 'The butcher is down the lane on the right' : 'Click a coop to let them in, or the barrow to set the crate in it' };
@@ -664,6 +665,9 @@ export class Game {
     { const Rs = S.roadSignPos(s),   /* Build 141: first in the list (the truck no longer takes its click), its target up on the taller post when a truck is parked */ late = S.hourOf(s) >= CONFIG.market.close - 1; out.unshift({ kind: 'roadsign', near: { x: Rs.x, y: Rs.y, w: 1, h: 1 }, rect: [Rs.x * 16 - 10, (Rs.y + 1) * 16 - 24 - (s.truck ? 16 : 0), 36, 24 + (s.truck ? 16 : 0)], label: s.carrying ? 'Put down what you carry first' : S.roadClosed(s) ? 'The road is closed today' : late ? 'To the market  (the square is shut; the Root Cellar never is)' : 'Go to the market  (an hour\'s walk)' }); }
     if ((!it || it.kind === 'tool' || it.kind === 'bin') && (s.truck || s.van)) { const w = s.world, forks = s.forklift?.mounted && s.forklift.crates.length; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { if (!(forks ? isCleared(w, x, y) && Math.abs(x + 0.5 - s.player.x) < 3 && Math.abs(y + 0.5 - s.player.y) < 3 : (s.truck && S.inBayOf(s, x, y)) || (s.van && ((w.tiles[y * w.w + x].kfloor && !(it?.tool === 'hoe')) || S.inVanPadOf(s, x, y))))) continue; const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && !t.track && !t.tilled && !t.obj && !t.belt && !isTruckTile(x, y)) out.push({ kind: 'bayspot', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: forks ? (S.isBin(s.forklift.crates[0]) ? 'Set the bins down' : 'Set a crate down') : it?.kind === 'bin' ? 'Set a bulk bin here' : 'Set a free crate here' }); } }
     if (s.truck) { const Bd = B.board; out.push({ kind: 'board', near: { ...Bd, w: 1, h: 1 }, rect: [Bd.x * 16 - 10, (Bd.y + 1) * 16 - 24, 36, 14], label: !S.contractsOn(s) ? 'Contract board: order it from the catalogue  (E: open)' : `Contracts · ${S.contractsOf(s).offers.length}${S.contractsOf(s).bulk ? ' + a bulk order' : ''} ${S.contractsOf(s).offers.length === 1 ? 'offer' : 'offers'}${S.contractsOf(s).active.length ? ', ' + S.contractsOf(s).active.length + ' on' : ''}  (E: open)` }); }
+    if (s.world.warehouse) { const F = s.forklift, forks = !!F?.mounted, room = forks ? !F.thing && F.crates.length < CONFIG.forklift.forks && !F.crates.some(S.isBin) : !s.carrying, holding = forks ? F.crates.length > 0 : s.carrying === 'dcrate';   // Build 398: a rack's three shelves, each its own target (top 9, middle 9, bottom 12 of its 30)
+      for (const R of WH_RACKS) { const o = tileAt(s.world, R.x, R.y)?.obj; if (!S.isRack(o)) continue; for (const [i, top, h] of [[2, 0, 9], [1, 9, 9], [0, 18, 12]]) { const c = o.shelves[i], where = ['Bottom shelf', 'Middle shelf', 'Top shelf'][i];
+        out.unshift({ kind: 'whshelf', x: R.x, y: R.y, shelf: i, near: { x: R.x, y: R.y, w: 1, h: 1 }, rect: [R.x * 16, (R.y + 1) * 16 - 30 + top, 16, h], label: c ? `${room ? (forks ? 'Lift it' : 'Take it') : forks ? 'The forks are full' : 'Hands full'}: ${S.crateWords(s, c)}` : holding ? `Set the crate here (${where.toLowerCase()})` : `${where}: empty` }); } } }
     const Sg = B.sign; if (s.truck && parcels) out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` }); else out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: s.orders.length ? `Catalogue  (${s.orders.length} ordered)` : this.flag ? 'Catalogue  (new: you can afford something)' : 'Catalogue' });
     return out;
   }
@@ -688,7 +692,7 @@ export class Game {
   // the click goes to the hoe, which takes it back into a pocket if it is empty. Chests and crates lift by holding.
   hoeTakes(o) {
     const it = this.hotbarItem(); if (!(it?.kind === 'tool' && it.tool === 'hoe') || o.x == null || this.state.market?.at) return false;
-    const t = tileAt(this.state.world, o.x, o.y); return !!(t && ((t.obj && !['chest', 'dcrate'].includes(t.obj.kind)) || t.stack?.length));
+    const t = tileAt(this.state.world, o.x, o.y); return !!(t && ((t.obj && !['chest', 'dcrate', 'rack', 'whdesk'].includes(t.obj.kind)) || t.stack?.length));   // Build 398: not the warehouse's own
   }
   // Build 218: how far down the road the truck is (tiles): 0 parked, sliding out over the first minutes of the midday run
   // and back over its last, and far off (not drawn) between
@@ -731,6 +735,7 @@ export class Game {
         if (S.crateCount(s) >= s.crate.capacity) { this.ui.toast('The crate is full. The cart comes tonight.'); return true; }
         this.startAction('drop', BUILDINGS.crate.x, BUILDINGS.crate.y, S.dropSeconds(s)); return true;
       }
+      case 'whshelf': { const c = S.isRack(tileAt(s.world, o.x, o.y)?.obj) && tileAt(s.world, o.x, o.y).obj.shelves[o.shelf], r = c ? S.rackTake(s, o.x, o.y, o.shelf) : S.rackPut(s, o.x, o.y, o.shelf); if (r.msg) this.ui.toast(r.msg); if (r.ok) { if (r.float) this.addFloat(r.float, o.x + 0.5, o.y - 1, '#ffffff'); this.sound.play('drop'); this.save(); } return true; }   // Build 398
       case 'dcrate': { const ob = s.world.tiles[o.y * s.world.w + o.x].obj; if (it?.tool === 'hoe') { const r = S.clearCrate(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y, '#ffffff'); this.sound.play('stake'); this.save(); } return true; } if (s.barrow?.held) { if (S.barrowFoodSlot(s) < 0) this.ui.toast('Nothing in the barrow to tip'); else if (S.dcrateCount(ob) >= S.crateHolds(this.state)) this.ui.toast('The crate is full. The truck comes tonight.'); else { this.startAction('drop', o.x, o.y, S.dropSeconds(s)); this.action.into = 'dcrate'; this.action.from = 'barrow'; } return true; }   // Build 100: tip the barrow in, a crop at a time at your hands' pace
         if (!it || !(it.kind === 'crop' || it.kind === 'product' || it.kind === 'dish')) { this.ui.toast(S.dcrateCount(ob) ? (S.foodCrate(ob) ? 'Food for the van: carry it to the van, or let a crate pusher load it.' : 'The truck collects it once it is loaded.') : 'Hold crops, dried goods or packed food to drop them in'); return true; } if (S.dcrateCount(ob) >= S.crateHolds(this.state)) { this.ui.toast(`The crate is full: onto the ${S.foodCrate(ob) ? 'van' : 'truck'} with it.`); return true; } this.startAction('drop', o.x, o.y, S.dropSeconds(s)); this.action.into = 'dcrate'; return true; }   // Build 275: food too
       case 'gate': { this.ui.openGate(o.x, o.y); return true; }   // Build 178: its panel
@@ -880,6 +885,14 @@ export class Game {
     const s = this.state; if (s.market?.at || !s.drops?.length || !this.mouse.inside) return null;
     const wx = (this.mouse.x + this.cam.x) / T, wy = (this.mouse.y + this.cam.y) / T; return s.drops.find(d => Math.abs(wx - d.x) < 0.4 && wy > d.y - 0.75 && wy < d.y + 0.1) || null;
   }
+  // Build 398: the warehouse's floor, walls, racks and desk. Over a shelf (its rack stands taller than its tile) the rack's card
+  warehouseInfo(x, y, t, plain) {
+    const s = this.state, H = this.hit; if (!plain && H?.kind === 'whshelf') { x = H.x; y = H.y; t = tileAt(s.world, x, y); }
+    if (S.isRack(t.obj)) { const sh = t.obj.shelves, n = sh.filter(Boolean).length; return { title: `Rack · ${n} / ${S.WH_SHELVES} crates`, sub: ['Top', 'Middle', 'Bottom'].map((k, j) => { const c = sh[2 - j]; return `${k}: ${c ? S.crateWords(s, c) : 'empty'}`; }).join('. ') + '.', help: 'A crate a shelf. Click a shelf with a crate in your arms, or on the forks, to set it there; click a crate with your hands free (or room on the forks) to take it. When the online shop opens, every crate on a rack is for sale.' }; }
+    if (t.obj?.kind === 'whdesk') return { title: "The shop's desk", sub: 'The online shop runs from its computer, once the shop opens.' };
+    if (isWhWall(x, y)) return { title: 'Warehouse wall', sub: 'Corrugated steel.' };
+    return { title: 'Warehouse floor', sub: 'Concrete. Crates can stand here; on the racks they will be for sale.' };
+  }
   tileInfo(x, y, plain = false) {
     if (!plain) { const B = this.birdAtMouse(); if (B) return this.birdInfo(B); }   // Build 335
     if (!plain) { const K = this.cowAtMouse(); if (K) return this.cowInfo(K); }   // Build 360
@@ -891,6 +904,7 @@ export class Game {
     if (this.state.market?.at) return this.marketInfo(x, y);
     const w = this.state.world, t = tileAt(w, x, y);
     if (!t) return { title: '' };
+    if (w.warehouse && inWarehouse(x, y)) return this.warehouseInfo(x, y, t, plain);   // Build 398
     if (t.t === 'house') return { title: 'Farmhouse', sub: 'Your home.' };
     if (t.t === 'rackHoe') return { title: 'Tool rack', sub: this.state.rack.hoe ? 'A hoe. Click to take it.' : 'Empty.' };
     if (t.t === 'rackCan') return { title: 'Tool rack', sub: this.state.rack.can ? 'A watering can. Click to take it.' : 'Empty.' };
@@ -1163,9 +1177,9 @@ export class Game {
   }
   aimHit() {
     const s = this.state;
-    this.hit = this.action || this.sleeping || this.ui.openPanel || s.carrying || this.hotbarHover >= 0 ? null : this.hitTest();
+    this.hit = this.action || this.sleeping || this.ui.openPanel || this.hotbarHover >= 0 ? null : s.carrying ? (s.carrying === 'dcrate' && s.world.warehouse ? (h => h?.kind === 'whshelf' ? h : null)(this.hitTest()) : null) : this.hitTest();   // Build 398: a crate in your arms still finds a rack's shelf
     if (this.hit && this.hoeTakes(this.hit)) this.hit = { ...this.hit, label: 'Pick it up with the hoe (empty it first)', hoe: true };   // Build 207
-    { const F = s.forklift; if (F?.mounted && !this.coop?.visiting && this.hit?.x != null && !['dcrate', 'fchest', 'truck', 'van', 'forklift'].includes(this.hit.kind)) { const t = tileAt(s.world, this.hit.x, this.hit.y); if (t?.obj && !['chest', 'dcrate'].includes(t.obj.kind)) this.hit = { ...this.hit, label: F.thing ? 'The forks are full: set the machine down first' : 'Lift it onto the forks, everything in it  (click)' }; } }   // Build 225
+    { const F = s.forklift; if (F?.mounted && !this.coop?.visiting && this.hit?.x != null && !['dcrate', 'fchest', 'truck', 'van', 'forklift', 'whshelf'].includes(this.hit.kind)) { const t = tileAt(s.world, this.hit.x, this.hit.y); if (t?.obj && !['chest', 'dcrate'].includes(t.obj.kind)) this.hit = { ...this.hit, label: F.thing ? 'The forks are full: set the machine down first' : 'Lift it onto the forks, everything in it  (click)' }; } }   // Build 225
   }
   sweepTick(dt) {
     const s = this.state;
@@ -1458,12 +1472,12 @@ export class Game {
       return m; };
     // ground + flat things
     // Build 397: the warehouse. A west-wall tile beside a door carries that door's colour on the edge that meets it
-    const whEdges = (x, y) => x !== WAREHOUSE.x0 ? [] : ['in', 'out'].flatMap(k => WH_DOORS[k].y === y + 1 ? [[k === 'in' ? WH_IN : WH_OUT, 2]] : WH_DOORS[k].y === y - 1 ? [[k === 'in' ? WH_IN : WH_OUT, 0]] : []);
+    const whEdges = (x, y) => x !== WAREHOUSE.x0 ? [] : ['in', 'out'].flatMap(k => WH_DOORS[k].y === y + 1 ? [['#c9a04a', 2]] : WH_DOORS[k].y === y - 1 ? [['#c9a04a', 0]] : []);   // Build 398: plain doors, a brass-yellow frame
     const crateCols = c => { const by = {}; for (const it of c?.items || []) by[it.species] = (by[it.species] || 0) + (it.qty || 1); return Object.keys(by).sort((a, b) => by[b] - by[a]).slice(0, 3).map(sp => s.species[sp]?.genome ? cropColours(s.species[sp].genome).main : '#b08a5a'); };
     const whDraw = (x, y, t, sx, sy) => { const u = CONFIG.scale, W0 = WAREHOUSE;
       if (y === W0.y0) drawables.push({ y: y + 0.99, draw: () => { ctx.drawImage(whBackWall((x === W0.x0 ? 1 : 0) | (x === W0.x1 ? 2 : 0)), sx, sy - 8 * u, T, 24 * u); if (x === W0.x0) { const g = whSign('WAREHOUSE'); ctx.drawImage(g, sx + Math.round((W0.x1 - W0.x0 + 1) * 8 - g.width / 2) * u, sy - 16 * u, g.width * u, g.height * u); } } });   // the name board stands on the roof's edge, over the racks
       if (y === W0.y1) drawables.push({ y: y + 1, draw: () => ctx.drawImage(whFrontWall(), sx, sy + T, T, 6 * u) });
-      for (const k of ['in', 'out']) if (x === W0.x0 && WH_DOORS[k].y === y + 1) { const g = whDoorSign(k.toUpperCase(), k === 'in' ? WH_IN : WH_OUT); drawables.push({ y: y + 1, draw: () => ctx.drawImage(g, sx + Math.round((16 - g.width) / 2) * u, sy + 3 * u, g.width * u, g.height * u) }); }
+      for (const k of ['in', 'out']) if (x === W0.x0 && WH_DOORS[k].y === y + 1 && S.whDockOn(s, k)) { const g = whDoorSign(k.toUpperCase(), k === 'in' ? WH_IN : WH_OUT); drawables.push({ y: y + 1, draw: () => ctx.drawImage(g, sx + Math.round((16 - g.width) / 2) * u, sy + 3 * u, g.width * u, g.height * u) }); }
       if (t.obj?.kind === 'rack') { const sh = t.obj.shelves || [], cols = sh.map(c => c ? crateCols(c) : null), hi = sh.map(c => c?.sold ? '#ff9a2a' : ''); drawables.push({ y: y + 1, draw: () => ctx.drawImage(whRackSprite(cols, hi), sx, sy + T - 30 * u, T, 30 * u) }); }
       if (t.obj?.kind === 'whdesk' && !t.obj.part) drawables.push({ y: y + 1, draw: () => ctx.drawImage(whDeskSprite(true), sx, sy + T - 26 * u, 2 * T, 26 * u) });
     };
@@ -1477,8 +1491,8 @@ export class Game {
       if (t.track || (w.bay && isTruckTile(x, y, 2)) || t.t === 'van') ctx.drawImage(trackTile(x % 3), sx, sy, T, T);   // Build 186: the road on under a truck's nose (Build 277: and under the van)
       else if (s.truck && (S.inBayOf(s, x, y) || t.t === 'truck') && (t.t === 'grass' || t.t === 'truck') && !t.tilled) ctx.drawImage(bayTile((S.inBayOf(s, x, y - 1) ? 0 : 1) | (S.inBayOf(s, x + 1, y) && !tileAt(w, x + 1, y)?.track ? 0 : 2) | (S.inBayOf(s, x, y + 1) ? 0 : 4) | (S.inBayOf(s, x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T);
       else if (S.inVanPadOf(s, x, y) && t.t === 'grass' && !t.tilled) { const P = (a, b) => S.inVanPadOf(s, a, b); ctx.drawImage(bayTile((P(x, y - 1) ? 0 : 1) | (P(x + 1, y) ? 0 : 2) | (P(x, y + 1) ? 0 : 4) | (P(x - 1, y) ? 0 : 8), (x * 7 + y * 3) % 5), sx, sy, T, T); }   // Build 277: the van's gravel
-      else if (w.warehouse && inWarehouse(x, y)) { if (isWhWall(x, y)) ctx.drawImage(whWallTop(whEdges(x, y)), sx, sy, T, T); else { ctx.drawImage(whFloorTile((x * 7 + y * 3) & 3), sx, sy, T, T); if (y === WAREHOUSE.y0 + 1) ctx.drawImage(whWallShadow(), sx, sy, T, T); for (const k of ['in', 'out']) if (WH_DOORS[k].x === x && WH_DOORS[k].y === y) ctx.drawImage(whArrow(k === 'in' ? WH_IN : WH_OUT, k === 'in' ? 1 : 3), sx, sy, T, T); } }   // Build 397: the warehouse's floor and wall tops
-      else if (w.warehouse && whDockAt(x, y)) ctx.drawImage(whDockTile(whDockAt(x, y)), sx, sy, T, T);
+      else if (w.warehouse && inWarehouse(x, y)) { if (isWhWall(x, y)) ctx.drawImage(whWallTop(whEdges(x, y)), sx, sy, T, T); else { ctx.drawImage(whFloorTile((x * 7 + y * 3) & 3), sx, sy, T, T); if (y === WAREHOUSE.y0 + 1) ctx.drawImage(whWallShadow(), sx, sy, T, T); } }   // Build 397: the warehouse's floor and wall tops (Build 398: no arrows while the doors are plain)
+      else if (w.warehouse && whDockAt(x, y) && S.whDockOn(s, whDockAt(x, y))) ctx.drawImage(whDockTile(whDockAt(x, y)), sx, sy, T, T);   // Build 398: a dock shows once its machine is bought
       else if (t.t === 'grass' && t.kfloor && !this.kcut?.hidden.has(y * w.w + x)) ctx.drawImage(kfloorTile((x * 7 + y * 3) & 3), sx, sy, T, T);   // Build 242: the kitchen floor; Build 243: laid tile by tile in its cutscene
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);
       else {
@@ -1513,7 +1527,7 @@ export class Game {
             drawables.push({ y: wy + 0.05, draw: () => it.product === 'egg' ? ctx.drawImage(eggSprite(eggLook(s.species[it.species])), Math.round(wx * T - cx - 3 * u), Math.round(wy * T - cy - 4 * u), 6 * u, 7 * u) : it.product?.startsWith?.('m:') ? ctx.drawImage(meatIcon(it.product.split(':')[1]), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 6 * u), 8 * u, 8 * u) : ctx.drawImage(it.g ? kitchenIcon(it.g) : it.product ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u), Math.round(wx * T - cx - 4 * u), Math.round(wy * T - cy - 4.5 * u), 8 * u, 8 * u) }); });   // Build 316: eggs small   // Build 175: square and upright, as in a crate (not squashed)
         }
       }
-      { const dc = !tree && !t.kfloor && !(w.warehouse && (inWarehouse(x, y) || whDockAt(x, y))) && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
+      { const dc = !tree && !t.kfloor && !(w.warehouse && (inWarehouse(x, y) || (whDockAt(x, y) && S.whDockOn(s, whDockAt(x, y))))) && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
       if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => ctx.drawImage(seasonal(se => treeSprite(t.v, se), look), sx - 2 * CONFIG.scale + t.jx * CONFIG.scale, sy - T + t.jy * CONFIG.scale, 20 * CONFIG.scale, 32 * CONFIG.scale) });
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
         if (S.isTower(t)) {   // Build 89: the picker and planter stacked on its post, the sprinkler's head on top

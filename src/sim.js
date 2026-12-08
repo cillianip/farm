@@ -963,6 +963,7 @@ export function useItem(state, slotIndex, x, y) {
       return { ok: true, msg: '', float: 'Picked up' };
     }
     if (t.obj && (isBig(t.obj) || isBigPart(t.obj))) return fail(`The crew moves the ${BIG[bigKind(bigAt(state, x, y)?.o)]?.().name || 'it'}: click it`);   // Build 307
+    if (['rack', 'whdesk'].includes(t.obj?.kind)) return fail('Built into the warehouse');   // Build 398
     if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.hens?.length || t.obj.herd?.length || t.obj.milk?.length || t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel })) || (t.obj.covers > 0 && addItem(trial, { kind: 'cover', qty: t.obj.covers }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : t.obj.covers > 0 ? 'No pocket free for it and its covers' : 'No pocket free'); }   // Build 390: a cover rail's covers come back with it   // Build 171: the fuel in its tank comes back with it, or it stays put
       if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; if (t.obj.covers > 0) addItem(state.inventory, { kind: 'cover', qty: t.obj.covers }); t.obj = null; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
     // the belt sits over pipe and line, so the hoe lifts it first
@@ -2706,6 +2707,7 @@ export function forkLiftThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first');
   const t = tileAt(state.world, x, y); if (!t?.obj || ['chest', 'dcrate'].includes(t.obj.kind)) return fail('');
   if (isBig(t.obj) || isBigPart(t.obj)) return fail('Too heavy for the forks: the crew moves it');   // Build 307
+  if (['rack', 'whdesk'].includes(t.obj.kind)) return fail('Built into the warehouse');   // Build 398
   if (f.thing || f.crates.length) return fail('The forks are full');
   if (t.cover) return fail('Take the cover off first: the hoe lifts it');
   if (!inReach(state, x, y)) return fail('Too far');

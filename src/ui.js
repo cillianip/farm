@@ -26,7 +26,7 @@ import { drawText, textWidth } from './render/font.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { fertDescribe, STAT_LABEL, contributions, pulls, fertGrade, GRADE_WORD, starsWord, fertLook } from './fertiliser.js';
-import { gameHoursWord, RARE_TRAITS, shownSurface, defaultSurface, scoville, scovilleText, makeSpecies, STARTER_GENOMES } from './genetics.js';
+import { gameHoursWord, gameAndReal, RARE_TRAITS, shownSurface, defaultSurface, scoville, scovilleText, makeSpecies, STARTER_GENOMES } from './genetics.js';
 import { savedCopy, SLOTS, activeSlot, slotRaw, slotFarm, deserialize } from './save.js';
 const isDone = it => /^(You have|All trays|Biggest|Sharpest|Quickest|Fully extended)/.test(it.blocked || '');   // bought, or as far as it goes
 const shapeWord = g => `${shownSurface(g) !== defaultSurface(g.archetype) ? shownSurface(g) + ' ' : ''}${g.archetype}${g.shapeMix > 0 ? '–' + g.shape2 : ''} ${g.family}`;   // the skin only when it is not the shape's own
@@ -191,7 +191,7 @@ export class UI {
         const rf = S.rotFactor(s, c), rp = stage === 3 && c.ripeAt != null && S.ripensOf(s, sp) ? S.ripeness(s, c) : null, stageName = stage === 3 ? (rf < 1 ? 'Overripe' : rp == null ? 'Ripe' : rp < 1 ? 'Ripening' : 'At its peak') : ['Seed', 'Sprout', 'Growing'][stage];   // Build 346: fruit ripens on after it is grown
         html += rp != null && rf >= 1 ? `<div class="pc-row"><span>${stageName}</span><span>${Math.floor(rp * 100)}%</span></div>${bar(rp * 100, '#e9a93a')}` : `<div class="pc-row"><span>${stageName}</span><span>${Math.floor(c.growth)}%</span></div>${bar(c.growth, '#5cb85c')}`;
         html += `<div class="pc-row"><span>Health</span><span>${Math.round(c.health)}%</span></div>${bar(c.health, c.health > 50 ? '#5cb85c' : '#d9453d')}`;
-        const gameH = gameHoursWord;   // Build 397: game time, as the other rows
+        const gameH = gameAndReal;   // Build 397: game time, as the other rows (Build 398: and real minutes beside it)
         if (stage === 3 && rf >= 1 && rp != null && rp < 1) { const h = (1 - rp) * g.ripeHours * CONFIG.crop.ripenShare; html += `<div class="pc-row"><span>Ripe in</span><span>${gameH(h)}</span></div><div class="pc-note">Grown: you can pick it now, or leave it to ripen on the plant. Picked ripe, it gains a star.</div>`; }
         else if (stage === 3 && rf >= 1 && rp != null) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note good">At its peak: pick it now for a star more.${left != null ? ` It holds for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
         else if (stage === 3 && rf >= 1) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note">Ripe. Click it to harvest.${left != null ? ` It keeps for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
@@ -308,7 +308,7 @@ export class UI {
     } else if (it.kind === 'tub') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Soup goes in from the stove: open the stove and click Ladle it.</div>`;   // Build 262
     } else if (it.kind === 'seed' && sp) {
       html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
-      html += `<div class="pc-row"><span>Grows in</span><span>${gameHoursWord(g.growHours)}</span></div>`;   // Build 397: game time
+      html += `<div class="pc-row"><span>Grows in</span><span>${gameAndReal(g.growHours)}</span></div>`;   // Build 397: game time
       html += `<div class="pc-row"><span>Harvest</span><span>${g.count} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div>`;
       html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>`;
       html += `<div class="pc-note">Click a tilled bed to plant.</div>`;
@@ -1939,7 +1939,7 @@ export class UI {
           { const ps = (sp.parents || []).map(id => s.species[id]).filter(Boolean); if (ps.length) { const best = Math.max(...ps.map(p => p.value)), step = sp.value / Math.max(0.01, best);
             txt.appendChild(el('div', 'pc-row', `<span>Parents</span><span>${ps.map(p => `${esc(p.name)} ${formatMoney(p.value)} × ${p.genome.count}`).join(' · ')}</span>`));
             txt.appendChild(el('div', 'pc-row', `<span>Each crop sells</span><span class="${step >= 1 ? 'up' : 'down'}">${step >= 1 ? '▲' : '▼'} ×${step.toFixed(1)} the dearer parent</span>`)); } }
-          txt.appendChild(el('div', 'pc-row', `<span>Grows in</span><span>${gameHoursWord(sp.genome.growHours)}</span>`));
+          txt.appendChild(el('div', 'pc-row', `<span>Grows in</span><span>${gameAndReal(sp.genome.growHours)}</span>`));
           txt.appendChild(el('div', 'pc-row', `<span>Tier</span><span class="tier-${sp.tier}">${esc(sp.tier)} · gen ${sp.genome.gen || 0}</span>`));
           if (r.mutations?.length) { const line = el('div', 'np-line muted', 'Changed: '); for (const m of r.mutations) line.appendChild(el('span', 'chip', esc(mutationWord(m)))); txt.appendChild(line); }
           txt.appendChild(el('div', 'np-line', `<b>${r.seeds} seeds</b> wait on the bench.`));

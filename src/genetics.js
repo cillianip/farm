@@ -130,6 +130,9 @@ export function tierOf(score) {
 }
 export const growRealMinutes = g => g.growHours * (CONFIG.time.dayRealSeconds / 24) / 60;
 // Build 397: a span of game hours in words, as the cards show grow and ripen times: "under an hour", "~5 h", "~2 days 3 h"
+// Build 398: and what that is in real time (a game day is time.dayRealSeconds), set beside it: "~7 h · 3 min real"
+export const realTimeWord = v => { const m = v * CONFIG.time.dayRealSeconds / 24 / 60; if (m < 1) return 'under a minute real'; if (m < 60) return `${Math.ceil(m)} min real`; const h = Math.floor(m / 60), r = Math.round(m % 60); return `${h} h${r ? ` ${r} min` : ''} real`; };
+export const gameAndReal = v => `${gameHoursWord(v)} · ${realTimeWord(v)}`;
 export const gameHoursWord = v => { if (v < 1) return 'under an hour'; const h = Math.ceil(v), d = Math.floor(h / 24), r = h % 24; return d ? `~${d} day${d === 1 ? '' : 's'}${r ? ` ${r} h` : ''}` : `~${h} h`; };
 
 // value of one produce item; a harvest yields `count` of them

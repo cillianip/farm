@@ -54,11 +54,12 @@ export const inVanPad = (x, y) => inRect(VAN_PAD, x, y), inVanYard = (x, y) => i
 export const LANE2 = { x0: 34, x1: 43, y0: 33, y1: 35 };   // its lane (33–34) and a verge below it, so the trees stand back from its wheels
 export const inLane2 = (x, y) => x >= LANE2.x0 && x <= LANE2.x1 && y >= LANE2.y0 && y <= LANE2.y1;
 // Build 397: the warehouse, the online shop's store, in the forest past the trucks' noses, its west wall to the bay. A walled
-// floor you walk and drive into: walls round the edge, two doors in the west wall (OUT by the bay's gravel, IN below it),
-// each with a dock outside; two rows of racks, three shelves each; the shop's desk. Its ground is cleared when it is built
+// floor you walk and drive into: walls round the edge, two doors in the west wall, each with a dock outside (used once the
+// rollers and the crane come: Build 398 keeps the doors plain till then); two rows of racks at the back, three shelves
+// each, open floor in front; the shop's desk. Its ground is cleared when it is built
 export const WAREHOUSE = { x0: 45, x1: 54, y0: 29, y1: 35 }, WH_GROUND = { x0: 44, x1: 55, y0: 28, y1: 36 };
 export const WH_DOORS = { out: { x: 45, y: 31 }, in: { x: 45, y: 34 } }, WH_DOCKS = { out: { x: 44, y: 31 }, in: { x: 44, y: 34 } };
-export const WH_RACKS = [30, 33].flatMap(y => [46, 47, 48, 49, 50, 51].map(x => ({ x, y }))), WH_DESK = { x: 52, y: 30, w: 2 };
+export const WH_RACKS = [30, 32].flatMap(y => [46, 47, 48, 49, 50, 51].map(x => ({ x, y }))), WH_DESK = { x: 52, y: 30, w: 2 };
 export const inWarehouse = (x, y) => inRect(WAREHOUSE, x, y), inWhGround = (x, y) => inRect(WH_GROUND, x, y);
 export const isWhWall = (x, y) => inWarehouse(x, y) && (x === WAREHOUSE.x0 || x === WAREHOUSE.x1 || y === WAREHOUSE.y0 || y === WAREHOUSE.y1) && !Object.values(WH_DOORS).some(d => d.x === x && d.y === y);
 export const whDockAt = (x, y) => Object.keys(WH_DOCKS).find(k => WH_DOCKS[k].x === x && WH_DOCKS[k].y === y) || null;

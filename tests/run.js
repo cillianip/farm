@@ -4624,6 +4624,23 @@ await test('Build 397: grow and ripen times read in game time ("~5 days 8 h", no
   assert.ok(W.viewBounds(w).x1 > W.WAREHOUSE.x1, 'the camera reaches it');
   const s2 = deserialize(serialize(s)); assert.ok(s2.world.warehouse && S.isRack(W.tileAt(s2.world, 46, 30).obj), 'it saves');
 });
+await test('Build 398: a crate goes onto a rack\'s shelf and off it, by hand or on the forklift; never a bin or an empty crate; times show real minutes beside game time', async () => {
+  assert.equal(G.gameAndReal(7), '~7 h · 3 min real'); assert.equal(G.gameAndReal(127.5), '~5 days 8 h · 51 min real');
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; S.buildWarehouse(s); const R = W.WH_RACKS[0], o = W.tileAt(s.world, R.x, R.y).obj;
+  s.player.x = R.x + 0.5; s.player.y = R.y + 1.5;
+  assert.ok(!S.rackPut(s, R.x, R.y, 0).ok, 'nothing carried');
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [] }; assert.match(S.rackPut(s, R.x, R.y, 0).msg, /empty/);
+  s.carriedCrate = { kind: 'dcrate', items: [{ species: sp, q: 2, qty: 30 }] }; const r = S.rackPut(s, R.x, R.y, 1); assert.ok(r.ok && r.shelf === 1 && !s.carrying, 'onto the shelf clicked');
+  assert.match(S.crateWords(s, o.shelves[1]), /30 .*★★/);
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', bin: true, items: [{ species: sp, q: 0, qty: 5 }] }; assert.match(S.rackPut(s, R.x, R.y, 0).msg, /rail/); s.carrying = null; s.carriedCrate = null;
+  const t1 = S.rackTake(s, R.x, R.y, 1); assert.ok(t1.ok && s.carrying === 'dcrate' && s.carriedCrate.items[0].qty === 30 && !o.shelves[1], 'off by hand, a crate as any other');
+  assert.ok(!S.rackTake(s, R.x, R.y).ok, 'the rack is empty'); S.rackPut(s, R.x, R.y); assert.ok(o.shelves[0], 'no shelf given: the lowest free');
+  s.forklift = { mounted: true, x: R.x, y: R.y + 1, crates: [{ items: [{ species: sp, q: 0, qty: 24 }] }, { items: [{ species: sp, q: 1, qty: 24 }] }] };
+  assert.ok(S.rackPut(s, R.x, R.y, 2).ok && s.forklift.crates.length === 1 && o.shelves[2].items[0].q === 1, 'the top crate off the forks');
+  assert.ok(S.rackTake(s, R.x, R.y, 0).ok && s.forklift.crates.length === 2, 'onto the forks'); assert.ok(S.rackTake(s, R.x, R.y).ok && s.forklift.crates.length === 3);
+  assert.match(S.rackTake(s, R.x, R.y).msg, /empty|forks hold/);
+  s.player.x = R.x + 6; assert.match(S.rackPut(s, R.x, R.y).msg, /far/);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

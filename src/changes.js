@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 398, lines: ["Grow and ripen times also say what they are in real minutes"] },
   { build: 397, lines: ["A growing crop's card says when it will be grown, and then when ripe", "Grow and ripen times are in game time (hours and days), not real minutes"] },
   { build: 396, lines: ["The churn sends plain butter down its belt: to a mixer, or to a packer", "The packer wraps butter with butter paper from a chest on its line"] },
   { build: 395, lines: ["The mixer stirs in eggs off a belt, and butter by hand: brioche by machine", "The belt oven takes eggs by belt and egg-washes each tray going in"] },
