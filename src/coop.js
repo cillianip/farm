@@ -81,7 +81,10 @@ export class Coop {
   async invite() {
     if (this.role === 'guest' || this.role === 'joining') throw new Error('Leave the game you joined first');
     if (this.guests.length >= this.max - 1) throw new Error(`The game is full: ${this.max} players at most`);
-    this.role = 'host'; if (this.pending && this.pending.state !== 'open') this.pending.close(); this.status = null;
+    // Build 404: an unused code is set aside quietly. Closing it the usual way ran gone(), which, with no other link left,
+    // stopped this game hosting before the new code was made: the friend then linked to a game that listed nobody
+    { const P = this.pending; if (P && P.state !== 'open') { this.links = this.links.filter(x => x !== P); P.onClose = null; P.close(); } }
+    this.role = 'host'; this.status = null;
     const L = this.pending = new Link({ onOpen: () => this.say('host', 'busy', 'Linked. Saying hello…'), onMsg: (m, l) => this.hostMsg(m, l), onClose: l => this.gone(l), onState: (st, l) => this.shaky(st, l.name) });
     this.links.push(L); return await L.offer();
   }
@@ -386,6 +389,7 @@ export class Coop {
     if (m.t === 'look' && l.name) { const k = this.freeLook(m.look, l.slot); if (k === normLook(m.look)) { l.look = k; const P = this.peers.get(l.slot); if (P) P.look = k; } this.sendLobby(); return; }   // taken already: the lobby puts them right
     if (m.t !== 'hello' || l.name) return;
     if (m.build !== CONFIG.build) { l.send({ t: 'old', build: CONFIG.build }); l.old = true; setTimeout(() => l.close(), 300); this.say('host', 'fail', `${m.name || 'Your friend'} has a different version of the game (build ${m.build}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.`); return; }
+    this.role = 'host';   // Build 404: a friend saying hello is joining this game, whatever went before
     const slot = this.freeSlot(); if (slot < 0) { l.send({ t: 'full', max: this.max }); l.old = true; setTimeout(() => l.close(), 300); return; }
     l.look = this.freeLook(m.look, slot); l.name = String(m.name || 'Guest').slice(0, 14); l.slot = slot; if (this.pending === l) this.pending = null;
     this.peers.set(slot, { slot, name: l.name, look: l.look, x: 0, y: 0, tx: 0, ty: 0, dir: 'down', moving: false, walkT: 0, seen: false });
