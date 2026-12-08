@@ -203,7 +203,9 @@ export class UI {
           html += `<div class="pc-row"><span>Grown in</span><span>${hrs == null ? (factor > 0 ? 'over 120 days' : 'not growing (dry)') : f.speed && gameH(base) !== gameH(hrs) ? `${gameH(base)} → ${gameH(hrs)}` : gameH(hrs)}</span></div>`;
           if (rip && hrs != null) html += `<div class="pc-row"><span>Ripe in</span><span>${gameH(hrs + rip)}</span></div>`; }
         if (stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
-        if (!c.unknown) { const n = g.count + (f.yield || 0) * 3, nStr = Number.isInteger(n) ? `${n}` : n.toFixed(1); html += `<div class="pc-row"><span>Harvest</span><span>${f.yield ? `${g.count}× → ${nStr}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`; }
+        if (!c.unknown) { const fy = (f.yield || 0) * 3, cw = (g.count + fy) * CONFIG.clean.yield * S.cleanShare(c), n = g.count + fy + cw, nStr = v => Number.isInteger(v) ? `${v}` : v.toFixed(1);   // Build 410: what the yield bag and clean water add, as it stands
+          html += `<div class="pc-row"><span>Harvest</span><span>${n > g.count + 0.05 ? `${g.count}× → ${nStr(Math.round(n * 10) / 10)}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`;
+          if (n > g.count + 0.05) html += `<div class="pc-note">${[fy ? `yield fertiliser +${nStr(Math.round(fy * 10) / 10)}` : '', cw >= 0.05 ? `clean water +${nStr(Math.round(cw * 10) / 10)} (so far)` : ''].filter(Boolean).join(', ')}: on average.</div>`; }
         if (!c.unknown && c.ch > 0) { const cl = S.cleanShare(c), up = Math.round(cl * CONFIG.clean.yield * 100); html += `<div class="pc-row"><span>Grown on clean</span><span>${Math.round(cl * 100)}% of its life so far${up >= 1 ? ` · +${up}% at harvest` : ''}</span></div><div class="pc-note">The soil's water now can differ: this counts every hour it has grown.</div>`; }   // Build 349 (387: one label, no +0%; 389: says what it counts)
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
@@ -1438,8 +1440,9 @@ export class UI {
       const top = el('div', 'shop-top'); body.appendChild(top);
       top.appendChild(el('div', 'shop-stat', `<b>${rt == null ? '—' : rt.toFixed(1) + ' ★'}</b><span>${n ? `${n} review${n === 1 ? '' : 's'}` : 'no reviews yet'}</span>`));
       top.appendChild(el('div', 'shop-stat', `<b>×${R.total.toFixed(2)}</b><span>base ${R.base.toFixed(2)}${R.website ? ` · website ${pct(R.website)}` : ''} · reviews ${pct(R.reviews)}${S.farOpen(s) ? ` · far buyers ${pct(CONFIG.online.far)} more` : ''}</span>`));
-      top.appendChild(el('div', 'shop-stat', S.farOpen(s) ? `<b>${formatMoney(S.shopDemand(s) + S.shopFarDemand(s))} a day</b><span>of goods buyers take, about: ${formatMoney(S.shopDemand(s))} near, ${formatMoney(S.shopFarDemand(s))} far (up to ${ST.trainSlots(s)} crates a train)</span>` : `<b>${formatMoney(S.shopDemand(s))} a day</b><span>of goods buyers take, about</span>`));   // Build 400
-      body.appendChild(el('div', 'muted', 'Buyers pay the shop\'s rate of what the goods fetch at the town\'s full price. Every crate on a rack is listed; the oldest sells first.'));
+      { const today = S.shopToday(s), word = today >= 0.08 ? `busy today (+${Math.round(today * 100)}%)` : today <= -0.08 ? `quiet today (${Math.round(today * 100)}%)` : 'an ordinary day', ord = n => `${n} ${n === 1 ? 'order' : 'orders'}`;   // Build 410: in orders, each a crate
+        top.appendChild(el('div', 'shop-stat', S.farOpen(s) ? `<b>${ord(Math.round((S.shopDemand(s) + S.shopFarDemand(s)) * 10) / 10)} a day</b><span>about: ${S.shopDemand(s)} near, ${S.shopFarDemand(s)} far (up to ${ST.trainSlots(s)} crates a train) · ${word}</span>` : `<b>${ord(S.shopDemand(s))} a day</b><span>about, a crate each · ${word}</span>`)); }
+      body.appendChild(el('div', 'muted', 'Each order buys one crate and pays the shop\'s rate of what its goods fetch at the town\'s full price: better crates earn more. Every crate on a rack is listed; the oldest sells first. A crate far dearer than your usual counts as a little more than one order.'));
       const where = c => S.crateWhere(s, c);
       const sold = S.allCrates(s).filter(c => c.sold).sort((a, b) => a.sold.no - b.sold.no);
       body.appendChild(el('div', 'pc-sec', `Bought, to go out · ${sold.length}`));
@@ -1464,7 +1467,7 @@ export class UI {
     const nm = el('b', 'web-name', esc(P.name || (live ? 'Name your shop' : 'No page yet'))); ban.appendChild(nm); page.appendChild(ban);
     const L = S.listedCrates(s); page.appendChild(el('div', 'web-body', W.stage >= 1 ? `<span>${L.length} ${L.length === 1 ? 'crate' : 'crates'} for sale</span>` : '<span class="muted">Buyers find the shop by its listings alone.</span>'));
     if (!W.stage && !W.build) page.classList.add('blank'); body.appendChild(page);
-    if (W.stage) body.appendChild(el('div', 'web-now', `The site now: rate <b>+${S.webRate(s).toFixed(2)}</b> (×${S.shopRate(s).total.toFixed(2)} in all), buyers <b>+${Math.round(S.webPace(s) * 100)}%</b> (${formatMoney(S.shopDemand(s))} a day)`));   // Build 408: what it adds, in numbers
+    if (W.stage) body.appendChild(el('div', 'web-now', `The site now: rate <b>+${S.webRate(s).toFixed(2)}</b> (×${S.shopRate(s).total.toFixed(2)} in all), buyers <b>+${Math.round(S.webPace(s) * 100)}%</b> (${S.shopDemand(s)} orders a day)`));   // Build 408: what it adds, in numbers
     if (W.build) {
       const st = OL.web[W.build.stage - 1], ready = S.webReady(s);
       body.appendChild(el('div', 'pc-sec', `${esc(st.name)} · ${ready ? 'built: design it, then publish' : `being built, ready on day ${W.build.ready}`}`));
@@ -1483,7 +1486,7 @@ export class UI {
     const N = S.webNext(s);
     body.appendChild(el('div', 'pc-sec', 'Stages'));
     OL.web.forEach((st, i) => { const isLive = i < W.stage, isBuild = W.build?.stage === i + 1, isNext = !W.build && N?.i === i;
-      const row = el('div', 'pc-row shop-row web-stage' + (isLive ? ' sold' : ''), `<span><b>${i + 1}. ${esc(st.name)}</b><small>${isLive ? 'live' : isBuild ? 'being built' : `${formatMoney(st.price)} · ${st.days} ${st.days === 1 ? 'day' : 'days'} to build${st.open ? '' : ' · coming soon'}`}</small>${isNext && st.open ? `<small>Rate ×${N.rateNow.toFixed(2)} → ×${N.rateAfter.toFixed(2)} · buyers ${formatMoney(N.paceNow)} → ${formatMoney(N.paceAfter)} a day</small>` : ''}</span>`);
+      const row = el('div', 'pc-row shop-row web-stage' + (isLive ? ' sold' : ''), `<span><b>${i + 1}. ${esc(st.name)}</b><small>${isLive ? 'live' : isBuild ? 'being built' : `${formatMoney(st.price)} · ${st.days} ${st.days === 1 ? 'day' : 'days'} to build${st.open ? '' : ' · coming soon'}`}</small>${isNext && st.open ? `<small>Rate ×${N.rateNow.toFixed(2)} → ×${N.rateAfter.toFixed(2)} · buyers ${N.paceNow} → ${N.paceAfter} orders a day</small>` : ''}</span>`);
       if (isNext && st.open) { const b = el('button', s.money >= st.price ? 'primary small' : 'small', 'Build it'); b.disabled = s.money < st.price; b.onclick = () => done(S.buyWebStage(s)); row.appendChild(b); }
       body.appendChild(row); });
   }

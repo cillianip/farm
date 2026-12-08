@@ -4644,14 +4644,14 @@ await test('Build 398: a crate goes onto a rack\'s shelf and off it, by hand or 
 });
 await test('Build 399: the online shop: a crate on a rack is listed; buyers take the oldest first at the day\'s pace; a bought crate goes out on the truck and is paid at the shop\'s rate; one the truck went without is cancelled, a poor review', async () => {
   const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); S.buildWarehouse(s);
-  assert.ok(S.openShop(s) && !S.openShop(s)); assert.equal(S.shopDemand(s), CONFIG.online.demandFloor, 'a new farm: the floor');
+  assert.ok(S.openShop(s) && !S.openShop(s)); assert.equal(S.shopDemand(s), CONFIG.online.perDayFloor, 'a new farm: the floor (Build 410: in orders a day)');
   const crate = n => ({ kind: 'dcrate', items: [{ species: sp, q: 0, qty: n }] }), R = W.WH_RACKS[0]; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5;
   for (const n of [24, 24]) { s.carrying = 'dcrate'; s.carriedCrate = crate(n); assert.ok(S.rackPut(s, R.x, R.y).ok); }
   const L = S.listedCrates(s); assert.equal(L.length, 2); const w = S.goodsWorth(s, L[0].c); assert.ok(w > 0);
   assert.ok(S.crateEta(s, L[1].c) > S.crateEta(s, L[0].c), 'the second waits on the first');
-  s.shop.demand = Math.ceil(w * 1440 / 60); for (let i = 0; i < 70; i++) S.tick(s, 1);   // money for one crate an hour
+  s.shop.perDay = 24; s.shop.pool = 0; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; for (let i = 0; i < 52; i++) S.tick(s, 1);   // Build 410: 24 orders a day, one an hour, on a day busier by up to a quarter
   const sold = S.shelvedCrates(s).filter(r => r.c.sold); assert.equal(sold.length, 1, 'the oldest is bought'); assert.equal(sold[0].c.sold.value, Math.round(w * 0.8 * 100) / 100, 'at 0.8 of its worth, no reviews yet');
-  s.shop.demand = 0;
+  s.shop.perDay = 0;
   // an unbought crate stays off the truck; the bought one goes, by hand
   const k = S.rackTake(s, R.x, R.y, sold[0].i); assert.ok(k.ok && s.carriedCrate.sold, 'off the rack, still bought');
   const Ts = S.truckSpotOf(s, 0); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1;
@@ -4662,7 +4662,7 @@ await test('Build 399: the online shop: a crate on a rack is listed; buyers take
   assert.equal(S.shopRating(s), 5); assert.ok(S.shopRate(s).total > 0.8, 'a good review lifts the rate');
   // missed: bought, left on the rack through a night
   s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; s.carrying = 'dcrate'; s.carriedCrate = crate(24); S.rackPut(s, R.x, R.y);
-  s.shop.demand = 1e6; S.tick(s, 1); assert.ok(S.shelvedCrates(s).every(r => r.c.sold)); s.shop.demand = 0;
+  s.shop.pool = 1e6; S.tick(s, 1); assert.ok(S.shelvedCrates(s).every(r => r.c.sold)); s.shop.perDay = 0; s.shop.pool = 0;
   s.minutes += 300; s.minutes = Math.max(s.minutes, S.dayOf(s) * 1440 - 1440 + 20 * 60); const rep2 = S.sleep(s);
   assert.equal(rep2.shop?.missed, 1); assert.ok(S.shelvedCrates(s).every(r => !r.c.sold && r.c.listedAt != null), 'listed again'); assert.equal(S.shopRating(s), 3);
 });
@@ -4763,6 +4763,14 @@ await test('Build 408: the website\'s first stage: bought, built over a day, pub
   S.setPage(s, { c2: 8, logo: 'nope' }); assert.equal(S.webOf(s).page.logo, 'carrot'); assert.ok(S.bannerDone(s));
   assert.ok(S.publishStage(s).ok); assert.equal(S.shopRate(s).total, Math.round((r0 + 0.05) * 100) / 100); assert.equal(S.shopDemand(s), Math.round(d0 * 1.25));
   assert.match(S.buyWebStage(s).msg, /Coming soon/, 'the next is not built yet');
+});
+await test('Build 410: the shop counts orders a day, a crate each: a dearer crate earns more and counts as a little more than one order; days are busier or quieter by up to a quarter', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; S.buildWarehouse(s); S.openShop(s); assert.equal(S.shopDemand(s), CONFIG.online.perDayFloor);
+  const c1 = { items: [{ species: sp, q: 0, qty: 24 }] }, c10 = { items: [{ species: sp, q: 0, qty: 240 }] }; s.shop.ref = S.goodsWorth(s, c1);
+  assert.equal(S.orderCost(s, c1), 1); const k = S.orderCost(s, c10); assert.ok(k > 1.9 && k < 2.1, `ten times the worth counts as about two orders (${k.toFixed(2)})`);
+  assert.ok(S.orderCost(s, { items: [] }) === 1 && S.orderCost(s, { items: [{ species: sp, q: 0, qty: 1 }] }) >= CONFIG.online.sizeMin);
+  const days = new Set(); for (let d = 0; d < 30; d++) { s.minutes = d * 1440 + 600; days.add(Math.round(S.shopToday(s) * 100)); } assert.ok(days.size > 10 && [...days].every(v => Math.abs(v) <= 25), 'each day its own');
+  const old = newFarm(2); old.shop = { open: true, demand: 900, pool: 300, reviews: [], log: [] }; assert.equal(S.ensureShop(old).perDay, 9, 'an older shop counts orders');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

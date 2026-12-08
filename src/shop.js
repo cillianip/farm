@@ -6,19 +6,19 @@ import { CONFIG } from './config.js';
 import { tileAt, WH_RACKS, inDispatch, inWarehouse } from './world.js';
 import { salePrice, earn, tally } from './economy.js';
 import { isRack, rackSpots, coldCrate, isColdItem } from './warehouse.js';   // Build 403: the cold room's racks too
-import { dayOf, ledger, isDcrate, truckBays, truckOf } from './sim.js';
+import { dayOf, ledger, isDcrate, truckBays, truckOf, crateHolds } from './sim.js';
 import { hashString } from './rng.js';
 import { freshness, isFrozen, isPoor, keepOf } from './cold.js';   // Build 401: food
 import { isFoodItem, foodCrate } from './van.js';
 import { nextTrains, trainSlots, ensureFreight } from './station.js';   // Build 400: far buyers' trains
 
 const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100, fail = msg => ({ ok: false, msg });
-export const ensureShop = state => state.shop || (state.shop = { open: false, pool: 0, demand: 0, stage: 0, reviews: [], log: [] });
+export function ensureShop(state) { const S = state.shop || (state.shop = { open: false, pool: 0, perDay: 0, reviews: [], log: [] }); if (S.open && S.perDay == null) { S.perDay = Math.max(O().perDayFloor, Math.round((S.demand || 0) / 100)); S.pool = 0; S.farPool = 0; } return S; }   // Build 410: a shop from before counts orders now
 export const shopOpen = state => !!state.shop?.open;
 // opening: buyers to match what the farm already sells, in goods' worth
 export function openShop(state) {
   const S = ensureShop(state); if (S.open) return false; const H = ledger(state).history || [], days = H.filter(d => d.sale > 0);
-  const avg = days.length ? days.reduce((a, d) => a + d.sale, 0) / days.length : 0; S.demand = Math.round(Math.max(O().demandFloor, avg * O().demandStart)); S.open = true; S.openedDay = dayOf(state);
+  const avg = days.length ? days.reduce((a, d) => a + (d.sold || 0), 0) / days.length / crateHolds(state) : 0; S.perDay = Math.max(O().perDayFloor, Math.round(avg * O().perDayStart)); S.open = true; S.openedDay = dayOf(state);   // Build 410: the crates the farm sold a day, half as many again
   const C = state.contracts; if (C) { C.offers = []; C.wanted = null; C.bulk = null; }   // Build 402: the board's open offers come down; contracts already taken run on
   return true;
 }
@@ -36,11 +36,15 @@ export function shopRate(state, far = false, cold = false) {
 }
 // Build 400: far buyers come with the railway (its freight bay on the farm): a second stream of orders, each for a train
 export const farOpen = state => shopOpen(state) && !!state.freightOpen && !!state.truck4?.freight;
-export const shopFarDemand = state => farOpen(state) ? Math.round(shopDemand(state) * O().farDemand) : 0;
+export const shopFarDemand = state => farOpen(state) ? r1(shopDemand(state) * O().farDemand) : 0;
 // the train a far order goes on: the next one at least `trainMargin` hours off
 export function farTrainDay(state) { const TC = CONFIG.freight.train, [a, b] = nextTrains(state, 2), h = (state.minutes % 1440) / 60; return a === dayOf(state) && h > TC.depart - O().trainMargin ? b : a; }
 export const farPending = state => allCrates(state).filter(c => c.sold?.far && c.sold.day === farTrainDay(state)).length;
-export const shopDemand = state => Math.round(ensureShop(state).demand * (1 + webPace(state)));   // dollars of goods a day, near buyers (Build 408: more with the website)
+export const shopDemand = state => r1(ensureShop(state).perDay * (1 + webPace(state)));   // Build 410: orders a day, near buyers (Build 408: more with the website)
+const r1 = v => Math.round(v * 10) / 10;
+// Build 410: how many orders a crate counts as: one for a crate of your usual worth, a little more for a far dearer one
+export const orderCost = (state, c) => { const w = goodsWorth(state, c), ref = state.shop?.ref || w; return !(w > 0) ? 1 : Math.max(O().sizeMin, Math.min(O().sizeMax, Math.pow(w / ref, O().sizeExp))); };
+export const shopToday = state => r2(dayNoise(state) - 1);   // how busy today is: -0.25 to +0.25
 // ---------- Build 408: the website ----------
 // Its stages are bought at the desk and built over game days; a built stage goes live when its design work is done (for
 // the first, the banner: a name, two colours, a logo) and you publish it. What each live stage adds is summed here
@@ -52,7 +56,7 @@ export const webReady = state => { const b = state.shop?.web?.build; return !!b 
 // the next stage to buy, and what it would do: the rate and the buyers' pace before and after
 export function webNext(state) {
   const W = webOf(state), i = W.stage, st = O().web[i]; if (!st) return null; const r0 = shopRate(state).total, p0 = shopDemand(state);
-  return { i, ...st, rateNow: r0, rateAfter: r2(r0 + (st.rate || 0)), paceNow: p0, paceAfter: Math.round(ensureShop(state).demand * (1 + webPace(state) + (st.pace || 0))) };
+  return { i, ...st, rateNow: r0, rateAfter: r2(r0 + (st.rate || 0)), paceNow: p0, paceAfter: r1(ensureShop(state).perDay * (1 + webPace(state) + (st.pace || 0))) };
 }
 export function buyWebStage(state) {
   if (!shopOpen(state)) return fail('The shop is not open'); const W = webOf(state), N = webNext(state);
@@ -79,7 +83,7 @@ export function shelvedCrates(state) { const out = []; if (!state.world.warehous
 export const listedCrates = state => shelvedCrates(state).filter(r => !r.c.sold).sort((a, b) => (a.c.listedAt ?? 0) - (b.c.listedAt ?? 0));
 // how long until a listed crate sells, in game hours: the worth of those ahead of it, less what buyers have waiting, at the day's pace
 export function crateEta(state, c) {
-  const D = shopDemand(state) + shopFarDemand(state); if (!D) return null; let ahead = 0; for (const r of listedCrates(state)) { ahead += goodsWorth(state, r.c); if (r.c === c) break; }
+  const D = shopDemand(state) + shopFarDemand(state); if (!D) return null; let ahead = 0; for (const r of listedCrates(state)) { ahead += orderCost(state, r.c); if (r.c === c) break; }
   return Math.max(0, ahead - (state.shop?.pool || 0) - (state.shop?.farPool || 0)) / D * 24;
 }
 // a minute: buyers come, and take the oldest crates their money reaches
@@ -89,8 +93,8 @@ export function shopTick(state, dtMinutes) {
   S.pool = (S.pool || 0) + shopDemand(state) * k; S.farPool = far ? (S.farPool || 0) + shopFarDemand(state) * k : 0;
   if (!L.length) { S.pool = Math.min(S.pool, shopDemand(state) / 24); S.farPool = Math.min(S.farPool, shopFarDemand(state) / 24); return; }
   let room = far ? trainSlots(state) - farPending(state) : 0;   // Build 400: far buyers take what the next train has room for
-  for (const r of L) { const w = goodsWorth(state, r.c), cold = coldCrate(r.c), byFar = far && room > 0 && S.farPool >= w && !foodCrate(r.c) && (!cold || hasReefer(state)); if (!byFar && w > S.pool) break;   // Build 401: food goes near, by the van
-    if (byFar) { S.farPool -= w; room--; } else S.pool -= w; const rate = shopRate(state, byFar, cold).total;
+  for (const r of L) { const w = goodsWorth(state, r.c), n = orderCost(state, r.c), cold = coldCrate(r.c), byFar = far && room > 0 && S.farPool >= n && !foodCrate(r.c) && (!cold || hasReefer(state)); if (!byFar && n > S.pool) break;   // Build 401: food goes near, by the van (Build 410: in orders)
+    if (byFar) { S.farPool -= n; room--; } else S.pool -= n; S.ref = S.ref ? S.ref * O().refKeep + w * (1 - O().refKeep) : w; const rate = shopRate(state, byFar, cold).total;   // Build 410: your usual crate follows what you sell
     r.c.sold = { at: state.minutes, worth: w, value: r2(w * rate), rate, no: (S.orders = (S.orders || 0) + 1), ...(byFar ? { far: true, day: farTrainDay(state) } : {}) };
     S.log.unshift({ no: r.c.sold.no, at: state.minutes, value: r.c.sold.value, far: byFar }); S.log.length = Math.min(S.log.length, O().log); }
 }
