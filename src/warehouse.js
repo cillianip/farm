@@ -30,15 +30,15 @@ export function rackPut(state, x, y, shelf) {
   if (!c) return fail(forks ? 'Nothing on the forks' : 'Carry a crate to the rack');
   if (isBin(c)) return fail('Bulk bins go by rail: they stay off the racks'); if (!dcrateCount(c)) return fail('That crate is empty: fill it first');
   const i = shelf != null && !o.shelves[shelf] ? shelf : o.shelves.findIndex(v => !v); if (i < 0) return fail(`The rack is full: ${WH_SHELVES} crates`);
-  o.shelves[i] = { items: c.items || [] }; if (forks) f.crates.pop(); else { state.carriedCrate = null; state.carrying = null; }
+  o.shelves[i] = { items: c.items || [], ...(c.sold ? { sold: c.sold } : { listedAt: state.minutes }) }; if (forks) f.crates.pop(); else { state.carriedCrate = null; state.carrying = null; }   // Build 399: on a shelf, it is listed (a bought one keeps its order)
   state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: ['On the bottom shelf', 'On the middle shelf', 'On the top shelf'][i], shelf: i };
 }
 export function rackTake(state, x, y, shelf) {
   const o = rackAt(state, x, y), f = state.forklift; if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
   const i = shelf != null && o.shelves[shelf] ? shelf : [2, 1, 0].find(k => o.shelves[k]); if (i == null) return fail('The rack is empty');
   const c = o.shelves[i];
-  if (f?.mounted) { if (f.thing) return fail('Set the machine down first'); if (f.crates.some(isBin)) return fail("Bins and crates don't share the forks"); if (f.crates.length >= CONFIG.forklift.forks) return fail(`The forks hold ${CONFIG.forklift.forks} crates`); f.crates.push({ items: c.items }); }
-  else { if (state.carrying) return fail('Hands full'); state.carriedCrate = { kind: 'dcrate', items: c.items }; state.carrying = 'dcrate'; }
+  if (f?.mounted) { if (f.thing) return fail('Set the machine down first'); if (f.crates.some(isBin)) return fail("Bins and crates don't share the forks"); if (f.crates.length >= CONFIG.forklift.forks) return fail(`The forks hold ${CONFIG.forklift.forks} crates`); f.crates.push({ items: c.items, ...(c.sold ? { sold: c.sold } : {}) }); }
+  else { if (state.carrying) return fail('Hands full'); state.carriedCrate = { kind: 'dcrate', items: c.items, ...(c.sold ? { sold: c.sold } : {}) }; state.carrying = 'dcrate'; }   // Build 399: off the rack, an unsold crate is no longer listed
   o.shelves[i] = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: f?.mounted ? `Lifted ${f.crates.length} / ${CONFIG.forklift.forks}` : 'Taken', shelf: i };
 }
 // what a crate holds, in a few words: the crops by how many, with their stars

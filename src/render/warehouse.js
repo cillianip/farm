@@ -35,8 +35,28 @@ export function whBackWall(end = 0) {
     P.rect(0, 0, 16, 24, STEEL); for (let x = 1; x < 16; x += 3) P.rect(x, 4, 1, 18, RIDGE);
     P.rect(0, 0, 16, 4, COPE); P.rect(0, 0, 16, 1, COPE_HI); P.rect(0, 22, 16, 2, '#6f7a84');
     if (end & 1) P.rect(0, 0, 2, 24, COPE); if (end & 2) P.rect(14, 0, 2, 24, COPE);
+    if (end & 4) { P.rect(7, 4, 2, 2, '#2a2f36'); P.rect(5, 6, 6, 2, '#3f5a4a'); P.rect(4, 8, 8, 1, '#2f4538'); P.rect(6, 9, 4, 1, '#ffe9a6'); P.rect(4, 10, 8, 3, 'rgba(255,233,166,0.22)'); }   // Build 399: a lamp hung under the roof
+    if (end & 8) { P.rect(5, 7, 6, 6, '#2a2f36'); P.rect(6, 8, 4, 4, '#f5f2ea'); P.px(8, 9, '#2a2f36'); P.px(8, 10, '#2a2f36'); P.px(9, 10, '#2a2f36'); }   // a clock
+    if (end & 16) { P.rect(1, 6, 14, 9, '#7a5530'); P.rect(2, 7, 12, 7, '#c79a5c'); P.rect(3, 8, 4, 3, '#f5efd8'); P.rect(8, 8, 4, 4, '#fff7d6'); P.rect(4, 12, 3, 1, '#f5efd8'); P.px(5, 8, '#d9453d'); P.px(10, 8, '#3d7fc4'); }   // a noticeboard, slips pinned to it
   });
 }
+// Build 399: the dispatch row's floor: a slab with a painted yellow bay, crates going out set down in it
+export function whDispatchTile(v = 0) {
+  return sprite('whdisp' + (v % 4), 16, 16, (P, ctx) => {
+    ctx.drawImage(whFloorTile(v), 0, 0);
+    const Y = '#e8c23a'; P.rect(1, 1, 14, 1, Y); P.rect(1, 14, 14, 1, Y); P.rect(1, 1, 1, 14, Y); P.rect(14, 1, 1, 14, Y);
+    P.px(2, 2, Y); P.px(3, 2, Y); P.px(2, 3, Y); P.px(13, 13, Y); P.px(12, 13, Y); P.px(13, 12, Y);
+  });
+}
+// the front wall's face with a word painted along it, centred over `w` tiles
+export function whFrontWord(label, w) {
+  return sprite('whfword' + label + w, w * 16, 6, (P, ctx) => {
+    for (let i = 0; i < w; i++) ctx.drawImage(whFrontWall(), i * 16, 0);
+    drawText(ctx, label, Math.round((w * 16 - textWidth(label, 1)) / 2), 0, '#e8c23a', 1, null);
+  });
+}
+// a fire extinguisher hung on a wall's top, by a door
+export const whExtinguisher = () => sprite('whext', 16, 16, P => { P.rect(6, 3, 4, 10, '#c8392e'); P.rect(6, 3, 1, 10, '#e0594c'); P.rect(7, 1, 2, 2, '#2a2f36'); P.rect(9, 2, 3, 1, '#2a2f36'); P.rect(6, 7, 4, 2, '#f5efd8'); P.rect(5, 13, 6, 1, 'rgba(20,20,20,0.3)'); });
 // the front wall's face below its top: a low skirt, so what is inside stays in view
 export const whFrontWall = () => sprite('whfront', 16, 6, P => { P.rect(0, 0, 16, 6, '#8e9aa5'); for (let x = 1; x < 16; x += 3) P.rect(x, 0, 1, 5, '#7d8995'); P.rect(0, 5, 16, 1, '#5a646d'); });
 // a name board on the back wall
@@ -98,3 +118,11 @@ export function whDeskSprite(lit = true) {
     P.rect(5, 8, 7, 4, '#e9e2c9'); P.rect(5, 8, 7, 1, '#ffffff'); P.rect(6, 10, 5, 1, '#b8b09a');
   });
 }
+// Build 399: the tag a bought crate wears wherever it is: orange, a white tick
+export const soldTagSprite = () => sprite('whsold', 7, 7, P => { P.rect(0, 0, 7, 7, '#7a3a10'); P.rect(1, 1, 5, 5, '#f08a24'); P.px(2, 3, '#ffffff'); P.px(3, 4, '#ffffff'); P.px(4, 3, '#ffffff'); P.px(5, 2, '#ffffff'); });
+// the warehouse in the catalogue: a steel shed, its roller door up, racks and crates inside
+export const whIcon = () => sprite('whicon', 16, 16, P => {
+  P.rect(1, 14, 14, 2, 'rgba(30,25,20,0.25)'); P.rect(1, 5, 14, 10, STEEL); for (let x = 2; x < 15; x += 3) P.rect(x, 6, 1, 8, RIDGE);
+  P.rect(0, 3, 16, 3, COPE); P.rect(0, 3, 16, 1, COPE_HI); P.rect(4, 8, 8, 7, '#3a3f46'); P.rect(4, 8, 8, 1, '#6f7a84');
+  P.rect(5, 9, 1, 6, '#e07b2a'); P.rect(10, 9, 1, 6, '#e07b2a'); P.rect(5, 11, 6, 1, '#3f6fb0'); P.rect(6, 12, 4, 2, PAL.wood); P.rect(6, 9, 4, 2, PAL.woodLight);
+});

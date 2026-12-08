@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 398,
+  build: 399,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -139,6 +139,13 @@ export const CONFIG = {
   // Build 373: the freight run, piece 1: the freight bay in the fourth lane (the fourth truck's place) and your own road
   // vehicle there, loaded with crates to drive to the station. Shut (`open` false) until the road and the station are built.
   // It opens once the first three trucks are the largest and the farm has sold `gate`.
+  // Build 399: the online shop (ONLINE.md). A crate on a warehouse rack is listed; buyers come at `demand` dollars of goods a
+  // day (what the goods fetch at the town's full price), set when the shop opens at `demandStart` times the farm's average
+  // day of sales (never under `demandFloor`), and take the oldest crate first. A bought crate goes out on the next truck: if
+  // a night's truck goes without it (and it was bought `grace` minutes before), the order is cancelled. The shop pays the
+  // goods' worth times its rate: `base`, and a share from reviews (the last `reviews`, up to ±`reviewSpan`)
+  online: { base: 0.8, demandStart: 1.5, demandFloor: 400, noise: 0.1, grace: 240, reviews: 20, reviewSpan: 0.1, website: 0.05, log: 30,
+    warehouse: 100000, railway: 2500000, railCrops: 8640, railDays: 3 },   // the warehouse's price; the railway: crops sold through the shop first, then its price, then built over `railDays`
   freight: { open: true,   // Build 376: open: the road, the police and the station are built
     gate: 1000000, price: 150000, vehicles: [{ name: 'Farm truck', slots: 6, price: 0 }, { name: 'Freight van', slots: 12, price: 60000 }, { name: 'Lorry', slots: 24, price: 250000 }],
     // Build 375: bail, a share of what the load is worth, by the offence (speeding: a base and more for each km/h over, to a

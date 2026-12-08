@@ -47,6 +47,8 @@ export * from './food.js';   // Build 270
 import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefusal, vanStop, parkVan, inVanPadOf } from './van.js';
 export * from './van.js';   // Build 275
 export * from './warehouse.js';   // Build 397
+export * from './shop.js';   // Build 399
+import { shopOpen, shopTick, deliverBed, shopNight } from './shop.js';
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
@@ -552,6 +554,7 @@ export function tick(state, dtMinutes, opts = {}) {
     millTick(state, dtMinutes); riseTick(state, dtMinutes); bakeTick(state, dtMinutes);   // Build 248
     churnTick(state, dtMinutes);   // Build 363
     stationTick(state);   // Build 376: the goods train leaves at its hour
+    shopTick(state, dtMinutes);   // Build 399: buyers at the online shop
     if (state.truck?.midday && hourOf(state) >= CONFIG.truck.midday.hour && hourOf(state) < 20 && state.truck.noonDay !== dayOf(state)) { const r = middayRun(state); if (r && !r.empty) state.noonRun = r; }   // Build 218
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
@@ -786,7 +789,8 @@ export function middayRun(state) {   // Build 219: every truck goes (the midday 
 }
 function middayRunOne(state, T) {
   const day = dayOf(state); if (T.noonDay === day) return null;
-  T.noonDay = day; const bed = T.bed || []; if (!bed.length) return { empty: true };
+  T.noonDay = day; if (T.bed?.some(c => c.sold)) { const d = deliverBed(state, T.bed); T.bed = d.keep; if (!T.bed.length) { T.away = state.minutes + CONFIG.truck.midday.away; return { crates: d.n, count: d.count, total: d.value }; } }   // Build 399: bought crates go at noon too
+  const bed = T.bed || []; if (!bed.length) return { empty: true };
   const items = bed.flatMap(c => c.items || []), { total, count } = priceCrate(state, items);
   const sold = T.noonSold = {}; for (const it of items) { const k = it.product ? `${it.species}:${it.product}` : it.species; sold[k] = (sold[k] || 0) + it.qty; }
   state.money = Math.round((state.money + total) * 100) / 100; earn(state, 'truck', total); state.stats.sold += count; for (const it of items) tally(state, it.species, 'sold', it.qty);
@@ -802,9 +806,10 @@ export function loadTruck(state, dry = false) {   // Build 367: dry, only whethe
   if (near.d > CONFIG.player.reach + 0.3) return fail('Too far');
   if (!dcrateCount(state.carriedCrate)) { if (dry) return { ok: true }; state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }   // the haulier takes an empty back
   if (foodCrate(state.carriedCrate)) return fail('Food goes on the van, in its yard north of the track: the truck takes crops');   // Build 275
+  if (shopOpen(state) && !state.carriedCrate.sold) return fail('Only a crate a buyer has bought goes out now: set it on a rack in the warehouse to sell it');   // Build 399
   if (!handLoads(state, b)) return fail(`The ${truckTier(state, b).name.toLowerCase()}'s bed is too high to lift a crate onto by hand: load it with the forklift`);
   const T = truckOf(state, b), bed = T.bed || []; if (bed.length >= truckSlots(state, b)) return fail(`The truck is full: ${truckSlots(state, b)} crates`); if (dry) return { ok: true }; T.bed = bed;
-  bed.push({ items: state.carriedCrate.items }); state.carriedCrate = null; state.carrying = null;
+  bed.push({ items: state.carriedCrate.items, ...(state.carriedCrate.sold ? { sold: state.carriedCrate.sold } : {}) }); state.carriedCrate = null; state.carrying = null;   // Build 399: a bought crate keeps its order
   return { ok: true, msg: '', float: `Loaded ${bed.length} / ${truckSlots(state, b)}`, b };
 }
 export const handLoads = (state, b = 0) => truckOf(state, b)?.freight ? (truckOf(state, b).level || 0) < 2 : !(truckOf(state, b)?.level > 0);   // Build 373: the freight van too, not the lorry   // only the small truck's bed is low enough to load by hand
@@ -820,11 +825,11 @@ export function pusherPass(state) {
   for (const { x, y, t } of machineTiles(state, 'pusher')) {
     if (t.obj.off || !pw.on.has(y * w.w + x)) continue;
     for (const c of pusherCrates(state, x, y)) {
-      const bin = isBin(c.t.obj); if (dcrateCount(c.t.obj) < crateHolds(state, c.t.obj) || foodCrate(c.t.obj) || c.t.obj.stack?.length) continue;   // Build 275: food waits for the van (Build 384: a stack of bins waits for the forklift)
+      const bin = isBin(c.t.obj); if ((shopOpen(state) ? !c.t.obj.sold : dcrateCount(c.t.obj) < crateHolds(state, c.t.obj)) || foodCrate(c.t.obj) || c.t.obj.stack?.length) continue;   // Build 399: once the shop is open, only a bought crate, full or not   // Build 275: food waits for the van (Build 384: a stack of bins waits for the forklift)
       const to = nearestTruck(state, x + 0.5, y + 0.5).find(q => !truckAway(state, q.b) && (!bin || isFreightBay(state, q.b)) && (truckOf(state, q.b).bed || []).length < truckSlots(state, q.b));   // Build 384: a bin only onto the freight vehicle   // Build 219: the nearest truck that is here and has room (Build 218: not one out on its midday run)
       if (!to) return n;
       const T = truckOf(state, to.b), bed = T.bed = T.bed || [];
-      bed.push({ items: c.t.obj.items, ...(bin ? { bin: true } : {}) }); c.t.obj = { kind: 'dcrate', items: [], ...(bin ? { bin: true } : {}) }; n++;
+      bed.push({ items: c.t.obj.items, ...(bin ? { bin: true } : {}), ...(c.t.obj.sold ? { sold: c.t.obj.sold } : {}) }); c.t.obj = { kind: 'dcrate', items: [], ...(bin ? { bin: true } : {}) }; n++;
       (state.pushed = state.pushed || []).push({ x: c.x, y: c.y, idx: bed.length - 1, b: to.b });
     }
   }
@@ -892,6 +897,8 @@ export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.in
 export function collectCrate(state, night = false) {
   drainHoppers(state);   // the hoppers tip into the crates first, as much as fits
   if (night) { pusherPass(state); vanPusherPass(state); delete state.pushed; }   // Build 198: and a pusher ships what that filled (Build 275: the van's too)
+  let shop = null; if (state.truck) for (const b of truckBays(state)) { const T = truckOf(state, b); if (!T.bed?.some(c => c.sold)) continue; const d = deliverBed(state, T.bed); T.bed = d.keep; shop = shop || { n: 0, value: 0, count: 0 }; shop.n += d.n; shop.value = Math.round((shop.value + d.value) * 100) / 100; shop.count += d.count; }   // Build 399: the shop's bought crates, delivered and paid for
+  if (shop) state.shopRun = shop;
   const items = allCrateItems(state);
   let sale = null;
   if (items.length) {
@@ -2695,7 +2702,7 @@ export function forkLift(state, x, y) {
   if (f.crates.length >= forks) return fail(`The forks hold ${forks} ${K.many}`);
   if (bin) { const all = [{ items: t.obj.items || [] }, ...(t.obj.stack || [])], take = Math.min(all.length, forks - f.crates.length), off = all.splice(all.length - take, take);   // from the top of the stack
     for (const b of off) f.crates.push({ items: b.items || [], bin: true }); if (all.length) t.obj = { kind: 'dcrate', bin: true, items: all[0].items, ...(all.length > 1 ? { stack: all.slice(1) } : {}) }; else t.obj = null; }
-  else { f.crates.push({ items: t.obj.items || [] }); t.obj = null; }
+  else { f.crates.push({ items: t.obj.items || [], ...(t.obj.sold ? { sold: t.obj.sold } : {}) }); t.obj = null; }   // Build 399: a bought crate keeps its order
   state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `Lifted ${f.crates.length} / ${forks}` };
 }
@@ -2743,7 +2750,7 @@ export function forkDrop(state, x, y) {
   if (bin) { const room = BIN().stack - (onto ? binStack(onto) : 0); if (room <= 0) return fail(`Bins stack ${BIN().stack} high`); const down = f.crates.splice(Math.max(0, f.crates.length - room), room);
     if (onto) onto.stack = [...(onto.stack || []), ...down.map(b => ({ items: b.items }))]; else t.obj = { kind: 'dcrate', bin: true, items: down[0].items, ...(down.length > 1 ? { stack: down.slice(1).map(b => ({ items: b.items })) } : {}) };
     state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: onto ? `Stacked: ${binStack(onto)} high` : down.length > 1 ? `Set down, ${down.length} high` : 'Set down' }; }
-  t.obj = { kind: 'dcrate', items: f.crates.pop().items }; state.beltRev = (state.beltRev || 0) + 1;
+  { const c = f.crates.pop(); t.obj = { kind: 'dcrate', items: c.items, ...(c.sold ? { sold: c.sold } : {}) }; } state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: 'Set down' };
 }
 export function forkLoad(state) {
@@ -2753,8 +2760,8 @@ export function forkLoad(state) {
   if (near.d > CONFIG.player.reach + 0.6) return fail('Too far');
   if (p.x > TS.x + 0.6) return fail('Drive round to the tailgate: the open end of the truck, on its left');   // Build 98: the forks go in over the tailgate
   const T = truckOf(state, b), bed = T.bed = T.bed || [], room = truckSlots(state, b); let n = 0;
-  let food = 0, bins = 0; for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (foodCrate(c)) { food++; continue; } if (isBin(c) && !T.freight) { bins++; continue; } if (bed.length >= room) break; bed.push({ items: c.items, ...(isBin(c) ? { bin: true } : {}) }); f.crates.splice(i, 1); n++; }   // Build 384: bins only onto the freight vehicle   // Build 275: food stays on the forks for the van
-  if (!n) return fail(bins ? 'Bulk bins go by rail: load them onto the freight vehicle' : food ? 'Food goes on the van, at its stop by the kitchen: the truck takes crops' : f.crates.length ? (bed.length >= room ? `The truck is full: ${room} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
+  let food = 0, bins = 0, unsold = 0; for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (foodCrate(c)) { food++; continue; } if (isBin(c) && !T.freight) { bins++; continue; } if (shopOpen(state) && !c.sold && !T.freight) { unsold++; continue; } if (bed.length >= room) break; bed.push({ items: c.items, ...(isBin(c) ? { bin: true } : {}), ...(c.sold ? { sold: c.sold } : {}) }); f.crates.splice(i, 1); n++; }   // Build 384: bins only onto the freight vehicle   // Build 275: food stays on the forks for the van
+  if (!n) return fail(unsold ? 'Only a crate a buyer has bought goes out now: set it on a rack in the warehouse to sell it' : bins ? 'Bulk bins go by rail: load them onto the freight vehicle' : food ? 'Food goes on the van, at its stop by the kitchen: the truck takes crops' : f.crates.length ? (bed.length >= room ? `The truck is full: ${room} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
   return { ok: true, msg: '', float: `Loaded ${n}: ${bed.length} / ${room}`, n, b };
 }
 // ---------- the model farm ----------
@@ -2888,6 +2895,7 @@ export function sleep(state, opts = {}) {
   if (bedtimeStoves(state)) note('farm', 'You turned the stove off before bed: the pot waits as it was.');   // Build 242
   { const R = releaseImpound(state); if (R) { note('farm', R.line); report.released = R; } }
   if (state.freightSoon) { delete state.freightSoon; state.freightOpen = true; state.freightCut = true; report.railway = true; note('town', 'The railway now takes goods from farms: a goods train every few days from the station down the road. The freight bay is in the catalogue.'); }   // Build 386   // Build 380: the night in the cell is over
+  if (state.shopSoon) { delete state.shopSoon; state.shopOffered = true; report.shopOffer = true; note('town', 'Farms sell online now: buyers order whole crates and a truck takes them. The warehouse is in the catalogue, under Online: once it stands, the town stops buying and your crates sell from its racks.'); }   // Build 399
   if (!state.brackish) { state.brackish = true; note('farm', 'The well water is brackish. Crops grow on it as they always have, but to drink it leaves you thirsty again sooner. Clean water is better: the market fountain, the bar\'s bottles, rain. A water filter on the pipe makes the line\'s water clean, and crops grown on clean water give more.'); }   // Build 349: once
   const r = makeRng(state.seed ^ hashString('night' + dayOf(state)));
   const awayAt = state.market?.at ? state.market.room : null;   // Build 226: you pass out where you stand, and wake there (the cellar never shuts; the square and the Exchange don't mind)
@@ -2902,6 +2910,7 @@ export function sleep(state, opts = {}) {
   for (const { cp } of allBins(state)) if (!cp.running && !cp.ready && compostCount(state, cp) >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt, cp); composting.add(cp); }   // Build 195: every bin
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
+  if (state.railBuild && dayOf(state) >= state.railBuild) { delete state.railBuild; state.freightOpen = true; state.freightCut = true; report.railway = true; if (!state.truck4?.freight) { state.truck4 = { level: 0, bed: [], freight: true }; parkTruck(state, 3); } note('town', 'The railway is built: a goods train every few days from the station down the road, and your freight bay in the fourth lane.'); }   // Build 399: bought, then built (ready the morning of its day)
   if (state.market?.at) M.wakeHere(state);   // Build 226: a new day at the market round you
   report.day = dayOf(state); state.lookDay = report.day;   // Build 169: the season's colours move on while you sleep
   report.dried = dryerPass(state);   // the night's drying
@@ -2938,6 +2947,9 @@ export function sleep(state, opts = {}) {
   const L = ledger(state), D = L.today;
   D.tilled = w.tiles.filter(t => t.tilled).length; D.emptyBeds = w.tiles.filter(t => t.tilled && !t.crop).length; D.owned = w.chunks.length * CONFIG.world.chunk * CONFIG.world.chunk;
   report.sale = collectCrate(state, true);
+  { const run = state.shopRun, miss = shopNight(state); delete state.shopRun;   // Build 399: the online shop's night: what went out, and orders the trucks went without
+    if (run || miss?.missed) { report.shop = { ...(run || { n: 0, value: 0, count: 0 }), missed: miss?.missed || 0 }; D.sale += report.shop.value; D.sold += report.shop.count;
+      if (run?.n) report.lines.push(`The online shop's ${run.n === 1 ? 'order' : run.n + ' orders'} went out on the truck: +${formatMoney(run.value)}.`); if (miss?.missed) report.lines.push(`${miss.missed === 1 ? 'An order' : miss.missed + ' orders'} missed the truck: the buyer went elsewhere, and left a poor review. The crate is listed again.`); } }
   report.van = vanNight(state); if (report.van) { D.sale += report.van.total; if (report.van.count) report.lines.push(`The grocer's van took ${report.van.count} ${report.van.count === 1 ? 'item' : 'items'}: +${formatMoney(report.van.total)}.`); if (report.van.left) note('farm', `The grocer's van left ${report.van.left} in the dispatch crate: still frozen, or gone mouldy.`); }   // Build 242
   report.contracts = contractNight(state); if (report.contracts) D.sale += Math.max(0, report.contracts.paid);   // Build 199
   D.sale += report.sale?.total || 0; D.sold += report.sale?.count || 0; D.day = dayOf(state) - 1;   // the midday pickup already counted its share

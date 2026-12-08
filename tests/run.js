@@ -3448,6 +3448,7 @@ await test('Build 276: the large truck can be bought again (the second truck had
   const buy = id => { const r = C.placeOrder(s, id); assert.ok(r.ok, id + ': ' + r.msg); S.sleep(s); S.collectParcels(s); };
   for (const id of ['truck', 'forklift', 'truck1', 'truck2']) buy(id); assert.equal(s.truck.level, 2, 'truck2 is the large truck'); assert.ok(!s.truck2);
   assert.ok(!C.catalog(s).some(i => i.id === 'fleet3-0'), 'the third shows once there is a second');
+  s.shop = { open: true, reviews: [], log: [] };   // Build 399: and the online shop
   buy('fleet2-0'); assert.equal(C.catalog(s).find(i => i.id === 'fleet3-0').blocked, 'Needs the second truck at large first');
   buy('fleet2-1'); buy('fleet2-2'); buy('fleet3-0');
   const T3 = S.truckSpotOf(s, 2); assert.equal(W.tileAt(s.world, T3.x, T3.y).t, 'truck'); assert.ok(W.isCleared(s.world, 40, 39) && S.inBayOf(s, 40, 39), 'the second pad');
@@ -4279,9 +4280,9 @@ await test('Build 371: thirst has a cost (thirsty hands are slower, dried out dr
 });
 await test('Build 373: the freight bay (shut for now): bought, it takes the fourth lane (a fourth truck bought back), your farm truck parks there and takes crates like a truck, but never leaves at night; its own catalogue sells bigger vehicles', async () => {
   const CA = await import('../src/catalog.js'), s = newFarm(1), F = CONFIG.freight; s.money = 5000000;
-  const open0 = F.open; F.open = false; assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, 'Coming soon'); F.open = true;
+  const open0 = F.open; F.open = false; s.freightOpen = true; assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, 'Coming soon'); F.open = true; delete s.freightOpen;
   try {
-    assert.match(CA.catalog(s).find(i => i.id === 'freight').blocked || '', /Outgrow the town/, 'Build 386: the notebook opens it');
+    assert.ok(!CA.catalog(s).some(i => i.id === 'freight'), 'Build 399: the railway shows with the online shop');
     for (const [k, b] of [['truck', 0], ['truck2', 1], ['truck3', 2]]) { s[k] = { level: 2, bed: [] }; S.parkTruck(s, b); } s.freightOpen = true; s.truck4 = { level: 1, bed: [{ items: [{ species: byName(s, 'Carrot').id, q: 0, qty: 3 }] }] }; S.parkTruck(s, 3);
     assert.equal(CA.catalog(s).find(i => i.id === 'freight').blocked, null); assert.ok(!CA.catalog(s).some(i => /^fleet4/.test(i.id) && !i.blocked) || s.truck4);
     const m = s.money; s.orders = [{ id: 'freight', name: 'Freight bay', price: F.price }]; CA.deliverOrders(s); CA.collectParcels(s);
@@ -4476,15 +4477,15 @@ await test('Build 385: balance: each crop past the first in a harvest adds 10% t
   const v = s.species.old.value; S.migrate(s); assert.equal(s.species.old.value, v, 'once');
   assert.ok(newFarm(60).legacy385, 'a new farm is priced by the new rules');
 });
-await test('Build 386: the notebook\'s last middle chapter, Outgrow the town: the trucks out full (1,728 in a night) and the van out full (12 slots); done, it pays and the railway opens the next morning: a headline, the freight bay in the catalogue, the opening scene', async () => {
+await test('Build 386: the notebook\'s last middle chapter, Outgrow the town: the trucks out full (Build 399: two, 1,152 in a night) and the van out full (12 slots); done, it pays and (Build 399) the online shop opens the next morning: a headline, the warehouse in the catalogue', async () => {
   const GL = await import('../src/goals.js'), CA = await import('../src/catalog.js'), s = newFarm(61); s.money = 100;
   const k = GL.GOAL_CHAPTERS.findIndex(C => C.title === 'Outgrow the town'); assert.ok(k > 0 && k === GL.GOAL_CHAPTERS.length - 1, 'the last chapter for now');
   s.goals = { chapter: k, done: [] }; assert.equal(GL.goalsCheck(s), null);
-  s.stats.bestTruckNight = 1728; s.stats.bestVanNight = 11; assert.equal(GL.goalsCheck(s), null, 'the van not yet');
-  s.stats.bestVanNight = 12; const C = GL.goalsCheck(s); assert.equal(C.title, 'Outgrow the town'); assert.equal(s.money, 100 + 25000); assert.ok(s.freightSoon); assert.ok(!s.freightOpen, 'not until morning');
-  assert.match(CA.catalog(s).find(i => i.id === 'freight').blocked || '', /Outgrow the town/);
-  s.minutes = (S.dayOf(s) - 1) * 1440 + 21 * 60; const r = S.sleep(s); assert.ok(r.railway); assert.ok(s.freightOpen && s.freightCut); assert.ok(r.lines.some(l => /railway now takes goods/.test(l)));
-  assert.ok(!/Outgrow/.test(CA.catalog(s).find(i => i.id === 'freight').blocked || ''), 'open now (the trucks still first)');
+  s.stats.bestTruckNight = 1152; s.stats.bestVanNight = 11; assert.equal(GL.goalsCheck(s), null, 'the van not yet');
+  s.stats.bestVanNight = 12; const C = GL.goalsCheck(s); assert.equal(C.title, 'Outgrow the town'); assert.equal(s.money, 100 + 25000); assert.ok(s.shopSoon); assert.ok(!s.shopOffered, 'not until morning');
+  assert.ok(!CA.catalog(s).some(i => i.id === 'warehouse'));
+  s.minutes = (S.dayOf(s) - 1) * 1440 + 21 * 60; const r = S.sleep(s); assert.ok(r.shopOffer); assert.ok(r.lines.some(l => /sell online/.test(l)));
+  assert.equal(CA.catalog(s).find(i => i.id === 'warehouse').blocked, null, 'the warehouse in the catalogue'); assert.ok(!s.freightOpen, 'the railway comes after');
   // the nights are counted: a night's truck sale and the van's slots
   const t = newFarm(62); t.truck = { level: 2, bed: [{ items: [{ species: Object.keys(t.species)[0], q: 0, qty: 48 }] }] }; S.parkTruck(t); S.collectCrate(t, true); assert.equal(t.stats.bestTruckNight, 48);
 });
@@ -4492,7 +4493,7 @@ await test('Build 387: everyone playing breathes (the CO2 counts each farmer in 
   const CA = await import('../src/catalog.js'), a = newFarm(63), b = newFarm(63); b.company = 3;
   a.minutes = b.minutes = (S.dayOf(a) - 1) * 1440 + 21 * 60; const ra = S.sleep(a), rb = S.sleep(b);
   assert.ok(Math.abs(rb.co2Life - ra.co2Life - 2 * CONFIG.breath.person) < 0.11, `${ra.co2Life} vs ${rb.co2Life}`); assert.equal(rb.breathers.people, 3);
-  assert.equal(CA.catalog(a).find(i => i.id === 'freight').family, undefined);
+  a.freightOpen = true; assert.equal(CA.catalog(a).find(i => i.id === 'freight').family, undefined);   // Build 399: a farm the railway opened to
   b.company = 2; S.migrate(b); assert.equal(b.company, undefined);
 });
 await test('Build 388: rain waters the beds while it falls (clean, up to a night of rain\'s 85); the churn takes milk off a belt and sets its blocks on a belt; the haulier can be switched off', async () => {
@@ -4640,6 +4641,42 @@ await test('Build 398: a crate goes onto a rack\'s shelf and off it, by hand or 
   assert.ok(S.rackTake(s, R.x, R.y, 0).ok && s.forklift.crates.length === 2, 'onto the forks'); assert.ok(S.rackTake(s, R.x, R.y).ok && s.forklift.crates.length === 3);
   assert.match(S.rackTake(s, R.x, R.y).msg, /empty|forks hold/);
   s.player.x = R.x + 6; assert.match(S.rackPut(s, R.x, R.y).msg, /far/);
+});
+await test('Build 399: the online shop: a crate on a rack is listed; buyers take the oldest first at the day\'s pace; a bought crate goes out on the truck and is paid at the shop\'s rate; one the truck went without is cancelled, a poor review', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); S.buildWarehouse(s);
+  assert.ok(S.openShop(s) && !S.openShop(s)); assert.equal(S.shopDemand(s), CONFIG.online.demandFloor, 'a new farm: the floor');
+  const crate = n => ({ kind: 'dcrate', items: [{ species: sp, q: 0, qty: n }] }), R = W.WH_RACKS[0]; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5;
+  for (const n of [24, 24]) { s.carrying = 'dcrate'; s.carriedCrate = crate(n); assert.ok(S.rackPut(s, R.x, R.y).ok); }
+  const L = S.listedCrates(s); assert.equal(L.length, 2); const w = S.goodsWorth(s, L[0].c); assert.ok(w > 0);
+  assert.ok(S.crateEta(s, L[1].c) > S.crateEta(s, L[0].c), 'the second waits on the first');
+  s.shop.demand = Math.ceil(w * 1440 / 60); for (let i = 0; i < 70; i++) S.tick(s, 1);   // money for one crate an hour
+  const sold = S.shelvedCrates(s).filter(r => r.c.sold); assert.equal(sold.length, 1, 'the oldest is bought'); assert.equal(sold[0].c.sold.value, Math.round(w * 0.8 * 100) / 100, 'at 0.8 of its worth, no reviews yet');
+  s.shop.demand = 0;
+  // an unbought crate stays off the truck; the bought one goes, by hand
+  const k = S.rackTake(s, R.x, R.y, sold[0].i); assert.ok(k.ok && s.carriedCrate.sold, 'off the rack, still bought');
+  const Ts = S.truckSpotOf(s, 0); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1;
+  const money0 = s.money; assert.ok(S.loadTruck(s).ok); s.player.x = R.x + 0.5; s.player.y = R.y + 1.5;
+  assert.ok(S.rackTake(s, R.x, R.y).ok); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1; assert.match(S.loadTruck(s).msg, /bought/); s.carrying = null; s.carriedCrate = null;
+  s.minutes = Math.max(s.minutes, 20 * 60); const rep = S.sleep(s);
+  assert.equal(rep.shop?.n, 1); assert.equal(Math.round((s.money - money0) * 100), Math.round(w * 0.8 * 100) - Math.round((rep.water?.bill || 0) * 100), 'paid');
+  assert.equal(S.shopRating(s), 5); assert.ok(S.shopRate(s).total > 0.8, 'a good review lifts the rate');
+  // missed: bought, left on the rack through a night
+  s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; s.carrying = 'dcrate'; s.carriedCrate = crate(24); S.rackPut(s, R.x, R.y);
+  s.shop.demand = 1e6; S.tick(s, 1); assert.ok(S.shelvedCrates(s).every(r => r.c.sold)); s.shop.demand = 0;
+  s.minutes += 300; s.minutes = Math.max(s.minutes, S.dayOf(s) * 1440 - 1440 + 20 * 60); const rep2 = S.sleep(s);
+  assert.equal(rep2.shop?.missed, 1); assert.ok(S.shelvedCrates(s).every(r => !r.c.sold && r.c.listedAt != null), 'listed again'); assert.equal(S.shopRating(s), 3);
+});
+await test('Build 399: the warehouse bought opens the shop (the town stops buying); the third truck comes with it; the railway needs 8,640 crops sold through the shop, then its price, then days to build; a farm with the railway already keeps it', async () => {
+  const CA = await import('../src/catalog.js'), s = newFarm(1); s.money = 1e7; s.shopOffered = true; s.truck = { level: 2, bed: [] }; S.parkTruck(s); s.truck2 = { level: 2, bed: [] }; S.parkTruck(s, 1);
+  assert.ok(!CA.catalog(s).some(i => /^fleet3/.test(i.id)), 'no third truck before the shop'); assert.ok(!CA.catalog(s).some(i => i.id === 'freight'));
+  s.orders = [{ id: 'warehouse', name: 'Warehouse', price: CONFIG.online.warehouse }]; CA.deliverOrders(s); CA.collectParcels(s);
+  assert.ok(s.world.warehouse && S.shopOpen(s)); assert.ok(CA.catalog(s).some(i => /^fleet3/.test(i.id) && i.group === 'Online'));
+  const rail = () => CA.catalog(s).find(i => i.id === 'freight'); assert.equal(rail().group, 'Online'); assert.match(rail().blocked, /8,640/);
+  s.shop.crops = CONFIG.online.railCrops; assert.equal(rail().blocked, null); assert.equal(rail().price, CONFIG.online.railway);
+  s.orders = [{ id: 'freight', name: 'The railway', price: 0 }]; CA.deliverOrders(s); CA.collectParcels(s); assert.equal(s.railBuild, S.dayOf(s) + CONFIG.online.railDays); assert.match(rail().blocked, /Being built/);
+  for (let i = 0; i < CONFIG.online.railDays; i++) { s.minutes = (S.dayOf(s) - 1) * 1440 + 21 * 60; S.sleep(s); }
+  assert.ok(s.freightOpen && s.freightCut && s.truck4?.freight && !s.railBuild, 'built: the station, the freight bay');
+  const o = newFarm(2); o.freightOpen = true; assert.equal(CA.catalog(o).find(i => i.id === 'freight').group, 'Stations', 'an old farm keeps its railway as it was'); assert.ok(CA.catalog(o).some(i => i.id === 'warehouse'), 'and is offered the shop');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
