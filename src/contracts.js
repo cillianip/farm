@@ -14,6 +14,7 @@ import { salePrice, formatMoney, earn, tally } from './economy.js';
 import { dayOf, inBayOf, objTiles, chestTiles, contractsOn } from './sim.js';
 import { scoville } from './genetics.js';
 import { creditMove, creditOf } from './bank.js';
+import { shopOpen } from './shop.js';   // Build 402
 
 const K = () => CONFIG.contracts;
 const BUYERS = { any: ['A grocer', 'A greengrocer chain', 'A hotel kitchen', 'A school kitchen', 'A hospital kitchen'], root: ['A soup kitchen', 'A crisp maker'], gourd: ['A restaurant', 'A soup kitchen'], vine: ['A juice bar', 'A pickling works'],
@@ -23,11 +24,14 @@ const TRAIT_AND = { regrow: 'and regrow', frostHardy: 'and are frost-hardy', gol
 const FAMILY_WORDS = { root: 'roots', gourd: 'gourds', vine: 'vine fruit', grain: 'grain', bush: 'berries', flower: 'flowers', tree: 'tree fruit' };
 const hasTrait = (sp, k) => k === 'regrow' ? !!sp?.genome.regrow : k === 'bounty' ? !!sp?.genome.traits?.multiHarvest : !!sp?.genome.traits?.[k];
 
+// Build 402: once the online shop is open the board posts nothing new (buyers order through the shop); contracts taken
+// before run on to their date as they always did
+const posting = state => contractsOn(state) && !shopOpen(state);
 export function contractsOf(state) {
   const C = state.contracts || (state.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 });
-  if (contractsOn(state) && !C.offers.length && C.offerDay !== dayOf(state)) refillOffers(state);   // the first offers come with the board (Build 237: bought, after the truck)
-  if (contractsOn(state) && !C.wanted && C.wantedDay !== dayOf(state)) refreshWanted(state);   // and the first wanted notice
-  if (contractsOn(state) && C.bulkDay !== dayOf(state)) refreshBulk(state);   // Build 237: and, once you've filled a few, a bulk order
+  if (posting(state) && !C.offers.length && C.offerDay !== dayOf(state)) refillOffers(state);   // the first offers come with the board (Build 237: bought, after the truck)
+  if (posting(state) && !C.wanted && C.wantedDay !== dayOf(state)) refreshWanted(state);   // and the first wanted notice
+  if (posting(state) && C.bulkDay !== dayOf(state)) refreshBulk(state);   // Build 237: and, once you've filled a few, a bulk order
   return C;
 }
 export const contractTier = state => Math.min(K().qty.length - 1, Math.floor((state.contracts?.standing || 0) / K().tierEvery));
@@ -198,6 +202,7 @@ const hasPallet = state => palletTiles(state).length || state.carriedThing?.kind
 export function acceptContract(state, id) {
   const C = contractsOf(state), i = C.offers.findIndex(o => o.id === id), isW = C.wanted?.id === id, isB = C.bulk?.id === id; if (i < 0 && !isW && !isB) return { ok: false, msg: 'That offer has gone' };
   if (!contractsOn(state)) return { ok: false, msg: 'You need the contract board first' };
+  if (shopOpen(state)) return { ok: false, msg: 'The board takes no new contracts now: buyers order through the online shop' };   // Build 402
   if (isW && !fitting(state, C.wanted).length) return { ok: false, msg: 'Nothing you grow fits it yet: breed one first' };
   if (isB && C.active.some(c => c.bulk)) return { ok: false, msg: 'One bulk order at a time' };
   if (!isB && C.active.filter(c => !c.bulk).length >= contractSlots(state)) return { ok: false, msg: `You can run ${contractSlots(state) === 1 ? 'one contract' : contractSlots(state) + ' contracts'} at a time: standing brings more` };
@@ -238,8 +243,8 @@ export function contractNight(state) {
   out.paid = Math.round(out.paid * 100) / 100;
   state.money = Math.max(0, Math.round((state.money + out.paid) * 100) / 100);
   noteSold(state);   // Build 237: what you sell of each crop a night, for the size of a bulk order
-  if (contractsOn(state)) { const had = C.wanted?.id; refreshWanted(state); if (C.wanted && C.wanted.id !== had) out.lines.push(`A wanted notice is up on the board: ${specText(state, C.wanted)}.`); }
-  if (contractsOn(state)) { const hb = C.bulk?.id; refreshBulk(state); if (C.bulk && C.bulk.id !== hb) out.lines.push(`A bulk order is up on the board: ${specText(state, C.bulk)}, ${formatMoney(contractValue(C.bulk))} all told.`); }
-  if (contractsOn(state)) { refillOffers(state); if (C.offers.length) out.lines.push(`${C.offers.length} ${C.offers.length === 1 ? 'contract offer is' : 'contract offers are'} on the board in the bay.`); }
+  if (posting(state)) { const had = C.wanted?.id; refreshWanted(state); if (C.wanted && C.wanted.id !== had) out.lines.push(`A wanted notice is up on the board: ${specText(state, C.wanted)}.`); }
+  if (posting(state)) { const hb = C.bulk?.id; refreshBulk(state); if (C.bulk && C.bulk.id !== hb) out.lines.push(`A bulk order is up on the board: ${specText(state, C.bulk)}, ${formatMoney(contractValue(C.bulk))} all told.`); }
+  if (posting(state)) { refillOffers(state); if (C.offers.length) out.lines.push(`${C.offers.length} ${C.offers.length === 1 ? 'contract offer is' : 'contract offers are'} on the board in the bay.`); }
   return out;
 }

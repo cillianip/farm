@@ -4711,6 +4711,13 @@ await test('Build 401: food through the online shop: a crate of food on a rack i
   s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ ...jam }] }; assert.match(S.loadVan(s).msg, /bought/, 'an unbought crate stays'); s.carrying = null; s.carriedCrate = null;
   const m = s.money, r = S.vanNight(s); assert.ok(r?.shop); assert.equal(Math.round((s.money - m) * 100), Math.round(c.sold.value * 100)); assert.equal(s.van.bed.length, 0);
 });
+await test('Build 402: grow time leans to the longer parent the rarer the parents are, spread by its length (no floor); once the online shop opens the contract board posts nothing new, contracts already taken run on', async () => {
+  const mk = (k, tr = {}) => ({ ...G.WILD_BASES[k], traits: { ...tr } }), med = (a, b) => { const v = []; for (let i = 0; i < 1500; i++) { const r = G.cross(a, b, 5000 + i); if (r.child) v.push(r.child.growHours); } v.sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
+  const plain = med(mk('carrot'), mk('wheat')), rare = med(mk('carrot', { golden: true, glowing: true }), mk('wheat', { golden: true, glowing: true, multiHarvest: true }));
+  assert.ok(rare > plain + 1, `rare parents lean long (${plain.toFixed(1)} → ${rare.toFixed(1)})`);
+  const s = newFarm(1); s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.contracts = { offers: [{ id: 1 }], active: [{ id: 9 }], next: 2, standing: 0 }; s.contracts.on = true;
+  S.buildWarehouse(s); S.openShop(s); assert.equal(s.contracts.offers.length, 0, 'the offers come down'); assert.equal(s.contracts.active.length, 1, 'a taken one runs on');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -351,6 +351,12 @@ export function cross(a, b, seed, opts = {}) {
         let d = vb - va; if (d > 180) d -= 360; if (d < -180) d += 360;
         if (r() < 0.5) { from = r() < 0.5 ? 'A' : 'B'; v = from === 'A' ? va : vb; }
         else { from = 'blend'; v = va + d * r.range(0.3, 0.7) + r.gauss() * G.numericNoise * 60; }
+      } else if (spec.k === 'growHours') {
+        // Build 402: grow time leans long, the more so the rarer the parents (a rare crop is a commitment), and spreads
+        // with its length: a slow crop's children differ by hours, a quick one's by minutes. No floor: still a spread
+        const sk = Math.max(0, Math.min(1, (rarityScore(A) + rarityScore(B)) / 2 / CONFIG.tiers.thresholds.legendary)) * G.growSkew, lng = Math.max(va, vb), sht = Math.min(va, vb);
+        if (r() < 0.5) { v = r() < 0.5 + sk / 2 ? lng : sht; from = v === va ? 'A' : 'B'; }
+        else { from = 'blend'; const u = -G.overshoot + (1 + 2 * G.overshoot) * Math.pow(r(), 1 / (1 + 2 * sk)), v0 = sht + (lng - sht) * u; v = v0 + r.gauss() * G.growNoise * Math.max(v0, 3); }
       } else {
         if (r() < 0.5) { from = r() < 0.5 ? 'A' : 'B'; v = from === 'A' ? va : vb; }
         // anywhere from a bit short of one parent to a bit past the other (Build 101): a child can outgrow both, so the

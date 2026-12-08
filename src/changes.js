@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 402, lines: ["Breeding: a cross's grow time leans to its slower parent, more so", "the rarer the parents: rare crops take time. It still varies", "Once the online shop opens, the contract board posts no new contracts"] },
   { build: 401, lines: ["Kitchen food sells through the online shop too: rack a crate of it,", "and once it is bought it goes in the van, not the truck", "Items and crates say how they go out: by truck or by the van"] },
   { build: 400, lines: ["Far buyers: with the railway, the online shop takes orders from far away", "A far order pays more and goes on a named train; near ones go by truck", "The shop's screen shows near and far orders apart"] },
   { build: 399, lines: ["The online shop: Outgrow the town now asks for two full trucks, not three", "Done, a warehouse comes into the catalogue (Online). It replaces the town:", "crates on its racks are listed, buyers order whole crates over time,", "and you take each one bought to the truck by the next night", "The railway comes after: sell 8,640 crops online, then buy it and build it", "The third truck now comes with the shop"] },

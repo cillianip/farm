@@ -18,7 +18,9 @@ export const shopOpen = state => !!state.shop?.open;
 // opening: buyers to match what the farm already sells, in goods' worth
 export function openShop(state) {
   const S = ensureShop(state); if (S.open) return false; const H = ledger(state).history || [], days = H.filter(d => d.sale > 0);
-  const avg = days.length ? days.reduce((a, d) => a + d.sale, 0) / days.length : 0; S.demand = Math.round(Math.max(O().demandFloor, avg * O().demandStart)); S.open = true; S.openedDay = dayOf(state); return true;
+  const avg = days.length ? days.reduce((a, d) => a + d.sale, 0) / days.length : 0; S.demand = Math.round(Math.max(O().demandFloor, avg * O().demandStart)); S.open = true; S.openedDay = dayOf(state);
+  const C = state.contracts; if (C) { C.offers = []; C.wanted = null; C.bulk = null; }   // Build 402: the board's open offers come down; contracts already taken run on
+  return true;
 }
 // what a crate's goods fetch at the town's full price, stars and all
 export const goodsWorth = (state, c) => r2((c?.items || []).reduce((a, it) => a + (isFoodItem(it) ? (isFrozen(it, state.minutes) || isPoor(it) ? 0 : (it.each || 0) * freshness(it, state.minutes)) : salePrice(state, it)) * (it.qty || 1), 0));   // Build 401: food at what the grocer pays for it fresh
