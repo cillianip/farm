@@ -3585,7 +3585,7 @@ await test('Build 301: Excellent needs starred crops and is reachable in every d
 await test('Build 302: no code hides behind a comment: in every source file, nothing after a // reads like code (a note put mid-line swallows the rest of that line)', async () => {
   const fs = await import('node:fs'), url = await import('node:url'), path = await import('node:path'), root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..');
   const files = [...fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js')).map(f => 'src/' + f), ...fs.readdirSync(path.join(root, 'src/render')).filter(f => f.endsWith('.js')).map(f => 'src/render/' + f)];
-  const CODE = /([\w\]\)]\.\w+\(|\w\.\w+\s*[+\-*]?=[^=>]|\b(const|var) \w+\s*=|\blet \w+\s*=|\) => |\)\s*\{\s*\w|\w\([\d'"`[{]|\b\w+: [\[{]\s*\w+:|\b\w+: \{ \w+: )/, bad = [];
+  const CODE = /([\w\]\)]\.\w+\(|\w\.\w+\s*[+\-*]?=[^=>]|\b(const|var) \w+\s*=|\blet \w+\s*=|\) => |\)\s*\{\s*\w|\w\([\d'"`[{]|\b\w+: [\[{]\s*\w+:|\b\w+: \{ \w+: |\bif \([^)]*\)\s*(break|continue|return)\b|\bfor \((const|let) |\b(break|continue);)/, bad = [];   // Build 401: and an if, a for, a break hidden behind a note
   for (const f of files) fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((line, i) => {
     let idx = -1; for (const m of line.matchAll(/\/\//g)) { const before = line.slice(0, m.index), odd = c => (before.split(c).length - 1) % 2; if (odd("'") || odd('"') || odd('`') || before.endsWith('\\') || before.endsWith(':')) continue; idx = m.index; break; }
     if (idx >= 0 && line.slice(0, idx).trim() && CODE.test(line.slice(idx + 2))) bad.push(`${f}:${i + 1}: ${line.slice(idx, idx + 100)}`); });
@@ -4696,6 +4696,20 @@ await test('Build 400: far buyers come with the railway: they pay 0.25 more on t
   s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: 24 }] }; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; S.rackPut(s, R.x, R.y);
   const c2 = S.shelvedCrates(s)[0].c; s.shop.farPool = 1e6; S.shopTick(s, 0.001); assert.ok(c2.sold?.far);
   s.minutes = (c2.sold.day - 1) * 1440 + 21 * 60; const rep = S.sleep(s); assert.ok(rep.shop?.missed >= 1); assert.ok(!c2.sold, 'cancelled, listed again');
+});
+await test('Build 401: food through the online shop: a crate of food on a rack is listed at what the grocer pays fresh; bought, it goes on the van (never the truck, never by train) and is paid at the van\'s run; items and crates say how they go out', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.van = { level: 0, bed: [] }; S.parkVan(s); S.buildWarehouse(s); S.openShop(s);
+  s.freightOpen = true; s.truck4 = { level: 0, bed: [], freight: true }; S.parkTruck(s, 3);
+  const jam = { kind: 'dish', dish: 'jam', name: 'Strawberry Jam', grade: 2, each: 12, colours: [[350, 0.6, 0.4]], qty: 6 };
+  assert.equal(S.shipWay(jam), 'van'); assert.equal(S.shipWay({ kind: 'crop', species: sp }), 'truck'); assert.equal(S.shipWay({ items: [jam] }), 'van');
+  const R = W.WH_RACKS[0]; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ ...jam }] }; assert.ok(S.rackPut(s, R.x, R.y).ok);
+  const c = S.shelvedCrates(s)[0].c; assert.equal(S.goodsWorth(s, c), 72);
+  s.shop.farPool = 1e6; s.shop.pool = 0; S.shopTick(s, 0.001); assert.ok(!c.sold, 'far buyers want crops');
+  s.shop.pool = 100; S.shopTick(s, 0.001); assert.ok(c.sold && !c.sold.far); assert.match(S.saleWords(s, c), /van/);
+  S.rackTake(s, R.x, R.y); const Ts = S.truckSpotOf(s, 0); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1; assert.match(S.loadTruck(s).msg, /van/, 'not the truck');
+  const Vs = S.vanStop(s); s.player.x = Vs.x - 0.4; s.player.y = Vs.y + 1; const v = S.loadVan(s); assert.ok(v.ok, v.msg); assert.ok(s.van.bed[0].sold);
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ ...jam }] }; assert.match(S.loadVan(s).msg, /bought/, 'an unbought crate stays'); s.carrying = null; s.carriedCrate = null;
+  const m = s.money, r = S.vanNight(s); assert.ok(r?.shop); assert.equal(Math.round((s.money - m) * 100), Math.round(c.sold.value * 100)); assert.equal(s.van.bed.length, 0);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

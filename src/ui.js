@@ -360,6 +360,7 @@ export class UI {
     } else if (it.kind === 'withered' || it.kind === 'pulled') {
       html += `<div class="pc-note">${it.kind === 'pulled' ? 'Dug up before it ripened. It won\'t grow again.' : 'Dried out and died in the bed.'} Drop it in the compost bin: it rots down into fertiliser.</div>`;
     }
+    { const way = S.shipWay(it); if (way) html += `<div class="pc-row"><span>Goes out</span><span>${S.SHIP_WORDS[way]}</span></div>`; }   // Build 401: how it leaves the farm
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; } card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
     card.style.left = Math.min(gw - card.offsetWidth - 8, Math.max(8, screenX - card.offsetWidth / 2)) + 'px';

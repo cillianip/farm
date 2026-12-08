@@ -10,6 +10,7 @@ import { noteVan } from './ladder.js';
 import { earn } from './economy.js';
 import { machineTiles, lineNet, dcrateCount, crateHolds, crateKind, dayOf, demandFactor, pileItem, beltTier } from './sim.js';
 import { addItem } from './items.js';
+import { shopOpen, deliverBed } from './shop.js';   // Build 401: food through the online shop
 
 const V = () => CONFIG.kitchen.van, K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100;
@@ -27,24 +28,26 @@ export const isFoodItem = it => it?.kind === 'dish';
 export const foodCrate = o => (o?.items || []).some(isFoodItem);
 export const produceCrate = o => (o?.items || []).some(it => !isFoodItem(it));
 // a crate goes on the van: from your hands (the small van only), or from the forks
-function onVan(state, items) { const bed = state.van.bed = state.van.bed || []; bed.push({ items }); return bed.length; }
+function onVan(state, items, sold) { const bed = state.van.bed = state.van.bed || []; bed.push({ items, ...(sold ? { sold } : {}) }); return bed.length; }   // Build 401: a bought crate keeps its order
+const NOT_BOUGHT = 'Only a crate a buyer has bought goes out now: set it on a rack in the warehouse to sell it';
 export function loadVan(state, dry = false) {   // Build 367: dry, only whether it would go on
   if (state.carrying !== 'dcrate' || !state.carriedCrate) return fail('Carry a crate to the van');
   if (!state.van) return fail('No van');
   if (vanDist(state, state.player.x, state.player.y) > CONFIG.player.reach + 0.3) return fail('Too far');
   const c = state.carriedCrate; if (!dcrateCount(c)) { if (dry) return { ok: true }; state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }
   if (produceCrate(c)) return fail('Crops go on the truck: the van takes food');
+  if (shopOpen(state) && !c.sold) return fail(NOT_BOUGHT);
   if (state.van.level > 0) return fail(`The ${vanTier(state).name.toLowerCase()}'s floor is too high to lift a crate onto by hand: load it with the forklift`);
   if (vanLoaded(state) >= vanSlots(state)) return fail(`The van is full: ${vanSlots(state)} crates`); if (dry) return { ok: true };
-  const n = onVan(state, c.items); state.carriedCrate = null; state.carrying = null;
+  const n = onVan(state, c.items, c.sold); state.carriedCrate = null; state.carrying = null;
   return { ok: true, msg: '', float: `Loaded ${n} / ${vanSlots(state)}` };
 }
 export function forkLoadVan(state) {
   const f = state.forklift; if (!f?.mounted) return fail(''); if (!state.van) return fail('No van');
   if (vanDist(state, state.player.x, state.player.y) > CONFIG.player.reach + 0.8) return fail('Too far');
-  let n = 0, crops = 0;
-  for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (produceCrate(c)) { crops++; continue; } if (vanLoaded(state) >= vanSlots(state)) break; onVan(state, c.items); f.crates.splice(i, 1); n++; }
-  if (!n) return fail(crops ? 'Crops go on the truck: the van takes food' : f.crates.length ? (vanLoaded(state) >= vanSlots(state) ? `The van is full: ${vanSlots(state)} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
+  let n = 0, crops = 0, unsold = 0;
+  for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (produceCrate(c)) { crops++; continue; } if (shopOpen(state) && !c.sold) { unsold++; continue; } if (vanLoaded(state) >= vanSlots(state)) break; onVan(state, c.items, c.sold); f.crates.splice(i, 1); n++; }
+  if (!n) return fail(unsold ? NOT_BOUGHT : crops ? 'Crops go on the truck: the van takes food' : f.crates.length ? (vanLoaded(state) >= vanSlots(state) ? `The van is full: ${vanSlots(state)} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
   return { ok: true, msg: '', float: `Loaded ${n}: ${vanLoaded(state)} / ${vanSlots(state)}`, n };
 }
 // a crate pusher on the van's pad: each full crate of food touching it goes on the van while it has a slot, an empty set down in its place
@@ -55,9 +58,9 @@ export function vanPusherPass(state) {
   for (const { x, y, t } of machineTiles(state, 'pusher')) {
     if (t.obj.off || !inVanPad(x, y) || !pw.on.has(y * w.w + x)) continue;
     for (const c of vanPusherCrates(state, x, y)) {
-      if (dcrateCount(c.t.obj) < crateHolds(state) || produceCrate(c.t.obj)) continue;
+      if ((shopOpen(state) ? !c.t.obj.sold : dcrateCount(c.t.obj) < crateHolds(state)) || produceCrate(c.t.obj)) continue;   // Build 401: once the shop is open, a bought crate, full or not
       if (vanLoaded(state) >= vanSlots(state)) return n;
-      onVan(state, c.t.obj.items); c.t.obj = { kind: 'dcrate', items: [] }; n++;
+      onVan(state, c.t.obj.items, c.t.obj.sold); c.t.obj = { kind: 'dcrate', items: [] }; n++;
     }
   }
   return n;
@@ -73,7 +76,8 @@ export function vanPrice(state, items, at = state.minutes, note = false) {
 // The night: the van drives off with what is on it and pays (Build 252: as it all stood when it came, the evening before;
 // Build 260: only what sold at full price counts for the ladder). What fetched nothing is thrown away.
 export function vanNight(state) {
-  if (!state.van) return null; const items = vanItems(state); if (!items.length) return null;
+  if (!state.van) return null; let shop = null; if (state.van.bed?.some(c => c.sold)) { const d = deliverBed(state, state.van.bed); state.van.bed = d.keep; shop = d; state.stats.bestVanNight = Math.max(state.stats.bestVanNight || 0, d.n); }   // Build 401: the shop's food orders, paid at their price
+  const items = vanItems(state); if (!items.length) return shop?.n ? { total: shop.value, count: shop.count, lines: [], left: 0, shop: true } : null;
   const at = (dayOf(state) - 1) * 1440 - (24 - K().vanHour) * 60, out = vanPrice(state, items, at, true); state.stats.bestVanNight = Math.max(state.stats.bestVanNight || 0, (state.van.bed || []).length); state.van.bed = [];   // Build 386: slots that went out, for the notebook
   if (!out.count) return out.left ? out : null;
   state.money = r2(state.money + out.total); earn(state, 'kitchen', out.total); state.stats.sold = (state.stats.sold || 0) + out.count;
