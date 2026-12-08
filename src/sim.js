@@ -2187,8 +2187,8 @@ function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which s
     for (let i = load.length - 1; i >= 0; i--) {
       const it = load[i]; if (it.product && !(it.g && compostable(state, it.g))) continue;
       const room = compostCap(state) - compostCount(state, cp); if (room <= 0) break;
-      const take = Math.min(room, it.qty), sp0 = it.g ? null : it.species, have = cp.inputs.find(p => p.species === sp0 && (p.q || 0) === (it.q || 0));
-      if (have) have.qty += take; else cp.inputs.push({ species: sp0, q: it.q || 0, qty: take });
+      const take = Math.min(room, it.qty), sp0 = it.g ? null : it.species, u0 = !it.g && it.u ? 1 : 0, have = cp.inputs.find(p => p.species === sp0 && (p.q || 0) === (it.q || 0) && (p.u || 0) === u0);
+      if (have) have.qty += take; else cp.inputs.push({ species: sp0, q: it.q || 0, qty: take, ...(u0 ? { u: 1 } : {}) });   // Build 405: unripe stays unripe
       it.qty -= take; moved += take; if (!it.qty) load.splice(i, 1);
     }
   }
@@ -3278,9 +3278,9 @@ export function addToCompost(state, slotIndex, n = 1, cp = state.compost) {
   const chk = canCompost(state, cp); if (!chk.ok) return chk;
   const room = compostCap(state) - compostCount(state, cp);
   const take = removeFromSlot(state.inventory, slotIndex, Math.min(n, room));
-  const species = it.kind === 'crop' ? it.species : null, q = it.q || 0;
-  const have = cp.inputs.find(i => i.species === species && (i.q || 0) === q);
-  if (have) have.qty += take.qty; else cp.inputs.push({ species, q, qty: take.qty });
+  const species = it.kind === 'crop' ? it.species : null, q = it.q || 0, u = it.kind === 'crop' && it.u ? 1 : 0;   // Build 405: unripe stays unripe, in the heap and out of it
+  const have = cp.inputs.find(i => i.species === species && (i.q || 0) === q && (i.u || 0) === u);
+  if (have) have.qty += take.qty; else cp.inputs.push({ species, q, qty: take.qty, ...(u ? { u: 1 } : {}) });
   const name = species ? state.species[species]?.name || 'crop' : it.kind === 'pulled' ? 'plant' : it.kind === 'withered' ? 'withered plant' : 'spoiled food';
   return { ok: true, msg: '', float: `+${take.qty} ${name}`, added: take.qty, full: compostCount(state, cp) >= compostCap(state) };
 }
@@ -3288,7 +3288,7 @@ export function addToCompost(state, slotIndex, n = 1, cp = state.compost) {
 export function takeFromCompost(state, index, cp = state.compost) {
   const inp = cp.inputs[index]; if (!inp) return fail('');
   if (cp.running || cp.ready) return fail('The lid is shut');
-  const item = inp.species ? { kind: 'crop', species: inp.species, q: inp.q || 0, qty: 1 } : { kind: 'withered', qty: 1 };
+  const item = inp.species ? { kind: 'crop', species: inp.species, q: inp.q || 0, qty: 1, ...(inp.u ? { u: 1 } : {}) } : { kind: 'withered', qty: 1 };
   if (addItem(state.inventory, item)) return fail('Your pockets are full');
   inp.qty--; if (inp.qty <= 0) cp.inputs.splice(index, 1);
   return { ok: true, msg: '' };

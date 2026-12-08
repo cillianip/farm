@@ -4731,6 +4731,12 @@ await test('Build 403: the cold room: milk and meat crates list only on its rack
   S.rackTake(s, CR.x, CR.y); const Ts = S.truckSpotOf(s, 0); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1; assert.match(S.loadTruck(s).msg, /refrigerated/);
   s.truck.cold = true; assert.ok(S.loadTruck(s).ok, 'onto the refrigerated truck');
 });
+await test('Build 405: an unripe crop put in the compost bin comes back out unripe (by hand or off a belt), never ripened by it', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; s.player.x = 20; s.player.y = 20; s.compost = s.compost || { inputs: [] }; s.compost.inputs = []; delete s.compost.running; delete s.compost.ready;
+  s.inventory.slots[3] = { kind: 'crop', species: sp, q: 0, qty: 2, u: 1 }; const r = S.addToCompost(s, 3, 1); assert.ok(r.ok, r.msg); assert.equal(s.compost.inputs[0].u, 1);
+  s.inventory.slots[3] = { kind: 'crop', species: sp, q: 0, qty: 1 }; S.addToCompost(s, 3, 1); assert.equal(s.compost.inputs.length, 2, 'ripe and unripe kept apart');
+  s.inventory.slots = s.inventory.slots.map((it, i) => i < 2 ? it : null); assert.ok(S.takeFromCompost(s, 0).ok); assert.ok(s.inventory.slots.some(it => it?.kind === 'crop' && it.u), 'out as it went in');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

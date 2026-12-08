@@ -50,6 +50,9 @@ const T = CONFIG.tile * CONFIG.scale;   // CSS pixels per tile
 function drawFacing(ctx, img, x, y, w, h, flip) { if (!flip) return ctx.drawImage(img, x, y, w, h); ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, w, h); ctx.restore(); }
 const FLY_SECS = 0.65;
 const barrowHere = s => !!s.barrow && (s.barrow.at === 'market') === !!s.market?.at;   // Build 331: the barrow goes to the market with you, and can be left there
+// Build 405: a farmer's action as a guest sees it: it arrives some fifteen times a second; between packets it runs on at
+// its own pace (to its end, never past), so the bar and the swing go smoothly rather than in steps
+const liveAct = a => a && a.at != null ? { ...a, t: Math.min(a.dur, a.t + (performance.now() - a.at) / 1000) } : a;
 const FORK = { lift: 0.4, rise: 0.4, load: 0.85 };   // Build 98: seconds the forks take to lift a crate, to rise to the truck's bed, and the whole load
 // Build 92: where a pushed barrow stands, so its handle ends sit in the player's hands (in world pixels from the player's
 // position: the player sprite's feet are 3 below it, the hands 6 above it to the side, 4 above it facing up or down).
@@ -1157,6 +1160,7 @@ export class Game {
   }
   actionTick(dt) {
     if (!this.action) return false;
+    if (this.action.slot != null && this.selected !== this.action.slot) { this.action = null; this.mouseHeld = false; this.coop?.markDirty(); return false; }   // Build 405: another pocket picked mid-way: the action stops, nothing done
     { const a = this.action; a.t += dt; if (a.period && a.t >= a.nextSound && a.nextSound < a.dur - 0.08) { a.nextSound += a.period; this.sound.play(ACTION_SOUND[a.type]); } if (a.t >= a.dur) this.finishAction(); }
     return true;
   }
@@ -1823,7 +1827,7 @@ export class Game {
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
     { const E = this.emoteOf(null, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, p.x, p.y, cx, cy, now) }); }   // Build 310: over everything
-    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); if (me?.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, me.act, p.x, p.y, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
+    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); if (me?.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, liveAct(me.act), p.x, p.y, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
@@ -1957,7 +1961,7 @@ export class Game {
       forklift: P.fork ? { ...F, mounted: true } : F?.mounted ? { ...F, mounted: false } : F, barrow: P.bar ? { ...B, held: true } : B?.held ? { ...B, held: false } : B };
     const u = CONFIG.scale, frame = P.moving ? Math.floor((P.walkT || 0) * 7) % 4 : 0, px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
     const E = P.emoLocal ? this.emoteOf(null, now) : this.emoteOf(P, now);   // Build 310: their emote, or yours as a guest
-    try { setPlayerLook(P.look || 0); this.action = P.act ? { ...P.act, slot: 0 } : null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame, E); }
+    try { setPlayerLook(P.look || 0); this.action = P.act ? { ...liveAct(P.act), slot: 0 } : null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame, E); }
     finally { Object.assign(this, keep); setPlayerLook(look0); }
   }
   // Build 270: what you last ate, on you: hot (red cheeks, sweat running off), salty (a thought of water), warmed through
