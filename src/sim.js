@@ -1600,7 +1600,7 @@ export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes) 
   for (const { x, y } of sprinklerTiles(state)) {
     if (!sprinklerFed(state, x, y)) continue;   // dry (no line to the well) or the flow runs out before it
     const R = sprinklerTier(tileAt(w, x, y).obj).radius, clean = pipeClean(state, x, y) ? 1 : 0;   // Build 349: through a filter, clean
-    let sprayed = false;
+    let sprayed = false, mine = 0, beds = 0;   // Build 407: what this one did, for its card
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       const t = tileAt(w, x + dx, y + dy);
       if (!t?.tilled || t.crop?.dead) continue;
@@ -1608,10 +1608,10 @@ export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes) 
       if (!t.spray && m < S0.idealMin) t.spray = true;   // dropped out of the band: the sprinkler turns to it
       if (!t.spray) continue;
       const add = Math.min(rate, topTo - m);
-      if (add > 0) { wetBed(t, add, clean); water += add; sprayed = true; }
+      if (add > 0) { wetBed(t, add, clean); water += add; mine += add; beds++; sprayed = true; }
       if (moistureOf(t) >= topTo - 1e-9) t.spray = false;
     }
-    if (sprayed) tileAt(w, x, y).obj.sprayUntil = state.minutes + Math.max(3, dtMinutes * 2);
+    { const o = tileAt(w, x, y).obj; if (sprayed) o.sprayUntil = state.minutes + Math.max(3, dtMinutes * 2); const d = dayOf(state); if (o.wDay !== d) { o.wDay = d; o.wPours = 0; } o.wPours += mine / S0.waterPerPour; o.wBeds = beds; o.wAt = state.minutes; }   // Build 407: its pours today and the beds it is wetting now
   }
   const pours = water / S0.waterPerPour;
   state.water = state.water || { pours: 0 }; state.water.pours += pours;

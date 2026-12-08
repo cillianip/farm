@@ -182,7 +182,10 @@ export class Coop {
       if (!at) { this.sendPanel(C); return C.link.send({ t: 'toast', msg: 'That changed just now: try again' }); }
       if (m.type === 'click' || m.type === 'contextmenu') at.dispatchEvent(new MouseEvent(m.type, { bubbles: true, cancelable: true, shiftKey: !!m.shift, button: m.type === 'contextmenu' ? 2 : 0, ...at0(body, at) }));
       else { if (at.type === 'checkbox' || at.type === 'radio') at.checked = !!m.value; else at.value = m.value; at.dispatchEvent(new Event(m.type, { bubbles: true })); }
-      if (m.type !== 'input' && R.openPanel) R.refresh();
+      // Build 407: a click that plays something in the panel (a row lit as bought, a price floating off) is sent as it
+      // stands, so the guest sees it too; the panel is rebuilt a moment later, as the host's own is
+      const fx = !!body.querySelector('.bought, .cat-float');
+      if (m.type !== 'input' && R.openPanel) { if (fx) setTimeout(() => this.panelRefresh(C), 900); else R.refresh(); }
     });
     if (m.type !== 'input') { if (C.hoverPath) this.panelHoverAt(C, C.hoverPath); this.sendPanel(C); } this.touched(C, true);
   }

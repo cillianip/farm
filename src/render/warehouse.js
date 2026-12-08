@@ -146,3 +146,16 @@ export function whColdBack(end = 0, unit = false) {
 export const whColdFront = () => sprite('whcfront', 16, 6, P => { P.rect(0, 0, 16, 6, '#e3e9ee'); for (let x = 3; x < 16; x += 5) P.rect(x, 0, 1, 5, '#cbd5de'); P.rect(0, 4, 16, 1, '#5d8fc0'); P.rect(0, 5, 16, 1, '#9fb0bf'); });
 // clear plastic strips hung in the door: you walk through them
 export const whStripCurtain = () => sprite('whstrip', 16, 16, P => { for (let x = 1; x < 16; x += 3) { P.rect(x, 0, 2, 15, 'rgba(200,225,240,0.45)'); P.rect(x, 0, 1, 15, 'rgba(255,255,255,0.5)'); } P.rect(0, 0, 16, 1, '#7d8b98'); });
+// Build 407: the cold room in the catalogue: a white insulated box, a snowflake on it
+export const whColdIcon = () => sprite('whcicon', 16, 16, P => {
+  P.rect(1, 14, 14, 2, 'rgba(30,25,20,0.25)'); P.rect(1, 4, 14, 11, '#eef2f5'); for (let x = 4; x < 15; x += 4) P.rect(x, 5, 1, 9, '#d3dce4');
+  P.rect(0, 3, 16, 2, '#8ea6bb'); P.rect(1, 12, 14, 1, '#5d8fc0'); P.rect(1, 14, 14, 1, '#9fb0bf');
+  P.rect(7, 6, 1, 5, '#5d8fc0'); P.rect(5, 8, 5, 1, '#5d8fc0'); P.px(6, 7, '#5d8fc0'); P.px(8, 7, '#5d8fc0'); P.px(6, 9, '#5d8fc0'); P.px(8, 9, '#5d8fc0');
+});
+// the refrigeration unit in the catalogue: a truck with a white insulated box, the cooling unit on its front
+export const whReeferIcon = () => sprite('whricon', 16, 16, P => {
+  P.rect(1, 14, 14, 2, 'rgba(30,25,20,0.25)'); P.rect(1, 5, 10, 7, '#eef2f5'); P.rect(1, 5, 10, 1, '#ffffff'); P.rect(1, 9, 10, 1, '#5d8fc0'); P.rect(1, 11, 10, 1, '#9fb0bf');
+  P.rect(8, 2, 4, 3, '#7d8b98'); P.px(9, 3, '#2f3a44'); P.px(10, 3, '#2f3a44');
+  P.rect(11, 7, 4, 5, '#4f8fcf'); P.rect(12, 8, 2, 2, '#bfe9f7'); P.rect(0, 12, 15, 1, '#5c6273');
+  for (const x of [3, 12]) { P.rect(x - 1, 12, 3, 3, '#2a2a2a'); P.px(x, 13, '#8b93a6'); }
+});

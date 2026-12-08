@@ -4748,6 +4748,12 @@ await test('Build 406: sprinklers keep their beds in the just-right band through
   const est = S.growHoursLeft(m, tile, tile.crop, sp.genome); let h = 0; while (tile.crop.growth < 100 && h < 3000) { tile.moisture = 60; tile.crop.health = 100; S.tick(m, 60); m.minutes += 60; h++; }
   assert.ok(Math.abs(est - h) <= 2, `estimate ${est} h, grown in ${h} h`);
 });
+await test('Build 407: a sprinkler keeps count of its pours today and the beds it is wetting, for its card', async () => {
+  const s = S.makeModelFarm(), w = s.world, sp0 = S.sprinklerTiles(s)[0], o = W.tileAt(w, sp0.x, sp0.y).obj, R = S.sprinklerTier(o).radius;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const t = W.tileAt(w, sp0.x + dx, sp0.y + dy); if (t?.tilled) t.moisture = 20; }
+  S.sprinklerPass(s, 20); assert.ok(o.wBeds > 0 && o.wPours > 0, 'watering, counted'); assert.equal(o.wDay, S.dayOf(s));
+  const p0 = o.wPours; S.sprinklerPass(s, 20); assert.ok(o.wPours > p0, 'adds up through the day');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
