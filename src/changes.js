@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 411, lines: ["Water in litres: a bed holds 5 L, the can 14 L, a tank 2,000 L", "The water filter needs little pressure and cleans 60 L an hour, day and night", "A water tank ends the pressure: a pump beside it pushes its water on,", "so a filter fills a tank all night and the sprinklers draw on it by day", "Tanks you already have still let the pressure through"] },
   { build: 410, lines: ["The online shop counts orders a day, a crate each: better crates earn more", "Each day is busier or quieter, and the shop says which", "A crop's card shows what clean water and a yield fertiliser add to its harvest"] },
   { build: 409, lines: ["Fixed: the notebook stayed up on the title screen after a co-op game ended"] },
   { build: 408, lines: ["The shop's website, at the warehouse desk: build your page,", "design its banner (a name, colours, a logo) and publish it:", "the shop pays more and draws more buyers, and it shows by how much", "The water filter says the pressure it needs and how much reaches it"] },

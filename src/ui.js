@@ -175,7 +175,7 @@ export class UI {
       const m = Math.round(S.moistureOf(tile)), st = S.moistureState(tile);
       const col = { dry: '#c98a3c', moist: '#7fb04a', wet: '#3f8fd6', soggy: '#5a4ea8' }[st];
       const note = { dry: 'Too dry to grow. Water it.', moist: 'Growing slowly. A little more water.', wet: 'Just right.', soggy: 'Waterlogged: roots can\'t breathe.' }[st];
-      html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${st}</span></div>${bar(m, col, [CONFIG.soil.idealMin, CONFIG.soil.idealMax])}<div class="pc-note">${note}</div>`;   // Build 406: the just-right band marked
+      html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${S.litres(m).toFixed(2)} of ${CONFIG.soil.bedLitres} L · ${st}</span></div>${bar(m, col, [CONFIG.soil.idealMin, CONFIG.soil.idealMax])}<div class="pc-note">${note}</div>`;   // Build 406: the just-right band marked
       if (m > 0) html += `<div class="pc-row"><span>Water in it now</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
       if (tile.fert) html += `<div class="pc-row"><span>Fertiliser</span><span>${esc(tile.fert.name)}</span></div><div class="pc-note">${esc(fertDescribe(tile.fert))}</div>`;
     }
@@ -210,7 +210,7 @@ export class UI {
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
-        if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>` + traitRows(sp, s);
+        if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>` + traitRows(sp, s);
       }
     }
     if (tile.t === 'seedrack' && S.activeTray(s)) {
@@ -270,7 +270,7 @@ export class UI {
       html += `<div class="pc-row"><span>Eat</span><span>+${Math.round(hunger)} food · +${energy} energy</span></div>`;
       html += sp.sterile ? `<div class="pc-row"><span>On the rack</span><span>nothing (sterile)</span></div>` : `<div class="pc-row"><span>On the rack</span><span>${lo === hi ? lo : `${lo}–${hi}`} seeds</span></div>`;
       html += `<div class="pc-row"><span>Dried</span><span>${formatMoney(salePrice(s, { ...it, kind: 'product', product: 'dried' }))} · ${+dryHours(sp).toFixed(1)} h</span></div>`;   // Build 393: one line
-      html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>`;
+      html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>`;
       html += `<div class="pc-note">Click yourself to eat it. Drop it in the crate to sell.</div>`;
     } else if ((it.kind === 'egg' || it.kind === 'milk' || it.kind === 'butter' || it.kind === 'meat') && sp) {   // Build 368: what the farm's animal food is worth and what it is for
       const each = salePrice(s, it), fed = `${esc(sp.name)}-fed${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
@@ -314,7 +314,7 @@ export class UI {
       html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
       html += `<div class="pc-row"><span>Grows in</span><span>${gameAndReal(g.growHours)}</span></div>`;   // Build 397: game time
       html += `<div class="pc-row"><span>Harvest</span><span>${g.count} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div>`;
-      html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${S.poursPerDay(g)} pours/day</span></div>`;
+      html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>`;
       html += `<div class="pc-note">Click a tilled bed to plant.</div>`;
     } else if (it.kind === 'fert') {
       const n = fertGrade(it.fert);
@@ -331,7 +331,7 @@ export class UI {
     } else if (it.kind === 'desal') {   // Build 349
       html += `<div class="pc-row"><span>Pressure needed</span><span>${CONFIG.clean.desal.draw} (tiles of flow)</span></div><div class="pc-note">Set it on the pipe with a pump before it: the pressure pushes the water through. Water past it comes out clean: crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more.</div>`;
     } else if (it.kind === 'cistern') {
-      html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.clean.cistern.holds} pours</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
+      html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.clean.cistern.holds.toLocaleString()} L</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
     } else if (it.kind === 'fueltank') {
       html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.fueltank.holds} cans</span></div><div class="pc-note">Set it beside a generator: it keeps that one topped up. Fill it by hand.</div>`;   // Build 247 (Build 358)
     } else if (it.kind === 'solar' || it.kind === 'battery' || it.kind === 'cable') {   // Build 358
@@ -357,7 +357,7 @@ export class UI {
     } else if (it.kind === 'pipe') {
       html += `<div class="pc-row"><span>Lays</span><span>one tile a section</span></div><div class="pc-note">Start beside the well and run it out to the field, over clear ground or under a bed: laid on a tilled bed it runs beneath, and the bed stays yours to plant. Fed pipe shows a blue core. The hoe picks a section up from open ground; under a bed, flatten the bed first.</div>`;
     } else if (it.kind === 'tool' && it.tool === 'can') {
-      html += `<div class="pc-row"><span>Water</span><span>${s.can.water} / ${s.can.capacity} pours</span></div>${bar(s.can.water / s.can.capacity * 100, '#3f8fd6')}<div class="pc-note">Fill it at the well. One pour per bed. A second pour on a wet bed waterlogs it: turn it with the hoe.</div>`;
+      html += `<div class="pc-row"><span>Water</span><span>${(s.can.water * S.L_PER_POUR()).toFixed(1)} / ${(s.can.capacity * S.L_PER_POUR()).toFixed(1)} L</span></div>${bar(s.can.water / s.can.capacity * 100, '#3f8fd6')}<div class="pc-note">Fill it at the well. A pour is ${S.L_PER_POUR()} L, a bed's watering. A second pour on a wet bed waterlogs it: turn it with the hoe.</div>`;   // Build 411: litres
     } else if (it.kind === 'tool' && it.tool === 'hoe') {
       html += `<div class="pc-row"><span>Level</span><span>${S.hoeLevel(s) + 1} · ${S.hoeSeconds(s)}s a bed</span></div><div class="pc-row"><span>Energy</span><span>${S.hoeEnergy(s)} a bed</span></div><div class="pc-note">Tills grass, and flattens an empty bed back to grass. Turns a waterlogged bed. Digs up a plant: a seed comes back as a seed, anything bigger is pulled up for the compost. Lifts pipe, line, belt and any machine from open ground; pipe and line under a bed come up once the bed is flattened.</div>`;
     } else if (it.kind === 'withered' || it.kind === 'pulled') {
@@ -2031,7 +2031,7 @@ export class UI {
       if (report.contracts?.paid) { row('Contracts', money(report.contracts.paid), report.contracts.paid >= 0 ? 'up' : 'down'); net += report.contracts.paid; }
       if (report.bank?.paid) { row('Bonds came due', money(report.bank.paid), 'up'); net += report.bank.paid; }
       if (report.exchange?.divs) { row('Dividends', money(report.exchange.divs), 'up'); net += report.exchange.divs; }
-      if (report.water) { row(`Water · ${plural(report.water.pours, 'pour', 'pours')}`, money(-report.water.bill), 'down'); net -= report.water.bill; }
+      if (report.water) { row(`Water · ${Math.round(report.water.pours * S.L_PER_POUR()).toLocaleString()} L`, money(-report.water.bill), 'down'); net -= report.water.bill; }
       if (report.fuelBill?.bill) { row(`Fuel delivery · ${plural(Math.round(report.fuelBill.cans), 'can', 'cans')}`, money(-report.fuelBill.bill), 'down'); net -= report.fuelBill.bill; }   // Build 315
       if (report.loan?.taken) { row('The bank took its share', money(-report.loan.taken), 'down'); net -= report.loan.taken; }
       if (led.children.length > 1 || !sold && led.children.length) row('The night', money(Math.round(net * 100) / 100), `total ${net >= 0 ? 'up' : 'down'}`);
@@ -3503,7 +3503,7 @@ export function traitNotes(sp, state = null) {
   const g = sp.genome, out = [];
   if (g.family === 'grain') out.push({ word: 'grain', good: 1, why: 'hens and cows eat it as it is; the mill makes flour of it for bread' });   // Build 371: say so
   if (S.ripensOf(state, sp)) out.push({ word: 'ripens on plant', good: null, why: '+1 ★ at peak' });   // Build 346 (393: a fact of the crop, not a gene: no arrow)
-  if (g.thirst < 0.3) out.push({ word: 'low water', good: 1, why: 'fewer pours a day' });
+  if (g.thirst < 0.3) out.push({ word: 'low water', good: 1, why: 'drinks less' });
   else if (g.thirst > 0.7) out.push({ word: 'thirsty', good: -1, why: 'dries the bed fast' });
   if (g.hardiness > 0.7) out.push({ word: 'hardy', good: 1, why: 'rarely withers' });
   else if (g.hardiness < 0.3) out.push({ word: 'fragile', good: -1, why: 'withers when dry or soggy' });

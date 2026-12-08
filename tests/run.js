@@ -4772,6 +4772,25 @@ await test('Build 410: the shop counts orders a day, a crate each: a dearer crat
   const days = new Set(); for (let d = 0; d < 30; d++) { s.minutes = d * 1440 + 600; days.add(Math.round(S.shopToday(s) * 100)); } assert.ok(days.size > 10 && [...days].every(v => Math.abs(v) <= 25), 'each day its own');
   const old = newFarm(2); old.shop = { open: true, demand: 900, pool: 300, reviews: [], log: [] }; assert.equal(S.ensureShop(old).perDay, 9, 'an older shop counts orders');
 });
+await test('Build 411: water in litres: the filter costs little pressure and cleans 60 L an hour; a tank ends the pressure, and past it a pump pushes its water to sprinklers, which draw it down; an older tank lets the pressure through', async () => {
+  const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y), y0 = 16;
+  for (let x = 35; x <= 43; x++) { const t = T(x, y0); t.obj = null; t.crop = null; t.tilled = false; t.pipe = true; }
+  const lay = () => { s.pipeRev = (s.pipeRev || 0) + 1; };
+  T(36, y0).obj = { kind: 'desal' }; T(38, y0).obj = { kind: 'cistern', water: 0, clean: 0, lit: 1 }; T(42, y0).obj = { kind: 'sprinkler', level: 0 }; lay();
+  for (let dx = -1; dx <= 1; dx++) for (const dy of [-1, 1]) { const t = T(42 + dx, y0 + dy); t.obj = null; t.pipe = false; t.tilled = true; t.moisture = 20; t.crop = null; }
+  assert.ok(S.desalRunning(s, 36, y0), 'the well\'s own pressure runs the filter'); assert.ok(!S.sprinklerFed(s, 42, y0), 'past an empty tank, nothing');
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; for (let i = 0; i < 60; i++) S.cisternTick(s, 1);
+  const tank = T(38, y0).obj; assert.ok(Math.abs(tank.water - 60) < 0.5, `the filter fills it at 60 L an hour (${tank.water})`); assert.ok(S.cisternClean(tank));
+  assert.ok(!S.sprinklerFed(s, 42, y0), 'water in it, but no pump after it'); T(39, y0).obj = { kind: 'pump', level: 0 }; lay();
+  assert.ok(S.sprinklerFed(s, 42, y0), 'a pump beside the tank pushes its water on'); assert.ok(S.pipeClean(s, 42, y0), 'clean, as the tank is');
+  const before = tank.water; S.sprinklerPass(s, 20, new Map()); assert.ok(tank.water < before, 'the sprinklers draw the tank down'); assert.ok(T(41, y0 - 1).cw > 0.5, 'and the beds get clean water (mixed with what was in them)');
+  tank.water = 0.001; lay(); assert.ok(!S.sprinklerFed(s, 42, y0), 'a dry tank: they wait');
+  // no tank: clean up to the filter's rate, the rest brackish
+  T(38, y0).obj = null; T(39, y0).obj = null; T(37, y0).obj = { kind: 'pump', level: 0 }; lay(); assert.ok(S.sprinklerFed(s, 42, y0)); for (let dx = -1; dx <= 1; dx++) for (const dy of [-1, 1]) { const t = T(42 + dx, y0 + dy); t.moisture = 20; t.cw = 0; }
+  const fb = new Map([[y0 * w.w + 36, 2]]); S.sprinklerPass(s, 20, fb); const cws = [-1, 0, 1].flatMap(dx => [-1, 1].map(dy => T(42 + dx, y0 + dy).cw)); assert.ok(cws.some(v => v > 0.5) && cws.some(v => v < 0.5), 'clean as far as 2 L goes');
+  // an older tank: in litres, and it lets the pressure through
+  const o = newFarm(2), ot = W.tileAt(o.world, 30, 30); ot.obj = { kind: 'cistern', water: 20, clean: 1 }; S.migrate(o); assert.ok(ot.obj.lit && ot.obj.pass && ot.obj.water === 35, 'converted, and passes the pressure');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

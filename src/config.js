@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 410,
+  build: 411,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -22,7 +22,7 @@ export const CONFIG = {
   // Soil moisture 0–100 %. Each pour adds waterPerPour; the sun takes evaporationPerHour; a night takes nightDry.
   // Plants grow between growMin and 100 %, fastest between idealMin and idealMax; drought stress below droughtBelow,
   // waterlogging (roots suffocate) above soggyAbove. A second pour on a wet bed waterlogs it; the hoe turns it dry.
-  soil: { waterPerPour: 35, evaporationPerHour: 2, nightDry: 15, rainMoisture: 85, rainPerHour: 8,   // Build 388: rain by day waters this much an hour, up to rainMoisture
+  soil: { bedLitres: 5, waterPerPour: 35, evaporationPerHour: 2, nightDry: 15, rainMoisture: 85, rainPerHour: 8,   // Build 388: rain by day waters this much an hour, up to rainMoisture
     growMin: 20, idealMin: 40, idealMax: 85, droughtBelow: 15, soggyAbove: 90,
     // The thirst gene (0–1): a plant drinks uptakePerHour × thirst from its tile while growing, and reads the soil
     // thirstShift × (0.5 − thirst) wetter than it is, so low-thirst plants grow in drier beds and need fewer pours.
@@ -126,7 +126,12 @@ export const CONFIG = {
   // salt down: rainKeep is the share of it left) yields up to `yield` more. Brackish water to drink quenches, then leaves you
   // thirsty sooner (the salty effect, `drink`). The filter is a machine on the pipe, powered by line under it; the tank
   // stands on pipe, fills from it (`fillPerHour` pours an hour) and catches `rain` pours on a wet day.
-  clean: { yield: 0.25, rainKeep: 0.3, drink: { mins: 120, power: 0.6 }, desal: { price: 900, draw: 12 }, cistern: { price: 350, holds: 40, fillPerHour: 6, rain: 20 } },
+  // Build 411 (WATER.md): litres. A bed full to 100% holds soil.bedLitres. The filter costs `draw` of the pressure and
+  // cleans up to `lph` litres an hour, running all the time water reaches it. A tank holds `holds` litres, fills from
+  // pressured pipe at up to `lineLph` (clean if a filter before it, up to what the filter has to spare) and with `rain` a
+  // wet night; it ends the line's pressure: past it only `outHead` (enough to reach a pump beside it), and only while it
+  // has water. A tank set before build 411 (o.pass) lets the pressure through as tanks did, in litres now
+  clean: { yield: 0.25, rainKeep: 0.3, drink: { mins: 120, power: 0.6 }, desal: { price: 900, draw: 2, lph: 60 }, cistern: { price: 350, holds: 2000, lineLph: 240, rain: 100, outHead: 2, sip: 0.5, oldHolds: 40 } },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
   butcher: { meatMult: 14, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }] },   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it   // Build 354: meatMult 14 (was 8), so meat pays a little better than eggs
   // Build 360: cows. Shut until the farm has sold `gate`. A barn houses `perBarn` cattle; a cow eats `eats` grain a night and,

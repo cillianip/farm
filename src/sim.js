@@ -332,6 +332,7 @@ export function migrate(state) {
   renameBred(state);
   if (!state.compost) state.compost = { inputs: [], running: null, ready: null, readyCount: 0 };
   if (!state.water) state.water = { pours: 0 };
+  for (const t of state.world?.tiles || []) if (t.obj?.kind === 'cistern' && !t.obj.lit) { t.obj.water = Math.round((t.obj.water || 0) * L_PER_POUR() * 100) / 100; t.obj.lit = 1; t.obj.pass = 1; }   // Build 411: a tank set before litres: its water in litres, and it lets the pressure through as it did
   if (!state.pipesGifted && sprinklerTiles(state).length) { addItem(state.chest, { kind: 'pipe', qty: 2 * CONFIG.pipe.packSize }); state.pipesGifted = true; }   // sprinklers set before pipes existed: the plumber left two packs in the chest
   for (const sp of Object.values(state.species)) if (sp.genome && sp.genome.vigor === undefined) sp.genome.vigor = 0;   // the vigour gene arrived in Build 37
   for (const sp of Object.values(state.species)) {   // sugar and skin arrived in Build 67: a known base gets its own, a bred species the middle of its parents'
@@ -555,7 +556,7 @@ export function tick(state, dtMinutes, opts = {}) {
   }
   // sprinklers: day and night (Build 406), a pour for any bed in reach the moment it dries below the band
   if (!opts.asleep) {
-    sprinklerPass(state, dtMinutes); cisternTick(state, dtMinutes); const hr0 = hourOf(state);
+    { const fb = filterBudgets(state, dtMinutes); sprinklerPass(state, dtMinutes, fb); cisternTick(state, dtMinutes, fb); } const hr0 = hourOf(state);
     if (Math.floor((now - dtMinutes) / 60) !== Math.floor(now / 60) && hr0 >= CONFIG.time.wakeHour && hr0 < 20) machinePass(state);   // planters work once an hour
     planterTick(state, dtMinutes);   // planters swing a drill out to one bed at a time (Build 98)
     pickerTick(state, dtMinutes);   // pickers work all the time you are awake, one crop per swing of the boom
@@ -1041,7 +1042,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.belt) return fail('Not on a belt');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0, lit: 1 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     const dry = !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here' : '';
     return { ok: true, msg: dry || (item.kind === 'desal' && !desalRunning(state, x, y) ? `No pressure: it pushes the water through with ${CONFIG.clean.desal.draw} tiles of flow, ${headAt(state, x, y)} reach here. A pump before it adds more` : ''), float: 'Set' };
   }
@@ -1522,7 +1523,7 @@ export function pumpTiles(state) { const w = state.world, out = []; for (let y =
 export function pressure(state) {
   const net = pipeNet(state), h = humidityOf(state);
   if (net.pressure && net.pressureH === h) return net.pressure;
-  const w = state.world, idx = (x, y) => y * w.w + x, head = new Map(), on = new Set(), wet = new Set(), pumpsOn = new Set(), filters = new Set();
+  const w = state.world, idx = (x, y) => y * w.w + x, head = new Map(), on = new Set(), wet = new Set(), pumpsOn = new Set(), filters = new Set(), tanks = new Set(), lab = new Map(), outLab = new Map();   // Build 411: lab, where a tile's water comes from: the tank (T) or the filter (F) it passed last
   let pumps = 0, running = 0, fed = 0;
   const order = [...net.set].sort((a, b) => net.dist.get(a) - net.dist.get(b));
   const next = i => { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i), out = []; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d + 1) out.push(k); } return out; };
@@ -1531,7 +1532,7 @@ export function pressure(state) {
   // Build 308: the pump on a tile: its own, or the water tower any of whose tiles it is (its head joins once, where the water first reaches it)
   const pumpOn = i => { const t = w.tiles[i], o = t.obj; if (isPump(t) && !o.wt) return { t, k: i }; if (isWaterTower(o) || isBigPart(o)) { const ax = o.wt ? i % w.w : o.ax, ay = o.wt ? (i - i % w.w) / w.w : o.ay, a = tileAt(w, ax, ay); if (isWaterTower(a?.obj)) return { t: a, k: idx(ax, ay), tower: true }; } return null; }, towers = new Set();
   const need = new Map();
-  const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : isDesal(t) && !t.obj.off ? CONFIG.clean.desal.draw : 0; if (out.length) n += 1 + out.reduce((a, k) => a + needOf(k), 0); if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };
+  const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : isDesal(t) && !t.obj.off ? CONFIG.clean.desal.draw : 0; if (out.length && !breaksPressure(t)) n += 1 + out.reduce((a, k) => a + needOf(k), 0); else if (breaksPressure(t)) n = 1; if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };   // Build 411: a tank only asks to be reached
   const give = (k, v) => { if (v > 0) head.set(k, (head.get(k) || 0) + v); };
   const exits = order.filter(i => net.dist.get(i) === 1);
   for (const i of exits) head.set(i, Math.floor(CONFIG.pump.wellHead / exits.length));
@@ -1540,6 +1541,9 @@ export function pressure(state) {
     if (hIn > 0) wet.add(i);
     if (isSprinkler(t)) { fed++; const d = sprinklerTier(t.obj).draw; if (hIn >= d) { on.add(i); r -= d; } }
     if (isDesal(t) && !t.obj.off && hIn >= CONFIG.clean.desal.draw) { filters.add(i); r -= CONFIG.clean.desal.draw; }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
+    { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i); let L0 = null; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d - 1 && outLab.has(k)) { L0 = outLab.get(k); if (wet.has(k)) break; } }   // Build 411: the water's source, from the tile it came from
+      L0 = L0 || { T: null, F: null }; lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null } : filters.has(i) ? { T: L0.T, F: i } : L0); }
+    if (breaksPressure(t)) { tanks.add(i); r = (t.obj.water || 0) > 0.01 ? CONFIG.clean.cistern.outHead : 0; }   // Build 411: water falls into the tank and stops pushing: past it, only enough to reach a pump beside it, while it has water
     { const P = pumpOn(i); if (P && !towers.has(P.k)) { if (!P.tower) pumps++; if (hIn > 0 && pumpRunning(state, P.t)) { running++; pumpsOn.add(P.k); r += pumpHead(state, P.t.obj); if (P.tower) { towers.add(P.k); pumps++; } } } }
     const out = next(i); if (!out.length || r <= 1) continue;
     if (out.length === 1) { give(out[0], r - 1); continue; }
@@ -1550,7 +1554,7 @@ export function pressure(state) {
     const each = Math.floor(left / kids.length); left -= each * kids.length;
     kids.forEach(([k], j) => give(k, got[j] + each + (j === kids.length - 1 ? left : 0)));
   }
-  net.pressure = { head, on, wet, fed, pumps, running, pumpsOn, filters }; net.pressureH = h;
+  net.pressure = { head, on, wet, fed, pumps, running, pumpsOn, filters, tanks, lab, outLab }; net.pressureH = h;
   return net.pressure;
 }
 // Build 349: clean water. A water filter on the pipe, switched on, cleans what passes it (Build 350: run by the flow's own
@@ -1561,23 +1565,36 @@ export const desalRunning = (state, x, y) => isDesal(tileAt(state.world, x, y)) 
 const CLEAN = new WeakMap();
 export function cleanPipes(state) {
   const net = pipeNet(state), P = pressure(state), L = lineNet(state), hit = CLEAN.get(state); if (hit && hit.P === P && hit.L === L) return hit.set;
-  const w = state.world, set = new Set(), order = [...net.set].filter(i => P.wet.has(i)).sort((a, b) => net.dist.get(a) - net.dist.get(b));
-  for (const i of order) { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i);
-    if (desalRunning(state, x, y)) { set.add(i); continue; }
-    const up = N4.map(([dx, dy]) => (y + dy) * w.w + x + dx).filter(k => net.dist.get(k) === d - 1 && P.wet.has(k)); if (up.length && up.every(k => set.has(k))) set.add(i); }
+  const w = state.world, set = new Set();   // Build 411: clean where it passed a running filter (and no tank since), or comes from a tank of clean water
+  for (const i of net.set) { if (!P.wet.has(i)) continue; const L = P.outLab.get(i) || {}, T = L.T != null ? w.tiles[L.T]?.obj : null; if (L.F != null || (T && cisternClean(T))) set.add(i); }
   CLEAN.set(state, { P, L, set }); return set;
 }
 export const pipeClean = (state, x, y) => cleanPipes(state).has(y * state.world.w + x);
 // Build 349: the water tank. On pipe it fills from the flow, as clean as the water reaching it; rain tops it up clean.
 // You drink from it and fill the can there. o.water in pours, o.clean its clean share
 export const isCistern = t => t?.obj?.kind === 'cistern';
-export function fillCistern(o, add, clean) { const H = CONFIG.clean.cistern.holds, w = o.water || 0, n = Math.max(0, Math.min(H - w, add)); if (n <= 0) return 0; o.clean = Math.round(((o.clean || 0) * w + clean * n) / (w + n) * 1000) / 1000; o.water = Math.round((w + n) * 100) / 100; return n; }
-export function cisternTick(state, dtMinutes) {
-  for (const { x, y, t } of objTiles(state, 'cistern')) if (pipeFed(state, x, y)) fillCistern(t.obj, CONFIG.clean.cistern.fillPerHour * dtMinutes / 60, pipeClean(state, x, y) ? 1 : 0);
+export const breaksPressure = t => isCistern(t) && !t.obj.pass;   // Build 411: a tank set since build 411
+export const L_PER_POUR = () => CONFIG.soil.bedLitres * CONFIG.soil.waterPerPour / 100;   // a pour in litres (1.75)
+export const litres = pct => pct * CONFIG.soil.bedLitres / 100;   // a bed's water, % points to litres
+// Build 411: where the water on a pipe tile comes from: { T: the tank it last passed, F: the running filter (none since a tank) }
+export const waterSource = (state, x, y) => pressure(state).outLab.get(y * state.world.w + x) || { T: null, F: null };
+const tankEmptied = (state, before, o) => { if ((before > 0.01) !== ((o.water || 0) > 0.01)) state.pipeRev = (state.pipeRev || 0) + 1; };   // running dry or filling again changes the pressure past it
+export function drawTank(state, o, L) { const b = o.water || 0, n = Math.max(0, Math.min(b, L)); o.water = Math.round((b - n) * 1000) / 1000; tankEmptied(state, b, o); return n; }
+// Build 411: what each running filter can clean in `dtMinutes`, in litres: sprinklers after it take from it first, then the tanks it fills
+export function filterBudgets(state, dtMinutes) { const m = new Map(); for (const k of pressure(state).filters) m.set(k, CONFIG.clean.desal.lph * dtMinutes / 60); return m; }
+export function fillCistern(o, add, clean, state = null) { const b0 = o.water || 0, H = CONFIG.clean.cistern.holds, w = o.water || 0, n = Math.max(0, Math.min(H - w, add)); if (n <= 0) return 0; o.clean = Math.round(((o.clean || 0) * w + clean * n) / (w + n) * 1000) / 1000; o.water = Math.round((w + n) * 100) / 100; if (state) tankEmptied(state, b0, o); return n; }
+// Build 411: in litres. A tank on pressured pipe fills at up to lineLph; through a filter, clean, as far as the filter has
+// to spare after its sprinklers; else brackish
+export function cisternTick(state, dtMinutes, budgets = filterBudgets(state, dtMinutes)) {
+  const P = pressure(state), w = state.world;
+  for (const { x, y, t } of objTiles(state, 'cistern')) { if (!pipeFed(state, x, y)) continue; const L = P.lab.get(y * w.w + x) || {}, want = CONFIG.clean.cistern.lineLph * dtMinutes / 60;
+    let got = 0; if (L.F != null) { const b = budgets.get(L.F) || 0, n = Math.min(want, b); budgets.set(L.F, b - n); got = fillCistern(t.obj, n, 1, state); }
+    else got = fillCistern(t.obj, want, L.T != null && cisternClean(w.tiles[L.T]?.obj) ? 1 : 0, state);
+    if (got > 0) { state.water = state.water || { pours: 0 }; state.water.pours += got / L_PER_POUR(); } }   // the line's water is billed as it goes in
 }
 export const cisternClean = o => (o?.clean || 0) >= 0.5;
-export function drinkCistern(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cistern') return fail(''); if ((state.thirst ?? 100) < 95 && (o.water || 0) < 1) return fail('The tank is empty'); const r = drink(state, cisternClean(o)); if (r.float !== 'Not thirsty') o.water = Math.round(Math.max(0, (o.water || 0) - 1) * 100) / 100; return r; }
-export function fillCanAt(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cistern') return fail(''); const C = state.can; if (C.water >= C.capacity) return fail('The can is already full'); const n = Math.min(C.capacity - C.water, Math.floor(o.water || 0)); if (n <= 0) return fail('The tank is empty'); fillCan(state, o.clean || 0, n); o.water = Math.round((o.water - n) * 100) / 100; return { ok: true, msg: '', float: `+${n} ${n === 1 ? 'pour' : 'pours'}${cisternClean(o) ? ' · clean' : ''}` }; }
+export function drinkCistern(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cistern') return fail(''); if ((state.thirst ?? 100) < 95 && (o.water || 0) < CONFIG.clean.cistern.sip) return fail('The tank is empty'); const r = drink(state, cisternClean(o)); if (r.float !== 'Not thirsty') drawTank(state, o, CONFIG.clean.cistern.sip); return r; }
+export function fillCanAt(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cistern') return fail(''); const C = state.can; if (C.water >= C.capacity) return fail('The can is already full'); const n = Math.min(C.capacity - C.water, Math.floor((o.water || 0) / L_PER_POUR())); if (n <= 0) return fail('The tank is empty'); fillCan(state, o.clean || 0, n); drawTank(state, o, n * L_PER_POUR()); return { ok: true, msg: '', float: `+${n} ${n === 1 ? 'pour' : 'pours'}${cisternClean(o) ? ' · clean' : ''}` }; }
 // a pump that adds to the flow: turning, and standing where the flow reaches
 export const pumpInFlow = (state, x, y) => pressure(state).pumpsOn.has(y * state.world.w + x);
 // Build 308: water reaches it: a pump's own tile, or any of a water tower's four
@@ -1593,13 +1610,14 @@ export const waterBill = pours => Math.round(pours * CONFIG.sprinkler.pricePerPo
 // One pass: a bed in reach that dries below the band is sprayed from then on, a pour's worth of water spread over
 // sprayMinutes, until it is a pour above the band (a bed with a withered plant is left alone). Called every tick with
 // the tick's minutes, so the soil darkens gradually and the meter counts the water, not the pours.
-export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes) {
+export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes, budgets = filterBudgets(state, dtMinutes)) {
   // Build 406: day and night (it ran only while you were awake, from Build 33: beds fell out of the band every night)
   const w = state.world, S0 = CONFIG.soil, rate = S0.waterPerPour / CONFIG.sprinkler.sprayMinutes * dtMinutes, topTo = Math.min(S0.idealMax, S0.idealMin + S0.waterPerPour);
-  let water = 0;
+  let water = 0; const P = pressure(state);
   for (const { x, y } of sprinklerTiles(state)) {
     if (!sprinklerFed(state, x, y)) continue;   // dry (no line to the well) or the flow runs out before it
-    const R = sprinklerTier(tileAt(w, x, y).obj).radius, clean = pipeClean(state, x, y) ? 1 : 0;   // Build 349: through a filter, clean
+    const R = sprinklerTier(tileAt(w, x, y).obj).radius, src = P.lab.get(y * w.w + x) || {}, tank = src.T != null ? w.tiles[src.T]?.obj : null;
+    // Build 411: past a tank it sprays the tank's water, while there is some; past a filter, clean up to what the filter makes
     let sprayed = false, mine = 0, beds = 0;   // Build 407: what this one did, for its card
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       const t = tileAt(w, x + dx, y + dy);
@@ -1607,8 +1625,10 @@ export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes) 
       const m = moistureOf(t);
       if (!t.spray && m < S0.idealMin) t.spray = true;   // dropped out of the band: the sprinkler turns to it
       if (!t.spray) continue;
-      const add = Math.min(rate, topTo - m);
-      if (add > 0) { wetBed(t, add, clean); water += add; mine += add; beds++; sprayed = true; }
+      let add = Math.min(rate, topTo - m), clean = 0;
+      if (add > 0 && tank) { add = drawTank(state, tank, litres(add)) / S0.bedLitres * 100; clean = cisternClean(tank) ? 1 : 0; }
+      else if (add > 0 && src.F != null) { const b = budgets.get(src.F) || 0, need = litres(add), c = Math.min(b, need); budgets.set(src.F, b - c); clean = c / need; }
+      if (add > 0) { wetBed(t, add, clean); if (!tank) water += add; mine += add; beds++; sprayed = true; }
       if (moistureOf(t) >= topTo - 1e-9) t.spray = false;
     }
     { const o = tileAt(w, x, y).obj; if (sprayed) o.sprayUntil = state.minutes + Math.max(3, dtMinutes * 2); const d = dayOf(state); if (o.wDay !== d) { o.wDay = d; o.wPours = 0; } o.wPours += mine / S0.waterPerPour; o.wBeds = beds; o.wAt = state.minutes; }   // Build 407: its pours today and the beds it is wetting now
@@ -2956,7 +2976,7 @@ export function sleep(state, opts = {}) {
   state.rainToday = report.rain;
   { const [lo, hi] = report.rain ? CONFIG.weather.humidityRain : report.weather?.heat ? CONFIG.weatherEvents.heat.humidity : CONFIG.weather.humidityRange; state.humidity = Math.round(r.range(lo, hi)); report.humidity = state.humidity; }
   for (const t of w.tiles) if (t.tilled) { if (report.rain) { t.moisture = Math.max(t.moisture || 0, CONFIG.soil.rainMoisture); t.cw = Math.round((1 - (1 - (t.cw || 0)) * CONFIG.clean.rainKeep) * 1000) / 1000; } else t.moisture = Math.max(0, (t.moisture || 0) - CONFIG.soil.nightDry); }   // Build 349: rain washes the salt down
-  if (report.rain) for (const { t } of objTiles(state, 'cistern')) fillCistern(t.obj, CONFIG.clean.cistern.rain, 1);   // and fills the water tanks
+  if (report.rain) for (const { t } of objTiles(state, 'cistern')) fillCistern(t.obj, CONFIG.clean.cistern.rain, 1, state);   // and fills the water tanks (Build 411: in litres)
   state.bird.today = 0;
   // close the day's ledger: field facts at bedtime, then the sale
   const L = ledger(state), D = L.today;

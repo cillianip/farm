@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import * as W from './world.js';
 import { BUILDINGS } from './world.js';
-import { pileItem, objTiles, parkTruck, parkVan, makeBarrow, makeForklift, extraCount, fitPockets, kitchenShown, kitchenOpen, labelOf, setUpKitchen, rungBlock, rungState, needWords, machinesOwned, machinePrice } from './sim.js';
+import { L_PER_POUR, pileItem, objTiles, parkTruck, parkVan, makeBarrow, makeForklift, extraCount, fitPockets, kitchenShown, kitchenOpen, labelOf, setUpKitchen, rungBlock, rungState, needWords, machinesOwned, machinePrice } from './sim.js';
 import { makeSpecies, WILD_BASES, WILD_NAMES, gameHoursWord } from './genetics.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem } from './items.js';
@@ -69,7 +69,7 @@ export function catalog(state) {
     // Build 188: the second level, once every tray is in: all of them dry twice as fast
     { id: 'tray2', group: 'Stations', family: 'Drying tray', tier: 'II', upgrade: true, name: 'Drying tray II', effect: `Every tray on the seed rack dries ${CONFIG.seedRack.tray2.speed}× as fast, so seeds come off it twice as often`, level: state.seedRack.level || pendingCount(state, 'tray2') ? 'owned' : '',
       price: CONFIG.seedRack.tray2.price, blocked: state.seedRack.level || pendingCount(state, 'tray2') ? 'You have it' : trays < TRAY_MAX ? `Fit all ${TRAY_MAX} trays first` : null },
-    { id: 'can', group: 'Tools', name: 'Bigger watering can', effect: canLvl < CAN_LEVELS.length - 1 ? `${CAN_LEVELS[canLvl]} → ${CAN_LEVELS[canLvl + 1]} pours per fill` : `${CAN_LEVELS[canLvl]} pours per fill`, level: `${canLvl + 1} / ${CAN_LEVELS.length}`,
+    { id: 'can', group: 'Tools', name: 'Bigger watering can', effect: canLvl < CAN_LEVELS.length - 1 ? `${CAN_LEVELS[canLvl] * L_PER_POUR()} → ${CAN_LEVELS[canLvl + 1] * L_PER_POUR()} L per fill` : `${CAN_LEVELS[canLvl] * L_PER_POUR()} L per fill`, level: `${canLvl + 1} / ${CAN_LEVELS.length}`,
       price: CAN_PRICES[canLvl] ?? 0, blocked: canLvl >= CAN_LEVELS.length - 1 ? 'Biggest can' : null },
     { id: 'crate', group: 'Stations', name: 'Crate extension', effect: `Crate holds ${state.crate.capacity + crates * CRATE_STEP - (state.crate.extensions || 0) * CRATE_STEP + CRATE_STEP} crops`, level: `${crates} / ${CRATE_MAX}`,
       price: r2(CRATE_BASE * Math.pow(CRATE_GROWTH, crates)), blocked: crates >= CRATE_MAX ? 'Fully extended' : null },
@@ -78,7 +78,7 @@ export function catalog(state) {
   ];
   for (const [lv, tier] of CONFIG.sprinkler.tiers.entries()) {
     const id = lv ? 'sprinkler' + lv : 'sprinkler', owned = sprinklerCount(state, lv) + pendingCount(state, id), n = (2 * tier.radius + 1) ** 2 - 1;
-    items.push({ id, group: 'Water', family: 'Sprinkler', tier: ['I', 'II', 'III'][lv], name: tier.name, effect: `Waters the ${n} beds around it · drinks ${tier.draw} of the flow · ${formatMoney(CONFIG.sprinkler.pricePerPour)} a pour`, level: owned ? `${owned} owned` : '', price: tier.price, blocked: null });
+    items.push({ id, group: 'Water', family: 'Sprinkler', tier: ['I', 'II', 'III'][lv], name: tier.name, effect: `Waters the ${n} beds around it · drinks ${tier.draw} of the flow · ${formatMoney(CONFIG.sprinkler.pricePerPour / L_PER_POUR())} a litre`, level: owned ? `${owned} owned` : '', price: tier.price, blocked: null });
   }
   for (const [lv, tier] of CONFIG.pump.tiers.entries()) {
     const owned = pumpCount(state, lv) + pendingCount(state, 'pump' + lv);
@@ -90,8 +90,8 @@ export function catalog(state) {
     items.push({ id: 'line', group: 'Power', name: `Power line ×${PW.line.packSize}`, effect: 'Wire on posts: carries power from a generator, one tile a section, over open ground or under a bed. Pickers and hoppers stand on it', level: '', price: PW.line.packPrice, blocked: null });
     items.push({ id: 'cover', group: 'Tools', name: `Bed covers ×${CONFIG.cover.packSize}`, effect: `A fleece pegged over a bed: frost, hail and storm wind pass it by, rain and sprinklers still water it. Cold, frost, snow and storms slow a crop down; under a cover it grows at nearly its usual speed. In fine weather a cover costs a tenth of its growth, so take it off again (the hoe), or let a cover rail do it`, level: '', price: CONFIG.cover.price * CONFIG.cover.packSize });
     items.push({ id: 'fuel', group: 'Power', name: `Fuel ×${CONFIG.fuel.packSize}`, effect: `A can runs a generator or an engine for a night · pour it in by hand, a generator's tank holds ${CONFIG.power.generator.tiers.map(t => t.tank).join(' / ')} by its tier`, level: '', price: CONFIG.fuel.price * CONFIG.fuel.packSize, blocked: null });
-    items.push({ id: 'desal', group: 'Water', name: 'Water filter', effect: `Set on the pipe, it takes the salt out of the well's water: every sprinkler and water tank past it on the line gets clean water. Crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more. The flow's own pressure pushes the water through it: it needs a pressure of ${CONFIG.clean.desal.draw} (tiles of flow) where it stands, so it wants a pump before it`, level: owned('desal'), price: CONFIG.clean.desal.price, blocked: null });   // Build 349
-    items.push({ id: 'cistern', group: 'Water', name: 'Water tank', effect: `Set on the pipe, it fills from the line (clean if a water filter stands before it) and from the rain: ${CONFIG.clean.cistern.holds} pours. Drink from it, fill the can at it`, level: owned('cistern'), price: CONFIG.clean.cistern.price, blocked: null });
+    items.push({ id: 'desal', group: 'Water', name: 'Water filter', effect: `Set on the pipe, it takes the salt out of the well's water, up to ${CONFIG.clean.desal.lph} L an hour, day and night: sprinklers past it get clean water as far as that goes, and a water tank after it fills clean. Crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more. The flow's own pressure pushes the water through it: it needs a pressure of only ${CONFIG.clean.desal.draw} (tiles of flow) where it stands: the well's own will do close by`, level: owned('desal'), price: CONFIG.clean.desal.price, blocked: null });   // Build 349
+    items.push({ id: 'cistern', group: 'Water', name: 'Water tank', effect: `Holds ${CONFIG.clean.cistern.holds.toLocaleString()} L. Set on the pipe, it fills from the line (clean through a water filter before it) and from the rain. The water falls into it and stops pushing: anything after it on the pipe needs a pump beside it, and gets the tank's water while there is some. Drink from it, fill the can at it`, level: owned('cistern'), price: CONFIG.clean.cistern.price, blocked: null });
     // Build 383: the fuel tank is gone (a farm's own were bought back: see migrate)
     { const SO = CONFIG.solar, shut = (state.lifetime || 0) < SO.gate && !objTiles(state, 'solar').length && !objTiles(state, 'battery').length ? `Opens once the farm has sold ${formatMoney(SO.gate)} (so far ${formatMoney(state.lifetime || 0)})` : null;   // Build 358: solar (Build 359: late in the game)
       items.push({ id: 'solar', group: 'Power', name: 'Solar panel', effect: `Stands on solar cable and charges the batteries on it: up to ${SO.panel.power} kW in full sun (1 power is 1 kW), the most at noon, nothing at night, less under cloud and in winter. No fuel, nothing to fill`, level: owned('solar'), price: SO.panel.price, blocked: shut });
@@ -338,7 +338,7 @@ export function collectParcels(state) {
     else if (o.id === 'bin') { state.compost.level = Math.min(CONFIG.fertiliser.compostTiers.length - 1, (state.compost.level || 0) + 1); lines.push(`Bigger bin: holds ${CONFIG.fertiliser.compostTiers[state.compost.level].max}`); }
     else if (o.id === 'glass') { state.breeder.level = 1; lines.push('Second glass fitted: the bench breeds two pairs a night'); }
     else if (o.id === 'hoe') { state.hoe = state.hoe || { level: 0 }; state.hoe.level = Math.min(CONFIG.hoe.seconds.length - 1, state.hoe.level + 1); lines.push(`Sharper hoe: ${CONFIG.hoe.seconds[state.hoe.level]}s a bed`); }
-    else if (o.id === 'can') { state.can.level = Math.min(CAN_LEVELS.length - 1, (state.can.level || 0) + 1); state.can.capacity = CAN_LEVELS[state.can.level]; lines.push(`Bigger can: ${state.can.capacity} pours`); }
+    else if (o.id === 'can') { state.can.level = Math.min(CAN_LEVELS.length - 1, (state.can.level || 0) + 1); state.can.capacity = CAN_LEVELS[state.can.level]; lines.push(`Bigger can: ${state.can.capacity * L_PER_POUR()} L`); }
     else if (o.id === 'crate') { state.crate.extensions = (state.crate.extensions || 0) + 1; state.crate.capacity += CRATE_STEP; lines.push(`Crate holds ${state.crate.capacity}`); }
     else if (o.id === 'hands') { state.hands = state.hands || { level: 0 }; state.hands.level = Math.min(CONFIG.hands.dropSeconds.length - 1, state.hands.level + 1); lines.push(`Quick hands: ${CONFIG.hands.dropSeconds[state.hands.level]}s a crop`); }
     else if (o.id === 'pipe') { const it = { kind: 'pipe', qty: CONFIG.pipe.packSize }; const left = addItem(state.inventory, it); if (left && addItem(state.chest, { ...it, qty: left })) { keep.push(o); lines.push('Pipe: no room in your pockets or the chest'); continue; } lines.push(`Pipe ×${CONFIG.pipe.packSize}: lay it from the well, the hoe picks it up`); }
