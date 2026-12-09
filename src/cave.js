@@ -37,9 +37,10 @@ const carve = (state, x0, x1, shelves) => {
   const w = state.world; for (let y = CAVE.floor0; y < CAVE.floor0 + CAVE.rows; y++) for (let x = x0; x <= x1; x++) tileAt(w, x, y).t = 'cave';
   for (const x of shelves) tileAt(w, x, CAVE.floor0).obj = { kind: 'cshelf', wheels: Array(C().shelfHolds).fill(null) };
 };
-// a room: its pillar (rock top and bottom, open in the middle) and its floor
+// a room: the rock between it and the last cut right away (Build 440: no pillar, the cave one long hall), and its floor
+export const openJoin = (state, k) => { const p = caveRoomX(k) - 1; for (let y = CAVE.floor0; y < CAVE.floor0 + CAVE.rows; y++) { const t = tileAt(state.world, p, y); if (t && t.t === 'rock') t.t = 'cave'; } };
 function carveRoom(state, k) {
-  const x = caveRoomX(k), p = x - 1, w = state.world; for (let y = CAVE.floor0 + 1; y < CAVE.floor0 + CAVE.rows - 1; y++) tileAt(w, p, y).t = 'cave';
+  const x = caveRoomX(k), w = state.world; openJoin(state, k);
   carve(state, x, x + CAVE.bay - 1, Array.from({ length: C().shelvesPerRoom }, (_, i) => x + i));
 }
 export function caveMorning(state) {

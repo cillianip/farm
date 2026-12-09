@@ -138,11 +138,11 @@ function drawFoliage(P, g, scale, C, r) {
       return null;
     }
     case 'grain': {
-      const n = 3 + Math.round(dens * 2);
+      const hh = g.archetype === 'head' && habitHead(g), n = hh ? 3 : 3 + Math.round(dens * 2);   // Build 440: a drawn head is wider: three stalks, room for it above
       const anchors = [];
       for (let i = 0; i < n; i++) {
-        const x = 8 + Math.round((i - (n - 1) / 2) * 3.6);   // a stalk every four pixels, so three-wide heads keep a gap between them
-        const top = 14 - Math.round(h * (0.85 + r() * 0.3));
+        const x = 8 + Math.round((i - (n - 1) / 2) * (hh ? 5 : 3.6));   // a stalk every four pixels, so three-wide heads keep a gap between them
+        const top = Math.max(hh ? hh[0].length - 1 - (i % 2) : 0, 14 - Math.round(h * (0.85 + r() * 0.3)));
         P.rect(x, top, 1, 15 - top, i % 2 ? C.stem : C.leafDark);
         leaf(P, g, x, 12, x + (i % 2 ? 2 : -2), 9, C);
         anchors.push([x, top]);
@@ -197,6 +197,16 @@ export const PLACES = {
   vine:   [[6, 6], [10, 9], [6, 11], [10, 4], [11, 12], [5, 8], [10, 7], [6, 4]],
   gourd:  [[9, 11], [4, 12], [13, 12], [7, 13], [11, 13], [2, 13], [14, 13], [8, 9]],
 };
+// Build 440: heads drawn by hand, in the crop's own colours (l light, m main, d dark, s shade, g stalk), for the grains
+// that grow differently (their habit): [art, the stalk's column]; and spinach's loose bunch of leaves
+const HEADS = {
+  barley: [['m.m.m', 'm.m.m', 'm.l.m', '.lmd.', '.lmd.', '.lmd.', '..d..', '..g..'], 2],
+  oats: [['..d..', '.d.d.', 'l.d.l', 'm.d.m', '.dd..', 'l.dd.', 'm.d.l', '..g.m'], 2],
+  rice: [['.gg...', 'g..g..', 'g...l.', 'g...ml', 'g...lm', 'g....l', 'g...m.', 'g.....'], 0],
+};
+const LEAFY = ['.....dd.....', '....dlld....', '.dd.dlmd.dd.', 'dlld.dmd.dld', 'dlmmd.d.dlmd', '.dmmdg.gdmd.', '..ddmdgdmd..', '....ddgdd...', '.....ggg....', '......g.....'];
+const habitHead = g => g.family !== 'grain' ? null : (g.habit || 0) >= 0.8 ? HEADS.rice : (g.habit || 0) >= 0.5 ? HEADS.oats : (g.habit || 0) >= 0.2 ? HEADS.barley : null;
+const stamp = (P, art, ox, oy, C) => { const pal = { l: C.light, m: C.main, d: C.dark, s: C.shade, g: C.stem }; art.forEach((row, y) => [...row].forEach((ch, x) => { if (pal[ch]) P.px(ox + x, oy + y, pal[ch]); })); };
 function drawProduceSet(P, g, C, r, anchors) {
   const fam = g.family;
   const count = fam === 'flower' ? 1 : g.count;
@@ -206,6 +216,7 @@ function drawProduceSet(P, g, C, r, anchors) {
     // one head per stalk (up to count), on top of the stalk; ears hang on the stalk instead
     const n = Math.min(anchors.length, Math.max(1, count));
     const order = anchors.map((a, i) => i).sort((a, b) => Math.abs(a - (anchors.length - 1) / 2) - Math.abs(b - (anchors.length - 1) / 2));
+    const hh = g.archetype === 'head' && habitHead(g); if (hh) { for (let k = 0; k < n; k++) { const [x, top] = anchors[order[k]], [art, col] = hh; stamp(P, art, x - col, Math.max(0, top - art.length + 2), C); } return; }   // Build 440
     for (let k = 0; k < n; k++) { const [x, top] = anchors[order[k]]; if (g.archetype === 'ear') drawProduce(P, g, x + (k % 2 ? 1 : -1), top + 4, Math.max(2, size - 1), C, r()); else drawProduce(P, g, x, Math.max(2, top - 1), Math.max(2, size - 1), C, r()); }
   } else if (fam === 'tree' && anchors) {   // Build 271: fruit hung round the crown
     const [[x0, cy], rad] = anchors, spots = [[-0.6, 0.05], [0.45, 0.4], [-0.1, 0.65], [0.25, -0.5], [-0.75, 0.6], [0.8, -0.05], [0.55, -0.6], [-0.45, -0.55]];   // small at this size: two by two, lit from the top left
@@ -434,7 +445,18 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
       break;
     }
     case 'head': {             // family decides: wheat spike / radish bulb / lettuce or cabbage head / sunflower
-      if (fam === 'grain') {
+      if (fam === 'grain' && (g.habit || 0) >= 0.8) {   // Build 440: rice: the head bowed over, its grains hanging along the arc
+        const len = Math.max(3, h), pts = []; for (let i = 0; i <= len + 1; i++) { const t = i / (len + 1); pts.push([Math.round(cx + Math.sin(t * 2.2) * (len * 0.7)), Math.round(cy - len + (1 - Math.cos(t * 2.2)) * len * 0.9)]); }
+        pts.forEach(([x, y], i) => { put(x, y, C.dark); if (i > 1) { put(x - 1, y + 1, i % 2 ? C.light : C.main); put(x + 1, y + 1, i % 2 ? C.main : C.shade); } });
+      } else if (fam === 'grain' && (g.habit || 0) >= 0.5) {   // Build 440: oats: an open spray, thin branches with spikelets dangling off them
+        const len = Math.max(3, h) + 1; for (let y = cy - len; y <= cy + 1; y++) put(cx, y, C.dark);
+        for (let k = 0; k < 3; k++) { const y = cy - len + 1 + k * 2, sd = k % 2 ? 1 : -1, bx = cx + sd * (2 + (k === 1 ? 0 : 1)); put(cx + sd, y, C.dark); put(bx, y + 1, C.light); put(bx, y + 2, C.main); put(bx + sd, y + 1, C.shade); }
+        put(cx, cy - len - 1, C.light);
+      } else if (fam === 'grain' && (g.habit || 0) >= 0.2) {   // Build 440: barley: a slimmer ear and long whiskers fanning up from it
+        const len = Math.max(3, h) - 1;
+        for (let i = 0; i <= len * 2; i++) { const y = cy - len + i; put(cx, y, i % 2 ? C.main : C.shade); put(i % 2 ? cx - 1 : cx + 1, y, i % 2 ? C.light : C.dark); }
+        for (let k = 1; k <= 4; k++) { put(cx - Math.ceil(k / 2), cy - len - k, C.light); put(cx, cy - len - k, k < 4 ? C.light : C.main); put(cx + Math.ceil(k / 2), cy - len - k, C.second); }
+      } else if (fam === 'grain') {
         const len = Math.max(3, h);
         // a full ear: a tall spike three wide, the grains stepping down each side (light left, dark right), never fatter
         for (let i = 0; i <= len * 2; i++) { const y = cy - len + i; put(cx, y, i % 2 ? C.main : C.shade); put(cx - 1, y, i % 2 ? C.light : C.main); put(cx + 1, y, i % 2 ? C.main : C.dark); }
@@ -464,6 +486,8 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
           const b = lateral(r, th, step / 2), kb = (r - cr) / (R - 2.2 - cr);
           if (kb <= 1 && b.w <= 1.6 * Math.pow(Math.max(0, 1 - kb), 0.6) + 0.3) put(cx + x, cy + y, kb > 0.55 ? C.dark : C.shade);
         }
+      } else if ((g.habit || 0) >= 0.5) {   // Build 440: spinach: a loose bunch of spoon-shaped leaves on their stalks, not a head
+        const pal = { l: C.light, m: C.main, d: C.dark, s: C.shade, g: C.leafLight }; LEAFY.forEach((row, y) => [...row].forEach((ch, x) => { if (pal[ch]) put(cx - 6 + x, cy - 5 + y, pal[ch]); }));
       } else {
         // lettuce / cabbage (Build 103): a rosette of round leaves, back row first, each lit top-left and shaded
         // bottom-right, a darker crease where one overlaps the last, and a pale midrib, so it reads as a head of leaves

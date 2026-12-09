@@ -52,7 +52,7 @@ export * from './shop.js';   // Build 399
 export * from './ads.js';   // Build 417
 export * from './whauto.js';   // Build 421
 export * from './cave.js';   // Build 435
-import { caveMorning, inCave, placeShelf } from './cave.js';
+import { caveMorning, inCave, placeShelf, openJoin } from './cave.js';
 export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
@@ -260,6 +260,8 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 440 && state.cave?.open) for (let k = 0; k < (state.cave.rooms || 0); k++) openJoin(state, k);   // Build 440: the pillars between rooms cut away
+  if ((state.build || 0) < 440) { const H = {}; for (const g of Object.values(WILD_BASES)) if (g.habit) H[makeSpecies(g).id] = g.habit; for (const sp of Object.values(state.species || {})) if (H[sp.id] && !(sp.genome?.habit > 0)) sp.genome.habit = H[sp.id]; }   // Build 440: the wild barley, oats, rice and spinach a farm already has get their look
   if ((state.build || 0) < 427 && (state.lifetime || 0) >= CONFIG.kitchen.oldGate) state.kitchenEarly = true;   // Build 427: the kitchen opens at $30K now; a farm it had already shown itself to keeps it
   if (state.shop?.open) retireBins(state);   // Build 426: no bulk bins with the online shop
   if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in

@@ -51,15 +51,17 @@ export function caveRockField(w, h) {
     for (let k = 0; k < w * h / 220; k++) { const x = Math.floor(hash2(k, 7) * w), y = Math.floor(hash2(k, 11) * h), sw = 2 + Math.floor(hash2(k, 13) * 4); P.rect(x, y, sw, 2, '#221b17'); P.rect(x, y, sw, 1, '#2a221c'); P.rect(x, y + 2, sw, 1, '#110d0b'); }
   });
 }
-// Build 439: where the next room is dug, at the cave's far end: `look` 'free' (a deed to spare: an arch chalked on the
-// rock), 'dig' (being dug: the hole started, rubble), or 'none'; a pickaxe leans there in each
-export const caveDigSprite = (look = 'free') => sprite('cdig' + look, 20, 34, P => {
-  if (look === 'free') { for (let y = 9; y < 31; y += 2) { P.px(4, y, '#d9d2c3'); P.px(15, y, '#d9d2c3'); } for (const [x, y] of [[5, 7], [7, 5], [9, 4], [11, 4], [13, 5], [14, 7]]) P.px(x, y, '#d9d2c3'); }
-  if (look === 'dig') { P.rect(5, 6, 10, 26, '#070504'); P.rect(6, 5, 8, 1, '#070504'); P.rect(4, 8, 1, 24, '#3b3029'); P.rect(15, 8, 1, 24, '#3b3029'); for (const [x, y, c] of [[2, 30, '#5f564c'], [4, 31, '#6e655a'], [7, 31, '#4f473f'], [14, 31, '#6e655a'], [16, 30, '#5f564c'], [3, 29, '#7a7266']]) P.rect(x, y, 2, 2, c); }
-  // the pickaxe: its handle down to the floor, the curved iron head against the rock
-  for (let k = 0; k < 18; k++) { const x = 13 - Math.round(k * 0.45), y = 13 + k; P.px(x, y, '#8a5a32'); P.px(x + 1, y, '#6a4426'); }
-  P.rect(9, 11, 9, 2, '#9aa3ab'); P.rect(10, 11, 7, 1, '#c9d0d6'); P.px(8, 13, '#9aa3ab'); P.px(7, 14, '#7d868e'); P.px(18, 13, '#9aa3ab'); P.px(19, 14, '#7d868e'); P.rect(12, 10, 3, 4, '#5a4a3a');
+// Build 440: where the next room is dug, at the cave's far end: a striped barrier on its legs and a small pick leaning on
+// it (`look` 'dig' while a room is dug: rubble at its foot too)
+export const caveDigSprite = (look = 'free') => sprite('cdig' + look, 18, 16, P => {
+  P.rect(1, 14, 16, 2, 'rgba(0,0,0,0.35)');
+  if (look === 'dig') for (const [x, y, c] of [[0, 12, '#6e655a'], [2, 13, '#5f564c'], [13, 13, '#7a7266'], [15, 12, '#5f564c'], [16, 14, '#6e655a']]) P.rect(x, y, 2, 2, c);
+  for (const x of [3, 12]) { P.rect(x, 7, 1, 8, '#6a4426'); P.rect(x + 1, 7, 1, 8, '#4a2e18'); }   // the legs
+  for (let y = 3; y < 7; y++) for (let x = 1; x < 16; x++) P.px(x, y, ((x + y) >> 1) % 2 ? '#e0742a' : '#f2efe6'); P.rect(1, 2, 15, 1, '#3a2a1e'); P.rect(1, 7, 15, 1, '#3a2a1e'); P.rect(0, 2, 1, 6, '#3a2a1e'); P.rect(16, 2, 1, 6, '#3a2a1e');
+  P.rect(14, 8, 1, 7, '#8a5a32'); P.rect(12, 8, 5, 1, '#9aa3ab'); P.px(12, 9, '#7d868e'); P.px(16, 9, '#7d868e');   // a small pick
 });
+// Build 440: a timber prop on the back wall where two rooms meet
+export const caveProp = () => sprite('cprop', 16, 24, P => { P.rect(0, 0, 16, 3, OAK); P.rect(0, 0, 16, 1, OAK_HI); P.rect(0, 3, 16, 1, OAK_LO); for (const x of [1, 12]) { P.rect(x, 3, 3, 21, OAK); P.rect(x, 3, 1, 21, OAK_HI); P.rect(x + 2, 3, 1, 21, OAK_LO); } P.px(3, 1, '#2a1a10'); P.px(13, 1, '#2a1a10'); });
 // a wheel of cheese, by its look: soft (pale, a white rind), hard (deep gold, a waxed rim), blue (veined); `sz` its width
 const WHEEL = { soft: ['#f4ecd2', '#fffaf0', '#d8cfb2'], hard: ['#e9b84a', '#f6d27a', '#b9862a'], blue: ['#e9e6d8', '#f6f4ea', '#6d86b8'] };
 function wheel(P, x, y, look) { const [b, hi, lo] = WHEEL[look] || WHEEL.hard; P.rect(x + 1, y, 6, 1, hi); P.rect(x, y + 1, 8, 3, b); P.rect(x + 1, y + 4, 6, 1, lo); P.rect(x, y + 2, 8, 1, look === 'hard' ? '#c0392b' : b); if (look === 'blue') { P.px(x + 2, y + 1, lo); P.px(x + 5, y + 3, lo); P.px(x + 3, y + 2, lo); } }

@@ -59,6 +59,9 @@ export const GENES = [
   // Every older crop has none; like heat, a child of two parents without it has none, so older crosses come out the same
   { k: 'warmth', type: 'num', noId: true, def: 0, min: -1 },   // Build 430: below 0, cold-loving: faster in winter, slower in summer
   { k: 'spice', type: 'num', noId: true, def: 0, w: v => v >= 0.5 ? 2 : 0 },   // Build 430: saffron's: a spice sells for many times a crop (only a child of two spiced parents keeps it)
+  // Build 440: how it grows, for the look: a grain's head upright (wheat, 0), bearded (barley), an open spray (oats) or
+  // hanging (rice, 1); a leafy head firm (cabbage, 0) or loose leaves (spinach, 1). Last, so older crosses come out the same
+  { k: 'habit', type: 'num', noId: true, def: 0 },
 ];
 export const warmthGrowth = (g, season) => 1 + (g?.warmth || 0) * (CONFIG.seasons.warmth?.[season] || 0);
 // Scoville from the heat gene: none at 0, the chilli's 0.45 about 15,000 (a hot cayenne), 0.8 about 400,000, 1 about 2.5 million
@@ -273,7 +276,7 @@ export const WILD_BASES = {
   aubergine: { ...BASE, family: 'bush', archetype: 'elongated', elongation: 0.65, width: 0.45, hue1: 285, sat1: 0.5, light1: 0.22, top: 'crown', leafShape: 'round', height: 0.6, count: 2, growHours: 15, size: 0.45, regrow: true, ripeHours: 22, thirst: 0.6, sugar: 0.2, skin: 0.4 },
   melon: { ...BASE, family: 'gourd', archetype: 'bulb', elongation: 0.55, width: 0.8, hue1: 70, sat1: 0.4, light1: 0.65, hue2: 90, sat2: 0.35, light2: 0.5, pattern: 'stripes', top: 'stem', leafShape: 'round', leafDensity: 0.8, growHours: 26, size: 0.8, thirst: 0.65, sugar: 0.9, skin: 0.6 },
   blueberry: { ...BASE, family: 'bush', archetype: 'cluster', elongation: 0.5, width: 0.6, hue1: 230, sat1: 0.55, light1: 0.4, leafShape: 'pointed', height: 0.45, count: 5, growHours: 14, size: 0.15, regrow: true, ripeHours: 18, thirst: 0.55, sugar: 0.75, skin: 0.2 },
-  barley: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.7, width: 0.3, hue1: 60, sat1: 0.42, light1: 0.72, hue2: 50, sat2: 0.4, light2: 0.55, top: 'none', leafShape: 'blade', height: 0.7, count: 3, growHours: 8, size: 0.25, thirst: 0.3, hardiness: 0.85, sugar: 0.35, skin: 0.65 },
+  barley: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.7, width: 0.3, hue1: 60, sat1: 0.42, light1: 0.72, hue2: 50, sat2: 0.4, light2: 0.55, top: 'none', leafShape: 'blade', height: 0.7, count: 3, growHours: 8, size: 0.25, thirst: 0.3, hardiness: 0.85, sugar: 0.35, skin: 0.65, habit: 0.35 },
   sunflower: { ...BASE, family: 'flower', archetype: 'head', elongation: 0.45, width: 0.7, hue1: 48, sat1: 0.95, light1: 0.55, hue2: 25, sat2: 0.6, light2: 0.25, pattern: 'gradient', top: 'stem', leafShape: 'round', height: 0.95, count: 1, growHours: 20, size: 0.6, thirst: 0.5, hardiness: 0.6, sugar: 0.3, skin: 0.5 },
   // Build 271: tropical and citrus. Tender in a frost (low hardiness) and summer-loving (warmth). The pineapple grows in a
   // rosette of spiky leaves; the passion fruit climbs; lemon and lime are small trees, slow to their first crop, then picked again and again
@@ -298,14 +301,14 @@ export const WILD_BASES = {
   // (the thirstiest crop), oats (a cold-loving grain), grape (the sweetest), pear (two a pick, big and dear), rhubarb (the
   // sourest, cold-loving, regrows), sweet potato (the sweet root), ginger (a little heat), spinach (the quickest)
   saffron: { ...BASE, family: 'flower', archetype: 'head', elongation: 0.5, width: 0.3, hue1: 275, sat1: 0.5, light1: 0.72, hue2: 12, sat2: 0.95, light2: 0.5, pattern: 'gradient', top: 'none', leafShape: 'blade', leafHue: 105, height: 0.25, count: 1, growHours: 48, size: 0.12, thirst: 0.4, hardiness: 0.15, sugar: 0.15, skin: 0.3, spice: 1 },
-  rice: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.85, width: 0.3, hue1: 48, sat1: 0.45, light1: 0.78, hue2: 55, sat2: 0.5, light2: 0.6, top: 'none', leafShape: 'blade', leafHue: 100, height: 0.7, count: 4, growHours: 16, size: 0.25, thirst: 0.95, hardiness: 0.6, sugar: 0.25, skin: 0.6, warmth: 0.4 },
-  oats: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.75, width: 0.35, hue1: 42, sat1: 0.35, light1: 0.72, hue2: 35, sat2: 0.4, light2: 0.55, top: 'none', leafShape: 'blade', leafHue: 95, height: 0.75, count: 3, growHours: 16, size: 0.28, thirst: 0.35, hardiness: 0.9, sugar: 0.4, skin: 0.7, warmth: -0.5 },
+  rice: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.85, width: 0.3, hue1: 48, sat1: 0.45, light1: 0.78, hue2: 55, sat2: 0.5, light2: 0.6, top: 'none', leafShape: 'blade', leafHue: 100, height: 0.7, count: 4, growHours: 16, size: 0.25, thirst: 0.95, hardiness: 0.6, sugar: 0.25, skin: 0.6, warmth: 0.4, habit: 0.95 },
+  oats: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.75, width: 0.35, hue1: 42, sat1: 0.35, light1: 0.72, hue2: 35, sat2: 0.4, light2: 0.55, top: 'none', leafShape: 'blade', leafHue: 95, height: 0.75, count: 3, growHours: 16, size: 0.28, thirst: 0.35, hardiness: 0.9, sugar: 0.4, skin: 0.7, warmth: -0.5, habit: 0.65 },
   grape: { ...BASE, family: 'vine', archetype: 'cluster', elongation: 0.6, width: 0.5, hue1: 285, sat1: 0.5, light1: 0.35, hue2: 300, sat2: 0.4, light2: 0.5, top: 'stem', leafShape: 'round', leafHue: 110, leafDensity: 0.7, height: 0.8, count: 3, growHours: 26, size: 0.3, regrow: true, ripeHours: 24, thirst: 0.35, hardiness: 0.5, warmth: 0.5, sugar: 0.98, skin: 0.3 },
   pear: { ...BASE, family: 'tree', archetype: 'waisted', surface: 'smooth', elongation: 0.65, width: 0.5, bumpiness: 0.05, tip: 0.3, hue1: 70, sat1: 0.55, light1: 0.6, hue2: 30, sat2: 0.5, light2: 0.55, pattern: 'gradient', top: 'stem', leafShape: 'pointed', leafHue: 110, leafDensity: 0.65, height: 0.9, count: 2, growHours: 44, size: 0.42, regrow: true, ripeHours: 30, thirst: 0.5, hardiness: 0.5, warmth: 0.3, sugar: 0.7, skin: 0.4 },
   rhubarb: { ...BASE, family: 'bush', archetype: 'elongated', elongation: 0.95, width: 0.25, hue1: 355, sat1: 0.7, light1: 0.48, hue2: 110, sat2: 0.45, light2: 0.45, pattern: 'gradient', top: 'none', leafShape: 'round', leafHue: 115, leafDensity: 0.9, height: 0.55, count: 3, growHours: 20, size: 0.45, regrow: true, ripeHours: 40, thirst: 0.5, hardiness: 0.9, warmth: -0.6, sugar: 0.1, skin: 0.5 },
   sweetpotato: { ...BASE, family: 'root', archetype: 'elongated', elongation: 0.7, width: 0.45, bumpiness: 0.25, hue1: 12, sat1: 0.55, light1: 0.42, leafShape: 'pointed', leafHue: 120, leafDensity: 0.75, count: 2, growHours: 30, size: 0.6, thirst: 0.35, hardiness: 0.6, warmth: 0.6, sugar: 0.65, skin: 0.55 },
   ginger: { ...BASE, family: 'root', archetype: 'lumpy', elongation: 0.6, width: 0.5, bumpiness: 0.75, hue1: 38, sat1: 0.45, light1: 0.65, leafShape: 'blade', leafHue: 115, height: 0.6, count: 2, growHours: 26, size: 0.3, thirst: 0.6, hardiness: 0.4, warmth: 0.6, sugar: 0.1, heat: 0.15, skin: 0.45 },
-  spinach: { ...BASE, family: 'gourd', archetype: 'head', elongation: 0.45, width: 0.55, hue1: 130, sat1: 0.55, light1: 0.32, hue2: 120, sat2: 0.5, light2: 0.45, top: 'none', leafShape: 'round', leafDensity: 0.6, count: 1, growHours: 2.5, size: 0.3, thirst: 0.6, hardiness: 0.6, warmth: -0.3, sugar: 0.05, skin: 0.4 },
+  spinach: { ...BASE, family: 'gourd', archetype: 'head', elongation: 0.45, width: 0.55, hue1: 130, sat1: 0.55, light1: 0.32, hue2: 120, sat2: 0.5, light2: 0.45, top: 'none', leafShape: 'round', leafDensity: 0.6, count: 1, growHours: 2.5, size: 0.3, thirst: 0.6, hardiness: 0.6, warmth: -0.3, sugar: 0.05, skin: 0.4, habit: 1 },
 };
 export const WILD_NAMES = { ...STARTER_NAMES, radish: 'Radish', beetroot: 'Beetroot', onion: 'Onion', parsnip: 'Parsnip', lettuce: 'Lettuce', pea: 'Pea', strawberry: 'Strawberry', wheat: 'Wheat',
   garlic: 'Garlic', chilli: 'Chilli', cucumber: 'Cucumber', bean: 'Bean', cabbage: 'Cabbage', aubergine: 'Eggplant', melon: 'Melon', blueberry: 'Blueberry', barley: 'Barley', sunflower: 'Sunflower',
@@ -358,7 +361,7 @@ export function cross(a, b, seed, opts = {}) {
     } else if (spec.type === 'bool') {
       from = r() < 0.5 ? 'A' : 'B'; v = from === 'A' ? va : vb;
       if (r.chance(mutChance)) { before = v; v = !v; mutations.push(spec.k); mutationMass += 1; }
-    } else if ((spec.k === 'heat' && !(va > 0) && !(vb > 0)) || (spec.k === 'warmth' && !va && !vb)) { from = 'A'; v = 0;   // Build 192: no heat in either parent, none in the child (Build 271: nor warmth; Build 430: warmth can be below 0)
+    } else if ((spec.k === 'heat' && !(va > 0) && !(vb > 0)) || ((spec.k === 'warmth' || spec.k === 'habit') && !va && !vb)) { from = 'A'; v = 0;   // Build 192: no heat in either parent, none in the child (Build 271: nor warmth; Build 430: warmth can be below 0)
     } else if (spec.k === 'spice') { from = 'blend'; v = Math.min(va || 0, vb || 0) * r.range(0.9, 1.05);   // Build 430: both parents spiced, or none in the child
     } else {
       const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;

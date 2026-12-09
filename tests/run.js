@@ -5044,6 +5044,14 @@ await test('Build 439: the cave and its rooms remember when the digging started 
   const src = (await import('fs')).readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), rows = name => { const i = src.indexOf(`const ${name} = [`); return [...src.slice(i, src.indexOf('];', i)).matchAll(/'([^']*)'/g)].map(m => m[1]); };
   const calf = rows('CALF_MAP'); assert.equal(calf.length, 34); assert.ok(calf.every(r => r.length === 26)); const peck = rows('HEN_PECK'); assert.equal(peck.length, 13); assert.ok(peck.every(r => r.length === 15));
 });
+await test('Build 440: a habit gene for the look (barley, oats, rice, spinach), kept by their children and given to the ones an older farm has; the cave one hall (no pillars between rooms, an older cave opened up)', async () => {
+  const { WILD_BASES, makeSpecies, cross } = G, rice = makeSpecies(WILD_BASES.rice), wheat = makeSpecies(WILD_BASES.wheat), spin = makeSpecies(WILD_BASES.spinach);
+  assert.ok(rice.genome.habit > 0.8 && spin.genome.habit === 1 && wheat.genome.habit === 0); assert.equal(cross(wheat.genome, wheat.genome, 7).child?.habit ?? cross(wheat.genome, wheat.genome, 7).habit ?? 0, 0);
+  const s = newFarm(1), old = makeSpecies({ ...WILD_BASES.rice, habit: undefined }); assert.equal(old.id, rice.id, 'the look is not in the id'); old.genome.habit = 0; s.species[old.id] = old; s.build = 439; S.migrate(s); assert.ok(s.species[old.id].genome.habit > 0.8);
+  const W = await import('../src/world.js'), { CAVE } = W; s.money = 1e6; s.world.tiles[16 * s.world.w + 32].obj = null; S.buyCave(s); s.minutes += 5 * 1440; S.caveMorning(s); s.world.chunks.push('-1,0'); S.digRoom(s); s.minutes += 1440; S.caveMorning(s);
+  const p = W.caveRoomX(0) - 1; for (let y = CAVE.floor0; y < CAVE.floor0 + CAVE.rows; y++) assert.equal(W.tileAt(s.world, p, y).t, 'cave');
+  W.tileAt(s.world, p, CAVE.floor0).t = 'rock'; W.tileAt(s.world, p, CAVE.floor0 + 3).t = 'rock'; s.build = 439; S.migrate(s); assert.equal(W.tileAt(s.world, p, CAVE.floor0).t, 'cave', 'an older cave opened up');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
