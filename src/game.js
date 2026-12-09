@@ -534,6 +534,7 @@ export class Game {
     for (const { x, y } of S.machineTiles(s, 'dryer')) out.push(['dryer', { x, y, w: 1, h: 1 }, () => this.ui.openDryer(x, y), x, y]);
     for (const { x, y, t } of S.machineTiles(s, 'picker')) if ((t.obj.level || 0) >= 1 && !S.stackedOf(t, 'planter')) out.push(['picker', { x, y, w: 1, h: 1 }, () => { const r = S.togglePeak(s, x, y); if (r.float) { this.addFloat(r.float, x + 0.5, y - 0.4, '#ffffff'); this.sound.play('switch'); this.save(); } }, x, y]);   // Build 352: E on a Picker II or III: wait for the peak, or not (on a tower, the planter's panel has it)
     for (const { x, y } of S.coopTiles(s)) out.push(['henhouse', { x, y, w: 1, h: 1 }, () => this.ui.openHenhouse(x, y), x, y]);   // Build 327
+    if (s.world.warehouse) out.push(['whdesk', { x: WH_DESK.x, y: WH_DESK.y, w: WH_DESK.w, h: 1 }, () => this.ui.openShopDesk(), WH_DESK.x, WH_DESK.y]);   // Build 422: E at the shop's desk, as a click
     for (const { x, y } of S.barnTiles(s)) out.push(['barn', { x, y, w: 1, h: 1 }, () => this.ui.openBarn(x, y), x, y]);   // Build 360
     for (const { x, y } of S.machineTiles(s, 'planter')) { const tw = S.isTower(tileAt(s.world, x, y)); out.push(['planter', { x, y: tw ? y - 0.75 : y, w: 1, h: tw ? 1.75 : 1 }, () => this.ui.openPlanter(x, y), x, y]); }   // a tower's box starts at its top, for the E cap
     for (const { x, y } of S.palletTiles(s)) out.push(['pallet', { x, y, w: 1, h: 1 }, () => this.ui.openContracts(), x, y]);
@@ -1744,7 +1745,7 @@ export class Game {
     this.pushPrints(ctx, cx, cy, drawables);
     this.pushHens(ctx, s, cx, cy, now, drawables);
     this.pushCows(ctx, s, cx, cy, now, drawables);   // Build 360
-    this.pushWhAuto(ctx, s, cx, cy, drawables);   // Build 421
+    this.pushWhAuto(ctx, s, cx, cy, now, drawables);   // Build 421
     this.pushDrops(ctx, s, cx, cy, now, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);
@@ -1818,15 +1819,20 @@ export class Game {
   // on; at night they are all inside. Only for the screen: where each is isn't saved.
   // Build 421: the warehouse's machines: crates riding the rollers (in along the IN door's row, out along the OUT door's), and
   // the crane over the racks, its crate on the hook. Drawn over everything inside: it runs under the roof
-  pushWhAuto(ctx, s, cx, cy, drawables) {
+  // Build 422: drawn where it is shown, gliding after where it is: a guest is sent the farm every two seconds
+  pushWhAuto(ctx, s, cx, cy, now, drawables) {
     const A = s.whAuto, w = s.world; if (!w.warehouse || !A) return; const u = CONFIG.scale, size = S.crateSize(s);
+    const V = this.whShown || (this.whShown = { x: A.cx, y: A.cy, h: A.hook || 0, at: now, in: null, out: null }), dt = Math.min(0.1, Math.max(0, (now - V.at) / 1000)); V.at = now;
+    const near = (v, to, step) => Math.abs(to - v) <= step ? to : v + Math.sign(to - v) * step;
+    { const dx = A.cx - V.x, dy = A.cy - V.y, d = Math.hypot(dx, dy), step = 3 * dt; if (d > 6 || d <= step) { V.x = A.cx; V.y = A.cy; } else { V.x += dx / d * step; V.y += dy / d * step; } V.h = near(V.h, A.hook || 0, 1.5 * dt); }
+    for (const k of ['in', 'out']) { const r = k === 'in' ? A.rin : A.rout; V[k] = !r ? null : V[k] == null || r.p < V[k] - 0.05 ? r.p : near(V[k], r.p, 1.5 * dt); }
     const lv = c => { const n = S.dcrateCount(c); return n >= S.crateHolds(s, c) ? 2 : n > 0 ? 1 : 0; };
-    for (const [r, gx0, dir, gy] of [[A.rin, 44, 1, 33], [A.rout, 46, -1, 31]]) { if (!r) continue; const gx = gx0 + dir * r.p, sx = gx * T - cx, sy = gy * T - cy;
+    for (const [r, gx0, dir, gy, k] of [[A.rin, 44, 1, 33, 'in'], [A.rout, 46, -1, 31, 'out']]) { if (!r) continue; const gx = gx0 + dir * V[k], sx = gx * T - cx, sy = gy * T - cy;
       drawables.push({ y: gy + 1, draw: () => { crateAt(ctx, crateSprite(lv(r.c), true, size), sx + u, sy + T - 14 * u, 14 * u, 13 * u); if (r.c.sold) ctx.drawImage(soldTagSprite(), sx + 10 * u, sy + T - 16 * u, 7 * u, 7 * u); } }); }
     if (!S.hasCrane(s)) return;
     const J = A.job, held = J?.c && J.ph >= 2, H = 36, at = (gx, gy, h) => [gx * T - cx, gy * T - cy - h * u];
-    const bottom = S.craneUp + ((A.level ?? 1) - S.craneUp) * (A.hook || 0), crate = held ? whHookCrate(crateColsOf(s, J.c)) : null;
-    drawables.push({ y: 35.5, draw: () => drawCrane(ctx, at, A, u, H, 45.7, S.craneEast(s) + 0.3, 31.05, 34.2, crate, bottom) });
+    const bottom = S.craneUp + ((A.level ?? 1) - S.craneUp) * V.h, crate = held ? whHookCrate(crateColsOf(s, J.c)) : null;
+    drawables.push({ y: 35.5, draw: () => drawCrane(ctx, at, { cx: V.x, cy: V.y }, u, H, 45.7, S.craneEast(s) + 0.3, 31.05, 34.2, crate, bottom) });
   }
   pushCows(ctx, s, cx, cy, now, drawables) {   // Build 360: each cow where the clock puts her (cows.js cowPos), on the hens' clock
     const u = CONFIG.scale, tm = this.henMinutes ?? s.minutes; if (!S.cowsOut(s)) return;
