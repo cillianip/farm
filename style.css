@@ -1011,3 +1011,6 @@ button.small.done { background: #cfe6a8; }
 .ad-up.got { background: #eef5e8; } .ad-up-name { font-weight: bold; font-size: 9px; } .ad-up-name small { font-weight: normal; color: #8a6a44; } .ad-up-words { color: #8a6a44; font-size: 7px; } .ad-up-eff { font-size: 7px; } .ad-up-got { color: #2f5a1f; font-size: 8px; }
 /* Build 420: the adverts' smaller tabs; a campaign on one line until opened */
 .ad-sub { margin: 0 0 6px; } .ad-sub button { flex: 1; } .ad-toggle { cursor: pointer; } .ad-sum { font-size: 8px; color: #5a4a36; cursor: pointer; } .ad-sum u { float: right; color: #8a6a44; text-decoration: none; }
+/* Build 434: the egg under a sitting hen, beside the nest: shown, and locked */
+.pslot.hatching { opacity: .7; outline: 2px dashed #c9a86c; outline-offset: -3px; cursor: default; pointer-events: none; position: relative; } .pslot.hatching canvas { filter: saturate(.6); }
+.pslot .hatch-tag { position: absolute; left: 0; right: 0; bottom: -2px; font-size: 6px; text-align: center; color: #fff4d6; background: rgba(59,35,20,.85); padding: 1px 0; }

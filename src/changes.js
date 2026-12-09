@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 434, lines: ["The egg a hen sits on shows beside the nest, marked hatching: it can't be taken"] },
   { build: 433, lines: ["Taking eggs takes them all again: leaving one for a hen to sit on is your choice", "The coop says which egg the sitting hen has, and how to get chicks"] },
   { build: 432, lines: ["With a rooster about, taking eggs leaves one in the nest for a hen to sit on", "(a switch on the coop turns it off); the egg she sits on is always hers", "Hover a coop, or Show on the farm in its panel, to see its birds' ground"] },
   { build: 431, lines: ["Food does more: a sugar rush by the sugar in it, faster feet and hands;", "a chilli fires you up; well fed is half the energy and a bigger bar", "And the funny ones: garlic breath (the animals keep away), onion tears,", "a sour face, brain freeze, a food coma and the hiccups"] },
