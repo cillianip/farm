@@ -68,7 +68,7 @@ export function stationTick(state) {
   const F = state.freight; if (!F) return; haulTick(state); if (!F.wagons?.length) return;
   if (dayOf(state) === F.wagonDay && hourOf(state) < TC().depart) return;
   const go = F.wagons.slice(0, F.filed ?? F.wagons.length), left = F.wagons.slice(go.length);
-  if (shopOpen(state)) { const d = deliverWagons(state, go), fee = go.length ? trainSize(state).fee : 0, net = Math.round((d.value - fee) * 100) / 100;   // Build 400: far orders paid at their price, the fee taken; anything not ordered stays in the yard
+  if (shopOpen(state)) { const d = deliverWagons(state, go), fee = go.length ? trainSize(state).fee : 0, net = Math.round((d.value - fee) * 100) / 100; state.stats.farSent = (state.stats.farSent || 0) + d.n; state.stats.bestTrain = Math.max(state.stats.bestTrain || 0, d.n);   // Build 400: far orders paid at their price, the fee taken; anything not ordered stays in the yard
     state.money = Math.round((state.money - fee) * 100) / 100; F.trains++; F.last = { id: F.trains, day: F.wagonDay, crates: d.n, count: d.count, total: d.value, fee, chill: 0, haul: 0, net, left: left.length + d.keep.length, lines: [] };
     F.yard.push(...d.keep, ...left); F.wagons = []; F.filed = 0; delete F.wagonDay; return; }
   const q = trainQuote(state, go), qty = cs => cs.reduce((a, c) => a + (c.items || []).reduce((b, it) => b + (it.qty || 1), 0), 0), all = qty(go), hauled = qty(go.filter(c => c.hauled)), haul = hauled && all ? Math.round((q.total + q.chill) * hauled / all * TC().haul.cut * 100) / 100 : 0; q.net = Math.round((q.net - haul) * 100) / 100;   // Build 389: the cut on the haulier's share of the goods

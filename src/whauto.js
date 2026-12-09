@@ -84,7 +84,7 @@ function rollersStep(state, dt) {
   const A = state.whAuto, w = state.world, D = tileAt(w, WH_DOCKS.in.x, WH_DOCKS.in.y);
   if (!A.rin && isDcrate(D) && !isBin(D.obj) && dcrateCount(D.obj) > 0 && (!coldCrate(D.obj) || !!w.coldroom)) {   // Build 422: milk and meat too, with the cold room
     const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], hop = N4.map(([dx, dy]) => tileAt(w, WH_DOCKS.in.x + dx, WH_DOCKS.in.y + dy)?.obj).find(o => o?.kind === 'hopper');
-    if (dcrateCount(D.obj) >= crateHolds(state, D.obj) || !hop || !hop.held?.length) { A.rin = { c: plain(D.obj), p: 0 }; D.obj = hop ? { kind: 'dcrate', items: [] } : null; state.beltRev = (state.beltRev || 0) + 1; }
+    if (dcrateCount(D.obj) >= crateHolds(state, D.obj) || !hop || !hop.held?.length) { A.rin = { c: plain(D.obj), p: 0 }; state.stats.rolledIn = (state.stats.rolledIn || 0) + 1; D.obj = hop ? { kind: 'dcrate', items: [] } : null; state.beltRev = (state.beltRev || 0) + 1; }
   }
   if (A.rin && A.rin.p < 2) A.rin.p = Math.min(2, A.rin.p + dt * K().roll);
   if (A.rout) { A.rout.p = Math.min(2, A.rout.p + dt * K().roll); const O = tileAt(w, WH_DOCKS.out.x, WH_DOCKS.out.y); if (A.rout.p >= 2 && !O.obj) { O.obj = { kind: 'dcrate', ...A.rout.c }; A.rout = null; state.beltRev = (state.beltRev || 0) + 1; } }

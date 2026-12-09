@@ -1331,7 +1331,7 @@ export class Game {
     this.loopT = (this.loopT || 0) - dt; if (this.loopT > 0) return; this.loopT = 0.15;
     if (snd.previewUntil > performance.now()) return;
     const s = this.state, p = s.player, near = (pts, R = 7) => { let best = 0; for (const [x, y] of pts) best = Math.max(best, 1 - Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) / R); return Math.max(0, best); };
-    const lv = { sprinkler: 0, windmill: 0, engine: 0, generator: 0, belt: 0, murmur: 0 };
+    const lv = { sprinkler: 0, windmill: 0, engine: 0, generator: 0, belt: 0, murmur: 0, hens: 0, chicks: 0, cows: 0 };
     if (s.market?.at) lv.murmur = CZ.inCellar(s) || HL.inHall(s) ? 0.7 : M.marketOpen(s) ? 1 : 0.15;
     else {
       const w = s.world, spr = [], wind = [], eng = [], gen = [], belt = [];
@@ -1341,6 +1341,10 @@ export class Game {
       for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.belt && S.beltDir(s, x, y) >= 0) belt.push([x, y]); }
       lv.sprinkler = near(spr, 5); lv.windmill = near(wind, 9); lv.engine = near(eng, 9); lv.generator = near(gen, 8); lv.belt = near(belt, 6);
       if (s.forklift?.mounted) lv.engine = Math.max(lv.engine, this.rollV > 0 ? 0.3 + 0.3 * this.rollV : 0.25);   // the forklift ticking over, louder as it goes
+      { const coops = S.coopTiles(s), out = S.hensOut(s), grown = coops.filter(c => c.t.obj.hens?.some(h => !h.chick)), young = coops.filter(c => c.t.obj.hens?.some(h => h.chick)), n = c => Math.min(1, 0.5 + 0.1 * (c.t.obj.hens?.length || 0));   // Build 428: the animals, louder for more of them; quiet at night
+        lv.hens = out ? Math.max(0, ...grown.map(c => near([[c.x, c.y]], 10) * n(c))) : 0; lv.chicks = out ? near(young.map(c => [c.x, c.y]), 6) : 0;
+        lv.cows = S.cowsOut(s) ? near(S.barnTiles(s).filter(b => b.t.obj.herd?.length).map(b => [b.x, b.y]), 12) : 0;
+        const hr = Math.floor((s.minutes / 60) % 24), crowed = this.crowDay === S.dayOf(s); if (hr === 6 && !crowed && !this.sleeping) { this.crowDay = S.dayOf(s); const ro = coops.filter(c => c.t.obj.hens?.some(h => S.isRooster(h))).map(c => [c.x, c.y]), v = near(ro, 16); if (v > 0) { this.crowUntil = performance.now() + 2500; snd.play('crow'); } } }
     }
     if (this.sleeping || this.travelling) for (const k in lv) lv[k] = 0;
     for (const [k, v] of Object.entries(lv)) snd.setLoop(k, v);
@@ -1838,7 +1842,9 @@ export class Game {
     const u = CONFIG.scale, tm = this.henMinutes ?? s.minutes; if (!S.cowsOut(s)) return;
     const w = s.world, graze = S.grazeOf(s);
     for (const { x, y, t } of S.barnTiles(s)) t.obj.herd.forEach((b, i) => {
-      const p = S.cowPos(s, x, y, i, graze.get(y * w.w + x) || [], tm), img = cowSprite(b.look || 0, b.calf ? (p.walking ? p.frame : 0) : p.frame, b.calf ? 'calf' : S.isBull(b) ? 'bull' : 'cow'), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy);
+      const p = S.cowPos(s, x, y, i, graze.get(y * w.w + x) || [], tm);
+      { const pl = s.player; if (!p.walking && p.act !== 'lie' && Math.hypot(pl.x - p.x, pl.y - p.y) < 2.5) p.face = pl.x > p.x ? 1 : -1; }   // Build 428: a cow near you turns to look at you
+      const img = cowSprite(b.look || 0, b.calf ? (p.walking ? p.frame : p.frame === 3 ? 3 : 0) : p.frame, b.calf ? 'calf' : S.isBull(b) ? 'bull' : 'cow'), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy);
       const iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1;
       drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(img, hx - ox * u, hy - oy * u, iw * u, ih * u); } });
     });
@@ -1855,9 +1861,19 @@ export class Game {
         if (mi >= 0) { const M = S.henPos(s, x, y, mi, roam.get(y * w.w + x) || [], tm), k = hs.slice(0, i).filter(b => b.chick).length, side = M.face > 0 ? -1 : 1; p.x = M.x + side * (0.45 + 0.3 * k); p.y = M.y + 0.15 + 0.12 * (k % 2); p.face = M.face; p.walking = M.walking; p.frame = M.walking ? M.frame : 0; p.bob = M.bob; } }
       { const k = `${x},${y},${i}`, was = shown.get(k), d = was ? Math.hypot(p.x - was.x, p.y - was.y) : 0;   // Build 413: where she was drawn: a spot that jumped (the ground she roams changed) she walks to, not teleports
         if (was && d > 0.4 && d < 20 && !was.done) { const st = Math.min(d, 2.2 * dtS); p.x = was.x + (p.x - was.x) / d * st; p.y = was.y + (p.y - was.y) / d * st; p.walking = true; p.face = p.x > was.x ? 1 : -1; p.frame = Math.floor(now / 160) % 2; p.bob = p.frame; } shown.set(k, { x: p.x, y: p.y }); }
-      const img = hen.chick ? chickSprite(p.walking ? p.frame : 0, hen.look || 0) : S.isRooster(hen) ? roosterSprite(hen.look || 0, p.frame === 2 ? 0 : p.frame) : henSprite(hen.look || 0, p.frame), plumpImg = !hen.chick && S.birdBand(hen) >= 2 ? plumpSprite(img) : img, hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy) - p.bob * u;   // Build 332: roosters stand tall (no peck), chicks scurry
+      { const key = `${x},${y},${i}r`, pl = s.player, dx = p.x - pl.x, dy = p.y - pl.y, d = Math.hypot(dx, dy) || 1, it = s.inventory.slots[this.selected], grain = it?.kind === 'crop' && s.species[it.species]?.genome?.family === 'grain', R = shown.get(key) || { x: 0, y: 0 };   // Build 428: grain in your hand brings them to you; walk at them and they scatter (on your screen)
+        let tx = 0, ty = 0, flee = false;
+        if (grain && d < 3.2 && d > 0.7) { const pull = Math.min(1.4, d - 0.7); tx = -dx / d * pull; ty = -dy / d * pull; }
+        else if (!grain && d < 1.1 && this.moving) { const push = (1.1 - d) * 1.3 + 0.2; tx = dx / d * push; ty = dy / d * push; flee = true; }
+        R.x += (tx - R.x) * Math.min(1, 4 * dtS); R.y += (ty - R.y) * Math.min(1, 4 * dtS); shown.set(key, R);
+        if (Math.hypot(R.x, R.y) > 0.05) { p.x += R.x; p.y += R.y; if (Math.hypot(tx - R.x, ty - R.y) > 0.08) { p.walking = true; p.face = tx - R.x > 0 ? 1 : -1; p.frame = flee && !hen.chick ? (Math.floor(now / 90) % 2 ? 3 : 0) : Math.floor(now / 160) % 2; p.bob = p.frame % 2; } else if (grain) { p.walking = false; p.face = dx < 0 ? 1 : -1; p.frame = Math.floor(now / 400) % 3 === 0 ? 2 : 0; p.act = 'peck'; } } }
+      const crowing = S.isRooster(hen) && !p.walking && this.crowUntil > now;
+      const img = hen.chick ? chickSprite(p.walking ? p.frame % 2 : 0, hen.look || 0) : S.isRooster(hen) ? roosterSprite(hen.look || 0, p.walking ? p.frame % 2 : crowing ? 3 : 0) : henSprite(hen.look || 0, p.frame), plumpImg = !hen.chick && S.birdBand(hen) >= 2 ? plumpSprite(img) : img, hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy) - p.bob * u;   // Build 332: roosters stand tall (no peck), chicks scurry
       const iw = plumpImg.width, ih = plumpImg.height, ox = Math.floor(iw / 2), oy = ih - 1;
-      drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(plumpImg, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(plumpImg, hx - ox * u, hy - oy * u, iw * u, ih * u); } });
+      const dust = p.act === 'dust' && p.frame === 4 && !hen.chick;
+      drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(plumpImg, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(plumpImg, hx - ox * u, hy - oy * u, iw * u, ih * u);
+        if (dust) for (let q = 0; q < 4; q++) { const a = now / 260 + q * 1.7, r0 = 5 + (q % 2) * 2; ctx.fillStyle = `rgba(196,164,112,${0.35 + 0.25 * Math.sin(a * 2)})`; ctx.fillRect(Math.round(hx + Math.cos(a) * r0 * u), Math.round(hy - 2 * u - Math.abs(Math.sin(a)) * 4 * u), 2 * u, 2 * u); }   // Build 428: dust flying as she bathes
+        if (crowing) { ctx.fillStyle = '#3b2314'; const bx = hx + (p.face < 0 ? -1 : 1) * 8 * u, by = hy - 13 * u; for (let q = 0; q < 3; q++) ctx.fillRect(Math.round(bx + (p.face < 0 ? -1 : 1) * q * 2 * u), Math.round(by - q * u + (Math.floor(now / 120) % 2) * u), u, u); } } });   // and a call from his open beak
     });
   }
   pushPlayer(ctx, s, cx, cy, now, drawables) {

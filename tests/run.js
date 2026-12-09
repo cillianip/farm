@@ -4479,7 +4479,7 @@ await test('Build 385: balance: each crop past the first in a harvest adds 10% t
 });
 await test('Build 386: the notebook\'s last middle chapter, Outgrow the town: the trucks out full (Build 399: two, 1,152 in a night) and the van out full (12 slots); done, it pays and (Build 399) the online shop opens the next morning: a headline, the warehouse in the catalogue', async () => {
   const GL = await import('../src/goals.js'), CA = await import('../src/catalog.js'), s = newFarm(61); s.money = 100;
-  const k = GL.GOAL_CHAPTERS.findIndex(C => C.title === 'Outgrow the town'); assert.ok(k > 0 && k === GL.GOAL_CHAPTERS.length - 1, 'the last chapter for now');
+  const k = GL.GOAL_CHAPTERS.findIndex(C => C.title === 'Outgrow the town'); assert.ok(k > 0 && GL.GOAL_CHAPTERS[k + 1]?.title === 'Open for business', 'the online shop\'s chapters follow (Build 428)');
   s.goals = { chapter: k, done: [] }; assert.equal(GL.goalsCheck(s), null);
   s.stats.bestTruckNight = 1152; s.stats.bestVanNight = 11; assert.equal(GL.goalsCheck(s), null, 'the van not yet');
   s.stats.bestVanNight = 12; const C = GL.goalsCheck(s); assert.equal(C.title, 'Outgrow the town'); assert.equal(s.money, 100 + 25000); assert.ok(s.shopSoon); assert.ok(!s.shopOffered, 'not until morning');
@@ -4929,6 +4929,27 @@ await test('Build 427: a loan costs about 3% a night and the bank takes 10% of e
   assert.ok(Math.abs(r.loan.taken - Math.round(sale * 0.1 * 100) / 100) < 0.02, `a tenth of the sales (${r.loan.taken} of ${sale})`); assert.ok(r.loan.owed < 1000 + r.loan.interest);
   const f = newFarm(2); f.lifetime = 15000; assert.ok(!KI.kitchenShown(f), 'not at $15K now'); f.lifetime = 30000; assert.ok(KI.kitchenShown(f));
   const old = newFarm(3); old.lifetime = 15000; old.build = 426; S.migrate(old); assert.ok(KI.kitchenShown(old), 'an older farm past $10K keeps it');
+});
+await test('Build 428: four notebook chapters for the online shop: open for business, getting noticed, a warehouse that runs itself, far buyers; each read off the farm and paid when done', async () => {
+  const GL = await import('../src/goals.js');
+  const s = newFarm(1), titles = GL.GOAL_CHAPTERS.map(C => C.title), k = titles.indexOf('Open for business');
+  assert.deepEqual(titles.slice(k, k + 4), ['Open for business', 'Getting noticed', 'A warehouse that runs itself', 'Far buyers']);
+  s.goals = { chapter: k, done: [] }; const m0 = s.money;
+  S.buildWarehouse(s); S.openShop(s); s.shop.web = { stage: 1, build: null, page: { photos: {} } }; s.shop.crops = 2400; assert.ok(GL.goalsCheck(s)); assert.equal(s.money - m0, 50000); assert.equal(s.goals.chapter, k + 1);
+  s.shop.web.page.photos.x = 0.5; s.stats.adOrders = 10; s.shop.regulars = 10; assert.ok(GL.goalsCheck(s));
+  s.warehouseKit = { crane: true, rollers: true }; s.stats.rolledIn = 50; assert.ok(GL.goalsCheck(s));
+  s.freightOpen = true; s.stats.farSent = 100; s.stats.bestTrain = 63; assert.ok(!GL.goalsCheck(s), 'a liner not yet full'); s.stats.bestTrain = 64; assert.ok(GL.goalsCheck(s));
+  assert.equal(GL.goalsView(s).chapter, null, 'all done');
+});
+await test('Build 428: crops in numbers: a weight by family and size (a carrot about 100 g, a pumpkin a few kg), sugar in grams per 100 g, acidity as a pH; the card shows them and what eating it raw does', async () => {
+  const MS = await import('../src/measures.js'), G = await import('../src/genetics.js'); const s = newFarm(1);
+  const sp = k => { const x = G.makeSpecies(G.WILD_BASES[k], { name: G.WILD_NAMES[k] }); s.species[x.id] = x; return x; };
+  const carrot = sp('carrot'), pumpkin = sp('pumpkin'), lemon = sp('lemon'), mango = sp('mango'), cherry = sp('cherry');
+  assert.ok(MS.weightKg(carrot) > 0.05 && MS.weightKg(carrot) < 0.2); assert.ok(MS.weightKg(pumpkin) > 2 && MS.weightKg(pumpkin) < 8); assert.ok(MS.weightKg(cherry) < 0.02);
+  assert.ok(MS.acidPh(lemon, s) < 3 && MS.acidPh(carrot, s) > 5.5); assert.ok(MS.sugarG(mango) > 12 && MS.sugarG(lemon) < 5);
+  assert.equal(MS.weightWord(0.0734), '73 g'); assert.equal(MS.weightWord(3.84), '3.8 kg');
+  assert.ok(MS.rawWords(mango, s).includes('a sugar rush')); assert.ok(MS.rawWords(lemon, s).some(w => /watering/.test(w))); assert.equal(MS.rawWords(carrot, s).length, 0);
+  const big = { ...carrot, genome: { ...carrot.genome, size: 1 } }; assert.ok(MS.weightKg(big) > 10 && MS.weightKg(big) < 60, 'a giant bred one: a record, not a lorry');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

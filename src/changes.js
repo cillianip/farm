@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 428, lines: ["Four notebook chapters for the online shop, from opening to the freight liner", "Sixty more stories in the morning paper, and more quiet-night headlines", "Crops show their weight, sugar in grams and acidity (pH)", "Hens cluck, chicks peep, cows moo, and the rooster crows at dawn", "Hens scratch, flap, preen and bathe in the dust; cows lie down and swish", "Hold grain and the hens come to you; walk at them and they scatter"] },
   { build: 427, lines: ["Loans cost about 3% a night, and the bank takes 10% of each night's", "sales toward the loan from the first night, until it is paid", "The kitchen opens at $30,000 sold (a farm it already showed to keeps it)"] },
   { build: 426, lines: ["Fixed: crates far buyers ordered were cancelled on their train's own morning", "Bulk bins are gone with the online shop: bins on the farm become crates,", "and bins not yet set down are paid back"] },
   { build: 425, lines: ["Balance: the shop opens with buyers for 3/4 of the crates you sell a night", "Customer service costs $600K (was $1M)", "Advert budgets follow your crops: the bid suggested is the going rate,", "and a new campaign's budget is about ten clicks at it", "A complaint or a missed order loses a regular only if it was a regular's"] },

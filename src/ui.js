@@ -23,6 +23,7 @@ import { plantSprite } from './render/sprites.js';   // Build 414
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
+import * as MS from './measures.js';   // Build 428
 import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, HOW_SHOP, howCard, howAt, drawHow } from './render/howto.js';
 import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import { drawText, textWidth } from './render/font.js';
@@ -3655,7 +3656,10 @@ export function traitNotes(sp, state = null) {
   if (sp.sterile) out.push({ word: 'sterile', good: -1, why: 'its seeds are dead' });
   return out;
 }
-export const traitRows = (sp, state = null) => traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good == null ? 'plain' : n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
+// Build 428: the crop in numbers (weight, sugar, acidity) above its traits, and what it does eaten raw
+const measureRows = (sp, state) => { if (!sp?.genome?.family) return ''; const kg = MS.weightKg(sp), su = MS.sugarG(sp), ph = MS.acidPh(sp, state), raw = MS.rawWords(sp, state);
+  return `<div class="pc-row"><span>Weight</span><span>~${MS.weightWord(kg)} each</span></div><div class="pc-row"><span>Sugar</span><span>${su.toFixed(1)} g per 100 g · ${MS.sweetWord(su)}</span></div><div class="pc-row"><span>Acidity</span><span>pH ${ph.toFixed(1)} · ${MS.sourWord(ph)}</span></div>${raw.length ? `<div class="pc-note">Eaten raw: ${raw.join(', ')}.</div>` : ''}`; };
+export const traitRows = (sp, state = null) => measureRows(sp, state) + traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good == null ? 'plain' : n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
 export function traitList(sp) {
   const g = sp.genome, out = [];
   out.push(shapeWord(g));

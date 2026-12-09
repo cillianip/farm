@@ -64,7 +64,7 @@ export function adsHour(state) {
       imp = Math.round(searches * A().show[p]); const want = imp * A().ctr[p] * (0.5 + q) * (1 + adUpValue(state, 'picture') * (photoOf(state, c.sp) || 0)); clk = Math.floor(want) + (u('clk' + key, 0, 1) < want % 1 ? 1 : 0);   // Build 419: picture adverts
       const below = field[p + 1], cpc = r2(Math.min(c.bid, below ? below.rank / q + 0.01 : fair * 0.2)); paid = cpc;
       clk = Math.min(clk, Math.floor(left / Math.max(0.01, cpc))); const cost = r2(clk * cpc);
-      for (let k = 0; k < clk; k++) { if (u(`conv${key}${k}`, 0, 1) >= A().conv * (0.8 + 0.2 * ((shopRating(state) ?? 4) / 5))) continue; const r = listedCrates(state).find(r => leadSpecies(r.c) === c.sp); if (!r) break; const sold = markSold(state, r.c, false, 'ad'); ord++; rev = r2(rev + sold.value); }
+      for (let k = 0; k < clk; k++) { if (u(`conv${key}${k}`, 0, 1) >= A().conv * (0.8 + 0.2 * ((shopRating(state) ?? 4) / 5))) continue; const r = listedCrates(state).find(r => leadSpecies(r.c) === c.sp); if (!r) break; const sold = markSold(state, r.c, false, 'ad'); ord++; state.stats.adOrders = (state.stats.adOrders || 0) + 1; rev = r2(rev + sold.value); }
       state.money = r2(state.money - cost); Object.assign(T, { imp: T.imp + imp, clk: T.clk + clk, cost: r2(T.cost + cost), ord: T.ord + ord, rev: r2(T.rev + rev) });
       if (ord) note(D, `${hr}:00 · ${sp.name}: ${clk} ${clk === 1 ? 'click' : 'clicks'}, ${ord} ${ord === 1 ? 'order' : 'orders'} (+$${rev.toFixed(2)})`); else if (clk) note(D, `${hr}:00 · ${sp.name}: ${clk} ${clk === 1 ? 'click' : 'clicks'}, no order`);
       if (c.budget - T.cost < 0.01) note(D, `${hr}:00 · ${sp.name}: the day's budget is spent`);

@@ -196,6 +196,8 @@ const FX = {
   harvest(t) { this.noise(t, 0.05, 0.3, null, { f: 1800, to: 400 }); this.osc('sine', 300, t, 0.08, 0.2, null, { to: 150 }); this.osc('triangle', 900, t + 0.05, 0.1, 0.07, null, { to: 1300 }); },
   pull(t) { this.noise(t, 0.05, 0.3, null, { f: 1800, to: 400 }); this.osc('sine', 260, t, 0.08, 0.15, null, { to: 120 }); this.ticks(t + 0.04, 7, 0.02, 0.05, 2200, 2, 0.14, 0.015); this.noise(t + 0.12, 0.16, 0.18, null, { f: 600, to: 250, attack: 0.03 }); },   // roots tearing
   wither(t) { this.noise(t, 0.22, 0.18, null, { type: 'bandpass', f: 1300, to: 500, q: 0.9, attack: 0.02 }); this.noise(t + 0.06, 0.16, 0.14, null, { f: 700, to: 250, attack: 0.02 }); this.osc('sine', 90, t + 0.14, 0.08, 0.12, null, { to: 50 }); },   // a dry crumble into the soil, no clicks
+  // Build 428: a rooster at dawn: cock-a-doodle-doo, four rising and falling calls, a bright saw through a band
+  crow(t) { const segs = [[560, 720, 0.12], [680, 700, 0.1], [760, 980, 0.22], [920, 640, 0.6]]; let at = t; for (const [a, b, d] of segs) { this.osc('sawtooth', a, at, d, 0.03, null, { to: b, attack: 0.02 }); this.noise(at, d, 0.012, null, { type: 'bandpass', f: a * 2, to: b * 2, q: 3 }); at += d + 0.03; } },
   fertilise(t) { this.ticks(t, 8, 0.015, 0.03, 1800, 2, 0.1, 0.015); this.noise(t + 0.25, 0.08, 0.18, null, { f: 600, to: 250 }); },   // a shake of crumbs then a pat
   seedback(t) { this.noise(t, 0.012, 0.14, null, { type: 'bandpass', f: 2800, q: 4 }); this.osc('sine', 1400, t + 0.01, 0.03, 0.04, null, { to: 1000 }); },
   // --- wood and stations
@@ -276,5 +278,24 @@ const PERIODIC = {
   windmill: { every: () => 1.6 + Math.random() * 0.3, fire(t, lv) { this.noise(t, 0.35, 0.07 * lv, null, { type: 'bandpass', f: 250, to: 650, q: 3, attack: 0.05 }); } },   // a slow wooden creak each turn
   belt: { every: () => 0.22, fire(t, lv) { this.noise(t, 0.02, 0.035 * lv, null, { f: 1200, to: 600 }); } },                                                             // a faint rattle at the belt's pace
   murmur: { every: () => 0.4 + Math.random() * 0.8, fire(t, lv) { this.osc('triangle', 180 + Math.random() * 140, t, 0.1, 0.03 * lv, null, { to: 160 + Math.random() * 120, attack: 0.03 }); } },   // a voice in the crowd now and then
+  // Build 428: the animals, when you are near them: a hen's few clucks (now and then a long "bukaw"), a chick's peeps, a cow's moo
+  hens: { every: () => 2.5 + Math.random() * 5, fire(t, lv) { cluck.call(this, t, lv, Math.random() < 0.25); } },
+  chicks: { every: () => 1.2 + Math.random() * 2.5, fire(t, lv) { for (let k = 0, n = 1 + Math.floor(Math.random() * 3); k < n; k++) this.osc('sine', 3000 + Math.random() * 600, t + k * 0.13, 0.07, 0.025 * lv, null, { to: 3900 + Math.random() * 400, attack: 0.01 }); } },
+  cows: { every: () => 9 + Math.random() * 14, fire(t, lv) { moo.call(this, t, lv); } },
 };
-export const LOOP_NAMES = ['sprinkler', 'windmill', 'engine', 'generator', 'belt', 'murmur'];
+// a hen: two to four short clucks, a hollow square tone falling in pitch with a little breath on each; `long` ends on a rising "bukaw"
+function cluck(t, lv, long) {
+  const n = 2 + Math.floor(Math.random() * 3), base = 480 + Math.random() * 160;
+  for (let k = 0; k < n; k++) { const at = t + k * (0.09 + Math.random() * 0.05); this.osc('square', base, at, 0.055, 0.035 * lv, null, { to: base * 0.72, attack: 0.004 }); this.noise(at, 0.04, 0.02 * lv, null, { type: 'bandpass', f: 1500, q: 3 }); }
+  if (long) { const at = t + n * 0.12 + 0.05; this.osc('square', base * 0.95, at, 0.22, 0.035 * lv, null, { to: base * 1.6, attack: 0.02 }); this.noise(at, 0.2, 0.015 * lv, null, { type: 'bandpass', f: 1800, to: 2600, q: 2 }); }
+}
+// a cow: a low saw through a closing filter, rising then sinking, with a slow wobble; about a second and a half
+function moo(t, lv) {
+  const c = this.ctx, o = c.createOscillator(), w = c.createOscillator(), wg = c.createGain(), f = c.createBiquadFilter(), g = c.createGain(), f0 = 95 + Math.random() * 30, dur = 1.2 + Math.random() * 0.6;
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.3, t + 0.35); o.frequency.linearRampToValueAtTime(f0 * 0.9, t + dur);
+  w.frequency.value = 5; wg.gain.value = 3; w.connect(wg); wg.connect(o.frequency);
+  f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(350, t); f.frequency.linearRampToValueAtTime(900, t + 0.3); f.frequency.linearRampToValueAtTime(420, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09 * lv, t + 0.18); g.gain.setValueAtTime(0.09 * lv, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(f); f.connect(g); g.connect(this.sfxBus); o.start(t); w.start(t); o.stop(t + dur + 0.05); w.stop(t + dur + 0.05);
+}
+export const LOOP_NAMES = ['sprinkler', 'windmill', 'engine', 'generator', 'belt', 'murmur', 'hens', 'chicks', 'cows'];   // Build 428: the animals too

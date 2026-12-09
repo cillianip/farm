@@ -115,8 +115,10 @@ export function cowPos(state, bx, by, i, tiles, minutes = state.minutes) {
   const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, d = Math.abs(dx) + Math.abs(dy);
   let x = b.x, y = b.y, walking = false, prog = 0, face = dx > 0.05 ? 1 : dx < -0.05 ? -1 : (hashString(`cf${bx},${by},${i},${L}`) % 2 ? 1 : -1);
   if (f < COW_WALK && d > 0.05) { prog = f / COW_WALK * d; walking = true; if (prog < Math.abs(dx)) { x = a.x + Math.sign(dx) * prog; y = a.y; } else { x = b.x; y = a.y + Math.sign(dy) * (prog - Math.abs(dx)); } }
-  const step = Math.floor(prog * 4) % 2, graze = !walking && hashString(`g${bx},${by},${i},${L}`) % 3 !== 0;
-  return { x, y, face, walking, frame: walking ? step : graze ? 2 : 0 };
+  const step = Math.floor(prog * 4) % 2, h = hashString(`g${bx},${by},${i},${L}`), hr = (minutes / 60) % 24, k = h % 6;
+  // Build 428: standing, she grazes (most often), stands, swishes her tail, or at midday lies down to chew
+  const act = walking ? 'walk' : k < 3 ? 'graze' : k === 3 ? 'stand' : k === 4 && hr >= 11 && hr < 16 ? 'lie' : 'swish';
+  return { x, y, face, walking, frame: walking ? step : act === 'graze' ? 2 : act === 'lie' ? 3 : act === 'swish' ? (Math.floor(t * 0.5) % 2 ? 4 : 0) : 0, act };
 }
 // The night: each animal eats from the nearest source with grain (a calf one, a grown one `eats`). A cow that ate her fill
 // with grass to graze gives her milk into the churn while it has room; with a bull about, now and then one is in calf.

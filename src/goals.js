@@ -45,6 +45,23 @@ export const GOAL_CHAPTERS = [
   { title: 'Outgrow the town', reward: { money: 25000, shop: true }, goals: [
     { key: 'trucksFull', title: 'Send the trucks out full', hint: 'Two large trucks, every slot a full big crate: 1,152 crops gone in one night.', of: 1152, have: s => s.stats.bestTruckNight || 0 },
     { key: 'vanFull', title: 'Send the van out full', hint: 'The large van, all 12 of its slots loaded with food, in one night.', of: 12, have: s => s.stats.bestVanNight || 0 } ] },
+  // Build 428: the online shop's chapters: open it, get noticed, let the warehouse run itself, then the railway's far buyers
+  { title: 'Open for business', reward: { money: 50000 }, goals: [
+    { key: 'warehouse', title: 'Build the warehouse', hint: 'In the catalogue under Online. Crates on its racks are listed for sale.', of: 1, have: s => s.world.warehouse ? 1 : 0 },
+    { key: 'page', title: 'Put your page live', hint: 'At the shop\'s desk, Website: buy the first stage, design your banner, publish it.', of: 1, have: s => (s.shop?.web?.stage || 0) >= 1 ? 1 : 0 },
+    { key: 'online2400', title: 'Sell 2,400 crops online', hint: 'Fifty big crates. On time, buyers leave five stars.', of: 2400, have: s => s.shop?.crops || 0 } ] },
+  { title: 'Getting noticed', reward: { money: 150000 }, goals: [
+    { key: 'photo', title: 'Photograph a crop', hint: 'Website stage 2: a crop with a good photo sells sooner.', of: 1, have: s => Object.keys(s.shop?.web?.page?.photos || {}).length ? 1 : 0 },
+    { key: 'adBuyer', title: 'Win 10 buyers with adverts', hint: 'At the desk, Adverts: a campaign for a crop you have listed.', of: 10, have: s => s.stats.adOrders || 0 },
+    { key: 'regulars10', title: 'Have 10 regulars', hint: 'Some buyers your adverts bring stay on, if their crates come on time.', of: 10, have: s => s.shop?.regulars || 0 } ] },
+  { title: 'A warehouse that runs itself', reward: { money: 250000 }, goals: [
+    { key: 'crane', title: 'Put in the crane', hint: 'In the catalogue under Online: it brings bought crates down for you.', of: 1, have: s => s.warehouseKit?.crane ? 1 : 0 },
+    { key: 'rollers', title: 'Put in the rollers', hint: 'Through both doors: crates in at the IN dock, near orders out to the truck.', of: 1, have: s => s.warehouseKit?.rollers ? 1 : 0 },
+    { key: 'rolled50', title: 'Roll 50 crates in', hint: 'Set full crates on the IN dock, or a hopper beside it fills them.', of: 50, have: s => s.stats.rolledIn || 0 } ] },
+  { title: 'Far buyers', reward: { money: 500000 }, goals: [
+    { key: 'railway', title: 'Open the railway', hint: 'Sell 8,640 crops online, then buy it: it is built in three days.', of: 1, have: s => s.freightOpen ? 1 : 0 },
+    { key: 'far100', title: 'Send 100 crates to far buyers', hint: 'Each far order names its train: on board by 4pm on its day.', of: 100, have: s => s.stats.farSent || 0 },
+    { key: 'liner', title: 'Fill a freight liner', hint: 'The biggest train: 64 crates for far buyers on one departure.', of: 64, have: s => s.stats.bestTrain || 0 } ] },
 ];
 export const ensureGoals = state => state.goals || (state.goals = { chapter: 0, done: [] });
 // where you are: the chapter (null when all are done) and each of its goals with how far along it is

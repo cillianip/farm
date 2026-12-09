@@ -171,8 +171,11 @@ export function henPos(state, cx, cy, i, tiles, minutes = state.minutes) {
   const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, d = Math.abs(dx) + Math.abs(dy);
   let x = b.x, y = b.y, walking = false, prog = 0, face = dx > 0.05 ? 1 : dx < -0.05 ? -1 : (hashString(`f${cx},${cy},${i},${L}`) % 2 ? 1 : -1);
   if (f < HEN_WALK && d > 0.05) { prog = f / HEN_WALK * d; walking = true; if (prog < Math.abs(dx)) { x = a.x + Math.sign(dx) * prog; y = a.y; } else { x = b.x; y = a.y + Math.sign(dy) * (prog - Math.abs(dx)); } }
-  const step = Math.floor(prog * 6) % 2, peck = !walking && hashString(`p${cx},${cy},${i},${L}`) % 3 !== 0 && Math.floor(t * 0.6) % 3 === 0;
-  return { x, y, face, walking, frame: walking ? step : peck ? 2 : 0, bob: walking ? step : 0 };
+  const step = Math.floor(prog * 6) % 2, h2 = hashString(`p${cx},${cy},${i},${L}`), hr = (minutes / 60) % 24, still = Math.max(0, (f - HEN_WALK) / (1 - HEN_WALK));
+  // Build 428: standing, she does one thing a leg: pecks (most often), scratches the ground, has a flap, preens, or at midday bathes in the dust
+  const k = h2 % 10, act = walking ? 'walk' : k < 4 ? 'peck' : k < 6 ? 'scratch' : k === 6 ? 'flap' : k === 7 ? 'preen' : hr >= 11 && hr < 16 ? 'dust' : 'peck';
+  const frame = walking ? step : act === 'peck' ? (h2 % 3 !== 0 && Math.floor(t * 0.6) % 3 === 0 ? 2 : 0) : act === 'scratch' ? (Math.floor(t * 0.8) % 2 ? 5 : 0) : act === 'flap' ? (still < 0.15 && Math.floor(t * 3) % 2 ? 3 : 0) : act === 'preen' ? (Math.floor(t * 0.3) % 4 ? 6 : 0) : act === 'dust' ? (still > 0.08 && still < 0.92 ? 4 : 0) : 0;
+  return { x, y, face, walking, frame, bob: walking ? step : 0, act };
 }
 // Build 336: a bird picked up goes in the crate you carry in your arms, four at most, each bird as it is (age, meals, what
 // it ate). Click a coop to let them in, the barrow to set the crate in it, or take them to the butcher at the market.

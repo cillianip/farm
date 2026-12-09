@@ -815,12 +815,45 @@ const HEN_PECK = [
   '...oossssowewbB',
   '.....oooooowro.',
 ];
+// Build 428: more of a hen's day: wings up in a flap (3), sat low in the dust (4, no legs), a leg kicked back
+// scratching (5, the standing body), and preening (6): her head turned back into her wing
+const HEN_FLAP = [
+  '.........rrr...',
+  '........orRro..',
+  '..oo...owwwwo..',
+  '.ohho..owwwewb.',
+  '.ohhhooowwwwbB.',
+  '.ohhhhowwwwro..',
+  '..ohhowwwwwro..',
+  '.owwwwwwwwwwo..',
+  'owwwwwwwwwwwwo.',
+  '.owwwwwwwwwwso.',
+  '..owsswwwwssso.',
+  '...oossssssoo..',
+  '.....oooooo....',
+];
+const HEN_PREEN = [
+  '...............',
+  '...............',
+  '...............',
+  '...............',
+  '.oo...rr.......',
+  'ohwo.orRo......',
+  'ohwwowwweoo....',
+  'owhwwwwwwwwo...',
+  'owwhhwwwwwwwo..',
+  '.owwhhhwwwwwso.',
+  '..owsswwwwssso.',
+  '...oossssssoo..',
+  '.....oooooo....',
+];
 export function henSprite(look = 0, frame = 0) {
   return sprite(`hen${look}:${frame}`, 15, 15, P => {
     const pal = { ...HEN_PAL[look % HEN_LOOKS], r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
     P.rect(3, 13, 9, 2, 'rgba(30,20,10,0.25)');
-    const L = '#e8a33a'; if (frame === 1) { P.px(5, 13, L); P.rect(4, 14, 2, 1, L); P.px(8, 13, L); P.rect(9, 13, 1, 1, L); P.px(10, 13, L); } else { P.px(6, 13, L); P.rect(5, 14, 2, 1, L); P.px(8, 13, L); P.rect(8, 14, 2, 1, L); }
-    grid(P, frame === 2 ? HEN_PECK : HEN, pal);
+    const L = '#e8a33a'; if (frame === 4) { grid(P, ['', '', ...HEN], pal); return; }   // Build 428: sat in the dust, legs tucked under
+    if (frame === 1) { P.px(5, 13, L); P.rect(4, 14, 2, 1, L); P.px(8, 13, L); P.rect(9, 13, 1, 1, L); P.px(10, 13, L); } else if (frame === 5) { P.px(5, 13, L); P.px(4, 13, L); P.px(3, 14, L); P.px(2, 14, L); P.px(8, 13, L); P.rect(8, 14, 2, 1, L); } else { P.px(6, 13, L); P.rect(5, 14, 2, 1, L); P.px(8, 13, L); P.rect(8, 14, 2, 1, L); }
+    grid(P, frame === 2 ? HEN_PECK : frame === 3 ? HEN_FLAP : frame === 6 ? HEN_PREEN : HEN, pal);
   });
 }
 // Build 332: the rooster (15×16), upright, a tall comb and wattles, his sickle tail arched over his back (dark with a green
@@ -847,7 +880,7 @@ export function roosterSprite(look = 0, frame = 0) {
     const pal = { ...HEN_PAL[look % HEN_LOOKS], ...ROOSTER_TAIL[look % HEN_LOOKS], r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
     P.rect(3, 14, 9, 2, 'rgba(30,20,10,0.25)');
     const L = '#e8a33a'; if (frame === 1) { P.px(5, 14, L); P.rect(4, 15, 2, 1, L); P.px(8, 14, L); P.rect(9, 14, 1, 1, L); P.px(10, 14, L); } else { P.px(6, 14, L); P.rect(5, 15, 2, 1, L); P.px(8, 14, L); P.rect(8, 15, 2, 1, L); }
-    grid(P, ROOSTER, pal);
+    grid(P, frame === 3 ? ROOSTER.map((row, y) => y === 3 ? row.slice(0, 12) + 'ob.' : y === 4 ? row.slice(0, 13) + '..' : row) : ROOSTER, pal);   // Build 428: 3, crowing: his beak open
   });
 }
 const CHICK = ['...ooo...', '..oyyyo..', '..oyyeob.', '.ooyyyoB.', 'oyyyyyyo.', 'oYyyyyYo.', '.oYYYYo..', '..L..L...'];
@@ -914,8 +947,12 @@ const CALF_MAP = [
   ['..........................', '..........................', '..........................', '..........................', '.................oooo.....', '.........ooooo..opwwwo....', '.......oowwwwwooowwweo....', '......owppwwwwwwwwwwmo....', '.....owwppwwwwwwwwwmmmo...', '.....oswwwwwpppwsooooo....', '....okosswwwwwsso.........', '.....osowsssssowo.........', '.....osowoooosowo.........', '.....osowo..osowo.........', '.....okoko..okoko.........', '......o.o....o.o..........', '..........................'],
   ['..........................', '..........................', '..........................', '..........................', '.................oooo.....', '.........ooooo..opwwwo....', '.......oowwwwwooowwweo....', '......owppwwwwwwwwwwmo....', '.....owwppwwwwwwwwwmmmo...', '.....oswwwwwpppwsooooo....', '....okosswwwwwsso.........', '.....oowosssssoowo........', '......owooooso.owo........', '......owo..oso.owo........', '......oko..oko.oko........', '.......o....o...o.........', '..........................'],
 ];
+// Build 428: a cow lying down to chew (3: her body sunk onto folded legs) and swishing her tail (4: the tuft flicked out)
+const COW_W = 26, padRow = r => (r + '.'.repeat(COW_W)).slice(0, COW_W);
+const lieMap = m => { const legs = m.slice(11, 15), hooves = padRow(legs[legs.length - 1] || '').replace(/[^.]/g, c => c === 'o' ? 'o' : 'k'); return [...Array(4).fill('.'.repeat(COW_W)), ...m.slice(0, 11), hooves, '.'.repeat(COW_W)].map(padRow).slice(0, 17); };
+const swishMap = m => m.map((row, y) => y === 7 ? 'k' + row.slice(1) : y === 8 ? 'ko' + row.slice(2) : y === 9 ? '.o' + row.slice(2) : y === 10 || y === 11 ? '..' + row.slice(2) : row);
 export function cowSprite(look = 0, frame = 0, kind = 'cow') {
-  const map = kind === 'calf' ? CALF_MAP[frame % 2] : (kind === 'bull' ? BULL_MAP : COW_MAP)[frame % 3];
+  const base = kind === 'calf' ? CALF_MAP : kind === 'bull' ? BULL_MAP : COW_MAP, map = frame === 3 ? lieMap(base[0]) : frame === 4 ? swishMap(base[0]) : kind === 'calf' ? CALF_MAP[frame % 2] : base[frame % 3];
   return sprite(`cow${kind}${look}:${frame}`, 26, 17, P => {
     P.rect(4, 15, 18, 2, 'rgba(30,20,10,0.22)');
     grid(P, map, { ...COW_PAL[look % COW_LOOKS], h: '#efe3c8', e: '#151012', m: '#e7a3a3', n: '#9c5b5b', u: '#e7a3a3', r: '#e2b23c' });
