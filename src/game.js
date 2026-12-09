@@ -1157,6 +1157,7 @@ export class Game {
     this.footsteps(s, dt);
     this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping, CZ.inVault(s) ? 1 : CZ.inCellar(s) || HL.inHall(s) ? 0.75 : 0);   // snow falls quietly; Build 210: muffled down in the cellar, gone in the Vault
     this.updateLoops(dt);
+    this.quirkTick(performance.now());   // Build 431
     if ((this.cardT = (this.cardT || 0) - dt) <= 0) { this.cardT = 2; this.newsCheck(); this.cardCheck(); }   // Build 259 (Build 365: what's new first)
     { const P = this.ui.openPanel; if (P?.watch && (this.watchT = (this.watchT || 0) - dt) <= 0) { this.watchT = 0.25; const sig = P.watch(); if (P.sig !== undefined && sig !== P.sig) this.ui.refresh(); P.sig = sig; } }   // Build 194: an open machine panel follows what the machine does
     this.sweepTick(dt);
@@ -1843,7 +1844,9 @@ export class Game {
     const w = s.world, graze = S.grazeOf(s);
     for (const { x, y, t } of S.barnTiles(s)) t.obj.herd.forEach((b, i) => {
       const p = S.cowPos(s, x, y, i, graze.get(y * w.w + x) || [], tm);
-      { const pl = s.player; if (!p.walking && p.act !== 'lie' && Math.hypot(pl.x - p.x, pl.y - p.y) < 2.5) p.face = pl.x > p.x ? 1 : -1; }   // Build 428: a cow near you turns to look at you
+      { const pl = s.player, d = Math.hypot(pl.x - p.x, pl.y - p.y) || 1; if (!p.walking && p.act !== 'lie' && d < 2.5) p.face = pl.x > p.x ? 1 : -1;   // Build 428: a cow near you turns to look at you
+        const O = (this.cowOff || (this.cowOff = new Map())), key = `${x},${y},${i}`, o = O.get(key) || { x: 0, y: 0 }, away = S.fx(s, 'garlic') > 0 && d < 3 && p.act !== 'lie', k2 = 0.08;   // Build 431: and a cow keeps away from garlic breath
+        const tx = away ? (p.x - pl.x) / d * (3 - d) * 0.5 : 0, ty = away ? (p.y - pl.y) / d * (3 - d) * 0.5 : 0; o.x += (tx - o.x) * k2; o.y += (ty - o.y) * k2; O.set(key, o); if (Math.abs(o.x) + Math.abs(o.y) > 0.02) { p.x += o.x; p.y += o.y; if (away) p.face = pl.x > p.x ? -1 : 1; } }
       const img = cowSprite(b.look || 0, b.calf ? (p.walking ? p.frame : p.frame === 3 ? 3 : 0) : p.frame, b.calf ? 'calf' : S.isBull(b) ? 'bull' : 'cow'), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy);
       const iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1;
       drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(img, hx - ox * u, hy - oy * u, iw * u, ih * u); } });
@@ -1865,6 +1868,7 @@ export class Game {
         let tx = 0, ty = 0, flee = false;
         if (grain && d < 3.2 && d > 0.7) { const pull = Math.min(1.4, d - 0.7); tx = -dx / d * pull; ty = -dy / d * pull; }
         else if (!grain && d < 1.1 && this.moving) { const push = (1.1 - d) * 1.3 + 0.2; tx = dx / d * push; ty = dy / d * push; flee = true; }
+        else if (S.fx(s, 'garlic') > 0 && d < 2.6) { const push = (2.6 - d) * 0.6 + 0.2; tx = dx / d * push; ty = dy / d * push; }   // Build 431: garlic breath: they keep away
         R.x += (tx - R.x) * Math.min(1, 4 * dtS); R.y += (ty - R.y) * Math.min(1, 4 * dtS); shown.set(key, R);
         if (Math.hypot(R.x, R.y) > 0.05) { p.x += R.x; p.y += R.y; if (Math.hypot(tx - R.x, ty - R.y) > 0.08) { p.walking = true; p.face = tx - R.x > 0 ? 1 : -1; p.frame = flee && !hen.chick ? (Math.floor(now / 90) % 2 ? 3 : 0) : Math.floor(now / 160) % 2; p.bob = p.frame % 2; } else if (grain) { p.walking = false; p.face = dx < 0 ? 1 : -1; p.frame = Math.floor(now / 400) % 3 === 0 ? 2 : 0; p.act = 'peck'; } } }
       const crowing = S.isRooster(hen) && !p.walking && this.crowUntil > now;
@@ -1876,7 +1880,25 @@ export class Game {
         if (crowing) { ctx.fillStyle = '#3b2314'; const bx = hx + (p.face < 0 ? -1 : 1) * 8 * u, by = hy - 13 * u; for (let q = 0; q < 3; q++) ctx.fillRect(Math.round(bx + (p.face < 0 ? -1 : 1) * q * 2 * u), Math.round(by - q * u + (Math.floor(now / 120) % 2) * u), u, u); } } });   // and a call from his open beak
     });
   }
-  pushPlayer(ctx, s, cx, cy, now, drawables) {
+  // Build 431: you, and what you ate showing on you: a sour face shakes you, hiccups make you hop; tears from an onion,
+  // a whiff of garlic, frost on your head in a brain freeze
+  pushPlayer(ctx, s, cx, cy, now, drawables) { const n0 = drawables.length, r = this.pushPlayer0(ctx, s, cx, cy, now, drawables); this.quirkPlayer(ctx, s, now, drawables, n0, r); return r; }
+  quirkPlayer(ctx, s, now, drawables, n0, { p, px, py }) {
+    if (this.title || this.hidePlayer || !p) return; const u = CONFIG.scale, f = k => S.fx(s, k) > 0;
+    const sx = f('pucker') ? Math.round(Math.sin(now / 25) * u) : 0, sy = this.hicAt && now - this.hicAt < 160 ? -3 * u : 0;
+    if (sx || sy) for (let i = n0; i < drawables.length; i++) { const d = drawables[i]; if (d.y >= 1e9) continue; const draw = d.draw; d.draw = () => { ctx.save(); ctx.translate(sx, sy); draw(); ctx.restore(); }; }
+    const cxp = px + T / 2 + sx, top = py + sy, side = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0;
+    if (f('tears')) drawables.push({ y: p.y + 0.001, draw: () => { ctx.fillStyle = '#6fb6f0'; for (const e of [-1, 1]) { const t = ((now / 700) + (e > 0 ? 0.5 : 0)) % 1; ctx.fillRect(Math.round(cxp + e * 3 * u), Math.round(top + 8 * u + t * 9 * u), u, 2 * u); } } });
+    if (f('garlic')) drawables.push({ y: p.y + 0.001, draw: () => { for (let q = 0; q < 3; q++) { const t = ((now / 900) + q / 3) % 1, gx = Math.round(cxp + (side || 1) * (6 + q * 2) * u + Math.sin(t * 9) * u), gy = Math.round(top + 9 * u - t * 12 * u); ctx.fillStyle = `rgba(90,80,30,${(0.6 * (1 - t)).toFixed(2)})`; ctx.fillRect(gx - u, gy - u, 4 * u, 4 * u); ctx.fillStyle = `rgba(230,222,120,${(0.95 * (1 - t)).toFixed(2)})`; ctx.fillRect(gx, gy, 2 * u, 2 * u); } } });
+    if (f('freeze')) drawables.push({ y: p.y + 0.001, draw: () => { ctx.fillStyle = '#d8f2ff'; for (let q = 0; q < 5; q++) if ((Math.floor(now / 120) + q) % 3) ctx.fillRect(Math.round(cxp - 5 * u + q * 2.5 * u), Math.round(top + (q % 2) * 2 * u), u, u); } });
+  }
+  // the hiccups and the yawns, as they come
+  quirkTick(now) {
+    const s = this.state; if (this.sleeping || this.coop?.visiting) return;
+    if (S.fx(s, 'hiccup') > 0 && now >= (this.hicNext || 0)) { this.hicNext = now + 1800 + Math.random() * 3200; if (this.hicAt) { this.hicAt = now; this.addFloat('hic!', s.player.x, s.player.y - 1.6, '#fff4d6'); this.sound.play('hic'); } else this.hicAt = 1; }
+    if (S.fx(s, 'coma') > 0 && now >= (this.yawnNext || 0)) { this.yawnNext = now + 7000 + Math.random() * 5000; this.addFloat('Yaaawn...', s.player.x, s.player.y - 1.6, '#fff4d6'); }
+  }
+  pushPlayer0(ctx, s, cx, cy, now, drawables) {
     // player
     const p = s.player;
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;

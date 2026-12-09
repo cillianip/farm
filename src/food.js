@@ -9,15 +9,22 @@ const F = () => CONFIG.food;
 export const EFFECTS = {
   warm: { name: 'Warmed through', good: true, says: 'Hunger and thirst go down slower' },
   steady: { name: 'Steady', good: true, says: 'Hunger goes down slower' },
-  sugar: { name: 'Sugar rush', good: true, says: 'You walk faster. A dip follows' },
+  sugar: { name: 'Sugar rush', good: true, says: 'You walk and work faster. A dip follows' },
   sour: { name: 'Mouth watering', good: true, says: 'Thirst goes down slower' },   // Build 345: from a sour crop, raw
-  fed: { name: 'Well fed', good: true, says: 'Work costs less energy' },
+  fed: { name: 'Well fed', good: true, says: 'Work costs half the energy, and your energy bar is bigger' },
   dip: { name: 'Sugar dip', good: false, says: 'You walk a little slower' },
-  hot: { name: 'Overheated', good: false, says: 'Thirst goes down faster' },
+  hot: { name: 'Fired up', good: true, says: 'You work faster; thirst goes down faster' },   // Build 431: a chilli fires you up
   salty: { name: 'Too salty', good: false, says: 'Thirst goes down faster' },
   queasy: { name: 'Queasy', good: false, says: 'You walk slower' },
+  // Build 431: the funny ones, short and harmless
+  garlic: { name: 'Garlic breath', good: false, says: 'Hens and cows keep their distance' },
+  tears: { name: 'Onion tears', good: false, says: 'Your eyes are watering' },
+  pucker: { name: 'Sour face', good: false, says: 'That was very sour' },
+  freeze: { name: 'Brain freeze', good: false, says: 'You can\'t move for a moment' },
+  coma: { name: 'Food coma', good: false, says: 'Three big meals: you walk at half pace and yawn' },
+  hiccup: { name: 'Hiccups', good: false, says: 'Ate too fast: hic!' },
 };
-export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'sour', 'dip', 'hot', 'salty', 'queasy'];
+export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'sour', 'dip', 'hot', 'salty', 'queasy', 'garlic', 'tears', 'pucker', 'freeze', 'coma', 'hiccup'];
 const effs = state => state.effects || (state.effects = {});
 // how strong an effect is now (0 when it isn't on you)
 export const fx = (state, k) => { const e = state.effects?.[k]; return e && e.until > state.minutes ? e.power : 0; };
@@ -32,12 +39,17 @@ export function addEffect(state, k, mins, power = 1) {
 export function effectsTick(state) {
   const E = state.effects; if (!E) return;
   for (const k of Object.keys(E)) { if (E[k].until > state.minutes) continue; const p = E[k].power; delete E[k];
-    if (k === 'sugar') { addEffect(state, 'dip', F().dip.mins, p); state.energy = Math.max(0, state.energy - F().dip.energy * p); } }
+    if (k === 'sugar') { addEffect(state, 'dip', F().dip.mins, p); state.energy = Math.max(0, state.energy - F().dip.energy * p); }
+    if (k === 'fed') state.energy = Math.min(state.energy, state.energyMax); }   // Build 431: the bigger bar goes with it
 }
+// Build 431: the energy bar's top: bigger while you are well fed
+export const energyCap = state => state.energyMax + (fx(state, 'fed') > 0 ? F().fed.bonus : 0);
+// how fast your hands are: a sugar rush and a chilli speed them up (a multiplier on how long a job takes)
+export const actMul = state => (1 - F().sugar.act * fx(state, 'sugar')) * (1 - F().hot.act * Math.min(1, fx(state, 'hot')));
 // what they do to the bars, walking and work
 export const hungerMul = state => Math.max(0.3, (1 - F().warm.hunger * fx(state, 'warm')) * (1 - F().steady.hunger * fx(state, 'steady')));
 export const thirstMul = state => Math.max(0.3, (1 - F().warm.thirst * fx(state, 'warm')) * (1 - F().raw.sour.thirst * fx(state, 'sour')) * (1 + F().hot.thirst * fx(state, 'hot')) * (1 + F().salty.thirst * fx(state, 'salty')));
-export const walkMul = state => (1 + F().sugar.walk * fx(state, 'sugar')) * (1 - F().dip.walk * fx(state, 'dip')) * (1 - F().queasy.walk * fx(state, 'queasy'));
+export const walkMul = state => fx(state, 'freeze') > 0 ? 0 : (1 + F().sugar.walk * fx(state, 'sugar')) * (1 - F().dip.walk * fx(state, 'dip')) * (1 - F().queasy.walk * fx(state, 'queasy')) * (1 - F().coma.walk * fx(state, 'coma'));   // Build 431: brain freeze stops you; a food coma slows you
 export const workMul = state => 1 - F().fed.work * fx(state, 'fed');
 // how strong the good of a dish this well made is
 const power = grade => F().power[Math.max(0, Math.min(F().power.length - 1, grade || 0))];
@@ -65,9 +77,22 @@ export function rawOf(state, taste, water = 0) {
 export function goodOf(state, kind, grade) {
   const p = power(grade), out = []; if (!p) return out;
   if (kind) { addEffect(state, kind, len(F()[kind].mins, p), p); out.push(EFFECTS[kind].name); }
-  if (grade >= F().fed.grade) { addEffect(state, 'fed', F().fed.mins, 1); out.push(EFFECTS.fed.name); }
+  if (grade >= F().fed.grade) { const was = fx(state, 'fed') > 0; addEffect(state, 'fed', F().fed.mins, 1); if (!was) state.energy = Math.min(energyCap(state), state.energy + F().fed.bonus); out.push(EFFECTS.fed.name); }   // Build 431: the bigger bar comes full
   return out;
 }
 // what a tub of soup or a jar of jam fills, by how well it is made
 export const dishFood = it => Math.round((F().dish[it.dish] || 0) * F().fill[Math.max(0, Math.min(F().fill.length - 1, it.grade || 0))]);
 export const isEatenDish = it => it?.kind === 'dish' && !!F().dish[it.dish];
+// Build 431: the funny ones from eating, and how you ate: raw garlic, raw onion, something very sour, something frozen;
+// three big meals close together (a food coma), three things in a quarter of an hour (hiccups). Words for the float
+export function quirksOf(state, { name = '', tart = 0, frozen = false, gain = 0 } = {}) {
+  const Q = F().quirks, out = [], now = state.minutes, log = state.meals = (state.meals || []).filter(m => now - m.at < Q.comaWithin);
+  log.push({ at: now, big: gain >= Q.big });
+  if (/garlic/i.test(name)) { addEffect(state, 'garlic', Q.garlic, 1); out.push('Garlic breath!'); }
+  if (/onion/i.test(name)) { addEffect(state, 'tears', Q.tears, 1); out.push('Onion tears'); }
+  if (tart >= Q.pucker.at) { addEffect(state, 'pucker', Q.pucker.mins, 1); out.push('Sour face!'); }
+  if (frozen) { addEffect(state, 'freeze', Q.freeze, 1); out.push('BRAIN FREEZE!'); }
+  if (log.filter(m => m.big).length >= 3 && !(fx(state, 'coma') > 0)) { addEffect(state, 'coma', Q.coma, 1); out.push('Food coma...'); }
+  if (log.filter(m => now - m.at < Q.hiccupWithin).length >= 3 && !(fx(state, 'hiccup') > 0)) { addEffect(state, 'hiccup', Q.hiccup, 1); out.push('Hic!'); }
+  return out;
+}

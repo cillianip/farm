@@ -62,6 +62,13 @@ const ICONS = {
   hot: { rows: ['...g...', '..gg...', '.rrr...', '.rrrr..', '..rrrr.', '...rrr.', '....rr.'], pal: { g: '#6fae3e', r: '#d9453d' } },
   salty: { rows: ['.kkkkk.', '.k.k.k.', '.kkkkk.', '.wwwww.', '.wwwww.', '.wwwww.', '.kkkkk.'], pal: { k: '#7d8696', w: '#f4f6fa' } },
   queasy: { rows: ['..ggg..', '.g...g.', 'g..g..g', 'g.g.g.g', 'g..g..g', '.g...g.', '..ggg..'], pal: { g: '#5fae4a' } },
+  // Build 431: the funny ones
+  garlic: { rows: ['...g...', '...g...', '.wwww..', 'wwkwww.', 'wkwwkw.', 'wwwwww.', '.wwww..'], pal: { g: '#6fae3e', w: '#f4f1ea', k: '#c9bfae' } },
+  tears: { rows: ['...b...', '..bbb..', '.bbbbb.', '.bbwbb.', '.bbbbb.', '..bbb..', '.......'], pal: { b: '#4f9fe0', w: '#cfe8ff' } },
+  pucker: { rows: ['.yyyyy.', 'yykykyy', 'yyyyyyy', 'yykkkyy', 'yyykyyy', '.yyyyy.', '.......'], pal: { y: '#f2d23c', k: '#6a4a10' } },
+  freeze: { rows: ['b..b..b', '.b.b.b.', '..bbb..', 'bbbwbbb', '..bbb..', '.b.b.b.', 'b..b..b'], pal: { b: '#6fc0f0', w: '#ffffff' } },
+  coma: { rows: ['kkkk...', '..k....', '.k.....', 'kkkk...', '....zzz', '.....z.', '....zzz'], pal: { k: '#4a5a86', z: '#7d8aaf' } },
+  hiccup: { rows: ['.......', 'k.k.k..', 'k.k....', 'kkk.k..', 'k.k.k..', 'k.k.k..', '.......'], pal: { k: '#8a5a2b' } },
 };
 // Build 270: an effect's icon in a little frame; its edge is the clock, lit from the top middle round, going dark as it runs out
 // Build 369: drawn a size bigger (u), and for its first while it glows and bobs so it is noticed
@@ -197,7 +204,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   // bars (bottom-right): health, hunger, thirst
   const bw = 10 * U, bh = 44 * U, by = vh - pad - bh, bx = vw - pad - 3 * bw - 2 * 4 * U;
   const tired = S.isTired(state), blink = tired && Math.floor(Date.now() / 500) % 2 === 0;
-  bar(ctx, bx, by, bw, bh, state.energy / state.energyMax, tired ? '#d9533a' : '#e9b93a', tired ? '#f08a73' : '#ffe08a', 'bolt');   // energy: red when you are worn out
+  bar(ctx, bx, by, bw, bh, state.energy / S.energyCap(state), tired ? '#d9533a' : '#e9b93a', tired ? '#f08a73' : '#ffe08a', 'bolt');   // energy: red when you are worn out
   if (tired) { const tw = 3 * bw + 2 * 4 * U; ctx.fillStyle = blink ? '#a0462f' : COL.frameDark; ctx.fillRect(bx, by - 20 * U, tw, 9 * U); ctx.fillStyle = COL.paper; ctx.fillRect(bx + U, by - 19 * U, tw - 2 * U, 7 * U); text(ctx, 'TIRED', bx + tw / 2, by - 17.5 * U, 8, '#a0462f', 'center'); }
   else if ((state.thirst ?? 100) < CONFIG.needs.weakBelow) { const tw = 3 * bw + 2 * 4 * U; ctx.fillStyle = Math.floor(Date.now() / 500) % 2 === 0 ? '#2f6fa0' : COL.frameDark; ctx.fillRect(bx, by - 20 * U, tw, 9 * U); ctx.fillStyle = COL.paper; ctx.fillRect(bx + U, by - 19 * U, tw - 2 * U, 7 * U); text(ctx, (state.thirst ?? 100) <= 0 ? 'DRIED OUT' : 'THIRSTY', bx + tw / 2, by - 17.5 * U, 8, '#2f6fa0', 'center'); }   // Build 371
   bar(ctx, bx + bw + 4 * U, by, bw, bh, (state.hunger ?? 100) / 100, '#d9533a', '#f08a73', 'apple');

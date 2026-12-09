@@ -15,5 +15,7 @@ export const sweetWord = g => g >= 14 ? 'very sweet' : g >= 9 ? 'sweet' : g >= 4
 export function rawWords(sp, state = null) {
   const R = CONFIG.food.raw, t = tasteOf(sp, state), out = [];
   if ((t.sweet || 0) >= R.sweet.at) out.push('a sugar rush'); if ((t.tart || 0) >= R.sour.at) out.push('a watering mouth (thirst slower)');
-  if ((sp.genome.heat || 0) >= CONFIG.food.hot.at) out.push('overheated (thirsty)'); return out;
+  if ((sp.genome.heat || 0) >= CONFIG.food.hot.at) out.push('fired up (quicker hands, thirsty)');
+  if ((t.tart || 0) >= CONFIG.food.quirks.pucker.at) out.push('a sour face'); if (/garlic/i.test(sp.name || '')) out.push('garlic breath (animals keep away)'); if (/onion/i.test(sp.name || '')) out.push('onion tears');   // Build 431
+  return out;
 }

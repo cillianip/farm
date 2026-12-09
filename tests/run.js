@@ -3978,7 +3978,7 @@ await test('Build 345: a crop eaten raw reacts: a lemon sour, a peach sweet, a m
   const eatRaw = k => { const s = S.createState(1); s.hunger = 40; s.thirst = 50; const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; s.species[sp.id] = sp; s.inventory.slots[5] = { kind: 'crop', species: sp.id, qty: 1 }; const r = S.eat(s, 5); return { s, r }; };
   const L = eatRaw('lemon'); assert.ok(L.r.fx.includes('So sour!')); assert.ok(L.s.thirst > 50, 'the mouth waters'); assert.ok(S.fx(L.s, 'sour') > 0);
   const t0 = L.s.thirst, plain = S.createState(1); plain.thirst = t0; plain.hunger = 100; L.s.hunger = 100; S.tick(L.s, 20); S.tick(plain, 20); assert.ok(L.s.thirst > plain.thirst, 'thirst goes down slower while it lasts');
-  const P = eatRaw('peach'); assert.ok(P.r.fx.includes('Sweet') && S.fx(P.s, 'sugar') > 0 && S.fx(P.s, 'sugar') < 0.5, 'a small sugar rush');
+  const P = eatRaw('peach'); assert.ok(P.r.fx.includes('Sweet') && S.fx(P.s, 'sugar') > 0 && S.fx(P.s, 'sugar') < 1, 'a sugar rush (Build 431: by its sugar, stronger now)');
   const M = eatRaw('melon'); assert.ok(M.r.fx.includes('Refreshing') && M.s.thirst > 60);
   const C = eatRaw('carrot'); assert.deepEqual(C.r.fx, []); assert.equal(C.s.thirst, 50);
 });
@@ -4960,6 +4960,21 @@ await test('Build 430: nine new wild crops, each with a job: saffron a spice wor
   const oats = sp('oats'), wheat = sp('wheat'); assert.ok(G.warmthGrowth(oats.genome, 3) > 1 && G.warmthGrowth(wheat.genome, 3) === 1, 'oats grow faster in winter');
   assert.ok(G.warmthGrowth(oats.genome, 1) < 1, 'and slower in summer');
   const all = Object.keys(G.WILD_BASES).map(sp); assert.equal(Math.max(...all.map(x => x.genome.thirst)), sp('rice').genome.thirst, 'rice the thirstiest'); assert.equal(Math.min(...all.map(x => x.genome.growHours)), sp('spinach').genome.growHours, 'spinach the quickest');
+});
+await test('Build 431: food that does more: a sugar rush by the sugar in it (faster feet and hands), a chilli fires you up, well fed is a bigger energy bar; and the funny ones: garlic breath, onion tears, a sour face, brain freeze, a food coma, hiccups', async () => {
+  const G = await import('../src/genetics.js'); const s = newFarm(1), sp = k => { const x = G.makeSpecies(G.WILD_BASES[k], { name: G.WILD_NAMES[k] }); s.species[x.id] = x; return x; };
+  const eat = it => { s.hunger = 10; s.inventory.slots[0] = { ...it, qty: 1 }; return S.eat(s, 0); }, crop = k => ({ kind: 'crop', species: sp(k).id, q: 0 });
+  const later = m => { s.minutes += m; S.effectsTick(s); };
+  eat(crop('grape')); assert.ok(S.fx(s, 'sugar') >= 0.9, 'the sweetest: a big rush'); assert.ok(S.actionFactor(s) < 0.8, 'hands quicker'); later(300);
+  eat(crop('strawberry')); const small = S.fx(s, 'sugar'); assert.ok(small > 0 && small < 0.95, 'less sugar, a smaller rush'); later(300);
+  eat(crop('chilli')); assert.ok(S.fx(s, 'hot') > 0 && S.actionFactor(s) < 1, 'fired up'); later(300);
+  eat(crop('garlic')); assert.ok(S.fx(s, 'garlic') > 0); later(300); eat(crop('onion')); assert.ok(S.fx(s, 'tears') > 0); later(300);
+  eat(crop('lemon')); assert.ok(S.fx(s, 'pucker') > 0 && S.fx(s, 'sour') > 0); later(300);
+  const e0 = s.energy = 50; eat({ kind: 'dish', dish: 'jam', grade: 4, made: s.minutes }); assert.equal(S.energyCap(s), s.energyMax + CONFIG.food.fed.bonus, 'a bigger bar while well fed'); assert.ok(s.energy > e0 + CONFIG.food.fed.bonus - 1);
+  later(400); assert.equal(S.energyCap(s), s.energyMax); assert.ok(s.energy <= s.energyMax);
+  eat({ kind: 'dish', dish: 'jam', grade: 2, made: s.minutes, fz: s.minutes + 500 }); assert.ok(S.fx(s, 'freeze') > 0 && S.walkFactor(s) === 0, 'brain freeze: frozen still'); later(30);
+  s.inventory.slots[0] = { kind: 'dish', dish: 'soup', grade: 2, made: s.minutes, fz: s.minutes + 500, qty: 1 }; s.hunger = 10; assert.match(S.eat(s, 0).msg, /Frozen hard/); later(300);
+  for (let k = 0; k < 3; k++) { eat({ kind: 'dish', dish: 'pie', grade: 2, made: s.minutes }); s.minutes += 6; } assert.ok(S.fx(s, 'coma') > 0, 'three big meals: a food coma'); assert.ok(S.fx(s, 'hiccup') > 0, 'three in a quarter hour: hiccups');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

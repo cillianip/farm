@@ -196,6 +196,7 @@ const FX = {
   harvest(t) { this.noise(t, 0.05, 0.3, null, { f: 1800, to: 400 }); this.osc('sine', 300, t, 0.08, 0.2, null, { to: 150 }); this.osc('triangle', 900, t + 0.05, 0.1, 0.07, null, { to: 1300 }); },
   pull(t) { this.noise(t, 0.05, 0.3, null, { f: 1800, to: 400 }); this.osc('sine', 260, t, 0.08, 0.15, null, { to: 120 }); this.ticks(t + 0.04, 7, 0.02, 0.05, 2200, 2, 0.14, 0.015); this.noise(t + 0.12, 0.16, 0.18, null, { f: 600, to: 250, attack: 0.03 }); },   // roots tearing
   wither(t) { this.noise(t, 0.22, 0.18, null, { type: 'bandpass', f: 1300, to: 500, q: 0.9, attack: 0.02 }); this.noise(t + 0.06, 0.16, 0.14, null, { f: 700, to: 250, attack: 0.02 }); this.osc('sine', 90, t + 0.14, 0.08, 0.12, null, { to: 50 }); },   // a dry crumble into the soil, no clicks
+  hic(t) { this.osc('square', 320, t, 0.07, 0.05, null, { to: 620, attack: 0.004 }); this.noise(t, 0.05, 0.03, null, { type: 'bandpass', f: 1400, q: 2 }); },   // Build 431: a hiccup
   // Build 428: a rooster at dawn: cock-a-doodle-doo, four rising and falling calls, a bright saw through a band
   crow(t) { const segs = [[560, 720, 0.12], [680, 700, 0.1], [760, 980, 0.22], [920, 640, 0.6]]; let at = t; for (const [a, b, d] of segs) { this.osc('sawtooth', a, at, d, 0.03, null, { to: b, attack: 0.02 }); this.noise(at, d, 0.012, null, { type: 'bandpass', f: a * 2, to: b * 2, q: 3 }); at += d + 0.03; } },
   fertilise(t) { this.ticks(t, 8, 0.015, 0.03, 1800, 2, 0.1, 0.015); this.noise(t + 0.25, 0.08, 0.18, null, { f: 600, to: 250 }); },   // a shake of crumbs then a pat

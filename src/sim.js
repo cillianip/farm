@@ -43,7 +43,7 @@ export * from './goals.js';   // Build 323
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
 export * from './problems.js';   // Build 260
-import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish, addEffect } from './food.js';
+import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish, addEffect, energyCap, actMul, quirksOf } from './food.js';
 export * from './food.js';   // Build 270
 import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefusal, vanStop, parkVan, inVanPadOf } from './van.js';
 export * from './van.js';   // Build 275
@@ -246,7 +246,7 @@ export function fitPockets(state) {
 export const carriedCount = state => state.inventory.slots.reduce((n, it) => n + (it && it.kind !== 'tool' ? it.qty : 0), 0);
 export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
 export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1) * walkMul(state); };
-export const actionFactor = state => (isTired(state) ? CONFIG.needs.tiredActionSlow : 1) * ((state.thirst ?? 100) < CONFIG.needs.weakBelow ? CONFIG.needs.thirstySlow : 1);   // Build 371: thirsty, slower hands too
+export const actionFactor = state => (isTired(state) ? CONFIG.needs.tiredActionSlow : 1) * ((state.thirst ?? 100) < CONFIG.needs.weakBelow ? CONFIG.needs.thirstySlow : 1) * actMul(state);   // Build 371: thirsty, slower hands too
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 // Build 237: unlocks. Bought ones are flags; earned ones open at a lifetime of sales (and stay open: lifetime only grows)
 export const stallOpen = state => !!state.unlocks?.stall;
@@ -649,31 +649,31 @@ export function returnTool(state, tool, slotIndex) {
 export function sip(state, slotIndex) {
   const it = state.inventory.slots[slotIndex]; if (!it || it.kind !== 'bottle') return fail('No bottle in hand'); if (!(it.sips > 0)) return fail('The bottle is empty: take it back to the bar');
   const was = state.thirst ?? 100; it.sips--; state.thirst = Math.min(100, was + CONFIG.bottle.sip);
-  const energy = Math.round(CONFIG.needs.drinkEnergy * (state.thirst - was) / 100); state.energy = Math.min(state.energyMax, state.energy + energy);
+  const energy = Math.round(CONFIG.needs.drinkEnergy * (state.thirst - was) / 100); state.energy = Math.min(energyCap(state), state.energy + energy);
   return { ok: true, msg: '', float: it.sips ? `Refreshing · ${it.sips} sip${it.sips === 1 ? '' : 's'} left` : 'The last of it' };
 }
 export function drink(state, clean = false) {
   const was = state.thirst ?? 100; if (was >= 95) return { ok: true, msg: '', float: 'Not thirsty' };
   const energy = Math.round(CONFIG.needs.drinkEnergy * (100 - was) / 100);
-  state.thirst = 100; state.energy = Math.min(state.energyMax, state.energy + energy);
+  state.thirst = 100; state.energy = Math.min(energyCap(state), state.energy + energy);
   if (!clean) { const D = CONFIG.clean.drink; addEffect(state, 'salty', D.mins, D.power); return { ok: true, msg: '', float: `Brackish${energy > 0 ? `  +${energy} energy` : ''} · you'll be thirsty again sooner` }; }   // Build 349: the well's water
   return { ok: true, msg: '', float: energy > 0 ? `Refreshing  +${energy} energy` : 'Refreshing' };
 }
 export function eat(state, slotIndex) {
   const it = state.inventory.slots[slotIndex];
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
-    if (state.hunger >= 97) return fail('Not hungry'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
+    if (state.hunger >= 97) return fail('Not hungry'); const frozen = isFrozen(it, state.minutes); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');   // Build 431: frozen bread is eaten anyway, with a brain freeze
     const gain = Math.min(100 - state.hunger, Math.round(sliceFood(it) * (0.7 + 0.3 * freshness(it, state.minutes)))), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1);
-    state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(state.energyMax, state.energy + energy);
-    const fx = [...goodOf(state, 'steady', it.grade), ...badOf(state, it)];   // Build 270: bread keeps you steady
+    state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(energyCap(state), state.energy + energy);
+    const fx = [...goodOf(state, 'steady', it.grade), ...badOf(state, it), ...quirksOf(state, { frozen, gain })];   // Build 270: bread keeps you steady (Build 431: and how you ate it)
     return { ok: true, msg: '', float: `Ate ${/^half|^most/.test(word) ? '' : 'a '}${word}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
   }
   if (isEatenDish(it)) {   // Build 270: a tub of soup or a jar of jam, eaten from the pocket; the empty comes back if there is room
-    if (state.hunger >= 97) return fail('Not hungry'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');
+    if (state.hunger >= 97) return fail('Not hungry'); const frozen = isFrozen(it, state.minutes); if (frozen && it.dish === 'soup') return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');   // Build 431: frozen jam or pie, a brain freeze
     const F = CONFIG.food, gain = Math.min(100 - state.hunger, dishFood(it)), energy = Math.round(gain * CONFIG.needs.eatEnergyPerHunger * (1 + F.energy * (it.grade || 0))), food = { ...it };
     removeFromSlot(state.inventory, slotIndex, 1); if (it.dish !== 'pie') addItem(state.inventory, { kind: it.dish === 'soup' ? 'tub' : 'jar', qty: 1 });   // Build 294: a pie's box goes with it
-    state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(state.energyMax, state.energy + energy); if (it.dish === 'soup') state.thirst = Math.min(100, (state.thirst ?? 100) + F.soupThirst);
-    const fx = [...goodOf(state, it.dish === 'soup' ? 'warm' : it.dish === 'pie' ? 'steady' : 'sugar', it.grade), ...badOf(state, food)];   // Build 294: a pie keeps you steady, like bread
+    state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(energyCap(state), state.energy + energy); if (it.dish === 'soup') state.thirst = Math.min(100, (state.thirst ?? 100) + F.soupThirst);
+    const fx = [...goodOf(state, it.dish === 'soup' ? 'warm' : it.dish === 'pie' ? 'steady' : 'sugar', it.grade), ...badOf(state, food), ...quirksOf(state, { frozen, gain })];   // Build 294: a pie keeps you steady, like bread
     return { ok: true, msg: '', float: `${it.dish === 'soup' ? 'Ate the soup' : it.dish === 'pie' ? 'Ate the pie' : 'Ate the jam'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
   }
   if (it?.kind === 'dish') return fail('Cut it on the board first: bread is eaten by the slice');
@@ -684,8 +684,8 @@ export function eat(state, slotIndex) {
   removeFromSlot(state.inventory, slotIndex, 1);
   state.hunger = Math.min(100, state.hunger + gain);
   const energy = Math.round(gain * CONFIG.needs.eatEnergyPerHunger);
-  state.energy = Math.min(state.energyMax, state.energy + energy);
-  const fx = [...badOf(state, { hot: sp?.genome.heat || 0 }), ...(sp ? rawOf(state, tasteOf(sp, state), textureOf(state, sp)[1]) : [])];   // Build 270: a raw chilli is hot (Build 345: a lemon sour, a peach sweet, a melon juicy)
+  state.energy = Math.min(energyCap(state), state.energy + energy);
+  const fx = [...badOf(state, { hot: sp?.genome.heat || 0 }), ...(sp ? rawOf(state, tasteOf(sp, state), textureOf(state, sp)[1]) : []), ...quirksOf(state, { name: sp?.name || '', tart: sp ? tasteOf(sp, state).tart || 0 : 0, gain })];   // Build 431: garlic breath, onion tears, a sour face   // Build 270: a raw chilli is hot (Build 345: a lemon sour, a peach sweet, a melon juicy)
   return { ok: true, msg: '', float: `Ate a ${sp?.name || 'crop'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
 }
 export function takeTools(state) {

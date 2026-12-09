@@ -136,10 +136,10 @@ export class UI {
     $('money').textContent = formatMoney(s.money);
     $('title').textContent = titleFor(s.lifetime) + (seedBookBonus(s) ? ` · seed book +${Math.round(seedBookBonus(s) * 100)}%` : '');
     $('clock').textContent = S.clockText(s) + (s.rainToday ? ' ☂' : '');
-    const pct = Math.max(0, s.energy / s.energyMax * 100);
+    const pct = Math.max(0, s.energy / S.energyCap(s) * 100);   // Build 431: the bar is bigger while you are well fed
     $('energy-fill').style.width = pct + '%';
     $('energy-fill').style.background = pct < 20 ? 'var(--red)' : pct < 50 ? 'var(--gold)' : 'var(--green)';
-    $('energy-text').textContent = `${Math.round(s.energy)} / ${s.energyMax}`;
+    $('energy-text').textContent = `${Math.round(s.energy)} / ${S.energyCap(s)}`;
   }
   renderHotbar() {
     const bar = $('hotbar'); if (!bar) return; bar.innerHTML = '';
