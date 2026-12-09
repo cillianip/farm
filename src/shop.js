@@ -43,7 +43,7 @@ export const farPending = state => allCrates(state).filter(c => c.sold?.far && c
 export const shopDemand = state => r1(ensureShop(state).perDay * (1 + webPace(state)));   // Build 410: orders a day, near buyers (Build 408: more with the website)
 const r1 = v => Math.round(v * 10) / 10;
 // Build 410: how many orders a crate counts as: one for a crate of your usual worth, a little more for a far dearer one
-export const orderCost = (state, c) => { const w = goodsWorth(state, c), ref = state.shop?.ref || w; return !(w > 0) ? 1 : Math.max(O().sizeMin, Math.min(O().sizeMax, Math.pow(w / ref, O().sizeExp))); };
+export const orderCost = (state, c) => { const w = goodsWorth(state, c), ref = state.shop?.ref || w; return !(w > 0) ? 1 : Math.max(O().sizeMin, Math.min(O().sizeMax, Math.pow(w / ref, O().sizeExp))) * (1 - O().photoSpeed * photoOf(state, leadSpecies(c))); };   // Build 415: a good photo sells it sooner
 export const shopToday = state => r2(dayNoise(state) - 1);   // how busy today is: -0.25 to +0.25
 // ---------- Build 408: the website ----------
 // Its stages are bought at the desk and built over game days; a built stage goes live when its design work is done (for
@@ -71,10 +71,26 @@ export function setPage(state, f) {
   if (f.c1 != null && f.c1 >= 0 && f.c1 < C.length) P.c1 = f.c1 | 0; if (f.c2 != null && f.c2 >= 0 && f.c2 < C.length) P.c2 = f.c2 | 0;
   if (f.logo != null && O().webLogos.includes(f.logo)) P.logo = f.logo; return { ok: true, msg: '' };
 }
+// Build 415: the web address, yours to choose (letters, numbers, hyphens; up to 24); the shop's name till then
+export const webAddress = state => { const P = webOf(state).page; return P.addr || (P.name || 'your-farm').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'your-farm'; };
+export function setAddress(state, a) { webOf(state).page.addr = String(a || '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').slice(0, 24); return { ok: true, msg: '' }; }
+// Build 415: the second stage, photos. A crate sells sooner for a good photo of the crop most of it is; a shot is scored on
+// how centred the crop is in the frame and how well lit, both set by you at the camera (the crop's spot and the right light
+// are new each time you open it). The best shot of each crop is kept
+export const leadSpecies = c => { const by = {}; for (const it of c?.items || []) if (it.species) by[it.species] = (by[it.species] || 0) + (it.qty || 1); return Object.keys(by).sort((a, b) => by[b] - by[a])[0] || null; };
+export const photoOf = (state, sp) => (state.shop?.web?.stage || 0) >= 2 && sp ? state.shop.web.page.photos?.[sp] || 0 : 0;
+export const photoScore = (shot, cx, cy, light) => Math.round(Math.max(0, 1 - Math.hypot(shot.ox + cx, shot.oy + cy) / O().photoReach) * Math.max(0, 1 - Math.abs(light - shot.ideal) / O().photoLight) * 100) / 100;
+export function newShot(state, sp) { const h = hashString(`shot${sp}${state.minutes}${Math.random()}`); return { sp, ox: (h % 17) - 8, oy: ((h >> 5) % 13) - 6, ideal: 30 + ((h >> 10) % 50) }; }
+export function takePhoto(state, shot, cx, cy, light) {
+  const W = webOf(state); if (W.stage < 1 || (W.stage < 2 && W.build?.stage !== 2)) return fail('Build the photos stage first'); if (!shot?.sp || !state.species[shot.sp]) return fail('');
+  const q = photoScore(shot, cx, cy, light), P = W.page; P.photos = P.photos || {}; const was = P.photos[shot.sp] || 0; if (q > was) P.photos[shot.sp] = q;
+  return { ok: true, q, best: Math.max(q, was), msg: q > was ? `A ${Math.round(q * 100)}% shot: kept` : `A ${Math.round(q * 100)}% shot: your ${Math.round(was * 100)}% one is better, kept` };
+}
 export const bannerDone = state => { const P = webOf(state).page; return !!P.name?.trim() && P.c1 != null && P.c2 != null && P.c1 !== P.c2 && !!P.logo; };
 export function publishStage(state) {
   const W = webOf(state); if (!W.build) return fail('Nothing is being built'); if (!webReady(state)) return fail(`Still being built: ready on day ${W.build.ready}`);
   if (W.build.stage === 1 && !bannerDone(state)) return fail('Finish the banner first: a name, two different colours and a logo');
+  if (W.build.stage === 2 && !Object.keys(W.page.photos || {}).length) return fail('Take a photo of a crop first');   // Build 415
   W.stage = W.build.stage; W.build = null; return { ok: true, msg: `${O().web[W.stage - 1].name} is live` };
 }
 const dayNoise = state => 1 + (((hashString('shop' + dayOf(state)) % 1000) / 1000) * 2 - 1) * O().noise;   // a day busier or quieter, the same all day

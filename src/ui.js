@@ -1467,22 +1467,48 @@ export class UI {
     }, 'shopdesk');
     this.openPanel.watch = () => JSON.stringify([this.deskTab, S.listedCrates(s).length, S.allCrates(s).filter(c => c.sold).length, s.shop?.reviews.length, Math.floor((s.shop?.pool || 0) / 10), s.shop?.web?.stage, s.shop?.web?.build, S.dayOf(s)]);
   }
+  // Build 415: the camera. The crop sits somewhere in view and the right light is new each time: move the frame onto it
+  // with the arrows and set the light with the slider (too dark or too bright shows), then take the shot
+  cameraView(body) {
+    const s = this.state, g = this.game, Sh = this.photoShot, sp = s.species[Sh.shot.sp], P = S.webOf(s).page, C = CONFIG.online.webColours;
+    body.appendChild(el('div', 'pc-sec', `Photographing ${esc(sp?.name || 'a crop')}`));
+    const cv = document.createElement('canvas'); cv.width = 96; cv.height = 64; cv.className = 'web-cam'; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+    x.fillStyle = P.c1 != null ? C[P.c1] : '#d9cfb8'; x.fillRect(0, 0, 96, 64); x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(0, 40, 96, 24);
+    x.save(); x.filter = `brightness(${(Sh.light / Sh.shot.ideal).toFixed(2)})`; if (sp) x.drawImage(produceSprite(sp), 48 - 16 + (Sh.shot.ox + Sh.cx) * 2, 32 - 16 + (Sh.shot.oy + Sh.cy) * 2, 32, 32); x.restore();   // the arrows move the crop
+    x.strokeStyle = '#ffffff'; x.lineWidth = 2; for (const [a, b2, c2, d] of [[30, 14, 38, 14], [30, 14, 30, 22], [66, 14, 58, 14], [66, 14, 66, 22], [30, 50, 38, 50], [30, 50, 30, 42], [66, 50, 58, 50], [66, 50, 66, 42]]) { x.beginPath(); x.moveTo(a, b2); x.lineTo(c2, d); x.stroke(); }
+    body.appendChild(cv);
+    const row = el('div', 'web-cam-row'), mv = (dx, dy, t) => { const b = el('button', 'small', t); b.onclick = () => { Sh.cx += dx; Sh.cy += dy; this.refresh(); }; row.appendChild(b); };
+    mv(-1, 0, '◀'); mv(0, -1, '▲'); mv(0, 1, '▼'); mv(1, 0, '▶'); body.appendChild(row);
+    const lr = el('div', 'web-field'); lr.appendChild(el('span', null, 'Light')); const sl = document.createElement('input'); sl.type = 'range'; sl.min = 0; sl.max = 100; sl.value = Sh.light; sl.oninput = () => { Sh.light = +sl.value; }; sl.onchange = () => this.refresh(); lr.appendChild(sl); body.appendChild(lr);
+    body.appendChild(el('div', 'muted', 'Centre the crop in the white corners and set the light so it looks true: not dark, not washed out.'));
+    const act = el('div', 'coop-row'), take = el('button', 'primary', 'Take the photo'); take.onclick = () => { const r = S.takePhoto(s, Sh.shot, Sh.cx, Sh.cy, Sh.light); if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('register'); g.save(); } this.photoShot = null; this.refresh(); };
+    const back = el('button', 'small', 'Back'); back.onclick = () => { this.photoShot = null; this.refresh(); }; act.append(take, back); body.appendChild(act);
+  }
   // Build 408: the website, at the desk. Your shop's page as a buyer sees it; the stage being built and its design work (for
   // the first, the banner: a name typed, two colours, a logo); then the next stage to buy, with what it does to the numbers
   webTab(body) {
     const s = this.state, g = this.game, OL = CONFIG.online, W = S.webOf(s), P = W.page, C = OL.webColours, done = r => { if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('register'); g.save(); } this.refresh(); };
-    const page = el('div', 'web-page'), slug = (P.name || 'your-farm').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'your-farm';
+    if (this.photoShot) { this.cameraView(body); return; }   // Build 415: the camera, taking a crop's photo
+    const page = el('div', 'web-page'), slug = S.webAddress(s);
     page.appendChild(el('div', 'web-bar', `<i></i><i></i><i></i><span>www.${esc(slug)}.farm</span>`));
     const live = W.stage >= 1 || W.build?.stage === 1, ban = el('div', 'web-banner'); if (live && P.c1 != null) { ban.style.background = C[P.c1]; ban.style.color = C[P.c2 ?? 8]; }
     if (P.logo) { const cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; cv.className = 'web-logo'; cv.getContext('2d').drawImage(webLogo(P.logo, C[P.c2 ?? 7]), 0, 0); ban.appendChild(cv); }
     const nm = el('b', 'web-name', esc(P.name || (live ? 'Name your shop' : 'No page yet'))); ban.appendChild(nm); page.appendChild(ban);
-    const L = S.listedCrates(s); page.appendChild(el('div', 'web-body', W.stage >= 1 ? `<span>${L.length} ${L.length === 1 ? 'crate' : 'crates'} for sale</span>` : '<span class="muted">Buyers find the shop by its listings alone.</span>'));
+    const L = S.listedCrates(s), wb = el('div', 'web-body'); page.appendChild(wb);   // Build 415: what is listed shows on the page by itself, a tile a crate
+    if (W.stage < 1) wb.appendChild(el('span', 'muted', 'Buyers find the shop by its listings alone.'));
+    else if (!L.length) wb.appendChild(el('span', 'muted', 'Nothing for sale: set crates on the racks.'));
+    else { wb.appendChild(el('div', 'web-sub', `${L.length} ${L.length === 1 ? 'crate' : 'crates'} for sale`)); const grid = el('div', 'web-grid'); wb.appendChild(grid);
+      for (const r0 of L.slice(0, 8)) { const sp = S.leadSpecies(r0.c), ph = S.photoOf(s, sp), tile = el('div', 'web-tile' + (ph ? ' photo' : '')), cv = document.createElement('canvas'); cv.width = 16; cv.height = 16;
+        if (sp && s.species[sp]) cv.getContext('2d').drawImage(produceSprite(s.species[sp]), 0, 0, 16, 16); tile.appendChild(cv);
+        tile.appendChild(el('span', null, esc(S.crateWords(s, r0.c)))); tile.appendChild(el('b', null, formatMoney(Math.round(S.goodsWorth(s, r0.c) * S.shopRate(s).total * 100) / 100))); grid.appendChild(tile); }
+      if (L.length > 8) grid.appendChild(el('div', 'web-tile more', `+${L.length - 8} more`)); }
     if (!W.stage && !W.build) page.classList.add('blank'); body.appendChild(page);
     if (W.stage) body.appendChild(el('div', 'web-now', `The site now: rate <b>+${S.webRate(s).toFixed(2)}</b> (×${S.shopRate(s).total.toFixed(2)} in all), buyers <b>+${Math.round(S.webPace(s) * 100)}%</b> (${S.shopDemand(s)} orders a day)`));   // Build 408: what it adds, in numbers
     if (W.build) {
       const st = OL.web[W.build.stage - 1], ready = S.webReady(s);
       body.appendChild(el('div', 'pc-sec', `${esc(st.name)} · ${ready ? 'built: design it, then publish' : `being built, ready on day ${W.build.ready}`}`));
       if (W.build.stage === 1) {
+        { const ra = el('div', 'web-field'); ra.appendChild(el('span', null, 'Web address')); const ai = document.createElement('input'); ai.type = 'text'; ai.maxLength = 24; ai.value = P.addr || ''; ai.placeholder = S.webAddress(s); ai.oninput = () => { S.setAddress(s, ai.value); page.querySelector('.web-bar span').textContent = `www.${S.webAddress(s)}.farm`; }; ai.onchange = () => { g.save(); this.refresh(); }; ra.appendChild(ai); body.appendChild(ra); }   // Build 415: yours to choose
         const r1 = el('div', 'web-field'); r1.appendChild(el('span', null, 'Shop name')); const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 20; inp.value = P.name || ''; inp.placeholder = 'Type a name';
         inp.oninput = () => { S.setPage(s, { name: inp.value }); nm.textContent = P.name || 'Name your shop'; }; inp.onchange = () => { g.save(); this.refresh(); }; r1.appendChild(inp); body.appendChild(r1);
         for (const [k, label] of [['c1', 'Banner colour'], ['c2', 'Lettering colour']]) { const r = el('div', 'web-field'); r.appendChild(el('span', null, label)); const sw = el('div', 'web-swatches');
@@ -1493,6 +1519,12 @@ export class UI {
         if (P.c1 != null && P.c1 === P.c2) body.appendChild(el('div', 'pc-note warn', 'The banner and its lettering need different colours.'));
       }
       const pb = el('button', ready && (W.build.stage !== 1 || S.bannerDone(s)) ? 'primary' : null, 'Publish'); pb.disabled = !ready || (W.build.stage === 1 && !S.bannerDone(s)); pb.onclick = () => done(S.publishStage(s)); body.appendChild(pb);
+    }
+    if (W.stage >= 2 || W.build?.stage === 2) {   // Build 415: photos, a crop at a time
+      const kinds = [...new Set([...L.map(r0 => S.leadSpecies(r0.c)).filter(Boolean), ...Object.keys(P.photos || {})])].filter(k => s.species[k]);
+      body.appendChild(el('div', 'pc-sec', `Your crops' photos · ${Object.keys(P.photos || {}).length}`)); body.appendChild(el('div', 'muted', `A crate of a crop with a photo sells sooner: up to ${Math.round(CONFIG.online.photoSpeed * 100)}% faster for a perfect shot. Each crop you list can have one; your best is kept.`));
+      if (!kinds.length) body.appendChild(el('div', 'muted', 'List some crates first: their crops show here.'));
+      for (const k of kinds) { const q = (P.photos || {})[k] || 0, row = el('div', 'pc-row shop-row web-stage', `<span><b>${esc(s.species[k].name)}</b><small>${q ? `photo ${Math.round(q * 100)}%: sells ${Math.round(q * CONFIG.online.photoSpeed * 100)}% faster` : 'no photo yet'}</small></span>`), b = el('button', 'small' + (q ? '' : ' primary'), q ? 'Retake' : 'Photograph'); b.onclick = () => { this.photoShot = { shot: S.newShot(s, k), cx: 0, cy: 0, light: 50 }; g.sound.play('ui'); this.refresh(); }; row.appendChild(b); body.appendChild(row); }
     }
     const N = S.webNext(s);
     body.appendChild(el('div', 'pc-sec', 'Stages'));

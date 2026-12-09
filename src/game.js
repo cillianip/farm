@@ -52,10 +52,11 @@ const FLY_SECS = 0.65;
 const barrowHere = s => !!s.barrow && (s.barrow.at === 'market') === !!s.market?.at;   // Build 331: the barrow goes to the market with you, and can be left there
 // Build 405: a farmer's action as a guest sees it: it arrives some fifteen times a second; between packets it runs on at
 // its own pace (to its end, never past), so the bar and the swing go smoothly rather than in steps
-// Build 412: a plump bird: the same sprite with its middle two columns drawn three times, four pixels fatter, every pixel crisp
+// Build 412: a plump bird: its body's middle two columns drawn three times, four pixels fatter, every pixel crisp
 const PLUMP = new WeakMap();
 const plumpSprite = img => { if (PLUMP.has(img)) return PLUMP.get(img); const c = document.createElement('canvas'), w = img.width, h = img.height, m = Math.floor(w / 2) - 1; c.width = w + 4; c.height = h; const x = c.getContext('2d');
-  x.drawImage(img, 0, 0, m + 2, h, 0, 0, m + 2, h); x.drawImage(img, m, 0, 2, h, m + 2, 0, 2, h); x.drawImage(img, m, 0, 2, h, m + 4, 0, 2, h); x.drawImage(img, m + 2, 0, w - m - 2, h, m + 6, 0, w - m - 2, h); PLUMP.set(img, c); return c; };
+  const B = h - 3; x.drawImage(img, 0, 0, m + 2, B, 0, 0, m + 2, B); x.drawImage(img, m, 0, 2, B, m + 2, 0, 2, B); x.drawImage(img, m, 0, 2, B, m + 4, 0, 2, B); x.drawImage(img, m + 2, 0, w - m - 2, B, m + 6, 0, w - m - 2, B);
+  x.drawImage(img, 0, B, w, h - B, 2, B, w, h - B); PLUMP.set(img, c); return c; };   // Build 415: only the body widens: the legs and shadow (the bottom three rows) stay one pair, in the middle
 const liveAct = a => a && a.at != null ? { ...a, t: Math.min(a.dur, a.t + (performance.now() - a.at) / 1000) } : a;
 const FORK = { lift: 0.4, rise: 0.4, load: 0.85 };   // Build 98: seconds the forks take to lift a crate, to rise to the truck's bed, and the whole load
 // Build 92: where a pushed barrow stands, so its handle ends sit in the player's hands (in world pixels from the player's

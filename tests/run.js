@@ -4762,7 +4762,7 @@ await test('Build 408: the website\'s first stage: bought, built over a day, pub
   S.setPage(s, { name: 'Cici <Acres>!!', c1: 3, c2: 3, logo: 'carrot' }); assert.equal(S.webOf(s).page.name, 'Cici Acres'); assert.ok(!S.bannerDone(s), 'two different colours');
   S.setPage(s, { c2: 8, logo: 'nope' }); assert.equal(S.webOf(s).page.logo, 'carrot'); assert.ok(S.bannerDone(s));
   assert.ok(S.publishStage(s).ok); assert.equal(S.shopRate(s).total, Math.round((r0 + 0.05) * 100) / 100); assert.equal(S.shopDemand(s), Math.round(d0 * 1.25));
-  assert.match(S.buyWebStage(s).msg, /Coming soon/, 'the next is not built yet');
+  assert.match(S.buyWebStage(s).msg, /costs/, 'the next one costs more than is left (Build 415: photos are built now)');
 });
 await test('Build 410: the shop counts orders a day, a crate each: a dearer crate earns more and counts as a little more than one order; days are busier or quieter by up to a quarter', async () => {
   const s = newFarm(1), sp = Object.keys(s.species)[0]; S.buildWarehouse(s); S.openShop(s); assert.equal(S.shopDemand(s), CONFIG.online.perDayFloor);
@@ -4807,6 +4807,15 @@ await test('Build 414: one water filter (20 L an hour); four in a square the cre
   const o = T(36, 16).obj; assert.ok(S.isPlant(o) && S.isBigPart(T(37, 17).obj)); assert.equal(S.desalLph(o), 160);
   assert.ok(S.desalRunning(s, 36, 16), 'it runs on the well\'s pressure'); const fb = S.filterBudgets(s, 60); assert.equal([...fb.values()].reduce((a, v) => a + v, 0), 160, 'one filter, 160 L an hour');
   assert.ok(S.pipeFed(s, 38, 16) && S.pipeClean(s, 38, 16), 'the water past it is clean');
+});
+await test('Build 415: the website\'s second stage, photos: a shot scored on how centred and how well lit; the best kept per crop; a crate of a photographed crop counts as less of an order (sells sooner); the address is yours to choose', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; s.money = 1e6; S.buildWarehouse(s); S.openShop(s); S.buyWebStage(s); S.setPage(s, { name: 'Cici Acres', c1: 3, c2: 8, logo: 'carrot' }); s.minutes += 1440; S.publishStage(s);
+  assert.equal(S.webAddress(s), 'cici-acres'); S.setAddress(s, 'Cici Fresh!!'); assert.equal(S.webAddress(s), 'cicifresh');
+  const crate = { items: [{ species: sp, q: 0, qty: 24 }] }; s.shop.ref = S.goodsWorth(s, crate); assert.equal(S.orderCost(s, crate), 1);
+  assert.ok(!S.takePhoto(s, S.newShot(s, sp), 0, 0, 50).ok, 'not before the stage'); assert.ok(S.buyWebStage(s).ok); s.minutes += 2 * 1440; assert.match(S.publishStage(s).msg, /photo/);
+  const shot = { sp, ox: 4, oy: -2, ideal: 40 }; assert.equal(S.photoScore(shot, -4, 2, 40), 1, 'centred and lit right'); assert.ok(S.photoScore(shot, 0, 0, 90) < 0.5);
+  const a = S.takePhoto(s, shot, 0, 0, 40), b = S.takePhoto(s, shot, -4, 2, 40), c = S.takePhoto(s, shot, 0, 0, 40); assert.ok(a.q < 1 && b.q === 1 && c.best === 1, 'the best kept');
+  assert.equal(S.orderCost(s, crate), 1, 'no effect till the stage is live'); assert.ok(S.publishStage(s).ok); assert.ok(Math.abs(S.orderCost(s, crate) - (1 - CONFIG.online.photoSpeed)) < 1e-9, 'a perfect photo: 30% less of an order');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

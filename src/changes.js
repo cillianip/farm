@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 415, lines: ["Your shop's page shows what you have for sale, a tile a crate", "Choose your shop's web address", "Website stage 2, photos: photograph each crop you sell; good photos sell sooner", "Fixed: plump hens had four legs"] },
   { build: 414, lines: ["Four water filters in a square: the crew builds them into a Filtration plant,", "enough clean water for the whole farm", "Chicks keep close behind their mother", "A bird's card says what its meals were worth; chicks show no butcher price"] },
   { build: 413, lines: ["Hens walk to their new spots when their ground changes, not jump", "A hen sitting on an egg stays in the coop, her head in the doorway"] },
   { build: 412, lines: ["A belt can run into a fenced pen through a gap: the belt closes the pen", "Plump hens and roosters look plumper"] },
