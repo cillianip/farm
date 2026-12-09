@@ -4976,15 +4976,10 @@ await test('Build 431: food that does more: a sugar rush by the sugar in it (fas
   s.inventory.slots[0] = { kind: 'dish', dish: 'soup', grade: 2, made: s.minutes, fz: s.minutes + 500, qty: 1 }; s.hunger = 10; assert.match(S.eat(s, 0).msg, /Frozen hard/); later(300);
   for (let k = 0; k < 3; k++) { eat({ kind: 'dish', dish: 'pie', grade: 2, made: s.minutes }); s.minutes += 6; } assert.ok(S.fx(s, 'coma') > 0, 'three big meals: a food coma'); assert.ok(S.fx(s, 'hiccup') > 0, 'three in a quarter hour: hiccups');
 });
-await test('Build 432: with a rooster about, taking eggs (by hand or by belt) leaves one in the nest for a hen to sit on, unless turned off; the egg a hen sits on is hers, never taken', async () => {
+await test('Build 433: taking eggs takes the nest, all of it (leaving one is your choice); the egg a hen sits on is hers, never taken', async () => {
   const s = newFarm(1), W0 = s.world, x = 30, y = 30, sp = Object.keys(s.species)[0]; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const t = W.tileAt(W0, x + dx, y + dy); t.obj = null; t.tilled = false; t.crop = null; }
-  const o = { kind: 'coop', hens: [{ look: 0, born: S.henDay(s) - 10 }, { look: 1, sex: 'rooster', born: S.henDay(s) - 10 }], eggs: [{ species: sp, q: 0, qty: 3 }], feed: [] }; W.tileAt(W0, x, y).obj = o; s.beltRev = (s.beltRev || 0) + 1;
-  s.player.x = x + 0.5; s.player.y = y + 1.5; assert.equal(S.eggsToKeep(s, x, y, o), 1);
-  assert.ok(S.takeEggs(s, x, y).ok); assert.equal(S.eggsIn(o), 1, 'one left to hatch'); assert.match(S.takeEggs(s, x, y).msg, /left to hatch/);
-  S.setKeepOne(s, x, y, false); assert.equal(S.eggsToKeep(s, x, y, o), 0); assert.ok(S.takeEggs(s, x, y).ok); assert.equal(S.eggsIn(o), 0, 'off: all of them');
-  S.setKeepOne(s, x, y, true); o.eggs = [{ species: sp, q: 0, qty: 2 }]; o.sitting = { species: sp, q: 0, nights: 1 }; assert.equal(S.eggsToKeep(s, x, y, o), 0, 'a hen sitting already: the nest is all yours');
-  assert.ok(S.takeEggs(s, x, y).ok); assert.equal(S.eggsIn(o), 0); assert.ok(o.sitting, 'her egg is hers');
-  const lone = { kind: 'coop', hens: [{ look: 0, born: S.henDay(s) - 10 }], eggs: [{ species: sp, q: 0, qty: 2 }], feed: [] }; assert.equal(S.eggsToKeep(s, x, y, lone), 0, 'no rooster: no chick to hatch');
+  const o = { kind: 'coop', hens: [{ look: 0, born: S.henDay(s) - 10 }, { look: 1, sex: 'rooster', born: S.henDay(s) - 10 }], eggs: [{ species: sp, q: 0, qty: 3 }], feed: [], sitting: { species: sp, q: 0, nights: 1 } }; W.tileAt(W0, x, y).obj = o; s.beltRev = (s.beltRev || 0) + 1;
+  s.player.x = x + 0.5; s.player.y = y + 1.5; assert.ok(S.takeEggs(s, x, y).ok); assert.equal(S.eggsIn(o), 0, 'all of them'); assert.ok(o.sitting, 'her egg is hers');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

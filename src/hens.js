@@ -144,16 +144,11 @@ export function addHen(state, slotIndex, x, y) {
   const happy = happyHens(state, x, y, o);
   return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} birds: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'Hens need grain: click the coop with some, or set a feeder by it', float: it.kind === 'rooster' ? 'The rooster moves in' : 'A hen moves in' };
 }
-// Build 432: an egg left in the nest for a hen to sit on: with a rooster about, room for a chick and no hen sitting yet,
-// unless you turn it off. Taking eggs (by hand or by belt) leaves it; it is the first in the nest, the one she sits on
-export const eggsToKeep = (state, x, y, o) => o.keepOne === false || o.sitting || o.hens.length >= H().perCoop || !roosterWith(state, x, y, o) ? 0 : Math.min(1, eggsIn(o));
-export function setKeepOne(state, x, y, on) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return fail(''); if (on) delete o.keepOne; else o.keepOne = false; return { ok: true, msg: '' }; }
 export function takeEggs(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
   if (!eggsIn(o)) return fail(o.hens.length ? 'No eggs yet: hens lay in the night' : 'No birds yet: hens come from the catalogue');
-  let got = 0, keep = eggsToKeep(state, x, y, o); if (eggsIn(o) <= keep) return fail('Only the egg left to hatch is in the nest');
-  for (const [i, e] of o.eggs.entries()) { const hold = i === 0 ? Math.min(keep, e.qty) : 0, n = e.qty - hold, left = n > 0 ? addItem(state.inventory, { kind: 'egg', species: e.species, q: e.q || 0, qty: n }) : 0; got += n - left; e.qty = hold + left; }   // Build 432: one left to hatch
+  let got = 0; for (const e of o.eggs) { const left = addItem(state.inventory, { kind: 'egg', species: e.species, q: e.q || 0, qty: e.qty }); got += e.qty - left; e.qty = left; }   // Build 433: all of them: leaving one is your choice
   o.eggs = o.eggs.filter(e => e.qty > 0);
   return got ? { ok: true, msg: '', float: `+${got} ${got === 1 ? 'egg' : 'eggs'}` } : fail('No room in your pockets');
 }
