@@ -20,7 +20,7 @@ import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, ta
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
-import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
+import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, eggsToKeep } from './hens.js';
 export * from './hens.js';   // Build 316
 import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
@@ -2136,7 +2136,8 @@ export function beltStep(state) {
   }
   for (const { x, y, t } of coopTiles(state)) { const o = t.obj; if (!eggsIn(o)) continue;   // Build 316: the eggs out onto a running belt beside the coop that leads away (not one feeding it)
     for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
-      const pile = o.eggs.map(e => ({ ...e, product: 'egg' })); recMove(null, [x + 0.5, y + 0.6], k, null, pour(pile, b.load = b.load || [], B.holds, true)); o.eggs = pile.map(({ product, ...e }) => e); if (!o.eggs.length) break; } }
+      const keep = eggsToKeep(state, x, y, o), hold = keep && o.eggs[0] ? { ...o.eggs[0], qty: keep } : null, pile = o.eggs.map((e, i) => ({ ...e, qty: e.qty - (i === 0 && hold ? keep : 0), product: 'egg' })).filter(e => e.qty > 0);   // Build 432: one left to hatch
+      recMove(null, [x + 0.5, y + 0.6], k, null, pour(pile, b.load = b.load || [], B.holds, true)); const rest = pile.map(({ product, ...e }) => e); if (hold) { if (rest[0] && rest[0].species === hold.species && (rest[0].q || 0) === (hold.q || 0)) rest[0].qty += hold.qty; else rest.unshift(hold); } o.eggs = rest; if (eggsIn(o) <= keep) break; } }
   for (const { x, y, t } of barnTiles(state)) { const o = t.obj; if (!milkIn(o)) continue;   // Build 360: the milk out the same way
     for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
       const pile = o.milk.map(m => ({ ...m, product: 'milk' })); recMove(null, [x + 0.5, y + 0.6], k, null, pour(pile, b.load = b.load || [], B.holds, true)); o.milk = pile.map(({ product, ...m }) => m); if (!o.milk.length) break; } }

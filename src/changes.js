@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 432, lines: ["With a rooster about, taking eggs leaves one in the nest for a hen to sit on", "(a switch on the coop turns it off); the egg she sits on is always hers", "Hover a coop, or Show on the farm in its panel, to see its birds' ground"] },
   { build: 431, lines: ["Food does more: a sugar rush by the sugar in it, faster feet and hands;", "a chilli fires you up; well fed is half the energy and a bigger bar", "And the funny ones: garlic breath (the animals keep away), onion tears,", "a sour face, brain freeze, a food coma and the hiccups"] },
   { build: 430, lines: ["Nine new crops: saffron, rice, oats, grape, pear, rhubarb, sweet potato,", "ginger and spinach, each with a job of its own", "Saffron is a spice: it sells for several times a crop, but is slow and fragile", "Oats and rhubarb love the cold: they grow faster in winter"] },
   { build: 429, lines: ["The notebook's rewards are a small nudge now, not a pay day:", "a guide to growing the farm ($25 to $20,000 a chapter)"] },

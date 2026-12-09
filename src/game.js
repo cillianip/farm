@@ -1747,6 +1747,7 @@ export class Game {
       ctx.drawImage(cs, 0, 5, 20, 13, ox, oy + 5 * u, 20 * u, 13 * u);
     } });
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
+    this.drawCoopGround(ctx, s, cx, cy, now);   // Build 432
     this.pushPrints(ctx, cx, cy, drawables);
     this.pushHens(ctx, s, cx, cy, now, drawables);
     this.pushCows(ctx, s, cx, cy, now, drawables);   // Build 360
@@ -1825,6 +1826,19 @@ export class Game {
   // Build 421: the warehouse's machines: crates riding the rollers (in along the IN door's row, out along the OUT door's), and
   // the crane over the racks, its crate on the hook. Drawn over everything inside: it runs under the roof
   // Build 422: drawn where it is shown, gliding after where it is: a guest is sent the farm every two seconds
+  // Build 432: a coop's ground, when you hover it or ask its panel: green, a tile its birds can use; amber, open grass a
+  // neighbouring coop has; red, something in the way (a bed, a crop, a machine, a belt, a path). A pen shows all its grass
+  drawCoopGround(ctx, s, cx, cy, now) {
+    const sh = this.coopShow?.until > now ? this.coopShow : this.hit?.kind === 'coop' ? this.hit : null; if (!sh) return;
+    const w = s.world, x0 = sh.x, y0 = sh.y, R = CONFIG.hens.radius, F = S.flocksOf(s).flock.get(y0 * w.w + x0), mine = new Set(S.roamOf(s).get(y0 * w.w + x0) || []), v = S.coopView(s, x0, y0);
+    const tile = (x, y, fill, edge) => { const sx = x * T - cx, sy = y * T - cy; ctx.fillStyle = fill; ctx.fillRect(sx + 1, sy + 1, T - 2, T - 2); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.strokeRect(sx + 2, sy + 2, T - 4, T - 4); };
+    if (F?.pen) for (const k of F.tiles) tile(k % w.w, Math.floor(k / w.w), 'rgba(110,200,90,0.28)', 'rgba(70,150,50,0.7)');
+    else for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { if (!dx && !dy) continue; const x = x0 + dx, y = y0 + dy, k = y * w.w + x;
+      if (mine.has(k)) tile(x, y, 'rgba(110,200,90,0.28)', 'rgba(70,150,50,0.7)'); else if (S.roamable(s, x, y)) tile(x, y, 'rgba(235,180,60,0.25)', 'rgba(200,140,30,0.7)'); else tile(x, y, 'rgba(220,80,60,0.22)', 'rgba(190,60,40,0.6)'); }
+    const words = v.hens ? `${v.room} tiles · ${v.need} needed · room for ${v.happy} of ${v.hens}` : `${v.room} tiles · room for ${Math.floor(v.room / CONFIG.hens.room)} birds`;
+    ctx.font = '10px "Press Start 2P", monospace'; const tw = ctx.measureText(words).width + 12, lx = Math.round((x0 + 0.5) * T - cx - tw / 2), ly = Math.round((y0 - R) * T - cy - 30);
+    ctx.fillStyle = 'rgba(59,35,20,0.88)'; ctx.fillRect(lx, ly, tw, 20); ctx.fillStyle = v.happy < v.hens ? '#ffb4a0' : '#d8f0c0'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(words, lx + 6, ly + 11);
+  }
   pushWhAuto(ctx, s, cx, cy, now, drawables) {
     const A = s.whAuto, w = s.world; if (!w.warehouse || !A) return; const u = CONFIG.scale, size = S.crateSize(s);
     const V = this.whShown || (this.whShown = { x: A.cx, y: A.cy, h: A.hook || 0, at: now, in: null, out: null }), dt = Math.min(0.1, Math.max(0, (now - V.at) / 1000)); V.at = now;
