@@ -40,7 +40,13 @@ export const shopFarDemand = state => farOpen(state) ? r1(shopDemand(state) * O(
 // the train a far order goes on: the next one at least `trainMargin` hours off
 export function farTrainDay(state) { const TC = CONFIG.freight.train, [a, b] = nextTrains(state, 2), h = (state.minutes % 1440) / 60; return a === dayOf(state) && h > TC.depart - O().trainMargin ? b : a; }
 export const farPending = state => allCrates(state).filter(c => c.sold?.far && c.sold.day === farTrainDay(state)).length;
-export const shopDemand = state => r1(ensureShop(state).perDay * (1 + webPace(state)));   // Build 410: orders a day, near buyers (Build 408: more with the website)
+// Build 418: your usual orders a day: the buyers the shop opened with, and your regulars
+export const regularsOf = state => state.shop?.regulars || 0;
+export const usualOrders = state => ensureShop(state).perDay + regularsOf(state) * O().regulars.regular;
+const adNote = (state, t) => { const D = state.shop?.ads; if (!D) return; D.log.unshift(t); D.log.length = Math.min(D.log.length, O().ads.log); };
+const loseRegular = (state, why) => { const S = ensureShop(state); if (!(S.regulars > 0)) return; S.regulars--; adNote(state, `A regular stopped ordering: ${why}`); };
+const gainRegular = (state, crop) => { const S = ensureShop(state); S.regulars = (S.regulars || 0) + 1; S.regularsEver = (S.regularsEver || 0) + 1; adNote(state, `A buyer from your ${crop} advert is a regular now`); };
+export const shopDemand = state => r1(usualOrders(state) * (1 + webPace(state)));   // Build 410: orders a day, near buyers (Build 408: more with the website)
 const r1 = v => Math.round(v * 10) / 10;
 // Build 410: how many orders a crate counts as: one for a crate of your usual worth, a little more for a far dearer one
 export const orderCost = (state, c) => { const w = goodsWorth(state, c), ref = state.shop?.ref || w; return !(w > 0) ? 1 : Math.max(O().sizeMin, Math.min(O().sizeMax, Math.pow(w / ref, O().sizeExp))) * (1 - O().photoSpeed * photoOf(state, leadSpecies(c))); };   // Build 415: a good photo sells it sooner
@@ -56,7 +62,7 @@ export const webReady = state => { const b = state.shop?.web?.build; return !!b 
 // the next stage to buy, and what it would do: the rate and the buyers' pace before and after
 export function webNext(state) {
   const W = webOf(state), i = W.stage, st = O().web[i]; if (!st) return null; const r0 = shopRate(state).total, p0 = shopDemand(state);
-  return { i, ...st, rateNow: r0, rateAfter: r2(r0 + (st.rate || 0)), paceNow: p0, paceAfter: r1(ensureShop(state).perDay * (1 + webPace(state) + (st.pace || 0))) };
+  return { i, ...st, rateNow: r0, rateAfter: r2(r0 + (st.rate || 0)), paceNow: p0, paceAfter: r1(usualOrders(state) * (1 + webPace(state) + (st.pace || 0))) };
 }
 export function buyWebStage(state) {
   if (!shopOpen(state)) return fail('The shop is not open'); const W = webOf(state), N = webNext(state);
@@ -120,7 +126,7 @@ export function shopTick(state, dtMinutes) {
   if (state.world.coldroom) for (const r of shelvedCrates(state)) if (tileAt(state.world, r.x, r.y)?.obj?.cold) for (const it of r.c.items || []) if (it.made != null) it.made += dtMinutes * (1 - (keepOf({ kind: it.product === 'milk' ? 'milk' : 'meat' })?.fridge ?? 1));   // Build 403: the cold room ages milk and meat as a fridge does
   const S = state.shop; if (!S?.open) return; const L = listedCrates(state), k = dtMinutes / 1440 * dayNoise(state), far = farOpen(state);
   S.pool = (S.pool || 0) + shopDemand(state) * k; S.farPool = far ? (S.farPool || 0) + shopFarDemand(state) * k : 0;
-  if (!L.length) { S.pool = Math.min(S.pool, shopDemand(state) / 24); S.farPool = Math.min(S.farPool, shopFarDemand(state) / 24); return; }
+  if (!L.length) { if (S.pool > shopDemand(state) / 24) S.turned = true; S.pool = Math.min(S.pool, shopDemand(state) / 24); S.farPool = Math.min(S.farPool, shopFarDemand(state) / 24); return; }
   let room = far ? trainSlots(state) - farPending(state) : 0;   // Build 400: far buyers take what the next train has room for
   for (const r of L) { const w = goodsWorth(state, r.c), n = orderCost(state, r.c), cold = coldCrate(r.c), byFar = far && room > 0 && S.farPool >= n && !foodCrate(r.c) && (!cold || hasReefer(state)); if (!byFar && n > S.pool) break;   // Build 401: food goes near, by the van (Build 410: in orders)
     if (byFar) { S.farPool -= n; room--; } else S.pool -= n; S.ref = S.ref ? S.ref * O().refKeep + w * (1 - O().refKeep) : w; const rate = shopRate(state, byFar, cold).total;   // Build 410: your usual crate follows what you sell
@@ -148,7 +154,8 @@ export const inboxOf = state => ensureShop(state).inbox || (ensureShop(state).in
 export function answerComplaint(state, id, choice) {
   const I = inboxOf(state), k = I.findIndex(m => m.id === id); if (k < 0) return fail('That one has been dealt with');
   const m = I[k], C = COMPLAINTS[m.c], rep = C.replies[choice]; if (!rep) return fail(''); I.splice(k, 1);
-  review(state, rep[1], m.crop, null, m.id); return { ok: true, msg: rep[1] >= 4 ? `${m.who} is happy again: a ${rep[1]}-star review` : rep[1] <= 2 ? `${m.who} did not like that: ${rep[1]} ${rep[1] === 1 ? 'star' : 'stars'}` : `${m.who} shrugs: 3 stars` };
+  review(state, rep[1], m.crop, null, m.id); if (rep[1] >= 4 && m.ad) gainRegular(state, m.crop); if (rep[1] <= 2) loseRegular(state, `${m.who} did not like your answer`);   // Build 418
+  return { ok: true, msg: rep[1] >= 4 ? `${m.who} is happy again: a ${rep[1]}-star review` : rep[1] <= 2 ? `${m.who} did not like that: ${rep[1]} ${rep[1] === 1 ? 'star' : 'stars'}` : `${m.who} shrugs: 3 stars` };
 }
 // on a truck's run: its bought crates are delivered and paid for; returns { n, value, crates } and takes them off the bed
 export function deliverBed(state, bed) {
@@ -156,8 +163,8 @@ export function deliverBed(state, bed) {
   for (const c of bed) { if (!c.sold) { keep.push(c); continue; } n++; value += c.sold.value; for (const it of c.items || []) { count += it.qty || 1; tally(state, it.species, 'sold', it.qty); }
     const crop = state.species[leadSpecies(c)]?.name || 'crops', h = hashString(`cmp${c.sold.no}`);
     if (h % 1000 < O().complain * 1000) { const ci = (h >>> 3) % COMPLAINTS.length, who = pick(WHO, h >>> 7), says = COMPLAINTS[ci].says.replace(/%c/g, crop);
-      if ((state.shop?.web?.stage || 0) >= 4) inboxOf(state).push({ id: c.sold.no, c: ci, crop, who, says, day: dayOf(state) }); else review(state, 2, crop, says, c.sold.no); }
-    else review(state, c.sold.late ? 3 : 5, crop, null, c.sold.no); }
+      if ((state.shop?.web?.stage || 0) >= 4) inboxOf(state).push({ id: c.sold.no, c: ci, crop, who, says, day: dayOf(state), ...(c.sold.via === 'ad' ? { ad: true } : {}) }); else { review(state, 2, crop, says, c.sold.no); loseRegular(state, `“${says}”`); } }
+    else { review(state, c.sold.late ? 3 : 5, crop, null, c.sold.no); if (c.sold.via === 'ad' && (hashString(`stay${c.sold.no}`) % 1000) / 1000 < (c.sold.late ? O().regulars.stayLate : O().regulars.stay)) gainRegular(state, crop); } }   // Build 418: an advert's buyer may stay
   value = r2(value); if (value > 0) { state.money = r2(state.money + value); earn(state, 'shop', value); state.stats.sold += count; const S = ensureShop(state); S.crops = (S.crops || 0) + count; }   // S.crops: toward the railway
   return { n, value, count, keep };
 }
@@ -190,9 +197,11 @@ export function shopNight(state) {
   const cs = (state.shop?.web?.stage || 0) >= 4;   // Build 416: with customer service a late near order gets a day's grace, once
   for (const c of allCrates(state)) if (c.sold && (c.sold.far ? c.sold.day <= dayOf(state) : state.minutes - c.sold.at >= O().grace)) {
     if (cs && !c.sold.far && !c.sold.late) { c.sold.late = true; c.sold.at = state.minutes; continue; }
-    delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); }   // Build 400: a far order, once its train has gone
-  const I = inboxOf(state); for (const m of I.filter(m => dayOf(state) - m.day >= O().inboxDays)) { review(state, 2, m.crop, `${m.says} (no answer)`, m.id); I.splice(I.indexOf(m), 1); }   // Build 416: an unanswered complaint
-  return { missed };
+    delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); loseRegular(state, 'an order never came'); }   // Build 400: a far order, once its train has gone
+  const I = inboxOf(state); for (const m of I.filter(m => dayOf(state) - m.day >= O().inboxDays)) { review(state, 2, m.crop, `${m.says} (no answer)`, m.id); I.splice(I.indexOf(m), 1); loseRegular(state, `${m.who} got no answer`); }   // Build 416: an unanswered complaint
+  if (S.regulars > 0) { const want = S.regulars * (S.turned ? O().regulars.leaveEmpty : O().regulars.leave), go = Math.min(S.regulars, Math.floor(want) + ((hashString(`left${dayOf(state)}`) % 1000) / 1000 < want % 1 ? 1 : 0));   // Build 418: regulars drift off, faster after a day with nothing listed
+    if (go) { S.regulars -= go; adNote(state, `${go} ${go === 1 ? 'regular' : 'regulars'} drifted off${S.turned ? ': buyers found nothing listed today' : ''}`); } }
+  S.turned = false; return { missed };
 }
 // a crate's state in words, for cards and labels
 export function saleWords(state, c) {

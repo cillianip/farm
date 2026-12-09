@@ -4848,6 +4848,19 @@ await test('Build 417: adverts: a campaign for a crop goes to auction every game
   S.editCampaign(s, c.id, { budget: 5, bid: fair * 5 }); s.minutes += 1440; for (let h = 0; h < 24; h++) { s.minutes += 60; S.adsTick(s); } assert.ok(c.today.cost <= 5 + 1e-9, `within its budget (${c.today.cost})`);
   S.editCampaign(s, c.id, { budget: 1000, bid: 0.01 }); s.minutes += 1440; let shown = 0; for (let h = 0; h < 24; h++) { s.minutes += 60; S.adsTick(s); if ((S.adsOf(s).auctions[sp]?.place || 9) <= 3) shown++; } assert.ok(shown < 12, 'a penny bid is mostly not shown');
 });
+await test('Build 418: regulars: some buyers an advert brought stay on, each adding to your usual orders a day; they drift off a few a night (faster when nothing is listed), and a missed order loses one', async () => {
+  const { hashString } = await import('../src/rng.js');
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; S.buildWarehouse(s); S.openShop(s); S.adsOf(s); const d0 = S.shopDemand(s);
+  const ok = no => hashString(`cmp${no}`) % 1000 >= CONFIG.online.complain * 1000;
+  let n = 0; for (let no = 1; no < 400 && n < 40; no++) if (ok(no)) { S.deliverBed(s, [{ items: [{ species: sp, q: 0, qty: 5 }], sold: { no, value: 10, worth: 12, rate: 0.8, via: 'ad' } }]); n++; }
+  const R = S.regularsOf(s); assert.ok(R >= 6 && R <= 20, `about 30% stay (${R} of 40)`); assert.ok(S.shopDemand(s) > d0, 'more orders a day');
+  assert.ok(Math.abs(S.usualOrders(s) - (s.shop.perDay + R * CONFIG.online.regulars.regular)) < 1e-9);
+  for (let no = 1000; no < 1040; no++) if (ok(no)) S.deliverBed(s, [{ items: [{ species: sp, q: 0, qty: 5 }], sold: { no, value: 10, worth: 12, rate: 0.8 } }]); assert.equal(S.regularsOf(s), R, 'ordinary orders make no regulars');
+  let r = R; for (let d = 0; d < 30; d++) { s.minutes += 1440; S.shopNight(s); } assert.ok(S.regularsOf(s) < r && S.regularsOf(s) > 0, 'some drift off in a month');
+  r = S.regularsOf(s); s.shop.turned = true; s.minutes += 1440; S.shopNight(s); assert.ok(S.regularsOf(s) <= r);
+  r = S.regularsOf(s); const c = { items: [{ species: sp, q: 0, qty: 5 }], sold: { no: 5000, value: 10, worth: 12, rate: 0.8, at: s.minutes - CONFIG.online.grace - 10 } }; s.carrying = 'dcrate'; s.carriedCrate = c;
+  S.shopNight(s); assert.ok(S.regularsOf(s) <= r - 1, 'a missed order loses one');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

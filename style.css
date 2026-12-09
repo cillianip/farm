@@ -997,3 +997,4 @@ button.small.done { background: #cfe6a8; }
 .ad-q { font-size: 7px; color: #5a4a36; margin: 4px 0; } .ad-auction { border-top: 1px dotted #c9a86c; padding-top: 3px; margin-bottom: 4px; }
 .ad-at-head { font-size: 7px; color: #8a6a44; margin-bottom: 2px; } .ad-at-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; font-size: 7px; padding: 1px 2px; }
 .ad-at-row.you { background: #e6f0dc; font-weight: bold; } .ad-at-row.out { color: #b0a08a; } .ad-tick { font-size: 7px; color: #5a4a36; padding: 1px 0; border-bottom: 1px dotted #e0d6bf; }
+.web-now.ad-regs { margin-top: 6px; }
