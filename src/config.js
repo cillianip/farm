@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 418,
+  build: 419,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -172,7 +172,18 @@ export const CONFIG = {
     // Build 418: regulars. A buyer an advert brought may stay (`stay`, `stayLate` if the order came late, or after a
     // complaint made good); each regular adds `regular` orders a day to your usual. Each night a share `leave` drift off,
     // `leaveEmpty` if buyers found nothing listed that day; a missed order or a complaint not made good loses one
-    regulars: { regular: 0.25, stay: 0.3, stayLate: 0.1, leave: 0.03, leaveEmpty: 0.1 } },
+    regulars: { regular: 0.25, stay: 0.3, stayLate: 0.1, leave: 0.03, leaveEmpty: 0.1 },
+    // Build 419: the adverts' upgrades, each bought once (some in levels), each on one step of the funnel. `v` is the
+    // number at each level, from none bought: searches ×, campaigns, clicks × (1 + v × the photo), drift ×, orders a
+    // day a regular, a share of regulars bringing a friend each night
+    adUps: [
+      { id: 'reach', step: 'search', names: ['County reach', 'Country reach'], prices: [300000, 2000000], v: [1, 2.5, 6], words: 'more people searching each hour; bigger rival farms bid too' },
+      { id: 'slots', step: 'search', names: ['More campaigns', 'Even more campaigns'], prices: [200000, 1000000], v: [3, 5, 8], words: 'more crops advertised at once' },
+      { id: 'picture', step: 'click', names: ['Picture adverts'], prices: [100000], v: [0, 0.6], words: 'your crop photo in the advert: more clicks, the better the photo' },
+      { id: 'loyalty', step: 'regular', names: ['Loyalty card'], prices: [500000], v: [0.25, 1 / 3], words: 'regulars order more often' },
+      { id: 'newsletter', step: 'regular', names: ['Newsletter'], prices: [250000], v: [1, 0.66], words: 'fewer regulars drift off' },
+      { id: 'friend', step: 'regular', names: ['Tell a friend'], prices: [750000], v: [0, 0.02], words: 'regulars bring friends, who become regulars' },
+    ] },
   freight: { open: true,   // Build 376: open: the road, the police and the station are built
     gate: 1000000, price: 150000, vehicles: [{ name: 'Farm truck', slots: 6, price: 0 }, { name: 'Freight van', slots: 12, price: 60000 }, { name: 'Lorry', slots: 24, price: 250000 }],
     // Build 375: bail, a share of what the load is worth, by the offence (speeding: a base and more for each km/h over, to a

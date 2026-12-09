@@ -1478,13 +1478,13 @@ export class UI {
     const s = this.state, g = this.game, AD = CONFIG.online.ads, done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('ui'); g.save(); } this.refresh(); };
     if (!S.adsOpen(s)) { body.appendChild(el('div', 'muted', 'Adverts need a page to send people to: build and publish your page first (Website, stage 1).')); return; }
     const D = S.adsOf(s), pct = v => `${(v * 100).toFixed(1)}%`, m = v => formatMoney(v);
-    body.appendChild(el('div', 'muted', `Each game hour, people look for your crops. Every farm advertising that crop is ranked by bid × quality; the top three are seen. You pay only for a click, just over what would keep the ad below yours. A click that buys takes a listed crate of that crop at once, and about ${Math.round(CONFIG.online.regulars.stay * 100)}% of those buyers stay on as regulars if it comes on time.`));
-    { const n = S.regularsOf(s), RG = CONFIG.online.regulars; body.appendChild(el('div', 'web-now ad-regs', `Regulars: <b>${n}</b>, adding <b>${(n * RG.regular).toFixed(2)}</b> to your usual orders a day (${S.shopDemand(s)} in all). Each orders about every ${Math.round(1 / RG.regular)} days. Some drift off each night (more if they find nothing listed); a missed order or a complaint not made good loses one.`)); }   // Build 418
+    body.appendChild(el('div', 'muted', 'Each game hour, people search for your crops. Every farm advertising that crop is ranked by bid × quality, and the top three are seen. You pay only for a click, just over what would keep the ad below yours. Follow the funnel down: the upgrades on each step make more people reach the next.'));
     const T = D.camps.reduce((a, c) => { const t = c.today?.day === S.dayOf(s) ? c.today : null; if (t) { a.cost += t.cost; a.clk += t.clk; a.ord += t.ord; a.rev += t.rev; } return a; }, { cost: 0, clk: 0, ord: 0, rev: 0 });
     const top = el('div', 'shop-top'); body.appendChild(top);
     top.appendChild(el('div', 'shop-stat', `<b>${m(T.cost)}</b><span>spent today on ${T.clk} ${T.clk === 1 ? 'click' : 'clicks'}</span>`));
     top.appendChild(el('div', 'shop-stat', `<b>${T.ord} ${T.ord === 1 ? 'order' : 'orders'}</b><span>from adverts today: ${m(T.rev)}</span>`));
     top.appendChild(el('div', 'shop-stat', `<b>${T.cost ? (T.rev / T.cost).toFixed(1) + '×' : '—'}</b><span>return on what you spent</span>`));
+    this.adFunnel(body, D);   // Build 419
     for (const c of D.camps) {
       const sp = s.species[c.sp], t = c.today?.day === S.dayOf(s) ? c.today : { imp: 0, clk: 0, cost: 0, ord: 0, rev: 0 }, y = c.yday, q = S.adQuality(s, c), Au = s.shop.ads.auctions?.[c.sp];
       const box = el('div', 'ad-camp' + (c.on ? '' : ' off')); body.appendChild(box);
@@ -1511,7 +1511,42 @@ export class UI {
         for (const [k, label, hint] of [['budget', 'Budget a day', '$'], ['bid', 'Most a click', `$ (fair: ${m(S.fairBid(s, N.sp))})`]]) { const f = el('div', 'web-field'); f.appendChild(el('span', null, label)); const ni = document.createElement('input'); ni.type = 'number'; ni.step = k === 'bid' ? '0.01' : '1'; ni.min = k === 'bid' ? '0.01' : AD.minBudget; ni.value = N[k]; ni.oninput = () => { N[k] = +ni.value; }; f.appendChild(ni); f.appendChild(el('small', 'muted', hint)); body.appendChild(f); }
         const go = el('button', 'primary', 'Start the campaign'); go.onclick = () => { const r = S.newCampaign(s, { ...N, head: N.head || `${s.species[N.sp].name}, fresh from the farm` }); if (r.ok) this.adDraft = null; done(r); }; body.appendChild(go); }
     }
+    this.adUpgrades(body);   // Build 419
     if (D.log.length) { body.appendChild(el('div', 'pc-sec', 'As it happens')); for (const t of D.log.slice(0, 8)) body.appendChild(el('div', 'ad-tick', esc(t))); }
+  }
+  // Build 419: the funnel, today: each step a band narrower than the one above, its number, the share that made it from
+  // the step above, and what raises it (the upgrades as chips, ticked once bought). Under it, your regulars and what they add
+  adFunnel(body, D) {
+    const s = this.state, day = S.dayOf(s), sum = k => D.camps.reduce((a, c) => a + (c.today?.day === day ? c.today[k] || 0 : 0), 0), RG = CONFIG.online.regulars;
+    const chip = id => { const U = S.adUpOf(id), lv = S.adUpLevel(s, id); return `<i class="ad-chip${lv ? ' got' : ''}">${lv ? '✓ ' : ''}${esc(U.names[Math.max(0, lv - 1)])}${U.names.length > 1 ? ` ${lv}/${U.names.length}` : ''}</i>`; };
+    const steps = [['search', 'People searching', sum('srch'), null, ['reach', 'slots'].map(chip).join('')],
+      ['seen', 'See your advert', sum('imp'), 'see it', '<i class="ad-chip how">your bid × quality</i>'],
+      ['click', 'Click it', sum('clk'), 'click', chip('picture') + '<i class="ad-chip how">quality</i>'],
+      ['buy', 'Buy a crate', sum('ord'), 'buy', '<i class="ad-chip how">good reviews</i>'],
+      ['regular', 'Become regulars', D.regDay?.day === day ? D.regDay.n : 0, 'stay', '<i class="ad-chip how">on time · complaints answered</i>']];
+    body.appendChild(el('div', 'pc-sec', 'Your funnel today')); const F = el('div', 'ad-funnel'); body.appendChild(F);
+    steps.forEach(([k, label, n, verb, chips], i) => { const prev = i ? steps[i - 1][2] : 0;
+      if (i) F.appendChild(el('div', 'ad-arrow', `▼ ${prev ? `${Math.round(n / prev * 1000) / 10}%` : '—'} ${verb}`));
+      const row = el('div', 'ad-step'); row.appendChild(el('div', `ad-band s-${k}`, `<span>${label}</span><b>${n}</b>`)).style.width = `${62 - i * 8}%`; row.appendChild(el('div', 'ad-chips', chips)); F.appendChild(row); });
+    const n = S.regularsOf(s), every = 1 / S.adUpValue(s, 'loyalty'), drift = RG.leave * S.adUpValue(s, 'newsletter');
+    const reg = el('div', 'ad-regbox'); reg.innerHTML = `<div><b>${n}</b> ${n === 1 ? 'regular' : 'regulars'} · each orders every ${every.toFixed(every % 1 ? 1 : 0)} days → <b>+${(n / every).toFixed(2)}</b> orders a day (${S.shopDemand(s)} in all)<br><small>${(drift * 100).toFixed(1)}% drift off a night (more if nothing is listed) · a missed order or a complaint not made good loses one${S.adUpValue(s, 'friend') ? ` · ${Math.round(S.adUpValue(s, 'friend') * 100)} in 100 bring a friend each night` : ''}</small></div><div class="ad-chips">${['loyalty', 'newsletter', 'friend'].map(chip).join('')}</div>`; F.appendChild(reg);
+  }
+  // Build 419: the upgrades, bought once: a card each, striped in its step's colour, with what it changes, now → after
+  adUpgrades(body) {
+    const s = this.state, g = this.game, AD = CONFIG.online.ads, RG = CONFIG.online.regulars; body.appendChild(el('div', 'pc-sec', 'Upgrades · buy once'));
+    const best = Math.max(0, ...Object.values(s.shop.web?.page?.photos || {})), n = S.regularsOf(s), grid = el('div', 'ad-ups'); body.appendChild(grid);
+    const say = (id, a, b) => ({ reach: () => `People searching an hour, per crop: <b>${Math.round(AD.searches * a)} → ${Math.round(AD.searches * b)}</b>`, slots: () => `Crops advertised at once: <b>${a} → ${b}</b>`,
+      picture: () => `Clicks: <b>+${Math.round(a * 100)}% → +${Math.round(b * 100)}%</b> with a perfect photo (your best now: +${Math.round(b * best * 100)}%)`,
+      loyalty: () => `A regular orders every <b>${(1 / a).toFixed(0)} → ${(1 / b).toFixed(0)} days</b> (your ${n}: +${(n * a).toFixed(2)} → +${(n * b).toFixed(2)} orders a day)`,
+      newsletter: () => `Regulars drifting off a night: <b>${(RG.leave * a * 100).toFixed(0)}% → ${(RG.leave * b * 100).toFixed(0)}%</b>`, friend: () => `Regulars bringing a friend each night: <b>${Math.round(a * 100)} → ${Math.round(b * 100)} in 100</b>` })[id]();
+    for (const U of CONFIG.online.adUps) {
+      const lv = S.adUpLevel(s, U.id), done = lv >= U.prices.length, card = el('div', `ad-up s-${U.step}${done ? ' got' : ''}`); grid.appendChild(card);
+      card.appendChild(el('div', 'ad-up-name', `${esc(U.names[Math.min(lv, U.names.length - 1)])}${U.names.length > 1 ? ` <small>level ${Math.min(lv + 1, U.names.length)} of ${U.names.length}</small>` : ''}`));
+      card.appendChild(el('div', 'ad-up-words', esc(U.words)));
+      if (done) { card.appendChild(el('div', 'ad-up-eff', say(U.id, U.v[0], U.v[lv]).replace(/<b>(.*?) → /, '<b>'))); card.appendChild(el('div', 'ad-up-got', '✓ Bought')); continue; }
+      card.appendChild(el('div', 'ad-up-eff', say(U.id, U.v[lv], U.v[lv + 1])));
+      const b = el('button', 'small' + (s.money >= U.prices[lv] ? ' primary' : ''), `Buy · ${formatMoney(U.prices[lv])}`); b.onclick = () => { const r = S.buyAdUp(s, U.id); if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('buy'); g.save(); } this.refresh(); }; card.appendChild(b);
+    }
   }
   // Build 415: the camera. The crop sits somewhere in view and the right light is new each time: move the frame onto it
   // with the arrows and set the light with the slider (too dark or too bright shows), then take the shot

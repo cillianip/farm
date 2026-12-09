@@ -4861,6 +4861,19 @@ await test('Build 418: regulars: some buyers an advert brought stay on, each add
   r = S.regularsOf(s); const c = { items: [{ species: sp, q: 0, qty: 5 }], sold: { no: 5000, value: 10, worth: 12, rate: 0.8, at: s.minutes - CONFIG.online.grace - 10 } }; s.carrying = 'dcrate'; s.carriedCrate = c;
   S.shopNight(s); assert.ok(S.regularsOf(s) <= r - 1, 'a missed order loses one');
 });
+await test('Build 419: the adverts\' upgrades, each bought once: reach (more searches, bigger rivals), more campaigns, picture adverts (more clicks with a photo), loyalty card (regulars order more), newsletter (fewer drift off), tell a friend (regulars bring regulars)', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; S.buildWarehouse(s); S.openShop(s); s.money = 1e7; s.shop.web = { stage: 2, build: null, page: { name: 'C', c1: 1, c2: 2, logo: 'leaf', photos: { [sp]: 1 } } };
+  for (const R of W.WH_RACKS) { const o = W.tileAt(s.world, R.x, R.y).obj; for (let i = 0; i < 3; i++) o.shelves[i] = { items: [{ species: sp, q: 0, qty: 24 }], listedAt: s.minutes }; }
+  S.newCampaign(s, { sp, head: 'x', budget: 1e5, bid: S.fairBid(s, sp) * 6 }); const c = S.adsOf(s).camps[0];
+  const run = () => { const d = Math.floor(s.minutes / 1440) + 1; s.minutes = d * 1440; for (let h = 0; h < 24; h++) { s.minutes += 60; S.adsTick(s); } return c.today.day === S.dayOf(s) ? c.today : c.yday; };
+  const a = run(); assert.ok(S.buyAdUp(s, 'reach').ok); assert.ok(S.buyAdUp(s, 'picture').ok); assert.match(S.buyAdUp(s, 'picture').msg, /already/);
+  const b = run(); assert.ok(b.srch > a.srch * 2, `more searches (${a.srch} → ${b.srch})`); assert.ok(b.clk / b.imp > a.clk / a.imp, 'more clicks with a picture');
+  assert.equal(S.adUpValue(s, 'slots'), 3); S.buyAdUp(s, 'slots'); assert.equal(S.adUpValue(s, 'slots'), 5); S.buyAdUp(s, 'slots'); assert.equal(S.adUpValue(s, 'slots'), 8); assert.ok(!S.buyAdUp(s, 'slots').ok);
+  s.shop.regulars = 100; const u0 = S.usualOrders(s); S.buyAdUp(s, 'loyalty'); assert.ok(Math.abs(S.usualOrders(s) - u0 - 100 * (1 / 3 - 0.25)) < 1e-6, 'loyalty: more orders a regular');
+  s.minutes += 1440; S.shopNight(s); const lost0 = 100 - s.shop.regulars; s.shop.regulars = 100; S.buyAdUp(s, 'newsletter'); s.minutes += 1440; S.shopNight(s); assert.ok(100 - s.shop.regulars < lost0, 'newsletter: fewer drift off');
+  s.shop.regulars = 100; S.buyAdUp(s, 'friend'); s.minutes += 1440; S.shopNight(s); assert.ok(s.shop.regulars >= 100, 'friends make up for those drifting off');
+  const poor = newFarm(1); S.buildWarehouse(poor); S.openShop(poor); S.adsOf(poor); poor.money = 0; assert.match(S.buyAdUp(poor, 'reach').msg, /costs/);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

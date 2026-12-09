@@ -998,3 +998,14 @@ button.small.done { background: #cfe6a8; }
 .ad-at-head { font-size: 7px; color: #8a6a44; margin-bottom: 2px; } .ad-at-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; font-size: 7px; padding: 1px 2px; }
 .ad-at-row.you { background: #e6f0dc; font-weight: bold; } .ad-at-row.out { color: #b0a08a; } .ad-tick { font-size: 7px; color: #5a4a36; padding: 1px 0; border-bottom: 1px dotted #e0d6bf; }
 .web-now.ad-regs { margin-top: 6px; }
+/* Build 419: the adverts' funnel and upgrades; each step its own colour */
+.ad-funnel { margin: 4px 0 8px; } .ad-step { display: flex; align-items: center; gap: 6px; } .ad-step .ad-band { flex: none; }
+.ad-band { display: flex; justify-content: space-between; align-items: center; color: #fff; padding: 4px 8px; font-size: 8px; border: 2px solid rgba(0,0,0,.25); box-sizing: border-box; min-width: 0; } .ad-band b { font-size: 11px; }
+.ad-step { width: 100%; } .ad-step > .ad-band { width: 50%; } .ad-chips { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; }
+.ad-chip { font-style: normal; font-size: 6px; padding: 1px 3px; border: 1px solid #c9a86c; background: #fffaf0; color: #8a6a44; } .ad-chip.got { background: #e6f0dc; border-color: #6aa84f; color: #2f5a1f; } .ad-chip.how { border-style: dashed; color: #a08c70; }
+.ad-arrow { font-size: 7px; color: #8a6a44; padding: 1px 0 1px 10px; }
+.s-search { background: #5b8fd6; } .s-seen { background: #3f9e9e; } .s-click { background: #5f9e45; } .s-buy { background: #d4952a; } .s-regular { background: #c0618f; }
+.ad-regbox { margin-top: 6px; border: 2px solid #c0618f; background: #fbeef4; padding: 5px 6px; font-size: 8px; color: #5a2a44; display: flex; flex-direction: column; gap: 4px; } .ad-regbox small { color: #8a5a74; font-size: 7px; }
+.ad-ups { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .ad-up { background: #fffaf0; border: 2px solid #c9a86c; border-left-width: 8px; padding: 5px 6px; display: flex; flex-direction: column; gap: 3px; font-size: 8px; }
+.ad-up.s-search { border-left-color: #5b8fd6; } .ad-up.s-click { border-left-color: #5f9e45; } .ad-up.s-regular { border-left-color: #c0618f; } .ad-up { background: #fffaf0; }
+.ad-up.got { background: #eef5e8; } .ad-up-name { font-weight: bold; font-size: 9px; } .ad-up-name small { font-weight: normal; color: #8a6a44; } .ad-up-words { color: #8a6a44; font-size: 7px; } .ad-up-eff { font-size: 7px; } .ad-up-got { color: #2f5a1f; font-size: 8px; }

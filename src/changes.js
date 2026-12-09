@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 419, lines: ["Adverts: a funnel shows today's searches, views, clicks, buyers, regulars", "Upgrades, bought once: reach, more campaigns, picture adverts,", "a loyalty card, a newsletter, and tell a friend"] },
   { build: 418, lines: ["Regulars: some buyers your adverts bring stay on, and order again", "Each regular adds to your usual orders a day; a few drift off each night,", "more if they find nothing listed, or an order never comes"] },
   { build: 417, lines: ["Adverts, at the shop desk: a campaign for a crop, a headline,", "a budget a day and the most you'll pay for a click", "Each game hour your ad goes to auction against rival farms: bid × quality", "Every number shown: seen, clicks, cost a click, orders, return"] },
   { build: 416, lines: ["Reviews come with a few words and a name", "Website stage 3: choose up to three reviews to show; reviews count double", "Website stage 4, customer service: answer complaints at the desk", "(good answers win good reviews), and a late order gets a day's grace"] },
