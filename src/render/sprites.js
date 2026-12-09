@@ -784,10 +784,11 @@ export function lineSprite(mask = 0, powered = false) {
 // 1 mid-step, 2 pecking (head down at the ground). Looks: 0 white, 1 brown, 2 black with a green sheen.
 export const HEN_LOOKS = 6;   // Build 337: and three rare ones, buff, blue and red, that turn up in chicks
 const HEN_PAL = [{ o: '#6b5642', w: '#f7f2e8', h: '#ffffff', s: '#d9cdb6' }, { o: '#4e2c16', w: '#c47c3e', h: '#e0a066', s: '#97582a' }, { o: '#16141b', w: '#3b3746', h: '#5e7a6c', s: '#28252f' },
-  { o: '#6b4a1c', w: '#e8b85a', h: '#f8dc94', s: '#bf8a34' }, { o: '#2e3440', w: '#8a97a8', h: '#bcc8d6', s: '#66727f' }, { o: '#3a140a', w: '#a8402a', h: '#d0684a', s: '#7a2a18' }];
+  { o: '#6b4a1c', w: '#e8b85a', h: '#f8dc94', s: '#bf8a34' }, { o: '#2e3440', w: '#8a97a8', h: '#bcc8d6', s: '#66727f' }, { o: '#3a140a', w: '#a8402a', h: '#d0684a', s: '#7a2a18' },
+  { o: '#6e4608', w: '#f0bc2c', h: '#fff2a8', s: '#c88a14' }, { o: '#5e5070', w: '#e4daf0', h: '#ffffff', s: '#b8a8cc' }];   // Build 442: 6 the golden hen, 7 the silkie (by gift, not by look)
 // Build 441: a chick's feathers come from both parents: mostly the one's, tinted toward the other's (look 'a-b-t', t in
 // tenths), or now and then speckled with both ('a-b-ts'). A plain bird's look is just its number
-export const birdKey = b => b?.tint ? `${b.look || 0}-${b.tint[0]}-${Math.round(b.tint[1] * 10)}${b.speck ? 's' : ''}` : (b?.look || 0);
+export const birdKey = b => b?.gift ? (b.gift === 'gold' ? 6 : 7) : b?.tint ? `${b.look || 0}-${b.tint[0]}-${Math.round(b.tint[1] * 10)}${b.speck ? 's' : ''}` : (b?.look || 0);
 const hexMix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const palMix = (A, B, t) => t ? Object.fromEntries(Object.keys(A).map(k => [k, hexMix(A[k], B[k], t)])) : { ...A };
 const featherParts = look => { const m = /^(\d+)-(\d+)-(\d+)(s?)$/.exec(String(look)); return m ? { a: +m[1], b: +m[2], t: +m[3] / 10, speck: !!m[4] } : { a: +look || 0, b: +look || 0, t: 0, speck: false }; };
@@ -856,14 +857,16 @@ const HEN_PREEN = [
   '...oossssssoo..',
   '.....oooooo....',
 ];
+const crest = m => m.map(r => r.replace('.rrr.', 'occco').replace('orRro', 'cccCc')), SILKIE_PAL = pal => ({ ...pal, c: pal.h, C: pal.s, r: '#6a3050', R: '#4a2038' });   // Build 442: a silkie's pom-pom, and her mulberry face
 const stood = m => [...m.slice(0, 10), ...m.slice(11)];   // Build 441: one belly row less, so a standing hen shows her legs
 export function henSprite(look = 0, frame = 0) {
   return sprite(`hen${look}:${frame}`, 15, 15, P => {
     const pal = { ...featherPal(HEN_PAL, look), r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
     P.rect(3, 13, 9, 2, 'rgba(30,20,10,0.25)');
-    const L = '#e8a33a', D = '#c98522'; if (frame === 4) { grid(P, ['', '', ...speckle(look, HEN)], pal); return; }   // Build 428: sat in the dust, legs tucked under
+    const L = '#e8a33a', D = '#c98522'; if (frame === 4) { grid(P, ['', '', ...(look === 7 ? crest(HEN) : speckle(look, HEN))], look === 7 ? SILKIE_PAL(pal) : pal); return; }   // Build 428: sat in the dust, legs tucked under
     if (frame === 1) { P.rect(6, 12, 1, 2, D); P.px(5, 14, L); P.px(4, 14, L); P.px(9, 12, L); P.px(10, 13, L); P.px(11, 13, L); } else if (frame === 5) { P.px(6, 12, D); P.px(5, 13, L); P.px(4, 13, L); P.px(3, 13, L); P.rect(9, 12, 1, 2, L); P.rect(9, 14, 2, 1, L); } else { P.rect(6, 12, 1, 2, D); P.rect(5, 14, 2, 1, L); P.rect(9, 12, 1, 2, L); P.rect(9, 14, 2, 1, L); }
-    grid(P, speckle(look, stood(frame === 2 ? HEN_PECK : frame === 3 ? HEN_FLAP : frame === 6 ? HEN_PREEN : HEN)), pal);   // Build 441: stood up on her legs, the belly a row higher (sat low she read as sitting)
+    grid(P, (look === 7 ? crest : m => m)(speckle(look, stood(frame === 2 ? HEN_PECK : frame === 3 ? HEN_FLAP : frame === 6 ? HEN_PREEN : HEN))), look === 7 ? SILKIE_PAL(pal) : pal);   // Build 442: the silkie's fluffy crest where the comb is, her face dark
+    if (look === 6 && frame !== 2 && frame !== 6) { P.px(4, 7, '#ffffff'); P.px(9, 4, '#ffffff'); }   // and the golden hen's glints   // Build 441: stood up on her legs, the belly a row higher (sat low she read as sitting)
   });
 }
 // Build 332: the rooster (15×16), upright, a tall comb and wattles, his sickle tail arched over his back (dark with a green
@@ -884,7 +887,7 @@ const ROOSTER = [
   '...oossssssoo..',
   '.....oooooo....',
 ];
-const ROOSTER_TAIL = [{ t: '#d9cdb6', T: '#ffffff' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#121016', T: '#4f7a62' }, { t: '#8a5a1c', T: '#d89a3a' }, { t: '#2e3440', T: '#5a6a80' }, { t: '#1f2b25', T: '#3f6b52' }];
+const ROOSTER_TAIL = [{ t: '#d9cdb6', T: '#ffffff' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#121016', T: '#4f7a62' }, { t: '#8a5a1c', T: '#d89a3a' }, { t: '#2e3440', T: '#5a6a80' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#c88a14', T: '#f0bc2c' }, { t: '#c8bed6', T: '#ffffff' }];
 export function roosterSprite(look = 0, frame = 0) {
   return sprite(`rooster${look}:${frame}`, 15, 16, P => {
     const pal = { ...featherPal(HEN_PAL, look), ...featherPal(ROOSTER_TAIL, look, featherParts(look).speck ? 0.3 : null), r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
@@ -894,7 +897,7 @@ export function roosterSprite(look = 0, frame = 0) {
   });
 }
 const CHICK = ['...ooo...', '..oyyyo..', '..oyyeob.', '.ooyyyoB.', 'oyyyyyyo.', 'oYyyyyYo.', '.oYYYYo..', '..L..L...'];
-const CHICK_PAL = [{ o: '#9a7414', y: '#ffe066', Y: '#f2c23a' }, { o: '#6b4a1c', y: '#d9a066', Y: '#b07a44' }, { o: '#16141b', y: '#4a4656', Y: '#2e2b36' }, { o: '#8a6418', y: '#ffd27a', Y: '#e8b04a' }, { o: '#2e3440', y: '#a8b4c2', Y: '#7e8a98' }, { o: '#4a1a0c', y: '#d98a5a', Y: '#b0603a' }];   // Build 337: a chick shows the feathers it will have
+const CHICK_PAL = [{ o: '#9a7414', y: '#ffe066', Y: '#f2c23a' }, { o: '#6b4a1c', y: '#d9a066', Y: '#b07a44' }, { o: '#16141b', y: '#4a4656', Y: '#2e2b36' }, { o: '#8a6418', y: '#ffd27a', Y: '#e8b04a' }, { o: '#2e3440', y: '#a8b4c2', Y: '#7e8a98' }, { o: '#4a1a0c', y: '#d98a5a', Y: '#b0603a' }, { o: '#7a4a00', y: '#ffc21a', Y: '#e08a10' }, { o: '#6a6276', y: '#eee8f4', Y: '#c8bed6' }];   // Build 337: a chick shows the feathers it will have
 export const chickSprite = (frame = 0, look = 0) => sprite(`chick${frame}:${look}`, 9, 9, P => { P.rect(1, 7, 7, 2, 'rgba(30,20,10,0.25)'); grid(P, frame === 1 ? CHICK.map((r, i) => i === 7 ? '...L.L...' : r) : CHICK, { ...featherPal(CHICK_PAL, look, featherParts(look).speck ? 0.4 : null), e: '#1b1511', b: '#f29b3d', B: '#c47522', L: '#e8a33a' }); });
 export const roosterIcon = (look = 1) => sprite(`rooster-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(roosterSprite(look, 0), 0, 0));
 // crated birds, for the butcher: a slatted crate, two heads looking out between the slats

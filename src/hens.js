@@ -30,18 +30,19 @@ export const dishIn = o => sum(o?.feed);   // a coop's own dish: the same list, 
 export const eggsIn = o => sum(o?.eggs);
 export const henFood = (state, it) => it?.kind === 'crop' && !it.product && state.species[it.species]?.genome.family === 'grain';
 export const henLook = (x, y, n) => hashString(`hen${x},${y},${n}`) % 3;   // a bird bought: one of the three common colours
-// Build 337: two genes. Feathers: a chick's are her mother's or her father's, now and then one of the rare three. Laying:
+// Build 337: two genes. Feathers: a chick's are her mother's or her father's, now and then (till Build 442) one of the rare three. Laying:
 // how many of her nights a hen lays, the mean of her parents' give or take a little, so a good layer and a rooster from
 // one breed better layers. A bird remembers its parents' feathers and sexes.
 export const FEATHERS = ['White', 'Brown', 'Black', 'Buff', 'Blue', 'Red'];
-export const featherName = b => b.speck && b.tint ? `Speckled ${FEATHERS[(b.look || 0) % FEATHERS.length].toLowerCase()} and ${FEATHERS[b.tint[0] % FEATHERS.length].toLowerCase()}` : FEATHERS[(b.look || 0) % FEATHERS.length];   // Build 441: a speckled one named for both
+export const GIFTS = { gold: 'Golden', brood: 'Silkie' };   // Build 442: the two rare hens, never passed on: a golden hen lays `gift.gold` eggs a night, a silkie sits on up to `gift.clutch` at once
+export const featherName = b => b.gift ? GIFTS[b.gift] : b.speck && b.tint ? `Speckled ${FEATHERS[(b.look || 0) % FEATHERS.length].toLowerCase()} and ${FEATHERS[b.tint[0] % FEATHERS.length].toLowerCase()}` : FEATHERS[(b.look || 0) % FEATHERS.length];   // Build 441: a speckled one named for both
 export const layOf = b => b.lay ?? H().lay.old;
 const boughtLay = (x, y, n) => { const [a, z] = H().lay.bought; return Math.round((a + (z - a) * (hashString(`lay${x},${y},${n}`) % 1000) / 1000) * 100) / 100; };
 export function inherit(mum, dad, key) {
   const h = k => hashString(`${key}:${k}`) % 10000 / 10000, L = H().lay;
-  const rare = h('rare') < H().rareFeather, side = h('side') < 0.5, look = rare ? 3 + Math.floor(h('which') * 3) : side ? mum.look || 0 : dad.look || 0, other = side ? dad.look || 0 : mum.look || 0;
+  const side = h('side') < 0.5, look = side ? mum.look || 0 : dad.look || 0, other = side ? dad.look || 0 : mum.look || 0;   // Build 442: no more rare colours from the eggs (a bird that has one passes it on); the rare ones now are the golden hen and the silkie
   const lay = Math.round(Math.min(1, Math.max(L.min, (layOf(mum) + layOf(dad)) / 2 + (h('lay') * 2 - 1) * L.jitter)) * 100) / 100;
-  const t = Math.floor(h('tint') * 5) / 10, mix = rare || other === look ? {} : h('speck') < H().speckled ? { tint: [other, 0.2], speck: true } : t ? { tint: [other, t] } : {};   // Build 441: mostly one parent's colour, a little of the other's; now and then speckled with both
+  const t = Math.floor(h('tint') * 5) / 10, mix = other === look ? {} : h('speck') < H().speckled ? { tint: [other, 0.2], speck: true } : t ? { tint: [other, t] } : {};   // Build 441: mostly one parent's colour, a little of the other's; now and then speckled with both
   return { look, ...mix, lay, mum: { look: mum.look || 0 }, dad: { look: dad.look || 0 } };
 }
 export const henDay = state => Math.floor((state.minutes || 0) / 1440);
@@ -231,16 +232,18 @@ export function henNight(state) {
       if (b.chick) b.gn = (b.gn ?? Math.max(0, day - (b.born ?? day) - 1)) + 1;   // Build 364: a chick grows only on the nights it is fed
       if (b.chick || isRooster(b)) return;
       if (i >= happy) { cramped++; return; }
-      if (broody) { broody--; sat = true; return; }   // she is sitting on the clutch
+      if (broody && (!sitting.silkie || b.gift === 'brood' || !o.hens.some(q => q.gift === 'brood' && !q.chick))) { broody--; sat = true; return; }   // she is sitting on the clutch (Build 442: a silkie's, she sits it herself)
       if (hashString(`lay${x},${y},${i},${day}`) % 1000 >= layOf(b) * (pastBest(state, b) ? HC.oldLay : 1) * 1000) return;   // Build 337: her laying gene (and age)
       // Build 370: she sits on an egg left in the nest: take them all and none hatch
-      if (!o.sitting && left > 0 && eggsIn(o) > 0 && o.hens.length < HC.perCoop && roosterWith(state, x, y, o) && hashString(`brood${x},${y},${day}`) % 100 < HC.broody * 100) { const F = flockAt(state, x, y), dads = (F.pen ? F.coops.map(q => q.t.obj) : [o]).flatMap(c => c.hens.filter(r => isRooster(r) && !r.chick)), dad = dads[hashString(`dad${x},${y},${day}`) % dads.length];
-        const egg = o.eggs[0]; egg.qty--; left--; if (!egg.qty) o.eggs.shift();
-        o.sitting = { species: egg.species, q: egg.q || 0, nights: 0, mum: { look: b.look || 0, lay: layOf(b) }, dad: { look: dad.look || 0, lay: layOf(dad) } }; return; }   // Build 336: natural: a rooster about, room for a chick, and now and then
+      const silkie = o.hens.some(q => q.gift === 'brood' && !q.chick);   // Build 442: with a silkie in the coop she is the one who sits, and more often
+      if (!o.sitting && left > 0 && eggsIn(o) > 0 && o.hens.length < HC.perCoop && (!silkie || b.gift === 'brood') && roosterWith(state, x, y, o) && hashString(`brood${x},${y},${day}`) % 100 < (silkie ? HC.gift.broody : HC.broody) * 100) { const F = flockAt(state, x, y), dads = (F.pen ? F.coops.map(q => q.t.obj) : [o]).flatMap(c => c.hens.filter(r => isRooster(r) && !r.chick)), dad = dads[hashString(`dad${x},${y},${day}`) % dads.length];
+        const egg = o.eggs[0], n = b.gift === 'brood' ? Math.max(1, Math.min(HC.gift.clutch, left, eggsIn(o), HC.perCoop - o.hens.length)) : 1, first = { species: egg.species, q: egg.q || 0 }; for (let k = 0; k < n; k++) { const e = o.eggs[0]; e.qty--; left--; if (!e.qty) o.eggs.shift(); }
+        o.sitting = { ...first, ...(n > 1 ? { n } : {}), ...(b.gift === 'brood' ? { silkie: true } : {}), nights: 0, mum: { look: b.look || 0, lay: layOf(b) }, dad: { look: dad.look || 0, lay: layOf(dad) } }; return; }   // Build 336: natural: a rooster about, room for a chick, and now and then
       if (eggsIn(o) >= HC.nestHolds) { full++; return; }
-      addPile(o.eggs, g, 1); laid++;
+      const k = b.gift === 'gold' ? Math.min(HC.gift.gold, HC.nestHolds - eggsIn(o)) : 1; addPile(o.eggs, g, k); laid += k;   // Build 442: a golden hen lays a handful off the one grain
     });
-    if (sitting && sat) { sitting.nights++; if (sitting.nights >= HC.hatchNights) { delete o.sitting; if (o.hens.length < HC.perCoop) { o.born = (o.born || 0) + 1; o.hens.push({ ...inherit(sitting.mum || { look: henLook(x, y, o.born) }, sitting.dad || { look: henLook(x, y, o.born + 1) }, `${x},${y},${o.born}`), ...(hashString(`sex${x},${y},${o.born}`) % 2 ? { sex: 'rooster' } : {}), chick: true, born: day, fed: { species: sitting.species, q: sitting.q } }); hatched++; } } }
+    if (sitting && sat) { sitting.nights++; if (sitting.nights >= HC.hatchNights) { delete o.sitting; for (let k = 0; k < (sitting.n || 1) && o.hens.length < HC.perCoop; k++) { o.born = (o.born || 0) + 1; const key = `${x},${y},${o.born}`, rooster = hashString(`sex${key}`) % 2, gift = !rooster && hashString(`gift${key}`) % 10000 / 10000 < HC.gift.chance ? (hashString(`which${key}`) % 2 ? 'gold' : 'brood') : null;   // Build 442: a silkie's clutch hatches together; a hen chick, now and then, a golden hen or a silkie
+      o.hens.push({ ...inherit(sitting.mum || { look: henLook(x, y, o.born) }, sitting.dad || { look: henLook(x, y, o.born + 1) }, key), ...(rooster ? { sex: 'rooster' } : {}), ...(gift ? { gift } : {}), chick: true, born: day, fed: { species: sitting.species, q: sitting.q } }); hatched++; } } }
     for (const b of o.hens) if (b.chick && (b.gn ?? 0) >= HC.growNights) { delete b.chick; delete b.gn; grown++; }
   }
   return laid || hungry || cramped || full || hatched || grown ? { laid, hungry, cramped, full, hatched, grown } : null;
