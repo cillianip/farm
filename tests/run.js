@@ -4695,7 +4695,8 @@ await test('Build 400: far buyers come with the railway: they pay 0.25 more on t
   // missed: its train goes without it
   s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ species: sp, q: 0, qty: 24 }] }; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; S.rackPut(s, R.x, R.y);
   const c2 = S.shelvedCrates(s)[0].c; s.shop.farPool = 1e6; S.shopTick(s, 0.001); assert.ok(c2.sold?.far);
-  s.minutes = (c2.sold.day - 1) * 1440 + 21 * 60; const rep = S.sleep(s); assert.ok(rep.shop?.missed >= 1); assert.ok(!c2.sold, 'cancelled, listed again');
+  const td = c2.sold.day; s.minutes = (td - 2) * 1440 + 21 * 60; S.sleep(s); assert.ok(c2.sold, 'the night before its train: still booked');   // Build 426
+  s.minutes = (td - 1) * 1440 + 21 * 60; const rep = S.sleep(s); assert.ok(rep.shop?.missed >= 1); assert.ok(!c2.sold, 'the night after its train left: cancelled, listed again');
 });
 await test('Build 401: food through the online shop: a crate of food on a rack is listed at what the grocer pays fresh; bought, it goes on the van (never the truck, never by train) and is paid at the van\'s run; items and crates say how they go out', async () => {
   const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.van = { level: 0, bed: [] }; S.parkVan(s); S.buildWarehouse(s); S.openShop(s);
@@ -4909,6 +4910,14 @@ await test('Build 425: balance: the shop opens with orders for three quarters of
   s.shop.web = { stage: 1, build: null, page: {} }; const g = S.fairBid(s, sp); s.species[sp].value *= 100; const g2 = S.fairBid(s, sp); assert.ok(g2 > g * 50, 'the going rate follows the crop');
   assert.match(S.newCampaign(s, { sp, head: 'x', budget: 20, bid: g2 }).msg, /at least/); assert.ok(S.adBudgetHint(s, sp) >= g2 * 9);
   assert.ok(S.newCampaign(s, { sp, head: 'x', budget: S.adBudgetHint(s, sp), bid: g2 }).ok);
+});
+await test('Build 426: a far order is not cancelled on its train\'s own morning; and bulk bins are gone with the online shop: bins on the farm become ordinary crates, bins not set down are paid back, and the catalogue stops selling them', async () => {
+  const CAT = await import('../src/catalog.js');
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.freightOpen = true; s.truck4 = { level: 0, bed: [], freight: true };
+  W.tileAt(s.world, 36, 30).obj = { kind: 'dcrate', bin: true, items: [{ species: sp, q: 0, qty: 50 }] }; addItem(s.inventory, { kind: 'bin', qty: 6 }); const m0 = s.money;
+  S.buildWarehouse(s); S.openShop(s); assert.ok(!W.tileAt(s.world, 36, 30).obj.bin, 'a crate now'); assert.equal(W.tileAt(s.world, 36, 30).obj.items[0].qty, 50);
+  assert.ok(!s.inventory.slots.some(i => i?.kind === 'bin')); assert.equal(s.money - m0, CONFIG.freight.train.bins.price);
+  assert.ok(!CAT.catalog(s).some(i => i.id === 'bins'), 'not sold any more');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

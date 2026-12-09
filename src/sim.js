@@ -53,7 +53,7 @@ export * from './ads.js';   // Build 417
 export * from './whauto.js';   // Build 421
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
 import { adsTick } from './ads.js';
-import { shopOpen, shopTick, deliverBed, shopNight } from './shop.js';
+import { shopOpen, shopTick, deliverBed, shopNight, retireBins } from './shop.js';
 import { coldCrate, buildWarehouse } from './warehouse.js';   // Build 403 (421: the model farm builds one)
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
@@ -255,6 +255,7 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if (state.shop?.open) retireBins(state);   // Build 426: no bulk bins with the online shop
   if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in
   { let back = 0, cans = 0;   // Build 383: the fuel tank is gone: each one bought back, its fuel poured into cans in the porch chest
     const isTank = it => it?.kind === 'fueltank';

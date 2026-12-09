@@ -16,10 +16,22 @@ import { autoCrates } from './whauto.js';   // Build 421   // Build 400: far buy
 const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100, fail = msg => ({ ok: false, msg });
 export function ensureShop(state) { const S = state.shop || (state.shop = { open: false, pool: 0, perDay: 0, reviews: [], log: [] }); if (S.open && S.perDay == null) { S.perDay = Math.max(O().perDayFloor, Math.round((S.demand || 0) / 100)); S.pool = 0; S.farPool = 0; } return S; }   // Build 410: a shop from before counts orders now
 export const shopOpen = state => !!state.shop?.open;
+// Build 426: bulk bins are gone once the shop is open (only a bought crate goes on a train, and a bin is never listed):
+// every bin on the farm becomes an ordinary crate with what it holds, and bins not yet set down are paid back
+export function retireBins(state) {
+  if (state.binsRetired) return 0; state.binsRetired = true; let n = 0; const un = c => { if (c?.bin) { delete c.bin; delete c.stack; n++; } };
+  for (const t of state.world.tiles) un(t.obj);
+  for (const c of [...(state.forklift?.crates || []), ...(state.truck4?.bed || []), ...(state.freight?.yard || []), ...(state.freight?.wagons || [])]) un(c);
+  for (const b of truckBays(state)) for (const c of truckOf(state, b)?.bed || []) un(c);
+  const B = CONFIG.freight.train.bins, each = B.price / B.pack, pay = slots => { for (let i = 0; i < (slots || []).length; i++) if (slots[i]?.kind === 'bin') { state.money = r2(state.money + slots[i].qty * each); n += slots[i].qty; slots[i] = null; } };
+  pay(state.inventory?.slots); pay(state.chest?.slots); pay(state.barrow?.slots); for (const t of state.world.tiles) if (t.obj?.kind === 'chest') pay(t.obj.slots);
+  return n;
+}
 // opening: buyers to match what the farm already sells, in goods' worth
 export function openShop(state) {
   const S = ensureShop(state); if (S.open) return false; const H = ledger(state).history || [], days = H.filter(d => d.sale > 0);
   const avg = days.length ? days.reduce((a, d) => a + (d.sold || 0), 0) / days.length / crateHolds(state) : 0; S.perDay = Math.max(O().perDayFloor, Math.round(avg * O().perDayStart)); S.open = true; S.openedDay = dayOf(state);   // Build 410: the crates the farm sold a day, half as many again
+  retireBins(state);   // Build 426
   const C = state.contracts; if (C) { C.offers = []; C.wanted = null; C.bulk = null; }   // Build 402: the board's open offers come down; contracts already taken run on
   return true;
 }
@@ -208,7 +220,7 @@ export function crateWhere(state, c) {
 export function shopNight(state) {
   const S = state.shop; if (!S?.open) return null; let missed = 0;
   const cs = (state.shop?.web?.stage || 0) >= 4;   // Build 416: with customer service a late near order gets a day's grace, once
-  for (const c of allCrates(state)) if (c.sold && (c.sold.far ? c.sold.day <= dayOf(state) : state.minutes - c.sold.at >= O().grace)) {
+  for (const c of allCrates(state)) if (c.sold && (c.sold.far ? c.sold.day < dayOf(state) : state.minutes - c.sold.at >= O().grace)) {   // Build 426: a far order once its train's day is over (the night runs as you wake: on the train's own morning it was still to go)
     if (cs && !c.sold.far && !c.sold.late) { c.sold.late = true; c.sold.at = state.minutes; continue; }
     delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); loseRegular(state, 'an order never came', missed); }   // Build 400: a far order, once its train has gone
   const I = inboxOf(state); for (const m of I.filter(m => dayOf(state) - m.day >= O().inboxDays)) { review(state, 2, m.crop, `${m.says} (no answer)`, m.id); I.splice(I.indexOf(m), 1); loseRegular(state, `${m.who} got no answer`, m.id); }   // Build 416: an unanswered complaint
