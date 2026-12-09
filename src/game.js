@@ -54,11 +54,6 @@ const FLY_SECS = 0.65;
 const barrowHere = s => !!s.barrow && (s.barrow.at === 'market') === !!s.market?.at;   // Build 331: the barrow goes to the market with you, and can be left there
 // Build 405: a farmer's action as a guest sees it: it arrives some fifteen times a second; between packets it runs on at
 // its own pace (to its end, never past), so the bar and the swing go smoothly rather than in steps
-// Build 412: a plump bird: its body's middle two columns drawn three times, four pixels fatter, every pixel crisp
-const PLUMP = new WeakMap();
-const plumpSprite = img => { if (PLUMP.has(img)) return PLUMP.get(img); const c = document.createElement('canvas'), w = img.width, h = img.height, m = Math.floor(w / 2) - 1; c.width = w + 4; c.height = h; const x = c.getContext('2d');
-  const B = h - 3; x.drawImage(img, 0, 0, m + 2, B, 0, 0, m + 2, B); x.drawImage(img, m, 0, 2, B, m + 2, 0, 2, B); x.drawImage(img, m, 0, 2, B, m + 4, 0, 2, B); x.drawImage(img, m + 2, 0, w - m - 2, B, m + 6, 0, w - m - 2, B);
-  x.drawImage(img, 0, B, w, h - B, 2, B, w, h - B); PLUMP.set(img, c); return c; };   // Build 415: only the body widens: the legs and shadow (the bottom three rows) stay one pair, in the middle
 const liveAct = a => a && a.at != null ? { ...a, t: Math.min(a.dur, a.t + (performance.now() - a.at) / 1000) } : a;
 const FORK = { lift: 0.4, rise: 0.4, load: 0.85 };   // Build 98: seconds the forks take to lift a crate, to rise to the truck's bed, and the whole load
 // Build 92: where a pushed barrow stands, so its handle ends sit in the player's hands (in world pixels from the player's
@@ -1908,7 +1903,7 @@ export class Game {
         R.x += (tx - R.x) * Math.min(1, 4 * dtS); R.y += (ty - R.y) * Math.min(1, 4 * dtS); shown.set(key, R);
         if (Math.hypot(R.x, R.y) > 0.05) { p.x += R.x; p.y += R.y; if (Math.hypot(tx - R.x, ty - R.y) > 0.08) { p.walking = true; p.face = tx - R.x > 0 ? 1 : -1; p.frame = flee && !hen.chick ? (Math.floor(now / 90) % 2 ? 3 : 0) : Math.floor(now / 160) % 2; p.bob = p.frame % 2; } else if (grain) { p.walking = false; p.face = dx < 0 ? 1 : -1; p.frame = Math.floor(now / 400) % 3 === 0 ? 2 : 0; p.act = 'peck'; } } }
       const crowing = S.isRooster(hen) && !p.walking && this.crowUntil > now;
-      const img = hen.chick ? chickSprite(p.walking ? p.frame % 2 : 0, birdKey(hen)) : S.isRooster(hen) ? roosterSprite(birdKey(hen), p.walking ? p.frame % 2 : crowing ? 3 : 0) : henSprite(birdKey(hen), p.frame), plumpImg = !hen.chick && S.birdBand(hen) >= 2 ? plumpSprite(img) : img, hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy) - p.bob * u;   // Build 332: roosters stand tall (no peck), chicks scurry
+      const fat = !hen.chick && S.birdBand(hen) >= 2, plumpImg = hen.chick ? chickSprite(p.walking ? p.frame % 2 : 0, birdKey(hen)) : S.isRooster(hen) ? roosterSprite(birdKey(hen), p.walking ? p.frame % 2 : crowing ? 3 : 0, fat) : henSprite(birdKey(hen), p.frame, fat), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy) - p.bob * u;   // Build 332: roosters stand tall (no peck), chicks scurry
       const iw = plumpImg.width, ih = plumpImg.height, ox = Math.floor(iw / 2), oy = ih - 1;
       const dust = p.act === 'dust' && p.frame === 4 && !hen.chick;
       drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(plumpImg, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(plumpImg, hx - ox * u, hy - oy * u, iw * u, ih * u);

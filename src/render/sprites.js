@@ -793,7 +793,7 @@ const hexMix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice
 const palMix = (A, B, t) => t ? Object.fromEntries(Object.keys(A).map(k => [k, hexMix(A[k], B[k], t)])) : { ...A };
 const featherParts = look => { const m = /^(\d+)-(\d+)-(\d+)(s?)$/.exec(String(look)); return m ? { a: +m[1], b: +m[2], t: +m[3] / 10, speck: !!m[4] } : { a: +look || 0, b: +look || 0, t: 0, speck: false }; };
 const featherPal = (list, look, t) => { const L = featherParts(look), A = list[L.a % list.length], B = list[L.b % list.length]; return { ...palMix(A, B, t ?? L.t), ...(L.speck && (B.w || B.y) ? { x: B.w || B.y, X: B.s || B.Y } : {}) }; };
-const spot = (x, y) => y % 2 === 1 && (x + (y % 4 === 1 ? 0 : 2)) % 3 === 0;   // single dots, evenly spread
+const spot = (x, y) => y >= 7 && y % 3 === 1 && (x + (y % 6 === 1 ? 0 : 2)) % 4 === 0;   // a few single dots on the body (Build 443: far fewer, none on the head)
 const speckle = (look, m) => !featherParts(look).speck ? m : m.map((r, y) => r.replace(/[ws]/g, (c, x) => spot(x, y) ? (c === 'w' ? 'x' : 'X') : c));   // spots of the other's colour, scattered
 const HEN = [
   '.........rrr...',
@@ -858,14 +858,21 @@ const HEN_PREEN = [
   '.....oooooo....',
 ];
 const crest = m => m.map(r => r.replace('.rrr.', 'occco').replace('orRro', 'cccCc')), SILKIE_PAL = pal => ({ ...pal, c: pal.h, C: pal.s, r: '#6a3050', R: '#4a2038' });   // Build 442: a silkie's pom-pom, and her mulberry face
+// Build 443: a plump bird: the body below the neck puffed out a pixel all round (breast, back and belly), the head as it
+// was. A pixel wider each side, so the sprite is two wider; the old way stretched the middle and read as long, not round
+const fatten = (m, from) => { const W = Math.max(...m.map(r => r.length)) + 2, g = [...m.map(r => ('.' + r).padEnd(W, '.')), '.'.repeat(W)], at = (x, y) => g[y]?.[x] ?? '.', body = c => 'whsoxX'.includes(c), out = g.map(r => r.split(''));
+  for (let y = from; y < g.length; y++) for (let x = 0; x < W; x++) if (at(x, y) === '.' && (body(at(x - 1, y)) || body(at(x + 1, y)) || (y > from && body(at(x, y - 1))))) out[y][x] = 'o';
+  for (let y = from; y < g.length; y++) for (let x = 0; x < W; x++) if (at(x, y) === 'o' && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => (out[y + dy]?.[x + dx] ?? '.') !== '.')) out[y][x] = y >= g.length - 4 ? 's' : 'w';
+  return out.map(r => r.join('')); };
+const shifted = P => ({ px: (x, y, c) => P.px(x + 1, y, c), rect: (x, y, w, h, c) => P.rect(x + 1, y, w, h, c) });
 const stood = m => [...m.slice(0, 10), ...m.slice(11)];   // Build 441: one belly row less, so a standing hen shows her legs
-export function henSprite(look = 0, frame = 0) {
-  return sprite(`hen${look}:${frame}`, 15, 15, P => {
-    const pal = { ...featherPal(HEN_PAL, look), r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
+export function henSprite(look = 0, frame = 0, fat = false) {
+  return sprite(`hen${look}:${frame}${fat ? 'f' : ''}`, fat ? 17 : 15, 15, P0 => {
+    const pal = { ...featherPal(HEN_PAL, look), r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' }, P = fat ? shifted(P0) : P0, F = m => fat ? fatten(m, 7) : m;   // Build 443: fat, plump
     P.rect(3, 13, 9, 2, 'rgba(30,20,10,0.25)');
-    const L = '#e8a33a', D = '#c98522'; if (frame === 4) { grid(P, ['', '', ...(look === 7 ? crest(HEN) : speckle(look, HEN))], look === 7 ? SILKIE_PAL(pal) : pal); return; }   // Build 428: sat in the dust, legs tucked under
+    const L = '#e8a33a', D = '#c98522'; if (frame === 4) { grid(P0, F([...(fat ? [''] : ['', '']), ...(look === 7 ? crest(HEN) : speckle(look, HEN))]), look === 7 ? SILKIE_PAL(pal) : pal); return; }   // Build 428: sat in the dust, legs tucked under
     if (frame === 1) { P.rect(6, 12, 1, 2, D); P.px(5, 14, L); P.px(4, 14, L); P.px(9, 12, L); P.px(10, 13, L); P.px(11, 13, L); } else if (frame === 5) { P.px(6, 12, D); P.px(5, 13, L); P.px(4, 13, L); P.px(3, 13, L); P.rect(9, 12, 1, 2, L); P.rect(9, 14, 2, 1, L); } else { P.rect(6, 12, 1, 2, D); P.rect(5, 14, 2, 1, L); P.rect(9, 12, 1, 2, L); P.rect(9, 14, 2, 1, L); }
-    grid(P, (look === 7 ? crest : m => m)(speckle(look, stood(frame === 2 ? HEN_PECK : frame === 3 ? HEN_FLAP : frame === 6 ? HEN_PREEN : HEN))), look === 7 ? SILKIE_PAL(pal) : pal);   // Build 442: the silkie's fluffy crest where the comb is, her face dark
+    grid(P0, F((look === 7 ? crest : m => m)(speckle(look, stood(frame === 2 ? HEN_PECK : frame === 3 ? HEN_FLAP : frame === 6 ? HEN_PREEN : HEN)))), look === 7 ? SILKIE_PAL(pal) : pal);   // Build 442: the silkie's fluffy crest where the comb is, her face dark
     if (look === 6 && frame !== 2 && frame !== 6) { P.px(4, 7, '#ffffff'); P.px(9, 4, '#ffffff'); }   // and the golden hen's glints   // Build 441: stood up on her legs, the belly a row higher (sat low she read as sitting)
   });
 }
@@ -888,12 +895,12 @@ const ROOSTER = [
   '.....oooooo....',
 ];
 const ROOSTER_TAIL = [{ t: '#d9cdb6', T: '#ffffff' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#121016', T: '#4f7a62' }, { t: '#8a5a1c', T: '#d89a3a' }, { t: '#2e3440', T: '#5a6a80' }, { t: '#1f2b25', T: '#3f6b52' }, { t: '#c88a14', T: '#f0bc2c' }, { t: '#c8bed6', T: '#ffffff' }];
-export function roosterSprite(look = 0, frame = 0) {
-  return sprite(`rooster${look}:${frame}`, 15, 16, P => {
+export function roosterSprite(look = 0, frame = 0, fat = false) {
+  return sprite(`rooster${look}:${frame}${fat ? 'f' : ''}`, fat ? 17 : 15, 16, P0 => { const P = fat ? shifted(P0) : P0;   // Build 443: fat, plump
     const pal = { ...featherPal(HEN_PAL, look), ...featherPal(ROOSTER_TAIL, look, featherParts(look).speck ? 0.3 : null), r: '#e0453a', R: '#b8312a', b: '#f2b33d', B: '#c98522', e: '#1b1511' };
     P.rect(3, 14, 9, 2, 'rgba(30,20,10,0.25)');
     const L = '#e8a33a'; if (frame === 1) { P.px(5, 14, L); P.rect(4, 15, 2, 1, L); P.px(8, 14, L); P.rect(9, 14, 1, 1, L); P.px(10, 14, L); } else { P.px(6, 14, L); P.rect(5, 15, 2, 1, L); P.px(8, 14, L); P.rect(8, 15, 2, 1, L); }
-    grid(P, speckle(look, frame === 3 ? ROOSTER.map((row, y) => y === 3 ? row.slice(0, 12) + 'ob.' : y === 4 ? row.slice(0, 13) + '..' : row) : ROOSTER), pal);   // Build 428: 3, crowing: his beak open
+    const m = speckle(look, frame === 3 ? ROOSTER.map((row, y) => y === 3 ? row.slice(0, 12) + 'ob.' : y === 4 ? row.slice(0, 13) + '..' : row) : ROOSTER); grid(P0, fat ? fatten(m, 8) : m, pal);   // Build 428: 3, crowing: his beak open
   });
 }
 const CHICK = ['...ooo...', '..oyyyo..', '..oyyeob.', '.ooyyyoB.', 'oyyyyyyo.', 'oYyyyyYo.', '.oYYYYo..', '..L..L...'];
