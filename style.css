@@ -1009,3 +1009,5 @@ button.small.done { background: #cfe6a8; }
 .ad-ups { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .ad-up { background: #fffaf0; border: 2px solid #c9a86c; border-left-width: 8px; padding: 5px 6px; display: flex; flex-direction: column; gap: 3px; font-size: 8px; }
 .ad-up.s-search { border-left-color: #5b8fd6; } .ad-up.s-click { border-left-color: #5f9e45; } .ad-up.s-regular { border-left-color: #c0618f; } .ad-up { background: #fffaf0; }
 .ad-up.got { background: #eef5e8; } .ad-up-name { font-weight: bold; font-size: 9px; } .ad-up-name small { font-weight: normal; color: #8a6a44; } .ad-up-words { color: #8a6a44; font-size: 7px; } .ad-up-eff { font-size: 7px; } .ad-up-got { color: #2f5a1f; font-size: 8px; }
+/* Build 420: the adverts' smaller tabs; a campaign on one line until opened */
+.ad-sub { margin: 0 0 6px; } .ad-sub button { flex: 1; } .ad-toggle { cursor: pointer; } .ad-sum { font-size: 8px; color: #5a4a36; cursor: pointer; } .ad-sum u { float: right; color: #8a6a44; text-decoration: none; }

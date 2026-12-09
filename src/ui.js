@@ -1477,18 +1477,22 @@ export class UI {
   adsTab(body) {
     const s = this.state, g = this.game, AD = CONFIG.online.ads, done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('ui'); g.save(); } this.refresh(); };
     if (!S.adsOpen(s)) { body.appendChild(el('div', 'muted', 'Adverts need a page to send people to: build and publish your page first (Website, stage 1).')); return; }
-    const D = S.adsOf(s), pct = v => `${(v * 100).toFixed(1)}%`, m = v => formatMoney(v);
-    body.appendChild(el('div', 'muted', 'Each game hour, people search for your crops. Every farm advertising that crop is ranked by bid × quality, and the top three are seen. You pay only for a click, just over what would keep the ad below yours. Follow the funnel down: the upgrades on each step make more people reach the next.'));
+    const D = S.adsOf(s), pct = v => `${(v * 100).toFixed(1)}%`, m = v => formatMoney(v), sub = this.adSub || 'camps';   // Build 420: three smaller tabs, so none runs long
+    { const row = el('div', 'coop-tabs ad-sub'); for (const [k, label] of [['camps', 'Campaigns'], ['funnel', 'Funnel'], ['ups', 'Upgrades']]) { const b = el('button', 'small' + (sub === k ? ' primary' : ''), label); b.disabled = sub === k; b.onclick = () => { this.adSub = k; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
+    if (sub === 'ups') { this.adUpgrades(body); return; }
+    if (sub === 'funnel') body.appendChild(el('div', 'muted', 'Each game hour, people search for your crops. Every farm advertising that crop is ranked by bid × quality, and the top three are seen. You pay only for a click, just over what would keep the ad below yours. Follow the funnel down: the upgrades on each step make more people reach the next.'));
+    if (sub === 'funnel') { this.adFunnel(body, D); return; }   // Build 419
     const T = D.camps.reduce((a, c) => { const t = c.today?.day === S.dayOf(s) ? c.today : null; if (t) { a.cost += t.cost; a.clk += t.clk; a.ord += t.ord; a.rev += t.rev; } return a; }, { cost: 0, clk: 0, ord: 0, rev: 0 });
     const top = el('div', 'shop-top'); body.appendChild(top);
     top.appendChild(el('div', 'shop-stat', `<b>${m(T.cost)}</b><span>spent today on ${T.clk} ${T.clk === 1 ? 'click' : 'clicks'}</span>`));
     top.appendChild(el('div', 'shop-stat', `<b>${T.ord} ${T.ord === 1 ? 'order' : 'orders'}</b><span>from adverts today: ${m(T.rev)}</span>`));
     top.appendChild(el('div', 'shop-stat', `<b>${T.cost ? (T.rev / T.cost).toFixed(1) + '×' : '—'}</b><span>return on what you spent</span>`));
-    this.adFunnel(body, D);   // Build 419
     for (const c of D.camps) {
       const sp = s.species[c.sp], t = c.today?.day === S.dayOf(s) ? c.today : { imp: 0, clk: 0, cost: 0, ord: 0, rev: 0 }, y = c.yday, q = S.adQuality(s, c), Au = s.shop.ads.auctions?.[c.sp];
       const box = el('div', 'ad-camp' + (c.on ? '' : ' off')); body.appendChild(box);
       box.appendChild(el('div', 'ad-head', `<b>${esc(sp?.name || '?')}</b> · “${esc(c.head)}” <span class="${c.on ? 'up' : 'muted'}">${!c.on ? 'paused' : c.budget - t.cost < 0.01 ? "the day's budget is spent" : 'running'}</span>`));
+      const open = D.camps.length === 1 || this.adOpen === c.id; box.firstChild.classList.add('ad-toggle'); box.firstChild.onclick = () => { this.adOpen = open ? null : c.id; this.refresh(); };   // Build 420: one line each, opened to see it all
+      if (!open) { box.appendChild(el('div', 'ad-sum', `${m(t.cost)} of ${m(c.budget)} spent · ${t.clk} ${t.clk === 1 ? 'click' : 'clicks'} · ${t.ord} ${t.ord === 1 ? 'order' : 'orders'} · return ${t.cost ? (t.rev / t.cost).toFixed(1) + '×' : '—'} <u>▸</u>`)); box.firstChild.nextSibling.onclick = box.firstChild.onclick; continue; }
       const tb = el('div', 'ad-stats'); box.appendChild(tb);
       for (const [k, v, ys] of [['Seen', t.imp, y?.imp], ['Clicks', t.clk, y?.clk], ['Click rate', t.imp ? pct(t.clk / t.imp) : '—', y?.imp ? pct(y.clk / y.imp) : null], ['Cost a click', t.clk ? m(t.cost / t.clk) : '—', y?.clk ? m(y.cost / y.clk) : null], ['Spent', `${m(t.cost)} of ${m(c.budget)}`, y ? m(y.cost) : null], ['Orders', t.ord, y?.ord], ['Conversion', t.clk ? pct(t.ord / t.clk) : '—', y?.clk ? pct(y.ord / y.clk) : null], ['Earned', m(t.rev), y ? m(y.rev) : null], ['Return', t.cost ? (t.rev / t.cost).toFixed(1) + '×' : '—', y?.cost ? (y.rev / y.cost).toFixed(1) + '×' : null]])
         tb.appendChild(el('div', 'ad-stat', `<span>${k}</span><b>${v}</b>${ys != null ? `<small>yesterday ${ys}</small>` : ''}`));
@@ -1501,7 +1505,8 @@ export class UI {
       btn(`Budget − (${m(c.budget)})`, () => done(S.editCampaign(s, c.id, { budget: Math.max(AD.minBudget, Math.round(c.budget * 0.8)) }))); btn('Budget +', () => done(S.editCampaign(s, c.id, { budget: Math.round(c.budget * 1.25 + 1) })));
       btn('Stop', () => done(S.dropCampaign(s, c.id))); box.appendChild(ctl);
     }
-    if (D.camps.length < AD.camps) {
+    if (D.camps.length < S.adUpValue(s, 'slots') && !this.adForm) { const nb = el('button', 'small', `+ A new campaign (${D.camps.length} of ${S.adUpValue(s, 'slots')})`); nb.onclick = () => { this.adForm = true; this.refresh(); }; body.appendChild(nb); }   // Build 420: the form when asked for
+    if (D.camps.length < S.adUpValue(s, 'slots') && this.adForm) {
       const N = this.adDraft || (this.adDraft = { sp: '', head: '', budget: 20, bid: 0 }), kinds = [...new Set(S.listedCrates(s).map(r => S.leadSpecies(r.c)).filter(k => k && !D.camps.some(c => c.sp === k)))];
       body.appendChild(el('div', 'pc-sec', 'A new campaign'));
       if (!kinds.length) body.appendChild(el('div', 'muted', 'List crates of a crop first: you advertise what you have.'));
@@ -1509,10 +1514,9 @@ export class UI {
         const f1 = el('div', 'web-field'); f1.appendChild(el('span', null, 'Crop')); const sel = document.createElement('select'); for (const k of kinds) { const o = document.createElement('option'); o.value = k; o.textContent = s.species[k].name; if (k === N.sp) o.selected = true; sel.appendChild(o); } sel.onchange = () => { N.sp = sel.value; N.bid = S.fairBid(s, N.sp); this.refresh(); }; f1.appendChild(sel); body.appendChild(f1);
         const f2 = el('div', 'web-field'); f2.appendChild(el('span', null, 'Headline')); const hi = document.createElement('input'); hi.type = 'text'; hi.maxLength = AD.head; hi.value = N.head; hi.placeholder = `${s.species[N.sp].name}, fresh from the farm`; hi.oninput = () => { N.head = hi.value; }; f2.appendChild(hi); body.appendChild(f2);
         for (const [k, label, hint] of [['budget', 'Budget a day', '$'], ['bid', 'Most a click', `$ (fair: ${m(S.fairBid(s, N.sp))})`]]) { const f = el('div', 'web-field'); f.appendChild(el('span', null, label)); const ni = document.createElement('input'); ni.type = 'number'; ni.step = k === 'bid' ? '0.01' : '1'; ni.min = k === 'bid' ? '0.01' : AD.minBudget; ni.value = N[k]; ni.oninput = () => { N[k] = +ni.value; }; f.appendChild(ni); f.appendChild(el('small', 'muted', hint)); body.appendChild(f); }
-        const go = el('button', 'primary', 'Start the campaign'); go.onclick = () => { const r = S.newCampaign(s, { ...N, head: N.head || `${s.species[N.sp].name}, fresh from the farm` }); if (r.ok) this.adDraft = null; done(r); }; body.appendChild(go); }
+        const go = el('button', 'primary', 'Start the campaign'); go.onclick = () => { const r = S.newCampaign(s, { ...N, head: N.head || `${s.species[N.sp].name}, fresh from the farm` }); if (r.ok) { this.adDraft = null; this.adForm = false; } done(r); }; const row = el('div', 'coop-row'); row.appendChild(go); const no = el('button', 'small', 'Cancel'); no.onclick = () => { this.adForm = false; this.refresh(); }; row.appendChild(no); body.appendChild(row); }
     }
-    this.adUpgrades(body);   // Build 419
-    if (D.log.length) { body.appendChild(el('div', 'pc-sec', 'As it happens')); for (const t of D.log.slice(0, 8)) body.appendChild(el('div', 'ad-tick', esc(t))); }
+    if (D.log.length) { body.appendChild(el('div', 'pc-sec', 'As it happens')); for (const t of D.log.slice(0, 5)) body.appendChild(el('div', 'ad-tick', esc(t))); }
   }
   // Build 419: the funnel, today: each step a band narrower than the one above, its number, the share that made it from
   // the step above, and what raises it (the upgrades as chips, ticked once bought). Under it, your regulars and what they add
