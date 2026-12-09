@@ -194,7 +194,44 @@ CARDS.freight = { machine: { nodes: [
   { x: 112, y: 166, label: 'Paid', art: () => fr('paid'), tip: 'At 4pm: 15 of a crop at full price, then 80%, less the fee.' },
   { x: 40, y: 166, label: 'Police', opt: true, art: () => fr('police'), tip: 'Break a rule: hours in the cell and bail for the vehicle.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [6, 1, 1]] } };
-export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power'], ['freight', 'Freight run']];
+// Build 422: the warehouse's machines, as a little map from above: the truck and the bay, the docks and rollers, the racks
+// under the crane, the dispatch row and the cold room, with numbered pins where a crate goes, lit in the order it travels
+const PX = x => 8 + (x - 37) * 14, PY = y => 38 + (y - 26) * 14, pin = (x, y) => ({ x: PX(x) + 7, y: PY(y) + 7 });
+function warehousePlan(R, ctx, now, frame) {
+  const T = (x, y, w, h, c) => R(PX(x), PY(y), w * 14, h * 14, c), word = (t, x, y, c, size = 5) => { ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = c; ctx.fillText(t, x, y); };
+  T(37, 26, 22, 10, '#9fca6a'); for (let i = 0; i < 60; i++) R(PX(37) + (i * 53) % 306, PY(26) + (i * 29) % 138, 2, 1, '#8dba5a');   // grass
+  T(37, 27, 7, 2, '#b9a27e'); T(37, 29, 6, 4, '#cdbd98'); for (let i = 0; i < 40; i++) R(PX(37) + (i * 37) % 84, PY(29) + (i * 23) % 56, 1, 1, '#a99a78');   // the track, the bay's gravel
+  T(38, 27.15, 3, 1.7, '#eef0f2'); R(PX(38), PY(27.15), 42, 1, '#9aa4ae'); T(41, 27.15, 1, 1.7, '#3d7fc4'); R(PX(41) + 9, PY(27.15) + 4, 4, 8, '#bfe3ff'); for (const x of [38.4, 40.3, 41.3]) R(PX(x), PY(28.85) - 1, 5, 3, '#2a2620');   // the truck
+  word('TRUCK', PX(39.5) + 7, PY(26.5), '#3b2314'); word('BAY', PX(39.5) + 7, PY(31) + 7, '#7a6648');
+  // the warehouse: walls, floor, two doors in the west wall; the cold room east of it
+  T(45, 29, 10, 6, '#68737d'); T(46, 30, 8, 4, '#c9c5bb'); T(54.2, 29, 4.8, 6, '#7fb2d9'); T(55, 30, 3, 4, '#e8f0f6'); T(54, 31, 1, 1, '#c9c5bb');
+  for (const [y, c] of [[31, '#e8862a'], [33, '#4fae4a']]) { T(45, y, 1, 1, '#c9c5bb'); R(PX(45), PY(y), 14, 2, c); R(PX(45), PY(y) + 12, 14, 2, c); }
+  for (const y of [30, 32]) for (let x = 46; x <= 51; x++) { T(x, y, 1, 1, '#e07b2a'); R(PX(x) + 2, PY(y) + 2, 10, 10, '#3f6fb0'); R(PX(x) + 3, PY(y) + 3, 8, 8, '#a0703c'); R(PX(x) + 4, PY(y) + 5, 6, 3, '#f5efd8'); }   // racks with crates
+  for (let x = 55; x <= 57; x++) { T(x, 30, 1, 1, '#a9d0ec'); R(PX(x) + 3, PY(30) + 3, 8, 8, '#a0703c'); R(PX(x) + 4, PY(30) + 5, 6, 3, '#f6f4ee'); }
+  T(52, 30, 2, 1, '#7a5530'); R(PX(52) + 2, PY(30) + 2, 24, 10, '#c79a5c');   // the desk
+  for (let x = 47; x <= 52; x++) { R(PX(x) + 1, PY(33) + 1, 12, 12, '#f2c230'); R(PX(x) + 2, PY(33) + 2, 10, 10, '#c9c5bb'); }   // the dispatch row
+  word('DISPATCH', PX(50) - 0, PY(34) + 7, '#fff4cf', 5); word('COLD ROOM', PX(56.5) + 7, PY(32.6), '#3f6a8a', 4);
+  // the docks and the rollers through both doors, turning
+  for (const [y, dir] of [[31, -1], [33, 1]]) { T(44, y, 1, 1, '#a9a59b'); for (let i = 0; i < 14; i += 4) { R(PX(44) + i, PY(y), 2, 2, '#f2c230'); R(PX(44) + i, PY(y) + 12, 2, 2, '#f2c230'); }
+    R(PX(44), PY(y) + 3, 42, 8, '#3a3f46'); for (let x = (dir > 0 ? frame : 3 - frame) * 2; x < 42; x += 6) R(PX(44) + x, PY(y) + 4, 2, 6, '#c3ccd4'); }
+  word('OUT', PX(44) + 7, PY(30.3), '#c25e10', 5); word('IN', PX(44) + 7, PY(34.7) + 1, '#2f7a2c', 5);
+  R(PX(44) + 2, PY(34) + 2, 10, 8, '#7b8894'); R(PX(44) + 4, PY(34) + 10, 6, 3, '#56616b');   // a hopper beside the IN dock
+  // the crane: its rails, and the bridge running to and fro
+  for (const y of [29.6, 34.1]) R(PX(45.5), PY(y), PX(57.6) - PX(45.5), 2, '#2a2f36');
+  const cx = 46.5 + (Math.sin(now / 1400) + 1) / 2 * 10; R(PX(cx) - 1, PY(29.5), 4, PY(34.3) - PY(29.5), '#f2c230'); for (let y = PY(29.5); y < PY(34.3); y += 6) R(PX(cx) - 1, y, 4, 2, '#2a2620');
+  const cy = 30.5 + (Math.sin(now / 900) + 1) / 2 * 3; R(PX(cx) - 4, PY(cy) - 3, 10, 6, '#3a3f46'); R(PX(cx) - 4, PY(cy) - 3, 10, 2, '#f2c230');
+}
+CARDS.warehouse = { machine: { plan: warehousePlan, nodes: [
+  { ...pin(44, 33), label: 'IN dock', tip: 'Set a crate on the IN dock: by hand, by forklift, or let a hopper fill it. Full, it rolls in through the door.' },
+  { ...pin(48, 30), label: 'Shelved', tip: 'The crane lifts it onto a free shelf, and it is listed for sale. Keep the rollers inside clear.' },
+  { ...pin(50, 32), label: 'Bought', tip: 'A buyer orders it: the crane brings it down, oldest order first.' },
+  { ...pin(44, 31), label: 'OUT dock', tip: 'Near orders roll out to the OUT dock, which loads them onto the truck when it is here with room.' },
+  { ...pin(39, 28), label: 'Truck', tip: 'The truck takes them at night, and the shop is paid on delivery.' },
+  { ...pin(49, 33), label: 'Dispatch', tip: 'Van and train orders (and milk or meat without the refrigeration unit) go on the dispatch row: take them on yourself.' },
+  { ...pin(44, 34), label: 'Hopper', opt: true, tip: 'A hopper beside the IN dock, on powered line at a belt\'s end: it fills the crate, and an empty takes the full one\'s place.' },
+  { ...pin(56, 30), label: 'Cold room', opt: true, tip: 'Built, the cold room is in the crane\'s reach: milk and meat are shelved and fetched there too.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5, 1], [6, 0, 1], [7, 2, 1]] } };
+export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power'], ['freight', 'Freight run'], ['warehouse', 'Warehouse machines']];
 
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
 export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };
@@ -208,13 +245,15 @@ export function drawHow(ctx, card, title, now, lit, fresh = 0) {
   for (let x = 0; x < HOW_W; x += 8) for (const y of [0, HOW_H - 8]) { R(x, y, 8, 8, (x / 8) % 2 ? '#f6c9bf' : '#fff8ea'); R(x, y + ((x / 8) % 2 ? 0 : 4), 8, 4, (x / 8) % 2 ? '#d9564a' : '#f6c9bf'); }
   const words = (t, x, y, size, c, o = null) => { ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (o) { ctx.fillStyle = o; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [0, 2]]) ctx.fillText(t, x + a * 0.8, y + b * 0.8); } ctx.fillStyle = c; ctx.fillText(t, x, y); };
   ctx.font = `${32 / 3}px ${FONT}`; const tw = Math.round(ctx.measureText(title).width), bx = Math.round((HOW_W - tw) / 2); R(bx - 22, 12, 12, 17, '#8f2c22'); R(bx + tw + 10, 12, 12, 17, '#8f2c22'); R(bx - 22, 18, 5, 6, '#fdf3d9'); R(bx + tw + 17, 18, 5, 6, '#fdf3d9'); R(bx - 12, 8, tw + 24, 21, '#3b2314'); R(bx - 11, 9, tw + 22, 19, '#d9453d'); R(bx - 11, 9, tw + 22, 2, '#f08a7d'); R(bx - 11, 26, tw + 22, 2, '#a8302a'); words(title, HOW_W / 2, 19, 32 / 3, '#fff8e2', '#7a1f18');
+  if (card.plan) card.plan(R, ctx, now, frame);   // Build 422: a map under the pins
   // the dotted ways between the plates, marching
   for (const [a, b, opt] of card.edges) {
-    const A = card.nodes[a], B = card.nodes[b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, s0 = 26, s1 = L - 28, hot = b === lit, col = opt ? '#c9a86c' : hot ? '#e8743a' : '#b5834f';
+    const A = card.nodes[a], B = card.nodes[b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, s0 = card.plan ? 9 : 26, s1 = L - (card.plan ? 10 : 28), hot = b === lit, col = opt ? '#c9a86c' : hot ? '#e8743a' : '#b5834f';
     for (let d = s0 + (now / 60) % 7; d < s1 - 4; d += 7) R(A.x + ux * d - 1, A.y + uy * d - 1, 3, 3, col);
     const hx = A.x + ux * s1, hy = A.y + uy * s1; for (let i = 0; i < 6; i++) for (const sgn of [-1, 1]) R(hx - ux * i - uy * sgn * i * 0.8 - 1, hy - uy * i + ux * sgn * i * 0.8 - 1, 2, 2, col);
   }
-  card.nodes.forEach((n, i) => {
+  if (card.plan) { let k = 0; card.nodes.forEach((n, i) => { const on = i === lit, num = n.opt ? '+' : String(++k), y = n.y + (on ? Math.round(Math.abs(Math.sin(now / 170)) * -3) : 0); disc(n.x + 1, y + 2, 8, 'rgba(40,30,20,0.3)'); disc(n.x, y, 8, '#3b2314'); disc(n.x, y, 7, n.opt ? '#c9a86c' : on ? '#e8743a' : '#8fb35f'); disc(n.x, y, 5, on ? '#fff4cf' : '#ffffff'); words(num, n.x + 1, y + 1, 6, '#3b2314'); }); }   // Build 422: numbered pins
+  else card.nodes.forEach((n, i) => {
     const on = i === lit, bob = on ? Math.round(Math.abs(Math.sin(now / 170)) * -3) : 0, r = n.big ? 27 : 23, ring = n.opt ? '#c9a86c' : on ? '#e8743a' : '#8fb35f';
     if (n.big) for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + now / 2600; for (let d = 26; d < 36 + (k % 2) * 5; d += 2) R(n.x + Math.cos(a) * d - 1, n.y + Math.sin(a) * d - 1, 3, 3, k % 2 ? '#ffd86a' : '#ffe9a6'); }   // the finished dish shines
     disc(n.x + 1, n.y + 3, r, 'rgba(90,60,20,0.22)'); disc(n.x, n.y, r, '#3b2314'); disc(n.x, n.y, r - 1, ring); disc(n.x, n.y, r - 3, '#ffffff'); disc(n.x, n.y, r - 5, on ? '#fff4cf' : '#f4f6ee');

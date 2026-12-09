@@ -4893,6 +4893,15 @@ await test('Build 421: warehouse automation: the crane takes bought crates off t
   // no crates set on the rollers indoors
   s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [] }; s.player.x = 46.5; s.player.y = 32.5; assert.ok(!S.canPlaceAt(s, 46, 33) && !S.canPlaceAt(s, 45, 33));
 });
+await test('Build 422: with the cold room, the crane reaches its racks: a cold crate rolled in is shelved there, and a bought one goes out on the OUT rollers onto a refrigerated truck (else the dispatch row)', async () => {
+  const s = newFarm(1), w = s.world; s.truck = { level: 0, bed: [] }; S.parkTruck(s); S.buildWarehouse(s); S.openShop(s); s.warehouseKit = { crane: true, rollers: true };
+  const run = m => { for (let i = 0; i < m; i++) { s.minutes += 1; S.whAutoTick(s, 1); } }, milk = () => [{ kind: 'milk', product: 'milk', qty: S.crateHolds(s), made: s.minutes }];
+  const D = W.tileAt(w, 44, 33); D.obj = { kind: 'dcrate', items: milk() }; run(5); assert.ok(D.obj, 'no cold room: it waits on the dock');
+  S.buildColdRoom(s); run(120); assert.ok(!D.obj, 'in'); const cold = W.WH_COLD_RACKS.flatMap(R => W.tileAt(w, R.x, R.y).obj.shelves).filter(Boolean); assert.equal(cold.length, 1, 'on a cold rack');
+  cold[0].sold = { no: 9, at: s.minutes, value: 10, worth: 12, rate: 0.8 }; run(120); assert.ok(W.WH_DISPATCH.some(q => W.tileAt(w, q.x, q.y).obj?.sold?.no === 9), 'no refrigeration unit: to the dispatch row');
+  const c2 = W.WH_COLD_RACKS.map(R => W.tileAt(w, R.x, R.y).obj)[1]; c2.shelves[0] = { items: milk(), sold: { no: 10, at: s.minutes, value: 10, worth: 12, rate: 0.8 } }; s.truck.cold = true; const b0 = s.truck.bed.length;
+  run(150); assert.equal(s.truck.bed.length, b0 + 1, 'onto the refrigerated truck'); assert.equal(s.truck.bed.at(-1).sold.no, 10);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

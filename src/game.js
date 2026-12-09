@@ -223,7 +223,8 @@ export class Game {
     try { localStorage.setItem(SEEN_KEY, String(CONFIG.build)); } catch {}
     if (seen == null || !(seen < CONFIG.build)) return; const list = changesSince(seen); if (list.length) this.ui.openNews(list);
   }
-  cardCheck() { const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
+  cardCheck() { if (this.state.warehouseKit?.crane && !this.state.guides?.['how-warehouse'] && !this.ui.openPanel) this.firstHow('whcrane');   // Build 422: the crane in, its card once
+ const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
   endArrival(all = false) {
     if (!this.intro && !this.arrive && !this.cut) return; const shared = this.arrive?.stage !== 'join';
     const p = this.state.player, [ox, oy] = this.coop?.visiting ? SPOTS[this.coop.slot % SPOTS.length] : [0, 0]; p.x = PLAYER_START.x + ox; p.y = PLAYER_START.y + oy; p.dir = 'down';
@@ -1825,7 +1826,7 @@ export class Game {
     if (!S.hasCrane(s)) return;
     const J = A.job, held = J?.c && J.ph >= 2, H = 36, at = (gx, gy, h) => [gx * T - cx, gy * T - cy - h * u];
     const bottom = S.craneUp + ((A.level ?? 1) - S.craneUp) * (A.hook || 0), crate = held ? whHookCrate(crateColsOf(s, J.c)) : null;
-    drawables.push({ y: 35.5, draw: () => drawCrane(ctx, at, A, u, H, 45.7, 53.3, 31.05, 34.2, crate, bottom) });
+    drawables.push({ y: 35.5, draw: () => drawCrane(ctx, at, A, u, H, 45.7, S.craneEast(s) + 0.3, 31.05, 34.2, crate, bottom) });
   }
   pushCows(ctx, s, cx, cy, now, drawables) {   // Build 360: each cow where the clock puts her (cows.js cowPos), on the hens' clock
     const u = CONFIG.scale, tm = this.henMinutes ?? s.minutes; if (!S.cowsOut(s)) return;
@@ -1911,7 +1912,7 @@ export class Game {
   }
   // Build 339: the first sprinkler, generator, picker or planter set down opens its card on how that part of the farm runs itself
   firstHow(kind) {
-    const card = { sprinkler: 'water', generator: 'power', picker: 'picking', planter: 'sowing', coop: 'hens', barn: 'cows', solar: 'solar', battery: 'solar', churn: 'butter', station: 'freight' }[kind], s = this.state; if (!card || this.guest || this.demo || this.coop?.visiting) return;   // Build 363: and the animals, the sun and butter
+    const card = { sprinkler: 'water', generator: 'power', picker: 'picking', planter: 'sowing', coop: 'hens', barn: 'cows', solar: 'solar', battery: 'solar', churn: 'butter', station: 'freight', whcrane: 'warehouse' }[kind], s = this.state; if (!card || this.guest || this.demo || this.coop?.visiting) return;   // Build 363: and the animals, the sun and butter
     const G = s.guides || (s.guides = {}); if (G['how-' + card]) return; G['how-' + card] = true; setTimeout(() => { if (!this.ui.openPanel && !this.sleeping && !this.trip) this.ui.openHowTo(card, card === 'butter' ? 'hand' : 'machine', true); }, 700);
   }
   // Build 318: Q drops what is in hand in front of you; walking over a drop picks it up

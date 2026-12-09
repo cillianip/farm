@@ -6,7 +6,7 @@
 // through the OUT door to the OUT dock, which loads them onto a truck that is here and has room.
 // Everything moves in game minutes, so it carries on asleep; the crates it holds are still counted as the shop's.
 import { CONFIG } from './config.js';
-import { tileAt, WH_RACKS, WH_DISPATCH, WH_DOCKS } from './world.js';
+import { tileAt, WH_RACKS, WH_DISPATCH, WH_DOCKS, WH_COLD_RACKS } from './world.js';
 import { isRack, coldCrate } from './warehouse.js';
 import { dcrateCount, crateHolds, isDcrate, isBin, nearestTruck, truckAway, isFreightBay, truckOf, truckSlots } from './sim.js';
 import { foodCrate } from './van.js';
@@ -19,21 +19,25 @@ export const rollerAt = (state, x, y) => !state.warehouseKit?.rollers ? null : I
 export const rollerKeepClear = (state, x, y) => !!rollerAt(state, x, y) && x !== WH_DOCKS.in.x;
 export const hasCrane = state => !!state.warehouseKit?.crane;
 export const whAutoOf = state => state.whAuto || (state.whAuto = { cx: 49, cy: 31, hook: 0, job: null, rin: null, rout: null });
+// how far east the crane runs: to the cold room's far racks once it is built
+export const craneEast = state => state.world.coldroom ? 57 : 53;
 export const autoCrates = state => { const A = state.whAuto; return A ? [A.job?.c, A.rin?.c, A.rout?.c].filter(Boolean) : []; };
 const plain = c => ({ items: c.items || [], ...(c.sold ? { sold: c.sold } : c.listedAt != null ? { listedAt: c.listedAt } : {}) });
-const shelfOf = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return isRack(o) && !o.cold ? o : null; };
-// a near buyer's crop crate: the truck at the bay takes it (not the van, the train or a refrigerated truck)
-const nearCrop = c => !!c.sold && !c.sold.far && !foodCrate(c) && !coldCrate(c);
-const freeShelf = (state, from) => { let best = null; for (const R of WH_RACKS) { const o = shelfOf(state, R.x, R.y); if (!o) continue; const i = o.shelves.findIndex(v => !v); if (i < 0) continue; const d = Math.abs(R.x - from.x) + Math.abs(R.y - from.y) + i * 0.1; if (!best || d < best.d) best = { x: R.x, y: R.y, i, d }; } return best; };
+// Build 422: with the cold room built, its racks too: the crane's rails run on over its door
+const racksFor = (state, cold) => cold ? (state.world.coldroom ? WH_COLD_RACKS : []) : WH_RACKS;
+const shelfOf = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return isRack(o) && (!o.cold || !!state.world.coldroom) ? o : null; };
+// a near buyer's crate the truck at the bay takes: not food (the van) or a far order (the train); milk or meat only with the refrigeration unit
+const nearCrop = (state, c) => !!c.sold && !c.sold.far && !foodCrate(c) && (!coldCrate(c) || !!state.truck?.cold);
+const freeShelf = (state, from, cold = false) => { let best = null; for (const R of racksFor(state, cold)) { const o = shelfOf(state, R.x, R.y); if (!o) continue; const i = o.shelves.findIndex(v => !v); if (i < 0) continue; const d = Math.abs(R.x - from.x) + Math.abs(R.y - from.y) + i * 0.1; if (!best || d < best.d) best = { x: R.x, y: R.y, i, d }; } return best; };
 const freeDispatch = state => { const p = state.player; return WH_DISPATCH.find(q => !tileAt(state.world, q.x, q.y).obj && !(Math.floor(p.x) === q.x && Math.floor(p.y) === q.y)) || null; };
 // the next job, when the crane is idle: a crate the rollers brought in first, then the oldest bought crate on a shelf
 function nextJob(state) {
   const A = state.whAuto;
-  if (A.rin && A.rin.p >= 2) { const to = freeShelf(state, IN_PATH[2]); if (to) return { from: { x: 46, y: 33, at: 'in' }, to: { ...to, at: 'shelf' } }; }
-  const sold = []; for (const R of WH_RACKS) { const o = shelfOf(state, R.x, R.y); if (o) o.shelves.forEach((c, i) => { if (c?.sold) sold.push({ x: R.x, y: R.y, i, c }); }); }
+  if (A.rin && A.rin.p >= 2) { const to = freeShelf(state, IN_PATH[2], coldCrate(A.rin.c)); if (to) return { from: { x: 46, y: 33, at: 'in' }, to: { ...to, at: 'shelf' } }; }
+  const sold = []; for (const R of [...WH_RACKS, ...racksFor(state, true)]) { const o = shelfOf(state, R.x, R.y); if (o) o.shelves.forEach((c, i) => { if (c?.sold) sold.push({ x: R.x, y: R.y, i, c }); }); }
   sold.sort((a, b) => a.c.sold.no - b.c.sold.no);
   for (const s of sold) {
-    const out = state.warehouseKit?.rollers && nearCrop(s.c);
+    const out = state.warehouseKit?.rollers && nearCrop(state, s.c);
     if (out) { if (!A.rout) return { from: { x: s.x, y: s.y, i: s.i, at: 'shelf' }, to: { x: 46, y: 31, at: 'out' } }; continue; }   // waits on its shelf till the rollers are free
     const d = freeDispatch(state); if (d) return { from: { x: s.x, y: s.y, i: s.i, at: 'shelf' }, to: { ...d, at: 'dispatch' } };
   }
@@ -55,7 +59,7 @@ function drop(state, job) {
   if (t.at === 'shelf') { const o = shelfOf(state, t.x, t.y); if (o && !o.shelves[t.i]) { o.shelves[t.i] = c.sold ? c : { items: c.items, listedAt: state.minutes }; state.beltRev = (state.beltRev || 0) + 1; return true; } }
   else if (t.at === 'dispatch') { const g = tileAt(state.world, t.x, t.y); if (!g.obj) { g.obj = { kind: 'dcrate', ...c }; state.beltRev = (state.beltRev || 0) + 1; return true; } }
   else if (t.at === 'out' && !A.rout) { A.rout = { c, p: 0 }; return true; }
-  const s = !c.sold ? freeShelf(state, t) : null, d = !s ? freeDispatch(state) : null; if (s) job.to = { ...s, at: 'shelf' }; else if (d) job.to = { ...d, at: 'dispatch' }; else return false;   // nowhere yet: it holds on
+  const s = !c.sold ? freeShelf(state, t, coldCrate(c)) : null, d = !s ? freeDispatch(state) : null; if (s) job.to = { ...s, at: 'shelf' }; else if (d) job.to = { ...d, at: 'dispatch' }; else return false;   // nowhere yet: it holds on
   job.ph = 3; job.t = 0; job.d = null; return false;
 }
 // the crane, a phase at a time: to the crate, hook down, up with it, across, down, up
@@ -78,7 +82,7 @@ function craneStep(state, dt) {
 // the rollers: the IN dock's crate in, along to the crane; a bought crate out, along to the OUT dock
 function rollersStep(state, dt) {
   const A = state.whAuto, w = state.world, D = tileAt(w, WH_DOCKS.in.x, WH_DOCKS.in.y);
-  if (!A.rin && isDcrate(D) && !isBin(D.obj) && dcrateCount(D.obj) > 0 && !coldCrate(D.obj)) {
+  if (!A.rin && isDcrate(D) && !isBin(D.obj) && dcrateCount(D.obj) > 0 && (!coldCrate(D.obj) || !!w.coldroom)) {   // Build 422: milk and meat too, with the cold room
     const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], hop = N4.map(([dx, dy]) => tileAt(w, WH_DOCKS.in.x + dx, WH_DOCKS.in.y + dy)?.obj).find(o => o?.kind === 'hopper');
     if (dcrateCount(D.obj) >= crateHolds(state, D.obj) || !hop || !hop.held?.length) { A.rin = { c: plain(D.obj), p: 0 }; D.obj = hop ? { kind: 'dcrate', items: [] } : null; state.beltRev = (state.beltRev || 0) + 1; }
   }
