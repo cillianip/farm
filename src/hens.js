@@ -34,14 +34,15 @@ export const henLook = (x, y, n) => hashString(`hen${x},${y},${n}`) % 3;   // a 
 // how many of her nights a hen lays, the mean of her parents' give or take a little, so a good layer and a rooster from
 // one breed better layers. A bird remembers its parents' feathers and sexes.
 export const FEATHERS = ['White', 'Brown', 'Black', 'Buff', 'Blue', 'Red'];
-export const featherName = b => FEATHERS[(b.look || 0) % FEATHERS.length];
+export const featherName = b => b.speck && b.tint ? `Speckled ${FEATHERS[(b.look || 0) % FEATHERS.length].toLowerCase()} and ${FEATHERS[b.tint[0] % FEATHERS.length].toLowerCase()}` : FEATHERS[(b.look || 0) % FEATHERS.length];   // Build 441: a speckled one named for both
 export const layOf = b => b.lay ?? H().lay.old;
 const boughtLay = (x, y, n) => { const [a, z] = H().lay.bought; return Math.round((a + (z - a) * (hashString(`lay${x},${y},${n}`) % 1000) / 1000) * 100) / 100; };
 export function inherit(mum, dad, key) {
   const h = k => hashString(`${key}:${k}`) % 10000 / 10000, L = H().lay;
-  const look = h('rare') < H().rareFeather ? 3 + Math.floor(h('which') * 3) : h('side') < 0.5 ? mum.look || 0 : dad.look || 0;
+  const rare = h('rare') < H().rareFeather, side = h('side') < 0.5, look = rare ? 3 + Math.floor(h('which') * 3) : side ? mum.look || 0 : dad.look || 0, other = side ? dad.look || 0 : mum.look || 0;
   const lay = Math.round(Math.min(1, Math.max(L.min, (layOf(mum) + layOf(dad)) / 2 + (h('lay') * 2 - 1) * L.jitter)) * 100) / 100;
-  return { look, lay, mum: { look: mum.look || 0 }, dad: { look: dad.look || 0 } };
+  const t = Math.floor(h('tint') * 5) / 10, mix = rare || other === look ? {} : h('speck') < H().speckled ? { tint: [other, 0.2], speck: true } : t ? { tint: [other, t] } : {};   // Build 441: mostly one parent's colour, a little of the other's; now and then speckled with both
+  return { look, ...mix, lay, mum: { look: mum.look || 0 }, dad: { look: dad.look || 0 } };
 }
 export const henDay = state => Math.floor((state.minutes || 0) / 1440);
 export const isRooster = b => b?.sex === 'rooster';

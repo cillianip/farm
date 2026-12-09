@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 441, lines: ["Chicks take after both parents: mostly one's colour with a touch of", "the other's, and now and then speckled with both", "Standing hens stand taller on their legs; sitting ones still tuck them in", "A coop's ground says what its colours mean (red: something in the way)"] },
   { build: 440, lines: ["Wheat, barley, oats and rice each look their own: an upright ear,", "a bearded one, an open spray, a hanging head. Spinach is a loose bunch", "The cheese cave is one long hall; a barrier where the next room goes"] },
   { build: 439, lines: ["The cheese cave looks dug into the rock: dark edges, shadows", "A countdown over the cave while it is dug, and over a new room", "The calf's face and the hen's peck redrawn"] },
   { build: 438, lines: ["Cheese shelves to buy ($1,200): set them anywhere on the cave floor,", "three wheels each. The hoe picks up an empty one"] },

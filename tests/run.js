@@ -5052,6 +5052,13 @@ await test('Build 440: a habit gene for the look (barley, oats, rice, spinach), 
   const p = W.caveRoomX(0) - 1; for (let y = CAVE.floor0; y < CAVE.floor0 + CAVE.rows; y++) assert.equal(W.tileAt(s.world, p, y).t, 'cave');
   W.tileAt(s.world, p, CAVE.floor0).t = 'rock'; W.tileAt(s.world, p, CAVE.floor0 + 3).t = 'rock'; s.build = 439; S.migrate(s); assert.equal(W.tileAt(s.world, p, CAVE.floor0).t, 'cave', 'an older cave opened up');
 });
+await test('Build 441: a chick of two colours is mostly one parent\'s, tinted toward the other\'s, or now and then speckled with both (named for both); a plain-coloured pair gives plain chicks', async () => {
+  const H = await import('../src/hens.js'); let tinted = 0, speck = 0, plain = 0;
+  for (let i = 0; i < 400; i++) { const c = H.inherit({ look: 0, lay: 0.9 }, { look: 2, lay: 0.9 }, `t${i}`); if (c.look > 2) continue; if (c.speck) { speck++; assert.ok(c.tint && c.tint[0] !== c.look); assert.match(H.featherName(c), /^Speckled (white and black|black and white)$/); } else if (c.tint) { tinted++; assert.ok(c.tint[1] > 0 && c.tint[1] <= 0.4 && c.tint[0] !== c.look); } else plain++; }
+  assert.ok(speck > 60 && speck < 140, `speckled ${speck}`); assert.ok(tinted > 150, `tinted ${tinted}`); assert.ok(plain > 20, `plain ${plain}`);
+  for (let i = 0; i < 50; i++) { const c = H.inherit({ look: 1 }, { look: 1 }, `p${i}`); if (c.look === 1) assert.ok(!c.tint && !c.speck); }
+  assert.equal(H.featherName({ look: 1, tint: [0, 0.3] }), 'Brown');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
