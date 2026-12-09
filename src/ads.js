@@ -22,8 +22,11 @@ export const RIVALS = [
 ];
 export const adsOf = state => { const S = ensureShop(state); return S.ads || (S.ads = { camps: [], next: 1, log: [], auctions: {} }); };
 export const adsOpen = state => shopOpen(state) && (state.shop?.web?.stage || 0) >= 1;   // an advert needs a page to send people to
-// what a click on this crop is fairly worth: a small share of a crate of it at the shop's price
+// the going rate for a click on this crop (what the rival farms bid about): a small share of a crate of it at the shop's price
 export const fairBid = (state, sp) => Math.max(0.05, r2(salePrice(state, { species: sp }) * crateHolds(state) * shopRate(state).total * A().fair));
+// Build 425: budgets scale with the crop: at least one click at the going rate a day, ten suggested
+export const adMinBudget = (state, sp) => Math.max(A().minBudget, Math.ceil(fairBid(state, sp)));
+export const adBudgetHint = (state, sp) => Math.max(A().minBudget, Math.round(fairBid(state, sp) * 10));
 // how good your ad on a crop looks: your photo of it, your rating, the crop in the headline, and having some to sell
 export function adQuality(state, camp) {
   const rt = shopRating(state), named = (camp.head || '').toLowerCase().includes((state.species[camp.sp]?.name || '#').toLowerCase().split(' ').pop());
@@ -35,10 +38,10 @@ export function newCampaign(state, f) {
   if (D.camps.length >= adUpValue(state, 'slots')) return fail(`Up to ${adUpValue(state, 'slots')} campaigns`); if (!state.species[f.sp]) return fail('Choose a crop');
   if (D.camps.some(c => c.sp === f.sp)) return fail('There is a campaign for that crop already');
   const head = String(f.head || '').slice(0, A().head).trim(), budget = r2(+f.budget || 0), bid = r2(+f.bid || 0);
-  if (!head) return fail('Write a headline'); if (!(budget >= A().minBudget)) return fail(`A day's budget of at least $${A().minBudget}`); if (!(bid >= 0.01)) return fail('Set the most you will pay for a click');
+  if (!head) return fail('Write a headline'); if (!(budget >= adMinBudget(state, f.sp))) return fail(`A day's budget of at least $${adMinBudget(state, f.sp).toLocaleString()}: one click at the going rate`); if (!(bid >= 0.01)) return fail('Set the most you will pay for a click');
   D.camps.push({ id: D.next++, sp: f.sp, head, budget, bid, on: true, today: null, yday: null }); return { ok: true, msg: 'The campaign runs from the next hour' };
 }
-export function editCampaign(state, id, f) { const c = adsOf(state).camps.find(c => c.id === id); if (!c) return fail(''); if (f.head != null) c.head = String(f.head).slice(0, A().head).trim() || c.head; if (f.budget != null && +f.budget >= A().minBudget) c.budget = r2(+f.budget); if (f.bid != null && +f.bid >= 0.01) c.bid = r2(+f.bid); if (f.on != null) c.on = !!f.on; return { ok: true, msg: '' }; }
+export function editCampaign(state, id, f) { const c = adsOf(state).camps.find(c => c.id === id); if (!c) return fail(''); if (f.head != null) c.head = String(f.head).slice(0, A().head).trim() || c.head; if (f.budget != null && +f.budget >= adMinBudget(state, c.sp)) c.budget = r2(+f.budget); if (f.bid != null && +f.bid >= 0.01) c.bid = r2(+f.bid); if (f.on != null) c.on = !!f.on; return { ok: true, msg: '' }; }
 export function dropCampaign(state, id) { const D = adsOf(state), k = D.camps.findIndex(c => c.id === id); if (k < 0) return fail(''); D.camps.splice(k, 1); return { ok: true, msg: 'Campaign stopped' }; }
 const day0 = state => ({ day: dayOf(state), imp: 0, clk: 0, cost: 0, ord: 0, rev: 0 });
 const todayOf = (state, c) => { if (!c.today || c.today.day !== dayOf(state)) { if (c.today) c.yday = c.today; c.today = day0(state); } return c.today; };

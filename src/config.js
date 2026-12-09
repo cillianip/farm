@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 424,
+  build: 425,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -157,12 +157,12 @@ export const CONFIG = {
   // sizeMin and sizeMax; your usual follows the crates you sell (refKeep). Starts at perDayStart × the crates the farm
   // sold a day, never under perDayFloor; each day busier or quieter by up to `noise`
   whauto: { crane: 0.5, hook: 2.5, roll: 0.4, cranePrice: 300000, rollersPrice: 200000 },   // Build 421: the crane (tiles a game minute, minutes to lower or raise its hook), the rollers (tiles a game minute)
-  online: { base: 0.8, perDayStart: 1.5, perDayFloor: 4, sizeExp: 0.3, sizeMin: 0.5, sizeMax: 3, refKeep: 0.9, demandStart: 1.5, demandFloor: 400, noise: 0.25, grace: 240, reviews: 20, reviewSpan: 0.1, website: 0.05, log: 30,
+  online: { base: 0.8, perDayStart: 0.75, perDayFloor: 4, sizeExp: 0.3, sizeMin: 0.5, sizeMax: 3, refKeep: 0.9, demandStart: 1.5, demandFloor: 400, noise: 0.25, grace: 240, reviews: 20, reviewSpan: 0.1, website: 0.05, log: 30,
     warehouse: 100000, railway: 2500000, railCrops: 8640, railDays: 3,
     far: 0.25, farDemand: 1, trainMargin: 3, cold: 0.05, coldroom: 250000, reefer: 150000,
     // Build 408: the website, in stages: each bought, built over `days`, then published once your design work on it is
     // done. `rate`: added to the shop's rate; `pace`: a share more buyers. Only the first is built yet
-    web: [{ name: 'Your page', price: 50000, days: 1, rate: 0.05, pace: 0.25, open: true }, { name: 'Photos', price: 150000, days: 2, open: true }, { name: 'Reviews on show', price: 400000, days: 2, open: true }, { name: 'Customer service', price: 1000000, days: 3, open: true }],
+    web: [{ name: 'Your page', price: 50000, days: 1, rate: 0.05, pace: 0.25, open: true }, { name: 'Photos', price: 150000, days: 2, open: true }, { name: 'Reviews on show', price: 400000, days: 2, open: true }, { name: 'Customer service', price: 600000, days: 3, open: true }],
     webColours: ['#c8553d', '#e8a33a', '#e8d14a', '#5fa14a', '#3d8f8a', '#3d6fb0', '#7a4fa0', '#3b2314', '#f5efd8'], webLogos: ['leaf', 'carrot', 'sun', 'barn', 'drop', 'star'],
     photoSpeed: 0.3, photoReach: 12, photoLight: 60, feature: 3, complain: 0.12, inboxDays: 1,
     // Build 417: adverts (Google Ads, made a game). Each game hour, for each crop advertised, `searches` people look for

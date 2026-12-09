@@ -4902,6 +4902,14 @@ await test('Build 422: with the cold room, the crane reaches its racks: a cold c
   const c2 = W.WH_COLD_RACKS.map(R => W.tileAt(w, R.x, R.y).obj)[1]; c2.shelves[0] = { items: milk(), sold: { no: 10, at: s.minutes, value: 10, worth: 12, rate: 0.8 } }; s.truck.cold = true; const b0 = s.truck.bed.length;
   run(150); assert.equal(s.truck.bed.length, b0 + 1, 'onto the refrigerated truck'); assert.equal(s.truck.bed.at(-1).sold.no, 10);
 });
+await test('Build 425: balance: the shop opens with orders for three quarters of the crates the farm sold a night; customer service costs $600K; an advert budget is at least one click at the going rate', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; S.ledger(s).history = Array.from({ length: 5 }, () => ({ sale: 1000, sold: 24 * S.crateHolds(s) }));
+  S.buildWarehouse(s); S.openShop(s); assert.equal(s.shop.perDay, 18, '24 crates a night: 18 orders');
+  assert.equal(CONFIG.online.web[3].price, 600000);
+  s.shop.web = { stage: 1, build: null, page: {} }; const g = S.fairBid(s, sp); s.species[sp].value *= 100; const g2 = S.fairBid(s, sp); assert.ok(g2 > g * 50, 'the going rate follows the crop');
+  assert.match(S.newCampaign(s, { sp, head: 'x', budget: 20, bid: g2 }).msg, /at least/); assert.ok(S.adBudgetHint(s, sp) >= g2 * 9);
+  assert.ok(S.newCampaign(s, { sp, head: 'x', budget: S.adBudgetHint(s, sp), bid: g2 }).ok);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
