@@ -3523,14 +3523,14 @@ export class UI {
       body.appendChild(el('div', 'pc-note', `Every bird eats a grain a night. A hen lays an egg named for it, worth ${HC.eggMult}× that grain, on her share of nights (her laying gene; less past ${HC.layDays} days). A chick has its mother's or its father's feathers, now and then a rare colour, and lays about as well as its parents. With a grown rooster roaming with them, now and then a hen sits on an egg for ${HC.hatchNights} nights instead, and the chick, a hen or a rooster, is grown ${HC.growNights} nights later. Picked up, birds go in a crate in your arms, four to a crate: let them into another coop, set the crate in the barrow (six crates), or take it to the butcher at the market.`));
     }, 'henhouse');
   }
-  // Build 435: a cheese shelf in the cave: its three wheels (how long each has aged, what it would fetch now), take one,
+  // Build 435: a cheese shelf in the cave: its wheels (how long each has aged, what it would fetch now), take one,
   // or set one of yours on it
   openCaveShelf(x, y) {
     const s = this.state, g = this.game, o = S.shelfAt(s, x, y); if (!o) return;
     const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Cheese shelf', body => {
       body.appendChild(el('div', 'pc-sec', `On the shelf · ${o.wheels.filter(Boolean).length} / ${CONFIG.cave.shelfHolds}`));
-      const row = el('div', 'pslots'); o.wheels.forEach((wl, i) => { const sl = this.pslot(wl, s.species, { hint: 'empty', hover: !!wl }); if (wl) { sl.title = 'Take it'; sl.onclick = () => done(S.shelfTake(s, x, y, i), 'pickup'); sl.appendChild(el('div', 'hatch-tag', `${S.wheelAgeWords(s, wl)} · ${formatMoney(S.wheelWorth(s, wl))}`)); } row.appendChild(sl); }); body.appendChild(row);
+      const row = el('div', 'pslots'); o.wheels.forEach((wl, i) => { const sl = this.pslot(wl, s.species, { hint: 'empty', hover: !!wl }); if (wl) { sl.title = 'Take it'; sl.onclick = () => done(S.shelfTake(s, x, y, i), 'pickup'); { const d = S.wheelDays(s, wl); sl.appendChild(el('div', 'hatch-tag', `${Math.floor(d)}d · ${formatMoney(Math.round(S.wheelWorth(s, wl)))}`)); sl.title = `${S.wheelAgeWords(s, wl)} · ${formatMoney(S.wheelWorth(s, wl))} now. Click to take it`; } } row.appendChild(sl); }); body.appendChild(row);   // Build 437: a short tag, so the wheel shows
       this.pocketGrid(body, 'Your wheels · click one to set it on the shelf', it => S.isWheel(it), i => done(S.shelfPut(s, x, y, i), 'drop'), 'No wheels in your pockets: they come from the cheese vat in the kitchen.');
       body.appendChild(el('div', 'pc-note', 'A wheel ages while it sits on a shelf down here, and is worth more as it does, up to its best: a soft cheese in a few days, a hard one in a couple of weeks. Now and then one turns blue.'));
     }, 'cshelf');

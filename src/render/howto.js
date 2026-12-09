@@ -1,5 +1,7 @@
 // The how-to cards (Build 259): how each kind of dish is made, as a picture: plates joined by dotted arrows, each with
 // the station and what goes into it, lit one after another. By hand and by machine. 1 unit = 1 pixel, drawn big.
+import { cheeseVatSprite } from './kitchen.js';   // Build 437
+import { wheelIcon, cshelfSprite } from './cave.js';
 import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
@@ -119,7 +121,17 @@ CARDS.butter = { hand: { nodes: [
   { x: 112, y: 166, label: 'Sell', art: van, wide: true, tip: 'Packets go in the dispatch crate for the van.' },
   { x: 296, y: 166, label: 'Fridge', opt: true, art: () => coldSprite('fridge', 3), tip: 'About ten times as long in the fridge.' }],
   edges: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [6, 2, 1]] } };
-export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie'], ['butter', 'Butter']];
+// Build 437: cheese: milk in the vat, warmed to the green, the curd cut, a wheel aged in the cave
+CARDS.cheese = { hand: { nodes: [
+  { x: 36, y: 88, label: 'Milk', art: () => milkIcon(), tip: 'From the barn, named for the grain the cows ate: the dearer the grain, the dearer the cheese.' },
+  { x: 112, y: 88, label: 'Vat', art: () => cheeseVatSprite('milk', 0, 0), add: [[saltIcon, 'SALT'], [() => crop('chilli'), '+']], tip: '4 to 8 bottles and a pinch of salt; stir in a few crops if you like.' },
+  { x: 188, y: 88, label: 'Warm it', art: f => cheeseVatSprite('warm', 0, f), meter: true, tip: 'Stop it in the green: the middle of it makes the finest cheese.' },
+  { x: 274, y: 88, label: 'Cut it', art: () => cheeseVatSprite('cut', 9, 0), tip: 'Once it sets: a few cuts for a soft cheese, many for a hard one. Drain it into a wheel.' },
+  { x: 274, y: 166, label: 'A wheel', big: true, art: () => wheelIcon('hard'), tip: 'Soft or hard, named for its milk and what went in.' },
+  { x: 176, y: 166, label: 'The cave', wide: true, art: () => cshelfSprite(['hard', 'soft', 'blue']), tip: 'It ages on a shelf: soft at its best in days, hard in two weeks and far dearer. Now and then one turns blue.' },
+  { x: 72, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van and the online shop take it. A hard cheese keeps for weeks.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]] } };
+export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie'], ['butter', 'Butter'], ['cheese', 'Cheese']];
 // Build 339: how the farm runs itself, for a beginner: water, power, picking and sowing, on the same cards as the kitchen's
 const fit = (key, img) => { if (!SP['fit:' + key]) { const [c, x] = makeCanvas(16, 16), k = Math.min(16 / img.width, 16 / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k); x.imageSmoothingEnabled = false; x.drawImage(img, Math.round((16 - w) / 2), 16 - h, w, h); SP['fit:' + key] = c; } return SP['fit:' + key]; };
 const grow = (k, stage) => cropSprite(SP[k] = SP[k] || makeSpecies(WILD_BASES[k], { name: WILD_NAMES[k] }), stage);

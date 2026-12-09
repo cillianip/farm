@@ -49,12 +49,15 @@ export const caveDigSprite = (open = true) => sprite('cdig' + (open ? 1 : 0), 16
 // a wheel of cheese, by its look: soft (pale, a white rind), hard (deep gold, a waxed rim), blue (veined); `sz` its width
 const WHEEL = { soft: ['#f4ecd2', '#fffaf0', '#d8cfb2'], hard: ['#e9b84a', '#f6d27a', '#b9862a'], blue: ['#e9e6d8', '#f6f4ea', '#6d86b8'] };
 function wheel(P, x, y, look) { const [b, hi, lo] = WHEEL[look] || WHEEL.hard; P.rect(x + 1, y, 6, 1, hi); P.rect(x, y + 1, 8, 3, b); P.rect(x + 1, y + 4, 6, 1, lo); P.rect(x, y + 2, 8, 1, look === 'hard' ? '#c0392b' : b); if (look === 'blue') { P.px(x + 2, y + 1, lo); P.px(x + 5, y + 3, lo); P.px(x + 3, y + 2, lo); } }
-// an oak shelf against the back wall: three boards, a wheel on each that has one (`wheels`: bottom first, a look or null)
+// a small wheel, two to a board (5×4)
+function smallWheel(P, x, y, look) { const [b, hi, lo] = WHEEL[look] || WHEEL.hard; P.rect(x, y, 5, 1, hi); P.rect(x, y + 1, 5, 2, b); P.rect(x, y + 3, 5, 1, lo); if (look === 'hard') P.rect(x, y + 2, 5, 1, '#c0392b'); if (look === 'blue') P.px(x + 2, y + 1, lo); }
+// an oak shelf against the back wall: three boards, two wheels a board (`wheels`: bottom board first, left then right;
+// a look or null)
 export function cshelfSprite(wheels = []) {
   return sprite('cshelf' + wheels.map(w => w || '-').join(','), 16, 30, P => {
     P.rect(1, 28, 14, 2, 'rgba(0,0,0,0.3)');
     for (const x of [1, 13]) { P.rect(x, 1, 2, 28, OAK); P.rect(x, 1, 1, 28, OAK_HI); }
-    [26, 17, 8].forEach((by, i) => { P.rect(1, by, 14, 2, OAK); P.rect(1, by, 14, 1, OAK_HI); if (wheels[i]) wheel(P, 4, by - 5, wheels[i]); });
+    [26, 17, 8].forEach((by, i) => { P.rect(1, by, 14, 2, OAK); P.rect(1, by, 14, 1, OAK_HI); for (const k of [0, 1]) { const wl = wheels[i * 2 + k]; if (wl) smallWheel(P, 3 + k * 6, by - 4, wl); } });
   });
 }
 // above ground: the dig site (a pit in a ring of plank barriers, a heap of earth, a shovel), and the hatch (an oak trapdoor

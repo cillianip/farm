@@ -35,7 +35,7 @@ function addRows(state) {
 }
 const carve = (state, x0, x1, shelves) => {
   const w = state.world; for (let y = CAVE.floor0; y < CAVE.floor0 + CAVE.rows; y++) for (let x = x0; x <= x1; x++) tileAt(w, x, y).t = 'cave';
-  for (const x of shelves) tileAt(w, x, CAVE.floor0).obj = { kind: 'cshelf', wheels: [null, null, null] };
+  for (const x of shelves) tileAt(w, x, CAVE.floor0).obj = { kind: 'cshelf', wheels: Array(C().shelfHolds).fill(null) };
 };
 // a room: its pillar (rock top and bottom, open in the middle) and its floor
 function carveRoom(state, k) {
@@ -62,7 +62,7 @@ export function goCave(state, down) {
 }
 export const caveUpFoot = state => ({ x: state.cave.site.x + 0.5, y: state.cave.site.y + 1.4 });
 // the shelves: what is on them, and one onto or off a shelf
-export const shelfAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'cshelf' ? o : null; };
+export const shelfAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cshelf') return null; while (o.wheels.length < C().shelfHolds) o.wheels.push(null); return o; };   // Build 437: a shelf holds more now
 export function caveShelves(state) { const out = [], w = state.world; if (!caveOpen(state)) return out; for (let x = CAVE.x0; x <= caveRight(state); x++) { const o = shelfAt(state, x, CAVE.floor0); if (o) out.push({ x, y: CAVE.floor0, o }); } return out; }
 export const wheelLook = w => !w ? null : w.blue ? 'blue' : (w.firm ?? 0.6) < 0.45 ? 'soft' : 'hard';
 export const isWheel = it => it?.kind === 'dish' && it.dish === 'cheese';

@@ -5012,6 +5012,16 @@ await test('Build 436: cheese: the vat on power takes milk and salt (and crops s
   s.minutes = at0 + (S.peakDays(wH) + 10) * 1440; assert.ok(S.wheelWorth(s, wH) < hBest, 'past its best, less'); const off = S.wheelOff(s, wH); assert.equal(off.each, S.wheelWorth(s, wH)); assert.ok(!('shelvedAt' in off));
   assert.ok(S.freshness(off, s.minutes) === 1 && S.freshness(off, s.minutes + 1440 * (Q.keep.hard.spoil + 1)) === 0, 'it keeps weeks, then not');
 });
+await test('Build 437: cheese pays: a hard wheel at its best is worth several times its milk raw and more than butter; a shelf holds six (an older shelf of three grows to six); the cheese how-to card is there, opened by the vat and the cave', async () => {
+  const { salePrice } = await import('../src/economy.js'), { CARDS, HOW_DISHES } = await import('../src/render/howto.js').catch(() => ({})), { HOWTO } = await import('../src/ladder.js');
+  const s = newFarm(1), sp = Object.keys(s.species)[0], Q = CONFIG.kitchen.cheese, milk = salePrice(s, { kind: 'milk', species: sp, q: 0, made: s.minutes }), butter = S.packetOf(s, { species: sp, q: 0, qty: 1 }).each / CONFIG.kitchen.churn.per;
+  const hard = { base: milk * Q.holds * Q.mult * Q.grade[3], firm: 1 }, best = hard.base * S.peakMult(hard) / Q.holds;
+  assert.ok(best > 3 * milk && best > 2 * butter, `a bottle as hard cheese $${best.toFixed(2)}, raw $${milk.toFixed(2)}, butter $${butter.toFixed(2)}`);
+  assert.equal(CONFIG.cave.shelfHolds, 6); s.cave = { open: true, rooms: 0, site: { x: 32, y: 16 } }; s.minutes += 0;
+  const W = await import('../src/world.js'); while (s.world.h < W.CAVE.y0 + W.CAVE.h) { for (let x = 0; x < s.world.w; x++) s.world.tiles.push({ t: 'rock' }); s.world.h++; }
+  W.tileAt(s.world, 5, W.CAVE.floor0).obj = { kind: 'cshelf', wheels: [null, null, null] }; assert.equal(S.shelfAt(s, 5, W.CAVE.floor0).wheels.length, 6, 'an old shelf grows');
+  assert.deepEqual(HOWTO.cheesevat, ['cheese', 'hand']); if (CARDS) { assert.ok(CARDS.cheese?.hand?.nodes.length >= 6); assert.ok(HOW_DISHES.some(([k]) => k === 'cheese')); }
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
