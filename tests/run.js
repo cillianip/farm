@@ -5090,6 +5090,13 @@ await test('Build 445: a bird from an older save that is past plump starts at pl
   const fresh = { look: 0, meals: 18, fed }; assert.equal(S.birdBand(fresh), 3, 'a bird of this build counts every meal');
   s.build = 445; S.migrate(s); assert.equal(S.birdBand(hen), 3, 'set aside once');
 });
+await test('Build 446: a filter fills its tank all night as well as by day', async () => {
+  const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y), y0 = 16;
+  for (let x = 35; x <= 43; x++) { const t = T(x, y0); t.obj = null; t.crop = null; t.tilled = false; t.pipe = true; }
+  T(36, y0).obj = { kind: 'pump', level: 0 }; T(37, y0).obj = { kind: 'desal' }; T(39, y0).obj = { kind: 'cistern', water: 0, clean: 0, lit: 1 }; s.pipeRev = (s.pipeRev || 0) + 1;
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 22 * 60; const tank = T(39, y0).obj; S.sleep(s, {});
+  const hours = 24 - 22 + CONFIG.time.wakeHour; const want = CONFIG.clean.desal.lph * hours; assert.ok(tank.water > want - 2 && tank.water < want + CONFIG.clean.cistern.rain + 2, `filled overnight (${tank.water} L in ${hours} h, rain or not)`); assert.ok(S.cisternClean(tank));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

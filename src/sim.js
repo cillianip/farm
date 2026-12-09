@@ -573,6 +573,7 @@ export function tick(state, dtMinutes, opts = {}) {
   // sprinklers: day and night (Build 406), a pour for any bed in reach the moment it dries below the band
   whAutoTick(state, dtMinutes);   // Build 421: the warehouse's crane and rollers, awake or asleep
   vatTick(state);   // Build 436: a cheese vat left warming overheats
+  if (opts.asleep) cisternTick(state, dtMinutes);   // Build 446: the filters fill the tanks all night too (no sprinklers run while you sleep, so a filter's whole rate goes to its tanks)
   if (!opts.asleep) {
     { const fb = filterBudgets(state, dtMinutes); sprinklerPass(state, dtMinutes, fb); cisternTick(state, dtMinutes, fb); } const hr0 = hourOf(state);
     if (Math.floor((now - dtMinutes) / 60) !== Math.floor(now / 60) && hr0 >= CONFIG.time.wakeHour && hr0 < 20) machinePass(state);   // planters work once an hour

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 446, lines: ["Water filters fill their tanks through the night too, not only by day", "A tank says how fast its filter fills it (a filter cleans 20 L an hour)"] },
   { build: 445, lines: ["A bird already past plump starts climbing from plump now:", "the meals before this update don't count toward heavier"] },
   { build: 444, lines: ["Birds keep filling out past plump: heavy, hefty, huge. Every 6 more meals", "they weigh more and fetch more at the butcher, for as long as you feed them"] },
   { build: 443, lines: ["Speckled hens have just a few spots, on the body only", "Plump birds look round: fuller breast, back and belly, not stretched long"] },
