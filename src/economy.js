@@ -10,7 +10,9 @@ export const meatCut = it => it.kind === 'meat' ? it.product : it.product?.start
 // Build 353: meat from a bird fed a mix: its worth against the grain it is named for (1 when left off)
 export const dietOf = it => it.f ?? (it.product?.startsWith?.('m:') ? +(it.product.split(':')[3] ?? 1) : 1);
 const bandOf = it => it.kind === 'meat' || it.kind === 'bird' ? it.level ?? 1 : it.product?.startsWith?.('m:') ? +(it.product.split(':')[2] ?? 1) : 1;
-export const birdValue = (state, it) => { const sp = state.species[it.species], B = CONFIG.butcher.bands; return sp ? sp.value * CONFIG.butcher.meatMult * B[Math.min(B.length - 1, bandOf(it))].mult * dietOf(it) * (1 + (it.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) : 0; };   // Build 333: its band, small to plump
+// Build 444: a bird's band by number: small, grown, plump, then on past plump for ever (heavy, hefty, huge, ...), each more meals and worth more
+export const meatBand = k => { const BC = CONFIG.butcher, B = BC.bands, L = B.length - 1, n = Math.max(0, k | 0); if (n <= L) return B[n]; const x = n - L, M = BC.more; return { name: M.names[Math.min(M.names.length - 1, x - 1)], meals: B[L].meals + x * M.meals, mult: Math.round((B[L].mult + x * M.mult) * 100) / 100 }; };
+export const birdValue = (state, it) => { const sp = state.species[it.species]; return sp ? sp.value * CONFIG.butcher.meatMult * meatBand(bandOf(it)).mult * dietOf(it) * (1 + (it.q || 0) * CONFIG.fertiliser.qualityStarValue) * (1 + seedBookBonus(state)) : 0; };   // Build 333: its band, small to plump
 // Build 357: raw meat fetches less as it goes off (as cold.js freshness: in full while fresh, nothing once it has gone off)
 const meatFresh = (it, now) => keptFresh(it, now, CONFIG.kitchen.keep.meat);
 const keptFresh = (it, now, P) => { if (it.made == null) return 1; const a = Math.max(0, now - it.made) / 1440; return a <= P.fresh ? 1 : Math.max(0, 1 - (a - P.fresh) / (P.spoil - P.fresh)); };

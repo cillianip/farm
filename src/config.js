@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 443,
+  build: 444,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -136,7 +136,7 @@ export const CONFIG = {
     // Filtration plant, enough for the whole farm (the land holds some 670 beds)
     plant: { name: 'Filtration plant', lph: 160, fee: 3000, moveShare: 0.1 } },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
-  butcher: { meatMult: 14, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }] },   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it   // Build 354: meatMult 14 (was 8), so meat pays a little better than eggs
+  butcher: { meatMult: 14, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }], more: { meals: 6, mult: 0.3, names: ['heavy', 'hefty', 'huge'] } },   // Build 444: past plump a bird keeps filling out: every `more.meals` meals another `more.mult`, for ever   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it   // Build 354: meatMult 14 (was 8), so meat pays a little better than eggs
   // Build 360: cows. Shut until the farm has sold `gate`. A barn houses `perBarn` cattle; a cow eats `eats` grain a night and,
   // fed full with `room` tiles of grass to graze within `radius`, gives `milk` bottles × her yield gene into the churn, each
   // worth `milkMult` × the grain she ate. A bull about: now and then (`calve` a night) a cow is in calf, born `calfNights` later

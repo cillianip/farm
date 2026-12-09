@@ -4070,7 +4070,7 @@ await test('Build 353: a bird is worth the average of everything it ate, named f
   assert.ok(Math.abs(v(allCorn) - corn.value * plump) < 0.01, 'all corn: as before');
   { const want = (11 * barley.value + corn.value) / 12 * plump; assert.ok(Math.abs(v(trick) - want) < want * 0.01, 'the average, not the last meal'); } assert.equal(BU.asMeat(s, trick).species, barley.id, 'named for barley');
   const old = { look: 0, meals: 12, fed: { species: corn.id, q: 0 } }; assert.ok(Math.abs(v(old) - corn.value * plump) < 0.01, 'a bird from before: as it was');
-  feed(old, barley, 12); assert.ok(v(old) < corn.value * plump * 0.7 && v(old) > barley.value * plump, 'from then on, every meal counts');
+  feed(old, barley, 12); { const m = HN.meatBand(HN.birdBand(old)).mult * CONFIG.butcher.meatMult; assert.ok(v(old) < corn.value * m * 0.7 && v(old) > barley.value * m, 'from then on, every meal counts'); }   // Build 444: at its band now (past plump)
   // cut meat carries the mix through pockets, belts and crates
   const m = { kind: 'meat', product: 'breast', ...BU.asMeat(s, trick), qty: 2 }; m.kind = 'meat'; const pile = asPile(m), back = S.pileItem(pile);
   assert.equal(back.f, m.f); assert.ok(Math.abs(salePrice(s, back) - birdValue(s, m) * CONFIG.butcher.cuts.breast) < 0.01); assert.notEqual(itemKey(m), itemKey({ ...m, f: undefined }), 'mixes stack apart');
@@ -5071,6 +5071,14 @@ await test('Build 442: a golden hen lays a handful of eggs off one grain; a silk
     k = 0; while (o.sitting && k++ < 10) { S.henNight(s); s.minutes += 1440; } assert.equal(o.hens.length, 2 + Math.min(HC.gift.clutch, HC.perCoop - 2), 'they hatch together');
     for (const c of o.hens.slice(2)) { if (S.isRooster(c)) { if (c.gift) roosterGifts++; } else { hens++; if (c.gift) gifts++; } } }
   assert.equal(roosterGifts, 0); assert.ok(hens > 50 && gifts >= 1 && gifts < hens * 0.2, `${gifts} of ${hens}`);
+});
+await test('Build 444: a bird keeps filling out past plump, for ever: heavier, and worth more at the butcher every few meals (cut meat too); never less than before', async () => {
+  const BC = CONFIG.butcher, s = newFarm(29), B = await import('../src/butcher.js'), sp = Object.values(s.species).find(x => x.genome.family === 'grain'), hen = { look: 1, born: 0, lay: 1, meals: 0, fed: { species: sp.id, q: 0 } };
+  let last = 0, lastKg = 0, at12 = 0; for (let n = 1; n <= 90; n++) { S.eatMeal(s, hen, { species: sp.id, q: 0 }); hen.meals = n; const v = B.birdWorth(s, hen), kg = S.birdKg(hen); assert.ok(v >= last - 1e-9 && kg >= lastKg, `meal ${n}`); if (n === 12) at12 = v; last = v; lastKg = kg; }
+  assert.equal(S.birdBand(hen), 2 + Math.floor((90 - 12) / BC.more.meals)); assert.ok(last > at12 * 2.5, 'worth climbing past plump'); assert.ok(S.birdKg(hen) > 5);
+  assert.equal(S.meatBand(2).name, 'plump'); assert.equal(S.meatBand(3).name, 'heavy'); assert.equal(S.meatBand(3).meals, 18); assert.equal(S.meatBand(20).name, 'huge');
+  const it = B.asMeat(s, hen), whole = salePrice(s, { kind: 'meat', product: 'whole', species: it.species, q: 0, level: it.level, made: s.minutes }); assert.ok(whole > at12 * BC.cuts.whole * 2, 'cut meat keeps its band');
+  assert.ok(B.birdWorth(s, { ...hen, meals: 18 }) - B.birdWorth(s, { ...hen, meals: 12 }) < 6 * S.mealWorth(s, sp.id) * 1.2, 'six meals past plump give back less than they cost (a bird is not a money tap on its own)');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

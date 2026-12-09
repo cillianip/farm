@@ -6,7 +6,7 @@ import { ensureMarket } from './market.js';
 import { CONFIG } from './config.js';
 import { addItem } from './items.js';
 import { birdBand, mealWorth } from './hens.js';
-import { birdValue, earn, formatMoney } from './economy.js';
+import { birdValue, earn, formatMoney, meatBand } from './economy.js';
 
 const fail = msg => ({ ok: false, msg });
 const BC = () => CONFIG.butcher;
@@ -37,7 +37,7 @@ export function leaveButcher(state, at) {
 // Build 336: where birds come to the counter from: the crate in your arms, the crates in the barrow if it waits at the
 // market (and crated birds kept in pockets or the barrow from before). Each lot is a list of birds, each worth its own.
 const invOf = (state, from) => from === 'barrow' ? (state.barrow?.at === 'market' ? state.barrow.slots : null) : from === 'pocket' ? state.inventory : null;
-const asBirds = it => it.kind === 'bcrate' ? it.birds : Array.from({ length: it.qty }, () => ({ fed: { species: it.species, q: it.q || 0 }, meals: CONFIG.butcher.bands[it.level ?? 1].meals }));   // a stack from before: so many alike
+const asBirds = it => it.kind === 'bcrate' ? it.birds : Array.from({ length: it.qty }, () => ({ fed: { species: it.species, q: it.q || 0 }, meals: meatBand(it.level ?? 1).meals }));   // a stack from before: so many alike
 export function birdStacks(state) {
   const out = []; if (state.carrying === 'birds' && state.carriedBirds?.birds.length) out.push({ from: 'carried', slot: 0, birds: state.carriedBirds.birds });
   for (const from of ['barrow', 'pocket']) { const inv = invOf(state, from); if (inv) inv.slots.forEach((it, slot) => { if (it?.kind === 'bird' || it?.kind === 'bcrate') out.push({ from, slot, birds: asBirds(it) }); }); }
