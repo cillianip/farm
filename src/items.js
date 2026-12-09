@@ -56,6 +56,7 @@ export function itemName(it, species) {
   if (it.kind === 'butter') return `${species[it.species]?.name || 'Grain'}-fed butter${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 363: a block, unwrapped
   if (it.kind === 'bpaper') return 'Butter paper';
   if (it.kind === 'churn') return 'Butter churn';
+  if (it.kind === 'cheesevat') return 'Cheese vat';   // Build 436
   if (it.kind === 'barn') return 'Barn';
   if (it.kind === 'cow') return 'Cow';
   if (it.kind === 'bull') return 'Bull';   // Build 316

@@ -1,0 +1,88 @@
+// Build 436: cheese. The cheese vat stands on the kitchen floor, on the power line. Fill it with milk and a pinch of salt (and
+// up to `adds` crops stirred in: herbs, a chilli, saffron), warm it and stop it in the green (how well it sets is its grade),
+// let it set, then cut the curd: few cuts leave big curds and a soft cheese, many a hard one (its firmness, 0 to 1). Drained
+// into the mould it is a wheel. On a shelf in the cave a wheel ages and grows dearer, up to its best (a soft cheese in a few
+// days, a hard one in a couple of weeks), slowly less after; now and then one turns blue. Off the shelf it is food: the van
+// and the shop take it, worth what it had aged to, and it keeps (a soft one a few days, a hard one weeks).
+import { CONFIG } from './config.js';
+import { tileAt } from './world.js';
+import { addItem, removeFromSlot } from './items.js';
+import { inReach, machinePowered } from './sim.js';
+import { salePrice } from './economy.js';
+import { isSpoiled } from './cold.js';
+import { hashString } from './rng.js';
+import { caveShelves } from './cave.js';
+
+const Q = () => CONFIG.kitchen.cheese, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100, sum = l => (l || []).reduce((a, it) => a + it.qty, 0);
+const vatAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'cheesevat' ? o : null; };
+export const vatMilk = o => sum(o?.milk);
+// where it is: filling, warming, setting, ready to cut (worked out from the clock, so it runs while you are away)
+export function vatPhase(state, o) { if (!o?.phase || o.phase === 'fill') return 'fill'; if (o.phase === 'warm') return 'warm'; if (o.phase === 'set') return state.minutes >= o.until ? 'cut' : 'set'; return o.phase; }
+export const vatTemp = (state, o) => o?.phase === 'warm' ? Math.min(Q().overheat, (state.minutes - o.from) / Q().warmMins) : o?.temp ?? 0;
+// fill: milk (never gone off), the salt, a crop stirred in
+export function vatPut(state, x, y, slotIndex) {
+  const o = vatAt(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
+  if (vatPhase(state, o) !== 'fill') return fail('Not while it is on the go');
+  if (it?.kind === 'milk') { if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost'); const room = Q().holds - vatMilk(o); if (room <= 0) return fail(`The vat holds ${Q().holds} bottles`);
+    const k = Math.min(room, it.qty); o.milk = o.milk || []; const h = o.milk.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += k; else o.milk.push({ species: it.species, q: it.q || 0, qty: k }); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} milk` }; }
+  if (it?.kind === 'salt') { if (o.salt) return fail('It has its salt'); removeFromSlot(state.inventory, slotIndex, 1); o.salt = 1; return { ok: true, msg: '', float: 'A pinch of salt' }; }
+  if (it?.kind === 'crop') { o.adds = o.adds || []; if (sum(o.adds) >= Q().adds) return fail(`Up to ${Q().adds} crops stirred in`); const h = o.adds.find(a => a.species === it.species && (a.q || 0) === (it.q || 0)); if (h) h.qty++; else o.adds.push({ species: it.species, q: it.q || 0, qty: 1 }); removeFromSlot(state.inventory, slotIndex, 1); return { ok: true, msg: '', float: `+1 ${state.species[it.species]?.name || 'crop'}` }; }
+  return fail('Milk, salt, or a crop to stir in');
+}
+export function vatStart(state, x, y) {
+  const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'fill') return fail('');
+  if (vatMilk(o) < Q().minMilk) return fail(`At least ${Q().minMilk} bottles of milk`); if (!o.salt) return fail('A pinch of salt first (from the Kitchen supplies sign)');
+  if (!machinePowered(state, x, y)) return fail('No power: the vat warms on the power line');
+  o.phase = 'warm'; o.from = state.minutes; return { ok: true, msg: 'Warming: stop it in the green' };
+}
+// how well it set, from where you stopped the warming: the middle of the green the best
+export function setGrade(temp) {
+  const [a, b] = Q().green, mid = (a + b) / 2, d = Math.abs(temp - mid);
+  if (temp < 0.2) return 0; if (temp >= 1) return 1; if (d <= 0.02) return 5; if (temp >= a && temp <= b) return 4; if (d <= (b - a) / 2 + 0.1) return 3; if (d <= (b - a) / 2 + 0.25) return 2; return 1;
+}
+export function vatStop(state, x, y) {
+  const o = vatAt(state, x, y); if (!o || o.phase !== 'warm') return fail(''); const temp = vatTemp(state, o);
+  o.temp = r2(temp); o.grade = setGrade(temp); o.phase = 'set'; o.until = state.minutes + Q().setMins; delete o.from;
+  return { ok: true, msg: o.grade >= 4 ? 'Just right: it is setting' : temp >= 1 ? 'Too hot: it will be rubbery' : temp < 0.2 ? 'Barely warm: it hardly sets' : 'It is setting' };
+}
+// the warming runs over: left on, it overheats
+export function vatTick(state) { for (const t of state.world.tiles) { const o = t.obj; if (o?.kind === 'cheesevat' && o.phase === 'warm' && state.minutes - o.from >= Q().warmMins * Q().overheat) { o.temp = Q().overheat; o.grade = 1; o.phase = 'set'; o.until = state.minutes + Q().setMins; delete o.from; } } }
+export function vatCut(state, x, y) {
+  const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'cut') return fail(vatPhase(state, o) === 'set' ? 'Still setting' : ''); if (!inReach(state, x, y)) return fail('Too far');
+  if ((o.cuts || 0) >= Q().cuts) return fail('As fine as curd goes'); o.cuts = (o.cuts || 0) + 1; return { ok: true, msg: '', float: `Cut ${o.cuts}` };
+}
+// firmness from the cuts: few, soft; many, hard
+export const firmOf = cuts => r2(Math.max(0.05, Math.min(1, cuts / Q().cuts)));
+export const firmWord = f => f < 0.25 ? 'Soft' : f < 0.5 ? 'Semi-soft' : f < 0.75 ? 'Semi-hard' : 'Hard';
+// a wheel's worth when fresh: its milk, by grade, and what was stirred in
+function freshWorth(state, milk, grade, adds) {
+  const m = milk.reduce((a, b) => a + salePrice(state, { kind: 'milk', species: b.species, q: b.q || 0, made: state.minutes }) * b.qty, 0);
+  const a = (adds || []).reduce((t, b) => t + salePrice(state, { species: b.species, q: b.q || 0 }) * b.qty, 0);
+  return r2((m * Q().mult + a * Q().addValue) * Q().grade[grade ?? 2]);
+}
+export function vatDrain(state, x, y) {
+  const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'cut') return fail(''); if (!(o.cuts > 0)) return fail('Cut the curd first: once for a soft cheese, many times for a hard one');
+  const lead = [...o.milk].sort((a, b) => b.qty - a.qty)[0], firm = firmOf(o.cuts), adds = (o.adds || []).map(a => state.species[a.species]?.name).filter(Boolean);
+  const no = (state.cheeseNo = (state.cheeseNo || 0) + 1), base = freshWorth(state, o.milk, o.grade, o.adds);
+  const name = `${adds.length ? adds.join(' & ') + ' ' : ''}${state.species[lead.species]?.name || 'Grain'}-fed ${firmWord(firm)} Cheese`;
+  const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base, each: base, aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], qty: 1 };
+  if (addItem(state.inventory, wheel)) return fail('Pockets full');
+  Object.assign(o, { milk: [], salt: 0, adds: [], phase: 'fill', cuts: 0 }); delete o.grade; delete o.temp; delete o.until;
+  return { ok: true, msg: '', float: `A ${firmWord(firm).toLowerCase()} wheel` };
+}
+// ---------- ageing ----------
+// when a wheel is at its best, and how much more it is worth then: by its firmness
+export const peakDays = w => Q().age.soft + (Q().age.hard - Q().age.soft) * (w.firm ?? 0.5);
+export const peakMult = w => Q().age.softMult + (Q().age.hardMult - Q().age.softMult) * (w.firm ?? 0.5);
+export const wheelDays = (state, w) => (w.aged || 0) + (w.shelvedAt != null ? (state.minutes - w.shelvedAt) / 1440 : 0);
+export function ageMult(w, days) { const P = peakDays(w), M = peakMult(w); if (days <= P) return 1 + (M - 1) * (days / P); return Math.max(M * Q().age.floor, M * (1 - Q().age.fall * (days - P))); }
+export const wheelWorth = (state, w) => r2((w.base ?? w.each ?? 0) * ageMult(w, wheelDays(state, w)) * (w.blue ? Q().blue.mult : 1));
+export function wheelAgeWords(state, w) { const d = wheelDays(state, w), P = peakDays(w); return `${Math.floor(d)} ${Math.floor(d) === 1 ? 'day' : 'days'}${d >= P - 0.05 ? d > P + 1 ? ' · past its best' : ' · at its best' : ` · best in ${Math.ceil(P - d)}`}`; }
+// off the shelf: what it had aged to becomes its price, and its keeping clock starts
+export function wheelOff(state, w) { const d = wheelDays(state, w), out = { ...w, aged: r2(d), each: wheelWorth(state, w), made: state.minutes }; delete out.shelvedAt; out.name = `${(w.name || 'Cheese').replace(/ \((young|mature|at its best|vintage|ripe)\)$/, '')}${d >= 1 ? ` (${d >= peakDays(w) * 1.25 ? 'vintage' : d >= peakDays(w) * 0.8 ? 'at its best' : 'young'})` : ''}`; if (w.blue && !/^Blue /.test(out.name)) out.name = 'Blue ' + out.name; return out; }
+// each morning, a wheel on a shelf may turn blue: more likely the longer it has aged (never a fresh soft one)
+export function cheeseMorning(state) {
+  let blued = 0; const B = Q().blue, day = Math.floor(state.minutes / 1440);
+  for (const { o } of caveShelves(state)) for (const w of o.wheels) { if (!w || w.blue || (w.firm ?? 0) < B.minFirm) continue; const p = Math.min(B.max, B.perDay * wheelDays(state, w)); if ((hashString(`blue${w.no}:${day}`) % 10000) / 10000 < p) { w.blue = true; blued++; } }
+  return blued;
+}

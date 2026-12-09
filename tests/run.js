@@ -4994,6 +4994,24 @@ await test('Build 435: the cheese cave: bought, dug over days beside the farmhou
   assert.ok(S.shelfPut(s, sh.x, sh.y, 0).ok); assert.equal(s.inventory.slots[0].qty, 1); assert.ok(sh.o.wheels[0]); s.inventory.slots[1] = { kind: 'crop', species: Object.keys(s.species)[0], qty: 1 }; assert.match(S.shelfPut(s, sh.x, sh.y, 1).msg, /Wheels/);
   s.inventory.slots[2] = null; assert.ok(S.shelfTake(s, sh.x, sh.y, 0).ok); assert.ok(!sh.o.wheels[0]);
 });
+await test('Build 436: cheese: the vat on power takes milk and salt (and crops stirred in), warms (stopped in the green for a fine grade), sets, and the cuts decide the firmness of the wheel; on a cave shelf a wheel grows dearer to its best (soft quick, hard slow, dearer), then slowly less; off the shelf it sells at what it aged to', async () => {
+  const { isOwnedFarmland } = await import('../src/world.js'), s = newFarm(1), w = s.world, T = (x, y) => w.tiles[y * w.w + x], sp = Object.keys(s.species)[0];
+  let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2].every(dx => [0, 1].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj && !t.crop; }))) at = { x, y };
+  const { x, y } = at; T(x, y).obj = { kind: 'generator', level: 0, fuel: 5 }; T(x + 1, y).line = true; T(x + 1, y).kfloor = true; T(x + 1, y).obj = { kind: 'cheesevat', ...S.STATIONS.cheesevat.make() }; s.lineRev = (s.lineRev || 0) + 1; s.player.x = x + 1.5; s.player.y = y + 1.5;
+  const o = T(x + 1, y).obj, Q = CONFIG.kitchen.cheese, milk = { kind: 'milk', species: sp, q: 0, qty: 8, made: s.minutes };
+  const make = (stopAt, cuts) => { s.inventory.slots[0] = { ...milk }; s.inventory.slots[1] = { kind: 'salt', qty: 1 }; assert.ok(S.vatPut(s, x + 1, y, 0).ok); assert.ok(S.vatPut(s, x + 1, y, 1).ok);
+    assert.ok(S.vatStart(s, x + 1, y).ok, 'warming'); s.minutes += Math.round(Q.warmMins * stopAt); assert.ok(S.vatStop(s, x + 1, y).ok); assert.match(S.vatCut(s, x + 1, y).msg, /setting/); s.minutes += Q.setMins;
+    for (let k = 0; k < cuts; k++) assert.ok(S.vatCut(s, x + 1, y).ok); const r = S.vatDrain(s, x + 1, y); assert.ok(r.ok, r.msg); const k = s.inventory.slots.findIndex(i => S.isWheel(i)); const wl = s.inventory.slots[k]; s.inventory.slots[k] = null; return wl; };
+  const soft = make((Q.green[0] + Q.green[1]) / 2, 2), hard = make((Q.green[0] + Q.green[1]) / 2, 12), hot = make(1.1, 6);
+  assert.ok(soft.firm < 0.25 && hard.firm === 1, 'firmness from the cuts'); assert.ok(soft.grade >= 4 && hot.grade <= 1, 'the warming decides the grade'); assert.ok(hot.base < soft.base);
+  assert.ok(soft.base > 0 && /Soft Cheese/.test(soft.name) && /Hard Cheese/.test(hard.name));
+  // ageing: soft at its best in a few days, hard in about two weeks, worth more
+  const at0 = s.minutes, wS = { ...soft, shelvedAt: at0 }, wH = { ...hard, shelvedAt: at0 };
+  s.minutes = at0 + S.peakDays(wS) * 1440; const sBest = S.wheelWorth(s, wS); s.minutes = at0 + S.peakDays(wH) * 1440; const hBest = S.wheelWorth(s, wH);
+  assert.ok(Math.abs(sBest / soft.base - S.peakMult(wS)) < 0.02 && Math.abs(hBest / hard.base - Q.age.hardMult) < 0.02, 'their best'); assert.ok(S.peakMult(wS) < S.peakMult(wH)); assert.ok(S.peakDays(wH) > 2.5 * S.peakDays(wS));
+  s.minutes = at0 + (S.peakDays(wH) + 10) * 1440; assert.ok(S.wheelWorth(s, wH) < hBest, 'past its best, less'); const off = S.wheelOff(s, wH); assert.equal(off.each, S.wheelWorth(s, wH)); assert.ok(!('shelvedAt' in off));
+  assert.ok(S.freshness(off, s.minutes) === 1 && S.freshness(off, s.minutes + 1440 * (Q.keep.hard.spoil + 1)) === 0, 'it keeps weeks, then not');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

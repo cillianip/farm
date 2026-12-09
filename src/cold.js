@@ -12,7 +12,8 @@ import { riseRate } from './bakery.js';
 const K = () => CONFIG.kitchen, DAY = 1440;
 const fail = msg => ({ ok: false, msg });
 // how long it keeps, or null for what keeps for ever: {fresh, spoil} in days, fridge: how fast it ages in one
-export const keepOf = it => it?.kind === 'slice' ? K().keep.slice : it?.kind === 'chopped' ? K().keep.chopped : it?.kind === 'meat' ? K().keep.meat : it?.kind === 'milk' ? K().keep.milk : it?.kind === 'butter' ? K().keep.butter : it?.kind === 'dish' || it?.kind === 'loose' ? K().keep[it.dish] || null : null;
+export const keepOf = it => it?.kind === 'dish' && it.dish === 'cheese' ? K().cheese.keep[(it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard'] : keepOf0(it);   // Build 436: a soft cheese keeps days, a hard one weeks
+const keepOf0 = it => it?.kind === 'slice' ? K().keep.slice : it?.kind === 'chopped' ? K().keep.chopped : it?.kind === 'meat' ? K().keep.meat : it?.kind === 'milk' ? K().keep.milk : it?.kind === 'butter' ? K().keep.butter : it?.kind === 'dish' || it?.kind === 'loose' ? K().keep[it.dish] || null : null;
 export const ageOf = (it, now) => it?.made == null ? 0 : Math.max(0, now - it.made) / DAY;   // in days
 // 1 fresh, falling to 0 as it spoils: the share of its price it still fetches, like a crop past ripe
 export function freshness(it, now) { const P = keepOf(it); if (!P) return 1; const a = ageOf(it, now); return a <= P.fresh ? 1 : Math.max(0, 1 - (a - P.fresh) / (P.spoil - P.fresh)); }

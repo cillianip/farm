@@ -5,6 +5,7 @@
 import { CONFIG } from './config.js';
 import { tileAt, CAVE, caveRoomX, isCleared, START_CHUNKS } from './world.js';
 import { dayOf, inReach } from './sim.js';
+import { wheelOff } from './cheese.js';
 
 const C = () => CONFIG.cave, fail = msg => ({ ok: false, msg });
 export const caveOf = state => state.cave || null;
@@ -72,6 +73,6 @@ export function shelfPut(state, x, y, slotIndex, place = null) {
 }
 export function shelfTake(state, x, y, i) {
   const o = shelfAt(state, x, y); if (!o?.wheels[i]) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
-  const it = { ...o.wheels[i] }; delete it.shelvedAt; const k = state.inventory.slots.findIndex(v => !v); if (k < 0) return fail('Pockets full');
+  const it = wheelOff(state, o.wheels[i]), k = state.inventory.slots.findIndex(v => !v); if (k < 0) return fail('Pockets full');   // Build 436: priced at what it aged to
   state.inventory.slots[k] = it; o.wheels[i] = null; return { ok: true, msg: '', float: 'Taken' };
 }

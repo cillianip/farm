@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 436, lines: ["The cheese vat: milk and salt in, warm it and stop in the green,", "let it set, then cut the curd: a few cuts soft, many hard. Out comes a wheel", "Wheels age on the cave's shelves, dearer up to their best;", "now and then one turns blue"] },
   { build: 435, lines: ["The cheese cave: bought in the kitchen's catalogue, dug in three days beside", "the farmhouse; down its hatch, a lantern-lit stone cave with shelves for cheese", "Each land deed you own lets you dig another room down there"] },
   { build: 434, lines: ["The egg a hen sits on shows beside the nest, marked hatching: it can't be taken"] },
   { build: 433, lines: ["Taking eggs takes them all again: leaving one for a hen to sit on is your choice", "The coop says which egg the sitting hen has, and how to get chicks"] },

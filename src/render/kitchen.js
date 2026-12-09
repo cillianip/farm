@@ -1,5 +1,6 @@
 // The kitchen's art (Build 242): quarry-tile floor, the iron range with its copper pot, jam jars under your label, the
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
+import { wheelIcon } from './cave.js';   // Build 436
 import { pixelDrawer, makeCanvas, hsl } from './palette.js';
 import { drawText } from './font.js';
 import { roadSignSprite } from './sprites.js';
@@ -205,6 +206,18 @@ export function millSprite(full = false, made = null, frame = 0) {
     P.rect(6, 16, 4, 1, wd); P.rect(7, 17, 2, 2, wl);   // the chute
     P.rect(5, 19, 6, 6, '#c9b38a'); P.rect(5, 19, 6, 1, '#e2d2ae'); P.rect(10, 20, 1, 5, '#a08a62'); P.rect(5, 24, 6, 1, '#a08a62');   // the sack
     if (made) { P.rect(5, 18, 6, 2, tint(made, 0.06)); P.rect(6, 17, 4, 1, tint(made, 0.12)); P.px(9, 19, tint(made, -0.08)); }
+  });
+}
+// Build 436: the cheese vat (16×24): a steel vat on four legs, a wooden paddle across it; what is in it shows: nothing,
+// milk, milk steaming as it warms, the set curd, or the curd cut (finer lines the more cuts)
+export function cheeseVatSprite(look = 'empty', cuts = 0, frame = 0) {
+  return sprite(`cvat${look}${Math.min(12, cuts)}:${look === 'warm' ? frame % 4 : 0}`, 16, 24, P => {
+    P.rect(2, 22, 12, 2, 'rgba(30,20,10,0.25)'); for (const x of [2, 12]) P.rect(x, 16, 2, 7, '#7d8a92');
+    P.rect(1, 8, 14, 9, '#b9c4cc'); P.rect(1, 8, 14, 1, '#e3e9ee'); P.rect(1, 16, 14, 1, '#7d8a92'); P.rect(1, 8, 1, 9, '#d3dbe1'); P.rect(14, 8, 1, 9, '#8f9aa2');
+    const inside = { empty: '#4a535b', milk: '#f6f4ee', warm: '#fbf6e6', set: '#f1e6bf', cut: '#efe2b4' }[look] || '#4a535b'; P.rect(2, 9, 12, 3, inside);
+    if (look === 'cut') { const n = Math.max(1, Math.round(cuts / 3)), step = Math.max(1, Math.floor(12 / (n + 1))); for (let k = 1; k <= n; k++) P.rect(2 + k * step, 9, 1, 3, '#cdbb85'); if (cuts >= 6) P.rect(2, 10, 12, 1, '#cdbb85'); }
+    if (look === 'warm') for (let k = 0; k < 3; k++) { const yy = 6 - ((frame + k) % 4); P.px(4 + k * 4, yy, 'rgba(255,255,255,0.7)'); P.px(5 + k * 4, yy - 1, 'rgba(255,255,255,0.5)'); }
+    P.rect(0, 9, 16, 1, '#8a5a32'); P.rect(12, 4, 1, 6, '#8a5a32'); P.rect(11, 3, 3, 2, '#a06a3c');   // the paddle
   });
 }
 // Build 363: the butter churn (16×24): an oak barrel on a stand, bound with iron, a crank on its side turned by a small
@@ -688,6 +701,7 @@ export function bakeryLook(S, state, o, frame = 0) {
   if (o.kind === 'cutboard' && o.pie) return cutboardSprite('pie', [o.pie.tint || [38, 0.4, 0.82], o.pie.hue || null], ['closed', 'vented', 'lattice', 'open'].indexOf(o.pie.lid), 16);   // Build 294
   if (o.kind === 'cutboard') return cutboardSprite(o.bread ? o.bread.dish : o.chop ? 'chop' : null, o.bread?.colours || (o.chop ? S.choppedItem(state, o.chop.species, 0, 1).colours : null), o.chop ? S.chopDone(o) : Math.min(6, S.cutsIn(o)), (o.parts || []).flat().reduce((a, [, w]) => a + w, 0));   // Build 251
   if (o.kind === 'churn') return churnSprite((o.milk || []).length > 0, (o.out || []).length > 0, frame);   // Build 363
+  if (o.kind === 'cheesevat') { const ph = S.vatPhase(state, o); return cheeseVatSprite(ph === 'fill' ? ((o.milk || []).length ? 'milk' : 'empty') : ph, o.cuts || 0, frame); }   // Build 436
   if (o.kind === 'mill') return millSprite(S.grainIn(o) > 0, S.flourIn(o) ? S.mixTint(state, o.out) : null, frame);
   if (o.kind === 'crock') { const st = S.crockStage(o); return crockSprite(st === 'empty' ? ((o.pressed || 0) >= 2 ? 'pulp' : o.fruit?.length ? 'fruit' : 'empty') : st, st === 'live' ? Math.min(3, Math.ceil((o.yeast || 0) / 13)) : 0, frame % 2); }
   if (o.kind === 'bowl') { const n = S.doughIn(o), c = n ? S.mixTint(state, o.flour) : null, p = o.proof || 0; return bowlSprite(!n ? 'empty' : (o.knead || 0) >= 100 ? 'rise' : o.knead ? 'dough' : o.water ? 'wet' : 'flour', (o.knead || 0) >= 100 ? (p > 125 ? 1 : p > 110 ? 2 : Math.min(4, 1 + Math.floor(p / 28))) : 0, c); }
@@ -706,7 +720,8 @@ export function kitchenIcon(it) {
     case 'butter': return butterIcon();   // Build 363
     case 'bpaper': return bpaperIcon();
     case 'churn': return square('churn', churnSprite(true, true, 0));
-    case 'dish': return it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
+    case 'cheesevat': return square('cheesevat', cheeseVatSprite('milk', 0, 0));   // Build 436
+    case 'dish': return it.dish === 'cheese' ? wheelIcon(it.blue ? 'blue' : (it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard') : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262
     case 'blender': return blenderIcon();   // Build 266

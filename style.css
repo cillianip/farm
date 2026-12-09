@@ -1014,3 +1014,7 @@ button.small.done { background: #cfe6a8; }
 /* Build 434: the egg under a sitting hen, beside the nest: shown, and locked */
 .pslot.hatching { opacity: .7; outline: 2px dashed #c9a86c; outline-offset: -3px; cursor: default; pointer-events: none; position: relative; } .pslot.hatching canvas { filter: saturate(.6); }
 .pslot .hatch-tag { position: absolute; left: 0; right: 0; bottom: -2px; font-size: 6px; text-align: center; color: #fff4d6; background: rgba(59,35,20,.85); padding: 1px 0; }
+/* Build 436: the cheese vat's warming meter */
+.cv-meter { position: relative; height: 14px; background: linear-gradient(90deg, #cfe3ee, #f6e9b8 60%, #e8a07a); border: 2px solid #5a4a36; margin: 4px 0 6px; }
+.cv-meter .cv-green { position: absolute; top: 0; bottom: 0; background: rgba(95,170,70,0.75); } .cv-meter .cv-hot { position: absolute; top: 0; bottom: 0; width: 2px; background: #c0392b; }
+.cv-meter b { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #3b2314; }
