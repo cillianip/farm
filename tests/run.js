@@ -2853,7 +2853,7 @@ await test('Build 238: credit: a real loan paid off in time raises it (a lower r
 });
 await test('Build 240: your name in town: a late loan knocks it two steps and the stall\'s reputation too, clearing it gives one back; contracts and stall days lift it; shaky shuts the Vault, poor the cellar and the bulk orders', async () => {
   const { placeOrder } = await import('../src/catalog.js'), BK = await import('../src/bank.js'), CZ = await import('../src/casino.js');
-  const s = newFarm(12); s.lifetime = 200000; s.money = 0; s.market.rep = 40; placeOrder(s, 'loan:250');
+  const s = newFarm(12); s.lifetime = 300000; s.money = 0; s.market.rep = 40; placeOrder(s, 'loan:250');
   s.minutes = (CONFIG.loan.graceDays + 1) * 1440 + 20 * 60; s.loan.day = 0; S.sleep(s);
   assert.equal(BK.creditOf(s), -2); assert.equal(s.market.rep, 40 - CONFIG.loan.credit.stallHit, 'word got round the square'); assert.equal(BK.creditWord(s), 'poor');
   assert.ok(CZ.repBarred(s, 'vault') && CZ.repBarred(s, 'cellar') && !CZ.vaultOpen(s)); s.market.at = true; s.market.room = 'square'; assert.match(CZ.goDown(s).msg, /doorman/);
@@ -2905,14 +2905,14 @@ await test('Build 242: the kitchen: shown once the farm has sold enough, opened 
   assert.ok(b.balance < a.balance, `roots spoil a jam: ${a.balance} vs ${b.balance}`); assert.match(b.name, /&/);
 });
 await test('Build 244: the kitchen\'s pieces lift whole: a crate with its jars, a stove with its pot (off the heat), the sign; a stove goes back down only on the kitchen floor (Build 275: the van stop only beside it)', async () => {
-  const CAT = await import('../src/catalog.js'); const s = newFarm(31); s.lifetime = 20000; s.money = 9000; const W = s.world;
+  const CAT = await import('../src/catalog.js'); const s = newFarm(31); s.lifetime = 30000; s.money = 9000; const W = s.world;
   const K = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(K.placed && K.stop);
   const crate = W.tiles[K.crate.y * W.w + K.crate.x].obj; crate.items = [{ kind: 'dish', name: 'Tomato Jam', grade: 2, each: 8, qty: 6 }];
   s.player.x = K.crate.x + 0.5; s.player.y = K.crate.y + 1.2; assert.ok(S.pickUpCrate(s, K.crate.x, K.crate.y).ok); assert.equal(s.carriedCrate.items[0].qty, 6, 'jars and all'); s.carrying = null; s.carriedCrate = null;
   s.player.x = K.stop.x + 0.5; s.player.y = K.stop.y - 0.5; assert.ok(!S.pickUpThing(s, K.stop.x, K.stop.y).ok, 'the van does not lift (Build 277)');
 });
 await test('Build 245: the sugar works turns root crops into sugar by their sweetness; sugar in the pot sweetens a jam and helps it set; no sugar added, the label says so; a belt brings it root crops and leaves the rest', async () => {
-  const CAT = await import('../src/catalog.js'); const s = newFarm(41); s.lifetime = 20000; s.money = 9000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  const CAT = await import('../src/catalog.js'); const s = newFarm(41); s.lifetime = 30000; s.money = 9000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
   const K = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(K.placed);
   const beet = CAT.seedSpecies(s, 'beetroot'), straw = CAT.seedSpecies(s, 'strawberry'), blue = CAT.seedSpecies(s, 'blueberry'), carrot = byName(s, 'Carrot');
   // power: a generator beside the floor, line under the whole floor
@@ -2963,7 +2963,7 @@ await test('Build 247: a fuel tank keeps its generator topped up (Build 315: the
   const before = tile(X, Y).obj.fuel; tile(X, Y).obj.run = 0; s.minutes = (S.dayOf(s) - 1) * 1440 + 22 * 60; tile(X, Y).obj.off = true; S.sleep(s); assert.equal(tile(X, Y).obj.fuel, before, 'off all day burns nothing'); assert.equal(tile(X + 1, Y).obj.fuel, 45, 'burned, and topped up from the tank');
 });
 await test('Build 248: bread end to end: grain milled to its own flour, yeast started from fruit and grown on sugar, a dough mixed, kneaded, risen, shaped, baked golden, bagged and taken by the van; flour decides what rises', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(71); s.lifetime = 20000; s.money = 20000; s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  const CAT = await import('../src/catalog.js'), s = newFarm(71); s.lifetime = 30000; s.money = 20000; s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
   const K = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(K.placed); for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true;
   const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev++;
   s.inventory.slots = s.inventory.slots.map(() => null); const slot = f => s.inventory.slots.findIndex(it => it && f(it)), give = it => assert.equal(addItem(s.inventory, it), 0, 'room'), at = (x, y) => { s.player.x = x + 0.5; s.player.y = y + 1.2; };
@@ -3009,7 +3009,7 @@ await test('Build 250: every dish scales with its crops: a dear crop always make
   for (let g = 0; g < 4; g++) assert.ok(S.BREADS.flat.mults[g] > S.GRADES[g].mult && S.BREADS.flat.mults[g] < S.BREADS.loaf.mults[g]);
 });
 await test('Build 251: the cutting board: bread is cut where you like, thin to thick, taken off and eaten; a big end stays, an uncut loaf goes back in its bag; and cooking always adds a share, however dear the crop', async () => {
-  const CAT = await import('../src/catalog.js'), { deserialize, serialize } = await import('../src/save.js'), s = newFarm(74); s.lifetime = 20000; s.money = 20000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
+  const CAT = await import('../src/catalog.js'), { deserialize, serialize } = await import('../src/save.js'), s = newFarm(74); s.lifetime = 30000; s.money = 20000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
   s.inventory.slots = s.inventory.slots.map(() => null); const slot = f => s.inventory.slots.findIndex(it => it && f(it)), give = it => assert.equal(addItem(s.inventory, it), 0, 'room');
   give({ kind: 'cutboard', qty: 1 }); s.player.x = X + 0.5; s.player.y = Y + 1.2; assert.ok(S.useItem(s, slot(it => it.kind === 'cutboard'), X, Y).ok); const o = tile(X, Y).obj; assert.equal(o.kind, 'cutboard');
   const loaf = { kind: 'dish', dish: 'loaf', name: 'Wheat Loaf', grade: 2, each: 9, colours: [[34, 0.6, 0.5]], label: "x's Farm" }; give({ kind: 'dish', dish: 'jam', name: 'Jam', grade: 2, each: 5, qty: 1 }); assert.equal(S.putOnBoard(s, X, Y, slot(it => it.dish === 'jam')).ok, false, 'no jam'); s.inventory.slots[slot(it => it.dish === 'jam')] = null;
@@ -3026,7 +3026,7 @@ await test('Build 251: the cutting board: bread is cut where you like, thin to t
   for (const p of [500, 5000, 1e5, 1e7]) assert.ok(S.cookedWorth(p, 3) >= p * 1.5 - 0.01, 'half as much again: ' + p); assert.ok(S.cookedWorth(400, 3) < 620); let last = 0; for (let p = 1; p < 5000; p += 3) { const v = S.gainOn(p); assert.ok(v > last); last = v; }
 });
 await test('Build 252: shelf life: cooked food ages wherever it lies and pays less as it does, a freezer stops it, dough rises slowly in a fridge overnight and bakes better, the van takes 12 of a dish, mouldy bread is compost', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(75); s.lifetime = 20000; s.money = 20000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, KC = CONFIG.kitchen;
+  const CAT = await import('../src/catalog.js'), s = newFarm(75); s.lifetime = 30000; s.money = 20000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, KC = CONFIG.kitchen;
   for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev++;
   s.inventory.slots = s.inventory.slots.map(() => null); const slot = f => s.inventory.slots.findIndex(it => it && f(it)), give = it => assert.equal(addItem(s.inventory, it), 0, 'room');
   for (const [i, kind] of ['fridge', 'freezer'].entries()) { give({ kind, qty: 1 }); s.player.x = X + i + 0.5; s.player.y = Y + 1.2; const r = S.useItem(s, slot(it => it.kind === kind), X + i, Y); assert.ok(r.ok, r.msg); assert.equal(tile(X + i, Y).obj.slots.length, KC[kind].slots); }
@@ -3071,7 +3071,7 @@ await test('Build 253: the planting plan: planters change crop together from the
   const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X].obj.crop, carrot.id);
 });
 await test('Build 254: the jam line: belts carry anything; crops into the kettle, sugar off the sugar works, jam into the packer, jars out of a chest on the line, and packed into the van\'s crate, with no hands; what is missing is said', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(77); s.lifetime = 20000; s.money = 50000; s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen;
+  const CAT = await import('../src/catalog.js'), s = newFarm(77); s.lifetime = 30000; s.money = 50000; s.player.name = 'Cillian'; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen;
   let X = 0, Y = 0; for (let y = 3; y < W.h - 6 && !X; y++) for (let x = 2; x < W.w - 14; x++) { let ok = true; for (let dy = -1; dy <= 3 && ok; dy++) for (let dx = 0; dx <= 12; dx++) { const t = tile(x + dx, y + dy); if (!t || t.t !== 'grass' || t.obj) { ok = false; break; } } if (ok) { X = x; Y = y; break; } } assert.ok(X, 'room');
   const put = (x, y, obj) => { const t = tile(x, y); t.tilled = false; t.crop = null; t.kfloor = true; t.line = true; t.obj = obj; return t.obj; }, belt = (x, y, d) => { const t = tile(x, y); t.tilled = false; t.crop = null; t.belt = true; t.bdir = d; t.line = true; };
   for (let dx = 0; dx <= 12; dx++) tile(X + dx, Y + 1).line = true; put(X + 12, Y + 1, { kind: 'generator', fuel: 45, level: 2 });
@@ -3099,7 +3099,7 @@ await test('Build 254: the jam line: belts carry anything; crops into the kettle
   const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X + 2].obj.kind, 'kettle');
 });
 await test('Build 255: the bread line: grain into the mill, flour into the mixer, dough through the proofer and the belt oven, bagged and into the crate with no hands; yeast grows by itself; the water follows the flour; as good and as dear as by hand', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(78); s.lifetime = 20000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, wheat = CAT.seedSpecies(s, 'wheat'), barley = CAT.seedSpecies(s, 'barley');
+  const CAT = await import('../src/catalog.js'), s = newFarm(78); s.lifetime = 30000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, wheat = CAT.seedSpecies(s, 'wheat'), barley = CAT.seedSpecies(s, 'barley');
   let X = 0, Y = 0; for (let y = 3; y < W.h - 6 && !X; y++) for (let x = 2; x < W.w - 18; x++) { let ok = true; for (let dy = 0; dy <= 3 && ok; dy++) for (let dx = 0; dx <= 16; dx++) { const t = tile(x + dx, y + dy); if (!t || t.t !== 'grass' || t.obj) { ok = false; break; } } if (ok) { X = x; Y = y; break; } } assert.ok(X, 'room');
   const put = (x, y, obj) => { const t = tile(X + x, Y + y); t.tilled = false; t.crop = null; t.kfloor = true; t.line = true; t.obj = obj; return obj; }, belt = (x, y, d = 1) => { const t = tile(X + x, Y + y); t.tilled = false; t.crop = null; t.belt = true; t.bdir = d; t.line = true; }, mk = k => ({ kind: k, ...S.STATIONS[k].make() });
   for (let dx = 0; dx <= 16; dx++) for (const dy of [0, 1, 2]) tile(X + dx, Y + dy).line = true; put(16, 1, { kind: 'generator', fuel: 45, level: 2 }); put(16, 2, { kind: 'generator', fuel: 45, level: 2 });
@@ -3124,7 +3124,7 @@ await test('Build 255: the bread line: grain into the mill, flour into the mixer
   s.inventory.slots[0] = { kind: 'tray', name: 'x', dough: { ...d0, baked: 0, proof: 10 }, qty: 1 }; pf.trays = []; assert.ok(S.loadFactory(s, X + 4, Y, 0).ok); assert.equal(pf.trays.length, 1); s.inventory.slots[0] = { kind: 'tray', name: 'x', fz: s.minutes + 99, dough: { ...d0, baked: 0 }, qty: 1 }; ov.trays = []; assert.equal(S.loadFactory(s, X + 6, Y, 0).ok, false, 'frozen');
 });
 await test('Build 256: chopping: crops on the board take two cuts each and come off chopped; chopped ones cook faster and make a dearer jam and bread, go off, keep longer in a fridge; the chopper does it off a belt', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(79); s.lifetime = 20000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, straw = CAT.seedSpecies(s, 'strawberry'), wheat = CAT.seedSpecies(s, 'wheat'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
+  const CAT = await import('../src/catalog.js'), s = newFarm(79); s.lifetime = 30000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, straw = CAT.seedSpecies(s, 'strawberry'), wheat = CAT.seedSpecies(s, 'wheat'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
   for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev = (s.lineRev || 0) + 1;
   s.inventory.slots = s.inventory.slots.map(() => null); const inv = s.inventory.slots, slot = f => s.inventory.slots.findIndex(it => it && f(it)); tile(X, Y).obj = { kind: 'cutboard', ...S.STATIONS.cutboard.make() }; const o = tile(X, Y).obj;
   inv[0] = { kind: 'crop', species: straw.id, q: 1, qty: 12 }; assert.ok(S.putOnBoard(s, X, Y, 0, 99).ok); assert.equal(o.chop.cuts.length, 12); assert.equal(inv[0], null); assert.equal(S.takeChopped(s, X, Y).ok, false); inv[1] = { kind: 'dish', dish: 'loaf', name: 'l', grade: 2, each: 1, qty: 1 }; assert.equal(S.putOnBoard(s, X, Y, 1).ok, false, 'taken'); inv[1] = null;
@@ -3157,7 +3157,7 @@ await test('Build 257: as many flavours as you like: up to as much stirred in as
   const mx = { kind: 'mixer', ...S.STATIONS.mixer.make(), set: { s0: 2, s1: 1, s2: 1, s3: 3 } }; for (const [sp, side] of [[straw, 0], [blue, 1], [chil, 2], [wheat, 3]]) S.factoryTake(s, mx, [{ species: sp.id, q: 0, qty: 9 }], side); assert.deepEqual(mx.extra.map(p => p.qty).sort(), [1, 1, 2, 3]);
 });
 await test('Build 258: the kitchen\'s ladder: each rung opens on what the one before sold at Good or better, a machine costs more for each you have, Poor food is refused and composted, the usual makes a Good loaf in two presses, an older kitchen keeps everything', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(81); s.lifetime = 20000; s.money = 500000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, K = CAT.placeOrder(s, 'kitchen').kitchen, item = id => CAT.kitchenItems(s).find(i => i.id === id), cr = tile(K.crate.x, K.crate.y).obj;
+  const CAT = await import('../src/catalog.js'), s = newFarm(81); s.lifetime = 30000; s.money = 500000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, K = CAT.placeOrder(s, 'kitchen').kitchen, item = id => CAT.kitchenItems(s).find(i => i.id === id), cr = tile(K.crate.x, K.crate.y).obj;
   const jam = (grade, qty) => ({ kind: 'dish', dish: 'jam', name: 'Jam ' + grade, grade, each: 4, qty }), bread = (grade, qty) => ({ kind: 'dish', dish: 'loaf', name: 'Loaf', grade, each: 9, made: s.minutes, qty }), night = items => { s.minutes = (S.dayOf(s) - 1) * 1440 + 18 * 60; s.van.bed = [{ items }]; return S.sleep(s).van; };
   assert.equal(item('stove').blocked, null); assert.equal(item('cutboard').blocked, null, 'chopping is for jam too'); for (const id of ['kettle', 'packer', 'mill', 'oven', 'mixer', 'bakery']) assert.match(item(id).blocked, /Needs|Open/, id); assert.equal(CAT.placeOrder(s, 'kettle').ok, false);
   // only Good and better counts; Poor isn't taken
@@ -3176,11 +3176,11 @@ await test('Build 258: the kitchen\'s ladder: each rung opens on what the one be
   const old = JSON.parse(serialize(s)); old.build = 257; old.kitchen = { on: true, book: {} }; const op = openSave(JSON.stringify(old), old.savedAt).state; assert.equal(S.rungBlock(op, 'mixer'), null); assert.equal(CAT.kitchenItems(op).find(i => i.id === 'bakery'), undefined); const fresh = openSave(serialize(s), Date.now()).state; assert.equal(fresh.kitchen.all, undefined);
 });
 await test('Build 259: each rung of the kitchen shows its how-to card once when it opens, every station has one, an older kitchen isn\'t shown any by itself', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(82); s.lifetime = 20000; s.money = 50000; assert.equal(S.newCard(s), null); CAT.placeOrder(s, 'kitchen'); assert.deepEqual(S.newCard(s), { id: 'jam', card: ['jam', 'hand'] }); S.cardSeen(s, 'jam'); assert.equal(S.newCard(s), null); s.kitchen.sold = { jam: 100 }; assert.equal(S.newCard(s).id, 'jamline'); S.cardSeen(s, 'jamline'); s.kitchen.sold.jam = 500; assert.equal(S.newCard(s), null, 'not until its fee is paid'); s.kitchen.rungs = { bakery: true }; assert.deepEqual(S.newCard(s).card, ['bread', 'hand']); s.kitchen.all = true; assert.equal(S.newCard(s), null);
+  const CAT = await import('../src/catalog.js'), s = newFarm(82); s.lifetime = 30000; s.money = 50000; assert.equal(S.newCard(s), null); CAT.placeOrder(s, 'kitchen'); assert.deepEqual(S.newCard(s), { id: 'jam', card: ['jam', 'hand'] }); S.cardSeen(s, 'jam'); assert.equal(S.newCard(s), null); s.kitchen.sold = { jam: 100 }; assert.equal(S.newCard(s).id, 'jamline'); S.cardSeen(s, 'jamline'); s.kitchen.sold.jam = 500; assert.equal(S.newCard(s), null, 'not until its fee is paid'); s.kitchen.rungs = { bakery: true }; assert.deepEqual(S.newCard(s).card, ['bread', 'hand']); s.kitchen.all = true; assert.equal(S.newCard(s), null);
   for (const R of S.rungs()) for (const id of R.items) if (S.STATIONS[id] && !['fridge', 'freezer'].includes(id)) assert.ok(S.HOWTO[id], id);
 });
 await test('Build 260: the problem list: what has stopped and why, what soon will; switched off, paused or waiting for its feed is no problem; like ones count together', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(83); s.lifetime = 20000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, P = () => S.problems(s), has = re => P().find(p => re.test(p.name + ': ' + p.msg)); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60;
+  const CAT = await import('../src/catalog.js'), s = newFarm(83); s.lifetime = 30000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, P = () => S.problems(s), has = re => P().find(p => re.test(p.name + ': ' + p.msg)); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60;
   assert.equal(P().length, 0, JSON.stringify(P()));
   for (let dx = 0; dx < K.w; dx++) tile(X + dx, Y).line = true; tile(X, Y).obj = { kind: 'packer', ...S.STATIONS.packer.make(), box: [S.goodsPile({ kind: 'loose', dish: 'jam', name: 'J', grade: 2, each: 1 }, 3)] }; tile(X + 1, Y).obj = { kind: 'kettle', ...S.STATIONS.kettle.make() }; s.lineRev = (s.lineRev || 0) + 1; tickMinutes(s, 1); assert.ok(has(/Packer: no power/)); assert.ok(has(/kettle: no power/));
   const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; gt.line = true; s.lineRev++; tickMinutes(s, 1); assert.ok(has(/Packer: no jars/)); assert.equal(has(/kettle/), undefined, 'waiting for crops is not a problem'); tile(X, Y).obj.off = true; s.lineRev++; tickMinutes(s, 1); assert.equal(P().length, 0, 'switched off is not');
@@ -3194,7 +3194,7 @@ await test('Build 260: the problem list: what has stopped and why, what soon wil
   const c = tile(X - 2, Y); const b = W.tiles.find(t => t.tilled); b.crop = { speciesId: wheat.id, growth: 30, health: 20, dead: false, plantedAt: 0, harvests: 0 }; assert.equal(has(/close to dying/).k, 'soon'); const L = P(); assert.ok(L.findIndex(p => p.k === 'soon') >= L.filter(p => p.k === 'stop').length, 'stopped first');
 });
 await test('Build 261: the book keeps the recipes you pick and the last few you tried; a machine is set like a kept one, sized to its batch, each crop from the belt that carries it', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(84); s.lifetime = 20000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, straw = CAT.seedSpecies(s, 'strawberry'), blue = CAT.seedSpecies(s, 'blueberry'), pea = CAT.seedSpecies(s, 'pea'), wheat = CAT.seedSpecies(s, 'wheat');
+  const CAT = await import('../src/catalog.js'), s = newFarm(84); s.lifetime = 30000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, straw = CAT.seedSpecies(s, 'strawberry'), blue = CAT.seedSpecies(s, 'blueberry'), pea = CAT.seedSpecies(s, 'pea'), wheat = CAT.seedSpecies(s, 'wheat');
   // by hand: 4 strawberry, 2 blueberry, 2 sugar, off at 78
   const cook = (pot, sugar, done) => { tile(X, Y).obj = { kind: 'stove', ...S.STATIONS.stove.make(), pot, sugar, done, heat: 2, slowShare: 0 }; const r = S.takeOff(s, X, Y); assert.ok(r.ok, r.msg); return tile(X, Y).obj.ready.name; };
   const name = cook([{ species: straw.id, q: 0, qty: 4 }, { species: blue.id, q: 0, qty: 2 }], 2, 78), book = s.kitchen.book; assert.deepEqual(book[name].mix, { crops: [[straw.id, 4, 0], [blue.id, 2, 0]], sugar: 2, heat: 2, until: 78 }); assert.ok(!book[name].kept, 'not by itself'); assert.equal(S.keptRecipes(s).length, 0);
@@ -3212,7 +3212,7 @@ await test('Build 261: the book keeps the recipes you pick and the last few you 
   book.Old = { dish: 'jam', made: 3, best: 2, day: 1, each: 4 }; assert.equal(S.keepRecipe(s, 'Old').ok, false); S.noteDish(s, { ...J, name: 'Old', grade: 1, score: 0.6 }, 1, [], [], {}); assert.equal(book.Old.best, 2);
 });
 await test('Build 262: soup: water makes it soup once the ladder opens it; cut sizes; each pile softens by its size; richness, salt, croutons from stale bread; ladled into tubs that go off', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(91); s.lifetime = 20000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, sp = k => CAT.seedSpecies(s, k), carrot = sp('carrot'), potato = sp('potato'), onion = sp('onion'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
+  const CAT = await import('../src/catalog.js'), s = newFarm(91); s.lifetime = 30000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, sp = k => CAT.seedSpecies(s, k), carrot = sp('carrot'), potato = sp('potato'), onion = sp('onion'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
   for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev = (s.lineRev || 0) + 1;
   s.inventory.slots = s.inventory.slots.map(() => null); const inv = s.inventory.slots, slot = f => inv.findIndex(it => it && f(it));
   // the board: keep chopping and it gets finer
@@ -3252,7 +3252,7 @@ await test('Build 262: soup: water makes it soup once the ladder opens it; cut s
   const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X + 1].obj.kind, 'stove');
 });
 await test('Build 263: the soup kettle: crops, salt and day-old bread in, water off the pipe, simmered as set, tubs at the packer; the chopper set to a size; set like a kept soup; its own rung', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(93); s.lifetime = 20000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, sp = k => CAT.seedSpecies(s, k), carrot = sp('carrot'), potato = sp('potato'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
+  const CAT = await import('../src/catalog.js'), s = newFarm(93); s.lifetime = 30000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, sp = k => CAT.seedSpecies(s, k), carrot = sp('carrot'), potato = sp('potato'), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y;
   for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev = (s.lineRev || 0) + 1;
   s.inventory.slots = s.inventory.slots.map(() => null); const inv = s.inventory.slots, run = m => { for (let i = 0; i < m; i++) { S.factoryTick(s, 1); } };
   s.kitchen.sold = { jam: 400, bread: 400, soup: 10 }; s.kitchen.rungs = { bakery: true, soup: true }; assert.match(S.rungBlock(s, 'stockpot'), /100 tubs of soup/); s.kitchen.sold.soup = 100; assert.equal(S.rungBlock(s, 'stockpot'), null);
@@ -3279,7 +3279,7 @@ await test('Build 263: the soup kettle: crops, salt and day-old bread in, water 
   assert.equal(S.likeFor('mixer')(e), false, 'not bread'); const s2 = deserialize(serialize(s)); assert.equal((s2.state || s2).world.tiles[Y * W.w + X + 2].obj.kind, 'stockpot');
 });
 await test('Build 266: blending: a stick blender at the stove, once it is soft; smooth soups want it, a garden soup loses its chunks; the soup kettle can blend at the end', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(95); s.lifetime = 20000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sp = k => CAT.seedSpecies(s, k), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x + 1, Y = K.y;
+  const CAT = await import('../src/catalog.js'), s = newFarm(95); s.lifetime = 30000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sp = k => CAT.seedSpecies(s, k), K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x + 1, Y = K.y;
   for (let dy = 0; dy < K.h; dy++) for (let dx = 0; dx < K.w; dx++) tile(K.x + dx, K.y + dy).line = true; const gt = tile(K.x + K.w, K.y); gt.obj = { kind: 'generator', fuel: 40, level: 2 }; gt.tilled = false; gt.crop = null; s.lineRev++;
   s.kitchen.sold = { jam: 400, bread: 400 }; s.kitchen.rungs = { bakery: true, soup: true }; s.inventory.slots = s.inventory.slots.map(() => null); s.chest.slots[0] = { kind: 'salt', qty: 99 };
   const cook = (list, mins, blendAt = null) => { tile(X, Y).obj = { kind: 'stove', ...S.STATIONS.stove.make() }; const o = tile(X, Y).obj; for (const [k, q] of list) { s.inventory.slots[0] = S.choppedItem(s, sp(k).id, 0, q, s.minutes, 1); assert.ok(S.addToPot(s, X, Y, 0, q).ok); } s.can.water = 99; s.can.capacity = 99; S.addWater(s, X, Y, S.usualPours(o)); S.addSalt(s, X, Y, S.usualSalt(o)); S.setHeat(s, X, Y, 2); for (let m = 0; m < mins; m++) { if (m === blendAt) { const r = S.blendPot(s, X, Y); assert.ok(r.ok, r.msg); } S.cookTick(s, 1); } return [o, S.judge(s, o)]; };
@@ -3418,7 +3418,7 @@ await test('Build 274: bigger crates: big crates (48) then bulk bins (96) for ev
   const r = S.putInDcrate(s, ci, at.x, at.y, 20); assert.ok(r.ok); assert.equal(S.dcrateCount(at.t.obj), 48, 'fills to 48');
 });
 await test('Build 275: food goes out like crops: in delivery crates on the kitchen floor, onto the grocer\'s van at its stop (slots, by hand, forklift or pusher); a crate holds food or crops; the van sells at night; old dispatch crates become crates', async () => {
-  const CAT = await import('../src/catalog.js'), s = newFarm(31); s.lifetime = 20000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  const CAT = await import('../src/catalog.js'), s = newFarm(31); s.lifetime = 30000; s.money = 90000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
   const K = CAT.placeOrder(s, 'kitchen').kitchen; assert.ok(K.placed && K.stop && s.van, 'the van stop beside the floor'); assert.equal(S.vanSlots(s), 4);
   assert.equal(tile(K.stop.x, K.stop.y).t, 'van', 'parked in its yard (Build 277)'); assert.ok(S.isVanTile(s, K.stop.x, K.stop.y));
   const jam = qty => ({ kind: 'dish', dish: 'jam', name: 'Strawberry Jam', grade: 2, each: 10, colours: [[350, 0.7, 0.45]], label: "Cillian's Farm", made: s.minutes, qty }), carrot = CAT.seedSpecies(s, 'carrot');
@@ -3439,7 +3439,7 @@ await test('Build 275: food goes out like crops: in delivery crates on the kitch
   const v1 = CAT.kitchenItems(s).find(i => i.id === 'van1'); assert.ok(v1 && !v1.blocked); assert.ok(CAT.placeOrder(s, 'van1').ok); S.sleep(s); S.collectParcels(s); assert.equal(S.vanSlots(s), 8);
   s.player.x = K.crate.x + 0.5; s.player.y = K.crate.y + 1.2; s.inventory.slots[0] = jam(3); tile(K.crate.x, K.crate.y).obj = { kind: 'dcrate', items: [] }; assert.ok(S.putInDcrate(s, 0, K.crate.x, K.crate.y).ok); assert.match(toVan(s, K.crate.x, K.crate.y).msg, /forklift/);
   // an older farm: its dispatch crate becomes a crate where it stood, jars and all; the van comes with a stop
-  const o = newFarm(31); o.lifetime = 20000; o.money = 90000; const K2 = CAT.placeOrder(o, 'kitchen').kitchen; const ow = o.world;
+  const o = newFarm(31); o.lifetime = 30000; o.money = 90000; const K2 = CAT.placeOrder(o, 'kitchen').kitchen; const ow = o.world;
   ow.tiles[K2.crate.y * ow.w + K2.crate.x].obj = { kind: 'dispatch', items: [jam(40)] }; ow.tiles[K2.stop.y * ow.w + K2.stop.x].obj = null; delete o.van; o.beltRev++;
   S.migrate(o); const was = ow.tiles[K2.crate.y * ow.w + K2.crate.x].obj; assert.equal(was.kind, 'dcrate'); assert.equal(S.dcrateCount(was), 40, 'all 40 jars kept'); assert.ok(o.van && S.vanStop(o), 'the van and its stop');
 });
@@ -3464,7 +3464,7 @@ await test('Build 276: the large truck can be bought again (the second truck had
   const q = newFarm('Q'); q.truck = { level: 1, bed: [] }; q.orders = [{ id: 'truck2' }]; S.migrate(q); assert.equal(q.orders[0].id, 'truck2', 'a large truck order stays one');
 });
 await test('Build 277: the van parks in a yard of its own north of the track, never moves; crates and a pusher on its gravel; an old van stop is taken up and the van parked', async () => {
-  const CAT = await import('../src/catalog.js'); const s = newFarm(33); s.lifetime = 20000; s.money = 90000; const Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x];
+  const CAT = await import('../src/catalog.js'); const s = newFarm(33); s.lifetime = 30000; s.money = 90000; const Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x];
   const K = CAT.placeOrder(s, 'kitchen').kitchen; const V = S.vanStop(s); assert.deepEqual([V.x, V.y, V.w], [39, 22, 3]);
   for (let x = 36; x <= 43; x++) for (let y = 17; y <= 24; y++) assert.ok(W.isCleared(Wd, x, y), 'the yard is cut out of the forest'); assert.ok(W.isSolid(Wd, V.x, V.y), 'the van is solid'); assert.ok(tile(36, V.y).track, 'a track in behind it');
   for (let x = 26; x <= 33; x++) for (let y = 22; y <= 45; y++) assert.ok(!S.inVanPadOf(s, x, y), 'nothing on farmland');
@@ -3473,7 +3473,7 @@ await test('Build 277: the van parks in a yard of its own north of the track, ne
   const kx = K.x, ky = K.y; tile(kx, ky).line = true; s.inventory.slots[0] = { kind: 'pusher', qty: 1 }; s.player.x = kx + 0.5; s.player.y = ky + 1.2; assert.match(S.useItem(s, 0, kx, ky).msg || '', /van's gravel/, 'not on the kitchen floor any more');
   s.van.level = 1; S.parkVan(s); assert.equal(S.vanStop(s).w, 4); assert.equal(tile(42, 22).t, 'van', 'a bigger van is longer');
   // an older farm: its van stop beside the kitchen floor is taken up, and the van parks in its yard
-  const o = newFarm(34); o.lifetime = 20000; o.money = 90000; CAT.placeOrder(o, 'kitchen'); const ow = o.world; for (const t of ow.tiles) if (t.t === 'van') { t.t = 'grass'; t.track = false; } ow.vanyard = false;
+  const o = newFarm(34); o.lifetime = 30000; o.money = 90000; CAT.placeOrder(o, 'kitchen'); const ow = o.world; for (const t of ow.tiles) if (t.t === 'van') { t.t = 'grass'; t.track = false; } ow.vanyard = false;
   ow.tiles[21 * ow.w + 28].obj = { kind: 'vanstop' }; o.chest.slots[3] = { kind: 'vanstop', qty: 1 }; S.migrate(o);
   assert.ok(!ow.tiles.some(t => t.obj?.kind === 'vanstop') && !o.chest.slots.some(i => i?.kind === 'vanstop'), 'the stop is gone'); assert.ok(ow.vanyard && ow.tiles[22 * ow.w + 39].t === 'van', 'the van parked');
 });
@@ -4918,6 +4918,17 @@ await test('Build 426: a far order is not cancelled on its train\'s own morning;
   S.buildWarehouse(s); S.openShop(s); assert.ok(!W.tileAt(s.world, 36, 30).obj.bin, 'a crate now'); assert.equal(W.tileAt(s.world, 36, 30).obj.items[0].qty, 50);
   assert.ok(!s.inventory.slots.some(i => i?.kind === 'bin')); assert.equal(s.money - m0, CONFIG.freight.train.bins.price);
   assert.ok(!CAT.catalog(s).some(i => i.id === 'bins'), 'not sold any more');
+});
+await test('Build 427: a loan costs about 3% a night and the bank takes 10% of each night\'s sales toward it from the first night; the kitchen opens at $30K sold, and a farm it had shown itself to at the old $10K keeps it', async () => {
+  const KI = await import('../src/kitchen.js'), BK = await import('../src/bank.js');
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s);
+  assert.ok(BK.loanRate(s) > 0.025 && BK.loanRate(s) < 0.035, `about 3% (${BK.loanRate(s)})`);
+  s.loan = { size: 1000, owed: 1000, day: S.dayOf(s) }; const m0 = s.money;
+  s.truck.bed = [{ items: [{ species: sp, q: 0, qty: 10 }] }];
+  s.minutes = S.dayOf(s) * 1440 - 3 * 60; const r = S.sleep(s); const sale = r.sale?.total || 0; assert.ok(sale > 0, 'sold something');
+  assert.ok(Math.abs(r.loan.taken - Math.round(sale * 0.1 * 100) / 100) < 0.02, `a tenth of the sales (${r.loan.taken} of ${sale})`); assert.ok(r.loan.owed < 1000 + r.loan.interest);
+  const f = newFarm(2); f.lifetime = 15000; assert.ok(!KI.kitchenShown(f), 'not at $15K now'); f.lifetime = 30000; assert.ok(KI.kitchenShown(f));
+  const old = newFarm(3); old.lifetime = 15000; old.build = 426; S.migrate(old); assert.ok(KI.kitchenShown(old), 'an older farm past $10K keeps it');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

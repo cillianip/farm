@@ -255,6 +255,7 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 427 && (state.lifetime || 0) >= CONFIG.kitchen.oldGate) state.kitchenEarly = true;   // Build 427: the kitchen opens at $30K now; a farm it had already shown itself to keeps it
   if (state.shop?.open) retireBins(state);   // Build 426: no bulk bins with the online shop
   if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in
   { let back = 0, cans = 0;   // Build 383: the fuel tank is gone: each one bought back, its fuel poured into cans in the porch chest
@@ -3036,6 +3037,11 @@ export function sleep(state, opts = {}) {
   if (state.loan) {   // the bank: interest each night on what you owe (Build 238: late too); past the grace a fee once, a mark on your credit, and its share of the night's sales
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;
     const add = Math.round(Lo.owed * loanRate(state) * 100) / 100; Lo.owed = Math.round((Lo.owed + add) * 100) / 100; D.loanInterest = add; report.loan = { interest: add, owed: Lo.owed };
+    if (!late) {   // Build 427: from the first night, the bank takes its cut of the night's sales toward the loan
+      const take = Math.min(Lo.owed, Math.round((report.sale?.total || 0) * LC.cut * 100) / 100, state.money);
+      if (take > 0) { state.money = Math.round((state.money - take) * 100) / 100; Lo.owed = Math.round((Lo.owed - take) * 100) / 100; D.loanTaken = take; report.loan.taken = take; report.loan.owed = Lo.owed; }
+      if (Lo.owed <= 0) { state.loan = null; report.loan.paid = true; creditMove(state, LC.credit.paid); }
+    }
     if (late) {
       if (!Lo.late) { Lo.late = true; const fee = Math.round(Lo.owed * LC.lateFee * 100) / 100; Lo.owed = Math.round((Lo.owed + fee) * 100) / 100; report.loan.fee = fee; report.loan.credit = creditMove(state, LC.credit.late); if (state.market) state.market.rep = Math.max(0, (state.market.rep || 0) - LC.credit.stallHit); }   // Build 240: word gets round the square too
       const take = Math.min(Lo.owed, Math.round((report.sale?.total || 0) * LC.share * 100) / 100, state.money);

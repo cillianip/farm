@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 426,
+  build: 427,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -215,7 +215,7 @@ export const CONFIG = {
   // `nightly` of what you owe as interest. Nothing is taken from you: you pay back what you like, when you like, in
   // the catalogue (`payments`, or everything). The rate is the same at every size; bigger loans open once you have
   // sold `gates` worth of crops in all.
-  loan: { sizes: [250, 600, 1500, 5000, 15000, 50000, 150000, 400000], gates: [0, 500, 2000, 10000, 40000, 100000, 250000, 600000], nightly: 0.02, payments: [25, 100, 1000, 10000, 100000], graceDays: 14, share: 0.25, lateFee: 0.1, catalogMax: 5000,   // Build 239: loans up to this size from the catalogue, bigger ones at the Bank in the Exchange
+  loan: { sizes: [250, 600, 1500, 5000, 15000, 50000, 150000, 400000], gates: [0, 500, 2000, 10000, 40000, 100000, 250000, 600000], nightly: 0.02, payments: [25, 100, 1000, 10000, 100000], graceDays: 14, cut: 0.1, share: 0.25, lateFee: 0.1, catalogMax: 5000,   // Build 239: loans up to this size from the catalogue, bigger ones at the Bank in the Exchange
    
     credit: { min: -3, max: 3, paid: 1, late: -2, rateStep: 0.1, held: 3, cleared: 1, contract: 0.25, bulk: 0.5, stallDay: 0.05, stallHit: 5, vault: -0.5, cellar: -1.5 } },   // Build 238: past the grace a one-off fee and the interest runs on; your credit (paid on time up, late down; a bad mark fades a step a season) moves your rate and your biggest loan   // Build 215: sizes to $400K by lifetime sales; the nightly rate is now the bank's (see bank)
   // Build 215: the bank's rate (a nightly rate, set each season: drifting back toward `start` by `revert`, nudged by `vol`),
@@ -228,7 +228,7 @@ export const CONFIG = {
     // a jump at one of them). `turnover`: the share of a company's stock that changes hands in a day
     open: 8, close: 19, steps: 22, daySplit: 0.5, tickMarket: 0.0012, nightTicks: 13, turnover: 0.003 },
   // Build 228: the rate has no floor or ceiling: it moves in proportion (log), a part of the way toward start × e^(tilt × outlook) each season, so the further out it is the harder it's pulled back
-  bank: { rate: { start: 0.0015, vol: 0.12, follow: 0.6, tilt: 0.45 }, loanBase: 0.006, loanSpread: 3, bonds: { sizes: [1000, 10000, 50000, 250000], terms: [7, 28], longBonus: 1.2, sellFee: 0.0025 },
+  bank: { rate: { start: 0.0015, vol: 0.12, follow: 0.6, tilt: 0.45 }, loanBase: 0.025, loanSpread: 3, bonds: { sizes: [1000, 10000, 50000, 250000], terms: [7, 28], longBonus: 1.2, sellFee: 0.0025 },
     // Build 227: the valley's outlook: kept season to season by `keep`, nudged by `vol`; the long bond's rate leans toward where lenders
     // think the rate goes next (`expect`), read with `noise`; shares lean with the outlook by `moodTilt` a night
     outlook: { keep: 0.55, vol: 0.6, expect: 0.25, noise: 0.5, moodTilt: 0.0006, rateBite: 0.35 } },
@@ -330,7 +330,7 @@ export const CONFIG = {
   // Build 242: the kitchen (K1: jam). It shows in the catalogue once the farm has sold `gate`; opening it brings the
   // Kitchen supplies sign, a dispatch crate and some floor. Heats: how fast the pot cooks (doneness a game minute) and
   // the power it draws. It sets between `window`, best at `best`; 100 is burnt.
-  kitchen: { gate: 10000, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
+  kitchen: { gate: 30000, oldGate: 10000, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
     price: 3000, startFloor: 12, floor: { pack: 12, price: 60 }, stove: { price: 900 }, pot: 24, jars: { pack: 12, price: 6 }, jamDepth: [0.95, 2.5],   // Build 268: one fruit alone is this much plainer; full at so many fruits' worth
     dispatch: { price: 250, holds: 96 },   // Build 275: dispatch crates are gone (they became delivery crates); the van has crate slots, like the truck
     van: { tiers: [{ name: 'Small van', slots: 4 }, { name: 'Medium van', slots: 8, price: 3000 }, { name: 'Large van', slots: 12, price: 7000 }] },

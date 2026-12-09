@@ -51,7 +51,7 @@ export const meatRefusal = (it, soup) => it?.kind === 'bird' || it?.kind === 'bc
 const fail = msg => ({ ok: false, msg });
 const r2 = v => Math.round(v * 100) / 100;
 export const kitchenOpen = state => !!state.kitchen?.on;
-export const kitchenShown = state => kitchenOpen(state) || (state.lifetime || 0) >= K().gate;
+export const kitchenShown = state => kitchenOpen(state) || !!state.kitchenEarly || (state.lifetime || 0) >= K().gate;   // Build 427: or it showed at the old gate
 export const labelOf = state => state.player?.name ? `${state.player.name}'s Farm` : 'Your Farm';
 export const ensureKitchen = state => state.kitchen || (state.kitchen = { on: false, book: {} });
 

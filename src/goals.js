@@ -36,7 +36,7 @@ export const GOAL_CHAPTERS = [
     { key: 'night1k', title: 'Sell $1,000 in a day', hint: 'More beds, better crops, more crates on the truck.', of: 1000, have: s => Math.floor(bestNight(s)), money: true },
     { key: 'contract', title: 'Fill a contract', hint: 'The contract board by the bay: a buyer wants so many of a kind by a day, and pays a bonus.', of: 1, have: s => s.contracts?.done || 0 } ] },
   { title: 'A real farm', reward: { money: 3000 }, goals: [
-    { key: 'earn10k', title: 'Earn $10,000', hint: 'All told, from every sale.', of: 10000, have: s => Math.floor(s.lifetime || 0), money: true },
+    { key: 'earn10k', title: 'Earn $30,000', hint: 'All told, from every sale. The kitchen opens there.', of: 30000, have: s => Math.floor(s.lifetime || 0), money: true },
     { key: 'plots10', title: 'Own 10 plots', hint: 'Land deeds: each one dearer than the last.', of: 10, have: s => s.world.chunks.length },
     { key: 'kitchen', title: 'Open the kitchen', hint: 'In the catalogue once the farm has sold enough: cooking pays far more than the crops it uses.', of: 1, have: s => kitchenOpen(s) ? 1 : 0 } ] },
   // Build 386: the last of the middle game: a farm that fills every truck and the van has outgrown the town. Done, the
