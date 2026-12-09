@@ -6,6 +6,7 @@ import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
 import { chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon, coopIcon, henIcon, henEggIcon, feederIcon, roosterIcon, birdCrateIcon, barnSprite, cowSprite, milkIcon, solarSprite, batterySprite, cableSprite, fenceIcon, forkliftSprite } from './sprites.js';
 import { cropSprite } from './crops.js';
 import { freightIcon } from './station.js';   // Build 379
+import { whIcon, whDeskSprite, soldTagSprite } from './warehouse.js';   // Build 424: the shop's cards
 import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon, churnSprite, butterIcon, butterPacketIcon, bpaperIcon } from './kitchen.js';
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
@@ -231,7 +232,47 @@ CARDS.warehouse = { machine: { plan: warehousePlan, nodes: [
   { ...pin(44, 34), label: 'Hopper', opt: true, tip: 'A hopper beside the IN dock, on powered line at a belt\'s end: it fills the crate, and an empty takes the full one\'s place.' },
   { ...pin(56, 30), label: 'Cold room', opt: true, tip: 'Built, the cold room is in the crane\'s reach: milk and meat are shelved and fetched there too.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5, 1], [6, 0, 1], [7, 2, 1]] } };
-export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power'], ['freight', 'Freight run'], ['warehouse', 'Warehouse machines']];
+// Build 424: the online shop's cards: selling, the website, adverts (and the warehouse machines' map). Small icons drawn here
+const icon = (key, w, h, draw) => { if (!SP[key]) { const [c, x] = makeCanvas(w, h); const R = (a, b, ww, hh, k) => { x.fillStyle = k; x.fillRect(a, b, ww, hh); }; draw(R, x); SP[key] = c; } return SP[key]; };
+const pageIcon = () => icon('i-page', 16, 14, R => { R(0, 0, 16, 14, '#3b2314'); R(1, 1, 14, 12, '#fffaf0'); R(1, 1, 14, 2, '#c9c5bb'); R(2, 1, 1, 1, '#e0503c'); R(4, 1, 1, 1, '#f2c230'); R(1, 3, 14, 4, '#5f9e45'); R(3, 4, 6, 2, '#fffaf0'); R(2, 8, 5, 4, '#f3e2bd'); R(9, 8, 5, 4, '#f3e2bd'); R(4, 9, 1, 2, '#e8862a'); R(11, 9, 1, 2, '#c0618f'); });
+const cameraIcon = () => icon('i-cam', 16, 12, (R, x) => { R(0, 2, 16, 10, '#3a3f46'); R(1, 3, 14, 8, '#56616b'); R(3, 0, 5, 3, '#3a3f46'); R(12, 3, 2, 1, '#ffe9a6'); R(5, 4, 6, 6, '#2a2f36'); R(6, 5, 4, 4, '#3d7fc4'); R(7, 6, 1, 1, '#bfe3ff'); });
+const starsIcon = () => icon('i-stars', 17, 6, R => { for (const k of [0, 6, 12]) { R(k + 2, 0, 1, 1, '#f2c230'); R(k + 1, 1, 3, 1, '#f2c230'); R(k, 2, 5, 1, '#f2c230'); R(k + 1, 3, 3, 1, '#f2c230'); R(k, 4, 2, 1, '#f2c230'); R(k + 3, 4, 2, 1, '#f2c230'); R(k + 2, 2, 1, 1, '#fff4cf'); } });
+const letterIcon = () => icon('i-letter', 16, 11, R => { R(0, 0, 16, 11, '#8a6a44'); R(1, 1, 14, 9, '#fffaf0'); for (let i = 0; i < 7; i++) { R(1 + i, 1 + i, 1, 1, '#c9a86c'); R(14 - i, 1 + i, 1, 1, '#c9a86c'); } R(6, 6, 4, 3, '#d9453d'); });
+const adIcon = () => icon('i-ad', 16, 13, R => { R(0, 0, 16, 13, '#3b2314'); R(1, 1, 14, 11, '#fffaf0'); R(2, 2, 4, 3, '#5f9e45'); R(3, 3, 2, 1, '#fffaf0'); R(7, 2, 7, 1, '#3d7fc4'); R(7, 4, 5, 1, '#c9a86c'); R(2, 7, 5, 4, '#e8862a'); R(3, 8, 3, 2, '#f6c453'); R(8, 7, 6, 1, '#c9a86c'); R(8, 9, 4, 1, '#c9a86c'); });
+const podiumIcon = () => icon('i-pod', 16, 13, R => { R(5, 3, 6, 10, '#f2c230'); R(0, 6, 5, 7, '#c3ccd4'); R(11, 8, 5, 5, '#d49155'); R(5, 3, 6, 1, '#fff4cf'); R(7, 5, 2, 5, '#b8901c'); R(2, 8, 1, 3, '#7b8894'); R(13, 9, 1, 3, '#8a5a2a'); R(7, 0, 2, 2, '#e0503c'); });
+const pointerIcon = () => icon('i-ptr', 11, 15, R => { const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 5, 5, 2, 2, 2]; rows.forEach((w, y) => { R(0, y, w + 1, 1, '#2a2620'); if (w > 1) R(1, y, w - 1, 1, '#f6c453'); }); R(4, 11, 2, 3, '#f6c453'); R(6, 12, 1, 3, '#2a2620'); R(3, 14, 4, 1, '#2a2620'); });
+const heartIcon = () => icon('i-heart', 15, 13, R => { const rows = [[1, 4, 8, 4], [0, 6, 7, 6], [0, 15], [0, 15], [0, 15], [1, 13], [2, 11], [3, 9], [4, 7], [5, 5], [6, 3], [7, 1]]; rows.forEach((q, y) => { for (let i = 0; i < q.length; i += 2) R(q[i], y, q[i + 1], 1, '#d9453d'); }); R(3, 2, 2, 2, '#f6a0a0'); });
+const upIcon = () => icon('i-up', 13, 14, R => { for (let y = 0; y < 7; y++) R(6 - y, y, 1 + 2 * y, 1, '#5f9e45'); R(4, 7, 5, 7, '#5f9e45'); R(5, 8, 1, 5, '#8fd06a'); });
+const taggedCrate = () => icon('i-tagged', 18, 16, (R, x) => { x.drawImage(stationIcon('dcrate'), 0, 0); x.drawImage(soldTagSprite(), 11, 0); });
+const truckBig = () => stationIcon('truck');
+CARDS.shop = { machine: { nodes: [
+  { x: 36, y: 88, label: 'Crate', art: () => stationIcon('dcrate'), tip: 'Fill a crate: crops, eggs, dried goods. Milk and meat need the cold room.' },
+  { x: 112, y: 88, label: 'Rack', art: () => whIcon(), tip: 'Set it on a warehouse rack: it is listed on your page at once.' },
+  { x: 188, y: 88, label: 'Orders', art: () => pageIcon(), tip: 'Buyers order whole crates, oldest listed first: a few a day, busier some days.' },
+  { x: 274, y: 88, label: 'Bought', art: () => taggedCrate(), tip: 'A bought crate wears an orange tag: take it to the truck that day.' },
+  { x: 274, y: 166, label: 'Truck', big: true, art: truckBig, tip: 'The truck takes it at night, and you are paid the shop\'s rate of its worth.' },
+  { x: 176, y: 166, label: 'Reviews', art: () => starsIcon(), tip: 'On time: five stars. Missed: one. Your rating moves the rate up or down.' },
+  { x: 72, y: 166, label: 'Desk', opt: true, wide: true, art: () => whDeskSprite(true), tip: 'The desk shows orders, your rate, and where each bought crate is.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [6, 2, 1]] } };
+CARDS.website = { machine: { nodes: [
+  { x: 36, y: 88, label: 'Your page', art: () => pageIcon(), tip: 'Stage 1: a name, two colours, a logo. Published, more buyers come.' },
+  { x: 112, y: 88, label: 'Photos', art: () => cameraIcon(), tip: 'Stage 2: photograph each crop. A good shot sells its crates sooner.' },
+  { x: 188, y: 88, label: 'Reviews', art: () => starsIcon(), tip: 'Stage 3: choose three reviews to show. Reviews count double on the rate.' },
+  { x: 274, y: 88, label: 'Service', art: () => letterIcon(), tip: 'Stage 4: answer complaints. A good answer wins a good review.' },
+  { x: 274, y: 166, label: 'More sold', big: true, art: () => taggedCrate(), tip: 'Each stage live: more buyers, or a better rate, or both.' },
+  { x: 150, y: 166, label: 'Built', opt: true, art: () => upIcon(), tip: 'Buy a stage at the desk: it is built over days. Design it meanwhile, then publish.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 0, 1]] } };
+CARDS.adverts = { machine: { nodes: [
+  { x: 36, y: 88, label: 'Campaign', art: () => adIcon(), tip: 'At the desk: a listed crop, a headline, a budget a day, the most a click.' },
+  { x: 112, y: 88, label: 'Auction', art: () => podiumIcon(), tip: 'Each game hour, every farm on that crop is ranked by bid × quality. The top three are seen.' },
+  { x: 188, y: 88, label: 'Clicks', art: () => pointerIcon(), tip: 'You pay only for a click: just over what keeps the ad below yours.' },
+  { x: 274, y: 88, label: 'Bought', art: () => taggedCrate(), tip: 'About one click in eight buys a crate of that crop at once.' },
+  { x: 274, y: 166, label: 'Regulars', big: true, art: () => heartIcon(), tip: 'On time, some buyers stay: each orders again every few days.' },
+  { x: 72, y: 166, label: 'Quality', opt: true, art: () => cameraIcon(), tip: 'A photo of the crop, good reviews and its name in the headline: a better rank for less.' },
+  { x: 176, y: 166, label: 'Upgrades', opt: true, art: () => upIcon(), tip: 'Bought once: more searches, picture adverts, a loyalty card, a newsletter.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [6, 4, 1]] } };
+export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power'], ['freight', 'Freight run']];
+export const HOW_SHOP = [['shop', 'Selling online'], ['website', 'Your website'], ['adverts', 'Adverts'], ['warehouse', 'Warehouse machines']];
 
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;
 export const howAt = (card, x, y) => { let best = -1, bd = 27; card.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };

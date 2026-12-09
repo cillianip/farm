@@ -23,7 +23,7 @@ import { plantSprite } from './render/sprites.js';   // Build 414
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
-import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, howCard, howAt, drawHow } from './render/howto.js';
+import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, HOW_SHOP, howCard, howAt, drawHow } from './render/howto.js';
 import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import { drawText, textWidth } from './render/font.js';
 import * as M from './market.js';
@@ -402,7 +402,8 @@ export class UI {
   }
   // Build 259: a kitchen station's panel has a button to its how-to card
   howButton(title, key) {
-    $('panel-how')?.remove(); const NAMES = { 'Jam kettle': 'kettle', Packer: 'packer', Chopper: 'chopper', Mixer: 'mixer', Proofer: 'proofer', 'Belt oven': 'tunnel', 'Yeast vat': 'vat', 'Soup kettle': 'stockpot', 'Pie filler': 'piefill' }, k = key === 'factory' ? NAMES[title] : key, card = S.HOWTO[k] || (title === 'Kitchen supplies' ? ['jam', 'hand'] : null); if (!card) return;
+    $('panel-how')?.remove(); if (key === 'shopdesk') { const b = el('button', null, 'How it works'); b.id = 'panel-how'; b.onclick = () => this.openHowTo({ web: 'website', ads: 'adverts' }[this.deskTab] || 'shop', 'machine'); $('panel-head').insertBefore(b, $('panel-close')); return; }   // Build 424: the shop's cards, the one for the tab you are on
+    const NAMES = { 'Jam kettle': 'kettle', Packer: 'packer', Chopper: 'chopper', Mixer: 'mixer', Proofer: 'proofer', 'Belt oven': 'tunnel', 'Yeast vat': 'vat', 'Soup kettle': 'stockpot', 'Pie filler': 'piefill' }, k = key === 'factory' ? NAMES[title] : key, card = S.HOWTO[k] || (title === 'Kitchen supplies' ? ['jam', 'hand'] : null); if (!card) return;
     const b = el('button', null, 'How to make it'); b.id = 'panel-how'; b.onclick = () => { const st = this.openPanel?.stove, [d, m] = k === 'packer' && S.soldOf(this.state, 'bread') > 0 ? ['bread', 'machine'] : k === 'stove' && st && S.isSoup(st) ? ['soup', 'hand'] : card; this.openHowTo(d, m); }; $('panel-head').insertBefore(b, $('panel-close'));
   }
   refresh() { if (this.panelHover) this.hideHover();   // Build 143: the slot under the mouse goes with the rebuild, so its card must too
@@ -983,15 +984,16 @@ export class UI {
   // Build 259: how a dish is made, as a picture. fresh: a dish (or its machines) has just opened
   openHowTo(dish = 'jam', mode = 'hand', fresh = null) {
     const g = this.game; let d = dish, m = mode;
-    const farm = HOW_FARM.some(([k]) => k === dish), LIST = farm ? HOW_FARM : HOW_DISHES;   // Build 339: the farm's own cards, how it runs itself
-    this.show(farm ? (fresh ? 'Something new on the farm' : 'How the farm runs itself') : fresh ? 'Something new to make' : 'How to make it', body => {
+    const shop = HOW_SHOP.some(([k]) => k === dish), farm = shop || HOW_FARM.some(([k]) => k === dish), LIST = shop ? HOW_SHOP : farm ? HOW_FARM : HOW_DISHES;   // Build 339: the farm's own cards, how it runs itself (Build 424: and the shop's)
+    this.show(shop ? (fresh ? 'Something new at the shop' : 'How the online shop works') : farm ? (fresh ? 'Something new on the farm' : 'How the farm runs itself') : fresh ? 'Something new to make' : 'How to make it', body => {
       const tabs = el('div', 'how-tabs'); if (!fresh) { const ds = el('div'), ms = el('div'); for (const [k, w] of LIST) { const b = el('button', d === k ? 'primary' : null, w); b.onclick = () => { d = k; this.refresh(); g.sound.play('ui'); }; ds.appendChild(b); } for (const [k, w] of farm ? [] : [['hand', 'By hand'], ['machine', 'By machine']]) { const b = el('button', m === k ? 'primary' : null, w); b.onclick = () => { m = k; this.refresh(); g.sound.play('ui'); }; ms.appendChild(b); } tabs.append(ds, ms); body.appendChild(tabs); }
       const card = howCard(d, m) || howCard(d, m = 'hand'), c = document.createElement('canvas'); c.width = HOW_W * HOW_Z; c.height = HOW_H * HOW_Z; c.className = 'how-card'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; const tip = el('div', 'how-tip'); body.appendChild(tip);
       let over = -1, last = -1; const t0 = performance.now(); c.onmousemove = e => { const r = c.getBoundingClientRect(); over = howAt(card, (e.clientX - r.left) * HOW_W / r.width, (e.clientY - r.top) * HOW_H / r.height); c.style.cursor = over >= 0 ? 'pointer' : 'default'; }; c.onmouseleave = () => { over = -1; };
-      const main = card.nodes.map((n, i) => i).filter(i => !card.nodes[i].opt), title = `${fresh ? 'New: ' : ''}${LIST.find(([k]) => k === d)[1]}${farm ? (['hens', 'cows', 'solar', 'freight', 'warehouse'].includes(d) ? '' : ' on its own') : m === 'machine' ? ' by machine' : ''}`;
+      const main = card.nodes.map((n, i) => i).filter(i => !card.nodes[i].opt), title = `${fresh ? 'New: ' : ''}${LIST.find(([k]) => k === d)[1]}${farm ? (shop || ['hens', 'cows', 'solar', 'freight'].includes(d) ? '' : ' on its own') : m === 'machine' ? ' by machine' : ''}`;
       const paint = now => { if (!c.isConnected) return; const lit = over >= 0 ? over : main[Math.max(0, Math.floor((now - t0) / HOW_STEP)) % main.length]; drawHow(ctx, card, title, now, lit, fresh ? 1 : 0); if (lit !== last) { last = lit; const n = card.nodes[lit]; tip.innerHTML = `<b>${n.opt ? 'Extra' : lit + 1}</b><span>${esc(n.tip)}</span>`; } requestAnimationFrame(paint); };
       requestAnimationFrame(paint);
-      if (farm && !fresh) body.appendChild(el('div', 'pc-note', 'Hover a plate to read it. N shows your pipes, power line and belts on the farm; the model farm in Settings has all of it set up and running.'));
+      if (shop && !fresh) body.appendChild(el('div', 'pc-note', 'Hover a plate to read it. The model farm in Settings has the warehouse machines set up and running.'));   // Build 424
+      else if (farm && !fresh) body.appendChild(el('div', 'pc-note', 'Hover a plate to read it. N shows your pipes, power line and belts on the farm; the model farm in Settings has all of it set up and running.'));
       if (fresh) { const b = el('button', 'primary', farm ? 'Got it' : 'Let\'s make some'); b.onclick = () => this.closePanel(); body.appendChild(b); }
     }, 'howto');
   }

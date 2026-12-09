@@ -223,7 +223,7 @@ export class Game {
     try { localStorage.setItem(SEEN_KEY, String(CONFIG.build)); } catch {}
     if (seen == null || !(seen < CONFIG.build)) return; const list = changesSince(seen); if (list.length) this.ui.openNews(list);
   }
-  cardCheck() { if (this.state.warehouseKit?.crane && !this.state.guides?.['how-warehouse'] && !this.ui.openPanel) this.firstHow('whcrane');   // Build 422: the crane in, its card once
+  cardCheck() { { const s = this.state, G = s.guides || {}, due = [['shopopen', S.shopOpen(s), 'shop'], ['webstage', (s.shop?.web?.stage || 0) >= 1 || !!s.shop?.web?.build, 'website'], ['adsopen', S.adsOpen(s), 'adverts'], ['whcrane', !!s.warehouseKit?.crane, 'warehouse']].find(([, on, c]) => on && !G['how-' + c]); if (due && !this.ui.openPanel) this.firstHow(due[0]); }   // Build 422 (424: each of the shop's cards once, as its part opens)
  const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
   endArrival(all = false) {
     if (!this.intro && !this.arrive && !this.cut) return; const shared = this.arrive?.stage !== 'join';
@@ -1918,7 +1918,7 @@ export class Game {
   }
   // Build 339: the first sprinkler, generator, picker or planter set down opens its card on how that part of the farm runs itself
   firstHow(kind) {
-    const card = { sprinkler: 'water', generator: 'power', picker: 'picking', planter: 'sowing', coop: 'hens', barn: 'cows', solar: 'solar', battery: 'solar', churn: 'butter', station: 'freight', whcrane: 'warehouse' }[kind], s = this.state; if (!card || this.guest || this.demo || this.coop?.visiting) return;   // Build 363: and the animals, the sun and butter
+    const card = { sprinkler: 'water', generator: 'power', picker: 'picking', planter: 'sowing', coop: 'hens', barn: 'cows', solar: 'solar', battery: 'solar', churn: 'butter', station: 'freight', whcrane: 'warehouse', shopopen: 'shop', webstage: 'website', adsopen: 'adverts' }[kind], s = this.state; if (!card || this.guest || this.demo || this.coop?.visiting) return;   // Build 363: and the animals, the sun and butter
     const G = s.guides || (s.guides = {}); if (G['how-' + card]) return; G['how-' + card] = true; setTimeout(() => { if (!this.ui.openPanel && !this.sleeping && !this.trip) this.ui.openHowTo(card, card === 'butter' ? 'hand' : 'machine', true); }, 700);
   }
   // Build 318: Q drops what is in hand in front of you; walking over a drop picks it up
