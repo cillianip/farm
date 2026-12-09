@@ -3867,7 +3867,7 @@ await test('Build 323: the notebook goes on as goals, three a chapter; a chapter
   let v = S.goalsView(s); assert.equal(v.chapter.title, 'Getting going'); assert.ok(v.goals.every(g => !g.done));
   s.stats.harvests = 20; s.stats.tended = 5; assert.equal(S.goalsCheck(s), null, 'two of three');
   s.stats.harvests = 0; assert.ok(S.goalsView(s).goals[0].done, 'ticked for good');
-  const m = s.money; s.lifetime = 120; const C = S.goalsCheck(s); assert.equal(C.title, 'Getting going'); assert.equal(s.money, m + 50); assert.equal(s.goals.chapter, 1);
+  const m = s.money; s.lifetime = 120; const C = S.goalsCheck(s); assert.equal(C.title, 'Getting going'); assert.equal(s.money, m + C.reward.money); assert.equal(s.goals.chapter, 1);
   assert.equal(S.goalsCheck(s), null, 'paid once'); assert.equal(S.goalsView(s).chapter.title, 'A bigger farm');
   // an old farm far along: no goals yet; migrate passes the chapters it has met without paying
   const o = newFarm(16); delete o.goals; o.stats.harvests = 500; o.stats.tended = 50; o.lifetime = 50000; const m0 = o.money;
@@ -4482,7 +4482,7 @@ await test('Build 386: the notebook\'s last middle chapter, Outgrow the town: th
   const k = GL.GOAL_CHAPTERS.findIndex(C => C.title === 'Outgrow the town'); assert.ok(k > 0 && GL.GOAL_CHAPTERS[k + 1]?.title === 'Open for business', 'the online shop\'s chapters follow (Build 428)');
   s.goals = { chapter: k, done: [] }; assert.equal(GL.goalsCheck(s), null);
   s.stats.bestTruckNight = 1152; s.stats.bestVanNight = 11; assert.equal(GL.goalsCheck(s), null, 'the van not yet');
-  s.stats.bestVanNight = 12; const C = GL.goalsCheck(s); assert.equal(C.title, 'Outgrow the town'); assert.equal(s.money, 100 + 25000); assert.ok(s.shopSoon); assert.ok(!s.shopOffered, 'not until morning');
+  s.stats.bestVanNight = 12; const C = GL.goalsCheck(s); assert.equal(C.title, 'Outgrow the town'); assert.equal(s.money, 100 + C.reward.money); assert.ok(s.shopSoon); assert.ok(!s.shopOffered, 'not until morning');
   assert.ok(!CA.catalog(s).some(i => i.id === 'warehouse'));
   s.minutes = (S.dayOf(s) - 1) * 1440 + 21 * 60; const r = S.sleep(s); assert.ok(r.shopOffer); assert.ok(r.lines.some(l => /sell online/.test(l)));
   assert.equal(CA.catalog(s).find(i => i.id === 'warehouse').blocked, null, 'the warehouse in the catalogue'); assert.ok(!s.freightOpen, 'the railway comes after');
@@ -4935,7 +4935,7 @@ await test('Build 428: four notebook chapters for the online shop: open for busi
   const s = newFarm(1), titles = GL.GOAL_CHAPTERS.map(C => C.title), k = titles.indexOf('Open for business');
   assert.deepEqual(titles.slice(k, k + 4), ['Open for business', 'Getting noticed', 'A warehouse that runs itself', 'Far buyers']);
   s.goals = { chapter: k, done: [] }; const m0 = s.money;
-  S.buildWarehouse(s); S.openShop(s); s.shop.web = { stage: 1, build: null, page: { photos: {} } }; s.shop.crops = 2400; assert.ok(GL.goalsCheck(s)); assert.equal(s.money - m0, 50000); assert.equal(s.goals.chapter, k + 1);
+  S.buildWarehouse(s); S.openShop(s); s.shop.web = { stage: 1, build: null, page: { photos: {} } }; s.shop.crops = 2400; assert.ok(GL.goalsCheck(s)); assert.equal(s.money - m0, GL.GOAL_CHAPTERS[k].reward.money); assert.equal(s.goals.chapter, k + 1);
   s.shop.web.page.photos.x = 0.5; s.stats.adOrders = 10; s.shop.regulars = 10; assert.ok(GL.goalsCheck(s));
   s.warehouseKit = { crane: true, rollers: true }; s.stats.rolledIn = 50; assert.ok(GL.goalsCheck(s));
   s.freightOpen = true; s.stats.farSent = 100; s.stats.bestTrain = 63; assert.ok(!GL.goalsCheck(s), 'a liner not yet full'); s.stats.bestTrain = 64; assert.ok(GL.goalsCheck(s));
