@@ -3650,6 +3650,8 @@ export function traitNotes(sp, state = null) {
   if ((g.sugar ?? 0.4) >= 0.7) out.push({ word: 'sweet', good: 1, why: `dries to ×${(CONFIG.dried.base + CONFIG.dried.sugar * g.sugar).toFixed(1)}` }); else if ((g.sugar ?? 0.4) <= 0.25) out.push({ word: 'bland', good: -1, why: 'loses by drying: sell it fresh' });
   if ((g.skin ?? 0.5) <= 0.3) out.push({ word: 'thin skin', good: 1, why: 'dries fast' }); else if ((g.skin ?? 0.5) >= 0.7) out.push({ word: 'thick skin', good: -1, why: 'slow in the dryer' });
   if ((g.heat || 0) > 0.02) out.push({ word: g.heat >= 0.9 ? 'record heat' : g.heat >= 0.75 ? 'searing' : g.heat >= 0.55 ? 'very hot' : g.heat >= 0.25 ? 'hot' : 'mild', good: g.heat >= 0.75 ? 1 : 0, why: scovilleText(g.heat) + (g.heat >= 0.75 ? ' · rare' : '') });   // Build 192: heat, in Scoville
+  if ((g.spice || 0) >= 0.05) out.push({ word: 'spice', good: 1, why: `sells ×${(1 + CONFIG.genetics.spiceValue * g.spice).toFixed(1)}; only a cross of two spiced parents keeps it` });   // Build 430
+  if ((g.warmth || 0) <= -0.2) out.push({ word: 'cold-loving', good: null, why: 'grows faster in winter, slower in summer' }); else if ((g.warmth || 0) >= 0.3) out.push({ word: 'likes warmth', good: null, why: 'grows faster in summer, slower in winter' });
   if ((g.vigor || 0) >= 0.05) out.push({ word: 'hybrid vigour', good: 1, why: `sells ×${(1 + CONFIG.genetics.vigorValue * g.vigor).toFixed(2)}` });
   const T = { golden: 'sells for 3×', glowing: 'rare: sells dearer', multiHarvest: 'regrows after each pick', frostHardy: 'rare: sells dearer' };
   for (const [k, v] of Object.entries(g.traits)) if (v) out.push({ word: '★ ' + k.replace(/([A-Z])/g, ' $1').toLowerCase(), good: 1, why: T[k] || 'rare' });

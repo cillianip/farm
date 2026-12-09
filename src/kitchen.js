@@ -78,11 +78,14 @@ const CHARACTER = {   // tart, earthy, green, floral
 const NOTES = {   // tropical, citrus, herby, nutty
   pineapple: [0.9, 0.05, 0, 0], passionfruit: [0.8, 0.06, 0, 0], lemon: [0, 0.9, 0, 0], lime: [0.05, 0.95, 0, 0],
   basil: [0, 0, 0.9, 0], mint: [0, 0, 0.9, 0], hazelnut: [0, 0, 0, 0.9], peanut: [0, 0, 0, 0.8],
-  apple: [0, 0, 0, 0], cherry: [0, 0, 0, 0.05], peach: [0.15, 0, 0, 0], mango: [0.85, 0.03, 0, 0],   // Build 325: a cherry's stone gives a hint of almond, a peach a little of the tropics
+  apple: [0, 0, 0, 0], cherry: [0, 0, 0, 0.05], peach: [0.15, 0, 0, 0], mango: [0.85, 0.03, 0, 0],
+  saffron: [0, 0, 0.3, 0], rice: [0, 0, 0, 0.15], oats: [0, 0, 0, 0.35], pear: [0.05, 0, 0, 0], sweetpotato: [0, 0, 0, 0.2], ginger: [0, 0.35, 0.2, 0],   // Build 430: saffron a little of hay, oats nutty, ginger lemony and green   // Build 325: a cherry's stone gives a hint of almond, a peach a little of the tropics
 };
 Object.assign(CHARACTER, { pineapple: [0.4, 0, 0.02, 0.05], passionfruit: [0.65, 0, 0.03, 0.2], lemon: [0.8, 0, 0.05, 0.2], lime: [0.85, 0, 0.25, 0],
   basil: [0.05, 0.05, 0.45, 0.3], mint: [0.05, 0.02, 0.55, 0], hazelnut: [0.02, 0.3, 0.02, 0], peanut: [0.02, 0.45, 0.05, 0],
-  apple: [0.45, 0.05, 0.15, 0.1], cherry: [0.55, 0, 0.02, 0.15], peach: [0.25, 0, 0.02, 0.3], mango: [0.2, 0, 0.03, 0.15] });   // Build 356: the mango sweet, a little sharp and flowery, deep in the tropics   // Build 325: the apple sharp and a little green, the cherry tart, the peach soft and flowery
+  apple: [0.45, 0.05, 0.15, 0.1], cherry: [0.55, 0, 0.02, 0.15], peach: [0.25, 0, 0.02, 0.3], mango: [0.2, 0, 0.03, 0.15],
+  saffron: [0.05, 0.35, 0.05, 0.8], rice: [0, 0.45, 0.05, 0.05], oats: [0, 0.55, 0.05, 0], grape: [0.35, 0, 0.05, 0.2], pear: [0.15, 0.02, 0.1, 0.35],
+  rhubarb: [0.9, 0.1, 0.35, 0], sweetpotato: [0.02, 0.6, 0.05, 0.05], ginger: [0.15, 0.5, 0.15, 0.1], spinach: [0.08, 0.3, 0.9, 0] });   // Build 430: the nine new crops   // Build 356: the mango sweet, a little sharp and flowery, deep in the tropics   // Build 325: the apple sharp and a little green, the cherry tart, the peach soft and flowery
 for (const k of Object.keys(CHARACTER)) CHARACTER[k] = [...CHARACTER[k], ...(NOTES[k] || [0, 0, 0, 0])];
 const BY_FAMILY = { root: [0.05, 0.7, 0.15, 0, 0, 0, 0, 0], gourd: [0.05, 0.3, 0.1, 0, 0, 0, 0, 0], vine: [0.2, 0.1, 0.5, 0, 0, 0, 0, 0], grain: [0, 0.6, 0.1, 0, 0, 0, 0, 0], bush: [0.45, 0.02, 0.05, 0.03, 0, 0, 0, 0], flower: [0.02, 0.05, 0.2, 0.85, 0, 0, 0, 0], tree: [0.5, 0.05, 0.1, 0.05, 0, 0.3, 0, 0] };
 const CHAR = new Map();

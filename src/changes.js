@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 430, lines: ["Nine new crops: saffron, rice, oats, grape, pear, rhubarb, sweet potato,", "ginger and spinach, each with a job of its own", "Saffron is a spice: it sells for several times a crop, but is slow and fragile", "Oats and rhubarb love the cold: they grow faster in winter"] },
   { build: 429, lines: ["The notebook's rewards are a small nudge now, not a pay day:", "a guide to growing the farm ($25 to $20,000 a chapter)"] },
   { build: 428, lines: ["Four notebook chapters for the online shop, from opening to the freight liner", "Sixty more stories in the morning paper, and more quiet-night headlines", "Crops show their weight, sugar in grams and acidity (pH)", "Hens cluck, chicks peep, cows moo, and the rooster crows at dawn", "Hens scratch, flap, preen and bathe in the dust; cows lie down and swish", "Hold grain and the hens come to you; walk at them and they scatter"] },
   { build: 427, lines: ["Loans cost about 3% a night, and the bank takes 10% of each night's", "sales toward the loan from the first night, until it is paid", "The kitchen opens at $30,000 sold (a farm it already showed to keeps it)"] },

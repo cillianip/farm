@@ -4951,6 +4951,16 @@ await test('Build 428: crops in numbers: a weight by family and size (a carrot a
   assert.ok(MS.rawWords(mango, s).includes('a sugar rush')); assert.ok(MS.rawWords(lemon, s).some(w => /watering/.test(w))); assert.equal(MS.rawWords(carrot, s).length, 0);
   const big = { ...carrot, genome: { ...carrot.genome, size: 1 } }; assert.ok(MS.weightKg(big) > 10 && MS.weightKg(big) < 60, 'a giant bred one: a record, not a lorry');
 });
+await test('Build 430: nine new wild crops, each with a job: saffron a spice worth a fortune (only a cross of two spiced parents keeps it), oats and rhubarb cold-loving (faster in winter), rice the thirstiest, spinach the quickest', async () => {
+  const G = await import('../src/genetics.js'), E = await import('../src/economy.js'); const s = newFarm(1), sp = k => { const x = G.makeSpecies(G.WILD_BASES[k], { name: G.WILD_NAMES[k] }); s.species[x.id] = x; return x; };
+  for (const k of ['saffron', 'rice', 'oats', 'grape', 'pear', 'rhubarb', 'sweetpotato', 'ginger', 'spinach']) assert.ok(G.WILD_BASES[k] && G.WILD_NAMES[k], k);
+  const saf = sp('saffron'), pump = sp('pumpkin'), lav = sp('lavender'); assert.ok(E.salePrice(s, { species: saf.id }) > 5 * E.salePrice(s, { species: pump.id }), 'a spice');
+  const child = G.cross(saf.genome, lav.genome, 7).child; assert.equal(child?.spice || 0, 0, 'one spiced parent: none in the child');
+  const tg = G.cross(saf.genome, { ...saf.genome, hue1: 200 }, 9).child; assert.ok((tg?.spice || 0) > 0.8, 'two spiced parents keep it');
+  const oats = sp('oats'), wheat = sp('wheat'); assert.ok(G.warmthGrowth(oats.genome, 3) > 1 && G.warmthGrowth(wheat.genome, 3) === 1, 'oats grow faster in winter');
+  assert.ok(G.warmthGrowth(oats.genome, 1) < 1, 'and slower in summer');
+  const all = Object.keys(G.WILD_BASES).map(sp); assert.equal(Math.max(...all.map(x => x.genome.thirst)), sp('rice').genome.thirst, 'rice the thirstiest'); assert.equal(Math.min(...all.map(x => x.genome.growHours)), sp('spinach').genome.growHours, 'spinach the quickest');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
