@@ -4833,6 +4833,21 @@ await test('Build 416: reviews have words and names; stage 3 shows up to three o
   const c = { items: [{ species: sp, q: 0, qty: 5 }], sold: { no: 999, value: 10, worth: 12, rate: 0.8, at: s.minutes - CONFIG.online.grace - 10 } }; s.carrying = 'dcrate'; s.carriedCrate = c;
   S.shopNight(s); assert.ok(c.sold?.late, 'grace'); c.sold.at -= CONFIG.online.grace + 10; S.shopNight(s); assert.ok(!c.sold, 'then cancelled');
 });
+await test('Build 417: adverts: a campaign for a crop goes to auction every game hour against named rival farms, ranked by bid × quality; shown, it gets clicks paid for from its budget (never past it), and clicks that buy take listed crates of that crop', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; S.buildWarehouse(s); S.openShop(s); s.money = 1e5;
+  assert.match(S.newCampaign(s, { sp, head: 'x', budget: 20, bid: 1 }).msg, /page/, 'a page first'); s.shop.web = { stage: 1, build: null, page: { name: 'C', c1: 1, c2: 2, logo: 'leaf' } };
+  const W0 = W.WH_RACKS; for (const R of W0) { const o = W.tileAt(s.world, R.x, R.y).obj; for (let i = 0; i < 3; i++) o.shelves[i] = { items: [{ species: sp, q: 0, qty: 24 }], listedAt: s.minutes }; }
+  const fair = S.fairBid(s, sp); assert.ok(fair > 0); const name = s.species[sp].name;
+  assert.ok(S.newCampaign(s, { sp, head: `${name} for you`, budget: 1000, bid: fair * 5 }).ok); assert.match(S.newCampaign(s, { sp, head: 'again', budget: 20, bid: 1 }).msg, /already/);
+  const c = S.adsOf(s).camps[0]; assert.ok(S.adQuality(s, c) > 0.5, 'named in the headline, listed');
+  const m0 = s.money; let places = 0; for (let h = 0; h < 24; h++) { s.minutes += 60; S.adsTick(s); if (S.adsOf(s).auctions[sp]?.place === 1) places++; }
+  const t = c.today; assert.ok(places > 15, 'a high bid is shown first'); assert.ok(t.clk + (c.yday?.clk || 0) > 0 && s.money < m0, 'clicks, paid for');
+  const ords = t.ord + (c.yday?.ord || 0); assert.ok(ords > 0 && S.shelvedCrates(s).filter(r => r.c.sold?.via === 'ad').length === ords, 'orders from the adverts take listed crates');
+  assert.ok(S.adsOf(s).auctions[sp].field.some(b => !b.you), 'rivals in the auction');
+  // a budget is never overspent; a low bid is not shown
+  S.editCampaign(s, c.id, { budget: 5, bid: fair * 5 }); s.minutes += 1440; for (let h = 0; h < 24; h++) { s.minutes += 60; S.adsTick(s); } assert.ok(c.today.cost <= 5 + 1e-9, `within its budget (${c.today.cost})`);
+  S.editCampaign(s, c.id, { budget: 1000, bid: 0.01 }); s.minutes += 1440; let shown = 0; for (let h = 0; h < 24; h++) { s.minutes += 60; S.adsTick(s); if ((S.adsOf(s).auctions[sp]?.place || 9) <= 3) shown++; } assert.ok(shown < 12, 'a penny bid is mostly not shown');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

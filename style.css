@@ -989,3 +989,11 @@ button.small.done { background: #cfe6a8; }
 .web-reviews { display: flex; gap: 4px; padding: 0 12px 8px; } .web-review { flex: 1; background: #fff4d6; border: 2px solid #e8c23a; padding: 4px; font-size: 6px; display: flex; flex-direction: column; gap: 2px; }
 .web-review b { color: #c0861c; font-size: 8px; } .web-review small { color: #8a6a44; }
 .web-mail { background: #fffaf0; border: 2px solid #c9a86c; padding: 5px 6px; margin: 4px 0; font-size: 8px; } .web-replies { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; } .web-replies button { text-align: left; white-space: normal; }
+/* Build 417: adverts at the desk */
+.ad-camp { border: 2px solid #c9a86c; background: #fffaf0; padding: 6px; margin: 6px 0; } .ad-camp.off { opacity: .7; }
+.ad-head { font-size: 9px; margin-bottom: 4px; } .ad-head span { float: right; font-size: 8px; }
+.ad-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; } .ad-stat { background: #f3ead2; padding: 3px 4px; display: flex; flex-direction: column; font-size: 7px; color: #8a6a44; }
+.ad-stat b { font-size: 10px; color: #3b2314; } .ad-stat small { font-size: 6px; }
+.ad-q { font-size: 7px; color: #5a4a36; margin: 4px 0; } .ad-auction { border-top: 1px dotted #c9a86c; padding-top: 3px; margin-bottom: 4px; }
+.ad-at-head { font-size: 7px; color: #8a6a44; margin-bottom: 2px; } .ad-at-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; font-size: 7px; padding: 1px 2px; }
+.ad-at-row.you { background: #e6f0dc; font-weight: bold; } .ad-at-row.out { color: #b0a08a; } .ad-tick { font-size: 7px; color: #5a4a36; padding: 1px 0; border-bottom: 1px dotted #e0d6bf; }

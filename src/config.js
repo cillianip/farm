@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 416,
+  build: 417,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -163,7 +163,12 @@ export const CONFIG = {
     // done. `rate`: added to the shop's rate; `pace`: a share more buyers. Only the first is built yet
     web: [{ name: 'Your page', price: 50000, days: 1, rate: 0.05, pace: 0.25, open: true }, { name: 'Photos', price: 150000, days: 2, open: true }, { name: 'Reviews on show', price: 400000, days: 2, open: true }, { name: 'Customer service', price: 1000000, days: 3, open: true }],
     webColours: ['#c8553d', '#e8a33a', '#e8d14a', '#5fa14a', '#3d8f8a', '#3d6fb0', '#7a4fa0', '#3b2314', '#f5efd8'], webLogos: ['leaf', 'carrot', 'sun', 'barn', 'drop', 'star'],
-    photoSpeed: 0.3, photoReach: 12, photoLight: 60, feature: 3, complain: 0.12, inboxDays: 1 },   // Build 416: up to `feature` reviews shown on the page; a share `complain` of delivered orders brings a complaint, answered within `inboxDays` at the desk once customer service is live   // Build 415: a photographed crop's crates count up to `photoSpeed` less of an order (they sell faster), by the shot: how centred (off by `photoReach` pixels is nothing) and how well lit (off by `photoLight` is nothing)   // Build 403: cold goods pay `cold` more; the cold room's and the refrigeration unit's prices   // Build 400: far buyers (with the railway) pay `far` more on the rate, bring as much again in orders as near buyers, and want their crates on a train at least `trainMargin` hours off   // the warehouse's price; the railway: crops sold through the shop first, then its price, then built over `railDays`
+    photoSpeed: 0.3, photoReach: 12, photoLight: 60, feature: 3, complain: 0.12, inboxDays: 1,
+    // Build 417: adverts (Google Ads, made a game). Each game hour, for each crop advertised, `searches` people look for
+    // it (a day busier or quieter); the ads on it are ranked by bid × quality and the top `show.length` are seen by those
+    // shares; a click rate by place × quality; you pay just over the next one down. A click buys with `conv` chance, if a
+    // crate of it is listed. A fair click: `fair` of what a crate of it fetches (the rivals bid about it, and it is suggested)
+    ads: { camps: 3, reserve: 0.25, searches: 24, show: [1, 0.7, 0.4], ctr: [0.07, 0.045, 0.025], conv: 0.12, fair: 0.045, minBudget: 5, head: 30, log: 12 } },   // Build 416: up to `feature` reviews shown on the page; a share `complain` of delivered orders brings a complaint, answered within `inboxDays` at the desk once customer service is live   // Build 415: a photographed crop's crates count up to `photoSpeed` less of an order (they sell faster), by the shot: how centred (off by `photoReach` pixels is nothing) and how well lit (off by `photoLight` is nothing)   // Build 403: cold goods pay `cold` more; the cold room's and the refrigeration unit's prices   // Build 400: far buyers (with the railway) pay `far` more on the rate, bring as much again in orders as near buyers, and want their crates on a train at least `trainMargin` hours off   // the warehouse's price; the railway: crops sold through the shop first, then its price, then built over `railDays`
   freight: { open: true,   // Build 376: open: the road, the police and the station are built
     gate: 1000000, price: 150000, vehicles: [{ name: 'Farm truck', slots: 6, price: 0 }, { name: 'Freight van', slots: 12, price: 60000 }, { name: 'Lorry', slots: 24, price: 250000 }],
     // Build 375: bail, a share of what the load is worth, by the offence (speeding: a base and more for each km/h over, to a

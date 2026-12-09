@@ -92,6 +92,12 @@ export function featureReview(state, i) {
   const k = P.featured.findIndex(f => f.who === R.who && f.text === R.text && f.day === R.day); if (k >= 0) { P.featured.splice(k, 1); return { ok: true, msg: '' }; }
   if (P.featured.length >= O().feature) return fail(`Up to ${O().feature} on show: take one off first`); P.featured.push({ ...R }); return { ok: true, msg: '' };
 }
+// Build 417: a crate bought outside the usual pace (an advert's click): marked as any order is
+export function markSold(state, c, byFar = false, via = null) {
+  const S = ensureShop(state), w = goodsWorth(state, c), rate = shopRate(state, byFar, coldCrate(c)).total; S.ref = S.ref ? S.ref * O().refKeep + w * (1 - O().refKeep) : w;
+  c.sold = { at: state.minutes, worth: w, value: r2(w * rate), rate, no: (S.orders = (S.orders || 0) + 1), ...(via ? { via } : {}) };
+  S.log.unshift({ no: c.sold.no, at: state.minutes, value: c.sold.value, far: byFar, via }); S.log.length = Math.min(S.log.length, O().log); return c.sold;
+}
 export const bannerDone = state => { const P = webOf(state).page; return !!P.name?.trim() && P.c1 != null && P.c2 != null && P.c1 !== P.c2 && !!P.logo; };
 export function publishStage(state) {
   const W = webOf(state); if (!W.build) return fail('Nothing is being built'); if (!webReady(state)) return fail(`Still being built: ready on day ${W.build.ready}`);

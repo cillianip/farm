@@ -1445,8 +1445,9 @@ export class UI {
     const s = this.state, g = this.game;
     this.show('The online shop', body => {
       if (!S.shopOpen(s)) { body.appendChild(el('div', 'muted', 'The shop is not open yet.')); return; }
-      { const row = el('div', 'coop-tabs'); for (const [k, label] of [['shop', 'Orders'], ['web', 'Website']]) { const b = el('button', 'small' + ((this.deskTab || 'shop') === k ? ' primary' : ''), label); b.disabled = (this.deskTab || 'shop') === k; b.onclick = () => { this.deskTab = k; g.sound.play('ui'); this.refresh(); }; row.appendChild(b); } body.appendChild(row); }   // Build 408
+      { const row = el('div', 'coop-tabs'); for (const [k, label] of [['shop', 'Orders'], ['web', 'Website'], ['ads', 'Adverts']]) { const b = el('button', 'small' + ((this.deskTab || 'shop') === k ? ' primary' : ''), label); b.disabled = (this.deskTab || 'shop') === k; b.onclick = () => { this.deskTab = k; g.sound.play('ui'); this.refresh(); }; row.appendChild(b); } body.appendChild(row); }   // Build 408
       if (this.deskTab === 'web') { this.webTab(body); return; }
+      if (this.deskTab === 'ads') { this.adsTab(body); return; }   // Build 417
       const R = S.shopRate(s), rt = S.shopRating(s), n = s.shop.reviews.length, pct = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
       const top = el('div', 'shop-top'); body.appendChild(top);
       top.appendChild(el('div', 'shop-stat', `<b>${rt == null ? '—' : rt.toFixed(1) + ' ★'}</b><span>${n ? `${n} review${n === 1 ? '' : 's'}` : 'no reviews yet'}</span>`));
@@ -1469,7 +1470,47 @@ export class UI {
       for (const r of L) { const w = S.goodsWorth(s, r.c), h = S.crateEta(s, r.c); body.appendChild(el('div', 'pc-row shop-row', `<span>${esc(S.crateWords(s, r.c))}<small>worth ${formatMoney(w)} · ${esc(where(r.c))}</small></span><span>${formatMoney(Math.round(w * R.total * 100) / 100)}<small>${h == null ? '' : h < 1 ? 'within the hour' : 'in ' + gameAndReal(h)}</small></span>`)); }
       if (s.shop.log.length) { body.appendChild(el('div', 'pc-sec', 'Last orders')); for (const o of s.shop.log.slice(0, 6)) body.appendChild(el('div', 'pc-row shop-row', `<span>Order ${o.no}<small>${o.far ? 'far buyer, by train' : 'near buyer, by truck'}</small></span><span>${formatMoney(o.value)}</span>`)); }
     }, 'shopdesk');
-    this.openPanel.watch = () => JSON.stringify([this.deskTab, S.listedCrates(s).length, S.allCrates(s).filter(c => c.sold).length, s.shop?.reviews.length, Math.floor((s.shop?.pool || 0) / 10), s.shop?.web?.stage, s.shop?.web?.build, S.dayOf(s)]);
+    this.openPanel.watch = () => JSON.stringify([this.deskTab, s.shop?.ads?.hourKey, S.listedCrates(s).length, S.allCrates(s).filter(c => c.sold).length, s.shop?.reviews.length, Math.floor((s.shop?.pool || 0) / 10), s.shop?.web?.stage, s.shop?.web?.build, S.dayOf(s)]);
+  }
+  // Build 417: adverts, at the desk. How it works in two lines, today's totals, each campaign with every number and the
+  // last hour's auction on its crop (who bid what, the quality, the place, what a click cost you), a new campaign, the ticker
+  adsTab(body) {
+    const s = this.state, g = this.game, AD = CONFIG.online.ads, done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('ui'); g.save(); } this.refresh(); };
+    if (!S.adsOpen(s)) { body.appendChild(el('div', 'muted', 'Adverts need a page to send people to: build and publish your page first (Website, stage 1).')); return; }
+    const D = S.adsOf(s), pct = v => `${(v * 100).toFixed(1)}%`, m = v => formatMoney(v);
+    body.appendChild(el('div', 'muted', 'Each game hour, people look for your crops. Every farm advertising that crop is ranked by bid × quality; the top three are seen. You pay only for a click, just over what would keep the ad below yours. A click that buys takes a listed crate of that crop at once.'));
+    const T = D.camps.reduce((a, c) => { const t = c.today?.day === S.dayOf(s) ? c.today : null; if (t) { a.cost += t.cost; a.clk += t.clk; a.ord += t.ord; a.rev += t.rev; } return a; }, { cost: 0, clk: 0, ord: 0, rev: 0 });
+    const top = el('div', 'shop-top'); body.appendChild(top);
+    top.appendChild(el('div', 'shop-stat', `<b>${m(T.cost)}</b><span>spent today on ${T.clk} ${T.clk === 1 ? 'click' : 'clicks'}</span>`));
+    top.appendChild(el('div', 'shop-stat', `<b>${T.ord} ${T.ord === 1 ? 'order' : 'orders'}</b><span>from adverts today: ${m(T.rev)}</span>`));
+    top.appendChild(el('div', 'shop-stat', `<b>${T.cost ? (T.rev / T.cost).toFixed(1) + '×' : '—'}</b><span>return on what you spent</span>`));
+    for (const c of D.camps) {
+      const sp = s.species[c.sp], t = c.today?.day === S.dayOf(s) ? c.today : { imp: 0, clk: 0, cost: 0, ord: 0, rev: 0 }, y = c.yday, q = S.adQuality(s, c), Au = s.shop.ads.auctions?.[c.sp];
+      const box = el('div', 'ad-camp' + (c.on ? '' : ' off')); body.appendChild(box);
+      box.appendChild(el('div', 'ad-head', `<b>${esc(sp?.name || '?')}</b> · “${esc(c.head)}” <span class="${c.on ? 'up' : 'muted'}">${!c.on ? 'paused' : c.budget - t.cost < 0.01 ? "the day's budget is spent" : 'running'}</span>`));
+      const tb = el('div', 'ad-stats'); box.appendChild(tb);
+      for (const [k, v, ys] of [['Seen', t.imp, y?.imp], ['Clicks', t.clk, y?.clk], ['Click rate', t.imp ? pct(t.clk / t.imp) : '—', y?.imp ? pct(y.clk / y.imp) : null], ['Cost a click', t.clk ? m(t.cost / t.clk) : '—', y?.clk ? m(y.cost / y.clk) : null], ['Spent', `${m(t.cost)} of ${m(c.budget)}`, y ? m(y.cost) : null], ['Orders', t.ord, y?.ord], ['Conversion', t.clk ? pct(t.ord / t.clk) : '—', y?.clk ? pct(y.ord / y.clk) : null], ['Earned', m(t.rev), y ? m(y.rev) : null], ['Return', t.cost ? (t.rev / t.cost).toFixed(1) + '×' : '—', y?.cost ? (y.rev / y.cost).toFixed(1) + '×' : null]])
+        tb.appendChild(el('div', 'ad-stat', `<span>${k}</span><b>${v}</b>${ys != null ? `<small>yesterday ${ys}</small>` : ''}`));
+      box.appendChild(el('div', 'ad-q', `Quality ${Math.round(q * 100)}%: ${S.photoOf(s, c.sp) ? 'a photo of it' : 'no photo of it'} · ${S.shopRating(s) == null ? 'no reviews yet' : `rated ${S.shopRating(s).toFixed(1)}`} · ${c.head.toLowerCase().includes((sp?.name || '#').toLowerCase().split(' ').pop()) ? 'named in the headline' : 'not named in the headline'}${S.listedCrates(s).some(r => S.leadSpecies(r.c) === c.sp) ? '' : ' · <span class="down">none listed: shown less, and nothing to buy</span>'}`));
+      if (Au) { const at = el('div', 'ad-auction'); at.appendChild(el('div', 'ad-at-head', `The ${Au.hr}:00 auction · ${Au.searches} looking · ${Au.under ? `your rank was under the least shown (${Au.reserve.toFixed(2)}): not shown` : Au.place ? `you placed ${Au.place}${Au.place <= AD.show.length ? `, paid ${m(Au.paid)} a click` : ': not shown'}` : 'you sat it out (no budget)'}`));
+        Au.field.forEach((b, i) => at.appendChild(el('div', 'ad-at-row' + (b.you ? ' you' : '') + (i >= AD.show.length ? ' out' : ''), `<span>${i + 1}. ${esc(b.name)}</span><span>bid ${m(b.bid)}</span><span>quality ${Math.round(b.q * 100)}%</span><span>rank ${b.rank.toFixed(2)}</span>`))); box.appendChild(at); }
+      const ctl = el('div', 'coop-row'), btn = (label, fn) => { const b = el('button', 'small', label); b.onclick = fn; ctl.appendChild(b); };
+      btn(c.on ? 'Pause' : 'Run', () => done(S.editCampaign(s, c.id, { on: !c.on })));
+      btn(`Bid − (${m(c.bid)})`, () => done(S.editCampaign(s, c.id, { bid: Math.max(0.01, Math.round(c.bid * 90) / 100) }))); btn('Bid +', () => done(S.editCampaign(s, c.id, { bid: Math.round(c.bid * 110 + 1) / 100 })));
+      btn(`Budget − (${m(c.budget)})`, () => done(S.editCampaign(s, c.id, { budget: Math.max(AD.minBudget, Math.round(c.budget * 0.8)) }))); btn('Budget +', () => done(S.editCampaign(s, c.id, { budget: Math.round(c.budget * 1.25 + 1) })));
+      btn('Stop', () => done(S.dropCampaign(s, c.id))); box.appendChild(ctl);
+    }
+    if (D.camps.length < AD.camps) {
+      const N = this.adDraft || (this.adDraft = { sp: '', head: '', budget: 20, bid: 0 }), kinds = [...new Set(S.listedCrates(s).map(r => S.leadSpecies(r.c)).filter(k => k && !D.camps.some(c => c.sp === k)))];
+      body.appendChild(el('div', 'pc-sec', 'A new campaign'));
+      if (!kinds.length) body.appendChild(el('div', 'muted', 'List crates of a crop first: you advertise what you have.'));
+      else { if (!kinds.includes(N.sp)) { N.sp = kinds[0]; N.bid = S.fairBid(s, N.sp); }
+        const f1 = el('div', 'web-field'); f1.appendChild(el('span', null, 'Crop')); const sel = document.createElement('select'); for (const k of kinds) { const o = document.createElement('option'); o.value = k; o.textContent = s.species[k].name; if (k === N.sp) o.selected = true; sel.appendChild(o); } sel.onchange = () => { N.sp = sel.value; N.bid = S.fairBid(s, N.sp); this.refresh(); }; f1.appendChild(sel); body.appendChild(f1);
+        const f2 = el('div', 'web-field'); f2.appendChild(el('span', null, 'Headline')); const hi = document.createElement('input'); hi.type = 'text'; hi.maxLength = AD.head; hi.value = N.head; hi.placeholder = `${s.species[N.sp].name}, fresh from the farm`; hi.oninput = () => { N.head = hi.value; }; f2.appendChild(hi); body.appendChild(f2);
+        for (const [k, label, hint] of [['budget', 'Budget a day', '$'], ['bid', 'Most a click', `$ (fair: ${m(S.fairBid(s, N.sp))})`]]) { const f = el('div', 'web-field'); f.appendChild(el('span', null, label)); const ni = document.createElement('input'); ni.type = 'number'; ni.step = k === 'bid' ? '0.01' : '1'; ni.min = k === 'bid' ? '0.01' : AD.minBudget; ni.value = N[k]; ni.oninput = () => { N[k] = +ni.value; }; f.appendChild(ni); f.appendChild(el('small', 'muted', hint)); body.appendChild(f); }
+        const go = el('button', 'primary', 'Start the campaign'); go.onclick = () => { const r = S.newCampaign(s, { ...N, head: N.head || `${s.species[N.sp].name}, fresh from the farm` }); if (r.ok) this.adDraft = null; done(r); }; body.appendChild(go); }
+    }
+    if (D.log.length) { body.appendChild(el('div', 'pc-sec', 'As it happens')); for (const t of D.log.slice(0, 8)) body.appendChild(el('div', 'ad-tick', esc(t))); }
   }
   // Build 415: the camera. The crop sits somewhere in view and the right light is new each time: move the frame onto it
   // with the arrows and set the light with the slider (too dark or too bright shows), then take the shot

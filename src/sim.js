@@ -48,6 +48,8 @@ import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefus
 export * from './van.js';   // Build 275
 export * from './warehouse.js';   // Build 397
 export * from './shop.js';   // Build 399
+export * from './ads.js';   // Build 417
+import { adsTick } from './ads.js';
 import { shopOpen, shopTick, deliverBed, shopNight } from './shop.js';
 import { coldCrate } from './warehouse.js';   // Build 403
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
@@ -569,6 +571,7 @@ export function tick(state, dtMinutes, opts = {}) {
     churnTick(state, dtMinutes);   // Build 363
     stationTick(state);   // Build 376: the goods train leaves at its hour
     shopTick(state, dtMinutes);   // Build 399: buyers at the online shop
+    adsTick(state);   // Build 417: the adverts, each game hour
     if (state.truck?.midday && hourOf(state) >= CONFIG.truck.midday.hour && hourOf(state) < 20 && state.truck.noonDay !== dayOf(state)) { const r = middayRun(state); if (r && !r.empty) state.noonRun = r; }   // Build 218
     supplyPass(state);   // Build 181: seeds and bags into chests, planters topping up from the line
   }
