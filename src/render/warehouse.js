@@ -159,3 +159,39 @@ export const whReeferIcon = () => sprite('whricon', 16, 16, P => {
   P.rect(11, 7, 4, 5, '#4f8fcf'); P.rect(12, 8, 2, 2, '#bfe9f7'); P.rect(0, 12, 15, 1, '#5c6273');
   for (const x of [3, 12]) { P.rect(x - 1, 12, 3, 3, '#2a2a2a'); P.px(x, 13, '#8b93a6'); }
 });
+// Build 421: a tile of powered rollers, a band across the middle (a dock's stripes still show above and below it). `dir`
+// 'in' or 'out', its frame edged in that door's colour; `frame` 0-3, the rollers turning that way
+export function whRollerTile(dir, frame = 0) {
+  return sprite('whroll' + dir + frame, 16, 16, P => {
+    const edge = dir === 'in' ? WH_IN : WH_OUT, f = dir === 'in' ? frame % 4 : (4 - frame % 4) % 4;
+    P.rect(0, 3, 16, 1, edge); P.rect(0, 4, 16, 1, '#8592a0'); P.rect(0, 5, 16, 6, '#3a3f46'); P.rect(0, 11, 16, 1, '#8592a0'); P.rect(0, 12, 16, 1, '#56616b'); P.rect(0, 13, 16, 1, 'rgba(30,30,40,0.25)');
+    for (let x = f - 4; x < 16; x += 4) { P.rect(x, 5, 2, 6, '#c3ccd4'); P.rect(x + 2, 5, 1, 6, '#7b8894'); P.px(x, 5, '#eef2f5'); }
+  });
+}
+// a crate on the crane's hook, as on a shelf: 12×8 with its label colours
+export const whHookCrate = (cols = []) => sprite('whhook' + cols.join(','), 12, 8, P => shelfCrate(P, 0, 0, cols));
+// the crane, drawn in place: two rails under the roof (back and front), the yellow bridge across them at the crane's x, the
+// trolley on it at its y, the cable down to the hook, and the crate if it holds one. `at(gx, gy, h)` turns a point on
+// the floor (in tiles) raised h pixels into the screen; `A`: the crane's state; `H`: the rails' height; `u`: the scale
+export function drawCrane(ctx, at, A, u, H, x0, x1, yBack, yFront, crate, bottom) {
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const gx = A.cx + 0.5, gyT = A.cy + 0.85; { const [sx, sy] = at(gx, gyT, 0); ctx.fillStyle = 'rgba(30,30,40,0.22)'; ctx.beginPath(); ctx.ellipse(sx, sy - 2 * u, 7 * u, 3 * u, 0, 0, Math.PI * 2); ctx.fill(); }   // its shadow on the floor, so you see where it is
+  for (const gy of [yBack, yFront]) { const [ax, ay] = at(x0, gy, H), [bx] = at(x1, gy, H); R(ax, ay - 2 * u, bx - ax, 4 * u, '#3a3f46'); R(ax, ay - 2 * u, bx - ax, u, '#8592a0'); for (let x = ax + 4 * u; x < bx; x += 8 * u) R(x, ay, u, u, '#7b8894'); for (const ex of [ax, bx - 3 * u]) R(ex, ay - 2 * u, 3 * u, 4 * u, '#f2c230'); }   // the rails, yellow at their ends
+  for (const px0 of [x0, x1]) { const [px, py] = at(px0, yFront, H), [, gy0] = at(px0, yFront, 0); R(px - 2 * u, py, 3 * u, gy0 - py, '#3a3f46'); R(px - 2 * u, py, u, gy0 - py, '#7b8894'); R(px - 3 * u, gy0 - 2 * u, 5 * u, 2 * u, '#2a2f36'); }   // the front posts on their feet
+  const [bx, by0] = at(gx, yBack, H), [, by1] = at(gx, yFront, H);
+  R(bx - 3 * u, by0 - 2 * u, 6 * u, by1 - by0 + 4 * u, '#b8901c'); R(bx - 2 * u, by0 - 2 * u, 4 * u, by1 - by0 + 4 * u, '#f2c230');   // the bridge
+  for (let y = by0; y < by1; y += 6 * u) R(bx - 2 * u, y, 4 * u, u, '#2a2620');   // its warning stripes
+  const [tx, ty] = at(gx, gyT, H), [, hy] = at(gx, gyT, bottom + 8);
+  R(tx - 1, ty, 1 * u, hy - ty, '#2a2f36'); R(tx - 3 * u, hy - u, 6 * u, u, '#2a2f36');   // the cable and the hook's bar
+  if (crate) { const [cx, cy] = at(gx, gyT, bottom + 8); ctx.drawImage(crate, Math.round(cx - 6 * u), Math.round(cy), 12 * u, 8 * u); }
+  R(tx - 5 * u, ty - 3 * u, 10 * u, 6 * u, '#3a3f46'); R(tx - 5 * u, ty - 3 * u, 10 * u, 2 * u, '#f2c230'); R(tx - 2 * u, ty + u, 4 * u, u, '#ff9a2a');   // the trolley, its lamp
+}
+// Build 421: the catalogue's icons: the crane (its yellow bridge, the trolley, a crate on the hook) and the rollers (a crate on them)
+export const whCraneIcon = () => sprite('whcraneicon', 16, 16, P => {
+  P.rect(0, 1, 16, 3, '#3a3f46'); P.rect(0, 1, 16, 1, '#8592a0'); P.rect(0, 1, 2, 3, '#f2c230'); P.rect(14, 1, 2, 3, '#f2c230');
+  P.rect(5, 0, 6, 4, '#3a3f46'); P.rect(5, 0, 6, 1, '#f2c230'); P.rect(7, 4, 1, 3, '#2a2f36'); P.rect(5, 7, 5, 1, '#2a2f36');
+  shelfCrate(P, 2, 8, ['#e8862a', '#d9453d']); P.rect(3, 15, 10, 1, 'rgba(30,25,20,0.25)');
+});
+export const whRollerIcon = () => sprite('whrollicon', 16, 16, (P, ctx) => {
+  ctx.drawImage(whRollerTile('in', 1), 0, 2); shelfCrate(P, 2, 2, ['#4fae4a', '#e8862a']);
+});

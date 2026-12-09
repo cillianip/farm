@@ -10,7 +10,8 @@ import { dayOf, ledger, isDcrate, truckBays, truckOf, crateHolds } from './sim.j
 import { hashString } from './rng.js';
 import { freshness, isFrozen, isPoor, keepOf } from './cold.js';   // Build 401: food
 import { isFoodItem, foodCrate } from './van.js';
-import { nextTrains, trainSlots, ensureFreight } from './station.js';   // Build 400: far buyers' trains
+import { nextTrains, trainSlots, ensureFreight } from './station.js';
+import { autoCrates } from './whauto.js';   // Build 421   // Build 400: far buyers' trains
 
 const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100, fail = msg => ({ ok: false, msg });
 export function ensureShop(state) { const S = state.shop || (state.shop = { open: false, pool: 0, perDay: 0, reviews: [], log: [] }); if (S.open && S.perDay == null) { S.perDay = Math.max(O().perDayFloor, Math.round((S.demand || 0) / 100)); S.pool = 0; S.farPool = 0; } return S; }   // Build 410: a shop from before counts orders now
@@ -189,11 +190,13 @@ export function allCrates(state) {
   for (const c of state.truck4?.freight ? state.truck4.bed || [] : []) out.push(c);   // Build 400: the freight vehicle, the yard, the train
   for (const c of state.van?.bed || []) out.push(c);   // Build 401: the van
   if (state.freight) for (const c of [...(state.freight.yard || []), ...(state.freight.wagons || [])]) out.push(c);
+  for (const c of autoCrates(state)) out.push(c);   // Build 421: on the crane's hook, or the rollers
   return out;
 }
 // where a crate is, in words, for the shop's screen
 export function crateWhere(state, c) {
   for (const r of shelvedCrates(state)) if (r.c === c) { const k = WH_RACKS.findIndex(q => q.x === r.x && q.y === r.y); return `${k < 0 ? 'cold room rack ' + (r.x - 54) : 'rack ' + (k + 1)}, ${['bottom', 'middle', 'top'][r.i]} shelf`; }
+  if (state.whAuto?.job?.c === c) return 'on the crane'; if (state.whAuto?.rin?.c === c || state.whAuto?.rout?.c === c) return 'on the rollers';   // Build 421
   if (state.carriedCrate === c) return 'in your arms'; if (state.forklift?.crates?.includes(c)) return 'on the forklift';
   if (state.truck) for (const b of truckBays(state)) if ((truckOf(state, b).bed || []).includes(c)) return 'on the truck';
   if (state.truck4?.freight && (state.truck4.bed || []).includes(c)) return 'on the freight vehicle'; if ((state.van?.bed || []).includes(c)) return 'on the van'; if (state.freight?.yard?.includes(c)) return 'in the station yard'; if (state.freight?.wagons?.includes(c)) return 'on the train';

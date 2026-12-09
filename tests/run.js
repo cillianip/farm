@@ -4874,6 +4874,25 @@ await test('Build 419: the adverts\' upgrades, each bought once: reach (more sea
   s.shop.regulars = 100; S.buyAdUp(s, 'friend'); s.minutes += 1440; S.shopNight(s); assert.ok(s.shop.regulars >= 100, 'friends make up for those drifting off');
   const poor = newFarm(1); S.buildWarehouse(poor); S.openShop(poor); S.adsOf(poor); poor.money = 0; assert.match(S.buyAdUp(poor, 'reach').msg, /costs/);
 });
+await test('Build 421: warehouse automation: the crane takes bought crates off the shelves to the dispatch row; with the rollers, a crate on the IN dock rolls in and is shelved, and a near order rolls out to the OUT dock and onto the truck', async () => {
+  const s = newFarm(1), sp = Object.keys(s.species)[0], w = s.world; s.truck = { level: 0, bed: [] }; S.parkTruck(s); S.buildWarehouse(s); S.openShop(s);
+  const shelf = (x, y) => W.tileAt(w, x, y).obj, run = m => { for (let i = 0; i < m; i++) { s.minutes += 1; S.whAutoTick(s, 1); } };
+  const full = () => [{ species: sp, q: 0, qty: S.crateHolds(s) }];
+  shelf(48, 30).shelves[1] = { items: full(), sold: { no: 1, at: s.minutes, value: 10, worth: 12, rate: 0.8 } }; shelf(50, 32).shelves[0] = { items: full(), listedAt: s.minutes };
+  run(30); assert.ok(shelf(48, 30).shelves[1], 'no crane: nothing moves');
+  s.warehouseKit = { crane: true }; run(60); assert.ok(!shelf(48, 30).shelves[1], 'the bought crate is off its shelf'); assert.ok(shelf(50, 32).shelves[0], 'a listed one stays');
+  const onRow = W.WH_DISPATCH.map(q => W.tileAt(w, q.x, q.y).obj).filter(o => o?.kind === 'dcrate'); assert.equal(onRow.length, 1, 'on the dispatch row'); assert.ok(onRow[0].sold);
+  assert.ok(S.allCrates(s).includes(onRow[0]));
+  // rollers: a crate in, onto a shelf, listed
+  s.warehouseKit.rollers = true; const D = W.tileAt(w, 44, 33); D.obj = { kind: 'dcrate', items: full() }; const listed0 = S.listedCrates(s).length;
+  run(2); assert.ok(!D.obj, 'off the dock'); assert.ok(S.allCrates(s).length > 0 && S.crateWhere(s, s.whAuto.rin?.c || s.whAuto.job?.c) !== 'out on the farm');
+  run(60); assert.equal(S.listedCrates(s).length, listed0 + 1, 'shelved and listed');
+  // a near order rolls out and is loaded onto the truck
+  const L = S.listedCrates(s)[0]; L.c.sold = { no: 2, at: s.minutes, value: 10, worth: 12, rate: 0.8 }; const bed0 = (s.truck.bed || []).length;
+  run(90); assert.equal(s.truck.bed.length, bed0 + 1, 'on the truck'); assert.equal(s.truck.bed.at(-1).sold.no, 2);
+  // no crates set on the rollers indoors
+  s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [] }; s.player.x = 46.5; s.player.y = 32.5; assert.ok(!S.canPlaceAt(s, 46, 33) && !S.canPlaceAt(s, 45, 33));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

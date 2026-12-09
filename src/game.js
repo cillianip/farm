@@ -29,7 +29,7 @@ import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
 import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
 import { cropSprite, produceSprite, driedSprite, colours as cropColours } from './render/crops.js';
-import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, whDispatchTile, whFrontWord, whExtinguisher, soldTagSprite, whColdFloor, whColdTop, whColdBack, whColdFront, whStripCurtain, WH_IN, WH_OUT } from './render/warehouse.js';   // Build 397
+import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, whDispatchTile, whFrontWord, whExtinguisher, soldTagSprite, whColdFloor, whColdTop, whColdBack, whColdFront, whStripCurtain, WH_IN, WH_OUT , whRollerTile, whHookCrate, drawCrane } from './render/warehouse.js';   // Build 397
 import { WAREHOUSE, WH_DOORS, WH_RACKS, WH_DESK, inWarehouse, isWhWall, whDockAt, inDispatch, WH_COLD, WH_COLD_DOOR, inColdRoom, isColdWall } from './world.js';
 import { drawText, textWidth } from './render/font.js';
 const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
@@ -71,6 +71,8 @@ export function placeBarrow(b, p) {
 
 // Build 270: the farmer, green about the face and hands when queasy (the skin's two colours swapped; made once per frame of the sprite)
 // Build 274: a crate drawn into a crate-sized box: a bigger one stands as much taller or wider, on the same ground, centred
+// a crate's label colours: its three biggest piles (Build 421: shared by the racks and the crane)
+const crateColsOf = (s, c) => { const by = {}, col = {}; for (const it of c?.items || []) { const k = it.product === 'milk' ? 'milk' : it.product?.startsWith?.('m:') ? 'meat' : it.species || it.name; by[k] = (by[k] || 0) + (it.qty || 1); col.milk = '#f6f4ee'; col.meat = '#c8554a'; if (it.colours?.[0]) { const [h, sa, l] = it.colours[0]; col[k] = `hsl(${h}, ${Math.round(sa * 100)}%, ${Math.round(l * 100)}%)`; } } return Object.keys(by).sort((a, b) => by[b] - by[a]).slice(0, 3).map(k => col[k] || (s.species[k]?.genome ? cropColours(s.species[k].genome).main : '#b08a5a')); };   // Build 401: food in its own colours
 const crateAt = (ctx, img, x, y, w, h) => { const W = w * img.width / 20, H = h * img.height / 18; ctx.drawImage(img, Math.round(x - (W - w) / 2), Math.round(y + h - H), Math.round(W), Math.round(H)); };
 const QUEASY = new WeakMap(), SICK = [[[241, 199, 161], [204, 214, 150]], [[217, 167, 132], [168, 180, 116]]], queasySprite = img => { let c = QUEASY.get(img); if (c) return c; c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) for (const [f, t] of SICK) if (a[i] === f[0] && a[i + 1] === f[1] && a[i + 2] === f[2]) { a[i] = t[0]; a[i + 1] = t[1]; a[i + 2] = t[2]; } g.putImageData(d, 0, 0); QUEASY.set(img, c); return c; };
 export class Game {
@@ -1491,7 +1493,7 @@ export class Game {
     // ground + flat things
     // Build 397: the warehouse. A west-wall tile beside a door carries that door's colour on the edge that meets it
     const whEdges = (x, y) => x !== WAREHOUSE.x0 ? [] : ['in', 'out'].flatMap(k => WH_DOORS[k].y === y + 1 ? [['#c9a04a', 2]] : WH_DOORS[k].y === y - 1 ? [['#c9a04a', 0]] : []);   // Build 398: plain doors, a brass-yellow frame
-    const crateCols = c => { const by = {}, col = {}; for (const it of c?.items || []) { const k = it.product === 'milk' ? 'milk' : it.product?.startsWith?.('m:') ? 'meat' : it.species || it.name; by[k] = (by[k] || 0) + (it.qty || 1); col.milk = '#f6f4ee'; col.meat = '#c8554a'; if (it.colours?.[0]) { const [h, sa, l] = it.colours[0]; col[k] = `hsl(${h}, ${Math.round(sa * 100)}%, ${Math.round(l * 100)}%)`; } } return Object.keys(by).sort((a, b) => by[b] - by[a]).slice(0, 3).map(k => col[k] || (s.species[k]?.genome ? cropColours(s.species[k].genome).main : '#b08a5a')); };   // Build 401: food in its own colours
+    const crateCols = c => crateColsOf(s, c);   // Build 421: shared with the crane
     const whDraw = (x, y, t, sx, sy) => { const u = CONFIG.scale, W0 = WAREHOUSE;
       if (inColdRoom(x, y)) { const C0 = WH_COLD;   // Build 403: the cold room's walls, its cooling unit and its name board
         if (y === C0.y0) drawables.push({ y: y + 0.99, draw: () => { ctx.drawImage(whColdBack(x === C0.x1 ? 2 : 0, x === 56), sx, sy - 8 * u, T, 24 * u); if (x === C0.x0 + 1) { const g = whSign('COLD ROOM'); ctx.drawImage(g, sx + Math.round((C0.x1 - C0.x0) * 8 - g.width / 2) * u, sy - 16 * u, g.width * u, g.height * u); } } });
@@ -1525,6 +1527,7 @@ export class Game {
           for (const [side, nx, ny] of [[0, x, y - 1], [1, x + 1, y], [2, x, y + 1], [3, x - 1, y]]) { const n = w.tiles[ny * w.w + nx]; if (n && n.t === 'grass' && n.tilled) ctx.drawImage(soilEdge(side, ev, ['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(n))), sx, sy, T, T); }
         }
       }
+      { const rd = w.warehouse && S.rollerAt(s, x, y); if (rd) ctx.drawImage(whRollerTile(rd, Math.floor(now / 140) % 4), sx, sy, T, T); }   // Build 421: the rollers, turning
       if (tree) { ctx.fillStyle = 'rgba(20,40,20,0.35)'; ctx.fillRect(sx, sy, T, T); }
       if (t.tilled && (t.pipe || t.line)) {   // under a bed: a backfilled trench, diving in where it meets open ground
         const [pm, ps] = t.pipe ? buriedMask(x, y, pipeOrWell) : [0, 0], [lm, ls] = t.line ? buriedMask(x, y, lineOrGen) : [0, 0];
@@ -1740,6 +1743,7 @@ export class Game {
     this.pushPrints(ctx, cx, cy, drawables);
     this.pushHens(ctx, s, cx, cy, now, drawables);
     this.pushCows(ctx, s, cx, cy, now, drawables);   // Build 360
+    this.pushWhAuto(ctx, s, cx, cy, drawables);   // Build 421
     this.pushDrops(ctx, s, cx, cy, now, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);
@@ -1811,6 +1815,18 @@ export class Game {
   // You, pushed into the draw list: the sprite, what rides on the head or hangs from the hand, the action animations.
   // Build 316: the hens, out by day round their coop: each walks to a tile of its room to roam, stands, pecks, and walks
   // on; at night they are all inside. Only for the screen: where each is isn't saved.
+  // Build 421: the warehouse's machines: crates riding the rollers (in along the IN door's row, out along the OUT door's), and
+  // the crane over the racks, its crate on the hook. Drawn over everything inside: it runs under the roof
+  pushWhAuto(ctx, s, cx, cy, drawables) {
+    const A = s.whAuto, w = s.world; if (!w.warehouse || !A) return; const u = CONFIG.scale, size = S.crateSize(s);
+    const lv = c => { const n = S.dcrateCount(c); return n >= S.crateHolds(s, c) ? 2 : n > 0 ? 1 : 0; };
+    for (const [r, gx0, dir, gy] of [[A.rin, 44, 1, 33], [A.rout, 46, -1, 31]]) { if (!r) continue; const gx = gx0 + dir * r.p, sx = gx * T - cx, sy = gy * T - cy;
+      drawables.push({ y: gy + 1, draw: () => { crateAt(ctx, crateSprite(lv(r.c), true, size), sx + u, sy + T - 14 * u, 14 * u, 13 * u); if (r.c.sold) ctx.drawImage(soldTagSprite(), sx + 10 * u, sy + T - 16 * u, 7 * u, 7 * u); } }); }
+    if (!S.hasCrane(s)) return;
+    const J = A.job, held = J?.c && J.ph >= 2, H = 36, at = (gx, gy, h) => [gx * T - cx, gy * T - cy - h * u];
+    const bottom = S.craneUp + ((A.level ?? 1) - S.craneUp) * (A.hook || 0), crate = held ? whHookCrate(crateColsOf(s, J.c)) : null;
+    drawables.push({ y: 35.5, draw: () => drawCrane(ctx, at, A, u, H, 45.7, 53.3, 31.05, 34.2, crate, bottom) });
+  }
   pushCows(ctx, s, cx, cy, now, drawables) {   // Build 360: each cow where the clock puts her (cows.js cowPos), on the hens' clock
     const u = CONFIG.scale, tm = this.henMinutes ?? s.minutes; if (!S.cowsOut(s)) return;
     const w = s.world, graze = S.grazeOf(s);

@@ -29,7 +29,7 @@ export function buildColdRoom(state) {
 export const rackSpots = state => [...(state.world.warehouse ? WH_RACKS : []), ...(state.world.coldroom ? WH_COLD_RACKS : [])];
 // Build 398: a dock is marked (striped, its arrow, IN or OUT over the door) once its machine works it: the rollers take crates
 // in from the IN dock, the crane brings sold crates to the OUT dock. Neither is built yet
-export const whDockOn = (state, k) => !!state.warehouseKit?.[k === 'in' ? 'rollers' : 'crane'];
+export const whDockOn = (state, k) => !!state.warehouseKit?.rollers;   // Build 421: both docks are the rollers'
 // Build 398: a crate onto a shelf, or off it: by hand (the crate you carry; empty hands take one) or on the forklift (the
 // top crate on the forks; forks with room lift one). Bulk bins are the railway's and stay off the racks; an empty crate has
 // nothing to sell

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 421, lines: ["The warehouse crane: it brings bought crates down off the racks for you", "Rollers through both doors: crates set on the IN dock roll in and are shelved;", "near orders roll out to the OUT dock and onto the truck", "Both at work in the model farm"] },
   { build: 420, lines: ["Adverts split into three smaller tabs: campaigns, funnel, upgrades", "A campaign is one line until you open it; the new-campaign form on asking"] },
   { build: 419, lines: ["Adverts: a funnel shows today's searches, views, clicks, buyers, regulars", "Upgrades, bought once: reach, more campaigns, picture adverts,", "a loyalty card, a newsletter, and tell a friend"] },
   { build: 418, lines: ["Regulars: some buyers your adverts bring stay on, and order again", "Each regular adds to your usual orders a day; a few drift off each night,", "more if they find nothing listed, or an order never comes"] },

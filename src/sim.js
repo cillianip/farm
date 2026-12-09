@@ -1,6 +1,7 @@
 // The rules of the game: time, growth, actions, the crate and the cart, sleep, breeding, compost. Pure JS, testable in Node.
 import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
+import { WH_RACKS, WH_DOCKS } from './world.js';   // Build 421: the model farm's warehouse
 import { inVanYard, inBayGround, createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
 import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
 import { warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
@@ -49,9 +50,11 @@ export * from './van.js';   // Build 275
 export * from './warehouse.js';   // Build 397
 export * from './shop.js';   // Build 399
 export * from './ads.js';   // Build 417
+export * from './whauto.js';   // Build 421
+import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
 import { adsTick } from './ads.js';
 import { shopOpen, shopTick, deliverBed, shopNight } from './shop.js';
-import { coldCrate } from './warehouse.js';   // Build 403
+import { coldCrate, buildWarehouse } from './warehouse.js';   // Build 403 (421: the model farm builds one)
 // the kitchen's stations: what each is called, whether it needs power line, and how it starts
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
@@ -557,6 +560,7 @@ export function tick(state, dtMinutes, opts = {}) {
     if (c.health <= 0) { c.dead = true; c.health = 0; }
   }
   // sprinklers: day and night (Build 406), a pour for any bed in reach the moment it dries below the band
+  whAutoTick(state, dtMinutes);   // Build 421: the warehouse's crane and rollers, awake or asleep
   if (!opts.asleep) {
     { const fb = filterBudgets(state, dtMinutes); sprinklerPass(state, dtMinutes, fb); cisternTick(state, dtMinutes, fb); } const hr0 = hourOf(state);
     if (Math.floor((now - dtMinutes) / 60) !== Math.floor(now / 60) && hr0 >= CONFIG.time.wakeHour && hr0 < 20) machinePass(state);   // planters work once an hour
@@ -915,7 +919,7 @@ export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.in
 // once, and the crates come back empty on the next night's truck. The noon pickup only takes what is in them.
 export function collectCrate(state, night = false) {
   drainHoppers(state);   // the hoppers tip into the crates first, as much as fits
-  if (night) { pusherPass(state); vanPusherPass(state); delete state.pushed; }   // Build 198: and a pusher ships what that filled (Build 275: the van's too)
+  if (night) { pusherPass(state); vanPusherPass(state); dockLoad(state); delete state.pushed; }   // Build 421: and the OUT dock   // Build 198: and a pusher ships what that filled (Build 275: the van's too)
   let shop = null; if (state.truck) for (const b of truckBays(state)) { const T = truckOf(state, b); if (!T.bed?.some(c => c.sold)) continue; const d = deliverBed(state, T.bed); T.bed = d.keep; shop = shop || { n: 0, value: 0, count: 0 }; shop.n += d.n; shop.value = Math.round((shop.value + d.value) * 100) / 100; shop.count += d.count; }   // Build 399: the shop's bought crates, delivered and paid for
   if (shop) state.shopRun = shop;
   const items = allCrateItems(state);
@@ -1364,6 +1368,7 @@ export function canPlaceAt(state, x, y) {
   const t = tileAt(state.world, x, y);
   if (!t || t.t !== 'grass' || t.tilled || t.crop || t.obj || t.track || !isCleared(state.world, x, y)) return false;
   const p = state.player; if (Math.floor(p.x) === x && Math.floor(p.y) === y) return false;
+  if (rollerKeepClear(state, x, y)) return false;   // Build 421: not on the rollers
   return inReach(state, x, y);
 }
 // Build 367: a crate can also stand on the track, where it is handy for the truck's tailgate, but never where a truck parks
@@ -2920,6 +2925,13 @@ export function makeModelFarm() {
   { const o = { kind: 'chest', level: 2, slots: new Array(chestSlots(2)).fill(null) }; const flour = { kind: 'flour', species: crop('wheat').id, q: 0, qty: 36 }; flour.tint = [38, 0.5, 0.8];
     for (const it of [flour, { kind: 'salt', qty: 24 }, { kind: 'sugar', qty: 24 }, { kind: 'piebox', qty: 24 }, { kind: 'crop', species: crop('strawberry').id, q: 0, qty: 24 }, { kind: 'crop', species: crop('blueberry').id, q: 0, qty: 24 }, { kind: 'crop', species: crop('potato').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('onion').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('carrot').id, q: 0, qty: 12 }, { kind: 'crop', species: crop('chilli').id, q: 0, qty: 6 }, { kind: 'crop', species: crop('pumpkin').id, q: 0, qty: 12 }]) addItem(o, it);
     setChestLabel(o, { text: 'PIE KIT', item: { kind: 'piebox' } }); tile(11, 38).obj = o; }
+  // Build 421: the online shop's warehouse with its crane and rollers at work. The shop itself stays shut here (the bay's
+  // pusher still loads unbought crates), but six crates on the racks are bought already: the crane brings each down to the
+  // OUT rollers, and they roll out to the dock and onto the truck. A full crate waits on the IN dock to roll in and be shelved
+  buildWarehouse(state); state.warehouseKit = { crane: true, rollers: true }; whAutoOf(state);
+  { const sps = [carrot.id, straw.id], full = sp => [{ species: sp, q: 1, qty: crateHolds(state) }]; let no = 0;
+    WH_RACKS.forEach((R, k) => { const o = tile(R.x, R.y).obj; for (let i = 0; i < 3; i++) if ((k + i) % 3 !== 2) o.shelves[i] = (k + i) % 4 === 0 && no < 6 ? { items: full(sps[k % 2]), sold: { no: ++no, at: state.minutes, worth: 30, value: 24, rate: 0.8 } } : { items: full(sps[(k + i) % 2]), listedAt: state.minutes }; });
+    tile(WH_DOCKS.in.x, WH_DOCKS.in.y).obj = { kind: 'dcrate', items: full(carrot.id) }; }
   state.van = state.van || { level: 0, bed: [] }; parkVan(state);
   { const ok = (x, y) => { const t = tile(x, y); return t && roamable(state, x, y) && !t.pipe && !t.line; };   // Build 316: a coop of four hens on open grass, corn in the trough and eggs in the nest
     let at = null; for (let y = 4; y < w.h - 4 && !at; y++) for (let x = 4; x < w.w - 4 && !at; x++) { let n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (ok(x + dx, y + dy)) n++; if (n === 25) at = { x, y }; }
