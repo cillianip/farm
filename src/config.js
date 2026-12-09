@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 434,
+  build: 435,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -156,6 +156,7 @@ export const CONFIG = {
   // far dearer than your usual one counts as a little more than one order: (its worth ÷ your usual) ^ sizeExp, between
   // sizeMin and sizeMax; your usual follows the crates you sell (refKeep). Starts at perDayStart × the crates the farm
   // sold a day, never under perDayFloor; each day busier or quieter by up to `noise`
+  cave: { price: 40000, days: 3, dig: [15000, 20000, 28000, 38000, 50000, 65000, 85000, 110000, 140000, 180000, 230000, 290000], digDays: 1, shelvesPerRoom: 2, shelfHolds: 3 },   // Build 435: the cheese cave: bought and dug over `days`; a room more for each land deed, each dearer
   whauto: { crane: 0.5, hook: 2.5, roll: 0.4, cranePrice: 300000, rollersPrice: 200000 },   // Build 421: the crane (tiles a game minute, minutes to lower or raise its hook), the rollers (tiles a game minute)
   online: { base: 0.8, perDayStart: 0.75, perDayFloor: 4, sizeExp: 0.3, sizeMin: 0.5, sizeMax: 3, refKeep: 0.9, demandStart: 1.5, demandFloor: 400, noise: 0.25, grace: 240, reviews: 20, reviewSpan: 0.1, website: 0.05, log: 30,
     warehouse: 100000, railway: 2500000, railCrops: 8640, railDays: 3,

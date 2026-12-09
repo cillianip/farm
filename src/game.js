@@ -30,6 +30,8 @@ import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
 import { cropSprite, produceSprite, driedSprite, colours as cropColours } from './render/crops.js';
 import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, whDispatchTile, whFrontWord, whExtinguisher, soldTagSprite, whColdFloor, whColdTop, whColdBack, whColdFront, whStripCurtain, WH_IN, WH_OUT , whRollerTile, whHookCrate, drawCrane } from './render/warehouse.js';   // Build 397
+import { caveFloorTile, caveRockTile, caveWallFace, caveLintel, cavePost, caveStairsSprite, caveLantern, caveDigSprite, cshelfSprite, caveSiteSprite, hatchSprite } from './render/cave.js';   // Build 435
+import { CAVE, FARM_H } from './world.js';
 import { WAREHOUSE, WH_DOORS, WH_RACKS, WH_DESK, inWarehouse, isWhWall, whDockAt, inDispatch, WH_COLD, WH_COLD_DOOR, inColdRoom, isColdWall } from './world.js';
 import { drawText, textWidth } from './render/font.js';
 const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
@@ -534,6 +536,8 @@ export class Game {
     for (const { x, y } of S.machineTiles(s, 'dryer')) out.push(['dryer', { x, y, w: 1, h: 1 }, () => this.ui.openDryer(x, y), x, y]);
     for (const { x, y, t } of S.machineTiles(s, 'picker')) if ((t.obj.level || 0) >= 1 && !S.stackedOf(t, 'planter')) out.push(['picker', { x, y, w: 1, h: 1 }, () => { const r = S.togglePeak(s, x, y); if (r.float) { this.addFloat(r.float, x + 0.5, y - 0.4, '#ffffff'); this.sound.play('switch'); this.save(); } }, x, y]);   // Build 352: E on a Picker II or III: wait for the peak, or not (on a tower, the planter's panel has it)
     for (const { x, y } of S.coopTiles(s)) out.push(['henhouse', { x, y, w: 1, h: 1 }, () => this.ui.openHenhouse(x, y), x, y]);   // Build 327
+    if (s.cave?.open && !S.inCave(s)) out.push(['hatch', { x: s.cave.site.x, y: s.cave.site.y, w: 1, h: 1 }, () => this.useStairs('caveDown'), s.cave.site.x, s.cave.site.y]);   // Build 435
+    if (S.inCave(s)) { out.push(['cstairs', { x: S.caveStairs.x, y: S.caveStairs.y, w: 1, h: 1 }, () => this.useStairs('caveUp'), S.caveStairs.x, S.caveStairs.y]); for (const q of S.caveShelves(s)) out.push(['cshelf', { x: q.x, y: q.y, w: 1, h: 1 }, () => this.ui.openCaveShelf(q.x, q.y), q.x, q.y]); }
     if (s.world.warehouse) out.push(['whdesk', { x: WH_DESK.x, y: WH_DESK.y, w: WH_DESK.w, h: 1 }, () => this.ui.openShopDesk(), WH_DESK.x, WH_DESK.y]);   // Build 422: E at the shop's desk, as a click
     for (const { x, y } of S.barnTiles(s)) out.push(['barn', { x, y, w: 1, h: 1 }, () => this.ui.openBarn(x, y), x, y]);   // Build 360
     for (const { x, y } of S.machineTiles(s, 'planter')) { const tw = S.isTower(tileAt(s.world, x, y)); out.push(['planter', { x, y: tw ? y - 0.75 : y, w: 1, h: tw ? 1.75 : 1 }, () => this.ui.openPlanter(x, y), x, y]); }   // a tower's box starts at its top, for the E cap
@@ -612,10 +616,12 @@ export class Game {
   // Everything clickable that is not a soil tile: a rect to highlight (world px, 16 per tile) and a prompt.
   interactables() {
     if (this.state.market?.at) return this.marketInteractables();
+    if (S.inCave(this.state)) return this.caveInteractables();   // Build 435
     const s = this.state, B = BUILDINGS, it = this.hotbarItem(), h = S.hourOf(s), out = [];
     const towerH = (x, y) => S.isTower(tileAt(s.world, x, y)) ? 28 : 20;   // a tower stands taller, so does the place you click it
     const H = B.house, hb = (H.y + H.h + 1) * 16 - 120;
     out.push({ kind: 'house', near: H, rect: [H.x * 16 + 37, hb + 68, 18, 40], label: h >= 18 || h < CONFIG.time.wakeHour ? 'Sleep' : 'Sleep after 6pm' });
+    if (s.cave) { const K = s.cave, x = K.site.x, y = K.site.y; out.push({ kind: K.open ? 'hatch' : 'cavesite', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16 - 4, 16, 20], label: K.open ? 'Down to the cheese cave' : `The cheese cave: ready on day ${K.ready}` }); }   // Build 435
     const W = B.well;
     out.push({ kind: 'well', near: W, rect: [W.x * 16 - 4, (W.y + 1) * 16 - 32, 24, 32], label: it?.tool === 'can' ? (s.can.water >= s.can.capacity ? 'The can is full' : 'Draw water (brackish)') : !it ? 'Drink (brackish)' : 'Hold the can to draw water' });   // Build 349
     for (const [key, tool, name] of [['rackHoe', 'hoe', 'hoe'], ['rackCan', 'can', 'watering can']]) { if (s.carrying === key) continue; const R = { ...S.objectPos(s, key), w: 1, h: 1 }; out.push({ kind: key, near: R, rect: [R.x * 16 + 2, (R.y + 1) * 16 - 20, 12, 20], label: (it?.kind === 'tool' && it.tool === tool && !s.rack[tool] ? `Hang up the ${name}` : s.rack[tool] ? `Take the ${name}` : 'Empty rack') + '  (hold: pick up)' }); }
@@ -750,6 +756,11 @@ export class Game {
         this.startAction('drop', BUILDINGS.crate.x, BUILDINGS.crate.y, S.dropSeconds(s)); return true;
       }
       case 'whdesk': { this.ui.openShopDesk(); this.sound.play('switch'); return true; }   // Build 399
+      case 'hatch': { this.useStairs('caveDown'); return true; }   // Build 435: the cave
+      case 'cavesite': { this.ui.toast(`The diggers are at it: the cave is ready on day ${s.cave.ready}`); return true; }
+      case 'cstairs': { this.useStairs('caveUp'); return true; }
+      case 'cdig': { this.ui.openCaveDig(); return true; }
+      case 'cshelf': { if (S.isWheel(it)) { const r = S.shelfPut(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 1.2, '#f6c453'); this.sound.play('drop'); this.save(); } } else this.ui.openCaveShelf(o.x, o.y); return true; }
       case 'whshelf': { const c = S.isRack(tileAt(s.world, o.x, o.y)?.obj) && tileAt(s.world, o.x, o.y).obj.shelves[o.shelf], r = c ? S.rackTake(s, o.x, o.y, o.shelf) : S.rackPut(s, o.x, o.y, o.shelf); if (r.msg) this.ui.toast(r.msg); if (r.ok) { if (r.float) this.addFloat(r.float, o.x + 0.5, o.y - 1, '#ffffff'); this.sound.play('drop'); this.save(); } return true; }   // Build 398
       case 'dcrate': { const ob = s.world.tiles[o.y * s.world.w + o.x].obj; if (it?.tool === 'hoe') { const r = S.clearCrate(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y, '#ffffff'); this.sound.play('stake'); this.save(); } return true; } if (s.barrow?.held) { if (S.barrowFoodSlot(s) < 0) this.ui.toast('Nothing in the barrow to tip'); else if (S.dcrateCount(ob) >= S.crateHolds(this.state)) this.ui.toast('The crate is full. The truck comes tonight.'); else { this.startAction('drop', o.x, o.y, S.dropSeconds(s)); this.action.into = 'dcrate'; this.action.from = 'barrow'; } return true; }   // Build 100: tip the barrow in, a crop at a time at your hands' pace
         if (!it || !(it.kind === 'crop' || it.kind === 'product' || it.kind === 'dish')) { this.ui.toast(S.dcrateCount(ob) ? (S.foodCrate(ob) ? 'Food for the van: carry it to the van, or let a crate pusher load it.' : 'The truck collects it once it is loaded.') : 'Hold crops, dried goods or packed food to drop them in'); return true; } if (S.dcrateCount(ob) >= S.crateHolds(this.state)) { this.ui.toast(`The crate is full: onto the ${S.foodCrate(ob) ? 'van' : 'truck'} with it.`); return true; } this.startAction('drop', o.x, o.y, S.dropSeconds(s)); this.action.into = 'dcrate'; return true; }   // Build 275: food too
@@ -920,6 +931,7 @@ export class Game {
     if (CZ.inVault(this.state)) return this.vaultInfo(x, y);   // Build 203
     if (CZ.inCellar(this.state)) return this.cellarInfo(x, y);   // Build 143: the cellar's own things, not the square's
     if (this.state.market?.at) return this.marketInfo(x, y);
+    if (S.inCave(this.state)) return this.caveInfo(x, y);   // Build 435
     const w = this.state.world, t = tileAt(w, x, y);
     if (!t) return { title: '' };
     if (w.warehouse && (inWarehouse(x, y) || (w.coldroom && inColdRoom(x, y)))) return this.warehouseInfo(x, y, t, plain);   // Build 398 (403: and the cold room)
@@ -1073,7 +1085,7 @@ export class Game {
     if (this.drive) { this.ui.renderGuide(); return this.updateDrive(dt); }   // Build 374: on the road, the drive is all there is (the notebook put away)
     if (this.title) {   // the title screen: the farm stands still while the view drifts slowly between the house and the well
       this.ui.renderGuide();   // Build 409: the notebook goes when the title comes (left up after a co-op game ended)
-      const ww = s.world.w * T, wh = s.world.h * T, k = now / 1000;
+      const ww = s.world.w * T, wh = FARM_H * T, k = now / 1000;
       this.cam.x = Math.max(0, Math.min(ww - this.vw, 30.5 * T - this.vw / 2 + Math.sin(k / 9) * 2.2 * T));
       this.cam.y = Math.max(0, Math.min(wh - this.vh, 17.5 * T - this.vh / 2 + Math.cos(k / 13) * 0.8 * T));
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
@@ -1086,12 +1098,12 @@ export class Game {
     if (this.stairs) this.updateStairs(dt);
     if (this.kcut) {   // Build 243: the kitchen going up: no time passes; the view eases over to it
       this.updateKitchenCut(dt);
-      if (this.kcut) { const K = this.kcut.K, ww = s.world.w * T, wh = s.world.h * T, k = Math.min(1, this.kcut.t / 1.2), e = k * k * (3 - 2 * k), hx = Math.max(0, Math.min(ww - this.vw, (K.x + K.w / 2) * T - this.vw / 2)), hy = Math.max(0, Math.min(wh - this.vh, (K.y + K.h / 2) * T - this.vh / 2)); this.cam.x = this.kcut.cam0.x + (hx - this.kcut.cam0.x) * e; this.cam.y = this.kcut.cam0.y + (hy - this.kcut.cam0.y) * e; }
+      if (this.kcut) { const K = this.kcut.K, ww = s.world.w * T, wh = FARM_H * T, k = Math.min(1, this.kcut.t / 1.2), e = k * k * (3 - 2 * k), hx = Math.max(0, Math.min(ww - this.vw, (K.x + K.w / 2) * T - this.vw / 2)), hy = Math.max(0, Math.min(wh - this.vh, (K.y + K.h / 2) * T - this.vh / 2)); this.cam.x = this.kcut.cam0.x + (hx - this.kcut.cam0.x) * e; this.cam.y = this.kcut.cam0.y + (hy - this.kcut.cam0.y) * e; }
       this.hit = null; return;
     }
     if (this.intro || this.arrive) {   // the arrival: no time passes; the view follows you in, then goes on ahead to the house
       this.updateArrival(dt);
-      if (this.arrive) { const ww = s.world.w * T, wh = s.world.h * T, A = this.arrive, clampX = x => Math.max(0, Math.min(ww - this.vw, x)), clampY = y => Math.max(0, Math.min(wh - this.vh, y));
+      if (this.arrive) { const ww = s.world.w * T, wh = FARM_H * T, A = this.arrive, clampX = x => Math.max(0, Math.min(ww - this.vw, x)), clampY = y => Math.max(0, Math.min(wh - this.vh, y));
         if (A.stage === 'pan') { const k = Math.min(1, A.t / 3.2), e = k * k * (3 - 2 * k), hx = clampX(28.5 * T - this.vw / 2), hy = clampY(18.6 * T - this.vh / 2); this.cam.x = A.cam0.x + (hx - A.cam0.x) * e; this.cam.y = A.cam0.y + (hy - A.cam0.y) * e; }
         else { this.cam.x = clampX(s.player.x * T - this.vw / 2); this.cam.y = clampY(s.player.y * T - this.vh / 2); } }
       this.hit = null; return;
@@ -1254,7 +1266,7 @@ export class Game {
     this.hotbarHover = hbSlot;
     if (this.mouse.inside && !this.ui.openPanel && hbSlot >= 0 && s.inventory.slots[hbSlot] && !this.drag?.moved) this.ui.hoverItem(s.inventory.slots[hbSlot], this.mouse.x, this.mouse.y);
     else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && this.overHud()) { const R = this.overHud(); if (R.title) this.ui.hoverNote(R.title, R.text, this.mouse.x, this.mouse.y, R.good); else this.ui.hideHover(); }   // Build 369: the HUD sits over the farm: never the tile under it
-    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) { try { this.ui.hover(s.market?.at ? { t: 'away' } : tileAt(s.world, this.mouse.tx, this.mouse.ty), this.mouse.tx, this.mouse.ty, this.mouse.x, this.mouse.y); } catch (e) { this.fault(e, 'hover'); this.ui.hideHover(); } }
+    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) { try { this.ui.hover(s.market?.at || S.inCave(s) ? { t: 'away' } : tileAt(s.world, this.mouse.tx, this.mouse.ty), this.mouse.tx, this.mouse.ty, this.mouse.x, this.mouse.y); } catch (e) { this.fault(e, 'hover'); this.ui.hideHover(); } }
     else if (!this.ui.panelHover) this.ui.hideHover();   // Build 152: away from the farm there are no farm tiles under the cursor; Build 284: this else was swallowed by the comment since Build 152
   }
   // what a co-op guest's farmer does this frame, on the host, as them (asGuest has swapped them in)
@@ -1270,7 +1282,7 @@ export class Game {
   guestTick(dt) { this.pickTick(); this.pressTick(dt); this.actionTick(dt); this.dropAgainTick(); this.needsWords(); this.aimHit(); this.sweepTick(dt); this.forkAnimTick(dt); }
   followCam(s) {
     // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
-    const V = BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
+    const V = S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
   }
@@ -1290,14 +1302,15 @@ export class Game {
     const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed : 1) * wf;   // Build 287: a guest's own energy and pockets
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
-    const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
+    const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk', 'cshelf'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
     const free = BU.inButcher(this.state) ? body(BU.butcherWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !blk(x - rad, y - rad) && !blk(x + rad, y - rad) && !blk(x - rad, y + rad) && !blk(x + rad, y + rad);
     const x0 = p.x, y0 = p.y;
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
     if (stuck || free(p.x + dx * sp, p.y)) p.x += dx * sp;
     if (stuck || free(p.x, p.y + dy * sp)) p.y += dy * sp;
     { const d = Math.hypot(p.x - x0, p.y - y0), st = this.state.stats; if (st && d > 0) st[fork ? 'drove' : 'walked'] = (st[fork ? 'drove' : 'walked'] || 0) + d; }   // Build 202: a tile is a metre
-    if (dy > 0 && BU.inButcher(this.state) && !this.stairs && Math.abs(p.x - BU.BUTCHER.door.x) < 0.6 && p.y > BU.BUTCHER.h - 1.6) this.useStairs('butcherOut');   // Build 333: out of the butcher's door
+    if (dy < 0 && S.inCave(this.state) && !this.stairs && Math.abs(p.x - S.caveStairs.x - 0.5) < 0.6 && p.y < CAVE.floor0 + 0.35) this.useStairs('caveUp');   // Build 435: up the cave's steps
+    else if (dy > 0 && BU.inButcher(this.state) && !this.stairs && Math.abs(p.x - BU.BUTCHER.door.x) < 0.6 && p.y > BU.BUTCHER.h - 1.6) this.useStairs('butcherOut');   // Build 333: out of the butcher's door
     else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.butcher.door.x) < 0.5 && p.y < MARKET.butcher.door.y + 0.25 && p.y > MARKET.butcher.door.y - 0.4) this.useStairs('butcherIn');   // and in
     else if (dy > 0 && HL.inHall(this.state) && !this.stairs && Math.abs(p.x - HL.HALL.door.x) < 0.6 && p.y > HL.HALL.h - 1.6) this.useStairs('hallOut');   // Build 222: out of the Exchange's front door
     else if (dy < 0 && this.state.market?.at && !HL.inHall(this.state) && !BU.inButcher(this.state) && !CZ.inCellar(this.state) && !this.stairs && Math.abs(p.x - MARKET.exchange.door.x) < 0.5 && p.y < MARKET.exchange.door.y + 0.25 && p.y > MARKET.exchange.door.y - 0.4) this.useStairs('hallIn');   // and in at it; Build 236: only at the door's step, not anywhere in line with it behind the building
@@ -1347,7 +1360,7 @@ export class Game {
         lv.cows = S.cowsOut(s) ? near(S.barnTiles(s).filter(b => b.t.obj.herd?.length).map(b => [b.x, b.y]), 12) : 0;
         const hr = Math.floor((s.minutes / 60) % 24), crowed = this.crowDay === S.dayOf(s); if (hr === 6 && !crowed && !this.sleeping) { this.crowDay = S.dayOf(s); const ro = coops.filter(c => c.t.obj.hens?.some(h => S.isRooster(h))).map(c => [c.x, c.y]), v = near(ro, 16); if (v > 0) { this.crowUntil = performance.now() + 2500; snd.play('crow'); } } }
     }
-    if (this.sleeping || this.travelling) for (const k in lv) lv[k] = 0;
+    if (this.sleeping || this.travelling || S.inCave(s)) for (const k in lv) lv[k] = 0;   // Build 435: not underground
     for (const [k, v] of Object.entries(lv)) snd.setLoop(k, v);
   }
   // The picker's boom (Build 88): telescoping out from the mast to the crop it is after over the first part of the trip,
@@ -1469,6 +1482,7 @@ export class Game {
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null, this.crewLooks()); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
+    if (S.inCave(this.state)) return this.renderCave(now);   // Build 435
     if (this.trainCut) { const C = this.trainCut, TS = CONFIG.freight.train.sizes[0], k = Math.min(1, C.t / 4), e = 1 - (1 - k) * (1 - k), TC = CONFIG.freight.train;   // Build 386: the railway's opening: a loaded goods train pulls in
       drawStation(this.ctx, this.vw, this.vh, now, { scene: true, vanSlots: 6, vanCrates: 0, yard: 0, yardMax: TS.wagons * TS.per, wagons: TS.wagons * TS.per, wagonBins: new Array(TS.wagons * TS.per).fill(true), wagonsN: TS.wagons, per: TS.per, trainX: (1 - e) * this.vw, next: ST.nextTrains(this.state, 3), hours: `${ST.hourWords(TC.arrive)}-${ST.hourWords(TC.depart)}`, clock: 'THE RAILWAY', status: 'Goods trains, from the station down the road', look: playerLook(), fly: [], tip: this.cutVote === 'train' ? 'Waiting for the others to skip' : C.t < 4.5 ? 'The goods line at the station opens to farms' : 'The freight bay is in the catalogue: load up and drive your crates here' }); return; }
     if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = this.station.paper; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
@@ -1595,6 +1609,8 @@ export class Game {
       if (t.obj?.kind === 'planter') { const on = S.machinePowered(s, x, y) && S.planterCount(t.obj) > 0, full = !!t.obj.seeds?.length; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(planterSprite(on ? Math.floor(now / 900) % 2 : 0, full, t.obj.level || 0), sx, sy + T - 20 * CONFIG.scale, T, 20 * CONFIG.scale); if (t.obj.off) offDot(sx, sy); else lamp(sx, sy, S.machineStatus(s, x, y)); } }); }
       if (t.obj?.kind === 'dcrate' && S.isBin(t.obj)) { const u = CONFIG.scale, o = t.obj, lvOf = b => { const n = S.dcrateCount(b); return n >= S.crateHolds(s, o) ? 2 : n > 0 ? 1 : 0; }, bins = [o, ...(o.stack || [])], p = s.player, behind = p.y < y + 1 && p.y > y + 1 - bins.length * 0.75 - 0.4 && Math.abs(p.x - x - 0.5) < 0.95;   // Build 384: a stack of bulk bins, up to three high: see-through when you are behind it
         drawables.push({ y: y + 1, draw: () => { if (behind) ctx.globalAlpha = 0.45; bins.forEach((b, i) => crateAt(ctx, crateSprite(lvOf(b), true, 2), sx, sy + T - 15 * u - i * 11 * u, 16 * u, 15 * u)); ctx.globalAlpha = 1; } }); }
+      else if (t.obj?.kind === 'hatch') drawables.push({ y: y + 0.2, draw: () => ctx.drawImage(hatchSprite(), sx, sy, T, T) });   // Build 435: the cave's hatch
+      else if (t.obj?.kind === 'cavesite') drawables.push({ y: y + 1, draw: () => { const u2 = CONFIG.scale; ctx.drawImage(caveSiteSprite(Math.floor(now / 400)), sx, sy + T - 20 * u2, T, 20 * u2); } });   // and its dig, while it is dug
       else if (t.obj?.kind === 'dcrate') { const u = CONFIG.scale, n = S.dcrateCount(t.obj), lv = n >= S.crateHolds(this.state) ? 2 : n > 0 ? 1 : 0; const sold = !!t.obj.sold; drawables.push({ y: y + 1, draw: () => { crateAt(ctx, crateSprite(lv, true, S.crateSize(s)), sx + u, sy + T - 12 * u, 14 * u, 13 * u); if (sold) ctx.drawImage(soldTagSprite(), sx + 10 * u, sy + T - 14 * u, 7 * u, 7 * u); } }); }   // a crate: smaller than the porch crate, a box you can lift (Build 399: a bought one wears an orange tag)
       if (t.obj?.kind === 'chest') { const u = CONFIG.scale, open = !!this.ui.openPanel && this.ui.chestOpen === t.obj; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(chestSprite(open, true, t.obj.level || 0), sx - u, sy + T - 15 * u, 18 * u, 16 * u); if (!open) this.drawSign(t.obj, sx, sy + T - 15 * u); lamp(sx, sy, S.machineStatus(s, x, y), 16); } }); }
       if (t.obj?.kind === 'pallet') { const pv = this.palletLook(t.obj); drawables.push({ y: y + 1, draw: () => ctx.drawImage(contractPalletSprite(pv.fills, pv.cols, pv.done), sx, sy - 6 * CONFIG.scale, T, 22 * CONFIG.scale) }); }   // Build 199; Build 229: its boxes fill as the orders do
@@ -2162,7 +2178,7 @@ export class Game {
   // Everything over the scene, farm or market: the light, the weather, the floats, the HUD, the cursor and its prompt.
   renderOverlay(ctx, s, cx, cy, now, p, px, py, w) {
     // night tint (none underground: Build 138)
-    const h = S.hourOf(s), indoors = CZ.inCellar(s) || HL.inHall(s);
+    const h = S.hourOf(s), indoors = CZ.inCellar(s) || HL.inHall(s) || S.inCave(s);   // Build 435: and the cave
     const dark = indoors ? 0 : h >= 18 && h < 22 ? (h - 18) / 4 * 0.55 : h >= 22 || h < 4 ? 0.55 : h < 7 ? (7 - h) / 3 * 0.55 : 0;
     const dusk = !indoors && h >= 17.5 && h < 20.5 ? 0.09 * (1 - Math.abs(h - 19) / 1.5) : 0, dawn = !indoors && h >= 5 && h < 8 ? 0.07 * (1 - Math.abs(h - 6.5) / 1.5) : 0;   // a soft rose at dusk, a soft gold at dawn: a glow, not a sandy wash
     if (dusk > 0) { ctx.fillStyle = `rgba(255,120,110,${dusk.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
@@ -2337,6 +2353,48 @@ export class Game {
   // Build 138: the Root Cellar: stone walls and lanterns, a plank floor and a red rug, the stairs up in the back wall,
   // the cashier's bar, the harvest wheel on the wall over its betting rail, the basket table and the seed race with
   // their dealers, a few regulars, barrels; then the lantern light and a dark edge.
+  // Build 435: the cheese cave. Rock all round, a stone floor, the lit rock face along the back; timber props at each
+  // opening; the steps up in the back wall; oak shelves with their wheels; lanterns, their light, dark at the edges
+  renderCave(now) {
+    const ctx = this.ctx, s = this.state, w = s.world, u = CONFIG.scale, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y), R = S.caveRight(s);
+    const X = x => x * T - cx, Y = y => y * T - cy, img = (im, x, y) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * u, im.height * u);
+    ctx.fillStyle = '#0d0a08'; ctx.fillRect(0, 0, this.vw, this.vh);
+    const x0 = CAVE.x0 - 2, x1 = R + 4, y1 = CAVE.y0 + CAVE.h, isFloor = (x, y) => tileAt(w, x, y)?.t === 'cave';
+    for (let y = CAVE.y0; y < y1; y++) for (let x = x0; x <= x1; x++) img(isFloor(x, y) ? caveFloorTile((x * 7 + y * 3) & 3) : caveRockTile((x * 5 + y * 11) % 6), X(x), Y(y));
+    for (let x = x0; x <= x1; x++) { const y = CAVE.floor0 - 1; if (isFloor(x, y + 1)) { img(caveWallFace((x * 3) & 3), X(x), Y(y) - 8 * u); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(X(x), Y(y + 1), T, 3 * u); } }   // the back wall's face and its shadow
+    for (let k = 0; k < S.roomsDug(s); k++) { const px = CAVE.x0 + 1 + CAVE.start + k * (CAVE.bay + 1); img(caveLintel(), X(px), Y(CAVE.floor0) - 8 * u); for (const e of [0, 13]) img(cavePost(), X(px) + e * u, Y(CAVE.floor0 + 1)); }   // an opening: a beam over it, a post each side
+    img(caveStairsSprite(), X(S.caveStairs.x), Y(S.caveStairs.y) - 8 * u);
+    const free = S.roomsFree(s) > 0 || !!s.cave?.dig; img(caveDigSprite(free), X(R + 1), Y(CAVE.floor0 + 1) - 8 * u);
+    const lamps = []; for (let x = CAVE.x0 + 2; x <= R; x += 3) if (isFloor(x, CAVE.floor0)) lamps.push(x); for (const lx of lamps) img(caveLantern(), X(lx) + 4 * u, Y(CAVE.floor0 - 1) - 4 * u);
+    const drawables = [];
+    for (const { x, y, o } of S.caveShelves(s)) drawables.push({ y: y + 1, draw: () => img(cshelfSprite(o.wheels.map(S.wheelLook)), X(x), Y(y + 1) - 30 * u) });
+    const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
+    this.pushOthers(ctx, s, cx, cy, now, drawables);
+    drawables.sort((a, b) => a.y - b.y); for (const d of drawables) d.draw();
+    // the light: a warm pool under each lantern and the day down the steps; dark at the edges, a little cool all over
+    const key = `${lamps.join(',')}`, L = this.caveLight?.key === key ? this.caveLight : (this.caveLight = (() => {
+      const c = document.createElement('canvas'); c.width = (x1 - x0 + 1) * T; c.height = CAVE.h * T; const g2 = c.getContext('2d');
+      for (const [lx, ly, r, a] of [...lamps.map(l => [l + 0.5, CAVE.floor0 - 0.2, 4, 0.26]), [S.caveStairs.x + 0.5, CAVE.floor0 - 0.6, 3, 0.3]]) { const gx = (lx - x0) * T, gy = (ly - CAVE.y0) * T, gr = g2.createRadialGradient(gx, gy, 0, gx, gy, r * T); gr.addColorStop(0, `rgba(255,190,100,${a})`); gr.addColorStop(1, 'rgba(255,190,100,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, c.width, c.height); }
+      return { c, key };
+    })());
+    ctx.fillStyle = 'rgba(20,24,40,0.28)'; ctx.fillRect(0, 0, this.vw, this.vh);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.92 + 0.08 * Math.sin(now / 150) * Math.sin(now / 331); ctx.drawImage(L.c, X(x0), Y(CAVE.y0)); ctx.restore();
+    if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
+    this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: x1 + 1, h: y1 });
+  }
+  caveInteractables() {
+    const s = this.state, it = this.hotbarItem(), out = [], R = S.caveRight(s);
+    out.push({ kind: 'cstairs', x: S.caveStairs.x, y: S.caveStairs.y, near: { x: S.caveStairs.x, y: S.caveStairs.y, w: 1, h: 1 }, rect: [S.caveStairs.x * 16, S.caveStairs.y * 16 - 8, 16, 24], label: 'Up to the farm' });
+    for (const { x, y, o } of S.caveShelves(s)) { const n = o.wheels.filter(Boolean).length; out.push({ kind: 'cshelf', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 30, 16, 30], label: S.isWheel(it) ? 'Set the wheel on this shelf' : n ? `${n} ${n === 1 ? 'wheel' : 'wheels'} ageing (click)` : 'A shelf for cheese: empty' }); }
+    out.push({ kind: 'cdig', x: R + 1, y: CAVE.floor0 + 1, near: { x: R + 1, y: CAVE.floor0, w: 1, h: CAVE.rows }, rect: [(R + 1) * 16, (CAVE.floor0 + 1) * 16 - 8, 16, 32], label: s.cave?.dig ? `Digging: ready on day ${s.cave.dig.ready}` : S.roomsFree(s) ? 'Dig another room (click)' : 'Rock: a land deed lets you dig another room' });
+    return out;
+  }
+  caveInfo(x, y) {
+    const s = this.state, t = tileAt(s.world, x, y); if (!t) return null;
+    if (t.obj?.kind === 'cshelf') { const n = t.obj.wheels.filter(Boolean).length; return { title: 'Cheese shelf', sub: n ? `${n} of ${CONFIG.cave.shelfHolds} wheels ageing. Click to see them.` : `Holds ${CONFIG.cave.shelfHolds} wheels. Hold a wheel and click to set it here.` }; }
+    if (x === S.caveStairs.x && y === S.caveStairs.y) return { title: 'The steps', sub: 'Up to the farm, by the farmhouse.' };
+    return t.t === 'cave' ? { title: 'The cheese cave', sub: 'Cool and still: where cheese ages.' } : { title: 'Rock', sub: '' };
+  }
   renderCellar(now) {
     const ctx = this.ctx, s = this.state, u = CONFIG.scale, Cl = CZ.CELLAR, W = Cl.w, H = Cl.h, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
     const X = x => x * T - cx, Y = y => y * T - cy, img = (im, x, y, w = im.width, h = im.height) => ctx.drawImage(im, Math.round(x), Math.round(y), w * u, h * u);
@@ -2614,10 +2672,12 @@ export class Game {
   }
   // where a door's walk-in ends, for each way through
   stairsDoor(dir) {
+    if (dir === 'caveDown') { const K = this.state.cave; return { x: K.site.x + 0.5, y: K.site.y + 0.45 }; } if (dir === 'caveUp') return { x: S.caveStairs.x + 0.5, y: CAVE.floor0 - 0.2 };   // Build 435
     return dir === 'butcherIn' ? { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.5 } : dir === 'butcherOut' ? BU.BUTCHER.door : dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
   }
   // Build 289: through a door: the place changes, and where you come out (for the stairs' walk, and for a guest straight away)
   stairsChange(dir) {
+    if (dir === 'caveDown' || dir === 'caveUp') { const down = dir === 'caveDown', r = S.goCave(this.state, down); return { r, to: down ? S.caveFoot : S.caveUpFoot(this.state) }; }   // Build 435
     const s = this.state, r = dir === 'butcherIn' ? BU.goButcher(s) : dir === 'butcherOut' ? BU.leaveButcher(s, { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.3 }) : dir === 'hallIn' ? HL.goHall(s) : dir === 'hallOut' ? HL.leaveHall(s, { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.3 }) : dir === 'down' ? CZ.goDown(s) : dir === 'vaultIn' ? CZ.goVault(s) : dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door);
     return { r, to: dir === 'butcherIn' ? BU.BUTCHER.foot : dir === 'butcherOut' ? MARKET.butcher.out : dir === 'hallIn' ? HL.HALL.foot : dir === 'hallOut' ? MARKET.exchange.out : dir === 'down' ? CZ.CELLAR.foot : dir === 'vaultIn' ? CZ.VAULT.foot : dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out };
   }

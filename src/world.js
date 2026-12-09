@@ -155,7 +155,14 @@ export function buyableChunks(world) {
 // The house blocks by its drawn walls, not by tiles: from the eave line down to the foundation's bottom edge, the
 // width of the walls (sprite px 4–92 of 96). The steps and porch below are open ground.
 export const HOUSE_WALLS = (() => { const H = BUILDINGS.house, bottom = H.y + H.h + 1; return { x0: H.x + 4 / 16, x1: H.x + 92 / 16, y0: bottom - 72 / 16, y1: bottom - 16 / 16 }; })();
-export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y, !!world.coldroom)); };   // Build 397: and the warehouse's walls
+// Build 435: the cheese cave, rows added below the farm once it is dug (never in the farm's view): rock all round, a stone
+// floor `CAVE.rows` high. The first room is `start` wide, its steps up in the back wall; each room dug after it is a timber-
+// propped opening (a pillar of rock, a gap in the middle) and `bay` wide. Shelves stand along the back wall
+export const FARM_H = CONFIG.world.h;
+export const CAVE = { y0: FARM_H, h: 8, floor0: FARM_H + 2, rows: 4, x0: 2, start: 6, bay: 3, stairs: 4, maxBays: 12 };
+export const caveRoomX = k => k < 0 ? CAVE.x0 + 1 : CAVE.x0 + 1 + CAVE.start + k * (CAVE.bay + 1) + 1;   // the first floor column of a room (-1: the first)
+export const isCaveRow = y => y >= CAVE.y0;
+export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); if (t?.t === 'cave') return false; return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y, !!world.coldroom)); };   // Build 397: and the warehouse's walls
 // Can a point (world tile units, fractional) be stood on?
 export const isBlockedAt = (world, px, py) => isSolid(world, Math.floor(px), Math.floor(py)) || (px >= HOUSE_WALLS.x0 && px < HOUSE_WALLS.x1 && py >= HOUSE_WALLS.y0 && py < HOUSE_WALLS.y1);
 export const buildingAt = (world, x, y) => { const t = tileAt(world, x, y); return t && (BUILDINGS[t.t] || MOVABLE.includes(t.t)) ? t.t : null; };

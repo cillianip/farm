@@ -1,0 +1,77 @@
+// Build 435: the cheese cave. Bought, then dug over a few days beside the farmhouse (a fenced site, then a hatch); below
+// it, rows added under the farm's map: a stone floor in the rock, lantern-lit, its steps up in the back wall and shelves
+// along it for cheese to age on. Every land deed you own takes in the ground under it too: each lets you dig one more
+// room, smaller than the plot above. In the farm's own map, so walking, clicks and saves work as on the farm.
+import { CONFIG } from './config.js';
+import { tileAt, CAVE, caveRoomX, isCleared, START_CHUNKS } from './world.js';
+import { dayOf, inReach } from './sim.js';
+
+const C = () => CONFIG.cave, fail = msg => ({ ok: false, msg });
+export const caveOf = state => state.cave || null;
+export const caveOpen = state => !!state.cave?.open;
+export const inCave = state => (state.player?.y ?? 0) >= CAVE.y0 - 0.2;
+// where the hatch goes: beside the farmhouse, the first of these spots free
+const SITES = [[32, 16], [33, 16], [32, 15], [33, 15], [24, 16], [24, 15], [31, 15]];
+const freeSite = state => SITES.map(([x, y]) => ({ x, y })).find(({ x, y }) => { const t = tileAt(state.world, x, y); return t && t.t === 'grass' && isCleared(state.world, x, y) && !t.obj && !t.crop && !t.tilled && !t.belt && !t.pipe && !t.line && !t.kfloor; }) || null;
+// the rooms the deeds allow: one for each plot bought (the farm's first four are not deeds)
+export const deedsOwned = state => Math.max(0, (state.world.chunks?.length || 0) - START_CHUNKS.length);
+export const roomsDug = state => state.cave?.rooms || 0;
+export const roomsFree = state => Math.max(0, Math.min(CAVE.maxBays, deedsOwned(state)) - roomsDug(state) - (state.cave?.dig ? 1 : 0));
+export const digPrice = state => C().dig[Math.min(C().dig.length - 1, roomsDug(state))];
+export const caveRight = state => roomsDug(state) ? caveRoomX(roomsDug(state) - 1) + CAVE.bay - 1 : CAVE.x0 + CAVE.start;   // the last floor column
+export const caveStairs = { x: CAVE.stairs, y: CAVE.floor0 - 1 };
+export const caveFoot = { x: CAVE.stairs + 0.5, y: CAVE.floor0 + 0.9 };
+
+export function buyCave(state) {
+  if (state.cave) return fail(state.cave.open ? 'You have the cave' : 'The cave is being dug');
+  const site = freeSite(state); if (!site) return fail('Clear a spot beside the farmhouse for the hatch (right of the house, by the chest)');
+  tileAt(state.world, site.x, site.y).obj = { kind: 'cavesite' }; state.cave = { site, ready: dayOf(state) + C().days, open: false, rooms: 0 }; state.lineRev = (state.lineRev || 0) + 1;
+  return { ok: true, msg: `The diggers start: the cave is ready on day ${state.cave.ready}` };
+}
+// the rows under the farm, rock, added once (an older save has none)
+function addRows(state) {
+  const w = state.world; if (w.h >= CAVE.y0 + CAVE.h) return; for (let y = w.h; y < CAVE.y0 + CAVE.h; y++) for (let x = 0; x < w.w; x++) w.tiles.push({ t: 'rock' }); w.h = CAVE.y0 + CAVE.h;
+}
+const carve = (state, x0, x1, shelves) => {
+  const w = state.world; for (let y = CAVE.floor0; y < CAVE.floor0 + CAVE.rows; y++) for (let x = x0; x <= x1; x++) tileAt(w, x, y).t = 'cave';
+  for (const x of shelves) tileAt(w, x, CAVE.floor0).obj = { kind: 'cshelf', wheels: [null, null, null] };
+};
+// a room: its pillar (rock top and bottom, open in the middle) and its floor
+function carveRoom(state, k) {
+  const x = caveRoomX(k), p = x - 1, w = state.world; for (let y = CAVE.floor0 + 1; y < CAVE.floor0 + CAVE.rows - 1; y++) tileAt(w, p, y).t = 'cave';
+  carve(state, x, x + CAVE.bay - 1, Array.from({ length: C().shelvesPerRoom }, (_, i) => x + i));
+}
+export function caveMorning(state) {
+  const K = state.cave; if (!K) return null; const day = dayOf(state), out = {};
+  if (!K.open && day >= K.ready) { addRows(state); carve(state, CAVE.x0 + 1, CAVE.x0 + CAVE.start, [CAVE.x0 + 3, CAVE.x0 + 4, CAVE.x0 + 5, CAVE.x0 + 6]); K.open = true; const t = tileAt(state.world, K.site.x, K.site.y); if (t) t.obj = { kind: 'hatch' }; state.beltRev = (state.beltRev || 0) + 1; out.opened = true; }
+  if (K.open && K.dig && day >= K.dig.ready) { carveRoom(state, K.rooms); K.rooms++; delete K.dig; state.beltRev = (state.beltRev || 0) + 1; out.dug = true; }
+  return out.opened || out.dug ? out : null;
+}
+export function digRoom(state) {
+  const K = state.cave; if (!K?.open) return fail('The cave first'); if (K.dig) return fail('A room is being dug already');
+  if (roomsDug(state) >= CAVE.maxBays) return fail('The cave is as big as it goes'); if (!roomsFree(state)) return fail('Each room needs a land deed: buy another plot first');
+  const price = digPrice(state); if (state.money < price) return fail(`It costs ${'$' + price.toLocaleString()}`);
+  state.money = Math.round((state.money - price) * 100) / 100; K.dig = { ready: dayOf(state) + C().digDays }; return { ok: true, msg: `Digging: the new room is ready on day ${K.dig.ready}` };
+}
+// down the hatch and up the steps: where you stand after
+export function goCave(state, down) {
+  const K = state.cave; if (!K?.open) return fail(''); const p = state.player;
+  if (down) { p.x = caveStairs.x + 0.5; p.y = caveStairs.y + 0.9; p.dir = 'down'; } else { p.x = K.site.x + 0.5; p.y = K.site.y + 0.55; p.dir = 'down'; }
+  return { ok: true, msg: '' };
+}
+export const caveUpFoot = state => ({ x: state.cave.site.x + 0.5, y: state.cave.site.y + 1.4 });
+// the shelves: what is on them, and one onto or off a shelf
+export const shelfAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'cshelf' ? o : null; };
+export function caveShelves(state) { const out = [], w = state.world; if (!caveOpen(state)) return out; for (let x = CAVE.x0; x <= caveRight(state); x++) { const o = shelfAt(state, x, CAVE.floor0); if (o) out.push({ x, y: CAVE.floor0, o }); } return out; }
+export const wheelLook = w => !w ? null : w.blue ? 'blue' : (w.firm ?? 0.6) < 0.45 ? 'soft' : 'hard';
+export const isWheel = it => it?.kind === 'dish' && it.dish === 'cheese';
+export function shelfPut(state, x, y, slotIndex, place = null) {
+  const o = shelfAt(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
+  if (!isWheel(it)) return fail('Wheels of cheese age on these shelves'); const i = place != null && !o.wheels[place] ? place : o.wheels.findIndex(v => !v); if (i < 0) return fail(`A shelf holds ${C().shelfHolds} wheels`);
+  const one = { ...it, qty: 1, shelvedAt: state.minutes }; it.qty--; if (!it.qty) state.inventory.slots[slotIndex] = null; o.wheels[i] = one; return { ok: true, msg: '', float: 'On the shelf' };
+}
+export function shelfTake(state, x, y, i) {
+  const o = shelfAt(state, x, y); if (!o?.wheels[i]) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
+  const it = { ...o.wheels[i] }; delete it.shelvedAt; const k = state.inventory.slots.findIndex(v => !v); if (k < 0) return fail('Pockets full');
+  state.inventory.slots[k] = it; o.wheels[i] = null; return { ok: true, msg: '', float: 'Taken' };
+}

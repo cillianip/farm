@@ -51,6 +51,8 @@ export * from './warehouse.js';   // Build 397
 export * from './shop.js';   // Build 399
 export * from './ads.js';   // Build 417
 export * from './whauto.js';   // Build 421
+export * from './cave.js';   // Build 435
+import { caveMorning, inCave } from './cave.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
 import { adsTick } from './ads.js';
 import { shopOpen, shopTick, deliverBed, shopNight, retireBins } from './shop.js';
@@ -2969,6 +2971,7 @@ export function sleep(state, opts = {}) {
   for (const { cp } of allBins(state)) if (!cp.running && !cp.ready && compostCount(state, cp) >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt, cp); composting.add(cp); }   // Build 195: every bin
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
+  { const cv = caveMorning(state); if (cv) report.cave = cv; }   // Build 435: the cave dug, or a room of it
   if (state.railBuild && dayOf(state) >= state.railBuild) { delete state.railBuild; state.freightOpen = true; state.freightCut = true; report.railway = true; if (!state.truck4?.freight) { state.truck4 = { level: 0, bed: [], freight: true }; parkTruck(state, 3); } note('town', 'The railway is built: a goods train every few days from the station down the road, and your freight bay in the fourth lane.'); }   // Build 399: bought, then built (ready the morning of its day)
   if (state.market?.at) M.wakeHere(state);   // Build 226: a new day at the market round you
   report.day = dayOf(state); state.lookDay = report.day;   // Build 169: the season's colours move on while you sleep

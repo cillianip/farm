@@ -4981,6 +4981,19 @@ await test('Build 433: taking eggs takes the nest, all of it (leaving one is you
   const o = { kind: 'coop', hens: [{ look: 0, born: S.henDay(s) - 10 }, { look: 1, sex: 'rooster', born: S.henDay(s) - 10 }], eggs: [{ species: sp, q: 0, qty: 3 }], feed: [], sitting: { species: sp, q: 0, nights: 1 } }; W.tileAt(W0, x, y).obj = o; s.beltRev = (s.beltRev || 0) + 1;
   s.player.x = x + 0.5; s.player.y = y + 1.5; assert.ok(S.takeEggs(s, x, y).ok); assert.equal(S.eggsIn(o), 0, 'all of them'); assert.ok(o.sitting, 'her egg is hers');
 });
+await test('Build 435: the cheese cave: bought, dug over days beside the farmhouse (a site, then a hatch); rows of rock under the farm with a stone floor you walk, shelves that take wheels; a room more for each land deed, each dearer', async () => {
+  const s = newFarm(1), w = s.world, h0 = w.h; s.money = 1e6;
+  assert.ok(S.buyCave(s).ok); assert.equal(W.tileAt(w, s.cave.site.x, s.cave.site.y).obj.kind, 'cavesite'); assert.match(S.buyCave(s).msg, /dug/);
+  assert.equal(S.caveMorning(s), null, 'not yet'); s.minutes += CONFIG.cave.days * 1440; assert.ok(S.caveMorning(s).opened);
+  assert.ok(w.h > h0 && W.tileAt(w, s.cave.site.x, s.cave.site.y).obj.kind === 'hatch'); assert.equal(S.caveShelves(s).length, 4);
+  assert.ok(!W.isSolid(w, W.CAVE.x0 + 2, W.CAVE.floor0 + 2), 'the floor walks'); assert.ok(W.isSolid(w, W.CAVE.x0, W.CAVE.floor0 + 2), 'the rock does not');
+  S.goCave(s, true); assert.ok(S.inCave(s)); S.goCave(s, false); assert.ok(!S.inCave(s));
+  assert.match(S.digRoom(s).msg, /deed/); w.chunks.push('-1,0'); const m0 = s.money; assert.ok(S.digRoom(s).ok); assert.equal(m0 - s.money, CONFIG.cave.dig[0]); assert.match(S.digRoom(s).msg, /already/);
+  s.minutes += 1440; S.caveMorning(s); assert.equal(S.roomsDug(s), 1); assert.equal(S.caveShelves(s).length, 4 + CONFIG.cave.shelvesPerRoom); assert.ok(S.caveRight(s) > W.CAVE.x0 + W.CAVE.start);
+  const sh = S.caveShelves(s)[0]; S.goCave(s, true); s.player.x = sh.x + 0.5; s.player.y = sh.y + 1.4; s.inventory.slots[0] = { kind: 'dish', dish: 'cheese', firm: 0.7, qty: 2 };
+  assert.ok(S.shelfPut(s, sh.x, sh.y, 0).ok); assert.equal(s.inventory.slots[0].qty, 1); assert.ok(sh.o.wheels[0]); s.inventory.slots[1] = { kind: 'crop', species: Object.keys(s.species)[0], qty: 1 }; assert.match(S.shelfPut(s, sh.x, sh.y, 1).msg, /Wheels/);
+  s.inventory.slots[2] = null; assert.ok(S.shelfTake(s, sh.x, sh.y, 0).ok); assert.ok(!sh.o.wheels[0]);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
