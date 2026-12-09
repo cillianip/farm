@@ -31,7 +31,7 @@ export const hasReefer = state => !!state.truck?.cold;   // Build 403: the refri
 export function shopRating(state) { const R = ensureShop(state).reviews; return R.length ? R.reduce((a, r) => a + r.stars, 0) / R.length : null; }
 // the rate, part by part: each shown on its own line
 export function shopRate(state, far = false, cold = false) {
-  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan), web = r2(webRate(state)), fr = far ? O().far : 0, cl = cold ? O().cold : 0;
+  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan * ((S.web?.stage || 0) >= 3 ? 2 : 1)), web = r2(webRate(state)), fr = far ? O().far : 0, cl = cold ? O().cold : 0;
   return { base: O().base, website: web, reviews: rev, far: fr, cold: cl, total: r2(O().base + web + rev + fr + cl) };
 }
 // Build 400: far buyers come with the railway (its freight bay on the farm): a second stream of orders, each for a train
@@ -80,17 +80,24 @@ export function setAddress(state, a) { webOf(state).page.addr = String(a || '').
 export const leadSpecies = c => { const by = {}; for (const it of c?.items || []) if (it.species) by[it.species] = (by[it.species] || 0) + (it.qty || 1); return Object.keys(by).sort((a, b) => by[b] - by[a])[0] || null; };
 export const photoOf = (state, sp) => (state.shop?.web?.stage || 0) >= 2 && sp ? state.shop.web.page.photos?.[sp] || 0 : 0;
 export const photoScore = (shot, cx, cy, light) => Math.round(Math.max(0, 1 - Math.hypot(shot.ox + cx, shot.oy + cy) / O().photoReach) * Math.max(0, 1 - Math.abs(light - shot.ideal) / O().photoLight) * 100) / 100;
-export function newShot(state, sp) { const h = hashString(`shot${sp}${state.minutes}${Math.random()}`); return { sp, ox: (h % 17) - 8, oy: ((h >> 5) % 13) - 6, ideal: 30 + ((h >> 10) % 50) }; }
+export function newShot(state, sp) { const h = hashString(`shot${sp}${state.minutes}${Math.random()}`); return { sp, ox: (h % 17) - 8, oy: ((h >>> 5) % 13) - 6, ideal: 30 + ((h >>> 10) % 50) }; }
 export function takePhoto(state, shot, cx, cy, light) {
   const W = webOf(state); if (W.stage < 1 || (W.stage < 2 && W.build?.stage !== 2)) return fail('Build the photos stage first'); if (!shot?.sp || !state.species[shot.sp]) return fail('');
   const q = photoScore(shot, cx, cy, light), P = W.page; P.photos = P.photos || {}; const was = P.photos[shot.sp] || 0; if (q > was) P.photos[shot.sp] = q;
   return { ok: true, q, best: Math.max(q, was), msg: q > was ? `A ${Math.round(q * 100)}% shot: kept` : `A ${Math.round(q * 100)}% shot: your ${Math.round(was * 100)}% one is better, kept` };
+}
+// Build 416: the reviews shown on the page, chosen from your real ones (up to `feature`); toggled on and off
+export function featureReview(state, i) {
+  const R = ensureShop(state).reviews[i], P = webOf(state).page; if (!R) return fail(''); P.featured = P.featured || [];
+  const k = P.featured.findIndex(f => f.who === R.who && f.text === R.text && f.day === R.day); if (k >= 0) { P.featured.splice(k, 1); return { ok: true, msg: '' }; }
+  if (P.featured.length >= O().feature) return fail(`Up to ${O().feature} on show: take one off first`); P.featured.push({ ...R }); return { ok: true, msg: '' };
 }
 export const bannerDone = state => { const P = webOf(state).page; return !!P.name?.trim() && P.c1 != null && P.c2 != null && P.c1 !== P.c2 && !!P.logo; };
 export function publishStage(state) {
   const W = webOf(state); if (!W.build) return fail('Nothing is being built'); if (!webReady(state)) return fail(`Still being built: ready on day ${W.build.ready}`);
   if (W.build.stage === 1 && !bannerDone(state)) return fail('Finish the banner first: a name, two different colours and a logo');
   if (W.build.stage === 2 && !Object.keys(W.page.photos || {}).length) return fail('Take a photo of a crop first');   // Build 415
+  if (W.build.stage === 3 && !(W.page.featured || []).length) return fail('Choose a review to show first');   // Build 416
   W.stage = W.build.stage; W.build = null; return { ok: true, msg: `${O().web[W.stage - 1].name} is live` };
 }
 const dayNoise = state => 1 + (((hashString('shop' + dayOf(state)) % 1000) / 1000) * 2 - 1) * O().noise;   // a day busier or quieter, the same all day
@@ -114,11 +121,37 @@ export function shopTick(state, dtMinutes) {
     r.c.sold = { at: state.minutes, worth: w, value: r2(w * rate), rate, no: (S.orders = (S.orders || 0) + 1), ...(byFar ? { far: true, day: farTrainDay(state) } : {}) };
     S.log.unshift({ no: r.c.sold.no, at: state.minutes, value: r.c.sold.value, far: byFar }); S.log.length = Math.min(S.log.length, O().log); }
 }
-const review = (state, stars) => { const S = ensureShop(state); S.reviews.push({ day: dayOf(state), stars }); if (S.reviews.length > O().reviews) S.reviews.shift(); };
+// Build 416: a review has a few words and a name now, for the page to show
+const WHO = ['Mabel of Hillcrest', 'Tom, the Old Mill', 'Priya in Fenwick', 'Arthur B.', 'the Crumb Bakery', 'Nell & Jo', 'Dr Wilkes', 'Hattie, age 9', 'Gus at the pub', 'Mrs Okafor', 'Rory from Lower Down', 'the Vicar'];
+const SAYS = { 5: ['Lovely %c, right on time.', 'Fresh as anything. Will order again.', '%c like my gran used to grow.', 'Perfect. The dog is jealous.', 'Arrived before I finished my tea.'], 4: ['Good %c. One was a bit shy.', 'Nice crate, a touch late.', 'Tasty. Box smelled of hay.'], 3: ['Fine. Just fine.', '%c were %c. Nothing more to say.'], 2: ['Not what I hoped for.', 'Took its time, that order.'], 1: ['Never came. Bought from the town instead.', 'Waited all day. Nothing.'] };
+const pick = (list, k) => list[Math.abs(k) % list.length];
+const review = (state, stars, crop = '', text = null, k = 0) => { const S = ensureShop(state), h = hashString(`rv${S.orders || 0}${dayOf(state)}${k}${stars}`); S.reviews.push({ day: dayOf(state), stars, who: pick(WHO, h), text: (text || pick(SAYS[stars] || SAYS[3], h >>> 4)).replace(/%c/g, crop || 'crops') }); if (S.reviews.length > O().reviews) S.reviews.shift(); };
+// Build 416: complaints. A share of delivered orders brings one. Without customer service it is simply a poor review;
+// with it, it waits at the desk a day: a good answer turns it into a good review, a bad one into the worst
+export const COMPLAINTS = [
+  { says: 'My %c looked at me. I want a refund.', replies: [['Sorry! A fresh one goes out tomorrow.', 5], ['Vegetables do not have eyes.', 3], ['It likes you.', 1]] },
+  { says: 'There was a beetle in my crate. He has moved in now.', replies: [['So sorry: here is a discount for next time.', 5], ['That is a free beetle.', 2], ['Please send him back, he is ours.', 3]] },
+  { says: 'The %c were too orange.', replies: [['We will pick a calmer batch for you.', 4], ['That is the colour they come in.', 3], ['Have you tried sunglasses?', 1]] },
+  { says: 'My crate came upside down. So did my day.', replies: [['Sorry: we will tell the driver to mind it.', 5], ['The crops did not mind.', 2], ['Turn the crate the right way up.', 1]] },
+  { says: 'I ordered %c and got %c. I wanted more %c.', replies: [['A few extra go in your next one, on us.', 5], ['You got all you ordered.', 3], ['Order more next time.', 1]] },
+  { says: 'Your website said "fresh". It did not say THIS fresh.', replies: [['Thank you! Picked the morning it left.', 5], ['Is that a complaint?', 3], ['We cannot help being good.', 4]] },
+  { says: 'The delivery man winked at my cat.', replies: [['We will have a word with him.', 4], ['The cat started it.', 2], ['He winks at everyone.', 3]] },
+  { says: 'Too heavy to lift. I had to eat some first.', replies: [['Smaller crates are on their way, sorry.', 5], ['That is how crates work.', 2], ['Good, wasn\'t it?', 3]] },
+];
+export const inboxOf = state => ensureShop(state).inbox || (ensureShop(state).inbox = []);
+export function answerComplaint(state, id, choice) {
+  const I = inboxOf(state), k = I.findIndex(m => m.id === id); if (k < 0) return fail('That one has been dealt with');
+  const m = I[k], C = COMPLAINTS[m.c], rep = C.replies[choice]; if (!rep) return fail(''); I.splice(k, 1);
+  review(state, rep[1], m.crop, null, m.id); return { ok: true, msg: rep[1] >= 4 ? `${m.who} is happy again: a ${rep[1]}-star review` : rep[1] <= 2 ? `${m.who} did not like that: ${rep[1]} ${rep[1] === 1 ? 'star' : 'stars'}` : `${m.who} shrugs: 3 stars` };
+}
 // on a truck's run: its bought crates are delivered and paid for; returns { n, value, crates } and takes them off the bed
 export function deliverBed(state, bed) {
   let n = 0, value = 0, count = 0; const keep = [];
-  for (const c of bed) { if (!c.sold) { keep.push(c); continue; } n++; value += c.sold.value; for (const it of c.items || []) { count += it.qty || 1; tally(state, it.species, 'sold', it.qty); } review(state, 5); }
+  for (const c of bed) { if (!c.sold) { keep.push(c); continue; } n++; value += c.sold.value; for (const it of c.items || []) { count += it.qty || 1; tally(state, it.species, 'sold', it.qty); }
+    const crop = state.species[leadSpecies(c)]?.name || 'crops', h = hashString(`cmp${c.sold.no}`);
+    if (h % 1000 < O().complain * 1000) { const ci = (h >>> 3) % COMPLAINTS.length, who = pick(WHO, h >>> 7), says = COMPLAINTS[ci].says.replace(/%c/g, crop);
+      if ((state.shop?.web?.stage || 0) >= 4) inboxOf(state).push({ id: c.sold.no, c: ci, crop, who, says, day: dayOf(state) }); else review(state, 2, crop, says, c.sold.no); }
+    else review(state, c.sold.late ? 3 : 5, crop, null, c.sold.no); }
   value = r2(value); if (value > 0) { state.money = r2(state.money + value); earn(state, 'shop', value); state.stats.sold += count; const S = ensureShop(state); S.crops = (S.crops || 0) + count; }   // S.crops: toward the railway
   return { n, value, count, keep };
 }
@@ -148,7 +181,11 @@ export function crateWhere(state, c) {
 // the night: a bought crate the trucks went without is cancelled (the buyer goes elsewhere) and it is listed again
 export function shopNight(state) {
   const S = state.shop; if (!S?.open) return null; let missed = 0;
-  for (const c of allCrates(state)) if (c.sold && (c.sold.far ? c.sold.day <= dayOf(state) : state.minutes - c.sold.at >= O().grace)) { delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); }   // Build 400: a far order, once its train has gone
+  const cs = (state.shop?.web?.stage || 0) >= 4;   // Build 416: with customer service a late near order gets a day's grace, once
+  for (const c of allCrates(state)) if (c.sold && (c.sold.far ? c.sold.day <= dayOf(state) : state.minutes - c.sold.at >= O().grace)) {
+    if (cs && !c.sold.far && !c.sold.late) { c.sold.late = true; c.sold.at = state.minutes; continue; }
+    delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); }   // Build 400: a far order, once its train has gone
+  const I = inboxOf(state); for (const m of I.filter(m => dayOf(state) - m.day >= O().inboxDays)) { review(state, 2, m.crop, `${m.says} (no answer)`, m.id); I.splice(I.indexOf(m), 1); }   // Build 416: an unanswered complaint
   return { missed };
 }
 // a crate's state in words, for cards and labels

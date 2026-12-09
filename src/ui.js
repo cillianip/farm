@@ -1455,6 +1455,10 @@ export class UI {
         top.appendChild(el('div', 'shop-stat', S.farOpen(s) ? `<b>${ord(Math.round((S.shopDemand(s) + S.shopFarDemand(s)) * 10) / 10)} a day</b><span>about: ${S.shopDemand(s)} near, ${S.shopFarDemand(s)} far (up to ${ST.trainSlots(s)} crates a train) · ${word}</span>` : `<b>${ord(S.shopDemand(s))} a day</b><span>about, a crate each · ${word}</span>`)); }
       body.appendChild(el('div', 'muted', 'Each order buys one crate and pays the shop\'s rate of what its goods fetch at the town\'s full price: better crates earn more. Every crate on a rack is listed; the oldest sells first. A crate far dearer than your usual counts as a little more than one order.'));
       const where = c => S.crateWhere(s, c);
+      { const I = S.inboxOf(s); if ((s.shop.web?.stage || 0) >= 4 || I.length) { body.appendChild(el('div', 'pc-sec', `Customer service · ${I.length} waiting`)); if (!I.length) body.appendChild(el('div', 'muted', 'No complaints. For now.'));   // Build 416
+        for (const m of I) { const box = el('div', 'web-mail'); box.appendChild(el('div', null, `<b>${esc(m.who)}</b> · order ${m.id}<br>“${esc(m.says)}”`)); const rr = el('div', 'web-replies');
+          S.COMPLAINTS[m.c].replies.map((rp, j) => [rp, j]).sort((a, b) => ((m.id * 7 + a[1] * 13) % 5) - ((m.id * 7 + b[1] * 13) % 5)).forEach(([[t], j]) => { const b = el('button', 'small', esc(t));   // in an order of its own, so the kind answer is not always first
+ b.onclick = () => { const res = S.answerComplaint(s, m.id, j); if (res.msg) this.toast(res.msg); if (res.ok) { g.sound.play('ui'); g.save(); } this.refresh(); }; rr.appendChild(b); }); box.appendChild(rr); body.appendChild(box); } } }
       const sold = S.allCrates(s).filter(c => c.sold).sort((a, b) => a.sold.no - b.sold.no);
       body.appendChild(el('div', 'pc-sec', `Bought, to go out · ${sold.length}`));
       if (!sold.length) body.appendChild(el('div', 'muted', 'Nothing waiting.'));
@@ -1502,6 +1506,7 @@ export class UI {
         if (sp && s.species[sp]) cv.getContext('2d').drawImage(produceSprite(s.species[sp]), 0, 0, 16, 16); tile.appendChild(cv);
         tile.appendChild(el('span', null, esc(S.crateWords(s, r0.c)))); tile.appendChild(el('b', null, formatMoney(Math.round(S.goodsWorth(s, r0.c) * S.shopRate(s).total * 100) / 100))); grid.appendChild(tile); }
       if (L.length > 8) grid.appendChild(el('div', 'web-tile more', `+${L.length - 8} more`)); }
+    if (W.stage >= 3 && (P.featured || []).length) { const strip = el('div', 'web-reviews'); for (const f of P.featured) strip.appendChild(el('div', 'web-review', `<b>${'★'.repeat(f.stars)}</b><span>“${esc(f.text)}”</span><small>${esc(f.who)}</small>`)); page.appendChild(strip); }   // Build 416: the reviews you chose
     if (!W.stage && !W.build) page.classList.add('blank'); body.appendChild(page);
     if (W.stage) body.appendChild(el('div', 'web-now', `The site now: rate <b>+${S.webRate(s).toFixed(2)}</b> (×${S.shopRate(s).total.toFixed(2)} in all), buyers <b>+${Math.round(S.webPace(s) * 100)}%</b> (${S.shopDemand(s)} orders a day)`));   // Build 408: what it adds, in numbers
     if (W.build) {
@@ -1526,10 +1531,16 @@ export class UI {
       if (!kinds.length) body.appendChild(el('div', 'muted', 'List some crates first: their crops show here.'));
       for (const k of kinds) { const q = (P.photos || {})[k] || 0, row = el('div', 'pc-row shop-row web-stage', `<span><b>${esc(s.species[k].name)}</b><small>${q ? `photo ${Math.round(q * 100)}%: sells ${Math.round(q * CONFIG.online.photoSpeed * 100)}% faster` : 'no photo yet'}</small></span>`), b = el('button', 'small' + (q ? '' : ' primary'), q ? 'Retake' : 'Photograph'); b.onclick = () => { this.photoShot = { shot: S.newShot(s, k), cx: 0, cy: 0, light: 50 }; g.sound.play('ui'); this.refresh(); }; row.appendChild(b); body.appendChild(row); }
     }
+    if (W.stage >= 3 || W.build?.stage === 3) {   // Build 416: choose the reviews to show
+      const R = s.shop.reviews, F = P.featured || [], on = r0 => F.some(f => f.who === r0.who && f.text === r0.text && f.day === r0.day);
+      body.appendChild(el('div', 'pc-sec', `Reviews on show · ${F.length} / ${CONFIG.online.feature}`));
+      if (!R.length) body.appendChild(el('div', 'muted', 'No reviews yet: deliver some orders.'));
+      [...R.keys()].reverse().slice(0, 10).forEach(i => { const r0 = R[i], row = el('div', 'pc-row shop-row web-stage', `<span><b>${'★'.repeat(r0.stars)}${'☆'.repeat(5 - r0.stars)}</b> ${esc(r0.who || '')}<small>“${esc(r0.text || '')}” · day ${r0.day}</small></span>`), b = el('button', 'small' + (on(r0) ? ' primary' : ''), on(r0) ? 'On show' : 'Show it'); b.onclick = () => { const res = S.featureReview(s, i); if (res.msg) this.toast(res.msg); g.save(); this.refresh(); }; row.appendChild(b); body.appendChild(row); });
+    }
     const N = S.webNext(s);
     body.appendChild(el('div', 'pc-sec', 'Stages'));
     OL.web.forEach((st, i) => { const isLive = i < W.stage, isBuild = W.build?.stage === i + 1, isNext = !W.build && N?.i === i;
-      const row = el('div', 'pc-row shop-row web-stage' + (isLive ? ' sold' : ''), `<span><b>${i + 1}. ${esc(st.name)}</b><small>${isLive ? 'live' : isBuild ? 'being built' : `${formatMoney(st.price)} · ${st.days} ${st.days === 1 ? 'day' : 'days'} to build${st.open ? '' : ' · coming soon'}`}</small>${isNext && st.open ? `<small>Rate ×${N.rateNow.toFixed(2)} → ×${N.rateAfter.toFixed(2)} · buyers ${N.paceNow} → ${N.paceAfter} orders a day</small>` : ''}</span>`);
+      const row = el('div', 'pc-row shop-row web-stage' + (isLive ? ' sold' : ''), `<span><b>${i + 1}. ${esc(st.name)}</b><small>${isLive ? 'live' : isBuild ? 'being built' : `${formatMoney(st.price)} · ${st.days} ${st.days === 1 ? 'day' : 'days'} to build${st.open ? '' : ' · coming soon'}`}</small>${isNext && st.open && st.rate ? `<small>Rate ×${N.rateNow.toFixed(2)} → ×${N.rateAfter.toFixed(2)} · buyers ${N.paceNow} → ${N.paceAfter} orders a day</small>` : ''}${!isLive && i > 0 ? `<small>${['', `crates of a photographed crop sell up to ${Math.round(CONFIG.online.photoSpeed * 100)}% sooner`, `reviews count double on the rate: ±${(CONFIG.online.reviewSpan * 2).toFixed(1)}`, 'answer complaints for good reviews; a late order gets a day\'s grace'][i]}</small>` : ''}</span>`);
       if (isNext && st.open) { const b = el('button', s.money >= st.price ? 'primary small' : 'small', 'Build it'); b.disabled = s.money < st.price; b.onclick = () => done(S.buyWebStage(s)); row.appendChild(b); }
       body.appendChild(row); });
   }

@@ -985,3 +985,7 @@ button.small.done { background: #cfe6a8; }
 .web-tile canvas { width: 24px; height: 24px; image-rendering: pixelated; } .web-tile b { font-size: 7px; color: #2f8a3a; } .web-tile.photo { border-color: #e8c23a; } .web-tile.more { justify-content: center; color: #8a6a44; font-size: 8px; }
 .web-cam { width: 288px; height: 192px; image-rendering: pixelated; border: 3px solid #3b2314; display: block; margin: 4px auto; }
 .web-cam-row { display: flex; gap: 4px; justify-content: center; margin-bottom: 4px; }
+/* Build 416: reviews on the page, and complaints at the desk */
+.web-reviews { display: flex; gap: 4px; padding: 0 12px 8px; } .web-review { flex: 1; background: #fff4d6; border: 2px solid #e8c23a; padding: 4px; font-size: 6px; display: flex; flex-direction: column; gap: 2px; }
+.web-review b { color: #c0861c; font-size: 8px; } .web-review small { color: #8a6a44; }
+.web-mail { background: #fffaf0; border: 2px solid #c9a86c; padding: 5px 6px; margin: 4px 0; font-size: 8px; } .web-replies { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; } .web-replies button { text-align: left; white-space: normal; }

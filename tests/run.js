@@ -4817,6 +4817,22 @@ await test('Build 415: the website\'s second stage, photos: a shot scored on how
   const a = S.takePhoto(s, shot, 0, 0, 40), b = S.takePhoto(s, shot, -4, 2, 40), c = S.takePhoto(s, shot, 0, 0, 40); assert.ok(a.q < 1 && b.q === 1 && c.best === 1, 'the best kept');
   assert.equal(S.orderCost(s, crate), 1, 'no effect till the stage is live'); assert.ok(S.publishStage(s).ok); assert.ok(Math.abs(S.orderCost(s, crate) - (1 - CONFIG.online.photoSpeed)) < 1e-9, 'a perfect photo: 30% less of an order');
 });
+await test('Build 416: reviews have words and names; stage 3 shows up to three of your choosing and makes reviews count double; complaints come with some orders: a poor review, or with customer service (stage 4) one to answer, and a late near order gets a day\'s grace', async () => {
+  const { hashString } = await import('../src/rng.js');
+  const s = newFarm(1), sp = Object.keys(s.species)[0]; S.buildWarehouse(s); S.openShop(s); s.shop.web = { stage: 2, build: null, page: { name: 'C', c1: 1, c2: 2, logo: 'leaf', photos: {} } };
+  const quiet = [], loud = []; for (let no = 1; no < 400 && (quiet.length < 3 || loud.length < 3); no++) (hashString(`cmp${no}`) % 1000 < CONFIG.online.complain * 1000 ? loud : quiet).push(no);
+  const crate = no => ({ items: [{ species: sp, q: 0, qty: 5 }], sold: { no, value: 10, worth: 12, rate: 0.8 } });
+  S.deliverBed(s, [crate(quiet[0])]); const r1 = s.shop.reviews.at(-1); assert.equal(r1.stars, 5); assert.ok(r1.who && r1.text, 'words and a name');
+  S.deliverBed(s, [crate(loud[0])]); assert.equal(s.shop.reviews.at(-1).stars, 2, 'a complaint, unanswered: a poor review');
+  assert.ok(S.featureReview(s, 0).ok); assert.ok(S.featureReview(s, 1).ok); S.featureReview(s, 0); assert.equal(s.shop.web.page.featured.length, 1, 'toggled off again');
+  const rev2 = S.shopRate(s).reviews; s.shop.web.stage = 3; assert.ok(Math.abs(S.shopRate(s).reviews - rev2 * 2) < 0.011, 'reviews count double');
+  s.shop.web.stage = 4; S.deliverBed(s, [crate(loud[1])]); assert.equal(S.inboxOf(s).length, 1, 'to the desk'); const n0 = s.shop.reviews.length;
+  const m = S.inboxOf(s)[0], best = S.COMPLAINTS[m.c].replies.findIndex(r => r[1] === 5); assert.ok(S.answerComplaint(s, m.id, best >= 0 ? best : 0).ok); assert.equal(s.shop.reviews.length, n0 + 1); assert.equal(S.inboxOf(s).length, 0);
+  S.deliverBed(s, [crate(loud[2])]); s.minutes += 1440; S.shopNight(s); assert.equal(S.inboxOf(s).length, 0, 'left a day: gone'); assert.match(s.shop.reviews.at(-1).text, /no answer/);
+  // a late near order: a day's grace once
+  const c = { items: [{ species: sp, q: 0, qty: 5 }], sold: { no: 999, value: 10, worth: 12, rate: 0.8, at: s.minutes - CONFIG.online.grace - 10 } }; s.carrying = 'dcrate'; s.carriedCrate = c;
+  S.shopNight(s); assert.ok(c.sold?.late, 'grace'); c.sold.at -= CONFIG.online.grace + 10; S.shopNight(s); assert.ok(!c.sold, 'then cancelled');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
