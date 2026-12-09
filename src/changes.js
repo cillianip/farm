@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 445, lines: ["A bird already past plump starts climbing from plump now:", "the meals before this update don't count toward heavier"] },
   { build: 444, lines: ["Birds keep filling out past plump: heavy, hefty, huge. Every 6 more meals", "they weigh more and fetch more at the butcher, for as long as you feed them"] },
   { build: 443, lines: ["Speckled hens have just a few spots, on the body only", "Plump birds look round: fuller breast, back and belly, not stretched long"] },
   { build: 442, lines: ["Two rare hens can hatch: a golden hen lays five eggs a night,", "a fluffy silkie sits on up to four eggs and they hatch together.", "Neither passes it on. No more rare colours from the egg"] },

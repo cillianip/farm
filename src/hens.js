@@ -58,11 +58,13 @@ export function eatMeal(state, b, g) {
   if (!b.dn && b.fed) { const n = Math.max(1, b.meals || 1); b.dn = n; b.worth = mealWorth(state, b.fed.species, b.fed.q) * n; b.diet = { [b.fed.species]: n }; }
   b.dn = (b.dn || 0) + 1; b.worth = Math.round(((b.worth || 0) + mealWorth(state, g.species, g.q)) * 1000) / 1000; (b.diet || (b.diet = {}))[g.species] = (b.diet[g.species] || 0) + 1;
 }
-export const birdBand = b => { const B = CONFIG.butcher.bands, L = B.length - 1, m = b.meals || 0; let k = 0; B.forEach((x, i) => { if (m >= x.meals) k = i; }); return k < L ? k : L + Math.floor((m - B[L].meals) / CONFIG.butcher.more.meals); };   // Build 333: small, grown, plump, by the meals eaten here (Build 444: and on past plump)
+// Build 445: the meals that count toward its band and weight: a bird from before Build 444 past plump had those set aside (`past`), so it climbs from plump on the meals it eats from then
+export const mealsCounted = b => Math.max(0, (b.meals || 0) - (b.past || 0));
+export const birdBand = b => { const B = CONFIG.butcher.bands, L = B.length - 1, m = mealsCounted(b); let k = 0; B.forEach((x, i) => { if (m >= x.meals) k = i; }); return k < L ? k : L + Math.floor((m - B[L].meals) / CONFIG.butcher.more.meals); };   // Build 333: small, grown, plump, by the meals eaten here (Build 444: and on past plump)
 export { meatBand } from './economy.js';
 export const parentsLine = b => b.mum && b.dad ? `child of the ${FEATHERS[b.mum.look % FEATHERS.length].toLowerCase()} hen and the ${FEATHERS[b.dad.look % FEATHERS.length].toLowerCase()} rooster` : '';   // Build 337
 // Build 372: what a bird weighs, by how well it has eaten here: a chick, then filling out to plump
-export const birdKg = b => Math.round((b.chick ? 0.3 + 0.1 * (b.gn || 0) : 0.8 + 0.15 * Math.min(12, b.meals || 0) + 0.05 * Math.max(0, (b.meals || 0) - 12)) * 10) / 10;   // Build 444: and heavier past plump
+export const birdKg = b => Math.round((b.chick ? 0.3 + 0.1 * (b.gn || 0) : 0.8 + 0.15 * Math.min(12, b.meals || 0) + 0.05 * Math.max(0, mealsCounted(b) - 12)) * 10) / 10;   // Build 444: and heavier past plump
 export const birdWord = (state, b) => b.chick ? 'Chick' : isRooster(b) ? 'Rooster' : pastBest(state, b) ? 'Old hen' : 'Hen';
 // Room to roam: open grass near each coop, each tile to the first coop that reaches it. Cached for ten game minutes.
 // Build 336: or a pen. Fences (and their gates) closing off a patch of ground make a pen: every coop inside it shares all

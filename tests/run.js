@@ -5080,6 +5080,16 @@ await test('Build 444: a bird keeps filling out past plump, for ever: heavier, a
   const it = B.asMeat(s, hen), whole = salePrice(s, { kind: 'meat', product: 'whole', species: it.species, q: 0, level: it.level, made: s.minutes }); assert.ok(whole > at12 * BC.cuts.whole * 2, 'cut meat keeps its band');
   assert.ok(B.birdWorth(s, { ...hen, meals: 18 }) - B.birdWorth(s, { ...hen, meals: 12 }) < 6 * S.mealWorth(s, sp.id) * 1.2, 'six meals past plump give back less than they cost (a bird is not a money tap on its own)');
 });
+await test('Build 445: a bird from an older save that is past plump starts at plump and climbs only on the meals it eats from now (in a coop, in a crate, in your arms); a new bird counts every meal', () => {
+  const s = arm(newFarm(30)), W = s.world, x = X + 2, y = Y + 2, sp = Object.values(s.species).find(q => q.genome.family === 'grain'), fed = { species: sp.id, q: 0 };
+  const hen = { look: 1, born: 0, lay: 1, meals: 147, fed }, young = { look: 0, born: 0, lay: 1, meals: 8, fed }, crated = { look: 2, born: 0, lay: 1, meals: 40, fed }, held = { look: 0, born: 0, lay: 1, meals: 30, fed };
+  W.tiles[y * W.w + x].obj = { kind: 'coop', hens: [hen, young], eggs: [], feed: [] }; s.inventory.slots[3] = { kind: 'bcrate', qty: 1, birds: [crated] }; s.carrying = 'birds'; s.carriedBirds = { birds: [held] };
+  s.build = 444; S.migrate(s);
+  for (const b of [hen, crated, held]) assert.equal(S.birdBand(b), 2, 'plump, not past it'); assert.equal(young.past, undefined); assert.equal(S.birdBand(young), 1);
+  assert.equal(S.birdKg(hen), 2.6); hen.meals += CONFIG.butcher.more.meals; assert.equal(S.birdBand(hen), 3, 'six meals from now: heavy');
+  const fresh = { look: 0, meals: 18, fed }; assert.equal(S.birdBand(fresh), 3, 'a bird of this build counts every meal');
+  s.build = 445; S.migrate(s); assert.equal(S.birdBand(hen), 3, 'set aside once');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
