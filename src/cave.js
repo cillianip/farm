@@ -62,8 +62,22 @@ export function goCave(state, down) {
 }
 export const caveUpFoot = state => ({ x: state.cave.site.x + 0.5, y: state.cave.site.y + 1.4 });
 // the shelves: what is on them, and one onto or off a shelf
-export const shelfAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cshelf') return null; while (o.wheels.length < C().shelfHolds) o.wheels.push(null); return o; };   // Build 437: a shelf holds more now
-export function caveShelves(state) { const out = [], w = state.world; if (!caveOpen(state)) return out; for (let x = CAVE.x0; x <= caveRight(state); x++) { const o = shelfAt(state, x, CAVE.floor0); if (o) out.push({ x, y: CAVE.floor0, o }); } return out; }
+export const shelfAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'cshelf') return null; while (o.wheels.length < C().shelfHolds) o.wheels.push(null); while (o.wheels.length > C().shelfHolds && !o.wheels[o.wheels.length - 1]) o.wheels.pop(); return o; };   // Build 438: three a shelf again (a Build 437 shelf keeps a wheel past three until it is taken)
+export function caveShelves(state) { const out = [], w = state.world; if (!caveOpen(state)) return out; for (let y = CAVE.floor0; y < CAVE.floor0 + CAVE.rows; y++) for (let x = CAVE.x0; x <= caveRight(state); x++) { const o = shelfAt(state, x, y); if (o) out.push({ x, y, o }); } return out; }   // Build 438: anywhere on the floor
+// Build 438: a shelf bought and set down on the cave floor: never on the foot of the steps, and never where it would cut off
+// a piece of the floor or leave a shelf you cannot reach
+export function caveCanShelf(state, x, y) {
+  const w = state.world, t = tileAt(w, x, y), p = state.player; if (t?.t !== 'cave') return fail('Shelves go on the cave floor'); if (t.obj) return fail('Something stands there');
+  if (x === CAVE.stairs && y === CAVE.floor0) return fail('Not at the foot of the steps'); if (Math.floor(p.x) === x && Math.floor(p.y) === y) return fail('You are standing there');
+  const free = (X, Y) => tileAt(w, X, Y)?.t === 'cave' && !tileAt(w, X, Y).obj && !(X === x && Y === y), seen = new Set([`${CAVE.stairs},${CAVE.floor0}`]), q = [[CAVE.stairs, CAVE.floor0]], N = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  while (q.length) { const [X, Y] = q.pop(); for (const [dx, dy] of N) { const k = `${X + dx},${Y + dy}`; if (!seen.has(k) && free(X + dx, Y + dy)) { seen.add(k); q.push([X + dx, Y + dy]); } } }
+  for (let Y = CAVE.floor0; Y < CAVE.floor0 + CAVE.rows; Y++) for (let X = CAVE.x0; X <= caveRight(state) + 1; X++) { if (free(X, Y) && !seen.has(`${X},${Y}`)) return fail('That would cut off part of the floor'); const o = tileAt(w, X, Y)?.obj; if ((o?.kind === 'cshelf' || (X === x && Y === y)) && !N.some(([dx, dy]) => seen.has(`${X + dx},${Y + dy}`))) return fail('A shelf there could not be reached'); }
+  return { ok: true };
+}
+export function placeShelf(state, slotIndex, x, y) {
+  const r = caveCanShelf(state, x, y); if (!r.ok) return r; const it = state.inventory.slots[slotIndex]; if (it?.kind !== 'cshelf') return fail('');
+  it.qty--; if (!it.qty) state.inventory.slots[slotIndex] = null; tileAt(state.world, x, y).obj = { kind: 'cshelf', wheels: Array(C().shelfHolds).fill(null) }; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Set' };
+}
 export const wheelLook = w => !w ? null : w.blue ? 'blue' : (w.firm ?? 0.6) < 0.45 ? 'soft' : 'hard';
 export const isWheel = it => it?.kind === 'dish' && it.dish === 'cheese';
 export function shelfPut(state, x, y, slotIndex, place = null) {

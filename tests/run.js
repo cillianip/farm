@@ -5012,15 +5012,31 @@ await test('Build 436: cheese: the vat on power takes milk and salt (and crops s
   s.minutes = at0 + (S.peakDays(wH) + 10) * 1440; assert.ok(S.wheelWorth(s, wH) < hBest, 'past its best, less'); const off = S.wheelOff(s, wH); assert.equal(off.each, S.wheelWorth(s, wH)); assert.ok(!('shelvedAt' in off));
   assert.ok(S.freshness(off, s.minutes) === 1 && S.freshness(off, s.minutes + 1440 * (Q.keep.hard.spoil + 1)) === 0, 'it keeps weeks, then not');
 });
-await test('Build 437: cheese pays: a hard wheel at its best is worth several times its milk raw and more than butter; a shelf holds six (an older shelf of three grows to six); the cheese how-to card is there, opened by the vat and the cave', async () => {
+await test('Build 437: cheese pays: a hard wheel at its best is worth several times its milk raw and more than butter; a shelf has its holds; the cheese how-to card is there, opened by the vat and the cave', async () => {
   const { salePrice } = await import('../src/economy.js'), { CARDS, HOW_DISHES } = await import('../src/render/howto.js').catch(() => ({})), { HOWTO } = await import('../src/ladder.js');
   const s = newFarm(1), sp = Object.keys(s.species)[0], Q = CONFIG.kitchen.cheese, milk = salePrice(s, { kind: 'milk', species: sp, q: 0, made: s.minutes }), butter = S.packetOf(s, { species: sp, q: 0, qty: 1 }).each / CONFIG.kitchen.churn.per;
   const hard = { base: milk * Q.holds * Q.mult * Q.grade[3], firm: 1 }, best = hard.base * S.peakMult(hard) / Q.holds;
   assert.ok(best > 3 * milk && best > 2 * butter, `a bottle as hard cheese $${best.toFixed(2)}, raw $${milk.toFixed(2)}, butter $${butter.toFixed(2)}`);
-  assert.equal(CONFIG.cave.shelfHolds, 6); s.cave = { open: true, rooms: 0, site: { x: 32, y: 16 } }; s.minutes += 0;
+  s.cave = { open: true, rooms: 0, site: { x: 32, y: 16 } };
   const W = await import('../src/world.js'); while (s.world.h < W.CAVE.y0 + W.CAVE.h) { for (let x = 0; x < s.world.w; x++) s.world.tiles.push({ t: 'rock' }); s.world.h++; }
-  W.tileAt(s.world, 5, W.CAVE.floor0).obj = { kind: 'cshelf', wheels: [null, null, null] }; assert.equal(S.shelfAt(s, 5, W.CAVE.floor0).wheels.length, 6, 'an old shelf grows');
+  W.tileAt(s.world, 5, W.CAVE.floor0).obj = { kind: 'cshelf', wheels: [null, null] }; assert.equal(S.shelfAt(s, 5, W.CAVE.floor0).wheels.length, CONFIG.cave.shelfHolds, 'an old shelf fits the holds');
   assert.deepEqual(HOWTO.cheesevat, ['cheese', 'hand']); if (CARDS) { assert.ok(CARDS.cheese?.hand?.nodes.length >= 6); assert.ok(HOW_DISHES.some(([k]) => k === 'cheese')); }
+});
+await test('Build 438: cheese shelves are bought and set anywhere on the cave floor (three wheels each), never at the foot of the steps or where they would cut the floor off or leave a shelf out of reach; the hoe picks up an empty one; a Build 437 shelf of six keeps its wheels', async () => {
+  const s = newFarm(1), W = await import('../src/world.js'), { CAVE } = W; s.money = 1e6; s.world.tiles[16 * s.world.w + 32].obj = null; assert.ok(S.buyCave(s).ok); s.minutes += 5 * 1440; S.caveMorning(s); assert.ok(S.caveOpen(s));
+  const at = (x, y) => W.tileAt(s.world, x, y), put = (x, y) => { s.inventory.slots[3] = { kind: 'cshelf', qty: 1 }; s.player.x = x + 0.5; s.player.y = y === CAVE.floor0 + 3 ? y - 0.5 : y + 1.5; s.player.x = x + 1.5; const r = S.useItem(s, 3, x, y); return r; };
+  assert.equal(S.caveShelves(s).length, 4); assert.ok(S.caveShelves(s).every(({ o }) => o.wheels.length === 3));
+  assert.match(put(CAVE.stairs, CAVE.floor0).msg, /foot of the steps/);
+  const r1 = put(CAVE.x0 + 3, CAVE.floor0 + 2); assert.ok(r1.ok, r1.msg); assert.equal(S.caveShelves(s).length, 5, 'in the middle of the floor');
+  // a wall of shelves across the room: the last one that would close it is refused
+  const y = CAVE.floor0 + 1; at(CAVE.x0 + 5, y).obj = { kind: 'cshelf', wheels: [null, null, null] }; at(CAVE.x0 + 5, y + 2).obj = { kind: 'cshelf', wheels: [null, null, null] };
+  const r2 = put(CAVE.x0 + 5, y + 1); assert.ok(!r2.ok && /cut off|reached/.test(r2.msg), r2.msg);
+  // the hoe: an empty shelf comes up, one with a wheel does not
+  s.inventory.slots[0] = { kind: 'tool', tool: 'hoe', qty: 1 }; s.player.x = CAVE.x0 + 3.5; s.player.y = CAVE.floor0 + 3.5; assert.equal(S.useItem(s, 0, CAVE.x0 + 3, CAVE.floor0 + 2).float, 'Picked up'); assert.ok(s.inventory.slots.some(i => i?.kind === 'cshelf'));
+  const o = at(CAVE.x0 + 5, y).obj; o.wheels[1] = { kind: 'dish', dish: 'cheese', firm: 1, base: 50, qty: 1 }; s.player.x = CAVE.x0 + 4.5; s.player.y = y + 0.5; assert.match(S.useItem(s, 0, CAVE.x0 + 5, y).msg, /wheels off/);
+  // a shelf from Build 437 with six places: empty places past three go, a wheel there stays
+  const old = at(CAVE.x0 + 3, CAVE.floor0).obj; old.wheels = [null, null, null, null, { kind: 'dish', dish: 'cheese', firm: 1, base: 50, qty: 1 }, null]; assert.equal(S.shelfAt(s, CAVE.x0 + 3, CAVE.floor0).wheels.length, 5);
+  assert.equal(CONFIG.cave.shelfHolds, 3);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

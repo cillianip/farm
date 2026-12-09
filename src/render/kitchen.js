@@ -1,6 +1,6 @@
 // The kitchen's art (Build 242): quarry-tile floor, the iron range with its copper pot, jam jars under your label, the
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
-import { wheelIcon } from './cave.js';   // Build 436
+import { wheelIcon, cshelfSprite } from './cave.js';   // Build 436
 import { pixelDrawer, makeCanvas, hsl } from './palette.js';
 import { drawText } from './font.js';
 import { roadSignSprite } from './sprites.js';
@@ -721,6 +721,7 @@ export function kitchenIcon(it) {
     case 'bpaper': return bpaperIcon();
     case 'churn': return square('churn', churnSprite(true, true, 0));
     case 'cheesevat': return square('cheesevat', cheeseVatSprite('milk', 0, 0));   // Build 436
+    case 'cshelf': return square('cshelf', cshelfSprite(['hard', null, 'soft']));   // Build 438
     case 'dish': return it.dish === 'cheese' ? wheelIcon(it.blue ? 'blue' : (it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard') : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262

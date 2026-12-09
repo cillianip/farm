@@ -57,6 +57,7 @@ export function itemName(it, species) {
   if (it.kind === 'bpaper') return 'Butter paper';
   if (it.kind === 'churn') return 'Butter churn';
   if (it.kind === 'cheesevat') return 'Cheese vat';   // Build 436
+  if (it.kind === 'cshelf') return 'Cheese shelf';   // Build 438
   if (it.kind === 'barn') return 'Barn';
   if (it.kind === 'cow') return 'Cow';
   if (it.kind === 'bull') return 'Bull';   // Build 316

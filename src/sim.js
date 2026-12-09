@@ -52,7 +52,7 @@ export * from './shop.js';   // Build 399
 export * from './ads.js';   // Build 417
 export * from './whauto.js';   // Build 421
 export * from './cave.js';   // Build 435
-import { caveMorning, inCave } from './cave.js';
+import { caveMorning, inCave, placeShelf } from './cave.js';
 export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
@@ -973,6 +973,7 @@ export function useItem(state, slotIndex, x, y) {
     addItem(state.inventory, { kind: 'cover', qty: 1 }); t.cover = false; return { ok: true, msg: '', float: 'Cover off' };
   }
   if (item.kind === 'cover' && t.obj?.kind === 'coverrail') return loadRail(state, slotIndex, x, y);   // Build 390
+  if (item.kind === 'cshelf') return placeShelf(state, slotIndex, x, y);   // Build 438: a cheese shelf on the cave floor
   if (item.kind === 'cover') {
     if (!t.tilled) return fail('A cover goes over a bed');
     if (t.cover) return fail('Already covered');
@@ -993,6 +994,7 @@ export function useItem(state, slotIndex, x, y) {
       return { ok: true, msg: wasDead ? 'Cleared withered plant' : '', float: wasDead ? '' : got.kind === 'seed' ? 'Seed back' : 'Pulled up' };
     }
     if (t.obj?.kind === 'dcrate') return clearCrate(state, x, y);
+    if (t.obj?.kind === 'cshelf') { if (t.obj.wheels.some(Boolean)) return fail('Take the wheels off first'); if (addItem(state.inventory, { kind: 'cshelf', qty: 1 })) return fail('No pocket free'); t.obj = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Picked up' }; }   // Build 438: a cheese shelf, to set down elsewhere
     if (isTower(t)) {   // the top of the tower first
       const o = t.stack[t.stack.length - 1]; if (o.held?.length || o.seeds?.length || o.bags?.length || o.job?.taken) return fail('Empty it first');
       if (!spend(state, E.clear)) return fail('Too tired');
