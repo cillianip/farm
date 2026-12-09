@@ -5038,6 +5038,12 @@ await test('Build 438: cheese shelves are bought and set anywhere on the cave fl
   const old = at(CAVE.x0 + 3, CAVE.floor0).obj; old.wheels = [null, null, null, null, { kind: 'dish', dish: 'cheese', firm: 1, base: 50, qty: 1 }, null]; assert.equal(S.shelfAt(s, CAVE.x0 + 3, CAVE.floor0).wheels.length, 5);
   assert.equal(CONFIG.cave.shelfHolds, 3);
 });
+await test('Build 439: the cave and its rooms remember when the digging started (for the countdown over them); the calf and the pecking hen redrawn to size', async () => {
+  const s = newFarm(1); s.money = 1e6; s.world.tiles[16 * s.world.w + 32].obj = null; assert.ok(S.buyCave(s).ok); assert.equal(s.cave.since, s.minutes);
+  s.minutes += 5 * 1440; S.caveMorning(s); s.world.chunks.push('-1,0'); const t0 = s.minutes; assert.ok(S.digRoom(s).ok); assert.equal(s.cave.dig.since, t0);
+  const src = (await import('fs')).readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), rows = name => { const i = src.indexOf(`const ${name} = [`); return [...src.slice(i, src.indexOf('];', i)).matchAll(/'([^']*)'/g)].map(m => m[1]); };
+  const calf = rows('CALF_MAP'); assert.equal(calf.length, 34); assert.ok(calf.every(r => r.length === 26)); const peck = rows('HEN_PECK'); assert.equal(peck.length, 13); assert.ok(peck.every(r => r.length === 15));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

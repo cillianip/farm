@@ -26,7 +26,7 @@ export const caveFoot = { x: CAVE.stairs + 0.5, y: CAVE.floor0 + 0.9 };
 export function buyCave(state) {
   if (state.cave) return fail(state.cave.open ? 'You have the cave' : 'The cave is being dug');
   const site = freeSite(state); if (!site) return fail('Clear a spot beside the farmhouse for the hatch (right of the house, by the chest)');
-  tileAt(state.world, site.x, site.y).obj = { kind: 'cavesite' }; state.cave = { site, ready: dayOf(state) + C().days, open: false, rooms: 0 }; state.lineRev = (state.lineRev || 0) + 1;
+  tileAt(state.world, site.x, site.y).obj = { kind: 'cavesite' }; state.cave = { site, ready: dayOf(state) + C().days, since: state.minutes, open: false, rooms: 0 }; state.lineRev = (state.lineRev || 0) + 1;
   return { ok: true, msg: `The diggers start: the cave is ready on day ${state.cave.ready}` };
 }
 // the rows under the farm, rock, added once (an older save has none)
@@ -52,7 +52,7 @@ export function digRoom(state) {
   const K = state.cave; if (!K?.open) return fail('The cave first'); if (K.dig) return fail('A room is being dug already');
   if (roomsDug(state) >= CAVE.maxBays) return fail('The cave is as big as it goes'); if (!roomsFree(state)) return fail('Each room needs a land deed: buy another plot first');
   const price = digPrice(state); if (state.money < price) return fail(`It costs ${'$' + price.toLocaleString()}`);
-  state.money = Math.round((state.money - price) * 100) / 100; K.dig = { ready: dayOf(state) + C().digDays }; return { ok: true, msg: `Digging: the new room is ready on day ${K.dig.ready}` };
+  state.money = Math.round((state.money - price) * 100) / 100; K.dig = { ready: dayOf(state) + C().digDays, since: state.minutes }; return { ok: true, msg: `Digging: the new room is ready on day ${K.dig.ready}` };
 }
 // down the hatch and up the steps: where you stand after
 export function goCave(state, down) {

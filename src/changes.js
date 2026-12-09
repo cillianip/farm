@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 439, lines: ["The cheese cave looks dug into the rock: dark edges, shadows", "A countdown over the cave while it is dug, and over a new room", "The calf's face and the hen's peck redrawn"] },
   { build: 438, lines: ["Cheese shelves to buy ($1,200): set them anywhere on the cave floor,", "three wheels each. The hoe picks up an empty one"] },
   { build: 437, lines: ["The cheese cave is cheaper ($25,000) and so are its rooms;", "each shelf holds six wheels", "A how-to card for cheese, from the milk to the cave"] },
   { build: 436, lines: ["The cheese vat: milk and salt in, warm it and stop in the green,", "let it set, then cut the curd: a few cuts soft, many hard. Out comes a wheel", "Wheels age on the cave's shelves, dearer up to their best;", "now and then one turns blue"] },

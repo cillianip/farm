@@ -30,7 +30,7 @@ import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
 import { cropSprite, produceSprite, driedSprite, colours as cropColours } from './render/crops.js';
 import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, whDispatchTile, whFrontWord, whExtinguisher, soldTagSprite, whColdFloor, whColdTop, whColdBack, whColdFront, whStripCurtain, WH_IN, WH_OUT , whRollerTile, whHookCrate, drawCrane } from './render/warehouse.js';   // Build 397
-import { caveFloorTile, caveRockTile, caveWallFace, caveLintel, cavePost, caveStairsSprite, caveLantern, caveDigSprite, cshelfSprite, caveSiteSprite, hatchSprite } from './render/cave.js';   // Build 435
+import { caveRockField, caveFloorTile, caveRockTile, caveWallFace, caveLintel, cavePost, caveStairsSprite, caveLantern, caveDigSprite, cshelfSprite, caveSiteSprite, hatchSprite } from './render/cave.js';   // Build 435
 import { CAVE, FARM_H } from './world.js';
 import { WAREHOUSE, WH_DOORS, WH_RACKS, WH_DESK, inWarehouse, isWhWall, whDockAt, inDispatch, WH_COLD, WH_COLD_DOOR, inColdRoom, isColdWall } from './world.js';
 import { drawText, textWidth } from './render/font.js';
@@ -1614,7 +1614,7 @@ export class Game {
       if (t.obj?.kind === 'dcrate' && S.isBin(t.obj)) { const u = CONFIG.scale, o = t.obj, lvOf = b => { const n = S.dcrateCount(b); return n >= S.crateHolds(s, o) ? 2 : n > 0 ? 1 : 0; }, bins = [o, ...(o.stack || [])], p = s.player, behind = p.y < y + 1 && p.y > y + 1 - bins.length * 0.75 - 0.4 && Math.abs(p.x - x - 0.5) < 0.95;   // Build 384: a stack of bulk bins, up to three high: see-through when you are behind it
         drawables.push({ y: y + 1, draw: () => { if (behind) ctx.globalAlpha = 0.45; bins.forEach((b, i) => crateAt(ctx, crateSprite(lvOf(b), true, 2), sx, sy + T - 15 * u - i * 11 * u, 16 * u, 15 * u)); ctx.globalAlpha = 1; } }); }
       else if (t.obj?.kind === 'hatch') drawables.push({ y: y + 0.2, draw: () => ctx.drawImage(hatchSprite(), sx, sy, T, T) });   // Build 435: the cave's hatch
-      else if (t.obj?.kind === 'cavesite') drawables.push({ y: y + 1, draw: () => { const u2 = CONFIG.scale; ctx.drawImage(caveSiteSprite(Math.floor(now / 400)), sx, sy + T - 20 * u2, T, 20 * u2); } });   // and its dig, while it is dug
+      else if (t.obj?.kind === 'cavesite') { drawables.push({ y: y + 1, draw: () => { const u2 = CONFIG.scale; ctx.drawImage(caveSiteSprite(Math.floor(now / 400)), sx, sy + T - 20 * u2, T, 20 * u2); } }); if (s.cave && !s.cave.open) drawables.push({ y: 1e9, draw: () => this.buildTimer(ctx, sx + T / 2, sy + T - 22 * CONFIG.scale, s.cave.since ?? null, s.cave.ready, CONFIG.cave.days) }); }   // Build 439: its countdown   // and its dig, while it is dug
       else if (t.obj?.kind === 'dcrate') { const u = CONFIG.scale, n = S.dcrateCount(t.obj), lv = n >= S.crateHolds(this.state) ? 2 : n > 0 ? 1 : 0; const sold = !!t.obj.sold; drawables.push({ y: y + 1, draw: () => { crateAt(ctx, crateSprite(lv, true, S.crateSize(s)), sx + u, sy + T - 12 * u, 14 * u, 13 * u); if (sold) ctx.drawImage(soldTagSprite(), sx + 10 * u, sy + T - 14 * u, 7 * u, 7 * u); } }); }   // a crate: smaller than the porch crate, a box you can lift (Build 399: a bought one wears an orange tag)
       if (t.obj?.kind === 'chest') { const u = CONFIG.scale, open = !!this.ui.openPanel && this.ui.chestOpen === t.obj; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(chestSprite(open, true, t.obj.level || 0), sx - u, sy + T - 15 * u, 18 * u, 16 * u); if (!open) this.drawSign(t.obj, sx, sy + T - 15 * u); lamp(sx, sy, S.machineStatus(s, x, y), 16); } }); }
       if (t.obj?.kind === 'pallet') { const pv = this.palletLook(t.obj); drawables.push({ y: y + 1, draw: () => ctx.drawImage(contractPalletSprite(pv.fills, pv.cols, pv.done), sx, sy - 6 * CONFIG.scale, T, 22 * CONFIG.scale) }); }   // Build 199; Build 229: its boxes fill as the orders do
@@ -2359,16 +2359,37 @@ export class Game {
   // their dealers, a few regulars, barrels; then the lantern light and a dark edge.
   // Build 435: the cheese cave. Rock all round, a stone floor, the lit rock face along the back; timber props at each
   // opening; the steps up in the back wall; oak shelves with their wheels; lanterns, their light, dark at the edges
+  // Build 439: a countdown over something being built (days, as Clash of Clans does): the time left to the morning it is done,
+  // and a bar filling. `since` is when it started (an older save has none: worked out from how long it takes)
+  buildTimer(ctx, cxp, by, since, readyDay, days) {
+    const s = this.state, end = (readyDay - 1) * 1440 + CONFIG.time.wakeHour * 60, start = since ?? end - days * 1440, left = Math.max(0, end - s.minutes), frac = Math.max(0, Math.min(1, (s.minutes - start) / Math.max(1, end - start))), u = CONFIG.scale;
+    const words = left <= 0 ? 'Done at dawn' : left >= 1440 ? `${Math.floor(left / 1440)}d ${Math.floor(left % 1440 / 60)}h` : left >= 60 ? `${Math.floor(left / 60)}h ${Math.floor(left % 60)}m` : `${Math.ceil(left)}m`;
+    ctx.save(); ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(words).width, w = Math.round(tw + 26), h = 22, x = Math.round(cxp - w / 2), y = Math.round(by - h);
+    ctx.fillStyle = '#3b2314'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4); ctx.fillStyle = '#f4e8c8'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#7a4a26'; for (const [a, b2, c] of [[0, 0, 7], [1, 1, 5], [2, 2, 3], [3, 3, 1], [2, 4, 3], [1, 5, 5], [0, 6, 7]]) ctx.fillRect(x + 5 + a, y + 3 + b2, c, 1); ctx.fillStyle = '#e0b24a'; ctx.fillRect(x + 7, y + 8, 3, 1); ctx.fillRect(x + 8, y + 5, 1, 1);   // an hourglass
+    ctx.fillStyle = '#3b2314'; ctx.fillText(words, x + 16, y + 7);
+    ctx.fillStyle = '#5a4a36'; ctx.fillRect(x + 3, y + 14, w - 6, 5); ctx.fillStyle = '#6fb04a'; ctx.fillRect(x + 4, y + 15, Math.round((w - 8) * frac), 3);
+    ctx.restore(); void u;
+  }
   renderCave(now) {
     const ctx = this.ctx, s = this.state, w = s.world, u = CONFIG.scale, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y), R = S.caveRight(s);
     const X = x => x * T - cx, Y = y => y * T - cy, img = (im, x, y) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * u, im.height * u);
     ctx.fillStyle = '#0d0a08'; ctx.fillRect(0, 0, this.vw, this.vh);
     const x0 = CAVE.x0 - 2, x1 = R + 4, y1 = CAVE.y0 + CAVE.h, isFloor = (x, y) => tileAt(w, x, y)?.t === 'cave';
-    for (let y = CAVE.y0; y < y1; y++) for (let x = x0; x <= x1; x++) img(isFloor(x, y) ? caveFloorTile((x * 7 + y * 3) & 3) : caveRockTile((x * 5 + y * 11) % 6), X(x), Y(y));
-    for (let x = x0; x <= x1; x++) { const y = CAVE.floor0 - 1; if (isFloor(x, y + 1)) { img(caveWallFace((x * 3) & 3), X(x), Y(y) - 8 * u); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(X(x), Y(y + 1), T, 3 * u); } }   // the back wall's face and its shadow
+    img(caveRockField((x1 - x0 + 1) * 16, CAVE.h * 16), X(x0), Y(CAVE.y0));   // Build 439: the rock, one dark mass
+    for (let y = CAVE.y0; y < y1; y++) for (let x = x0; x <= x1; x++) if (isFloor(x, y)) img(caveFloorTile((x * 7 + y * 3) & 3), X(x), Y(y));
+    // Build 439: the floor sunk into the rock: where floor meets rock, a black edge, the rock's lit lip, and its shadow over the floor
+    const shade = (x, y, w2, h2, dir) => { const g = dir === 'l' ? ctx.createLinearGradient(x, 0, x + w2, 0) : dir === 'r' ? ctx.createLinearGradient(x + w2, 0, x, 0) : ctx.createLinearGradient(0, dir === 'u' ? y : y + h2, 0, dir === 'u' ? y + h2 : y); g.addColorStop(0, 'rgba(8,5,3,0.7)'); g.addColorStop(1, 'rgba(8,5,3,0)'); ctx.fillStyle = g; ctx.fillRect(x, y, w2, h2); };
+    for (let y = CAVE.floor0; y < y1; y++) for (let x = x0; x <= x1; x++) { if (!isFloor(x, y)) continue; const sx = X(x), sy = Y(y), e = 7 * u;
+      if (!isFloor(x - 1, y)) { shade(sx, sy, e, T, 'l'); ctx.fillStyle = '#060403'; ctx.fillRect(sx, sy, u, T); ctx.fillStyle = '#4a3d33'; ctx.fillRect(sx - 2 * u, sy, u, T); ctx.fillStyle = '#33291f'; ctx.fillRect(sx - u, sy, u, T); }
+      if (!isFloor(x + 1, y)) { shade(sx + T - e, sy, e, T, 'r'); ctx.fillStyle = '#060403'; ctx.fillRect(sx + T - u, sy, u, T); ctx.fillStyle = '#33291f'; ctx.fillRect(sx + T, sy, u, T); ctx.fillStyle = '#4a3d33'; ctx.fillRect(sx + T + u, sy, u, T); }
+      if (!isFloor(x, y + 1)) { shade(sx, sy + T - 5 * u, T, 5 * u, 'd'); ctx.fillStyle = '#060403'; ctx.fillRect(sx, sy + T - u, T, u); ctx.fillStyle = '#4a3d33'; ctx.fillRect(sx, sy + T, T, 2 * u); ctx.fillStyle = '#2a221c'; ctx.fillRect(sx, sy + T + 2 * u, T, u); }
+      if (y > CAVE.floor0 && !isFloor(x, y - 1)) { shade(sx, sy, T, e, 'u'); ctx.fillStyle = '#060403'; ctx.fillRect(sx, sy, T, u); ctx.fillStyle = '#4a3d33'; ctx.fillRect(sx, sy - 2 * u, T, u); } }
+    for (let x = x0; x <= x1; x++) { const y = CAVE.floor0 - 1; if (isFloor(x, y + 1)) { img(caveWallFace((x * 3) & 3), X(x), Y(y) - 8 * u); shade(X(x), Y(y + 1), T, 10 * u, 'u'); } }   // the back wall's face and its shadow
     for (let k = 0; k < S.roomsDug(s); k++) { const px = CAVE.x0 + 1 + CAVE.start + k * (CAVE.bay + 1); img(caveLintel(), X(px), Y(CAVE.floor0) - 8 * u); for (const e of [0, 13]) img(cavePost(), X(px) + e * u, Y(CAVE.floor0 + 1)); }   // an opening: a beam over it, a post each side
     img(caveStairsSprite(), X(S.caveStairs.x), Y(S.caveStairs.y) - 8 * u);
-    const free = S.roomsFree(s) > 0 || !!s.cave?.dig; img(caveDigSprite(free), X(R + 1), Y(CAVE.floor0 + 1) - 8 * u);
+    const dl = s.cave?.dig ? 'dig' : S.roomsFree(s) > 0 ? 'free' : 'none'; img(caveDigSprite(dl), X(R + 1) - 4 * u, Y(CAVE.floor0 + 1) - 10 * u);   // Build 439
     const lamps = []; for (let x = CAVE.x0 + 2; x <= R; x += 3) if (isFloor(x, CAVE.floor0)) lamps.push(x); for (const lx of lamps) img(caveLantern(), X(lx) + 4 * u, Y(CAVE.floor0 - 1) - 4 * u);
     const drawables = [];
     for (const { x, y, o } of S.caveShelves(s)) drawables.push({ y: y + 1, draw: () => img(cshelfSprite(o.wheels.map(S.wheelLook)), X(x), Y(y + 1) - 30 * u) });
@@ -2383,6 +2404,7 @@ export class Game {
     })());
     ctx.fillStyle = 'rgba(20,24,40,0.28)'; ctx.fillRect(0, 0, this.vw, this.vh);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.92 + 0.08 * Math.sin(now / 150) * Math.sin(now / 331); ctx.drawImage(L.c, X(x0), Y(CAVE.y0)); ctx.restore();
+    if (s.cave?.dig) this.buildTimer(ctx, X(R + 1) + T / 2, Y(CAVE.floor0 + 1) - 12 * u, s.cave.dig.since ?? null, s.cave.dig.ready, CONFIG.cave.digDays);   // Build 439: over the light
     if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: x1 + 1, h: y1 });
   }

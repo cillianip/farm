@@ -800,20 +800,20 @@ const HEN = [
   '...oossssssoo..',
   '.....oooooo....',
 ];
-const HEN_PECK = [
+const HEN_PECK = [   // Build 439: her head dipped forward to the ground (the old one, head at her feet, read as a tangle)
   '...............',
   '...............',
   '...............',
-  '.oo............',
-  'ohwo...........',
-  'ohwwo..........',
-  'ohwwooooooo....',
-  'owhwwwwwwwwo...',
-  'owwhhwwwwwwwo..',
-  '.owwhhhwwwworRr',
-  '..owsswwwwowwwo',
-  '...oossssowewbB',
-  '.....oooooowro.',
+  '..........rrr..',
+  '.oo.......orRro',
+  'ohwo.....owwwwo',
+  'ohwwooooowwwewb',
+  'owhwwwwwwwwwwbB',
+  'owwhhwwwwwwwro.',
+  '.owwhhhwwwwwro.',
+  '..owsswwwwssso.',
+  '...oossssssoo..',
+  '.....oooooo....',
 ];
 // Build 428: more of a hen's day: wings up in a flap (3), sat low in the dust (4, no legs), a leg kicked back
 // scratching (5, the standing body), and preening (6): her head turned back into her wing
@@ -943,16 +943,17 @@ const BULL_MAP = [
   ['...................ohoo...', '...........o.ooooooohhho..', '.....oooooowowwwwwwoohhoo.', '....oppppwwwwwwwpppppwwwwo', '..oowppppwwwwwwwwpwwwwwewo', '..owwppppwwwwwwwwwwwwwwmwo', '.oswwwwwwwwwppppwwwwwwmmmo', '.osswwwwwwwwppppwwwssommro', '.oossswwwpppwwwwwssso.ooro', 'okkoosssssssssssssoo....o.', 'oko.oswwossssssooowwo.....', '.o..oswwooooosso.owwo.....', '....oswwo...osso.owwo.....', '....oswwo...osso.owwo.....', '....okkko...okko.okko.....', '.....ooo.....oo...oo......', '..........................'],
   ['..........................', '...........o.oooooo.......', '.....oooooowowwwwwwo......', '....oppppwwwwwwwpppo......', '..oowppppwwwwwwwwpwo......', '..owwppppwwwwwwwwwwwo.....', '.oswwwwwwwwwppppwwwwso....', '.osswwwwwwwwppppwwwwwo....', '.oossswwwpppwwwwwsswwwoo..', 'okkoosssssssssssssooppwwo.', 'okoossowwsssssssowwowwewo.', '.o.ossowwooooossowwowwmmmo', '...ossowwo...ossowwoowmmmo', '...ossowwo...ossowwo.oooo.', '...okkokko...okkokko......', '....oo.oo.....oo.oo.......', '..........................'],
 ];
+// Build 439: the calf's head redrawn: in line with its back, the muzzle inside the face (it jutted like a bill)
 const CALF_MAP = [
-  ['..........................', '..........................', '..........................', '..........................', '.................oooo.....', '.........ooooo..opwwwo....', '.......oowwwwwooowwweo....', '......owppwwwwwwwwwwmo....', '.....owwppwwwwwwwwwmmmo...', '.....oswwwwwpppwsooooo....', '....okosswwwwwsso.........', '.....osowsssssowo.........', '.....osowoooosowo.........', '.....osowo..osowo.........', '.....okoko..okoko.........', '......o.o....o.o..........', '..........................'],
-  ['..........................', '..........................', '..........................', '..........................', '.................oooo.....', '.........ooooo..opwwwo....', '.......oowwwwwooowwweo....', '......owppwwwwwwwwwwmo....', '.....owwppwwwwwwwwwmmmo...', '.....oswwwwwpppwsooooo....', '....okosswwwwwsso.........', '.....oowosssssoowo........', '......owooooso.owo........', '......owo..oso.owo........', '......oko..oko.oko........', '.......o....o...o.........', '..........................'],
+  ['..........................', '..........................', '..........................', '..........................', '..........................', '...............oo..oo.....', '.........oooooowwoowwo....', '.......oowwwwwwwwwwwwo....', '......owppwwwwwwwwwwewo...', '.....owwppwwwwwwwwwwwmo...', '.....oswwwwwpppwwwsommo...', '....okosswwwwwssso.ooo....', '.....osowsssssowo.........', '.....osowoooosowo.........', '.....osowo..osowo.........', '.....okoko..okoko.........', '......o.o....o.o..........'],
+  ['..........................', '..........................', '..........................', '..........................', '..........................', '...............oo..oo.....', '.........oooooowwoowwo....', '.......oowwwwwwwwwwwwo....', '......owppwwwwwwwwwwewo...', '.....owwppwwwwwwwwwwwmo...', '.....oswwwwwpppwwwsommo...', '....okosswwwwwssso.ooo....', '.....oowosssssoowo........', '......owooooso.owo........', '......owo..oso.owo........', '......oko..oko.oko........', '.......o....o...o.........'],
 ];
 // Build 428: a cow lying down to chew (3: her body sunk onto folded legs) and swishing her tail (4: the tuft flicked out)
 const COW_W = 26, padRow = r => (r + '.'.repeat(COW_W)).slice(0, COW_W);
-const lieMap = m => { const legs = m.slice(11, 15), hooves = padRow(legs[legs.length - 1] || '').replace(/[^.]/g, c => c === 'o' ? 'o' : 'k'); return [...Array(4).fill('.'.repeat(COW_W)), ...m.slice(0, 11), hooves, '.'.repeat(COW_W)].map(padRow).slice(0, 17); };
+const lieMap = (m, body = 11) => { const legs = m.slice(body, body + 4), hooves = padRow(legs[legs.length - 1] || '').replace(/[^.]/g, c => c === 'o' ? 'o' : 'k'); return [...Array(4).fill('.'.repeat(COW_W)), ...m.slice(0, body), hooves, '.'.repeat(COW_W)].map(padRow).slice(0, 17); };
 const swishMap = m => m.map((row, y) => y === 7 ? 'k' + row.slice(1) : y === 8 ? 'ko' + row.slice(2) : y === 9 ? '.o' + row.slice(2) : y === 10 || y === 11 ? '..' + row.slice(2) : row);
 export function cowSprite(look = 0, frame = 0, kind = 'cow') {
-  const base = kind === 'calf' ? CALF_MAP : kind === 'bull' ? BULL_MAP : COW_MAP, map = frame === 3 ? lieMap(base[0]) : frame === 4 ? swishMap(base[0]) : kind === 'calf' ? CALF_MAP[frame % 2] : base[frame % 3];
+  const base = kind === 'calf' ? CALF_MAP : kind === 'bull' ? BULL_MAP : COW_MAP, map = frame === 3 ? lieMap(base[0], kind === 'calf' ? 12 : 11) : frame === 4 && kind !== 'calf' ? swishMap(base[0]) : kind === 'calf' ? CALF_MAP[frame % 2] : base[frame % 3];
   return sprite(`cow${kind}${look}:${frame}`, 26, 17, P => {
     P.rect(4, 15, 18, 2, 'rgba(30,20,10,0.22)');
     grid(P, map, { ...COW_PAL[look % COW_LOOKS], h: '#efe3c8', e: '#151012', m: '#e7a3a3', n: '#9c5b5b', u: '#e7a3a3', r: '#e2b23c' });

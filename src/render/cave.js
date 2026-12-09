@@ -41,10 +41,24 @@ export const caveStairsSprite = () => sprite('cstairs', 16, 24, P => {
 });
 // a lantern on the wall
 export const caveLantern = () => sprite('clantern', 7, 10, P => { P.rect(3, 0, 1, 2, '#2a2420'); P.rect(1, 2, 5, 1, '#2a2420'); P.rect(1, 3, 5, 5, '#ffcf6a'); P.rect(2, 4, 3, 3, '#fff2c0'); P.rect(1, 8, 5, 1, '#2a2420'); P.px(1, 3, '#2a2420'); P.px(5, 3, '#2a2420'); });
-// where the next room would be dug: the end wall chalked with a cross, a pick leaning on it
-export const caveDigSprite = (open = true) => sprite('cdig' + (open ? 1 : 0), 16, 32, P => {
-  if (open) { for (let i = 0; i < 9; i++) { P.px(3 + i, 6 + i, '#e8e0d0'); P.px(11 - i, 6 + i, '#e8e0d0'); } }
-  P.rect(9, 14, 1, 16, '#8a5a32'); P.rect(6, 13, 7, 2, '#9aa3ab'); P.px(5, 14, '#9aa3ab'); P.px(13, 14, '#9aa3ab');
+// Build 439: the solid rock round the cave, as one dark mass (not tile by tile): grain and the odd stone, from a hash of
+// each pixel's place so no square repeats
+const hash2 = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export function caveRockField(w, h) {
+  return sprite(`crockfield${w}x${h}`, w, h, P => {
+    P.rect(0, 0, w, h, '#1b1613');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const r = hash2(x, y); if (r < 0.05) P.px(x, y, '#241d18'); else if (r > 0.985) P.px(x, y, '#120e0c'); }
+    for (let k = 0; k < w * h / 220; k++) { const x = Math.floor(hash2(k, 7) * w), y = Math.floor(hash2(k, 11) * h), sw = 2 + Math.floor(hash2(k, 13) * 4); P.rect(x, y, sw, 2, '#221b17'); P.rect(x, y, sw, 1, '#2a221c'); P.rect(x, y + 2, sw, 1, '#110d0b'); }
+  });
+}
+// Build 439: where the next room is dug, at the cave's far end: `look` 'free' (a deed to spare: an arch chalked on the
+// rock), 'dig' (being dug: the hole started, rubble), or 'none'; a pickaxe leans there in each
+export const caveDigSprite = (look = 'free') => sprite('cdig' + look, 20, 34, P => {
+  if (look === 'free') { for (let y = 9; y < 31; y += 2) { P.px(4, y, '#d9d2c3'); P.px(15, y, '#d9d2c3'); } for (const [x, y] of [[5, 7], [7, 5], [9, 4], [11, 4], [13, 5], [14, 7]]) P.px(x, y, '#d9d2c3'); }
+  if (look === 'dig') { P.rect(5, 6, 10, 26, '#070504'); P.rect(6, 5, 8, 1, '#070504'); P.rect(4, 8, 1, 24, '#3b3029'); P.rect(15, 8, 1, 24, '#3b3029'); for (const [x, y, c] of [[2, 30, '#5f564c'], [4, 31, '#6e655a'], [7, 31, '#4f473f'], [14, 31, '#6e655a'], [16, 30, '#5f564c'], [3, 29, '#7a7266']]) P.rect(x, y, 2, 2, c); }
+  // the pickaxe: its handle down to the floor, the curved iron head against the rock
+  for (let k = 0; k < 18; k++) { const x = 13 - Math.round(k * 0.45), y = 13 + k; P.px(x, y, '#8a5a32'); P.px(x + 1, y, '#6a4426'); }
+  P.rect(9, 11, 9, 2, '#9aa3ab'); P.rect(10, 11, 7, 1, '#c9d0d6'); P.px(8, 13, '#9aa3ab'); P.px(7, 14, '#7d868e'); P.px(18, 13, '#9aa3ab'); P.px(19, 14, '#7d868e'); P.rect(12, 10, 3, 4, '#5a4a3a');
 });
 // a wheel of cheese, by its look: soft (pale, a white rind), hard (deep gold, a waxed rim), blue (veined); `sz` its width
 const WHEEL = { soft: ['#f4ecd2', '#fffaf0', '#d8cfb2'], hard: ['#e9b84a', '#f6d27a', '#b9862a'], blue: ['#e9e6d8', '#f6f4ea', '#6d86b8'] };
