@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 452, lines: ["The ice cream store: once the truck has sold 300 tubs, build it past", "the butcher's ($50,000). Walk in: set machines and freezers on its floor", "(on the mains), hire servers, or serve behind the counter for tips"] },
   { build: 451, lines: ["The ice cream truck ($12,000): parked at the market past the butcher's door.", "Stock its freezer with tubs and fuel; hire a server, or serve yourself for tips.", "Its hype brings more customers; hot days more, rain fewer"] },
   { build: 450, lines: ["The ice cream machine (once the farm has sold $75,000): milk, sugar and", "fruit by weight, churned and stopped in the green. Tubs melt out of a freezer.", "The ice cream truck to sell them at the market is next"] },
   { build: 449, lines: ["A coop's ground shown on the farm hides at a click or a key"] },

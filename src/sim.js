@@ -1,7 +1,7 @@
 // The rules of the game: time, growth, actions, the crate and the cart, sleep, breeding, compost. Pure JS, testable in Node.
 import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
-import { WH_RACKS, WH_DOCKS } from './world.js';   // Build 421: the model farm's warehouse
+import { WH_RACKS, WH_DOCKS, isStoreRow } from './world.js';   // Build 421: the model farm's warehouse
 import { inVanYard, inBayGround, createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
 import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
 import { warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
@@ -57,6 +57,8 @@ import { caveMorning, inCave, placeShelf, openJoin } from './cave.js';
 export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
 export * from './icecream.js';   // Build 450
+export * from './icestore.js';   // Build 452
+import { storeTick, storeNight, storeMorning } from './icestore.js';
 import { iceTick, truckTick, truckNight, truckTubs } from './icecream.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
 import { adsTick } from './ads.js';
@@ -546,6 +548,7 @@ export function tick(state, dtMinutes, opts = {}) {
   { const k = Math.floor(state.minutes / 10); if (RAIL_AT.get(state) !== k) { RAIL_AT.set(state, k); coverRailPass(state); } }   // Build 390: the cover rails, every ten minutes
   if (state.market?.at) M.marketTick(state, dtMinutes);
   M.PITCH.truck = !!state.icecream?.truck; if (state.icecream?.truck) truckTick(state, dtMinutes, { open: M.marketOpen(state), here: !!state.market?.at, wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), MK: M.MARKET, earn });   // Build 451: the ice cream truck sells while the market is open
+  if (state.icecream?.store?.open) storeTick(state, dtMinutes, { open: M.marketOpen(state), wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), earn });   // Build 452: and the store
   const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
     const t = w.tiles[y * w.w + x];
@@ -1218,7 +1221,7 @@ export function useItem(state, slotIndex, x, y) {
   if (STATIONS[item.kind]) {   // Build 242: kitchen stations stand on the kitchen floor
     const ST = STATIONS[item.kind]; if (!t.kfloor) return fail(`The ${ST.name} stands on the kitchen floor`);
     if (t.obj || t.belt) return fail('Something stands there');
-    if (ST.line && !t.line) return fail(`The ${ST.name} stands on the power line: lay line under the floor`);
+    if (ST.line && !t.line && t.t !== 'shop') return fail(`The ${ST.name} stands on the power line: lay line under the floor`);   // Build 452: the store is wired
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.obj = { kind: item.kind, ...ST.make() }; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
@@ -1980,7 +1983,7 @@ export function lineNet(state) {
   return net;
 }
 export const linePowered = (state, x, y) => !!tileAt(state.world, x, y)?.line && lineNet(state).dist.has(y * state.world.w + x);
-export const machinePowered = (state, x, y) => lineNet(state).on.has(y * state.world.w + x);
+export const machinePowered = (state, x, y) => (isStoreRow(y) && tileAt(state.world, x, y)?.t === 'shop') || lineNet(state).on.has(y * state.world.w + x);   // Build 452: the store is on the mains
 // Build 307: what a generator gives each line it touches, and how much of that the line draws: [{ c, give, draw }]
 export function genShares(state, x, y) { const net = lineNet(state), k = y * state.world.w + x; return (net.gives.get(k) || []).map(([c, g]) => ({ c, give: g, draw: net.cap[c] ? g * Math.min(1, net.used[c] / net.cap[c]) : 0 })); }
 export const generatorLive = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return !!o && !o.off && genFed(state, x, y, o) && genReach(o, x, y).some(([X, Y]) => tileAt(state.world, X, Y)?.line); };
@@ -2991,6 +2994,7 @@ export function sleep(state, opts = {}) {
   for (const { cp } of allBins(state)) if (!cp.running && !cp.ready && compostCount(state, cp) >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt, cp); composting.add(cp); }   // Build 195: every bin
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
+  { const sm = storeMorning(state); if (sm) { report.icestore = sm; note('town', 'The ice cream store is built, past the butcher\'s: walk in at its door. Set machines and freezers on its work floor; tubs in its freezers sell over the counter.'); } }   // Build 452
   { const cv = caveMorning(state); if (cv) report.cave = cv; const bl = cheeseMorning(state); if (bl) report.cave = { ...(report.cave || {}), blue: bl }; }   // Build 435: the cave dug, or a room of it (Build 436: a wheel gone blue)
   if (state.railBuild && dayOf(state) >= state.railBuild) { delete state.railBuild; state.freightOpen = true; state.freightCut = true; report.railway = true; if (!state.truck4?.freight) { state.truck4 = { level: 0, bed: [], freight: true }; parkTruck(state, 3); } note('town', 'The railway is built: a goods train every few days from the station down the road, and your freight bay in the fourth lane.'); }   // Build 399: bought, then built (ready the morning of its day)
   if (state.market?.at) M.wakeHere(state);   // Build 226: a new day at the market round you
@@ -3052,7 +3056,8 @@ export function sleep(state, opts = {}) {
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
-    { const tn = truckNight(state); if (tn) { report.icecream = tn; if (tn.customers || tn.wage) note('town', `The ice cream truck: ${tn.customers - tn.walked} ${tn.customers - tn.walked === 1 ? 'customer' : 'customers'}, ${tn.scoops} ${tn.scoops === 1 ? 'scoop' : 'scoops'}, ${formatMoney(tn.money)}${tn.tips ? ` and ${formatMoney(tn.tips)} in tips` : ''}${tn.wage ? `, less the server's ${formatMoney(tn.wage)}` : ''}.${tn.walked ? ` ${tn.walked} turned away: it ran out.` : ''} Hype ${tn.hype}${tn.up ? ` (${tn.up > 0 ? '+' : ''}${tn.up})` : ''}.`); } }   // Build 451
+    { const tn = truckNight(state), st = storeNight(state); if (tn) { report.icecream = tn; if (tn.customers || tn.wage) note('town', `The ice cream truck: ${tn.customers - tn.walked} ${tn.customers - tn.walked === 1 ? 'customer' : 'customers'}, ${tn.scoops} ${tn.scoops === 1 ? 'scoop' : 'scoops'}, ${formatMoney(tn.money)}${tn.tips ? ` and ${formatMoney(tn.tips)} in tips` : ''}${tn.wage ? `, less the server's ${formatMoney(tn.wage)}` : ''}.${tn.walked ? ` ${tn.walked} turned away: it ran out.` : ''} Hype ${tn.hype}${tn.up ? ` (${tn.up > 0 ? '+' : ''}${tn.up})` : ''}.`); }
+      if (st && (st.customers || st.wages || st.power)) note('town', `The ice cream store: ${st.customers - st.walked} ${st.customers - st.walked === 1 ? 'customer' : 'customers'}, ${st.scoops} scoops, ${formatMoney(st.money)}${st.tips ? ` and ${formatMoney(st.tips)} in tips` : ''}, less ${formatMoney(st.wages + st.power)} in wages and power.${st.walked ? ` ${st.walked} turned away: its freezers ran out.` : ''}${st.queue ? ` ${st.queue} gave up the queue: more hands behind the counter.` : ''}`); if (st) report.icestore = { ...(report.icestore || {}), ...st }; }   // Build 451 (Build 452: and the store)
     { const hn = henNight(state); if (hn) { report.hens = hn;   // Build 316
       for (const f of hn.fox || []) note('farm', `${f.n ? `A fox raided a hen coop in the night and took ${f.n} ${f.n === 1 ? 'egg' : 'eggs'}` : 'A fox prowled round a hen coop in the night, but its nest was empty'} (the eggshells and prints by it show which). It had ${foxWords(f)}.`);   // Build 448
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);

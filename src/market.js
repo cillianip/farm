@@ -25,7 +25,7 @@ const fail = msg => ({ ok: false, msg });
 // hardware stall either side of it, two more farmers' stalls on the flanks (bakery, flowers) and two across the bottom
 // either side of the gate (dairy, honey), seen from behind as they face the fountain. Two long benches look at it too.
 export const MARKET = {
-  w: 31, h: 14,   // Build 333: wider, for the butcher's lane past the trees on the right
+  w: 39, h: 14,   // Build 333: wider, for the butcher's lane past the trees on the right (Build 452: longer, for the ice cream store)
   stalls: { seeds: { x: 4, y: 4, w: 2, key: 'seeds', name: 'Seed merchant' }, yours: { x: 9, y: 4, w: 3, key: 'yours', name: 'Your stall' }, hardware: { x: 16, y: 4, w: 2, key: 'hardware', name: 'Hardware' } },   // Build 127: yours is an open stall, its counter on row 4
   deco: [   // other people's stalls: scenery. Each pitch has its regulars; see stallsToday for who is there on a given day
     { x: 13.7, y: 4, home: 'greengrocer', vendor: 6 },   // Build 135: real goods on every stall; Build 226: the greengrocer moved up beside the hardware stall, where the Exchange's kiosk stood; the dried-goods pitch gave way to the Exchange (dried goods still come as a visitor)
@@ -44,12 +44,13 @@ export const MARKET = {
   // Build 127: the ring the shoppers walk between their errands, round the fountain: NW, your counter, NE, SE, bottom, SW
   ring: [[7.5, 5.4], [10.5, 5.6], [14, 5.4], [14.5, 9.4], [11, 9.4], [7, 9.4]],
   entry: [11, 11.3], spawn: [11, 13.6],
-  bounds: { x0: 1.0, x1: 30.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square (Build 333: and the lane's)
+  bounds: { x0: 1.0, x1: 38.0, y0: 1.9, y1: 12.7 },   // Build 151: out to the tree trunks round the square (Build 333: and the lane's)
   // Build 333: the butcher's lane, through a gap in the trees on the square's right: the shop facing it, a bench, a sign at the gap
-  lane: { x0: 20, x1: 29, y0: 9, y1: 10 }, gap: { x: 21, y0: 9, y1: 10 },
+  lane: { x0: 20, x1: 37, y0: 9, y1: 10 }, gap: { x: 21, y0: 9, y1: 10 },
   butcher: { x: 23.2, y: 3.6, w: 5, h: 4.4, door: { x: 27.1, y: 7.75 }, out: { x: 27.1, y: 8.55 } },   // Build 343: the door where it is drawn
   laneSign: { x: 19.6, y: 8 },
-  icetruck: { x: 27.55, y: 9.05, w: 2.45, h: 1.45, hatch: { x: 28.4, y: 11.1 } },   // Build 451: the ice cream truck's pitch, at the dead end of the butcher's lane past its door; customers stand on the grass in front of its hatch
+  icetruck: { x: 35.55, y: 9.05, w: 2.45, h: 1.45, hatch: { x: 36.4, y: 11.1 } },   // Build 451: the ice cream truck's pitch, at the dead end of the butcher's lane; customers stand on the grass in front of its hatch (Build 452: the lane longer, past the store)
+  icestore: { x: 29.6, y: 3.6, w: 5, h: 4.4, door: { x: 32.1, y: 7.75 }, out: { x: 32.1, y: 8.55 } },   // Build 452: the ice cream store (a plot to let till it is built), past the butcher's
   exchange: { x: 1.2, y: 6.9, w: 4.75, h: 4.5, door: { x: 3.575, y: 11.45 }, out: { x: 3.575, y: 12.05 } },   // Build 226: bigger, on the square's left side   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
 };
 function stallFoot(x, y, back = false) { return { x: x + 0.05, y: y - 0.2, w: 1.9, h: back ? 1.55 : 1.2 }; }   // (a stall seen from behind has its keeper on our side)
@@ -64,6 +65,7 @@ const BLOCKED = [
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
   { x: 20.9, y: 0, w: 1.2, h: MARKET.gap.y0 }, { x: 20.9, y: MARKET.gap.y1 + 1, w: 1.2, h: 4 },   // Build 333: the trees between the square and the lane, but for the gap
   { x: MARKET.butcher.x, y: MARKET.butcher.y, w: MARKET.butcher.w, h: MARKET.butcher.h - 0.4 }, { x: MARKET.laneSign.x, y: MARKET.laneSign.y, w: 1, h: 1 },
+  { x: MARKET.icestore.x, y: MARKET.icestore.y, w: MARKET.icestore.w, h: MARKET.icestore.h - 0.4 },   // Build 452
 ];
 // Build 121/135: what the other stalls can be (sprite variant, name, a line, what they sell). Everything on them is a
 // real thing in the game, to buy to use, or to sell on at your stall: anything but bred crops.

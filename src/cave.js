@@ -10,7 +10,7 @@ import { wheelOff } from './cheese.js';
 const C = () => CONFIG.cave, fail = msg => ({ ok: false, msg });
 export const caveOf = state => state.cave || null;
 export const caveOpen = state => !!state.cave?.open;
-export const inCave = state => (state.player?.y ?? 0) >= CAVE.y0 - 0.2;
+export const inCave = state => { const y = state.player?.y ?? 0; return y >= CAVE.y0 - 0.2 && y < CAVE.y0 + CAVE.h; };   // Build 452: the store's rows are below
 // where the hatch goes: beside the farmhouse, the first of these spots free
 const SITES = [[32, 16], [33, 16], [32, 15], [33, 15], [24, 16], [24, 15], [31, 15]];
 const freeSite = state => SITES.map(([x, y]) => ({ x, y })).find(({ x, y }) => { const t = tileAt(state.world, x, y); return t && t.t === 'grass' && isCleared(state.world, x, y) && !t.obj && !t.crop && !t.tilled && !t.belt && !t.pipe && !t.line && !t.kfloor; }) || null;

@@ -1456,11 +1456,42 @@ export class UI {
       if (here) this.pocketGrid(body, 'Your tubs · click to put in its freezer', it => S.isIceCream(it), i => done(S.truckStock(s, i, MK), 'pickup'), 'No tubs in your pockets: they come from the ice cream machine in the kitchen. Carry them here frozen.');
       body.appendChild(el('div', 'pc-row', `<span>Fuel</span><span>${T.fuel || 0} / ${TK.tank} cans · ${TK.fuelPerDay} a day while it has tubs${(T.fuel || 0) <= 0 && S.truckTubs(s) ? ' · <b>empty: the tubs are melting</b>' : ''}</span>`));
       if (here && s.inventory.slots.some(it => it?.kind === 'fuel')) this.pocketGrid(body, 'Your fuel · click to pour it in', it => it.kind === 'fuel', i => done(S.truckFuel(s, i, MK), 'pickup'), '');
-      if (D) body.appendChild(el('div', 'pc-row', `<span>Today</span><span>${D.customers - D.walked} customers · ${D.scoops} scoops · ${formatMoney(D.money)}${D.tips ? ` + ${formatMoney(D.tips)} tips` : ''}${D.walked ? ` · ${D.walked} turned away` : ''}</span>`));
+      if (D) body.appendChild(el('div', 'pc-row', `<span>Today</span><span>${D.customers - D.walked} ${D.customers - D.walked === 1 ? 'customer' : 'customers'} · ${D.scoops} ${D.scoops === 1 ? 'scoop' : 'scoops'} · ${formatMoney(D.money)}${D.tips ? ` + ${formatMoney(D.tips)} tips` : ''}${D.walked ? ` · ${D.walked} turned away` : ''}</span>`));
       const L = (I.log || []).slice(-3).reverse(); if (L.length) body.appendChild(el('div', 'pc-row', `<span>Days before</span><span>${L.map(l => `${formatMoney(l.money + (l.tips || 0) - (l.wage || 0))}`).join(' · ')}</span>`));
       body.appendChild(el('div', 'pc-note', `Hype grows with customers served, more kinds on sale (up to ${TK.hype.flavourMax}), fine tubs and days you serve yourself; it falls when people are turned away and a little every night.${here ? '' : ' Stand at the truck to stock it.'}`));
+      { const SC = CONFIG.kitchen.icecream.store, st = I.store; body.appendChild(el('div', 'pc-sec', 'A store of your own'));   // Build 452
+        if (st) body.appendChild(el('div', 'muted', st.open ? 'Your store stands past the butcher\'s: walk in at its door.' : `The builders are at it: it opens on day ${st.ready}.`));
+        else { body.appendChild(el('div', 'muted', `On the plot past the butcher's: up to ${SC.customers[1]} customers a day, your own machines and freezers inside, servers behind the counter. Once the truck has sold ${SC.unlockTubs} tubs (so far ${Math.min(I.sold || 0, SC.unlockTubs)}); built in a day.`)); const b = el('button', 'primary', `Build the store · ${formatMoney(SC.price)}`); b.disabled = !S.storeUnlocked(s) || s.money < SC.price; b.onclick = () => done(S.buyStore(s)); body.appendChild(b); } }
     }, 'icetruck');
     this.openPanel.watch = () => JSON.stringify([S.truckTubs(s), s.icecream?.truck?.open?.left, s.icecream?.today?.scoops, s.icecream?.server, S.atTruck(s, M.MARKET), s.inventory.slots.map(it => it && it.kind + it.qty).join()]);
+  }
+  // Build 452: the store's counter: who serves, the hype and customers, what is in its freezers and how long it lasts, the day
+  openIceStore() {
+    const s = this.state, g = this.game, SC = CONFIG.kitchen.icecream.store; if (!s.icecream?.store?.open) return;
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    this.show('Ice cream store', body => {
+      const I = s.icecream, S0 = I.store, open = M.marketOpen(s), wet = !!S.weatherToday(s)?.rain, hot = !!S.weatherToday(s)?.heat, you = S.behindCounter(s), cpd = Math.round(S.storeCustomersPerDay(s, wet, S.seasonIndex(s), hot)), hands = S.storeHands(s, you), D = I.shopDay?.day === S.dayOf(s) ? I.shopDay : null, days = S.storeDays(s);
+      body.appendChild(el('div', 'pc-row', `<span>Hype</span><span><b>${S.hypeOf(s)}</b> / 100 · about ${cpd} customers a day${wet ? ' (rain keeps some away)' : hot ? ' (a hot day brings more)' : ''}</span>`));
+      body.appendChild(el('div', 'pc-row', `<span>Serving</span><span>${!open ? 'Shut: it sells while the market is open, 8am to 7pm' : !hands ? 'Nobody: hire servers, or stand behind the counter' : `${S0.servers || 0} ${(S0.servers || 0) === 1 ? 'server' : 'servers'}${you ? ' and you' : ''}: up to ${hands} customers a day`}${open && hands && hands < cpd ? ' · <b>the queue gives up: more hands</b>' : ''}</span>`));
+      { const r = el('div', 'coop-row'); for (let n = 0; n <= SC.maxServers; n++) { const b = el('button', 'small' + ((S0.servers || 0) === n ? ' primary' : ''), n ? `${n} ${n === 1 ? 'server' : 'servers'}` : 'None'); b.title = n ? `${formatMoney(n * SC.wage)} a day; each serves up to ${SC.perServer} customers` : 'Only you, behind the counter'; b.onclick = () => done(S.setServers(s, n)); r.appendChild(b); } body.appendChild(r); }
+      body.appendChild(el('div', 'pc-row', `<span>In the freezers</span><span>${S.storeTubs(s)} ${S.storeTubs(s) === 1 ? 'tub' : 'tubs'} in ${S.storeFreezers(s).length} ${S.storeFreezers(s).length === 1 ? 'freezer' : 'freezers'}${days != null ? ` · about ${days} ${days === 1 ? 'day' : 'days'} at the recent pace` : ''}${S0.tub?.left ? ` · ${S0.tub.left} scoops left of the open ${esc(S0.tub.name.toLowerCase())}` : ''}</span>`));
+      if (!S.storeFreezers(s).length) body.appendChild(el('div', 'pc-note warn', 'No freezer on the work floor: buy one at the menu board, set it down, and put tubs in it. Tubs in its freezers are what it sells.'));
+      body.appendChild(el('div', 'pc-row', `<span>Each night</span><span>${formatMoney((S0.servers || 0) * SC.wage)} in wages · ${formatMoney(S.storeKw(s) * SC.powerRate)} for ${S.storeKw(s)} kW of power</span>`));
+      if (D) body.appendChild(el('div', 'pc-row', `<span>Today</span><span>${D.customers - D.walked} ${D.customers - D.walked === 1 ? 'customer' : 'customers'} · ${D.scoops} ${D.scoops === 1 ? 'scoop' : 'scoops'} · ${formatMoney(D.money)}${D.tips ? ` + ${formatMoney(D.tips)} tips` : ''}${D.walked ? ` · ${D.walked} turned away` : ''}${D.queue ? ` · ${D.queue} gave up the queue` : ''}</span>`));
+      const L = (S0.log || []).slice(-3).reverse(); if (L.length) body.appendChild(el('div', 'pc-row', `<span>Days before</span><span>${L.map(l => formatMoney(l.money + (l.tips || 0) - (l.wages || 0) - (l.power || 0))).join(' · ')}</span>`));
+      body.appendChild(el('div', 'pc-note', 'Hype is the truck\'s and the store\'s together. Behind the counter you serve quicker than a server, and customers tip.'));
+    }, 'icestore');
+    this.openPanel.watch = () => JSON.stringify([S.storeTubs(s), s.icecream?.shopDay?.scoops, s.icecream?.store?.servers, S.behindCounter(s), M.marketOpen(s)]);
+  }
+  // Build 452: the menu board: what the store sells you, into your pockets at once
+  openIceBoard() {
+    const s = this.state, g = this.game; if (!s.icecream?.store?.open) return;
+    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('pickup'); g.save(); } this.refresh(); };
+    this.show('The menu board', body => {
+      body.appendChild(el('div', 'muted', 'For the work floor: they come straight to your pockets. Set them down on the floor behind the counter; the store is on the mains.'));
+      for (const b of S.BOARD()) { const r = el('div', 'pc-row', `<span>${esc(b.name)}</span><span>${formatMoney(b.price)}</span>`), btn = el('button', 'small primary', 'Buy'); btn.disabled = s.money < b.price; btn.onclick = () => done(S.boardBuy(s, b.id)); r.appendChild(btn); body.appendChild(r); }
+      body.appendChild(el('div', 'pc-note', 'A machine you already have can come down from the farm too: lift it with the hoe and carry it here.'));
+    }, 'iceboard');
   }
   // Build 450: the ice cream machine: fill it (milk, sugar, fruit by weight), churn it and stop it in the green, take the tubs
   openIceMachine(x, y) {

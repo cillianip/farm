@@ -161,8 +161,14 @@ export const HOUSE_WALLS = (() => { const H = BUILDINGS.house, bottom = H.y + H.
 export const FARM_H = CONFIG.world.h;
 export const CAVE = { y0: FARM_H, h: 8, floor0: FARM_H + 2, rows: 4, x0: 2, start: 6, bay: 3, stairs: 4, maxBays: 12 };
 export const caveRoomX = k => k < 0 ? CAVE.x0 + 1 : CAVE.x0 + 1 + CAVE.start + k * (CAVE.bay + 1) + 1;   // the first floor column of a room (-1: the first)
-export const isCaveRow = y => y >= CAVE.y0;
-export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); if (t?.t === 'cave') return false; return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y, !!world.coldroom)); };   // Build 397: and the warehouse's walls
+export const isCaveRow = y => y >= CAVE.y0 && y < CAVE.y0 + CAVE.h;
+// Build 452: the ice cream store's inside, in rows of the farm's map below the cave's (entered from the market, not the farm):
+// a back wall, the work floor (kitchen floor, on the mains), the counter across with a way through at its right end, the
+// customers' side in front of it, and the front wall with the door
+export const STORE = { y0: FARM_H + 8, h: 11, x0: 1, x1: 16, floor0: FARM_H + 10, counter: FARM_H + 15, front: FARM_H + 18, door: 8, pass: 14, board: 2 };
+export const isStoreRow = y => y >= STORE.y0 && y < STORE.y0 + STORE.h;
+export const isStoreTile = t => t?.t === 'shop' || t?.t === 'shopwall' || t?.t === 'shopdoor';
+export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); if (t?.t === 'cave' || t?.t === 'shop' || t?.t === 'shopdoor') return false; return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y, !!world.coldroom)); };   // Build 397: and the warehouse's walls
 // Can a point (world tile units, fractional) be stood on?
 export const isBlockedAt = (world, px, py) => isSolid(world, Math.floor(px), Math.floor(py)) || (px >= HOUSE_WALLS.x0 && px < HOUSE_WALLS.x1 && py >= HOUSE_WALLS.y0 && py < HOUSE_WALLS.y1);
 export const buildingAt = (world, x, y) => { const t = tileAt(world, x, y); return t && (BUILDINGS[t.t] || MOVABLE.includes(t.t)) ? t.t : null; };

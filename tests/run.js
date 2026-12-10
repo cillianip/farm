@@ -5166,6 +5166,26 @@ await test('Build 451: the ice cream truck: bought once the farm has sold $75,00
   for (let k = 0; k < 24; k++) { s.minutes += 5; S.truckTick(s, 5, { open: true, here: true, wet: false, season: 1, MK: M.MARKET, earn: () => {} }); } assert.ok(s.icecream.today.tips > 0, 'tips when you serve');
   s.icecream.truck.fuel = 0; const t0 = s.icecream.truck.tubs[0]; if (t0) { const m1 = t0.made; S.truckTick(s, 60, { open: false, here: true, wet: false, season: 0, MK: M.MARKET, earn: () => {} }); assert.equal(t0.made, m1, 'no fuel: no freezer'); }
 });
+await test('Build 452: the ice cream store: built once the truck has sold 300 tubs, open the morning after; walked into from the market; a work floor on the mains for freezers and machines; it sells the tubs in its freezers over the counter by servers and by you (tips), the rest giving up the queue; the night pays wages and power', async () => {
+  const s = newFarm(34), Wd = await import('../src/world.js'), M = await import('../src/market.js'), { STORE } = Wd, SC = CONFIG.kitchen.icecream.store, w = s.world;
+  s.money = 1e6; assert.ok(S.buyTruck(s).ok); assert.match(S.buyStore(s).msg, /300 tubs/); s.icecream.sold = 300; const b = S.buyStore(s); assert.ok(b.ok, b.msg); assert.ok(!S.storeOpen(s));
+  S.sleep(s, {}); assert.ok(S.storeOpen(s), 'open the morning after'); assert.equal(w.h, STORE.y0 + STORE.h);
+  assert.equal(Wd.tileAt(w, STORE.door, STORE.front).t, 'shopdoor'); assert.equal(Wd.tileAt(w, 3, STORE.counter).obj?.kind, 'icecounter'); assert.ok(!Wd.tileAt(w, STORE.pass, STORE.counter).obj, 'a way through the counter'); assert.equal(Wd.tileAt(w, STORE.board, STORE.floor0).obj?.kind, 'iceboard');
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 9 * 60; M.arrive(s, 'market'); assert.ok(S.goStore(s).ok); assert.ok(S.inStore(s) && !S.inCave(s) && !s.market.at);
+  // a freezer from the board, set on the work floor with no line under it
+  assert.ok(S.boardBuy(s, 'freezer').ok); const fi = s.inventory.slots.findIndex(i => i?.kind === 'freezer'); s.player.x = 6.5; s.player.y = STORE.floor0 + 1.5; const fx = 6, fy = STORE.floor0;
+  const pr = S.useItem(s, fi, fx, fy); assert.ok(pr.ok, pr.msg); assert.ok(S.machinePowered(s, fx, fy), 'on the mains');
+  const fz = Wd.tileAt(w, fx, fy).obj; fz.slots[0] = { kind: 'dish', dish: 'icecream', name: 'Melon ice cream', grade: 4, each: 40, species: Object.keys(s.species)[0], q: 0, colours: [[90, 0.5, 0.7]], made: s.minutes, qty: 10 }; assert.equal(S.storeTubs(s), 10);
+  // one server: about 60 customers a day at no hype, under what one serves
+  S.setServers(s, 1); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 8 * 60; for (let k = 0; k < 11 * 12; k++) { s.minutes += 5; S.storeTick(s, 5, { open: true, wet: false, season: 0, earn: () => {} }); }
+  let D = s.icecream.shopDay; assert.ok(D.customers >= 55 && D.customers <= 65, `customers ${D.customers}`); assert.equal(D.queue, 0); assert.ok(D.money > 0 && !D.tips);
+  // full hype: more than one server can serve, the rest give up the queue; behind the counter you add hands and tips
+  s.icecream.hype = 100; fz.slots[0] = { kind: 'dish', dish: 'icecream', name: 'Melon ice cream', grade: 4, each: 40, species: Object.keys(s.species)[0], q: 0, colours: [[90, 0.5, 0.7]], made: s.minutes, qty: 60 }; s.icecream.shopDay = null; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 1440 + 8 * 60; fz.slots[0].made = s.minutes; s.player.x = 5.5; s.player.y = STORE.counter - 0.6; assert.ok(S.behindCounter(s));
+  for (let k = 0; k < 11 * 12; k++) { s.minutes += 5; S.storeTick(s, 5, { open: true, wet: false, season: 0, earn: () => {} }); } D = s.icecream.shopDay; assert.ok(D.tips > 0, 'tips'); assert.ok(D.customers > 200, `${D.customers}`);
+  s.player.x = 8.5; s.player.y = STORE.counter + 1.5; s.icecream.shopDay = null; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 1440 + 8 * 60; if (fz.slots[0]) fz.slots[0].made = s.minutes; for (let k = 0; k < 11 * 12; k++) { s.minutes += 5; S.storeTick(s, 5, { open: true, wet: false, season: 0, earn: () => {} }); } D = s.icecream.shopDay; assert.ok(D.queue > 80, `gave up the queue ${D.queue}`);
+  const m0 = s.money, n = S.storeNight(s); assert.equal(n.wages, SC.wage); assert.ok(n.power > 0); assert.ok(Math.abs(s.money - (m0 - n.wages - n.power)) < 0.01);
+  assert.ok(S.leaveStore(s, M.MARKET.icestore.out).ok); assert.ok(s.market.at && !S.inStore(s));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

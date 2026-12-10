@@ -123,9 +123,10 @@ export function truckTick(state, dtMinutes, { open, here, wet, season, hot = fal
 }
 // the night: the server's wage, the hype, the day logged (the fuel is burned with the farm's engines, in sim.js)
 export function truckNight(state) {
-  const I = state.icecream; if (!I?.truck) return null; const H = TK().hype, D = I.today || { customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }, served = D.customers - D.walked;
+  const I = state.icecream; if (!I?.truck) return null; const H = TK().hype, D = I.today || { customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }, E = I.store?.open && I.shopDay ? I.shopDay : null;   // Build 452: the store's day counts too
+  const served = D.customers - D.walked + (E ? E.customers - E.walked : 0), kinds = new Set([...(D.kinds || []), ...(E?.kinds || [])]).size, scoops = D.scoops + (E?.scoops || 0), fine = (D.fine || 0) + (E?.fine || 0), walked = D.walked + (E ? E.walked + E.queue : 0);
   const wage = I.server ? TK().wage : 0; if (wage) state.money = r2(state.money - wage);
-  const was = I.hype || 0; I.hype = Math.max(0, Math.min(100, was + served * H.served + Math.min(H.flavourMax, (D.kinds || []).length) * H.flavours + ((D.fine || 0) >= D.scoops / 2 && D.scoops ? H.fine : 0) + (D.you ? H.you : 0) - D.walked * H.walked - H.drift));
+  const was = I.hype || 0; I.hype = Math.max(0, Math.min(100, was + served * H.served + Math.min(H.flavourMax, kinds) * H.flavours + (fine >= scoops / 2 && scoops ? H.fine : 0) + (D.you || E?.you ? H.you : 0) - walked * H.walked - H.drift));
   I.log = [...(I.log || []), { day: D.day, scoops: D.scoops, money: D.money, tips: D.tips, walked: D.walked, wage }].slice(-7); I.today = null;
   return { ...D, wage, hype: Math.round(I.hype), up: Math.round(I.hype - was) };
 }

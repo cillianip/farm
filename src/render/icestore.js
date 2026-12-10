@@ -1,0 +1,70 @@
+// Build 452: the ice cream store's art: its front on the butcher's lane (and the plot to let before it is built), and inside
+// the floor, the walls, the counter with its glass case of tubs, and the menu board. Pixel art, 1 unit = 1 pixel, cached.
+import { pixelDrawer, makeCanvas } from './palette.js';
+import { drawText } from './font.js';
+
+const cache = new Map();
+function sprite(key, w, h, draw) { if (cache.has(key)) return cache.get(key); const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); cache.set(key, c); return c; }
+const label = (ctx, t, cx, y, col) => drawText(ctx, t, Math.round(cx - (t.length * 4 - 1) / 2), y, col, 1, null);
+const PINK = ['#f7c6d4', '#f08aa6', '#c95f7d', '#fde6ee'], MINT = ['#bfe9da', '#7fcfb4', '#4f9e86', '#e4f7ef'], CREAM = '#fbf4e4', WOOD = ['#8a5a34', '#b07a4a', '#5e3c22'];
+const SCOOPS = ['#f08aa6', '#f6e2b0', '#9bd47a', '#8a5a3a', '#f4eee4', '#c9a0e8'];
+// the front (80×72): a cream wall with a mint base, a pink fascia with its name, a striped awning, the big window with the
+// glass case of tubs, the door, a cone over the door
+export function iceStoreFrontSprite(open = false) {
+  return sprite(`isFront${open ? 1 : 0}`, 80, 72, (P, ctx) => {
+    P.rect(0, 0, 80, 4, '#6a5a72'); P.rect(0, 3, 80, 1, '#4a3e52');   // the roof's edge
+    P.rect(1, 4, 78, 60, CREAM); for (let x = 1; x < 79; x += 4) P.rect(x, 24, 1, 28, '#f3e8d0');   // the wall, faint stripes
+    P.rect(4, 6, 72, 10, PINK[2]); P.rect(5, 7, 70, 8, PINK[1]); P.rect(5, 7, 70, 1, PINK[0]); label(ctx, 'ICE CREAM', 40, 9, '#ffffff');   // the fascia
+    for (let x = 2; x < 78; x++) { const p = Math.floor((x - 2) / 6) % 2 === 0; P.rect(x, 17, 1, 6, p ? PINK[1] : '#ffffff'); if (x % 6 < 3) P.px(x, 23, p ? PINK[1] : '#ffffff'); }   // the awning, scalloped
+    P.rect(2, 17, 76, 1, PINK[2]); P.rect(2, 22, 76, 1, 'rgba(0,0,0,0.1)');
+    P.rect(5, 27, 42, 25, '#5a4048'); P.rect(6, 28, 40, 23, '#7a5a62');   // the window: the shop inside
+    P.rect(8, 40, 36, 9, '#c8e4ec'); P.rect(8, 40, 36, 1, '#f0fafc'); P.rect(8, 48, 36, 1, '#8aa8b0');   // the glass case
+    for (let k = 0; k < 6; k++) { const x = 10 + k * 6; P.rect(x, 43, 5, 4, '#f4f1ea'); P.rect(x, 42, 5, 2, SCOOPS[k]); P.px(x + 1, 42, '#ffffff'); }   // tubs in it
+    P.rect(16, 30, 20, 7, '#ffffff'); P.rect(17, 31, 18, 1, PINK[1]); P.rect(17, 33, 12, 1, MINT[2]); P.rect(17, 35, 8, 1, PINK[2]);   // the menu in the window
+    P.rect(6, 28, 1, 23, 'rgba(255,255,255,0.3)'); for (let k = 0; k < 8; k++) P.px(40 - k, 29 + k, 'rgba(255,255,255,0.35)');
+    P.rect(1, 52, 78, 12, MINT[1]); for (let x = 1; x < 79; x += 6) P.rect(x, 52, 1, 12, MINT[0]); P.rect(1, 52, 78, 1, MINT[3]); P.rect(1, 58, 78, 1, MINT[2]);   // the mint tiled base
+    P.rect(53, 26, 20, 38, '#3a2a30'); P.rect(54, 27, 18, 37, open ? '#140c10' : MINT[2]);   // the door
+    if (!open) { P.rect(56, 29, 14, 14, '#c8e4ec'); P.rect(56, 29, 14, 1, '#f0fafc'); P.rect(57, 46, 12, 1, MINT[1]); P.px(69, 47, '#f2c14e'); label(ctx, 'OPEN', 63, 33, PINK[2]); }
+    P.rect(60, 18, 6, 6, '#e8b56a'); P.rect(61, 19, 4, 4, '#d49a50'); P.rect(59, 15, 8, 4, PINK[1]); P.px(60, 15, PINK[0]);   // a cone over the door
+    P.rect(50, 64, 26, 3, '#b8b0a0'); P.rect(50, 64, 26, 1, '#d8d0c0'); P.rect(0, 64, 80, 1, 'rgba(0,0,0,0.25)');   // the step
+  });
+}
+// the plot before it is built (80×40): a low fence round rough ground and a board, TO LET
+export function iceStorePlotSprite(building = false) {
+  return sprite(`isPlot${building ? 1 : 0}`, 80, 40, (P, ctx) => {
+    P.rect(2, 14, 76, 24, '#8a7a5a'); for (let k = 0; k < 40; k++) P.px(4 + (k * 37) % 72, 16 + (k * 13) % 20, k % 3 ? '#9c8a66' : '#6e604a');   // the bare ground
+    for (let x = 2; x < 78; x += 6) { P.rect(x, 10, 2, 8, WOOD[0]); P.px(x, 10, WOOD[1]); } P.rect(2, 12, 76, 1, WOOD[1]); P.rect(2, 15, 76, 1, WOOD[2]);   // the fence
+    P.rect(30, 0, 22, 12, '#efe6d2'); P.rect(30, 0, 22, 1, '#ffffff'); P.rect(30, 11, 22, 1, '#b8a888'); P.rect(40, 12, 2, 8, WOOD[2]); label(ctx, building ? 'SOON' : 'TO LET', 41, 3, building ? PINK[2] : '#7a3a2a');
+    if (building) { P.rect(12, 22, 10, 10, '#c9a36a'); P.rect(12, 22, 10, 1, '#e0bd84'); P.rect(58, 24, 14, 6, '#b8b0a0'); P.rect(60, 20, 2, 10, '#e0742a'); P.rect(64, 20, 2, 10, '#e0742a'); P.rect(60, 21, 6, 1, '#f2efe6'); }   // timber and blocks
+  });
+}
+// inside: a pale checked floor; the wall's top (dark trim); the back wall's face (pink stripes over a mint dado, a window
+// now and then); the front wall's face, low, with its door
+export const shopFloorTile = v => sprite(`isFloor${v & 1}`, 16, 16, P => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) P.rect(i * 8, j * 8, 8, 8, (i + j + v) % 2 ? '#f6eee4' : '#e8d8e0'); P.rect(0, 0, 16, 1, 'rgba(0,0,0,0.05)'); });
+export const shopWallTop = () => sprite('isTop', 16, 16, P => { P.rect(0, 0, 16, 16, '#4a3a48'); P.rect(0, 0, 16, 1, '#6a5a6a'); P.rect(0, 15, 16, 1, '#2e2430'); });
+export const shopBackWall = v => sprite(`isBack${v % 4}`, 16, 32, P => {
+  P.rect(0, 0, 16, 32, '#fbeef2'); for (let x = v % 2 ? 2 : 6; x < 16; x += 8) P.rect(x, 0, 3, 22, PINK[0]);   // the stripes
+  if (v % 4 === 1) { P.rect(3, 5, 10, 10, '#5a7a8a'); P.rect(4, 6, 8, 8, '#a8d8ea'); P.rect(4, 6, 8, 1, '#e0f4fa'); P.rect(7, 6, 1, 8, '#ffffff'); P.rect(3, 15, 10, 1, '#ffffff'); }   // a window
+  if (v % 4 === 3) { P.rect(4, 6, 8, 10, '#ffffff'); P.rect(5, 7, 6, 1, PINK[1]); P.rect(5, 9, 6, 1, MINT[2]); P.rect(5, 11, 4, 1, PINK[2]); P.rect(5, 13, 5, 1, '#8a5a3a'); }   // a price list
+  P.rect(0, 22, 16, 10, MINT[1]); P.rect(0, 22, 16, 1, '#ffffff'); P.rect(0, 23, 16, 1, MINT[2]); for (let x = 0; x < 16; x += 4) P.rect(x, 24, 1, 8, MINT[0]); P.rect(0, 31, 16, 1, 'rgba(0,0,0,0.2)');   // the dado
+});
+export const shopFrontWall = door => sprite(`isFrontW${door ? 1 : 0}`, 16, 10, P => {
+  if (door) { P.rect(0, 0, 16, 10, '#6a5a3a'); P.rect(1, 0, 14, 10, '#8a7a5a'); P.rect(3, 2, 10, 6, '#a8946a'); return; }   // the door mat, the way out
+  P.rect(0, 0, 16, 10, MINT[1]); P.rect(0, 0, 16, 2, '#4a3a48'); for (let x = 0; x < 16; x += 4) P.rect(x, 2, 1, 8, MINT[0]); P.rect(0, 9, 16, 1, MINT[2]);
+});
+// the counter, a tile of it (16×24): a pink wooden front, a glass case on top with tubs in it; `end` the last on the right
+export function iceCounterSprite(k = 0, tubs = true) {
+  return sprite(`isCounter${k % 6}${tubs ? 1 : 0}`, 16, 24, P => {
+    P.rect(0, 22, 16, 2, 'rgba(30,20,10,0.2)');
+    P.rect(0, 12, 16, 10, PINK[1]); P.rect(0, 12, 16, 1, PINK[0]); for (let x = 3; x < 16; x += 5) P.rect(x, 13, 1, 9, PINK[2]); P.rect(0, 21, 16, 1, PINK[2]);   // the front
+    P.rect(0, 3, 16, 9, '#c8e4ec'); P.rect(0, 3, 16, 1, '#f0fafc'); P.rect(0, 11, 16, 1, '#8aa8b0'); P.rect(0, 2, 16, 1, '#9a9aa8');   // the glass case
+    if (tubs) for (let j = 0; j < 2; j++) { const x = 2 + j * 7, c = SCOOPS[(k * 2 + j) % SCOOPS.length]; P.rect(x, 7, 5, 4, '#f4f1ea'); P.rect(x, 6, 5, 2, c); P.px(x + 1, 6, '#ffffff'); }
+    for (let i = 0; i < 4; i++) P.px(2 + i, 4 + i, 'rgba(255,255,255,0.45)');
+  });
+}
+// the menu board (16×28): a chalk board on its stand, the store's catalogue
+export const iceBoardSprite = () => sprite('isBoard', 16, 28, (P, ctx) => {
+  P.rect(2, 26, 12, 2, 'rgba(30,20,10,0.22)'); P.rect(3, 14, 2, 13, WOOD[2]); P.rect(11, 14, 2, 13, WOOD[2]);
+  P.rect(0, 1, 16, 16, WOOD[0]); P.rect(1, 2, 14, 14, '#2e3a34'); P.rect(1, 2, 14, 1, '#3e4a44');
+  P.rect(3, 4, 7, 1, '#f4f1ea'); P.rect(3, 7, 9, 1, '#f7c6d4'); P.rect(3, 10, 6, 1, '#bfe9da'); P.rect(3, 13, 8, 1, '#f4f1ea'); P.px(12, 4, '#f2c14e');
+});
