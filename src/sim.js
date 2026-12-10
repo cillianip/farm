@@ -23,7 +23,7 @@ import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHe
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
 import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, foxWords } from './hens.js';
 export * from './hens.js';   // Build 316
-import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
+import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn } from './cows.js';
 export * from './cows.js';   // Build 360
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
@@ -271,6 +271,7 @@ export function migrate(state) {
     walk(state.world?.tiles); walk(state.inventory); walk(state.barrow); (state.carriedBirds?.birds || []).forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); }
   if ((state.build || 0) < 440 && state.cave?.open) for (let k = 0; k < (state.cave.rooms || 0); k++) openJoin(state, k);   // Build 440: the pillars between rooms cut away
   if ((state.build || 0) < 463) for (const sp of Object.values(state.species || {})) { const g = sp.genome; if (g && (g.spice || 0) >= 0.5 && !(g.corm >= 0.5)) { g.corm = 1; const f = makeSpecies(g); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; } }   // Build 463: saffron (and its spiced children) grows from a corm now, and sells for more
+  if ((state.build || 0) < 467 && state.world?.tiles) for (const { x, y, t } of barnTiles(state)) if (!t.obj.big) { growBarn(state, x, y); state.beltRev = (state.beltRev || 0) + 1; }   // Build 467: barns grow to four tiles where there is grass for it
   if ((state.build || 0) < 440) { const H = {}; for (const g of Object.values(WILD_BASES)) if (g.habit) H[makeSpecies(g).id] = g.habit; for (const sp of Object.values(state.species || {})) if (H[sp.id] && !(sp.genome?.habit > 0)) sp.genome.habit = H[sp.id]; }   // Build 440: the wild barley, oats, rice and spinach a farm already has get their look
   if ((state.build || 0) < 427 && (state.lifetime || 0) >= CONFIG.kitchen.oldGate) state.kitchenEarly = true;   // Build 427: the kitchen opens at $30K now; a farm it had already shown itself to keeps it
   if (state.shop?.open) retireBins(state);   // Build 426: no bulk bins with the online shop
@@ -1021,10 +1022,11 @@ export function useItem(state, slotIndex, x, y) {
       t.stack.pop(); if (!t.stack.length) delete t.stack; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
       return { ok: true, msg: '', float: 'Picked up' };
     }
+    if (isBarnPart(t.obj)) return useItem(state, slotIndex, t.obj.ax, t.obj.ay);   // Build 467: the hoe on any tile of a barn
     if (t.obj && (isBig(t.obj) || isBigPart(t.obj))) return fail(`The crew moves the ${BIG[bigKind(bigAt(state, x, y)?.o)]?.().name || 'it'}: click it`);   // Build 307
     if (['rack', 'whdesk'].includes(t.obj?.kind)) return fail('Built into the warehouse');   // Build 398
     if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.hens?.length || t.obj.herd?.length || t.obj.milk?.length || t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel })) || (t.obj.covers > 0 && addItem(trial, { kind: 'cover', qty: t.obj.covers }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : t.obj.covers > 0 ? 'No pocket free for it and its covers' : 'No pocket free'); }   // Build 390: a cover rail's covers come back with it   // Build 171: the fuel in its tank comes back with it, or it stays put
-      if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; if (t.obj.covers > 0) addItem(state.inventory, { kind: 'cover', qty: t.obj.covers }); t.obj = null; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
+      if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; if (t.obj.covers > 0) addItem(state.inventory, { kind: 'cover', qty: t.obj.covers }); t.obj = null; clearBarnParts(state, x, y); state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : '', float: 'Picked up' }; }
     // the belt sits over pipe and line, so the hoe lifts it first
     if (t.belt) { if (t.load?.length) return fail('Empty it first'); if (!hasRoom(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); t.belt = false; delete t.bt; t.load = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Belt up' }; }
     if (t.kfloor) { if (!hasRoom(state.inventory, { kind: 'kfloor', qty: 1 })) return fail('No pocket free'); addItem(state.inventory, { kind: 'kfloor', qty: 1 }); t.kfloor = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Floor up' }; }   // Build 242: the floor first, then what runs under it   // Build 342: no energy: moving your own floor isn't work
@@ -1126,9 +1128,10 @@ export function useItem(state, slotIndex, x, y) {
     return { ok: true, msg: item.kind === 'feeder' ? `It feeds the hens of a coop within ${CONFIG.hens.feedReach} of it: grain in by hand or by belt` : 'Hens need room: each wants ' + CONFIG.hens.room + ' tiles of open grass near the coop, and a feeder close by', float: 'Set' };
   }
   if (item.kind === 'barn') {   // Build 360: on open grass, with grass round it for the cows to graze
-    if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor || inVanYard(x, y) || inBayGround(x, y)) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
+    for (const [dx, dy] of BARN_TILES) { const q = tileAt(state.world, x + dx, y + dy), qx = x + dx, qy = y + dy;   // Build 467: four tiles of it, this one top-left
+      if (!q || !isCleared(state.world, qx, qy) || q.t !== 'grass' || q.track || q.tilled || q.crop || q.obj || q.belt || q.kfloor || inVanYard(qx, qy) || inBayGround(qx, qy)) return fail(q?.crop ? 'A plant grows there' : q?.obj || q?.belt ? 'Something stands there' : q?.tilled ? 'Flatten the bed first' : 'The barn takes four tiles of open grass: this one and right and below'); }
     if (!spend(state, E.place)) return fail('Too tired');
-    removeFromSlot(state.inventory, slotIndex, 1); t.obj = newBarn(); state.beltRev = (state.beltRev || 0) + 1;
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = newBarn(); setBarnParts(state, x, y); state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: `Cows need grass: each wants ${CONFIG.cows.room} tiles of open grass within ${CONFIG.cows.radius} of the barn, and grain in its trough or a feeder close by`, float: 'Set' };
   }
   if (item.kind === 'cow' || item.kind === 'bull') return fail(`Click a barn with ${item.kind === 'cow' ? 'her' : 'him'} to move ${item.kind === 'cow' ? 'her' : 'him'} in`);
@@ -1365,10 +1368,11 @@ export function pickUpChest(state, x, y) {
 export const LIFTS = ['coop', 'barn', 'churn', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
+  { const A = barnAnchor(state, x, y); if (A) { x = A.x; y = A.y; } }   // Build 467: any of a barn's four tiles lifts the barn
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
-  if (!inReach(state, x, y)) return fail('Too far');
+  if (!inReach(state, x, y) && !(t.obj.kind === 'barn' && t.obj.big && BARN_TILES.some(([dx, dy]) => inReach(state, x + dx, y + dy)))) return fail('Too far');
   if (t.obj.kind === 'stove' || t.obj.kind === 'oven') t.obj.heat = 0;   // Build 244: lifted, it comes off the heat
-  state.carriedThing = t.obj; t.obj = null; state.carrying = 'thing';
+  state.carriedThing = t.obj; t.obj = null; clearBarnParts(state, x, y); state.carrying = 'thing';
   state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
   return { ok: true, msg: '' };
 }
@@ -1419,7 +1423,8 @@ export function placeObject(state, x, y) {
     if (o?.kind === 'fueltank') { const sp = tankSpot(state, x, y); if (!sp.ok) return fail(sp.msg); }
     if (STATIONS[o?.kind] && !t.kfloor) return fail(`The ${STATIONS[o.kind].name} stands on the kitchen floor`);   // Build 244
     if (STATIONS[o?.kind]?.line && !t.line) return fail(`The ${STATIONS[o.kind].name} stands on the power line: lay line under the floor`);
-    t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    if (o?.kind === 'barn' && !barnFits(state, x, y, (qx, qy, q) => q && !q.belt && (qx === x && qy === y ? canPlaceAt(state, qx, qy) : q.t === 'grass' && !q.tilled && !q.crop && !q.obj && !q.track && isCleared(state.world, qx, qy) && !(Math.floor(state.player.x) === qx && Math.floor(state.player.y) === qy) && !rollerKeepClear(state, qx, qy)))) return fail('The barn takes four tiles: this one and right and below');   // Build 467
+    t.obj = o; if (o?.kind === 'barn') setBarnParts(state, x, y); state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: '' };
   }
   if (!(key === 'dcrate' ? crateSpot(state, x, y) : canPlaceAt(state, x, y))) { const t = tileAt(state.world, x, y); return fail(key === 'dcrate' && t?.track && underTruck(state, x, y) ? 'That is where the truck parks' : t?.tilled && inReach(state, x, y) && !t.crop && !t.obj ? (key === 'chest' && t.line ? 'Not on a bed. Run the line one tile out onto grass and set the chest there' : 'Not on a bed') : 'Not here'); }   // Build 188: say why
@@ -2817,8 +2822,8 @@ export function forkLiftCow(state, bx, by, i) {
 export function forkSetThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted || !f.thing) return fail('Nothing on the forks');
   if (!inReach(state, x, y)) return fail('Too far');
-  if (f.thing.kind === 'cattle') { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('She goes into a barn: click one with room');   // Build 361
-    if (o.herd.length >= CONFIG.cows.perBarn) return fail(`A barn houses ${CONFIG.cows.perBarn} cattle`); o.herd.push(f.thing.b); f.thing = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Into the barn' }; }
+  if (f.thing.kind === 'cattle') { { const A = barnAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('She goes into a barn: click one with room');   // Build 361
+    if (o.herd.length >= CONFIG.cows.perBarn) return fail(`A barn houses ${CONFIG.cows.perBarn} cattle`); o.herd.push(Object.assign(f.thing.b, { inAt: state.minutes })); f.thing = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Into the barn' }; }
   const o = f.thing, it = { kind: o.kind, qty: 1, ...(o.level != null ? { level: o.level } : {}) }, keep = state.inventory.slots, sel = state.selected;
   state.inventory.slots = [...keep, it]; let r;   // placed by the rules for a new one of its kind, from a pocket of its own, then swapped for the one on the forks
   try { r = useItem(state, keep.length, x, y); } finally { state.inventory.slots = keep; state.selected = sel; }

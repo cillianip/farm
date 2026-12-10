@@ -995,6 +995,27 @@ export function barnSprite(milk = 0, feed = 0) {
     if (milk) { P.rect(1, 22, 3, 5, '#b9c0c8'); P.rect(1, 22, 3, 1, '#e3e8ee'); P.rect(2, 21, 1, 1, '#8a929c'); }   // a churn by the door
   });
 }
+// Build 467: the barn on four tiles (2×2): 34×46, the same red barn grown up: a gambrel roof with a vane, the hayloft door,
+// two windows, big braced doors on a stone footing, the trough and the churn by the wall
+export function bigBarnSprite(milk = 0, feed = 0) {
+  return sprite(`bbarn${milk ? 1 : 0}${feed ? 1 : 0}`, 34, 46, P => {
+    const red = '#a8382c', redHi = '#c4513f', redLo = '#7e2a20', trim = '#efe6d6', trimLo = '#c9bda8', roof = '#4a3a36', roofHi = '#6a5650', roofLo = '#3a2c28', dark = '#2a1d18', stone = '#8a8478', stoneLo = '#6a655c';
+    P.rect(0, 44, 34, 2, 'rgba(30,20,10,0.28)');
+    P.rect(2, 22, 30, 20, red); for (let x = 4; x < 32; x += 3) P.rect(x, 22, 1, 20, redLo); P.rect(2, 22, 1, 20, redHi);   // the boards
+    P.rect(1, 41, 32, 3, stone); for (let x = 2; x < 32; x += 4) P.rect(x, 42, 1, 2, stoneLo); P.rect(1, 41, 32, 1, '#a49e90');   // the footing
+    P.rect(0, 18, 34, 4, roof); P.rect(3, 11, 28, 7, roof); P.rect(8, 6, 18, 5, roof); P.rect(12, 4, 10, 2, roof);   // the gambrel roof
+    P.rect(0, 18, 34, 1, roofHi); P.rect(3, 11, 28, 1, roofHi); P.rect(8, 6, 18, 1, roofHi); P.rect(12, 4, 10, 1, roofHi); P.rect(0, 21, 34, 1, roofLo);
+    for (let x = 5; x < 30; x += 4) P.rect(x, 13, 1, 4, roofLo); for (let x = 2; x < 33; x += 4) P.rect(x, 19, 1, 2, roofLo);   // the shingles' lines
+    P.rect(16, 1, 2, 3, dark); P.rect(13, 1, 8, 1, dark); P.px(21, 0, dark); P.rect(19, 0, 2, 1, '#c99a4a');   // the vane
+    P.rect(2, 22, 30, 1, trim); P.rect(13, 10, 8, 8, trim); P.rect(14, 11, 6, 7, dark); P.rect(14, 11, 6, 1, '#4a3328'); P.px(15, 16, '#d9b35a'); P.px(18, 15, '#d9b35a');   // the hayloft, a wisp of hay
+    for (const wx of [5, 25]) { P.rect(wx, 25, 5, 5, trim); P.rect(wx + 1, 26, 3, 3, '#3a4a5a'); P.px(wx + 1, 26, '#6a8aa8'); P.rect(wx + 2, 26, 1, 3, trim); }   // the windows
+    P.rect(10, 26, 14, 15, trim); P.rect(11, 27, 12, 14, red); P.rect(16, 27, 1, 14, trim); P.rect(17, 27, 1, 14, trimLo);   // the doors
+    for (let i = 0; i < 14; i++) { const a = Math.floor(i * 4 / 13); P.px(11 + a, 27 + i, trim); P.px(15 - a, 27 + i, trim); P.px(18 + a, 27 + i, trim); P.px(22 - a, 27 + i, trim); }
+    P.rect(11, 33, 12, 1, trim); P.px(15, 34, '#c9a24a'); P.px(18, 34, '#c9a24a');   // the cross rail, the handles
+    if (feed) { P.rect(25, 37, 8, 4, '#7a5530'); P.rect(26, 37, 6, 1, '#e8c66a'); P.px(27, 38, '#d9b35a'); P.rect(25, 40, 8, 1, '#5a3a1e'); }   // the trough by the wall, grain in it
+    if (milk) { for (const cx of [2, 6]) { P.rect(cx, 34, 3, 7, '#b9c0c8'); P.rect(cx, 34, 3, 1, '#e3e8ee'); P.rect(cx + 1, 33, 1, 1, '#8a929c'); P.rect(cx + 2, 35, 1, 5, '#8a929c'); } }   // churns by the door
+  });
+}
 // Build 360: a bottle of milk (16×16): a glass bottle, the milk white in it, a coloured cap
 export const milkIcon = () => sprite('milk-icon', 16, 16, P => {
   P.rect(5, 4, 6, 11, '#3a4a5a'); P.rect(6, 2, 4, 2, '#3a4a5a'); P.rect(6, 5, 4, 9, '#f6f4ee'); P.rect(6, 5, 1, 9, '#ffffff'); P.rect(9, 6, 1, 8, '#d9d5cb');

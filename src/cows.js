@@ -11,7 +11,7 @@ import { tileAt, isCleared } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
-import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth } from './hens.js';
+import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay } from './hens.js';
 import { formatMoney, earn } from './economy.js';
 
 const C = () => CONFIG.cows;
@@ -20,6 +20,21 @@ const sum = list => (list || []).reduce((a, it) => a + it.qty, 0);
 const addPile = (list, it, n) => { const have = list.find(p => p.species === it.species && (p.q || 0) === (it.q || 0)); if (have) have.qty += n; else list.push({ species: it.species, q: it.q || 0, qty: n }); };
 export const barnTiles = state => objTiles(state, 'barn');
 export const newBarn = () => ({ kind: 'barn', herd: [], milk: [], feed: [] });
+// Build 467: the barn stands on four tiles (2×2): the barn on its top-left tile, a 'barnpart' on the other three pointing
+// back to it (o.big). A barn from before it that had no room to grow stays on its one tile, as it was.
+export const BARN_TILES = [[0, 0], [1, 0], [0, 1], [1, 1]];
+export const isBarnPart = o => o?.kind === 'barnpart';
+export function barnAnchor(state, x, y) { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'barn' ? { x, y } : isBarnPart(o) ? { x: o.ax, y: o.ay } : null; }
+export function barnFits(state, x, y, ok) { for (const [dx, dy] of BARN_TILES) if (!ok(x + dx, y + dy, tileAt(state.world, x + dx, y + dy))) return false; return true; }
+export function setBarnParts(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return; o.big = true; for (const [dx, dy] of BARN_TILES) if (dx || dy) { const t = tileAt(state.world, x + dx, y + dy); t.tilled = false; t.fert = null; t.obj = { kind: 'barnpart', ax: x, ay: y }; } }
+export function clearBarnParts(state, x, y) { for (const [dx, dy] of BARN_TILES) { const t = tileAt(state.world, x + dx, y + dy); if (isBarnPart(t?.obj) && t.obj.ax === x && t.obj.ay === y) t.obj = null; } }
+// an old one-tile barn grows into four where three tiles beside it are free grass (it may move up or left a tile to fit)
+export function growBarn(state, x, y) {
+  const free = (tx, ty, t) => (tx === x && ty === y) || (t && !t.obj && !t.belt && !t.crop && !t.track && !t.kfloor && t.t === 'grass');
+  for (const [ox, oy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const ax = x + ox, ay = y + oy; if (!barnFits(state, ax, ay, free)) continue;
+    const o = tileAt(state.world, x, y).obj; tileAt(state.world, x, y).obj = null; tileAt(state.world, ax, ay).obj = o; setBarnParts(state, ax, ay); return true; }
+  return false;
+}
 export const troughIn = o => sum(o?.feed);
 export const milkIn = o => sum(o?.milk);
 export const cowFood = henFood;   // grain: corn, wheat, barley and what is bred from them
@@ -59,7 +74,7 @@ export function herdsOf(state) {
   for (const { x, y } of barns) { const bk = y * w.w + x; if (herd.has(bk)) continue; const pen = pastureFrom(state, x, y); if (!pen) continue;
     const F = { pen: true, barns: barns.filter(q => pen.has(q.y * w.w + q.x)), tiles: [...pen].filter(k => roamable(state, k % w.w, Math.floor(k / w.w))) };
     for (const q of F.barns) { herd.set(q.y * w.w + q.x, F); map.set(q.y * w.w + q.x, F.tiles); } for (const k of F.tiles) used.add(k); }
-  for (const { x, y, t } of barns) { const bk = y * w.w + x; if (herd.has(bk)) continue; const mine = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const k = (y + dy) * w.w + x + dx; if ((dx || dy) && !used.has(k) && roamable(state, x + dx, y + dy)) { used.add(k); mine.push(k); } } map.set(bk, mine); herd.set(bk, { pen: false, barns: [{ x, y, t }], tiles: mine }); }
+  for (const { x, y, t } of barns) { const bk = y * w.w + x; if (herd.has(bk)) continue; const mine = [], B = t.obj.big ? 1 : 0; for (let dy = -R; dy <= R + B; dy++) for (let dx = -R; dx <= R + B; dx++) { const k = (y + dy) * w.w + x + dx; if ((dx || dy) && !used.has(k) && roamable(state, x + dx, y + dy)) { used.add(k); mine.push(k); } } map.set(bk, mine); herd.set(bk, { pen: false, barns: [{ x, y, t }], tiles: mine }); }
   const out = { key, w, map, herd }; ROAM.set(state, out); return out;
 }
 export const grazeOf = state => herdsOf(state).map;
@@ -76,7 +91,7 @@ const sources = (state, x, y, o) => [...(o.feed?.length ? [o.feed] : []), ...bar
 export const barnFeed = (state, x, y, o) => sources(state, x, y, o).reduce((a, l) => a + sum(l), 0);
 export function barnView(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return null; const F = herdAt(state, x, y), n = o.herd.length, feed = barnFeed(state, x, y, o), eat = o.herd.reduce((a, b) => a + (b.calf ? 1 : C().eats), 0);
-  return { cows: n, room: F.tiles.length, happy: happyCows(state, x, y, o), need: n * C().room, feed, trough: troughIn(o), bull: bullWith(state, x, y, o), pen: F.pen, penBarns: F.barns.length, expecting: o.expecting ? C().calfNights - o.expecting.nights : 0, feeders: barnFeeders(state, x, y).length, milk: milkIn(o), eat, nights: eat ? Math.floor(feed / eat) : null };
+  return { cows: n, room: F.tiles.length, happy: happyCows(state, x, y, o), need: (F.pen ? F.barns.reduce((a, q) => a + q.t.obj.herd.length, 0) : n) * C().room, feed, trough: troughIn(o), bull: bullWith(state, x, y, o), pen: F.pen, penBarns: F.barns.length, expecting: o.expecting ? C().calfNights - o.expecting.nights : 0, feeders: barnFeeders(state, x, y).length, milk: milkIn(o), eat, nights: eat ? Math.floor(feed / eat) : null };
 }
 // by hand: grain into the trough, a cow into the barn, the milk into your pockets
 export function feedBarn(state, slotIndex, x, y, n = Infinity) {
@@ -93,7 +108,7 @@ export function addCow(state, slotIndex, x, y) {
   if (o.herd.length >= C().perBarn) return fail(`A barn houses ${C().perBarn} cattle`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1;
   const BF = CONFIG.beef;   // Build 370: a bought beast's meals before your farm count as plain feed
-  o.herd.push({ look: it.level != null ? it.level % 3 : cowLook(x, y, o.born), ...(it.kind === 'bull' ? { sex: 'bull' } : {}), born: it.born ?? cowDay(state) - C().boughtAge, meals: it.meals ?? BF.boughtNights, ...(it.meals == null ? { dn: BF.boughtNights * C().eats, worth: BF.boughtNights * C().eats * BF.boughtFeed, diet: {} } : {}), yield: it.yield ?? boughtYield(x, y, o.born), ...(it.fed ? { fed: it.fed } : {}) });
+  o.herd.push({ inAt: state.minutes, look: it.level != null ? it.level % 3 : cowLook(x, y, o.born), ...(it.kind === 'bull' ? { sex: 'bull' } : {}), born: it.born ?? cowDay(state) - C().boughtAge, meals: it.meals ?? BF.boughtNights, ...(it.meals == null ? { dn: BF.boughtNights * C().eats, worth: BF.boughtNights * C().eats * BF.boughtFeed, diet: {} } : {}), yield: it.yield ?? boughtYield(x, y, o.born), ...(it.fed ? { fed: it.fed } : {}) });
   return { ok: true, msg: happyCows(state, x, y, o) < o.herd.length ? `Not enough grass for ${o.herd.length}: each wants ${C().room} tiles of open grass near the barn` : barnFeed(state, x, y, o) ? '' : 'Cows need grain: click the barn with some, or set a feeder by it', float: it.kind === 'bull' ? 'The bull moves in' : 'A cow moves in' };
 }
 export function takeMilk(state, x, y) {
@@ -111,10 +126,11 @@ const COW_WALK = 0.3;
 export const cowsOut = state => { const h = (state.minutes / 60) % 24; return h >= 6 && h < 19; };
 export function cowPos(state, bx, by, i, tiles, minutes = state.minutes) {
   const w = state.world, t = minutes + (hashString(`c${bx},${by},${i}`) % 100) / 100 * COW_LEG, L = Math.floor(t / COW_LEG), f = t / COW_LEG - L;
-  const spot = l => { if (!tiles?.length) return { x: bx + 0.5, y: by + 1.2 }; const h = hashString(`cow${bx},${by},${i},${l}`), k = tiles[h % tiles.length]; return { x: k % w.w + 0.3 + ((h >> 8) % 40) / 100, y: Math.floor(k / w.w) + 0.55 + ((h >> 16) % 35) / 100 }; };
-  const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, d = Math.abs(dx) + Math.abs(dy);
+  const spot = l => { if (!tiles?.length) return { x: bx + (tileAt(w, bx, by)?.obj?.big ? 1 : 0.5), y: by + (tileAt(w, bx, by)?.obj?.big ? 2.2 : 1.2) }; const h = hashString(`cow${bx},${by},${i},${l}`), k = tiles[h % tiles.length]; return { x: k % w.w + 0.3 + ((h >>> 8) % 40) / 100, y: Math.floor(k / w.w) + 0.55 + ((h >>> 16) % 35) / 100 }; };   // Build 467: >>> (a big hash stood her over her tile's edge)
+  const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, pts = henWay(state, tiles, a, b), d = pts.reduce((s2, q, j) => j ? s2 + Math.abs(q.x - pts[j - 1].x) + Math.abs(q.y - pts[j - 1].y) : 0, 0);
   let x = b.x, y = b.y, walking = false, prog = 0, face = dx > 0.05 ? 1 : dx < -0.05 ? -1 : (hashString(`cf${bx},${by},${i},${L}`) % 2 ? 1 : -1);
-  if (f < COW_WALK && d > 0.05) { prog = f / COW_WALK * d; walking = true; if (prog < Math.abs(dx)) { x = a.x + Math.sign(dx) * prog; y = a.y; } else { x = b.x; y = a.y + Math.sign(dy) * (prog - Math.abs(dx)); } }
+  if (f < COW_WALK && d > 0.05) { prog = f / COW_WALK * d; walking = true; let left = prog;   // Build 467: round a pasture's corners, as the hens (never over a fence)
+    for (let j = 1; j < pts.length; j++) { const p0 = pts[j - 1], p1 = pts[j], seg = Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y); if (left <= seg || j === pts.length - 1) { const u = seg ? Math.min(1, left / seg) : 1; x = p0.x + (p1.x - p0.x) * u; y = p0.y + (p1.y - p0.y) * u; if (Math.abs(p1.x - p0.x) > 0.01) face = p1.x > p0.x ? 1 : -1; break; } left -= seg; } }
   const step = Math.floor(prog * 4) % 2, h = hashString(`g${bx},${by},${i},${L}`), hr = (minutes / 60) % 24, k = h % 6;
   // Build 428: standing, she grazes (most often), stands, swishes her tail, or at midday lies down to chew
   const act = walking ? 'walk' : k < 3 ? 'graze' : k === 3 ? 'stand' : k === 4 && hr >= 11 && hr < 16 ? 'lie' : 'swish';

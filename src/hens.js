@@ -124,7 +124,7 @@ export const coopFeed = (state, x, y, o) => sources(state, x, y, o).reduce((a, l
 export function coopView(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return null;
   const n = o.hens.length, room = roomAt(state, x, y), happy = happyHens(state, x, y, o), feed = coopFeed(state, x, y, o);
-  return { hens: n, room, happy, need: n * H().room, feed, dish: dishIn(o), rooster: roosterWith(state, x, y, o), pen: flockAt(state, x, y).pen, penTiles: flockAt(state, x, y).tiles.length, penBirds: flockBirds(state, x, y), penCoops: flockAt(state, x, y).coops.length, sitting: o.sitting ? H().hatchNights - o.sitting.nights : 0, feeders: feedersFor(state, x, y).length, eggs: eggsIn(o), nights: n ? Math.floor(feed / n) : null };
+  return { hens: n, room, happy, need: (flockAt(state, x, y).pen ? flockBirds(state, x, y) : n) * H().room, feed, dish: dishIn(o), rooster: roosterWith(state, x, y, o), pen: flockAt(state, x, y).pen, penTiles: flockAt(state, x, y).tiles.length, penBirds: flockBirds(state, x, y), penCoops: flockAt(state, x, y).coops.length, sitting: o.sitting ? H().hatchNights - o.sitting.nights : 0, feeders: feedersFor(state, x, y).length, eggs: eggsIn(o), nights: n ? Math.floor(feed / n) : null };
 }
 // which coops a feeder feeds
 export const coopsFed = (state, x, y) => coopTiles(state).filter(c => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) <= H().feedReach);
@@ -158,7 +158,7 @@ export function addHen(state, slotIndex, x, y) {
   if (!inReach(state, x, y)) return fail('Too far');
   if (o.hens.length >= H().perCoop) return fail(`A coop houses ${H().perCoop} birds`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1;
-  o.hens.push({ look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? henDay(state) - H().boughtAge, meals: it.meals ?? CONFIG.butcher.bands[1].meals, lay: it.lay ?? boughtLay(x, y, o.born), ...(it.meals == null ? { dn: CONFIG.butcher.bands[1].meals, worth: CONFIG.butcher.bands[1].meals * H().boughtFeed, diet: {} } : {}),   /* Build 364: the meals she had before your farm count as plain feed, so one dear meal can't make her dear */   // Build 335: bought grown
+  o.hens.push({ inAt: state.minutes, look: it.level != null ? it.level % 3 : henLook(x, y, o.born), ...(it.kind === 'rooster' ? { sex: 'rooster' } : {}), born: it.born ?? henDay(state) - H().boughtAge, meals: it.meals ?? CONFIG.butcher.bands[1].meals, lay: it.lay ?? boughtLay(x, y, o.born), ...(it.meals == null ? { dn: CONFIG.butcher.bands[1].meals, worth: CONFIG.butcher.bands[1].meals * H().boughtFeed, diet: {} } : {}),   /* Build 364: the meals she had before your farm count as plain feed, so one dear meal can't make her dear */   // Build 335: bought grown
     ...(it.fed ? { fed: it.fed } : {}) });   // Build 332: as she was, or bought grown
   const happy = happyHens(state, x, y, o);
   return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} birds: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'Hens need grain: click the coop with some, or set a feeder by it', float: it.kind === 'rooster' ? 'The rooster moves in' : 'A hen moves in' };
@@ -189,7 +189,7 @@ export const hensOut = state => { const h = (state.minutes / 60) % 24; return h 
 // search finds through it, tile by tile. A fence is never on her ground, so she never walks through one.
 const GROUND = new WeakMap(), WAYS = new Map();
 export const birdGround = tiles => { let g = GROUND.get(tiles); if (!g) GROUND.set(tiles, g = new Set(tiles)); return g; };
-function henWay(state, tiles, a, b) {
+export function henWay(state, tiles, a, b) {
   if (!tiles?.length) return [a, b];
   const W = state.world.w, G = birdGround(tiles), on = (x, y) => G.has(Math.floor(y) * W + Math.floor(x));
   const clear = (x0, y0, x1, y1) => { const sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0); for (let x = Math.floor(x0); ; x += sx) { if (!on(x + 0.5, y0)) return false; if (x === Math.floor(x1) || !sx) break; } for (let y = Math.floor(y0); ; y += sy) { if (!on(x1, y + 0.5)) return false; if (y === Math.floor(y1) || !sy) break; } return true; };
@@ -244,8 +244,8 @@ export function releaseBirds(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
   const room = () => H().perCoop - o.hens.length; let n = 0;
-  if (state.carrying === 'birds') { const B = state.carriedBirds.birds; while (B.length && room() > 0) { o.hens.push(B.shift()); n++; } if (!B.length) { state.carrying = null; delete state.carriedBirds; } }
-  else if (state.barrow?.held) { const S = state.barrow.slots.slots; S.forEach((it, k) => { if (it?.kind !== 'bcrate') return; while (it.birds.length && room() > 0) { o.hens.push(it.birds.shift()); n++; } if (!it.birds.length) S[k] = null; }); }
+  if (state.carrying === 'birds') { const B = state.carriedBirds.birds; while (B.length && room() > 0) { o.hens.push(Object.assign(B.shift(), { inAt: state.minutes })); n++; } if (!B.length) { state.carrying = null; delete state.carriedBirds; } }
+  else if (state.barrow?.held) { const S = state.barrow.slots.slots; S.forEach((it, k) => { if (it?.kind !== 'bcrate') return; while (it.birds.length && room() > 0) { o.hens.push(Object.assign(it.birds.shift(), { inAt: state.minutes })); n++; } if (!it.birds.length) S[k] = null; }); }
   if (!n) return fail(room() <= 0 ? `A coop houses ${H().perCoop} birds` : 'No birds to let in');
   return { ok: true, msg: room() <= 0 && (carriedBirds(state).length || state.barrow?.slots.slots.some(i => i?.kind === 'bcrate')) ? 'The coop is full: the rest stay crated' : '', float: `${n === 1 ? 'A bird' : n + ' birds'} let in` };
 }

@@ -5286,7 +5286,7 @@ await test('Build 465: the compost bin opens again (its help used a name ui.js n
   assert.ok(!/growRealMinutes/.test(ui), 'the compost help says hours, with nothing it cannot reach');
   const s = newFarm(7), seen = new Set(); for (let d = 1; d <= 42; d++) { const [q, a] = S.valleyJoke(s, d); assert.ok(q.endsWith('?') && a, 'a question and its answer'); seen.add(q); } assert.equal(seen.size, 42, 'all 42 before one comes round again');
   assert.deepEqual(S.valleyJoke(s, 5), S.valleyJoke(newFarm(7), 5), 'the same farm, the same joke');
-  assert.ok(/const ANIMAL = \['fence', 'fgate', 'coop', 'barn', 'feeder'\]/.test(map) && /!ANIMAL\.includes\(t\.obj\.kind\)/.test(map), 'fences, coops and barns are not machines on the map');
+  assert.ok(/const ANIMAL = \['fence', 'fgate', 'coop', 'barn', 'feeder'/.test(map) && /!ANIMAL\.includes\(t\.obj\.kind\)/.test(map), 'fences, coops and barns are not machines on the map');
   for (const id of ['pie', 'pieboxes', 'cave', 'icemachine', 'icetruck']) assert.ok(ui.includes(`item.id === '${id}' ?`), id + ' has a catalogue icon');
   assert.ok(game.includes('wd = img.width * CONFIG.scale;'), 'a carried crate is not squeezed thin');
 });
@@ -5303,6 +5303,26 @@ await test('Build 466: hens in an L-shaped pen walk round the corner, never over
   assert.ok(tiles.some(k => k % W.w <= x0 + 2 && Math.floor(k / W.w) <= y0 + 2) && tiles.some(k => k % W.w >= x0 + 4 && Math.floor(k / W.w) >= y0 + 4), 'grass both ends of the L');
   let off = 0, walks = 0; for (let m = 0; m < 2000; m += 0.5) for (let i = 0; i < 6; i++) { const p = S.henPos(s, x0 + 5, y0 + 1, i, tiles, 6 * 60 + m); if (p.walking) walks++; if (!G.has(Math.floor(p.y) * W.w + Math.floor(p.x))) off++; }
   assert.ok(walks > 100, 'they walk about'); assert.equal(off, 0, 'never off their grass');
+});
+await test('Build 467: the barn stands on four tiles (lifted, set down, hoed, all four go together); an old barn grows into four where there is grass; a pen counts all its birds against its grass', async () => {
+  const s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.lifetime = CONFIG.cows.gate;
+  const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 4; y++) for (let x = bx - 3; x <= bx + 4; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  s.player.x = bx + 0.5; s.player.y = by - 0.4;
+  tile(bx + 1, by + 1).obj = { kind: 'fence' }; addItem(s.inventory, { kind: 'barn', qty: 1 }); const bi = () => s.inventory.slots.findIndex(i => i?.kind === 'barn');
+  assert.ok(!S.useItem(s, bi(), bx, by).ok, 'a fence in the way of its four'); tile(bx + 1, by + 1).obj = null;
+  { const r0 = S.useItem(s, bi(), bx, by); assert.ok(r0.ok, r0.msg); } const o = tile(bx, by).obj; assert.equal(o.kind, "barn"); assert.ok(o.big);
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) assert.deepEqual(tile(bx + dx, by + dy).obj, { kind: 'barnpart', ax: bx, ay: by });
+  assert.deepEqual(S.barnAnchor(s, bx + 1, by + 1), { x: bx, y: by });
+  // lifted by any of its tiles: all four clear; set down: four again
+  assert.ok(S.pickUpThing(s, bx + 1, by + 1).ok); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) assert.equal(tile(bx + dx, by + dy).obj, null);
+  { const r1 = S.placeObject(s, bx, by); assert.ok(r1.ok, r1.msg + " " + s.carrying); } assert.equal(tile(bx, by).obj.kind, "barn"); assert.equal(tile(bx + 1, by + 1).obj.kind, 'barnpart');
+  // the hoe on a part takes up the barn (empty), and its parts
+  const hi = s.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe'); const r = S.useItem(s, hi, bx + 1, by); assert.ok(r.ok, r.msg);
+  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) assert.equal(tile(bx + dx, by + dy).obj, null); assert.ok(bi() >= 0, 'the barn back in a pocket');
+  // an old one-tile barn grows; one hemmed in stays as it was
+  tile(bx, by).obj = { kind: 'barn', herd: [], milk: [], feed: [] }; tile(bx - 3, by - 3).obj = { kind: 'barn', herd: [], milk: [], feed: [] };
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) tile(bx - 3 + dx, by - 3 + dy).obj = { kind: 'fence' };
+  s.build = 466; S.migrate(s); assert.ok(tile(bx, by).obj?.big || tile(bx - 1, by - 1).obj?.big || tile(bx - 1, by).obj?.big || tile(bx, by - 1).obj?.big, 'grown'); assert.ok(!tile(bx - 3, by - 3).obj.big, 'no room: one tile still');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

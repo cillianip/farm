@@ -41,7 +41,7 @@ function tileLook(state, x, y) {
 // title and a compass. z: screen pixels a tile (12 makes the textures read)
 const hash = (x, y, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
 // Build 465: fences, gates, coops, barns and feeders stand on the grass and are drawn as themselves, not as machines
-const ANIMAL = ['fence', 'fgate', 'coop', 'barn', 'feeder'];
+const ANIMAL = ['fence', 'fgate', 'coop', 'barn', 'feeder', 'barnpart'];   // Build 467: and a barn's other three tiles
 export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Build 282: others: the co-op friends on the farm, a pin each in their colour; Build 309: layer: all, water, power or belts
   const w = state.world, V = viewBounds(w), W = V.x1 - V.x0, H = V.y1 - V.y0, pad = Math.round(z * 1.3), top = Math.round(z * 1.4);
   const c = document.createElement('canvas'); c.width = W * z + pad * 2; c.height = H * z + pad * 2 + top; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -59,9 +59,10 @@ export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Bu
     const BC = lit ? ['#7d6fc4', '#b3a8ee', '#463d80', '#ffffff'] : ['#3a3550', '#6a6488', '#25212f', '#b4afc8'];
     const o = t.obj, B = t.belt; if (B) { const dir = t.bdir ?? -1, horiz = dir === 1 || dir === 3; R(px, py, z, z, BC[0]); R(px, py + (horiz ? 1 : 0), horiz ? z : 1, horiz ? 1 : z, BC[1]); R(horiz ? px : px + z - 2, horiz ? py + z - 2 : py, horiz ? z : 1, horiz ? 1 : z, BC[2]);
       if (dir >= 0 && (x + y) % 2 === 0) { const cx = px + z / 2, cy = py + z / 2, a = z * 0.22; for (let i = -2; i <= 2; i++) { const k = Math.abs(i); if (dir === 1) P(cx + a - k, cy + i, BC[3]); else if (dir === 3) P(cx - a + k, cy + i, BC[3]); else if (dir === 2) P(cx + i, cy + a - k, BC[3]); else P(cx + i, cy - a + k, BC[3]); } } }
-    if (o && !o.station && !o.wt && t.t !== 'house' && o.kind !== 'dcrate' && o.kind !== 'bigpart') { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
+    if (o && !o.station && !o.wt && t.t !== 'house' && o.kind !== 'dcrate' && o.kind !== 'bigpart' && o.kind !== 'barnpart') { const k = o.kind, m = Math.round(z * 0.18), q = z - m * 2;
       if (k === 'fence' || k === 'fgate') { const nb = (dx, dy) => ANIMAL.slice(0, 2).includes(tileAt(state.world, x + dx, y + dy)?.obj?.kind), c0 = k === 'fgate' ? '#e0c088' : '#a87a48', cx = px + z / 2, cy = py + z / 2;
         if (nb(1, 0)) R(cx, cy - 1, z / 2, 2, c0); if (nb(-1, 0)) R(px, cy - 1, z / 2, 2, c0); if (nb(0, 1)) R(cx - 1, cy, 2, z / 2, c0); if (nb(0, -1)) R(cx - 1, py, 2, z / 2, c0); R(cx - 1.5, cy - 1.5, 3, 3, '#6a4a2a'); }
+      else if (k === 'barn' && o.big) { const Z = z * 2, M = Math.round(Z * 0.14), Q = Z - M * 2; R(px + M, py + M + 3, Q, Q - 3, '#e8d8b0'); R(px + M - 1, py + M, Q + 2, 4, '#b8453a'); R(px + Z / 2 - 2, py + Z - M - 5, 4, 5, '#5a3a1e'); }
       else if (k === 'coop' || k === 'barn') { R(px + m, py + m + 2, q, q - 2, '#e8d8b0'); R(px + m - 1, py + m, q + 2, 3, '#b8453a'); R(px + z / 2 - 1, py + z - m - 3, 2, 3, '#5a3a1e'); }
       else if (k === 'feeder') { R(px + m + 1, py + z / 2, q - 2, q / 2 - 1, '#8c5a2b'); R(px + m + 2, py + z / 2, q - 4, 2, '#e8c860'); }
       else if (k === 'chest' || k === 'fchest') { R(px + m, py + m + 1, q, q - 1, '#8c5a2b'); R(px + m, py + m + 1, q, 2, '#b07a3e'); R(px + m, py + z / 2, q, 1, '#5a3a1e'); P(px + z / 2, py + z / 2, '#f6c453'); }
