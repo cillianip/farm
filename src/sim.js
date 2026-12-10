@@ -58,6 +58,7 @@ export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
 export * from './icecream.js';   // Build 450
 export * from './icestore.js';   // Build 452
+export * from './iceserve.js';   // Build 456
 import { storeTick, storeNight, storeMorning, makerTick } from './icestore.js';
 import { iceTick, truckTick, truckNight, truckTubs } from './icecream.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';

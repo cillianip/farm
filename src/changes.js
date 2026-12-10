@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 456, lines: ["Serve ice cream by hand: behind the counter or at the truck, customers line up", "with their order in a bubble. Scoop it, hand it over: a quick, right order tips", "up to 40% and counts fully for hype. Keep them waiting and they walk out"] },
   { build: 455, lines: ["When the ice cream store opens the truck retires: its tubs come into the store", "in its freezer, its fuel goes to the porch chest, its server behind the counter.", "Servers cost $100 a day; customers they serve add half the hype yours do"] },
   { build: 454, lines: ["The ice cream truck is bigger and parks further along the lane", "The ice cream store is snugger: a small work floor, more room for customers"] },
   { build: 453, lines: ["The ice cream store's maker ($50 a day) runs its machines from the milk,", "sugar and fruit in its chests and fridges, and fills its freezers.", "The counter says how many days the stock lasts. Pantry chests at the board"] },

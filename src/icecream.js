@@ -9,6 +9,7 @@ import { inReach, machinePowered } from './sim.js';
 import { salePrice } from './economy.js';
 import { isSpoiled, freshness } from './cold.js';
 import { weightKg } from './measures.js';
+import { lineTick } from './iceserve.js';
 
 const Q = () => CONFIG.kitchen.icecream, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100, sum = l => (l || []).reduce((a, it) => a + it.qty, 0);
 const machineAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'icemachine' ? o : null; };
@@ -114,13 +115,13 @@ function nextScoop(state, T) {
 export function truckTick(state, dtMinutes, { open, here, wet, season, hot = false, MK, earn }) {
   const I = state.icecream, T = I?.truck; if (!T) return null;
   if ((T.fuel || 0) > 0 && sum(T.tubs)) for (const t of T.tubs) { t.made += dtMinutes; delete t.fz; }   // the freezer, while it has fuel
-  const you = here && atTruck(state, MK); if (!open || !(I.server || you)) return null;
-  const D = todayOf(state); I.acc = (I.acc || 0) + customersPerDay(state, wet, season, hot) * dtMinutes / ((CONFIG.market.close - CONFIG.market.open) * 60); let got = 0, tips = 0;
-  while (I.acc >= 1) { I.acc -= 1; D.customers++; const n = (D.customers % TK().two) === 0 ? 2 : 1;
-    if (you) D.mine = (D.mine || 0) + 1;   // Build 455: served by you (a server's count for less hype)
-    for (let k = 0; k < n; k++) { const sc = nextScoop(state, T); if (!sc) { if (!k) { D.walked++; if (you) D.mine--; } break; } sc.left--; got += sc.price; if (you) tips += sc.price * TK().tip; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine = (D.fine || 0) + 1; } }
-  if (you) D.you = 1; got = r2(got); tips = r2(tips); if (got + tips > 0) { state.money = r2(state.money + got + tips); D.money = r2(D.money + got); D.tips = r2(D.tips + tips); earn(state, 'icecream', got + tips); }
-  return got + tips > 0 ? { got, tips } : null;
+  const you = open && here && atTruck(state, MK), D = todayOf(state), rate = customersPerDay(state, wet, season, hot), share = you ? (I.server ? 0.5 : 1) : 0;   // Build 456: at the truck, your share comes to you in a line
+  const staffSell = n => { let got = 0; for (let k = 0; k < n; k++) { const sc = nextScoop(state, T); if (!sc) break; sc.left--; got += sc.price; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine = (D.fine || 0) + 1; } got = r2(got); if (got > 0) { state.money = r2(state.money + got); D.money = r2(D.money + got); earn(state, 'icecream', got); } return got; };
+  if (I.line?.list?.length || you) lineTick(state, dtMinutes, { place: 'truck', here: you, perDay: rate * share, staff: !!I.server, storeFreezers: () => [], D, sell: n => { D.customers++; staffSell(n); } });
+  if (!open || !I.server) return null;
+  I.acc = (I.acc || 0) + rate * (1 - share) * dtMinutes / ((CONFIG.market.close - CONFIG.market.open) * 60); let got = 0;
+  while (I.acc >= 1) { I.acc -= 1; D.customers++; const n = (D.customers % TK().two) === 0 ? 2 : 1, before = D.scoops; got += staffSell(n); if (D.scoops === before) D.walked++; }
+  return got > 0 ? { got, tips: 0 } : null;
 }
 // the night: the server's wage, the hype, the day logged (the fuel is burned with the farm's engines, in sim.js)
 export function truckNight(state) {

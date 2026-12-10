@@ -4,7 +4,8 @@ import { freightIcon } from './render/station.js';   // Build 378
 import { CONFIG } from './config.js';
 import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
-import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours, birdValue } from './economy.js';
+import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours, birdValue, earn } from './economy.js';
+import { coneSprite } from './render/icestore.js';   // Build 456
 import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene } from './render/kitchen.js';
@@ -1464,6 +1465,32 @@ export class UI {
         else { body.appendChild(el('div', 'muted', `On the plot past the butcher's: up to ${SC.customers[1]} customers a day, your own machines and freezers inside, servers behind the counter. Once the truck has sold ${SC.unlockTubs} tubs (so far ${Math.min(I.sold || 0, SC.unlockTubs)}); built in a day.`)); const b = el('button', 'primary', `Build the store · ${formatMoney(SC.price)}`); b.disabled = !S.storeUnlocked(s) || s.money < SC.price; b.onclick = () => done(S.buyStore(s)); body.appendChild(b); } }
     }, 'icetruck');
     this.openPanel.watch = () => JSON.stringify([S.truckTubs(s), s.icecream?.truck?.open?.left, s.icecream?.today?.scoops, s.icecream?.server, S.atTruck(s, M.MARKET), s.inventory.slots.map(it => it && it.kind + it.qty).join()]);
+  }
+  // Build 456: serving by hand: the customer and their order (as a cone), their patience; your flavours as tubs to scoop
+  // from; the cone you are making; the bin, sorry, hand it over. Stays open from one customer to the next
+  openIceServe(place) {
+    const s = this.state, g = this.game, LN = CONFIG.kitchen.icecream.line, freezers = S.storeFreezers;
+    const big = (img, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, w, h); return c; };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    this.show(place === 'truck' ? 'At the hatch' : 'Behind the counter', body => {
+      const I = s.icecream, L = S.lineOf(s), mine = L?.place === place ? L.list : [], c = mine[0], show = S.onShow(s, place, freezers), colourOf = n => show.find(f => f.name === n)?.colours?.[0] || null;
+      const top = el('div', 'sv-top'); body.appendChild(top);
+      if (!c) top.appendChild(el('div', 'sv-none', !M.marketOpen(s) ? 'Shut: customers come from 8am to 7pm' : !show.length ? 'Nothing on show: put tubs in the freezer' : 'Nobody waiting yet...'));
+      else { const card = el('div', 'sv-cust'), pv = document.createElement('canvas'); pv.width = 64; pv.height = 64; const px = pv.getContext('2d'); px.imageSmoothingEnabled = false; px.drawImage(villagerSprite(c.v, 'down', 0), 0, 0, 16, 16, 0, 0, 64, 64); card.appendChild(pv);
+        const bub = el('div', 'sv-bubble'); bub.appendChild(big(coneSprite(c.want.map(colourOf)), 48, 78)); bub.appendChild(el('div', 'sv-want', c.want.map(n => esc(n.replace(/ ice cream$/, ''))).join(' + '))); card.appendChild(bub);
+        const pat = S.patienceLeft(s, c), bar = el('div', 'sv-pat'); bar.innerHTML = `<i style="width:${Math.round(pat * 100)}%;background:${pat > 0.5 ? '#6ab04c' : pat > 0.25 ? '#e8a33a' : '#d9453d'}"></i>`; card.appendChild(bar); top.appendChild(card);
+        if (mine.length > 1) { const q = el('div', 'sv-queue'); for (const o of mine.slice(1)) { const m = document.createElement('canvas'); m.width = 32; m.height = 32; const mx = m.getContext('2d'); mx.imageSmoothingEnabled = false; mx.drawImage(villagerSprite(o.v, 'down', 0), 0, 0, 16, 16, 0, 0, 32, 32); q.appendChild(m); } top.appendChild(q); } }
+      const mid = el('div', 'sv-mid'); body.appendChild(mid);
+      const tubs = el('div', 'sv-tubs'); for (const f of show) { const b = el('button', 'sv-tub'); b.appendChild(big(kitchenIcon({ kind: 'dish', dish: 'icecream', colours: f.colours }), 40, 40)); b.appendChild(el('span', '', esc(f.name.replace(/ ice cream$/, '')))); b.appendChild(el('small', '', `${f.scoops} ${f.scoops === 1 ? 'scoop' : 'scoops'}`)); b.disabled = !c; b.onclick = () => done(S.serveScoop(s, f.name, freezers), 'scoop'); tubs.appendChild(b); } if (!show.length) tubs.appendChild(el('div', 'muted', 'No tubs on show.')); mid.appendChild(tubs);
+      const cone = el('div', 'sv-cone'), cn = I.cone || []; cone.appendChild(big(coneSprite(cn.map(sc => sc.colours?.[0] || null)), 48, 78)); cone.appendChild(el('div', 'sv-price', cn.length ? formatMoney(cn.reduce((a, sc) => a + sc.price, 0)) : 'Your cone'));
+      const bh = el('button', 'primary', 'Hand it over'); bh.disabled = !c || !cn.length; bh.onclick = () => { const r = S.serveHand(s, earn); done(r, r?.right ? 'register' : 'ui'); }; cone.appendChild(bh);
+      const bb = el('button', 'small', 'Bin it'); bb.disabled = !cn.length; bb.onclick = () => done(S.serveBin(s)); cone.appendChild(bb);
+      if (c && c.want.some(n => !show.some(f => f.name === n))) { const bs = el('button', 'small', '"Sorry, none of that"'); bs.onclick = () => done(S.serveSorry(s, freezers)); cone.appendChild(bs); }
+      mid.appendChild(cone);
+      const D = place === 'truck' ? I.today : I.shopDay; body.appendChild(el('div', 'sv-foot', `Served by you today: ${D?.mine || 0} · tips ${formatMoney(D?.tips || 0)} · a quick, right order tips up to ${Math.round(LN.tip * 100)}%`));
+      { const b = el('button', 'small', place === 'truck' ? 'The truck' : 'The store'); b.onclick = () => place === 'truck' ? this.openIceTruck() : this.openIceStore(); body.appendChild(b); }
+    }, 'iceserve');
+    this.openPanel.watch = () => { const L = S.lineOf(s), c = L?.list[0]; return JSON.stringify([L?.list.map(o => o.id), c ? Math.floor(S.patienceLeft(s, c) * 20) : 0, (s.icecream?.cone || []).length, S.onShow(s, place, freezers).map(f => f.scoops), M.marketOpen(s)]); };
   }
   // Build 452: the store's counter: who serves, the hype and customers, what is in its freezers and how long it lasts, the day
   openIceStore() {

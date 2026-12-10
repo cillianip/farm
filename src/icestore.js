@@ -12,6 +12,7 @@ import { addItem, removeFromSlot } from './items.js';
 import { icePhase, iceTexture, iceStart, iceStop, iceBatch, iceMilk, iceFruitG, gramsOf } from './icecream.js';
 import { dayOf, objTiles, isMachine, machineTier } from './sim.js';
 import { freshness, isSpoiled, coldInv } from './cold.js';
+import { lineTick } from './iceserve.js';
 
 const SC = () => CONFIG.kitchen.icecream.store, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100;
 export const storeOf = state => state.icecream?.store || null;
@@ -63,16 +64,18 @@ function nextScoop(state, S0) {
     S0.tub = { name: it.name, grade: it.grade, price: r2(each / CONFIG.kitchen.icecream.truck.scoops), left: CONFIG.kitchen.icecream.truck.scoops }; return S0.tub; } }
   S0.tub = null; return null;
 }
-// a minute's selling while the market is open: as many customers as there are hands for, the rest give up the queue
+// a minute's selling while the market is open: the servers serve as many as they have hands for; behind the counter your
+// share comes to you in a line (Build 456: by hand, iceserve.js); the rest give up the queue
 export function storeTick(state, dtMinutes, { open, wet, season, hot = false, earn }) {
-  const I = state.icecream, S0 = I?.store; if (!S0?.open || !open) return null; const you = behindCounter(state), hands = storeHands(state, you); if (!hands) return null;
-  const D = dayRec(state), mins = (CONFIG.market.close - CONFIG.market.open) * 60, rate = storeCustomersPerDay(state, wet, season, hot), take = Math.min(rate, hands);
-  I.sacc = (I.sacc || 0) + take * dtMinutes / mins; I.qacc = (I.qacc || 0) + Math.max(0, rate - hands) * dtMinutes / mins; while (I.qacc >= 1) { I.qacc -= 1; D.queue++; }
-  let got = 0, tips = 0; const mine = you ? SC().perYou / hands : 0;
-  while (I.sacc >= 1) { I.sacc -= 1; D.customers++; const n = (D.customers % CONFIG.kitchen.icecream.truck.two) === 0 ? 2 : 1; I.macc = (I.macc || 0) + mine; const byYou = I.macc >= 1; if (byYou) { I.macc -= 1; D.mine = (D.mine || 0) + 1; }   // Build 455: which of them you served
-    for (let k = 0; k < n; k++) { const sc = nextScoop(state, S0); if (!sc) { if (!k) { D.walked++; if (byYou) D.mine--; } break; } sc.left--; got += sc.price; if (byYou) tips += sc.price * CONFIG.kitchen.icecream.truck.tip; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine++; } }
-  if (you) D.you = 1; got = r2(got); tips = r2(tips); if (got + tips > 0) { state.money = r2(state.money + got + tips); D.money = r2(D.money + got); D.tips = r2(D.tips + tips); earn(state, 'icecream', got + tips); }
-  return got + tips > 0 ? { got, tips } : null;
+  const I = state.icecream, S0 = I?.store; if (!S0?.open) return null; const you = open && behindCounter(state), staffHands = (S0.servers || 0) * SC().perServer, hands = staffHands + (you ? SC().perYou : 0);
+  const D = dayRec(state), mins = (CONFIG.market.close - CONFIG.market.open) * 60, rate = storeCustomersPerDay(state, wet, season, hot), share = you ? SC().perYou / hands : 0;
+  const staffSell = n => { let got = 0; for (let k = 0; k < n; k++) { const sc = nextScoop(state, S0); if (!sc) break; sc.left--; got += sc.price; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine++; } got = r2(got); if (got > 0) { state.money = r2(state.money + got); D.money = r2(D.money + got); earn(state, 'icecream', got); } return got; };
+  if (I.line?.list?.length || you) lineTick(state, dtMinutes, { place: 'store', here: you, perDay: Math.min(rate, hands) * share, staff: staffHands > 0, storeFreezers, D, sell: n => { D.customers++; staffSell(n); } });
+  if (!open || !hands) return null;
+  I.qacc = (I.qacc || 0) + Math.max(0, rate - hands) * dtMinutes / mins; while (I.qacc >= 1) { I.qacc -= 1; D.queue++; }
+  if (!staffHands) return null; I.sacc = (I.sacc || 0) + Math.min(rate, hands) * (1 - share) * dtMinutes / mins; let got = 0;
+  while (I.sacc >= 1) { I.sacc -= 1; D.customers++; const n = (D.customers % CONFIG.kitchen.icecream.truck.two) === 0 ? 2 : 1, before = D.scoops; got += staffSell(n); if (D.scoops === before) D.walked++; }
+  return got > 0 ? { got, tips: 0 } : null;
 }
 // the night's bills: the servers, and the power for what stands inside (a kW of it a night costs `powerRate`)
 export function storeKw(state) { let kw = 0; const w = state.world; for (let y = STORE.y0; y < STORE.y0 + STORE.h; y++) for (let x = STORE.x0; x <= STORE.x1; x++) { const t = tileAt(w, x, y); if (t?.obj && isMachine(t)) kw += machineTier(t.obj)?.power || 0; } return kw; }

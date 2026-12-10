@@ -41,7 +41,7 @@ import { fertLook } from './fertiliser.js';
 import { catalogueFlag, markCatalogueSeen } from './catalog.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
-import { iceStoreFrontSprite, iceStorePlotSprite, shopFloorTile, shopWallTop, shopBackWall, shopFrontWall, iceCounterSprite, iceBoardSprite } from './render/icestore.js';   // Build 452
+import { coneSprite, iceStoreFrontSprite, iceStorePlotSprite, shopFloorTile, shopWallTop, shopBackWall, shopFrontWall, iceCounterSprite, iceBoardSprite } from './render/icestore.js';   // Build 452
 // What each timed action sounds like, and how often the sound strikes again while the animation runs (seconds of action time).
 const ACTION_SOUND = { tend: 'pull', sip: 'drink', hoe: 'dig', drain: 'drain', clear: 'dig', wither: 'wither', pull: 'pull', flatten: 'flatten', fill: 'fill', plant: 'plant', drop: 'drop', dry: 'rackPlace', compost: 'drop', eat: 'eat', drink: 'drink', water: 'water' };
 const ACTION_PERIOD = { tend: 0.3, hoe: 0.3, drain: 0.3, clear: 0.3, wither: 0.3, pull: 0.35, flatten: 0.35, eat: 0.42, fill: 0.75 };
@@ -545,7 +545,7 @@ export class Game {
     for (const { x, y } of S.millTiles(s)) out.push(['mill', { x, y, w: 1, h: 1 }, () => this.ui.openMill(x, y), x, y]);   // Build 248
     for (const { x, y } of S.churnTiles(s)) out.push(['churn', { x, y, w: 1, h: 1 }, () => this.ui.openChurn(x, y), x, y]);   // Build 363
     for (const { x, y } of S.objTiles(s, 'cheesevat')) out.push(['cheesevat', { x, y, w: 1, h: 1 }, () => this.ui.openCheeseVat(x, y), x, y]);   // Build 436
-    if (S.inStore(s) && S.storeOpen(s)) { out.push(['icecounter', { x: STORE.x0 + 1, y: STORE.counter, w: STORE.pass - STORE.x0 - 1, h: 1 }, () => this.ui.openIceStore(), STORE.door, STORE.counter]); out.push(['iceboard', { x: STORE.board, y: STORE.floor0, w: 1, h: 1 }, () => this.ui.openIceBoard(), STORE.board, STORE.floor0]); }   // Build 452
+    if (S.inStore(s) && S.storeOpen(s)) { out.push(['icecounter', { x: STORE.x0 + 1, y: STORE.counter, w: STORE.pass - STORE.x0 - 1, h: 1 }, () => S.behindCounter(s) ? this.ui.openIceServe('store') : this.ui.openIceStore(), STORE.door, STORE.counter]); out.push(['iceboard', { x: STORE.board, y: STORE.floor0, w: 1, h: 1 }, () => this.ui.openIceBoard(), STORE.board, STORE.floor0]); }   // Build 452
     for (const { x, y } of S.objTiles(s, 'icemachine')) out.push(['icemachine', { x, y, w: 1, h: 1 }, () => this.ui.openIceMachine(x, y), x, y]);   // Build 450
     for (const { x, y } of S.crockTiles(s)) out.push(['crock', { x, y, w: 1, h: 1 }, () => this.ui.openCrock(x, y), x, y]);
     for (const { x, y } of S.bowlTiles(s)) out.push(['bowl', { x, y, w: 1, h: 1 }, () => this.ui.openBowl(x, y), x, y]);
@@ -839,10 +839,10 @@ export class Game {
       case 'bayspot': { const r = s.forklift?.mounted && s.forklift.crates.length ? S.forkDrop(s, o.x, o.y) : it?.kind === 'bin' ? S.useItem(s, this.selected, o.x, o.y) : S.setCrate(s, o.x, o.y); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y, '#ffffff'); this.sound.play('stake'); this.save(); } return true; }
       case 'storeDoor': { this.useStairs('storeIn'); return true; }   // Build 452
       case 'iceplot': { if (s.icecream?.truck) this.ui.openIceTruck(); return true; }
-      case 'icecounter': { this.ui.openIceStore(); return true; }
+      case 'icecounter': { if (S.behindCounter(s)) this.ui.openIceServe('store'); else this.ui.openIceStore(); return true; }   // Build 456: behind it, serve
       case 'iceboard': { this.ui.openIceBoard(); return true; }
       case 'storeExit': { this.useStairs('storeOut'); return true; }
-      case 'icetruck': { const r = S.isIceCream(it) ? S.truckStock(s, this.selected, MARKET) : it?.kind === 'fuel' ? S.truckFuel(s, this.selected, MARKET) : null; if (!r) { this.ui.openIceTruck(); return true; } if (r.msg) this.ui.toast(r.msg); if (r.float) { const K = MARKET.icetruck; this.addFloat(r.float, K.x + K.w / 2, K.y - 0.4, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; }   // Build 451
+      case 'icetruck': { const r = S.isIceCream(it) ? S.truckStock(s, this.selected, MARKET) : it?.kind === 'fuel' ? S.truckFuel(s, this.selected, MARKET) : null; if (!r) { if (S.atTruck(s, MARKET) && M.marketOpen(s)) this.ui.openIceServe('truck'); else this.ui.openIceTruck(); return true; }   /* Build 456: at the hatch, serve */ if (r.msg) this.ui.toast(r.msg); if (r.float) { const K = MARKET.icetruck; this.addFloat(r.float, K.x + K.w / 2, K.y - 0.4, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; }   // Build 451
       case 'mstore': { const ch = s.market.store; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, o.near.x + 0.5, o.near.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
       case 'seat': {   // Build 127/128: sit on the free seat nearest where you clicked ('seat', not 'bench': that is the breeding bench), facing the fountain; any move stands you up
         const taken = M.seatTaken(s), mx = (this.mouse.x + this.cam.x) / T, seat = M.seatsOf(true).filter(q => q.bench === o.bench && !taken.has(`${q.x},${q.y}`)).sort((a, b) => Math.abs(a.x - mx) - Math.abs(b.x - mx))[0];
@@ -1869,12 +1869,21 @@ export class Game {
   // Build 422: drawn where it is shown, gliding after where it is: a guest is sent the farm every two seconds
   // Build 432: a coop's ground, when you hover it or ask its panel: green, a tile its birds can use; amber, open grass a
   // neighbouring coop has; red, something in the way (a bed, a crop, a machine, a belt, a path). A pen shows all its grass
+  // Build 456: your line: each customer with a patience bar over them, the one at the front with what they want in a bubble
+  drawIceLine(ctx, s, cx, cy, now, drawables, place) {
+    const L = s.icecream?.line; if (L?.place !== place || !L.list.length) return; const u = CONFIG.scale, show = S.onShow(s, place, S.storeFreezers), col = n => show.find(f => f.name === n)?.colours?.[0] || null;
+    L.list.forEach((c, k) => { const p = S.linePos(s, k, MARKET), pat = S.patienceLeft(s, c), f = Math.floor(now / 650 + k) % 5 === 0 ? 1 : 0;
+      drawables.push({ y: p.y, draw: () => { const X = Math.round(p.x * T) - cx, Y = Math.round(p.y * T) - cy; ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(X - 10, Y + 6, 20, 5); ctx.drawImage(villagerSprite(c.v, 'up', f), X - T / 2, Y - PLAYER_H * u + 3 * u, T, PLAYER_H * u);
+        const bw = 12 * u, by = Y - PLAYER_H * u - 2 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(X - bw / 2 - u, by - u, bw + 2 * u, 3 * u); ctx.fillStyle = pat > 0.5 ? '#6ab04c' : pat > 0.25 ? '#e8a33a' : '#d9453d'; ctx.fillRect(X - bw / 2, by, Math.round(bw * pat), u);
+        if (!k) { const im = coneSprite(c.want.map(col)), bx = X + 8 * u, byy = by - 6 * u; ctx.fillStyle = '#fffaf0'; ctx.fillRect(bx, byy, 14 * u, 20 * u); ctx.strokeStyle = '#5a4a36'; ctx.lineWidth = u; ctx.strokeRect(bx, byy, 14 * u, 20 * u); ctx.drawImage(im, bx + u, byy + 2 * u, 12 * u, 16 * u); } } }); });
+  }
   // Build 452: the store's people: the servers behind the counter, and while it sells, customers waiting in front of it
   pushStore(ctx, s, cx, cy, now, drawables) {
     const S0 = s.icecream?.store; if (!S0?.open) return; const u = CONFIG.scale, open = M.marketOpen(s), C = STORE.counter;
     const person = (v, x, y, dir, f = 0) => drawables.push({ y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(x * T) - cx - 10, Math.round(y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, dir, f), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } });
     if (open) for (let k = 0; k < (S0.servers || 0); k++) person([11, 7, 10][k], 3.5 + k * 3, C - 0.35, 'down');
-    const hands = S.storeHands(s, S.behindCounter(s)); if (!open || !hands || !S.storeTubs(s)) return;
+    this.drawIceLine(ctx, s, cx, cy, now, drawables, 'store');   // Build 456: your line
+    const hands = S.storeHands(s, S.behindCounter(s)); if (!open || !hands || !S.storeTubs(s) || !S0.servers) return;
     const rate = S.storeCustomersPerDay(s, !!S.weatherToday(s)?.rain, S.seasonIndex(s), !!S.weatherToday(s)?.heat), n = Math.min(7, 1 + Math.floor(rate / 35));
     for (let k = 0; k < n; k++) { const x = 3.2 + ((k * 3) % 8) * 1.05, y = C + 1.55 + (k % 3) * 0.95, f = Math.floor(now / 700 + k * 1.7) % 4 === 0 ? 1 : 0; person([3, 1, 5, 0, 2, 4, 3][k], x, y, 'up', f); }
   }
@@ -2922,7 +2931,8 @@ export class Game {
     { const Bd = MARKET.butcher, open = /^butcher/.test(this.stairs?.dir || ''), Ls = MARKET.laneSign; drawables.push({ y: Bd.y + Bd.h, draw: () => ctx.drawImage(butcherFrontSprite(open), Bd.x * T - cx, (Bd.y + Bd.h) * T - cy - 72 * u, 80 * u, 72 * u) }); drawables.push({ y: Ls.y + 1, draw: () => ctx.drawImage(roadSignSprite('BUTCHER'), Ls.x * T - cx - 10 * u, (Ls.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // Build 333: the butcher's, down the lane, and a sign at the gap
     if (s.icecream?.truck) { const K = MARKET.icetruck, open = M.marketOpen(s), you = S.atTruck(s, MARKET), selling = open && (s.icecream.server || you), q = selling ? Math.min(3, 1 + Math.floor(S.customersPerDay(s, !!S.weatherToday(s)?.rain, S.seasonIndex(s), !!S.weatherToday(s)?.heat) / 25)) : 0;   // Build 451: the ice cream truck, a little queue at its hatch while it sells
       drawables.push({ y: K.y + K.h, draw: () => ctx.drawImage(iceTruckSprite(open, open && !!s.icecream.server, 0), Math.round(K.x * T - cx), Math.round((K.y + K.h) * T - cy - 44 * u), 64 * u, 44 * u) });
-      for (let k = 0; k < q; k++) { const qx = K.hatch.x - 0.75 * k, qy = K.hatch.y + 0.25 * k, v = [3, 8, 5][k], f = Math.floor(now / 600 + k) % 2 && k ? 1 : 0; drawables.push({ y: qy, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(qx * T) - cx - 10, Math.round(qy * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, 'up', f), Math.round(qx * T - T / 2) - cx, Math.round(qy * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } }); } }
+      this.drawIceLine(ctx, s, cx, cy, now, drawables, 'truck'); const ql = s.icecream.line?.place === 'truck' ? s.icecream.line.list.length : 0;   // Build 456: your line at the hatch
+      for (let k = ql ? q : 0; k < q; k++) { const qx = K.hatch.x - 0.75 * k, qy = K.hatch.y + 0.25 * k, v = [3, 8, 5][k], f = Math.floor(now / 600 + k) % 2 && k ? 1 : 0; drawables.push({ y: qy, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(qx * T) - cx - 10, Math.round(qy * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, 'up', f), Math.round(qx * T - T / 2) - cx, Math.round(qy * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } }); } }
     { const Is = MARKET.icestore, st = s.icecream?.store, open = /^store/.test(this.stairs?.dir || '');   // Build 452: the ice cream store past the butcher's, or its plot
       if (st?.open) drawables.push({ y: Is.y + Is.h, draw: () => ctx.drawImage(iceStoreFrontSprite(open), Is.x * T - cx, (Is.y + Is.h) * T - cy - 72 * u, 80 * u, 72 * u) });
       else drawables.push({ y: Is.y + Is.h, draw: () => ctx.drawImage(iceStorePlotSprite(!!st), Is.x * T - cx, (Is.y + Is.h) * T - cy - 40 * u, 80 * u, 40 * u) }); }

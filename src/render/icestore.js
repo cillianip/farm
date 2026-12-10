@@ -68,3 +68,14 @@ export const iceBoardSprite = () => sprite('isBoard', 16, 28, (P, ctx) => {
   P.rect(0, 1, 16, 16, WOOD[0]); P.rect(1, 2, 14, 14, '#2e3a34'); P.rect(1, 2, 14, 1, '#3e4a44');
   P.rect(3, 4, 7, 1, '#f4f1ea'); P.rect(3, 7, 9, 1, '#f7c6d4'); P.rect(3, 10, 6, 1, '#bfe9da'); P.rect(3, 13, 8, 1, '#f4f1ea'); P.px(12, 4, '#f2c14e');
 });
+// Build 456: a cone (16×26) with up to three scoops stacked on it, each in its flavour's colour (null: an unknown one, grey
+// with a question mark); `empty`, just the wafer
+const hslHex = c => { if (!c) return null; const [h, s0, l] = c, a = s0 * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12, v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
+export function coneSprite(cols = []) {
+  const key = cols.map(c => c ? c.map(v => Math.round(v * 100)).join(',') : 'x').join('|');
+  return sprite(`isCone${key}`, 16, 26, P => {
+    P.rect(4, 14, 8, 2, '#d49a50'); for (let y = 16; y < 25; y++) { const w = Math.max(1, Math.round(8 - (y - 16) * 0.85)), x = 8 - Math.ceil(w / 2); P.rect(x, y, w, 1, (y % 2) ? '#e8b56a' : '#d49a50'); } P.px(6, 17, '#b97a34'); P.px(9, 19, '#b97a34'); P.px(7, 21, '#b97a34');   // the wafer
+    cols.slice(0, 3).forEach((c, k) => { const hx = hslHex(c && [c[0], Math.min(0.6, c[1]), Math.max(0.62, Math.min(0.8, c[2]))]) || '#bdb6aa', dk = hslHex(c && [c[0], Math.min(0.6, c[1]), 0.5]) || '#8a847a', y = 9 - k * 5;
+      P.rect(3, y, 10, 5, hx); P.rect(4, y - 1, 8, 1, hx); P.rect(5, y - 2, 6, 1, hx); P.rect(3, y + 4, 10, 1, dk); P.px(5, y - 1, '#ffffff'); P.px(6, y - 2, '#ffffff'); if (!c) { P.px(8, y, '#4a4a4a'); P.px(7, y + 1, '#4a4a4a'); P.px(8, y + 3, '#4a4a4a'); } });
+  });
+}
