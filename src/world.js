@@ -165,7 +165,7 @@ export const isCaveRow = y => y >= CAVE.y0 && y < CAVE.y0 + CAVE.h;
 // Build 452: the ice cream store's inside, in rows of the farm's map below the cave's (entered from the market, not the farm):
 // a back wall, the work floor (kitchen floor, on the mains), the counter across with a way through at its right end, the
 // customers' side in front of it, and the front wall with the door
-export const STORE = { y0: FARM_H + 8, h: 11, x0: 1, x1: 16, floor0: FARM_H + 10, counter: FARM_H + 15, front: FARM_H + 18, door: 8, pass: 14, board: 2 };
+export const STORE = { y0: FARM_H + 8, h: 10, x0: 1, x1: 13, floor0: FARM_H + 10, counter: FARM_H + 12, front: FARM_H + 17, door: 7, pass: 11, board: 2 };   // Build 454: smaller, the work floor two rows, the customers' side the most of it
 export const isStoreRow = y => y >= STORE.y0 && y < STORE.y0 + STORE.h;
 export const isStoreTile = t => t?.t === 'shop' || t?.t === 'shopwall' || t?.t === 'shopdoor';
 export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); if (t?.t === 'cave' || t?.t === 'shop' || t?.t === 'shopdoor') return false; return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y, !!world.coldroom)); };   // Build 397: and the warehouse's walls

@@ -5177,7 +5177,7 @@ await test('Build 452: the ice cream store: built once the truck has sold 300 tu
   const pr = S.useItem(s, fi, fx, fy); assert.ok(pr.ok, pr.msg); assert.ok(S.machinePowered(s, fx, fy), 'on the mains');
   const fz = Wd.tileAt(w, fx, fy).obj; fz.slots[0] = { kind: 'dish', dish: 'icecream', name: 'Melon ice cream', grade: 4, each: 40, species: Object.keys(s.species)[0], q: 0, colours: [[90, 0.5, 0.7]], made: s.minutes, qty: 10 }; assert.equal(S.storeTubs(s), 10);
   // one server: about 60 customers a day at no hype, under what one serves
-  S.setServers(s, 1); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 8 * 60; for (let k = 0; k < 11 * 12; k++) { s.minutes += 5; S.storeTick(s, 5, { open: true, wet: false, season: 0, earn: () => {} }); }
+  s.player.x = 12.5; s.player.y = STORE.floor0 + 0.5; S.setServers(s, 1); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 8 * 60; for (let k = 0; k < 11 * 12; k++) { s.minutes += 5; S.storeTick(s, 5, { open: true, wet: false, season: 0, earn: () => {} }); }
   let D = s.icecream.shopDay; assert.ok(D.customers >= 55 && D.customers <= 65, `customers ${D.customers}`); assert.equal(D.queue, 0); assert.ok(D.money > 0 && !D.tips);
   // full hype: more than one server can serve, the rest give up the queue; behind the counter you add hands and tips
   s.icecream.hype = 100; fz.slots[0] = { kind: 'dish', dish: 'icecream', name: 'Melon ice cream', grade: 4, each: 40, species: Object.keys(s.species)[0], q: 0, colours: [[90, 0.5, 0.7]], made: s.minutes, qty: 60 }; s.icecream.shopDay = null; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 1440 + 8 * 60; fz.slots[0].made = s.minutes; s.player.x = 5.5; s.player.y = STORE.counter - 0.6; assert.ok(S.behindCounter(s));
