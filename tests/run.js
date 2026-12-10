@@ -5238,12 +5238,12 @@ await test('Build 458: ice cream upgrades: a bigger truck freezer (20 tubs), a p
   const plain = night(40); assert.ok(S.buyIceUp(s, 'sign').ok); const signed = night(40); assert.ok(signed > plain, `the sign (${plain} → ${signed})`); assert.equal(night(0), 50 - U.sign.drift, 'drifts 1 a night');
   assert.ok(s.money < 1e6 - U.freezer.price - U.truckSeats.price - U.sign.price + 1);
 });
-await test('Build 460: an ice cream is priced at what went into it plus a margin: never less than its ingredients, the profit not growing with how dear the fruit is, richer milk and a better grade paying more', () => {
+await test('Build 460: an ice cream is priced at what went into it plus a margin: never less than its ingredients, the profit easing off however dear the fruit is (Build 462), richer milk and a better grade paying more', () => {
   const s = newFarm(39), E = ECON, IC = CONFIG.kitchen.icecream; for (const k of Object.keys(G.WILD_BASES)) { const sp = G.makeSpecies(G.WILD_BASES[k]); sp._k = k; s.species[sp.id] = sp; }
   const by = k => Object.values(s.species).find(x => x._k === k), milk = k => E.salePrice(s, { kind: 'milk', species: by(k).id, q: 0, made: s.minutes });
   const tub = (fruit, mk, g) => { const sp = by(fruit), fW = E.salePrice(s, { species: sp.id, q: 0 }) * IC.fruitG / S.gramsOf(s, sp.id), cost = milk(mk) + 1 + fW; return { cost, price: S.tubPrice(cost, g, S.flavourOf(s, sp.id), S.richOf(milk(mk))) }; };
   const profits = []; for (const f of ['cherry', 'melon', 'saffron', 'strawberry', 'lemon']) { const t = tub(f, 'wheat', 4); assert.ok(t.price > t.cost, f); profits.push(t.price - t.cost); }
-  assert.ok(Math.max(...profits) < IC.margin * 2.5, 'the profit stays in bounds, however dear the fruit'); assert.ok(tub('cherry', 'wheat', 4).price > tub('melon', 'wheat', 4).price, 'dear fruit, dearer scoop');
+  { const tc = tub('cherry', 'wheat', 4), tm = tub('melon', 'wheat', 4), ts = tub('saffron', 'wheat', 4); assert.ok((ts.price - ts.cost) / ts.cost < 0.2 && (tc.price - tc.cost) / tc.cost < (tm.price - tm.cost) / tm.cost, 'Build 462: the profit grows with what went in, but eases off: a small share of a dear tub'); } assert.ok(tub('cherry', 'wheat', 4).price > tub('melon', 'wheat', 4).price, 'dear fruit, dearer scoop');
   const pf = (f, mk, g) => { const t = tub(f, mk, g); return t.price - t.cost; }; assert.ok(pf('melon', 'corn', 4) > pf('melon', 'wheat', 4) * 1.3, 'richer milk, more profit'); assert.ok(pf('melon', 'wheat', 5) > pf('melon', 'wheat', 4) * 1.2, 'Excellent pays more than Fine');
 });
 await test('Build 461: eggs, milk and meat go in a delivery crate by hand (the crate took them, but its click and hover only let crops and packed food through), and tip in from the barrow', async () => {
@@ -5253,6 +5253,14 @@ await test('Build 461: eggs, milk and meat go in a delivery crate by hand (the c
   const s = S.makeModelFarm(), at = S.dcrateTiles(s).find(d => !S.dcrateCount(d.t.obj)), sp = Object.values(s.species).find(q => q.genome.family === 'grain').id; s.player.x = at.x + 0.5; s.player.y = at.y + 1.2;
   s.barrow = s.barrow || S.makeBarrow(); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'egg', species: sp, q: 0, qty: 3 }; const k = S.barrowFoodSlot(s); assert.equal(k, 0, 'the barrow tips eggs');
   assert.ok(S.putInDcrate(s, k, at.x, at.y, 1, s.barrow.slots).ok);
+});
+await test('Build 462: dear ingredients earn a bigger ice cream margin, easing off as every dish does; the morning says when ice cream opens and when the store can be built; the Kitchen supplies sign marks what is new', async () => {
+  const IC = CONFIG.kitchen.icecream, C = await import('../src/catalog.js');
+  const p = c => S.tubPrice(c, 4, 1.3, 0.5) - c; assert.ok(p(171) > p(10) * 1.4, 'a dear tub earns more'); assert.ok(p(1000) / 1000 < p(171) / 171, 'but a smaller share'); assert.ok(p(5) >= IC.margin, 'never under the margin');
+  const s = newFarm(40); s.kitchen = { ...(s.kitchen || {}), on: true }; s.lifetime = 1000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 21 * 60; let r = S.sleep(s, {}); assert.ok(!(r.notes.town || []).some(l => /Ice cream opens/.test(l)));
+  C.markKitchenSeen(s); assert.ok(!C.kitchenFlag(s)); s.lifetime = IC.gate; assert.ok(C.kitchenFlag(s), 'NEW at the sign'); C.markKitchenSeen(s); assert.ok(!C.kitchenFlag(s));
+  r = S.sleep(s, {}); assert.ok(r.notes.town.some(l => /Ice cream opens/.test(l))); r = S.sleep(s, {}); assert.ok(!(r.notes.town || []).some(l => /Ice cream opens/.test(l)), 'once');
+  s.money = 1e6; S.buyTruck(s); s.icecream.sold = IC.store.unlockTubs; r = S.sleep(s, {}); assert.ok(r.notes.town.some(l => /store of your own/.test(l)));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

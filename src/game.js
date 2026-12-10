@@ -38,7 +38,7 @@ const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
 const WHEEL_RINGS = [EMOTES.filter(e => !e.body), EMOTES.filter(e => e.body)], WHEEL_R = [22, 44];   // Build 319: the wheel's rings and their radii, in art pixels
 import { formatMoney, birdValue, salePrice } from './economy.js';
 import { fertLook } from './fertiliser.js';
-import { catalogueFlag, markCatalogueSeen } from './catalog.js';
+import { catalogueFlag, markCatalogueSeen, kitchenFlag, markKitchenSeen } from './catalog.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
 import { cafeChairBacks, cafeTableFront, parasolTop, iceSignSprite, coneSprite, iceStoreFrontSprite, iceStorePlotSprite, shopFloorTile, shopWallTop, shopBackWall, shopFrontWall, iceCounterSprite, iceBoardSprite } from './render/icestore.js';   // Build 452
@@ -553,7 +553,7 @@ export class Game {
     for (const { x, y, t } of S.coldTiles(s)) out.push([t.obj.kind, { x, y, w: 1, h: 1 }, () => this.ui.openCold(x, y), x, y]);   // Build 252
     for (const { x, y } of S.cutboardTiles(s)) out.push(['cutboard', { x, y, w: 1, h: 1 }, () => this.ui.openCutboard(x, y), x, y]);   // Build 251
     for (const { x, y } of S.ovenTiles(s)) out.push(['oven', { x, y, w: 1, h: 1 }, () => this.ui.openOven(x, y), x, y]);
-    for (const { x, y } of S.objTiles(s, 'ksign')) out.push(['ksign', { x, y, w: 1, h: 1 }, () => this.ui.openCatalogue('kitchen'), x, y]);   // Build 236: E on a contract pallet opens the contracts, as its label says
+    for (const { x, y } of S.objTiles(s, 'ksign')) out.push(['ksign', { x, y, w: 1, h: 1 }, () => { markKitchenSeen(s); this.ui.openCatalogue('kitchen'); }, x, y]);   // Build 236: E on a contract pallet opens the contracts, as its label says
     if (s.truck) { out.push(['board', BUILDINGS.board, () => this.ui.openCrate()]); for (const b of S.truckBays(s)) out.push(['truck', S.truckSpotOf(s, b), () => this.ui.openCrate()]); if (s.truck4?.freight) out.push(['freight', S.truckSpotOf(s, 3), () => this.ui.openFreight()]); }   // Build 375: impounded too, to pay the bail   // Build 373: E at the freight bay, its own catalogue
     return out;
   }
@@ -776,7 +776,7 @@ export class Game {
       case 'stove': { if (it?.tool === 'can' || it?.kind === 'salt' || it?.kind === 'slice') { const r = it.tool === 'can' ? S.addWater(s, o.x, o.y, 1) : it.kind === 'salt' ? S.addSalt(s, o.x, o.y, 1) : S.addCroutons(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.6, it.tool === 'can' ? '#8cc6f0' : '#f6c453'); this.sound.play(it.tool === 'can' ? 'water' : 'rackPlace'); this.save(); } else this.ui.openStove(o.x, o.y); return true; }   // Build 262: water from the can, salt, croutons
         if (S.isIngredient(it) || S.meatRefusal(it, true)) { const r = S.addToPot(s, o.x, o.y, this.selected, Infinity); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.6, '#f6c453'); this.sound.play('rackPlace'); this.save(); } return true; } this.ui.openStove(o.x, o.y); return true; }   // Build 242
       case 'dispatch': { if (it?.kind === 'dish') { const r = S.putInDispatch(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; } this.ui.openDispatch(o.x, o.y); return true; }
-      case 'ksign': { this.ui.openCatalogue('kitchen'); return true; }
+      case 'ksign': { markKitchenSeen(s); this.ui.openCatalogue('kitchen'); return true; }   // Build 462: seen
       // Build 248: the bakery
       case 'kettle': case 'packer': case 'mixer': case 'proofer': case 'tunnel': case 'vat': case 'chopper': case 'stockpot': case 'piefill': { const ob = tileAt(s.world, o.x, o.y).obj; if (S.factoryWants(ob, it)) { const r = S.loadFactory(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.8, '#f6c453'); this.sound.play('rackPlace'); this.save(); } return true; } this.ui.openFactory(o.x, o.y); return true; }   // Build 254
       case 'fridge': case 'freezer': { if (S.coldTakes(it)) { const r = S.intoCold(s, o.x, o.y, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.8, '#bfe3f5'); this.sound.play('fridge'); this.save(); } return true; } this.ui.openCold(o.x, o.y); return true; }   // Build 252
@@ -1127,7 +1127,7 @@ export class Game {
     }
     // Build 94: the truck's guide, once, the first time it is parked and you are free to read
     if (s.truck && !this.demo && !(s.guides && s.guides.truck) && !this.ui.openPanel && !this.sleeping && !s.market?.at && !this.action) { (s.guides = s.guides || {}).truck = true; this.ui.openTruckGuide(); this.save(); }
-    this.flagT = (this.flagT || 0) - dt; if (this.flagT <= 0) { this.flagT = 1; const flag = catalogueFlag(s); if (flag && !this.flag) this.flash = 1; this.flag = flag; }   // the catalogue is costly to build: once a second
+    this.flagT = (this.flagT || 0) - dt; if (this.flagT <= 0) { this.flagT = 1; const flag = catalogueFlag(s); if (flag && !this.flag) this.flash = 1; this.flag = flag; if (s.kitchenSeen == null && S.kitchenOpen(s)) markKitchenSeen(s); this.kflag = kitchenFlag(s); }   // the catalogue is costly to build: once a second
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 1.6);
     if (s.freightCut && !this.coop?.visiting && !this.ui.openPanel && !this.sleeping && !this.trip && !s.market?.at && performance.now() - (this.cutWait = this.cutWait || performance.now()) > 4000) { this.startTrainCut(); return; }   // Build 386: the morning the railway opens (after its paper is put down; this is the fallback)
     if (s.notice && !this.coop?.visiting && !this.ui.openPanel && !this.sleeping) { this.ui.toast(s.notice); delete s.notice; this.save(); }   // Build 383: a word from an upgrade of the save, once
@@ -1661,7 +1661,7 @@ export class Game {
           if (S.COLD.includes(o.kind) && !o.off) lamp(sx, sy, live ? null : 'stop', img.height);
           if (o.off) offDot(sx, sy); else if (o.ready || (o.kind === 'crock' && o.stage === 'strain') || (o.kind === 'mill' && S.flourIn(o) >= CONFIG.kitchen.mill.out)) lamp(sx, sy, 'ready', img.height); } }); }
       if (t.obj?.kind === 'dispatch' && !this.kcut?.objs.has(y * w.w + x)) { const n = S.dispatchCount(t.obj), show = n ? Math.min(4, Math.ceil(n / 12)) : 0, cols = []; for (const d of t.obj.items || []) for (let i = 0; i < d.qty && cols.length < show; i += 12) cols.push(crateLook(d)); while (cols.length < show) cols.push(cols[cols.length - 1] || null); drawables.push({ y: y + 1, draw: () => ctx.drawImage(dispatchSprite(cols), sx, sy + T - 18 * CONFIG.scale, T, 18 * CONFIG.scale) }); }   // Build 243: a jar showing for every dozen in it
-      if (t.obj?.kind === 'ksign' && !this.kcut?.objs.has(y * w.w + x)) { const u0 = CONFIG.scale; drawables.push({ y: y + 1, draw: () => ctx.drawImage(roadSignSprite('KITCHEN'), sx - 10 * u0, sy + T - 24 * u0, 36 * u0, 24 * u0) }); }
+      if (t.obj?.kind === 'ksign' && !this.kcut?.objs.has(y * w.w + x)) { const u0 = CONFIG.scale; drawables.push({ y: y + 1, draw: () => { ctx.drawImage(roadSignSprite('KITCHEN'), sx - 10 * u0, sy + T - 24 * u0, 36 * u0, 24 * u0); if (this.kflag) { const bob = Math.round(Math.sin(now / 260) * u0), bx = sx + T / 2 - 12 * u0, by = sy + T - 34 * u0 + bob; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - u0, by - u0, 24 * u0 + 2 * u0, 9 * u0 + 2 * u0); ctx.fillStyle = '#f6c453'; ctx.fillRect(bx, by, 24 * u0, 9 * u0); ctx.fillStyle = '#3b2314'; ctx.font = `${6 * u0}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', bx + 12 * u0, by + 5 * u0); } } }); }   /* Build 462: NEW over it when something has opened in its catalogue */
       if (S.isWaterTower(t.obj)) { const run = S.pumpInFlow(s, x, y); drawables.push({ y: y + 2, draw: () => ctx.drawImage(waterTowerSprite(run ? 1 + Math.floor(now / 180) % 4 : 0), sx, sy + 2 * T - 48 * CONFIG.scale, 2 * T, 48 * CONFIG.scale) }); }   // Build 308
       else if (t.obj?.kind === 'pump') { const lv = t.obj.level || 0, run = fed.has(y * w.w + x) && S.pumpRunning(s, t), H = lv === 1 ? 32 : lv === 2 ? 20 : 16; drawables.push({ y: y + 1, draw: () => ctx.drawImage(pumpSprite(lv, run ? 1 + Math.floor(now / (lv === 1 ? 240 : 180)) % 2 : 0), sx, sy + T - H * CONFIG.scale, T, H * CONFIG.scale) }); }
       if (t.cover && t.tilled && !t.crop) ctx.drawImage(coverSprite((x + y) % 3), sx, sy, T, T);   // a covered bed waiting for a seed

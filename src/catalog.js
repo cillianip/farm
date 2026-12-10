@@ -194,6 +194,11 @@ export function nextTarget(state) {
 export const affordableKey = state => catalog(state).filter(i => i.afford && !i.id.startsWith('seeds:') && !i.id.startsWith('loan:') && !i.id.startsWith('repay:') && !['pipe', 'line', 'belt', 'belt1', 'belt2', 'fuel'].includes(i.id)).map(i => i.id).sort().join(',');
 export function catalogueFlag(state) { const k = affordableKey(state); return k !== '' && k !== (state.catalogueSeen || ''); }
 export function markCatalogueSeen(state) { state.catalogueSeen = affordableKey(state); }
+// Build 462: the Kitchen supplies sign marks what has opened in its catalogue since you last looked (not packs you buy again and again)
+const KIT_PACKS = ['kfloor', 'jars', 'salt', 'breadbags', 'bpaper', 'tubs', 'pieboxes', 'cshelf'];
+export const kitchenOpenKey = state => kitchenOpen(state) ? kitchenItems(state).filter(i => !i.blocked && !KIT_PACKS.includes(i.id)).map(i => i.id).sort().join(',') : '';
+export const kitchenFlag = state => { const k = kitchenOpenKey(state); return k !== '' && state.kitchenSeen != null && k !== state.kitchenSeen; };
+export function markKitchenSeen(state) { state.kitchenSeen = kitchenOpenKey(state); }
 
 // What a basic is good for, so the choice between packets means something.
 export function roles(sp) {

@@ -17,7 +17,7 @@ import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
 import { weightKg } from './measures.js';
-import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf, ripensOf } from './kitchen.js';
+import { kitchenOpen, cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf, ripensOf } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
@@ -2999,6 +2999,9 @@ export function sleep(state, opts = {}) {
   for (const { cp } of allBins(state)) if (!cp.running && !cp.ready && compostCount(state, cp) >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt, cp); composting.add(cp); }   // Build 195: every bin
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
+  { const told = state.told || (state.told = {}), IC = CONFIG.kitchen.icecream;   // Build 462: say when ice cream opens, and when the store can be built
+    if (!told.icecream && (state.lifetime || 0) >= IC.gate && kitchenOpen(state)) { told.icecream = true; note('town', 'Ice cream opens: an ice cream machine and an ice cream truck are in the kitchen catalogue, at the Kitchen supplies sign.'); }
+    if (!told.icestore && (state.icecream?.sold || 0) >= IC.store.unlockTubs && !state.icecream?.store) { told.icestore = true; note('town', `Your ice cream truck has sold ${IC.store.unlockTubs} tubs: a store of your own can be built past the butcher's. Build it from the truck's panel.`); } }
   { const sm = storeMorning(state); if (sm) { report.icestore = sm; note('town', `The ice cream store is built, past the butcher's: walk in at its door. Set machines and freezers on its work floor; tubs in its freezers sell over the counter.${sm.tubs != null ? ` The truck has retired: its freezer stands in the store${sm.tubs ? ` with its ${sm.tubs} ${sm.tubs === 1 ? 'tub' : 'tubs'}` : ''}${sm.fuel ? `, its ${sm.fuel} ${sm.fuel === 1 ? 'can' : 'cans'} of fuel are in the porch chest` : ''}${sm.server ? ', and its server works behind the counter' : ''}.` : ''}`); } }   // Build 452 (Build 455: the truck retires)
   { const cv = caveMorning(state); if (cv) report.cave = cv; const bl = cheeseMorning(state); if (bl) report.cave = { ...(report.cave || {}), blue: bl }; }   // Build 435: the cave dug, or a room of it (Build 436: a wheel gone blue)
   if (state.railBuild && dayOf(state) >= state.railBuild) { delete state.railBuild; state.freightOpen = true; state.freightCut = true; report.railway = true; if (!state.truck4?.freight) { state.truck4 = { level: 0, bed: [], freight: true }; parkTruck(state, 3); } note('town', 'The railway is built: a goods train every few days from the station down the road, and your freight bay in the fourth lane.'); }   // Build 399: bought, then built (ready the morning of its day)

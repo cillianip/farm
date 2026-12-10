@@ -10,6 +10,7 @@ import { salePrice } from './economy.js';
 import { isSpoiled, freshness } from './cold.js';
 import { weightKg } from './measures.js';
 import { lineTick } from './iceserve.js';
+import { gainOn } from './kitchen.js';
 
 const Q = () => CONFIG.kitchen.icecream, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100, sum = l => (l || []).reduce((a, it) => a + it.qty, 0);
 const machineAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'icemachine' ? o : null; };
@@ -49,7 +50,8 @@ export const flavourOf = (state, species) => Math.min(Q().flavourMax, 0.5 + (sta
 // Build 460: richer milk makes a creamier ice cream: its worth over a plain wheat-fed bottle's, a share of it, to `richMax`
 export const richOf = milkW => Math.max(0, Math.min(Q().richMax, (milkW - Q().plainMilk) / Q().richSpan));
 // Build 460: a tub's price: what went into it, paid back in full, and the maker's margin on top (by grade, the fruit's sweetness, the milk's richness)
-export const tubPrice = (cost, grade, flav, rich) => r2(cost + Q().margin * Q().grade[grade] * flav * (1 + rich));
+// Build 462: the margin grows with what went into it as every dish's does (gainOn: in full to the knee, easing off above), never under `margin`
+export const tubPrice = (cost, grade, flav, rich) => r2(cost + Math.max(Q().margin, Q().dearShare * gainOn(cost)) * Q().grade[grade] * flav * (1 + rich));
 const take = (list, n) => { const out = []; while (n > 0 && list.length) { const e = list[0], k = Math.min(n, e.qty); out.push({ ...e, qty: k }); e.qty -= k; n -= k; if (!e.qty) list.shift(); } return out; };
 const takeFruit = (list, grams) => { const out = []; while (grams > 0.5 && list.length) { const e = list[0], k = Math.min(e.qty, Math.ceil(grams / e.g)); out.push({ ...e, qty: k }); e.qty -= k; grams -= k * e.g; if (!e.qty) list.shift(); } return out; };
 export function iceStop(state, x, y, auto = false) {
