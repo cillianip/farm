@@ -24,6 +24,9 @@ export const newBarn = () => ({ kind: 'barn', herd: [], milk: [], feed: [] });
 // back to it (o.big). A barn from before it that had no room to grow stays on its one tile, as it was.
 export const BARN_TILES = [[0, 0], [1, 0], [0, 1], [1, 1]];
 export const isBarnPart = o => o?.kind === 'barnpart';
+// Build 471: in reach of a four-tile barn is in reach of any of its tiles (it measured from the top-left one, so at its doors
+// you were too far to take the milk)
+export const barnReach = (state, x, y) => tileAt(state.world, x, y)?.obj?.big ? BARN_TILES.some(([dx, dy]) => inReach(state, x + dx, y + dy)) : inReach(state, x, y);
 export function barnAnchor(state, x, y) { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'barn' ? { x, y } : isBarnPart(o) ? { x: o.ax, y: o.ay } : null; }
 export function barnFits(state, x, y, ok) { for (const [dx, dy] of BARN_TILES) if (!ok(x + dx, y + dy, tileAt(state.world, x + dx, y + dy))) return false; return true; }
 export function setBarnParts(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return; o.big = true; for (const [dx, dy] of BARN_TILES) if (dx || dy) { const t = tileAt(state.world, x + dx, y + dy); t.tilled = false; t.fert = null; t.obj = { kind: 'barnpart', ax: x, ay: y }; } }
@@ -98,7 +101,7 @@ export function barnView(state, x, y) {
 // by hand: grain into the trough, a cow into the barn, the milk into your pockets
 export function feedBarn(state, slotIndex, x, y, n = Infinity) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'barn') return fail('');
-  if (!inReach(state, x, y)) return fail('Too far');
+  if (!barnReach(state, x, y)) return fail('Too far');
   if (!cowFood(state, it)) return fail('Cows eat grain here: corn, wheat, barley and what is bred from them');
   const room = C().troughHolds - troughIn(o); if (room <= 0) return fail(`The trough holds ${C().troughHolds}: a feeder holds more`);
   o.feed = o.feed || []; const take = Math.min(n, it.qty, room); addPile(o.feed, it, take); removeFromSlot(state.inventory, slotIndex, take);
@@ -106,7 +109,7 @@ export function feedBarn(state, slotIndex, x, y, n = Infinity) {
 }
 export function addCow(state, slotIndex, x, y) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'barn' || (it?.kind !== 'cow' && it?.kind !== 'bull')) return fail('');
-  if (!inReach(state, x, y)) return fail('Too far');
+  if (!barnReach(state, x, y)) return fail('Too far');
   if (o.herd.length >= C().perBarn) return fail(`A barn houses ${C().perBarn} cattle`);
   removeFromSlot(state.inventory, slotIndex, 1); o.born = (o.born || 0) + 1;
   const BF = CONFIG.beef;   // Build 370: a bought beast's meals before your farm count as plain feed
@@ -115,7 +118,7 @@ export function addCow(state, slotIndex, x, y) {
 }
 export function takeMilk(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('');
-  if (!inReach(state, x, y)) return fail('Too far');
+  if (!barnReach(state, x, y)) return fail('Too far');
   if (!milkIn(o)) return fail(o.herd.length ? 'No milk yet: the cows are milked in the night' : 'No cattle yet: cows come from the catalogue');
   let got = 0; for (const m of o.milk) { const left = addItem(state.inventory, { kind: 'milk', species: m.species, q: m.q || 0, made: m.made, qty: m.qty }); got += m.qty - left; m.qty = left; }
   o.milk = o.milk.filter(m => m.qty > 0);

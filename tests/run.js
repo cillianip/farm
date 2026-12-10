@@ -5364,6 +5364,15 @@ await test('Build 470: in co-op a parcel opens for whoever ordered it (it went t
   const x = at % W.w, y = Math.floor(at / W.w); W.tiles[at].obj = { kind: 'coop', hens: [], eggs: [{ species: Object.keys(s.species)[0], q: 0, qty: 5 }] }; s.player.x = x + 0.5; s.player.y = y + 1.3;
   assert.ok(S.takeEgg(s, x, y, 0).ok); assert.equal(W.tiles[at].obj.eggs[0].qty, 4); assert.ok(S.takeEgg(s, x, y, 0, true).ok); assert.equal(W.tiles[at].obj.eggs.length, 0);
 });
+await test('Build 471: a four-tile barn is in reach from any of its tiles (milk at its doors); a guest\'s Show me and Show on the farm go to the guest\'s screen', async () => {
+  const s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; const bx = X + 3, by = Y + 3;
+  for (let y = by - 3; y <= by + 4; y++) for (let x = bx - 3; x <= bx + 4; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  tile(bx, by).obj = { kind: 'barn', herd: [], milk: [{ species: Object.keys(s.species)[0], q: 0, made: s.minutes, qty: 2 }], feed: [] }; S.setBarnParts(s, bx, by);
+  s.player.x = bx + 1; s.player.y = by + 2.8; assert.ok(!S.inReach(s, bx, by), 'from the top-left tile, too far'); assert.ok(S.barnReach(s, bx, by)); const r = S.takeMilk(s, bx, by); assert.ok(r.ok, r.msg);
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
+  assert.ok(/if \(g\.guest\) g\.guest\.link\.send\(\{ t: 'point'/.test(ui) && /m\.t === 'point'/.test(coop), 'Show me');
+  assert.equal((ui.match(/if \(g\.guest\) g\.guest\.link\.send\(\{ t: 'ground'/g) || []).length, 2, 'coop and barn'); assert.ok(/m\.t === 'ground'/.test(coop));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
