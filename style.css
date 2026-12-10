@@ -1035,3 +1035,30 @@ button.small.done { background: #cfe6a8; }
 .sv-cone { width: 130px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; background: #efdcb0; border: 2px solid #c9a86c; }
 .sv-cone canvas { image-rendering: pixelated; } .sv-price { font-size: 12px; font-weight: bold; }
 .sv-foot { margin: 8px 0 6px; font-size: 10px; color: #7a6248; }
+/* Build 457: the ice cream panels in pictures */
+.vk-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; align-items: stretch; }
+.vk-card { background: #efdcb0; border: 2px solid #c9a86c; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
+.vk-card.vk-wide { flex: 1 1 260px; }
+.vk-h { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: #7a6248; }
+.vk-big { font-size: 20px; font-weight: bold; color: #3b2314; line-height: 1.1; }
+.vk-card small { font-size: 9px; color: #7a6248; } .vk-card small.warn, .vk-st small.warn { color: #c0392b; }
+.vk-bar { height: 8px; background: #d9c9a8; border: 2px solid #5a4a36; } .vk-bar i { display: block; height: 100%; }
+.vk-pips { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; max-width: 270px; }
+.vk-pips canvas, .vk-pips img { image-rendering: pixelated; } .vk-off { opacity: 0.22; filter: grayscale(1); }
+.vk-tubs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vk-tub { display: flex; flex-direction: column; align-items: center; font-size: 10px; font-weight: bold; } .vk-tub canvas, .vk-tub img { image-rendering: pixelated; }
+.vk-badge { margin-left: auto; background: #7fcfb4; color: #1f4a3c; border: 2px solid #4f9e86; padding: 2px 6px; font-size: 10px; font-weight: bold; }
+.vk-staff { display: flex; gap: 8px; flex-wrap: wrap; }
+.vk-person { display: flex; flex-direction: column; align-items: center; width: 74px; padding: 4px; background: #f6ead0; border: 2px solid #c9a86c; }
+.vk-person canvas { image-rendering: pixelated; } .vk-person.vk-empty { border-style: dashed; opacity: 0.75; }
+.vk-person.vk-click { cursor: pointer; } .vk-person.vk-click:hover { border-color: #5a4a36; }
+.vk-person.vk-maker { margin-left: 12px; }
+.vk-pl { font-size: 10px; font-weight: bold; text-align: center; }
+.vk-stock { display: flex; gap: 10px; } .vk-st { display: flex; flex-direction: column; align-items: center; font-size: 11px; } .vk-st canvas, .vk-st img { image-rendering: pixelated; }
+.vk-shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.vk-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: #efdcb0; border: 2px solid #c9a86c; } .vk-item canvas, .vk-item img { image-rendering: pixelated; }
+.vk-price { font-size: 12px; font-weight: bold; }
+.vk-make { border-color: #f08aa6; }
+.vk-churn { height: 22px; }
+.vk-ends { display: flex; justify-content: space-between; font-size: 9px; color: #7a6248; }
+.vk-hype .vk-big { color: #c95f7d; }
