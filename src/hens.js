@@ -184,12 +184,33 @@ export function feederTake(state, o, load) {
 export const HEN_LEG = 12;   // game minutes a leg: walking the first `walk` of it
 const HEN_WALK = 0.4;
 export const hensOut = state => { const h = (state.minutes / 60) % 24; return h >= 6 && h < 20; };
+// Build 466: the ground a bird may stand on (its roam, or its pen's grass), and the way she walks across it from one spot to
+// the next: across then up or down as before when that stays on her ground, else up or down then across, else the way a
+// search finds through it, tile by tile. A fence is never on her ground, so she never walks through one.
+const GROUND = new WeakMap(), WAYS = new Map();
+export const birdGround = tiles => { let g = GROUND.get(tiles); if (!g) GROUND.set(tiles, g = new Set(tiles)); return g; };
+function henWay(state, tiles, a, b) {
+  if (!tiles?.length) return [a, b];
+  const W = state.world.w, G = birdGround(tiles), on = (x, y) => G.has(Math.floor(y) * W + Math.floor(x));
+  const clear = (x0, y0, x1, y1) => { const sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0); for (let x = Math.floor(x0); ; x += sx) { if (!on(x + 0.5, y0)) return false; if (x === Math.floor(x1) || !sx) break; } for (let y = Math.floor(y0); ; y += sy) { if (!on(x1, y + 0.5)) return false; if (y === Math.floor(y1) || !sy) break; } return true; };
+  if (clear(a.x, a.y, b.x, b.y)) return [a, { x: b.x, y: a.y }, b];
+  if (clear(b.x, b.y, a.x, a.y)) return [a, { x: a.x, y: b.y }, b];
+  const key = `${Math.floor(a.x)},${Math.floor(a.y)}>${Math.floor(b.x)},${Math.floor(b.y)}`; let way = WAYS.get(tiles)?.get(key);
+  if (!way) { const from = Math.floor(a.y) * W + Math.floor(a.x), to = Math.floor(b.y) * W + Math.floor(b.x), back = new Map([[from, -1]]), q = [from];
+    for (let qi = 0; qi < q.length && !back.has(to); qi++) { const k = q[qi]; for (const nk of [k - W, k + 1, k + W, k - 1]) if (G.has(nk) && !back.has(nk) && Math.abs((nk % W) - (k % W)) <= 1) { back.set(nk, k); q.push(nk); } }
+    way = []; if (back.has(to)) for (let k = back.get(to); k !== from && k !== -1; k = back.get(k)) way.unshift({ x: k % W + 0.5, y: Math.floor(k / W) + 0.65 });
+    if (!WAYS.has(tiles)) { if (WAYS.size > 200) WAYS.clear(); WAYS.set(tiles, new Map()); } WAYS.get(tiles).set(key, way); }
+  // tile to tile: across to each tile's middle, then up or down, so every leg stays on her ground
+  const out = [a]; let cur = a; for (const m of [...way, b]) { if (Math.abs(m.x - cur.x) > 0.001 && Math.abs(m.y - cur.y) > 0.001) out.push(Math.floor(m.y) === Math.floor(cur.y) || !on(m.x, cur.y) ? { x: cur.x, y: m.y } : { x: m.x, y: cur.y }); out.push(m); cur = m; }
+  return out;
+}
 export function henPos(state, cx, cy, i, tiles, minutes = state.minutes) {
   const w = state.world, t = minutes + (hashString(`${cx},${cy},${i}`) % 100) / 100 * HEN_LEG, L = Math.floor(t / HEN_LEG), f = t / HEN_LEG - L;
-  const spot = l => { if (!tiles?.length) return { x: cx + 0.5, y: cy + 1.1 }; const h = hashString(`hen${cx},${cy},${i},${l}`), k = tiles[h % tiles.length]; return { x: k % w.w + 0.25 + ((h >> 8) % 50) / 100, y: Math.floor(k / w.w) + 0.45 + ((h >> 16) % 45) / 100 }; };
-  const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, d = Math.abs(dx) + Math.abs(dy);
+  const spot = l => { if (!tiles?.length) return { x: cx + 0.5, y: cy + 1.1 }; const h = hashString(`hen${cx},${cy},${i},${l}`), k = tiles[h % tiles.length]; return { x: k % w.w + 0.25 + ((h >>> 8) % 50) / 100, y: Math.floor(k / w.w) + 0.45 + ((h >>> 16) % 45) / 100 }; };   // Build 466: >>> (a big hash went negative and stood her a quarter tile over, on a fence)
+  const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, pts = henWay(state, tiles, a, b), d = pts.reduce((s2, q, j) => j ? s2 + Math.abs(q.x - pts[j - 1].x) + Math.abs(q.y - pts[j - 1].y) : 0, 0);
   let x = b.x, y = b.y, walking = false, prog = 0, face = dx > 0.05 ? 1 : dx < -0.05 ? -1 : (hashString(`f${cx},${cy},${i},${L}`) % 2 ? 1 : -1);
-  if (f < HEN_WALK && d > 0.05) { prog = f / HEN_WALK * d; walking = true; if (prog < Math.abs(dx)) { x = a.x + Math.sign(dx) * prog; y = a.y; } else { x = b.x; y = a.y + Math.sign(dy) * (prog - Math.abs(dx)); } }
+  if (f < HEN_WALK && d > 0.05) { prog = f / HEN_WALK * d; walking = true; let left = prog;   // Build 466: along her way, leg by leg (each straight across or up and down)
+    for (let j = 1; j < pts.length; j++) { const p0 = pts[j - 1], p1 = pts[j], seg = Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y); if (left <= seg || j === pts.length - 1) { const u = seg ? Math.min(1, left / seg) : 1; x = p0.x + (p1.x - p0.x) * u; y = p0.y + (p1.y - p0.y) * u; if (Math.abs(p1.x - p0.x) > 0.01) face = p1.x > p0.x ? 1 : -1; break; } left -= seg; } }
   const step = Math.floor(prog * 6) % 2, h2 = hashString(`p${cx},${cy},${i},${L}`), hr = (minutes / 60) % 24, still = Math.max(0, (f - HEN_WALK) / (1 - HEN_WALK));
   // Build 428: standing, she does one thing a leg: pecks (most often), scratches the ground, has a flap, preens, or at midday bathes in the dust
   const k = h2 % 10, act = walking ? 'walk' : k < 4 ? 'peck' : k < 6 ? 'scratch' : k === 6 ? 'flap' : k === 7 ? 'preen' : hr >= 11 && hr < 16 ? 'dust' : 'peck';

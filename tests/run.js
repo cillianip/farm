@@ -5290,6 +5290,20 @@ await test('Build 465: the compost bin opens again (its help used a name ui.js n
   for (const id of ['pie', 'pieboxes', 'cave', 'icemachine', 'icetruck']) assert.ok(ui.includes(`item.id === '${id}' ?`), id + ' has a catalogue icon');
   assert.ok(game.includes('wd = img.width * CONFIG.scale;'), 'a carried crate is not squeezed thin');
 });
+await test('Build 466: hens in an L-shaped pen walk round the corner, never over a fence (their way stays on their grass)', async () => {
+  const s = newFarm(26), W = s.world, T = (x, y) => W.tiles[y * W.w + x], Wd = await import('../src/world.js');
+  const ok = (x, y) => T(x, y) && !T(x, y).track && Wd.isCleared(W, x, y) && !Wd.inVanYard(x, y) && !Wd.inBayGround(x, y) && ['grass', 'soil'].includes(T(x, y).t); let x0 = -1, y0 = -1;
+  for (let y = 1; y < W.h - 10 && x0 < 0; y++) for (let x = 1; x < W.w - 10 && x0 < 0; x++) { let good = true; for (let yy = y; yy <= y + 6 && good; yy++) for (let xx = x; xx <= x + 6 && good; xx++) good = ok(xx, yy); if (good) { x0 = x; y0 = y; } }
+  assert.ok(x0 >= 0, 'a clear patch');
+  for (let y = y0; y <= y0 + 6; y++) for (let x = x0; x <= x0 + 6; x++) { const t = T(x, y); t.t = 'grass'; t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  const F = (x, y) => { T(x0 + x, y0 + y).obj = { kind: 'fence' }; };
+  for (let k = 0; k <= 6; k++) { F(k, 0); F(k, 6); F(0, k); F(6, k); } for (let k = 0; k <= 3; k++) { F(k, 3); F(3, 3 + k); }   // the bottom-left corner fenced off: an L of grass
+  const hens = Array.from({ length: 6 }, (_, i) => ({ look: i % 3, born: 0, meals: 6 })); T(x0 + 5, y0 + 1).obj = { kind: 'coop', hens, eggs: [], feed: [] }; s.beltRev = (s.beltRev || 0) + 1;
+  const F2 = S.flockAt(s, x0 + 5, y0 + 1); assert.ok(F2.pen, 'a pen'); const tiles = S.roamOf(s).get((y0 + 1) * W.w + x0 + 5), G = new Set(tiles);
+  assert.ok(tiles.some(k => k % W.w <= x0 + 2 && Math.floor(k / W.w) <= y0 + 2) && tiles.some(k => k % W.w >= x0 + 4 && Math.floor(k / W.w) >= y0 + 4), 'grass both ends of the L');
+  let off = 0, walks = 0; for (let m = 0; m < 2000; m += 0.5) for (let i = 0; i < 6; i++) { const p = S.henPos(s, x0 + 5, y0 + 1, i, tiles, 6 * 60 + m); if (p.walking) walks++; if (!G.has(Math.floor(p.y) * W.w + Math.floor(p.x))) off++; }
+  assert.ok(walks > 100, 'they walk about'); assert.equal(off, 0, 'never off their grass');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

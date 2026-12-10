@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 466, lines: ["Fixed: hens walked through fences: they walk round the corner of a pen now", "Fixed: a hen could stand a little over the edge of her ground, on a fence", "Grain in hand, or walking at them, never pushes a bird over a fence"] },
   { build: 465, lines: ["Fixed: the compost bin would not open", "Fixed: a carried crate looked stretched", "The map shows fences, coops and barns as themselves, not as machines", "Icons for pies, pie boxes, the cheese cave and the ice cream machine and truck", "The coop's panel: room, grain, guard and chicks as cards", "Joke corner in the morning paper"] },
   { build: 464, lines: ["A step with the move keys stops what you are doing: nothing is done"] },
   { build: 463, lines: ["A new rare trait, the corm. Saffron has it: it sets no seed (the rack won't", "dry it), regrows after picking, now and then gives a corm to plant, is picked", "by hand only, and sells for more. Bred crops can pass it on"] },
