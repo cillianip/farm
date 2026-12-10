@@ -1065,3 +1065,11 @@ button.small.done { background: #cfe6a8; }
 .vk-item.vk-have { opacity: 0.7; border-color: #7fcfb4; } .vk-item small { font-size: 9px; color: #7a6248; text-align: center; }
 .vk-shop.vk-ups { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); margin-bottom: 0; } .vk-up { padding: 4px; gap: 2px; } .vk-up canvas, .vk-up img { max-height: 34px; width: auto; }
 .vk-card .vk-person { width: 64px; }
+/* Build 465: the coop at a glance: a bird's name over its numbers, and the coop's state in cards */
+.hen-card .hen-name { font-size: 11px; font-weight: bold; color: #3b2314; text-align: center; }
+.hen-card .hen-btns button { white-space: nowrap; }
+.coop-cards .vk-card { flex: 1 1 0; min-width: 104px; }
+.coop-cards .vk-card button { margin-top: auto; align-self: flex-start; }
+.vk-big small { font-size: 10px; font-weight: normal; color: #7a6248; }
+.coop-cards .vk-big { font-size: 16px; }
+.np-joke i { color: #6b4a2a; }   /* Build 465: the morning's joke */

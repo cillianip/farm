@@ -5281,6 +5281,15 @@ await test('Build 464: a step (a fresh press of a move key, not a held one repea
   const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(/this\.keys\.add\(k\); if \(!e\.repeat && this\.action && !this\.coop\?\.visiting\) \{ this\.action = null;/.test(src), 'the move keys stop an action');
 });
+await test('Build 465: the compost bin opens again (its help used a name ui.js no longer imported); a farm joke a morning, none twice in a run; fences on the map; kitchen icons; a carried thing keeps its width', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), ui = rd('ui.js'), game = rd('game.js'), map = rd('render/farmmap.js');
+  assert.ok(!/growRealMinutes/.test(ui), 'the compost help says hours, with nothing it cannot reach');
+  const s = newFarm(7), seen = new Set(); for (let d = 1; d <= 42; d++) { const [q, a] = S.valleyJoke(s, d); assert.ok(q.endsWith('?') && a, 'a question and its answer'); seen.add(q); } assert.equal(seen.size, 42, 'all 42 before one comes round again');
+  assert.deepEqual(S.valleyJoke(s, 5), S.valleyJoke(newFarm(7), 5), 'the same farm, the same joke');
+  assert.ok(/const ANIMAL = \['fence', 'fgate', 'coop', 'barn', 'feeder'\]/.test(map) && /!ANIMAL\.includes\(t\.obj\.kind\)/.test(map), 'fences, coops and barns are not machines on the map');
+  for (const id of ['pie', 'pieboxes', 'cave', 'icemachine', 'icetruck']) assert.ok(ui.includes(`item.id === '${id}' ?`), id + ' has a catalogue icon');
+  assert.ok(game.includes('wd = img.width * CONFIG.scale;'), 'a carried crate is not squeezed thin');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -154,5 +154,55 @@ export function valleyNews(state, day, n = 2) {
   while (out.length < n && used.size < ODDS.length) { const i = Math.floor(r() * ODDS.length); if (used.has(i)) continue; used.add(i); out.push(fill(state, ODDS[i], r)); }
   return out;
 }
+// Build 465: a joke at the foot of the valley news, one a morning; the paper runs through them all before it repeats one
+const JOKES = [
+  ['Why did the scarecrow win a prize?', 'He was outstanding in his field.'],
+  ['What do you call a cow with no legs?', 'Ground beef.'],
+  ['Why do cows wear bells?', 'Their horns don\'t work.'],
+  ['What do you call a sleeping bull?', 'A bulldozer.'],
+  ['Why did the chicken join a band?', 'It had the drumsticks.'],
+  ['What do you get from a pampered cow?', 'Spoiled milk.'],
+  ['Why don\'t eggs tell jokes?', 'They\'d crack each other up.'],
+  ['What did the big flower say to the little one?', 'Hi, bud!'],
+  ['Why did the tomato blush?', 'It saw the salad dressing.'],
+  ['What do you call a cow in an earthquake?', 'A milkshake.'],
+  ['What did the corn say when it was praised?', 'Aw, shucks.'],
+  ['What do you call a chicken staring at lettuce?', 'A chicken sees a salad.'],
+  ['Why are potatoes good detectives?', 'They keep their eyes peeled.'],
+  ['How do you fix a broken tomato?', 'Tomato paste.'],
+  ['Why did the cow cross the road?', 'To get to the udder side.'],
+  ['What did the lettuce say to the celery?', 'Quit stalking me.'],
+  ['What do you call a pea that rolls off the plate?', 'An escapea.'],
+  ['Why did the farmer ride his horse to town?', 'It was too heavy to carry.'],
+  ['What\'s orange and sounds like a parrot?', 'A carrot.'],
+  ['Why did the hen sit on the axe?', 'She wanted to hatchet.'],
+  ['What do you call a bee that can\'t decide?', 'A maybe.'],
+  ['Why do bees have sticky hair?', 'They use honeycombs.'],
+  ['What do ducks say at the market?', 'Put it on my bill.'],
+  ['How does a farmer count the cows?', 'With a cowculator.'],
+  ['Why was the mushroom asked to every party?', 'He was a fungi.'],
+  ['What comes up when you plant kisses?', 'Tulips.'],
+  ['What is a scarecrow\'s favourite fruit?', 'Straw-berries.'],
+  ['Why was the pony sent to its room?', 'It kept horsing around.'],
+  ['Why did the farmer bury money in the field?', 'To make the soil rich.'],
+  ['Which vegetable is cool, but not that cool?', 'Rad-ish.'],
+  ['What did the grape do when it was stepped on?', 'Let out a little wine.'],
+  ['What is a sheep\'s favourite game?', 'Baa-dminton.'],
+  ['Why did the hen cross the playground?', 'To get to the other slide.'],
+  ['What did the baby corn ask the mother corn?', 'Where\'s pop corn?'],
+  ['Why don\'t melons get married?', 'They cantaloupe.'],
+  ['What do you call a pig that knows karate?', 'A pork chop.'],
+  ['Why did the beet blush?', 'It saw the turnip.'],
+  ['What did one field say to the other?', 'Let\'s meet in the middle.'],
+  ['How do you make a field laugh?', 'Tell it corny jokes.'],
+  ['Why do pumpkins sit on porches?', 'They have no hands to knock.'],
+  ['What did the farmer give his wife on their anniversary?', 'Hogs and kisses.'],
+  ['Why did the goat cross the field?', 'It herd there was free grass.'],
+];
+export function valleyJoke(state, day) {
+  const r = pick(state, 0, 'jokes'), order = JOKES.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return JOKES[order[(Math.max(1, day) - 1) % JOKES.length]];
+}
 // a headline for a night with no story of its own
 export function quietHead(state, day) { const r = pick(state, day, 'quiet'); return QUIET[Math.floor(r() * QUIET.length)]; }
