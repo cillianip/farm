@@ -62,7 +62,13 @@ export const GENES = [
   // Build 440: how it grows, for the look: a grain's head upright (wheat, 0), bearded (barley), an open spray (oats) or
   // hanging (rice, 1); a leafy head firm (cabbage, 0) or loose leaves (spinach, 1). Last, so older crosses come out the same
   { k: 'habit', type: 'num', noId: true, def: 0 },
+  // Build 463: the corm, saffron's (a rare trait, kept as a gene so it is not in the id): it sets no seed (the seed rack won't take
+  // it), regrows from its corm after picking, now and then gives a corm to plant (genetics.corm.drop), is too delicate for a
+  // picker, and sells for more (its rarity). Inherited as the rare traits are (three in four from two, one in four from one,
+  // seldom from neither, across families), on dice of its own so every other cross comes out as before
+  { k: 'corm', type: 'num', noId: true, def: 0, w: v => v >= 0.5 ? CONFIG.genetics.corm.weight : 0 },
 ];
+export const hasCorm = g => (g?.corm || 0) >= 0.5;
 export const warmthGrowth = (g, season) => 1 + (g?.warmth || 0) * (CONFIG.seasons.warmth?.[season] || 0);
 // Scoville from the heat gene: none at 0, the chilli's 0.45 about 15,000 (a hot cayenne), 0.8 about 400,000, 1 about 2.5 million
 export const scoville = h => !(h > 0.02) ? 0 : (v => v < 1000 ? Math.round(v / 10) * 10 : v < 100000 ? Math.round(v / 100) * 100 : Math.round(v / 1000) * 1000)(228.6 * (Math.exp(9.3 * h) - 1));
@@ -300,7 +306,7 @@ export const WILD_BASES = {
   // Build 430: nine more, each with a job of its own: saffron (one a plant, slow, fragile, a spice worth a fortune), rice
   // (the thirstiest crop), oats (a cold-loving grain), grape (the sweetest), pear (two a pick, big and dear), rhubarb (the
   // sourest, cold-loving, regrows), sweet potato (the sweet root), ginger (a little heat), spinach (the quickest)
-  saffron: { ...BASE, family: 'flower', archetype: 'head', elongation: 0.5, width: 0.3, hue1: 275, sat1: 0.5, light1: 0.72, hue2: 12, sat2: 0.95, light2: 0.5, pattern: 'gradient', top: 'none', leafShape: 'blade', leafHue: 105, height: 0.25, count: 1, growHours: 48, size: 0.12, thirst: 0.4, hardiness: 0.15, sugar: 0.15, skin: 0.3, spice: 1 },
+  saffron: { ...BASE, family: 'flower', archetype: 'head', elongation: 0.5, width: 0.3, hue1: 275, sat1: 0.5, light1: 0.72, hue2: 12, sat2: 0.95, light2: 0.5, pattern: 'gradient', top: 'none', leafShape: 'blade', leafHue: 105, height: 0.25, count: 1, growHours: 48, size: 0.12, thirst: 0.4, hardiness: 0.15, sugar: 0.15, skin: 0.3, spice: 1, corm: 1 },
   rice: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.85, width: 0.3, hue1: 48, sat1: 0.45, light1: 0.78, hue2: 55, sat2: 0.5, light2: 0.6, top: 'none', leafShape: 'blade', leafHue: 100, height: 0.7, count: 4, growHours: 16, size: 0.25, thirst: 0.95, hardiness: 0.6, sugar: 0.25, skin: 0.6, warmth: 0.4, habit: 0.95 },
   oats: { ...BASE, family: 'grain', archetype: 'head', elongation: 0.75, width: 0.35, hue1: 42, sat1: 0.35, light1: 0.72, hue2: 35, sat2: 0.4, light2: 0.55, top: 'none', leafShape: 'blade', leafHue: 95, height: 0.75, count: 3, growHours: 16, size: 0.28, thirst: 0.35, hardiness: 0.9, sugar: 0.4, skin: 0.7, warmth: -0.5, habit: 0.65 },
   grape: { ...BASE, family: 'vine', archetype: 'cluster', elongation: 0.6, width: 0.5, hue1: 285, sat1: 0.5, light1: 0.35, hue2: 300, sat2: 0.4, light2: 0.5, top: 'stem', leafShape: 'round', leafHue: 110, leafDensity: 0.7, height: 0.8, count: 3, growHours: 26, size: 0.3, regrow: true, ripeHours: 24, thirst: 0.35, hardiness: 0.5, warmth: 0.5, sugar: 0.98, skin: 0.3 },
@@ -320,7 +326,7 @@ export function wildSpecies(rng, baseKey = rng.pick(Object.keys(WILD_BASES))) {
   const base = WILD_BASES[baseKey], J = CONFIG.wild;
   const g = { ...base, traits: {} };
   for (const spec of GENES) {
-    if (spec.type !== 'num' || (spec.k === 'heat' && !base.heat) || (spec.k === 'warmth' && !base.warmth)) continue;   // Build 192: a bird never brings heat to a crop that has none (Build 271: nor warmth)
+    if (spec.type !== 'num' || (spec.k === 'heat' && !base.heat) || (spec.k === 'warmth' && !base.warmth) || spec.k === 'corm') continue;   // Build 463: nor a corm (a bird's saffron keeps its own)   // Build 192: a bird never brings heat to a crop that has none (Build 271: nor warmth)
     const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;
     const jit = spec.k === 'growHours' ? J.growJitter * base.growHours : J.numericJitter * (spec.wrap ? 30 : range);
     g[spec.k] = base[spec.k] + rng.gauss() * jit * 0.5;
@@ -362,6 +368,7 @@ export function cross(a, b, seed, opts = {}) {
       from = r() < 0.5 ? 'A' : 'B'; v = from === 'A' ? va : vb;
       if (r.chance(mutChance)) { before = v; v = !v; mutations.push(spec.k); mutationMass += 1; }
     } else if ((spec.k === 'heat' && !(va > 0) && !(vb > 0)) || ((spec.k === 'warmth' || spec.k === 'habit') && !va && !vb)) { from = 'A'; v = 0;   // Build 192: no heat in either parent, none in the child (Build 271: nor warmth; Build 430: warmth can be below 0)
+    } else if (spec.k === 'corm') { const n = (va >= 0.5 ? 1 : 0) + (vb >= 0.5 ? 1 : 0), p = n === 2 ? G.rareInheritBoth : n === 1 ? G.rareInheritOne : A.family !== B.family ? G.rareGainChance * G.rareGainCrossFamilyBonus * (opts.mutationBonus || 1) : 0; from = n === 2 || !n ? 'blend' : va >= 0.5 ? 'A' : 'B'; v = p && makeRng(seed ^ 0x6c8e9cf5).chance(p) ? 1 : 0; if (v && !n) { mutations.push('trait:corm'); mutationMass += 1.5; }   // Build 463
     } else if (spec.k === 'spice') { from = 'blend'; v = Math.min(va || 0, vb || 0) * r.range(0.9, 1.05);   // Build 430: both parents spiced, or none in the child
     } else {
       const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;

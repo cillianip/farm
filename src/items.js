@@ -50,7 +50,7 @@ export function growInventory(inv, extra) { for (let i = 0; i < extra; i++) inv.
 export function itemName(it, species) {
   if (!it) return '';
   if (it.kind === 'tool') return it.tool === 'hoe' ? 'Hoe' : 'Watering can';
-  if (it.kind === 'seed') return `${species[it.species]?.name || '?'} seeds`;
+  if (it.kind === 'seed') return (species[it.species]?.genome?.corm || 0) >= 0.5 ? `${species[it.species]?.name || '?'} corm${it.qty === 1 ? '' : 's'}` : `${species[it.species]?.name || '?'} seeds`;   // Build 463: a corm, not seeds
   if (it.kind === 'crop') return `${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'egg') return `${species[it.species]?.name || 'Grain'}-fed eggs${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'milk') return `${species[it.species]?.name || 'Grain'}-fed milk${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 360

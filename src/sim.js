@@ -4,7 +4,7 @@ import { makeRng, randomSeed, hashString } from './rng.js';
 import { WH_RACKS, WH_DOCKS, isStoreRow } from './world.js';   // Build 421: the model farm's warehouse
 import { inVanYard, inBayGround, createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
 import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
-import { warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
+import { hasCorm, warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels } from './catalog.js';
@@ -270,6 +270,7 @@ export function migrate(state) {
   if ((state.build || 0) < 445) { const P = CONFIG.butcher.bands[CONFIG.butcher.bands.length - 1].meals, seen = new Set(), walk = v => { if (!v || typeof v !== 'object' || seen.has(v)) return; seen.add(v); if (Array.isArray(v)) { v.forEach(walk); return; } if (v.kind === 'coop' && Array.isArray(v.hens)) v.hens.forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); if (v.kind === 'bcrate' && Array.isArray(v.birds)) v.birds.forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); for (const k in v) if (v[k] && typeof v[k] === 'object') walk(v[k]); };   // Build 445: a bird past plump from before climbs only on the meals it eats from now (Build 444 counted them all)
     walk(state.world?.tiles); walk(state.inventory); walk(state.barrow); (state.carriedBirds?.birds || []).forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); }
   if ((state.build || 0) < 440 && state.cave?.open) for (let k = 0; k < (state.cave.rooms || 0); k++) openJoin(state, k);   // Build 440: the pillars between rooms cut away
+  if ((state.build || 0) < 463) for (const sp of Object.values(state.species || {})) { const g = sp.genome; if (g && (g.spice || 0) >= 0.5 && !(g.corm >= 0.5)) { g.corm = 1; const f = makeSpecies(g); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; } }   // Build 463: saffron (and its spiced children) grows from a corm now, and sells for more
   if ((state.build || 0) < 440) { const H = {}; for (const g of Object.values(WILD_BASES)) if (g.habit) H[makeSpecies(g).id] = g.habit; for (const sp of Object.values(state.species || {})) if (H[sp.id] && !(sp.genome?.habit > 0)) sp.genome.habit = H[sp.id]; }   // Build 440: the wild barley, oats, rice and spinach a farm already has get their look
   if ((state.build || 0) < 427 && (state.lifetime || 0) >= CONFIG.kitchen.oldGate) state.kitchenEarly = true;   // Build 427: the kitchen opens at $30K now; a farm it had already shown itself to keeps it
   if (state.shop?.open) retireBins(state);   // Build 426: no bulk bins with the online shop
@@ -1319,7 +1320,7 @@ export function harvestYield(state, t, x, y) {
 }
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
-function clearReaped(t, g, way = false) { if (g.regrow && !way) { t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else t.crop = null; t.fert = null; }
+function clearReaped(t, g, way = false) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else t.crop = null; t.fert = null; }
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
@@ -1331,9 +1332,10 @@ export function harvest(state, t, x, y) {
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
   state.stats.harvests++; tally(state, sp.id, 'harvested', count); takeCO2(state, sp, count);
   c.harvests++;
-  clearReaped(t, sp.genome, sp.genome.regrow && makesWay(state, x, y, sp.id));   // Build 253
+  clearReaped(t, sp.genome, (sp.genome.regrow || hasCorm(sp.genome)) && makesWay(state, x, y, sp.id));   // Build 253
+  let corm = false; if (hasCorm(sp.genome) && hashString(`corm${x},${y},${state.minutes}`) % 1000 < CONFIG.genetics.corm.drop * 1000) { corm = !addItem(state.inventory, { kind: 'seed', species: sp.id, qty: 1 }) || !addItem(state.chest, { kind: 'seed', species: sp.id, qty: 1 }); }   // Build 463: now and then a corm to plant (to the porch chest if your pockets are full)
   const got = count - leftP;
-  return { ok: true, msg: '', float: `+${count} ${sp.name}${leftP ? ' (' + leftP + ' in the barrow)' : ''}`, species: sp.id, count };
+  return { ok: true, msg: corm ? `A corm came up with it: plant it for another bed of ${sp.name}` : '', float: `+${count} ${sp.name}${corm ? ' and a corm' : ''}${leftP ? ' (' + leftP + ' in the barrow)' : ''}`, species: sp.id, count, corm };
 }
 
 // ---------- carrying objects ----------
@@ -1436,7 +1438,7 @@ export function placeObject(state, x, y) {
 // regrowing plant drops back to regrowResetTo after each pick so its later cycles are shorter. Water: pours a day to
 // keep a bed in the growing range on an average day, from daytime evaporation, the night's drying and what the plant drinks.
 export function bedRatePerDay(state, sp) {
-  const g = sp.genome, cycle = growRealMinutes(g) * (g.regrow ? 1 - CONFIG.crop.regrowResetTo / 100 : 1);
+  const g = sp.genome, cycle = growRealMinutes(g) * (g.regrow || hasCorm(g) ? 1 - CONFIG.crop.regrowResetTo / 100 : 1);
   const dayMinutes = CONFIG.time.dayRealSeconds / 60, nightHours = 24 - (20 - CONFIG.time.wakeHour);
   const growingDay = dayMinutes * ((24 - nightHours) + nightHours * CONFIG.crop.nightGrowth) / 24;
   return salePrice(state, { species: sp.id }) * g.count * growingDay / Math.max(0.1, cycle);
@@ -1465,10 +1467,10 @@ export const placedBins = state => allBins(state).filter(B => B.x != null);
 export const newRack = state => ({ kind: 'seedrack', trays: state.seedRack.trays.map(() => ({ item: null, readyAt: null, startedAt: null })) });
 export const newBin = () => ({ kind: 'compostbin', inputs: [], running: null, ready: null, readyCount: 0 });
 export const extraCount = (state, kind) => objTiles(state, kind).length + [state.inventory, state.chest, ...chestTiles(state).map(c => c.t.obj)].reduce((n, inv) => n + (inv?.slots || []).reduce((m, it) => m + (it?.kind === kind ? it.qty : 0), 0), 0);
-export const seedsFromProduce = sp => sp.sterile ? 0 : Math.max(CONFIG.seedRack.minSeeds, Math.round(sp.genome.count * CONFIG.seedRack.seedsPerFruit));
+export const seedsFromProduce = sp => sp.sterile || hasCorm(sp.genome) ? 0 : Math.max(CONFIG.seedRack.minSeeds, Math.round(sp.genome.count * CONFIG.seedRack.seedsPerFruit));
 // The range a produce can dry into (shown before the seeds are counted), and how long it takes.
 export function seedRange(sp) {
-  if (sp.sterile) return [0, 0];
+  if (sp.sterile || hasCorm(sp.genome)) return [0, 0];
   const R = CONFIG.seedRack, mid = sp.genome.count * R.seedsPerFruit;
   return [Math.max(R.minSeeds, Math.round(mid * (1 - R.seedVariance))), Math.max(R.minSeeds, Math.round(mid * (1 + R.seedVariance)))];
 }
@@ -1485,7 +1487,7 @@ export function putOnSeedRack(state, slotIndex, trayIndex = -1, rack = state.see
   if (R.item) return fail(trayReady(state, R) ? 'Take the seeds first' : 'That tray is busy');
   if (!it || it.kind !== 'crop') return fail('Only produce dries into seeds');
   const sp = state.species[it.species];
-  if (sp.sterile) return fail(`${sp.name} is sterile: its seeds are dead`);
+  if (sp.sterile) return fail(`${sp.name} is sterile: its seeds are dead`); if (hasCorm(sp.genome)) return fail(`${sp.name} sets no seed: it spreads by its corms, now and then one at harvest`);   // Build 463
   removeFromSlot(state.inventory, slotIndex, 1); startTray(state, ti, sp, it.q || 0, rack);
   return { ok: true, msg: '', float: `${sp.name} drying`, species: sp.id };
 }
@@ -2257,7 +2259,7 @@ function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which s
   if (n.obj?.kind === 'pallet') return palletTake(state, n.obj, load);   // Build 199: only what a contract still wants; the rest waits
   const rack = rackAt(state, n);
   if (rack) {   // Build 181: a crop a free tray, front first; one that can't dry (dried, sterile) waits at the front
-    while (load.length) { const it = load[0], sp = state.species[it.species], ti = rack.trays.findIndex(t => !t.item); if (ti < 0 || it.product || !sp || sp.sterile) break; startTray(state, ti, sp, it.q || 0, rack); it.qty--; moved++; if (!it.qty) load.shift(); }
+    while (load.length) { const it = load[0], sp = state.species[it.species], ti = rack.trays.findIndex(t => !t.item); if (ti < 0 || it.product || !sp || sp.sterile || hasCorm(sp.genome)) break; startTray(state, ti, sp, it.q || 0, rack); it.qty--; moved++; if (!it.qty) load.shift(); }
     return moved;
   }
   const cp = binAt(state, n);
@@ -2407,7 +2409,7 @@ function splitStep(state, t, x, y) {
 // what no way names goes the way marked for everything else. Kept on the filter by direction: o.ways[dir] = { types, crops },
 // o.rest = dir. A filter from before (one rule, one side) is read into that the first time it is looked at.
 export const FILTER_TYPES = [
-  ['regrow', 'Regrows', (it, sp) => !!sp?.genome.regrow], ['once', 'Doesn\'t regrow', (it, sp) => !!sp && !sp.genome.regrow],
+  ['regrow', 'Regrows', (it, sp) => !!sp?.genome.regrow || hasCorm(sp?.genome)], ['once', 'Doesn\'t regrow', (it, sp) => !!sp && !sp.genome.regrow && !hasCorm(sp.genome)],
   ['fresh', 'Fresh', it => !it.product], ['dried', 'Dried', it => !!it.product && !it.g], ['goods', 'Kitchen goods', it => !!it.g && it.g.kind !== 'dish'], ['packed', 'Packed food', it => it.g?.kind === 'dish'], ['poor', 'Poor food', it => isPoor(it.g)],   // Build 254
   ['golden', 'Golden', (it, sp) => !!sp?.genome.traits?.golden], ['glowing', 'Glowing', (it, sp) => !!sp?.genome.traits?.glowing],
   ['sweet', 'Sweet', (it, sp) => (sp?.genome.sugar ?? 0) >= 0.6],   // Build 246: sweet enough for jam (or for the sugar works)
@@ -2531,6 +2533,7 @@ export function pickerTick(state, dtMinutes = 0) {
       let best = null; for (let dy = -P.radius; dy <= P.radius; dy++) for (let dx = -P.radius; dx <= P.radius; dx++) {
         const bt = tileAt(w, x + dx, y + dy), c = bt?.crop; if (!c || c.dead || c.growth < 100 || reserved.has((y + dy) * w.w + x + dx)) continue;
         if (pickerWaits(o) && ripeness(state, c) < 1) continue;   // Build 352
+        if (hasCorm(state.species[c.speciesId]?.genome)) continue;   // Build 463: too delicate for the boom: picked by hand
         if (!best || (c.ripeAt ?? 0) < (best.c.ripeAt ?? 0)) best = { c, x: x + dx, y: y + dy };
       }
       if (!best) break;

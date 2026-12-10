@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 463, lines: ["A new rare trait, the corm. Saffron has it: it sets no seed (the rack won't", "dry it), regrows after picking, now and then gives a corm to plant, is picked", "by hand only, and sells for more. Bred crops can pass it on"] },
   { build: 462, lines: ["Ice cream from dearer milk and fruit earns more (easing off, like every dish)", "The morning says when ice cream opens, and when your truck can become a store", "NEW over the Kitchen supplies sign when something has opened in it"] },
   { build: 461, lines: ["Eggs, milk and meat go into a delivery crate by hand again (and tip in from", "the barrow), for the truck"] },
   { build: 460, lines: ["Ice cream prices rebalanced: a tub is what went into it plus a margin.", "Dear fruit makes a dearer scoop but no runaway profit; richer milk and an", "Excellent churn pay more. About $5 to $15 a scoop"] },

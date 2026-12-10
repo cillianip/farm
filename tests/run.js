@@ -5262,6 +5262,21 @@ await test('Build 462: dear ingredients earn a bigger ice cream margin, easing o
   r = S.sleep(s, {}); assert.ok(r.notes.town.some(l => /Ice cream opens/.test(l))); r = S.sleep(s, {}); assert.ok(!(r.notes.town || []).some(l => /Ice cream opens/.test(l)), 'once');
   s.money = 1e6; S.buyTruck(s); s.icecream.sold = IC.store.unlockTubs; r = S.sleep(s, {}); assert.ok(r.notes.town.some(l => /store of your own/.test(l)));
 });
+await test('Build 463: the corm, a rare trait: saffron has it; it sets no seed (the seed rack refuses it), regrows from its corm, now and then gives a corm to plant, is too delicate for a picker, and sells for more; inherited as the rare traits are; an older saffron gets it', () => {
+  const sf = G.makeSpecies(G.WILD_BASES.saffron), plain = G.makeSpecies({ ...G.WILD_BASES.saffron, corm: 0 });
+  assert.equal(sf.id, plain.id, 'not in the id'); assert.ok(G.hasCorm(sf.genome) && sf.value > plain.value * 1.35, `dearer (${plain.value} → ${sf.value})`); assert.equal(S.seedsFromProduce(sf), 0);
+  const s = newFarm(41); s.species[sf.id] = sf; s.inventory.slots[0] = { kind: 'crop', species: sf.id, q: 0, qty: 1 }; assert.match(S.putOnSeedRack(s, 0).msg, /no seed.*corms/);
+  // hand harvests: it regrows, and about one in eight gives a corm
+  const t = W.tileAt(s.world, X + 1, Y); t.obj = null; t.tilled = true; t.moisture = 60; let corms = 0;
+  for (let k = 0; k < 160; k++) { t.crop = { speciesId: sf.id, growth: 100, health: 100, ripeAt: s.minutes, dead: false, planted: s.minutes, harvests: 0 }; s.inventory.slots.fill(null); s.energy = 100; const r = S.harvest(s, t, X + 1, Y); assert.ok(r.ok, r.msg); assert.ok(t.crop && t.crop.growth < 100, 'regrows'); if (r.corm) { corms++; assert.ok(s.inventory.slots.some(i => i?.kind === 'seed' && i.species === sf.id)); } s.minutes += 7; }
+  assert.ok(corms >= 8 && corms <= 35, `corms ${corms} of 160`); assert.match(itemName({ kind: 'seed', species: sf.id, qty: 1 }, s.species), /corm$/);
+  // breeding: two corm parents mostly keep it, one now and then, none never (same family)
+  const lav = G.makeSpecies(G.WILD_BASES.lavender); let both = 0, one = 0, none = 0;
+  for (let k = 0; k < 200; k++) { const a = G.cross(sf.genome, sf.genome, k), b = G.cross(sf.genome, lav.genome, k), c = G.cross(lav.genome, lav.genome, k); if (a.child && G.hasCorm(a.child)) both++; if (b.child && G.hasCorm(b.child)) one++; if (c.child && G.hasCorm(c.child)) none++; }
+  assert.ok(both > 110 && one > 20 && one < 90 && none === 0, `${both} ${one} ${none}`);
+  // an older save's saffron grows from a corm now, and its price follows
+  const old = { ...plain, genome: { ...plain.genome } }; delete old.genome.corm; const s2 = newFarm(42); s2.species[old.id] = old; s2.build = 462; S.migrate(s2); assert.ok(G.hasCorm(s2.species[old.id].genome) && s2.species[old.id].value > plain.value * 1.35);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
