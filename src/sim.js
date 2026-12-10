@@ -56,6 +56,8 @@ export * from './cave.js';   // Build 435
 import { caveMorning, inCave, placeShelf, openJoin } from './cave.js';
 export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
+export * from './icecream.js';   // Build 450
+import { iceTick } from './icecream.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
 import { adsTick } from './ads.js';
 import { shopOpen, shopTick, deliverBed, shopNight, retireBins } from './shop.js';
@@ -70,6 +72,7 @@ export const STATIONS = {
   cutboard: { name: 'cutting board', make: () => ({ bread: null, parts: [] }) },   // Build 251
   piefill: { name: 'pie filler', line: true, make: () => ({ trays: [], pot: [], jam: [], out: [] }) },   // Build 296
   cheesevat: { name: 'cheese vat', line: true, make: () => ({ milk: [], salt: 0, adds: [], phase: 'fill', cuts: 0 }) },   // Build 436
+  icemachine: { name: 'ice cream machine', line: true, make: () => ({ milk: [], sugar: 0, fruit: [], out: [], phase: 'fill' }) },   // Build 450
 };
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
 export { collectParcels };
@@ -574,6 +577,7 @@ export function tick(state, dtMinutes, opts = {}) {
   // sprinklers: day and night (Build 406), a pour for any bed in reach the moment it dries below the band
   whAutoTick(state, dtMinutes);   // Build 421: the warehouse's crane and rollers, awake or asleep
   vatTick(state);   // Build 436: a cheese vat left warming overheats
+  iceTick(state);   // Build 450: an ice cream machine left churning goes grainy
   if (opts.asleep) cisternTick(state, dtMinutes);   // Build 446: the filters fill the tanks all night too (no sprinklers run while you sleep, so a filter's whole rate goes to its tanks)
   if (!opts.asleep) {
     { const fb = filterBudgets(state, dtMinutes); sprinklerPass(state, dtMinutes, fb); cisternTick(state, dtMinutes, fb); } const hr0 = hourOf(state);
@@ -683,10 +687,10 @@ export function eat(state, slotIndex) {
   if (isEatenDish(it)) {   // Build 270: a tub of soup or a jar of jam, eaten from the pocket; the empty comes back if there is room
     if (state.hunger >= 97) return fail('Not hungry'); const frozen = isFrozen(it, state.minutes); if (frozen && it.dish === 'soup') return fail('Frozen hard: let it thaw'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');   // Build 431: frozen jam or pie, a brain freeze
     const F = CONFIG.food, gain = Math.min(100 - state.hunger, dishFood(it)), energy = Math.round(gain * CONFIG.needs.eatEnergyPerHunger * (1 + F.energy * (it.grade || 0))), food = { ...it };
-    removeFromSlot(state.inventory, slotIndex, 1); if (it.dish !== 'pie') addItem(state.inventory, { kind: it.dish === 'soup' ? 'tub' : 'jar', qty: 1 });   // Build 294: a pie's box goes with it
+    removeFromSlot(state.inventory, slotIndex, 1); if (it.dish !== 'pie' && it.dish !== 'icecream') addItem(state.inventory, { kind: it.dish === 'soup' ? 'tub' : 'jar', qty: 1 });   // Build 294: a pie's box goes with it
     state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(energyCap(state), state.energy + energy); if (it.dish === 'soup') state.thirst = Math.min(100, (state.thirst ?? 100) + F.soupThirst);
     const fx = [...goodOf(state, it.dish === 'soup' ? 'warm' : it.dish === 'pie' ? 'steady' : 'sugar', it.grade), ...badOf(state, food), ...quirksOf(state, { frozen, gain })];   // Build 294: a pie keeps you steady, like bread
-    return { ok: true, msg: '', float: `${it.dish === 'soup' ? 'Ate the soup' : it.dish === 'pie' ? 'Ate the pie' : 'Ate the jam'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
+    return { ok: true, msg: '', float: `${it.dish === 'soup' ? 'Ate the soup' : it.dish === 'pie' ? 'Ate the pie' : it.dish === 'icecream' ? 'Ate the ice cream' : 'Ate the jam'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
   }
   if (it?.kind === 'dish') return fail('Cut it on the board first: bread is eaten by the slice');
   if (!it || it.kind !== 'crop') return fail('Only produce can be eaten');
@@ -1347,7 +1351,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['coop', 'barn', 'churn', 'cheesevat', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['coop', 'barn', 'churn', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
@@ -1881,7 +1885,7 @@ export function crewNight(state) {
 }
 export const isChest = t => t?.obj?.kind === 'chest';
 export function chestTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isChest(t)) out.push({ x, y, t }); } return out; }
-export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'coverrail' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'churn' || t?.obj?.kind === 'cheesevat' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
+export const isMachine = t => t?.obj?.kind === 'picker' || t?.obj?.kind === 'coverrail' || t?.obj?.kind === 'hopper' || t?.obj?.kind === 'dryer' || t?.obj?.kind === 'planter' || t?.obj?.kind === 'pusher' || t?.obj?.kind === 'stove' || t?.obj?.kind === 'sugarworks' || t?.obj?.kind === 'mill' || t?.obj?.kind === 'churn' || t?.obj?.kind === 'cheesevat' || t?.obj?.kind === 'icemachine' || t?.obj?.kind === 'oven' || t?.obj?.kind === 'fridge' || t?.obj?.kind === 'freezer' || FACTORY.includes(t?.obj?.kind);   // Build 242: the stove draws by its heat; Build 245: the sugar works
 // Build 89, the tower: a picker and a planter can stand on a sprinkler's tile (with line laid under it), stacked on its post,
 // so all three work the same square from the same centre. The sprinkler stays t.obj; the machines on it are t.stack.
 export const stackOf = t => t?.stack || [];
@@ -1894,7 +1898,7 @@ export const machineView = (t, kind) => { const o = stackedOf(t, kind); return !
 export const isPlanter = t => !!stackedOf(t, 'planter');
 // a machine's numbers: pickers and planters by their tier, the rest flat
 export const dryerTier = o => CONFIG.power.dryer.tiers[Math.min(CONFIG.power.dryer.tiers.length - 1, o?.level || 0)];
-export const machineTier = o => o.kind === 'coverrail' ? { name: 'Cover rail', power: CONFIG.power.coverrail.power, radius: CONFIG.power.coverrail.radius } : o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'churn' ? { name: 'Butter churn', power: CONFIG.kitchen.churn.power } : o.kind === 'cheesevat' ? { name: 'Cheese vat', power: CONFIG.kitchen.cheese.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
+export const machineTier = o => o.kind === 'coverrail' ? { name: 'Cover rail', power: CONFIG.power.coverrail.power, radius: CONFIG.power.coverrail.radius } : o.kind === 'stove' ? { name: 'Stove', power: heatOf(o).power } : o.kind === 'sugarworks' ? { name: 'Sugar works', power: CONFIG.kitchen.sugarworks.power } : o.kind === 'mill' ? { name: 'Mill', power: CONFIG.kitchen.mill.power } : o.kind === 'churn' ? { name: 'Butter churn', power: CONFIG.kitchen.churn.power } : o.kind === 'cheesevat' ? { name: 'Cheese vat', power: CONFIG.kitchen.cheese.power } : o.kind === 'icemachine' ? { name: 'Ice cream machine', power: CONFIG.kitchen.icecream.power } : o.kind === 'oven' ? { name: 'Oven', power: ovenHeat(o).power } : o.kind === 'kettle' ? { name: 'Jam kettle', power: kettleHeat(o).power + CONFIG.kitchen.kettle.extra } : o.kind === 'stockpot' ? { name: 'Soup kettle', power: CONFIG.kitchen.heats[factorySet(o).heat].power + CONFIG.kitchen.stockpot.extra } : o.kind === 'packer' ? { name: 'Packer', power: CONFIG.kitchen.packer.power } : o.kind === 'tunnel' ? { name: 'Belt oven', power: tunnelHeat(o).power + CONFIG.kitchen.tunnel.extra } : FACTORY.includes(o.kind) ? { name: STATIONS[o.kind].name, power: CONFIG.kitchen[o.kind].power } : o.kind === 'fridge' ? { name: 'Fridge', power: CONFIG.kitchen.fridge.power } : o.kind === 'freezer' ? { name: 'Freezer', power: CONFIG.kitchen.freezer.power } : o.kind === 'picker' ? CONFIG.power.picker.tiers[Math.min(2, o.level || 0)] : o.kind === 'planter' ? CONFIG.power.planter.tiers[Math.min(2, o.level || 0)] : o.kind === 'dryer' ? dryerTier(o) : CONFIG.power[o.kind];
 export const machinePower = o => machineTier(o).power;
 // Every machine has a switch: off, it draws no power, does nothing, and a hopper's belt stands still.
 export function toggleMachine(state, x, y) {

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 449,
+  build: 450,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -338,7 +338,10 @@ export const CONFIG = {
     // × its grade's; on a cave shelf it grows to `softMult`..`hardMult` that at its best, `soft`..`hard` days by firmness, then `fall` a day less (never under `floor`)
     cheese: { price: 2500, power: 1, holds: 8, minMilk: 4, adds: 3, warmMins: 40, overheat: 1.3, green: [0.62, 0.78], setMins: 30, cuts: 12, mult: 1.3, addValue: 1.2, grade: [0.6, 0.8, 0.9, 1, 1.15, 1.3],
       age: { soft: 3, hard: 16, softMult: 1.6, hardMult: 3.6, fall: 0.03, floor: 0.7 }, blue: { perDay: 0.004, max: 0.05, mult: 2, minFirm: 0.3 },
-      keep: { soft: { fresh: 2, spoil: 6, fridge: 0.3 }, hard: { fresh: 14, spoil: 40, fridge: 0.5 } } }, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
+      keep: { soft: { fresh: 2, spoil: 6, fridge: 0.3 }, hard: { fresh: 14, spoil: 40, fridge: 0.5 } } },
+    // Build 450: ice cream (ICECREAM.md): opens at `gate` sold. The machine makes up to `holds` tubs a batch, each a bottle of milk, a sugar and `fruitG` grams of fruit;
+    // churned over `churnMins`, stopped in `green` (past `over` it stops itself, grainy). A tub is worth its milk, sugar and fruit × `mult` × its grade's × the fruit's sweetness (0.5 + sugar)
+    icecream: { gate: 75000, price: 4000, power: 2, holds: 8, fruitG: 150, churnMins: 30, green: [0.55, 0.72], over: 1.3, mult: 2, grade: [0.6, 0.8, 0.9, 1, 1.15, 1.3] }, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
     price: 3000, startFloor: 12, floor: { pack: 12, price: 60 }, stove: { price: 900 }, pot: 24, jars: { pack: 12, price: 6 }, jamDepth: [0.95, 2.5],   // Build 268: one fruit alone is this much plainer; full at so many fruits' worth
     dispatch: { price: 250, holds: 96 },   // Build 275: dispatch crates are gone (they became delivery crates); the van has crate slots, like the truck
     van: { tiers: [{ name: 'Small van', slots: 4 }, { name: 'Medium van', slots: 8, price: 3000 }, { name: 'Large van', slots: 12, price: 7000 }] },
@@ -353,7 +356,7 @@ export const CONFIG = {
     // Build 251: the cutting board. bodies: how many pieces of bread a bag holds and how many slice-widths long each is; food: hunger a width fills; by grade, how much more it fills and the energy per point; slice: the thickest that still counts as a slice of a loaf
     cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13 }, fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
     // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one. What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
-    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, meat: { fresh: 0.5, spoil: 2, fridge: 0.2 }, milk: { fresh: 1, spoil: 3, fridge: 0.25 }, butter: { fresh: 2, spoil: 5, fridge: 0.1 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
+    keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, meat: { fresh: 0.5, spoil: 2, fridge: 0.2 }, milk: { fresh: 1, spoil: 3, fridge: 0.25 }, icecream: { fresh: 0.15, spoil: 0.5, fridge: 0.85 }, butter: { fresh: 2, spoil: 5, fridge: 0.1 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
     fridge: { price: 900, slots: 10, power: 2, rise: 0.2, coldMins: 480, coldLift: 0.06 }, freezer: { price: 1600, slots: 10, power: 3, thaw: 180 }, demand: { full: 12, steps: [0.6, 0.4] }, vanHour: 20,
     // Build 254: the kitchen's machines. The kettle draws a point more than a stove at the same heat
     // Build 255: the bread line. Mixer: minutes a batch; the proofer's trays; the belt oven's trays and what it draws over the oven's heat; the vat keeps `keep` spoons and gives the rest
@@ -424,7 +427,7 @@ export const CONFIG = {
   // warm: soup, hunger and thirst go down slower; steady: bread, hunger slower; sugar: jam, faster walking, then a dip (slower,
   // and some energy); fed: Excellent or better, work costs less energy. The bad: hot (heat over `at`: thirst faster, and a gulp
   // of it at once), salty (salt past the usual), queasy (Poor, or going off below `fresh`: slower, and some energy).
-  food: { dish: { soup: 50, jam: 30, pie: 60 }, soupThirst: 20, fill: [0.7, 1, 1.15, 1.3, 1.45, 1.6], energy: 0.1, power: [0, 0.4, 0.6, 0.8, 1, 1],
+  food: { dish: { soup: 50, jam: 30, pie: 60, icecream: 25 }, soupThirst: 20, fill: [0.7, 1, 1.15, 1.3, 1.45, 1.6], energy: 0.1, power: [0, 0.4, 0.6, 0.8, 1, 1],
     warm: { mins: 240, hunger: 0.4, thirst: 0.4 }, steady: { mins: 300, hunger: 0.35 }, sugar: { mins: 60, walk: 0.4, act: 0.25 }, dip: { mins: 30, walk: 0.15, energy: 8 },   // Build 431: a sugar rush up to +40% walking, jobs 25% quicker
     fed: { mins: 360, work: 0.5, grade: 4, bonus: 20 }, hot: { at: 0.12, full: 0.5, mins: 90, thirst: 1.5, gulp: 25, act: 0.15 },   // Build 431: well fed six hours, half the energy, the bar 20 bigger; a chilli fires you up
     coma: { walk: 0.5 }, quirks: { big: 30, comaWithin: 120, coma: 40, hiccupWithin: 15, hiccup: 25, garlic: 120, tears: 20, freeze: 5, pucker: { at: 0.75, mins: 6 } }, salty: { mins: 90, thirst: 1, gulp: 10 },

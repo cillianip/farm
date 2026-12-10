@@ -220,6 +220,34 @@ export function cheeseVatSprite(look = 'empty', cuts = 0, frame = 0) {
     P.rect(0, 9, 16, 1, '#8a5a32'); P.rect(12, 4, 1, 6, '#8a5a32'); P.rect(11, 3, 3, 2, '#a06a3c');   // the paddle
   });
 }
+// Build 450: the ice cream machine (16×24): a steel cabinet on feet, a round window on its front where the mix shows
+// (pink-white as it fills, the paddle turning as it churns), a hopper on top, a spout and a drip tray; a tub on the tray
+// when there are tubs to take. c: the mix's colour (its fruit's)
+export function iceMachineSprite(look = 'empty', c = null, frame = 0) {
+  return sprite(`icem${look}:${ckey(c)}:${look === 'churn' ? frame % 4 : 0}`, 16, 24, P => {
+    const st = '#c4ccd3', hi = '#eef2f5', lo = '#8a949c', dk = '#5d666e', mix = c ? tint([c[0], Math.min(0.55, c[1]), 0.82]) : '#f4eee4', mixD = c ? tint([c[0], Math.min(0.55, c[1]), 0.7]) : '#e2d8c6';
+    P.rect(2, 22, 12, 2, 'rgba(30,20,10,0.25)'); P.rect(3, 21, 2, 2, dk); P.rect(11, 21, 2, 2, dk);   // feet
+    P.rect(2, 7, 12, 14, st); P.rect(2, 7, 12, 1, hi); P.rect(2, 7, 1, 14, hi); P.rect(13, 7, 1, 14, lo); P.rect(2, 20, 12, 1, lo);   // the cabinet
+    P.rect(4, 3, 8, 4, lo); P.rect(5, 2, 6, 2, st); P.rect(5, 2, 6, 1, hi); if (look !== 'empty') P.rect(6, 3, 4, 1, mix);   // the hopper
+    P.rect(4, 9, 8, 7, dk); P.rect(5, 10, 6, 5, look === 'empty' ? '#3a4249' : mix); P.px(4, 9, st); P.px(11, 9, st); P.px(4, 15, st); P.px(11, 15, st);   // the round window
+    if (look !== 'empty') { P.rect(5, 13, 6, 2, mixD); const a = [[5, 12, 10, 12], [7, 10, 8, 14], [5, 14, 10, 10], [8, 10, 7, 14]][look === 'churn' ? frame % 4 : 0]; P.px(a[0], a[1], lo); P.px(a[2], a[3], lo); P.px(7, 12, lo); P.px(8, 12, lo); }   // the mix and the paddle through it
+    P.px(10, 10, 'rgba(255,255,255,0.7)');
+    P.rect(7, 16, 2, 2, lo); P.px(7, 18, dk); P.px(8, 18, dk);   // the spout
+    P.rect(4, 19, 8, 1, dk); P.rect(3, 18, 10, 1, lo);   // the drip tray
+    if (look === 'done') { P.rect(9, 16, 3, 2, '#f4f1ea'); P.rect(9, 15, 3, 1, mix); P.px(11, 17, '#d6d0c2'); P.rect(9, 17, 3, 1, '#e2554a'); }   // a tub waiting on the tray
+    P.px(12, 9, look === 'churn' ? '#7ee07a' : look === 'empty' ? '#4a5258' : '#f2c14e');   // the light
+  });
+}
+// Build 450: a tub of ice cream (16×16): a paper tub, a round scoop of it on top in its fruit's colour, the lid tucked behind
+export function iceTubIcon(c = null) {
+  return sprite(`icetub:${ckey(c)}`, 16, 16, P => {
+    const ice = c ? tint([c[0], Math.min(0.6, c[1]), 0.8]) : '#f4eee4', iceD = c ? tint([c[0], Math.min(0.6, c[1]), 0.68]) : '#e0d6c4', iceH = c ? tint([c[0], Math.min(0.5, c[1]), 0.9]) : '#fffaf0';
+    P.rect(3, 15, 10, 1, 'rgba(30,20,10,0.25)');
+    P.rect(11, 3, 3, 5, '#e8e2d4'); P.rect(11, 3, 3, 1, '#ffffff');   // the lid, propped
+    P.rect(3, 9, 10, 6, '#f6f2e8'); P.rect(3, 9, 10, 1, '#d8d0c0'); P.rect(12, 9, 1, 6, '#d8d0c0'); P.rect(3, 11, 10, 2, '#e2554a'); P.rect(3, 12, 10, 1, '#c03f36');   // the tub, a red band
+    P.rect(4, 6, 8, 3, ice); P.rect(5, 5, 6, 1, ice); P.rect(6, 4, 3, 1, iceH); P.rect(5, 5, 2, 1, iceH); P.rect(4, 8, 8, 1, iceD); P.px(11, 7, iceD);   // the scoop
+  });
+}
 // Build 363: the butter churn (16×24): an oak barrel on a stand, bound with iron, a crank on its side turned by a small
 // motor; `milk` shows at the bung, `made` a block on the board beside it, `frame` turns the crank
 export function churnSprite(milk = false, made = false, frame = 0) {
@@ -701,6 +729,7 @@ export function bakeryLook(S, state, o, frame = 0) {
   if (o.kind === 'cutboard' && o.pie) return cutboardSprite('pie', [o.pie.tint || [38, 0.4, 0.82], o.pie.hue || null], ['closed', 'vented', 'lattice', 'open'].indexOf(o.pie.lid), 16);   // Build 294
   if (o.kind === 'cutboard') return cutboardSprite(o.bread ? o.bread.dish : o.chop ? 'chop' : null, o.bread?.colours || (o.chop ? S.choppedItem(state, o.chop.species, 0, 1).colours : null), o.chop ? S.chopDone(o) : Math.min(6, S.cutsIn(o)), (o.parts || []).flat().reduce((a, [, w]) => a + w, 0));   // Build 251
   if (o.kind === 'churn') return churnSprite((o.milk || []).length > 0, (o.out || []).length > 0, frame);   // Build 363
+  if (o.kind === 'icemachine') return iceMachineSprite(o.phase === 'churn' ? 'churn' : (o.out || []).length ? 'done' : (o.milk || []).length || (o.fruit || []).length ? 'mix' : 'empty', (o.fruit || [])[0] ? S.potColours(state, [{ species: o.fruit[0].species, qty: 1 }])[0] : (o.out || [])[0]?.colours?.[0] || null, frame);   // Build 450
   if (o.kind === 'cheesevat') { const ph = S.vatPhase(state, o); return cheeseVatSprite(ph === 'fill' ? ((o.milk || []).length ? 'milk' : 'empty') : ph, o.cuts || 0, frame); }   // Build 436
   if (o.kind === 'mill') return millSprite(S.grainIn(o) > 0, S.flourIn(o) ? S.mixTint(state, o.out) : null, frame);
   if (o.kind === 'crock') { const st = S.crockStage(o); return crockSprite(st === 'empty' ? ((o.pressed || 0) >= 2 ? 'pulp' : o.fruit?.length ? 'fruit' : 'empty') : st, st === 'live' ? Math.min(3, Math.ceil((o.yeast || 0) / 13)) : 0, frame % 2); }
@@ -721,8 +750,9 @@ export function kitchenIcon(it) {
     case 'bpaper': return bpaperIcon();
     case 'churn': return square('churn', churnSprite(true, true, 0));
     case 'cheesevat': return square('cheesevat', cheeseVatSprite('milk', 0, 0));   // Build 436
+    case 'icemachine': return square('icemachine', iceMachineSprite('mix', [340, 0.6, 0.6], 0));   // Build 450
     case 'cshelf': return square('cshelf', cshelfSprite(['hard', null, 'soft']));   // Build 438
-    case 'dish': return it.dish === 'cheese' ? wheelIcon(it.blue ? 'blue' : (it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard') : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
+    case 'dish': return it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(it.blue ? 'blue' : (it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard') : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262
     case 'blender': return blenderIcon();   // Build 266

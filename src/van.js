@@ -84,7 +84,7 @@ export function vanNight(state) {
   return out;
 }
 // food into a crate by hand: jars, tubs and bags under your label, not gone off, not Poor, not frozen; a crate of crops won't take them
-export const foodRefusal = (state, it) => isSpoiled(it, state.minutes) ? 'It has gone mouldy: the grocer won\'t have it' : isPoor(it) ? 'Poor: the grocer won\'t have it. Eat it, or compost it' : isFrozen(it, state.minutes) ? 'Frozen: let it thaw before it goes in a crate' : null;
+export const foodRefusal = (state, it) => it?.dish === 'icecream' ? 'Ice cream melts in the van: it sells from an ice cream truck at the market' : isSpoiled(it, state.minutes) ? 'It has gone mouldy: the grocer won\'t have it' : isPoor(it) ? 'Poor: the grocer won\'t have it. Eat it, or compost it' : isFrozen(it, state.minutes) ? 'Frozen: let it thaw before it goes in a crate' : null;
 export const crateWord = state => crateKind(state).name.toLowerCase();
 // Build 277: the van comes to its yard (with the kitchen, or a bigger van): the yard is cut out of the forest, a track runs
 // in behind it, and anything left where the longer van now stands goes back to the farm chest

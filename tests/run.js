@@ -5121,6 +5121,26 @@ await test('Build 448: a coop short of roosters (one for every six hens) is raid
   let r = null; for (let n = 0; n < 30 && !r?.notes?.farm?.some(l => l.startsWith('A fox')); n++) { bare.eggs = []; r = S.sleep(s, {}); }
   line = r.notes.farm.find(l => l.startsWith('A fox')); assert.match(line, /no rooster: a rooster for every 6 hens keeps the fox off/);
 });
+await test('Build 450: the ice cream machine takes milk, sugar and fruit by weight (a tub each a bottle, a sugar, 150 g), churns, and stopped in the green gives fine tubs named for the fruit; frozen out of it, melting within the day; the van will not take them; eaten, a brain freeze', async () => {
+  const { isOwnedFarmland } = await import('../src/world.js'), s = newFarm(1), w = s.world, T = (x, y) => w.tiles[y * w.w + x], IC = CONFIG.kitchen.icecream;
+  const grain = Object.values(s.species).find(q => q.genome.family === 'grain').id, sw = G.makeSpecies(G.WILD_BASES.strawberry), mel = G.makeSpecies(G.WILD_BASES.melon); s.species[sw.id] = sw; s.species[mel.id] = mel;
+  let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2].every(dx => [0, 1].every(dy => { const t = T(x + dx, y + dy); return t && isOwnedFarmland(w, x + dx, y + dy) && !t.obj && !t.crop; }))) at = { x, y };
+  const { x, y } = at; T(x, y).obj = { kind: 'generator', level: 0, fuel: 5 }; T(x + 1, y).line = true; T(x + 1, y).kfloor = true; T(x + 1, y).obj = { kind: 'icemachine', ...S.STATIONS.icemachine.make() }; s.lineRev = (s.lineRev || 0) + 1; s.player.x = x + 1.5; s.player.y = y + 1.5;
+  const o = T(x + 1, y).obj, put = it => { s.inventory.slots[0] = it; return S.icePut(s, x + 1, y, 0); };
+  assert.ok(put({ kind: 'milk', species: grain, q: 0, qty: 4, made: s.minutes }).ok); assert.ok(put({ kind: 'sugar', qty: 4 }).ok); assert.equal(S.iceBatch(o), 0, 'no fruit yet');
+  const r1 = put({ kind: 'crop', species: sw.id, q: 0, qty: 100 }); assert.ok(r1.ok); const per = Math.round(1000 * (await import('../src/measures.js')).weightKg(sw));
+  assert.ok(S.iceFruitG(o) >= IC.holds * IC.fruitG && S.iceFruitG(o) < IC.holds * IC.fruitG + per, 'takes fruit by weight, enough for a full batch'); assert.equal(S.iceBatch(o), 4, 'milk and sugar for four');
+  assert.ok(S.iceStart(s, x + 1, y).ok); s.minutes += Math.round(IC.churnMins * (IC.green[0] + IC.green[1]) / 2); const st = S.iceStop(s, x + 1, y); assert.ok(st.ok, st.msg);
+  assert.equal(S.iceOut(o), 4); assert.equal(o.out[0].grade, 5, 'stopped in the middle of the green'); assert.match(o.out[0].name, /ice cream$/); assert.equal(S.iceMilk(o), 0); assert.equal(o.sugar, 0);
+  s.inventory.slots.fill(null); assert.ok(S.iceTake(s, x + 1, y).ok); const tub = s.inventory.slots.find(i => S.isIceCream(i)); assert.equal(tub.qty, 4); assert.ok(S.isFrozen(tub, s.minutes), 'frozen as it comes');
+  const milkW = S.salePrice(s, { kind: 'milk', species: grain, q: 0, made: s.minutes }); assert.ok(tub.each > (milkW + 1) * IC.mult, `worth more than its milk and sugar (${tub.each})`);
+  assert.match((await import('../src/van.js')).foodRefusal(s, tub), /melts/);
+  { const was = tub.made; tub.made = s.minutes - 1440; assert.ok(S.isSpoiled(tub, s.minutes), 'melted within the day'); tub.made = was; }
+  // left churning it goes grainy; a melon goes a long way
+  assert.ok(put({ kind: 'milk', species: grain, q: 0, qty: 8, made: s.minutes }).ok); assert.ok(put({ kind: 'sugar', qty: 8 }).ok); const rm = put({ kind: 'crop', species: mel.id, q: 0, qty: 3 }); assert.ok(rm.ok); assert.ok(s.inventory.slots[0]?.qty >= 2, 'one melon is fruit for the whole batch');
+  assert.ok(S.iceStart(s, x + 1, y).ok); for (let m = 0; m < IC.churnMins * IC.over + 5; m++) { s.minutes++; S.iceTick(s); } assert.equal(S.icePhase(o), 'fill'); assert.equal(o.out[o.out.length - 1].grade, 1, 'grainy');
+  s.inventory.slots.fill(null); assert.ok(S.iceTake(s, x + 1, y).ok); s.hunger = 40; const k = s.inventory.slots.findIndex(i => S.isIceCream(i)); const e = S.eat(s, k); assert.ok(e.ok, e.msg); assert.match(e.float, /Ate the ice cream.*BRAIN FREEZE/);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

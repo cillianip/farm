@@ -288,7 +288,7 @@ export class UI {
       const e = S.ensureKitchen(s).book[it.name];
       html += `<div class="pc-sub">${esc(it.label || S.labelOf(s))} · <span class="kt-g g${it.grade}">${S.GRADES[it.grade]?.word || ''}</span></div>`;
       if (it.dish === 'cheese') { const Q = CONFIG.kitchen.cheese, K = Q.keep[(it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard']; html += `<div class="pc-row"><span>Firmness</span><span>${S.firmWord(it.firm ?? 0.6)} · ${Math.round((it.firm ?? 0.6) * 100)}%</span></div><div class="pc-row"><span>Aged</span><span>${Math.floor(it.aged || 0)} days${it.blue ? ' · blue' : ''}</span></div><div class="pc-note">${it.aged ? '' : `Age it on a shelf in the cheese cave: at its best in about ${Math.round(S.peakDays(it))} days, worth ${S.peakMult(it).toFixed(1)}× more. `}Out of the cave it keeps about ${K.spoil} days.</div>`; }   // Build 436: a wheel
-      if (S.isPoor(it)) html += '<div class="pc-note warn">Poor: the grocer won\'t have it. Eat it, or put it in the compost.</div>'; else { const now = S.eachNow(it, s.minutes); html += `<div class="pc-row"><span>The van pays</span><span>${formatMoney(now)}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(now * it.qty)}</span>` : ''}${now < it.each ? ` <span class="muted">fresh ${formatMoney(it.each)}</span>` : ''}</span></div>`; html += freshLine(it, s); }
+      if (S.isPoor(it)) html += '<div class="pc-note warn">Poor: the grocer won\'t have it. Eat it, or put it in the compost.</div>'; else { const now = S.eachNow(it, s.minutes); html += `<div class="pc-row"><span>${it.dish === 'icecream' ? 'At the ice cream truck' : 'The van pays'}</span><span>${formatMoney(now)}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(now * it.qty)}</span>` : ''}${now < it.each ? ` <span class="muted">fresh ${formatMoney(it.each)}</span>` : ''}</span></div>`; html += freshLine(it, s); }
       if (e?.note) html += `<div class="pc-note">${esc(e.note)}</div>`;
       html += `<div class="pc-note">Put it in a delivery crate on the kitchen floor and onto the grocer's van in its yard north of the track: it goes each night.${S.cuttable(it) ? ' Or cut it up on a cutting board and eat it.' : ''}</div>`;
     } else if (it.kind === 'chopped' && s.species[it.species]) {   // Build 256
@@ -629,7 +629,7 @@ export class UI {
       if (kit && S.ensureKitchen(s).on) this.ladderStrip(body);   // Build 258
       // the catalogue by group
       if (!kit && !fr) body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
-      const items = fr ? freightItems(s) : kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = fr ? ['Freight'] : kit ? ['Kitchen', 'Bakery', 'Soup', 'Machines'] : ['Tools', 'Stations', 'Online', 'Water', 'Power', 'Processing', 'Livestock', 'Land', 'Bank'];   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
+      const items = fr ? freightItems(s) : kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = fr ? ['Freight'] : kit ? ['Kitchen', 'Bakery', 'Ice cream', 'Soup', 'Pie', 'Machines'] : ['Tools', 'Stations', 'Online', 'Water', 'Power', 'Processing', 'Livestock', 'Land', 'Bank'];   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
       const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your name in town: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
       // Build 321: by kind (each group cheapest first) or by price (one list, cheapest first, its group on a tag): the way up
       if (!kit) { const sw = el('div', 'cat-sort'); for (const [k, w] of [['kind', 'By kind'], ['price', 'By price']]) { const t = el('button', 'small' + ((this.catSort || 'kind') === k ? ' primary' : ''), w); t.onclick = () => { this.catSort = k; this.refresh(); }; sw.appendChild(t); } body.appendChild(sw); }
@@ -1440,6 +1440,27 @@ export class UI {
       this.pocketGrid(body, 'Your grain · click to put the stack in', it => it.kind === 'crop' && S.millTakes(s.species[it.species]), i => done(S.loadMill(s, x, y, i)), 'No grain in your pockets. Wheat, barley and sweetcorn are grains, and so is most of what is bred from them.');
     }, 'mill');
     this.openPanel.watch = () => JSON.stringify([S.grainIn(o), S.flourIn(o), s.inventory.slots.map(it => it && it.kind + it.qty)]);
+  }
+  // Build 450: the ice cream machine: fill it (milk, sugar, fruit by weight), churn it and stop it in the green, take the tubs
+  openIceMachine(x, y) {
+    const s = this.state, g = this.game, Q = CONFIG.kitchen.icecream, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'icemachine') return;
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    this.show('Ice cream machine', body => {
+      const ph = S.icePhase(o), n = S.iceBatch(o), step = (k, words, on) => body.appendChild(el('div', 'pc-row' + (on ? '' : ' muted'), `<span><b>${k}.</b> ${words}</span>`));
+      const fr = (o.fruit || []).map(f => `${f.qty} ${esc(s.species[f.species]?.name || 'fruit')}`).join(', ');
+      step(1, `Fill: milk ${S.iceMilk(o)} · sugar ${o.sugar || 0} · fruit ${S.iceFruitG(o)} g${fr ? ` (${fr})` : ''}. A tub takes a bottle of milk, a sugar and ${Q.fruitG} g of fruit: <b>${n} ${n === 1 ? 'tub' : 'tubs'}</b> (up to ${Q.holds})`, ph === 'fill');
+      if (ph === 'fill') {
+        this.pocketGrid(body, 'Your milk, sugar and fruit · click to put in', it => it.kind === 'milk' || it.kind === 'sugar' || it.kind === 'crop', i => done(S.icePut(s, x, y, i), 'scoop'), 'Milk from the barn, sugar from the sugar works, fruit from the fields: a sweet one makes the best.');
+        const b = el('button', 'primary', n ? `Churn ${n} ${n === 1 ? 'tub' : 'tubs'}` : 'Churn it'); b.disabled = !n; b.onclick = () => done(S.iceStart(s, x, y), 'switch'); body.appendChild(b);
+      }
+      step(2, 'Churn it, and stop it in the green: too soon it is icy, too late grainy', ph === 'churn');
+      if (ph === 'churn') { const t = Math.min(1.2, S.iceTexture(s, o)), m = el('div', 'cv-meter'); m.innerHTML = `<i class="cv-green" style="left:${Q.green[0] / 1.2 * 100}%;width:${(Q.green[1] - Q.green[0]) / 1.2 * 100}%"></i><i class="cv-hot" style="left:${1 / 1.2 * 100}%"></i><b style="left:${t / 1.2 * 100}%"></b>`; body.appendChild(m);
+        const b = el('button', 'primary', 'Stop'); b.onclick = () => done(S.iceStop(s, x, y), 'switch'); body.appendChild(b); }
+      step(3, S.iceOut(o) ? `${S.iceOut(o)} ${S.iceOut(o) === 1 ? 'tub' : 'tubs'} ready: ${(o.out || []).map(t => `${t.qty} ${esc(t.name)} (${S.GRADES[t.grade]?.word || ''}, ${formatMoney(t.each)})`).join(', ')}` : 'Take the tubs', !!S.iceOut(o));
+      if (S.iceOut(o)) { const b = el('button', ph === 'fill' ? 'primary' : '', 'Take the tubs'); b.onclick = () => done(S.iceTake(s, x, y), 'pickup'); body.appendChild(b); }
+      body.appendChild(el('div', 'pc-note', 'They wait in the machine as cold as they came. Out of it, keep them in a freezer: a tub melts within the day. They sell at an ice cream truck at the market.'));
+    }, 'icemachine');
+    this.openPanel.watch = () => { const ph = S.icePhase(o); return `${ph}:${ph === 'churn' ? Math.floor(S.iceTexture(s, o) * 60) : ''}:${S.iceOut(o)}:${S.iceBatch(o)}:${s.inventory.slots.map(it => it && it.kind + it.qty).join()}`; };
   }
   // Build 436: the cheese vat: fill it, warm it (a meter with its green band: stop it there), let it set, cut the curd
   // (few cuts soft, many hard), drain it into a wheel
