@@ -315,7 +315,7 @@ export function placeOrder(state, id) {
     return { ok: true, msg: done ? `The loan is paid off. Your reputation in town: ${creditWord(state)}.` : `Paid ${formatMoney(pay)}: ${formatMoney(state.loan.owed)} still owed.`, loan: true, pay };
   }
   state.money -= item.price;
-  state.orders.push({ id, name: item.name, price: item.price });
+  state.orders.push({ id, name: item.name, price: item.price, ...(state.actor ? { by: state.actor } : {}) });   // Build 470: a friend's order is theirs
   if (state.guide) state.guide.ordered = true;   // Build 166: the notebook's last step
   return { ok: true, msg: `Ordered: ${item.name}. Arrives tonight.` };
 }
@@ -327,17 +327,22 @@ export function cancelOrder(state, index) {
 // The cart leaves the orders in the crate overnight as parcels. Returns report lines.
 export function deliverOrders(state) {
   const n = state.orders.length;
-  state.parcels = (state.parcels || []).concat(state.orders.map(o => ({ id: o.id, name: o.name })));
+  state.parcels = (state.parcels || []).concat(state.orders.map(o => ({ id: o.id, name: o.name, ...(o.by ? { by: o.by } : {}), day: Math.floor(state.minutes / 1440) })));
   state.orders = [];
   return { count: n, lines: n ? [`The cart left ${n === 1 ? 'a parcel' : n + ' parcels'} in the crate: ${state.parcels.map(p => p.name).join(', ')}.`] : [] };
 }
+export const parcelMine = (state, o) => (o.by || null) === (state.actor || null) || Math.floor(state.minutes / 1440) - (o.day ?? 0) >= 2;   // Build 470
 // Open the parcels. Small upgrades apply on the spot; the bench and the compost bin are handed to you to carry and place.
 export function collectParcels(state) {
   const lines = []; let bench = false, compost = false, chest = false;
   const keep = [];
+  // Build 470: in co-op a parcel opens for the one who ordered it (it went into the pockets of whoever clicked the crate
+  // first, so a friend's orders seemed to vanish); one left unopened two days opens for anyone
+  const mine = o => parcelMine(state, o), others = (state.parcels || []).filter(o => !mine(o));
+  if (others.length) { keep.push(...others); const who = [...new Set(others.map(o => o.by || 'the farmer'))]; lines.push(`${others.length === 1 ? 'A parcel' : others.length + ' parcels'} for ${who.join(' and ')} stay${others.length === 1 ? 's' : ''} in the crate`); }
   // a single machine lands in your pockets, else in the chest by the porch (and the line says so), else it waits in the parcel
   const land = (o, it, line) => { if (!addItem(state.inventory, it)) { lines.push(line); return true; } if (!addItem(state.chest, it)) { lines.push(`${o.name}: no pocket free, so it went in the chest by the porch`); return true; } keep.push(o); lines.push(`${o.name}: no room in your pockets or the chest, it waits here`); return false; };
-  for (const o of state.parcels || []) {
+  for (const o of (state.parcels || []).filter(mine)) {
     if (/^chest\d?$/.test(o.id)) { const lv = +o.id.slice(5) || 0, tier = CONFIG.chest.field.tiers[lv]; if (state.carrying) { keep.push(o); lines.push(`${tier.name}: put down what you carry first`); continue; } state.carrying = 'chest'; state.carriedChest = { kind: 'chest', level: lv, slots: new Array(tier.slots).fill(null) }; chest = true; lines.push(`${tier.name}: carry it and put it down`); }
     else
     if (o.id === 'tray') { state.seedRack.trays.push({ item: null, readyAt: null, startedAt: null }); for (const t of state.world.tiles) if (t.obj?.kind === 'seedrack') t.obj.trays.push({ item: null, readyAt: null, startedAt: null }); lines.push(`Drying tray fitted: ${state.seedRack.trays.length} trays`); }   // Build 195: every rack gets one

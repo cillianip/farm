@@ -754,7 +754,7 @@ export class Game {
       }
       case 'bench': { if ((s.breeder.result || s.breeder.result2)) { const r = S.takeBreedResult(s); const BP = S.objectPos(s, 'bench'); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, BP.x + 0.5, BP.y - 0.2, '#f6c453'); this.sound.play('seedsBred'); } this.save(); return true; } this.ui.openBench(); return true; }
       case 'crate': {
-        if (s.parcels?.length) { const r = S.collectParcels(s); for (const l of r.lines) this.ui.toast(l); if (r.lines.length) { this.addFloat('Parcels!', BUILDINGS.crate.x + 0.5, BUILDINGS.crate.y - 0.4, '#f6c453'); this.sound.play('parcel'); } if (s.deeds > 0) this.landMode = true; if (r.bench) this.ui.toast('Carry the bench to where you want it and click to put it down'); if (r.compost) this.ui.toast('Carry the bin to where you want it and click to put it down'); if (r.chest) this.ui.toast('Carry the chest to where you want it and click to put it down'); this.save(); return true; }
+        if (s.parcels?.some(o => S.parcelMine(s, o))) {   /* Build 470: only your own parcels; a friend's wait for them */ const r = S.collectParcels(s); for (const l of r.lines) this.ui.toast(l); if (r.lines.length) { this.addFloat('Parcels!', BUILDINGS.crate.x + 0.5, BUILDINGS.crate.y - 0.4, '#f6c453'); this.sound.play('parcel'); } if (s.deeds > 0) this.landMode = true; if (r.bench) this.ui.toast('Carry the bench to where you want it and click to put it down'); if (r.compost) this.ui.toast('Carry the bin to where you want it and click to put it down'); if (r.chest) this.ui.toast('Carry the chest to where you want it and click to put it down'); this.save(); return true; }
         if (!it || (it.kind !== 'crop' && !S.SELLABLE.includes(it.kind))) { this.ui.toast(S.crateCount(s) ? 'The cart collects it tonight.' : 'Hold a crop to drop it in, or a machine to sell it second-hand'); return true; }
         if (S.crateCount(s) >= s.crate.capacity) { this.ui.toast('The crate is full. The cart comes tonight.'); return true; }
         this.startAction('drop', BUILDINGS.crate.x, BUILDINGS.crate.y, S.dropSeconds(s)); return true;
@@ -1263,10 +1263,10 @@ export class Game {
     if (B?.held) s.barrow = { ...B, held: false, busy: true }; else if (B && B.by === C.slot) B.held = true;
     const cel = CZ.ensureCellar(s), cel0 = {}; for (const k of CZ.OWN_TABLES) { cel0[k] = cel[k]; if (C.own.cellar?.[k] != null) cel[k] = C.own.cellar[k]; else delete cel[k]; }   // Build 291: their own games at the tables
     Object.assign(mk, C.place || { at: false, room: 'square', farmPos: null });   // Build 289: where they are, on the real market (its shoppers and stall are everyone's)
-    const ui = this.ui, snd = this.sound; if (!this.guest) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C;
+    const ui = this.ui, snd = this.sound; if (!this.guest) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C; s.actor = C.name || 'a friend';   // Build 470: who is doing it, for whose parcel is whose
     try { fn(); } catch (e) { DIAG.logError(e, 'co-op guest'); }
     finally {
-      this.ui = ui; this.sound = snd; this.guest = null;
+      this.ui = ui; this.sound = snd; this.guest = null; delete s.actor;
       if (s.forklift !== F) s.forklift = F; else if (F) { if (F.mounted) { F.by = C.slot; F.mounted = false; } else if (F.by === C.slot) F.by = null; }   // got on, or got off
       if (s.barrow !== B) s.barrow = B; else if (B) { if (B.held) { B.by = C.slot; B.held = false; } else if (B.by === C.slot) B.by = null; }
       C.place = { at: mk.at, room: mk.room, farmPos: mk.farmPos }; Object.assign(mk, place0);

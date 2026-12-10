@@ -173,6 +173,12 @@ export function addHen(state, slotIndex, x, y) {
   const happy = happyHens(state, x, y, o);
   return { ok: true, msg: happy < o.hens.length ? `Not enough room to roam for ${o.hens.length} birds: clear the grass around the coop` : coopFeed(state, x, y, o) ? '' : 'Hens need grain: click the coop with some, or set a feeder by it', float: it.kind === 'rooster' ? 'The rooster moves in' : 'A hen moves in' };
 }
+// Build 470: one egg from the nest (k: which of its kinds), or that kind's whole lot with all
+export function takeEgg(state, x, y, k, all = false) {
+  const o = tileAt(state.world, x, y)?.obj, e = o?.kind === 'coop' && o.eggs[k]; if (!e) return fail('');
+  const n = all ? e.qty : 1, left = addItem(state.inventory, { kind: 'egg', species: e.species, q: e.q || 0, qty: n }), got = n - left; if (!got) return fail('No room in your pockets');
+  e.qty -= got; if (!e.qty) o.eggs.splice(k, 1); return { ok: true, msg: '', float: `+${got} ${got === 1 ? 'egg' : 'eggs'}` };
+}
 export function takeEggs(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return fail('');
   if (!inReach(state, x, y)) return fail('Too far');

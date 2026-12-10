@@ -5351,6 +5351,19 @@ await test('Build 469: coops (and barns) in the open whose grass overlaps share 
   const F = S.flockAt(s, x0 + 4, y0 + 2); assert.equal(F.coops.length, 2, 'one flock'); assert.equal(S.flockAt(s, x0 + 1, y0 + 2), F); assert.ok(S.roosterWith(s, x0 + 4, y0 + 2, B), 'his hens too');
   assert.ok(S.coopView(s, x0 + 4, y0 + 2).shared);
 });
+await test('Build 470: in co-op a parcel opens for whoever ordered it (it went to whoever clicked the crate first); unopened two days, for anyone; an egg at a time from the nest', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(5); s.money = 5000; s.lifetime = 1e6;
+  s.actor = 'Cillian'; assert.ok(CAT.placeOrder(s, 'chest').ok); delete s.actor; assert.ok(CAT.placeOrder(s, 'can').ok);
+  assert.equal(s.orders[0].by, 'Cillian'); assert.equal(s.orders[1].by, undefined);
+  CAT.deliverOrders(s); assert.equal(s.parcels.length, 2);
+  const r = CAT.collectParcels(s); assert.equal(s.parcels.length, 1, 'the friend\'s stays'); assert.equal(s.parcels[0].by, 'Cillian'); assert.ok(r.lines.some(l => /for Cillian/.test(l)));
+  assert.ok(!S.parcelMine(s, s.parcels[0])); s.actor = 'Cillian'; assert.ok(S.parcelMine(s, s.parcels[0])); CAT.collectParcels(s); delete s.actor; assert.equal(s.parcels.length, 0, 'opened for the friend');
+  s.actor = 'Cillian'; CAT.placeOrder(s, 'chest'); delete s.actor; CAT.deliverOrders(s); s.minutes += 2 * 1440; assert.ok(S.parcelMine(s, s.parcels[0]), 'left two days: anyone may open it');
+  // eggs
+  const W = s.world; let at = -1; for (let i = 0; i < W.tiles.length; i++) if (S.roamable(s, i % W.w, Math.floor(i / W.w))) { at = i; break; }
+  const x = at % W.w, y = Math.floor(at / W.w); W.tiles[at].obj = { kind: 'coop', hens: [], eggs: [{ species: Object.keys(s.species)[0], q: 0, qty: 5 }] }; s.player.x = x + 0.5; s.player.y = y + 1.3;
+  assert.ok(S.takeEgg(s, x, y, 0).ok); assert.equal(W.tiles[at].obj.eggs[0].qty, 4); assert.ok(S.takeEgg(s, x, y, 0, true).ok); assert.equal(W.tiles[at].obj.eggs.length, 0);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
