@@ -82,13 +82,22 @@ function penFrom(state, x0, y0) {   // the ground a coop stands in, up to the fe
       if (!t || t.t !== 'grass' || !isCleared(w, nx, ny)) return null; seen.add(k); if (seen.size > max) return null; todo.push([nx, ny]); } }
   return seen;
 }
+// Build 469: the open ground of coops (or barns) joined wherever their reach overlaps: [{ members, tiles }], in the order set down
+export function shareGround(list) {
+  const up = list.map((_, i) => i), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, owner = new Map();
+  list.forEach(({ reach }, i) => { for (const k of reach) { if (owner.has(k)) { const a = find(owner.get(k)), b = find(i); if (a !== b) up[Math.max(a, b)] = Math.min(a, b); } else owner.set(k, i); } });
+  const groups = new Map(); list.forEach(({ q, reach }, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, { members: [], tiles: [], seen: new Set() }); const g = groups.get(r); g.members.push(q); for (const k of reach) if (!g.seen.has(k)) { g.seen.add(k); g.tiles.push(k); } });
+  return [...groups.values()].map(({ members, tiles }) => ({ members, tiles }));
+}
 export function flocksOf(state) {
   const w = state.world, key = `${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`, c = ROAM.get(state); if (c?.key === key && c.w === w) return c;
   const used = new Set(), map = new Map(), flock = new Map(), R = H().radius, coops = coopTiles(state);
   for (const { x, y } of coops) { const ck = y * w.w + x; if (flock.has(ck)) continue; const pen = penFrom(state, x, y); if (!pen) continue;
     const F = { pen: true, coops: coops.filter(q => pen.has(q.y * w.w + q.x)), tiles: [...pen].filter(k => roamable(state, k % w.w, Math.floor(k / w.w))) };
     for (const q of F.coops) { flock.set(q.y * w.w + q.x, F); map.set(q.y * w.w + q.x, F.tiles); } for (const k of F.tiles) used.add(k); }
-  for (const { x, y, t } of coops) { const ck = y * w.w + x; if (flock.has(ck)) continue; const mine = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const k = (y + dy) * w.w + x + dx; if ((dx || dy) && !used.has(k) && roamable(state, x + dx, y + dy)) { used.add(k); mine.push(k); } } map.set(ck, mine); flock.set(ck, { pen: false, coops: [{ x, y, t }], tiles: mine }); }
+  // Build 469: coops in the open whose grass overlaps share it, as a pen without the fence (it went to the one set down first)
+  const open = coops.filter(({ x, y }) => !flock.has(y * w.w + x)).map(q => { const reach = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const k = (q.y + dy) * w.w + q.x + dx; if ((dx || dy) && !used.has(k) && roamable(state, q.x + dx, q.y + dy)) reach.push(k); } return { q, reach }; });
+  for (const F of shareGround(open)) { const G = { pen: false, coops: F.members, tiles: F.tiles }; for (const q of F.members) { flock.set(q.y * w.w + q.x, G); map.set(q.y * w.w + q.x, F.tiles); } }
   const out = { key, w, map, flock }; ROAM.set(state, out); return out;
 }
 export const roamOf = state => flocksOf(state).map;
@@ -96,7 +105,7 @@ export const flockAt = (state, x, y) => flocksOf(state).flock.get(y * state.worl
 export const roomAt = (state, x, y) => flockAt(state, x, y).tiles.length;
 // how many of a coop's birds have room: in a pen the room is shared, the coops in their order
 export function happyHens(state, x, y, o) {
-  const F = flockAt(state, x, y), all = Math.floor(F.tiles.length / H().room); if (!F.pen) return Math.min(o.hens.length, all);
+  const F = flockAt(state, x, y), all = Math.floor(F.tiles.length / H().room); if (!F.pen && F.coops.length < 2) return Math.min(o.hens.length, all);
   let before = 0; for (const q of F.coops) { if (q.x === x && q.y === y) break; before += q.t.obj.hens.length; } return Math.max(0, Math.min(o.hens.length, all - before));
 }
 export const flockBirds = (state, x, y) => flockAt(state, x, y).coops.reduce((a, q) => a + q.t.obj.hens.length, 0);
@@ -114,7 +123,7 @@ function foxNight(state, day) {
     o.fox = { day, n: took }; out.push({ x: hit.x, y: hit.y, n: took, ...g }); }
   return out;
 }
-export const roosterWith = (state, x, y, o) => { const F = flockAt(state, x, y); return F.pen ? F.coops.some(q => hasRooster(q.t.obj)) : hasRooster(o); };   // a grown rooster roams with these hens
+export const roosterWith = (state, x, y, o) => { const F = flockAt(state, x, y); return F.pen || F.coops.length > 1 ? F.coops.some(q => hasRooster(q.t.obj)) : hasRooster(o); };   // a grown rooster roams with these hens
 // what a coop shows when you hover it
 // the feeders a coop's hens eat from: within feedReach, the nearest first (and grain left in a coop's own trough, from before)
 export function feedersFor(state, x, y) {
@@ -125,7 +134,7 @@ export const coopFeed = (state, x, y, o) => sources(state, x, y, o).reduce((a, l
 export function coopView(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'coop') return null;
   const n = o.hens.length, room = roomAt(state, x, y), happy = happyHens(state, x, y, o), feed = coopFeed(state, x, y, o);
-  return { hens: n, room, happy, need: (flockAt(state, x, y).pen ? flockBirds(state, x, y) : n) * H().room, feed, dish: dishIn(o), rooster: roosterWith(state, x, y, o), pen: flockAt(state, x, y).pen, penTiles: flockAt(state, x, y).tiles.length, penBirds: flockBirds(state, x, y), penCoops: flockAt(state, x, y).coops.length, sitting: o.sitting ? H().hatchNights - o.sitting.nights : 0, feeders: feedersFor(state, x, y).length, eggs: eggsIn(o), nights: n ? Math.floor(feed / n) : null };
+  return { hens: n, room, happy, need: (flockAt(state, x, y).coops.length > 1 ? flockBirds(state, x, y) : n) * H().room, shared: flockAt(state, x, y).coops.length > 1, feed, dish: dishIn(o), rooster: roosterWith(state, x, y, o), pen: flockAt(state, x, y).pen, penTiles: flockAt(state, x, y).tiles.length, penBirds: flockBirds(state, x, y), penCoops: flockAt(state, x, y).coops.length, sitting: o.sitting ? H().hatchNights - o.sitting.nights : 0, feeders: feedersFor(state, x, y).length, eggs: eggsIn(o), nights: n ? Math.floor(feed / n) : null };
 }
 // which coops a feeder feeds
 export const coopsFed = (state, x, y) => coopTiles(state).filter(c => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) <= H().feedReach);

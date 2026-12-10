@@ -1131,7 +1131,7 @@ export function useItem(state, slotIndex, x, y) {
     if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt || t.kfloor || inVanYard(x, y) || inBayGround(x, y)) return fail(t?.crop ? 'A plant grows there' : t?.obj || t?.belt ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = item.kind === 'feeder' ? newFeeder() : newCoop(); state.beltRev = (state.beltRev || 0) + 1;
-    return { ok: true, msg: item.kind === 'feeder' ? `It feeds the hens of a coop within ${CONFIG.hens.feedReach} of it: grain in by hand or by belt` : 'Hens need room: each wants ' + CONFIG.hens.room + ' tiles of open grass near the coop, and a feeder close by', float: 'Set' };
+    return { ok: true, msg: item.kind === 'feeder' ? `It feeds the hens of a coop within ${CONFIG.hens.feedReach} of it: grain in by hand or by belt` : 'Hens need room: each wants ' + (CONFIG.hens.room === 1 ? 'a tile' : CONFIG.hens.room + ' tiles') + ' of open grass near the coop, and a feeder close by', float: 'Set' };
   }
   if (item.kind === 'barn') {   // Build 360: on open grass, with grass round it for the cows to graze
     for (const [dx, dy] of BARN_TILES) { const q = tileAt(state.world, x + dx, y + dy), qx = x + dx, qy = y + dy;   // Build 467: four tiles of it, this one top-left

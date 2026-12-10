@@ -3672,7 +3672,7 @@ await test('Build 311: the Exchange trades through the day and after hours; stop
   const a = newFarm(3), b = newFarm(3); for (const q of [a, b]) { EX.ensureEx(q); q.minutes = (S.dayOf(q) - 1) * 1440 + 18 * 60; S.tick(q, 1); } assert.deepEqual(a.ex.prices, b.ex.prices);
 });
 await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a night named for the grain at twice its price; no room to roam, no egg; grain by belt in, eggs by belt out to a crate', async () => {
-  const CAT = await import('../src/catalog.js'), s = arm(newFarm(5)); const Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], HC = CONFIG.hens, corn = byName(s, 'Sweetcorn');
+  const CAT = await import('../src/catalog.js'), s = arm(newFarm(5)); const Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], HC = CONFIG.hens, corn = byName(s, 'Sweetcorn'), room0 = HC.room; HC.room = 4;   // Build 469: written for four tiles a hen
   assert.ok(CAT.catalog(s).find(i => i.id === 'coop')?.blocked, 'shown but shut before the farm has sold enough'); s.lifetime = HC.gate; assert.ok(!CAT.catalog(s).find(i => i.id === 'coop').blocked && !CAT.catalog(s).find(i => i.id === 'hen').blocked);
   // a coop in the middle of open ground
   const cx = X + 2, cy = Y + 2; for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; }
@@ -3702,6 +3702,7 @@ await test('Build 316: hens: a coop on open grass, grain in, an egg a hen a nigh
   s2.minutes = (S.dayOf(s2) - 1) * 1440 + 9 * 60; s2.beltClock = 0; for (let i = 0; i < CONFIG.power.belt.stepMinutes * 12; i++) tickMinutes(s2, 1);
   assert.equal(S.eggsIn(t2(X + 3, y0).obj), 0, 'eggs out'); const items = t2(X + 6, y0 + 1).obj.items; assert.ok(items.some(i => i.product === 'egg' && i.qty === 2), JSON.stringify(items)); assert.ok(S.priceCrate(s2, items).lines.some(l => /-fed eggs/.test(l.name)));
   const load = [{ species: corn2.id, q: 0, qty: 3 }, { species: byName(s2, 'Carrot').id, q: 0, qty: 2 }]; assert.equal(S.feederTake(s2, { kind: 'feeder', feed: [] }, load), 3); assert.equal(load.length, 1, 'the carrots wait on the belt');
+  HC.room = room0;
 });
 await test('Build 333: the butcher, down a lane off the square: buys crated birds as they are, or cuts them whole or into pieces for a fee; cut meat sells by the cart for more', async () => {
   const M = await import('../src/market.js'), E = await import('../src/economy.js'), CAT = await import('../src/catalog.js'), s = newFarm(24), BC = CONFIG.butcher, corn = CAT.seedSpecies(s, 'corn');
@@ -3796,7 +3797,7 @@ await test('Build 336: fences make a pen whose coops share their grass and their
   for (let y = y0; y <= y0 + 5; y++) for (let x = x0; x <= x0 + 6; x++) { const t = T(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
   const hens = n => Array.from({ length: n }, (_, i) => ({ look: i % 3, born: 0, meals: 6 })), A = { kind: 'coop', hens: [{ look: 1, sex: 'rooster', born: 0, meals: 6 }], eggs: [] }, B = { kind: 'coop', hens: hens(3), eggs: [] };
   T(x0 + 2, y0 + 2).obj = A; T(x0 + 4, y0 + 2).obj = B; s.beltRev = (s.beltRev || 0) + 1;
-  assert.ok(!S.flockAt(s, x0 + 4, y0 + 2).pen); assert.ok(!S.roosterWith(s, x0 + 4, y0 + 2, B), 'apart, no rooster with the hens');
+  assert.ok(!S.flockAt(s, x0 + 4, y0 + 2).pen); assert.ok(S.roosterWith(s, x0 + 4, y0 + 2, B), 'Build 469: their grass overlaps, so they share it and the rooster');
   // a ring of fence round both, a gate in it
   for (let x = x0; x <= x0 + 6; x++) { T(x, y0).obj = { kind: 'fence' }; T(x, y0 + 5).obj = { kind: 'fence' }; } for (let y = y0; y <= y0 + 5; y++) { T(x0, y).obj = { kind: 'fence' }; T(x0 + 6, y).obj = { kind: 'fence' }; }
   T(x0 + 3, y0 + 5).obj = { kind: 'fgate' }; s.beltRev++;
@@ -5336,6 +5337,19 @@ await test('Build 468: a feeder takes no room from the birds; milk can be drunk;
   const tiles = Array.from({ length: 40 }, (_, k) => 1000 + k * 7), fewer = tiles.filter(k => k !== tiles[13]); let moved = 0, hit = 0;
   for (let h = 1; h < 2000; h++) { const a = S.pickTile(tiles, h * 2654435761 >>> 0), b = S.pickTile(fewer, h * 2654435761 >>> 0); if (a === tiles[13]) hit++; else if (a !== b) moved++; }
   assert.equal(moved, 0, 'nobody else moves'); assert.ok(hit > 10, 'some were headed there');
+});
+await test('Build 469: coops (and barns) in the open whose grass overlaps share it and their roosters; far apart they keep their own; a hen needs a tile, a cow four', async () => {
+  assert.equal(CONFIG.hens.room, 1); assert.equal(CONFIG.cows.room, 4);
+  const L = [{ q: 'a', reach: [1, 2, 3] }, { q: 'b', reach: [3, 4] }, { q: 'c', reach: [9] }], G = S.shareGround(L);
+  assert.equal(G.length, 2); assert.deepEqual(G[0].members, ['a', 'b']); assert.deepEqual(G[0].tiles, [1, 2, 3, 4], 'the shared tile once'); assert.deepEqual(G[1].members, ['c']);
+  const s = newFarm(26), W = s.world, T = (x, y) => W.tiles[y * W.w + x], Wd = await import('../src/world.js');
+  const ok = (x, y) => T(x, y) && Wd.isCleared(W, x, y) && !T(x, y).track && !Wd.inVanYard(x, y) && !Wd.inBayGround(x, y); let x0 = -1, y0 = -1;
+  for (let y = 1; y < W.h - 8 && x0 < 0; y++) for (let x = 1; x < W.w - 8 && x0 < 0; x++) { let good = true; for (let yy = y; yy <= y + 4 && good; yy++) for (let xx = x; xx <= x + 6 && good; xx++) good = ok(xx, yy); if (good) { x0 = x; y0 = y; } }
+  assert.ok(x0 >= 0); for (let y = y0; y <= y0 + 4; y++) for (let x = x0; x <= x0 + 6; x++) { const t = T(x, y); t.t = 'grass'; t.obj = null; t.belt = false; t.tilled = false; t.crop = null; }
+  const A = { kind: 'coop', hens: [{ look: 1, sex: 'rooster', born: 0, meals: 6 }], eggs: [] }, B = { kind: 'coop', hens: [{ look: 0, born: 0, meals: 6 }], eggs: [] };
+  T(x0 + 1, y0 + 2).obj = A; T(x0 + 4, y0 + 2).obj = B; s.beltRev = (s.beltRev || 0) + 1;
+  const F = S.flockAt(s, x0 + 4, y0 + 2); assert.equal(F.coops.length, 2, 'one flock'); assert.equal(S.flockAt(s, x0 + 1, y0 + 2), F); assert.ok(S.roosterWith(s, x0 + 4, y0 + 2, B), 'his hens too');
+  assert.ok(S.coopView(s, x0 + 4, y0 + 2).shared);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 469, lines: ["A hen needs one tile of grass to roam (it was four), a cow four (it was nine)", "Coops whose grass overlaps share it, and their roosters, as in a pen;", "barns too. No more grass going to whichever was set down first"] },
   { build: 468, lines: ["A feeder no longer takes room from the hens or cows", "Milk can be drunk: most of a drink of water and a little food", "Show me points at it for a few seconds even when it is right here", "Animals no longer jump about when their grass changes: they walk there", "The barn's panel: cards for grass, grain and calves, and the butcher behind", "one button (Butcher..., then sell or beef, or never mind)"] },
   { build: 467, lines: ["The barn is bigger: it stands on four tiles. Old barns grow where there is room", "The barn shows its grass on the farm, as the coop does (Show on the farm)", "Cows and hens you move in walk out of the door to their grass", "Cows walk round a pasture's corners, never over a fence", "A pen's room counts every bird in it, so the coop says why it is short"] },
   { build: 466, lines: ["Fixed: hens walked through fences: they walk round the corner of a pen now", "Fixed: a hen could stand a little over the edge of her ground, on a fence", "Grain in hand, or walking at them, never pushes a bird over a fence"] },

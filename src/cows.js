@@ -11,7 +11,7 @@ import { tileAt, isCleared } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
-import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay, pickTile } from './hens.js';
+import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay, pickTile, shareGround } from './hens.js';
 import { formatMoney, earn } from './economy.js';
 
 const C = () => CONFIG.cows;
@@ -74,24 +74,26 @@ export function herdsOf(state) {
   for (const { x, y } of barns) { const bk = y * w.w + x; if (herd.has(bk)) continue; const pen = pastureFrom(state, x, y); if (!pen) continue;
     const F = { pen: true, barns: barns.filter(q => pen.has(q.y * w.w + q.x)), tiles: [...pen].filter(k => roamable(state, k % w.w, Math.floor(k / w.w))) };
     for (const q of F.barns) { herd.set(q.y * w.w + q.x, F); map.set(q.y * w.w + q.x, F.tiles); } for (const k of F.tiles) used.add(k); }
-  for (const { x, y, t } of barns) { const bk = y * w.w + x; if (herd.has(bk)) continue; const mine = [], B = t.obj.big ? 1 : 0; for (let dy = -R; dy <= R + B; dy++) for (let dx = -R; dx <= R + B; dx++) { const k = (y + dy) * w.w + x + dx; if ((dx || dy) && !used.has(k) && roamable(state, x + dx, y + dy)) { used.add(k); mine.push(k); } } map.set(bk, mine); herd.set(bk, { pen: false, barns: [{ x, y, t }], tiles: mine }); }
+  // Build 469: barns in the open whose grass overlaps share it, as the coops'
+  const open = barns.filter(({ x, y }) => !herd.has(y * w.w + x)).map(q => { const reach = [], B = q.t.obj.big ? 1 : 0; for (let dy = -R; dy <= R + B; dy++) for (let dx = -R; dx <= R + B; dx++) { const k = (q.y + dy) * w.w + q.x + dx; if ((dx || dy) && !used.has(k) && roamable(state, q.x + dx, q.y + dy)) reach.push(k); } return { q, reach }; });
+  for (const F of shareGround(open)) { const G = { pen: false, barns: F.members, tiles: F.tiles }; for (const q of F.members) { herd.set(q.y * w.w + q.x, G); map.set(q.y * w.w + q.x, F.tiles); } }
   const out = { key, w, map, herd }; ROAM.set(state, out); return out;
 }
 export const grazeOf = state => herdsOf(state).map;
 export const herdAt = (state, x, y) => herdsOf(state).herd.get(y * state.world.w + x) || { pen: false, barns: [], tiles: [] };
 export const grassAt = (state, x, y) => herdAt(state, x, y).tiles.length;
 export function happyCows(state, x, y, o) {
-  const F = herdAt(state, x, y), all = Math.floor(F.tiles.length / C().room); if (!F.pen) return Math.min(o.herd.length, all);
+  const F = herdAt(state, x, y), all = Math.floor(F.tiles.length / C().room); if (!F.pen && F.barns.length < 2) return Math.min(o.herd.length, all);
   let before = 0; for (const q of F.barns) { if (q.x === x && q.y === y) break; before += q.t.obj.herd.length; } return Math.max(0, Math.min(o.herd.length, all - before));
 }
-export const bullWith = (state, x, y, o) => { const F = herdAt(state, x, y); return F.pen ? F.barns.some(q => hasBull(q.t.obj)) : hasBull(o); };
+export const bullWith = (state, x, y, o) => { const F = herdAt(state, x, y); return F.pen || F.barns.length > 1 ? F.barns.some(q => hasBull(q.t.obj)) : hasBull(o); };
 // the feeders a barn's cows eat from (the hens' feeders: a feeder within reach feeds coops and barns alike), its own trough first
 export const barnFeeders = (state, x, y) => feederTiles(state).filter(f => Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) <= C().feedReach).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
 const sources = (state, x, y, o) => [...(o.feed?.length ? [o.feed] : []), ...barnFeeders(state, x, y).map(f => f.t.obj.feed)];
 export const barnFeed = (state, x, y, o) => sources(state, x, y, o).reduce((a, l) => a + sum(l), 0);
 export function barnView(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return null; const F = herdAt(state, x, y), n = o.herd.length, feed = barnFeed(state, x, y, o), eat = o.herd.reduce((a, b) => a + (b.calf ? 1 : C().eats), 0);
-  return { cows: n, room: F.tiles.length, happy: happyCows(state, x, y, o), need: (F.pen ? F.barns.reduce((a, q) => a + q.t.obj.herd.length, 0) : n) * C().room, feed, trough: troughIn(o), bull: bullWith(state, x, y, o), pen: F.pen, penBarns: F.barns.length, expecting: o.expecting ? C().calfNights - o.expecting.nights : 0, feeders: barnFeeders(state, x, y).length, milk: milkIn(o), eat, nights: eat ? Math.floor(feed / eat) : null };
+  return { cows: n, room: F.tiles.length, happy: happyCows(state, x, y, o), shared: F.barns.length > 1, need: (F.barns.length > 1 ? F.barns.reduce((a, q) => a + q.t.obj.herd.length, 0) : n) * C().room, feed, trough: troughIn(o), bull: bullWith(state, x, y, o), pen: F.pen, penBarns: F.barns.length, expecting: o.expecting ? C().calfNights - o.expecting.nights : 0, feeders: barnFeeders(state, x, y).length, milk: milkIn(o), eat, nights: eat ? Math.floor(feed / eat) : null };
 }
 // by hand: grain into the trough, a cow into the barn, the milk into your pockets
 export function feedBarn(state, slotIndex, x, y, n = Infinity) {
@@ -153,7 +155,7 @@ export function cowNight(state) {
       if (i >= happy) { cramped++; return; }
       const n = Math.max(0, Math.round(CC.milk * yieldOf(b) * (cowPastBest(state, b) ? CC.oldMilk : 1)));
       const room = CC.churnHolds - milkIn(o); if (room <= 0) { full++; } else if (n) { const k = Math.min(n, room); const h = o.milk.find(m => m.species === g.species && (m.q || 0) === g.q && Math.floor((m.made || 0) / 1440) === day); if (h) h.qty += k; else o.milk.push({ species: g.species, q: g.q, qty: k, made: Math.round(state.minutes) }); milked += k; }
-      if (!o.expecting && o.herd.length < CC.perBarn && bullWith(state, x, y, o) && hashString(`calve${x},${y},${day}`) % 100 < CC.calve * 100) { const F = herdAt(state, x, y), dads = (F.pen ? F.barns.map(q => q.t.obj) : [o]).flatMap(c => c.herd.filter(r => isBull(r) && !r.calf)), dad = dads[hashString(`bull${x},${y},${day}`) % dads.length];
+      if (!o.expecting && o.herd.length < CC.perBarn && bullWith(state, x, y, o) && hashString(`calve${x},${y},${day}`) % 100 < CC.calve * 100) { const F = herdAt(state, x, y), dads = (F.pen || F.barns.length > 1 ? F.barns.map(q => q.t.obj) : [o]).flatMap(c => c.herd.filter(r => isBull(r) && !r.calf)), dad = dads[hashString(`bull${x},${y},${day}`) % dads.length];
         o.expecting = { nights: 0, species: g.species, q: g.q, mum: { look: b.look || 0, yield: yieldOf(b) }, dad: { look: dad.look || 0, yield: yieldOf(dad) } }; }
     });
     if (o.expecting && fedMum) { const e = o.expecting; e.nights++; if (e.nights >= CC.calfNights) { delete o.expecting; if (o.herd.length < CC.perBarn) { o.born = (o.born || 0) + 1; o.herd.push({ ...inheritCow(e.mum, e.dad, `${x},${y},${o.born}`), ...(hashString(`csex${x},${y},${o.born}`) % 2 ? { sex: 'bull' } : {}), calf: true, born: day, fed: { species: e.species, q: e.q } }); born++; } } }
