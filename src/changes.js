@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 449, lines: ["A coop's ground shown on the farm hides at a click or a key"] },
   { build: 448, lines: ["A fox now and then raids a hen coop at night for its eggs (never a bird),", "unless a rooster guards it: one for every 6 hens in a coop or pen.", "The morning says when, and the coop shows the eggshells and prints"] },
   { build: 447, lines: ["Crops count the CO2 they took in as they grew, when you pick them:", "the morning says how much, and Statistics shows the farm's net"] },
   { build: 446, lines: ["Water filters fill their tanks through the night too, not only by day", "A tank says how fast its filter fills it (a filter cleans 20 L an hour)"] },
