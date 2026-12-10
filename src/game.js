@@ -258,7 +258,7 @@ export class Game {
       if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'q', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
       if (k === 'q' && !e.repeat && !this.ui.openPanel && !this.trip && !this.sleeping) { if (this.coop?.visiting) this.coop.input('drop', { all: e.shiftKey }); else this.dropKey(e.shiftKey); return; }   // Build 318: drop what is in hand (Build 393: one at a time; Shift: the stack)
       if (this.coop?.visiting && !this.trip?.walk && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); }
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); if (!e.repeat && this.action && !this.coop?.visiting) { this.action = null; this.mouseHeld = false; this.dropAgain = false; this.coop?.markDirty(); } /* Build 464: a step mid-way stops the action, nothing done */ }
       else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
       else if (k === 'e') this.interactKey();
       else if (k === 't' && !e.repeat && !this.ui.openPanel && !this.sleeping) this.emoteWheel = { at: performance.now() };   // Build 310: hold for the emote wheel

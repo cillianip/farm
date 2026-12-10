@@ -5277,6 +5277,10 @@ await test('Build 463: the corm, a rare trait: saffron has it; it sets no seed (
   // an older save's saffron grows from a corm now, and its price follows
   const old = { ...plain, genome: { ...plain.genome } }; delete old.genome.corm; const s2 = newFarm(42); s2.species[old.id] = old; s2.build = 462; S.migrate(s2); assert.ok(G.hasCorm(s2.species[old.id].genome) && s2.species[old.id].value > plain.value * 1.35);
 });
+await test('Build 464: a step (a fresh press of a move key, not a held one repeating) stops the action under way, nothing done', async () => {
+  const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(/this\.keys\.add\(k\); if \(!e\.repeat && this\.action && !this\.coop\?\.visiting\) \{ this\.action = null;/.test(src), 'the move keys stop an action');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
