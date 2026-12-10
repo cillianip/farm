@@ -5246,6 +5246,14 @@ await test('Build 460: an ice cream is priced at what went into it plus a margin
   assert.ok(Math.max(...profits) < IC.margin * 2.5, 'the profit stays in bounds, however dear the fruit'); assert.ok(tub('cherry', 'wheat', 4).price > tub('melon', 'wheat', 4).price, 'dear fruit, dearer scoop');
   const pf = (f, mk, g) => { const t = tub(f, mk, g); return t.price - t.cost; }; assert.ok(pf('melon', 'corn', 4) > pf('melon', 'wheat', 4) * 1.3, 'richer milk, more profit'); assert.ok(pf('melon', 'wheat', 5) > pf('melon', 'wheat', 4) * 1.2, 'Excellent pays more than Fine');
 });
+await test('Build 461: eggs, milk and meat go in a delivery crate by hand (the crate took them, but its click and hover only let crops and packed food through), and tip in from the barrow', async () => {
+  const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  for (const k of ['egg', 'milk', 'meat', 'crop', 'product']) assert.ok(S.dcrateTakes({ kind: k, species: 'x', qty: 1 }), k); assert.ok(!S.dcrateTakes({ kind: 'tool', tool: 'hoe' }));
+  assert.ok(!/kind === 'dcrate' && it && \(it\.kind === 'crop'/.test(src) && !/!\(it\.kind === 'crop' \|\| it\.kind === 'product' \|\| it\.kind === 'dish'\)/.test(src), 'the click and the hover use the one rule');
+  const s = S.makeModelFarm(), at = S.dcrateTiles(s).find(d => !S.dcrateCount(d.t.obj)), sp = Object.values(s.species).find(q => q.genome.family === 'grain').id; s.player.x = at.x + 0.5; s.player.y = at.y + 1.2;
+  s.barrow = s.barrow || S.makeBarrow(); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'egg', species: sp, q: 0, qty: 3 }; const k = S.barrowFoodSlot(s); assert.equal(k, 0, 'the barrow tips eggs');
+  assert.ok(S.putInDcrate(s, k, at.x, at.y, 1, s.barrow.slots).ok);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

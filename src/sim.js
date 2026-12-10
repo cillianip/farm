@@ -908,7 +908,9 @@ export function clearCrate(state, x, y) {
   t.obj = null; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: 'Crate away' };
 }
-export const barrowFoodSlot = state => state.barrow?.held ? state.barrow.slots.slots.findIndex(i => i && isFood(i)) : -1;   // the next crop to tip from the barrow
+// Build 461: what a delivery crate takes, one rule for the crate, its hover and its click: crops and dried goods, eggs, milk, meat, packed food
+export const dcrateTakes = it => !!it && (isFood(it) || it.kind === 'egg' || it.kind === 'milk' || it.kind === 'meat' || isFoodItem(it));
+export const barrowFoodSlot = state => state.barrow?.held ? state.barrow.slots.slots.findIndex(i => i && (isFood(i) || i.kind === 'egg' || i.kind === 'milk' || i.kind === 'meat')) : -1;   // the next crop to tip from the barrow (Build 461: or eggs, milk, meat)
 export function dcrateTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isDcrate(t)) out.push({ x, y, t }); } return out; }
 export const dcrateCount = o => (o.items || []).reduce((n, it) => n + it.qty, 0);
 // everything waiting for the pickup, the porch crate first then each delivery crate (one buyer's order across all of them)
@@ -928,7 +930,7 @@ export function bayBoard(state) { const P = priceCrate(state, allCrateItems(stat
 export function putInDcrate(state, slotIndex, x, y, n = Infinity, inv = state.inventory) {
   const t = tileAt(state.world, x, y), it = inv.slots[slotIndex]; if (!isDcrate(t) || !it) return fail('');
   const food = isFoodItem(it);   // Build 275: packed food goes in a crate too, for the van; a crate holds food or crops, never both
-  if (!isFood(it) && it.kind !== 'egg' && it.kind !== 'milk' && it.kind !== 'meat' && !food) return fail('Crops, dried goods, eggs, milk, meat or packed food go in a delivery crate');
+  if (!dcrateTakes(it)) return fail('Crops, dried goods, eggs, milk, meat or packed food go in a delivery crate');
   if (!inReach(state, x, y)) return fail('Too far');
   if (food) { const why = foodRefusal(state, it); if (why) return fail(why); if (produceCrate(t.obj)) return fail('This crate has crops in it: food goes in a crate of its own, for the van'); }
   else if (foodCrate(t.obj)) return fail('This crate has food in it: crops go in a crate of their own, for the truck');
