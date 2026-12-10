@@ -2207,6 +2207,7 @@ export class UI {
       const farm = [...(N.farm || [])];
       if (report.picked) farm.push(`The pickers took ${plural(report.picked, 'crop', 'crops')}.`);
       if (report.fuel?.cans) farm.push(`Engines and generators burned ${plural(report.fuel.cans, 'can', 'cans')} of fuel: ${S.co2Text(report.co2Fuel ?? report.co2 ?? 0)} of CO2 into the air.`);   // Build 349
+      if (report.co2Crops) farm.push(`The crops you picked took in ${S.co2Text(report.co2Crops)} of CO2 as they grew.`);   // Build 447
       if (report.co2Life) farm.push(`Breathing on the farm (you${report.breathers?.people > 1 ? ` and ${plural(report.breathers.people - 1, 'friend', 'friends')}` : ''}${report.breathers?.birds ? `, ${plural(report.breathers.birds, 'bird', 'birds')}` : ''}${report.breathers?.herd ? `, ${plural(report.breathers.herd, 'head of cattle', 'cattle')}` : ''}): ${S.co2Text(report.co2Life)} of CO2.`);   // Build 371
       if (report.fuel?.dry) farm.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
       if (report.compost) farm.push(`The compost rotted down: ${report.compost} waits in the bin.`);
@@ -3429,7 +3430,9 @@ export class UI {
         row('Walked', dist(st.walked));
         if (st.drove) row('Driven on the forklift', dist(st.drove));
         if (st.tended) row('Plants tended by hand', num(st.tended));   // Build 322
-        if (st.co2) { sec('The air'); row('CO2, all told (fuel, you and the animals)', S.co2Text(st.co2)); row('This season', S.co2Text(st.co2Season?.k === `${Math.floor((S.dayOf(s) - 1) / CONFIG.seasons.length)}` ? st.co2Season.kg : 0)); body.appendChild(el('div', 'pc-note', `Counted from what engines and generators burn: a can is ${CONFIG.fuel.litres} litres of diesel, ${CONFIG.fuel.co2PerLitre} kg of CO2 a litre.`)); }   // Build 349
+        if (st.co2 || st.co2In) { const sk = `${Math.floor((S.dayOf(s) - 1) / CONFIG.seasons.length)}`, out = st.co2 || 0, inn = st.co2In || 0, sOut = st.co2Season?.k === sk ? st.co2Season.kg : 0, sIn = st.co2InSeason?.k === sk ? st.co2InSeason.kg : 0, net = v => v >= 0 ? `${S.co2Text(v)} into the air` : `${S.co2Text(-v)} taken out`;   // Build 447: and what the crops took in
+          sec('The air'); row('CO2 out (fuel, you and the animals)', S.co2Text(out)); row('Taken in by the crops you picked', S.co2Text(inn)); row('Net, all told', net(out - inn)); row('Net this season', net(sOut - sIn));
+          body.appendChild(el('div', 'pc-note', `Fuel: a can is ${CONFIG.fuel.litres} litres of diesel, ${CONFIG.fuel.co2PerLitre} kg of CO2 a litre. Crops: what each took in as it grew, counted when picked (one left to rot gives it back). Eaten or composted, a crop's carbon goes back to the air in time: only trees and soil keep it for long.`)); }   // Build 349
         if (s.market?.lifetime?.trips) row('Trips to market', num(s.market.lifetime.trips));
         if (since) body.appendChild(el('div', 'pc-note', `Time and distance: ${since}`));
       } else if (this.statsTab === 'crops') {

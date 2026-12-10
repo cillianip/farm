@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 446,
+  build: 447,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -114,7 +114,8 @@ export const CONFIG = {
   tower: { name: 'Water Tower', head: 900, fuelPerDay: 3, power: 9, tank: 60, fee: 4000, moveShare: 0.1 } },
   // Fuel is a thing you carry: the catalogue sells it by the can, you pour cans into a generator or an engine, and each
   // running one burns `fuelPerDay` cans a night. A tank holds `tank` cans. Empty, the machine stops until you fill it.
-  breath: { person: 1, hen: 0.08, cow: 8, young: 0.5 },   // Build 371: kg of CO2 a day from living things: you, a hen, a cow (her breath and the methane, as CO2); a chick or calf `young` of that
+  breath: { person: 1, hen: 0.08, cow: 8, young: 0.5 },
+  uptake: { perKgDry: 1.65, dry: { root: 0.13, bush: 0.12, gourd: 0.08, grain: 0.88, flower: 0.15, vine: 0.12, tree: 0.15 }, index: { root: 0.6, grain: 0.45, other: 0.5 } },   // Build 447: CO2 a crop took in as it grew, counted when picked: its weight × the share of it that is dry matter (`dry`), over the share of the plant that is the crop (`index`), × 1.65 kg of CO2 a kg of dry matter (dry matter is about 45% carbon)   // Build 371: kg of CO2 a day from living things: you, a hen, a cow (her breath and the methane, as CO2); a chick or calf `young` of that
   fuel: { price: 8, packSize: 5, tank: 7, litres: 20, co2PerLitre: 2.68 },   // Build 349: a can is 20 litres of diesel; burning a litre gives 2.68 kg of CO2
   // Build 358: solar. Panels on the solar cable charge the batteries on the same run of it, by daylight (`day`, a curve
   // through noon), the sky (clear at `clear` humidity or under, `dim` less at `clear` + `cloudy`) and the season. A battery

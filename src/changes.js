@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 447, lines: ["Crops count the CO2 they took in as they grew, when you pick them:", "the morning says how much, and Statistics shows the farm's net"] },
   { build: 446, lines: ["Water filters fill their tanks through the night too, not only by day", "A tank says how fast its filter fills it (a filter cleans 20 L an hour)"] },
   { build: 445, lines: ["A bird already past plump starts climbing from plump now:", "the meals before this update don't count toward heavier"] },
   { build: 444, lines: ["Birds keep filling out past plump: heavy, hefty, huge. Every 6 more meals", "they weigh more and fetch more at the butcher, for as long as you feed them"] },

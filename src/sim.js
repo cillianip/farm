@@ -16,6 +16,7 @@ import * as BU from './butcher.js';
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
+import { weightKg } from './measures.js';
 import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf, ripensOf } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
@@ -1315,7 +1316,7 @@ export function harvest(state, t, x, y) {
   const B = state.barrow?.held ? state.barrow.slots : null, fitP = roomFor(state.inventory, produce), fitB = B ? roomFor(B, produce) : 0;
   if (count && fitP + fitB < count) { state.energy += CONFIG.energy.harvest * workMul(state); return fail(fitP + fitB ? `Pockets full: room for ${fitP + fitB} of the ${count}` : `Pockets full: no pocket for ${sp.name}${produce.q ? ' of that grade' : ''}. Each kind and grade takes its own`); }
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
-  state.stats.harvests++; tally(state, sp.id, 'harvested', count);
+  state.stats.harvests++; tally(state, sp.id, 'harvested', count); takeCO2(state, sp, count);
   c.harvests++;
   clearReaped(t, sp.genome, sp.genome.regrow && makesWay(state, x, y, sp.id));   // Build 253
   const got = count - leftP;
@@ -1533,6 +1534,9 @@ export const fuelOf = obj => obj?.fuel || 0;
 // Build 210: how many cans a tank holds: a generator's grows with its tier; an engine's is the plain tank
 export const fuelTank = obj => obj?.kind === 'fueltank' ? CONFIG.power.fueltank.holds : obj?.kind === 'generator' ? (generatorTier(obj).tank || CONFIG.fuel.tank) : obj?.wt ? CONFIG.pump.tower.tank : CONFIG.fuel.tank;
 export const fuelText = n => (Math.round(n * 100) / 100).toString();
+// Build 447: the CO2 a picked crop took in as it grew (a crop left to rot in the bed gives it back, so it counts only when picked)
+export const cropCO2 = sp => { if (!sp) return 0; const U = CONFIG.uptake, f = sp.genome.family; return weightKg(sp) * (U.dry[f] ?? 0.12) / (U.index[f] ?? U.index.other) * U.perKgDry; };
+export function takeCO2(state, sp, n) { const kg = cropCO2(sp) * (n || 0); if (!(kg > 0)) return; const st = state.stats || (state.stats = {}), r = v => Math.round(v * 1000) / 1000, sk = `${Math.floor((dayOf(state) - 1) / CONFIG.seasons.length)}`; st.co2In = r((st.co2In || 0) + kg); if (st.co2InSeason?.k !== sk) st.co2InSeason = { k: sk, kg: 0 }; st.co2InSeason.kg = r(st.co2InSeason.kg + kg); state.co2InDay = r((state.co2InDay || 0) + kg); }
 export const co2Text = kg => kg >= 1000 ? `${(kg / 1000).toFixed(kg >= 10000 ? 1 : 2)} tonnes` : `${Math.round(kg)} kg`;   // Build 349
 // Build 210: what a generator burns a night: its full burn × how much of its power its line draws, never under the idle share; in quarter cans
 export function generatorBurn(state, x, y) { const o = tileAt(state.world, x, y)?.obj, G = generatorTier(o), f = lineNet(state).genLoad?.get(y * state.world.w + x) ?? 0; return Math.ceil(G.fuelPerDay * Math.max(CONFIG.power.generator.idleBurn, Math.min(1, f)) * 4) / 4; }
@@ -2504,7 +2508,7 @@ export function pickerTick(state, dtMinutes = 0) {
           const bt = tileAt(w, j.x, j.y), c = bt?.crop; reserved.delete(j.y * w.w + j.x);
           const g = c && !c.dead && c.growth >= 100 && state.species[c.speciesId]?.genome;
           if (!g) { o.job = null; continue; }   // gone by the time the boom got there
-          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); c.harvests++; clearReaped(bt, g, g.regrow && makesWay(state, j.x, j.y, produce.species));
+          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); takeCO2(state, state.species[produce.species], produce.qty); c.harvests++; clearReaped(bt, g, g.regrow && makesWay(state, j.x, j.y, produce.species));
           j.taken = produce; if (SFX.length < 40) SFX.push({ type: 'snip', x: j.x, y: j.y });
         }
         if (now < j.done) break;
@@ -3046,7 +3050,7 @@ export function sleep(state, opts = {}) {
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'hen' : 'hens'} had no room to roam and laid nothing: clear the grass around the coop.`); if (hn.full) note('farm', 'A nest box is full: collect the eggs, or lay a belt beside the coop to take them.');
       if (hn.hatched) note('farm', `${hn.hatched === 1 ? 'A chick' : hn.hatched + ' chicks'} hatched in the night.`); if (hn.grown) note('farm', `${hn.grown === 1 ? 'A chick has' : hn.grown + ' chicks have'} grown up.`); } }   // Build 332
-    { const F = CONFIG.fuel, B = CONFIG.breath, people = Math.max(1, state.company || 1), birds = coopTiles(state).flatMap(c => c.t.obj.hens), herd = barnTiles(state).flatMap(c => c.t.obj.herd), life = Math.round((B.person * people + birds.reduce((a, b) => a + B.hen * (b.chick ? B.young : 1), 0) + herd.reduce((a, b) => a + B.cow * (b.calf ? B.young : 1), 0)) * 10) / 10, fuelKg = Math.round(cans * F.litres * F.co2PerLitre * 10) / 10, kg = Math.round((fuelKg + life) * 10) / 10, st = state.stats || (state.stats = {}),   /* Build 371: and what breathes on the farm: you and the animals */ sk = `${Math.floor(Math.max(0, dayOf(state) - 2) / CONFIG.seasons.length)}`; st.co2 = Math.round(((st.co2 || 0) + kg) * 10) / 10; if (st.co2Season?.k !== sk) st.co2Season = { k: sk, kg: 0 }; st.co2Season.kg = Math.round((st.co2Season.kg + kg) * 10) / 10; D.co2 = kg; report.co2 = kg; report.co2Fuel = fuelKg; report.co2Life = life; report.breathers = { people, birds: birds.length, herd: herd.length }; }   // Build 349: what the fuel put in the air
+    { const F = CONFIG.fuel, B = CONFIG.breath, people = Math.max(1, state.company || 1), birds = coopTiles(state).flatMap(c => c.t.obj.hens), herd = barnTiles(state).flatMap(c => c.t.obj.herd), life = Math.round((B.person * people + birds.reduce((a, b) => a + B.hen * (b.chick ? B.young : 1), 0) + herd.reduce((a, b) => a + B.cow * (b.calf ? B.young : 1), 0)) * 10) / 10, fuelKg = Math.round(cans * F.litres * F.co2PerLitre * 10) / 10, kg = Math.round((fuelKg + life) * 10) / 10, st = state.stats || (state.stats = {}),   /* Build 371: and what breathes on the farm: you and the animals */ sk = `${Math.floor(Math.max(0, dayOf(state) - 2) / CONFIG.seasons.length)}`; st.co2 = Math.round(((st.co2 || 0) + kg) * 10) / 10; if (st.co2Season?.k !== sk) st.co2Season = { k: sk, kg: 0 }; st.co2Season.kg = Math.round((st.co2Season.kg + kg) * 10) / 10; D.co2 = kg; report.co2 = kg; report.co2Fuel = fuelKg; report.co2Life = life; report.breathers = { people, birds: birds.length, herd: herd.length }; if (state.co2InDay) { report.co2Crops = state.co2InDay; delete state.co2InDay; } }   // Build 349: what the fuel put in the air
     if (cans || dry) { report.fuel = { cans, dry }; D.fuelCans = cans; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; } }
   if (state.loan) {   // the bank: interest each night on what you owe (Build 238: late too); past the grace a fee once, a mark on your credit, and its share of the night's sales
     const Lo = state.loan, LC = CONFIG.loan, late = dayOf(state) - 1 - (Lo.day || 0) >= LC.graceDays;

@@ -5097,6 +5097,13 @@ await test('Build 446: a filter fills its tank all night as well as by day', asy
   s.minutes = Math.floor(s.minutes / 1440) * 1440 + 22 * 60; const tank = T(39, y0).obj; S.sleep(s, {});
   const hours = 24 - 22 + CONFIG.time.wakeHour; const want = CONFIG.clean.desal.lph * hours; assert.ok(tank.water > want - 2 && tank.water < want + CONFIG.clean.cistern.rain + 2, `filled overnight (${tank.water} L in ${hours} h, rain or not)`); assert.ok(S.cisternClean(tank));
 });
+await test('Build 447: a crop picked counts the CO2 it took in as it grew (by its weight and kind), into the records and the morning\'s report; the records show the net', () => {
+  const s = arm(newFarm(31)), car = byName(s, 'Carrot'), t = W.tileAt(s.world, X + 1, Y); t.obj = null; t.tilled = true; t.moisture = 60;
+  t.crop = { speciesId: car.id, growth: 100, health: 100, ripeAt: s.minutes, dead: false, planted: s.minutes, harvests: 0 };
+  const per = S.cropCO2(car); assert.ok(per > 0.01 && per < 0.2, `a carrot ${per} kg`); assert.ok(S.cropCO2(byName(s, 'Pumpkin')) > per * 10, 'a pumpkin far more');
+  const h = S.harvest(s, t, X + 1, Y); assert.ok(h.ok, h.msg); const n = s.inventory.slots.filter(i => i?.kind === 'crop' && i.species === car.id).reduce((a, i) => a + i.qty, 0);
+  assert.ok(Math.abs(s.stats.co2In - per * n) < 0.002, 'counted when picked'); const r = S.sleep(s, {}); assert.ok(Math.abs(r.co2Crops - per * n) < 0.002, 'in the morning report'); assert.equal(s.co2InDay, undefined, 'and the day starts afresh');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
