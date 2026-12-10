@@ -45,7 +45,11 @@ export function iceGrade(tex) {
 }
 export const textureWord = tex => tex < Q().green[0] ? 'icy' : tex > Q().green[1] ? 'grainy' : 'smooth';
 // a fruit's sweetness makes the ice cream: a sweet one more, a sour or savoury one less
-export const flavourOf = (state, species) => 0.5 + (state.species[species]?.genome.sugar ?? 0.4);
+export const flavourOf = (state, species) => Math.min(Q().flavourMax, 0.5 + (state.species[species]?.genome.sugar ?? 0.4));
+// Build 460: richer milk makes a creamier ice cream: its worth over a plain wheat-fed bottle's, a share of it, to `richMax`
+export const richOf = milkW => Math.max(0, Math.min(Q().richMax, (milkW - Q().plainMilk) / Q().richSpan));
+// Build 460: a tub's price: what went into it, paid back in full, and the maker's margin on top (by grade, the fruit's sweetness, the milk's richness)
+export const tubPrice = (cost, grade, flav, rich) => r2(cost + Q().margin * Q().grade[grade] * flav * (1 + rich));
 const take = (list, n) => { const out = []; while (n > 0 && list.length) { const e = list[0], k = Math.min(n, e.qty); out.push({ ...e, qty: k }); e.qty -= k; n -= k; if (!e.qty) list.shift(); } return out; };
 const takeFruit = (list, grams) => { const out = []; while (grams > 0.5 && list.length) { const e = list[0], k = Math.min(e.qty, Math.ceil(grams / e.g)); out.push({ ...e, qty: k }); e.qty -= k; grams -= k * e.g; if (!e.qty) list.shift(); } return out; };
 export function iceStop(state, x, y, auto = false) {
@@ -54,7 +58,7 @@ export function iceStop(state, x, y, auto = false) {
   const lead = [...fruit].sort((a, b) => b.qty * b.g - a.qty * a.g)[0], fruitG = fruit.reduce((a, f) => a + f.qty * f.g, 0) || 1;
   const mW = milk.reduce((a, m) => a + salePrice(state, { kind: 'milk', species: m.species, q: m.q, made: state.minutes }) * m.qty, 0) / n;
   const fW = fruit.reduce((a, f) => a + salePrice(state, { species: f.species, q: f.q || 0 }) * f.qty, 0) / n, flav = fruit.reduce((a, f) => a + flavourOf(state, f.species) * f.qty * f.g, 0) / fruitG;
-  const each = r2((mW + CONFIG.kitchen.sugar.worth + fW) * Q().mult * Q().grade[grade] * flav), g = state.species[lead?.species]?.genome || {};
+  const each = tubPrice(mW + CONFIG.kitchen.sugar.worth + fW, grade, flav, richOf(mW)), g = state.species[lead?.species]?.genome || {};
   o.out = o.out || []; o.out.push({ name: `${state.species[lead?.species]?.name || 'Fruit'} ice cream`, grade, each, species: lead?.species, q: 0, colours: [[g.hue1 ?? 340, g.sat1 ?? 0.6, Math.max(0.6, g.light1 ?? 0.6)]], qty: n });
   return { ok: true, msg: auto ? 'Churned too long: grainy' : grade >= 4 ? `Smooth: ${n} ${n === 1 ? 'tub' : 'tubs'}` : `${textureWord(tex)[0].toUpperCase() + textureWord(tex).slice(1)}: ${n} ${n === 1 ? 'tub' : 'tubs'}` };
 }

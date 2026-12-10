@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 459,
+  build: 460,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -341,7 +341,9 @@ export const CONFIG = {
       keep: { soft: { fresh: 2, spoil: 6, fridge: 0.3 }, hard: { fresh: 14, spoil: 40, fridge: 0.5 } } },
     // Build 450: ice cream (ICECREAM.md): opens at `gate` sold. The machine makes up to `holds` tubs a batch, each a bottle of milk, a sugar and `fruitG` grams of fruit;
     // churned over `churnMins`, stopped in `green` (past `over` it stops itself, grainy). A tub is worth its milk, sugar and fruit × `mult` × its grade's × the fruit's sweetness (0.5 + sugar)
-    icecream: { gate: 75000, price: 4000, power: 2, holds: 8, fruitG: 150, churnMins: 30, green: [0.55, 0.72], over: 1.3, mult: 2, grade: [0.6, 0.8, 0.9, 1, 1.15, 1.3],
+    // Build 460: priced as what went into it (milk, sugar, fruit at their worth) plus `margin` a tub × the grade's × the fruit's sweetness (0.5 + sugar, at most `flavourMax`) × (1 + the milk's
+    // richness: its worth over `plainMilk`, per `richSpan`, at most `richMax`). `mult` is gone
+    icecream: { gate: 75000, price: 4000, power: 2, holds: 8, fruitG: 150, churnMins: 30, green: [0.55, 0.72], over: 1.3, margin: 24, flavourMax: 1.4, plainMilk: 6.55, richSpan: 20, richMax: 0.5, grade: [0.4, 0.6, 0.8, 1, 1.25, 1.6],
       // Build 451: the ice cream truck at the market: its freezer holds `tubs`, its generator burns `fuelPerDay` cans while it has tubs (tank `tank`). Customers a day from
       // `customers` (at no hype) to (at full), × the season's and × `rain` on a wet day; each buys 1 scoop, or 2 one time in `two`; `scoops` a tub. A server (`wage` a day) sells
       // while you are away; serving yourself adds `tip`. Hype: + `served` a customer, + `flavours` each kind on sale (up to `flavourMax`), + `fine` if they were Fine or better,

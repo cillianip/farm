@@ -6,6 +6,7 @@ import * as G from '../src/genetics.js';
 import * as S from '../src/sim.js';
 import { serialize, deserialize, applyOffline, openSave } from '../src/save.js';
 import { formatMoney, titleFor, salePrice } from '../src/economy.js';
+import * as ECON from '../src/economy.js';   // Build 460
 import { makeCompost } from '../src/fertiliser.js';
 import { addItem, makeInventory, itemKey, roomFor, itemName, asPile } from '../src/items.js';
 import { FARM_ORIGIN, isOwnedFarmland } from '../src/world.js';
@@ -5133,7 +5134,7 @@ await test('Build 450: the ice cream machine takes milk, sugar and fruit by weig
   assert.ok(S.iceStart(s, x + 1, y).ok); s.minutes += Math.round(IC.churnMins * (IC.green[0] + IC.green[1]) / 2); const st = S.iceStop(s, x + 1, y); assert.ok(st.ok, st.msg);
   assert.equal(S.iceOut(o), 4); assert.equal(o.out[0].grade, 5, 'stopped in the middle of the green'); assert.match(o.out[0].name, /ice cream$/); assert.equal(S.iceMilk(o), 0); assert.equal(o.sugar, 0);
   s.inventory.slots.fill(null); assert.ok(S.iceTake(s, x + 1, y).ok); const tub = s.inventory.slots.find(i => S.isIceCream(i)); assert.equal(tub.qty, 4); assert.ok(S.isFrozen(tub, s.minutes), 'frozen as it comes');
-  const milkW = S.salePrice(s, { kind: 'milk', species: grain, q: 0, made: s.minutes }); assert.ok(tub.each > (milkW + 1) * IC.mult, `worth more than its milk and sugar (${tub.each})`);
+  const milkW = S.salePrice(s, { kind: 'milk', species: grain, q: 0, made: s.minutes }); assert.ok(tub.each > milkW + 1 + IC.margin * 0.5, `worth more than its milk, sugar and fruit (${tub.each})`);   // Build 460: cost plus a margin
   assert.match((await import('../src/van.js')).foodRefusal(s, tub), /melts/);
   { const was = tub.made; tub.made = s.minutes - 1440; assert.ok(S.isSpoiled(tub, s.minutes), 'melted within the day'); tub.made = was; }
   // left churning it goes grainy; a melon goes a long way
@@ -5236,6 +5237,14 @@ await test('Build 458: ice cream upgrades: a bigger truck freezer (20 tubs), a p
   const night = served => { s.icecream.hype = 50; s.icecream.today = { day: S.dayOf(s), customers: served, scoops: served, money: 0, tips: 0, walked: 0, you: 0, kinds: [], mine: served }; return S.truckNight(s).hype; };
   const plain = night(40); assert.ok(S.buyIceUp(s, 'sign').ok); const signed = night(40); assert.ok(signed > plain, `the sign (${plain} → ${signed})`); assert.equal(night(0), 50 - U.sign.drift, 'drifts 1 a night');
   assert.ok(s.money < 1e6 - U.freezer.price - U.truckSeats.price - U.sign.price + 1);
+});
+await test('Build 460: an ice cream is priced at what went into it plus a margin: never less than its ingredients, the profit not growing with how dear the fruit is, richer milk and a better grade paying more', () => {
+  const s = newFarm(39), E = ECON, IC = CONFIG.kitchen.icecream; for (const k of Object.keys(G.WILD_BASES)) { const sp = G.makeSpecies(G.WILD_BASES[k]); sp._k = k; s.species[sp.id] = sp; }
+  const by = k => Object.values(s.species).find(x => x._k === k), milk = k => E.salePrice(s, { kind: 'milk', species: by(k).id, q: 0, made: s.minutes });
+  const tub = (fruit, mk, g) => { const sp = by(fruit), fW = E.salePrice(s, { species: sp.id, q: 0 }) * IC.fruitG / S.gramsOf(s, sp.id), cost = milk(mk) + 1 + fW; return { cost, price: S.tubPrice(cost, g, S.flavourOf(s, sp.id), S.richOf(milk(mk))) }; };
+  const profits = []; for (const f of ['cherry', 'melon', 'saffron', 'strawberry', 'lemon']) { const t = tub(f, 'wheat', 4); assert.ok(t.price > t.cost, f); profits.push(t.price - t.cost); }
+  assert.ok(Math.max(...profits) < IC.margin * 2.5, 'the profit stays in bounds, however dear the fruit'); assert.ok(tub('cherry', 'wheat', 4).price > tub('melon', 'wheat', 4).price, 'dear fruit, dearer scoop');
+  const pf = (f, mk, g) => { const t = tub(f, mk, g); return t.price - t.cost; }; assert.ok(pf('melon', 'corn', 4) > pf('melon', 'wheat', 4) * 1.3, 'richer milk, more profit'); assert.ok(pf('melon', 'wheat', 5) > pf('melon', 'wheat', 4) * 1.2, 'Excellent pays more than Fine');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
