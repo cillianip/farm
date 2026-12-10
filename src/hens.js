@@ -99,6 +99,20 @@ export function happyHens(state, x, y, o) {
   let before = 0; for (const q of F.coops) { if (q.x === x && q.y === y) break; before += q.t.obj.hens.length; } return Math.max(0, Math.min(o.hens.length, all - before));
 }
 export const flockBirds = (state, x, y) => flockAt(state, x, y).coops.reduce((a, q) => a + q.t.obj.hens.length, 0);
+// Build 448: the fox. A flock (a coop on open ground, or every coop in a pen) is guarded with a grown rooster for every
+// `fox.perRooster` grown hens; short of that, some nights (`fox.chance`) a fox raids one of its nests and takes up to
+// `fox.take` eggs. Never a bird. The coop keeps the marks (`o.fox`) for the day after
+export function guardOf(state, x, y) { const F = flockAt(state, x, y), list = F.coops.length ? F.coops.map(q => q.t.obj) : [tileAt(state.world, x, y)?.obj].filter(Boolean), birds = list.flatMap(o => o.hens || []).filter(b => !b.chick), hens = birds.filter(b => !isRooster(b)).length, roosters = birds.length - hens, need = Math.ceil(hens / H().fox.perRooster); return { hens, roosters, need, safe: roosters >= need, pen: !!F.pen }; }
+export const foxWords = g => `${g.hens} ${g.hens === 1 ? 'hen' : 'hens'} and ${g.roosters ? `${g.roosters} ${g.roosters === 1 ? 'rooster' : 'roosters'}` : 'no rooster'}${g.pen ? ' in the pen' : ''}: a rooster for every ${H().fox.perRooster} hens keeps the fox off`;
+function foxNight(state, day) {
+  const out = [], seen = new Set();
+  for (const { x, y } of coopTiles(state)) { const F = flockAt(state, x, y), k = F.coops.length ? F.coops.map(q => `${q.x},${q.y}`).sort()[0] : `${x},${y}`; if (seen.has(k)) continue; seen.add(k);
+    const g = guardOf(state, x, y); if (!g.hens || g.safe || hashString(`fox${k}:${day}`) % 1000 >= H().fox.chance * 1000) continue;
+    const coops = F.coops.length ? F.coops : [{ x, y, t: tileAt(state.world, x, y) }], hit = [...coops].sort((a, b) => eggsIn(b.t.obj) - eggsIn(a.t.obj))[0], o = hit.t.obj;
+    let n = Math.min(H().fox.take, eggsIn(o)), took = 0; while (n > 0 && o.eggs.length) { const e = o.eggs[0], k2 = Math.min(n, e.qty); e.qty -= k2; n -= k2; took += k2; if (!e.qty) o.eggs.shift(); }
+    o.fox = { day, n: took }; out.push({ x: hit.x, y: hit.y, n: took, ...g }); }
+  return out;
+}
 export const roosterWith = (state, x, y, o) => { const F = flockAt(state, x, y); return F.pen ? F.coops.some(q => hasRooster(q.t.obj)) : hasRooster(o); };   // a grown rooster roams with these hens
 // what a coop shows when you hover it
 // the feeders a coop's hens eat from: within feedReach, the nearest first (and grain left in a coop's own trough, from before)
@@ -249,5 +263,6 @@ export function henNight(state) {
       o.hens.push({ ...inherit(sitting.mum || { look: henLook(x, y, o.born) }, sitting.dad || { look: henLook(x, y, o.born + 1) }, key), ...(rooster ? { sex: 'rooster' } : {}), ...(gift ? { gift } : {}), chick: true, born: day, fed: { species: sitting.species, q: sitting.q } }); hatched++; } } }
     for (const b of o.hens) if (b.chick && (b.gn ?? 0) >= HC.growNights) { delete b.chick; delete b.gn; grown++; }
   }
-  return laid || hungry || cramped || full || hatched || grown ? { laid, hungry, cramped, full, hatched, grown } : null;
+  const fox = foxNight(state, day);   // Build 448: after the laying, so a raid finds the night's eggs
+  return laid || hungry || cramped || full || hatched || grown || fox.length ? { laid, hungry, cramped, full, hatched, grown, ...(fox.length ? { fox } : {}) } : null;
 }

@@ -21,7 +21,7 @@ import { cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, ta
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
-import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable } from './hens.js';
+import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, foxWords } from './hens.js';
 export * from './hens.js';   // Build 316
 import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord } from './cows.js';
 export * from './cows.js';   // Build 360
@@ -3047,6 +3047,7 @@ export function sleep(state, opts = {}) {
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
     { const hn = henNight(state); if (hn) { report.hens = hn;   // Build 316
+      for (const f of hn.fox || []) note('farm', `${f.n ? `A fox raided a hen coop in the night and took ${f.n} ${f.n === 1 ? 'egg' : 'eggs'}` : 'A fox prowled round a hen coop in the night, but its nest was empty'} (the eggshells and prints by it show which). It had ${foxWords(f)}.`);   // Build 448
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'hen' : 'hens'} had no room to roam and laid nothing: clear the grass around the coop.`); if (hn.full) note('farm', 'A nest box is full: collect the eggs, or lay a belt beside the coop to take them.');
       if (hn.hatched) note('farm', `${hn.hatched === 1 ? 'A chick' : hn.hatched + ' chicks'} hatched in the night.`); if (hn.grown) note('farm', `${hn.grown === 1 ? 'A chick has' : hn.grown + ' chicks have'} grown up.`); } }   // Build 332

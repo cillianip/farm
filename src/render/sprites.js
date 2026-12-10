@@ -1032,6 +1032,15 @@ export const henEggIcon = (look = 0) => sprite(`egg-icon4:${look}`, 16, 16, P =>
   P.rect(2, 11, 12, 3, '#c9a04a'); P.rect(1, 12, 14, 2, '#a8822e'); for (const x of [2, 5, 9, 12]) P.px(x, 11, '#e6c46a');
   egg(P, look, 5, 1); egg(P, look, 1, 5); egg(P, look, 9, 5);
 });
+// Build 448: what a fox leaves by the coop (20×11): two broken eggshells and a smear of yolk, feathers about, and a trail
+// of paw prints going off
+export const foxSignSprite = () => sprite('foxsign2', 20, 11, P => {
+  const sh = '#fbf6ea', sd = '#d6cab2', ol = '#8a7a62', yk = '#f2b33d', yd = '#d98a1c', pw = '#3a2618', fe = '#f0ece4', fd = '#b8ae9c';
+  P.rect(1, 6, 5, 3, sh); P.rect(1, 9, 5, 1, sd); P.px(0, 7, ol); P.px(0, 8, ol); P.px(6, 7, ol); P.px(6, 8, ol); P.rect(1, 10, 5, 1, ol); P.px(1, 5, sh); P.px(3, 5, sh); P.px(5, 5, sh); P.rect(2, 7, 3, 1, yk); P.px(3, 8, yd);   // a half shell, the yolk in it
+  P.rect(8, 8, 3, 2, sh); P.rect(8, 10, 3, 1, sd); P.px(8, 7, sh); P.px(10, 7, sh); P.px(7, 9, ol); P.px(11, 9, ol); P.rect(5, 10, 3, 1, yk); P.px(4, 10, yd);   // the other, tipped, the yolk run out
+  P.rect(2, 2, 3, 1, fe); P.px(5, 1, fd); P.rect(9, 4, 2, 1, fe); P.px(11, 3, fd); P.px(7, 1, fe);   // feathers
+  for (const [x, y] of [[14, 9], [17, 6], [15, 2]]) { P.rect(x, y, 2, 2, pw); P.px(x - 1, y - 1, pw); P.px(x + 2, y - 1, pw); P.px(x, y - 2, pw); P.px(x + 1, y - 2, pw); }   // paw prints going off
+});
 export const henIcon = (look = 1) => sprite(`hen-icon${look}`, 16, 16, (P, ctx) => ctx.drawImage(henSprite(look, 0), 0, 1));
 export const coopIcon = () => fitIcon('coop', coopSprite(1, 2));
 export const barnIcon = () => fitIcon('barn', barnSprite(1, 1));   // Build 360

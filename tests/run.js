@@ -3731,6 +3731,7 @@ await test('Build 333: the butcher, down a lane off the square: buys crated bird
   const leg = s.barrow.slots.slots.find(i => i?.kind === 'meat' && i.product === 'leg'); assert.equal(S.pileItem(asPile(leg)).level, 1); assert.ok(Math.abs(salePrice(s, asPile(leg)) - salePrice(s, leg)) < 1e-9, 'a leg on a belt is the same leg');
 });
 await test('Build 332: a rooster makes the eggs fertile; a hen sits on one and a chick hatches, then grows; an old hen lays half as often; birds carried keep themselves; a bird crated is named for its grain', async () => {
+  const fox0 = CONFIG.hens.fox.chance; CONFIG.hens.fox.chance = 0;   // Build 448: no fox here (this is about laying and hatching)
   const s = arm(newFarm(22)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), x = X + 2, y = Y + 2, d = S.henDay(s);
   const o = { kind: 'coop', hens: [{ look: 0, born: d - 8 }, { look: 1, born: d - 8 }, { look: 2, sex: 'rooster', born: d - 8 }], eggs: [], feed: [{ species: corn.id, q: 1, qty: 300 }], }; W.tiles[y * W.w + x].obj = o; s.beltRev = (s.beltRev || 0) + 1;
   const night = () => { const r = S.henNight(s); s.minutes += 1440; return r; };
@@ -3746,6 +3747,7 @@ await test('Build 332: a rooster makes the eggs fertile; a hen sits on one and a
   // carried and back: a rooster stays a rooster, his age with him
   const ri = o.hens.findIndex(b => S.isRooster(b) && !b.chick), born = o.hens[ri].born; r = S.pickHen(s, x, y, ri, true); assert.ok(r.ok, r.msg); assert.equal(S.carriedBirds(s)[0].born, born);
   assert.ok(S.releaseBirds(s, x, y).ok); assert.ok(S.isRooster(o.hens[o.hens.length - 1])); assert.equal(o.hens[o.hens.length - 1].born, born);
+  CONFIG.hens.fox.chance = fox0;
 });
 await test('Build 329: a coop has a grain dish of its own, filled by hand and eaten from first; the feeder is the bigger, belt-fed way', async () => {
   const s = arm(newFarm(20)), W = s.world, HC = CONFIG.hens, CAT = await import('../src/catalog.js'), corn = CAT.seedSpecies(s, 'corn'), wheat = CAT.seedSpecies(s, 'wheat'), x = X + 2, y = Y + 2, inv = s.inventory.slots;
@@ -3773,6 +3775,7 @@ await test('Build 338: a fuel tank holds 30, so a tank left fuller by an older b
   const me = p.uid; p.uid = 'guest'; assert.equal(S.pickDrops(s), 3, 'a friend also called Farmer takes it'); p.uid = me;
 });
 await test('Build 337: chicks take their feathers from mother or father, now and then a rare colour; a hen lays on her share of nights, a chick about the mean of its parents', () => {
+  const fox0 = CONFIG.hens.fox.chance; CONFIG.hens.fox.chance = 0;   // Build 448: no fox here (this is about laying and hatching)
   const HC = CONFIG.hens, mum = { look: 0, lay: 1 }, dad = { look: 2, lay: 0.9 }; let m = 0, d = 0, rare = 0;
   for (let k = 0; k < 2000; k++) { const c = S.inherit(mum, dad, 'k' + k); if (c.look === 0) m++; else if (c.look === 2) d++; else { assert.ok(c.look >= 3 && c.look <= 5); rare++; } assert.ok(c.lay >= 0.95 - HC.lay.jitter - 1e-9 && c.lay <= 1); assert.deepEqual(c.mum, { look: 0 }); }
   assert.ok(m > 800 && d > 800 && rare === 0, [m, d, rare].join(' '));   // Build 442: no rare colours from the egg now (the golden hen and the silkie instead)
@@ -3782,6 +3785,7 @@ await test('Build 337: chicks take their feathers from mother or father, now and
   // a hatch remembers its parents
   o.eggs = []; o.hens = [{ look: 3, born: S.henDay(s), lay: 1 }, { look: 4, sex: 'rooster', born: S.henDay(s), lay: 1 }]; let k = 0; while (o.hens.length < 3 && k++ < 80) { S.henNight(s); s.minutes += 1440; }
   const chick = o.hens[2]; assert.ok(chick, 'a chick'); assert.deepEqual([chick.mum.look, chick.dad.look], [3, 4]); assert.match(S.parentsLine(chick), /buff hen and the blue rooster/);
+  CONFIG.hens.fox.chance = fox0;
 });
 await test('Build 336: fences make a pen whose coops share their grass and their roosters; birds go in a crate in your arms, four to it, six crates to a barrow, never a pocket', async () => {
   const s = arm(newFarm(26)), W = s.world, T = (x, y) => W.tiles[y * W.w + x], HC = CONFIG.hens, Wd = await import('../src/world.js');
@@ -5060,6 +5064,7 @@ await test('Build 441: a chick of two colours is mostly one parent\'s, tinted to
   assert.equal(H.featherName({ look: 1, tint: [0, 0.3] }), 'Brown');
 });
 await test('Build 442: a golden hen lays a handful of eggs off one grain; a silkie sits on a clutch that hatches together; now and then a hen chick is one, never a rooster, and never passed on', () => {
+  const fox0 = CONFIG.hens.fox.chance; CONFIG.hens.fox.chance = 0;   // Build 448: no fox here (this is about laying and hatching)
   const HC = CONFIG.hens, s = arm(newFarm(28)), W = s.world, grain = Object.values(s.species).find(sp => sp.genome.family === 'grain'), x = X + 2, y = Y + 2, d = S.henDay(s);
   const o = { kind: 'coop', hens: [{ look: 1, gift: 'gold', born: d - 10, lay: 1 }], eggs: [], feed: [{ species: grain.id, q: 0, qty: 9999 }] }; W.tiles[y * W.w + x].obj = o; s.beltRev = (s.beltRev || 0) + 1;
   S.henNight(s); s.minutes += 1440; assert.equal(S.eggsIn(o), HC.gift.gold, 'five eggs from the golden hen');
@@ -5071,6 +5076,7 @@ await test('Build 442: a golden hen lays a handful of eggs off one grain; a silk
     k = 0; while (o.sitting && k++ < 10) { S.henNight(s); s.minutes += 1440; } assert.equal(o.hens.length, 2 + Math.min(HC.gift.clutch, HC.perCoop - 2), 'they hatch together');
     for (const c of o.hens.slice(2)) { if (S.isRooster(c)) { if (c.gift) roosterGifts++; } else { hens++; if (c.gift) gifts++; } } }
   assert.equal(roosterGifts, 0); assert.ok(hens > 50 && gifts >= 1 && gifts < hens * 0.2, `${gifts} of ${hens}`);
+  CONFIG.hens.fox.chance = fox0;
 });
 await test('Build 444: a bird keeps filling out past plump, for ever: heavier, and worth more at the butcher every few meals (cut meat too); never less than before', async () => {
   const BC = CONFIG.butcher, s = newFarm(29), B = await import('../src/butcher.js'), sp = Object.values(s.species).find(x => x.genome.family === 'grain'), hen = { look: 1, born: 0, lay: 1, meals: 0, fed: { species: sp.id, q: 0 } };
@@ -5103,6 +5109,17 @@ await test('Build 447: a crop picked counts the CO2 it took in as it grew (by it
   const per = S.cropCO2(car); assert.ok(per > 0.01 && per < 0.2, `a carrot ${per} kg`); assert.ok(S.cropCO2(byName(s, 'Pumpkin')) > per * 10, 'a pumpkin far more');
   const h = S.harvest(s, t, X + 1, Y); assert.ok(h.ok, h.msg); const n = s.inventory.slots.filter(i => i?.kind === 'crop' && i.species === car.id).reduce((a, i) => a + i.qty, 0);
   assert.ok(Math.abs(s.stats.co2In - per * n) < 0.002, 'counted when picked'); const r = S.sleep(s, {}); assert.ok(Math.abs(r.co2Crops - per * n) < 0.002, 'in the morning report'); assert.equal(s.co2InDay, undefined, 'and the day starts afresh');
+});
+await test('Build 448: a coop short of roosters (one for every six hens) is raided by a fox some nights, up to six eggs, never a bird, and the morning says why; a guarded coop never is', () => {
+  const HC = CONFIG.hens, s = arm(newFarm(32)), W2 = s.world, grain = Object.values(s.species).find(sp => sp.genome.family === 'grain'), d = S.henDay(s);
+  const hen = k => ({ look: k % 3, born: d - 10, lay: 1, meals: 6 }), put = (x, y, hens) => { const o = { kind: 'coop', hens, eggs: [], feed: [{ species: grain.id, q: 0, qty: 9999 }] }; W2.tiles[y * W2.w + x].obj = o; return o; };
+  const bare = put(X + 2, Y + 2, [0, 1, 2, 3, 4, 5].map(hen)), kept = put(X + 9, Y + 2, [hen(0), hen(1), hen(2), hen(3), hen(4), { look: 1, sex: 'rooster', born: d - 10, lay: 1, meals: 6 }]); s.beltRev = (s.beltRev || 0) + 1;
+  assert.ok(!S.guardOf(s, X + 2, Y + 2).safe && S.guardOf(s, X + 9, Y + 2).safe); assert.equal(S.guardOf(s, X + 2, Y + 2).need, 1);
+  let raids = 0, kepts = 0, line = '';
+  for (let n = 0; n < 40; n++) { bare.eggs = []; kept.eggs = []; const r = S.henNight(s); s.minutes += 1440; for (const f of r?.fox || []) { if (f.x === X + 2) { raids++; assert.ok(f.n <= HC.fox.take && f.n > 0); assert.equal(bare.fox.n, f.n); } else kepts++; } }
+  assert.equal(kepts, 0, 'a guarded coop is never raided'); assert.ok(raids >= 6 && raids <= 24, `raids ${raids} of 40`); assert.equal(bare.hens.length, 6, 'never a bird');
+  let r = null; for (let n = 0; n < 30 && !r?.notes?.farm?.some(l => l.startsWith('A fox')); n++) { bare.eggs = []; r = S.sleep(s, {}); }
+  line = r.notes.farm.find(l => l.startsWith('A fox')); assert.match(line, /no rooster: a rooster for every 6 hens keeps the fox off/);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
