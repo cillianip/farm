@@ -100,3 +100,17 @@ export const iceSignSprite = () => sprite('isSign', 20, 26, (P, ctx) => {
   P.rect(7, 8, 6, 4, PINK[1]); P.rect(8, 7, 4, 1, PINK[0]); P.px(8, 8, '#ffffff'); P.rect(8, 12, 4, 2, '#e8b56a'); P.rect(9, 14, 2, 2, '#d49a50');   // a cone
   P.rect(12, 16, 4, 1, MINT[2]); P.px(15, 15, MINT[2]); P.px(15, 17, MINT[2]);   // an arrow, this way
 });
+// Build 459: sitting, drawn in layers so people sit behind a table facing you: the chair backs (32×10), then the people,
+// then the table's front (32×16), which hides them from the waist; under the parasol, the canopy on its pole (32×30) over all
+export const cafeChairBacks = (col = 'mint') => sprite(`isChairs${col}`, 32, 10, P => { const c = col === 'pink' ? PINK : MINT; for (const x of [3, 19]) { P.rect(x, 0, 10, 3, c[1]); P.rect(x, 0, 10, 1, c[3]); P.rect(x, 3, 1, 7, c[2]); P.rect(x + 9, 3, 1, 7, c[2]); P.rect(x + 1, 3, 8, 1, c[2]); } });
+export const cafeTableFront = () => sprite('isTableF', 32, 16, P => {
+  P.rect(4, 13, 24, 3, 'rgba(30,20,10,0.2)');
+  P.rect(1, 1, 30, 4, '#fbf4e4'); P.rect(2, 0, 28, 1, '#ffffff'); P.rect(1, 4, 30, 1, '#d8ceb6'); P.rect(2, 5, 28, 1, '#c9bea6');   // the top, its rim
+  P.rect(15, 6, 2, 8, '#8a8a92'); P.rect(11, 13, 10, 1, '#6a6a72');   // the stem and foot
+  P.rect(13, 0, 4, 1, PINK[0]); P.px(14, 0, PINK[1]);   // a little dish
+});
+export const parasolTop = () => sprite('isParasolTop', 32, 30, P => {
+  P.rect(15, 10, 2, 20, '#8a8a92');
+  for (let y = 0; y < 10; y++) { const w = 6 + y * 3, x0 = 16 - Math.floor(w / 2); for (let x = 0; x < w; x++) P.px(x0 + x, y + 1, Math.floor((x0 + x) / 4) % 2 ? '#ffffff' : PINK[1]); }
+  P.rect(1, 11, 30, 1, PINK[2]); P.px(15, 0, '#c9c0a8'); P.px(16, 0, '#c9c0a8');
+});

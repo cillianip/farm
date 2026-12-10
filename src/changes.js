@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 459, lines: ["Ice cream customers sit at the tables properly: behind them, facing you"] },
   { build: 458, lines: ["Ice cream upgrades: a bigger truck freezer (20 tubs), a parasol and stools", "by the truck and tables in the store (more second scoops, people sit to eat),", "and a painted sign by the lane that builds hype faster"] },
   { build: 457, lines: ["The ice cream machine, truck, store and menu board panels are pictures now:", "bottles and spoons filling, tubs as icons, staff as portraits, a hype meter"] },
   { build: 456, lines: ["Serve ice cream by hand: behind the counter or at the truck, customers line up", "with their order in a bubble. Scoop it, hand it over: a quick, right order tips", "up to 40% and counts fully for hype. Keep them waiting and they walk out"] },

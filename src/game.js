@@ -41,7 +41,7 @@ import { fertLook } from './fertiliser.js';
 import { catalogueFlag, markCatalogueSeen } from './catalog.js';
 import * as M from './market.js';
 import { MARKET } from './market.js';
-import { parasolSprite, cafeTableSprite, iceSignSprite, coneSprite, iceStoreFrontSprite, iceStorePlotSprite, shopFloorTile, shopWallTop, shopBackWall, shopFrontWall, iceCounterSprite, iceBoardSprite } from './render/icestore.js';   // Build 452
+import { cafeChairBacks, cafeTableFront, parasolTop, iceSignSprite, coneSprite, iceStoreFrontSprite, iceStorePlotSprite, shopFloorTile, shopWallTop, shopBackWall, shopFrontWall, iceCounterSprite, iceBoardSprite } from './render/icestore.js';   // Build 452
 // What each timed action sounds like, and how often the sound strikes again while the animation runs (seconds of action time).
 const ACTION_SOUND = { tend: 'pull', sip: 'drink', hoe: 'dig', drain: 'drain', clear: 'dig', wither: 'wither', pull: 'pull', flatten: 'flatten', fill: 'fill', plant: 'plant', drop: 'drop', dry: 'rackPlace', compost: 'drop', eat: 'eat', drink: 'drink', water: 'water' };
 const ACTION_PERIOD = { tend: 0.3, hoe: 0.3, drain: 0.3, clear: 0.3, wither: 0.3, pull: 0.35, flatten: 0.35, eat: 0.42, fill: 0.75 };
@@ -1869,6 +1869,15 @@ export class Game {
   // Build 422: drawn where it is shown, gliding after where it is: a guest is sent the farm every two seconds
   // Build 432: a coop's ground, when you hover it or ask its panel: green, a tile its birds can use; amber, open grass a
   // neighbouring coop has; red, something in the way (a bed, a crop, a machine, a belt, a path). A pen shows all its grass
+  // Build 459: a café table at (tx, ty) (its foot), up to `n` people sat behind it facing you: the chair backs, the people
+  // (head and shoulders, from the villager's own sprite), then the table's front over their laps; the parasol over it all
+  drawCafeSet(ctx, cx, cy, drawables, tx, ty, n, looks, chairs = 'mint', parasol = false) {
+    const u = CONFIG.scale, X = Math.round(tx * T - cx), Y = Math.round(ty * T - cy), top = Y - 16 * u;   // the table top's line
+    drawables.push({ y: ty - 0.03, draw: () => ctx.drawImage(cafeChairBacks(chairs), X, top - 9 * u, 32 * u, 10 * u) });
+    for (let k = 0; k < Math.min(2, n); k++) { const px = X + (k ? 16 : 0) * u; drawables.push({ y: ty - 0.02, draw: () => ctx.drawImage(villagerSprite(looks[k], 'down', 0), 0, 0, 16, 17, px, top - 15 * u, 16 * u, 17 * u) }); }
+    drawables.push({ y: ty - 0.01, draw: () => ctx.drawImage(cafeTableFront(), X, Y - 16 * u, 32 * u, 16 * u) });
+    if (parasol) drawables.push({ y: ty, draw: () => ctx.drawImage(parasolTop(), X, top - 26 * u, 32 * u, 30 * u) });
+  }
   // Build 456: your line: each customer with a patience bar over them, the one at the front with what they want in a bubble
   drawIceLine(ctx, s, cx, cy, now, drawables, place) {
     const L = s.icecream?.line; if (L?.place !== place || !L.list.length) return; const u = CONFIG.scale, show = S.onShow(s, place, S.storeFreezers), col = n => show.find(f => f.name === n)?.colours?.[0] || null;
@@ -1882,9 +1891,8 @@ export class Game {
     const S0 = s.icecream?.store; if (!S0?.open) return; const u = CONFIG.scale, open = M.marketOpen(s), C = STORE.counter;
     const person = (v, x, y, dir, f = 0) => drawables.push({ y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(x * T) - cx - 10, Math.round(y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, dir, f), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } });
     if (open) for (let k = 0; k < (S0.servers || 0); k++) person([11, 7, 10][k], 3.5 + k * 3, C - 0.35, 'down');
-    if (s.icecream.ups?.storeSeats) { const ty = STORE.front - 0.25, sellingNow = open && (S0.servers || S.behindCounter(s)) && S.storeTubs(s), sat = sellingNow ? Math.min(4, 1 + Math.floor(S.storeCustomersPerDay(s, false, S.seasonIndex(s)) / 60)) : 0;   // Build 458: tables and chairs, customers sat eating
-      [2.3, 9.7].forEach((tx, ti) => { drawables.push({ y: ty, draw: () => ctx.drawImage(cafeTableSprite(), Math.round(tx * T - cx), Math.round(ty * T - cy - 18 * u), 24 * u, 18 * u) });
-        for (let k = 0; k < 2; k++) { if (ti * 2 + k >= sat) continue; const sx = tx + (k ? 1.3 : 0.15), sy = ty - 0.05; drawables.push({ y: sy + 0.01, draw: () => ctx.drawImage(villagerSprite([1, 5, 0, 3][ti * 2 + k], k ? 'left' : 'right', 0), 0, 0, 16, 16, Math.round(sx * T - T / 2) - cx, Math.round(sy * T) - cy - 20 * u, T, 16 * u) }); } }); }
+    if (s.icecream.ups?.storeSeats) { const sellingNow = open && (S0.servers || S.behindCounter(s)) && S.storeTubs(s), sat = sellingNow ? Math.min(4, 1 + Math.floor(S.storeCustomersPerDay(s, false, S.seasonIndex(s)) / 60)) : 0;   // Build 458 (459: sat behind their tables)
+      [STORE.x0 + 1.2, STORE.x1 - 3.2].forEach((tx, ti) => this.drawCafeSet(ctx, cx, cy, drawables, tx, STORE.front - 0.1, Math.max(0, Math.min(2, sat - ti * 2)), ti ? [0, 3] : [1, 5])); }
     this.drawIceLine(ctx, s, cx, cy, now, drawables, 'store');   // Build 456: your line
     const hands = S.storeHands(s, S.behindCounter(s)); if (!open || !hands || !S.storeTubs(s) || !S0.servers) return;
     const rate = S.storeCustomersPerDay(s, !!S.weatherToday(s)?.rain, S.seasonIndex(s), !!S.weatherToday(s)?.heat), n = Math.min(7, 1 + Math.floor(rate / 35));
@@ -2934,9 +2942,7 @@ export class Game {
     { const Bd = MARKET.butcher, open = /^butcher/.test(this.stairs?.dir || ''), Ls = MARKET.laneSign; drawables.push({ y: Bd.y + Bd.h, draw: () => ctx.drawImage(butcherFrontSprite(open), Bd.x * T - cx, (Bd.y + Bd.h) * T - cy - 72 * u, 80 * u, 72 * u) }); drawables.push({ y: Ls.y + 1, draw: () => ctx.drawImage(roadSignSprite('BUTCHER'), Ls.x * T - cx - 10 * u, (Ls.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // Build 333: the butcher's, down the lane, and a sign at the gap
     if (s.icecream?.truck) { const K = MARKET.icetruck, open = M.marketOpen(s), you = S.atTruck(s, MARKET), selling = open && (s.icecream.server || you), q = selling ? Math.min(3, 1 + Math.floor(S.customersPerDay(s, !!S.weatherToday(s)?.rain, S.seasonIndex(s), !!S.weatherToday(s)?.heat) / 25)) : 0;   // Build 451: the ice cream truck, a little queue at its hatch while it sells
       drawables.push({ y: K.y + K.h, draw: () => ctx.drawImage(iceTruckSprite(open, open && !!s.icecream.server, 0), Math.round(K.x * T - cx), Math.round((K.y + K.h) * T - cy - 44 * u), 64 * u, 44 * u) });
-      if (s.icecream.ups?.truckSeats) { const px = K.x - 2.1, py = K.y + K.h + 0.55, sat = selling ? Math.min(2, 1 + Math.floor(S.customersPerDay(s, false, S.seasonIndex(s)) / 40)) : 0;   // Build 458: the parasol and stools, someone sat eating
-        drawables.push({ y: py, draw: () => ctx.drawImage(parasolSprite(), Math.round(px * T - cx), Math.round(py * T - cy - 40 * u), 32 * u, 40 * u) });
-        for (let k = 0; k < sat; k++) { const sx = px + (k ? 1.75 : 0.3), sy = py - 0.2; drawables.push({ y: sy + 0.01, draw: () => ctx.drawImage(villagerSprite([2, 4][k], k ? 'left' : 'right', 0), 0, 0, 16, 16, Math.round(sx * T - T / 2) - cx, Math.round(sy * T) - cy - 18 * u, T, 16 * u) }); } }
+      if (s.icecream.ups?.truckSeats) { const sat = selling ? Math.min(2, 1 + Math.floor(S.customersPerDay(s, false, S.seasonIndex(s)) / 40)) : 0; this.drawCafeSet(ctx, cx, cy, drawables, K.x - 2.2, K.y + K.h + 0.75, sat, [2, 4], 'pink', true); }   // Build 458 (459: sat behind the table)
       this.drawIceLine(ctx, s, cx, cy, now, drawables, 'truck'); const ql = s.icecream.line?.place === 'truck' ? s.icecream.line.list.length : 0;   // Build 456: your line at the hatch
       for (let k = ql ? q : 0; k < q; k++) { const qx = K.hatch.x - 0.75 * k, qy = K.hatch.y + 0.25 * k, v = [3, 8, 5][k], f = Math.floor(now / 600 + k) % 2 && k ? 1 : 0; drawables.push({ y: qy, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(qx * T) - cx - 10, Math.round(qy * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, 'up', f), Math.round(qx * T - T / 2) - cx, Math.round(qy * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } }); } }
     { const Is = MARKET.icestore, st = s.icecream?.store, open = /^store/.test(this.stairs?.dir || '');   // Build 452: the ice cream store past the butcher's, or its plot
