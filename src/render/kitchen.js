@@ -248,6 +248,26 @@ export function iceTubIcon(c = null) {
     P.rect(4, 6, 8, 3, ice); P.rect(5, 5, 6, 1, ice); P.rect(6, 4, 3, 1, iceH); P.rect(5, 5, 2, 1, iceH); P.rect(4, 8, 8, 1, iceD); P.px(11, 7, iceD);   // the scoop
   });
 }
+// Build 451: the ice cream truck (40×30), side on to you: a cream body with a mint band, the cab on the left, a serving
+// hatch under a striped awning (shut when the market is), a big cone on the roof; the server's head in the hatch if hired
+export function iceTruckSprite(open = true, server = false, frame = 0) {
+  return sprite(`icetruck${open ? 1 : 0}${server ? 1 : 0}:${frame % 2}`, 40, 30, P => {
+    const body = '#f6efdc', bodyD = '#d9cfb6', mint = '#7fcfb4', mintD = '#4f9e86', pink = '#f08aa6', dark = '#3a2e2a', glass = '#9fd0e6', tyre = '#2a2522';
+    P.rect(2, 27, 36, 3, 'rgba(30,20,10,0.25)');
+    P.rect(4, 10, 34, 15, body); P.rect(4, 10, 34, 1, '#fffaf0'); P.rect(37, 10, 1, 15, bodyD); P.rect(4, 22, 34, 3, mint); P.rect(4, 24, 34, 1, mintD);   // the box
+    P.rect(0, 15, 6, 10, body); P.rect(0, 15, 6, 1, '#fffaf0'); P.rect(1, 16, 4, 4, glass); P.px(1, 16, '#d8f0fa'); P.rect(0, 22, 6, 3, mint); P.rect(0, 24, 6, 1, mintD); P.px(5, 20, dark);   // the cab
+    for (const x of [6, 30]) { P.rect(x, 24, 6, 5, tyre); P.rect(x + 2, 26, 2, 1, '#8a8a8a'); }   // wheels
+    P.rect(13, 12, 18, 9, open ? '#4a3a34' : bodyD); P.rect(13, 20, 18, 1, mintD); P.rect(12, 20, 20, 1, '#c9c0a8');   // the hatch and its ledge
+    if (open) { for (let x = 0; x < 20; x++) P.px(12 + x, 10, x % 4 < 2 ? pink : '#ffffff'); for (let x = 0; x < 20; x++) P.px(12 + x, 11, x % 4 < 2 ? '#d9677f' : '#e8e2d4'); }   // the awning
+    else { for (let y = 13; y < 20; y += 2) P.rect(13, y, 18, 1, '#c4baa0'); }   // shuttered
+    if (open && server) { P.rect(19, 14, 5, 5, '#f0c8a0'); P.rect(19, 13, 5, 2, '#5a3a24'); P.px(20, 16, dark); P.px(22, 16, dark); P.rect(18, 19, 7, 1, '#ffffff'); }   // the server
+    if (open) { P.rect(26, 18, 2, 2, '#f6e2b0'); P.px(26, 17, pink); P.px(27, 17, '#fff4f8'); }   // a cone on the ledge
+    P.rect(17, 1, 8, 7, '#e8b56a'); P.rect(18, 2, 6, 5, '#d49a50'); for (let k = 0; k < 3; k++) P.px(19 + k * 2, 3 + (k % 2), '#b97a34');   // the cone sign: its wafer
+    P.rect(16, 0, 10, 3, pink); P.rect(17, 0, 8, 1, '#ffc2d2'); P.px(24, 1, '#fff4f8'); P.rect(20, 8, 2, 2, bodyD);   // and its scoop, on a post
+    P.rect(32, 13, 4, 6, '#ffffff'); P.rect(33, 14, 2, 1, pink); P.rect(33, 16, 2, 1, mint);   // the menu board
+  });
+}
+export const iceTruckIcon = () => { const c = iceTruckSprite(true, false, 0), n = 40; return sprite('icetruck-icon', n, n, (P, ctx) => ctx.drawImage(c, 0, 6)); };
 // Build 363: the butter churn (16×24): an oak barrel on a stand, bound with iron, a crank on its side turned by a small
 // motor; `milk` shows at the bung, `made` a block on the board beside it, `frame` turns the crank
 export function churnSprite(milk = false, made = false, frame = 0) {
@@ -751,6 +771,7 @@ export function kitchenIcon(it) {
     case 'churn': return square('churn', churnSprite(true, true, 0));
     case 'cheesevat': return square('cheesevat', cheeseVatSprite('milk', 0, 0));   // Build 436
     case 'icemachine': return square('icemachine', iceMachineSprite('mix', [340, 0.6, 0.6], 0));   // Build 450
+    case 'icetruck': return iceTruckIcon();   // Build 451
     case 'cshelf': return square('cshelf', cshelfSprite(['hard', null, 'soft']));   // Build 438
     case 'dish': return it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(it.blue ? 'blue' : (it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard') : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
     case 'jar': return jarSprite(null);

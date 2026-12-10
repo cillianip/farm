@@ -7,7 +7,7 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { inReach, machinePowered } from './sim.js';
 import { salePrice } from './economy.js';
-import { isSpoiled } from './cold.js';
+import { isSpoiled, freshness } from './cold.js';
 import { weightKg } from './measures.js';
 
 const Q = () => CONFIG.kitchen.icecream, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100, sum = l => (l || []).reduce((a, it) => a + it.qty, 0);
@@ -67,3 +67,67 @@ export function iceTake(state, x, y) {
   return got ? { ok: true, msg: '', float: `${got} ${got === 1 ? 'tub' : 'tubs'}` } : fail('Pockets full');
 }
 export const isIceCream = it => it?.kind === 'dish' && it.dish === 'icecream';
+
+// ---------- Build 451: the ice cream truck ----------
+// Parked on its pitch at the market (bought from the kitchen's catalogue, there at once). Its freezer holds `truck.tubs` tubs and
+// keeps them frozen while its generator has fuel. While the market is open it sells: by a hired server whether you are there or
+// not, or by you standing at it (and customers tip you). Customers come by its hype, the season and the weather; each buys a
+// scoop or two from the open tub. Hype grows with customers served, kinds on sale, fine tubs and days you served, and falls
+// when people are turned away and a little every night.
+const TK = () => Q().truck;
+export const iceShop = state => state.icecream || null;
+export const hasTruck = state => !!state.icecream?.truck;
+export const truckTubs = state => sum(state.icecream?.truck?.tubs);
+export const hypeOf = state => Math.round(state.icecream?.hype || 0);
+const todayOf = state => { const I = state.icecream, d = Math.floor(state.minutes / 1440) + 1; if (I.today?.day !== d) I.today = { day: d, customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }; return I.today; };
+export function buyTruck(state) {
+  if (state.icecream?.truck) return fail('You have the truck'); if (state.money < TK().price) return fail('Not enough money');
+  state.money = r2(state.money - TK().price); state.icecream = { ...(state.icecream || {}), truck: { tubs: [], fuel: 2, open: null }, hype: state.icecream?.hype || 0, server: false, log: [], sold: 0 };
+  return { ok: true, msg: 'The ice cream truck is parked at the market, at the end of the butcher\'s lane, with two cans of fuel in it' };
+}
+// where it stands, and whether you are at it (in the market's square, near its hatch)
+export const atTruck = (state, MK) => { const k = MK.icetruck, p = state.player; return hasTruck(state) && !!state.market?.at && (state.market.room || 'square') === 'square' && Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.h / 2)) <= TK().reach + 0.5; };
+export function truckStock(state, slotIndex, MK) {
+  const T = state.icecream?.truck, it = state.inventory.slots[slotIndex]; if (!T) return fail(''); if (!atTruck(state, MK)) return fail('At the truck, at the market');
+  if (!isIceCream(it)) return fail('Tubs of ice cream go in its freezer'); const room = TK().tubs - truckTubs(state); if (room <= 0) return fail(`Its freezer holds ${TK().tubs} tubs`);
+  const k = Math.min(room, it.qty), h = T.tubs.find(t => t.name === it.name && t.grade === it.grade && t.each === it.each); if (h) { h.qty += k; h.made = Math.max(h.made, it.made); } else T.tubs.push({ ...it, qty: k });
+  removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} ${k === 1 ? 'tub' : 'tubs'}` };
+}
+export function truckTake(state, i, MK) {
+  const T = state.icecream?.truck, t = T?.tubs[i]; if (!t) return fail(''); if (!atTruck(state, MK)) return fail('At the truck, at the market');
+  const left = addItem(state.inventory, { ...t, fz: state.minutes + CONFIG.kitchen.freezer.thaw }); if (left === t.qty) return fail('Pockets full'); t.qty = left; if (!t.qty) T.tubs.splice(i, 1); return { ok: true, msg: '', float: 'Taken' };
+}
+export function truckFuel(state, slotIndex, MK) {
+  const T = state.icecream?.truck, it = state.inventory.slots[slotIndex]; if (!T) return fail(''); if (!atTruck(state, MK)) return fail('At the truck, at the market'); if (it?.kind !== 'fuel') return fail('Cans of fuel go in its generator');
+  const room = TK().tank - (T.fuel || 0); if (room <= 0) return fail(`Its tank holds ${TK().tank} cans`); const k = Math.min(room, it.qty); T.fuel = (T.fuel || 0) + k; removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} fuel` };
+}
+export function setServer(state, on) { const I = state.icecream; if (!I?.truck) return fail(''); I.server = !!on; return { ok: true, msg: on ? `A server runs the truck while the market is open: ${'$' + TK().wage} a day` : 'No server: it sells only while you are at it' }; }
+// customers a day, by hype, season and weather
+export function customersPerDay(state, wet = false, season = 0, hot = false) { const [a, b] = TK().customers, h = (state.icecream?.hype || 0) / 100; return (a + (b - a) * h) * (TK().season[season] ?? 1) * (wet ? TK().rain : 1) * (hot ? TK().hot : 1); }
+// the next scoop: from the open tub, or a new tub opened (a melted one goes in the bin)
+function nextScoop(state, T) {
+  if (T.open?.left > 0) return T.open;
+  for (;;) { const t = T.tubs[0]; if (!t) { T.open = null; return null; } t.qty--; if (!t.qty) T.tubs.shift(); const each = (t.each || 0) * freshness(t, state.minutes); state.icecream.sold = (state.icecream.sold || 0) + 1;
+    if (each <= 0.01) continue; T.open = { name: t.name, grade: t.grade, price: r2(each / TK().scoops), left: TK().scoops }; return T.open; }
+}
+// a minute's selling: called each tick with the market's open hours known
+export function truckTick(state, dtMinutes, { open, here, wet, season, hot = false, MK, earn }) {
+  const I = state.icecream, T = I?.truck; if (!T) return null;
+  if ((T.fuel || 0) > 0 && sum(T.tubs)) for (const t of T.tubs) { t.made += dtMinutes; delete t.fz; }   // the freezer, while it has fuel
+  const you = here && atTruck(state, MK); if (!open || !(I.server || you)) return null;
+  const D = todayOf(state); I.acc = (I.acc || 0) + customersPerDay(state, wet, season, hot) * dtMinutes / ((CONFIG.market.close - CONFIG.market.open) * 60); let got = 0, tips = 0;
+  while (I.acc >= 1) { I.acc -= 1; D.customers++; const n = (D.customers % TK().two) === 0 ? 2 : 1;
+    for (let k = 0; k < n; k++) { const sc = nextScoop(state, T); if (!sc) { if (!k) D.walked++; break; } sc.left--; got += sc.price; if (you) tips += sc.price * TK().tip; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine = (D.fine || 0) + 1; } }
+  if (you) D.you = 1; got = r2(got); tips = r2(tips); if (got + tips > 0) { state.money = r2(state.money + got + tips); D.money = r2(D.money + got); D.tips = r2(D.tips + tips); earn(state, 'icecream', got + tips); }
+  return got + tips > 0 ? { got, tips } : null;
+}
+// the night: the server's wage, the hype, the day logged (the fuel is burned with the farm's engines, in sim.js)
+export function truckNight(state) {
+  const I = state.icecream; if (!I?.truck) return null; const H = TK().hype, D = I.today || { customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }, served = D.customers - D.walked;
+  const wage = I.server ? TK().wage : 0; if (wage) state.money = r2(state.money - wage);
+  const was = I.hype || 0; I.hype = Math.max(0, Math.min(100, was + served * H.served + Math.min(H.flavourMax, (D.kinds || []).length) * H.flavours + ((D.fine || 0) >= D.scoops / 2 && D.scoops ? H.fine : 0) + (D.you ? H.you : 0) - D.walked * H.walked - H.drift));
+  I.log = [...(I.log || []), { day: D.day, scoops: D.scoops, money: D.money, tips: D.tips, walked: D.walked, wage }].slice(-7); I.today = null;
+  return { ...D, wage, hype: Math.round(I.hype), up: Math.round(I.hype - was) };
+}
+// how long what is in its freezer lasts at the last few days' pace (null if it has not sold yet)
+export function truckDays(state) { const L = (state.icecream?.log || []).slice(-3).filter(l => l.scoops > 0), per = L.length ? L.reduce((a, l) => a + l.scoops, 0) / L.length : 0, left = truckTubs(state) * TK().scoops + (state.icecream?.truck?.open?.left || 0); return per ? Math.round(left / per * 10) / 10 : null; }

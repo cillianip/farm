@@ -57,7 +57,7 @@ import { caveMorning, inCave, placeShelf, openJoin } from './cave.js';
 export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
 export * from './icecream.js';   // Build 450
-import { iceTick } from './icecream.js';
+import { iceTick, truckTick, truckNight, truckTubs } from './icecream.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
 import { adsTick } from './ads.js';
 import { shopOpen, shopTick, deliverBed, shopNight, retireBins } from './shop.js';
@@ -545,6 +545,7 @@ export function tick(state, dtMinutes, opts = {}) {
   drainNeeds(state, dtMinutes, !!opts.asleep);
   { const k = Math.floor(state.minutes / 10); if (RAIL_AT.get(state) !== k) { RAIL_AT.set(state, k); coverRailPass(state); } }   // Build 390: the cover rails, every ten minutes
   if (state.market?.at) M.marketTick(state, dtMinutes);
+  M.PITCH.truck = !!state.icecream?.truck; if (state.icecream?.truck) truckTick(state, dtMinutes, { open: M.marketOpen(state), here: !!state.market?.at, wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), MK: M.MARKET, earn });   // Build 451: the ice cream truck sells while the market is open
   const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
     const t = w.tiles[y * w.w + x];
@@ -3041,6 +3042,7 @@ export function sleep(state, opts = {}) {
     const burn = (obj, n) => { if (!fuelOf(obj)) { dry++; return; } obj.fuel = Math.max(0, obj.fuel - n); cans += n; if (!obj.fuel) dry++; };
     for (const { x, y, t } of pumpTiles(state)) if (pumpTier(t.obj).fuelPerDay && pumpWet(state, x, y)) { const n = pumpNight(state, x, y); if (n) burn(t.obj, n); t.obj.run = 0; t.obj.runMins = 0; }   // Build 392: less what its battery covered
     tankTick(state);
+    { const Tk = state.icecream?.truck; if (Tk && truckTubs(state)) { if (Tk.fuel > 0) burn(Tk, Math.min(Tk.fuel, CONFIG.kitchen.icecream.truck.fuelPerDay)); if (!(Tk.fuel > 0)) note('town', 'The ice cream truck is out of fuel: its freezer is off and its tubs will melt. Bring cans of fuel to it at the market.'); } }   // Build 451: its freezer's generator
     for (const { x, y, t } of generatorTiles(state)) { const n = generatorNight(state, x, y); if (n) burn(t.obj, n); else if (!t.obj.off && !fuelOf(t.obj) && !chargeOf(genBattery(state, x, y))) dry++; t.obj.run = 0; t.obj.runMins = 0; }   // Build 210: by what its line draws; Build 247: over the whole day
     tankTick(state);   // Build 358: no fuel truck any more: a tank is a store you fill by hand
     for (const { t } of objTiles(state, 'battery')) { t.obj.got = 0; t.obj.gave = 0; }   // the day's in and out, for its card
@@ -3050,6 +3052,7 @@ export function sleep(state, opts = {}) {
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
+    { const tn = truckNight(state); if (tn) { report.icecream = tn; if (tn.customers || tn.wage) note('town', `The ice cream truck: ${tn.customers - tn.walked} ${tn.customers - tn.walked === 1 ? 'customer' : 'customers'}, ${tn.scoops} ${tn.scoops === 1 ? 'scoop' : 'scoops'}, ${formatMoney(tn.money)}${tn.tips ? ` and ${formatMoney(tn.tips)} in tips` : ''}${tn.wage ? `, less the server's ${formatMoney(tn.wage)}` : ''}.${tn.walked ? ` ${tn.walked} turned away: it ran out.` : ''} Hype ${tn.hype}${tn.up ? ` (${tn.up > 0 ? '+' : ''}${tn.up})` : ''}.`); } }   // Build 451
     { const hn = henNight(state); if (hn) { report.hens = hn;   // Build 316
       for (const f of hn.fox || []) note('farm', `${f.n ? `A fox raided a hen coop in the night and took ${f.n} ${f.n === 1 ? 'egg' : 'eggs'}` : 'A fox prowled round a hen coop in the night, but its nest was empty'} (the eggshells and prints by it show which). It had ${foxWords(f)}.`);   // Build 448
       if (hn.laid) note('farm', `The hens laid ${hn.laid} ${hn.laid === 1 ? 'egg' : 'eggs'}.`); if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'hen' : 'hens'} went hungry: no grain in a dish or feeder.`);

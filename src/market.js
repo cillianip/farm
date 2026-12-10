@@ -49,6 +49,7 @@ export const MARKET = {
   lane: { x0: 20, x1: 29, y0: 9, y1: 10 }, gap: { x: 21, y0: 9, y1: 10 },
   butcher: { x: 23.2, y: 3.6, w: 5, h: 4.4, door: { x: 27.1, y: 7.75 }, out: { x: 27.1, y: 8.55 } },   // Build 343: the door where it is drawn
   laneSign: { x: 19.6, y: 8 },
+  icetruck: { x: 27.55, y: 9.05, w: 2.45, h: 1.45, hatch: { x: 28.4, y: 11.1 } },   // Build 451: the ice cream truck's pitch, at the dead end of the butcher's lane past its door; customers stand on the grass in front of its hatch
   exchange: { x: 1.2, y: 6.9, w: 4.75, h: 4.5, door: { x: 3.575, y: 11.45 }, out: { x: 3.575, y: 12.05 } },   // Build 226: bigger, on the square's left side   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
 };
 function stallFoot(x, y, back = false) { return { x: x + 0.05, y: y - 0.2, w: 1.9, h: back ? 1.55 : 1.2 }; }   // (a stall seen from behind has its keeper on our side)
@@ -99,7 +100,8 @@ export function ensureMarket(state) { if (!state.market) state.market = makeMark
   if (m.haggle && m.haggle.npc == null) { m.deals = { ...m.haggle, ...(m.deals || {}) }; m.haggle = null; }   // Build 137: a save from 129–136 kept the merchants' bargains where the shopper's goes
   m.events = m.events || []; m.lifetime = m.lifetime || { sold: 0, money: 0, trips: 0 }; m.store = m.store || makeInventory(CONFIG.market.storeSlots); return m; }
 export const marketOpen = state => { const h = hourOf(state); return h >= CONFIG.market.open && h < CONFIG.market.close; };
-export function walkable(x, y) { const b = MARKET.bounds; if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) return false; return !BLOCKED.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); }
+export const PITCH = { truck: false };   // Build 451: whether the ice cream truck stands on its pitch (set as the game runs)
+export function walkable(x, y) { const b = MARKET.bounds; if (PITCH.truck) { const k = MARKET.icetruck; if (x >= k.x && x < k.x + k.w && y >= k.y + 0.3 && y < k.y + k.h + 0.2) return false; } if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) return false; return !BLOCKED.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); }
 
 // Leaving and arriving. sim.travel wraps these around the hour's walk.
 export function depart(state, dest) {
