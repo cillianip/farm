@@ -5228,6 +5228,15 @@ await test('Build 456: serving by hand: behind the counter your customers line u
   // step away (no servers): the line leaves
   tick(10); s.player.x = 12.5; s.player.y = STORE.floor0; tick(2); assert.equal(L.list.length, 0, 'the line left');
 });
+await test('Build 458: ice cream upgrades: a bigger truck freezer (20 tubs), a parasol and stools or tables and chairs (one in two takes a second scoop), the painted sign (hype half as fast again, drifting 1 a night); each bought once, each where it belongs', () => {
+  const s = newFarm(38), U = CONFIG.kitchen.icecream.ups, H = CONFIG.kitchen.icecream.truck.hype; s.money = 1e6;
+  assert.ok(!S.buyIceUp(s, 'freezer').ok, 'the truck first'); S.buyTruck(s); assert.equal(S.truckCap(s), 10);
+  assert.ok(S.buyIceUp(s, 'freezer').ok); assert.equal(S.truckCap(s), U.freezer.tubs); assert.ok(!S.buyIceUp(s, 'freezer').ok, 'once');
+  assert.ok(!S.buyIceUp(s, 'storeSeats').ok, 'the store first'); assert.equal(S.twoIn(s, 'truck'), CONFIG.kitchen.icecream.truck.two); assert.ok(S.buyIceUp(s, 'truckSeats').ok); assert.equal(S.twoIn(s, 'truck'), CONFIG.kitchen.icecream.line.twoSeated);
+  const night = served => { s.icecream.hype = 50; s.icecream.today = { day: S.dayOf(s), customers: served, scoops: served, money: 0, tips: 0, walked: 0, you: 0, kinds: [], mine: served }; return S.truckNight(s).hype; };
+  const plain = night(40); assert.ok(S.buyIceUp(s, 'sign').ok); const signed = night(40); assert.ok(signed > plain, `the sign (${plain} → ${signed})`); assert.equal(night(0), 50 - U.sign.drift, 'drifts 1 a night');
+  assert.ok(s.money < 1e6 - U.freezer.price - U.truckSeats.price - U.sign.price + 1);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

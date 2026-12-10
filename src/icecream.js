@@ -79,6 +79,18 @@ const TK = () => Q().truck;
 export const iceShop = state => state.icecream || null;
 export const hasTruck = state => !!state.icecream?.truck;
 export const truckTubs = state => sum(state.icecream?.truck?.tubs);
+// Build 458: the upgrades
+export const iceUps = state => state.icecream?.ups || {};
+export const seatedAt = (state, place) => !!(place === 'truck' ? iceUps(state).truckSeats : iceUps(state).storeSeats);
+export const truckCap = state => iceUps(state).freezer ? Q().ups.freezer.tubs : TK().tubs;
+export const twoIn = (state, place) => seatedAt(state, place) ? Q().line.twoSeated : TK().two;
+export const ICE_UPS = state => { const U = Q().ups, I = state.icecream || {}; return [
+  { id: 'freezer', name: 'Bigger freezer', words: `The truck holds ${U.freezer.tubs} tubs, not ${TK().tubs}`, price: U.freezer.price, place: 'truck', ok: !!I.truck },
+  { id: 'truckSeats', name: 'Parasol and stools', words: 'By the truck: one in two have a second scoop, and some sit to eat', price: U.truckSeats.price, place: 'truck', ok: !!I.truck },
+  { id: 'storeSeats', name: 'Tables and chairs', words: 'In the store: one in two have a second scoop, and some sit to eat', price: U.storeSeats.price, place: 'store', ok: !!I.store?.open },
+  { id: 'sign', name: 'Painted sign', words: 'At the lane: hype builds half as fast again and drifts down slower', price: U.sign.price, place: 'both', ok: !!(I.truck || I.store?.open) }].map(u => ({ ...u, have: !!(I.ups || {})[u.id] })); };
+export function buyIceUp(state, id) { const u = ICE_UPS(state).find(x => x.id === id); if (!u) return fail(''); if (u.have) return fail('You have it'); if (!u.ok) return fail(u.place === 'store' ? 'The store first' : 'The truck first'); if (state.money < u.price) return fail('Not enough money');
+  state.money = r2(state.money - u.price); state.icecream.ups = { ...(state.icecream.ups || {}), [id]: true }; return { ok: true, msg: `${u.name}: ${u.words.charAt(0).toLowerCase() + u.words.slice(1)}` }; }
 export const hypeOf = state => Math.round(state.icecream?.hype || 0);
 const todayOf = state => { const I = state.icecream, d = Math.floor(state.minutes / 1440) + 1; if (I.today?.day !== d) I.today = { day: d, customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }; return I.today; };
 export function buyTruck(state) {
@@ -90,7 +102,7 @@ export function buyTruck(state) {
 export const atTruck = (state, MK) => { const k = MK.icetruck, p = state.player; return hasTruck(state) && !!state.market?.at && (state.market.room || 'square') === 'square' && Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.h / 2)) <= TK().reach + 0.5; };
 export function truckStock(state, slotIndex, MK) {
   const T = state.icecream?.truck, it = state.inventory.slots[slotIndex]; if (!T) return fail(''); if (!atTruck(state, MK)) return fail('At the truck, at the market');
-  if (!isIceCream(it)) return fail('Tubs of ice cream go in its freezer'); const room = TK().tubs - truckTubs(state); if (room <= 0) return fail(`Its freezer holds ${TK().tubs} tubs`);
+  if (!isIceCream(it)) return fail('Tubs of ice cream go in its freezer'); const room = truckCap(state) - truckTubs(state); if (room <= 0) return fail(`Its freezer holds ${truckCap(state)} tubs`);
   const k = Math.min(room, it.qty), h = T.tubs.find(t => t.name === it.name && t.grade === it.grade && t.each === it.each); if (h) { h.qty += k; h.made = Math.max(h.made, it.made); } else T.tubs.push({ ...it, qty: k });
   removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} ${k === 1 ? 'tub' : 'tubs'}` };
 }
@@ -120,7 +132,7 @@ export function truckTick(state, dtMinutes, { open, here, wet, season, hot = fal
   if (I.line?.list?.length || you) lineTick(state, dtMinutes, { place: 'truck', here: you, perDay: rate * share, staff: !!I.server, storeFreezers: () => [], D, sell: n => { D.customers++; staffSell(n); } });
   if (!open || !I.server) return null;
   I.acc = (I.acc || 0) + rate * (1 - share) * dtMinutes / ((CONFIG.market.close - CONFIG.market.open) * 60); let got = 0;
-  while (I.acc >= 1) { I.acc -= 1; D.customers++; const n = (D.customers % TK().two) === 0 ? 2 : 1, before = D.scoops; got += staffSell(n); if (D.scoops === before) D.walked++; }
+  while (I.acc >= 1) { I.acc -= 1; D.customers++; const n = (D.customers % twoIn(state, 'truck')) === 0 ? 2 : 1, before = D.scoops; got += staffSell(n); if (D.scoops === before) D.walked++; }
   return got > 0 ? { got, tips: 0 } : null;
 }
 // the night: the server's wage, the hype, the day logged (the fuel is burned with the farm's engines, in sim.js)
@@ -128,7 +140,8 @@ export function truckNight(state) {
   const I = state.icecream; if (!I?.truck && !I?.store?.open) return null; const H = TK().hype,   /* Build 455: the store's nights too, once the truck has gone */ D = I.today || { customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }, E = I.store?.open && I.shopDay ? I.shopDay : null;   // Build 452: the store's day counts too
   const servedAll = D.customers - D.walked + (E ? E.customers - E.walked : 0), mine = (D.mine || 0) + (E?.mine || 0), served = mine + (servedAll - mine) * H.staff,   /* Build 455: a customer staff served counts `staff` of one you served */ kinds = new Set([...(D.kinds || []), ...(E?.kinds || [])]).size, scoops = D.scoops + (E?.scoops || 0), fine = (D.fine || 0) + (E?.fine || 0), walked = D.walked + (E ? E.walked + E.queue : 0);
   const wage = I.truck && I.server ? TK().wage : 0; if (wage) state.money = r2(state.money - wage);
-  const was = I.hype || 0; I.hype = Math.max(0, Math.min(100, was + served * H.served + Math.min(H.flavourMax, kinds) * H.flavours + (fine >= scoops / 2 && scoops ? H.fine : 0) + (D.you || E?.you ? H.you : 0) - walked * H.walked - H.drift));
+  const sg = iceUps(state).sign ? Q().ups.sign : null, gain = sg ? sg.gain : 1;   // Build 458: the painted sign
+  const was = I.hype || 0; I.hype = Math.max(0, Math.min(100, was + (served * H.served + Math.min(H.flavourMax, kinds) * H.flavours) * gain + (fine >= scoops / 2 && scoops ? H.fine : 0) + (D.you || E?.you ? H.you : 0) - walked * H.walked - (sg ? sg.drift : H.drift)));
   if (I.truck) I.log = [...(I.log || []), { day: D.day, scoops: D.scoops, money: D.money, tips: D.tips, walked: D.walked, wage }].slice(-7); I.today = null;
   return { ...D, wage, hype: Math.round(I.hype), up: Math.round(I.hype - was) };
 }

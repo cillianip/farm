@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 457,
+  build: 458,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -350,7 +350,10 @@ export const CONFIG = {
         hype: { served: 0.06, staff: 0.5, flavours: 1, flavourMax: 4, fine: 2, you: 3, walked: 0.4, drift: 2 } },   // Build 455: servers $100 a day, and a customer they serve counts `staff` toward hype
       // Build 452: the store: `price`, once the truck has sold `unlockTubs`, built in `days`. Customers a day `customers` by hype (the truck's season and weather); a server serves
       // up to `perServer` a day, you behind the counter `perYou` (and they tip); the rest give up the queue. `wage` a server a day; the power for what stands inside, `powerRate` a kW a night
-      line: { max: 4, patience: 45, tip: 0.4, odd: 0.08, twoSeated: 2, sitMins: 30 },   // Build 456: serving by hand: the most waiting in your line, game minutes each waits, the most tip (a quick, right order), the share asking for a flavour you lack, 1 in so many seated customers taking two scoops, how long they sit
+      line: { max: 4, patience: 45, tip: 0.4, odd: 0.08, twoSeated: 2, sitMins: 30 },
+      // Build 458: upgrades, each bought once: the truck's bigger freezer, a parasol and stools at the truck, tables and chairs in the store (with seats one customer in
+      // `line.twoSeated` takes a second scoop, and some sit to eat), the painted sign (hype from customers and kinds × `gain`, and it drifts `drift` a night)
+      ups: { freezer: { price: 5000, tubs: 20 }, truckSeats: { price: 3000 }, storeSeats: { price: 6000 }, sign: { price: 4000, gain: 1.5, drift: 1 } },   // Build 456: serving by hand: the most waiting in your line, game minutes each waits, the most tip (a quick, right order), the share asking for a flavour you lack, 1 in so many seated customers taking two scoops, how long they sit
       store: { price: 50000, unlockTubs: 300, days: 1, customers: [60, 240], perServer: 120, perYou: 150, maxServers: 3, wage: 100, powerRate: 1.5,
         // Build 453: the maker: a day's wage, the hours they work, where in the green they stop (0 its start, 1 its end; the middle is the best)
         makerWage: 50, makerHours: [7, 20], makerAim: 0.25 } }, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that

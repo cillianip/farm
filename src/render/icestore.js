@@ -79,3 +79,24 @@ export function coneSprite(cols = []) {
       P.rect(3, y, 10, 5, hx); P.rect(4, y - 1, 8, 1, hx); P.rect(5, y - 2, 6, 1, hx); P.rect(3, y + 4, 10, 1, dk); P.px(5, y - 1, '#ffffff'); P.px(6, y - 2, '#ffffff'); if (!c) { P.px(8, y, '#4a4a4a'); P.px(7, y + 1, '#4a4a4a'); P.px(8, y + 3, '#4a4a4a'); } });
   });
 }
+// Build 458: the upgrades' looks. A parasol (32×40): striped pink and white over a little round table, two stools. A café
+// table with two chairs (24×18), for the store. The painted sign (20×26): an A-board with a cone and an arrow
+export const parasolSprite = () => sprite('isParasol', 32, 40, P => {
+  P.rect(4, 37, 24, 3, 'rgba(30,20,10,0.2)');
+  P.rect(15, 10, 2, 22, '#8a8a92'); P.rect(9, 28, 14, 3, '#f6efdc'); P.rect(9, 28, 14, 1, '#ffffff'); P.rect(15, 31, 2, 6, '#6a6a72');   // the pole, the table
+  for (const x of [3, 25]) { P.rect(x, 31, 5, 2, PINK[1]); P.rect(x, 31, 5, 1, PINK[0]); P.rect(x + 2, 33, 1, 4, '#6a6a72'); }   // stools
+  for (let y = 0; y < 10; y++) { const w = 6 + y * 3, x0 = 16 - Math.floor(w / 2); for (let x = 0; x < w; x++) P.px(x0 + x, y + 1, Math.floor((x0 + x) / 4) % 2 ? '#ffffff' : PINK[1]); }   // the canopy
+  P.rect(1, 11, 30, 1, PINK[2]); P.px(15, 0, '#c9c0a8'); P.px(16, 0, '#c9c0a8');
+});
+export const cafeTableSprite = () => sprite('isTable', 24, 18, P => {
+  P.rect(3, 15, 18, 3, 'rgba(30,20,10,0.2)');
+  for (const x of [0, 19]) { P.rect(x, 6, 5, 3, MINT[1]); P.rect(x, 6, 5, 1, MINT[3]); P.rect(x, 3, 1, 4, MINT[2]); P.rect(x + 4, 3, 1, 4, MINT[2]); P.rect(x + 1, 9, 1, 6, '#6a6a72'); P.rect(x + 3, 9, 1, 6, '#6a6a72'); }   // chairs
+  P.rect(5, 4, 14, 4, '#fbf4e4'); P.rect(5, 4, 14, 1, '#ffffff'); P.rect(5, 7, 14, 1, '#d8ceb6'); P.rect(11, 8, 2, 7, '#8a8a92'); P.rect(8, 14, 8, 1, '#6a6a72');   // the table
+  P.rect(10, 2, 3, 2, PINK[1]); P.px(11, 1, '#ffffff');   // a little vase
+});
+export const iceSignSprite = () => sprite('isSign', 20, 26, (P, ctx) => {
+  P.rect(2, 24, 16, 2, 'rgba(30,20,10,0.22)'); P.rect(3, 4, 2, 21, WOOD[2]); P.rect(15, 4, 2, 21, WOOD[2]);
+  P.rect(1, 2, 18, 18, WOOD[0]); P.rect(2, 3, 16, 16, CREAM); P.rect(2, 3, 16, 3, PINK[1]); P.rect(2, 3, 16, 1, PINK[0]);
+  P.rect(7, 8, 6, 4, PINK[1]); P.rect(8, 7, 4, 1, PINK[0]); P.px(8, 8, '#ffffff'); P.rect(8, 12, 4, 2, '#e8b56a'); P.rect(9, 14, 2, 2, '#d49a50');   // a cone
+  P.rect(12, 16, 4, 1, MINT[2]); P.px(15, 15, MINT[2]); P.px(15, 17, MINT[2]);   // an arrow, this way
+});

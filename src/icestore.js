@@ -74,7 +74,7 @@ export function storeTick(state, dtMinutes, { open, wet, season, hot = false, ea
   if (!open || !hands) return null;
   I.qacc = (I.qacc || 0) + Math.max(0, rate - hands) * dtMinutes / mins; while (I.qacc >= 1) { I.qacc -= 1; D.queue++; }
   if (!staffHands) return null; I.sacc = (I.sacc || 0) + Math.min(rate, hands) * (1 - share) * dtMinutes / mins; let got = 0;
-  while (I.sacc >= 1) { I.sacc -= 1; D.customers++; const n = (D.customers % CONFIG.kitchen.icecream.truck.two) === 0 ? 2 : 1, before = D.scoops; got += staffSell(n); if (D.scoops === before) D.walked++; }
+  while (I.sacc >= 1) { I.sacc -= 1; D.customers++; const n = (D.customers % (state.icecream.ups?.storeSeats ? CONFIG.kitchen.icecream.line.twoSeated : CONFIG.kitchen.icecream.truck.two)) === 0 ? 2 : 1, before = D.scoops; got += staffSell(n); if (D.scoops === before) D.walked++; }
   return got > 0 ? { got, tips: 0 } : null;
 }
 // the night's bills: the servers, and the power for what stands inside (a kW of it a night costs `powerRate`)

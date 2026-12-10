@@ -11,6 +11,7 @@ import { STORE } from './world.js';
 
 const LN = () => CONFIG.kitchen.icecream.line, TK = () => CONFIG.kitchen.icecream.truck, r2 = v => Math.round(v * 100) / 100, fail = msg => ({ ok: false, msg });
 const isTub = it => it?.kind === 'dish' && it.dish === 'icecream';
+const seated = (state, place) => !!(place === 'truck' ? state.icecream?.ups?.truckSeats : state.icecream?.ups?.storeSeats);   // Build 458
 // where the tubs on show are: the truck's freezer, or the store's freezers (passed in as lists of slot arrays)
 function shelves(state, place, storeFreezers) { return place === 'truck' ? [state.icecream?.truck?.tubs || []] : storeFreezers(state).map(({ t }) => t.obj.slots); }
 const opensOf = (state, place) => { const I = state.icecream, o = place === 'truck' ? I.truck : I.store; o.opens = o.opens || {}; return o.opens; };
@@ -32,7 +33,7 @@ export const lineOf = state => state.icecream?.line || null;
 function newCustomer(state, place, storeFreezers) {
   const I = state.icecream, L = I.line, id = (L.next = (L.next || 0) + 1), h = k => hashString(`ice${id}:${k}:${Math.floor(state.minutes / 1440)}`) % 1000 / 1000;
   const show = onShow(state, place, storeFreezers).filter(f => f.scoops > 0); if (!show.length) return null;
-  const n = h('n') < 1 / (I.seats?.[place] ? LN().twoSeated : TK().two) ? 2 : 1, want = Array.from({ length: n }, (_, k) => show[Math.floor(h('f' + k) * show.length)].name);
+  const n = h('n') < 1 / (seated(state, place) ? LN().twoSeated : TK().two) ? 2 : 1, want = Array.from({ length: n }, (_, k) => show[Math.floor(h('f' + k) * show.length)].name);
   if (h('odd') < LN().odd) { const fruit = Object.values(state.species).filter(sp => ['bush', 'tree', 'vine', 'gourd'].includes(sp.genome.family)).map(sp => `${sp.name} ice cream`).filter(nm => !show.some(f => f.name === nm)); if (fruit.length) want[0] = fruit[Math.floor(h('odd2') * fruit.length)]; }
   return { id, want, at: state.minutes, v: Math.floor(h('v') * 6) };
 }
@@ -59,7 +60,7 @@ export function serveHand(state, earn) {
   const got = I.cone.map(s => s.name).sort().join('|'), right = got === [...c.want].sort().join('|'), price = r2(I.cone.reduce((a, s) => a + s.price, 0)), tip = right ? r2(price * LN().tip * patienceLeft(state, c)) : 0;
   state.money = r2(state.money + price + tip); earn(state, 'icecream', price + tip); D.customers++; D.scoops += I.cone.length; D.money = r2(D.money + price); D.tips = r2(D.tips + tip); D.you = 1; if (right) D.mine = (D.mine || 0) + 1;
   for (const s of I.cone) { if (!(D.kinds || (D.kinds = [])).includes(s.name)) D.kinds.push(s.name); if (s.grade >= 3) D.fine = (D.fine || 0) + 1; }
-  L.list.shift(); I.cone = []; if (right && I.seats?.[L.place]) { I.sat = [...(I.sat || []).filter(x => state.minutes - x.at < LN().sitMins), { v: c.v, at: state.minutes, place: L.place }].slice(-6); }
+  L.list.shift(); I.cone = []; if (right && seated(state, L.place)) { I.sat = [...(I.sat || []).filter(x => state.minutes - x.at < LN().sitMins), { v: c.v, at: state.minutes, place: L.place }].slice(-6); }
   return { ok: true, msg: right ? (tip ? `"Lovely!" ${'$' + price.toFixed(2)} and a ${'$' + tip.toFixed(2)} tip` : `${'$' + price.toFixed(2)}`) : `"That's not what I asked for..." ${'$' + price.toFixed(2)}, no tip`, right, price, tip };
 }
 // where your line stands: in front of the counter, by where you stand behind it; at the truck, at its hatch

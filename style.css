@@ -1062,3 +1062,6 @@ button.small.done { background: #cfe6a8; }
 .vk-churn { height: 22px; }
 .vk-ends { display: flex; justify-content: space-between; font-size: 9px; color: #7a6248; }
 .vk-hype .vk-big { color: #c95f7d; }
+.vk-item.vk-have { opacity: 0.7; border-color: #7fcfb4; } .vk-item small { font-size: 9px; color: #7a6248; text-align: center; }
+.vk-shop.vk-ups { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); margin-bottom: 0; } .vk-up { padding: 4px; gap: 2px; } .vk-up canvas, .vk-up img { max-height: 34px; width: auto; }
+.vk-card .vk-person { width: 64px; }
