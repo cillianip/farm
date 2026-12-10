@@ -5186,6 +5186,19 @@ await test('Build 452: the ice cream store: built once the truck has sold 300 tu
   const m0 = s.money, n = S.storeNight(s); assert.equal(n.wages, SC.wage); assert.ok(n.power > 0); assert.ok(Math.abs(s.money - (m0 - n.wages - n.power)) < 0.01);
   assert.ok(S.leaveStore(s, M.MARKET.icestore.out).ok); assert.ok(s.market.at && !S.inStore(s));
 });
+await test('Build 453: the store\'s maker fills its machines from the chests and fridges on its floor, churns, stops them Fine, and puts the tubs in its freezers; a chest stands on the work floor; the counter knows how long the stock lasts', async () => {
+  const s = newFarm(35), Wd = await import('../src/world.js'), M = await import('../src/market.js'), { STORE } = Wd, SC = CONFIG.kitchen.icecream.store, IC = CONFIG.kitchen.icecream, w = s.world;
+  s.money = 1e6; S.buyTruck(s); s.icecream.sold = 300; S.buyStore(s); S.sleep(s, {}); assert.ok(S.storeOpen(s)); M.arrive(s, 'market'); S.goStore(s);
+  assert.ok(S.boardBuy(s, 'chest').ok); s.player.x = 4.5; s.player.y = STORE.floor0 + 1.5; const ci = s.inventory.slots.findIndex(i => i?.kind === 'chest'); const r = S.useItem(s, ci, 4, STORE.floor0); assert.ok(r.ok, r.msg);
+  const T = (x, y) => Wd.tileAt(w, x, y), chest = T(4, STORE.floor0).obj; T(6, STORE.floor0).obj = { kind: 'fridge', ...S.STATIONS.fridge.make() }; T(8, STORE.floor0).obj = { kind: 'icemachine', ...S.STATIONS.icemachine.make() }; T(10, STORE.floor0).obj = { kind: 'freezer', ...S.STATIONS.freezer.make() }; s.beltRev++; s.lineRev = (s.lineRev || 0) + 1;
+  const mel = G.makeSpecies(G.WILD_BASES.melon); s.species[mel.id] = mel; const grain = Object.values(s.species).find(q => q.genome.family === 'grain').id;
+  chest.slots[0] = { kind: 'sugar', qty: 20 }; chest.slots[1] = { kind: 'crop', species: mel.id, q: 0, qty: 2 }; T(6, STORE.floor0).obj.slots[0] = { kind: 'milk', species: grain, q: 0, qty: 12, made: s.minutes };
+  const k0 = S.storeStock(s); assert.equal(k0.milk, 12); assert.equal(k0.sugar, 20); assert.ok(k0.fruitG > 4000);
+  assert.ok(S.setMaker(s, true).ok); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 6 * 60; S.makerTick(s); assert.equal(S.icePhase(T(8, STORE.floor0).obj), 'fill', 'not before their hours');
+  s.minutes += 60; for (let k = 0; k < 90; k++) { s.minutes += 1; S.makerTick(s); } assert.ok(S.storeTubs(s) >= IC.holds, `tubs in the freezer ${S.storeTubs(s)}`); const tub = T(10, STORE.floor0).obj.slots.find(Boolean); assert.equal(tub.grade, 4, 'Fine, not Excellent'); assert.match(tub.name, /Melon/);
+  const k1 = S.storeStock(s); assert.ok(k1.milk < 12 && k1.sugar < 20 && k1.fruitG < k0.fruitG, 'drawn from the chests and fridges');
+  const n = S.storeNight(s); assert.equal(n.wages, SC.makerWage);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -8,9 +8,10 @@
 // the power bill for what stands inside.
 import { CONFIG } from './config.js';
 import { tileAt, STORE, isStoreRow } from './world.js';
-import { addItem } from './items.js';
+import { addItem, removeFromSlot } from './items.js';
+import { icePhase, iceTexture, iceStart, iceStop, iceBatch, iceMilk, iceFruitG, gramsOf } from './icecream.js';
 import { dayOf, objTiles, isMachine, machineTier } from './sim.js';
-import { freshness } from './cold.js';
+import { freshness, isSpoiled } from './cold.js';
 
 const SC = () => CONFIG.kitchen.icecream.store, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100;
 export const storeOf = state => state.icecream?.store || null;
@@ -73,12 +74,44 @@ export function storeTick(state, dtMinutes, { open, wet, season, hot = false, ea
 export function storeKw(state) { let kw = 0; const w = state.world; for (let y = STORE.y0; y < STORE.y0 + STORE.h; y++) for (let x = STORE.x0; x <= STORE.x1; x++) { const t = tileAt(w, x, y); if (t?.obj && isMachine(t)) kw += machineTier(t.obj)?.power || 0; } return kw; }
 export function storeNight(state) {
   const I = state.icecream, S0 = I?.store; if (!S0?.open) return null; const D = I.shopDay?.day ? I.shopDay : { customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, queue: 0, you: 0, kinds: [], fine: 0 };
-  const wages = (S0.servers || 0) * SC().wage, power = r2(storeKw(state) * SC().powerRate); state.money = r2(state.money - wages - power); I.shopDay = null;
+  const wages = (S0.servers || 0) * SC().wage + (S0.maker ? SC().makerWage : 0), power = r2(storeKw(state) * SC().powerRate); state.money = r2(state.money - wages - power); I.shopDay = null;
   S0.log = [...(S0.log || []), { day: D.day, scoops: D.scoops, money: D.money, tips: D.tips, walked: D.walked + D.queue, wages, power }].slice(-7);
   return { ...D, wages, power };
 }
 // how long the tubs in its freezers last at the last few days' pace
 export function storeDays(state) { const L = (storeOf(state)?.log || []).slice(-3).filter(l => l.scoops > 0), per = L.length ? L.reduce((a, l) => a + l.scoops, 0) / L.length : 0, left = storeTubs(state) * CONFIG.kitchen.icecream.truck.scoops + (storeOf(state)?.tub?.left || 0); return per ? Math.round(left / per * 10) / 10 : null; }
 // the menu board: what the store sells you, straight into your pockets
-export const BOARD = () => [{ id: 'icemachine', name: 'Ice cream machine', price: CONFIG.kitchen.icecream.price, item: { kind: 'icemachine', qty: 1 } }, { id: 'freezer', name: 'Freezer', price: CONFIG.kitchen.freezer.price, item: { kind: 'freezer', qty: 1 } }, { id: 'fridge', name: 'Fridge', price: CONFIG.kitchen.fridge.price, item: { kind: 'fridge', qty: 1 } }];
+export const BOARD = () => [{ id: 'chest', name: 'Pantry chest (for milk, sugar and fruit)', price: CONFIG.chest.field.tiers[0].price, item: { kind: 'chest', level: 0, qty: 1 } }, { id: 'icemachine', name: 'Ice cream machine', price: CONFIG.kitchen.icecream.price, item: { kind: 'icemachine', qty: 1 } }, { id: 'freezer', name: 'Freezer', price: CONFIG.kitchen.freezer.price, item: { kind: 'freezer', qty: 1 } }, { id: 'fridge', name: 'Fridge', price: CONFIG.kitchen.fridge.price, item: { kind: 'fridge', qty: 1 } }];
 export function boardBuy(state, id) { const b = BOARD().find(o => o.id === id); if (!b) return fail(''); if (state.money < b.price) return fail('Not enough money'); if (addItem(state.inventory, { ...b.item })) return fail('Pockets full'); state.money = r2(state.money - b.price); return { ok: true, msg: `${b.name}: set it on the work floor`, float: b.name }; }
+
+// ---------- Build 453: the maker ----------
+// Hired, the maker works the ice cream machines on the store's floor from `makerHours`: each one standing ready, they fill
+// it from the store's chests and fridges (milk, sugar, and any crop as the fruit: stock it with what you want made), churn
+// it and stop it a little short of the middle of the green (Fine, not Excellent: your own hand does better), and put the
+// tubs in the store's freezers. What is in the chests and fridges, and how many days of making it is, shows at the counter.
+const containers = state => [...storeTiles(state, 'chest'), ...storeTiles(state, 'fridge')].map(({ t }) => t.obj);
+export function storeStock(state) {
+  let milk = 0, sugar = 0, fruitG = 0; for (const o of containers(state)) for (const it of o.slots) { if (!it) continue; if (it.kind === 'milk' && !isSpoiled(it, state.minutes)) milk += it.qty; else if (it.kind === 'sugar') sugar += it.qty; else if (it.kind === 'crop') fruitG += gramsOf(state, it.species) * it.qty; }
+  return { milk, sugar, fruitG: Math.round(fruitG) };
+}
+// tubs a day the store has been making or selling lately, to say how long things last
+export const storePace = state => { const L = (storeOf(state)?.log || []).slice(-3).filter(l => l.scoops > 0); return L.length ? L.reduce((a, l) => a + l.scoops, 0) / L.length / CONFIG.kitchen.icecream.truck.scoops : 0; };
+export function setMaker(state, on) { const S0 = storeOf(state); if (!S0?.open) return fail(''); S0.maker = !!on; return { ok: true, msg: on ? `A maker runs the machines from the store's chests and fridges: ${'$' + SC().makerWage} a day` : 'No maker: the machines wait for you' }; }
+function fillFrom(state, o) {
+  const IC = CONFIG.kitchen.icecream, H = IC.holds, from = containers(state);
+  const pull = (want, test, put) => { for (const c of from) for (let i = 0; i < c.slots.length && want() > 0; i++) { const it = c.slots[i]; if (!it || !test(it)) continue; const k = put(it); if (k > 0) removeFromSlot(c, i, k); } };
+  pull(() => H - iceMilk(o), it => it.kind === 'milk' && !isSpoiled(it, state.minutes), it => { const k = Math.min(H - iceMilk(o), it.qty); o.milk = o.milk || []; const h = o.milk.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += k; else o.milk.push({ species: it.species, q: it.q || 0, qty: k }); return k; });
+  pull(() => H - (o.sugar || 0), it => it.kind === 'sugar', it => { const k = Math.min(H - (o.sugar || 0), it.qty); o.sugar = (o.sugar || 0) + k; return k; });
+  pull(() => H * IC.fruitG - iceFruitG(o), it => it.kind === 'crop', it => { const g = gramsOf(state, it.species), k = Math.min(it.qty, Math.max(1, Math.ceil((H * IC.fruitG - iceFruitG(o)) / g))); o.fruit = o.fruit || []; const h = o.fruit.find(f => f.species === it.species && (f.q || 0) === (it.q || 0)); if (h) h.qty += k; else o.fruit.push({ species: it.species, q: it.q || 0, g, qty: k }); return k; });
+}
+function intoFreezers(state, o) {
+  const fz = storeFreezers(state).map(({ t }) => t.obj); for (const t of [...(o.out || [])]) { let left = t.qty; for (const f of fz) { if (!left) break; left = addItem(f, { kind: 'dish', dish: 'icecream', ...t, qty: left, made: state.minutes }); } if (left) { t.qty = left; break; } o.out.splice(o.out.indexOf(t), 1); }
+}
+export function makerTick(state) {
+  const S0 = storeOf(state); if (!S0?.open || !S0.maker) return; const h = (state.minutes % 1440) / 60, [a, b] = SC().makerHours; if (h < a || h >= b) return;
+  const IC = CONFIG.kitchen.icecream, aim = IC.green[0] + (IC.green[1] - IC.green[0]) * SC().makerAim;
+  for (const { x, y, t } of storeTiles(state, 'icemachine')) { const o = t.obj;
+    if (icePhase(o) === 'churn') { if (iceTexture(state, o) >= aim) { o.from = state.minutes - aim * IC.churnMins; iceStop(state, x, y); } continue; }   // stopped where they aim, however long the step
+    if ((o.out || []).length) { intoFreezers(state, o); if ((o.out || []).length) continue; }
+    if (iceBatch(o) < IC.holds) fillFrom(state, o); if (iceBatch(o) > 0) iceStart(state, x, y); }
+}

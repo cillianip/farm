@@ -58,7 +58,7 @@ export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
 export * from './icecream.js';   // Build 450
 export * from './icestore.js';   // Build 452
-import { storeTick, storeNight, storeMorning } from './icestore.js';
+import { storeTick, storeNight, storeMorning, makerTick } from './icestore.js';
 import { iceTick, truckTick, truckNight, truckTubs } from './icecream.js';
 import { whAutoTick, dockLoad, rollerKeepClear, whAutoOf } from './whauto.js';
 import { adsTick } from './ads.js';
@@ -548,6 +548,7 @@ export function tick(state, dtMinutes, opts = {}) {
   { const k = Math.floor(state.minutes / 10); if (RAIL_AT.get(state) !== k) { RAIL_AT.set(state, k); coverRailPass(state); } }   // Build 390: the cover rails, every ten minutes
   if (state.market?.at) M.marketTick(state, dtMinutes);
   M.PITCH.truck = !!state.icecream?.truck; if (state.icecream?.truck) truckTick(state, dtMinutes, { open: M.marketOpen(state), here: !!state.market?.at, wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), MK: M.MARKET, earn });   // Build 451: the ice cream truck sells while the market is open
+  if (state.icecream?.store?.open) makerTick(state);   // Build 453: the maker at the machines
   if (state.icecream?.store?.open) storeTick(state, dtMinutes, { open: M.marketOpen(state), wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), earn });   // Build 452: and the store
   const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
@@ -1137,7 +1138,8 @@ export function useItem(state, slotIndex, x, y) {
     return { ok: true, msg: '', float: 'Set' };
   }
   if (item.kind === 'chest') {   // a field chest still in a pocket (older deliveries): set it on open grass anywhere that is yours, yard or farm
-    if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
+    const onShop = t?.t === 'shop' && t.kfloor && !t.obj;   // Build 453: or on the ice cream store's work floor, for its ingredients
+    if (!onShop && (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj)) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.obj = { kind: 'chest', level: item.level || 0, slots: new Array(chestSlots(item.level)).fill(null) }; state.beltRev = (state.beltRev || 0) + 1;

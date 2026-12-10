@@ -19,7 +19,7 @@ export const iceFruitG = o => Math.round((o?.fruit || []).reduce((a, f) => a + f
 export const iceBatch = o => Math.min(Q().holds, iceMilk(o), o?.sugar || 0, Math.floor(iceFruitG(o) / Q().fruitG));
 export const icePhase = o => o?.phase === 'churn' ? 'churn' : 'fill';
 export const iceTexture = (state, o) => o?.phase === 'churn' ? Math.min(Q().over, (state.minutes - o.from) / Q().churnMins) : 0;
-const gramsOf = (state, species) => Math.max(1, Math.round(weightKg(state.species[species]) * 1000));
+export const gramsOf = (state, species) => Math.max(1, Math.round(weightKg(state.species[species]) * 1000));
 // fill: milk (never gone off), sugar, fruit (any crop; a sweet one makes the better ice cream)
 export function icePut(state, x, y, slotIndex) {
   const o = machineAt(state, x, y), it = state.inventory.slots[slotIndex], H = Q().holds; if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far');

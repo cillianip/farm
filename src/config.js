@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 452,
+  build: 453,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -350,7 +350,9 @@ export const CONFIG = {
         hype: { served: 0.06, flavours: 1, flavourMax: 4, fine: 2, you: 3, walked: 0.4, drift: 2 } },
       // Build 452: the store: `price`, once the truck has sold `unlockTubs`, built in `days`. Customers a day `customers` by hype (the truck's season and weather); a server serves
       // up to `perServer` a day, you behind the counter `perYou` (and they tip); the rest give up the queue. `wage` a server a day; the power for what stands inside, `powerRate` a kW a night
-      store: { price: 50000, unlockTubs: 300, days: 1, customers: [60, 240], perServer: 120, perYou: 150, maxServers: 3, wage: 40, powerRate: 1.5 } }, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
+      store: { price: 50000, unlockTubs: 300, days: 1, customers: [60, 240], perServer: 120, perYou: 150, maxServers: 3, wage: 40, powerRate: 1.5,
+        // Build 453: the maker: a day's wage, the hours they work, where in the green they stop (0 its start, 1 its end; the middle is the best)
+        makerWage: 50, makerHours: [7, 20], makerAim: 0.25 } }, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
     price: 3000, startFloor: 12, floor: { pack: 12, price: 60 }, stove: { price: 900 }, pot: 24, jars: { pack: 12, price: 6 }, jamDepth: [0.95, 2.5],   // Build 268: one fruit alone is this much plainer; full at so many fruits' worth
     dispatch: { price: 250, holds: 96 },   // Build 275: dispatch crates are gone (they became delivery crates); the van has crate slots, like the truck
     van: { tiers: [{ name: 'Small van', slots: 4 }, { name: 'Medium van', slots: 8, price: 3000 }, { name: 'Large van', slots: 12, price: 7000 }] },
