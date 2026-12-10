@@ -1073,3 +1073,4 @@ button.small.done { background: #cfe6a8; }
 .vk-big small { font-size: 10px; font-weight: normal; color: #7a6248; }
 .coop-cards .vk-big { font-size: 16px; }
 .np-joke i { color: #6b4a2a; }   /* Build 465: the morning's joke */
+.cow-btns { flex-wrap: wrap; justify-content: center; } .hen-card .hen-tag.warn { color: #c0392b; }   /* Build 468 */

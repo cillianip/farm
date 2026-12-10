@@ -11,7 +11,7 @@ import { tileAt, isCleared } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
-import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay } from './hens.js';
+import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay, pickTile } from './hens.js';
 import { formatMoney, earn } from './economy.js';
 
 const C = () => CONFIG.cows;
@@ -126,7 +126,7 @@ const COW_WALK = 0.3;
 export const cowsOut = state => { const h = (state.minutes / 60) % 24; return h >= 6 && h < 19; };
 export function cowPos(state, bx, by, i, tiles, minutes = state.minutes) {
   const w = state.world, t = minutes + (hashString(`c${bx},${by},${i}`) % 100) / 100 * COW_LEG, L = Math.floor(t / COW_LEG), f = t / COW_LEG - L;
-  const spot = l => { if (!tiles?.length) return { x: bx + (tileAt(w, bx, by)?.obj?.big ? 1 : 0.5), y: by + (tileAt(w, bx, by)?.obj?.big ? 2.2 : 1.2) }; const h = hashString(`cow${bx},${by},${i},${l}`), k = tiles[h % tiles.length]; return { x: k % w.w + 0.3 + ((h >>> 8) % 40) / 100, y: Math.floor(k / w.w) + 0.55 + ((h >>> 16) % 35) / 100 }; };   // Build 467: >>> (a big hash stood her over her tile's edge)
+  const spot = l => { if (!tiles?.length) return { x: bx + (tileAt(w, bx, by)?.obj?.big ? 1 : 0.5), y: by + (tileAt(w, bx, by)?.obj?.big ? 2.2 : 1.2) }; const h = hashString(`cow${bx},${by},${i},${l}`), k = pickTile(tiles, h); return { x: k % w.w + 0.3 + ((h >>> 8) % 40) / 100, y: Math.floor(k / w.w) + 0.55 + ((h >>> 16) % 35) / 100 }; };   // Build 467: >>> (a big hash stood her over her tile's edge)
   const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, pts = henWay(state, tiles, a, b), d = pts.reduce((s2, q, j) => j ? s2 + Math.abs(q.x - pts[j - 1].x) + Math.abs(q.y - pts[j - 1].y) : 0, 0);
   let x = b.x, y = b.y, walking = false, prog = 0, face = dx > 0.05 ? 1 : dx < -0.05 ? -1 : (hashString(`cf${bx},${by},${i},${L}`) % 2 ? 1 : -1);
   if (f < COW_WALK && d > 0.05) { prog = f / COW_WALK * d; walking = true; let left = prog;   // Build 467: round a pasture's corners, as the hens (never over a fence)

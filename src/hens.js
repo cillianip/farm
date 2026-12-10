@@ -74,7 +74,8 @@ export const birdWord = (state, b) => b.chick ? 'Chick' : isRooster(b) ? 'Rooste
 // `penMax` tiles isn't a pen.
 const ROAM = new WeakMap();
 export const isFence = o => o?.kind === 'fence' || o?.kind === 'fgate';
-export const roamable = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && isCleared(state.world, x, y) && !t.tilled && !t.obj && !t.belt && !t.track && !t.crop && !t.kfloor && !inVanYard(x, y) && !inBayGround(x, y); };   // grass: not the gravel of the bay or the van's yard
+// Build 468: a feeder's tile is still grass to roam: they eat at it, it takes no room from them
+export const roamable = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && isCleared(state.world, x, y) && !t.tilled && (!t.obj || t.obj.kind === 'feeder') && !t.belt && !t.track && !t.crop && !t.kfloor && !inVanYard(x, y) && !inBayGround(x, y); };   // grass: not the gravel of the bay or the van's yard
 function penFrom(state, x0, y0) {   // the ground a coop stands in, up to the fences: a pen only if fences close it off all round, and in time
   const w = state.world, seen = new Set([y0 * w.w + x0]), todo = [[x0, y0]], max = H().penMax;
   while (todo.length) { const [x, y] = todo.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = ny * w.w + nx, t = tileAt(w, nx, ny); if (seen.has(k) || (t && (isFence(t.obj) || t.belt))) continue;   // Build 412: a belt closes a pen too (birds don't cross belts), so one can run in through a gap in the fence
@@ -188,6 +189,9 @@ export const hensOut = state => { const h = (state.minutes / 60) % 24; return h 
 // the next: across then up or down as before when that stays on her ground, else up or down then across, else the way a
 // search finds through it, tile by tile. A fence is never on her ground, so she never walks through one.
 const GROUND = new WeakMap(), WAYS = new Map();
+// Build 468: which of her tiles a leg goes to: the one this leg's number scores highest, so when a tile comes or goes only
+// the birds headed for it choose again (it was the tile at hash mod count, and any change sent every bird somewhere new)
+export function pickTile(tiles, h) { let best = -1, bk = tiles[0]; for (const k of tiles) { let v = Math.imul(k ^ h, 0x9e3779b1); v ^= v >>> 15; v = Math.imul(v, 0x85ebca77); v ^= v >>> 13; v >>>= 0; if (v > best) { best = v; bk = k; } } return bk; }
 export const birdGround = tiles => { let g = GROUND.get(tiles); if (!g) GROUND.set(tiles, g = new Set(tiles)); return g; };
 export function henWay(state, tiles, a, b) {
   if (!tiles?.length) return [a, b];
@@ -206,7 +210,7 @@ export function henWay(state, tiles, a, b) {
 }
 export function henPos(state, cx, cy, i, tiles, minutes = state.minutes) {
   const w = state.world, t = minutes + (hashString(`${cx},${cy},${i}`) % 100) / 100 * HEN_LEG, L = Math.floor(t / HEN_LEG), f = t / HEN_LEG - L;
-  const spot = l => { if (!tiles?.length) return { x: cx + 0.5, y: cy + 1.1 }; const h = hashString(`hen${cx},${cy},${i},${l}`), k = tiles[h % tiles.length]; return { x: k % w.w + 0.25 + ((h >>> 8) % 50) / 100, y: Math.floor(k / w.w) + 0.45 + ((h >>> 16) % 45) / 100 }; };   // Build 466: >>> (a big hash went negative and stood her a quarter tile over, on a fence)
+  const spot = l => { if (!tiles?.length) return { x: cx + 0.5, y: cy + 1.1 }; const h = hashString(`hen${cx},${cy},${i},${l}`), k = pickTile(tiles, h); return { x: k % w.w + 0.25 + ((h >>> 8) % 50) / 100, y: Math.floor(k / w.w) + 0.45 + ((h >>> 16) % 45) / 100 }; };   // Build 466: >>> (a big hash went negative and stood her a quarter tile over, on a fence)
   const a = spot(L - 1), b = spot(L), dx = b.x - a.x, dy = b.y - a.y, pts = henWay(state, tiles, a, b), d = pts.reduce((s2, q, j) => j ? s2 + Math.abs(q.x - pts[j - 1].x) + Math.abs(q.y - pts[j - 1].y) : 0, 0);
   let x = b.x, y = b.y, walking = false, prog = 0, face = dx > 0.05 ? 1 : dx < -0.05 ? -1 : (hashString(`f${cx},${cy},${i},${L}`) % 2 ? 1 : -1);
   if (f < HEN_WALK && d > 0.05) { prog = f / HEN_WALK * d; walking = true; let left = prog;   // Build 466: along her way, leg by leg (each straight across or up and down)

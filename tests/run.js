@@ -5324,6 +5324,19 @@ await test('Build 467: the barn stands on four tiles (lifted, set down, hoed, al
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) tile(bx - 3 + dx, by - 3 + dy).obj = { kind: 'fence' };
   s.build = 466; S.migrate(s); assert.ok(tile(bx, by).obj?.big || tile(bx - 1, by - 1).obj?.big || tile(bx - 1, by).obj?.big || tile(bx, by - 1).obj?.big, 'grown'); assert.ok(!tile(bx - 3, by - 3).obj.big, 'no room: one tile still');
 });
+await test('Build 468: a feeder takes no room from the birds; milk can be drunk; a tile coming or going moves only the animals headed for it', async () => {
+  const s = newFarm(5), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], Wd = await import('../src/world.js');
+  let fx = -1, fy = -1; for (let y = 1; y < W.h - 1 && fx < 0; y++) for (let x = 1; x < W.w - 1; x++) if (S.roamable(s, x, y)) { fx = x; fy = y; break; }
+  tile(fx, fy).obj = { kind: 'feeder', feed: [] }; assert.ok(S.roamable(s, fx, fy), 'the feeder\'s tile is still grass to roam'); tile(fx, fy).obj = { kind: 'chest', slots: [] }; assert.ok(!S.roamable(s, fx, fy), 'a chest is in the way'); tile(fx, fy).obj = null;
+  // milk
+  addItem(s.inventory, { kind: 'milk', species: Object.keys(s.species)[0], q: 0, made: s.minutes, qty: 2 }); const mi = s.inventory.slots.findIndex(i => i?.kind === 'milk');
+  s.thirst = 50; s.hunger = 50; const r = S.eat(s, mi); assert.ok(r.ok, r.msg); assert.equal(s.thirst, 50 + CONFIG.cows.drink.thirst); assert.equal(s.hunger, 50 + CONFIG.cows.drink.food); assert.equal(s.inventory.slots[mi].qty, 1);
+  s.inventory.slots[mi].made = s.minutes - 30 * 1440; s.thirst = 50; assert.ok(!S.eat(s, mi).ok, 'sour milk is not drunk');
+  // a stable pick: drop one tile, and only the legs that went to it choose again
+  const tiles = Array.from({ length: 40 }, (_, k) => 1000 + k * 7), fewer = tiles.filter(k => k !== tiles[13]); let moved = 0, hit = 0;
+  for (let h = 1; h < 2000; h++) { const a = S.pickTile(tiles, h * 2654435761 >>> 0), b = S.pickTile(fewer, h * 2654435761 >>> 0); if (a === tiles[13]) hit++; else if (a !== b) moved++; }
+  assert.equal(moved, 0, 'nobody else moves'); assert.ok(hit > 10, 'some were headed there');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

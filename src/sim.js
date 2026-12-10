@@ -685,6 +685,12 @@ export function drink(state, clean = false) {
 }
 export function eat(state, slotIndex) {
   const it = state.inventory.slots[slotIndex];
+  if (it?.kind === 'milk') {   // Build 468: a bottle of milk, drunk from the pocket: most of a drink of water and a little food
+    const M = CONFIG.cows.drink, th = state.thirst ?? 100; if (th >= 95 && state.hunger >= 97) return fail('Not thirsty'); if (isSpoiled(it, state.minutes)) return fail('It has gone sour: that is for the compost');
+    const dt = Math.min(100 - th, M.thirst), df = Math.min(100 - state.hunger, M.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger); removeFromSlot(state.inventory, slotIndex, 1);
+    state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy);
+    return { ok: true, msg: '', float: `Drank the milk${energy > 0 ? `  +${energy} energy` : ''}`, gain: df, energy };
+  }
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
     if (state.hunger >= 97) return fail('Not hungry'); const frozen = isFrozen(it, state.minutes); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');   // Build 431: frozen bread is eaten anyway, with a brain freeze
     const gain = Math.min(100 - state.hunger, Math.round(sliceFood(it) * (0.7 + 0.3 * freshness(it, state.minutes)))), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1);
