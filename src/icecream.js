@@ -117,17 +117,18 @@ export function truckTick(state, dtMinutes, { open, here, wet, season, hot = fal
   const you = here && atTruck(state, MK); if (!open || !(I.server || you)) return null;
   const D = todayOf(state); I.acc = (I.acc || 0) + customersPerDay(state, wet, season, hot) * dtMinutes / ((CONFIG.market.close - CONFIG.market.open) * 60); let got = 0, tips = 0;
   while (I.acc >= 1) { I.acc -= 1; D.customers++; const n = (D.customers % TK().two) === 0 ? 2 : 1;
-    for (let k = 0; k < n; k++) { const sc = nextScoop(state, T); if (!sc) { if (!k) D.walked++; break; } sc.left--; got += sc.price; if (you) tips += sc.price * TK().tip; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine = (D.fine || 0) + 1; } }
+    if (you) D.mine = (D.mine || 0) + 1;   // Build 455: served by you (a server's count for less hype)
+    for (let k = 0; k < n; k++) { const sc = nextScoop(state, T); if (!sc) { if (!k) { D.walked++; if (you) D.mine--; } break; } sc.left--; got += sc.price; if (you) tips += sc.price * TK().tip; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine = (D.fine || 0) + 1; } }
   if (you) D.you = 1; got = r2(got); tips = r2(tips); if (got + tips > 0) { state.money = r2(state.money + got + tips); D.money = r2(D.money + got); D.tips = r2(D.tips + tips); earn(state, 'icecream', got + tips); }
   return got + tips > 0 ? { got, tips } : null;
 }
 // the night: the server's wage, the hype, the day logged (the fuel is burned with the farm's engines, in sim.js)
 export function truckNight(state) {
-  const I = state.icecream; if (!I?.truck) return null; const H = TK().hype, D = I.today || { customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }, E = I.store?.open && I.shopDay ? I.shopDay : null;   // Build 452: the store's day counts too
-  const served = D.customers - D.walked + (E ? E.customers - E.walked : 0), kinds = new Set([...(D.kinds || []), ...(E?.kinds || [])]).size, scoops = D.scoops + (E?.scoops || 0), fine = (D.fine || 0) + (E?.fine || 0), walked = D.walked + (E ? E.walked + E.queue : 0);
-  const wage = I.server ? TK().wage : 0; if (wage) state.money = r2(state.money - wage);
+  const I = state.icecream; if (!I?.truck && !I?.store?.open) return null; const H = TK().hype,   /* Build 455: the store's nights too, once the truck has gone */ D = I.today || { customers: 0, scoops: 0, money: 0, tips: 0, walked: 0, you: 0, kinds: [] }, E = I.store?.open && I.shopDay ? I.shopDay : null;   // Build 452: the store's day counts too
+  const servedAll = D.customers - D.walked + (E ? E.customers - E.walked : 0), mine = (D.mine || 0) + (E?.mine || 0), served = mine + (servedAll - mine) * H.staff,   /* Build 455: a customer staff served counts `staff` of one you served */ kinds = new Set([...(D.kinds || []), ...(E?.kinds || [])]).size, scoops = D.scoops + (E?.scoops || 0), fine = (D.fine || 0) + (E?.fine || 0), walked = D.walked + (E ? E.walked + E.queue : 0);
+  const wage = I.truck && I.server ? TK().wage : 0; if (wage) state.money = r2(state.money - wage);
   const was = I.hype || 0; I.hype = Math.max(0, Math.min(100, was + served * H.served + Math.min(H.flavourMax, kinds) * H.flavours + (fine >= scoops / 2 && scoops ? H.fine : 0) + (D.you || E?.you ? H.you : 0) - walked * H.walked - H.drift));
-  I.log = [...(I.log || []), { day: D.day, scoops: D.scoops, money: D.money, tips: D.tips, walked: D.walked, wage }].slice(-7); I.today = null;
+  if (I.truck) I.log = [...(I.log || []), { day: D.day, scoops: D.scoops, money: D.money, tips: D.tips, walked: D.walked, wage }].slice(-7); I.today = null;
   return { ...D, wage, hype: Math.round(I.hype), up: Math.round(I.hype - was) };
 }
 // how long what is in its freezer lasts at the last few days' pace (null if it has not sold yet)

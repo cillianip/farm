@@ -11,7 +11,7 @@ import { tileAt, STORE, isStoreRow } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { icePhase, iceTexture, iceStart, iceStop, iceBatch, iceMilk, iceFruitG, gramsOf } from './icecream.js';
 import { dayOf, objTiles, isMachine, machineTier } from './sim.js';
-import { freshness, isSpoiled } from './cold.js';
+import { freshness, isSpoiled, coldInv } from './cold.js';
 
 const SC = () => CONFIG.kitchen.icecream.store, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100;
 export const storeOf = state => state.icecream?.store || null;
@@ -38,7 +38,11 @@ function buildInside(state) {
 }
 export function storeMorning(state) {
   const S0 = state.icecream?.store; if (!S0 || S0.open || dayOf(state) < S0.ready) return null;
-  addRows(state); buildInside(state); S0.open = true; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; return { opened: true };
+  addRows(state); buildInside(state); S0.open = true; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+  // Build 455: the truck retires: its freezer comes into the store with its tubs, its fuel goes to the porch chest, its server behind the counter
+  const I = state.icecream, Tk = I.truck, out = { opened: true }; if (Tk) { const fz = { kind: 'freezer', ...coldInv('freezer') }; let k = 0; for (const t of Tk.tubs || []) { while (k < fz.slots.length && fz.slots[k]) k++; if (k < fz.slots.length) fz.slots[k] = { ...t }; }
+    tileAt(state.world, STORE.x1 - 1, STORE.floor0).obj = fz; out.tubs = (Tk.tubs || []).reduce((a, t) => a + t.qty, 0); if (Tk.fuel > 0) { addItem(state.chest, { kind: 'fuel', qty: Tk.fuel }); out.fuel = Tk.fuel; } if (I.server) { S0.servers = 1; out.server = true; } delete I.truck; I.server = false; I.truckGone = true; state.beltRev++; }
+  return out;
 }
 // in and out at its door: inside you are on the farm's map (the market's day goes on without you); out, back in the square
 export function goStore(state) { const m = state.market; if (!storeOpen(state)) return fail('The store is not built yet'); if (m) { m.at = false; m.inStore = true; } state.player.x = storeFoot.x; state.player.y = storeFoot.y; state.player.dir = 'up'; return { ok: true, msg: '' }; }
@@ -65,8 +69,8 @@ export function storeTick(state, dtMinutes, { open, wet, season, hot = false, ea
   const D = dayRec(state), mins = (CONFIG.market.close - CONFIG.market.open) * 60, rate = storeCustomersPerDay(state, wet, season, hot), take = Math.min(rate, hands);
   I.sacc = (I.sacc || 0) + take * dtMinutes / mins; I.qacc = (I.qacc || 0) + Math.max(0, rate - hands) * dtMinutes / mins; while (I.qacc >= 1) { I.qacc -= 1; D.queue++; }
   let got = 0, tips = 0; const mine = you ? SC().perYou / hands : 0;
-  while (I.sacc >= 1) { I.sacc -= 1; D.customers++; const n = (D.customers % CONFIG.kitchen.icecream.truck.two) === 0 ? 2 : 1;
-    for (let k = 0; k < n; k++) { const sc = nextScoop(state, S0); if (!sc) { if (!k) D.walked++; break; } sc.left--; got += sc.price; tips += sc.price * CONFIG.kitchen.icecream.truck.tip * mine; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine++; } }
+  while (I.sacc >= 1) { I.sacc -= 1; D.customers++; const n = (D.customers % CONFIG.kitchen.icecream.truck.two) === 0 ? 2 : 1; I.macc = (I.macc || 0) + mine; const byYou = I.macc >= 1; if (byYou) { I.macc -= 1; D.mine = (D.mine || 0) + 1; }   // Build 455: which of them you served
+    for (let k = 0; k < n; k++) { const sc = nextScoop(state, S0); if (!sc) { if (!k) { D.walked++; if (byYou) D.mine--; } break; } sc.left--; got += sc.price; if (byYou) tips += sc.price * CONFIG.kitchen.icecream.truck.tip; D.scoops++; if (!D.kinds.includes(sc.name)) D.kinds.push(sc.name); if (sc.grade >= 3) D.fine++; } }
   if (you) D.you = 1; got = r2(got); tips = r2(tips); if (got + tips > 0) { state.money = r2(state.money + got + tips); D.money = r2(D.money + got); D.tips = r2(D.tips + tips); earn(state, 'icecream', got + tips); }
   return got + tips > 0 ? { got, tips } : null;
 }

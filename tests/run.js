@@ -5199,6 +5199,18 @@ await test('Build 453: the store\'s maker fills its machines from the chests and
   const k1 = S.storeStock(s); assert.ok(k1.milk < 12 && k1.sugar < 20 && k1.fruitG < k0.fruitG, 'drawn from the chests and fridges');
   const n = S.storeNight(s); assert.equal(n.wages, SC.makerWage);
 });
+await test('Build 455: when the store opens the truck retires (its tubs into a freezer in the store, its fuel to the porch chest, its server behind the counter); servers cost more and the customers they serve count half toward hype', async () => {
+  const s = newFarm(36), Wd = await import('../src/world.js'), C = await import('../src/catalog.js'), { STORE } = Wd, H = CONFIG.kitchen.icecream.truck.hype;
+  s.money = 1e6; s.kitchen = { ...(s.kitchen || {}), on: true }; s.lifetime = 1e5; assert.ok(S.buyTruck(s).ok); S.setServer(s, true); const T = s.icecream.truck; T.fuel = 5;
+  T.tubs = [{ kind: 'dish', dish: 'icecream', name: 'Melon ice cream', grade: 4, each: 40, species: Object.keys(s.species)[0], q: 0, colours: [[90, 0.5, 0.7]], made: s.minutes, qty: 6 }];
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 21 * 60; s.icecream.sold = 300; assert.ok(S.buyStore(s).ok); const r = S.sleep(s, {});
+  assert.ok(!s.icecream.truck, 'the truck has gone'); assert.equal(s.icecream.store.servers, 1); assert.equal(S.storeTubs(s), 6, 'its tubs in a freezer in the store'); assert.ok(s.chest.slots.some(i => i?.kind === 'fuel' && i.qty >= 5), 'its fuel in the porch chest');
+  assert.ok(r.notes.town.some(l => /truck has retired/.test(l))); assert.match(C.kitchenItems(s).find(i => i.id === 'icetruck').blocked, /store took over/);
+  // the nights go on without the truck; staff-served customers count half
+  s.icecream.hype = 50; s.icecream.today = null; s.icecream.shopDay = { day: S.dayOf(s), customers: 100, scoops: 0, money: 0, tips: 0, walked: 0, queue: 0, you: 0, kinds: [], fine: 0, mine: 0 };
+  const a = S.truckNight(s).hype; s.icecream.hype = 50; s.icecream.shopDay = { day: S.dayOf(s), customers: 100, scoops: 0, money: 0, tips: 0, walked: 0, queue: 0, you: 0, kinds: [], fine: 0, mine: 100 }; const b = S.truckNight(s).hype;
+  assert.ok(b > a, `served by you counts more (${a} vs ${b})`); assert.ok(Math.abs((b - 50 + H.drift) - 2 * (a - 50 + H.drift)) <= 1, 'twice as much');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

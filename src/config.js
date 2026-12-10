@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 454,
+  build: 455,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -346,11 +346,11 @@ export const CONFIG = {
       // `customers` (at no hype) to (at full), × the season's and × `rain` on a wet day; each buys 1 scoop, or 2 one time in `two`; `scoops` a tub. A server (`wage` a day) sells
       // while you are away; serving yourself adds `tip`. Hype: + `served` a customer, + `flavours` each kind on sale (up to `flavourMax`), + `fine` if they were Fine or better,
       // + `you` for a day you served; − `walked` each turned away with nothing left, − `drift` a night
-      truck: { price: 12000, tubs: 10, tank: 7, fuelPerDay: 1, customers: [20, 60], season: [1, 1.3, 1, 0.5], rain: 0.7, hot: 1.3, two: 4, scoops: 8, wage: 40, tip: 0.2, reach: 1.8,
-        hype: { served: 0.06, flavours: 1, flavourMax: 4, fine: 2, you: 3, walked: 0.4, drift: 2 } },
+      truck: { price: 12000, tubs: 10, tank: 7, fuelPerDay: 1, customers: [20, 60], season: [1, 1.3, 1, 0.5], rain: 0.7, hot: 1.3, two: 4, scoops: 8, wage: 100, tip: 0.2, reach: 1.8,
+        hype: { served: 0.06, staff: 0.5, flavours: 1, flavourMax: 4, fine: 2, you: 3, walked: 0.4, drift: 2 } },   // Build 455: servers $100 a day, and a customer they serve counts `staff` toward hype
       // Build 452: the store: `price`, once the truck has sold `unlockTubs`, built in `days`. Customers a day `customers` by hype (the truck's season and weather); a server serves
       // up to `perServer` a day, you behind the counter `perYou` (and they tip); the rest give up the queue. `wage` a server a day; the power for what stands inside, `powerRate` a kW a night
-      store: { price: 50000, unlockTubs: 300, days: 1, customers: [60, 240], perServer: 120, perYou: 150, maxServers: 3, wage: 40, powerRate: 1.5,
+      store: { price: 50000, unlockTubs: 300, days: 1, customers: [60, 240], perServer: 120, perYou: 150, maxServers: 3, wage: 100, powerRate: 1.5,
         // Build 453: the maker: a day's wage, the hours they work, where in the green they stop (0 its start, 1 its end; the middle is the best)
         makerWage: 50, makerHours: [7, 20], makerAim: 0.25 } }, pay: { knee: 15, ease: 0.6, floor: 0.25, inDough: 1 / 3 },   // Build 250: a grade multiplies the first `knee` dollars of each crop in full and eases off above (power `ease`), but never below `floor` of it (Build 251); a crop in the dough gains `inDough` of that
     price: 3000, startFloor: 12, floor: { pack: 12, price: 60 }, stove: { price: 900 }, pot: 24, jars: { pack: 12, price: 6 }, jamDepth: [0.95, 2.5],   // Build 268: one fruit alone is this much plainer; full at so many fruits' worth
