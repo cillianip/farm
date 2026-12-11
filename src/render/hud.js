@@ -4,7 +4,7 @@ import { loanRate, pct } from '../bank.js';
 import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
-import { birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon } from './sprites.js';
+import { birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon, stableIcon, horseIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon } from './kitchen.js';
 import { meatIcon } from './butcher.js';
@@ -150,6 +150,8 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'barn') return barnIcon();   // Build 360
   if (it.kind === 'cow' || it.kind === 'bull') return cowIcon(it.kind, it.kind === 'bull' ? 2 : 0);
   if (it.kind === 'cattle') return cowIcon('cow', it.level || 0);   // Build 361: a cow on the forks
+  if (it.kind === 'stable') return stableIcon();   // Build 477
+  if (it.kind === 'mare' || it.kind === 'stallion' || it.kind === 'horse') return horseIcon('mare', it.level || 0);
   if (it.kind === 'milk') return milkIcon();
   if (it.kind === 'withered') return witheredSprite();
   if (it.kind === 'pulled') { const sp = species[it.species]; return sp ? cropSprite(sp, it.unknown ? 1 : 2, 0) : witheredSprite(); }

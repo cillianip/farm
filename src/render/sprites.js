@@ -1016,6 +1016,44 @@ export function bigBarnSprite(milk = 0, feed = 0) {
     if (milk) { for (const cx of [2, 6]) { P.rect(cx, 34, 3, 7, '#b9c0c8'); P.rect(cx, 34, 3, 1, '#e3e8ee'); P.rect(cx + 1, 33, 1, 1, '#8a929c'); P.rect(cx + 2, 35, 1, 5, '#8a929c'); } }   // churns by the door
   });
 }
+// Build 477: horses (26×17, facing right): a mare or stallion standing (0), mid-step (1), grazing (2); a foal smaller.
+// Letters: o outline, w coat, s its shade, m mane and tail, e eye, n nostril, k hoof, b blaze.
+export const HORSE_LOOKS = 6;
+const HORSE_PAL = [{ o: '#2a1a10', w: '#8a5a32', s: '#6a4222', m: '#231812', k: '#2a1a10', b: '#f2ebdc' }, { o: '#2e170c', w: '#b0602c', s: '#8a4820', m: '#7a3a16', k: '#2e170c', b: '#f2ebdc' }, { o: '#2b2d33', w: '#d2d4d8', s: '#a9acb3', m: '#5a5d66', k: '#2b2d33', b: '#ffffff' },
+  { o: '#141216', w: '#2e2a30', s: '#1e1a20', m: '#120f12', k: '#141216', b: '#e6e0e8' }, { o: '#3a2a12', w: '#d8aa52', s: '#b08436', m: '#f1e2b2', k: '#3a2a12', b: '#f8f2e0' }, { o: '#2e2210', w: '#c4a06a', s: '#9c7c4c', m: '#3a2a16', k: '#2e2210', b: '#f2ebdc' }];
+const HORSE_MAP = [
+  ['.....................oo...', '....................ommo..', '....................owwwo.', '.......ooooooo.....owwwweo', '.....oommmmmmoo...owwbwwwo', '....owwwwwwwwwwo..owwbwnno', '...omwwwwwwwwwwwo.owwwo.oo', '..ommwwwwwwwwwwwwowwwwo...', '..ommwwwwwwwwwwwwwwwwo....', '..oomsswwwwwwwwwwwwwo.....', '...omssssssssssssssso.....', '...oo.owwo.oo.owwo.oo.....', '......owo.owo.owo.owo.....', '......owo.owo.owo.owo.....', '......owo.owo.owo.owo.....', '......okko.kk.okko.kk.....', '..........................'],
+  ['.....................oo...', '....................ommo..', '....................owwwo.', '.......ooooooo.....owwwweo', '.....oommmmmmoo...owwbwwwo', '....owwwwwwwwwwo..owwbwnno', '...omwwwwwwwwwwwo.owwwo.oo', '..ommwwwwwwwwwwwwowwwwo...', '..ommwwwwwwwwwwwwwwwwo....', '..oomsswwwwwwwwwwwwwo.....', '...omssssssssssssssso.....', '...oo.owo..oo..owo..oo....', '.....owo...owo..owo..owo..', '.....owo...owo..owo..owo..', '.....owo...owo..owo..owo..', '.....okk...okk..okk..okk..', '..........................'],
+  ['..........................', '..........................', '..........................', '.......ooooooo............', '.....oommmmmmoo...........', '....owwwwwwwwwwoo.........', '...omwwwwwwwwwwwwoo.......', '..ommwwwwwwwwwwwwwwoo.....', '..ommwwwwwwwwwwwwwwwwoo...', '..oomsswwwwwwwwwwwwwwwwo..', '...omssssssssssssswwwbweo.', '...oo.owwo.oo.owwo.owwbwno', '......owo.owo.owo.oowwwnno', '......owo.owo.owo.owo.ooo.', '......owo.owo.owo.owo.....', '......okko.kk.okko.kk.....', '..........................'],
+];
+const FOAL_MAP = [
+  ['..........................', '..........................', '..........................', '..........................', '..................oo......', '.................ommo.....', '........ooooo....owwwo....', '.......omwwwwoo..owwweo...', '......omwwwwwwwo.owwbnno..', '......ommwwwwwwwowwwo.oo..', '......oomswwwwwwwwwo......', '.......omssssssssso.......', '.......oo.owo.owo.o.......', '..........owo.owo.........', '..........owo.owo.........', '..........okk.okk.........', '..........................'],
+  ['..........................', '..........................', '..........................', '..........................', '..................oo......', '.................ommo.....', '........ooooo....owwwo....', '.......omwwwwoo..owwweo...', '......omwwwwwwwo.owwbnno..', '......ommwwwwwwwowwwo.oo..', '......oomswwwwwwwwwo......', '.......omssssssssso.......', '.......oo.ow.o.owo.o......', '.........owo...owo........', '.........owo...owo........', '.........okk...okk........', '..........................'],
+];
+export function horseSprite(look = 0, frame = 0, kind = 'mare') {
+  const map = kind === 'foal' ? FOAL_MAP[frame % 2] : HORSE_MAP[frame % 3];
+  return sprite(`horse${kind}${look}:${frame}`, 26, 17, P => { P.rect(4, 15, 18, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });
+}
+export const horseIcon = (kind = 'mare', look = 0) => sprite(`horse-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(horseSprite(look, 0, kind === 'foal' ? 'foal' : 'mare'), 0, 3, 16, 10); });
+// Build 477: the stable on four tiles (34×46): timber boards, a slate roof, two stalls with half doors, a horseshoe over
+// them; `feed` shows grain in the trough
+export function stableSprite(feed = 0) {
+  return sprite(`stable${feed ? 1 : 0}`, 34, 46, P => {
+    const wood = '#8a6238', woodHi = '#a87c4c', woodLo = '#64452a', trim = '#efe6d6', roof = '#55606a', roofHi = '#7a858f', roofLo = '#3e474f', dark = '#241a14', stone = '#8a8478', stoneLo = '#6a655c', door = '#b08a52', doorLo = '#7e5e34';
+    P.rect(0, 44, 34, 2, 'rgba(30,20,10,0.28)');
+    P.rect(2, 22, 30, 20, wood); for (let x = 4; x < 32; x += 3) P.rect(x, 22, 1, 20, woodLo); P.rect(2, 22, 1, 20, woodHi);   // the boards
+    P.rect(1, 41, 32, 3, stone); for (let x = 2; x < 32; x += 4) P.rect(x, 42, 1, 2, stoneLo); P.rect(1, 41, 32, 1, '#a49e90');   // the footing
+    P.rect(0, 17, 34, 5, roof); P.rect(2, 12, 30, 5, roof); P.rect(5, 8, 24, 4, roof); P.rect(9, 6, 16, 2, roof);   // the slate roof, low and long
+    P.rect(0, 17, 34, 1, roofHi); P.rect(2, 12, 30, 1, roofHi); P.rect(5, 8, 24, 1, roofHi); P.rect(9, 6, 16, 1, roofHi); P.rect(0, 21, 34, 1, roofLo);
+    for (let x = 3; x < 31; x += 4) P.rect(x, 13, 1, 4, roofLo); for (let x = 1; x < 33; x += 4) P.rect(x, 18, 1, 3, roofLo);   // the slates' lines
+    P.rect(2, 22, 30, 1, trim); P.rect(14, 23, 6, 4, trim); P.rect(15, 24, 4, 2, dark); P.px(16, 24, '#d9b35a');   // the loft hatch, hay in it
+    for (const sx of [4, 19]) { P.rect(sx, 27, 11, 14, trim); P.rect(sx + 1, 28, 9, 6, dark); P.rect(sx + 1, 34, 9, 7, door); P.rect(sx + 1, 34, 9, 1, '#d2ac72'); P.rect(sx + 5, 34, 1, 7, doorLo); P.rect(sx + 1, 37, 9, 1, doorLo); P.px(sx + 8, 38, '#3a2a16'); }   // two stalls: open over a half door
+    P.rect(6, 29, 2, 1, '#f1e2b2'); P.rect(21, 29, 2, 1, '#6a4222');   // a muzzle at each stall's dark
+    P.rect(16, 24, 2, 1, '#c99a4a'); P.px(15, 25, '#c99a4a'); P.px(18, 25, '#c99a4a');   // a horseshoe over the hatch
+    if (feed) { P.rect(25, 37, 8, 4, '#7a5530'); P.rect(26, 37, 6, 1, '#e8c66a'); P.px(27, 38, '#d9b35a'); P.rect(25, 40, 8, 1, '#5a3a1e'); }   // the trough by the wall, grain in it
+  });
+}
+export const stableIcon = () => fitIcon('stable', stableSprite(1));
 // Build 360: a bottle of milk (16×16): a glass bottle, the milk white in it, a coloured cap
 export const milkIcon = () => sprite('milk-icon', 16, 16, P => {
   P.rect(5, 4, 6, 11, '#3a4a5a'); P.rect(6, 2, 4, 2, '#3a4a5a'); P.rect(6, 5, 4, 9, '#f6f4ee'); P.rect(6, 5, 1, 9, '#ffffff'); P.rect(9, 6, 1, 8, '#d9d5cb');

@@ -1074,3 +1074,14 @@ button.small.done { background: #cfe6a8; }
 .coop-cards .vk-big { font-size: 16px; }
 .np-joke i { color: #6b4a2a; }   /* Build 465: the morning's joke */
 .cow-btns { flex-wrap: wrap; justify-content: center; } .hen-card .hen-tag.warn { color: #c0392b; }   /* Build 468 */
+
+/* Build 477: a horse's genes on her card: the pale bar is the gene, the full part what she shows of it on her feed */
+.horse-card { width: 150px; }
+.gene-bars { width: 100%; display: flex; flex-direction: column; gap: 2px; }
+.gene-row { display: flex; align-items: center; gap: 4px; font-size: 8px; color: #6b4a2a; }
+.gene-name { width: 50px; text-align: right; }
+.gene-bar { flex: 1; height: 8px; position: relative; background: #d9c39a; border: 1px solid #8a6a3c; }
+.gene-pot { position: absolute; left: 0; top: 0; height: 100%; background: #b89a68; }
+.gene-show { position: absolute; left: 0; top: 0; height: 100%; background: #5f9a4a; }
+.gene-show.over { background: #e0a02a; }
+.gene-num { width: 36px; font-size: 8px; } .gene-num small { color: #9a7a4a; font-size: 7px; }

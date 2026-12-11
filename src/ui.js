@@ -10,7 +10,7 @@ import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene, pieSprite, pieBoxIcon, iceMachineSprite, iceTruckIcon } from './render/kitchen.js';
 import { caveStairsSprite } from './render/cave.js';   // Build 465: catalogue icons
-import { birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
 import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
@@ -99,6 +99,8 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'feeder') src = feederIcon();
   else if (item.kind === 'coop') src = coopIcon();
   else if (item.kind === 'barn') src = barnIcon();   // Build 360
+  else if (item.kind === 'stable') src = stableIcon();   // Build 477
+  else if (item.kind === 'mare' || item.kind === 'stallion' || item.kind === 'horse') src = horseIcon('mare', item.level || 0);
   else if (item.kind === 'cow' || item.kind === 'bull') src = cowIcon(item.kind, item.kind === 'bull' ? 2 : 0);
   else if (item.kind === 'milk') src = milkIcon();
   else if (item.kind === 'withered') src = witheredSprite();
@@ -3674,6 +3676,34 @@ export class UI {
     }, 'cdig');
   }
   // Build 360: the barn: its cattle, room to graze, grain, calves and the churn
+  // Build 477: the stable: a card a horse with her coat, her age, her condition, her feed and, once she is grown, her three
+  // genes as bars: the pale bar is the gene, the full part what she shows of it on what she has eaten
+  openStable(x, y) {
+    const s = this.state, g = this.game, HR = CONFIG.horses, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'stable') return;
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    this.show('Stable', body => {
+      const v = S.stableView(s, x, y);
+      body.appendChild(el('div', 'pc-sec', `Horses · ${v.horses} / ${HR.perStable}`));
+      const row = el('div', 'hen-row'); if (!v.horses) row.appendChild(el('div', 'muted', 'No horses yet: mares and stallions come from the catalogue. Click the stable with one to move it in.'));
+      o.horses.forEach(h => { const card = el('div', 'hen-card horse-card'), cv = document.createElement('canvas'); cv.width = 26; cv.height = 17; const cx = cv.getContext('2d'), img = horseSprite(h.look || 0, 0, h.foal ? 'foal' : 'mare'); cx.imageSmoothingEnabled = false; cx.drawImage(img, 0, 0); cv.style.width = '52px'; cv.style.height = '34px'; card.appendChild(cv);
+        card.appendChild(el('div', 'hen-name', `${S.horseCoat(h)} ${S.horseWord(s, h).toLowerCase()}`)); card.appendChild(el('div', 'hen-tag', `${S.horseAge(s, h)} ${S.horseAge(s, h) === 1 ? 'day' : 'days'} · ${S.conditionWord(S.condition(s, h)).split(':')[0].toLowerCase()}`));
+        if (S.parentsOfHorse(h)) card.title = S.parentsOfHorse(h);
+        if (h.foal) card.appendChild(el('div', 'hen-tag', `Her genes show once she is grown: ${Math.max(0, HR.growNights - (h.gn || 0))} fed ${HR.growNights - (h.gn || 0) === 1 ? 'night' : 'nights'} to go`));
+        else { const f = S.feedFactor(s, h), bars = el('div', 'gene-bars'); for (const k of S.GENES) { const gv = h.genes?.[k] || 0, sv = S.shownGene(s, h, k), r = el('div', 'gene-row'); r.appendChild(el('span', 'gene-name', S.GENE_WORDS[k])); const bar = el('div', 'gene-bar'), pot = el('div', 'gene-pot'), show = el('div', 'gene-show'); pot.style.width = `${Math.round(Math.min(1, gv) * 100)}%`; show.style.width = `${Math.round(Math.min(1, sv) * 100)}%`; if (sv > gv) show.classList.add('over'); bar.append(pot, show); r.appendChild(bar); r.appendChild(el('span', 'gene-num', `${Math.round(sv * 100)}<small>/${Math.round(gv * 100)}</small>`)); bars.appendChild(r); }
+          card.appendChild(bars); card.appendChild(el('div', 'hen-tag' + (f < 1 ? ' warn' : ''), S.feedWord(s, h))); }
+        row.appendChild(card); });
+      body.appendChild(row);
+      const hi = s.inventory.slots.findIndex(it => it?.kind === 'mare' || it?.kind === 'stallion'); if (hi >= 0 && v.horses < HR.perStable) { const r = el('div', 'coop-row'), b = el('button', 'primary small', `Move in the ${s.inventory.slots[hi].kind} you have`); b.onclick = () => this.cz('addHorse', [hi, x, y], r2 => done(r2), 'S'); r.appendChild(b); body.appendChild(r); }
+      const cards = el('div', 'vk-row coop-cards'), card = (hd, big, small, warn = false) => { const c = el('div', 'vk-card'); c.append(el('div', 'vk-h', hd), el('div', 'vk-big', big)); for (const t of [].concat(small || [])) c.appendChild(el('small', warn ? 'warn' : null, t)); cards.appendChild(c); return c; };
+      { const c = card('Grass', `${v.room} <small>tiles</small>`, [`${v.need} needed${v.shared ? ` for the ${v.need / HR.room} horses sharing it (${v.penStables} stables)` : ''}`, v.happy < v.horses ? `enough for ${v.happy} of this stable's ${v.horses}` : 'enough for all'], v.happy < v.horses), b = el('button', 'small', 'Show on the farm');
+        b.title = 'Close this and colour their grass on the farm: green they can use, red is in the way'; b.onclick = () => { if (g.guest) g.guest.link.send({ t: 'ground', x, y }); else g.coopShow = { x, y, until: performance.now() + 9000 }; this.closePanel(); }; c.appendChild(b); }
+      card('Grain', `${v.feed || 0}`, v.feed ? [[v.trough ? `${v.trough} in its trough` : '', v.feed - v.trough ? `${v.feed - v.trough} in ${v.feeders === 1 ? 'a feeder' : v.feeders + ' feeders'}` : ''].filter(Boolean).join(' · '), ...(v.eat ? [`${v.nights} ${v.nights === 1 ? 'night' : 'nights'} of it`] : []), 'oats show all of a horse'] : 'none: click the stable with grain (oats best), or set a feeder by it', !v.feed);
+      card('Foals', v.expecting ? `${v.expecting} <small>${v.expecting === 1 ? 'night' : 'nights'}</small>` : !v.stallion ? 'No' : v.horses >= HR.perStable ? 'Full' : 'Yes', v.expecting ? 'a mare is in foal' : !v.stallion ? 'no stallion with them' : v.horses >= HR.perStable ? 'a stallion about, but a full stable' : 'a stallion about: now and then a fed mare is in foal');
+      body.appendChild(cards);
+      if (v.happy < v.horses) body.appendChild(el('div', 'pc-note warn', `${HR.room} tiles of open grass a head, within ${HR.radius} of the stable: no beds, crops, machines, belts or paths on them. Stables whose grass overlaps, or fenced into a field, share it. A mare without grass has no foal.`));
+      body.appendChild(el('div', 'pc-note', `A horse eats ${HR.eats} grain a night, a foal one. Her genes, speed, stamina and temper, are fixed at birth: a foal takes each from one parent, the other, or a blend, now and then with a change, and shows them once grown (${HR.growNights} fed nights). What she has eaten lately sets how much of them she shows: oats all of it, other grain most, a star on the grain a touch more, hungry well under. Ridden lately she is fit; left standing a week she goes soft. Click a grown horse on the grass with empty hands to ride her, ${HR.rideSpeed}× your walk; E by a stable gets you off, into it. The forklift lifts a horse as it lifts a cow.`));
+    }, 'stable');
+  }
   openBarn(x, y) {
     const s = this.state, g = this.game, CW = CONFIG.cows, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'barn') return;
     const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };

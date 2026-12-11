@@ -25,6 +25,8 @@ import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, 
 export * from './hens.js';   // Build 316
 import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn } from './cows.js';
 export * from './cows.js';   // Build 360
+import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
+export * from './horses.js';   // Build 477
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
@@ -1141,6 +1143,14 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = newBarn(); setBarnParts(state, x, y); state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: `Cows need grass: each wants ${CONFIG.cows.room} tiles of open grass within ${CONFIG.cows.radius} of the barn, and grain in its trough or a feeder close by`, float: 'Set' };
   }
+  if (item.kind === 'stable') {   // Build 477: on open grass, four tiles, with grass round it for the horses
+    for (const [dx, dy] of STABLE_TILES) { const q = tileAt(state.world, x + dx, y + dy), qx = x + dx, qy = y + dy;
+      if (!q || !isCleared(state.world, qx, qy) || q.t !== 'grass' || q.track || q.tilled || q.crop || q.obj || q.belt || q.kfloor || inVanYard(qx, qy) || inBayGround(qx, qy)) return fail(q?.crop ? 'A plant grows there' : q?.obj || q?.belt ? 'Something stands there' : q?.tilled ? 'Flatten the bed first' : 'The stable takes four tiles of open grass: this one and right and below'); }
+    if (!spend(state, E.place)) return fail('Too tired');
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = newStable(); setStableParts(state, x, y); state.beltRev = (state.beltRev || 0) + 1;
+    return { ok: true, msg: `Horses need grass: each wants ${CONFIG.horses.room} tiles of open grass within ${CONFIG.horses.radius} of the stable, and grain in its trough or a feeder close by: oats best`, float: 'Set' };
+  }
+  if (item.kind === 'mare' || item.kind === 'stallion') return fail(`Click a stable with ${item.kind === 'mare' ? 'her' : 'him'} to move ${item.kind === 'mare' ? 'her' : 'him'} in`);
   if (item.kind === 'cow' || item.kind === 'bull') return fail(`Click a barn with ${item.kind === 'cow' ? 'her' : 'him'} to move ${item.kind === 'cow' ? 'her' : 'him'} in`);
   if (item.kind === 'hen' || item.kind === 'rooster') return fail(`Click a coop with ${item.kind === 'hen' ? 'her' : 'him'} to move ${item.kind === 'hen' ? 'her' : 'him'} in`);
   if (item.kind === 'bird') return fail('Crated birds go to the butcher');   // Build 332
@@ -1372,14 +1382,15 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['coop', 'barn', 'churn', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['coop', 'barn', 'stable', 'churn', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
-  { const A = barnAnchor(state, x, y); if (A) { x = A.x; y = A.y; } }   // Build 467: any of a barn's four tiles lifts the barn
+  { const A = barnAnchor(state, x, y) || stableAnchor(state, x, y); if (A) { x = A.x; y = A.y; } }   // Build 467: any of a barn's four tiles lifts the barn (477: a stable's too)
   const t = tileAt(state.world, x, y); if (!LIFTS.includes(t?.obj?.kind)) return fail('');
-  if (!inReach(state, x, y) && !(t.obj.kind === 'barn' && t.obj.big && BARN_TILES.some(([dx, dy]) => inReach(state, x + dx, y + dy)))) return fail('Too far');
+  if (!inReach(state, x, y) && !((t.obj.kind === 'barn' && t.obj.big) || t.obj.kind === 'stable') && !BARN_TILES.some(([dx, dy]) => inReach(state, x + dx, y + dy))) return fail('Too far');
+  if (t.obj.kind === 'stable' && t.obj.horses?.length) return fail('Horses are in it: ride them out, or lift them with the forklift, first');   // Build 477
   if (t.obj.kind === 'stove' || t.obj.kind === 'oven') t.obj.heat = 0;   // Build 244: lifted, it comes off the heat
-  state.carriedThing = t.obj; t.obj = null; clearBarnParts(state, x, y); state.carrying = 'thing';
+  state.carriedThing = t.obj; t.obj = null; clearBarnParts(state, x, y); clearStableParts(state, x, y); state.carrying = 'thing';
   state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
   return { ok: true, msg: '' };
 }
@@ -1431,7 +1442,8 @@ export function placeObject(state, x, y) {
     if (STATIONS[o?.kind] && !t.kfloor) return fail(`The ${STATIONS[o.kind].name} stands on the kitchen floor`);   // Build 244
     if (STATIONS[o?.kind]?.line && !t.line) return fail(`The ${STATIONS[o.kind].name} stands on the power line: lay line under the floor`);
     if (o?.kind === 'barn' && !barnFits(state, x, y, (qx, qy, q) => q && !q.belt && (qx === x && qy === y ? canPlaceAt(state, qx, qy) : q.t === 'grass' && !q.tilled && !q.crop && !q.obj && !q.track && isCleared(state.world, qx, qy) && !(Math.floor(state.player.x) === qx && Math.floor(state.player.y) === qy) && !rollerKeepClear(state, qx, qy)))) return fail('The barn takes four tiles: this one and right and below');   // Build 467
-    t.obj = o; if (o?.kind === 'barn') setBarnParts(state, x, y); state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    if (o?.kind === 'stable' && !stableFits(state, x, y, (qx, qy, q) => q && !q.belt && (qx === x && qy === y ? canPlaceAt(state, qx, qy) : q.t === 'grass' && !q.tilled && !q.crop && !q.obj && !q.track && isCleared(state.world, qx, qy) && !(Math.floor(state.player.x) === qx && Math.floor(state.player.y) === qy) && !rollerKeepClear(state, qx, qy)))) return fail('The stable takes four tiles: this one and right and below');   // Build 477
+    t.obj = o; if (o?.kind === 'barn') setBarnParts(state, x, y); if (o?.kind === 'stable') setStableParts(state, x, y); state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: '' };
   }
   if (!(key === 'dcrate' ? crateSpot(state, x, y) : canPlaceAt(state, x, y))) { const t = tileAt(state.world, x, y); return fail(key === 'dcrate' && t?.track && underTruck(state, x, y) ? 'That is where the truck parks' : t?.tilled && inReach(state, x, y) && !t.crop && !t.obj ? (key === 'chest' && t.line ? 'Not on a bed. Run the line one tile out onto grass and set the chest there' : 'Not on a bed') : 'Not here'); }   // Build 188: say why
@@ -2781,7 +2793,7 @@ export function putInBarrow(state, slotIndex, n = Infinity) {
 // time, with a click; click the truck to load them all; click open ground to set one down; click the forklift (or E) to get off.
 export function makeForklift(x, y) { return { x, y, crates: [], mounted: false }; }
 export function mountForklift(state) {
-  const f = state.forklift; if (!f) return fail('No forklift');
+  const f = state.forklift; if (!f) return fail('No forklift'); if (state.riding) return fail('Get off the horse first');   // Build 477
   // Build 474: cattle stay on the forks when you get off, as crates do (it said: let her into a barn first)
   if (f.mounted) { f.mounted = false; f.x = state.player.x - 0.5; f.y = state.player.y - 0.5; return { ok: true, msg: '', float: 'Off' }; }
   if (state.carrying) return fail('Put down what you carry first');
@@ -2819,6 +2831,14 @@ export function forkLiftThing(state, x, y) {
   return { ok: true, msg: '', float: 'Lifted, as it is' };
 }
 // Build 361: a cow (a bull, a calf) out at grass comes up onto the forks as she is, and goes into any barn with room
+// Build 477: a horse on the forks too, up to three, as the cattle
+export function forkLiftHorse(state, sx, sy, i) {
+  const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const o = tileAt(state.world, sx, sy)?.obj, h = o?.kind === 'stable' && o.horses[i]; if (!h) return fail('');
+  if ((f.thing && f.thing.kind !== 'horses') || f.crates.length) return fail('The forks are full'); if ((f.thing?.bs || []).length >= CONFIG.forklift.forks) return fail(`The forks take ${CONFIG.forklift.forks} horses`); if (!horsesOut(state)) return fail('The horses are in the stable for the night');
+  const p = horsePos(state, sx, sy, i, paddockOf(state).get(sy * state.world.w + sx) || []); if (Math.hypot(p.x - state.player.x, p.y - state.player.y) > CONFIG.player.reach + 1.2) return fail('Too far');
+  if (!f.thing) f.thing = { kind: 'horses', level: h.look || 0, bs: [] }; f.thing.bs.push(h); o.horses.splice(i, 1); state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: '', float: `Lifted the ${horseWord(state, h).toLowerCase()}` };
+}
 export function forkLiftCow(state, bx, by, i) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const o = tileAt(state.world, bx, by)?.obj, b = o?.kind === 'barn' && o.herd[i]; if (!b) return fail('');
   if ((f.thing && f.thing.kind !== 'cattle') || f.crates.length) return fail('The forks are full'); if ((f.thing?.bs || []).length >= CONFIG.forklift.forks) return fail(`The forks take ${CONFIG.forklift.forks} cattle`);   /* Build 474: three abreast */ if (!cowsOut(state)) return fail('The cattle are in the barn for the night');
@@ -2829,6 +2849,9 @@ export function forkLiftCow(state, bx, by, i) {
 export function forkSetThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted || !f.thing) return fail('Nothing on the forks');
   if (!inReach(state, x, y)) return fail('Too far');
+  if (f.thing.kind === 'horses') { { const A = stableAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stable') return fail('A horse goes into a stable: click one with room');   // Build 477
+    const bs = f.thing.bs || []; let n = 0; while (bs.length && o.horses.length < CONFIG.horses.perStable) { o.horses.push(Object.assign(bs.shift(), { inAt: state.minutes })); n++; }
+    if (!n) return fail(`A stable houses ${CONFIG.horses.perStable} horses`); if (!bs.length) f.thing = null; else f.thing.level = bs[0].look || 0; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: n === 1 ? 'Into the stable' : `${n} into the stable` }; }
   if (f.thing.kind === 'cattle') { { const A = barnAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('She goes into a barn: click one with room');   // Build 361
     const bs = f.thing.bs || []; let n = 0; while (bs.length && o.herd.length < CONFIG.cows.perBarn) { o.herd.push(Object.assign(bs.shift(), { inAt: state.minutes })); n++; }   // Build 474: all that fit
     if (!n) return fail(`A barn houses ${CONFIG.cows.perBarn} cattle`); if (!bs.length) f.thing = null; else f.thing.level = bs[0].look || 0; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: n === 1 ? 'Into the barn' : `${n} into the barn` }; }
@@ -3080,6 +3103,10 @@ export function sleep(state, opts = {}) {
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
+    { const hn = horseNight(state); if (hn) { report.horses = hn;   // Build 477
+      if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'horse' : 'horses'} went hungry: not enough grain in the stable's trough or a feeder. A hungry horse shows little of herself.`);
+      if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'mare' : 'mares'} had no grass: no foal from her. Clear the ground around the stable.`);
+      if (hn.born) note('farm', `${hn.born === 1 ? 'A foal was' : hn.born + ' foals were'} born in the night.`); if (hn.grown) note('farm', `${hn.grown === 1 ? 'A foal has' : hn.grown + ' foals have'} grown up: her genes show now.`); } }
     { const tn = truckNight(state), st = storeNight(state); if (tn) { report.icecream = tn; if (tn.customers || tn.wage) note('town', `The ice cream truck: ${tn.customers - tn.walked} ${tn.customers - tn.walked === 1 ? 'customer' : 'customers'}, ${tn.scoops} ${tn.scoops === 1 ? 'scoop' : 'scoops'}, ${formatMoney(tn.money)}${tn.tips ? ` and ${formatMoney(tn.tips)} in tips` : ''}${tn.wage ? `, less the server's ${formatMoney(tn.wage)}` : ''}.${tn.walked ? ` ${tn.walked} turned away: it ran out.` : ''} Hype ${tn.hype}${tn.up ? ` (${tn.up > 0 ? '+' : ''}${tn.up})` : ''}.`); }
       if (st && (st.customers || st.wages || st.power)) note('town', `The ice cream store: ${st.customers - st.walked} ${st.customers - st.walked === 1 ? 'customer' : 'customers'}, ${st.scoops} scoops, ${formatMoney(st.money)}${st.tips ? ` and ${formatMoney(st.tips)} in tips` : ''}, less ${formatMoney(st.wages + st.power)} in wages and power.${st.walked ? ` ${st.walked} turned away: its freezers ran out.` : ''}${st.queue ? ` ${st.queue} gave up the queue: more hands behind the counter.` : ''}`); if (st) report.icestore = { ...(report.icestore || {}), ...st }; }   // Build 451 (Build 452: and the store)
     { const hn = henNight(state); if (hn) { report.hens = hn;   // Build 316

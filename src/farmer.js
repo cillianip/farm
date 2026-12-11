@@ -2,7 +2,7 @@
 // everything back after. A guest's farmer on the host and the guest's own screen both go through here: anything new a
 // farmer carries goes in OWN_KEYS (or is a part of the can) and is theirs everywhere at once.
 // pockets, what is held over the head, energy and needs, food effects
-export const OWN_KEYS = ['inventory', 'carrying', 'carriedCrate', 'carriedThing', 'carriedChest', 'carriedBirds', 'energy', 'energyMax', 'hunger', 'thirst', 'effects', 'meals'];   // Build 431: what you ate lately (a food coma, the hiccups) is yours
+export const OWN_KEYS = ['inventory', 'carrying', 'carriedCrate', 'carriedThing', 'carriedChest', 'carriedBirds', 'riding', 'energy', 'energyMax', 'hunger', 'thirst', 'effects', 'meals'];   // Build 431: what you ate lately (a food coma, the hiccups) is yours
 // the can: its size is the farm's (bought once, for everyone's can); the rest (how much is in it, how clean) the farmer's
 export const CAN_FARM = ['capacity', 'level'];
 export const canOwn = can => { const o = {}; for (const k of Object.keys(can || {})) if (!CAN_FARM.includes(k)) o[k] = can[k]; return o; };

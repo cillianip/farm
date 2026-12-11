@@ -5373,7 +5373,7 @@ await test('Build 471: a four-tile barn is in reach from any of its tiles (milk 
   s.player.x = bx + 1; s.player.y = by + 2.8; assert.ok(!S.inReach(s, bx, by), 'from the top-left tile, too far'); assert.ok(S.barnReach(s, bx, by)); const r = S.takeMilk(s, bx, by); assert.ok(r.ok, r.msg);
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
   assert.ok(/if \(g\.guest\) g\.guest\.link\.send\(\{ t: 'point'/.test(ui) && /m\.t === 'point'/.test(coop), 'Show me');
-  assert.equal((ui.match(/if \(g\.guest\) g\.guest\.link\.send\(\{ t: 'ground'/g) || []).length, 2, 'coop and barn'); assert.ok(/m\.t === 'ground'/.test(coop));
+  assert.equal((ui.match(/if \(g\.guest\) g\.guest\.link\.send\(\{ t: 'ground'/g) || []).length, 3, 'coop, barn and stable (477)'); assert.ok(/m\.t === 'ground'/.test(coop));
 });
 await test('Build 472: the how card is painted before a guest\'s copy goes; a friend\'s parcel says so; sugar in grams', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
@@ -5428,6 +5428,28 @@ await test('Build 476: the grocer cuts only the margin past the first 12 of a di
   const P = V.vanPrice(s, [jar(30, 4)]); assert.equal(P.count, 30); assert.equal(P.total, Math.round((12 * 10 + 12 * (4 + 0.6 * 6) + 6 * (4 + 0.4 * 6)) * 100) / 100, 'ingredients $4 always, the $6 margin cut');
   assert.equal(V.vanPrice(s, [jar(30)]).total, Math.round((12 * 10 + 12 * (4 + 0.6 * 6) + 6 * (4 + 0.4 * 6)) * 100) / 100, 'no raw worth: rawShare stands in'); assert.equal(KD.rawShare, 0.4);
   assert.equal(V.vanPrice(s, [jar(30, 12)]).total, 300, 'a dish worth less than went into it (Poor-ish) is never paid above its price');
+});
+await test('Build 477: horses: a stable on four tiles, a mare and a stallion, oats show all of her genes, a foal born and grown shows hers, riding, the forklift', async () => {
+  const s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], HR = CONFIG.horses, CAT = await import('../src/catalog.js'); const sx = X + 3, sy = Y + 3;
+  for (let y = sy - 4; y <= sy + 6; y++) for (let x = sx - 4; x <= sx + 6; x++) { const t = tile(x, y); if (!t) continue; t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; s.player.x = sx + 0.5; s.player.y = sy - 0.4;
+  addItem(s.inventory, { kind: 'stable', qty: 1 }); let r = S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'stable'), sx, sy); assert.ok(r.ok, r.msg); s.player.x = sx + 1; s.player.y = sy + 2.6; assert.equal(tile(sx, sy).obj.kind, 'stable'); assert.equal(tile(sx + 1, sy + 1).obj.kind, 'stablepart');
+  addItem(s.inventory, { kind: 'mare', qty: 1 }); r = S.addHorse(s, s.inventory.slots.findIndex(i => i?.kind === 'mare'), sx, sy); assert.ok(r.ok, r.msg); addItem(s.inventory, { kind: 'stallion', qty: 1 }); r = S.addHorse(s, s.inventory.slots.findIndex(i => i?.kind === 'stallion'), sx, sy); assert.ok(r.ok, r.msg);
+  const o = tile(sx, sy).obj, mare = o.horses[0]; assert.equal(o.horses.length, 2); assert.ok(S.isStallion(o.horses[1])); for (const k of S.GENES) assert.ok(mare.genes[k] >= HR.bought[0] && mare.genes[k] <= HR.bought[1], 'bought: ordinary');
+  assert.equal(S.feedFactor(s, mare), HR.potential.hungry, 'not fed here yet: little of herself'); assert.ok(S.happyHorses(s, sx, sy, o) >= 2, 'grass for both');
+  const oats = CAT.seedSpecies(s, 'oats'), wheat = CAT.seedSpecies(s, 'wheat'); assert.ok(S.isOats(s, oats.id) && !S.isOats(s, wheat.id));
+  const feed = (sp, q = 0) => { o.feed = []; addItem(s.inventory, { kind: 'crop', species: sp.id, q, qty: 10 }); const i = s.inventory.slots.findIndex(it => it?.kind === 'crop' && it.species === sp.id); const r2 = S.feedStable(s, i, sx, sy); assert.ok(r2.ok, r2.msg); };
+  const night = () => { const n = S.horseNight(s); s.minutes += 1440; return n; };
+  feed(oats); night(); assert.equal(S.feedFactor(s, mare), 1, 'oats: all of herself'); assert.equal(S.shownGene(s, mare, 'speed'), mare.genes.speed); assert.ok(!mare.hungry);
+  feed(wheat, 1); night(); assert.equal(S.feedFactor(s, mare), Math.round((HR.potential.grain + HR.potential.star) * 100) / 100, 'wheat with a star: most of herself');
+  o.feed = []; night(); assert.ok(mare.hungry); assert.equal(S.feedFactor(s, mare), HR.potential.hungry, 'hungry: well under');
+  let k = 0; while (o.horses.length < 3 && k++ < 120) { feed(oats); night(); } assert.equal(o.horses.length, 3, 'a foal, in time'); const foal = o.horses[2]; assert.ok(foal.foal && foal.genes && /Colt|Filly/.test(S.horseWord(s, foal)));
+  k = 0; while (foal.foal && k++ < 60) { feed(oats); night(); } assert.ok(!foal.foal, 'grown'); for (const g of S.GENES) assert.ok(foal.genes[g] >= 0.05 && foal.genes[g] <= 1);
+  r = S.mountHorse(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.ok(s.riding?.h === mare); assert.equal(S.condition(s, mare), 'fit'); assert.equal(o.horses.length, 2); assert.ok(!S.mountForklift(s).ok, 'not onto the forklift from horseback');
+  r = S.dismountHorse(s); assert.ok(r.ok, r.msg); assert.ok(!s.riding); assert.equal(o.horses.length, 3);
+  s.forklift = S.makeForklift(sx + 1, sy + 3); s.player.x = sx + 1.5; s.player.y = sy + 3.5; assert.ok(S.mountForklift(s).ok); { const p = S.horsePos(s, sx, sy, 0, S.paddockOf(s).get(sy * W.w + sx) || []); s.player.x = p.x; s.player.y = p.y + 0.5; s.forklift.x = p.x - 0.5; s.forklift.y = p.y; }
+  r = S.forkLiftHorse(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.equal(s.forklift.thing.kind, 'horses'); assert.equal(o.horses.length, 2); s.player.x = sx + 1; s.player.y = sy + 2.6; r = S.forkSetThing(s, sx + 1, sy + 1); assert.ok(r.ok, r.msg); assert.equal(o.horses.length, 3); assert.equal(s.forklift.thing, null);
+  assert.equal(HR.gate, 80000);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

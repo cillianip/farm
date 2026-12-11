@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 476,
+  build: 477,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -205,6 +205,12 @@ export const CONFIG = {
     cuts: { steak: 0.25, roast: 0.4, mince: 0.4, beefbones: 0.1 }, pieces: [['steak', 2], ['roast', 1], ['mince', 1], ['beefbones', 1]] },
   cows: { gate: 20000, perBarn: 4, barnPrice: 3000, cowPrice: 1200, bullPrice: 1500, eats: 3, milk: 3, milkMult: 2.5, churnHolds: 30, troughHolds: 30, radius: 3, room: 4, feedReach: 3, penMax: 300,
     calve: 0.15, calfNights: 9, growNights: 14, milkDays: 80, oldMilk: 0.6, boughtAge: 20, yield: { bought: [0.8, 1], jitter: 0.06, min: 0.5 }, rareCoat: 0.06, drink: { thirst: 40, food: 8 } },
+  // Build 477: horses (see horses.js). Shut until the farm has sold `gate`. A stable on four tiles houses `perStable`; `room` tiles
+  // of grass a head within `radius` (or a fenced field up to `penMax`); `eats` grain a night. Genes 0..1: a bought horse rolls in
+  // `bought`; a foal takes each from a parent or a blend, mutating `mutate` of the time by up to `mutateBy`. `potential`: how much
+  // of her genes she shows by what she ate (oats, other grain, a star each, hungry; capped at `max`). Fit `fitDays` after a ride,
+  // soft past `softDays`. `rideSpeed`: the walk on horseback.
+  horses: { gate: 80000, perStable: 4, stablePrice: 10000, horsePrice: 5000, eats: 2, troughHolds: 30, radius: 3, room: 4, feedReach: 3, penMax: 300, foal: 0.12, foalNights: 12, growNights: 20, oldDays: 120, boughtAge: 30, bought: [0.3, 0.6], mutate: 0.15, mutateBy: 0.12, rareCoat: 0.06, potential: { oats: 1, grain: 0.85, star: 0.04, hungry: 0.55, max: 1.1 }, fitDays: 3, softDays: 7, rideSpeed: 1.7 },
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 1, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12,
     boughtFeed: 1.2, roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,
     broody: 0.3, penMax: 160, crateHolds: 4, fencePack: 10, fencePrice: 30, gatePrice: 25,
