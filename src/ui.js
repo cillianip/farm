@@ -368,7 +368,7 @@ export class UI {
     } else if (it.kind === 'withered' || it.kind === 'pulled') {
       html += `<div class="pc-note">${it.kind === 'pulled' ? 'Dug up before it ripened. It won\'t grow again.' : 'Dried out and died in the bed.'} Drop it in the compost bin: it rots down into fertiliser.</div>`;
     }
-    { const way = S.shipWay(it); if (way) html += `<div class="pc-row"><span>Goes out</span><span>${S.SHIP_WORDS[way]}</span></div>`; }   // Build 401: how it leaves the farm
+    { const way = S.shipWay(it); if (way) html += `<div class="pc-row"><span>Goes out</span><span>${way === 'cold' && !S.shopOpen(s) ? 'in a crate, by truck (once the online shop opens: the cold room, then the refrigerated truck)' : S.SHIP_WORDS[way]}</span></div>`; }   // Build 473: milk's card read as if the refrigerated truck were needed now   // Build 401: how it leaves the farm
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; } card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
     card.style.left = Math.min(gw - card.offsetWidth - 8, Math.max(8, screenX - card.offsetWidth / 2)) + 'px';
@@ -846,7 +846,7 @@ export class UI {
       body.appendChild(el('div', 'muted', `Root crops in, sugar out: ${SW.perHour} crops an hour while it has power. Each crop gives sugar by how sweet it is, so beetroot gives the most and a sweeter-bred beet more. A belt that ends at it brings it root crops; anything else waits on the belt.`));
       body.appendChild(el('div', 'pc-sec', `Waiting · ${S.heldOf(o)} / ${SW.holds}`));
       { const sl = el('div', 'pslots'); if (!o.held?.length) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); for (const h of o.held || []) { const p = this.pslot({ kind: 'crop', species: h.species, q: h.q, qty: h.qty }, s.species, { hover: true }); p.title = `${S.sugarYield(s.species[h.species])} sugar each`; sl.appendChild(p); } body.appendChild(sl); }
-      body.appendChild(el('div', powered ? 'muted' : 'pc-note warn', powered ? ((o.made || 0) >= SW.out ? 'Full of sugar: take it out.' : S.heldOf(o) ? `Working: about ${Math.ceil(S.heldOf(o) / SW.perHour)} h for what is waiting.` : 'Idle: give it root crops.') : 'No power: lay line under it to a generator.'));
+      body.appendChild(el('div', powered ? 'muted' : 'pc-note warn', powered ? ((o.made || 0) >= SW.out ? 'Full of sugar: take it out.' : S.heldOf(o) ? `Working: a crop every ${Math.round(60 / SW.perHour)} minutes, its sugar into the sack as it goes; the next in ${Math.max(1, Math.round((1 - (o.prog || 0)) * 60 / SW.perHour))} min, about ${Math.ceil(S.heldOf(o) / SW.perHour)} h for all that is waiting.` : 'Idle: give it root crops.') : 'No power: lay line under it to a generator.'));
       body.appendChild(el('div', 'pc-sec', `Sugar made · ${o.made || 0}`));
       { const b = el('button', o.made ? 'primary' : null, o.made ? `Take ${o.made} sugar` : 'Nothing made yet'); b.disabled = !o.made; b.onclick = () => done(S.takeMadeSugar(s, x, y)); body.appendChild(b); }
       body.appendChild(el('div', 'pc-sec', 'Your root crops · click to put the stack in'));

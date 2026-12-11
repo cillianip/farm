@@ -5378,6 +5378,11 @@ await test('Build 472: the how card is painted before a guest\'s copy goes; a fr
   assert.ok(/paint\(performance\.now\(\)\);   \/\/ Build 472/.test(ui), 'painted now');
   assert.ok(/for anyone after two days/.test(game), 'the parcel line'); assert.equal(CONFIG.kitchen.sugar.grams, 15); assert.ok(/CONFIG\.kitchen\.sugar\.grams\} g\)/.test(ui));
 });
+await test('Build 473: the sugar works sprite takes fill and sack levels; the panel says when the next sugar comes', async () => {
+  const fs = await import('node:fs'), k = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(/export function sugarWorksSprite\(fill = 0, sack = 0, on = false\)/.test(k)); assert.ok(/sugarWorksSprite\(fill, sack, on\)/.test(game)); assert.ok(/a trickle of sugar/.test(game));
+  assert.ok(/the next in \$\{Math\.max\(1, Math\.round\(\(1 - \(o\.prog \|\| 0\)\)/.test(ui), 'next sugar'); assert.ok(/way === 'cold' && !S\.shopOpen\(s\)/.test(ui), 'milk card');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

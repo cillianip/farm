@@ -82,13 +82,13 @@ export function tubSprite(colours = null) {
 }
 // Build 266: the stick blender (16×16): a cream handle with a green button, a steel shaft, the blade's bell at its foot, on the slant
 export function blenderIcon() {
-  return sprite('blender', 16, 16, P => {
-    const ol = '#2b3a26', cr = '#5f9a4a', crLo = '#3f6f32', st = '#aab3bf', sl = '#e4e9ef', sd = '#5f6875';
-    for (let i = 0; i < 6; i++) { P.rect(10 - i, i, 5, 1, ol); P.rect(11 - i, i, 3, 1, i ? cr : '#8fc476'); P.px(13 - i, i, crLo); }   // the handle, outlined
-    P.px(11, 1, '#f3ead2'); P.px(10, 2, '#e05a3a');   // its button
-    P.rect(4, 6, 4, 2, ol); P.rect(5, 6, 2, 1, sd);   // the collar
-    for (let i = 0; i < 3; i++) { P.rect(3 - i, 8 + i, 3, 1, ol); P.px(4 - i, 8 + i, sl); }   // the shaft
-    P.rect(0, 10, 7, 1, ol); P.rect(0, 11, 7, 4, ol); P.rect(0, 11, 6, 1, sl); P.rect(0, 12, 6, 2, st); P.px(1, 12, '#ffffff'); P.rect(2, 13, 2, 1, sd);   // the bell over the blade
+  return sprite('blender', 16, 16, P => {   // Build 473: upright and bigger: it read as a thin green stick
+    const ol = '#2b3a26', cr = '#f3ead2', crLo = '#cdbf9c', gr = '#5f9a4a', grLo = '#3f6f32', st = '#aab3bf', sl = '#e4e9ef', sd = '#5f6875';
+    P.rect(5, 0, 6, 8, ol); P.rect(6, 1, 4, 6, cr); P.rect(9, 1, 1, 6, crLo); P.px(6, 1, '#ffffff');   // the handle, outlined
+    P.rect(6, 2, 2, 2, grLo); P.px(6, 2, gr);   // its button
+    P.rect(5, 8, 6, 1, ol); P.rect(6, 8, 4, 1, sd);   // the collar
+    P.rect(6, 9, 4, 3, ol); P.rect(7, 9, 2, 3, st); P.px(7, 9, sl);   // the shaft
+    P.rect(4, 12, 8, 4, ol); P.rect(5, 13, 6, 2, st); P.rect(5, 13, 6, 1, sl); P.px(5, 13, '#ffffff'); P.rect(7, 14, 2, 1, sd); P.rect(6, 15, 4, 1, sd);   // the bell over the blade
   });
 }
 // The dispatch crate (16×18): slatted, stencilled for the van; the jars in it stand up over the front, in their jam's
@@ -168,16 +168,25 @@ export function parkedVanSprite(level = 0) {
 export const vanSlotAt = (level, i) => { const D = vanArt(level).door, r = Math.floor(i / D.cols), c = i % D.cols; return [D.x + 1 + c * 9, D.y + 1 + (D.rows - 1 - r) * 8]; };
 // Build 245: the sugar works (16×24): a hopper of beets on top, the copper boiling pan, an iron firebox, and a spout
 // running white sugar into a sack at its foot. full: beets show in the hopper; made: the sack bulges
-export function sugarWorksSprite(full = false, made = false, on = false) {
-  return sprite(`sugarworks${full ? 1 : 0}${made ? 1 : 0}${on ? 1 : 0}`, 16, 24, P => {
+// Build 473: it shows its work: the hopper's beets go down as they are used (fill 0–3), the sack fills as sugar is made
+// (sack 0–4), the fire burns while it runs; the trickle from the spout is drawn over it in game.js
+export function sugarWorksSprite(fill = 0, sack = 0, on = false) {
+  return sprite(`sugarworks${fill}${sack}${on ? 1 : 0}`, 16, 24, P => {
     const iron = '#3a3a42', ironHi = '#5a5a66', cu = '#c07a3c', cuLo = '#8a5228', cuHi = '#e8a564', wood = '#8c5a2b';
     P.rect(3, 0, 10, 5, wood); P.rect(4, 5, 8, 2, wood); P.rect(3, 0, 10, 1, '#b07a3e'); P.rect(6, 7, 4, 1, '#6a4220');   // the hopper
-    if (full) { P.rect(4, 1, 8, 3, '#7a1f3a'); P.px(5, 1, '#a8325a'); P.px(9, 2, '#a8325a'); P.px(7, 1, '#4a8a3a'); P.px(10, 1, '#4a8a3a'); }   // beets
+    P.rect(4, 1, 8, 3, '#4a3418');   // its dark inside
+    if (fill >= 3) { P.rect(4, 1, 8, 3, '#7a1f3a'); P.px(5, 1, '#a8325a'); P.px(9, 2, '#a8325a'); P.px(7, 1, '#4a8a3a'); P.px(10, 1, '#4a8a3a'); }   // beets to the brim
+    else if (fill === 2) { P.rect(4, 2, 8, 2, '#7a1f3a'); P.px(6, 2, '#a8325a'); P.px(10, 3, '#a8325a'); P.px(8, 2, '#4a8a3a'); }
+    else if (fill === 1) { P.rect(5, 3, 6, 1, '#7a1f3a'); P.px(7, 3, '#a8325a'); }
     P.rect(2, 8, 12, 6, cu); P.rect(2, 8, 12, 1, cuHi); P.rect(2, 13, 12, 1, cuLo); P.rect(13, 9, 1, 4, cuLo); P.rect(5, 10, 6, 1, cuLo);   // the boiling pan
-    P.rect(3, 14, 10, 8, iron); P.rect(3, 14, 10, 1, ironHi); P.rect(5, 17, 6, 3, on ? '#e0762a' : '#1e1e24'); if (on) P.px(7, 18, '#ffd27a');   // the firebox
+    P.rect(3, 14, 10, 8, iron); P.rect(3, 14, 10, 1, ironHi); P.rect(5, 17, 6, 3, on ? '#e0762a' : '#1e1e24'); if (on) { P.px(7, 18, '#ffd27a'); P.px(9, 17, '#f0a040'); }   // the firebox
     P.rect(3, 22, 2, 2, iron); P.rect(11, 22, 2, 2, iron);
     P.rect(13, 12, 2, 1, ironHi); P.rect(14, 13, 1, 4, ironHi);   // the spout
-    P.rect(12, 18, 4, 6, '#c9b38a'); P.rect(12, 18, 4, 1, '#e2d2ae'); if (made) { P.rect(12, 17, 4, 2, '#fbf8f0'); P.px(13, 16, '#ffffff'); } P.rect(12, 21, 4, 1, '#a08a62');   // the sack
+    P.rect(12, 18, 4, 6, '#c9b38a'); P.rect(12, 18, 4, 1, '#e2d2ae'); P.rect(12, 21, 4, 1, '#a08a62');   // the sack
+    if (sack >= 1) { P.rect(13, 18, 2, 1, '#fbf8f0'); }   // a little sugar in the neck
+    if (sack >= 2) { P.rect(12, 17, 4, 2, '#fbf8f0'); P.px(13, 17, '#ffffff'); }
+    if (sack >= 3) { P.rect(12, 16, 4, 3, '#fbf8f0'); P.px(12, 16, '#e6e0d2'); P.px(15, 16, '#e6e0d2'); P.px(13, 16, '#ffffff'); }   // heaped
+    if (sack >= 4) { P.rect(11, 16, 6, 3, '#fbf8f0'); P.px(11, 17, '#e6e0d2'); P.px(16, 17, '#e6e0d2'); P.rect(12, 15, 4, 1, '#ffffff'); P.px(11, 19, '#fbf8f0'); P.px(16, 19, '#fbf8f0'); }   // spilling over: take it
   });
 }
 // a bag of sugar (16×16): white crystals heaped in a paper bag
