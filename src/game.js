@@ -280,7 +280,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.station?.paper?.down) this.paperMove(); if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.race) { if (this.race.result) this.endRace(); else if (e.button === 0) this.racePush = true; return; }   /* Build 479: hold to push */ if (this.trainCut) { this.trainCut.skip = true; return; } if (this.coopShow?.until > performance.now() && !this.ui.openPanel) { this.coopShow = null; return; }   /* Build 449: or a click, which does only that */ if (['cell', 'morning'].includes(this.jail?.phase)) this.jail.skip = true; if (this.station?.paper && !this.ui.openPanel) { if (e.button === 0) this.paperDown(); return; } if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.race) { if (this.race.result) this.endRace(); else if (e.button === 0 && this.race.R.you >= 0 && !this.race.R.horses[this.race.R.you].auto) this.racePush = true; return; }   /* Build 479: hold to push */ if (this.trainCut) { this.trainCut.skip = true; return; } if (this.coopShow?.until > performance.now() && !this.ui.openPanel) { this.coopShow = null; return; }   /* Build 449: or a click, which does only that */ if (['cell', 'morning'].includes(this.jail?.phase)) this.jail.skip = true; if (this.station?.paper && !this.ui.openPanel) { if (e.button === 0) this.paperDown(); return; } if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
     window.addEventListener('mouseup', e => { if (this.race) this.racePush = false; if (this.station) { this.station.press = null; if (this.station.paper) this.paperUp(); } if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); { const n = this.state.inventory.slots.length; this.selected = (this.selected + (e.deltaY > 0 ? 1 : n - 1)) % n; } }, { passive: false });
     c.addEventListener('contextmenu', e => { e.preventDefault(); if (this.station) { if (this.station.hover === 'yard' && !this.ui.openPanel && !this.station.paper) this.stationAct('yard', true); return; }   // Build 376
@@ -397,19 +397,22 @@ export class Game {
   wakeAfter(report) { if (this.jail?.phase === 'wait') Object.assign(this.jail, { phase: 'morning', report, at: performance.now(), t: 0, skip: false }); else setTimeout(() => this.ui.openMorning(report), 500); }
   // Build 479: the races, from the gate at the lane's end: the office's panel, then the race itself over everything
   enterCourse() {
-    if (this.coop?.visiting) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast("The races are the host's for now: a friend's turn in the saddle comes later"); } return; }
-    if (this.ui.openPanel) return; this.ui.openCourse(); this.firstHow('course');
+    if (this.ui.openPanel) return; if (this.coop?.visiting) { this.coop.input('open', { m: 'openCourse' }); return; }   // Build 480: a guest's office comes from the host
+    this.ui.openCourse(); this.firstHow('course');
   }
-  startRace(raceId, i) {
-    const s = this.state, r = RA.startRace(s, raceId, i); if (!r.ok) { this.ui.toast(r.msg); return; }
+  startRace(raceId, i, jockeyId = null) {
+    const s = this.state, r = RA.startRace(s, raceId, i, jockeyId); if (!r.ok) { this.ui.toast(r.msg); return; }
+    const look = i != null ? s.forklift.thing.bs[i]?.look || 0 : 0;
+    if (this.guest) { this.guest.link.send({ t: 'race', R: r.race, look }); this.ui.closePanel(); this.coop.markDirty(); return; }   // Build 480: a guest's: entered here as them, run on their own screen
     this.ui.closePanel(); this.ui.hideHover(); this.keys.clear(); this.action = null; this.press = null; this.racePush = false;
-    this.race = { R: r.race, look: s.forklift.thing.bs[i]?.look || 0, result: null }; this.sound.play('cheer'); this.save();
+    this.race = { R: r.race, look, result: null }; this.sound.play('cheer'); this.save();
   }
+  settleRaceFor(R) { const res = RA.settleRace(this.state, R); return res.ok ? res : null; }   // Build 480: a race run elsewhere (a guest's), settled here
   updateRace(dt) {
     const Rc = this.race; if (Rc.R.done) return; RA.stepRace(Rc.R, !!this.racePush, Math.min(0.05, dt));
-    if (Rc.R.done) { const res = RA.settleRace(this.state, Rc.R); Rc.result = res; this.sound.play(res.place === 1 ? 'win' : res.place <= 3 ? 'coin' : 'lose'); this.save(); }
+    if (Rc.R.done) { if (Rc.remote) { this.coop.links[0]?.send({ t: 'rsettle', R: Rc.R }); return; } const res = RA.settleRace(this.state, Rc.R); Rc.result = res; this.sound.play(res.place === 1 ? 'win' : res.pay || res.betPay ? 'coin' : 'lose'); this.save(); }   // Build 480: a guest's race is the host's to settle
   }
-  endRace() { if (!this.race) return; this.race = null; this.racePush = false; this.keys.clear(); this.ui.openCourse(); }
+  endRace() { if (!this.race) return; const rem = this.race.remote; this.race = null; this.racePush = false; this.keys.clear(); if (rem) this.coop.input('open', { m: 'openCourse' }); else this.ui.openCourse(); }
   endDrive(result) {
     const s = this.state, r = S.endDrive(s, result); this.drive = null; this.keys.clear();
     if (result?.done === 'arrest') { this.jail = { phase: 'cell', t: 0, why: result.why, bail: r.bail, to: s.minutes / 60, from: s.minutes / 60 - CONFIG.freight.bail.cellHours, events: r.events || [] }; this.save(); return; }   // Build 375: to the cells
@@ -1524,7 +1527,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
-    if (this.race) { const Rc = this.race, me = Rc.R.horses[Rc.R.you]; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: playerSprite('right', me.pushing && !Rc.R.done ? Math.floor(now / 140) % 4 : 0, 'idle'), look: Rc.look, result: Rc.result }); }   // Build 479: a race is all there is, at the market or not
+    if (this.race) { const Rc = this.race, me = Rc.R.you >= 0 ? Rc.R.horses[Rc.R.you] : null; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: me && !me.auto ? playerSprite('right', me.pushing && !Rc.R.done ? Math.floor(now / 140) % 4 : 0, 'idle') : null, jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey)?.name : null, look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm

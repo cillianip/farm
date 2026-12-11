@@ -43,7 +43,7 @@ function pose(base, own, g, extra) {
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
 export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard'];
 export const LOCAL_KEYS = new Set(['wheel', 'basket', 'race', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard']);
-const S_MOVES = new Set(['addHorse', 'feedStable', 'mountHorse', 'dismountHorse', 'sellCow', 'cutCow', 'markForButcher', 'takeMilk', 'addCow', 'feedBarn', 'takeEggs', 'takeEgg', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
+const S_MOVES = new Set(['placeBet', 'addHorse', 'feedStable', 'mountHorse', 'dismountHorse', 'sellCow', 'cutCow', 'markForButcher', 'takeMilk', 'addCow', 'feedBarn', 'takeEggs', 'takeEgg', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'racePost', 'raceNext', 'raceStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
@@ -209,7 +209,7 @@ export class Coop {
       else if (m.k === 'drop') g.dropKey(m.all !== false);   // Build 318: Q   // Build 285: E opens what they stand by
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
       else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
-      else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan'].includes(m.m)) g.ui[m.m]();
+      else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan', 'openCourse'].includes(m.m)) g.ui[m.m]();   // Build 480: the racecourse's office for a guest
       else if (m.k === 'haggle' && C.place?.at && ['accept', 'counter', 'refuse'].includes(m.act)) this.ui.haggleDo(m.act, m.price);   // Build 290: a guest answers the shopper at the stall
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
     });
@@ -380,6 +380,7 @@ export class Coop {
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
     if (m.t === 'bye') { l.bye = true; return; }   // Build 317: they meant to go
+    if (m.t === 'rsettle') { const C = l.C; if (C && m.R) this.game.asGuest(C, () => { const res = this.game.settleRaceFor(m.R); if (res) l.send({ t: 'rres', res }); }); this.dirty = true; return; }   // Build 480: a guest's race run on their screen: the host settles it as them
     if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; P.emo = m.emo || null; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
       const C = l.C; if (C && !C.trip && performance.now() - (C.placeSent || 0) > 900) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.player.sit = m.sit || null; C.g.moving = !!m.moving; this.carryWheels(C); if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouseHeld = !!m.held && C.g.mouseHeld; const n = C.own.inventory?.slots?.length || 1; if (m.sel != null) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0)); } return; }   // Build 405: even mid-action: picking another pocket stops it, as the host's own does
     if (m.t === 'in' && m.k === 'cz' && l.C) { this.czDo(l.C, m); return; }
@@ -489,6 +490,8 @@ export class Coop {
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'ground') { if (this.visiting && Number.isInteger(m.x) && Number.isInteger(m.y)) this.game.coopShow = { x: m.x, y: m.y, until: performance.now() + 9000 }; return; }   // Build 471: a coop's or barn's ground, shown on the guest's screen
+    if (m.t === 'race') { if (this.visiting && m.R) { this.ui.closePanel(); this.game.race = { R: m.R, look: m.look || 0, result: null, remote: true }; this.game.racePush = false; this.game.sound.play('cheer'); } return; }   // Build 480: a guest's race, run on their own screen
+    if (m.t === 'rres') { if (this.visiting && this.game.race) { this.game.race.result = m.res; this.game.sound.play(m.res.place === 1 ? 'win' : m.res.pay || m.res.betPay ? 'coin' : 'lose'); } return; }
     if (m.t === 'point') { if (this.visiting && Number.isFinite(m.x) && Number.isFinite(m.y)) this.game.pointTo = { x: m.x, y: m.y, until: performance.now() + 60000 }; return; }   // Build 471: Show me, from the problems list, on the guest's own screen
     if (m.t === 'fr') { if (this.visiting) this.game.runMsg(m); return; }   // Build 381: the freight run
     if (m.t === 'cutend') { if (this.visiting) this.game.cutEndAll(m.kind); return; }   // Build 387

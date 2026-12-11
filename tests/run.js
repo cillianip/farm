@@ -5472,6 +5472,20 @@ await test('Build 479: the races: a meeting a day with five rivals a race; enter
   if (res.pay) assert.equal(s.money, Math.round((m1 + res.pay) * 100) / 100); assert.equal(mare.ran, S.dayOf(s)); assert.equal(mare.rec.runs, 1); assert.equal(s.races.record.runs, 1); assert.ok(s.races.stables.some(st => st.horses.some(h => h.form.length === 1)), 'form kept');
   assert.ok(!RA.startRace(s, 'sprint', 0).ok, 'the sprint has been run today'); assert.ok(!RA.startRace(s, 'middle', 0).ok, 'and she has run today'); assert.ok(RA.startRace(s, 'gallop', 0).ok, 'the gallop any time');
 });
+await test('Build 480: a jockey rides her to his style for a fee and a cut; a bet to win pays at the odds when the race is watched from the rail', async () => {
+  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  const mare = { look: 0, born: 0, genes: { speed: 0.95, stamina: 0.9, temper: 0.2 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
+  s.market = { ...(s.market || {}), at: true, room: 'square' }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } };
+  const J = RA.JOCKEYS[1], m0 = s.money, r = RA.startRace(s, 'sprint', 0, J.id); assert.ok(r.ok, r.msg); assert.equal(m0 - s.money, RC.fees.sprint + J.fee, 'the entry and his fee'); const R = r.race, me = R.horses[R.you]; assert.ok(me.auto && me.plan, 'he rides');
+  let n = 0; while (!R.done && n++ < 6000) RA.stepRace(R, false, 0.05); assert.ok(R.done); assert.ok(me.pushed > 0.5, 'he pushed her, you did nothing'); const res = RA.settleRace(s, R); assert.ok(res.ok); assert.equal(res.jockey, J.name); assert.ok(/rode her/.test(res.line));
+  if (res.place === 1) assert.equal(res.pay, Math.round(R.purse * RC.share[0] * (1 - RC.jockeyCut) * 100) / 100, 'his cut off the purse'); assert.equal(s.races.jockeys[J.id].rides, 1);
+  // the bookie: a bet on the mile's favourite, the race watched with no horse of yours
+  const M = RA.meeting(s), mile = M[1], fav = mile.field.reduce((a, b) => b.rating > a.rating ? b : a), fi = mile.field.indexOf(fav), m1 = s.money, b = RA.placeBet(s, 1, fi, 1); assert.ok(b.ok, b.msg); assert.equal(m1 - s.money, RC.stakes[1]); assert.equal(RA.meeting(s)[1].bets.length, 1);
+  const w = RA.startRace(s, 'middle', null); assert.ok(w.ok, w.msg); assert.equal(w.race.you, -1, 'watching'); assert.equal(w.race.horses.length, RC.field); assert.equal(s.money, m1 - RC.stakes[1], 'nothing to enter when you watch');
+  n = 0; while (!w.race.done && n++ < 6000) RA.stepRace(w.race, false, 0.05); const m2 = s.money, wr = RA.settleRace(s, w.race); assert.ok(wr.ok); assert.equal(wr.place, 0);
+  if (wr.order[0].name === fav.name) { assert.equal(wr.betPay, Math.round(RC.stakes[1] * (fav.oddsNum + 1) * 100) / 100, 'paid at the odds'); assert.equal(s.money, Math.round((m2 + wr.betPay) * 100) / 100); } else { assert.equal(wr.betPay, 0); assert.equal(s.money, m2); }
+  assert.ok(!RA.meeting(s)[1].bets.length, 'the bet settled'); assert.ok(!RA.placeBet(s, 1, 0, 0).ok, 'no bets on a race run');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

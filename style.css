@@ -1092,3 +1092,6 @@ button.small.done { background: #cfe6a8; }
 .rc-silks { width: 10px; height: 10px; border: 1px solid #2b2420; flex: none; }
 .rc-name { flex: 1; } .rc-name small { color: #8a6a4a; }
 .rc-form { width: 64px; letter-spacing: 1px; color: #6b4a2a; } .rc-odds { width: 36px; text-align: right; color: #2b2420; }
+
+.rc-bets { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; }
+.rc-bet { display: flex; align-items: center; gap: 4px; font-size: 9px; color: #4a3220; } .rc-bet .rc-name { flex: 1; } .rc-bet button { padding: 1px 5px; font-size: 8px; }
