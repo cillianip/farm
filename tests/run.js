@@ -5373,6 +5373,11 @@ await test('Build 471: a four-tile barn is in reach from any of its tiles (milk 
   assert.ok(/if \(g\.guest\) g\.guest\.link\.send\(\{ t: 'point'/.test(ui) && /m\.t === 'point'/.test(coop), 'Show me');
   assert.equal((ui.match(/if \(g\.guest\) g\.guest\.link\.send\(\{ t: 'ground'/g) || []).length, 2, 'coop and barn'); assert.ok(/m\.t === 'ground'/.test(coop));
 });
+await test('Build 472: the how card is painted before a guest\'s copy goes; a friend\'s parcel says so; sugar in grams', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(/paint\(performance\.now\(\)\);   \/\/ Build 472/.test(ui), 'painted now');
+  assert.ok(/for anyone after two days/.test(game), 'the parcel line'); assert.equal(CONFIG.kitchen.sugar.grams, 15); assert.ok(/CONFIG\.kitchen\.sugar\.grams\} g\)/.test(ui));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

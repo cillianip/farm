@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 471,
+  build: 472,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -364,7 +364,7 @@ export const CONFIG = {
     van: { tiers: [{ name: 'Small van', slots: 4 }, { name: 'Medium van', slots: 8, price: 3000 }, { name: 'Large van', slots: 12, price: 7000 }] },
     heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.8, power: 1 }, { name: 'Medium', rate: 1.6, power: 2 }, { name: 'High', rate: 3.2, power: 4 }], window: [70, 86], best: 78,
     // Build 245: sugar (a spoon per unit; `sweet` is how far one per crop lifts the sweetness; `worth` what one adds to a dish), the set (a jam is set between setBand), the sugar works
-    sugar: { sweet: 0.8, worth: 1 }, setBand: [0.4, 0.8], sugarworks: { price: 1200, holds: 24, perHour: 6, perSugar: 4, out: 99, power: 2 },
+    sugar: { sweet: 0.8, worth: 1, grams: 15 }, setBand: [0.4, 0.8], sugarworks: { price: 1200, holds: 24, perHour: 6, perSugar: 4, out: 99, power: 2 },
     // Build 248: the bakery. The mill; the crock (yeast: fruit, presses, cups of water, how long it ferments; then `start` spoons that grow by `grow` an hour on sugar, `perSugar` each, up to `cap`, `keep` always left in); the bowl; the oven
     egg: { inDough: 0.04, brioche: 0.03, pastry: 0.03, wash: 0.04, cup: 0.5 },   // Build 394: eggs in the kitchen: what an egg in a dough lifts its score by (with butter as well, a brioche crumb, more), in pastry; an egg wash before the oven; an egg is half a cup of liquid in a dough
     churn: { price: 900, holds: 12, per: 3, mins: 60, out: 24, power: 1, mult: 1.3, flaky: 0.06, rich: 0.05 }, bpaper: { pack: 12, price: 6 },   // Build 363: the butter churn: `per` bottles a block every `mins`, the block worth `mult` × that milk; butter in pastry lifts a pie by `flaky`, in a loaf by `rich`; butter paper

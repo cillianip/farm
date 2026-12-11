@@ -56,7 +56,7 @@ const title = () => gs(`return window.farm.ui.openPanel ? (document.querySelecto
 const btn = async (re, sel = '#panel-box button') => gs(`const b = [...document.querySelectorAll('${sel}')].find(b => ${re}.test(b.textContent) && !b.disabled); if (!b) return 'none'; for (const t of ['mousedown', 'mouseup', 'click']) b.dispatchEvent(new MouseEvent(t, { bubbles: true })); return b.textContent;`);
 const own = () => hs(`const C = ${C}; return JSON.stringify({ inv: C.own.inventory.slots.filter(Boolean).map(i => i.kind + ':' + i.qty), carrying: C.own.carrying });`);
 const [cx, cy] = setup.coop, [bx, by] = setup.barn;
-const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, 'threw ' + String(e).slice(0, 120)); } };
+const step = async (name, fn) => { const a = await hs(`const C = ${C}; return JSON.stringify(C.g.action && { type: C.g.action.type, t: C.g.action.t, dur: C.g.action.dur, x: C.g.action.x, y: C.g.action.y });`); if (a !== 'null') console.log('  before', name, 'guest action', a); try { await fn(); } catch (e) { check(name, false, 'threw ' + String(e).slice(0, 120)); } };
 // 1. the coop panel: one egg
 await step('coop: E opens the panel', async () => { await goTo(cx + 0.5, cy + 1.6); await pressE(cx + 0.5, cy + 0.5); check('coop: E opens the panel', (await title()) === 'Coop', await title()); });
 await step('coop: click an egg takes one', async () => {
@@ -95,6 +95,23 @@ await step('field chest: in and out', async () => {
   const j = JSON.parse(await hs(`const o = window.farm.state.world.tiles[${at[1]} * window.farm.state.world.w + ${at[0]}].obj; return o.slots.findIndex(i => i?.kind === 'egg');`));
   const b = await slot('chest', j); await sleep(1200); check('field chest: egg comes back out', (await chest()) === '[]' && /egg/.test(await own()), `${b} chest ${await chest()} pockets ${await own()}`);
 });
+// How to make it, opened for the guest: the card must arrive painted (Build 472: it came blank)
+await step('how card: painted on the guest screen', async () => {
+  await gs(`window.farm.ui.closePanel(); return 1;`); await sleep(500);
+  await hs(`const g = window.farm, C = ${C}; g.coop.asPanel(C, R => R.openHowTo('jam', 'hand')); g.coop.sendPanel(C); return 1;`);
+  for (let k = 0; k < 40; k++) { await sleep(150); if (await gs(`return !!window.farm.ui.openPanel;`)) break; } await sleep(600);
+  const r = await gs(`const c = document.querySelector('#panel-box canvas.how-card') || document.querySelector('#panel-box canvas'); if (!c) return 'no canvas'; const b = document.createElement('canvas'); b.width = c.width; b.height = c.height; return c.toDataURL() === b.toDataURL() ? 'blank' : 'painted';`);
+  check('how card: painted on the guest screen', r === 'painted', `${await title()} ${r}`);
+});
+// a delivery crate in the bay: hold on it to lift it, click open gravel to set it down
+await step('delivery crate: lift and set down', async () => {
+  const at = JSON.parse(await hs(`const g = window.farm, s = g.state, S = await import('./src/sim.js'), W = await import('./src/world.js'), w = s.world; if (!s.truck) { s.truck = { level: 0, bed: [] }; S.parkTruck?.(s); } let got = null; for (let y = W.BAY.y0; y <= W.BAY.y1 && !got; y++) for (let x = W.BAY.x0; x <= W.BAY.x1 && !got; x++) { const t = w.tiles[y * w.w + x], b = w.tiles[(y + 1) * w.w + x]; if (!t.obj && !t.belt && b && !b.obj && !b.belt) { t.t = 'grass'; t.track = false; t.tilled = false; t.crop = null; t.obj = { kind: 'dcrate', items: [{ species: '${setup.grain}', q: 0, qty: 2 }] }; got = [x, y]; } } s.beltRev = (s.beltRev || 0) + 1; g.coop.dirty = true; if (!got) { const t = w.tiles[W.BAY.y0 * w.w + W.BAY.x0]; return JSON.stringify({ bay: W.BAY, t: { tt: t.t, obj: t.obj && t.obj.kind, belt: t.belt }, below: S.roamable(s, W.BAY.x0, W.BAY.y1 + 1), truck: !!s.truck }); } return JSON.stringify(got);`));
+  check('delivery crate: a crate to lift', Array.isArray(at), JSON.stringify(at)); if (!Array.isArray(at)) return;
+  await goTo(at[0] + 0.5, at[1] + 1.5); await send('down', at[0] + 0.5, at[1] + 0.5, 0); await sleep(1500); await send('up', at[0] + 0.5, at[1] + 0.5, 0); await sleep(700);
+  const o = JSON.parse(await own()), gone = await hs(`return !window.farm.state.world.tiles[${at[1]} * window.farm.state.world.w + ${at[0]}].obj;`);
+  check('delivery crate: hold lifts it', o.carrying === 'dcrate' && gone === true, `carrying ${o.carrying} tile empty ${gone} hands ${await hs(`const C = ${C}; const w = window.farm.state.world, m = C.g.mouse, t = w.tiles[m.ty * w.w + m.tx]; return JSON.stringify({ press: C.g.press, held: C.g.mouseHeld, hit: C.g.hit && C.g.hit.kind, action: C.g.action, mouse: [m.tx, m.ty], tile: { obj: t.obj && t.obj.kind, crop: t.crop && { need: t.crop.need, g: t.crop.growth } }, player: [C.player.x, C.player.y] });`)}`);
+  if (o.carrying === 'dcrate') { await clickAt(at[0] + 0.5, at[1] + 0.5, 0, 200); const back = await hs(`const t = window.farm.state.world.tiles[${at[1]} * window.farm.state.world.w + ${at[0]}]; return t.obj?.kind || 'none';`); check('delivery crate: set down again', back === 'dcrate' && !JSON.parse(await own()).carrying, `${back} ${await own()}`); }
+});
 // the hoe on grass, the can on a bed
 await step('hoe tills a tile', async () => { const at = JSON.parse(await hs(`const s = window.farm.state, S = await import('./src/sim.js'), W = await import('./src/world.js'), w = s.world; for (let i = 0; i < w.tiles.length; i++) { const x = i % w.w, y = Math.floor(i / w.w); const W2 = await import('./src/world.js'); if (W.isOwnedFarmland(w, x, y) && S.roamable(s, x, y) && Math.hypot(x - ${cx}, y - ${cy}) > 4 && Math.hypot(x - ${bx}, y - ${by}) > 5 && !w.tiles[i].pipe && !w.tiles[i].line) return JSON.stringify([x, y]); } return 'null';`)); const hi = await hs(`return ${C}.own.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe');`); await goTo(at[0] + 0.5, at[1] + 1.5); await clickAt(at[0] + 0.5, at[1] + 0.5, +hi, 3000); const t = await hs(`return !!window.farm.state.world.tiles[${at[1]} * window.farm.state.world.w + ${at[0]}].tilled;`); check('hoe tills a tile', t === true, 'hoe slot ' + hi); });
 // a feeder set down from the pockets
@@ -102,5 +119,5 @@ await step('set down a feeder', async () => { await hs(`const sl = ${C}.own.inve
 if (process.env.WHY) console.log('why hoe/feeder', await hs(`const g = window.farm, s = g.state, S = await import('./src/sim.js'), C = ${C}; let out = []; g.asGuest(C, () => { const p = s.player, x = Math.floor(p.x), y = Math.floor(p.y) - 1; const hi = s.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe'); out.push('player ' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ' tile ' + x + ',' + y + ' ' + JSON.stringify(s.world.tiles[y * s.world.w + x]).slice(0, 120)); out.push('hoe: ' + JSON.stringify(S.useItem(s, hi, x, y))); const fi = s.inventory.slots.findIndex(i => i?.kind === 'feeder'); out.push('feeder slot ' + fi + ': ' + JSON.stringify(fi >= 0 ? S.useItem(s, fi, x, y) : null)); out.push('energy ' + s.energy); }); return out.join(' | ');`));
 console.log(results.join('\n'));
 console.log('page errors host', await hs(`return JSON.stringify(window.__e);`), 'guest', await gs(`return JSON.stringify(window.__e);`));
-console.log('host problem log', await hs(`const D = await import('./src/diag.js'); return JSON.stringify((D.readDiag?.() || D.diagLog?.() || null))?.slice(0, 800);`));
+console.log('host problem log', await hs(`const D = await import('./src/diag.js'); return D.report().slice(0, 1200);`));
 relay = false; H.kill(); G.kill(); process.exit(results.some(r => r.startsWith('FAIL')) ? 1 : 0);

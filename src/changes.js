@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 472, lines: ["Fixed: in co-op, How to make it came up blank for a friend", "A friend's parcel: clicking the crate now says whose it is and when it opens", "Jam's sugar is shown in grams as well as spoons (a spoon is 15 g)"] },
   { build: 471, lines: ["Fixed: at the big barn's doors you were too far to take the milk", "Fixed: in co-op, a friend's Show me and Show on the farm lit up the host's", "screen, not theirs"] },
   { build: 470, lines: ["Fixed: in co-op, a friend's orders went into the pockets of whoever clicked", "the crate first. A parcel now opens only for the one who ordered it", "(or for anyone once it has waited two days)", "Click an egg in the nest to take one; shift-click takes that lot"] },
   { build: 469, lines: ["A hen needs one tile of grass to roam (it was four), a cow four (it was nine)", "Coops whose grass overlaps share it, and their roosters, as in a pen;", "barns too. No more grass going to whichever was set down first"] },
