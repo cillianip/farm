@@ -1116,10 +1116,17 @@ export class UI {
     if (m.how) { const b = el('button', null, 'How to make it'); b.id = 'panel-how'; b.onclick = () => this.game.coop.uiEvent({ type: 'how' }); $('panel-head').insertBefore(b, $('panel-close')); }   // Build 290: a kitchen station's how-to, for a guest too
     const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName);
     if (typing && !fresh) return;   // not while they type: the next copy brings it
-    const sc = body.scrollTop; body.innerHTML = m.html; body.scrollTop = sc; if (fresh) body.style.minHeight = '';
+    const sc = body.scrollTop;
+    if (fresh) { body.innerHTML = m.html; body.style.minHeight = ''; }
+    else {   // Build 478: a copy sent again replaces only the rows that changed: the rest keep their pictures, their place and their size (every row rebuilt blinked its icons and made the bench jump about)
+      const tmp = document.createElement('div'); tmp.innerHTML = m.html; const was = [...body.children], now = [...tmp.children];
+      if (was.length === now.length) { for (let i = 0; i < now.length; i++) if (was[i].outerHTML !== now[i].outerHTML) body.replaceChild(now[i], was[i]); }
+      else body.innerHTML = m.html;
+    }
+    body.scrollTop = sc;
     const cache = this.picCache || (this.picCache = new Map()); if (cache.size > 400) cache.clear();   // Build 290: pictures kept, so a panel sent again draws at once (no blink)
     const imgs = (m.pics || []).map(u => { let im = cache.get(u); if (!im) { im = new Image(); im.src = u; cache.set(u, im); } return im; });
-    body.querySelectorAll('canvas[data-pic]').forEach(c => { const im = imgs[+c.dataset.pic]; if (!im) return; const put = () => { const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }; if (im.complete) put(); else im.onload = put; });
+    body.querySelectorAll('canvas[data-pic]').forEach(c => { const im = imgs[+c.dataset.pic]; if (!im) return; const put = () => { if (!c.isConnected) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }; if (im.complete && im.naturalWidth) put(); else im.addEventListener('load', put, { once: true }); });   // Build 478: a picture still loading draws when it lands, on whichever copy is up
     if (!this.openPanel) this.game.sound.play(m.key === 'chest' ? 'chest' : 'ui');
     const pn = $('panel'); pn.classList.remove('hidden'); requestAnimationFrame(() => pn.classList.add('open'));
     this.openPanel = { title: m.title, key: m.key, remote: true, builder: () => {} }; this.remoteWired();

@@ -19,6 +19,9 @@ export function cropSprite(species, stage, v = 0, unripe = false, bare = false) 
   cache.set(key, c);
   return c;
 }
+// Build 478: saffron, picked, is the stigmas: three red threads with their yellow ends (the flower stays on the plant)
+const SAFFRON = { pal: { r: '#c43a1c', s: '#8e2512', y: '#f0c040' }, rows: ['................', '................', '.......r........', '......r.r...r...', '......r.r..r....', '.....r..s..r....', '.....r...r.r....', '....s....rr.....', '....r....r......', '...rr...s.......', '...r....r.......', '..s....r..y.....', '..r...r...y.....', '.r....s..y......', '.y....y.........', '................'] };
+export const threadsOf = sp => !sp?.parents?.length && (sp.base || sp.name?.replace(/^Wild /, '').toLowerCase()) === 'saffron';
 // Build 356: the hand-drawn crop a species is, if it is the basic one (not bred from it, not golden)
 export const drawnOf = sp => { if (!sp || sp.parents?.length || sp.genome?.traits?.golden) return null; const k = sp.base || sp.name?.replace(/^Wild /, '').toLowerCase(); return HAND[k] || null; };
 const paint = (P, art, at = (x, y) => [x, y]) => art.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { const [px, py] = at(x, y); P.px(px, py, art.pal[ch]); } }));
@@ -37,7 +40,8 @@ export function produceSprite(species, sized = false, unripe = false) {
   if (cache.has(key)) return cache.get(key);
   const [c, ctx] = makeCanvas(16, 16), D = drawnOf(species);
   const P = pixelDrawer(ctx), g = unripe ? unripeGenome(species.genome) : species.genome;
-  if (D) { const k = sized ? Math.min(1, produceScale(g) / 6) : 1, o = 8 - 8 * k; paint(P, unripe ? D.fruitUnripe : D.fruit, (x, y) => [Math.floor(o + x * k), Math.floor(o + y * k)]); }   // the size gene shrinks the drawing, never past its own size
+  if (threadsOf(species)) paint(P, SAFFRON);   // Build 478: picked saffron is its threads, not the flower
+  else if (D) { const k = sized ? Math.min(1, produceScale(g) / 6) : 1, o = 8 - 8 * k; paint(P, unripe ? D.fruitUnripe : D.fruit, (x, y) => [Math.floor(o + x * k), Math.floor(o + y * k)]); }   // the size gene shrinks the drawing, never past its own size
   else fitted(P, (Q, k) => drawProduce(Q, g, 8, 8, (sized ? produceScale(g) : 6) - k, colours(g), 0, 16, 6 - k));
   cache.set(key, c);
   return c;

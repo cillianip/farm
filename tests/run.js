@@ -5451,6 +5451,11 @@ await test('Build 477: horses: a stable on four tiles, a mare and a stallion, oa
   r = S.forkLiftHorse(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.equal(s.forklift.thing.kind, 'horses'); assert.equal(o.horses.length, 2); s.player.x = sx + 1; s.player.y = sy + 2.6; r = S.forkSetThing(s, sx + 1, sy + 1); assert.ok(r.ok, r.msg); assert.equal(o.horses.length, 3); assert.equal(s.forklift.thing, null);
   assert.equal(HR.gate, 80000);
 });
+await test('Build 478: a guest\'s panel sent again replaces only changed rows; a moved button is found by its words; saffron is threads', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
+  assert.ok(/body\.replaceChild\(now\[i\], was\[i\]\)/.test(ui), 'rows replaced one by one'); assert.ok(/\(!at \|\| \(at\.textContent/.test(coop), 'found by words even with nothing at the spot');
+  const CR = await import('../src/render/crops.js'), s = newFarm(3), CAT = await import('../src/catalog.js'), saf = CAT.seedSpecies(s, 'saffron'); assert.ok(CR.threadsOf(saf), 'saffron'); assert.ok(!CR.threadsOf(Object.values(s.species)[0]));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
