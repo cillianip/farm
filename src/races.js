@@ -1,0 +1,93 @@
+// The races (Build 479, horses part two). A gate at the end of the market's lane opens the course's office: one meeting a
+// day, three races (a sprint, a middle, a long one) against five horses from the town's stables, and a free gallop against
+// the course's old horse to see a race from the saddle. You enter a horse off the forklift parked in the square, pay the
+// fee, and ride her yourself: hold to push, let go to settle. Pushing runs at her top speed and burns stamina; settled she
+// cruises and gets a little back; empty, she fades. A hot horse keeps pulling when you let go. Sitting a length behind
+// another horse (cover) costs less stamina. It is 90% the horse and 10% the rider: a well-paced ride gains some lengths,
+// a badly paced one loses some, and a slow horse never wins. Rivals' form and odds are shown and shift with no formula.
+import { CONFIG } from './config.js';
+import { hashString } from './rng.js';
+import { earn, formatMoney } from './economy.js';
+import { dayOf, weatherToday } from './sim.js';
+import { feedFactor, horseCoat, horseWord, isStallion, horseDay } from './horses.js';
+
+const RC = () => CONFIG.races;
+const fail = msg => ({ ok: false, msg });
+const r2 = v => Math.round(v * 100) / 100;
+const roll = (key, k) => hashString(`${key}:${k}`) % 10000 / 10000;
+export const STABLES = [{ id: 'oak', name: 'Hollow Oak', silks: '#2f6f3e' }, { id: 'mill', name: 'Millbrook', silks: '#2b4f9e' }, { id: 'grey', name: 'Greyfield', silks: '#7a7a86' }, { id: 'vane', name: 'Vane & Sons', silks: '#b8322a' }, { id: 'lark', name: 'Larkspur Lodge', silks: '#8b4fa8' }];
+const NAMES = ['Ember', 'Quickwater', 'Marigold', 'Tallow', 'Nightjar', 'Brambling', 'Hearth', 'Sixpence', 'Whistler', 'Coppice', 'Larkrise', 'Dunlin', 'Sorrel', 'Tinder', 'Flint'];
+export const COURSES = [{ id: 'sprint', name: 'The Sprint', word: 'a sprint' }, { id: 'middle', name: 'The Mile', word: 'a middle-distance race' }, { id: 'long', name: 'The Stayers', word: 'a long race' }];
+// the town's stables and their horses, once, from the farm's seed: hidden genes round a class, a coat, a name
+export function ensureRaces(state) {
+  if (state.races) return state.races;
+  const seed = state.seed || 1, [a, z] = RC().rival.class, stables = STABLES.map((st, i) => ({ id: st.id, horses: [0, 1, 2].map(k => { const key = `rival${seed}:${st.id}:${k}`, g = {}; for (const gk of ['speed', 'stamina', 'temper']) g[gk] = r2(a + (z - a) * roll(key, gk)); return { id: `${st.id}${k}`, name: NAMES[(i * 3 + k) % NAMES.length], look: Math.floor(roll(key, 'look') * 6), genes: g, form: [] }; }) }));
+  state.races = { stables, ran: {}, results: [], record: { runs: 0, wins: 0, places: 0, won: 0 } }; return state.races;
+}
+export const rivalOf = (state, id) => { for (const st of ensureRaces(state).stables) for (const h of st.horses) if (h.id === id) return { ...h, stable: STABLES.find(q => q.id === st.id) }; return null; };
+// a horse's rating today: her genes weighed, drifting a little day to day (no formula to learn)
+export const ratingOf = (g, key = '', day = 0) => r2(0.5 * g.speed + 0.35 * g.stamina + 0.15 * (1 - g.temper) + (key ? (roll(`${key}:${day}`, 'drift') * 2 - 1) * RC().rival.noise : 0));
+export const goingToday = state => weatherToday(state)?.rain ? 'soft' : 'firm';
+// today's meeting: the three races, each with five rivals drawn for the day
+export function meeting(state) {
+  const R = ensureRaces(state), day = dayOf(state), all = R.stables.flatMap(st => st.horses.map(h => ({ ...h, stable: STABLES.find(q => q.id === st.id) }))), going = goingToday(state);
+  return COURSES.map((c, ci) => { const picked = [], pool = all.slice(); for (let k = 0; k < RC().field && pool.length; k++) picked.push(pool.splice(Math.floor(roll(`field${state.seed}:${day}:${c.id}`, k) * pool.length), 1)[0]);
+    const rated = picked.map(h => ({ ...h, rating: ratingOf(h.genes, h.id, day) })), sum = rated.reduce((s, h) => s + Math.exp(6 * h.rating), 0);
+    return { ...c, len: RC().lengths[c.id], going, fee: RC().fees[c.id], purse: RC().fees[c.id] * RC().purseMult, ran: !!R.ran[`${day}:${c.id}`], field: rated.map(h => ({ ...h, odds: oddsWord(Math.exp(6 * h.rating) / sum) })) }; });
+}
+export const oddsWord = p => { const o = Math.max(1, Math.round((1 / Math.max(0.02, p) - 1) * 2) / 2); return o === Math.floor(o) ? `${o}/1` : `${o * 2}/2`; };
+export const formWord = f => f.length ? f.slice(-5).map(p => p === 1 ? '1' : p === 2 ? '2' : p === 3 ? '3' : '0').join(' ') : '-';   // the last five runs, a place each (0: unplaced); - for none yet
+// the horses you could enter: on the forklift parked in the square, grown, not run today
+export function entrants(state) {
+  const F = state.forklift; if (F?.at !== 'market' || F.thing?.kind !== 'horses') return [];
+  const day = dayOf(state); return (F.thing.bs || []).map((h, i) => ({ h, i, ok: !h.foal && h.ran !== day, why: h.foal ? 'too young' : h.ran === day ? 'ran today' : '' }));
+}
+// enter: the fee paid, the race built: you and the field at the start, the gallop against the course's old horse
+export function startRace(state, raceId, i) {
+  const F = state.forklift, h = F?.at === 'market' && F.thing?.kind === 'horses' ? F.thing.bs?.[i] : null; if (!h) return fail('Bring a horse on the forklift: it waits in the square');
+  if (h.foal) return fail('Too young to race: a foal'); const day = dayOf(state); if (h.ran === day && raceId !== 'gallop') return fail('She has run today: one race a day');
+  const race = raceId === 'gallop' ? { id: 'gallop', name: 'The gallop', len: RC().lengths.sprint, going: goingToday(state), fee: 0, purse: 0, field: [{ id: 'oldtom', name: 'Old Tom', look: 5, genes: RC().gallop, stable: { id: 'course', name: 'the course', silks: '#c9b36a' } }] } : meeting(state).find(c => c.id === raceId);
+  if (!race) return fail(''); if (race.ran) return fail('That race has been run today'); if (state.money < race.fee) return fail(`The entry is ${formatMoney(race.fee)}`);
+  if (race.fee) state.money = r2(state.money - race.fee); if (raceId !== 'gallop') { ensureRaces(state).ran[`${day}:${raceId}`] = true; h.ran = day; } h.worked = horseDay(state);
+  const C = RC(), soft = race.going === 'soft', mk = (g, show, you, name, silks, ref) => ({ name, silks, ref, you, top: (C.top + C.topS * g.speed * show) * (soft ? C.soft.speed : 1), st: g.stamina, temper: g.temper, x: 0, stam: 1, v: 0, done: null, pushing: false, pushed: 0, cover: 0, coverT: 0, emptyAt: null, plan: null });
+  const horses = race.field.map((r, k) => ({ ...mk(r.genes, 1, false, r.name, r.stable.silks, r.id), plan: { early: roll(`plan${day}:${r.id}`, 'early') * 3, kick: 0.55 + roll(`plan${day}:${r.id}`, 'kick') * 0.3, keep: 0.25 + roll(`plan${day}:${r.id}`, 'keep') * 0.3 } }));
+  horses.push(mk(h.genes, feedFactor(state, h), true, `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}`, '#f0c040', null));
+  return { ok: true, msg: '', race: { id: race.id, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: -3, horses, you: horses.length - 1, hi: i, done: false, order: null, soft } };
+}
+// a step of the race: you push or settle; each rival rides to its plan; cover behind another horse spares stamina
+export function stepRace(R, push, dt) {
+  if (R.done) return R; const C = RC(); R.t += dt; if (R.t < 0) return R;   // the count: three, two, one, off
+  const drainMul = R.soft ? C.soft.drain : 1;
+  for (const h of R.horses) {
+    if (h.done != null) continue;
+    const wants = h.you ? push : rivalPush(h, R);
+    const ahead = R.horses.filter(o => o !== h && o.done == null && o.x > h.x + C.coverBehind[0] && o.x < h.x + C.coverBehind[1]); h.cover = ahead.length > 0 ? 1 : 0;
+    const drain = C.drain / (C.drainSt + h.st) * drainMul * (h.cover ? C.cover : 1);
+    if (wants && h.stam > 0) { h.pushing = true; h.stam = Math.max(0, h.stam - drain * dt); h.v = h.top; h.pushed += dt; if (h.stam === 0 && h.emptyAt == null) h.emptyAt = h.x; }
+    else { h.pushing = false; const hot = C.hot * h.temper; if (h.stam <= 0) h.v = h.top * C.empty; else { h.v = h.top * (C.cruise + (1 - C.cruise) * hot); h.stam = Math.max(0, Math.min(1, h.stam + (C.recover - drain * hot) * dt)); } }
+    if (h.cover) h.coverT += dt;
+    h.x += h.v * dt; if (h.x >= R.len) { h.x = R.len; h.done = R.t - (h.x - R.len) / Math.max(1, h.v); }
+  }
+  if (R.horses.every(h => h.done != null) || R.t > 120) { for (const h of R.horses) if (h.done == null) h.done = 999 - h.x / R.len; R.done = true; R.order = R.horses.slice().sort((a, b) => a.done - b.done); }
+  return R;
+}
+const rivalPush = (h, R) => { const p = h.plan, frac = h.x / R.len; return (R.t < p.early) || frac >= p.kick || h.stam > 1 - p.keep * 0.3 && frac > 0.2 && roll(`${h.ref}${Math.floor(R.t)}`, 'burst') < 0.08; };
+// the race run: the purse by place, the horse's record and the town's form kept, and a line on how you rode
+export function settleRace(state, R) {
+  if (!R.done) return fail(''); const me = R.horses[R.you], place = R.order.indexOf(me) + 1, C = RC(), day = dayOf(state), Rs = ensureRaces(state);
+  const share = R.purse ? [C.share[0], C.share[1], C.share[2]][place - 1] || 0 : 0, pay = r2(R.purse * share);
+  if (pay) { state.money = r2(state.money + pay); earn(state, 'races', pay); }
+  const F = state.forklift, h = F?.thing?.kind === 'horses' ? F.thing.bs?.[R.hi] : null; if (h) { const rec = h.rec || (h.rec = { runs: 0, wins: 0, places: 0 }); if (R.id !== 'gallop') { rec.runs++; if (place === 1) rec.wins++; else if (place <= 3) rec.places++; } }
+  if (R.id !== 'gallop') { Rs.record.runs++; if (place === 1) Rs.record.wins++; else if (place <= 3) Rs.record.places++; Rs.record.won = r2(Rs.record.won + pay); for (const st of Rs.stables) for (const rh of st.horses) { const k = R.order.findIndex(o => o.ref === rh.id); if (k >= 0) { rh.form.push(k + 1); if (rh.form.length > 8) rh.form.shift(); } } Rs.results.unshift({ day, id: R.id, place, pay, horse: me.name }); if (Rs.results.length > 12) Rs.results.pop(); }
+  return { ok: true, msg: '', place, pay, line: resultLine(R), order: R.order.map((o, k) => ({ place: k + 1, name: o.name, you: o.you, silks: o.silks, time: r2(o.done) })) };
+}
+export function resultLine(R) {
+  const me = R.horses[R.you], place = R.order.indexOf(me) + 1, total = me.done || 1;
+  if (place === 1) return me.pushed > 0.5 ? 'Timed it well.' : 'Won without being asked: she had it easy.';
+  if (me.emptyAt != null && me.emptyAt < R.len * 0.85) return 'Faded: out of puff before the line. Pushed too early.';
+  if (me.pushed < 0.5) return 'Never asked her: she had plenty left.';
+  if (me.stam > 0.4) return 'Plenty left at the line: push sooner.';
+  if (me.coverT > total * 0.7) return 'Sat in cover the whole way: pull out sooner.';
+  return 'Beaten by a better horse today.';
+}
+export const placeWord = p => p === 1 ? '1st' : p === 2 ? '2nd' : p === 3 ? '3rd' : `${p}th`;

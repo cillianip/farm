@@ -27,6 +27,7 @@ import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
 import * as MS from './measures.js';   // Build 428
 import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, HOW_SHOP, howCard, howAt, drawHow } from './render/howto.js';
+import * as RA from './races.js';   // Build 479
 import { wheelImage, pestIcon, eggIcon, bjCardSprite } from './render/cellar.js';
 import { drawText, textWidth } from './render/font.js';
 import * as M from './market.js';
@@ -2758,7 +2759,7 @@ export class UI {
         odds.oncontextmenu = e => { e.preventDefault(); if (!race.over && !this.racing) { delete this.raceBets[i]; this.refresh(); } };
         lane.appendChild(odds);
         const fm = CZ.recentForm(s, q.key, 5), track = el('div', 'race-track');   // Build 146: its last five finishes, newest first
-        track.appendChild(el('div', 'race-name', `<b>${esc(q.name)}</b> <span>${q.growHours}h · ${drink(q.thirst)}</span><span class="race-form">${fm.length ? fm.map(p => `<i class="p${p}">${p}</i>`).join('') : '<em>no form yet</em>'}</span>`));
+        track.appendChild(el('div', 'rc-name', `<b>${esc(q.name)}</b> <span>${q.growHours}h · ${drink(q.thirst)}</span><span class="race-form">${fm.length ? fm.map(p => `<i class="p${p}">${p}</i>`).join('') : '<em>no form yet</em>'}</span>`));
         const pr = prog(i), fill = el('div', 'race-fill'), runner = el('div', 'race-runner'); fill.dataset.i = i; fill.style.width = `${(pr * 100).toFixed(1)}%`; track.appendChild(fill);
         runner.dataset.i = i; runner.style.left = `calc(${(pr * 100).toFixed(1)}% - ${(pr * 44).toFixed(0)}px)`; runner.appendChild(icon(q.key, stageOf(pr))); track.appendChild(runner);
         track.appendChild(el('div', 'race-flag')); lane.appendChild(track); felt.appendChild(lane);
@@ -3411,7 +3412,7 @@ export class UI {
   // it. Folds to one line (–) or closes (×; Settings brings it back). Out of the way during scenes and when a panel is open.
   renderGuide() {
     const s = this.state, g = this.game, V = g.coop?.visiting, G = V ? (this.guestGuide = this.guestGuide || { small: false, hidden: false }) : s.guide; let card = document.getElementById('guide-card');   // Build 292: a guest's notebook follows the farm's steps; folding or closing it is theirs
-    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.jail || g.station || g.trainCut || g.stairs || g.sleeping || this.openPanel;
+    const hide = !s.guide || !G || G.hidden || g.title || g.intro || g.arrive || g.trip || g.drive || g.race || g.jail || g.station || g.trainCut || g.stairs || g.sleeping || this.openPanel;
     if (hide) { if (card) card.style.display = 'none'; return; }
     const i = S.guideStep(s), N = S.GUIDE_STEPS.length, GV = i < 0 ? S.goalsView(s) : null, key = `${i}:${G.small ? 1 : 0}:${GV ? `${GV.index}:${GV.goals?.map(g => g.have).join(',')}` : ''}`;   // Build 323: the goals' progress redraws it
     if (!card) { card = el('div', 'guide-card'); card.id = 'guide-card'; document.getElementById('game').appendChild(card); }
@@ -3683,6 +3684,29 @@ export class UI {
     }, 'cdig');
   }
   // Build 360: the barn: its cattle, room to graze, grain, calves and the churn
+  // Build 479: the racecourse's office: today's meeting and its fields, your horses off the forklift to enter, the gallop
+  openCourse() {
+    const s = this.state, g = this.game, M = RA.meeting(s), E = RA.entrants(s), Rs = RA.ensureRaces(s), going = RA.goingToday(s);
+    this.show('The racecourse', body => {
+      body.appendChild(el('div', 'pc-note', `"One meeting a day: the sprint, the mile and the stayers, against the town's stables. Bring a horse on the forklift, pay the entry and ride her yourself: hold to push, let go to settle. New to it? The gallop is free." The going today: ${going}${going === 'soft' ? ' (rain: slower, and it takes more out of them)' : ''}.`));
+      { const b = el('button', 'small', 'How racing works'); b.onclick = () => this.openHowTo('racing', 'machine'); body.appendChild(b); }
+      body.appendChild(el('div', 'pc-sec', 'Your horses · on the forklift'));
+      if (!E.length) body.appendChild(el('div', 'muted', 'None here. Lift them at the stable with the forklift and drive to the market: it waits in the square with them on the forks.'));
+      else for (const { h, ok, why } of E) body.appendChild(el('div', ok ? '' : 'muted', `${S.horseCoat(h)} ${S.horseWord(s, h).toLowerCase()} · ${S.feedWord(s, h)}${h.rec ? ` · ${h.rec.runs} ${h.rec.runs === 1 ? 'run' : 'runs'}, ${h.rec.wins} ${h.rec.wins === 1 ? 'win' : 'wins'}` : ''}${why ? ` · ${why}` : ''}`));
+      for (const r of M) {
+        body.appendChild(el('div', 'pc-sec', `${r.name} · ${r.len} lengths · entry ${formatMoney(r.fee)} · purse ${formatMoney(r.purse)}`));
+        const tbl = el('div', 'rc-field'); for (const f of r.field) { const row = el('div', 'rc-row'); const sw = el('span', 'rc-silks'); sw.style.background = f.stable.silks; row.append(sw, el('span', 'rc-name', `${f.name} <small>${esc(f.stable.name)}</small>`), el('span', 'rc-form', RA.formWord(f.form)), el('span', 'rc-odds', f.odds)); tbl.appendChild(row); } body.appendChild(tbl);
+        if (r.ran) body.appendChild(el('div', 'muted', 'Run today.'));
+        else { const row = el('div', 'coop-row'); let any = false; for (const { h, i, ok } of E) { if (!ok) continue; any = true; const b = el('button', 'primary small', `Enter the ${S.horseCoat(h).toLowerCase()} ${S.horseWord(s, h).toLowerCase()}`); b.disabled = s.money < r.fee; b.title = s.money < r.fee ? `The entry is ${formatMoney(r.fee)}` : `${formatMoney(r.fee)} to enter; ${formatMoney(r.purse * CONFIG.races.share[0])} to the winner`; b.onclick = () => g.startRace(r.id, i); row.appendChild(b); } if (any) body.appendChild(row); }
+      }
+      body.appendChild(el('div', 'pc-sec', 'The gallop · free'));
+      body.appendChild(el('div', 'muted', `A sprint's length against Old Tom, the course's old horse. Nothing to pay, nothing to win: a race from the saddle to see how it goes.`));
+      { const row = el('div', 'coop-row'); for (const { h, i } of E) { if (h.foal) continue; const b = el('button', 'small', `Gallop with the ${S.horseCoat(h).toLowerCase()} ${S.horseWord(s, h).toLowerCase()}`); b.onclick = () => g.startRace('gallop', i); row.appendChild(b); } if (row.children.length) body.appendChild(row); }
+      body.appendChild(el('div', 'pc-sec', `Your record · ${Rs.record.runs} ${Rs.record.runs === 1 ? 'run' : 'runs'} · ${Rs.record.wins} ${Rs.record.wins === 1 ? 'win' : 'wins'} · ${formatMoney(Rs.record.won)} won`));
+      for (const q of Rs.results.slice(0, 5)) body.appendChild(el('div', 'muted', `Day ${q.day}: ${RA.placeWord(q.place)} in ${RA.COURSES.find(c => c.id === q.id)?.name || q.id} with the ${q.horse}${q.pay ? `, ${formatMoney(q.pay)}` : ''}`));
+      body.appendChild(el('div', 'pc-note', `It is nine parts the horse and one part the rider. Pushing runs at her top speed and burns stamina; settled she cruises and gets a little back; empty, she fades. A hot horse keeps pulling when you let go. A length behind another horse is cover: it spares her. The field's form and odds shift day to day with no formula. One race a horse a day; she comes back fit.`));
+    }, 'course');
+  }
   // Build 477: the stable: a card a horse with her coat, her age, her condition, her feed and, once she is grown, her three
   // genes as bars: the pale bar is the gene, the full part what she shows of it on what she has eaten
   openStable(x, y) {

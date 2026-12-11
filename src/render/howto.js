@@ -5,7 +5,7 @@ import { wheelIcon, cshelfSprite } from './cave.js';
 import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
-import { chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon, coopIcon, henIcon, henEggIcon, feederIcon, roosterIcon, birdCrateIcon, barnSprite, cowSprite, milkIcon, solarSprite, batterySprite, cableSprite, fenceIcon, forkliftSprite } from './sprites.js';
+import { horseIcon, raceGateSprite, chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon, coopIcon, henIcon, henEggIcon, feederIcon, roosterIcon, birdCrateIcon, barnSprite, cowSprite, milkIcon, solarSprite, batterySprite, cableSprite, fenceIcon, forkliftSprite } from './sprites.js';
 import { cropSprite } from './crops.js';
 import { freightIcon } from './station.js';   // Build 379
 import { whIcon, whDeskSprite, soldTagSprite } from './warehouse.js';   // Build 424: the shop's cards
@@ -283,7 +283,18 @@ CARDS.adverts = { machine: { nodes: [
   { x: 72, y: 166, label: 'Quality', opt: true, art: () => cameraIcon(), tip: 'A photo of the crop, good reviews and its name in the headline: a better rank for less.' },
   { x: 176, y: 166, label: 'Upgrades', opt: true, art: () => upIcon(), tip: 'Bought once: more searches, picture adverts, a loyalty card, a newsletter.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [6, 4, 1]] } };
-export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['solar', 'Solar power'], ['freight', 'Freight run']];
+// Build 479: racing, from the stable to the line
+CARDS.racing = { machine: { nodes: [
+  { x: 40, y: 88, label: 'Breed', art: () => horseIcon('foal', 2), tip: 'Her speed, stamina and temper come only from her parents. A foal shows them once grown.' },
+  { x: 124, y: 88, label: 'Feed', art: () => crop('corn'), tip: 'What she ate sets how much of herself she shows: oats all of it, hungry little.' },
+  { x: 208, y: 88, label: 'Forklift', art: () => horseIcon('mare', 0), tip: 'Lift her with the forklift and drive to the market: it waits in the square.' },
+  { x: 296, y: 88, label: 'The gate', art: () => raceGateSprite(false), big: true, tip: 'At the lane\'s end. Pay the entry; the gallop is free.' },
+  { x: 296, y: 166, label: 'Push, settle', art: () => horseIcon('mare', 4), tip: 'Hold to push: top speed, stamina burns. Let go: she cruises and gets a little back.' },
+  { x: 208, y: 166, label: 'Cover', art: () => horseIcon('mare', 2), tip: 'A length behind another horse spares her. Pull out before the line.' },
+  { x: 112, y: 166, label: 'The board', opt: true, art: () => horseIcon('mare', 1), tip: 'Form and odds shift day to day with no formula: read them, never count on them.' },
+  { x: 40, y: 166, label: 'Temper', opt: true, art: () => horseIcon('mare', 3), tip: 'A hot horse keeps pulling when you let go; a calm one settles but is slower flat out.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [6, 3, 1], [7, 4, 1]] } };
+export const HOW_FARM = [['water', 'Water'], ['power', 'Power'], ['picking', 'Picking'], ['sowing', 'Sowing'], ['hens', 'Hens'], ['cows', 'Cows'], ['racing', 'Racing'], ['solar', 'Solar power'], ['freight', 'Freight run']];
 export const HOW_SHOP = [['shop', 'Selling online'], ['website', 'Your website'], ['adverts', 'Adverts'], ['warehouse', 'Warehouse machines']];
 
 export const howCard = (dish, mode) => CARDS[dish]?.[mode] || null;

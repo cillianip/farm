@@ -1054,6 +1054,20 @@ export function stableSprite(feed = 0) {
   });
 }
 export const stableIcon = () => fitIcon('stable', stableSprite(1));
+// Build 479: the racecourse's gate (36×30): two posts, a board over them, a rail either side, a horseshoe on the board
+export function raceGateSprite(open = false) {
+  return sprite(`racegate${open ? 1 : 0}`, 36, 30, P => {
+    const wood = '#8a6238', woodLo = '#64452a', woodHi = '#a87c4c', board = '#f1e6d2', ink = '#2b2420', shoe = '#c9a24a';
+    P.rect(0, 28, 36, 2, 'rgba(30,20,10,0.25)');
+    P.rect(4, 8, 3, 21, wood); P.rect(29, 8, 3, 21, wood); P.rect(4, 8, 1, 21, woodHi); P.rect(31, 8, 1, 21, woodLo);   // the posts
+    P.rect(0, 16, 4, 2, wood); P.rect(0, 22, 4, 2, wood); P.rect(32, 16, 4, 2, wood); P.rect(32, 22, 4, 2, wood);   // the rails
+    P.rect(2, 2, 32, 9, board); P.rect(2, 2, 32, 1, '#ffffff'); P.rect(2, 10, 32, 1, '#c9bda8');   // the board
+    const R = [[9, 4], [11, 4], [10, 5], [12, 5], [10, 6], [13, 6], [16, 4], [17, 4], [15, 5], [18, 5], [15, 6], [16, 6], [17, 6], [18, 6], [15, 7], [18, 7], [21, 4], [22, 4], [20, 5], [23, 5], [20, 6], [21, 6], [22, 6], [23, 6], [20, 7], [23, 7], [26, 4], [27, 4], [25, 5], [28, 5], [26, 6], [27, 6], [26, 7], [25, 7]];
+    for (const [x, y] of R) P.px(x, y, ink); P.rect(9, 7, 1, 1, ink); P.rect(12, 7, 1, 1, ink);   // R A C E in a rough hand
+    P.rect(4, 4, 3, 1, shoe); P.px(3, 5, shoe); P.px(7, 5, shoe); P.px(3, 6, shoe); P.px(7, 6, shoe); P.rect(31, 4, 3, 1, shoe); P.px(30, 5, shoe); P.px(34, 5, shoe);   // a horseshoe each end
+    if (!open) { P.rect(7, 18, 22, 2, woodLo); P.rect(7, 24, 22, 2, woodLo); P.rect(17, 12, 2, 16, woodLo); }   // the gate's bars, shut
+  });
+}
 // Build 360: a bottle of milk (16×16): a glass bottle, the milk white in it, a coloured cap
 export const milkIcon = () => sprite('milk-icon', 16, 16, P => {
   P.rect(5, 4, 6, 11, '#3a4a5a'); P.rect(6, 2, 4, 2, '#3a4a5a'); P.rect(6, 5, 4, 9, '#f6f4ee'); P.rect(6, 5, 1, 9, '#ffffff'); P.rect(9, 6, 1, 8, '#d9d5cb');

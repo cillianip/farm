@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 478,
+  build: 479,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -211,6 +211,11 @@ export const CONFIG = {
   // of her genes she shows by what she ate (oats, other grain, a star each, hungry; capped at `max`). Fit `fitDays` after a ride,
   // soft past `softDays`. `rideSpeed`: the walk on horseback.
   horses: { gate: 80000, perStable: 4, stablePrice: 10000, horsePrice: 5000, eats: 2, troughHolds: 30, radius: 3, room: 4, feedReach: 3, penMax: 300, foal: 0.12, foalNights: 12, growNights: 20, oldDays: 120, boughtAge: 30, bought: [0.3, 0.6], mutate: 0.15, mutateBy: 0.12, rareCoat: 0.06, potential: { oats: 1, grain: 0.85, star: 0.04, hungry: 0.55, max: 1.1 }, fitDays: 3, softDays: 7, rideSpeed: 1.7 },
+  // Build 479: the races (races.js). Fees and purses (purse = fee × purseMult, shared by place); lengths in track units;
+  // a horse runs `top` + `topS` × speed a second pushing, `cruise` of it settled, `empty` of it out of puff; stamina drains
+  // `drain` / (drainSt + stamina) a second pushing (× cover in cover, × soft.drain on soft going), recovers `recover` settled;
+  // a hot horse leaks `hot` × temper of a push when settled. Rivals' genes roll in `class`, their rating drifts `noise` a day.
+  races: { fees: { sprint: 200, middle: 400, long: 800 }, purseMult: 6, share: [0.6, 0.25, 0.15], lengths: { sprint: 320, middle: 460, long: 620 }, top: 10, topS: 6, cruise: 0.88, empty: 0.84, drain: 0.1, drainSt: 0.5, recover: 0.025, cover: 0.6, coverBehind: [0.4, 1.6], hot: 0.35, soft: { speed: 0.96, drain: 1.25 }, rival: { class: [0.3, 0.75], noise: 0.08 }, field: 5, gallop: { speed: 0.35, stamina: 0.4, temper: 0.2 } },
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 1, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12,
     boughtFeed: 1.2, roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,
     broody: 0.3, penMax: 160, crateHolds: 4, fencePack: 10, fencePrice: 30, gatePrice: 25,
