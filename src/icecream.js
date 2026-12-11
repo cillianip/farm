@@ -61,7 +61,7 @@ export function iceStop(state, x, y, auto = false) {
   const mW = milk.reduce((a, m) => a + salePrice(state, { kind: 'milk', species: m.species, q: m.q, made: state.minutes }) * m.qty, 0) / n;
   const fW = fruit.reduce((a, f) => a + salePrice(state, { species: f.species, q: f.q || 0 }) * f.qty, 0) / n, flav = fruit.reduce((a, f) => a + flavourOf(state, f.species) * f.qty * f.g, 0) / fruitG;
   const each = tubPrice(mW + CONFIG.kitchen.sugar.worth + fW, grade, flav, richOf(mW)), g = state.species[lead?.species]?.genome || {};
-  o.out = o.out || []; o.out.push({ name: `${state.species[lead?.species]?.name || 'Fruit'} ice cream`, grade, each, species: lead?.species, q: 0, colours: [[g.hue1 ?? 340, g.sat1 ?? 0.6, Math.max(0.6, g.light1 ?? 0.6)]], qty: n });
+  o.out = o.out || []; o.out.push({ name: `${state.species[lead?.species]?.name || 'Fruit'} ice cream`, grade, each, raw: r2(mW + CONFIG.kitchen.sugar.worth + fW), species: lead?.species, q: 0, colours: [[g.hue1 ?? 340, g.sat1 ?? 0.6, Math.max(0.6, g.light1 ?? 0.6)]], qty: n });
   return { ok: true, msg: auto ? 'Churned too long: grainy' : grade >= 4 ? `Smooth: ${n} ${n === 1 ? 'tub' : 'tubs'}` : `${textureWord(tex)[0].toUpperCase() + textureWord(tex).slice(1)}: ${n} ${n === 1 ? 'tub' : 'tubs'}` };
 }
 // left churning it runs on and goes grainy

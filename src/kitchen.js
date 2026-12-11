@@ -346,7 +346,7 @@ export function takeOff(state, x, y) {
   if (o.burnt) return fail('Burnt: scrape it out'); if (!started(o)) return fail('It hasn\'t cooked yet: turn the heat on');
   const J = judge(state, o), D = DISHES[J.dish]; if (!J.jars) return fail(`Too little for a ${D.jar}: ${D.perJar} crops make one`);
   o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; const soup = J.dish === 'soup';
-  o.ready = { ...bite(J), sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, jars: J.jars, note: J.note, colours: soup ? soupColours(state, o.pot) : potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species), ...(soup ? { made: Math.round(state.minutes) } : {}) };
+  o.ready = { ...bite(J), sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, raw: J.jars ? r2(J.raw / J.jars) : 0, jars: J.jars, note: J.note, colours: soup ? soupColours(state, o.pot) : potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species), ...(soup ? { made: Math.round(state.minutes) } : {}) };
   noteDish(state, J, J.jars, o.ready.colours, o.ready.from, soup ? { crops: partsOf(o.pot), blend: o.pot.some(p => p.blend) ? 1 : 0, water: Math.round(o.waterIn || o.water || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : (o.slowShare || 0) > 0 ? 2 : 3, mins: Math.round(o.allMins || 0) } : { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : 2, until: Math.round(o.done || 0) });
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} ${D.jar}s' worth, ${formatMoney(J.each)} each` };
 }
@@ -355,7 +355,7 @@ export function jarIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.ready; if (!R) return fail('Nothing ready to jar');
   const pack = DISHES[R.dish]?.jar || 'jar', words = pack === 'tub' ? ['tubs', 'ladled', 'Kitchen supplies sign'] : ['jars', 'jarred', 'Kitchen supplies sign'];
   const have = invs(state).reduce((a, inv) => a + inv.slots.reduce((b, it) => b + (it?.kind === pack ? it.qty : 0), 0), 0); if (!have) return fail(`No empty ${words[0]}: order some at the ${words[2]}`);
-  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, colours: R.colours, label: labelOf(state), ...biteOf(R), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
+  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, label: labelOf(state), ...biteOf(R), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
   let made = 0;
   while (made < R.jars && takeJar(state, pack)) { if (addItem(state.inventory, { ...dishIt })) { addItem(state.inventory, { kind: pack, qty: 1 }); break; } made++; }
   if (!made) return fail(`No pocket free for the ${words[0]}`);
@@ -539,7 +539,7 @@ export function addCroutons(state, x, y, slotIndex) {
   if (!croutonOk(it, state.minutes)) return fail('Too fresh: day-old bread makes croutons, fresh is for eating');
   const want = (o.ready ? Math.ceil(o.ready.jars / SO().crouton.tubs) : croutonsWanted(o)) - (o.croutons || 0); if (want <= 0) return fail('It has all the croutons it wants');
   const k = Math.min(want, it.qty); removeFromSlot(state.inventory, slotIndex, k); o.croutons = (o.croutons || 0) + k;
-  if (o.ready) { const J = judgeSoup(state, o); o.ready.each = J.each; o.ready.name = J.name; }
+  if (o.ready) { const J = judgeSoup(state, o); o.ready.each = J.each; o.ready.raw = J.jars ? r2(J.raw / J.jars) : 0; o.ready.name = J.name; }
   return { ok: true, msg: '', float: `+${k} croutons` };
 }
 // Build 266: the stick blender, from your pockets or the porch chest: everything in the pot goes smooth (gritty if it wasn't soft yet)

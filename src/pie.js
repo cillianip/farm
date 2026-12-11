@@ -162,4 +162,4 @@ export function notePie(state, J, d, colours) {
   e.made += J.pies; if (J.score > (e.score ?? -1)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; e.mix = { flour: J.n, water: r2(d.water || 0), salt: d.salt || 0, crops: partsOf(d.pie?.fill), jam: sum(d.pie?.jam), lid: J.lid, baked: Math.round(d.baked || 0), heat: Math.round((d.heatMins || 0) / Math.max(1, d.bakeMins || 1)) }; }
   e.last = Math.round(state.minutes); e.colours = colours; e.lid = J.lid; e.from = leadKinds(d.pie?.fill).map(it => it.species); pruneBook(state);
 }
-export const pieDish = (state, R) => ({ kind: 'dish', dish: 'pie', name: R.name, grade: R.grade, each: R.each, colours: R.colours, lid: R.lid, label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes });
+export const pieDish = (state, R) => ({ kind: 'dish', dish: 'pie', name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, lid: R.lid, label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes });

@@ -3045,7 +3045,7 @@ await test('Build 252: shelf life: cooked food ages wherever it lies and pays le
   s.inventory.slots = s.inventory.slots.map(() => null); give(loaf({ made: now() - 6 * D })); s.hunger = 20; assert.ok(S.isSpoiled(s.inventory.slots[0], now())); assert.equal(S.putInDcrate(s, 0, K.crate.x, K.crate.y).ok, false); s.inventory.slots[0] = { ...S.pieceOf(loaf({ made: now() - 6 * D }), 2) }; assert.equal(S.eat(s, 0).ok, false); assert.ok(S.addToCompost(s, 0, 1).ok); assert.equal(s.compost.inputs[0].species, null);
   s.inventory.slots[0] = S.pieceOf(loaf(), 2); const g1 = S.eat(s, 0).gain; s.hunger = 20; s.inventory.slots[0] = S.pieceOf(loaf({ made: now() - 2 * D }), 2); const g2 = S.eat(s, 0).gain; assert.ok(g2 < g1 && g2 > g1 * 0.6, 'stale fills less');
   // the van: 12 of a dish in full, less for older, frozen waits
-  s.minutes = (S.dayOf(s) - 1) * D + 18 * 60; const cr = tile(K.crate.x, K.crate.y).obj; cr.items = []; s.van.bed = [{ items: [loaf({ qty: 13 })] }]; let v = S.sleep(s).van; assert.ok(Math.abs(v.total - 126) < 0.01, '12 in full: ' + v.total);
+  s.minutes = (S.dayOf(s) - 1) * D + 18 * 60; const cr = tile(K.crate.x, K.crate.y).obj; cr.items = []; s.van.bed = [{ items: [loaf({ qty: 13 })] }]; let v = S.sleep(s).van; assert.ok(Math.abs(v.total - 127.6) < 0.01, '12 in full, the 13th its ingredients (40% stands in) plus 60% of the margin (Build 476): ' + v.total);
   s.minutes = (S.dayOf(s) - 1) * D + 18 * 60; s.van.bed = [{ items: [loaf({ made: now() - 2 * D + 120, qty: 2 }), loaf({ name: 'B', fz: now() + 6 * 60 })] }]; v = S.sleep(s).van; assert.ok(v.total < 20 && v.total > 14, 'older pays less ' + v.total); assert.equal(v.left, 1); assert.equal(s.van.bed.length, 0, 'the van went (Build 275: what fetched nothing is thrown away)');
   // overnight dough: rises at a fifth of the pace, and a plain loaf comes out Fine
   const wheat = CAT.seedSpecies(s, 'wheat'), dough = { shape: 'loaf', flour: [{ species: wheat.id, q: 0, qty: 12 }], water: 8, salt: 3, yeast: 2, knead: 100, proof: 58, riseMins: 138 }; s.inventory.slots = s.inventory.slots.map(() => null); R.slots = R.slots.map(() => null); give({ kind: 'tray', name: 'Wheat Loaf', dough, qty: 1 }); assert.ok(S.intoCold(s, X, Y, 0).ok);
@@ -5422,6 +5422,12 @@ await test('Build 475: a flock\'s ground is walked out from the door: nothing be
   tile(cx - 2, cy).obj = A; tile(cx + 2, cy).obj = B; s.beltRev = (s.beltRev || 0) + 1; assert.ok(S.roosterWith(s, cx - 2, cy, A), 'his rooster counts for her');
   let sat = false; for (let k = 0; k < 60 && !sat; k++) { S.henNight(s); s.minutes += 1440; if (A.sitting) { sat = true; assert.equal(A.sitting.dad.look, 2, 'the neighbour\'s rooster'); } if (!A.eggs.length) A.eggs = [{ species: grain, q: 0, qty: 3 }]; }
   assert.ok(sat, 'she sat'); CONFIG.hens.fox.chance = fox0;
+});
+await test('Build 476: the grocer cuts only the margin past the first 12 of a dish: the ingredients are always paid; a dish from before counts a share as ingredients', async () => {
+  const s = arm(newFarm(5)), V = await import('../src/van.js'), KD = CONFIG.kitchen.demand, jar = (qty, raw) => ({ kind: 'dish', dish: 'jam', name: 'Plum jam', grade: 3, each: 10, ...(raw != null ? { raw } : {}), colours: [[0, 0, 0]], made: s.minutes, qty });
+  const P = V.vanPrice(s, [jar(30, 4)]); assert.equal(P.count, 30); assert.equal(P.total, Math.round((12 * 10 + 12 * (4 + 0.6 * 6) + 6 * (4 + 0.4 * 6)) * 100) / 100, 'ingredients $4 always, the $6 margin cut');
+  assert.equal(V.vanPrice(s, [jar(30)]).total, Math.round((12 * 10 + 12 * (4 + 0.6 * 6) + 6 * (4 + 0.4 * 6)) * 100) / 100, 'no raw worth: rawShare stands in'); assert.equal(KD.rawShare, 0.4);
+  assert.equal(V.vanPrice(s, [jar(30, 12)]).total, 300, 'a dish worth less than went into it (Poor-ish) is never paid above its price');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

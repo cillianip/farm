@@ -324,21 +324,21 @@ export function breadOut(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail('Nothing in it'); if (o.burnt) return fail('Burnt: scrape it out'); if (!(o.tray.baked > 0)) return fail('It hasn\'t baked yet: turn the heat on');
   const d = o.tray; if (d.pie) return pieOut(state, o, d);   // Build 294
   const J = judgeBread(state, d); o.heat = 0; o.tray = null; state.lineRev = (state.lineRev || 0) + 1;
-  o.ready = { ...bite(J), dish: d.shape, name: J.name, grade: J.grade, each: J.each, bags: J.bags, made: state.minutes, note: J.note, colours: breadColours(state, d), from: lead(d.flour).concat(lead(d.extra)).map(it => it.species) };
+  o.ready = { ...bite(J), dish: d.shape, name: J.name, grade: J.grade, each: J.each, raw: J.bags ? r2(J.raw / J.bags) : 0, bags: J.bags, made: state.minutes, note: J.note, colours: breadColours(state, d), from: lead(d.flour).concat(lead(d.extra)).map(it => it.species) };
   noteBread(state, J, d, o.ready.colours, o.ready.from);
   return { ok: true, msg: J.grade ? `${GRADES[J.grade].word} ${J.name}: ${J.bags} to bag, ${formatMoney(J.each)} each` : `Poor ${J.name}: the grocer won't have it` };
 }
 // Build 294: a pie out of the oven, judged as a pie
 function pieOut(state, o, d) {
   const J = judgePie(state, d); o.heat = 0; o.tray = null; state.lineRev = (state.lineRev || 0) + 1;
-  o.ready = { ...bite(J), dish: 'pie', name: J.name, grade: J.grade, each: J.each, bags: J.pies, made: state.minutes, note: J.note, colours: pieColours(state, d), lid: J.lid, from: lead(d.pie.fill).map(it => it.species) };
+  o.ready = { ...bite(J), dish: 'pie', name: J.name, grade: J.grade, each: J.each, raw: J.pies ? r2(J.raw / J.pies) : 0, bags: J.pies, made: state.minutes, note: J.note, colours: pieColours(state, d), lid: J.lid, from: lead(d.pie.fill).map(it => it.species) };
   notePie(state, J, d, o.ready.colours);
   return { ok: true, msg: J.grade ? `${GRADES[J.grade].word} ${J.name}: ${J.pies} to box, ${formatMoney(J.each)} each` : `Poor ${J.name}: the grocer won't have it` };
 }
 export function bagIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.kind === 'oven' && o.ready; if (!R) return fail('Nothing ready to bag'); const pie = R.dish === 'pie', box = pie ? 'piebox' : 'breadbag';   // Build 294: pies go in pie boxes
   if (!toHand(state, box)) return fail(pie ? 'No pie boxes: order some at the Kitchen supplies sign' : 'No bread bags: order some at the Kitchen supplies sign');
-  const it = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, colours: R.colours, ...(R.lid ? { lid: R.lid } : {}), label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes, qty: 1 }; let made = 0;
+  const it = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, ...(R.lid ? { lid: R.lid } : {}), label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes, qty: 1 }; let made = 0;
   while (made < R.bags && takeOne(state, box)) { if (addItem(state.inventory, { ...it })) { addItem(state.inventory, { kind: box, qty: 1 }); break; } made++; }
   if (!made) return fail(pie ? 'No pocket free for the pies' : 'No pocket free for the bread'); R.bags -= made; if (!R.bags) o.ready = null;
   return { ok: true, msg: o.ready ? `${made} ${pie ? 'boxed' : 'bagged'}: ${o.ready.bags} more wait in the oven` : '', float: `${made} ${pie ? 'boxed' : 'bagged'}` };
