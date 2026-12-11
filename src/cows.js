@@ -185,7 +185,28 @@ export function markForButcher(state, x, y, i, way) {
   if (b.butcher === way) { delete b.butcher; return { ok: true, msg: 'Kept on the farm' }; }
   b.butcher = way; return { ok: true, msg: way === 'sell' ? `The butcher's lorry takes ${cowWord(state, b).toLowerCase() === 'bull' ? 'him' : 'her'} tonight: ${formatMoney(cowWorth(state, b))}` : `Cut tonight for ${formatMoney(cowWorth(state, b) * BF().fee)}; the beef comes back to the porch chest` };
 }
-// The night: the lorry takes the marked cattle. Sold: paid. Cut: the fee paid (or sold as they are, short of it), the cuts
+// Build 474: cattle come to the butcher's at the market on the forklift (three to the forks), as birds come in the barrow.
+// With it parked in the square, the counter lists them: sold as they are, or cut into beef for a fee, the cuts into your
+// pockets and what will not fit bought at the cut price. The lorry is gone.
+export const forkCattle = state => state.forklift?.thing?.kind === 'cattle' ? state.forklift.thing.bs || [] : [];
+const offForks = (state, i) => { const F = state.forklift, bs = forkCattle(state), b = bs[i]; if (!b || F.at !== 'market') return null; bs.splice(i, 1); if (!bs.length) F.thing = null; else F.thing.level = bs[0].look || 0; return b; };
+export function sellCow(state, i) {
+  const b = forkCattle(state)[i]; if (!b || state.forklift.at !== 'market') return fail(''); if (!asBeef(state, b)) return fail('Not fed on your farm yet: the butcher buys them fed');
+  const v = cowWorth(state, b); offForks(state, i);
+  state.money = Math.round((state.money + v) * 100) / 100; earn(state, 'butcher', v); state.stats.cattleSold = (state.stats.cattleSold || 0) + 1;
+  return { ok: true, msg: `The butcher pays ${formatMoney(v)} for the ${cowWord(state, b).toLowerCase()}`, float: `+${formatMoney(v)}` };
+}
+export function cutCow(state, i) {
+  const b = forkCattle(state)[i]; if (!b || state.forklift.at !== 'market') return fail(''); const m = asBeef(state, b); if (!m) return fail('Not fed on your farm yet: the butcher cuts them fed');
+  const v = beefValue(state, m), fee = Math.round(v * BF().fee * 100) / 100; if (state.money < fee) return fail(`The cutting is ${formatMoney(fee)}`);
+  const outs = BF().pieces.map(([k, n]) => ({ kind: 'meat', product: k, beef: 1, species: m.species, q: 0, level: m.level, ...(m.f ? { f: m.f } : {}), made: Math.round(state.minutes), qty: n }));
+  offForks(state, i); let over = 0;   // the cuts into your pockets; what will not fit he buys at the cut price, as the lorry did
+  for (const o of outs) { const left = addItem(state.inventory, o); if (left) over += Math.round(v * BF().cuts[o.product] * left * 100) / 100; }
+  over = Math.round(over * 100) / 100; if (over) earn(state, 'butcher', over);
+  state.money = Math.round((state.money - fee + over) * 100) / 100; state.stats.cattleCut = (state.stats.cattleCut || 0) + 1;
+  return { ok: true, msg: `Cut into beef: steaks, a roast, mince and bones, ${formatMoney(fee)}${over ? `. What would not fit in your pockets he bought for ${formatMoney(over)}` : ''}`, float: over > fee ? `+${formatMoney(over - fee)}` : `-${formatMoney(fee - over)}` };
+}
+// The night: the lorry takes the marked cattle (Build 474: no longer called). Sold: paid. Cut: the fee paid (or sold as they are, short of it), the cuts
 // into the porch chest; what doesn't fit he buys at the cut price.
 export function butcherLorry(state) {
   let sold = 0, cut = 0, pay = 0, fees = 0, over = 0; const day = cowDay(state);

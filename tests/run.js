@@ -1742,7 +1742,7 @@ await test('weight: pockets stack crops to 12 (a basket adds pockets: 7, then 10
   r = S.grabBarrow(s); assert.ok(r.ok && !s.barrow.held); s.player.x += 5; assert.equal(S.putInBarrow(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')).msg, 'Too far');
   assert.ok(S.isHeavy({ ...s, inventory: { ...s.inventory, slots: [{ kind: 'crop', species: carrot.id, qty: 36 }, { kind: 'crop', species: carrot.id, qty: 12 }, null, null, null] } }), 'heavy from 40 crops');
 });
-await test('the forklift: parks in the bay once the truck is here; get on, lift three crates with clicks, load the truck in one go, set one down; full crates only go on; the market leaves it behind', async () => {
+await test('the forklift: parks in the bay once the truck is here; get on, lift three crates with clicks, load the truck in one go, set one down; full crates only go on; the market takes it along (Build 474)', async () => {
   const { catalog, placeOrder } = await import('../src/catalog.js'); const s = arm(newFarm(1)); const Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], carrot = byName(s, 'Carrot'), T2 = CONFIG.truck, F = CONFIG.forklift;
   s.money = 9000; assert.equal(catalog(s).find(i => i.id === 'forklift').blocked, 'Needs the truck');
   s.crate.extensions = 3; assert.ok(placeOrder(s, 'truck').ok); S.sleep(s); S.collectParcels(s); assert.ok(placeOrder(s, 'forklift').ok); S.sleep(s); S.collectParcels(s);
@@ -1761,7 +1761,7 @@ await test('the forklift: parks in the bay once the truck is here; get on, lift 
   // an empty crate stays on the forks and is set down
   s.player.x = b.x0 + 2.5; s.player.y = b.y0 + 2.5; const had = s.forklift.crates.length; if (had) { r = S.forkDrop(s, b.x0 + 2, b.y0 + 2); assert.ok(r.ok, r.msg); assert.equal(s.forklift.crates.length, had - 1); assert.ok(S.isDcrate(tile(b.x0 + 2, b.y0 + 2))); }
   r = S.mountForklift(s); assert.ok(r.ok && !s.forklift.mounted); assert.equal(s.forklift.x, s.player.x - 0.5);
-  assert.ok(S.mountForklift(s).ok); const M = await import('../src/market.js'); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; assert.ok(M.depart(s, 'market').ok); assert.ok(!s.forklift.mounted, 'left behind');
+  assert.ok(S.mountForklift(s).ok); const M = await import('../src/market.js'); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60; assert.ok(M.depart(s, 'market').ok); assert.ok(s.forklift.mounted && s.forklift.going, 'Build 474: it comes along, like the barrow (it was left behind)');
 });
 await test('body and skin: a skin crosses apart from the shape (a ribbed carrot), the skin a shape always had is not in the id, and a blend can land past both parents', () => {
   const ca = G.WILD_BASES.carrot, pk = G.WILD_BASES.pumpkin;
@@ -4178,14 +4178,14 @@ await test('Build 360: cows: a barn on open grass, shut till the gate; each cow 
   // milk rides belts as a pile and keeps its age
   assert.equal(asPile({ kind: 'milk', species: corn.id, q: 0, made: 5, qty: 2 }).product, 'milk'); assert.equal(S.pileItem(asPile({ kind: 'milk', species: corn.id, q: 0, made: 5, qty: 2 })).made, 5);
 });
-await test('Build 361: the forklift lifts a cow off the pasture as she is and lets her into another barn with room; you cannot get off with her on the forks', async () => {
+await test('Build 361: the forklift lifts a cow off the pasture as she is and lets her into another barn with room; you can get off with her on the forks (Build 474)', async () => {
   const s = newFarm(5), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], corn = byName(s, 'Sweetcorn'); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 11 * 60;
   const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 5; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
   tile(bx, by).obj = { ...S.newBarn(), herd: [{ look: 4, born: 0, yield: 0.95, fed: { species: corn.id, q: 0 } }] }; tile(bx + 5, by).obj = S.newBarn(); s.beltRev = (s.beltRev || 0) + 1;
   s.forklift = S.makeForklift(bx, by + 1); s.player.x = bx + 0.5; s.player.y = by + 1.5; assert.ok(S.mountForklift(s).ok);
   const p = S.cowPos(s, bx, by, 0, S.grazeOf(s).get(by * Wd.w + bx)); s.player.x = p.x; s.player.y = p.y + 0.3;
   assert.ok(S.forkLiftCow(s, bx, by, 0).ok); assert.equal(tile(bx, by).obj.herd.length, 0); assert.equal(s.forklift.thing.kind, 'cattle');
-  assert.match(S.mountForklift(s).msg, /barn first/); s.player.x = bx + 5.5; s.player.y = by + 1.5; assert.match(S.forkSetThing(s, bx + 4, by).msg, /barn/);
+  assert.ok(S.mountForklift(s).ok, 'Build 474: you can get off with her on the forks'); assert.ok(S.mountForklift(s).ok); s.player.x = bx + 5.5; s.player.y = by + 1.5; assert.match(S.forkSetThing(s, bx + 4, by).msg, /barn/);
   assert.ok(S.forkSetThing(s, bx + 5, by).ok); const moved = tile(bx + 5, by).obj.herd[0]; assert.equal(moved.look, 4); assert.equal(moved.yield, 0.95, 'as she was'); assert.equal(s.forklift.thing, null); assert.ok(S.mountForklift(s).ok);
 });
 await test('Build 362: milk in the kitchen: a splash makes a soup creamy (a cream soup, named so), too sharp a soup curdles it, and in a dough it stands for water and softens the crumb; pies refuse it; the soup kettle and the mixer take it', async () => {
@@ -5382,6 +5382,22 @@ await test('Build 473: the sugar works sprite takes fill and sack levels; the pa
   const fs = await import('node:fs'), k = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(/export function sugarWorksSprite\(fill = 0, sack = 0, on = false\)/.test(k)); assert.ok(/sugarWorksSprite\(fill, sack, on\)/.test(game)); assert.ok(/a trickle of sugar/.test(game));
   assert.ok(/the next in \$\{Math\.max\(1, Math\.round\(\(1 - \(o\.prog \|\| 0\)\)/.test(ui), 'next sugar'); assert.ok(/way === 'cold' && !S\.shopOpen\(s\)/.test(ui), 'milk card');
+});
+await test('Build 474: the forklift goes to the market with cattle on its forks; the butcher\'s buys them off it; the lorry is gone', async () => {
+  const s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; const bx = X + 3, by = Y + 3;
+  for (let y = by - 4; y <= by + 5; y++) for (let x = bx - 4; x <= bx + 5; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  const grain = Object.keys(s.species)[0], mk = look => ({ look, born: S.cowDay(s) - 40, meals: 40, yield: 1, dn: 120, worth: 120, diet: {}, fed: { species: grain, q: 0 }, butcher: 'sell' });
+  tile(bx, by).obj = { kind: 'barn', herd: [mk(0), mk(1)], milk: [], feed: [] }; S.setBarnParts(s, bx, by); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  s.forklift = S.makeForklift(bx + 1, by + 3); s.player.x = bx + 1.5; s.player.y = by + 3.5; assert.ok(S.mountForklift(s).ok);
+  const lift = i => { const p = S.cowPos(s, bx, by, i, S.grazeOf(s).get(by * W.w + bx) || []); s.player.x = p.x; s.player.y = p.y + 0.5; s.forklift.x = p.x - 0.5; s.forklift.y = p.y; return S.forkLiftCow(s, bx, by, i); };
+  let r = lift(0); assert.ok(r.ok, r.msg); r = lift(0); assert.ok(r.ok, r.msg); assert.equal(S.forkCattle(s).length, 2); assert.equal(tile(bx, by).obj.herd.length, 0);
+  assert.ok(S.mountForklift(s).ok, 'off, the cattle stay on the forks'); assert.equal(S.forkCattle(s).length, 2); assert.ok(S.mountForklift(s).ok, 'on again');
+  r = S.travel(s, 'market'); assert.ok(r.ok, r.msg); assert.ok(s.market.at); assert.equal(s.forklift.at, 'market'); assert.ok(s.forklift.mounted, 'arrived on it');
+  const m0 = s.money, v = S.cowWorth(s, S.forkCattle(s)[0]); assert.ok(v > 0); r = S.sellCow(s, 0); assert.ok(r.ok, r.msg); assert.equal(s.money, Math.round((m0 + v) * 100) / 100); assert.equal(S.forkCattle(s).length, 1);
+  for (let k = 2; k < s.inventory.slots.length; k++) s.inventory.slots[k] = null; r = S.cutCow(s, 0); assert.ok(r.ok, r.msg); assert.equal(s.forklift.thing, null); assert.ok(s.inventory.slots.some(i => i?.kind === 'meat' && i.beef), 'beef in the pockets');
+  r = S.travel(s, 'farm'); assert.ok(r.ok, r.msg); assert.ok(!s.forklift.at, 'home with it'); assert.ok(s.forklift.mounted);
+  const s2 = arm(newFarm(6)), t2 = s2.world.tiles[(Y + 2) * s2.world.w + X + 2]; t2.obj = { kind: 'barn', herd: [mk(0)], milk: [], feed: [] }; s2.forklift = { ...S.makeForklift(X, Y), thing: { kind: 'cattle', level: 1, b: mk(1) } }; s2.build = 473; S.migrate(s2);
+  assert.ok(!t2.obj.herd[0].butcher, 'the lorry mark cleared'); assert.equal(S.forkCattle(s2).length, 1); assert.ok(!s2.forklift.thing.b, 'one beast on the forks as it was, as a list');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

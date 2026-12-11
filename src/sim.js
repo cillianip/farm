@@ -23,7 +23,7 @@ import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHe
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
 import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, foxWords } from './hens.js';
 export * from './hens.js';   // Build 316
-import { butcherLorry, newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn } from './cows.js';
+import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn } from './cows.js';
 export * from './cows.js';   // Build 360
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
@@ -271,6 +271,7 @@ export function migrate(state) {
     walk(state.world?.tiles); walk(state.inventory); walk(state.barrow); (state.carriedBirds?.birds || []).forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); }
   if ((state.build || 0) < 440 && state.cave?.open) for (let k = 0; k < (state.cave.rooms || 0); k++) openJoin(state, k);   // Build 440: the pillars between rooms cut away
   if ((state.build || 0) < 463) for (const sp of Object.values(state.species || {})) { const g = sp.genome; if (g && (g.spice || 0) >= 0.5 && !(g.corm >= 0.5)) { g.corm = 1; const f = makeSpecies(g); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; } }   // Build 463: saffron (and its spiced children) grows from a corm now, and sells for more
+  if ((state.build || 0) < 474) { const F = state.forklift; if (F?.thing?.kind === 'cattle' && F.thing.b && !F.thing.bs) { F.thing.bs = [F.thing.b]; delete F.thing.b; } if (state.world?.tiles) for (const { t } of barnTiles(state)) for (const b of t.obj.herd || []) delete b.butcher; }   // Build 474: cattle on the forks as a list; the lorry is gone, a beast marked for it stays
   if ((state.build || 0) < 467 && state.world?.tiles) for (const { x, y, t } of barnTiles(state)) if (!t.obj.big) { growBarn(state, x, y); state.beltRev = (state.beltRev || 0) + 1; }   // Build 467: barns grow to four tiles where there is grass for it
   if ((state.build || 0) < 440) { const H = {}; for (const g of Object.values(WILD_BASES)) if (g.habit) H[makeSpecies(g).id] = g.habit; for (const sp of Object.values(state.species || {})) if (H[sp.id] && !(sp.genome?.habit > 0)) sp.genome.habit = H[sp.id]; }   // Build 440: the wild barley, oats, rice and spinach a farm already has get their look
   if ((state.build || 0) < 427 && (state.lifetime || 0) >= CONFIG.kitchen.oldGate) state.kitchenEarly = true;   // Build 427: the kitchen opens at $30K now; a farm it had already shown itself to keeps it
@@ -2781,7 +2782,7 @@ export function putInBarrow(state, slotIndex, n = Infinity) {
 export function makeForklift(x, y) { return { x, y, crates: [], mounted: false }; }
 export function mountForklift(state) {
   const f = state.forklift; if (!f) return fail('No forklift');
-  if (f.mounted && f.thing?.kind === 'cattle') return fail('Let her into a barn first: click one with room');   // Build 361
+  // Build 474: cattle stay on the forks when you get off, as crates do (it said: let her into a barn first)
   if (f.mounted) { f.mounted = false; f.x = state.player.x - 0.5; f.y = state.player.y - 0.5; return { ok: true, msg: '', float: 'Off' }; }
   if (state.carrying) return fail('Put down what you carry first');
   if (state.barrow?.held) return fail('Let go of the barrow first');
@@ -2820,16 +2821,17 @@ export function forkLiftThing(state, x, y) {
 // Build 361: a cow (a bull, a calf) out at grass comes up onto the forks as she is, and goes into any barn with room
 export function forkLiftCow(state, bx, by, i) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const o = tileAt(state.world, bx, by)?.obj, b = o?.kind === 'barn' && o.herd[i]; if (!b) return fail('');
-  if (f.thing || f.crates.length) return fail('The forks are full'); if (!cowsOut(state)) return fail('The cattle are in the barn for the night');
+  if ((f.thing && f.thing.kind !== 'cattle') || f.crates.length) return fail('The forks are full'); if ((f.thing?.bs || []).length >= CONFIG.forklift.forks) return fail(`The forks take ${CONFIG.forklift.forks} cattle`);   /* Build 474: three abreast */ if (!cowsOut(state)) return fail('The cattle are in the barn for the night');
   const p = cowPos(state, bx, by, i, grazeOf(state).get(by * state.world.w + bx) || []); if (Math.hypot(p.x - state.player.x, p.y - state.player.y) > CONFIG.player.reach + 1.2) return fail('Too far');
-  f.thing = { kind: 'cattle', level: b.look || 0, b }; o.herd.splice(i, 1); state.beltRev = (state.beltRev || 0) + 1;
+  if (!f.thing) f.thing = { kind: 'cattle', level: b.look || 0, bs: [] }; f.thing.bs.push(b); o.herd.splice(i, 1); state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `Lifted the ${cowWord(state, b).toLowerCase()}` };
 }
 export function forkSetThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted || !f.thing) return fail('Nothing on the forks');
   if (!inReach(state, x, y)) return fail('Too far');
   if (f.thing.kind === 'cattle') { { const A = barnAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('She goes into a barn: click one with room');   // Build 361
-    if (o.herd.length >= CONFIG.cows.perBarn) return fail(`A barn houses ${CONFIG.cows.perBarn} cattle`); o.herd.push(Object.assign(f.thing.b, { inAt: state.minutes })); f.thing = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Into the barn' }; }
+    const bs = f.thing.bs || []; let n = 0; while (bs.length && o.herd.length < CONFIG.cows.perBarn) { o.herd.push(Object.assign(bs.shift(), { inAt: state.minutes })); n++; }   // Build 474: all that fit
+    if (!n) return fail(`A barn houses ${CONFIG.cows.perBarn} cattle`); if (!bs.length) f.thing = null; else f.thing.level = bs[0].look || 0; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: n === 1 ? 'Into the barn' : `${n} into the barn` }; }
   const o = f.thing, it = { kind: o.kind, qty: 1, ...(o.level != null ? { level: o.level } : {}) }, keep = state.inventory.slots, sel = state.selected;
   state.inventory.slots = [...keep, it]; let r;   // placed by the rules for a new one of its kind, from a pocket of its own, then swapped for the one on the forks
   try { r = useItem(state, keep.length, x, y); } finally { state.inventory.slots = keep; state.selected = sel; }
@@ -3073,7 +3075,7 @@ export function sleep(state, opts = {}) {
     tankTick(state);   // Build 358: no fuel truck any more: a tank is a store you fill by hand
     for (const { t } of objTiles(state, 'battery')) { t.obj.got = 0; t.obj.gave = 0; }   // the day's in and out, for its card
     for (const { x, y } of fuelTankTiles(state)) { const T = tankNights(state, x, y); if (T.gens && T.nights < 3) note('farm', `A fuel tank is low: ${T.nights === 0 ? 'less than a night' : T.nights === 1 ? 'one night' : T.nights + ' nights'} left for its generator.`); }
-    { const bl = butcherLorry(state); if (bl) { report.lorry = bl; D.sale = (D.sale || 0) + bl.pay + bl.over; note('farm', `The butcher's lorry took ${bl.sold + bl.cut === 1 ? 'a beast' : bl.sold + bl.cut + ' cattle'}${bl.pay ? `: +${formatMoney(bl.pay)}` : ''}${bl.cut ? `. The beef from ${bl.cut === 1 ? 'one' : bl.cut} is in the porch chest${bl.over ? ` (what didn't fit he bought: +${formatMoney(bl.over)})` : ''}` : ''}.`); } }   // Build 370
+    // Build 474: the butcher's lorry no longer calls: cattle go to the butcher's at the market on the forklift
     { const cn = cowNight(state); if (cn) { report.cows = cn;   // Build 360
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');

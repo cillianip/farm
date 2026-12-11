@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 474, lines: ["The forklift goes to the market: set off down the track sitting on it and it", "comes with you and what is on the forks, and waits in the square like the barrow", "The forks take three cattle. At the butcher's they are bought off the forks,", "or cut into beef: steaks, a roast, mince and bones, into your pockets", "The butcher's lorry is gone; a beast marked for it stays on the farm"] },
   { build: 473, lines: ["The sugar works shows its work: the beets go down, sugar trickles from the", "spout and the sack fills as it is made; its panel says when the next comes", "The stick blender's picture redrawn, upright", "Milk's card no longer reads as if the refrigerated truck were needed now"] },
   { build: 472, lines: ["Fixed: in co-op, How to make it came up blank for a friend", "A friend's parcel: clicking the crate now says whose it is and when it opens", "Jam's sugar is shown in grams as well as spoons (a spoon is 15 g)"] },
   { build: 471, lines: ["Fixed: at the big barn's doors you were too far to take the milk", "Fixed: in co-op, a friend's Show me and Show on the farm lit up the host's", "screen, not theirs"] },

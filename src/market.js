@@ -115,7 +115,7 @@ export function depart(state, dest) {
   // Build 143: no longer too late to go: the square shuts at six, but the Root Cellar under it never does
   if (dest === 'market') m.farmPos = { x: state.player.x, y: state.player.y, dir: state.player.dir };
   if (state.barrow?.held) state.barrow.going = true;   // Build 331: the barrow in your hands comes along (one let go of stays where it is)
-  if (state.forklift?.mounted) { state.forklift.mounted = false; state.forklift.x = state.player.x - 0.5; state.forklift.y = state.player.y - 0.5; }   // and so does the forklift
+  if (state.forklift?.mounted) state.forklift.going = true;   // Build 474: and the forklift you sit on, with what is on its forks (it used to be left behind)
   return { ok: true, msg: '' };
 }
 // Build 226: a night spent at the market (you passed out there): the square starts a fresh day round you, the stall shut
@@ -126,9 +126,10 @@ export function wakeHere(state) {
 // Build 289: shared: in co-op someone else is already at the market (arriving) or still there (leaving), so its day goes on
 // as it is (the shoppers, the stall, a bargain going): only this farmer comes or goes
 export function arrive(state, dest, shared = false) {
-  const B = state.barrow, bring = !!B?.held && !!B.going; if (B) delete B.going;
+  const B = state.barrow, bring = !!B?.held && !!B.going; if (B) delete B.going; const F = state.forklift, bringF = !!F?.mounted && !!F.going; if (F) delete F.going;
   arriveAt(state, dest, shared);
   if (bring) { if (dest === 'market') B.at = 'market'; else delete B.at; B.x = state.player.x - 0.5; B.y = state.player.y; B.dx = null; }   // Build 331: brought along, it stands where you arrive, in your hands
+  if (bringF) { if (dest === 'market') F.at = 'market'; else delete F.at; F.x = state.player.x - 0.5; F.y = state.player.y - 0.5; F.face = state.player.dir; }   // Build 474: the forklift under you, where you arrive
 }
 function arriveAt(state, dest, shared) {
   const m = ensureMarket(state);

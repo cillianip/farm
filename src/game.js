@@ -52,7 +52,8 @@ const T = CONFIG.tile * CONFIG.scale;   // CSS pixels per tile
 // Draw a sprite, mirrored left-to-right when `flip` (the forklift facing left)
 function drawFacing(ctx, img, x, y, w, h, flip) { if (!flip) return ctx.drawImage(img, x, y, w, h); ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, w, h); ctx.restore(); }
 const FLY_SECS = 0.65;
-const barrowHere = s => !!s.barrow && (s.barrow.at === 'market') === !!s.market?.at;   // Build 331: the barrow goes to the market with you, and can be left there
+const barrowHere = s => !!s.barrow && (s.barrow.at === 'market') === !!s.market?.at;
+const forkHere = s => !!s.forklift && (s.forklift.at === 'market') === !!s.market?.at;   // Build 474: the forklift goes to the market with you too, and can be left there   // Build 331: the barrow goes to the market with you, and can be left there
 // Build 405: a farmer's action as a guest sees it: it arrives some fifteen times a second; between packets it runs on at
 // its own pace (to its end, never past), so the bar and the swing go smoothly rather than in steps
 const liveAct = a => a && a.at != null ? { ...a, t: Math.min(a.dur, a.t + (performance.now() - a.at) / 1000) } : a;
@@ -634,7 +635,7 @@ export class Game {
     if (BP && s.carrying !== 'bench') out.push({ kind: 'bench', near: { ...BP, w: 1, h: 1 }, rect: [BP.x * 16, (BP.y + 1) * 16 - 26 + 2, 16, 24], label: ((s.breeder.result || s.breeder.result2) ? 'Take the seeds' : s.breeder.running ? 'Breeding, results in the morning' : s.breeder.a && s.breeder.b ? 'Ready to breed' : 'Breeding bench') + '  (E: open, hold: pick up)' });
     for (const CP of S.placedBins(s)) { const cp = CP.cp;   // Build 195: every bin
       out.push({ kind: 'compost', x: CP.x, y: CP.y, unit: cp, extra: !CP.main, near: { x: CP.x, y: CP.y, w: 1, h: 1 }, rect: [CP.x * 16, (CP.y + 1) * 16 - 20 + 1, 16, 19], label: (cp.ready ? (it && it.kind !== 'fert' ? 'Compost ready: empty hands to take it' : 'Take the compost') : cp.running ? 'Rotting down, ready by morning' : S.compostable(s, it) ? (S.compostCount(s, cp) >= S.compostCap(s) ? 'The bin is full' : 'Drop it in') : 'Compost bin') + '  (E: open, hold: pick up)' }); }
-    if (s.forklift && !s.market?.at) { const F = s.forklift; if (F.mounted) out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: 'Get off  (E)' }); else out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: F.crates.length ? `Forklift · ${F.crates.length} on the forks. Get on` : 'Get on the forklift' }); }
+    if (forkHere(s)) { const F = s.forklift; if (F.mounted) out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: 'Get off  (E)' }); else out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: F.crates.length ? `Forklift · ${F.crates.length} on the forks. Get on` : F.thing?.kind === 'cattle' ? `Forklift · ${F.thing.bs?.length || 0} cattle on the forks. Get on` : 'Get on the forklift' }); }
     if (barrowHere(s)) out.push(this.barrowHit(s, it));
     const Ch = B.chest; out.push({ kind: 'chest', near: Ch, rect: [Ch.x * 16 - 1, (Ch.y + 1) * 16 - 15, 18, 15], label: it && it.kind !== 'tool' ? `Put away  (E: open)` : 'Chest  (E: open)' });
     for (const { x, y, t } of S.chestTiles(s)) out.push({ kind: 'fchest', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16 - 1, (y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : t.obj.label?.text ? `Field chest "${t.obj.label.text}"` : 'Field chest') + '  (E: open, hold: pick up)' });
@@ -1764,15 +1765,7 @@ export class Game {
     { const BP = S.objectPos(s, 'bench'); if (BP && s.carrying !== 'bench') { const st = s.breeder.running ? 2 : s.breeder.a || s.breeder.b ? 1 : 0; drawables.push({ y: BP.y + 1, draw: () => { ctx.drawImage(benchSprite(st, Math.floor(now / 350) % 2), BP.x * T - cx, (BP.y + 1) * T - cy - 28 * CONFIG.scale, T, 28 * CONFIG.scale); if ((s.breeder.result || s.breeder.result2)) { const sp = s.species[(s.breeder.result || s.breeder.result2).species], u = CONFIG.scale; if (sp) ctx.drawImage(seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1), BP.x * T - cx + 3 * u, (BP.y + 1) * T - cy - 24 * u, 10 * u, 8 * u); } } }); } }
     for (const CP of bins) { const lv = S.compostLevel(s, CP.cp); drawables.push({ y: CP.y + 1, draw: () => ctx.drawImage(compostSprite(lv), CP.x * T - cx, (CP.y + 1) * T - cy - 20 * CONFIG.scale, T, 20 * CONFIG.scale) }); }
     this.pushBarrow(ctx, s, cx, cy, drawables);
-    if (s.forklift && !s.forklift.mounted && s.forklift.by == null) { const F = s.forklift, u = CONFIG.scale; drawables.push({ y: F.y + 1, draw: () => { const left = F.face === 'left', fx0 = Math.round(F.x * T) - cx, fy0 = Math.round((F.y + 1) * T) - cy - 20 * u;
-      const thingIcon = F.thing ? itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species) : null;   // Build 225: a machine left on the forks
-      if (F.face === 'down' || F.face === 'up') { const crate = (i, y) => crateAt(ctx, crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true, S.isBin(F.crates[i]) ? 2 : S.crateSize(s)), fx0 + 3.5 * u, y, 9 * u, 8 * u);
-        if (thingIcon) ctx.drawImage(thingIcon, fx0 + 2.5 * u, F.face === 'up' ? fy0 - 8 * u : fy0 + 8 * u, 11 * u, 11 * u);
-        if (F.face === 'up') for (let i = 0; i < F.crates.length; i++) crate(i, fy0 - 5 * u - i * 5 * u);
-        ctx.drawImage(forkliftSprite(F.face), fx0, fy0, T, 20 * u);
-        if (F.face === 'down') { ctx.drawImage(forkliftMastSprite(), fx0, fy0, T, 20 * u); for (let i = 0; i < F.crates.length; i++) crate(i, fy0 + 11 * u - i * 6 * u); }
-        return; }
-      drawFacing(ctx, forkliftSprite(), fx0, fy0, T, 20 * u, left); if (thingIcon) ctx.drawImage(thingIcon, Math.round(F.x * T) - cx + (left ? -5 : 10) * u, Math.round((F.y + 1) * T) - cy - 12 * u, 11 * u, 11 * u); for (let i = 0; i < F.crates.length; i++) crateAt(ctx, crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true, S.isBin(F.crates[i]) ? 2 : S.crateSize(s)), Math.round(F.x * T) - cx + (left ? -4 : 11) * u, Math.round((F.y + 1) * T) - cy - 8 * u - i * 6 * u, 9 * u, 8 * u); } }); }
+    this.pushForklift(ctx, s, cx, cy, drawables);   // Build 474: the parked forklift, here or at the market
     { const Ch = BUILDINGS.chest, u = CONFIG.scale, open = this.ui.openPanel?.key === 'chest' && this.ui.chestOpen === s.chest; drawables.push({ y: Ch.y + 1, draw: () => { ctx.drawImage(chestSprite(open), Ch.x * T - cx - u, (Ch.y + 1) * T - cy - 15 * u, 18 * u, 16 * u); if (!open) this.drawSign(s.chest, Ch.x * T - cx, (Ch.y + 1) * T - cy - 15 * u); } }); }
     const Cr = BUILDINGS.crate, crateLevel = S.crateCount(s) >= s.crate.capacity ? 2 : S.crateCount(s) > 0 ? 1 : 0;
     if (s.truck && s.parcels?.length) { const Sg = BUILDINGS.sign, u = CONFIG.scale; drawables.push({ y: Sg.y + 1.02, draw: () => ctx.drawImage(parcelSprite(), Sg.x * T - cx + 2 * u, (Sg.y + 1) * T - cy - 10 * u + Math.round(Math.sin(now / 300)) * u, 12 * u, 10 * u) }); }   // parcels wait at the foot of the sign once the crate is gone
@@ -2171,7 +2164,7 @@ export class Game {
         const A = this.forkAnim, ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, list = A?.kind === 'load' && !A.flown ? A.crates : F.thing ? [F.thing] : F.crates;
         // L: the carriage's height in pixels: 2 when carrying, from the ground when it has just lifted, up to 9 at the truck's bed
         const L = Math.round(!A ? 2 : A.kind === 'lift' ? 2 * ez(A.t / FORK.lift) : 2 + 7 * (A.flown ? 1 - ez((A.t - FORK.rise) / (FORK.load - FORK.rise)) : ez(A.t / FORK.rise)));
-        const crate = (i, x, y) => list[i] === F.thing && F.thing ? ctx.drawImage(itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species), x - 1 * u0, y - (L - 2) * u0 - 3 * u0, 11 * u0, 11 * u0) : crateAt(ctx, crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true, S.isBin(list[i]) ? 2 : S.crateSize(s)), x, y - (L - 2) * u0, 9 * u0, 8 * u0);   // Build 225: a machine rides as its icon
+        const crate = (i, x, y) => list[i] === F.thing && F.thing ? this.drawForkThing(ctx, s, F, x - 1 * u0, y - (L - 2) * u0 - 3 * u0, 11 * u0, 11 * u0) : crateAt(ctx, crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true, S.isBin(list[i]) ? 2 : S.crateSize(s)), x, y - (L - 2) * u0, 9 * u0, 8 * u0);   // Build 225: a machine rides as its icon
         if (F.face === 'down') {   // toward you: the driver behind the mast, the crates on the forks in front
           ctx.drawImage(forkliftSprite('down'), fx, py + 2 * u0, T, 20 * u0); ctx.drawImage(spr, 0, 0, 16, 14, fx, py - 3 * u0, T, 14 * u0); ctx.drawImage(forkliftMastSprite(), fx, py + 2 * u0, T, 20 * u0);
           for (let i = 0; i < list.length; i++) crate(i, fx + 3.5 * u0, py + 13 * u0 - i * 6 * u0); return;
@@ -2189,7 +2182,7 @@ export class Game {
         const fy = py + 19 * u0 - L * u0, mx = fx + (left ? 2 : 12) * u0, tx = fx + (left ? -5 : 12) * u0;
         ctx.fillStyle = '#5c6273'; ctx.fillRect(mx, fy - 7 * u0, 2 * u0, 8 * u0); ctx.fillStyle = '#8b93a6'; ctx.fillRect(mx + (left ? u0 : 0), fy - 7 * u0, u0, 7 * u0);   // the carriage on the mast
         ctx.fillStyle = '#c2c8d6'; ctx.fillRect(tx, fy, 9 * u0, u0); ctx.fillStyle = '#5c6273'; ctx.fillRect(tx, fy + u0, 9 * u0, u0);   // the forks
-        for (let i = 0; i < list.length; i++) { if (list[i] === F.thing && F.thing) ctx.drawImage(itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species), fx + (left ? -7 : 12) * u0, fy - 9 * u0, 11 * u0, 11 * u0); else crateAt(ctx, crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true, S.isBin(list[i]) ? 2 : S.crateSize(s)), fx + (left ? -6 : 13) * u0, fy - 8 * u0 - i * 6 * u0, 9 * u0, 8 * u0); } return;   // Build 361: a machine (or a cow) rides side on as its icon, not as a crate
+        for (let i = 0; i < list.length; i++) { if (list[i] === F.thing && F.thing) this.drawForkThing(ctx, s, F, fx + (left ? -7 : 12) * u0, fy - 9 * u0, 11 * u0, 11 * u0); else crateAt(ctx, crateSprite(S.dcrateCount(list[i]) ? 1 : 0, true, S.isBin(list[i]) ? 2 : S.crateSize(s)), fx + (left ? -6 : 13) * u0, fy - 8 * u0 - i * 6 * u0, 9 * u0, 8 * u0); } return;   // Build 361: a machine (or a cow) rides side on as its icon, not as a crate
       }
       if ((S.isTired(s) || (doze && (now - E.at) % 1000 > 500)) && !s.carrying && !p.sit) {   // worn out: the head sinks a pixel into the shoulders, and a drop of sweat (Build 338: sleepy, it nods)
         ctx.drawImage(spr, 0, 10, 16, PLAYER_H - 10, px, py + 10 * u0, T, (PLAYER_H - 10) * u0);
@@ -2751,6 +2744,7 @@ export class Game {
     if (this.coop?.visiting) { const p = this.state.player; this.ui.hideHover(); this.ui.closePanel(); p.sit = null; this.keys.clear(); this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, start: { x: p.x, y: p.y }, to: this.stairsDoor(dir), done: false, remote: true }; this.sound.play('move'); return; }   // Build 289: the host takes a guest through the door   // Build 343: the guest walks into it on their own screen first; the host is asked in the dark
     if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir))) { this.ui.toast('Put down what you carry first'); return; }
     if (this.state.barrow?.held && this.state.market?.at) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
+    if (this.state.forklift?.mounted && this.state.market?.at) { const F = this.state.forklift, p = this.state.player; F.mounted = false; F.x = p.x - 0.5; F.y = p.y - 0.5; }   // Build 474: so does the forklift
     { const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
       if (shut) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(shut); } return; } }
     const s = this.state, p = s.player, door = this.stairsDoor(dir);
@@ -2876,6 +2870,22 @@ export class Game {
   // The market scene: the square under the trees, the fountain, three stalls across the top, the shoppers on their round, you.
   // Build 92: drawn in front of you pushing toward the camera, behind you pushing away, beside you otherwise (Build 331:
   // where it is, the farm or the market square)
+  // Build 474: the parked forklift, drawn where it is (the farm or the market square, like the barrow), what is on its forks with it
+  pushForklift(ctx, s, cx, cy, drawables) {
+    if (forkHere(s) && !s.forklift.mounted && s.forklift.by == null) { const F = s.forklift, u = CONFIG.scale; drawables.push({ y: F.y + 1, draw: () => { const left = F.face === 'left', fx0 = Math.round(F.x * T) - cx, fy0 = Math.round((F.y + 1) * T) - cy - 20 * u;
+      const thingIcon = !!F.thing, drawThing = (x, y, w, h) => this.drawForkThing(ctx, s, F, x, y, w, h);   // Build 225: a machine left on the forks (Build 474: cattle each as theirs)
+      if (F.face === 'down' || F.face === 'up') { const crate = (i, y) => crateAt(ctx, crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true, S.isBin(F.crates[i]) ? 2 : S.crateSize(s)), fx0 + 3.5 * u, y, 9 * u, 8 * u);
+        if (thingIcon) drawThing(fx0 + 2.5 * u, F.face === 'up' ? fy0 - 8 * u : fy0 + 8 * u, 11 * u, 11 * u);
+        if (F.face === 'up') for (let i = 0; i < F.crates.length; i++) crate(i, fy0 - 5 * u - i * 5 * u);
+        ctx.drawImage(forkliftSprite(F.face), fx0, fy0, T, 20 * u);
+        if (F.face === 'down') { ctx.drawImage(forkliftMastSprite(), fx0, fy0, T, 20 * u); for (let i = 0; i < F.crates.length; i++) crate(i, fy0 + 11 * u - i * 6 * u); }
+        return; }
+      drawFacing(ctx, forkliftSprite(), fx0, fy0, T, 20 * u, left); if (thingIcon) drawThing(Math.round(F.x * T) - cx + (left ? -5 : 10) * u, Math.round((F.y + 1) * T) - cy - 12 * u, 11 * u, 11 * u); for (let i = 0; i < F.crates.length; i++) crateAt(ctx, crateSprite(S.dcrateCount(F.crates[i]) ? 1 : 0, true, S.isBin(F.crates[i]) ? 2 : S.crateSize(s)), Math.round(F.x * T) - cx + (left ? -4 : 11) * u, Math.round((F.y + 1) * T) - cy - 8 * u - i * 6 * u, 9 * u, 8 * u); } }); }
+  }
+  drawForkThing(ctx, s, F, x, y, w, h) {   // Build 474: a machine as its icon; cattle each as theirs, up to three on the forks
+    const u = CONFIG.scale; if (F.thing.kind !== 'cattle') { ctx.drawImage(itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species), x, y, w, h); return; }
+    const bs = F.thing.bs || []; for (let k = bs.length - 1; k >= 0; k--) ctx.drawImage(itemSprite({ kind: 'cattle', level: bs[k].look || 0, qty: 1 }, s.species), x + k * 2 * u, y - k * 3 * u, w, h);
+  }
   pushBarrow(ctx, s, cx, cy, drawables) {
     if (!barrowHere(s)) return;
     if (s.barrow.held && s.barrow.dx == null) placeBarrow(s.barrow, s.player);   // just arrived with it: in your hands, the way you face
@@ -2983,6 +2993,7 @@ export class Game {
     }
     this.pushPrints(ctx, cx, cy, drawables);
     this.pushBarrow(ctx, s, cx, cy, drawables);   // Build 331: brought along
+    this.pushForklift(ctx, s, cx, cy, drawables);   // Build 474: and the forklift
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);   // Build 289: co-op friends in the same place
     drawables.sort((a, b) => a.y - b.y);

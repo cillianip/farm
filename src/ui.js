@@ -3685,11 +3685,7 @@ export class UI {
         // Build 468: her name over her numbers, as a hen's; the butcher's lorry behind one button, so selling is never a slip
         card.appendChild(el('div', 'hen-name', `${S.coatName(b)} ${S.cowWord(s, b).toLowerCase()}`)); card.appendChild(el('div', 'hen-tag', `${S.cowKg(b)} kg · ${S.cowAge(s, b)} ${S.cowAge(s, b) === 1 ? 'day' : 'days'}${b.calf || S.isBull(b) ? '' : ` · milks ${Math.round(S.yieldOf(b) * 100)}%`}`));
         if (S.parentsOfCow(b)) card.title = S.parentsOfCow(b);
-        if (!b.calf && S.asBeef(s, b)) { const bs = el('div', 'hen-btns cow-btns'), w = S.cowWorth(s, b), open = this.barnPick === `${x},${y},${bi}`;
-          if (b.butcher) { card.appendChild(el('div', 'hen-tag warn', b.butcher === 'sell' ? `to the butcher tonight: ${formatMoney(w)}` : 'cut into beef tonight')); const bb = el('button', 'small', 'Keep her'); if (S.isBull(b)) bb.textContent = 'Keep him'; bb.onclick = () => this.cz('markForButcher', [x, y, bi, b.butcher], r => done(r), 'S'); bs.appendChild(bb); }
-          else if (!open) { const bb = el('button', 'small', 'Butcher...'); bb.title = 'Send to the butcher\'s lorry tonight: sold as is, or cut into beef'; bb.onclick = () => { this.barnPick = `${x},${y},${bi}`; this.refresh(); }; bs.appendChild(bb); }
-          else { for (const [way, word, tip] of [['sell', `Sell ${formatMoney(w)}`, 'The butcher\'s lorry takes it tonight and pays as it is'], ['cut', 'Beef', `Cut tonight for ${formatMoney(w * CONFIG.beef.fee)}: steaks, a roast, mince and bones to the porch chest`]]) { const bb = el('button', 'small', word); bb.title = tip; bb.onclick = () => { this.barnPick = null; this.cz('markForButcher', [x, y, bi, way], r => done(r), 'S'); }; bs.appendChild(bb); } const no = el('button', 'small', '×'); no.title = 'Never mind'; no.onclick = () => { this.barnPick = null; this.refresh(); }; bs.appendChild(no); }
-          card.appendChild(bs); }   // Build 370: to the butcher's lorry tonight
+        if (!b.calf && S.asBeef(s, b)) card.appendChild(el('div', 'hen-tag', `${formatMoney(S.cowWorth(s, b))} at the butcher's: lift ${S.isBull(b) ? 'him' : 'her'} with the forklift and drive to the market`));   // Build 474: the lorry is gone
         row.appendChild(card); });
       body.appendChild(row);
       const hi = s.inventory.slots.findIndex(it => it?.kind === 'cow' || it?.kind === 'bull'); if (hi >= 0 && v.cows < CW.perBarn) { const r = el('div', 'coop-row'), b = el('button', 'primary small', `Move in the ${s.inventory.slots[hi].kind} you have`); b.onclick = () => this.cz('addCow', [hi, x, y], r2 => done(r2), 'S'); r.appendChild(b); body.appendChild(r); }
@@ -3713,9 +3709,9 @@ export class UI {
     const s = this.state, g = this.game, BC = CONFIG.butcher, per = BC.cuts.breast * 2 + BC.cuts.leg * 2 + BC.cuts.bones;
     const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.2, r.float[0] === '+' ? '#f6c453' : '#e0604a'); } this.refresh(); };
     this.show("The butcher's", body => {
-      body.appendChild(el('div', 'pc-note', '"Bring me your birds in their crates. I buy them as they are, or I cut them for you: whole, or in pieces, two breasts, two legs and the bones for stock. Cut meat fetches more, by the cart or the truck."'));
+      body.appendChild(el('div', 'pc-note', '"Bring me your birds in their crates, and your cattle on the forklift. I buy them as they are, or I cut them for you: a bird whole or in pieces, two breasts, two legs and the bones for stock; a beast into steaks, a roast, mince and bones. Cut meat fetches more, by the cart or the truck."'));
       const lots = S.birdStacks(s);   // Build 336: crates of birds, each bird as it is
-      if (!lots.length) body.appendChild(el('div', 'muted', `No birds with you${s.barrow?.at === 'market' ? ' or in the barrow' : ''}. Pick them up at the coop into a crate in your arms, four to a crate; the barrow takes six crates to the market.`));
+      if (!lots.length && !S.forkCattle(s).length) body.appendChild(el('div', 'muted', `No birds or cattle with you${s.barrow?.at === 'market' ? ' or in the barrow' : ''}. Pick them up at the coop into a crate in your arms, four to a crate; the barrow takes six crates to the market.`));
       for (const { from, slot, birds } of lots) {
         const v = S.lotWorth(s, birds), fee = S.lotFee(s, birds), row = el('div', 'butch-row'), unfed = birds.some(b => !b.fed);
         row.appendChild(this.pslot({ kind: 'bcrate', birds, qty: 1 }, s.species, {}));
@@ -3729,6 +3725,13 @@ export class UI {
         if (unfed) [b1, b2, b3].forEach(b => { b.disabled = true; });
         row.appendChild(bs); body.appendChild(row);
       }
+      if (s.forklift?.at === 'market') S.forkCattle(s).forEach((cow, i) => {   // Build 474: the cattle on the forklift parked outside: sold as they are, or cut into beef
+        const m = S.asBeef(s, cow), v = S.cowWorth(s, cow), BF = CONFIG.beef, fee = Math.round(v * BF.fee * 100) / 100, cuts = Math.round(v * BF.pieces.reduce((a, [k, n]) => a + BF.cuts[k] * n, 0) * 100) / 100, row = el('div', 'butch-row'), him = S.isBull(cow);
+        const cv = document.createElement('canvas'), img = cowSprite(cow.look || 0, 0, him ? 'bull' : 'cow'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(img, 0, 0); cv.style.width = `${img.width * 2}px`; cv.style.height = `${img.height * 2}px`; cv.style.imageRendering = 'pixelated'; row.appendChild(cv);
+        const info = el('div', 'butch-info'); info.appendChild(el('div', '', `On the forklift: ${S.coatName(cow)} ${S.cowWord(s, cow).toLowerCase()}, ${S.cowKg(cow)} kg`));
+        info.appendChild(el('div', 'muted', !m ? 'Not fed on your farm yet: the butcher takes them fed.' : `${formatMoney(v)} as ${him ? 'he' : 'she'} is · cut for ${formatMoney(fee)}: steaks, a roast, mince and bones, ${formatMoney(cuts)}`)); row.appendChild(info);
+        const bs = el('div', 'butch-btns'), b1 = el('button', 'small primary', `Sell for ${formatMoney(v)}`), b2 = el('button', 'small', 'Cut into beef'); b1.onclick = () => this.cz('sellCow', [i, 0], r => done(r, 'coins'), 'S'); b2.onclick = () => this.cz('cutCow', [i, 0], r => done(r, 'scoop'), 'S'); if (!m) [b1, b2].forEach(b => { b.disabled = true; }); bs.append(b1, b2); row.appendChild(bs); body.appendChild(row);
+      });
     }, 'butcher');
   }
   openSettings() {

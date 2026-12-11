@@ -26,6 +26,7 @@ export const inButcher = state => !!state.market?.at && state.market.room === 'b
 export function goButcher(state) {
   const m = ensureMarket(state); if (!m.at || m.room !== 'square') return fail('');
   if (state.carrying && state.carrying !== 'birds') return fail('Put down what you carry first');   // a crate of birds comes in with you
+  if (state.forklift?.mounted) { const F = state.forklift; F.mounted = false; F.x = state.player.x - 0.5; F.y = state.player.y - 0.5; }   // Build 474: it waits outside, with the cattle on its forks
   m.room = 'butcher'; state.player.sit = null; state.player.x = BUTCHER.door.x; state.player.y = BUTCHER.door.y; state.player.dir = 'up';
   return { ok: true, msg: '' };
 }
