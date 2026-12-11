@@ -11,7 +11,7 @@ import { tileAt, isCleared } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
-import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay, pickTile, shareGround } from './hens.js';
+import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay, pickTile, shareGround, reachFrom, doorsOf } from './hens.js';
 import { formatMoney, earn } from './economy.js';
 
 const C = () => CONFIG.cows;
@@ -75,10 +75,10 @@ export function herdsOf(state) {
   const w = state.world, key = `${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`, c = ROAM.get(state); if (c?.key === key && c.w === w) return c;
   const used = new Set(), map = new Map(), herd = new Map(), R = C().radius, barns = barnTiles(state);
   for (const { x, y } of barns) { const bk = y * w.w + x; if (herd.has(bk)) continue; const pen = pastureFrom(state, x, y); if (!pen) continue;
-    const F = { pen: true, barns: barns.filter(q => pen.has(q.y * w.w + q.x)), tiles: [...pen].filter(k => roamable(state, k % w.w, Math.floor(k / w.w))) };
+    const F = { pen: true, barns: barns.filter(q => pen.has(q.y * w.w + q.x)), tiles: reachFrom(state, doorsOf(x, y, tileAt(w, x, y)?.obj?.big ? 2 : 1, tileAt(w, x, y)?.obj?.big ? 2 : 1), (nx, ny) => pen.has(ny * w.w + nx)) };   // Build 475: the pasture's grass they can walk to
     for (const q of F.barns) { herd.set(q.y * w.w + q.x, F); map.set(q.y * w.w + q.x, F.tiles); } for (const k of F.tiles) used.add(k); }
   // Build 469: barns in the open whose grass overlaps share it, as the coops'
-  const open = barns.filter(({ x, y }) => !herd.has(y * w.w + x)).map(q => { const reach = [], B = q.t.obj.big ? 1 : 0; for (let dy = -R; dy <= R + B; dy++) for (let dx = -R; dx <= R + B; dx++) { const k = (q.y + dy) * w.w + q.x + dx; if ((dx || dy) && !used.has(k) && roamable(state, q.x + dx, q.y + dy)) reach.push(k); } return { q, reach }; });
+  const open = barns.filter(({ x, y }) => !herd.has(y * w.w + x)).map(q => { const B = q.t.obj.big ? 1 : 0; return { q, reach: reachFrom(state, doorsOf(q.x, q.y, 1 + B, 1 + B), (nx, ny) => nx >= q.x - R && nx <= q.x + R + B && ny >= q.y - R && ny <= q.y + R + B, used) }; });   // Build 475: walked out from the door
   for (const F of shareGround(open)) { const G = { pen: false, barns: F.members, tiles: F.tiles }; for (const q of F.members) { herd.set(q.y * w.w + q.x, G); map.set(q.y * w.w + q.x, F.tiles); } }
   const out = { key, w, map, herd }; ROAM.set(state, out); return out;
 }

@@ -89,14 +89,26 @@ export function shareGround(list) {
   const groups = new Map(); list.forEach(({ q, reach }, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, { members: [], tiles: [], seen: new Set() }); const g = groups.get(r); g.members.push(q); for (const k of reach) if (!g.seen.has(k)) { g.seen.add(k); g.tiles.push(k); } });
   return [...groups.values()].map(({ members, tiles }) => ({ members, tiles }));
 }
+// Build 475: the ground is walked out from the door, tile to tile over open grass, never across a fence, a belt, a bed
+// or a tree line: a square round the coop took in grass a bird could not get to (beyond a fence that closes no pen, past
+// a row of beds), and with no way to it she walked straight through whatever lay between. `inside`: where she may go;
+// `avoid`: ground already another flock's
+export function reachFrom(state, starts, inside, avoid = null) {
+  const w = state.world, seen = new Set(), out = [], q = [];
+  const take = (x, y) => { const k = y * w.w + x; if (seen.has(k) || x < 0 || x >= w.w || y < 0 || y >= w.h || avoid?.has(k) || !inside(x, y) || !roamable(state, x, y)) return; seen.add(k); q.push(k); out.push(k); };
+  for (const [x, y] of starts) take(x, y);
+  for (let i = 0; i < q.length; i++) { const k = q[i], x = k % w.w, y = Math.floor(k / w.w); take(x + 1, y); take(x - 1, y); take(x, y + 1); take(x, y - 1); }
+  return out;
+}
+export const doorsOf = (x, y, w = 1, h = 1) => { const out = []; for (let dy = -1; dy <= h; dy++) for (let dx = -1; dx <= w; dx++) if (dx < 0 || dy < 0 || dx >= w || dy >= h) out.push([x + dx, y + dy]); return out; };   // the tiles round a thing, corners too, where its animals step out
 export function flocksOf(state) {
   const w = state.world, key = `${state.beltRev || 0}:${Math.floor((state.minutes || 0) / 10)}`, c = ROAM.get(state); if (c?.key === key && c.w === w) return c;
   const used = new Set(), map = new Map(), flock = new Map(), R = H().radius, coops = coopTiles(state);
   for (const { x, y } of coops) { const ck = y * w.w + x; if (flock.has(ck)) continue; const pen = penFrom(state, x, y); if (!pen) continue;
-    const F = { pen: true, coops: coops.filter(q => pen.has(q.y * w.w + q.x)), tiles: [...pen].filter(k => roamable(state, k % w.w, Math.floor(k / w.w))) };
+    const F = { pen: true, coops: coops.filter(q => pen.has(q.y * w.w + q.x)), tiles: reachFrom(state, doorsOf(x, y), (nx, ny) => pen.has(ny * w.w + nx)) };   // Build 475: the pen's grass she can walk to
     for (const q of F.coops) { flock.set(q.y * w.w + q.x, F); map.set(q.y * w.w + q.x, F.tiles); } for (const k of F.tiles) used.add(k); }
   // Build 469: coops in the open whose grass overlaps share it, as a pen without the fence (it went to the one set down first)
-  const open = coops.filter(({ x, y }) => !flock.has(y * w.w + x)).map(q => { const reach = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const k = (q.y + dy) * w.w + q.x + dx; if ((dx || dy) && !used.has(k) && roamable(state, q.x + dx, q.y + dy)) reach.push(k); } return { q, reach }; });
+  const open = coops.filter(({ x, y }) => !flock.has(y * w.w + x)).map(q => ({ q, reach: reachFrom(state, doorsOf(q.x, q.y), (nx, ny) => Math.abs(nx - q.x) <= R && Math.abs(ny - q.y) <= R, used) }));   // Build 475: walked out from the door
   for (const F of shareGround(open)) { const G = { pen: false, coops: F.members, tiles: F.tiles }; for (const q of F.members) { flock.set(q.y * w.w + q.x, G); map.set(q.y * w.w + q.x, F.tiles); } }
   const out = { key, w, map, flock }; ROAM.set(state, out); return out;
 }
@@ -293,7 +305,7 @@ export function henNight(state) {
       if (hashString(`lay${x},${y},${i},${day}`) % 1000 >= layOf(b) * (pastBest(state, b) ? HC.oldLay : 1) * 1000) return;   // Build 337: her laying gene (and age)
       // Build 370: she sits on an egg left in the nest: take them all and none hatch
       const silkie = o.hens.some(q => q.gift === 'brood' && !q.chick);   // Build 442: with a silkie in the coop she is the one who sits, and more often
-      if (!o.sitting && left > 0 && eggsIn(o) > 0 && o.hens.length < HC.perCoop && (!silkie || b.gift === 'brood') && roosterWith(state, x, y, o) && hashString(`brood${x},${y},${day}`) % 100 < (silkie ? HC.gift.broody : HC.broody) * 100) { const F = flockAt(state, x, y), dads = (F.pen ? F.coops.map(q => q.t.obj) : [o]).flatMap(c => c.hens.filter(r => isRooster(r) && !r.chick)), dad = dads[hashString(`dad${x},${y},${day}`) % dads.length];
+      if (!o.sitting && left > 0 && eggsIn(o) > 0 && o.hens.length < HC.perCoop && (!silkie || b.gift === 'brood') && roosterWith(state, x, y, o) && hashString(`brood${x},${y},${day}`) % 100 < (silkie ? HC.gift.broody : HC.broody) * 100) { const F = flockAt(state, x, y), dads = (F.coops.length ? F.coops.map(q => q.t.obj) : [o]).flatMap(c => c.hens.filter(r => isRooster(r) && !r.chick)), dad = dads[hashString(`dad${x},${y},${day}`) % dads.length];   // Build 475: coops sharing open ground share their roosters too (469), so the father is found there as well (it looked only in a pen and crashed)
         const egg = o.eggs[0], n = b.gift === 'brood' ? Math.max(1, Math.min(HC.gift.clutch, left, eggsIn(o), HC.perCoop - o.hens.length)) : 1, first = { species: egg.species, q: egg.q || 0 }; for (let k = 0; k < n; k++) { const e = o.eggs[0]; e.qty--; left--; if (!e.qty) o.eggs.shift(); }
         o.sitting = { ...first, ...(n > 1 ? { n } : {}), ...(b.gift === 'brood' ? { silkie: true } : {}), nights: 0, mum: { look: b.look || 0, lay: layOf(b) }, dad: { look: dad.look || 0, lay: layOf(dad) } }; return; }   // Build 336: natural: a rooster about, room for a chick, and now and then
       if (eggsIn(o) >= HC.nestHolds) { full++; return; }
