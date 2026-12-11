@@ -152,6 +152,13 @@ export function horseNight(state) {
   }
   return hungry || cramped || born || grown ? { hungry, cramped, born, grown } : null;
 }
+// Build 481: the riding school: how a horse leaves the farm. A grown horse goes for a small fee, kindly, and is gone;
+// she never dies, and she is never meat
+export function toRidingSchool(state, x, y, i) {
+  const o = tileAt(state.world, x, y)?.obj, h = o?.kind === 'stable' && o.horses[i]; if (!h) return fail(''); if (h.foal) return fail('Too young: the school takes them grown');
+  o.horses.splice(i, 1); const fee = H().schoolFee; state.money = Math.round((state.money + fee) * 100) / 100; state.stats.horsesSchooled = (state.stats.horsesSchooled || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: `The ${horseWord(state, h).toLowerCase()} goes to the riding school: $${fee}, and a good home`, float: `+$${fee}` };
+}
 // ---------- riding: a faster walk round the farm, and work that keeps her fit ----------
 export const ridden = state => state.riding?.h || null;
 export function mountHorse(state, x, y, i) {

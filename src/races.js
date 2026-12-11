@@ -9,7 +9,7 @@ import { CONFIG } from './config.js';
 import { hashString } from './rng.js';
 import { earn, formatMoney } from './economy.js';
 import { dayOf, weatherToday } from './sim.js';
-import { feedFactor, horseCoat, horseWord, isStallion, horseDay } from './horses.js';
+import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest } from './horses.js';
 
 const RC = () => CONFIG.races;
 const fail = msg => ({ ok: false, msg });
@@ -19,7 +19,10 @@ export const STABLES = [{ id: 'oak', name: 'Hollow Oak', silks: '#2f6f3e' }, { i
 const NAMES = ['Ember', 'Quickwater', 'Marigold', 'Tallow', 'Nightjar', 'Brambling', 'Hearth', 'Sixpence', 'Whistler', 'Coppice', 'Larkrise', 'Dunlin', 'Sorrel', 'Tinder', 'Flint'];
 // Build 480: jockeys for hire. Each rides to a style with some luck; his name and his line are for you to read what you
 // like into. He takes `jockeyCut` of what the horse wins, on top of his fee
-export const JOCKEYS = [
+// Build 481: the roster is made for each farm (names, styles and lines put together from parts, each with a twist of
+// his own on the style and his own luck), and turns over: a jockey retires after a career and a new name takes his place.
+// JOCKEYS_OLD are the first six, kept for old saves that already hired them; `jockeysOf` is the roster
+export const JOCKEYS_OLD = [
   { id: 'pike', name: 'Tom Pike', style: 'front', line: 'Goes off like a shot and dares them to catch him.', fee: 60 },
   { id: 'ashby', name: 'Nell Ashby', style: 'late', line: 'Sits quiet, then comes with a rush. Never hurries.', fee: 90 },
   { id: 'crane', name: 'Wat Crane', style: 'steady', line: 'Rides every race the same. Reliable, they say.', fee: 70 },
@@ -27,15 +30,42 @@ export const JOCKEYS = [
   { id: 'holt', name: 'Jory Holt', style: 'front', line: 'Hates being behind. Hates it.', fee: 50 },
   { id: 'vesey', name: 'Ada Vesey', style: 'steady', line: 'Counts the furlongs under her breath.', fee: 140 }];
 export const STYLE_WORDS = { front: 'a front runner', late: 'a late burst', steady: 'steady all the way' };
-export const jockeyOf = id => JOCKEYS.find(j => j.id === id) || null;
+const FIRSTS = ['Tom', 'Nell', 'Wat', 'Mab', 'Jory', 'Ada', 'Kit', 'Bea', 'Hal', 'Pim', 'Rue', 'Dax', 'Wren', 'Oti', 'Lark', 'Sol', 'Fen', 'Ivy', 'Ned', 'Tam'];
+const LASTS = ['Pike', 'Ashby', 'Crane', 'Dew', 'Holt', 'Vesey', 'Marrow', 'Quill', 'Tansy', 'Brook', 'Sedge', 'Ward', 'Finch', 'Hobb', 'Rook', 'Sayer', 'Coil', 'Thorne', 'Nettle', 'Grice'];
+const OPENERS = { front: ['Goes off like a shot', 'Wants the lead by the first post', 'Hates being behind', 'Breaks fast and never looks back', 'Sets the pace and dares them'], late: ['Sits quiet, then comes with a rush', 'Never hurries', 'Waits, and waits, and waits', 'Rides the last furlong like it is the only one', 'Comes from the clouds'], steady: ['Rides every race the same', 'Counts the furlongs under her breath', 'Keeps a clock in his head', 'Neither hurries nor dawdles', 'Even as a millpond'] };
+const HABITS = ['Talks to the horse the whole way round.', 'Chews a straw to the line.', 'Will not ride on a Tuesday, they say.', 'Sings under his breath.', 'Hums.', 'Never looks at the board.', 'Reads the going with a stick.', 'Swears by oats.', 'Wears the same gloves since a boy.', 'Keeps a feather in the cap.', 'Says little.', 'Laughs at the start.'];
+const mkJockey = (seed, n, day) => { const key = `jockey${seed}:${n}`, st = ['front', 'late', 'steady'][Math.floor(roll(key, 's') * 3)], f = FIRSTS[Math.floor(roll(key, 'f') * FIRSTS.length)], l = LASTS[Math.floor(roll(key, 'l') * LASTS.length)];
+  return { id: `j${n}`, name: `${f} ${l}`, style: st, fee: 50 + Math.round(roll(key, 'fee') * 10) * 10, line: `${OPENERS[st][Math.floor(roll(key, 'o') * OPENERS[st].length)]}. ${HABITS[Math.floor(roll(key, 'h') * HABITS.length)]}`, twist: { e: r2(roll(key, 'te') * 2 - 1), k: r2(roll(key, 'tk') * 2 - 1), keep: r2(roll(key, 'tp') * 2 - 1) }, luck: r2(0.6 + roll(key, 'lu') * 0.8), since: day, rides: 0, wins: 0, career: Math.round(RC().career * (0.7 + roll(key, 'c') * 0.6)) }; };
+// the roster: six riding, made once, and turned over as careers end (a new name in the old one's place)
+export function jockeysOf(state) {
+  const R = ensureRaces(state), day = dayOf(state); if (!R.roster) { R.roster = [0, 1, 2, 3, 4, 5].map(n => mkJockey(state.seed || 1, n, day)); R.rosterN = 6; }
+  R.roster.forEach((j, i) => { if (day - j.since >= j.career) { R.retired = (R.retired || []).concat([`${j.name} (${j.rides} ${j.rides === 1 ? 'ride' : 'rides'}, ${j.wins} ${j.wins === 1 ? 'win' : 'wins'})`]).slice(-6); R.roster[i] = mkJockey(state.seed || 1, R.rosterN++, day); } });
+  return R.roster;
+}
+export const jockeyOf = (id, state = null) => (state ? jockeysOf(state).find(j => j.id === id) : null) || JOCKEYS_OLD.find(j => j.id === id) || null;
 // his plan for the ride: his style, with the day's luck in it
-export const jockeyPlan = (j, key) => { const l = k => roll(key, k) * 2 - 1, L = RC().jockeyLuck; return j.style === 'front' ? { early: 5 + l('e') * 2 * L, kick: 0.62 + l('k') * 0.15 * L, keep: 0.2 } : j.style === 'late' ? { early: 0, kick: 0.58 + l('k') * 0.15 * L, keep: 0.5 } : { early: 1.5 + l('e') * L, kick: 0.5 + l('k') * 0.12 * L, keep: 0.35 }; };
+export const jockeyPlan = (j, key) => { const l = k => roll(key, k) * 2 - 1, L = RC().jockeyLuck * (j.luck ?? 1), t = j.twist || { e: 0, k: 0, keep: 0 }; return j.style === 'front' ? { early: 5 + t.e * 1.5 + l('e') * 2 * L, kick: 0.62 + t.k * 0.06 + l('k') * 0.15 * L, keep: 0.2 + t.keep * 0.05 } : j.style === 'late' ? { early: 0, kick: 0.58 + t.k * 0.06 + l('k') * 0.15 * L, keep: 0.5 + t.keep * 0.1 } : { early: 1.5 + t.e * 0.8 + l('e') * L, kick: 0.5 + t.k * 0.05 + l('k') * 0.12 * L, keep: 0.35 + t.keep * 0.08 }; };   // Build 481: his own twist on the style, his own luck
 export const COURSES = [{ id: 'sprint', name: 'The Sprint', word: 'a sprint' }, { id: 'middle', name: 'The Mile', word: 'a middle-distance race' }, { id: 'long', name: 'The Stayers', word: 'a long race' }];
 // the town's stables and their horses, once, from the farm's seed: hidden genes round a class, a coat, a name
 export function ensureRaces(state) {
   if (state.races) return state.races;
-  const seed = state.seed || 1, [a, z] = RC().rival.class, stables = STABLES.map((st, i) => ({ id: st.id, horses: [0, 1, 2].map(k => { const key = `rival${seed}:${st.id}:${k}`, g = {}; for (const gk of ['speed', 'stamina', 'temper']) g[gk] = r2(a + (z - a) * roll(key, gk)); return { id: `${st.id}${k}`, name: NAMES[(i * 3 + k) % NAMES.length], look: Math.floor(roll(key, 'look') * 6), genes: g, form: [] }; }) }));
-  state.races = { stables, ran: {}, results: [], record: { runs: 0, wins: 0, places: 0, won: 0 } }; return state.races;
+  const seed = state.seed || 1, day = dayOf(state), stables = STABLES.map((st, i) => ({ id: st.id, n: 3, horses: [0, 1, 2].map(k => mkRival(seed, st.id, i * 3 + k, k, day - Math.floor(roll(`rival${seed}:${st.id}:${k}`, 'age') * 60))) }));
+  state.races = { stables, ran: {}, results: [], record: { runs: 0, wins: 0, places: 0, won: 0 }, season: {} }; return state.races;
+}
+const mkRival = (seed, stId, nameIx, n, born) => { const key = `rival${seed}:${stId}:${n}`, [a, z] = RC().rival.class, g = {}; for (const gk of ['speed', 'stamina', 'temper']) g[gk] = r2(a + (z - a) * roll(key, gk)); return { id: `${stId}${n}`, name: NAMES[nameIx % NAMES.length], look: Math.floor(roll(key, 'look') * 6), genes: g, form: [], born, retires: RC().rival.days[0] + Math.round(roll(key, 'ret') * (RC().rival.days[1] - RC().rival.days[0])) }; };
+// Build 481: the town's horses age: past her days one retires and a new one of the stable's comes through, so the field
+// you race against changes over the seasons
+export function refreshStables(state) {
+  const R = ensureRaces(state), day = dayOf(state), seed = state.seed || 1;
+  R.stables.forEach((st, si) => st.horses.forEach((h, k) => { if (h.born != null && day - h.born >= (h.retires || 90)) { const n = st.n ?? 3; st.n = n + 1; R.gone = (R.gone || []).concat([`${h.name} of ${STABLES[si].name}`]).slice(-5); st.horses[k] = mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 10)); } }));
+  return R;
+}
+export const seasonKey = state => Math.floor(dayOf(state) / RC().seasonDays);
+// Build 481: your main rivals: the stables placed nearest you this season (points for first, second, third in races you
+// were in), their best horse named
+export function rivalsBoard(state) {
+  const R = ensureRaces(state), day = dayOf(state), pts = (R.season || {})[seasonKey(state)] || {};
+  return STABLES.map((st, i) => { const horses = R.stables[i].horses, best = horses.slice().sort((a, b) => ratingOf(b.genes, b.id, day) - ratingOf(a.genes, a.id, day))[0]; return { ...st, points: pts[st.id] || 0, best: best?.name || '', form: best ? formWord(best.form) : '-' }; }).sort((a, b) => b.points - a.points);
 }
 export const rivalOf = (state, id) => { for (const st of ensureRaces(state).stables) for (const h of st.horses) if (h.id === id) return { ...h, stable: STABLES.find(q => q.id === st.id) }; return null; };
 // a horse's rating today: her genes weighed, drifting a little day to day (no formula to learn)
@@ -43,7 +73,7 @@ export const ratingOf = (g, key = '', day = 0) => r2(0.5 * g.speed + 0.35 * g.st
 export const goingToday = state => weatherToday(state)?.rain ? 'soft' : 'firm';
 // today's meeting: the three races, each with five rivals drawn for the day
 export function meeting(state) {
-  const R = ensureRaces(state), day = dayOf(state), all = R.stables.flatMap(st => st.horses.map(h => ({ ...h, stable: STABLES.find(q => q.id === st.id) }))), going = goingToday(state);
+  const R = refreshStables(state), day = dayOf(state), all = R.stables.flatMap(st => st.horses.map(h => ({ ...h, stable: STABLES.find(q => q.id === st.id) }))), going = goingToday(state);
   return COURSES.map((c, ci) => { const picked = [], pool = all.slice(); for (let k = 0; k < RC().field && pool.length; k++) picked.push(pool.splice(Math.floor(roll(`field${state.seed}:${day}:${c.id}`, k) * pool.length), 1)[0]);
     const rated = picked.map(h => ({ ...h, rating: ratingOf(h.genes, h.id, day) })), sum = rated.reduce((s, h) => s + Math.exp(6 * h.rating), 0);
     return { ...c, len: RC().lengths[c.id], going, fee: RC().fees[c.id], purse: RC().fees[c.id] * RC().purseMult, ran: !!R.ran[`${day}:${c.id}`], bets: (R.bets || {})[`${day}:${c.id}`] || [], field: rated.map(h => ({ ...h, oddsNum: oddsNum(Math.exp(6 * h.rating) / sum), odds: oddsWord(Math.exp(6 * h.rating) / sum) })) }; });
@@ -67,13 +97,13 @@ export function entrants(state) {
 export function startRace(state, raceId, i, jockeyId = null) {
   const F = state.forklift, watch = i == null, h = watch ? null : F?.at === 'market' && F.thing?.kind === 'horses' ? F.thing.bs?.[i] : null; if (!watch && !h) return fail('Bring a horse on the forklift: it waits in the square');
   if (watch && raceId === 'gallop') return fail(''); if (h?.foal) return fail('Too young to race: a foal'); const day = dayOf(state); if (h && h.ran === day && raceId !== 'gallop') return fail('She has run today: one race a day');
-  const J = jockeyId ? jockeyOf(jockeyId) : null; if (jockeyId && !J) return fail(''); if (J && state.money < J.fee + (RC().fees[raceId] || 0)) return fail(`${J.name} rides for ${formatMoney(J.fee)}, on top of the entry`);
+  const J = jockeyId ? jockeyOf(jockeyId, state) : null; if (jockeyId && !J) return fail(''); if (J && state.money < J.fee + (RC().fees[raceId] || 0)) return fail(`${J.name} rides for ${formatMoney(J.fee)}, on top of the entry`);
   const race = raceId === 'gallop' ? { id: 'gallop', name: 'The gallop', len: RC().lengths.sprint, going: goingToday(state), fee: 0, purse: 0, field: [{ id: 'oldtom', name: 'Old Tom', look: 5, genes: RC().gallop, stable: { id: 'course', name: 'the course', silks: '#c9b36a' } }] } : meeting(state).find(c => c.id === raceId);
   if (!race) return fail(''); if (race.ran) return fail('That race has been run today'); if (state.money < race.fee) return fail(`The entry is ${formatMoney(race.fee)}`);
   if (race.fee && !watch) state.money = r2(state.money - race.fee); if (J) state.money = r2(state.money - J.fee); if (raceId !== 'gallop') ensureRaces(state).ran[`${day}:${raceId}`] = true; if (h) { if (raceId !== 'gallop') h.ran = day; h.worked = horseDay(state); }
   const C = RC(), soft = race.going === 'soft', mk = (g, show, you, name, silks, ref) => ({ name, silks, ref, you, top: (C.top + C.topS * g.speed * show) * (soft ? C.soft.speed : 1), st: g.stamina, temper: g.temper, x: 0, stam: 1, v: 0, done: null, pushing: false, pushed: 0, cover: 0, coverT: 0, emptyAt: null, plan: null });
   const horses = race.field.map((r, k) => ({ ...mk(r.genes, 1, false, r.name, r.stable.silks, r.id), plan: { early: roll(`plan${day}:${r.id}`, 'early') * 3, kick: 0.55 + roll(`plan${day}:${r.id}`, 'kick') * 0.3, keep: 0.25 + roll(`plan${day}:${r.id}`, 'keep') * 0.3 } }));
-  if (h) { const me = mk(h.genes, feedFactor(state, h), true, `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}`, '#f0c040', null); if (J) { me.auto = true; me.plan = jockeyPlan(J, `jockey${day}:${J.id}:${i}`); } horses.push(me); }
+  if (h) { const me = mk(h.genes, feedFactor(state, h) * (horsePastBest(state, h) ? RC().oldShow : 1), true, `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}`, '#f0c040', null); if (J) { me.auto = true; me.plan = jockeyPlan(J, `jockey${day}:${J.id}:${i}`); } horses.push(me); }
   return { ok: true, msg: '', race: { id: race.id, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: -3, horses, you: h ? horses.length - 1 : -1, hi: h ? i : null, jockey: J ? J.id : null, done: false, order: null, soft } };
 }
 // a step of the race: you push or settle; each rival rides to its plan; cover behind another horse spares stamina
@@ -96,10 +126,11 @@ export function stepRace(R, push, dt) {
 const rivalPush = (h, R) => { const p = h.plan, frac = h.x / R.len; return (R.t < p.early) || frac >= p.kick || h.stam > 1 - p.keep * 0.3 && frac > 0.2 && roll(`${h.ref}${Math.floor(R.t)}`, 'burst') < 0.08; };
 // the race run: the purse by place, the horse's record and the town's form kept, and a line on how you rode
 export function settleRace(state, R) {
-  if (!R.done) return fail(''); const me = R.you >= 0 ? R.horses[R.you] : null, place = me ? R.order.indexOf(me) + 1 : 0, C = RC(), day = dayOf(state), Rs = ensureRaces(state), J = R.jockey ? jockeyOf(R.jockey) : null;
+  if (!R.done) return fail(''); const me = R.you >= 0 ? R.horses[R.you] : null, place = me ? R.order.indexOf(me) + 1 : 0, C = RC(), day = dayOf(state), Rs = ensureRaces(state), J = R.jockey ? jockeyOf(R.jockey, state) : null;
   const share = R.purse && me ? [C.share[0], C.share[1], C.share[2]][place - 1] || 0 : 0, pay = r2(R.purse * share * (J ? 1 - C.jockeyCut : 1));
   if (pay) { state.money = r2(state.money + pay); earn(state, 'races', pay); }
-  if (J) { const jr = (Rs.jockeys || (Rs.jockeys = {}))[J.id] || (Rs.jockeys[J.id] = { rides: 0, wins: 0 }); jr.rides++; if (place === 1) jr.wins++; }
+  if (J) { const jr = (Rs.jockeys || (Rs.jockeys = {}))[J.id] || (Rs.jockeys[J.id] = { rides: 0, wins: 0 }); jr.rides++; if (place === 1) jr.wins++; if (J.rides != null) { J.rides++; if (place === 1) J.wins++; } }
+  if (me && R.id !== 'gallop') { const sk = seasonKey(state), S2 = (Rs.season || (Rs.season = {}))[sk] || (Rs.season[sk] = {}); R.order.forEach((o, k) => { if (o.ref && k < 3) { const stId = o.ref.replace(/\d+$/, ''); S2[stId] = (S2[stId] || 0) + (3 - k); } }); }   // Build 481: the season's points, for the rivals board
   const bets = (Rs.bets || {})[`${day}:${R.id}`] || [], won = []; let betPay = 0; for (const b of bets) { if (R.order[0]?.ref === b.ref) { const p = r2(b.stake * (b.odds + 1)); betPay = r2(betPay + p); won.push(`${b.name} at ${b.odds}/1: +${formatMoney(p)}`); } } if (betPay) { state.money = r2(state.money + betPay); earn(state, 'bets', betPay); } if (Rs.bets) delete Rs.bets[`${day}:${R.id}`];   // Build 480: the bookie pays on the winner
   const F = state.forklift, h = F?.thing?.kind === 'horses' ? F.thing.bs?.[R.hi] : null; if (h) { const rec = h.rec || (h.rec = { runs: 0, wins: 0, places: 0 }); if (R.id !== 'gallop') { rec.runs++; if (place === 1) rec.wins++; else if (place <= 3) rec.places++; } }
   if (R.id !== 'gallop' && me) { Rs.record.runs++; if (place === 1) Rs.record.wins++; else if (place <= 3) Rs.record.places++; Rs.record.won = r2(Rs.record.won + pay); }

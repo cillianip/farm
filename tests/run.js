@@ -5476,15 +5476,26 @@ await test('Build 480: a jockey rides her to his style for a fee and a cut; a be
   const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
   const mare = { look: 0, born: 0, genes: { speed: 0.95, stamina: 0.9, temper: 0.2 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
   s.market = { ...(s.market || {}), at: true, room: 'square' }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } };
-  const J = RA.JOCKEYS[1], m0 = s.money, r = RA.startRace(s, 'sprint', 0, J.id); assert.ok(r.ok, r.msg); assert.equal(m0 - s.money, RC.fees.sprint + J.fee, 'the entry and his fee'); const R = r.race, me = R.horses[R.you]; assert.ok(me.auto && me.plan, 'he rides');
+  const J = RA.jockeysOf(s)[1], m0 = s.money, r = RA.startRace(s, 'sprint', 0, J.id); assert.ok(r.ok, r.msg); assert.equal(m0 - s.money, RC.fees.sprint + J.fee, 'the entry and his fee'); const R = r.race, me = R.horses[R.you]; assert.ok(me.auto && me.plan, 'he rides');
   let n = 0; while (!R.done && n++ < 6000) RA.stepRace(R, false, 0.05); assert.ok(R.done); assert.ok(me.pushed > 0.5, 'he pushed her, you did nothing'); const res = RA.settleRace(s, R); assert.ok(res.ok); assert.equal(res.jockey, J.name); assert.ok(/rode her/.test(res.line));
-  if (res.place === 1) assert.equal(res.pay, Math.round(R.purse * RC.share[0] * (1 - RC.jockeyCut) * 100) / 100, 'his cut off the purse'); assert.equal(s.races.jockeys[J.id].rides, 1);
+  if (res.place === 1) assert.equal(res.pay, Math.round(R.purse * RC.share[0] * (1 - RC.jockeyCut) * 100) / 100, 'his cut off the purse'); assert.equal(s.races.jockeys[J.id].rides, 1); assert.equal(J.rides, 1);
   // the bookie: a bet on the mile's favourite, the race watched with no horse of yours
   const M = RA.meeting(s), mile = M[1], fav = mile.field.reduce((a, b) => b.rating > a.rating ? b : a), fi = mile.field.indexOf(fav), m1 = s.money, b = RA.placeBet(s, 1, fi, 1); assert.ok(b.ok, b.msg); assert.equal(m1 - s.money, RC.stakes[1]); assert.equal(RA.meeting(s)[1].bets.length, 1);
   const w = RA.startRace(s, 'middle', null); assert.ok(w.ok, w.msg); assert.equal(w.race.you, -1, 'watching'); assert.equal(w.race.horses.length, RC.field); assert.equal(s.money, m1 - RC.stakes[1], 'nothing to enter when you watch');
   n = 0; while (!w.race.done && n++ < 6000) RA.stepRace(w.race, false, 0.05); const m2 = s.money, wr = RA.settleRace(s, w.race); assert.ok(wr.ok); assert.equal(wr.place, 0);
   if (wr.order[0].name === fav.name) { assert.equal(wr.betPay, Math.round(RC.stakes[1] * (fav.oddsNum + 1) * 100) / 100, 'paid at the odds'); assert.equal(s.money, Math.round((m2 + wr.betPay) * 100) / 100); } else { assert.equal(wr.betPay, 0); assert.equal(s.money, m2); }
   assert.ok(!RA.meeting(s)[1].bets.length, 'the bet settled'); assert.ok(!RA.placeBet(s, 1, 0, 0).ok, 'no bets on a race run');
+});
+await test('Build 481: a roster of jockeys made for the farm, retiring in time; the town\'s horses age and change; the rivals board; the riding school; past her best', async () => {
+  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  const J = RA.jockeysOf(s); assert.equal(J.length, 6); assert.ok(J.every(j => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(j.name) && RA.STYLE_WORDS[j.style] && j.line.length > 10 && j.fee >= 50 && j.career > 30)); assert.ok(new Set(J.map(j => j.name)).size >= 5, 'names of their own');
+  const s2 = arm(newFarm(6)); s2.seed = (s.seed || 1) + 1; assert.notEqual(RA.jockeysOf(s2).map(j => j.name).join(), J.map(j => j.name).join(), 'another farm, other jockeys');
+  const first = J[0].name; s.minutes += 1440 * (J[0].career + 1); const J2 = RA.jockeysOf(s); assert.notEqual(J2[0].name, first, 'retired, a new name in the slot'); assert.ok(s.races.retired?.length >= 1);
+  const old = s.races.stables[0].horses[0]; old.born = S.dayOf(s) - old.retires - 1; const n0 = s.races.stables[0].n; RA.meeting(s); assert.notEqual(s.races.stables[0].horses[0].id, old.id, 'an old horse replaced'); assert.ok(s.races.stables[0].n > n0, 'the stable\'s count moved on (others may have aged out in the same stretch)'); assert.ok(s.races.gone?.length);
+  const B = RA.rivalsBoard(s); assert.equal(B.length, 5); assert.ok(B.every(b => b.name && b.best)); s.races.season[RA.seasonKey(s)] = { grey: 7 }; assert.equal(RA.rivalsBoard(s)[0].id, 'grey', 'the stable with the points on top');
+  const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sx = X + 3, sy = Y + 3; for (let y = sy - 1; y <= sy + 3; y++) for (let x = sx - 1; x <= sx + 3; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  const d = S.horseDay(s), mare = { look: 0, born: d - 200, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 0 } }; tile(sx, sy).obj = { kind: 'stable', horses: [mare, { look: 1, foal: true, born: d, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } }], feed: [] }; S.setStableParts(s, sx, sy); s.beltRev = (s.beltRev || 0) + 1;
+  assert.ok(S.horsePastBest(s, mare)); assert.ok(!S.toRidingSchool(s, sx, sy, 1).ok, 'not a foal'); const m0 = s.money, r = S.toRidingSchool(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.equal(s.money, m0 + CONFIG.horses.schoolFee); assert.equal(tile(sx, sy).obj.horses.length, 1);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
