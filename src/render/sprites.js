@@ -1016,25 +1016,25 @@ export function bigBarnSprite(milk = 0, feed = 0) {
     if (milk) { for (const cx of [2, 6]) { P.rect(cx, 34, 3, 7, '#b9c0c8'); P.rect(cx, 34, 3, 1, '#e3e8ee'); P.rect(cx + 1, 33, 1, 1, '#8a929c'); P.rect(cx + 2, 35, 1, 5, '#8a929c'); } }   // churns by the door
   });
 }
-// Build 477: horses (26×17, facing right): a mare or stallion standing (0), mid-step (1), grazing (2); a foal smaller.
+// Build 477: horses (28×18 since 482, facing right): a mare or stallion standing (0), mid-step (1), grazing (2); a foal smaller.
 // Letters: o outline, w coat, s its shade, m mane and tail, e eye, n nostril, k hoof, b blaze.
 export const HORSE_LOOKS = 6;
 const HORSE_PAL = [{ o: '#2a1a10', w: '#8a5a32', s: '#6a4222', m: '#231812', k: '#2a1a10', b: '#f2ebdc' }, { o: '#2e170c', w: '#b0602c', s: '#8a4820', m: '#7a3a16', k: '#2e170c', b: '#f2ebdc' }, { o: '#2b2d33', w: '#d2d4d8', s: '#a9acb3', m: '#5a5d66', k: '#2b2d33', b: '#ffffff' },
   { o: '#141216', w: '#2e2a30', s: '#1e1a20', m: '#120f12', k: '#141216', b: '#e6e0e8' }, { o: '#3a2a12', w: '#d8aa52', s: '#b08436', m: '#f1e2b2', k: '#3a2a12', b: '#f8f2e0' }, { o: '#2e2210', w: '#c4a06a', s: '#9c7c4c', m: '#3a2a16', k: '#2e2210', b: '#f2ebdc' }];
 const HORSE_MAP = [
-  ['.....................oo...', '....................ommo..', '....................owwwo.', '.......ooooooo.....owwwweo', '.....oommmmmmoo...owwbwwwo', '....owwwwwwwwwwo..owwbwnno', '...omwwwwwwwwwwwo.owwwo.oo', '..ommwwwwwwwwwwwwowwwwo...', '..ommwwwwwwwwwwwwwwwwo....', '..oomsswwwwwwwwwwwwwo.....', '...omssssssssssssssso.....', '...oo.owwo.oo.owwo.oo.....', '......owo.owo.owo.owo.....', '......owo.owo.owo.owo.....', '......owo.owo.owo.owo.....', '......okko.kk.okko.kk.....', '..........................'],
-  ['.....................oo...', '....................ommo..', '....................owwwo.', '.......ooooooo.....owwwweo', '.....oommmmmmoo...owwbwwwo', '....owwwwwwwwwwo..owwbwnno', '...omwwwwwwwwwwwo.owwwo.oo', '..ommwwwwwwwwwwwwowwwwo...', '..ommwwwwwwwwwwwwwwwwo....', '..oomsswwwwwwwwwwwwwo.....', '...omssssssssssssssso.....', '...oo.owo..oo..owo..oo....', '.....owo...owo..owo..owo..', '.....owo...owo..owo..owo..', '.....owo...owo..owo..owo..', '.....okk...okk..okk..okk..', '..........................'],
-  ['..........................', '..........................', '..........................', '.......ooooooo............', '.....oommmmmmoo...........', '....owwwwwwwwwwoo.........', '...omwwwwwwwwwwwwoo.......', '..ommwwwwwwwwwwwwwwoo.....', '..ommwwwwwwwwwwwwwwwwoo...', '..oomsswwwwwwwwwwwwwwwwo..', '...omssssssssssssswwwbweo.', '...oo.owwo.oo.owwo.owwbwno', '......owo.owo.owo.oowwwnno', '......owo.owo.owo.owo.ooo.', '......owo.owo.owo.owo.....', '......okko.kk.okko.kk.....', '..........................'],
+  ['.......................oo...', '......................omwo..', '.....................omwwwo.', '....................omwwweo.', '......ooooooo......omwwwwwo.', '....oowwwwwwwoo...omwwwwnno.', '..omowwwwwwwwwwoo.owwwwo.oo.', '.omwowwwwwwwwwwwwoowwwbo....', '.omwwwwwwwwwwwwwwwwwwwo.....', '.ommwwwwwwwwwwwwwwwwwo......', '..omsswwwwwwwwwwwwwwo.......', '..oosssssssssssssssso.......', '...o.owo.ow.....ow.ow.......', '.....ow..ow.....ow..ow......', '.....ow..ow.....ow..ow......', '.....ow..ow.....ow..ow......', '.....ok..ok.....ok..ok......', '............................'],
+  ['.......................oo...', '......................omwo..', '.....................omwwwo.', '....................omwwweo.', '......ooooooo......omwwwwwo.', '....oowwwwwwwoo...omwwwwnno.', '..omowwwwwwwwwwoo.owwwwo.oo.', '.omwowwwwwwwwwwwwoowwwbo....', '.omwwwwwwwwwwwwwwwwwwwo.....', '.ommwwwwwwwwwwwwwwwwwo......', '..omsswwwwwwwwwwwwwwo.......', '..oosssssssssssssssso.......', '...o.ow...ow...ow....ow.....', '....ow.....ow..ow.....ow....', '....ow.....ow..ow.....ow....', '...ow......ow.ow.......ow...', '...ok......ok.ok.......ok...', '............................'],
+  ['............................', '............................', '............................', '............................', '......ooooooo...............', '....oowwwwwwwoo.............', '..omowwwwwwwwwwoo...........', '.omwowwwwwwwwwwwwooo........', '.omwwwwwwwwwwwwwwwwwoo......', '.ommwwwwwwwwwwwwwwwwwwo.....', '..omsswwwwwwwwwwwwwsswwo....', '..oosssssssssssssso.owwwo...', '...o.owo.ow.....ow.ow.owweo.', '.....ow..ow.....ow..ow.owno.', '.....ow..ow.....ow..ow.onno.', '.....ow..ow.....ow..ow.ooo..', '.....ok..ok.....ok..ok......', '............................'],
 ];
 const FOAL_MAP = [
-  ['..........................', '..........................', '..........................', '..........................', '..................oo......', '.................ommo.....', '........ooooo....owwwo....', '.......omwwwwoo..owwweo...', '......omwwwwwwwo.owwbnno..', '......ommwwwwwwwowwwo.oo..', '......oomswwwwwwwwwo......', '.......omssssssssso.......', '.......oo.owo.owo.o.......', '..........owo.owo.........', '..........owo.owo.........', '..........okk.okk.........', '..........................'],
-  ['..........................', '..........................', '..........................', '..........................', '..................oo......', '.................ommo.....', '........ooooo....owwwo....', '.......omwwwwoo..owwweo...', '......omwwwwwwwo.owwbnno..', '......ommwwwwwwwowwwo.oo..', '......oomswwwwwwwwwo......', '.......omssssssssso.......', '.......oo.ow.o.owo.o......', '.........owo...owo........', '.........owo...owo........', '.........okk...okk........', '..........................'],
+  ['............................', '............................', '............................', '............................', '............................', '...................oo.......', '..................omwo......', '.........oooooo..omwweo.....', '.......oowwwwwwoomwwwnno....', '......omwwwwwwwwowwwo.oo....', '......ommwwwwwwwwwwo........', '......oomsswwwwwwwo.........', '.......oosssssssso..........', '........ow.ow..ow.ow........', '........ow.ow..ow.ow........', '........ow.ow..ow.ow........', '........ok.ok..ok.ok........', '............................'],
+  ['............................', '............................', '............................', '............................', '............................', '...................oo.......', '..................omwo......', '.........oooooo..omwweo.....', '.......oowwwwwwoomwwwnno....', '......omwwwwwwwwowwwo.oo....', '......ommwwwwwwwwwwo........', '......oomsswwwwwwwo.........', '.......oosssssssso..........', '.......ow...ow.ow...ow......', '.......ow...ow.ow...ow......', '......ow....ow.ow....ow.....', '......ok....ok.ok....ok.....', '............................'],
 ];
 export function horseSprite(look = 0, frame = 0, kind = 'mare') {
   const map = kind === 'foal' ? FOAL_MAP[frame % 2] : HORSE_MAP[frame % 3];
-  return sprite(`horse${kind}${look}:${frame}`, 26, 17, P => { P.rect(4, 15, 18, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });
+  return sprite(`horse${kind}${look}:${frame}`, 28, 18, P => { P.rect(4, 16, 20, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 482: redrawn, a lighter build
 }
-export const horseIcon = (kind = 'mare', look = 0) => sprite(`horse-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(horseSprite(look, 0, kind === 'foal' ? 'foal' : 'mare'), 0, 3, 16, 10); });
+export const horseIcon = (kind = 'mare', look = 0) => sprite(`horse-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(horseSprite(look, 0, kind === 'foal' ? 'foal' : 'mare'), 0, 3, 16, 11); });
 // Build 477: the stable on four tiles (34×46): timber boards, a slate roof, two stalls with half doors, a horseshoe over
 // them; `feed` shows grain in the trough
 export function stableSprite(feed = 0) {
@@ -1809,6 +1809,16 @@ export function seedIcon(hue, sat, light) {
     const c = `hsl(${hue},${Math.round(S * 100)}%,${Math.round(L * 100)}%)`, dark = `hsl(${hue},${Math.round(S * 100)}%,${Math.round(Math.max(0.12, L - 0.2) * 100)}%)`, lite = `hsl(${hue},${Math.round(S * 90)}%,${Math.round(Math.min(0.85, L + 0.25) * 100)}%)`;
     const seedAt = (x, y) => { P.rect(x, y, 2, 3, c); P.px(x + 1, y + 2, dark); P.px(x, y, lite); P.px(x + 1, y + 3, dark); };   // small teardrops
     seedAt(4, 5); seedAt(8, 3); seedAt(11, 7); seedAt(6, 9); seedAt(9, 11); P.px(3, 12, dark); P.px(13, 4, dark);
+  });
+}
+// Build 482: a corm (16×16): the bulb saffron grows from, in its papery brown tunic, a few roots below, a green shoot above
+export function cormIcon() {
+  return sprite('corm', 16, 16, P => {
+    const o = '#3a2614', tun = '#a97a4a', tunLo = '#7e5630', tunHi = '#c99a68', root = '#d9c7a8', shoot = '#5f9a4a', shootLo = '#3f6f32';
+    P.rect(5, 6, 6, 1, o); P.rect(4, 7, 8, 5, o); P.rect(5, 12, 6, 1, o);   // the outline
+    P.rect(6, 7, 4, 1, tun); P.rect(5, 8, 6, 3, tun); P.rect(6, 11, 4, 1, tunLo); P.px(5, 8, tunHi); P.px(6, 7, tunHi); P.px(9, 10, tunLo); P.px(7, 9, tunLo);   // the tunic, its papery lines
+    P.px(6, 13, root); P.px(8, 13, root); P.px(10, 13, root); P.px(7, 14, root); P.px(9, 14, root);   // the roots
+    P.rect(7, 3, 1, 3, shoot); P.rect(8, 2, 1, 4, shoot); P.px(8, 2, shootLo); P.px(9, 3, shoot); P.px(7, 3, shootLo);   // the shoot
   });
 }
 // Quick hands: a pair of gloves.

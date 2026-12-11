@@ -5497,6 +5497,12 @@ await test('Build 481: a roster of jockeys made for the farm, retiring in time; 
   const d = S.horseDay(s), mare = { look: 0, born: d - 200, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 0 } }; tile(sx, sy).obj = { kind: 'stable', horses: [mare, { look: 1, foal: true, born: d, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } }], feed: [] }; S.setStableParts(s, sx, sy); s.beltRev = (s.beltRev || 0) + 1;
   assert.ok(S.horsePastBest(s, mare)); assert.ok(!S.toRidingSchool(s, sx, sy, 1).ok, 'not a foal'); const m0 = s.money, r = S.toRidingSchool(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.equal(s.money, m0 + CONFIG.horses.schoolFee); assert.equal(tile(sx, sy).obj.horses.length, 1);
 });
+await test('Build 482: the oval: a point for every length round it, the line at the end of the home straight, lanes outward; the result in a panel', async () => {
+  const RR2 = await import('../src/render/race.js'); assert.ok(Math.abs(RR2.PERIM - (2 * RR2.LS + 2 * Math.PI * RR2.RR)) < 1e-9);
+  const a = RR2.ovalAt(0), b = RR2.ovalAt(RR2.LS), c = RR2.ovalAt(RR2.PERIM); assert.ok(Math.abs(a.x - c.x) < 1e-6 && Math.abs(a.y - c.y) < 1e-6, 'round once and back'); assert.ok(b.x > a.x && b.dx === 1, 'the home straight runs left to right'); assert.ok(RR2.ovalAt(RR2.LS + Math.PI * RR2.RR + 10).dx === -1, 'the back straight the other way');
+  assert.ok(Math.abs(RR2.ovalAt(10, 2).y - RR2.ovalAt(10, 0).y - 2 * RR2.LANE) < 1e-9, 'lanes outward'); assert.equal(RR2.LINE_AT, RR2.LS);
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(/openRaceResult\(res, R\) \{/.test(ui) && !/el\('select', 'small'\); sel\.appendChild/.test(ui), 'a panel, buttons');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

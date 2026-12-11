@@ -1095,3 +1095,6 @@ button.small.done { background: #cfe6a8; }
 
 .rc-bets { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; }
 .rc-bet { display: flex; align-items: center; gap: 4px; font-size: 9px; color: #4a3220; } .rc-bet .rc-name { flex: 1; } .rc-bet button { padding: 1px 5px; font-size: 8px; }
+
+.rc-jockeys { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; margin-top: 4px; }
+.rc-result { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 8px; } .rc-result .rc-row { padding: 3px 6px; background: #efdcb0; border: 2px solid #c9a86a; } .rc-result .rc-row.you { border-color: #3b2314; background: #f6e7bf; font-weight: bold; } .rc-place { width: 30px; }

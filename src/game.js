@@ -410,7 +410,7 @@ export class Game {
   settleRaceFor(R) { const res = RA.settleRace(this.state, R); return res.ok ? res : null; }   // Build 480: a race run elsewhere (a guest's), settled here
   updateRace(dt) {
     const Rc = this.race; if (Rc.R.done) return; RA.stepRace(Rc.R, !!this.racePush, Math.min(0.05, dt));
-    if (Rc.R.done) { if (Rc.remote) { this.coop.links[0]?.send({ t: 'rsettle', R: Rc.R }); return; } const res = RA.settleRace(this.state, Rc.R); Rc.result = res; this.sound.play(res.place === 1 ? 'win' : res.pay || res.betPay ? 'coin' : 'lose'); this.save(); }   // Build 480: a guest's race is the host's to settle
+    if (Rc.R.done) { if (Rc.remote) { this.coop.links[0]?.send({ t: 'rsettle', R: Rc.R }); return; } const res = RA.settleRace(this.state, Rc.R); Rc.result = res; this.sound.play(res.place === 1 ? 'win' : res.pay || res.betPay ? 'coin' : 'lose'); this.save(); this.ui.openRaceResult(res, Rc.R); }   // Build 482: the result in a panel of its own   // Build 480: a guest's race is the host's to settle
   }
   endRace() { if (!this.race) return; const rem = this.race.remote; this.race = null; this.racePush = false; this.keys.clear(); if (rem) this.coop.input('open', { m: 'openCourse' }); else this.ui.openCourse(); }
   endDrive(result) {
@@ -1527,7 +1527,7 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
-    if (this.race) { const Rc = this.race, me = Rc.R.you >= 0 ? Rc.R.horses[Rc.R.you] : null; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: me && !me.auto ? playerSprite('right', me.pushing && !Rc.R.done ? Math.floor(now / 140) % 4 : 0, 'idle') : null, jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey)?.name : null, look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
+    if (this.race) { const Rc = this.race, me = Rc.R.you >= 0 ? Rc.R.horses[Rc.R.you] : null; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey)?.name : null, look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
@@ -2218,7 +2218,7 @@ export class Game {
       if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
       if (s.riding?.h && !s.forklift?.mounted) {   // Build 477: on horseback: the horse under you, you sat up on her
         const h = s.riding.h, img = horseSprite(h.look || 0, this.moving ? Math.floor(now / 160) % 2 : 0, 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0;
-        ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -13 * u0, hy - 16 * u0, 26 * u0, 17 * u0); } else ctx.drawImage(img, Math.round(hx - 13 * u0), hy - 16 * u0, 26 * u0, 17 * u0); ctx.restore();
+        ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -14 * u0, hy - 17 * u0, 28 * u0, 18 * u0); } else ctx.drawImage(img, Math.round(hx - 14 * u0), hy - 17 * u0, 28 * u0, 18 * u0); ctx.restore();
         py -= 7 * u0;
       }
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it

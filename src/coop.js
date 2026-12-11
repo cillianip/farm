@@ -491,7 +491,7 @@ export class Coop {
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'ground') { if (this.visiting && Number.isInteger(m.x) && Number.isInteger(m.y)) this.game.coopShow = { x: m.x, y: m.y, until: performance.now() + 9000 }; return; }   // Build 471: a coop's or barn's ground, shown on the guest's screen
     if (m.t === 'race') { if (this.visiting && m.R) { this.ui.closePanel(); this.game.race = { R: m.R, look: m.look || 0, result: null, remote: true }; this.game.racePush = false; this.game.sound.play('cheer'); } return; }   // Build 480: a guest's race, run on their own screen
-    if (m.t === 'rres') { if (this.visiting && this.game.race) { this.game.race.result = m.res; this.game.sound.play(m.res.place === 1 ? 'win' : m.res.pay || m.res.betPay ? 'coin' : 'lose'); } return; }
+    if (m.t === 'rres') { if (this.visiting && this.game.race) { this.game.race.result = m.res; this.game.sound.play(m.res.place === 1 ? 'win' : m.res.pay || m.res.betPay ? 'coin' : 'lose'); this.ui.openRaceResult(m.res, this.game.race.R); } return; }
     if (m.t === 'point') { if (this.visiting && Number.isFinite(m.x) && Number.isFinite(m.y)) this.game.pointTo = { x: m.x, y: m.y, until: performance.now() + 60000 }; return; }   // Build 471: Show me, from the problems list, on the guest's own screen
     if (m.t === 'fr') { if (this.visiting) this.game.runMsg(m); return; }   // Build 381: the freight run
     if (m.t === 'cutend') { if (this.visiting) this.game.cutEndAll(m.kind); return; }   // Build 387

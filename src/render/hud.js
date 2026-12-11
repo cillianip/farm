@@ -4,7 +4,7 @@ import { loanRate, pct } from '../bank.js';
 import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
-import { birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon, stableIcon, horseIcon } from './sprites.js';
+import { birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon, stableIcon, horseIcon, cormIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon } from './kitchen.js';
 import { meatIcon } from './butcher.js';
@@ -123,7 +123,7 @@ export function miniIcon(src) {
 export function itemSprite(it, species, sized = false) {   // sized: drawn at the size gene, for produce held or lying in the world
   if (!it) return null;
   if (it.kind === 'tool') return toolIcon(it.tool);
-  if (it.kind === 'seed') { const g = species[it.species]?.genome; return g ? seedIcon(Math.round(g.hue1), g.sat1, g.light1) : null; }
+  if (it.kind === 'seed') { const g = species[it.species]?.genome; return g ? ((g.corm || 0) >= 0.5 ? cormIcon() : seedIcon(Math.round(g.hue1), g.sat1, g.light1)) : null; }   // Build 482: a corm is a bulb, not seeds
   if (it.kind === 'crop') { const sp = species[it.species]; return sp ? produceSprite(sp, sized, !!it.u) : null; }
   if (it.kind === 'product') { const sp = species[it.species]; return sp ? driedSprite(sp, sized) : null; }
   if (it.kind === 'fert') return fertIcon(fertLook(it.fert));

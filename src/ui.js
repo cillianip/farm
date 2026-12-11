@@ -10,7 +10,7 @@ import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene, pieSprite, pieBoxIcon, iceMachineSprite, iceTruckIcon } from './render/kitchen.js';
 import { caveStairsSprite } from './render/cave.js';   // Build 465: catalogue icons
-import { horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { cormIcon, horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
 import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
@@ -73,7 +73,7 @@ export function itemIcon(item, species, size = 48) {
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
   let src = null;
   if (item.kind === 'tool') src = toolIcon(item.tool);
-  else if (item.kind === 'seed') { const g = species[item.species]?.genome; src = g ? seedIcon(Math.round(g.hue1), g.sat1, g.light1) : null; }
+  else if (item.kind === 'seed') { const g = species[item.species]?.genome; src = g ? ((g.corm || 0) >= 0.5 ? cormIcon() : seedIcon(Math.round(g.hue1), g.sat1, g.light1)) : null; }   // Build 482: saffron's corm as a bulb
   else if (item.kind === 'crop') { const sp = species[item.species]; src = sp ? produceSprite(sp, false, !!item.u) : null; }
   else if (item.kind === 'product') { const sp = species[item.species]; src = sp ? driedSprite(sp) : null; }
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));
@@ -3684,6 +3684,18 @@ export class UI {
     }, 'cdig');
   }
   // Build 360: the barn: its cattle, room to graze, grain, calves and the churn
+  // Build 482: the result of a race, in a panel of its own over the course: the placings with their colours and times,
+  // your place and winnings, any bet, and the line on how you rode
+  openRaceResult(res, R) {
+    const g = this.game;
+    this.show(`${R.name} · the result`, body => {
+      const list = el('div', 'rc-result'); for (const o of res.order) { const row = el('div', 'rc-row' + (o.you ? ' you' : '')); const sw = el('span', 'rc-silks'); sw.style.background = o.silks; row.append(el('span', 'rc-place', RA.placeWord(o.place)), sw, el('span', 'rc-name', `${esc(o.name)}${o.you ? ' <small>you</small>' : ''}`), el('span', 'rc-odds', `${o.time.toFixed(1)}s`)); list.appendChild(row); } body.appendChild(list);
+      if (res.place) body.appendChild(el('div', 'pc-sec', res.pay ? `${res.place === 1 ? 'Won' : 'Placed ' + RA.placeWord(res.place)} · ${formatMoney(res.pay)}${res.jockey ? ` after ${res.jockey}'s cut` : ''}` : R.purse ? `${RA.placeWord(res.place)} · nothing won` : `${RA.placeWord(res.place)} · the gallop: nothing to win, a race seen`));
+      if (res.betPay) body.appendChild(el('div', 'pc-sec', `Your bet came in · ${formatMoney(res.betPay)}`)); else if (res.won?.length === 0 && !res.place) body.appendChild(el('div', 'muted', 'Your bet went down.'));
+      body.appendChild(el('div', 'pc-note', esc(res.line)));
+      const b = el('button', 'primary', 'Back to the office'); b.onclick = () => { this.closePanel(); g.endRace(); }; body.appendChild(b);
+    }, 'raceres');
+  }
   // Build 479: the racecourse's office: today's meeting and its fields, your horses off the forklift to enter, the gallop
   openCourse() {
     const s = this.state, g = this.game, M = RA.meeting(s), E = RA.entrants(s), Rs = RA.ensureRaces(s), going = RA.goingToday(s);
@@ -3700,7 +3712,8 @@ export class UI {
         else {
           const row = el('div', 'coop-row'); let any = false;
           for (const { h, i, ok } of E) { if (!ok) continue; any = true; const who = `the ${S.horseCoat(h).toLowerCase()} ${S.horseWord(s, h).toLowerCase()}`; const b = el('button', 'primary small', `Ride ${who} yourself`); b.disabled = s.money < r.fee; b.title = s.money < r.fee ? `The entry is ${formatMoney(r.fee)}` : `${formatMoney(r.fee)} to enter; ${formatMoney(r.purse * CONFIG.races.share[0])} to the winner`; b.onclick = () => g.startRace(r.id, i); row.appendChild(b);
-            const sel = el('select', 'small'); sel.appendChild(el('option', null, 'Hire a jockey...')); for (const j of RA.jockeysOf(s)) { const o = el('option', null, `${j.name} · ${RA.STYLE_WORDS[j.style]} · ${formatMoney(j.fee)}`); o.value = j.id; sel.appendChild(o); } sel.title = `A jockey rides her for you, to his style with some luck, and takes ${Math.round(CONFIG.races.jockeyCut * 100)}% of what she wins`; sel.onchange = () => { if (sel.value) g.startRace(r.id, i, sel.value); }; row.appendChild(sel); }   // Build 480
+            const jb = el('button', 'small' + (this.courseJockey === `${r.id}:${i}` ? ' primary' : ''), this.courseJockey === `${r.id}:${i}` ? 'Hire a jockey ▴' : 'Hire a jockey ▾'); jb.title = `A jockey rides her for you, to his style with some luck, and takes ${Math.round(CONFIG.races.jockeyCut * 100)}% of what she wins`; jb.onclick = () => { this.courseJockey = this.courseJockey === `${r.id}:${i}` ? null : `${r.id}:${i}`; this.refresh(); }; row.appendChild(jb);
+            if (this.courseJockey === `${r.id}:${i}`) { const jr = el('div', 'rc-jockeys'); for (const j of RA.jockeysOf(s)) { const b = el('button', 'small', `${j.name} · ${formatMoney(j.fee)}`); b.title = `${RA.STYLE_WORDS[j.style]}. ${j.line}`; b.disabled = s.money < r.fee + j.fee; b.onclick = () => g.startRace(r.id, i, j.id); jr.appendChild(b); } row.appendChild(jr); } }   // Build 480 (482: buttons, not a dropdown)
           if (any) body.appendChild(row);
           // Build 480: the bookie: a bet to win on any of them, and the race watched from the rail if none of yours runs
           const bets = el('div', 'rc-bets'); r.field.forEach((f, fi) => { const line = el('div', 'rc-bet'); line.appendChild(el('span', 'rc-name', `${f.name} <small>${f.odds}</small>`)); CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || r.bets.length >= CONFIG.races.betsPerRace; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toast(r2.msg); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); });
