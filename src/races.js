@@ -85,10 +85,15 @@ export const ratingOf = (g, key = '', day = 0, arc = 1) => r2((0.5 * g.speed + 0
 // half of her days, holds, and fades toward retirement. So the standings turn over: rising stars, a best of the best, and
 // a champion going downhill. The arc scales her rating and her speed in a race; the odds follow it, the form shows it
 export function arcOf(h, day) {
-  if (h?.born == null) return 1; const age = Math.max(0, day - h.born), career = h.retires || 90, peak = career * (0.3 + roll(`arc${h.id}`, 'peak') * 0.25), hold = career * 0.15, A = RC().rival.arc;
-  if (age < peak) return r2(1 - A.green * (1 - age / peak)); if (age < peak + hold) return 1; const f = (age - peak - hold) / Math.max(1, career - peak - hold); return r2(1 - A.fade * Math.min(1, f) ** 1.4);
+  if (h?.born == null) return 1; const P = arcParams(h), age = Math.max(0, day - h.born), career = h.retires || 90, A = RC().rival.arc;
+  let shape; if (age < P.peak) shape = 1 - P.green * (1 - age / P.peak); else if (age < P.peak + P.hold) shape = 1; else shape = 1 - P.fade * Math.min(1, (age - P.peak - P.hold) / Math.max(1, career - P.peak - P.hold)) ** 1.4;
+  let drift = 0; for (let w = 0, n = Math.floor(age / 7); w < n; w++) drift = Math.max(-A.drift, Math.min(A.drift, drift + (roll(`arc${h.id}:w${w}`, 'walk') * 2 - 1) * A.step));   // a slow random walk, week by week: a bad patch, a purple one
+  return r2(Math.max(0.5, shape + drift));
 }
-export const arcWord = (h, day) => { const a = arcOf(h, day), age = day - (h.born ?? day), career = h.retires || 90; return a >= 0.995 ? 'at her best' : age < career * 0.55 ? 'rising' : 'past her best'; };
+// Build 494: nothing about the shape is fixed: how green she arrives, when she peaks, how long she holds it and how hard
+// she fades are all her own, drawn once from the ranges in config, and a random walk week by week sits on top
+export function arcParams(h) { const A = RC().rival.arc, career = h.retires || 90, k = `arc${h.id}`, pick = ([lo, hi], w) => lo + (hi - lo) * roll(k, w); return { green: pick(A.green, 'green'), peak: career * pick(A.peakAt, 'peak'), hold: career * pick(A.hold, 'hold'), fade: pick(A.fade, 'fade') }; }
+export const arcWord = (h, day) => { if (h?.born == null) return ''; const P = arcParams(h), age = day - h.born; return age < P.peak ? 'rising' : age < P.peak + P.hold ? 'at her best' : 'past her best'; };
 export const goingToday = state => weatherToday(state)?.rain ? 'soft' : 'firm';
 // Build 486: a meeting every `meetingEvery` days, not every day; it is run whether you come or not (raceNight)
 export const meetingOn = (state, day = dayOf(state)) => day % RC().meetingEvery === 0;
