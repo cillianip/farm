@@ -64,6 +64,8 @@ export function feedWord(state, h) {
   return `On ${sp}${stars}: ${pct}% of herself${f >= 1 ? (f > 1 ? ', and a touch over' : ', all of it') : isOats(state, h.fed.species) ? '' : ' (oats would show all of it)'}`;
 }
 // ---------- condition: fit, fresh or soft, from the last day she worked ----------
+// Build 483: the same, short, for the card
+export function feedShort(state, h) { const f = feedFactor(state, h), pct = Math.round(f * 100); if (!h.fed) return 'Not fed here yet'; if (h.hungry) return `Hungry: ${pct}% of herself`; const sp = state.species[h.fed.species]?.name || 'grain', stars = h.fed.q ? ' ' + '★'.repeat(h.fed.q) : ''; return `${sp}${stars}: ${pct}%${isOats(state, h.fed.species) || f >= 1 ? '' : ' (oats: all)'}`; }
 export function condition(state, h) { if (h.foal) return 'growing'; const d = horseDay(state) - (h.worked ?? -9999); return d <= H().fitDays ? 'fit' : d <= H().softDays ? 'fresh' : 'soft'; }
 export const conditionWord = c => c === 'fit' ? 'Fit: ridden lately' : c === 'fresh' ? 'Fresh: a ride would do her good' : c === 'soft' ? 'Soft: standing too long, a few days of riding to come back' : 'Growing';
 // ---------- the paddock: grass, as the barn's pasture ----------

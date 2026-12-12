@@ -1076,22 +1076,22 @@ button.small.done { background: #cfe6a8; }
 .cow-btns { flex-wrap: wrap; justify-content: center; } .hen-card .hen-tag.warn { color: #c0392b; }   /* Build 468 */
 
 /* Build 477: a horse's genes on her card: the pale bar is the gene, the full part what she shows of it on her feed */
-.horse-card { width: 150px; }
+.horse-card { width: 184px; }
 .gene-bars { width: 100%; display: flex; flex-direction: column; gap: 2px; }
 .gene-row { display: flex; align-items: center; gap: 4px; font-size: 8px; color: #6b4a2a; }
-.gene-name { width: 50px; text-align: right; }
+.gene-name { width: 58px; text-align: right; }
 .gene-bar { flex: 1; height: 8px; position: relative; background: #d9c39a; border: 1px solid #8a6a3c; }
 .gene-pot { position: absolute; left: 0; top: 0; height: 100%; background: #b89a68; }
 .gene-show { position: absolute; left: 0; top: 0; height: 100%; background: #5f9a4a; }
 .gene-show.over { background: #e0a02a; }
-.gene-num { width: 36px; font-size: 8px; } .gene-num small { color: #9a7a4a; font-size: 7px; }
+.gene-num { width: 40px; font-size: 8px; } .gene-num small { color: #9a7a4a; font-size: 7px; }
 
 /* Build 479: the racecourse's fields */
 .rc-field { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
 .rc-row { display: flex; align-items: center; gap: 6px; font-size: 9px; color: #4a3220; }
 .rc-silks { width: 10px; height: 10px; border: 1px solid #2b2420; flex: none; }
 .rc-name { flex: 1; } .rc-name small { color: #8a6a4a; }
-.rc-form { width: 64px; letter-spacing: 1px; color: #6b4a2a; } .rc-odds { width: 36px; text-align: right; color: #2b2420; }
+.rc-form { width: 64px; letter-spacing: 1px; color: #6b4a2a; } .rc-odds { width: 58px; text-align: right; color: #2b2420; white-space: nowrap; }
 
 .rc-bets { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; }
 .rc-bet { display: flex; align-items: center; gap: 4px; font-size: 9px; color: #4a3220; } .rc-bet .rc-name { flex: 1; } .rc-bet button { padding: 1px 5px; font-size: 8px; }
