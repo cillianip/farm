@@ -3688,7 +3688,7 @@ export class UI {
   // Build 485: the bookie's booth: a bet to win on any horse in a race not yet run, at the board's odds
   openBookie() {
     const s = this.state, g = this.game, M = RA.meeting(s);
-    this.show("The bookie's", body => {
+    this.show('The tote', body => {
       body.appendChild(el('div', 'pc-note', `"To win, at the odds on the board. Paid on the winner when the race is run: by you, from the stand, or at nightfall when the meeting runs itself." Up to ${CONFIG.races.betsPerRace} bets a race.`));
       if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`));
       for (const r of M) { body.appendChild(el('div', 'pc-sec', `${r.name}${r.ran ? ' · run' : ''}${r.bets.length ? ` · ${r.bets.map(b => `${formatMoney(b.stake)} on ${b.name} at ${b.odds}/1`).join(', ')}` : ''}`)); if (r.ran) continue;
@@ -3731,7 +3731,7 @@ export class UI {
   openCourse() {
     const s = this.state, g = this.game, M = RA.meeting(s), E = RA.entrants(s), Rs = RA.ensureRaces(s), going = RA.goingToday(s);
     this.show('The racecourse', body => {
-      body.appendChild(el('div', 'pc-note', `"One meeting a day: the sprint, the mile and the stayers, against the town's stables. Bring a horse on the forklift, pay the entry and ride her yourself: hold to push, let go to settle. New to it? The gallop is free." The going today: ${going}${going === 'soft' ? ' (rain: slower, and it takes more out of them)' : ''}.`));
+      body.appendChild(el('div', 'pc-note', `"A meeting every other day: the sprint, the mile and the stayers, against the town's stables. Bring a horse on the forklift, enter her here, then out by the START door to the gate: ride her yourself (hold to push, let go to settle) or hire a jockey and watch from the stand. New to it? The gallop is free." The going today: ${going}${going === 'soft' ? ' (rain: slower, and it takes more out of them)' : ''}.`));
       { const b = el('button', 'small', 'How racing works'); b.onclick = () => this.openHowTo('racing', 'machine'); body.appendChild(b); }
       if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today. The next is ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}: a meeting every ${CONFIG.races.meetingEvery === 2 ? 'other day' : CONFIG.races.meetingEvery + ' days'}, run at nightfall whether you come or not.`));   // Build 486
       { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : ' (take her out by the START door to the gate, or she is withdrawn at nightfall and the fee comes back)'}`).join('; ')}.`)); }
@@ -3748,7 +3748,7 @@ export class UI {
             const jb = el('button', 'small' + (this.courseJockey === `${r.id}:${i}` ? ' primary' : ''), this.courseJockey === `${r.id}:${i}` ? 'Hire a jockey ▴' : 'Hire a jockey ▾'); jb.title = `A jockey rides her for you, to his style with some luck, and takes ${Math.round(CONFIG.races.jockeyCut * 100)}% of what she wins`; jb.onclick = () => { this.courseJockey = this.courseJockey === `${r.id}:${i}` ? null : `${r.id}:${i}`; this.refresh(); }; row.appendChild(jb);
             if (this.courseJockey === `${r.id}:${i}`) { const jr = el('div', 'rc-jockeys'); for (const j of RA.jockeysOf(s)) { const b = el('button', 'small', `${j.name} · ${formatMoney(j.fee)}`); b.title = `${RA.STYLE_WORDS[j.style]}. ${j.line}`; b.disabled = s.money < r.fee + j.fee; b.onclick = () => g.enterFor(r.id, i, j.id); jr.appendChild(b); } row.appendChild(jr); } }   // Build 480 (482: buttons, not a dropdown)
           if (any) body.appendChild(row);
-          body.appendChild(el('div', 'muted', `Bets are laid at the bookie's booth next door${r.bets.length ? `: ${r.bets.map(b2 => `${formatMoney(b2.stake)} on ${b2.name}`).join(', ')} laid on this one` : ''}.`));   // Build 485: the bookie has a booth of his own
+          body.appendChild(el('div', 'muted', `Bets are laid at the tote${r.bets.length ? `: ${r.bets.map(b2 => `${formatMoney(b2.stake)} on ${b2.name}`).join(', ')} laid on this one` : ''}.`));   // Build 485: the bookie has a booth of his own
           body.appendChild(el('div', 'muted', 'To watch it run with no horse of yours: take a seat in the stand.'));   // Build 484
         }
       }

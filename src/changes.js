@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 491, lines: ["The entries counter says how racing works now: a meeting every other day, out by", "the START door to the gate, ride or hire and watch; bets at the tote"] },
   { build: 490, lines: ["The race from above: every horse drawn top down and turned to the way she runs,", "so the field goes round the bends instead of sliding, a lane wide at the track's", "own scale, the rider on her back in the silks. The parade ring is gone: out of", "the paddock door is a railed walk straight to the start gate, your horse", "waiting there with her groom"] },
   { build: 489, lines: ["Feeder II in the catalogue: the same trough with a hopper over it, 160 grain.", "The seed merchant sells saffron as corms, which is what you plant. From a seat,", "the starter's words sit under the clock"] },
   { build: 488, lines: ["Take a seat and the course is in front of you, race or none. On a meeting day", "the races come out on a clock while anyone is sitting: the first 30 seconds on,", "the next 45 after each. A horse entered and not yet at the gate holds its race:", "the board says so. A stair up the middle of the stand from the door; the parade", "ring, your horse led round it; the clerks behind their counters; the stray digit", "behind the clock is gone"] },
