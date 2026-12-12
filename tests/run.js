@@ -5527,6 +5527,10 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 507: a hiccup has a stop and a kick in the config, and the effect says so', async () => {
+  const Q = CONFIG.food.quirks; assert.ok(Q.hicStop > 0 && Q.hicStop < 1, 'a moment'); assert.ok(Q.hicKick > 0 && Q.hicKick < 1, 'less than a tile');
+  const FD = await import('../src/food.js'); assert.match(FD.EFFECTS.hiccup.says, /jolts/);
+});
 await test('Build 506: a powered picker runs its belt into a chest with no hopper; a chest on a power line drives a run that ends at it; an unpowered run still stands', () => {
   const s = arm(newFarm(1)), W = s.world, Cr = WB.crate, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot'), hy = Cr.y - 1, cx = Cr.x - 1;
   for (let x = X; x <= cx; x++) tile(x, hy).line = true;

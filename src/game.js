@@ -1396,15 +1396,16 @@ export class Game {
   }
   movePlayer(dt) {
     const p = this.state.player, k = this.keys; if (this.forkAnim) { this.walkT = 0; this.rollV = 0; return; }   // the forks are working: hold still
-    let dx = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
-    let dy = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
+    const hic = !!this.hicStop && performance.now() < this.hicStop;   // Build 507: mid-hiccup: the keys do nothing, the jolt moves you
+    let dx = hic ? 0 : (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+    let dy = hic ? 0 : (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
     const V = this.coop?.visiting, F0 = this.state.forklift, B0 = this.state.barrow, fork = V ? !!F0 && F0.by === this.coop.slot : !!F0?.mounted, barrowOn = V ? !!B0 && B0.by === this.coop.slot : !!B0?.held, wheels = fork || barrowOn;   // Build 281/287: a guest drives only what they drive, never the host's wheels
     if (p.sit === 'bed') { if (!dx && !dy) return; p.sit = null; p.y += 0.8; this.coop?.wakeVote(); }   // Build 286: a guest gets up off the porch step
     if (CR.isSeated(p)) { if (!dx && !dy) return; CR.standUp(this.state); if (this.ui.openPanel?.key === 'stand') this.ui.closePanel(); }   // Build 484: any move gets you up out of the stand
-    if (!dx && !dy) { this.walkT = 0; this.rollV = 0; return; }
-    const len = Math.hypot(dx, dy); dx /= len; dy /= len;
-    p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    if (!dx && !dy && !hic) { this.walkT = 0; this.rollV = 0; return; }
+    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    if (dx || dy) p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
     if (fork) this.state.forklift.face = p.dir;   // Build 94: the forklift faces the way you drive, up and down too
     // Build 87: wheels take a moment to get going, the forklift longer than the barrow; feet don't
     this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork ? 0.5 : 0.3)) : 1;
@@ -1413,6 +1414,7 @@ export class Game {
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
     const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk', 'cshelf'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
     const free = CR.inCourse(this.state) ? body(CR.courseWalkable) : CR.inConcourse(this.state) ? body(CR.concWalkable) : BU.inButcher(this.state) ? body(BU.butcherWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !blk(x - rad, y - rad) && !blk(x + rad, y - rad) && !blk(x - rad, y + rad) && !blk(x + rad, y + rad);
+    if (hic) { const kx = this.hicKick * dt / CONFIG.food.quirks.hicStop; if (free(p.x + kx, p.y)) p.x += kx; this.walkT = 0; this.rollV = 0; return; }   // Build 507: the jolt, as far as the ground allows
     const x0 = p.x, y0 = p.y;
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
     if (stuck || free(p.x + dx * sp, p.y)) p.x += dx * sp;
@@ -2107,7 +2109,9 @@ export class Game {
   // the hiccups and the yawns, as they come
   quirkTick(now) {
     const s = this.state; if (this.sleeping || this.coop?.visiting) return;
-    if (S.fx(s, 'hiccup') > 0 && now >= (this.hicNext || 0)) { this.hicNext = now + 1800 + Math.random() * 3200; if (this.hicAt) { this.hicAt = now; this.addFloat('hic!', s.player.x, s.player.y - 1.6, '#fff4d6'); this.sound.play('hic'); } else this.hicAt = 1; }
+    if (S.fx(s, 'hiccup') > 0 && now >= (this.hicNext || 0)) { this.hicNext = now + 1800 + Math.random() * 3200; if (this.hicAt) { this.hicAt = now; this.addFloat('hic!', s.player.x, s.player.y - 1.6, '#fff4d6'); this.sound.play('hic');
+      // Build 507 (Cillian: a hiccup should actually hiccup you): the feet and hands stop for hicStop seconds, a jolt of hicKick tiles to one side, and whatever you were doing starts over
+      const Q = CONFIG.food.quirks; this.hicStop = now + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; const a = this.action; if (a) { a.t = 0; if (a.period) a.nextSound = a.period; } } else this.hicAt = 1; }
     if (S.fx(s, 'coma') > 0 && now >= (this.yawnNext || 0)) { this.yawnNext = now + 7000 + Math.random() * 5000; this.addFloat('Yaaawn...', s.player.x, s.player.y - 1.6, '#fff4d6'); }
   }
   pushPlayer0(ctx, s, cx, cy, now, drawables) {

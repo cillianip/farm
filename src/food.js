@@ -22,7 +22,7 @@ export const EFFECTS = {
   pucker: { name: 'Sour face', good: false, says: 'That was very sour' },
   freeze: { name: 'Brain freeze', good: false, says: 'You can\'t move for a moment' },
   coma: { name: 'Food coma', good: false, says: 'Three big meals: you walk at half pace and yawn' },
-  hiccup: { name: 'Hiccups', good: false, says: 'Ate too fast: hic!' },
+  hiccup: { name: 'Hiccups', good: false, says: 'Ate too fast: hic! Every hic stops you a moment and jolts you sideways' },   // Build 507
 };
 export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'sour', 'dip', 'hot', 'salty', 'queasy', 'garlic', 'tears', 'pucker', 'freeze', 'coma', 'hiccup'];
 const effs = state => state.effects || (state.effects = {});
