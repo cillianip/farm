@@ -44,7 +44,7 @@ export const COURSE = {
   stand: { x0: 4, x1: 29, rows: [4.1, 5.2, 6.3, 7.4, 8.5], front: 3.6, aisle: { x0: 16, x1: 18 } },   // five rows of seats facing the track; a stair up the middle (Build 488), aisles either end, room at the front rail
   back: 9.7,                                                          // the stand's back wall (9.1 to 10.4), the scoreboard on it, the gap for the stair
   board: { x: 4.5, w: 11 },
-  paddock: { x: 31.5, y: 4, w: 5.5, h: 5, ring: { cx: 34.25, cy: 6.6, rx: 2.2, ry: 1.75 } }, gate: { x: 34.25, y: 3.4 },   // the parade ring at the right (Build 488), its gate onto the track, a gap in its bottom rail to walk in by
+  walk: { x0: 33.3, x1: 35.2, rail: 0.25 }, gate: { x: 34.25, y: 3.4 },   // Build 490: the way to the start: a railed walk from the paddock door straight up to the gate onto the track (the parade ring is gone: it did nothing)
   snackList: [{ id: 'pie', name: 'A hot pie', price: 6, food: 35 }, { id: 'ale', name: 'A mug of ale', price: 3, water: 40 }, { id: 'tea', name: 'A cup of tea', price: 2, water: 25, food: 5 }],
 };
 // the crowd: most seats taken by the town, the same faces every day (by the seat), gaps left for you and your friends
@@ -53,7 +53,7 @@ const S0 = COURSE.stand;
 const SOLID = [
   { x: S0.x0, y: S0.rows[0] - 0.5, w: S0.aisle.x0 - S0.x0, h: S0.rows[S0.rows.length - 1] - S0.rows[0] + 0.9 }, { x: S0.aisle.x1, y: S0.rows[0] - 0.5, w: S0.x1 - S0.aisle.x1, h: S0.rows[S0.rows.length - 1] - S0.rows[0] + 0.9 },   // the benches either side of the stair: sat in, not walked over
   { x: S0.x0 - 0.5, y: COURSE.back - 0.6, w: S0.aisle.x0 - S0.x0 + 0.5, h: 1.3 }, { x: S0.aisle.x1, y: COURSE.back - 0.6, w: S0.x1 - S0.aisle.x1 + 0.5, h: 1.3 },   // the stand's back wall, the stair through it
-  { x: COURSE.paddock.x, y: COURSE.paddock.y - 0.2, w: 0.3, h: COURSE.paddock.h }, { x: COURSE.paddock.x + COURSE.paddock.w - 0.3, y: COURSE.paddock.y - 0.2, w: 0.3, h: COURSE.paddock.h }, { x: COURSE.paddock.x, y: COURSE.paddock.y + COURSE.paddock.h - 0.3, w: 1.9, h: 0.3 }, { x: COURSE.paddock.x + COURSE.paddock.w - 1.9, y: COURSE.paddock.y + COURSE.paddock.h - 0.3, w: 1.9, h: 0.3 },   // the paddock's fence, open to the track, a gap below
+  { x: COURSE.walk.x0, y: COURSE.rail + 0.5, w: COURSE.walk.rail, h: COURSE.h - 1.2 - COURSE.rail - 0.5 }, { x: COURSE.walk.x1 - COURSE.walk.rail, y: COURSE.rail + 0.5, w: COURSE.walk.rail, h: COURSE.h - 1.2 - COURSE.rail - 0.5 },   // the rails either side of the walk to the start, door to gate
 ];
 export function courseWalkable(x, y) {
   if (x < 1.3 || x > COURSE.w - 1.3 || y < COURSE.rail + 0.5 || y > COURSE.h - 1.2) return false;

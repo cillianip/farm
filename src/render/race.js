@@ -3,7 +3,7 @@
 // The bar across the top is the whole race in a line, every horse a mark, and your stamina. A count, then off.
 // Build 479 drew it side on in lanes; Cillian wanted it top down, in a circle, the riders all one look.
 import { drawText, textWidth } from './font.js';
-import { horseSprite } from './sprites.js';
+import { topHorseSprite } from './sprites.js';
 
 const ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const tw = (t, s) => textWidth(t, s);
@@ -50,19 +50,16 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
     if (opts.seat != null) { const sx = x0 + Math.round((x1 - x0) * opts.seat.k), sy = y0 + opts.seat.row * rh + Math.round(rh / 2); ctx.fillStyle = '#f0c040'; ctx.fillRect(sx - 2 * dot, sy - 2 * dot, 4 * dot, 4 * dot); ctx.fillStyle = '#2b2420'; ctx.fillRect(sx - dot, sy - 5 * dot, 2 * dot, 2 * dot); } }   // your seat, marked
   // the field, furthest up the screen drawn first, each the horse with the farmer up in the stable's silks
   const order = R.horses.map((h, i) => ({ h, i, p: at(h, i) })).sort((a, b) => a.p.y - b.p.y);
+  // Build 490: every horse from above, turned to the way she runs (no flip at the top of the bend), a lane wide and a few
+  // lengths long at the track's own scale; the rider is on her back in the stable's silks. Dust behind a pushing horse
+  const hk = Math.max(0.5, Math.round((LANE * ppu / 14) * 2) / 2), hl = 32 * hk, hw = 14 * hk;
   for (const { h, i, p } of order) {
-    const x = Math.round(cx + p.x * ppu), y = Math.round(cy + p.y * ppu), left = p.dx < 0, gait = h.v > 0 && !R.done ? Math.floor(h.x / 1.6) % 2 : 0, img = horseSprite(h.you ? (opts.look ?? 0) : (i * 2 + 1) % 6, gait, 'mare');
-    if (x < -40 * u || x > vw + 40 * u || y < -40 * u || y > vh + 40 * u) continue;
-    if (over) { const k = Math.max(1, Math.round(u / 2)); ctx.save(); if (left) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -14 * k, y - 14 * k, 28 * k, 18 * k); } else ctx.drawImage(img, x - 14 * k, y - 14 * k, 28 * k, 18 * k); ctx.restore();
-      if (opts.rider) { const rd = opts.rider(left ? 'left' : 'right', h.pushing && !R.done ? Math.floor(now / 140) % 4 : 0); ctx.drawImage(rd, x - 7 * k, y - 25 * k, 16 * k, 22 * k); ctx.fillStyle = h.silks; ctx.globalAlpha = 0.8; ctx.fillRect(x - 4 * k, y - 16 * k, 10 * k, 6 * k); ctx.fillRect(x - 5 * k, y - 25 * k, 12 * k, 3 * k); ctx.globalAlpha = 1; }   // Build 485: the riders from the stand too
-      if (h.pushing && !R.done) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let q = 0; q < 2; q++) ctx.fillRect(x - (left ? -1 : 1) * (16 + q * 5) * k, y + q * k, 3 * k, 2 * k); }
-      continue; }
-    ctx.fillStyle = 'rgba(30,20,10,0.25)'; ctx.fillRect(x - 10 * u, y + 2 * u, 20 * u, 3 * u);
-    ctx.save(); if (left) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -14 * u, y - 14 * u, 28 * u, 18 * u); } else ctx.drawImage(img, x - 14 * u, y - 14 * u, 28 * u, 18 * u); ctx.restore();
-    if (opts.rider) { const rd = opts.rider(left ? 'left' : 'right', h.pushing && !R.done ? Math.floor(now / 140) % 4 : 0); ctx.drawImage(rd, x - 7 * u, y - 25 * u, 16 * u, 22 * u); ctx.fillStyle = h.silks; ctx.globalAlpha = 0.8; ctx.fillRect(x - 4 * u, y - 16 * u, 10 * u, 6 * u); ctx.fillRect(x - 5 * u, y - 25 * u, 12 * u, 3 * u); ctx.globalAlpha = 1; }   // the farmer figure, the stable's colours on the shirt and the cap
-    if (h.pushing && !R.done) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let k = 0; k < 3; k++) ctx.fillRect(x - (left ? -1 : 1) * (16 + k * 5) * u + Math.round(Math.sin(now / 90 + k) * u), y + k * u, 3 * u, 2 * u); }   // dust
-    if (!h.you && h.stam <= 0.12 && !R.done && R.t >= 0) drawText(ctx, 'TIRING', x - 11 * u, y - 32 * u, '#5a2a20', u);
-    if (h.you) { ctx.fillStyle = '#f0c040'; ctx.fillRect(x - u, y - 31 * u, 2 * u, 4 * u); ctx.fillRect(x - 3 * u, y - 33 * u, 6 * u, 2 * u); }   // a mark over yours
+    const x = Math.round(cx + p.x * ppu), y = Math.round(cy + p.y * ppu), ang = Math.atan2(p.dy, p.dx), gait = h.v > 0 && !R.done ? Math.floor(h.x / 1.6) % 3 : 0, img = topHorseSprite(h.you ? (opts.look ?? 0) : (i * 2 + 1) % 6, gait, h.silks);
+    if (x < -hl || x > vw + hl || y < -hl || y > vh + hl) continue;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, -hl / 2, -hw / 2, hl, hw); ctx.restore();
+    if (h.pushing && !R.done) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let q = 0; q < 3; q++) { const d = hl / 2 + (4 + q * 5) * hk, wob = Math.sin(now / 90 + q) * hk; ctx.fillRect(Math.round(x - p.dx * d - p.dy * wob) - hk, Math.round(y - p.dy * d + p.dx * wob) - hk, 3 * hk, 2 * hk); } }   // dust
+    if (!h.you && h.stam <= 0.12 && !R.done && R.t >= 0 && !over) drawText(ctx, 'TIRING', x - 11 * u, y - hw - 8 * u, '#5a2a20', u);
+    if (h.you) { const my = y - hw / 2 - 4 * hk; ctx.fillStyle = '#f0c040'; ctx.fillRect(x - hk, my - 4 * hk, 2 * hk, 4 * hk); ctx.fillRect(x - 3 * hk, my - 6 * hk, 6 * hk, 2 * hk); }   // a mark over yours
   }
   // Build 483: the words kept off the track: a thin strip along the top (the race in a line, every horse a mark), your
   // stamina small at the bottom left, the hint only at the start

@@ -1034,6 +1034,24 @@ export function horseSprite(look = 0, frame = 0, kind = 'mare') {
   const map = kind === 'foal' ? FOAL_MAP[frame % 2] : HORSE_MAP[frame % 3];
   return sprite(`horse${kind}${look}:${frame}`, 28, 18, P => { P.rect(4, 16, 20, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 482: redrawn, a lighter build
 }
+// Build 490: the horse from above (32×14, facing right), for the race's top-down track: the long body, the neck and head
+// narrowing to the muzzle, ears, the mane down the centre, the tail streaming behind, four legs by the gait frame; the
+// rider on her back as a cap and shoulders in the stable's silks, the saddle cloth under him. Rotated to the way she runs
+export function topHorseSprite(look = 0, frame = 0, silks = '#f0c040') {
+  const pal = HORSE_PAL[look % HORSE_LOOKS];
+  return sprite(`tophorse${look}:${frame}:${silks}`, 32, 14, P => {
+    const w = pal.w, s = pal.s, m = pal.m, o = pal.o, k = pal.k, legs = [[[6, 1], [12, 11], [20, 1], [26, 11]], [[8, 2], [9, 10], [22, 2], [23, 10]], [[5, 1], [13, 11], [19, 11], [27, 1]]][frame % 3];
+    P.rect(2, 5, 28, 4, 'rgba(30,20,10,0.18)');   // shadow
+    for (const [lx, ly] of legs) { P.rect(lx, ly, 3, 2, s); P.px(lx + (ly < 6 ? 0 : 2), ly + (ly < 6 ? 0 : 1), k); }   // the legs out to the sides as she gallops
+    P.rect(0, 6, 4, 2, m); P.px(1, 5, m); P.px(0, 8, m);   // the tail
+    P.rect(4, 4, 15, 6, w); P.rect(5, 3, 13, 1, w); P.rect(5, 10, 13, 1, w); P.rect(4, 4, 1, 6, s); P.rect(5, 9, 13, 1, s);   // the body, rounder at the quarters
+    P.rect(19, 4, 6, 5, w); P.rect(25, 5, 5, 4, w); P.rect(30, 6, 2, 2, s); P.rect(25, 8, 5, 1, s); P.px(27, 4, o); P.px(29, 4, o); P.px(31, 6, '#151012');   // the neck, the head, the ears, the muzzle, an eye
+    P.rect(19, 6, 9, 1, m); P.rect(20, 5, 3, 1, m);   // the mane down the centre
+    P.rect(10, 3, 6, 8, silks); P.rect(10, 3, 6, 1, 'rgba(0,0,0,0.25)'); P.rect(10, 10, 6, 1, 'rgba(0,0,0,0.25)');   // the saddle cloth in the silks
+    P.rect(11, 5, 5, 4, silks); P.rect(12, 5, 3, 4, '#f2d2b0'); P.rect(13, 5, 3, 4, silks); P.px(15, 6, '#ffffff'); P.px(15, 7, '#ffffff');   // the rider's shoulders and cap, the cap's white band
+    P.rect(16, 5, 1, 1, '#f2d2b0'); P.rect(16, 8, 1, 1, '#f2d2b0');   // his hands on the reins
+  });
+}
 export const horseIcon = (kind = 'mare', look = 0) => sprite(`horse-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(horseSprite(look, 0, kind === 'foal' ? 'foal' : 'mare'), 0, 3, 16, 11); });
 // Build 477: the stable on four tiles (34×46): timber boards, a slate roof, two stalls with half doors, a horseshoe over
 // them; `feed` shows grain in the trough
