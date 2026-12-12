@@ -5503,6 +5503,16 @@ await test('Build 482: the oval: a point for every length round it, the line at 
   assert.ok(Math.abs(RR2.ovalAt(10, 2).y - RR2.ovalAt(10, 0).y - 2 * RR2.LANE) < 1e-9, 'lanes outward'); assert.equal(RR2.LINE_AT, RR2.LS);
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(/openRaceResult\(res, R\) \{/.test(ui) && !/el\('select', 'small'\); sel\.appendChild/.test(ui), 'a panel, buttons');
 });
+await test('Build 484: the racecourse is a place: in through the gate, the yard walkable, the stand sat in and got up from, the way out; a word at the gate before the count', async () => {
+  const s = arm(newFarm(5)), CRm = await import('../src/course.js'), M = await import('../src/market.js'), RA = await import('../src/races.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  assert.ok(CRm.goCourse(s).ok); assert.ok(CRm.inCourse(s)); assert.equal(s.market.room, 'course'); assert.ok(CRm.courseWalkable(CRm.COURSE.foot.x, CRm.COURSE.foot.y), 'the foot of the door'); assert.ok(!CRm.courseWalkable(18, 1), 'not on the track'); assert.ok(!CRm.courseWalkable(15, CRm.COURSE.stand.rows[1]), 'not over the benches'); assert.ok(!CRm.courseWalkable(CRm.COURSE.desk.x + 1, CRm.COURSE.desk.y), 'not through the desk');
+  const seats = CRm.seatsOf(); assert.equal(seats.length, (CRm.COURSE.stand.x1 - CRm.COURSE.stand.x0) * 3); const r = CRm.sitDown(s, 15); assert.ok(r.ok, r.msg); assert.ok(CRm.isSeated(s.player)); assert.ok(!CRm.crowdSeats().has(s.player.sit.slice(6)), 'not in a villager\'s lap');
+  CRm.standUp(s); assert.ok(!s.player.sit); assert.ok(CRm.courseWalkable(s.player.x, s.player.y), 'up and on your feet in the aisle');
+  assert.ok(CRm.leaveCourse(s, { x: 1, y: 1 }).ok); assert.equal(s.market.room, 'square'); assert.ok(!CRm.goCourse({ ...s, market: { ...s.market, room: 'hall' }, player: { ...s.player } }).ok, 'only from the square');
+  const T0 = CRm.gateTalk('k1', 'Nell Ashby'); assert.equal(T0.length, 2); assert.equal(T0[0].who, 'THE STARTER'); assert.equal(T0[1].who, 'NELL ASHBY'); assert.notEqual(CRm.gateTalk('k2').map(t => t.line).join(), T0.map(t => t.line).join());
+  const mare = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 }, fed: { species: Object.keys(s.species)[0], q: 0 } }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } }; s.money = 5000;
+  const R = RA.startRace(s, 'sprint', 0); assert.ok(R.ok, R.msg); assert.equal(R.race.t, -8, 'time for a word'); assert.equal(R.race.talk.length, 2); const W = RA.startRace(s, 'middle', null); assert.ok(W.ok); assert.equal(W.race.t, -3, 'watched: no talk, just the count'); assert.equal(W.race.talk, null);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

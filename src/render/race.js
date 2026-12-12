@@ -25,9 +25,10 @@ function strokeOval(ctx, cx, cy, ppu, r, width, colour, dash = null) {
 }
 export function drawRace(ctx, vw, vh, R, now, opts = {}) {
   const u = opts.u || 3, n = R.horses.length, lead = R.horses.slice().sort((a, b) => b.x - a.x)[0], me = R.you >= 0 ? R.horses[R.you] : lead, soft = R.going === 'soft';
-  const ppu = Math.max(4, Math.min(vw, vh) / 42), start = ((LINE_AT - R.len) % PERIM + PERIM) % PERIM, trackW = (n + 0.6) * LANE;
+  const over = !!opts.overview, start = ((LINE_AT - R.len) % PERIM + PERIM) % PERIM, trackW = (n + 0.6) * LANE;   // Build 484: from the stand, the whole oval at once
+  const ppu = over ? Math.max(2, Math.min(vw / (LS + 2 * (RR + trackW) + 24), (vh - 40 * u) / (2 * (RR + trackW) + 12))) : Math.max(4, Math.min(vw, vh) / 42);
   const laneOf = i => (R.you >= 0 ? (i === R.you ? 0 : i < R.you ? i + 1 : i) : i), at = (h, i) => ovalAt(start + h.x, laneOf(i) + 0.5);   // you on the rail
-  const mp = at(me, R.horses.indexOf(me)), cx = Math.round(vw / 2 - mp.x * ppu), cy = Math.round(vh * 0.6 - mp.y * ppu);   // the camera on your horse
+  const mp = at(me, R.horses.indexOf(me)), cx = over ? Math.round(vw / 2) : Math.round(vw / 2 - mp.x * ppu), cy = over ? Math.round(vh / 2 + 10 * u) : Math.round(vh * 0.6 - mp.y * ppu);   // the camera on your horse, or the whole course
   // the grass, the track, the rails, the lane lines, the posts, the line
   ctx.fillStyle = soft ? '#5f8a3a' : '#6ea244'; ctx.fillRect(0, 0, vw, vh);
   ctx.fillStyle = soft ? '#587f36' : '#66983f'; for (let y = -((cy % (24 * u)) + 24 * u) % (24 * u); y < vh; y += 24 * u) for (let x = -((cx % (24 * u)) + 24 * u) % (24 * u); x < vw; x += 24 * u) if (((Math.round((x + cx) / (24 * u)) + Math.round((y + cy) / (24 * u))) % 2) === 0) ctx.fillRect(Math.round(x), Math.round(y), 12 * u, 12 * u);   // mown stripes
@@ -45,6 +46,7 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
   for (const { h, i, p } of order) {
     const x = Math.round(cx + p.x * ppu), y = Math.round(cy + p.y * ppu), left = p.dx < 0, gait = h.v > 0 && !R.done ? Math.floor(h.x / 1.6) % 2 : 0, img = horseSprite(h.you ? (opts.look ?? 0) : (i * 2 + 1) % 6, gait, 'mare');
     if (x < -40 * u || x > vw + 40 * u || y < -40 * u || y > vh + 40 * u) continue;
+    if (over) { const k = Math.max(1, Math.round(u / 2)); ctx.save(); if (left) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -14 * k, y - 14 * k, 28 * k, 18 * k); } else ctx.drawImage(img, x - 14 * k, y - 14 * k, 28 * k, 18 * k); ctx.restore(); ctx.fillStyle = h.you ? '#f0c040' : h.silks; ctx.fillRect(x - 3 * k, y - 20 * k, 6 * k, 5 * k); if (h.you) { ctx.fillStyle = '#2b2420'; ctx.fillRect(x - 4 * k, y - 21 * k, 8 * k, k); } continue; }   // small, a mark in the stable's colours over each
     ctx.fillStyle = 'rgba(30,20,10,0.25)'; ctx.fillRect(x - 10 * u, y + 2 * u, 20 * u, 3 * u);
     ctx.save(); if (left) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -14 * u, y - 14 * u, 28 * u, 18 * u); } else ctx.drawImage(img, x - 14 * u, y - 14 * u, 28 * u, 18 * u); ctx.restore();
     if (opts.rider) { const rd = opts.rider(left ? 'left' : 'right', h.pushing && !R.done ? Math.floor(now / 140) % 4 : 0); ctx.drawImage(rd, x - 7 * u, y - 25 * u, 16 * u, 22 * u); ctx.fillStyle = h.silks; ctx.globalAlpha = 0.8; ctx.fillRect(x - 4 * u, y - 16 * u, 10 * u, 6 * u); ctx.fillRect(x - 5 * u, y - 25 * u, 12 * u, 3 * u); ctx.globalAlpha = 1; }   // the farmer figure, the stable's colours on the shirt and the cap
@@ -61,8 +63,10 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
   R.horses.forEach(h => { const x = lx + Math.round(Math.min(1, h.x / R.len) * lw); ctx.fillStyle = h.you ? '#f0c040' : h.silks; ctx.fillRect(x - u2, by + (h.you ? -1 : 1) * u2, 3 * u2, (h.you ? 9 : 5) * u2); });
   if (R.you >= 0) { const sy = vh - 16 * u2, sw = 44 * u2; ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(0, sy - 4 * u2, 120 * u2, 16 * u2); drawText(ctx, 'STAMINA', bx, sy, '#f0e2c0', u2); ctx.fillStyle = '#3a2a20'; ctx.fillRect(bx + 32 * u2, sy, sw, 5 * u2); ctx.fillStyle = me.stam > 0.5 ? '#6fbf4a' : me.stam > 0.2 ? '#e0a02a' : '#c43a1c'; ctx.fillRect(bx + 32 * u2, sy, Math.round(sw * me.stam), 5 * u2);
     if (R.t >= 0 && !R.done) drawText(ctx, opts.jockey ? `${opts.jockey.toUpperCase()} UP` : me.cover ? (me.pushing ? 'PUSHING, IN COVER' : 'IN COVER') : me.pushing ? 'PUSHING' : 'SETTLED', bx + 80 * u2, sy, me.pushing ? '#f0c040' : me.cover ? '#9fd0ee' : '#c9c1b0', u2); }
-  else { ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(0, vh - 20 * u2, 100 * u2, 16 * u2); drawText(ctx, 'FROM THE RAIL', bx, vh - 16 * u2, '#c9c1b0', u2); }
-  if (R.t < 0) { const k = String(Math.ceil(-R.t)), f = (-R.t) % 1, s2 = u * (2 + ez(1 - f)); drawText(ctx, k, Math.round(vw / 2 - tw(k, s2) / 2), Math.round(vh * 0.3), '#f4f0e6', s2); }
+  else if (!over) { ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(0, vh - 20 * u2, 100 * u2, 16 * u2); drawText(ctx, 'FROM THE RAIL', bx, vh - 16 * u2, '#c9c1b0', u2); }
+  if (over) { const t = opts.standWords || 'FROM THE STAND - ANY MOVE GETS YOU UP'; ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(0, vh - 20 * u2, tw(t, u2) + 16 * u2, 16 * u2); drawText(ctx, t, bx, vh - 16 * u2, '#c9c1b0', u2); }
+  if (R.t < -3 && R.talk) { const w = R.talk[R.t < -5.5 ? 0 : 1], line = `${w.who}: ${w.line.toUpperCase()}`, bw2 = tw(line, u2) + 16 * u2, bx2 = Math.round(vw / 2 - bw2 / 2), by2 = vh - 36 * u2; ctx.fillStyle = 'rgba(30,20,10,0.8)'; ctx.fillRect(bx2, by2, bw2, 16 * u2); ctx.fillStyle = '#f0c040'; ctx.fillRect(bx2, by2, bw2, u2); drawText(ctx, line, bx2 + 8 * u2, by2 + 5 * u2, '#f4f0e6', u2); }   // Build 484: a word at the gate
+  else if (R.t < 0) { const k = String(Math.ceil(-R.t)), f = (-R.t) % 1, s2 = u * (2 + ez(1 - f)); drawText(ctx, k, Math.round(vw / 2 - tw(k, s2) / 2), Math.round(vh * 0.3), '#f4f0e6', s2); }
   else if (R.t < 0.9) drawText(ctx, 'OFF!', Math.round(vw / 2 - tw('OFF!', u * 3) / 2), Math.round(vh * 0.3), '#f0c040', u * 3);
   else if (!R.done && R.t < 7) { const t = R.you < 0 ? 'THE RACE RUNS ITSELF' : opts.jockey ? `${opts.jockey.toUpperCase()} RIDES HER` : 'HOLD TO PUSH - LET GO TO SETTLE'; drawText(ctx, t, Math.round(vw / 2 - tw(t, u2) / 2), vh - 16 * u2, 'rgba(255,255,255,0.8)', u2); }
   else if (opts.waiting) { const t = 'THE RESULT IS COMING'; drawText(ctx, t, Math.round(vw / 2 - tw(t, u) / 2), Math.round(vh * 0.3), '#f4f0e6', u); }

@@ -3684,6 +3684,17 @@ export class UI {
     }, 'cdig');
   }
   // Build 360: the barn: its cattle, room to graze, grain, calves and the churn
+  // Build 484: sat in the stand: the race on, or the ones that could be run to watch; any move gets you up
+  openStand() {
+    const s = this.state, g = this.game, M = RA.meeting(s);
+    this.show('The stand', body => {
+      const on = g.race && !g.race.result ? g.race.R : g.coop?.view?.R;
+      if (on) body.appendChild(el('div', 'pc-note', `${on.name} is being run. Watch it on the course: close this.`));
+      else { body.appendChild(el('div', 'muted', 'Nothing is being run. A race run from here has no horse of yours in it; your bets on it are paid on the winner.'));
+        for (const r of M) { if (r.ran) continue; const b = el('button', 'small', `Run ${r.name} now${r.bets.length ? ` (${r.bets.length} ${r.bets.length === 1 ? 'bet' : 'bets'} on it)` : ''}`); b.onclick = () => { this.closePanel(); g.startRace(r.id, null); }; body.appendChild(b); } }
+      const up = el('button', 'primary', 'Watch from the seat'); up.onclick = () => this.closePanel(); body.appendChild(up);
+    }, 'stand');
+  }
   // Build 482: the result of a race, in a panel of its own over the course: the placings with their colours and times,
   // your place and winnings, any bet, and the line on how you rode
   openRaceResult(res, R) {
@@ -3711,19 +3722,19 @@ export class UI {
         if (r.ran) body.appendChild(el('div', 'muted', 'Run today.'));
         else {
           const row = el('div', 'coop-row'); let any = false;
-          for (const { h, i, ok } of E) { if (!ok) continue; any = true; const who = `the ${S.horseCoat(h).toLowerCase()} ${S.horseWord(s, h).toLowerCase()}`; const b = el('button', 'primary small', `Ride ${who} yourself`); b.disabled = s.money < r.fee; b.title = s.money < r.fee ? `The entry is ${formatMoney(r.fee)}` : `${formatMoney(r.fee)} to enter; ${formatMoney(r.purse * CONFIG.races.share[0])} to the winner`; b.onclick = () => g.startRace(r.id, i); row.appendChild(b);
+          for (const { h, i, ok } of E) { if (!ok) continue; any = true; const who = `the ${S.horseCoat(h).toLowerCase()} ${S.horseWord(s, h).toLowerCase()}`; const b = el('button', 'primary small', `Enter ${who}: ride her yourself`); b.disabled = s.money < r.fee; b.title = s.money < r.fee ? `The entry is ${formatMoney(r.fee)}` : `${formatMoney(r.fee)} to enter; ${formatMoney(r.purse * CONFIG.races.share[0])} to the winner. Then walk her to the paddock gate`; b.onclick = () => g.enterFor(r.id, i); row.appendChild(b);   // Build 484: entered here, run from the gate
             const jb = el('button', 'small' + (this.courseJockey === `${r.id}:${i}` ? ' primary' : ''), this.courseJockey === `${r.id}:${i}` ? 'Hire a jockey ▴' : 'Hire a jockey ▾'); jb.title = `A jockey rides her for you, to his style with some luck, and takes ${Math.round(CONFIG.races.jockeyCut * 100)}% of what she wins`; jb.onclick = () => { this.courseJockey = this.courseJockey === `${r.id}:${i}` ? null : `${r.id}:${i}`; this.refresh(); }; row.appendChild(jb);
-            if (this.courseJockey === `${r.id}:${i}`) { const jr = el('div', 'rc-jockeys'); for (const j of RA.jockeysOf(s)) { const b = el('button', 'small', `${j.name} · ${formatMoney(j.fee)}`); b.title = `${RA.STYLE_WORDS[j.style]}. ${j.line}`; b.disabled = s.money < r.fee + j.fee; b.onclick = () => g.startRace(r.id, i, j.id); jr.appendChild(b); } row.appendChild(jr); } }   // Build 480 (482: buttons, not a dropdown)
+            if (this.courseJockey === `${r.id}:${i}`) { const jr = el('div', 'rc-jockeys'); for (const j of RA.jockeysOf(s)) { const b = el('button', 'small', `${j.name} · ${formatMoney(j.fee)}`); b.title = `${RA.STYLE_WORDS[j.style]}. ${j.line}`; b.disabled = s.money < r.fee + j.fee; b.onclick = () => g.enterFor(r.id, i, j.id); jr.appendChild(b); } row.appendChild(jr); } }   // Build 480 (482: buttons, not a dropdown)
           if (any) body.appendChild(row);
           // Build 480: the bookie: a bet to win on any of them, and the race watched from the rail if none of yours runs
           const bets = el('div', 'rc-bets'); r.field.forEach((f, fi) => { const line = el('div', 'rc-bet'); line.appendChild(el('span', 'rc-name', `${f.name} <small>${f.odds}</small>`)); CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || r.bets.length >= CONFIG.races.betsPerRace; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toast(r2.msg); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); });
           const open = this.courseBets === r.id, bh = el('button', 'small' + (open ? ' primary' : ''), `${open ? 'The bookie ▴' : 'The bookie ▾'} · ${r.bets.length ? r.bets.map(b => `${formatMoney(b.stake)} on ${b.name} at ${b.odds}/1`).join(', ') : 'to win, at the odds'}`); bh.onclick = () => { this.courseBets = open ? null : r.id; this.refresh(); }; body.appendChild(bh); if (open) body.appendChild(bets);   // folded: three races of stakes made a long panel
-          { const w = el('button', 'small', any ? 'Or watch it from the rail' : 'Watch it from the rail'); w.title = 'The race run without a horse of yours in it: your bets are paid on the winner'; w.onclick = () => g.startRace(r.id, null); body.appendChild(w); }
+          body.appendChild(el('div', 'muted', 'To watch it run with no horse of yours: take a seat in the stand.'));   // Build 484
         }
       }
       body.appendChild(el('div', 'pc-sec', 'The gallop · free'));
       body.appendChild(el('div', 'muted', `A sprint's length against Old Tom, the course's old horse. Nothing to pay, nothing to win: a race from the saddle to see how it goes.`));
-      { const row = el('div', 'coop-row'); for (const { h, i } of E) { if (h.foal) continue; const b = el('button', 'small', `Gallop with the ${S.horseCoat(h).toLowerCase()} ${S.horseWord(s, h).toLowerCase()}`); b.onclick = () => g.startRace('gallop', i); row.appendChild(b); } if (row.children.length) body.appendChild(row); }
+      { const row = el('div', 'coop-row'); for (const { h, i } of E) { if (h.foal) continue; const b = el('button', 'small', `Gallop with the ${S.horseCoat(h).toLowerCase()} ${S.horseWord(s, h).toLowerCase()}`); b.onclick = () => g.enterFor('gallop', i); row.appendChild(b); } if (row.children.length) body.appendChild(row); }
       body.appendChild(el('div', 'pc-sec', 'Your rivals this season'));   // Build 481: the stables placed nearest you, their best horse
       { const B = RA.rivalsBoard(s); body.appendChild(el('div', 'muted', B.slice(0, 3).map((st, k) => `${k + 1}. <b>${esc(st.name)}</b> · ${st.points} ${st.points === 1 ? 'point' : 'points'} · best: ${esc(st.best)} (${st.form})`).join('<br>'))); if (Rs.gone?.length) body.appendChild(el('div', 'muted', `Retired from the town's stables lately: ${esc(Rs.gone.slice(-3).join(', '))}`)); }
       body.appendChild(el('div', 'pc-sec', 'The jockeys'));

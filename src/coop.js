@@ -8,6 +8,7 @@
 import { Link, packFarm, unpackFarm } from './net.js';
 import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
+import * as CRs from './course.js';   // Build 484
 import { PLAYER_START } from './world.js';
 import { makeInventory } from './items.js';
 import { drainNeeds } from './sim.js';
@@ -42,7 +43,7 @@ function pose(base, own, g, extra) {
 
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
 export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard'];
-export const LOCAL_KEYS = new Set(['wheel', 'basket', 'race', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard']);
+export const LOCAL_KEYS = new Set(['stand', 'raceres', 'wheel', 'basket', 'race', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard']);
 const S_MOVES = new Set(['toRidingSchool', 'placeBet', 'addHorse', 'feedStable', 'mountHorse', 'dismountHorse', 'sellCow', 'cutCow', 'markForButcher', 'takeMilk', 'addCow', 'feedBarn', 'takeEggs', 'takeEgg', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'racePost', 'raceNext', 'raceStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
@@ -210,6 +211,7 @@ export class Coop {
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
       else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
       else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan', 'openCourse'].includes(m.m)) g.ui[m.m]();   // Build 480: the racecourse's office for a guest
+      else if (m.k === 'sit') { const r = g.state.market?.room === 'course' ? CRs.sitDown(g.state, +m.x || 0, this.seatsTaken()) : { ok: false, msg: '' }; if (r.msg) C.link.send({ t: 'toast', msg: r.msg }); if (r.ok) { C.player = g.state.player; C.link.send({ t: 'sat', x: g.state.player.x, y: g.state.player.y, sit: g.state.player.sit }); } }   // Build 484: a guest takes a seat in the stand
       else if (m.k === 'haggle' && C.place?.at && ['accept', 'counter', 'refuse'].includes(m.act)) this.ui.haggleDo(m.act, m.price);   // Build 290: a guest answers the shopper at the stall
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
     });
@@ -380,6 +382,7 @@ export class Coop {
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
     if (m.t === 'bye') { l.bye = true; return; }   // Build 317: they meant to go
+    if (m.t === 'rpos' && m.R) { const C = l.C; this.view = { R: m.R, at: performance.now() }; for (const q of this.links) if (q !== l) q.send({ t: 'rpos', R: m.R }); if (C) this.dirty = true; return; }   // Build 484: a guest's race, for every stand
     if (m.t === 'rsettle') { const C = l.C; if (C && m.R) this.game.asGuest(C, () => { const res = this.game.settleRaceFor(m.R); if (res) l.send({ t: 'rres', res }); }); this.dirty = true; return; }   // Build 480: a guest's race run on their screen: the host settles it as them
     if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; P.emo = m.emo || null; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
       const C = l.C; if (C && !C.trip && performance.now() - (C.placeSent || 0) > 900) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.player.sit = m.sit || null; C.g.moving = !!m.moving; this.carryWheels(C); if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } C.g.mouseHeld = !!m.held && C.g.mouseHeld; const n = C.own.inventory?.slots?.length || 1; if (m.sel != null) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0)); } return; }   // Build 405: even mid-action: picking another pocket stops it, as the host's own does
@@ -490,6 +493,8 @@ export class Coop {
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
     if (m.t === 'ground') { if (this.visiting && Number.isInteger(m.x) && Number.isInteger(m.y)) this.game.coopShow = { x: m.x, y: m.y, until: performance.now() + 9000 }; return; }   // Build 471: a coop's or barn's ground, shown on the guest's screen
+    if (m.t === 'sat') { if (this.visiting) { const p = this.game.state.player; p.x = m.x; p.y = m.y; p.sit = m.sit; p.dir = 'up'; this.ui.openStand(); } return; }   // Build 484: sat down, by the host
+    if (m.t === 'rpos') { if (this.visiting && m.R && !(this.game.race && !this.game.race.result)) this.view = { R: m.R, at: performance.now() }; return; }   // Build 484: a race being run, for the stand
     if (m.t === 'race') { if (this.visiting && m.R) { this.ui.closePanel(); this.game.race = { R: m.R, look: m.look || 0, result: null, remote: true }; this.game.racePush = false; this.game.sound.play('cheer'); } return; }   // Build 480: a guest's race, run on their own screen
     if (m.t === 'rres') { if (this.visiting && this.game.race) { this.game.race.result = m.res; this.game.sound.play(m.res.place === 1 ? 'win' : m.res.pay || m.res.betPay ? 'coin' : 'lose'); this.ui.openRaceResult(m.res, this.game.race.R); } return; }
     if (m.t === 'point') { if (this.visiting && Number.isFinite(m.x) && Number.isFinite(m.y)) this.game.pointTo = { x: m.x, y: m.y, until: performance.now() + 60000 }; return; }   // Build 471: Show me, from the problems list, on the guest's own screen
@@ -544,6 +549,10 @@ export class Coop {
   // your own games at the tables over the cellar the host sent (the farm comes with the host's)
   ownTables(st) { if (!st.market) return; const c = CZ.ensureCellar(st), mine = this.mine?.cellar || {}; for (const k of CZ.OWN_TABLES) { if (mine[k] != null) c[k] = mine[k]; else delete c[k]; } }
   // Build 284: a guest's press, let go, right-click or pocket swap, sent to the host with where the cursor is on the farm
+  seatsTaken() { const out = new Set(); for (const C of this.ctxs || []) if (C.player?.sit?.startsWith?.('stand:')) out.add(C.player.sit.slice(6)); if (this.visiting) for (const P of this.others?.() || []) if (P.sit?.startsWith?.('stand:')) out.add(P.sit.slice(6)); return out; }   // Build 484: seats friends sit in
+  // Build 484: the race being run, as the stand sees it: at the start, every tenth of a second, at the end. The host keeps
+  // one view for its own stand and passes it on; a guest's race comes to the host first
+  raceView(R, phase) { const slim = { id: R.id, name: R.name, len: R.len, going: R.going, t: R.t, done: R.done, you: -1, horses: R.horses.map(h => ({ name: h.name, silks: h.silks, x: Math.round(h.x * 10) / 10, v: h.v, stam: h.stam, pushing: h.pushing, done: h.done, you: false })) }; if (phase === 'end') { if (this.role === 'host') { this.view = null; for (const q of this.links) q.send({ t: 'rpos', R: null }); } return; } if (this.role === 'host') { this.view = { R: slim, at: performance.now() }; for (const q of this.links) q.send({ t: 'rpos', R: slim }); } else if (this.visiting) this.links[0]?.send({ t: 'rpos', R: slim }); }
   input(k, extra = {}) { if (!this.visiting) return; const w = this.game.worldMouse(); if (k === 'down') this.game.mouseHeld = true; if (k === 'up') this.game.mouseHeld = false; this.links[0]?.send({ t: 'in', k, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), sel: this.game.selected, ...extra }); }   // Build 318: the pocket in hand with every press, not only with the next step
   // back to your own farm (or title), the link kept or not
   restoreOwn() {
