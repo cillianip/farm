@@ -28,6 +28,7 @@ export * from './cows.js';   // Build 360
 import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
+export { buySnack } from './course.js';   // Build 485: the snack stall, as a move
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363

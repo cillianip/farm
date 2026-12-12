@@ -105,8 +105,8 @@ export function startRace(state, raceId, i, jockeyId = null) {
   const C = RC(), soft = race.going === 'soft', mk = (g, show, you, name, silks, ref) => ({ name, silks, ref, you, top: (C.top + C.topS * g.speed * show) * (soft ? C.soft.speed : 1), st: g.stamina, temper: g.temper, x: 0, stam: 1, v: 0, done: null, pushing: false, pushed: 0, cover: 0, coverT: 0, emptyAt: null, plan: null });
   const horses = race.field.map((r, k) => ({ ...mk(r.genes, 1, false, r.name, r.stable.silks, r.id), plan: { early: roll(`plan${day}:${r.id}`, 'early') * 3, kick: 0.55 + roll(`plan${day}:${r.id}`, 'kick') * 0.3, keep: 0.25 + roll(`plan${day}:${r.id}`, 'keep') * 0.3 } }));
   if (h) { const me = mk(h.genes, feedFactor(state, h) * (horsePastBest(state, h) ? RC().oldShow : 1), true, `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}`, '#f0c040', null); if (J) { me.auto = true; me.plan = jockeyPlan(J, `jockey${day}:${J.id}:${i}`); } horses.push(me); }
-  const talk = h ? gateTalk(`talk${day}:${raceId}:${i}`, jockeysOf(state)[hashString(`who${day}${raceId}`) % 6]?.name) : null;   // Build 484: a word at the gate while the field settles
-  return { ok: true, msg: '', race: { id: race.id, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: talk ? -8 : -3, talk, horses, you: h ? horses.length - 1 : -1, hi: h ? i : null, jockey: J ? J.id : null, done: false, order: null, soft } };
+  const talk = h ? gateTalk(`talk${day}:${raceId}:${i}`, jockeysOf(state)[hashString(`who${day}${raceId}`) % 6]?.name) : null;   // Build 484: a word at the gate while the field settles (485: the off after `offIn` seconds, so the stand can fill)
+  return { ok: true, msg: '', race: { id: race.id, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: -(talk ? RC().offIn : 6) - 3, talk, horses, you: h ? horses.length - 1 : -1, hi: h ? i : null, jockey: J ? J.id : null, done: false, order: null, soft } };
 }
 // a step of the race: you push or settle; each rival rides to its plan; cover behind another horse spares stamina
 export function stepRace(R, push, dt) {

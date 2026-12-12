@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 484,
+  build: 485,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -215,7 +215,7 @@ export const CONFIG = {
   // a horse runs `top` + `topS` × speed a second pushing, `cruise` of it settled, `empty` of it out of puff; stamina drains
   // `drain` / (drainSt + stamina) a second pushing (× cover in cover, × soft.drain on soft going), recovers `recover` settled;
   // a hot horse leaks `hot` × temper of a push when settled. Rivals' genes roll in `class`, their rating drifts `noise` a day.
-  races: { fees: { sprint: 200, middle: 400, long: 800 }, purseMult: 6, share: [0.6, 0.25, 0.15], lengths: { sprint: 320, middle: 460, long: 620 }, top: 10, topS: 6, cruise: 0.88, empty: 0.84, drain: 0.1, drainSt: 0.5, recover: 0.025, cover: 0.6, coverBehind: [0.4, 1.6], hot: 0.35, soft: { speed: 0.96, drain: 1.25 }, rival: { class: [0.3, 0.75], noise: 0.08, days: [60, 140] }, field: 5, gallop: { speed: 0.35, stamina: 0.4, temper: 0.2 }, jockeyCut: 0.15, jockeyLuck: 1, stakes: [10, 50, 100, 500], betsPerRace: 3, career: 70, seasonDays: 28, oldShow: 0.85 },
+  races: { fees: { sprint: 200, middle: 400, long: 800 }, purseMult: 6, share: [0.6, 0.25, 0.15], lengths: { sprint: 320, middle: 460, long: 620 }, top: 10, topS: 6, cruise: 0.88, empty: 0.84, drain: 0.1, drainSt: 0.5, recover: 0.025, cover: 0.6, coverBehind: [0.4, 1.6], hot: 0.35, soft: { speed: 0.96, drain: 1.25 }, rival: { class: [0.3, 0.75], noise: 0.08, days: [60, 140] }, field: 5, gallop: { speed: 0.35, stamina: 0.4, temper: 0.2 }, offIn: 15, jockeyCut: 0.15, jockeyLuck: 1, stakes: [10, 50, 100, 500], betsPerRace: 3, career: 70, seasonDays: 28, oldShow: 0.85 },
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 1, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feedReach: 3, dishHolds: 12,
     boughtFeed: 1.2, roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,
     broody: 0.3, penMax: 160, crateHolds: 4, fencePack: 10, fencePrice: 30, gatePrice: 25,
