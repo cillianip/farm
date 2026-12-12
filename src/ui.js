@@ -10,7 +10,7 @@ import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
 import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene, pieSprite, pieBoxIcon, iceMachineSprite, iceTruckIcon } from './render/kitchen.js';
 import { caveStairsSprite } from './render/cave.js';   // Build 465: catalogue icons
-import { cormIcon, horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { aleIcon, cormIcon, horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
 import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
@@ -84,6 +84,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'stationplan') src = stationPlanIcon();   // Build 307
   else if (item.kind === 'cover') src = coverIcon();
   else if (item.kind === 'bottle') src = bottleIcon(item.sips ?? 0);
+  else if (item.kind === 'ale') src = aleIcon();   // Build 499
   else if (item.kind === 'sprinkler') src = sprinklerSprite(item.level || 0, 0);
   else if (item.kind === 'pipe') src = pipeSprite(10);
   else if (item.kind === 'pump') src = pumpIcon(item.level || 0);
@@ -3707,13 +3708,15 @@ export class UI {
       body.appendChild(el('div', 'muted', 'The stake buttons: hover one for what it brings back. Odds are a price, not a tip: the short ones win more often, and pay less.'));
     }, 'bookie');
   }
-  // Build 485: pies and ale for the crowd
+  // Build 485: pies and ale for the crowd (499: the bar sells one thing, a mug of ale, as an item in your pocket: drink it where you like)
   openSnacks() {
-    const s = this.state, g = this.game;
-    this.show('Pies and ale', body => {
-      body.appendChild(el('div', 'pc-note', '"Hot pies, a mug of ale, a cup of tea. Eat it here: the stand is no place for crumbs."'));
-      CRc.COURSE.snackList.forEach((it, k) => { const row = el('div', 'coop-row'), b = el('button', 'small primary', `${it.name} · ${formatMoney(it.price)}`); b.disabled = s.money < it.price; b.title = `${it.food ? `+${it.food} food` : ''}${it.food && it.water ? ', ' : ''}${it.water ? `+${it.water} water` : ''}`; b.onclick = () => this.cz('buySnack', [k, 0], r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('harvest'); g.save(); } this.refresh(); }, 'S'); row.appendChild(b); row.appendChild(el('span', 'muted', b.title)); body.appendChild(row); });
-      body.appendChild(el('div', 'muted', `Hunger ${Math.round(s.hunger ?? 100)} · thirst ${Math.round(s.thirst ?? 100)}`));
+    const s = this.state, g = this.game, A = CRc.COURSE.ale, have = s.inventory.slots.filter(it => it?.kind === 'ale').reduce((a, it) => a + (it.qty || 1), 0);
+    this.show('The bar', body => {
+      body.appendChild(el('div', 'pc-note', '"A mug of ale, drawn from the barrel. Take it to your seat."'));
+      const row = el('div', 'cat-row afford'); row.appendChild(itemIcon({ kind: 'ale', qty: 1 }, s.species, 40));
+      row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>A mug of ale</b></div><div class="muted">A long drink and a bite: +${A.thirst} thirst, +${A.food} food. Hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', formatMoney(A.price)));
+      const b = el('button', 'primary', 'Take one'); b.disabled = s.money < A.price; b.onclick = () => this.cz('buyAle', [], r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { this.gotItem({ kind: 'ale', qty: 1 }); g.save(); } this.refresh(); }, 'S'); row.appendChild(b); body.appendChild(row);
+      body.appendChild(el('div', 'muted', `${have ? `${have} in your pockets · ` : ''}Thirst ${Math.round(s.thirst ?? 100)} · hunger ${Math.round(s.hunger ?? 100)}`));
     }, 'snacks');
   }
   // Build 484: sat in the stand: the race on, or the ones that could be run to watch; any move gets you up

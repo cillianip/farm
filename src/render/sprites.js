@@ -1109,6 +1109,13 @@ export const milkIcon = () => sprite('milk-icon', 16, 16, P => {
   P.rect(5, 4, 6, 11, '#3a4a5a'); P.rect(6, 2, 4, 2, '#3a4a5a'); P.rect(6, 5, 4, 9, '#f6f4ee'); P.rect(6, 5, 1, 9, '#ffffff'); P.rect(9, 6, 1, 8, '#d9d5cb');
   P.rect(6, 1, 4, 2, '#3d7fc4'); P.rect(6, 1, 4, 1, '#6aa6e0'); P.rect(7, 3, 2, 2, '#f6f4ee');
 });
+// Build 499: a mug of ale (16×16): a wooden tankard with a handle and two bands, the ale amber at the rim, a head of foam over it
+export const aleIcon = () => sprite('ale-icon', 16, 16, P => {
+  P.rect(4, 5, 8, 10, '#8a5a2a'); P.rect(4, 5, 1, 10, '#6a4018'); P.rect(11, 5, 1, 10, '#6a4018'); P.rect(5, 6, 1, 8, '#a8743a');
+  P.rect(4, 8, 8, 1, '#5a3418'); P.rect(4, 12, 8, 1, '#5a3418');
+  P.rect(12, 7, 2, 1, '#6a4018'); P.rect(13, 8, 1, 4, '#6a4018'); P.rect(12, 12, 2, 1, '#6a4018');
+  P.rect(5, 4, 6, 2, '#f0a030'); P.rect(5, 2, 6, 2, '#fff6e0'); P.px(4, 3, '#fff6e0'); P.px(11, 3, '#fff6e0'); P.rect(6, 1, 2, 1, '#fff6e0'); P.px(9, 1, '#fff6e0'); P.px(7, 5, '#f8c060');
+}, 'rgba(40,25,15,0.9)');
 export function coopSprite(eggs = 0, feed = 0, sitting = false) {   // Build 413: sitting, a hen on her egg in the doorway
   const g = feed ? (feed > 6 ? 2 : 1) : 0;
   return sprite(`coop3${eggs ? 1 : 0}${g}${sitting ? 's' : ''}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart (Build 329: a grain dish by the ramp, filled by hand)

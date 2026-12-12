@@ -5,6 +5,7 @@
 // from the saddle; sit in the stand and any race being run, yours, a friend's or one you only bet on, is in front of you.
 import { ensureMarket } from './market.js';
 import { hashString } from './rng.js';
+import { addItem, hasRoom } from './items.js';
 
 const fail = msg => ({ ok: false, msg });
 // Build 487: two rooms. The CONCOURSE is indoors, through the stadium's front on the square: the odds board on the back
@@ -45,7 +46,7 @@ export const COURSE = {
   back: 9.7,                                                          // the stand's back wall (9.1 to 10.4), the scoreboard on it, the gap for the stair
   board: { x: 4.5, w: 11 },
   walk: { x0: 33.3, x1: 35.2, rail: 0.25 }, gate: { x: 34.25, y: 3.4 },   // Build 490: the way to the start: a railed walk from the paddock door straight up to the gate onto the track (the parade ring is gone: it did nothing)
-  snackList: [{ id: 'pie', name: 'A hot pie', price: 6, food: 35 }, { id: 'ale', name: 'A mug of ale', price: 3, water: 40 }, { id: 'tea', name: 'A cup of tea', price: 2, water: 25, food: 5 }],
+  ale: { price: 3, thirst: 40, food: 5 },   // Build 499: the bar sells one thing, a mug of ale, as an item (the pies and tea are gone)
 };
 // the crowd: most seats taken by the town, the same faces every day (by the seat), gaps left for you and your friends
 export const crowdAt = (x, y, row) => { const h = hashString(`crowd${x},${row}`); return h % 100 < 68 ? { look: h % 14 } : null; };
@@ -85,10 +86,10 @@ export function standUp(state) { const p = state.player; if (!isSeated(p)) retur
 // a word or two at the gate while the field settles: the starter, then a rider
 const STARTER = ['Under orders. Hold her till the flag.', 'Walk them in. No jumping the start.', 'Line up, line up. Eyes on me.', 'Soft going today: mind your horse.', 'Keep your lines on the bend.'];
 const RIDERS = ['Mind the bend, farmer.', 'Nice horse. Shame about the rider.', 'Sit tight and she will do the rest.', 'See you at the line.', 'First time? You can tell.', 'Don\'t go too early. Everyone goes too early.'];
-// Build 485: the snack stall: a pie, an ale, a tea, eaten on the spot
-export function buySnack(state, k) {
-  const it = COURSE.snackList[k]; if (!it) return fail(''); if (state.money < it.price) return fail(`${it.name} is $${it.price}`);
-  state.money = Math.round((state.money - it.price) * 100) / 100; if (it.food) state.hunger = Math.min(100, (state.hunger ?? 100) + it.food); if (it.water) state.thirst = Math.min(100, (state.thirst ?? 100) + it.water);
-  return { ok: true, msg: `${it.name}: ${it.food ? 'warm and filling' : 'that hits the spot'}`, float: `-$${it.price}` };
+// Build 499: the bar: a mug of ale into a pocket, drunk where you like (click yourself), the first thing of the brewery's
+// (Build 485's pies and tea, eaten on the spot, are gone)
+export function buyAle(state) {
+  const A = COURSE.ale, it = { kind: 'ale', qty: 1 }; if (state.money < A.price) return fail(`A mug of ale is $${A.price}`); if (!hasRoom(state.inventory, it)) return fail('No pocket free');
+  state.money = Math.round((state.money - A.price) * 100) / 100; addItem(state.inventory, it); return { ok: true, msg: '', float: `-$${A.price}` };
 }
 export const gateTalk = (key, riderName) => [{ who: 'THE STARTER', line: STARTER[hashString(key + 's') % STARTER.length] }, { who: (riderName || 'A RIDER').toUpperCase(), line: RIDERS[hashString(key + 'r') % RIDERS.length] }];

@@ -785,6 +785,7 @@ export class Game {
     if (it?.kind === 'slice' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.sliceFood(it)))} food)`, near: null };   // Build 251
     if (S.isEatenDish(it) && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.dishFood(it)))} food)`, near: null };   // Build 270
     if (it?.kind === 'milk' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink the milk (+${Math.min(100 - Math.round(this.state.thirst ?? 100), CONFIG.cows.drink.thirst)} thirst)`, near: null };   // Build 468
+    if (it?.kind === 'ale' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink the ale (+${Math.min(100 - Math.round(this.state.thirst ?? 100), CR.COURSE.ale.thirst)} thirst)`, near: null };   // Build 499
     if (it?.kind === 'crop' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat the ${this.state.species[it.species]?.name || 'crop'}`, near: null };
     return null;
   }
@@ -3129,7 +3130,7 @@ export class Game {
     const counterFront = (q, windows = 0) => { const x = X(q.x), y = Y(q.y), w = q.w * T;   // the counter itself, drawn over the clerks' legs: wood, a brass rail; the tote's with a grille along it
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, y - 2 * u, w, 6 * u); ctx.fillStyle = wood; ctx.fillRect(x, y - 16 * u, w, 16 * u); ctx.fillStyle = woodLo; for (let k = 8; k < w / u; k += 16) ctx.fillRect(x + k * u, y - 16 * u, u, 16 * u); ctx.fillStyle = woodHi; ctx.fillRect(x, y - 18 * u, w, 3 * u); ctx.fillStyle = brass; ctx.fillRect(x, y - 19 * u, w, u);
       if (windows) for (let k = 0; k < windows; k++) { const wx = x + (w / windows) * k + (w / windows - 20 * u) / 2; ctx.fillStyle = cream; ctx.fillRect(wx + 4 * u, y - 15 * u, 12 * u, 6 * u); drawText(ctx, String(k + 1), wx + 8 * u, y - 14 * u, ink, Math.max(1, u - 2)); } };   // numbered windows
-    counterBack(C1.entries, 'ENTRIES', '#55606a'); counterBack(C1.tote, 'THE TOTE', '#4a2a3a', 3); counterBack(C1.bar, 'PIES & ALE', '#b8322a');
+    counterBack(C1.entries, 'ENTRIES', '#55606a'); counterBack(C1.tote, 'THE TOTE', '#4a2a3a', 3); counterBack(C1.bar, 'THE BAR', '#b8322a');
     for (const [x, y] of C1.pillars) { ctx.fillStyle = '#a8a196'; ctx.fillRect(X(x) - 6 * u, Y(y) - 60 * u, 12 * u, 62 * u); ctx.fillStyle = '#d2cbbd'; ctx.fillRect(X(x) - 6 * u, Y(y) - 60 * u, 2 * u, 62 * u); ctx.fillStyle = '#7c766c'; ctx.fillRect(X(x) + 4 * u, Y(y) - 60 * u, 2 * u, 62 * u); ctx.fillRect(X(x) - 8 * u, Y(y) - 2 * u, 16 * u, 4 * u); }   // the pillars
     img(hallDoorSprite(/^courseOut/.test(this.stairs?.dir || '')), X(C1.door.x) - 16 * u, Y(Hh - 1));
     const drawables = [];
@@ -3150,7 +3151,7 @@ export class Game {
     const C1 = CR.CONC, out = [], box = q => ({ near: { x: q.x, y: q.y - 0.5, w: q.w, h: 1.5 }, rect: [Math.round(q.x * 16), Math.round(q.y * 16) - 20, q.w * 16, 22] });
     out.push({ kind: 'courseDesk', ...box(C1.entries), label: 'Entries  (E: enter a horse, hire a jockey)' });
     out.push({ kind: 'bookie', ...box(C1.tote), label: 'The tote  (E: a bet to win)' });
-    out.push({ kind: 'snacks', ...box(C1.bar), label: 'Pies and ale  (E)' });
+    out.push({ kind: 'snacks', ...box(C1.bar), label: 'The bar  (E)' });   // Build 499
     return out;
   }
   renderButcher(now) {

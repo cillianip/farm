@@ -29,7 +29,8 @@ import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableF
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
 import { raceNight, meetingOn, meeting, standings } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
-export { buySnack } from './course.js';   // Build 485: the snack stall, as a move
+export { buyAle } from './course.js';   // Build 485: the snack stall, as a move (499: a mug of ale, as an item)
+import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
@@ -696,6 +697,12 @@ export function eat(state, slotIndex) {
     const dt = Math.min(100 - th, M.thirst), df = Math.min(100 - state.hunger, M.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger); removeFromSlot(state.inventory, slotIndex, 1);
     state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy);
     return { ok: true, msg: '', float: `Drank the milk${energy > 0 ? `  +${energy} energy` : ''}`, gain: df, energy };
+  }
+  if (it?.kind === 'ale') {   // Build 499: a mug of ale from the racecourse bar: a long drink and a bite
+    const A = RACECOURSE.ale, th = state.thirst ?? 100; if (th >= 95 && state.hunger >= 97) return fail('Not thirsty');
+    const dt = Math.min(100 - th, A.thirst), df = Math.min(100 - state.hunger, A.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger); removeFromSlot(state.inventory, slotIndex, 1);
+    state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy);
+    return { ok: true, msg: '', float: `A long pull of ale${energy > 0 ? `  +${energy} energy` : ''}`, gain: df, energy };
   }
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
     if (state.hunger >= 97) return fail('Not hungry'); const frozen = isFrozen(it, state.minutes); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');   // Build 431: frozen bread is eaten anyway, with a brain freeze

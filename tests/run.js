@@ -5512,7 +5512,14 @@ await test('Build 484: the racecourse is a place: in through the gate, the yard 
   const T0 = CRm.gateTalk('k1', 'Nell Ashby'); assert.equal(T0.length, 2); assert.equal(T0[0].who, 'THE STARTER'); assert.equal(T0[1].who, 'NELL ASHBY'); assert.notEqual(CRm.gateTalk('k2').map(t => t.line).join(), T0.map(t => t.line).join());
   const mare = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 }, fed: { species: Object.keys(s.species)[0], q: 0 } }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } }; s.money = 5000;
   const R = RA.startRace(s, 'sprint', 0); assert.ok(R.ok, R.msg); assert.equal(R.race.t, -(CONFIG.races.offIn + 3), 'the off after a count, time for a word'); assert.equal(R.race.talk.length, 2); const W = RA.startRace(s, 'middle', null); assert.ok(W.ok); assert.equal(W.race.t, -9, 'watched: a shorter wait'); assert.equal(W.race.talk.length, 2, 'Build 488: the starter speaks for every race');
-  const CRs2 = await import('../src/course.js'); const m0 = s.money, h0 = s.hunger = 40, t0 = s.thirst = 30; assert.ok(CRs2.buySnack(s, 0).ok); assert.equal(s.money, m0 - 6); assert.equal(s.hunger, 75); assert.ok(CRs2.buySnack(s, 1).ok); assert.equal(s.thirst, 70); s.money = 1; assert.ok(!CRs2.buySnack(s, 0).ok, 'no money, no pie'); void h0; void t0;
+  const CRs2 = await import('../src/course.js'); const m0 = s.money; assert.ok(CRs2.buyAle(s).ok, 'Build 499: the bar sells a mug of ale, as an item'); assert.equal(s.money, m0 - CRs2.COURSE.ale.price); assert.ok(s.inventory.slots.some(it => it?.kind === 'ale')); s.money = 1; assert.ok(!CRs2.buyAle(s).ok, 'no money, no ale');
+});
+await test('Build 499: the bar sells a mug of ale as an item: into a pocket for $3, drunk by clicking yourself for most of a drink and a bite; not for the crate', async () => {
+  const s = arm(newFarm(5)), CRm = await import('../src/course.js'), A = CRm.COURSE.ale; s.money = 100; s.thirst = 30; s.hunger = 60; const m0 = s.money;
+  assert.ok(CRm.buyAle(s).ok); assert.equal(s.money, m0 - A.price); const k = s.inventory.slots.findIndex(it => it?.kind === 'ale'); assert.ok(k >= 0, 'a mug in a pocket'); assert.equal(itemName(s.inventory.slots[k], s.species), 'Mug of ale');
+  const r = S.eat(s, k); assert.ok(r.ok, r.msg); assert.equal(s.thirst, 30 + A.thirst); assert.equal(s.hunger, 60 + A.food); assert.ok(!s.inventory.slots.some(it => it?.kind === 'ale'), 'the mug is drunk');
+  s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
+  const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
 await test('Build 498: the concourse doors stand in the gaps between the counters, a straight walk up from the floor; the board sits between them', async () => {
   const CRm = await import('../src/course.js'), C1 = CRm.CONC;
