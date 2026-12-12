@@ -2043,7 +2043,8 @@ function addTail(held, it) { const last = held[held.length - 1]; if (last && pil
 // The belt network (Build 183: every belt has its own way, t.bdir 0 up 1 right 2 down 3 left, set as it is laid). A belt
 // hands its crops to the tile it points at: a belt, or a hopper, dryer, crate, chest, compost bin or seed rack at its end.
 // A filter, gate or splitter sends on to every belt beside it that doesn't point into it (and a sink beside it). A run
-// moves when the belts joined to it end at a powered hopper or dryer (their motors drive it); `dist` is how many tiles
+// moves when the belts joined to it end at a powered hopper or dryer (their motors drive it), start at a powered picker
+// or kitchen machine, or end at a chest on a power line (Build 506); `dist` is how many tiles
 // from the end each running tile is (the end first when stepping, so a crop moves a tile a step). `shape` = as if every
 // hopper and dryer had power, for drawing. Cached until belt is laid, turned or lifted (state.beltRev) or power changes.
 export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 254: kitchen machines that take from a belt and put on one
@@ -2080,9 +2081,9 @@ export function beltNet(state, shape = false) {
     if (n.belt) { next.set(k, { k: nk }); link(k, nk); } else { const sk = sinkKindAt(state, nx, ny); if (sk) next.set(k, { k: nk, sink: sk }); }
   }
   // which runs move: joined (either way along the links) to an end at a working motor
-  const motor = (nk, kind) => (kind === 'hopper' || kind === 'dryer' || kind === 'churn' || MAKERS.includes(kind)) && (shape || pnet.on.has(nk));   // Build 254: the kitchen's machines drive the belts that end at them (Build 388: the churn too)
+  const motor = (nk, kind) => kind === 'chest' ? (shape || (!!w.tiles[nk].line && pnet.dist.has(nk))) : (kind === 'hopper' || kind === 'dryer' || kind === 'churn' || MAKERS.includes(kind)) && (shape || pnet.on.has(nk));   // Build 254: the kitchen's machines drive the belts that end at them (Build 388: the churn too; Build 506: a chest on a power line, Cillian: a run into a chest stood still)
   const live = new Set(), stack = [];
-  for (let k = 0; k < w.tiles.length; k++) { const o = w.tiles[k].obj; if (!o || !(MAKERS.includes(o.kind) || o.kind === 'churn') || !(shape || pnet.on.has(k))) continue; const x = k % w.w, y = (k - x) / w.w; for (let i = 0; i < 4; i++) { const nk = idx(x + N4[i][0], y + N4[i][1]), n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && n.bdir !== (i + 2) % 4 && !fedFrom(x + N4[i][0], y + N4[i][1], (i + 2) % 4)) stack.push(nk); } }   // and the ones that start at them
+  for (let k = 0; k < w.tiles.length; k++) { const o = w.tiles[k].obj; if (!o || !(MAKERS.includes(o.kind) || o.kind === 'churn' || o.kind === 'picker') || !(shape || pnet.on.has(k))) continue;   /* Build 506: a powered picker drives the run it drops onto, so a picker, belt and chest work with no hopper */ const x = k % w.w, y = (k - x) / w.w; for (let i = 0; i < 4; i++) { const nk = idx(x + N4[i][0], y + N4[i][1]), n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && n.bdir !== (i + 2) % 4 && !fedFrom(x + N4[i][0], y + N4[i][1], (i + 2) % 4)) stack.push(nk); } }   // and the ones that start at them
   for (const k of belts) { const n = next.get(k); if (n?.sink && motor(n.k, n.sink)) stack.push(k); for (const o of outs.get(k) || []) if (o.sink && motor(o.k, o.sink)) stack.push(k); }
   const adj = k => [...(next.get(k) && !next.get(k).sink ? [next.get(k).k] : []), ...(outs.get(k) || []).filter(o => !o.sink).map(o => o.k), ...(prev.get(k) || [])];
   while (stack.length) { const k = stack.pop(); if (live.has(k)) continue; live.add(k); for (const j of adj(k)) if (!live.has(j)) stack.push(j); }

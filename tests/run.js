@@ -5527,6 +5527,21 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 506: a powered picker runs its belt into a chest with no hopper; a chest on a power line drives a run that ends at it; an unpowered run still stands', () => {
+  const s = arm(newFarm(1)), W = s.world, Cr = WB.crate, tile = (x, y) => W.tiles[y * W.w + x], carrot = byName(s, 'Carrot'), hy = Cr.y - 1, cx = Cr.x - 1;
+  for (let x = X; x <= cx; x++) tile(x, hy).line = true;
+  tile(X, hy).obj = { kind: 'picker', held: [{ species: carrot.id, q: 0, qty: 5 }] }; tile(cx, hy).obj = { kind: 'chest', level: 0, slots: new Array(S.chestSlots(0)).fill(null) }; s.lineRev = 1;
+  for (let x = X + 1; x < cx; x++) { tile(x, hy).belt = true; tile(x, hy).bdir = 1; tile(x, hy).load = []; } s.beltRev = 1;
+  assert.ok(!S.beltRunning(s, X + 1, hy), 'no generator: nothing drives it'); tile(X + 1, hy + 1).obj = { kind: 'generator', fuel: 5 }; s.lineRev++; s.beltRev++;
+  assert.ok(S.beltRunning(s, X + 1, hy), 'the run moves off the picker'); assert.ok(S.beltRunning(s, cx - 1, hy), 'to the chest');
+  for (let i = 0; i < 40; i++) { s.beltTick = i; S.beltStep(s); } const got = tile(cx, hy).obj.slots.reduce((a, it) => a + (it?.species === carrot.id ? it.qty : 0), 0); assert.ok(got > 0, `carrots in the chest: ${got}`);
+  // no power at all: the picker idle, the chest off the line, the run stands
+  for (let x = X; x <= cx; x++) tile(x, hy).line = false; s.lineRev++; s.beltRev++; assert.ok(!S.beltRunning(s, X + 1, hy), 'the line cut: nothing drives it');
+  // the chest alone on a power line drives the run that ends at it; the picker gone
+  tile(X, hy).obj = null; tile(cx, hy).line = true; tile(cx, hy + 1).line = true; tile(X + 1, hy + 1).obj = null; tile(cx, hy + 2).obj = { kind: 'generator', fuel: 5 }; tile(cx, hy + 2).line = true; s.lineRev++; s.beltRev++;
+  assert.ok(S.linePowered(s, cx, hy), 'the chest is on a live line'); assert.ok(S.beltRunning(s, cx - 1, hy), 'and drives the run that ends at it');
+  tile(cx, hy + 2).obj.fuel = 0; s.lineRev++; s.beltRev++; assert.ok(!S.beltRunning(s, cx - 1, hy), 'no fuel: no motor');
+});
 await test('Build 505: the coop window shows the nest\'s egg colours, shared out by the piles', () => {
   const s = newFarm(5), sp = Object.values(s.species), plain = sp.find(x => x.tier === 'common'), gold = { ...plain, id: plain.id + '_e', tier: 'epic' }, leg = { ...plain, id: plain.id + '_l', tier: 'legendary' }; s.species[gold.id] = gold; s.species[leg.id] = leg;
   assert.equal(S.nestLooks({ eggs: [] }, s.species), ''); assert.equal(S.nestLooks(null, s.species), '');
