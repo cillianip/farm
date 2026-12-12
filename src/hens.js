@@ -39,6 +39,13 @@ export const GIFTS = { gold: 'Golden', brood: 'Silkie' };   // Build 442: the tw
 // Build 502: the chance a hen chick is one, by the tier of the egg she hatched from (the grain its hen ate): a plain egg
 // `gift.chance[0]`, a legendary one `gift.chance[4]`. Cillian: the egg's tier should count for something in the chick
 export const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+// Build 505: what the nest window shows: the looks (egg tiers, 0 plain to 4 legendary) of up to three eggs, shared out by
+// the piles' sizes, biggest first, as a string of digits ('' with no eggs; '333' a nest of golden eggs; '003' mostly plain)
+export function nestLooks(o, species) {
+  const piles = (o?.eggs || []).filter(p => p.qty > 0).map(p => ({ look: Math.max(0, TIERS.indexOf(species?.[p.species]?.tier)), qty: p.qty })).sort((a, b) => b.qty - a.qty), n = piles.reduce((a, p) => a + p.qty, 0); if (!n) return '';
+  const out = []; for (const p of piles) { const k = Math.max(1, Math.round(p.qty / n * 3)); for (let i = 0; i < k && out.length < 3; i++) out.push(p.look); }
+  while (out.length < 3) out.push(piles[0].look); return out.sort().join('');
+}
 export const giftChance = (state, species) => { const c = H().gift.chance, a = Array.isArray(c) ? c : [c]; return a[Math.min(a.length - 1, Math.max(0, TIERS.indexOf(state.species?.[species]?.tier)))]; };
 export const featherName = b => b.gift ? GIFTS[b.gift] : b.speck && b.tint ? `Speckled ${FEATHERS[(b.look || 0) % FEATHERS.length].toLowerCase()} and ${FEATHERS[b.tint[0] % FEATHERS.length].toLowerCase()}` : FEATHERS[(b.look || 0) % FEATHERS.length];   // Build 441: a speckled one named for both
 export const layOf = b => b.lay ?? H().lay.old;

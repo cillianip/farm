@@ -5527,6 +5527,15 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 505: the coop window shows the nest\'s egg colours, shared out by the piles', () => {
+  const s = newFarm(5), sp = Object.values(s.species), plain = sp.find(x => x.tier === 'common'), gold = { ...plain, id: plain.id + '_e', tier: 'epic' }, leg = { ...plain, id: plain.id + '_l', tier: 'legendary' }; s.species[gold.id] = gold; s.species[leg.id] = leg;
+  assert.equal(S.nestLooks({ eggs: [] }, s.species), ''); assert.equal(S.nestLooks(null, s.species), '');
+  assert.equal(S.nestLooks({ eggs: [{ species: plain.id, qty: 4 }] }, s.species), '000');
+  assert.equal(S.nestLooks({ eggs: [{ species: gold.id, qty: 9 }] }, s.species), '333', 'all golden');
+  assert.equal(S.nestLooks({ eggs: [{ species: plain.id, qty: 8 }, { species: gold.id, qty: 4 }] }, s.species), '003', 'mostly plain, one golden');
+  assert.equal(S.nestLooks({ eggs: [{ species: leg.id, qty: 1 }, { species: plain.id, qty: 1 }] }, s.species), '044', 'half and half: the first pile rounds up');
+  assert.equal(S.nestLooks({ eggs: [{ species: 'gone', qty: 2 }] }, s.species), '000', 'an unknown grain reads plain');
+});
 await test('Build 504: tubs open with the ice cream as well as with soup; the cheese vat and cave wait for the bakery and its salt', async () => {
   const CAT = await import('../src/catalog.js'), KC = CONFIG.kitchen, s = arm(newFarm(5)); s.money = 1e7; s.kitchen = { on: true, sold: {} }; s.lifetime = CONFIG.cows.gate;
   const item = id => CAT.kitchenItems(s).find(i => i.id === id);

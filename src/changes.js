@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 505, lines: ["The coop's nest window shows the eggs' colours: a nest of golden eggs glows", "gold, a legendary one copper"] },
   { build: 504, lines: ["Tubs can be ordered once the ice cream opens, not only with soup; the cheese", "vat and the cave say they wait for the bakery's salt instead of selling to a", "farm that can't use them"] },
   { build: 503, lines: ["The horses redrawn, two tiles wide: a deep chest, an arched neck with the", "mane, a tail to the hock, long legs; a four-beat walk; the foal her own", "leggy shape. The same on horseback and at the start gate"] },
   { build: 502, lines: ["A legendary egg is copper with a sparkle. The dearer the egg, the likelier", "the chick hatched from it is a golden hen or a silkie: 6% from a plain egg,", "up to 25% from a legendary one"] },

@@ -1123,9 +1123,12 @@ export const aleIcon = () => sprite('ale-icon', 16, 16, P => {
   P.rect(12, 7, 2, 1, '#6a4018'); P.rect(13, 8, 1, 4, '#6a4018'); P.rect(12, 12, 2, 1, '#6a4018');
   P.rect(5, 4, 6, 2, '#f0a030'); P.rect(5, 2, 6, 2, '#fff6e0'); P.px(4, 3, '#fff6e0'); P.px(11, 3, '#fff6e0'); P.rect(6, 1, 2, 1, '#fff6e0'); P.px(9, 1, '#fff6e0'); P.px(7, 5, '#f8c060');
 }, 'rgba(40,25,15,0.9)');
-export function coopSprite(eggs = 0, feed = 0, sitting = false) {   // Build 413: sitting, a hen on her egg in the doorway
-  const g = feed ? (feed > 6 ? 2 : 1) : 0;
-  return sprite(`coop3${eggs ? 1 : 0}${g}${sitting ? 's' : ''}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart (Build 329: a grain dish by the ramp, filled by hand)
+// Build 505: `eggs` is the nest's looks (hens.js nestLooks, a string of up to three digits by egg tier), the three eggs in
+// the window drawn in those colours: a nest of golden eggs glows gold, a legendary one copper. Cillian asked for it
+const EGG_PAL = [{ o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }, { o: '#5a3a1c', w: '#c48a52', h: '#e0ad78', s: '#9a6638' }, { o: '#3f6670', w: '#a9d4dd', h: '#e2f4f7', s: '#7fb2bd' }, { o: '#7a5a12', w: '#f2c94a', h: '#fff2b0', s: '#c99a22' }, { o: '#5a2410', w: '#d8663a', h: '#ffc9a6', s: '#a8401e' }];   // (hoisted in Build 505: the coop's window uses it)
+export function coopSprite(eggs = '', feed = 0, sitting = false) {   // Build 413: sitting, a hen on her egg in the doorway
+  const g = feed ? (feed > 6 ? 2 : 1) : 0, looks = typeof eggs === 'string' ? eggs : eggs ? '000' : '';
+  return sprite(`coop4${looks}:${g}${sitting ? 's' : ''}`, 16, 24, P => {   // Build 327: no trough; the feeder stands apart (Build 329: a grain dish by the ramp, filled by hand)
     const W = '#b98250', Wl = '#8f5f34', Wh = '#d6a26a', D = '#4a2c16', R = '#c4553c', Rl = '#9a3c2c', Rh = '#e0806a', O = '#5a2418', dark = '#2a1a10';
     P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
     for (const x of [2, 12]) { P.rect(x, 18, 2, 5, Wl); P.px(x + 1, 18, D); }
@@ -1135,7 +1138,7 @@ export function coopSprite(eggs = 0, feed = 0, sitting = false) {   // Build 413
     P.rect(5, 12, 4, 6, D); P.rect(6, 13, 2, 5, dark); P.rect(5, 11, 4, 1, D); P.px(5, 11, W); P.px(8, 11, W);   // the door, arched
     for (let k = 0; k < 5; k++) { P.rect(5 - k, 18 + k, 3, 1, Wh); P.px(7 - k, 18 + k, Wl); }   // the ramp
     P.rect(10, 11, 4, 4, D); P.rect(11, 12, 2, 2, dark); P.rect(10, 10, 4, 1, Rl);   // the nest box
-    if (eggs) { P.px(11, 13, '#f3ead8'); P.px(12, 12, '#fffaf0'); P.px(12, 13, '#d8c9ad'); }
+    if (looks) { const L = [...looks].map(c => EGG_PAL[Math.min(EGG_PAL.length - 1, +c || 0)]); P.px(11, 13, L[0].w); P.px(12, 12, L[1 % L.length].h); P.px(12, 13, L[2 % L.length].s); if (looks.includes('3') || looks.includes('4')) { P.px(11, 12, looks.includes('4') ? '#8a3a1a' : '#9a7a22'); } }   // a dear nest lights the window's corner
     if (sitting) { P.rect(5, 14, 4, 4, '#f4f1ea'); P.rect(5, 14, 4, 1, '#ffffff'); P.rect(6, 12, 2, 2, '#f4f1ea'); P.px(6, 11, '#d9453d'); P.px(7, 11, '#d9453d'); P.px(5, 13, '#e8a33a'); P.px(7, 12, '#2a1a10'); P.rect(5, 17, 4, 1, '#d8d0c0'); }   // her head in the doorway, settled on the nest
     for (let r = 0; r < 9; r++) { const x0 = Math.max(0, 7 - r), x1 = Math.min(15, 8 + r); P.rect(x0, r, x1 - x0 + 1, 1, r === 8 ? Rl : r % 2 ? R : Rh); P.px(x0, r, O); P.px(x1, r, O); }
     P.rect(7, 0, 2, 1, O);
@@ -1147,7 +1150,6 @@ export function coopSprite(eggs = 0, feed = 0, sitting = false) {   // Build 413
 const EGG = ['..oo..', '.ohwo.', '.ohwo.', 'ohwwwo', 'owwwso', 'owwsso', '.oooo.'];
 // Build 366: an egg looks as dear as the grain its hen ate: cream (common), speckled brown (uncommon), pale blue (rare),
 // golden (epic); Build 502: copper with a sparkle (legendary)
-const EGG_PAL = [{ o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }, { o: '#5a3a1c', w: '#c48a52', h: '#e0ad78', s: '#9a6638' }, { o: '#3f6670', w: '#a9d4dd', h: '#e2f4f7', s: '#7fb2bd' }, { o: '#7a5a12', w: '#f2c94a', h: '#fff2b0', s: '#c99a22' }, { o: '#5a2410', w: '#d8663a', h: '#ffc9a6', s: '#a8401e' }];
 export const eggLook = sp => Math.max(0, ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(sp?.tier));   // Build 502: five looks, the legendary egg its own
 const egg = (P, look, ox, oy) => { grid(P, EGG, EGG_PAL[look], ox, oy); if (look === 1) { P.px(ox + 2, oy + 3, '#6e4626'); P.px(ox + 4, oy + 4, '#6e4626'); P.px(ox + 1, oy + 5, '#6e4626'); } if (look === 3) P.px(ox + 2, oy + 1, '#ffffff'); if (look === 4) { P.px(ox + 2, oy + 1, '#ffffff'); P.px(ox + 4, oy + 3, '#fff0d0'); P.px(ox + 1, oy + 4, '#fff0d0'); } };
 export const eggSprite = (look = 0) => sprite(`egg4:${look}`, 6, 7, P => egg(P, look, 0, 0));
