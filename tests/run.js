@@ -4246,7 +4246,7 @@ await test('Build 365: what\'s new: every build adds its own short lines, newest
   assert.ok(CHANGES.every(c => c.lines.length && c.lines.every(l => l.length <= 80)), 'short lines'); assert.deepEqual(changesSince(CONFIG.build), []); assert.equal(changesSince(CONFIG.build - 1)[0].build, CONFIG.build);
 });
 await test('Build 366: an egg looks as dear as its grain (four looks by the grain\'s tier); a feeder\'s card names its grain and who eats from it; a coop with grain only in its own dish is not told it has none', async () => {
-  const R = await import('../src/render/sprites.js').catch(() => null); if (R?.eggLook) { assert.deepEqual(['common', 'uncommon', 'rare', 'epic', 'legendary'].map(t => R.eggLook({ tier: t })), [0, 1, 2, 3, 3]); assert.equal(R.eggLook(null), 0); }
+  const R = await import('../src/render/sprites.js').catch(() => null); if (R?.eggLook) { assert.deepEqual(['common', 'uncommon', 'rare', 'epic', 'legendary'].map(t => R.eggLook({ tier: t })), [0, 1, 2, 3, 4]);   /* Build 502: the legendary egg its own look */ assert.equal(R.eggLook(null), 0); }
   const s = newFarm(5), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], corn = byName(s, 'Sweetcorn'), cx = X + 2, cy = Y + 2;
   for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; } s.beltRev = (s.beltRev || 0) + 1;
   tile(cx, cy).obj = { ...S.newCoop(), hens: [{ look: 0 }, { look: 1 }] }; tile(cx + 2, cy).obj = { ...S.newFeeder(), feed: [{ species: corn.id, q: 1, qty: 10 }] };
@@ -5526,6 +5526,24 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   const r = S.eat(s, k); assert.ok(r.ok, r.msg); assert.equal(s.thirst, 30 + A.thirst); assert.equal(s.hunger, 60 + A.food); assert.ok(!s.inventory.slots.some(it => it?.kind === 'ale'), 'the mug is drunk');
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
+});
+await test('Build 502: the egg\'s tier counts: a legendary egg is its own colour, and a dearer egg hatches a gifted chick more often', async () => {
+  const SP = await import('../src/render/sprites.js'); assert.equal(SP.eggLook({ tier: 'legendary' }), 4); assert.equal(SP.eggLook({ tier: 'epic' }), 3); assert.equal(SP.eggLook({ tier: 'common' }), 0); assert.equal(SP.eggLook(null), 0);
+  const fox0 = CONFIG.hens.fox.chance; CONFIG.hens.fox.chance = 0;
+  const HC = CONFIG.hens, s = arm(newFarm(28)), W = s.world, grain = Object.values(s.species).find(sp => sp.genome.family === 'grain'), x = X + 2, y = Y + 2;
+  const leg = { ...grain, id: grain.id + '_leg', tier: 'legendary' }; s.species[leg.id] = leg;
+  assert.ok(S.giftChance(s, leg.id) > S.giftChance(s, grain.id), 'a legendary egg gives a gifted chick more often'); assert.equal(S.giftChance(s, grain.id), HC.gift.chance[0]); assert.equal(S.giftChance(s, 'nothing'), HC.gift.chance[0], 'an unknown grain counts as plain');
+  for (let i = 1; i < HC.gift.chance.length; i++) assert.ok(HC.gift.chance[i] > HC.gift.chance[i - 1], 'rising by tier');
+  const c0 = HC.gift.chance.slice(); HC.gift.chance = [0, 0, 0, 0, 1];   // every hen chick from a legendary egg gifted, none from a plain one
+  const o = { kind: 'coop', hens: [], eggs: [], feed: [{ species: grain.id, q: 0, qty: 9999 }] }; W.tiles[y * W.w + x].obj = o; s.beltRev = (s.beltRev || 0) + 1;
+  let hens = 0, gifts = 0, plain = 0, plainGifts = 0;
+  for (let round = 0; round < 24; round++) { const egg = round % 2 ? leg : grain;
+    o.hens = [{ look: 0, born: S.henDay(s) - 10, lay: 1 }, { look: 2, sex: 'rooster', born: S.henDay(s) - 10, lay: 1 }]; o.eggs = [{ species: egg.id, q: 0, qty: 3 }]; delete o.sitting;
+    let k = 0; while (!o.sitting && k++ < 60) { S.henNight(s); s.minutes += 1440; } assert.ok(o.sitting, 'she sits'); assert.equal(o.sitting.species, egg.id, 'on that egg');
+    k = 0; while (o.sitting && k++ < 10) { S.henNight(s); s.minutes += 1440; }
+    for (const c of o.hens.slice(2)) if (!S.isRooster(c)) { if (egg === leg) { hens++; if (c.gift) gifts++; } else { plain++; if (c.gift) plainGifts++; } } }
+  assert.ok(hens >= 3 && gifts === hens, `every hen chick from a legendary egg gifted: ${gifts} of ${hens}`); assert.ok(plain >= 3 && plainGifts === 0, `none from a plain egg: ${plainGifts} of ${plain}`);
+  HC.gift.chance = c0; CONFIG.hens.fox.chance = fox0;
 });
 await test('Build 498: the concourse doors stand in the gaps between the counters, a straight walk up from the floor; the board sits between them', async () => {
   const CRm = await import('../src/course.js'), C1 = CRm.CONC;

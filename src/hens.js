@@ -36,6 +36,10 @@ export const henLook = (x, y, n) => hashString(`hen${x},${y},${n}`) % 3;   // a 
 // one breed better layers. A bird remembers its parents' feathers and sexes.
 export const FEATHERS = ['White', 'Brown', 'Black', 'Buff', 'Blue', 'Red'];
 export const GIFTS = { gold: 'Golden', brood: 'Silkie' };   // Build 442: the two rare hens, never passed on: a golden hen lays `gift.gold` eggs a night, a silkie sits on up to `gift.clutch` at once
+// Build 502: the chance a hen chick is one, by the tier of the egg she hatched from (the grain its hen ate): a plain egg
+// `gift.chance[0]`, a legendary one `gift.chance[4]`. Cillian: the egg's tier should count for something in the chick
+export const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+export const giftChance = (state, species) => { const c = H().gift.chance, a = Array.isArray(c) ? c : [c]; return a[Math.min(a.length - 1, Math.max(0, TIERS.indexOf(state.species?.[species]?.tier)))]; };
 export const featherName = b => b.gift ? GIFTS[b.gift] : b.speck && b.tint ? `Speckled ${FEATHERS[(b.look || 0) % FEATHERS.length].toLowerCase()} and ${FEATHERS[b.tint[0] % FEATHERS.length].toLowerCase()}` : FEATHERS[(b.look || 0) % FEATHERS.length];   // Build 441: a speckled one named for both
 export const layOf = b => b.lay ?? H().lay.old;
 const boughtLay = (x, y, n) => { const [a, z] = H().lay.bought; return Math.round((a + (z - a) * (hashString(`lay${x},${y},${n}`) % 1000) / 1000) * 100) / 100; };
@@ -312,7 +316,7 @@ export function henNight(state) {
       if (eggsIn(o) >= HC.nestHolds) { full++; return; }
       const k = b.gift === 'gold' ? Math.min(HC.gift.gold, HC.nestHolds - eggsIn(o)) : 1; addPile(o.eggs, g, k); laid += k;   // Build 442: a golden hen lays a handful off the one grain
     });
-    if (sitting && sat) { sitting.nights++; if (sitting.nights >= HC.hatchNights) { delete o.sitting; for (let k = 0; k < (sitting.n || 1) && o.hens.length < HC.perCoop; k++) { o.born = (o.born || 0) + 1; const key = `${x},${y},${o.born}`, rooster = hashString(`sex${key}`) % 2, gift = !rooster && hashString(`gift${key}`) % 10000 / 10000 < HC.gift.chance ? (hashString(`which${key}`) % 2 ? 'gold' : 'brood') : null;   // Build 442: a silkie's clutch hatches together; a hen chick, now and then, a golden hen or a silkie
+    if (sitting && sat) { sitting.nights++; if (sitting.nights >= HC.hatchNights) { delete o.sitting; for (let k = 0; k < (sitting.n || 1) && o.hens.length < HC.perCoop; k++) { o.born = (o.born || 0) + 1; const key = `${x},${y},${o.born}`, rooster = hashString(`sex${key}`) % 2, gift = !rooster && hashString(`gift${key}`) % 10000 / 10000 < giftChance(state, sitting.species) ? (hashString(`which${key}`) % 2 ? 'gold' : 'brood') : null;   // Build 442: a silkie's clutch hatches together; a hen chick, now and then, a golden hen or a silkie (Build 502: more often from a dearer egg)
       o.hens.push({ ...inherit(sitting.mum || { look: henLook(x, y, o.born) }, sitting.dad || { look: henLook(x, y, o.born + 1) }, key), ...(rooster ? { sex: 'rooster' } : {}), ...(gift ? { gift } : {}), chick: true, born: day, fed: { species: sitting.species, q: sitting.q } }); hatched++; } } }
     for (const b of o.hens) if (b.chick && (b.gn ?? 0) >= HC.growNights) { delete b.chick; delete b.gn; grown++; }
   }
