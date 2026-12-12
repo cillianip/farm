@@ -14,11 +14,11 @@ const fail = msg => ({ ok: false, msg });
 export const CONC = {
   w: 30, h: 12,
   door: { x: 15, y: 11.2 }, foot: { x: 15, y: 9.8 },                 // in from the square, bottom centre
-  up: { x: 15, y: 2.6 }, upFoot: { x: 15, y: 3.9 },                  // out to the stand, top centre
-  padDoor: { x: 26.5, y: 2.6 }, padFoot: { x: 26.5, y: 3.9 },        // out to the paddock, top right: with a horse entered
-  board: { x: 8, y: 0.15, w: 14 },                                    // the odds board on the back wall
+  up: { x: 9.5, y: 2.6 }, upFoot: { x: 9.5, y: 3.9 },                // out to the stand: in the gap between the entries and the tote (Build 498: it stood behind the tote counter)
+  padDoor: { x: 20.5, y: 2.6 }, padFoot: { x: 20.5, y: 3.9 },        // out to the start: in the gap between the tote and the bar
+  board: { x: 11, y: 0.15, w: 8 },                                    // the odds board on the back wall, between the doors
   entries: { x: 2, y: 5.2, w: 6, clerk: { x: 5, y: 4.6 } }, tote: { x: 11, y: 5.2, w: 8, clerks: [12.6, 15, 17.4] }, bar: { x: 22, y: 5.2, w: 6, keeper: { x: 25, y: 4.6 } },   // Build 488: the clerks stand behind their counters
-  benches: [{ x: 4, y: 9 }, { x: 24, y: 9 }], pillars: [[9.6, 8.2], [20.4, 8.2]], plants: [[1.7, 3.6], [28.3, 3.6], [9.6, 4.0], [20.4, 4.0]],
+  benches: [{ x: 4, y: 9 }, { x: 24, y: 9 }], pillars: [[6.5, 8.2], [23.5, 8.2]], plants: [[1.7, 3.6], [28.3, 3.6]],   // Build 498: nothing in the way of the doors
   walkers: [{ v: 2, path: [[8, 7.4], [20, 7.8], [16, 9.4], [9, 9.0]] }, { v: 10, path: [[24, 7.0], [12, 7.2], [13, 8.8]] }],
 };
 const CSOLID = [CONC.entries, CONC.tote, CONC.bar].map(q => ({ x: q.x, y: q.y - 1.2, w: q.w, h: 1.5 })).concat(CONC.benches.map(q => ({ x: q.x, y: q.y - 0.3, w: 2, h: 0.5 })), CONC.pillars.map(([x, y]) => ({ x: x - 0.45, y: y - 0.35, w: 0.9, h: 0.5 })), CONC.plants.map(([x, y]) => ({ x: x - 0.4, y: y - 0.3, w: 0.8, h: 0.5 })));

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 498, lines: ["The concourse's doors out stand in the gaps between the counters, where you", "walk straight up to them; its own hover cards, no rain indoors. The butcher's", "sign stands by the shop"] },
   { build: 497, lines: ["The entries counter in colour: medals, silks, points bars and career badges in", "the standings, form as pips and the favourite marked in each field, a card a", "jockey. The concourse signs in gold on dark boards"] },
   { build: 496, lines: ["The stand is open to all, the tote is not: bets are laid once you have a horse", "of your own. Walk in and watch any time"] },
   { build: 495, lines: ["Racing in the morning paper: the course announced once, stables when they open,", "the card and the favourites on a meeting morning, who leads the standings after", "a meeting, retirements, the season's champion. And a fix: the meeting ran at", "dawn of the next day, so no race could be caught live; it runs at nightfall now"] },

@@ -1028,6 +1028,7 @@ export class Game {
     if (HL.inHall(this.state)) return this.hallInfo(x, y);   // Build 222
     if (CZ.inVault(this.state)) return this.vaultInfo(x, y);   // Build 203
     if (CZ.inCellar(this.state)) return this.cellarInfo(x, y);   // Build 143: the cellar's own things, not the square's
+    if (CR.inConcourse(this.state)) return this.concInfo(x, y); if (CR.inCourse(this.state)) return this.courseInfo(x, y);   // Build 498: their own cards (the square's showed through the floor)
     if (this.state.market?.at) return this.marketInfo(x, y);
     if (S.inCave(this.state)) return this.caveInfo(x, y);   // Build 435
     const w = this.state.world, t = tileAt(w, x, y);
@@ -1273,7 +1274,7 @@ export class Game {
     if (s.noonRun) { const r = s.noonRun; s.noonRun = null; this.ui.toast(`The midday run: ${r.crates} ${r.crates === 1 ? 'crate' : 'crates'} sold for ${formatMoney(r.total)}. Back at 1pm.`); this.sound.play('coin'); const Ts = S.truckSpotOf(s); if (!s.market?.at) this.addFloat(`+${formatMoney(r.total)}`, Ts.x + Ts.w / 2, Ts.y - 0.5, '#f6c453'); this.save(); }   // Build 218
     if (s.pushed?.length) { const P = this.pushAt || (this.pushAt = new Map()); for (const e of s.pushed) { const bed = S.truckOf(s, e.b || 0)?.bed || []; if (e.idx < bed.length) this.flying.push({ idx: e.idx, x0: e.x + 0.05, y0: e.y - 0.2, t: 0, b: e.b || 0 }); for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(s.world, e.x + dx, e.y + dy); if (t?.obj?.kind === 'pusher') P.set((e.y + dy) * s.world.w + e.x + dx, performance.now() + 500); } } delete s.pushed; if (!this.sleeping) this.sound.play('stake'); }   // Build 198: a pusher shoved a crate onto the truck
     this.footsteps(s, dt);
-    this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping, CZ.inVault(s) ? 1 : CZ.inCellar(s) || HL.inHall(s) ? 0.75 : 0);   // snow falls quietly; Build 210: muffled down in the cellar, gone in the Vault
+    this.sound.rain(!!s.rainToday && !S.weatherToday(s)?.snow && !this.sleeping, CZ.inVault(s) ? 1 : CZ.inCellar(s) || HL.inHall(s) || CR.inConcourse(s) ? 0.75 : 0);   // Build 498: and in the concourse   // snow falls quietly; Build 210: muffled down in the cellar, gone in the Vault
     this.updateLoops(dt);
     this.quirkTick(performance.now());   // Build 431
     if ((this.cardT = (this.cardT || 0) - dt) <= 0) { this.cardT = 2; this.newsCheck(); this.cardCheck(); }   // Build 259 (Build 365: what's new first)
@@ -1388,7 +1389,7 @@ export class Game {
   guestTick(dt) { this.pickTick(); this.pressTick(dt); this.actionTick(dt); this.dropAgainTick(); this.needsWords(); this.aimHit(); this.sweepTick(dt); this.forkAnimTick(dt); }
   followCam(s) {
     // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
-    const V = S.inStore(s) ? { x0: STORE.x0 - 1, y0: STORE.y0 - 1, x1: STORE.x1 + 2, y1: STORE.y0 + STORE.h + 1 } : S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : CR.inCourse(s) ? { x0: 0, y0: 0, x1: CR.COURSE.w, y1: CR.COURSE.h } : CR.inConcourse(s) ? { x0: 0, y0: 0, x1: CR.CONC.w, y1: CR.CONC.h } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
+    const V = S.inStore(s) ? { x0: STORE.x0 - 1, y0: STORE.y0 - 1, x1: STORE.x1 + 2, y1: STORE.y0 + STORE.h + 1 } : S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : CR.inCourse(s) ? { x0: 0, y0: 0, x1: CR.COURSE.w, y1: CR.COURSE.h } : CR.inConcourse(s) ? { x0: 0, y0: -1.5, x1: CR.CONC.w, y1: CR.CONC.h } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
   }
@@ -2363,7 +2364,7 @@ export class Game {
   // Everything over the scene, farm or market: the light, the weather, the floats, the HUD, the cursor and its prompt.
   renderOverlay(ctx, s, cx, cy, now, p, px, py, w) {
     // night tint (none underground: Build 138)
-    const h = S.hourOf(s), indoors = CZ.inCellar(s) || HL.inHall(s) || S.inCave(s) || S.inStore(s);   // Build 435: and the cave (Build 452: and the store)
+    const h = S.hourOf(s), indoors = CZ.inCellar(s) || HL.inHall(s) || S.inCave(s) || S.inStore(s) || CR.inConcourse(s);   // Build 435: and the cave (Build 452: and the store; 498: and the concourse)
     const dark = indoors ? 0 : h >= 18 && h < 22 ? (h - 18) / 4 * 0.55 : h >= 22 || h < 4 ? 0.55 : h < 7 ? (7 - h) / 3 * 0.55 : 0;
     const dusk = !indoors && h >= 17.5 && h < 20.5 ? 0.09 * (1 - Math.abs(h - 19) / 1.5) : 0, dawn = !indoors && h >= 5 && h < 8 ? 0.07 * (1 - Math.abs(h - 6.5) / 1.5) : 0;   // a soft rose at dusk, a soft gold at dawn: a glow, not a sandy wash
     if (dusk > 0) { ctx.fillStyle = `rgba(255,120,110,${dusk.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
@@ -2983,6 +2984,26 @@ export class Game {
     { const D = CZ.CELLAR_VAULT_DOOR; if (inR({ ...D, h: 3 })) return CZ.vaultOpen(this.state) ? { title: 'The Vault', sub: 'High stakes, behind the iron door. The Auction: bid against the regulars for crates of produce. Walk up into the door.' } : { title: 'The Vault', sub: CZ.repBarred(this.state, 'vault') ? CZ.barredWords('vault') : `Shut to you. It opens to farms that have sold ${formatMoney(CONFIG.casino.vault.unlock)} in their life. Yours so far: ${formatMoney(this.state.lifetime || 0)}.` }; }   // Build 203
     return null;
   }
+  concInfo(x, y) {
+    const C1 = CR.CONC, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1.5 && y < r.y + 1;
+    if (inR(C1.entries)) return { title: 'Entries', sub: 'Enter a horse of yours for a race, ride her or hire a jockey; the standings and the jockeys. E to open.' };
+    if (inR(C1.tote)) return { title: 'The tote', sub: RA.ownsHorse(this.state) ? 'Bets on the day\'s races. E to open.' : 'Bets on the day\'s races, for horse owners. E to open.' };
+    if (inR(C1.bar)) return { title: 'The bar', sub: 'A mug of ale. E to open.' };
+    if (y < 2.9 && Math.abs(x - C1.up.x) < 1.2) return { title: 'To the stand', sub: 'Walk up into the doorway: out to the terrace, the seats and the track.' };
+    if (y < 2.9 && Math.abs(x - C1.padDoor.x) < 1.2) return { title: 'To the start', sub: 'Walk up into the doorway: the walk to the gate, with a horse entered.' };
+    if (y < 2.9 && x >= C1.board.x && x < C1.board.x + C1.board.w) return { title: 'The odds board', sub: 'The next race, its field and the prices; the last result under.' };
+    if (y > C1.h - 2 && Math.abs(x - C1.door.x) < 1.2) return { title: 'Out to the square', sub: 'Walk down into the door.' };
+    return null;
+  }
+  courseInfo(x, y) {
+    const C0 = CR.COURSE, St = C0.stand;
+    if (y < C0.rail + 0.5) return { title: 'The track', sub: 'The home straight. Sit in the stand to watch a race run.' };
+    if (x >= St.x0 && x < St.x1 && y >= St.rows[0] - 0.5 && y < St.rows[St.rows.length - 1] + 0.6) return { title: 'The stand', sub: x >= St.aisle.x0 && x < St.aisle.x1 ? 'The stair up the middle. E beside a row to sit.' : 'Rows of seats, most of them the town\'s. Stand beside a row and press E to take a free seat; any move gets you up.' };
+    if (x >= C0.walk.x0 && x < C0.walk.x1) return { title: 'The walk to the start', sub: 'From the START door up to the gate onto the track, with your horse entered.' };
+    if (y > C0.h - 2 && Math.abs(x - C0.door.x) < 1.2) return { title: 'Back inside', sub: 'Walk down into the door.' };
+    if (y > C0.h - 2 && Math.abs(x - C0.padIn.x) < 1.2) return { title: 'The START door', sub: 'Back inside, by the bar.' };
+    return null;
+  }
   marketInfo(x, y) {
     { const Ce = MARKET.cellar; if (x >= Ce.x && x < Ce.x + Ce.w + 0.5 && y >= Ce.y - 1 && y < Ce.y + Ce.h + 1) return { title: 'The Root Cellar', sub: CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : S.cellarOpen(this.state) ? 'Steps down to the casino under the market. Open all hours. Walk up into the door.' : S.lockWords('Shut. The casino under the market', CONFIG.unlocks.cellar, this.state) }; }
     const s = this.state, F = MARKET.fountain;
@@ -3095,11 +3116,11 @@ export class Game {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(X(1), Y(2), (W - 2) * T, 3 * u);
     for (const [d, word, open] of [[C1.up, 'TO THE STAND', /^terraceUp/.test(this.stairs?.dir || '')], [C1.padDoor, 'TO THE START', /^paddockOut/.test(this.stairs?.dir || '')]]) {   // the doorways out: daylight in them
       ctx.fillStyle = ink; ctx.fillRect(X(d.x) - 14 * u, Y(0.3), 28 * u, Y(2.2) - Y(0.3)); ctx.fillStyle = open ? '#9fc4e0' : '#6f8ea8'; ctx.fillRect(X(d.x) - 12 * u, Y(0.3) + 2 * u, 24 * u, Y(2.2) - Y(0.3) - 2 * u); ctx.fillStyle = '#5c8a3c'; ctx.fillRect(X(d.x) - 12 * u, Y(1.6), 24 * u, Y(2.2) - Y(1.6));
-      ctx.fillStyle = cream; ctx.fillRect(X(d.x) - 24 * u, Y(0.3) - 11 * u, 48 * u, 9 * u); drawText(ctx, word, X(d.x) - Math.round(textWidth(word, Math.max(1, u - 3)) / 2), Y(0.3) - 9 * u, ink, Math.max(1, u - 3)); }
+      { const f = Math.max(1, u - 2), tw = textWidth(word, f); ctx.fillStyle = ink; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 5 * u, Y(0.3) - 14 * u, tw + 10 * u, 12 * u); ctx.fillStyle = cream; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 4 * u, Y(0.3) - 13 * u, tw + 8 * u, 10 * u); drawText(ctx, word, X(d.x) - Math.round(tw / 2), Y(0.3) - 10 * u, ink, f); } }   // Build 498: the word a size up, framed
     { const B0 = C1.board, M = RA.meeting(s), next = M.find(c => !c.ran), bx = X(B0.x), by = Y(B0.y), bw = B0.w * T, bh = Y(2.1) - by;   // the odds board on the back wall
       ctx.fillStyle = ink; ctx.fillRect(bx - 2 * u, by - 2 * u, bw + 4 * u, bh + 4 * u); ctx.fillStyle = '#1f2e28'; ctx.fillRect(bx, by, bw, bh); ctx.fillStyle = '#f0c040'; ctx.fillRect(bx, by, bw, u);
       const f = Math.max(1, u - 2), title = next ? `NEXT  ${next.name.toUpperCase()}  ${next.len} LENGTHS  ${next.going.toUpperCase()}  PURSE $${next.purse}` : RA.meetingOn(s) ? 'RACING OVER FOR TODAY' : `NO MEETING TODAY  NEXT IN ${RA.nextMeetingIn(s)} DAY${RA.nextMeetingIn(s) === 1 ? '' : 'S'}`;
-      drawText(ctx, title, bx + 4 * u, by + 3 * u, '#e9c25a', f); if (next) next.field.forEach((h, k) => { const col = k < 3 ? 0 : 1, row = k < 3 ? k : k - 3; drawText(ctx, `${h.name.toUpperCase().slice(0, 10)}`, bx + (4 + col * 110) * u, by + (10 + row * 6) * u, '#f5e6c3', f); drawText(ctx, h.odds, bx + (70 + col * 110) * u, by + (10 + row * 6) * u, '#e9c25a', f); });
+      drawText(ctx, title, bx + 4 * u, by + 3 * u, '#e9c25a', f); if (next) next.field.forEach((h, k) => { const col = k < 3 ? 0 : 1, row = k < 3 ? k : k - 3; drawText(ctx, `${h.name.toUpperCase().slice(0, 9)}`, bx + (4 + col * 62) * u, by + (10 + row * 6) * u, '#f5e6c3', f); drawText(ctx, h.odds, bx + (44 + col * 62) * u, by + (10 + row * 6) * u, '#e9c25a', f); });   // Build 498: a narrower board, between the doors
       const last = RA.ensureRaces(s).results[0]; if (last) drawText(ctx, `LAST RACE  WON BY ${(last.winner || '').toUpperCase()}${last.horse ? `  YOURS ${RA.placeWord(last.place).toUpperCase()}` : ''}`, bx + 4 * u, by + 28 * u, '#f5e6c3', f); }   // and the last result under
     const counterBack = (q, sign, tone, windows = 0) => { const x = X(q.x), w = q.w * T;   // Build 488: behind the clerks: the sign hung from the wall, the tote's grilled windows, a shelf
       if (windows) for (let k = 0; k < windows; k++) { const wx = x + (w / windows) * k + (w / windows - 20 * u) / 2; ctx.fillStyle = ink; ctx.fillRect(wx, Y(3.1), 20 * u, Y(4.2) - Y(3.1)); ctx.fillStyle = '#3b3430'; for (let g2 = 2; g2 < 20; g2 += 4) ctx.fillRect(wx + g2 * u, Y(3.1) + 2 * u, u, Y(4.2) - Y(3.1) - 4 * u); ctx.fillStyle = brass; ctx.fillRect(wx - u, Y(4.2) - 2 * u, 22 * u, 2 * u); }
