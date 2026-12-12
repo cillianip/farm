@@ -2029,7 +2029,7 @@ export class Game {
       { const CS = this.horseShown || (this.horseShown = new Map()), key = `${x},${y},${i}`; let r = CS.get(key);   // one just moved in walks out of the door
         if (!r || r.inAt !== h.inAt) { r = h.inAt != null && tm - h.inAt >= 0 && tm - h.inAt < 30 ? { x: x + 1, y: y + 2.1 } : { x: p.x, y: p.y }; r.inAt = h.inAt; r.at = now; CS.set(key, r); }
         { const dt2 = Math.min(0.1, (now - r.at) / 1000), dx = p.x - r.x, dy = p.y - r.y, d = Math.hypot(dx, dy), st = 4 * dt2; r.at = now;
-          if (d < 0.3 || d <= st || d > 20) { r.x = p.x; r.y = p.y; } else { r.x += dx / d * st; r.y += dy / d * st; p.x = r.x; p.y = r.y; p.walking = true; p.face = dx > 0 ? 1 : -1; p.frame = Math.floor(now / 160) % 2; p.act = 'walk'; } } }
+          if (d < 0.3 || d <= st || d > 20) { r.x = p.x; r.y = p.y; } else { r.x += dx / d * st; r.y += dy / d * st; p.x = r.x; p.y = r.y; p.walking = true; p.face = dx > 0 ? 1 : -1; p.frame = S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4]; p.act = 'walk'; } } }
       { const pl = s.player, d = Math.hypot(pl.x - p.x, pl.y - p.y) || 1; if (!p.walking && d < 2.5) p.face = pl.x > p.x ? 1 : -1; }
       const img = horseSprite(h.look || 0, p.frame, h.foal ? 'foal' : 'mare'), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy), iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1;
       drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(img, hx - ox * u, hy - oy * u, iw * u, ih * u); } });
@@ -2038,7 +2038,7 @@ export class Game {
   horseAtMouse() {
     const s = this.state; if (s.market?.at || !S.horsesOut(s) || !this.mouse.inside) return null;
     const wx = (this.mouse.x + this.cam.x) / T, wy = (this.mouse.y + this.cam.y) / T, pad = S.paddockOf(s), tm = this.henMinutes ?? s.minutes; let best = null;
-    for (const { x, y, t } of S.stableTiles(s)) t.obj.horses.forEach((h, i) => { const p = S.horsePos(s, x, y, i, pad.get(y * s.world.w + x) || [], tm), d = Math.abs(wx - p.x) + Math.abs(wy - (p.y - 0.5)); if (Math.abs(wx - p.x) < 0.8 && wy > p.y - 1.05 && wy < p.y + 0.1 && (!best || d < best.d)) best = { d, x, y, i, h, kind: 'horse' }; });
+    for (const { x, y, t } of S.stableTiles(s)) t.obj.horses.forEach((h, i) => { const p = S.horsePos(s, x, y, i, pad.get(y * s.world.w + x) || [], tm), d = Math.abs(wx - p.x) + Math.abs(wy - (p.y - 0.5)); if (Math.abs(wx - p.x) < (h.foal ? 0.65 : 1.0) && wy > p.y - (h.foal ? 1.1 : 1.45) && wy < p.y + 0.1 && (!best || d < best.d)) best = { d, x, y, i, h, kind: 'horse' }; });   // Build 503: her new size
     return best;
   }
   horseInfo(K) {   // Build 477: her card: what she is, how she is kept, and her genes once grown (what she shows of them by her feed)
@@ -2283,9 +2283,9 @@ export class Game {
       const spr0 = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale, sick = S.fx(s, 'queasy') > 0, spr = sick ? queasySprite(spr0) : spr0;   // Build 270: queasy, a green tinge
       if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
       if (s.riding?.h && !s.forklift?.mounted) {   // Build 477: on horseback: the horse under you, you sat up on her
-        const h = s.riding.h, img = horseSprite(h.look || 0, this.moving ? Math.floor(now / 160) % 2 : 0, 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0;
-        ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -14 * u0, hy - 17 * u0, 28 * u0, 18 * u0); } else ctx.drawImage(img, Math.round(hx - 14 * u0), hy - 17 * u0, 28 * u0, 18 * u0); ctx.restore();
-        py -= 7 * u0;
+        const h = s.riding.h, img = horseSprite(h.look || 0, this.moving ? S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4] : 0, 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0, iw = img.width, ih = img.height;
+        ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -(iw / 2) * u0, hy - (ih - 1) * u0, iw * u0, ih * u0); } else ctx.drawImage(img, Math.round(hx - (iw / 2) * u0), hy - (ih - 1) * u0, iw * u0, ih * u0); ctx.restore();   // Build 503: her own size
+        py -= 12 * u0;
       }
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
         const F = s.forklift, left = F.face === 'left', jx = this.jolt ? Math.round(Math.sin(this.jolt * 90) * u0) : 0, fx = px + jx;
@@ -3087,7 +3087,7 @@ export class Game {
     for (const yy of C0.stand.rows) { const A = C0.stand.aisle; drawables.push({ y: yy + 0.6, draw: () => { img(longBenchSprite('up', (A.x0 - C0.stand.x0) * 16), X(C0.stand.x0), Y(yy + 0.6) - 16 * u); img(longBenchSprite('up', (C0.stand.x1 - A.x1) * 16), X(A.x1), Y(yy + 0.6) - 16 * u); } }); }   // the stand's benches, either side of the stair
     for (const q of CR.seatsOf()) { const c = CR.crowdAt(q.x, q.y, q.row); if (c) drawables.push({ y: q.y, draw: () => ctx.drawImage(villagerSprite(c.look, 'up', 0), Math.round(X(q.x) - T / 2), Math.round(Y(q.y)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) }); }   // the crowd
     { const e = this.guest ? this.guest.entered : this.entered, E = e ? RA.entrants(s)[e.i] : null; if (E) {   // Build 490: the entered horse waits at the gate with her groom, and her jockey if one is hired
-        const hx = C0.gate.x, hy = C0.gate.y + 1.3, im = horseSprite(E.h.look || 0, 0, 'mare'); drawables.push({ y: hy, draw: () => { ctx.save(); ctx.translate(Math.round(X(hx)), 0); ctx.scale(-1, 1); ctx.drawImage(im, -14 * u, Math.round(Y(hy)) - 17 * u, 28 * u, 18 * u); ctx.restore(); } });
+        const hx = C0.gate.x, hy = C0.gate.y + 1.3, im = horseSprite(E.h.look || 0, 0, 'mare'); drawables.push({ y: hy, draw: () => { ctx.save(); ctx.translate(Math.round(X(hx)), 0); ctx.scale(-1, 1); ctx.drawImage(im, -(im.width / 2) * u, Math.round(Y(hy)) - (im.height - 1) * u, im.width * u, im.height * u); ctx.restore(); } });   // Build 503: her own size
         drawables.push({ y: hy + 0.6, draw: () => ctx.drawImage(villagerSprite(9, 'up', 0), Math.round(X(hx - 0.55) - T / 2), Math.round(Y(hy + 0.6)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) });
         if (e.jockey) { const jx = hx + 0.55, jy = hy + 0.6; drawables.push({ y: jy, draw: () => { ctx.drawImage(playerSprite('up', 0, 'idle'), Math.round(X(jx) - T / 2), Math.round(Y(jy)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u); ctx.fillStyle = '#f0c040'; ctx.globalAlpha = 0.8; ctx.fillRect(Math.round(X(jx)) - 4 * u, Math.round(Y(jy)) - 13 * u, 8 * u, 6 * u); ctx.globalAlpha = 1; } }); } } }
     drawables.push({ y: C0.gate.y + 0.4, draw: () => img(raceGateSprite(!!(this.guest ? this.guest.entered : this.entered)), X(C0.gate.x) - 18 * u, Y(C0.gate.y + 0.4) - 30 * u) });   // the paddock gate, open when a horse is entered

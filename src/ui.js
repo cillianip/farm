@@ -3807,7 +3807,7 @@ export class UI {
       const v = S.stableView(s, x, y);
       body.appendChild(el('div', 'pc-sec', `Horses · ${v.horses} / ${HR.perStable}`));
       const row = el('div', 'hen-row'); if (!v.horses) row.appendChild(el('div', 'muted', 'No horses yet: mares and stallions come from the catalogue. Click the stable with one to move it in.'));
-      o.horses.forEach((h, hi) => { const card = el('div', 'hen-card horse-card'), cv = document.createElement('canvas'); cv.width = 26; cv.height = 17; const cx = cv.getContext('2d'), img = horseSprite(h.look || 0, 0, h.foal ? 'foal' : 'mare'); cx.imageSmoothingEnabled = false; cx.drawImage(img, 0, 0); cv.style.width = '52px'; cv.style.height = '34px'; card.appendChild(cv);
+      o.horses.forEach((h, hi) => { const card = el('div', 'hen-card horse-card'), cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const cx = cv.getContext('2d'), img = horseSprite(h.look || 0, 0, h.foal ? 'foal' : 'mare'); cx.imageSmoothingEnabled = false; cx.drawImage(img, h.foal ? 6 : 0, h.foal ? 4 : 0); cv.style.width = '64px'; cv.style.height = '48px';   /* Build 503: the new size */ card.appendChild(cv);
         card.appendChild(el('div', 'hen-name', `${S.horseCoat(h)} ${S.horseWord(s, h).toLowerCase()}`)); card.appendChild(el('div', 'hen-tag', `${S.horseAge(s, h)} ${S.horseAge(s, h) === 1 ? 'day' : 'days'} · ${S.conditionWord(S.condition(s, h)).split(':')[0].toLowerCase()}`));
         if (S.parentsOfHorse(h)) card.title = S.parentsOfHorse(h);
         if (h.foal) card.appendChild(el('div', 'hen-tag', `Her genes show once she is grown: ${Math.max(0, HR.growNights - (h.gn || 0))} fed ${HR.growNights - (h.gn || 0) === 1 ? 'night' : 'nights'} to go`));

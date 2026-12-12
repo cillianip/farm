@@ -5527,6 +5527,14 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 503: the horse is two tiles wide and a tile and a half tall, the foal smaller; a walk goes step, square, step, square', async () => {
+  const SP = await import('../src/render/sprites.js'); assert.deepEqual(SP.HORSE_SIZE.mare, [32, 24]); assert.deepEqual(SP.HORSE_SIZE.foal, [20, 18]);
+  assert.deepEqual(S.HORSE_WALK_FRAMES, [1, 0, 3, 0]);
+  const s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sx = X + 3, sy = Y + 3;
+  for (let y = sy - 4; y <= sy + 6; y++) for (let x = sx - 4; x <= sx + 6; x++) { const t = tile(x, y); if (!t) continue; t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  const d = S.horseDay(s); tile(sx, sy).obj = { kind: 'stable', horses: [{ look: 0, born: d - 100, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } }] };
+  const seen = new Set(); for (let m = 0; m < 24 * 60; m += 3) { const p = S.horsePos(s, sx, sy, 0, [], s.minutes + m); assert.ok([0, 1, 2, 3].includes(p.frame), 'a frame of the four'); seen.add(p.frame); if (p.walking) assert.ok(p.frame !== 2, 'never grazing on the move'); }
+});
 await test('Build 502: the egg\'s tier counts: a legendary egg is its own colour, and a dearer egg hatches a gifted chick more often', async () => {
   const SP = await import('../src/render/sprites.js'); assert.equal(SP.eggLook({ tier: 'legendary' }), 4); assert.equal(SP.eggLook({ tier: 'epic' }), 3); assert.equal(SP.eggLook({ tier: 'common' }), 0); assert.equal(SP.eggLook(null), 0);
   const fox0 = CONFIG.hens.fox.chance; CONFIG.hens.fox.chance = 0;

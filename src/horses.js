@@ -120,6 +120,7 @@ export function addHorse(state, slotIndex, x, y) {
 export const HORSE_LEG = 30;
 const HORSE_WALK = 0.35;
 export const horsesOut = state => { const h = (state.minutes / 60) % 24; return h >= 6 && h < 19; };
+export const HORSE_WALK_FRAMES = [1, 0, 3, 0];   // Build 503: a step, square, the other step, square
 export function horsePos(state, sx, sy, i, tiles, minutes = state.minutes) {
   const w = state.world, t = minutes + (hashString(`h${sx},${sy},${i}`) % 100) / 100 * HORSE_LEG, L = Math.floor(t / HORSE_LEG), f = t / HORSE_LEG - L;
   const spot = l => { if (!tiles?.length) return { x: sx + 1, y: sy + 2.2 }; const h = hashString(`horse${sx},${sy},${i},${l}`), k = pickTile(tiles, h); return { x: k % w.w + 0.3 + ((h >>> 8) % 40) / 100, y: Math.floor(k / w.w) + 0.55 + ((h >>> 16) % 35) / 100 }; };
@@ -127,7 +128,7 @@ export function horsePos(state, sx, sy, i, tiles, minutes = state.minutes) {
   let x = b.x, y = b.y, walking = false, prog = 0, face = dx > 0.05 ? 1 : dx < -0.05 ? -1 : (hashString(`hf${sx},${sy},${i},${L}`) % 2 ? 1 : -1);
   if (f < HORSE_WALK && d > 0.05) { prog = f / HORSE_WALK * d; walking = true; let left = prog;
     for (let j = 1; j < pts.length; j++) { const p0 = pts[j - 1], p1 = pts[j], seg = Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y); if (left <= seg || j === pts.length - 1) { const u = seg ? Math.min(1, left / seg) : 1; x = p0.x + (p1.x - p0.x) * u; y = p0.y + (p1.y - p0.y) * u; if (Math.abs(p1.x - p0.x) > 0.01) face = p1.x > p0.x ? 1 : -1; break; } left -= seg; } }
-  const step = Math.floor(prog * 4) % 2, h = hashString(`hg${sx},${sy},${i},${L}`), k = h % 5, act = walking ? 'walk' : k < 3 ? 'graze' : 'stand';
+  const step = HORSE_WALK_FRAMES[Math.floor(prog * 4) % 4], h = hashString(`hg${sx},${sy},${i},${L}`), k = h % 5, act = walking ? 'walk' : k < 3 ? 'graze' : 'stand';   // Build 503: a four-beat walk
   return { x, y, face, walking, frame: walking ? step : act === 'graze' ? 2 : 0, act };
 }
 // The night: each horse eats from the nearest source with grain (a foal one, a grown one `eats`); hungry, she shows little
