@@ -57,7 +57,9 @@ const mkRival = (seed, stId, nameIx, n, born) => { const key = `rival${seed}:${s
 // Build 481: the town's horses age: past her days one retires and a new one of the stable's comes through, so the field
 // you race against changes over the seasons
 export function refreshStables(state) {
-  const R = ensureRaces(state), day = dayOf(state), seed = state.seed || 1;
+  const R = ensureRaces(state), day = dayOf(state), seed = state.seed || 1, sk = seasonKey(state);
+  if (R.lastSk != null && R.lastSk !== sk) { const all = R.stables.flatMap((st, i) => st.horses.map(h => ({ h, st: STABLES[i] }))).filter(q => q.h.sk === R.lastSk && (q.h.pts || 0) > 0).sort((a, b) => (b.h.pts || 0) - (a.h.pts || 0)); if (all.length) (R.champions || (R.champions = [])).push({ sk: R.lastSk, name: all[0].h.name, stable: all[0].st.name, pts: all[0].h.pts || 0 }); }   // Build 493: a season ends: its champion is written down
+  R.lastSk = sk;
   R.stables.forEach((st, si) => st.horses.forEach((h, k) => { if (h.born != null && day - h.born >= (h.retires || 90)) { const n = st.n ?? 3; st.n = n + 1; R.gone = (R.gone || []).concat([`${h.name} of ${STABLES[si].name}`]).slice(-5); st.horses[k] = mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 10)); } }));
   return R;
 }
@@ -66,11 +68,27 @@ export const seasonKey = state => Math.floor(dayOf(state) / RC().seasonDays);
 // were in), their best horse named
 export function rivalsBoard(state) {
   const R = ensureRaces(state), day = dayOf(state), pts = (R.season || {})[seasonKey(state)] || {};
-  return STABLES.map((st, i) => { const horses = R.stables[i].horses, best = horses.slice().sort((a, b) => ratingOf(b.genes, b.id, day) - ratingOf(a.genes, a.id, day))[0]; return { ...st, points: pts[st.id] || 0, best: best?.name || '', form: best ? formWord(best.form) : '-' }; }).sort((a, b) => b.points - a.points);
+  return STABLES.map((st, i) => { const horses = R.stables[i].horses, best = horses.slice().sort((a, b) => ratingOf(b.genes, b.id, day, arcOf(b, day)) - ratingOf(a.genes, a.id, day, arcOf(a, day)))[0]; return { ...st, points: pts[st.id] || 0, best: best?.name || '', form: best ? formWord(best.form) : '-' }; }).sort((a, b) => b.points - a.points);
+}
+// Build 493: the horses' own table this season (3-2-1 for the places in every race run, yours or not), the champions of
+// seasons past, and who is on the way up or down
+export function standings(state) {
+  const R = refreshStables(state), day = dayOf(state), sk = seasonKey(state), horses = R.stables.flatMap((st, i) => st.horses.map(h => ({ ...h, stable: STABLES[i], pts: h.sk === sk ? (h.pts || 0) : 0, wins: h.sk === sk ? (h.wins || 0) : 0, arc: arcOf(h, day), word: arcWord(h, day), rating: ratingOf(h.genes, '', 0, arcOf(h, day)) })));
+  const table = horses.slice().sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.rating - a.rating);
+  const rising = horses.filter(h => h.word === 'rising').sort((a, b) => b.rating - a.rating)[0] || null, fading = horses.filter(h => h.word === 'past her best' && (h.pts || h.form.some(p => p === 1))).sort((a, b) => a.arc - b.arc)[0] || null;
+  return { table, rising, fading, champions: (R.champions || []).slice(-3), season: sk, daysLeft: RC().seasonDays - (day % RC().seasonDays) };
 }
 export const rivalOf = (state, id) => { for (const st of ensureRaces(state).stables) for (const h of st.horses) if (h.id === id) return { ...h, stable: STABLES.find(q => q.id === st.id) }; return null; };
 // a horse's rating today: her genes weighed, drifting a little day to day (no formula to learn)
-export const ratingOf = (g, key = '', day = 0) => r2(0.5 * g.speed + 0.35 * g.stamina + 0.15 * (1 - g.temper) + (key ? (roll(`${key}:${day}`, 'drift') * 2 - 1) * RC().rival.noise : 0));
+export const ratingOf = (g, key = '', day = 0, arc = 1) => r2((0.5 * g.speed + 0.35 * g.stamina + 0.15 * (1 - g.temper)) * arc + (key ? (roll(`${key}:${day}`, 'drift') * 2 - 1) * RC().rival.noise : 0));
+// Build 493: a town horse's career has a shape, like any athlete's: she comes through green, peaks somewhere in the first
+// half of her days, holds, and fades toward retirement. So the standings turn over: rising stars, a best of the best, and
+// a champion going downhill. The arc scales her rating and her speed in a race; the odds follow it, the form shows it
+export function arcOf(h, day) {
+  if (h?.born == null) return 1; const age = Math.max(0, day - h.born), career = h.retires || 90, peak = career * (0.3 + roll(`arc${h.id}`, 'peak') * 0.25), hold = career * 0.15, A = RC().rival.arc;
+  if (age < peak) return r2(1 - A.green * (1 - age / peak)); if (age < peak + hold) return 1; const f = (age - peak - hold) / Math.max(1, career - peak - hold); return r2(1 - A.fade * Math.min(1, f) ** 1.4);
+}
+export const arcWord = (h, day) => { const a = arcOf(h, day), age = day - (h.born ?? day), career = h.retires || 90; return a >= 0.995 ? 'at her best' : age < career * 0.55 ? 'rising' : 'past her best'; };
 export const goingToday = state => weatherToday(state)?.rain ? 'soft' : 'firm';
 // Build 486: a meeting every `meetingEvery` days, not every day; it is run whether you come or not (raceNight)
 export const meetingOn = (state, day = dayOf(state)) => day % RC().meetingEvery === 0;
@@ -80,7 +98,7 @@ export function meeting(state) {
   const R = refreshStables(state), day = dayOf(state); if (!meetingOn(state)) return [];   // Build 486: no meeting today (the town's horses age all the same)
   const all = R.stables.flatMap(st => st.horses.map(h => ({ ...h, stable: STABLES.find(q => q.id === st.id) }))), going = goingToday(state);
   return COURSES.map((c, ci) => { const picked = [], pool = all.slice(); for (let k = 0; k < RC().field && pool.length; k++) picked.push(pool.splice(Math.floor(roll(`field${state.seed}:${day}:${c.id}`, k) * pool.length), 1)[0]);
-    const rated = picked.map(h => ({ ...h, rating: ratingOf(h.genes, h.id, day) })), sum = rated.reduce((s, h) => s + Math.exp(6 * h.rating), 0);
+    const rated = picked.map(h => ({ ...h, arc: arcOf(h, day), rating: ratingOf(h.genes, h.id, day, arcOf(h, day)) })), sum = rated.reduce((s, h) => s + Math.exp(6 * h.rating), 0);   // Build 493: where she is in her career
     return { ...c, len: RC().lengths[c.id], going, fee: RC().fees[c.id], purse: RC().fees[c.id] * RC().purseMult, ran: !!R.ran[`${day}:${c.id}`], bets: (R.bets || {})[`${day}:${c.id}`] || [], field: rated.map(h => ({ ...h, oddsNum: oddsNum(Math.exp(6 * h.rating) / sum), odds: oddsWord(Math.exp(6 * h.rating) / sum) })) }; });
 }
 export const oddsNum = p => Math.max(1, Math.round((1 / Math.max(0.02, p) - 1) * 2) / 2);
@@ -136,7 +154,7 @@ export function startRace(state, raceId, i, jockeyId = null, paid = false, lead 
   if (!race) return fail(''); if (race.ran) return fail('That race has been run today'); if (!paid && !watch && state.money < race.fee) return fail(`The entry is ${formatMoney(race.fee)}`);
   if (!paid) { if (race.fee && !watch) state.money = r2(state.money - race.fee); if (J) state.money = r2(state.money - J.fee); } if (raceId !== 'gallop') ensureRaces(state).ran[`${day}:${raceId}`] = true; if (h) { if (raceId !== 'gallop') h.ran = day; h.worked = horseDay(state); }
   const C = RC(), soft = race.going === 'soft', mk = (g, show, you, name, silks, ref) => ({ name, silks, ref, you, top: (C.top + C.topS * g.speed * show) * (soft ? C.soft.speed : 1), st: g.stamina, temper: g.temper, x: 0, stam: 1, v: 0, done: null, pushing: false, pushed: 0, cover: 0, coverT: 0, emptyAt: null, plan: null });
-  const horses = race.field.map((r, k) => ({ ...mk(r.genes, 1, false, r.name, r.stable.silks, r.id), plan: { early: roll(`plan${day}:${r.id}`, 'early') * 3, kick: 0.55 + roll(`plan${day}:${r.id}`, 'kick') * 0.3, keep: 0.25 + roll(`plan${day}:${r.id}`, 'keep') * 0.3 } }));
+  const horses = race.field.map((r, k) => ({ ...mk(r.genes, r.arc || 1, false, r.name, r.stable.silks, r.id), plan: { early: roll(`plan${day}:${r.id}`, 'early') * 3, kick: 0.55 + roll(`plan${day}:${r.id}`, 'kick') * 0.3, keep: 0.25 + roll(`plan${day}:${r.id}`, 'keep') * 0.3 } }));
   if (h) { const me = mk(h.genes, feedFactor(state, h) * (horsePastBest(state, h) ? RC().oldShow : 1), true, `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}`, '#f0c040', null); if (J) { me.auto = true; me.plan = jockeyPlan(J, `jockey${day}:${J.id}:${i}`); } horses.push(me); }
   const talk = gateTalk(`talk${day}:${raceId}:${i}`, jockeysOf(state)[hashString(`who${day}${raceId}`) % 6]?.name);   // Build 484: a word at the gate while the field settles (485: the off after `offIn` seconds, so the stand can fill; 488: for every race)
   return { ok: true, msg: '', race: { id: race.id, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: -(lead ?? (h ? RC().offIn : 6)) - 3, talk, horses, you: h ? horses.length - 1 : -1, hi: h ? i : null, jockey: J ? J.id : null, done: false, order: null, soft } };
@@ -165,8 +183,8 @@ export function settleRace(state, R) {
   const share = R.purse && me ? [C.share[0], C.share[1], C.share[2]][place - 1] || 0 : 0, pay = r2(R.purse * share * (J ? 1 - C.jockeyCut : 1));
   if (pay) { state.money = r2(state.money + pay); earn(state, 'races', pay); }
   if (J) { const jr = (Rs.jockeys || (Rs.jockeys = {}))[J.id] || (Rs.jockeys[J.id] = { rides: 0, wins: 0 }); jr.rides++; if (place === 1) jr.wins++; if (J.rides != null) { J.rides++; if (place === 1) J.wins++; } }
-  if (me && R.id !== 'gallop') { const sk = seasonKey(state), S2 = (Rs.season || (Rs.season = {}))[sk] || (Rs.season[sk] = {}); R.order.forEach((o, k) => { if (o.ref && k < 3) { const stId = o.ref.replace(/\d+$/, ''); S2[stId] = (S2[stId] || 0) + (3 - k); } }); }   // Build 481: the season's points, for the rivals board
-  const bets = (Rs.bets || {})[`${day}:${R.id}`] || [], won = []; let betPay = 0; for (const b of bets) { if (R.order[0]?.ref === b.ref) { const p = r2(b.stake * (b.odds + 1)); betPay = r2(betPay + p); won.push(`${b.name} at ${b.odds}/1: +${formatMoney(p)}`); } } if (betPay) { state.money = r2(state.money + betPay); earn(state, 'bets', betPay); } if (Rs.bets) delete Rs.bets[`${day}:${R.id}`];   // Build 480: the bookie pays on the winner
+  if (R.id !== 'gallop') { const sk = seasonKey(state), S2 = (Rs.season || (Rs.season = {}))[sk] || (Rs.season[sk] = {}); R.order.forEach((o, k) => { if (o.ref && k < 3) { const stId = o.ref.replace(/\d+$/, ''); S2[stId] = (S2[stId] || 0) + (3 - k); for (const st of Rs.stables) for (const rh of st.horses) if (rh.id === o.ref) { if (rh.sk !== sk) { rh.sk = sk; rh.pts = 0; rh.wins = 0; } rh.pts += 3 - k; if (k === 0) rh.wins = (rh.wins || 0) + 1; } } }); }   // Build 481: the season's points (493: for every race run, and each horse's own)
+  const bets = (Rs.bets || {})[`${day}:${R.id}`] || [], won = []; let betPay = 0; for (const b of bets) { if (R.order[0]?.ref === b.ref) { const p = r2(b.stake * (b.odds + 1)); betPay = r2(betPay + p); won.push(`${b.name} at ${oddsText(b.odds)}: +${formatMoney(p)}`); } } if (betPay) { state.money = r2(state.money + betPay); earn(state, 'bets', betPay); } if (Rs.bets) delete Rs.bets[`${day}:${R.id}`];   // Build 480: the bookie pays on the winner
   const F = state.forklift, h = F?.thing?.kind === 'horses' ? F.thing.bs?.[R.hi] : null; if (h) { const rec = h.rec || (h.rec = { runs: 0, wins: 0, places: 0 }); if (R.id !== 'gallop') { rec.runs++; if (place === 1) rec.wins++; else if (place <= 3) rec.places++; } }
   if (R.id !== 'gallop' && me) { Rs.record.runs++; if (place === 1) Rs.record.wins++; else if (place <= 3) Rs.record.places++; Rs.record.won = r2(Rs.record.won + pay); }
   if (R.id !== 'gallop') { for (const st of Rs.stables) for (const rh of st.horses) { const k = R.order.findIndex(o => o.ref === rh.id); if (k >= 0) { rh.form.push(k + 1); if (rh.form.length > 8) rh.form.shift(); } } Rs.results.unshift({ day, id: R.id, place, pay, horse: me ? me.name : null, winner: R.order[0]?.name, betPay, jockey: J?.name || null }); if (Rs.results.length > 12) Rs.results.pop(); }

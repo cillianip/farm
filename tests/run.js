@@ -5557,6 +5557,15 @@ await test('Build 492: a price is written one way: the board\'s word and a bet\'
   const RA = await import('../src/races.js'); assert.equal(RA.oddsText(7.5), '15/2'); assert.equal(RA.oddsText(3), '3/1'); assert.equal(RA.oddsText(1), '1/1'); assert.equal(RA.oddsWord(1 / 8.5), RA.oddsText(RA.oddsNum(1 / 8.5)));
   const s = arm(newFarm(5)); s.money = 500; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const M = RA.meeting(s), f = M[0].field[1], r = RA.placeBet(s, 0, 1, 1); assert.ok(r.ok, r.msg); const b = RA.meeting(s)[0].bets[0]; assert.equal(RA.oddsText(b.odds), f.odds, 'the slip reads as the board does');
 });
+await test('Build 493: a career arc (green, peak, fade) in the rating, the odds and the race; points for every race run unattended; a champion at the season\'s end', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const day = S.dayOf(s);
+  const h = { id: 'oak1', born: day, retires: 100, genes: { speed: 0.6, stamina: 0.6, temper: 0.4 }, form: [] }; const a0 = RA.arcOf(h, day), a30 = RA.arcOf(h, day + 45), a99 = RA.arcOf(h, day + 99); assert.ok(a0 < 1 && a0 > 0.8, `green: ${a0}`); assert.equal(a30, 1, 'at her best'); assert.ok(a99 < 0.9 && a99 > 0.7, `faded: ${a99}`); assert.equal(RA.arcWord(h, day + 5), 'rising'); assert.equal(RA.arcWord(h, day + 45), 'at her best'); assert.equal(RA.arcWord(h, day + 95), 'past her best');
+  assert.ok(RA.ratingOf(h.genes, '', 0, 0.8) < RA.ratingOf(h.genes, '', 0, 1)); const M = RA.meeting(s); assert.ok(M[0].field.every(f => f.arc > 0 && f.arc <= 1), 'the arc rides into the field');
+  const w = RA.startRace(s, 'sprint', null); assert.ok(w.ok); let n = 0; while (!w.race.done && n++ < 20000) RA.stepRace(w.race, false, 0.05); const res = RA.settleRace(s, w.race); assert.ok(res.ok); const sk = RA.seasonKey(s), pts = S.ensureRaces ? null : null; void pts;
+  const Rs = s.races, winner = w.race.order[0], rh = Rs.stables.flatMap(st => st.horses).find(q => q.id === winner.ref); assert.equal(rh.pts, 3, 'the winner has three points though nobody of yours ran'); assert.equal(rh.wins, 1); assert.ok(Object.values(Rs.season[sk]).reduce((a, b) => a + b, 0) === 6, 'three, two, one to the stables');
+  const ST = RA.standings(s); assert.equal(ST.table[0].id, winner.ref); assert.ok(ST.table[0].pts === 3);
+  s.minutes += CONFIG.races.seasonDays * 1440; RA.refreshStables(s); assert.equal(Rs.champions.length, 1); assert.equal(Rs.champions[0].name, winner.name, 'last season\'s champion written down'); assert.equal(RA.standings(s).table[0].pts, 0, 'a new season starts at nought');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
