@@ -3724,7 +3724,7 @@ export class UI {
       if (res.place) body.appendChild(el('div', 'pc-sec', res.pay ? `${res.place === 1 ? 'Won' : 'Placed ' + RA.placeWord(res.place)} · ${formatMoney(res.pay)}${res.jockey ? ` after ${res.jockey}'s cut` : ''}` : R.purse ? `${RA.placeWord(res.place)} · nothing won` : `${RA.placeWord(res.place)} · the gallop: nothing to win, a race seen`));
       if (res.betPay) body.appendChild(el('div', 'pc-sec', `Your bet came in · ${formatMoney(res.betPay)}`)); else if (res.won?.length === 0 && !res.place) body.appendChild(el('div', 'muted', 'Your bet went down.'));
       body.appendChild(el('div', 'pc-note', esc(res.line)));
-      const b = el('button', 'primary', 'Back to the office'); b.onclick = () => { this.closePanel(); g.endRace(); }; body.appendChild(b);
+      const b = el('button', 'primary', g.race ? 'Back to the office' : 'Close'); b.onclick = () => { this.closePanel(); g.endRace(); }; body.appendChild(b);
     }, 'raceres');
   }
   // Build 479: the racecourse's office: today's meeting and its fields, your horses off the forklift to enter, the gallop
