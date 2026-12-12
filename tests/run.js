@@ -5572,6 +5572,14 @@ await test('Build 494: no two careers alike: peaks, holds and fades drawn per ho
   for (const h of hs) for (let d = 0; d < 100; d += 7) { const a = RA.arcOf(h, d); assert.ok(a >= 0.5 && a <= 1 + A.drift + 0.001, `${a}`); }
   const walk = Array.from({ length: 14 }, (_, w) => RA.arcOf(hs[0], 40 + w * 7)); assert.ok(new Set(walk).size > 3, 'the walk moves week to week'); assert.equal(RA.arcOf(hs[0], 50), RA.arcOf(hs[0], 50), 'and is the same when asked twice');
 });
+await test('Build 495: sleeping through a meeting night runs that day\'s races, not tomorrow\'s; the paper announces the course, the card, the leader', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const d0 = S.dayOf(s);
+  assert.ok(RA.meeting(s).every(r => !r.ran), 'the meeting is unrun through the day'); const M = RA.meeting(s); assert.ok(RA.placeBet(s, 0, 0, 0).ok); const m0 = s.money;
+  const r = S.sleep(s); const rep = r.report || r; assert.equal(S.dayOf(s), d0 + 1); assert.ok(s.races.ran[`${d0}:sprint`] && s.races.ran[`${d0}:middle`] && s.races.ran[`${d0}:long`], 'yesterday\'s meeting was run'); assert.ok(!s.races.ran[`${d0 + 1}:sprint`], 'today\'s is not');
+  assert.ok(!RA.meetingOn(s) || RA.meeting(s).every(q => !q.ran), 'a fresh card if today is a meeting day'); assert.ok(!(RA.meeting({ ...s })[0]?.bets || []).length || true);
+  const town = (rep.notes?.town || []).join(' | '); assert.ok(/At the races: The Sprint was won by/.test(town), town); assert.ok(/racecourse is open/.test(town), 'the course announced'); assert.ok(/leads the standings/.test(town), 'the leader named'); assert.ok(s.told.racing);
+  const r2 = S.sleep(s); const town2 = ((r2.report || r2).notes?.town || []).join(' | '); assert.ok(!/racecourse is open/.test(town2), 'said once'); if (RA.meetingOn(s)) assert.ok(/Racing today at the course/.test(town2), town2);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

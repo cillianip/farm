@@ -28,7 +28,7 @@ export * from './cows.js';   // Build 360
 import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
-import { raceNight } from './races.js';   // Build 486: the meeting runs itself at nightfall
+import { raceNight, meetingOn, meeting, standings } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
 export { buySnack } from './course.js';   // Build 485: the snack stall, as a move
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
@@ -3039,6 +3039,7 @@ export function sleep(state, opts = {}) {
   // the compost bin: the lid shuts at bedtime and a heap of enough plants has rotted down by morning
   const composting = new Set();
   for (const { cp } of allBins(state)) if (!cp.running && !cp.ready && compostCount(state, cp) >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt, cp); composting.add(cp); }   // Build 195: every bin
+  const raceLines = raceNight(state), goneBefore = (state.races?.gone || []).length, champsBefore = (state.races?.champions || []).length;   // Build 495: the day's meeting is run at nightfall, before the clock rolls (486 ran it at dawn of the next day, so no race was ever caught live)
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
   { const told = state.told || (state.told = {}), IC = CONFIG.kitchen.icecream;   // Build 462: say when ice cream opens, and when the store can be built
@@ -3106,7 +3107,15 @@ export function sleep(state, opts = {}) {
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
-    { const rl = raceNight(state); if (rl.length) { report.races = rl; for (const l of rl) note('town', `At the races: ${l}`); } }   // Build 486
+    { const rl = raceLines; if (rl.length) { report.races = rl; for (const l of rl) note('town', `At the races: ${l}`); }   // Build 486
+      // Build 495: the racing news: the course said once, stables when horses open, the card on a meeting morning, who leads
+      // the standings after a meeting, retirements, a new champion
+      const told = state.told || (state.told = {}), HG = CONFIG.horses;
+      if (!told.racing) { told.racing = true; note('town', 'The racecourse is open at the lane\'s end past the butcher\'s: a meeting every other day, three races against the town\'s stables. Take a seat in the stand and the first race goes off; bets at the tote, pies at the bar.'); }
+      if (!told.racingHorses && (state.lifetime || 0) >= HG.gate) { told.racingHorses = true; note('town', 'Stables are in the catalogue now: breed horses of your own and enter them at the racecourse, ridden by you or by a jockey.'); }
+      if (meetingOn(state)) { const M = meeting(state), fav = r => r.field.slice().sort((a, b) => a.oddsNum - b.oddsNum)[0]; if (M.length) note('town', `Racing today at the course: ${M.map(r => `${r.name.toLowerCase()} (favourite ${fav(r)?.name}, ${fav(r)?.odds})`).join(', ')}. The going: ${M[0].going}.`); }
+      if (rl.length) { const ST = standings(state), top = ST.table[0]; if (top && top.pts) note('town', `${top.name} of ${top.stable.name} leads the standings on ${top.pts} points with ${ST.daysLeft} ${ST.daysLeft === 1 ? 'day' : 'days'} of the season left${ST.rising ? `; ${ST.rising.name} is the one on the way up` : ''}.`); }
+      { const R0 = state.races; if (R0?.gone && R0.gone.length > goneBefore) note('town', `Retired from the town\'s stables: ${R0.gone.slice(goneBefore - R0.gone.length).join(', ')}.`); if (R0?.champions && R0.champions.length > champsBefore) { const c = R0.champions[R0.champions.length - 1]; note('town', `The season is over: ${c.name} of ${c.stable} is its champion, on ${c.pts} points. A new season starts today.`); } } }
     { const hn = horseNight(state); if (hn) { report.horses = hn;   // Build 477
       if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'horse' : 'horses'} went hungry: not enough grain in the stable's trough or a feeder. A hungry horse shows little of herself.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'mare' : 'mares'} had no grass: no foal from her. Clear the ground around the stable.`);
