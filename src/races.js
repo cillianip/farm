@@ -73,7 +73,7 @@ export function rivalsBoard(state) {
 // Build 493: the horses' own table this season (3-2-1 for the places in every race run, yours or not), the champions of
 // seasons past, and who is on the way up or down
 export function standings(state) {
-  const R = refreshStables(state), day = dayOf(state), sk = seasonKey(state), horses = R.stables.flatMap((st, i) => st.horses.map(h => ({ ...h, stable: STABLES[i], pts: h.sk === sk ? (h.pts || 0) : 0, wins: h.sk === sk ? (h.wins || 0) : 0, arc: arcOf(h, day), word: arcWord(h, day), rating: ratingOf(h.genes, '', 0, arcOf(h, day)) })));
+  const R = refreshStables(state), day = dayOf(state), sk = seasonKey(state), horses = R.stables.flatMap((st, i) => st.horses.map(h => ({ ...h, stable: STABLES[i], pts: h.sk === sk ? (h.pts || 0) : 0, wins: h.sk === sk ? (h.wins || 0) : 0, arc: arcOf(h, day), shape: arcShape(h, day), word: arcWord(h, day), rating: ratingOf(h.genes, '', 0, arcOf(h, day)) })));
   const table = horses.slice().sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.rating - a.rating);
   const rising = horses.filter(h => h.word === 'rising').sort((a, b) => b.rating - a.rating)[0] || null, fading = horses.filter(h => h.word === 'past her best' && (h.pts || h.form.some(p => p === 1))).sort((a, b) => a.arc - b.arc)[0] || null;
   return { table, rising, fading, champions: (R.champions || []).slice(-3), season: sk, daysLeft: RC().seasonDays - (day % RC().seasonDays) };
@@ -84,9 +84,13 @@ export const ratingOf = (g, key = '', day = 0, arc = 1) => r2((0.5 * g.speed + 0
 // Build 493: a town horse's career has a shape, like any athlete's: she comes through green, peaks somewhere in the first
 // half of her days, holds, and fades toward retirement. So the standings turn over: rising stars, a best of the best, and
 // a champion going downhill. The arc scales her rating and her speed in a race; the odds follow it, the form shows it
+// Build 501: the hill alone, without the week's luck: what the standings show as her share of her own best
+export function arcShape(h, day) {
+  if (h?.born == null) return 1; const P = arcParams(h), age = Math.max(0, day - h.born), career = h.retires || 90;
+  if (age < P.peak) return r2(1 - P.green * (1 - age / P.peak)); if (age < P.peak + P.hold) return 1; return r2(1 - P.fade * Math.min(1, (age - P.peak - P.hold) / Math.max(1, career - P.peak - P.hold)) ** 1.4);
+}
 export function arcOf(h, day) {
-  if (h?.born == null) return 1; const P = arcParams(h), age = Math.max(0, day - h.born), career = h.retires || 90, A = RC().rival.arc;
-  let shape; if (age < P.peak) shape = 1 - P.green * (1 - age / P.peak); else if (age < P.peak + P.hold) shape = 1; else shape = 1 - P.fade * Math.min(1, (age - P.peak - P.hold) / Math.max(1, career - P.peak - P.hold)) ** 1.4;
+  if (h?.born == null) return 1; const age = Math.max(0, day - h.born), A = RC().rival.arc, shape = arcShape(h, day);
   let drift = 0; for (let w = 0, n = Math.floor(age / 7); w < n; w++) drift = Math.max(-A.drift, Math.min(A.drift, drift + (roll(`arc${h.id}:w${w}`, 'walk') * 2 - 1) * A.step));   // a slow random walk, week by week: a bad patch, a purple one
   return r2(Math.max(0.5, shape + drift));
 }

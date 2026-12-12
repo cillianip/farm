@@ -5514,6 +5514,12 @@ await test('Build 484: the racecourse is a place: in through the gate, the yard 
   const R = RA.startRace(s, 'sprint', 0); assert.ok(R.ok, R.msg); assert.equal(R.race.t, -(CONFIG.races.offIn + 3), 'the off after a count, time for a word'); assert.equal(R.race.talk.length, 2); const W = RA.startRace(s, 'middle', null); assert.ok(W.ok); assert.equal(W.race.t, -9, 'watched: a shorter wait'); assert.equal(W.race.talk.length, 2, 'Build 488: the starter speaks for every race');
   const CRs2 = await import('../src/course.js'); const m0 = s.money; assert.ok(CRs2.buyAle(s).ok, 'Build 499: the bar sells a mug of ale, as an item'); assert.equal(s.money, m0 - CRs2.COURSE.ale.price); assert.ok(s.inventory.slots.some(it => it?.kind === 'ale')); s.money = 1; assert.ok(!CRs2.buyAle(s).ok, 'no money, no ale');
 });
+await test('Build 501: the standings carry how much of her best each horse runs at (the arc), a number between half and a purple patch', async () => {
+  const s = arm(newFarm(5)), RA = await import('../src/races.js'); s.minutes += 1440 * 20; const ST = RA.standings(s); assert.ok(ST.table.length >= 5);
+  for (const h of ST.table) { assert.ok(h.arc >= 0.5 && h.arc <= 1.1, `${h.name} at ${h.arc}`); assert.ok(h.shape >= 0.5 && h.shape <= 1, 'the hill alone, never over her best'); assert.ok(['rising', 'at her best', 'past her best'].includes(h.word)); if (h.word === 'at her best') assert.equal(h.shape, 1); else assert.ok(h.shape < 1 || h.word === 'rising', h.word); }
+  { const h = ST.table[0], raw = { ...h, sk: undefined }; assert.equal(RA.arcOf(raw, S.dayOf(s)) >= 0.5, true); }
+  if (ST.rising) assert.equal(ST.rising.word, 'rising'); if (ST.fading) assert.equal(ST.fading.word, 'past her best');
+});
 await test('Build 499: the bar sells a mug of ale as an item: into a pocket for $3, drunk by clicking yourself for most of a drink and a bite; not for the crate', async () => {
   const s = arm(newFarm(5)), CRm = await import('../src/course.js'), A = CRm.COURSE.ale; s.money = 100; s.thirst = 30; s.hunger = 60; const m0 = s.money;
   assert.ok(CRm.buyAle(s).ok); assert.equal(s.money, m0 - A.price); const k = s.inventory.slots.findIndex(it => it?.kind === 'ale'); assert.ok(k >= 0, 'a mug in a pocket'); assert.equal(itemName(s.inventory.slots[k], s.species), 'Mug of ale');
