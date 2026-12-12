@@ -5555,7 +5555,7 @@ await test('Build 489: Feeder II holds more and keeps its tier through pocket an
 });
 await test('Build 492: a price is written one way: the board\'s word and a bet\'s match; 15/2 not 7.5/1', async () => {
   const RA = await import('../src/races.js'); assert.equal(RA.oddsText(7.5), '15/2'); assert.equal(RA.oddsText(3), '3/1'); assert.equal(RA.oddsText(1), '1/1'); assert.equal(RA.oddsWord(1 / 8.5), RA.oddsText(RA.oddsNum(1 / 8.5)));
-  const s = arm(newFarm(5)); s.money = 500; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const M = RA.meeting(s), f = M[0].field[1], r = RA.placeBet(s, 0, 1, 1); assert.ok(r.ok, r.msg); const b = RA.meeting(s)[0].bets[0]; assert.equal(RA.oddsText(b.odds), f.odds, 'the slip reads as the board does');
+  const s = arm(newFarm(5)); s.money = 500; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; s.world.tiles[0].obj = { kind: 'stable', horses: [{ look: 1 }] }; const M = RA.meeting(s), f = M[0].field[1], r = RA.placeBet(s, 0, 1, 1); assert.ok(r.ok, r.msg); const b = RA.meeting(s)[0].bets[0]; assert.equal(RA.oddsText(b.odds), f.odds, 'the slip reads as the board does');
 });
 await test('Build 493: a career arc (green, peak, fade) in the rating, the odds and the race; points for every race run unattended; a champion at the season\'s end', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const day = S.dayOf(s);
@@ -5574,11 +5574,17 @@ await test('Build 494: no two careers alike: peaks, holds and fades drawn per ho
 });
 await test('Build 495: sleeping through a meeting night runs that day\'s races, not tomorrow\'s; the paper announces the course, the card, the leader', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const d0 = S.dayOf(s);
-  assert.ok(RA.meeting(s).every(r => !r.ran), 'the meeting is unrun through the day'); const M = RA.meeting(s); assert.ok(RA.placeBet(s, 0, 0, 0).ok); const m0 = s.money;
+  assert.ok(RA.meeting(s).every(r => !r.ran), 'the meeting is unrun through the day'); const M = RA.meeting(s); s.world.tiles[0].obj = { kind: 'stable', horses: [{ look: 1 }] }; assert.ok(RA.placeBet(s, 0, 0, 0).ok); const m0 = s.money;
   const r = S.sleep(s); const rep = r.report || r; assert.equal(S.dayOf(s), d0 + 1); assert.ok(s.races.ran[`${d0}:sprint`] && s.races.ran[`${d0}:middle`] && s.races.ran[`${d0}:long`], 'yesterday\'s meeting was run'); assert.ok(!s.races.ran[`${d0 + 1}:sprint`], 'today\'s is not');
   assert.ok(!RA.meetingOn(s) || RA.meeting(s).every(q => !q.ran), 'a fresh card if today is a meeting day'); assert.ok(!(RA.meeting({ ...s })[0]?.bets || []).length || true);
   const town = (rep.notes?.town || []).join(' | '); assert.ok(/At the races: The Sprint was won by/.test(town), town); assert.ok(/racecourse is open/.test(town), 'the course announced'); assert.ok(/leads the standings/.test(town), 'the leader named'); assert.ok(s.told.racing);
   const r2 = S.sleep(s); const town2 = ((r2.report || r2).notes?.town || []).join(' | '); assert.ok(!/racecourse is open/.test(town2), 'said once'); if (RA.meetingOn(s)) assert.ok(/Racing today at the course/.test(town2), town2);
+});
+await test('Build 496: the tote is for owners: no bet without a horse of your own; a horse on the forklift or in a stable opens it', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
+  assert.ok(!RA.ownsHorse(s)); const r0 = RA.placeBet(s, 0, 0, 0); assert.ok(!r0.ok && /owners/.test(r0.msg), r0.msg); assert.equal(s.money, 5000);
+  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [{ look: 0, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } }] } }; assert.ok(RA.ownsHorse(s)); assert.ok(RA.placeBet(s, 0, 0, 0).ok);
+  delete s.forklift.thing; assert.ok(!RA.ownsHorse(s)); s.world.tiles[0].obj = { kind: 'stable', horses: [{ look: 1 }] }; assert.ok(RA.ownsHorse(s), 'a horse in a stable counts');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

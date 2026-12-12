@@ -3693,6 +3693,7 @@ export class UI {
     if (!M.some(r => r.id === this.toteTab)) this.toteTab = (open[0] || M[0])?.id;
     this.show('The tote', body => {
       body.appendChild(el('div', 'pc-note', `"To win, at the odds on the board. Paid on the winner when the race is run: by you, from the stand, or at nightfall when the meeting runs itself." Up to ${CONFIG.races.betsPerRace} bets a race.`));
+      if (!RA.ownsHorse(s)) { body.appendChild(el('div', 'pc-note warn', `"Owners only at this window." Bets are laid once you have a horse of your own${(s.lifetime || 0) < CONFIG.horses.gate ? `: stables come into the catalogue once the farm has sold ${formatMoney(CONFIG.horses.gate)} (so far ${formatMoney(s.lifetime || 0)})` : ': a stable and a horse are in the catalogue'}. The stand is open to all: take a seat and watch.`)); return; }   // Build 496
       if (!on) { body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`)); return; }
       { const row = el('div', 'coop-tabs'); for (const r of M) { const b = el('button', (this.toteTab === r.id ? 'primary ' : '') + 'small', `${r.name}${r.ran ? ' (run)' : r.bets.length ? ` (${r.bets.length})` : ''}`); b.onclick = () => { this.toteTab = r.id; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
       const r = M.find(q => q.id === this.toteTab); if (!r) return;

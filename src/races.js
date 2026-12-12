@@ -110,7 +110,10 @@ export const oddsNum = p => Math.max(1, Math.round((1 / Math.max(0.02, p) - 1) *
 export const oddsText = o => o === Math.floor(o) ? `${o}/1` : `${o * 2}/2`;   // Build 492: the board's way of writing a price, for bets too
 export const oddsWord = p => oddsText(oddsNum(p));
 // Build 480: the bookie: a bet to win on any horse in a race not yet run, at the board's odds; paid when the race is run
+// Build 496: the tote takes bets from owners: a horse of your own first (Cillian: walk in and watch any time; bet and race once you have the horse)
+export const ownsHorse = state => { const F = state.forklift; if (F?.thing?.kind === 'horses' && F.thing.bs?.length) return true; for (const t of state.world?.tiles || []) if (t.obj?.kind === 'stable' && t.obj.horses?.length) return true; return false; };
 export function placeBet(state, raceIdx, fieldIdx, stakeIdx) {
+  if (!ownsHorse(state)) return fail('The tote takes bets from owners: a horse of your own first');
   const M = meeting(state), r = M[raceIdx], f = r?.field[fieldIdx], stake = RC().stakes[stakeIdx]; if (!r || !f || !stake) return fail(''); if (r.ran) return fail('That race has been run today');
   const R = ensureRaces(state), key = `${dayOf(state)}:${r.id}`, list = (R.bets || (R.bets = {}))[key] || (R.bets[key] = []); if (list.length >= RC().betsPerRace) return fail(`${RC().betsPerRace} bets a race`);
   if (state.money < stake) return fail(`The stake is ${formatMoney(stake)}`); state.money = r2(state.money - stake); list.push({ ref: f.id, name: f.name, stake, odds: f.oddsNum });
