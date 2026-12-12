@@ -1090,7 +1090,8 @@ button.small.done { background: #cfe6a8; }
 .rc-field { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
 .rc-row { display: flex; align-items: center; gap: 6px; font-size: 9px; color: #4a3220; }
 .rc-silks { width: 10px; height: 10px; border: 1px solid #2b2420; flex: none; }
-.rc-name { flex: 1; } .rc-name small { color: #8a6a4a; }
+.rc-name { flex: 1; } .rc-name small { color: #8a6a4a; } .rc-odds { margin-left: auto; padding-left: 6px; color: #2f6f3e; white-space: nowrap; } .rc-bet .rc-name { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; } .rc-bet .rc-name small { overflow: hidden; text-overflow: ellipsis; } .rc-bet.mine { background: rgba(240,192,64,0.18); border-radius: 3px; }
+.rc-slips { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; } .rc-slip { font-size: 9px; color: #4a3220; padding: 3px 6px; background: #f6edd8; border: 1px solid #c9b48a; border-radius: 3px; }
 .rc-form { width: 64px; letter-spacing: 1px; color: #6b4a2a; } .rc-odds { width: 58px; text-align: right; color: #2b2420; white-space: nowrap; }
 
 .rc-bets { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px; }

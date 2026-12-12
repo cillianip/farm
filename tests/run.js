@@ -5553,6 +5553,10 @@ await test('Build 489: Feeder II holds more and keeps its tier through pocket an
   M.ensureMarket(s); const offers = M.merchantOffers(s, 'seeds'); assert.ok(offers.every(o => (o.species.genome?.corm || 0) >= 0.5 ? /corms ×3$/.test(o.name) : /seeds ×3$/.test(o.name)), offers.map(o => o.name).join(', '));
   const G = await import('../src/genetics.js'); assert.ok((G.WILD_BASES.saffron.corm || 0) >= 0.5, 'saffron has a corm'); assert.equal(IT.itemName({ kind: 'seed', species: 'x', qty: 3 }, { x: { name: 'Saffron', genome: G.WILD_BASES.saffron } }), 'Saffron corms');
 });
+await test('Build 492: a price is written one way: the board\'s word and a bet\'s match; 15/2 not 7.5/1', async () => {
+  const RA = await import('../src/races.js'); assert.equal(RA.oddsText(7.5), '15/2'); assert.equal(RA.oddsText(3), '3/1'); assert.equal(RA.oddsText(1), '1/1'); assert.equal(RA.oddsWord(1 / 8.5), RA.oddsText(RA.oddsNum(1 / 8.5)));
+  const s = arm(newFarm(5)); s.money = 500; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const M = RA.meeting(s), f = M[0].field[1], r = RA.placeBet(s, 0, 1, 1); assert.ok(r.ok, r.msg); const b = RA.meeting(s)[0].bets[0]; assert.equal(RA.oddsText(b.odds), f.odds, 'the slip reads as the board does');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

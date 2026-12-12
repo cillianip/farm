@@ -3687,12 +3687,23 @@ export class UI {
   // Build 360: the barn: its cattle, room to graze, grain, calves and the churn
   // Build 485: the bookie's booth: a bet to win on any horse in a race not yet run, at the board's odds
   openBookie() {
-    const s = this.state, g = this.game, M = RA.meeting(s);
+    // Build 492: one race at a time (tabs), the odds as the board writes them everywhere, the form as words, your bets
+    // on a line of their own with what they bring back, the horse you backed marked
+    const s = this.state, g = this.game, M = RA.meeting(s), on = RA.meetingOn(s), open = M.filter(r => !r.ran);
+    if (!M.some(r => r.id === this.toteTab)) this.toteTab = (open[0] || M[0])?.id;
     this.show('The tote', body => {
       body.appendChild(el('div', 'pc-note', `"To win, at the odds on the board. Paid on the winner when the race is run: by you, from the stand, or at nightfall when the meeting runs itself." Up to ${CONFIG.races.betsPerRace} bets a race.`));
-      if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`));
-      for (const r of M) { body.appendChild(el('div', 'pc-sec', `${r.name}${r.ran ? ' · run' : ''}${r.bets.length ? ` · ${r.bets.map(b => `${formatMoney(b.stake)} on ${b.name} at ${b.odds}/1`).join(', ')}` : ''}`)); if (r.ran) continue;
-        const bets = el('div', 'rc-bets'); r.field.forEach((f, fi) => { const line = el('div', 'rc-bet'); line.appendChild(el('span', 'rc-name', `${f.name} <small>${esc(f.stable.name)} · ${RA.formWord(f.form)} · ${f.odds}</small>`)); CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || r.bets.length >= CONFIG.races.betsPerRace; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toast(r2.msg); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); }); body.appendChild(bets); }
+      if (!on) { body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`)); return; }
+      { const row = el('div', 'coop-tabs'); for (const r of M) { const b = el('button', (this.toteTab === r.id ? 'primary ' : '') + 'small', `${r.name}${r.ran ? ' (run)' : r.bets.length ? ` (${r.bets.length})` : ''}`); b.onclick = () => { this.toteTab = r.id; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
+      const r = M.find(q => q.id === this.toteTab); if (!r) return;
+      body.appendChild(el('div', 'pc-sec', `${r.name} · ${r.len} lengths · ${r.going} · purse ${formatMoney(r.purse)}`));
+      if (r.bets.length) { const wrap = el('div', 'rc-slips'); for (const b of r.bets) { const f = r.field.find(q => q.id === b.ref); wrap.appendChild(el('div', 'rc-slip', `<b>${formatMoney(b.stake)}</b> on <b>${esc(b.name)}</b> at ${RA.oddsText(b.odds)} · <span class="muted">${formatMoney(b.stake * (b.odds + 1))} back if ${f ? 'she' : 'it'} wins</span>`)); } body.appendChild(wrap); }
+      if (r.ran) { body.appendChild(el('div', 'muted', 'Run. Bets on it are settled.')); return; }
+      const full = r.bets.length >= CONFIG.races.betsPerRace; if (full) body.appendChild(el('div', 'muted', `${CONFIG.races.betsPerRace} bets laid on this race: the limit.`));
+      const bets = el('div', 'rc-bets'); r.field.forEach((f, fi) => { const mine = r.bets.some(b => b.ref === f.id), line = el('div', 'rc-bet' + (mine ? ' mine' : ''));
+        line.appendChild(el('span', 'rc-name', `${mine ? '★ ' : ''}${esc(f.name)} <small>${esc(f.stable.name)}${f.form.length ? ' · form ' + RA.formWord(f.form) : ''}</small> <b class="rc-odds">${f.odds}</b>`));
+        CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || full; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toast(r2.msg); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); }); body.appendChild(bets);
+      body.appendChild(el('div', 'muted', 'The stake buttons: hover one for what it brings back. Odds are a price, not a tip: the short ones win more often, and pay less.'));
     }, 'bookie');
   }
   // Build 485: pies and ale for the crowd
@@ -3740,7 +3751,7 @@ export class UI {
       else for (const { h, ok, why } of E) body.appendChild(el('div', ok ? '' : 'muted', `${S.horseCoat(h)} ${S.horseWord(s, h).toLowerCase()} · ${S.feedWord(s, h)}${h.rec ? ` · ${h.rec.runs} ${h.rec.runs === 1 ? 'run' : 'runs'}, ${h.rec.wins} ${h.rec.wins === 1 ? 'win' : 'wins'}` : ''}${why ? ` · ${why}` : ''}`));
       for (const r of M) {
         body.appendChild(el('div', 'pc-sec', `${r.name} · ${r.len} lengths · entry ${formatMoney(r.fee)} · purse ${formatMoney(r.purse)}`));
-        const tbl = el('div', 'rc-field'); for (const f of r.field) { const row = el('div', 'rc-row'); const sw = el('span', 'rc-silks'); sw.style.background = f.stable.silks; row.append(sw, el('span', 'rc-name', `${f.name} <small>${esc(f.stable.name)}</small>`), el('span', 'rc-form', RA.formWord(f.form)), el('span', 'rc-odds', f.odds)); tbl.appendChild(row); } body.appendChild(tbl);
+        const tbl = el('div', 'rc-field'); for (const f of r.field) { const row = el('div', 'rc-row'); const sw = el('span', 'rc-silks'); sw.style.background = f.stable.silks; row.append(sw, el('span', 'rc-name', `${f.name} <small>${esc(f.stable.name)}</small>`), el('span', 'rc-form', f.form.length ? RA.formWord(f.form) : 'first run'), el('span', 'rc-odds', f.odds)); tbl.appendChild(row); } body.appendChild(tbl);
         if (r.ran) body.appendChild(el('div', 'muted', 'Run today.'));
         else {
           const row = el('div', 'coop-row'); let any = false;

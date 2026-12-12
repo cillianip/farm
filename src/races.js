@@ -84,7 +84,8 @@ export function meeting(state) {
     return { ...c, len: RC().lengths[c.id], going, fee: RC().fees[c.id], purse: RC().fees[c.id] * RC().purseMult, ran: !!R.ran[`${day}:${c.id}`], bets: (R.bets || {})[`${day}:${c.id}`] || [], field: rated.map(h => ({ ...h, oddsNum: oddsNum(Math.exp(6 * h.rating) / sum), odds: oddsWord(Math.exp(6 * h.rating) / sum) })) }; });
 }
 export const oddsNum = p => Math.max(1, Math.round((1 / Math.max(0.02, p) - 1) * 2) / 2);
-export const oddsWord = p => { const o = oddsNum(p); return o === Math.floor(o) ? `${o}/1` : `${o * 2}/2`; };
+export const oddsText = o => o === Math.floor(o) ? `${o}/1` : `${o * 2}/2`;   // Build 492: the board's way of writing a price, for bets too
+export const oddsWord = p => oddsText(oddsNum(p));
 // Build 480: the bookie: a bet to win on any horse in a race not yet run, at the board's odds; paid when the race is run
 export function placeBet(state, raceIdx, fieldIdx, stakeIdx) {
   const M = meeting(state), r = M[raceIdx], f = r?.field[fieldIdx], stake = RC().stakes[stakeIdx]; if (!r || !f || !stake) return fail(''); if (r.ran) return fail('That race has been run today');
