@@ -2210,7 +2210,9 @@ export class Game {
     if (E.id === 'flex') { const b = beat(300) % 2; shadow(20); at(playerSprite('down', 0, b ? 'flex2' : 'flex'), 0, -b * u); return; }
     if (E.id === 'clap') { shadow(20); at(playerSprite('down', 0, beat(140) % 2 ? 'clap' : 'clap2')); return; }
     if (E.id === 'chicken') { const b = beat(160); shadow(20); at(playerSprite('down', b % 2 ? 1 : 3, b % 2 ? 'flap' : 'flap2'), (b % 4 < 2 ? -1 : 1) * u, -(b % 2) * u); return; }
-    if (E.id === 'bow') { const k = t / 1500; shadow(20); at(playerSprite('down', 0, k < 0.12 || (k > 0.78 && k < 0.9) ? 'bow1' : k < 0.78 ? 'bow2' : 'idle')); return; }   // Build 338: the head goes down and comes back up
+    if (E.id === 'facepalm') { const k = t / 1600, on = k > 0.1 && k < 0.85, shake = k > 0.3 && k < 0.6 ? Math.round(Math.sin(t / 70)) * u : 0; shadow(20); at(playerSprite('down', 0, on ? 'facepalm' : 'idle'), shake, 0); return; }   // Build 508: the hand up to the face, a shake of the head
+    if (E.id === 'shrug') { const k = t / 1500, up = k > 0.15 && k < 0.75; shadow(20); at(playerSprite('down', 0, up ? 'shrug' : 'idle'), 0, up ? -u : 0); return; }   // Build 508: the shoulders up with the hands
+    if (E.id === 'salute') { const k = t / 1400; shadow(20); at(playerSprite('down', 0, k > 0.1 && k < 0.85 ? 'salute' : 'idle')); return; }   // Build 508
     if (E.id === 'flop') { const L = p.dir === 'left', s0 = L ? -1 : 1, fall = Math.min(1, t / 260), ang = (t < 1300 ? fall * fall : Math.max(0, 1 - (t - 1300) / 220)) * Math.PI / 2 * s0; shadow(ang ? 26 : 20);
       ctx.save(); ctx.translate(px + T / 2, feet); ctx.rotate(ang); ctx.drawImage(playerSprite(L ? 'left' : 'right', 0, 'idle'), -T / 2, -PLAYER_H * u, T, PLAYER_H * u); ctx.restore();
       if (t > 240 && t < 760) { const k = (t - 240) / 520; ctx.fillStyle = `rgba(225,214,190,${(0.9 * (1 - k)).toFixed(2)})`; for (const [dx, dy] of [[0, 0], [3, -2], [-2, -3]]) ctx.fillRect(px + T / 2 + s0 * (PLAYER_H - 2 + dx + k * 3) * u, feet + (dy - k * 3) * u, 2 * u, 2 * u); }   // a puff of dust where the face lands

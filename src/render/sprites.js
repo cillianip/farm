@@ -1267,7 +1267,8 @@ export const EMOTES = [
   { id: 'wave', name: 'Wave', body: true, ms: 1600 }, { id: 'sit', name: 'Sit down', body: true, ms: Infinity }, { id: 'lie', name: 'Lie down', body: true, ms: Infinity }, { id: 'tumble', name: 'Tumble', body: true, ms: 1000 },
   // Build 319: goofier ones, the whole body
   { id: 'dance', name: 'Dance', body: true, ms: 2400 }, { id: 'jump', name: 'Jump for joy', body: true, ms: 1400 }, { id: 'spin', name: 'Spin', body: true, ms: 1300 }, { id: 'flex', name: 'Flex', body: true, ms: 1800 },
-  { id: 'flop', name: 'Faceplant', body: true, ms: 1800 }, { id: 'bow', name: 'Bow', body: true, ms: 1500 }, { id: 'clap', name: 'Clap', body: true, ms: 1600 }, { id: 'chicken', name: 'Chicken', body: true, ms: 2200 },
+  { id: 'flop', name: 'Faceplant', body: true, ms: 1800 }, { id: 'facepalm', name: 'Facepalm', body: true, ms: 1600 }, { id: 'clap', name: 'Clap', body: true, ms: 1600 }, { id: 'chicken', name: 'Chicken', body: true, ms: 2200 },
+  { id: 'shrug', name: 'Shrug', body: true, ms: 1500 }, { id: 'salute', name: 'Salute', body: true, ms: 1400 },   // Build 508: the bow is gone (Cillian: it wasn't good); a facepalm in its place, a shrug and a salute besides
 ];
 export function emoteIcon(id) {
   return sprite(`emote2:${id}`, 9, 9, P => {
@@ -1289,7 +1290,9 @@ export function emoteIcon(id) {
       else if (id === 'spin') { P.rect(4, 0, 2, 2, H); P.rect(4, 2, 2, 4, F); P.rect(4, 6, 2, 2, '#4a3b6b'); for (const [x, y] of [[1, 5], [1, 4], [2, 3], [7, 2], [8, 3], [8, 4], [0, 6], [8, 1]]) P.px(x, y, O); }
       else if (id === 'flex') { P.rect(3, 0, 3, 2, H); P.rect(3, 3, 3, 3, F); P.px(1, 3, F); P.px(2, 3, F); P.px(1, 2, H); P.px(1, 1, H); P.px(6, 3, F); P.px(7, 3, F); P.px(7, 2, H); P.px(7, 1, H); P.rect(3, 6, 1, 2, '#4a3b6b'); P.rect(5, 6, 1, 2, '#4a3b6b'); }
       else if (id === 'flop') { P.rect(0, 5, 5, 2, F); P.rect(5, 5, 2, 2, H); P.rect(0, 7, 9, 1, O); P.px(4, 2, '#f6c453'); P.px(6, 1, '#f6c453'); P.px(8, 3, '#f6c453'); }
-      else if (id === 'bow') { P.rect(6, 5, 1, 3, '#4a3b6b'); P.rect(3, 4, 4, 2, F); P.rect(1, 4, 2, 2, H); P.rect(0, 8, 9, 1, O); }
+      else if (id === 'facepalm') { P.rect(3, 1, 3, 3, H); P.rect(3, 4, 3, 3, F); P.rect(1, 2, 2, 1, '#d9a784'); P.px(2, 1, '#d9a784'); P.px(2, 3, '#d9a784'); P.px(6, 4, F); P.px(6, 5, F); P.rect(3, 7, 1, 1, '#4a3b6b'); P.rect(5, 7, 1, 1, '#4a3b6b'); P.rect(0, 8, 9, 1, O); }   // Build 508: the hand up over the face
+      else if (id === 'shrug') { P.rect(3, 0, 3, 3, H); P.rect(3, 3, 3, 3, F); P.px(2, 3, F); P.px(1, 2, H); P.px(6, 3, F); P.px(7, 2, H); P.rect(3, 6, 1, 2, '#4a3b6b'); P.rect(5, 6, 1, 2, '#4a3b6b'); P.px(8, 0, O); P.px(8, 1, O); P.px(7, 0, O); P.rect(0, 8, 9, 1, O); }   // Build 508: palms up, a question in the corner
+      else if (id === 'salute') { P.rect(3, 0, 3, 3, H); P.rect(3, 3, 3, 3, F); P.px(2, 3, F); P.px(6, 3, F); P.rect(6, 1, 1, 2, H); P.px(5, 0, H); P.rect(3, 6, 1, 2, '#4a3b6b'); P.rect(5, 6, 1, 2, '#4a3b6b'); P.rect(0, 8, 9, 1, O); }   // Build 508: the hand at the brow
       else if (id === 'clap') { P.rect(0, 2, 4, 7, O); P.rect(1, 3, 2, 5, H); P.rect(5, 2, 4, 7, O); P.rect(6, 3, 2, 5, H); P.px(1, 7, '#d9a784'); P.px(7, 7, '#d9a784'); P.px(4, 0, '#f6c453'); P.px(4, 2, '#f6c453'); P.px(3, 1, '#f6c453'); P.px(5, 1, '#f6c453'); }   // two palms meeting, a spark between
       else if (id === 'chicken') { P.rect(1, 3, 5, 4, '#f7f2e8'); P.rect(4, 1, 3, 3, '#f7f2e8'); P.px(4, 0, '#e0453a'); P.px(5, 0, '#e0453a'); P.px(7, 2, '#f2b33d'); P.px(8, 2, '#f2b33d'); P.px(5, 2, O); P.px(6, 4, '#e0453a'); P.rect(2, 7, 1, 2, '#e8a33a'); P.rect(4, 7, 1, 2, '#e8a33a'); P.px(1, 3, '#d9cdb6'); P.px(2, 6, '#d9cdb6'); }
       else { P.rect(3, 3, 3, 3, F); P.px(4, 4, H); for (const [x, y] of [[1, 1], [2, 0], [6, 0], [7, 1], [8, 3], [7, 7], [6, 8], [2, 8], [1, 7], [0, 5]]) P.px(x, y, O); P.px(8, 2, O); P.px(7, 2, O); }
@@ -1821,6 +1824,13 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     } else if (pose === 'flap' || pose === 'flap2') {   // elbows out like wings, the hands tucked in at the armpits, flapping
       const w = pose === 'flap' ? 9 : 11;
       rect(1, w + bob, 3, 1, C.shirt); px(3, 10 + bob, C.shirt); rect(12, w + bob, 3, 1, C.shirtDark); px(12, 10 + bob, C.shirtDark); px(4, 11 + bob, C.skin); px(11, 11 + bob, C.skin);
+    } else if (pose === 'facepalm') {   // Build 508: the left arm down, the right up to the face (the hand goes on after the head)
+      rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 9 + bob, 1, 2, C.shirtDark);
+    } else if (pose === 'shrug') {   // Build 508: both arms out, the elbows down, the palms up
+      rect(1, 10 + bob, 2, 1, C.shirt); px(2, 11 + bob, C.shirt); px(0, 9 + bob, C.skin); px(1, 9 + bob, C.skin);
+      rect(13, 10 + bob, 2, 1, C.shirtDark); px(13, 11 + bob, C.shirtDark); px(14, 9 + bob, C.skin); px(15, 9 + bob, C.skin);
+    } else if (pose === 'salute') {   // Build 508: the left arm straight, the right up to the brow (the hand goes on after the head)
+      rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 8 + bob, 1, 3, C.shirtDark);
     } else if (pose === 'hold') {
       if (dir === 'down') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); rect(7, 13 + bob, 2, 1, C.skin); }   // the near hand, arm foreshortened
       else if (dir === 'up') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); }
@@ -1836,7 +1846,9 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     // Build 338: a bow (toward you): the head goes down in front of the chest, half way (bow1, eyes shut) then all the way (bow2,
     // the top of the head and the hat to see); doze: eyes shut where you stand
     if (pose === 'bow2') { rect(4, 10 + bob, 8, 2, C.shirtDark); drawHead(px, rect, C, 'up', 7 + bob); }
-    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' ? 1 : 0), pose === 'doze' || pose === 'bow1');   // head (rows 4–9), hair and hat
+    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm');   // head (rows 4–9), hair and hat
+    if (pose === 'facepalm') { rect(7, 7 + bob, 4, 2, C.skin); px(11, 9 + bob, C.skin); px(12, 9 + bob, C.skin); }   // Build 508: the hand over the face
+    if (pose === 'salute') { rect(9, 6 + bob, 3, 1, C.skin); rect(12, 6 + bob, 1, 2, C.skin); }   // Build 508: the hand at the brow, under the hat's brim
   }, 'rgba(40,25,15,0.95)');
 }
 

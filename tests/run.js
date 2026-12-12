@@ -5527,6 +5527,11 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 508: the emotes: no bow; a facepalm, a shrug and a salute, every id its own', async () => {
+  const SP = await import('../src/render/sprites.js'), ids = SP.EMOTES.map(e => e.id);
+  assert.ok(!ids.includes('bow')); for (const id of ['facepalm', 'shrug', 'salute']) { const e = SP.EMOTES.find(q => q.id === id); assert.ok(e?.body && e.ms > 1000, id); }
+  assert.equal(new Set(ids).size, ids.length, 'no id twice');
+});
 await test('Build 507: a hiccup has a stop and a kick in the config, and the effect says so', async () => {
   const Q = CONFIG.food.quirks; assert.ok(Q.hicStop > 0 && Q.hicStop < 1, 'a moment'); assert.ok(Q.hicKick > 0 && Q.hicKick < 1, 'less than a tile');
   const FD = await import('../src/food.js'); assert.match(FD.EFFECTS.hiccup.says, /jolts/);

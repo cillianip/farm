@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 508, lines: ["The bow emote is gone: a facepalm in its place, and a shrug and a salute on", "the wheel besides"] },
   { build: 507, lines: ["The hiccups hiccup you: every hic stops your feet and hands for a moment,", "jolts you a half step sideways, and the job in hand starts over"] },
   { build: 506, lines: ["Belts run into a chest on their own: a powered picker drives the run it drops", "onto, and a chest on a power line drives the run that ends at it. Before, a run", "moved only when it ended at a powered hopper or machine"] },
   { build: 505, lines: ["The coop's nest window shows the eggs' colours: a nest of golden eggs glows", "gold, a legendary one copper"] },
