@@ -24,7 +24,8 @@ const addPile = (list, it, n) => { const have = list.find(p => p.species === it.
 export const coopTiles = state => objTiles(state, 'coop');
 export const newCoop = () => ({ kind: 'coop', hens: [], eggs: [] });
 export const feederTiles = state => objTiles(state, 'feeder');
-export const newFeeder = () => ({ kind: 'feeder', feed: [] });
+export const newFeeder = (level = 0) => ({ kind: 'feeder', feed: [], level });
+export const feederHolds = o => (o?.level || 0) >= 1 ? H().feeder2Holds : H().feedHolds;   // Build 489: Feeder II holds more
 export const feedIn = o => sum(o?.feed);
 export const dishIn = o => sum(o?.feed);   // a coop's own dish: the same list, kept on the coop
 export const eggsIn = o => sum(o?.eggs);
@@ -156,14 +157,14 @@ export function feederLine(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, f = feedIn(o), coops = coopsFed(state, x, y), barns = objTiles(state, 'barn').filter(c => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) <= CONFIG.cows.feedReach);
   const kinds = (o?.feed || []).map(p => `${p.qty} ${state.species[p.species]?.name || '?'}${p.q ? ' ' + '★'.repeat(p.q) : ''}`).join(', ');
   const eat = coops.reduce((a, c) => a + c.t.obj.hens.length, 0) + barns.reduce((a, b) => a + b.t.obj.herd.reduce((k, c) => k + (c.calf ? 1 : CONFIG.cows.eats), 0), 0), who = [coops.length ? `${coops.length === 1 ? 'a coop' : coops.length + ' coops'}` : '', barns.length ? `${barns.length === 1 ? 'a barn' : barns.length + ' barns'}` : ''].filter(Boolean).join(' and ');
-  return `${f} / ${H().feedHolds} grain${kinds ? `: ${kinds}` : ''}. ${who ? `Feeds ${who}${eat && f ? `: about ${Math.floor(f / eat)} ${Math.floor(f / eat) === 1 ? 'night' : 'nights'} on its own` : ''}.` : `Nothing to feed within ${H().feedReach}.`}${f ? '' : ' Empty: fill it with grain, or end a belt at it.'}`;
+  return `${f} / ${feederHolds(o)} grain${kinds ? `: ${kinds}` : ''}. ${who ? `Feeds ${who}${eat && f ? `: about ${Math.floor(f / eat)} ${Math.floor(f / eat) === 1 ? 'night' : 'nights'} on its own` : ''}.` : `Nothing to feed within ${H().feedReach}.`}${f ? '' : ' Empty: fill it with grain, or end a belt at it.'}`;
 }
 // by hand: grain into a feeder, a hen into the coop, the eggs into your pockets
 export function feedFeeder(state, slotIndex, x, y, n = Infinity) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'feeder') return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
   if (!henFood(state, it)) return fail('Hens eat grain: corn, wheat, barley and what is bred from them');
-  const room = H().feedHolds - feedIn(o); if (room <= 0) return fail('The feeder is full');
+  const room = feederHolds(o) - feedIn(o); if (room <= 0) return fail('The feeder is full');
   const take = Math.min(n, it.qty, room); addPile(o.feed, it, take); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: coopsFed(state, x, y).length ? '' : `It feeds the hens of a coop within ${H().feedReach} of it`, float: `+${take} grain` };
 }
@@ -202,7 +203,7 @@ export function takeEggs(state, x, y) {
 // off a belt: the grain a feeder has room for; anything else waits on the belt
 export function feederTake(state, o, load) {
   let moved = 0; o.feed = o.feed || [];
-  for (let i = 0; i < load.length; i++) { const it = load[i]; if (!henFood(state, { kind: 'crop', ...it })) continue; const room = H().feedHolds - feedIn(o); if (room <= 0) break;
+  for (let i = 0; i < load.length; i++) { const it = load[i]; if (!henFood(state, { kind: 'crop', ...it })) continue; const room = feederHolds(o) - feedIn(o); if (room <= 0) break;
     const take = Math.min(room, it.qty); addPile(o.feed, it, take); it.qty -= take; moved += take; if (!it.qty) { load.splice(i, 1); i--; } }
   return moved;
 }

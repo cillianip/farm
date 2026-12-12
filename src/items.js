@@ -74,7 +74,7 @@ export function itemName(it, species) {
   if (it.kind === 'meat') { const g = species[it.species]?.name || 'Grain', st = it.q ? ' ' + '★'.repeat(it.q) : ''; const b = it.level != null && it.level !== 1 ? ` (${meatBand(it.level).name})` : ''; if (CONFIG.beef.cuts[it.product] != null) return ({ steak: `${g}-fed steak`, roast: `${g}-fed beef roast`, mince: `${g}-fed beef mince`, beefbones: 'Beef bones' })[it.product] + st;   /* Build 370: beef */ return ({ whole: `${g}-fed chicken, whole`, breast: `${g}-fed chicken breast`, leg: `${g}-fed chicken leg`, bones: `Chicken bones, for stock` })[it.product] + b + st; }   // Build 333
   if (it.kind === 'bird') return `${species[it.species]?.name || 'Grain'}-fed chickens, ${meatBand(it.level ?? 1).name}, crated${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'coop') return 'Coop';
-  if (it.kind === 'feeder') return 'Feeder';
+  if (it.kind === 'feeder') return it.level >= 1 ? 'Feeder II' : 'Feeder';   // Build 489
   if (it.kind === 'product') return `Dried ${species[it.species]?.name || '?'}${it.q ? ' ' + '★'.repeat(it.q) : ''}`;
   if (it.kind === 'fert') return it.fert.name;
   if (it.kind === 'sprinkler') return CONFIG.sprinkler.tiers[it.level || 0].name;

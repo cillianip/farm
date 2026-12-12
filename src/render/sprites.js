@@ -1137,17 +1137,18 @@ export const coopIcon = () => fitIcon('coop', coopSprite(1, 2));
 export const barnIcon = () => fitIcon('barn', barnSprite(1, 1));   // Build 360
 export const cowIcon = (kind = 'cow', look = 0) => sprite(`cow-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(cowSprite(look, 0, kind), 0, 3, 16, 10); });
 // Build 327: the feeder (16×16): a wooden trough on two trestles, grain heaped in it by how full it is (0 empty, 1 some, 2 full)
-export function feederSprite(feed = 0) {
-  return sprite(`feeder${feed}`, 16, 16, P => {
+export function feederSprite(feed = 0, level = 0) {   // Build 489: II with a hopper over the trough
+  return sprite(`feeder${feed}${level}`, 16, 16, P => {
     const W = '#b98250', Wl = '#8f5f34', Wh = '#d6a26a', D = '#4a2c16', G = '#e2b648', Gh = '#f4d880', Gd = '#b88a2e';
     P.rect(1, 14, 14, 2, 'rgba(30,20,10,0.28)');
     for (const x of [2, 12]) { P.rect(x, 10, 2, 5, Wl); P.px(x, 14, D); P.px(x + 1, 14, D); }   // the trestles
     P.rect(1, 6, 14, 2, D); P.rect(2, 7, 12, 1, '#2a1a10');   // the open top, dark inside
     if (feed) { P.rect(2, 7, 12, 1, G); P.px(4, 7, Gh); P.px(9, 7, Gh); if (feed > 1) { P.rect(3, 6, 10, 1, G); P.rect(5, 5, 6, 1, G); P.px(6, 5, Gh); P.px(8, 6, Gh); P.px(11, 6, Gd); } }
     P.rect(1, 8, 14, 4, W); P.rect(1, 8, 14, 1, Wh); P.rect(1, 11, 14, 1, Wl); P.rect(0, 7, 1, 5, Wl); P.rect(15, 7, 1, 5, D); P.px(5, 9, Wl); P.px(10, 10, Wl);   // the trough's front planks
+    if (level >= 1) { P.rect(4, 0, 8, 6, '#6e7680'); P.rect(4, 0, 8, 1, '#9aa3ad'); P.rect(11, 0, 1, 6, '#4a5058'); P.rect(6, 6, 4, 1, '#4a5058'); P.rect(5, 1, 2, 3, G); P.px(5, 1, Gh); P.rect(3, 3, 1, 9, D); P.rect(12, 3, 1, 9, D); }   // the hopper on legs, grain in its window
   });
 }
-export const feederIcon = () => feederSprite(2);
+export const feederIcon = (level = 0) => feederSprite(2, level);
 // The generator (16×20): a boxed motor in red iron on skids, a coil window, a stack; frames puff. Tiers change the
 // shape (Build 87): II bolts a flywheel on the side, III is a longer block with a gold rim, two windows and two stacks.
 export function generatorSprite(frame = 0, level = 0) {

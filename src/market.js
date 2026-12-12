@@ -264,6 +264,7 @@ export function worth(state, it) {
 }
 export const priceOf = (state, it) => ensureMarket(state).prices?.[itemKey(it)] ?? worth(state, it);
 export function setPrice(state, it, price) { const m = ensureMarket(state); m.prices = m.prices || {}; const w = worth(state, it); if (price == null || Math.abs(price - w) < 0.005) delete m.prices[itemKey(it)]; else m.prices[itemKey(it)] = Math.max(0.05, r2(price)); }
+const seedWord = sp => (sp?.genome?.corm || 0) >= 0.5 ? 'corms' : 'seeds';   // Build 489: saffron is sold as corms, the seed it has
 const matchesWant = (state, it, want) => want === 'dried' ? it.kind === 'product' : want === 'seeds' ? it.kind === 'seed' : want === 'compost' ? it.kind === 'fert' : isFood(it) && state.species[it.species]?.genome.family === want;
 // the most this shopper would pay for one
 // how keen a shopper can be on this: the range their appetite is drawn from (× worth)
@@ -392,11 +393,11 @@ export function counterOffer(state, price) {
 export function merchantOffers(state, key) {
   const C = CONFIG.market, out = [];
   if (key === 'seeds') {   // Build 129: the only place to buy seeds: the basics always, at the plain price, and three from elsewhere
-    for (const k of STARTER_KEYS) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} seeds ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: 'Always in stock' }); }
+    for (const k of STARTER_KEYS) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} ${seedWord(sp)} ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: 'Always in stock' }); }
     const keys = Object.keys(WILD_BASES).filter(k => !STARTER_KEYS.includes(k));
     const r = makeRng(state.seed ^ hashString('merchant' + dayOf(state)));
     const picks = []; while (picks.length < 3 && picks.length < keys.length) { const k = r.pick(keys); if (!picks.includes(k)) picks.push(k); }
-    for (const k of picks) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} seeds ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * C.seedMarkup * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: `From elsewhere, today only` }); }
+    for (const k of picks) { const sp = seedSpecies(state, k); out.push({ id: 'seeds:' + k, name: `${sp.name} ${seedWord(sp)} ×3`, species: sp, price: Math.round(Math.max(1, sp.seedPrice * 3) * C.seedMarkup * 100) / 100, item: { kind: 'seed', species: sp.id, qty: 3 }, effect: `From elsewhere, today only` }); }
   } else if (key.startsWith('deco')) return vendorOffers(state, +key.slice(4));
   else if (key === 'hardware') {
     const P = CONFIG.power, mk = p => Math.round(p * C.hardwareMarkup * 100) / 100;

@@ -98,7 +98,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'fence') src = fenceIcon();   // Build 336
   else if (item.kind === 'fgate') src = fenceGateIcon();
   else if (item.kind === 'meat') src = meatIcon(item.product);   // Build 333
-  else if (item.kind === 'feeder') src = feederIcon();
+  else if (item.kind === 'feeder') src = feederIcon(item.level || 0);
   else if (item.kind === 'coop') src = coopIcon();
   else if (item.kind === 'barn') src = barnIcon();   // Build 360
   else if (item.kind === 'stable') src = stableIcon();   // Build 477

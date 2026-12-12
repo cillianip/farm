@@ -5544,6 +5544,15 @@ await test('Build 488: the seat is the view: a race for the stand goes off on a 
   s.player.x = 6; s.player.y = 3.4; const r2 = CRm.sitDown(s, 6, new Set()); assert.ok(r2.ok); CRm.standUp(s); assert.ok(s.player.y < CRm.COURSE.stand.front, 'down to the front rail from a seat far from the stair');
   const Rg = CRm.COURSE.paddock.ring; assert.ok(CRm.courseWalkable(Rg.cx, Rg.cy), 'the ring is walked in'); assert.ok(CRm.courseWalkable(CRm.COURSE.gate.x, 3.5), 'up to the gate');
 });
+await test('Build 489: Feeder II holds more and keeps its tier through pocket and lift; the merchant sells saffron as corms', async () => {
+  const s = arm(newFarm(5)), HN = await import('../src/hens.js'), CT = await import('../src/catalog.js'), M = await import('../src/market.js'), IT = await import('../src/items.js'); s.lifetime = 1e6; s.money = 1e5;
+  const f1 = HN.newFeeder(), f2 = HN.newFeeder(1); assert.equal(HN.feederHolds(f1), CONFIG.hens.feedHolds); assert.equal(HN.feederHolds(f2), CONFIG.hens.feeder2Holds); assert.equal(HN.feederHolds({ kind: 'feeder', feed: [] }), CONFIG.hens.feedHolds, 'an old feeder with no tier');
+  const corn = Object.values(s.species).find(sp => /corn/i.test(sp.name)) || Object.values(s.species)[0]; const load = [{ species: corn.id, qty: 500, q: 0 }]; const m2 = HN.feederTake(s, f2, load); assert.equal(m2, CONFIG.hens.feeder2Holds); const m1 = HN.feederTake(s, f1, [{ species: corn.id, qty: 500, q: 0 }]); assert.equal(m1, CONFIG.hens.feedHolds);
+  const items = CT.catalog(s); const a = items.find(i => i.id === 'feeder'), b = items.find(i => i.id === 'feeder2'); assert.ok(a && b, 'both tiers listed'); assert.equal(b.price, CONFIG.hens.feeder2Price); assert.ok(b.effect.includes(String(CONFIG.hens.feeder2Holds)));
+  assert.equal(IT.itemName({ kind: 'feeder', level: 1, qty: 1 }, s.species), 'Feeder II'); assert.equal(IT.itemName({ kind: 'feeder', qty: 1 }, s.species), 'Feeder');
+  M.ensureMarket(s); const offers = M.merchantOffers(s, 'seeds'); assert.ok(offers.every(o => (o.species.genome?.corm || 0) >= 0.5 ? /corms ×3$/.test(o.name) : /seeds ×3$/.test(o.name)), offers.map(o => o.name).join(', '));
+  const G = await import('../src/genetics.js'); assert.ok((G.WILD_BASES.saffron.corm || 0) >= 0.5, 'saffron has a corm'); assert.equal(IT.itemName({ kind: 'seed', species: 'x', qty: 3 }, { x: { name: 'Saffron', genome: G.WILD_BASES.saffron } }), 'Saffron corms');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
