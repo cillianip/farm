@@ -5527,6 +5527,13 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 504: tubs open with the ice cream as well as with soup; the cheese vat and cave wait for the bakery and its salt', async () => {
+  const CAT = await import('../src/catalog.js'), KC = CONFIG.kitchen, s = arm(newFarm(5)); s.money = 1e7; s.kitchen = { on: true, sold: {} }; s.lifetime = CONFIG.cows.gate;
+  const item = id => CAT.kitchenItems(s).find(i => i.id === id);
+  assert.ok(item('tubs').blocked, 'no soup rung, no ice cream: no tubs'); assert.ok(item('cheesevat').blocked?.includes('salt'), 'the vat wants salt'); assert.ok(item('cave').blocked?.includes('salt'), 'so does the cave');
+  s.lifetime = KC.icecream.gate; assert.equal(item('tubs').blocked, null, 'the ice cream opens the tubs'); assert.ok(item('icemachine').blocked == null, 'and the machine');
+  s.kitchen.rungs = { bakery: true }; assert.equal(item('cheesevat').blocked, null, 'the bakery open: the vat can be ordered'); assert.equal(item('cave').blocked, null);
+});
 await test('Build 503: the horse is two tiles wide and a tile and a half tall, the foal smaller; a walk goes step, square, step, square', async () => {
   const SP = await import('../src/render/sprites.js'); assert.deepEqual(SP.HORSE_SIZE.mare, [32, 24]); assert.deepEqual(SP.HORSE_SIZE.foal, [20, 18]);
   assert.deepEqual(S.HORSE_WALK_FRAMES, [1, 0, 3, 0]);
