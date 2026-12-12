@@ -51,13 +51,14 @@ export const MARKET = {
   laneSign: { x: 19.6, y: 8 },
   icetruck: { x: 36.9, y: 8.4, w: 4, h: 2.35, hatch: { x: 39.3, y: 11.3 } },   // Build 454: bigger, further along   // Build 451: the ice cream truck's pitch, at the dead end of the butcher's lane; customers stand on the grass in front of its hatch (Build 452: the lane longer, past the store)
   icestore: { x: 29.6, y: 3.6, w: 5, h: 4.4, door: { x: 32.1, y: 7.75 }, out: { x: 32.1, y: 8.55 } },   // Build 452: the ice cream store (a plot to let till it is built), past the butcher's
-  course: { door: { x: 35.4, y: 7.75 }, out: { x: 35.4, y: 8.55 } },   // Build 479: the racecourse's gate at the lane's end, between the ice cream store and the truck's pitch: walk up into it
+  course: { x: 35.2, y: 2.75, w: 7, h: 5, door: { x: 38.7, y: 7.75 }, out: { x: 38.7, y: 8.55 } },   // Build 479: the racecourse at the lane's end (487: its stadium front, past the ice cream store, over the truck's pitch; walk up into the middle arch)
   exchange: { x: 1.2, y: 6.9, w: 4.75, h: 4.5, door: { x: 3.575, y: 11.45 }, out: { x: 3.575, y: 12.05 } },   // Build 226: bigger, on the square's left side   // Build 216: the Exchange's kiosk; Build 222: its own building, between your stall and the hardware stall (walk up into its door)
 };
 function stallFoot(x, y, back = false) { return { x: x + 0.05, y: y - 0.2, w: 1.9, h: back ? 1.55 : 1.2 }; }   // (a stall seen from behind has its keeper on our side)
 const BLOCKED = [
   { x: 19.5, y: 4, w: 2, h: 2 },   // the cellar's mound
   { x: 1.2, y: 7.2, w: 4.75, h: 4.2 },   // Build 226: the Exchange, steps and all
+  { x: 35.2, y: 2.75, w: 7, h: 5 },   // Build 487: the racecourse's stadium front
   { x: MARKET.fountain.x, y: 7.75, w: MARKET.fountain.w, h: 1.35 },   // Build 142: the fountain stands in its basin: the ground behind it, by the column, is open
   // Build 151: a stall stands where its counter and keeper are, not where its awning hangs: walk right up to the front
   ...['seeds', 'hardware'].map(k => stallFoot(MARKET.stalls[k].x, MARKET.stalls[k].y)),   // the merchants' stalls
