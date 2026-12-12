@@ -28,6 +28,7 @@ export * from './cows.js';   // Build 360
 import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
+import { raceNight } from './races.js';   // Build 486: the meeting runs itself at nightfall
 export { buySnack } from './course.js';   // Build 485: the snack stall, as a move
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
@@ -3105,6 +3106,7 @@ export function sleep(state, opts = {}) {
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
+    { const rl = raceNight(state); if (rl.length) { report.races = rl; for (const l of rl) note('town', `At the races: ${l}`); } }   // Build 486
     { const hn = horseNight(state); if (hn) { report.horses = hn;   // Build 477
       if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'horse' : 'horses'} went hungry: not enough grain in the stable's trough or a feeder. A hungry horse shows little of herself.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'mare' : 'mares'} had no grass: no foal from her. Clear the ground around the stable.`);

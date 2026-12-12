@@ -3689,7 +3689,8 @@ export class UI {
   openBookie() {
     const s = this.state, g = this.game, M = RA.meeting(s);
     this.show("The bookie's", body => {
-      body.appendChild(el('div', 'pc-note', `"To win, at the odds on the board. Paid on the winner when the race is run, whether you ride in it or watch from the stand." Up to ${CONFIG.races.betsPerRace} bets a race.`));
+      body.appendChild(el('div', 'pc-note', `"To win, at the odds on the board. Paid on the winner when the race is run: by you, from the stand, or at nightfall when the meeting runs itself." Up to ${CONFIG.races.betsPerRace} bets a race.`));
+      if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`));
       for (const r of M) { body.appendChild(el('div', 'pc-sec', `${r.name}${r.ran ? ' · run' : ''}${r.bets.length ? ` · ${r.bets.map(b => `${formatMoney(b.stake)} on ${b.name} at ${b.odds}/1`).join(', ')}` : ''}`)); if (r.ran) continue;
         const bets = el('div', 'rc-bets'); r.field.forEach((f, fi) => { const line = el('div', 'rc-bet'); line.appendChild(el('span', 'rc-name', `${f.name} <small>${esc(f.stable.name)} · ${RA.formWord(f.form)} · ${f.odds}</small>`)); CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || r.bets.length >= CONFIG.races.betsPerRace; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toast(r2.msg); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); }); body.appendChild(bets); }
     }, 'bookie');
@@ -3732,6 +3733,8 @@ export class UI {
     this.show('The racecourse', body => {
       body.appendChild(el('div', 'pc-note', `"One meeting a day: the sprint, the mile and the stayers, against the town's stables. Bring a horse on the forklift, pay the entry and ride her yourself: hold to push, let go to settle. New to it? The gallop is free." The going today: ${going}${going === 'soft' ? ' (rain: slower, and it takes more out of them)' : ''}.`));
       { const b = el('button', 'small', 'How racing works'); b.onclick = () => this.openHowTo('racing', 'machine'); body.appendChild(b); }
+      if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today. The next is ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}: a meeting every ${CONFIG.races.meetingEvery === 2 ? 'other day' : CONFIG.races.meetingEvery + ' days'}, run at nightfall whether you come or not.`));   // Build 486
+      { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : ' (take her to the paddock gate, or she is withdrawn at nightfall and the fee comes back)'}`).join('; ')}.`)); }
       body.appendChild(el('div', 'pc-sec', 'Your horses · on the forklift'));
       if (!E.length) body.appendChild(el('div', 'muted', 'None here. Lift them at the stable with the forklift and drive to the market: it waits in the square with them on the forks.'));
       else for (const { h, ok, why } of E) body.appendChild(el('div', ok ? '' : 'muted', `${S.horseCoat(h)} ${S.horseWord(s, h).toLowerCase()} · ${S.feedWord(s, h)}${h.rec ? ` · ${h.rec.runs} ${h.rec.runs === 1 ? 'run' : 'runs'}, ${h.rec.wins} ${h.rec.wins === 1 ? 'win' : 'wins'}` : ''}${why ? ` · ${why}` : ''}`));

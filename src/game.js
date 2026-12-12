@@ -405,20 +405,22 @@ export class Game {
   enterFor(raceId, i, jockeyId = null) {
     const s = this.state, E = RA.entrants(s)[i]; if (!E) { this.ui.toast('Bring a horse on the forklift: it waits in the square'); return; }
     const M = RA.meeting(s), r = raceId === 'gallop' ? null : M.find(c => c.id === raceId); if (r?.ran) { this.ui.toast('That race has been run today'); return; } if (!E.ok && raceId !== 'gallop') { this.ui.toast(E.why === 'ran today' ? 'She has run today: one race a day' : 'Too young to race'); return; }
-    const J = jockeyId ? RA.jockeyOf(jockeyId, s) : null, cost = (r?.fee || 0) + (J?.fee || 0); if (s.money < cost) { this.ui.toast(`That is ${formatMoney(cost)} to enter${J ? ', with his fee' : ''}`); return; }
-    const entry = { raceId, i, jockey: jockeyId || null }; if (this.guest) this.guest.entered = entry; else this.entered = entry;
+    const en = RA.enterHorse(s, raceId, i, jockeyId); if (!en.ok) { this.ui.toast(en.msg); return; } const J = en.entry.jockey ? RA.jockeyOf(en.entry.jockey, s) : null;   // Build 486: paid at the desk, kept for the day
+    const entry = { raceId, i, jockey: jockeyId || null, paid: true }; if (this.guest) this.guest.entered = entry; else this.entered = entry; this.save();
     this.ui.closePanel(); const who = `${S.horseCoat(E.h).toLowerCase()} ${S.horseWord(s, E.h).toLowerCase()}`; this.ui.toast(J ? `${J.name} takes the ${who} to the gate: walk over and see her off` : `Walk the ${who} to the paddock gate, at the right: the field is waiting`);
     if (this.guest) this.guest.link.send({ t: 'toast', msg: `Walk to the paddock gate at the right: the field is waiting` });
+    if (J) this.ui.toast(`${J.name} rides her whether you stay or not: the race goes off at nightfall if you don't take her to the gate`);
   }
   toPost() {
     const e = this.guest ? this.guest.entered : this.entered; if (!e) { this.ui.toast('Nothing entered: the office desk is at the left. The gallop is free'); return; }
     if (this.guest) this.guest.entered = null; else this.entered = null;
-    this.startRace(e.raceId, e.i, e.jockey);
+    { const E = RA.entriesToday(this.state), k = E.findIndex(q => q.raceId === e.raceId && q.i === e.i); if (k >= 0) E.splice(k, 1); }   // Build 486: taken to post: no longer waiting for the night
+    this.startRace(e.raceId, e.i, e.jockey, true);
   }
   // the stand: seated, the whole oval is in front of you; a race run by anyone here shows on it
   standView() { const s = this.state; if (!CR.inCourse(s) || !CR.isSeated(s.player)) return null; if (this.race && !this.race.result) return this.race.R; const v = this.coop?.view; return v && v.R ? v.R : null; }
-  startRace(raceId, i, jockeyId = null) {
-    const s = this.state, r = RA.startRace(s, raceId, i, jockeyId); if (!r.ok) { this.ui.toast(r.msg); return; }
+  startRace(raceId, i, jockeyId = null, paid = false) {
+    const s = this.state, r = RA.startRace(s, raceId, i, jockeyId, paid); if (!r.ok) { this.ui.toast(r.msg); return; }
     const look = i != null ? s.forklift.thing.bs[i]?.look || 0 : 0;
     if (this.guest) { this.guest.link.send({ t: 'race', R: r.race, look }); this.ui.closePanel(); this.coop.markDirty(); return; }   // Build 480: a guest's: entered here as them, run on their own screen
     this.ui.closePanel(); this.ui.hideHover(); this.keys.clear(); this.action = null; this.press = null; this.racePush = false;

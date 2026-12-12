@@ -5457,7 +5457,7 @@ await test('Build 478: a guest\'s panel sent again replaces only changed rows; a
   const CR = await import('../src/render/crops.js'), s = newFarm(3), CAT = await import('../src/catalog.js'), saf = CAT.seedSpecies(s, 'saffron'); assert.ok(CR.threadsOf(saf), 'saffron'); assert.ok(!CR.threadsOf(Object.values(s.species)[0]));
 });
 await test('Build 479: the races: a meeting a day with five rivals a race; entered off the forklift in the square for a fee; paced beats pushed flat out; the purse by place; form and odds kept', async () => {
-  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const M = RA.meeting(s); assert.equal(M.length, 3); for (const r of M) { assert.equal(r.field.length, RC.field); assert.ok(r.field.every(f => /\/1$|\/2$/.test(f.odds) && f.stable?.name), 'odds and a stable each'); assert.ok(r.fee > 0 && r.purse === r.fee * RC.purseMult); }
   assert.equal(RA.meeting(s)[0].field.map(f => f.id).join(), M[0].field.map(f => f.id).join(), 'the same field all day');
   assert.ok(!RA.startRace(s, 'sprint', 0).ok, 'no horse here');
@@ -5473,7 +5473,7 @@ await test('Build 479: the races: a meeting a day with five rivals a race; enter
   assert.ok(!RA.startRace(s, 'sprint', 0).ok, 'the sprint has been run today'); assert.ok(!RA.startRace(s, 'middle', 0).ok, 'and she has run today'); assert.ok(RA.startRace(s, 'gallop', 0).ok, 'the gallop any time');
 });
 await test('Build 480: a jockey rides her to his style for a fee and a cut; a bet to win pays at the odds when the race is watched from the rail', async () => {
-  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const mare = { look: 0, born: 0, genes: { speed: 0.95, stamina: 0.9, temper: 0.2 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
   s.market = { ...(s.market || {}), at: true, room: 'square' }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } };
   const J = RA.jockeysOf(s)[1], m0 = s.money, r = RA.startRace(s, 'sprint', 0, J.id); assert.ok(r.ok, r.msg); assert.equal(m0 - s.money, RC.fees.sprint + J.fee, 'the entry and his fee'); const R = r.race, me = R.horses[R.you]; assert.ok(me.auto && me.plan, 'he rides');
@@ -5487,7 +5487,7 @@ await test('Build 480: a jockey rides her to his style for a fee and a cut; a be
   assert.ok(!RA.meeting(s)[1].bets.length, 'the bet settled'); assert.ok(!RA.placeBet(s, 1, 0, 0).ok, 'no bets on a race run');
 });
 await test('Build 481: a roster of jockeys made for the farm, retiring in time; the town\'s horses age and change; the rivals board; the riding school; past her best', async () => {
-  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const J = RA.jockeysOf(s); assert.equal(J.length, 6); assert.ok(J.every(j => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(j.name) && RA.STYLE_WORDS[j.style] && j.line.length > 10 && j.fee >= 50 && j.career > 30)); assert.ok(new Set(J.map(j => j.name)).size >= 5, 'names of their own');
   const s2 = arm(newFarm(6)); s2.seed = (s.seed || 1) + 1; assert.notEqual(RA.jockeysOf(s2).map(j => j.name).join(), J.map(j => j.name).join(), 'another farm, other jockeys');
   const first = J[0].name; s.minutes += 1440 * (J[0].career + 1); const J2 = RA.jockeysOf(s); assert.notEqual(J2[0].name, first, 'retired, a new name in the slot'); assert.ok(s.races.retired?.length >= 1);
@@ -5504,7 +5504,7 @@ await test('Build 482: the oval: a point for every length round it, the line at 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(/openRaceResult\(res, R\) \{/.test(ui) && !/el\('select', 'small'\); sel\.appendChild/.test(ui), 'a panel, buttons');
 });
 await test('Build 484: the racecourse is a place: in through the gate, the yard walkable, the stand sat in and got up from, the way out; a word at the gate before the count', async () => {
-  const s = arm(newFarm(5)), CRm = await import('../src/course.js'), M = await import('../src/market.js'), RA = await import('../src/races.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  const s = arm(newFarm(5)), CRm = await import('../src/course.js'), M = await import('../src/market.js'), RA = await import('../src/races.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   assert.ok(CRm.goCourse(s).ok); assert.ok(CRm.inCourse(s)); assert.equal(s.market.room, 'course'); assert.ok(CRm.courseWalkable(CRm.COURSE.foot.x, CRm.COURSE.foot.y), 'the foot of the door'); assert.ok(!CRm.courseWalkable(18, 1), 'not on the track'); assert.ok(!CRm.courseWalkable(15, CRm.COURSE.stand.rows[1]), 'not over the benches'); assert.ok(!CRm.courseWalkable(CRm.COURSE.desk.x + 1, CRm.COURSE.desk.y), 'not through the desk');
   const seats = CRm.seatsOf(); assert.equal(seats.length, (CRm.COURSE.stand.x1 - CRm.COURSE.stand.x0) * 3); const r = CRm.sitDown(s, 15); assert.ok(r.ok, r.msg); assert.ok(CRm.isSeated(s.player)); assert.ok(!CRm.crowdSeats().has(s.player.sit.slice(6)), 'not in a villager\'s lap');
   CRm.standUp(s); assert.ok(!s.player.sit); assert.ok(CRm.courseWalkable(s.player.x, s.player.y), 'up and on your feet in the aisle');
@@ -5513,6 +5513,17 @@ await test('Build 484: the racecourse is a place: in through the gate, the yard 
   const mare = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 }, fed: { species: Object.keys(s.species)[0], q: 0 } }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } }; s.money = 5000;
   const R = RA.startRace(s, 'sprint', 0); assert.ok(R.ok, R.msg); assert.equal(R.race.t, -(CONFIG.races.offIn + 3), 'the off after a count, time for a word'); assert.equal(R.race.talk.length, 2); const W = RA.startRace(s, 'middle', null); assert.ok(W.ok); assert.equal(W.race.t, -9, 'watched: no talk, a shorter wait'); assert.equal(W.race.talk, null);
   const CRs2 = await import('../src/course.js'); const m0 = s.money, h0 = s.hunger = 40, t0 = s.thirst = 30; assert.ok(CRs2.buySnack(s, 0).ok); assert.equal(s.money, m0 - 6); assert.equal(s.hunger, 75); assert.ok(CRs2.buySnack(s, 1).ok); assert.equal(s.thirst, 70); s.money = 1; assert.ok(!CRs2.buySnack(s, 0).ok, 'no money, no pie'); void h0; void t0;
+});
+await test('Build 486: a meeting every other day, run at nightfall: a jockeyed entry runs and earns, a self-ride entry left is refunded, bets are settled', async () => {
+  const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; assert.equal(RA.nextMeetingIn(s), 0);
+  const s2 = arm(newFarm(5)); s2.minutes = s.minutes + 1440; assert.ok(!RA.meetingOn(s2)); assert.equal(RA.meeting(s2).length, 0, 'no races on an off day'); assert.equal(RA.nextMeetingIn(s2), 1); assert.ok(!RA.enterHorse(s2, 'sprint', 0).ok); assert.equal(RA.raceNight(s2).length, 0);
+  const mare = { look: 0, born: 0, genes: { speed: 0.9, stamina: 0.9, temper: 0.2 }, fed: { species: Object.keys(s.species)[0], q: 0 } }, mare2 = { look: 1, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
+  s.market = { ...(s.market || {}), at: true, room: 'square' }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare, mare2] } };
+  const J = RA.jockeysOf(s)[0], m0 = s.money, e1 = RA.enterHorse(s, 'sprint', 0, J.id); assert.ok(e1.ok, e1.msg); assert.equal(m0 - s.money, RC.fees.sprint + J.fee, 'paid at the desk'); const e2 = RA.enterHorse(s, 'middle', 1); assert.ok(e2.ok, e2.msg); assert.equal(RA.entriesToday(s).length, 2);
+  assert.ok(!RA.enterHorse(s, 'long', 0).ok, 'one race a day'); assert.ok(!RA.enterHorse(s, 'sprint', 1).ok, 'one of yours a race');
+  const M = RA.meeting(s), fav = M[2].field.reduce((a, b) => b.rating > a.rating ? b : a); assert.ok(RA.placeBet(s, 2, M[2].field.indexOf(fav), 0).ok);
+  const m1 = s.money, lines = RA.raceNight(s); assert.ok(lines.length >= 3, lines.join(' | ')); assert.ok(lines.some(l => /rode the bay mare/i.test(l)), 'the jockey rode her: ' + lines.join(' | ')); assert.ok(lines.some(l => /withdrawn/.test(l) && /chestnut mare/i.test(l)), 'the self-ride entry withdrawn: ' + lines.join(' | ')); assert.ok(lines.some(l => /The Stayers was won by/.test(l)));
+  assert.equal(RA.entriesToday(s).length, 0); assert.ok(RA.meeting(s).every(r => r.ran), 'every race run'); assert.equal(mare.ran, S.dayOf(s)); assert.equal(mare.rec.runs, 1); assert.ok(s.money >= m1 + RC.fees.middle - 0.01, 'the refund at least'); assert.ok(!RA.meeting(s)[2].bets.length, 'the bet settled');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
