@@ -1438,8 +1438,8 @@ export class Game {
     else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.butcher.door.x) < 0.5 && p.y < MARKET.butcher.door.y + 0.25 && p.y > MARKET.butcher.door.y - 0.4) this.useStairs('butcherIn');   // and in
     else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.course.door.x) < 0.6 && p.y < MARKET.course.door.y + 0.25 && p.y > MARKET.course.door.y - 0.4) this.useStairs('courseIn');   // Build 479: the racecourse's gate (484: into the course itself)
     else if (dy > 0 && CR.inConcourse(this.state) && !this.stairs && Math.abs(p.x - CR.CONC.door.x) < 0.6 && p.y > CR.CONC.h - 1.6) this.useStairs('courseOut');   // Build 484/487: out of the stadium
-    else if (dy < 0 && CR.inConcourse(this.state) && !this.stairs && p.y < 3.0 && Math.abs(p.x - CR.CONC.up.x) < 0.6) this.useStairs('terraceUp');   // Build 487: out onto the terrace
-    else if (dy < 0 && CR.inConcourse(this.state) && !this.stairs && p.y < 3.0 && Math.abs(p.x - CR.CONC.padDoor.x) < 0.6) this.useStairs('paddockOut');   // or to the paddock
+    else if (dy < 0 && CR.inConcourse(this.state) && !this.stairs && p.y < 3.7 && Math.abs(p.x - CR.CONC.up.x) < 0.6) this.useStairs('terraceUp');   // Build 487: out onto the terrace (533: from the mat, so the walk into the doorway shows)
+    else if (dy < 0 && CR.inConcourse(this.state) && !this.stairs && p.y < 3.7 && Math.abs(p.x - CR.CONC.padDoor.x) < 0.6) this.useStairs('paddockOut');   // or to the paddock
     else if (dy > 0 && CR.inCourse(this.state) && !this.stairs && p.y > CR.COURSE.h - 1.6 && Math.abs(p.x - CR.COURSE.door.x) < 0.6) this.useStairs('terraceDown');   // and back inside
     else if (dy > 0 && CR.inCourse(this.state) && !this.stairs && p.y > CR.COURSE.h - 1.6 && Math.abs(p.x - CR.COURSE.padIn.x) < 0.6) this.useStairs('paddockIn');
     else if (dy > 0 && HL.inHall(this.state) && !this.stairs && Math.abs(p.x - HL.HALL.door.x) < 0.6 && p.y > HL.HALL.h - 1.6) this.useStairs('hallOut');   // Build 222: out of the Exchange's front door

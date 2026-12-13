@@ -5527,6 +5527,13 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 533: up from a seat, back where you went in from', async () => {
+  const CRm = await import('../src/course.js'), s = arm(newFarm(5)), M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; CRm.goConcourse(s); CRm.toTerrace(s);
+  const St = CRm.COURSE.stand, free = CRm.seatsOf().find(q => !CRm.crowdSeats().has(CRm.seatKey(q)) && q.y > St.rows[2]); s.player.x = free.x + 0.3; s.player.y = CRm.COURSE.back + 0.8; const from = { x: s.player.x, y: s.player.y };
+  assert.ok(CRm.courseWalkable(from.x, from.y), 'a walkable spot behind the stand'); assert.ok(CRm.sitAt(s, free.x, free.y).ok || CRm.sitDown(s, free.x).ok, 'sat'); assert.ok(CRm.isSeated(s.player));
+  CRm.standUp(s); assert.ok(!CRm.isSeated(s.player)); assert.ok(Math.abs(s.player.x - from.x) < 1e-9 && Math.abs(s.player.y - from.y) < 1e-9, `back where he went in from: ${s.player.x},${s.player.y}`); assert.ok(!s.player.sitFrom, 'the note forgotten');
+  s.player.sit = 'stand:7.5,4.2'; s.player.x = 7.5; s.player.y = 4.2; CRm.standUp(s); assert.ok(!CRm.isSeated(s.player) && CRm.courseWalkable(s.player.x, s.player.y), 'an old save without the note: the stair or the rail');
+});
 await test('Build 532: the stand\'s crowd fills for the meeting and goes home after the last race, and changes with the day', async () => {
   const RA = await import('../src/races.js'), CRm = await import('../src/course.js'), s = arm(newFarm(5)); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
   while (RA.meetingOn(s)) s.minutes += 1440; const quiet = RA.crowdFill(s); s.minutes += 1440; assert.ok(RA.meetingOn(s)); const before = RA.crowdFill(s);
