@@ -9,7 +9,7 @@ import { CONFIG } from './config.js';
 import { hashString } from './rng.js';
 import { earn, formatMoney } from './economy.js';
 import { dayOf, weatherToday } from './sim.js';
-import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest, horseName } from './horses.js';
+import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest, horseName, stableTiles } from './horses.js';
 import { gateTalk } from './course.js';   // Build 484
 
 const RC = () => CONFIG.races;
@@ -58,12 +58,14 @@ const mkRival = (seed, stId, nameIx, n, born) => { const key = `rival${seed}:${s
 // you race against changes over the seasons
 export function refreshStables(state) {
   const R = ensureRaces(state), day = dayOf(state), seed = state.seed || 1, sk = seasonKey(state);
-  if (R.lastSk != null && R.lastSk !== sk) { const all = R.stables.flatMap((st, i) => st.horses.map(h => ({ h, st: STABLES[i] }))).filter(q => q.h.sk === R.lastSk && (q.h.pts || 0) > 0).sort((a, b) => (b.h.pts || 0) - (a.h.pts || 0)); if (all.length) (R.champions || (R.champions = [])).push({ sk: R.lastSk, name: all[0].h.name, stable: all[0].st.name, pts: all[0].h.pts || 0 }); }   // Build 493: a season ends: its champion is written down
+  if (R.lastSk != null && R.lastSk !== sk) { const mine = stableTiles(state).flatMap(({ t }) => t.obj.horses.filter(h => h.rec?.sk === R.lastSk && (h.rec.pts || 0) > 0).map(h => ({ h: { name: horseName(state, h), pts: h.rec.pts, wins: h.rec.sWins || 0 }, st: { name: 'your stable' }, yours: true })));   // Build 537: your horses stand in the table too
+    const all = R.stables.flatMap((st, i) => st.horses.map(h => ({ h, st: STABLES[i] }))).concat(mine).filter(q => q.h.sk === R.lastSk || q.yours).filter(q => (q.h.pts || 0) > 0).sort((a, b) => (b.h.pts || 0) - (a.h.pts || 0) || (b.h.wins || 0) - (a.h.wins || 0)); if (all.length) { const c = { sk: R.lastSk, season: seasonNameOf(R.lastSk), name: all[0].h.name, stable: all[0].st.name, pts: all[0].h.pts || 0, yours: !!all[0].yours }; (R.champions || (R.champions = [])).push(c); if (c.yours) (R.cups || (R.cups = [])).push(c); } }   // Build 493: a season ends: its champion is written down
   R.lastSk = sk;
   R.stables.forEach((st, si) => st.horses.forEach((h, k) => { if (h.born != null && day - h.born >= (h.retires || 90)) { const n = st.n ?? 3; st.n = n + 1; R.gone = (R.gone || []).concat([`${h.name} of ${STABLES[si].name}`]).slice(-5); st.horses[k] = mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 10)); } }));
   return R;
 }
-export const seasonKey = state => Math.floor(dayOf(state) / RC().seasonDays);
+export const seasonKey = state => Math.floor((dayOf(state) - 1) / RC().seasonDays);   // Build 537 (Cillian: a season is seven days): the racing season is the farm's season, day 1 to 7
+export const seasonNameOf = sk => CONFIG.seasons.names[((sk % CONFIG.seasons.names.length) + CONFIG.seasons.names.length) % CONFIG.seasons.names.length];
 // Build 481: your main rivals: the stables placed nearest you this season (points for first, second, third in races you
 // were in), their best horse named
 export function rivalsBoard(state) {
@@ -215,7 +217,7 @@ export function settleRace(state, R) {
   if (J) { const jr = (Rs.jockeys || (Rs.jockeys = {}))[J.id] || (Rs.jockeys[J.id] = { rides: 0, wins: 0 }); jr.rides++; if (place === 1) jr.wins++; if (J.rides != null) { J.rides++; if (place === 1) J.wins++; } }
   if (R.id !== 'gallop') { const sk = seasonKey(state), S2 = (Rs.season || (Rs.season = {}))[sk] || (Rs.season[sk] = {}); R.order.forEach((o, k) => { if (o.ref && k < 3) { const stId = o.ref.replace(/\d+$/, ''); S2[stId] = (S2[stId] || 0) + (3 - k); for (const st of Rs.stables) for (const rh of st.horses) if (rh.id === o.ref) { if (rh.sk !== sk) { rh.sk = sk; rh.pts = 0; rh.wins = 0; } rh.pts += 3 - k; if (k === 0) rh.wins = (rh.wins || 0) + 1; } } }); }   // Build 481: the season's points (493: for every race run, and each horse's own)
   const bets = (Rs.bets || {})[`${day}:${R.id}`] || [], won = []; let betPay = 0; for (const b of bets) { if (R.order[0]?.ref === b.ref) { const p = r2(b.stake * (b.odds + 1)); betPay = r2(betPay + p); won.push(`${b.name} at ${oddsText(b.odds)}: +${formatMoney(p)}`); } } if (betPay) { state.money = r2(state.money + betPay); earn(state, 'bets', betPay); } if (Rs.bets) delete Rs.bets[`${day}:${R.id}`];   // Build 480: the bookie pays on the winner
-  const F = state.forklift, h = F?.thing?.kind === 'horses' ? F.thing.bs?.[R.hi] : null; if (h) { const rec = h.rec || (h.rec = { runs: 0, wins: 0, places: 0 }); if (R.id !== 'gallop') { rec.runs++; if (place === 1) rec.wins++; else if (place <= 3) rec.places++; } }
+  const F = state.forklift, h = F?.thing?.kind === 'horses' ? F.thing.bs?.[R.hi] : null; if (h) { const rec = h.rec || (h.rec = { runs: 0, wins: 0, places: 0 }); if (R.id !== 'gallop') { rec.runs++; if (place === 1) rec.wins++; else if (place <= 3) rec.places++; const skk = seasonKey(state); if (rec.sk !== skk) { rec.sk = skk; rec.pts = 0; rec.sWins = 0; } if (place <= 3) rec.pts = (rec.pts || 0) + (4 - place); if (place === 1) rec.sWins = (rec.sWins || 0) + 1; } }   /* Build 537: her season's points, 3-2-1, as the town's horses keep theirs */
   if (R.id !== 'gallop' && me) { Rs.record.runs++; if (place === 1) Rs.record.wins++; else if (place <= 3) Rs.record.places++; Rs.record.won = r2(Rs.record.won + pay); }
   if (R.id !== 'gallop') { for (const st of Rs.stables) for (const rh of st.horses) { const k = R.order.findIndex(o => o.ref === rh.id); if (k >= 0) { rh.form.push(k + 1); if (rh.form.length > 8) rh.form.shift(); } } Rs.results.unshift({ day, id: R.id, place, pay, horse: me ? me.name : null, winner: R.order[0]?.name, betPay, jockey: J?.name || null }); if (Rs.results.length > 12) Rs.results.pop(); }
   return { ok: true, msg: '', place, pay, betPay, won, jockey: J?.name || null, line: me ? (J ? `${J.name} rode her: ${resultLine(R).toLowerCase()}` : resultLine(R)) : won.length ? 'Your bet came in.' : bets.length ? 'Your bet went down.' : 'A race watched.', order: R.order.map((o, k) => ({ place: k + 1, name: o.name, you: o.you, silks: o.silks, time: r2(o.done) })) };

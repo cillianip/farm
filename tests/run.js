@@ -5527,6 +5527,15 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 537: a seven-day racing season; your horse keeps points, and a season she tops wins its cup', async () => {
+  const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6;
+  assert.equal(CONFIG.races.seasonDays, CONFIG.seasons.length, 'the same season'); s.minutes = (8 - 1) * 1440 + 10 * 60; assert.equal(RA.seasonKey(s), 1, 'day 8 opens the second season'); assert.equal(RA.seasonNameOf(1), 'Summer');
+  while (!RA.meetingOn(s)) s.minutes += 1440; const sx = X + 3, sy = Y + 3, h = { look: 0, born: 0, genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] };
+  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; RA.refreshStables(s);
+  const r = RA.startRace(s, 'sprint', 0, null, true); assert.ok(r.ok, r.msg); let n = 0; while (!r.race.done && n++ < 20000) RA.stepRace(r.race, false, 0.05); const res = RA.settleRace(s, r.race); assert.ok(res.ok); assert.equal(res.place, 1, 'a 1.0 horse wins');
+  assert.equal(h.rec.pts, 3, 'three points for the win'); assert.equal(h.rec.sk, RA.seasonKey(s));
+  s.minutes += CONFIG.races.seasonDays * 1440; RA.refreshStables(s); const c = s.races.champions[s.races.champions.length - 1]; assert.ok(c.yours, 'your stable the champion'); assert.equal(c.name, 'Bay mare'); assert.equal(s.races.cups.length, 1); assert.equal(s.races.cups[0].season, c.season);
+});
 await test('Build 536: a horse named at the stable carries her name into the race', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const sx = X + 3, sy = Y + 3, h = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 1 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] };
