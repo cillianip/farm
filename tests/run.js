@@ -5578,7 +5578,7 @@ await test('Build 504: tubs open with the ice cream as well as with soup; the ch
   s.kitchen.rungs = { bakery: true }; assert.equal(item('cheesevat').blocked, null, 'the bakery open: the vat can be ordered'); assert.equal(item('cave').blocked, null);
 });
 await test('Build 503: the horse is two tiles wide and a tile and a half tall, the foal smaller; a walk goes step, square, step, square', async () => {
-  const SP = await import('../src/render/sprites.js'); assert.deepEqual(SP.HORSE_SIZE.mare, [36, 26]); assert.deepEqual(SP.HORSE_SIZE.foal, [20, 19]); assert.deepEqual(SP.HORSE_SIZE.back, [18, 26]); assert.deepEqual(SP.HORSE_SIZE.front, [18, 26]);   /* Build 511; 528: end-on */
+  const SP = await import('../src/render/sprites.js'); assert.deepEqual(SP.HORSE_SIZE.mare, [36, 26]); assert.deepEqual(SP.HORSE_SIZE.foal, [20, 19]); assert.deepEqual(SP.HORSE_SIZE.back, [14, 26]); assert.deepEqual(SP.HORSE_SIZE.front, [14, 26]);   /* Build 511; 528: end-on; 529: narrow */
   assert.deepEqual(S.HORSE_WALK_FRAMES, [1, 0, 3, 0]);
   const s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sx = X + 3, sy = Y + 3;
   for (let y = sy - 4; y <= sy + 6; y++) for (let x = sx - 4; x <= sx + 6; x++) { const t = tile(x, y); if (!t) continue; t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }

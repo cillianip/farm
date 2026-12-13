@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 529, lines: ["The horse end-on is narrow, as a horse is: a rounded body, two legs with the", "far pair just showing inside them"] },
   { build: 528, lines: ["The horse seen from behind going up and head-on going down, riding and in", "the paddock, instead of always side-on"] },
   { build: 527, lines: ["Fixed: a night that failed could be saved half done, so a refresh showed the", "next day with the morning's work lost. The game never saves mid-night, and a", "failed night puts the farm back as it was at bedtime", "Riding, you sit a pixel lower in the saddle"] },
   { build: 526, lines: ["The foal's front leg tucked in: no bit poking out of her chest"] },
