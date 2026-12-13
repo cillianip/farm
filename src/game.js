@@ -2041,9 +2041,9 @@ export class Game {
       { const CS = this.horseShown || (this.horseShown = new Map()), key = `${x},${y},${i}`; let r = CS.get(key);   // one just moved in walks out of the door
         if (!r || r.inAt !== h.inAt) { r = h.inAt != null && tm - h.inAt >= 0 && tm - h.inAt < 30 ? { x: x + 1, y: y + 2.1 } : { x: p.x, y: p.y }; r.inAt = h.inAt; r.at = now; CS.set(key, r); }
         { const dt2 = Math.min(0.1, (now - r.at) / 1000), dx = p.x - r.x, dy = p.y - r.y, d = Math.hypot(dx, dy), st = 4 * dt2; r.at = now;
-          if (d < 0.3 || d <= st || d > 20) { r.x = p.x; r.y = p.y; } else { r.x += dx / d * st; r.y += dy / d * st; p.x = r.x; p.y = r.y; p.walking = true; p.face = dx > 0 ? 1 : -1; p.frame = S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4]; p.act = 'walk'; } } }
+          if (d < 0.3 || d <= st || d > 20) { r.x = p.x; r.y = p.y; } else { r.x += dx / d * st; r.y += dy / d * st; p.x = r.x; p.y = r.y; p.walking = true; p.face = dx > 0 ? 1 : -1; p.vert = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'front' : 'back') : null; p.frame = S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4]; p.act = 'walk'; } } }   /* Build 528: end-on when the walk is mostly up or down */
       { const pl = s.player, d = Math.hypot(pl.x - p.x, pl.y - p.y) || 1; if (!p.walking && d < 2.5) p.face = pl.x > p.x ? 1 : -1; }
-      const img = horseSprite(h.look || 0, p.frame, h.foal ? 'foal' : 'mare'), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy), iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1;
+      const endOn = !h.foal && p.vert ? p.vert : null, img = horseSprite(h.look || 0, endOn ? Math.floor(now / 160) % 2 : p.frame, endOn || (h.foal ? 'foal' : 'mare')), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy), iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1;   // Build 528: end-on walking up or down
       drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else ctx.drawImage(img, hx - ox * u, hy - oy * u, iw * u, ih * u); } });
     });
   }
@@ -2299,9 +2299,10 @@ export class Game {
       const spr0 = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale, sick = S.fx(s, 'queasy') > 0, spr = sick ? queasySprite(spr0) : spr0;   // Build 270: queasy, a green tinge
       if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
       if (s.riding?.h && !s.forklift?.mounted) {   // Build 477: on horseback: the horse under you, you sat up on her
-        const h = s.riding.h, img = horseSprite(h.look || 0, this.moving ? S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4] : 0, 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0, iw = img.width, ih = img.height;
+        const h = s.riding.h, endOn = p.dir === 'up' ? 'back' : p.dir === 'down' ? 'front' : null, img = horseSprite(h.look || 0, endOn ? (this.moving ? Math.floor(now / 160) % 2 : 0) : this.moving ? S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4] : 0, endOn || 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0, iw = img.width, ih = img.height;   // Build 528: end-on going up or down
         ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -(iw / 2) * u0, hy - (ih - 1) * u0, iw * u0, ih * u0); } else ctx.drawImage(img, Math.round(hx - (iw / 2) * u0), hy - (ih - 1) * u0, iw * u0, ih * u0); ctx.restore();   // Build 503: her own size
-        py -= 12 * u0;   /* Build 510: the back a row higher (527: a pixel lower in the saddle, Cillian) */
+        this.rideOver = endOn ? () => ctx.drawImage(img, 0, 0, iw, 10, Math.round(hx - (iw / 2) * u0), hy - (ih - 1) * u0, iw * u0, 10 * u0) : null;   // Build 528: end-on, her head and neck are in front of the rider's lap: drawn again over the farmer
+        py -= (endOn ? 10 : 12) * u0;   /* Build 510: the back a row higher (527: a pixel lower in the saddle, Cillian; 528: end-on, on her back) */
       }
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
         const F = s.forklift, left = F.face === 'left', jx = this.jolt ? Math.round(Math.sin(this.jolt * 90) * u0) : 0, fx = px + jx;
@@ -2336,6 +2337,7 @@ export class Game {
       } else if (p.sit === 'bed') { ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0); const lg = PLAYER_H - 16, half = Math.ceil(lg / 2); ctx.drawImage(spr, 0, 16, 16, lg, px, py + 20 * u0, T, half * u0); }   // Build 292: on the porch step: sat, the knees up and the legs folded under, no bench to hide them
       else if (p.sit) ctx.drawImage(spr, 0, 0, 16, 16, px, py + 4 * u0, T, 16 * u0);   // Build 142: sat down: lower on the seat, the bench's back hiding the legs
       else ctx.drawImage(spr, px, py, T, PLAYER_H * CONFIG.scale);
+      if (this.rideOver) { this.rideOver(); this.rideOver = null; }   // Build 528: the horse's head and neck over the rider, end-on
       const bobPx = playerBob(frame) * CONFIG.scale;   // overlays ride the walk bob
       if (!p.sit) this.drawFoodSigns(ctx, s, p, px, py, now, bobPx);   // Build 270
       if (s.carrying) {   // the object rides above the raised hands
