@@ -1136,11 +1136,18 @@ export class Game {
     this.sleeping = true; this.ui.hideHover(); this.coop?.night();
     const fade = document.getElementById('fade'); fade.classList.add('on');
     setTimeout(() => {   // dark, a few breaths of zzz, then the morning comes up slowly behind the report
-      const m0 = this.state.minutes, report = S.sleep(this.state);
-      this.coop?.morning(report, this.state.minutes - m0); this.save();
-      fade.classList.remove('on');
-      this.sleeping = false;
-      this.wakeAfter(report);   // Build 381: one who waited in the cell wakes there
+      // Build 517 (Cillian: the zzz never ended): a fault in the night used to leave the dark up for good, and every later try
+      // returned at the `sleeping` guard above. Now the fault goes to the problem report, the dark lifts, and you are told
+      try {
+        const m0 = this.state.minutes, report = S.sleep(this.state);
+        this.coop?.morning(report, this.state.minutes - m0); this.save();
+        fade.classList.remove('on');
+        this.sleeping = false;
+        this.wakeAfter(report);   // Build 381: one who waited in the cell wakes there
+      } catch (e) {
+        fade.classList.remove('on'); this.sleeping = false; this.coop?.markDirty?.();
+        DIAG.logError(e, `night · ${this.whereNow()}`); this.ui.toast('The night could not pass: something went wrong. Settings → Problem report has the details; please send them');
+      }
     }, 2400);
   }
 
