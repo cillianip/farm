@@ -5527,6 +5527,10 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 534: the view is told which horses carry your bets', async () => {
+  const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), r = fs.readFileSync(new URL('../src/render/race.js', import.meta.url), 'utf8');
+  assert.ok(g.includes('bets: this.betRefs(SV)') && g.includes('bets: this.betRefs(Rc.R)'), 'both views get the bets'); assert.ok(r.includes("opts.bets?.includes(h.ref)"), 'the view marks them');
+});
 await test('Build 533: up from a seat, back where you went in from', async () => {
   const CRm = await import('../src/course.js'), s = arm(newFarm(5)), M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; CRm.goConcourse(s); CRm.toTerrace(s);
   const St = CRm.COURSE.stand, free = CRm.seatsOf().find(q => !CRm.crowdSeats().has(CRm.seatKey(q)) && q.y > St.rows[2]); s.player.x = free.x + 0.3; s.player.y = CRm.COURSE.back + 0.8; const from = { x: s.player.x, y: s.player.y };

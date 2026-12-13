@@ -449,6 +449,7 @@ export class Game {
     const M = RA.meeting(s), next = M.find(r => !r.ran); if (!next || this.entryWaiting(next.id)) return;
     const lead = M.some(r => r.ran) ? CONFIG.races.nextOff : CONFIG.races.firstOff; this.startRace(next.id, null, null, false, lead);
   }
+  betRefs(R) { const s = this.state; if (!R || R.idle || !R.id) return []; const r = RA.meeting(s).find(c => c.id === R.id); return (r?.bets || []).map(b => b.ref); }   // Build 534: the horses you have money on in this race, for the view's marks
   raceOn() { return this.race && !this.race.result ? this.race.R : this.bg ? this.bg.R : this.coop?.view?.R || null; }
   idleWords() {
     const s = this.state; if (this.coop?.visiting) return 'WAITING FOR THE NEXT RACE'; if (!RA.meetingOn(s)) { const n = RA.nextMeetingIn(s); return `NO MEETING TODAY - THE NEXT IS ${n === 1 ? 'TOMORROW' : `IN ${n} DAYS`}`; }
@@ -1605,8 +1606,8 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
-    if (this.race && this.race.R.you >= 0) { const Rc = this.race; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey, this.state)?.name : null, look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
-    { const SV = this.standView(); if (SV) return drawRace(this.ctx, this.vw, this.vh, SV, now, { u: CONFIG.scale, overview: true, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), standWords: 'FROM THE STAND - ANY MOVE GETS YOU UP', idleWords: SV.idle ? this.idleWords() : '', seat: this.seatMark() }); }   // Build 484: seated, the whole course (488: race or none)
+    if (this.race && this.race.R.you >= 0) { const Rc = this.race; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey, this.state)?.name : null, bets: this.betRefs(Rc.R), look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
+    { const SV = this.standView(); if (SV) return drawRace(this.ctx, this.vw, this.vh, SV, now, { u: CONFIG.scale, overview: true, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), bets: this.betRefs(SV), standWords: 'FROM THE STAND - ANY MOVE GETS YOU UP', idleWords: SV.idle ? this.idleWords() : '', seat: this.seatMark() }); }   // Build 484: seated, the whole course (488: race or none)
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
