@@ -147,7 +147,7 @@ export function raceCall(R, slot = 0) {
 // entries counter. Her worth: the horse price × her speed and stamina × her record, halved past her best or as a foal
 export function horseWorth(state, h) {
   const HR = CONFIG.horses, g = h.genes || {}, avg = ((g.speed || 0) + (g.stamina || 0)) / 2, rec = h.rec || {};
-  const base = HR.horsePrice * (0.6 + 2.4 * avg) * (1 + 0.35 * (rec.wins || 0) + 0.1 * (rec.places || 0));
+  const base = HR.horsePrice * (0.2 + 1.6 * avg) * (1 + 0.35 * (rec.wins || 0) + 0.1 * (rec.places || 0));   /* Build 540: a plain horse is worth what she cost; a champion about five times */
   return Math.round(base * (h.foal ? 0.5 : horsePastBest(state, h) ? 0.5 : 1) / 10) * 10;
 }
 const BUYERS = ['Greyfield stables', 'Hollow Oak', 'Larkspur Lodge', 'an investor from the city', 'a breeder from over the hill'];

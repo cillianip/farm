@@ -5527,6 +5527,10 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 540: a plain horse is worth about her price, a champion with a record about five times', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)), w = (g, rec) => RA.horseWorth(s, { born: 0, genes: { speed: g, stamina: g, temper: 0.5 }, rec });
+  const P = CONFIG.horses.horsePrice; assert.ok(Math.abs(w(0.5) - P) < P * 0.1, `${w(0.5)} about ${P}`); assert.ok(w(0.7) > w(0.5)); const champ = w(1, { runs: 6, wins: 5, places: 1 }); assert.ok(champ > 4 * P && champ < 7 * P, `${champ}`);
+});
 await test('Build 539: three classes a meeting, a step up each; a horse runs in her class or above and goes up on wins', async () => {
   const RA = await import('../src/races.js'), M0 = await import('../src/market.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const M = RA.meeting(s); assert.deepEqual(M.map(r => r.cls), ['town', 'county', 'open']); assert.equal(new Set(M.map(r => r.id)).size, 3, 'three distances'); assert.equal(M[1].fee, CONFIG.races.fees[M[1].id] * 5); assert.equal(M[2].purse, CONFIG.races.fees[M[2].id] * 25 * CONFIG.races.purseMult); assert.ok(/^The Open /.test(M[2].name), M[2].name);

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 540, lines: ["A horse's worth to a buyer: a plain one about what she cost, a champion with", "a record about five times that"] },
   { build: 539, lines: ["Three classes at the races: Town, County and the Open. Every meeting runs one", "race of each, the distances coming round: better horses, five times the purse", "and a fuller stand each step up. A horse runs in her class or above; two wins", "and she goes up, a win above her class puts her there at once"] },
   { build: 538, lines: ["Offers for your horses: the morning after one of yours wins or runs second,", "now and then a stable or an investor writes in with a sum for her, good for", "three days. Accept or decline at the entries counter. A champion fetches a lot"] },
   { build: 537, lines: ["A racing season is the farm's season, seven days. Your horses stand in the", "table with the town's, and when yours tops it the season's Cup is presented:", "the paper says so, and it shows at the entries counter"] },
