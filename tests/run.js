@@ -5527,6 +5527,17 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 538: an offer comes for a horse that ran well; accepted, she goes and the sum is paid; it lapses in three days', async () => {
+  const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1000; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
+  const sx = X + 3, sy = Y + 3, h = { look: 0, born: 0, genes: { speed: 0.9, stamina: 0.9, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] };
+  const w0 = RA.horseWorth(s, h); assert.ok(w0 > CONFIG.horses.horsePrice, `worth more than a bought horse: ${w0}`);
+  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  const r = RA.startRace(s, 'sprint', 0, null, true); let n = 0; while (!r.race.done && n++ < 20000) RA.stepRace(r.race, false, 0.05); const res = RA.settleRace(s, r.race); assert.ok(res.place <= 2, 'she ran well'); assert.equal(h.rec.lastDay, S.dayOf(s));
+  assert.ok(RA.horseWorth(s, h) > w0, 'worth more with a record'); delete s.forklift.thing; tile(sx, sy).obj.horses = [h];
+  assert.equal(RA.makeOffer(s).length, 0, 'not the same day'); s.minutes += 1440; const lines = RA.makeOffer(s, true); assert.equal(lines.length, 1); const o = RA.offerNow(s); assert.ok(o && o.sum >= RA.horseWorth(s, h), `an offer at or above her worth: ${o?.sum}`); assert.equal(o.name, 'Bay mare');
+  const m0 = s.money, t = RA.takeOffer(s); assert.ok(t.ok, t.msg); assert.equal(s.money, m0 + o.sum); assert.equal(tile(sx, sy).obj.horses.length, 0, 'she is gone'); assert.ok(!RA.offerNow(s));
+  const h2 = { ...h, rec: { runs: 1, wins: 1, places: 0, lastDay: S.dayOf(s), lastPlace: 1 } }; tile(sx, sy).obj.horses = [h2]; s.minutes += 1440; assert.equal(RA.makeOffer(s, true).length, 1); s.minutes += 4 * 1440; const lapsed = RA.makeOffer(s); assert.ok(lapsed.some(l => /lapsed/.test(l)) && !RA.offerNow(s), 'lapsed after three days'); assert.equal(tile(sx, sy).obj.horses.length, 1, 'she stays');
+});
 await test('Build 537: a seven-day racing season; your horse keeps points, and a season she tops wins its cup', async () => {
   const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6;
   assert.equal(CONFIG.races.seasonDays, CONFIG.seasons.length, 'the same season'); s.minutes = (8 - 1) * 1440 + 10 * 60; assert.equal(RA.seasonKey(s), 1, 'day 8 opens the second season'); assert.equal(RA.seasonNameOf(1), 'Summer');

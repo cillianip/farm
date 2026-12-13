@@ -132,6 +132,35 @@ export function raceCall(R, slot = 0) {
   const picks = [`${up(lead.name)} LEADS BY ${gap < 0.5 ? 'A NECK' : gap < 1.5 ? 'A LENGTH' : `${Math.round(gap)} LENGTHS`}`, closing && closing.v > lead.v ? `${up(closing.name)} CLOSING` : null, tiring ? `${up(tiring.name)} TIRING` : null, left < R.len * 0.3 ? 'INTO THE STRAIGHT' : null].filter(Boolean);
   return picks[Math.abs(slot) % picks.length];
 }
+// Build 538 (Cillian: selling a good horse for what she is worth): offers. The morning after one of yours wins or runs
+// second, now and then a rival stable or an investor writes in with a sum for her, good for three days; accept at the
+// entries counter. Her worth: the horse price × her speed and stamina × her record, halved past her best or as a foal
+export function horseWorth(state, h) {
+  const HR = CONFIG.horses, g = h.genes || {}, avg = ((g.speed || 0) + (g.stamina || 0)) / 2, rec = h.rec || {};
+  const base = HR.horsePrice * (0.6 + 2.4 * avg) * (1 + 0.35 * (rec.wins || 0) + 0.1 * (rec.places || 0));
+  return Math.round(base * (h.foal ? 0.5 : horsePastBest(state, h) ? 0.5 : 1) / 10) * 10;
+}
+const BUYERS = ['Greyfield stables', 'Hollow Oak', 'Larkspur Lodge', 'an investor from the city', 'a breeder from over the hill'];
+export function makeOffer(state, force = false) {
+  const R = ensureRaces(state), day = dayOf(state), out = [];
+  if (R.offer && R.offer.until < day) { out.push(`The offer for ${R.offer.name} has lapsed: ${R.offer.from} bought elsewhere.`); delete R.offer; }
+  if (R.offer) return out;
+  const mine = stableTiles(state).flatMap(({ t }) => t.obj.horses).concat(state.forklift?.thing?.kind === 'horses' ? state.forklift.thing.bs || [] : []).filter(h => !h.foal && h.rec?.lastDay === day - 1 && h.rec.lastPlace <= 2);
+  if (!mine.length) return out; const roll = hashString(`offer${state.seed || 1}:${day}`) % 100; if (!force && roll >= 55) return out;
+  const h = mine.sort((a, b) => horseWorth(state, b) - horseWorth(state, a))[0]; h.tag = h.tag || `h${day}-${hashString(`tag${state.seed || 1}:${day}`) % 100000}`;
+  const from = BUYERS[hashString(`buyer${state.seed || 1}:${day}`) % BUYERS.length], sum = Math.round(horseWorth(state, h) * (1.1 + 0.6 * ((hashString(`sum${state.seed || 1}:${day}`) % 100) / 100)) / 10) * 10;
+  R.offer = { tag: h.tag, name: horseName(state, h), from, sum, until: day + 3 }; out.push(`An offer: ${from} will pay ${formatMoney(sum)} for ${R.offer.name}, good for three days. Accept or decline at the entries counter.`);
+  return out;
+}
+export const offerNow = state => { const R = ensureRaces(state); return R.offer && R.offer.until >= dayOf(state) ? R.offer : null; };
+export function takeOffer(state) {
+  const R = ensureRaces(state), o = offerNow(state); if (!o) return fail('No offer stands');
+  for (const { t } of stableTiles(state)) { const k = t.obj.horses.findIndex(h => h.tag === o.tag); if (k >= 0) { t.obj.horses.splice(k, 1); state.beltRev = (state.beltRev || 0) + 1; return sold(state, R, o); } }
+  const F = state.forklift; if (F?.thing?.kind === 'horses') { const k = (F.thing.bs || []).findIndex(h => h.tag === o.tag); if (k >= 0) { F.thing.bs.splice(k, 1); if (!F.thing.bs.length) delete F.thing; return sold(state, R, o); } }
+  delete R.offer; return fail(`${o.name} is not here to sell`);
+}
+function sold(state, R, o) { state.money = r2(state.money + o.sum); (R.sold || (R.sold = [])).push({ ...o, day: dayOf(state) }); delete R.offer; state.stats.horsesSold = (state.stats.horsesSold || 0) + 1; return { ok: true, msg: `${o.name} goes to ${o.from} for ${formatMoney(o.sum)}`, float: `+${formatMoney(o.sum)}` }; }
+export function declineOffer(state) { const R = ensureRaces(state); if (!R.offer) return fail(''); const o = R.offer; delete R.offer; return { ok: true, msg: `${o.from} is told no. ${o.name} stays.` }; }
 export const paysWord = o => { const m = o + 1; return `pays ×${Number.isInteger(m) ? m : m.toFixed(1)}`; };   // Build 531 (Cillian: the fraction): 7/2 is 7 won for 2 staked, the stake back too: ×4.5
 // Build 480: the bookie: a bet to win on any horse in a race not yet run, at the board's odds; paid when the race is run
 // Build 496: the tote takes bets from owners: a horse of your own first (Cillian: walk in and watch any time; bet and race once you have the horse)
@@ -217,7 +246,7 @@ export function settleRace(state, R) {
   if (J) { const jr = (Rs.jockeys || (Rs.jockeys = {}))[J.id] || (Rs.jockeys[J.id] = { rides: 0, wins: 0 }); jr.rides++; if (place === 1) jr.wins++; if (J.rides != null) { J.rides++; if (place === 1) J.wins++; } }
   if (R.id !== 'gallop') { const sk = seasonKey(state), S2 = (Rs.season || (Rs.season = {}))[sk] || (Rs.season[sk] = {}); R.order.forEach((o, k) => { if (o.ref && k < 3) { const stId = o.ref.replace(/\d+$/, ''); S2[stId] = (S2[stId] || 0) + (3 - k); for (const st of Rs.stables) for (const rh of st.horses) if (rh.id === o.ref) { if (rh.sk !== sk) { rh.sk = sk; rh.pts = 0; rh.wins = 0; } rh.pts += 3 - k; if (k === 0) rh.wins = (rh.wins || 0) + 1; } } }); }   // Build 481: the season's points (493: for every race run, and each horse's own)
   const bets = (Rs.bets || {})[`${day}:${R.id}`] || [], won = []; let betPay = 0; for (const b of bets) { if (R.order[0]?.ref === b.ref) { const p = r2(b.stake * (b.odds + 1)); betPay = r2(betPay + p); won.push(`${b.name} at ${oddsText(b.odds)}: +${formatMoney(p)}`); } } if (betPay) { state.money = r2(state.money + betPay); earn(state, 'bets', betPay); } if (Rs.bets) delete Rs.bets[`${day}:${R.id}`];   // Build 480: the bookie pays on the winner
-  const F = state.forklift, h = F?.thing?.kind === 'horses' ? F.thing.bs?.[R.hi] : null; if (h) { const rec = h.rec || (h.rec = { runs: 0, wins: 0, places: 0 }); if (R.id !== 'gallop') { rec.runs++; if (place === 1) rec.wins++; else if (place <= 3) rec.places++; const skk = seasonKey(state); if (rec.sk !== skk) { rec.sk = skk; rec.pts = 0; rec.sWins = 0; } if (place <= 3) rec.pts = (rec.pts || 0) + (4 - place); if (place === 1) rec.sWins = (rec.sWins || 0) + 1; } }   /* Build 537: her season's points, 3-2-1, as the town's horses keep theirs */
+  const F = state.forklift, h = F?.thing?.kind === 'horses' ? F.thing.bs?.[R.hi] : null; if (h) { const rec = h.rec || (h.rec = { runs: 0, wins: 0, places: 0 }); if (R.id !== 'gallop') { rec.runs++; if (place === 1) rec.wins++; else if (place <= 3) rec.places++; const skk = seasonKey(state); if (rec.sk !== skk) { rec.sk = skk; rec.pts = 0; rec.sWins = 0; } if (place <= 3) rec.pts = (rec.pts || 0) + (4 - place); if (place === 1) rec.sWins = (rec.sWins || 0) + 1; rec.lastDay = dayOf(state); rec.lastPlace = place; } }   /* Build 537: her season's points, 3-2-1, as the town's horses keep theirs */
   if (R.id !== 'gallop' && me) { Rs.record.runs++; if (place === 1) Rs.record.wins++; else if (place <= 3) Rs.record.places++; Rs.record.won = r2(Rs.record.won + pay); }
   if (R.id !== 'gallop') { for (const st of Rs.stables) for (const rh of st.horses) { const k = R.order.findIndex(o => o.ref === rh.id); if (k >= 0) { rh.form.push(k + 1); if (rh.form.length > 8) rh.form.shift(); } } Rs.results.unshift({ day, id: R.id, place, pay, horse: me ? me.name : null, winner: R.order[0]?.name, betPay, jockey: J?.name || null }); if (Rs.results.length > 12) Rs.results.pop(); }
   return { ok: true, msg: '', place, pay, betPay, won, jockey: J?.name || null, line: me ? (J ? `${J.name} rode her: ${resultLine(R).toLowerCase()}` : resultLine(R)) : won.length ? 'Your bet came in.' : bets.length ? 'Your bet went down.' : 'A race watched.', order: R.order.map((o, k) => ({ place: k + 1, name: o.name, you: o.you, silks: o.silks, time: r2(o.done) })) };

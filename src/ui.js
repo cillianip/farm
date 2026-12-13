@@ -3753,9 +3753,11 @@ export class UI {
       { const b = el('button', 'small', 'How racing works'); b.onclick = () => this.openHowTo('racing', 'machine'); body.appendChild(b); }
       const open = M.find(r => !r.ran); if (!['standings', 'jockeys', 'you'].includes(this.courseTab) && !M.some(r => r.id === this.courseTab)) this.courseTab = open ? open.id : M[0] ? M[0].id : 'you'; const tab = this.courseTab;   // Build 494: tabs, so the panel fits
       { const row = el('div', 'coop-tabs'); for (const [k, label] of [...M.map(r => [r.id, r.name.replace(/^The /, '') + (r.ran ? ' (run)' : '')]), ['standings', 'Standings'], ['jockeys', 'Jockeys'], ['you', 'You']]) { const b = el('button', (tab === k ? 'primary ' : '') + 'small', label); b.onclick = () => { this.courseTab = k; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
+      const showOffer = () => { const o = RA.offerNow(s); if (o) { const box = el('div', 'pc-note good'); box.innerHTML = `<b>An offer.</b> ${esc(o.from)} will pay <b>${formatMoney(o.sum)}</b> for <b>${esc(o.name)}</b>, good ${o.until - S.dayOf(s) === 0 ? 'today only' : `for ${o.until - S.dayOf(s)} more ${o.until - S.dayOf(s) === 1 ? 'day' : 'days'}`}. `; const row = el('div', 'coop-row'); const a = el('button', 'primary', 'Accept'); a.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.takeOffer(s); this.toast(r.msg); if (r.ok) { g.earned(o.sum); g.save(); } this.refresh(); }; const d = el('button', 'small', 'Decline'); d.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.declineOffer(s); this.toast(r.msg); this.refresh(); }; row.append(a, d); box.appendChild(row); body.appendChild(box); } }   /* Build 538: an offer for a horse */;
       if (M.some(r => r.id === tab)) {
       if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today. The next is ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}: a meeting every ${CONFIG.races.meetingEvery === 2 ? 'other day' : CONFIG.races.meetingEvery + ' days'}, run at nightfall whether you come or not.`));   // Build 486
       { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : ' (take her out by the START door to the gate, or she is withdrawn at nightfall and the fee comes back)'}`).join('; ')}.`)); }
+      showOffer();
       body.appendChild(el('div', 'pc-sec', 'Your horses · on the forklift'));
       if (!E.length) body.appendChild(el('div', 'muted', 'None here. Lift them at the stable with the forklift and drive to the market: it waits in the square with them on the forks.'));
       else for (const { h, ok, why } of E) body.appendChild(el('div', ok ? '' : 'muted', `${S.horseName(s, h)} · ${S.feedWord(s, h)}${h.rec ? ` · ${h.rec.runs} ${h.rec.runs === 1 ? 'run' : 'runs'}, ${h.rec.wins} ${h.rec.wins === 1 ? 'win' : 'wins'}` : ''}${why ? ` · ${why}` : ''}`));
@@ -3775,6 +3777,7 @@ export class UI {
       }
       }
       if (tab === 'you') {
+      showOffer();
       body.appendChild(el('div', 'pc-sec', 'The gallop · free'));
       body.appendChild(el('div', 'muted', `A sprint's length against Old Tom, the course's old horse. Nothing to pay, nothing to win: a race from the saddle to see how it goes.`));
       { const row = el('div', 'coop-row'); for (const { h, i } of E) { if (h.foal) continue; const b = el('button', 'small', `Gallop with ${S.horseRef(s, h)}`); b.onclick = () => g.enterFor('gallop', i); row.appendChild(b); } if (row.children.length) body.appendChild(row); }

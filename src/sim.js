@@ -28,7 +28,7 @@ export * from './cows.js';   // Build 360
 import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
-import { raceNight, meetingOn, meeting, standings } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
+import { raceNight, meetingOn, meeting, standings, makeOffer } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
 export { buyAle } from './course.js';   // Build 485: the snack stall, as a move (499: a mug of ale, as an item)
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
@@ -3116,6 +3116,7 @@ export function sleep(state, opts = {}) {
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
     { const rl = raceLines; if (rl.length) { report.races = rl; for (const l of rl) note('town', `At the races: ${l}`); }   // Build 486
+      for (const l of makeOffer(state)) note('town', l);   // Build 538: an offer for a horse of yours, the morning after she ran well
       // Build 495: the racing news: the course said once, stables when horses open, the card on a meeting morning, who leads
       // the standings after a meeting, retirements, a new champion
       const told = state.told || (state.told = {}), HG = CONFIG.horses;
