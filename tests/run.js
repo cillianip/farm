@@ -5527,6 +5527,17 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 536: a horse named at the stable carries her name into the race', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
+  const sx = X + 3, sy = Y + 3, h = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 1 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] };
+  assert.equal(S.horseName(s, h), 'Bay mare'); assert.equal(S.horseRef(s, h), 'the bay mare');
+  assert.ok(!S.nameHorse(s, sx, sy, 0, 'A name far too long for her').ok); assert.ok(!S.nameHorse(s, sx, sy, 0, 'Du$ty').ok);
+  assert.ok(S.nameHorse(s, sx, sy, 0, '  Dusty  Rose ').ok); assert.equal(h.name, 'Dusty Rose'); assert.equal(S.horseName(s, h), 'Dusty Rose'); assert.equal(S.horseRef(s, h), 'Dusty Rose');
+  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; const M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  const e = RA.enterHorse(s, 'sprint', 0, null); assert.ok(e.ok, e.msg); assert.equal(RA.entriesToday(s)[0].name, 'Dusty Rose', 'the entry by name');
+  const r = RA.startRace(s, 'sprint', 0, null, true); assert.ok(r.ok); assert.equal(r.race.horses.find(q => q.you).name, 'Dusty Rose', 'in the race by name');
+  assert.ok(S.nameHorse(s, sx, sy, 0, '').ok); assert.equal(h.name, undefined); assert.equal(S.horseName(s, h), 'Bay mare');
+});
 await test('Build 535: the race call reads the running', async () => {
   const RA = await import('../src/races.js'), H = (xs, extra = {}) => xs.map((x, i) => ({ name: ['Ember', 'Sorrel', 'Tallow'][i], x, v: 1, stam: 1, ...extra }));
   assert.equal(RA.raceCall({ len: 300, t: 1, horses: H([3, 2, 1]) }), "THEY'RE OFF");

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 536, lines: ["Name your horses: type a name on her card at the stable. It is used on the", "race card, the board, the standings, the call and in the paper"] },
   { build: 535, lines: ["A race call: who leads and by how much, who is closing, who is tiring, into", "the straight, a photo at the line, the winner; in the race view and on the", "stand's board"] },
   { build: 534, lines: ["A horse you have money on is marked BET in the race, and $ in the running list"] },
   { build: 533, lines: ["Up from a seat, you come out where you went in from. The doorways out of the", "concourse take you from the mat, so you walk into them"] },

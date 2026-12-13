@@ -407,7 +407,7 @@ export class Game {
     const M = RA.meeting(s), r = raceId === 'gallop' ? null : M.find(c => c.id === raceId); if (r?.ran) { this.ui.toast('That race has been run today'); return; } if (!E.ok && raceId !== 'gallop') { this.ui.toast(E.why === 'ran today' ? 'She has run today: one race a day' : 'Too young to race'); return; }
     const en = RA.enterHorse(s, raceId, i, jockeyId); if (!en.ok) { this.ui.toast(en.msg); return; } const J = en.entry.jockey ? RA.jockeyOf(en.entry.jockey, s) : null;   // Build 486: paid at the desk, kept for the day
     const entry = { raceId, i, jockey: jockeyId || null, paid: true }; if (this.guest) this.guest.entered = entry; else this.entered = entry; this.save();
-    this.ui.closePanel(); const who = `${S.horseCoat(E.h).toLowerCase()} ${S.horseWord(s, E.h).toLowerCase()}`; this.ui.toast(J ? `${J.name} takes the ${who} to the gate: out by the START door and see her off` : `Walk the ${who} to the start gate: out by the START door, top right`);
+    this.ui.closePanel(); const who = S.horseRef(s, E.h); this.ui.toast(J ? `${J.name} takes ${who} to the gate: out by the START door and see her off` : `Walk ${who} to the start gate: out by the START door, top right`);   /* Build 536: by name */
     if (this.guest) this.guest.link.send({ t: 'toast', msg: `Walk to the start gate: out by the START door, top right` });
     if (J) this.ui.toast(`${J.name} rides her whether you stay or not: the race goes off at nightfall if you don't take her to the gate`);
   }
@@ -2058,7 +2058,7 @@ export class Game {
   horseInfo(K) {   // Build 477: her card: what she is, how she is kept, and her genes once grown (what she shows of them by her feed)
     const s = this.state, h = K.h, age = S.horseAge(s, h), word = S.horseWord(s, h), pa = S.parentsOfHorse(h), c = S.condition(s, h), f = S.feedFactor(s, h);
     const genes = h.foal ? [{ head: 'Her genes', text: `Hidden until she is grown: ${Math.max(0, CONFIG.horses.growNights - (h.gn || 0))} fed nights to go.` }] : [{ head: 'Her genes · what she shows', text: S.GENES.map(k => `${S.GENE_WORDS[k]} ${Math.round((h.genes?.[k] || 0) * 100)} · ${Math.round(S.shownGene(s, h, k) * 100)}`).join('  ') }, { head: 'Feed', text: S.feedWord(s, h) }, { head: 'Condition', text: S.conditionWord(c) }];
-    return { title: `${S.horseCoat(h)} ${word.toLowerCase()}`, sub: `${pa ? pa[0].toUpperCase() + pa.slice(1) + '. ' : ''}${age} ${age === 1 ? 'day' : 'days'} old · ${S.horseKg(h)} kg${h.foal ? '' : ` · ${Math.round(f * 100)}% of herself`}. ${h.foal ? 'A foal: too young to ride.' : 'Click her with empty hands to ride.'}`, parts: genes };
+    return { title: S.horseName(s, h), sub: `${pa ? pa[0].toUpperCase() + pa.slice(1) + '. ' : ''}${age} ${age === 1 ? 'day' : 'days'} old · ${S.horseKg(h)} kg${h.foal ? '' : ` · ${Math.round(f * 100)}% of herself`}. ${h.foal ? 'A foal: too young to ride.' : 'Click her with empty hands to ride.'}`, parts: genes };
   }
   pushCows(ctx, s, cx, cy, now, drawables) {   // Build 360: each cow where the clock puts her (cows.js cowPos), on the hens' clock
     const u = CONFIG.scale, tm = this.henMinutes ?? s.minutes; if (!S.cowsOut(s)) return;

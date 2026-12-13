@@ -9,7 +9,7 @@ import { CONFIG } from './config.js';
 import { hashString } from './rng.js';
 import { earn, formatMoney } from './economy.js';
 import { dayOf, weatherToday } from './sim.js';
-import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest } from './horses.js';
+import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest, horseName } from './horses.js';
 import { gateTalk } from './course.js';   // Build 484
 
 const RC = () => CONFIG.races;
@@ -158,7 +158,7 @@ export function enterHorse(state, raceId, i, jockeyId = null) {
   if (h.foal) return fail('Too young to race: a foal'); const day = dayOf(state), r = raceId === 'gallop' ? { fee: 0 } : meeting(state).find(c => c.id === raceId); if (!r) return fail(''); if (r.ran) return fail('That race has been run today');
   const E = entriesToday(state); if (E.some(e => e.i === i && e.raceId !== 'gallop') && raceId !== 'gallop') return fail('She is entered already: one race a day'); if (h.ran === day && raceId !== 'gallop') return fail('She has run today: one race a day'); if (E.some(e => e.raceId === raceId && raceId !== 'gallop')) return fail('You have a horse in that race already');
   const J = jockeyId ? jockeyOf(jockeyId, state) : null; if (jockeyId && !J) return fail(''); const cost = (r.fee || 0) + (J?.fee || 0); if (state.money < cost) return fail(`That is ${formatMoney(cost)} to enter${J ? ', with his fee' : ''}`);
-  state.money = r2(state.money - cost); const entry = { raceId, i, jockey: J ? J.id : null, paid: cost, name: `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}` }; if (raceId !== 'gallop') E.push(entry);
+  state.money = r2(state.money - cost); const entry = { raceId, i, jockey: J ? J.id : null, paid: cost, name: horseName(state, h) }; if (raceId !== 'gallop') E.push(entry);
   return { ok: true, msg: '', entry };
 }
 export const withdraw = (state, entry) => { const E = entriesToday(state), k = E.indexOf(entry); if (k >= 0) E.splice(k, 1); if (entry.paid) state.money = r2(state.money + entry.paid); };
@@ -185,7 +185,7 @@ export function startRace(state, raceId, i, jockeyId = null, paid = false, lead 
   if (!paid) { if (race.fee && !watch) state.money = r2(state.money - race.fee); if (J) state.money = r2(state.money - J.fee); } if (raceId !== 'gallop') ensureRaces(state).ran[`${day}:${raceId}`] = true; if (h) { if (raceId !== 'gallop') h.ran = day; h.worked = horseDay(state); }
   const C = RC(), soft = race.going === 'soft', mk = (g, show, you, name, silks, ref) => ({ name, silks, ref, you, top: (C.top + C.topS * g.speed * show) * (soft ? C.soft.speed : 1), st: g.stamina, temper: g.temper, x: 0, stam: 1, v: 0, done: null, pushing: false, pushed: 0, cover: 0, coverT: 0, emptyAt: null, plan: null });
   const horses = race.field.map((r, k) => ({ ...mk(r.genes, r.arc || 1, false, r.name, r.stable.silks, r.id), plan: { early: roll(`plan${day}:${r.id}`, 'early') * 3, kick: 0.55 + roll(`plan${day}:${r.id}`, 'kick') * 0.3, keep: 0.25 + roll(`plan${day}:${r.id}`, 'keep') * 0.3 } }));
-  if (h) { const me = mk(h.genes, feedFactor(state, h) * (horsePastBest(state, h) ? RC().oldShow : 1), true, `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}`, '#f0c040', null); if (J) { me.auto = true; me.plan = jockeyPlan(J, `jockey${day}:${J.id}:${i}`); } horses.push(me); }
+  if (h) { const me = mk(h.genes, feedFactor(state, h) * (horsePastBest(state, h) ? RC().oldShow : 1), true, horseName(state, h), '#f0c040', null); if (J) { me.auto = true; me.plan = jockeyPlan(J, `jockey${day}:${J.id}:${i}`); } horses.push(me); }
   const talk = gateTalk(`talk${day}:${raceId}:${i}`, jockeysOf(state)[hashString(`who${day}${raceId}`) % 6]?.name);   // Build 484: a word at the gate while the field settles (485: the off after `offIn` seconds, so the stand can fill; 488: for every race)
   return { ok: true, msg: '', race: { id: race.id, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: -(lead ?? (h ? RC().offIn : 6)) - 3, talk, horses, you: h ? horses.length - 1 : -1, hi: h ? i : null, jockey: J ? J.id : null, done: false, order: null, soft } };
 }

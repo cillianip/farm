@@ -35,6 +35,15 @@ export const GENES = ['speed', 'stamina', 'temper'];
 export const GENE_WORDS = { speed: 'Speed', stamina: 'Stamina', temper: 'Temper' };
 export const HORSE_COATS = ['Bay', 'Chestnut', 'Grey', 'Black', 'Palomino', 'Dun'];
 export const horseCoat = h => HORSE_COATS[(h.look || 0) % HORSE_COATS.length];
+// Build 536 (Cillian): a horse can be named. horseName: her name, or her coat and what she is ('Bay mare'); horseRef: the
+// same with 'the' for a sentence ('Dusty' / 'the bay mare'). nameHorse: up to 14 letters, digits, spaces, hyphens, apostrophes; empty clears
+export const horseName = (state, h) => (h?.name && String(h.name).trim()) || `${horseCoat(h)} ${horseWord(state, h).toLowerCase()}`;
+export const horseRef = (state, h) => (h?.name && String(h.name).trim()) || `the ${horseCoat(h).toLowerCase()} ${horseWord(state, h).toLowerCase()}`;
+export function nameHorse(state, x, y, i, name) {
+  const o = tileAt(state.world, x, y)?.obj, h = o?.kind === 'stable' && o.horses[i]; if (!h) return fail('');
+  const n = String(name || '').replace(/\s+/g, ' ').trim(); if (n.length > 14) return fail('A name of up to 14 letters'); if (n && !/^[A-Za-z0-9 '\-]+$/.test(n)) return fail('Letters, digits, spaces, hyphens and apostrophes only');
+  if (n) h.name = n; else delete h.name; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: n ? `${n} it is` : 'Her name is gone: her coat again' };
+}
 export const horseDay = state => Math.floor((state.minutes || 0) / 1440);
 export const isStallion = h => h?.sex === 'stallion';
 export const hasStallion = o => o.horses.some(h => isStallion(h) && !h.foal);
@@ -160,7 +169,7 @@ export function horseNight(state) {
 export function toRidingSchool(state, x, y, i) {
   const o = tileAt(state.world, x, y)?.obj, h = o?.kind === 'stable' && o.horses[i]; if (!h) return fail(''); if (h.foal) return fail('Too young: the school takes them grown');
   o.horses.splice(i, 1); const fee = H().schoolFee; state.money = Math.round((state.money + fee) * 100) / 100; state.stats.horsesSchooled = (state.stats.horsesSchooled || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
-  return { ok: true, msg: `The ${horseWord(state, h).toLowerCase()} goes to the riding school: $${fee}, and a good home`, float: `+$${fee}` };
+  return { ok: true, msg: `${(r => r[0].toUpperCase() + r.slice(1))(horseRef(state, h))} goes to the riding school: $${fee}, and a good home`, float: `+$${fee}` };   /* Build 536: by name */
 }
 // ---------- riding: a faster walk round the farm, and work that keeps her fit ----------
 export const ridden = state => state.riding?.h || null;
