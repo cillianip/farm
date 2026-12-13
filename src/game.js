@@ -2040,7 +2040,7 @@ export class Game {
   horseAtMouse() {
     const s = this.state; if (s.market?.at || !S.horsesOut(s) || !this.mouse.inside) return null;
     const wx = (this.mouse.x + this.cam.x) / T, wy = (this.mouse.y + this.cam.y) / T, pad = S.paddockOf(s), tm = this.henMinutes ?? s.minutes; let best = null;
-    for (const { x, y, t } of S.stableTiles(s)) t.obj.horses.forEach((h, i) => { const p = S.horsePos(s, x, y, i, pad.get(y * s.world.w + x) || [], tm), d = Math.abs(wx - p.x) + Math.abs(wy - (p.y - 0.5)); if (Math.abs(wx - p.x) < (h.foal ? 0.65 : 1.0) && wy > p.y - (h.foal ? 1.1 : 1.45) && wy < p.y + 0.1 && (!best || d < best.d)) best = { d, x, y, i, h, kind: 'horse' }; });   // Build 503: her new size
+    for (const { x, y, t } of S.stableTiles(s)) t.obj.horses.forEach((h, i) => { const p = S.horsePos(s, x, y, i, pad.get(y * s.world.w + x) || [], tm), d = Math.abs(wx - p.x) + Math.abs(wy - (p.y - 0.5)); if (Math.abs(wx - p.x) < (h.foal ? 0.65 : 1.15) && wy > p.y - (h.foal ? 1.1 : 1.45) && wy < p.y + 0.1 && (!best || d < best.d)) best = { d, x, y, i, h, kind: 'horse' }; });   // Build 503: her new size
     return best;
   }
   horseInfo(K) {   // Build 477: her card: what she is, how she is kept, and her genes once grown (what she shows of them by her feed)
