@@ -1090,7 +1090,12 @@ export function stadiumFrontSprite(open = false) {
     for (const x of [8, 56, 104]) { P.rect(x, 6, 1, 12, ink); P.rect(x + 1, 7, 6, 4, x === 56 ? '#f0c040' : x === 8 ? '#b8322a' : '#2b4f9e'); }   // the flags
     for (const x of [10, 30, 70, 90]) { P.rect(x, 40, 12, 36, dark); P.rect(x + 1, 38, 10, 3, dark); P.rect(x + 2, 36, 8, 2, dark); P.rect(x + 2, 42, 8, 26, '#3a4a5a'); P.rect(x + 3, 43, 2, 8, '#6a8aa8'); }   // the arches, glass in them
     P.rect(44, 36, 24, 42, dark); P.rect(46, 34, 20, 2, dark); P.rect(48, 32, 16, 2, dark);   // the middle arch, the way in
-    if (!open) { for (const x of [48, 56, 64]) P.rect(x, 54, 2, 24, stoneLo); P.rect(48, 60, 18, 2, stoneLo); P.rect(48, 68, 18, 2, stoneLo); }   // the turnstiles
+    // Build 509 (Cillian couldn't tell the way in: the turnstiles read as a shut gate): the arch stands open, the concourse lit
+    // inside it, its tiled floor running out to a mat on the step; the turnstiles are gone
+    P.rect(46, 38, 20, 40, open ? '#f1e2c4' : '#d8c6a2'); P.rect(46, 38, 20, 10, open ? '#f6ecd4' : '#e6d6b4');
+    for (let y = 60; y < 78; y += 4) for (let x = 46; x < 66; x += 4) P.rect(x, y, 4, 4, ((x + y) / 4) % 2 ? '#c9bda6' : '#e9e0cc');   // the chequered floor inside
+    P.rect(50, 50, 12, 2, '#8a6238'); P.rect(48, 52, 16, 6, '#a87c4c'); P.rect(48, 52, 16, 1, '#c9a24a');   // the tote's counter, deep inside
+    P.rect(42, 76, 28, 2, '#8a3a2a'); P.rect(44, 76, 24, 1, '#b8322a');   // the mat on the step
     P.rect(26, 26, 60, 10, cream); P.rect(26, 26, 60, 1, ink); P.rect(26, 35, 60, 1, stoneLo);   // the sign
     for (const x of [8, 32, 80, 104]) P.rect(x, 7, 1, 11, ink);   // more flagpoles (the sign's words are drawn over it, in the square)
     for (const [x, c] of [[9, '#b8322a'], [33, '#2b4f9e'], [81, '#2b4f9e'], [105, '#b8322a']]) P.rect(x, 8, 6, 4, c);

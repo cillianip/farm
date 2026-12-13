@@ -5527,6 +5527,11 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 509: the way to the stand: the front says what is inside, the arrival word is there, the doorway\'s foot is open floor', async () => {
+  const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('The racecourse: walk in  (the stand, the tote, the entries)'), 'the label'); assert.ok(src.includes('The stand is up through the open doorway between the counters'), 'the arrival word');
+  const CRm = await import('../src/course.js'), C1 = CRm.CONC; for (let y = 2.5; y <= 4.2; y += 0.1) assert.ok(CRm.concWalkable(C1.up.x, y), `the mat and the doorway are walked straight through at ${y.toFixed(1)}`);
+});
 await test('Build 508: the emotes: no bow; a facepalm, a shrug and a salute, every id its own', async () => {
   const SP = await import('../src/render/sprites.js'), ids = SP.EMOTES.map(e => e.id);
   assert.ok(!ids.includes('bow')); for (const id of ['facepalm', 'shrug', 'salute']) { const e = SP.EMOTES.find(q => q.id === id); assert.ok(e?.body && e.ms > 1000, id); }

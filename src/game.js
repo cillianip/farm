@@ -2885,6 +2885,7 @@ export class Game {
     const s = this.state, p = s.player, door = this.stairsDoor(dir);
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
+    if (dir === 'courseIn') { const s = this.state, told = s.told = s.told || {}; if ((told.standWay || 0) < 3) { told.standWay = (told.standWay || 0) + 1; this.stairs.msg = 'The stand is up through the open doorway between the counters: walk into it, then sit by a row to watch'; } }   // Build 509: the way to the stand, said the first three visits
   }
   // where a door's walk-in ends, for each way through
   stairsDoor(dir) {
@@ -2950,7 +2951,7 @@ export class Game {
     if (CR.inCourse(s)) return this.courseInteractables();   // Build 484
     if (CR.inConcourse(s)) return this.concInteractables();   // Build 487
     if (BU.inButcher(s)) { const Bc = BU.BUTCHER.counter; return [{ kind: 'butcher', near: { x: Bc.x, y: Bc.y, w: Bc.w, h: 2 }, rect: [Bc.x * 16, (Bc.y + 1) * 16 - 26, Bc.w * 16, 26], label: 'The butcher  (E: open)' }]; }   // Build 333
-    { const Cd = MARKET.course.door; out.push({ kind: 'courseGate', near: { x: Cd.x - 0.6, y: Cd.y - 0.5, w: 1.2, h: 1.5 }, rect: [Math.round((Cd.x - 1.1) * 16), Math.round(Cd.y * 16) - 30, 36, 30], label: 'The racecourse  (walk in)' }); }   // Build 479
+    { const Cd = MARKET.course.door; out.push({ kind: 'courseGate', near: { x: Cd.x - 0.6, y: Cd.y - 0.5, w: 1.2, h: 1.5 }, rect: [Math.round((Cd.x - 1.1) * 16), Math.round(Cd.y * 16) - 30, 36, 30], label: 'The racecourse: walk in  (the stand, the tote, the entries)' }); }   // Build 479 (509: says what is inside)
     { const Bd = MARKET.butcher; out.push({ kind: 'butcherDoor', near: { x: Bd.door.x - 0.5, y: Bd.door.y - 0.5, w: 1, h: 1.5 }, rect: [Math.round((Bd.door.x - 0.6) * 16), Math.round((Bd.y + Bd.h) * 16 - 40), 20, 38], label: "The butcher's  (walk in)" }); }
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     for (const st of Object.values(MARKET.stalls)) {
@@ -3123,7 +3124,9 @@ export class Game {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(X(1), Y(2), (W - 2) * T, 3 * u);
     for (const [d, word, open] of [[C1.up, 'TO THE STAND', /^terraceUp/.test(this.stairs?.dir || '')], [C1.padDoor, 'TO THE START', /^paddockOut/.test(this.stairs?.dir || '')]]) {   // the doorways out: daylight in them
       ctx.fillStyle = ink; ctx.fillRect(X(d.x) - 14 * u, Y(0.3), 28 * u, Y(2.2) - Y(0.3)); ctx.fillStyle = open ? '#9fc4e0' : '#6f8ea8'; ctx.fillRect(X(d.x) - 12 * u, Y(0.3) + 2 * u, 24 * u, Y(2.2) - Y(0.3) - 2 * u); ctx.fillStyle = '#5c8a3c'; ctx.fillRect(X(d.x) - 12 * u, Y(1.6), 24 * u, Y(2.2) - Y(1.6));
-      { const f = Math.max(1, u - 2), tw = textWidth(word, f); ctx.fillStyle = ink; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 5 * u, Y(0.3) - 14 * u, tw + 10 * u, 12 * u); ctx.fillStyle = cream; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 4 * u, Y(0.3) - 13 * u, tw + 8 * u, 10 * u); drawText(ctx, word, X(d.x) - Math.round(tw / 2), Y(0.3) - 10 * u, ink, f); } }   // Build 498: the word a size up, framed
+      { const f = Math.max(1, u - 2), tw = textWidth(word, f), by = Y(0.3) + 3 * u; ctx.fillStyle = ink; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 5 * u, by, tw + 10 * u, 12 * u); ctx.fillStyle = cream; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 4 * u, by + u, tw + 8 * u, 10 * u); drawText(ctx, word, X(d.x) - Math.round(tw / 2), by + 4 * u, ink, f); }   // Build 498: the word a size up, framed (509: hung in the doorway, where the hint bar can't hide it)
+      { const f = Math.max(1, u - 2), mw = word === 'TO THE STAND' ? 'THE STAND' : 'THE START', tw = textWidth(mw, f), mx = X(d.x) - Math.round(tw / 2) - 7 * u, my = Y(2.95), mh = 12 * u; ctx.fillStyle = '#7a2a1e'; ctx.fillRect(mx, my, tw + 14 * u, mh); ctx.fillStyle = '#b8322a'; ctx.fillRect(mx + u, my + u, tw + 12 * u, mh - 2 * u); drawText(ctx, mw, mx + 7 * u, my + 4 * u, cream, f);
+        ctx.fillStyle = cream; for (let k = 0; k < 4; k++) ctx.fillRect(X(d.x) - (k + 1) * u, my - (5 - k) * u, (k + 1) * 2 * u, u); ctx.fillRect(X(d.x) - u, my - u, 2 * u, u); } }   // Build 509: a mat on the floor at the doorway's foot, an arrow up on it
     { const B0 = C1.board, M = RA.meeting(s), next = M.find(c => !c.ran), bx = X(B0.x), by = Y(B0.y), bw = B0.w * T, bh = Y(2.1) - by;   // the odds board on the back wall
       ctx.fillStyle = ink; ctx.fillRect(bx - 2 * u, by - 2 * u, bw + 4 * u, bh + 4 * u); ctx.fillStyle = '#1f2e28'; ctx.fillRect(bx, by, bw, bh); ctx.fillStyle = '#f0c040'; ctx.fillRect(bx, by, bw, u);
       const f = Math.max(1, u - 2), title = next ? `NEXT  ${next.name.toUpperCase()}  ${next.len} LENGTHS  ${next.going.toUpperCase()}  PURSE $${next.purse}` : RA.meetingOn(s) ? 'RACING OVER FOR TODAY' : `NO MEETING TODAY  NEXT IN ${RA.nextMeetingIn(s)} DAY${RA.nextMeetingIn(s) === 1 ? '' : 'S'}`;
