@@ -4,6 +4,7 @@
 // Build 479 drew it side on in lanes; Cillian wanted it top down, in a circle, the riders all one look.
 import { drawText, textWidth } from './font.js';
 import { topHorseSprite } from './sprites.js';
+import { raceCall } from '../races.js';   // Build 535: the race call
 
 const ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const tw = (t, s) => textWidth(t, s);
@@ -80,6 +81,7 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
     ord.forEach(({ h }, k) => { const y = ly2 + (9 + k * 9) * u2; ctx.fillStyle = h.you ? '#f0c040' : h.ref == null ? '#f4f0e6' : h.silks; ctx.fillRect(lx2, y, 5 * u2, 5 * u2); drawText(ctx, `${k + 1} ${opts.bets?.includes(h.ref) ? '$' : ''}${h.name.toUpperCase().slice(0, 14)}${h.done != null && R.t >= 0 ? '' : h.stam <= 0.12 && R.t >= 0 ? ' TIRING' : ''}`, lx2 + 8 * u2, y, h.you ? '#f0c040' : '#f4f0e6', u2); }); }
   if (over) { const t = opts.standWords || 'FROM THE STAND - ANY MOVE GETS YOU UP'; ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(0, vh - 20 * u2, tw(t, u2) + 16 * u2, 16 * u2); drawText(ctx, t, bx, vh - 16 * u2, '#c9c1b0', u2); }
   if (R.idle) { const t = opts.idleWords || ''; if (t) { ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(Math.round(vw / 2 - tw(t, u2) / 2) - 8 * u2, Math.round(vh * 0.3) - 5 * u2, tw(t, u2) + 16 * u2, 16 * u2); drawText(ctx, t, Math.round(vw / 2 - tw(t, u2) / 2), Math.round(vh * 0.3), '#f4f0e6', u2); } }   // Build 488: nothing running: the words from the board
+  else if (R.t >= 0 && !R.done) { const line = raceCall(R, Math.floor(R.t / 2.5)); if (line) { const bw2 = tw(line, u2) + 16 * u2, bx2 = Math.round(vw / 2 - bw2 / 2), by2 = Math.round(vh * 0.3) + 24 * u2; ctx.fillStyle = 'rgba(30,20,10,0.8)'; ctx.fillRect(bx2, by2, bw2, 16 * u2); ctx.fillStyle = '#f0c040'; ctx.fillRect(bx2, by2, bw2, u2); drawText(ctx, line, bx2 + 8 * u2, by2 + 5 * u2, '#f4f0e6', u2); } }   // Build 535: the race call, every few seconds a new line
   else if (R.t < -3) { const left = Math.ceil(-R.t - 3), t = `OFF IN ${left}`; drawText(ctx, t, Math.round(vw / 2 - tw(t, u2 * 2) / 2), Math.round(vh * 0.3), '#f4f0e6', u2 * 2);   // Build 485: the clock to the off (488: the three-two-one no longer drawn under it)
     if (R.talk) { const w = R.talk[Math.floor((-R.t - 3) / 4) % R.talk.length], line = `AT THE GATE · ${w.who}: ${w.line.toUpperCase()}`, bw2 = tw(line, u2) + 16 * u2, bx2 = Math.round(vw / 2 - bw2 / 2), by2 = Math.round(vh * 0.3) + 24 * u2; ctx.fillStyle = 'rgba(30,20,10,0.8)'; ctx.fillRect(bx2, by2, bw2, 16 * u2); ctx.fillStyle = '#f0c040'; ctx.fillRect(bx2, by2, bw2, u2); drawText(ctx, line, bx2 + 8 * u2, by2 + 5 * u2, '#f4f0e6', u2); } }   // Build 484: a word at the gate
   else if (R.t < 0) { const k = String(Math.ceil(-R.t)), f = (-R.t) % 1, s2 = u * (2 + ez(1 - f)); drawText(ctx, k, Math.round(vw / 2 - tw(k, s2) / 2), Math.round(vh * 0.3), '#f4f0e6', s2); }

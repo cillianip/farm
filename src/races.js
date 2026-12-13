@@ -116,6 +116,20 @@ export const oddsWord = p => oddsText(oddsNum(p));
 // Build 532: how full the stand is, in seats of a hundred: a few idlers on a day with no meeting, filling before the first
 // race, fullest while the meeting runs, nearly empty once the last race is run (the crowd goes home)
 export const crowdFill = state => { if (!meetingOn(state)) return 22; const M = meeting(state); return M.every(r => r.ran) ? 10 : M.some(r => r.ran) ? 74 : 56; };
+// Build 535 (Cillian: a reporter): the race call, a line read off the running as it stands, changing every few seconds
+// (`slot` picks among what there is to say): the off, who leads and by how much, who is closing, who is tiring, the
+// straight, a photo at the line, the winner
+export function raceCall(R, slot = 0) {
+  const H = R?.horses || []; if (!H.length) return '';
+  const up = s => String(s || '').toUpperCase(), ord = H.slice().sort((a, b) => b.x - a.x), lead = ord[0], second = ord[1], left = R.len - lead.x;
+  if (R.done) { const w = R.order?.[0] || lead; return `${up(w.name)} WINS`; }
+  if (R.t < 2) return "THEY'RE OFF";
+  const gap = second ? lead.x - second.x : 9;
+  if (left < R.len * 0.08) return second && gap < 0.6 ? `A PHOTO AT THE LINE  ${up(lead.name)} AND ${up(second.name)}` : `${up(lead.name)} HAS IT`;
+  const tiring = H.find(h => h !== lead && h.stam <= 0.15), closing = ord.slice(1).sort((a, b) => b.v - a.v)[0];
+  const picks = [`${up(lead.name)} LEADS BY ${gap < 0.5 ? 'A NECK' : gap < 1.5 ? 'A LENGTH' : `${Math.round(gap)} LENGTHS`}`, closing && closing.v > lead.v ? `${up(closing.name)} CLOSING` : null, tiring ? `${up(tiring.name)} TIRING` : null, left < R.len * 0.3 ? 'INTO THE STRAIGHT' : null].filter(Boolean);
+  return picks[Math.abs(slot) % picks.length];
+}
 export const paysWord = o => { const m = o + 1; return `pays ×${Number.isInteger(m) ? m : m.toFixed(1)}`; };   // Build 531 (Cillian: the fraction): 7/2 is 7 won for 2 staked, the stake back too: ×4.5
 // Build 480: the bookie: a bet to win on any horse in a race not yet run, at the board's odds; paid when the race is run
 // Build 496: the tote takes bets from owners: a horse of your own first (Cillian: walk in and watch any time; bet and race once you have the horse)

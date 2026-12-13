@@ -5527,6 +5527,16 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 535: the race call reads the running', async () => {
+  const RA = await import('../src/races.js'), H = (xs, extra = {}) => xs.map((x, i) => ({ name: ['Ember', 'Sorrel', 'Tallow'][i], x, v: 1, stam: 1, ...extra }));
+  assert.equal(RA.raceCall({ len: 300, t: 1, horses: H([3, 2, 1]) }), "THEY'RE OFF");
+  assert.equal(RA.raceCall({ len: 300, t: 10, horses: H([30, 20, 10]) }, 0), 'EMBER LEADS BY 10 LENGTHS');
+  assert.equal(RA.raceCall({ len: 300, t: 10, horses: H([30, 29.8, 10]) }, 0), 'EMBER LEADS BY A NECK');
+  const h = H([30, 20, 10]); h[1].v = 3; assert.equal(RA.raceCall({ len: 300, t: 10, horses: h }, 1), 'SORREL CLOSING');
+  const t = H([30, 20, 10]); t[2].stam = 0.1; assert.ok(RA.raceCall({ len: 300, t: 10, horses: t }, 1) === 'TALLOW TIRING');
+  assert.equal(RA.raceCall({ len: 300, t: 40, horses: H([290, 289.7, 200]) }), 'A PHOTO AT THE LINE  EMBER AND SORREL'); assert.equal(RA.raceCall({ len: 300, t: 40, horses: H([290, 280, 200]) }), 'EMBER HAS IT');
+  assert.equal(RA.raceCall({ len: 300, t: 50, done: true, horses: H([300, 299, 200]), order: [{ name: 'Ember' }] }), 'EMBER WINS'); assert.equal(RA.raceCall(null), '');
+});
 await test('Build 534: the view is told which horses carry your bets', async () => {
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), r = fs.readFileSync(new URL('../src/render/race.js', import.meta.url), 'utf8');
   assert.ok(g.includes('bets: this.betRefs(SV)') && g.includes('bets: this.betRefs(Rc.R)'), 'both views get the bets'); assert.ok(r.includes("opts.bets?.includes(h.ref)"), 'the view marks them');
