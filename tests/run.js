@@ -5527,6 +5527,14 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 530: a click on a seat sits you there if you can reach it and it is free; far off or taken, a word and no move', async () => {
+  const CRm = await import('../src/course.js'), s = arm(newFarm(5)), M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; CRm.goConcourse(s); CRm.toTerrace(s);
+  const St = CRm.COURSE.stand, free = CRm.seatsOf().find(q => !CRm.crowdSeats().has(CRm.seatKey(q))); assert.ok(free, 'a free seat');
+  s.player.x = free.x + 8; s.player.y = St.front; const far = CRm.sitAt(s, free.x, free.y); assert.ok(!far.ok && /Walk up/.test(far.msg), 'too far: told'); assert.ok(!CRm.isSeated(s.player));
+  s.player.x = free.x; s.player.y = St.front; const r = CRm.sitAt(s, free.x, free.y); assert.ok(r.ok, r.msg); assert.equal(s.player.x, free.x); assert.equal(s.player.y, free.y, 'that seat, not another');
+  CRm.standUp(s); const taken = CRm.seatsOf().find(q => CRm.crowdSeats().has(CRm.seatKey(q))); s.player.x = taken.x; s.player.y = St.front; const t = CRm.sitAt(s, taken.x, taken.y); assert.ok(!t.ok && /taken/.test(t.msg)); assert.ok(!CRm.isSeated(s.player));
+  const src = (await import('node:fs')).readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(src.includes("this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.exchange.door.x)"), 'the Exchange door checks the room'); assert.ok(src.includes("(this.state.market.room === 'square' || CZ.inCellar(this.state) || CZ.inVault(this.state)) && !this.stairs) {"), 'the cellar door checks the room');
+});
 await test('Build 513: the crates are wider than tall, small and big', async () => {
   const SP = await import('../src/render/sprites.js').catch(() => null); if (!SP) return;
   let ok = true; try { const a = SP.crateSprite(0, true, 0), b = SP.crateSprite(1, true, 1); ok = a.width === 20 && a.height === 16 && b.width === 22 && b.height === 20; } catch { return; }   // no canvas here: nothing to check

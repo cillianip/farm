@@ -82,6 +82,13 @@ export function sitDown(state, nearX, taken = new Set()) {
   const seat = free.sort((a, b) => (Math.abs(a.x - nearX) + Math.abs(a.y - p.y) * 0.5) - (Math.abs(b.x - nearX) + Math.abs(b.y - p.y) * 0.5))[0]; if (!seat) return fail('The stand is full');
   p.sit = `stand:${seatKey(seat)}`; p.x = seat.x; p.y = seat.y; p.dir = 'up'; return { ok: true, msg: '' };
 }
+// Build 530 (Cillian: clicking a seat did nothing, or jumped him into the seats): the seat clicked, if it is within reach and free
+export function sitAt(state, x, y, taken = new Set()) {
+  const p = state.player, seats = seatsOf(), seat = seats.find(q => Math.abs(q.x - x) < 0.5 && Math.abs(q.y - y) < 0.6); if (!seat) return sitDown(state, x, taken);
+  if (Math.hypot(p.x - seat.x, p.y - seat.y) > 2.2) return fail('Walk up to the row and press E, or click a seat beside you');
+  if (crowdSeats().has(seatKey(seat)) || taken.has(seatKey(seat))) return fail('That seat is taken: pick a free one');
+  p.sit = `stand:${seatKey(seat)}`; p.x = seat.x; p.y = seat.y; p.dir = 'up'; return { ok: true, msg: '' };
+}
 export function standUp(state) { const p = state.player; if (!isSeated(p)) return; p.sit = null; const mid = (S0.aisle.x0 + S0.aisle.x1) / 2; if (Math.abs(p.x - mid) <= 2.5) p.x = mid; else p.y = S0.front - 0.22; }   // Build 488: up onto the stair from a seat beside it, else down to the front rail   // down to the rail in front   // down the steps to the front of the stand... from any row, out to the aisle below
 // a word or two at the gate while the field settles: the starter, then a rider
 const STARTER = ['Under orders. Hold her till the flag.', 'Walk them in. No jumping the start.', 'Line up, line up. Eyes on me.', 'Soft going today: mind your horse.', 'Keep your lines on the bend.'];
