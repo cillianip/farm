@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 512, lines: ["The horse's head rounder, and her eye dark: no more white stare"] },
   { build: 511, lines: ["The horse a little wider, so her head has room; finer hooves; more mane"] },
   { build: 510, lines: ["The horses drawn again: a long head with the jaw and the squared muzzle, the", "mane along an arched neck, a full tail curving to a flick, legs that narrow", "to the fetlock and flare into the hoof"] },
   { build: 509, lines: ["The way to the stand, made plain: the stadium's arch on the square stands open", "with the concourse lit inside; in the concourse a red mat with an arrow lies", "at the foot of each doorway out, the word hung in it; a word on coming in"] },
