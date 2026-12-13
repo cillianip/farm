@@ -5527,6 +5527,16 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 541: the Cup waits for a seat in the stand, is presented, and stands at her stable', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6;
+  const sp = Object.keys(s.species)[0], h = { look: 0, born: 0, name: 'Dusty Rose', genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: sp, q: 2 }, rec: { runs: 2, wins: 2, places: 0, sk: 0, pts: 6, sWins: 2 } }, h2 = { look: 1, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: sp, q: 1 } };
+  tile(X + 3, Y + 3).obj = { kind: 'stable', horses: [h2] }; tile(X + 6, Y + 3).obj = { kind: 'stable', horses: [h] };
+  s.minutes = (7 - 1) * 1440 + 22 * 60; RA.refreshStables(s); const r = S.sleep(s), town = ((r.report || r).notes?.town || []).join(' | '); assert.equal(S.dayOf(s), 8); assert.ok(/Spring Cup is yours: take a seat/.test(town), town);
+  const c = RA.pendingCup(s); assert.ok(c && c.yours && c.name === 'Dusty Rose' && c.tag === h.tag && !c.presented, JSON.stringify(c));
+  const p = RA.presentCup(s); assert.ok(p.ok && /Spring Cup, presented/.test(p.msg), p.msg); assert.ok(!RA.pendingCup(s)); assert.ok(c.presented);
+  assert.equal((tile(X + 6, Y + 3).obj.cups || []).length, 1, 'at her stable'); assert.ok(!tile(X + 3, Y + 3).obj.cups, 'not the other'); assert.equal(tile(X + 6, Y + 3).obj.cups[0].season, 'Spring');
+  assert.ok(!RA.presentCup(s).ok, 'nothing left to present');
+});
 await test('Build 540: a plain horse is worth about her price, a champion with a record about five times', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)), w = (g, rec) => RA.horseWorth(s, { born: 0, genes: { speed: g, stamina: g, temper: 0.5 }, rec });
   const P = CONFIG.horses.horsePrice; assert.ok(Math.abs(w(0.5) - P) < P * 0.1, `${w(0.5)} about ${P}`); assert.ok(w(0.7) > w(0.5)); const champ = w(1, { runs: 6, wins: 5, places: 1 }); assert.ok(champ > 4 * P && champ < 7 * P, `${champ}`);

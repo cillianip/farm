@@ -3808,6 +3808,7 @@ export class UI {
     const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Stable', body => {
       const v = S.stableView(s, x, y);
+      if (o.cups?.length) body.appendChild(el('div', 'pc-note good', `★ ${o.cups.map(c => `The ${esc(c.season)} Cup · ${esc(c.name)}`).join(' · ')}`));   /* Build 541 */
       body.appendChild(el('div', 'pc-sec', `Horses · ${v.horses} / ${HR.perStable}`));
       const row = el('div', 'hen-row'); if (!v.horses) row.appendChild(el('div', 'muted', 'No horses yet: mares and stallions come from the catalogue. Click the stable with one to move it in.'));
       o.horses.forEach((h, hi) => { const card = el('div', 'hen-card horse-card'), cv = document.createElement('canvas'); cv.width = 36; cv.height = 26; const cx = cv.getContext('2d'), img = horseSprite(h.look || 0, 0, h.foal ? 'foal' : 'mare'); cx.imageSmoothingEnabled = false; cx.drawImage(img, h.foal ? 8 : 0, h.foal ? 5 : 0); cv.style.width = '72px'; cv.style.height = '52px';   /* Build 503: the new size */ card.appendChild(cv);

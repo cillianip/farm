@@ -1087,6 +1087,15 @@ export function topHorseSprite(look = 0, frame = 0, silks = '#f0c040') {
 export const horseIcon = (kind = 'mare', look = 0) => sprite(`horse-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(horseSprite(look, 0, kind === 'foal' ? 'foal' : 'mare'), 0, kind === 'foal' ? 0 : 2, 16, kind === 'foal' ? 15 : 12); });   // Build 503: the new shapes (511: 36×26, the foal 20×19)
 // Build 477: the stable on four tiles (34×46): timber boards, a slate roof, two stalls with half doors, a horseshoe over
 // them; `feed` shows grain in the trough
+// Build 541: the season's Cup, 12×12 gold
+export function cupSprite() {
+  return sprite('cup', 12, 12, P => {
+    const g = '#e2b53a', hi = '#f7dd7a', lo = '#a67c1c', dk = '#5a4210';
+    P.rect(2, 0, 8, 1, hi); P.rect(1, 1, 10, 4, g); P.rect(2, 5, 8, 1, g); P.rect(3, 6, 6, 1, lo); P.rect(4, 7, 4, 1, lo);
+    P.rect(2, 1, 1, 3, hi); P.rect(9, 1, 1, 4, lo); P.rect(0, 1, 1, 3, lo); P.rect(11, 1, 1, 3, lo); P.rect(0, 4, 2, 1, lo); P.rect(10, 4, 2, 1, lo);
+    P.rect(5, 8, 2, 1, g); P.rect(4, 9, 4, 1, g); P.rect(3, 10, 6, 1, lo); P.rect(3, 11, 6, 1, dk);
+  });
+}
 export function stableSprite(feed = 0) {
   return sprite(`stable${feed ? 1 : 0}`, 34, 46, P => {
     const wood = '#8a6238', woodHi = '#a87c4c', woodLo = '#64452a', trim = '#efe6d6', roof = '#55606a', roofHi = '#7a858f', roofLo = '#3e474f', dark = '#241a14', stone = '#8a8478', stoneLo = '#6a655c', door = '#b08a52', doorLo = '#7e5e34';
