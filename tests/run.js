@@ -5527,6 +5527,13 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 543: a race carries your horse\'s class for the view; the host tells friends at the course of the podium', async () => {
+  const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)); s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
+  const h = { look: 0, born: 0, cls: 'county', genes: { speed: 0.8, stamina: 0.8, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  const r = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'open').id, 0, null, true); assert.ok(r.ok, r.msg); assert.equal(r.race.yourCls, 'County'); const w = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'town').id, null); assert.ok(w.ok); assert.equal(w.race.yourCls, null, 'none when watching');
+  const fs = await import('node:fs'), c = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(c.includes("m.t === 'podium'") && c.includes('sendPodium(c)') && g.includes('this.coop.sendPodium(c)') && g.includes('if (guest) return;'), 'sent to friends at the course; a guest only watches');
+});
 await test('Build 542: the podium scene captions every moment; the game runs it on coming into the course', async () => {
   const PD = await import('../src/render/podium.js'); assert.ok(PD.PODIUM_LEN >= 12);
   const c = { season: 'Spring', name: 'Dusty Rose', pts: 9, look: 0, second: { name: 'Ember', stable: 'Hollow Oak', look: 1, silks: '#2f6f3e' }, third: { name: 'Flint', stable: 'Larkspur Lodge', look: 2, silks: '#8b4fa8' } };

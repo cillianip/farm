@@ -10,7 +10,7 @@ import { hashString } from './rng.js';
 import { earn, formatMoney } from './economy.js';
 import { addItem, hasRoom } from './items.js';   // Build 542: the Cup in a pocket
 import { dayOf, weatherToday } from './sim.js';
-import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest, horseName, stableTiles } from './horses.js';
+import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest, horseName, stableTiles, horseRef } from './horses.js';
 import { gateTalk } from './course.js';   // Build 484
 
 const RC = () => CONFIG.races;
@@ -18,7 +18,7 @@ const fail = msg => ({ ok: false, msg });
 const r2 = v => Math.round(v * 100) / 100;
 const roll = (key, k) => hashString(`${key}:${k}`) % 10000 / 10000;
 export const STABLES = [{ id: 'oak', name: 'Hollow Oak', silks: '#2f6f3e' }, { id: 'mill', name: 'Millbrook', silks: '#2b4f9e' }, { id: 'grey', name: 'Greyfield', silks: '#7a7a86' }, { id: 'vane', name: 'Vane & Sons', silks: '#b8322a' }, { id: 'lark', name: 'Larkspur Lodge', silks: '#8b4fa8' }];
-const NAMES = ['Ember', 'Quickwater', 'Marigold', 'Tallow', 'Nightjar', 'Brambling', 'Hearth', 'Sixpence', 'Whistler', 'Coppice', 'Larkrise', 'Dunlin', 'Sorrel', 'Tinder', 'Flint', 'Harrier', 'Bellwether', 'Saltmarsh', 'Kestrel', 'Gloaming', 'Thistledown', 'Ironside', 'Wren', 'Lantern', 'Cinder', 'Moorhen', 'Fathom', 'Greylag', 'Tansy', 'Stormcock'];
+const NAMES = ['Ember', 'Quickwater', 'Marigold', 'Tallow', 'Nightjar', 'Brambling', 'Hearth', 'Sixpence', 'Whistler', 'Coppice', 'Larkrise', 'Dunlin', 'Sorrel', 'Tinder', 'Flint', 'Harrier', 'Bellwether', 'Saltmarsh', 'Kestrel', 'Gloaming', 'Thistledown', 'Ironside', 'Wren', 'Lantern', 'Cinder', 'Moorhen', 'Fathom', 'Greylag', 'Tansy', 'Stormcock', 'Pipit', 'Oakum', 'Redwing', 'Juniper', 'Halyard', 'Teasel'];
 // Build 539 (Cillian: classes, told apart): three classes, Town, County and the Open. Every meeting runs one race of
 // each (the distances come round), the rivals bred to the class's band, fee and purse × its mult, the stand fuller for
 // the better class. A horse of yours runs in her class or above, never below; two wins in her class and she goes up,
@@ -72,7 +72,7 @@ export function refreshStables(state) {
     const P = q => q.yours || q.h.sk === R.lastSk ? (q.h.pts || 0) : 0, Wn = q => q.yours || q.h.sk === R.lastSk ? (q.h.wins || 0) : 0, ranked = R.stables.flatMap((st, i) => st.horses.map(h => ({ h, st: STABLES[i] }))).concat(mine).sort((a, b) => P(b) - P(a) || Wn(b) - Wn(a)), all = ranked.filter(q => P(q) > 0); if (all.length) { const c = { sk: R.lastSk, season: seasonNameOf(R.lastSk), name: all[0].h.name, stable: all[0].st.name, pts: all[0].h.pts || 0, yours: !!all[0].yours, tag: all[0].h.tag, look: all[0].h.look || 0, second: placed(ranked[1]), third: placed(ranked[2]) };   /* Build 542: the next two in the table stand beside you */ (R.champions || (R.champions = [])).push(c); if (c.yours) (R.cups || (R.cups = [])).push(c); } }   // Build 493: a season ends: its champion is written down
   R.lastSk = sk;
   R.stables.forEach((st, si) => st.horses.forEach((h, k) => { if (h.born != null && day - h.born >= (h.retires || 90)) { const n = st.n ?? 3; st.n = n + 1; R.gone = (R.gone || []).concat([`${h.name} of ${STABLES[si].name}`]).slice(-5); st.horses[k] = mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 10), h.cls); } }));
-  R.stables.forEach((st, si) => { for (const c of CLASSES().slice(1)) { let guard = 0; while (st.horses.filter(h => h.cls === c.id).length < RC().perClass && guard++ < 10) { const n = st.n ?? 3; st.n = n + 1; st.horses.push(mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 40), c.id)); } } });   // Build 539: each stable keeps horses of every class (an old save gets them here)
+  R.stables.forEach((st, si) => { for (const c of CLASSES().slice(1)) { let guard = 0; while (st.horses.filter(h => h.cls === c.id).length < RC().perClass && guard++ < 10) { const n = st.n ?? 3; st.n = n + 1; st.horses.push(mkRival(seed, st.id, 15 + si * 4 + (n - 3), n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 40), c.id)); } } });   // Build 539: each stable keeps horses of every class (an old save gets them here)
   return R;
 }
 // Build 541 (Cillian: the Cup as a moment, not a line): a Cup of yours waits until you take a seat in the stand; there
@@ -210,7 +210,7 @@ export function enterHorse(state, raceId, i, jockeyId = null) {
   if (h.foal) return fail('Too young to race: a foal'); const day = dayOf(state), r = raceId === 'gallop' ? { fee: 0 } : meeting(state).find(c => c.id === raceId); if (!r) return fail(''); if (r.cls && classIdx(r.cls) < horseClass(state, h)) return fail(`${horseName(state, h)} is ${className(state, h)} class now: the ${r.clsName} race is below her`); if (r.ran) return fail('That race has been run today');
   const E = entriesToday(state); if (E.some(e => e.i === i && e.raceId !== 'gallop') && raceId !== 'gallop') return fail('She is entered already: one race a day'); if (h.ran === day && raceId !== 'gallop') return fail('She has run today: one race a day'); if (E.some(e => e.raceId === raceId && raceId !== 'gallop')) return fail('You have a horse in that race already');
   const J = jockeyId ? jockeyOf(jockeyId, state) : null; if (jockeyId && !J) return fail(''); const cost = (r.fee || 0) + (J?.fee || 0); if (state.money < cost) return fail(`That is ${formatMoney(cost)} to enter${J ? ', with his fee' : ''}`);
-  state.money = r2(state.money - cost); const entry = { raceId, i, jockey: J ? J.id : null, paid: cost, name: horseName(state, h) }; if (raceId !== 'gallop') E.push(entry);
+  state.money = r2(state.money - cost); const entry = { raceId, i, jockey: J ? J.id : null, paid: cost, name: horseName(state, h), ref: horseRef(state, h) }; if (raceId !== 'gallop') E.push(entry);
   return { ok: true, msg: '', entry };
 }
 export const withdraw = (state, entry) => { const E = entriesToday(state), k = E.indexOf(entry); if (k >= 0) E.splice(k, 1); if (entry.paid) state.money = r2(state.money + entry.paid); };
@@ -239,7 +239,7 @@ export function startRace(state, raceId, i, jockeyId = null, paid = false, lead 
   const horses = race.field.map((r, k) => ({ ...mk(r.genes, r.arc || 1, false, r.name, r.stable.silks, r.id), plan: { early: roll(`plan${day}:${r.id}`, 'early') * 3, kick: 0.55 + roll(`plan${day}:${r.id}`, 'kick') * 0.3, keep: 0.25 + roll(`plan${day}:${r.id}`, 'keep') * 0.3 } }));
   if (h) { const me = mk(h.genes, feedFactor(state, h) * (horsePastBest(state, h) ? RC().oldShow : 1), true, horseName(state, h), '#f0c040', null); if (J) { me.auto = true; me.plan = jockeyPlan(J, `jockey${day}:${J.id}:${i}`); } horses.push(me); }
   const talk = gateTalk(`talk${day}:${raceId}:${i}`, jockeysOf(state)[hashString(`who${day}${raceId}`) % 6]?.name);   // Build 484: a word at the gate while the field settles (485: the off after `offIn` seconds, so the stand can fill; 488: for every race)
-  return { ok: true, msg: '', race: { id: race.id, cls: race.cls, clsName: race.clsName, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: -(lead ?? (h ? RC().offIn : 6)) - 3, talk, horses, you: h ? horses.length - 1 : -1, hi: h ? i : null, jockey: J ? J.id : null, done: false, order: null, soft } };
+  return { ok: true, msg: '', race: { id: race.id, cls: race.cls, clsName: race.clsName, yourCls: h ? className(state, h) : null, name: race.name, len: race.len, going: race.going, fee: race.fee, purse: race.purse, t: -(lead ?? (h ? RC().offIn : 6)) - 3, talk, horses, you: h ? horses.length - 1 : -1, hi: h ? i : null, jockey: J ? J.id : null, done: false, order: null, soft } };
 }
 // a step of the race: you push or settle; each rival rides to its plan; cover behind another horse spares stamina
 export function stepRace(R, push, dt) {

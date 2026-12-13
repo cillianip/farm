@@ -314,6 +314,7 @@ export class Coop {
   cutSkip(slot, kind) {
     if (this.role !== 'host' || !['arrival', 'train'].includes(kind)) return; const V = this.cutVotes || (this.cutVotes = new Map()), s = V.get(kind) || new Set(); s.add(slot); V.set(kind, s); this.cutCheck();
   }
+  sendPodium(c) { for (const l of this.guests) l.send({ t: 'podium', c, owner: this.game.state.player.name || 'Host', look: playerLook() }); }   // Build 543
   cutCheck() { for (const [kind, s] of this.cutVotes || []) if (s.size >= 1 + this.ctxs.length) { this.cutVotes.delete(kind); for (const l of this.guests) l.send({ t: 'cutend', kind }); this.game.cutEndAll(kind); } }
   // ---------- Build 381: the freight run together ----------
   // One vehicle and one driver. Whoever stands by it when it sets off rides along and sees the road as it is driven (the
@@ -501,6 +502,7 @@ export class Coop {
     if (m.t === 'point') { if (this.visiting && Number.isFinite(m.x) && Number.isFinite(m.y)) this.game.pointTo = { x: m.x, y: m.y, until: performance.now() + 60000 }; return; }   // Build 471: Show me, from the problems list, on the guest's own screen
     if (m.t === 'fr') { if (this.visiting) this.game.runMsg(m); return; }   // Build 381: the freight run
     if (m.t === 'cutend') { if (this.visiting) this.game.cutEndAll(m.kind); return; }   // Build 387
+    if (m.t === 'podium') { if (this.visiting && ['course', 'concourse'].includes(this.game.state.market?.room)) this.game.startPodium({ ...m.c, owner: m.owner, ownerLook: m.look }, true); return; }   // Build 543: a friend at the course sees the Cup presented too
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
     if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }

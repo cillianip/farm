@@ -7,12 +7,12 @@ import { drawText } from './font.js';
 import { HORSE_WALK_FRAMES } from '../horses.js';
 export const PODIUM_LEN = 15;
 export function drawPodium(ctx, vw, vh, t, c, name = 'farmer', look = null) {
-  const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u);
+  const u = CONFIG.scale * 1.25, W = Math.ceil(vw / u), H = Math.ceil(vh / u);   // Build 543: a touch closer
   const R = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
   const img = (im, x, y) => ctx.drawImage(im, Math.round(x) * u, Math.round(y) * u, im.width * u, im.height * u);
   const fig = (dir, frame, pose) => look == null ? playerSprite(dir, frame, pose) : farmerSprite(look, dir, frame, pose);
   const ease = (a, b, k) => a + (b - a) * (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
-  const gy = Math.round(H * 0.6), sy0 = gy - 44, cheer = t > 8.6 && t < 13.2;   // the lawn's top; the stand's foot
+  const gy = Math.round(H * 0.64), sy0 = gy - 44, cheer = t > 8.6 && t < 13.2;   // the lawn's top; the stand's foot
   for (let i = 0; i < 5; i++) R(0, Math.floor(i * sy0 / 5), W, Math.ceil(sy0 / 5) + 1, ['#7fb6e6', '#8fc0ea', '#9fcaee', '#afd4f2', '#bfdef6'][i]);
   R(0, sy0, W, gy - sy0, '#8a8a90'); R(0, sy0, W, 2, '#b8b8c0'); R(0, gy - 4, W, 4, '#5e5e66');   // the stand behind, rows of crowd on it
   for (let r = 0; r < 4; r++) { const ry = sy0 + 5 + r * 7; R(0, ry + 5, W, 2, '#6e6e76'); for (let x = 2; x < W; x += 4) { const h = (x * 7 + r * 13) % 11, col = ['#e8c070', '#d05050', '#5080d0', '#f0f0f0', '#60a860', '#303030', '#e0a0c0', '#c08040'][(x + r * 3) % 8], up = cheer && (x + r + Math.floor(t * 6)) % 3 === 0 ? -1 : 0; R(x, ry + up + (h % 2), 3, 4, col); R(x + 1, ry - 1 + up + (h % 2), 1, 1, '#f1c7a1'); } }
