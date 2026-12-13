@@ -5527,6 +5527,9 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 531: the odds say what they pay', async () => {
+  const RA = await import('../src/races.js'); assert.equal(RA.paysWord(3.5), 'pays ×4.5'); assert.equal(RA.paysWord(2), 'pays ×3'); assert.equal(RA.paysWord(12), 'pays ×13'); assert.equal(RA.oddsText(3.5), '7/2');
+});
 await test('Build 530: a click on a seat sits you there if you can reach it and it is free; far off or taken, a word and no move', async () => {
   const CRm = await import('../src/course.js'), s = arm(newFarm(5)), M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; CRm.goConcourse(s); CRm.toTerrace(s);
   const St = CRm.COURSE.stand, free = CRm.seatsOf().find(q => !CRm.crowdSeats().has(CRm.seatKey(q))); assert.ok(free, 'a free seat');

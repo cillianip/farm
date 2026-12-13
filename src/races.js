@@ -113,6 +113,7 @@ export function meeting(state) {
 export const oddsNum = p => Math.max(1, Math.round((1 / Math.max(0.02, p) - 1) * 2) / 2);
 export const oddsText = o => o === Math.floor(o) ? `${o}/1` : `${o * 2}/2`;   // Build 492: the board's way of writing a price, for bets too
 export const oddsWord = p => oddsText(oddsNum(p));
+export const paysWord = o => { const m = o + 1; return `pays ×${Number.isInteger(m) ? m : m.toFixed(1)}`; };   // Build 531 (Cillian: the fraction): 7/2 is 7 won for 2 staked, the stake back too: ×4.5
 // Build 480: the bookie: a bet to win on any horse in a race not yet run, at the board's odds; paid when the race is run
 // Build 496: the tote takes bets from owners: a horse of your own first (Cillian: walk in and watch any time; bet and race once you have the horse)
 export const ownsHorse = state => { const F = state.forklift; if (F?.thing?.kind === 'horses' && F.thing.bs?.length) return true; for (const t of state.world?.tiles || []) if (t.obj?.kind === 'stable' && t.obj.horses?.length) return true; return false; };
