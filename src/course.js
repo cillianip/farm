@@ -49,7 +49,9 @@ export const COURSE = {
   ale: { price: 3, thirst: 40, food: 5 },   // Build 499: the bar sells one thing, a mug of ale, as an item (the pies and tea are gone)
 };
 // the crowd: most seats taken by the town, the same faces every day (by the seat), gaps left for you and your friends
-export const crowdAt = (x, y, row) => { const h = hashString(`crowd${x},${row}`); return h % 100 < 68 ? { look: h % 14 } : null; };
+// Build 532: the crowd changes with the day and comes and goes with the meeting: `day` seeds it, `fill` is how many of a
+// hundred seats are taken (races.js crowdFill: a few idlers on a quiet day, filling before the first race, home after the last)
+export const crowdAt = (x, y, row, day = 0, fill = 68) => { const h = hashString(day ? `crowd${x},${row},${day}` : `crowd${x},${row}`); return h % 100 < fill ? { look: h % 14 } : null; };   // day 0: the old crowd, so older tests hold
 const S0 = COURSE.stand;
 const SOLID = [
   { x: S0.x0, y: S0.rows[0] - 0.5, w: S0.aisle.x0 - S0.x0, h: S0.rows[S0.rows.length - 1] - S0.rows[0] + 0.9 }, { x: S0.aisle.x1, y: S0.rows[0] - 0.5, w: S0.x1 - S0.aisle.x1, h: S0.rows[S0.rows.length - 1] - S0.rows[0] + 0.9 },   // the benches either side of the stair: sat in, not walked over
@@ -75,18 +77,18 @@ export function leaveCourse(state, at) {
 // the seats: a row of benches, a seat a tile, the crowd's taken
 export const seatsOf = () => S0.rows.flatMap((y, r) => Array.from({ length: S0.x1 - S0.x0 }, (_, k) => S0.x0 + k).filter(x => x < S0.aisle.x0 || x >= S0.aisle.x1).map(x => ({ x: x + 0.5, y: y + 0.1, row: r })));   // Build 488: none on the stair
 export const seatKey = q => `${q.x},${q.y}`;
-export const crowdSeats = () => { const out = new Set(); for (const q of seatsOf()) if (crowdAt(q.x, q.y, q.row)) out.add(seatKey(q)); return out; };
+export const crowdSeats = (day = 0, fill = 68) => { const out = new Set(); for (const q of seatsOf()) if (crowdAt(q.x, q.y, q.row, day, fill)) out.add(seatKey(q)); return out; };
 export const isSeated = p => typeof p?.sit === 'string' && p.sit.startsWith('stand:');
-export function sitDown(state, nearX, taken = new Set()) {
-  const p = state.player, crowd = crowdSeats(), free = seatsOf().filter(q => !crowd.has(seatKey(q)) && !taken.has(seatKey(q)));
+export function sitDown(state, nearX, taken = new Set(), crowd = crowdSeats()) {
+  const p = state.player, free = seatsOf().filter(q => !crowd.has(seatKey(q)) && !taken.has(seatKey(q)));
   const seat = free.sort((a, b) => (Math.abs(a.x - nearX) + Math.abs(a.y - p.y) * 0.5) - (Math.abs(b.x - nearX) + Math.abs(b.y - p.y) * 0.5))[0]; if (!seat) return fail('The stand is full');
   p.sit = `stand:${seatKey(seat)}`; p.x = seat.x; p.y = seat.y; p.dir = 'up'; return { ok: true, msg: '' };
 }
 // Build 530 (Cillian: clicking a seat did nothing, or jumped him into the seats): the seat clicked, if it is within reach and free
-export function sitAt(state, x, y, taken = new Set()) {
-  const p = state.player, seats = seatsOf(), seat = seats.find(q => Math.abs(q.x - x) < 0.5 && Math.abs(q.y - y) < 0.6); if (!seat) return sitDown(state, x, taken);
+export function sitAt(state, x, y, taken = new Set(), crowd = crowdSeats()) {
+  const p = state.player, seats = seatsOf(), seat = seats.find(q => Math.abs(q.x - x) < 0.5 && Math.abs(q.y - y) < 0.6); if (!seat) return sitDown(state, x, taken, crowd);
   if (Math.hypot(p.x - seat.x, p.y - seat.y) > 2.2) return fail('Walk up to the row and press E, or click a seat beside you');
-  if (crowdSeats().has(seatKey(seat)) || taken.has(seatKey(seat))) return fail('That seat is taken: pick a free one');
+  if (crowd.has(seatKey(seat)) || taken.has(seatKey(seat))) return fail('That seat is taken: pick a free one');
   p.sit = `stand:${seatKey(seat)}`; p.x = seat.x; p.y = seat.y; p.dir = 'up'; return { ok: true, msg: '' };
 }
 export function standUp(state) { const p = state.player; if (!isSeated(p)) return; p.sit = null; const mid = (S0.aisle.x0 + S0.aisle.x1) / 2; if (Math.abs(p.x - mid) <= 2.5) p.x = mid; else p.y = S0.front - 0.22; }   // Build 488: up onto the stair from a seat beside it, else down to the front rail   // down to the rail in front   // down the steps to the front of the stand... from any row, out to the aisle below

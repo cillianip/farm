@@ -113,6 +113,9 @@ export function meeting(state) {
 export const oddsNum = p => Math.max(1, Math.round((1 / Math.max(0.02, p) - 1) * 2) / 2);
 export const oddsText = o => o === Math.floor(o) ? `${o}/1` : `${o * 2}/2`;   // Build 492: the board's way of writing a price, for bets too
 export const oddsWord = p => oddsText(oddsNum(p));
+// Build 532: how full the stand is, in seats of a hundred: a few idlers on a day with no meeting, filling before the first
+// race, fullest while the meeting runs, nearly empty once the last race is run (the crowd goes home)
+export const crowdFill = state => { if (!meetingOn(state)) return 22; const M = meeting(state); return M.every(r => r.ran) ? 10 : M.some(r => r.ran) ? 74 : 56; };
 export const paysWord = o => { const m = o + 1; return `pays ×${Number.isInteger(m) ? m : m.toFixed(1)}`; };   // Build 531 (Cillian: the fraction): 7/2 is 7 won for 2 staked, the stake back too: ×4.5
 // Build 480: the bookie: a bet to win on any horse in a race not yet run, at the board's odds; paid when the race is run
 // Build 496: the tote takes bets from owners: a horse of your own first (Cillian: walk in and watch any time; bet and race once you have the horse)

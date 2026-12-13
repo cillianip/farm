@@ -5527,6 +5527,13 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 532: the stand\'s crowd fills for the meeting and goes home after the last race, and changes with the day', async () => {
+  const RA = await import('../src/races.js'), CRm = await import('../src/course.js'), s = arm(newFarm(5)); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  while (RA.meetingOn(s)) s.minutes += 1440; const quiet = RA.crowdFill(s); s.minutes += 1440; assert.ok(RA.meetingOn(s)); const before = RA.crowdFill(s);
+  const M = RA.meeting(s); RA.ensureRaces(s).ran[`${S.dayOf(s)}:${M[0].id}`] = true; const during = RA.crowdFill(s); for (const r of M) RA.ensureRaces(s).ran[`${S.dayOf(s)}:${r.id}`] = true; const after = RA.crowdFill(s);
+  assert.ok(quiet < before && before < during && after < quiet, `${quiet} ${before} ${during} ${after}`);
+  const a = CRm.crowdSeats(1, 68), b = CRm.crowdSeats(2, 68); assert.ok([...a].some(k => !b.has(k)), 'another day, other faces'); assert.equal(CRm.crowdSeats(3, 0).size, 0, 'nobody at fill 0'); assert.equal(CRm.crowdSeats(3, 100).size, CRm.seatsOf().length, 'everyone at 100');
+});
 await test('Build 531: the odds say what they pay', async () => {
   const RA = await import('../src/races.js'); assert.equal(RA.paysWord(3.5), 'pays ×4.5'); assert.equal(RA.paysWord(2), 'pays ×3'); assert.equal(RA.paysWord(12), 'pays ×13'); assert.equal(RA.oddsText(3.5), '7/2');
 });

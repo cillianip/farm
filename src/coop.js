@@ -9,6 +9,7 @@ import { Link, packFarm, unpackFarm } from './net.js';
 import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
 import * as CRs from './course.js';   // Build 484
+import { crowdFill } from './races.js';   // Build 532: the stand's crowd of the day
 import { PLAYER_START } from './world.js';
 import { makeInventory } from './items.js';
 import { drainNeeds } from './sim.js';
@@ -211,7 +212,7 @@ export class Coop {
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
       else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
       else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan', 'openCourse', 'openBookie', 'openSnacks'].includes(m.m)) g.ui[m.m]();   // Build 480: the racecourse's office for a guest
-      else if (m.k === 'sit') { const r = g.state.market?.room === 'course' ? (m.y != null ? CRs.sitAt(g.state, +m.x || 0, +m.y || 0, this.seatsTaken()) : CRs.sitDown(g.state, +m.x || 0, this.seatsTaken())) : { ok: false, msg: '' };   /* Build 530: the seat clicked */ if (r.msg) C.link.send({ t: 'toast', msg: r.msg }); if (r.ok) { C.player = g.state.player; C.link.send({ t: 'sat', x: g.state.player.x, y: g.state.player.y, sit: g.state.player.sit }); } }   // Build 484: a guest takes a seat in the stand
+      else if (m.k === 'sit') { const crowd = CRs.crowdSeats(S.dayOf(g.state), crowdFill(g.state)), r = g.state.market?.room === 'course' ? (m.y != null ? CRs.sitAt(g.state, +m.x || 0, +m.y || 0, this.seatsTaken(), crowd) : CRs.sitDown(g.state, +m.x || 0, this.seatsTaken(), crowd)) : { ok: false, msg: '' };   /* Build 530: the seat clicked */ if (r.msg) C.link.send({ t: 'toast', msg: r.msg }); if (r.ok) { C.player = g.state.player; C.link.send({ t: 'sat', x: g.state.player.x, y: g.state.player.y, sit: g.state.player.sit }); } }   // Build 484: a guest takes a seat in the stand
       else if (m.k === 'haggle' && C.place?.at && ['accept', 'counter', 'refuse'].includes(m.act)) this.ui.haggleDo(m.act, m.price);   // Build 290: a guest answers the shopper at the stall
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
     });
