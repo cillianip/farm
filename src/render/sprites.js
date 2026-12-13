@@ -153,17 +153,20 @@ export function wellSprite(frame = 0) {
 // Build 274: the bigger sizes. A big crate stands taller, three slat bands and metal corners; a bulk bin is wide and low on
 // a pallet, steel straps round it. Drawn at their own sizes; crateDims says how much bigger than a crate they stand
 export const CRATE_DIMS = [[20, 18], [20, 23], [27, 19]];
+// Build 513 (Cillian: the crates looked lopsided, and stretched in your arms): drawn square and symmetric, wider than
+// tall, horizontal boards, two steel straps the same distance in from each side, the red band and its chalk mark
+// centred, the straw at the rim; the corner tag is gone. The small crate 20×16, the big one 22×20, the bin 27×19.
+const crateBox = (P, x0, y0, w, h, delivery, straps) => {
+  P.rect(x0, y0, w, h, PAL.wood);
+  for (let y = y0 + 3; y < y0 + h - 1; y += 4) { P.rect(x0, y, w, 1, PAL.woodDark); P.rect(x0, y - 1, w, 1, PAL.woodLight); }   // the boards
+  if (delivery) { const by = y0 + Math.floor(h / 2) - 1; P.rect(x0, by, w, 2, '#c8553d'); P.px(x0 + Math.floor(w / 2) - 1, by, '#f5e6c3'); P.px(x0 + Math.floor(w / 2), by + 1, '#f5e6c3'); }   // the truck's red band, the chalk mark in the middle
+  for (const sx of straps) { P.rect(sx, y0, 2, h, PAL.metalDark); P.rect(sx, y0, 1, h, PAL.metal); }   // the straps
+  P.rect(x0, y0, 1, h, PAL.woodDark); P.rect(x0 + w - 1, y0, 1, h, PAL.woodDark); P.rect(x0, y0 + h - 1, w, 1, PAL.woodDark);   // the edges
+  P.rect(x0 - 1, y0 - 2, w + 2, 2, PAL.woodLight); P.rect(x0 - 1, y0 - 2, w + 2, 1, '#c99a66'); P.rect(x0 - 1, y0, w + 2, 1, PAL.wood);   // the rim, a pixel proud each side
+  P.rect(x0 + 1, y0 - 4, w - 2, 2, '#3a2412'); P.rect(x0 + 1, y0 - 4, w - 2, 1, '#2a1a0c'); for (let x = x0 + 2; x < x0 + w - 2; x += 2) P.px(x + (x % 4 === 0 ? 1 : 0), y0 - 3 + (x % 3 === 0 ? -1 : 0), '#d9b35a');   // inside, the straw
+};
 export function crateSprite(level = 0, delivery = false, size = 0) {
-  if (size === 1) return sprite(`crate${level}${delivery ? 'd' : ''}s1`, 20, 23, P => {
-    P.rect(2, 7, 16, 15, PAL.wood);
-    for (const y of [10, 14, 18]) { P.rect(2, y, 16, 1, PAL.woodDark); P.rect(2, y - 1, 16, 1, PAL.woodLight); }
-    if (delivery) { P.rect(2, 15, 16, 2, '#c8553d'); P.px(9, 15, '#f5e6c3'); P.px(10, 16, '#f5e6c3'); }
-    P.rect(2, 7, 1, 15, PAL.woodDark); P.rect(17, 7, 1, 15, PAL.woodDark); P.rect(2, 22, 16, 1, PAL.woodDark);
-    for (const [x, y, dx, dy] of [[2, 7, 1, 1], [17, 7, -1, 1], [2, 21, 1, -1], [17, 21, -1, -1]]) { P.rect(Math.min(x, x + dx * 2), y, 3, 1, PAL.metal); P.rect(x, Math.min(y, y + dy * 2), 1, 3, PAL.metal); P.px(x + dx, y + dy, PAL.metalDark); }   // metal corners
-    P.rect(1, 4, 18, 3, PAL.woodLight); P.rect(1, 6, 18, 1, PAL.wood); P.rect(1, 4, 18, 1, '#c99a66');
-    P.rect(3, 2, 14, 3, '#3a2412'); P.rect(3, 2, 14, 1, '#2a1a0c'); for (let x = 4; x < 16; x += 2) P.px(x + (x % 4 === 0 ? 1 : 0), 3 + (x % 3 === 0 ? 1 : 0), '#d9b35a');
-    P.px(17, 8, '#e9e2c9'); P.rect(16, 9, 3, 3, '#f5efd8'); P.px(17, 10, PAL.gold);
-  }, 'rgba(40,25,15,0.9)');
+  if (size === 1) return sprite(`crate${level}${delivery ? 'd' : ''}s1`, 22, 20, P => { P.rect(1, 18, 20, 2, 'rgba(40,25,15,0.3)'); crateBox(P, 1, 5, 20, 14, delivery, [5, 15]); }, 'rgba(40,25,15,0.9)');
   if (size === 2) return sprite(`crate${level}${delivery ? 'd' : ''}s2`, 27, 19, P => {
     P.rect(1, 15, 25, 1, PAL.woodLight); P.rect(1, 16, 25, 1, PAL.wood); for (const x of [1, 11, 22]) P.rect(x, 17, 4, 2, PAL.woodDark);   // the pallet
     P.rect(2, 6, 23, 9, PAL.wood); for (let x = 5; x < 24; x += 4) P.rect(x, 6, 1, 9, PAL.woodDark);   // upright boards
@@ -172,20 +175,8 @@ export function crateSprite(level = 0, delivery = false, size = 0) {
     P.rect(2, 6, 1, 9, PAL.woodDark); P.rect(24, 6, 1, 9, PAL.woodDark); P.rect(2, 14, 23, 1, PAL.woodDark);
     P.rect(1, 3, 25, 3, PAL.woodLight); P.rect(1, 5, 25, 1, PAL.wood); P.rect(1, 3, 25, 1, '#c99a66');
     P.rect(3, 1, 21, 3, '#3a2412'); P.rect(3, 1, 21, 1, '#2a1a0c'); for (let x = 4; x < 23; x += 2) P.px(x + (x % 4 === 0 ? 1 : 0), 2 + (x % 3 === 0 ? 1 : 0), '#d9b35a');
-    P.px(24, 7, '#e9e2c9'); P.rect(23, 8, 3, 3, '#f5efd8'); P.px(24, 9, PAL.gold);
   }, 'rgba(40,25,15,0.9)');
-  return sprite(`crate${level}${delivery ? 'd' : ''}`, 20, 18, P => {
-    P.rect(2, 7, 16, 10, PAL.wood);
-    if (delivery) { P.rect(2, 12, 16, 2, '#c8553d'); P.px(9, 12, '#f5e6c3'); P.px(10, 13, '#f5e6c3'); }   // a red band and a chalk mark: the truck's
-    for (const y of [10, 14]) { P.rect(2, y, 16, 1, PAL.woodDark); P.rect(2, y - 1, 16, 1, PAL.woodLight); }
-    P.rect(2, 7, 1, 10, PAL.woodDark); P.rect(17, 7, 1, 10, PAL.woodDark); P.rect(2, 17, 16, 1, PAL.woodDark);
-    P.rect(3, 8, 1, 9, PAL.metalDark); P.rect(16, 8, 1, 9, PAL.metalDark); P.px(3, 9, PAL.metal); P.px(16, 15, PAL.metal);
-    P.px(9, 12, PAL.woodDark); P.px(10, 12, PAL.woodDark);
-    P.rect(1, 4, 18, 3, PAL.woodLight); P.rect(1, 6, 18, 1, PAL.wood); P.rect(1, 4, 18, 1, '#c99a66');     // rim
-    P.rect(3, 2, 14, 3, '#3a2412'); P.rect(3, 2, 14, 1, '#2a1a0c');                                        // inside
-    for (let x = 4; x < 16; x += 2) P.px(x + (x % 4 === 0 ? 1 : 0), 3 + (x % 3 === 0 ? 1 : 0), '#d9b35a');  // straw
-    P.px(17, 7, '#e9e2c9'); P.rect(16, 8, 3, 3, '#f5efd8'); P.px(17, 9, PAL.gold);                          // tag
-  }, 'rgba(40,25,15,0.9)');
+  return sprite(`crate${level}${delivery ? 'd' : ''}`, 20, 16, P => { P.rect(1, 14, 18, 2, 'rgba(40,25,15,0.3)'); crateBox(P, 1, 5, 18, 10, delivery, [4, 14]); }, 'rgba(40,25,15,0.9)');
 }
 // Signpost by the crate: a wide board that actually reads DELIVERY, on a post.
 // flag: a little pennant on the post when the catalogue has something new you can afford.

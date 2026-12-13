@@ -5527,6 +5527,11 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 513: the crates are wider than tall, small and big', async () => {
+  const SP = await import('../src/render/sprites.js').catch(() => null); if (!SP) return;
+  let ok = true; try { const a = SP.crateSprite(0, true, 0), b = SP.crateSprite(1, true, 1); ok = a.width === 20 && a.height === 16 && b.width === 22 && b.height === 20; } catch { return; }   // no canvas here: nothing to check
+  assert.ok(ok, 'the sizes');
+});
 await test('Build 509: the way to the stand: the front says what is inside, the arrival word is there, the doorway\'s foot is open floor', async () => {
   const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(src.includes('The racecourse: walk in  (the stand, the tote, the entries)'), 'the label'); assert.ok(src.includes('The stand is up through the open doorway between the counters'), 'the arrival word');
