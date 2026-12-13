@@ -1138,15 +1138,18 @@ export class Game {
     setTimeout(() => {   // dark, a few breaths of zzz, then the morning comes up slowly behind the report
       // Build 517 (Cillian: the zzz never ended): a fault in the night used to leave the dark up for good, and every later try
       // returned at the `sleeping` guard above. Now the fault goes to the problem report, the dark lifts, and you are told
+      let snap = null;   // Build 527: the farm as it was at bedtime, to go back to if the night fails (Cillian: a refresh showed the next day with the morning's work lost: the autosave had stored a half-done night)
       try {
+        snap = serialize(this.state);
         const m0 = this.state.minutes, report = S.sleep(this.state);
         this.coop?.morning(report, this.state.minutes - m0); this.save();
         fade.classList.remove('on');
         this.sleeping = false;
         this.wakeAfter(report);   // Build 381: one who waited in the cell wakes there
       } catch (e) {
+        try { if (snap) this.state = openSave(snap).state; } catch {}   // Build 527: back to bedtime, nothing half done (opened like a save, so its runtime shape is rebuilt)
         fade.classList.remove('on'); this.sleeping = false; this.coop?.markDirty?.();
-        DIAG.logError(e, `night · ${this.whereNow()}`); this.ui.toast('The night could not pass: something went wrong. Settings → Problem report has the details; please send them');
+        DIAG.logError(e, `night · ${this.whereNow()}`); this.ui.toast('The night could not pass: something went wrong, and the farm is as it was at bedtime. Settings → Problem report has the details; please send them'); this.ui.refresh();
       }
     }, 2400);
   }
@@ -1291,7 +1294,7 @@ export class Game {
     this.coop?.guestTicks(dt);   // Build 284: each co-op guest's work, done here as them
     for (const ev of S.SFX.slice(0, 3)) this.coop?.shareSound(ev.type, ev.x + 0.5, ev.y + 0.5, true);   // Build 284: the farm's own sounds, to guests near them
     for (const ev of S.SFX.splice(0, 3)) { if (!s.market?.at && Math.hypot(ev.x + 0.5 - s.player.x, ev.y + 0.5 - s.player.y) < 9) this.sound.play(ev.type); } if (S.SFX.length > 3) S.SFX.length = 0;
-    if (now - this.lastSave > 30000) this.save();
+    if (now - this.lastSave > 30000 && !this.sleeping) this.save();   /* Build 527: never mid-night */
   }
   // Build 284: the farmer's own work each frame, split out so the host can run it for each co-op guest too (asGuest swaps
   // in their farmer, pockets and hands first). A press held to lift, an action running to its end, the next drop while the
@@ -2298,7 +2301,7 @@ export class Game {
       if (s.riding?.h && !s.forklift?.mounted) {   // Build 477: on horseback: the horse under you, you sat up on her
         const h = s.riding.h, img = horseSprite(h.look || 0, this.moving ? S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4] : 0, 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0, iw = img.width, ih = img.height;
         ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -(iw / 2) * u0, hy - (ih - 1) * u0, iw * u0, ih * u0); } else ctx.drawImage(img, Math.round(hx - (iw / 2) * u0), hy - (ih - 1) * u0, iw * u0, ih * u0); ctx.restore();   // Build 503: her own size
-        py -= 13 * u0;   /* Build 510: the back a row higher */
+        py -= 12 * u0;   /* Build 510: the back a row higher (527: a pixel lower in the saddle, Cillian) */
       }
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
         const F = s.forklift, left = F.face === 'left', jx = this.jolt ? Math.round(Math.sin(this.jolt * 90) * u0) : 0, fx = px + jx;
