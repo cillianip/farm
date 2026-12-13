@@ -3,7 +3,7 @@
 // The bar across the top is the whole race in a line, every horse a mark, and your stamina. A count, then off.
 // Build 479 drew it side on in lanes; Cillian wanted it top down, in a circle, the riders all one look.
 import { drawText, textWidth } from './font.js';
-import { topHorseSprite, cupSprite } from './sprites.js';   // Build 541: the Cup
+import { topHorseSprite } from './sprites.js';
 import { raceCall } from '../races.js';   // Build 535: the race call
 
 const ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
@@ -25,7 +25,7 @@ function strokeOval(ctx, cx, cy, ppu, r, width, colour, dash = null) {
   ctx.moveTo(X(-LS / 2), Y(r)); ctx.lineTo(X(LS / 2), Y(r)); ctx.arc(X(LS / 2), Y(0), r * ppu, Math.PI / 2, -Math.PI / 2, true); ctx.lineTo(X(-LS / 2), Y(-r)); ctx.arc(X(-LS / 2), Y(0), r * ppu, -Math.PI / 2, Math.PI / 2, true); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
 }
 export function drawRace(ctx, vw, vh, R, now, opts = {}) {
-  const u = opts.u || 3, n = R.present ? 5 : (R.horses.length || 5), lead = R.horses.slice().sort((a, b) => b.x - a.x)[0], me = R.you >= 0 ? R.horses[R.you] : lead, soft = R.going === 'soft';   // Build 488: an empty course from a seat (R.idle) keeps five lanes' width
+  const u = opts.u || 3, n = R.horses.length || 5, lead = R.horses.slice().sort((a, b) => b.x - a.x)[0], me = R.you >= 0 ? R.horses[R.you] : lead, soft = R.going === 'soft';   // Build 488: an empty course from a seat (R.idle) keeps five lanes' width
   const over = !!opts.overview, start = ((LINE_AT - R.len) % PERIM + PERIM) % PERIM, trackW = (n + 0.6) * LANE;   // Build 484: from the stand, the whole oval at once
   const ppu = over ? Math.max(2, Math.min(vw / (LS + 2 * (RR + trackW) + 24), (vh - 40 * u) / (2 * (RR + trackW) + 34))) : Math.max(4, Math.min(vw, vh) / 42);   // Build 488: room under the track for the stand
   const laneOf = i => (R.you >= 0 ? (i === R.you ? 0 : i < R.you ? i + 1 : i) : i), at = (h, i) => ovalAt(start + h.x, laneOf(i) + 0.5);   // you on the rail
@@ -58,11 +58,10 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
   for (const { h, i, p } of order) {
     const x = Math.round(cx + p.x * ppu), y = Math.round(cy + p.y * ppu), ang = Math.atan2(p.dy, p.dx), gait = h.v > 0 && !R.done ? Math.floor(h.x / 1.6) % 3 : 0, img = topHorseSprite(h.you ? (opts.look ?? 0) : (i * 2 + 1) % 6, gait, h.silks);
     if (x < -hl || x > vw + hl || y < -hl || y > vh + hl) continue;
-    if (R.present && h.you) { const cp = cupSprite(), cs = Math.round(Math.max(36, 20 * hk)), bob = Math.round(Math.sin(now / 420) * 2 * hk); ctx.drawImage(cp, x - Math.round(cs / 2), y - Math.round(hl * 0.9) - cs + bob, cs, cs); }   // Build 541: the Cup over your champion
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, -hl / 2, -hw / 2, hl, hw); ctx.restore();
     if (h.pushing && !R.done) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let q = 0; q < 3; q++) { const d = hl / 2 + (4 + q * 5) * hk, wob = Math.sin(now / 90 + q) * hk; ctx.fillRect(Math.round(x - p.dx * d - p.dy * wob) - hk, Math.round(y - p.dy * d + p.dx * wob) - hk, 3 * hk, 2 * hk); } }   // dust
     if (!h.you && h.stam <= 0.12 && !R.done && R.t >= 0 && !over) drawText(ctx, 'TIRING', x - 11 * u, y - hw - 8 * u, '#5a2a20', u);
-    if (h.you) { const my = y - hw / 2 - 4 * hk; ctx.fillStyle = '#f0c040'; ctx.fillRect(x - hk, my - 4 * hk, 2 * hk, 4 * hk); ctx.fillRect(x - 3 * hk, my - 6 * hk, 6 * hk, 2 * hk); }   // a mark over yours
+    if (h.you) { const my = y - hw / 2 - 4 * hk, yt = 'YOU'; ctx.fillStyle = '#f0c040'; ctx.fillRect(x - hk, my - 4 * hk, 2 * hk, 4 * hk); ctx.fillStyle = '#2b2420'; ctx.fillRect(x - Math.round(tw(yt, u) / 2) - 2 * hk, my - 12 * hk, tw(yt, u) + 4 * hk, 8 * hk); drawText(ctx, yt, x - Math.round(tw(yt, u) / 2), my - 11 * hk, '#f0c040', u); }   // a mark over yours (Build 542: it says YOU)
     else if (h.ref == null) { const my = y - hw / 2 - 4 * hk, nm = h.name.toUpperCase().slice(0, 12); ctx.fillStyle = '#f4f0e6'; ctx.fillRect(x - hk, my - 4 * hk, 2 * hk, 4 * hk); ctx.fillRect(x - 3 * hk, my - 6 * hk, 6 * hk, 2 * hk); drawText(ctx, nm, x - Math.round(tw(nm, u) / 2), my - 14 * hk, '#f4f0e6', u); }   // Build 532: a friend's horse (no rival id): a white mark and her name
     else if (opts.bets?.includes(h.ref)) { const my = y - hw / 2 - 4 * hk, t = 'BET'; ctx.fillStyle = '#2b2420'; ctx.fillRect(x - Math.round(tw(t, u) / 2) - 2 * hk, my - 12 * hk, tw(t, u) + 4 * hk, 8 * hk); ctx.fillStyle = '#f4e6b0'; ctx.fillRect(x - hk, my - 4 * hk, 2 * hk, 4 * hk); drawText(ctx, t, x - Math.round(tw(t, u) / 2), my - 11 * hk, '#f4e6b0', u); }   // Build 534: a horse you have money on: a ticket over her
   }

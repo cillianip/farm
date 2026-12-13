@@ -8,6 +8,7 @@
 import { CONFIG } from './config.js';
 import { hashString } from './rng.js';
 import { earn, formatMoney } from './economy.js';
+import { addItem, hasRoom } from './items.js';   // Build 542: the Cup in a pocket
 import { dayOf, weatherToday } from './sim.js';
 import { feedFactor, horseCoat, horseWord, isStallion, horseDay, horsePastBest, horseName, stableTiles } from './horses.js';
 import { gateTalk } from './course.js';   // Build 484
@@ -67,8 +68,8 @@ const mkRival = (seed, stId, nameIx, n, born, cls = 'town') => { const key = `ri
 // you race against changes over the seasons
 export function refreshStables(state) {
   const R = ensureRaces(state), day = dayOf(state), seed = state.seed || 1, sk = seasonKey(state);
-  if (R.lastSk != null && R.lastSk !== sk) { const mine = stableTiles(state).flatMap(({ t }) => t.obj.horses.filter(h => h.rec?.sk === R.lastSk && (h.rec.pts || 0) > 0).map(h => ({ h: { name: horseName(state, h), pts: h.rec.pts, wins: h.rec.sWins || 0, tag: h.tag || (h.tag = `c${R.lastSk}-${hashString(`cup${state.seed || 1}:${R.lastSk}:${horseName(state, h)}`) % 1000000}`) }, st: { name: 'your stable' }, yours: true })));   // Build 537: your horses stand in the table too
-    const all = R.stables.flatMap((st, i) => st.horses.map(h => ({ h, st: STABLES[i] }))).concat(mine).filter(q => q.h.sk === R.lastSk || q.yours).filter(q => (q.h.pts || 0) > 0).sort((a, b) => (b.h.pts || 0) - (a.h.pts || 0) || (b.h.wins || 0) - (a.h.wins || 0)); if (all.length) { const c = { sk: R.lastSk, season: seasonNameOf(R.lastSk), name: all[0].h.name, stable: all[0].st.name, pts: all[0].h.pts || 0, yours: !!all[0].yours, tag: all[0].h.tag }; (R.champions || (R.champions = [])).push(c); if (c.yours) (R.cups || (R.cups = [])).push(c); } }   // Build 493: a season ends: its champion is written down
+  if (R.lastSk != null && R.lastSk !== sk) { const mine = stableTiles(state).flatMap(({ t }) => t.obj.horses.filter(h => h.rec?.sk === R.lastSk && (h.rec.pts || 0) > 0).map(h => ({ h: { name: horseName(state, h), look: h.look || 0, pts: h.rec.pts, wins: h.rec.sWins || 0, tag: h.tag || (h.tag = `c${R.lastSk}-${hashString(`cup${state.seed || 1}:${R.lastSk}:${horseName(state, h)}`) % 1000000}`) }, st: { name: 'your stable' }, yours: true })));   // Build 537: your horses stand in the table too
+    const P = q => q.yours || q.h.sk === R.lastSk ? (q.h.pts || 0) : 0, Wn = q => q.yours || q.h.sk === R.lastSk ? (q.h.wins || 0) : 0, ranked = R.stables.flatMap((st, i) => st.horses.map(h => ({ h, st: STABLES[i] }))).concat(mine).sort((a, b) => P(b) - P(a) || Wn(b) - Wn(a)), all = ranked.filter(q => P(q) > 0); if (all.length) { const c = { sk: R.lastSk, season: seasonNameOf(R.lastSk), name: all[0].h.name, stable: all[0].st.name, pts: all[0].h.pts || 0, yours: !!all[0].yours, tag: all[0].h.tag, look: all[0].h.look || 0, second: placed(ranked[1]), third: placed(ranked[2]) };   /* Build 542: the next two in the table stand beside you */ (R.champions || (R.champions = [])).push(c); if (c.yours) (R.cups || (R.cups = [])).push(c); } }   // Build 493: a season ends: its champion is written down
   R.lastSk = sk;
   R.stables.forEach((st, si) => st.horses.forEach((h, k) => { if (h.born != null && day - h.born >= (h.retires || 90)) { const n = st.n ?? 3; st.n = n + 1; R.gone = (R.gone || []).concat([`${h.name} of ${STABLES[si].name}`]).slice(-5); st.horses[k] = mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 10), h.cls); } }));
   R.stables.forEach((st, si) => { for (const c of CLASSES().slice(1)) { let guard = 0; while (st.horses.filter(h => h.cls === c.id).length < RC().perClass && guard++ < 10) { const n = st.n ?? 3; st.n = n + 1; st.horses.push(mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 40), c.id)); } } });   // Build 539: each stable keeps horses of every class (an old save gets them here)
@@ -76,11 +77,13 @@ export function refreshStables(state) {
 }
 // Build 541 (Cillian: the Cup as a moment, not a line): a Cup of yours waits until you take a seat in the stand; there
 // it is presented in the view, your champion at the line under it, and then it stands at her stable
+const placed = q => q ? { name: q.h.name, stable: q.st.name, look: q.h.look || 0, silks: q.yours ? '#f0c040' : q.st.silks } : null;   // Build 542: who stood beside you
 export const pendingCup = state => (state.races?.cups || []).find(c => !c.presented) || null;
 export function presentCup(state) {
-  const c = pendingCup(state); if (!c) return fail(''); c.presented = true; const tiles = stableTiles(state), t = (tiles.find(({ t }) => t.obj.horses.some(h => h.tag && h.tag === c.tag)) || tiles[0])?.t;
-  if (t) (t.obj.cups || (t.obj.cups = [])).push({ season: c.season, name: c.name, sk: c.sk }); state.beltRev = (state.beltRev || 0) + 1;
-  return { ok: true, msg: `The ${c.season} Cup, presented: ${c.name}, champion of ${c.season}.${t ? ' It stands at the stable now.' : ''}` };
+  const c = pendingCup(state); if (!c) return fail(''); c.presented = true; const it = { kind: 'cup', qty: 1, season: c.season, name: c.name, sk: c.sk };
+  if (hasRoom(state.inventory, it)) { addItem(state.inventory, it); return { ok: true, msg: `The ${c.season} Cup is yours, in a pocket: click a stable with it to put it on show` }; }   // Build 542: handed to you; no pocket free and it goes straight to her stable
+  const tiles = stableTiles(state), t = (tiles.find(({ t }) => t.obj.horses.some(h => h.tag && h.tag === c.tag)) || tiles[0])?.t; if (t) (t.obj.cups || (t.obj.cups = [])).push({ season: c.season, name: c.name, sk: c.sk }); state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: `The ${c.season} Cup is yours.${t ? ' No pocket free: it stands at the stable.' : ''}` };
 }
 export const seasonKey = state => Math.floor((dayOf(state) - 1) / RC().seasonDays);   // Build 537 (Cillian: a season is seven days): the racing season is the farm's season, day 1 to 7
 export const seasonNameOf = sk => CONFIG.seasons.names[((sk % CONFIG.seasons.names.length) + CONFIG.seasons.names.length) % CONFIG.seasons.names.length];

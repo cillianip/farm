@@ -56,6 +56,7 @@ export function itemName(it, species) {
   if (it.kind === 'milk') return `${species[it.species]?.name || 'Grain'}-fed milk${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 360
   if (it.kind === 'butter') return `${species[it.species]?.name || 'Grain'}-fed butter${it.q ? ' ' + '★'.repeat(it.q) : ''}`;   // Build 363: a block, unwrapped
   if (it.kind === 'ale') return 'Mug of ale';   // Build 499
+  if (it.kind === 'cup') return `The ${it.season || 'Season'} Cup`;   // Build 542
   if (it.kind === 'bpaper') return 'Butter paper';
   if (it.kind === 'churn') return 'Butter churn';
   if (it.kind === 'cheesevat') return 'Cheese vat';   // Build 436

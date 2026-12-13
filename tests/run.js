@@ -5527,15 +5527,26 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
-await test('Build 541: the Cup waits for a seat in the stand, is presented, and stands at her stable', async () => {
+await test('Build 542: the podium scene captions every moment; the game runs it on coming into the course', async () => {
+  const PD = await import('../src/render/podium.js'); assert.ok(PD.PODIUM_LEN >= 12);
+  const c = { season: 'Spring', name: 'Dusty Rose', pts: 9, look: 0, second: { name: 'Ember', stable: 'Hollow Oak', look: 1, silks: '#2f6f3e' }, third: { name: 'Flint', stable: 'Larkspur Lodge', look: 2, silks: '#8b4fa8' } };
+  const caps = new Set(); for (let t = 0; t <= 15; t += 0.5) caps.add(PD.podiumCaption(t, c, 'Cillian'));
+  assert.ok([...caps].some(x => /champion, on 9 points: Dusty Rose, of Cillian's stable/.test(x)), [...caps].join(' | ')); assert.ok([...caps].some(x => /Second, Ember of Hollow Oak; third, Flint/.test(x))); assert.ok([...caps].some(x => /Spring Cup is yours/.test(x)));
+  assert.equal(PD.podiumCaption(5, { ...c, second: null, third: null }, 'Cillian'), '', 'nothing to say with nobody placed');
+  const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(g.includes('this.startPodium(RA.pendingCup(this.state))') && g.includes('drawPodium(this.ctx') && g.includes('|| this.podium) return;'), 'started on coming in, drawn, input held');
+});
+await test('Build 541/542: the Cup waits, is presented into a pocket, and goes on show at a stable', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6;
   const sp = Object.keys(s.species)[0], h = { look: 0, born: 0, name: 'Dusty Rose', genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: sp, q: 2 }, rec: { runs: 2, wins: 2, places: 0, sk: 0, pts: 6, sWins: 2 } }, h2 = { look: 1, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: sp, q: 1 } };
   tile(X + 3, Y + 3).obj = { kind: 'stable', horses: [h2] }; tile(X + 6, Y + 3).obj = { kind: 'stable', horses: [h] };
-  s.minutes = (7 - 1) * 1440 + 22 * 60; RA.refreshStables(s); const r = S.sleep(s), town = ((r.report || r).notes?.town || []).join(' | '); assert.equal(S.dayOf(s), 8); assert.ok(/Spring Cup is yours: take a seat/.test(town), town);
+  s.minutes = (7 - 1) * 1440 + 22 * 60; RA.refreshStables(s); const r = S.sleep(s), town = ((r.report || r).notes?.town || []).join(' | '); assert.equal(S.dayOf(s), 8); assert.ok(/Spring Cup is yours: come to the racecourse/.test(town), town);
   const c = RA.pendingCup(s); assert.ok(c && c.yours && c.name === 'Dusty Rose' && c.tag === h.tag && !c.presented, JSON.stringify(c));
-  const p = RA.presentCup(s); assert.ok(p.ok && /Spring Cup, presented/.test(p.msg), p.msg); assert.ok(!RA.pendingCup(s)); assert.ok(c.presented);
-  assert.equal((tile(X + 6, Y + 3).obj.cups || []).length, 1, 'at her stable'); assert.ok(!tile(X + 3, Y + 3).obj.cups, 'not the other'); assert.equal(tile(X + 6, Y + 3).obj.cups[0].season, 'Spring');
+  assert.ok(c.second && c.second.name && c.second.silks && c.third, 'the placed horses remembered: ' + JSON.stringify([c.second, c.third]));
+  s.inventory.slots.fill(null); s.inventory.slots[0] = { kind: 'ale', qty: 1 }; const p = RA.presentCup(s); assert.ok(p.ok && /in a pocket/.test(p.msg), p.msg); assert.ok(!RA.pendingCup(s)); assert.ok(c.presented);
+  const k = s.inventory.slots.findIndex(it => it?.kind === 'cup'); assert.ok(k >= 0, 'the Cup in a pocket'); assert.equal(itemName(s.inventory.slots[k], s.species), 'The Spring Cup'); const Mk = await import('../src/market.js'); assert.ok(!Mk.sellable(s.inventory.slots[k]), 'not for sale');
+  s.player.x = X + 5.5; s.player.y = Y + 4.5; assert.ok(!S.useItem(s, k, X + 1, Y + 1).ok, 'only at a stable'); assert.ok(S.useItem(s, k, X + 6, Y + 3).ok, 'on the stable'); assert.ok(!s.inventory.slots[k], 'out of the pocket'); assert.equal((tile(X + 6, Y + 3).obj.cups || []).length, 1, 'on show at the stable'); assert.equal(tile(X + 6, Y + 3).obj.cups[0].season, 'Spring');
   assert.ok(!RA.presentCup(s).ok, 'nothing left to present');
+  s.races.cups.push({ sk: 1, season: 'Summer', name: 'Dusty Rose', pts: 9, yours: true, tag: h.tag }); for (let i = 0; i < s.inventory.slots.length; i++) s.inventory.slots[i] = { kind: 'ale', qty: 1 }; const p2 = RA.presentCup(s); assert.ok(p2.ok && /No pocket free/.test(p2.msg), p2.msg); assert.equal(tile(X + 6, Y + 3).obj.cups.length, 2, 'no pocket: straight to her stable');
 });
 await test('Build 540: a plain horse is worth about her price, a champion with a record about five times', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)), w = (g, rec) => RA.horseWorth(s, { born: 0, genes: { speed: g, stamina: g, temper: 0.5 }, rec });

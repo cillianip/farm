@@ -5,6 +5,7 @@ import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTr
 import * as RD from './road.js';   // Build 374
 import { drawRoad } from './render/road.js';
 import { drawRace } from './render/race.js';   // Build 479
+import { drawPodium, PODIUM_LEN } from './render/podium.js';   // Build 542
 import * as RA from './races.js';
 import * as CR from './course.js';   // Build 484: the racecourse, a place of its own
 import { drawCell, drawDesk } from './render/police.js';   // Build 375
@@ -253,6 +254,7 @@ export class Game {
       if (this.title && !this.ui.openPanel) return;   // the title screen takes no farm keys
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.trainCut) { if ([' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.trainCut.skip = true; } return; }   // Build 386
+      if (this.podium) { if ([' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.podium.skip = true; } return; }   // Build 542
       if (this.station) { if (this.station.paper && !this.ui.openPanel) { e.preventDefault(); this.paperKey(e); return; } if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // Build 376: the station takes the mouse (Build 377: the waybill the keys)
       if (this.jail) { if (['cell', 'morning'].includes(this.jail.phase) && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
       if (this.race) { if (k === ' ') { e.preventDefault(); this.racePush = true; } else if (k === 'escape' && this.race.result) this.endRace(); return; }   // Build 479: in a race, space pushes
@@ -281,7 +283,7 @@ export class Game {
     window.addEventListener('blur', () => this.keys.clear());
     c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; if (this.station?.paper?.down) this.paperMove(); if (this.drag && Math.hypot(this.mouse.x - this.drag.x0, this.mouse.y - this.drag.y0) > 6) this.drag.moved = true; });
     c.addEventListener('mouseleave', () => { this.mouse.inside = false; this.ui.hideHover(); });
-    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.race) { if (this.race.result) { if (this.ui.openPanel?.key === 'raceres') return; this.endRace(); } else if (e.button === 0 && this.race.R.you >= 0 && !this.race.R.horses[this.race.R.you].auto) this.racePush = true; return; }   /* Build 479: hold to push */ if (this.trainCut) { this.trainCut.skip = true; return; } if (this.coopShow?.until > performance.now() && !this.ui.openPanel) { this.coopShow = null; return; }   /* Build 449: or a click, which does only that */ if (['cell', 'morning'].includes(this.jail?.phase)) this.jail.skip = true; if (this.station?.paper && !this.ui.openPanel) { if (e.button === 0) this.paperDown(); return; } if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
+    c.addEventListener('mousedown', e => { e.preventDefault(); this.sound.unlock(); if (this.race) { if (this.race.result) { if (this.ui.openPanel?.key === 'raceres') return; this.endRace(); } else if (e.button === 0 && this.race.R.you >= 0 && !this.race.R.horses[this.race.R.you].auto) this.racePush = true; return; }   /* Build 479: hold to push */ if (this.trainCut) { this.trainCut.skip = true; return; } if (this.podium) { this.podium.skip = true; return; } if (this.coopShow?.until > performance.now() && !this.ui.openPanel) { this.coopShow = null; return; }   /* Build 449: or a click, which does only that */ if (['cell', 'morning'].includes(this.jail?.phase)) this.jail.skip = true; if (this.station?.paper && !this.ui.openPanel) { if (e.button === 0) this.paperDown(); return; } if (this.station && !this.ui.openPanel && e.button === 0) { const St = this.station, m = this.mouse, h = St.hits.find(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h); if (h) { St.press = h.id; St.shift = e.shiftKey; St.holdT = -0.15; if (!this.stationAct(h.id, e.shiftKey)) St.press = null; } } if (this.station || this.jail || this.drive || this.title || this.cut || this.kcut || this.intro || this.arrive || this.trip || this.stairs) return; if (this.emoteWheel) { const id = this.wheelPick(); this.emoteWheel = null; if (id) this.doEmote(id); return; } if (e.button === 0) { this.mouseHeld = true; this.mouseDown(); } });   // Build 310: a click on the wheel picks
     window.addEventListener('mouseup', e => { if (this.race) this.racePush = false; if (this.station) { this.station.press = null; if (this.station.paper) this.paperUp(); } if (e.button === 0) { this.mouseHeld = false; this.lastHoldKey = null; this.holdT = 0; this.mouseUp(); } });
     c.addEventListener('wheel', e => { e.preventDefault(); { const n = this.state.inventory.slots.length; this.selected = (this.selected + (e.deltaY > 0 ? 1 : n - 1)) % n; } }, { passive: false });
     c.addEventListener('contextmenu', e => { e.preventDefault(); if (this.station) { if (this.station.hover === 'yard' && !this.ui.openPanel && !this.station.paper) this.stationAct('yard', true); return; }   // Build 376
@@ -419,11 +421,11 @@ export class Game {
     this.startRace(e.raceId, e.i, e.jockey, true);
   }
   // the stand: seated, the whole oval is in front of you; a race run by anyone here shows on it
-  standView() { const s = this.state; if (!CR.inCourse(s) || !CR.isSeated(s.player)) return null; return this.raceOn() || this.presentR() || this.idleR(); }
-  // Build 541: a Cup of yours waiting is presented the moment you sit: your champion at the line under it, nine seconds
-  presentR() { const s = this.state; if (this.coop?.visiting) return null; const c = RA.pendingCup(s); if (!c) { this.present = null; return null; } if (!this.present || this.present.c !== c) this.present = { c, since: performance.now() }; const len = CONFIG.races.lengths.sprint; return { id: 'present', idle: true, present: c, name: `THE ${c.season.toUpperCase()} CUP`, len, going: RA.goingToday(s), horses: [{ name: c.name, x: len, v: 0, stam: 1, you: true, silks: '#f0c040', done: 1 }], you: 0, t: 0, done: false, order: [] }; }
-  cupWords(c) { return `${c.name.toUpperCase()}  CHAMPION OF ${c.season.toUpperCase()}  PRESENTED TO YOUR STABLE`; }
-  finishCup() { const r = RA.presentCup(this.state); this.present = null; if (r.ok) { this.ui.toast(r.msg); this.sound.play('ui'); this.save(); } }   // Build 488: seated, the course is in front of you, race or none
+  standView() { const s = this.state; if (!CR.inCourse(s) || !CR.isSeated(s.player)) return null; return this.raceOn() || this.idleR(); }
+  // Build 542 (Cillian): the Cup's presentation, a cutscene on coming into the course with a Cup of yours waiting: the
+  // placed horses led into the winner's enclosure, the steward hands it over, and you come out holding it
+  startPodium(c) { if (this.podium || !c) return; this.podium = { at: performance.now(), t: 0, c, cap: null }; this.keys.clear(); this.sound.play('ui'); this.ui.showSkip(() => { if (this.podium) this.podium.skip = true; }); }
+  endPodium() { if (!this.podium) return; this.podium = null; this.ui.caption(''); this.ui.hideSkip(); const r = RA.presentCup(this.state); if (r.ok) { const k = this.state.inventory.slots.findIndex(it => it?.kind === 'cup'); if (k >= 0) this.selected = k; this.ui.toast(r.msg); this.ui.refresh(); } this.save(); }
   startRace(raceId, i, jockeyId = null, paid = false, lead = null) {
     if (this.bg && !this.bg.R.done) { this.ui.toast(`${this.bg.R.name} is being run: wait for it`); return; }   // Build 488: one race at a time on the course
     const s = this.state, r = RA.startRace(s, raceId, i, jockeyId, paid, lead); if (!r.ok) { this.ui.toast(r.msg); return; }
@@ -444,7 +446,7 @@ export class Game {
         if (res.ok && (res.place || res.betPay || res.bets)) { this.sound.play(res.place === 1 ? 'win' : res.pay || res.betPay ? 'coin' : 'lose'); this.ui.openRaceResult(res, R); } else { this.sound.play('cheer'); this.ui.toast(`${R.name}: won by ${R.order?.[0]?.name || 'the favourite'}`); } }
       return; }
     if (performance.now() - (B.doneAt || 0) > 8000 && !(this.ui.openPanel?.key === 'raceres')) { this.bg = null; this.coop?.raceView(R, 'end');
-      { const s = this.state; if (RA.meetingOn(s) && RA.meeting(s).every(r => r.ran) && CR.isSeated(s.player)) { CR.standUp(s); this.ui.toast("That's racing for today: the crowd is going home"); } if (this.present && (!CR.isSeated(s.player) || performance.now() - this.present.since > 9000)) this.finishCup(); } }   // Build 532: the last race run, everyone up (541: the Cup presented and kept)
+      { const s = this.state; if (RA.meetingOn(s) && RA.meeting(s).every(r => r.ran) && CR.isSeated(s.player)) { CR.standUp(s); this.ui.toast("That's racing for today: the crowd is going home"); } } }   // Build 532: the last race run, everyone up
   }
   entryWaiting(raceId) { if (RA.entriesToday(this.state).some(e => e.raceId === raceId)) return true; if (this.entered?.raceId === raceId) return true; for (const C of this.coop?.ctxs || []) if (C?.entered?.raceId === raceId) return true; return false; }
   anySeated() { const s = this.state; return (CR.inCourse(s) && CR.isSeated(s.player)) || (this.coop?.seatsTaken?.().size > 0); }
@@ -578,7 +580,7 @@ export class Game {
   // E: open the UI of the station you are standing by (the seed rack for now), or close an open panel.
   interactKey() {
     if (this.ui.openPanel) return this.ui.closePanel();
-    if (this.sleeping || this.action || (this.state.carrying && !(this.state.carrying === 'birds' && BU.inButcher(this.state))) || this.stairs || this.trip) return;
+    if (this.sleeping || this.action || (this.state.carrying && !(this.state.carrying === 'birds' && BU.inButcher(this.state))) || this.stairs || this.trip || this.podium) return;
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
@@ -1200,6 +1202,7 @@ export class Game {
   update(dt, now) {
     const s = this.state;
     if (this.jail || this.station || this.drive || this.trainCut || this.race) this.runBehind(dt);   // Build 381: in co-op the farm goes on meanwhile
+    if (this.podium) { const C = this.podium; C.t = (performance.now() - C.at) / 1000; if (C.t > PODIUM_LEN || (C.skip && C.t > 1.5)) this.endPodium(); return; }   // Build 542
     if (this.trainCut) { const C = this.trainCut; C.t = (performance.now() - C.at) / 1000; if (C.t > 9.5) this.endTrainCut(); else if (C.skip && C.t > 1) { C.skip = false; this.skipCut('train', () => this.endTrainCut()); } this.ui.renderGuide(); return; }   // Build 386 (387: a vote in co-op)
     if (this.jail) { this.ui.renderGuide(); return this.updateJail(dt); }   // Build 375
     if (this.station) { this.ui.renderGuide(); return this.updateStation(dt); }   // Build 376
@@ -1611,7 +1614,7 @@ export class Game {
   // ---------- render ----------
   render(now) {
     if (this.race && this.race.R.you >= 0) { const Rc = this.race; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey, this.state)?.name : null, bets: this.betRefs(Rc.R), look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
-    { const SV = this.standView(); if (SV) return drawRace(this.ctx, this.vw, this.vh, SV, now, { u: CONFIG.scale, overview: true, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), bets: this.betRefs(SV), standWords: 'FROM THE STAND - ANY MOVE GETS YOU UP', idleWords: SV.present ? this.cupWords(SV.present) : SV.idle ? this.idleWords() : '', seat: this.seatMark() }); }   // Build 484: seated, the whole course (488: race or none)
+    { const SV = this.standView(); if (SV) return drawRace(this.ctx, this.vw, this.vh, SV, now, { u: CONFIG.scale, overview: true, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), bets: this.betRefs(SV), standWords: 'FROM THE STAND - ANY MOVE GETS YOU UP', idleWords: SV.idle ? this.idleWords() : '', seat: this.seatMark() }); }   // Build 484: seated, the whole course (488: race or none)
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
@@ -1620,6 +1623,7 @@ export class Game {
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
     if (S.inCave(this.state)) return this.renderCave(now);   // Build 435
+    if (this.podium) { const P = this.podium, cap = drawPodium(this.ctx, this.vw, this.vh, P.t, P.c, this.state.player.name, this.coop?.visiting ? this.coop.look : null); if (cap !== P.cap) { P.cap = cap; this.ui.caption(cap); } return; }   // Build 542
     if (this.trainCut) { const C = this.trainCut, TS = CONFIG.freight.train.sizes[0], k = Math.min(1, C.t / 4), e = 1 - (1 - k) * (1 - k), TC = CONFIG.freight.train;   // Build 386: the railway's opening: a loaded goods train pulls in
       drawStation(this.ctx, this.vw, this.vh, now, { scene: true, vanSlots: 6, vanCrates: 0, yard: 0, yardMax: TS.wagons * TS.per, wagons: TS.wagons * TS.per, wagonBins: new Array(TS.wagons * TS.per).fill(true), wagonsN: TS.wagons, per: TS.per, trainX: (1 - e) * this.vw, next: ST.nextTrains(this.state, 3), hours: `${ST.hourWords(TC.arrive)}-${ST.hourWords(TC.depart)}`, clock: 'THE RAILWAY', status: 'Goods trains, from the station down the road', look: playerLook(), fly: [], tip: this.cutVote === 'train' ? 'Waiting for the others to skip' : C.t < 4.5 ? 'The goods line at the station opens to farms' : 'The freight bay is in the catalogue: load up and drive your crates here' }); return; }
     if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = this.station.paper; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
@@ -2904,7 +2908,7 @@ export class Game {
     const s = this.state, p = s.player, door = this.stairsDoor(dir);
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
-    if (dir === 'courseIn') { const s = this.state, told = s.told = s.told || {}; if ((told.standWay || 0) < 3) { told.standWay = (told.standWay || 0) + 1; this.stairs.msg = 'The stand is up through the open doorway between the counters: walk into it, then sit by a row to watch'; } const pc = RA.pendingCup(s); if (pc) this.stairs.msg = `The ${pc.season} Cup waits for you: up into the stand and take a seat`; }   /* Build 541 */   // Build 509: the way to the stand, said the first three visits
+    if (dir === 'courseIn') { const s = this.state, told = s.told = s.told || {}; if ((told.standWay || 0) < 3) { told.standWay = (told.standWay || 0) + 1; this.stairs.msg = 'The stand is up through the open doorway between the counters: walk into it, then sit by a row to watch'; } }   // Build 509: the way to the stand, said the first three visits
   }
   // where a door's walk-in ends, for each way through
   stairsDoor(dir) {
@@ -2949,7 +2953,7 @@ export class Game {
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
     const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' ? 'up' : 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
     this.playerFx = { scale: 0.55 + 0.45 * e, dark: 0.7 * (1 - e) };
-    if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; if (!st.remote) this.save(); if (st.msg) this.ui.toast(st.msg); }
+    if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; if (!st.remote) this.save(); if (st.msg) this.ui.toast(st.msg); if (!st.remote && !this.coop?.visiting && CR.inConcourse(this.state)) this.startPodium(RA.pendingCup(this.state)); }   /* Build 542: a Cup waiting is presented on coming in */
   }
   // Build 138: what you can use in the cellar
   cellarInteractables() {
