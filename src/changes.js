@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 520, lines: ["The horse's small head is back; the foal keeps her tail"] },
   { build: 519, lines: ["The horse's head a long slab hung on the neck, the jaw and the throat drawn;", "the foal has a tail"] },
   { build: 518, lines: ["The horse's head a lot smaller; the foal's face no longer cut off at the edge"] },
   { build: 517, lines: ["Fixed: a fault in the night left the zzz up for ever. The dark lifts, the", "problem report gets the fault, and a message says so"] },
