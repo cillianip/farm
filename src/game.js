@@ -2291,7 +2291,7 @@ export class Game {
       if (s.riding?.h && !s.forklift?.mounted) {   // Build 477: on horseback: the horse under you, you sat up on her
         const h = s.riding.h, img = horseSprite(h.look || 0, this.moving ? S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4] : 0, 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0, iw = img.width, ih = img.height;
         ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -(iw / 2) * u0, hy - (ih - 1) * u0, iw * u0, ih * u0); } else ctx.drawImage(img, Math.round(hx - (iw / 2) * u0), hy - (ih - 1) * u0, iw * u0, ih * u0); ctx.restore();   // Build 503: her own size
-        py -= 12 * u0;
+        py -= 13 * u0;   /* Build 510: the back a row higher */
       }
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
         const F = s.forklift, left = F.face === 'left', jx = this.jolt ? Math.round(Math.sin(this.jolt * 90) * u0) : 0, fx = px + jx;
