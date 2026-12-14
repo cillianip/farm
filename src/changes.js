@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 545, lines: ["E opens the ice cream truck. E gets you off the horse anywhere. The ale is", "drunk, not eaten, and leaves you tipsy for an hour. The ice cream machine says", "its recipe and empties. The truck says how to fuel it. Holding a coop, barn or", "stable shows the run it needs on the ground; the catalogue says the tiles"] },
   { build: 544, lines: ["Four meetings every season, on its odd days: the first on day 1, the last on", "day 7, which decides the season's Cup"] },
   { build: 543, lines: ["A friend at the course sees the Cup presented with you. The scene a touch", "closer. Your horse's class after her name in the race's running list"] },
   { build: 542, lines: ["The Cup is presented in the winner's enclosure: come to the racecourse and", "the placed horses are led in, yours to the top step; the steward hands you", "the Cup and you hold it up. You come out with it in a pocket: click a stable", "with it to put it on show. The mark over your horse in a race says YOU"] },

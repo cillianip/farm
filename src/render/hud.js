@@ -69,6 +69,7 @@ const ICONS = {
   freeze: { rows: ['b..b..b', '.b.b.b.', '..bbb..', 'bbbwbbb', '..bbb..', '.b.b.b.', 'b..b..b'], pal: { b: '#6fc0f0', w: '#ffffff' } },
   coma: { rows: ['kkkk...', '..k....', '.k.....', 'kkkk...', '....zzz', '.....z.', '....zzz'], pal: { k: '#4a5a86', z: '#7d8aaf' } },
   hiccup: { rows: ['.......', 'k.k.k..', 'k.k....', 'kkk.k..', 'k.k.k..', 'k.k.k..', '.......'], pal: { k: '#8a5a2b' } },
+  tipsy: { rows: ['.fff...', '.aaa.k.', '.aaa.k.', '.aaakk.', '.aaa...', '.aaa...', '.kkk...'], pal: { a: '#e2b53a', f: '#f4f0e6', k: '#8a5a2b' } },   // Build 545: a mug
 };
 // Build 270: an effect's icon in a little frame; its edge is the clock, lit from the top middle round, going dark as it runs out
 // Build 369: drawn a size bigger (u), and for its first while it glows and bobs so it is noticed

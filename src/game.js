@@ -5,6 +5,7 @@ import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTr
 import * as RD from './road.js';   // Build 374
 import { drawRoad } from './render/road.js';
 import { drawRace } from './render/race.js';   // Build 479
+import { fx } from './food.js';   // Build 545: tipsy
 import { drawPodium, PODIUM_LEN } from './render/podium.js';   // Build 542
 import * as RA from './races.js';
 import * as CR from './course.js';   // Build 484: the racecourse, a place of its own
@@ -26,7 +27,7 @@ import { butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile,
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { iceTruckSprite, kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
-import { stadiumFrontSprite, raceGateSprite, horseSprite, stableSprite, plantSprite, birdCrateSprite, eggLook, cowSprite, barnSprite, bigBarnSprite, solarSprite, batterySprite, cableSprite, desalSprite, cisternSprite, fenceSprite, fenceGateSprite, birdCrateIcon, feederSprite, weedSprite, henSprite, foxSignSprite, birdKey, roosterSprite, chickSprite, coopSprite, eggSprite, EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, coverRailSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite, cupSprite } from './render/sprites.js';
+import { stadiumFrontSprite, raceGateSprite, horseSprite, stableSprite, plantSprite, birdCrateSprite, eggLook, cowSprite, barnSprite, bigBarnSprite, solarSprite, batterySprite, cableSprite, desalSprite, cisternSprite, fenceSprite, fenceGateSprite, birdCrateIcon, feederSprite, weedSprite, henSprite, foxSignSprite, birdKey, roosterSprite, chickSprite, coopSprite, eggSprite, EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, coverRailSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite, cupSprite, aleIcon } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -581,6 +582,7 @@ export class Game {
   interactKey() {
     if (this.ui.openPanel) return this.ui.closePanel();
     if (this.sleeping || this.action || (this.state.carrying && !(this.state.carrying === 'birds' && BU.inButcher(this.state))) || this.stairs || this.trip || this.podium) return;
+    if (this.state.riding) { const s = this.state, r = S.dismountHorse(s); if (r.msg) this.ui.toast(r.msg); if (r.ok) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('drop'); this.save(); } return; }   // Build 545: E gets you off her, wherever you are
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
       const near = (b, open) => { const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h), d = Math.hypot(p.x - cx, p.y - cy); if (d < 2.4 && (!best || d < best.d)) best = { d, open }; };
@@ -594,6 +596,7 @@ export class Game {
         near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace()); near(Cl.egg, () => this.ui.openEgg());
         if (best) best.open(); return;
       }
+      if (this.state.icecream?.truck) { const K = MARKET.icetruck; near({ x: K.x, y: K.y, w: K.w, h: K.h + 1 }, () => this.interact({ kind: 'icetruck' })); }   // Build 545: E at the truck too
       for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
@@ -793,7 +796,7 @@ export class Game {
     if (it?.kind === 'slice' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.sliceFood(it)))} food)`, near: null };   // Build 251
     if (S.isEatenDish(it) && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.dishFood(it)))} food)`, near: null };   // Build 270
     if (it?.kind === 'milk' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink the milk (+${Math.min(100 - Math.round(this.state.thirst ?? 100), CONFIG.cows.drink.thirst)} thirst)`, near: null };   // Build 468
-    if (it?.kind === 'ale' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink the ale (+${Math.min(100 - Math.round(this.state.thirst ?? 100), CR.COURSE.ale.thirst)} thirst)`, near: null };   // Build 499
+    if (it?.kind === 'ale' && this.mouseOnPlayer()) return { kind: 'ale', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink the ale (+${Math.min(100 - Math.round(this.state.thirst ?? 100), CR.COURSE.ale.thirst)} thirst)`, near: null };   // Build 499
     if (it?.kind === 'crop' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat the ${this.state.species[it.species]?.name || 'crop'}`, near: null };
     return null;
   }
@@ -814,7 +817,7 @@ export class Game {
     const s = this.state, it = this.hotbarItem(), { tx, ty } = this.mouse;
     { const me = this.guest ? this.guest.slot : 0, F = s.forklift, B = s.barrow, taken = v => v && (v.busy || (v.by != null && v.by !== me));   // Build 287: one forklift and one barrow: whoever has it, has it
       if ((o.kind === 'forklift' && taken(F)) || (o.kind === 'barrow' && !(it && it.kind !== 'tool') && taken(B))) { this.ui.toast(`${this.coop?.nameOf(F?.busy || B?.busy ? 0 : (o.kind === 'forklift' ? F : B).by) || 'Someone'} has it just now`); return true; } }
-    if (o.near && !this.near(o.near, o.kind === 'roadsign' ? (s.truck ? 4.6 : 3.2) : 1.8)) { this.ui.toast('Walk closer'); return true; }   // the market sign is tall: in reach from the bay too
+    if (o.near && !this.near(o.near, o.kind === 'roadsign' ? (s.truck ? 4.6 : 3.2) : 1.8)) { this.ui.toast(o.kind === 'courseGate' ? 'Walk up to the door at the bottom of the front and in: the race is watched from the stand inside' : 'Walk closer'); return true; }   /* Build 545: the course says where */   // the market sign is tall: in reach from the bay too
     switch (o.kind) {
       case 'house': { if (S.hourOf(s) < 18 && S.hourOf(s) >= CONFIG.time.wakeHour) this.ui.toast('Too early to sleep. Come back after 6pm.'); else this.goToSleep(); return true; }
       case 'rackHoe': case 'rackCan': { const tool = o.kind === 'rackHoe' ? 'hoe' : 'can'; const r = it?.kind === 'tool' && it.tool === tool ? S.returnTool(s, tool, this.selected) : S.takeTool(s, tool); this.ui.toast(r.msg); return true; }
@@ -951,6 +954,7 @@ export class Game {
       case 'chest': { if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, BUILDINGS.chest.x + 0.5, BUILDINGS.chest.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(); return true; }
       case 'sip': { this.startAction('sip', Math.floor(s.player.x), Math.floor(s.player.y) + 2, CONFIG.actions.sipSeconds); return true; }   // facing you, to drink
       case 'eat': { this.startAction('eat', Math.floor(s.player.x), Math.floor(s.player.y), CONFIG.actions.eatSeconds); return true; }
+      case 'ale': { this.startAction('ale', Math.floor(s.player.x), Math.floor(s.player.y) + 2, CONFIG.actions.sipSeconds); return true; }   // Build 545: drunk like the bottle, facing you
       case 'tend': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far'); return true; } if (!this.action) this.startAction('tend', tx, ty, CONFIG.tend.seconds); return true; }   // Build 322: crouch and see to it
       case 'harvest': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far'); return true; } const r = S.useItem(s, it ? -1 : this.selected, tx, ty); if (r.msg) this.ui.toast(r.msg); if (r.float) { this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); this.sound.play('harvest'); } return true; }
     }
@@ -971,6 +975,7 @@ export class Game {
     if (a.type === 'fill') { S.fillCan(s); this.addFloat('FULL', s.player.x, s.player.y - 1.6, '#8cc6f0'); return; }
     if (a.type === 'sip') { const r = S.sip(s, a.slot); if (r.msg) this.ui.toast(r.msg); else this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); this.ui.updateHud(); return; }
     if (a.type === 'drink') { const r = a.cistern ? S.drinkCistern(s, a.x, a.y) : S.drink(s, !!a.clean); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); return; }   // Build 349: the well's brackish, the fountain and a clean tank not
+    if (a.type === 'ale') { const r = S.eat(s, a.slot); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.ui.updateHud(); return; }   // Build 545
     if (a.type === 'eat') { const r = S.eat(s, a.slot); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); return; }
     if (a.type === 'dry') { const r = S.putOnSeedRack(s, a.slot, -1, S.rackAt(s, tileAt(s.world, a.x, a.y)) || s.seedRack); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); return; }
     if (a.type === 'drop') { const into = a.into || 'crate', r = into === 'dcrate' ? (a.from === 'barrow' ? S.putInDcrate(s, S.barrowFoodSlot(s), a.x, a.y, 1, s.barrow.slots) : S.putInDcrate(s, a.slot, a.x, a.y, 1)) : S.putInCrate(s, a.slot, 1); if (r.msg) this.ui.toast(r.msg); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) { this.ui.toast(`The crate is full. The ${s.truck ? 'truck' : 'cart'} comes tonight.`); this.sound.play('crateFull'); } else if (r.ok && this.mouseHeld) this.dropAgain = into; return; }
@@ -1418,6 +1423,7 @@ export class Game {
     const hic = !!this.hicStop && performance.now() < this.hicStop;   // Build 507: mid-hiccup: the keys do nothing, the jolt moves you
     let dx = hic ? 0 : (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
     let dy = hic ? 0 : (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
+    if ((dx || dy) && fx(this.state, 'tipsy')) { const w = Math.sin(performance.now() / 240) * 0.5, ox = dx; dx += -dy * w; dy += ox * w; }   // Build 545: tipsy: the feet wander
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
     const V = this.coop?.visiting, F0 = this.state.forklift, B0 = this.state.barrow, fork = V ? !!F0 && F0.by === this.coop.slot : !!F0?.mounted, barrowOn = V ? !!B0 && B0.by === this.coop.slot : !!B0?.held, wheels = fork || barrowOn;   // Build 281/287: a guest drives only what they drive, never the host's wheels
     if (p.sit === 'bed') { if (!dx && !dy) return; p.sit = null; p.y += 0.8; this.coop?.wakeVote(); }   // Build 286: a guest gets up off the porch step
@@ -1962,6 +1968,8 @@ export class Game {
     // cursor: outline the soil tile, or highlight the object under the mouse with a prompt
     if (this.mouse.inside && !this.ui.openPanel) {
       const hit = this.hit, u = CONFIG.scale;
+      { const hk = s.carrying === 'thing' ? s.carriedThing?.kind : !s.carrying ? this.hotbarItem()?.kind : null, rad = hk === 'coop' ? CONFIG.hens.radius : hk === 'barn' ? CONFIG.cows.radius : hk === 'stable' ? CONFIG.horses.radius : 0, nn = hk === 'coop' ? 1 : 2;   // Build 545: the run they need, shown while you hold one
+        if (rad && !s.market?.at) { ctx.save(); ctx.strokeStyle = 'rgba(255,241,184,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.strokeRect((this.mouse.tx - rad) * T - cx + 1, (this.mouse.ty - rad) * T - cy + 1, T * (nn + 2 * rad) - 2, T * (nn + 2 * rad) - 2); ctx.setLineDash([]); ctx.fillStyle = 'rgba(255,241,184,0.12)'; ctx.fillRect(this.mouse.tx * T - cx, this.mouse.ty * T - cy, T * nn, T * nn); ctx.restore(); } }
       const CT = this.crateTarget(); if (CT?.ok) this.outlineHit(ctx, CT, cx, cy, now);   // Build 367: it would go on: the truck (or van) outlined, not a red tile
       else if (s.carrying && s.carrying !== 'birds' && !CT) {   // where it would land
         const ok = s.carrying === 'dcrate' ? S.crateSpot(s, this.mouse.tx, this.mouse.ty) : S.canPlaceAt(s, this.mouse.tx, this.mouse.ty);   // Build 367: a crate may stand on the track
@@ -2303,8 +2311,8 @@ export class Game {
       if (bodyE) { this.drawEmoteBody(ctx, p, px, py, cx, cy, now, bodyE); return; }
       if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
-      const sipF = act === 'sip' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
-      const pose0 = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' || act === 'tend' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
+      const sipF = act === 'sip' || act === 'ale' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
+      const pose0 = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' || act === 'ale' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' || act === 'tend' ? 'plant' : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
       const doze = E?.id === 'sleepy' && !s.forklift?.mounted, pose = E?.id === 'wave' && pose0 === 'idle' ? (Math.floor((now - E.at) / 200) % 2 ? 'wave2' : 'wave') : doze && pose0 === 'idle' ? 'doze' : pose0;   // Build 310: a wave, the hand rocking; Build 338: sleepy shuts the eyes
       const spr0 = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale, sick = S.fx(s, 'queasy') > 0, spr = sick ? queasySprite(spr0) : spr0;   // Build 270: queasy, a green tinge
       if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
@@ -2364,8 +2372,8 @@ export class Game {
         const sz = held.kind === 'crop' ? Math.max(6, Math.min(12, Math.round(8 * (0.75 + 0.7 * (s.species[held.species]?.genome.size ?? 0.35))))) : 8;   // Build 190: a big crop looks big in the hand, a small one small
         if (img) { const u = CONFIG.scale; if (p.dir === 'down') { ctx.drawImage(img, px + (8 - sz / 2) * u, py + (20 - sz) * u + bobPx, sz * u, sz * u); ctx.fillStyle = '#f1c7a1'; ctx.fillRect(px + 4 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillRect(px + 10 * u, py + 17 * u + bobPx, 2 * u, 2 * u); ctx.fillStyle = '#d9a784'; ctx.fillRect(px + 4 * u, py + 18 * u + bobPx, 2 * u, u); ctx.fillRect(px + 10 * u, py + 18 * u + bobPx, 2 * u, u); } else { const hx = p.dir === 'left' ? px + (-sz / 2) * u : px + (16 - sz / 2) * u; ctx.drawImage(img, hx, py + (13 - sz / 2) * u + bobPx, sz * u, sz * u); } }
       }
-      if (act === 'sip') {   // the bottle, held by the neck: up from the hand to the mouth, tipped back for the gulps (the head nodding), then down
-        const u = CONFIG.scale, im = bottleHeldSprite(Math.max(0, (heldNow?.sips ?? 1) - (sipF > 0.5 ? 1 : 0))), ease = k => k * k * (3 - 2 * k);
+      if (act === 'sip' || act === 'ale') {   // the bottle, held by the neck (545: or the mug): up from the hand to the mouth, tipped back for the gulps (the head nodding), then down
+        const u = CONFIG.scale, im = act === 'ale' ? aleIcon() : bottleHeldSprite(Math.max(0, (heldNow?.sips ?? 1) - (sipF > 0.5 ? 1 : 0))), ease = k => k * k * (3 - 2 * k);
         const k = sipF < 0.2 ? ease(sipF / 0.2) : sipF > 0.82 ? 1 - ease((sipF - 0.82) / 0.18) : 1, gulp = sipF > 0.2 && sipF < 0.82 ? Math.floor((sipF - 0.2) / 0.155) % 2 : 0;
         const hand = [px + 12 * u, py + 11 * u + bobPx], mouth = [px + 8.5 * u, py + 9 * u + bobPx + gulp * u];   // where the neck is
         const bx = hand[0] + (mouth[0] - hand[0]) * k, by = hand[1] + (mouth[1] - hand[1]) * k, ang = -2.5 * k;   // upright in the hand; at the mouth the body tips up and away

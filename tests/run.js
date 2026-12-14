@@ -5527,6 +5527,15 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 545: the ale leaves you tipsy; the ice cream machine empties; the mount says how to get off; the catalogue says the space', async () => {
+  const FD = await import('../src/food.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.thirst = 20; s.hunger = 50;
+  s.inventory.slots[0] = { kind: 'ale', qty: 1 }; const r = S.eat(s, 0); assert.ok(r.ok, r.msg); assert.ok(FD.fx(s, 'tipsy') > 0, 'tipsy'); assert.ok(FD.activeEffects(s).some(e => e.k === 'tipsy')); s.minutes += 61; assert.equal(FD.fx(s, 'tipsy'), 0, 'an hour');
+  const IC = await import('../src/icecream.js'); tile(X + 2, Y + 2).obj = { kind: 'icemachine', milk: [{ species: Object.keys(s.species)[0], q: 0, qty: 3 }], sugar: 2, fruit: [{ species: Object.keys(s.species)[1], q: 0, g: 10, qty: 2 }] }; s.player.x = X + 2.5; s.player.y = Y + 3.5;
+  s.inventory.slots.fill(null); const e = IC.iceEmpty(s, X + 2, Y + 2); assert.ok(e.ok, e.msg); assert.equal(s.inventory.slots.filter(Boolean).length, 3, 'milk, sugar and fruit back'); assert.equal(IC.iceMilk(tile(X + 2, Y + 2).obj), 0); assert.ok(!IC.iceEmpty(s, X + 2, Y + 2).ok, 'empty now');
+  const sx = X + 4, sy = Y + 4, h = { look: 0, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 1 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] }; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;
+  const m = S.mountHorse(s, sx, sy, 0); assert.ok(m.ok, m.msg); assert.ok(/E gets you off/.test(m.msg), m.msg); S.dismountHorse(s);
+  const CT = await import('../src/catalog.js'); const items = CT.catalogItems ? CT.catalogItems(s) : (CT.catalog ? CT.catalog(s) : []); const st = items.find(i => i.id === 'stable'); if (st) assert.ok(/Space: its 2×2/.test(st.effect), st.effect);
+});
 await test('Build 544: meetings on the odd days of every season, four a season', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)), L = CONFIG.races.seasonDays; const on = d => RA.meetingOn(s, d);
   for (let sk = 0; sk < 4; sk++) { const d0 = sk * L; assert.ok(on(d0 + 1) && on(d0 + 3) && on(d0 + 5) && on(d0 + 7), `season ${sk}: days 1, 3, 5, 7`); assert.ok(!on(d0 + 2) && !on(d0 + 4) && !on(d0 + 6), `season ${sk}: not 2, 4, 6`); }

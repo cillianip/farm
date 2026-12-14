@@ -178,7 +178,8 @@ export function mountHorse(state, x, y, i) {
   if (state.riding) return fail('You are riding already'); if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
   if (h.foal) return fail('Too young to ride: a foal'); if (!horsesOut(state)) return fail('The horses are in the stable for the night');
   o.horses.splice(i, 1); h.worked = horseDay(state); state.riding = { h, from: { x, y } }; state.beltRev = (state.beltRev || 0) + 1;
-  return { ok: true, msg: '', float: `Up on the ${horseWord(state, h).toLowerCase()}` };
+  const told = state.told || (state.told = {}); if ((told.ride || 0) < 3) told.ride = (told.ride || 0) + 1;   // Build 545: the first three rides say how to get off
+  return { ok: true, msg: told.ride <= 3 ? 'E gets you off her, wherever you are' : '', float: `Up on the ${horseWord(state, h).toLowerCase()}` };
 }
 // off her: into a stable within reach with room (the one she came from first), else she stays under you
 export function dismountHorse(state) {

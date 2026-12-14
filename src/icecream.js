@@ -68,6 +68,15 @@ export function iceStop(state, x, y, auto = false) {
 export function iceTick(state) { for (const [i, t] of state.world.tiles.entries()) { const o = t.obj; if (o?.kind === 'icemachine' && o.phase === 'churn' && state.minutes - o.from >= Q().churnMins * Q().over) iceStop(state, i % state.world.w, Math.floor(i / state.world.w), true); } }
 export const iceOut = o => sum(o?.out);
 // the tubs out of it: frozen as they come, melting from now once out of the cold
+// Build 545 (Cillian): take it all back out while it waits to churn
+export function iceEmpty(state, x, y) {
+  const o = machineAt(state, x, y); if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far'); if (icePhase(o) !== 'fill') return fail('Not while it churns');
+  let got = 0, stuck = false; const give = (it, dec) => { const left = addItem(state.inventory, it); got += it.qty - left; if (left) { dec(left); stuck = true; } else dec(0); };
+  for (const m of [...(o.milk || [])]) give({ kind: 'milk', species: m.species, q: m.q || 0, qty: m.qty, made: state.minutes }, left => { if (left) m.qty = left; else o.milk.splice(o.milk.indexOf(m), 1); });
+  if (o.sugar) give({ kind: 'sugar', qty: o.sugar }, left => { o.sugar = left; });
+  for (const f of [...(o.fruit || [])]) give({ kind: 'crop', species: f.species, q: f.q || 0, qty: f.qty }, left => { if (left) f.qty = left; else o.fruit.splice(o.fruit.indexOf(f), 1); });
+  return got ? { ok: true, msg: stuck ? 'Pockets full: the rest stays in' : '', float: `${got} back` } : fail(stuck ? 'Pockets full' : 'Nothing in it');
+}
 export function iceTake(state, x, y) {
   const o = machineAt(state, x, y); if (!o || !iceOut(o)) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
   let got = 0; for (const t of [...o.out]) { const left = addItem(state.inventory, { kind: 'dish', dish: 'icecream', ...t, made: state.minutes, fz: state.minutes + CONFIG.kitchen.freezer.thaw }); got += t.qty - left; if (left) { t.qty = left; break; } o.out.splice(o.out.indexOf(t), 1); }

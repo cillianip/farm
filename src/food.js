@@ -23,8 +23,9 @@ export const EFFECTS = {
   freeze: { name: 'Brain freeze', good: false, says: 'You can\'t move for a moment' },
   coma: { name: 'Food coma', good: false, says: 'Three big meals: you walk at half pace and yawn' },
   hiccup: { name: 'Hiccups', good: false, says: 'Ate too fast: hic! Every hic stops you a moment and jolts you sideways' },   // Build 507
+  tipsy: { name: 'Tipsy', good: false, says: 'The ale: your feet wander a little for a while' },   // Build 545
 };
-export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'sour', 'dip', 'hot', 'salty', 'queasy', 'garlic', 'tears', 'pucker', 'freeze', 'coma', 'hiccup'];
+export const ORDER = ['fed', 'warm', 'steady', 'sugar', 'sour', 'dip', 'hot', 'salty', 'queasy', 'garlic', 'tears', 'pucker', 'freeze', 'coma', 'hiccup', 'tipsy'];
 const effs = state => state.effects || (state.effects = {});
 // how strong an effect is now (0 when it isn't on you)
 export const fx = (state, k) => { const e = state.effects?.[k]; return e && e.until > state.minutes ? e.power : 0; };

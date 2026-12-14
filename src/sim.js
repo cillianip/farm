@@ -701,7 +701,7 @@ export function eat(state, slotIndex) {
   if (it?.kind === 'ale') {   // Build 499: a mug of ale from the racecourse bar: a long drink and a bite
     const A = RACECOURSE.ale, th = state.thirst ?? 100; if (th >= 95 && state.hunger >= 97) return fail('Not thirsty');
     const dt = Math.min(100 - th, A.thirst), df = Math.min(100 - state.hunger, A.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger); removeFromSlot(state.inventory, slotIndex, 1);
-    state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy);
+    state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy); addEffect(state, 'tipsy', 60, 1);   // Build 545: and an hour's wander in the legs
     return { ok: true, msg: '', float: `A long pull of ale${energy > 0 ? `  +${energy} energy` : ''}`, gain: df, energy };
   }
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
