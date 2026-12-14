@@ -5527,6 +5527,12 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 546: the tub\'s colour and name by the fruits\' share', async () => {
+  const IC = await import('../src/icecream.js'), s = arm(newFarm(5)); const ids = Object.keys(s.species); s.species.r1 = { ...s.species[ids[0]], name: 'Redberry', genome: { ...s.species[ids[0]].genome, hue1: 350, sat1: 0.8, light1: 0.5 } }; s.species.b1 = { ...s.species[ids[0]], name: 'Blueberry', genome: { ...s.species[ids[0]].genome, hue1: 230, sat1: 0.6, light1: 0.4 } };
+  const red = IC.iceColour(s, [{ species: 'r1', g: 10, qty: 8 }]); assert.equal(red[0], 350); const mix = IC.iceColour(s, [{ species: 'r1', g: 10, qty: 8 }, { species: 'b1', g: 10, qty: 2 }]); assert.ok(mix[0] > 320 && mix[0] < 350, `mostly red with a cast of blue: ${mix[0]}`);
+  const half = IC.iceColour(s, [{ species: 'r1', g: 10, qty: 5 }, { species: 'b1', g: 10, qty: 5 }]); assert.ok(half[0] > 280 && half[0] < 300, `halfway, the short way round: ${half[0]}`);
+  assert.equal(IC.iceName(s, [{ species: 'r1', g: 10, qty: 8 }, { species: 'b1', g: 10, qty: 2 }]), 'Redberry ice cream'); assert.equal(IC.iceName(s, [{ species: 'r1', g: 10, qty: 5 }, { species: 'b1', g: 10, qty: 5 }]), 'Redberry and blueberry ice cream');
+});
 await test('Build 545: the ale leaves you tipsy; the ice cream machine empties; the mount says how to get off; the catalogue says the space', async () => {
   const FD = await import('../src/food.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.thirst = 20; s.hunger = 50;
   s.inventory.slots[0] = { kind: 'ale', qty: 1 }; const r = S.eat(s, 0); assert.ok(r.ok, r.msg); assert.ok(FD.fx(s, 'tipsy') > 0, 'tipsy'); assert.ok(FD.activeEffects(s).some(e => e.k === 'tipsy')); s.minutes += 61; assert.equal(FD.fx(s, 'tipsy'), 0, 'an hour');
