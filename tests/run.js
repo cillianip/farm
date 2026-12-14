@@ -5527,6 +5527,11 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 544: meetings on the odd days of every season, four a season', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)), L = CONFIG.races.seasonDays; const on = d => RA.meetingOn(s, d);
+  for (let sk = 0; sk < 4; sk++) { const d0 = sk * L; assert.ok(on(d0 + 1) && on(d0 + 3) && on(d0 + 5) && on(d0 + 7), `season ${sk}: days 1, 3, 5, 7`); assert.ok(!on(d0 + 2) && !on(d0 + 4) && !on(d0 + 6), `season ${sk}: not 2, 4, 6`); }
+  s.minutes = (7 - 1) * 1440 + 600; assert.equal(RA.nextMeetingIn(s), 0); s.minutes += 1440; assert.equal(RA.nextMeetingIn(s), 0, 'day 8 opens the next season with a meeting'); s.minutes += 1440; assert.equal(RA.nextMeetingIn(s), 1);
+});
 await test('Build 543: a race carries your horse\'s class for the view; the host tells friends at the course of the podium', async () => {
   const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)); s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const h = { look: 0, born: 0, cls: 'county', genes: { speed: 0.8, stamina: 0.8, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
@@ -5771,7 +5776,7 @@ await test('Build 492: a price is written one way: the board\'s word and a bet\'
 await test('Build 493: a career arc (green, peak, fade) in the rating, the odds and the race; points for every race run unattended; a champion at the season\'s end', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const day = S.dayOf(s);
   const h = { id: 'oak1', born: day, retires: 100, genes: { speed: 0.6, stamina: 0.6, temper: 0.4 }, form: [] }, P = RA.arcParams(h), arcs = Array.from({ length: 100 }, (_, k) => RA.arcOf(h, day + k)), top = Math.max(...arcs); assert.ok(arcs[0] < top, 'green at first'); assert.ok(top >= 0.9, `a peak: ${top}`); assert.ok(arcs[99] < top - 0.03, `faded by the end: ${arcs[99]} < ${top}`); assert.equal(RA.arcWord(h, day + 1), 'rising'); assert.equal(RA.arcWord(h, day + Math.floor(P.peak + P.hold / 2)), 'at her best'); assert.equal(RA.arcWord(h, day + 99), 'past her best');
-  assert.ok(RA.ratingOf(h.genes, '', 0, 0.8) < RA.ratingOf(h.genes, '', 0, 1)); const M = RA.meeting(s); assert.ok(M[0].field.every(f => f.arc > 0 && f.arc <= 1), 'the arc rides into the field');
+  assert.ok(RA.ratingOf(h.genes, '', 0, 0.8) < RA.ratingOf(h.genes, '', 0, 1)); const M = RA.meeting(s); assert.ok(M[0].field.every(f => f.arc > 0 && f.arc <= 1 + CONFIG.races.rival.arc.drift), 'the arc rides into the field');   /* 544: a good week sits on top of a peak */
   const w = RA.startRace(s, 'sprint', null); assert.ok(w.ok); let n = 0; while (!w.race.done && n++ < 20000) RA.stepRace(w.race, false, 0.05); const res = RA.settleRace(s, w.race); assert.ok(res.ok); const sk = RA.seasonKey(s), pts = S.ensureRaces ? null : null; void pts;
   const Rs = s.races, winner = w.race.order[0], rh = Rs.stables.flatMap(st => st.horses).find(q => q.id === winner.ref); assert.equal(rh.pts, 3, 'the winner has three points though nobody of yours ran'); assert.equal(rh.wins, 1); assert.ok(Object.values(Rs.season[sk]).reduce((a, b) => a + b, 0) === 6, 'three, two, one to the stables');
   const ST = RA.standings(s); assert.equal(ST.table[0].id, winner.ref); assert.ok(ST.table[0].pts === 3);

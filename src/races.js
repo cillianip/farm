@@ -123,7 +123,7 @@ export function arcParams(h) { const A = RC().rival.arc, career = h.retires || 9
 export const arcWord = (h, day) => { if (h?.born == null) return ''; const P = arcParams(h), age = day - h.born; return age < P.peak ? 'rising' : age < P.peak + P.hold ? 'at her best' : 'past her best'; };
 export const goingToday = state => weatherToday(state)?.rain ? 'soft' : 'firm';
 // Build 486: a meeting every `meetingEvery` days, not every day; it is run whether you come or not (raceNight)
-export const meetingOn = (state, day = dayOf(state)) => day % RC().meetingEvery === 0;
+export const meetingOn = (state, day = dayOf(state)) => ((day - 1) % RC().seasonDays) % RC().meetingEvery === 0;   // Build 544 (Cillian: a season of 2 or 3 meetings is thin): the odd days of every season, four a season, the Cup decided on its last day
 export const nextMeetingIn = state => { const d = dayOf(state); for (let k = 0; k <= RC().meetingEvery; k++) if (meetingOn(state, d + k)) return k; return 0; };
 // today's meeting: the three races, each with five rivals drawn for the day
 export function meeting(state) {
