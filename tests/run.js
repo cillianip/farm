@@ -5527,11 +5527,11 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
-await test('Build 547: the deed price multiplier peaks in the middle of the valley and eases off', async () => {
-  const CT = await import('../src/catalog.js'), P = Array.from({ length: 38 }, (_, k) => CT.landPrice(k)), g = P.map((p, k) => k ? p / P[k - 1] : 1);
-  assert.equal(P[0], CONFIG.economy.landBase); for (let k = 1; k < 38; k++) assert.ok(P[k] > P[k - 1], 'always dearer');
-  const peakAt = g.indexOf(Math.max(...g)); assert.ok(peakAt >= 12 && peakAt <= 22, `the steepest step in the middle: ${peakAt}`); assert.ok(g[37] < g[peakAt] - 0.3, 'eases off by the end'); assert.ok(g[3] < g[peakAt] - 0.3, 'gentle at first');
-  assert.ok(P[37] > 3e6 && P[37] < 6e6, `the last deed about $4M: ${P[37]}`); const tot = P.reduce((a, b) => a + b, 0); assert.ok(tot > 15e6 && tot < 35e6, `the valley about $23M: ${tot}`);
+await test('Build 547/548: deeds climb by half each until $500K, then a notch gentler; the last in the millions', async () => {
+  const CT = await import('../src/catalog.js'), P = Array.from({ length: 38 }, (_, k) => CT.landPrice(k)), E = CONFIG.economy;
+  assert.equal(P[0], E.landBase); for (let k = 1; k < 38; k++) assert.ok(P[k] > P[k - 1], 'always dearer');
+  for (let k = 0; k < 24; k++) assert.equal(P[k], Math.round(E.landBase * Math.pow(E.landGrowth, k)), `deed ${k + 1} as it always was`); assert.ok(P[23] >= E.landCurve.slowAt, 'the 24th passes the mark');
+  assert.ok(Math.abs(P[25] / P[24] - E.landCurve.tail) < 0.01, 'then the gentler step'); assert.ok(P[37] > 15e6 && P[37] < 25e6, `the last deed about $20M: ${P[37]}`); const tot = P.reduce((a, b) => a + b, 0); assert.ok(tot > 60e6 && tot < 110e6, `the valley about $85M: ${tot}`);
   const s = arm(newFarm(5)); const deed = CT.catalog(s).find(i => i.id === 'deed'); assert.equal(deed.price, CT.landPrice(0), 'the first deed from the curve');
 });
 await test('Build 546: the tub\'s colour and name by the fruits\' share', async () => {

@@ -45,11 +45,11 @@ export function seedSpecies(state, key) {
   return state.species[sp.id];
 }
 
-// Build 547: the k-th deed (0 = the first): the base times a multiplier for every deed before it, the multiplier a bell
-// over the deeds, highest in the middle of the valley and easing off for the last ones
+// Build 547/548: the k-th deed (0 = the first): × landGrowth a deed, as ever, until a deed passes `slowAt`; from there × `tail`,
+// a notch gentler, so the last plots are millions, not hundreds of millions
 export function landPrice(k) {
   const E = CONFIG.economy, C = E.landCurve; if (!C) return Math.round(E.landBase * Math.pow(E.landGrowth, k));
-  let p = E.landBase; for (let i = 1; i <= k; i++) { const z = (i - C.mid) / C.width; p *= C.lo + C.peak * Math.exp(-(z * z)); } return Math.round(p);
+  let p = E.landBase; for (let i = 1; i <= k; i++) p *= p >= C.slowAt ? C.tail : E.landGrowth; return Math.round(p);
 }
 export function catalog(state) {
   const trays = state.seedRack.trays.length + pendingCount(state, 'tray');
