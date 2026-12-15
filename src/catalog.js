@@ -45,6 +45,12 @@ export function seedSpecies(state, key) {
   return state.species[sp.id];
 }
 
+// Build 547: the k-th deed (0 = the first): the base times a multiplier for every deed before it, the multiplier a bell
+// over the deeds, highest in the middle of the valley and easing off for the last ones
+export function landPrice(k) {
+  const E = CONFIG.economy, C = E.landCurve; if (!C) return Math.round(E.landBase * Math.pow(E.landGrowth, k));
+  let p = E.landBase; for (let i = 1; i <= k; i++) { const z = (i - C.mid) / C.width; p *= C.lo + C.peak * Math.exp(-(z * z)); } return Math.round(p);
+}
 export function catalog(state) {
   const trays = state.seedRack.trays.length + pendingCount(state, 'tray');
   const canLvl = (state.can.level || 0) + pendingCount(state, 'can');
@@ -75,7 +81,7 @@ export function catalog(state) {
     { id: 'crate', group: 'Stations', name: 'Crate extension', effect: `Crate holds ${state.crate.capacity + crates * CRATE_STEP - (state.crate.extensions || 0) * CRATE_STEP + CRATE_STEP} crops`, level: `${crates} / ${CRATE_MAX}`,
       price: r2(CRATE_BASE * Math.pow(CRATE_GROWTH, crates)), blocked: crates >= CRATE_MAX ? 'Fully extended' : null },
     { id: 'deed', group: 'Land', name: 'Land deed', effect: 'Claim one 4×4 plot next to your land', level: `${state.world.chunks.length} plots`,
-      price: Math.round(CONFIG.economy.landBase * Math.pow(CONFIG.economy.landGrowth, Math.max(0, state.world.chunks.length + (state.deeds || 0) + pendingCount(state, 'deed') - CONFIG.world.startChunks))), blocked: null },
+      price: landPrice(Math.max(0, state.world.chunks.length + (state.deeds || 0) + pendingCount(state, 'deed') - CONFIG.world.startChunks)), blocked: null },
   ];
   for (const [lv, tier] of CONFIG.sprinkler.tiers.entries()) {
     const id = lv ? 'sprinkler' + lv : 'sprinkler', owned = sprinklerCount(state, lv) + pendingCount(state, id), n = (2 * tier.radius + 1) ** 2 - 1;

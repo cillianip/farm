@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 547, lines: ["Land: the price climb is steepest in the middle of the valley and eases for", "the last plots. The whole valley is about $23 million, the last deed $4.3M"] },
   { build: 546, lines: ["Ice cream takes its colour from the fruits by their share: 80% strawberry", "and 20% blueberry is strawberry with a cast of blue. The name says both when", "neither leads"] },
   { build: 545, lines: ["E opens the ice cream truck. E gets you off the horse anywhere. The ale is", "drunk, not eaten, and leaves you tipsy for an hour. The ice cream machine says", "its recipe and empties. The truck says how to fuel it. Holding a coop, barn or", "stable shows the run it needs on the ground; the catalogue says the tiles"] },
   { build: 544, lines: ["Four meetings every season, on its odd days: the first on day 1, the last on", "day 7, which decides the season's Cup"] },
