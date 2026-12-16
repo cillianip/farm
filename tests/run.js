@@ -5503,11 +5503,18 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
-await test('Build 554: a sweep of the knife across the curd is a cut; the vat panel draws the scene', async () => {
-  const CH = await import('../src/cheese.js'); assert.ok(!CH.sweepDone([40, 60, 80], 38, 130), 'inside only'); assert.ok(!CH.sweepDone([20, 60, 100], 38, 130), 'from one edge, not across'); assert.ok(CH.sweepDone([20, 60, 100, 140], 38, 130), 'across'); assert.ok(CH.sweepDone([140, 90, 30], 38, 130), 'and back the other way'); assert.ok(!CH.sweepDone([20, 30, 20], 38, 130), 'never crossing');
-  assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
+await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () => {
+  const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
-  assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && ui.includes('S.sweepDone(xs, IX + 6, IX + IW - 6)') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+  assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 555: the curd is stirred round the vat, each full turn a stir; the dial is on the vat, no bar; the pocket wheel is the rack\'s side view', async () => {
+  const CH = await import('../src/cheese.js'); assert.ok(Math.abs(CH.turnDelta(0.1, 0.4) - 0.3) < 1e-9); assert.ok(Math.abs(CH.turnDelta(3, -3) - (2 * Math.PI - 6)) < 1e-9, 'wrapped past π'); assert.ok(Math.abs(CH.turnDelta(-3, 3) + (2 * Math.PI - 6)) < 1e-9); assert.equal(CH.sweepDone, undefined, 'the knife is gone');
+  const s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], vx = X + 2, vy = Y + 2; tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: Object.keys(s.species)[0], q: 0, qty: 6 }], salt: 1, phase: 'set', until: 0, grade: 4, cuts: 0 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5;
+  assert.ok(/Stir/.test(CH.vatDrain(s, vx, vy).msg), 'stir first'); const r = CH.vatCut(s, vx, vy); assert.ok(r.ok && r.float === 'Stir 1');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('S.turnDelta(stir.a, a)') && ui.includes('Stir the curd') && !ui.includes('sweepDone'), 'stirred by turning'); assert.ok(kt.includes('paddle') && !kt.includes('TX = 154') && kt.includes('the dial on the vat'), 'a dial, no bar, a paddle');
+  assert.ok(!cv.includes('drum(') && cv.includes("{ soft: { w: 13, h: 4 }, medium: { w: 12, h: 6 }, hard: { w: 11, h: 8 } }"), 'the icon is the side view');
 });
 await test('Build 553: on a shelf a wheel is its side view, not the drum', async () => {
   const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), fn = src.slice(src.indexOf('function wheel(P, x, y, look)'), src.indexOf('// an oak shelf'));

@@ -664,15 +664,15 @@ export function sliceIcon(dish = 'loaf', w = 2, colours = null) {
     }
   });
 }
-// Build 554 (Cillian: the vat as a scene, like the board): the cheese vat in its panel, VAT_W × VAT_H. A copper vat on
-// its burner against the kitchen wall; a thermometer beside it with the green band. Fill: the milk's level, the salt on
-// it, the crops stirred in as bits of their colour. Warm: the burner glows and steam rises as the temperature climbs,
-// the mercury with it; past the green it bubbles, past hot a skin. Set: the surface turns from milk to matte curd. Cut:
-// the curd knife in your hand, the curd gridded finer with every cut, the whey rising round it. opts: phase, milk,
-// holds, salt, adds (colours), temp, green [a, b], hot, setK (0–1), cuts, maxCuts, knife [x, y] or null, sweep [x0, x1]
-// or null, now (ms, for the steam and bubbles)
+// Build 554 (Cillian: the vat as a scene, like the board), 555 (not a knife; no bar at the side): the cheese vat in its
+// panel, VAT_W × VAT_H. A copper vat on its burner against the kitchen wall, a round dial on its front with the green arc
+// and the hot mark, its needle at the temperature. Fill: the milk's level, the salt on it, the crops stirred in as bits of
+// their colour. Warm: the burner glows and flames lick the vat, steam rises as it heats; past the green it bubbles, past
+// hot a skin. Set: the surface turns from milk to matte curd. Stir (the sim's 'cut' phase): the paddle in your hand, the
+// curd broken into grains that get smaller with every stir, the whey rising round them. opts: phase, milk, holds, salt,
+// adds (colours), temp, green [a, b], hot, setK (0–1), stirs, maxStirs, paddle [x, y] or null, now (ms)
 export const VAT_W = 176, VAT_H = 84, VAT_IN = [32, 24, 104, 64];   // the inside of the vat: x, top, width, bottom
-export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = false, adds = [], temp = 0, green = [0.62, 0.78], hot = 1, setK = 0, cuts = 0, maxCuts = 12, knife = null, sweep = null, now = 0 } = {}) {
+export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = false, adds = [], temp = 0, green = [0.62, 0.78], hot = 1, setK = 0, stirs = 0, maxStirs = 12, paddle = null, now = 0 } = {}) {
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }, hsh = (a, b) => ((a * 7349 + b * 1973) ^ 0x5bd1) % 97;
   R(0, 0, VAT_W, VAT_H, '#8a8f86'); for (let y = 0; y < 60; y += 9) for (let x = (y % 2) * 7 - 7; x < VAT_W; x += 15) { R(x, y, 14, 8, '#e8e2d2'); R(x, y, 14, 1, '#f8f4e8'); R(x, y + 7, 14, 1, '#c9c2b0'); }   // the tiled wall
   R(0, 60, VAT_W, 24, '#c9a06a'); R(0, 60, VAT_W, 1, '#6a4c28'); R(0, 61, VAT_W, 1, '#ecd0a0'); for (let y = 69; y < VAT_H; y += 13) { R(0, y, VAT_W, 1, '#a9824d'); R(0, y + 1, VAT_W, 1, '#d6b07a'); }   // the floor
@@ -681,7 +681,7 @@ export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = 
   for (let i = 0; i < 7; i++) R(VX + 12 + i * 14, VB + 2, 6, 2, glow ? `rgb(${Math.round(150 + 105 * glow)},${Math.round(90 - 50 * glow)},20)` : '#555');   // its ring, glowing as it warms
   R(VX, VT, VW, VB - VT, '#b5652d'); R(VX, VT, 3, VB - VT, '#d58a4a'); R(VX + VW - 3, VT, 3, VB - VT, '#8a4a1e'); R(VX, VB - 3, VW, 3, '#8a4a1e'); R(VX + 6, VT + 6, 2, VB - VT - 12, 'rgba(255,255,255,0.18)');   // the copper
   R(VX - 2, VT - 2, VW + 4, 4, '#d58a4a'); R(VX - 2, VT - 2, VW + 4, 1, '#f0b070'); R(VX - 2, VT + 1, VW + 4, 1, '#8a4a1e');   // the rim
-  if (glow) for (let i = 0; i < 7; i++) { const f = (Math.floor(now / 90) + i * 3) % 4; R(VX + 12 + i * 14, VB - 2 - f, 6, 2 + f, '#ff7a2a'); R(VX + 13 + i * 14, VB - 1 - f, 4, 1 + f, '#ffb347'); R(VX + 14 + i * 14, VB - f, 2, 1, '#fff0a0'); }   // flames licking up the foot of the vat, drawn over it
+  if (glow) for (let i = 0; i < 7; i++) { const f = (Math.floor(now / 90) + i * 3) % 4; R(VX + 12 + i * 14, VB - 2 - f, 6, 2 + f, '#ff7a2a'); R(VX + 13 + i * 14, VB - 1 - f, 4, 1 + f, '#ffb347'); R(VX + 14 + i * 14, VB - f, 2, 1, '#fff0a0'); }   // flames licking the foot of the vat
   R(IX, IT, IW, IB - IT, '#4a2510');   // inside, dark
   // the contents
   const lvl = phase === 'fill' ? milk / holds : 1, top = Math.round(IB - 2 - (IB - IT - 6) * lvl);
@@ -689,11 +689,11 @@ export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = 
     const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), MILK = [246, 241, 227], CURD = [237, 226, 184], WHEY = [207, 210, 122];
     const k = phase === 'set' ? setK : phase === 'cut' ? 1 : phase === 'warm' ? Math.min(0.25, temp * 0.2) : 0, col = mix(MILK, CURD, k);
     R(IX, top, IW, IB - top, `rgb(${col.join(',')})`); R(IX, top, IW, 1, `rgb(${mix(col, [255, 255, 255], 0.5).join(',')})`);
-    if (phase === 'set' || phase === 'cut') for (let y = top + 2; y < IB; y += 3) for (let x = IX + 1; x < IX + IW - 1; x += 3) if (hsh(x, y) < 97 * (phase === 'cut' ? 1 : setK) * 0.35) R(x, y, 1, 1, '#d8c99a');   // the curd's matte grain, creeping in as it sets
-    if (phase === 'cut') {   // the whey round the curd, the cuts gridding it
-      const wh = Math.round(8 * cuts / maxCuts); if (wh) R(IX, top, IW, wh, `rgb(${WHEY.join(',')})`); const ct = top + wh, nv = Math.ceil(cuts / 2), nh = Math.floor(cuts / 2);
-      for (let i = 1; i <= nv; i++) { const cx = IX + Math.round(IW * i / (nv + 1)); R(cx, ct, 1, IB - ct, '#8f7a2e'); R(cx + 1, ct, 1, IB - ct, '#d4c884'); } for (let j = 1; j <= nh; j++) { const cy = ct + Math.round((IB - ct) * j / (nh + 1)); R(IX, cy, IW, 1, '#8f7a2e'); R(IX, cy + 1, IW, 1, '#d4c884'); }   // each cut a dark line with whey glinting beside it
-      if (wh) for (let i = 0; i < 9; i++) R(IX + 4 + i * 12, top + (hsh(i, cuts) % Math.max(1, wh)), 2, 1, '#e4e37a');
+    if (phase === 'set') for (let y = top + 2; y < IB; y += 3) for (let x = IX + 1; x < IX + IW - 1; x += 3) if (hsh(x, y) < 97 * setK * 0.35) R(x, y, 1, 1, '#d8c99a');   // the curd's matte grain, creeping in as it sets
+    if (phase === 'cut') {   // stirred: the curd broken into grains, smaller with every stir, the whey rising round them
+      const wh = Math.round(2 + 8 * stirs / maxStirs); R(IX, top, IW, IB - top, `rgb(${WHEY.join(',')})`); const gsz = Math.max(2, 11 - Math.round(stirs * 0.8)), ct = top + wh;
+      let row = 0; for (let y = ct; y < IB - 1; y += gsz + 1, row++) for (let x = IX + 1 + (row % 2 ? Math.ceil(gsz / 2) : 0); x < IX + IW - 1; x += gsz + 1) { const j = hsh(x, y) % 3, g = Math.max(2, Math.min(gsz - (j === 0 ? 1 : 0), IB - 1 - y, IX + IW - 1 - x)), gy = y + (j === 2 && y + g < IB - 1 ? 1 : 0); R(x, gy, g, g, `rgb(${CURD.join(',')})`); R(x, gy, g, 1, '#f6efcf'); if (g > 2) R(x + g - 1, gy + 1, 1, g - 1, '#d4c884'); if (g > 3 && j === 1) R(x + 1, gy + 1, 1, 1, '#fbf6e0'); }
+      for (let i = 0; i < 9; i++) R(IX + 4 + i * 12, top + (hsh(i, stirs) % Math.max(1, wh)), 2, 1, '#e4e37a');
     }
     if (phase === 'fill' && salt) for (let i = 0; i < 12; i++) R(IX + 6 + (hsh(i, 3) % (IW - 12)), top + 1 + (i % 2), 1, 1, '#ffffff');   // the salt on it
     if (phase === 'fill' || phase === 'warm') adds.forEach((c, j) => { for (let i = 0; i < 4; i++) R(IX + 8 + ((hsh(i + j * 5, 7) + j * 31) % (IW - 16)), top + 1 + ((i + j) % 3), 2, 1, c); });   // what was stirred in, floating
@@ -701,14 +701,15 @@ export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = 
       if (temp >= hot) R(IX, top, IW, 2, '#e8d48a'); }   // a skin: too hot
   }
   if (phase === 'warm') { const n = Math.round(temp * 9); for (let i = 0; i < n; i++) { const t = (now / 35 + i * 29) % 30, x = IX + 8 + ((i * 37) % (IW - 16)) + Math.round(Math.sin((now / 300) + i) * 3), y = IT - 4 - t, w = 2 + Math.floor(t / 10); R(x - Math.floor(w / 2), y, w, 2, `rgba(150,170,185,${(0.85 * (1 - t / 30)).toFixed(2)})`); R(x - Math.floor(w / 2) + 1, y - 1, Math.max(1, w - 2), 1, `rgba(220,230,238,${(0.8 * (1 - t / 30)).toFixed(2)})`); } }   // steam: blue-grey puffs, widening as they rise
-  // the thermometer: the tube with the green band and the hot mark, the mercury at the temperature
-  const TX = 154, TT = 10, TH = 58, hy = v => TT + TH - Math.round(TH * Math.min(1, v / 1.2));
-  R(TX - 1, TT - 2, 10, TH + 6, '#2b2420'); R(TX, TT - 1, 8, TH + 4, '#e8e4dc'); R(TX + 2, TT, 4, TH, '#f8f8f8');
-  R(TX + 2, hy(green[1]), 4, hy(green[0]) - hy(green[1]), '#8fd36a'); R(TX + 2, hy(hot), 4, 1, '#c0392b');
-  { const m = hy(temp); R(TX + 3, m, 2, TT + TH - m, '#c0392b'); } R(TX - 1, TT + TH + 1, 10, 8, '#2b2420'); R(TX, TT + TH + 2, 8, 6, '#c0392b');
-  for (let v = 0; v <= 1.2; v += 0.2) R(TX + 8, hy(v), 2, 1, '#2b2420');
-  // the curd knife in your hand, and the line of the sweep
-  if (knife) { const [kx, ky] = knife; if (sweep) R(Math.min(sweep[0], sweep[1]), ky, Math.abs(sweep[1] - sweep[0]), 1, 'rgba(255,255,255,0.35)'); R(kx - 1, ky - 30, 3, 32, '#c9cfd4'); R(kx - 1, ky - 30, 1, 32, '#f4f7fa'); R(kx + 1, ky - 30, 1, 32, '#8a9298'); R(kx - 3, ky - 44, 7, 15, '#6b4a2b'); R(kx - 3, ky - 44, 7, 1, '#8c6a42'); R(kx - 2, ky - 36, 5, 1, '#4a3119'); }
+  // the dial on the vat's front: a round face in a dark rim, the green arc and the hot mark round it, the needle at the temperature
+  { const DX = VX + VW + 10, DY = VT + 6, at = (v, r) => { const th = (225 - v / 1.2 * 270) * Math.PI / 180; return [DX + Math.round(r * Math.cos(th)), DY - Math.round(r * Math.sin(th))]; };
+    R(VX + VW + 1, VT - 1, 4, 3, '#2b2420'); R(VX + VW + 1, VT - 1, 4, 1, '#4a4038');   // its bracket on the rim
+    for (let dy = -8; dy <= 8; dy++) { const hw = Math.round(Math.sqrt(Math.max(0, 64 - dy * dy))); R(DX - hw, DY + dy, 2 * hw + 1, 1, '#2b2420'); } for (let dy = -6; dy <= 6; dy++) { const hw = Math.round(Math.sqrt(Math.max(0, 42 - dy * dy))); R(DX - hw, DY + dy, 2 * hw + 1, 1, '#f4efe2'); }
+    for (let v = green[0]; v <= green[1]; v += 0.01) { const [x, y] = at(v, 5); R(x, y, 1, 1, '#5fa14a'); const [x2, y2] = at(v, 6); R(x2, y2, 1, 1, '#8fd36a'); }
+    for (const v of [0, 0.3, 0.6, 0.9, 1.2]) { const [x, y] = at(v, 6); R(x, y, 1, 1, '#2b2420'); } { const [x, y] = at(hot, 6); R(x, y, 1, 1, '#c0392b'); const [x2, y2] = at(hot, 5); R(x2, y2, 1, 1, '#c0392b'); }
+    for (let r = 0; r <= 5; r++) { const [x, y] = at(Math.min(1.2, temp), r); R(x, y, 1, 1, '#c0392b'); } R(DX, DY, 1, 1, '#2b2420'); }
+  // the paddle in your hand: a long handle and a flat blade, down in the curd
+  if (paddle) { const [px, py] = paddle; R(px - 1, py - 40, 3, 34, '#8c6a42'); R(px - 1, py - 40, 1, 34, '#b08a5a'); R(px + 1, py - 40, 1, 34, '#5a4020'); R(px - 6, py - 7, 13, 8, '#a07a4a'); R(px - 6, py - 7, 13, 1, '#c9a06a'); R(px - 6, py, 13, 1, '#5a4020'); R(px - 1, py - 7, 3, 1, '#5a4020'); }
 }
 // the big board in its panel, CUT_W × CUT_H pixels. Where each piece lies: {b, p, len, x, w, unit, from, top, base}
 export const CUT_W = 176, CUT_H = 84;

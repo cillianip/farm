@@ -1569,10 +1569,10 @@ export class UI {
     }, 'icemachine');
     this.openPanel.watch = () => { const ph = S.icePhase(o); return `${ph}:${ph === 'churn' ? Math.floor(S.iceTexture(s, o) * 60) : ''}:${S.iceOut(o)}:${S.iceBatch(o)}:${S.iceMilk(o)}:${o.sugar}:${S.iceFruitG(o)}:${s.inventory.slots.map(it => it && it.kind + it.qty).join()}`; };
   }
-  // Build 436: the cheese vat: fill it, warm it, let it set, cut the curd, drain it into a wheel. Build 554 (Cillian: show the
-  // process): the vat is a scene like the board's (drawVatScene): the milk going in, the burner and steam and the
-  // thermometer as it warms (click the vat to stop it), the curd setting, and the curd knife in your hand: sweep it across
-  // the vat, each pass a cut
+  // Build 436: the cheese vat: fill it, warm it, let it set, stir the curd, drain it into a wheel. Build 554 (Cillian: show the
+  // process): the vat is a scene like the board's (drawVatScene): the milk going in, the burner and steam and the dial as
+  // it warms (click the vat to stop it), the curd setting; Build 555 (not a knife): the paddle in your hand, stirred round
+  // the vat, each full turn a stir (the sim still counts them as `cuts`)
   openCheeseVat(x, y) {
     const s = this.state, g = this.game, Q = CONFIG.kitchen.cheese, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'cheesevat') return;
     const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
@@ -1582,21 +1582,21 @@ export class UI {
       const c = document.createElement('canvas'); c.width = VAT_W; c.height = VAT_H; c.className = 'kt-cut vat-cut'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
       const hint = el('div', 'kt-state'); body.appendChild(hint);
       const spot = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * VAT_W / r.width, (e.clientY - r.top) * VAT_H / r.height]; };
-      let mouse = null, xs = null, flash = 0;
-      const cutNow = () => { const r = S.vatCut(s, x, y); if (!r.ok) { if (r.msg) this.toast(r.msg); return; } g.sound.play('knife'); flash = performance.now(); g.save(); label(); };
-      c.onmousemove = e => { mouse = spot(e); if (xs && (e.buttons & 1)) { xs.push(mouse[0]); if (S.sweepDone(xs, IX + 6, IX + IW - 6)) { cutNow(); xs = [mouse[0]]; } } };
-      c.onmouseleave = () => { mouse = null; xs = null; }; c.onmouseup = () => { xs = null; };
-      c.onmousedown = e => { mouse = spot(e); if (ph === 'cut') xs = [mouse[0]]; else if (ph === 'warm') done(S.vatStop(s, x, y), 'switch'); };
+      let mouse = null, stir = null, flash = 0; const CX = IX + IW / 2, CY = (IT + IB) / 2, angle = m => Math.atan2(m[1] - CY, m[0] - CX);
+      const stirNow = () => { const r = S.vatCut(s, x, y); if (!r.ok) { if (r.msg) this.toast(r.msg); return; } g.sound.play('scoop'); flash = performance.now(); g.save(); label(); };
+      c.onmousemove = e => { mouse = spot(e); if (stir && (e.buttons & 1)) { const a = angle(mouse); stir.turn += Math.abs(S.turnDelta(stir.a, a)); stir.a = a; if (stir.turn >= 2 * Math.PI) { stirNow(); stir.turn -= 2 * Math.PI; } } };
+      c.onmouseleave = () => { mouse = null; stir = null; }; c.onmouseup = () => { stir = null; };
+      c.onmousedown = e => { mouse = spot(e); if (ph === 'cut') stir = { a: angle(mouse), turn: 0 }; else if (ph === 'warm') done(S.vatStop(s, x, y), 'switch'); };
       const label = () => {
         const n = S.vatMilk(o), adds = (o.adds || []).map(a => `${a.qty} ${esc(s.species[a.species]?.name || 'crop')}`).join(', ');
         if (ph === 'fill') { ban.innerHTML = `<b>Fill the vat</b><span>${n} of ${Q.holds} bottles of milk (at least ${Q.minMilk}) · ${o.salt ? 'salted' : 'no salt yet'}${adds ? ` · ${adds} stirred in` : ''}</span>`; hint.textContent = `Milk from the barn, a pinch of salt from the Kitchen supplies sign, and any crops you like stirred in (up to ${Q.adds}). Then warm it.`; }
-        else if (ph === 'warm') { const t = S.vatTemp(s, o); ban.innerHTML = `<b>Warming</b><span>${t > Q.green[1] ? 'past the green: it is going rubbery' : t >= Q.green[0] ? 'in the green: stop it now' : 'not yet in the green'}</span>`; hint.textContent = 'Watch the thermometer: click the vat to stop it in the green. The middle of the green is best; too hot and it is rubbery, barely warm and it hardly sets.'; }
+        else if (ph === 'warm') { const t = S.vatTemp(s, o); ban.innerHTML = `<b>Warming</b><span>${t > Q.green[1] ? 'past the green: it is going rubbery' : t >= Q.green[0] ? 'in the green: stop it now' : 'not yet in the green'}</span>`; hint.textContent = 'Watch the dial on the vat: click the vat to stop it in the green. The middle of the green is best; too hot and it is rubbery, barely warm and it hardly sets.'; }
         else if (ph === 'set') { ban.innerHTML = `<b>Setting</b><span>${S.GRADES[o.grade]?.word || ''} · about ${Math.max(1, Math.ceil((o.until - s.minutes) / S.gameMinutesPerRealSecond()))} seconds</span>`; hint.textContent = 'The curd is firming up. Nothing to do but wait.'; }
-        else { ban.innerHTML = `<b>Cut the curd</b><span>${o.cuts || 0} of ${Q.cuts} cuts · ${o.cuts ? S.firmWord(S.firmOf(o.cuts)).toLowerCase() : 'not cut yet'}</span>`; hint.textContent = (o.cuts || 0) >= Q.cuts ? 'As fine as curd goes: drain it.' : 'Hold the mouse down and sweep the knife right across the vat: each pass is a cut. A few cuts make a soft cheese, many a hard one.'; }
+        else { ban.innerHTML = `<b>Stir the curd</b><span>${o.cuts || 0} of ${Q.cuts} stirs · ${o.cuts ? S.firmWord(S.firmOf(o.cuts)).toLowerCase() : 'not stirred yet'}</span>`; hint.textContent = (o.cuts || 0) >= Q.cuts ? 'Stirred as far as it goes: drain it.' : 'Hold the mouse down and stir it round the vat: each full turn is a stir. A few stirs make a soft cheese, many a hard one.'; }
       };
       const paint = now => {
         if (!c.isConnected) return; const pn = S.vatPhase(s, o);
-        drawVatScene(ctx, { phase: pn, milk: S.vatMilk(o), holds: Q.holds, salt: !!o.salt, adds: (o.adds || []).map(a => s.species[a.species]?.genome).filter(Boolean).map(S.cropTint), temp: S.vatTemp(s, o), green: Q.green, hot: 1, setK: pn === 'set' ? 1 - Math.max(0, o.until - s.minutes) / Q.setMins : 0, cuts: o.cuts || 0, maxCuts: Q.cuts, knife: pn === 'cut' && mouse ? [Math.round(mouse[0]), Math.round(Math.max(IT + 6, Math.min(IB - 2, mouse[1])))] : null, sweep: xs && xs.length > 1 ? [xs[0], xs[xs.length - 1]] : null, now });
+        drawVatScene(ctx, { phase: pn, milk: S.vatMilk(o), holds: Q.holds, salt: !!o.salt, adds: (o.adds || []).map(a => s.species[a.species]?.genome).filter(Boolean).map(S.cropTint), temp: S.vatTemp(s, o), green: Q.green, hot: 1, setK: pn === 'set' ? 1 - Math.max(0, o.until - s.minutes) / Q.setMins : 0, stirs: o.cuts || 0, maxStirs: Q.cuts, paddle: pn === 'cut' && mouse ? [Math.round(Math.max(IX + 7, Math.min(IX + IW - 8, mouse[0]))), Math.round(Math.max(IT + 10, Math.min(IB - 2, mouse[1])))] : null, now });
         if (now - flash < 120) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(IX, IT, IW, IB - IT); }
         requestAnimationFrame(paint);
       };
@@ -1606,7 +1606,7 @@ export class UI {
         const b = el('button', 'primary', 'Warm it'); b.disabled = S.vatMilk(o) < Q.minMilk || !o.salt; b.onclick = () => done(S.vatStart(s, x, y), 'switch'); body.appendChild(b);
       }
       if (ph === 'warm') { const b = el('button', 'primary', 'Stop'); b.onclick = () => done(S.vatStop(s, x, y), 'switch'); body.appendChild(b); }
-      if (ph === 'cut') { const r = el('div', 'coop-row'), d = el('button', 'primary', `Drain into a wheel: ${o.cuts ? S.firmWord(S.firmOf(o.cuts)).toLowerCase() : 'cut it first'}`); d.disabled = !o.cuts; d.onclick = () => done(S.vatDrain(s, x, y), 'pickup'); r.append(d); body.appendChild(r); }
+      if (ph === 'cut') { const r = el('div', 'coop-row'), d = el('button', 'primary', `Drain into a wheel: ${o.cuts ? S.firmWord(S.firmOf(o.cuts)).toLowerCase() : 'stir it first'}`); d.disabled = !o.cuts; d.onclick = () => done(S.vatDrain(s, x, y), 'pickup'); r.append(d); body.appendChild(r); }
       body.appendChild(el('div', 'pc-note', `Age the wheel on a shelf in the cheese cave: it grows dearer to its best, a soft one in about ${Q.age.soft} days (${Q.age.softMult}×), a hard one in about ${Q.age.hard} (${Q.age.hardMult}×), then slowly less.`));
     }, 'cheesevat');
     this.openPanel.watch = () => { const ph = S.vatPhase(s, o); return `${ph}:${ph === 'set' ? Math.ceil((o.until - s.minutes) / S.gameMinutesPerRealSecond()) : ''}:${ph === 'cut' ? o.cuts || 0 : ''}:${S.vatMilk(o)}:${o.salt ? 1 : 0}:${(o.adds || []).length}`; };

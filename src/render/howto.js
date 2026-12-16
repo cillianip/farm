@@ -126,7 +126,7 @@ CARDS.cheese = { hand: { nodes: [
   { x: 36, y: 88, label: 'Milk', art: () => milkIcon(), tip: 'From the barn, named for the grain the cows ate: the dearer the grain, the dearer the cheese.' },
   { x: 112, y: 88, label: 'Vat', art: () => cheeseVatSprite('milk', 0, 0), add: [[saltIcon, 'SALT'], [() => crop('chilli'), '+']], tip: '4 to 8 bottles and a pinch of salt; stir in a few crops if you like.' },
   { x: 188, y: 88, label: 'Warm it', art: f => cheeseVatSprite('warm', 0, f), meter: true, tip: 'Stop it in the green: the middle of it makes the finest cheese.' },
-  { x: 274, y: 88, label: 'Cut it', art: () => cheeseVatSprite('cut', 9, 0), tip: 'Once it sets: a few cuts for a soft cheese, many for a hard one. Drain it into a wheel.' },
+  { x: 274, y: 88, label: 'Stir it', art: () => cheeseVatSprite('cut', 9, 0), tip: 'Once it sets: a few stirs for a soft cheese, many for a hard one. Drain it into a wheel.' },
   { x: 274, y: 166, label: 'A wheel', big: true, art: () => wheelIcon('hard'), tip: 'Soft or hard, named for its milk and what went in.' },
   { x: 176, y: 166, label: 'The cave', wide: true, art: () => cshelfSprite(['hard', 'soft', 'blue']), tip: 'It ages on a shelf: soft at its best in days, hard in two weeks and far dearer. Now and then one turns blue.' },
   { x: 72, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van and the online shop take it. A hard cheese keeps for weeks.' }],

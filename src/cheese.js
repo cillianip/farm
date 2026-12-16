@@ -1,6 +1,7 @@
 // Build 436: cheese. The cheese vat stands on the kitchen floor, on the power line. Fill it with milk and a pinch of salt (and
 // up to `adds` crops stirred in: herbs, a chilli, saffron), warm it and stop it in the green (how well it sets is its grade),
-// let it set, then cut the curd: few cuts leave big curds and a soft cheese, many a hard one (its firmness, 0 to 1). Drained
+// let it set, then stir the curd (Build 555: it was cut; the count is still `cuts` in a save): a few stirs leave big curds and
+// a soft cheese, many a hard one (its firmness, 0 to 1). Drained
 // into the mould it is a wheel. On a shelf in the cave a wheel ages and grows dearer, up to its best (a soft cheese in a few
 // days, a hard one in a couple of weeks), slowly less after; now and then one turns blue. Off the shelf it is food: the van
 // and the shop take it, worth what it had aged to, and it keeps (a soft one a few days, a hard one weeks).
@@ -49,11 +50,11 @@ export function vatStop(state, x, y) {
 export function vatTick(state) { for (const t of state.world.tiles) { const o = t.obj; if (o?.kind === 'cheesevat' && o.phase === 'warm' && state.minutes - o.from >= Q().warmMins * Q().overheat) { o.temp = Q().overheat; o.grade = 1; o.phase = 'set'; o.until = state.minutes + Q().setMins; delete o.from; } } }
 export function vatCut(state, x, y) {
   const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'cut') return fail(vatPhase(state, o) === 'set' ? 'Still setting' : ''); if (!inReach(state, x, y)) return fail('Too far');
-  if ((o.cuts || 0) >= Q().cuts) return fail('As fine as curd goes'); o.cuts = (o.cuts || 0) + 1; return { ok: true, msg: '', float: `Cut ${o.cuts}` };
+  if ((o.cuts || 0) >= Q().cuts) return fail('Stirred as far as it goes'); o.cuts = (o.cuts || 0) + 1; return { ok: true, msg: '', float: `Stir ${o.cuts}` };
 }
-// Build 554: a sweep of the knife across the curd: the mouse's x's, held down; a cut once they have crossed from beyond one
-// edge to beyond the other (either way)
-export function sweepDone(xs, l, r) { let side = 0; for (const x of xs) { const s = x < l ? -1 : x > r ? 1 : 0; if (!s) continue; if (side && s !== side) return true; side = s; } return false; }
+// Build 555: stirring round the vat: the turn from one mouse angle to the next, wrapped to (-π, π], so the panel can add
+// up a full circle
+export const turnDelta = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; return d; };
 // Build 554: the colour of a crop, for the flecks on a wheel and the bits stirring in the vat
 export const cropTint = g => `hsl(${Math.round(g.hue1 || 0)}, ${Math.round((0.45 + 0.45 * (g.sat1 ?? 0.6)) * 100)}%, ${Math.round((0.3 + 0.3 * (g.light1 ?? 0.5)) * 100)}%)`;
 // firmness from the cuts: few, soft; many, hard
@@ -66,7 +67,7 @@ function freshWorth(state, milk, grade, adds) {
   return r2((m * Q().mult + a * Q().addValue) * Q().grade[grade ?? 2]);
 }
 export function vatDrain(state, x, y) {
-  const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'cut') return fail(''); if (!(o.cuts > 0)) return fail('Cut the curd first: once for a soft cheese, many times for a hard one');
+  const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'cut') return fail(''); if (!(o.cuts > 0)) return fail('Stir the curd first: a little for a soft cheese, a lot for a hard one');
   const lead = [...o.milk].sort((a, b) => b.qty - a.qty)[0], firm = firmOf(o.cuts), adds = (o.adds || []).map(a => state.species[a.species]?.name).filter(Boolean);
   const no = (state.cheeseNo = (state.cheeseNo || 0) + 1), base = freshWorth(state, o.milk, o.grade, o.adds);
   const name = `${adds.length ? adds.join(' & ') + ' ' : ''}${state.species[lead.species]?.name || 'Grain'}-fed ${firmWord(firm)} Cheese`;
