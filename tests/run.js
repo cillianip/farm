@@ -5503,9 +5503,14 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 552: soft, medium, hard; a wheel off the shelf carries the farm\'s stamp', async () => {
+  const CV = await import('../src/cave.js'), CH = await import('../src/cheese.js'); assert.deepEqual([0.1, 0.5, 0.9].map(CV.firmBand), ['soft', 'medium', 'hard']); assert.deepEqual([0.1, 0.5, 0.9].map(CH.firmWord), ['Soft', 'Medium', 'Hard']);
+  const s = arm(newFarm(7)); s.player.name = 'cillian'; const w = { kind: 'dish', dish: 'cheese', name: 'Carrot-fed Hard Cheese', firm: 0.9, base: 100, each: 100, no: 1, shelvedAt: s.minutes - 3 * 1440, made: 0 };
+  const off = CH.wheelOff(s, w); assert.equal(off.stamp, 'C', 'the farmer\'s initial'); assert.equal(CV.wheelLookOf(off).stamp, 'C'); assert.equal(CV.wheelLookOf(w).stamp, null, 'none until it comes off the shelf');
+});
 await test('Build 551: a wheel\'s look: four firmness bands, blue, and flecks of what was stirred in', async () => {
-  const CV = await import('../src/cave.js'); assert.deepEqual([0.1, 0.3, 0.6, 0.9].map(CV.firmBand), ['soft', 'semisoft', 'semihard', 'hard']);
-  assert.deepEqual(CV.wheelLookOf({ firm: 0.9, blue: true, flecks: ['hsl(2, 86%, 44%)'] }), { look: 'hard', blue: true, flecks: ['hsl(2, 86%, 44%)'] }); assert.deepEqual(CV.wheelLook({ firm: 0.1 }), { look: 'soft', blue: false, flecks: [] }); assert.equal(CV.wheelLook(null), null);
+  const CV = await import('../src/cave.js'); assert.deepEqual([0.1, 0.3, 0.6, 0.9].map(CV.firmBand), ['soft', 'soft', 'medium', 'hard']);   /* Build 552: three bands */
+  assert.deepEqual(CV.wheelLookOf({ firm: 0.9, blue: true, flecks: ['hsl(2, 86%, 44%)'] }), { look: 'hard', blue: true, flecks: ['hsl(2, 86%, 44%)'], stamp: null }); assert.deepEqual(CV.wheelLook({ firm: 0.1 }), { look: 'soft', blue: false, flecks: [], stamp: null }); assert.equal(CV.wheelLook(null), null);
   const s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sp = Object.keys(s.species)[0], CH = await import('../src/cheese.js'); s.money = 1e5; s.lifetime = 1e6;
   const vx = X + 2, vy = Y + 2; tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: sp, q: 0, qty: 6 }], salt: 1, adds: [{ species: sp, q: 0, qty: 1 }], phase: 'set', until: 0, grade: 4, cuts: 11 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5; s.inventory.slots.fill(null);
   const r = CH.vatDrain(s, vx, vy); assert.ok(r.ok, r.msg); const w = s.inventory.slots.find(i => i?.dish === 'cheese'); assert.ok(w && w.flecks && w.flecks.length === 1 && /^hsl\(/.test(w.flecks[0]), `flecks from what was stirred in: ${JSON.stringify(w?.flecks)}`); assert.equal(CV.wheelLookOf(w).look, 'hard');

@@ -62,28 +62,37 @@ export const caveDigSprite = (look = 'free') => sprite('cdig' + look, 18, 16, P 
 });
 // Build 440: a timber prop on the back wall where two rooms meet
 export const caveProp = () => sprite('cprop', 16, 24, P => { P.rect(0, 0, 16, 3, OAK); P.rect(0, 0, 16, 1, OAK_HI); P.rect(0, 3, 16, 1, OAK_LO); for (const x of [1, 12]) { P.rect(x, 3, 3, 21, OAK); P.rect(x, 3, 1, 21, OAK_HI); P.rect(x + 2, 3, 1, 21, OAK_LO); } P.px(3, 1, '#2a1a10'); P.px(13, 1, '#2a1a10'); });
-// Build 551 (Cillian: the light foot read as a shadow, and three looks were too few): a wheel of cheese by its look. The
-// firmness is its shape: soft low and wide and pale with a bloomy rind, semi-soft a little taller and yellower, semi-hard
-// gold with a rim, hard tall and narrow in deep gold with a red wax band. Blue is a modifier: pale with veins. What was
-// stirred in shows as flecks of the crop's colour on the side. The foot is dark and the shadow is under it, not pale.
-// A look is { look, blue, flecks } (cave.js wheelLookOf), or one of the old words: 'soft', 'hard', 'blue'
-const WHEEL = { soft: { b: '#f4ecd2', hi: '#fffaf0', lo: '#c9bd9a', h: 4, w: 13, sw: 8, sh: 3 }, semisoft: { b: '#f2e2a6', hi: '#fbf1cc', lo: '#c0aa68', h: 5, w: 12, sw: 8, sh: 4 }, semihard: { b: '#e9b84a', hi: '#f6d27a', lo: '#a8771e', h: 6, w: 11, sw: 7, sh: 5 }, hard: { b: '#d9a136', hi: '#f0c45c', lo: '#8e6016', h: 8, w: 10, sw: 6, sh: 6 } };
-const BLUE = { b: '#e9e6d8', hi: '#f6f4ea', lo: '#aaa796', vein: '#6d86b8' };
-const normLook = look => typeof look === 'string' ? (look === 'blue' ? { look: 'semihard', blue: true, flecks: [] } : { look, blue: false, flecks: [] }) : { look: 'semihard', blue: false, flecks: [], ...look };
-const lookKey = L => `${L.look}${L.blue ? '~b' : ''}${(L.flecks || []).length ? '~' + L.flecks.join(',') : ''}`;
-function wheel(P, x, y, look) {   // on a shelf, up to 8 wide and 6 tall, its foot on the board at y + 5
-  const L = normLook(look), S = WHEEL[L.look] || WHEEL.semihard, C = L.blue ? BLUE : S, w = S.sw, h = S.sh, x0 = x + Math.floor((8 - w) / 2), top = y + 5 - h;
-  P.rect(x0, top, w, h, C.b); P.rect(x0 + 1, top, w - 2, 1, C.hi); P.rect(x0, top + h - 1, w, 1, C.lo); if (L.look === 'hard' && !L.blue) P.rect(x0, top + 2, w, 1, '#c0392b');
-  if (L.blue) { P.px(x0 + 2, top + 1, C.vein); P.px(x0 + w - 3, top + h - 2, C.vein); } (L.flecks || []).slice(0, 2).forEach((c, i) => P.px(x0 + 2 + i * 3, top + 1 + i, c));
+// Build 552 (Cillian: an actual wheel, heavy; soft, medium, hard; a stamp): a wheel of cheese is a round, thick drum seen
+// a little from above: an oval top face with a rim, a side below it, a dark foot and a dark shadow under it. Its firmness
+// is its height and colour: soft low and pale, medium gold, hard tall in deep gold with a red wax band round it. Blue is a
+// modifier: pale with veins on the top. What was stirred in shows as flecks of each crop's colour on the top. A wheel
+// that has come off the shelf carries the farm's stamp, the farmer's initial pressed into the top. A look is
+// { look, blue, flecks, stamp } (cave.js wheelLookOf), or one of the old words 'soft', 'hard', 'blue'
+import { drawText } from './font.js';
+const WHEEL = { soft: { top: '#f7f0da', side: '#ebe0bd', lo: '#c4b892', rim: '#d9cda6', h: 3, sh: 1 }, medium: { top: '#f1d784', side: '#dfbb52', lo: '#aa842a', rim: '#c9a53a', h: 5, sh: 2 }, hard: { top: '#e8b23c', side: '#cc9226', lo: '#865a12', rim: '#b07a1a', h: 6, sh: 3 } };
+const BLUE = { top: '#efede2', side: '#dcd9ca', lo: '#a3a090', rim: '#c4c1b0', vein: '#6d86b8' };
+const normLook = look => typeof look === 'string' ? (look === 'blue' ? { look: 'medium', blue: true, flecks: [], stamp: null } : { look: look === 'semisoft' ? 'soft' : look === 'semihard' ? 'medium' : look, blue: false, flecks: [], stamp: null }) : { look: 'medium', blue: false, flecks: [], stamp: null, ...look };
+const lookKey = L => `${L.look}${L.blue ? '~b' : ''}${(L.flecks || []).length ? '~' + L.flecks.join(',') : ''}${L.stamp ? '~s' + L.stamp : ''}`;
+const oval = (P, cx, cy, rx, ry, col) => { for (let dy = -ry; dy <= ry; dy++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2))); P.rect(cx - hw, cy + dy, 2 * hw + 1, 1, col); } };
+// the drum: cx its middle column, cy the top face's middle row, rx/ry the top face's radii, h the side's height
+function drum(P, ctx, L, cx, cy, rx, ry, h, small) {
+  const S = WHEEL[L.look] || WHEEL.medium, C = L.blue ? BLUE : S;
+  oval(P, cx, cy + h + 1, rx, ry, 'rgba(0,0,0,0.3)');   // the shadow, dark, under the foot
+  for (let k = h; k >= 1; k--) oval(P, cx, cy + k, rx, ry, k === h ? C.lo : L.look === 'hard' && !L.blue && k >= 2 && k <= (small ? 2 : 3) ? '#c0392b' : C.side);   // the side, its foot dark, the wax band round a hard one
+  oval(P, cx, cy, rx, ry, C.rim); oval(P, cx, cy, rx - 1, Math.max(1, ry - 1), C.top);   // the top face in its rim
+  if (L.blue) for (const [vx, vy] of small ? [[-1, 0], [1, 0]] : [[-4, 0], [-2, -1], [0, 1], [2, -1], [4, 0], [1, 0], [-3, 1]]) if (Math.abs(vy) < ry) P.px(cx + vx, cy + vy, C.vein);
+  (L.flecks || []).slice(0, 3).forEach((c, i) => { for (const [fx, fy] of small ? [[i - 1, 0]] : [[-3 + i, -1], [1 + i, 1], [-1 + i, 0], [3 + i, -1], [-4 + i, 1]]) if (Math.abs(fx) < rx - 1 && Math.abs(fy) < ry) P.px(cx + fx, cy + fy, c); });
+  if (L.stamp && !small) drawText(ctx, L.stamp, cx - 1, cy - 2, C.lo, 1, null);   // the farm's stamp, pressed in
 }
+function wheel(P, x, y, look, ctx) { const L = normLook(look), S = WHEEL[L.look] || WHEEL.medium, h = S.sh; drum(P, ctx, L, x + 3, y + 5 - h - 1, 3, 1, h, true); }   // on a shelf: 7 wide, its foot on the board at y + 5
 // an oak shelf: three boards, a wheel on each that has one (`wheels`: bottom first, a look or null; a Build 437 shelf's
 // wheels past three are not drawn)
 export function cshelfSprite(wheels = []) {
   const w3 = wheels.slice(0, 3);
-  return sprite('cshelf' + w3.map(w => w ? lookKey(normLook(w)) : '-').join(','), 16, 30, P => {
+  return sprite('cshelf' + w3.map(w => w ? lookKey(normLook(w)) : '-').join(','), 16, 30, (P, ctx) => {
     P.rect(1, 28, 14, 2, 'rgba(0,0,0,0.3)');
     for (const x of [1, 13]) { P.rect(x, 1, 2, 28, OAK); P.rect(x, 1, 1, 28, OAK_HI); }
-    [26, 17, 8].forEach((by, i) => { P.rect(1, by, 14, 2, OAK); P.rect(1, by, 14, 1, OAK_HI); if (w3[i]) wheel(P, 4, by - 5, w3[i]); });
+    [26, 17, 8].forEach((by, i) => { P.rect(1, by, 14, 2, OAK); P.rect(1, by, 14, 1, OAK_HI); if (w3[i]) wheel(P, 4, by - 5, w3[i], ctx); });
   });
 }
 // above ground: the dig site (a pit in a ring of plank barriers, a heap of earth, a shovel), and the hatch (an oak trapdoor
@@ -99,11 +108,4 @@ export const hatchSprite = () => sprite('chatch', 16, 16, P => {
   P.rect(7, 8, 2, 2, '#3a3f46'); P.px(6, 9, '#3a3f46'); P.px(9, 9, '#3a3f46');
 });
 // a whole wheel as an item icon (16×16)
-export const wheelIcon = (look = 'hard') => { const L = normLook(look); return sprite('cwheel' + lookKey(L), 16, 16, P => {   // Build 551: the shape by firmness, veins, flecks
-  const S = WHEEL[L.look] || WHEEL.semihard, C = L.blue ? BLUE : S, w = S.w, h = S.h, x = Math.floor((16 - w) / 2), top = 13 - h;
-  P.rect(x, 14, w, 1, 'rgba(0,0,0,0.28)'); P.rect(x + 1, 15, w - 2, 1, 'rgba(0,0,0,0.12)');   // the shadow: dark, under the foot
-  P.rect(x, top, w, h, C.b); P.rect(x + 1, top - 1, w - 2, 1, C.hi); P.rect(x, top, w, 1, C.hi); P.rect(x, 13, w, 1, C.lo); P.px(x, 13, C.lo); P.px(x + w - 1, 13, C.lo); P.px(x, top, C.b); P.px(x + w - 1, top, C.b);   // the top face, the side, the dark foot
-  if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, w, 2, '#c0392b'); else if (L.look === 'semihard' && !L.blue) P.rect(x, top + 2, w, 1, C.lo); else if (L.look === 'soft' && !L.blue) P.rect(x + 1, top + 1, w - 2, 1, '#fffdf6');   // the wax band, the rim, the bloom
-  if (L.blue) for (const [vx, vy] of [[1, 1], [4, 3], [7, 2], [3, 4], [8, 4], [5, 1], [10, 3]]) if (vx < w - 1 && vy < h - 1) { P.px(x + vx, top + vy, C.vein); P.px(x + vx + 1, top + vy + 1, C.vein); }
-  (L.flecks || []).slice(0, 3).forEach((c, i) => { for (const [fx, fy] of [[2, 1], [6, 3], [9, 2], [4, 4], [8, 5]]) { const px = x + fx + i, py = top + 1 + ((fy + i) % Math.max(1, h - 2)); if (px < x + w - 1 && py < 13 && py > top) P.px(px, py, c); } });
-}); };
+export const wheelIcon = (look = 'hard') => { const L = normLook(look), S = WHEEL[L.look] || WHEEL.medium; return sprite('cwheel' + lookKey(L), 16, 16, (P, ctx) => drum(P, ctx, L, 8, 13 - S.h - 3, 7, 3, S.h, false)); };   // Build 552: the drum, full size

@@ -53,7 +53,7 @@ export function vatCut(state, x, y) {
 }
 // firmness from the cuts: few, soft; many, hard
 export const firmOf = cuts => r2(Math.max(0.05, Math.min(1, cuts / Q().cuts)));
-export const firmWord = f => f < 0.25 ? 'Soft' : f < 0.5 ? 'Semi-soft' : f < 0.75 ? 'Semi-hard' : 'Hard';
+export const firmWord = f => f < 1 / 3 ? 'Soft' : f < 2 / 3 ? 'Medium' : 'Hard';   // Build 552: soft, medium, hard
 // a wheel's worth when fresh: its milk, by grade, and what was stirred in
 function freshWorth(state, milk, grade, adds) {
   const m = milk.reduce((a, b) => a + salePrice(state, { kind: 'milk', species: b.species, q: b.q || 0, made: state.minutes }) * b.qty, 0);
@@ -80,7 +80,7 @@ export function ageMult(w, days) { const P = peakDays(w), M = peakMult(w); if (d
 export const wheelWorth = (state, w) => r2((w.base ?? w.each ?? 0) * ageMult(w, wheelDays(state, w)) * (w.blue ? Q().blue.mult : 1));
 export function wheelAgeWords(state, w) { const d = wheelDays(state, w), P = peakDays(w); return `${Math.floor(d)} ${Math.floor(d) === 1 ? 'day' : 'days'}${d >= P - 0.05 ? d > P + 1 ? ' · past its best' : ' · at its best' : ` · best in ${Math.ceil(P - d)}`}`; }
 // off the shelf: what it had aged to becomes its price, and its keeping clock starts
-export function wheelOff(state, w) { const d = wheelDays(state, w), out = { ...w, aged: r2(d), each: wheelWorth(state, w), made: state.minutes }; delete out.shelvedAt; out.name = `${(w.name || 'Cheese').replace(/ \((young|mature|at its best|vintage|ripe)\)$/, '')}${d >= 1 ? ` (${d >= peakDays(w) * 1.25 ? 'vintage' : d >= peakDays(w) * 0.8 ? 'at its best' : 'young'})` : ''}`; if (w.blue && !/^Blue /.test(out.name)) out.name = 'Blue ' + out.name; return out; }
+export function wheelOff(state, w) { const d = wheelDays(state, w), out = { ...w, aged: r2(d), each: wheelWorth(state, w), made: state.minutes }; delete out.shelvedAt; out.name = `${(w.name || 'Cheese').replace(/ \((young|mature|at its best|vintage|ripe)\)$/, '')}${d >= 1 ? ` (${d >= peakDays(w) * 1.25 ? 'vintage' : d >= peakDays(w) * 0.8 ? 'at its best' : 'young'})` : ''}`; if (w.blue && !/^Blue /.test(out.name)) out.name = 'Blue ' + out.name; out.stamp = (String(state.player?.name || '').trim()[0] || 'F').toUpperCase(); return out; }   /* Build 552: off the shelf it carries the farm's stamp */
 // each morning, a wheel on a shelf may turn blue: more likely the longer it has aged (never a fresh soft one)
 export function cheeseMorning(state) {
   let blued = 0; const B = Q().blue, day = Math.floor(state.minutes / 1440);
