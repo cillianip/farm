@@ -5503,6 +5503,13 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 551: a wheel\'s look: four firmness bands, blue, and flecks of what was stirred in', async () => {
+  const CV = await import('../src/cave.js'); assert.deepEqual([0.1, 0.3, 0.6, 0.9].map(CV.firmBand), ['soft', 'semisoft', 'semihard', 'hard']);
+  assert.deepEqual(CV.wheelLookOf({ firm: 0.9, blue: true, flecks: ['hsl(2, 86%, 44%)'] }), { look: 'hard', blue: true, flecks: ['hsl(2, 86%, 44%)'] }); assert.deepEqual(CV.wheelLook({ firm: 0.1 }), { look: 'soft', blue: false, flecks: [] }); assert.equal(CV.wheelLook(null), null);
+  const s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sp = Object.keys(s.species)[0], CH = await import('../src/cheese.js'); s.money = 1e5; s.lifetime = 1e6;
+  const vx = X + 2, vy = Y + 2; tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: sp, q: 0, qty: 6 }], salt: 1, adds: [{ species: sp, q: 0, qty: 1 }], phase: 'set', until: 0, grade: 4, cuts: 11 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5; s.inventory.slots.fill(null);
+  const r = CH.vatDrain(s, vx, vy); assert.ok(r.ok, r.msg); const w = s.inventory.slots.find(i => i?.dish === 'cheese'); assert.ok(w && w.flecks && w.flecks.length === 1 && /^hsl\(/.test(w.flecks[0]), `flecks from what was stirred in: ${JSON.stringify(w?.flecks)}`); assert.equal(CV.wheelLookOf(w).look, 'hard');
+});
 await test('Build 549: Root war: four crops fill the soil; most and least pay stake × price; the playback ends where the game did; the bookie keeps a margin; a wet band suits a biter; the seed race is dropped from old saves', async () => {
   const CZ = await import('../src/casino.js'), { makeRng: mr } = await import('../src/rng.js'), s = newFarm(53); s.money = 1e7; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
   const C = CONFIG.casino.roots, N = C.w * C.h, g0 = CZ.rootsPost(s, 60); assert.equal(g0.runners.length, 4); assert.equal(CZ.rootsPost(s), g0, 'the same game until it runs'); assert.ok(g0.odds.most.every(o => o >= 1.1 && o <= C.maxOdds) && g0.odds.least.length === 4); assert.ok(['loam', 'stony', 'wet', 'dry'].includes(g0.soil.kind)); assert.ok(CZ.soilWord(g0.soil).length > 5);

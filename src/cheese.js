@@ -65,7 +65,8 @@ export function vatDrain(state, x, y) {
   const lead = [...o.milk].sort((a, b) => b.qty - a.qty)[0], firm = firmOf(o.cuts), adds = (o.adds || []).map(a => state.species[a.species]?.name).filter(Boolean);
   const no = (state.cheeseNo = (state.cheeseNo || 0) + 1), base = freshWorth(state, o.milk, o.grade, o.adds);
   const name = `${adds.length ? adds.join(' & ') + ' ' : ''}${state.species[lead.species]?.name || 'Grain'}-fed ${firmWord(firm)} Cheese`;
-  const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base, each: base, raw: base, aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], qty: 1 };
+  const flecks = (o.adds || []).map(a => state.species[a.species]?.genome).filter(Boolean).slice(0, 3).map(g => `hsl(${Math.round(g.hue1 || 0)}, ${Math.round((0.45 + 0.45 * (g.sat1 ?? 0.6)) * 100)}%, ${Math.round((0.3 + 0.3 * (g.light1 ?? 0.5)) * 100)}%)`);   // Build 551: the colour of each crop stirred in, for the flecks on the wheel
+  const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base, each: base, raw: base, aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], ...(flecks.length ? { flecks } : {}), qty: 1 };
   if (addItem(state.inventory, wheel)) return fail('Pockets full');
   Object.assign(o, { milk: [], salt: 0, adds: [], phase: 'fill', cuts: 0 }); delete o.grade; delete o.temp; delete o.until;
   return { ok: true, msg: '', float: `A ${firmWord(firm).toLowerCase()} wheel` };

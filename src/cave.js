@@ -79,7 +79,10 @@ export function placeShelf(state, slotIndex, x, y) {
   const r = caveCanShelf(state, x, y); if (!r.ok) return r; const it = state.inventory.slots[slotIndex]; if (it?.kind !== 'cshelf') return fail('');
   it.qty--; if (!it.qty) state.inventory.slots[slotIndex] = null; tileAt(state.world, x, y).obj = { kind: 'cshelf', wheels: Array(C().shelfHolds).fill(null) }; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Set' };
 }
-export const wheelLook = w => !w ? null : w.blue ? 'blue' : (w.firm ?? 0.6) < 0.45 ? 'soft' : 'hard';
+// Build 551: a wheel's look for the art: its firmness band, blue or not, the flecks of what was stirred in
+export const firmBand = f => f < 0.25 ? 'soft' : f < 0.5 ? 'semisoft' : f < 0.75 ? 'semihard' : 'hard';
+export const wheelLookOf = w => ({ look: firmBand(w.firm ?? 0.6), blue: !!w.blue, flecks: w.flecks || [] });
+export const wheelLook = w => w ? wheelLookOf(w) : null;
 export const isWheel = it => it?.kind === 'dish' && it.dish === 'cheese';
 export function shelfPut(state, x, y, slotIndex, place = null) {
   const o = shelfAt(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far');

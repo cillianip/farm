@@ -62,14 +62,25 @@ export const caveDigSprite = (look = 'free') => sprite('cdig' + look, 18, 16, P 
 });
 // Build 440: a timber prop on the back wall where two rooms meet
 export const caveProp = () => sprite('cprop', 16, 24, P => { P.rect(0, 0, 16, 3, OAK); P.rect(0, 0, 16, 1, OAK_HI); P.rect(0, 3, 16, 1, OAK_LO); for (const x of [1, 12]) { P.rect(x, 3, 3, 21, OAK); P.rect(x, 3, 1, 21, OAK_HI); P.rect(x + 2, 3, 1, 21, OAK_LO); } P.px(3, 1, '#2a1a10'); P.px(13, 1, '#2a1a10'); });
-// a wheel of cheese, by its look: soft (pale, a white rind), hard (deep gold, a waxed rim), blue (veined); `sz` its width
-const WHEEL = { soft: ['#f4ecd2', '#fffaf0', '#d8cfb2'], hard: ['#e9b84a', '#f6d27a', '#b9862a'], blue: ['#e9e6d8', '#f6f4ea', '#6d86b8'] };
-function wheel(P, x, y, look) { const [b, hi, lo] = WHEEL[look] || WHEEL.hard; P.rect(x + 1, y, 6, 1, hi); P.rect(x, y + 1, 8, 3, b); P.rect(x + 1, y + 4, 6, 1, lo); P.rect(x, y + 2, 8, 1, look === 'hard' ? '#c0392b' : b); if (look === 'blue') { P.px(x + 2, y + 1, lo); P.px(x + 5, y + 3, lo); P.px(x + 3, y + 2, lo); } }
+// Build 551 (Cillian: the light foot read as a shadow, and three looks were too few): a wheel of cheese by its look. The
+// firmness is its shape: soft low and wide and pale with a bloomy rind, semi-soft a little taller and yellower, semi-hard
+// gold with a rim, hard tall and narrow in deep gold with a red wax band. Blue is a modifier: pale with veins. What was
+// stirred in shows as flecks of the crop's colour on the side. The foot is dark and the shadow is under it, not pale.
+// A look is { look, blue, flecks } (cave.js wheelLookOf), or one of the old words: 'soft', 'hard', 'blue'
+const WHEEL = { soft: { b: '#f4ecd2', hi: '#fffaf0', lo: '#c9bd9a', h: 4, w: 13, sw: 8, sh: 3 }, semisoft: { b: '#f2e2a6', hi: '#fbf1cc', lo: '#c0aa68', h: 5, w: 12, sw: 8, sh: 4 }, semihard: { b: '#e9b84a', hi: '#f6d27a', lo: '#a8771e', h: 6, w: 11, sw: 7, sh: 5 }, hard: { b: '#d9a136', hi: '#f0c45c', lo: '#8e6016', h: 8, w: 10, sw: 6, sh: 6 } };
+const BLUE = { b: '#e9e6d8', hi: '#f6f4ea', lo: '#aaa796', vein: '#6d86b8' };
+const normLook = look => typeof look === 'string' ? (look === 'blue' ? { look: 'semihard', blue: true, flecks: [] } : { look, blue: false, flecks: [] }) : { look: 'semihard', blue: false, flecks: [], ...look };
+const lookKey = L => `${L.look}${L.blue ? '~b' : ''}${(L.flecks || []).length ? '~' + L.flecks.join(',') : ''}`;
+function wheel(P, x, y, look) {   // on a shelf, up to 8 wide and 6 tall, its foot on the board at y + 5
+  const L = normLook(look), S = WHEEL[L.look] || WHEEL.semihard, C = L.blue ? BLUE : S, w = S.sw, h = S.sh, x0 = x + Math.floor((8 - w) / 2), top = y + 5 - h;
+  P.rect(x0, top, w, h, C.b); P.rect(x0 + 1, top, w - 2, 1, C.hi); P.rect(x0, top + h - 1, w, 1, C.lo); if (L.look === 'hard' && !L.blue) P.rect(x0, top + 2, w, 1, '#c0392b');
+  if (L.blue) { P.px(x0 + 2, top + 1, C.vein); P.px(x0 + w - 3, top + h - 2, C.vein); } (L.flecks || []).slice(0, 2).forEach((c, i) => P.px(x0 + 2 + i * 3, top + 1 + i, c));
+}
 // an oak shelf: three boards, a wheel on each that has one (`wheels`: bottom first, a look or null; a Build 437 shelf's
 // wheels past three are not drawn)
 export function cshelfSprite(wheels = []) {
   const w3 = wheels.slice(0, 3);
-  return sprite('cshelf' + w3.map(w => w || '-').join(','), 16, 30, P => {
+  return sprite('cshelf' + w3.map(w => w ? lookKey(normLook(w)) : '-').join(','), 16, 30, P => {
     P.rect(1, 28, 14, 2, 'rgba(0,0,0,0.3)');
     for (const x of [1, 13]) { P.rect(x, 1, 2, 28, OAK); P.rect(x, 1, 1, 28, OAK_HI); }
     [26, 17, 8].forEach((by, i) => { P.rect(1, by, 14, 2, OAK); P.rect(1, by, 14, 1, OAK_HI); if (w3[i]) wheel(P, 4, by - 5, w3[i]); });
@@ -88,4 +99,11 @@ export const hatchSprite = () => sprite('chatch', 16, 16, P => {
   P.rect(7, 8, 2, 2, '#3a3f46'); P.px(6, 9, '#3a3f46'); P.px(9, 9, '#3a3f46');
 });
 // a whole wheel as an item icon (16×16)
-export const wheelIcon = (look = 'hard') => sprite('cwheel' + look, 16, 16, P => { P.rect(2, 12, 12, 2, 'rgba(0,0,0,0.2)'); const [b, hi, lo] = WHEEL[look] || WHEEL.hard; P.rect(3, 4, 10, 1, hi); P.rect(2, 5, 12, 6, b); P.rect(3, 11, 10, 1, lo); P.rect(2, 7, 12, 1, look === 'hard' ? '#c0392b' : lo); if (look === 'blue') for (const [x, y] of [[4, 6], [8, 9], [11, 6], [6, 9]]) P.px(x, y, lo); });
+export const wheelIcon = (look = 'hard') => { const L = normLook(look); return sprite('cwheel' + lookKey(L), 16, 16, P => {   // Build 551: the shape by firmness, veins, flecks
+  const S = WHEEL[L.look] || WHEEL.semihard, C = L.blue ? BLUE : S, w = S.w, h = S.h, x = Math.floor((16 - w) / 2), top = 13 - h;
+  P.rect(x, 14, w, 1, 'rgba(0,0,0,0.28)'); P.rect(x + 1, 15, w - 2, 1, 'rgba(0,0,0,0.12)');   // the shadow: dark, under the foot
+  P.rect(x, top, w, h, C.b); P.rect(x + 1, top - 1, w - 2, 1, C.hi); P.rect(x, top, w, 1, C.hi); P.rect(x, 13, w, 1, C.lo); P.px(x, 13, C.lo); P.px(x + w - 1, 13, C.lo); P.px(x, top, C.b); P.px(x + w - 1, top, C.b);   // the top face, the side, the dark foot
+  if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, w, 2, '#c0392b'); else if (L.look === 'semihard' && !L.blue) P.rect(x, top + 2, w, 1, C.lo); else if (L.look === 'soft' && !L.blue) P.rect(x + 1, top + 1, w - 2, 1, '#fffdf6');   // the wax band, the rim, the bloom
+  if (L.blue) for (const [vx, vy] of [[1, 1], [4, 3], [7, 2], [3, 4], [8, 4], [5, 1], [10, 3]]) if (vx < w - 1 && vy < h - 1) { P.px(x + vx, top + vy, C.vein); P.px(x + vx + 1, top + vy + 1, C.vein); }
+  (L.flecks || []).slice(0, 3).forEach((c, i) => { for (const [fx, fy] of [[2, 1], [6, 3], [9, 2], [4, 4], [8, 5]]) { const px = x + fx + i, py = top + 1 + ((fy + i) % Math.max(1, h - 2)); if (px < x + w - 1 && py < 13 && py > top) P.px(px, py, c); } });
+}); };

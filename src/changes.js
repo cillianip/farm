@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 551, lines: ["Cheese wheels look like what they are: soft low and pale, hard tall and deep", "gold in red wax, two steps between; blue veined; a fleck of each crop stirred", "in. The foot is dark and the shadow is under it"] },
   { build: 550, lines: ["Root war: the roots drawn as mats with a flash where ground changes hands;", "the prices on two lines"] },
   { build: 549, lines: ["Root war, at the cellar's bookie in place of the seed race: four crops in a", "glass case of soil, their roots taking ground and biting into each other's", "until the soil is full. Bet on who holds the most, or the least. The soil of", "the day and form are yours to read; the bookie prices neither"] },
   { build: 548, lines: ["Land: a deed costs half again as much as the last, as ever, until deeds pass", "$500K; from there a notch gentler. The last deed is about $20M, the valley $85M"] },

@@ -6,6 +6,7 @@ import { drawText } from './font.js';
 import { roadSignSprite } from './sprites.js';
 import { produceSprite } from './crops.js';
 import { insideOf } from '../kitchen.js';   // Build 273
+import { wheelLookOf } from '../cave.js';   // Build 551
 
 const cache = new Map();
 function sprite(key, w, h, draw) {
@@ -786,7 +787,7 @@ export function kitchenIcon(it) {
     case 'icemachine': return square('icemachine', iceMachineSprite('mix', [340, 0.6, 0.6], 0));   // Build 450
     case 'icetruck': return iceTruckIcon();   // Build 451
     case 'cshelf': return square('cshelf', cshelfSprite(['hard', null, 'soft']));   // Build 438
-    case 'dish': return it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(it.blue ? 'blue' : (it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard') : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
+    case 'dish': return it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(wheelLookOf(it)) : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262
     case 'blender': return blenderIcon();   // Build 266
