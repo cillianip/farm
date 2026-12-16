@@ -97,12 +97,14 @@ export function basketTableSprite() {
     for (const [x, c] of [[33, '#c8553d'], [36, '#3f72a8'], [39, '#f5e6c3']]) { P.rect(x, 15, 3, 3, c); P.px(x, 15, 'rgba(255,255,255,0.5)'); }   // chips
   });
 }
-// the seed race (64×30): a glass case on a table, four pots in four lanes, a chalkboard of odds
-export function raceTableSprite() {
-  return sprite('cRaceTable', 64, 30, P => {
+// Build 549: Root war (64×30): a glass case of soil on a table, four little plants along its top with their roots below in
+// four colours, a chalkboard of prices
+export function rootsTableSprite() {
+  return sprite('cRootsTable', 64, 30, P => {
     P.rect(0, 14, 64, 10, '#6a4220'); P.rect(0, 14, 64, 2, '#8c5a2b'); P.rect(4, 24, 3, 6, '#4a2f16'); P.rect(57, 24, 3, 6, '#4a2f16');   // the table
-    P.rect(6, 0, 40, 15, 'rgba(191,233,247,0.35)'); P.rect(6, 0, 40, 1, '#dff4fb'); P.rect(6, 0, 1, 15, '#9fd0e0'); P.rect(45, 0, 1, 15, '#9fd0e0'); P.rect(7, 2, 2, 8, 'rgba(255,255,255,0.4)');   // the glass case
-    for (let i = 0; i < 4; i++) { const x = 9 + i * 9; P.rect(x, 9, 6, 5, '#b8653a'); P.rect(x - 1, 9, 8, 1, '#c97a4a'); P.rect(x + 2, 4 + (i % 2) * 2, 2, 5 - (i % 2) * 2, '#5fa14a'); P.px(x + 1, 4 + (i % 2) * 2, '#8fd36a'); P.px(x + 4, 5 + (i % 2) * 2, '#8fd36a'); }   // pots, sprouts
+    P.rect(6, 3, 40, 12, '#5a3a1e'); P.rect(6, 8, 40, 2, '#6e6a62');   // the soil, a stony band through it
+    const cols = ['#e2572b', '#f6c453', '#7fc0e8', '#c77dde']; for (let i = 0; i < 4; i++) { const x = 10 + i * 10, c = cols[i]; P.rect(x, 4, 2, 8 - (i % 2) * 3, c); P.rect(x - 2, 6 + i % 2, 6, 1, c); P.rect(x - 1, 9, 4, 1 + (i % 2), c); P.px(x - 3, 8, c); P.px(x + 4, 7, c); P.rect(x, 0, 2, 3, '#5fa14a'); P.px(x - 1, 1, '#8fd36a'); P.px(x + 2, 0, '#8fd36a'); }   // roots, their plants
+    P.rect(6, 3, 40, 1, '#dff4fb'); P.rect(6, 3, 1, 12, '#9fd0e0'); P.rect(45, 3, 1, 12, '#9fd0e0'); P.rect(7, 4, 1, 8, 'rgba(255,255,255,0.35)');   // the glass
     P.rect(49, 0, 14, 12, '#2a2a2a'); P.rect(48, 0, 16, 1, '#8c5a2b'); P.rect(48, 11, 16, 1, '#8c5a2b'); for (let i = 0; i < 4; i++) P.rect(51, 2 + i * 2, 4 + (i * 3) % 7, 1, '#e8e8e0');   // the chalkboard
   });
 }

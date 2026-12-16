@@ -21,7 +21,7 @@ export const CELLAR = {
   wheel: { x: 7, y: 0, w: 4, h: 2 }, rail: { x: 7, y: 2, w: 4, h: 1 },
   // Build 153: laid out in two rows: the basket and the race in front, the two card tables behind, a rug for the aisle
   basket: { x: 2.2, y: 4.6, w: 3, h: 2 },
-  race: { x: 14.6, y: 4.6, w: 4, h: 2 },
+  roots: { x: 14.6, y: 4.6, w: 4, h: 2 },   // Build 549: Root war, on the seed race's table
   barrels: [{ x: 1, y: 8.6 }, { x: 18.2, y: 8.6 }, { x: 17.9, y: 3 }],
   egg: { x: 8.5, y: 7.7, w: 3, h: 1.6 },   // Build 149: Rotten Egg, its three regulars round it (Build 155: the middle of the back row)
   eggSeats: [{ x: 8.0, y: 8.8, dir: 'right' }, { x: 10.0, y: 7.5, dir: 'down' }, { x: 12.0, y: 8.8, dir: 'left' }],
@@ -31,7 +31,7 @@ export const CELLAR = {
     { v: 2, path: [[2.6, 7.4], [3.6, 9.3], [2.4, 9.4]] }, { v: 6, path: [[16.4, 7.4], [17.4, 9.2], [16.2, 9.4]] },
   ],
 };
-const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.race, CELLAR.egg, ...CELLAR.eggSeats.map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
+const SOLID = [CELLAR.bar, CELLAR.rail, CELLAR.basket, CELLAR.roots, CELLAR.egg, ...CELLAR.eggSeats.map(q => ({ x: q.x - 0.3, y: q.y - 0.35, w: 0.6, h: 0.45 })), ...CELLAR.barrels.map(b => ({ ...b, w: 1, h: 1 }))];
 export function cellarWalkable(x, y) {
   if (x < 1.3 || x > CELLAR.w - 1.3 || y < 2.35 || y > CELLAR.h - 1.2) return false;
   return !SOLID.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -42,6 +42,7 @@ export function ensureCellar(state) {
   if (!m.cellar) m.cellar = { games: 0, today: { day: 0, staked: 0, won: 0 }, lifetime: { staked: 0, won: 0 } };
   if (m.cellar.today.day !== dayOf(state)) m.cellar.today = { day: dayOf(state), staked: 0, won: 0 };
   if (m.cellar.liar) delete m.cellar.liar;
+  if (m.cellar.race) delete m.cellar.race;   // Build 549: the seed race is gone; Root war stands on its table
   if (m.cellar.clock && !m.cellar.clock.manifest) m.cellar.clock = null;   // Build 206: a lot from the first Clock (Builds 203–205) is dropped; nothing was owed on it
   { const L = m.cellar.clock; if (L && !L.asc) {   // Build 209: a falling-clock auction left half sold: the crates you bought are paid for as they stand, and it ends
     if (L.phase === 'up') { const w = (L.sold || []).reduce((a, x, k) => a + (x?.by === 'you' ? L.crates[k].reduce((b, y) => b + (CLOCK_PRODUCE[y.kind]?.units || 0) * L.unit, 0) : 0), 0); if (w > 0) { state.money = r2(state.money + w); m.cellar.today.won = r2(m.cellar.today.won + w); m.cellar.lifetime.won = r2(m.cellar.lifetime.won + w); } }
@@ -50,10 +51,9 @@ export function ensureCellar(state) {
 }
 // Build 291: each farmer's own games at the tables (a co-op guest plays their own hand, not the host's); the rest of the
 // cellar (the wheel's last spins, the crash log, the day's takings) is everyone's
-export const OWN_TABLES = ['basket', 'egg', 'crash', 'bj', 'pk', 'race', 'clock'];
+export const OWN_TABLES = ['basket', 'egg', 'crash', 'bj', 'pk', 'roots', 'clock'];
 // the small moves the tables' panels made on the cellar themselves, as moves (so a guest's can be made by the host)
 export function wheelLog(state, kind) { const c = ensureCellar(state); if (WHEEL_KINDS[kind]) c.history = [...(c.history || []), kind].slice(-20); return { ok: true, msg: '' }; }
-export function raceNext(state) { ensureCellar(state).race = null; racePost(state); return { ok: true, msg: '' }; }
 export function eggSeen(state) { const g = ensureCellar(state).egg; if (g) g.seen = true; return { ok: true, msg: '' }; }
 export const inCellar = state => !!state.market?.at && (state.market.room === 'cellar' || state.market.room === 'vault');   // Build 203: below the market, either room
 
@@ -88,7 +88,8 @@ export function returnEmpties(state) {
 // Money in and out of the house, for the cashier's tally
 function stake(state, amount) { const c = ensureCellar(state); state.money = r2(state.money - amount); c.today.staked = r2(c.today.staked + amount); c.lifetime.staked = r2(c.lifetime.staked + amount); }
 function payout(state, amount) { if (amount <= 0) return; const c = ensureCellar(state); state.money = r2(state.money + amount); c.today.won = r2(c.today.won + amount); c.lifetime.won = r2(c.lifetime.won + amount); }
-const rngFor = (state, game) => { const c = ensureCellar(state); return makeRng((state.seed || 1) ^ hashString(`${game}:${c.games++}`)); };
+const seedFor = (state, game) => { const c = ensureCellar(state); return (state.seed || 1) ^ hashString(`${game}:${c.games++}`); };
+const rngFor = (state, game) => makeRng(seedFor(state, game));
 function checkStakes(state, total, limits) {
   if (!inCellar(state)) return fail('You are not in the cellar');
   if (total < limits.min) return fail(`The least you can stake is $${limits.min}`);
@@ -192,83 +193,102 @@ export function basketCash(state) {
   return { ok: true, msg: '', won: g.won, net: r2(g.won - g.stake) };
 }
 
-// ---------- the seed race (Build 140) ----------
-// Four seeds in four pots under the glass; first to ripen wins. A crop's pace comes from how fast it grows, squashed so
-// a slow one still has a chance, with luck every step and now and then a spurt. The bookie posts odds from the
-// growing times alone; but the air matters too: on a dry day a thirsty crop is slower and one that drinks little is
-// quicker, and the other way on a damp day. Whoever reads the humidity against the runners can find a price too long.
-import { WILD_BASES, WILD_NAMES } from './genetics.js';
-const TRACK = 30;
-export const racePace = (key, humidity, withAir = true) => {
-  const b = WILD_BASES[key], base = Math.pow(6 / b.growHours, CONFIG.casino.race.squash), dry = Math.max(-1, Math.min(1, (50 - humidity) / 40));
-  return base * (withAir ? 1 - CONFIG.casino.race.air * ((b.thirst ?? 0.5) - 0.45) * dry : 1);
+// ---------- Root war (Build 549) ----------
+// Cillian: it replaces the seed race (Build 140), which had become the racecourse's tote in small. Four crops are planted
+// along the top of a glass case of soil (w × h cells). Each tick every root cell picks a neighbour (down more often for a
+// deep-rooted style): empty soil it takes with its `spread`, a rival's cell with its `bite`, less the rival's `hold`; a
+// `spurt` tick doubles both. It ends when every cell is held, and you bet on who holds the most, or the least. The soil
+// of the day may carry a stony, wet or dry band at some depth (ROOT_SOILS), which slows, sharpens or stiffens the roots
+// in it: the bookie prices the four styles over soils in general, as the seed race's bookie priced the air, so whoever
+// reads the day's soil can find a price too long. Form (formOf) and luck on the day sit on top; the bookie prices neither.
+import { WILD_NAMES } from './genetics.js';
+export const ROOT_STYLES = {
+  carrot: { word: 'taproot: fast and deep, bites little, easily shifted', spread: 0.34, bite: 0.04, hold: 0.15, down: 0.75, spurt: 0.03 },
+  radish: { word: 'quick: off like a shot, weak once there', spread: 0.4, bite: 0.02, hold: 0.05, down: 0.5, spurt: 0.02 },
+  turnip: { word: 'round: steady all over, a fair bite', spread: 0.23, bite: 0.14, hold: 0.4, down: 0.5, spurt: 0.03 },
+  potato: { word: 'tubers: slow to spread, bites hard, hard to shift', spread: 0.14, bite: 0.2, hold: 0.6, down: 0.5, spurt: 0.02 },
+  wheat: { word: 'fibrous: wide and shallow, never bites, hardly shifted', spread: 0.37, bite: 0, hold: 0.9, down: 0.3, spurt: 0.02 },
+  pumpkin: { word: 'runner: grows in spurts, bites, holds poorly', spread: 0.19, bite: 0.2, hold: 0.1, down: 0.45, spurt: 0.16 },
+  onion: { word: 'bulb: slow and tight, hard to shift', spread: 0.22, bite: 0.08, hold: 0.75, down: 0.55, spurt: 0.02 },
+  beetroot: { word: 'beet: deep and biting, middling hold', spread: 0.17, bite: 0.22, hold: 0.35, down: 0.65, spurt: 0.04 },
 };
-function runRace(paces, r) {
-  // each seed's form on the day, rolled once: some days a seed just has it
-  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()), form = paces.map(() => Math.exp(CONFIG.casino.race.form * gauss()));   // luck on the day, on top of form
-  const at = paces.map(() => 0), track = [];
-  for (let t = 0; t < 400; t++) {
-    paces.forEach((p, i) => { at[i] += p * form[i] * (0.5 + r()) * (r() < 0.04 ? 1.8 : 1); });
-    track.push(at.map(v => Math.round(Math.min(TRACK, v) / TRACK * 1000) / 1000));
-    const best = Math.max(...at); if (best >= TRACK) return finish(at, track);
+export const ROOT_COLOURS = ['#e2572b', '#f6c453', '#7fc0e8', '#c77dde'];
+export const ROOT_SOILS = { loam: { spread: 1, bite: 1, hold: 0, word: 'loam all the way down' }, stony: { spread: 0.3, bite: 0.6, hold: 0.1, word: 'a stony band: slow going' }, wet: { spread: 1.1, bite: 2, hold: -0.3, word: 'a wet band: roots bite in it' }, dry: { spread: 0.65, bite: 0.6, hold: 0.25, word: 'a dry band: roots cling in it' } };
+const RW = () => CONFIG.casino.roots;
+export const rootSoil = r => { const kind = ['loam', 'stony', 'wet', 'dry'][r.int(0, 3)]; if (kind === 'loam') return { kind, from: 0, to: 0 }; const from = r.int(2, RW().h - 3), thick = r.int(2, 3); return { kind, from, to: Math.min(RW().h, from + thick) }; };
+export const soilWord = soil => soil.kind === 'loam' ? ROOT_SOILS.loam.word : ROOT_SOILS[soil.kind].word.replace(':', ` ${soil.from + 1}–${soil.to} down:`);
+const gauss = r => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r());
+export const rootStart = (i, W = RW().w) => Math.floor((i + 0.5) * W / 4);   // where the i-th crop is planted along the top
+// one game, pure of its rng: keys (four), the soil, each crop's form on the day (a multiplier). Returns the cells each
+// holds, the order (most first), the ticks it took and, if asked, every tick's board (owner per cell, -1 empty) to play back
+export function runRoots(keys, soil, form, r, keepFrames = false) {
+  const W = RW().w, H = RW().h, N = W * H, own = new Int8Array(N).fill(-1), st = keys.map(k => ROOT_STYLES[k]), frames = [], counts = [0, 0, 0, 0];
+  keys.forEach((k, i) => { own[rootStart(i, W)] = i; counts[i] = 1; });
+  const band = y => soil.kind !== 'loam' && y >= soil.from && y < soil.to ? ROOT_SOILS[soil.kind] : ROOT_SOILS.loam;
+  let empty = N - 4, t = 0;
+  for (; t < 400 && empty > 0; t++) {
+    const spurt = st.map(s => r() < s.spurt ? 2 : 1), snap = own.slice();   // a tick's moves read the board as it stood
+    for (let c = 0; c < N; c++) {
+      const i = snap[c]; if (i < 0) continue; const s = st[i], x = c % W, y = (c / W) | 0, pd = s.down * 0.5, pu = (1 - s.down) * 0.5, q = r();
+      let nx = x, ny = y; if (q < pd) ny++; else if (q < pd + pu) ny--; else if (q < pd + pu + (1 - pd - pu) / 2) nx--; else nx++;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue; const n = ny * W + nx, j = own[n]; if (j === i) continue; const B = band(ny);
+      if (j < 0) { if (r() < s.spread * form[i] * spurt[i] * B.spread) { own[n] = i; counts[i]++; empty--; } }
+      else { const h = Math.max(0, Math.min(0.95, st[j].hold + B.hold)); if (r() < s.bite * form[i] * spurt[i] * B.bite * (1 - h)) { own[n] = i; counts[i]++; counts[j]--; } }
+    }
+    if (keepFrames) frames.push(Array.from(own));
   }
-  return finish(at, track);
+  const jit = counts.map(() => r()), order = [0, 1, 2, 3].sort((a, b) => counts[b] - counts[a] || jit[b] - jit[a]);
+  return { frames, counts, order, ticks: t, most: order[0], least: order[3] };
 }
-const finish = (at, track) => { const order = at.map((v, i) => i).sort((a, b) => at[b] - at[a]); return { winner: order[0], second: order[1], order, track }; };
 // Build 146: a crop's form on a day: yesterday's form, a little faded, plus the day's change. Pure of the farm's seed.
 export function formOf(state, key, day) {
-  const C = CONFIG.casino.race, sd = Math.sqrt(1 - C.formKeep * C.formKeep); let f = 0;
-  for (let d = Math.max(1, day - 30); d <= day; d++) { const r = makeRng((state.seed || 1) ^ hashString(`form:${key}:${d}`)); f = C.formKeep * f + sd * Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()); }
+  const C = RW(), sd = Math.sqrt(1 - C.formKeep * C.formKeep); let f = 0;
+  for (let d = Math.max(1, day - 30); d <= day; d++) { const r = makeRng((state.seed || 1) ^ hashString(`form:${key}:${d}`)); f = C.formKeep * f + sd * gauss(r); }
   return f;
 }
-const formPace = (state, key, hum, day) => racePace(key, hum) * Math.exp(CONFIG.casino.race.formWeight * formOf(state, key, day));
-// The races the cellar runs through the day, you there or not: four crops each, run in that day's form and air
+const dayForm = (state, key, day) => Math.exp(RW().formWeight * formOf(state, `rw-${key}`, day));
+const pickFour = r => { const keys = Object.keys(ROOT_STYLES), pick = []; while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); } return pick; };
+// the games the cellar runs through the day, you there or not: four crops each, in that day's form and a soil of their own
 const bgCache = new Map();
-export function bgRace(state, day, slot) {
+export function bgRoots(state, day, slot) {
   const ck = `${state.seed}:${day}:${slot}`; if (bgCache.has(ck)) return bgCache.get(ck);
-  const r = makeRng((state.seed || 1) ^ hashString(`bg:${day}:${slot}`)), keys = Object.keys(WILD_BASES), pick = [];
-  while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); }
-  const hum = 25 + r() * 50, res = runRace(pick.map(k => formPace(state, k, hum, day)), r), out = { runners: pick, order: res.order.map(i => pick[i]) };
+  const r = makeRng((state.seed || 1) ^ hashString(`bgroots:${day}:${slot}`)), pick = pickFour(r), soil = rootSoil(r);
+  const res = runRoots(pick, soil, pick.map(k => dayForm(state, k, day) * Math.exp(RW().form * gauss(r))), r), out = { runners: pick, order: res.order.map(i => pick[i]) };
   if (bgCache.size > 4000) bgCache.clear(); bgCache.set(ck, out); return out;
 }
-// a crop's last few finishes (1 = won), newest first, from the races already run
-export function recentForm(state, key, n = 5) {
-  const today = dayOf(state), hour = (state.minutes % 1440) / 60, H = CONFIG.casino.race.bgHours, out = [];
+// a crop's last few finishes (1 = held the most, 4 = the least), newest first, from the games already run
+export function rootsForm(state, key, n = 5) {
+  const today = dayOf(state), hour = (state.minutes % 1440) / 60, H = RW().bgHours, out = [];
   for (let d = today; d >= Math.max(1, today - 12) && out.length < n; d--) for (let i = H.length - 1; i >= 0 && out.length < n; i--) {
     if (d === today && H[i] >= hour) continue;
-    const b = bgRace(state, d, i), pos = b.order.indexOf(key); if (pos >= 0) out.push(pos + 1);
+    const b = bgRoots(state, d, i), pos = b.order.indexOf(key); if (pos >= 0) out.push(pos + 1);
   }
   return out;
 }
-// the next race on the board: four runners and the bookie's odds
-export function racePost(state) {
-  const c = ensureCellar(state); if (c.race && !c.race.over && c.race.forecast) return c.race;   // (a race posted before Build 145 has no forecasts: post afresh)
-  const r = rngFor(state, 'racepost'), keys = Object.keys(WILD_BASES), pick = [];
-  while (pick.length < 4) { const k = r.pick(keys); if (!pick.includes(k)) pick.push(k); }
-  const naive = pick.map(k => racePace(k, 50, false)), wins = [0, 0, 0, 0], pairs = {}, sim = makeRng(hashString('book' + pick.join())), N = 2000;
-  const gw = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, sim()))) * Math.cos(2 * Math.PI * sim()), FW = CONFIG.casino.race.formWeight;
-  // Build 163: the bookie allows for the air in general too (any humidity a day might bring), not today's: otherwise the
-  // upsets the air causes fall on the favourites and they're priced far too short
-  for (let i = 0; i < N; i++) { const hum = 20 + sim() * 60, res = runRace(pick.map((k, j) => racePace(k, hum) * Math.exp(FW * gw())), sim); wins[res.winner]++; const pk = `${res.winner}>${res.second}`; pairs[pk] = (pairs[pk] || 0) + 1; }   // Build 146: the bookie allows for form in general, not for anyone's today
-  const M = CONFIG.casino.race, price = (n, cap) => Math.min(cap, Math.max(1.1, Math.round((N / Math.max(1, n)) * (1 - M.margin) * 10) / 10));   // Build 163: to the nearest tenth (rounding down bit hardest on the favourites)
-  const odds = wins.map(w => price(w, M.maxOdds)), forecast = {};
-  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (a !== b) forecast[`${a}>${b}`] = price(pairs[`${a}>${b}`] || 0.5, M.maxForecast);   // Build 145: first and second, in order
-  c.race = { runners: pick.map(k => ({ key: k, name: WILD_NAMES[k], growHours: WILD_BASES[k].growHours, thirst: WILD_BASES[k].thirst ?? 0.5 })), odds, forecast, over: false };
-  return c.race;
+// the next game on the board: four crops, the soil, and the bookie's prices for most and least. The bookie plays the four
+// `sims` times over soils in general and in no particular form, and prices each outcome less his margin, to the nearest tenth
+export function rootsPost(state, sims = RW().sims) {
+  const c = ensureCellar(state); if (c.roots && !c.roots.over) return c.roots;
+  const r = rngFor(state, 'rootspost'), pick = pickFour(r), soil = rootSoil(r), sim = makeRng(hashString('rootbook' + pick.join())), most = [0, 0, 0, 0], least = [0, 0, 0, 0];
+  for (let i = 0; i < sims; i++) { const res = runRoots(pick, rootSoil(sim), pick.map(() => Math.exp(RW().form * gauss(sim))), sim); most[res.most]++; least[res.least]++; }
+  const price = n => Math.min(RW().maxOdds, Math.max(1.1, Math.round((sims / Math.max(1, n)) * (1 - RW().margin) * 10) / 10));
+  c.roots = { runners: pick.map(k => ({ key: k, name: WILD_NAMES[k], word: ROOT_STYLES[k].word })), soil, odds: { most: most.map(price), least: least.map(price) }, over: false };
+  return c.roots;
 }
-// bets: { runnerIndex: amount }. The race runs at once (the panel plays it back); winning bets pay stake × odds.
-// bets: { runnerIndex: amount } to win; fbets: { 'a>b': amount } forecasts (a first, b second)
-export function raceStart(state, bets, fbets = {}) {
-  const C = CONFIG.casino.race, race = racePost(state), clean = Object.fromEntries(Object.entries(bets || {}).filter(([i, v]) => race.runners[+i] && v > 0).map(([i, v]) => [+i, r2(v)]));
-  if (!race.forecast) return fail('A new race is being posted');   // a race posted before Build 145
-  const fc = Object.fromEntries(Object.entries(fbets || {}).filter(([k, v]) => race.forecast[k] && v > 0).map(([k, v]) => [k, r2(v)]));
-  const total = r2([...Object.values(clean), ...Object.values(fc)].reduce((a, b) => a + b, 0)), bad = checkStakes(state, total, C); if (bad) return bad;
+// bets: { crop: amount } on holding the most; lbets: the same on holding the least. The game runs at once (the panel plays
+// it back from its seed): a winning bet pays stake × its price
+export function rootsStart(state, bets, lbets = {}) {
+  const C = RW(), G = rootsPost(state), clean = b => Object.fromEntries(Object.entries(b || {}).filter(([i, v]) => G.runners[+i] && v > 0).map(([i, v]) => [+i, r2(v)]));
+  const mb = clean(bets), lb = clean(lbets), total = r2([...Object.values(mb), ...Object.values(lb)].reduce((a, b) => a + b, 0)), bad = checkStakes(state, total, C); if (bad) return bad;
   stake(state, total);
-  const hum = state.humidity ?? 45, res = runRace(race.runners.map(q => formPace(state, q.key, hum, dayOf(state))), rngFor(state, 'race')), pk = `${res.winner}>${res.second}`;   // Build 146: form and air both count; the bookie priced neither
-  const won = r2((clean[res.winner] ? clean[res.winner] * race.odds[res.winner] : 0) + (fc[pk] ? fc[pk] * race.forecast[pk] : 0)); payout(state, won);
-  Object.assign(race, { over: true, bets: clean, fbets: fc, winner: res.winner, second: res.second, track: res.track, won, staked: total, humidity: hum });
-  return { ok: true, msg: '', winner: res.winner, second: res.second, track: res.track, won, staked: total, net: r2(won - total) };
+  const day = dayOf(state), seed = seedFor(state, 'roots'), r = makeRng(seed), form = G.runners.map(q => r2(dayForm(state, q.key, day) * Math.exp(C.form * gauss(r))));
+  const res = runRoots(G.runners.map(q => q.key), G.soil, form, makeRng(seed ^ 0x51ed));
+  const won = r2((mb[res.most] ? mb[res.most] * G.odds.most[res.most] : 0) + (lb[res.least] ? lb[res.least] * G.odds.least[res.least] : 0)); payout(state, won);
+  Object.assign(G, { over: true, bets: mb, lbets: lb, seed, form, counts: res.counts, order: res.order, most: res.most, least: res.least, ticks: res.ticks, won, staked: total });
+  return { ok: true, msg: '', game: G, counts: res.counts, order: res.order, most: res.most, least: res.least, ticks: res.ticks, won, staked: total, net: r2(won - total) };
 }
+export const rootsFrames = G => runRoots(G.runners.map(q => q.key), G.soil, G.form, makeRng(G.seed ^ 0x51ed), true).frames;   // the run again, tick by tick, for the panel
+export function rootsNext(state) { ensureCellar(state).roots = null; rootsPost(state); return { ok: true, msg: '' }; }
 
 // Build 143: where a regular is at a moment: walking their route at an easy pace, stopping at each spot for a few seconds
 // and looking about. Pure of the clock, so it needs no saving.

@@ -2737,74 +2737,67 @@ export class UI {
       }
     }, 'basket');
   }
-  // The seed race: a track per runner, the crop running along it and growing as it goes, a flag at the end. Betting,
-  // then the race (nothing to press while they run), then the result and the next race.
-  openRace() {
-    const s = this.state, g = this.game, C = CONFIG.casino.race, hum = s.humidity ?? 45;
-    if (g.coop?.visiting) { const c0 = CZ.ensureCellar(s); if (!(c0.race && (c0.race.over || c0.race.forecast))) return this.cz('racePost', [], () => this.openRace()); }   // Build 291: a guest's race is posted by the host
-    const current = () => { const c = CZ.ensureCellar(s); return c.race && (c.race.over || c.race.forecast) ? c.race : CZ.racePost(s); };   // Build 162: the race on the table, run or not; only Next race posts another
-    let race = current();
-    this.raceBets = this.raceBets || {}; this.raceFc = this.raceFc || {}; this.raceChip = this.raceChip || 5; this.racePick = this.racePick || {};
-    const tot = () => [...Object.values(this.raceBets), ...Object.values(this.raceFc)].reduce((a, b) => a + b, 0);
-    const sp = k => seedSpecies(s, k), drink = t => t >= 0.65 ? 'thirsty' : t <= 0.3 ? 'drinks little' : 'average thirst';
-    const icon = (k, stage) => { const c = document.createElement('canvas'); c.width = 44; c.height = 48; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;   // the runner: its crop growing in a little pot
-      const im = cropSprite(sp(k), stage); if (im) x.drawImage(im, 2, 0, 40, 40);
-      x.fillStyle = '#8a4826'; x.fillRect(10, 34, 24, 3); x.fillStyle = '#b8653a'; x.fillRect(12, 37, 20, 11); x.fillStyle = '#c97a4a'; x.fillRect(12, 37, 20, 2); x.fillStyle = '#8a4826'; x.fillRect(12, 46, 20, 2); return c; };
-    const stageOf = pr => Math.min(3, 1 + Math.floor(pr * 2.4));   // a sprout at the start, ripe at the line
-    const prog = i => this.racing ? (this.raceProg?.[i] ?? 0) : race.over ? race.track.at(-1)[i] : 0;
-    this.show('The seed race', body => {
-      race = current();
-      this.casinoHead(body, [`Bookie keeps ${Math.round(C.margin * 100)}%`, `$${C.min}–$${C.max} a race`, `Forecasts to ×${C.maxForecast}`, `Air ${Math.round(hum)}% · ${hum < 35 ? 'dry' : hum > 65 ? 'damp' : 'mild'}`], ['Four seeds race to ripen. Put chips on any of them: a winner pays its stake × its odds.', '5.0× · 1 in 5 means the bookie thinks it wins one race in five. If you think it wins more often than that, the bet is good value; less often, leave it.', 'The bookie prices growing time alone. Two things he ignores: form and the air.', 'Form runs in streaks. Each crop\'s last five finishes are by its name (1 = won, newest first): a crop that has been placing well tends to keep it up for a few days. One that has been losing is not "due".', 'The air: dry slows a thirsty crop and suits one that drinks little, damp the other way.', 'A forecast names the first two home, in order: much harder, much bigger.']);
-      const felt = el('div', 'cz-felt race-felt');
-      race.runners.forEach((q, i) => {
-        const won = race.over && !this.racing && race.winner === i, bet = (race.over || this.racing ? race.bets?.[i] : this.raceBets[i]) || 0, lane = el('div', `race-lane${won ? ' won' : ''}`);
-        const odds = el('button', `race-odds${bet ? ' on' : ''}`, `<b>${race.odds[i].toFixed(1)}×</b><small>1 in ${race.odds[i] >= 10 ? Math.round(race.odds[i]) : race.odds[i].toFixed(1).replace(/\.0$/, '')}</small>${bet ? `<em>${formatMoney(bet)}</em>` : '<em>bet</em>'}`); odds.disabled = race.over || this.racing;   // Build 146: the odds as a chance
-        odds.onclick = () => { if (tot() + this.raceChip > C.max) { this.toast(`The bookie takes at most $${C.max} a race`); return; } this.raceBets[i] = (this.raceBets[i] || 0) + this.raceChip; g.sound.play('chip'); this.refresh(); };
-        odds.oncontextmenu = e => { e.preventDefault(); if (!race.over && !this.racing) { delete this.raceBets[i]; this.refresh(); } };
-        lane.appendChild(odds);
-        const fm = CZ.recentForm(s, q.key, 5), track = el('div', 'race-track');   // Build 146: its last five finishes, newest first
-        track.appendChild(el('div', 'rc-name', `<b>${esc(q.name)}</b> <span>${q.growHours}h · ${drink(q.thirst)}</span><span class="race-form">${fm.length ? fm.map(p => `<i class="p${p}">${p}</i>`).join('') : '<em>no form yet</em>'}</span>`));
-        const pr = prog(i), fill = el('div', 'race-fill'), runner = el('div', 'race-runner'); fill.dataset.i = i; fill.style.width = `${(pr * 100).toFixed(1)}%`; track.appendChild(fill);
-        runner.dataset.i = i; runner.style.left = `calc(${(pr * 100).toFixed(1)}% - ${(pr * 44).toFixed(0)}px)`; runner.appendChild(icon(q.key, stageOf(pr))); track.appendChild(runner);
-        track.appendChild(el('div', 'race-flag')); lane.appendChild(track); felt.appendChild(lane);
+  // Build 549: Root war. The glass case of soil with the four crops' roots flooding it; each crop's row with its style,
+  // its form, its share of the soil and two prices (most, least). Betting, then the playback (nothing to press), then
+  // the result and the next game
+  openRoots() {
+    const s = this.state, g = this.game, C = CONFIG.casino.roots, W = C.w, H = C.h, N = W * H, CELL = 12;
+    if (g.coop?.visiting) { const c0 = CZ.ensureCellar(s); if (!c0.roots) return this.cz('rootsPost', [], () => this.openRoots()); }   // a guest's game is posted by the host
+    const current = () => CZ.ensureCellar(s).roots || CZ.rootsPost(s);
+    let G = current();
+    this.rwBets = this.rwBets || {}; this.rwL = this.rwL || {}; this.rwChip = this.rwChip || 5;
+    const tot = () => [...Object.values(this.rwBets), ...Object.values(this.rwL)].reduce((a, b) => a + b, 0);
+    const SOIL = { stony: '#6e6a62', wet: '#3b2e3a', dry: '#8a6a3c' }, startFrame = () => { const f = new Array(N).fill(-1); for (let i = 0; i < 4; i++) f[CZ.rootStart(i, W)] = i; return f; };
+    const drawCase = (cv, frame) => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#5a3a1e'; x.fillRect(0, 0, cv.width, cv.height); if (G.soil.kind !== 'loam') { x.fillStyle = SOIL[G.soil.kind]; x.fillRect(0, G.soil.from * CELL, cv.width, (G.soil.to - G.soil.from) * CELL); }
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const o = frame[y * W + xx]; if (o >= 0) { x.fillStyle = CZ.ROOT_COLOURS[o]; x.fillRect(xx * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2); } else if ((xx * 7 + y * 13) % 5 === 0) { x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(xx * CELL + 5, y * CELL + 6, 2, 2); } } };
+    const frameNow = () => this.rwPlaying ? this.rwFrame : G.over ? (this.rwLast && this.rwLast.seed === G.seed ? this.rwLast.frame : (this.rwLast = { seed: G.seed, frame: CZ.rootsFrames(G).at(-1) }).frame) : startFrame();
+    const countsOf = frame => { const c = [0, 0, 0, 0]; for (const o of frame) if (o >= 0) c[o]++; return c; };
+    this.show('Root war', body => {
+      G = current(); const frame = frameNow(), counts = this.rwPlaying ? countsOf(frame) : G.over ? G.counts : [1, 1, 1, 1];
+      this.casinoHead(body, [`Bookie keeps ${Math.round(C.margin * 100)}% · $${C.min}–$${C.max} a game`, `Soil: ${CZ.soilWord(G.soil)}`], ['Four crops are planted along the top of the case. Every moment each root takes empty soil beside it, and now and then bites into a neighbour\'s. When the soil is full, the game is over.', 'Bet on who holds the MOST soil at the end, or the LEAST: a winning bet pays its stake × its price. 5.0× means the bookie thinks it comes in one game in five.', 'Each crop has its style, written by its name: how fast it spreads, how hard it bites, how well it holds what it has, and whether it runs deep or wide.', 'The bookie prices the styles alone. Two things he ignores: the soil of the day and form.', 'The soil: a stony band is slow going, a wet band lets roots bite deep in it, a dry band makes them cling. Where the band lies matters: deep roots meet it, shallow ones may not.', 'Form runs in streaks. Each crop\'s last five finishes are by its name (1 = held the most, newest first).']);
+      const felt = el('div', 'cz-felt roots-felt');
+      const tops = el('div', 'roots-tops'); tops.style.width = `${W * CELL}px`; G.runners.forEach((q, i) => { const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; const im = cropSprite(seedSpecies(s, q.key), 3); if (im) x.drawImage(im, 0, 0, 32, 32); cv.style.left = `${(CZ.rootStart(i, W) + 0.5) * CELL - 16}px`; tops.appendChild(cv); }); felt.appendChild(tops);
+      const cv = document.createElement('canvas'); cv.width = W * CELL; cv.height = H * CELL; cv.className = 'roots-case'; drawCase(cv, frame); felt.appendChild(cv); this.rwCanvas = cv;
+      G.runners.forEach((q, i) => {
+        const row = el('div', `roots-row${G.over && !this.rwPlaying && G.most === i ? ' most' : ''}`), sw = el('span', 'roots-sw'); sw.style.background = CZ.ROOT_COLOURS[i]; row.appendChild(sw);
+        const fm = CZ.rootsForm(s, q.key, 5); row.appendChild(el('div', 'rc-name', `<b>${esc(q.name)}</b><span class="race-form">${fm.length ? fm.map(p => `<i class="p${p}">${p}</i>`).join('') : '<em>no form yet</em>'}</span><span>${esc(q.word)}</span>`));
+        const share = el('div', 'roots-share'); const bar = el('i'); bar.style.background = CZ.ROOT_COLOURS[i]; bar.style.width = `${(counts[i] / N * 100).toFixed(1)}%`; bar.dataset.i = i; share.appendChild(bar); share.appendChild(el('small', '', `${Math.round(counts[i] / N * 100)}%`)); row.appendChild(share);
+        for (const side of ['most', 'least']) {
+          const book = side === 'most' ? this.rwBets : this.rwL, laid = (G.over || this.rwPlaying ? (side === 'most' ? G.bets : G.lbets)?.[i] : book[i]) || 0, hit = G.over && !this.rwPlaying && G[side] === i && laid;
+          const b = el('button', `race-odds roots-odds${laid ? ' on' : ''}${hit ? ' hit' : ''}`, `<b>${G.odds[side][i].toFixed(1)}×</b><small>${side}</small>${laid ? `<em>${formatMoney(laid)}</em>` : '<em>bet</em>'}`); b.disabled = G.over || this.rwPlaying;
+          b.onclick = () => { if (tot() + this.rwChip > C.max) { this.toast(`The bookie takes at most $${C.max} a game`); return; } book[i] = (book[i] || 0) + this.rwChip; g.sound.play('chip'); this.refresh(); };
+          b.oncontextmenu = e => { e.preventDefault(); if (!G.over && !this.rwPlaying) { delete book[i]; this.refresh(); } };
+          row.appendChild(b);
+        }
+        felt.appendChild(row);
       });
-      // Build 145: forecasts: the first two home, in order
-      const fcs = race.over || this.racing ? (race.fbets || {}) : this.raceFc, nm = i => race.runners[i].name;
-      if (!race.over && !this.racing) {
-        const box = el('div', 'race-fc'), P = this.racePick; box.appendChild(el('div', 'race-fc-head', 'Forecast: pick the first two home, in order'));
-        for (const slot of ['a', 'b']) { const row = el('div', 'race-fc-row'); row.appendChild(el('span', '', slot === 'a' ? '1st' : '2nd')); race.runners.forEach((q, i) => { const b = el('button', 'small' + (P[slot] === i ? ' primary' : ''), esc(q.name)); b.disabled = (slot === 'a' ? P.b : P.a) === i; b.onclick = () => { P[slot] = P[slot] === i ? undefined : i; this.refresh(); }; row.appendChild(b); }); box.appendChild(row); }
-        if (P.a != null && P.b != null) { const k = `${P.a}>${P.b}`, add = el('button', 'cz-go small-go', `ADD ${formatMoney(this.raceChip)} · pays ×${race.forecast[k]}`); add.onclick = () => { if (tot() + this.raceChip > C.max) { this.toast(`The bookie takes at most $${C.max} a race`); return; } this.raceFc[k] = (this.raceFc[k] || 0) + this.raceChip; g.sound.play('chip'); this.refresh(); }; box.appendChild(add); }
-        felt.appendChild(box);
-      }
-      const fkeys = Object.keys(fcs); if (fkeys.length) { const list = el('div', 'race-fc-list'); for (const k of fkeys) { const [a, b] = k.split('>').map(Number), hit = race.over && !this.racing && race.winner === a && race.second === b, it = el('span', 'race-fc-bet' + (hit ? ' hit' : ''), `${esc(nm(a))} then ${esc(nm(b))} · ×${race.forecast[k]} · ${formatMoney(fcs[k])}`); if (!race.over && !this.racing) { const x = el('button', 'small', '✕'); x.onclick = () => { delete this.raceFc[k]; this.refresh(); }; it.appendChild(x); } list.appendChild(it); } felt.appendChild(list); }
-      if (this.racing) felt.appendChild(el('div', 'cz-prompt racing', 'THEY\'RE OFF!'));
-      else if (race.over) felt.appendChild(this.resultBanner(race.staked, race.won, `${race.runners[race.winner].name} first, ${race.runners[race.second ?? 0].name} second`));
+      if (this.rwPlaying) felt.appendChild(el('div', 'cz-prompt racing', 'THE ROOTS ARE DOWN'));
+      else if (G.over) felt.appendChild(this.resultBanner(G.staked, G.won, `${G.runners[G.most].name} held the most, ${Math.round(G.counts[G.most] / N * 100)}%; ${G.runners[G.least].name} the least, ${Math.round(G.counts[G.least] / N * 100)}%`));
       body.appendChild(felt);
       const bar = el('div', 'cz-bar');
-      if (this.racing) bar.appendChild(el('div', 'cz-total', '<span>Racing... no bets now</span>'));
-      else if (race.over) { const nx = el('button', 'cz-go', 'NEXT RACE'); nx.onclick = () => this.cz('raceNext', [], () => { this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = null; g.save(); this.refresh(); }); bar.appendChild(nx); }
+      if (this.rwPlaying) bar.appendChild(el('div', 'cz-total', '<span>Growing... no bets now</span>'));
+      else if (G.over) { const nx = el('button', 'cz-go', 'NEXT GAME'); nx.onclick = () => this.cz('rootsNext', [], () => { this.rwBets = {}; this.rwL = {}; g.save(); this.refresh(); }); bar.appendChild(nx); }
       else {
-        bar.appendChild(this.chipRow([1, 5, 10, 25, 50], this.raceChip, v => { this.raceChip = v; this.refresh(); }));
-        bar.appendChild(el('div', 'cz-total', `<span>on the race</span><b>${formatMoney(tot())}</b>`));
-        const clr = el('button', 'small', 'Clear'); clr.disabled = !tot(); clr.onclick = () => { this.raceBets = {}; this.raceFc = {}; this.refresh(); }; bar.appendChild(clr);   // Build 185
-        const go = el('button', 'cz-go', 'START'); go.disabled = !tot();
+        bar.appendChild(this.chipRow([1, 5, 10, 25, 50], this.rwChip, v => { this.rwChip = v; this.refresh(); }));
+        bar.appendChild(el('div', 'cz-total', `<span>on the game</span><b>${formatMoney(tot())}</b>`));
+        const clr = el('button', 'small', 'Clear'); clr.disabled = !tot(); clr.onclick = () => { this.rwBets = {}; this.rwL = {}; this.refresh(); }; bar.appendChild(clr);
+        const go = el('button', 'cz-go', 'PLANT'); go.disabled = !tot();
         go.onclick = () => {
-          if (this.racing || this.raceAsk) return; this.raceAsk = true; this.cz('raceStart', [this.raceBets, this.raceFc], r => { this.raceAsk = false; if (!r.ok) { this.czRefused(r); return; } g.save(); this.racing = true; this.raceBets = {}; this.raceFc = {}; this.racePick = {}; this.raceProg = [0, 0, 0, 0]; g.sound.play('bell'); this.moneyHeld = (this.moneyHeld || 0) + r.won; this.refresh();
-          const n = r.track.length, dur = Math.min(11000, 4500 + n * 170), t0 = performance.now();
-          const step = now => {
-            const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)); this.raceProg = r.track[k];
-            this.qa('.race-runner').forEach(el2 => { const i = +el2.dataset.i, pr = this.raceProg[i], st = stageOf(pr); el2.style.left = `calc(${(pr * 100).toFixed(1)}% - ${(pr * 44).toFixed(0)}px)`; if (el2.dataset.st != st) { el2.dataset.st = st; el2.innerHTML = ''; el2.appendChild(icon(race.runners[i].key, st)); } });
-            this.qa('.race-fill').forEach(el2 => { el2.style.width = `${(this.raceProg[+el2.dataset.i] * 100).toFixed(1)}%`; });
-            if (f < 1) { requestAnimationFrame(step); return; }
-            this.racing = false; this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); g.sound.play('cheer'); setTimeout(() => this.resultSound(r.staked, r.won), 500); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453');
-            this.updateHud(); this.refresh();
-          };
-          requestAnimationFrame(step); });
+          if (this.rwPlaying || this.rwAsk) return; this.rwAsk = true; this.cz('rootsStart', [this.rwBets, this.rwL], r => { this.rwAsk = false; if (!r.ok) { this.czRefused(r); return; } g.save(); this.rwBets = {}; this.rwL = {}; this.moneyHeld = (this.moneyHeld || 0) + r.won;
+            const frames = CZ.rootsFrames(r.game), n = frames.length, dur = Math.min(16000, 6000 + n * 60), t0 = performance.now(); this.rwPlaying = true; this.rwFrame = frames[0]; this.rwLast = { seed: r.game.seed, frame: frames[n - 1] }; g.sound.play('bell'); this.refresh();
+            const step = now => {
+              const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)); this.rwFrame = frames[k];
+              if (this.rwCanvas?.isConnected) { drawCase(this.rwCanvas, this.rwFrame); const c = countsOf(this.rwFrame); this.qa('.roots-share i').forEach(el2 => { const i = +el2.dataset.i; el2.style.width = `${(c[i] / N * 100).toFixed(1)}%`; el2.nextSibling.textContent = `${Math.round(c[i] / N * 100)}%`; }); }
+              if (f < 1) { requestAnimationFrame(step); return; }
+              this.rwPlaying = false; this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); g.sound.play('cheer'); setTimeout(() => this.resultSound(r.staked, r.won), 500); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453');
+              this.updateHud(); this.refresh();
+            };
+            requestAnimationFrame(step); });
         };
         bar.appendChild(go);
       }
       body.appendChild(bar);
-    }, 'race');
+    }, 'roots');
   }
   // Build 149: Rotten Egg. The regulars across the table (cards face down, crates sold), the crop called this round, the
   // crate with the last play on it, the egg box in the middle; your cards to pick from (up to three) and lay as the crop,

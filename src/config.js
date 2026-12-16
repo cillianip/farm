@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 548,
+  build: 549,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -280,12 +280,10 @@ export const CONFIG = {
   // Rotten Egg's fee: the house's share of the pot (Build 161: 5%, so the table isn't a losing game for good players)
   casino: { vault: { unlock: 100000, clock: { crates: 5, per: 4, shown: 2, sizes: [100, 250, 500, 1000, 2500], unitDiv: 12.5, purse: 2.5, open: 0.3, step: 0.05, fee: 0.05, mood: 0.05, wobble: 0.08 } },   // Build 211: five crates; Build 209: the auction. A unit of produce value is the crate size ÷ unitDiv; the buy-in purse is the size × purse; a crate opens at `open` × a fair price and bids rise by `step` × the size; the house takes `fee` on top of a winning bid; each regular goes up to a fair price × exp(mood + wobble × a normal draw), fresh each crate   // Build 206: an auction day of three crates; a unit of produce value is the crate size ÷ unitDiv; purses are the crate size × purse; the clock runs from start to floor × a crate's fair price; each regular's stop wanders `wobble` (log) round a fair price, fresh each crate
     egg: { min: 1, max: 250, fee: 0.05, honestPrior: 0.85 }, wheel: { min: 1, max: 250, edge: 0.06, jackpot: [8, 12, 20, 40, 100, 220], jackpotP: [0.44, 0.25, 0.15, 0.09, 0.05, 0.02] }, basket: { min: 1, max: 250, edge: 0.05 },
-    race: { min: 1, max: 250, margin: 0.08,   // Build 163: was 12%
-      maxOdds: 80, maxForecast: 400, air: 0.3, squash: 0.25, form: 0.18,
-      // Build 146: lasting form. Each crop's form drifts day to day (keeps `formKeep` of yesterday's), so it runs in
-      // streaks; it moves its pace by up to about ±formWeight. The cellar runs a race at each of `bgHours`, so every
-      // crop has recent results on the board whether you were there or not.
-      formKeep: 0.8, formWeight: 0.1, bgHours: [9, 11, 13, 15, 17, 19, 21, 23] } },   // the seed race: the bookie's cut, the longest odds, how much the air sways a thirsty crop
+    // Build 549: Root war (it replaces the seed race): the bookie's cut, the longest price, how many games he plays to price
+    // a card, the case in cells, luck on the day (log sd), form (Build 146: keeps `formKeep` of yesterday's, sways by about
+    // ±formWeight), and the hours the cellar runs a game through the day, so every crop has recent results on the board
+    roots: { min: 1, max: 250, margin: 0.08, maxOdds: 40, sims: 400, w: 20, h: 10, form: 0.18, formKeep: 0.8, formWeight: 0.1, bgHours: [9, 11, 13, 15, 17, 19, 21, 23] } },
   market: { travelMinutes: 60, open: 8, close: 19,   // Build 289: shoppers until 7pm
     arrivalMinutes: [7, 13], pauseMinutes: 4, laneSpeed: 0.45, counterSlots: 6,
     // Build 129: haggling with the merchants. Their mood is rolled each day; an offer this far under the price is taken

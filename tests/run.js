@@ -685,15 +685,6 @@ await test('the basket: an empty basket fills card by card; the first pest of a 
   let st = 0, won = 0; for (let k = 0; k < 6000; k++) { CZ.basketStart(s, 10); st += 10; const b = CZ.basketGame(s); while (!b.over) { const ev = b.deck.reduce((a, x) => a + (b.seen[x] ? -b.worth : (CZ.BASKET_CARDS[x].v || 0)), 0) / b.deck.length; if (b.drawn.length && ev < 0) { won += CZ.basketCash(s).won; break; } const d = CZ.basketDraw(s); if (d.won) won += d.won; } }
   assert.ok(won / st > 0.7 && won / st < 1, 'careful play (this simple kind ignores the golden carrot): the house edges it: ' + (won / st).toFixed(3));   // Build 211: crops worth ¾, the golden ×3/5/10
 });
-await test('the seed race: four runners and the bookie\'s odds stay posted until run; winning bets pay stake × odds; the favourite wins most but not always; the house keeps its margin; dry air slows a thirsty crop', async () => {
-  const CZ = await import('../src/casino.js'); const s = newFarm(53); s.money = 1e7; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
-  const r0 = CZ.racePost(s); assert.equal(r0.runners.length, 4); assert.equal(CZ.racePost(s), r0, 'the same race until it runs'); assert.ok(r0.odds.every(o => o >= 1.1 && o <= CONFIG.casino.race.maxOdds));
-  const res = CZ.raceStart(s, { 0: 10, 2: 5 }); assert.ok(res.ok && res.track.at(-1)[res.winner] >= 1); assert.equal(res.won, res.winner === 0 ? Math.round(10 * r0.odds[0] * 100) / 100 : res.winner === 2 ? Math.round(5 * r0.odds[2] * 100) / 100 : 0);
-  assert.notEqual(CZ.racePost(s), r0, 'a new race once it is run');
-  assert.ok(CZ.racePace('tomato', 15) < CZ.racePace('tomato', 50) && CZ.racePace('lavender', 15) > CZ.racePace('lavender', 50), 'dry air: thirsty tomatoes slow, lavender quick');
-  s.humidity = 50; let st = 0, won = 0, favWins = 0, n = FULL ? 3000 : 500; for (let k = 0; k < n; k++) { const r = CZ.racePost(s), fav = r.odds.indexOf(Math.min(...r.odds)); const x = CZ.raceStart(s, { 0: 1, 1: 1, 2: 1, 3: 1 }); st += 4; won += x.won; if (x.winner === fav) favWins++; }
-  assert.ok(won / st > 0.75 && won / st < 0.97, 'the bookie\'s margin: ' + (won / st).toFixed(3)); assert.ok(favWins / n > 0.3 && favWins / n < 0.85, 'favourites win often, not always: ' + (favWins / n).toFixed(2));
-});
 await test('bigger swings (Build 145): the golden carrot triples the basket; the wheel\'s golden segment pays a jackpot multiplier; forecasts pay when the first two finish in order; tables take $250', async () => {
   const CZ = await import('../src/casino.js'), { makeRng: mr, hashString: hs } = await import('../src/rng.js'); const s = newFarm(57); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
   assert.equal(CONFIG.casino.wheel.max, 250); assert.ok(CZ.spinWheel(s, { root: 250 }).ok);
@@ -704,21 +695,6 @@ await test('bigger swings (Build 145): the golden carrot triples the basket; the
   const c = CZ.ensureCellar(s); let k = c.games; while (CZ.WHEEL[mr((s.seed || 1) ^ hs(`wheel:${k}`)).int(0, CZ.WHEEL.length - 1)] !== 'golden') k++; c.games = k;
   const r = CZ.spinWheel(s, { golden: 2 }); assert.equal(r.kind, 'golden'); assert.ok(CONFIG.casino.wheel.jackpot.includes(r.jackpot)); assert.equal(r.won, 2 * r.jackpot);
   const P = CONFIG.casino.wheel.jackpotP, ev = CONFIG.casino.wheel.jackpot.reduce((a, x, i) => a + x * P[i], 0) / CZ.WHEEL.length; assert.ok(Math.abs(P.reduce((a, b) => a + b, 0) - 1) < 1e-9 && ev > 0.9 && ev < 0.96, 'the jackpot keeps the wheel\'s edge: ' + ev.toFixed(3));
-  // the race: a forecast on every order pays exactly the one that came in
-  const race = CZ.racePost(s), fb = Object.fromEntries(Object.keys(race.forecast).map(k2 => [k2, 1])), x = CZ.raceStart(s, {}, fb);
-  assert.ok(x.ok && x.second !== x.winner); assert.equal(x.won, race.forecast[`${x.winner}>${x.second}`]); assert.ok(Object.values(race.forecast).every(o => o <= CONFIG.casino.race.maxForecast));
-});
-await test('race form (Build 146): each crop\'s form drifts in streaks; the cellar\'s races through the day fill each runner\'s last five finishes; the bookie\'s odds take no account of anyone\'s form today', async () => {
-  const CZ = await import('../src/casino.js'); const s = newFarm(61); s.minutes = 50 * 1440 + 12 * 60;
-  let same = 0, n = 0; for (let d = 20; d < 120; d++) { const a = CZ.formOf(s, 'radish', d), b = CZ.formOf(s, 'radish', d + 1); if (Math.sign(a) === Math.sign(b)) same++; n++; }
-  assert.ok(same / n > 0.65, 'streaky: tomorrow\'s form mostly leans the way today\'s did: ' + (same / n).toFixed(2));
-  assert.deepEqual(CZ.bgRace(s, 40, 3), CZ.bgRace(s, 40, 3), 'the day\'s races are fixed by the farm and the day');
-  const f = CZ.recentForm(s, 'carrot', 5); assert.equal(f.length, 5); assert.ok(f.every(p => p >= 1 && p <= 4));
-  const early = { ...s, minutes: 50 * 1440 + 8 * 60 }; assert.ok(CZ.recentForm(early, 'carrot', 50).length <= CZ.recentForm(s, 'carrot', 50).length, 'only races already run');
-  // the same four runners get the same odds whatever their form that day
-  S.travel(s, 'market'); CZ.goDown(s); const r1 = CZ.racePost(s), odds1 = [...r1.odds]; CZ.ensureCellar(s).race = null;
-  const c = CZ.ensureCellar(s); c.race = null; const keep = c.games; c.games = keep - 1; s.minutes += 40 * 1440; const r2 = CZ.racePost(s);
-  if (r2.runners.map(q => q.key).join() === r1.runners.map(q => q.key).join()) assert.deepEqual(r2.odds, odds1, 'odds from growing time, not form');
 });
 await test('Rotten Egg (Build 149): five fresh cards each a round; a play nobody calls is sold; a caught liar cracks an egg and the caller takes the points; a wrong call cracks the caller\'s; the rotten egg ends it and the rest share the pot by crates sold; games are short and always end', async () => {
   const CZ = await import('../src/casino.js'); const s = newFarm(83); s.money = 1e6; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
@@ -3507,7 +3483,7 @@ await test('Build 287: a saved farm opens with the forklift and barrow free, who
 await test('Build 291: the tables\' small moves (the wheel\'s log, the next race, a finished egg game seen) are moves a co-op guest can ask for', async () => {
   const CZ = await import('../src/casino.js'), st = S.createState(); CZ.ensureCellar(st);
   assert.ok(CZ.wheelLog(st, 'root').ok); assert.deepEqual(st.market.cellar.history, ['root']); CZ.wheelLog(st, 'nonsense'); assert.equal(st.market.cellar.history.length, 1, 'only a real kind');
-  const r0 = CZ.racePost(st); r0.over = true; assert.ok(CZ.raceNext(st).ok); assert.ok(st.market.cellar.race && !st.market.cellar.race.over, 'a fresh race posted');
+  const r0 = CZ.rootsPost(st, 20); r0.over = true; assert.ok(CZ.rootsNext(st).ok); assert.ok(st.market.cellar.roots && !st.market.cellar.roots.over, 'a fresh game posted');   /* Build 549 */
   st.market.cellar.egg = { phase: 'over' }; CZ.eggSeen(st); assert.equal(st.market.cellar.egg.seen, true);
   for (const k of CZ.OWN_TABLES) assert.equal(typeof k, 'string');
 });
@@ -5526,6 +5502,20 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   const r = S.eat(s, k); assert.ok(r.ok, r.msg); assert.equal(s.thirst, 30 + A.thirst); assert.equal(s.hunger, 60 + A.food); assert.ok(!s.inventory.slots.some(it => it?.kind === 'ale'), 'the mug is drunk');
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
+});
+await test('Build 549: Root war: four crops fill the soil; most and least pay stake × price; the playback ends where the game did; the bookie keeps a margin; a wet band suits a biter; the seed race is dropped from old saves', async () => {
+  const CZ = await import('../src/casino.js'), { makeRng: mr } = await import('../src/rng.js'), s = newFarm(53); s.money = 1e7; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
+  const C = CONFIG.casino.roots, N = C.w * C.h, g0 = CZ.rootsPost(s, 60); assert.equal(g0.runners.length, 4); assert.equal(CZ.rootsPost(s), g0, 'the same game until it runs'); assert.ok(g0.odds.most.every(o => o >= 1.1 && o <= C.maxOdds) && g0.odds.least.length === 4); assert.ok(['loam', 'stony', 'wet', 'dry'].includes(g0.soil.kind)); assert.ok(CZ.soilWord(g0.soil).length > 5);
+  const res = CZ.rootsStart(s, { 0: 10 }, { 2: 5 }); assert.ok(res.ok, res.msg); assert.equal(res.counts.reduce((a, b) => a + b, 0), N, 'every cell held'); assert.equal(res.order[0], res.most); assert.equal(res.order[3], res.least); assert.ok(res.ticks > 30 && res.ticks < 400, `not too quick: ${res.ticks} ticks`);
+  assert.equal(res.won, Math.round(((res.most === 0 ? 10 * g0.odds.most[0] : 0) + (res.least === 2 ? 5 * g0.odds.least[2] : 0)) * 100) / 100);
+  const F = CZ.rootsFrames(g0); assert.equal(F.length, res.ticks); assert.ok(F.at(-1).every(o => o >= 0)); assert.deepEqual([0, 1, 2, 3].map(i => F.at(-1).filter(o => o === i).length), res.counts, 'the playback ends where the game did'); assert.equal(F[0].filter(o => o >= 0).length, 4, 'four seeds at the start');
+  assert.notEqual(CZ.rootsPost(s, 60), g0, 'a new game once run');
+  let st = 0, won = 0, favs = 0, n = FULL ? 300 : 60; for (let k = 0; k < n; k++) { const G = CZ.rootsPost(s, 150), fav = G.odds.most.indexOf(Math.min(...G.odds.most)); const x = CZ.rootsStart(s, { 0: 1, 1: 1, 2: 1, 3: 1 }, { 0: 1, 1: 1, 2: 1, 3: 1 }); st += 8; won += x.won; if (x.most === fav) favs++; }
+  assert.ok(won / st > 0.6 && won / st < 1.05, `the bookie's margin: ${(won / st).toFixed(3)}`); assert.ok(favs / n > 0.25 && favs / n < 0.9, `favourites hold most often, not always: ${(favs / n).toFixed(2)}`);
+  const keys = ['potato', 'radish', 'carrot', 'wheat'], wins = {}; for (const kind of ['loam', 'wet']) { const r = mr(5); let w = 0; for (let k = 0; k < 120; k++) if (CZ.runRoots(keys, kind === 'loam' ? { kind, from: 0, to: 0 } : { kind, from: 3, to: 6 }, [1, 1, 1, 1], r).most === 0) w++; wins[kind] = w; } assert.ok(wins.wet > wins.loam, `a wet band suits the potato's bite: ${wins.loam} → ${wins.wet}`);
+  assert.deepEqual(CZ.bgRoots(s, 40, 3), CZ.bgRoots(s, 40, 3), 'the day\'s games are fixed by the farm and the day'); const f = CZ.rootsForm({ ...s, minutes: 50 * 1440 + 12 * 60 }, 'carrot', 5); assert.equal(f.length, 5); assert.ok(f.every(p => p >= 1 && p <= 4));
+  const c = CZ.ensureCellar(s); c.race = { runners: [] }; CZ.ensureCellar(s); assert.ok(!c.race, 'the seed race is dropped'); assert.ok(CZ.OWN_TABLES.includes('roots') && !CZ.OWN_TABLES.includes('race')); assert.ok(CZ.CELLAR.roots && !CZ.CELLAR.race);
+  const fs = await import('node:fs'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'); assert.ok(co.includes("'rootsStart'") && !co.includes("'raceStart'"), 'a guest\'s game goes through the host');
 });
 await test('Build 547/548: deeds climb by half each until $500K, then a notch gentler; the last in the millions', async () => {
   const CT = await import('../src/catalog.js'), P = Array.from({ length: 38 }, (_, k) => CT.landPrice(k)), E = CONFIG.economy;

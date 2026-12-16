@@ -19,7 +19,7 @@ import { Coop, SPOTS, savedLook, GUEST_HANDS } from './coop.js';   // Build 279
 import { wear } from './farmer.js';   // Build 350
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
-import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, raceTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
+import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite, cellarWallTile, cellarFloorTile, rugSprite, cellarStairsSprite, barrelSprite, barShelfSprite, barCounterSprite, wheelRailSprite, basketTableSprite, rootsTableSprite, wallLanternSprite, wheelImage, cellarSignSprite, vaultDoorSprite, vaultWallTile, vaultEdgeTile, vaultFloorTile, brassLampSprite, bidBoardSprite, lotTableSprite, bidDeskSprite, pillarSprite, chandelierSprite, bjTableSprite, pachinkoSprite, ballCounterSprite, stoolSprite, exchangeKioskSprite } from './render/cellar.js';
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BU from './butcher.js';   // Build 333
@@ -593,7 +593,7 @@ export class Game {
       if (CZ.inVault(this.state)) { const Mn = CZ.VAULT.mine; near({ x: Mn.x - 0.7, y: Mn.y - 0.4, w: 1.4, h: 1.6 }, () => this.ui.openClock()); near(CZ.VAULT.bar, () => this.ui.openCashier()); CZ.VAULT.bj.forEach((_, i) => { const st = CZ.bjSeat(i); near({ x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, () => this.ui.openBlackjack(i)); }); CZ.VAULT.pachinko.forEach((x, i) => near({ x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, () => this.ui.openPachinko(i))); CZ.VAULT.plinko.forEach((x, i) => near({ x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, () => this.ui.openPlinko(i))); { const Cn = CZ.VAULT.counter; near({ x: Cn.x, y: Cn.y, w: Cn.w, h: 1.8 }, () => this.ui.openPkCounter()); } if (best) best.open(); return; }   // Build 209: your stand; Build 213: your seat at a blackjack table
       if (CZ.inCellar(this.state)) {   // Build 138: down in the cellar: the wheel, the bar, the tables (Build 143: checked first, so the square's stalls are never "near" down here; the stairs you walk up)
         const Cl = CZ.CELLAR; near(Cl.rail, () => this.ui.openWheel()); near(Cl.bar, () => this.ui.openCashier());
-        near(Cl.basket, () => this.ui.openBasket()); near(Cl.race, () => this.ui.openRace()); near(Cl.egg, () => this.ui.openEgg());
+        near(Cl.basket, () => this.ui.openBasket()); near(Cl.roots, () => this.ui.openRoots()); near(Cl.egg, () => this.ui.openEgg());
         if (best) best.open(); return;
       }
       if (this.state.icecream?.truck) { const K = MARKET.icetruck; near({ x: K.x, y: K.y, w: K.w, h: K.h + 1 }, () => this.interact({ kind: 'icetruck' })); }   // Build 545: E at the truck too
@@ -906,7 +906,7 @@ export class Game {
       case 'homesign': { this.travelTo('farm'); return true; }
       case 'wheel': { this.ui.openWheel(); return true; }
       case 'basket': { this.ui.openBasket(); return true; }
-      case 'race': { this.ui.openRace(); return true; }
+      case 'roots': { this.ui.openRoots(); return true; }
       case 'egg': { this.ui.openEgg(); return true; }
       case 'clock': { this.ui.openClock(); return true; }   // Build 203
       case 'bj': { this.ui.openBlackjack(o.table); return true; }   // Build 213
@@ -2665,8 +2665,8 @@ export class Game {
     drawables.push({ y: Cl.bar.y + 1, draw: () => img(barCounterSprite(), X(Cl.bar.x), Y(Cl.bar.y)) });
     person(7, Cl.basket.x + 1.5, Cl.basket.y - 0.2, 'down');            // the basket's dealer
     drawables.push({ y: Cl.basket.y + 2, draw: () => img(basketTableSprite(), X(Cl.basket.x), Y(Cl.basket.y) - 2 * u) });
-    person(8, Cl.race.x + 2.6, Cl.race.y - 0.2, 'down');                // the bookie
-    drawables.push({ y: Cl.race.y + 2, draw: () => img(raceTableSprite(), X(Cl.race.x), Y(Cl.race.y) - 2 * u) });
+    person(8, Cl.roots.x + 2.6, Cl.roots.y - 0.2, 'down');                // the bookie
+    drawables.push({ y: Cl.roots.y + 2, draw: () => img(rootsTableSprite(), X(Cl.roots.x), Y(Cl.roots.y) - 2 * u) });   // Build 549: Root war
     drawables.push({ y: Cl.egg.y + Cl.egg.h, draw: () => img(eggTableSprite(), X(Cl.egg.x), Y(Cl.egg.y + Cl.egg.h) - 30 * u) });   // Build 149: Rotten Egg
     Cl.eggSeats.forEach((q, i) => { const look = Math.floor(now / 2900 + i * 2.3) % 5 === 0 ? ['down', 'right', 'left'][i] : q.dir; person(CZ.EGG_BOTS[i].v, q.x, q.y, look); });
     for (const b of Cl.barrels) drawables.push({ y: b.y + 1, draw: () => img(barrelSprite(), X(b.x), Y(b.y + 1) - 20 * u) });
@@ -2970,7 +2970,7 @@ export class Game {
     out.push({ kind: 'cashier', near: Cl.bar, rect: [Cl.bar.x * 16, 8, 48, 32], label: 'The bar  (E: open)' });
     out.push({ kind: 'basket', near: Cl.basket, rect: [Cl.basket.x * 16, Cl.basket.y * 16 - 4, 48, 34], label: 'The basket  (E: play)' });
     out.push({ kind: 'egg', near: Cl.egg, rect: [Cl.egg.x * 16, Cl.egg.y * 16 - 6, 48, 34], label: 'Rotten Egg  (E: play)' });   // Build 149
-    out.push({ kind: 'race', near: Cl.race, rect: [Cl.race.x * 16, Cl.race.y * 16 - 8, 64, 38], label: 'The seed race  (E: play)' });
+    out.push({ kind: 'roots', near: Cl.roots, rect: [Cl.roots.x * 16, Cl.roots.y * 16 - 8, 64, 38], label: 'Root war  (E: play)' });
     return out;
   }
   barrowHit(s, it) { const b = s.barrow, bx = Math.round(b.x), by = Math.round(b.y); return { kind: 'barrow', x: bx, y: by, near: { x: b.x, y: b.y, w: 1, h: 1 }, rect: [Math.round((b.dx ?? b.x) * 16), Math.round((b.dy ?? b.y + 1 - 14 / 16) * 16), b.face === 'up' || b.face === 'down' ? 16 : 20, b.face === 'up' ? 26 : 14], label: b.held ? (it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Let go of the barrow  (E: open)') : it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Take the handles  (E: open)' }; }
@@ -3016,7 +3016,7 @@ export class Game {
     const Cl = CZ.CELLAR, inR = (r, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - 1 && y < r.y + r.h;
     if (inR(Cl.wheel) || inR(Cl.rail)) return { title: 'The harvest wheel', sub: 'Chips on a kind of crop, then spin. Click to play.' };
     if (inR(Cl.basket)) return { title: 'The basket', sub: 'Draw cards, cash out before a second pest spoils it. Click to play.' };
-    if (inR(Cl.race)) return { title: 'The seed race', sub: 'Four seeds, first to ripen wins. Click to bet.' };
+    if (inR(Cl.roots)) return { title: 'Root war', sub: 'Four crops, their roots fighting for the soil. Click to bet.' };
     if (inR(Cl.egg, 0.5)) return { title: 'Rotten Egg', sub: 'Hettie, Bram and Wren. Sell your crates, call the liars, and don\'t crack the rotten egg. Click to sit down.' };
     if (inR(Cl.bar)) return { title: 'The bar', sub: 'A drink, and the cashier\'s tally. Click to open.' };
     if (inR({ ...Cl.stairs, h: 3 })) return { title: 'Up to the market', sub: 'Walk up the stairs.' };
