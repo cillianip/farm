@@ -2748,8 +2748,18 @@ export class UI {
     this.rwBets = this.rwBets || {}; this.rwL = this.rwL || {}; this.rwChip = this.rwChip || 5;
     const tot = () => [...Object.values(this.rwBets), ...Object.values(this.rwL)].reduce((a, b) => a + b, 0);
     const SOIL = { stony: '#6e6a62', wet: '#3b2e3a', dry: '#8a6a3c' }, startFrame = () => { const f = new Array(N).fill(-1); for (let i = 0; i < 4; i++) f[CZ.rootStart(i, W)] = i; return f; };
-    const drawCase = (cv, frame) => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#5a3a1e'; x.fillRect(0, 0, cv.width, cv.height); if (G.soil.kind !== 'loam') { x.fillStyle = SOIL[G.soil.kind]; x.fillRect(0, G.soil.from * CELL, cv.width, (G.soil.to - G.soil.from) * CELL); }
-      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const o = frame[y * W + xx]; if (o >= 0) { x.fillStyle = CZ.ROOT_COLOURS[o]; x.fillRect(xx * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2); } else if ((xx * 7 + y * 13) % 5 === 0) { x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(xx * CELL + 5, y * CELL + 6, 2, 2); } } };
+    const DARK = ['#8a2e14', '#9a7418', '#3a7aa6', '#7b3f98'], hsh = (a, b) => ((a * 7349 + b * 1973) ^ 0x5bd1) % 97;   /* Build 550: the roots drawn as mats */
+    const drawCase = (cv, frame, age) => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#5a3a1e'; x.fillRect(0, 0, cv.width, cv.height);
+      if (G.soil.kind !== 'loam') { x.fillStyle = SOIL[G.soil.kind]; x.fillRect(0, G.soil.from * CELL, cv.width, (G.soil.to - G.soil.from) * CELL); }
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const h = hsh(xx, y), px = xx * CELL, py = y * CELL, inBand = G.soil.kind !== 'loam' && y >= G.soil.from && y < G.soil.to;   /* the soil's grain, and the band's */
+        if (!inBand) { if (h < 14) { x.fillStyle = h < 5 ? '#6b4524' : '#4a2e15'; x.fillRect(px + h % CELL, py + (h * 3) % CELL, 2, 1); } }
+        else if (G.soil.kind === 'stony') { if (h < 30) { x.fillStyle = '#8c887e'; x.fillRect(px + h % (CELL - 3), py + (h * 5) % (CELL - 2), 3, 2); x.fillStyle = '#4c4a44'; x.fillRect(px + h % (CELL - 3), py + (h * 5) % (CELL - 2) + 2, 3, 1); } }
+        else if (G.soil.kind === 'wet') { if (h < 20) { x.fillStyle = '#5a6a8e'; x.fillRect(px + h % CELL, py + (h * 3) % CELL, 2, 2); } }
+        else if (h < 24) { x.fillStyle = '#6a4a22'; x.fillRect(px + h % (CELL - 4), py + (h * 3) % CELL, 4, 1); } }
+      for (const [inset, pal] of [[1, DARK], [2, CZ.ROOT_COLOURS]]) for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const c = y * W + xx, o = frame[c]; if (o < 0) continue; const px = xx * CELL, py = y * CELL; x.fillStyle = pal[o]; x.fillRect(px + inset, py + inset, CELL - 2 * inset, CELL - 2 * inset);   /* a dark pass, then the colour: one mat per crop with a dark edge, joined where it holds both cells */
+        if (xx + 1 < W && frame[c + 1] === o) x.fillRect(px + CELL - inset, py + inset, 2 * inset, CELL - 2 * inset); if (y + 1 < H && frame[c + W] === o) x.fillRect(px + inset, py + CELL - inset, CELL - 2 * inset, 2 * inset); }
+      x.fillStyle = 'rgba(255,255,255,0.22)'; for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const c = y * W + xx; if (frame[c] < 0) continue; const h = hsh(xx + 3, y + 1) % 4; x.fillRect(xx * CELL + CELL / 2 - 1 + (h === 1 ? 2 : h === 2 ? -2 : 0), y * CELL + CELL / 2 - 1 + (h === 3 ? 2 : 0), 2, 2); }   /* a pale vein in each cell */
+      if (age) for (let c = 0; c < N; c++) if (age[c] > 0) { x.fillStyle = `rgba(255,246,214,${Math.min(0.85, 0.14 * age[c])})`; x.fillRect((c % W) * CELL + 1, Math.floor(c / W) * CELL + 1, CELL - 2, CELL - 2); } };   /* just taken: a flash, brighter for a bite */
     const frameNow = () => this.rwPlaying ? this.rwFrame : G.over ? (this.rwLast && this.rwLast.seed === G.seed ? this.rwLast.frame : (this.rwLast = { seed: G.seed, frame: CZ.rootsFrames(G).at(-1) }).frame) : startFrame();
     const countsOf = frame => { const c = [0, 0, 0, 0]; for (const o of frame) if (o >= 0) c[o]++; return c; };
     this.show('Root war', body => {
@@ -2764,7 +2774,7 @@ export class UI {
         const share = el('div', 'roots-share'); const bar = el('i'); bar.style.background = CZ.ROOT_COLOURS[i]; bar.style.width = `${(counts[i] / N * 100).toFixed(1)}%`; bar.dataset.i = i; share.appendChild(bar); share.appendChild(el('small', '', `${Math.round(counts[i] / N * 100)}%`)); row.appendChild(share);
         for (const side of ['most', 'least']) {
           const book = side === 'most' ? this.rwBets : this.rwL, laid = (G.over || this.rwPlaying ? (side === 'most' ? G.bets : G.lbets)?.[i] : book[i]) || 0, hit = G.over && !this.rwPlaying && G[side] === i && laid;
-          const b = el('button', `race-odds roots-odds${laid ? ' on' : ''}${hit ? ' hit' : ''}`, `<b>${G.odds[side][i].toFixed(1)}×</b><small>${side}</small>${laid ? `<em>${formatMoney(laid)}</em>` : '<em>bet</em>'}`); b.disabled = G.over || this.rwPlaying;
+          const b = el('button', `race-odds roots-odds${laid ? ' on' : ''}${hit ? ' hit' : ''}`, `<b>${G.odds[side][i].toFixed(1)}×</b><small>${side}${laid ? ` · ${laid % 1 ? formatMoney(laid) : `$${laid}`}` : ''}</small>`); b.disabled = G.over || this.rwPlaying;   /* Build 550: two lines */
           b.onclick = () => { if (tot() + this.rwChip > C.max) { this.toast(`The bookie takes at most $${C.max} a game`); return; } book[i] = (book[i] || 0) + this.rwChip; g.sound.play('chip'); this.refresh(); };
           b.oncontextmenu = e => { e.preventDefault(); if (!G.over && !this.rwPlaying) { delete book[i]; this.refresh(); } };
           row.appendChild(b);
@@ -2784,10 +2794,11 @@ export class UI {
         const go = el('button', 'cz-go', 'PLANT'); go.disabled = !tot();
         go.onclick = () => {
           if (this.rwPlaying || this.rwAsk) return; this.rwAsk = true; this.cz('rootsStart', [this.rwBets, this.rwL], r => { this.rwAsk = false; if (!r.ok) { this.czRefused(r); return; } g.save(); this.rwBets = {}; this.rwL = {}; this.moneyHeld = (this.moneyHeld || 0) + r.won;
-            const frames = CZ.rootsFrames(r.game), n = frames.length, dur = Math.min(16000, 6000 + n * 60), t0 = performance.now(); this.rwPlaying = true; this.rwFrame = frames[0]; this.rwLast = { seed: r.game.seed, frame: frames[n - 1] }; g.sound.play('bell'); this.refresh();
+            const frames = CZ.rootsFrames(r.game), n = frames.length, dur = Math.min(16000, 6000 + n * 60), t0 = performance.now(), age = new Array(N).fill(0); let kAt = 0; this.rwPlaying = true; this.rwFrame = frames[0]; this.rwLast = { seed: r.game.seed, frame: frames[n - 1] }; g.sound.play('bell'); this.refresh();
             const step = now => {
               const f = Math.max(0, Math.min(1, (now - t0) / dur)), k = Math.min(n - 1, Math.floor(f * n)); this.rwFrame = frames[k];
-              if (this.rwCanvas?.isConnected) { drawCase(this.rwCanvas, this.rwFrame); const c = countsOf(this.rwFrame); this.qa('.roots-share i').forEach(el2 => { const i = +el2.dataset.i; el2.style.width = `${(c[i] / N * 100).toFixed(1)}%`; el2.nextSibling.textContent = `${Math.round(c[i] / N * 100)}%`; }); }
+              for (; kAt < k; kAt++) { const a = frames[kAt], b = frames[kAt + 1]; for (let c = 0; c < N; c++) age[c] = a[c] !== b[c] ? (a[c] >= 0 ? 6 : 4) : Math.max(0, age[c] - 1); }   /* Build 550: each tick, what changed hands flashes; a bite longer */
+              if (this.rwCanvas?.isConnected) { drawCase(this.rwCanvas, this.rwFrame, age); const c = countsOf(this.rwFrame); this.qa('.roots-share i').forEach(el2 => { const i = +el2.dataset.i; el2.style.width = `${(c[i] / N * 100).toFixed(1)}%`; el2.nextSibling.textContent = `${Math.round(c[i] / N * 100)}%`; }); }
               if (f < 1) { requestAnimationFrame(step); return; }
               this.rwPlaying = false; this.moneyHeld = Math.max(0, (this.moneyHeld || 0) - r.won); g.sound.play('cheer'); setTimeout(() => this.resultSound(r.staked, r.won), 500); if (r.won) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453');
               this.updateHud(); this.refresh();
