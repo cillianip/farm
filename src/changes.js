@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 554, lines: ["The cheese vat is a scene, like the board: the milk going in, the burner and", "steam and a thermometer as it warms (click the vat to stop it in the green),", "the curd setting, and a curd knife in your hand: sweep it across the vat,", "each pass a cut, the curd gridded finer and the whey rising"] },
   { build: 553, lines: ["On the cave's racks a wheel is seen from the side again, as the rack is: low", "and pale when soft, tall in red wax when hard"] },
   { build: 552, lines: ["Cheese is soft, medium or hard, and a wheel is a wheel: a round, thick drum,", "low and pale when soft, tall in red wax when hard. Off the shelf it carries the", "farm's stamp, your initial pressed into the top"] },
   { build: 551, lines: ["Cheese wheels look like what they are: soft low and pale, hard tall and deep", "gold in red wax, two steps between; blue veined; a fleck of each crop stirred", "in. The foot is dark and the shadow is under it"] },

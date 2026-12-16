@@ -5503,6 +5503,12 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 554: a sweep of the knife across the curd is a cut; the vat panel draws the scene', async () => {
+  const CH = await import('../src/cheese.js'); assert.ok(!CH.sweepDone([40, 60, 80], 38, 130), 'inside only'); assert.ok(!CH.sweepDone([20, 60, 100], 38, 130), 'from one edge, not across'); assert.ok(CH.sweepDone([20, 60, 100, 140], 38, 130), 'across'); assert.ok(CH.sweepDone([140, 90, 30], 38, 130), 'and back the other way'); assert.ok(!CH.sweepDone([20, 30, 20], 38, 130), 'never crossing');
+  assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && ui.includes('S.sweepDone(xs, IX + 6, IX + IW - 6)') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
 await test('Build 553: on a shelf a wheel is its side view, not the drum', async () => {
   const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), fn = src.slice(src.indexOf('function wheel(P, x, y, look)'), src.indexOf('// an oak shelf'));
   assert.ok(fn.length > 100 && !fn.includes('drum(') && fn.includes("{ soft: 3, medium: 4, hard: 6 }"), 'a block by firmness, drawn flat on the board'); assert.ok(src.includes("wheel(P, 4, by - 5, w3[i]);"), 'the shelf draws it');

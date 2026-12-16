@@ -781,6 +781,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 /* Build 251: the cutting board */
 #panel-box[data-key="cutboard"] { width: 800px; max-width: 96vw; }
 .kt-cut { display: block; width: 100%; aspect-ratio: 176 / 84; image-rendering: pixelated; border: 3px solid #3b2314; cursor: none; margin-bottom: 8px; }
+.vat-cut { cursor: pointer; }   /* Build 554: the vat's scene: the knife is drawn only while cutting */
 .kt-acts.row { flex-direction: row; gap: 8px; margin-bottom: 8px; }
 
 /* Build 252: shelf life, the fridge and the freezer */
