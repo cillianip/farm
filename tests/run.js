@@ -5503,6 +5503,10 @@ await test('Build 499: the bar sells a mug of ale as an item: into a pocket for 
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
 });
+await test('Build 553: on a shelf a wheel is its side view, not the drum', async () => {
+  const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), fn = src.slice(src.indexOf('function wheel(P, x, y, look)'), src.indexOf('// an oak shelf'));
+  assert.ok(fn.length > 100 && !fn.includes('drum(') && fn.includes("{ soft: 3, medium: 4, hard: 6 }"), 'a block by firmness, drawn flat on the board'); assert.ok(src.includes("wheel(P, 4, by - 5, w3[i]);"), 'the shelf draws it');
+});
 await test('Build 552: soft, medium, hard; a wheel off the shelf carries the farm\'s stamp', async () => {
   const CV = await import('../src/cave.js'), CH = await import('../src/cheese.js'); assert.deepEqual([0.1, 0.5, 0.9].map(CV.firmBand), ['soft', 'medium', 'hard']); assert.deepEqual([0.1, 0.5, 0.9].map(CH.firmWord), ['Soft', 'Medium', 'Hard']);
   const s = arm(newFarm(7)); s.player.name = 'cillian'; const w = { kind: 'dish', dish: 'cheese', name: 'Carrot-fed Hard Cheese', firm: 0.9, base: 100, each: 100, no: 1, shelvedAt: s.minutes - 3 * 1440, made: 0 };

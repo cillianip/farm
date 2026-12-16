@@ -84,7 +84,16 @@ function drum(P, ctx, L, cx, cy, rx, ry, h, small) {
   (L.flecks || []).slice(0, 3).forEach((c, i) => { for (const [fx, fy] of small ? [[i - 1, 0]] : [[-3 + i, -1], [1 + i, 1], [-1 + i, 0], [3 + i, -1], [-4 + i, 1]]) if (Math.abs(fx) < rx - 1 && Math.abs(fy) < ry) P.px(cx + fx, cy + fy, c); });
   if (L.stamp && !small) drawText(ctx, L.stamp, cx - 1, cy - 2, C.lo, 1, null);   // the farm's stamp, pressed in
 }
-function wheel(P, x, y, look, ctx) { const L = normLook(look), S = WHEEL[L.look] || WHEEL.medium, h = S.sh; drum(P, ctx, L, x + 3, y + 5 - h - 1, 3, 1, h, true); }   // on a shelf: 7 wide, its foot on the board at y + 5
+// Build 553 (Cillian: the rack is seen from the side, so a wheel on it is too): on a shelf a wheel is its side, a block
+// with its corners off, 8 wide, as tall as it is firm (3, 4, 6), its foot on the board at y + 5: a pale top edge, a dark
+// foot, the red wax band round a hard one, veins on blue, a fleck or two of what was stirred in
+function wheel(P, x, y, look) {
+  const L = normLook(look), S = WHEEL[L.look] || WHEEL.medium, C = L.blue ? BLUE : S, h = { soft: 3, medium: 4, hard: 6 }[L.look] || 4, top = y + 6 - h;
+  P.rect(x, top + 1, 8, h - 2, C.side); P.rect(x + 1, top, 6, 1, C.top); P.rect(x + 1, top + h - 1, 6, 1, C.lo); P.px(x, top + h - 2, C.lo); P.px(x + 7, top + h - 2, C.lo);
+  if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, 8, 2, '#c0392b'); if (L.look === 'soft' && !L.blue) P.rect(x + 1, top, 6, 1, '#fffdf6');
+  if (L.blue) { P.px(x + 2, top + 1, C.vein); P.px(x + 5, top + h - 2, C.vein); if (h > 4) P.px(x + 4, top + 2, C.vein); }
+  (L.flecks || []).slice(0, 2).forEach((c, i) => P.px(x + 2 + i * 3, top + 1 + (i % Math.max(1, h - 2)), c));
+}
 // an oak shelf: three boards, a wheel on each that has one (`wheels`: bottom first, a look or null; a Build 437 shelf's
 // wheels past three are not drawn)
 export function cshelfSprite(wheels = []) {
@@ -92,7 +101,7 @@ export function cshelfSprite(wheels = []) {
   return sprite('cshelf' + w3.map(w => w ? lookKey(normLook(w)) : '-').join(','), 16, 30, (P, ctx) => {
     P.rect(1, 28, 14, 2, 'rgba(0,0,0,0.3)');
     for (const x of [1, 13]) { P.rect(x, 1, 2, 28, OAK); P.rect(x, 1, 1, 28, OAK_HI); }
-    [26, 17, 8].forEach((by, i) => { P.rect(1, by, 14, 2, OAK); P.rect(1, by, 14, 1, OAK_HI); if (w3[i]) wheel(P, 4, by - 5, w3[i], ctx); });
+    [26, 17, 8].forEach((by, i) => { P.rect(1, by, 14, 2, OAK); P.rect(1, by, 14, 1, OAK_HI); if (w3[i]) wheel(P, 4, by - 5, w3[i]); });
   });
 }
 // above ground: the dig site (a pit in a ring of plank barriers, a heap of earth, a shovel), and the hatch (an oak trapdoor
