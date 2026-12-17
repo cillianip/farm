@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 557,
+  build: 558,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -345,7 +345,7 @@ export const CONFIG = {
     // Build 436: cheese: the vat holds `holds` bottles (at least `minMilk`), a pinch of salt, up to `adds` crops; warmed over `warmMins`, stopped in `green` (of 1; past
     // `overheat` it stops itself, rubbery); it sets in `setMins`; `cuts` cuts make the hardest. A wheel is worth its milk × `mult` (and what was stirred in × `addValue`)
     // × its grade's; on a cave shelf it grows to `softMult`..`hardMult` that at its best, `soft`..`hard` days by firmness, then `fall` a day less (never under `floor`)
-    cheese: { price: 2500, power: 1, holds: 8, minMilk: 4, adds: 3, warmMins: 40, overheat: 1.3, green: [0.62, 0.78], setMins: 30, cuts: 12, mult: 1.3, addValue: 1.2, grade: [0.6, 0.8, 0.9, 1, 1.15, 1.3],
+    cheese: { price: 2500, power: 1, holds: 8, minMilk: 4, adds: 3, warmMins: 40, overheat: 1.3, green: [0.62, 0.78], setMins: 30, cuts: 12, mult: 1.3, addValue: 1.2, grade: [0.6, 0.8, 0.9, 1, 1.15, 1.3], wateryCut: 0.5, wateryWord: 0.5,   // Build 558: the wettest crop stirred in takes up to `wateryCut` off the wheel; past `wateryWord` of wateriness it is called Watery
       age: { soft: 3, hard: 16, softMult: 1.6, hardMult: 3.6, fall: 0.03, floor: 0.7 }, blue: { perDay: 0.004, max: 0.05, mult: 2, minFirm: 0.3 },
       keep: { soft: { fresh: 2, spoil: 6, fridge: 0.3 }, hard: { fresh: 14, spoil: 40, fridge: 0.5 } } },
     // Build 450: ice cream (ICECREAM.md): opens at `gate` sold. The machine makes up to `holds` tubs a batch, each a bottle of milk, a sugar and `fruitG` grams of fruit;

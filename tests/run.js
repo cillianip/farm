@@ -5508,6 +5508,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 558: a watery crop makes a poor cheese, by its genes; a bred crop lands between', async () => {
+  const CH = await import('../src/cheese.js'), G = await import('../src/genetics.js'), B = G.WILD_BASES, w = k => CH.wateriness(B[k]);
+  assert.equal(w('melon'), 1); assert.ok(w('cabbage') > 0.7 && w('cabbage') < 0.9); assert.ok(w('lettuce') > 0.3 && w('lettuce') < 0.5); assert.equal(w('chilli'), 0); assert.equal(w('basil'), 0); assert.equal(w('garlic'), 0); assert.ok(w('carrot') < 0.15 && w('apple') < 0.1, 'a root or an apple hardly');
+  const mid = { ...B.cabbage, size: (B.cabbage.size + B.chilli.size) / 2 }; assert.ok(CH.wateriness(mid) > 0 && CH.wateriness(mid) < w('cabbage'), `a chilli × cabbage child lands between: ${CH.wateriness(mid)}`);
+  const s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sp = Object.keys(s.species)[0], vx = X + 2, vy = Y + 2; s.species.melon = G.makeSpecies({ ...B.melon }, { name: 'Melon' }); s.species.melon.id = 'melon'; s.species.chilli = G.makeSpecies({ ...B.chilli }, { name: 'Chilli' }); s.species.chilli.id = 'chilli';
+  const make = adds => { tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: sp, q: 0, qty: 6 }], salt: 1, adds, phase: 'set', until: 0, grade: 4, cuts: 11 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5; s.inventory.slots.fill(null); assert.ok(CH.vatDrain(s, vx, vy).ok); return s.inventory.slots.find(i => i?.dish === 'cheese'); };
+  const plain = make([]), chilli = make([{ species: 'chilli', q: 0, qty: 1 }]), melon = make([{ species: 'melon', q: 0, qty: 1 }]);
+  assert.ok(chilli.base > plain.base, 'a chilli adds worth'); assert.ok(melon.base < plain.base * 0.55, `a melon halves the wheel: ${melon.base} vs ${plain.base}`); assert.ok(/^Watery Melon /.test(melon.name), melon.name); assert.ok(!/Watery/.test(chilli.name));
+});
 await test('Build 557: a ring round the wheel in the blended colour of what was stirred in', async () => {
   const CH = await import('../src/cheese.js'), CV = await import('../src/cave.js'), s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
   s.species.red = { id: 'red', name: 'Red', genome: { hue1: 0, sat1: 0.9, light1: 0.5 } }; s.species.yel = { id: 'yel', name: 'Yellow', genome: { hue1: 60, sat1: 0.9, light1: 0.5 } };

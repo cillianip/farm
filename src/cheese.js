@@ -67,17 +67,23 @@ export const cropTint = g => `hsl(${Math.round(g.hue1 || 0)}, ${Math.round((0.45
 // firmness from the cuts: few, soft; many, hard
 export const firmOf = cuts => r2(Math.max(0.05, Math.min(1, cuts / Q().cuts)));
 export const firmWord = f => f < 1 / 3 ? 'Soft' : f < 2 / 3 ? 'Medium' : 'Hard';   // Build 552: soft, medium, hard
-// a wheel's worth when fresh: its milk, by grade, and what was stirred in
+// Build 558 (Cillian: bad ingredients make a bad cheese, as in the dishes): how watery a crop is, from its genes, so a bred
+// crop between a chilli and a cabbage lands between them: its size past 0.3, in full for a gourd or a vine (melon, cabbage,
+// cucumber, a big pumpkin), half for the rest (a carrot or an apple hardly at all). 0 is fine in cheese, 1 ruins it
+export const wateriness = g => Math.max(0, Math.min(1, ((g?.size ?? 0.3) - 0.3) / 0.5)) * (g?.family === 'gourd' || g?.family === 'vine' ? 1 : 0.5);
+export const addsWatery = (state, adds) => (adds || []).reduce((m, a) => Math.max(m, wateriness(state.species[a.species]?.genome)), 0);   // the worst of what went in
+// a wheel's worth when fresh: its milk, by grade, and what was stirred in. A watery crop brings less (× 1 − its wateriness)
+// and the wettest one drags the whole wheel down by half of it: a melon halves a wheel
 function freshWorth(state, milk, grade, adds) {
   const m = milk.reduce((a, b) => a + salePrice(state, { kind: 'milk', species: b.species, q: b.q || 0, made: state.minutes }) * b.qty, 0);
-  const a = (adds || []).reduce((t, b) => t + salePrice(state, { species: b.species, q: b.q || 0 }) * b.qty, 0);
-  return r2((m * Q().mult + a * Q().addValue) * Q().grade[grade ?? 2]);
+  const a = (adds || []).reduce((t, b) => t + salePrice(state, { species: b.species, q: b.q || 0 }) * b.qty * (1 - wateriness(state.species[b.species]?.genome)), 0);
+  return r2((m * Q().mult + a * Q().addValue) * Q().grade[grade ?? 2] * (1 - Q().wateryCut * addsWatery(state, adds)));
 }
 export function vatDrain(state, x, y) {
   const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'cut') return fail(''); if (!(o.cuts > 0)) return fail('Stir the curd first: a little for a soft cheese, a lot for a hard one');
   const lead = [...o.milk].sort((a, b) => b.qty - a.qty)[0], firm = firmOf(o.cuts), adds = (o.adds || []).map(a => state.species[a.species]?.name).filter(Boolean);
   const no = (state.cheeseNo = (state.cheeseNo || 0) + 1), base = freshWorth(state, o.milk, o.grade, o.adds);
-  const name = `${adds.length ? adds.join(' & ') + ' ' : ''}${state.species[lead.species]?.name || 'Grain'}-fed ${firmWord(firm)} Cheese`;
+  const name = `${addsWatery(state, o.adds) >= Q().wateryWord ? 'Watery ' : ''}${adds.length ? adds.join(' & ') + ' ' : ''}${state.species[lead.species]?.name || 'Grain'}-fed ${firmWord(firm)} Cheese`;   // Build 558: a wet one is called so
   const ring = addsTint(state, o.adds);   // Build 557: the ring of colour round the wheel, blended from what was stirred in
   const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base, each: base, raw: base, aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], ...(ring ? { ring } : {}), qty: 1 };
   if (addItem(state.inventory, wheel)) return fail('Pockets full');
