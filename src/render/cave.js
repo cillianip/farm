@@ -65,14 +65,12 @@ export const caveProp = () => sprite('cprop', 16, 24, P => { P.rect(0, 0, 16, 3,
 // Build 552 (Cillian: soft, medium, hard; a stamp) / Build 555 (Cillian: the rack's side view everywhere): a wheel of cheese
 // is a block seen from the side, as the racks show it. Its firmness is its height and colour: soft low and pale, medium
 // gold, hard tall in deep gold with a red wax band round it. Blue is a modifier: pale with veins. What was stirred in
-// shows as flecks of each crop's colour on the face. A wheel that has come off the shelf carries the farm's stamp, the
-// farmer's initial pressed into the face. A look is { look, blue, flecks, stamp } (cave.js wheelLookOf), or one of the
-// old words 'soft', 'hard', 'blue'
-import { drawText } from './font.js';
+// and the farm's stamp are in its name and details, not the art (Build 556). A look is { look, blue } (cave.js wheelLookOf,
+// which also carries flecks and stamp for the words), or one of the old words 'soft', 'hard', 'blue'
 const WHEEL = { soft: { top: '#f7f0da', side: '#ebe0bd', lo: '#c4b892', rim: '#d9cda6' }, medium: { top: '#f1d784', side: '#dfbb52', lo: '#aa842a', rim: '#c9a53a' }, hard: { top: '#e8b23c', side: '#cc9226', lo: '#865a12', rim: '#b07a1a' } };
 const BLUE = { top: '#efede2', side: '#dcd9ca', lo: '#a3a090', rim: '#c4c1b0', vein: '#6d86b8' };
 const normLook = look => typeof look === 'string' ? (look === 'blue' ? { look: 'medium', blue: true, flecks: [], stamp: null } : { look: look === 'semisoft' ? 'soft' : look === 'semihard' ? 'medium' : look, blue: false, flecks: [], stamp: null }) : { look: 'medium', blue: false, flecks: [], stamp: null, ...look };
-const lookKey = L => `${L.look}${L.blue ? '~b' : ''}${(L.flecks || []).length ? '~' + L.flecks.join(',') : ''}${L.stamp ? '~s' + L.stamp : ''}`;
+const lookKey = L => `${L.look}${L.blue ? '~b' : ''}`;   // Build 556 (Cillian: flecks and the stamp read as smudges at this size): the art is firmness and blue alone; what was stirred in and the stamp are in the wheel's name and details
 // Build 553 (Cillian: the rack is seen from the side, so a wheel on it is too): on a shelf a wheel is its side, a block
 // with its corners off, 8 wide, as tall as it is firm (3, 4, 6), its foot on the board at y + 5: a pale top edge, a dark
 // foot, the red wax band round a hard one, veins on blue, a fleck or two of what was stirred in
@@ -81,7 +79,6 @@ function wheel(P, x, y, look) {
   P.rect(x, top + 1, 8, h - 2, C.side); P.rect(x + 1, top, 6, 1, C.top); P.rect(x + 1, top + h - 1, 6, 1, C.lo); P.px(x, top + h - 2, C.lo); P.px(x + 7, top + h - 2, C.lo);
   if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, 8, 2, '#c0392b'); if (L.look === 'soft' && !L.blue) P.rect(x + 1, top, 6, 1, '#fffdf6');
   if (L.blue) { P.px(x + 2, top + 1, C.vein); P.px(x + 5, top + h - 2, C.vein); if (h > 4) P.px(x + 4, top + 2, C.vein); }
-  (L.flecks || []).slice(0, 2).forEach((c, i) => P.px(x + 2 + i * 3, top + 1 + (i % Math.max(1, h - 2)), c));
 }
 // an oak shelf: three boards, a wheel on each that has one (`wheels`: bottom first, a look or null; a Build 437 shelf's
 // wheels past three are not drawn)
@@ -107,14 +104,11 @@ export const hatchSprite = () => sprite('chatch', 16, 16, P => {
 });
 // a whole wheel as an item icon (16×16)
 // the icon: the block the racks show, bigger: 13/12/11 wide and 4/6/8 tall by firmness, its corners off, a pale top edge
-// (the bloom on soft), a dark foot and a dark shadow under it, the wax band round a hard one, veins on blue, flecks of what
-// was stirred in on the face, and the farm's stamp (the initial on a face tall enough, a pressed mark on a soft one)
-export const wheelIcon = (look = 'hard') => { const L = normLook(look); return sprite('cwheel' + lookKey(L), 16, 16, (P, ctx) => {
+// (the bloom on soft), a dark foot and a dark shadow under it, the wax band round a hard one, veins on blue
+export const wheelIcon = (look = 'hard') => { const L = normLook(look); return sprite('cwheel' + lookKey(L), 16, 16, P => {
   const S = WHEEL[L.look] || WHEEL.medium, C = L.blue ? BLUE : S, { w, h } = { soft: { w: 13, h: 4 }, medium: { w: 12, h: 6 }, hard: { w: 11, h: 8 } }[L.look] || { w: 12, h: 6 }, x = Math.floor((16 - w) / 2), top = 13 - h;
   P.rect(x, 14, w, 1, 'rgba(0,0,0,0.3)'); P.rect(x + 1, 15, w - 2, 1, 'rgba(0,0,0,0.12)');
   P.rect(x, top + 1, w, h - 2, C.side); P.rect(x + 1, top, w - 2, 1, C.top); P.rect(x + 1, top + h - 1, w - 2, 1, C.lo); P.px(x, top + h - 2, C.lo); P.px(x + w - 1, top + h - 2, C.lo); P.rect(x + 1, top + 1, 1, Math.max(1, h - 3), C.top);
   if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, w, 2, '#c0392b'); else if (L.look === 'medium' && !L.blue) P.rect(x, top + 2, w, 1, C.rim); else if (L.look === 'soft' && !L.blue) P.rect(x + 1, top, w - 2, 1, '#fffdf6');
   if (L.blue) for (const [vx, vy] of [[2, 1], [5, 2], [8, 1], [3, 4], [7, 4], [10, 3], [5, 5]]) if (vx < w - 1 && vy < h - 1) { P.px(x + vx, top + vy, C.vein); if (vy + 1 < h - 1 && vx + 1 < w - 1) P.px(x + vx + 1, top + vy + 1, C.vein); }
-  (L.flecks || []).slice(0, 3).forEach((c, i) => { for (const [fx, fy] of [[2, 1], [6, 3], [9, 2], [4, 5], [8, 6]]) { const px = x + fx + i, py = top + 1 + ((fy + i) % Math.max(1, h - 2)); if (px < x + w - 1 && py < top + h - 1) P.px(px, py, c); } });
-  if (L.stamp && h >= 6) drawText(ctx, L.stamp, x + w - 5, top + h - 6, '#3b2314', 1, null); else if (L.stamp) P.rect(x + w - 4, top + 1, 2, 2, '#3b2314');
 }); };

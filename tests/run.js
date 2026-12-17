@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 556: the wheel art is firmness and blue alone; the stamp shows in the details', async () => {
+  const fs = await import('node:fs'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(!cv.includes('L.flecks') && !cv.includes('L.stamp') && !cv.includes('drawText'), 'no flecks or stamp drawn'); assert.ok(cv.includes("const lookKey = L => `${L.look}${L.blue ? '~b' : ''}`;"), 'cached by firmness and blue');
+  assert.ok(ui.includes("<span>Stamp</span>") && ui.includes("pressed when it came off the shelf"), 'the stamp in the details');
+});
 await test('Build 555: the curd is stirred round the vat, each full turn a stir; the dial is on the vat, no bar; the pocket wheel is the rack\'s side view', async () => {
   const CH = await import('../src/cheese.js'); assert.ok(Math.abs(CH.turnDelta(0.1, 0.4) - 0.3) < 1e-9); assert.ok(Math.abs(CH.turnDelta(3, -3) - (2 * Math.PI - 6)) < 1e-9, 'wrapped past π'); assert.ok(Math.abs(CH.turnDelta(-3, 3) + (2 * Math.PI - 6)) < 1e-9); assert.equal(CH.sweepDone, undefined, 'the knife is gone');
   const s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], vx = X + 2, vy = Y + 2; tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: Object.keys(s.species)[0], q: 0, qty: 6 }], salt: 1, phase: 'set', until: 0, grade: 4, cuts: 0 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5;
