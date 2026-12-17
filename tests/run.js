@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 562: the coop, barn and stable in the system', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(!ui.includes('coop-cards'), 'the old glance cards are gone'); for (const t of ["'birds'], [`${v.room} / ${need}`, 'grass tiles'", "'cattle'], [`${v.room} / ${v.need}`, 'grass tiles'", "'horses'], [`${v.room} / ${v.need}`, 'grass tiles'"]) assert.ok(ui.includes(t), `stat boxes: ${t.slice(0, 12)}`);
+  for (const t of ['Every bird eats a grain a night.', 'A cow eats ${CW.eats} grain a night', 'A horse eats ${HR.eats} grain a night']) assert.ok(ui.includes('this.help(`' + t), `behind the ?: ${t.slice(0, 20)}`);
+  assert.ok((ui.match(/No grain: the (birds|cattle|horses) go hungry tonight/g) || []).length === 3, 'a warning when there is no grain'); assert.ok((ui.match(/this\.uiEmpty\('No (birds|cattle|horses) yet/g) || []).length === 3, 'one empty state');
+});
 await test('Build 561: the market and the cellar in the system', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("this.help(`<ul>${how.map(h => `<li>${h}</li>`).join('')}</ul>`);"), 'every table\'s how-to behind the ?'); assert.ok(!ui.includes("'How selling works'") && ui.includes("this.help(`<dl>"), 'the stall\'s guide behind the ?');

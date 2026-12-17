@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 562, lines: ["The coop, barn and stable in the one look: the count, grass, grain and", "chicks, calves or foals in boxes at the top, warnings under them, the long", "words behind the ?"] },
   { build: 561, lines: ["The market and the cellar in the one look: numbers in boxes at the Exchange,", "the Bank and the Treasury; the stall's selling guide, the merchants' words,", "the butcher's and every table's How to play behind the ?"] },
   { build: 560, lines: ["One look for the panels: one button family that sinks when pressed, tabs as", "one bar, one note box, numbers in boxes at the top, and a ? in the head that", "opens the long explanations. The kitchen machines first"] },
   { build: 559, lines: ["Polish: a hard wheel's ring sits below its wax, so a red one shows; Root war", "form fills the board from the first day; the vat on the farm shows the curd", "in grains as it is stirred"] },
