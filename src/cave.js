@@ -81,7 +81,7 @@ export function placeShelf(state, slotIndex, x, y) {
 }
 // Build 551: a wheel's look for the art: its firmness band, blue or not, the flecks of what was stirred in
 export const firmBand = f => f < 1 / 3 ? 'soft' : f < 2 / 3 ? 'medium' : 'hard';   // Build 552: three, not four
-export const wheelLookOf = w => ({ look: firmBand(w.firm ?? 0.6), blue: !!w.blue, flecks: w.flecks || [], stamp: w.stamp || null });
+export const wheelLookOf = w => ({ look: firmBand(w.firm ?? 0.6), blue: !!w.blue, ring: w.ring || w.flecks?.[0] || null, stamp: w.stamp || null });   // Build 557: the ring (a Build 551–556 wheel's first fleck colour stands in)
 export const wheelLook = w => w ? wheelLookOf(w) : null;
 export const isWheel = it => it?.kind === 'dish' && it.dish === 'cheese';
 export function shelfPut(state, x, y, slotIndex, place = null) {

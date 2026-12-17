@@ -55,7 +55,14 @@ export function vatCut(state, x, y) {
 // Build 555: stirring round the vat: the turn from one mouse angle to the next, wrapped to (-π, π], so the panel can add
 // up a full circle
 export const turnDelta = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; return d; };
-// Build 554: the colour of a crop, for the flecks on a wheel and the bits stirring in the vat
+// Build 557 (Cillian: a ring of colour round the wheel, blended from what was stirred in): the crops' hues as a weighted
+// vector mean (so red and yellow give orange, not green), their saturation and lightness averaged; an hsl string, or null
+export function addsTint(state, adds) {
+  const A = (adds || []).filter(a => a.qty > 0 && state.species[a.species]?.genome), tot = A.reduce((t, a) => t + a.qty, 0); if (!tot) return null;
+  let x = 0, y = 0, sat = 0, lig = 0; for (const a of A) { const g = state.species[a.species].genome, w = a.qty / tot, h = (g.hue1 || 0) * Math.PI / 180; x += Math.cos(h) * w; y += Math.sin(h) * w; sat += (g.sat1 ?? 0.6) * w; lig += (g.light1 ?? 0.5) * w; }
+  const hue = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360; return `hsl(${Math.round(hue)}, ${Math.round((0.45 + 0.45 * sat) * 100)}%, ${Math.round((0.3 + 0.3 * lig) * 100)}%)`;
+}
+// Build 554: the colour of a crop, for the bits stirring in the vat
 export const cropTint = g => `hsl(${Math.round(g.hue1 || 0)}, ${Math.round((0.45 + 0.45 * (g.sat1 ?? 0.6)) * 100)}%, ${Math.round((0.3 + 0.3 * (g.light1 ?? 0.5)) * 100)}%)`;
 // firmness from the cuts: few, soft; many, hard
 export const firmOf = cuts => r2(Math.max(0.05, Math.min(1, cuts / Q().cuts)));
@@ -71,8 +78,8 @@ export function vatDrain(state, x, y) {
   const lead = [...o.milk].sort((a, b) => b.qty - a.qty)[0], firm = firmOf(o.cuts), adds = (o.adds || []).map(a => state.species[a.species]?.name).filter(Boolean);
   const no = (state.cheeseNo = (state.cheeseNo || 0) + 1), base = freshWorth(state, o.milk, o.grade, o.adds);
   const name = `${adds.length ? adds.join(' & ') + ' ' : ''}${state.species[lead.species]?.name || 'Grain'}-fed ${firmWord(firm)} Cheese`;
-  const flecks = (o.adds || []).map(a => state.species[a.species]?.genome).filter(Boolean).slice(0, 3).map(cropTint);   // Build 551: the colour of each crop stirred in, for the flecks on the wheel
-  const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base, each: base, raw: base, aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], ...(flecks.length ? { flecks } : {}), qty: 1 };
+  const ring = addsTint(state, o.adds);   // Build 557: the ring of colour round the wheel, blended from what was stirred in
+  const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base, each: base, raw: base, aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], ...(ring ? { ring } : {}), qty: 1 };
   if (addItem(state.inventory, wheel)) return fail('Pockets full');
   Object.assign(o, { milk: [], salt: 0, adds: [], phase: 'fill', cuts: 0 }); delete o.grade; delete o.temp; delete o.until;
   return { ok: true, msg: '', float: `A ${firmWord(firm).toLowerCase()} wheel` };

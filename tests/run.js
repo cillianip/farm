@@ -5508,9 +5508,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 557: a ring round the wheel in the blended colour of what was stirred in', async () => {
+  const CH = await import('../src/cheese.js'), CV = await import('../src/cave.js'), s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x];
+  s.species.red = { id: 'red', name: 'Red', genome: { hue1: 0, sat1: 0.9, light1: 0.5 } }; s.species.yel = { id: 'yel', name: 'Yellow', genome: { hue1: 60, sat1: 0.9, light1: 0.5 } };
+  assert.equal(CH.addsTint(s, []), null); assert.equal(CH.addsTint(s, [{ species: 'red', qty: 1 }]), 'hsl(0, 86%, 45%)'); assert.equal(CH.addsTint(s, [{ species: 'red', qty: 1 }, { species: 'yel', qty: 1 }]), 'hsl(30, 86%, 45%)', 'red and yellow blend to orange');
+  const vx = X + 2, vy = Y + 2; tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: Object.keys(s.species)[0], q: 0, qty: 6 }], salt: 1, adds: [{ species: 'red', q: 0, qty: 1 }, { species: 'yel', q: 0, qty: 1 }], phase: 'set', until: 0, grade: 4, cuts: 11 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5; s.inventory.slots.fill(null);
+  assert.ok(CH.vatDrain(s, vx, vy).ok); const w = s.inventory.slots.find(i => i?.dish === 'cheese'); assert.equal(w.ring, 'hsl(30, 86%, 45%)'); assert.equal(w.flecks, undefined); assert.equal(CV.wheelLookOf(w).ring, w.ring); assert.equal(CV.wheelLookOf({ firm: 0.9, flecks: ['hsl(2, 86%, 44%)'] }).ring, 'hsl(2, 86%, 44%)', 'an older wheel\'s fleck colour stands in');
+  const fs = await import('node:fs'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'); assert.equal((cv.match(/if \(L\.ring\) P\.rect\(/g) || []).length, 2, 'drawn on the icon and the shelf');
+});
 await test('Build 556: the wheel art is firmness and blue alone; the stamp shows in the details', async () => {
   const fs = await import('node:fs'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.ok(!cv.includes('L.flecks') && !cv.includes('L.stamp') && !cv.includes('drawText'), 'no flecks or stamp drawn'); assert.ok(cv.includes("const lookKey = L => `${L.look}${L.blue ? '~b' : ''}`;"), 'cached by firmness and blue');
+  assert.ok(!cv.includes('L.flecks') && !cv.includes('L.stamp') && !cv.includes('drawText'), 'no flecks or stamp drawn'); assert.ok(cv.includes("const lookKey = L => `${L.look}${L.blue ? '~b' : ''}${L.ring ? '~r' + L.ring : ''}`;"), 'cached by firmness, blue and the ring');
   assert.ok(ui.includes("<span>Stamp</span>") && ui.includes("pressed when it came off the shelf"), 'the stamp in the details');
 });
 await test('Build 555: the curd is stirred round the vat, each full turn a stir; the dial is on the vat, no bar; the pocket wheel is the rack\'s side view', async () => {
@@ -5532,10 +5540,10 @@ await test('Build 552: soft, medium, hard; a wheel off the shelf carries the far
 });
 await test('Build 551: a wheel\'s look: four firmness bands, blue, and flecks of what was stirred in', async () => {
   const CV = await import('../src/cave.js'); assert.deepEqual([0.1, 0.3, 0.6, 0.9].map(CV.firmBand), ['soft', 'soft', 'medium', 'hard']);   /* Build 552: three bands */
-  assert.deepEqual(CV.wheelLookOf({ firm: 0.9, blue: true, flecks: ['hsl(2, 86%, 44%)'] }), { look: 'hard', blue: true, flecks: ['hsl(2, 86%, 44%)'], stamp: null }); assert.deepEqual(CV.wheelLook({ firm: 0.1 }), { look: 'soft', blue: false, flecks: [], stamp: null }); assert.equal(CV.wheelLook(null), null);
+  assert.deepEqual(CV.wheelLookOf({ firm: 0.9, blue: true, flecks: ['hsl(2, 86%, 44%)'] }), { look: 'hard', blue: true, ring: 'hsl(2, 86%, 44%)', stamp: null }); assert.deepEqual(CV.wheelLook({ firm: 0.1 }), { look: 'soft', blue: false, ring: null, stamp: null }); assert.equal(CV.wheelLook(null), null);
   const s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], sp = Object.keys(s.species)[0], CH = await import('../src/cheese.js'); s.money = 1e5; s.lifetime = 1e6;
   const vx = X + 2, vy = Y + 2; tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: sp, q: 0, qty: 6 }], salt: 1, adds: [{ species: sp, q: 0, qty: 1 }], phase: 'set', until: 0, grade: 4, cuts: 11 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5; s.inventory.slots.fill(null);
-  const r = CH.vatDrain(s, vx, vy); assert.ok(r.ok, r.msg); const w = s.inventory.slots.find(i => i?.dish === 'cheese'); assert.ok(w && w.flecks && w.flecks.length === 1 && /^hsl\(/.test(w.flecks[0]), `flecks from what was stirred in: ${JSON.stringify(w?.flecks)}`); assert.equal(CV.wheelLookOf(w).look, 'hard');
+  const r = CH.vatDrain(s, vx, vy); assert.ok(r.ok, r.msg); const w = s.inventory.slots.find(i => i?.dish === 'cheese'); assert.ok(w && /^hsl\(/.test(w.ring || ''), `a ring from what was stirred in: ${w?.ring}`); assert.equal(CV.wheelLookOf(w).look, 'hard');   /* Build 557: the flecks became the ring */
 });
 await test('Build 549: Root war: four crops fill the soil; most and least pay stake × price; the playback ends where the game did; the bookie keeps a margin; a wet band suits a biter; the seed race is dropped from old saves', async () => {
   const CZ = await import('../src/casino.js'), { makeRng: mr } = await import('../src/rng.js'), s = newFarm(53); s.money = 1e7; s.minutes = 9 * 60; S.travel(s, 'market'); CZ.goDown(s);
