@@ -5508,6 +5508,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 564: toasts in the system: the note look, at most three on screen', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(ui.includes("toast(msg, kind = '') {") && ui.includes("while (box.children.length >= 3) box.firstChild.remove();"), 'three at most'); assert.ok(css.includes('.toast.warn { border-left-color: #c8553d; }') && css.includes('border-left: 6px solid #8c5a2b;'), 'the note look');
+});
 await test('Build 563: the racecourse, tote, bar and stand in the system; a panel can name its how-to card for the ?', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("help(text, card = null) { this.helpText = text; this.helpCard = card; }") && ui.includes("const card = this.helpCard || this.howCard(title, key);"), 'a card of the panel\'s own');

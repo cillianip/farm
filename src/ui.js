@@ -167,7 +167,8 @@ export class UI {
     }
     return d;
   }
-  toast(msg) { if (!msg) return; const t = el('div', 'toast', esc(msg)); $('toasts').appendChild(t); setTimeout(() => t.remove(), 3000); }
+  // Build 564: a toast is a note (a coloured left rule: bark; clay for `warn`, leaf for `good`); at most three on screen, the oldest going first
+  toast(msg, kind = '') { if (!msg) return; const box = $('toasts'), t = el('div', 'toast' + (kind ? ' ' + kind : ''), esc(msg)); while (box.children.length >= 3) box.firstChild.remove(); box.appendChild(t); setTimeout(() => t.remove(), 3000); }
 
   // ---------- hover card: everything on the tile, layered ----------
   hover(tile, x, y, screenX, screenY) {
