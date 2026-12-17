@@ -2505,7 +2505,6 @@ export class UI {
       { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : M.feePaid(s) ? 'Open the stall' : `Open the stall · ${formatMoney(M.pitchFee(s))} pitch`); ob.title = 'The pitch fee is paid the first time you open each day'; ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
         ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.refresh(); };
         const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob);
-        const how = el('button', 'small', 'How selling works'); how.style.marginLeft = 'auto'; how.onclick = () => { const gd = body.querySelector('.sell-guide'); if (gd) { gd.open = true; gd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }; top.appendChild(how);
         body.appendChild(top); }
       { // Build 133: reputation and the crowd, and what is drawing it
         const c = M.crowd(s), stars = Math.round(c.rep / 20), bar = el('div', 'stall-crowd');
@@ -2568,8 +2567,7 @@ export class UI {
       }
 
       // Build 133: how selling works, short, one line per idea, the strategy last; folded away once read
-      const guide = document.createElement('details'); guide.className = 'sell-guide'; guide.open = this.sellGuideOpen ?? !m.guideSeen; guide.ontoggle = () => { this.sellGuideOpen = guide.open; if (!guide.open) m.guideSeen = true; };   // open until you fold it
-      guide.innerHTML = `<summary>How selling works</summary><dl>
+      this.help(`<dl>
         <dt>Worth</dt><dd>What the truck pays for a crop, with no daily limit here. Seeds: the seed price, more for rarer bred kinds. Compost: what the compost sellers ask.</dd>
         <dt>Under worth</dt><dd>Everyone buys and tips, and good value gets about: reputation grows faster the more you take off.</dd>
         <dt>At worth</dt><dd>Everyone who wants it buys, and tips a little.</dd>
@@ -2579,8 +2577,7 @@ export class UI {
         <dt>Crowd</dt><dd>Reputation brings more shoppers and bigger orders. It grows with every sale (faster with rarer things) and fair deals, and drops when people walk off at a too-dear price. A varied counter with rare things on it draws more too.</dd>
         <dt>Amounts</dt><dd>Usually 1–3, sometimes a big order (more packets or bags too), which expects a little off each. The biggest orders grow with your reputation: up to ${M.bigMax(s)} now, ${Math.round(CONFIG.market.sell.many[1] * (1 + CONFIG.market.sell.bigRep))} when famous.</dd>
         <dt>Trading</dt><dd>Every stall sells: crops, dried goods, seeds, compost, used parts. Bargain a cheerful keeper down below worth (watch their patience), then sell at your stall over it. A price you agree holds all day; stock is limited.</dd>
-        <dt>Strategy</dt><dd>Lots of common crops: price at worth (or send them on the truck). A few rare ones: price high, wait for a keen buyer, bargain the rest. Watch the bar under each price.</dd></dl>`;
-      body.appendChild(guide);
+        <dt>Strategy</dt><dd>Lots of common crops: price at worth (or send them on the truck). A few rare ones: price high, wait for a keen buyer, bargain the rest. Watch the bar under each price.</dd></dl>`);   /* Build 561: the selling guide behind the ? */
       const home = el('button', 'primary', 'Pack up and walk home'); home.style.marginTop = '10px';
       home.onclick = () => { const r = M.packUp(s); if (r.left) this.toast(`${r.left} stay on the counter for next time: no pocket for them`); g.travelTo('farm'); };
       body.appendChild(home);
@@ -2591,7 +2588,7 @@ export class UI {
     const s = this.state, g = this.game, st = MARKET.stalls[key] || (key.startsWith('deco') ? M.stallsToday(s)[+key.slice(4)] : null); if (!st) return;
     if (!M.marketOpen(s)) { this.show(st.name, body => body.appendChild(el('div', 'pc-note', 'Shut for the night: the stall is covered and the keeper has gone home. Back at 8am. (The Root Cellar never shuts.)'))); return; }   // Build 151
     this.show(st.name, body => {
-      body.appendChild(el('div', 'muted', key.startsWith('deco') ? `${esc(st.sub.replace(' Click to buy.', ''))} A few of each today; a price you agree holds all day.` : key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.'));
+      this.help(key.startsWith('deco') ? `${esc(st.sub.replace(' Click to buy.', ''))} A few of each today; a price you agree holds all day.` : key === 'seeds' ? 'The basics every day, and three kinds from other valleys: new families to cross.' : 'What the catalogue delivers overnight, in your pocket now, for a bit more.');   /* Build 561 */
       // Build 129/130: haggling. Today's mood up top; on a row, Haggle opens a strip: a slider for your offer, their ask, their reply
       const H = M.haggleDay(s, key);   // Build 182: words, no emoji
       body.appendChild(el('div', 'pc-sec haggle-mood', `${st.name} · ${M.moodWord(H)} today`));
@@ -2633,7 +2630,7 @@ export class UI {
   // A table's head: its terms as tags, and how to play folded away
   casinoHead(body, tags, how) {
     const row = el('div', 'cz-tags'); for (const t of tags) row.appendChild(el('span', 'cz-tag', t)); body.appendChild(row);
-    const d = document.createElement('details'); d.className = 'cz-how'; d.innerHTML = `<summary>How to play</summary><ul>${how.map(h => `<li>${h}</li>`).join('')}</ul>`; body.appendChild(d);
+    this.help(`<ul>${how.map(h => `<li>${h}</li>`).join('')}</ul>`);   /* Build 561: behind the ? */
   }
   // What came of it: a big WIN or LOST, and the stake against what came back
   resultBanner(staked, won, what = '') {
@@ -3251,7 +3248,7 @@ export class UI {
     const money = v => '$' + (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : v.toFixed(2));
     this.show('The Exchange', body => {
       const X = EX.ensureEx(s), worth = EX.portfolioValue(s), cost = Object.values(X.holdings).reduce((a, h) => a + h.cost, 0), gain = worth - cost;
-      body.appendChild(el('div', 'ex-top', `<span>Cash <b>${formatMoney(s.money)}</b></span><span>Your shares <b>${formatMoney(worth)}</b>${cost ? ` <i class="${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? '+' : '-'}${formatMoney(Math.abs(gain))}</i>` : ''}</span><span>The market is <b>${EX.moodWord(s)}</b></span><span>Bank rate <b>${pct(bankRate(s))}</b> a night</span>`));
+      this.uiStats(body, [[formatMoney(s.money), 'cash'], [formatMoney(worth), cost ? `your shares · ${gain >= 0 ? '+' : '-'}${formatMoney(Math.abs(gain))}` : 'your shares', cost ? (gain >= 0 ? 'good' : 'warn') : ''], [EX.moodWord(s), 'the market'], [pct(bankRate(s)), 'bank rate / night']]);   /* Build 561 */
       const wrap = el('div', 'ex-wrap'), board = el('div', 'ex-board');
       board.appendChild(el('div', 'ex-row ex-hd', '<span>Company</span><span>Price</span><span>Since close</span><span>Last 4 weeks</span><span>Dividend</span><span>You hold</span>'));
       for (const c of EX.COMPANIES) {
@@ -3360,15 +3357,15 @@ export class UI {
     const run = id => { const before = s.money, r = placeOrder(s, id); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.cashDone(s.money - before, r.msg); this.refresh(); };
     this.show('The Bank', body => {
       const rows = bankItems(s), rate = loanRate(s), H = ensureBank(s).history;
-      body.appendChild(el('div', 'ex-top', `<span>Bank rate <b>${pct(bankRate(s))}</b> a night</span><span>Loans cost <b>${pct(rate)}</b> a night</span><span>Cash <b>${formatMoney(s.money)}</b></span>`));
+      this.uiStats(body, [[pct(bankRate(s)), 'bank rate / night'], [pct(rate), 'loans / night'], [formatMoney(s.money), 'cash'], [esc(creditWord(s)), 'your name in town']]);   /* Build 561 */
       { const c = creditOf(s), at = Math.round(c), pips = Array.from({ length: 7 }, (_, k) => `<i class="${k - 3 === at ? 'on' : ''} ${k < 3 ? 'neg' : k > 3 ? 'pos' : ''}"></i>`).join(''), K = Lo.credit;   // Build 238; Build 240: your name in town
         const eff = c <= K.cellar ? 'The casino turns you away, and the bank lends only its smallest loan.' : c <= K.vault ? 'The Vault turns you away, and the bank lends a size less.' : c >= 0.5 ? `${Math.round(c * K.rateStep * 100)}% off the loan rate${c >= 2 ? ', and a loan size more' : ''}.` : 'Nothing for or against you yet.';
-        body.appendChild(el('div', 'bk-credit', `<span>Your name in town <b>${esc(creditWord(s))}</b></span><span class="bk-pips">${pips}</span><span class="muted">${esc(eff)} Biggest loan ${formatMoney(Lo.sizes[loanCap(s)])}. It goes up when you pay a loan off in time, fill contracts and trade at your stall; an overdue loan knocks it two steps (clearing it gives one back), and a bad mark fades a step each season.</span>`)); }
+        body.appendChild(el('div', 'bk-credit', `<span>Your name in town <b>${esc(creditWord(s))}</b></span><span class="bk-pips">${pips}</span><span class="muted">${esc(eff)} Biggest loan ${formatMoney(Lo.sizes[loanCap(s)])}.</span>`)); }
       if (H.length > 1) body.appendChild(el('div', 'pc-note', `The rate is set at the start of each season. Last few: ${H.slice(-6).map(h => pct(h.rate)).join(' → ')}`));
       if (s.loan) { const L = s.loan, days = S.dayOf(s) - 1 - L.day, left = Lo.graceDays - days;
         body.appendChild(el('div', 'pc-sec', 'Your loan'));
         body.appendChild(el('div', 'bk-loan', `<span>Owed <b>${formatMoney(L.owed)}</b> of ${formatMoney(L.size)} borrowed</span><span>Tonight adds <b class="down">${formatMoney(L.owed * rate)}</b></span><span>${left > 0 ? `Each night the bank takes ${Math.round(Lo.cut * 100)}% of your sales toward it. ${left} ${left === 1 ? 'day' : 'days'} to pay it off in time. After that: a ${Math.round(Lo.lateFee * 100)}% late fee, a knock to your name in town, and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales` : `Overdue: the bank takes ${Math.round(Lo.share * 100)}% of each night's sales and the interest runs on until it is paid`}</span>`));
-        const pay = el('div', 'bk-btns'); for (const it of rows.filter(i => i.id.startsWith('repay:'))) { const b = el('button', it.id === 'repay:all' ? 'cz-go gold small-go' : 'small', it.name); b.disabled = s.money <= 0; b.onclick = () => run(it.id); pay.appendChild(b); } body.appendChild(pay); }
+        const pay = el('div', 'bk-btns'); for (const it of rows.filter(i => i.id.startsWith('repay:'))) { const b = el('button', it.id === 'repay:all' ? 'danger small' : 'small', it.name);   /* Build 561: a cost is clay */ b.disabled = s.money <= 0; b.onclick = () => run(it.id); pay.appendChild(b); } body.appendChild(pay); }
       body.appendChild(el('div', 'pc-sec', s.loan ? 'Borrow (one loan at a time)' : 'Borrow'));
       body.appendChild(el('div', 'muted', `Loans up to ${formatMoney(Lo.catalogMax)} are in the catalogue at the DELIVERY sign; the Bank lends the big ones.`));
       const tb = el('div', 'bk-list');
@@ -3376,7 +3373,7 @@ export class UI {
         r.innerHTML = `<b>${formatMoney(size)}</b><span>${formatMoney(size * rate)} the first night</span><span class="muted">${it.blocked && it.blocked !== 'One loan at a time' ? esc(it.blocked) : ''}</span>`;
         const b = el('button', 'small', 'Borrow'); b.disabled = !!it.blocked; b.onclick = () => run(it.id); r.appendChild(b); tb.appendChild(r); }
       body.appendChild(tb);
-      body.appendChild(el('div', 'pc-note', `Interest is added each night on what you still owe, at the bank's rate as it moves, and each night the bank takes ${Math.round(Lo.cut * 100)}% of your sales toward the loan. Pay back the rest when you like. After ${Lo.graceDays} days it is overdue: a ${Math.round(Lo.lateFee * 100)}% late fee, a knock to your name in town, and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales as well as the interest, until it is paid; it never takes your things. Bigger loans open as your farm's lifetime sales grow.`));
+      this.help(`Your name in town goes up when you pay a loan off in time, fill contracts and trade at your stall; an overdue loan knocks it two steps (clearing it gives one back), and a bad mark fades a step each season.<br><br>Interest is added each night on what you still owe, at the bank's rate as it moves, and each night the bank takes ${Math.round(Lo.cut * 100)}% of your sales toward the loan. Pay back the rest when you like. After ${Lo.graceDays} days it is overdue: a ${Math.round(Lo.lateFee * 100)}% late fee, a knock to your name in town, and the bank takes ${Math.round(Lo.share * 100)}% of each night's sales as well as the interest, until it is paid; it never takes your things. Bigger loans open as your farm's lifetime sales grow.`);   /* Build 561 */
     }, 'bank');
   }
   // Build 222: the Treasury's window: bonds for 7 or 28 nights at a rate locked when you buy, and the ones you hold.
@@ -3387,7 +3384,7 @@ export class UI {
     this.show('The Treasury', body => {
       const bonds = ensureBank(s).bonds, day = S.dayOf(s), lent = bonds.reduce((a, b) => a + b.amount, 0), back = bonds.reduce((a, b) => a + bondValue(b), 0), H = ensureBank(s).history;
       body.appendChild(el('div', 'tr-head', `<div class="tr-seal"></div><div><b>THE VALLEY TREASURY</b><span>Lend to the Treasury: a fixed rate, paid back with interest the night it is due.</span></div>`));
-      body.appendChild(el('div', 'tr-sums', `<div><small>Cash</small><b>${formatMoney(s.money)}</b></div><div><small>Lent out</small><b>${formatMoney(lent)}</b></div><div><small>Coming back</small><b class="up">${formatMoney(back)}</b></div><div><small>Interest to come</small><b class="up">+${formatMoney(back - lent)}</b></div>`));
+      this.uiStats(body, [[formatMoney(s.money), 'cash'], [formatMoney(lent), 'lent out'], [formatMoney(back), 'coming back', 'good'], [`+${formatMoney(back - lent)}`, 'interest to come', 'good']]);   /* Build 561 */
       { const w = gapWord(s), gp = rateGap(s), txt = { inverted: 'Long bonds pay <b>less</b> than short ones. Lenders are rushing to lock in today\'s rate: they expect the bank to cut, and the bank cuts when times turn bad.', flat: 'Long and short bonds pay about the same. Lenders can\'t tell which way things are going.', normal: 'Long bonds pay a little more than short ones, for tying your money up longer. The usual state of things.', steep: 'Long bonds pay <b>well over</b> short ones. Lenders expect good times, and the bank to raise its rate.' }[w];   // Build 227
         body.appendChild(el('div', `tr-gap ${w}`, `<div class="tr-gap-l"><small>The gap</small><b>${gp >= 0 ? '+' : '-'}${pct(Math.abs(gp))}</b><span>${w.toUpperCase()}</span></div><div class="tr-gap-r">${txt}<small>28-night ${pct(longRate(s))} less 7-night ${pct(bankRate(s))}. A hint from the lenders, not a promise.</small></div>`)); }
       const cards = el('div', 'tr-cards');
@@ -3903,7 +3900,7 @@ export class UI {
     const s = this.state, g = this.game, BC = CONFIG.butcher, per = BC.cuts.breast * 2 + BC.cuts.leg * 2 + BC.cuts.bones;
     const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.2, r.float[0] === '+' ? '#f6c453' : '#e0604a'); } this.refresh(); };
     this.show("The butcher's", body => {
-      body.appendChild(el('div', 'pc-note', '"Bring me your birds in their crates, and your cattle on the forklift. I buy them as they are, or I cut them for you: a bird whole or in pieces, two breasts, two legs and the bones for stock; a beast into steaks, a roast, mince and bones. Cut meat fetches more, by the cart or the truck."'));
+      this.help('"Bring me your birds in their crates, and your cattle on the forklift. I buy them as they are, or I cut them for you: a bird whole or in pieces, two breasts, two legs and the bones for stock; a beast into steaks, a roast, mince and bones. Cut meat fetches more, by the cart or the truck."');   /* Build 561 */
       const lots = S.birdStacks(s);   // Build 336: crates of birds, each bird as it is
       if (!lots.length && !S.forkCattle(s).length) body.appendChild(el('div', 'muted', `No birds or cattle with you${s.barrow?.at === 'market' ? ' or in the barrow' : ''}. Pick them up at the coop into a crate in your arms, four to a crate; the barrow takes six crates to the market.`));
       for (const { from, slot, birds } of lots) {

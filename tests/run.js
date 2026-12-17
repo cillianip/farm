@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 561: the market and the cellar in the system', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("this.help(`<ul>${how.map(h => `<li>${h}</li>`).join('')}</ul>`);"), 'every table\'s how-to behind the ?'); assert.ok(!ui.includes("'How selling works'") && ui.includes("this.help(`<dl>"), 'the stall\'s guide behind the ?');
+  assert.ok(ui.includes("this.help(key.startsWith('deco') ?") && ui.includes("this.help('\"Bring me your birds"), 'merchants and the butcher'); assert.ok(!ui.includes("el('div', 'ex-top'") && !ui.includes("el('div', 'tr-sums'"), 'stat boxes instead of the old top lines'); assert.ok(ui.includes("'danger small' : 'small', it.name"), 'repay is a cost');
+});
 await test('Build 560: the UI system: help behind the ?, stat boxes, one empty state; the kitchen machines use them', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(ui.includes('help(text) { this.helpText = text; }') && ui.includes('helpBox(body, title, key)') && ui.includes('uiStats(parent, list)') && ui.includes("grid.appendChild(this.uiEmpty(none))"), 'the helpers');
