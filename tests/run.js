@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 563: the racecourse, tote, bar and stand in the system; a panel can name its how-to card for the ?', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("help(text, card = null) { this.helpText = text; this.helpCard = card; }") && ui.includes("const card = this.helpCard || this.howCard(title, key);"), 'a card of the panel\'s own');
+  assert.ok(ui.includes("`, ['racing', 'machine']);") && !ui.includes("'How racing works'"), 'the course\'s speech and card behind the ?'); assert.ok(ui.includes("'next meeting', onDay ? 'good' : ''], [going,"), 'stat boxes at the course');
+  assert.ok(ui.includes('this.help(`"To win, at the odds on the board.') && ui.includes('this.help(\'"A mug of ale, drawn from the barrel.') && ui.includes("this.help('A race run from the stand"), 'tote, bar and stand');
+});
 await test('Build 562: the coop, barn and stable in the system', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(!ui.includes('coop-cards'), 'the old glance cards are gone'); for (const t of ["'birds'], [`${v.room} / ${need}`, 'grass tiles'", "'cattle'], [`${v.room} / ${v.need}`, 'grass tiles'", "'horses'], [`${v.room} / ${v.need}`, 'grass tiles'"]) assert.ok(ui.includes(t), `stat boxes: ${t.slice(0, 12)}`);
@@ -5521,8 +5527,8 @@ await test('Build 561: the market and the cellar in the system', async () => {
 });
 await test('Build 560: the UI system: help behind the ?, stat boxes, one empty state; the kitchen machines use them', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.ok(ui.includes('help(text) { this.helpText = text; }') && ui.includes('helpBox(body, title, key)') && ui.includes('uiStats(parent, list)') && ui.includes("grid.appendChild(this.uiEmpty(none))"), 'the helpers');
-  assert.ok(ui.includes("this.helpText = null; if (fresh) this.helpOpen = false; builder(body); this.helpBox(body, title, key);"), 'show resets the help and draws its box'); assert.ok(ui.includes("const b = el('button', this.helpOpen && hasHelp ? 'on' : null, '?');"), 'the ? in the head');
+  assert.ok(ui.includes('help(text, card = null) { this.helpText = text; this.helpCard = card; }') && ui.includes('helpBox(body, title, key)') && ui.includes('uiStats(parent, list)') && ui.includes("grid.appendChild(this.uiEmpty(none))"), 'the helpers');
+  assert.ok(ui.includes("this.helpText = null; this.helpCard = null; if (fresh) this.helpOpen = false; builder(body); this.helpBox(body, title, key);"), 'show resets the help and draws its box'); assert.ok(ui.includes("const b = el('button', this.helpOpen && hasHelp ? 'on' : null, '?');"), 'the ? in the head');
   for (const t of ['Root crops in, sugar out:', 'Grain in, flour out, one for one:', 'Milk in, butter out:', 'Each way takes what it names.', 'Milk from the barn, a pinch of salt']) assert.ok(ui.includes('this.help(`' + t) || ui.includes("this.help('" + t), `behind the ?: ${t}`);
   assert.ok((ui.match(/this\.uiStats\(/g) || []).length >= 4, 'stat boxes on the kitchen machines'); assert.ok(!ui.includes("how.innerHTML = `<summary>How it works</summary>"), 'the dryer\'s old details are gone');
   assert.ok(css.includes('.ui-stats {') && css.includes('.ui-empty {') && css.includes('.ui-help {') && css.includes('button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }'), 'the system css');

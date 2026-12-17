@@ -403,7 +403,7 @@ export class UI {
     $('panel-title').textContent = title; const body = $('panel-body'); body.innerHTML = ''; if (fresh) body.style.minHeight = '';
     if (!this.openPanel) this.game.sound.play(key === 'chest' ? 'chest' : 'ui');
     $('panel-box').dataset.key = key || '';   // Build 144: some panels (the cellar's tables) are wider
-    this.helpText = null; if (fresh) this.helpOpen = false; builder(body); this.helpBox(body, title, key);   /* Build 560: a panel's long words go to its ? (help) */ const pn = $('panel'); pn.classList.remove('hidden'); this.howButton(title, key);
+    this.helpText = null; this.helpCard = null; if (fresh) this.helpOpen = false; builder(body); this.helpBox(body, title, key);   /* Build 560: a panel's long words go to its ? (help) */ const pn = $('panel'); pn.classList.remove('hidden'); this.howButton(title, key);
     requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('open')));
     this.openPanel = { title, builder, key }; this.renderHotbar();
     // Build 210: an open panel never shrinks below the height it opened at, so what it shows on hover can't make it jump
@@ -411,8 +411,8 @@ export class UI {
   }
   // Build 560: the system's pieces. help(text): a panel's long explanation, HTML allowed, shown by the ? in its head (the
   // body keeps at most a line or two of guidance); uiStats: the boxes of numbers at the top ([value, label, cls?]); uiEmpty
-  help(text) { this.helpText = text; }
-  helpBox(body, title = this.openPanel?.title, key = this.openPanel?.key) { if (!this.helpText || !this.helpOpen) return; const box = el('div', 'ui-help', this.helpText); const card = this.howCard(title, key); if (card) { const acts = el('div', 'ui-help-acts'), b = el('button', 'small', 'How to make it'); b.onclick = () => this.openHowTo(card[0], card[1]); acts.appendChild(b); box.appendChild(acts); } body.prepend(box); }
+  help(text, card = null) { this.helpText = text; this.helpCard = card; }   /* Build 563: card [dish, mode] when the panel has a how-to of its own */
+  helpBox(body, title = this.openPanel?.title, key = this.openPanel?.key) { if (!this.helpText || !this.helpOpen) return; const box = el('div', 'ui-help', this.helpText); const card = this.helpCard || this.howCard(title, key); if (card) { const acts = el('div', 'ui-help-acts'), b = el('button', 'small', 'How to make it'); b.onclick = () => this.openHowTo(card[0], card[1]); acts.appendChild(b); box.appendChild(acts); } body.prepend(box); }
   uiStats(parent, list) { const g = el('div', 'ui-stats'); for (const [v, label, cls] of list) g.appendChild(el('div', 'ui-stat' + (cls ? ' ' + cls : ''), `<b>${v}</b><span>${label}</span>`)); parent.appendChild(g); return g; }
   uiEmpty(text) { return el('div', 'ui-empty', text); }
   // the how-to card a panel has, if any (Build 259): [dish, mode]
@@ -424,7 +424,7 @@ export class UI {
     b.onclick = () => { if (hasHelp) { this.helpOpen = !this.helpOpen; this.refresh(); } else this.openHowTo(card[0], card[1]); }; $('panel-head').insertBefore(b, $('panel-close'));
   }
   refresh() { if (this.panelHover) this.hideHover();   // Build 143: the slot under the mouse goes with the rebuild, so its card must too
-    if (this.openPanel) { const b = $('panel-body'); const sc = b.scrollTop; b.innerHTML = ''; this.helpText = null; this.openPanel.builder(b); this.helpBox(b); this.howButton(this.openPanel.title, this.openPanel.key); b.scrollTop = sc; } this.renderHotbar(); this.updateHud(); }
+    if (this.openPanel) { const b = $('panel-body'); const sc = b.scrollTop; b.innerHTML = ''; this.helpText = null; this.helpCard = null; this.openPanel.builder(b); this.helpBox(b); this.howButton(this.openPanel.title, this.openPanel.key); b.scrollTop = sc; } this.renderHotbar(); this.updateHud(); }
 
 
   // Compost bin: the heap on the left (click a plant to take it back), what it will make on the right, your crops and
@@ -3719,7 +3719,7 @@ export class UI {
     const s = this.state, g = this.game, M = RA.meeting(s), on = RA.meetingOn(s), open = M.filter(r => !r.ran);
     if (!M.some(r => r.id === this.toteTab)) this.toteTab = (open[0] || M[0])?.id;
     this.show('The tote', body => {
-      body.appendChild(el('div', 'pc-note', `"To win, at the odds on the board. Paid on the winner when the race is run: by you, from the stand, or at nightfall when the meeting runs itself." Up to ${CONFIG.races.betsPerRace} bets a race.`));
+      this.help(`"To win, at the odds on the board. Paid on the winner when the race is run: by you, from the stand, or at nightfall when the meeting runs itself." Up to ${CONFIG.races.betsPerRace} bets a race. The price is the board's: 5/1 pays five on the stake, and the stake back. Form is her last runs, newest last; the going is the ground today.`, ['racing', 'machine']);   /* Build 563 */
       if (!RA.ownsHorse(s)) { body.appendChild(el('div', 'pc-note warn', `"Owners only at this window." Bets are laid once you have a horse of your own${(s.lifetime || 0) < CONFIG.horses.gate ? `: stables come into the catalogue once the farm has sold ${formatMoney(CONFIG.horses.gate)} (so far ${formatMoney(s.lifetime || 0)})` : ': a stable and a horse are in the catalogue'}. The stand is open to all: take a seat and watch.`)); return; }   // Build 496
       if (!on) { body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`)); return; }
       { const row = el('div', 'coop-tabs'); for (const r of M) { const b = el('button', (this.toteTab === r.id ? 'primary ' : '') + 'small', `${r.name}${r.ran ? ' (run)' : r.bets.length ? ` (${r.bets.length})` : ''}`); b.onclick = () => { this.toteTab = r.id; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
@@ -3738,7 +3738,7 @@ export class UI {
   openSnacks() {
     const s = this.state, g = this.game, A = CRc.COURSE.ale, have = s.inventory.slots.filter(it => it?.kind === 'ale').reduce((a, it) => a + (it.qty || 1), 0);
     this.show('The bar', body => {
-      body.appendChild(el('div', 'pc-note', '"A mug of ale, drawn from the barrel. Take it to your seat."'));
+      this.help('"A mug of ale, drawn from the barrel. Take it to your seat." Hold the mug and click yourself to drink; a few make you tipsy, and you wander.');   /* Build 563 */
       const row = el('div', 'cat-row afford'); row.appendChild(itemIcon({ kind: 'ale', qty: 1 }, s.species, 40));
       row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>A mug of ale</b></div><div class="muted">A long drink and a bite: +${A.thirst} thirst, +${A.food} food. Hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', formatMoney(A.price)));
       const b = el('button', 'primary', 'Take one'); b.disabled = s.money < A.price; b.onclick = () => this.cz('buyAle', [], r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { this.gotItem({ kind: 'ale', qty: 1 }); g.addFloat('A mug of ale', s.player.x, s.player.y - 1.4, '#f6c453'); g.sound.play('pickup'); g.save(); } this.refresh(); }, 'S'); row.appendChild(b); body.appendChild(row);
@@ -3751,7 +3751,7 @@ export class UI {
     this.show('The stand', body => {
       const on = g.race && !g.race.result ? g.race.R : g.coop?.view?.R;
       if (on) body.appendChild(el('div', 'pc-note', `${on.name} is being run. Watch it on the course: close this.`));
-      else { body.appendChild(el('div', 'muted', 'Nothing is being run. A race run from here has no horse of yours in it; your bets on it are paid on the winner.'));
+      else { this.help('A race run from the stand has no horse of yours in it: the town\'s horses race each other, and your bets on it are paid on the winner. Any move gets you up out of the seat.'); body.appendChild(el('div', 'muted', 'Nothing is being run.'));   /* Build 563 */
         for (const r of M) { if (r.ran) continue; const b = el('button', 'small', `Run ${r.name} now${r.bets.length ? ` (${r.bets.length} ${r.bets.length === 1 ? 'bet' : 'bets'} on it)` : ''}`); b.onclick = () => { this.closePanel(); g.startRace(r.id, null); }; body.appendChild(b); } }
       const up = el('button', 'primary', 'Watch from the seat'); up.onclick = () => this.closePanel(); body.appendChild(up);
     }, 'stand');
@@ -3775,8 +3775,8 @@ export class UI {
   openCourse() {
     const s = this.state, g = this.game, M = RA.meeting(s), E = RA.entrants(s), Rs = RA.ensureRaces(s), going = RA.goingToday(s);
     this.show('The racecourse', body => {
-      body.appendChild(el('div', 'pc-note', `"Four meetings a season, on its odd days, three races at each against the town's stables: the Town's, the County's and the Open, each a class up in horses and purses. A horse runs in her class or above; two wins and she goes up. Enter a horse here, then out by the START door to the gate: ride her, or hire a jockey and watch from the stand." The going today: ${going}${going === 'soft' ? ' (rain: slower, and it takes more out of them)' : ''}.`));
-      { const b = el('button', 'small', 'How racing works'); b.onclick = () => this.openHowTo('racing', 'machine'); body.appendChild(b); }
+      this.help(`"Four meetings a season, on its odd days, three races at each against the town's stables: the Town's, the County's and the Open, each a class up in horses and purses. A horse runs in her class or above; two wins and she goes up. Enter a horse here, then out by the START door to the gate: ride her, or hire a jockey and watch from the stand."`, ['racing', 'machine']);   /* Build 563: behind the ?, with the how-to card */
+      { const Et = RA.entriesToday(s), onDay = RA.meetingOn(s), nx = RA.nextMeetingIn(s); this.uiStats(body, [[onDay ? 'Today' : nx === 1 ? 'Tomorrow' : `${nx} days`, 'next meeting', onDay ? 'good' : ''], [going, going === 'soft' ? 'going · rain' : 'going'], [`${E.length}`, 'your horses here', E.length ? '' : 'warn'], [`${Et.length}`, 'entered today']]); }
       const open = M.find(r => !r.ran); if (!['standings', 'jockeys', 'you'].includes(this.courseTab) && !M.some(r => r.id === this.courseTab)) this.courseTab = open ? open.id : M[0] ? M[0].id : 'you'; const tab = this.courseTab;   // Build 494: tabs, so the panel fits
       { const row = el('div', 'coop-tabs'); for (const [k, label] of [...M.map(r => [r.id, r.name.replace(/^The /, '') + (r.ran ? ' (run)' : '')]), ['standings', 'Standings'], ['jockeys', 'Jockeys'], ['you', 'You']]) { const b = el('button', (tab === k ? 'primary ' : '') + 'small', label); b.onclick = () => { this.courseTab = k; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
       const showOffer = () => { const o = RA.offerNow(s); if (o) { const box = el('div', 'pc-note good'); box.innerHTML = `<b>An offer.</b> ${esc(o.from)} will pay <b>${formatMoney(o.sum)}</b> for <b>${esc(o.name)}</b>, good ${o.until - S.dayOf(s) === 0 ? 'today only' : `for ${o.until - S.dayOf(s)} more ${o.until - S.dayOf(s) === 1 ? 'day' : 'days'}`}. `; const row = el('div', 'coop-row'); const a = el('button', 'primary', 'Accept'); a.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.takeOffer(s); this.toast(r.msg); if (r.ok) { g.earned(o.sum); g.save(); } this.refresh(); }; const d = el('button', 'small', 'Decline'); d.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.declineOffer(s); this.toast(r.msg); this.refresh(); }; row.append(a, d); box.appendChild(row); body.appendChild(box); } }   /* Build 538: an offer for a horse */;
@@ -3785,7 +3785,7 @@ export class UI {
       { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : ' (take her out by the START door to the gate, or she is withdrawn at nightfall and the fee comes back)'}`).join('; ')}.`)); }
       showOffer();
       body.appendChild(el('div', 'pc-sec', 'Your horses · on the forklift'));
-      if (!E.length) body.appendChild(el('div', 'muted', 'None here. Lift them at the stable with the forklift and drive to the market: it waits in the square with them on the forks.'));
+      if (!E.length) body.appendChild(this.uiEmpty('None here. Lift them at the stable with the forklift and drive to the market: it waits in the square with them on the forks.'));
       else for (const { h, ok, why } of E) body.appendChild(el('div', ok ? '' : 'muted', `${S.horseName(s, h)} · ${RA.className(s, h)} class · ${S.feedWord(s, h)}${h.rec ? ` · ${h.rec.runs} ${h.rec.runs === 1 ? 'run' : 'runs'}, ${h.rec.wins} ${h.rec.wins === 1 ? 'win' : 'wins'}` : ''}${why ? ` · ${why}` : ''}`));
       for (const r of M) { if (r.id !== tab) continue;
         body.appendChild(el('div', 'pc-sec', `${r.name} · ${r.len} lengths · entry ${formatMoney(r.fee)} · purse ${formatMoney(r.purse)}`));
