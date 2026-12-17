@@ -5508,9 +5508,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 565: a refused action is a red toast, a gain a green one', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(ui.includes("toastRes(r) { this.toast(r?.msg, r?.ok === false ? 'warn' : ''); }") && ui.includes("if (!kind && /^\\+/.test(msg)) kind = 'good';"), 'the kinds'); assert.ok(!/\btoast\(\w+\.msg\)/.test(ui) && !/\btoast\(\w+\.msg\)/.test(game), 'every result goes through toastRes');
+  assert.ok(game.includes("toast('Too far', 'warn')"), 'too far is a warning'); assert.ok(css.includes('.toast.warn { background: #f3cdbf;') && css.includes('.toast.good { background: #d6e9b9;'), 'the kinds colour the whole note');
+});
 await test('Build 564: toasts in the system: the note look, at most three on screen', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.ok(ui.includes("toast(msg, kind = '') {") && ui.includes("while (box.children.length >= 3) box.firstChild.remove();"), 'three at most'); assert.ok(css.includes('.toast.warn { border-left-color: #c8553d; }') && css.includes('border-left: 6px solid #8c5a2b;'), 'the note look');
+  assert.ok(ui.includes("toast(msg, kind = '') {") && ui.includes("while (box.children.length >= 3) box.firstChild.remove();"), 'three at most'); assert.ok(css.includes('.toast.warn { background: #f3cdbf;') && css.includes('border-left: 6px solid #8c5a2b;'), 'the note look');
 });
 await test('Build 563: the racecourse, tote, bar and stand in the system; a panel can name its how-to card for the ?', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');

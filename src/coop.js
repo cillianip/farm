@@ -493,7 +493,7 @@ export class Coop {
     if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = normLook(mine.look); } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; return; }   // Build 318: at: where they stood before a drop
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
-    if (m.t === 'toast') { if (this.visiting) this.ui.toast(m.msg); return; }
+    if (m.t === 'toast') { if (this.visiting) this.ui.toastRes(m); return; }
     if (m.t === 'ground') { if (this.visiting && Number.isInteger(m.x) && Number.isInteger(m.y)) this.game.coopShow = { x: m.x, y: m.y, until: performance.now() + 9000 }; return; }   // Build 471: a coop's or barn's ground, shown on the guest's screen
     if (m.t === 'sat') { if (this.visiting) { const p = this.game.state.player; p.x = m.x; p.y = m.y; p.sit = m.sit; p.dir = 'up'; this.ui.closePanel(); this.game.sound.play('drop'); } return; }   // Build 484: sat down, by the host (488: the seat is the view, no panel)
     if (m.t === 'rpos') { if (this.visiting && m.R && !(this.game.race && !this.game.race.result)) this.view = { R: m.R, at: performance.now() }; return; }   // Build 484: a race being run, for the stand

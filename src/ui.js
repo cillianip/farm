@@ -167,8 +167,10 @@ export class UI {
     }
     return d;
   }
+  toastRes(r) { this.toast(r?.msg, r?.ok === false ? 'warn' : ''); }   /* Build 565: an action's result: refused is a warning */
   // Build 564: a toast is a note (a coloured left rule: bark; clay for `warn`, leaf for `good`); at most three on screen, the oldest going first
-  toast(msg, kind = '') { if (!msg) return; const box = $('toasts'), t = el('div', 'toast' + (kind ? ' ' + kind : ''), esc(msg)); while (box.children.length >= 3) box.firstChild.remove(); box.appendChild(t); setTimeout(() => t.remove(), 3000); }
+  toast(msg, kind = '') { if (!msg) return; if (!kind && /^\+/.test(msg)) kind = 'good';   /* Build 565: a plus is a gain */
+    const box = $('toasts'), t = el('div', 'toast' + (kind ? ' ' + kind : ''), esc(msg)); while (box.children.length >= 3) box.firstChild.remove(); box.appendChild(t); setTimeout(() => t.remove(), 3000); }
 
   // ---------- hover card: everything on the tile, layered ----------
   hover(tile, x, y, screenX, screenY) {
@@ -448,12 +450,12 @@ export class UI {
       const row = el('div', 'station-row');
       const left = el('div'); left.appendChild(el('div', 'pc-sec', cp.ready ? 'Ready' : cp.running ? 'Rotting down' : `In the bin · ${S.compostCount(s, cp)} / ${S.compostCap(s)}`));
       const heap = el('div', 'pslots');
-      if (cp.ready) { const sl = this.pslot({ kind: 'fert', fert: cp.ready, qty: cp.readyCount || 1 }, s.species, { cls: 'ready' }); sl.onclick = () => { const r = S.takeCompost(s, cp); if (r.msg) this.toast(r.msg); if (r.float) { g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.sound.play('harvest'); } this.refresh(); }; heap.appendChild(sl); }
+      if (cp.ready) { const sl = this.pslot({ kind: 'fert', fert: cp.ready, qty: cp.readyCount || 1 }, s.species, { cls: 'ready' }); sl.onclick = () => { const r = S.takeCompost(s, cp); if (r.msg) this.toastRes(r); if (r.float) { g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.sound.play('harvest'); } this.refresh(); }; heap.appendChild(sl); }
       else if (cp.running) heap.appendChild(this.pslot(null, s.species, { hint: 'lid shut', cls: 'locked' }));
       else if (!cp.inputs.length) heap.appendChild(this.pslot(null, s.species, { hint: 'empty' }));
       else cp.inputs.forEach((inp, k) => {
         const sl = this.pslot(inp.species ? { kind: 'crop', species: inp.species, q: inp.q || 0, qty: inp.qty } : { kind: 'withered', qty: inp.qty }, s.species);
-        sl.title = 'Click to take one back'; sl.dataset.hold = 1; sl.onclick = () => { const r = S.takeFromCompost(s, k, cp); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
+        sl.title = 'Click to take one back'; sl.dataset.hold = 1; sl.onclick = () => { const r = S.takeFromCompost(s, k, cp); if (r.msg) this.toastRes(r); else g.sound.play('move'); this.refresh(); };
         heap.appendChild(sl);
       });
       left.appendChild(heap);
@@ -465,7 +467,7 @@ export class UI {
         if (!S.compostable(s, it)) return; any = true;
         const sl = this.pslot(it, s.species, { cls: open ? '' : 'locked' });
         sl.onmouseenter = () => { setDetails(details, produceDetails(it)); }; sl.onmouseleave = () => { setDetails(details, binDetails()); };
-        sl.dataset.hold = 1; sl.onclick = e => { const r = S.addToCompost(s, i, e.shiftKey ? it.qty : 1, cp); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = e => { const r = S.addToCompost(s, i, e.shiftKey ? it.qty : 1, cp); if (r.msg) this.toastRes(r); else g.sound.play('move'); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing in your pockets to rot down. Spare crops, or the plants the hoe pulls up.'));
@@ -514,7 +516,7 @@ export class UI {
         const sl = this.pslot(R.item ? { kind: ready ? 'seed' : 'crop', species: R.item.species, qty: ready ? R.item.seeds : 1 } : null, s.species, { hint: `tray ${k + 1}`, cls: ready ? 'ready' : '' });
         if (R.item && !ready) { const b = el('div', 'pslot-bar'); const inner = el('div'); inner.style.width = Math.round(S.trayProgress(s, R) * 100) + '%'; b.appendChild(inner); sl.appendChild(b); bars[k] = inner; }
         sl.onmouseenter = () => { focus = k; setDetails(details, trayDetails(k)); }; sl.onmouseleave = () => { focus = -1; setDetails(details, defaultDetails()); };
-        sl.onclick = () => { if (!S.trayReady(s, R)) return; const r = S.takeSeeds(s, rack); this.toast(r.msg); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
+        sl.onclick = () => { if (!S.trayReady(s, R)) return; const r = S.takeSeeds(s, rack); this.toastRes(r); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
         slots.appendChild(sl);
       });
       if (trays.length < 4) slots.appendChild(this.pslot(null, s.species, { hint: 'order a tray', cls: 'locked' }));
@@ -527,7 +529,7 @@ export class UI {
         if (!it || it.kind !== 'crop') return; any = true;
         const sp = s.species[it.species], sl = this.pslot(it, s.species, { cls: !freeTray() || sp.sterile ? 'locked' : '' });
         sl.onmouseenter = () => { setDetails(details, produceDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, defaultDetails()); };
-        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putOnSeedRack(s, i, -1, rack); this.toast(r.msg); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putOnSeedRack(s, i, -1, rack); this.toastRes(r); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to dry. Harvest something first.'));
@@ -577,23 +579,23 @@ export class UI {
         const it = b[which];
         const sl = this.pslot(it, s.species, { hint: which === 'a' ? (b.running ? 'next A' : 'parent A') : (b.running ? 'next B' : 'parent B') });
         if (it) { const sp = s.species[it.species]; sl.onmouseenter = () => { setDetails(details, spDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, verdict()); }; }
-        if (it) sl.onclick = () => { const r = S.clearBreederParent(s, which); if (r.msg) this.toast(r.msg); this.refresh(); };
+        if (it) sl.onclick = () => { const r = S.clearBreederParent(s, which); if (r.msg) this.toastRes(r); this.refresh(); };
         slots.appendChild(sl);
       }
       if (!busy) {   // Build 115: the third slot, a compost bag whose Mutation raises this cross's mutation chances
         const bag = b.bag, sl = this.pslot(bag, s.species, { hint: 'mutation bag' });
-        if (bag) { sl.onclick = () => { const r = S.clearBreederBag(s); if (r.msg) this.toast(r.msg); this.refresh(); }; sl.onmouseenter = () => setDetails(details, `<div class="pc-name">Mutation bag</div><div class="pc-row"><span>Mutation</span><span><b>+${Math.round(bag.fert.stats.mutation * 100)}%</b></span></div><div class="pc-row"><span>Mutation chances</span><span><b>×${S.bagBonus(bag).toFixed(2)}</b></span></div><div class="pc-note">On the bench only its Mutation counts; its other stats are for beds. It goes into the cross. Click to take it back.</div>`); sl.onmouseleave = () => setDetails(details, verdict()); }
+        if (bag) { sl.onclick = () => { const r = S.clearBreederBag(s); if (r.msg) this.toastRes(r); this.refresh(); }; sl.onmouseenter = () => setDetails(details, `<div class="pc-name">Mutation bag</div><div class="pc-row"><span>Mutation</span><span><b>+${Math.round(bag.fert.stats.mutation * 100)}%</b></span></div><div class="pc-row"><span>Mutation chances</span><span><b>×${S.bagBonus(bag).toFixed(2)}</b></span></div><div class="pc-note">On the bench only its Mutation counts; its other stats are for beds. It goes into the cross. Click to take it back.</div>`); sl.onmouseleave = () => setDetails(details, verdict()); }
         slots.appendChild(sl);
       }
       left.appendChild(slots);
       for (const res of [b.result, b.result2]) if (res) {   // the morning's seeds, waiting to be taken
         const sp = s.species[res.species], rs = this.pslot({ kind: 'seed', species: res.species, qty: res.seeds }, s.species, { cls: 'ready' });
-        rs.onclick = () => { const r = S.takeBreedResult(s); if (r.msg) this.toast(r.msg); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
+        rs.onclick = () => { const r = S.takeBreedResult(s); if (r.msg) this.toastRes(r); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
         rs.onmouseenter = () => { if (sp) setDetails(details, spDetails(sp) + `<div class="pc-note">${res.seeds} seeds. Click to take them.</div>`); }; rs.onmouseleave = () => { setDetails(details, verdict()); };
         slots.appendChild(rs);
       }
       const go = el('button', 'primary', busy ? 'Breeding…' : b.running ? 'Second glass tonight' : 'Breed overnight'); go.disabled = busy || !b.a || !b.b; go.style.marginTop = '6px';
-      go.onclick = () => { const r = S.startBreed(s); this.toast(r.msg); this.refresh(); };
+      go.onclick = () => { const r = S.startBreed(s); this.toastRes(r); this.refresh(); };
       left.appendChild(go);
       const book = el('button', null, 'Seed book'); book.style.margin = '6px 0 0 6px'; book.onclick = () => this.openLineage(); left.appendChild(book);
       details = el('div', 'details'); setDetails(details, verdict());
@@ -604,13 +606,13 @@ export class UI {
         if (it?.kind === 'fert') {   // compost bags: one with Mutation goes in the bench's third slot
           any = true; const mut = it.fert?.stats?.mutation || 0, sl = this.pslot(it, s.species, { cls: busy || !mut ? 'locked' : '' });
           sl.title = mut ? `Mutation +${Math.round(mut * 100)}%: mutation chances ×${S.bagBonus(it).toFixed(2)} on the bench` : 'No Mutation in this bag: on the bench only Mutation counts';
-          sl.onclick = () => { if (busy) return; const r = S.setBreederBag(s, i); if (r.msg) this.toast(r.msg); this.refresh(); };
+          sl.onclick = () => { if (busy) return; const r = S.setBreederBag(s, i); if (r.msg) this.toastRes(r); this.refresh(); };
           grid.appendChild(sl); return;
         }
         if (!it || (it.kind !== 'seed' && it.kind !== 'crop')) return; any = true;
         const sp = s.species[it.species], sl = this.pslot(it, s.species, { cls: busy || sp.sterile ? 'locked' : '' });
         sl.onmouseenter = () => { setDetails(details, spDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, verdict()); };
-        sl.onclick = () => { if (busy) return; const which = !b.a ? 'a' : 'b'; const r = S.setBreederParent(s, which, i); if (r.msg) this.toast(r.msg); this.refresh(); };
+        sl.onclick = () => { if (busy) return; const which = !b.a ? 'a' : 'b'; const r = S.setBreederParent(s, which, i); if (r.msg) this.toastRes(r); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to breed with. Seeds or produce go here.'));
@@ -678,10 +680,10 @@ export class UI {
           row.appendChild(el('div', 'cat-price', item.blocked ? '' : loan ? `+${formatMoney(+item.id.slice(5))}` : item.afford ? formatMoney(item.price) : `${formatMoney(item.price)}<br><span class="gap">${formatMoney(item.price - s.money)} to go</span>`));
           const b = el('button', item.blocked || s.money < item.price ? null : 'primary', item.blocked ? '—' : loan ? 'Borrow' : repay ? 'Pay' : bond ? 'Buy' : 'Order'); b.disabled = !!item.blocked || (repay ? s.money <= 0 : s.money < item.price);
           b.onclick = () => {
-            const r = placeOrder(s, item.id); if (!r.ok) { this.toast(r.msg); return; }
+            const r = placeOrder(s, item.id); if (!r.ok) { this.toastRes(r); return; }
             if (r.kitchen) { this.game.save(); this.closePanel(); this.game.sound.play('stake'); this.game.startKitchenCut(r.kitchen); return; }   // Build 243: built at once, with its cutscene
             // the row lights up, the price floats away, the order slides into the cart box
-            row.classList.add('bought'); b.textContent = loan ? 'Borrowed' : repay ? 'Paid' : bond ? 'Bought' : 'Ordered'; b.disabled = true; if (r.loan) this.toast(r.msg);
+            row.classList.add('bought'); b.textContent = loan ? 'Borrowed' : repay ? 'Paid' : bond ? 'Bought' : 'Ordered'; b.disabled = true; if (r.loan) this.toastRes(r);
             const fl = el('div', 'cat-float', loan ? `+${formatMoney(+item.id.slice(5))}` : `−${formatMoney(item.price)}`); const pr = row.querySelector('.cat-price').getBoundingClientRect(), pb = $('panel-body').getBoundingClientRect();
             fl.style.left = (pr.left - pb.left) + 'px'; fl.style.top = (pr.top - pb.top + $('panel-body').scrollTop) + 'px'; $('panel-body').appendChild(fl);
             this.game.onPurchase(loan || repay ? 'loan' : 'buy'); this.justOrdered = item.id;
@@ -712,7 +714,7 @@ export class UI {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'gate') return;
     this.show('Splitter', body => {
       const v = S.gateView(s, x, y), name = d => S.DIR_WORD[d][0].toUpperCase() + S.DIR_WORD[d].slice(1), word = oo => `${name(oo.dir)}${oo.sink ? ', into the ' + oo.sink : ''}`;
-      const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); g.sound.play('switch'); g.save(); this.refresh(); };
       body.appendChild(el('div', 'muted', 'Sends some of every crop one way: the first of each, then every Nth, goes the kept way; the rest, and all dried goods, go the other way to sell. If one way is jammed full they go the other way.'));
       body.appendChild(el('div', 'pc-sec', 'Keep'));
       const ks = el('div', 'flt-chips'); S.GATE_KEEP.map((n, k) => [n, k]).sort((a, b) => a[0] - b[0]).forEach(([n, k]) => { const b = el('button', !o.keepN && S.gateKeepIdx(o) === k ? 'primary small' : 'small', n === 2 ? '1 in 2 (half)' : `1 in ${n}`); b.onclick = () => done(S.setGateKeep(s, x, y, k)); ks.appendChild(b); });
@@ -756,7 +758,7 @@ export class UI {
   openStove(x, y) {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'stove') return;
     const KC = CONFIG.kitchen, pct = v => Math.round(v * 100);
-    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('switch'); g.save(); } this.refresh(); };
+    const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('switch'); g.save(); } this.refresh(); };
     this.show('Stove', body => {
       if (this.stoveTimer) clearInterval(this.stoveTimer);
       const soup = S.isSoup(o), D = S.DISHES[o.dish || 'jam'], powered = S.machinePowered(s, x, y), cooking = S.started(o) || o.ready || o.burnt, pack = soup ? ['tub', 'tubs'] : ['jar', 'jars'];   // Build 262: water in it makes it soup
@@ -854,7 +856,7 @@ export class UI {
   // Build 245: the sugar works: root crops waiting, the sugar made, your root crops to load
   openSugarWorks(x, y) {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'sugarworks') return; const SW = CONFIG.kitchen.sugarworks;
-    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('scoop'); g.save(); } this.refresh(); };
+    const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('scoop'); g.save(); } this.refresh(); };
     this.show('Sugar works', body => {
       const powered = S.machinePowered(s, x, y);
       this.help(`Root crops in, sugar out: ${SW.perHour} crops an hour while it has power. Each crop gives sugar by how sweet it is, so beetroot gives the most and a sweeter-bred beet more. A belt that ends at it brings it root crops; anything else waits on the belt.`); this.uiStats(body, [[`${S.heldOf(o)} / ${SW.holds}`, 'waiting'], [`${o.made || 0}`, 'sugar made'], [powered ? 'On' : 'Off', 'power', powered ? 'good' : 'warn']]);   /* Build 560 */
@@ -872,7 +874,7 @@ export class UI {
   openFactory(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (!S.FACTORY.includes(o?.kind)) return; const KC = CONFIG.kitchen, kettle = o.kind === 'kettle' || o.kind === 'stockpot', nm = itemName(o, s.species);
     this.show(nm, body => {
-      const done = (r, snd = 'switch') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+      const done = (r, snd = 'switch') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
       const ban = el('div', 'kt-ban'), need = el('div', 'fx-need'); body.append(ban, need);
       const top = el('div', 'kt-top'), art = this.stationArt(() => bakeryLook(S, s, o, Math.floor(Date.now() / 250) % 4), 6), r = el('div', 'grow'); top.append(art, r); body.appendChild(top);
       const live = [];
@@ -948,7 +950,7 @@ export class UI {
     this.show('Freight bay', body => {
       const tier = S.truckTier(s, 3), n = (F.bed || []).length;
       body.appendChild(el('div', 'pc-row', `<span>${esc(tier.name)}</span><span>${n} / ${tier.slots} crates</span>`));
-      if (F.impound) { body.appendChild(el('div', 'pc-note', `In the police yard: ${esc(F.impound.why.toLowerCase())}. Bail ${formatMoney(F.impound.bail)} brings it back with its load.`)); const r0 = el('div', 'coop-row'), p0 = el('button', 'primary', `Pay bail ${formatMoney(F.impound.bail)}`); p0.disabled = s.money < F.impound.bail; p0.onclick = () => { const r = S.payBail(s); this.toast(r.msg); if (r.ok) { g.save(); this.openFreight(); } }; r0.appendChild(p0); body.appendChild(r0); return; }   // Build 375
+      if (F.impound) { body.appendChild(el('div', 'pc-note', `In the police yard: ${esc(F.impound.why.toLowerCase())}. Bail ${formatMoney(F.impound.bail)} brings it back with its load.`)); const r0 = el('div', 'coop-row'), p0 = el('button', 'primary', `Pay bail ${formatMoney(F.impound.bail)}`); p0.disabled = s.money < F.impound.bail; p0.onclick = () => { const r = S.payBail(s); this.toastRes(r); if (r.ok) { g.save(); this.openFreight(); } }; r0.appendChild(p0); body.appendChild(r0); return; }   // Build 375
       body.appendChild(el('div', 'pc-note', F.at === 'haul' ? `It is with the haulier, taking its load to the station yard: back by ${ST.hourWords(CONFIG.freight.train.depart)}.` : F.at ? 'It is out on the road.' : 'Load it with crates (by hand, the forklift or a crate pusher), get in and drive it to the railway station. Mind the road: over the limit, on the wrong side, through a red light or past the stop sign without stopping, and the police take you in.'));
       { const Fr = ST.ensureFreight(s), TC = CONFIG.freight.train, d = ST.nextTrains(s, 1)[0]; body.appendChild(el('div', 'pc-row', `<span>Next goods train</span><span>${d === S.dayOf(s) ? 'today' : `day ${d}`}, ${ST.hourWords(TC.arrive)} to ${ST.hourWords(TC.depart)}</span>`)); if (Fr.yard.length) body.appendChild(el('div', 'pc-row', `<span>Waiting in the station yard</span><span>${Fr.yard.length} crates</span>`)); if (Fr.wagons.length) body.appendChild(el('div', 'pc-row', `<span>On the train</span><span>${Fr.wagons.length} crates</span>`)); }   // Build 376
       { const Fr = ST.ensureFreight(s); if (Fr.haul) { const r0 = el('div', 'pc-row'), b0 = el('button', Fr.noHaul ? null : 'primary', Fr.noHaul ? 'Haulier: off' : 'Haulier: on'); b0.onclick = () => { Fr.noHaul = !Fr.noHaul; g.save(); this.openFreight(); }; r0.appendChild(el('span', null, Fr.noHaul ? 'You drive every load yourself. Switch the haulier on and, on days with no train, it takes the load to the station yard.' : `On days with no train, from ${ST.hourWords(CONFIG.freight.train.arrive)}, the haulier takes its load to the station yard. On train days you go: the yard onto the train, the waybill.`)); r0.appendChild(b0); body.appendChild(r0); } }   // Build 388
@@ -983,7 +985,7 @@ export class UI {
       body.appendChild(el('div', 'pc-note', J.rider ? `"${esc(J.by)} is in the cells: ${esc(J.why.toLowerCase())}. The vehicle and what's on it are in our yard. Bail is ${formatMoney(J.bail)}."` : `"${esc(J.why)}. Your ${esc(S.truckTier(s, 3).name.toLowerCase())} and what's on it are in our yard. Bail is ${formatMoney(J.bail)}."`));   // Build 381: a friend who rode along waits out here
       body.appendChild(el('div', 'pc-row', `<span>Bail</span><span>${formatMoney(J.bail)}</span>`)); body.appendChild(el('div', 'pc-row', `<span>You have</span><span>${formatMoney(s.money)}</span>`));
       const r = el('div', 'coop-row'), pay = el('button', 'primary', `Pay ${formatMoney(J.bail)}`); pay.disabled = s.money < J.bail || (!J.together && !F?.impound);
-      pay.onclick = () => { if (J.together) { g.runOut({ a: 'bail' }); return; } const x = S.payBail(s); if (!x.ok) { this.toast(x.msg); return; } this.onClosePanel = null; g.leaveJail(x.msg); }; r.appendChild(pay);
+      pay.onclick = () => { if (J.together) { g.runOut({ a: 'bail' }); return; } const x = S.payBail(s); if (!x.ok) { this.toastRes(x); return; } this.onClosePanel = null; g.leaveJail(x.msg); }; r.appendChild(pay);
       const wait = el('button', null, J.rider ? 'Take the bus home' : 'Wait the night'); wait.style.marginLeft = '6px'; wait.onclick = () => g.jailNight(); r.appendChild(wait); body.appendChild(r);   // Build 380
       body.appendChild(el('div', 'pc-note', J.rider ? `Pay and you both walk out now with the vehicle and its whole load. Or go home: ${esc(J.by)} can still be bailed out at the freight bay, or waits the night.` : `Pay and you walk out now with the vehicle and its whole load. Or spend the night in the cell: in the morning you go free with the vehicle, but the police keep crates worth the bail.${J.together ? ' The night passes when the others go to bed; any of them can pay at the freight bay meanwhile.' : ''}`));
     }, 'bail');
@@ -1226,7 +1228,7 @@ export class UI {
       const plan = S.plantingPlan(s), key = p => `${p.x},${p.y}`, sel = () => plan.filter(p => this.planSel.has(key(p)));
       if (!plan.length) { body.appendChild(el('div', 'muted', 'No planters yet. Set one by some beds (the sign at your land sells them) and this is where you tell it, and every other one, what to sow.')); return; }
       if (![...this.planSel].some(k => plan.some(p => key(p) === k))) this.planSel.clear();
-      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('rackPlace'); g.save(); } this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('rackPlace'); g.save(); } this.refresh(); };
       const row = el('div', 'plan-row'), left = el('div', 'plan-left'), right = el('div', 'plan-right'); row.append(left, right); body.appendChild(row);
       // the map
       const x0 = Math.min(...plan.map(p => p.x - p.r)) - 1, y0 = Math.min(...plan.map(p => p.y - p.r)) - 1, x1 = Math.max(...plan.map(p => p.x + p.r)) + 1, y1 = Math.max(...plan.map(p => p.y + p.r)) + 1, W = x1 - x0 + 1, H = y1 - y0 + 1;
@@ -1277,7 +1279,7 @@ export class UI {
   openGenSquare(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj, sq = S.genSquare(s, x, y); if (!sq) return; const T = CONFIG.power.station, G3 = CONFIG.power.generator.tiers[2];
     this.show('Generator III', body => {
-      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => powerStationSprite(1), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       r.appendChild(el('div', 'muted', `Four Generator IIIs stand in a square. The crew can build them into one Power Station overnight, on the same four tiles: ${T.power} power on up to ${T.fuelPerDay} cans a night, where the four make ${G3.power * 4} on ${G3.fuelPerDay * 4}. Their fuel goes into it, and line on or beside any of its sides connects.`));
       this.bigBookSection(r, sq, 'station', done);
@@ -1292,7 +1294,7 @@ export class UI {
     body.appendChild(el('div', 'pc-sec', 'Moving it'));
     if (c?.job === 'move' && c.from.x === x && c.from.y === y) { body.appendChild(el('div', 'muted', 'The crew moves it tonight.')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); body.appendChild(b); }
     else if (c) body.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
-    else { body.appendChild(el('div', 'muted', `Too big to lift. The crew moves it overnight for ${formatMoney(S.bigMoveFee(kind))}: take their plan, then click where its top-left corner should go${kind === 'tower' ? ' (on pipe)' : ''}. It is off for that night.`)); const b = el('button', 'small', "Take the crew's plan"); b.onclick = () => { const q = S.takeStationPlan(s, x, y); if (q.msg) this.toast(q.msg); if (q.ok) { g.save(); this.closePanel(); } }; body.appendChild(b); }
+    else { body.appendChild(el('div', 'muted', `Too big to lift. The crew moves it overnight for ${formatMoney(S.bigMoveFee(kind))}: take their plan, then click where its top-left corner should go${kind === 'tower' ? ' (on pipe)' : ''}. It is off for that night.`)); const b = el('button', 'small', "Take the crew's plan"); b.onclick = () => { const q = S.takeStationPlan(s, x, y); if (q.msg) this.toastRes(q); if (q.ok) { g.save(); this.closePanel(); } }; body.appendChild(b); }
   }
   // Build 308: the crew's booking, for four of a kind in a square
   bigBookSection(r, sq, kind, done) {
@@ -1305,7 +1307,7 @@ export class UI {
   openFilterSquare(x, y) {
     const s = this.state, g = this.game, sq = S.filterSquare(s, x, y); if (!sq) return; const T = CONFIG.clean.plant, D = CONFIG.clean.desal;
     this.show('Water filter', body => {
-      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => plantSprite(true, 1), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       r.appendChild(el('div', 'muted', `Four water filters stand in a square. The crew can build them into one ${T.name} overnight, on the same four tiles: ${T.lph} L an hour, where the four give ${D.lph * 4}. Enough for the whole farm.`));
       this.bigBookSection(r, sq, 'plant', done);
@@ -1314,7 +1316,7 @@ export class UI {
   openEngSquare(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj, sq = S.engineSquare(s, x, y); if (!sq) return; const T = CONFIG.pump.tower, E3 = CONFIG.pump.tiers[2];
     this.show('Engine', body => {
-      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => waterTowerSprite(1), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       r.appendChild(el('div', 'muted', `Four Engines stand in a square. The crew can build them into one Water Tower overnight, on the same four tiles: ${T.head} tiles of flow on ${T.fuelPerDay} cans a night, where the four give ${E3.head * 4} on ${E3.fuelPerDay * 4}. Their fuel goes into it, and it joins the pipe where the water first reaches it.`));
       this.bigBookSection(r, sq, 'tower', done);
@@ -1324,7 +1326,7 @@ export class UI {
   openTower(x, y) {
     const s = this.state, g = this.game, st = S.waterTowerAt(s, x, y); if (!st) return; const o = st.o, T = CONFIG.pump.tower; x = st.x; y = st.y;
     this.show(T.name, body => {
-      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
       const on = S.pumpInFlow(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => waterTowerSprite(on ? 1 : 0), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       const f = S.fuelOf(o), row = (a, b) => { const d = el('div', 'pc-row'); d.innerHTML = `<span>${a}</span><span>${b}</span>`; r.appendChild(d); };
       row('Adds', `${T.head} tiles of flow`); row('Now', !S.pumpWet(s, x, y) ? 'dry: no fed pipe under it' : !f ? 'no fuel' : on ? '<b>running</b>' : 'idle'); row('Tank', `${S.fuelText(f)} / ${S.fuelTank(o)} cans`); row('Burns', `${T.fuelPerDay} cans a night while the water reaches it`);
@@ -1334,7 +1336,7 @@ export class UI {
   openStation(x, y) {
     const s = this.state, g = this.game, st = S.stationAt(s, x, y); if (!st) return; const o = st.o, T = CONFIG.power.station; x = st.x; y = st.y;
     this.show(T.name, body => {
-      const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) g.save(); this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => powerStationSprite(S.generatorLive(s, x, y) ? 1 : 0), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       const f = S.fuelOf(o), burn = S.generatorBurn(s, x, y), sh = S.genShares(s, x, y), drawn = Math.round(sh.reduce((a, q) => a + q.draw, 0) * 10) / 10;
       const row = (a, b) => { const d = el('div', 'pc-row'); d.innerHTML = `<span>${a}</span><span>${b}</span>`; r.appendChild(d); };
@@ -1347,7 +1349,7 @@ export class UI {
   openCold(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (!S.COLD.includes(o?.kind)) return; const fr = o.kind === 'fridge', C = CONFIG.kitchen[o.kind], nm = fr ? 'Fridge' : 'Freezer';
     this.show(nm, body => {
-      const done = (r, snd = 'fridge') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+      const done = (r, snd = 'fridge') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
       const on = S.coldOn(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bakeryLook(S, s, o, 0), 5)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
       r.appendChild(el('div', 'muted', fr ? 'For dough: put a shaped tray in at night, a little over half risen. It goes on rising at a fifth of the pace and tastes better for every hour, up to eight. Bread keeps twice as long in it.' : `Nothing in it ages. Food out of it thaws in ${C.thaw / 60} hours, wherever it is: then it can be cut, baked or sold.`));
       r.appendChild(el('div', o.off || on ? 'pc-row' : 'pc-note warn', o.off ? 'Switched off' : on ? `${C.power} power, day and night` : 'No power: it is warming up. It needs a generator on the line under it.'));
@@ -1364,7 +1366,7 @@ export class UI {
     const s = this.state, g = this.game; let o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'cutboard') return;
     const board = () => { const b = s.world.tiles[y * s.world.w + x]?.obj; if (b?.kind === 'cutboard') o = b; return o; };   // Build 292: the board as it is now (a guest's farm is sent afresh)
     this.show('Cutting board', body => {
-      board(); const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); }, move = (name, args, snd) => this.cz(name, [x, y, ...args], r => done(r, snd), 'S');
+      board(); const done = (r, snd) => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); }, move = (name, args, snd) => this.cz(name, [x, y, ...args], r => done(r, snd), 'S');
       if (o.pie) return this.pieBoard(body, o, move);   // Build 294: a pie being filled
       const ban = el('div', 'kt-ban'); body.appendChild(ban);
       const c = document.createElement('canvas'); c.width = CUT_W; c.height = CUT_H; c.className = 'kt-cut'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -1434,7 +1436,7 @@ export class UI {
   }
   // what a recipe is made of, in words
   mixWords(e) { const s = this.state, M = e.mix; if (!M) return ''; const list = P => (P || []).map(([id, q, c]) => `${q} ${['', 'chopped ', 'diced ', 'finely chopped '][c] || ''}${esc(s.species[id]?.name || '?')}`).join(', '); if (e.dish === 'soup') return `${list(M.crops)}, ${M.water} cups of water, ${M.salt} salt${M.croutons ? `, ${M.croutons} croutons` : ''}; ${['', 'low', 'medium', 'high'][M.heat] || 'medium'} for ${M.mins >= 60 ? `${Math.floor(M.mins / 60)} h ` : ''}${M.mins % 60} min`; if (e.dish === 'jam') return `${list(M.crops)}${M.sugar ? `, ${M.sugar} sugar` : ''}; ${['', 'low', 'medium', 'high'][M.heat] || 'medium'} heat, off at ${M.until}%`; return `${M.flours ? list(M.flours) + ' flour' : `${M.flour} flour`}${M.crops?.length ? `, ${list(M.crops)}` : ''}, ${M.water} water, ${M.salt} salt, ${M.yeast} yeast${M.sugar ? `, ${M.sugar} sugar` : ''}; risen ${M.proof}%, baked ${M.baked}% on ${['', 'low', 'medium', 'high'][M.heat] || 'medium'}`; }
-  keepButton(name, small = true) { const s = this.state, g = this.game, e = S.ensureKitchen(s).book[name]; if (!e) return null; const b = el('button', small ? (e.kept ? 'small primary' : 'small') : null, e.kept ? 'Kept' : small ? 'Keep' : 'Keep this recipe'); b.title = e.kept ? 'Click to let it go' : 'A machine can be set like a recipe you keep'; b.onclick = ev => { ev.preventDefault(); const r = S.keepRecipe(s, name, !e.kept); if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('ui'); g.save(); } this.bookOpen = true; this.refresh(); }; return b; }
+  keepButton(name, small = true) { const s = this.state, g = this.game, e = S.ensureKitchen(s).book[name]; if (!e) return null; const b = el('button', small ? (e.kept ? 'small primary' : 'small') : null, e.kept ? 'Kept' : small ? 'Keep' : 'Keep this recipe'); b.title = e.kept ? 'Click to let it go' : 'A machine can be set like a recipe you keep'; b.onclick = ev => { ev.preventDefault(); const r = S.keepRecipe(s, name, !e.kept); if (r.msg) this.toastRes(r); if (r.ok) { g.sound.play('ui'); g.save(); } this.bookOpen = true; this.refresh(); }; return b; }
   // Build 261: the ones you keep first (for the machines), then the last few you tried
   recipeBook(body, want) {
     const s = this.state, B = S.ensureKitchen(s).book, names = Object.keys(B).filter(n => want(B[n])), kept = names.filter(n => B[n].kept), tried = names.filter(n => !B[n].kept), d = document.createElement('details'); d.className = 'cz-how'; d.open = !!this.bookOpen; d.ontoggle = () => { this.bookOpen = d.open; }; d.innerHTML = `<summary>Recipe book · ${kept.length} kept, ${tried.length} tried</summary>`;
@@ -1451,7 +1453,7 @@ export class UI {
   }
   openMill(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'mill') return; const M = CONFIG.kitchen.mill;
-    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('scoop'); g.save(); } this.refresh(); };
+    const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('scoop'); g.save(); } this.refresh(); };
     this.show('Mill', body => {
       const powered = S.machinePowered(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bakeryLook(S, s, o, 0))); this.help(`Grain in, flour out, one for one: ${M.perHour} an hour while it has power. Each flour keeps the grain it came from, so a grain you bred makes a flour of its own. A belt that ends at it brings it grain; anything else waits on the belt.`); { const st = el('div', 'grow'); top.appendChild(st); this.uiStats(st, [[`${S.grainIn(o)} / ${M.holds}`, 'grain waiting'], [`${S.flourIn(o)}`, 'flour ground'], [powered ? 'On' : 'Off', 'power', powered ? 'good' : 'warn']]); }   /* Build 560 */ body.appendChild(top);
       body.appendChild(el('div', 'pc-sec', `Grain waiting · ${S.grainIn(o)} / ${M.holds}`));
@@ -1480,7 +1482,7 @@ export class UI {
   vkHype(parent, s, perDay) { const c = this.vkCard(parent, 'Hype', 'vk-hype'); const h = S.hypeOf(s); c.appendChild(el('div', 'vk-big', `${h}`)); this.vkMeter(c, h / 100, h >= 60 ? '#f08aa6' : h >= 30 ? '#e8a33a' : '#c9b08a'); c.appendChild(el('small', '', `≈ ${perDay} customers a day`)); return c; }
   openIceTruck() {
     const s = this.state, g = this.game, TK = CONFIG.kitchen.icecream.truck, MK = M.MARKET; if (!s.icecream?.truck) return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Ice cream truck', body => {
       const I = s.icecream, T = I.truck, here = S.atTruck(s, MK), open = M.marketOpen(s), wet = !!S.weatherToday(s)?.rain, hot = !!S.weatherToday(s)?.heat, cpd = Math.round(S.customersPerDay(s, wet, S.seasonIndex(s), hot)), D = I.today?.day === S.dayOf(s) ? I.today : null;
       const top = el('div', 'vk-row'); body.appendChild(top); this.vkHype(top, s, cpd);
@@ -1502,7 +1504,7 @@ export class UI {
   openIceServe(place) {
     const s = this.state, g = this.game, LN = CONFIG.kitchen.icecream.line, freezers = S.storeFreezers;
     const big = (img, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, w, h); return c; };
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show(place === 'truck' ? 'At the hatch' : 'Behind the counter', body => {
       const I = s.icecream, L = S.lineOf(s), mine = L?.place === place ? L.list : [], c = mine[0], show = S.onShow(s, place, freezers), colourOf = n => show.find(f => f.name === n)?.colours?.[0] || null;
       const top = el('div', 'sv-top'); body.appendChild(top);
@@ -1526,7 +1528,7 @@ export class UI {
   // Build 452: the store's counter: who serves, the hype and customers, what is in its freezers and how long it lasts, the day
   openIceStore() {
     const s = this.state, g = this.game, SC = CONFIG.kitchen.icecream.store; if (!s.icecream?.store?.open) return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Ice cream store', body => {
       const I = s.icecream, S0 = I.store, open = M.marketOpen(s), wet = !!S.weatherToday(s)?.rain, hot = !!S.weatherToday(s)?.heat, you = S.behindCounter(s), cpd = Math.round(S.storeCustomersPerDay(s, wet, S.seasonIndex(s), hot)), hands = S.storeHands(s, you), D = I.shopDay?.day === S.dayOf(s) ? I.shopDay : null;
       const top = el('div', 'vk-row'); body.appendChild(top); this.vkHype(top, s, cpd);
@@ -1550,7 +1552,7 @@ export class UI {
   // Build 452: the menu board: what the store sells you, into your pockets at once
   openIceBoard() {
     const s = this.state, g = this.game; if (!s.icecream?.store?.open) return;
-    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('pickup'); g.save(); } this.refresh(); };
+    const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('pickup'); g.save(); } this.refresh(); };
     this.show('The menu board', body => {
       const grid = el('div', 'vk-shop'); body.appendChild(grid);
       for (const b of S.BOARD()) { const c = el('div', 'vk-item'); c.appendChild(itemIcon(b.item, s.species, 56)); c.appendChild(el('div', 'vk-pl', esc(b.name.replace(/ \(.*\)$/, '')))); c.appendChild(el('div', 'vk-price', formatMoney(b.price))); const btn = el('button', 'small primary', 'Buy'); btn.disabled = s.money < b.price; btn.onclick = () => done(S.boardBuy(s, b.id)); c.appendChild(btn); grid.appendChild(c); }
@@ -1560,7 +1562,7 @@ export class UI {
   // Build 450: the ice cream machine: fill it (milk, sugar, fruit by weight), churn it and stop it in the green, take the tubs
   openIceMachine(x, y) {
     const s = this.state, g = this.game, Q = CONFIG.kitchen.icecream, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'icemachine') return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Ice cream machine', body => {
       const ph = S.icePhase(o), n = S.iceBatch(o), H = Q.holds, grain = (o.milk || [])[0]?.species || Object.values(s.species).find(q => q.genome.family === 'grain')?.id;
       const row = el('div', 'vk-row'); body.appendChild(row);
@@ -1584,7 +1586,7 @@ export class UI {
   // the vat, each full turn a stir (the sim still counts them as `cuts`)
   openCheeseVat(x, y) {
     const s = this.state, g = this.game, Q = CONFIG.kitchen.cheese, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'cheesevat') return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Cheese vat', body => {
       const ph = S.vatPhase(s, o), [IX, IT, IW, IB] = VAT_IN;
       const ban = el('div', 'kt-ban'); body.appendChild(ban);
@@ -1592,7 +1594,7 @@ export class UI {
       const hint = el('div', 'kt-state'); body.appendChild(hint);
       const spot = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * VAT_W / r.width, (e.clientY - r.top) * VAT_H / r.height]; };
       let mouse = null, stir = null, flash = 0; const CX = IX + IW / 2, CY = (IT + IB) / 2, angle = m => Math.atan2(m[1] - CY, m[0] - CX);
-      const stirNow = () => { const r = S.vatCut(s, x, y); if (!r.ok) { if (r.msg) this.toast(r.msg); return; } g.sound.play('scoop'); flash = performance.now(); g.save(); label(); };
+      const stirNow = () => { const r = S.vatCut(s, x, y); if (!r.ok) { if (r.msg) this.toastRes(r); return; } g.sound.play('scoop'); flash = performance.now(); g.save(); label(); };
       c.onmousemove = e => { mouse = spot(e); if (stir && (e.buttons & 1)) { const a = angle(mouse); stir.turn += Math.abs(S.turnDelta(stir.a, a)); stir.a = a; if (stir.turn >= 2 * Math.PI) { stirNow(); stir.turn -= 2 * Math.PI; } } };
       c.onmouseleave = () => { mouse = null; stir = null; }; c.onmouseup = () => { stir = null; };
       c.onmousedown = e => { mouse = spot(e); if (ph === 'cut') stir = { a: angle(mouse), turn: 0 }; else if (ph === 'warm') done(S.vatStop(s, x, y), 'switch'); };
@@ -1642,7 +1644,7 @@ export class UI {
       { const I = S.inboxOf(s); if ((s.shop.web?.stage || 0) >= 4 || I.length) { body.appendChild(el('div', 'pc-sec', `Customer service · ${I.length} waiting`)); if (!I.length) body.appendChild(el('div', 'muted', 'No complaints. For now.'));   // Build 416
         for (const m of I) { const box = el('div', 'web-mail'); box.appendChild(el('div', null, `<b>${esc(m.who)}</b> · order ${m.id}<br>“${esc(m.says)}”`)); const rr = el('div', 'web-replies');
           S.COMPLAINTS[m.c].replies.map((rp, j) => [rp, j]).sort((a, b) => ((m.id * 7 + a[1] * 13) % 5) - ((m.id * 7 + b[1] * 13) % 5)).forEach(([[t], j]) => { const b = el('button', 'small', esc(t));   // in an order of its own, so the kind answer is not always first
- b.onclick = () => { const res = S.answerComplaint(s, m.id, j); if (res.msg) this.toast(res.msg); if (res.ok) { g.sound.play('ui'); g.save(); } this.refresh(); }; rr.appendChild(b); }); box.appendChild(rr); body.appendChild(box); } } }
+ b.onclick = () => { const res = S.answerComplaint(s, m.id, j); if (res.msg) this.toastRes(res); if (res.ok) { g.sound.play('ui'); g.save(); } this.refresh(); }; rr.appendChild(b); }); box.appendChild(rr); body.appendChild(box); } } }
       const sold = S.allCrates(s).filter(c => c.sold).sort((a, b) => a.sold.no - b.sold.no);
       body.appendChild(el('div', 'pc-sec', `Bought, to go out · ${sold.length}`));
       if (!sold.length) body.appendChild(el('div', 'muted', 'Nothing waiting.'));
@@ -1658,7 +1660,7 @@ export class UI {
   // Build 417: adverts, at the desk. How it works in two lines, today's totals, each campaign with every number and the
   // last hour's auction on its crop (who bid what, the quality, the place, what a click cost you), a new campaign, the ticker
   adsTab(body) {
-    const s = this.state, g = this.game, AD = CONFIG.online.ads, done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('ui'); g.save(); } this.refresh(); };
+    const s = this.state, g = this.game, AD = CONFIG.online.ads, done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('ui'); g.save(); } this.refresh(); };
     if (!S.adsOpen(s)) { body.appendChild(el('div', 'muted', 'Adverts need a page to send people to: build and publish your page first (Website, stage 1).')); return; }
     const D = S.adsOf(s), pct = v => `${(v * 100).toFixed(1)}%`, m = v => formatMoney(v), sub = this.adSub || 'camps';   // Build 420: three smaller tabs, so none runs long
     { const row = el('div', 'coop-tabs ad-sub'); for (const [k, label] of [['camps', 'Campaigns'], ['funnel', 'Funnel'], ['ups', 'Upgrades']]) { const b = el('button', 'small' + (sub === k ? ' primary' : ''), label); b.disabled = sub === k; b.onclick = () => { this.adSub = k; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
@@ -1732,7 +1734,7 @@ export class UI {
       card.appendChild(el('div', 'ad-up-words', esc(U.words)));
       if (done) { card.appendChild(el('div', 'ad-up-eff', say(U.id, U.v[0], U.v[lv]).replace(/<b>(.*?) → /, '<b>'))); card.appendChild(el('div', 'ad-up-got', '✓ Bought')); continue; }
       card.appendChild(el('div', 'ad-up-eff', say(U.id, U.v[lv], U.v[lv + 1])));
-      const b = el('button', 'small' + (s.money >= U.prices[lv] ? ' primary' : ''), `Buy · ${formatMoney(U.prices[lv])}`); b.onclick = () => { const r = S.buyAdUp(s, U.id); if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('buy'); g.save(); } this.refresh(); }; card.appendChild(b);
+      const b = el('button', 'small' + (s.money >= U.prices[lv] ? ' primary' : ''), `Buy · ${formatMoney(U.prices[lv])}`); b.onclick = () => { const r = S.buyAdUp(s, U.id); if (r.msg) this.toastRes(r); if (r.ok) { g.sound.play('buy'); g.save(); } this.refresh(); }; card.appendChild(b);
     }
   }
   // Build 415: the camera. The crop sits somewhere in view and the right light is new each time: move the frame onto it
@@ -1749,13 +1751,13 @@ export class UI {
     mv(-1, 0, '◀'); mv(0, -1, '▲'); mv(0, 1, '▼'); mv(1, 0, '▶'); body.appendChild(row);
     const lr = el('div', 'web-field'); lr.appendChild(el('span', null, 'Light')); const sl = document.createElement('input'); sl.type = 'range'; sl.min = 0; sl.max = 100; sl.value = Sh.light; sl.oninput = () => { Sh.light = +sl.value; }; sl.onchange = () => this.refresh(); lr.appendChild(sl); body.appendChild(lr);
     body.appendChild(el('div', 'muted', 'Centre the crop in the white corners and set the light so it looks true: not dark, not washed out.'));
-    const act = el('div', 'coop-row'), take = el('button', 'primary', 'Take the photo'); take.onclick = () => { const r = S.takePhoto(s, Sh.shot, Sh.cx, Sh.cy, Sh.light); if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('register'); g.save(); } this.photoShot = null; this.refresh(); };
+    const act = el('div', 'coop-row'), take = el('button', 'primary', 'Take the photo'); take.onclick = () => { const r = S.takePhoto(s, Sh.shot, Sh.cx, Sh.cy, Sh.light); if (r.msg) this.toastRes(r); if (r.ok) { g.sound.play('register'); g.save(); } this.photoShot = null; this.refresh(); };
     const back = el('button', 'small', 'Back'); back.onclick = () => { this.photoShot = null; this.refresh(); }; act.append(take, back); body.appendChild(act);
   }
   // Build 408: the website, at the desk. Your shop's page as a buyer sees it; the stage being built and its design work (for
   // the first, the banner: a name typed, two colours, a logo); then the next stage to buy, with what it does to the numbers
   webTab(body) {
-    const s = this.state, g = this.game, OL = CONFIG.online, W = S.webOf(s), P = W.page, C = OL.webColours, done = r => { if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('register'); g.save(); } this.refresh(); };
+    const s = this.state, g = this.game, OL = CONFIG.online, W = S.webOf(s), P = W.page, C = OL.webColours, done = r => { if (r.msg) this.toastRes(r); if (r.ok) { g.sound.play('register'); g.save(); } this.refresh(); };
     if (this.photoShot) { this.cameraView(body); return; }   // Build 415: the camera, taking a crop's photo
     const page = el('div', 'web-page'), slug = S.webAddress(s);
     page.appendChild(el('div', 'web-bar', `<i></i><i></i><i></i><span>www.${esc(slug)}.farm</span>`));
@@ -1799,7 +1801,7 @@ export class UI {
       const R = s.shop.reviews, F = P.featured || [], on = r0 => F.some(f => f.who === r0.who && f.text === r0.text && f.day === r0.day);
       body.appendChild(el('div', 'pc-sec', `Reviews on show · ${F.length} / ${CONFIG.online.feature}`));
       if (!R.length) body.appendChild(el('div', 'muted', 'No reviews yet: deliver some orders.'));
-      [...R.keys()].reverse().slice(0, 10).forEach(i => { const r0 = R[i], row = el('div', 'pc-row shop-row web-stage', `<span><b>${'★'.repeat(r0.stars)}${'☆'.repeat(5 - r0.stars)}</b> ${esc(r0.who || '')}<small>“${esc(r0.text || '')}” · day ${r0.day}</small></span>`), b = el('button', 'small' + (on(r0) ? ' primary' : ''), on(r0) ? 'On show' : 'Show it'); b.onclick = () => { const res = S.featureReview(s, i); if (res.msg) this.toast(res.msg); g.save(); this.refresh(); }; row.appendChild(b); body.appendChild(row); });
+      [...R.keys()].reverse().slice(0, 10).forEach(i => { const r0 = R[i], row = el('div', 'pc-row shop-row web-stage', `<span><b>${'★'.repeat(r0.stars)}${'☆'.repeat(5 - r0.stars)}</b> ${esc(r0.who || '')}<small>“${esc(r0.text || '')}” · day ${r0.day}</small></span>`), b = el('button', 'small' + (on(r0) ? ' primary' : ''), on(r0) ? 'On show' : 'Show it'); b.onclick = () => { const res = S.featureReview(s, i); if (res.msg) this.toastRes(res); g.save(); this.refresh(); }; row.appendChild(b); body.appendChild(row); });
     }
     const N = S.webNext(s);
     body.appendChild(el('div', 'pc-sec', 'Stages'));
@@ -1810,7 +1812,7 @@ export class UI {
   }
   openChurn(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'churn') return; const C = CONFIG.kitchen.churn;
-    const done = (r, snd = 'scoop') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'scoop') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Butter churn', body => {
       const powered = S.machinePowered(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bakeryLook(S, s, o, 0))); this.help(`Milk in, butter out: ${C.per} bottles make a block every ${C.mins / 60 === 1 ? 'hour' : C.mins / 60 + ' hours'} while it has power, worth ${C.mult}× the milk. Butter keeps a few days, far longer in the fridge. It goes in a dough at the mixing bowl, or wrapped in butter paper it sells by the van. A belt leading away takes the blocks to a packer or a mixer.`); { const st = el('div', 'grow'); top.appendChild(st); this.uiStats(st, [[`${S.churnMilk(o)} / ${C.holds}`, 'milk'], [`${S.churnButter(o)}`, 'butter'], [o.off ? 'Off' : powered ? 'On' : 'No power', 'power', !o.off && powered ? 'good' : 'warn']]); }   /* Build 560 */ body.appendChild(top);
       body.appendChild(el('div', 'pc-sec', `Milk · ${S.churnMilk(o)} / ${C.holds}`));
@@ -1828,7 +1830,7 @@ export class UI {
   openCrock(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'crock') return; const C = CONFIG.kitchen.crock;
     this.show('Yeast crock', body => {
-      const done = (r, snd = 'switch') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+      const done = (r, snd = 'switch') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
       const st = S.crockStage(o), fruit = (o.fruit || []).reduce((a, it) => a + it.qty, 0), pressed = o.pressed || 0, step = st === 'live' ? 4 : st === 'strain' ? 3 : st === 'ferment' ? 2 : pressed >= C.presses ? 1 : 0;
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bakeryLook(S, s, o, 0), 7));
       const steps = el('div', 'kt-steps grow'); [['Mash', `${C.fruit} sweet fruit, pressed to pulp: wild yeast lives on their skins`], ['Water', `${C.water} cups from the can, and the lid goes on`], ['Ferment', 'Two nights: the yeast eats the fruit\'s sugar'], ['Strain', 'The pulp comes out for the compost'], ['Grow', 'Sugar and water; it grows as long as some is left in']].forEach(([h, t], i) => steps.appendChild(el('div', 'kt-step' + (i === step ? ' on' : i < step ? ' done' : ''), `<b>${i + 1}</b><span><b>${h}</b> ${t}</span>`))); top.appendChild(steps); body.appendChild(top);
@@ -1858,7 +1860,7 @@ export class UI {
   openBowl(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'bowl') return; const BW = CONFIG.kitchen.bowl;
     this.show('Mixing bowl', body => {
-      const done = (r, snd = 'switch') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+      const done = (r, snd = 'switch') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
       const B = S.breadOf(o), n = S.doughIn(o), kn = o.knead || 0, open = !kn, up = kn >= 100, J0 = S.judgeBread(s, o), best = S.ensureKitchen(s).book[J0.name]?.mix;
       const ban = el('div', 'kt-ban'); body.appendChild(ban);
       const row = el('div', 'kt-row'), left = el('div', 'kt-left'), right = el('div', 'kt-right'); row.append(left, right); body.appendChild(row);
@@ -1906,7 +1908,7 @@ export class UI {
   openOven(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'oven') return; const OV = CONFIG.kitchen.oven;
     this.show('Oven', body => {
-      const done = (r, snd = 'switch') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+      const done = (r, snd = 'switch') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
       const jd = t => t.pie ? S.judgePie(s, t) : S.judgeBread(s, t), unit = t => t?.pie ? ['pie', 'pies', 'box', 'boxes'] : ['bag', 'bags', 'bag', 'bags'];   // Build 294: a pie is judged as a pie, and boxed
       const powered = S.machinePowered(s, x, y), d = o.tray, B = d && S.breadOf(d), name = d && jd(d).name, best = name && S.ensureKitchen(s).book[name]?.mix;
       const ban = el('div', 'kt-ban'); body.appendChild(ban);
@@ -1935,7 +1937,7 @@ export class UI {
   // Build 242: the dispatch crate: what waits for the grocer's van, and your jars to put in
   openDispatch(x, y) {
     const s = this.state, g = this.game, t = s.world.tiles[y * s.world.w + x], o = t.obj; if (!o || o.kind !== 'dispatch') return;
-    const done = r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play('drop'); g.save(); } this.refresh(); };
+    const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('drop'); g.save(); } this.refresh(); };
     this.show('Dispatch crate', body => {
       const hd = el('div', 'kt-van'); const c = document.createElement('canvas'); c.width = 84; c.height = 54; const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(vanSprite(), 0, 0, 84, 54); hd.appendChild(c);
       hd.appendChild(el('div', 'grow', `<b>The grocer's van</b><br><span class="muted">Comes each evening for what is in the crate.</span>`)); this.help(`Comes each evening and takes every jar and bag in your dispatch crates, under your label, ${esc(S.labelOf(s))}. Each dish is its own line: the first ${CONFIG.kitchen.demand.full} of each at full price. Past that he still pays what went into a dish, plus ${Math.round(CONFIG.kitchen.demand.steps[0] * 100)}% of the margin on top, then ${Math.round(CONFIG.kitchen.demand.steps[1] * 100)}%: cooking never sells below its ingredients, it just earns less once he has plenty of one dish. The fresher it is the more it pays, and it won't have Poor food at all. It never takes crops: those go on the truck.</span>`);   /* Build 560 */ body.appendChild(hd);
@@ -1955,7 +1957,7 @@ export class UI {
       const v = S.filterView(s, x, y), name = d => S.DIR_WORD[d][0].toUpperCase() + S.DIR_WORD[d].slice(1), word = oo => `${name(oo.dir)}${oo.sink ? ', into the ' + oo.sink : ''}`;
       if (!v?.two) { body.appendChild(el('div', 'muted', esc(v?.why || 'It needs belt leading away on two sides.'))); return; }
       if (v.still) body.appendChild(el('div', 'pc-note', esc(S.beltStill(s, x, y) + ' You can set it up now; it sorts once the belt runs.')));
-      const done = r => { if (r?.msg) this.toast(r.msg); g.sound.play('switch'); g.save(); this.refresh(); };
+      const done = r => { if (r?.msg) this.toastRes(r); g.sound.play('switch'); g.save(); this.refresh(); };
       if (!v.two.some(oo => oo.dir === this.filterSide)) this.filterSide = v.two[0].dir;
       this.help('Each way takes what it names. What neither names goes the way marked Everything else. Name the same thing on both ways and they take turns, half each. A full way waits.');   /* Build 560 */   // Build 246: grouped and tidied
       const cols = el('div', 'flt-cols');
@@ -2007,7 +2009,7 @@ export class UI {
       if (o.doing && !powered) left.appendChild(el('div', 'pc-note warn', o.off ? 'Paused: switched off.' : 'Paused: no power.'));   // Build 207
       left.appendChild(el('div', 'pc-sec', `Going out · ${S.heldCount(o.out)} / ${D.output}`));   // Build 210: was 'On the tray'
       left.appendChild(el('div', 'pc-note', S.dryerOuts(s, x, y).length ? 'What comes out: dried crops, and what rode through. A belt leads on, so it goes straight onto it.' : 'No belt leads on from it, so what comes out waits here: click to take it.'));
-      const tray = el('div', 'pslots'); if (!o.out?.length) tray.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else for (const it of o.out) { const sl = this.pslot(S.pileItem(it), s.species, { cls: 'ready' }); sl.title = 'Click to take them'; sl.onclick = () => { const r = S.takeHeld(s, x, y); if (r.msg) this.toast(r.msg); if (r.float) { g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.sound.play('scoop'); } this.refresh(); }; tray.appendChild(sl); } left.appendChild(tray);
+      const tray = el('div', 'pslots'); if (!o.out?.length) tray.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else for (const it of o.out) { const sl = this.pslot(S.pileItem(it), s.species, { cls: 'ready' }); sl.title = 'Click to take them'; sl.onclick = () => { const r = S.takeHeld(s, x, y); if (r.msg) this.toastRes(r); if (r.float) { g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.sound.play('scoop'); } this.refresh(); }; tray.appendChild(sl); } left.appendChild(tray);
       const details = el('div', 'details'); setDetails(details, `<div class="pc-name">${esc(D.name || 'Dryer')}</div><div class="facts"><div><i>A batch</i><b>${D.batch} of one kind</b></div><div><i>Holds</i><b>${D.holds} on top, ${D.output} going out</b></div><div><i>Takes</i><b>${D.baseHours}–${D.baseHours + D.skinHours} h</b><small>longer for thick skins</small></div><div><i>Dried price</i><b>×${CONFIG.dried.base.toFixed(1)} to ×${(CONFIG.dried.base + CONFIG.dried.sugar).toFixed(1)}</b><small>sweeter crops dry dearer</small></div></div><div class="pc-note">In a belt line it takes the crops worth drying and lets the rest ride through. It runs through the night. Dried goods are their own line at the truck, so the first of each sell at full price again.</div>`);   // Build 241: one fact a line, label over value
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
       { const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.style.marginBottom = '6px'; sw.onclick = () => { S.toggleMachine(s, x, y); g.sound.play('switch'); this.refresh(); }; body.appendChild(sw); }
@@ -2016,7 +2018,7 @@ export class UI {
       s.inventory.slots.forEach((it, i) => {
         if (it?.kind !== 'crop') return; any = true; const sp = s.species[it.species];
         const sl = this.pslot(it, s.species); sl.title = `Dries to ${formatMoney(salePrice(s, { ...it, kind: 'product', product: 'dried' }))} each in ${dryHours(sp).toFixed(1)} h. Click to load, shift-click for the stack.`;
-        sl.dataset.hold = 1; sl.onclick = e => { const r = e.shiftKey ? S.loadDryer(s, i, x, y) : S.loadDryer(s, i, x, y, 1); if (r.msg) this.toast(r.msg); else g.sound.play('rackPlace'); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = e => { const r = e.shiftKey ? S.loadDryer(s, i, x, y) : S.loadDryer(s, i, x, y, 1); if (r.msg) this.toastRes(r); else g.sound.play('rackPlace'); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'No crops in your pockets. Sweet, thin-skinned ones dry best.'));
@@ -2031,8 +2033,8 @@ export class UI {
     this.show(P.name, body => {
       const row = el('div', 'station-row'); const left = el('div');
       const ns = (o.seeds || []).reduce((a, p) => a + p.qty, 0), nb = (o.bags || []).reduce((a, p) => a + p.qty, 0);
-      left.appendChild(el('div', 'pc-sec', `Seed box · ${ns} / ${C.seeds}`)); const sg = el('div', 'pslots'); if (!o.seeds?.length) sg.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else o.seeds.forEach((p, i) => { const sl = this.pslot({ kind: 'seed', species: p.species, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'seeds', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; sg.appendChild(sl); }); left.appendChild(sg);   // Build 186: click one to take it back
-      left.appendChild(el('div', 'pc-sec', `Fertiliser · ${nb} / ${C.bags}`)); const bg = el('div', 'pslots'); if (!o.bags?.length) bg.appendChild(this.pslot(null, s.species, { hint: 'none' })); else o.bags.forEach((p, i) => { const sl = this.pslot({ kind: 'fert', fert: p.fert, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'bags', i }); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; bg.appendChild(sl); }); left.appendChild(bg);
+      left.appendChild(el('div', 'pc-sec', `Seed box · ${ns} / ${C.seeds}`)); const sg = el('div', 'pslots'); if (!o.seeds?.length) sg.appendChild(this.pslot(null, s.species, { hint: 'empty' })); else o.seeds.forEach((p, i) => { const sl = this.pslot({ kind: 'seed', species: p.species, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'seeds', i }); if (r.msg) this.toastRes(r); else g.sound.play('scoop'); this.refresh(); }; sg.appendChild(sl); }); left.appendChild(sg);   // Build 186: click one to take it back
+      left.appendChild(el('div', 'pc-sec', `Fertiliser · ${nb} / ${C.bags}`)); const bg = el('div', 'pslots'); if (!o.bags?.length) bg.appendChild(this.pslot(null, s.species, { hint: 'none' })); else o.bags.forEach((p, i) => { const sl = this.pslot({ kind: 'fert', fert: p.fert, qty: p.qty }, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = () => { const r = S.unloadPlanter(s, x, y, { pile: 'bags', i }); if (r.msg) this.toastRes(r); else g.sound.play('scoop'); this.refresh(); }; bg.appendChild(sl); }); left.appendChild(bg);
       if (!o.crop && o.seeds?.[0]) o.crop = o.seeds[0].species;   // a planter loaded before Build 181 keeps the seeds it holds
       left.appendChild(el('div', 'pl-crop', o.crop && s.species[o.crop] ? `Refills with <b>${esc(s.species[o.crop].name)}</b> seeds from the chests on its power line. Load another kind to change it.` : 'Refills with nothing yet: load some seeds by hand and it keeps that crop, topping up from the chests on its power line.'));   // Build 231
       { const kinds = S.planterFertKinds(s, x, y), cur = o.fertOnly, fx = el('div', 'pl-fert');   // Build 230: which bags it takes from the chests on its line
@@ -2045,13 +2047,13 @@ export class UI {
       const btns = el('div'); btns.style.marginTop = '6px'; const pb = el('button', 'small primary', 'Planting plan (P)'); pb.style.marginRight = '6px'; pb.onclick = () => this.openPlan([{ x, y }]); btns.appendChild(pb);
       const sw = el('button', 'small', o.off ? 'Switch on' : 'Switch off'); sw.onclick = () => { S.toggleMachine(s, x, y); g.sound.play('switch'); this.refresh(); }; btns.appendChild(sw);
       { const pk = S.stackedOf(t, 'picker'); if ((pk?.level || 0) >= 1) { const b = el('button', 'small', pk.peak ? 'Picker: pick when grown' : 'Picker: wait for the peak'); b.style.marginLeft = '6px'; b.onclick = () => { S.togglePeak(s, x, y); g.sound.play('switch'); this.refresh(); }; btns.appendChild(b); } }   // Build 352: the picker on the same tower
-      if (ns + nb) { const back = el('button', 'small', 'Take it all back'); back.style.marginLeft = '6px'; back.onclick = () => { const r = S.unloadPlanter(s, x, y); if (r.msg) this.toast(r.msg); else g.sound.play('scoop'); this.refresh(); }; btns.appendChild(back); }
+      if (ns + nb) { const back = el('button', 'small', 'Take it all back'); back.style.marginLeft = '6px'; back.onclick = () => { const r = S.unloadPlanter(s, x, y); if (r.msg) this.toastRes(r); else g.sound.play('scoop'); this.refresh(); }; btns.appendChild(back); }
       left.appendChild(btns);
       const details = el('div', 'details'); setDetails(details, `<div class="pc-name">${esc(P.name)}</div><div class="pc-row"><span>Reach</span><span>the ${(2 * P.radius + 1) ** 2 - 1} beds around it</span></div><div class="pc-row"><span>Plants</span><span>${P.perHour} empty beds an hour</span></div><div class="pc-row"><span>Power</span><span>${P.power}</span></div><div class="pc-note">${o.off ? 'Switched off.' : S.machinePowered(s, x, y) ? 'Running.' : S.linePowered(s, x, y) ? 'No power: the generator runs all it can.' : 'Dead: no generator on this line.'} It plants the seed it holds in any empty bed in reach, working fertiliser in first when it has some. A bed with a plant in it only gets fertiliser, when it has none (a regrowing crop just picked).</div>`);
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
       body.appendChild(el('div', 'pc-sec', 'Your seeds and fertiliser · click to load, shift-click for the stack · click one in the planter to take it back'));
       const grid = el('div', 'pslots'); let any = false;
-      s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'seed' && it?.kind !== 'fert') return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = e => { const was = o.crop, r = S.loadPlanter(s, i, x, y, e.shiftKey ? Infinity : 1); if (r.msg) this.toast(r.msg); else { g.sound.play('rackPlace'); if (o.crop && o.crop !== was) this.toast(`This planter now refills with ${s.species[o.crop]?.name || 'that seed'} from the chests on its line.`); } this.refresh(); }; grid.appendChild(sl); });   // Build 231: say so when its crop changes
+      s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'seed' && it?.kind !== 'fert') return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.dataset.hold = 1; sl.onclick = e => { const was = o.crop, r = S.loadPlanter(s, i, x, y, e.shiftKey ? Infinity : 1); if (r.msg) this.toastRes(r); else { g.sound.play('rackPlace'); if (o.crop && o.crop !== was) this.toast(`This planter now refills with ${s.species[o.crop]?.name || 'that seed'} from the chests on its line.`); } this.refresh(); }; grid.appendChild(sl); });   // Build 231: say so when its crop changes
       if (!any) grid.appendChild(el('div', 'muted', 'No seeds or fertiliser in your pockets.'));
       body.appendChild(grid);
     }, 'planter');
@@ -2067,8 +2069,8 @@ export class UI {
         const sl = this.pslot(it, s.species, { hint: hintWord ? `${hintWord} ${i + 1}` : '', cls: it?.kind === 'tool' ? 'locked' : '', hover: true });
         sl.dataset.inv = key; sl.dataset.i = i;
         if (it) {
-          sl.onclick = () => { if (dragged) { dragged = false; return; } const r = S.moveSome(s, inv, i, other, Infinity); if (r.msg) this.toast(r.msg); else this.game.sound.play(barrow && other === chest ? 'drop' : 'move'); this.refresh(); };
-          sl.oncontextmenu = e => { e.preventDefault(); const r = S.moveSome(s, inv, i, other, 1); if (r.msg) this.toast(r.msg); else this.game.sound.play(barrow && other === chest ? 'drop' : 'move'); this.refresh(); };
+          sl.onclick = () => { if (dragged) { dragged = false; return; } const r = S.moveSome(s, inv, i, other, Infinity); if (r.msg) this.toastRes(r); else this.game.sound.play(barrow && other === chest ? 'drop' : 'move'); this.refresh(); };
+          sl.oncontextmenu = e => { e.preventDefault(); const r = S.moveSome(s, inv, i, other, 1); if (r.msg) this.toastRes(r); else this.game.sound.play(barrow && other === chest ? 'drop' : 'move'); this.refresh(); };
           if (it.kind !== 'tool') sl.onmousedown = e => { if (e.button !== 0) return; e.preventDefault(); drag = { inv, i, sl, x0: e.clientX, y0: e.clientY, ghost: null, live: false }; };
         }
         g.appendChild(sl);
@@ -2155,7 +2157,7 @@ export class UI {
       if (s.truck) { const gb = el('button', 'small', 'How the truck works'); gb.onclick = () => this.openTruckGuide(); body.appendChild(gb); const cb = el('button', 'small', 'Contracts'); cb.onclick = () => this.openContracts(); body.appendChild(cb); }   // Build 199: and the contracts
       if (s.truck && g.demo) {   // model farm only: try each size without buying it
         const tr = el('div', 'pc-sec amt-row'); tr.appendChild(el('span', null, 'Model farm · try a truck: '));
-        CONFIG.truck.tiers.forEach((tier, i) => { const b = el('button', (s.truck.level || 0) === i ? 'primary small' : 'small', tier.name.replace(' truck', '')); b.onclick = () => { const r = S.demoTruck(s, i); this.toast(r.msg); g.sound.play('stake'); this.refresh(); }; tr.appendChild(b); });
+        CONFIG.truck.tiers.forEach((tier, i) => { const b = el('button', (s.truck.level || 0) === i ? 'primary small' : 'small', tier.name.replace(' truck', '')); b.onclick = () => { const r = S.demoTruck(s, i); this.toastRes(r); g.sound.play('stake'); this.refresh(); }; tr.appendChild(b); });
         body.appendChild(tr);
       }
       const amt = this.crateAmount || 1;
@@ -2169,7 +2171,7 @@ export class UI {
         const each = it.kind === 'crop' ? salePrice(s, it) : S.secondHand(it);
         sl.onmouseenter = e => { card(e); setDetails(details, `<div class="pc-name${sp ? ' tier-' + sp.tier : ''}">${esc(itemName(it, s.species))}</div><div class="pc-row"><span>${it.kind === 'crop' ? 'Each' : 'Second-hand, each'}</span><span>${formatMoney(each)}</span></div><div class="pc-row"><span>Stack</span><span>${formatMoney(each * it.qty)}</span></div>${it.kind === 'crop' ? '' : `<div class="pc-note">The cart buys it back at half the list price of ${formatMoney(S.listPrice(it))}.</div>`}`); };
         sl.onmouseleave = () => { uncard(); setDetails(details, sum()); };
-        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putInCrate(s, i, amt === 'all' ? Infinity : amt); this.toast(r.msg); this.refresh(); };
+        sl.dataset.hold = 1; sl.onclick = () => { const r = S.putInCrate(s, i, amt === 'all' ? Infinity : amt); this.toastRes(r); this.refresh(); };
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to sell. Harvest something first. A machine in a pocket sells second-hand.'));
@@ -2203,7 +2205,7 @@ export class UI {
       const btns = el('div', 'pc-sec amt-row'); const gb = el('button', 'small', 'How the truck works'); gb.onclick = () => this.openTruckGuide(); btns.appendChild(gb); const cb = el('button', 'small', 'Contracts'); cb.onclick = () => this.openContracts(); btns.appendChild(cb); body.appendChild(btns);
       if (g.demo) {   // model farm only: try each size without buying it
         const tr = el('div', 'pc-sec amt-row'); tr.appendChild(el('span', null, 'Model farm · try a truck: '));
-        CONFIG.truck.tiers.forEach((tier, i) => { const b = el('button', (s.truck.level || 0) === i ? 'primary small' : 'small', tier.name.replace(' truck', '')); b.onclick = () => { const r = S.demoTruck(s, i); this.toast(r.msg); g.sound.play('stake'); this.refresh(); }; tr.appendChild(b); });
+        CONFIG.truck.tiers.forEach((tier, i) => { const b = el('button', (s.truck.level || 0) === i ? 'primary small' : 'small', tier.name.replace(' truck', '')); b.onclick = () => { const r = S.demoTruck(s, i); this.toastRes(r); g.sound.play('stake'); this.refresh(); }; tr.appendChild(b); });
         body.appendChild(tr);
       }
     }, 'truck');
@@ -2243,7 +2245,7 @@ export class UI {
       for (const c of C.active) {
         const r = el('div', 'cat-row'), left = Math.max(0, c.due - day + 1), got = c.delivered, waiting = on.get(c.id) || 0;
         r.appendChild(el('div', 'grow', `${c.bulk ? '<span class="ct-bulk">BULK</span> ' : ''}<b>${esc(c.buyer)}</b> wants ${esc(S.specText(s, c))}<br><span class="ct-bar"><i class="done" style="width:${Math.min(100, got / c.qty * 100)}%"></i><i class="wait" style="width:${Math.min(100 - got / c.qty * 100, waiting / c.qty * 100)}%"></i></span> ${got} delivered${waiting ? `, ${waiting} on the pallet` : ''} of ${c.qty}<br><span class="muted">${left ? `By day ${c.due}: ${left === 1 ? 'tonight is the last pickup' : left + ' pickups left'}` : 'Due tonight'} · paid ${formatMoney(c.paid)} so far · miss it: −${formatMoney(S.forfeitOf(c))}</span>`));
-        const b = el('button', 'small', 'Give up'); b.onclick = () => { if (b.dataset.sure) { const res = S.giveUpContract(s, c.id); this.toast(res.msg); g.save(); this.refresh(); } else { b.dataset.sure = 1; b.textContent = `Pay ${formatMoney(S.forfeitOf(c))}?`; } };
+        const b = el('button', 'small', 'Give up'); b.onclick = () => { if (b.dataset.sure) { const res = S.giveUpContract(s, c.id); this.toastRes(res); g.save(); this.refresh(); } else { b.dataset.sure = 1; b.textContent = `Pay ${formatMoney(S.forfeitOf(c))}?`; } };
         r.appendChild(b); body.appendChild(r);
       }
       if (C.wanted) {   // Build 201: the wanted notice: breed for it, then take it
@@ -2251,7 +2253,7 @@ export class UI {
         body.appendChild(el('div', 'pc-sec', `Wanted · pinned till day ${w.until}`));
         r.appendChild(el('div', 'grow', `<b>${esc(w.buyer)}</b> wants ${esc(S.specText(s, w))}, ${w.days} days once taken<br><span class="muted">Pays ×${w.premium} full price, +${pct(K.bonus)}% when filled: about ${formatMoney(S.contractValue(w))}</span><br>${fit.length ? `<span class="ok">Fits now: ${esc(fit.slice(0, 3).map(f => f.name).join(', '))}</span>` : `<span class="muted">Nothing you grow is this yet. ${S.wantedHalves(s, w).map(([h, ns]) => `${esc(h)}: ${ns.length ? esc(ns.join(', ')) : 'none'}`).join(' · ')}</span>`}`));
         const b = el('button', fit.length && running < slots ? 'primary small' : 'small', 'Take it'); b.disabled = !fit.length || running >= slots; b.title = !fit.length ? 'Breed a variety that fits first' : running >= slots ? 'No free slot' : '';
-        b.onclick = () => { const res = S.acceptContract(s, w.id); this.toast(res.msg); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); };
+        b.onclick = () => { const res = S.acceptContract(s, w.id); this.toastRes(res); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); };
         r.appendChild(b); body.appendChild(r);
       }
       {   // Build 237: the bulk order
@@ -2260,7 +2262,7 @@ export class UI {
         if (bk) { const r = el('div', 'cat-row bulk');
           r.appendChild(el('div', 'grow', `<span class="ct-bulk">BULK</span> <b>${esc(bk.buyer)}</b> wants ${esc(S.specText(s, bk))} within ${bk.days} days<br><span class="muted">About ${Math.round(bk.qty / bk.nightly)} nights of what you sell of it (~${Math.round(bk.nightly)} a night). ${formatMoney(S.contractValue(bk))} at full price, +${pct(B.bonus)}% when filled: <b class="ok">${formatMoney(S.contractValue(bk) * (1 + B.bonus))}</b>. Short at the end: ${pct(K.forfeit)}% of what's missing. It takes no contract slot.</span>`));
           const b = el('button', mine ? 'small' : 'primary small', 'Take it'); b.disabled = !!mine; b.title = mine ? 'One bulk order at a time' : '';
-          b.onclick = () => { const res = S.acceptContract(s, bk.id); this.toast(res.msg); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); }; r.appendChild(b); body.appendChild(r); }
+          b.onclick = () => { const res = S.acceptContract(s, bk.id); this.toastRes(res); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); }; r.appendChild(b); body.appendChild(r); }
         else body.appendChild(el('div', 'muted', !S.bulkOpen(s) ? `Bulk orders come once you have filled ${B.after} contracts (${C.done} so far): a wholesaler wants ${B.nights[0]} to ${B.nights[1]} nights of a crop you sell, paid in full with ${pct(B.bonus)}% on top.` : mine ? 'Yours is running above. The next goes up once it is done.' : 'None up just now: one goes up when a crop you grow sells enough each night to fill one. They come and go every few days.'));
       }
       body.appendChild(el('div', 'pc-sec', `Offers · new ones come each morning, each stays ${K.offerDays} days`));
@@ -2270,7 +2272,7 @@ export class UI {
         r.appendChild(el('div', 'grow', `<b>${esc(o.buyer)}</b> wants ${esc(S.specText(s, o))} within ${o.days} days<br><span class="muted">About ${formatMoney(S.contractValue(o))} at full price, +${pct(K.bonus)}% when filled · ${fit.length ? 'Fits: ' + esc(fit.slice(0, 4).map(f => f.name).join(', ')) + (fit.length > 4 ? ` and ${fit.length - 4} more` : '') : 'Fits nothing you know yet'} · pinned till day ${o.until}</span>`));
         const b = el('button', running < slots ? 'primary small' : 'small', 'Take it'); b.disabled = running >= slots;
         b.title = b.disabled ? 'No free slot: fill or give up one first' : '';
-        b.onclick = () => { const res = S.acceptContract(s, o.id); this.toast(res.msg); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); };
+        b.onclick = () => { const res = S.acceptContract(s, o.id); this.toastRes(res); if (res.ok) { g.sound.play('stake'); g.save(); } this.refresh(); };
         r.appendChild(b); body.appendChild(r);
       }
       const tb = el('button', 'small', 'The truck'); tb.onclick = () => this.openCrate(); body.appendChild(tb);
@@ -2504,7 +2506,7 @@ export class UI {
       const t = m.today;
       if (!S.stallOpen(s)) { body.appendChild(el('div', 'pc-note warn', esc(M.STALL_LOCKED() + '.'))); body.appendChild(el('div', 'muted', 'With a licence you set your own prices, bargain with shoppers and sell far more of a kind at a good price than the cart takes. The merchants round the square sell to you either way.')); return; }   // Build 237
       { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : M.feePaid(s) ? 'Open the stall' : `Open the stall · ${formatMoney(M.pitchFee(s))} pitch`); ob.title = 'The pitch fee is paid the first time you open each day'; ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
-        ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('drop'); this.refresh(); };
+        ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toastRes(r); return; } g.sound.play('drop'); this.refresh(); };
         const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob);
         body.appendChild(top); }
       { // Build 133: reputation and the crowd, and what is drawing it
@@ -2539,13 +2541,13 @@ export class UI {
           const amt = this.stallAmount || 'all', ar = el('div', 'amt-row'); ar.appendChild(el('span', null, 'How many '));
           for (const n of [1, 5, 10, 'all']) { const bb = el('button', n === amt ? 'primary small' : 'small', String(n)); bb.onclick = () => { this.stallAmount = n; this.refresh(); }; ar.appendChild(bb); }
           const n = amt === 'all' ? it.qty : Math.min(it.qty, amt), put = el('button', 'primary put-out', `Put out ${n}`); put.style.marginLeft = '8px';
-          put.onclick = () => { const r = M.stock(s, this.stallPick, amt === 'all' ? Infinity : amt); if (r.msg) this.toast(r.msg); else g.sound.play('drop'); if (!s.inventory.slots[this.stallPick]) this.stallPick = null; this.refresh(); };
+          put.onclick = () => { const r = M.stock(s, this.stallPick, amt === 'all' ? Infinity : amt); if (r.msg) this.toastRes(r); else g.sound.play('drop'); if (!s.inventory.slots[this.stallPick]) this.stallPick = null; this.refresh(); };
           ar.appendChild(put); body.appendChild(ar);
         } else body.appendChild(el('div', 'muted', 'Click a stack in your pockets to price it.'));
       }
       body.appendChild(el('div', 'pc-sec', `On the counter · ${M.counterCount(s)} <span class="muted">· click to take back</span>`));
       const grid = el('div', 'pslots');
-      m.counter.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: 'empty', hover: true }); if (it) sl.dataset.hold = 1; sl.onclick = () => { const r = M.takeBack(s, i); if (r.msg) this.toast(r.msg); else g.sound.play('move'); this.refresh(); }; grid.appendChild(sl); });
+      m.counter.slots.forEach((it, i) => { const sl = this.pslot(it, s.species, { hint: 'empty', hover: true }); if (it) sl.dataset.hold = 1; sl.onclick = () => { const r = M.takeBack(s, i); if (r.msg) this.toastRes(r); else g.sound.play('move'); this.refresh(); }; grid.appendChild(sl); });
       body.appendChild(grid);
       // Build 131: your prices. One tag per kind of thing on the counter, set with a slider; its worth beside it
       const kinds = new Map(); m.counter.slots.forEach(it => { if (it && !kinds.has(itemKey(it))) kinds.set(itemKey(it), it); });
@@ -2602,7 +2604,7 @@ export class UI {
         const per = o.item?.qty > 1 && (o.item.kind === 'crop' || o.item.kind === 'product') ? `<small>${formatMoney(Math.round(ask / o.item.qty * 100) / 100)} each</small>` : '';   // Build 159: a bunch's price, and what that is for one
         row.appendChild(el('div', 'cat-price', (ask < o.price ? `<s class="muted">${formatMoney(o.price)}</s> ${formatMoney(ask)}` : formatMoney(o.price)) + per));
         const b = el('button', s.money >= ask && !out ? 'primary' : null, 'Buy'); b.disabled = s.money < ask || out;
-        b.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } paid(r); this.haggleOpen = null; this.refresh(); };
+        b.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toastRes(r); return; } paid(r); this.haggleOpen = null; this.refresh(); };
         const btns = el('div', 'cat-btns'); btns.appendChild(b); row.appendChild(btns);   // Build 393: Buy over Haggle, one column, so a narrow window never drops Haggle under the icon
         const hb = el('button', this.haggleOpen === o.id ? 'small primary' : 'small', d?.agreed ? 'Agreed' : 'Haggle'); hb.disabled = out; hb.onclick = () => { this.haggleOpen = this.haggleOpen === o.id ? null : o.id; this.haggleLine = ''; this.refresh(); }; btns.appendChild(hb);
         if (this.haggleOpen === o.id) {   // the bargaining strip
@@ -2614,10 +2616,10 @@ export class UI {
             const v = Math.min(ask, Math.max(lo, (this.haggleVal ?? Math.round(ask * 0.8 * 100) / 100))), sl = el('input'); sl.type = 'range'; sl.min = lo; sl.max = ask; sl.step = 0.01; sl.value = v; sl.className = 'haggle-slider';
             const ob = el('button', 'small primary', `Offer ${formatMoney(v)}`);
             sl.oninput = () => { this.haggleVal = +sl.value; ob.innerHTML = `Offer ${formatMoney(+sl.value)}`; };
-            ob.onclick = () => { const r = M.offer(s, key, o.id, +sl.value); if (!r.ok) { this.toast(r.msg); return; } if (r.accepted) { paid(r); this.haggleOpen = null; this.toast(r.line); } this.haggleLine = r.accepted ? '' : r.line; this.haggleVal = null; this.refresh(); };
+            ob.onclick = () => { const r = M.offer(s, key, o.id, +sl.value); if (!r.ok) { this.toastRes(r); return; } if (r.accepted) { paid(r); this.haggleOpen = null; this.toast(r.line); } this.haggleLine = r.accepted ? '' : r.line; this.haggleVal = null; this.refresh(); };
             strip.appendChild(sl); strip.appendChild(ob);
           }
-          const tb = el('button', 'small', `Buy at ${formatMoney(ask)}`); tb.disabled = s.money < ask; tb.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toast(r.msg); return; } paid(r); this.haggleOpen = null; this.toast(r.line); this.refresh(); }; strip.appendChild(tb);
+          const tb = el('button', 'small', `Buy at ${formatMoney(ask)}`); tb.disabled = s.money < ask; tb.onclick = () => { const r = M.buyAtAsk(s, key, o.id); if (!r.ok) { this.toastRes(r); return; } paid(r); this.haggleOpen = null; this.toast(r.line); this.refresh(); }; strip.appendChild(tb);
           const wb = el('button', 'small', 'Walk away'); wb.onclick = () => { this.haggleOpen = null; this.haggleLine = ''; this.refresh(); }; strip.appendChild(wb);
           row.appendChild(strip);
         }
@@ -2655,7 +2657,7 @@ export class UI {
   // asked of the host, who makes it as them, and the table carries on when the answer comes (the game drawn here, smoothly)
   cz(name, args, then, mod = 'CZ') { const g = this.game; if (g.coop?.visiting) return g.coop.czAsk(name, args, then, mod); then((mod === 'S' ? S : CZ)[name](this.state, ...args)); }   // Build 292: mod 'S' for the cutting board's moves
   // Build 210: a stake the table won't take; past your daily limit, the game closes on you
-  czRefused(r) { if (r.limit) this.closePanel(); this.toast(r.msg); }
+  czRefused(r) { if (r.limit) this.closePanel(); this.toastRes(r); }
   resultSound(staked, won) { this.game.sound.play(won >= staked * 5 && won > 0 ? 'bigwin' : won > staked ? 'win' : 'lose'); }   // Build 156
   chipRow(values, current, pick) {
     const row = el('div', 'cz-chips'), col = { 1: 'c1', 5: 'c5', 10: 'c10', 25: 'c25', 50: 'c50', 100: 'c100' };
@@ -2742,11 +2744,11 @@ export class UI {
         felt.appendChild(row); this.basketFresh = false;
         if (live) {
           const act = el('div', 'cz-bar');
-          const dr = el('button', 'cz-go', 'DRAW'); dr.onclick = () => this.cz('basketDraw', [], r => { if (!r.ok) { this.toast(r.msg); return; } g.save(); this.basketFresh = true; const B0 = CZ.BASKET_CARDS[r.card];
+          const dr = el('button', 'cz-go', 'DRAW'); dr.onclick = () => this.cz('basketDraw', [], r => { if (!r.ok) { this.toastRes(r); return; } g.save(); this.basketFresh = true; const B0 = CZ.BASKET_CARDS[r.card];
             g.sound.play(r.spoiled ? 'rottenEgg' : B0?.pest ? 'pest' : r.card === 'golden' ? 'golden' : 'card');   // Build 156
             if (r.spoiled) setTimeout(() => g.sound.play('lose'), 450); else if (r.won != null) { setTimeout(() => this.resultSound(CZ.basketGame(s).stake, r.won), 300); g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); }
             this.updateHud(); this.refresh(); });
-          const co = el('button', 'cz-go gold', `CASH OUT ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => this.cz('basketCash', [], r => { if (!r.ok) { this.toast(r.msg); return; } g.save(); this.resultSound(game.stake, r.won); if (r.won > 0) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); });
+          const co = el('button', 'cz-go gold', `CASH OUT ${formatMoney(o.cashNow)}`); co.disabled = !game.drawn.length; co.onclick = () => this.cz('basketCash', [], r => { if (!r.ok) { this.toastRes(r); return; } g.save(); this.resultSound(game.stake, r.won); if (r.won > 0) g.addFloat(`+${formatMoney(r.won)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); });
           act.appendChild(dr); act.appendChild(co); felt.appendChild(act);
         } else { felt.appendChild(this.resultBanner(game.stake, game.spoiled ? 0 : game.won, game.spoiled ? `a second ${B[game.spoiled].name.toLowerCase()}` : `cashed out at ×${game.worth.toFixed(2)}`));
           const nx = CZ.basketNext(s); if (nx) {   // Build 185: what was coming, up to the card that would have spoiled it
@@ -2913,8 +2915,8 @@ export class UI {
         this.eggTimer = setTimeout(() => { if (this.openPanel?.key === 'egg') next(); }, 4000); }
       else if (game.turn === 0) {
         const n = this.eggSel.length, lay = el('button', 'cz-go gold', n ? `LAY ${n} AS ${CZ.cropWord(game.crop, n).toUpperCase()}` : 'PICK 1–3 CARDS'); lay.disabled = !n;
-        lay.onclick = () => this.cz('eggPlay', [this.eggSel], r => { if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); g.sound.play('card'); this.refresh(); }); bar.appendChild(lay);
-        if (game.last) { const rb = el('button', 'cz-go', 'ROTTEN!'); rb.onclick = () => this.cz('eggCall', [], r => { if (!r.ok) { this.toast(r.msg); return; } this.eggSel = []; g.save(); this.eggCallSounds(r); this.refresh(); }); bar.appendChild(rb); }
+        lay.onclick = () => this.cz('eggPlay', [this.eggSel], r => { if (!r.ok) { this.toastRes(r); return; } this.eggSel = []; g.save(); g.sound.play('card'); this.refresh(); }); bar.appendChild(lay);
+        if (game.last) { const rb = el('button', 'cz-go', 'ROTTEN!'); rb.onclick = () => this.cz('eggCall', [], r => { if (!r.ok) { this.toastRes(r); return; } this.eggSel = []; g.save(); this.eggCallSounds(r); this.refresh(); }); bar.appendChild(rb); }
         bar.appendChild(el('div', 'cz-total', `<span>click cards to pick them</span>`));
       } else {
         bar.appendChild(el('div', 'cz-total', `<span>${esc(game.players[game.turn].name)} is thinking...</span>`));
@@ -3068,7 +3070,7 @@ export class UI {
     const stopShoot = () => { clearInterval(this.pkTimer); this.pkTimer = null; };
     const shoot = () => {
       if (this.pkAsk) return; this.pkAsk = true;   // Build 291: one ball asked for at a time
-      this.cz('pkShoot', [this.pkAim, m], r => { this.pkAsk = false; if (!r.ok) { stopShoot(); this.toast(r.msg); return; }
+      this.cz('pkShoot', [this.pkAim, m], r => { this.pkAsk = false; if (!r.ok) { stopShoot(); this.toastRes(r); return; }
         this.pkPending += r.win; this.pkFlights.push({ ...r, t0: performance.now() }); g.sound.play('tick'); });
     };
     const startShoot = () => { if (this.pkTimer) return; shoot(); this.pkTimer = setInterval(shoot, 280); window.addEventListener('mouseup', stopShoot, { once: true }); };   // let go anywhere and it stops
@@ -3139,7 +3141,7 @@ export class UI {
       const aim = el('div', 'pk-aim'); aim.appendChild(el('span', '', 'Aim')); const rg = el('input'); rg.type = 'range'; rg.min = 0; rg.max = 100; rg.value = Math.round(this.pkAim * 100); rg.oninput = () => { this.pkAim = rg.value / 100; }; aim.appendChild(rg); aim.appendChild(el('span', 'muted', 'left · middle · right')); side.appendChild(aim);
       const hold = el('button', 'cz-go pk-hold', 'HOLD TO SHOOT'); hold.onmousedown = e => { e.preventDefault(); startShoot(); }; hold.onmouseup = hold.onmouseleave = stopShoot; side.appendChild(hold);
       side.appendChild(el('div', 'muted', 'or hold Space'));
-      const feed = el('div', 'pk-feed'); feed.appendChild(el('span', '', 'Feed it:')); for (const a of PK.feeds) { const b = el('button', 'small', `${formatMoney(a)} · ${a / PK.ballValue} balls`); b.onclick = () => this.cz('pkFeed', [a], r => { if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`Paid ${formatMoney(a)}: +${a / PK.ballValue} balls in your tray.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }); feed.appendChild(b); } side.appendChild(feed);
+      const feed = el('div', 'pk-feed'); feed.appendChild(el('span', '', 'Feed it:')); for (const a of PK.feeds) { const b = el('button', 'small', `${formatMoney(a)} · ${a / PK.ballValue} balls`); b.onclick = () => this.cz('pkFeed', [a], r => { if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`+${formatMoney(a)}: paid: +${a / PK.ballValue} balls in your tray.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }); feed.appendChild(b); } side.appendChild(feed);
       wrap.appendChild(side); body.appendChild(wrap);
       const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.setTransform(SC, 0, 0, SC, 0, 0);
       cancelAnimationFrame(this.pkRaf);
@@ -3230,10 +3232,10 @@ export class UI {
       const cols = el('div', 'pkc-cols');
       const buy = el('div', 'pkc-col'); buy.appendChild(el('div', 'pc-sec', `Buy balls · $${PK.ballValue} each`));
       for (const a of PK.feeds) { const b = el('button', 'cz-go small-go pkc-btn', `PAY ${formatMoney(a)} → ${a / PK.ballValue} BALLS`); b.disabled = s.money < a;
-        b.onclick = () => { const r = CZ.pkFeed(s, a); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`Paid ${formatMoney(a)}: +${a / PK.ballValue} balls. You hold ${r.balls}.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; buy.appendChild(b); }
+        b.onclick = () => { const r = CZ.pkFeed(s, a); if (!r.ok) { this.czRefused(r); return; } g.save(); g.sound.play('chip'); this.toast(`+${formatMoney(a)}: paid: +${a / PK.ballValue} balls. You hold ${r.balls}.`); g.addFloat(`-${formatMoney(a)}`, s.player.x, s.player.y - 1.6, '#e07060'); this.updateHud(); this.refresh(); }; buy.appendChild(b); }
       const cash = el('div', 'pkc-col'); cash.appendChild(el('div', 'pc-sec', 'Cash out'));
       const cb = el('button', 'cz-go gold pkc-btn', P.balls ? `CASH ${P.balls.toLocaleString('en-US')} BALLS → ${formatMoney(P.balls * PK.ballValue)}` : 'NO BALLS TO CASH'); cb.disabled = !P.balls;
-      cb.onclick = () => { const n = P.balls, r = CZ.pkCash(s); if (!r.ok) { this.toast(r.msg); return; } g.save(); g.sound.play('coin'); this.toast(`Cashed ${n} balls: +${formatMoney(r.got)}.`); g.addFloat(`+${formatMoney(r.got)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
+      cb.onclick = () => { const n = P.balls, r = CZ.pkCash(s); if (!r.ok) { this.toastRes(r); return; } g.save(); g.sound.play('coin'); this.toast(`Cashed ${n} balls: +${formatMoney(r.got)}.`); g.addFloat(`+${formatMoney(r.got)}`, s.player.x, s.player.y - 1.6, '#f6c453'); this.updateHud(); this.refresh(); };
       cash.appendChild(cb); cash.appendChild(el('div', 'pc-note', 'Balls keep in your tray between visits; every machine plays from it.'));
       cols.appendChild(buy); cols.appendChild(cash); body.appendChild(cols);
     }, 'pkc');
@@ -3271,7 +3273,7 @@ export class UI {
         const yToPrice = y => { const R = cv._range; return R ? R.hi - (y - R.top) / R.h * (R.hi - R.lo) : null; }, yOf = e => { const r = cv.getBoundingClientRect(); return (e.clientY - r.top) * cv.height / r.height; };
         cv.onpointerdown = e => { const y = yOf(e), R = cv._range; if (!R) return; const near = orders.map(o => ({ o, d: Math.abs(R.y(o.price) - y) })).sort((a, b) => a.d - b.d)[0]; if (near && near.d < 8) { drag.kind = near.o.kind; drag.at = near.o.price; cv.setPointerCapture(e.pointerId); } };
         cv.onpointermove = e => { if (!drag.kind) return; drag.at = Math.max(0.05, Math.round(yToPrice(yOf(e)) * 100) / 100); draw(); };
-        cv.onpointerup = () => { if (!drag.kind) return; const o = orders.find(q => q.kind === drag.kind), r = EX.setOrder(s, c.id, drag.kind, drag.at, o?.dollars || 0); drag.kind = null; if (r.msg) this.toast(r.msg); if (r.ok) g.save(); this.refresh(); };
+        cv.onpointerup = () => { if (!drag.kind) return; const o = orders.find(q => q.kind === drag.kind), r = EX.setOrder(s, c.id, drag.kind, drag.at, o?.dollars || 0); drag.kind = null; if (r.msg) this.toastRes(r); if (r.ok) g.save(); this.refresh(); };
       }
       // the numbers
       { const pc = v => `${(v * 100).toFixed(1)}%`, big = v => v >= 1e9 ? `$${(v / 1e9).toFixed(2)}bn` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}m` : formatMoney(v);
@@ -3281,7 +3283,7 @@ export class UI {
         const g2 = el('div', 'ex-stats'); g2.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join(''); det.appendChild(g2); }
       { const days = CONFIG.seasons.length - ((S.dayOf(s) - 1) % CONFIG.seasons.length); if (X.divs[c.id]) det.appendChild(el('div', 'pc-note ex-div', `Pays ${(X.divs[c.id] * 100).toFixed(1)}% of its price at the end of each season, next in ${days} ${days === 1 ? 'day' : 'days'}${h ? ` (about ${formatMoney(h.shares * p * X.divs[c.id])} on your shares)` : ''}.`)); }
       if (h) { const v = h.shares * p, gn = v - h.cost; det.appendChild(el('div', 'pc-row', `<span>You hold ${h.shares.toLocaleString('en-US')} at ${money(h.cost / h.shares)} each</span><span class="${gn >= 0 ? 'up' : 'down'}">${formatMoney(v)} · ${gn >= 0 ? '+' : '-'}${formatMoney(Math.abs(gn))} (${(gn / h.cost * 100).toFixed(1)}%)</span>`)); }
-      const act = (label, fn, cls = 'small') => { const b = el('button', cls, label); b.disabled = !!off; b.onclick = () => { const r = fn(); if (!r.ok) { this.toast(r.msg); return; } g.save(); if (r.got || r.cost) this.cashDone(r.got ? r.got : -r.cost, r.msg); else this.toast(r.msg); this.refresh(); }; return b; };   // Build 232: the till rings
+      const act = (label, fn, cls = 'small') => { const b = el('button', cls, label); b.disabled = !!off; b.onclick = () => { const r = fn(); if (!r.ok) { this.toastRes(r); return; } g.save(); if (r.got || r.cost) this.cashDone(r.got ? r.got : -r.cost, r.msg); else this.toastRes(r); this.refresh(); }; return b; };   // Build 232: the till rings
       const buys = el('div', 'ex-acts'); buys.appendChild(el('span', '', 'Buy')); for (const a of [1000, 10000, 100000]) buys.appendChild(act(formatMoney(a), () => EX.exBuy(s, c.id, a))); buys.appendChild(act('All my cash', () => EX.exBuy(s, c.id, s.money)));
       const sells = el('div', 'ex-acts'); sells.appendChild(el('span', '', 'Sell')); for (const [l, f] of [['a quarter', 0.25], ['half', 0.5], ['all', 1]]) { const b = act(l, () => EX.exSell(s, c.id, f)); b.disabled = !h || !!off; sells.appendChild(b); }
       det.appendChild(buys); det.appendChild(sells);
@@ -3355,7 +3357,7 @@ export class UI {
   // Build 222: the Bank's counter in the Exchange: today's rate, your loan, borrowing and paying back
   openBank() {
     const s = this.state, g = this.game, Lo = CONFIG.loan;
-    const run = id => { const before = s.money, r = placeOrder(s, id); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.cashDone(s.money - before, r.msg); this.refresh(); };
+    const run = id => { const before = s.money, r = placeOrder(s, id); if (!r.ok) { this.toastRes(r); return; } g.save(); this.cashDone(s.money - before, r.msg); this.refresh(); };
     this.show('The Bank', body => {
       const rows = bankItems(s), rate = loanRate(s), H = ensureBank(s).history;
       this.uiStats(body, [[pct(bankRate(s)), 'bank rate / night'], [pct(rate), 'loans / night'], [formatMoney(s.money), 'cash'], [esc(creditWord(s)), 'your name in town']]);   /* Build 561 */
@@ -3392,7 +3394,7 @@ export class UI {
       for (const term of B.terms) { const r = bondRate(s, term), c = el('div', 'tr-card');
         c.appendChild(el('div', 'tr-term', `<b>${term} nights</b><span class="tr-rate">${pct(r)}<small> a night</small></span><span class="muted">${pct(Math.pow(1 + r, term) - 1)} over the term${term === B.terms[1] ? ` · ${r >= bankRate(s) ? 'more' : 'less'} a night than the 7-night` : ''}</span>`));
         for (const amount of B.sizes) { const backV = bondValue({ amount, term, rate: r }), btn = el('button', 'tr-buy', `<span>Lend ${formatMoney(amount)}</span><b>→ ${formatMoney(backV)}</b>`); btn.disabled = s.money < amount;
-          btn.onclick = () => { const res = placeOrder(s, `bond:${term}:${amount}`); if (!res.ok) { this.toast(res.msg); return; } g.save(); this.cashDone(-amount, res.msg); this.refresh(); }; c.appendChild(btn); }
+          btn.onclick = () => { const res = placeOrder(s, `bond:${term}:${amount}`); if (!res.ok) { this.toastRes(res); return; } g.save(); this.cashDone(-amount, res.msg); this.refresh(); }; c.appendChild(btn); }
         cards.appendChild(c); }
       body.appendChild(cards);
       if (H.length > 1) { const pts = H.slice(-8), mx = Math.max(...pts.map(h => Math.max(h.rate, h.long || 0))), close = pts.some((h, k) => k && pct(h.rate) === pct(pts[k - 1].rate) && h.rate !== pts[k - 1].rate);   // Build 236: from zero, so a bar's height is its rate; three places when two would read the same
@@ -3402,7 +3404,7 @@ export class UI {
       if (!bonds.length) body.appendChild(el('div', 'muted', 'None yet. Lend above and a certificate comes back to you here.'));
       else { const list = el('div', 'tr-certs'); bonds.forEach((b, bi) => { const done = Math.min(1, Math.max(0, (day - b.bought) / b.term)), left = Math.max(0, b.due - day), sv = bondSellValue(s, b), dv = sv - b.amount;
         const cert = el('div', 'tr-cert', `<div class="tr-cert-top"><b>${formatMoney(b.amount)}</b><span>${b.term}-night bond at ${pct(b.rate)}</span><b class="up">→ ${formatMoney(bondValue(b))}</b></div><div class="tr-prog"><i style="width:${Math.round(done * 100)}%"></i></div><div class="tr-cert-foot"><span>bought day ${b.bought}</span><span>${left ? `${left} ${left === 1 ? 'night' : 'nights'} to go` : 'paid tonight'}</span><span>due day ${b.due}</span></div>`);
-        if (left) { const sb = el('button', 'tr-sell', `Sell it back now: ${formatMoney(sv)} <i class="${dv >= 0 ? 'up' : 'down'}">(${dv >= 0 ? '+' : '-'}${formatMoney(Math.abs(dv))})</i>`); sb.onclick = () => { const r = sellBond(s, bi); if (!r.ok) { this.toast(r.msg); return; } g.save(); this.cashDone(r.got, r.msg); this.refresh(); }; cert.appendChild(sb); }
+        if (left) { const sb = el('button', 'tr-sell', `Sell it back now: ${formatMoney(sv)} <i class="${dv >= 0 ? 'up' : 'down'}">(${dv >= 0 ? '+' : '-'}${formatMoney(Math.abs(dv))})</i>`); sb.onclick = () => { const r = sellBond(s, bi); if (!r.ok) { this.toastRes(r); return; } g.save(); this.cashDone(r.got, r.msg); this.refresh(); }; cert.appendChild(sb); }
         list.appendChild(cert); });   // Build 227: sold back at today's rates: worth more if rates have fallen since you bought, less if they've risen
         body.appendChild(list); }
       body.appendChild(el('div', 'pc-note', 'Held to the end, a bond pays exactly what it says, whatever happens. Sold back early it fetches what it\'s worth at today\'s rates: more than you lent if rates have fallen since, less if they\'ve risen (and a small cut). Shares do better over time, but can fall; a bond can\'t.'));
@@ -3425,9 +3427,9 @@ export class UI {
       { // Build 153: a water bottle to take away: four sips; click yourself to drink. Empties come back over the bar
         const row = el('div', 'cat-row afford'); row.appendChild(itemIcon({ kind: 'bottle', sips: 4 }, s.species, 40));
         row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>Water bottle</b></div><div class="muted">Cold from the well. Four sips: hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', 'Free'));
-        const b = el('button', 'primary', 'Take one'); b.onclick = () => { const r = CZ.takeBottle(s); if (!r.ok) { this.toast(r.msg); return; } this.gotItem({ kind: 'bottle', sips: CONFIG.bottle.sips }); this.toast('A water bottle, on the house'); this.refresh(); }; row.appendChild(b); body.appendChild(row);
+        const b = el('button', 'primary', 'Take one'); b.onclick = () => { const r = CZ.takeBottle(s); if (!r.ok) { this.toastRes(r); return; } this.gotItem({ kind: 'bottle', sips: CONFIG.bottle.sips }); this.toast('A water bottle, on the house'); this.refresh(); }; row.appendChild(b); body.appendChild(row);
         const empties = s.inventory.slots.filter(it => it?.kind === 'bottle' && !(it.sips > 0)).length;
-        if (empties) { const rb = el('button', null, `Hand back ${empties} empty bottle${empties === 1 ? '' : 's'}`); rb.onclick = () => { const r = CZ.returnEmpties(s); if (!r.ok) { this.toast(r.msg); return; } g.sound.play('move'); this.toast('"Ta, love."'); this.refresh(); }; body.appendChild(rb); }
+        if (empties) { const rb = el('button', null, `Hand back ${empties} empty bottle${empties === 1 ? '' : 's'}`); rb.onclick = () => { const r = CZ.returnEmpties(s); if (!r.ok) { this.toastRes(r); return; } g.sound.play('move'); this.toast('"Ta, love."'); this.refresh(); }; body.appendChild(rb); }
       }
       const row = (label, t) => { const net = t.won - t.staked; body.appendChild(el('div', 'pc-row', `<span>${label}</span><span>staked ${formatMoney(t.staked)} · won ${formatMoney(t.won)} · <b class="${net < 0 ? 'down' : 'up'}">${net < 0 ? '-' : '+'}${formatMoney(Math.abs(net))}</b></span>`)); };
       body.appendChild(el('div', 'pc-sec', 'Your tally')); row('Today', c.today); row('All told', c.lifetime);
@@ -3498,7 +3500,7 @@ export class UI {
   haggleDo(act, price) {
     const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('haggle', { act, price });
     const r = act === 'accept' ? M.acceptOffer(s) : act === 'counter' ? M.counterOffer(s, +price) : M.refuseOffer(s);
-    if (!r.ok) { g.ui.toast(r.msg); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } g.ui.refresh();
+    if (!r.ok) { g.ui.toastRes(r); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } g.ui.refresh();
   }
 
   // Build 313: a save slot in a line (whose farm, the season and day, the money), and its save downloaded as a file
@@ -3657,7 +3659,7 @@ export class UI {
   // Build 327: the coop: its hens (pick one up to carry her), room to roam, the grain in the feeders near it, the nest
   openHenhouse(x, y) {
     const s = this.state, g = this.game, HC = CONFIG.hens, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'coop') return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Coop', body => {
       const v = S.coopView(s, x, y);
       { const G = S.guardOf(s, x, y), need = v.need || v.hens * HC.room, short = v.happy < v.hens;   /* Build 562: the coop at a glance in stat boxes, its warnings under them, the rest behind the ? */
@@ -3691,7 +3693,7 @@ export class UI {
   // or set one of yours on it
   openCaveShelf(x, y) {
     const s = this.state, g = this.game, o = S.shelfAt(s, x, y); if (!o) return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Cheese shelf', body => {
       body.appendChild(el('div', 'pc-sec', `On the shelf · ${o.wheels.filter(Boolean).length} / ${CONFIG.cave.shelfHolds}`));
       const row = el('div', 'pslots'); o.wheels.forEach((wl, i) => { const sl = this.pslot(wl, s.species, { hint: 'empty', hover: !!wl }); if (wl) { sl.title = 'Take it'; sl.onclick = () => done(S.shelfTake(s, x, y, i), 'pickup'); { const d = S.wheelDays(s, wl); sl.appendChild(el('div', 'hatch-tag', `${Math.floor(d)}d · ${formatMoney(Math.round(S.wheelWorth(s, wl)))}`)); sl.title = `${S.wheelAgeWords(s, wl)} · ${formatMoney(S.wheelWorth(s, wl))} now. Click to take it`; } } row.appendChild(sl); }); body.appendChild(row);   // Build 437: a short tag, so the wheel shows
@@ -3708,7 +3710,7 @@ export class UI {
       body.appendChild(el('div', 'pc-row', `<span>Land deeds that open one</span><span>${free} free (${S.deedsOwned(s)} owned)</span>`));
       if (K.dig) body.appendChild(el('div', 'pc-note', `Being dug: ready on day ${K.dig.ready}.`));
       else if (!free) body.appendChild(el('div', 'pc-note', 'Each land deed you own takes in the ground under it: buy another plot, and another room can be dug down here.'));
-      else { const b = el('button', 'primary', `Dig it · ${formatMoney(price)} · ${CONFIG.cave.digDays} ${CONFIG.cave.digDays === 1 ? 'day' : 'days'}`); b.disabled = s.money < price; b.onclick = () => { const r = S.digRoom(s); if (r.msg) this.toast(r.msg); if (r.ok) { g.sound.play('buy'); g.save(); } this.refresh(); }; body.appendChild(b);
+      else { const b = el('button', 'primary', `Dig it · ${formatMoney(price)} · ${CONFIG.cave.digDays} ${CONFIG.cave.digDays === 1 ? 'day' : 'days'}`); b.disabled = s.money < price; b.onclick = () => { const r = S.digRoom(s); if (r.msg) this.toastRes(r); if (r.ok) { g.sound.play('buy'); g.save(); } this.refresh(); }; body.appendChild(b);
         body.appendChild(el('div', 'pc-note', `A room ${CONFIG.cave.shelvesPerRoom === 1 ? 'with a shelf' : `with ${CONFIG.cave.shelvesPerRoom} shelves`} (${CONFIG.cave.shelvesPerRoom * CONFIG.cave.shelfHolds} wheels), through a propped opening east.`)); }
     }, 'cdig');
   }
@@ -3731,7 +3733,7 @@ export class UI {
       const full = r.bets.length >= CONFIG.races.betsPerRace; if (full) body.appendChild(el('div', 'muted', `${CONFIG.races.betsPerRace} bets laid on this race: the limit.`));
       const bets = el('div', 'rc-bets'); r.field.forEach((f, fi) => { const mine = r.bets.some(b => b.ref === f.id), line = el('div', 'rc-bet' + (mine ? ' mine' : ''));
         { const nm = el('span', 'rc-name', `${mine ? '★ ' : ''}${esc(f.name)} <small>${esc(f.stable.name)}</small>`); nm.title = `${f.stable.name}${f.form.length ? ' · form ' + RA.formWord(f.form) : ''}`; line.appendChild(nm); const od = el('b', 'rc-odds', f.odds); od.title = `${f.odds}: ${RA.paysWord(f.oddsNum)} on the stake`; line.appendChild(od); line.appendChild(el('small', 'rc-pays', RA.paysWord(f.oddsNum).replace('pays ', ''))); }   /* Build 531: the price and what it pays outside the name, which is the part that shrinks */
-        CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || full; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toast(r2.msg); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); }); body.appendChild(bets);
+        CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || full; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toastRes(r2); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); }); body.appendChild(bets);
       body.appendChild(el('div', 'muted', 'The stake buttons: hover one for what it brings back. Odds are a price, not a tip: the short ones win more often, and pay less.'));
     }, 'bookie');
   }
@@ -3742,7 +3744,7 @@ export class UI {
       this.help('"A mug of ale, drawn from the barrel. Take it to your seat." Hold the mug and click yourself to drink; a few make you tipsy, and you wander.');   /* Build 563 */
       const row = el('div', 'cat-row afford'); row.appendChild(itemIcon({ kind: 'ale', qty: 1 }, s.species, 40));
       row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>A mug of ale</b></div><div class="muted">A long drink and a bite: +${A.thirst} thirst, +${A.food} food. Hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', formatMoney(A.price)));
-      const b = el('button', 'primary', 'Take one'); b.disabled = s.money < A.price; b.onclick = () => this.cz('buyAle', [], r => { if (r?.msg) this.toast(r.msg); if (r?.ok) { this.gotItem({ kind: 'ale', qty: 1 }); g.addFloat('A mug of ale', s.player.x, s.player.y - 1.4, '#f6c453'); g.sound.play('pickup'); g.save(); } this.refresh(); }, 'S'); row.appendChild(b); body.appendChild(row);
+      const b = el('button', 'primary', 'Take one'); b.disabled = s.money < A.price; b.onclick = () => this.cz('buyAle', [], r => { if (r?.msg) this.toastRes(r); if (r?.ok) { this.gotItem({ kind: 'ale', qty: 1 }); g.addFloat('A mug of ale', s.player.x, s.player.y - 1.4, '#f6c453'); g.sound.play('pickup'); g.save(); } this.refresh(); }, 'S'); row.appendChild(b); body.appendChild(row);
       body.appendChild(el('div', 'muted', `${have ? `${have} in your pockets · ` : ''}Thirst ${Math.round(s.thirst ?? 100)} · hunger ${Math.round(s.hunger ?? 100)}`));
     }, 'snacks');
   }
@@ -3780,7 +3782,7 @@ export class UI {
       { const Et = RA.entriesToday(s), onDay = RA.meetingOn(s), nx = RA.nextMeetingIn(s); this.uiStats(body, [[onDay ? 'Today' : nx === 1 ? 'Tomorrow' : `${nx} days`, 'next meeting', onDay ? 'good' : ''], [going, going === 'soft' ? 'going · rain' : 'going'], [`${E.length}`, 'your horses here', E.length ? '' : 'warn'], [`${Et.length}`, 'entered today']]); }
       const open = M.find(r => !r.ran); if (!['standings', 'jockeys', 'you'].includes(this.courseTab) && !M.some(r => r.id === this.courseTab)) this.courseTab = open ? open.id : M[0] ? M[0].id : 'you'; const tab = this.courseTab;   // Build 494: tabs, so the panel fits
       { const row = el('div', 'coop-tabs'); for (const [k, label] of [...M.map(r => [r.id, r.name.replace(/^The /, '') + (r.ran ? ' (run)' : '')]), ['standings', 'Standings'], ['jockeys', 'Jockeys'], ['you', 'You']]) { const b = el('button', (tab === k ? 'primary ' : '') + 'small', label); b.onclick = () => { this.courseTab = k; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
-      const showOffer = () => { const o = RA.offerNow(s); if (o) { const box = el('div', 'pc-note good'); box.innerHTML = `<b>An offer.</b> ${esc(o.from)} will pay <b>${formatMoney(o.sum)}</b> for <b>${esc(o.name)}</b>, good ${o.until - S.dayOf(s) === 0 ? 'today only' : `for ${o.until - S.dayOf(s)} more ${o.until - S.dayOf(s) === 1 ? 'day' : 'days'}`}. `; const row = el('div', 'coop-row'); const a = el('button', 'primary', 'Accept'); a.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.takeOffer(s); this.toast(r.msg); if (r.ok) { g.earned(o.sum); g.save(); } this.refresh(); }; const d = el('button', 'small', 'Decline'); d.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.declineOffer(s); this.toast(r.msg); this.refresh(); }; row.append(a, d); box.appendChild(row); body.appendChild(box); } }   /* Build 538: an offer for a horse */;
+      const showOffer = () => { const o = RA.offerNow(s); if (o) { const box = el('div', 'pc-note good'); box.innerHTML = `<b>An offer.</b> ${esc(o.from)} will pay <b>${formatMoney(o.sum)}</b> for <b>${esc(o.name)}</b>, good ${o.until - S.dayOf(s) === 0 ? 'today only' : `for ${o.until - S.dayOf(s)} more ${o.until - S.dayOf(s) === 1 ? 'day' : 'days'}`}. `; const row = el('div', 'coop-row'); const a = el('button', 'primary', 'Accept'); a.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.takeOffer(s); this.toastRes(r); if (r.ok) { g.earned(o.sum); g.save(); } this.refresh(); }; const d = el('button', 'small', 'Decline'); d.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.declineOffer(s); this.toastRes(r); this.refresh(); }; row.append(a, d); box.appendChild(row); body.appendChild(box); } }   /* Build 538: an offer for a horse */;
       if (M.some(r => r.id === tab)) {
       if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today. The next is ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}: a meeting every ${CONFIG.races.meetingEvery === 2 ? 'other day' : CONFIG.races.meetingEvery + ' days'}, run at nightfall whether you come or not.`));   // Build 486
       { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : ' (take her out by the START door to the gate, or she is withdrawn at nightfall and the fee comes back)'}`).join('; ')}.`)); }
@@ -3832,7 +3834,7 @@ export class UI {
   // genes as bars: the pale bar is the gene, the full part what she shows of it on what she has eaten
   openStable(x, y) {
     const s = this.state, g = this.game, HR = CONFIG.horses, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'stable') return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Stable', body => {
       const v = S.stableView(s, x, y);
       if (o.cups?.length) body.appendChild(el('div', 'pc-note good', `★ ${o.cups.map(c => `The ${esc(c.season)} Cup · ${esc(c.name)}`).join(' · ')}`));   /* Build 541 */
@@ -3844,7 +3846,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', `Horses · ${v.horses} / ${HR.perStable}`));
       const row = el('div', 'hen-row'); if (!v.horses) row.appendChild(this.uiEmpty('No horses yet: mares and stallions come from the catalogue. Click the stable with one to move it in.'));
       o.horses.forEach((h, hi) => { const card = el('div', 'hen-card horse-card'), cv = document.createElement('canvas'); cv.width = 36; cv.height = 26; const cx = cv.getContext('2d'), img = horseSprite(h.look || 0, 0, h.foal ? 'foal' : 'mare'); cx.imageSmoothingEnabled = false; cx.drawImage(img, h.foal ? 8 : 0, h.foal ? 5 : 0); cv.style.width = '72px'; cv.style.height = '52px';   /* Build 503: the new size */ card.appendChild(cv);
-        card.appendChild(el('div', 'hen-name', S.horseName(s, h))); { const nm = el('input'); nm.type = 'text'; nm.maxLength = 14; nm.className = 'label-name horse-name'; nm.placeholder = S.isStallion(h) ? 'name him' : 'name her'; nm.value = h.name || ''; nm.title = 'A name of up to 14 letters: on the card, the board, the standings and in the paper'; nm.onchange = () => this.cz('nameHorse', [x, y, hi, nm.value], r => { if (r?.msg) this.toast(r.msg); this.refresh(); }, 'S'); card.appendChild(nm); }   /* Build 536: a name */ card.appendChild(el('div', 'hen-tag', `${S.horseAge(s, h)} ${S.horseAge(s, h) === 1 ? 'day' : 'days'} · ${S.conditionWord(S.condition(s, h)).split(':')[0].toLowerCase()}`));
+        card.appendChild(el('div', 'hen-name', S.horseName(s, h))); { const nm = el('input'); nm.type = 'text'; nm.maxLength = 14; nm.className = 'label-name horse-name'; nm.placeholder = S.isStallion(h) ? 'name him' : 'name her'; nm.value = h.name || ''; nm.title = 'A name of up to 14 letters: on the card, the board, the standings and in the paper'; nm.onchange = () => this.cz('nameHorse', [x, y, hi, nm.value], r => { if (r?.msg) this.toastRes(r); this.refresh(); }, 'S'); card.appendChild(nm); }   /* Build 536: a name */ card.appendChild(el('div', 'hen-tag', `${S.horseAge(s, h)} ${S.horseAge(s, h) === 1 ? 'day' : 'days'} · ${S.conditionWord(S.condition(s, h)).split(':')[0].toLowerCase()}`));
         if (S.parentsOfHorse(h)) card.title = S.parentsOfHorse(h);
         if (h.foal) card.appendChild(el('div', 'hen-tag', `Her genes show once she is grown: ${Math.max(0, HR.growNights - (h.gn || 0))} fed ${HR.growNights - (h.gn || 0) === 1 ? 'night' : 'nights'} to go`));
         else if (S.horsePastBest(s, h)) card.appendChild(el('div', 'hen-tag warn', `Past ${S.isStallion(h) ? 'his' : 'her'} best: slower in a race (${Math.round(CONFIG.races.oldShow * 100)}% of ${S.isStallion(h) ? 'himself' : 'herself'}), still breeds and carries you`));   // Build 481
@@ -3862,7 +3864,7 @@ export class UI {
   }
   openBarn(x, y) {
     const s = this.state, g = this.game, CW = CONFIG.cows, o = s.world.tiles[y * s.world.w + x]?.obj; if (o?.kind !== 'barn') return;
-    const done = (r, snd = 'ui') => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
+    const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Barn', body => {
       const v = S.barnView(s, x, y);
       { const short = v.happy < v.cows;   /* Build 562: at a glance */
@@ -3890,7 +3892,7 @@ export class UI {
   // they are, or cut (a fee a bird) whole or into pieces, the cuts going back where the birds came from
   openButcher() {
     const s = this.state, g = this.game, BC = CONFIG.butcher, per = BC.cuts.breast * 2 + BC.cuts.leg * 2 + BC.cuts.bones;
-    const done = (r, snd) => { if (r?.msg) this.toast(r.msg); if (r?.ok) { g.sound.play(snd); g.save(); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.2, r.float[0] === '+' ? '#f6c453' : '#e0604a'); } this.refresh(); };
+    const done = (r, snd) => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.2, r.float[0] === '+' ? '#f6c453' : '#e0604a'); } this.refresh(); };
     this.show("The butcher's", body => {
       this.help('"Bring me your birds in their crates, and your cattle on the forklift. I buy them as they are, or I cut them for you: a bird whole or in pieces, two breasts, two legs and the bones for stock; a beast into steaks, a roast, mince and bones. Cut meat fetches more, by the cart or the truck."');   /* Build 561 */
       const lots = S.birdStacks(s);   // Build 336: crates of birds, each bird as it is

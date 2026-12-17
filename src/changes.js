@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 565, lines: ["A refused move shows as a red message, a gain as a green one"] },
   { build: 564, lines: ["Messages at the top of the screen look like the panels' notes, and no more", "than three stack up"] },
   { build: 563, lines: ["The racecourse, tote, bar and stand in the one look: the meeting, the going,", "your horses and entries in boxes at the top; the speeches and How racing", "works behind the ?"] },
   { build: 562, lines: ["The coop, barn and stable in the one look: the count, grass, grain and", "chicks, calves or foals in boxes at the top, warnings under them, the long", "words behind the ?"] },
