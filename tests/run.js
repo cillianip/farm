@@ -5508,6 +5508,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 560: the UI system: help behind the ?, stat boxes, one empty state; the kitchen machines use them', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(ui.includes('help(text) { this.helpText = text; }') && ui.includes('helpBox(body, title, key)') && ui.includes('uiStats(parent, list)') && ui.includes("grid.appendChild(this.uiEmpty(none))"), 'the helpers');
+  assert.ok(ui.includes("this.helpText = null; if (fresh) this.helpOpen = false; builder(body); this.helpBox(body, title, key);"), 'show resets the help and draws its box'); assert.ok(ui.includes("const b = el('button', this.helpOpen && hasHelp ? 'on' : null, '?');"), 'the ? in the head');
+  for (const t of ['Root crops in, sugar out:', 'Grain in, flour out, one for one:', 'Milk in, butter out:', 'Each way takes what it names.', 'Milk from the barn, a pinch of salt']) assert.ok(ui.includes('this.help(`' + t) || ui.includes("this.help('" + t), `behind the ?: ${t}`);
+  assert.ok((ui.match(/this\.uiStats\(/g) || []).length >= 4, 'stat boxes on the kitchen machines'); assert.ok(!ui.includes("how.innerHTML = `<summary>How it works</summary>"), 'the dryer\'s old details are gone');
+  assert.ok(css.includes('.ui-stats {') && css.includes('.ui-empty {') && css.includes('.ui-help {') && css.includes('button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }'), 'the system css');
+});
 await test('Build 559: polish: the ring below the wax on a hard wheel; form on the board from day one; the vat sprite shows grains', async () => {
   const CZ = await import('../src/casino.js'), s = newFarm(53); s.minutes = 12 * 60; const f = CZ.rootsForm(s, 'carrot', 5); assert.equal(f.length, 5, 'five results on day one'); assert.ok(f.every(p => p >= 1 && p <= 4));
   const fs = await import('node:fs'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');

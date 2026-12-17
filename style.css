@@ -1123,3 +1123,23 @@ button.small.done { background: #cfe6a8; }
 
 .rc-jockeys { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; margin-top: 4px; }
 .rc-result { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 8px; } .rc-result .rc-row { padding: 3px 6px; background: #efdcb0; border: 2px solid #c9a86a; } .rc-result .rc-row.you { border-color: #3b2314; background: #f6e7bf; font-weight: bold; } .rc-place { width: 30px; }
+
+/* ---------- Build 560: one UI system (screenshots/ui-proposal.png). Eight colours; one button family (one height, one shadow,
+   pressed sinks); tabs as one bar with the open one inked; section labels small caps with a dotted rule; one note box with a
+   coloured left rule (bark; clay for a warning, leaf for good news); stat boxes at the top of a panel (.ui-stats); one empty
+   state (.ui-empty); a ? in every panel's head that opens its help (.ui-help), where the long explanations now live ---------- */
+:root { --parch: #f5e6c3; --parch2: #e8d7ad; --ink: #3b2314; --bark: #8c5a2b; --wheat: #f6c453; --leaf: #5fa14a; --clay: #c8553d; --slate: #4f6273; --mute2: #7a5f45; }
+button { min-height: 26px; padding: 5px 12px; line-height: 1.2; box-shadow: 2px 2px 0 var(--ink); background: var(--parch2); border: 2px solid var(--ink); color: var(--ink); font-size: 9px; }
+button.small { min-height: 22px; padding: 3px 8px; font-size: 8px; box-shadow: 2px 2px 0 var(--ink); }
+button:hover:not(:disabled) { background: #f1dfae; } button.primary { background: var(--leaf); color: #fff8e6; } button.primary:hover:not(:disabled) { background: #6fb458; }
+button.danger { background: var(--clay); color: #fff8e6; } button.danger:hover:not(:disabled) { background: #d4654d; }
+button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; } button:disabled { opacity: .4; }
+.coop-tabs { display: flex; gap: 0; margin: 10px 0; border: 2px solid var(--ink); width: max-content; max-width: 100%; flex-wrap: wrap; } .coop-tabs button { flex: none; min-height: 22px; padding: 3px 10px; border: none; box-shadow: none; border-right: 2px solid var(--ink); background: var(--parch); font-size: 8px; }
+.coop-tabs button:last-child { border-right: none; } .coop-tabs button.primary { background: var(--ink); color: var(--wheat); } .coop-tabs button:disabled { opacity: 1; } .coop-tabs button:active:not(:disabled) { transform: none; }
+.pc-sec { font-size: 7px; color: var(--mute2); letter-spacing: 1px; text-transform: uppercase; margin: 14px 0 6px; padding: 0 0 3px; border-top: none; border-bottom: 2px dotted #c9a86c; } #panel-body > .pc-sec:first-child { margin-top: 0; }
+.pc-note { background: var(--parch2); border-left: 4px solid var(--bark); padding: 6px 10px; margin: 8px 0; color: var(--ink); font-size: 8px; line-height: 1.6; } .pc-note.warn { border-left-color: var(--clay); color: var(--ink); } .pc-note.good { border-left-color: var(--leaf); color: var(--ink); }
+.ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 0 0 10px; } .ui-stat { background: var(--parch2); border: 2px solid var(--ink); padding: 6px 8px; min-width: 0; } .ui-stat b { display: block; font-size: 12px; margin-bottom: 3px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ui-stat span { font-size: 7px; color: var(--mute2); text-transform: uppercase; letter-spacing: 1px; }
+.ui-stat.warn b { color: var(--clay); } .ui-stat.good b { color: var(--leaf); }
+.ui-empty { color: var(--mute2); font-size: 8px; padding: 10px; text-align: center; border: 2px dashed #c9a86c; width: 100%; box-sizing: border-box; line-height: 1.6; }
+#panel-how { min-height: 22px; width: 26px; padding: 0; font-size: 10px; margin-right: 8px; } #panel-how.on { background: var(--ink); color: var(--wheat); }
+.ui-help { background: var(--parch2); border: 2px solid var(--ink); padding: 8px 10px; margin: 0 0 12px; font-size: 8px; line-height: 1.7; } .ui-help ul { margin: 0; padding-left: 14px; } .ui-help li { margin: 2px 0; } .ui-help .ui-help-acts { margin-top: 6px; }
