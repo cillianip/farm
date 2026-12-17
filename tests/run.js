@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 559: polish: the ring below the wax on a hard wheel; form on the board from day one; the vat sprite shows grains', async () => {
+  const CZ = await import('../src/casino.js'), s = newFarm(53); s.minutes = 12 * 60; const f = CZ.rootsForm(s, 'carrot', 5); assert.equal(f.length, 5, 'five results on day one'); assert.ok(f.every(p => p >= 1 && p <= 4));
+  const fs = await import('node:fs'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
+  assert.ok(cv.includes("top + (L.look === 'hard' && !L.blue ? 5 : 1), w, 1, L.ring") && cv.includes("top + (L.look === 'hard' && !L.blue ? 4 : 1), 8, 1, L.ring"), 'the ring below the wax'); assert.ok(kt.includes("const g = cuts < 4 ? 3 : cuts < 8 ? 2 : 1;") && !kt.includes("if (cuts >= 6) P.rect(2, 10, 12, 1, '#cdbb85');"), 'grains, not lines');
+});
 await test('Build 558: a watery crop makes a poor cheese, by its genes; a bred crop lands between', async () => {
   const CH = await import('../src/cheese.js'), G = await import('../src/genetics.js'), B = G.WILD_BASES, w = k => CH.wateriness(B[k]);
   assert.equal(w('melon'), 1); assert.ok(w('cabbage') > 0.7 && w('cabbage') < 0.9); assert.ok(w('lettuce') > 0.3 && w('lettuce') < 0.5); assert.equal(w('chilli'), 0); assert.equal(w('basil'), 0); assert.equal(w('garlic'), 0); assert.ok(w('carrot') < 0.15 && w('apple') < 0.1, 'a root or an apple hardly');

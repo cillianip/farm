@@ -80,7 +80,7 @@ function wheel(P, x, y, look) {
   P.rect(x, top + 1, 8, h - 2, C.side); P.rect(x + 1, top, 6, 1, C.top); P.rect(x + 1, top + h - 1, 6, 1, C.lo); P.px(x, top + h - 2, C.lo); P.px(x + 7, top + h - 2, C.lo);
   if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, 8, 2, '#c0392b'); if (L.look === 'soft' && !L.blue) P.rect(x + 1, top, 6, 1, '#fffdf6');
   if (L.blue) { P.px(x + 2, top + 1, C.vein); P.px(x + 5, top + h - 2, C.vein); if (h > 4) P.px(x + 4, top + 2, C.vein); }
-  if (L.ring) P.rect(x, top + 1, 8, 1, L.ring);   // Build 557: the ring of what was stirred in
+  if (L.ring) P.rect(x, top + (L.look === 'hard' && !L.blue ? 4 : 1), 8, 1, L.ring);   // Build 557: the ring of what was stirred in (Build 559: below the wax on a hard one)
 }
 // an oak shelf: three boards, a wheel on each that has one (`wheels`: bottom first, a look or null; a Build 437 shelf's
 // wheels past three are not drawn)
@@ -112,6 +112,6 @@ export const wheelIcon = (look = 'hard') => { const L = normLook(look); return s
   P.rect(x, 14, w, 1, 'rgba(0,0,0,0.3)'); P.rect(x + 1, 15, w - 2, 1, 'rgba(0,0,0,0.12)');
   P.rect(x, top + 1, w, h - 2, C.side); P.rect(x + 1, top, w - 2, 1, C.top); P.rect(x + 1, top + h - 1, w - 2, 1, C.lo); P.px(x, top + h - 2, C.lo); P.px(x + w - 1, top + h - 2, C.lo); P.rect(x + 1, top + 1, 1, Math.max(1, h - 3), C.top);
   if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, w, 2, '#c0392b'); else if (L.look === 'medium' && !L.blue) P.rect(x, top + 2, w, 1, C.rim); else if (L.look === 'soft' && !L.blue) P.rect(x + 1, top, w - 2, 1, '#fffdf6');
-  if (L.ring) P.rect(x, top + 1, w, 1, L.ring);   // Build 557: a ring round the wheel in the blended colour of what was stirred in
+  if (L.ring) P.rect(x, top + (L.look === 'hard' && !L.blue ? 5 : 1), w, 1, L.ring);   // Build 557: a ring round the wheel in the blended colour of what was stirred in (Build 559: below the wax on a hard one, so a red ring is not lost in it)
   if (L.blue) for (const [vx, vy] of [[2, 1], [5, 2], [8, 1], [3, 4], [7, 4], [10, 3], [5, 5]]) if (vx < w - 1 && vy < h - 1) { P.px(x + vx, top + vy, C.vein); if (vy + 1 < h - 1 && vx + 1 < w - 1) P.px(x + vx + 1, top + vy + 1, C.vein); }
 }); };

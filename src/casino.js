@@ -259,7 +259,7 @@ export function bgRoots(state, day, slot) {
 // a crop's last few finishes (1 = held the most, 4 = the least), newest first, from the games already run
 export function rootsForm(state, key, n = 5) {
   const today = dayOf(state), hour = (state.minutes % 1440) / 60, H = RW().bgHours, out = [];
-  for (let d = today; d >= Math.max(1, today - 12) && out.length < n; d--) for (let i = H.length - 1; i >= 0 && out.length < n; i--) {
+  for (let d = today; d >= today - 12 && out.length < n; d--) for (let i = H.length - 1; i >= 0 && out.length < n; i--) {   // Build 559: the cellar ran games before you came (days 0 and under), so a new farm's board has form on it too
     if (d === today && H[i] >= hour) continue;
     const b = bgRoots(state, d, i), pos = b.order.indexOf(key); if (pos >= 0) out.push(pos + 1);
   }

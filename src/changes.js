@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 559, lines: ["Polish: a hard wheel's ring sits below its wax, so a red one shows; Root war", "form fills the board from the first day; the vat on the farm shows the curd", "in grains as it is stirred"] },
   { build: 558, lines: ["A watery crop stirred into the vat (a melon, a cabbage, a big gourd) makes", "a poor, wet cheese worth much less, and it is called Watery. Herbs, chilli,", "garlic, nuts and fruit are fine. A bred crop lands between its parents"] },
   { build: 557, lines: ["A ring of colour round a cheese wheel, blended from whatever was stirred in"] },
   { build: 556, lines: ["Cheese wheels draw clean: firmness and blue only. What was stirred in and", "the farm's stamp are in the wheel's name and details, not dots on the art"] },

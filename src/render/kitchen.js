@@ -219,13 +219,13 @@ export function millSprite(full = false, made = null, frame = 0) {
   });
 }
 // Build 436: the cheese vat (16×24): a steel vat on four legs, a wooden paddle across it; what is in it shows: nothing,
-// milk, milk steaming as it warms, the set curd, or the curd cut (finer lines the more cuts)
+// milk, milk steaming as it warms, the set curd, or the curd stirred into grains in its whey (smaller the more stirs; Build 559)
 export function cheeseVatSprite(look = 'empty', cuts = 0, frame = 0) {
   return sprite(`cvat${look}${Math.min(12, cuts)}:${look === 'warm' ? frame % 4 : 0}`, 16, 24, P => {
     P.rect(2, 22, 12, 2, 'rgba(30,20,10,0.25)'); for (const x of [2, 12]) P.rect(x, 16, 2, 7, '#7d8a92');
     P.rect(1, 8, 14, 9, '#b9c4cc'); P.rect(1, 8, 14, 1, '#e3e9ee'); P.rect(1, 16, 14, 1, '#7d8a92'); P.rect(1, 8, 1, 9, '#d3dbe1'); P.rect(14, 8, 1, 9, '#8f9aa2');
     const inside = { empty: '#4a535b', milk: '#f6f4ee', warm: '#fbf6e6', set: '#f1e6bf', cut: '#efe2b4' }[look] || '#4a535b'; P.rect(2, 9, 12, 3, inside);
-    if (look === 'cut') { const n = Math.max(1, Math.round(cuts / 3)), step = Math.max(1, Math.floor(12 / (n + 1))); for (let k = 1; k <= n; k++) P.rect(2 + k * step, 9, 1, 3, '#cdbb85'); if (cuts >= 6) P.rect(2, 10, 12, 1, '#cdbb85'); }
+    if (look === 'cut') { P.rect(2, 9, 12, 3, '#cfd27a'); const g = cuts < 4 ? 3 : cuts < 8 ? 2 : 1; for (let x = 2; x + g <= 14; x += g + 1) P.rect(x, 9 + (g === 3 ? 0 : 1), g, g, '#efe2b4'); }
     if (look === 'warm') for (let k = 0; k < 3; k++) { const yy = 6 - ((frame + k) % 4); P.px(4 + k * 4, yy, 'rgba(255,255,255,0.7)'); P.px(5 + k * 4, yy - 1, 'rgba(255,255,255,0.5)'); }
     P.rect(0, 9, 16, 1, '#8a5a32'); P.rect(12, 4, 1, 6, '#8a5a32'); P.rect(11, 3, 3, 2, '#a06a3c');   // the paddle
   });
