@@ -99,7 +99,10 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const hill1 = shadeHex('#9dbe9a', sky.tint), hill2 = shadeHex('#7ea874', sky.tint);   // Build 575: with the muted ground   // Build 188: the hills and trees in the hour's light too
     for (let x = 0; x < W; x++) { const y1 = hz - 14 + Math.sin((x + scroll * 0.12) * 0.03) * 6; R(x, y1, 1, hz - y1 + 1, hill1); }
     for (let x = 0; x < W; x++) { const y2 = hz - 6 + Math.sin((x + scroll * 0.25) * 0.05 + 1) * 4; R(x, y2, 1, hz - y2 + 1, hill2); }
-    for (let x = -24, i = 0; x < W + 24; x += 13, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(shaded(treeSprite(i % 3, S.season || 0), sky.tint), sx, hz - 26); }
+    // Build 576: a wood, not a fence: a hazy back row and a near row, each tree its own variant, flipped or not, a little
+    // higher or lower, the spacing uneven
+    for (let x = -24, i = 0; x < W + 24; x += 11 + (i * 7) % 5, i++) { const sx = ((x - scroll * 0.3) % (W + 48) + W + 48) % (W + 48) - 24; img(shaded(shaded(treeSprite((i * 5) % 3, S.season || 0), 'rgba(170,200,220,0.35)'), sky.tint), sx, hz - 31 + (i * 3) % 3, 20, 32, !!(i & 1)); }
+    for (let x = -24, i = 0; x < W + 24; x += 12 + (i * 5) % 6, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(shaded(treeSprite((i * 7) % 3, S.season || 0), sky.tint), sx, hz - 26 + (i * 5) % 4, 20, 32, !!((i * 3) & 1)); }
     // Build 125: a meadow with texture (flecks, tufts, flowers), fields beyond in rows that narrow into the distance, a hedge
     const gtex = meadow(W + 64, top + h - hz), off = Math.round(((scroll * 0.8) % 64 + 64) % 64);
     ctx.drawImage(gtex, -off * u, (hz + 2) * u, gtex.width * u, gtex.height * u);
@@ -207,7 +210,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
   } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a trail opens into the forest, signposted to the farm
     const ry = Math.round(H * 0.74), px = Math.round(W * 0.66);
     ctx.drawImage(skyImage(SKIES.day.bands, W, ry), 0, 0, W * u, ry * u); for (const [k, a] of [[1.9, 0.12], [1.45, 0.2]]) disc(W * 0.2, 16, Math.round(9 * k), `rgba(255,236,190,${a})`); disc(W * 0.2, 16, 9, SKIES.day.orb);   // Build 575: the road's sky and sun
-    const gap = row => [9, 13, 18][row], tree = (row, x, i) => { const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4); img(treeSprite((i + row) % 3, 0), x + sw, ry - 58 + row * 14); };
+    const gap = row => [9, 13, 18][row], tree = (row, x, i) => { const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4); img(row ? treeSprite((i * 5 + row) % 3, 0) : shaded(treeSprite((i * 5) % 3, 0), 'rgba(170,200,220,0.3)'), x + sw + (i * 3) % 4 - 1, ry - 58 + row * 14 + (i * 7) % 3, 20, 32, !!((i * 3 + row) & 1)); };   /* Build 576: varied, flipped, the far row hazy */
     for (let x = -20, i = 0; x < W + 20; x += 11, i++) if (Math.abs(x + 10 - px) >= gap(0)) tree(0, x, i);
     for (let y = ry - 46; y < ry; y++) { const k = (y - (ry - 46)) / 46, hw = 6 + k * 10; R(px - hw, y, hw * 2, 1, y % 3 ? '#2a4a2e' : '#2f5233'); }   // deep in the trees, a narrowing V through the gap
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,180,0.10)'; ctx.fillRect((px - 4) * u, (ry - 40) * u, 8 * u, 40 * u); ctx.restore();   // light on the trail
@@ -226,20 +229,22 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
   } else {   // 4: the forest walk: the wind in the trees, leaves coming down, birds going over
     const scroll = lt * 26, gy = Math.round(H * 0.8), wind = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.3) * 0.25;
     for (let i = 0; i < 5; i++) R(0, Math.round(i * gy / 5), W, Math.round(gy / 5) + 1, ['#244a2a', '#2a5530', '#316238', '#3a6e40', '#447a48'][i]);
-    for (let x = -10, i = 0; x < W + 30; x += 9, i++) { const sx = ((x - scroll * 0.25) % (W + 40) + W + 40) % (W + 40) - 20; R(sx, 0, 3, gy, i % 2 ? '#1f3a22' : '#26442a'); }
+    for (let x = -10, i = 0; x < W + 30; x += 7 + (i * 5) % 7, i++) { const sx = ((x - scroll * 0.25) % (W + 40) + W + 40) % (W + 40) - 20, tw = 2 + (i * 3) % 4, c = ['#1c3620', '#213e25', '#27472b', '#1a3220'][i % 4]; R(sx, 0, tw, gy, c); if (tw > 2) R(sx, 0, 1, gy, '#2d5032'); if (i % 3 === 0) { R(sx - 3, 20 + (i * 11) % 40, 4, 1, c); R(sx + tw - 1, 36 + (i * 17) % 40, 4, 1, c); } }   // Build 576: trunks of different girth, a lit edge, the odd branch
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x0 = ((i * 97 - scroll * 0.3) % (W + 80) + W + 80) % (W + 80) - 40; ctx.fillStyle = `rgba(255,240,180,${(0.05 + 0.02 * Math.sin(t * 0.7 + i)).toFixed(3)})`; ctx.beginPath(); ctx.moveTo(x0 * u, 0); ctx.lineTo((x0 + 14) * u, 0); ctx.lineTo((x0 + 44) * u, gy * u); ctx.lineTo((x0 + 30) * u, gy * u); ctx.fill(); } ctx.restore();
-    for (let x = -30, i = 0; x < W + 40; x += 24, i++) {   // the near trees: trunks still, crowns leaning with the wind
-      const sx = ((x - scroll * 0.6) % (W + 60) + W + 60) % (W + 60) - 30, lean = Math.round(wind * 2 + Math.sin(t * 1.7 + i) * 0.8), tr = treeSprite(i % 3, 0);
-      ctx.drawImage(tr, 0, 20, 20, 12, Math.round(sx) * u, (gy - 60 + 40) * u, 40 * u, 24 * u);                       // the trunk
-      ctx.drawImage(tr, 0, 0, 20, 20, Math.round(sx + lean) * u, (gy - 60) * u, 40 * u, 40 * u);                      // the crown
-    }
-    R(0, gy, W, H - gy, '#5a7a3a'); R(0, gy, W, 3, '#7a5a3a'); for (let x = 0; x < W; x += 7) R(((x - scroll) % W + W) % W, gy + 4 + (x % 3), 3, 1, '#4a6a2e');
+    const nearTree = (sx, i, k, dark) => {   // Build 576: a tree at scale k, its crown leaning with the wind, the back row darker and smaller
+      const lean = Math.round(wind * 2 + Math.sin(t * 1.7 + i) * 0.8), tr = dark ? shaded(treeSprite((i * 5) % 3, 0), 'rgba(20,40,24,0.35)') : treeSprite((i * 7) % 3, 0), h = Math.round(32 * k), w = Math.round(20 * k);
+      ctx.drawImage(tr, 0, 20, 20, 12, Math.round(sx) * u, (gy - h + Math.round(20 * k)) * u, w * u, Math.round(12 * k) * u);
+      ctx.drawImage(tr, 0, 0, 20, 20, Math.round(sx + lean) * u, (gy - h) * u, w * u, Math.round(20 * k) * u);
+    };
+    for (let x = -30, i = 0; x < W + 40; x += 22 + (i * 7) % 9, i++) nearTree(((x - scroll * 0.45) % (W + 60) + W + 60) % (W + 60) - 30, i + 50, 1.6, true);   // a row behind, smaller and in shade
+    for (let x = -30, i = 0; x < W + 40; x += 26 + (i * 5) % 10, i++) nearTree(((x - scroll * 0.6) % (W + 60) + W + 60) % (W + 60) - 30, i, i % 3 === 1 ? 2.4 : 2, false);   // the near trees, two sizes
+    R(0, gy, W, H - gy, '#4f6e36'); R(0, gy, W, 3, '#6b4e32'); /* Build 576: the floor in the muted greens */ for (let x = 0; x < W; x += 7) R(((x - scroll) % W + W) % W, gy + 4 + (x % 3), 3, 1, '#4a6a2e');
     for (let i = 0; i < 14; i++) { const k = (t * 0.25 + i * 0.137) % 1, lx = ((i * 53 + k * 60 + wind * 30 - scroll * 0.5) % W + W) % W, ly = k * gy; R(lx, ly, 2, 1, ['#d9822b', '#e6b13a', '#6faa4f', '#b8452e'][i % 4]); }   // leaves coming down
     const bt = (t * 0.6) % 3; if (bt < 1.6) for (let b = 0; b < 3; b++) { const bx2 = -10 + bt / 1.6 * (W + 20) - b * 9, by2 = 14 + b * 5 + Math.sin(t * 6 + b) * 2, wing = Math.floor(t * 8 + b) % 2; R(bx2, by2, 3, 1, '#2a2a2a'); R(bx2 - (wing ? 2 : 1), by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); R(bx2 + 3, by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); }   // birds going over
     const fx = Math.round(W * 0.42), frame = Math.floor(lt * 7) % 4;
     crew.forEach((_, i) => { const mx = fx - 22 * (i + 1), mf = Math.floor(lt * 7 + i + 1) % 4; img(mate(i, 'right', mf), mx, gy - PH + 1); suitcase(R, mx + 10, gy - 9); });   // Build 341: friends walking in behind
     img(fig('right', frame, 'idle'), fx, gy - PH + 1); suitcase(R, fx + 10, gy - 9);
-    for (let x = -20, i = 0; x < W + 30; x += 17, i++) { const sx = ((x - scroll * 1.4) % (W + 40) + W + 40) % (W + 40) - 20, sway = Math.round(wind + Math.sin(t * 2 + i)); for (const [dx, dy] of [[0, 0], [3, -3], [6, -1], [-3, -2]]) R(sx + dx + (dy < -1 ? sway : 0), gy + 2 + dy, 2, 6, i % 2 ? '#3f7a3a' : '#4f8a3a'); }   // ferns in front
+    for (let x = -20, i = 0; x < W + 30; x += 17, i++) { const sx = ((x - scroll * 1.4) % (W + 40) + W + 40) % (W + 40) - 20, sway = Math.round(wind + Math.sin(t * 2 + i)); for (const [dx, dy] of [[0, 0], [3, -3], [6, -1], [-3, -2]]) R(sx + dx + (dy < -1 ? sway : 0), gy + 2 + dy, 2, 6, i % 2 ? '#3a6c36' : '#497f3a'); }   // ferns in front
   }
   ctx.restore();
   const lb = Math.round(vh * 0.1); ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, vw, lb); ctx.fillRect(0, vh - lb, vw, lb);   // letterbox bars
