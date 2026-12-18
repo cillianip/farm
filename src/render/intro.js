@@ -7,7 +7,7 @@ import { CONFIG } from '../config.js';
 import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook, birdSprite } from './sprites.js';   // Build 583: lookPalette, playerLook for the hands on the letter
 import { drawText, textWidth } from './font.js';
 
-export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 581: close on the farmer first, then wider each shot   // Build 125: the deed is read at the farm, not in the forest
+export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 8 }, { key: 'forest', d: 8 }];   // Build 588: the stop has the step-off   // Build 581: close on the farmer first, then wider each shot   // Build 125: the deed is read at the farm, not in the forest
 export const INTRO_LEN = SHOTS.reduce((n, s) => n + s.d, 0);
 const shotAt = t => { let a = 0; for (const s of SHOTS) { if (t < a + s.d) return { ...s, lt: t - a }; a += s.d; } return { ...SHOTS[SHOTS.length - 1], lt: SHOTS[SHOTS.length - 1].d }; };
 
@@ -121,7 +121,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
   const TEAL = '#3a8782', TEAL_HI = '#56a39d', TEAL_LO = '#2b6a66', TEAL_INK = '#1b4744', GLASS = '#a8d8ef', GLASS_HI = '#e4f4fb', GLASS_LO = '#7fb6d2', CREAM = '#e9dcc0';
   const wheel = (cx, cy, a) => { disc(cx, cy, 7, '#15161a'); disc(cx, cy, 6, '#2a2a2e'); disc(cx, cy, 3, '#5c6273'); disc(cx, cy, 1, '#c2c8d6'); for (let s = 0; s < 3; s++) { const q = a + s * Math.PI * 2 / 3; R(cx + Math.round(Math.cos(q) * 4), cy + Math.round(Math.sin(q) * 4), 1, 1, '#8b93a6'); } };
   const glass = (x, y, w, h) => { R(x - 1, y - 1, w + 2, h + 2, TEAL_INK); R(x, y, w, h, GLASS); R(x, y, w, 2, GLASS_HI); R(x, y, 1, h, GLASS_HI); R(x + w - 3, y + 3, 3, h - 3, GLASS_LO); for (let i = 0; i < h - 4; i++) R(x + w - 6 - i, y + 2 + i, 1, 1, GLASS_HI); };   // a frame, a lit top-left, a shade in the corner, a glint
-  const bus = (bx, by, wheel0) => {   // outside, nose to the right; by: the roof's top
+  const bus = (bx, by, wheel0, door = 0) => {   // outside, nose to the right; by: the roof's top; door 0..1 open (Build 588)
     const floor = by + 46, ceil = floor - 38;
     R(bx + 20, floor + 15, BW - 30, 3, 'rgba(0,0,0,0.22)');                                                                       // its shadow on the road
     R(bx - 1, by - 1, BW + 2, floor - by + 12, TEAL_INK);                                                                        // the outline
@@ -130,9 +130,11 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (let k = 0; k < 3; k++) glass(bx + winX(k), ceil + 6, 30, 16);                                                            // the windows
     for (let k = 0; k < 3; k++) R(bx + winX(k) + 14, ceil + 5, 2, 18, TEAL_INK);                                                  // their pillars
     glass(bx + BW - 26, ceil + 2, 22, 24);                                                                                        // the windscreen
-    R(bx + BW - 22, ceil + 15, 10, 11, '#4b7fc4'); R(bx + BW - 22, ceil + 15, 10, 1, '#3d6aa8'); R(bx + BW - 20, ceil + 10, 6, 5, '#f1c7a1'); R(bx + BW - 21, ceil + 8, 8, 3, '#3a3a40'); R(bx + BW - 12, ceil + 17, 5, 1, '#2a2a2e'); R(bx + BW - 11, ceil + 16, 1, 3, '#2a2a2e');   // Build 585: the driver down to the sill, capped, hands on the wheel
+    R(bx + BW - 12, ceil + 17, 5, 1, '#2a2a2e'); R(bx + BW - 11, ceil + 16, 1, 3, '#2a2a2e');   // Build 588: the wheel behind the glass; no driver drawn, Cillian: from outside you see the glass
     R(bx + BW - 26, ceil - 5, 22, 5, CREAM); R(bx + BW - 27, ceil - 6, 24, 1, TEAL_INK); R(bx + BW - 24, ceil - 3, 18, 1, '#8c5a2b');   // the destination board
-    R(bx + BW - 41, ceil + 3, 14, floor - ceil - 2, TEAL_INK); R(bx + BW - 40, ceil + 4, 12, floor - ceil - 4, TEAL_LO); glass(bx + BW - 38, ceil + 7, 8, 13); R(bx + BW - 40, floor - 1, 12, 2, '#8a877f');   // the door, its step
+    R(bx + BW - 41, ceil + 3, 14, floor - ceil - 2, TEAL_INK); R(bx + BW - 40, ceil + 4, 12, floor - ceil - 4, door > 0 ? '#17403d' : TEAL_LO);   // the doorway, dark inside when open
+    { const dw = Math.round(12 * (1 - door)); if (dw > 0) { R(bx + BW - 28 - dw, ceil + 4, dw, floor - ceil - 4, TEAL_LO); if (dw >= 8) glass(bx + BW - 30 - dw + 2 + (dw - 8), ceil + 7, 8, 13); else if (dw > 2) R(bx + BW - 28 - dw + 1, ceil + 7, dw - 2, 13, GLASS_LO); } }   // Build 588: the door folds back toward the front
+    R(bx + BW - 40, floor - 1, 12, 2, '#8a877f');   // its step
     R(bx + BW - 2, floor - 3, 3, 4, '#f6c453'); R(bx + BW - 1, floor - 2, 2, 2, '#fff3cf'); R(bx - 1, floor - 3, 3, 4, '#c8553d');   // the headlamp, the tail lamp
     R(bx + BW - 6, floor + 6, 8, 3, '#5c6273'); R(bx + BW - 6, floor + 6, 8, 1, '#8b93a6');                                      // the bumper
     R(bx, floor + 6, BW, 4, '#1f5450'); R(bx - 1, floor + 10, BW + 2, 1, TEAL_INK);   // the skirt
@@ -261,11 +263,25 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     R(px + 22, ry - 18, 2, 18, '#5a3a1e'); R(px + 14, ry - 22, 20, 7, '#8c5a2b'); R(px + 14, ry - 22, 20, 1, '#b07a3e'); drawText(ctx, 'FARM', (px + 16) * u, (ry - 21) * u, '#f5e6c3', u, null); R(px + 31, ry - 20, 2, 3, '#f5e6c3');   // the signpost
     road(ry, 0); R(px - 19, ry, 38, 2, '#a89470'); R(px - 15, ry + 2, 30, 1, '#8f8470');   // Build 578: the lane's dirt spills onto the road's edge
     R(W * 0.12, ry - 30, 2, 30, '#5c6273'); disc(W * 0.12 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.12 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.12 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign
-    const go = Math.max(0, lt - 1), bxx = W * 0.22 + go * go * 26;
-    if (bxx < W + 10) bus(Math.round(bxx), ry - BH - 2, go * 12);
-    const fx = Math.round(W * 0.16), face = lt > 3.2 ? 'up' : 'right';
-    crew.forEach((_, i) => { const mx = fx + 22 * (i + 1), mf = lt > 3.4 + i * 0.3 ? 'up' : 'right'; img(mate(i, mf, 0), mx, ry - PH + 1); suitcase(R, mx + (mf === 'up' ? 11 : 10), ry - 10); });   // Build 341: friends off the bus too, in a row beside you
-    img(fig(face, 0, 'idle'), fx, ry - PH + 2); suitcase(R, fx + (face === 'up' ? 11 : 10), ry - 9);
+    // Build 588: what happens: the bus pulls up with its door at the sign; the door folds open; the farmer steps down with
+    // the case, then each friend in turn; a thank-you to the door; the door closes and the bus goes, past the lane and
+    // away; the ones left look after it, then turn to the lane. From outside only the glass shows, nobody behind it
+    const BX = Math.round(W * 0.12 - 106), nOff = 1 + crew.length, offAt = k => 1.4 + k * 0.8, lastOff = offAt(nOff - 1) + 0.6, shutT = lastOff + 0.5, goT = shutT + 0.4;
+    const pull = Math.min(1, lt / 0.9), go = Math.max(0, lt - goT), bxx = lt < 0.9 ? BX - 140 * (1 - pull) * (1 - pull) : BX + go * go * 26;
+    const door = lt < 0.9 ? 0 : lt < 1.3 ? (lt - 0.9) / 0.4 : lt < shutT ? 1 : lt < shutT + 0.3 ? 1 - (lt - shutT) / 0.3 : 0;
+    const by = ry - BH - 2 + (lt < 0.9 || go > 0 ? Math.floor(lt * 6) % 2 : 0), floor = by + 46, doorX = BX + BW - 40;
+    if (bxx < W + 10) bus(Math.round(bxx), by, lt < 0.9 ? lt * 9 : go * 12, door);
+    const fx = Math.round(W * 0.16), standX = k => fx + 22 * k;   // where each one ends up: you by the sign, the friends in a row beside
+    const person = (k, dir, frame, pose) => k === 0 ? fig(dir, frame, pose) : mate(k - 1, dir, frame);
+    for (let k = nOff - 1; k >= 0; k--) {   // the ones further down the row first, so the nearer stand in front
+      const a = offAt(k), s0 = lt - a;
+      if (s0 < 0) { if (door >= 1 && lt >= a - 0.6) { ctx.save(); ctx.beginPath(); ctx.rect(doorX * u, (floor - 34) * u, 12 * u, 34 * u); ctx.clip(); img(person(k, 'down', 0, 'idle'), doorX - 2, floor - PH); ctx.restore(); } continue; }   // in the doorway, waiting their turn
+      if (s0 < 0.5) { const q = s0 / 0.5; img(person(k, 'left', Math.floor(lt * 8) % 4, 'idle'), doorX - 2 - q * 6, Math.round(floor - PH + q * (ry - floor + 2))); suitcase(R, doorX + 8 - q * 6, Math.round(floor - 8 + q * (ry - floor + 1))); continue; }   // down the step
+      const walk = Math.max(0, Math.min(1, (s0 - 0.5) / 0.9)), tx = standX(k), x = Math.round(doorX - 8 + walk * (tx - (doorX - 8))), bus_gone = bxx > W + 10;
+      const dir = walk < 1 ? (tx < doorX - 8 ? 'left' : 'right') : go > 0 && !bus_gone ? 'right' : bus_gone && lt > goT + 2.6 ? 'up' : 'right';
+      img(person(k, dir, walk < 1 ? Math.floor(lt * 8) % 4 : 0, 'idle'), x, ry - PH + 2); suitcase(R, x + (dir === 'up' ? 11 : 10), ry - 9);
+      if (k === 0 && s0 >= 0.6 && s0 < 1.8) bubble(x + 4, ry - PH - 10, 'THANK YOU!');
+    }
     if (go > 0 && go < 1.6) for (let i = 0; i < 6; i++) disc(bxx - 4 - i * 4, ry - 3 - (i % 2) * 2, 2 + (i % 2), `rgba(220,210,190,${(0.6 - go * 0.35).toFixed(2)})`);
     ctx.fillStyle = SKY.tint; ctx.fillRect(0, (ry - 62) * u, W * u, (H - ry + 62) * u);   // Build 581: the morning's warmth over the wood and the road
   } else {   // 4: the forest walk: the wind in the trees, leaves coming down, birds going over
