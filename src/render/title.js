@@ -3,8 +3,9 @@
 // crops) in the save's season, with a banded pixel sky, a low sun, drifting clouds, hazy hills, a path, a fence, pollen
 // (or snow) and the odd bird. Everything is placed in world pixels (CONFIG.scale screen pixels each).
 import { CONFIG } from '../config.js';
-import { houseSprite, wellSprite, treeSprite, grassTile, soilTile, birdSprite, coverSprite } from './sprites.js';
+import { houseSprite, wellSprite, treeSprite, grassTile, soilTile, birdSprite, coverSprite, playerSprite } from './sprites.js';
 import { cropSprite } from './crops.js';
+import { skyImage } from './intro.js';   // Build 577: the same dithered sky as the opening
 
 const SKY = [   // top to the horizon, by season
   ['#2a3566', '#38467e', '#52619a', '#7f7cae', '#b98ca8', '#e2a28e', '#f2be86', '#f8d79a'],
@@ -20,10 +21,7 @@ export function drawTitleScene(ctx, vw, vh, now, season = 0, species = {}) {
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
   const img = (im, x, y, w = im.width, h = im.height) => ctx.drawImage(im, Math.round(x) * u, Math.round(y) * u, w * u, h * u);
   const hz = Math.round(H * 0.52), sky = SKY[season] || SKY[0];
-  // the sky in eight bands, each edge dithered a row so it reads as pixel art, not a smooth gradient
-  const bh = hz / sky.length;
-  sky.forEach((c, i) => R(0, Math.floor(i * bh), W, Math.ceil(bh) + 1, c));
-  for (let i = 1; i < sky.length; i++) { const y = Math.floor(i * bh); for (let x = 0; x < W; x++) { if ((x + y) % 2 === 0) R(x, y - 1, 1, 1, sky[i]); if ((x + y) % 2 === 1) R(x, y, 1, 1, sky[i - 1]); } }   // a checker across each seam
+  ctx.drawImage(skyImage(sky, W, hz), 0, 0, W * u, hz * u);   // Build 577: the eight bands as one dithered gradient, no seams
   // the sun, low behind the hills, with a soft halo
   const sx = W * 0.64, sy = hz - 12;
   for (const [r, c] of [[24, 'rgba(255,224,160,0.18)'], [19, 'rgba(255,224,160,0.28)'], [15, '#ffe6a8'], [11, '#fff3cf']]) { ctx.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); ctx.fillRect(Math.round(sx - w) * u, Math.round(sy + y) * u, (2 * w + 1) * u, u); } }
@@ -51,6 +49,11 @@ export function drawTitleScene(ctx, vw, vh, now, season = 0, species = {}) {
   const pathW = y => 10 + (y - base) / Math.max(1, H - base) * 16;
   for (let y = base - 2; y < H; y++) { const w = pathW(y), x0 = doorX - w / 2; R(x0, y, w, 1, path[0]); R(x0, y, 1, 1, path[1]); R(x0 + w - 1, y, 1, 1, path[1]); if ((y * 7) % 5 === 0) R(x0 + 2 + ((y * 13) % Math.max(1, Math.round(w - 4))), y, 1, 1, (y % 3) ? path[1] : path[2]); }
   img(houseSprite(), hx, base - 120);
+  if (!winter || true) for (let i = 0; i < 5; i++) {   // Build 577: smoke from the chimney, puffs rising and thinning
+    const k = (t * 0.22 + i * 0.2) % 1, px = hx + 67 + Math.sin(k * 5 + i * 1.3) * 2 + k * 7, py = base - 122 - k * 26, r = 1 + Math.round(k * 2.2);
+    ctx.fillStyle = `rgba(236,230,224,${(0.55 * (1 - k)).toFixed(2)})`; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); ctx.fillRect(Math.round(px - w) * u, Math.round(py + y) * u, (2 * w + 1) * u, u); }
+  }
+  { const wv = t % 9, pose = wv < 2.4 ? (Math.floor(t * 5) % 2 ? 'wave2' : 'wave') : 'idle'; img(playerSprite('down', 0, pose), doorX - 8, base - 24); }   // Build 577: the farmer in the doorway, waving now and then
   img(wellSprite(0), hx + 112, base - 30);
   // two fields of furrowed rows either side of the path: rows of different lengths, crops along them, grass over the edges
   const crops = CROPS.map(n => Object.values(species).find(sp => sp.name === n)).filter(Boolean);

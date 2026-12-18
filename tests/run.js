@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 577: the title: one board, a seamless sky, smoke, the farmer waving', async () => {
+  const fs = await import('node:fs'), ti = fs.readFileSync(new URL('../src/render/title.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(ti.includes("import { skyImage } from './intro.js';") && ti.includes('ctx.drawImage(skyImage(sky, W, hz), 0, 0, W * u, hz * u);'), 'the sky'); assert.ok(ti.includes('smoke from the chimney') && ti.includes("playerSprite('down', 0, pose), doorX - 8, base - 24"), 'smoke and the farmer');
+  assert.ok(css.includes('.t-planks { display: flex; flex-direction: column; align-items: stretch;') && !css.includes('.t-plank::before') && !css.includes('animation: tSway'), 'one board, no ropes, no sway'); assert.ok(css.includes('.t-tag { display: block; margin-top: 7px;'), 'the save line in the row');
+});
 await test('Build 576: the opening\'s trees and forest', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('// Build 576: a wood, not a fence') && it.includes("x += 12 + (i * 5) % 6, i++"), 'two uneven rows on the road'); assert.ok(it.includes('const nearTree = (sx, i, k, dark) =>') && it.includes("i % 3 === 1 ? 2.4 : 2, false"), 'the forest at two depths and two sizes');
