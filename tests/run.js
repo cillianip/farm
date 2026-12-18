@@ -5508,6 +5508,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 583: the letter reaches the hands', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes("R(seatX - 4, fy + 12, 8, 4, '#f5e6c3');") && it.includes('R(seatX - 4, fy + 14, 1, 2, skin); R(seatX + 3, fy + 14, 1, 2, skin);'), 'on the hands, the thumbs over it');
+});
 await test('Build 582: the first shot\'s beats, the cab, the shadows', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("const reading = lt >= 2.4 && lt < 4.8, turning = (lt >= 2.2 && lt < 2.4) || (lt >= 4.8 && lt < 5), fdir = turning ? 'right' : reading ? 'down' : 'up'"), 'out, the letter, out again'); assert.ok(it.includes("caption = 'The first bus out, before the town was up.'"), 'a caption');

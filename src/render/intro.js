@@ -4,7 +4,7 @@
 // 4 the forest (the walk through, out of breath, the deed in close-up while the captions tell of the raffle).
 // Everything is in world pixels (CONFIG.scale screen pixels each). drawIntro returns the line to caption, if any.
 import { CONFIG } from '../config.js';
-import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite } from './sprites.js';
+import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook } from './sprites.js';   // Build 583: lookPalette, playerLook for the hands on the letter
 import { drawText, textWidth } from './font.js';
 
 export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 581: close on the farmer first, then wider each shot   // Build 125: the deed is read at the farm, not in the forest
@@ -215,7 +215,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     // then put it away and look out once more
     const reading = lt >= 2.4 && lt < 4.8, turning = (lt >= 2.2 && lt < 2.4) || (lt >= 4.8 && lt < 5), fdir = turning ? 'right' : reading ? 'down' : 'up', fy = floor - PH - 3;
     clipTop(() => img(fig(fdir, 0, reading ? 'hold' : 'idle'), seatX - 8, fy));
-    if (reading) { R(seatX - 3, fy + 11, 6, 4, '#f5e6c3'); R(seatX - 3, fy + 11, 6, 1, '#fbf0d6'); R(seatX - 2, fy + 13, 4, 1, '#8a7a5a'); R(seatX - 2, fy + 12, 2, 1, '#8a7a5a'); }   // the letter in their hands
+    if (reading) { const skin = lookPalette(look ?? playerLook()).skin; R(seatX - 4, fy + 12, 8, 4, '#f5e6c3'); R(seatX - 4, fy + 12, 8, 1, '#fbf0d6'); R(seatX - 3, fy + 13, 5, 1, '#8a7a5a'); R(seatX - 3, fy + 14, 4, 1, '#8a7a5a'); R(seatX - 4, fy + 15, 8, 1, '#d9cba8'); R(seatX - 4, fy + 14, 1, 2, skin); R(seatX + 3, fy + 14, 1, 2, skin); }   // Build 583: the letter held: its bottom row on the hands, the thumbs over its corners
     seatBase(seatX); suitcase(R, seatX + 4, floor - 8);   // at their feet
     if (lt >= 0.6 && lt < 2.2) caption = 'The first bus out, before the town was up.'; else if (reading) caption = 'The letter again, read a dozen times since it came.';
     ctx.fillStyle = 'rgba(255,176,112,0.10)'; ctx.fillRect(bx * u, ceil * u, bw * u, (floor - ceil) * u);   // first light in the cabin
