@@ -2,7 +2,7 @@
 export const PAL = {
   grass: "#6f9e52", grass2: "#78a85a", grass3: "#66924a", grassDark: "#507a3a", grassUnowned: "#577f40",   // Build 568: muted ground, so the produce is the brightest thing on it
   soil: '#7f5737', soilDark: '#64432a', soilWet: '#5a3b22', soilWetDark: '#45301a',
-  path: '#c9b07c', pathStone: '#b89d6b', water: '#4f8fcf', waterLight: '#7fb4e6', waterDark: '#3f72a8',
+  path: '#b39f72', pathStone: '#a08a5e',   // Build 570: with the muted ground water: '#4f8fcf', waterLight: '#7fb4e6', waterDark: '#3f72a8',
   wood: '#8c5a2b', woodDark: '#6a4220', woodLight: '#b07a3e', roof: '#b84a3c', roofDark: '#8f3730', wall: '#f1e2c2', wallDark: '#d6c3a0',
   window: '#9bd3ee', door: '#5a3a1e', metal: '#8b93a6', metalDark: '#5c6273', metalLight: '#c2c8d6', glass: '#bfe9f7',
   skin: '#f1c7a1', hair: '#5a3a1e', hat: '#c98f3c', hatBand: '#8f5a1f', shirt: '#4b7fc4', shirtDark: '#3a63a0', pants: '#4a3b6b', boots: '#3a2a1a',

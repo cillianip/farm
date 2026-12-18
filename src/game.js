@@ -1826,9 +1826,10 @@ export class Game {
     }
     // worn ground under the stations
     { const u = CONFIG.scale;   // a small patch under each leg, where it actually meets the ground
-      for (const o of S.placedBins(s)) ctx.drawImage(groundPatch(16, 6, 6), o.x * T - cx, (o.y + 1) * T - cy - 3 * u, 16 * u, 6 * u);   // the bin sits flat on the ground
-      for (const o of S.allRacks(s)) if (!o.main) for (const lx of [2, 12]) ctx.drawImage(groundPatch(8, 6, lx), o.x * T - cx + (lx - 3) * u, (o.y + 1) * T - cy - 3 * u, 8 * u, 6 * u);   // Build 195: the racks bought after
-      for (const key of ['rackHoe', 'rackCan', 'seedrack', 'bench']) { const o = S.objectPos(s, key); if (!o || s.carrying === key) continue; const legs = key === 'seedrack' || key === 'bench' ? [2, 12] : [3, 11]; for (const lx of legs) ctx.drawImage(groundPatch(8, 6, lx), o.x * T - cx + (lx - 3) * u, (o.y + 1) * T - cy - 3 * u, 8 * u, 6 * u); }
+      const worn = (img, dx, dy, w, h, tx, ty) => { if (tileAt(s.world, tx, ty + 1)?.tilled) ctx.drawImage(img, 0, 0, img.width, 3, dx, dy, w, 3 * u); else ctx.drawImage(img, dx, dy, w, h); };   /* Build 570: the patch stops at a bed's edge, never over the earth */
+      for (const o of S.placedBins(s)) worn(groundPatch(16, 6, 6), o.x * T - cx, (o.y + 1) * T - cy - 3 * u, 16 * u, 6 * u, o.x, o.y);   // the bin sits flat on the ground
+      for (const o of S.allRacks(s)) if (!o.main) for (const lx of [2, 12]) worn(groundPatch(8, 6, lx), o.x * T - cx + (lx - 3) * u, (o.y + 1) * T - cy - 3 * u, 8 * u, 6 * u, o.x, o.y);   // Build 195: the racks bought after
+      for (const key of ['rackHoe', 'rackCan', 'seedrack', 'bench']) { const o = S.objectPos(s, key); if (!o || s.carrying === key) continue; const legs = key === 'seedrack' || key === 'bench' ? [2, 12] : [3, 11]; for (const lx of legs) worn(groundPatch(8, 6, lx), o.x * T - cx + (lx - 3) * u, (o.y + 1) * T - cy - 3 * u, 8 * u, 6 * u, o.x, o.y); }
       { const o = BUILDINGS.well; ctx.drawImage(groundPatch(26, 8, 3), o.x * T - cx - 5 * u, (o.y + 1) * T - cy - 5 * u, 26 * u, 8 * u); }
       { const o = BUILDINGS.sign; ctx.drawImage(groundPatch(10, 6, 4), o.x * T - cx + 3 * u, (o.y + 1) * T - cy - 2 * u, 10 * u, 6 * u); }
       for (const { x, y } of S.chestTiles(s)) ctx.drawImage(groundPatch(18, 6, 5), x * T - cx - u, (y + 1) * T - cy - 3 * u, 18 * u, 6 * u);   // the field chests sit in worn ground too

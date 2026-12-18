@@ -126,9 +126,11 @@ function bigTree(P, g, stage, C, r, bare, dead) {
   const scale = dead ? 0.7 : stage === 2 && !bare ? 0.75 : 1, big = scale === 1;
   const h = Math.round((12 + g.height * 14) * scale);                                   // 9..26 px tall
   const rad = Math.min(9, Math.max(4, Math.round(3 + h * 0.24))), trunk = Math.round(5 + h * 0.3), cy = Math.max(rad + 1, G2 - trunk - rad + 2);   // a trunk you can see under the crown
-  const tw = Math.max(3, Math.round(rad * 0.55)), tl = X2 - (tw >> 1);   // the trunk widens with the crown: three pixels on a young tree, five on a grown one
-  P.rect(tl, cy, tw, G2 - cy + 1, PAL.woodDark); P.rect(tl + 1, cy + 2, Math.max(1, tw - 2), Math.max(0, G2 - cy - 2), PAL.wood); if (tw >= 5) P.rect(tl + tw - 2, cy + 2, 1, Math.max(0, G2 - cy - 2), '#4a2e16');   // a lit face, a dark edge
-  P.rect(tl - 1, G2 - 1, 1, 2, PAL.wood); P.rect(tl - 2, G2, 1, 1, PAL.woodDark); P.rect(tl + tw, G2 - 1, 1, 2, PAL.woodDark); P.rect(tl + tw + 1, G2, 1, 1, PAL.woodDark);   // the root flare
+  const tw = Math.max(3, Math.round(rad * 0.5)), tl = X2 - (tw >> 1), deep = '#3e2512';   // the trunk widens with the crown: three pixels on a young tree, five on a grown one
+  for (let x = -4; x < tw + 4; x++) { const e = Math.abs(x + 0.5 - tw / 2) / (tw / 2 + 4); if (e < 1) P.px(tl + x, G2, 'rgba(20,12,4,0.22)'); if (e < 0.7) P.px(tl + x, G2 - 1, 'rgba(20,12,4,0.14)'); }   // Build 570: the shadow it throws at its foot
+  P.rect(tl, cy, tw, G2 - cy + 1, PAL.wood); P.rect(tl, cy, 1, G2 - cy + 1, PAL.woodDark); P.rect(tl + tw - 1, cy, 1, G2 - cy + 1, deep); if (tw >= 5) P.rect(tl + tw - 2, cy, 1, G2 - cy + 1, PAL.woodDark);   // a lit face, the shade to the right
+  for (let y = cy + 3; y < G2 - 2; y += 4) P.px(tl + 1 + ((y >> 2) % Math.max(1, tw - 2)), y, PAL.woodDark);   // bark
+  P.px(tl - 1, G2 - 1, PAL.wood); P.px(tl - 1, G2, PAL.woodDark); P.px(tl - 2, G2, PAL.woodDark); P.rect(tl + tw, G2 - 1, 1, 2, deep); P.px(tl + tw + 1, G2, deep);   // the flare at the foot
   if (big) { P.line(tl, cy + 3, X2 - 6, cy - 1, PAL.woodDark); P.line(tl + tw - 1, cy + 2, X2 + 6, cy - 2, PAL.woodDark); P.line(X2, cy + 1, X2 - 2, cy - 4, PAL.woodDark); P.line(X2 + 1, cy + 1, X2 + 3, cy - 4, PAL.woodDark); }
   mass(P, X2, cy, rad, C, r, dens, 0.5);
   P.disc(X2 + 1, cy - rad + 1, Math.max(2, rad - 3), C.leaf); P.disc(X2 - Math.round(rad * 0.4), cy - Math.round(rad * 0.55), Math.max(2, rad - 4), C.leafLight); P.disc(X2 + Math.round(rad * 0.55), cy + Math.round(rad * 0.35), Math.max(2, rad - 5), C.leafDark);   // a top lobe, the lit lobe, a shaded lobe low on the right

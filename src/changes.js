@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 570, lines: ["The worn ground under a rack or bin stops at a bed's edge; the big tree's", "trunk has a lit face, bark and a shadow at its foot"] },
   { build: 569, lines: ["Hens, roosters, the farm kit and the kitchen machines have a dark outline in", "their own colour, like the horses and the vans already had"] },
   { build: 568, lines: ["The ground is quieter: sage grass with real texture, darker earth with a", "shadow where a bed is cut in, the forest a step softer, so the crops carry", "the colour"] },
   { build: 567, lines: ["Tree crops grow on a 2 by 2 of beds: plant the top-left bed, tend, water or", "pick from any of the four, and a tree bears four times the fruit. Trees", "already in the ground stay as they are"] },

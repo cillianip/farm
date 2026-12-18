@@ -242,7 +242,7 @@ export function groundPatch(w = 20, h = 10, variant = 0) {
       const d = ((x - cx) / (rw + 0.5)) ** 2 + ((y - cy) / (rh + 0.5)) ** 2;
       if (d > 1) continue;
       const rim = d > 0.6, upper = y < cy;
-      P.px(x, y, rim ? (upper ? PAL.soilDark : '#a88a5a') : (r.chance(0.15) ? PAL.pathStone : PAL.path));   // dark rim above = the dent, dusty lip below
+      P.px(x, y, rim ? (upper ? PAL.soilDark : '#8f7a54') : (r.chance(0.15) ? PAL.pathStone : PAL.path));   // dark rim above = the dent, dusty lip below (Build 570: quieter)
     }
     for (let i = 0; i < 2; i++) P.px(r.int(1, w - 2), r.int(1, h - 2), PAL.pathStone);
   });
