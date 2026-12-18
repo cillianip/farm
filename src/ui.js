@@ -1238,7 +1238,7 @@ export class UI {
       const paint = () => {
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = s.world.tiles[y * s.world.w + x], px = (x - x0) * 16, py = (y - y0) * 16; if (!t || x < 0 || y < 0 || x >= s.world.w) { ctx.fillStyle = '#5f8f45'; ctx.fillRect(px, py, 16, 16); continue; }
           ctx.drawImage(t.tilled ? soilTile(1, (x * 3 + y) % 2) : grassTile((x * 7 + y * 13) % 3, 1), px, py, 16, 16); if (t.kfloor) ctx.drawImage(kfloorTile(x + y), px, py); if (t.belt) { ctx.fillStyle = 'rgba(58,58,74,0.75)'; ctx.fillRect(px + 2, py + 2, 12, 12); }
-          if (t.crop && s.species[t.crop.speciesId]) ctx.drawImage(t.crop.dead ? witheredSprite() : cropSprite(s.species[t.crop.speciesId], S.cropStage(t.crop), t.crop.v || 0), px, py);
+          if (t.crop && s.species[t.crop.speciesId]) { const im = t.crop.dead ? witheredSprite() : cropSprite(s.species[t.crop.speciesId], S.cropStage(t.crop), t.crop.v || 0); ctx.drawImage(im, px - (im.width - 16) / 2, py - (im.height - 16) / 2); }   /* Build 566: the bigger frame, centred on the tile */
           if (t.obj?.kind === 'chest') ctx.drawImage(chestSprite(false, false, t.obj.level || 0), px, py); else if (t.obj && !t.obj.kind.startsWith('planter') && !S.isPlanter(t)) { ctx.fillStyle = 'rgba(40,30,24,0.55)'; ctx.fillRect(px + 4, py + 4, 8, 8); } }
         for (const p of plan) {   // each block: a tint and a frame of its crop's colour, bright when picked
           const px = (p.x - p.r - x0) * 16, py = (p.y - p.r - y0) * 16, n = (2 * p.r + 1) * 16, on = this.planSel.has(key(p)), ge = p.crop && s.species[p.crop]?.genome, col = ge ? (ge.traits?.golden ? [45, 95, 55] : [ge.hue1, Math.round(Math.max(0.45, ge.sat1) * 100), 55]) : [0, 0, 60];

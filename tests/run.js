@@ -5508,6 +5508,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 566: the crop drawer: a 24 px frame, every family from stage 1, two pixels of spill at most, nothing under the ground line, mirrored by v', async () => {
+  const CR = await import('../src/render/crops.js'), fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.equal(CR.FRAME, 24); assert.equal(CR.OFF, 4); assert.equal(CR.GROUND, 19);
+  const paint = (g, stage, v) => { const pts = []; CR.drawCrop({ px: (x, y, c) => pts.push([x, y, c]) }, g, stage, v); return pts; };
+  for (const k of Object.keys(G.WILD_BASES)) { const g = G.WILD_BASES[k];
+    for (const stage of [1, 2, 3]) for (const v of [0, 1]) { const pts = paint(g, stage, v); assert.ok(pts.length > 8, `${k} ${stage} draws`); for (const [x, y] of pts) { assert.ok(x >= 2 && x <= 21, `${k} ${stage}: x ${x} within two pixels of the tile`); assert.ok(y >= 0 && y <= 19, `${k} ${stage}: y ${y} not under the ground line`); } }
+    const a = paint(g, 3, 0), b = paint(g, 3, 1); assert.ok(a.length === b.length && a.every(([x, y, c], i) => b[i][0] === 23 - x && b[i][1] === y && b[i][2] === c), `${k}: v=1 is the mirror of v=0`);
+    const uniq = pts => new Set(pts.map(([x, y]) => x * 32 + y)).size, s1 = uniq(paint(g, 1, 0)), s2 = uniq(paint(g, 2, 0)); assert.ok(s2 > s1, `${k}: stage 2 (${s2} px) is more plant than stage 1 (${s1} px)`); }
+  assert.ok(paint(G.WILD_BASES.carrot, 1, 0).length !== paint(G.WILD_BASES.wheat, 1, 0).length, 'a seedling shows its leaf shape');
+  assert.ok(game.includes("for (const f of crops) f();") && game.includes("ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, CROP_FRAME * u, CROP_FRAME * u)"), 'the world draws the plants after the ground, in the bigger frame');
+});
 await test('Build 565: a refused action is a red toast, a gain a green one', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(ui.includes("toastRes(r) { this.toast(r?.msg, r?.ok === false ? 'warn' : ''); }") && ui.includes("if (!kind && /^\\+/.test(msg)) kind = 'good';"), 'the kinds'); assert.ok(!/\btoast\(\w+\.msg\)/.test(ui) && !/\btoast\(\w+\.msg\)/.test(game), 'every result goes through toastRes');

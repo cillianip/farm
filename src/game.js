@@ -33,7 +33,7 @@ import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
 import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
-import { cropSprite, produceSprite, driedSprite, colours as cropColours } from './render/crops.js';
+import { cropSprite, produceSprite, driedSprite, colours as cropColours, FRAME as CROP_FRAME, OFF as CROP_OFF } from './render/crops.js';
 import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, whDispatchTile, whFrontWord, whExtinguisher, soldTagSprite, whColdFloor, whColdTop, whColdBack, whColdFront, whStripCurtain, WH_IN, WH_OUT , whRollerTile, whHookCrate, drawCrane } from './render/warehouse.js';   // Build 397
 import { caveProp, caveRockField, caveFloorTile, caveRockTile, caveWallFace, caveLintel, cavePost, caveStairsSprite, caveLantern, caveDigSprite, cshelfSprite, caveSiteSprite, hatchSprite } from './render/cave.js';   // Build 435
 import { CAVE, FARM_H, STORE } from './world.js';
@@ -1674,6 +1674,7 @@ export class Game {
       if (t.obj?.kind === 'whdesk' && !t.obj.part) drawables.push({ y: y + 1, draw: () => ctx.drawImage(whDeskSprite(true), sx, sy + T - 26 * u, 2 * T, 26 * u) });
     };
     const season = S.seasonIndex(s), look = S.seasonLook(s);   // Build 169: the land's colours, shaded between seasons
+    const crops = [];   // Build 566: the plants go on after every tile's ground, so one can spill over the bed beside it
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const t = w.tiles[y * w.w + x], sx = x * T - cx, sy = y * T - cy;
       let v = (x * 7 + y * 13 + ((x * x + y) % 5)) % 6;
@@ -1798,10 +1799,13 @@ export class Game {
         const sp = s.species[t.crop.speciesId]; if (!sp) continue;
         const stage = S.cropStage(t.crop);
         const rf = stage === 3 ? S.rotFactor(s, t.crop) : 1, rot = 1 - rf;   // overripe: the plant browns and sags, spots appear, the arrow goes brown
+        crops.push(() => {
         if (rot > 0) ctx.filter = `sepia(${(0.85 * rot).toFixed(2)}) saturate(${(1 - 0.55 * rot).toFixed(2)}) brightness(${(1 - 0.3 * rot).toFixed(2)})`;
-        ctx.drawImage(stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0), sx, sy + (rot > 0 ? Math.round(rot * 2) * CONFIG.scale : 0), T, T);
+        const im = stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0), u = CONFIG.scale, big = im.width === CROP_FRAME, sag = rot > 0 ? Math.round(rot * 2) * u : 0;
+        if (big) ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, CROP_FRAME * u, CROP_FRAME * u); else ctx.drawImage(im, sx, sy + sag, T, T);
         if (rot > 0) { ctx.filter = 'none'; const u = CONFIG.scale, n = Math.min(5, Math.floor(rot * 6)); ctx.fillStyle = 'rgba(70,40,15,0.75)'; for (let k = 0; k < n; k++) { const [ox, oy] = [[5, 6], [10, 4], [7, 10], [12, 9], [4, 11]][k]; ctx.fillRect(sx + ox * u, sy + oy * u, 2 * u, u); ctx.fillRect(sx + (ox + 1) * u, sy + (oy + 1) * u, u, u); } }
         if ((t.crop.need && !t.crop.dead) || (this.tendFx && this.tendFx.x === x && this.tendFx.y === y)) this.drawNeed(ctx, t.crop, x, y, sx, sy, now);   // Build 322: a weed, and pulling it
+        });
         if (stage === 3 && !this.ui.openPanel) {   // Build 100: cream while it keeps, orange in its last quarter (or last 6 hours) before it starts to spoil, brown once it does, with a fly
           const left = S.ripeHoursLeft(s, t.crop), soon = rot <= 0.04 && left != null && left < Math.min(6, 0.25 * sp.genome.ripeHours);
           this.cropArrows.push(() => this.drawArrow(sx + T / 2, sy - 14, now, rot > 0.04 ? '#c9925a' : soon ? '#ffb45a' : '#fff1b8', rot > 0.04 ? '#8a5a2b' : soon ? '#e0702a' : '#f6c453'));   // Build 190: drawn later, over the trees
@@ -1812,6 +1816,7 @@ export class Game {
         if (t.cover) ctx.drawImage(coverSprite((x + y) % 3), sx, sy, T, T);   // Build 114: the fleece over it
       }
     }
+    for (const f of crops) f();   // Build 566
     for (const [sx, sy, R] of sprays) ctx.drawImage(spraySprite(R, Math.floor(now / 160) % 2), sx - R * T, sy - R * T, (2 * R + 1) * T, (2 * R + 1) * T);
     if (!CZ.inCellar(s) && !HL.inHall(s)) { const wx = S.weatherToday(s), h = S.hourOf(s), mod = (a, m) => ((a % m) + m) % m;   // Build 197: rime and hail pellets lie on the ground, under the chests and machines
       // Build 113: the morning after frost or hail, until mid-morning / noon: rime on the beds, ice pellets on the ground

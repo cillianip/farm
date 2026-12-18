@@ -58,7 +58,7 @@ export function drawTitleScene(ctx, vw, vh, now, season = 0, species = {}) {
     for (let r = 0; r < rows; r++) {
       const y = y0 + r * 15, L = len - ((r * 7 + off) % 3) * 12, xs = flip ? x0 + len - L : x0;
       R(xs - 2, y + 9, L + 4, 4, '#6b4a2c'); R(xs, y + 8, L, 3, '#7e5634'); R(xs, y + 8, L, 1, '#8f6640');                       // the furrow
-      for (let x = xs + 3; x < xs + L - 8; x += 17) { const sp = crops[(r * 3 + Math.floor(x / 12) + off) % Math.max(1, crops.length)]; if (sp) img(cropSprite(sp, winter ? 2 : (r + Math.floor(x / 12)) % 4 === 0 ? 2 : 3), x - 2, y - 3); if (winter) img(coverSprite((r + x) % 3), x - 2, y - 3); }
+      for (let x = xs + 3; x < xs + L - 8; x += 17) { const sp = crops[(r * 3 + Math.floor(x / 12) + off) % Math.max(1, crops.length)]; if (sp) { const im = cropSprite(sp, winter ? 2 : (r + Math.floor(x / 12)) % 4 === 0 ? 2 : 3, Math.floor(x / 17)); img(im, x - 2 - (im.width - 16) / 2, y - 3 - (im.height - 16) / 2); }   /* Build 566 */ if (winter) img(coverSprite((r + x) % 3), x - 2, y - 3); }
       for (let x = xs - 3; x < xs + L + 3; x += 3) if ((x * 5 + r) % 4 === 0) R(x, y + 12 + ((x + r) % 2), 1, 2, winter ? '#c3cfdb' : '#5f9a44');   // grass over the edge
     }
   };
