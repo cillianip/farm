@@ -210,15 +210,26 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
   } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a trail opens into the forest, signposted to the farm
     const ry = Math.round(H * 0.74), px = Math.round(W * 0.66);
     ctx.drawImage(skyImage(SKIES.day.bands, W, ry), 0, 0, W * u, ry * u); for (const [k, a] of [[1.9, 0.12], [1.45, 0.2]]) disc(W * 0.2, 16, Math.round(9 * k), `rgba(255,236,190,${a})`); disc(W * 0.2, 16, 9, SKIES.day.orb);   // Build 575: the road's sky and sun
-    const gap = row => [9, 13, 18][row], tree = (row, x, i) => { const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4); img(row ? treeSprite((i * 5 + row) % 3, 0) : shaded(treeSprite((i * 5) % 3, 0), 'rgba(170,200,220,0.3)'), x + sw + (i * 3) % 4 - 1, ry - 58 + row * 14 + (i * 7) % 3, 20, 32, !!((i * 3 + row) & 1)); };   /* Build 576: varied, flipped, the far row hazy */
-    for (let x = -20, i = 0; x < W + 20; x += 11, i++) if (Math.abs(x + 10 - px) >= gap(0)) tree(0, x, i);
-    for (let y = ry - 46; y < ry; y++) { const k = (y - (ry - 46)) / 46, hw = 6 + k * 10; R(px - hw, y, hw * 2, 1, y % 3 ? '#2a4a2e' : '#2f5233'); }   // deep in the trees, a narrowing V through the gap
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,180,0.10)'; ctx.fillRect((px - 4) * u, (ry - 40) * u, 8 * u, 40 * u); ctx.restore();   // light on the trail
-    for (let y = ry - 40; y < ry; y++) { const k = (y - (ry - 40)) / 40, w = 5 + k * 30, cx0 = px + Math.sin(k * 3) * 3 * (1 - k); R(cx0 - w / 2, y, w, 1, '#b48a5a'); R(cx0 - w / 2 - 1, y, 1, 1, '#6faa4f'); R(cx0 + w / 2, y, 1, 1, '#6faa4f'); if ((y * 7) % 5 === 0) R(cx0 - w / 2 + ((y * 13) % Math.max(1, Math.round(w))), y, 1, 1, '#9c7347'); }   // the trail, widening toward you
+    // Build 578: the wood and the lane. Three rows of trees, the far ones hazier and higher; the far row runs over the
+    // lane so it goes in under the canopy; the wood's shade behind the trunks so no sky shows through; the lane a dirt
+    // track with wheel ruts, a grass strip and verges, darkening as it goes in; two whole trees at its mouth
+    const gap = row => [0, 20, 24][row], tree = (row, x, i) => { const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4), tr = treeSprite((i * 5 + row) % 3, 0); img(row === 2 ? tr : shaded(tr, row ? 'rgba(170,200,220,0.22)' : 'rgba(170,200,220,0.45)'), x + sw + (i * 3) % 4 - 1, ry - 60 + row * 15 + (i * 7) % 3, 20, 32, !!((i * 3 + row) & 1)); };
+    for (let y = ry - 44; y < ry; y++) R(0, y, W, 1, y % 3 ? '#2a452c' : '#2f4d31');   // the shade inside the wood, behind every row
+    for (let x = -20, i = 0; x < W + 20; x += 11, i++) tree(0, x, i);
+    const LANE = ['#6e5538', '#8a6a46', '#a27d50', '#b48a5a'], RUT = ['#5c4730', '#74583a', '#8a6a42', '#9c7347'];
+    for (let y = ry - 36; y < ry; y++) {   // from just under the far canopy to the road
+      const k = (y - (ry - 36)) / 36, w = Math.round(6 + k * 30), c0 = Math.round(px + Math.sin(k * 3) * 3 * (1 - k)), x0 = c0 - (w >> 1), b = Math.min(3, Math.floor(k * 4)), f = k * 4 - b;
+      R(x0, y, w, 1, LANE[b]); if (f > 0.6 && b < 3) for (let x = x0 + (y & 1); x < x0 + w; x += 2) R(x, y, 1, 1, LANE[b + 1]);   // the track, dithered from shade to sun
+      R(x0 - 2, y, 2, 1, k < 0.4 ? '#3d6a36' : '#4e7f3c'); R(x0 + w, y, 2, 1, k < 0.4 ? '#3d6a36' : '#4e7f3c');   // the verges
+      if (k > 0.3) { const rut = Math.round(w * 0.27); R(c0 - rut, y, 1, 1, RUT[b]); R(c0 + rut, y, 1, 1, RUT[b]); }   // two wheel ruts, converging
+      if (k > 0.45) R(c0 - (k > 0.75 ? 1 : 0), y, k > 0.75 ? 2 : 1, 1, y % 4 ? '#5f8a42' : '#6f9a4c');   // the grass strip down the middle
+      if ((y * 7) % 5 === 0) R(x0 + ((y * 13) % w), y, 1, 1, RUT[b]);   // the odd stone
+    }
     for (let row = 1; row < 3; row++) for (let x = -20 + row * 7, i = 0; x < W + 20; x += 11, i++) if (Math.abs(x + 10 - px) >= gap(row)) tree(row, x, i + row * 31);
-    for (const [dx, dy, v] of [[-24, -64, 0], [4, -66, 2]]) { const sw = Math.round(Math.sin(t * 1.1 + dx) * 0.6); ctx.drawImage(treeSprite(v, 0), 0, 0, 20, 20, (px + dx + sw) * u, (ry + dy) * u, 20 * u, 20 * u); }   // crowns leaning in over the trail
+    for (let x = 3, i = 0; x < W; x += 17 + (i * 5) % 7, i++) if (Math.abs(x + 4 - px) > 22) { R(x, ry - 6, 7, 6, i % 2 ? '#3a6a36' : '#447a3c'); R(x + 1, ry - 7, 5, 1, '#528a44'); R(x + 2, ry - 5, 2, 2, '#2e5a2c'); }   // undergrowth at the trunks' feet
+    for (const [dx, dy, v, fl] of [[-38, -42, 0, true], [10, -44, 2, false]]) { const sw = Math.round(Math.sin(t * 1.1 + dx) * 0.6); img(treeSprite(v, 0), px + dx + sw, ry + dy, 28, 45, fl); }   // two whole trees at the lane's mouth, bigger for being nearer
     R(px + 22, ry - 18, 2, 18, '#5a3a1e'); R(px + 14, ry - 22, 20, 7, '#8c5a2b'); R(px + 14, ry - 22, 20, 1, '#b07a3e'); drawText(ctx, 'FARM', (px + 16) * u, (ry - 21) * u, '#f5e6c3', u, null); R(px + 31, ry - 20, 2, 3, '#f5e6c3');   // the signpost
-    road(ry, 0);
+    road(ry, 0); R(px - 19, ry, 38, 2, '#a89470'); R(px - 15, ry + 2, 30, 1, '#8f8470');   // Build 578: the lane's dirt spills onto the road's edge
     R(W * 0.12, ry - 30, 2, 30, '#5c6273'); disc(W * 0.12 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.12 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.12 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign
     const go = Math.max(0, lt - 1), bxx = W * 0.22 + go * go * 26;
     if (bxx < W + 10) bus(Math.round(bxx), ry - BH - 2, go * 12);

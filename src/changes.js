@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 578, lines: ["The bus stop: the lane into the wood is a dirt track with ruts and verges", "going in under the trees, two trees at its mouth; the wood is three rows", "deep with shade behind the trunks, not a fence"] },
   { build: 577, lines: ["The title: one board under the sign instead of planks on ropes, a seamless", "sky, smoke from the chimney, and the farmer in the doorway waving"] },
   { build: 576, lines: ["The opening's trees are a wood, not a fence: two rows, each tree its own,", "some turned, some taller; the forest has trunks of every girth and trees at", "two depths"] },
   { build: 575, lines: ["The opening's bus is drawn properly: outlined, lit, a driver at the wheel,", "mudguards and spoked wheels, dust off the road; the skies are one soft", "gradient with a sun; the country is in the farm's own greens"] },
