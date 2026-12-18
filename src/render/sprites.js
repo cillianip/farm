@@ -1128,23 +1128,31 @@ export const stableIcon = () => fitIcon('stable', stableSprite(1));
 // turnstiles under the middle arch, a roof line with flags
 export function stadiumFrontSprite(open = false) {
   return sprite(`stadium${open ? 1 : 0}`, 112, 80, (P, ctx) => {
-    const stone = '#b9b2a4', stoneHi = '#d2cbbd', stoneLo = '#8a8478', dark = '#241a14', roof = '#55606a', roofHi = '#7a858f', ink = '#2b2420', cream = '#f1e6d2';
+    // Build 573: a grandstand. The tiers of seats rise behind a slate roof; the stone front is lit from the top left, with
+    // a plinth, quoins, keystoned arches with lit glass, the open way in and the sign. The way in stays where it was (44..68).
+    const stone = '#b4ac9c', stoneHi = '#cfc7b7', stoneLo = '#8c8577', stoneDeep = '#6d675b', dark = '#241a14', roof = '#4e5861', roofHi = '#707b85', roofLo = '#363e45', ink = '#2b2420', cream = '#f1e6d2';
     P.rect(0, 78, 112, 2, 'rgba(30,20,10,0.3)');
-    P.rect(2, 24, 108, 54, stone); for (let y = 30; y < 78; y += 6) P.rect(2, y, 108, 1, stoneLo); for (let x = 2; x < 110; x += 12) for (let y = 24; y < 78; y += 12) P.rect(x + ((y / 6) % 2 ? 6 : 0), y, 1, 6, stoneLo);   // the wall, its courses
-    P.rect(0, 18, 112, 6, roof); P.rect(0, 18, 112, 1, roofHi); P.rect(0, 23, 112, 1, '#3e474f');   // the roof line
-    for (const x of [8, 56, 104]) { P.rect(x, 6, 1, 12, ink); P.rect(x + 1, 7, 6, 4, x === 56 ? '#f0c040' : x === 8 ? '#b8322a' : '#2b4f9e'); }   // the flags
-    for (const x of [10, 30, 70, 90]) { P.rect(x, 40, 12, 36, dark); P.rect(x + 1, 38, 10, 3, dark); P.rect(x + 2, 36, 8, 2, dark); P.rect(x + 2, 42, 8, 26, '#3a4a5a'); P.rect(x + 3, 43, 2, 8, '#6a8aa8'); }   // the arches, glass in them
-    P.rect(44, 36, 24, 42, dark); P.rect(46, 34, 20, 2, dark); P.rect(48, 32, 16, 2, dark);   // the middle arch, the way in
-    // Build 509 (Cillian couldn't tell the way in: the turnstiles read as a shut gate): the arch stands open, the concourse lit
-    // inside it, its tiled floor running out to a mat on the step; the turnstiles are gone
-    P.rect(46, 38, 20, 40, open ? '#f1e2c4' : '#d8c6a2'); P.rect(46, 38, 20, 10, open ? '#f6ecd4' : '#e6d6b4');
+    for (let t = 0; t < 3; t++) { const y = 15 - t * 4, w = 100 - t * 16, x0 = 56 - w / 2;   // the tiers of seats, each row stepped back and up
+      P.rect(x0, y, w, 4, '#3b4350'); P.rect(x0, y, w, 1, '#535d6b');
+      for (let x = x0 + 2; x < x0 + w - 2; x += 4) { P.rect(x, y + 1, 3, 2, ((x / 4) | 0) % 2 ? '#b8322a' : '#2b4f9e'); P.rect(x, y + 1, 3, 1, ((x / 4) | 0) % 2 ? '#d9524a' : '#4a6fc0'); }
+      P.rect(x0 - 1, y, 1, 4, stoneLo); P.rect(x0 + w, y, 1, 4, stoneDeep); }
+    for (const [x, c, hi] of [[8, '#b8322a', '#d9524a'], [32, '#2b4f9e', '#4a6fc0'], [56, '#f0c040', '#f6d470'], [80, '#2b4f9e', '#4a6fc0'], [104, '#b8322a', '#d9524a']]) { P.rect(x, 2, 1, 14, ink); P.rect(x + 1, 3, 6, 4, c); P.rect(x + 1, 3, 6, 1, hi); P.px(x, 1, '#f0c040'); }   // the flags
+    P.rect(0, 16, 112, 8, roof); P.rect(0, 16, 112, 1, roofHi); P.rect(0, 17, 112, 1, '#5e6973'); P.rect(0, 23, 112, 1, roofLo);   // the slate roof
+    for (let x = 0; x < 112; x += 4) { P.rect(x, 20, 2, 1, roofLo); P.px(x + 1, 24, roofLo); }   // slates, a scalloped fringe
+    P.rect(2, 24, 108, 54, stone); P.rect(2, 24, 40, 54, '#bcb4a4'); P.rect(84, 24, 26, 54, '#a9a192');   // the wall, lit on the left
+    for (let y = 30; y < 74; y += 6) P.rect(2, y, 108, 1, stoneLo); for (let x = 2; x < 110; x += 12) for (let y = 24; y < 74; y += 12) P.rect(x + ((y / 6) % 2 ? 6 : 0), y, 1, 6, stoneLo);   // the courses
+    P.rect(2, 24, 108, 1, stoneHi); P.rect(2, 74, 108, 4, stoneLo); P.rect(2, 74, 108, 1, stoneDeep); P.rect(2, 77, 108, 1, stoneDeep);   // the cap and the plinth
+    for (let y = 24; y < 74; y += 4) { P.rect(2, y + ((y / 4) % 2 ? 0 : 1), 3, 3, stoneHi); P.rect(107, y + ((y / 4) % 2 ? 0 : 1), 3, 3, stoneDeep); }   // quoins at the corners
+    for (const x of [10, 30, 70, 90]) {   // the arches: a keystone, glass lit above and deep below, a sill
+      P.rect(x, 40, 12, 34, dark); P.rect(x + 1, 38, 10, 3, dark); P.rect(x + 2, 36, 8, 2, dark); P.rect(x + 5, 35, 2, 2, stoneHi);
+      P.rect(x + 2, 42, 8, 26, '#3a4a5a'); P.rect(x + 2, 42, 8, 8, '#8fb2cc'); P.rect(x + 3, 43, 2, 5, '#c4dcea'); P.rect(x + 6, 50, 1, 18, '#2c3a47');
+      P.rect(x - 1, 68, 14, 2, stoneLo); P.rect(x - 1, 68, 14, 1, stoneHi); }
+    P.rect(44, 36, 24, 42, dark); P.rect(46, 34, 20, 2, dark); P.rect(48, 32, 16, 2, dark); P.rect(54, 31, 4, 2, stoneHi);   // the middle arch, the way in, its keystone
+    P.rect(46, 38, 20, 40, open ? '#f1e2c4' : '#d8c6a2'); P.rect(46, 38, 20, 10, open ? '#f6ecd4' : '#e6d6b4');   // the concourse inside, lit
     for (let y = 60; y < 78; y += 4) for (let x = 46; x < 66; x += 4) P.rect(x, y, 4, 4, ((x + y) / 4) % 2 ? '#c9bda6' : '#e9e0cc');   // the chequered floor inside
     P.rect(50, 50, 12, 2, '#8a6238'); P.rect(48, 52, 16, 6, '#a87c4c'); P.rect(48, 52, 16, 1, '#c9a24a');   // the tote's counter, deep inside
     P.rect(42, 76, 28, 2, '#8a3a2a'); P.rect(44, 76, 24, 1, '#b8322a');   // the mat on the step
-    P.rect(26, 26, 60, 10, cream); P.rect(26, 26, 60, 1, ink); P.rect(26, 35, 60, 1, stoneLo);   // the sign
-    for (const x of [8, 32, 80, 104]) P.rect(x, 7, 1, 11, ink);   // more flagpoles (the sign's words are drawn over it, in the square)
-    for (const [x, c] of [[9, '#b8322a'], [33, '#2b4f9e'], [81, '#2b4f9e'], [105, '#b8322a']]) P.rect(x, 8, 6, 4, c);
-    P.rect(4, 24, 1, 54, stoneHi); P.rect(107, 24, 1, 54, stoneLo);
+    P.rect(26, 26, 60, 10, cream); P.rect(26, 26, 60, 1, ink); P.rect(26, 35, 60, 1, stoneLo); P.rect(26, 26, 1, 10, '#d9cbb0'); P.rect(85, 26, 1, 10, '#b9ab90');   // the sign (its words are drawn over it, in the square)
   });
 }
 // Build 479: the racecourse's gate (36×30): two posts, a board over them, a rail either side, a horseshoe on the board

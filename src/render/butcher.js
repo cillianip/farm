@@ -1,14 +1,14 @@
 // The butcher's art (Build 333): the shop front on its lane off the square, the shop inside (a tiled floor, white tiles
 // on the walls, the counter with its glass case, the cold room's steel door), and the cuts as pocket icons. Pixel art at
 // 1 unit = 1 pixel, cached.
-import { pixelDrawer, makeCanvas } from './palette.js';
+import { pixelDrawer, makeCanvas, ownOutline } from './palette.js';
 import { drawText } from './font.js';
 import { grid } from './sprites.js';
 
 const cache = new Map();
-function sprite(key, w, h, draw) {
+function sprite(key, w, h, draw, outline = null) {   /* Build 573: outline 'own' as in sprites.js */
   if (cache.has(key)) return cache.get(key);
-  const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); cache.set(key, c); return c;
+  const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); if (outline === 'own') ownOutline(ctx, w, h); cache.set(key, c); return c;
 }
 const label = (ctx, t, cx, y, col) => drawText(ctx, t, Math.round(cx - (t.length * 4 - 1) / 2), y, col, 1, null);
 const GREEN = ['#2f5a3e', '#3f7a58', '#21402c', '#5c9a74'], TILE = ['#f2efe8', '#d9d4c8', '#ffffff'], RED = '#c4453a', GOLD = '#e9c25a';
@@ -45,7 +45,7 @@ export function butcherCounterSprite(w = 112) {
     for (let k = 0, x = 4; x + 12 < w; k++, x += 15) { P.rect(x, 12, 12, 6, '#f2efe8'); const c = ['#f0d2b4', '#e8a08a', '#d98a6a'][k % 3]; P.rect(x + 1, 13, 10, 4, c); P.rect(x + 2, 13, 3, 1, '#fff3e6'); P.rect(x + 6, 9, 4, 3, '#efe6d2'); P.px(x + 7, 10, '#7a5a3a'); }   // trays of cuts, a price card on each
     P.rect(1, 18, w - 2, 1, '#7a8a8e'); P.rect(0, 22, w, 4, GREEN[1]); P.rect(0, 22, w, 1, GREEN[3]);
     for (let k = 0; k < 10; k++) P.px(6 + k * 2, 6 + k, 'rgba(255,255,255,0.35)');
-  });
+  }, 'own');
 }
 export const chopBlockSprite = () => sprite('bBlock', 16, 18, P => { P.rect(2, 4, 12, 13, '#8a5a34'); P.rect(2, 4, 12, 3, '#c49060'); for (const x of [4, 8, 11]) P.px(x, 5, '#8a5a34'); P.rect(2, 16, 12, 1, '#5a3a1c'); P.rect(4, 1, 2, 5, '#5a3a1c'); P.rect(3, 0, 6, 3, '#c8ccd2'); P.rect(3, 0, 6, 1, '#eef0f2'); });   // a block with a cleaver in it
 export const coldDoorSprite = () => sprite('bCold', 28, 30, P => { P.rect(0, 0, 28, 30, '#7d8a92'); P.rect(2, 2, 24, 28, '#aab6bd'); P.rect(2, 2, 24, 1, '#d6dee2'); P.rect(21, 12, 3, 8, '#5d6870'); P.rect(22, 13, 1, 6, '#d6dee2'); for (const y of [6, 24]) P.rect(3, y, 4, 2, '#5d6870'); P.rect(7, 4, 12, 5, '#3f6a8a'); P.rect(8, 5, 10, 1, '#cfe6f2'); });   // the cold room's steel door, a blue sign on it

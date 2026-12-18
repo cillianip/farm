@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 573: the places: the grandstand front; the rooms\' furniture outlined', async () => {
+  const fs = await import('node:fs'), rd = n => fs.readFileSync(new URL(`../src/render/${n}.js`, import.meta.url), 'utf8'), sp = rd('sprites'), owned = src => (src.match(/\}, 'own'\);/g) || []).length;
+  assert.ok(sp.includes('// Build 573: a grandstand.') && sp.includes('the tiers of seats, each row stepped back and up') && sp.includes('P.rect(44, 36, 24, 42, dark);'), 'the stand, the way in where it was');
+  for (const [n, min] of [['cellar', 19], ['hall', 13], ['butcher', 1], ['icestore', 1]]) { const s = rd(n); assert.ok(s.includes("if (outline === 'own') ownOutline(ctx, w, h);"), `${n} takes own`); assert.ok(owned(s) >= min, `${n}: ${owned(s)} outlined`); }
+  for (const n of ['cellarFloorTile', 'cellarWallTile', 'hallFloorTile', 'hallWallTile', 'exchangeFrontSprite', 'treasurySprite', 'cellarEntranceSprite']) { const src = n.startsWith('cellar') ? rd('cellar') : rd('hall'), i = src.indexOf(`export function ${n}(`), j = src.indexOf('\n}\n', i); assert.ok(!src.slice(i, j).includes("'own'"), `${n}: no outline on a tile or a front`); }
+});
 await test('Build 572: the farmer\'s hoe and water poses', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   for (const p of ['hoe0', 'hoe1']) assert.ok(sp.includes(`pose === '${p}'`), p); assert.ok(sp.includes("pose === 'water0' || pose === 'water1'"), 'water'); assert.ok(sp.includes("pose === 'hoe1' || pose === 'water1' ? 1 : 0"), 'the head leans into the stroke');

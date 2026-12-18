@@ -1,10 +1,10 @@
 // Build 452: the ice cream store's art: its front on the butcher's lane (and the plot to let before it is built), and inside
 // the floor, the walls, the counter with its glass case of tubs, and the menu board. Pixel art, 1 unit = 1 pixel, cached.
-import { pixelDrawer, makeCanvas } from './palette.js';
+import { pixelDrawer, makeCanvas, ownOutline } from './palette.js';
 import { drawText } from './font.js';
 
 const cache = new Map();
-function sprite(key, w, h, draw) { if (cache.has(key)) return cache.get(key); const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); cache.set(key, c); return c; }
+function sprite(key, w, h, draw, outline = null) {   /* Build 573: outline 'own' as in sprites.js */ if (cache.has(key)) return cache.get(key); const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); if (outline === 'own') ownOutline(ctx, w, h); cache.set(key, c); return c; }
 const label = (ctx, t, cx, y, col) => drawText(ctx, t, Math.round(cx - (t.length * 4 - 1) / 2), y, col, 1, null);
 const PINK = ['#f7c6d4', '#f08aa6', '#c95f7d', '#fde6ee'], MINT = ['#bfe9da', '#7fcfb4', '#4f9e86', '#e4f7ef'], CREAM = '#fbf4e4', WOOD = ['#8a5a34', '#b07a4a', '#5e3c22'];
 const SCOOPS = ['#f08aa6', '#f6e2b0', '#9bd47a', '#8a5a3a', '#f4eee4', '#c9a0e8'];
@@ -60,7 +60,7 @@ export function iceCounterSprite(k = 0, tubs = true) {
     P.rect(0, 3, 16, 9, '#c8e4ec'); P.rect(0, 3, 16, 1, '#f0fafc'); P.rect(0, 11, 16, 1, '#8aa8b0'); P.rect(0, 2, 16, 1, '#9a9aa8');   // the glass case
     if (tubs) for (let j = 0; j < 2; j++) { const x = 2 + j * 7, c = SCOOPS[(k * 2 + j) % SCOOPS.length]; P.rect(x, 7, 5, 4, '#f4f1ea'); P.rect(x, 6, 5, 2, c); P.px(x + 1, 6, '#ffffff'); }
     for (let i = 0; i < 4; i++) P.px(2 + i, 4 + i, 'rgba(255,255,255,0.45)');
-  });
+  }, 'own');
 }
 // the menu board (16×28): a chalk board on its stand, the store's catalogue
 export const iceBoardSprite = () => sprite('isBoard', 16, 28, (P, ctx) => {

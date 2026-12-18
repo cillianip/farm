@@ -1,13 +1,13 @@
 // The Exchange's art (Build 222): its front on the market square, and the trading floor inside: a marble floor, limestone
 // walls over mahogany, the trading counter, the traders' desks, the Bank's grille and the Treasury's window. Pixel art at
 // 1 unit = 1 pixel, cached; the screens are drawn per frame from a small counter so they flicker.
-import { pixelDrawer, makeCanvas } from './palette.js';
+import { pixelDrawer, makeCanvas, ownOutline } from './palette.js';
 import { drawText } from './font.js';
 
 const cache = new Map();
-function sprite(key, w, h, draw) {
+function sprite(key, w, h, draw, outline = null) {   /* Build 573: outline 'own' as in sprites.js */
   if (cache.has(key)) return cache.get(key);
-  const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); cache.set(key, c); return c;
+  const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); if (outline === 'own') ownOutline(ctx, w, h); cache.set(key, c); return c;
 }
 const BRASS = ['#c9a227', '#f0d470', '#8a6a18'], STONE = ['#d8cfb8', '#c4b99c', '#a99d80', '#efe8d6'], WOOD = ['#5a2e1a', '#6e3a20', '#3e1e10', '#874a2a'];
 const UP = '#5fd16a', DOWN = '#e0604a';
@@ -60,7 +60,7 @@ export function tradingCounterSprite(frame = 0, ups = [1, 0, 1, 1, 0, 1]) {
     P.rect(0, 12, 112, 3, BRASS[0]); P.rect(0, 12, 112, 1, BRASS[1]); P.rect(0, 14, 112, 1, BRASS[2]);   // the rail
     P.rect(0, 15, 112, 11, WOOD[0]); for (let i = 0; i < 7; i++) { P.rect(3 + i * 16, 17, 12, 7, WOOD[1]); P.rect(3 + i * 16, 17, 12, 1, WOOD[3]); P.rect(3 + i * 16, 23, 12, 1, WOOD[2]); }
     P.rect(0, 25, 112, 1, '#24120a');
-  });
+  }, 'own');
 }
 // A trader's desk seen from the floor (40×22): two screens and a lamp; the trader sits behind it
 export function traderDeskSprite(frame = 0, v = 0) {
@@ -68,7 +68,7 @@ export function traderDeskSprite(frame = 0, v = 0) {
     for (const x of [0, 27]) { P.rect(x, 0, 13, 10, '#1b1d22'); P.rect(x + 1, 1, 11, 8, '#0f1418'); for (let r = 0; r < 3; r++) P.rect(x + 2, 2 + r * 2, 3 + ((x + r * 5 + frame + v) % 7), 1, (r + frame + v + x) % 3 ? UP : DOWN); P.rect(x + 5, 10, 3, 2, '#2a2c30'); }   // to the sides: the trader's face between
     P.rect(0, 12, 40, 3, WOOD[3]); P.rect(0, 12, 40, 1, '#a0603a'); P.rect(0, 15, 40, 7, WOOD[1]); P.rect(2, 16, 36, 5, WOOD[0]); P.rect(0, 21, 40, 1, '#24120a');
     P.rect(14, 10, 7, 2, '#f2ecd8'); P.px(15, 10, '#c8c0aa');   // papers
-  });
+  }, 'own');
 }
 // The Bank (Build 226: 96×40): a marble counter, a brass grille with three arched windows, THE BANK on a plaque over it
 export function bankCounterSprite() {
@@ -82,7 +82,7 @@ export function bankCounterSprite() {
     P.rect(0, 29, 96, 11, '#ece6d8'); for (let i = 0; i < 6; i++) { P.rect(3 + i * 16, 31, 12, 7, '#e0d8c6'); P.line(4 + i * 16, 32 + (i % 3), 13 + i * 16, 35 - (i % 2), '#cfc6b2'); }
     P.rect(0, 39, 96, 1, '#a99d80');
     for (const [a] of wins) { P.rect(a + 6, 25, 6, 1, '#f2ecd8'); P.px(a + 12, 24, BRASS[1]); }   // a slip and a bell at each window
-  });
+  }, 'own');
 }
 // The Treasury's front (Build 226: 122×52), set into the back wall: green marble, four columns, a pediment with the
 // valley's seal, THE TREASURY across it, two windows with a clerk at each, and its counter
@@ -106,7 +106,7 @@ export function hallBenchSprite() {
   return sprite('hBench', 32, 14, P => {
     P.rect(0, 0, 32, 3, WOOD[1]); P.rect(0, 0, 32, 1, WOOD[3]); P.rect(1, 3, 30, 2, WOOD[2]);
     P.rect(0, 6, 32, 3, WOOD[1]); P.rect(0, 6, 32, 1, WOOD[3]); for (const x of [2, 28]) P.rect(x, 9, 2, 5, BRASS[2]);
-  });
+  }, 'own');
 }
 // A speech bubble's tail and box are drawn in game.js; this is just the palette for the shouts on the trading floor
 export const SHOUT = { box: '#fffbe6', edge: '#2a1a10', buy: '#2f8a3a', sell: '#b8402a', ink: '#2a1a10' };
@@ -116,7 +116,7 @@ export function palmSprite() {
     for (const [x0, y0, dx, dy] of [[8, 12, -7, -4], [8, 12, 7, -5], [8, 11, -5, -10], [8, 11, 5, -11], [8, 11, 0, -11], [8, 12, -7, 2], [8, 12, 7, 1]]) { P.line(x0, y0, x0 + dx, y0 + dy, '#3f8a3a'); P.line(x0, y0 + 1, x0 + dx, y0 + dy + 1, '#2c6a2a'); }
     P.rect(7, 10, 2, 7, '#6b4a2a');
     P.rect(3, 16, 10, 8, '#8a4a2a'); P.rect(2, 16, 12, 2, '#a85e34'); P.rect(2, 16, 12, 1, '#c27444'); P.rect(4, 22, 8, 2, '#6e3a20');
-  });
+  }, 'own');
 }
 // ---------- Build 232: furnishings, the rails that close off the staff side, and the front door seen from inside
 // A brass rail (w×14, w a multiple of 8): posts with ball tops, a rail between, a little gate-plate
@@ -127,7 +127,7 @@ export function hallRailSprite(w) {
     P.rect(w - 3, 3, 2, 11, BRASS[2]); P.rect(w - 4, 1, 4, 3, BRASS[0]);
     for (let x = 4; x < w - 4; x += 8) P.rect(x, 5, 3, 4, 'rgba(201,162,39,0.35)');   // the bars between
     P.rect(0, 13, w, 1, 'rgba(0,0,0,0.25)');
-  });
+  }, 'own');
 }
 // A leather armchair (16×16), facing you: red for the Bank, green for the Treasury
 export function armchairSprite(tone = 'red') {
@@ -137,14 +137,14 @@ export function armchairSprite(tone = 'red') {
     P.rect(0, 5, 3, 8, a); P.rect(13, 5, 3, 8, a); P.rect(0, 5, 3, 1, b); P.rect(13, 5, 3, 1, b);   // arms
     P.rect(3, 8, 10, 4, b); P.rect(3, 8, 10, 1, d);   // the seat
     P.rect(1, 12, 14, 2, c); P.rect(1, 14, 2, 2, BRASS[2]); P.rect(13, 14, 2, 2, BRASS[2]);
-  });
+  }, 'own');
 }
 // A small round table (12×14) with a lamp or a newspaper
 export function sideTableSprite(v = 0) {
   return sprite(`hTable${v}`, 12, 14, P => {
     P.rect(1, 6, 10, 3, WOOD[3]); P.rect(1, 6, 10, 1, '#a0603a'); P.rect(5, 9, 2, 4, WOOD[2]); P.rect(3, 13, 6, 1, WOOD[2]);
     if (v) { P.rect(3, 4, 6, 2, '#f2ecd8'); P.rect(4, 4, 4, 1, '#c8c0aa'); } else { P.rect(5, 2, 2, 4, BRASS[2]); P.rect(3, 0, 6, 3, '#2f7a4a'); P.rect(4, 0, 4, 1, '#4fae6a'); }
-  });
+  }, 'own');
 }
 // The slip desk (24×18): a tall writing desk with slips, a pen on a chain and an inkwell
 export function slipDeskSprite() {
@@ -152,7 +152,7 @@ export function slipDeskSprite() {
     P.rect(0, 4, 24, 4, WOOD[3]); P.rect(0, 4, 24, 1, '#a0603a'); P.rect(1, 8, 22, 8, WOOD[1]); P.rect(2, 9, 20, 6, WOOD[0]); P.rect(0, 16, 24, 2, WOOD[2]);
     for (const x of [3, 9, 15]) { P.rect(x, 2, 5, 3, '#f2ecd8'); P.rect(x + 1, 3, 3, 1, '#c8c0aa'); }
     P.rect(20, 2, 2, 2, '#1a1a2a'); P.px(21, 1, BRASS[1]);
-  });
+  }, 'own');
 }
 // A tall case clock (12×30): its face, a brass pendulum through the glass
 export function caseClockSprite(swing = 0) {
@@ -160,7 +160,7 @@ export function caseClockSprite(swing = 0) {
     P.rect(1, 0, 10, 30, WOOD[0]); P.rect(0, 0, 12, 2, WOOD[3]); P.rect(0, 27, 12, 3, WOOD[2]);
     P.disc(6, 6, 4, '#f2ecd8'); P.px(6, 3, '#2a1a10'); P.px(6, 4, '#2a1a10'); P.px(7, 6, '#2a1a10'); P.px(8, 6, '#2a1a10');
     P.rect(3, 12, 6, 13, '#2a1a10'); P.rect(4, 13, 4, 11, '#3a2416'); P.rect(swing % 2 ? 6 : 5, 13, 1, 8, BRASS[0]); P.disc(swing % 2 ? 6 : 5, 21, 1, BRASS[1]);
-  });
+  }, 'own');
 }
 // A display case (28×22): glass on a dark plinth, a gold-edged bond certificate inside
 export function bondCaseSprite() {
@@ -169,7 +169,7 @@ export function bondCaseSprite() {
     P.rect(2, 1, 24, 11, 'rgba(200,230,240,0.35)'); P.rect(2, 1, 24, 1, '#e8f6fa'); P.rect(2, 1, 1, 11, '#cfe6ee'); P.rect(25, 1, 1, 11, '#cfe6ee');
     P.rect(6, 4, 16, 8, '#f6efd8'); P.rect(6, 4, 16, 1, BRASS[0]); P.rect(6, 11, 16, 1, BRASS[0]); P.rect(6, 4, 1, 8, BRASS[0]); P.rect(21, 4, 1, 8, BRASS[0]);
     P.rect(9, 6, 8, 1, '#9a8a6a'); P.rect(9, 8, 6, 1, '#9a8a6a'); P.disc(18, 9, 1, '#c8402a');   // the certificate, its seal
-  });
+  }, 'own');
 }
 // The directory board in the lobby (24×28): which way the Bank, the trading floor and the Treasury are
 export function directorySprite() {   // Build 236: taller, a gap between the rows, proper arrows
@@ -179,7 +179,7 @@ export function directorySprite() {   // Build 236: taller, a gap between the ro
     const rows = [['BANK', '#f0d470', 3], ['FLOOR', '#e8f2ea', 9], ['BONDS', '#7fe08a', 15]];
     for (const [w, c, y] of rows) { drawText(ctx, w, 3, y, c, 1, null); const m = y + 2; P.rect(24, m, 5, 1, c); P.px(27, m - 1, c); P.px(27, m + 1, c); P.px(26, m - 2, c); P.px(26, m + 2, c); }   // each way: that way
     P.rect(2, 8, 28, 1, '#2c3a32'); P.rect(2, 14, 28, 1, '#2c3a32');
-  });
+  }, 'own');
 }
 // Build 233: the newsstand in the lobby (24×26): a sign on top, a sloped rack of this morning's Valley Furrow, an honesty tin
 export function newsStandSprite() {
@@ -193,7 +193,7 @@ export function newsStandSprite() {
       P.rect(x + 1, y + 3, 5, 1, '#c9a493'); P.rect(x + 1, y + 5, 3, 1, '#c9a493'); P.px(x + 5, y + 5, '#3f7a1f'); P.px(x + 4, y + 4, '#3f7a1f'); P.px(x + 5, y + 3, '#3f7a1f'); P.rect(x + 6, y, 1, 7, '#dcbcab');
     }
     P.rect(19, 20, 4, 3, '#8a8f96'); P.rect(19, 20, 4, 1, '#c9ced4'); P.rect(20, 20, 2, 1, '#2a1a10');   // the honesty tin: one penny
-  });
+  }, 'own');
 }
 // The front door, seen from inside (32×18): a stone frame in the bottom wall, two panelled leaves with glass, daylight
 export function hallDoorSprite(open = false) {
