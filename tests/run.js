@@ -5508,9 +5508,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 585: the bus\'s wheel arches; the figures in the windows down to the sill', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes('const arch = (cx, cy, r, c) =>') && !it.includes('R(bx + wx - 10, floor + 10, 21, 10, TEAL);'), 'arches, no boxes'); assert.ok(it.includes("R(bx + BW - 22, ceil + 15, 10, 11, '#4b7fc4');") && it.includes('R(wx - 2, wy + 9, 10, 7, C.shirt);'), 'shoulders to the sill');
+});
 await test('Build 584: shot two, the road from the roadside', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes("const hz = land(0, 0, ry, SKY); road(ry, 0);") && it.includes("const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20))"), 'the camera still, the bus crossing'); assert.ok(it.includes('// the mist, drifting') && it.includes('// the farmer at the second window') && it.includes('// the flock: up off the field'), 'mist, the face, the flock');
+  assert.ok(it.includes("const hz = land(0, 0, ry, SKY); road(ry, 0);") && it.includes("const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20))"), 'the camera still, the bus crossing'); assert.ok(it.includes('// the mist, drifting') && it.includes('the farmer at the second window') && it.includes('// the flock: up off the field'), 'mist, the face, the flock');
   assert.ok(it.includes("caption = 'Two hours out, past the last of the houses.'"), 'a caption');
 });
 await test('Build 583: the letter reaches the hands', async () => {
@@ -5559,7 +5563,7 @@ await test('Build 576: the opening\'s trees and forest', async () => {
 await test('Build 575: the opening: the bus to the rules, dithered skies, the farm\'s greens', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('export function skyImage(bands, w, h)') && it.includes("ctx.drawImage(skyImage(sky.bands, W, hz - top)") && it.includes('ctx.drawImage(skyImage(SKY.bands, W, ry)'), 'the sky is one dithered gradient, on the road and at the stop');   /* 581: the stop at dawn */
-  assert.ok(it.includes("const TEAL = '#3a8782'") && it.includes('the driver, capped, hands on the wheel') && it.includes('// the mudguards') && it.includes('const wheel = (cx, cy, a) =>'), 'the bus');
+  assert.ok(it.includes("const TEAL = '#3a8782'") && it.includes('capped, hands on the wheel') && it.includes('wheel arches cut into the body') && it.includes('const wheel = (cx, cy, a) =>'), 'the bus');   /* 585: arches, not mudguards */
   assert.ok(it.includes("x.fillStyle = '#6f9e52'; x.fillRect(0, 0, w, h);") && !it.includes("'#76b257'"), 'the meadow in the farm\'s green'); assert.ok(it.includes('dust off the back wheel'), 'dust');
 });
 await test('Build 574: no shadow line round a bed', async () => {

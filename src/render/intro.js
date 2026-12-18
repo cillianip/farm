@@ -127,13 +127,14 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (let k = 0; k < 3; k++) glass(bx + winX(k), ceil + 6, 30, 16);                                                            // the windows
     for (let k = 0; k < 3; k++) R(bx + winX(k) + 14, ceil + 5, 2, 18, TEAL_INK);                                                  // their pillars
     glass(bx + BW - 26, ceil + 2, 22, 24);                                                                                        // the windscreen
-    R(bx + BW - 20, ceil + 10, 6, 5, '#f1c7a1'); R(bx + BW - 21, ceil + 8, 8, 3, '#3a3a40'); R(bx + BW - 21, ceil + 15, 8, 6, '#4b7fc4'); R(bx + BW - 12, ceil + 17, 5, 1, '#2a2a2e'); R(bx + BW - 11, ceil + 16, 1, 3, '#2a2a2e');   // the driver, capped, hands on the wheel
+    R(bx + BW - 22, ceil + 15, 10, 11, '#4b7fc4'); R(bx + BW - 22, ceil + 15, 10, 1, '#3d6aa8'); R(bx + BW - 20, ceil + 10, 6, 5, '#f1c7a1'); R(bx + BW - 21, ceil + 8, 8, 3, '#3a3a40'); R(bx + BW - 12, ceil + 17, 5, 1, '#2a2a2e'); R(bx + BW - 11, ceil + 16, 1, 3, '#2a2a2e');   // Build 585: the driver down to the sill, capped, hands on the wheel
     R(bx + BW - 26, ceil - 5, 22, 5, CREAM); R(bx + BW - 27, ceil - 6, 24, 1, TEAL_INK); R(bx + BW - 24, ceil - 3, 18, 1, '#8c5a2b');   // the destination board
     R(bx + BW - 41, ceil + 3, 14, floor - ceil - 2, TEAL_INK); R(bx + BW - 40, ceil + 4, 12, floor - ceil - 4, TEAL_LO); glass(bx + BW - 38, ceil + 7, 8, 13); R(bx + BW - 40, floor - 1, 12, 2, '#8a877f');   // the door, its step
     R(bx + BW - 2, floor - 3, 3, 4, '#f6c453'); R(bx + BW - 1, floor - 2, 2, 2, '#fff3cf'); R(bx - 1, floor - 3, 3, 4, '#c8553d');   // the headlamp, the tail lamp
     R(bx + BW - 6, floor + 6, 8, 3, '#5c6273'); R(bx + BW - 6, floor + 6, 8, 1, '#8b93a6');                                      // the bumper
-    for (const wx of [30, BW - 40]) { disc(bx + wx, floor + 9, 10, TEAL_INK); disc(bx + wx, floor + 9, 9, TEAL_LO); R(bx + wx - 10, floor + 10, 21, 10, TEAL); R(bx + wx - 11, floor + 10, 23, 1, TEAL_INK); }   // the mudguards
-    R(bx, floor + 6, BW, 4, '#1f5450'); R(bx - 1, floor + 10, BW + 2, 1, TEAL_INK);
+    R(bx, floor + 6, BW, 4, '#1f5450'); R(bx - 1, floor + 10, BW + 2, 1, TEAL_INK);   // the skirt
+    const arch = (cx, cy, r, c) => { for (let y = -r; y <= 0; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); R(cx - w, cy + y, 2 * w + 1, 1, c); } };
+    for (const wx of [30, BW - 40]) { arch(bx + wx, floor + 10, 10, TEAL_INK); arch(bx + wx, floor + 10, 9, '#17403d'); }   // Build 585: wheel arches cut into the body, the wheels half under it: no boxes hanging below
     for (const wx of [30, BW - 40]) wheel(bx + wx, floor + 11, wheel0);
   };
   const road = (y, scroll) => { R(0, y, W, H - y, '#6c6a66'); R(0, y, W, 2, '#8a877f'); for (let x = 0; x < W + 20; x += 20) R(((x - scroll) % (W + 20) + W + 20) % (W + 20) - 10, y + Math.round((H - y) / 2), 10, 2, '#e9dcc0'); };
@@ -181,7 +182,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20)), by = ry - BH - 2 + (Math.floor(lt * 6) % 2), floor = by + 46;
     R(bxx - 36, floor + 13, BW + 16, 4, 'rgba(20,15,10,0.14)');   // the long shadow of the low sun, thrown along the road
     bus(bxx, by, lt * 14);
-    { const C = lookPalette(look ?? playerLook()), wx = bxx + winX(1) + 12, wy = floor - 38 + 6; R(wx - 2, wy + 3, 10, 1, C.hat); R(wx, wy + 1, 6, 2, C.hat); R(wx, wy + 4, 6, 4, C.skin); R(wx + 1, wy + 5, 1, 1, '#2b2420'); R(wx + 4, wy + 5, 1, 1, '#2b2420'); R(wx, wy + 8, 6, 2, C.shirt); }   // the farmer at the second window
+    { const C = lookPalette(look ?? playerLook()), wx = bxx + winX(1) + 12, wy = floor - 38 + 6; R(wx - 2, wy + 9, 10, 7, C.shirt); R(wx - 2, wy + 9, 10, 1, C.shirtDark); R(wx + 1, wy + 8, 4, 1, C.skin); R(wx - 2, wy + 3, 10, 1, C.hat); R(wx, wy + 1, 6, 2, C.hat); R(wx, wy + 4, 6, 4, C.skin); R(wx + 1, wy + 5, 1, 1, '#2b2420'); R(wx + 4, wy + 5, 1, 1, '#2b2420'); }   // Build 585: the farmer at the second window, shoulders down to the sill
     for (let i = 0; i < 5; i++) { const k = (lt * 1.6 + i * 0.2) % 1; disc(bxx + 18 - k * 28 - i * 3, ry + 3 - k * 6 - (i % 2), 1 + Math.round(k * 2), `rgba(214,204,186,${(0.45 * (1 - k)).toFixed(2)})`); }   // dust off the back wheel
     const fl = Math.max(0, Math.min(2, (bxx + BW - W * 0.5) / 70));   // the flock: up off the field as the bus's nose passes the middle, away over the trees
     if (fl > 0) for (let b = 0; b < 6; b++) { const bx2 = W * 0.5 + b * 7 + fl * (30 + b * 6), by2 = hz + 8 - fl * (34 + b * 5) + Math.sin(lt * 7 + b) * 1.5, wing = Math.floor(lt * 9 + b) % 2; if (by2 > -3) { R(bx2, by2, 3, 1, '#2b2a33'); R(bx2 - 1, by2 - (wing ? 1 : 0), 1, 1, '#2b2a33'); R(bx2 + 3, by2 - (wing ? 1 : 0), 1, 1, '#2b2a33'); } }
