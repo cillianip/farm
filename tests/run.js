@@ -5508,13 +5508,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 586: real birds, no face at the window', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes('birdSprite } from') && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
+});
 await test('Build 585: the bus\'s wheel arches; the figures in the windows down to the sill', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes('const arch = (cx, cy, r, c) =>') && !it.includes('R(bx + wx - 10, floor + 10, 21, 10, TEAL);'), 'arches, no boxes'); assert.ok(it.includes("R(bx + BW - 22, ceil + 15, 10, 11, '#4b7fc4');") && it.includes('R(wx - 2, wy + 9, 10, 7, C.shirt);'), 'shoulders to the sill');
+  assert.ok(it.includes('const arch = (cx, cy, r, c) =>') && !it.includes('R(bx + wx - 10, floor + 10, 21, 10, TEAL);'), 'arches, no boxes'); assert.ok(it.includes("R(bx + BW - 22, ceil + 15, 10, 11, '#4b7fc4');"), 'the driver\'s shoulders to the sill');   /* 586: the farmer\'s face gone */
 });
 await test('Build 584: shot two, the road from the roadside', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes("const hz = land(0, 0, ry, SKY); road(ry, 0);") && it.includes("const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20))"), 'the camera still, the bus crossing'); assert.ok(it.includes('// the mist, drifting') && it.includes('the farmer at the second window') && it.includes('// the flock: up off the field'), 'mist, the face, the flock');
+  assert.ok(it.includes("const hz = land(0, 0, ry, SKY); road(ry, 0);") && it.includes("const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20))"), 'the camera still, the bus crossing'); assert.ok(it.includes('// the mist, drifting') && !it.includes('the farmer at the second window') && it.includes('img(birdSprite(Math.floor(lt * 8 + b) % 2), bx2, by2);'), 'mist, no pasted face, real birds');   /* 586 */
   assert.ok(it.includes("caption = 'Two hours out, past the last of the houses.'"), 'a caption');
 });
 await test('Build 583: the letter reaches the hands', async () => {

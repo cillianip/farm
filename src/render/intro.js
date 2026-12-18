@@ -4,7 +4,7 @@
 // 4 the forest (the walk through, out of breath, the deed in close-up while the captions tell of the raffle).
 // Everything is in world pixels (CONFIG.scale screen pixels each). drawIntro returns the line to caption, if any.
 import { CONFIG } from '../config.js';
-import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook } from './sprites.js';   // Build 583: lookPalette, playerLook for the hands on the letter
+import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook, birdSprite } from './sprites.js';   // Build 583: lookPalette, playerLook for the hands on the letter
 import { drawText, textWidth } from './font.js';
 
 export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 581: close on the farmer first, then wider each shot   // Build 125: the deed is read at the farm, not in the forest
@@ -182,10 +182,9 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20)), by = ry - BH - 2 + (Math.floor(lt * 6) % 2), floor = by + 46;
     R(bxx - 36, floor + 13, BW + 16, 4, 'rgba(20,15,10,0.14)');   // the long shadow of the low sun, thrown along the road
     bus(bxx, by, lt * 14);
-    { const C = lookPalette(look ?? playerLook()), wx = bxx + winX(1) + 12, wy = floor - 38 + 6; R(wx - 2, wy + 9, 10, 7, C.shirt); R(wx - 2, wy + 9, 10, 1, C.shirtDark); R(wx + 1, wy + 8, 4, 1, C.skin); R(wx - 2, wy + 3, 10, 1, C.hat); R(wx, wy + 1, 6, 2, C.hat); R(wx, wy + 4, 6, 4, C.skin); R(wx + 1, wy + 5, 1, 1, '#2b2420'); R(wx + 4, wy + 5, 1, 1, '#2b2420'); }   // Build 585: the farmer at the second window, shoulders down to the sill
     for (let i = 0; i < 5; i++) { const k = (lt * 1.6 + i * 0.2) % 1; disc(bxx + 18 - k * 28 - i * 3, ry + 3 - k * 6 - (i % 2), 1 + Math.round(k * 2), `rgba(214,204,186,${(0.45 * (1 - k)).toFixed(2)})`); }   // dust off the back wheel
     const fl = Math.max(0, Math.min(2, (bxx + BW - W * 0.5) / 70));   // the flock: up off the field as the bus's nose passes the middle, away over the trees
-    if (fl > 0) for (let b = 0; b < 6; b++) { const bx2 = W * 0.5 + b * 7 + fl * (30 + b * 6), by2 = hz + 8 - fl * (34 + b * 5) + Math.sin(lt * 7 + b) * 1.5, wing = Math.floor(lt * 9 + b) % 2; if (by2 > -3) { R(bx2, by2, 3, 1, '#2b2a33'); R(bx2 - 1, by2 - (wing ? 1 : 0), 1, 1, '#2b2a33'); R(bx2 + 3, by2 - (wing ? 1 : 0), 1, 1, '#2b2a33'); } }
+    if (fl > 0) for (let b = 0; b < 6; b++) { const bx2 = W * 0.5 + b * 9 + fl * (30 + b * 6), by2 = hz + 6 - fl * (34 + b * 5) + Math.sin(lt * 7 + b) * 1.5; if (by2 > -10) img(birdSprite(Math.floor(lt * 8 + b) % 2), bx2, by2); }   // Build 586: real birds, the title's, not dashes
     if (lt >= 0.8 && lt < 3.4) caption = 'Two hours out, past the last of the houses.';
   } else if (S.key === 'bus') {   // 1 (Build 581): close on the farmer in their seat at first light, the country going by through the window
     // Cillian's calls: early morning; the opening close on the farmer and each shot wider than the last. The cabin is drawn
