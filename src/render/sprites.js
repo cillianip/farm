@@ -1881,6 +1881,16 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
       rect(13, 10 + bob, 2, 1, C.shirtDark); px(13, 11 + bob, C.shirtDark); px(14, 9 + bob, C.skin); px(15, 9 + bob, C.skin);
     } else if (pose === 'salute') {   // Build 508: the left arm straight, the right up to the brow (the hand goes on after the head)
       rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 8 + bob, 1, 3, C.shirtDark);
+    } else if (pose === 'hoe0') {   // Build 572: the hoe raised over the right shoulder: both hands up on the handle
+      if (!side) { rect(3, 8 + bob, 1, 3, C.shirt); px(4, 7 + bob, C.skin); px(5, 7 + bob, C.skin); rect(12, 6 + bob, 1, 5, C.shirtDark); px(12, 5 + bob, C.skin); px(13, 5 + bob, C.skin); }
+      else { rect(9, 10 + bob, 1, 2, C.shirt); px(10, 12 + bob, C.skin); px(11, 12 + bob, C.skin); rect(11, 8 + bob, 1, 2, C.shirtDark); px(12, 7 + bob, C.skin); px(13, 7 + bob, C.skin); }
+    } else if (pose === 'hoe1') {   // the stroke: both arms down and forward, the head leaning into it
+      if (!side) { rect(3, 11 + bob, 1, 3, C.shirt); px(4, 14 + bob, C.skin); px(5, 14 + bob, C.skin); rect(12, 11 + bob, 1, 3, C.shirtDark); px(11, 14 + bob, C.skin); px(10, 14 + bob, C.skin); }
+      else { rect(9, 11 + bob, 2, 1, C.shirt); rect(11, 12 + bob, 1, 2, C.shirt); px(12, 14 + bob, C.skin); px(12, 15 + bob, C.skin); rect(10, 11 + bob, 1, 2, C.shirtDark); px(11, 13 + bob, C.skin); }
+    } else if (pose === 'water0' || pose === 'water1') {   // the can held out: the near arm straight down to it, the far arm out for balance, the body tipping with the pour
+      const tip = pose === 'water1' ? 1 : 0;
+      if (!side) { rect(2, 9 + bob + tip, 1, 3, C.shirt); px(2, 12 + bob + tip, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); }
+      else { rect(3, 9 + bob + tip, 2, 2, C.shirtDark); px(3, 11 + bob + tip, C.skin); rect(11, 10 + bob, 1, 3, C.shirt); px(12, 13 + bob, C.skin); }
     } else if (pose === 'hold') {
       if (dir === 'down') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); rect(7, 13 + bob, 2, 1, C.skin); }   // the near hand, arm foreshortened
       else if (dir === 'up') { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); }
@@ -1896,7 +1906,7 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     // Build 338: a bow (toward you): the head goes down in front of the chest, half way (bow1, eyes shut) then all the way (bow2,
     // the top of the head and the hat to see); doze: eyes shut where you stand
     if (pose === 'bow2') { rect(4, 10 + bob, 8, 2, C.shirtDark); drawHead(px, rect, C, 'up', 7 + bob); }
-    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm');   // head (rows 4–9), hair and hat
+    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' || pose === 'water1' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm');   // head (rows 4–9), hair and hat; the hoe's stroke and the pour lean it a pixel (Build 572)
     if (pose === 'facepalm') { rect(7, 7 + bob, 4, 2, C.skin); px(11, 9 + bob, C.skin); px(12, 9 + bob, C.skin); }   // Build 508: the hand over the face
     if (pose === 'salute') { rect(9, 6 + bob, 3, 1, C.skin); rect(12, 6 + bob, 1, 2, C.skin); }   // Build 508: the hand at the brow, under the hat's brim
   }, 'rgba(40,25,15,0.95)');

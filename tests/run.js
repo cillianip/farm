@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 572: the farmer\'s hoe and water poses', async () => {
+  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  for (const p of ['hoe0', 'hoe1']) assert.ok(sp.includes(`pose === '${p}'`), p); assert.ok(sp.includes("pose === 'water0' || pose === 'water1'"), 'water'); assert.ok(sp.includes("pose === 'hoe1' || pose === 'water1' ? 1 : 0"), 'the head leans into the stroke');
+  assert.ok(game.includes("hoeAct ? `hoe${toolPhase}` : act === 'water' ? `water${toolPhase}`"), 'the game picks the pose by the tool\'s phase');
+});
 await test('Build 571: the outline leaves soft drop shadows alone; no foot shadow under the big tree', async () => {
   const fs = await import('node:fs'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8'), cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8');
   assert.ok(pal.includes("const clear = (x, y) => d[(y * w + x) * 4 + 3] === 0;") && pal.includes("if (clear(x, y) && (solid(x + 1, y)"), 'the line goes only on empty pixels');
