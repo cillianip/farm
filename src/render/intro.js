@@ -183,10 +183,11 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const scroll = lt * 70, ry = Math.round(H * 0.88), SKY = SKIES.dawn, Z = 2;   // the road low, so the horizon and the dawn sit in the window
     const country = () => { const hz = land(scroll, 0, ry, SKY); road(ry, scroll * 1.6); ctx.fillStyle = SKY.tint; ctx.fillRect(0, hz * u, W * u, (H - hz) * u); };
     country();   // behind the cut-away
-    ctx.save(); ctx.scale(Z, Z);
+    ctx.save(); ctx.scale(Z, Z); ctx.translate(0, (Math.floor(lt * 6) % 2) * u);   // Build 582: the cabin sways with the road
     const bw = BW, bx = 10, floor = 81, ceil = floor - 38;
     R(bx - 1, ceil - 7, bw + 2, 7, TEAL_INK); R(bx, ceil - 6, bw, 6, TEAL); R(bx, ceil - 6, bw, 2, TEAL_HI); R(bx + 6, ceil - 8, bw - 12, 2, CREAM); R(bx + 6, ceil - 9, bw - 12, 1, TEAL_INK);   // the roof
     R(bx, ceil, bw, floor - ceil, '#e2d2ae'); R(bx, ceil, bw, 4, '#cdbb92'); R(bx, floor - 5, bw, 5, '#cdbb92');   // the far wall, in shade under the roof and along the skirting
+    for (let i = 0; i < 6; i++) { const sx = bx + ((i * 53 - scroll * 1.1) % (bw + 30) + bw + 30) % (bw + 30) - 15, w = 5 + (i * 3) % 6; R(Math.max(bx, sx), ceil, Math.min(w, bx + bw - sx), floor - ceil, 'rgba(70,45,20,0.10)'); }   // Build 582: the shadows of the roadside trees sweeping across the wall
     const wins = [0, 1, 2].map(k => bx + winX(k));
     ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect(x * u, (ceil + 6) * u, 30 * u, 16 * u); ctx.rect((bx + bw - 26) * u, (ceil + 2) * u, 22 * u, 24 * u); ctx.clip(); ctx.scale(1 / Z, 1 / Z); country(); ctx.restore();   // the country through the glass, at its own size
     for (const x of wins) { R(x - 1, ceil + 5, 32, 1, TEAL_INK); R(x - 1, ceil + 22, 32, 1, TEAL_INK); R(x - 1, ceil + 5, 1, 18, TEAL_INK); R(x + 30, ceil + 5, 1, 18, TEAL_INK); R(x - 3, ceil + 4, 3, 19, '#b8344a'); R(x - 3, ceil + 4, 1, 19, '#d4566a'); R(x + 30, ceil + 4, 3, 19, '#b8344a'); R(x + 30, ceil + 4, 1, 19, '#d4566a'); R(x, ceil + 6, 30, 1, 'rgba(255,255,255,0.35)'); }   // the frames, a glint along the top of the glass
@@ -194,19 +195,29 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (const wx of [bx + 30, bx + bw - 40]) wheel(wx, floor + 11, lt * 9);
     R(bx - 4, ceil - 7, 4, floor - ceil + 18, TEAL_INK); R(bx - 3, ceil - 6, 3, floor - ceil + 16, TEAL_LO); R(bx + bw, ceil - 7, 4, floor - ceil + 18, TEAL_INK); R(bx + bw, ceil - 6, 3, floor - ceil + 16, TEAL_LO);   // the ends, cut through
     const front = bx + bw - 28, dx = front + 6;
-    R(front - 2, ceil, 2, floor - ceil, '#2f6f6a'); R(front + 2, floor - 12, 24, 12, '#3a3a40'); R(front + 2, floor - 12, 24, 1, '#5c5c66');   // the cab's divider and dashboard
+    R(front - 2, ceil, 2, floor - ceil, '#2f6f6a');   // the cab's divider
     const seatBack = sx => { R(sx - 12, floor - 20, 3, 16, '#2f6f6a'); R(sx - 12, floor - 20, 3, 1, '#5fb0aa'); };
     const seatBase = sx => { R(sx - 11, floor - 8, 13, 4, '#3f8f8a'); R(sx - 11, floor - 8, 13, 1, '#5fb0aa'); R(sx - 9, floor - 4, 1, 4, '#3b2314'); R(sx, floor - 4, 1, 4, '#3b2314'); };
     const seats = []; for (let x = bx + 26; x < front - 18; x += 26) seats.push(x);
     const seatX = seats[1], clipTop = f => { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); f(); ctx.restore(); };   // the second seat from the back: the window behind it is the picture
-    clipTop(() => img(villagerSprite(2, 'right', 0), dx - 2, floor - PH - 3));   // the driver, seated
-    R(dx - 5, floor - 20, 3, 16, '#3a3a40'); R(dx - 8, floor - 8, 11, 4, '#4a4a52'); R(dx + 11, floor - 17, 2, 6, '#2a2a2a'); disc(dx + 13, floor - 17, 3, '#2a2a2a');
+    // Build 582: the cab put together: the driver's seat with its back, the driver on it, the wheel a ring at their hands on a
+    // column from the dash, and the dash in front of their knees
+    R(dx - 7, floor - 22, 4, 18, '#3a3a40'); R(dx - 7, floor - 22, 4, 1, '#5c5c66'); R(dx - 7, floor - 4, 1, 4, '#2a2a2e');   // the seat's back and its post
+    clipTop(() => img(villagerSprite(2, 'right', 0), dx - 2, floor - PH - 3));   // the driver
+    R(dx - 8, floor - 8, 13, 4, '#4a4a52'); R(dx - 8, floor - 8, 13, 1, '#5c5c66');   // the seat under them
+    R(dx + 13, floor - 14, 3, 8, '#3a3a40'); R(dx + 12, floor - 6, 12, 6, '#3a3a40'); R(dx + 12, floor - 6, 12, 1, '#5c5c66'); R(dx + 14, floor - 5, 2, 1, '#f6c453'); R(dx + 17, floor - 5, 2, 1, '#c8553d');   // the column, the dash with its lamps
+    disc(dx + 13, floor - 14, 4, '#2a2a2e'); disc(dx + 13, floor - 14, 2, '#e2d2ae'); R(dx + 9, floor - 16, 2, 2, '#f1c7a1'); R(dx + 9, floor - 13, 2, 2, '#f1c7a1');   // the wheel, a ring you see through, their hands on it
     for (const sx of seats) if (sx !== seatX) { seatBack(sx); seatBase(sx); }
     seatBack(seatX);
     const free = seats.filter(x => x !== seatX).sort((a, b) => Math.abs(a - seatX) - Math.abs(b - seatX)), mates = crew.map((_, i) => free[i] ?? null);   // Build 341: friends in the seats near you; one more stands at the back
     mates.forEach((sx, i) => { if (sx == null) { img(mate(i, 'right', 0), bx + 5, floor - PH); suitcase(R, bx + 15, floor - 10); return; } clipTop(() => img(mate(i, 'right', 0), sx - 8, floor - PH - 3)); seatBase(sx); suitcase(R, sx + 4, floor - 8); });
-    clipTop(() => img(fig('up', 0, 'idle'), seatX - 8, floor - PH - 3));   // looking out of the window, their back to you
+    // Build 582: what happens: they look out at the country; then they turn and take the letter out and read it again;
+    // then put it away and look out once more
+    const reading = lt >= 2.4 && lt < 4.8, turning = (lt >= 2.2 && lt < 2.4) || (lt >= 4.8 && lt < 5), fdir = turning ? 'right' : reading ? 'down' : 'up', fy = floor - PH - 3;
+    clipTop(() => img(fig(fdir, 0, reading ? 'hold' : 'idle'), seatX - 8, fy));
+    if (reading) { R(seatX - 3, fy + 11, 6, 4, '#f5e6c3'); R(seatX - 3, fy + 11, 6, 1, '#fbf0d6'); R(seatX - 2, fy + 13, 4, 1, '#8a7a5a'); R(seatX - 2, fy + 12, 2, 1, '#8a7a5a'); }   // the letter in their hands
     seatBase(seatX); suitcase(R, seatX + 4, floor - 8);   // at their feet
+    if (lt >= 0.6 && lt < 2.2) caption = 'The first bus out, before the town was up.'; else if (reading) caption = 'The letter again, read a dozen times since it came.';
     ctx.fillStyle = 'rgba(255,176,112,0.10)'; ctx.fillRect(bx * u, ceil * u, bw * u, (floor - ceil) * u);   // first light in the cabin
     ctx.restore();
   } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a trail opens into the forest, signposted to the farm

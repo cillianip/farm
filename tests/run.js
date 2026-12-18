@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 582: the first shot\'s beats, the cab, the shadows', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes("const reading = lt >= 2.4 && lt < 4.8, turning = (lt >= 2.2 && lt < 2.4) || (lt >= 4.8 && lt < 5), fdir = turning ? 'right' : reading ? 'down' : 'up'"), 'out, the letter, out again'); assert.ok(it.includes("caption = 'The first bus out, before the town was up.'"), 'a caption');
+  assert.ok(it.includes("disc(dx + 13, floor - 14, 4, '#2a2a2e'); disc(dx + 13, floor - 14, 2, '#e2d2ae');") && !it.includes("disc(dx + 13, floor - 17, 3, '#2a2a2a');"), 'the wheel a ring at the hands, not a blob'); assert.ok(it.includes('the shadows of the roadside trees sweeping across the wall') && it.includes('ctx.translate(0, (Math.floor(lt * 6) % 2) * u);'), 'shadows and sway');
+});
 await test('Build 581: the opening close on the farmer first, at first light', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];"), 'inside the bus first'); assert.ok(it.includes("SKY = SKIES.dawn, Z = 2;") && it.includes('ctx.save(); ctx.scale(Z, Z);') && it.includes('ctx.scale(1 / Z, 1 / Z); country(); ctx.restore();'), 'the cabin at twice the size, the country at its own');

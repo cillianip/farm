@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 582, lines: ["The opening's first shot has a life: the farmer looks out, takes the letter", "out and reads it again; the trees' shadows cross the cabin; the cab is", "put together properly"] },
   { build: 581, lines: ["The opening starts close on the farmer in the bus at first light, the", "country small through the window; every shot in the dawn's light"] },
   { build: 580, lines: ["The soup tub is the old one again, crisp and in its colour; what went in", "shows in its window"] },
   { build: 579, lines: ["Soups and jams show what went in: the tub seen from above with the soup", "through the lid and the toppings on it, chunks, pieces, speckles, a sprig,", "egg, meat or cream; the jar with the fruit set in it"] },
