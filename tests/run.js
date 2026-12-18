@@ -5508,12 +5508,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 580: the tub of 262 again, the toppings in its window', async () => {
+  const fs = await import('node:fs'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
+  assert.ok(rk.includes('function drawWindowTops(P, tops, y, cols, specks)') && rk.includes('drawWindowTops(P, T, 5, [4, 7, 10], [12, 6, 9, 3]);'), 'the window shows what went in'); assert.ok(rk.includes("P.rect(1, 7, 14, 1, rim); P.rect(1, 8, 14, 1, rimLo);   // the lid's rim, pressed on"), 'the old vessel');
+});
 await test('Build 579: a dish is a vessel, a base and toppings: tops from the pot, drawn on the tub and the jar', async () => {
   const fs = await import('node:fs'), K = await import('../src/kitchen.js'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), fy = fs.readFileSync(new URL('../src/factory.js', import.meta.url), 'utf8');
   const st = { species: { tomato: { genome: { family: 'bush', hue1: 5, sat1: 0.9, light1: 0.5 } }, carrot: { genome: { family: 'root', hue1: 28, sat1: 0.95, light1: 0.55 } } } };
   const tops = K.topsOf(st, [{ species: 'carrot', qty: 2 }, { species: 'tomato', qty: 3 }, { species: 'hen', egg: 1, qty: 1 }, { species: 'tomato', qty: 1 }]);
   assert.deepStrictEqual(tops.map(t => t.f), ['bush', 'root', 'egg'], 'by the kind of what went in, the most first'); assert.deepStrictEqual(tops[0].c, [5, 0.9, 0.5], 'in its own colour'); assert.ok(tops.length <= 3, 'three at most');
-  assert.ok(rk.includes('export function drawTops(P, tops, base, chunks, specks)') && rk.includes("tubSprite(it.colours, it.tops)") && rk.includes("jarSprite(it.colours, it.tops)"), 'the icons draw the tops'); assert.ok(rk.includes('`tub3:') && rk.includes('`jar2:'), 'new caches');
+  assert.ok(rk.includes('export function drawTops(P, tops, base, chunks, specks)') && rk.includes("tubSprite(it.colours, it.tops)") && rk.includes("jarSprite(it.colours, it.tops)"), 'the icons draw the tops'); assert.ok(rk.includes('`tub4:') && rk.includes('`jar2:'), 'new caches');
   assert.ok(rk.includes("const topsOr = (tops, a, b, f) => tops?.length ? tops : a ?"), 'dishes from before get bits in their own colours'); assert.ok(fy.includes('colours, tops }, J.jars)') && fy.includes('colours, tops, made: Math.round(state.minutes) }, J.jars)') && fy.includes("...(g.tops ? { tops: g.tops } : {})"), 'the factory carries them through');
 });
 await test('Build 578: the stop: the lane into the wood, the wood\'s depth', async () => {

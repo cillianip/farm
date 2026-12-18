@@ -86,20 +86,35 @@ export function jarSprite(colours = null, tops = null) {
 // Build 262: a tub of soup (16×16). Build 330: low and wide, a deli tub, not a cup: the soup seen from above through
 // its clear lid, bits in it, a short body with your label round it. Empty, it is clear
 export const soupColour = (c, d = 0) => { const [h, s, l] = c || [30, 0.5, 0.5]; return hsl(h, Math.min(0.75, s * 0.85), Math.max(0.2, Math.min(0.72, l * 0.85 + 0.1 + d))); };
+// Build 580: the toppings in a two-row window (y, y + 1): each takes a column from `cols` (a 1x2 mark: lit above,
+// deep below, or egg, meat, cream) or single pixels from `specks` (grain, a sprig)
+function drawWindowTops(P, tops, y, cols, specks) {
+  let ci = 0, si = 0;
+  for (const t of (tops || []).slice(0, 3)) {
+    const c = t.c || [30, 0.5, 0.5], f = t.f || 'root';
+    if (f === 'grain') { for (let k = 0; k < 3 && si < specks.length; k++) P.px(specks[si++], y + (k & 1), tint(c, 0.1)); continue; }
+    if (f === 'flower') { if (si < specks.length) P.px(specks[si++], y + 1, '#4f8a3a'); if (si < specks.length) P.px(specks[si++], y, tint(c)); continue; }
+    if (ci >= cols.length) continue; const x = cols[ci++];
+    if (f === 'meat') { P.px(x, y, '#b8735a'); P.px(x, y + 1, '#6e3a2a'); P.px(x + 1, y + 1, '#9a5a44'); }
+    else if (f === 'egg') { P.px(x, y, '#fff6e2'); P.px(x + 1, y, '#f0c040'); P.px(x, y + 1, '#fff6e2'); }
+    else if (f === 'cream') { P.px(x, y, '#fff6e0'); P.px(x + 1, y, '#fff6e0'); P.px(x + 2, y + 1, '#fff6e0'); }
+    else { P.px(x, y, tint(c, 0.12)); P.px(x, y + 1, tint(c, -0.12)); if (f === 'root' || f === 'gourd') P.px(x + 1, y + 1, tint(c)); }
+  }
+}
 export function tubSprite(colours = null, tops = null) {
   const a = colours?.[0], b = colours?.[1], T = topsOr(tops, a, b, 'root');
-  return sprite(`tub3:${ckey(a)}:${ckey(b)}:${topsKey(T)}`, 16, 16, P => {
-    // Build 579: the tub seen from a little above, so its top is the picture: a wide oval rim, lit at the top and
-    // shaded below; the soup inside through the clear lid, lighter at the back and deeper at the front; the toppings
-    // on it; a short body under it, lit on the left, with your label
-    const rim = '#f4f1ea', rimLo = '#c9c4b8', edge = '#8c9ca3', base = a ? soupColour(a) : '#dcecef', baseHi = a ? soupColour(a, 0.1) : '#eaf4f6', baseLo = a ? soupColour(a, -0.12) : '#c8dde1', side = a ? hsl(a[0], Math.min(0.6, a[1] * 0.8), Math.min(0.8, a[2] + 0.16)) : '#e6e9ec';
+  return sprite(`tub4:${ckey(a)}:${ckey(b)}:${topsKey(T)}`, 16, 16, P => {
+    // Build 580: the tub of build 262 again (Cillian: the tilted one of 579 looked worse); only the window shows
+    // what went in, by kind: a chunk, a piece, speckles, a sprig, egg, meat or cream, in two rows (drawWindowTops)
+    const rim = '#f4f1ea', rimLo = '#c9c4b8', edge = '#8c9ca3', clear = '#dcecef', top = d => a ? soupColour(a, d) : clear, side = d => a ? soupColour(a, d - 0.06) : '#c8dde1';
     P.rect(2, 15, 12, 1, 'rgba(30,20,10,0.25)');
-    P.rect(2, 8, 12, 7, side); P.rect(2, 8, 1, 7, 'rgba(255,255,255,0.45)'); P.rect(13, 8, 1, 7, 'rgba(0,0,0,0.14)'); P.rect(3, 14, 10, 1, edge);   // the body, in the soup's colour
-    P.rect(4, 10, 8, 3, '#f5e6c3'); P.rect(4, 10, 8, 1, '#fbf0d6'); P.rect(6, 11, 4, 1, '#4f7a3a');   // the label: your farm's
-    P.rect(5, 2, 6, 1, rim); P.rect(3, 3, 2, 1, rim); P.rect(11, 3, 2, 1, rimLo); P.rect(2, 4, 1, 3, rim); P.rect(13, 4, 1, 3, rimLo); P.rect(3, 7, 2, 1, rimLo); P.rect(11, 7, 2, 1, rimLo); P.rect(5, 8, 6, 1, rimLo);   // the rim
-    P.rect(5, 3, 6, 1, baseHi); P.rect(3, 4, 10, 3, base); P.rect(5, 7, 6, 1, baseLo); P.px(3, 6, baseLo); P.px(12, 6, baseLo); P.px(4, 4, baseHi);   // the soup
-    drawTops(P, T, base, [[4, 4], [10, 4], [7, 6]], [[9, 3], [3, 5], [12, 5], [8, 7], [5, 7], [11, 5], [6, 5], [10, 3]]);
-    P.px(5, 3, 'rgba(255,255,255,0.75)'); P.px(6, 3, 'rgba(255,255,255,0.4)');   // the lid's shine
+    P.rect(3, 4, 10, 1, edge); P.rect(1, 5, 2, 1, edge); P.rect(13, 5, 2, 1, edge); P.px(1, 6, edge); P.px(14, 6, edge);   // the lid's flat round top
+    P.rect(3, 5, 10, 1, top(0.08)); P.rect(2, 6, 12, 1, top(0)); P.px(3, 5, 'rgba(255,255,255,0.8)'); P.px(4, 5, 'rgba(255,255,255,0.5)');   // the soup through it
+    if (a) { drawWindowTops(P, T, 5, [4, 7, 10], [12, 6, 9, 3]); P.px(13, 5, soupColour(a, 0.2)); }
+    P.rect(1, 7, 14, 1, rim); P.rect(1, 8, 14, 1, rimLo);   // the lid's rim, pressed on
+    P.rect(2, 9, 12, 5, side(0)); P.rect(2, 9, 1, 5, edge); P.rect(13, 9, 1, 5, edge); P.rect(3, 14, 10, 1, edge);   // the short body
+    P.rect(3, 9, 1, 5, 'rgba(255,255,255,0.45)'); P.rect(12, 9, 1, 5, 'rgba(0,0,0,0.12)');
+    P.rect(4, 10, 8, 2, '#f5e6c3'); P.rect(4, 10, 8, 1, '#fbf0d6'); P.rect(6, 11, 4, 1, '#4f7a3a');   // the label: your farm's
   }, 'own');
 }
 // Build 266: the stick blender (16×16): a cream handle with a green button, a steel shaft, the blade's bell at its foot, on the slant
