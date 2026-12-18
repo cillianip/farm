@@ -158,7 +158,7 @@ export class Game {
     this.title = null; this.ui.hideTitle(); this.save(); this.ui.refresh(); this.last = performance.now();
     this.startArrival();
   }
-  // Build 123/125: the arrival. Four drawn shots (render/intro.js: the road, the bus, the stop, the forest walk), then
+  // Build 123/125: the arrival. Four drawn shots (render/intro.js: inside the bus, the road, the stop, the forest walk), then
   // the farm itself: you come in along the market road at the end of the track, stop to get your breath, read the deed
   // while the captions tell of the raffle, and walk up to the house as the view goes on ahead. Time stands still;
   // Skip, Esc, Space or Enter jumps to the end.

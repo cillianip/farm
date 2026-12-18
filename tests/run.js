@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 581: the opening close on the farmer first, at first light', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes("export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];"), 'inside the bus first'); assert.ok(it.includes("SKY = SKIES.dawn, Z = 2;") && it.includes('ctx.save(); ctx.scale(Z, Z);') && it.includes('ctx.scale(1 / Z, 1 / Z); country(); ctx.restore();'), 'the cabin at twice the size, the country at its own');
+  assert.ok(!it.includes("'THANK YOU!'") && !it.includes('const stand = lt >= 4.6'), 'no standing up in the opening'); assert.ok(it.includes("const ry = Math.round(H * 0.72), scroll = lt * 70, SKY = SKIES.dawn;") && it.includes("const SKY = SKIES.dawn; ctx.drawImage(skyImage(SKY.bands, W, ry)"), 'the road and the stop at dawn');
+  assert.ok(it.includes("!(S.key === SHOTS[0].key && lt < 0.45 && t > 0.45)"), 'no dip into the first shot');
+});
 await test('Build 580: the tub of 262 again, the toppings in its window', async () => {
   const fs = await import('node:fs'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(rk.includes('function drawWindowTops(P, tops, y, cols, specks)') && rk.includes('drawWindowTops(P, T, 5, [4, 7, 10], [12, 6, 9, 3]);'), 'the window shows what went in'); assert.ok(rk.includes("P.rect(1, 7, 14, 1, rim); P.rect(1, 8, 14, 1, rimLo);   // the lid's rim, pressed on"), 'the old vessel');
@@ -5538,7 +5544,7 @@ await test('Build 576: the opening\'s trees and forest', async () => {
 });
 await test('Build 575: the opening: the bus to the rules, dithered skies, the farm\'s greens', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes('export function skyImage(bands, w, h)') && it.includes("ctx.drawImage(skyImage(sky.bands, W, hz - top)") && it.includes('ctx.drawImage(skyImage(SKIES.day.bands, W, ry)'), 'the sky is one dithered gradient, on the road and at the stop');
+  assert.ok(it.includes('export function skyImage(bands, w, h)') && it.includes("ctx.drawImage(skyImage(sky.bands, W, hz - top)") && it.includes('ctx.drawImage(skyImage(SKY.bands, W, ry)'), 'the sky is one dithered gradient, on the road and at the stop');   /* 581: the stop at dawn */
   assert.ok(it.includes("const TEAL = '#3a8782'") && it.includes('the driver, capped, hands on the wheel') && it.includes('// the mudguards') && it.includes('const wheel = (cx, cy, a) =>'), 'the bus');
   assert.ok(it.includes("x.fillStyle = '#6f9e52'; x.fillRect(0, 0, w, h);") && !it.includes("'#76b257'"), 'the meadow in the farm\'s green'); assert.ok(it.includes('dust off the back wheel'), 'dust');
 });

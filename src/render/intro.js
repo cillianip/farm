@@ -7,7 +7,7 @@ import { CONFIG } from '../config.js';
 import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite } from './sprites.js';
 import { drawText, textWidth } from './font.js';
 
-export const SHOTS = [{ key: 'road', d: 6 }, { key: 'bus', d: 9.5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 125: the deed is read at the farm, not in the forest
+export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];   // Build 581: close on the farmer first, then wider each shot   // Build 125: the deed is read at the farm, not in the forest
 export const INTRO_LEN = SHOTS.reduce((n, s) => n + s.d, 0);
 const shotAt = t => { let a = 0; for (const s of SHOTS) { if (t < a + s.d) return { ...s, lt: t - a }; a += s.d; } return { ...SHOTS[SHOTS.length - 1], lt: SHOTS[SHOTS.length - 1].d }; };
 
@@ -86,7 +86,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
   const img = (im, x, y, w = im.width, h = im.height, flip = false) => { if (!flip) return ctx.drawImage(im, Math.round(x) * u, Math.round(y) * u, w * u, h * u); ctx.save(); ctx.translate((Math.round(x) + w) * u, Math.round(y) * u); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, w * u, h * u); ctx.restore(); };
   const disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); R(cx - w, cy + y, 2 * w + 1, 1, c); } };
   let caption = '';
-  const shake = S.key === 'bus' && lt > 4 && lt < 4.45 ? Math.round(Math.sin(lt * 90) * 2) : 0;
+  const shake = 0;   // Build 581: the sudden stop went with the standing up; it returns at the stop
   ctx.save(); ctx.translate(shake * u, 0);
   // the country going by: sky, hills, a tree line, hedges and fields; scroll is how far the land has moved
   const land = (scroll, top, h, sky = SKIES.day) => {
@@ -172,44 +172,46 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     }
     drawText(ctx, txt, Math.round((W - tw) / 2) * u, Math.round(H * 0.15) * u, '#f5e6c3', 2 * u, '#3b2314');   // in the sky, clear of the road
   } else if (S.key === 'road') {   // 1: the bus along the road, the land streaming past
-    const ry = Math.round(H * 0.72), scroll = lt * 70;
-    land(scroll, 0, ry); road(ry, scroll * 1.6);
-    bus(Math.round(W * 0.3), ry - BH - 2 + (Math.floor(lt * 6) % 2), lt * 9);
+    const ry = Math.round(H * 0.72), scroll = lt * 70, SKY = SKIES.dawn;
+    const hz = land(scroll, 0, ry, SKY); road(ry, scroll * 1.6); ctx.fillStyle = SKY.tint; ctx.fillRect(0, hz * u, W * u, (H - hz) * u);   // Build 581: first light
+    bus(Math.round(W * 0.3), ry - BH - 2 + (Math.floor(lt * 6) % 2), lt * 9); ctx.fillStyle = SKY.tint; ctx.fillRect(Math.round(W * 0.3 - 2) * u, (ry - BH - 12) * u, (BW + 6) * u, (BH + 30) * u);
     for (let i = 0; i < 5; i++) { const k = (lt * 1.6 + i * 0.2) % 1; disc(Math.round(W * 0.3) + 18 - k * 28 - i * 3, ry + 3 - k * 6 - (i % 2), 1 + Math.round(k * 2), `rgba(214,204,186,${(0.45 * (1 - k)).toFixed(2)})`); }   // Build 575: dust off the back wheel
-  } else if (S.key === 'bus') {   // 2: the bus cut away like a doll's house: the land and road going by outside, a low cabin inside
-    const moving = lt < 4, scroll = (moving ? lt : 4) * 70, ry = Math.round(H * 0.8);
-    land(scroll, 0, ry); road(ry, scroll * 1.6);
-    const bw = BW, bx = Math.round((W - bw) / 2), floor = ry - 12, ceil = floor - 38;   // the same bus as outside: floor to ceiling about one and a half farmers
-    R(bx - 1, ceil - 7, bw + 2, 7, TEAL_INK); R(bx, ceil - 6, bw, 6, TEAL); R(bx, ceil - 6, bw, 2, TEAL_HI); R(bx + 6, ceil - 8, bw - 12, 2, CREAM); R(bx + 6, ceil - 9, bw - 12, 1, TEAL_INK);   // the roof (Build 575: outlined)
-    R(bx, ceil, bw, floor - ceil, '#e2d2ae');                                                                  // the far wall
+  } else if (S.key === 'bus') {   // 1 (Build 581): close on the farmer in their seat at first light, the country going by through the window
+    // Cillian's calls: early morning; the opening close on the farmer and each shot wider than the last. The cabin is drawn
+    // at twice the size, as if you sat across the aisle; the land outside stays at its own size, so through the glass it
+    // is far. No standing up here: the farmer rides and looks out; stepping off comes at the stop
+    const scroll = lt * 70, ry = Math.round(H * 0.88), SKY = SKIES.dawn, Z = 2;   // the road low, so the horizon and the dawn sit in the window
+    const country = () => { const hz = land(scroll, 0, ry, SKY); road(ry, scroll * 1.6); ctx.fillStyle = SKY.tint; ctx.fillRect(0, hz * u, W * u, (H - hz) * u); };
+    country();   // behind the cut-away
+    ctx.save(); ctx.scale(Z, Z);
+    const bw = BW, bx = 10, floor = 81, ceil = floor - 38;
+    R(bx - 1, ceil - 7, bw + 2, 7, TEAL_INK); R(bx, ceil - 6, bw, 6, TEAL); R(bx, ceil - 6, bw, 2, TEAL_HI); R(bx + 6, ceil - 8, bw - 12, 2, CREAM); R(bx + 6, ceil - 9, bw - 12, 1, TEAL_INK);   // the roof
+    R(bx, ceil, bw, floor - ceil, '#e2d2ae'); R(bx, ceil, bw, 4, '#cdbb92'); R(bx, floor - 5, bw, 5, '#cdbb92');   // the far wall, in shade under the roof and along the skirting
     const wins = [0, 1, 2].map(k => bx + winX(k));
-    ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect(x * u, (ceil + 6) * u, 30 * u, 16 * u); ctx.rect((bx + bw - 26) * u, (ceil + 2) * u, 22 * u, 24 * u); ctx.clip(); land(scroll, 0, ry); ctx.restore();   // the same land, through the windows
-    for (const x of wins) { R(x - 1, ceil + 5, 32, 1, TEAL_INK); R(x - 1, ceil + 22, 32, 1, TEAL_INK); R(x - 1, ceil + 5, 1, 18, TEAL_INK); R(x + 30, ceil + 5, 1, 18, TEAL_INK); R(x - 3, ceil + 4, 3, 19, '#b8344a'); R(x - 3, ceil + 4, 1, 19, '#d4566a'); R(x + 30, ceil + 4, 3, 19, '#b8344a'); R(x + 30, ceil + 4, 1, 19, '#d4566a'); }   // Build 575: the frames in the bus's ink, the poles lit on one side
+    ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect(x * u, (ceil + 6) * u, 30 * u, 16 * u); ctx.rect((bx + bw - 26) * u, (ceil + 2) * u, 22 * u, 24 * u); ctx.clip(); ctx.scale(1 / Z, 1 / Z); country(); ctx.restore();   // the country through the glass, at its own size
+    for (const x of wins) { R(x - 1, ceil + 5, 32, 1, TEAL_INK); R(x - 1, ceil + 22, 32, 1, TEAL_INK); R(x - 1, ceil + 5, 1, 18, TEAL_INK); R(x + 30, ceil + 5, 1, 18, TEAL_INK); R(x - 3, ceil + 4, 3, 19, '#b8344a'); R(x - 3, ceil + 4, 1, 19, '#d4566a'); R(x + 30, ceil + 4, 3, 19, '#b8344a'); R(x + 30, ceil + 4, 1, 19, '#d4566a'); R(x, ceil + 6, 30, 1, 'rgba(255,255,255,0.35)'); }   // the frames, a glint along the top of the glass
     R(bx, floor, bw, 4, '#5a4a3a'); R(bx - 1, floor + 4, bw + 2, 7, TEAL_INK); R(bx, floor + 4, bw, 6, TEAL_LO); R(bx, floor + 4, bw, 1, TEAL_HI);     // the floor and the body below it
-    for (const wx of [bx + 30, bx + bw - 40]) wheel(wx, floor + 11, moving ? lt * 9 : 36);   // Build 575
+    for (const wx of [bx + 30, bx + bw - 40]) wheel(wx, floor + 11, lt * 9);
     R(bx - 4, ceil - 7, 4, floor - ceil + 18, TEAL_INK); R(bx - 3, ceil - 6, 3, floor - ceil + 16, TEAL_LO); R(bx + bw, ceil - 7, 4, floor - ceil + 18, TEAL_INK); R(bx + bw, ceil - 6, 3, floor - ceil + 16, TEAL_LO);   // the ends, cut through
     const front = bx + bw - 28, dx = front + 6;
     R(front - 2, ceil, 2, floor - ceil, '#2f6f6a'); R(front + 2, floor - 12, 24, 12, '#3a3a40'); R(front + 2, floor - 12, 24, 1, '#5c5c66');   // the cab's divider and dashboard
     const seatBack = sx => { R(sx - 12, floor - 20, 3, 16, '#2f6f6a'); R(sx - 12, floor - 20, 3, 1, '#5fb0aa'); };
     const seatBase = sx => { R(sx - 11, floor - 8, 13, 4, '#3f8f8a'); R(sx - 11, floor - 8, 13, 1, '#5fb0aa'); R(sx - 9, floor - 4, 1, 4, '#3b2314'); R(sx, floor - 4, 1, 4, '#3b2314'); };
     const seats = []; for (let x = bx + 26; x < front - 18; x += 26) seats.push(x);
-    const seatX = seats[Math.max(0, Math.floor(seats.length / 2) - 1)];
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); img(villagerSprite(2, 'right', 0), dx - 2, floor - PH - 3); ctx.restore();   // the driver, seated
+    const seatX = seats[1], clipTop = f => { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); f(); ctx.restore(); };   // the second seat from the back: the window behind it is the picture
+    clipTop(() => img(villagerSprite(2, 'right', 0), dx - 2, floor - PH - 3));   // the driver, seated
     R(dx - 5, floor - 20, 3, 16, '#3a3a40'); R(dx - 8, floor - 8, 11, 4, '#4a4a52'); R(dx + 11, floor - 17, 2, 6, '#2a2a2a'); disc(dx + 13, floor - 17, 3, '#2a2a2a');
-    const stand = lt >= 4.6, walkT = Math.max(0, Math.min(1, (lt - 5.2) / 1.6)), fx = seatX - 7 + walkT * (front - 22 - seatX);
     for (const sx of seats) if (sx !== seatX) { seatBack(sx); seatBase(sx); }
     seatBack(seatX);
     const free = seats.filter(x => x !== seatX).sort((a, b) => Math.abs(a - seatX) - Math.abs(b - seatX)), mates = crew.map((_, i) => free[i] ?? null);   // Build 341: friends in the seats near you; one more stands at the back
-    if (!stand) mates.forEach((sx, i) => { if (sx == null) { img(mate(i, 'right', 0), bx + 5, floor - PH); suitcase(R, bx + 15, floor - 10); return; } ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); img(mate(i, 'right', 0), sx - 8, floor - PH - 3); ctx.restore(); seatBase(sx); suitcase(R, sx + 4, floor - 8); });
-    if (!stand) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W * u, (floor - 6) * u); ctx.clip(); img(fig('right', 0, 'idle'), seatX - 8, floor - PH - 3); ctx.restore(); }
-    seatBase(seatX);
-    if (!stand) suitcase(R, seatX + 4, floor - 8);   // at their feet
-    else { const frame = walkT > 0 && walkT < 1 ? Math.floor(lt * 7) % 4 : 0; mates.forEach((sx, i) => { sx = sx ?? bx + 12; const mx = Math.min(fx - 21 * (i + 1), sx - 7 + walkT * (front - 22 - sx)); img(mate(i, 'right', walkT > 0 && walkT < 1 ? (frame + i + 1) % 4 : 0), mx, floor - PH); suitcase(R, mx + 10, floor - 10); }); img(fig('right', frame, 'idle'), fx, floor - PH); suitcase(R, fx + 10, floor - 10); }   // Build 341: up with you, and along behind
-    if (lt >= 7) bubble(fx + 4, floor - PH - 12, 'THANK YOU!');
-    if (lt >= 8.3) bubble(dx - 40, floor - PH - 26, 'MIND HOW YOU GO.');
+    mates.forEach((sx, i) => { if (sx == null) { img(mate(i, 'right', 0), bx + 5, floor - PH); suitcase(R, bx + 15, floor - 10); return; } clipTop(() => img(mate(i, 'right', 0), sx - 8, floor - PH - 3)); seatBase(sx); suitcase(R, sx + 4, floor - 8); });
+    clipTop(() => img(fig('up', 0, 'idle'), seatX - 8, floor - PH - 3));   // looking out of the window, their back to you
+    seatBase(seatX); suitcase(R, seatX + 4, floor - 8);   // at their feet
+    ctx.fillStyle = 'rgba(255,176,112,0.10)'; ctx.fillRect(bx * u, ceil * u, bw * u, (floor - ceil) * u);   // first light in the cabin
+    ctx.restore();
   } else if (S.key === 'stop') {   // 3: the stop: the bus pulls away; a trail opens into the forest, signposted to the farm
     const ry = Math.round(H * 0.74), px = Math.round(W * 0.66);
-    ctx.drawImage(skyImage(SKIES.day.bands, W, ry), 0, 0, W * u, ry * u); for (const [k, a] of [[1.9, 0.12], [1.45, 0.2]]) disc(W * 0.2, 16, Math.round(9 * k), `rgba(255,236,190,${a})`); disc(W * 0.2, 16, 9, SKIES.day.orb);   // Build 575: the road's sky and sun
+    const SKY = SKIES.dawn; ctx.drawImage(skyImage(SKY.bands, W, ry), 0, 0, W * u, ry * u); for (const [k, a] of [[1.9, 0.12], [1.45, 0.2]]) disc(SKY.orbX * W, SKY.orbY, Math.round(SKY.orbR * k), `rgba(255,236,190,${a})`); disc(SKY.orbX * W, SKY.orbY, SKY.orbR, SKY.orb);   // Build 581: first light, the sun low over the wood
     // Build 578: the wood and the lane. Three rows of trees, the far ones hazier and higher; the far row runs over the
     // lane so it goes in under the canopy; the wood's shade behind the trunks so no sky shows through; the lane a dirt
     // track with wheel ruts, a grass strip and verges, darkening as it goes in; two whole trees at its mouth
@@ -237,6 +239,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     crew.forEach((_, i) => { const mx = fx + 22 * (i + 1), mf = lt > 3.4 + i * 0.3 ? 'up' : 'right'; img(mate(i, mf, 0), mx, ry - PH + 1); suitcase(R, mx + (mf === 'up' ? 11 : 10), ry - 10); });   // Build 341: friends off the bus too, in a row beside you
     img(fig(face, 0, 'idle'), fx, ry - PH + 2); suitcase(R, fx + (face === 'up' ? 11 : 10), ry - 9);
     if (go > 0 && go < 1.6) for (let i = 0; i < 6; i++) disc(bxx - 4 - i * 4, ry - 3 - (i % 2) * 2, 2 + (i % 2), `rgba(220,210,190,${(0.6 - go * 0.35).toFixed(2)})`);
+    ctx.fillStyle = SKY.tint; ctx.fillRect(0, (ry - 62) * u, W * u, (H - ry + 62) * u);   // Build 581: the morning's warmth over the wood and the road
   } else {   // 4: the forest walk: the wind in the trees, leaves coming down, birds going over
     const scroll = lt * 26, gy = Math.round(H * 0.8), wind = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.3) * 0.25;
     for (let i = 0; i < 5; i++) R(0, Math.round(i * gy / 5), W, Math.round(gy / 5) + 1, ['#244a2a', '#2a5530', '#316238', '#3a6e40', '#447a48'][i]);
@@ -261,7 +264,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
   const lb = Math.round(vh * 0.1); ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, vw, lb); ctx.fillRect(0, vh - lb, vw, lb);   // letterbox bars
   // a dip to black between shots
   const edge = Math.min(lt, S.d - lt), a = edge < 0.45 ? 1 - edge / 0.45 : 0;
-  if (a > 0 && !(S.key === 'road' && lt < 0.45 && t > 0.45)) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, vw, vh); }
+  if (a > 0 && !(S.key === SHOTS[0].key && lt < 0.45 && t > 0.45)) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, vw, vh); }
   return caption;
 }
 
