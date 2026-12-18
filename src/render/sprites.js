@@ -1,5 +1,5 @@
 // Code-drawn tiles, trees, the house, objects and the player. Everything is cached as a canvas at 1 pixel = 1 unit.
-import { PAL, pixelDrawer, makeCanvas } from './palette.js';
+import { PAL, pixelDrawer, makeCanvas, ownOutline } from './palette.js';
 const PAL0 = PAL;   // the chest tiers recolour a copy
 import { makeRng } from '../rng.js';
 import { drawText, textWidth } from './font.js';
@@ -10,7 +10,7 @@ function sprite(key, w, h, draw, outline = null) {
   if (cache.has(key)) return cache.get(key);
   const [c, ctx] = makeCanvas(w, h);
   draw(pixelDrawer(ctx), ctx);
-  if (outline && ctx.getImageData) addOutline(ctx, w, h, outline);
+  if (outline === 'own') ownOutline(ctx, w, h); else if (outline && ctx.getImageData) addOutline(ctx, w, h, outline);   /* Build 569: 'own' is the thing's own dark colour */
   cache.set(key, c);
   return c;
 }
@@ -551,7 +551,7 @@ export function compostSprite(level = 0) {
       else { P.px(8, 5, '#8fd36a'); P.px(8, 4, '#8fd36a'); P.px(7, 3, '#8fd36a'); P.px(9, 3, '#8fd36a'); P.px(11, 7, '#c9b07c'); }   // sprout
       P.line(13, 6, 15, 0, PAL.woodLight); P.line(14, 6, 15, 1, PAL.woodDark); P.px(15, 0, PAL.woodDark);   // lid propped up on the right post
     }
-  });
+  }, 'own');
 }
 // Fertiliser worked into a bed: a scatter of dark crumbs and a fleck of green, drawn over the soil under the plant.
 // A fertilised bed is simply a shade lighter (worked compost), with no spots: a plain wash, a touch lighter at the top.
@@ -603,7 +603,7 @@ export function breederSprite(frame = 0) {
     P.disc(8, 6, 5, PAL.glass); P.disc(8, 6, 4, '#dff6fb'); P.rect(2, 8, 12, 1, PAL.metalLight);
     P.px(5, 11, frame ? '#8fd36a' : '#2d5a1f'); P.px(7, 11, frame ? '#f6c453' : '#6b5a2a'); P.px(9, 11, '#e86a6a');
     P.px(6, 4, '#8fd36a'); P.px(9, 5, '#c47fe6'); P.px(8, 3, frame ? '#f6c453' : '#dff6fb');
-  });
+  }, 'own');
 }
 // Pipe: a grey line with arms to the neighbours in `mask` (1 up, 2 right, 4 down, 8 left), lit along the top, with a blue
 // core when the well feeds it. A section with no arms is a stub with caps. Rects only, no spots.
@@ -646,7 +646,7 @@ export function sprinklerSprite(level = 0, frame = 0) {
       P.rect(4, 0, 8, 1, PAL.metalDark); P.px(4, 0, PAL.outline); P.px(8, 0, PAL.outline); P.px(11, 0, PAL.outline);   // the ring with its nozzles
       if (frame) { P.px(3, 0, PAL.waterLight); P.px(12, 0, PAL.waterLight); P.px(2, 3, PAL.waterLight); P.px(13, 3, PAL.waterLight); P.px(8, 0, frame === 1 ? PAL.water : PAL.waterLight); }
     }
-  });
+  }, 'own');
 }
 // The spray: over the sprinkler's reach (R tiles each way), solid streams reaching every bed around it, no dots. More
 // streams for a wider reach. The two frames are the head a half-turn apart, so it reads as turning.
@@ -691,7 +691,7 @@ export function pumpSprite(level = 0, frame = 0) {
       P.rect(1, 15, 1, 3, PAL.woodDark); P.rect(14, 15, 1, 3, PAL.woodDark);                         // the skids
       if (frame) { const y = frame === 1 ? 0 : 1; P.px(12, y, 'rgba(120,120,130,0.8)'); P.px(13, y, 'rgba(120,120,130,0.5)'); }   // a puff
     }
-  });
+  }, 'own');
 }
 // A tall sprite as a pocket icon: scaled to fit a 16×16 slot (the windmill is two tiles tall).
 // Build 318: one drying tray on its own, seeds spread on it, for the catalogue (so it isn't the rack again)
@@ -719,7 +719,7 @@ export function splitterSprite() {
     plate(P);
     P.rect(7, 8, 2, 4, SIGN); P.rect(4, 7, 8, 1, SIGN);                                                  // the stem and the bar
     for (const [x, d] of [[3, 1], [12, -1]]) { P.px(x, 7, SIGN); P.px(x + d, 6, SIGN); P.px(x + d, 8, SIGN); P.px(x + 2 * d, 5, SIGN); P.px(x + 2 * d, 9, SIGN); }   // arrowheads
-  });
+  }, 'own');
 }
 export function filterSprite() {   // Build 176: no side dots: each way is set in its panel
   return sprite('filter4', 16, 16, P => {
@@ -744,7 +744,7 @@ export function gateSprite(keep = 1) {
     P.rect(4, 7, 8, 2, SIGN); P.rect(4, 7, 1, 2, '#c9cbbd'); P.rect(11, 7, 1, 2, '#c9cbbd');   // the arm across
     for (let i = 0; i < 3; i++) P.rect(5 + i * 2, 11, 1, 1, i <= keep ? '#7fd06a' : PAL.metalDark);   // the tally
     P.rect(11, 4, 1, 3, '#2f6a22'); P.rect(9, 4, 2, 1, '#5cb85c'); P.rect(10, 3, 1, 1, '#5cb85c'); P.rect(12, 4, 2, 1, '#5cb85c'); P.rect(12, 3, 1, 1, '#9be06a');   // a sprout: it keeps some back for seed
-  });
+  }, 'own');
 }
 export function beltSprite(mask = 0, dir = -1, frame = 0, still = false, tier = 0) {   // Build 183: `still` dims the arrows of a belt that isn't running; Build 217: tier II steel blue, III bronze and gold
   return sprite(`belt${mask}:${dir}:${frame}${still ? 's' : ''}${tier ? 't' + tier : ''}`, 16, 16, P => {
@@ -876,7 +876,7 @@ export function henSprite(look = 0, frame = 0, fat = false) {
     if (frame === 1) { P.rect(6, 12, 1, 2, D); P.px(5, 14, L); P.px(4, 14, L); P.px(9, 12, L); P.px(10, 13, L); P.px(11, 13, L); } else if (frame === 5) { P.px(6, 12, D); P.px(5, 13, L); P.px(4, 13, L); P.px(3, 13, L); P.rect(9, 12, 1, 2, L); P.rect(9, 14, 2, 1, L); } else { P.rect(6, 12, 1, 2, D); P.rect(5, 14, 2, 1, L); P.rect(9, 12, 1, 2, L); P.rect(9, 14, 2, 1, L); }
     grid(P0, F((look === 7 ? crest : m => m)(speckle(look, stood(frame === 2 ? HEN_PECK : frame === 3 ? HEN_FLAP : frame === 6 ? HEN_PREEN : HEN)))), look === 7 ? SILKIE_PAL(pal) : pal);   // Build 442: the silkie's fluffy crest where the comb is, her face dark
     if (look === 6 && frame !== 2 && frame !== 6) { P.px(4, 7, '#ffffff'); P.px(9, 4, '#ffffff'); }   // and the golden hen's glints   // Build 441: stood up on her legs, the belly a row higher (sat low she read as sitting)
-  });
+  }, 'own');
 }
 // Build 332: the rooster (15×16), upright, a tall comb and wattles, his sickle tail arched over his back (dark with a green
 // sheen on the brown and black birds, white on the white), and a chick (9×8), a round yellow ball with a dot of an eye
@@ -903,7 +903,7 @@ export function roosterSprite(look = 0, frame = 0, fat = false) {
     P.rect(3, 14, 9, 2, 'rgba(30,20,10,0.25)');
     const L = '#e8a33a'; if (frame === 1) { P.px(5, 14, L); P.rect(4, 15, 2, 1, L); P.px(8, 14, L); P.rect(9, 14, 1, 1, L); P.px(10, 14, L); } else { P.px(6, 14, L); P.rect(5, 15, 2, 1, L); P.px(8, 14, L); P.rect(8, 15, 2, 1, L); }
     const m = speckle(look, frame === 3 ? ROOSTER.map((row, y) => y === 3 ? row.slice(0, 12) + 'ob.' : y === 4 ? row.slice(0, 13) + '..' : row) : ROOSTER); grid(P0, fat ? fatten(m, 8) : m, pal);   // Build 428: 3, crowing: his beak open
-  });
+  }, 'own');
 }
 const CHICK = ['...ooo...', '..oyyyo..', '..oyyeob.', '.ooyyyoB.', 'oyyyyyyo.', 'oYyyyyYo.', '.oYYYYo..', '..L..L...'];
 const CHICK_PAL = [{ o: '#9a7414', y: '#ffe066', Y: '#f2c23a' }, { o: '#6b4a1c', y: '#d9a066', Y: '#b07a44' }, { o: '#16141b', y: '#4a4656', Y: '#2e2b36' }, { o: '#8a6418', y: '#ffd27a', Y: '#e8b04a' }, { o: '#2e3440', y: '#a8b4c2', Y: '#7e8a98' }, { o: '#4a1a0c', y: '#d98a5a', Y: '#b0603a' }, { o: '#7a4a00', y: '#ffc21a', Y: '#e08a10' }, { o: '#6a6276', y: '#eee8f4', Y: '#c8bed6' }];   // Build 337: a chick shows the feathers it will have
@@ -1105,7 +1105,7 @@ export function cupSprite() {
     P.rect(2, 0, 8, 1, hi); P.rect(1, 1, 10, 4, g); P.rect(2, 5, 8, 1, g); P.rect(3, 6, 6, 1, lo); P.rect(4, 7, 4, 1, lo);
     P.rect(2, 1, 1, 3, hi); P.rect(9, 1, 1, 4, lo); P.rect(0, 1, 1, 3, lo); P.rect(11, 1, 1, 3, lo); P.rect(0, 4, 2, 1, lo); P.rect(10, 4, 2, 1, lo);
     P.rect(5, 8, 2, 1, g); P.rect(4, 9, 4, 1, g); P.rect(3, 10, 6, 1, lo); P.rect(3, 11, 6, 1, dk);
-  });
+  }, 'own');
 }
 export function stableSprite(feed = 0) {
   return sprite(`stable${feed ? 1 : 0}`, 34, 46, P => {
@@ -1255,7 +1255,7 @@ export function generatorSprite(frame = 0, level = 0) {
     }
     P.rect(1, 16, 1, 2, PAL.woodDark); P.rect(14, 16, 1, 2, PAL.woodDark);
     if (frame) { const y = frame === 1 ? 0 : 1, xs = level === 2 ? [5, 12] : [13]; for (const x of xs) { P.px(x, y, 'rgba(120,120,130,0.8)'); P.px(x + 1, y, 'rgba(120,120,130,0.5)'); } }
-  });
+  }, 'own');
 }
 // Build 307: the Power Station (32×40, four tiles): the generator's red iron grown into an engine house on a concrete
 // plinth, gold rim along the eaves, three coil windows that glow while it runs, a big flywheel in the middle turning with
@@ -1298,7 +1298,7 @@ export function waterTowerSprite(frame = 0) {
     for (let i = 0; i < 7; i++) P.rect(2 + i * 2, 8 - i, 28 - i * 4, 1, i < 2 ? slate : i % 2 ? slateHi : slate);   // the roof
     P.rect(1, 8, 30, 1, slateLo); P.rect(15, 0, 2, 2, PAL.metalDark);
     if (frame) { const k = frame % 4; P.rect(4 + k * 6, 9, 3, 1, '#9fd0f5'); const y = frame % 2 ? 31 : 32; P.px(20, y, 'rgba(120,120,130,0.8)'); P.px(21, y, 'rgba(120,120,130,0.5)'); }
-  });
+  }, 'own');
 }
 // Build 307: the crew's plan for moving the station: a rolled-out blue sheet with the 2×2 square drawn on it in white
 export function stationPlanIcon() {
@@ -1368,7 +1368,7 @@ export function solarSprite(sun = 0) {
     P.rect(1, 3, 14, 10, fr); P.rect(1, 12, 14, 1, frD); P.rect(15, 4, 1, 8, frD);
     P.rect(2, 4, 12, 8, cell); for (const x of [5, 8, 11]) P.rect(x, 4, 1, 8, grid); for (const y of [6, 9]) P.rect(2, y, 12, 1, grid);
     if (sun) { P.px(3, 5, glint); P.px(4, 5, glint); P.px(3, 4, glint); if (sun > 1) { P.px(9, 7, glint); P.px(10, 7, glint); P.px(12, 10, glint); } }
-  });
+  }, 'own');
 }
 // Build 358: a battery (16×18): a squat green box, its terminals on top, four bars for its charge (fill 0..4)
 export function batterySprite(fill = 0) {
@@ -1378,7 +1378,7 @@ export function batterySprite(fill = 0) {
     P.rect(1, 5, 14, 11, body); P.rect(1, 5, 14, 1, hi); P.rect(1, 6, 1, 9, hi); P.rect(14, 6, 1, 10, lo); P.rect(1, 15, 14, 1, deep);
     P.rect(3, 3, 3, 2, '#b84a3c'); P.px(4, 2, '#e07f72'); P.rect(10, 3, 3, 2, '#3a3f4d'); P.px(11, 2, '#8b93a6');   // + and -
     P.rect(4, 8, 9, 5, deep); for (let i = 0; i < 4; i++) P.rect(5 + i * 2, 9, 1, 3, i < fill ? (fill === 1 ? '#e0762a' : '#7bd88f') : '#2f4239');
-  });
+  }, 'own');
 }
 // Build 358: solar cable along the ground, off to one side of the posts (1 up, 2 right, 4 down, 8 left); its marks light while the sun runs in it
 export function cableSprite(mask = 0, live = false) {
@@ -1404,7 +1404,7 @@ export function fuelTankSprite(fill = 0) {
     P.rect(6, 1, 4, 2, steel); P.rect(6, 1, 4, 1, steelHi); P.px(7, 0, steel); P.px(8, 0, steel);   // the filler cap
     P.rect(6, 5, 4, 6, steelLo); P.rect(7, 6, 2, 4, '#23262f'); if (fill) P.rect(7, 10 - fill, 2, fill, fill === 1 ? '#e0762a' : '#f6c453');   // the sight glass
     P.rect(8, 13, 1, 3, steelLo); P.rect(9, 15, 2, 1, '#23262f'); P.rect(11, 15, 1, 5, '#23262f'); P.px(10, 20, '#23262f'); P.px(9, 19, steelHi); P.px(9, 18, steel);   // the hose
-  });
+  }, 'own');
 }
 // Build 349: the water filter (16×24): two pale pressure vessels on a steel skid, the line's water in and out through blue
 // pipe at its foot, a gauge, and a lamp: green while it runs, dark when it doesn't; drops in the sight tube as it works
@@ -1434,7 +1434,7 @@ export function desalSprite(on = false, frame = 0) {
     P.rect(6, 9, 4, 4, ink); P.rect(7, 10, 2, 2, '#f4f6fa'); P.px(8, 10, ink);   // the gauge
     P.rect(7, 4, 2, 2, ink); P.px(7, 4, on ? '#b8f5a8' : steelLo); P.px(8, 4, on ? '#5cd65c' : '#3a3f4d'); P.px(7, 5, on ? '#5cd65c' : '#3a3f4d'); P.px(8, 5, on ? '#2f9a3a' : '#2a2e38');   // the lamp
     P.rect(8, 14, 1, 3, '#cfe3ee'); if (on) P.px(8, 14 + frame % 3, blue);   // the sight tube
-  });
+  }, 'own');
 }
 // Build 349: the water tank (16×24): a round corrugated tank of galvanised steel on a low stand, a cone lid with its inlet,
 // a brass tap at the foot and a sight gauge showing how full (fill 0..4), blue when the water in it is clean, grey-green brackish
@@ -1448,7 +1448,7 @@ export function cisternSprite(fill = 0, clean = false) {
     P.rect(2, 4, 12, 2, gLo); P.rect(2, 4, 12, 1, g); P.rect(4, 3, 8, 1, gHi); P.rect(6, 2, 4, 1, g); P.rect(7, 1, 2, 1, gLo);   // the cone lid and its inlet
     P.rect(3, 9, 2, 9, gDeep); P.rect(3, 10, 2, 7, '#cfd8dd'); if (fill) P.rect(3, 17 - Math.round(fill * 7 / 4), 2, Math.round(fill * 7 / 4), clean ? '#3f8fd6' : '#7f9a7a');   // the sight gauge
     P.rect(9, 17, 3, 1, brass); P.rect(11, 17, 1, 2, brassLo); P.px(10, 16, brassLo); P.px(9, 16, ink);   // the tap
-  });
+  }, 'own');
 }
 // The picker (16×20): a post with a jointed arm and a basket at its foot; frames swing the arm; `full` shows crops.
 // Tiers change the shape (Build 87): I is a wooden post, one arm and a wicker basket; II a steel post, an arm with a claw
@@ -1481,7 +1481,7 @@ export function pickerSprite(frame = 0, full = false, level = 0) {
     if (level === 1) { P.rect(9, 12, 7, 6, PAL.woodDark); P.rect(10, 13, 5, 4, PAL.wood); P.rect(9, 14, 7, 1, PAL.metalDark); }
     else { P.rect(9, 12, 7, 6, PAL.metalDark); P.rect(10, 13, 5, 4, PAL.metal); P.rect(9, 12, 7, 1, PAL.gold); }
     if (full) CROPS3.forEach((c, i) => P.px(10 + i * 2, 12, c));
-  });
+  }, 'own');
 }
 // The planter (16×20): a seed drill. A funnel of seed over a tube down to a coulter disc that cuts the bed; frames drop a
 // seed; `full` shows seed at the lip. Tiers (Build 87): I a wooden funnel on two legs; II a wider steel funnel, two tubes,
@@ -1509,7 +1509,7 @@ export function planterSprite(frame = 0, full = false, level = 0) {
     }
     if (full) { P.px(4, 3, soil); P.px(7, 3, seedC); P.px(11, 3, soil); }
     if (frame) for (const x of level === 1 ? [4, 11] : [3, 8, 12]) P.px(x, 14, seedC);
-  });
+  }, 'own');
 }
 // The hopper (16×20): a funnel on legs with a spout; `full` shows crops at the lip.
 export function hopperSprite(full = false) {
@@ -1520,7 +1520,7 @@ export function hopperSprite(full = false) {
     P.rect(6, 13, 4, 3, PAL.metalDark); P.rect(7, 13, 2, 2, PAL.metal);                                // the spout
     P.rect(2, 10, 1, 8, PAL.metalDark); P.rect(13, 10, 1, 8, PAL.metalDark);                           // legs
     if (full) { P.px(5, 4, '#e86a6a'); P.px(7, 4, '#f6c453'); P.px(9, 4, '#8fd36a'); P.px(11, 4, '#e8a23b'); }
-  });
+  }, 'own');
 }
 // Build 199: the contract pallet (16×16): a low wooden pallet with gaps between its slats, and cardboard cartons stacked on
 // it as it fills (`fill` 0 to 3), with a white order slip tacked to the front once anything is on it.
@@ -1535,7 +1535,7 @@ export function palletSprite(fill = 0) {
     if (fill >= 2) { box(3, 2, 5, 4); box(8, 2, 5, 4); }
     if (fill >= 3) box(5, 0, 6, 3);
     if (fill >= 1) { P.rect(9, 8, 3, 3, '#f5efd8'); P.px(10, 9, '#d9453d'); }                                // the order slip
-  });
+  }, 'own');
 }
 // Build 229: the contract pallet (16×22): a wooden pallet and four open boxes on it, always there, the front two lower.
 // They fill one after another (fills: four numbers 0–1) with the colour of what went in; the order slip on the front box
@@ -1570,7 +1570,7 @@ export function coverRailSprite(fill = 0, out = false) {
     P.rect(2, 9, 1, 2, PAL.metalLight); P.rect(13, 9, 1, 2, PAL.metalLight);                          // its hubs
     P.rect(12, 4, 4, 4, '#2f6b3a'); P.rect(12, 4, 4, 1, '#4f9a5a'); P.px(15, 6, '#f6c453');             // the motor
     if (out) for (let y = 11; y < 15; y++) P.rect(4, y, 8, 1, y % 2 ? 'rgba(246,249,252,0.8)' : 'rgba(214,224,236,0.8)');   // fleece running off it
-  });
+  }, 'own');
 }
 // Build 198: the crate pusher (16×20): a squat steel housing on skids, a red motor on its back, a hazard stripe, and a ram
 // with a broad rubber-faced plate out front. `frame` 1 has the ram out, as it shoves a full crate onto the truck.
@@ -1584,7 +1584,7 @@ export function pusherSprite(frame = 0) {
     const d = frame ? 2 : 0;
     P.rect(7, 15, 2, 1 + d, PAL.metalLight);                                                                                   // the ram
     P.rect(4, 16 + d, 8, 2, '#2b2620'); P.rect(5, 16 + d, 6, 1, '#4a4038');                                                     // its plate
-  });
+  }, 'own');
 }
 // The dryer (16×20): a slatted wooden cabinet on legs with a tin roof and a stack; frames flicker the heat at the stack while
 // it runs; `full` shows dried pieces on the tray at its foot.
@@ -1602,7 +1602,7 @@ export function dryerSprite(frame = 0, full = false, level = 0) {
       if (frame) { P.px(4, frame === 1 ? 0 : 1, 'rgba(255,200,120,0.55)'); } }
     if (level >= 2) { P.rect(2, 8, 12, 1, PAL.metal); P.px(2, 8, PAL.metalLight); P.rect(7, 2, 2, 2, PAL.metalDark); P.px(7, 2, PAL.metal); P.px(13, 13, PAL.gold); }   // Build 188: Dryer III, a second band, a vent on the roof, a brass plate
     if (full) { P.px(6, 15, '#8a5a2b'); P.px(8, 15, '#a0642c'); P.px(10, 15, '#7a4a22'); }
-  });
+  }, 'own');
 }
 // The wheelbarrow (18×14): a tray on a frame with one wheel at the front and two handles behind; `full` shows a load.
 // Build 92: the barrow in three views, its tyre and legs on the ground row (13) with the shadow right under them.
@@ -2001,7 +2001,7 @@ export function towerSprite(pk = -1, pl = -1, pkFull = false, plFull = false, ar
       else { P.rect(10, 20, 6, 6, PAL.metalDark); P.rect(11, 21, 4, 4, PAL.metal); P.rect(10, 20, 6, 1, PAL.gold); }
       if (pkFull) { P.px(11, 20, '#e86a6a'); P.px(13, 20, '#f6c453'); P.px(14, 20, '#8fd36a'); }
     }
-  });
+  }, 'own');
 }
 // The key cap over the station E opens (11×11, drawn at half a world pixel): a cream face with a margin all round the E,
 // a lit top edge, and the key's darker side below it.
@@ -2174,7 +2174,7 @@ export function seatSprite() {
   return sprite('seat', 16, 12, P => {
     P.rect(1, 4, 14, 3, PAL.wood); P.rect(1, 4, 14, 1, PAL.woodLight); P.rect(1, 6, 14, 1, PAL.woodDark);
     P.rect(2, 7, 2, 4, PAL.woodDark); P.rect(12, 7, 2, 4, PAL.woodDark); P.rect(1, 1, 14, 2, PAL.woodDark); P.rect(1, 1, 14, 1, PAL.wood);
-  });
+  }, 'own');
 }
 export function roadSignSprite(label = 'MARKET') {
   return sprite('roadsign' + label, 36, 24, (P, ctx) => {
@@ -2214,7 +2214,7 @@ export function bottleHeldSprite(sips = 4) {
     P.rect(2, 0, 1, 1, '#a8804a'); P.rect(2, 1, 1, 1, '#cfe6ee'); P.rect(1, 2, 3, 1, '#cfe6ee'); P.rect(0, 3, 5, 5, '#dff2f7');
     const top = 8 - Math.round(sips / 4 * 4); if (sips > 0) P.rect(1, top, 3, 8 - top, '#6fb4e6');
     P.rect(0, 3, 1, 5, '#9fc0cc'); P.rect(4, 3, 1, 5, '#9fc0cc'); P.px(1, 4, '#ffffff');
-  });
+  }, 'own');
 }
 // Build 154: a casino chip in pixel art (20×20): a rim of stripes, a raised face, the value on it in the game's font
 export function chipSprite(value, face, ink) {

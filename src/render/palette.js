@@ -20,6 +20,22 @@ export function pixelDrawer(ctx) {
     disc(cx, cy, r, c) { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.5) this.px(cx + x, cy + y, c); },
   };
 }
+// Build 569: the outline rule. A thing or a creature gets a one-pixel outline in its own dark colour: the mean of its
+// opaque pixels, taken down to a deep shade of the same hue. Ground and plants never get one. Browser only (reads pixels).
+export function ownOutline(ctx, w, h) {
+  if (!ctx.getImageData) return;
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  let n = 0, r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 128) { n++; r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+  if (!n) return;
+  r /= n * 255; g /= n * 255; b /= n * 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dlt = mx - mn, s = dlt ? dlt / (1 - Math.abs(2 * l - 1)) : 0;
+  let hue = 0; if (dlt) { hue = mx === r ? ((g - b) / dlt) % 6 : mx === g ? (b - r) / dlt + 2 : (r - g) / dlt + 4; hue = (hue * 60 + 360) % 360; }
+  const colour = hsl(hue, Math.min(0.55, s), 0.17, 0.92);
+  const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
+  ctx.fillStyle = colour;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!solid(x, y) && (solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1))) ctx.fillRect(x, y, 1, 1);
+}
 export function makeCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;

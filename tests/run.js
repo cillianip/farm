@@ -5508,6 +5508,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 569: the outline rule: creatures, farm kit and kitchen machines outlined in their own dark colour', async () => {
+  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8');
+  assert.ok(pal.includes('export function ownOutline(ctx, w, h)'), 'the helper'); assert.ok(sp.includes("if (outline === 'own') ownOutline(ctx, w, h);") && kt.includes("if (outline === 'own') ownOutline(ctx, w, h);"), 'both caches take own');
+  const owned = src => (src.match(/\}, 'own'\);/g) || []).length; assert.ok(owned(sp) >= 26, `farm kit and creatures: ${owned(sp)}`); assert.ok(owned(kt) >= 23, `kitchen machines: ${owned(kt)}`);
+  for (const name of ['henSprite', 'roosterSprite', 'sprinklerSprite', 'generatorSprite']) { const i = sp.indexOf(`export function ${name}(`), j = sp.indexOf('\n}\n', i); assert.ok(sp.slice(i, j).includes("}, 'own');"), name); }
+  for (const name of ['grassTile', 'soilTile', 'treeSprite', 'fenceSprite', 'houseSprite']) { const i = sp.indexOf(`export function ${name}(`), j = sp.indexOf('\n}\n', i); assert.ok(!sp.slice(i, j).includes("'own'"), `${name} has no outline`); }
+});
 await test('Build 568: the ground pass: muted grass and soil, a bed cut into the ground', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   const sat = hex => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); return (mx - mn) / mx; };
