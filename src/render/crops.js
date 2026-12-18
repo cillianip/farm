@@ -10,12 +10,12 @@ import { DRAWN as HAND } from './drawn.js';
 const cache = new Map();
 
 // Build 356: bare: a regrowing plant picked before and growing its next crop, full size with nothing on it yet
-export function cropSprite(species, stage, v = 0, unripe = false, bare = false) {
-  const key = species.id + ':' + stage + ':' + (v & 3) + (unripe ? ':u' : '') + (bare && stage === 2 ? ':b' : '');
+export function cropSprite(species, stage, v = 0, unripe = false, bare = false, span = 1) {
+  const key = species.id + ':' + stage + ':' + (v & 3) + (unripe ? ':u' : '') + (bare && stage === 2 ? ':b' : '') + (span === 2 ? ':2' : '');
   if (cache.has(key)) return cache.get(key);
-  const [c, ctx] = makeCanvas(FRAME, FRAME), D = drawnOf(species), P = pixelDrawer(ctx);
+  const F = span === 2 ? FRAME2 : FRAME, [c, ctx] = makeCanvas(F, F), D = span === 1 && drawnOf(species), P = pixelDrawer(ctx);   // Build 567: a 2×2 tree is drawn from its genes
   if (D && (stage === 2 || stage === 3)) paint(P, stage === 2 ? (bare ? D.bare : D.young) : unripe ? D.unripe : D.ripe, (x, y) => [x + OFF, y + OFF]);   // Build 566: a hand-drawn crop sits in its tile
-  else drawCrop(P, unripe ? unripeGenome(species.genome) : species.genome, stage, v, bare);
+  else drawCrop(P, unripe ? unripeGenome(species.genome) : species.genome, stage, v, bare, span);
   cache.set(key, c);
   return c;
 }
@@ -94,7 +94,7 @@ const DEAD = { leafLine: '#3a3229', netting: '#a5957a', main: PAL.withered, dark
 // above is drawn first, so a plant stands in front of the bed behind it). `v` mirrors every other plant and jitters
 // the leaves, so a bed is not four stamps. Foliage is a mass in four greens (light, leaf, dark, a deep underside), muted
 // so the produce is the brightest thing in the plant, and each family has its silhouette from stage 1.
-export const FRAME = 24, OFF = 4, GROUND = 19, X = 12;
+export const FRAME = 24, OFF = 4, GROUND = 19, X = 12, FRAME2 = 40;   // Build 567: a 2×2 tree's frame, the tile its middle 32
 const SPILL = 2;
 function leafColours(g, C) {
   const h = g.leafHue, s = 0.42;
@@ -102,20 +102,43 @@ function leafColours(g, C) {
 }
 // Where the seed landed: four arrangements of the three dots, so a row of beds does not repeat.
 const SEED_DOTS = [[[10, 16], [13, 15], [12, 17]], [[8, 11], [11, 12], [9, 14]], [[13, 9], [15, 11], [14, 13]], [[11, 8], [9, 10], [12, 11]]];
-export function drawCrop(P0, g, stage, v = 0, bare = false) {
-  const mirror = v & 1, lo = OFF - SPILL, hi = OFF + 16 + SPILL - 1;
-  const P = { px: (x, y, c) => { x |= 0; y |= 0; if (x < lo || x > hi || y < 0 || y > GROUND) return; P0.px(mirror ? FRAME - 1 - x : x, y, c); } };   // nothing past the spill, nothing under the ground line
+export function drawCrop(P0, g, stage, v = 0, bare = false, span = 1) {
+  const F = span === 2 ? FRAME2 : FRAME, G = F - 5, mirror = v & 1, lo = OFF - SPILL, hi = F - OFF + SPILL - 1;
+  const P = { px: (x, y, c) => { x |= 0; y |= 0; if (x < lo || x > hi || y < 0 || y > G) return; P0.px(mirror ? F - 1 - x : x, y, c); } };   // nothing past the spill, nothing under the ground line
   P.rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P.px(x + i, y + j, c); };
   P.line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) P.px(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c); };
   P.disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.5) P.px(cx + x, cy + y, c); };
   const dead = stage === 'dead', C = dead ? { ...DEAD, leafDeep: PAL.witheredDark } : leafColours(g, colours(g)), r = makeRng(hashString(canonical(g)) + (v >> 1) * 7919);
-  if (stage === 0) { const [a, b, c] = SEED_DOTS[v % 4]; P.px(a[0], a[1], PAL.soilDark); P.px(b[0], b[1], PAL.soilDark); P.px(c[0], c[1], '#5e4a2a'); return; }
+  if (stage === 0) { const o = span === 2 ? 8 : 0, [a, b, c] = SEED_DOTS[v % 4]; P.px(a[0] + o, a[1] + o, PAL.soilDark); P.px(b[0] + o, b[1] + o, PAL.soilDark); P.px(c[0] + o, c[1] + o, '#5e4a2a'); return; }
+  if (span === 2) { bigTree(P, g, stage, C, r, bare, dead); return; }
   if (dead) { foliage(P, g, 0.7, C, r, 2); for (let i = 0; i < 4; i++) P0.px(r.int(6, 17), r.int(6, 18), 'transparent'); return; }
   const scale = stage === 1 ? 0.45 : stage === 2 && !bare ? 0.75 : 1;
   const anchors = foliage(P, g, scale, C, r, stage);
   if (stage === 3) drawProduceSet(P, g, C, r, anchors);
 }
 
+// Build 567: a tree on its 2×2, in the 40 px frame: a seedling at stage 1, a young tree at 2, the grown tree with its fruit
+// hung round a crown of masses, lit top-left. The trunk is three wide with a root flare, the crown up to 20 px across.
+const X2 = 20, G2 = 35;
+function bigTree(P, g, stage, C, r, bare, dead) {
+  const dens = g.leafDensity;
+  if (stage === 1) { const top = G2 - 5; P.line(X2, G2, X2, top, C.stem); leaf(P, g, X2, top + 2, X2 - 4, top - 1, C, false); leaf(P, g, X2, top + 1, X2 + 4, top - 2, C, false); P.px(X2, top - 1, C.leafLight); return; }
+  const scale = dead ? 0.7 : stage === 2 && !bare ? 0.75 : 1, big = scale === 1;
+  const h = Math.round((12 + g.height * 14) * scale);                                   // 9..26 px tall
+  const rad = Math.min(9, Math.max(4, Math.round(3 + h * 0.24))), trunk = Math.round(5 + h * 0.3), cy = Math.max(rad + 1, G2 - trunk - rad + 2);   // a trunk you can see under the crown
+  const tw = Math.max(3, Math.round(rad * 0.55)), tl = X2 - (tw >> 1);   // the trunk widens with the crown: three pixels on a young tree, five on a grown one
+  P.rect(tl, cy, tw, G2 - cy + 1, PAL.woodDark); P.rect(tl + 1, cy + 2, Math.max(1, tw - 2), Math.max(0, G2 - cy - 2), PAL.wood); if (tw >= 5) P.rect(tl + tw - 2, cy + 2, 1, Math.max(0, G2 - cy - 2), '#4a2e16');   // a lit face, a dark edge
+  P.rect(tl - 1, G2 - 1, 1, 2, PAL.wood); P.rect(tl - 2, G2, 1, 1, PAL.woodDark); P.rect(tl + tw, G2 - 1, 1, 2, PAL.woodDark); P.rect(tl + tw + 1, G2, 1, 1, PAL.woodDark);   // the root flare
+  if (big) { P.line(tl, cy + 3, X2 - 6, cy - 1, PAL.woodDark); P.line(tl + tw - 1, cy + 2, X2 + 6, cy - 2, PAL.woodDark); P.line(X2, cy + 1, X2 - 2, cy - 4, PAL.woodDark); P.line(X2 + 1, cy + 1, X2 + 3, cy - 4, PAL.woodDark); }
+  mass(P, X2, cy, rad, C, r, dens, 0.5);
+  P.disc(X2 + 1, cy - rad + 1, Math.max(2, rad - 3), C.leaf); P.disc(X2 - Math.round(rad * 0.4), cy - Math.round(rad * 0.55), Math.max(2, rad - 4), C.leafLight); P.disc(X2 + Math.round(rad * 0.55), cy + Math.round(rad * 0.35), Math.max(2, rad - 5), C.leafDark);   // a top lobe, the lit lobe, a shaded lobe low on the right
+  for (let i = 0; i < 6; i++) { const a = r() * Math.PI * 2, d = rad * (0.3 + 0.6 * r()); P.px(X2 + Math.cos(a) * d * 1.3, cy + Math.sin(a) * d, r() < 0.5 ? C.leafLight : C.leafDark); }
+  if (stage !== 3 || dead) { if (dead) for (let i = 0; i < 8; i++) P.px(r.int(X2 - rad, X2 + rad), r.int(cy - rad, cy + rad), 'transparent'); return; }
+  const n = Math.min(12, Math.max(3, Math.round(g.count * 1.5))), spots = [[-0.6, 0.1], [0.5, 0.35], [-0.1, 0.7], [0.3, -0.45], [-0.75, 0.55], [0.85, -0.05], [0.55, -0.6], [-0.45, -0.6], [0.05, 0.25], [-0.9, -0.1], [0.9, 0.5], [0.1, -0.9]];
+  for (let i = 0; i < n; i++) { const [dx, dy] = spots[i], fx = Math.round(X2 + dx * rad * 1.25) - 1, fy = Math.round(cy + dy * rad) - 1; P.rect(fx, fy, 3, 3, C.main); P.px(fx, fy, C.light); P.px(fx + 1, fy, C.light); P.px(fx + 2, fy + 2, C.dark); P.px(fx + 2, fy + 1, C.dark); P.px(fx + 1, fy + 3, C.outline); P.px(fx + 2, fy + 3, C.outline); }
+  if (g.traits.glowing) for (let i = 0; i < 10; i++) P.px(r.int(6, 33), r.int(4, 30), C.glow);
+  if (g.traits.frostHardy) for (let i = 0; i < 6; i++) P.px(r.int(6, 33), r.int(5, 30), C.frost);
+}
 // one leaf of the genome's shape, from (x0,y0) to its tip (x1,y1); `big` at full growth
 function leaf(P, g, x0, y0, x1, y1, C, big = true) {
   const mx = Math.round((x0 + x1) / 2), my = Math.round((y0 + y1) / 2), tx = Math.round(x1), ty = Math.round(y1), left = x1 < x0;

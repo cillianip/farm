@@ -141,7 +141,7 @@ export function fieldValue(state) {
   for (const t of state.world.tiles) {
     const c = t.crop; if (!c || c.dead) continue;
     const sp = state.species[c.speciesId]; if (!sp) continue;
-    total += sp.value * sp.genome.count;
+    total += sp.value * sp.genome.count * (c.span === TREE_SPAN ? TREE_SPAN * TREE_SPAN : 1);
   }
   return total;
 }
@@ -641,7 +641,7 @@ export function tick(state, dtMinutes, opts = {}) {
 
 export function bareTilledTiles(state) {
   const out = [], w = state.world;
-  for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && t.tilled && !t.crop && !t.obj) out.push([x, y]); }
+  for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (t.t === 'grass' && t.tilled && !t.crop && !t.part && !t.obj) out.push([x, y]); }
   return out;
 }
 // The bird's seed lands: a wild species (slightly varied basic crop) is planted on the pending tile, unknown until ripe.
@@ -986,6 +986,16 @@ export function collectCrate(state, night = false) {
 
 // Build 168: the yard round the house is yours: machines may stand on its grass (beds stay on the plots)
 export const inYard = (state, x, y) => { const t = tileAt(state.world, x, y); return !!t && t.t === 'grass' && !t.track && x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1; };
+// Build 567: a tree crop stands on a 2×2. Its crop lives on the anchor (the top-left bed, `crop.span` 2); the other
+// three beds carry `part` → the anchor, so a click, a pour or the picker on any of them acts on the one tree. Trees in
+// the ground from before stay 1×1 (no span). Four times the fruit, so a tree is worth its four beds.
+export const TREE_SPAN = 2;
+export const isTreeSpecies = sp => sp?.genome?.family === 'tree';
+export function cropAnchor(state, x, y) { const t = tileAt(state.world, x, y); if (!t?.part) return null; const a = tileAt(state.world, t.part.x, t.part.y); if (!a?.crop?.span) { delete t.part; return null; } return { t: a, x: t.part.x, y: t.part.y }; }
+export function spanTiles(state, x, y, span = TREE_SPAN) { const out = []; for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) out.push([x + dx, y + dy, tileAt(state.world, x + dx, y + dy)]); return out; }
+export function treeFits(state, x, y) { return spanTiles(state, x, y).every(([, , t]) => t && t.t === 'grass' && t.tilled && !t.crop && !t.part && !t.obj && !t.belt); }
+function linkParts(state, x, y, span) { for (const [px, py, t] of spanTiles(state, x, y, span)) if (t && (px !== x || py !== y)) { t.part = { x, y }; t.cover = false; } }
+export function unlinkParts(state, x, y, c) { if (!c?.span) return; for (const [px, py, t] of spanTiles(state, x, y, c.span)) if (t && (px !== x || py !== y) && t.part?.x === x && t.part?.y === y) delete t.part; }
 export function inReach(state, x, y) { return dist(state.player.x, state.player.y, x + 0.5, y + 0.5) <= CONFIG.player.reach; }
 function spend(state, e) { e *= workMul(state); if (state.energy < e) return false; state.energy = Math.max(0, state.energy - e); return true; }   // Build 270: well fed, work costs less
 const fail = msg => ({ ok: false, msg });
@@ -1002,9 +1012,10 @@ export function canTiles(state, x, y) {
 // Use the selected hotbar item on tile (x,y). Returns {ok, msg, float?}
 export function useItem(state, slotIndex, x, y) {
   const item = state.inventory.slots[slotIndex];
-  const t = tileAt(state.world, x, y);
+  let t = tileAt(state.world, x, y);
   if (!t) return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
+  { const A = cropAnchor(state, x, y); if (A) { t = A.t; x = A.x; y = A.y; } }   /* Build 567: a tree's part bed acts on its anchor */
   if (!item) return harvestOrInspect(state, t, x, y);
   if (item.kind === 'cup') { const a = stableAnchor(state, x, y), o = a && tileAt(state.world, a.x, a.y).obj; if (!o) return fail('The Cup goes on show at a stable: click one with it'); (o.cups || (o.cups = [])).push({ season: item.season, name: item.name, sk: item.sk }); removeFromSlot(state.inventory, slotIndex, 1); state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: `The ${item.season} Cup stands at the stable` }; }   // Build 542
   const E = CONFIG.energy;
@@ -1029,7 +1040,7 @@ export function useItem(state, slotIndex, x, y) {
       const got = wasDead ? { kind: 'withered', qty: 1 } : cropStage(c) === 0 && !c.unknown ? { kind: 'seed', species: c.speciesId, qty: 1 } : { kind: 'pulled', species: c.speciesId, qty: 1, ...(c.unknown ? { unknown: true } : {}) };
       if (!hasRoom(state.inventory, got)) return fail(wasDead ? 'No pocket free for the withered plant' : 'No pocket free');   // the plant comes with you, withered or not
       if (!spend(state, E.clear)) return fail('Too tired');
-      t.crop = null; t.fert = null;
+      unlinkParts(state, x, y, t.crop); t.crop = null; t.fert = null;
       addItem(state.inventory, got);
       return { ok: true, msg: wasDead ? 'Cleared withered plant' : '', float: wasDead ? '' : got.kind === 'seed' ? 'Seed back' : 'Pulled up' };
     }
@@ -1071,10 +1082,12 @@ export function useItem(state, slotIndex, x, y) {
   }
   if (item.kind === 'seed') {
     if (t.crop && !t.crop.dead && t.crop.growth >= 100) return harvest(state, t, x, y);
-    if (!t.tilled || t.crop) return fail(t.crop ? '' : 'Till the soil first');
+    if (!t.tilled || t.crop || t.part) return fail(t.crop || t.part ? '' : 'Till the soil first');
+    const tree = isTreeSpecies(state.species[item.species]); if (tree && !treeFits(state, x, y)) return fail('A tree takes a 2 by 2 of tilled, empty soil: click its top-left bed');   /* Build 567 */
     if (!spend(state, E.plant)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1); tally(state, item.species, 'planted');
     t.crop = { speciesId: item.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: state.minutes, harvests: 0, v: (x * 7 + y * 13 + Math.floor(state.minutes)) % 4 };   // v: where the seed landed in the bed
+    if (tree) { t.crop.span = TREE_SPAN; linkParts(state, x, y, TREE_SPAN); }
     today(state).planted++;
     return { ok: true, msg: '' };
   }
@@ -1305,8 +1318,9 @@ export function useItem(state, slotIndex, x, y) {
 // Build 322: seeing to what a growing plant wants: the weed pulled or the bugs picked off. It grows on a little at once, and
 // each time counts toward a star at harvest.
 export function tendCrop(state, x, y) {
-  const t = tileAt(state.world, x, y), c = t?.crop, TD = CONFIG.tend; if (!c?.need || c.dead) return fail('');
   if (!inReach(state, x, y)) return fail('Too far');
+  { const A = cropAnchor(state, x, y); if (A) { x = A.x; y = A.y; } }   /* Build 567 */
+  const t = tileAt(state.world, x, y), c = t?.crop, TD = CONFIG.tend; if (!c?.need || c.dead) return fail('');
   if (!spend(state, TD.energy)) return fail('Too tired');
   const was = c.need; delete c.need; delete c.needAt; c.tends = Math.min(TD.maxTends, (c.tends || 0) + 1); c.growth = Math.min(99.9, c.growth + TD.growth);
   state.stats.tended = (state.stats.tended || 0) + 1;
@@ -1338,7 +1352,7 @@ export function harvestYield(state, t, x, y) {
   const r = makeRng(state.seed ^ hashString(`${x},${y},${state.minutes},${state.stats.harvests}`));
   const f = t.fert?.stats || {};
   const g = sp.genome;
-  let count = g.count;
+  let count = g.count * (c.span === TREE_SPAN ? TREE_SPAN * TREE_SPAN : 1);   /* Build 567: a 2×2 tree bears four times the fruit */
   if (f.yield) { count += Math.floor(f.yield * 3); if (r.chance((f.yield * 3) % 1)) count++; }
   let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
   if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
@@ -1351,7 +1365,7 @@ export function harvestYield(state, t, x, y) {
 }
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
-function clearReaped(t, g, way = false) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else t.crop = null; t.fert = null; }
+function clearReaped(t, g, way = false, state = null, x = 0, y = 0) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else { if (state) unlinkParts(state, x, y, t.crop); t.crop = null; } t.fert = null; }
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
@@ -1363,7 +1377,7 @@ export function harvest(state, t, x, y) {
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
   state.stats.harvests++; tally(state, sp.id, 'harvested', count); takeCO2(state, sp, count);
   c.harvests++;
-  clearReaped(t, sp.genome, (sp.genome.regrow || hasCorm(sp.genome)) && makesWay(state, x, y, sp.id));   // Build 253
+  clearReaped(t, sp.genome, (sp.genome.regrow || hasCorm(sp.genome)) && makesWay(state, x, y, sp.id), state, x, y);   // Build 253
   let corm = false; if (hasCorm(sp.genome) && hashString(`corm${x},${y},${state.minutes}`) % 1000 < CONFIG.genetics.corm.drop * 1000) { corm = !addItem(state.inventory, { kind: 'seed', species: sp.id, qty: 1 }) || !addItem(state.chest, { kind: 'seed', species: sp.id, qty: 1 }); }   // Build 463: now and then a corm to plant (to the porch chest if your pockets are full)
   const got = count - leftP;
   return { ok: true, msg: corm ? `A corm came up with it: plant it for another bed of ${sp.name}` : '', float: `+${count} ${sp.name}${corm ? ' and a corm' : ''}${leftP ? ' (' + leftP + ' in the barrow)' : ''}`, species: sp.id, count, corm };
@@ -1699,10 +1713,10 @@ export function sprinklerPass(state, dtMinutes = CONFIG.sprinkler.sprayMinutes, 
     if (!sprinklerFed(state, x, y)) continue;   // dry (no line to the well) or the flow runs out before it
     const R = sprinklerTier(tileAt(w, x, y).obj).radius, src = P.lab.get(y * w.w + x) || {}, tank = src.T != null ? w.tiles[src.T]?.obj : null;
     // Build 411: past a tank it sprays the tank's water, while there is some; past a filter, clean up to what the filter makes
-    let sprayed = false, mine = 0, beds = 0;   // Build 407: what this one did, for its card
+    let sprayed = false, mine = 0, beds = 0; const done = new Set();   // Build 407: what this one did, for its card
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
-      const t = tileAt(w, x + dx, y + dy);
-      if (!t?.tilled || t.crop?.dead) continue;
+      let t = tileAt(w, x + dx, y + dy), tk = (y + dy) * w.w + x + dx; if (t?.part) { tk = t.part.y * w.w + t.part.x; t = w.tiles[tk]; }   /* Build 567: a tree's parts water its anchor, once */
+      if (!t?.tilled || t.crop?.dead || done.has(tk)) continue; done.add(tk);
       const m = moistureOf(t);
       if (!t.spray && m < S0.idealMin) t.spray = true;   // dropped out of the band: the sprinkler turns to it
       if (!t.spray) continue;
@@ -2559,7 +2573,7 @@ export function pickerTick(state, dtMinutes = 0) {
           const bt = tileAt(w, j.x, j.y), c = bt?.crop; reserved.delete(j.y * w.w + j.x);
           const g = c && !c.dead && c.growth >= 100 && state.species[c.speciesId]?.genome;
           if (!g) { o.job = null; continue; }   // gone by the time the boom got there
-          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); takeCO2(state, state.species[produce.species], produce.qty); c.harvests++; clearReaped(bt, g, g.regrow && makesWay(state, j.x, j.y, produce.species));
+          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); takeCO2(state, state.species[produce.species], produce.qty); c.harvests++; clearReaped(bt, g, g.regrow && makesWay(state, j.x, j.y, produce.species), state, j.x, j.y);
           j.taken = produce; if (SFX.length < 40) SFX.push({ type: 'snip', x: j.x, y: j.y });
         }
         if (now < j.done) break;
@@ -2636,7 +2650,7 @@ export function planterTick(state, dtMinutes = 0) {
           if (now < j.drop) break;
           const b = tileAt(w, j.x, j.y); reserved.delete(j.y * w.w + j.x); j.sown = true;
           if (b && b.tilled && b.crop && !b.crop.dead && !b.fert && !b.obj && o.bags.length) { const bag = o.bags[0]; b.fert = bag.fert; bag.qty--; if (!bag.qty) o.bags.shift(); j.what = 'fert'; }   // Build 232: a growing plant whose bed has no fertiliser (a regrowing crop just picked) gets a bag worked in round it
-          else if (b && b.tilled && !b.crop && !b.obj && !o.paused) {
+          else if (b && b.tilled && !b.crop && !b.part && !b.obj && !o.paused) {
             if (!b.fert && o.bags.length) { const bag = o.bags[0]; b.fert = bag.fert; bag.qty--; if (!bag.qty) o.bags.shift(); j.what = 'fert'; }
             const sd = sowFrom(o); if (sd) { tally(state, sd.species, 'planted'); b.crop = { speciesId: sd.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: j.drop, harvests: 0, v: (j.x * 7 + j.y * 13 + Math.floor(j.drop)) % 4 }; sd.qty--; if (!sd.qty) o.seeds = o.seeds.filter(p => p.qty > 0); today(state).planted++; planted++; j.what = 'seed'; if (SFX.length < 40) SFX.push({ type: 'plant', x: j.x, y: j.y }); }
           }

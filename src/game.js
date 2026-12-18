@@ -33,7 +33,7 @@ import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
 import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
-import { cropSprite, produceSprite, driedSprite, colours as cropColours, FRAME as CROP_FRAME, OFF as CROP_OFF } from './render/crops.js';
+import { cropSprite, produceSprite, driedSprite, colours as cropColours, OFF as CROP_OFF } from './render/crops.js';
 import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, whDispatchTile, whFrontWord, whExtinguisher, soldTagSprite, whColdFloor, whColdTop, whColdBack, whColdFront, whStripCurtain, WH_IN, WH_OUT , whRollerTile, whHookCrate, drawCrane } from './render/warehouse.js';   // Build 397
 import { caveProp, caveRockField, caveFloorTile, caveRockTile, caveWallFace, caveLintel, cavePost, caveStairsSprite, caveLantern, caveDigSprite, cshelfSprite, caveSiteSprite, hatchSprite } from './render/cave.js';   // Build 435
 import { CAVE, FARM_H, STORE } from './world.js';
@@ -675,7 +675,7 @@ export class Game {
     if (b) return;
     if (!it) return;
     if (!S.inReach(s, tx, ty)) return this.ui.toast('Too far', 'warn');
-    const t = tileAt(s.world, tx, ty);
+    const t = S.cropAnchor(s, tx, ty)?.t || tileAt(s.world, tx, ty);   /* Build 567: a tree's part bed reads as its anchor */
     if (it.kind === 'tool' && it.tool === 'hoe') {
       if (t?.obj || t?.kfloor || (t?.pipe && !t.tilled) || (t?.line && !t.tilled) || t?.belt) { const r = S.useItem(s, this.selected, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); if (r.ok) { this.sound.play('pickup'); this.save(); this.lastHoldKey = tx + ',' + ty; } return; }   // the hoe lifts a machine, a pipe, a line or a belt at once (Build 174: and holding on doesn't then till the bare tile)
       if (t?.crop?.dead) return this.startAction('wither', tx, ty, S.hoeSeconds(s));                                  // clear a withered plant
@@ -1801,14 +1801,14 @@ export class Game {
         const rf = stage === 3 ? S.rotFactor(s, t.crop) : 1, rot = 1 - rf;   // overripe: the plant browns and sags, spots appear, the arrow goes brown
         crops.push(() => {
         if (rot > 0) ctx.filter = `sepia(${(0.85 * rot).toFixed(2)}) saturate(${(1 - 0.55 * rot).toFixed(2)}) brightness(${(1 - 0.3 * rot).toFixed(2)})`;
-        const im = stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0), u = CONFIG.scale, big = im.width === CROP_FRAME, sag = rot > 0 ? Math.round(rot * 2) * u : 0;
-        if (big) ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, CROP_FRAME * u, CROP_FRAME * u); else ctx.drawImage(im, sx, sy + sag, T, T);
+        const im = stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0, t.crop.span || 1), u = CONFIG.scale, big = im.width > 16, sag = rot > 0 ? Math.round(rot * 2) * u : 0;   /* Build 567: a 2×2 tree's frame */
+        if (big) ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, im.width * u, im.height * u); else ctx.drawImage(im, sx, sy + sag, T, T);
         if (rot > 0) { ctx.filter = 'none'; const u = CONFIG.scale, n = Math.min(5, Math.floor(rot * 6)); ctx.fillStyle = 'rgba(70,40,15,0.75)'; for (let k = 0; k < n; k++) { const [ox, oy] = [[5, 6], [10, 4], [7, 10], [12, 9], [4, 11]][k]; ctx.fillRect(sx + ox * u, sy + oy * u, 2 * u, u); ctx.fillRect(sx + (ox + 1) * u, sy + (oy + 1) * u, u, u); } }
         if ((t.crop.need && !t.crop.dead) || (this.tendFx && this.tendFx.x === x && this.tendFx.y === y)) this.drawNeed(ctx, t.crop, x, y, sx, sy, now);   // Build 322: a weed, and pulling it
         });
         if (stage === 3 && !this.ui.openPanel) {   // Build 100: cream while it keeps, orange in its last quarter (or last 6 hours) before it starts to spoil, brown once it does, with a fly
           const left = S.ripeHoursLeft(s, t.crop), soon = rot <= 0.04 && left != null && left < Math.min(6, 0.25 * sp.genome.ripeHours);
-          this.cropArrows.push(() => this.drawArrow(sx + T / 2, sy - 14, now, rot > 0.04 ? '#c9925a' : soon ? '#ffb45a' : '#fff1b8', rot > 0.04 ? '#8a5a2b' : soon ? '#e0702a' : '#f6c453'));   // Build 190: drawn later, over the trees
+          this.cropArrows.push(() => this.drawArrow(sx + (t.crop.span === 2 ? T : T / 2), sy - 14, now, rot > 0.04 ? '#c9925a' : soon ? '#ffb45a' : '#fff1b8', rot > 0.04 ? '#8a5a2b' : soon ? '#e0702a' : '#f6c453'));   // Build 190: drawn later, over the trees
           if (rot <= 0 && S.atPeak(s, t.crop)) { const u = CONFIG.scale, c = Math.floor(now / 900 + x * 0.37 + y * 0.61), k = (now / 900 + x * 0.37 + y * 0.61) % 1; if (k < 0.35) { const [ox, oy] = [[4, 5], [11, 4], [6, 10], [12, 9]][c % 4], big = k > 0.1 && k < 0.25, gx = sx + ox * u, gy = sy + oy * u; ctx.fillStyle = '#fffbe0'; ctx.fillRect(gx, gy, u, u); ctx.fillStyle = '#ffe98a'; ctx.fillRect(gx - u, gy, u, u); ctx.fillRect(gx + u, gy, u, u); ctx.fillRect(gx, gy - u, u, u); ctx.fillRect(gx, gy + u, u, u); if (big) { ctx.fillRect(gx - 2 * u, gy, u, u); ctx.fillRect(gx + 2 * u, gy, u, u); ctx.fillRect(gx, gy - 2 * u, u, u); ctx.fillRect(gx, gy + 2 * u, u, u); } } }   // Build 346: at its peak, a glint now and then
           if (rot > 0.04) { const u = CONFIG.scale, a = now / 260 + x * 1.7 + y; const fx = Math.round(sx + T / 2 + Math.cos(a) * 5 * u), fy = Math.round(sy + 4 * u + Math.sin(a * 1.3) * 3 * u); ctx.fillStyle = '#1e1a16'; ctx.fillRect(fx, fy, u, u); ctx.fillStyle = 'rgba(220,235,245,0.85)'; ctx.fillRect(fx + (Math.floor(now / 60) % 2 ? -u : u), fy - u, u, u); }
         }   // bobbing outlined arrow: ready to harvest; brown once it is overripe

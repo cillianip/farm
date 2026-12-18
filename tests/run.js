@@ -5508,6 +5508,26 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 567: a tree crop on a 2×2: the anchor and its parts, planted top-left, picked from any bed, four times the fruit, drawn in a 40 px frame', async () => {
+  const CR = await import('../src/render/crops.js'), s = arm(newFarm(1)), X = 10, Y = 10, tile = (x, y) => s.world.tiles[y * s.world.w + x];
+  const apple = G.makeSpecies(G.WILD_BASES.apple, { name: 'Apple' }); s.species[apple.id] = apple; assert.ok(S.isTreeSpecies(apple) && !S.isTreeSpecies(byName(s, 'Carrot')));
+  s.player.x = X + 1; s.player.y = Y + 1; s.inventory.slots[2] = null; s.inventory.slots[3] = { kind: 'seed', species: apple.id, qty: 1 }; s.inventory.slots[4] = null;   // five pockets: the seed, two free for the fruit
+  for (const [x, y] of [[X, Y], [X + 1, Y], [X, Y + 1]]) { const t = tile(x, y); t.tilled = true; t.moisture = 60; }
+  const r0 = S.useItem(s, 3, X, Y); assert.ok(!r0.ok && /2 by 2/.test(r0.msg), 'three beds are not enough'); assert.equal(s.inventory.slots[3].qty, 1, 'the seed is kept');
+  { const t = tile(X + 1, Y + 1); t.tilled = true; t.moisture = 60; }
+  const r1 = S.useItem(s, 3, X, Y); assert.ok(r1.ok, 'planted on four'); s.inventory.slots[3] = { kind: 'seed', species: apple.id, qty: 1 }; const a = tile(X, Y); assert.equal(a.crop.span, 2); assert.equal(a.crop.speciesId, apple.id);
+  for (const [x, y] of [[X + 1, Y], [X, Y + 1], [X + 1, Y + 1]]) { const t = tile(x, y); assert.ok(!t.crop && t.part && t.part.x === X && t.part.y === Y, `part at ${x},${y}`); }
+  assert.ok(!S.useItem(s, 3, X + 1, Y + 1).ok, 'no seed on a part'); s.inventory.slots[3] = null; assert.ok(!S.bareTilledTiles(s).some(([x, y]) => x >= X && x <= X + 1 && y >= Y && y <= Y + 1), 'not a bare bed for a bird or a planter');
+  assert.equal(S.fieldValue(s), apple.value * apple.genome.count * 4, 'worth its four beds');
+  a.crop.growth = 100; a.crop.ripeAt = s.minutes; s.minutes += apple.genome.ripeHours * 60 * CONFIG.crop.ripenShare + 1;
+  const h = S.useItem(s, 4, X + 1, Y + 1); assert.ok(h.ok, `picked from a part: ${h.msg}`); assert.equal(h.count, apple.genome.count * 4, 'four times the fruit');
+  if (apple.genome.regrow) { assert.ok(a.crop && a.crop.growth < 100, 'a regrowing tree stays'); assert.ok(tile(X + 1, Y + 1).part, 'and keeps its parts'); } else { assert.ok(!a.crop && !tile(X + 1, Y + 1).part, 'gone with its parts'); }
+  if (a.crop) { const p = S.useItem(s, 0, X, Y + 1); assert.ok(p.ok, `pulled by the hoe on a part: ${p.msg}`); } for (const [x, y] of [[X, Y], [X + 1, Y], [X, Y + 1], [X + 1, Y + 1]]) assert.ok(!tile(x, y).crop && !tile(x, y).part, `clear at ${x},${y}`);
+  const paint = (stage, v) => { const pts = []; CR.drawCrop({ px: (x, y, c) => pts.push([x, y, c]) }, apple.genome, stage, v, false, 2); return pts; };
+  for (const stage of [1, 2, 3]) { const pts = paint(stage, 0); assert.ok(pts.length > 20, `stage ${stage} draws`); for (const [x, y] of pts) { assert.ok(x >= 2 && x <= 37 && y >= 0 && y <= 35, `stage ${stage}: ${x},${y} in the 2×2 frame`); } }
+  const p0 = paint(3, 0), p1 = paint(3, 1); assert.ok(p0.length === p1.length && p0.every(([x, y, c], i) => p1[i][0] === 39 - x && p1[i][1] === y && p1[i][2] === c), 'mirrored by v');
+  assert.equal(CR.cropSprite.length >= 0 && CR.FRAME2, 40);
+});
 await test('Build 566: the crop drawer: a 24 px frame, every family from stage 1, two pixels of spill at most, nothing under the ground line, mirrored by v', async () => {
   const CR = await import('../src/render/crops.js'), fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.equal(CR.FRAME, 24); assert.equal(CR.OFF, 4); assert.equal(CR.GROUND, 19);
@@ -5517,7 +5537,7 @@ await test('Build 566: the crop drawer: a 24 px frame, every family from stage 1
     const a = paint(g, 3, 0), b = paint(g, 3, 1); assert.ok(a.length === b.length && a.every(([x, y, c], i) => b[i][0] === 23 - x && b[i][1] === y && b[i][2] === c), `${k}: v=1 is the mirror of v=0`);
     const uniq = pts => new Set(pts.map(([x, y]) => x * 32 + y)).size, s1 = uniq(paint(g, 1, 0)), s2 = uniq(paint(g, 2, 0)); assert.ok(s2 > s1, `${k}: stage 2 (${s2} px) is more plant than stage 1 (${s1} px)`); }
   assert.ok(paint(G.WILD_BASES.carrot, 1, 0).length !== paint(G.WILD_BASES.wheat, 1, 0).length, 'a seedling shows its leaf shape');
-  assert.ok(game.includes("for (const f of crops) f();") && game.includes("ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, CROP_FRAME * u, CROP_FRAME * u)"), 'the world draws the plants after the ground, in the bigger frame');
+  assert.ok(game.includes("for (const f of crops) f();") && game.includes("ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, im.width * u, im.height * u)"), 'the world draws the plants after the ground, in the bigger frame');
 });
 await test('Build 565: a refused action is a red toast, a gain a green one', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
