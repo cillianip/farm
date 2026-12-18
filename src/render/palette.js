@@ -34,7 +34,8 @@ export function ownOutline(ctx, w, h) {
   const colour = hsl(hue, Math.min(0.55, s), 0.17, 0.92);
   const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
   ctx.fillStyle = colour;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!solid(x, y) && (solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1))) ctx.fillRect(x, y, 1, 1);
+  const clear = (x, y) => d[(y * w + x) * 4 + 3] === 0;   // Build 571: the line goes only on empty pixels, never over a soft drop shadow
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (clear(x, y) && (solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1))) ctx.fillRect(x, y, 1, 1);
 }
 export function makeCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;

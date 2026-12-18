@@ -5508,11 +5508,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 571: the outline leaves soft drop shadows alone; no foot shadow under the big tree', async () => {
+  const fs = await import('node:fs'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8'), cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8');
+  assert.ok(pal.includes("const clear = (x, y) => d[(y * w + x) * 4 + 3] === 0;") && pal.includes("if (clear(x, y) && (solid(x + 1, y)"), 'the line goes only on empty pixels');
+  const CR = await import('../src/render/crops.js'), pts = []; CR.drawCrop({ px: (x, y, c) => pts.push([x, y, c]) }, G.WILD_BASES.apple, 3, 0, false, 2); assert.ok(!pts.some(([, , c]) => c.startsWith('rgba(20,12,4')) && !cr.includes('the shadow it throws at its foot'), 'no shadow at the tree\'s foot');
+});
 await test('Build 570: the worn patch never over a bed; the big tree\'s trunk', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8');
   assert.ok(game.includes("if (tileAt(s.world, tx, ty + 1)?.tilled) ctx.drawImage(img, 0, 0, img.width, 3, dx, dy, w, 3 * u);") && (game.match(/\bworn\(groundPatch/g) || []).length === 3, 'the patch stops at the bed');
-  assert.ok(pal.includes("path: '#b39f72'"), 'the path with the ground'); assert.ok(cr.includes('the shadow it throws at its foot') && cr.includes("deep = '#3e2512'"), 'the trunk');
-  const CR = await import('../src/render/crops.js'), pts = []; CR.drawCrop({ px: (x, y, c) => pts.push([x, y, c]) }, G.WILD_BASES.apple, 3, 0, false, 2); assert.ok(pts.some(([x, y, c]) => y === 35 && c.startsWith('rgba(20,12,4')), 'a shadow on the ground line');
+  assert.ok(pal.includes("path: '#b39f72'"), 'the path with the ground'); assert.ok(cr.includes("deep = '#3e2512'"), 'the trunk');
+  const CR = await import('../src/render/crops.js'), pts = []; CR.drawCrop({ px: (x, y, c) => pts.push([x, y, c]) }, G.WILD_BASES.apple, 3, 0, false, 2); assert.ok(pts.some(([x, y]) => y === 35), 'the trunk stands on the ground line');
 });
 await test('Build 569: the outline rule: creatures, farm kit and kitchen machines outlined in their own dark colour', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8');
