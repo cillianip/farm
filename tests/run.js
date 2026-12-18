@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 575: the opening: the bus to the rules, dithered skies, the farm\'s greens', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes('export function skyImage(bands, w, h)') && it.includes("ctx.drawImage(skyImage(sky.bands, W, hz - top)") && it.includes('ctx.drawImage(skyImage(SKIES.day.bands, W, ry)'), 'the sky is one dithered gradient, on the road and at the stop');
+  assert.ok(it.includes("const TEAL = '#3a8782'") && it.includes('the driver, capped, hands on the wheel') && it.includes('// the mudguards') && it.includes('const wheel = (cx, cy, a) =>'), 'the bus');
+  assert.ok(it.includes("x.fillStyle = '#6f9e52'; x.fillRect(0, 0, w, h);") && !it.includes("'#76b257'"), 'the meadow in the farm\'s green'); assert.ok(it.includes('dust off the back wheel'), 'dust');
+});
 await test('Build 574: no shadow line round a bed', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
   assert.ok(!game.includes('bedShade') && !sp.includes('bedShade'), 'gone'); assert.ok(game.includes("Build 574: no shadow line round a bed"), 'the soil tile alone');
