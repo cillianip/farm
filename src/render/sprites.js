@@ -125,13 +125,6 @@ export function soilTile(level, variant) {
     if (level === 3) { for (let i = 0; i < 3; i++) { const x = r.int(2, 11), y = r.int(3, 13); P.rect(x, y, 3, 1, '#4f7fb0'); P.rect(x + 1, y - 1, 2, 1, '#6f9fd0'); } }
   });
 }
-// Build 568: a bed is cut into the ground: its top and left inner edges lie in shadow where they meet grass (mask 1 top, 2 left)
-export function bedShade(mask) {
-  return sprite(`bedshade${mask}`, 16, 16, P => {
-    if (mask & 1) { P.rect(0, 0, 16, 1, 'rgba(25,15,6,0.42)'); P.rect(0, 1, 16, 1, 'rgba(25,15,6,0.18)'); }
-    if (mask & 2) { P.rect(0, 0, 1, 16, 'rgba(25,15,6,0.38)'); P.rect(1, 0, 1, 16, 'rgba(25,15,6,0.16)'); }
-  });
-}
 // A rack holding one tool (hoe or can); `present` false draws it empty.
 export function rackSprite(tool, present) {
   return sprite(`rack${tool}${present}`, 16, 24, P => {

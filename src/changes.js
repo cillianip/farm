@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 574, lines: ["No dark line round a bed any more: the earth meets the grass smoothly"] },
   { build: 573, lines: ["The racecourse front is a grandstand: tiers of seats behind a slate roof,", "lit stone, keystoned arches. The cellar's, hall's and shops' furniture has", "the dark outline too"] },
   { build: 572, lines: ["The farmer's body goes with the tool: arms up and down with the hoe, leaning", "into the stroke; tipping with the can"] },
   { build: 571, lines: ["The outline no longer hardens the soft shadow under a machine or a bird; the", "big tree's foot shadow is gone"] },
