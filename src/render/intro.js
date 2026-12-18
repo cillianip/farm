@@ -83,11 +83,14 @@ const SKIES = {
 export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = null, crew = [], seed = 0.37) {
   const chance = k => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };   // Build 281/283: look: a co-op friend sees their own farmer, in their look   // Build 341: crew: the looks of the friends who came too
   const fig = (dir, frame, pose) => look == null ? playerSprite(dir, frame, pose) : farmerSprite(look, dir, frame, pose);
-  const mate = (i, dir, frame) => farmerSprite(crew[i] ?? 0, dir, frame, 'idle');
+  const mate = (i, dir, frame, pose = 'idle') => farmerSprite(crew[i] ?? 0, dir, frame, pose);
   const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = force || shotAt(t), lt = S.lt;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, Math.max(1, Math.round(w)) * u, Math.max(1, Math.round(h)) * u); };
   const img = (im, x, y, w = im.width, h = im.height, flip = false) => { if (!flip) return ctx.drawImage(im, Math.round(x) * u, Math.round(y) * u, w * u, h * u); ctx.save(); ctx.translate((Math.round(x) + w) * u, Math.round(y) * u); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, w * u, h * u); ctx.restore(); };
   const disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); R(cx - w, cy + y, 2 * w + 1, 1, c); } };
+  // Build 590: a figure carrying the case (Cillian: the case was not in the hand). The `hold` pose puts the near hand out at
+  // row 13 of the figure; the case's handle sits in it, the case hanging to the ground
+  const carry = (im, x, y, dir) => { img(im, x, y); suitcase(R, dir === 'left' ? x - 6 : x + (dir === 'up' ? 11 : 10), y + 13); };
   let caption = '';
   const shake = 0;   // Build 581: the sudden stop went with the standing up; it returns at the stop
   ctx.save(); ctx.translate(shake * u, 0);
@@ -275,18 +278,19 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const person = (k, dir, frame, pose) => k === 0 ? fig(dir, frame, pose) : mate(k - 1, dir, frame);
     for (let k = nOff - 1; k >= 0; k--) {   // the ones further down the row first, so the nearer stand in front
       const a = offAt(k), s0 = lt - a;
-      if (s0 < 0) { if (door >= 1 && lt >= a - 0.6) { ctx.save(); ctx.beginPath(); ctx.rect(doorX * u, (floor - 34) * u, 12 * u, 34 * u); ctx.clip(); img(person(k, 'down', 0, 'idle'), doorX - 2, floor - PH); ctx.restore(); } continue; }   // in the doorway, waiting their turn
-      if (s0 < 0.5) { const q = s0 / 0.5; img(person(k, 'left', Math.floor(lt * 8) % 4, 'idle'), doorX - 2 - q * 6, Math.round(floor - PH + q * (ry - floor + 2))); suitcase(R, doorX + 8 - q * 6, Math.round(floor - 8 + q * (ry - floor + 1))); continue; }   // down the step
+      if (s0 < 0) { if (door >= 1 && lt >= a - 0.6) { ctx.save(); ctx.beginPath(); ctx.rect(doorX * u, (floor - 34) * u, 12 * u, 34 * u); ctx.clip(); img(person(k, 'down', 0, 'hold'), doorX - 2, floor - PH); ctx.restore(); } continue; }   // in the doorway, waiting their turn
+      if (s0 < 0.5) { const q = s0 / 0.5; carry(person(k, 'right', Math.floor(lt * 8) % 4, 'hold'), doorX - 2 + q * 4, Math.round(floor - PH + q * (ry - floor + 2)), 'right'); continue; }   // down the step, the case in hand
       const walk = Math.max(0, Math.min(1, (s0 - 0.5) / 0.9)), tx = standX(k), x = Math.round(doorX - 8 + walk * (tx - (doorX - 8))), bus_gone = bxx > W + 10;
       const dir = walk < 1 ? (tx < doorX - 8 ? 'left' : 'right') : go > 0 && !bus_gone ? 'right' : bus_gone && lt > goT + 2.6 ? 'up' : 'right';
-      img(person(k, dir, walk < 1 ? Math.floor(lt * 8) % 4 : 0, 'idle'), x, ry - PH + 2); suitcase(R, x + (dir === 'up' ? 11 : 10), ry - 9);
+      carry(person(k, dir, walk < 1 ? Math.floor(lt * 8) % 4 : 0, 'hold'), x, ry - PH + 2, dir);
       if (k === 0 && s0 >= 0.6 && s0 < 1.8) bubble(x + 4, ry - PH - 10, 'THANK YOU!');
     }
     if (go > 0 && go < 1.6) for (let i = 0; i < 6; i++) disc(bxx - 4 - i * 4, ry - 3 - (i % 2) * 2, 2 + (i % 2), `rgba(220,210,190,${(0.6 - go * 0.35).toFixed(2)})`);
     ctx.fillStyle = SKY.tint; ctx.fillRect(0, (ry - 62) * u, W * u, (H - ry + 62) * u);   // Build 581: the morning's warmth over the wood and the road
   } else {   // 4: the forest walk: the wind in the trees, leaves coming down, birds going over
     const scroll = lt * 26, gy = Math.round(H * 0.8), wind = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.3) * 0.25;
-    for (let i = 0; i < 5; i++) R(0, Math.round(i * gy / 5), W, Math.round(gy / 5) + 1, ['#244a2a', '#2a5530', '#316238', '#3a6e40', '#447a48'][i]);
+    for (let i = 0; i < 5; i++) R(0, Math.round(i * gy / 5), W, Math.round(gy / 5) + 1, ['#1b3a22', '#20452a', '#275332', '#2f5f3a', '#386b42'][i]);   // Build 590: deeper in the wood
+    const thin = Math.max(0, Math.min(1, (lt - 4.5) / 3.5));   // Build 590: the wood thins toward the end: light from the right, growing
     for (let x = -10, i = 0; x < W + 30; x += 7 + (i * 5) % 7, i++) { const sx = ((x - scroll * 0.25) % (W + 40) + W + 40) % (W + 40) - 20, tw = 2 + (i * 3) % 4, c = ['#1c3620', '#213e25', '#27472b', '#1a3220'][i % 4]; R(sx, 0, tw, gy, c); if (tw > 2) R(sx, 0, 1, gy, '#2d5032'); if (i % 3 === 0) { R(sx - 3, 20 + (i * 11) % 40, 4, 1, c); R(sx + tw - 1, 36 + (i * 17) % 40, 4, 1, c); } }   // Build 576: trunks of different girth, a lit edge, the odd branch
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x0 = ((i * 97 - scroll * 0.3) % (W + 80) + W + 80) % (W + 80) - 40; ctx.fillStyle = `rgba(255,240,180,${(0.05 + 0.02 * Math.sin(t * 0.7 + i)).toFixed(3)})`; ctx.beginPath(); ctx.moveTo(x0 * u, 0); ctx.lineTo((x0 + 14) * u, 0); ctx.lineTo((x0 + 44) * u, gy * u); ctx.lineTo((x0 + 30) * u, gy * u); ctx.fill(); } ctx.restore();
     const nearTree = (sx, i, k, dark) => {   // Build 576: a tree at scale k, its crown leaning with the wind, the back row darker and smaller
@@ -299,10 +303,16 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     R(0, gy, W, H - gy, '#4f6e36'); R(0, gy, W, 3, '#6b4e32'); /* Build 576: the floor in the muted greens */ for (let x = 0; x < W; x += 7) R(((x - scroll) % W + W) % W, gy + 4 + (x % 3), 3, 1, '#4a6a2e');
     for (let i = 0; i < 14; i++) { const k = (t * 0.25 + i * 0.137) % 1, lx = ((i * 53 + k * 60 + wind * 30 - scroll * 0.5) % W + W) % W, ly = k * gy; R(lx, ly, 2, 1, ['#d9822b', '#e6b13a', '#6faa4f', '#b8452e'][i % 4]); }   // leaves coming down
     const bt = (t * 0.6) % 3; if (bt < 1.6) for (let b = 0; b < 3; b++) { const bx2 = -10 + bt / 1.6 * (W + 20) - b * 9, by2 = 14 + b * 5 + Math.sin(t * 6 + b) * 2, wing = Math.floor(t * 8 + b) % 2; R(bx2, by2, 3, 1, '#2a2a2a'); R(bx2 - (wing ? 2 : 1), by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); R(bx2 + 3, by2 - (wing ? 1 : -1), 2, 1, '#2a2a2a'); }   // birds going over
-    const fx = Math.round(W * 0.42), frame = Math.floor(lt * 7) % 4;
-    crew.forEach((_, i) => { const mx = fx - 22 * (i + 1), mf = Math.floor(lt * 7 + i + 1) % 4; img(mate(i, 'right', mf), mx, gy - PH + 1); suitcase(R, mx + 10, gy - 9); });   // Build 341: friends walking in behind
-    img(fig('right', frame, 'idle'), fx, gy - PH + 1); suitcase(R, fx + 10, gy - 9);
+    if (chance(9) < 0.5 && lt > 1.2 && lt < 4) { const run = Math.max(0, lt - 3), dx0 = Math.round(W * 0.8 + run * run * 260), dy0 = gy - 11 - (run > 0 ? Math.round(Math.abs(Math.sin(run * 14)) * 4) : 0), c = '#1a2e1c', leg = run > 0 ? Math.floor(lt * 14) % 2 : 0; R(dx0, dy0, 9, 5, c); R(dx0 + 8, dy0 - 4, 3, 5, c); R(dx0 + 9, dy0 - 7, 1, 3, c); R(dx0 + 11, dy0 - 6, 1, 2, c); R(dx0 - 1, dy0 + 1, 1, 2, c); for (const [lx, k] of [[0, 0], [2, 1], [6, 1], [8, 0]]) R(dx0 + lx + (k === leg ? 1 : 0), dy0 + 5, 1, 6, c); }   // Build 590: a deer on the path ahead, some mornings: it stands, then bolts as you come up
+    for (let i = 0; i < 4; i++) { const my = gy - 1 + i * 3, mx = ((i * 97 - scroll * 0.6 + lt * 3) % (W + 120)) - 60; R(mx, my, 100 + (i * 41) % 60, 2, `rgba(220,228,215,${(0.16 - i * 0.03).toFixed(2)})`); }   // Build 590: mist on the floor of the wood
+    // Build 590: what happens: they walk; at three seconds the farmer stops, sets the case down and gets their breath, then
+    // picks it up and goes on; the friends stop behind. The wood thins and the light grows from the right; then the farm
+    const rest = lt >= 3 && lt < 4.6, walking = !rest, fx = Math.round(W * 0.42), frame = walking ? Math.floor(lt * 7) % 4 : 0;
+    crew.forEach((_, i) => { const mx = fx - 22 * (i + 1), mf = walking ? Math.floor(lt * 7 + i + 1) % 4 : 0; carry(mate(i, 'right', mf, 'hold'), mx, gy - PH + 1, 'right'); });   // Build 341: friends walking in behind
+    if (rest) { suitcase(R, fx + 12, gy - 7); img(fig('right', 0, lt < 4.2 ? 'bow1' : 'idle'), fx, gy - PH + 1); } else carry(fig('right', frame, 'hold'), fx, gy - PH + 1, 'right');
+    if (lt >= 0.8 && lt < 2.8) caption = 'The letter said an hour\'s walk. It did not say uphill.'; else if (lt >= 5.6 && lt < 7.6) caption = 'And then the trees thinned.';
     for (let x = -20, i = 0; x < W + 30; x += 17, i++) { const sx = ((x - scroll * 1.4) % (W + 40) + W + 40) % (W + 40) - 20, sway = Math.round(wind + Math.sin(t * 2 + i)); for (const [dx, dy] of [[0, 0], [3, -3], [6, -1], [-3, -2]]) R(sx + dx + (dy < -1 ? sway : 0), gy + 2 + dy, 2, 6, i % 2 ? '#3a6c36' : '#497f3a'); }   // ferns in front
+    if (thin > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { ctx.fillStyle = `rgba(255,220,150,${(thin * 0.07).toFixed(3)})`; ctx.fillRect(Math.round(W * (0.45 + i * 0.09)) * u, 0, W * u, H * u); } ctx.restore(); }   // Build 590: the end of the wood, light growing from the right in steps
   }
   ctx.restore();
   const lb = Math.round(vh * 0.1); ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, vw, lb); ctx.fillRect(0, vh - lb, vw, lb);   // letterbox bars

@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 590: the forest shot; the case in the hand', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes("const carry = (im, x, y, dir) => { img(im, x, y); suitcase(R, dir === 'left' ? x - 6 : x + (dir === 'up' ? 11 : 10), y + 13); };") && it.includes("const mate = (i, dir, frame, pose = 'idle')"), 'the carry helper, the hold pose'); assert.ok(!it.includes("suitcase(R, x + (dir === 'up' ? 11 : 10), ry - 9)") && !it.includes("suitcase(R, fx + 10, gy - 9)"), 'the old floating cases gone');
+  assert.ok(it.includes('const thin = Math.max(0, Math.min(1, (lt - 4.5) / 3.5));') && it.includes('const rest = lt >= 3 && lt < 4.6') && it.includes('a deer on the path ahead, some mornings') && it.includes('mist on the floor of the wood') && it.includes("caption = 'And then the trees thinned.'"), 'the forest beats');
+});
 await test('Build 589: the front wheel behind the door; the stop opened out', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(!it.includes('[30, BW - 40]') && (it.match(/\[30, BW - 56\]/g) || []).length === 3 && it.includes('[bx + 30, bx + bw - 56]'), 'the wheel moved back everywhere'); assert.ok(it.includes('const fx = Math.round(W * 0.5), standX = k => fx + 22 * k') && it.includes("R(W * 0.39, ry - 30, 2, 30, '#5c6273')"), 'the row past the nose, the sign by the door');
