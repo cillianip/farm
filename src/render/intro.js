@@ -78,7 +78,10 @@ const SKIES = {
   dusk: { bands: ['#2b2a55', '#423e70', '#64588a', '#93699a', '#c47c86', '#eeaa62'], grey: ['#3e3f55', '#4b4c63', '#5c5c72', '#706e82', '#868293', '#9d97a3'], orb: '#ffcf7a', orbX: 0.16, orbY: 30, orbR: 8, cloud: '#e2a28e', greyCloud: '#8a8696', tint: 'rgba(170,90,120,0.22)' },
   night: { bands: ['#0b1028', '#0f1632', '#141d3d', '#1a2447', '#202c50', '#27355a'], grey: ['#14182a', '#191e31', '#1e2438', '#242a3f', '#2a3046', '#30374d'], orb: '#e8ecf5', orbX: 0.78, orbY: 14, orbR: 6, moon: true, stars: true, cloud: '#2c3658', greyCloud: '#252b3e', tint: 'rgba(8,12,40,0.55)' },
 };
-export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = null, crew = []) {   // Build 281/283: look: a co-op friend sees their own farmer, in their look   // Build 341: crew: the looks of the friends who came too
+// Build 587: small chances, so no two openings are quite the same: `seed` is drawn once per new farm, and chance(k) is a
+// steady number in 0..1 for the k-th thing that might happen. Cillian: a few, small; the opening is lore, not a system
+export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = null, crew = [], seed = 0.37) {
+  const chance = k => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };   // Build 281/283: look: a co-op friend sees their own farmer, in their look   // Build 341: crew: the looks of the friends who came too
   const fig = (dir, frame, pose) => look == null ? playerSprite(dir, frame, pose) : farmerSprite(look, dir, frame, pose);
   const mate = (i, dir, frame) => farmerSprite(crew[i] ?? 0, dir, frame, 'idle');
   const u = CONFIG.scale, W = Math.ceil(vw / u), H = Math.ceil(vh / u), S = force || shotAt(t), lt = S.lt;
@@ -179,13 +182,17 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const ry = Math.round(H * 0.72), SKY = SKIES.dawn;
     const hz = land(0, 0, ry, SKY); road(ry, 0); ctx.fillStyle = SKY.tint; ctx.fillRect(0, hz * u, W * u, (H - hz) * u);
     for (let i = 0; i < 9; i++) { const my = hz + 1 + i * 3, mx = ((i * 71 + lt * 5 * (1 + i % 3)) % (W + 120)) - 60, mw = 90 + (i * 37) % 70; R(mx, my, mw, 2, `rgba(248,240,230,${(0.34 - i * 0.025).toFixed(3)})`); R(mx - 12, my + 1, mw + 24, 1, 'rgba(248,240,230,0.12)'); }   // the mist, drifting: low and thick on the fields, thinner down the meadow
-    const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20)), by = ry - BH - 2 + (Math.floor(lt * 6) % 2), floor = by + 46;
+    if (chance(2) < 0.5) { const cx = -110 + lt / 5 * (W + 220); ctx.fillStyle = 'rgba(30,40,30,0.07)'; for (const [dx, w, y0, y1] of [[0, 90, hz - 4, ry], [14, 70, hz - 4, H], [-16, 60, hz + 6, ry + 6], [30, 50, hz, ry - 4], [8, 100, hz + 12, ry - 10]]) ctx.fillRect(Math.round(cx + dx) * u, y0 * u, w * u, (y1 - y0) * u); }   // Build 587: a cloud's shadow crossing the fields, some mornings: soft, ragged, built of overlapping bands
+    const pot = chance(3) < 0.55, potT = 1.5 + chance(4) * 1.6, jolt = pot && lt >= potT && lt < potT + 0.16 ? 2 : 0;   // Build 587: a pothole, some mornings: a jolt and a burst of dust from both wheels
+    const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20)), by = ry - BH - 2 + (Math.floor(lt * 6) % 2) - jolt, floor = by + 46;
     R(bxx - 36, floor + 13, BW + 16, 4, 'rgba(20,15,10,0.14)');   // the long shadow of the low sun, thrown along the road
     bus(bxx, by, lt * 14);
     for (let i = 0; i < 5; i++) { const k = (lt * 1.6 + i * 0.2) % 1; disc(bxx + 18 - k * 28 - i * 3, ry + 3 - k * 6 - (i % 2), 1 + Math.round(k * 2), `rgba(214,204,186,${(0.45 * (1 - k)).toFixed(2)})`); }   // dust off the back wheel
-    const fl = Math.max(0, Math.min(2, (bxx + BW - W * 0.5) / 70));   // the flock: up off the field as the bus's nose passes the middle, away over the trees
+    if (pot && lt >= potT && lt < potT + 0.8) { const k = (lt - potT) / 0.8; for (const wx of [30, BW - 40]) for (let i = 0; i < 4; i++) disc(bxx + wx - 6 - k * 22 - i * 4, ry + 2 - k * 9 - i, 2 + Math.round(k * 2), `rgba(214,204,186,${(0.5 * (1 - k)).toFixed(2)})`); }   // the pothole's dust
+    if (chance(5) < 0.5) { const hT = 2.3 + chance(6) * 0.9; if (lt >= hT && lt < hT + 0.55) { const k = (lt - hT) / 0.55, hx = Math.round(W * 0.66 + k * 14), hy = Math.round(ry - 3 + k * (H - ry + 10)), hop = Math.floor(lt * 12) % 2; R(hx - 1, hy + 2, 8, 1, 'rgba(20,15,10,0.2)'); R(hx, hy - hop, 6, 3, '#8a6a4a'); R(hx, hy - hop, 6, 1, '#a88462'); R(hx + 5, hy - 2 - hop, 3, 3, '#8a6a4a'); R(hx + 6, hy - 5 - hop, 1, 3, '#8a6a4a'); R(hx + 7, hy - 5 - hop, 1, 3, '#a88462'); R(hx - 1, hy - hop, 1, 2, '#f1e8d8'); R(hx + 7, hy - 1 - hop, 1, 1, '#2b2420'); } }   // Build 587: a hare across the road ahead of the bus, some mornings
+    const fl = chance(7) < 0.15 ? 0 : Math.max(0, Math.min(2, (bxx + BW - W * (0.35 + chance(8) * 0.3)) / 70));   // Build 587: the flock early or late, or not at all   // the flock: up off the field as the bus's nose passes the middle, away over the trees
     if (fl > 0) for (let b = 0; b < 6; b++) { const bx2 = W * 0.5 + b * 9 + fl * (30 + b * 6), by2 = hz + 6 - fl * (34 + b * 5) + Math.sin(lt * 7 + b) * 1.5; if (by2 > -10) img(birdSprite(Math.floor(lt * 8 + b) % 2), bx2, by2); }   // Build 586: real birds, the title's, not dashes
-    if (lt >= 0.8 && lt < 3.4) caption = 'Two hours out, past the last of the houses.';
+    if (lt >= 0.5 && lt < 2.2) caption = 'Two hours out, past the last of the houses.';   // Build 587: short, so it is gone before the hare
   } else if (S.key === 'bus') {   // 1 (Build 581): close on the farmer in their seat at first light, the country going by through the window
     // Cillian's calls: early morning; the opening close on the farmer and each shot wider than the last. The cabin is drawn
     // at twice the size, as if you sat across the aisle; the land outside stays at its own size, so through the glass it
@@ -223,7 +230,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     mates.forEach((sx, i) => { if (sx == null) { img(mate(i, 'right', 0), bx + 5, floor - PH); suitcase(R, bx + 15, floor - 10); return; } clipTop(() => img(mate(i, 'right', 0), sx - 8, floor - PH - 3)); seatBase(sx); suitcase(R, sx + 4, floor - 8); });
     // Build 582: what happens: they look out at the country; then they turn and take the letter out and read it again;
     // then put it away and look out once more
-    const reading = lt >= 2.4 && lt < 4.8, turning = (lt >= 2.2 && lt < 2.4) || (lt >= 4.8 && lt < 5), fdir = turning ? 'right' : reading ? 'down' : 'up', fy = floor - PH - 3;
+    const r0 = 2 + chance(1) * 0.8, reading = lt >= r0 && lt < r0 + 2.4, turning = (lt >= r0 - 0.2 && lt < r0) || (lt >= r0 + 2.4 && lt < r0 + 2.6), fdir = turning ? 'right' : reading ? 'down' : 'up', fy = floor - PH - 3;   // Build 587: when the letter comes out varies
     clipTop(() => img(fig(fdir, 0, reading ? 'hold' : 'idle'), seatX - 8, fy));
     if (reading) { const skin = lookPalette(look ?? playerLook()).skin; R(seatX - 4, fy + 12, 8, 4, '#f5e6c3'); R(seatX - 4, fy + 12, 8, 1, '#fbf0d6'); R(seatX - 3, fy + 13, 5, 1, '#8a7a5a'); R(seatX - 3, fy + 14, 4, 1, '#8a7a5a'); R(seatX - 4, fy + 15, 8, 1, '#d9cba8'); R(seatX - 4, fy + 14, 1, 2, skin); R(seatX + 3, fy + 14, 1, 2, skin); }   // Build 583: the letter held: its bottom row on the hands, the thumbs over its corners
     seatBase(seatX); suitcase(R, seatX + 4, floor - 8);   // at their feet

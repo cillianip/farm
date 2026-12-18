@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 587: small chances in the opening, seeded once per new farm', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(game.includes("this.intro = { t: 0, cap: '', seed: Math.random() }") && game.includes('this.crewLooks(), this.intro.seed)'), 'the seed, drawn once and passed');
+  assert.ok(it.includes('crew = [], seed = 0.37) {') && it.includes('const chance = k =>'), 'chance from the seed'); for (const k of ['a cloud\'s shadow crossing the fields', 'a pothole, some mornings', 'a hare across the road ahead of the bus', 'the flock early or late, or not at all', 'when the letter comes out varies']) assert.ok(it.includes(k), k);
+});
 await test('Build 586: real birds, no face at the window', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('birdSprite } from') && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
@@ -5519,7 +5524,7 @@ await test('Build 585: the bus\'s wheel arches; the figures in the windows down 
 await test('Build 584: shot two, the road from the roadside', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("const hz = land(0, 0, ry, SKY); road(ry, 0);") && it.includes("const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20))"), 'the camera still, the bus crossing'); assert.ok(it.includes('// the mist, drifting') && !it.includes('the farmer at the second window') && it.includes('img(birdSprite(Math.floor(lt * 8 + b) % 2), bx2, by2);'), 'mist, no pasted face, real birds');   /* 586 */
-  assert.ok(it.includes("caption = 'Two hours out, past the last of the houses.'"), 'a caption');
+  assert.ok(it.includes("if (lt >= 0.5 && lt < 2.2) caption = 'Two hours out, past the last of the houses.'"), 'a caption, gone before the hare');
 });
 await test('Build 583: the letter reaches the hands', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -5527,7 +5532,7 @@ await test('Build 583: the letter reaches the hands', async () => {
 });
 await test('Build 582: the first shot\'s beats, the cab, the shadows', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes("const reading = lt >= 2.4 && lt < 4.8, turning = (lt >= 2.2 && lt < 2.4) || (lt >= 4.8 && lt < 5), fdir = turning ? 'right' : reading ? 'down' : 'up'"), 'out, the letter, out again'); assert.ok(it.includes("caption = 'The first bus out, before the town was up.'"), 'a caption');
+  assert.ok(it.includes("reading = lt >= r0 && lt < r0 + 2.4, turning = (lt >= r0 - 0.2 && lt < r0) || (lt >= r0 + 2.4 && lt < r0 + 2.6), fdir = turning ? 'right' : reading ? 'down' : 'up'"), 'out, the letter, out again');   /* 587: r0 varies */ assert.ok(it.includes("caption = 'The first bus out, before the town was up.'"), 'a caption');
   assert.ok(it.includes("disc(dx + 13, floor - 14, 4, '#2a2a2e'); disc(dx + 13, floor - 14, 2, '#e2d2ae');") && !it.includes("disc(dx + 13, floor - 17, 3, '#2a2a2a');"), 'the wheel a ring at the hands, not a blob'); assert.ok(it.includes('the shadows of the roadside trees sweeping across the wall') && it.includes('ctx.translate(0, (Math.floor(lt * 6) % 2) * u);'), 'shadows and sway');
 });
 await test('Build 581: the opening close on the farmer first, at first light', async () => {
