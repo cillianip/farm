@@ -7,7 +7,7 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot, itemKey, asPile } from './items.js';
 import { objTiles, machinePowered, storesFor, heldCount, pipeFed } from './sim.js';
 import { judgeBread, breadOf, flourOf, riseRate, mixTint, breadColours, noteBread, lead, flourItem, milkCups, eggsInDough } from './bakery.js';
-import { addPile, ensureKitchen, partsOf, cutQuick, choppedItem, ingItem, judge, noteDish, potColours, labelOf, leadOf, judgeSoup, soupTick, soupColours, croutonOk, bite, biteOf, meatRefusal } from './kitchen.js';
+import { addPile, ensureKitchen, partsOf, cutQuick, choppedItem, ingItem, judge, noteDish, potColours, labelOf, leadOf, judgeSoup, soupTick, soupColours, croutonOk, bite, biteOf, meatRefusal, topsOf } from './kitchen.js';
 import { isSpoiled, isFrozen, isPoor } from './cold.js';
 import { packetOf } from './dairy.js';   // Build 396
 import { judgePie, pieColours, notePie, LID_ORDER, piesOf, lidBake } from './pie.js';   // Build 296
@@ -91,13 +91,13 @@ function kettleTick(state, x, y, o, dt) {
   }
   o.done = Math.min(100, (o.done || 0) + kettleHeat(o).rate * cutQuick(o.pot) * dt); o.allMins += dt; if (S.heat === 1) o.slowMins += dt;
   if (o.done >= S.until) {
-    o.done = S.until; const J = kettleJudge(state, o), colours = potColours(state, o.pot); noteDish(state, J, J.jars, colours, leadOf(o.pot).map(it => it.species), { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: S.heat, until: S.until });
-    push(o, goodsPile({ kind: 'loose', ...bite(J), dish: 'jam', name: J.name, grade: J.grade, each: J.each, raw: J.jars ? Math.round(J.raw / J.jars * 100) / 100 : 0, colours }, J.jars)); o.last = { name: J.name, grade: J.grade, jars: J.jars, each: J.each }; o.pot = []; o.got = {}; o.sugar = 0; o.done = 0; o.slowMins = 0; o.allMins = 0;
+    o.done = S.until; const J = kettleJudge(state, o), colours = potColours(state, o.pot), tops = topsOf(state, o.pot); noteDish(state, J, J.jars, colours, leadOf(o.pot).map(it => it.species), { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: S.heat, until: S.until }, tops);
+    push(o, goodsPile({ kind: 'loose', ...bite(J), dish: 'jam', name: J.name, grade: J.grade, each: J.each, raw: J.jars ? Math.round(J.raw / J.jars * 100) / 100 : 0, colours, tops }, J.jars)); o.last = { name: J.name, grade: J.grade, jars: J.jars, each: J.each }; o.pot = []; o.got = {}; o.sugar = 0; o.done = 0; o.slowMins = 0; o.allMins = 0;
   }
   return null;
 }
 // ---------- the packer ----------
-export const packed = (state, g) => g.kind === 'butter' ? packetOf(state, g) : ({ kind: 'dish', ...biteOf(g), dish: g.dish, name: g.name, grade: g.grade, each: g.each, ...(g.raw != null ? { raw: g.raw } : {}), colours: g.colours, ...(g.lid ? { lid: g.lid } : {}), label: labelOf(state), ...(g.made != null ? { made: g.made } : {}) });
+export const packed = (state, g) => g.kind === 'butter' ? packetOf(state, g) : ({ kind: 'dish', ...biteOf(g), dish: g.dish, name: g.name, grade: g.grade, each: g.each, ...(g.raw != null ? { raw: g.raw } : {}), colours: g.colours, ...(g.tops ? { tops: g.tops } : {}), ...(g.lid ? { lid: g.lid } : {}), label: labelOf(state), ...(g.made != null ? { made: g.made } : {}) });
 export function packerTake(state, o, load) {
   const P = K().packer; let moved = boxTake(o, 'jars', 'jar', P.box, load) + boxTake(o, 'bags', 'breadbag', P.box, load) + boxTake(o, 'tubs', 'tub', P.box, load) + boxTake(o, 'pieboxes', 'piebox', P.box, load) + boxTake(o, 'papers', 'bpaper', P.box, load);
   for (let i = 0; i < load.length;) { const it = load[i], room = P.holds - sum(o.box); if (room <= 0) break; if (it.g?.kind !== 'loose' && !(it.g?.kind === 'butter' && !isSpoiled(it.g, state.minutes))) { i++; continue; } const k = Math.min(room, it.qty), key = itemKey(it.g), h = (o.box = o.box || []).find(b => itemKey(b.g) === key); if (h) h.qty += k; else o.box.push({ ...it, qty: k }); it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else i++; }   // Build 396: and blocks of butter, to wrap
@@ -218,8 +218,8 @@ function stockpotTick(state, x, y, o, dt) {
   o.heat = S.heat; soupTick(o, K().heats[S.heat], dt); o.allMins = (o.allMins || 0) + dt; if (S.heat === 1) o.slowMins = (o.slowMins || 0) + dt; o.slowShare = o.slowMins / o.allMins;
   if (o.allMins >= S.mins || (o.done || 0) > K().window[1]) {
     if (S.blend) for (const p of o.pot) p.blend = 1;   // Build 266: blended at the end, if it is set to
-    const J = judgeSoup(state, o), colours = soupColours(state, o.pot); noteDish(state, J, J.jars, colours, leadOf(o.pot).map(it => it.species), { crops: partsOf(o.pot), blend: S.blend, water: Math.round(o.waterIn || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: S.heat, mins: S.mins });
-    if (J.jars) push(o, goodsPile({ kind: 'loose', ...bite(J), dish: 'soup', name: J.name, grade: J.grade, each: J.each, raw: J.jars ? Math.round(J.raw / J.jars * 100) / 100 : 0, colours, made: Math.round(state.minutes) }, J.jars)); o.last = { name: J.name, grade: J.grade, jars: J.jars, each: J.each };
+    const J = judgeSoup(state, o), colours = soupColours(state, o.pot), tops = topsOf(state, o.pot); noteDish(state, J, J.jars, colours, leadOf(o.pot).map(it => it.species), { crops: partsOf(o.pot), blend: S.blend, water: Math.round(o.waterIn || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: S.heat, mins: S.mins }, tops);
+    if (J.jars) push(o, goodsPile({ kind: 'loose', ...bite(J), dish: 'soup', name: J.name, grade: J.grade, each: J.each, raw: J.jars ? Math.round(J.raw / J.jars * 100) / 100 : 0, colours, tops, made: Math.round(state.minutes) }, J.jars)); o.last = { name: J.name, grade: J.grade, jars: J.jars, each: J.each };
     o.pot = []; o.got = {}; o.salt = 0; o.croutons = 0; o.done = 0; o.slowMins = 0; o.allMins = 0; o.slowShare = 0; delete o.water; delete o.waterIn; delete o.dish;
   }
   return null;

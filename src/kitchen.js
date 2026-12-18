@@ -332,7 +332,7 @@ export function cookTick(state, dtMinutes) {
 }
 // into the recipe book, by hand or machine
 export const partsOf = list => (list || []).map(p => [p.species, p.qty, sizeOf(p)]);   // what went in, kept small: whole, or how finely cut
-export function noteDish(state, J, n, colours, from, mix = null) { const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) }); e.made += n; e.last = Math.round(state.minutes); if (e.score != null ? J.score > e.score : J.grade >= e.best) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; if (mix) e.mix = mix; } e.colours = colours; e.from = from; pruneBook(state); }
+export function noteDish(state, J, n, colours, from, mix = null, tops = null) { const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) }); e.made += n; e.last = Math.round(state.minutes); if (e.score != null ? J.score > e.score : J.grade >= e.best) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; if (mix) e.mix = mix; } e.colours = colours; e.from = from; if (tops) e.tops = tops; pruneBook(state); }
 // Build 261: the book remembers what you kept and the last few you tried
 export function pruneBook(state) { const B = ensureKitchen(state).book, loose = Object.keys(B).filter(n => !B[n].kept).sort((a, b) => (B[b].last || 0) - (B[a].last || 0)); for (const n of loose.slice(K().book.log)) delete B[n]; }
 export const keptRecipes = (state, want = () => true) => { const B = ensureKitchen(state).book; return Object.keys(B).filter(n => B[n].kept && B[n].mix && want(B[n])).sort(); };
@@ -346,8 +346,8 @@ export function takeOff(state, x, y) {
   if (o.burnt) return fail('Burnt: scrape it out'); if (!started(o)) return fail('It hasn\'t cooked yet: turn the heat on');
   const J = judge(state, o), D = DISHES[J.dish]; if (!J.jars) return fail(`Too little for a ${D.jar}: ${D.perJar} crops make one`);
   o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; const soup = J.dish === 'soup';
-  o.ready = { ...bite(J), sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, raw: J.jars ? r2(J.raw / J.jars) : 0, jars: J.jars, note: J.note, colours: soup ? soupColours(state, o.pot) : potColours(state, o.pot), from: leadOf(o.pot).map(it => it.species), ...(soup ? { made: Math.round(state.minutes) } : {}) };
-  noteDish(state, J, J.jars, o.ready.colours, o.ready.from, soup ? { crops: partsOf(o.pot), blend: o.pot.some(p => p.blend) ? 1 : 0, water: Math.round(o.waterIn || o.water || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : (o.slowShare || 0) > 0 ? 2 : 3, mins: Math.round(o.allMins || 0) } : { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : 2, until: Math.round(o.done || 0) });
+  o.ready = { ...bite(J), sugar: J.sugar, dish: J.dish, name: J.name, grade: J.grade, each: J.each, raw: J.jars ? r2(J.raw / J.jars) : 0, jars: J.jars, note: J.note, colours: soup ? soupColours(state, o.pot) : potColours(state, o.pot), tops: topsOf(state, o.pot), from: leadOf(o.pot).map(it => it.species), ...(soup ? { made: Math.round(state.minutes) } : {}) };
+  noteDish(state, J, J.jars, o.ready.colours, o.ready.from, soup ? { crops: partsOf(o.pot), blend: o.pot.some(p => p.blend) ? 1 : 0, water: Math.round(o.waterIn || o.water || 0), salt: o.salt || 0, croutons: o.croutons || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : (o.slowShare || 0) > 0 ? 2 : 3, mins: Math.round(o.allMins || 0) } : { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: (o.slowShare || 0) > 0.5 ? 1 : 2, until: Math.round(o.done || 0) }, o.ready.tops);
   return { ok: true, msg: `${GRADES[J.grade].word} ${J.name}: ${J.jars} ${D.jar}s' worth, ${formatMoney(J.each)} each` };
 }
 // Into jars from your pockets (and the chest by the porch); each jar carries your label
@@ -355,7 +355,7 @@ export function jarIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.ready; if (!R) return fail('Nothing ready to jar');
   const pack = DISHES[R.dish]?.jar || 'jar', words = pack === 'tub' ? ['tubs', 'ladled', 'Kitchen supplies sign'] : ['jars', 'jarred', 'Kitchen supplies sign'];
   const have = invs(state).reduce((a, inv) => a + inv.slots.reduce((b, it) => b + (it?.kind === pack ? it.qty : 0), 0), 0); if (!have) return fail(`No empty ${words[0]}: order some at the ${words[2]}`);
-  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, label: labelOf(state), ...biteOf(R), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
+  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, ...(R.tops ? { tops: R.tops } : {}), label: labelOf(state), ...biteOf(R), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
   let made = 0;
   while (made < R.jars && takeJar(state, pack)) { if (addItem(state.inventory, { ...dishIt })) { addItem(state.inventory, { kind: pack, qty: 1 }); break; } made++; }
   if (!made) return fail(`No pocket free for the ${words[0]}`);
@@ -376,6 +376,9 @@ export function scrapeOut(state, x, y) {
 export function bedtimeStoves(state) { let n = 0; for (const { t } of stoveTiles(state)) if (t.obj.heat) { t.obj.heat = 0; n++; } if (n) state.lineRev = (state.lineRev || 0) + 1; return n; }
 // the colours a jar shows: the lead crop's, then the second's
 export const potColour = (state, o) => potColours(state, o.pot)[0] || null;
+// Build 579: what shows on a dish: up to three of what went in, each by its kind (the crop's family, or egg, meat,
+// cream) and its own colour; the icons draw the toppings from it
+export const topsOf = (state, pot) => leadOf(pot).slice(0, 3).map(it => { const g = spOf(state, it)?.genome || {}; return { f: it.meat ? 'meat' : it.egg ? 'egg' : it.milk || it.butter ? 'cream' : g.family || 'root', c: g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5] }; });
 export function potColours(state, pot) { return leadOf(pot).slice(0, 2).map(it => { const g = spOf(state, it)?.genome || {}; return g.traits?.golden ? [45, 0.95, 0.5] : [g.hue1 ?? 0, g.sat1 ?? 0.6, g.light1 ?? 0.5]; }); }
 
 // ---------- soup (Build 262) ----------
