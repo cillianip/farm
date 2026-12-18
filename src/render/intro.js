@@ -171,11 +171,21 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
       else if (S.snow || S.winter) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < (S.blizzard ? 320 : S.snow ? 120 : 30); i++) { const x = ((i * 71 + Math.sin(lt * 2 + i) * 6 - lt * 20) % W + W) % W, y = ((i * 37 + lt * 30) % H); ctx.fillRect(Math.round(x) * u, Math.round(y) * u, u, u); } }
     }
     drawText(ctx, txt, Math.round((W - tw) / 2) * u, Math.round(H * 0.15) * u, '#f5e6c3', 2 * u, '#3b2314');   // in the sky, clear of the road
-  } else if (S.key === 'road') {   // 1: the bus along the road, the land streaming past
-    const ry = Math.round(H * 0.72), scroll = lt * 70, SKY = SKIES.dawn;
-    const hz = land(scroll, 0, ry, SKY); road(ry, scroll * 1.6); ctx.fillStyle = SKY.tint; ctx.fillRect(0, hz * u, W * u, (H - hz) * u);   // Build 581: first light
-    bus(Math.round(W * 0.3), ry - BH - 2 + (Math.floor(lt * 6) % 2), lt * 9); ctx.fillStyle = SKY.tint; ctx.fillRect(Math.round(W * 0.3 - 2) * u, (ry - BH - 12) * u, (BW + 6) * u, (BH + 30) * u);
-    for (let i = 0; i < 5; i++) { const k = (lt * 1.6 + i * 0.2) % 1; disc(Math.round(W * 0.3) + 18 - k * 28 - i * 3, ry + 3 - k * 6 - (i % 2), 1 + Math.round(k * 2), `rgba(214,204,186,${(0.45 * (1 - k)).toFixed(2)})`); }   // Build 575: dust off the back wheel
+  } else if (S.key === 'road') {   // 2 (Build 584): the camera at the roadside at first light; the bus goes by, the farmer at a window
+    // Wider than the first shot. What happens: mist lies on the fields; the bus comes in from the left and crosses, its long
+    // morning shadow thrown along the road, dust off the back wheel; the farmer's face is at the second window; as the
+    // bus passes, a flock lifts off the field and goes over
+    const ry = Math.round(H * 0.72), SKY = SKIES.dawn;
+    const hz = land(0, 0, ry, SKY); road(ry, 0); ctx.fillStyle = SKY.tint; ctx.fillRect(0, hz * u, W * u, (H - hz) * u);
+    for (let i = 0; i < 9; i++) { const my = hz + 1 + i * 3, mx = ((i * 71 + lt * 5 * (1 + i % 3)) % (W + 120)) - 60, mw = 90 + (i * 37) % 70; R(mx, my, mw, 2, `rgba(248,240,230,${(0.34 - i * 0.025).toFixed(3)})`); R(mx - 12, my + 1, mw + 24, 1, 'rgba(248,240,230,0.12)'); }   // the mist, drifting: low and thick on the fields, thinner down the meadow
+    const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20)), by = ry - BH - 2 + (Math.floor(lt * 6) % 2), floor = by + 46;
+    R(bxx - 36, floor + 13, BW + 16, 4, 'rgba(20,15,10,0.14)');   // the long shadow of the low sun, thrown along the road
+    bus(bxx, by, lt * 14);
+    { const C = lookPalette(look ?? playerLook()), wx = bxx + winX(1) + 12, wy = floor - 38 + 6; R(wx - 2, wy + 3, 10, 1, C.hat); R(wx, wy + 1, 6, 2, C.hat); R(wx, wy + 4, 6, 4, C.skin); R(wx + 1, wy + 5, 1, 1, '#2b2420'); R(wx + 4, wy + 5, 1, 1, '#2b2420'); R(wx, wy + 8, 6, 2, C.shirt); }   // the farmer at the second window
+    for (let i = 0; i < 5; i++) { const k = (lt * 1.6 + i * 0.2) % 1; disc(bxx + 18 - k * 28 - i * 3, ry + 3 - k * 6 - (i % 2), 1 + Math.round(k * 2), `rgba(214,204,186,${(0.45 * (1 - k)).toFixed(2)})`); }   // dust off the back wheel
+    const fl = Math.max(0, Math.min(2, (bxx + BW - W * 0.5) / 70));   // the flock: up off the field as the bus's nose passes the middle, away over the trees
+    if (fl > 0) for (let b = 0; b < 6; b++) { const bx2 = W * 0.5 + b * 7 + fl * (30 + b * 6), by2 = hz + 8 - fl * (34 + b * 5) + Math.sin(lt * 7 + b) * 1.5, wing = Math.floor(lt * 9 + b) % 2; if (by2 > -3) { R(bx2, by2, 3, 1, '#2b2a33'); R(bx2 - 1, by2 - (wing ? 1 : 0), 1, 1, '#2b2a33'); R(bx2 + 3, by2 - (wing ? 1 : 0), 1, 1, '#2b2a33'); } }
+    if (lt >= 0.8 && lt < 3.4) caption = 'Two hours out, past the last of the houses.';
   } else if (S.key === 'bus') {   // 1 (Build 581): close on the farmer in their seat at first light, the country going by through the window
     // Cillian's calls: early morning; the opening close on the farmer and each shot wider than the last. The cabin is drawn
     // at twice the size, as if you sat across the aisle; the land outside stays at its own size, so through the glass it

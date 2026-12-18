@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 584: shot two, the road from the roadside', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes("const hz = land(0, 0, ry, SKY); road(ry, 0);") && it.includes("const bxx = Math.round(-BW - 10 + (lt - 0.2) / 4.4 * (W + BW + 20))"), 'the camera still, the bus crossing'); assert.ok(it.includes('// the mist, drifting') && it.includes('// the farmer at the second window') && it.includes('// the flock: up off the field'), 'mist, the face, the flock');
+  assert.ok(it.includes("caption = 'Two hours out, past the last of the houses.'"), 'a caption');
+});
 await test('Build 583: the letter reaches the hands', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("R(seatX - 4, fy + 12, 8, 4, '#f5e6c3');") && it.includes('R(seatX - 4, fy + 14, 1, 2, skin); R(seatX + 3, fy + 14, 1, 2, skin);'), 'on the hands, the thumbs over it');
@@ -5520,7 +5525,7 @@ await test('Build 582: the first shot\'s beats, the cab, the shadows', async () 
 await test('Build 581: the opening close on the farmer first, at first light', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 5.5 }, { key: 'forest', d: 8 }];"), 'inside the bus first'); assert.ok(it.includes("SKY = SKIES.dawn, Z = 2;") && it.includes('ctx.save(); ctx.scale(Z, Z);') && it.includes('ctx.scale(1 / Z, 1 / Z); country(); ctx.restore();'), 'the cabin at twice the size, the country at its own');
-  assert.ok(!it.includes("'THANK YOU!'") && !it.includes('const stand = lt >= 4.6'), 'no standing up in the opening'); assert.ok(it.includes("const ry = Math.round(H * 0.72), scroll = lt * 70, SKY = SKIES.dawn;") && it.includes("const SKY = SKIES.dawn; ctx.drawImage(skyImage(SKY.bands, W, ry)"), 'the road and the stop at dawn');
+  assert.ok(!it.includes("'THANK YOU!'") && !it.includes('const stand = lt >= 4.6'), 'no standing up in the opening'); assert.ok(it.includes("const ry = Math.round(H * 0.72), SKY = SKIES.dawn;") && it.includes("const SKY = SKIES.dawn; ctx.drawImage(skyImage(SKY.bands, W, ry)"), 'the road and the stop at dawn');
   assert.ok(it.includes("!(S.key === SHOTS[0].key && lt < 0.45 && t > 0.45)"), 'no dip into the first shot');
 });
 await test('Build 580: the tub of 262 again, the toppings in its window', async () => {
