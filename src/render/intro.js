@@ -139,8 +139,8 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     R(bx + BW - 6, floor + 6, 8, 3, '#5c6273'); R(bx + BW - 6, floor + 6, 8, 1, '#8b93a6');                                      // the bumper
     R(bx, floor + 6, BW, 4, '#1f5450'); R(bx - 1, floor + 10, BW + 2, 1, TEAL_INK);   // the skirt
     const arch = (cx, cy, r, c) => { for (let y = -r; y <= 0; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); R(cx - w, cy + y, 2 * w + 1, 1, c); } };
-    for (const wx of [30, BW - 40]) { arch(bx + wx, floor + 10, 10, TEAL_INK); arch(bx + wx, floor + 10, 9, '#17403d'); }   // Build 585: wheel arches cut into the body, the wheels half under it: no boxes hanging below
-    for (const wx of [30, BW - 40]) wheel(bx + wx, floor + 11, wheel0);
+    for (const wx of [30, BW - 56]) { arch(bx + wx, floor + 10, 10, TEAL_INK);   /* Build 589: the front wheel behind the door, not under it */ arch(bx + wx, floor + 10, 9, '#17403d'); }   // Build 585: wheel arches cut into the body, the wheels half under it: no boxes hanging below
+    for (const wx of [30, BW - 56]) wheel(bx + wx, floor + 11, wheel0);
   };
   const road = (y, scroll) => { R(0, y, W, H - y, '#6c6a66'); R(0, y, W, 2, '#8a877f'); for (let x = 0; x < W + 20; x += 20) R(((x - scroll) % (W + 20) + W + 20) % (W + 20) - 10, y + Math.round((H - y) / 2), 10, 2, '#e9dcc0'); };
   const bubble = (x, y, text) => { const tw = textWidth(text, 1) + 6; R(x - 1, y - 1, tw + 2, 10, '#3b2314'); R(x, y, tw, 8, '#f5e6c3'); R(x + 3, y + 8, 2, 2, '#3b2314'); drawText(ctx, text, (x + 3) * u, (y + 2) * u, '#3b2314', u, null); };
@@ -190,7 +190,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     R(bxx - 36, floor + 13, BW + 16, 4, 'rgba(20,15,10,0.14)');   // the long shadow of the low sun, thrown along the road
     bus(bxx, by, lt * 14);
     for (let i = 0; i < 5; i++) { const k = (lt * 1.6 + i * 0.2) % 1; disc(bxx + 18 - k * 28 - i * 3, ry + 3 - k * 6 - (i % 2), 1 + Math.round(k * 2), `rgba(214,204,186,${(0.45 * (1 - k)).toFixed(2)})`); }   // dust off the back wheel
-    if (pot && lt >= potT && lt < potT + 0.8) { const k = (lt - potT) / 0.8; for (const wx of [30, BW - 40]) for (let i = 0; i < 4; i++) disc(bxx + wx - 6 - k * 22 - i * 4, ry + 2 - k * 9 - i, 2 + Math.round(k * 2), `rgba(214,204,186,${(0.5 * (1 - k)).toFixed(2)})`); }   // the pothole's dust
+    if (pot && lt >= potT && lt < potT + 0.8) { const k = (lt - potT) / 0.8; for (const wx of [30, BW - 56]) for (let i = 0; i < 4; i++) disc(bxx + wx - 6 - k * 22 - i * 4, ry + 2 - k * 9 - i, 2 + Math.round(k * 2), `rgba(214,204,186,${(0.5 * (1 - k)).toFixed(2)})`); }   // the pothole's dust
     if (chance(5) < 0.5) { const hT = 2.3 + chance(6) * 0.9; if (lt >= hT && lt < hT + 0.55) { const k = (lt - hT) / 0.55, hx = Math.round(W * 0.66 + k * 14), hy = Math.round(ry - 3 + k * (H - ry + 10)), hop = Math.floor(lt * 12) % 2; R(hx - 1, hy + 2, 8, 1, 'rgba(20,15,10,0.2)'); R(hx, hy - hop, 6, 3, '#8a6a4a'); R(hx, hy - hop, 6, 1, '#a88462'); R(hx + 5, hy - 2 - hop, 3, 3, '#8a6a4a'); R(hx + 6, hy - 5 - hop, 1, 3, '#8a6a4a'); R(hx + 7, hy - 5 - hop, 1, 3, '#a88462'); R(hx - 1, hy - hop, 1, 2, '#f1e8d8'); R(hx + 7, hy - 1 - hop, 1, 1, '#2b2420'); } }   // Build 587: a hare across the road ahead of the bus, some mornings
     const fl = chance(7) < 0.15 ? 0 : Math.max(0, Math.min(2, (bxx + BW - W * (0.35 + chance(8) * 0.3)) / 70));   // Build 587: the flock early or late, or not at all   // the flock: up off the field as the bus's nose passes the middle, away over the trees
     if (fl > 0) for (let b = 0; b < 6; b++) { const bx2 = W * 0.5 + b * 9 + fl * (30 + b * 6), by2 = hz + 6 - fl * (34 + b * 5) + Math.sin(lt * 7 + b) * 1.5; if (by2 > -10) img(birdSprite(Math.floor(lt * 8 + b) % 2), bx2, by2); }   // Build 586: real birds, the title's, not dashes
@@ -211,7 +211,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect(x * u, (ceil + 6) * u, 30 * u, 16 * u); ctx.rect((bx + bw - 26) * u, (ceil + 2) * u, 22 * u, 24 * u); ctx.clip(); ctx.scale(1 / Z, 1 / Z); country(); ctx.restore();   // the country through the glass, at its own size
     for (const x of wins) { R(x - 1, ceil + 5, 32, 1, TEAL_INK); R(x - 1, ceil + 22, 32, 1, TEAL_INK); R(x - 1, ceil + 5, 1, 18, TEAL_INK); R(x + 30, ceil + 5, 1, 18, TEAL_INK); R(x - 3, ceil + 4, 3, 19, '#b8344a'); R(x - 3, ceil + 4, 1, 19, '#d4566a'); R(x + 30, ceil + 4, 3, 19, '#b8344a'); R(x + 30, ceil + 4, 1, 19, '#d4566a'); R(x, ceil + 6, 30, 1, 'rgba(255,255,255,0.35)'); }   // the frames, a glint along the top of the glass
     R(bx, floor, bw, 4, '#5a4a3a'); R(bx - 1, floor + 4, bw + 2, 7, TEAL_INK); R(bx, floor + 4, bw, 6, TEAL_LO); R(bx, floor + 4, bw, 1, TEAL_HI);     // the floor and the body below it
-    for (const wx of [bx + 30, bx + bw - 40]) wheel(wx, floor + 11, lt * 9);
+    for (const wx of [bx + 30, bx + bw - 56]) wheel(wx, floor + 11, lt * 9);
     R(bx - 4, ceil - 7, 4, floor - ceil + 18, TEAL_INK); R(bx - 3, ceil - 6, 3, floor - ceil + 16, TEAL_LO); R(bx + bw, ceil - 7, 4, floor - ceil + 18, TEAL_INK); R(bx + bw, ceil - 6, 3, floor - ceil + 16, TEAL_LO);   // the ends, cut through
     const front = bx + bw - 28, dx = front + 6;
     R(front - 2, ceil, 2, floor - ceil, '#2f6f6a');   // the cab's divider
@@ -262,16 +262,16 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (const [dx, dy, v, fl] of [[-38, -42, 0, true], [10, -44, 2, false]]) { const sw = Math.round(Math.sin(t * 1.1 + dx) * 0.6); img(treeSprite(v, 0), px + dx + sw, ry + dy, 28, 45, fl); }   // two whole trees at the lane's mouth, bigger for being nearer
     R(px + 22, ry - 18, 2, 18, '#5a3a1e'); R(px + 14, ry - 22, 20, 7, '#8c5a2b'); R(px + 14, ry - 22, 20, 1, '#b07a3e'); drawText(ctx, 'FARM', (px + 16) * u, (ry - 21) * u, '#f5e6c3', u, null); R(px + 31, ry - 20, 2, 3, '#f5e6c3');   // the signpost
     road(ry, 0); R(px - 19, ry, 38, 2, '#a89470'); R(px - 15, ry + 2, 30, 1, '#8f8470');   // Build 578: the lane's dirt spills onto the road's edge
-    R(W * 0.12, ry - 30, 2, 30, '#5c6273'); disc(W * 0.12 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.12 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.12 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign
+    R(W * 0.39, ry - 30, 2, 30, '#5c6273'); disc(W * 0.39 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.39 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.39 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign, just past the door (Build 589)
     // Build 588: what happens: the bus pulls up with its door at the sign; the door folds open; the farmer steps down with
     // the case, then each friend in turn; a thank-you to the door; the door closes and the bus goes, past the lane and
     // away; the ones left look after it, then turn to the lane. From outside only the glass shows, nobody behind it
-    const BX = Math.round(W * 0.12 - 106), nOff = 1 + crew.length, offAt = k => 1.4 + k * 0.8, lastOff = offAt(nOff - 1) + 0.6, shutT = lastOff + 0.5, goT = shutT + 0.4;
+    const BX = Math.round(W * 0.34 - 110), nOff = 1 + crew.length, offAt = k => 1.4 + k * 0.8, lastOff = offAt(nOff - 1) + 0.6, shutT = lastOff + 0.5, goT = shutT + 0.4;
     const pull = Math.min(1, lt / 0.9), go = Math.max(0, lt - goT), bxx = lt < 0.9 ? BX - 140 * (1 - pull) * (1 - pull) : BX + go * go * 26;
     const door = lt < 0.9 ? 0 : lt < 1.3 ? (lt - 0.9) / 0.4 : lt < shutT ? 1 : lt < shutT + 0.3 ? 1 - (lt - shutT) / 0.3 : 0;
     const by = ry - BH - 2 + (lt < 0.9 || go > 0 ? Math.floor(lt * 6) % 2 : 0), floor = by + 46, doorX = BX + BW - 40;
     if (bxx < W + 10) bus(Math.round(bxx), by, lt < 0.9 ? lt * 9 : go * 12, door);
-    const fx = Math.round(W * 0.16), standX = k => fx + 22 * k;   // where each one ends up: you by the sign, the friends in a row beside
+    const fx = Math.round(W * 0.5), standX = k => fx + 22 * k;   // Build 589: off the step and right, past the nose: you and then the friends line up on clear road toward the lane, and the bus leaves behind you
     const person = (k, dir, frame, pose) => k === 0 ? fig(dir, frame, pose) : mate(k - 1, dir, frame);
     for (let k = nOff - 1; k >= 0; k--) {   // the ones further down the row first, so the nearer stand in front
       const a = offAt(k), s0 = lt - a;

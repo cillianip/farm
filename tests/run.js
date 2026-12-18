@@ -5508,10 +5508,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 589: the front wheel behind the door; the stop opened out', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(!it.includes('[30, BW - 40]') && (it.match(/\[30, BW - 56\]/g) || []).length === 3 && it.includes('[bx + 30, bx + bw - 56]'), 'the wheel moved back everywhere'); assert.ok(it.includes('const fx = Math.round(W * 0.5), standX = k => fx + 22 * k') && it.includes("R(W * 0.39, ry - 30, 2, 30, '#5c6273')"), 'the row past the nose, the sign by the door');
+});
 await test('Build 588: the stop: pull up, the door, the step-off one by one, the bus goes; no driver behind the glass', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("{ key: 'stop', d: 8 }") && it.includes('const bus = (bx, by, wheel0, door = 0) =>') && it.includes('the door folds back toward the front'), 'a door that opens'); assert.ok(!it.includes("R(bx + BW - 22, ceil + 15, 10, 11, '#4b7fc4');") && !it.includes("R(bx + BW - 20, ceil + 10, 6, 5, '#f1c7a1');"), 'no driver drawn from outside');
-  assert.ok(it.includes('const BX = Math.round(W * 0.12 - 106), nOff = 1 + crew.length, offAt = k => 1.4 + k * 0.8') && it.includes("bubble(x + 4, ry - PH - 10, 'THANK YOU!')") && it.includes('// in the doorway, waiting their turn') && it.includes('// down the step'), 'the step-off, one by one, with the thank-you');
+  assert.ok(it.includes('const BX = Math.round(W * 0.34 - 110), nOff = 1 + crew.length, offAt = k => 1.4 + k * 0.8') && it.includes("bubble(x + 4, ry - PH - 10, 'THANK YOU!')") && it.includes('// in the doorway, waiting their turn') && it.includes('// down the step'), 'the step-off, one by one, with the thank-you');
 });
 await test('Build 587: small chances in the opening, seeded once per new farm', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
