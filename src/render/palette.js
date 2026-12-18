@@ -1,7 +1,7 @@
 // Cosy limited palette + colour helpers.
 export const PAL = {
-  grass: "#74b35a", grass2: "#7fbd63", grass3: "#6aa651", grassDark: "#55903f", grassUnowned: "#5a8f45",
-  soil: '#9c6b3f', soilDark: '#7e5430', soilWet: '#6b4527', soilWetDark: '#54351e',
+  grass: "#6f9e52", grass2: "#78a85a", grass3: "#66924a", grassDark: "#507a3a", grassUnowned: "#577f40",   // Build 568: muted ground, so the produce is the brightest thing on it
+  soil: '#7f5737', soilDark: '#64432a', soilWet: '#5a3b22', soilWetDark: '#45301a',
   path: '#c9b07c', pathStone: '#b89d6b', water: '#4f8fcf', waterLight: '#7fb4e6', waterDark: '#3f72a8',
   wood: '#8c5a2b', woodDark: '#6a4220', woodLight: '#b07a3e', roof: '#b84a3c', roofDark: '#8f3730', wall: '#f1e2c2', wallDark: '#d6c3a0',
   window: '#9bd3ee', door: '#5a3a1e', metal: '#8b93a6', metalDark: '#5c6273', metalLight: '#c2c8d6', glass: '#bfe9f7',

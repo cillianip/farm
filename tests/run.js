@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 568: the ground pass: muted grass and soil, a bed cut into the ground', async () => {
+  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  const sat = hex => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); return (mx - mn) / mx; };
+  assert.ok(pal.includes('grass: "#6f9e52"') && sat('#6f9e52') < sat('#74b35a'), 'summer grass is quieter than it was'); assert.ok(sp.includes("{ base: '#78a457',") && sp.includes("const SOIL = [['#9a7048', '#7a5634'], ['#7f5737', '#64432a'],"), 'spring grass and the earth');
+  assert.ok(sp.includes('export function bedShade(mask)') && game.includes('ctx.drawImage(bedShade(m), sx, sy, T, T)'), 'the bed\'s shadow where it meets grass'); assert.ok(sp.includes("kind = variant % 3;   // Build 568: texture"), 'grass texture by variant');
+});
 await test('Build 567: a tree crop on a 2×2: the anchor and its parts, planted top-left, picked from any bed, four times the fruit, drawn in a 40 px frame', async () => {
   const CR = await import('../src/render/crops.js'), s = arm(newFarm(1)), X = 10, Y = 10, tile = (x, y) => s.world.tiles[y * s.world.w + x];
   const apple = G.makeSpecies(G.WILD_BASES.apple, { name: 'Apple' }); s.species[apple.id] = apple; assert.ok(S.isTreeSpecies(apple) && !S.isTreeSpecies(byName(s, 'Carrot')));
