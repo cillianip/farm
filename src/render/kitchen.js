@@ -1,7 +1,7 @@
 // The kitchen's art (Build 242): quarry-tile floor, the iron range with its copper pot, jam jars under your label, the
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
 import { wheelIcon, cshelfSprite } from './cave.js';   // Build 436
-import { pixelDrawer, makeCanvas, hsl, ownOutline, LABEL, SHADOW } from './palette.js';   /* 603: the label and shadow shared */
+import { pixelDrawer, makeCanvas, hsl, ownOutline, LABEL } from './palette.js';   /* 603: the label shared; 605: the shadows gone */
 import { drawText } from './font.js';
 import { roadSignSprite } from './sprites.js';
 import { produceSprite } from './crops.js';
@@ -64,8 +64,8 @@ export const soupColour = (c, d = 0) => { const [h, s, l] = c || [30, 0.5, 0.5];
 // grid shows crisp at 2x in the pocket). The family's rules: a 24 frame with the thing inside 2 px of its edge, standing
 // on a soft shadow; light from the top left (a lit top and near edge, a shaded far edge and underside); the vessel in
 // plain materials (glass, card, paper, steel) and the food in one big area of its own colour; what went in shown as
-// three-pixel pieces; one label on every dish, the farm's: cream paper, a green band, a line of writing (LABEL and
-// SHADOW live in palette.js since Build 603, shared with the raw goods)
+// three-pixel pieces; one label on every dish, the farm's: cream paper, a green band, a line of writing (LABEL
+// lives in palette.js since Build 603, shared with the raw goods; the shadow under each went in Build 605)
 const hashOf = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };   // Build 602: a dish's own number, from what it is
 const shuffled = (arr, seed) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const r = Math.sin(seed * 9973 + i * 131.7) * 43758.5453, j = Math.floor((r - Math.floor(r)) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };   // the places the pieces take, dealt by that number (Cillian: never the same positions)
 // what went in, as three-pixel pieces: a cube of root or gourd (a lit face, a shaded side), a round piece of fruit, a
@@ -90,7 +90,6 @@ export function jarSprite(colours = null, tops = null) {
   const a = colours?.[0], b = colours?.[1], T = topsOr(tops, a, b, 'bush');
   return sprite(`jar3:${ckey(a)}:${ckey(b)}:${topsKey(T)}`, 24, 24, P => {
     const glass = '#d8ecf2', glassLo = '#8fb3c0', glassDk = '#6f94a2', lid = '#c9a227', lidHi = '#f0d470', lidLo = '#8a6a18', base = a ? jamColour(a) : glass;
-    SHADOW(P, 7, 10);
     P.rect(7, 2, 10, 3, lid); P.rect(7, 2, 10, 1, lidHi); P.rect(7, 4, 10, 1, lidLo); for (let x = 8; x < 17; x += 2) P.px(x, 3, lidLo);   // the lid, knurled
     P.rect(8, 5, 8, 1, glassLo);   // the neck
     P.rect(7, 6, 10, 15, glassLo); P.rect(6, 7, 12, 13, glassLo); P.rect(7, 7, 10, 13, base); P.rect(8, 6, 8, 1, base); P.rect(7, 20, 10, 1, glassDk); P.rect(16, 7, 1, 13, a ? jamColour(a, -0.07) : glassLo);   // the body, corners off, the far side deeper
@@ -106,7 +105,6 @@ export function tubSprite(colours = null, tops = null) {
   const a = colours?.[0], b = colours?.[1], T = topsOr(tops, a, b, 'root');
   return sprite(`tub5:${ckey(a)}:${ckey(b)}:${topsKey(T)}`, 24, 24, P => {
     const rim = '#f4f1ea', rimLo = '#c9c4b8', edge = '#8c9ca3', clear = '#dcecef', top = d => a ? soupColour(a, d) : clear, side = d => a ? soupColour(a, d - 0.06) : '#c8dde1';
-    SHADOW(P, 4, 16, 20);
     P.rect(5, 3, 14, 1, edge); P.rect(3, 4, 2, 1, edge); P.rect(19, 4, 2, 1, edge); P.rect(2, 5, 1, 3, edge); P.rect(21, 5, 1, 3, edge);   // the lid's flat round top, its edge
     P.rect(5, 4, 14, 1, top(0.1)); P.rect(3, 5, 18, 3, top(0)); P.rect(5, 4, 3, 1, 'rgba(255,255,255,0.8)'); P.px(8, 4, 'rgba(255,255,255,0.4)');   // the soup through it
     if (a) { { const sd = hashOf(`${ckey(a)}:${ckey(b)}:${topsKey(T)}`); drawTops24(P, T, top(0), shuffled([[4, 5], [8, 5], [12, 5], [16, 5]], sd), shuffled([[19, 6], [7, 7], [11, 7], [15, 7], [4, 7], [18, 5], [6, 6], [13, 6]], sd + 1)); } P.rect(19, 6, 2, 1, soupColour(a, 0.18)); }
@@ -122,7 +120,6 @@ export function breadSprite(shape = 'loaf', colours = null) {
   const a = colours?.[0] || [32, 0.6, 0.5], f = colours?.[1];
   return sprite(`bread2${shape}${ckey(a)}${ckey(f)}`, 24, 24, P => {
     const c = tint(a), hi = tint(a, 0.12), hi2 = tint(a, 0.2), lo = tint(a, -0.14), dk = tint(a, -0.24), paper = '#e9dcc0', pl = '#fbf3df', pd = '#c4b08a', fl = f ? tint(f) : null;
-    SHADOW(P, 3, 18);
     if (shape === 'loaf') {
       const T = breadTones(colours);   // Build 602 (Cillian: the loaf did not look good): a bloomer, domed at both ends, three slashes across the top opening to the crumb, a dusting of flour
       P.rect(8, 3, 8, 1, hi); P.rect(6, 4, 12, 1, c); P.rect(5, 5, 14, 1, c); P.rect(4, 6, 16, 7, c); P.rect(5, 13, 14, 1, lo);
@@ -144,7 +141,6 @@ export function pieSprite(lid = 'closed', colours = null) {
   const crust = colours?.[0] || [34, 0.65, 0.52], fill = colours?.[1] || [350, 0.6, 0.4];
   return sprite(`pie3${lid}${ckey(crust)}${ckey(fill)}`, 24, 24, P => {
     const k = '#d9b98a', kl = '#ecd4a8', kd = '#a8885a';
-    SHADOW(P, 2, 20);
     P.rect(2, 5, 20, 1, kl); P.rect(2, 6, 20, 8, '#8a6a42'); P.rect(2, 6, 20, 1, '#5e4628'); P.rect(1, 6, 1, 15, kd); P.rect(22, 6, 1, 15, kd);   // the box's back and sides, its inside in shadow
     drawPieTop(P, 12, 9, 9, 4, crust, fill, lid, 1, false, 3);
     P.rect(1, 14, 22, 7, k); P.rect(1, 14, 22, 1, kl); P.rect(22, 15, 1, 6, kd); P.rect(1, 20, 22, 1, kd); P.rect(1, 15, 1, 5, kl);   // the front
@@ -155,7 +151,6 @@ export function pieSprite(lid = 'closed', colours = null) {
 // middle under your label (Build 602, Cillian: the bare end stuck out)
 export const butterPacketIcon = () => sprite('butter-packet3', 24, 24, P => {
   const pw = '#f4efe2', pl = '#ffffff', pd = '#cfc6b2', pdd = '#b5ab96', bu = '#f2d36e', buHi = '#fbe6a0', buLo = '#c9a443';
-  SHADOW(P, 4, 16, 17);
   P.rect(4, 8, 16, 9, pw); P.rect(4, 8, 16, 1, pl); P.rect(4, 16, 16, 1, pd); P.rect(19, 9, 1, 8, pd); P.rect(4, 9, 1, 7, pl);   // the paper, lit on top and the near side
   P.rect(7, 8, 1, 9, pd); P.rect(16, 8, 1, 9, pd); P.px(5, 10, pd); P.px(6, 9, pd); P.px(5, 14, pd); P.px(6, 15, pd); P.px(18, 10, pdd); P.px(17, 9, pdd); P.px(18, 14, pdd); P.px(17, 15, pdd);   // the folds at each end
   P.rect(8, 10, 8, 5, bu); P.rect(8, 10, 8, 1, buHi); P.rect(8, 14, 8, 1, buLo);   // the gold band
@@ -166,7 +161,6 @@ export const butterPacketIcon = () => sprite('butter-packet3', 24, 24, P => {
 export function iceTubIcon(c = null) {
   return sprite(`icetub2:${ckey(c)}`, 24, 24, P => {
     const ice = c ? tint([c[0], Math.min(0.6, c[1]), 0.8]) : '#f4eee4', iceD = c ? tint([c[0], Math.min(0.6, c[1]), 0.68]) : '#e0d6c4', iceH = c ? tint([c[0], Math.min(0.5, c[1]), 0.9]) : '#fffaf0';
-    SHADOW(P, 4, 16);
     P.rect(4, 11, 16, 10, '#f6f2e8'); P.rect(4, 11, 16, 1, '#d8d0c0'); P.rect(19, 12, 1, 9, '#d8d0c0'); P.rect(5, 20, 14, 1, '#cfc6b2'); P.rect(5, 12, 1, 8, '#ffffff'); P.rect(4, 13, 16, 3, '#e2554a'); P.rect(4, 15, 16, 1, '#c03f36');   // the tub, a red band
     P.rect(5, 8, 14, 3, ice); P.rect(6, 6, 12, 2, ice); P.rect(8, 5, 8, 1, ice); P.rect(9, 5, 3, 1, iceH); P.rect(7, 6, 3, 1, iceH); P.px(6, 7, iceH); P.rect(5, 10, 14, 1, iceD); P.rect(17, 7, 2, 3, iceD); P.px(18, 6, iceD); P.px(13, 9, iceD); P.px(11, 7, iceH);   // the scoop, heaped over the rim
     P.rect(8, 11, 1, 2, ice); P.px(8, 13, iceD); P.px(15, 11, ice);   // Build 602: a drip down the tub (the spoon read as a straw)
@@ -287,11 +281,9 @@ export function sugarWorksSprite(fill = 0, sack = 0, on = false) {
 // Sugar: a sealed white paper bag, the top folded over, the farm's label, a few grains spilt at its foot
 export function sugarIcon() {
   return sprite('sugar2', 24, 24, P => {
-    SHADOW(P, 5, 14);
     P.rect(5, 8, 14, 13, '#f1ece0'); P.rect(5, 8, 1, 13, '#fdfbf6'); P.rect(17, 9, 2, 12, '#cfc4ad'); P.rect(18, 9, 1, 12, '#bfb49c'); P.rect(6, 20, 12, 1, '#cfc4ad');   // the bag, lit left, shaded right
     P.rect(7, 5, 10, 1, '#e4dccb'); P.rect(6, 6, 12, 1, '#e4dccb'); P.rect(5, 7, 14, 2, '#dcd3bf'); P.rect(7, 5, 10, 1, '#f5f0e6'); P.rect(5, 8, 14, 1, '#b8ad94');   // the top folded over, its crease
     LABEL(P, 7, 12); P.rect(5, 17, 12, 2, '#9ec0dc'); P.rect(5, 17, 1, 2, '#b8d4ea');   // the label, a blue band under it (so it is not the flour sack at 2x)
-    P.px(3, 20, '#ffffff'); P.px(20, 20, '#ffffff'); P.px(21, 19, '#e6eef2'); P.px(2, 19, '#e6eef2');   // grains spilt
   }, 'own');
 }
 // ---------- the bakery (Build 248) ----------
@@ -388,7 +380,6 @@ export function churnSprite(milk = false, made = false, frame = 0) {
 // unclear): no paper, the block alone and bigger, its top and near end lit, the far side shaded, and a pat cut off
 // it standing in front
 export const butterIcon = () => sprite('butter-block3', 24, 24, P => {
-  SHADOW(P, 2, 20);
   P.rect(3, 9, 15, 10, '#f0cf6a'); P.rect(3, 9, 15, 1, '#f6dc84'); P.rect(3, 9, 1, 10, '#f8dc80'); P.rect(4, 18, 14, 1, '#d8b450');   // the front
   P.rect(5, 6, 15, 3, '#fbe6a0'); P.rect(4, 8, 1, 1, '#fbe6a0'); P.rect(6, 6, 13, 1, '#fff0b8'); P.rect(18, 9, 2, 10, '#c9a443'); P.rect(19, 8, 1, 1, '#c9a443'); P.rect(20, 7, 1, 11, '#b8923a');   // the top, the far side
   P.rect(16, 12, 6, 8, '#f6dc84'); P.rect(16, 12, 6, 1, '#fbe6a0'); P.rect(16, 12, 1, 8, '#fbe6a0'); P.rect(21, 13, 1, 7, '#d8b450'); P.rect(17, 19, 5, 1, '#c9a443');   // the pat cut off, in front
@@ -449,19 +440,16 @@ export function ovenSprite(heat = 0, bread = null, burnt = false, pie = null) {
 // seam up the side, the farm's label
 export function flourIcon(c = [38, 0.5, 0.85]) {
   return sprite('flour2' + ckey(c), 24, 24, P => {
-    SHADOW(P, 4, 16);
     P.rect(4, 11, 16, 10, '#e6dcc6'); P.rect(4, 11, 1, 10, '#f8f2e4'); P.rect(18, 11, 2, 10, '#bfb293'); P.rect(19, 11, 1, 10, '#ab9e80'); P.rect(5, 20, 14, 1, '#bfb293');   // the sack
     for (let y = 12; y < 20; y += 2) P.px(6, y, '#d5c9ad');   // the seam
     P.rect(3, 8, 18, 3, '#d8ccb0'); P.rect(3, 8, 18, 1, '#efe6d2'); P.rect(3, 10, 18, 1, '#bfb293'); P.rect(19, 9, 2, 1, '#bfb293');   // the cuff, rolled down
     P.rect(5, 6, 14, 2, tint(c)); P.rect(7, 5, 10, 1, tint(c, 0.04)); P.rect(9, 4, 6, 1, tint(c, 0.08)); P.px(8, 5, tint(c, 0.12)); P.px(10, 4, tint(c, 0.12)); P.rect(15, 7, 4, 1, tint(c, -0.08)); P.px(18, 6, tint(c, -0.08));   // the flour, heaped
     LABEL(P, 7, 14);
-    P.px(2, 20, tint(c)); P.px(21, 19, tint(c));   // a dusting
   }, 'own');
 }
 // Build 603: yeast: a glass jar of live culture, bubbles in it, a cloth over the mouth tied with string, the farm's label
 export function yeastIcon() {
   return sprite('yeast2', 24, 24, P => {
-    SHADOW(P, 6, 12);
     P.rect(6, 9, 12, 12, '#d8ecf2'); P.rect(7, 12, 10, 9, '#f1e3bd'); P.rect(7, 12, 10, 2, '#faf3de');   // the glass, the culture in it
     P.rect(6, 9, 1, 12, '#eef8fb'); P.rect(17, 9, 1, 12, '#8fb3c0'); P.rect(7, 20, 10, 1, '#c9b98a'); P.px(7, 10, '#ffffff'); P.px(7, 11, '#ffffff');   // the lit edge, the shaded edge, a shine
     P.px(10, 12, '#fffaf0'); P.px(14, 13, '#fffaf0'); P.px(8, 19, '#fffaf0'); P.px(15, 18, '#fffaf0'); P.px(12, 19, '#fffaf0'); P.px(9, 13, '#d9c592'); P.px(13, 18, '#d9c592');   // bubbles
@@ -473,11 +461,9 @@ export function yeastIcon() {
 // the farm's), grains spilt at its foot
 export function saltIcon() {
   return sprite('salt2', 24, 24, P => {
-    SHADOW(P, 6, 12);
     P.rect(6, 5, 12, 16, '#3f5f8a'); P.rect(6, 5, 2, 16, '#6a8ab8'); P.rect(6, 5, 1, 16, '#7f9fc8'); P.rect(16, 5, 2, 16, '#2a4266'); P.rect(7, 20, 10, 1, '#2a4266');   // the drum, lit left
     P.rect(6, 3, 12, 2, '#cfd6e0'); P.rect(6, 3, 12, 1, '#ffffff'); P.rect(16, 4, 2, 1, '#9aa3b2'); P.rect(14, 1, 3, 2, '#8b93a6'); P.px(14, 1, '#b8c0cc');   // the cap, the spout
     P.rect(8, 9, 8, 7, '#f6f1e4'); P.rect(9, 11, 6, 1, '#3f5f8a'); P.rect(9, 13, 6, 1, '#3f5f8a'); P.rect(8, 15, 8, 1, '#e0d8c4');   // its label
-    P.px(4, 20, '#ffffff'); P.px(19, 19, '#ffffff'); P.px(20, 20, '#e6eef2'); P.px(3, 19, '#e6eef2');   // grains spilt
   }, 'own');
 }
 export function breadBagIcon() {

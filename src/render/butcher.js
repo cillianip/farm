@@ -1,7 +1,7 @@
 // The butcher's art (Build 333): the shop front on its lane off the square, the shop inside (a tiled floor, white tiles
 // on the walls, the counter with its glass case, the cold room's steel door), and the cuts as pocket icons. Pixel art at
 // 1 unit = 1 pixel, cached.
-import { pixelDrawer, makeCanvas, ownOutline, SHADOW } from './palette.js';   /* 603 */
+import { pixelDrawer, makeCanvas, ownOutline } from './palette.js';   /* 603; 605: no shadows */
 import { drawText } from './font.js';
 import { grid } from './sprites.js';
 
@@ -68,28 +68,29 @@ export const sausageSprite = () => sprite('bSausage', 5, 20, P => {
 });
 const hungBird = () => sprite('meat-hung', 16, 16, P => grid(P, WHOLE, MEAT, 0, 1));
 // Build 604 (Cillian: the board gone, the whole 24 used, the cuts themselves drawn better; his steak as the model):
-// every cut stands on its own shadow with its own outline. The bird: plucked, breast up, the drumsticks raised, the neck
+// every cut stands alone with its own outline (605: no shadow). 605: the drumsticks thicker, knuckle, short shin and
+// meat widening into the body; the roast seen from its end, the fat spiral showing, the body going back under its strings;
+// the mince a round heap; the marrow paler. The bird: plucked, breast up, the drumsticks raised, the neck
 // end at the left; a breast fillet with its strip of fat; a drumstick, the bone coming out of the thin end; the bones
 // crossed. Beef: a thick steak with a fat cap and marbling; a rolled roast tied with string; a heap of mince; two
 // marrow bones cut across, the marrow showing
 const CUT = { s: '#f2c4a4', S: '#dc9c80', h: '#fff0e4', d: '#c67c5c', W: '#b8a888', w: '#e8dcc4', p: '#f0b8a0', P: '#d8907a', q: '#fbe0d0', f: '#fff4ea',
-  r: '#c23b2e', R: '#9a2a20', m: '#e8786a', M: '#f4a898', c: '#f4ecdc', C: '#d8ccb4', t: '#efe3c4', T: '#c9b894', b: '#f1e8d6', B: '#cbbfa6', n: '#f0b8a8', N: '#d08878' };
-const WHOLE24 = ['.................ww...', '................whhw..', '.......ww.......wSw...', '......whhw.....wSs....', '......wSw.....sSs.....', '......sSs....ssSs.....', '.....ssSs...sssSs.....', '....ssssssssssssss....', '..sshhssssssssssssss..', '.sshhsssssssssssssSs..', '.sdhsssssssssssssSSs..', '.sddsssssssssssssSSs..', '.ssdsssssssssssssSSs..', '..ssssssssssssssSSS...', '...sssssssssssSSSS....', '....SSSSSSSSSSSS......', '......SSSSSSSS........'];
+  r: '#c23b2e', R: '#9a2a20', m: '#e8786a', M: '#f4a898', c: '#f4ecdc', C: '#d8ccb4', t: '#efe3c4', T: '#c9b894', b: '#f1e8d6', B: '#cbbfa6', n: '#f3dcd0', N: '#ddbcac' };   /* 605: the marrow paler */
+const WHOLE24 = ['................whhw..', '.....whhw......whhhhw.', '....whhhhw......wWw...', '.....wWw.......sssS...', '....sssSs.....ssssS...', '....ssssSs...sssssS...', '....sssssS..ssssssS...', '....ssSSSssssSSSSs....', '..sshhssssssssssssss..', '.sshhsssssssssssssSs..', '.sdhsssssssssssssSSs..', '.sddsssssssssssssSSs..', '.ssdsssssssssssssSSs..', '..ssssssssssssssSSS...', '...sssssssssssSSSS....', '....SSSSSSSSSSSS......', '......SSSSSSSS........'];
 const BREAST24 = ['....ppppp.............', '..pppqqpppp...........', '.ppqqqpppppppp........', '.ppqqppppppppppp......', 'pppqpppppffpppppp.....', 'ppppppppppffppppppp...', 'pppppppppppffpppppppp.', 'pppppppppppppffpppppp.', 'pPppppppppppppffpppppp', 'pPPpppppppppppppfpppp.', '.PPPpppppppppppppPPP..', '..PPPPpppppppppPPP....', '....PPPPPPPPPPP.......', '.......PPPPP..........'];
 const LEG24 = ['..................ww..', '.................whhw.', '................whhww.', '...............wwhw...', '..............wWw.....', '.............wW.......', '............sWs.......', '...........ssWsS......', '.........ssssssS......', '.......ssssssssS......', '.....sshhsssssssS.....', '....sshhhssssssssS....', '...sshhssssssssssS....', '..ssshsssssssssssS....', '..ssssssssssssssSS....', '.sssssssssssssssSS....', '.ssssssssssssssSSS....', '.sssssssssssssSSS.....', '..ssssssssssssSS......', '...SSsssssssSSS.......', '.....SSSSSSSS.........'];
 const STEAK24 = ['.......ccccccccc......', '.....cccccccccccccc...', '...cccCrrrrrrrrrrrcc..', '..ccCrrrrmrrrrrrrrrrc.', '..cCrrrrmrrrmrrrrrrrr.', '.ccrrrrmrrrrmrrrrrmrr.', '.cCrrrmrrrrrrmrrrmrrr.', '.crrrmrrrrrrrrmrmrrrR.', '.crrrrrrrrmmrrrrrrrRR.', '.crrrrrrmrrrrrmrrrrRR.', '..crrrrmrrrrrrrmrrRR..', '..crrrmrrrrrrrrrrRR...', '...CrrrrrrrrrrRRRR....', '....RRrrrrrRRRRR......', '......RRRRRRRR........'];
-const ROAST24 = ['.....cccccccccccccc...', '...cccccccccccccccccc.', '..ccCCtCCCCtCCCCtCCcc.', '.crcrrtrrrrtrrrrtrrrc.', '.crcrrtrrrrtrrrrtrrrR.', '.cmrrrtrrrrtrrrrtrrrR.', '.crrcrtrrrrtrrrrtrrrR.', '.crcrrtrrrrtrrrrtrrrR.', '.crrrrTrrrrTrrrrTrrrR.', '.crcrrTrrrrTrrrrTrrRR.', '..crrrTRRRRTRRRRTRRR..', '..cCrrTRRRRTRRRRTRR...', '...CCRTRRRRTRRRRTR....', '....RRRRRRRRRRRRR.....'];
-const MINCE24 = ['.........rrrrr........', '.......rrmmrrrrr......', '.....rrrrrrrmmrrrr....', '....rrmmmmrrrrrrrrr...', '...rrrrrrrrrmmmmrrrr..', '..rrmmmmrrrrrrrrrrmmr.', '..rrrrrrrmmmrrrrrrrrr.', '.rrmmrrrrrrrrrmmmrrrrr', '.rrrrrrmmmmrrrrrrrrmmr', '.rrrrrrrrrrrrRRRmmrrrr', '.rmmmmrrrRRRrrrrrrRRrr', '.rrrrrRRRrrrrRRRRrrrrR', '..RRRRRRRRRRRRRRRRRRR.'];
+const ROAST24 = ['....ccccccccTcccTcccT.', '..ccrrrrccccTcccTcccT.', '..crrrrrrcrrTrrrTrrrTR', '.crrccccrrcrTrrrTrrrTR', '.crcrrrrcrcrTrrrTrrrTR', '.crcrrrrcrcrTrrrTrrrTR', 'crrcrccrcrrcTrrrTrrrTR', 'crrcrccrcrrcTrrrTrrrTR', '.crcrrrrcrcrTrrrTrrrTR', '.crcrrrrcrCrTrrrTrrrTR', '.crrccccrrCrTrrrTrrrTR', '..crrrrrrCrrTrrrTrrrTR', '..ccrrrrCCRRTRRRTRRRT.', '....ccccRRRRTRRRTRRRT.'];
+const MINCE24 = ['......rrrrrr......', '....rrrMMmrrrm....', '...rrrrrrrrrmrr...', '..rrrrrrrrrmrrrr..', '.rrrrrmrrrrrrmrrR.', '.rrrrrrmrrrrmrrrR.', 'rMrrrrrrrrrrrrrrRR', 'rrMrrmmrrrrrrrrrRR', 'rrrrrrrrrmmrrrrrRR', 'rrmrrrmrrrrrmmrrRR', 'rmrrrrrmrrrrrrrmRR', 'rrrrrrrrmrrrrrmrRR', '.mmrrrrrrrrrmrrrR.', '.rrrrmrrrrrrrmrRR.', '..rrmrrrrrrmrrRR..', '...mrrrrmmrrmRR...', '....RRRRRRRRRR....', '......RRRRRR......'];
 const SLICE24 = ['....rrrrrr....', '..rrrrrrrrrr..', '.rrrbbbbbbrrr.', '.rrbbbbbbbbrr.', 'rrbbbnnnnbbbrr', 'rrbbnnnnnnbbrr', 'rrbbnnnnNnbbrr', 'rrbbnnnNNNbbrr', 'rrbbbnNNNbbbrr', '.rrbbbbbbBbrr.', '.rrrbbbBBrrrr.', '..rrRRRRRRrr..', '....RRRRRR....'];
 export function meatIcon(cut = 'whole') {
   return sprite(`meat4:${cut}`, 24, 24, P => {
-    SHADOW(P, 3, 18);
     if (cut === 'whole') return grid(P, WHOLE24, CUT, 1, 4);
     if (cut === 'breast') return grid(P, BREAST24, CUT, 1, 5);
     if (cut === 'leg') return grid(P, LEG24, CUT, 1, 1);
     if (cut === 'steak') { grid(P, STEAK24, CUT, 1, 4); P.px(5, 7, '#f8d0c0'); P.px(6, 7, '#f8d0c0'); return; }   // a shine on the near fat
-    if (cut === 'roast') return grid(P, ROAST24, CUT, 1, 5);
-    if (cut === 'mince') { grid(P, MINCE24, CUT, 1, 8); for (const [x, y] of [[8, 11], [14, 12], [5, 15], [19, 16], [11, 17]]) P.px(x, y, CUT.M); return; }   // the lighter strands catch the light
+    if (cut === 'roast') return grid(P, ROAST24, CUT, 1, 4);
+    if (cut === 'mince') return grid(P, MINCE24, CUT, 3, 3);   // a round heap, strands through it
     if (cut === 'beefbones') { grid(P, SLICE24, CUT, 1, 3); grid(P, SLICE24, CUT, 9, 8); return; }   // two slices, the near one in front
     const bone = (x0, y0, dx) => { for (let i = 0; i < 12; i++) { P.rect(x0 + i * dx, y0 + i, 3, 2, CUT.b); P.px(x0 + i * dx + (dx > 0 ? 0 : 2), y0 + i, '#fffdf8'); P.px(x0 + i * dx + (dx > 0 ? 2 : 0), y0 + i + 1, CUT.B); } for (const [kx, ky] of [[x0 - (dx > 0 ? 2 : 0), y0 - 2], [x0 + 11 * dx - (dx > 0 ? 0 : 2), y0 + 11]]) { P.rect(kx, ky, 5, 4, CUT.b); P.rect(kx, ky, 2, 1, '#fffdf8'); P.rect(kx + 3, ky, 2, 1, '#fffdf8'); P.rect(kx + 1, ky + 3, 4, 1, CUT.B); P.px(kx + 2, ky + 1, CUT.B); } };
     bone(16, 5, -1); bone(5, 5, 1);   // the bones crossed, the near one over

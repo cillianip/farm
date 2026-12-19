@@ -352,7 +352,7 @@ export function migrate(state) {
   for (const [x, y, kinds] of [[31, 24, ['board']], [30, 25, ['cstack']], [32, 25, ['truck']], [33, 25, ['truck']], [32, 26, ['truck']], [33, 26, ['truck']], [37, 29, ['truck']], [38, 29, ['truck']], [37, 30, ['truck']], [38, 30, ['truck']], [34, 29, ['board']]]) { const t = tileAt(state.world, x, y); if (t && kinds.includes(t.t)) t.t = 'grass'; }
   { const bd = tileAt(state.world, BUILDINGS.board.x, BUILDINGS.board.y); if (bd && bd.t === 'board' && !state.truck) bd.t = 'grass'; }
   state.bay = { level: 2 };
-  state.inventory.pocket = true; if (state.inventory.basket === undefined) state.inventory.basket = 0;   // Build 85: pockets hold few crops; a stack over the cap spills into the chest
+  state.inventory.pocket = true; if (state.inventory.basket === undefined) state.inventory.basket = 0; if (state.inventory.basket > 1) state.inventory.basket = 1;   /* Build 605: one basket; fitPockets below trims the pockets to 8 */   // Build 85: pockets hold few crops; a stack over the cap spills into the chest
   for (const sl of state.inventory.slots) if (sl && sl.qty > stackMax(state.inventory, sl)) { const over = sl.qty - stackMax(state.inventory, sl); sl.qty -= over; addItem(state.chest, { ...sl, qty: over }); }  if (state.truck === true) state.truck = { level: 0, bed: [] };   // Build 76: the truck is a thing with a bed
   for (const sp of Object.values(state.species || {})) if (sp?.name && /\bAubergine\b/.test(sp.name)) sp.name = sp.name.replace(/\bAubergine\b/g, 'Eggplant');   // Build 187: the aubergine is called an eggplant
   if (state.truck) { for (let y = 27; y <= 28; y++) for (let x = 30; x <= 47; x++) { const t = tileAt(state.world, x, y); if (t?.t === 'truck' && !isTruckTile(x, y, state.truck.level)) t.t = 'grass'; }   // Build 186: a big truck parked further left before gives that ground back
@@ -2943,7 +2943,7 @@ export function makeModelFarm() {
   // The forklift in the bay beside three full crates; the truck size can be swapped from its panel here.
   state.forklift = makeForklift(34, 31);   // the bay's left corner, in view (the right one hides under the bars)
   for (const x of [36, 37, 38]) tile(x, 30).obj = { kind: 'dcrate', items: [{ species: carrot.id, q: 0, qty: crateHolds(state) }] };
-  state.inventory.basket = 2;                                                               // the big basket
+  state.inventory.basket = 1;                                                               // the basket (605: the one there is)
   state.barrow = makeBarrow(31, 28); addItem(state.barrow.slots, { kind: 'crop', species: carrot.id, qty: 40 });   // by the chests, where you start
   // the three sizes of field chest by the beds, stocked and labelled
   for (let x = 27; x <= 31; x++) tile(x, 27).cover = true;   // Build 114: the bottom row of the block under covers

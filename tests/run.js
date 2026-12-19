@@ -1679,7 +1679,7 @@ await test('generator tiers: more power and more cans a night; belt and line may
   assert.equal(S.splitOutputs(s, 32, 25).length, 2, 'the splitter has two ways out');
   assert.equal(S.bayCrates(s).length, 5, 'two by the hopper, three full ones by the forklift'); assert.ok(S.hopperByCrate(35, 29, s), 'the bay hopper stands by a crate');
   // the test kit: forklift, big basket, barrow, all three field chests (one signed), and every truck size from its panel
-  assert.ok(s.forklift && s.barrow && s.inventory.basket === 2);
+  assert.ok(s.forklift && s.barrow && s.inventory.basket === 1);   /* 605 */
   assert.deepEqual([26, 27, 28].map(x => tile(x, 28).obj?.level), [0, 1, 2]);
   // labels are the player's: a name and/or an item, nothing until made
   assert.deepEqual(S.chestLabel(tile(28, 28).obj), { text: 'PARTS', item: { kind: 'belt' } });
@@ -1699,14 +1699,14 @@ await test('generator tiers: more power and more cans a night; belt and line may
   // the fuel bill of a Generator II
   s.minutes = (S.dayOf(s) - 1) * 1440 + 19 * 60; const f0 = tile(26, 25).obj.fuel, b0 = S.generatorBurn(s, 26, 25); const rep = S.sleep(s); assert.equal(f0 - tile(26, 25).obj.fuel, b0); assert.ok(b0 >= T.generator.tiers[1].fuelPerDay * T.generator.idleBurn && b0 <= T.generator.tiers[1].fuelPerDay, 'Build 210: by its load');
 });
-await test('weight: pockets stack crops to 12 (a basket adds pockets: 7, then 10), fertiliser to 10, seeds to 99; the chest stacks to 99; an old save spills the overflow into the chest; the barrow takes stacks by the handful and walks with you', async () => {
+await test('weight: pockets stack crops to 12 (a basket adds pockets: 8, Build 605), fertiliser to 10, seeds to 99; the chest stacks to 99; an old save spills the overflow into the chest; the barrow takes stacks by the handful and walks with you', async () => {
   const { catalog, placeOrder } = await import('../src/catalog.js'); const { stackMax } = await import('../src/items.js');
   const s = arm(newFarm(1)); const carrot = byName(s, 'Carrot'); s.money = 1000;
   assert.equal(stackMax(s.inventory, { kind: 'crop' }), 12); assert.equal(stackMax(s.inventory, { kind: 'seed' }), 99); assert.equal(stackMax(s.inventory, { kind: 'fert' }), 10); assert.equal(stackMax(s.chest, { kind: 'crop' }), 99);
   s.inventory.slots[2] = s.inventory.slots[3] = s.inventory.slots[4] = null;
   const left = addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: 40 }); assert.equal(left, 4, 'three pockets of 12 take 36'); assert.ok(s.inventory.slots.filter(i => i?.kind === 'crop').every(i => i.qty === 12));
-  assert.ok(placeOrder(s, 'basket').ok); S.sleep(s); S.collectParcels(s); assert.equal(s.inventory.basket, 1); assert.equal(stackMax(s.inventory, { kind: 'crop' }), 12, 'Build 212: still 12 a stack'); assert.equal(s.inventory.slots.length, 7, 'two more pockets');
-  assert.ok(placeOrder(s, 'basket').ok); S.sleep(s); S.collectParcels(s); assert.equal(s.inventory.slots.length, 10, 'the big basket: ten pockets'); assert.equal(catalog(s).find(i => i.id === 'basket').blocked, 'Biggest basket');
+  assert.ok(placeOrder(s, 'basket').ok); S.sleep(s); S.collectParcels(s); assert.equal(s.inventory.basket, 1); assert.equal(stackMax(s.inventory, { kind: 'crop' }), 12, 'Build 212: still 12 a stack'); assert.equal(s.inventory.slots.length, 8, 'three more pockets (605)');
+  assert.equal(catalog(s).find(i => i.id === 'basket').blocked, 'Got a basket'); assert.ok(!placeOrder(s, 'basket').ok, 'one basket only');
   // an old save with 99 carrots in a pocket spills the extra into the chest on load
   const old = JSON.parse(serialize(s)); old.inventory.basket = 0; old.inventory.slots[2] = { kind: 'crop', species: carrot.id, qty: 99 }; const m = deserialize(JSON.stringify(old)); S.migrate(m); assert.equal(m.inventory.slots[2].qty, 12); assert.ok(m.chest.slots.some(i => i?.kind === 'crop' && i.qty === 87));
   // the barrow
@@ -5508,6 +5508,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 605: no shadows; one egg; the roast, mince, marrow and legs redrawn; one basket, 5 to 8 pockets', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8'), rk = rd('kitchen'), sp = rd('sprites'), bu = rd('butcher'), pal = rd('palette'), cv = rd('cave');
+  for (const [n, src] of [['kitchen', rk], ['sprites', sp], ['butcher', bu], ['palette', pal], ['cave', cv]]) assert.ok(!src.includes('SHADOW'), `${n}: no shadow`);
+  assert.ok(sp.includes("sprite(`egg-icon7:${look}`, 24, 24, P =>") && sp.includes('grid(P, EGG1, EGG_PAL[look], 5, 3);') && !sp.includes('egg24(P, look'), 'one egg');
+  const maps = Object.fromEntries([...bu.matchAll(/const (\w+24) = (\[[^\]]*\]);/g)].map(m => [m[1], JSON.parse(m[2].replace(/'/g, '"'))]));
+  assert.ok(maps.MINCE24.length === 18 && maps.MINCE24[0].length === 18 && maps.MINCE24[0].startsWith('......rrrrrr') && bu.includes("if (cut === 'mince') return grid(P, MINCE24, CUT, 3, 3);"), 'the mince round');
+  assert.ok(maps.ROAST24.length === 14 && maps.ROAST24[0].length === 22 && bu.includes("if (cut === 'roast') return grid(P, ROAST24, CUT, 1, 4);"), 'the roast from its end'); assert.ok(bu.includes("n: '#f3dcd0', N: '#ddbcac' }"), 'the marrow paler');
+  assert.ok(maps.WHOLE24[1] === '.....whhw......whhhhw.' && maps.WHOLE24[7] === '....ssSSSssssSSSSs....', 'the drumsticks');
+  const { CONFIG } = await import('../src/config.js'); assert.deepEqual(CONFIG.basket, { prices: [60], slots: [0, 3] });
+  const s = arm(newFarm(1)); assert.equal(s.inventory.slots.length, 5); s.inventory.basket = 2; S.migrate(s); assert.equal(s.inventory.basket, 1); assert.equal(s.inventory.slots.length, 8, 'an old big basket trims to eight');
+});
 await test('Build 604: the meat without the board, the eggs in a nest, the butter block alone', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8'), rk = rd('kitchen'), sp = rd('sprites'), bu = rd('butcher');
   assert.ok(!bu.includes('kraft paper') && !bu.includes("P.rect(3, 6, 18, 15,"), 'no board under the meat');
@@ -5515,19 +5526,19 @@ await test('Build 604: the meat without the board, the eggs in a nest, the butte
   const maps = Object.fromEntries([...bu.matchAll(/const (\w+24) = (\[[^\]]*\]);/g)].map(m => [m[1], JSON.parse(m[2].replace(/'/g, '"'))]));
   for (const [n, rows] of Object.entries(maps)) { assert.ok(rows.every(r => r.length === rows[0].length), `${n} is rectangular`); assert.ok(rows[0].length <= 24 && rows.length <= 24, `${n} fits 24`); }
   assert.ok(maps.WHOLE24[0].length >= 20 && maps.STEAK24[0].length >= 20 && maps.LEG24.length >= 20, 'the cuts fill the frame');
-  assert.ok(sp.includes("sprite(`egg-icon6:${look}`, 24, 24, P =>") && sp.includes('const NEST = [') && sp.includes("grid(P, NEST, { t: '#9a7040', T: '#6e4c26', l: '#c49a5a' }, 1, 14);") && !sp.includes("P.rect(3, 15, 18, 6, '#c9a04a')"), 'a nest of twigs, no slab of straw');
+  assert.ok(!sp.includes('const NEST = [') && !sp.includes("P.rect(3, 15, 18, 6, '#c9a04a')"), 'no slab of straw (605: no nest either)');
   assert.ok(rk.includes("sprite('butter-block3', 24, 24, P =>") && !rk.includes("P.rect(3, 13, 18, 8, '#fbf8ef');") && rk.includes('// the pat cut off, in front'), 'the block alone, a pat cut off it');
 });
 await test('Build 603: the raw goods at 24 pixels: flour, sugar, salt, yeast, milk, eggs, butter, every cut of meat', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8'), rk = rd('kitchen'), sp = rd('sprites'), bu = rd('butcher'), pal = rd('palette');
   const body = (src, f) => { const i = src.indexOf(f); assert.ok(i > 0, f); return src.slice(i, Math.min(...['\nexport ', '\n// ', '\nconst ', '\nfunction '].map(m => src.indexOf(m, i + 1)).filter(n => n > 0))); };
-  for (const [src, f] of [[rk, 'export function sugarIcon('], [rk, 'export function flourIcon('], [rk, 'export function yeastIcon('], [rk, 'export function saltIcon('], [rk, 'export const butterIcon = '], [sp, 'export const milkIcon = '], [sp, 'export const henEggIcon = '], [bu, 'export function meatIcon(']]) { const b = body(src, f); assert.ok(/, 24, 24, P =>/.test(b) && b.includes('SHADOW(P, ') && b.includes("'own'"), `${f} at 24 with the shadow and its own outline`); }
+  for (const [src, f] of [[rk, 'export function sugarIcon('], [rk, 'export function flourIcon('], [rk, 'export function yeastIcon('], [rk, 'export function saltIcon('], [rk, 'export const butterIcon = '], [sp, 'export const milkIcon = '], [sp, 'export const henEggIcon = '], [bu, 'export function meatIcon(']]) { const b = body(src, f); assert.ok(/, 24, 24, P =>/.test(b) && !b.includes('SHADOW(P, ') && b.includes("'own'"), `${f} at 24, no shadow, its own outline`); }   /* 605 */
   for (const [src, f] of [[rk, 'export function sugarIcon('], [rk, 'export function flourIcon('], [rk, 'export function yeastIcon('], [sp, 'export const milkIcon = ']]) assert.ok(body(src, f).includes('LABEL(P, '), `${f} wears the farm's label`);
   for (const [src, f] of [[rk, 'export function saltIcon('], [rk, 'export const butterIcon = '], [sp, 'export const henEggIcon = '], [bu, 'export function meatIcon(']]) assert.ok(!body(src, f).includes('LABEL(P, '), `${f} has no farm label: bought in, bare or raw`);
-  for (const [src, k] of [[rk, "'sugar2'"], [rk, "'flour2' + ckey(c)"], [rk, "'yeast2'"], [rk, "'salt2'"], [rk, "'butter-block3'"], [sp, "'milk-icon2'"], [sp, "`egg-icon6:${look}`"], [bu, "`meat4:${cut}`"]]) assert.ok(src.includes(k), `a fresh cache key: ${k}`);   /* 604 */
+  for (const [src, k] of [[rk, "'sugar2'"], [rk, "'flour2' + ckey(c)"], [rk, "'yeast2'"], [rk, "'salt2'"], [rk, "'butter-block3'"], [sp, "'milk-icon2'"], [sp, "`egg-icon7:${look}`"], [bu, "`meat4:${cut}`"]]) assert.ok(src.includes(k), `a fresh cache key: ${k}`);   /* 605 */
   assert.ok(bu.includes("ctx.drawImage(hungBird(), 0, 1, 16, 12, hx - 7, 6, 16, 12)") && bu.includes("const hungBird = () => sprite('meat-hung', 16, 16, P => grid(P, WHOLE, MEAT, 0, 1));"), 'the rail keeps its 16-px bird');
-  assert.ok(sp.includes('const EGG24 = ['), 'the eggs drawn from a map');   /* 604: the paper and the straw went; see Build 604 */
-  assert.ok(!rk.includes('const LABEL = ') && !rk.includes('const SHADOW = ') && rk.includes("ownOutline, LABEL, SHADOW } from './palette.js'") && bu.includes("ownOutline, SHADOW } from './palette.js'") && sp.includes("ownOutline, SHADOW, LABEL } from './palette.js'"), 'the label and shadow shared from the palette');
+  assert.ok(sp.includes('const EGG1 = ['), 'the egg drawn from a map');   /* 605: one egg */
+  assert.ok(!rk.includes('const LABEL = ') && !rk.includes('SHADOW') && rk.includes("ownOutline, LABEL } from './palette.js'") && !bu.includes('SHADOW') && sp.includes("ownOutline, LABEL } from './palette.js'") && !sp.includes('SHADOW'), 'the label shared from the palette; no shadows (605)');
 });
 await test('Build 602: the loaf a bloomer; the drip, not a spoon; butter wrapped round; the pieces dealt by the dish', async () => {
   const fs = await import('node:fs'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
@@ -5537,9 +5548,9 @@ await test('Build 602: the loaf a bloomer; the drip, not a spoon; butter wrapped
 await test('Build 601: the dishes at 24 pixels, one family: a frame, a shadow, the label, the pieces; the pocket shows them at 2x', async () => {
   const fs = await import('node:fs'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), pal = fs.readFileSync(new URL('../src/render/palette.js', import.meta.url), 'utf8'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'), how = fs.readFileSync(new URL('../src/render/howto.js', import.meta.url), 'utf8');
   const fam = ['export function jarSprite(', 'export function tubSprite(', 'export function breadSprite(', 'export function pieSprite(', 'export const butterPacketIcon = ', 'export function iceTubIcon('];
-  for (const f of fam) { const i = rk.indexOf(f); assert.ok(i > 0, f); const body = rk.slice(i, Math.min(...['\nexport ', '\n// '].map(m => rk.indexOf(m, i + 1)).filter(n => n > 0))); assert.ok(/, 24, 24, P => \{/.test(body), `${f} is 24 by 24`); assert.ok(body.includes('SHADOW(P, '), `${f} stands on a shadow`); assert.ok(body.includes('LABEL(P, '), `${f} carries the label`); assert.ok(body.includes("'own'"), `${f} takes the outline`); }
+  for (const f of fam) { const i = rk.indexOf(f); assert.ok(i > 0, f); const body = rk.slice(i, Math.min(...['\nexport ', '\n// '].map(m => rk.indexOf(m, i + 1)).filter(n => n > 0))); assert.ok(/, 24, 24, P => \{/.test(body), `${f} is 24 by 24`); assert.ok(!body.includes('SHADOW(P, '), `${f} stands on no shadow`);   /* 605 */ assert.ok(body.includes('LABEL(P, '), `${f} carries the label`); assert.ok(body.includes("'own'"), `${f} takes the outline`); }
   assert.ok(cv.includes("sprite('cwheel2' + lookKey(L), 24, 24, P =>") && cv.includes("}, 'own'); };"), 'the cheese wheel at 24, outlined');
-  assert.ok(pal.includes("export const LABEL = (P, x, y, w = 10) =>") && pal.includes("export const SHADOW = (P, x, w, y = 21) =>") && rk.includes('function drawTops24(P, tops, base, chunks, specks)')   /* 603: shared from the palette */ && !rk.includes('drawWindowTops') && !rk.includes('export function drawTops('), 'the shared pieces; the 16-pixel toppings gone');
+  assert.ok(pal.includes("export const LABEL = (P, x, y, w = 10) =>") && !pal.includes("export const SHADOW") && rk.includes('function drawTops24(P, tops, base, chunks, specks)')   /* 603: shared from the palette */ && !rk.includes('drawWindowTops') && !rk.includes('export function drawTops('), 'the shared pieces; the 16-pixel toppings gone');
   for (const k of ["jar3:", "tub5:", "bread2${shape}", "pie3${lid}", "'butter-packet3'", "icetub2:"]) assert.ok(rk.includes(k), `a fresh cache key: ${k}`);
   assert.ok(hud.includes('if (img.width === 24) ctx.drawImage(img, r.x, r.y, r.w, r.h);') && how.includes('(n.big ? 48 : 32) / img.width'), 'the pocket at 2x, the how-to scaled by width');
 });

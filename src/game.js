@@ -115,7 +115,7 @@ export class Game {
     const g = document.getElementById('game'); g.style.width = this.vw + 'px'; g.style.height = this.vh + 'px'; g.style.marginTop = edge + 'px';
   }
   boot() {
-    if (new URLSearchParams(location.search).has('demo')) { this.demo = true; this.offlineReport = 'Test kit: the barrow and three chest sizes beside you, the forklift and full crates in the bay, the big basket in your pockets. Open the truck to try each size.'; return S.makeModelFarm(); }
+    if (new URLSearchParams(location.search).has('demo')) { this.demo = true; this.offlineReport = 'Test kit: the barrow and three chest sizes beside you, the forklift and full crates in the bay, the basket in your pockets. Open the truck to try each size.'; return S.makeModelFarm(); }
     adoptAside(); if (!slotRaw(activeSlot())) { const other = [...Array(SLOTS).keys()].find(i => slotRaw(i)); if (other !== undefined) setActiveSlot(other); }   // Build 313: two slots
     const r = loadLocal();
     // Build 117: every visit opens on the title screen, the farm drawn behind it; nothing runs or saves until you choose
@@ -267,7 +267,7 @@ export class Game {
       if (k === 'q' && !e.repeat && !this.ui.openPanel && !this.trip && !this.sleeping) { if (this.coop?.visiting) this.coop.input('drop', { all: e.shiftKey }); else this.dropKey(e.shiftKey); return; }   // Build 318: drop what is in hand (Build 393: one at a time; Shift: the stack)
       if (this.coop?.visiting && !this.trip?.walk && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); if (!e.repeat && this.action && !this.coop?.visiting) { this.action = null; this.mouseHeld = false; this.dropAgain = false; this.coop?.markDirty(); } /* Build 464: a step mid-way stops the action, nothing done */ }
-      else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (0 is the tenth, with the big basket)
+      else if (/^[0-9]$/.test(k) && (+k || 10) <= this.state.inventory.slots.length) { this.selected = (+k || 10) - 1; }   // number keys pick a pocket (eight at most, with the basket; Build 605)
       else if (k === 'e') this.interactKey();
       else if (k === 't' && !e.repeat && !this.ui.openPanel && !this.sleeping) this.emoteWheel = { at: performance.now() };   // Build 310: hold for the emote wheel
       else if (k === 'f3') { e.preventDefault(); this.showPerf = !this.showPerf; }

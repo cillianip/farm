@@ -1,5 +1,5 @@
 // Code-drawn tiles, trees, the house, objects and the player. Everything is cached as a canvas at 1 pixel = 1 unit.
-import { PAL, pixelDrawer, makeCanvas, ownOutline, SHADOW, LABEL } from './palette.js';   /* 603 */
+import { PAL, pixelDrawer, makeCanvas, ownOutline, LABEL } from './palette.js';   /* 603; 605: no shadows */
 const PAL0 = PAL;   // the chest tiers recolour a copy
 import { makeRng } from '../rng.js';
 import { drawText, textWidth } from './font.js';
@@ -1168,7 +1168,6 @@ export function raceGateSprite(open = false) {
 // Build 603: milk at 24 pixels: a glass bottle full to the shoulder, a blue foil cap, a shine down the near side, the
 // farm's label
 export const milkIcon = () => sprite('milk-icon2', 24, 24, P => {
-  SHADOW(P, 6, 12);
   P.rect(6, 8, 12, 13, '#f6f4ee'); P.rect(7, 7, 10, 1, '#f6f4ee'); P.rect(8, 6, 8, 1, '#f6f4ee'); P.rect(9, 4, 6, 2, '#f6f4ee');   // the bottle, milk to the neck
   P.rect(6, 8, 1, 13, '#fbfaf6'); P.rect(7, 9, 1, 10, '#ffffff'); P.rect(16, 8, 2, 13, '#d9d5cb'); P.rect(17, 9, 1, 12, '#c8c4ba'); P.rect(7, 20, 10, 1, '#d9d5cb'); P.rect(15, 6, 2, 2, '#d9d5cb'); P.px(14, 4, '#e8e5dc'); P.px(14, 5, '#e8e5dc');   // lit near side, shaded far side
   P.rect(8, 2, 8, 2, '#3d7fc4'); P.rect(8, 2, 8, 1, '#6aa6e0'); P.rect(14, 3, 2, 1, '#2a5f9a'); P.rect(9, 4, 6, 1, '#fff6e0');   // the foil cap, the cream line under it
@@ -1211,16 +1210,14 @@ const EGG = ['..oo..', '.ohwo.', '.ohwo.', 'ohwwwo', 'owwwso', 'owwsso', '.oooo.
 export const eggLook = sp => Math.max(0, ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(sp?.tier));   // Build 502: five looks, the legendary egg its own
 const egg = (P, look, ox, oy) => { grid(P, EGG, EGG_PAL[look], ox, oy); if (look === 1) { P.px(ox + 2, oy + 3, '#6e4626'); P.px(ox + 4, oy + 4, '#6e4626'); P.px(ox + 1, oy + 5, '#6e4626'); } if (look === 3) P.px(ox + 2, oy + 1, '#ffffff'); if (look === 4) { P.px(ox + 2, oy + 1, '#ffffff'); P.px(ox + 4, oy + 3, '#fff0d0'); P.px(ox + 1, oy + 4, '#fff0d0'); } };
 export const eggSprite = (look = 0) => sprite(`egg4:${look}`, 6, 7, P => egg(P, look, 0, 0));
-// Build 603: the eggs at 24 pixels, three of them, two behind and one in front; Build 604 (Cillian: the straw read as
-// sand): they sit in a nest, a shallow bowl of woven twigs whose near rim comes up over their feet
-const EGG24 = ['..oooo..', '.ohhwwo.', 'ohhwwwwo', 'ohwwwwwo', 'owwwwwso', 'owwwwsso', 'owwwssso', 'owwsssso', '.owssso.', '..oooo..'];
-const egg24 = (P, look, ox, oy) => { grid(P, EGG24, EGG_PAL[look], ox, oy); if (look === 1) for (const [x, y] of [[2, 4], [5, 3], [3, 6], [5, 7], [1, 7]]) P.px(ox + x, oy + y, '#6e4626'); if (look === 3) { P.px(ox + 2, oy + 2, '#ffffff'); P.px(ox + 3, oy + 1, '#ffffff'); } if (look === 4) { P.px(ox + 2, oy + 2, '#ffffff'); P.px(ox + 5, oy + 4, '#fff0d0'); P.px(ox + 2, oy + 6, '#fff0d0'); } };
-const NEST = ['....tTttlttTtllttTt...', '..tlttTtltTttlTtlttTl.', '.TtlTttlttTltttlTtlTtT', '.tTtltTtlttTtlTtltTttl', '.TltTtTtlTtTtlTtTltTtT', '..TTtTTlTTtTTlTTtTTtT.', '....TTTTTtTTTTTtTTT...'];
-export const henEggIcon = (look = 0) => sprite(`egg-icon6:${look}`, 24, 24, P => {
-  SHADOW(P, 2, 20);
-  P.rect(3, 12, 18, 3, '#6e4c26'); P.rect(5, 11, 14, 1, '#6e4c26');   // the back of the nest, in shadow
-  egg24(P, look, 3, 4); egg24(P, look, 13, 4); egg24(P, look, 8, 7);
-  grid(P, NEST, { t: '#9a7040', T: '#6e4c26', l: '#c49a5a' }, 1, 14);   // the near rim, twigs woven, up over their feet
+// Build 605 (Cillian: one egg, and the count says how many): the pocket icon is a single egg at 24 pixels, 14 by 18,
+// the narrow end up, lit from the top left; by the look: speckles, a sheen, a sparkle, as the small egg has
+const EGG1 = ['.....wwww.....', '....hhwwww....', '...hhhwwwww...', '..hhhhwwwwww..', '.whhhhwwwwwww.', '.whhhhwwwwwww.', '.whhhwwwwwwww.', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwws', 'wwwwwwwwwwwwss', 'wwwwwwwwwwwsss', 'wwwwwwwwwwssss', 'wwwwwwwwwsssss', '.wwwwwwwsssss.', '..wwwwwwssss..', '...wwwwssss...', '....wwwsss....'];
+export const henEggIcon = (look = 0) => sprite(`egg-icon7:${look}`, 24, 24, P => {
+  grid(P, EGG1, EGG_PAL[look], 5, 3);
+  if (look === 1) for (const [x, y] of [[4, 6], [9, 5], [6, 9], [11, 10], [3, 12], [8, 13], [12, 7], [6, 15]]) P.px(5 + x, 3 + y, '#6e4626');   // speckled brown
+  if (look >= 3) { P.rect(8, 6, 2, 1, '#ffffff'); P.px(8, 7, '#ffffff'); }   // golden and copper: a sheen
+  if (look === 4) { P.px(15, 12, '#fff0d0'); P.px(16, 11, '#fff0d0'); P.px(16, 13, '#fff0d0'); P.px(17, 12, '#fff0d0'); }   // the copper egg's sparkle
 }, 'own');
 // Build 448: what a fox leaves by the coop (20×11): two broken eggshells and a smear of yolk, feathers about, and a trail
 // of paw prints going off
