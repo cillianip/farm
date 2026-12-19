@@ -74,7 +74,10 @@ const hungBird = () => sprite('meat-hung', 16, 16, P => grid(P, WHOLE, MEAT, 0, 
 // smaller, 18 across at most, leaving the frame's margin; the bird, breast and leg stay as he passed them. 608 (Cillian:
 // the bones not crossed, the mince not round, the roast's lines read as bones): two bones laid side by side; the mince
 // a loose lumpy heap; the roast's cut end plain, a rim of fat and a few flecks. 609 (Cillian: the knots made a T, not
-// string): three strings round the joint with nothing showing on top, a fat cap along the body, marbling and a sheen. The bird:
+// string): three strings round the joint with nothing showing on top, a fat cap along the body, marbling and a sheen.
+// 611 (Cillian: the wrong structure, no edit would save it): the roast remodelled as a rolled joint seen from the side,
+// a plump oblong with rounded ends, pinched in where each of the three strings goes round it so the meat bulges
+// between them, the fat cap along the top with its underside in shade, marbling and a sheen on each bulge; no cut end. The bird:
 // plucked, breast up, the drumsticks raised, the neck end at the left; a breast fillet with its strip of fat; a drumstick,
 // the bone coming out of the thin end. Beef: a thick steak with a fat cap and marbling; a rolled roast tied with string;
 // a heap of mince; two marrow bones cut across, the marrow showing
@@ -84,7 +87,7 @@ const WHOLE24 = ['................whhw..', '.....whhw......whhhhw.', '....whhhhw
 const BREAST24 = ['....ppppp.............', '..pppqqpppp...........', '.ppqqqpppppppp........', '.ppqqppppppppppp......', 'pppqpppppffpppppp.....', 'ppppppppppffppppppp...', 'pppppppppppffpppppppp.', 'pppppppppppppffpppppp.', 'pPppppppppppppffpppppp', 'pPPpppppppppppppfpppp.', '.PPPpppppppppppppPPP..', '..PPPPpppppppppPPP....', '....PPPPPPPPPPP.......', '.......PPPPP..........'];
 const LEG24 = ['..................ww..', '.................whhw.', '................whhww.', '...............wwhw...', '..............wWw.....', '.............wW.......', '............sWs.......', '...........ssWsS......', '.........ssssssS......', '.......ssssssssS......', '.....sshhsssssssS.....', '....sshhhssssssssS....', '...sshhssssssssssS....', '..ssshsssssssssssS....', '..ssssssssssssssSS....', '.sssssssssssssssSS....', '.ssssssssssssssSSS....', '.sssssssssssssSSS.....', '..ssssssssssssSS......', '...SSsssssssSSS.......', '.....SSSSSSSS.........'];
 const STEAK24 = ['...cccccccccccc...', '.cCcccccccccccccR.', '.CCCrrrrrrrrrrrrR.', 'ccCrrrrrrrrmrrmrRR', 'ccCrrmmrrrrrrrrrRR', 'ccrrrrrrrrrrrmrrRR', 'ccrrrrrrrmmrrrrrRR', 'ccrrmrrrrrrrrrrrRR', 'ccrrrrrmmrrrmrrrRR', '.crrrrrrrrrrrrrrR.', '.RRRRRRRRRRRRRRRR.', '...RRRRRRRRRRRR...'];
-const ROAST24 = ['..cccccccTccTccTc.', '.crrrcCCCTCCTCCTCC', 'crrrrcmmmTmmTmmTmR', 'crcrrcrrrTrrTrrTRR', 'crrrrcrcrTccTrmTRR', 'crrrrcrrmTrrTrrTcR', 'crrcrcrrrTrrTccTRR', 'ccrrrcrccTrrTrrTRR', 'CrrrrcmrrTccTrrTRR', '.CrrrcrrrTrrTrrTRR', '..CCCRRRRTRRTRRTR.'];   /* 610: the cut end smaller */
+const ROAST24 = ['..................', '...cc.ccc.ccc.c...', '..cccTcccTcccTcc..', '.ccCCTCCCTCCCTCcc.', '.cCrrTrrrTrrrTrCc.', 'cCmmrtmmrtmmrtmmCc', 'RrrrrtrrrtrrrtrrRR', 'RrrcctrrrtrcctrcRR', '.RcrrtrcrtrrrtrrR.', '.RrrrtcrrtcrrtcrR.', '..RRR.RRR.RRR.RR..', '..................'];   /* 611: remodelled, see above */
 const MINCE24 = ['..................', '..................', '........M.r.......', '.....r.Mrmm.r.....', '...r.rrrrrMrmR....', '...mrrmmrrrRrMrR..', '..rrmrrrmMrmmmrR..', '.rrrRMmrrRrrrrrrR.', '.rmmrrRmrrmmrrmMR.', 'rmMrrmrrrmrrrmrRrR', 'RRRRRRRRRRRRRRRRRR'];
 const BONES24 = ['........................', '.................oo.....', '...............obbbo....', '...............bbbbo....', '.oo.......ooooobbbb.....', 'obbboooooobbbbbbbbbb....', 'obbbbbbbbbBBBBBbbBBB....', '.bbbbBBBBB.......BB.....', 'bbbbb...................', 'bbBBB...................', '.BB.....................', '........................', '.....................oo.', '...................obbbo', '...................bbbbo', '.....oo.......ooooobbbb.', '....obbboooooobbbbbbbbbb', '....obbbbbbbbbBBBBBbbBBB', '.....bbbbBBBBB.......BB.', '....bbbbb...............', '....bbBBB...............', '.....BB.................'];   /* 608: two bones side by side */
 const SLICE24 = ['....rrrrrr....', '..rrrrrrrrrr..', '.rrrbbbbbbrrr.', '.rrbbbbbbbbrr.', 'rrbbbnnnnbbbrr', 'rrbbnnnnnnbbrr', 'rrbbnnnnNnbbrr', 'rrbbnnnNNNbbrr', 'rrbbbnNNNbbbrr', '.rrbbbbbbBbrr.', '.rrrbbbBBrrrr.', '..rrRRRRRRrr..', '....RRRRRR....'];
@@ -94,7 +97,7 @@ export function meatIcon(cut = 'whole') {
     if (cut === 'breast') return grid(P, BREAST24, CUT, 1, 5);
     if (cut === 'leg') return grid(P, LEG24, CUT, 1, 1);
     if (cut === 'steak') { grid(P, STEAK24, CUT, 3, 6); P.px(7, 7, '#f8d0c0'); P.px(8, 7, '#f8d0c0'); return; }   // a shine on the fat cap (606: 18 wide, not 22)
-    if (cut === 'roast') return grid(P, ROAST24, CUT, 3, 6);   // 606: smaller; 608: the cut end plain; 609: three plain strings, a fat cap, marbling
+    if (cut === 'roast') return grid(P, ROAST24, CUT, 3, 6);   // 606: smaller; 608: the cut end plain; 609: three plain strings, a fat cap, marbling; 611: remodelled
     if (cut === 'mince') return grid(P, MINCE24, CUT, 3, 7);   // 608: a loose heap, 18 across, strands through it
     if (cut === 'beefbones') { grid(P, SLICE24, CUT, 1, 3); grid(P, SLICE24, CUT, 9, 8); return; }   // two slices, the near one in front
     grid(P, BONES24, CUT, 0, 1);   // 608 (Cillian: not crossed): two bones laid side by side, rising a little to the right

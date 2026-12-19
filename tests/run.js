@@ -5508,14 +5508,22 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 611: the roast remodelled as a tied joint from the side', async () => {
+  const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), roast = JSON.parse(bu.match(/const ROAST24 = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
+  assert.ok(roast.length === 12 && roast.every(r => r.length === 18), '18 by 12');
+  for (const x of [5, 9, 13]) { assert.ok(roast.slice(2, 10).every(r => r[x] === 'T' || r[x] === 't'), `a string at ${x}`); assert.ok(roast[1][x] === '.' && roast[10][x] === '.', `the joint pinched at ${x}`); }
+  assert.ok(roast[1].slice(3, 15).replace(/\./g, '').split('').every(c => c === 'c') && roast[2].slice(2, 16).split('').every(c => c === 'c' || c === 'T'), 'the fat cap along the top'); assert.ok(roast[3].includes('CCC'), 'its underside in shade');
+  assert.ok(roast[5].includes('mm') && roast.slice(6, 10).join('').includes('c') && roast[10].includes('RRR'), 'a sheen on each bulge, marbling, shade below'); assert.ok(!roast.some(r => /^c[rR]/.test(r)), 'no cut end');
+  assert.ok(bu.includes('611 (Cillian: the wrong structure, no edit would save it)'), 'said in the header');
+});
 await test('Build 610: the roast\'s cut end smaller; the butter a plain block', async () => {
   const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), roast = JSON.parse(bu.match(/const ROAST24 = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
-  assert.ok(roast.slice(2, 9).every(r => r[5] === 'c' || r[5] === 'C') && roast.slice(2, 9).every(r => /[rRmc]/.test(r[6])), 'the cut end six wide, the joint from there (610)');
+  assert.ok(roast.length === 12 && !/^c[rR]/.test(roast[5]), 'remodelled in 611: no cut end at the left');
   assert.ok(rk.includes("P.rect(2, 8, 17, 12, '#f0cf6a');") && !rk.includes("P.rect(16, 12, 6, 8, '#f6dc84');"), 'the butter block alone, bigger, no pat');
 });
 await test('Build 609: the roast tied three times, plain on top, fat and marbling on the joint', async () => {
   const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), roast = JSON.parse(bu.match(/const ROAST24 = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
-  assert.ok(roast.every(r => r.length === 18) && roast.length === 11, '18 by 11'); assert.ok(roast.slice(2, 10).some(r => /c/.test(r.slice(8))) && roast.slice(2, 4).some(r => /m/.test(r.slice(8))), 'marbling and a sheen on the body');
+  assert.ok(roast.every(r => r.length === 18) && roast.length === 12, '18 by 12 (611)');
   assert.ok(bu.includes('609: three plain strings, a fat cap, marbling') && !bu.includes("put(g, x, 0, 't')"), 'the knots gone');
 });
 await test('Build 608: the bones side by side, the mince a heap, the roast plain-ended and knotted', async () => {
@@ -5527,8 +5535,7 @@ await test('Build 608: the bones side by side, the mince a heap, the roast plain
   assert.ok(rowsA.some(r => filled(r).length) && rowsB.some(r => filled(r).length) && filled(maps.BONES24[11]).length === 0, 'the bones apart, an empty row between');
   assert.ok(maps.MINCE24.every(r => r.length === 18) && maps.MINCE24[maps.MINCE24.length - 1] === 'RRRRRRRRRRRRRRRRRR' && maps.MINCE24.join('').includes('m') && maps.MINCE24.join('').includes('M'), 'the mince a heap on a flat bottom, strands through it');
   const hs = []; for (let x = 0; x < 18; x++) hs.push(maps.MINCE24.filter(r => r[x] !== '.').length); assert.ok(hs.some((h, i) => i > 0 && i < 17 && h < hs[i - 1] && h < hs[i + 1]), 'lumpy, not a dome');
-  assert.ok(maps.ROAST24.length === 11 && !maps.ROAST24.join('').includes('t') && maps.ROAST24.every(r => r[9] === 'T' && r[12] === 'T' && r[15] === 'T') && maps.ROAST24[0].slice(8, 17).replace(/T/g, 'c') === 'ccccccccc', 'three strings through the body and nothing on top, a cap of fat (609)');
-  assert.ok(!maps.ROAST24.slice(3, 8).some(r => r.slice(1, 7).includes('cc')) && maps.ROAST24.slice(3, 8).every(r => r[0] === 'c' || r[0] === 'C'), 'the cut end a rim of fat, single flecks, no rings');
+  /* 611: the roast remodelled; its map is tested at Build 611 */
   assert.ok(bu.includes("o: '#fffdf8',"), 'the shine on the bone in the palette');
 });
 await test('Build 607: beef mince and marrow bones in the kitchen', async () => {
@@ -5548,7 +5555,7 @@ await test('Build 605: no shadows; one egg; the roast, mince, marrow and legs re
   assert.ok(sp.includes("sprite(`egg-icon4:${look}`, 16, 16, P =>") && sp.includes('egg(P, look, 5, 1); egg(P, look, 1, 5); egg(P, look, 9, 5);') && !sp.includes('egg24(P, look'), 'the trio on straw at 16 (606)');
   const maps = Object.fromEntries([...bu.matchAll(/const (\w+24) = (\[[^\]]*\]);/g)].map(m => [m[1], JSON.parse(m[2].replace(/'/g, '"'))]));
   assert.ok(maps.MINCE24.length === 11 && maps.MINCE24[0].length === 18 && bu.includes("if (cut === 'mince') return grid(P, MINCE24, CUT, 3, 7);"), 'the mince a heap, 18 across (608)');
-  assert.ok(maps.ROAST24.length === 11 && maps.ROAST24[0].length === 18 && maps.STEAK24.length === 12 && bu.includes("if (cut === 'roast') return grid(P, ROAST24, CUT, 3, 6);") && bu.includes("if (cut === 'steak') { grid(P, STEAK24, CUT, 3, 6);"), 'the roast from its end, the steak and roast 18 wide (606)'); assert.ok(bu.includes("n: '#f3dcd0', N: '#ddbcac' }"), 'the marrow paler');
+  assert.ok(maps.ROAST24.length === 12 && maps.ROAST24[0].length === 18 && maps.STEAK24.length === 12 && bu.includes("if (cut === 'roast') return grid(P, ROAST24, CUT, 3, 6);") && bu.includes("if (cut === 'steak') { grid(P, STEAK24, CUT, 3, 6);"), 'the roast from its end, the steak and roast 18 wide (606)'); assert.ok(bu.includes("n: '#f3dcd0', N: '#ddbcac' }"), 'the marrow paler');
   assert.ok(maps.WHOLE24[1] === '.....whhw......whhhhw.' && maps.WHOLE24[7] === '....ssSSSssssSSSSs....', 'the drumsticks');
   const { CONFIG } = await import('../src/config.js'); assert.deepEqual(CONFIG.basket, { prices: [60], slots: [0, 3] });
   const s = arm(newFarm(1)); assert.equal(s.inventory.slots.length, 5); s.inventory.basket = 2; S.migrate(s); assert.equal(s.inventory.basket, 1); assert.equal(s.inventory.slots.length, 8, 'an old big basket trims to eight');
