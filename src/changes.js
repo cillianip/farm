@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 597, lines: ["The opening's animals drawn properly: a deer that grazes, looks up and bolts;", "a hare or a fox that dashes across the path some mornings, just because"] },
   { build: 596, lines: ["The opening's forest has depth: the trees stand on three ground lines with", "haze between them; the deer is drawn as a deer"] },
   { build: 595, lines: ["The opening gone over against one list: grit and worn bands on the road,", "seams on the bus, the cabin's wall and floor, trees of three sizes, a smooth", "lane, bark and mottled leaves in the forest, shadows under the posts"] },
   { build: 594, lines: ["A proper shadow under your feet, and under friends and villagers, in the", "game and the opening; the opening's deer is a deer, on the path, not a", "dark shape against the trunks"] },

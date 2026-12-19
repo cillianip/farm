@@ -5508,10 +5508,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 597: the animals as sprites; a deer that grazes and bolts; something rushing by', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
+  for (const [name, w, n] of [['DEER', 25, 4], ['HARE', 14, 3], ['FOX', 22, 2]]) { const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)); assert.ok(m, name); const rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1)); assert.ok(rows.every(r => r.length <= w), `${name}: rows fit`); assert.strictEqual(rows.length % (name === 'DEER' ? 20 : 12), 0, `${name}: whole frames`); assert.strictEqual(rows.length / (name === 'DEER' ? 20 : 12), n, `${name}: ${n} frames`); }
+  assert.ok(sp.includes('export function deerSprite(frame)') && sp.includes('export function hareSprite(frame)') && sp.includes('export function foxSprite(frame)'), 'the three sprites');
+  assert.ok(it.includes('const rush = (k, front) =>') && it.includes('rush(0, false);') && it.includes('rush(1, true);') && it.includes('fr = run > 0 ? 2 + Math.floor(lt * 9) % 2 : lt < 2.4 ? 1 : 0') && it.includes('sp = hareSprite(1 + Math.floor(lt * 12) % 2), bob'), 'the deer grazes, looks up, bolts; rushes behind and in front; the road hare a sprite');
+});
 await test('Build 596: the forest in depth; the deer a deer', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('const nearTree = (sx, i, k, dark, base = gy) =>') && it.includes("R(0, gy - 14, W, 14, '#2a4426');") && it.includes('i + 50, 1.6, true, gy - 8);') && it.includes('// mist between the rows') && it.includes("'rgba(150,180,170,0.2)')"), 'three ground lines, haze, mist');
-  assert.ok(it.includes('const deer = (x, y, leg) =>') && it.includes("R(x + 12, y - 19, 1, 2, D); R(x + 15, y - 19, 1, 2, D);"), 'a deer with legs, a neck, a head and ears');
+  assert.ok(it.includes('img(deerSprite(fr)'), 'a deer');   /* 597: a sprite */
 });
 await test('Build 595: the checklist pass over the opening', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -5523,7 +5529,7 @@ await test('Build 594: the shadow under the feet, in the game and the opening; t
   const calls = []; const ctx = { fillRect: (...a) => calls.push([ctx.fillStyle, ...a]), fillStyle: '' }; footShadow(ctx, 100, 200, 4);
   assert.deepStrictEqual(calls, [['rgba(0,0,0,0.1)', 84, 192, 32, 4], ['rgba(0,0,0,0.1)', 84, 204, 32, 4], ['rgba(0,0,0,0.2)', 76, 196, 48, 8]], 'a pool of four rows round the feet line');
   assert.ok(!game.includes("ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5)") && !game.includes("ctx.fillRect(X - 10, Y + 6, 20, 5)") && game.split('footShadow(').length >= 7, 'the old bars gone from the player, the co-op farmers, the villagers, the emotes');
-  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes('leg = run > 0') && it.includes('shade(dx0 + 7, gy + 13, 16); deer(dx0, gy + 13 - hop, leg);') /* 596 */, 'the opening: shadows under the figures and the deer, the deer in its colours');
+  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes('shade(dx0 + 10, gy + 13, 18); img(deerSprite(fr)') /* 597 */, 'the opening: shadows under the figures and the deer, the deer in its colours');
 });
 await test('Build 593: the bank is blades all the way down', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -5559,7 +5565,7 @@ await test('Build 587: small chances in the opening, seeded once per new farm', 
 });
 await test('Build 586: real birds, no face at the window', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes('birdSprite } from') && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
+  assert.ok(it.includes('birdSprite, deerSprite, hareSprite, foxSprite } from') /* 597 */ && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
 });
 await test('Build 585: the bus\'s wheel arches; the figures in the windows down to the sill', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
