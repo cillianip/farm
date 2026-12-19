@@ -5508,6 +5508,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 593: the bank is blades all the way down', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes('for (let row = 0, rb = gTop + 8; rb - 12 < H; row++, rb += 6)') && it.includes('// Build 593: the whole bank is blades') && it.includes('a dense back row in shade, then a front row in the light'), 'rows of blades to the bottom');
+});
 await test('Build 592: the grass bank; no streak down the lane', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('const gs = scroll * 1.4, gTop = gy + 20;') && it.includes('// the mass, its top uneven') && it.includes('// shade at the roots') && it.includes('a dense back row in shade, then a front row in the light') && it.includes('// flecks and short grass on the moss'), 'mass, blades, light and shade'); assert.ok(!it.includes('// ferns in front, on the near moss'), 'the tufts gone');
