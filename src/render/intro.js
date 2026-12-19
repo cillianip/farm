@@ -110,8 +110,8 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (let x = 0; x < W; x++) { const y2 = hz - 6 + Math.sin((x + scroll * 0.25) * 0.05 + 1) * 4; R(x, y2, 1, hz - y2 + 1, hill2); }
     // Build 576: a wood, not a fence: a hazy back row and a near row, each tree its own variant, flipped or not, a little
     // higher or lower, the spacing uneven
-    for (let x = -24, i = 0; x < W + 24; x += 11 + (i * 7) % 5, i++) { const sx = ((x - scroll * 0.3) % (W + 48) + W + 48) % (W + 48) - 24; img(shaded(shaded(treeSprite((i * 5) % 3, S.season || 0), 'rgba(170,200,220,0.35)'), sky.tint), sx, hz - 31 + (i * 3) % 3, 20, 32, !!(i & 1)); }
-    for (let x = -24, i = 0; x < W + 24; x += 12 + (i * 5) % 6, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; img(shaded(treeSprite((i * 7) % 3, S.season || 0), sky.tint), sx, hz - 26 + (i * 5) % 4, 20, 32, !!((i * 3) & 1)); }
+    for (let x = -24, i = 0; x < W + 24; x += 11 + (i * 7) % 5, i++) { const sx = ((x - scroll * 0.3) % (W + 48) + W + 48) % (W + 48) - 24; const [tw, th] = [[20, 32], [22, 35], [18, 29]][(i * 2) % 3]; img(shaded(shaded(treeSprite((i * 5) % 3, S.season || 0), 'rgba(170,200,220,0.35)'), sky.tint), sx, hz + 1 - th + (i * 3) % 3, tw, th, !!(i & 1)); }   /* 595: three sizes */
+    for (let x = -24, i = 0; x < W + 24; x += 12 + (i * 5) % 6, i++) { const sx = ((x - scroll * 0.45) % (W + 48) + W + 48) % (W + 48) - 24; const [tw, th] = [[20, 32], [24, 38], [17, 28]][(i * 7 + 1) % 3]; img(shaded(treeSprite((i * 7) % 3, S.season || 0), sx === sx ? sky.tint : sky.tint), sx, hz + 6 - th + (i * 5) % 4, tw, th, !!((i * 3) & 1)); }   /* 595: three sizes */
     // Build 125: a meadow with texture (flecks, tufts, flowers), fields beyond in rows that narrow into the distance, a hedge
     const gtex = meadow(W + 64, top + h - hz), off = Math.round(((scroll * 0.8) % 64 + 64) % 64);
     ctx.drawImage(gtex, -off * u, (hz + 2) * u, gtex.width * u, gtex.height * u);
@@ -135,6 +135,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     R(bx, ceil, BW, floor - ceil + 10, TEAL); R(bx, ceil, BW, 5, TEAL_HI); R(bx, floor - 4, BW, 3, CREAM); R(bx, floor - 1, BW, 7, TEAL_LO); R(bx, floor + 6, BW, 4, '#1f5450');   // the body: a pale band above the glass, the cream stripe, the shade below, the skirt
     for (let k = 0; k < 3; k++) glass(bx + winX(k), ceil + 6, 30, 16);                                                            // the windows
     for (let k = 0; k < 3; k++) R(bx + winX(k) + 14, ceil + 5, 2, 18, TEAL_INK);                                                  // their pillars
+    for (let k = 0; k < 4; k++) R(bx + winX(k) - 4, ceil + 24, 1, floor - ceil - 29, TEAL_LO); R(bx + 2, ceil + 24, BW - 30, 1, TEAL_LO); R(bx + 2, ceil + 25, BW - 30, 1, TEAL_HI);   // Build 595: panel seams and a sill line below the glass
     glass(bx + BW - 26, ceil + 2, 22, 24);                                                                                        // the windscreen
     R(bx + BW - 12, ceil + 17, 5, 1, '#2a2a2e'); R(bx + BW - 11, ceil + 16, 1, 3, '#2a2a2e');   // Build 588: the wheel behind the glass; no driver drawn, Cillian: from outside you see the glass
     R(bx + BW - 26, ceil - 5, 22, 5, CREAM); R(bx + BW - 27, ceil - 6, 24, 1, TEAL_INK); R(bx + BW - 24, ceil - 3, 18, 1, '#8c5a2b');   // the destination board
@@ -148,7 +149,14 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (const wx of [30, BW - 56]) { arch(bx + wx, floor + 10, 10, TEAL_INK);   /* Build 589: the front wheel behind the door, not under it */ arch(bx + wx, floor + 10, 9, '#17403d'); }   // Build 585: wheel arches cut into the body, the wheels half under it: no boxes hanging below
     for (const wx of [30, BW - 56]) wheel(bx + wx, floor + 11, wheel0);
   };
-  const road = (y, scroll) => { R(0, y, W, H - y, '#6c6a66'); R(0, y, W, 2, '#8a877f'); for (let x = 0; x < W + 20; x += 20) R(((x - scroll) % (W + 20) + W + 20) % (W + 20) - 10, y + Math.round((H - y) / 2), 10, 2, '#e9dcc0'); };
+  // Build 595: the checklist pass (Cillian: a strategy, not one tell per build). Every shot against one list: nothing stands
+  // on a flat colour; no area bigger than a hand is one colour; nothing is a silhouette unless meant; every standing thing
+  // has a foot shadow; no evenly spaced repeats; everything held is in a hand; nobody behind glass; small things have
+  // contrast with their ground and a dark edge. The road: grit, two worn bands where the wheels run, a verge line
+  const road = (y, scroll) => { const hh = H - y; R(0, y, W, hh, '#6c6a66'); R(0, y, W, 2, '#8a877f'); R(0, y + 2, W, 1, '#7d7a74');
+    for (const k of [0.3, 0.72]) R(0, y + Math.round(hh * k), W, 2, '#716f6b');   // the worn bands
+    for (let i = 0; i < 90; i++) { const sx = ((i * 47 - scroll) % (W + 10) + W + 10) % (W + 10) - 5, sy = y + 3 + (i * 29) % Math.max(1, hh - 3); R(sx, sy, i % 3 === 0 ? 2 : 1, 1, i % 4 === 0 ? '#5f5d59' : i % 4 === 1 ? '#7a7872' : '#66645f'); }   // the grit
+    for (let x = 0; x < W + 20; x += 20) R(((x - scroll) % (W + 20) + W + 20) % (W + 20) - 10, y + Math.round(hh / 2), 10, 2, '#e9dcc0'); };
   const bubble = (x, y, text) => { const tw = textWidth(text, 1) + 6; R(x - 1, y - 1, tw + 2, 10, '#3b2314'); R(x, y, tw, 8, '#f5e6c3'); R(x + 3, y + 8, 2, 2, '#3b2314'); drawText(ctx, text, (x + 3) * u, (y + 2) * u, '#3b2314', u, null); };
   const PH = 22;
   if (S.key === 'walk') {   // the walk between the farm and the market: the farmer on the road, the land going by
@@ -215,6 +223,8 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     for (let i = 0; i < 6; i++) { const sx = bx + ((i * 53 - scroll * 1.1) % (bw + 30) + bw + 30) % (bw + 30) - 15, w = 5 + (i * 3) % 6; R(Math.max(bx, sx), ceil, Math.min(w, bx + bw - sx), floor - ceil, 'rgba(70,45,20,0.10)'); }   // Build 582: the shadows of the roadside trees sweeping across the wall
     const wins = [0, 1, 2].map(k => bx + winX(k));
     ctx.save(); ctx.beginPath(); for (const x of wins) ctx.rect(x * u, (ceil + 6) * u, 30 * u, 16 * u); ctx.rect((bx + bw - 26) * u, (ceil + 2) * u, 22 * u, 24 * u); ctx.clip(); ctx.scale(1 / Z, 1 / Z); country(); ctx.restore();   // the country through the glass, at its own size
+    for (const x of wins) { R(x - 3, ceil + 23, 36, 1, '#c9b68d'); R(x - 3, ceil + 24, 36, 1, '#d6c49c'); R(x - 5, ceil + 4, 1, floor - ceil - 9, '#d4c39c'); }   // Build 595: the shade under each sill, the panel seams of the wall
+    R(bx, floor + 1, bw, 1, '#4f4030'); for (let x = bx + 7; x < bx + bw; x += 19) R(x, floor, 1, 4, '#4a3b2c');   // Build 595: the floor in planks
     for (const x of wins) { R(x - 1, ceil + 5, 32, 1, TEAL_INK); R(x - 1, ceil + 22, 32, 1, TEAL_INK); R(x - 1, ceil + 5, 1, 18, TEAL_INK); R(x + 30, ceil + 5, 1, 18, TEAL_INK); R(x - 3, ceil + 4, 3, 19, '#b8344a'); R(x - 3, ceil + 4, 1, 19, '#d4566a'); R(x + 30, ceil + 4, 3, 19, '#b8344a'); R(x + 30, ceil + 4, 1, 19, '#d4566a'); R(x, ceil + 6, 30, 1, 'rgba(255,255,255,0.35)'); }   // the frames, a glint along the top of the glass
     R(bx, floor, bw, 4, '#5a4a3a'); R(bx - 1, floor + 4, bw + 2, 7, TEAL_INK); R(bx, floor + 4, bw, 6, TEAL_LO); R(bx, floor + 4, bw, 1, TEAL_HI);     // the floor and the body below it
     for (const wx of [bx + 30, bx + bw - 56]) wheel(wx, floor + 11, lt * 9);
@@ -231,17 +241,17 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     clipTop(() => img(villagerSprite(2, 'right', 0), dx - 2, floor - PH - 3));   // the driver
     R(dx - 8, floor - 8, 13, 4, '#4a4a52'); R(dx - 8, floor - 8, 13, 1, '#5c5c66');   // the seat under them
     R(dx + 13, floor - 14, 3, 8, '#3a3a40'); R(dx + 12, floor - 6, 12, 6, '#3a3a40'); R(dx + 12, floor - 6, 12, 1, '#5c5c66'); R(dx + 14, floor - 5, 2, 1, '#f6c453'); R(dx + 17, floor - 5, 2, 1, '#c8553d');   // the column, the dash with its lamps
-    disc(dx + 13, floor - 14, 4, '#2a2a2e'); disc(dx + 13, floor - 14, 2, '#e2d2ae'); R(dx + 9, floor - 16, 2, 2, '#f1c7a1'); R(dx + 9, floor - 13, 2, 2, '#f1c7a1');   // the wheel, a ring you see through, their hands on it
+    disc(dx + 13, floor - 14, 3, '#2a2a2e'); disc(dx + 13, floor - 14, 1, '#e2d2ae'); R(dx + 10, floor - 16, 2, 2, '#f1c7a1'); R(dx + 10, floor - 13, 2, 2, '#f1c7a1');   // the wheel, a ring you see through, their hands on it (595: smaller, not a tyre)
     for (const sx of seats) if (sx !== seatX) { seatBack(sx); seatBase(sx); }
     seatBack(seatX);
     const free = seats.filter(x => x !== seatX).sort((a, b) => Math.abs(a - seatX) - Math.abs(b - seatX)), mates = crew.map((_, i) => free[i] ?? null);   // Build 341: friends in the seats near you; one more stands at the back
-    mates.forEach((sx, i) => { if (sx == null) { img(mate(i, 'right', 0), bx + 5, floor - PH); suitcase(R, bx + 15, floor - 10); return; } clipTop(() => img(mate(i, 'right', 0), sx - 8, floor - PH - 3)); seatBase(sx); suitcase(R, sx + 4, floor - 8); });
+    mates.forEach((sx, i) => { if (sx == null) { img(mate(i, 'right', 0), bx + 5, floor - PH); suitcase(R, bx + 15, floor - 10); return; } clipTop(() => img(mate(i, 'right', 0), sx - 8, floor - PH - 3)); seatBase(sx); shade(sx + 9, floor, 10); suitcase(R, sx + 4, floor - 8); });
     // Build 582: what happens: they look out at the country; then they turn and take the letter out and read it again;
     // then put it away and look out once more
     const r0 = 2 + chance(1) * 0.8, reading = lt >= r0 && lt < r0 + 2.4, turning = (lt >= r0 - 0.2 && lt < r0) || (lt >= r0 + 2.4 && lt < r0 + 2.6), fdir = turning ? 'right' : reading ? 'down' : 'up', fy = floor - PH - 3;   // Build 587: when the letter comes out varies
     clipTop(() => img(fig(fdir, 0, reading ? 'hold' : 'idle'), seatX - 8, fy));
     if (reading) { const skin = lookPalette(look ?? playerLook()).skin; R(seatX - 4, fy + 12, 8, 4, '#f5e6c3'); R(seatX - 4, fy + 12, 8, 1, '#fbf0d6'); R(seatX - 3, fy + 13, 5, 1, '#8a7a5a'); R(seatX - 3, fy + 14, 4, 1, '#8a7a5a'); R(seatX - 4, fy + 15, 8, 1, '#d9cba8'); R(seatX - 4, fy + 14, 1, 2, skin); R(seatX + 3, fy + 14, 1, 2, skin); }   // Build 583: the letter held: its bottom row on the hands, the thumbs over its corners
-    seatBase(seatX); suitcase(R, seatX + 4, floor - 8);   // at their feet
+    seatBase(seatX); shade(seatX + 9, floor, 10); suitcase(R, seatX + 4, floor - 8);   // at their feet (595: its shadow)
     if (lt >= 0.6 && lt < 2.2) caption = 'The first bus out, before the town was up.'; else if (reading) caption = 'The letter again, read a dozen times since it came.';
     ctx.fillStyle = 'rgba(255,176,112,0.10)'; ctx.fillRect(bx * u, ceil * u, bw * u, (floor - ceil) * u);   // first light in the cabin
     ctx.restore();
@@ -255,20 +265,20 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const gap = row => [0, 20, 24][row], tree = (row, x, i) => { const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4), tr = treeSprite((i * 5 + row) % 3, 0); img(row === 2 ? tr : shaded(tr, row ? 'rgba(170,200,220,0.22)' : 'rgba(170,200,220,0.45)'), x + sw + (i * 3) % 4 - 1, ry - 60 + row * 15 + (i * 7) % 3, 20, 32, !!((i * 3 + row) & 1)); };
     for (let y = ry - 44; y < ry; y++) R(0, y, W, 1, y % 3 ? '#2a452c' : '#2f4d31');   // the shade inside the wood, behind every row
     for (let x = -20, i = 0; x < W + 20; x += 11, i++) tree(0, x, i);
-    const LANE = ['#6e5538', '#8a6a46', '#a27d50', '#b48a5a'], RUT = ['#5c4730', '#74583a', '#8a6a42', '#9c7347'];
+    const LANE = ['#6e5538', '#8a6a46', '#a27d50', '#b48a5a'], RUT = ['#5c4730', '#74583a', '#8a6a42', '#9c7347'], hs = (x, y) => (Math.abs(Math.sin(x * 12.9898 + y * 78.233)) * 43758.5453) % 1;
     for (let y = ry - 36; y < ry; y++) {   // from just under the far canopy to the road
       const k = (y - (ry - 36)) / 36, w = Math.round(6 + k * 30), c0 = Math.round(px + Math.sin(k * 3) * 3 * (1 - k)), x0 = c0 - (w >> 1), b = Math.min(3, Math.floor(k * 4)), f = k * 4 - b;
-      R(x0, y, w, 1, LANE[b]); if (f > 0.6 && b < 3) for (let x = x0 + (y & 1); x < x0 + w; x += 2) R(x, y, 1, 1, LANE[b + 1]);   // the track, dithered from shade to sun
+      for (let x = x0; x < x0 + w; x++) R(x, y, 1, 1, b < 3 && hs(x, y) < f ? LANE[b + 1] : LANE[b]);   // the track, dithered from shade to sun (595: by a hash per pixel, so no steps)
       R(x0 - 2, y, 2, 1, k < 0.4 ? '#3d6a36' : '#4e7f3c'); R(x0 + w, y, 2, 1, k < 0.4 ? '#3d6a36' : '#4e7f3c');   // the verges
       if (k > 0.3) { const rut = Math.round(w * 0.27), rw = k > 0.7 ? 2 : 1; R(c0 - rut - rw + 1, y, rw, 1, RUT[b]); R(c0 + rut, y, rw, 1, RUT[b]); if (k > 0.5 && b < 3) R(c0 - rut + rw, y, 1, 1, LANE[b + 1]); }   // two wheel ruts, converging, wider as they come near, the worn crown between them a shade lighter
       if ((y * 7) % 5 === 0) R(x0 + ((y * 13) % w), y, 1, 1, RUT[b]);   // the odd stone
     }
     for (let row = 1; row < 3; row++) for (let x = -20 + row * 7, i = 0; x < W + 20; x += 11, i++) if (Math.abs(x + 10 - px) >= gap(row)) tree(row, x, i + row * 31);
     for (let x = 3, i = 0; x < W; x += 17 + (i * 5) % 7, i++) if (Math.abs(x + 4 - px) > 22) { R(x, ry - 6, 7, 6, i % 2 ? '#3a6a36' : '#447a3c'); R(x + 1, ry - 7, 5, 1, '#528a44'); R(x + 2, ry - 5, 2, 2, '#2e5a2c'); }   // undergrowth at the trunks' feet
-    for (const [dx, dy, v, fl] of [[-38, -42, 0, true], [10, -44, 2, false]]) { const sw = Math.round(Math.sin(t * 1.1 + dx) * 0.6); img(treeSprite(v, 0), px + dx + sw, ry + dy, 28, 45, fl); }   // two whole trees at the lane's mouth, bigger for being nearer
-    R(px + 22, ry - 18, 2, 18, '#5a3a1e'); R(px + 14, ry - 22, 20, 7, '#8c5a2b'); R(px + 14, ry - 22, 20, 1, '#b07a3e'); drawText(ctx, 'FARM', (px + 16) * u, (ry - 21) * u, '#f5e6c3', u, null); R(px + 31, ry - 20, 2, 3, '#f5e6c3');   // the signpost
+    for (const [dx, dy, v, fl] of [[-38, -42, 0, true], [10, -44, 2, false]]) { const sw = Math.round(Math.sin(t * 1.1 + dx) * 0.6); shade(px + dx + 14, ry + dy + 44, 16); img(treeSprite(v, 0), px + dx + sw, ry + dy, 28, 45, fl); }   // two whole trees at the lane's mouth, bigger for being nearer
+    shade(px + 23, ry, 6); R(px + 22, ry - 18, 2, 18, '#5a3a1e'); R(px + 14, ry - 22, 20, 7, '#8c5a2b'); R(px + 14, ry - 22, 20, 1, '#b07a3e'); drawText(ctx, 'FARM', (px + 16) * u, (ry - 21) * u, '#f5e6c3', u, null); R(px + 31, ry - 20, 2, 3, '#f5e6c3');   // the signpost
     road(ry, 0); R(px - 19, ry, 38, 2, '#a89470'); R(px - 15, ry + 2, 30, 1, '#8f8470');   // Build 578: the lane's dirt spills onto the road's edge
-    R(W * 0.39, ry - 30, 2, 30, '#5c6273'); disc(W * 0.39 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.39 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.39 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign, just past the door (Build 589)
+    shade(Math.round(W * 0.39) + 1, ry, 6); R(W * 0.39, ry - 30, 2, 30, '#5c6273'); disc(W * 0.39 + 1, ry - 32, 5, '#c8553d'); disc(W * 0.39 + 1, ry - 32, 3, '#f5e6c3'); R(W * 0.39 - 1, ry - 33, 5, 2, '#3b2314');   // the stop's sign, just past the door (Build 589)
     // Build 588: what happens: the bus pulls up with its door at the sign; the door folds open; the farmer steps down with
     // the case, then each friend in turn; a thank-you to the door; the door closes and the bus goes, past the lane and
     // away; the ones left look after it, then turn to the lane. From outside only the glass shows, nobody behind it
@@ -294,11 +304,13 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const scroll = lt * 26, gy = Math.round(H * 0.68), wind = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.3) * 0.25;   // Build 591: the ground line higher, so the floor has room
     for (let i = 0; i < 5; i++) R(0, Math.round(i * gy / 5), W, Math.round(gy / 5) + 1, ['#1b3a22', '#20452a', '#275332', '#2f5f3a', '#386b42'][i]);   // Build 590: deeper in the wood
     const thin = Math.max(0, Math.min(1, (lt - 4.5) / 3.5));   // Build 590: the wood thins toward the end: light from the right, growing
-    for (let x = -10, i = 0; x < W + 30; x += 7 + (i * 5) % 7, i++) { const sx = ((x - scroll * 0.25) % (W + 40) + W + 40) % (W + 40) - 20, tw = 2 + (i * 3) % 4, c = ['#1c3620', '#213e25', '#27472b', '#1a3220'][i % 4]; R(sx, 0, tw, gy, c); if (tw > 2) R(sx, 0, 1, gy, '#2d5032'); if (i % 3 === 0) { R(sx - 3, 20 + (i * 11) % 40, 4, 1, c); R(sx + tw - 1, 36 + (i * 17) % 40, 4, 1, c); } }   // Build 576: trunks of different girth, a lit edge, the odd branch
+    for (let i = 0; i < 220; i++) { const sx = ((i * 61 - scroll * 0.15) % (W + 10) + W + 10) % (W + 10) - 5, sy = (i * 37) % gy; R(sx, sy, 2, i % 3 ? 1 : 2, i % 5 < 2 ? '#163020' : i % 5 < 4 ? `rgba(90,150,90,${sy > gy * 0.6 ? 0.18 : 0.1})` : '#2f6a3c'); }   // Build 595: the far canopy mottled, dark and light leaves, so the bands are not slabs
+    for (let x = -10, i = 0; x < W + 30; x += 7 + (i * 5) % 7, i++) { const sx = ((x - scroll * 0.25) % (W + 40) + W + 40) % (W + 40) - 20, tw = 2 + (i * 3) % 4, c = ['#1c3620', '#213e25', '#27472b', '#1a3220'][i % 4]; R(sx, 0, tw, gy, c); if (tw > 2) R(sx, 0, 1, gy, '#2d5032'); if (tw > 2) R(sx + tw - 1, 0, 1, gy, '#142a18'); for (let yy = (i * 7) % 13; yy < gy; yy += 11 + (i % 3) * 5) R(sx, yy, tw, 1, 'rgba(0,0,0,0.16)'); if (i % 3 === 0) { R(sx - 3, 20 + (i * 11) % 40, 4, 1, c); R(sx + tw - 1, 36 + (i * 17) % 40, 4, 1, c); } }   // Build 576: trunks of different girth, a lit edge, the odd branch
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x0 = ((i * 97 - scroll * 0.3) % (W + 80) + W + 80) % (W + 80) - 40; ctx.fillStyle = `rgba(255,240,180,${(0.05 + 0.02 * Math.sin(t * 0.7 + i)).toFixed(3)})`; ctx.beginPath(); ctx.moveTo(x0 * u, 0); ctx.lineTo((x0 + 14) * u, 0); ctx.lineTo((x0 + 44) * u, gy * u); ctx.lineTo((x0 + 30) * u, gy * u); ctx.fill(); } ctx.restore();
     const nearTree = (sx, i, k, dark) => {   // Build 576: a tree at scale k, its crown leaning with the wind, the back row darker and smaller
-      const lean = Math.round(wind * 2 + Math.sin(t * 1.7 + i) * 0.8), tr = dark ? shaded(treeSprite((i * 5) % 3, 0), 'rgba(20,40,24,0.35)') : treeSprite((i * 7) % 3, 0), h = Math.round(32 * k), w = Math.round(20 * k);
+      const lean = Math.round(wind * 2 + Math.sin(t * 1.7 + i) * 0.8), tr0 = treeSprite((i * 7) % 3, 0), tr = dark ? shaded(treeSprite((i * 5) % 3, 0), 'rgba(20,40,24,0.35)') : i % 4 === 1 ? shaded(tr0, 'rgba(255,230,160,0.12)') : i % 4 === 3 ? shaded(tr0, 'rgba(10,30,20,0.14)') : tr0, h = Math.round(32 * k), w = Math.round(20 * k);   // 595: crowns of more than one tint
       ctx.drawImage(tr, 0, 20, 20, 12, Math.round(sx) * u, (gy - h + Math.round(20 * k)) * u, w * u, Math.round(12 * k) * u);
+      { const tx0 = Math.round(sx + 7 * k), tw2 = Math.round(6 * k), ty0 = gy - Math.round(12 * k); for (let yy = (i * 5) % 4; yy < Math.round(12 * k); yy += 3 + (i % 2)) R(tx0 + ((yy * 7 + i) % 3), ty0 + yy, Math.max(2, Math.round(tw2 * 0.5)), 1, 'rgba(0,0,0,0.16)'); if (!dark) R(tx0, ty0, 1, Math.round(12 * k), 'rgba(255,240,200,0.14)'); }   // Build 595: bark across the trunk, a lit edge on the near ones
       ctx.drawImage(tr, 0, 0, 20, 20, Math.round(sx + lean) * u, (gy - h) * u, w * u, Math.round(20 * k) * u);
     };
     for (let x = -30, i = 0; x < W + 40; x += 22 + (i * 7) % 9, i++) nearTree(((x - scroll * 0.45) % (W + 60) + W + 60) % (W + 60) - 30, i + 50, 1.6, true);   // a row behind, smaller and in shade
