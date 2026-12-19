@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 592: the grass bank; no streak down the lane', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes('const gs = scroll * 1.4, gTop = gy + 20;') && it.includes('// the mass, its top uneven') && it.includes('// shade at the roots') && it.includes('a dense back row in shade, then a front row in the light') && it.includes('// flecks and short grass on the moss'), 'mass, blades, light and shade'); assert.ok(!it.includes('// ferns in front, on the near moss'), 'the tufts gone');
+  assert.ok(!it.includes("'#5f8a42' : '#6f9a4c'") && it.includes('the worn crown between them a shade lighter'), 'no green strip down the lane');
+});
 await test('Build 591: the forest floor', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('// Build 591: the floor of the wood') && it.includes("R(0, gy, W, H - gy, '#3e5a2f');") && it.includes('// stones and leaves on the path') && it.includes("roots and tufts at each near trunk's foot"), 'moss, path, litter, roots'); assert.ok(it.includes('py = gy + 9 - PH + 1;') && !it.includes("R(0, gy, W, 3, '#6b4e32')"), 'on the path; the old line gone');
@@ -5574,7 +5579,7 @@ await test('Build 579: a dish is a vessel, a base and toppings: tops from the po
 await test('Build 578: the stop: the lane into the wood, the wood\'s depth', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("const gap = row => [0, 20, 24][row]") && it.includes("tree(0, x, i);\n"), 'the far row runs over the lane'); assert.ok(it.includes('the shade inside the wood') && it.includes("const LANE = ['#6e5538', '#8a6a46', '#a27d50', '#b48a5a']"), 'the shade and the track');
-  assert.ok(it.includes('two wheel ruts, converging') && it.includes('the grass strip down the middle') && it.includes('two whole trees at the lane\'s mouth'), 'the lane\'s parts'); assert.ok(!it.includes('crowns leaning in over the trail') && !it.includes('a narrowing V through the gap'), 'the floating crowns and the dark box gone');
+  assert.ok(it.includes('two wheel ruts, converging') && !it.includes('the grass strip down the middle') /* 592 */ && it.includes('two whole trees at the lane\'s mouth'), 'the lane\'s parts'); assert.ok(!it.includes('crowns leaning in over the trail') && !it.includes('a narrowing V through the gap'), 'the floating crowns and the dark box gone');
   assert.ok(it.includes("Build 578: the lane's dirt spills onto the road's edge"), 'the apron');
 });
 await test('Build 577: the title: one board, a seamless sky, smoke, the farmer waving', async () => {

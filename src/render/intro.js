@@ -247,7 +247,8 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const SKY = SKIES.dawn; ctx.drawImage(skyImage(SKY.bands, W, ry), 0, 0, W * u, ry * u); for (const [k, a] of [[1.9, 0.12], [1.45, 0.2]]) disc(SKY.orbX * W, SKY.orbY, Math.round(SKY.orbR * k), `rgba(255,236,190,${a})`); disc(SKY.orbX * W, SKY.orbY, SKY.orbR, SKY.orb);   // Build 581: first light, the sun low over the wood
     // Build 578: the wood and the lane. Three rows of trees, the far ones hazier and higher; the far row runs over the
     // lane so it goes in under the canopy; the wood's shade behind the trunks so no sky shows through; the lane a dirt
-    // track with wheel ruts, a grass strip and verges, darkening as it goes in; two whole trees at its mouth
+    // track with wheel ruts and verges, darkening as it goes in; two whole trees at its mouth (Build 592: the grass strip
+    // between the ruts went, Cillian: a green streak down the path)
     const gap = row => [0, 20, 24][row], tree = (row, x, i) => { const sw = Math.round(Math.sin(t * 1.3 + i * 0.7) * (row + 1) * 0.4), tr = treeSprite((i * 5 + row) % 3, 0); img(row === 2 ? tr : shaded(tr, row ? 'rgba(170,200,220,0.22)' : 'rgba(170,200,220,0.45)'), x + sw + (i * 3) % 4 - 1, ry - 60 + row * 15 + (i * 7) % 3, 20, 32, !!((i * 3 + row) & 1)); };
     for (let y = ry - 44; y < ry; y++) R(0, y, W, 1, y % 3 ? '#2a452c' : '#2f4d31');   // the shade inside the wood, behind every row
     for (let x = -20, i = 0; x < W + 20; x += 11, i++) tree(0, x, i);
@@ -256,8 +257,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
       const k = (y - (ry - 36)) / 36, w = Math.round(6 + k * 30), c0 = Math.round(px + Math.sin(k * 3) * 3 * (1 - k)), x0 = c0 - (w >> 1), b = Math.min(3, Math.floor(k * 4)), f = k * 4 - b;
       R(x0, y, w, 1, LANE[b]); if (f > 0.6 && b < 3) for (let x = x0 + (y & 1); x < x0 + w; x += 2) R(x, y, 1, 1, LANE[b + 1]);   // the track, dithered from shade to sun
       R(x0 - 2, y, 2, 1, k < 0.4 ? '#3d6a36' : '#4e7f3c'); R(x0 + w, y, 2, 1, k < 0.4 ? '#3d6a36' : '#4e7f3c');   // the verges
-      if (k > 0.3) { const rut = Math.round(w * 0.27); R(c0 - rut, y, 1, 1, RUT[b]); R(c0 + rut, y, 1, 1, RUT[b]); }   // two wheel ruts, converging
-      if (k > 0.45) R(c0 - (k > 0.75 ? 1 : 0), y, k > 0.75 ? 2 : 1, 1, y % 4 ? '#5f8a42' : '#6f9a4c');   // the grass strip down the middle
+      if (k > 0.3) { const rut = Math.round(w * 0.27), rw = k > 0.7 ? 2 : 1; R(c0 - rut - rw + 1, y, rw, 1, RUT[b]); R(c0 + rut, y, rw, 1, RUT[b]); if (k > 0.5 && b < 3) R(c0 - rut + rw, y, 1, 1, LANE[b + 1]); }   // two wheel ruts, converging, wider as they come near, the worn crown between them a shade lighter
       if ((y * 7) % 5 === 0) R(x0 + ((y * 13) % w), y, 1, 1, RUT[b]);   // the odd stone
     }
     for (let row = 1; row < 3; row++) for (let x = -20 + row * 7, i = 0; x < W + 20; x += 11, i++) if (Math.abs(x + 10 - px) >= gap(row)) tree(row, x, i + row * 31);
@@ -318,7 +318,16 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     crew.forEach((_, i) => { const mx = fx - 22 * (i + 1), mf = walking ? Math.floor(lt * 7 + i + 1) % 4 : 0; carry(mate(i, 'right', mf, 'hold'), mx, py, 'right'); });   // Build 341: friends walking in behind
     if (rest) { suitcase(R, fx + 12, py + 14); img(fig('right', 0, lt < 4.2 ? 'bow1' : 'idle'), fx, py); } else carry(fig('right', frame, 'hold'), fx, py, 'right');
     if (lt >= 0.8 && lt < 2.8) caption = 'The letter said an hour\'s walk. It did not say uphill.'; else if (lt >= 5.6 && lt < 7.6) caption = 'And then the trees thinned.';
-    for (let x = -20, i = 0; x < W + 30; x += 13 + (i * 7) % 11, i++) { const sx = ((x - scroll * 1.4) % (W + 40) + W + 40) % (W + 40) - 20, sway = Math.round(wind + Math.sin(t * 2 + i)); for (const [dx, dy] of [[0, 0], [3, -3], [6, -1], [-3, -2]]) R(sx + dx + (dy < -1 ? sway : 0), gy + 19 + dy, 2, 8, i % 2 ? '#3a6c36' : '#497f3a'); }   // ferns in front, on the near moss (Build 591)
+    // Build 592: the grass in front, built the way the grass tutorials build it (Cillian: the grass still isn't good): a
+    // mass with an uneven top first, then blades of different heights and leans drawn into it and above it, then light on
+    // a few tips and shade at the roots. Nothing stands alone on a flat floor; the moss gets flecks and short grass too
+    const gs = scroll * 1.4, gTop = gy + 20;
+    for (let i = 0; i < 70; i++) { const sx = ((i * 41 - fs0) % (W + 10) + W + 10) % (W + 10) - 5, below = i % 5 < 3, sy = below ? gy + 15 + (i * 7) % 5 : gy + (i * 7) % 3; R(sx, sy, 1 + (i & 1), 1, i % 3 ? '#4b6b36' : '#34502a'); if (below && i % 4 === 0) R(sx, sy - 2, 1, 2, '#4b7a3a'); }   // flecks and short grass on the moss
+    for (let x = 0; x < W; x++) { const wx = x + gs, h = 3 + Math.round(Math.sin(wx * 0.23) * 1.5 + Math.sin(wx * 0.071 + 1) * 2 + Math.sin(wx * 0.013) * 1.5); R(x, gTop - h, 1, H - gTop + h, '#2a4a27'); }   // the mass, its top uneven
+    R(0, gTop + 7, W, H - gTop - 7, '#213d21');   // shade at the roots
+    const blade = (sx, h, lean, base, c, tip) => { for (let r = 0; r < h; r++) R(sx + Math.round(lean * r / h), base - r, 1, 1, r < 3 ? '#213d21' : c); if (tip) R(sx + Math.round(lean), base - h, 1, 2, tip); };   // a diagonal stroke, dark at the root
+    for (let pass = 0; pass < 2; pass++) for (let wx = Math.floor(gs) - 6 + pass; wx < gs + W + 8; wx += pass ? 2 : 1) { const j = wx * 7 + pass * 101; if ((j * 13 & 7) < pass + 1) continue; const h = (pass ? 4 : 3) + Math.abs(wx * 7919 + pass * 31) % 7 + Math.round(Math.sin(wx * 0.37) * 1.5 + Math.sin(wx * 0.11 + pass) * 1.5 + 1.5), lean = ((j * 3 & 3) - 1.5) * 1.6, sway = h > 8 ? Math.round(wind + Math.sin(t * 2 + wx)) : 0;
+      blade(Math.round(wx - gs) + (h > 8 ? sway : 0), h, lean, gTop + 8 + (j & 3), pass ? ((j * 7 & 3) ? '#447a38' : '#528a40') : '#2f5a2c', pass && (j * 5 & 7) > 5 && lean > 0 ? '#7cae52' : null); }   // the blades in two passes: a dense back row in shade, then a front row in the light, each its own height and lean; lit tips on the ones leaning to the light
     if (thin > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { ctx.fillStyle = `rgba(255,220,150,${(thin * 0.07).toFixed(3)})`; ctx.fillRect(Math.round(W * (0.45 + i * 0.09)) * u, 0, W * u, H * u); } ctx.restore(); }   // Build 590: the end of the wood, light growing from the right in steps
   }
   ctx.restore();
