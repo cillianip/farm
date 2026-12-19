@@ -1210,15 +1210,11 @@ const EGG = ['..oo..', '.ohwo.', '.ohwo.', 'ohwwwo', 'owwwso', 'owwsso', '.oooo.
 export const eggLook = sp => Math.max(0, ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(sp?.tier));   // Build 502: five looks, the legendary egg its own
 const egg = (P, look, ox, oy) => { grid(P, EGG, EGG_PAL[look], ox, oy); if (look === 1) { P.px(ox + 2, oy + 3, '#6e4626'); P.px(ox + 4, oy + 4, '#6e4626'); P.px(ox + 1, oy + 5, '#6e4626'); } if (look === 3) P.px(ox + 2, oy + 1, '#ffffff'); if (look === 4) { P.px(ox + 2, oy + 1, '#ffffff'); P.px(ox + 4, oy + 3, '#fff0d0'); P.px(ox + 1, oy + 4, '#fff0d0'); } };
 export const eggSprite = (look = 0) => sprite(`egg4:${look}`, 6, 7, P => egg(P, look, 0, 0));
-// Build 605 (Cillian: one egg, and the count says how many): the pocket icon is a single egg at 24 pixels, 14 by 18,
-// the narrow end up, lit from the top left; by the look: speckles, a sheen, a sparkle, as the small egg has
-const EGG1 = ['.....wwww.....', '....hhwwww....', '...hhhwwwww...', '..hhhhwwwwww..', '.whhhhwwwwwww.', '.whhhhwwwwwww.', '.whhhwwwwwwww.', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwws', 'wwwwwwwwwwwwss', 'wwwwwwwwwwwsss', 'wwwwwwwwwwssss', 'wwwwwwwwwsssss', '.wwwwwwwsssss.', '..wwwwwwssss..', '...wwwwssss...', '....wwwsss....'];
-export const henEggIcon = (look = 0) => sprite(`egg-icon7:${look}`, 24, 24, P => {
-  grid(P, EGG1, EGG_PAL[look], 5, 3);
-  if (look === 1) for (const [x, y] of [[4, 6], [9, 5], [6, 9], [11, 10], [3, 12], [8, 13], [12, 7], [6, 15]]) P.px(5 + x, 3 + y, '#6e4626');   // speckled brown
-  if (look >= 3) { P.rect(8, 6, 2, 1, '#ffffff'); P.px(8, 7, '#ffffff'); }   // golden and copper: a sheen
-  if (look === 4) { P.px(15, 12, '#fff0d0'); P.px(16, 11, '#fff0d0'); P.px(16, 13, '#fff0d0'); P.px(17, 12, '#fff0d0'); }   // the copper egg's sparkle
-}, 'own');
+// Build 606 (Cillian: keep the egg as it was): the pocket icon is the 16-pixel trio on straw, as from Build 316
+export const henEggIcon = (look = 0) => sprite(`egg-icon4:${look}`, 16, 16, P => {
+  P.rect(2, 11, 12, 3, '#c9a04a'); P.rect(1, 12, 14, 2, '#a8822e'); for (const x of [2, 5, 9, 12]) P.px(x, 11, '#e6c46a');
+  egg(P, look, 5, 1); egg(P, look, 1, 5); egg(P, look, 9, 5);
+});
 // Build 448: what a fox leaves by the coop (20×11): two broken eggshells and a smear of yolk, feathers about, and a trail
 // of paw prints going off
 export const foxSignSprite = () => sprite('foxsign2', 20, 11, P => {
