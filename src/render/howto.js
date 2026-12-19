@@ -323,7 +323,7 @@ export function drawHow(ctx, card, title, now, lit, fresh = 0) {
     disc(n.x + 1, n.y + 3, r, 'rgba(90,60,20,0.22)'); disc(n.x, n.y, r, '#3b2314'); disc(n.x, n.y, r - 1, ring); disc(n.x, n.y, r - 3, '#ffffff'); disc(n.x, n.y, r - 5, on ? '#fff4cf' : '#f4f6ee');
     if (n.opt) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; R(n.x + Math.cos(a) * (r - 2) - 1, n.y + Math.sin(a) * (r - 2) - 1, 2, 2, '#fdf3d9'); }
     // its picture, stood on the plate
-    const img = n.art(frame), z = n.wide ? 1.35 : n.big ? 3 : 2, w = img.width * z, h = img.height * z, iy = n.y + (n.big ? 21 : 15) - h + (h < 34 ? -(34 - h) / 2 + 2 : 0) + bob;
+    const img = n.art(frame), z = n.wide ? 1.35 : (n.big ? 48 : 32) / img.width, w = img.width * z   /* Build 601: 24 icons at 2x and 1.33x */, h = img.height * z, iy = n.y + (n.big ? 21 : 15) - h + (h < 34 ? -(34 - h) / 2 + 2 : 0) + bob;
     if (n.pair) { const p = n.pair(); ctx.drawImage(p, n.x - 1, Math.round(n.y - 13) + bob, 24, 24); ctx.drawImage(img, n.x - 21, Math.round(n.y - 13) + bob, 28, 28); }
     else ctx.drawImage(img, Math.round(n.x - w / 2), Math.round(iy), w, h);
     if (n.face) { const q = n.big ? 1.4 : 1, fx = n.pair ? n.x - 7 : n.x, fy = n.pair ? n.y + 2 + bob : Math.round(iy) + n.face[1] * z, blink = Math.floor(now / 160) % 22 === 0; for (const s of [-1, 1]) { R(fx + s * 4 * q - 1, fy - 3 + (blink ? 1 : 0), 2 * q, blink ? 1 : 3 * q, '#2a1a12'); if (!blink) R(fx + s * 4 * q - 1, fy - 3, 1, 1, '#ffffff'); R(fx + s * 7 * q - 1, fy + 1, 2 * q, q, '#ff9a8a'); } R(fx - 2, fy + 1, 1, 1, '#2a1a12'); R(fx - 1, fy + 2, 2, 1, '#2a1a12'); R(fx + 1, fy + 1, 1, 1, '#2a1a12'); }

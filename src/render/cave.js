@@ -104,14 +104,13 @@ export const hatchSprite = () => sprite('chatch', 16, 16, P => {
   P.rect(3, 4, 10, 9, OAK); for (let x = 5; x < 13; x += 3) P.rect(x, 4, 1, 9, OAK_LO); P.rect(3, 4, 10, 1, OAK_HI); P.rect(3, 7, 10, 1, '#3a2614'); P.rect(3, 10, 10, 1, '#3a2614');
   P.rect(7, 8, 2, 2, '#3a3f46'); P.px(6, 9, '#3a3f46'); P.px(9, 9, '#3a3f46');
 });
-// a whole wheel as an item icon (16×16)
-// the icon: the block the racks show, bigger: 13/12/11 wide and 4/6/8 tall by firmness, its corners off, a pale top edge
-// (the bloom on soft), a dark foot and a dark shadow under it, the wax band round a hard one, veins on blue
-export const wheelIcon = (look = 'hard') => { const L = normLook(look); return sprite('cwheel' + lookKey(L), 16, 16, P => {
-  const S = WHEEL[L.look] || WHEEL.medium, C = L.blue ? BLUE : S, { w, h } = { soft: { w: 13, h: 4 }, medium: { w: 12, h: 6 }, hard: { w: 11, h: 8 } }[L.look] || { w: 12, h: 6 }, x = Math.floor((16 - w) / 2), top = 13 - h;
-  P.rect(x, 14, w, 1, 'rgba(0,0,0,0.3)'); P.rect(x + 1, 15, w - 2, 1, 'rgba(0,0,0,0.12)');
-  P.rect(x, top + 1, w, h - 2, C.side); P.rect(x + 1, top, w - 2, 1, C.top); P.rect(x + 1, top + h - 1, w - 2, 1, C.lo); P.px(x, top + h - 2, C.lo); P.px(x + w - 1, top + h - 2, C.lo); P.rect(x + 1, top + 1, 1, Math.max(1, h - 3), C.top);
-  if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, w, 2, '#c0392b'); else if (L.look === 'medium' && !L.blue) P.rect(x, top + 2, w, 1, C.rim); else if (L.look === 'soft' && !L.blue) P.rect(x + 1, top, w - 2, 1, '#fffdf6');
-  if (L.ring) P.rect(x, top + (L.look === 'hard' && !L.blue ? 5 : 1), w, 1, L.ring);   // Build 557: a ring round the wheel in the blended colour of what was stirred in (Build 559: below the wax on a hard one, so a red ring is not lost in it)
-  if (L.blue) for (const [vx, vy] of [[2, 1], [5, 2], [8, 1], [3, 4], [7, 4], [10, 3], [5, 5]]) if (vx < w - 1 && vy < h - 1) { P.px(x + vx, top + vy, C.vein); if (vy + 1 < h - 1 && vx + 1 < w - 1) P.px(x + vx + 1, top + vy + 1, C.vein); }
-}); };
+// a whole wheel as an item icon (24, Build 601): a drum 19/18/17 wide and 6/9/12 tall by firmness, its corners off, a
+// lit top face, a shaded far side and foot; the bloom on a soft one, the wax band round a hard one, veins on blue
+export const wheelIcon = (look = 'hard') => { const L = normLook(look); return sprite('cwheel2' + lookKey(L), 24, 24, P => {
+  const S = WHEEL[L.look] || WHEEL.medium, C = L.blue ? BLUE : S, { w, h } = { soft: { w: 19, h: 6 }, medium: { w: 18, h: 9 }, hard: { w: 17, h: 12 } }[L.look] || { w: 18, h: 9 }, x = Math.floor((24 - w) / 2), top = 20 - h;
+  P.rect(x, 21, w, 1, 'rgba(0,0,0,0.3)'); P.rect(x + 1, 22, w - 2, 1, 'rgba(0,0,0,0.12)');
+  P.rect(x, top + 1, w, h - 2, C.side); P.rect(x + 1, top, w - 2, 1, C.top); P.rect(x + 2, top + 1, w - 4, 1, C.top); P.rect(x + 1, top + h - 1, w - 2, 1, C.lo); P.px(x, top + h - 2, C.lo); P.rect(x + w - 1, top + 2, 1, h - 3, C.lo); P.rect(x + 1, top + 2, 1, Math.max(1, h - 4), C.top);
+  if (L.look === 'hard' && !L.blue) { P.rect(x, top + 3, w, 3, '#c0392b'); P.rect(x, top + 3, w, 1, '#d9574a'); P.rect(x, top + 5, w, 1, '#8e2a20'); } else if (L.look === 'medium' && !L.blue) { P.rect(x, top + 3, w, 1, C.rim); P.rect(x, top + 4, w, 1, C.lo); } else if (L.look === 'soft' && !L.blue) { P.rect(x + 1, top, w - 2, 1, '#fffdf6'); P.rect(x + 2, top + 1, w - 4, 1, '#fffdf6'); }
+  if (L.ring) P.rect(x, top + (L.look === 'hard' && !L.blue ? 7 : 2), w, 1, L.ring);   // Build 557: a ring in the blended colour of what was stirred in
+  if (L.blue) for (const [vx, vy] of [[3, 2], [7, 3], [11, 2], [15, 3], [4, 6], [9, 6], [13, 5], [16, 7], [6, 9], [11, 9]]) if (vx < w - 3 && vy < h - 2) { P.rect(x + vx, top + vy, 2, 1, C.vein); P.rect(x + vx + 1, top + vy + 1, 2, 1, C.vein); }
+}, 'own'); };

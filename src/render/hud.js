@@ -226,7 +226,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
     ctx.fillStyle = COL.paperShade; ctx.fillRect(r.x + U, r.y + U, r.w - 2 * U, r.h - 2 * U);
     ctx.fillStyle = sel ? '#fff4d6' : COL.paper; ctx.fillRect(r.x + 2 * U, r.y + 2 * U, r.w - 4 * U, r.h - 4 * U);
     if (it) {
-      const img = itemSprite(it, state.species); if (img) ctx.drawImage(img, r.x + 2 * U, r.y + 2 * U, r.w - 4 * U, r.h - 4 * U);
+      const img = itemSprite(it, state.species); if (img) { if (img.width === 24) ctx.drawImage(img, r.x, r.y, r.w, r.h); else ctx.drawImage(img, r.x + 2 * U, r.y + 2 * U, r.w - 4 * U, r.h - 4 * U); }   /* Build 601: a 24 icon at 2x over the slot, its own margin the inset */
       if (it.kind !== 'tool' && it.qty > 1) text(ctx, String(it.qty), r.x + r.w - 2 * U, r.y + r.h - 4 * U, 7, COL.text, 'right');
       { const L = S.freshLook(it, state.minutes); if (L) { ctx.fillStyle = '#2a1a10'; ctx.fillRect(r.x + 2 * U, r.y + 2 * U, 3 * U, 3 * U); ctx.fillStyle = L.frozen ? '#8fd0f5' : L.f >= 1 ? '#6fae3e' : L.f > 0.6 ? '#e9a93a' : '#c8503a'; ctx.fillRect(r.x + 2.5 * U, r.y + 2.5 * U, 2 * U, 2 * U); } }   // Build 252: how fresh it is (Build 326: a dot in the corner, not a bar; the card says how fresh)
       if (it.kind === 'tool' && it.tool === 'can') {   // water level
