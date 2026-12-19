@@ -66,6 +66,8 @@ export const soupColour = (c, d = 0) => { const [h, s, l] = c || [30, 0.5, 0.5];
 // plain materials (glass, card, paper, steel) and the food in one big area of its own colour; what went in shown as
 // three-pixel pieces; one label on every dish, the farm's: cream paper, a green band, a line of writing
 const LABEL = (P, x, y, w = 10) => { P.rect(x, y, w, 4, '#f5e6c3'); P.rect(x, y, w, 1, '#4a7f3a'); P.rect(x + 2, y + 2, w - 4, 1, '#8a6a3a'); P.rect(x, y + 3, w, 1, '#e4d2aa'); };
+const hashOf = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };   // Build 602: a dish's own number, from what it is
+const shuffled = (arr, seed) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const r = Math.sin(seed * 9973 + i * 131.7) * 43758.5453, j = Math.floor((r - Math.floor(r)) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };   // the places the pieces take, dealt by that number (Cillian: never the same positions)
 const SHADOW = (P, x, w, y = 21) => { P.rect(x, y, w, 1, 'rgba(30,20,10,0.28)'); P.rect(x + 1, y + 1, w - 2, 1, 'rgba(30,20,10,0.12)'); };
 // what went in, as three-pixel pieces: a cube of root or gourd (a lit face, a shaded side), a round piece of fruit, a
 // chunk of meat with its grain, an egg with its yolk, a swirl of cream, specks of grain, flowers with a leaf
@@ -93,7 +95,7 @@ export function jarSprite(colours = null, tops = null) {
     P.rect(7, 2, 10, 3, lid); P.rect(7, 2, 10, 1, lidHi); P.rect(7, 4, 10, 1, lidLo); for (let x = 8; x < 17; x += 2) P.px(x, 3, lidLo);   // the lid, knurled
     P.rect(8, 5, 8, 1, glassLo);   // the neck
     P.rect(7, 6, 10, 15, glassLo); P.rect(6, 7, 12, 13, glassLo); P.rect(7, 7, 10, 13, base); P.rect(8, 6, 8, 1, base); P.rect(7, 20, 10, 1, glassDk); P.rect(16, 7, 1, 13, a ? jamColour(a, -0.07) : glassLo);   // the body, corners off, the far side deeper
-    if (a) { P.rect(8, 6, 8, 1, jamColour(a, 0.1)); P.rect(7, 7, 10, 1, jamColour(a, 0.06)); drawTops24(P, T, base, [[8, 7], [13, 7], [10, 16]], [[11, 8], [15, 9], [9, 17], [14, 17], [8, 10], [16, 11]]); P.rect(9, 8, 2, 1, jamColour(a, 0.22)); }   // the set top, fruit in it, a gleam
+    if (a) { P.rect(8, 6, 8, 1, jamColour(a, 0.1)); P.rect(7, 7, 10, 1, jamColour(a, 0.06)); { const sd = hashOf(`${ckey(a)}:${ckey(b)}:${topsKey(T)}`); drawTops24(P, T, base, shuffled([[8, 7], [13, 7], [8, 16], [13, 16]], sd), shuffled([[11, 8], [15, 9], [9, 17], [14, 17], [8, 10], [16, 11], [12, 16], [10, 18]], sd + 1)); } P.rect(9, 8, 2, 1, jamColour(a, 0.22)); }   // the set top, fruit in it, a gleam
     else P.rect(8, 8, 1, 10, '#ffffff');
     LABEL(P, 7, 11);
     P.rect(7, 8, 1, 3, 'rgba(255,255,255,0.75)'); P.rect(7, 15, 1, 4, 'rgba(255,255,255,0.4)');   // shine down the near edge
@@ -108,7 +110,7 @@ export function tubSprite(colours = null, tops = null) {
     SHADOW(P, 4, 16, 20);
     P.rect(5, 3, 14, 1, edge); P.rect(3, 4, 2, 1, edge); P.rect(19, 4, 2, 1, edge); P.rect(2, 5, 1, 3, edge); P.rect(21, 5, 1, 3, edge);   // the lid's flat round top, its edge
     P.rect(5, 4, 14, 1, top(0.1)); P.rect(3, 5, 18, 3, top(0)); P.rect(5, 4, 3, 1, 'rgba(255,255,255,0.8)'); P.px(8, 4, 'rgba(255,255,255,0.4)');   // the soup through it
-    if (a) { drawTops24(P, T, top(0), [[5, 5], [10, 5], [15, 5]], [[19, 6], [8, 7], [13, 7], [4, 7], [18, 5]]); P.rect(19, 6, 2, 1, soupColour(a, 0.18)); }
+    if (a) { { const sd = hashOf(`${ckey(a)}:${ckey(b)}:${topsKey(T)}`); drawTops24(P, T, top(0), shuffled([[4, 5], [8, 5], [12, 5], [16, 5]], sd), shuffled([[19, 6], [7, 7], [11, 7], [15, 7], [4, 7], [18, 5], [6, 6], [13, 6]], sd + 1)); } P.rect(19, 6, 2, 1, soupColour(a, 0.18)); }
     P.rect(2, 8, 20, 1, rim); P.rect(2, 9, 20, 1, rimLo);   // the lid's rim, pressed on
     P.rect(3, 10, 18, 8, side(0)); P.rect(3, 10, 1, 8, edge); P.rect(20, 10, 1, 8, edge); P.rect(4, 18, 16, 1, edge);   // the short body
     P.rect(4, 10, 1, 8, 'rgba(255,255,255,0.45)'); P.rect(19, 10, 1, 8, 'rgba(0,0,0,0.14)'); P.rect(5, 17, 14, 1, 'rgba(0,0,0,0.1)');
@@ -123,9 +125,12 @@ export function breadSprite(shape = 'loaf', colours = null) {
     const c = tint(a), hi = tint(a, 0.12), hi2 = tint(a, 0.2), lo = tint(a, -0.14), dk = tint(a, -0.24), paper = '#e9dcc0', pl = '#fbf3df', pd = '#c4b08a', fl = f ? tint(f) : null;
     SHADOW(P, 3, 18);
     if (shape === 'loaf') {
-      P.rect(4, 5, 16, 9, c); P.rect(5, 4, 14, 1, c); P.rect(6, 3, 12, 1, c); P.rect(7, 3, 10, 1, hi); P.rect(5, 4, 3, 1, hi); P.rect(4, 5, 1, 8, hi); P.rect(19, 5, 1, 9, lo); P.px(18, 4, lo); P.rect(5, 13, 14, 1, lo);
-      for (const x of [7, 11, 15]) { P.px(x, 5, dk); P.px(x + 1, 4, lo); P.px(x, 6, lo); P.px(x + 2, 4, hi2); P.px(x + 1, 5, hi); }   // the scores, each lit on its far lip
-      if (fl) for (const [x, y] of [[6, 9], [10, 8], [14, 10], [17, 7], [8, 11]]) P.px(x, y, fl);
+      const T = breadTones(colours);   // Build 602 (Cillian: the loaf did not look good): a bloomer, domed at both ends, three slashes across the top opening to the crumb, a dusting of flour
+      P.rect(8, 3, 8, 1, hi); P.rect(6, 4, 12, 1, c); P.rect(5, 5, 14, 1, c); P.rect(4, 6, 16, 7, c); P.rect(5, 13, 14, 1, lo);
+      P.rect(6, 4, 4, 1, hi); P.rect(5, 5, 2, 1, hi); P.rect(4, 6, 1, 4, hi); P.rect(19, 6, 1, 7, lo); P.px(18, 5, lo); P.rect(17, 4, 1, 1, lo); P.rect(4, 10, 1, 3, lo); P.rect(6, 12, 12, 1, lo);
+      for (const x0 of [6, 10, 14]) for (let i = 0; i < 3; i++) { P.px(x0 + i, 4 + i, T.crumb); P.px(x0 + i + 1, 4 + i, dk); P.px(x0 + i, 5 + i, i === 2 ? lo : c); }   // the slashes
+      for (const x of [9, 13, 16]) P.px(x, 3, pl); P.px(7, 4, pl); P.px(11, 5, pl);   // flour
+      if (fl) for (const [x, y] of [[6, 10], [10, 9], [15, 11], [17, 8], [8, 12]]) P.px(x, y, fl);
     } else if (shape === 'rolls') {
       for (const [x, y] of [[3, 7], [13, 7], [8, 3]]) { P.rect(x + 1, y, 6, 1, c); P.rect(x, y + 1, 8, 5, c); P.rect(x + 1, y + 6, 6, 1, lo); P.rect(x + 2, y, 3, 1, hi); P.rect(x, y + 1, 1, 3, hi); P.px(x + 1, y + 1, hi2); P.rect(x + 7, y + 2, 1, 4, lo); P.px(x + 4, y + 2, dk); P.px(x + 4, y + 3, lo); if (fl) { P.px(x + 2, y + 3, fl); P.px(x + 5, y + 4, fl); } }
     } else {
@@ -147,24 +152,25 @@ export function pieSprite(lid = 'closed', colours = null) {
     LABEL(P, 7, 16);
   }, 'own');
 }
-// butter in its paper (24): a block of butter, the paper wrapped round its near end under your label, the far end bare
-// with its lit top face
-export const butterPacketIcon = () => sprite('butter-packet2', 24, 24, P => {
-  const pw = '#f4efe2', pl = '#ffffff', pd = '#cfc6b2', bu = '#f2d36e', buHi = '#fbe6a0', buLo = '#c9a443', buDk = '#a8862e';
+// butter in its paper (24): a block wrapped all round in white paper, the ends folded under, a gold band round the
+// middle under your label (Build 602, Cillian: the bare end stuck out)
+export const butterPacketIcon = () => sprite('butter-packet3', 24, 24, P => {
+  const pw = '#f4efe2', pl = '#ffffff', pd = '#cfc6b2', pdd = '#b5ab96', bu = '#f2d36e', buHi = '#fbe6a0', buLo = '#c9a443';
   SHADOW(P, 4, 16, 17);
-  P.rect(5, 9, 14, 7, bu); P.rect(6, 8, 13, 1, buHi); P.rect(5, 9, 14, 1, buHi); P.rect(18, 9, 1, 7, buLo); P.rect(5, 15, 14, 1, buLo); P.px(18, 15, buDk); P.px(17, 10, buHi);   // the block, lit on top, shaded at its end and foot
-  P.rect(4, 7, 10, 10, pw); P.rect(4, 7, 10, 1, pl); P.rect(4, 16, 10, 1, pd); P.rect(4, 8, 1, 8, pl); P.rect(13, 8, 1, 9, pd); P.px(13, 7, pd); P.rect(12, 8, 1, 8, 'rgba(0,0,0,0.05)');   // the paper round the near end
-  LABEL(P, 5, 10, 8);
+  P.rect(4, 8, 16, 9, pw); P.rect(4, 8, 16, 1, pl); P.rect(4, 16, 16, 1, pd); P.rect(19, 9, 1, 8, pd); P.rect(4, 9, 1, 7, pl);   // the paper, lit on top and the near side
+  P.rect(7, 8, 1, 9, pd); P.rect(16, 8, 1, 9, pd); P.px(5, 10, pd); P.px(6, 9, pd); P.px(5, 14, pd); P.px(6, 15, pd); P.px(18, 10, pdd); P.px(17, 9, pdd); P.px(18, 14, pdd); P.px(17, 15, pdd);   // the folds at each end
+  P.rect(8, 10, 8, 5, bu); P.rect(8, 10, 8, 1, buHi); P.rect(8, 14, 8, 1, buLo);   // the gold band
+  LABEL(P, 8, 11, 8);
 }, 'own');
 // a tub of ice cream (24): a cream tub with a red band and your label, a scoop heaped over the rim in the flavour's
-// colour, a wooden spoon stood in it
+// colour, a drip down the side
 export function iceTubIcon(c = null) {
   return sprite(`icetub2:${ckey(c)}`, 24, 24, P => {
     const ice = c ? tint([c[0], Math.min(0.6, c[1]), 0.8]) : '#f4eee4', iceD = c ? tint([c[0], Math.min(0.6, c[1]), 0.68]) : '#e0d6c4', iceH = c ? tint([c[0], Math.min(0.5, c[1]), 0.9]) : '#fffaf0';
     SHADOW(P, 4, 16);
     P.rect(4, 11, 16, 10, '#f6f2e8'); P.rect(4, 11, 16, 1, '#d8d0c0'); P.rect(19, 12, 1, 9, '#d8d0c0'); P.rect(5, 20, 14, 1, '#cfc6b2'); P.rect(5, 12, 1, 8, '#ffffff'); P.rect(4, 13, 16, 3, '#e2554a'); P.rect(4, 15, 16, 1, '#c03f36');   // the tub, a red band
     P.rect(5, 8, 14, 3, ice); P.rect(6, 6, 12, 2, ice); P.rect(8, 5, 8, 1, ice); P.rect(9, 5, 3, 1, iceH); P.rect(7, 6, 3, 1, iceH); P.px(6, 7, iceH); P.rect(5, 10, 14, 1, iceD); P.rect(17, 7, 2, 3, iceD); P.px(18, 6, iceD); P.px(13, 9, iceD); P.px(11, 7, iceH);   // the scoop, heaped over the rim
-    P.rect(16, 2, 2, 6, '#b8864a'); P.rect(16, 2, 1, 6, '#d8a868'); P.px(17, 2, '#d8a868'); P.rect(15, 6, 1, 2, '#b8864a');   // the spoon's handle, stood in the scoop
+    P.rect(8, 11, 1, 2, ice); P.px(8, 13, iceD); P.px(15, 11, ice);   // Build 602: a drip down the tub (the spoon read as a straw)
     LABEL(P, 7, 16);
   }, 'own');
 }

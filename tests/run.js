@@ -5508,13 +5508,18 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 602: the loaf a bloomer; the drip, not a spoon; butter wrapped round; the pieces dealt by the dish', async () => {
+  const fs = await import('node:fs'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
+  assert.ok(rk.includes('const hashOf = str =>') && rk.includes('const shuffled = (arr, seed) =>') && rk.split('hashOf(`${ckey(a)}:${ckey(b)}:${topsKey(T)}`)').length === 3, 'a jar and a tub deal their places by what they are');
+  assert.ok(rk.includes("const T = breadTones(colours);   // Build 602") && rk.includes('// the slashes') && rk.includes('// flour'), 'the bloomer'); assert.ok(!rk.includes("the spoon's handle") && rk.includes('// Build 602: a drip down the tub'), 'no spoon, a drip'); assert.ok(rk.includes("sprite('butter-packet3', 24, 24") && rk.includes('// the folds at each end'), 'the butter wrapped');
+});
 await test('Build 601: the dishes at 24 pixels, one family: a frame, a shadow, the label, the pieces; the pocket shows them at 2x', async () => {
   const fs = await import('node:fs'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'), how = fs.readFileSync(new URL('../src/render/howto.js', import.meta.url), 'utf8');
   const fam = ['export function jarSprite(', 'export function tubSprite(', 'export function breadSprite(', 'export function pieSprite(', 'export const butterPacketIcon = ', 'export function iceTubIcon('];
   for (const f of fam) { const i = rk.indexOf(f); assert.ok(i > 0, f); const body = rk.slice(i, Math.min(...['\nexport ', '\n// '].map(m => rk.indexOf(m, i + 1)).filter(n => n > 0))); assert.ok(/, 24, 24, P => \{/.test(body), `${f} is 24 by 24`); assert.ok(body.includes('SHADOW(P, '), `${f} stands on a shadow`); assert.ok(body.includes('LABEL(P, '), `${f} carries the label`); assert.ok(body.includes("'own'"), `${f} takes the outline`); }
   assert.ok(cv.includes("sprite('cwheel2' + lookKey(L), 24, 24, P =>") && cv.includes("}, 'own'); };"), 'the cheese wheel at 24, outlined');
   assert.ok(rk.includes("const LABEL = (P, x, y, w = 10) =>") && rk.includes("const SHADOW = (P, x, w, y = 21) =>") && rk.includes('function drawTops24(P, tops, base, chunks, specks)') && !rk.includes('drawWindowTops') && !rk.includes('export function drawTops('), 'the shared pieces; the 16-pixel toppings gone');
-  for (const k of ["jar3:", "tub5:", "bread2${shape}", "pie3${lid}", "'butter-packet2'", "icetub2:"]) assert.ok(rk.includes(k), `a fresh cache key: ${k}`);
+  for (const k of ["jar3:", "tub5:", "bread2${shape}", "pie3${lid}", "'butter-packet3'", "icetub2:"]) assert.ok(rk.includes(k), `a fresh cache key: ${k}`);
   assert.ok(hud.includes('if (img.width === 24) ctx.drawImage(img, r.x, r.y, r.w, r.h);') && how.includes('(n.big ? 48 : 32) / img.width'), 'the pocket at 2x, the how-to scaled by width');
 });
 await test('Build 600: the animals pulled from the opening, maps and all', async () => {
@@ -5602,7 +5607,7 @@ await test('Build 581: the opening close on the farmer first, at first light', a
 });
 await test('Build 580: the tub of 262 again, the toppings in its window', async () => {
   const fs = await import('node:fs'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
-  assert.ok(rk.includes('drawTops24(P, T, top(0), [[5, 5], [10, 5], [15, 5]], [[19, 6], [8, 7], [13, 7], [4, 7], [18, 5]]);'), 'the window shows what went in');   /* 601: at 24 */ assert.ok(rk.includes("P.rect(2, 8, 20, 1, rim); P.rect(2, 9, 20, 1, rimLo);   // the lid's rim, pressed on"), 'the old vessel');
+  assert.ok(rk.includes('drawTops24(P, T, top(0), shuffled([[4, 5], [8, 5], [12, 5], [16, 5]], sd), shuffled(['), 'the window shows what went in');   /* 601: at 24; 602: dealt */ assert.ok(rk.includes("P.rect(2, 8, 20, 1, rim); P.rect(2, 9, 20, 1, rimLo);   // the lid's rim, pressed on"), 'the old vessel');
 });
 await test('Build 579: a dish is a vessel, a base and toppings: tops from the pot, drawn on the tub and the jar', async () => {
   const fs = await import('node:fs'), K = await import('../src/kitchen.js'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), fy = fs.readFileSync(new URL('../src/factory.js', import.meta.url), 'utf8');
