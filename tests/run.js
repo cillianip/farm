@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 609: the roast tied three times, plain on top, fat and marbling on the joint', async () => {
+  const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), roast = JSON.parse(bu.match(/const ROAST24 = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
+  assert.ok(roast.every(r => r.length === 18) && roast.length === 11, '18 by 11'); assert.ok(roast.slice(2, 10).some(r => /c/.test(r.slice(8))) && roast.slice(2, 4).some(r => /m/.test(r.slice(8))), 'marbling and a sheen on the body');
+  assert.ok(bu.includes('609: three plain strings, a fat cap, marbling') && !bu.includes("put(g, x, 0, 't')"), 'the knots gone');
+});
 await test('Build 608: the bones side by side, the mince a heap, the roast plain-ended and knotted', async () => {
   const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8');
   const maps = Object.fromEntries(['BONES24', 'MINCE24', 'ROAST24'].map(k => [k, JSON.parse(bu.match(new RegExp(`const ${k} = (\\[[^\\]]*\\]);`))[1].replace(/'/g, '"'))]));
@@ -5517,7 +5522,7 @@ await test('Build 608: the bones side by side, the mince a heap, the roast plain
   assert.ok(rowsA.some(r => filled(r).length) && rowsB.some(r => filled(r).length) && filled(maps.BONES24[11]).length === 0, 'the bones apart, an empty row between');
   assert.ok(maps.MINCE24.every(r => r.length === 18) && maps.MINCE24[maps.MINCE24.length - 1] === 'RRRRRRRRRRRRRRRRRR' && maps.MINCE24.join('').includes('m') && maps.MINCE24.join('').includes('M'), 'the mince a heap on a flat bottom, strands through it');
   const hs = []; for (let x = 0; x < 18; x++) hs.push(maps.MINCE24.filter(r => r[x] !== '.').length); assert.ok(hs.some((h, i) => i > 0 && i < 17 && h < hs[i - 1] && h < hs[i + 1]), 'lumpy, not a dome');
-  assert.ok(maps.ROAST24.length === 11 && maps.ROAST24[0] === '..........ttt.ttt.' && maps.ROAST24.slice(2, 10).every(r => r[11] === 'T' && r[15] === 'T'), 'two strings through the body, knotted on top');
+  assert.ok(maps.ROAST24.length === 11 && !maps.ROAST24.join('').includes('t') && maps.ROAST24.every(r => r[9] === 'T' && r[12] === 'T' && r[15] === 'T') && maps.ROAST24[0].slice(8, 17).replace(/T/g, 'c') === 'ccccccccc', 'three strings through the body and nothing on top, a cap of fat (609)');
   assert.ok(!maps.ROAST24.slice(3, 8).some(r => r.slice(1, 7).includes('cc')) && maps.ROAST24.slice(3, 8).every(r => r[0] === 'c' || r[0] === 'C'), 'the cut end a rim of fat, single flecks, no rings');
   assert.ok(bu.includes("o: '#fffdf8',"), 'the shine on the bone in the palette');
 });
