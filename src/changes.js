@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 608, lines: ['The chicken bones laid side by side, not crossed; the mince a loose heap; the', "roast's cut end plain and its strings knotted, so they read as string"] },
   { build: 607, lines: ["Beef in the kitchen: mince goes in soup, pie and bread like breast and leg;", "marrow bones make stock like chicken bones and the marrow makes the soup", "creamy. Steak and roast still sell only"] },
   { build: 606, lines: ["The egg icon back as it was, three on straw at 16 pixels; the steak, roast", "and mince drawn smaller in the pocket"] },
   { build: 605, lines: ["No shadows under the pocket icons; one egg, not three in a nest; the roast seen", "from its end, the mince a round heap, the marrow paler, the bird's legs thicker;", "one basket now, five pockets to eight (old big baskets trim to eight)"] },
