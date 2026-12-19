@@ -27,7 +27,7 @@ import { butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile,
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { iceTruckSprite, kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon } from './render/kitchen.js';
-import { stadiumFrontSprite, raceGateSprite, horseSprite, stableSprite, plantSprite, birdCrateSprite, eggLook, cowSprite, barnSprite, bigBarnSprite, solarSprite, batterySprite, cableSprite, desalSprite, cisternSprite, fenceSprite, fenceGateSprite, birdCrateIcon, feederSprite, weedSprite, henSprite, foxSignSprite, birdKey, roosterSprite, chickSprite, coopSprite, eggSprite, EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, coverRailSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite, cupSprite, aleIcon } from './render/sprites.js';
+import { stadiumFrontSprite, raceGateSprite, horseSprite, stableSprite, plantSprite, birdCrateSprite, eggLook, cowSprite, barnSprite, bigBarnSprite, solarSprite, batterySprite, cableSprite, desalSprite, cisternSprite, fenceSprite, fenceGateSprite, birdCrateIcon, feederSprite, weedSprite, henSprite, foxSignSprite, birdKey, roosterSprite, chickSprite, coopSprite, eggSprite, EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, coverRailSprite, palletSprite, contractPalletSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite, cupSprite, aleIcon, footShadow } from './render/sprites.js';
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -2014,14 +2014,14 @@ export class Game {
   drawIceLine(ctx, s, cx, cy, now, drawables, place) {
     const L = s.icecream?.line; if (L?.place !== place || !L.list.length) return; const u = CONFIG.scale, show = S.onShow(s, place, S.storeFreezers), col = n => show.find(f => f.name === n)?.colours?.[0] || null;
     L.list.forEach((c, k) => { const p = S.linePos(s, k, MARKET), pat = S.patienceLeft(s, c), f = Math.floor(now / 650 + k) % 5 === 0 ? 1 : 0;
-      drawables.push({ y: p.y, draw: () => { const X = Math.round(p.x * T) - cx, Y = Math.round(p.y * T) - cy; ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(X - 10, Y + 6, 20, 5); ctx.drawImage(villagerSprite(c.v, 'up', f), X - T / 2, Y - PLAYER_H * u + 3 * u, T, PLAYER_H * u);
+      drawables.push({ y: p.y, draw: () => { const X = Math.round(p.x * T) - cx, Y = Math.round(p.y * T) - cy; footShadow(ctx, X, Y + 3 * u, u); ctx.drawImage(villagerSprite(c.v, 'up', f), X - T / 2, Y - PLAYER_H * u + 3 * u, T, PLAYER_H * u);
         const bw = 12 * u, by = Y - PLAYER_H * u - 2 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(X - bw / 2 - u, by - u, bw + 2 * u, 3 * u); ctx.fillStyle = pat > 0.5 ? '#6ab04c' : pat > 0.25 ? '#e8a33a' : '#d9453d'; ctx.fillRect(X - bw / 2, by, Math.round(bw * pat), u);
         if (!k) { const im = coneSprite(c.want.map(col)), bx = X + 8 * u, byy = by - 6 * u; ctx.fillStyle = '#fffaf0'; ctx.fillRect(bx, byy, 14 * u, 20 * u); ctx.strokeStyle = '#5a4a36'; ctx.lineWidth = u; ctx.strokeRect(bx, byy, 14 * u, 20 * u); ctx.drawImage(im, bx + u, byy + 2 * u, 12 * u, 16 * u); } } }); });
   }
   // Build 452: the store's people: the servers behind the counter, and while it sells, customers waiting in front of it
   pushStore(ctx, s, cx, cy, now, drawables) {
     const S0 = s.icecream?.store; if (!S0?.open) return; const u = CONFIG.scale, open = M.marketOpen(s), C = STORE.counter;
-    const person = (v, x, y, dir, f = 0) => drawables.push({ y, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(x * T) - cx - 10, Math.round(y * T) - cy + 6, 20, 5); ctx.drawImage(villagerSprite(v, dir, f), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } });
+    const person = (v, x, y, dir, f = 0) => drawables.push({ y, draw: () => { footShadow(ctx, Math.round(x * T) - cx, Math.round(y * T) - cy + 3 * u, u); ctx.drawImage(villagerSprite(v, dir, f), Math.round(x * T - T / 2) - cx, Math.round(y * T) - cy - PLAYER_H * u + 3 * u, T, PLAYER_H * u); } });
     if (open) for (let k = 0; k < (S0.servers || 0); k++) person([11, 7, 10][k], 3.5 + k * 3, C - 0.35, 'down');
     if (s.icecream.ups?.storeSeats) { const sellingNow = open && (S0.servers || S.behindCounter(s)) && S.storeTubs(s), sat = sellingNow ? Math.min(4, 1 + Math.floor(S.storeCustomersPerDay(s, false, S.seasonIndex(s)) / 60)) : 0;   // Build 458 (459: sat behind their tables)
       [STORE.x0 + 1.2, STORE.x1 - 3.2].forEach((tx, ti) => this.drawCafeSet(ctx, cx, cy, drawables, tx, STORE.front - 0.1, Math.max(0, Math.min(2, sat - ti * 2)), ti ? [0, 3] : [1, 5])); }
@@ -2233,9 +2233,9 @@ export class Game {
   // stand, and what you bump into, never change.
   drawEmoteBody(ctx, p, px, py, cx, cy, now, E) {
     const u = CONFIG.scale, t = now - E.at, feet = py + PLAYER_H * u, gx = Math.round(p.x * T) - cx, gy = Math.round(p.y * T) - cy + 6;
-    const shadow = w => { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(gx - w / 2, gy, w, 5); };
+    const shadow = w => footShadow(ctx, gx, feet, u, Math.round(w * 0.6));   // Build 594: the pool, narrower when up in the air
     if (E.id === 'sit') { shadow(22); ctx.drawImage(playerRest('sit', p.dir), px, py, T, PLAYER_H * u); return; }   // Build 312: poses of their own
-    if (E.id === 'lie') { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(gx - 11 * u, gy - 2 * u, 22 * u, 5); { const L = p.dir === 'left'; ctx.drawImage(playerRest('lie', p.dir), gx - (L ? 18 : 13) * u, feet - 11 * u, 31 * u, 12 * u); }; return; }
+    if (E.id === 'lie') { footShadow(ctx, gx, gy, u, 24); { const L = p.dir === 'left'; ctx.drawImage(playerRest('lie', p.dir), gx - (L ? 18 : 13) * u, feet - 11 * u, 31 * u, 12 * u); }; return; }
     // Build 319: the goofy ones. at: the farmer drawn moved (dx, dy) and squashed (sq) from where they stand
     const at = (img, dx = 0, dy = 0, sq = 0) => ctx.drawImage(img, px + dx, py + dy + sq, T, PLAYER_H * u - sq), beat = ms => Math.floor(t / ms);
     if (E.id === 'dance') { const b = beat(240); shadow(18); at(playerSprite(b % 2 ? 'right' : 'left', b % 2 ? 1 : 3, b % 4 >= 2 ? 'carry' : 'idle'), 0, t % 240 < 120 ? -2 * u : 0); return; }
@@ -2277,7 +2277,7 @@ export class Game {
   // Build 281: a co-op farmer: the shadow and the figure in their look (Build 283: the look tells them apart, no name tag)
   drawFarmer(ctx, P, cx, cy) {
     const u = CONFIG.scale, frame = P.moving ? Math.floor(P.walkT * 7) % 4 : 0, px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(P.x * T) - cx - 10, Math.round(P.y * T) - cy + 6, 20, 5);
+    footShadow(ctx, Math.round(P.x * T) - cx, Math.round(P.y * T) - cy + 3 * u, u);
     ctx.drawImage(farmerSprite(P.look || 0, P.dir || 'down', frame), px, py, T, PLAYER_H * u);
   }
   // Build 281/289: the others where you are (the farm, the square, the cellar, the Vault or the Exchange)
@@ -2315,7 +2315,7 @@ export class Game {
     {
       const bodyE = E && EMOTE_BY[E.id]?.body && E.id !== 'wave' && !s.forklift?.mounted && !s.carrying && !s.barrow?.held && !p.sit ? E : null;   // Build 310: an emote that moves the whole figure
       if (bodyE) { this.drawEmoteBody(ctx, p, px, py, cx, cy, now, bodyE); return; }
-      if (!p.sit) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5); }
+      if (!p.sit) footShadow(ctx, Math.round(p.x * T) - cx, Math.round(p.y * T) - cy + 3 * CONFIG.scale, CONFIG.scale);
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
       const sipF = act === 'sip' || act === 'ale' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
       const hoeAct = act === 'hoe' || act === 'clear' || act === 'drain' || act === 'wither' || act === 'pull' || act === 'flatten', toolPhase = hoeAct ? Math.floor(this.action.t / (this.action.dur / 3) * 2) % 2 : Math.floor(now / 120) % 2;   // Build 572: the body goes with the tool

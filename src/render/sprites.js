@@ -1717,6 +1717,11 @@ export const playerBob = frame => frame % 2 ? -1 : 0;   // body lifts a pixel mi
 // something; facing down the arm points at the camera so only the hand shows), 'drink' (hands to the mouth),
 // 'plant' (one arm reaching down to the soil).
 export const playerSprite = (dir, frame, pose = 'idle') => farmerSprite(LOOK, dir, frame, pose);   // Build 283: in your chosen look
+// Build 594: the shadow under a figure's feet, in the game and the opening (Cillian: a player shadow). The old one was a
+// 20-by-5 screen-pixel bar that sat behind the feet, so it hardly showed. This is a pool round the feet line: four
+// game-pixel rows, wider and darker in the middle, narrower and fainter at the ends. X: the figure's middle and fb: its
+// feet line, both in screen pixels; w: the pool's width in game pixels
+export function footShadow(ctx, X, fb, u, w = 12) { const hw = Math.round(w / 2) * u, nw = Math.max(u, Math.round(w / 2 - 2) * u); ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(X - nw, fb - 2 * u, 2 * nw, u); ctx.fillRect(X - nw, fb + u, 2 * nw, u); ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(X - hw, fb - u, 2 * hw, 2 * u); }
 // Build 281/283: co-op farmers. Eight looks (shirt, overalls, hat, skin), one each: nobody shares a look in a game, so you
 // can tell who is who across the field without a name over anyone's head. Your look is yours, on your own farm too.
 const FARMER_LOOKS = [

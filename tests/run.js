@@ -5508,6 +5508,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 594: the shadow under the feet, in the game and the opening; the deer on the path', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), { footShadow } = await import('../src/render/sprites.js');
+  const calls = []; const ctx = { fillRect: (...a) => calls.push([ctx.fillStyle, ...a]), fillStyle: '' }; footShadow(ctx, 100, 200, 4);
+  assert.deepStrictEqual(calls, [['rgba(0,0,0,0.1)', 84, 192, 32, 4], ['rgba(0,0,0,0.1)', 84, 204, 32, 4], ['rgba(0,0,0,0.2)', 76, 196, 48, 8]], 'a pool of four rows round the feet line');
+  assert.ok(!game.includes("ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5)") && !game.includes("ctx.fillRect(X - 10, Y + 6, 20, 5)") && game.split('footShadow(').length >= 7, 'the old bars gone from the player, the co-op farmers, the villagers, the emotes');
+  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes("c = '#6b4a2e', leg = run > 0") && it.includes('shade(dx0 + 5, gy + 13, 12);'), 'the opening: shadows under the figures and the deer, the deer in its colours');
+});
 await test('Build 593: the bank is blades all the way down', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('for (let row = 0, rb = gTop + 8; rb - 12 < H; row++, rb += 6)') && it.includes('// Build 593: the whole bank is blades') && it.includes('a dense back row in shade, then a front row in the light'), 'rows of blades to the bottom');
@@ -5523,7 +5530,7 @@ await test('Build 591: the forest floor', async () => {
 });
 await test('Build 590: the forest shot; the case in the hand', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes("const carry = (im, x, y, dir) => { img(im, x, y); suitcase(R, dir === 'left' ? x - 6 : x + (dir === 'up' ? 11 : 10), y + 13); };") && it.includes("const mate = (i, dir, frame, pose = 'idle')"), 'the carry helper, the hold pose'); assert.ok(!it.includes("suitcase(R, x + (dir === 'up' ? 11 : 10), ry - 9)") && !it.includes("suitcase(R, fx + 10, gy - 9)"), 'the old floating cases gone');
+  assert.ok(it.includes("const carry = (im, x, y, dir) => { shade(x + 8, y + PH); img(im, x, y); suitcase(R, dir === 'left' ? x - 6 : x + (dir === 'up' ? 11 : 10), y + 13); };") /* 594: the shadow */ && it.includes("const mate = (i, dir, frame, pose = 'idle')"), 'the carry helper, the hold pose'); assert.ok(!it.includes("suitcase(R, x + (dir === 'up' ? 11 : 10), ry - 9)") && !it.includes("suitcase(R, fx + 10, gy - 9)"), 'the old floating cases gone');
   assert.ok(it.includes('const thin = Math.max(0, Math.min(1, (lt - 4.5) / 3.5));') && it.includes('const rest = lt >= 3 && lt < 4.6') && it.includes('a deer on the path ahead, some mornings') && it.includes('mist on the floor of the wood') && it.includes("caption = 'And then the trees thinned.'"), 'the forest beats');
 });
 await test('Build 589: the front wheel behind the door; the stop opened out', async () => {
