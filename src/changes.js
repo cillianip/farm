@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 600, lines: ["The opening's animals are gone: no deer on the path, nothing dashing across,", "no hare on the road"] },
   { build: 599, lines: ["The opening's animals again: shorter, deeper bodies, eyes you can see, the", "hare's ears up when it runs"] },
   { build: 598, lines: ["The opening's fox, hare and deer redrawn: a fox with four legs, a brush and", "a white bib; a hare with a face; the deer's neck down to the grass"] },
   { build: 597, lines: ["The opening's animals drawn properly: a deer that grazes, looks up and bolts;", "a hare or a fox that dashes across the path some mornings, just because"] },

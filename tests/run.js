@@ -5508,42 +5508,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
-await test('Build 599: the animals in proportion: no body longer than twice its depth; the eye two by two', async () => {
-  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  for (const [name, h] of [['DEER', 26], ['HARE', 16], ['FOX', 17]]) {
-    const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)), rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1));
-    for (let f = 0; f < rows.length / h; f++) {
-      const fr = rows.slice(f * h, f * h + h), body = fr.filter(r => (r.match(/l/g) || []).length >= 4 || (r.match(/k/g) || []).length >= 4);   /* the rows with the lit back or the shaded belly: the trunk */
-      const top = fr.indexOf(body[0]), bot = fr.indexOf(body[body.length - 1]), depth = bot - top + 1, belly = fr.slice().sort((p, q) => (q.match(/k/g) || []).length - (p.match(/k/g) || []).length)[0], len = Math.max(...belly.split(/[^fklp]+/).map(r => r.length));   /* the trunk's length: the longest run of coat on the belly row, where the neck and the legs do not reach */
-      if (name !== 'HARE') assert.ok(len <= depth * (f === 0 ? 2.4 : 3.2), `${name} ${f}: trunk ${len} long for ${depth} deep`);   /* standing within 2.4 to 1, a gallop stretches further; the hare is a ball, not a trunk */
-      const e = fr.flatMap((r, y) => [...r].map((c, x) => c === 'e' ? y * 100 + x : null).filter(v => v !== null)); assert.strictEqual(e.length, 3, `${name} ${f}: the eye is three dark pixels`); assert.ok(e.includes(e[0] + 100) && e.includes(e[0] + 99), `${name} ${f}: an L of dark under the glint`);
-    }
-  }
-});
-await test('Build 598: the animals redrawn from the silhouette out: four legs each, a head with an eye set in from the edge', async () => {
-  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  for (const [name, h] of [['DEER', 26], ['HARE', 16], ['FOX', 17]]) {
-    const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)), rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1));
-    for (let f = 0; f < rows.length / h; f++) {
-      const fr = rows.slice(f * h, f * h + h), feet = fr.filter(r => /s/.test(r)).pop();
-      assert.ok(feet && (feet.match(/s+|o{2}/g) || []).length >= (f === 0 ? name === 'HARE' ? 1 : 4 : 2), `${name} ${f}: legs you can count`);   /* four feet apart when standing, the sat hare on its one long foot, two pairs at least in a gallop */
-      const eyes = fr.flatMap((r, y) => [...r].map((c, x) => c === 'e' ? [x, y] : null).filter(Boolean)); assert.strictEqual(eyes.length, 3, `${name} ${f}: one eye, two by two with its glint`);   /* 599 */
-      const [ex, ey] = eyes[0]; assert.ok(fr[ey][ex - 1] === 'w' && fr[ey][ex + 1] !== 'o' && fr[ey - 1][ex] !== '.', `${name} ${f}: the eye set in the head with its glint, not on the edge`);
-      assert.ok(fr.some(r => r.includes('w')), `${name} ${f}: a white mark`);
-    }
-  }
-  assert.ok(it.includes('foxSprite(1 + Math.floor(lt * 10) % 2)') && it.includes('gy + 13 - 26 + lift - hop') && it.includes('img(sp, hx, hy - 14 - bob)') && it.includes('fy - sp.height + 1 - bob'), 'the opening fitted to the new sizes');
-});
-await test('Build 597: the animals as sprites; a deer that grazes and bolts; something rushing by', async () => {
+await test('Build 600: the animals pulled from the opening, maps and all', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  for (const [name, w, h, n] of [['DEER', 28, 26, 4], ['HARE', 18, 16, 3], ['FOX', 27, 17, 3]]) { const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)); assert.ok(m, name); const rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1)); assert.ok(rows.every(r => r.length === w), `${name}: rows ${w} wide`); assert.strictEqual(rows.length, h * n, `${name}: ${n} frames of ${h} rows`); }   /* 598: the sizes */
-  assert.ok(sp.includes('export function deerSprite(frame)') && sp.includes('export function hareSprite(frame)') && sp.includes('export function foxSprite(frame)'), 'the three sprites');
-  assert.ok(it.includes('const rush = (k, front) =>') && it.includes('rush(0, false);') && it.includes('rush(1, true);') && it.includes('fr = run > 0 ? 2 + Math.floor(lt * 9) % 2 : lt < 2.4 ? 1 : 0') && it.includes('sp = hareSprite(1 + Math.floor(lt * 12) % 2), bob'), 'the deer grazes, looks up, bolts; rushes behind and in front; the road hare a sprite');
+  for (const k of ['deerSprite', 'hareSprite', 'foxSprite', 'const rush =', 'rush(0, false)', 'rush(1, true)', 'chance(9) < 0.5']) assert.ok(!it.includes(k), `${k} gone from the opening`);
+  for (const k of ['const DEER', 'const HARE', 'const FOX', 'export function deerSprite', 'export function hareSprite', 'export function foxSprite']) assert.ok(!sp.includes(k), `${k} gone from the sprites`);
+  assert.ok(it.includes("birdSprite } from './sprites.js';") && it.includes('the deer and the rushing hare and fox are pulled'), 'the import trimmed, the note left');
 });
 await test('Build 596: the forest in depth; the deer a deer', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes('const nearTree = (sx, i, k, dark, base = gy) =>') && it.includes("R(0, gy - 14, W, 14, '#2a4426');") && it.includes('i + 50, 1.6, true, gy - 8);') && it.includes('// mist between the rows') && it.includes("'rgba(150,180,170,0.2)')"), 'three ground lines, haze, mist');
-  assert.ok(it.includes('img(deerSprite(fr)'), 'a deer');   /* 597: a sprite */
+  assert.ok(!it.includes('deerSprite'), 'no deer');   /* 600: pulled */
 });
 await test('Build 595: the checklist pass over the opening', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -5555,7 +5529,7 @@ await test('Build 594: the shadow under the feet, in the game and the opening; t
   const calls = []; const ctx = { fillRect: (...a) => calls.push([ctx.fillStyle, ...a]), fillStyle: '' }; footShadow(ctx, 100, 200, 4);
   assert.deepStrictEqual(calls, [['rgba(0,0,0,0.1)', 84, 192, 32, 4], ['rgba(0,0,0,0.1)', 84, 204, 32, 4], ['rgba(0,0,0,0.2)', 76, 196, 48, 8]], 'a pool of four rows round the feet line');
   assert.ok(!game.includes("ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5)") && !game.includes("ctx.fillRect(X - 10, Y + 6, 20, 5)") && game.split('footShadow(').length >= 7, 'the old bars gone from the player, the co-op farmers, the villagers, the emotes');
-  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes('shade(dx0 + 13, gy + 13, 22); img(deerSprite(fr)') /* 597, 598 */, 'the opening: shadows under the figures and the deer, the deer in its colours');
+  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);'), 'the opening: shadows under the figures');   /* 600: the deer pulled */
 });
 await test('Build 593: the bank is blades all the way down', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -5573,7 +5547,7 @@ await test('Build 591: the forest floor', async () => {
 await test('Build 590: the forest shot; the case in the hand', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   assert.ok(it.includes("const carry = (im, x, y, dir) => { shade(x + 8, y + PH); img(im, x, y); suitcase(R, dir === 'left' ? x - 6 : x + (dir === 'up' ? 11 : 10), y + 13); };") /* 594: the shadow */ && it.includes("const mate = (i, dir, frame, pose = 'idle')"), 'the carry helper, the hold pose'); assert.ok(!it.includes("suitcase(R, x + (dir === 'up' ? 11 : 10), ry - 9)") && !it.includes("suitcase(R, fx + 10, gy - 9)"), 'the old floating cases gone');
-  assert.ok(it.includes('const thin = Math.max(0, Math.min(1, (lt - 4.5) / 3.5));') && it.includes('const rest = lt >= 3 && lt < 4.6') && it.includes('a deer on the path ahead, some mornings') && it.includes('mist on the floor of the wood') && it.includes("caption = 'And then the trees thinned.'"), 'the forest beats');
+  assert.ok(it.includes('const thin = Math.max(0, Math.min(1, (lt - 4.5) / 3.5));') && it.includes('const rest = lt >= 3 && lt < 4.6') && it.includes('mist on the floor of the wood') && it.includes("caption = 'And then the trees thinned.'"), 'the forest beats');
 });
 await test('Build 589: the front wheel behind the door; the stop opened out', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -5587,11 +5561,11 @@ await test('Build 588: the stop: pull up, the door, the step-off one by one, the
 await test('Build 587: small chances in the opening, seeded once per new farm', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(game.includes("this.intro = { t: 0, cap: '', seed: Math.random() }") && game.includes('this.crewLooks(), this.intro.seed)'), 'the seed, drawn once and passed');
-  assert.ok(it.includes('crew = [], seed = 0.37) {') && it.includes('const chance = k =>'), 'chance from the seed'); for (const k of ['a cloud\'s shadow crossing the fields', 'a pothole, some mornings', 'a hare across the road ahead of the bus', 'the flock early or late, or not at all', 'when the letter comes out varies']) assert.ok(it.includes(k), k);
+  assert.ok(it.includes('crew = [], seed = 0.37) {') && it.includes('const chance = k =>'), 'chance from the seed'); for (const k of ['a cloud\'s shadow crossing the fields', 'a pothole, some mornings', 'the flock early or late, or not at all', 'when the letter comes out varies']) assert.ok(it.includes(k), k);
 });
 await test('Build 586: real birds, no face at the window', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes('birdSprite, deerSprite, hareSprite, foxSprite } from') /* 597 */ && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
+  assert.ok(it.includes("birdSprite } from './sprites.js';") /* 600 */ && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
 });
 await test('Build 585: the bus\'s wheel arches; the figures in the windows down to the sill', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
