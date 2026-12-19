@@ -37,6 +37,10 @@ export function ownOutline(ctx, w, h) {
   const clear = (x, y) => d[(y * w + x) * 4 + 3] === 0;   // Build 571: the line goes only on empty pixels, never over a soft drop shadow
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (clear(x, y) && (solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1))) ctx.fillRect(x, y, 1, 1);
 }
+// Build 603: the two marks every 24-pixel icon shares (the dishes since 601, the raw goods since 603): the farm's label,
+// cream paper with a green band and a line of writing; and the soft two-row shadow the thing stands on
+export const LABEL = (P, x, y, w = 10) => { P.rect(x, y, w, 4, '#f5e6c3'); P.rect(x, y, w, 1, '#4a7f3a'); P.rect(x + 2, y + 2, w - 4, 1, '#8a6a3a'); P.rect(x, y + 3, w, 1, '#e4d2aa'); };
+export const SHADOW = (P, x, w, y = 21) => { P.rect(x, y, w, 1, 'rgba(30,20,10,0.28)'); P.rect(x + 1, y + 1, w - 2, 1, 'rgba(30,20,10,0.12)'); };
 export function makeCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;

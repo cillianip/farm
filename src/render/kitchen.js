@@ -1,7 +1,7 @@
 // The kitchen's art (Build 242): quarry-tile floor, the iron range with its copper pot, jam jars under your label, the
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
 import { wheelIcon, cshelfSprite } from './cave.js';   // Build 436
-import { pixelDrawer, makeCanvas, hsl, ownOutline } from './palette.js';
+import { pixelDrawer, makeCanvas, hsl, ownOutline, LABEL, SHADOW } from './palette.js';   /* 603: the label and shadow shared */
 import { drawText } from './font.js';
 import { roadSignSprite } from './sprites.js';
 import { produceSprite } from './crops.js';
@@ -64,11 +64,10 @@ export const soupColour = (c, d = 0) => { const [h, s, l] = c || [30, 0.5, 0.5];
 // grid shows crisp at 2x in the pocket). The family's rules: a 24 frame with the thing inside 2 px of its edge, standing
 // on a soft shadow; light from the top left (a lit top and near edge, a shaded far edge and underside); the vessel in
 // plain materials (glass, card, paper, steel) and the food in one big area of its own colour; what went in shown as
-// three-pixel pieces; one label on every dish, the farm's: cream paper, a green band, a line of writing
-const LABEL = (P, x, y, w = 10) => { P.rect(x, y, w, 4, '#f5e6c3'); P.rect(x, y, w, 1, '#4a7f3a'); P.rect(x + 2, y + 2, w - 4, 1, '#8a6a3a'); P.rect(x, y + 3, w, 1, '#e4d2aa'); };
+// three-pixel pieces; one label on every dish, the farm's: cream paper, a green band, a line of writing (LABEL and
+// SHADOW live in palette.js since Build 603, shared with the raw goods)
 const hashOf = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };   // Build 602: a dish's own number, from what it is
 const shuffled = (arr, seed) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const r = Math.sin(seed * 9973 + i * 131.7) * 43758.5453, j = Math.floor((r - Math.floor(r)) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };   // the places the pieces take, dealt by that number (Cillian: never the same positions)
-const SHADOW = (P, x, w, y = 21) => { P.rect(x, y, w, 1, 'rgba(30,20,10,0.28)'); P.rect(x + 1, y + 1, w - 2, 1, 'rgba(30,20,10,0.12)'); };
 // what went in, as three-pixel pieces: a cube of root or gourd (a lit face, a shaded side), a round piece of fruit, a
 // chunk of meat with its grain, an egg with its yolk, a swirl of cream, specks of grain, flowers with a leaf
 function drawTops24(P, tops, base, chunks, specks) {
@@ -284,12 +283,16 @@ export function sugarWorksSprite(fill = 0, sack = 0, on = false) {
   }, 'own');
 }
 // a bag of sugar (16×16): white crystals heaped in a paper bag
+// Build 603: the raw goods at 24 pixels, to the dishes' rules (Cillian: the detailed things at 24, the rest stay 16).
+// Sugar: a sealed white paper bag, the top folded over, the farm's label, a few grains spilt at its foot
 export function sugarIcon() {
-  return sprite('sugar', 16, 16, P => {
-    P.rect(4, 6, 8, 9, '#e9dcc0'); P.rect(4, 6, 8, 1, '#fbf3df'); P.rect(11, 7, 1, 8, '#c9b38a'); P.rect(4, 14, 8, 1, '#c9b38a');
-    P.rect(3, 4, 10, 3, '#fbf8f0'); P.rect(5, 3, 6, 1, '#ffffff'); P.px(4, 4, '#ffffff'); P.px(9, 5, '#e6eef2'); P.px(6, 5, '#e6eef2');
-    P.rect(5, 9, 6, 3, '#4a7f3a'); P.rect(6, 10, 4, 1, '#fbf3df');   // the label
-  });
+  return sprite('sugar2', 24, 24, P => {
+    SHADOW(P, 5, 14);
+    P.rect(5, 8, 14, 13, '#f1ece0'); P.rect(5, 8, 1, 13, '#fdfbf6'); P.rect(17, 9, 2, 12, '#cfc4ad'); P.rect(18, 9, 1, 12, '#bfb49c'); P.rect(6, 20, 12, 1, '#cfc4ad');   // the bag, lit left, shaded right
+    P.rect(7, 5, 10, 1, '#e4dccb'); P.rect(6, 6, 12, 1, '#e4dccb'); P.rect(5, 7, 14, 2, '#dcd3bf'); P.rect(7, 5, 10, 1, '#f5f0e6'); P.rect(5, 8, 14, 1, '#b8ad94');   // the top folded over, its crease
+    LABEL(P, 7, 12); P.rect(5, 17, 12, 2, '#9ec0dc'); P.rect(5, 17, 1, 2, '#b8d4ea');   // the label, a blue band under it (so it is not the flour sack at 2x)
+    P.px(3, 20, '#ffffff'); P.px(20, 20, '#ffffff'); P.px(21, 19, '#e6eef2'); P.px(2, 19, '#e6eef2');   // grains spilt
+  }, 'own');
 }
 // ---------- the bakery (Build 248) ----------
 const tint = (c, dl = 0) => hsl(c[0], c[1], Math.max(0.08, Math.min(0.97, c[2] + dl)));
@@ -381,7 +384,14 @@ export function churnSprite(milk = false, made = false, frame = 0) {
   }, 'own');
 }
 // Build 363: a block of butter (unwrapped), a packet of it (wrapped in paper under your label), and the paper
-export const butterIcon = () => sprite('butter-block', 16, 16, P => { P.rect(2, 7, 12, 6, '#f0cf6a'); P.rect(2, 7, 12, 1, '#fbe6a0'); P.rect(2, 12, 12, 1, '#c9a443'); P.rect(13, 7, 1, 6, '#d8b450'); P.rect(9, 7, 1, 6, '#e2bf58'); P.rect(1, 13, 14, 1, 'rgba(40,30,15,0.25)'); });
+// Build 603: the plain block of butter (the packet is its own icon): a pat on a sheet of paper, the top lit, the far
+// side shaded, one cut through it
+export const butterIcon = () => sprite('butter-block2', 24, 24, P => {
+  SHADOW(P, 3, 18);
+  P.rect(3, 13, 18, 8, '#fbf8ef'); P.rect(3, 13, 18, 1, '#ffffff'); P.rect(3, 20, 18, 1, '#e0dacb'); P.rect(20, 14, 1, 7, '#e8e2d2');   // the paper
+  P.rect(5, 9, 13, 8, '#f0cf6a'); P.rect(5, 7, 13, 2, '#fbe6a0'); P.rect(18, 8, 2, 1, '#e2bf58'); P.rect(18, 9, 2, 8, '#c9a443'); P.rect(5, 9, 13, 1, '#f6dc84'); P.rect(5, 7, 1, 10, '#f8dc80'); P.rect(6, 16, 12, 1, '#d8b450');   // the block: top, front, far side
+  P.rect(12, 7, 1, 10, '#e2bf58'); P.px(12, 7, '#f0cf6a');   // the cut
+}, 'own');
 export const bpaperIcon = () => sprite('butter-paper', 16, 16, P => { for (let i = 0; i < 3; i++) { P.rect(3 - i, 5 + i * 2, 11, 5, i === 2 ? '#fbf8ef' : '#e8e2d2'); P.rect(3 - i, 5 + i * 2, 11, 1, '#ffffff'); } P.rect(4, 11, 6, 1, '#d6b45a'); });
 // The yeast crock (16×18): a salt-glazed stoneware jar with a cloth over it. stage empty / fruit / pulp / ferment / strain / live; fill 0..3; frame bubbles
 export function crockSprite(stage = 'empty', fill = 0, frame = 0) {
@@ -434,23 +444,40 @@ export function ovenSprite(heat = 0, bread = null, burnt = false, pie = null) {
 }
 // breads (16×16) in a paper bag under your label. colours: [crust, fleck of what is in it]
 // flour (16×16): a tied cotton sack, a scoop of it showing in its own colour
+// Build 603: flour: an open cloth sack with its top rolled down, the flour heaped in it in the grain's own colour, a
+// seam up the side, the farm's label
 export function flourIcon(c = [38, 0.5, 0.85]) {
-  return sprite('flour' + ckey(c), 16, 16, P => {
-    P.rect(3, 6, 10, 9, '#e6dcc6'); P.rect(3, 6, 1, 8, '#f8f2e4'); P.rect(12, 7, 1, 8, '#bfb293'); P.rect(3, 14, 10, 1, '#bfb293');
-    P.rect(2, 4, 12, 3, '#d8ccb0'); P.rect(3, 3, 10, 3, tint(c)); P.rect(5, 2, 6, 1, tint(c, 0.06)); P.px(4, 3, tint(c, 0.1)); P.px(10, 4, tint(c, -0.08));
-    P.rect(5, 9, 6, 4, tint(c, -0.12)); P.rect(5, 9, 6, 1, tint(c, -0.2)); P.px(8, 10, '#5f3b1a'); P.px(7, 11, '#5f3b1a'); P.px(9, 11, '#5f3b1a'); P.px(8, 12, '#5f3b1a');   // an ear of grain
-  });
+  return sprite('flour2' + ckey(c), 24, 24, P => {
+    SHADOW(P, 4, 16);
+    P.rect(4, 11, 16, 10, '#e6dcc6'); P.rect(4, 11, 1, 10, '#f8f2e4'); P.rect(18, 11, 2, 10, '#bfb293'); P.rect(19, 11, 1, 10, '#ab9e80'); P.rect(5, 20, 14, 1, '#bfb293');   // the sack
+    for (let y = 12; y < 20; y += 2) P.px(6, y, '#d5c9ad');   // the seam
+    P.rect(3, 8, 18, 3, '#d8ccb0'); P.rect(3, 8, 18, 1, '#efe6d2'); P.rect(3, 10, 18, 1, '#bfb293'); P.rect(19, 9, 2, 1, '#bfb293');   // the cuff, rolled down
+    P.rect(5, 6, 14, 2, tint(c)); P.rect(7, 5, 10, 1, tint(c, 0.04)); P.rect(9, 4, 6, 1, tint(c, 0.08)); P.px(8, 5, tint(c, 0.12)); P.px(10, 4, tint(c, 0.12)); P.rect(15, 7, 4, 1, tint(c, -0.08)); P.px(18, 6, tint(c, -0.08));   // the flour, heaped
+    LABEL(P, 7, 14);
+    P.px(2, 20, tint(c)); P.px(21, 19, tint(c));   // a dusting
+  }, 'own');
 }
+// Build 603: yeast: a glass jar of live culture, bubbles in it, a cloth over the mouth tied with string, the farm's label
 export function yeastIcon() {
-  return sprite('yeast', 16, 16, P => {
-    P.rect(4, 3, 8, 2, '#b98a5a'); P.rect(4, 3, 8, 1, '#dcb384'); P.rect(3, 5, 10, 10, '#8fb3c0'); P.rect(4, 5, 8, 9, '#f1e3bd'); P.rect(4, 5, 8, 3, '#faf3de'); P.px(5, 6, '#d9c592'); P.px(9, 7, '#d9c592'); P.px(7, 9, '#fffaf0'); P.px(10, 11, '#fffaf0'); P.px(5, 12, '#d9c592'); P.px(8, 12, '#d9c592'); P.px(4, 6, '#ffffff'); P.px(4, 7, '#ffffff');
-  });
+  return sprite('yeast2', 24, 24, P => {
+    SHADOW(P, 6, 12);
+    P.rect(6, 9, 12, 12, '#d8ecf2'); P.rect(7, 12, 10, 9, '#f1e3bd'); P.rect(7, 12, 10, 2, '#faf3de');   // the glass, the culture in it
+    P.rect(6, 9, 1, 12, '#eef8fb'); P.rect(17, 9, 1, 12, '#8fb3c0'); P.rect(7, 20, 10, 1, '#c9b98a'); P.px(7, 10, '#ffffff'); P.px(7, 11, '#ffffff');   // the lit edge, the shaded edge, a shine
+    P.px(10, 12, '#fffaf0'); P.px(14, 13, '#fffaf0'); P.px(8, 19, '#fffaf0'); P.px(15, 18, '#fffaf0'); P.px(12, 19, '#fffaf0'); P.px(9, 13, '#d9c592'); P.px(13, 18, '#d9c592');   // bubbles
+    P.rect(5, 6, 14, 3, '#efe6d2'); P.rect(5, 6, 14, 1, '#fbf6e8'); P.px(5, 9, '#dccfb0'); P.px(18, 9, '#dccfb0'); P.px(11, 9, '#dccfb0'); P.rect(5, 8, 14, 1, '#a0432f'); P.px(19, 9, '#a0432f'); P.px(20, 10, '#a0432f');   // the cloth, its string and tail
+    LABEL(P, 7, 14);
+  }, 'own');
 }
+// Build 603: salt: a round blue card drum with a steel cap and a pour spout, its own white label (bought in, so not
+// the farm's), grains spilt at its foot
 export function saltIcon() {
-  return sprite('salt', 16, 16, P => {
-    P.rect(4, 4, 8, 11, '#3f5f8a'); P.rect(4, 4, 2, 11, '#6a8ab8'); P.rect(11, 4, 1, 11, '#2a4266'); P.rect(4, 2, 8, 2, '#cfd6e0'); P.rect(4, 2, 8, 1, '#ffffff'); P.rect(7, 1, 3, 1, '#8b93a6');
-    P.rect(5, 7, 6, 5, '#f6f1e4'); P.rect(6, 8, 4, 1, '#3f5f8a'); P.rect(6, 10, 4, 1, '#3f5f8a'); P.px(13, 13, '#ffffff'); P.px(14, 14, '#e6eef2'); P.px(13, 14, '#ffffff'); P.px(2, 14, '#ffffff');
-  });
+  return sprite('salt2', 24, 24, P => {
+    SHADOW(P, 6, 12);
+    P.rect(6, 5, 12, 16, '#3f5f8a'); P.rect(6, 5, 2, 16, '#6a8ab8'); P.rect(6, 5, 1, 16, '#7f9fc8'); P.rect(16, 5, 2, 16, '#2a4266'); P.rect(7, 20, 10, 1, '#2a4266');   // the drum, lit left
+    P.rect(6, 3, 12, 2, '#cfd6e0'); P.rect(6, 3, 12, 1, '#ffffff'); P.rect(16, 4, 2, 1, '#9aa3b2'); P.rect(14, 1, 3, 2, '#8b93a6'); P.px(14, 1, '#b8c0cc');   // the cap, the spout
+    P.rect(8, 9, 8, 7, '#f6f1e4'); P.rect(9, 11, 6, 1, '#3f5f8a'); P.rect(9, 13, 6, 1, '#3f5f8a'); P.rect(8, 15, 8, 1, '#e0d8c4');   // its label
+    P.px(4, 20, '#ffffff'); P.px(19, 19, '#ffffff'); P.px(20, 20, '#e6eef2'); P.px(3, 19, '#e6eef2');   // grains spilt
+  }, 'own');
 }
 export function breadBagIcon() {
   return sprite('breadbag', 16, 16, P => {

@@ -1,7 +1,7 @@
 // The butcher's art (Build 333): the shop front on its lane off the square, the shop inside (a tiled floor, white tiles
 // on the walls, the counter with its glass case, the cold room's steel door), and the cuts as pocket icons. Pixel art at
 // 1 unit = 1 pixel, cached.
-import { pixelDrawer, makeCanvas, ownOutline } from './palette.js';
+import { pixelDrawer, makeCanvas, ownOutline, SHADOW } from './palette.js';   /* 603 */
 import { drawText } from './font.js';
 import { grid } from './sprites.js';
 
@@ -60,13 +60,34 @@ const MEAT = { o: '#9a5a44', s: '#f2c4a4', S: '#dc9c80', h: '#fff0e4', W: '#a898
 // Build 343: a steel rail on the wall with two plucked birds hung by their feet from its hooks; a string of sausages on a nail
 export const meatRailSprite = () => sprite('bRail', 35, 20, (P, ctx) => {
   P.rect(0, 0, 2, 5, '#5d6870'); P.rect(33, 0, 2, 5, '#5d6870'); P.rect(0, 2, 35, 2, '#8a949c'); P.rect(0, 2, 35, 1, '#c8d0d6');   // the rail on its brackets
-  for (const hx of [8, 25]) { P.rect(hx, 4, 1, 3, '#5d6870'); P.px(hx + 1, 6, '#5d6870'); ctx.drawImage(meatIcon('whole'), 0, 1, 16, 12, hx - 7, 6, 16, 12); }   // the hooks, a bird on each
+  for (const hx of [8, 25]) { P.rect(hx, 4, 1, 3, '#5d6870'); P.px(hx + 1, 6, '#5d6870'); ctx.drawImage(hungBird(), 0, 1, 16, 12, hx - 7, 6, 16, 12); }   // the hooks, a bird on each (603: its own 16-px drawing)
 });
 export const sausageSprite = () => sprite('bSausage', 5, 20, P => {
   P.rect(1, 0, 2, 2, '#5d6870'); P.px(2, 2, '#e8dcc0');   // the nail, the string
   for (let k = 0; k < 4; k++) { const y = 3 + k * 4; P.rect(1, y, 3, 3, '#b8574a'); P.px(1, y, '#d8806e'); P.px(3, y + 2, '#8a3a30'); if (k < 3) P.px(2, y + 3, '#e8dcc0'); }
 });
+const hungBird = () => sprite('meat-hung', 16, 16, P => grid(P, WHOLE, MEAT, 0, 1));
+// Build 603: the pocket's meat at 24 pixels: every cut lies on a square of butcher's paper. The bird: a plucked bird,
+// its legs tied up; the breast and the leg; the bones tied in a bundle. Beef: a T-bone, a tied roast, a heap of
+// mince, two marrow bones
+const WHOLE24 = ['....WW......WW....', '...WhhW....WhhW...', '....WW......WW....', '....osso..osso....', '....osso..osso....', '...oosssooosssoo..', '..osshhsssssssSo..', '..osshhssssssSSo..', '..osshssssssSSSo..', '..ossssssssssSSo..', '..ossssssssSSSSo..', '...osssssssSSSo...', '....oossssSSoo....', '......oooooo......'];
+const BREAST24 = ['......oooo......', '....oosshsso....', '...osshhssssso..', '..osshsssssssso.', '..ossssssssssSo.', '..osssssssssSSo.', '..ossssssssSSSo.', '...osssssssSSo..', '....ossssSSSo...', '.....ooSSSoo....', '.......oooo.....'];
+const LEG24 = ['...........WW...', '..........WhhW..', '..........WhW...', '.........WhW....', '........oWo.....', '......ossssso...', '....osshhsssso..', '...osshhssssso..', '...osshssssSSo..', '...ossssssSSSo..', '....osssssSSo...', '.....oossSSo....', '.......oooo.....'];
 export function meatIcon(cut = 'whole') {
+  return sprite(`meat3:${cut}`, 24, 24, P => {
+    SHADOW(P, 3, 18);
+    P.rect(3, 6, 18, 15, '#d9b48a'); P.rect(3, 6, 18, 1, '#e8c9a8'); P.rect(3, 6, 1, 15, '#e3c09c'); P.rect(3, 20, 18, 1, '#b8926a'); P.rect(20, 7, 1, 13, '#c4a076'); P.rect(19, 6, 2, 1, '#c4a076'); P.px(20, 6, '#d9b48a');   // kraft paper (pale meat and bones show on it), a corner turned
+    if (cut === 'whole') return grid(P, WHOLE24, MEAT, 3, 4);
+    if (cut === 'steak') { P.rect(5, 9, 14, 9, '#b8322a'); P.rect(6, 8, 12, 1, '#d4493e'); P.rect(5, 9, 14, 1, '#d4493e'); P.rect(6, 17, 12, 1, '#8a2219'); P.rect(5, 17, 1, 1, '#8a2219'); P.rect(16, 8, 3, 1, '#f4ecdc'); P.rect(18, 9, 1, 7, '#f4ecdc'); P.rect(8, 9, 9, 1, '#f4ecdc'); P.rect(11, 10, 2, 7, '#f4ecdc'); P.px(12, 16, '#d8ccb4'); P.px(7, 12, '#e06a5c'); P.px(15, 14, '#e06a5c'); P.px(8, 15, '#e06a5c'); P.px(15, 11, '#e06a5c'); return; }   // the T of its bone, the fat along the top
+    if (cut === 'roast') { P.rect(4, 8, 16, 10, '#9c3a26'); P.rect(4, 8, 16, 3, '#c4573e'); P.rect(4, 17, 16, 1, '#6e2416'); P.rect(4, 9, 1, 8, '#e8d8bc'); P.rect(19, 9, 1, 8, '#e8d8bc'); P.rect(4, 8, 16, 1, '#e8d8bc'); for (const x of [7, 11, 15]) { P.rect(x, 8, 1, 10, '#efe3c4'); P.px(x, 8, '#fffbf0'); } return; }
+    if (cut === 'mince') { P.rect(5, 10, 14, 7, '#c0453a'); P.rect(7, 8, 10, 2, '#c0453a'); P.rect(9, 7, 6, 1, '#c0453a'); P.rect(5, 16, 14, 1, '#9a3128'); for (const [x, y] of [[6, 11], [9, 9], [12, 8], [15, 10], [17, 13], [8, 14], [11, 12], [14, 15], [10, 15], [7, 12]]) P.px(x, y, '#e8857a'); for (const [x, y] of [[8, 10], [13, 11], [16, 12], [10, 13], [13, 14], [6, 15]]) P.px(x, y, '#8a2a22'); return; }
+    if (cut === 'beefbones') { for (const y of [8, 14]) { P.rect(6, y + 1, 12, 3, '#f1e8d6'); P.rect(4, y, 3, 5, '#f1e8d6'); P.rect(17, y, 3, 5, '#f1e8d6'); P.rect(6, y + 3, 12, 1, '#cbbfa6'); P.rect(4, y + 4, 3, 1, '#cbbfa6'); P.rect(17, y + 4, 3, 1, '#cbbfa6'); P.px(4, y, '#fffdf8'); P.px(17, y, '#fffdf8'); P.rect(11, y + 2, 2, 1, '#c26a54'); } return; }
+    if (cut === 'breast') return grid(P, BREAST24, MEAT, 4, 7);
+    if (cut === 'leg') return grid(P, LEG24, { ...MEAT, h: '#f8f2e6' }, 4, 6);
+    for (const x of [6, 10, 14]) { P.rect(x, 8, 3, 9, '#f4ecdc'); P.rect(x, 8, 3, 1, '#ffffff'); P.rect(x - 1, 8, 5, 2, '#f4ecdc'); P.rect(x - 1, 8, 5, 1, '#ffffff'); P.rect(x, 16, 3, 1, '#c9bca4'); P.rect(x - 1, 16, 5, 2, '#f4ecdc'); P.rect(x - 1, 17, 5, 1, '#c9bca4'); } P.rect(5, 12, 13, 1, '#b5532b'); P.px(18, 11, '#b5532b');   // the bones, tied with string
+  }, 'own');
+}
+function meatIcon16(cut = 'whole') {   // the 16-px cuts are not drawn anywhere since 603; kept a build in case a renderer is found wanting one
   return sprite(`meat2:${cut}`, 16, 16, P => {
     if (cut === 'whole') return grid(P, WHOLE, MEAT, 0, 1);
     // Build 370: beef: a T-bone steak, a tied roast, mince on butcher's paper, a marrow bone

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 603, lines: ["The kitchen's raw goods drawn bigger too: flour, sugar, salt, yeast, milk,", "eggs, butter and every cut of meat at 24 pixels, crisp in your pockets"] },
   { build: 602, lines: ["The loaf is a bloomer with slashes; the ice cream lost its spoon for a drip;", "butter wrapped all round; the pieces in a jar or tub sit differently in each"] },
   { build: 601, lines: ["The dishes drawn bigger: jars, tubs, bread, pies, butter, ice cream and", "cheese at 24 pixels, crisp in your pockets, with what went in showing"] },
   { build: 600, lines: ["The opening's animals are gone: no deer on the path, nothing dashing across,", "no hare on the road"] },
