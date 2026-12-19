@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 610, lines: ["The roast's cut end smaller, more of the joint showing; the butter a plain", 'block, the pat gone'] },
   { build: 609, lines: ['The roast: three plain strings round it, no knots on top; a cap of fat along', 'the joint and marbling through the meat'] },
   { build: 608, lines: ['The chicken bones laid side by side, not crossed; the mince a loose heap; the', "roast's cut end plain and its strings knotted, so they read as string"] },
   { build: 607, lines: ["Beef in the kitchen: mince goes in soup, pie and bread like breast and leg;", "marrow bones make stock like chicken bones and the marrow makes the soup", "creamy. Steak and roast still sell only"] },

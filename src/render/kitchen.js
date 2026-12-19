@@ -377,12 +377,11 @@ export function churnSprite(milk = false, made = false, frame = 0) {
 }
 // Build 363: a block of butter (unwrapped), a packet of it (wrapped in paper under your label), and the paper
 // Build 603: the plain block of butter (the packet is its own icon); Build 604 (Cillian: the paper under it was
-// unclear): no paper, the block alone and bigger, its top and near end lit, the far side shaded, and a pat cut off
-// it standing in front
-export const butterIcon = () => sprite('butter-block3', 24, 24, P => {
-  P.rect(3, 9, 15, 10, '#f0cf6a'); P.rect(3, 9, 15, 1, '#f6dc84'); P.rect(3, 9, 1, 10, '#f8dc80'); P.rect(4, 18, 14, 1, '#d8b450');   // the front
-  P.rect(5, 6, 15, 3, '#fbe6a0'); P.rect(4, 8, 1, 1, '#fbe6a0'); P.rect(6, 6, 13, 1, '#fff0b8'); P.rect(18, 9, 2, 10, '#c9a443'); P.rect(19, 8, 1, 1, '#c9a443'); P.rect(20, 7, 1, 11, '#b8923a');   // the top, the far side
-  P.rect(16, 12, 6, 8, '#f6dc84'); P.rect(16, 12, 6, 1, '#fbe6a0'); P.rect(16, 12, 1, 8, '#fbe6a0'); P.rect(21, 13, 1, 7, '#d8b450'); P.rect(17, 19, 5, 1, '#c9a443');   // the pat cut off, in front
+// unclear): no paper, the block alone and bigger, its top and near end lit, the far side shaded. Build 610 (Cillian:
+// raw butter is just a block): the pat that stood in front is gone, the block fills the frame
+export const butterIcon = () => sprite('butter-block4', 24, 24, P => {
+  P.rect(2, 8, 17, 12, '#f0cf6a'); P.rect(2, 8, 17, 1, '#f6dc84'); P.rect(2, 8, 1, 12, '#f8dc80'); P.rect(3, 19, 16, 1, '#d8b450');   // the front
+  P.rect(4, 5, 17, 3, '#fbe6a0'); P.rect(3, 7, 1, 1, '#fbe6a0'); P.rect(5, 5, 15, 1, '#fff0b8'); P.rect(19, 8, 2, 12, '#c9a443'); P.rect(20, 7, 1, 1, '#c9a443'); P.rect(21, 6, 1, 13, '#b8923a');   // the top, the far side
 }, 'own');
 export const bpaperIcon = () => sprite('butter-paper', 16, 16, P => { for (let i = 0; i < 3; i++) { P.rect(3 - i, 5 + i * 2, 11, 5, i === 2 ? '#fbf8ef' : '#e8e2d2'); P.rect(3 - i, 5 + i * 2, 11, 1, '#ffffff'); } P.rect(4, 11, 6, 1, '#d6b45a'); });
 // The yeast crock (16×18): a salt-glazed stoneware jar with a cloth over it. stage empty / fruit / pulp / ferment / strain / live; fill 0..3; frame bubbles

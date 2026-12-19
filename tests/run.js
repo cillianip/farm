@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 610: the roast\'s cut end smaller; the butter a plain block', async () => {
+  const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), rk = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), roast = JSON.parse(bu.match(/const ROAST24 = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
+  assert.ok(roast.slice(2, 9).every(r => r[5] === 'c' || r[5] === 'C') && roast.slice(2, 9).every(r => /[rRmc]/.test(r[6])), 'the cut end six wide, the joint from there (610)');
+  assert.ok(rk.includes("P.rect(2, 8, 17, 12, '#f0cf6a');") && !rk.includes("P.rect(16, 12, 6, 8, '#f6dc84');"), 'the butter block alone, bigger, no pat');
+});
 await test('Build 609: the roast tied three times, plain on top, fat and marbling on the joint', async () => {
   const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), roast = JSON.parse(bu.match(/const ROAST24 = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
   assert.ok(roast.every(r => r.length === 18) && roast.length === 11, '18 by 11'); assert.ok(roast.slice(2, 10).some(r => /c/.test(r.slice(8))) && roast.slice(2, 4).some(r => /m/.test(r.slice(8))), 'marbling and a sheen on the body');
@@ -5556,7 +5561,7 @@ await test('Build 604: the meat without the board, the eggs in a nest, the butte
   for (const [n, rows] of Object.entries(maps)) { assert.ok(rows.every(r => r.length === rows[0].length), `${n} is rectangular`); assert.ok(rows[0].length <= 24 && rows.length <= 24, `${n} fits 24`); }
   assert.ok(maps.WHOLE24[0].length >= 20 && maps.STEAK24[0].length === 18 && maps.LEG24.length >= 20, 'the bird and leg fill the frame; the steak 18 (606)');
   assert.ok(!sp.includes('const NEST = [') && !sp.includes("P.rect(3, 15, 18, 6, '#c9a04a')"), 'no slab of straw (605: no nest either)');
-  assert.ok(rk.includes("sprite('butter-block3', 24, 24, P =>") && !rk.includes("P.rect(3, 13, 18, 8, '#fbf8ef');") && rk.includes('// the pat cut off, in front'), 'the block alone, a pat cut off it');
+  assert.ok(rk.includes("sprite('butter-block4', 24, 24, P =>") && !rk.includes("P.rect(3, 13, 18, 8, '#fbf8ef');") && !rk.includes('// the pat cut off, in front'), 'the block alone (610: no pat)');
 });
 await test('Build 603: the raw goods at 24 pixels: flour, sugar, salt, yeast, milk, eggs, butter, every cut of meat', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8'), rk = rd('kitchen'), sp = rd('sprites'), bu = rd('butcher'), pal = rd('palette');
@@ -5564,7 +5569,7 @@ await test('Build 603: the raw goods at 24 pixels: flour, sugar, salt, yeast, mi
   for (const [src, f] of [[rk, 'export function sugarIcon('], [rk, 'export function flourIcon('], [rk, 'export function yeastIcon('], [rk, 'export function saltIcon('], [rk, 'export const butterIcon = '], [sp, 'export const milkIcon = '], [bu, 'export function meatIcon(']]) { const b = body(src, f); assert.ok(/, 24, 24, P =>/.test(b) && !b.includes('SHADOW(P, ') && b.includes("'own'"), `${f} at 24, no shadow, its own outline`); }   /* 605 */
   for (const [src, f] of [[rk, 'export function sugarIcon('], [rk, 'export function flourIcon('], [rk, 'export function yeastIcon('], [sp, 'export const milkIcon = ']]) assert.ok(body(src, f).includes('LABEL(P, '), `${f} wears the farm's label`);
   for (const [src, f] of [[rk, 'export function saltIcon('], [rk, 'export const butterIcon = '], [sp, 'export const henEggIcon = '], [bu, 'export function meatIcon(']]) assert.ok(!body(src, f).includes('LABEL(P, '), `${f} has no farm label: bought in, bare or raw`);
-  for (const [src, k] of [[rk, "'sugar2'"], [rk, "'flour2' + ckey(c)"], [rk, "'yeast2'"], [rk, "'salt2'"], [rk, "'butter-block3'"], [sp, "'milk-icon2'"], [sp, "`egg-icon4:${look}`"], [bu, "`meat4:${cut}`"]]) assert.ok(src.includes(k), `a fresh cache key: ${k}`);   /* 606: the egg icon back to its 16-px self */
+  for (const [src, k] of [[rk, "'sugar2'"], [rk, "'flour2' + ckey(c)"], [rk, "'yeast2'"], [rk, "'salt2'"], [rk, "'butter-block4'"], [sp, "'milk-icon2'"], [sp, "`egg-icon4:${look}`"], [bu, "`meat4:${cut}`"]]) assert.ok(src.includes(k), `a fresh cache key: ${k}`);   /* 606: the egg icon back to its 16-px self */
   assert.ok(bu.includes("ctx.drawImage(hungBird(), 0, 1, 16, 12, hx - 7, 6, 16, 12)") && bu.includes("const hungBird = () => sprite('meat-hung', 16, 16, P => grid(P, WHOLE, MEAT, 0, 1));"), 'the rail keeps its 16-px bird');
   assert.ok(sp.includes('const EGG = [') && !sp.includes('EGG1') && !sp.includes('EGG24'), 'the small egg map only (606)');
   assert.ok(!rk.includes('const LABEL = ') && !rk.includes('SHADOW') && rk.includes("ownOutline, LABEL } from './palette.js'") && !bu.includes('SHADOW') && sp.includes("ownOutline, LABEL } from './palette.js'") && !sp.includes('SHADOW'), 'the label shared from the palette; no shadows (605)');
