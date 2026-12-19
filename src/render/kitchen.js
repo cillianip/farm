@@ -384,13 +384,14 @@ export function churnSprite(milk = false, made = false, frame = 0) {
   }, 'own');
 }
 // Build 363: a block of butter (unwrapped), a packet of it (wrapped in paper under your label), and the paper
-// Build 603: the plain block of butter (the packet is its own icon): a pat on a sheet of paper, the top lit, the far
-// side shaded, one cut through it
-export const butterIcon = () => sprite('butter-block2', 24, 24, P => {
-  SHADOW(P, 3, 18);
-  P.rect(3, 13, 18, 8, '#fbf8ef'); P.rect(3, 13, 18, 1, '#ffffff'); P.rect(3, 20, 18, 1, '#e0dacb'); P.rect(20, 14, 1, 7, '#e8e2d2');   // the paper
-  P.rect(5, 9, 13, 8, '#f0cf6a'); P.rect(5, 7, 13, 2, '#fbe6a0'); P.rect(18, 8, 2, 1, '#e2bf58'); P.rect(18, 9, 2, 8, '#c9a443'); P.rect(5, 9, 13, 1, '#f6dc84'); P.rect(5, 7, 1, 10, '#f8dc80'); P.rect(6, 16, 12, 1, '#d8b450');   // the block: top, front, far side
-  P.rect(12, 7, 1, 10, '#e2bf58'); P.px(12, 7, '#f0cf6a');   // the cut
+// Build 603: the plain block of butter (the packet is its own icon); Build 604 (Cillian: the paper under it was
+// unclear): no paper, the block alone and bigger, its top and near end lit, the far side shaded, and a pat cut off
+// it standing in front
+export const butterIcon = () => sprite('butter-block3', 24, 24, P => {
+  SHADOW(P, 2, 20);
+  P.rect(3, 9, 15, 10, '#f0cf6a'); P.rect(3, 9, 15, 1, '#f6dc84'); P.rect(3, 9, 1, 10, '#f8dc80'); P.rect(4, 18, 14, 1, '#d8b450');   // the front
+  P.rect(5, 6, 15, 3, '#fbe6a0'); P.rect(4, 8, 1, 1, '#fbe6a0'); P.rect(6, 6, 13, 1, '#fff0b8'); P.rect(18, 9, 2, 10, '#c9a443'); P.rect(19, 8, 1, 1, '#c9a443'); P.rect(20, 7, 1, 11, '#b8923a');   // the top, the far side
+  P.rect(16, 12, 6, 8, '#f6dc84'); P.rect(16, 12, 6, 1, '#fbe6a0'); P.rect(16, 12, 1, 8, '#fbe6a0'); P.rect(21, 13, 1, 7, '#d8b450'); P.rect(17, 19, 5, 1, '#c9a443');   // the pat cut off, in front
 }, 'own');
 export const bpaperIcon = () => sprite('butter-paper', 16, 16, P => { for (let i = 0; i < 3; i++) { P.rect(3 - i, 5 + i * 2, 11, 5, i === 2 ? '#fbf8ef' : '#e8e2d2'); P.rect(3 - i, 5 + i * 2, 11, 1, '#ffffff'); } P.rect(4, 11, 6, 1, '#d6b45a'); });
 // The yeast crock (16×18): a salt-glazed stoneware jar with a cloth over it. stage empty / fruit / pulp / ferment / strain / live; fill 0..3; frame bubbles

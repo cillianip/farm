@@ -1211,14 +1211,16 @@ const EGG = ['..oo..', '.ohwo.', '.ohwo.', 'ohwwwo', 'owwwso', 'owwsso', '.oooo.
 export const eggLook = sp => Math.max(0, ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(sp?.tier));   // Build 502: five looks, the legendary egg its own
 const egg = (P, look, ox, oy) => { grid(P, EGG, EGG_PAL[look], ox, oy); if (look === 1) { P.px(ox + 2, oy + 3, '#6e4626'); P.px(ox + 4, oy + 4, '#6e4626'); P.px(ox + 1, oy + 5, '#6e4626'); } if (look === 3) P.px(ox + 2, oy + 1, '#ffffff'); if (look === 4) { P.px(ox + 2, oy + 1, '#ffffff'); P.px(ox + 4, oy + 3, '#fff0d0'); P.px(ox + 1, oy + 4, '#fff0d0'); } };
 export const eggSprite = (look = 0) => sprite(`egg4:${look}`, 6, 7, P => egg(P, look, 0, 0));
-// Build 603: the eggs at 24 pixels: three in a bed of straw, two behind and one in front, the straw over their feet
+// Build 603: the eggs at 24 pixels, three of them, two behind and one in front; Build 604 (Cillian: the straw read as
+// sand): they sit in a nest, a shallow bowl of woven twigs whose near rim comes up over their feet
 const EGG24 = ['..oooo..', '.ohhwwo.', 'ohhwwwwo', 'ohwwwwwo', 'owwwwwso', 'owwwwsso', 'owwwssso', 'owwsssso', '.owssso.', '..oooo..'];
 const egg24 = (P, look, ox, oy) => { grid(P, EGG24, EGG_PAL[look], ox, oy); if (look === 1) for (const [x, y] of [[2, 4], [5, 3], [3, 6], [5, 7], [1, 7]]) P.px(ox + x, oy + y, '#6e4626'); if (look === 3) { P.px(ox + 2, oy + 2, '#ffffff'); P.px(ox + 3, oy + 1, '#ffffff'); } if (look === 4) { P.px(ox + 2, oy + 2, '#ffffff'); P.px(ox + 5, oy + 4, '#fff0d0'); P.px(ox + 2, oy + 6, '#fff0d0'); } };
-export const henEggIcon = (look = 0) => sprite(`egg-icon5:${look}`, 24, 24, P => {
-  SHADOW(P, 3, 18);
-  P.rect(3, 15, 18, 6, '#c9a04a'); P.rect(3, 15, 18, 1, '#e6c46a'); P.rect(3, 19, 18, 2, '#a8822e'); for (const [x, y] of [[5, 17], [9, 18], [14, 17], [18, 18]]) P.px(x, y, '#e6c46a'); for (const [x, y] of [[6, 19], [12, 19], [16, 18]]) P.px(x, y, '#8a6a2a');   // the straw
-  egg24(P, look, 3, 5); egg24(P, look, 13, 5); egg24(P, look, 8, 8);
-  for (const [x, y, w] of [[4, 14, 3], [16, 14, 3], [9, 17, 2], [12, 17, 3], [7, 16, 1], [15, 16, 1]]) P.rect(x, y, w, 1, '#d9b454');   // strands over their feet
+const NEST = ['....tTttlttTtllttTt...', '..tlttTtltTttlTtlttTl.', '.TtlTttlttTltttlTtlTtT', '.tTtltTtlttTtlTtltTttl', '.TltTtTtlTtTtlTtTltTtT', '..TTtTTlTTtTTlTTtTTtT.', '....TTTTTtTTTTTtTTT...'];
+export const henEggIcon = (look = 0) => sprite(`egg-icon6:${look}`, 24, 24, P => {
+  SHADOW(P, 2, 20);
+  P.rect(3, 12, 18, 3, '#6e4c26'); P.rect(5, 11, 14, 1, '#6e4c26');   // the back of the nest, in shadow
+  egg24(P, look, 3, 4); egg24(P, look, 13, 4); egg24(P, look, 8, 7);
+  grid(P, NEST, { t: '#9a7040', T: '#6e4c26', l: '#c49a5a' }, 1, 14);   // the near rim, twigs woven, up over their feet
 }, 'own');
 // Build 448: what a fox leaves by the coop (20×11): two broken eggshells and a smear of yolk, feathers about, and a trail
 // of paw prints going off

@@ -67,24 +67,32 @@ export const sausageSprite = () => sprite('bSausage', 5, 20, P => {
   for (let k = 0; k < 4; k++) { const y = 3 + k * 4; P.rect(1, y, 3, 3, '#b8574a'); P.px(1, y, '#d8806e'); P.px(3, y + 2, '#8a3a30'); if (k < 3) P.px(2, y + 3, '#e8dcc0'); }
 });
 const hungBird = () => sprite('meat-hung', 16, 16, P => grid(P, WHOLE, MEAT, 0, 1));
-// Build 603: the pocket's meat at 24 pixels: every cut lies on a square of butcher's paper. The bird: a plucked bird,
-// its legs tied up; the breast and the leg; the bones tied in a bundle. Beef: a T-bone, a tied roast, a heap of
-// mince, two marrow bones
-const WHOLE24 = ['....WW......WW....', '...WhhW....WhhW...', '....WW......WW....', '....osso..osso....', '....osso..osso....', '...oosssooosssoo..', '..osshhsssssssSo..', '..osshhssssssSSo..', '..osshssssssSSSo..', '..ossssssssssSSo..', '..ossssssssSSSSo..', '...osssssssSSSo...', '....oossssSSoo....', '......oooooo......'];
-const BREAST24 = ['......oooo......', '....oosshsso....', '...osshhssssso..', '..osshsssssssso.', '..ossssssssssSo.', '..osssssssssSSo.', '..ossssssssSSSo.', '...osssssssSSo..', '....ossssSSSo...', '.....ooSSSoo....', '.......oooo.....'];
-const LEG24 = ['...........WW...', '..........WhhW..', '..........WhW...', '.........WhW....', '........oWo.....', '......ossssso...', '....osshhsssso..', '...osshhssssso..', '...osshssssSSo..', '...ossssssSSSo..', '....osssssSSo...', '.....oossSSo....', '.......oooo.....'];
+// Build 604 (Cillian: the board gone, the whole 24 used, the cuts themselves drawn better; his steak as the model):
+// every cut stands on its own shadow with its own outline. The bird: plucked, breast up, the drumsticks raised, the neck
+// end at the left; a breast fillet with its strip of fat; a drumstick, the bone coming out of the thin end; the bones
+// crossed. Beef: a thick steak with a fat cap and marbling; a rolled roast tied with string; a heap of mince; two
+// marrow bones cut across, the marrow showing
+const CUT = { s: '#f2c4a4', S: '#dc9c80', h: '#fff0e4', d: '#c67c5c', W: '#b8a888', w: '#e8dcc4', p: '#f0b8a0', P: '#d8907a', q: '#fbe0d0', f: '#fff4ea',
+  r: '#c23b2e', R: '#9a2a20', m: '#e8786a', M: '#f4a898', c: '#f4ecdc', C: '#d8ccb4', t: '#efe3c4', T: '#c9b894', b: '#f1e8d6', B: '#cbbfa6', n: '#f0b8a8', N: '#d08878' };
+const WHOLE24 = ['.................ww...', '................whhw..', '.......ww.......wSw...', '......whhw.....wSs....', '......wSw.....sSs.....', '......sSs....ssSs.....', '.....ssSs...sssSs.....', '....ssssssssssssss....', '..sshhssssssssssssss..', '.sshhsssssssssssssSs..', '.sdhsssssssssssssSSs..', '.sddsssssssssssssSSs..', '.ssdsssssssssssssSSs..', '..ssssssssssssssSSS...', '...sssssssssssSSSS....', '....SSSSSSSSSSSS......', '......SSSSSSSS........'];
+const BREAST24 = ['....ppppp.............', '..pppqqpppp...........', '.ppqqqpppppppp........', '.ppqqppppppppppp......', 'pppqpppppffpppppp.....', 'ppppppppppffppppppp...', 'pppppppppppffpppppppp.', 'pppppppppppppffpppppp.', 'pPppppppppppppffpppppp', 'pPPpppppppppppppfpppp.', '.PPPpppppppppppppPPP..', '..PPPPpppppppppPPP....', '....PPPPPPPPPPP.......', '.......PPPPP..........'];
+const LEG24 = ['..................ww..', '.................whhw.', '................whhww.', '...............wwhw...', '..............wWw.....', '.............wW.......', '............sWs.......', '...........ssWsS......', '.........ssssssS......', '.......ssssssssS......', '.....sshhsssssssS.....', '....sshhhssssssssS....', '...sshhssssssssssS....', '..ssshsssssssssssS....', '..ssssssssssssssSS....', '.sssssssssssssssSS....', '.ssssssssssssssSSS....', '.sssssssssssssSSS.....', '..ssssssssssssSS......', '...SSsssssssSSS.......', '.....SSSSSSSS.........'];
+const STEAK24 = ['.......ccccccccc......', '.....cccccccccccccc...', '...cccCrrrrrrrrrrrcc..', '..ccCrrrrmrrrrrrrrrrc.', '..cCrrrrmrrrmrrrrrrrr.', '.ccrrrrmrrrrmrrrrrmrr.', '.cCrrrmrrrrrrmrrrmrrr.', '.crrrmrrrrrrrrmrmrrrR.', '.crrrrrrrrmmrrrrrrrRR.', '.crrrrrrmrrrrrmrrrrRR.', '..crrrrmrrrrrrrmrrRR..', '..crrrmrrrrrrrrrrRR...', '...CrrrrrrrrrrRRRR....', '....RRrrrrrRRRRR......', '......RRRRRRRR........'];
+const ROAST24 = ['.....cccccccccccccc...', '...cccccccccccccccccc.', '..ccCCtCCCCtCCCCtCCcc.', '.crcrrtrrrrtrrrrtrrrc.', '.crcrrtrrrrtrrrrtrrrR.', '.cmrrrtrrrrtrrrrtrrrR.', '.crrcrtrrrrtrrrrtrrrR.', '.crcrrtrrrrtrrrrtrrrR.', '.crrrrTrrrrTrrrrTrrrR.', '.crcrrTrrrrTrrrrTrrRR.', '..crrrTRRRRTRRRRTRRR..', '..cCrrTRRRRTRRRRTRR...', '...CCRTRRRRTRRRRTR....', '....RRRRRRRRRRRRR.....'];
+const MINCE24 = ['.........rrrrr........', '.......rrmmrrrrr......', '.....rrrrrrrmmrrrr....', '....rrmmmmrrrrrrrrr...', '...rrrrrrrrrmmmmrrrr..', '..rrmmmmrrrrrrrrrrmmr.', '..rrrrrrrmmmrrrrrrrrr.', '.rrmmrrrrrrrrrmmmrrrrr', '.rrrrrrmmmmrrrrrrrrmmr', '.rrrrrrrrrrrrRRRmmrrrr', '.rmmmmrrrRRRrrrrrrRRrr', '.rrrrrRRRrrrrRRRRrrrrR', '..RRRRRRRRRRRRRRRRRRR.'];
+const SLICE24 = ['....rrrrrr....', '..rrrrrrrrrr..', '.rrrbbbbbbrrr.', '.rrbbbbbbbbrr.', 'rrbbbnnnnbbbrr', 'rrbbnnnnnnbbrr', 'rrbbnnnnNnbbrr', 'rrbbnnnNNNbbrr', 'rrbbbnNNNbbbrr', '.rrbbbbbbBbrr.', '.rrrbbbBBrrrr.', '..rrRRRRRRrr..', '....RRRRRR....'];
 export function meatIcon(cut = 'whole') {
-  return sprite(`meat3:${cut}`, 24, 24, P => {
+  return sprite(`meat4:${cut}`, 24, 24, P => {
     SHADOW(P, 3, 18);
-    P.rect(3, 6, 18, 15, '#d9b48a'); P.rect(3, 6, 18, 1, '#e8c9a8'); P.rect(3, 6, 1, 15, '#e3c09c'); P.rect(3, 20, 18, 1, '#b8926a'); P.rect(20, 7, 1, 13, '#c4a076'); P.rect(19, 6, 2, 1, '#c4a076'); P.px(20, 6, '#d9b48a');   // kraft paper (pale meat and bones show on it), a corner turned
-    if (cut === 'whole') return grid(P, WHOLE24, MEAT, 3, 4);
-    if (cut === 'steak') { P.rect(5, 9, 14, 9, '#b8322a'); P.rect(6, 8, 12, 1, '#d4493e'); P.rect(5, 9, 14, 1, '#d4493e'); P.rect(6, 17, 12, 1, '#8a2219'); P.rect(5, 17, 1, 1, '#8a2219'); P.rect(16, 8, 3, 1, '#f4ecdc'); P.rect(18, 9, 1, 7, '#f4ecdc'); P.rect(8, 9, 9, 1, '#f4ecdc'); P.rect(11, 10, 2, 7, '#f4ecdc'); P.px(12, 16, '#d8ccb4'); P.px(7, 12, '#e06a5c'); P.px(15, 14, '#e06a5c'); P.px(8, 15, '#e06a5c'); P.px(15, 11, '#e06a5c'); return; }   // the T of its bone, the fat along the top
-    if (cut === 'roast') { P.rect(4, 8, 16, 10, '#9c3a26'); P.rect(4, 8, 16, 3, '#c4573e'); P.rect(4, 17, 16, 1, '#6e2416'); P.rect(4, 9, 1, 8, '#e8d8bc'); P.rect(19, 9, 1, 8, '#e8d8bc'); P.rect(4, 8, 16, 1, '#e8d8bc'); for (const x of [7, 11, 15]) { P.rect(x, 8, 1, 10, '#efe3c4'); P.px(x, 8, '#fffbf0'); } return; }
-    if (cut === 'mince') { P.rect(5, 10, 14, 7, '#c0453a'); P.rect(7, 8, 10, 2, '#c0453a'); P.rect(9, 7, 6, 1, '#c0453a'); P.rect(5, 16, 14, 1, '#9a3128'); for (const [x, y] of [[6, 11], [9, 9], [12, 8], [15, 10], [17, 13], [8, 14], [11, 12], [14, 15], [10, 15], [7, 12]]) P.px(x, y, '#e8857a'); for (const [x, y] of [[8, 10], [13, 11], [16, 12], [10, 13], [13, 14], [6, 15]]) P.px(x, y, '#8a2a22'); return; }
-    if (cut === 'beefbones') { for (const y of [8, 14]) { P.rect(6, y + 1, 12, 3, '#f1e8d6'); P.rect(4, y, 3, 5, '#f1e8d6'); P.rect(17, y, 3, 5, '#f1e8d6'); P.rect(6, y + 3, 12, 1, '#cbbfa6'); P.rect(4, y + 4, 3, 1, '#cbbfa6'); P.rect(17, y + 4, 3, 1, '#cbbfa6'); P.px(4, y, '#fffdf8'); P.px(17, y, '#fffdf8'); P.rect(11, y + 2, 2, 1, '#c26a54'); } return; }
-    if (cut === 'breast') return grid(P, BREAST24, MEAT, 4, 7);
-    if (cut === 'leg') return grid(P, LEG24, { ...MEAT, h: '#f8f2e6' }, 4, 6);
-    for (const x of [6, 10, 14]) { P.rect(x, 8, 3, 9, '#f4ecdc'); P.rect(x, 8, 3, 1, '#ffffff'); P.rect(x - 1, 8, 5, 2, '#f4ecdc'); P.rect(x - 1, 8, 5, 1, '#ffffff'); P.rect(x, 16, 3, 1, '#c9bca4'); P.rect(x - 1, 16, 5, 2, '#f4ecdc'); P.rect(x - 1, 17, 5, 1, '#c9bca4'); } P.rect(5, 12, 13, 1, '#b5532b'); P.px(18, 11, '#b5532b');   // the bones, tied with string
+    if (cut === 'whole') return grid(P, WHOLE24, CUT, 1, 4);
+    if (cut === 'breast') return grid(P, BREAST24, CUT, 1, 5);
+    if (cut === 'leg') return grid(P, LEG24, CUT, 1, 1);
+    if (cut === 'steak') { grid(P, STEAK24, CUT, 1, 4); P.px(5, 7, '#f8d0c0'); P.px(6, 7, '#f8d0c0'); return; }   // a shine on the near fat
+    if (cut === 'roast') return grid(P, ROAST24, CUT, 1, 5);
+    if (cut === 'mince') { grid(P, MINCE24, CUT, 1, 8); for (const [x, y] of [[8, 11], [14, 12], [5, 15], [19, 16], [11, 17]]) P.px(x, y, CUT.M); return; }   // the lighter strands catch the light
+    if (cut === 'beefbones') { grid(P, SLICE24, CUT, 1, 3); grid(P, SLICE24, CUT, 9, 8); return; }   // two slices, the near one in front
+    const bone = (x0, y0, dx) => { for (let i = 0; i < 12; i++) { P.rect(x0 + i * dx, y0 + i, 3, 2, CUT.b); P.px(x0 + i * dx + (dx > 0 ? 0 : 2), y0 + i, '#fffdf8'); P.px(x0 + i * dx + (dx > 0 ? 2 : 0), y0 + i + 1, CUT.B); } for (const [kx, ky] of [[x0 - (dx > 0 ? 2 : 0), y0 - 2], [x0 + 11 * dx - (dx > 0 ? 0 : 2), y0 + 11]]) { P.rect(kx, ky, 5, 4, CUT.b); P.rect(kx, ky, 2, 1, '#fffdf8'); P.rect(kx + 3, ky, 2, 1, '#fffdf8'); P.rect(kx + 1, ky + 3, 4, 1, CUT.B); P.px(kx + 2, ky + 1, CUT.B); } };
+    bone(16, 5, -1); bone(5, 5, 1);   // the bones crossed, the near one over
   }, 'own');
 }
 function meatIcon16(cut = 'whole') {   // the 16-px cuts are not drawn anywhere since 603; kept a build in case a renderer is found wanting one
