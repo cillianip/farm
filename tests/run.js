@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 596: the forest in depth; the deer a deer', async () => {
+  const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  assert.ok(it.includes('const nearTree = (sx, i, k, dark, base = gy) =>') && it.includes("R(0, gy - 14, W, 14, '#2a4426');") && it.includes('i + 50, 1.6, true, gy - 8);') && it.includes('// mist between the rows') && it.includes("'rgba(150,180,170,0.2)')"), 'three ground lines, haze, mist');
+  assert.ok(it.includes('const deer = (x, y, leg) =>') && it.includes("R(x + 12, y - 19, 1, 2, D); R(x + 15, y - 19, 1, 2, D);"), 'a deer with legs, a neck, a head and ears');
+});
 await test('Build 595: the checklist pass over the opening', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
   for (const k of ['// the worn bands', '// the grit', 'panel seams and a sill line below the glass', 'the shade under each sill, the panel seams of the wall', 'the floor in planks', 'by a hash per pixel, so no steps', 'the far canopy mottled', 'bark across the trunk, a lit edge on the near ones', 'crowns of more than one tint', 'shade(px + 23, ry, 6);', "shade(Math.round(W * 0.39) + 1, ry, 6);", 'shade(seatX + 9, floor, 10);']) assert.ok(it.includes(k), k);
@@ -5518,7 +5523,7 @@ await test('Build 594: the shadow under the feet, in the game and the opening; t
   const calls = []; const ctx = { fillRect: (...a) => calls.push([ctx.fillStyle, ...a]), fillStyle: '' }; footShadow(ctx, 100, 200, 4);
   assert.deepStrictEqual(calls, [['rgba(0,0,0,0.1)', 84, 192, 32, 4], ['rgba(0,0,0,0.1)', 84, 204, 32, 4], ['rgba(0,0,0,0.2)', 76, 196, 48, 8]], 'a pool of four rows round the feet line');
   assert.ok(!game.includes("ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5)") && !game.includes("ctx.fillRect(X - 10, Y + 6, 20, 5)") && game.split('footShadow(').length >= 7, 'the old bars gone from the player, the co-op farmers, the villagers, the emotes');
-  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes("c = '#6b4a2e', leg = run > 0") && it.includes('shade(dx0 + 5, gy + 13, 12);'), 'the opening: shadows under the figures and the deer, the deer in its colours');
+  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes('leg = run > 0') && it.includes('shade(dx0 + 7, gy + 13, 16); deer(dx0, gy + 13 - hop, leg);') /* 596 */, 'the opening: shadows under the figures and the deer, the deer in its colours');
 });
 await test('Build 593: the bank is blades all the way down', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -5605,7 +5610,7 @@ await test('Build 577: the title: one board, a seamless sky, smoke, the farmer w
 });
 await test('Build 576: the opening\'s trees and forest', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes('// Build 576: a wood, not a fence') && it.includes("x += 12 + (i * 5) % 6, i++"), 'two uneven rows on the road'); assert.ok(it.includes('const nearTree = (sx, i, k, dark) =>') && it.includes("i % 3 === 1 ? 2.4 : 2, false"), 'the forest at two depths and two sizes');
+  assert.ok(it.includes('// Build 576: a wood, not a fence') && it.includes("x += 12 + (i * 5) % 6, i++"), 'two uneven rows on the road'); assert.ok(it.includes('const nearTree = (sx, i, k, dark, base = gy) =>') && it.includes("i % 3 === 1 ? 2.4 : 2, false"), 'the forest at two depths and two sizes');   /* 596: base */
   assert.ok(it.includes('trunks of different girth') && it.includes("R(0, gy, W, H - gy, '#3e5a2f')"), 'the trunks and the floor');   /* 591: the moss floor */ assert.ok(it.includes('// Build 578: the wood and the lane.'), 'the stop (redrawn in 578)');
 });
 await test('Build 575: the opening: the bus to the rules, dithered skies, the farm\'s greens', async () => {
