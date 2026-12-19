@@ -5508,9 +5508,23 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 598: the animals redrawn from the silhouette out: four legs each, a head with an eye set in from the edge', async () => {
+  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
+  for (const [name, h] of [['DEER', 22], ['HARE', 16], ['FOX', 16]]) {
+    const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)), rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1));
+    for (let f = 0; f < rows.length / h; f++) {
+      const fr = rows.slice(f * h, f * h + h), feet = fr.filter(r => /s/.test(r)).pop();
+      assert.ok(feet && (feet.match(/s+|o{2}/g) || []).length >= (f === 0 ? name === 'HARE' ? 1 : 4 : 2), `${name} ${f}: legs you can count`);   /* four feet apart when standing, the sat hare on its one long foot, two pairs at least in a gallop */
+      const eyes = fr.flatMap((r, y) => [...r].map((c, x) => c === 'e' ? [x, y] : null).filter(Boolean)); assert.strictEqual(eyes.length, 1, `${name} ${f}: one eye`);
+      const [ex, ey] = eyes[0]; assert.ok(/[flpw]/.test(fr[ey][ex - 1]) && fr[ey - 1][ex] !== '.', `${name} ${f}: the eye set in the head, not on the edge`);
+      assert.ok(fr.some(r => r.includes('w')), `${name} ${f}: a white mark`);
+    }
+  }
+  assert.ok(it.includes('foxSprite(1 + Math.floor(lt * 10) % 2)') && it.includes('gy + 13 - 22 + lift - hop') && it.includes('img(sp, hx, hy - 16 - bob)') && it.includes('fy - sp.height + 1 - bob'), 'the opening fitted to the new sizes');
+});
 await test('Build 597: the animals as sprites; a deer that grazes and bolts; something rushing by', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  for (const [name, w, n] of [['DEER', 25, 4], ['HARE', 14, 3], ['FOX', 22, 2]]) { const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)); assert.ok(m, name); const rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1)); assert.ok(rows.every(r => r.length <= w), `${name}: rows fit`); assert.strictEqual(rows.length % (name === 'DEER' ? 20 : 12), 0, `${name}: whole frames`); assert.strictEqual(rows.length / (name === 'DEER' ? 20 : 12), n, `${name}: ${n} frames`); }
+  for (const [name, w, h, n] of [['DEER', 30, 22, 4], ['HARE', 18, 16, 3], ['FOX', 27, 16, 3]]) { const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)); assert.ok(m, name); const rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1)); assert.ok(rows.every(r => r.length === w), `${name}: rows ${w} wide`); assert.strictEqual(rows.length, h * n, `${name}: ${n} frames of ${h} rows`); }   /* 598: the sizes */
   assert.ok(sp.includes('export function deerSprite(frame)') && sp.includes('export function hareSprite(frame)') && sp.includes('export function foxSprite(frame)'), 'the three sprites');
   assert.ok(it.includes('const rush = (k, front) =>') && it.includes('rush(0, false);') && it.includes('rush(1, true);') && it.includes('fr = run > 0 ? 2 + Math.floor(lt * 9) % 2 : lt < 2.4 ? 1 : 0') && it.includes('sp = hareSprite(1 + Math.floor(lt * 12) % 2), bob'), 'the deer grazes, looks up, bolts; rushes behind and in front; the road hare a sprite');
 });
@@ -5529,7 +5543,7 @@ await test('Build 594: the shadow under the feet, in the game and the opening; t
   const calls = []; const ctx = { fillRect: (...a) => calls.push([ctx.fillStyle, ...a]), fillStyle: '' }; footShadow(ctx, 100, 200, 4);
   assert.deepStrictEqual(calls, [['rgba(0,0,0,0.1)', 84, 192, 32, 4], ['rgba(0,0,0,0.1)', 84, 204, 32, 4], ['rgba(0,0,0,0.2)', 76, 196, 48, 8]], 'a pool of four rows round the feet line');
   assert.ok(!game.includes("ctx.fillRect(Math.round(p.x * T) - cx - 10, Math.round(p.y * T) - cy + 6, 20, 5)") && !game.includes("ctx.fillRect(X - 10, Y + 6, 20, 5)") && game.split('footShadow(').length >= 7, 'the old bars gone from the player, the co-op farmers, the villagers, the emotes');
-  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes('shade(dx0 + 10, gy + 13, 18); img(deerSprite(fr)') /* 597 */, 'the opening: shadows under the figures and the deer, the deer in its colours');
+  assert.ok(it.includes('const shade = (cx, fy, w = 12) =>') && it.includes('shade(fx + 8, py + PH); suitcase(R, fx + 12, py + 14);') && it.includes('shade(dx0 + 13, gy + 13, 22); img(deerSprite(fr)') /* 597, 598 */, 'the opening: shadows under the figures and the deer, the deer in its colours');
 });
 await test('Build 593: the bank is blades all the way down', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
