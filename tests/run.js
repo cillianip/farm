@@ -5508,6 +5508,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 607: beef mince and marrow bones in the kitchen', async () => {
+  const S = await import('../src/kitchen.js'); const { CONFIG } = await import('../src/config.js');
+  assert.deepEqual(S.MEAT_CUTS, ['breast', 'leg', 'bones', 'mince', 'beefbones']); assert.deepEqual(CONFIG.kitchen.meat.soften, { breast: 1, leg: 0.75, bones: 0.5, mince: 1.2, beefbones: 0.5 });
+  assert.equal(S.meatRefusal({ kind: 'meat', product: 'mince' }, true), null); assert.equal(S.meatRefusal({ kind: 'meat', product: 'mince' }, false), null, 'mince in a dough'); assert.match(S.meatRefusal({ kind: 'meat', product: 'beefbones' }, false), /stock/); assert.equal(S.meatRefusal({ kind: 'meat', product: 'beefbones' }, true), null); assert.match(S.meatRefusal({ kind: 'meat', product: 'steak' }, true), /kitchen/); assert.match(S.meatRefusal({ kind: 'meat', product: 'roast' }, true), /kitchen/);
+  assert.equal(S.kindKey({ meat: 'mince' }), 'beef'); assert.equal(S.kindKey({ meat: 'beefbones' }), 'beef'); assert.equal(S.kindKey({ meat: 'breast' }), 'chicken'); assert.equal(S.pileName({}, { meat: 'beefbones' }), 'Marrow bones'); assert.equal(S.pileName({}, { meat: 'mince' }), 'Beef mince'); assert.equal(S.pileName({}, { meat: 'leg' }), 'Chicken leg');
+  assert.ok(!S.hasMeat([{ meat: 'beefbones', qty: 1 }]) && S.hasMeat([{ meat: 'mince', qty: 1 }]) && !S.pinkOf([{ meat: 'beefbones', qty: 1, soft: 0 }]) && S.pinkOf([{ meat: 'mince', qty: 1, soft: 0 }]), 'marrow is bones; mince is meat');
+  assert.equal(S.richnessOf({ pot: [{ species: 'x', meat: 'beefbones', qty: 2, soft: 1 }], water: 2 }), S.richnessOf({ pot: [{ species: 'x', meat: 'bones', qty: 2, soft: 1 }], water: 2 }), 'marrow gives stock as chicken bones do');
+  const s = arm(newFarm(1)), carrot = byName(s, 'Carrot');
+  const pot = [{ species: carrot.id, q: 0, qty: 6, soft: 3 }, { species: carrot.id, q: 0, qty: 2, meat: 'beefbones', soft: 3, level: 1 }]; assert.ok(S.marrowCream(pot) > 0 && S.marrowCream(pot.slice(0, 1)) === 0, 'the marrow counts as cream');
+  const J = S.judgeSoup(s, { dish: 'soup', pot: [{ species: carrot.id, q: 0, qty: 6, soft: 3 }, { species: carrot.id, q: 0, qty: 2, meat: 'mince', soft: 3, level: 1 }], water: 4, salt: 2, done: 1 }); assert.ok(J.pairs.some(p => p.k === 'chicken' && /beef/.test(p.word)), 'a beef soup: ' + JSON.stringify(J.pairs));
+});
 await test('Build 605: no shadows; one egg; the roast, mince, marrow and legs redrawn; one basket, 5 to 8 pockets', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8'), rk = rd('kitchen'), sp = rd('sprites'), bu = rd('butcher'), pal = rd('palette'), cv = rd('cave');
   for (const [n, src] of [['kitchen', rk], ['sprites', sp], ['butcher', bu], ['palette', pal], ['cave', cv]]) assert.ok(!src.includes('SHADOW'), `${n}: no shadow`);
