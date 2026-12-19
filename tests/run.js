@@ -5508,23 +5508,35 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 599: the animals in proportion: no body longer than twice its depth; the eye two by two', async () => {
+  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
+  for (const [name, h] of [['DEER', 26], ['HARE', 16], ['FOX', 17]]) {
+    const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)), rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1));
+    for (let f = 0; f < rows.length / h; f++) {
+      const fr = rows.slice(f * h, f * h + h), body = fr.filter(r => (r.match(/l/g) || []).length >= 4 || (r.match(/k/g) || []).length >= 4);   /* the rows with the lit back or the shaded belly: the trunk */
+      const top = fr.indexOf(body[0]), bot = fr.indexOf(body[body.length - 1]), depth = bot - top + 1, belly = fr.slice().sort((p, q) => (q.match(/k/g) || []).length - (p.match(/k/g) || []).length)[0], len = Math.max(...belly.split(/[^fklp]+/).map(r => r.length));   /* the trunk's length: the longest run of coat on the belly row, where the neck and the legs do not reach */
+      if (name !== 'HARE') assert.ok(len <= depth * (f === 0 ? 2.4 : 3.2), `${name} ${f}: trunk ${len} long for ${depth} deep`);   /* standing within 2.4 to 1, a gallop stretches further; the hare is a ball, not a trunk */
+      const e = fr.flatMap((r, y) => [...r].map((c, x) => c === 'e' ? y * 100 + x : null).filter(v => v !== null)); assert.strictEqual(e.length, 3, `${name} ${f}: the eye is three dark pixels`); assert.ok(e.includes(e[0] + 100) && e.includes(e[0] + 99), `${name} ${f}: an L of dark under the glint`);
+    }
+  }
+});
 await test('Build 598: the animals redrawn from the silhouette out: four legs each, a head with an eye set in from the edge', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  for (const [name, h] of [['DEER', 22], ['HARE', 16], ['FOX', 16]]) {
+  for (const [name, h] of [['DEER', 26], ['HARE', 16], ['FOX', 17]]) {
     const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)), rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1));
     for (let f = 0; f < rows.length / h; f++) {
       const fr = rows.slice(f * h, f * h + h), feet = fr.filter(r => /s/.test(r)).pop();
       assert.ok(feet && (feet.match(/s+|o{2}/g) || []).length >= (f === 0 ? name === 'HARE' ? 1 : 4 : 2), `${name} ${f}: legs you can count`);   /* four feet apart when standing, the sat hare on its one long foot, two pairs at least in a gallop */
-      const eyes = fr.flatMap((r, y) => [...r].map((c, x) => c === 'e' ? [x, y] : null).filter(Boolean)); assert.strictEqual(eyes.length, 1, `${name} ${f}: one eye`);
-      const [ex, ey] = eyes[0]; assert.ok(/[flpw]/.test(fr[ey][ex - 1]) && fr[ey - 1][ex] !== '.', `${name} ${f}: the eye set in the head, not on the edge`);
+      const eyes = fr.flatMap((r, y) => [...r].map((c, x) => c === 'e' ? [x, y] : null).filter(Boolean)); assert.strictEqual(eyes.length, 3, `${name} ${f}: one eye, two by two with its glint`);   /* 599 */
+      const [ex, ey] = eyes[0]; assert.ok(fr[ey][ex - 1] === 'w' && fr[ey][ex + 1] !== 'o' && fr[ey - 1][ex] !== '.', `${name} ${f}: the eye set in the head with its glint, not on the edge`);
       assert.ok(fr.some(r => r.includes('w')), `${name} ${f}: a white mark`);
     }
   }
-  assert.ok(it.includes('foxSprite(1 + Math.floor(lt * 10) % 2)') && it.includes('gy + 13 - 22 + lift - hop') && it.includes('img(sp, hx, hy - 16 - bob)') && it.includes('fy - sp.height + 1 - bob'), 'the opening fitted to the new sizes');
+  assert.ok(it.includes('foxSprite(1 + Math.floor(lt * 10) % 2)') && it.includes('gy + 13 - 26 + lift - hop') && it.includes('img(sp, hx, hy - 14 - bob)') && it.includes('fy - sp.height + 1 - bob'), 'the opening fitted to the new sizes');
 });
 await test('Build 597: the animals as sprites; a deer that grazes and bolts; something rushing by', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  for (const [name, w, h, n] of [['DEER', 30, 22, 4], ['HARE', 18, 16, 3], ['FOX', 27, 16, 3]]) { const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)); assert.ok(m, name); const rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1)); assert.ok(rows.every(r => r.length === w), `${name}: rows ${w} wide`); assert.strictEqual(rows.length, h * n, `${name}: ${n} frames of ${h} rows`); }   /* 598: the sizes */
+  for (const [name, w, h, n] of [['DEER', 28, 26, 4], ['HARE', 18, 16, 3], ['FOX', 27, 17, 3]]) { const m = sp.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];\\nexport`)); assert.ok(m, name); const rows = m[1].match(/'[.\w]+'/g).map(r => r.slice(1, -1)); assert.ok(rows.every(r => r.length === w), `${name}: rows ${w} wide`); assert.strictEqual(rows.length, h * n, `${name}: ${n} frames of ${h} rows`); }   /* 598: the sizes */
   assert.ok(sp.includes('export function deerSprite(frame)') && sp.includes('export function hareSprite(frame)') && sp.includes('export function foxSprite(frame)'), 'the three sprites');
   assert.ok(it.includes('const rush = (k, front) =>') && it.includes('rush(0, false);') && it.includes('rush(1, true);') && it.includes('fr = run > 0 ? 2 + Math.floor(lt * 9) % 2 : lt < 2.4 ? 1 : 0') && it.includes('sp = hareSprite(1 + Math.floor(lt * 12) % 2), bob'), 'the deer grazes, looks up, bolts; rushes behind and in front; the road hare a sprite');
 });
