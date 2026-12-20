@@ -1440,7 +1440,7 @@ export class Game {
     if (fork) this.state.forklift.face = p.dir;   // Build 94: the forklift faces the way you drive, up and down too
     // Build 87: wheels take a moment to get going, the forklift longer than the barrow; feet don't
     this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork ? 0.5 : 0.3)) : 1;
-    const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed : this.state.riding ? CONFIG.horses.rideSpeed : 1) * wf;   // Build 287: a guest's own energy and pockets
+    const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed : this.state.riding ? CONFIG.horses.rideSpeed : 1) * wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);   // Build 287: a guest's own energy and pockets   // Build 638: a mouthful slows you. Cillian
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
     const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk', 'cshelf'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
@@ -2233,7 +2233,7 @@ export class Game {
   // the bar over what a farmer is working on (Build 318: anyone's, from their pose): over the tile for work on one, over the
   // farmer for filling the can, a drink or a bite
   drawActBar(ctx, a, fx, fy, cx, cy) {
-    const u = CONFIG.scale, tile = !['fill', 'drink', 'eat'].includes(a.type) && a.x != null, f = Math.max(0, Math.min(1, a.t / (a.dur || 1)));
+    const u = CONFIG.scale, tile = !['fill', 'drink', 'eat', 'sip', 'ale'].includes(a.type) && a.x != null, f = Math.max(0, Math.min(1, a.t / (a.dur || 1)));   /* Build 638: the bottle and the ale over you, not two tiles down. Cillian */
     const bw = tile ? T - 16 : 48, bx = tile ? a.x * T - cx + 8 : Math.round(fx * T) - cx - 24, by = tile ? a.y * T - cy - 10 : Math.round(fy * T) - cy - PLAYER_H * u + 3 * u - 14;
     ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6);
     ctx.fillStyle = a.type === 'hoe' ? '#b5834f' : a.type === 'drop' || a.type === 'dry' || a.type === 'compost' || a.type === 'eat' ? '#f6c453' : '#3f8fd6'; ctx.fillRect(bx, by, Math.round(bw * f), 6);
@@ -2444,9 +2444,9 @@ export class Game {
       }
     } else if (this.glint) this.glint.t0 = null;
     if (dark > 0) { ctx.fillStyle = `rgba(20,16,60,${dark.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
-    if (dark > 0.1 && !indoors) { const glow = (gx, gy, r) => { if (gx < -r || gy < -r || gx > this.vw + r || gy > this.vh + r) return; const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, `rgba(255,214,150,${(0.5 * dark).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,150,0)'); ctx.fillStyle = g; ctx.fillRect(gx - r, gy - r, 2 * r, 2 * r); };   // Build 623: a Christmas tree's glow in the dark
+    if (dark > 0.1 && !indoors) { const glow = (gx, gy, r) => { if (gx < -r || gy < -r || gx > this.vw + r || gy > this.vh + r) return; const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, `rgba(255,224,170,${(0.85 * dark).toFixed(3)})`); g.addColorStop(0.45, `rgba(255,214,150,${(0.3 * dark).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,150,0)');   /* Build 638: brighter, and wider before it fades */ ctx.fillStyle = g; ctx.fillRect(gx - r, gy - r, 2 * r, 2 * r); };   // Build 623: a Christmas tree's glow in the dark
       if (s.market?.at) { if (festive()) { const F = MARKET.fountain; glow((F.x - 1.85) * T - cx, (F.y - 1) * T - cy - 24 * CONFIG.scale, 72 * CONFIG.scale); } }   // Build 624: the square's tree
-      else for (const { x, y, t } of S.machineTiles(s, 'xmastree')) { if (t.obj.off || !S.machinePowered(s, x, y)) continue; glow(x * T - cx + T / 2, y * T - cy - 6 * CONFIG.scale, 56 * CONFIG.scale); } }
+      else for (const { x, y, t } of S.machineTiles(s, 'xmastree')) { if (t.obj.off || !S.machinePowered(s, x, y)) continue; glow(x * T - cx + T / 2, y * T - cy - 6 * CONFIG.scale, 80 * CONFIG.scale); } }
     if (!indoors) { const hum = S.humidityOf(s), wx = S.weatherToday(s);   // wet weather: a cool cast, and glints on the ground after rain
       const mod = (a, m) => ((a % m) + m) % m;
       if (!s.rainToday && !wx?.storm && h >= 6.5 && h < 19.5 && !this.sleeping) {   // Build 124: the title's clouds, as their shadows drifting over the farm on a fair day

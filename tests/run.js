@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 638: brighter tree lights and glow; eating slows you; the bottle\'s bar over you', async () => {
+  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(sp.includes("if (lit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + dx, y + dy, c + '99'); P.px(x, y, c); if (lit) P.px(x, y, '#ffffffaa');"), 'a core and a halo'); assert.ok(game.includes("g.addColorStop(0, `rgba(255,224,170,${(0.85 * dark).toFixed(3)})`)") && game.includes('y * T - cy - 6 * CONFIG.scale, 80 * CONFIG.scale); } }'), 'the glow');
+  assert.equal(CONFIG.actions.eatWalk, 0.45); assert.ok(game.includes("* wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);"), 'half pace while eating');
+  assert.ok(game.includes("tile = !['fill', 'drink', 'eat', 'sip', 'ale'].includes(a.type) && a.x != null"), 'the bottle and the ale over you');
+});
 await test('Build 637: the feeder\'s grain comes back with it; a crate of birds finds the barrow; into the concourse facing up', async () => {
   const s = arm(newFarm(41)), corn = byName(s, 'Sweetcorn'), W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x], fx = X + 2, fy = Y + 2; s.lifetime = 1e9;
   for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; }

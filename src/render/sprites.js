@@ -1668,7 +1668,7 @@ export function xmasTreeSprite(lit = false, frame = 0) {
     for (const [y0, h, w0] of [[19, 9, 14], [11, 10, 10], [4, 9, 6]]) for (let y = 0; y < h; y++) { const w = Math.round(w0 * (0.35 + 0.65 * y / (h - 1))), x0 = 8 - Math.ceil(w / 2); P.rect(x0, y0 + y, w, 1, fir); P.rect(x0, y0 + y, 1, 1, firHi); P.px(x0 + w - 1, y0 + y, firLo); if (y === h - 1) P.rect(x0, y0 + y, w, 1, firLo); }   // three tiers, lit from the left
     P.rect(7, 1, 2, 3, gold); P.px(6, 2, gold); P.px(9, 2, gold); P.px(7, 0, gold); P.px(8, 4, '#d9a52c');   // the star
     const bulbs = [[5, 24], [10, 22], [8, 26], [3, 27], [12, 26], [6, 15], [10, 17], [8, 12], [7, 8], [9, 6]];
-    bulbs.forEach(([x, y], i) => P.px(x, y, lit ? bulb(i, frame) : '#1b2a1c'));
+    bulbs.forEach(([x, y], i) => { const c = lit ? bulb(i, frame) : '#1b2a1c'; if (lit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + dx, y + dy, c + '99'); P.px(x, y, c); if (lit) P.px(x, y, '#ffffffaa'); });   // Build 638: a lit bulb is a bright core with a halo on the needles. Cillian: brighter
   }, 'own');
 }
 export const xmasTreeIcon = () => sprite('xmastree-icon', 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(xmasTreeSprite(true, 0), 2, 0, 12, 16); });
