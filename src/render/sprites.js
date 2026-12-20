@@ -2,6 +2,7 @@
 import { PAL, pixelDrawer, makeCanvas, ownOutline, LABEL } from './palette.js';   /* 603; 605: no shadows */
 const PAL0 = PAL;   // the chest tiers recolour a copy
 import { makeRng } from '../rng.js';
+import { bulb } from '../festive.js';   // Build 622
 import { drawText, textWidth } from './font.js';
 
 const cache = new Map();
@@ -480,8 +481,10 @@ export function treeSprite(variant, season = 1) {
   });
 }
 // ---------- the house (96×120: 6 tiles wide; a 6×3 footprint with the roof rising above it) ----------
-export function houseSprite() {
-  return sprite('house', 96, 120, P => {
+// Build 622: xmas draws the Christmas look over the same house: snow on the roof, lights along the eave and the portico
+// that step through their colours by frame, a wreath on the door
+export function houseSprite(xmas = false, frame = 0) {
+  return sprite(xmas ? `house-xmas${frame % 4}` : 'house', 96, 120, P => {
     const wall = '#e4cfa4', wallDark = '#c8b088', board = '#d6bf92', wallSide = '#b3996c', wallSideDark = '#9c8458';
     const stone = '#8d8a80', stoneDark = '#6c6962', stoneLight = '#a6a39a';
     const roof = '#b4503f', roofDark = '#8a3a30', roofLight = '#cd6c57', roofSide = '#742f27', trim = '#5a3a1e', trimLight = '#8c5a2b';
@@ -524,7 +527,19 @@ export function houseSprite() {
     // porch floor and steps
     P.rect(28, 104, 36, 4, trimLight); P.rect(28, 108, 36, 1, trim);
     P.rect(34, 109, 24, 4, trimLight); P.rect(34, 113, 24, 1, trim); P.rect(32, 114, 28, 4, trimLight); P.rect(32, 118, 28, 2, trim);
+    if (xmas) houseXmas(P, frame);
   });
+}
+function houseXmas(P, frame) {
+  const snow = '#f4f7fb', snowLo = '#dfe7f0';
+  for (let y = 14; y <= 23; y++) { const inset = Math.round(18 * (1 - (y - 14) / 34)); P.rect(inset, y, 90 - 2 * inset, 1, y >= 22 ? snowLo : snow); }   // snow over the top of the roof
+  for (let x = 14; x < 76; x += 5) P.px(x + (x % 3), 24, snowLo);   // its ragged lower edge, within the roof
+  P.rect(18, 12, 54, 2, snow); P.rect(0, 46, 94, 2, snow); P.rect(84, 43, 10, 2, snow); P.rect(61, 0, 12, 1, snow);   // the ridge, the eave, the side roof, the chimney top
+  for (let y = 0; y < 3; y++) P.rect(37 - y * 2 + 6, 58 + y, 14 + y * 4 - 12, 1, y === 2 ? snowLo : snow); P.rect(30, 63, 32, 1, snow);   // the top of the portico's gable, and its beam
+  P.rect(2, 51, 90, 1, '#2a2a2a'); for (let x = 4, i = 0; x < 92; x += 6, i++) { P.px(x, 52, bulb(i, frame)); P.px(x, 53, bulb(i, frame)); }   // the wire under the eave and its bulbs
+  P.rect(31, 66, 30, 1, '#2a2a2a'); for (let x = 33, i = 1; x < 60; x += 6, i++) P.px(x, 67, bulb(i + 2, frame));   // along the portico
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const r = Math.sqrt(dx * dx + dy * dy); if (r >= 2.4 && r <= 4.3) P.px(46 + dx, 78 + dy, (dx + dy) % 3 === 0 ? '#4f9a3f' : '#2f6a2f'); }   // the wreath on the door
+  P.px(43, 80, '#e23a3a'); P.px(49, 77, '#e23a3a'); P.px(45, 82, '#e23a3a'); P.rect(45, 73, 3, 2, '#e23a3a'); P.px(44, 75, '#b02020'); P.px(48, 75, '#b02020');   // berries and the bow
 }
 
 // ---------- objects ----------

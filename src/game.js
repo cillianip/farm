@@ -1,5 +1,6 @@
 // Browser glue: input, camera, the render loop and the world drawing. Rules live in sim.js.
 import { CONFIG } from './config.js';
+import { festive } from './festive.js';   // Build 622
 import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import * as RD from './road.js';   // Build 374
@@ -1840,7 +1841,7 @@ export class Game {
       { const o = BUILDINGS.chest; ctx.drawImage(groundPatch(20, 6, 5), o.x * T - cx - 2 * u, (o.y + 1) * T - cy - 3 * u, 20 * u, 6 * u); } }
     // house (shadow on the grass, then the building sorted with everything else)
     const H = BUILDINGS.house;
-    drawables.push({ y: H.y + H.h + 0.05, draw: () => ctx.drawImage(houseSprite(), H.x * T - cx, (H.y + H.h + 1) * T - cy - 120 * CONFIG.scale, 96 * CONFIG.scale, 120 * CONFIG.scale) });
+    drawables.push({ y: H.y + H.h + 0.05, draw: () => ctx.drawImage(houseSprite(festive(), Math.floor(now / 450)), H.x * T - cx, (H.y + H.h + 1) * T - cy - 120 * CONFIG.scale, 96 * CONFIG.scale, 120 * CONFIG.scale) });
     { const u = CONFIG.scale, season = S.seasonIndex(s);   // Build 122: the old oak at the yard's edge, and butterflies over the flowers by day in spring and summer
       drawables.push({ y: OAK.base, draw: () => ctx.drawImage(seasonal(se => bigOakSprite(se), S.seasonLook(s)), OAK.x * T - cx - 8 * u, OAK.base * T - cy - 60 * u, 48 * u, 60 * u) });
       const hr = S.hourOf(s); if (season < 2 && hr >= 7 && hr < 19 && !S.weatherToday(s)?.rain) for (let i = 0; i < 3; i++) {

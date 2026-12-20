@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 622, lines: ["Christmas: lights along the house's eaves, a wreath on the door and snow on the", "roof, on the farm and the title, from 1 December to 6 January by your clock;", "a switch in the Esc menu turns it on or off any time. A look only"] },
   { build: 621, lines: ["'In the ground', top left, counts the coops and barns too: what the hens and", "cows will give tonight, in money, beside what is growing"] },
   { build: 620, lines: ["The Twin filter: two water filters side by side, the crew builds them into one", "overnight for $1,200, 60 L an hour through the pipe under either tile. Four", "filter tiles in a square, singles or twins, still make the Filtration plant"] },
   { build: 619, lines: ["The forklift lifts a barn or stable by any of its four tiles, and only takes", "what it can carry: a part of one on the forks stopped the farm drawing.", "A water filter can stand beside another with no pipe under it: the plant, once", "built, drinks through any one of its four tiles"] },

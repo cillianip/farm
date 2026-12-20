@@ -3,6 +3,7 @@
 // crops) in the save's season, with a banded pixel sky, a low sun, drifting clouds, hazy hills, a path, a fence, pollen
 // (or snow) and the odd bird. Everything is placed in world pixels (CONFIG.scale screen pixels each).
 import { CONFIG } from '../config.js';
+import { festive } from '../festive.js';   // Build 622
 import { houseSprite, wellSprite, treeSprite, grassTile, soilTile, birdSprite, coverSprite, playerSprite } from './sprites.js';
 import { cropSprite } from './crops.js';
 import { skyImage } from './intro.js';   // Build 577: the same dithered sky as the opening
@@ -48,7 +49,7 @@ export function drawTitleScene(ctx, vw, vh, now, season = 0, species = {}) {
   const path = winter ? ['#d9d4cf', '#c3bdb8', '#ece8e3'] : ['#b48a5a', '#9c7347', '#c49a6a'];
   const pathW = y => 10 + (y - base) / Math.max(1, H - base) * 16;
   for (let y = base - 2; y < H; y++) { const w = pathW(y), x0 = doorX - w / 2; R(x0, y, w, 1, path[0]); R(x0, y, 1, 1, path[1]); R(x0 + w - 1, y, 1, 1, path[1]); if ((y * 7) % 5 === 0) R(x0 + 2 + ((y * 13) % Math.max(1, Math.round(w - 4))), y, 1, 1, (y % 3) ? path[1] : path[2]); }
-  img(houseSprite(), hx, base - 120);
+  img(houseSprite(festive(), Math.floor(t * 2.2)), hx, base - 120);   // Build 622: with its Christmas lights in season
   if (!winter || true) for (let i = 0; i < 5; i++) {   // Build 577: smoke from the chimney, puffs rising and thinning
     const k = (t * 0.22 + i * 0.2) % 1, px = hx + 67 + Math.sin(k * 5 + i * 1.3) * 2 + k * 7, py = base - 122 - k * 26, r = 1 + Math.round(k * 2.2);
     ctx.fillStyle = `rgba(236,230,224,${(0.55 * (1 - k)).toFixed(2)})`; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); ctx.fillRect(Math.round(px - w) * u, Math.round(py + y) * u, (2 * w + 1) * u, u); }
@@ -73,11 +74,12 @@ export function drawTitleScene(ctx, vw, vh, now, season = 0, species = {}) {
   for (const gx of [gx0 - 3, gx1 + 1]) { R(gx, fenceY - 4, 3, 15, '#5a3a1e'); R(gx, fenceY - 4, 3, 1, '#8c5a2b'); R(gx - 1, fenceY - 5, 5, 1, '#3b2314'); }   // the gateposts
   R(gx1 + 4, H - 11, 12, 2, '#8c5a2b'); R(gx1 + 4, H - 6, 12, 2, '#6b4423'); R(gx1 + 6, H - 11, 1, 7, '#6b4423'); R(gx1 + 12, H - 11, 1, 7, '#6b4423');   // the gate, swung open
   // pollen drifting in the warm light (snow in winter), and now and then a bird crossing the sky
+  const flakes = winter || festive();   // Build 622: snow at Christmas whatever the farm's season
   for (let i = 0; i < 34; i++) {
-    const ph = i * 1.7, x = ((i * 53 + t * (winter ? 4 : 6) + Math.sin(t * 0.7 + ph) * 6) % W + W) % W;
-    const y = winter ? ((i * 31 + t * 9) % H) : hz + 4 + ((i * 29 - t * 3) % (H - hz - 10) + (H - hz - 10)) % (H - hz - 10);
-    const a = winter ? 0.85 : 0.35 + 0.35 * Math.sin(t * 2 + ph);
-    ctx.fillStyle = winter ? `rgba(255,255,255,${a})` : `rgba(255,236,170,${a.toFixed(2)})`; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, u, u);
+    const ph = i * 1.7, x = ((i * 53 + t * (flakes ? 4 : 6) + Math.sin(t * 0.7 + ph) * 6) % W + W) % W;
+    const y = flakes ? ((i * 31 + t * 9) % H) : hz + 4 + ((i * 29 - t * 3) % (H - hz - 10) + (H - hz - 10)) % (H - hz - 10);
+    const a = flakes ? 0.85 : 0.35 + 0.35 * Math.sin(t * 2 + ph);
+    ctx.fillStyle = flakes ? `rgba(255,255,255,${a})` : `rgba(255,236,170,${a.toFixed(2)})`; ctx.fillRect(Math.round(x) * u, Math.round(y) * u, u, u);
   }
   const bt = t % 14; if (bt < 7) { const bx = -16 + bt / 7 * (W + 32), by = hz * 0.32 + Math.sin(bt * 3) * 3; img(birdSprite(Math.floor(t * 6) % 2), bx, by); }
   // a soft darkening at the edges, to hold the eye in the middle

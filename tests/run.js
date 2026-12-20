@@ -5508,6 +5508,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 622: Christmas, a look only: on by the clock from 1 December to 6 January, the switch overrides; the house decorated under its own key', async () => {
+  const F = await import('../src/festive.js');
+  assert.ok(F.festiveSeason(new Date(2026, 11, 1)) && F.festiveSeason(new Date(2026, 11, 25)) && F.festiveSeason(new Date(2027, 0, 6)), 'the season'); assert.ok(!F.festiveSeason(new Date(2027, 0, 7)) && !F.festiveSeason(new Date(2026, 10, 30)) && !F.festiveSeason(new Date(2026, 5, 1)), 'out of it');
+  F.setFestive('off'); assert.equal(F.festive(), false); F.setFestive('on'); assert.equal(F.festive(), true); F.setFestive(null); assert.equal(F.festive(), F.festiveSeason()); assert.equal(F.festivePref(), null);
+  assert.equal(F.bulb(0, 0), F.LIGHTS[0]); assert.equal(F.bulb(1, 3), F.LIGHTS[0]); assert.equal(F.LIGHTS.length, 4);
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js'), title = rd('../src/render/title.js'), ui = rd('../src/ui.js');
+  assert.ok(sp.includes("sprite(xmas ? `house-xmas${frame % 4}` : 'house', 96, 120") && sp.includes('if (xmas) houseXmas(P, frame);') && sp.includes('function houseXmas(P, frame) {'), 'the decorated house under its own key, the plain one untouched');
+  assert.ok(game.includes('houseSprite(festive(), Math.floor(now / 450))') && title.includes('houseSprite(festive(), Math.floor(t * 2.2))') && title.includes('const flakes = winter || festive();'), 'drawn on the farm and the title');
+  assert.ok(ui.includes("el('div', 'pc-sec', 'Christmas')") && ui.includes("setFestive(xb.checked ? 'on' : 'off')"), 'the switch in the Esc menu');
+});
 await test('Build 621: the sheds on the In the ground line: what the hens and cows will give tonight, in money; nothing hungry or cramped', async () => {
   const { salePrice } = await import('../src/economy.js'), s = arm(newFarm(5)), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], HC = CONFIG.hens, CW = CONFIG.cows, corn = byName(s, 'Sweetcorn'); s.lifetime = 1e9;
   assert.equal(S.shedsWorth(s), 0, 'no sheds yet');

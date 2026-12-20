@@ -25,6 +25,7 @@ import { plantSprite, twinSprite } from './render/sprites.js';   // Build 414, 6
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
+import { festive, festivePref, setFestive } from './festive.js';   // Build 622
 import * as MS from './measures.js';   // Build 428
 import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, HOW_SHOP, howCard, howAt, drawHow } from './render/howto.js';
 import * as RA from './races.js';   // Build 479
@@ -3956,6 +3957,9 @@ export class UI {
       slider('Master', 'master'); slider('Effects', 'sfx'); slider('Music', 'music');
       const mute = el('label', 'set-row'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!P.muted; cb.onchange = () => snd.set('muted', cb.checked);
       mute.appendChild(cb); mute.appendChild(el('span', null, 'Mute everything')); body.appendChild(mute);
+      body.appendChild(el('div', 'pc-sec', 'Christmas'));   // Build 622: a look only, kept in the browser
+      { const row = el('label', 'set-row'); const xb = el('input'); xb.type = 'checkbox'; xb.checked = festive(); xb.onchange = () => { setFestive(xb.checked ? 'on' : 'off'); this.refresh(); }; row.appendChild(xb); row.appendChild(el('span', null, 'Lights and decorations')); body.appendChild(row);
+        body.appendChild(el('div', 'pc-note', `On by itself from 1 December to 6 January${festivePref() ? ', set by hand for now' : ''}. A look only: nothing in the game changes.`)); }
       body.appendChild(el('div', 'pc-sec', 'The model farm'));
       { const demo = el('button', 'primary', g.demo ? 'Back to my farm' : 'Visit the model farm'); demo.onclick = () => { location.search = g.demo ? '' : '?demo'; }; body.appendChild(demo); body.appendChild(el('div', 'pc-note', g.demo ? 'This is the guide farm. Nothing here is saved.' : 'A farm with every machine set up and running, to walk through and hover: the block of beds, the planter, the picker, the belt, the splitter, the dryer, the truck. Your own farm is untouched.')); }
       // view: how big a tile is. Wide suits a half-screen window beside a video.
