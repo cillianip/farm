@@ -161,6 +161,9 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   return kitchenIcon(it);   // Build 247: jars, jam, sugar and the kitchen's pieces (or null)
 }
 
+// Build 621: the sheds' worth, counted once a game minute and when something is moved, not every frame
+let shedCache = { at: -1, rev: -1, v: 0 };
+const shedsOf = state => { const at = Math.floor(state.minutes || 0), rev = state.beltRev || 0; if (shedCache.at !== at || shedCache.rev !== rev) shedCache = { at, rev, v: S.shedsWorth(state) }; return shedCache.v; };
 export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   const pad = 4 * U;
   // money (top-left) with the two numbers that move: last night's sale and what is planted
@@ -168,7 +171,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   const y = S.yesterday(state), rate = S.fieldValue(state);
   const lines = [];
   lines.push(['Sold last night', y ? formatMoney(y.sale) : 'nothing yet', COL.text]);
-  lines.push(['In the ground', rate > 0 ? `${formatMoney(rate)} at harvest` : 'nothing', rate > 0 ? '#3f7a1f' : COL.text]);
+  const shed = shedsOf(state); lines.push(['In the ground', rate > 0 || shed > 0 ? [rate > 0 ? `${formatMoney(rate)} at harvest` : '', shed > 0 ? `${formatMoney(shed)} a night in the sheds` : ''].filter(Boolean).join(', ') : 'nothing', rate > 0 || shed > 0 ? '#3f7a1f' : COL.text]);   // Build 621: the coops and barns too
   if (state.loan) lines.push(['Owed the bank', `${formatMoney(state.loan.owed)}, +${pct(loanRate(state))} a night`, '#a0462f']);
   if (!state.truck) lines.push(['Crate', `${S.crateCount(state)} / ${state.crate.capacity} a night`, S.crateCount(state) >= state.crate.capacity ? '#a0462f' : COL.text]);
   if (state.truck) { const bb = S.bayBoard(state); lines.push(['Truck', `${bb.loaded} / ${bb.slots} crates${bb.waiting ? `, ${bb.waiting} waiting` : ''}`, bb.loaded >= bb.slots ? '#a0462f' : COL.text]); }

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 621, lines: ["'In the ground', top left, counts the coops and barns too: what the hens and", "cows will give tonight, in money, beside what is growing"] },
   { build: 620, lines: ["The Twin filter: two water filters side by side, the crew builds them into one", "overnight for $1,200, 60 L an hour through the pipe under either tile. Four", "filter tiles in a square, singles or twins, still make the Filtration plant"] },
   { build: 619, lines: ["The forklift lifts a barn or stable by any of its four tiles, and only takes", "what it can carry: a part of one on the forks stopped the farm drawing.", "A water filter can stand beside another with no pipe under it: the plant, once", "built, drinks through any one of its four tiles"] },
   { build: 618, lines: ['A crop can come back off the seed rack while it dries; Feeder II has its', 'picture in the catalogue; walking into the racecourse, you are seen going in', 'through the way in, not lost behind the stand'] },

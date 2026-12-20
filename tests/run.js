@@ -5508,6 +5508,24 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 621: the sheds on the In the ground line: what the hens and cows will give tonight, in money; nothing hungry or cramped', async () => {
+  const { salePrice } = await import('../src/economy.js'), s = arm(newFarm(5)), Wd = s.world, tile = (x, y) => Wd.tiles[y * Wd.w + x], HC = CONFIG.hens, CW = CONFIG.cows, corn = byName(s, 'Sweetcorn'); s.lifetime = 1e9;
+  assert.equal(S.shedsWorth(s), 0, 'no sheds yet');
+  const cx = X + 2, cy = Y + 2; for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; }
+  s.player.x = cx + 0.5; s.player.y = cy + 1.5; addItem(s.inventory, { kind: 'coop', qty: 1 }); assert.ok(S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'coop'), cx, cy).ok);
+  const o = tile(cx, cy).obj; o.hens = [{ look: 0, lay: 1 }, { look: 1, lay: 0.5 }, { look: 2, lay: 1, sex: 'rooster' }];
+  assert.equal(S.coopsWorth(s), 0, 'no grain, no eggs'); o.feed = [{ species: corn.id, q: 0, qty: 10 }];
+  const egg = salePrice(s, { kind: 'egg', species: corn.id, q: 0 }), want = o.hens.filter(b => !S.isRooster(b)).reduce((a, b) => a + S.layOf(b) * (S.pastBest(s, b) ? HC.oldLay : 1) * egg, 0);
+  assert.ok(want > 0 && Math.abs(S.coopsWorth(s) - want) < 1e-6, `${S.coopsWorth(s)} vs ${want}`); assert.equal(S.shedsWorth(s), S.coopsWorth(s));
+  o.feed = [{ species: corn.id, q: 0, qty: 1 }]; assert.ok(Math.abs(S.coopsWorth(s) - 1 * egg) < 1e-6, 'one grain: the first hen eats, the rest go hungry');
+  // a barn
+  tile(cx, cy).obj = null; const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 3; y++) for (let x = bx - 3; x <= bx + 3; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; }
+  s.player.x = bx + 0.5; s.player.y = by + 1.5; addItem(s.inventory, { kind: 'barn', qty: 1 }); assert.ok(S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'barn'), bx, by).ok);
+  const b = tile(bx, by).obj; b.herd = [{ look: 0, yield: 1 }, { look: 1, yield: 1, sex: 'bull' }]; b.feed = [{ species: corn.id, q: 0, qty: 20 }];
+  const milk = salePrice(s, { kind: 'milk', species: corn.id, q: 0 }), n = Math.round(CW.milk * 1 * (S.cowPastBest(s, b.herd[0]) ? CW.oldMilk : 1));
+  assert.ok(n > 0 && Math.abs(S.barnsWorth(s) - n * milk) < 1e-6, `${S.barnsWorth(s)} vs ${n * milk}: the cow, not the bull`); b.feed = [{ species: corn.id, q: 0, qty: CW.eats - 1 }]; assert.equal(S.barnsWorth(s), 0, 'short of her grain, no milk');
+  const fs = await import('node:fs'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'); assert.ok(hud.includes("a night in the sheds") && hud.includes('const shedsOf = state =>'), 'the HUD line, cached');
+});
 await test('Build 620: the Twin filter: two filters side by side built by the crew, 60 L an hour through the pipe under either tile; a twin and two filters, or two twins, make the plant', async () => {
   const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 1e6;
   for (let x = 35; x <= 40; x++) for (const y of [15, 16, 17]) { const t = T(x, y); t.obj = null; t.pipe = false; t.tilled = false; t.crop = null; }

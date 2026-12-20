@@ -12,7 +12,7 @@ import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
 import { roamable, isFence, feederTiles, henFood, eatMeal, mealWorth, henWay, pickTile, shareGround, reachFrom, doorsOf } from './hens.js';
-import { formatMoney, earn } from './economy.js';
+import { formatMoney, earn, salePrice } from './economy.js';
 
 const C = () => CONFIG.cows;
 const fail = msg => ({ ok: false, msg });
@@ -217,4 +217,15 @@ export function butcherLorry(state) {
       else { state.money = Math.round((state.money + v) * 100) / 100; earn(state, 'butcher', v); pay += v; sold++; } }
     o.herd = keep; }
   return sold || cut ? { sold, cut, pay: Math.round(pay * 100) / 100, fees: Math.round(fees * 100) / 100, over: Math.round(over * 100) / 100, day } : null;
+}
+
+// Build 621: what the barns will give tonight, in money: each cow eats her grain in turn, then with room gives milk by her yield
+export function barnsWorth(state) {
+  let v = 0; const CC = C();
+  for (const { x, y, t } of barnTiles(state)) {
+    const o = t.obj, happy = happyCows(state, x, y, o), src = sources(state, x, y, o), g = src.find(l => l.length)?.[0]; if (!g) continue;
+    let grain = src.reduce((a, l) => a + l.reduce((b, p) => b + (p.qty || 0), 0), 0), room = CC.churnHolds - milkIn(o); const each = salePrice(state, { kind: 'milk', species: g.species, q: g.q || 0 });
+    o.herd.forEach((b, i) => { const want = b.calf ? 1 : CC.eats; if (grain < want) { grain = 0; return; } grain -= want; if (b.calf || isBull(b) || i >= happy || room <= 0) return; const n = Math.min(room, Math.max(0, Math.round(CC.milk * yieldOf(b) * (cowPastBest(state, b) ? CC.oldMilk : 1)))); v += n * each; room -= n; });
+  }
+  return v;
 }

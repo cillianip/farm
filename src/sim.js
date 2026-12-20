@@ -21,9 +21,9 @@ import { kitchenOpen, cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugar
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
 import { sowFrom, refillPlanter, settlePlanter, makesWay, noSeedOf, seedEnough } from './planting.js';
-import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, foxWords } from './hens.js';
+import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, foxWords, coopsWorth } from './hens.js';
 export * from './hens.js';   // Build 316
-import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn } from './cows.js';
+import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn, barnsWorth } from './cows.js';
 export * from './cows.js';   // Build 360
 import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, isStablePart, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
@@ -145,6 +145,8 @@ export function fieldValue(state) {
   }
   return total;
 }
+// Build 621: what the coops and barns will give tonight, in money, counted beside the field on the HUD. Cillian: the top-left line should add in the coops and barns
+export const shedsWorth = state => coopsWorth(state) + barnsWorth(state);
 // Plants grow at nightGrowth speed from 20:00 to wakeHour, so a day is worth fewer than 24 growing hours.
 // Build 406: game hours until a crop is grown, walked an hour at a time: slower at night, each coming day at its own
 // season (and the crop's liking for warmth), today's weather for the rest of today only, the soil as it is now. null when

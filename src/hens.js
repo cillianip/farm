@@ -16,6 +16,7 @@ import { tileAt, isCleared, inVanYard, inBayGround } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, inReach } from './sim.js';
 import { hashString } from './rng.js';
+import { salePrice } from './economy.js';   // Build 621
 
 const H = () => CONFIG.hens;
 const fail = msg => ({ ok: false, msg });
@@ -329,4 +330,16 @@ export function henNight(state) {
   }
   const fox = foxNight(state, day);   // Build 448: after the laying, so a raid finds the night's eggs
   return laid || hungry || cramped || full || hatched || grown || fox.length ? { laid, hungry, cramped, full, hatched, grown, ...(fox.length ? { fox } : {}) } : null;
+}
+
+// Build 621: what the coops will give tonight, in money, for the HUD's 'In the ground' line: each bird eats in turn from
+// the dish and the feeders near, then a hen with room lays by her gene, an egg named for the grain and worth eggMult × it
+export function coopsWorth(state) {
+  let v = 0; const HC = H();
+  for (const { x, y, t } of coopTiles(state)) {
+    const o = t.obj, happy = happyHens(state, x, y, o), src = sources(state, x, y, o), g = src.find(l => l.length)?.[0]; if (!g) continue;
+    let grain = src.reduce((a, l) => a + l.reduce((b, p) => b + (p.qty || 0), 0), 0), room = HC.nestHolds - eggsIn(o); const each = salePrice(state, { kind: 'egg', species: g.species, q: g.q || 0 });
+    o.hens.forEach((b, i) => { if (grain <= 0) return; grain--; if (b.chick || isRooster(b) || i >= happy || room <= 0) return; const p = layOf(b) * (pastBest(state, b) ? HC.oldLay : 1); v += p * each; room -= p; });
+  }
+  return v;
 }
