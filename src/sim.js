@@ -1530,6 +1530,8 @@ export const dryHoursFor = (sp, state = null) => CONFIG.seedRack.dryHours * (0.7
 export const trayReady = (state, t) => !!t.item && state.minutes >= t.readyAt;
 export const seedRackReady = (state, rack = state.seedRack) => rack.trays.some(t => trayReady(state, t));
 export const activeTray = (state, rack = state.seedRack) => rack.trays.find(t => t.item) || null;     // the one drawn on the rack
+// Build 618: one tray, from the panel: its seeds if dry, else its crop back
+export function takeTray(state, rack, k) { const R = rack.trays[k]; if (!R?.item) return fail('An empty tray'); if (trayReady(state, R)) { const sp = state.species[R.item.species], n = R.item.seeds ?? seedsFromProduce(sp), left = addItem(state.inventory, { kind: 'seed', species: sp.id, qty: n }); if (left === n) return fail('Pockets full'); if (left) { R.item.seeds = left; return { ok: true, msg: 'Pockets full', float: `+${n - left} seeds`, seeds: n - left }; } R.item = null; R.readyAt = null; R.startedAt = null; return { ok: true, msg: '', float: `+${n} ${sp.name} seeds`, seeds: n }; } const name = trayBack(state, R); return name ? { ok: true, msg: '', float: `+1 ${name} back, undried` } : fail('Pockets full'); }
 export const trayProgress = (state, t) => { const total = Math.max(1, t.readyAt - (t.startedAt ?? t.readyAt - CONFIG.seedRack.dryHours * 60)); return Math.max(0, Math.min(1, 1 - Math.max(0, t.readyAt - state.minutes) / total)); };
 export function putOnSeedRack(state, slotIndex, trayIndex = -1, rack = state.seedRack) {
   const trays = rack.trays, it = state.inventory.slots[slotIndex];
@@ -1548,10 +1550,14 @@ function startTray(state, ti, sp, q, rack = state.seedRack) {
   R.item = { species: sp.id, q, seeds: r.int(lo, hi) };   // rolled now, revealed when dry
   R.readyAt = state.minutes + dryHoursFor(sp, state) * 60; R.startedAt = state.minutes;
 }
-// Take the seeds from every finished tray.
+// Build 618 (Cillian: you can take a crop off the rack while it dries): a tray still drying gives its crop back, the drying lost
+const trayBack = (state, R) => { const sp = state.species[R.item.species]; if (addItem(state.inventory, { kind: 'crop', species: sp.id, q: R.item.q || 0, qty: 1 })) return null; R.item = null; R.readyAt = null; R.startedAt = null; return sp.name; };
+// Take the seeds from every finished tray; none finished, the crops back off every drying tray (618)
 export function takeSeeds(state, rack = state.seedRack) {
   const ready = rack.trays.filter(t => trayReady(state, t));
-  if (!ready.length) return fail(rack.trays.some(t => t.item) ? 'Still drying' : 'Nothing on the rack');
+  if (!ready.length) { const drying = rack.trays.filter(t => t.item); if (!drying.length) return fail('Nothing on the rack'); let n = 0; const nm = new Set();
+    for (const R of drying) { const name = trayBack(state, R); if (!name) return n ? { ok: true, msg: 'Pockets full', float: `+${n} back` } : fail('Pockets full'); n++; nm.add(name); }
+    return { ok: true, msg: '', float: `+${n} ${nm.size === 1 ? [...nm][0] : 'crops'} back, undried` }; }
   let got = 0, names = new Set();
   for (const R of ready) {
     const sp = state.species[R.item.species], n = R.item.seeds ?? seedsFromProduce(sp);

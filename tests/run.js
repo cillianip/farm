@@ -302,7 +302,7 @@ await test('seed rack: one produce dries into seeds, bird happens only once', ()
   const r = S.putOnSeedRack(s, 2); assert.ok(r.ok);
   assert.equal(s.inventory.slots[2].qty, 1, 'one produce used');
   assert.equal(S.putOnSeedRack(s, 2).ok, false, 'tray busy');
-  assert.equal(S.takeSeeds(s).ok, false, 'not dry yet');
+  { const r2 = S.takeSeeds(s); assert.ok(r2.ok && /back, undried/.test(r2.float), 'not dry yet: the crop comes back (618)'); assert.equal(s.inventory.slots[2].qty, 2, 'the tomato is back'); assert.ok(S.putOnSeedRack(s, 2).ok, 'and goes on again'); }
   tickMinutes(s, Math.ceil(S.dryHoursFor(tomato) * 60));
   assert.ok(S.seedRackReady(s));
   const [lo, hi] = S.seedRange(tomato); assert.ok(lo <= 6 && hi >= 6 && lo < hi, `range ${lo}-${hi}`);
@@ -5507,6 +5507,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 618: a drying crop back off the rack; Feeder II pictured; the racecourse walk-in seen', async () => {
+  const s = newFarm(618), sp = Object.values(s.species).find(q => !q.sterile), rack = s.seedRack; s.inventory.slots = s.inventory.slots.map(() => null);
+  rack.trays[0].item = { species: sp.id, q: 1, seeds: 4 }; rack.trays[0].startedAt = s.minutes; rack.trays[0].readyAt = s.minutes + 600;
+  let r = S.takeSeeds(s, rack); assert.ok(r.ok, r.msg); assert.match(r.float, /back, undried/); assert.equal(rack.trays[0].item, null); assert.deepEqual(s.inventory.slots.find(Boolean), { kind: 'crop', species: sp.id, q: 1, qty: 1 }, 'the crop, with its stars');
+  rack.trays[0].item = { species: sp.id, q: 0, seeds: 4 }; rack.trays[0].startedAt = s.minutes; rack.trays[0].readyAt = s.minutes + 600; r = S.takeTray(s, rack, 0); assert.ok(r.ok && /back/.test(r.float), 'one tray from the panel');
+  rack.trays[0].item = { species: sp.id, q: 0, seeds: 4 }; rack.trays[0].readyAt = s.minutes - 1; r = S.takeTray(s, rack, 0); assert.ok(r.ok && r.seeds === 4, 'a dry tray still gives its seeds'); assert.equal(S.takeTray(s, rack, 0).ok, false, 'an empty tray');
+  assert.equal(S.takeSeeds(s, rack).ok, false, 'nothing on the rack');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("item.id === 'feeder' || item.id === 'feeder2' ? feederIcon(item.id === 'feeder2' ? 1 : 0) :"), 'Feeder II pictured'); assert.ok(ui.includes('S.takeTray(s, rack, k)') && ui.includes('Click the tray to take the crop back, undried.'), 'the panel takes a tray back');
+  assert.ok(g.includes("const cd = this.stairs && /^course/.test(this.stairs.dir);") && g.includes('ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1);') && g.includes("'Drying: take it back'"), 'the stand\'s way in clips the walk-in; the rack\'s label');
 });
 await test('Build 617: a tank run dry keeps its outlet shut until it holds the reserve again', async () => {
   const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y), y0 = 16, R = CONFIG.clean.cistern.reserve; assert.equal(R, 50);

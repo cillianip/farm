@@ -714,7 +714,7 @@ export class Game {
     out.push({ kind: 'well', near: W, rect: [W.x * 16 - 4, (W.y + 1) * 16 - 32, 24, 32], label: it?.tool === 'can' ? (s.can.water >= s.can.capacity ? 'The can is full' : 'Draw water (brackish)') : !it ? 'Drink (brackish)' : 'Hold the can to draw water' });   // Build 349
     for (const [key, tool, name] of [['rackHoe', 'hoe', 'hoe'], ['rackCan', 'can', 'watering can']]) { if (s.carrying === key) continue; const R = { ...S.objectPos(s, key), w: 1, h: 1 }; out.push({ kind: key, near: R, rect: [R.x * 16 + 2, (R.y + 1) * 16 - 20, 12, 20], label: (it?.kind === 'tool' && it.tool === tool && !s.rack[tool] ? `Hang up the ${name}` : s.rack[tool] ? `Take the ${name}` : 'Empty rack') + '  (hold: pick up)' }); }
     for (const SR of S.allRacks(s)) { const rack = SR.rack, ready = S.seedRackReady(s, rack);   // Build 195: every rack; one bought after lifts with the hoe
-      out.push({ kind: 'seedrack', x: SR.x, y: SR.y, unit: rack, extra: !SR.main, near: { x: SR.x, y: SR.y, w: 1, h: 1 }, rect: [SR.x * 16 + 1, (SR.y + 1) * 16 - 26 + 2, 14, 24], label: (ready ? 'Take the seeds' : it?.kind === 'crop' ? (rack.trays.some(t => !t.item) ? 'Dry it for seeds' : 'Trays busy') : S.activeTray(s, rack) ? 'Drying' : 'Needs a crop') + '  (E: open, hold: pick up)' }); }
+      out.push({ kind: 'seedrack', x: SR.x, y: SR.y, unit: rack, extra: !SR.main, near: { x: SR.x, y: SR.y, w: 1, h: 1 }, rect: [SR.x * 16 + 1, (SR.y + 1) * 16 - 26 + 2, 14, 24], label: (ready ? 'Take the seeds' : it?.kind === 'crop' ? (rack.trays.some(t => !t.item) ? 'Dry it for seeds' : 'Trays busy') : S.activeTray(s, rack) ? 'Drying: take it back' : 'Needs a crop') + '  (E: open, hold: pick up)' }); }   /* 618 */
     const Cr = B.crate, full = S.crateCount(s) >= s.crate.capacity, parcels = s.parcels?.length || 0;
     if (!s.truck) out.push({ kind: 'crate', near: Cr, rect: [Cr.x * 16 - 1, (Cr.y + 1) * 16 - 16, 18, 16], label: parcels ? `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` : it?.kind === 'crop' || S.SELLABLE.includes(it?.kind) ? (full ? 'Crate is full' : it.kind === 'crop' ? 'Drop in the crate' : `Sell second-hand for ${formatMoney(S.secondHand(it))} each`) : S.crateCount(s) ? (s.crate.pickups && S.hourOf(s) < CONFIG.crate.middayHour ? 'Collected at noon' : 'Collected tonight') : 'Needs a crop' });
     const BP = S.objectPos(s, 'bench');
@@ -830,7 +830,8 @@ export class Game {
       case 'seedrack': {
         const rack = o.unit || s.seedRack, P2 = o.x != null ? o : S.objectPos(s, 'seedrack');   // Build 195: whichever rack you clicked
         if (S.seedRackReady(s, rack)) { const r = S.takeSeeds(s, rack); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, P2.x + 0.5, P2.y - 0.2, '#f6c453'); this.sound.play('seeds'); } return true; }
-        if (!it || it.kind !== 'crop') { this.ui.toast(S.activeTray(s, rack) ? 'Still drying' : 'Hold a crop to dry it for seeds'); return true; }
+        if (!it && S.activeTray(s, rack)) { const r = S.takeSeeds(s, rack); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, P2.x + 0.5, P2.y - 0.2, '#f6c453'); this.sound.play('scoop'); } return true; }   // Build 618: empty hands take a drying crop back
+        if (!it || it.kind !== 'crop') { this.ui.toast('Hold a crop to dry it for seeds'); return true; }
         if (!rack.trays.some(t => !t.item)) { this.ui.toast('Every tray is busy'); return true; }
         if (s.species[it.species]?.sterile) { this.ui.toast('Sterile: its seeds are dead'); return true; }
         { this.startAction('dry', P2.x, P2.y, S.dropSeconds(s)); return true; }
@@ -2164,7 +2165,10 @@ export class Game {
         ctx.beginPath();
         const vd = this.stairs && /^vault/.test(this.stairs.dir);   // Build 203: through the iron door, not the stairs
         const hd = this.stairs && /^hall/.test(this.stairs.dir);   // Build 222: the Exchange's doors
-        if (hd && HL.inHall(s)) { const sy0 = (HL.HALL.h - 1) * T - cy; ctx.rect(-9999, -9999, 99999, sy0 + 9999 + 3 * u1); ctx.rect(HL.HALL.door.x * T - cx - 8 * u1, sy0, 16 * u1, T); }
+        const cd = this.stairs && /^course/.test(this.stairs.dir);   // Build 618 (Cillian: you vanished behind the stand): through the stand's open way in, and no clip at all inside the concourse
+        if (cd && CR.inConcourse(s)) ctx.rect(-9999, -9999, 99999, 99999);
+        else if (cd) { const Cs = MARKET.course, sx0 = Cs.x * T - cx, sy0 = (Cs.y + Cs.h) * T - cy - 80 * u1; ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1); ctx.rect(-9999, sy0 + 80 * u1, 99999, 99999); }
+        else if (hd && HL.inHall(s)) { const sy0 = (HL.HALL.h - 1) * T - cy; ctx.rect(-9999, -9999, 99999, sy0 + 9999 + 3 * u1); ctx.rect(HL.HALL.door.x * T - cx - 8 * u1, sy0, 16 * u1, T); }
         else if (hd) { const Ex = MARKET.exchange, sx0 = Ex.x * T - cx, sy0 = (Ex.y + Ex.h) * T - cy - 72 * u1; ctx.rect(sx0 + 30 * u1, sy0 + 33 * u1, 16 * u1, 26 * u1); ctx.rect(-9999, sy0 + 59 * u1, 99999, 99999); }
         else if (vd) { const Dv = CZ.inVault(s) ? { x: CZ.VAULT.door.x - 1 } : { x: CZ.CELLAR_VAULT_DOOR.x }, sx0 = Dv.x * T - cx, sy0 = -cy; ctx.rect(sx0 + 7 * u1, sy0 + 11 * u1, 18 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
         else if (CZ.inCellar(s)) { const Cs = CZ.CELLAR.stairs, sx0 = Cs.x * T - cx, sy0 = Cs.y * T - cy; ctx.rect(sx0 + 3 * u1, sy0 + 4 * u1, 26 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
