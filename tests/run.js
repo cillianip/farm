@@ -3806,8 +3806,8 @@ await test('Build 331: the barrow in your hands goes to the market and back; one
   const s = newFarm(21), corn = byName(s, 'Carrot'); s.minutes = 9 * 60; s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'crop', species: corn.id, q: 0, qty: 30 };
   assert.ok(S.travel(s, 'market').ok); assert.equal(s.barrow.at, 'market'); assert.ok(s.barrow.held); assert.ok(Math.hypot(s.barrow.x + 0.5 - s.player.x, s.barrow.y - s.player.y) < 1, 'beside you'); assert.equal(s.barrow.slots.slots[0].qty, 30, 'what is in it comes too');
   assert.ok(S.travel(s, 'farm').ok); assert.equal(s.barrow.at, undefined, 'home with you');
-  S.travel(s, 'market'); s.barrow.held = false; S.travel(s, 'farm'); assert.equal(s.barrow.at, undefined, 'let go of at the market, it still comes home (636)'); assert.ok(!s.barrow.held, 'stood beside you');   /* 636: Cillian: nothing stays at the market */
-  S.travel(s, 'market'); assert.equal(s.barrow.at, undefined, 'not held, it stays home'); assert.ok(!s.barrow.held);
+  S.travel(s, 'market'); s.barrow.held = false; S.travel(s, 'farm'); assert.equal(s.barrow.at, 'market', 'left in the square');   /* 639: as before 636, Cillian: no forced return */
+  S.travel(s, 'market'); assert.equal(s.barrow.at, 'market'); assert.ok(!s.barrow.held);
   const W = s.world, t = W.tiles[(Y + 1) * W.w + X + 1]; t.tilled = true; t.crop = { speciesId: corn.id, growth: 40, health: 100, harvests: 0, planted: s.minutes, need: 'bugs', needAt: s.minutes };
   tickMinutes(s, 1); assert.equal(t.crop.need, undefined, 'old caterpillars gone');
 });
@@ -5508,9 +5508,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 639: the tree bigger; a steady head watering; the result order on a race\'s tab; the van speaks', async () => {
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), ra = fs.readFileSync(new URL('../src/races.js', import.meta.url), 'utf8'), mk = fs.readFileSync(new URL('../src/market.js', import.meta.url), 'utf8');
+  assert.ok(game.includes('sx - 4 * CONFIG.scale, sy + T - 54 * CONFIG.scale, 24 * CONFIG.scale, 54 * CONFIG.scale); if (t.obj.off) offDot(sx, sy);'), 'the tree at 24 by 54'); assert.ok(sp.includes("4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' ? 1 : 0),"), 'water1 no longer dips the head');
+  assert.ok(ra.includes("order: R.order.slice(0, 6).map(o => ({ name: o.name, you: !!o.you }))") && ui.includes("const res = Rs.results.find(q => q.day === S.dayOf(s) && q.id === r.id); if (res?.order?.length)"), 'the order kept and shown');
+  assert.ok(game.includes("The van takes crates, not loose food"), 'the van speaks'); assert.ok(!mk.includes('if (dest === \'farm\') { const B = state.barrow') && mk.includes('const B = state.barrow, bring = !!B?.held && !!B.going;'), 'no forced return');
+});
 await test('Build 638: brighter tree lights and glow; eating slows you; the bottle\'s bar over you', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
-  assert.ok(sp.includes("if (lit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + dx, y + dy, c + '99'); P.px(x, y, c); if (lit) P.px(x, y, '#ffffffaa');"), 'a core and a halo'); assert.ok(game.includes("g.addColorStop(0, `rgba(255,224,170,${(0.85 * dark).toFixed(3)})`)") && game.includes('y * T - cy - 6 * CONFIG.scale, 80 * CONFIG.scale); } }'), 'the glow');
+  assert.ok(sp.includes("if (lit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + dx, y + dy, c + '99'); P.px(x, y, c); if (lit) P.px(x, y, '#ffffffaa');"), 'a core and a halo'); assert.ok(game.includes("g.addColorStop(0, `rgba(255,224,170,${(0.85 * dark).toFixed(3)})`)") && game.includes('y * T - cy - 14 * CONFIG.scale, 80 * CONFIG.scale); } }'), 'the glow');
   assert.equal(CONFIG.actions.eatWalk, 0.45); assert.ok(game.includes("* wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);"), 'half pace while eating');
   assert.ok(game.includes("tile = !['fill', 'drink', 'eat', 'sip', 'ale'].includes(a.type) && a.x != null"), 'the bottle and the ale over you');
 });
@@ -5528,10 +5534,10 @@ await test('Build 636: the barrow and the forklift come home from the market, he
   const M = await import('../src/market.js'), s = arm(newFarm(37)); s.minutes = 9 * 60; s.lifetime = 1e9;
   s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; addItem(s.barrow.slots, { kind: 'bcrate', birds: [{ look: 0 }], qty: 1 });
   assert.ok(S.travel(s, 'market').ok); assert.equal(s.barrow.at, 'market'); s.barrow.held = false;   /* let go of at the market */
-  assert.ok(S.travel(s, 'farm').ok); assert.equal(s.barrow.at, undefined, 'home with you'); assert.ok(s.barrow.slots.slots.some(i => i?.kind === 'bcrate'), 'the birds still in it'); assert.equal(s.barrow.x, Math.round(s.player.x) + 1);
-  s.forklift = { x: Math.floor(s.player.x) + 2, y: Math.floor(s.player.y), mounted: false, crates: [], face: 'left' }; s.player.x = s.forklift.x + 0.5; s.player.y = s.forklift.y + 1.4; assert.ok(S.mountForklift(s).ok && s.forklift.mounted, 'on the forklift'); s.forklift.thing = { kind: 'horses', level: 0, bs: [{ look: 2, name: 'Bess', genes: { speed: 0.5 } }] }; s.minutes = 9 * 60;
+  assert.ok(S.travel(s, 'farm').ok); assert.equal(s.barrow.at, 'market', 'let go of, it stays there: 639, Cillian: no forced return'); assert.ok(s.barrow.slots.slots.some(i => i?.kind === 'bcrate'), 'the birds still in it'); S.travel(s, 'market'); s.barrow.held = true; S.travel(s, 'farm'); assert.equal(s.barrow.at, undefined, 'in hand it comes home');
+  s.barrow.held = false; s.forklift = { x: Math.floor(s.player.x) + 2, y: Math.floor(s.player.y), mounted: false, crates: [], face: 'left' }; s.player.x = s.forklift.x + 0.5; s.player.y = s.forklift.y + 1.4; assert.ok(S.mountForklift(s).ok && s.forklift.mounted, 'on the forklift'); s.forklift.thing = { kind: 'horses', level: 0, bs: [{ look: 2, name: 'Bess', genes: { speed: 0.5 } }] }; s.minutes = 9 * 60;
   assert.ok(S.travel(s, 'market').ok, 'to the market on the forklift with a horse'); assert.equal(s.forklift.at, 'market'); assert.equal(s.forklift.thing?.bs?.[0]?.name, 'Bess'); s.forklift.mounted = false;   /* got off there */
-  assert.ok(S.travel(s, 'farm').ok); assert.equal(s.forklift.at, undefined, 'the forklift home too'); assert.equal(s.forklift.thing?.bs?.[0]?.name, 'Bess', 'the horse still on the forks');
+  assert.ok(S.travel(s, 'farm').ok); assert.equal(s.forklift.at, 'market', 'got off, it stays: 639'); S.travel(s, 'market'); s.forklift.mounted = true; assert.ok(S.travel(s, 'farm').ok); assert.equal(s.forklift.at, undefined, 'under you it comes home'); assert.equal(s.forklift.thing?.bs?.[0]?.name, 'Bess', 'the horse still on the forks');
   const s2 = newFarm(38); s2.barrow = S.makeBarrow(3, 3); s2.barrow.at = 'market'; s2.barrow.held = true; s2.forklift = { x: 1, y: 1, at: 'market', crates: [] }; s2.build = 635; S.migrate(s2); assert.equal(s2.barrow.at, undefined); assert.equal(s2.forklift.at, undefined); assert.ok(!s2.barrow.held, 'stood beside you');
   const s3 = newFarm(39); s3.minutes = 9 * 60; s3.barrow = S.makeBarrow(Math.floor(s3.player.x), Math.floor(s3.player.y)); s3.barrow.held = true; S.travel(s3, 'market'); s3.build = 635; S.migrate(s3); assert.equal(s3.barrow.at, 'market', 'at the market with you, it stays');
 });
@@ -5966,7 +5972,7 @@ await test('Build 573: the places: the grandstand front; the rooms\' furniture o
 });
 await test('Build 572: the farmer\'s hoe and water poses', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
-  for (const p of ['hoe0', 'hoe1']) assert.ok(sp.includes(`pose === '${p}'`), p); assert.ok(sp.includes("pose === 'water0' || pose === 'water1'"), 'water'); assert.ok(sp.includes("pose === 'hoe1' || pose === 'water1' ? 1 : 0"), 'the head leans into the stroke');
+  for (const p of ['hoe0', 'hoe1']) assert.ok(sp.includes(`pose === '${p}'`), p); assert.ok(sp.includes("pose === 'water0' || pose === 'water1'"), 'water'); assert.ok(sp.includes("4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' ? 1 : 0),"), 'the head leans into the hoe stroke');   /* 639: not the pour */
   assert.ok(game.includes("hoeAct ? `hoe${toolPhase}` : act === 'water' ? `water${toolPhase}`"), 'the game picks the pose by the tool\'s phase');
 });
 await test('Build 571: the outline leaves soft drop shadows alone; no foot shadow under the big tree', async () => {

@@ -119,8 +119,6 @@ export function depart(state, dest) {
   if (dest === 'market') m.farmPos = { x: state.player.x, y: state.player.y, dir: state.player.dir };
   if (state.barrow?.held) state.barrow.going = true;   // Build 331: the barrow in your hands comes along (one let go of stays where it is)
   if (state.forklift?.mounted) state.forklift.going = true;   // Build 474: and the forklift you sit on, with what is on its forks (it used to be left behind)
-  // Build 636: going home, the barrow and the forklift you left standing at the market come home too, unless a friend has them (Cillian: the barrow and its birds vanished)
-  if (dest === 'farm') { const B = state.barrow, F = state.forklift; if (B?.at === 'market' && !B.busy && (B.held || B.by == null)) B.going = true; if (F?.at === 'market' && !F.busy && (F.mounted || F.by == null)) F.going = true; }
   return { ok: true, msg: '' };
 }
 // Build 226: a night spent at the market (you passed out there): the square starts a fresh day round you, the stall shut
@@ -131,7 +129,7 @@ export function wakeHere(state) {
 // Build 289: shared: in co-op someone else is already at the market (arriving) or still there (leaving), so its day goes on
 // as it is (the shoppers, the stall, a bargain going): only this farmer comes or goes
 export function arrive(state, dest, shared = false) {
-  const B = state.barrow, bring = !!B?.going && (B.held || dest === 'farm'); if (B) delete B.going; const F = state.forklift, bringF = !!F?.going && (F.mounted || dest === 'farm'); if (F) delete F.going;   // Build 636: home, they come whether or not you hold them
+  const B = state.barrow, bring = !!B?.held && !!B.going; if (B) delete B.going; const F = state.forklift, bringF = !!F?.mounted && !!F.going; if (F) delete F.going;   // Build 639: in your hands or under you they come, let go of they stay, as before 636. Cillian: no forced return
   arriveAt(state, dest, shared);
   if (bring) { if (dest === 'market') B.at = 'market'; else delete B.at; B.x = B.held ? state.player.x - 0.5 : Math.round(state.player.x) + 1; B.y = B.held ? state.player.y : Math.round(state.player.y); B.dx = null; }   // Build 331: brought along, it stands where you arrive, in your hands (636: or beside you)
   if (bringF) { if (dest === 'market') F.at = 'market'; else delete F.at; F.x = F.mounted ? state.player.x - 0.5 : Math.round(state.player.x) - 2; F.y = F.mounted ? state.player.y - 0.5 : Math.round(state.player.y); F.face = state.player.dir; }   // Build 474: the forklift under you, where you arrive (636: or beside you)

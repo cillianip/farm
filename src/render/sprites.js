@@ -1999,7 +1999,7 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     // Build 338: a bow (toward you): the head goes down in front of the chest, half way (bow1, eyes shut) then all the way (bow2,
     // the top of the head and the hat to see); doze: eyes shut where you stand
     if (pose === 'bow2') { rect(4, 10 + bob, 8, 2, C.shirtDark); drawHead(px, rect, C, 'up', 7 + bob); }
-    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' || pose === 'water1' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm');   // head (rows 4–9), hair and hat; the hoe's stroke and the pour lean it a pixel (Build 572)
+    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm');   // head (rows 4–9), hair and hat; the hoe's stroke and the pour lean it a pixel (Build 572)
     if (pose === 'facepalm') { rect(7, 7 + bob, 4, 2, C.skin); px(11, 9 + bob, C.skin); px(12, 9 + bob, C.skin); }   // Build 508: the hand over the face
     if (pose === 'salute') { rect(9, 6 + bob, 3, 1, C.skin); rect(12, 6 + bob, 1, 2, C.skin); }   // Build 508: the hand at the brow, under the hat's brim
   }, 'rgba(40,25,15,0.95)');
