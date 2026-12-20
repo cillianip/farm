@@ -2,7 +2,7 @@
 import { PAL, pixelDrawer, makeCanvas, ownOutline, LABEL } from './palette.js';   /* 603; 605: no shadows */
 const PAL0 = PAL;   // the chest tiers recolour a copy
 import { makeRng } from '../rng.js';
-import { bulb } from '../festive.js';   // Build 622
+import { bulb, LIGHTS } from '../festive.js';   // Build 622
 import { drawText, textWidth } from './font.js';
 
 const cache = new Map();
@@ -2098,8 +2098,8 @@ export function fertIcon(look = null) {
 // ---------- the market ----------
 // A market stall (32×28 over a two-tile footprint): two posts, a plank counter along the bottom and a striped awning
 // with a scalloped edge. variant 0 is yours (red), 1 the seed merchant (green), 2 the hardware stall (blue).
-export function stallSprite(variant = 0) {
-  return sprite(`stall${variant}`, 32, 28, P => {
+export function stallSprite(variant = 0, xmas = false) {   // Build 624: xmas, a garland and bulbs
+  return sprite(`stall${variant}${xmas ? 'x' : ''}`, 32, 28, P => {
     const stripe = STALL_STRIPE[variant][0], stripeDark = STALL_STRIPE[variant][1], cloth = '#f5e6c3', clothDark = '#e0cda2';
     P.rect(2, 10, 2, 18, PAL.woodDark); P.rect(28, 10, 2, 18, PAL.woodDark); P.px(2, 10, PAL.woodLight); P.px(28, 10, PAL.woodLight);   // posts
     P.rect(0, 19, 32, 7, PAL.wood); P.rect(0, 19, 32, 1, PAL.woodLight); P.rect(0, 25, 32, 1, PAL.woodDark); P.rect(0, 22, 32, 1, PAL.woodDark);   // the counter
@@ -2113,8 +2113,17 @@ export function stallSprite(variant = 0) {
     else if (variant === 1) { for (let i = 0; i < 4; i++) { P.px(10 + i * 4, 14, '#5e4a2a'); P.px(11 + i * 4, 13, '#8fd36a'); } }            // seeds: seeds and sprouts
     else if (variant === 2) { P.rect(10, 13, 2, 3, PAL.metal); P.rect(14, 14, 5, 1, PAL.metalDark); P.rect(21, 13, 2, 3, PAL.gold); }        // hardware: a bolt, a pipe, a can
     else stallGoods(P, variant, 19);                                                                                                          // the other farmers' stalls (Build 120): their goods on the counter
+    if (xmas) stallXmas(P, 32, 0, 2 + aw);
   }, 'rgba(40,25,15,0.95)');
 }
+// Build 624: a garland of fir with berries along a stall's rail, two rows from `rail`, and bulbs hung under its scallops
+// two rows below `hem`, static, in the lights' four colours in turn
+function stallXmas(P, w, rail, hem = null) {
+  for (let x = 0; x < w; x++) { P.px(x, rail, x % 3 === 1 ? '#4c8f48' : '#2f6b33'); if (x % 5 === 2) P.px(x, rail + 1, '#e23a3a'); else if (x % 2) P.px(x, rail + 1, '#2f6b33'); }
+  if (hem != null) for (let x = 2, i = 0; x < w; x += 4, i++) P.px(x, hem + 2, LIGHTS[i % LIGHTS.length]);
+}
+// Build 624: a red hat with a white brim and a pom, 8×6, laid over a figure's head at Christmas
+export const santaHatSprite = () => sprite('santahat', 8, 6, P => { const red = '#d9342b', redLo = '#a8231c', white = '#fbfbfb'; P.rect(1, 3, 6, 2, red); P.rect(2, 2, 4, 1, red); P.rect(3, 1, 2, 1, red); P.px(4, 0, redLo); P.px(5, 0, white); P.px(6, 1, white); P.rect(0, 5, 8, 1, white); P.px(1, 3, redLo); P.px(1, 4, redLo); });
 // Build 120: the market's other stalls. Awning colours by variant (0 yours, 1 seeds, 2 hardware, 3 bakery, 4 flowers,
 // 5 dairy, 6 honey) and the goods set out on a counter whose top is at row y0.
 const STALL_STRIPE = [['#c8553d', '#a0412f'], ['#5fa14a', '#3f7a1f'], ['#4f8fcf', '#3f72a8'], ['#d9822b', '#a85a1f'], ['#c66aa8', '#94487c'], ['#e6c23a', '#b8952a'], ['#7a5fb0', '#5a448a'], ['#b8653a', '#8a4826'], ['#6fa8a0', '#4a7f78'], ['#b8344a', '#8a2438'], ['#8a6a3a', '#6a4e28']];   // + 7 pottery, 8 wool, 9 jam, 10 compost (Build 132)
@@ -2135,8 +2144,8 @@ function stallGoods(P, variant, y0) {
 }
 // The back of a stall (32×28), for those across the square that face the fountain: the striped roof from behind, the
 // counter's plain back boards, a crate of stock, the posts.
-export function stallBackSprite(variant = 3) {
-  return sprite(`stallBack${variant}`, 32, 28, P => {
+export function stallBackSprite(variant = 3, xmas = false) {
+  return sprite(`stallBack${variant}${xmas ? 'x' : ''}`, 32, 28, P => {
     const [stripe, stripeDark] = STALL_STRIPE[variant], cloth = '#f5e6c3', clothDark = '#e0cda2';
     P.rect(2, 10, 2, 18, PAL.woodDark); P.rect(28, 10, 2, 18, PAL.woodDark);
     for (let x = 0; x < 32; x++) { const s = Math.floor(x / 4) % 2; P.rect(x, 1, 1, 9, s ? clothDark : stripeDark); P.px(x, 1, s ? cloth : stripe); }   // the roof seen from behind, in shade
@@ -2145,6 +2154,7 @@ export function stallBackSprite(variant = 3) {
     P.rect(20, 18, 8, 6, '#9c6b3f'); P.rect(20, 18, 8, 1, '#c99a66'); P.rect(20, 21, 8, 1, '#7e5430');                                   // a crate of stock behind it
     stallGoods(P, variant, 18);
     P.rect(1, 26, 30, 2, PAL.woodDark);
+    if (xmas) stallXmas(P, 32, 10);   // Build 624: the garland on the rail, seen from behind
   }, 'rgba(40,25,15,0.95)');
 }
 // A bench two tiles long (32×12). face 'down': the back rail behind (you see the seat); 'up': seen from behind, the back
@@ -2201,13 +2211,14 @@ export function tentFrontSprite() {
 }
 // Build 127: your stall, open like the others and three tiles wide: the awning on two posts is drawn behind you (48×26),
 // the counter in front of you (48×14) with the FARM board on its face. No back wall: you can see the square through it.
-export function yourStallBackSprite() {
-  return sprite('yourStallBack', 48, 26, P => {
+export function yourStallBackSprite(xmas = false) {
+  return sprite(xmas ? 'yourStallBackx' : 'yourStallBack', 48, 26, P => {
     const red = '#c8553d', redDark = '#a0412f', cloth = '#f5e6c3', clothDark = '#e0cda2';
     P.rect(2, 8, 2, 18, PAL.woodDark); P.rect(44, 8, 2, 18, PAL.woodDark); P.px(2, 8, PAL.woodLight); P.px(44, 8, PAL.woodLight);   // the posts
     P.rect(0, 0, 48, 1, PAL.wood); P.rect(0, 1, 48, 1, PAL.woodDark);                                                                 // the rail
     for (let x = 0; x < 48; x++) { const s = Math.floor(x / 4) % 2; P.rect(x, 2, 1, 6, s ? cloth : red); P.px(x, 2, s ? clothDark : redDark); P.px(x, 7, s ? clothDark : redDark); }   // the awning
     for (let x = 0; x < 48; x += 4) { const s = Math.floor(x / 4) % 2; P.rect(x + 1, 8, 2, 1, s ? cloth : red); P.px(x + 1, 9, s ? clothDark : redDark); P.px(x + 2, 9, s ? clothDark : redDark); }   // scallops
+    if (xmas) stallXmas(P, 48, 0, 8);   // Build 624
   }, 'rgba(40,25,15,0.95)');
 }
 export function yourStallFrontSprite(open = true) {   // Build 132: the board on its face says whether you are open
@@ -2220,14 +2231,15 @@ export function yourStallFrontSprite(open = true) {   // Build 132: the board on
 }
 // The market's fountain (Build 127): four tiles wide, a wide stone basin, a column with two bowls, water falling from one
 // to the next. Two frames.
-export function bigFountainSprite(frame = 0) {
-  return sprite(`bigFountain${frame}`, 64, 56, P => {
+export function bigFountainSprite(frame = 0, xmas = false) {   // Build 624: xmas, snow on its rims
+  return sprite(`bigFountain${frame}${xmas ? 'x' : ''}`, 64, 56, P => {
     const stone = '#9a968c', dark = '#6e6b63', light = '#bdb9ae', water = PAL.water, wl = PAL.waterLight;
     P.rect(3, 34, 58, 20, dark); P.rect(4, 32, 56, 20, stone); P.rect(6, 32, 52, 1, light); P.rect(0, 40, 64, 14, dark); P.rect(1, 38, 62, 13, stone); P.rect(3, 38, 58, 1, light);   // the basin, two steps
     P.rect(5, 41, 54, 8, water); for (let i = 0; i < 10; i++) P.px(8 + i * 5 + (frame ? 2 : 0), 43 + (i % 3), wl); P.rect(5, 41, 54, 1, '#7fb4e6');           // its water
     P.rect(28, 14, 8, 28, dark); P.rect(29, 14, 6, 28, stone); P.px(30, 14, light); P.rect(29, 28, 6, 1, dark);                                                 // the column
     P.rect(18, 22, 28, 5, dark); P.rect(19, 21, 26, 5, stone); P.rect(20, 21, 24, 1, light); P.rect(21, 22, 22, 2, water);                                    // the lower bowl
     P.rect(24, 10, 16, 4, dark); P.rect(25, 9, 14, 4, stone); P.rect(26, 9, 12, 1, light); P.rect(27, 10, 10, 1, water);                                        // the upper bowl
+    if (xmas) { const sn = '#f4f7fb'; P.rect(6, 31, 52, 2, sn); P.rect(3, 37, 58, 2, sn); P.rect(20, 20, 24, 2, sn); P.rect(26, 8, 12, 2, sn); for (let x = 4; x < 60; x += 7) P.px(x, 33, '#dfe7f0'); }   // Build 624: snow on the basin's steps and the bowls' rims
     P.rect(31, 2, 2, 7, wl); P.px(frame ? 29 : 28, 5, wl); P.px(frame ? 34 : 35, 5, wl); P.px(frame ? 27 : 26, 8, wl); P.px(frame ? 36 : 37, 8, wl);       // the spout and its spray
     for (const x of [19, 44]) for (let y = 26; y < 41; y += 2) P.px(x + ((y + (frame ? 1 : 0)) % 4 === 0 ? 1 : 0), y, wl);                                     // water falling from the lower bowl
     for (const x of [25, 38]) for (let y = 13; y < 21; y += 2) P.px(x, y + (frame ? 1 : 0), wl);                                                              // and from the upper

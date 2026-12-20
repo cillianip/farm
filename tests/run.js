@@ -5508,6 +5508,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 624: the market at Christmas: stalls, fountain, tree and hats drawn under their own keys, the plain ones untouched', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js');
+  assert.ok(sp.includes("sprite(`stall${variant}${xmas ? 'x' : ''}`, 32, 28") && sp.includes("sprite(`stallBack${variant}${xmas ? 'x' : ''}`, 32, 28") && sp.includes("sprite(xmas ? 'yourStallBackx' : 'yourStallBack', 48, 26") && sp.includes("sprite(`bigFountain${frame}${xmas ? 'x' : ''}`, 64, 56"), 'own keys for the dressed stalls and fountain');
+  assert.ok(sp.includes('function stallXmas(P, w, rail, hem = null) {') && sp.includes("export const santaHatSprite = () => sprite('santahat', 8, 6"), 'the garland and the hat');
+  assert.ok(game.includes('const xm = festive();') && game.includes('stallSprite(v, xm)') && game.includes('stallBackSprite(d.variant, xm)') && game.includes('yourStallBackSprite(xm)') && game.includes('bigFountainSprite(Math.floor(now / 260) % 2, xm)'), 'the square draws them in season');
+  assert.ok(game.includes('santaHatSprite(), nx + 4 * u, ny + (sat ? 5 : 1) * u') && game.includes("the square's tree, between the seed merchant and your stall") && game.includes("if (s.market?.at) { if (festive()) {"), 'hats, the tree, its glow only at the market');
+  assert.ok(!game.includes('S.atMarket?.(s)'), 'the 623 guard that was no function');
+});
 await test('Build 623: the Christmas tree: sold while the theme is on, stands on powered line, draws 1 power, lit by the line, lifted by the hoe', async () => {
   const CAT = await import('../src/catalog.js'), F = await import('../src/festive.js'), s = arm(newFarm(1)); const W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x]; s.money = 1e5;
   F.setFestive('off'); assert.ok(!CAT.catalog(s).some(i => i.id === 'xmastree'), 'not sold with the theme off'); F.setFestive('on'); const it = CAT.catalog(s).find(i => i.id === 'xmastree'); assert.ok(it && it.price === 600 && it.group === 'Power', 'sold under Power'); F.setFestive(null);
@@ -5518,7 +5526,7 @@ await test('Build 623: the Christmas tree: sold while the theme is on, stands on
   assert.ok(S.toggleMachine(s, X, Y + 4).ok); assert.ok(t.obj.off); assert.ok(S.toggleMachine(s, X, Y + 4).ok); assert.ok(!t.obj.off);
   assert.ok(S.pickUpThing(s, X, Y + 4).ok); assert.equal(s.carriedThing?.kind, 'xmastree'); assert.equal(t.obj, null); assert.match(S.placeObject(s, X + 1, Y + 3).msg, /power line/); assert.ok(S.placeObject(s, X, Y + 4).ok); assert.equal(t.obj?.kind, 'xmastree');
   assert.ok(S.FORK_LIFTS.has('xmastree'));
-  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'); assert.ok(rd('../src/render/hud.js').includes("if (it.kind === 'xmastree') return xmasTreeIcon();") && rd('../src/game.js').includes("xmasTreeSprite(lit, Math.floor(now / 450))") && rd('../src/game.js').includes("the Christmas tree's glow in the dark"), 'pictured, drawn, aglow');
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'); assert.ok(rd('../src/render/hud.js').includes("if (it.kind === 'xmastree') return xmasTreeIcon();") && rd('../src/game.js').includes("xmasTreeSprite(lit, Math.floor(now / 450))") && rd('../src/game.js').includes("a Christmas tree's glow in the dark"), 'pictured, drawn, aglow');
 });
 await test('Build 622: Christmas, a look only: on by the clock from 1 December to 6 January, the switch overrides; the house decorated under its own key', async () => {
   const F = await import('../src/festive.js');

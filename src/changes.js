@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 624, lines: ["Christmas at the market: garlands and bulbs along the stalls, snow on the", "fountain, a lit tree in the square, and a red hat on every shopper and keeper"] },
   { build: 623, lines: ["A Christmas tree under Power in the catalogue, $600, while the theme is on: set", "it on powered line and its lights run through their colours, a glow at night"] },
   { build: 622, lines: ["Christmas: lights along the house's eaves, a wreath on the door and snow on the", "roof, on the farm and the title, from 1 December to 6 January by your clock;", "a switch in the Esc menu turns it on or off any time. A look only"] },
   { build: 621, lines: ["'In the ground', top left, counts the coops and barns too: what the hens and", "cows will give tonight, in money, beside what is growing"] },
