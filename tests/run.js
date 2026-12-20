@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 635: the two troughs explained in the shed panels and on the feeder', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.equal((ui.match(/Grain, two ways, one is enough: /g) || []).length, 3, 'coop, barn, stable'); assert.ok(ui.includes("the barn's own trough holds ${CW.troughHolds}") && ui.includes("The cattle eat the trough first, then the feeder."), 'the barn note');
+  assert.ok(game.includes("the barns and stables within reach eat from it too") && game.includes("A coop's dish and a barn's trough are the same grain put in by hand"), 'the feeder card');
+});
 await test('Build 634: find an animal on the farm from its shed\'s panel', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   for (const k of ["g.findAnimal = { kind: 'hen', x, y, i: i, until: performance.now() + 9000 }", "g.findAnimal = { kind: 'cow', x, y, i: bi, until: performance.now() + 9000 }", "g.findAnimal = { kind: 'horse', x, y, i: hi, until: performance.now() + 9000 }"]) assert.ok(ui.includes(k), k);
