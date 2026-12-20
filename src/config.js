@@ -7,10 +7,10 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 612,
+  build: 613,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
-  world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
+  world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
 
   time: {
     dayRealSeconds: 576,     // one full 24h game day in real seconds (Build 174: 480 → 576, a fifth slower)
@@ -476,7 +476,7 @@ export const CONFIG = {
 
   economy: {
     startMoney: 15,
-    landBase: 45, landGrowth: 1.5, landCurve: { slowAt: 500000, tail: 1.3 },   // a land deed: the big-ticket item. Build 548 (Cillian): × landGrowth a deed until a deed passes slowAt, then × tail: the 24th deed ≈ $505K as before, the 38th ≈ $20M (was $147M), the valley ≈ $85M (was $442M)
+    landBase: 45, landGrowth: 1.5, landCurve: { slowAt: 500000, tail: 1.3, far: 19000000, farTail: 1.15 },   // Build 613: past `far` (the 38th deed, the old valley's last) the step gentles again for the south field: the 39th ≈ $23M, the 52nd ≈ $141M   // a land deed: the big-ticket item. Build 548 (Cillian): × landGrowth a deed until a deed passes slowAt, then × tail: the 24th deed ≈ $505K as before, the 38th ≈ $20M (was $147M), the valley ≈ $85M (was $442M)
     compostBinCost: 60,
     breedCostBase: 5,                 // + rarity-based extra
     seedPriceFraction: 0.35,          // catalogue seed price as a fraction of one harvest's value

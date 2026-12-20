@@ -49,7 +49,7 @@ export function seedSpecies(state, key) {
 // a notch gentler, so the last plots are millions, not hundreds of millions
 export function landPrice(k) {
   const E = CONFIG.economy, C = E.landCurve; if (!C) return Math.round(E.landBase * Math.pow(E.landGrowth, k));
-  let p = E.landBase; for (let i = 1; i <= k; i++) p *= p >= C.slowAt ? C.tail : E.landGrowth; return Math.round(p);
+  let p = E.landBase; for (let i = 1; i <= k; i++) p *= C.far && p >= C.far ? C.farTail : p >= C.slowAt ? C.tail : E.landGrowth; return Math.round(p);   /* 613: a third, gentler step past `far` */
 }
 export function catalog(state) {
   const trays = state.seedRack.trays.length + pendingCount(state, 'tray');

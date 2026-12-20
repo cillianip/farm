@@ -5508,6 +5508,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 613: two rows of plots to the south; the price past the 38th deed; an old save gets the rows put in above the cave', async () => {
+  const W = await import('../src/world.js'), CT = await import('../src/catalog.js'), E = CONFIG.economy;
+  assert.equal(CONFIG.world.h, 56); assert.deepEqual(W.CHUNK_RANGE, { cxMin: -5, cxMax: 1, cyMin: 0, cyMax: 7 }); assert.ok(W.chunkInRange(0, 7) && W.chunkInRange(-5, 7) && !W.chunkInRange(0, 8) && !W.chunkInRange(2, 7));
+  const s = newFarm(613); assert.equal(s.world.h, 56); assert.equal(s.world.tiles.length, 64 * 56); s.world.chunks.push('0,5'); assert.ok(W.buyableChunks(s.world).some(c => c.cx === 0 && c.cy === 6), 'the sixth row opens from the fifth'); assert.equal(W.chunkOrigin(0, 7).y + W.CHUNK, 54, 'the last row ends two rows short of the edge');
+  const P = Array.from({ length: 52 }, (_, k) => CT.landPrice(k)); assert.ok(P[37] > 15e6 && P[37] < 25e6, `the 38th as it was: ${P[37]}`); assert.ok(Math.abs(P[36] * E.landCurve.tail - P[37]) < 2, 'the 38th still the old step'); assert.ok(Math.abs(P[38] / P[37] - E.landCurve.farTail) < 0.001, 'then the gentler one');
+  assert.ok(P[51] > 120e6 && P[51] < 160e6, `the 52nd about $141M: ${P[51]}`); const south = P.slice(38).reduce((a, b) => a + b, 0); assert.ok(south > 800e6 && south < 1.1e9, `the south field about $930M: ${south}`);
+  // an old save: 48 rows of farm, the cave's 8 rows of rock under it with a cut floor, the player down in the cave
+  const o = newFarm(614), w = o.world; w.tiles = w.tiles.slice(0, 48 * w.w); w.h = 48; for (let k = 0; k < 8 * w.w; k++) w.tiles.push({ t: 'rock' }); w.h = 56; w.tiles[50 * w.w + 5].t = 'cave'; w.tiles[50 * w.w + 5].obj = { kind: 'cshelf', wheels: [null, null, null] }; o.player.y = 50.5; o.build = 612;
+  S.migrate(o); assert.equal(w.h, 64); assert.equal(w.tiles.length, 64 * 64); assert.equal(w.tiles[58 * w.w + 5].t, 'cave'); assert.equal(w.tiles[58 * w.w + 5].obj?.kind, 'cshelf', 'the cave slid down whole'); assert.equal(w.tiles[50 * w.w + 5].t, 'grass', 'ground where the cave was'); assert.equal(w.tiles[48 * w.w].t, 'grass'); assert.equal(o.player.y, 58.5, 'and so did the player in it');
+  const o2 = newFarm(615); o2.world.tiles = o2.world.tiles.slice(0, 48 * 64); o2.world.h = 48; o2.build = 612; S.migrate(o2); assert.equal(o2.world.h, 56); S.migrate(o2); assert.equal(o2.world.h, 56, 'only once'); const o3 = newFarm(616); o3.build = 439; S.migrate(o3); assert.equal(o3.world.h, 56, 'a farm already the new size is left alone');
+});
 await test('Build 612: mastery: what sold at Good or better earns a standing multiplier on the dish', async () => {
   const L = await import('../src/ladder.js'), s = newFarm(612);
   assert.deepEqual(CONFIG.kitchen.mastery, { tiers: [500, 2000, 5000, 10000], mults: [1.05, 1.1, 1.2, 1.3] });

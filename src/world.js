@@ -5,7 +5,7 @@ import { makeRng } from './rng.js';
 
 export const CHUNK = CONFIG.world.chunk;
 export const FARM_ORIGIN = { x: 26, y: 22 };                       // tile of chunk (0,0)'s top-left
-export const CHUNK_RANGE = { cxMin: -5, cxMax: 1, cyMin: 0, cyMax: 5 };   // Build 120: new land only left and down (east is the track, the bay and the road to the market; north is the house)
+export const CHUNK_RANGE = { cxMin: -5, cxMax: 1, cyMin: 0, cyMax: 7 };   // Build 120: new land only left and down (east is the track, the bay and the road to the market; north is the house). Build 613: two rows more to the south, 14 plots, 56 in all
 export const START_CHUNKS = ['0,0', '1,0', '0,1', '1,1'];
 
 // Buildings: footprint = the solid tiles. The house sprite is drawn taller than its footprint (roof rises above it);
