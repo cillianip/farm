@@ -1086,9 +1086,11 @@ export const HORSE_SIZE = { mare: [36, 26], foal: [20, 19], back: [14, 26], fron
 // Build 625: Christmas on the livestock. Each is a sheet laid over the animal, the animal's own width and bottom edge so
 // it flips and stands with it: a red hat on a hen's or rooster's comb, antlers over a cow's or bull's head on a sheet four
 // rows taller, a red collar with bells at a horse's neck. The animals' own drawings are untouched
-export const henHatOverlay = (fat = false, rooster = false) => sprite(`henhat${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, rooster ? 16 : 15, P => {
-  const x0 = fat ? 11 : 9, red = '#d9342b', redLo = '#a8231c', white = '#fbfbfb';
-  P.rect(x0, 3, 5, 1, white); P.rect(x0 + 1, 2, 3, 1, red); P.rect(x0 + 2, 1, 2, 1, red); P.px(x0 + 1, 2, redLo); P.px(x0 + 4, 0, white); P.px(x0 + 3, 0, redLo);
+export const henHatOverlay = (fat = false, rooster = false) => sprite(`henhat2${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, (rooster ? 16 : 15) + 3, P => {   // Build 627: three rows taller than the bird, stood on the same bottom edge, so the hat sits on the comb and the eye shows
+  const red = '#d9342b', redLo = '#a8231c', white = '#fbfbfb';
+  if (rooster) { const x0 = 9; P.rect(x0, 6, 5, 1, white); P.rect(x0 + 1, 5, 3, 1, red); P.rect(x0 + 2, 4, 2, 1, red); P.px(x0 + 1, 5, redLo); P.px(x0 + 4, 3, white); P.px(x0 + 3, 3, redLo); return; }   // his as it was, under his tall comb
+  const x0 = fat ? 10 : 8;   // the hen: the brim over her comb's base, the cone where the comb was, the bobble forward
+  P.rect(x0, 4, 6, 1, white); P.rect(x0 + 1, 3, 4, 1, red); P.rect(x0 + 2, 2, 3, 1, red); P.rect(x0 + 3, 1, 2, 1, red); P.px(x0 + 1, 3, redLo); P.px(x0 + 2, 2, redLo); P.px(x0 + 4, 0, redLo); P.px(x0 + 5, 0, white);
 });
 export const cowAntlersOverlay = () => sprite('cowantlers', 26, 21, P => {
   const br = '#6b4a2c', brHi = '#8a6540';
@@ -1112,6 +1114,7 @@ export function xmasOverlay(kind, w = 16, h = 16) {
     else if (kind === 'wtower') { P.rect(13, 2, 6, 2, SNOW); P.rect(1, 10, 30, 1, SNOW); }
     else if (kind === 'cistern') { P.rect(5, 2, 6, 2, SNOW); P.rect(3, 4, 10, 1, SNOW); }
     else if (kind === 'van') xmasWreath(P, 12, H - 22, 3);
+    else if (kind.startsWith('truck')) { const A = truckArt(+kind.slice(5) || 0), [cx, , ct] = A.cab, { bot } = truckLines(A); xmasWreath(P, cx + 7, ct + Math.round((bot - ct) * 0.42) + 8, 3); }   // Build 627: a wreath on the cab door of every truck, as on the van
   });
 }
 export function horseSprite(look = 0, frame = 0, kind = 'mare') {

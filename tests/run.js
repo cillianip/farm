@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 627: the hen\'s hat clear of her eye; a wreath on every truck', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js');
+  assert.ok(sp.includes("sprite(`henhat2${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, (rooster ? 16 : 15) + 3") && sp.includes('const x0 = fat ? 10 : 8;') && sp.includes('P.rect(x0, 4, 6, 1, white); P.rect(x0 + 1, 3, 4, 1, red);'), 'the hen\'s hat three rows up, the brim on her comb');
+  assert.ok(game.includes('henHatOverlay(fat, S.isRooster(hen)) : null, oh = over ? over.height : 0') && game.includes('if (over) ctx.drawImage(over, hx - ox * u, hy - (oh - 1) * u, iw * u, oh * u); }'), 'the taller sheet on the same bottom edge');
+  assert.ok(sp.includes("else if (kind.startsWith('truck')) { const A = truckArt(+kind.slice(5) || 0), [cx, , ct] = A.cab, { bot } = truckLines(A); xmasWreath(P, cx + 7") && game.includes('if (festive()) ctx.drawImage(xmasOverlay(`truck${TK.level}`, A.w, A.h), ox, oy, A.w * u, A.h * u);'), 'a wreath on the cab door of every truck');
+});
 await test('Build 626: the buildings and machines at Christmas, sheets over the originals, drawn in season at the same place and size', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js');
   assert.ok(sp.includes('export function xmasOverlay(kind, w = 16, h = 16) {') && sp.includes("bigbarn: [34, 46], coop: [16, 24], stable: [34, 46], gen0: [16, 20], gen2: [16, 20], station: [32, 40], wtower: [32, 48], cistern: [16, 24]"), 'one sheet a kind, the kind\'s own size');
@@ -5516,7 +5522,7 @@ await test('Build 626: the buildings and machines at Christmas, sheets over the 
 });
 await test('Build 625: the livestock at Christmas: hats, antlers and collars as sheets over the animals, the animals untouched', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js');
-  assert.ok(sp.includes("export const henHatOverlay = (fat = false, rooster = false) => sprite(`henhat${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, rooster ? 16 : 15") && sp.includes("export const cowAntlersOverlay = () => sprite('cowantlers', 26, 21") && sp.includes("export const horseBowOverlay = () => sprite('horsebow', 36, 26"), 'the sheets, the animals\' widths');
+  assert.ok(sp.includes("export const henHatOverlay = (fat = false, rooster = false) => sprite(`henhat2${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, (rooster ? 16 : 15) + 3")   /* 627: taller */ && sp.includes("export const cowAntlersOverlay = () => sprite('cowantlers', 26, 21") && sp.includes("export const horseBowOverlay = () => sprite('horsebow', 36, 26"), 'the sheets, the animals\' widths');
   assert.ok(sp.includes("sprite(`hen${look}:${frame}${fat ? 'f' : ''}`, fat ? 17 : 15, 15") && sp.includes("sprite(`cow${kind}${look}:${frame}`, 26, 17"), 'the animals as they were');
   assert.ok(game.includes('over = !hen.chick && festive() ? henHatOverlay(fat, S.isRooster(hen)) : null') && game.includes("over = !b.calf && p.frame !== 3 && festive() ? cowAntlersOverlay() : null, oh = over ? over.height : 0") && game.includes('over = !endOn && !h.foal && festive() ? horseBowOverlay() : null'), 'laid over in season: not chicks, calves, lying cows or end-on horses');
   assert.ok(game.includes('if (over) ctx.drawImage(over, -ox * u, hy - (oh - 1) * u, iw * u, oh * u); ctx.restore(); }'), 'the taller sheet stands on the same bottom edge, flipped with the cow');

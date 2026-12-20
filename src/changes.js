@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 627, lines: ["Christmas: the hens' hats sit on their combs, their eyes showing; a wreath", "on the cab door of every truck at the bays, as on the van"] },
   { build: 626, lines: ["Christmas on the buildings: lights under the eaves of the barn, coop, stable", "and Power Station, snow caps on the water tower and the tank, wreaths on the", "generators and the van"] },
   { build: 625, lines: ["Christmas on the livestock: red hats on the hens and roosters, antlers on the", "cows and bulls, a collar with bells on the horses"] },
   { build: 624, lines: ["Christmas at the market: garlands and bulbs along the stalls, snow on the", "fountain, a lit tree in the square, and a red hat on every shopper and keeper"] },

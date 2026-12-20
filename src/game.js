@@ -1869,7 +1869,7 @@ export class Game {
       const order = [...bed.keys()].filter(i => !inAir.has(i)).sort((a, b) => slotAt(a)[1] - slotAt(b)[1]);   // the back row first
       for (const i of order) { const [bx, by] = slotAt(i); crate(bx, by, cw - 0.5, ch, bed[i]?.bin); }
       for (const f of flying) { const k = phase(f); if (k < SLIDE || k >= 1) continue; const e = (k - SLIDE) / (1 - SLIDE), [tx, ty] = slotAt(f.idx); crate(mouth[0] + (tx - mouth[0]) * e, mouth[1] + (ty - mouth[1]) * e, cw - 0.5, ch); }
-      ctx.drawImage(truckFrontSprite(TK.level, !!TK.cold), ox, oy, A.w * u, A.h * u);
+      ctx.drawImage(truckFrontSprite(TK.level, !!TK.cold), ox, oy, A.w * u, A.h * u); if (festive()) ctx.drawImage(xmasOverlay(`truck${TK.level}`, A.w, A.h), ox, oy, A.w * u, A.h * u);   // Build 627: the wreath on the cab door at Christmas
       for (const f of flying) {   // the arc up to the tailgate, shrinking from carried size to bed size
         const k = phase(f); if (k >= SLIDE) continue; const e0 = k / SLIDE, e = e0 * e0 * (3 - 2 * e0), sx0 = f.x0 * T - cx, sy0 = f.y0 * T - cy;
         crate(sx0 + (mouth[0] - sx0) * e, sy0 + (mouth[1] - sy0) * e - Math.sin(Math.PI * e) * (f.arc ?? 0.6) * T, (f.w0 || 14) + (cw - 0.5 - (f.w0 || 14)) * e, (f.h0 || 13) + (ch - (f.h0 || 13)) * e);
@@ -2130,8 +2130,8 @@ export class Game {
       const crowing = S.isRooster(hen) && !p.walking && this.crowUntil > now;
       const fat = !hen.chick && S.birdBand(hen) >= 2, plumpImg = hen.chick ? chickSprite(p.walking ? p.frame % 2 : 0, birdKey(hen)) : S.isRooster(hen) ? roosterSprite(birdKey(hen), p.walking ? p.frame % 2 : crowing ? 3 : 0, fat) : henSprite(birdKey(hen), p.frame, fat), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy) - p.bob * u;   // Build 332: roosters stand tall (no peck), chicks scurry
       const iw = plumpImg.width, ih = plumpImg.height, ox = Math.floor(iw / 2), oy = ih - 1;
-      const dust = p.act === 'dust' && p.frame === 4 && !hen.chick, over = !hen.chick && festive() ? henHatOverlay(fat, S.isRooster(hen)) : null;   // Build 625: a red hat at Christmas
-      drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(plumpImg, -ox * u, hy - oy * u, iw * u, ih * u); if (over) ctx.drawImage(over, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else { ctx.drawImage(plumpImg, hx - ox * u, hy - oy * u, iw * u, ih * u); if (over) ctx.drawImage(over, hx - ox * u, hy - oy * u, iw * u, ih * u); }
+      const dust = p.act === 'dust' && p.frame === 4 && !hen.chick, over = !hen.chick && festive() ? henHatOverlay(fat, S.isRooster(hen)) : null, oh = over ? over.height : 0;   // Build 625: a red hat at Christmas   // Build 627: the hat's sheet is taller than the bird
+      drawables.push({ y: p.y, draw: () => { if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(plumpImg, -ox * u, hy - oy * u, iw * u, ih * u); if (over) ctx.drawImage(over, -ox * u, hy - (oh - 1) * u, iw * u, oh * u); ctx.restore(); } else { ctx.drawImage(plumpImg, hx - ox * u, hy - oy * u, iw * u, ih * u); if (over) ctx.drawImage(over, hx - ox * u, hy - (oh - 1) * u, iw * u, oh * u); }
         if (dust) for (let q = 0; q < 4; q++) { const a = now / 260 + q * 1.7, r0 = 5 + (q % 2) * 2; ctx.fillStyle = `rgba(196,164,112,${0.35 + 0.25 * Math.sin(a * 2)})`; ctx.fillRect(Math.round(hx + Math.cos(a) * r0 * u), Math.round(hy - 2 * u - Math.abs(Math.sin(a)) * 4 * u), 2 * u, 2 * u); }   // Build 428: dust flying as she bathes
         if (crowing) { ctx.fillStyle = '#3b2314'; const bx = hx + (p.face < 0 ? -1 : 1) * 8 * u, by = hy - 13 * u; for (let q = 0; q < 3; q++) ctx.fillRect(Math.round(bx + (p.face < 0 ? -1 : 1) * q * 2 * u), Math.round(by - q * u + (Math.floor(now / 120) % 2) * u), u, u); } } });   // and a call from his open beak
     });
