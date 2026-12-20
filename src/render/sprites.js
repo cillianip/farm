@@ -1083,6 +1083,18 @@ const HORSE_FRONT_MAP = [
   ['.....o..o.....', '....owmmwo....', '....ommmmo....', '...owwwwwwo...', '...owewwewo...', '...owwwwwwo...', '....owwwwo....', '....ownnwo....', '...oowwwwoo...', '..owwwwwwwwo..', '.owwwwwwwwwwo.', 'owwwwwwwwwwwwo', 'owwwwwwwwwwwwo', 'owwwwwwwwwwwwo', 'oswwwwwwwwwwso', '.osssssssssso.', '.owwos..sowwo.', '.owwos..sowwo.', '.owwos..sowwo.', '.owwos..sowwo.', '.owwos..sowwo.', '.owwo....owwo.', '.okko....okko.', '..............', '..............', '..............'],
 ];
 export const HORSE_SIZE = { mare: [36, 26], foal: [20, 19], back: [14, 26], front: [14, 26] };   // Build 529: end-on she is narrow   // Build 511: four wider, so the head has room; the hooves two pixels, the mane fuller
+// Build 625: Christmas on the livestock. Each is a sheet laid over the animal, the animal's own width and bottom edge so
+// it flips and stands with it: a red hat on a hen's or rooster's comb, antlers over a cow's or bull's head on a sheet four
+// rows taller, a red collar with bells at a horse's neck. The animals' own drawings are untouched
+export const henHatOverlay = (fat = false, rooster = false) => sprite(`henhat${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, rooster ? 16 : 15, P => {
+  const x0 = fat ? 11 : 9, red = '#d9342b', redLo = '#a8231c', white = '#fbfbfb';
+  P.rect(x0, 3, 5, 1, white); P.rect(x0 + 1, 2, 3, 1, red); P.rect(x0 + 2, 1, 2, 1, red); P.px(x0 + 1, 2, redLo); P.px(x0 + 4, 0, white); P.px(x0 + 3, 0, redLo);
+});
+export const cowAntlersOverlay = () => sprite('cowantlers', 26, 21, P => {
+  const br = '#6b4a2c', brHi = '#8a6540';
+  for (const bx of [21, 24]) { P.rect(bx, 3, 1, 4, br); P.px(bx, 2, brHi); P.px(bx - 1, 1, br); P.px(bx - 1, 0, brHi); P.px(bx + 1, 3, br); P.px(bx + 2, 2, brHi); }
+});
+export const horseBowOverlay = () => sprite('horsebow', 36, 26, P => { const red = '#d9342b', gold = '#f6c453'; P.rect(20, 10, 4, 2, red); P.px(20, 11, '#a8231c'); P.px(20, 12, gold); P.px(23, 12, gold); });
 export function horseSprite(look = 0, frame = 0, kind = 'mare') {
   const foal = kind === 'foal', endOn = kind === 'back' || kind === 'front', map = foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : HORSE_MAP[frame % 4], [w, h] = HORSE_SIZE[foal ? 'foal' : endOn ? kind : 'mare'];
   return sprite(`horse${kind}${look}:${frame}`, w, h, P => { if (foal) P.rect(2, 17, 15, 2, 'rgba(30,20,10,0.22)'); else if (endOn) P.rect(1, 24, 12, 2, 'rgba(30,20,10,0.22)'); else P.rect(3, 24, 28, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 503: redrawn, two tiles wide

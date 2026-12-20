@@ -5508,6 +5508,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 625: the livestock at Christmas: hats, antlers and collars as sheets over the animals, the animals untouched', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js');
+  assert.ok(sp.includes("export const henHatOverlay = (fat = false, rooster = false) => sprite(`henhat${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, rooster ? 16 : 15") && sp.includes("export const cowAntlersOverlay = () => sprite('cowantlers', 26, 21") && sp.includes("export const horseBowOverlay = () => sprite('horsebow', 36, 26"), 'the sheets, the animals\' widths');
+  assert.ok(sp.includes("sprite(`hen${look}:${frame}${fat ? 'f' : ''}`, fat ? 17 : 15, 15") && sp.includes("sprite(`cow${kind}${look}:${frame}`, 26, 17"), 'the animals as they were');
+  assert.ok(game.includes('over = !hen.chick && festive() ? henHatOverlay(fat, S.isRooster(hen)) : null') && game.includes("over = !b.calf && p.frame !== 3 && festive() ? cowAntlersOverlay() : null, oh = over ? over.height : 0") && game.includes('over = !endOn && !h.foal && festive() ? horseBowOverlay() : null'), 'laid over in season: not chicks, calves, lying cows or end-on horses');
+  assert.ok(game.includes('if (over) ctx.drawImage(over, -ox * u, hy - (oh - 1) * u, iw * u, oh * u); ctx.restore(); }'), 'the taller sheet stands on the same bottom edge, flipped with the cow');
+});
 await test('Build 624: the market at Christmas: stalls, fountain, tree and hats drawn under their own keys, the plain ones untouched', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js');
   assert.ok(sp.includes("sprite(`stall${variant}${xmas ? 'x' : ''}`, 32, 28") && sp.includes("sprite(`stallBack${variant}${xmas ? 'x' : ''}`, 32, 28") && sp.includes("sprite(xmas ? 'yourStallBackx' : 'yourStallBack', 48, 26") && sp.includes("sprite(`bigFountain${frame}${xmas ? 'x' : ''}`, 64, 56"), 'own keys for the dressed stalls and fountain');
