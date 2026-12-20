@@ -5508,6 +5508,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 615: a barn or stable is one building under the cursor; the tank\'s gauge dark when empty; the land curve lower', async () => {
+  const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
+  assert.ok(g.includes("if ((t.obj?.kind === 'barnpart' || t.obj?.kind === 'stablepart') && t.obj.ax != null) return this.tileInfo(t.obj.ax, t.obj.ay, plain);"), 'the card follows a part tile to its building');
+  assert.ok(sp.includes('sprite(`cistern2${fill}${clean ? \'c\' : \'b\'}`') && sp.includes("P.rect(3, 10, 2, 7, '#3c444c');") && !sp.includes("P.rect(3, 10, 2, 7, '#cfd8dd');"), 'the gauge glass dark');
+  assert.deepEqual(CONFIG.economy.landCurve, { slowAt: 500000, tail: 1.25, far: 11000000, farTail: 1.05 });
+  const W = await import('../src/world.js'), s = newFarm(617), x = 20, y = 30; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const t = W.tileAt(s.world, x + dx, y + dy); t.obj = dx || dy ? { kind: 'barnpart', ax: x, ay: y } : { kind: 'barn', herd: [], big: true }; }
+  assert.equal(W.tileAt(s.world, x + 1, y + 1).obj.ax, x, 'a part points at its barn');
+});
 await test('Build 614: a wrapped What\'s new entry is one bullet', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), m = ui.match(/export const joinNews = (lines => lines\.reduce\(.*?\}, \[\]\));/); assert.ok(m, 'joinNews defined'); const joinNews = eval(m[1]);
   assert.deepEqual(joinNews(['The valley runs further south: two more rows of plots, 14 deeds, 56 plots in', 'all; past the 38th deed the price climbs more gently']), ['The valley runs further south: two more rows of plots, 14 deeds, 56 plots in all; past the 38th deed the price climbs more gently']);
@@ -5518,8 +5526,8 @@ await test('Build 613: two rows of plots to the south; the price past the 38th d
   const W = await import('../src/world.js'), CT = await import('../src/catalog.js'), E = CONFIG.economy;
   assert.equal(CONFIG.world.h, 56); assert.deepEqual(W.CHUNK_RANGE, { cxMin: -5, cxMax: 1, cyMin: 0, cyMax: 7 }); assert.ok(W.chunkInRange(0, 7) && W.chunkInRange(-5, 7) && !W.chunkInRange(0, 8) && !W.chunkInRange(2, 7));
   const s = newFarm(613); assert.equal(s.world.h, 56); assert.equal(s.world.tiles.length, 64 * 56); s.world.chunks.push('0,5'); assert.ok(W.buyableChunks(s.world).some(c => c.cx === 0 && c.cy === 6), 'the sixth row opens from the fifth'); assert.equal(W.chunkOrigin(0, 7).y + W.CHUNK, 54, 'the last row ends two rows short of the edge');
-  const P = Array.from({ length: 52 }, (_, k) => CT.landPrice(k)); assert.ok(P[37] > 15e6 && P[37] < 25e6, `the 38th as it was: ${P[37]}`); assert.ok(Math.abs(P[36] * E.landCurve.tail - P[37]) < 2, 'the 38th still the old step'); assert.ok(Math.abs(P[38] / P[37] - E.landCurve.farTail) < 0.001, 'then the gentler one');
-  assert.ok(P[51] > 120e6 && P[51] < 160e6, `the 52nd about $141M: ${P[51]}`); const south = P.slice(38).reduce((a, b) => a + b, 0); assert.ok(south > 800e6 && south < 1.1e9, `the south field about $930M: ${south}`);
+  const P = Array.from({ length: 52 }, (_, k) => CT.landPrice(k)); assert.ok(P[37] > 9e6 && P[37] < 14e6, `the 38th about $11.5M (615): ${P[37]}`); assert.ok(Math.abs(P[36] * E.landCurve.tail - P[37]) < 2, 'the 38th still the old step'); assert.ok(Math.abs(P[38] / P[37] - E.landCurve.farTail) < 0.001, 'then the gentler one');
+  assert.ok(P[51] > 18e6 && P[51] < 28e6, `the 52nd about $22.7M (615): ${P[51]}`); const south = P.slice(38).reduce((a, b) => a + b, 0); assert.ok(south > 190e6 && south < 290e6, `the south field about $236M (615): ${south}`); const all = P.reduce((a, b) => a + b, 0); assert.ok(all > 250e6 && all < 330e6, `all 52 deeds about $293M: ${all}`);
   // an old save: 48 rows of farm, the cave's 8 rows of rock under it with a cut floor, the player down in the cave
   const o = newFarm(614), w = o.world; w.tiles = w.tiles.slice(0, 48 * w.w); w.h = 48; for (let k = 0; k < 8 * w.w; k++) w.tiles.push({ t: 'rock' }); w.h = 56; w.tiles[50 * w.w + 5].t = 'cave'; w.tiles[50 * w.w + 5].obj = { kind: 'cshelf', wheels: [null, null, null] }; o.player.y = 50.5; o.build = 612;
   S.migrate(o); assert.equal(w.h, 64); assert.equal(w.tiles.length, 64 * 64); assert.equal(w.tiles[58 * w.w + 5].t, 'cave'); assert.equal(w.tiles[58 * w.w + 5].obj?.kind, 'cshelf', 'the cave slid down whole'); assert.equal(w.tiles[50 * w.w + 5].t, 'grass', 'ground where the cave was'); assert.equal(w.tiles[48 * w.w].t, 'grass'); assert.equal(o.player.y, 58.5, 'and so did the player in it');
@@ -5913,7 +5921,7 @@ await test('Build 547/548: deeds climb by half each until $500K, then a notch ge
   const CT = await import('../src/catalog.js'), P = Array.from({ length: 38 }, (_, k) => CT.landPrice(k)), E = CONFIG.economy;
   assert.equal(P[0], E.landBase); for (let k = 1; k < 38; k++) assert.ok(P[k] > P[k - 1], 'always dearer');
   for (let k = 0; k < 24; k++) assert.equal(P[k], Math.round(E.landBase * Math.pow(E.landGrowth, k)), `deed ${k + 1} as it always was`); assert.ok(P[23] >= E.landCurve.slowAt, 'the 24th passes the mark');
-  assert.ok(Math.abs(P[25] / P[24] - E.landCurve.tail) < 0.01, 'then the gentler step'); assert.ok(P[37] > 15e6 && P[37] < 25e6, `the last deed about $20M: ${P[37]}`); const tot = P.reduce((a, b) => a + b, 0); assert.ok(tot > 60e6 && tot < 110e6, `the valley about $85M: ${tot}`);
+  assert.ok(Math.abs(P[25] / P[24] - E.landCurve.tail) < 0.01, 'then the gentler step'); assert.ok(P[37] > 9e6 && P[37] < 14e6, `the last deed about $11.5M (615): ${P[37]}`); const tot = P.reduce((a, b) => a + b, 0); assert.ok(tot > 45e6 && tot < 70e6, `the valley about $56M (615): ${tot}`);
   const s = arm(newFarm(5)); const deed = CT.catalog(s).find(i => i.id === 'deed'); assert.equal(deed.price, CT.landPrice(0), 'the first deed from the curve');
 });
 await test('Build 546: the tub\'s colour and name by the fruits\' share', async () => {

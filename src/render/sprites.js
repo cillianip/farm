@@ -1447,14 +1447,14 @@ export function desalSprite(on = false, frame = 0) {
 // Build 349: the water tank (16×24): a round corrugated tank of galvanised steel on a low stand, a cone lid with its inlet,
 // a brass tap at the foot and a sight gauge showing how full (fill 0..4), blue when the water in it is clean, grey-green brackish
 export function cisternSprite(fill = 0, clean = false) {
-  return sprite(`cistern${fill}${clean ? 'c' : 'b'}`, 16, 24, P => {
+  return sprite(`cistern2${fill}${clean ? 'c' : 'b'}`, 16, 24, P => {   // 615: the empty gauge dark, so empty reads empty
     const g = '#a9b4bc', gHi = '#d6dde2', gLo = '#7f8a93', gDeep = '#5e6870', wood = '#7a5230', woodLo = '#5a3a1e', brass = '#d9a84e', brassLo = '#a07a2e', ink = '#23262f';
     P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
     P.rect(1, 20, 14, 2, wood); P.rect(1, 21, 14, 1, woodLo);   // the stand
     P.rect(1, 6, 14, 14, g); P.rect(1, 6, 2, 14, gHi); P.rect(12, 6, 2, 14, gLo); P.rect(14, 6, 1, 14, gDeep); P.rect(0, 7, 1, 12, gLo); P.rect(15, 7, 1, 12, gDeep);   // the drum, lit from the left
     for (let y = 8; y < 20; y += 2) { P.rect(1, y, 14, 1, gLo); P.rect(1, y, 2, 1, g); }   // the corrugations
     P.rect(2, 4, 12, 2, gLo); P.rect(2, 4, 12, 1, g); P.rect(4, 3, 8, 1, gHi); P.rect(6, 2, 4, 1, g); P.rect(7, 1, 2, 1, gLo);   // the cone lid and its inlet
-    P.rect(3, 9, 2, 9, gDeep); P.rect(3, 10, 2, 7, '#cfd8dd'); if (fill) P.rect(3, 17 - Math.round(fill * 7 / 4), 2, Math.round(fill * 7 / 4), clean ? '#3f8fd6' : '#7f9a7a');   // the sight gauge
+    P.rect(3, 9, 2, 9, gDeep); P.rect(3, 10, 2, 7, '#3c444c'); P.rect(3, 10, 1, 7, '#4e5860'); if (fill) P.rect(3, 17 - Math.round(fill * 7 / 4), 2, Math.round(fill * 7 / 4), clean ? '#3f8fd6' : '#7f9a7a');   // the sight gauge: dark glass, the water up it (615: it was pale, and read as full)
     P.rect(9, 17, 3, 1, brass); P.rect(11, 17, 1, 2, brassLo); P.px(10, 16, brassLo); P.px(9, 16, ink);   // the tap
   }, 'own');
 }

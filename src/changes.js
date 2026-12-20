@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 615, lines: ['A big barn or stable reads as one building under the cursor; the water tank\'s', 'gauge is dark when empty; land deeds climb more gently past the 24th'] },
   { build: 614, lines: ["What's new reads each update as whole sentences, not a bullet per wrapped line"] },
   { build: 613, lines: ['The valley runs further south: two more rows of plots, 14 deeds, 56 plots in', 'all; past the 38th deed the price climbs more gently'] },
   { build: 612, lines: ['Mastery: what you have sold of a dish, at Good or better and full price, earns', 'a standing multiplier on every one made after: tiers at 500, 2,000, 5,000 and', '10,000; never lost; pips on the icon, a Known for line on the card and the book'] },
