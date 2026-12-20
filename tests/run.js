@@ -4766,7 +4766,7 @@ await test('Build 411: water in litres: the filter costs little pressure and cle
   assert.ok(S.desalRunning(s, 36, y0), 'the well\'s own pressure runs the filter'); assert.ok(!S.sprinklerFed(s, 42, y0), 'past an empty tank, nothing');
   s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; for (let i = 0; i < 60; i++) S.cisternTick(s, 1);
   const tank = T(38, y0).obj; assert.ok(Math.abs(tank.water - 20) < 0.5, `the filter fills it at 20 L an hour (Build 413: the first filter) (${tank.water})`); assert.ok(S.cisternClean(tank));
-  assert.ok(!S.sprinklerFed(s, 42, y0), 'water in it, but no pump after it'); T(39, y0).obj = { kind: 'pump', level: 0 }; lay();
+  assert.ok(!S.sprinklerFed(s, 42, y0), 'water in it, but no pump after it'); T(39, y0).obj = { kind: 'pump', level: 0 }; tank.water = 60; lay();   /* 617: a new tank's valve opens at the reserve */
   assert.ok(S.sprinklerFed(s, 42, y0), 'a pump beside the tank pushes its water on'); assert.ok(S.pipeClean(s, 42, y0), 'clean, as the tank is');
   const before = tank.water; S.sprinklerPass(s, 20, new Map()); assert.ok(tank.water < before, 'the sprinklers draw the tank down'); assert.ok(T(41, y0 - 1).cw > 0.5, 'and the beds get clean water (mixed with what was in them)');
   tank.water = 0.001; lay(); assert.ok(!S.sprinklerFed(s, 42, y0), 'a dry tank: they wait');
@@ -5507,6 +5507,18 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 617: a tank run dry keeps its outlet shut until it holds the reserve again', async () => {
+  const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y), y0 = 16, R = CONFIG.clean.cistern.reserve; assert.equal(R, 50);
+  for (let x = 35; x <= 43; x++) { const t = T(x, y0); t.obj = null; t.crop = null; t.tilled = false; t.pipe = true; }
+  const lay = () => { s.pipeRev = (s.pipeRev || 0) + 1; }; T(36, y0).obj = { kind: 'desal' }; T(38, y0).obj = { kind: 'cistern', water: 30, clean: 1, lit: 1 }; T(39, y0).obj = { kind: 'pump', level: 0 }; T(42, y0).obj = { kind: 'sprinkler', level: 0 }; lay();
+  const tank = T(38, y0).obj, fed = () => S.sprinklerFed(s, 42, y0);
+  assert.ok(fed(), 'a tank with water that has never run dry feeds the line'); assert.equal(tank.out, true);
+  const rev = s.pipeRev; S.drawTank(s, tank, 30); assert.ok(s.pipeRev > rev, 'running dry changes the pressure'); assert.ok(!fed(), 'dry: shut'); assert.equal(tank.out, false);
+  const rev2 = s.pipeRev; S.fillCistern(tank, 10, 1, s); assert.equal(s.pipeRev, rev2, 'a trickle below the reserve changes nothing'); assert.ok(!fed(), 'ten litres in, still shut: the valve waits');
+  S.fillCistern(tank, 39, 1, s); assert.ok(!fed(), '49 L: still shut'); S.fillCistern(tank, 1, 1, s); assert.ok(s.pipeRev > rev2, 'the reserve reached changes the pressure'); assert.ok(fed(), 'at 50 L the outlet opens'); assert.equal(tank.out, true);
+  S.drawTank(s, tank, 20); assert.ok(fed(), 'open, it runs down below the reserve without shutting'); S.drawTank(s, tank, 30); assert.ok(!fed(), 'and shuts when dry');
+  const o = { kind: 'cistern', water: 5, clean: 1, lit: 1 }; assert.ok(S.tankOpen(o), 'an old save\'s tank, never run dry, is open while it has water');
 });
 await test('Build 615: a barn or stable is one building under the cursor; the tank\'s gauge dark when empty; the land curve lower', async () => {
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 617, lines: ['A water tank that runs dry keeps its outlet shut until it holds 50 L again, so', 'the line past it runs in spells instead of flickering on and off every tick'] },
   { build: 616, lines: ['The south field\'s deeds climb a tenth a deed, not a twentieth'] },
   { build: 615, lines: ['A big barn or stable reads as one building under the cursor; the water tank\'s', 'gauge is dark when empty; land deeds climb more gently past the 24th'] },
   { build: 614, lines: ["What's new reads each update as whole sentences, not a bullet per wrapped line"] },

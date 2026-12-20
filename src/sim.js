@@ -1638,7 +1638,7 @@ export function pressure(state) {
     { const Dk = desalOn(i); if (Dk != null && !filters.has(Dk) && hIn >= CONFIG.clean.desal.draw) { filters.add(Dk); r -= CONFIG.clean.desal.draw; } }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
     { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i); let L0 = null; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d - 1 && outLab.has(k)) { L0 = outLab.get(k); if (wet.has(k)) break; } }   // Build 411: the water's source, from the tile it came from
       L0 = L0 || { T: null, F: null }; lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null } : desalOn(i) != null && filters.has(desalOn(i)) ? { T: L0.T, F: desalOn(i) } : L0); }
-    if (breaksPressure(t)) { tanks.add(i); r = (t.obj.water || 0) > 0.01 ? CONFIG.clean.cistern.outHead : 0; }   // Build 411: water falls into the tank and stops pushing: past it, only enough to reach a pump beside it, while it has water
+    if (breaksPressure(t)) { tanks.add(i); const open = tankOpen(t.obj); t.obj.out = open; r = open ? CONFIG.clean.cistern.outHead : 0; }   // Build 411: water falls into the tank and stops pushing: past it, only enough to reach a pump beside it, while it has water (617: and its valve is open)
     { const P = pumpOn(i); if (P && !towers.has(P.k)) { if (!P.tower) pumps++; if (hIn > 0 && pumpRunning(state, P.t)) { running++; pumpsOn.add(P.k); r += pumpHead(state, P.t.obj); if (P.tower) { towers.add(P.k); pumps++; } } } }
     const out = next(i); if (!out.length || r <= 1) continue;
     if (out.length === 1) { give(out[0], r - 1); continue; }
@@ -1669,11 +1669,15 @@ export const pipeClean = (state, x, y) => cleanPipes(state).has(y * state.world.
 // You drink from it and fill the can there. o.water in pours, o.clean its clean share
 export const isCistern = t => t?.obj?.kind === 'cistern';
 export const breaksPressure = t => isCistern(t) && !t.obj.pass;   // Build 411: a tank set since build 411
+// Build 617 (Cillian: the card over every bed flickered): a float valve on the tank's outlet. Run dry, it stays shut until the
+// tank holds `reserve` again, so a tank drained as fast as it trickles in runs the line past it in spells of hours, not on and
+// off every tick. `out` is what the last pressure pass found; a tank that has never run dry (or an old save) is open while it has water
+export const tankOpen = o => (o.water || 0) > 0.01 && (o.out !== false || (o.water || 0) >= CONFIG.clean.cistern.reserve);
 export const L_PER_POUR = () => CONFIG.soil.bedLitres * CONFIG.soil.waterPerPour / 100;   // a pour in litres (1.75)
 export const litres = pct => pct * CONFIG.soil.bedLitres / 100;   // a bed's water, % points to litres
 // Build 411: where the water on a pipe tile comes from: { T: the tank it last passed, F: the running filter (none since a tank) }
 export const waterSource = (state, x, y) => pressure(state).outLab.get(y * state.world.w + x) || { T: null, F: null };
-const tankEmptied = (state, before, o) => { if ((before > 0.01) !== ((o.water || 0) > 0.01)) state.pipeRev = (state.pipeRev || 0) + 1; };   // running dry or filling again changes the pressure past it
+const tankEmptied = (state, before, o) => { const was = before > 0.01 && (o.out !== false || before >= CONFIG.clean.cistern.reserve); if (was !== tankOpen(o)) state.pipeRev = (state.pipeRev || 0) + 1; };   // running dry, or filling to the reserve again, changes the pressure past it (617)
 export function drawTank(state, o, L) { const b = o.water || 0, n = Math.max(0, Math.min(b, L)); o.water = Math.round((b - n) * 1000) / 1000; tankEmptied(state, b, o); return n; }
 // Build 411: what each running filter can clean in `dtMinutes`, in litres: sprinklers after it take from it first, then the tanks it fills
 export function filterBudgets(state, dtMinutes) { const m = new Map(), w = state.world; for (const k of pressure(state).filters) m.set(k, desalLph(w.tiles[k]?.obj) * dtMinutes / 60); return m; }
