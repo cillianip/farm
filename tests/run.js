@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 634: find an animal on the farm from its shed\'s panel', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  for (const k of ["g.findAnimal = { kind: 'hen', x, y, i: i, until: performance.now() + 9000 }", "g.findAnimal = { kind: 'cow', x, y, i: bi, until: performance.now() + 9000 }", "g.findAnimal = { kind: 'horse', x, y, i: hi, until: performance.now() + 9000 }"]) assert.ok(ui.includes(k), k);
+  assert.ok(game.includes('findAt(kind, x, y, i, now) { const F = this.findAnimal; return !!F && F.until > now && F.kind === kind && F.x === x && F.y === y && F.i === i; }') && game.includes('drawFindMark(ctx, x, top, now) {'), 'the match and the mark');
+  assert.equal((game.match(/if \(F\) this\.drawFindMark\(ctx, hx, hy - oy \* u, now\);/g) || []).length, 3, 'drawn for hens, cows and horses'); assert.ok(css.includes('.hen-card canvas.find { cursor: pointer; }'), 'the picture is a button');
+});
 await test('Build 633: seeds in the compost; the hoe says why the yard takes no bed', async () => {
   const s = arm(newFarm(5)), W = await import('../src/world.js'), carrot = byName(s, 'Carrot'), hoe = s.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe');
   const yx = W.YARD.x0 + 1, yy = W.YARD.y0 + 1, t = s.world.tiles[yy * s.world.w + yx]; t.t = 'grass'; t.obj = null; t.crop = null; t.tilled = false; t.track = false; s.player.x = yx + 0.5; s.player.y = yy + 1.5;

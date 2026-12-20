@@ -948,6 +948,7 @@ button.small.done { background: #cfe6a8; }
 .hen-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; background: #efdcb0; border: 2px solid #c9a86c; }
 .hen-card canvas { width: 45px; height: 48px; image-rendering: pixelated; }
 .hen-card { width: 138px; box-sizing: border-box; }
+.hen-card canvas.find { cursor: pointer; } .hen-card canvas.find:hover { outline: 2px solid var(--ink); outline-offset: 2px; }   /* Build 634: the picture finds the animal on the farm */
 .hen-card .hen-tag { font-size: 9px; color: #6b4a2a; text-align: center; line-height: 1.5; }   /* Build 337: three to a row */
 .hen-card .hen-btns { display: flex; gap: 4px; }   /* Build 332 */
 .butch-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #c9a86c; }   /* Build 333 */
