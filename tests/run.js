@@ -5508,6 +5508,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 628: the wardrobe at Christmas: the Santa hat and the jumpers, in season, kept if worn, read by old builds', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), ui = rd('../src/ui.js'), SPR = await import('../src/render/sprites.js');
+  assert.deepEqual(SPR.LOOK_SEASONAL, { hat: 1, shirt: 2 }); assert.equal(SPR.LOOK_PARTS.hat[5], 'santa'); assert.equal(SPR.LOOK_PARTS.shirt.length, 12); assert.equal(SPR.LOOK_PARTS.shirt[10][3], 'Red jumper');
+  const L = SPR.lookPalette('c:1.1.0.5.1.10.0'); assert.equal(L.hatStyle, 'santa'); assert.equal(L.hat, '#c8553d'); assert.equal(L.band, '#f3ead8'); assert.equal(L.knit, '#f3ead8'); assert.equal(SPR.lookPalette('c:1.1.0.1.1.11.0').knit, '#c8553d'); assert.equal(SPR.lookPalette('c:1.1.0.1.1.0.0').knit, null, 'a plain shirt has no band');
+  assert.equal(SPR.lookParts('c:1.1.0.5.1.10.0').hat, 5); assert.equal(SPR.lookParts('c:1.1.0.5.1.10.0').shirt, 10); assert.equal(SPR.lookParts('c:1.1.0.11.1.25.0').hat, 5, 'a code reads by the length of the list, so an older build sees a plain part');
+  assert.ok(sp.includes("else if (hat === 'santa') {") && sp.includes("if (C.hatStyle === 'santa') { rect(2, 5, 5, 3, C.hat);") && sp.includes('if (C.knit) { for (const x of [4, 6, 8, 10]) px(x, 10 + bob, C.knit);'), 'drawn on the head, on the grass, and the band on the chest');
+  assert.ok(ui.includes("count = k => LOOK_PARTS[k].length - (festive() ? 0 : LOOK_SEASONAL[k] || 0)") && ui.includes("n = count(k), v = parts[k]") && ui.includes('Math.floor(Math.random() * count(k))') && ui.includes("'Santa hat'"), 'the wardrobe shows them in season, Random too');
+});
 await test('Build 627: the hen\'s hat clear of her eye; a wreath on every truck', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), game = rd('../src/game.js');
   assert.ok(sp.includes("sprite(`henhat2${fat ? 'f' : ''}${rooster ? 'r' : ''}`, fat ? 17 : 15, (rooster ? 16 : 15) + 3") && sp.includes('const x0 = fat ? 10 : 8;') && sp.includes('P.rect(x0, 4, 6, 1, white); P.rect(x0 + 1, 3, 4, 1, red);'), 'the hen\'s hat three rows up, the brim on her comb');

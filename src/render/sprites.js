@@ -1825,12 +1825,13 @@ export const LOOK_PARTS = {
   skin: [['#f1c7a1', '#d9a784'], ['#e8b48c', '#cc9670'], ['#c68e6a', '#a87352'], ['#a8714c', '#8a5a3a'], ['#8d5a3b', '#714630'], ['#5e3a26', '#4a2c1c']],
   hair: ['#6b4423', '#2e2018', '#a8552a', '#d9b25a', '#e8e2d4', '#8a8a92', '#c0607f', '#4f72c4', '#4f9a5a'],
   style: ['short', 'long', 'pony', 'bun', 'spiky', 'bald'],
-  hat: ['straw', 'cap', 'beanie', 'bandana', 'none'],
+  hat: ['straw', 'cap', 'beanie', 'bandana', 'none', 'santa'],   // Build 628: the Santa hat, in the wardrobe at Christmas
   hatCol: [['#d9a84e', '#b4863a', '#8f5a1f'], ['#c8553d', '#a0412f', '#f3ead8'], ['#4a6fa5', '#365582', '#f3ead8'], ['#4f8a3c', '#3b6b2c', '#f6c453'], ['#5a4636', '#433427', '#c8553d'], ['#e8e2d4', '#c4bba8', '#c8553d'], ['#e07aa0', '#bd5a80', '#fff6d8'], ['#2e2a36', '#1e1b24', '#e0763a']],
-  shirt: [['#c8553d', '#a0412f'], ['#4f8a3c', '#3b6b2c'], ['#e0a23a', '#b7801f'], ['#7d5fb0', '#5f468c'], ['#5aa6d6', '#3f86b6'], ['#e07aa0', '#bd5a80'], ['#e8e2d4', '#c4bba8'], ['#e0763a', '#b85a26'], ['#3a3a44', '#27272f'], ['#f0d860', '#c8b03c']],
+  shirt: [['#c8553d', '#a0412f'], ['#4f8a3c', '#3b6b2c'], ['#e0a23a', '#b7801f'], ['#7d5fb0', '#5f468c'], ['#5aa6d6', '#3f86b6'], ['#e07aa0', '#bd5a80'], ['#e8e2d4', '#c4bba8'], ['#e0763a', '#b85a26'], ['#3a3a44', '#27272f'], ['#f0d860', '#c8b03c'], ['#c8553d', '#a0412f', '#f3ead8', 'Red jumper'], ['#3f7a3a', '#2f5e2c', '#c8553d', 'Green jumper']],   // Build 628: the jumpers, a knit band in the third colour, in the wardrobe at Christmas
   bib: [['#4a6fa5', '#365582', '#5f84bd'], ['#5b4a8c', '#44376b', '#6e5da6'], ['#3f6b5a', '#2f5244', '#548a74'], ['#7a5230', '#5e3e22', '#8f6a44'], ['#a8403a', '#83302b', '#c0574f'], ['#3a5a32', '#2b4425', '#4e7444'], ['#4a4a52', '#35353c', '#5e5e68'], ['#c49a5a', '#a07c42', '#d8b072']],
 };
 export const LOOK_ORDER = ['skin', 'hair', 'style', 'hat', 'hatCol', 'shirt', 'bib'];
+export const LOOK_SEASONAL = { hat: 1, shirt: 2 };   // Build 628: how many at the end of a row are Christmas only: shown in the wardrobe in season, kept if worn
 export const lookParts = look => { const m = typeof look === 'string' && /^c:(\d+\.){6}\d+$/.test(look) ? look.slice(2).split('.').map(Number) : null; return m ? Object.fromEntries(LOOK_ORDER.map((k, i) => [k, m[i] % LOOK_PARTS[k].length])) : null; };
 export const lookCode = parts => 'c:' + LOOK_ORDER.map(k => parts[k] | 0).join('.');
 export const normLook = look => lookParts(look) ? look : ((look | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT;
@@ -1841,8 +1842,8 @@ export function partsOfLook(look) {
 }
 export function lookPalette(look) {
   const P = lookParts(look); if (!P) { const n = normLook(look); return { ...C, ...FARMER_LOOKS[n], hatStyle: 'straw', hairStyle: 'short' }; }
-  const T = LOOK_PARTS, [skin, skinDark] = T.skin[P.skin], [shirt, shirtDark] = T.shirt[P.shirt], [bib, bibDark, strap] = T.bib[P.bib], [hat, hatDark, band] = T.hatCol[P.hatCol], hs = T.hat[P.hat];
-  return { ...C, skin, skinDark, hair: T.hair[P.hair], shirt, shirtDark, bib, bibDark, strap, hat: hs === 'none' ? null : hat, hatDark, band, hatStyle: hs === 'none' ? null : hs, hairStyle: T.style[P.style] };
+  const T = LOOK_PARTS, [skin, skinDark] = T.skin[P.skin], [shirt, shirtDark, knit = null] = T.shirt[P.shirt], [bib, bibDark, strap] = T.bib[P.bib], [hat, hatDark, band] = T.hatCol[P.hatCol], hs = T.hat[P.hat];
+  return { ...C, skin, skinDark, hair: T.hair[P.hair], shirt, shirtDark, knit, bib, bibDark, strap, hat: hs === 'none' ? null : hat, hatDark, band, hatStyle: hs === 'none' ? null : hs, hairStyle: T.style[P.style] };
 }
 export const lookKey = look => { const n = normLook(look); return typeof n === 'string' ? 'f' + n.slice(2) : n ? `farmer${n}` : 'player'; };
 export const lookTag = look => { const n = normLook(look); return typeof n === 'string' ? LOOK_PARTS.shirt[lookParts(n).shirt][0] : FARMER_TAGS[n]; };   // the bright mark for the map and the lobby
@@ -1871,6 +1872,7 @@ function drawHead(px, rect, C, dir, y, shut = false) {
   if (hat === 'straw') { rect(2, h + 3, 12, 1, C.hat); rect(3, h + 4, 10, 1, C.hatDark); rect(5, h + 1, 6, 2, C.hat); rect(4, h + 2, 8, 1, C.band); rect(6, h, 4, 1, C.hat); px(6, h + 1, '#ecc57a'); }
   else if (hat === 'cap') { rect(5, h + 2, 6, 1, C.hat); rect(4, h + 3, 8, 1, C.hat); px(7, h + 2, C.band); px(5, h + 3, C.band); if (dir === 'down') rect(4, h + 4, 8, 1, C.hatDark); else if (side) { rect(4, h + 4, 7, 1, C.hat); rect(10, h + 4, 4, 1, C.hatDark); } else { rect(4, h + 4, 8, 1, C.hat); px(7, h + 4, C.band); } }
   else if (hat === 'beanie') { rect(5, h + 1, 6, 3, C.hat); rect(4, h + 2, 1, 2, C.hat); rect(11, h + 2, 1, 2, C.hat); rect(4, h + 4, 8, 1, C.hatDark); px(6, h + 2, C.hatDark); px(9, h + 2, C.hatDark); px(7, h, C.band); px(8, h, C.band); }
+  else if (hat === 'santa') { rect(5, h + 1, 6, 3, C.hat); rect(4, h + 2, 1, 2, C.hat); rect(11, h + 2, 1, 2, C.hat); px(6, h + 2, C.hatDark); rect(4, h + 4, 8, 1, C.band); if (side) { px(3, h + 2, C.hat); px(2, h + 3, C.hatDark); px(1, h + 4, C.band); } else if (dir === 'up') { px(8, h + 5, C.hatDark); px(8, h + 6, C.band); } else { px(12, h + 2, C.hat); px(13, h + 3, C.hatDark); px(14, h + 4, C.band); } }   // Build 628: the Santa hat: a soft cap, the brim in the band colour, the tip hanging to the back with its bobble
   else if (hat === 'bandana') { rect(5, h + 2, 6, 1, C.hat); rect(4, h + 3, 8, 2, C.hat); px(6, h + 3, C.band); px(9, h + 3, C.band); px(7, h + 4, C.band); if (side) { rect(3, h + 4, 2, 1, C.hatDark); px(2, h + 5, C.hatDark); px(3, h + 5, C.hatDark); } else if (dir === 'up') rect(7, h + 5, 2, 2, C.hatDark); }
   else if (st === 'bald') { rect(5, h + 3, 6, 1, C.skin); rect(4, h + 4, 8, 1, C.skin); px(6, h + 3, C.skinDark === '#d9a784' ? '#f9dcc0' : C.skin); }
   else { rect(5, h + 3, 6, 1, H); rect(4, h + 4, 8, 1, H); px(4, h + 5, H); px(11, h + 5, H);
@@ -1889,7 +1891,8 @@ function restSprite(C, key, kind, dir) {
       rect(o + 20, 3, 2, 3, C.boots); rect(o + 20, 7, 2, 3, C.bootsDark); rect(o + 22, 3, 1, 2, C.bootsDark); rect(o + 22, 7, 1, 2, C.bootsDark);   // boots, toes up
       rect(o + 3, 3, 6, 6, C.skin); rect(o + 3, 3, 1, 6, C.hair); rect(o + 4, 3, 1, 1, C.hair); rect(o + 4, 8, 1, 1, C.hair); rect(o + 2, 4, 1, 4, C.hair);   // the head, hair toward the top
       px(o + 6, 4, C.eye); px(o + 6, 7, C.eye); px(o + 8, 5, C.skinDark); px(o + 8, 6, C.skinDark);   // eyes shut, the face up to the sky
-      if (C.hat) { rect(1, 7, 7, 1, C.hat); rect(1, 8, 7, 1, C.hatDark); rect(2, 4, 5, 3, C.hat); rect(2, 6, 5, 1, C.band); px(3, 4, '#ecc57a'); }   // the hat off, on the grass by the head
+      if (C.hatStyle === 'santa') { rect(2, 5, 5, 3, C.hat); rect(2, 8, 5, 1, C.band); px(7, 6, C.hat); px(8, 7, C.band); }   // Build 628: the Santa hat off, on the grass
+      else if (C.hat) { rect(1, 7, 7, 1, C.hat); rect(1, 8, 7, 1, C.hatDark); rect(2, 4, 5, 3, C.hat); rect(2, 6, 5, 1, C.band); px(3, 4, '#ecc57a'); }   // the hat off, on the grass by the head
       else { rect(o + 2, 3, 1, 6, C.hair); }
       return;
     }
@@ -1934,6 +1937,7 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     }
     // torso (rows 10–14): shirt + overalls bib
     rect(4, 10 + bob, 8, 5, C.shirt); rect(11, 10 + bob, 1, 5, C.shirtDark);
+    if (C.knit) { for (const x of [4, 6, 8, 10]) px(x, 10 + bob, C.knit); px(5, 13 + bob, C.knit); px(10, 13 + bob, C.knit); }   // Build 628: a jumper's knit band across the shoulders and at the hem
     rect(6, 11 + bob, 4, 4, C.bib); px(6, 11 + bob, C.strap); px(9, 11 + bob, C.strap); rect(6, 14 + bob, 4, 1, C.bibDark); px(7, 12 + bob, C.bibDark);
     // arms: shoulders at row 10, hands at row 13
     if (pose === 'carry') {

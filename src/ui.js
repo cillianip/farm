@@ -13,7 +13,7 @@ import { caveStairsSprite } from './render/cave.js';   // Build 465: catalogue i
 import { aleIcon, cormIcon, horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
-import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
+import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, LOOK_SEASONAL, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
 import { CHUNK_RANGE } from './world.js';
 import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitchenItems, freightItems } from './catalog.js';
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
@@ -3651,7 +3651,7 @@ export class UI {
   // this browser (not the farm), so it is you on every farm and in co-op. then: what to do on Done (back to the Co-op panel).
   openLookMaker(then = null) {
     const g = this.game, C = g.coop, NAMES = { skin: 'Skin', hair: 'Hair colour', style: 'Hair', hat: 'Hat', hatCol: 'Hat colour', shirt: 'Shirt', bib: 'Overalls' };
-    const WORDS = { style: ['Short', 'Long', 'Ponytail', 'Top knot', 'Spiky', 'Bald'], hat: ['Straw hat', 'Cap', 'Beanie', 'Bandana', 'No hat'] };
+    const WORDS = { style: ['Short', 'Long', 'Ponytail', 'Top knot', 'Spiky', 'Bald'], hat: ['Straw hat', 'Cap', 'Beanie', 'Bandana', 'No hat', 'Santa hat'] }, count = k => LOOK_PARTS[k].length - (festive() ? 0 : LOOK_SEASONAL[k] || 0);   // Build 628: the Christmas parts at the end of a row, in season
     let parts = partsOfLook(C ? C.myLook : 0);
     const apply = () => { const code = lookCode(parts); if (C) C.setLook(code); else { try { localStorage.setItem('farm.look', code); } catch {} } };
     this.show('Your farmer', body => {
@@ -3661,15 +3661,16 @@ export class UI {
       requestAnimationFrame(draw);
       const fill = () => { rows.innerHTML = '';
         for (const k of LOOK_ORDER) { if (k === 'hatCol' && LOOK_PARTS.hat[parts.hat] === 'none') continue;
-          const r = el('div', 'lm-row'), n = LOOK_PARTS[k].length, v = parts[k], col = Array.isArray(LOOK_PARTS[k][v]) ? LOOK_PARTS[k][v][0] : k === 'hair' ? LOOK_PARTS.hair[v] : null;
+          const r = el('div', 'lm-row'), n = count(k), v = parts[k], col = Array.isArray(LOOK_PARTS[k][v]) ? LOOK_PARTS[k][v][0] : k === 'hair' ? LOOK_PARTS.hair[v] : null;
           const arrow = (d, t) => { const b = el('button', 'coop-arrow', t); b.onclick = () => { parts[k] = (parts[k] + d + n) % n; apply(); fill(); g.sound.play('ui'); }; return b; };
           r.appendChild(el('span', 'lm-name', NAMES[k])); r.appendChild(arrow(-1, '◀'));
-          r.appendChild(el('span', 'lm-val', col ? `<i style="background:${col}"></i>${v + 1} / ${n}` : esc(WORDS[k][v]))); r.appendChild(arrow(1, '▶')); rows.appendChild(r); } };
+          r.appendChild(el('span', 'lm-val', col ? `<i style="background:${col}"></i>${Array.isArray(LOOK_PARTS[k][v]) && LOOK_PARTS[k][v][3] ? esc(LOOK_PARTS[k][v][3]) : `${v + 1} / ${n}`}` : esc(WORDS[k][v]))); r.appendChild(arrow(1, '▶')); rows.appendChild(r); } };
       fill();
       const bar = el('div', 'coop-row');
-      const rnd = el('button', 'small', 'Random'); rnd.onclick = () => { for (const k of LOOK_ORDER) parts[k] = Math.floor(Math.random() * LOOK_PARTS[k].length); apply(); fill(); g.sound.play('ui'); }; bar.appendChild(rnd);
+      const rnd = el('button', 'small', 'Random'); rnd.onclick = () => { for (const k of LOOK_ORDER) parts[k] = Math.floor(Math.random() * count(k)); apply(); fill(); g.sound.play('ui'); }; bar.appendChild(rnd);
       const done = el('button', 'primary', 'Done'); done.onclick = () => { apply(); this.closePanel(); then?.(); }; bar.appendChild(done);
       body.appendChild(bar); body.appendChild(el('div', 'pc-note', 'Kept in this browser: you look like this on every farm, and to friends in co-op.'));
+      if (festive()) body.appendChild(el('div', 'pc-note', 'Christmas: a Santa hat at the end of the Hat row and two jumpers at the end of the Shirt row. Yours to keep after, until you change it.'));
     }, 'look');
   }
   // Build 327: the coop: its hens (pick one up to carry her), room to roam, the grain in the feeders near it, the nest
