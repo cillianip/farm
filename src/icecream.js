@@ -2,6 +2,7 @@
 // sugar and fruit: a tub takes a bottle of milk, a sugar and `fruitG` grams of fruit (by weight, so a melon goes a long way
 // and it takes a handful of cherries). Churn it and stop it in the green: too soon it is icy, too late grainy. Out come tubs
 // named for the fruit, frozen; out of a freezer they melt within the day. They sell at the ice cream truck at the market.
+import { masteryMult, masteryTier } from './ladder.js';   /* Build 612: mastery */
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
@@ -90,7 +91,7 @@ export function iceEmpty(state, x, y) {
 }
 export function iceTake(state, x, y) {
   const o = machineAt(state, x, y); if (!o || !iceOut(o)) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
-  let got = 0; for (const t of [...o.out]) { const left = addItem(state.inventory, { kind: 'dish', dish: 'icecream', ...t, made: state.minutes, fz: state.minutes + CONFIG.kitchen.freezer.thaw }); got += t.qty - left; if (left) { t.qty = left; break; } o.out.splice(o.out.indexOf(t), 1); }
+  let got = 0; for (const t of [...o.out]) { const left = addItem(state.inventory, { kind: 'dish', dish: 'icecream', ...t, each: Math.round((t.each || 0) * masteryMult(state, 'icecream') * 100) / 100, mt: masteryTier(state, 'icecream'), made: state.minutes, fz: state.minutes + CONFIG.kitchen.freezer.thaw });   /* 612: mastery */ got += t.qty - left; if (left) { t.qty = left; break; } o.out.splice(o.out.indexOf(t), 1); }
   return got ? { ok: true, msg: '', float: `${got} ${got === 1 ? 'tub' : 'tubs'}` } : fail('Pockets full');
 }
 export const isIceCream = it => it?.kind === 'dish' && it.dish === 'icecream';

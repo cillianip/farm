@@ -6,8 +6,16 @@ import { objTiles } from './sim.js';
 
 const K = () => CONFIG.kitchen;
 export const GOOD = 2;   // the grade that counts
-export const dishType = dish => dish === 'jam' || dish === 'soup' || dish === 'pie' || dish === 'butter' ? dish : 'bread';   // Build 363: butter is its own
-export const soldOf = (state, type) => state.kitchen?.sold?.[type] || 0;
+export const dishType = dish => dish === 'jam' || dish === 'soup' || dish === 'pie' || dish === 'butter' || dish === 'cheese' || dish === 'icecream' ? dish : 'bread';   // Build 363: butter is its own; 612: cheese and ice cream theirs
+export const soldOf = (state, type) => type === 'icecream' ? (state.icecream?.sold || 0) : (state.kitchen?.sold?.[type] || 0);   // 612: ice cream counts the tubs its truck and store sold
+// Build 612 (Cillian): mastery. The sold count of a dish earns a standing multiplier on every one made from then on, by tiers,
+// never lost; the grade is this jar, mastery is you. Applied to `each` when the dish is made, so it flows through the van, the
+// shop, the truck and the train unchanged; the item carries `mt`, the tier it was made under, for the pips on its icon
+export const MASTERY_TYPES = ['jam', 'bread', 'soup', 'pie', 'cheese', 'icecream'];
+export const masteryTier = (state, dish) => { const M = K().mastery, n = soldOf(state, dishType(dish)); let t = 0; while (t < M.tiers.length && n >= M.tiers[t]) t++; return t; };
+export const masteryMult = (state, dish) => { const t = masteryTier(state, dish); return t ? K().mastery.mults[t - 1] : 1; };
+export const masteryNext = (state, dish) => { const M = K().mastery, t = masteryTier(state, dish); return t < M.tiers.length ? { at: M.tiers[t], mult: M.mults[t] } : null; };
+export const masteryWords = (state, dish) => { const n = soldOf(state, dishType(dish)), m = masteryMult(state, dish), nx = masteryNext(state, dish); return `${n} sold` + (m > 1 ? ` · ×${m}` : '') + (nx ? ` · ×${nx.mult} at ${nx.at}` : ' · the top'); };
 export const rungs = () => K().ladder;
 const metNeed = (state, R) => !R.need || Object.entries(R.need).every(([t, n]) => soldOf(state, t) >= n);
 // open: its things can be ordered. ready: its need is met but its fee isn't paid

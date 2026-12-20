@@ -110,6 +110,7 @@ export function itemIcon(item, species, size = 48) {
   else if (kitchenIcon(item)) src = kitchenIcon(item);   // Build 247: the kitchen's, all in one place
   else if (item.kind === 'pulled') { const sp = species[item.species]; src = sp ? cropSprite(sp, item.unknown ? 1 : 2, 0) : witheredSprite(); }
   if (src) ctx.drawImage(src, 0, 0, size, size);
+  if (item.kind === 'dish' && item.mt > 0) { const u = size / 24; ctx.fillStyle = '#3a2a1a'; ctx.fillRect(1 * u, 1 * u, (2 + 3 * item.mt) * u, 4 * u); for (let i = 0; i < item.mt; i++) { ctx.fillStyle = '#f2c230'; ctx.fillRect((2 + 3 * i) * u, 2 * u, 2 * u, 2 * u); } }   // Build 612: a pip for each tier of mastery it was made under
   return c;
 }
 
@@ -297,6 +298,7 @@ export class UI {
     } else if (it.kind === 'dish') {   // Build 242: a jar of jam under your label
       const e = S.ensureKitchen(s).book[it.name];
       html += `<div class="pc-sub">${esc(it.label || S.labelOf(s))} · <span class="kt-g g${it.grade}">${S.GRADES[it.grade]?.word || ''}</span></div>`;
+      if (S.MASTERY_TYPES.includes(S.dishType(it.dish))) html += `<div class="pc-row"><span>Known for</span><span>${esc(S.masteryWords(s, it.dish))}${it.mt > 0 ? ` · made at ×${CONFIG.kitchen.mastery.mults[it.mt - 1]}` : ''}</span></div>`;   // Build 612: mastery, and what this one was made under
       if (it.dish === 'cheese') { const Q = CONFIG.kitchen.cheese, K = Q.keep[(it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard']; html += `<div class="pc-row"><span>Firmness</span><span>${S.firmWord(it.firm ?? 0.6)} · ${Math.round((it.firm ?? 0.6) * 100)}%</span></div><div class="pc-row"><span>Aged</span><span>${Math.floor(it.aged || 0)} days${it.blue ? ' · blue' : ''}</span></div>${it.stamp ? `<div class="pc-row"><span>Stamp</span><span>${esc(it.stamp)} · the farm's mark, pressed when it came off the shelf</span></div>` : ''}<div class="pc-note">${it.aged ? '' : `Age it on a shelf in the cheese cave: at its best in about ${Math.round(S.peakDays(it))} days, worth ${S.peakMult(it).toFixed(1)}× more. `}Out of the cave it keeps about ${K.spoil} days.</div>`; }   // Build 436: a wheel
       if (S.isPoor(it)) html += '<div class="pc-note warn">Poor: the grocer won\'t have it. Eat it, or put it in the compost.</div>'; else { const now = S.eachNow(it, s.minutes); html += `<div class="pc-row"><span>${it.dish === 'icecream' ? 'At the ice cream truck' : 'The van pays'}</span><span>${formatMoney(now)}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(now * it.qty)}</span>` : ''}${now < it.each ? ` <span class="muted">fresh ${formatMoney(it.each)}</span>` : ''}</span></div>`; html += freshLine(it, s); }
       if (e?.note) html += `<div class="pc-note">${esc(e.note)}</div>`;
@@ -1440,6 +1442,7 @@ export class UI {
   // Build 261: the ones you keep first (for the machines), then the last few you tried
   recipeBook(body, want) {
     const s = this.state, B = S.ensureKitchen(s).book, names = Object.keys(B).filter(n => want(B[n])), kept = names.filter(n => B[n].kept), tried = names.filter(n => !B[n].kept), d = document.createElement('details'); d.className = 'cz-how'; d.open = !!this.bookOpen; d.ontoggle = () => { this.bookOpen = d.open; }; d.innerHTML = `<summary>Recipe book · ${kept.length} kept, ${tried.length} tried</summary>`;
+    { const known = S.MASTERY_TYPES.filter(t => S.soldOf(s, t) > 0).map(t => `${t === 'icecream' ? 'ice cream' : t}: ${S.masteryWords(s, t)}`); if (known.length) d.appendChild(el('div', 'pc-note', 'Known for · ' + esc(known.join(' · ')))); }   // Build 612: mastery, by dish
     const list = el('div', 'kt-book'), row = n => { const e = B[n], r = el('div', 'kt-brow' + (e.kept ? ' kept' : '')); r.appendChild(itemIcon({ kind: 'dish', dish: e.dish, colours: e.colours, tops: e.tops }, s.species, 32)); r.appendChild(el('div', 'grow', `<b>${esc(n)}</b> <span class="kt-g g${e.best}">${S.GRADES[Math.max(0, e.best)].word}</span><br><span class="muted">${e.mix ? this.mixWords(e) : esc(e.note || '')}</span>`)); r.appendChild(el('div', 'cat-price', `${e.made} made${e.each ? `<br>${formatMoney(e.each)} each` : ''}`)); const k = this.keepButton(n); if (k) r.appendChild(k); list.appendChild(r); };
     if (kept.length) { list.appendChild(el('div', 'pc-sec', `Kept · ${S.keptRecipes(s).length} / ${CONFIG.kitchen.book.keep}`)); kept.sort().forEach(row); }
     if (tried.length) { list.appendChild(el('div', 'pc-sec', 'Tried lately')); tried.sort((a, b) => (B[b].last || 0) - (B[a].last || 0)).forEach(row); }

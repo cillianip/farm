@@ -5508,6 +5508,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 612: mastery: what sold at Good or better earns a standing multiplier on the dish', async () => {
+  const L = await import('../src/ladder.js'), s = newFarm(612);
+  assert.deepEqual(CONFIG.kitchen.mastery, { tiers: [500, 2000, 5000, 10000], mults: [1.05, 1.1, 1.2, 1.3] });
+  assert.equal(L.dishType('cheese'), 'cheese'); assert.equal(L.dishType('icecream'), 'icecream'); assert.equal(L.dishType('loaf'), 'bread'); assert.equal(L.dishType('rolls'), 'bread');
+  assert.equal(L.masteryTier(s, 'jam'), 0); assert.equal(L.masteryMult(s, 'jam'), 1); s.kitchen = { on: true, sold: { jam: 499 } }; assert.equal(L.masteryTier(s, 'jam'), 0); s.kitchen.sold.jam = 500; assert.equal(L.masteryTier(s, 'jam'), 1); assert.equal(L.masteryMult(s, 'jam'), 1.05);
+  s.kitchen.sold.jam = 10000; assert.equal(L.masteryMult(s, 'jam'), 1.3); assert.equal(L.masteryNext(s, 'jam'), null); assert.match(L.masteryWords(s, 'jam'), /the top/); s.kitchen.sold.jam = 2000; assert.deepEqual(L.masteryNext(s, 'jam'), { at: 5000, mult: 1.2 }); assert.equal(L.masteryWords(s, 'jam'), '2000 sold · ×1.1 · ×1.2 at 5000');
+  s.icecream = { sold: 600 }; assert.equal(L.soldOf(s, 'icecream'), 600); assert.equal(L.masteryMult(s, 'icecream'), 1.05); assert.equal(L.masteryMult(s, 'loaf'), 1);
+  L.noteVan(s, 'cheese', 2, 3); assert.equal(s.kitchen.sold.cheese, 3); assert.equal(s.kitchen.sold.bread, undefined, 'cheese is not bread'); L.noteVan(s, 'cheese', 1, 3); assert.equal(s.kitchen.sold.cheese, 3, 'Fair does not count');
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  for (const [f, k] of [['kitchen.js', 'each: r2(R.each * masteryMult(state, R.dish)), mt: masteryTier(state, R.dish)'], ['bakery.js', 'each: r2(R.each * masteryMult(state, R.dish)), mt: masteryTier(state, R.dish)'], ['cheese.js', "base: mb, each: mb, raw: base, mt: masteryTier(state, 'cheese')"], ['icecream.js', "mt: masteryTier(state, 'icecream')"], ['ui.js', 'a pip for each tier of mastery'], ['ui.js', '<span>Known for</span>'], ['ui.js', "'Known for · '"]]) assert.ok(rd(f).includes(k), `${f}: ${k}`);
+});
 await test('Build 611: the roast remodelled as a tied joint from the side', async () => {
   const fs = await import('node:fs'), bu = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), roast = JSON.parse(bu.match(/const ROAST24 = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
   assert.ok(roast.length === 12 && roast.every(r => r.length === 18), '18 by 12');

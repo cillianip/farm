@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 611,
+  build: 612,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 48, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks = 16×16 tiles
@@ -401,6 +401,9 @@ export const CONFIG = {
     meat: { soften: { breast: 1, leg: 0.75, bones: 0.5, mince: 1.2, beefbones: 0.5 }, dry: 1.9, stock: 2, marrowCream: 0.6, pink: 0.5, share: [0.08, 0.5] },   // Build 607: mince and marrow bones too; marrow's share of the pot times `marrowCream` counts as milk for creaminess. Build 355: chicken in the kitchen: how fast each cut cooks through in soup (as chunks), past `dry` a breast goes stringy, bones give `stock` times the richness, still pink takes `pink` off the balance; a soup with `share` of chicken is a chicken soup
     soup: { perTub: 2, water: 36, pour: 3, mults: [0.8, 1.5, 3.5, 5, 7], excellent: 0.95, lumpy: 0.3, depth: [0.82, 4], pairs: 0.3, fruit: [0.08, 1.6], flower: [0.05, 2.5], soak: [0.12, 0.3, 0.55], soften: 1 / 64, speed: [0.35, 1, 1.6, 2.6], raw: 0.6, mush: [0, 2.2, 1.8, 0], boil: [0, 0.02, 0.06, 0.15], dry: 0.3, rich: [0.9, 1.7], deepRich: 1.4, deepMins: 180, deep: 0.08, hearty: 0.06, crouton: { tubs: 2, mult: 0.5 } }, tubs: { pack: 12, price: 5 }, blender: { price: 150 },
     book: { keep: 12, log: 30 }, excellent: { score: 0.95, stars: 1 / 3 }, jamMults: [0.8, 1.5, 2, 3, 4], machineRest: 0.75,   // Build 261: recipes you can keep for the machines, and how many others the book remembers
+    // Build 612 (Cillian): mastery. What you have sold of a dish (the ladder's count: Good or better, at full price; ice cream, the tubs
+    // its truck and store sold) earns a standing multiplier on every one made from then on: tiny at the first tier, more further up; never lost
+    mastery: { tiers: [500, 2000, 5000, 10000], mults: [1.05, 1.1, 1.2, 1.3] },
     copyGrowth: 1.5, ladder: [
       { id: 'jam', name: 'Jam', items: [] },
       { id: 'jamline', name: 'Jam machines', need: { jam: 100 }, items: ['kettle', 'packer', 'chopper'] },

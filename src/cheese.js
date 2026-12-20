@@ -5,6 +5,7 @@
 // into the mould it is a wheel. On a shelf in the cave a wheel ages and grows dearer, up to its best (a soft cheese in a few
 // days, a hard one in a couple of weeks), slowly less after; now and then one turns blue. Off the shelf it is food: the van
 // and the shop take it, worth what it had aged to, and it keeps (a soft one a few days, a hard one weeks).
+import { masteryMult, masteryTier } from './ladder.js';   /* Build 612: mastery */
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
@@ -85,7 +86,8 @@ export function vatDrain(state, x, y) {
   const no = (state.cheeseNo = (state.cheeseNo || 0) + 1), base = freshWorth(state, o.milk, o.grade, o.adds);
   const name = `${addsWatery(state, o.adds) >= Q().wateryWord ? 'Watery ' : ''}${adds.length ? adds.join(' & ') + ' ' : ''}${state.species[lead.species]?.name || 'Grain'}-fed ${firmWord(firm)} Cheese`;   // Build 558: a wet one is called so
   const ring = addsTint(state, o.adds);   // Build 557: the ring of colour round the wheel, blended from what was stirred in
-  const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base, each: base, raw: base, aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], ...(ring ? { ring } : {}), qty: 1 };
+  const mb = r2(base * masteryMult(state, 'cheese'));   // Build 612: mastery, on the base the ageing multiplies
+  const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base: mb, each: mb, raw: base, mt: masteryTier(state, 'cheese'), aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], ...(ring ? { ring } : {}), qty: 1 };
   if (addItem(state.inventory, wheel)) return fail('Pockets full');
   Object.assign(o, { milk: [], salt: 0, adds: [], phase: 'fill', cuts: 0 }); delete o.grade; delete o.temp; delete o.until;
   return { ok: true, msg: '', float: `A ${firmWord(firm).toLowerCase()} wheel` };

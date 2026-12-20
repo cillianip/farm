@@ -9,7 +9,7 @@ import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom, madeKey } from './items.js';
 import { freshness, isFrozen, isPoor, isSpoiled } from './cold.js';
-import { noteVan, rungBlock } from './ladder.js';
+import { noteVan, rungBlock, masteryMult, masteryTier } from './ladder.js';   /* 612: mastery */
 import { saltScore } from './bakery.js';
 import { salePrice, formatMoney, earn } from './economy.js';
 import { dayOf, objTiles, machinePowered, demandFactor } from './sim.js';
@@ -360,7 +360,7 @@ export function jarIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.ready; if (!R) return fail('Nothing ready to jar');
   const pack = DISHES[R.dish]?.jar || 'jar', words = pack === 'tub' ? ['tubs', 'ladled', 'Kitchen supplies sign'] : ['jars', 'jarred', 'Kitchen supplies sign'];
   const have = invs(state).reduce((a, inv) => a + inv.slots.reduce((b, it) => b + (it?.kind === pack ? it.qty : 0), 0), 0); if (!have) return fail(`No empty ${words[0]}: order some at the ${words[2]}`);
-  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, ...(R.tops ? { tops: R.tops } : {}), label: labelOf(state), ...biteOf(R), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
+  const dishIt = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: r2(R.each * masteryMult(state, R.dish)), mt: masteryTier(state, R.dish), raw: R.raw, colours: R.colours, ...(R.tops ? { tops: R.tops } : {}), label: labelOf(state), ...biteOf(R), ...(R.made != null ? { made: R.made } : {}), qty: 1 };
   let made = 0;
   while (made < R.jars && takeJar(state, pack)) { if (addItem(state.inventory, { ...dishIt })) { addItem(state.inventory, { kind: pack, qty: 1 }); break; } made++; }
   if (!made) return fail(`No pocket free for the ${words[0]}`);

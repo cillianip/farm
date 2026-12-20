@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 612, lines: ['Mastery: what you have sold of a dish, at Good or better and full price, earns', 'a standing multiplier on every one made after: tiers at 500, 2,000, 5,000 and', '10,000; never lost; pips on the icon, a Known for line on the card and the book'] },
   { build: 611, lines: ['The roast remodelled: a rolled joint seen from the side, pinched in where the', 'three strings go round it, the fat along its top; no cut end'] },
   { build: 610, lines: ["The roast's cut end smaller, more of the joint showing; the butter a plain", 'block, the pat gone'] },
   { build: 609, lines: ['The roast: three plain strings round it, no knots on top; a cap of fat along', 'the joint and marbling through the meat'] },

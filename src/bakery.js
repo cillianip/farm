@@ -3,6 +3,7 @@
 // Flour keeps the grain it came from: its gluten (how far it can rise) and how much water it drinks, set by hand for the
 // basic crops and averaged through the parents for bred ones. You pick the shape; the dough decides how good it is. A yeasted
 // bread takes more steps than jam, so each grade pays more.
+import { masteryMult, masteryTier } from './ladder.js';   /* Build 612: mastery */
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
@@ -338,7 +339,7 @@ function pieOut(state, o, d) {
 export function bagIt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj, R = o?.kind === 'oven' && o.ready; if (!R) return fail('Nothing ready to bag'); const pie = R.dish === 'pie', box = pie ? 'piebox' : 'breadbag';   // Build 294: pies go in pie boxes
   if (!toHand(state, box)) return fail(pie ? 'No pie boxes: order some at the Kitchen supplies sign' : 'No bread bags: order some at the Kitchen supplies sign');
-  const it = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, ...(R.lid ? { lid: R.lid } : {}), label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes, qty: 1 }; let made = 0;
+  const it = { kind: 'dish', dish: R.dish, name: R.name, grade: R.grade, each: r2(R.each * masteryMult(state, R.dish)), mt: masteryTier(state, R.dish), raw: R.raw, colours: R.colours, ...(R.lid ? { lid: R.lid } : {}), label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes, qty: 1 }; let made = 0;
   while (made < R.bags && takeOne(state, box)) { if (addItem(state.inventory, { ...it })) { addItem(state.inventory, { kind: box, qty: 1 }); break; } made++; }
   if (!made) return fail(pie ? 'No pocket free for the pies' : 'No pocket free for the bread'); R.bags -= made; if (!R.bags) o.ready = null;
   return { ok: true, msg: o.ready ? `${made} ${pie ? 'boxed' : 'bagged'}: ${o.ready.bags} more wait in the oven` : '', float: `${made} ${pie ? 'boxed' : 'bagged'}` };
