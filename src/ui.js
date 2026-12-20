@@ -21,7 +21,7 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import { whIcon, whColdIcon, whReeferIcon, whCraneIcon, whRollerIcon } from './render/warehouse.js';
-import { plantSprite, twinSprite } from './render/sprites.js';   // Build 414, 620: the twin
+import { plantSprite, twinSprite, xmasTreeIcon } from './render/sprites.js';   // Build 414, 620: the twin, 632: the tree's icon
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
@@ -94,6 +94,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'chest') src = chestSprite(false, false, item.level || 0);
   else if (item.kind === 'seedrack') src = seedRackIcon();   // Build 195
   else if (item.kind === 'compostbin') src = compostBinIcon();
+  else if (item.kind === 'xmastree') src = xmasTreeIcon();   // Build 632: the catalogue row had a blank
   else if (item.kind === 'egg') src = henEggIcon(eggLook(species[item.species]));   // Build 316
   else if (item.kind === 'hen') src = henIcon(item.level ?? 1);
   else if (item.kind === 'rooster') src = roosterIcon(item.level ?? 1);   // Build 332
@@ -642,7 +643,7 @@ export class UI {
       const cart = el('div', 'cart-box');
       if (s.orders.length) {
         cart.appendChild(el('div', 'pc-sec', `Your orders · arrive tomorrow morning · ${formatMoney(s.orders.reduce((v, o) => v + o.price, 0))}`));
-        s.orders.forEach((o, i) => { const r = el('div', 'cat-row small' + (this.justOrdered === o.id && i === s.orders.length - 1 ? ' slide-in' : '')); r.appendChild(el('div', 'grow', esc(o.name))); r.appendChild(el('div', 'cat-price', formatMoney(o.price))); const b = el('button', null, 'Cancel'); b.onclick = () => { this.toast(cancelOrder(s, i).msg); this.refresh(); }; r.appendChild(b); cart.appendChild(r); });
+        s.orders.forEach((o, i) => { const r = el('div', 'cat-row small' + (this.justOrdered === o.id && i === s.orders.length - 1 ? ' slide-in' : '')); r.appendChild(el('div', 'grow', esc(o.name))); r.appendChild(el('div', 'cat-price', formatMoney(o.price))); const b = el('button', null, 'Cancel'); b.onclick = () => { const res = cancelOrder(s, i); if (!res.ok) { this.toastRes(res); return; } b.disabled = true; r.classList.add('fade-out'); setTimeout(() => { this.toastRes(res); this.refresh(); }, 260); }; r.appendChild(b); cart.appendChild(r); });   // Build 632: the row fades out before the cart redraws
       } else cart.appendChild(el('div', 'muted', kit || fr ? 'No orders yet. They share the cart with the farm\'s catalogue.' : `No orders yet. Everything below is always available; the seed packets change every ${CONFIG.catalogSeedDays} days.`));
       body.appendChild(cart);
       if (s.deeds > 0 && !kit) {   // a deed in hand: claim first, shop after
@@ -693,7 +694,7 @@ export class UI {
             const fl = el('div', 'cat-float', loan ? `+${formatMoney(+item.id.slice(5))}` : `−${formatMoney(item.price)}`); const pr = row.querySelector('.cat-price').getBoundingClientRect(), pb = $('panel-body').getBoundingClientRect();
             fl.style.left = (pr.left - pb.left) + 'px'; fl.style.top = (pr.top - pb.top + $('panel-body').scrollTop) + 'px'; $('panel-body').appendChild(fl);
             this.game.onPurchase(loan || repay ? 'loan' : 'buy'); this.justOrdered = item.id;
-            setTimeout(() => { fl.remove(); this.refresh(); }, 520);
+            setTimeout(() => { fl.remove(); this.refresh(); }, 900);   // Build 632: the price floats for most of a second before the panel redraws (Cillian: it looked rushed)
           };
           row.appendChild(b);
           row.appendChild(el('div', 'cat-desc', `${first.family ? `<span>${esc(item.name)}</span> · ` : ''}<span class="muted">${esc(item.blocked || item.effect)}</span>${item.why && !item.blocked ? `<br><span class="why">${esc(item.why)}</span>` : ''}`));
@@ -1134,7 +1135,7 @@ export class UI {
   showRemote(m) {
     const fresh = !this.openPanel?.remote || this.openPanel.title !== m.title;
     $('panel-title').textContent = m.title; $('panel-box').dataset.key = m.key || ''; document.getElementById('panel-how')?.remove();
-    if (m.how) { const b = el('button', null, 'How to make it'); b.id = 'panel-how'; b.onclick = () => this.game.coop.uiEvent({ type: 'how' }); $('panel-head').insertBefore(b, $('panel-close')); }   // Build 290: a kitchen station's how-to, for a guest too
+    if (m.how) { const b = el('button', 'text', 'How to make it'); b.id = 'panel-how';   /* Build 632: a text button, not the ? square */ b.onclick = () => this.game.coop.uiEvent({ type: 'how' }); $('panel-head').insertBefore(b, $('panel-close')); }   // Build 290: a kitchen station's how-to, for a guest too
     const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName);
     if (typing && !fresh) return;   // not while they type: the next copy brings it
     const sc = body.scrollTop;

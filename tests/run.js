@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 632: the catalogue: the tree\'s icon, the slower order and cancel, the guest\'s how-to button', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(ui.includes("else if (item.kind === 'xmastree') src = xmasTreeIcon();") && ui.includes('import { plantSprite, twinSprite, xmasTreeIcon }'), 'the tree in the icon chain');
+  assert.ok(ui.includes("const b = el('button', 'text', 'How to make it'); b.id = 'panel-how';") && css.includes('#panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; }'), 'the text button');
+  assert.ok(ui.includes('setTimeout(() => { fl.remove(); this.refresh(); }, 900);') && ui.includes("r.classList.add('fade-out'); setTimeout(() => { this.toastRes(res); this.refresh(); }, 260);") && css.includes('.cat-row.bought { animation: bought .9s ease-out; }') && css.includes('.cat-row.fade-out { animation: catfade .26s ease-in forwards; }'), 'the order and the cancel take their time');
+});
 await test('Build 631: the sheds\' figure in Stats, General, not on the HUD', async () => {
   const fs = await import('node:fs'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(hud.includes("lines.push(['In the ground', rate > 0 ? `${formatMoney(rate)} at harvest` : 'nothing', rate > 0 ? '#3f7a1f' : COL.text]);"), 'the crops alone'); assert.ok(!hud.includes('shedsOf('), 'no sheds on the HUD');
