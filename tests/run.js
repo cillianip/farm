@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 629: vines: the stem up the stake, a leaf at every node, the produce hung on the stem', async () => {
+  const fs = await import('node:fs'), cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8');
+  assert.ok(cr.includes("case 'vine': {   // Build 629") && cr.includes('anchors.push([X - side * 2, y + 1]);') && cr.includes('return anchors.reverse();') && cr.includes('P.line(X - sideOf(k), y, X - sideOf(k + 1), Math.max(top + 1, y - 3), C.stem);'), 'the vine returns its nodes as anchors, the stem crossing the stake');
+  assert.ok(cr.includes("} else if (fam === 'vine' && anchors?.length) {") && cr.includes("drawProduce(P, g, x, y + (g.archetype === 'ear' ? 2 : 1), size, C, r(), CLIP);"), 'the pods hung at the nodes'); assert.ok(!cr.includes('P.rect(X - 1, top, 3, 1, PAL.wood); P.line(X - 1, GROUND, X, top + 2, C.stem);'), 'the old stake and its straight stem gone');
+});
 await test('Build 628: the wardrobe at Christmas: the Santa hat and the jumpers, in season, kept if worn, read by old builds', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), ui = rd('../src/ui.js'), SPR = await import('../src/render/sprites.js');
   assert.deepEqual(SPR.LOOK_SEASONAL, { hat: 1, shirt: 2 }); assert.equal(SPR.LOOK_PARTS.hat[5], 'santa'); assert.equal(SPR.LOOK_PARTS.shirt.length, 12); assert.equal(SPR.LOOK_PARTS.shirt[10][3], 'Red jumper');

@@ -192,10 +192,12 @@ function foliage(P, g, scale, C, r, stage) {
       mass(P, X, cy, rad, C, r, dens);
       return null;
     }
-    case 'vine': {   // a stake, the vine up it, a leaf each side every three rows
-      const top = GROUND - h - 1; P.rect(X, top, 1, GROUND - top, PAL.woodDark); P.rect(X - 1, top, 3, 1, PAL.wood); P.line(X - 1, GROUND, X, top + 2, C.stem);
-      for (let y = GROUND - 2, k = 0; y > top + 1; y -= 3, k++) { const side = k % 2 ? -1 : 1; if (r() < 0.45 + dens * 0.55) leaf(P, g, X, y, X + side * Math.min(spread, 3 + h * 0.3), y - 2, C, big); if (big && r() < 0.3) P.px(X - side * 2, y - 1, C.stem); }
-      return null;
+    case 'vine': {   // Build 629: a stake, the vine winding up it, a leaf out at every node, the pods hung on the stem (anchors). The old one read as a fence of stakes with the pods loose in the tile (Cillian)
+      const top = GROUND - h - 1, L = Math.min(spread, 3 + h * 0.3), anchors = [], sideOf = k => k % 2 ? -1 : 1;
+      P.rect(X, top, 1, GROUND - top, PAL.woodDark); P.px(X, top, PAL.wood);
+      for (let y = GROUND, k = 0; y > top + 1; y -= 3, k++) P.line(X - sideOf(k), y, X - sideOf(k + 1), Math.max(top + 1, y - 3), C.stem);   // the stem crosses the stake every three rows
+      for (let y = GROUND - 2, k = 0; y > top + 1; y -= 3, k++) { const side = sideOf(k); if (r() < 0.7 + dens * 0.3) leaf(P, g, X + side, y, X + side * L, y - 2, C, big); if (big && r() < 0.35) P.px(X - side * 2, y - 2, C.leafLight); anchors.push([X - side * 2, y + 1]); }   // a leaf out one side, a tendril, the pod's place on the other
+      return anchors.reverse();   // the top nodes first, so the pods hang high on the vine
     }
     case 'grain': {   // a stand of stalks, a blade off each, the heads above (anchors)
       const hh = g.archetype === 'head' && habitHead(g), n = hh ? 3 : 4 + Math.round(dens * 3), anchors = [], step = hh ? 5 : Math.min(3, (spread * 2) / (n - 1));   // a drawn head is wider: three stalks, room for it above
@@ -259,6 +261,8 @@ function drawProduceSet(P, g, C, r, anchors) {
     for (let i = 1; i < Math.min(count, 4); i++) drawProduce(P, g, x + (i % 2 ? -5 : 5), y + 2, Math.max(2, size - 2), C, r(), CLIP);
   } else if (fam === 'flower' && anchors) {
     for (const [x, top] of anchors) drawProduce(P, g, x, Math.max(size / 2 | 0, top - 1), size + 1 + Math.round(g.count / 3), C, r(), CLIP);
+  } else if (fam === 'vine' && anchors?.length) {   // Build 629: the pods hung on the stem at its nodes, from the top down
+    const n = Math.min(count, anchors.length); for (let i = 0; i < n; i++) { const [x, y] = anchors[i]; drawProduce(P, g, x, y + (g.archetype === 'ear' ? 2 : 1), size, C, r(), CLIP); }
   } else {
     const places = (PLACES[fam] || PLACES.bush).map(([x, y]) => [x + OFF + (fam === 'gourd' || fam === 'root' ? Math.round((x - 8) * 0.4) : 0), y + OFF + (fam === 'bush' ? -1 : 0)]);   // roots and gourds spread a little wider
     for (let i = 0; i < Math.min(count, 8); i++) {
