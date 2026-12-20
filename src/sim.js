@@ -25,7 +25,7 @@ import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, 
 export * from './hens.js';   // Build 316
 import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn } from './cows.js';
 export * from './cows.js';   // Build 360
-import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
+import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, isStablePart, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
 import { raceNight, meetingOn, meeting, standings, makeOffer, refreshStables } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
@@ -273,6 +273,11 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 619 && state.world?.tiles) {   // Build 619: a barn's or stable's part left on the forks comes off, the building made whole; parts left behind a building lifted whole are cleared
+    const f = state.forklift, w = state.world, o = f?.thing;
+    if (o && !FORK_LIFTS.has(o.kind) && o.kind !== 'cattle' && o.kind !== 'horses') { f.thing = null; if (o.ax != null) { const a = tileAt(w, o.ax, o.ay)?.obj; if (a?.kind === 'barn') setBarnParts(state, o.ax, o.ay); if (a?.kind === 'stable') setStableParts(state, o.ax, o.ay); } }
+    for (const t of w.tiles) { const q = t.obj; if ((isBarnPart(q) || isStablePart(q)) && tileAt(w, q.ax, q.ay)?.obj?.kind !== (isBarnPart(q) ? 'barn' : 'stable')) t.obj = null; }
+  }
   if (!state.south613 && state.world?.tiles && state.world.tiles.length === state.world.w * state.world.h && state.world.h >= 48 && (state.world.h === 48 || state.world.tiles[48 * state.world.w].tilled === undefined)) {   // Build 613: two rows of plots south of the farm: 8 rows of ground put in above the cave's and the store's rows (an old farm ends at row 48: nothing, or rock, below it), which slide down with whoever stands in them
     const w = state.world, OLD = 48, add = CONFIG.world.h - OLD; state.south613 = true; if (add > 0) { const r = makeRng(613), rows = []; for (let k = 0; k < add * w.w; k++) rows.push({ t: 'grass', tilled: false, wetUntil: 0, crop: null, obj: null, fert: null, v: r.int(0, 2), jx: r.int(-3, 3), jy: r.int(-2, 2) }); w.tiles.splice(OLD * w.w, 0, ...rows); w.h += add; if ((state.player?.y ?? 0) >= OLD) state.player.y += add; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; }
   }
@@ -1112,11 +1117,13 @@ export function useItem(state, slotIndex, x, y) {
     return { ok: true, msg: !pipeLinked(state, x, y) ? 'Dry: it needs pipe under it that reaches the well' : sprinklerFed(state, x, y) ? '' : `No pressure: ${headAt(state, x, y)} ${headAt(state, x, y) === 1 ? 'tile' : 'tiles'} of flow ${headAt(state, x, y) === 1 ? 'reaches' : 'reach'} here, it drinks ${sprinklerTier(t.obj).draw}. A pump nearer the well adds more`, float: 'Set' };
   }
   if (item.kind === 'desal' || item.kind === 'cistern') {   // Build 349: the water filter and the water tank sit on the pipe
-    if (!t.pipe || t.obj) return fail(t.obj ? 'Something stands there' : `The ${item.kind === 'desal' ? 'filter' : 'tank'} sits on a pipe`);
+    const beside = item.kind === 'desal' && !t.pipe && canPlaceAt(state, x, y) && !t.kfloor && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = tileAt(state.world, x + dx, y + dy)?.obj; return q?.kind === 'desal' && !q.plant; });   // Build 619: beside another filter it needs no pipe of its own: the plant, built, drinks through any one of its four tiles (Cillian: pipe under all four was a chore)
+    if (t.obj || (!t.pipe && !beside)) return fail(t.obj ? 'Something stands there' : item.kind === 'desal' ? 'The filter sits on a pipe, or beside another filter' : 'The tank sits on a pipe');
     if (t.belt) return fail('Not on a belt');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0, lit: 1 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
+    if (beside) return { ok: true, msg: 'No pipe under it: it stands idle until the crew builds the square into a plant, which drinks through the pipe under any of its four', float: 'Set' };
     const dry = !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here' : '';
     return { ok: true, msg: dry || (item.kind === 'desal' && !desalRunning(state, x, y) ? `No pressure: it pushes the water through with ${CONFIG.clean.desal.draw} tiles of flow, ${headAt(state, x, y)} reach here. A pump before it adds more` : ''), float: 'Set' };
   }
@@ -1411,6 +1418,10 @@ export function pickUpChest(state, x, y) {
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
 export const LIFTS = ['coop', 'barn', 'stable', 'churn', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+// Build 619: what the forks take: the hoe's things and the machines that stand on the farm. The forks took any object but a
+// few, so a barn's or stable's part tiles came up as a part with no picture, and the farm would not draw (Cillian's crash);
+// a barn lifted by its top-left tile left its three parts behind. Now any of the four tiles lifts the building, as with the hoe
+export const FORK_LIFTS = new Set([...LIFTS, 'generator', 'picker', 'planter', 'hopper', 'dryer', 'splitter', 'gate', 'sprinkler', 'pump', 'desal', 'cistern', 'solar', 'battery', 'coverrail']);
 export function pickUpThing(state, x, y) {
   if (state.carrying) return fail('Hands full');
   { const A = barnAnchor(state, x, y) || stableAnchor(state, x, y); if (A) { x = A.x; y = A.y; } }   // Build 467: any of a barn's four tiles lifts the barn (477: a stable's too)
@@ -2860,13 +2871,16 @@ export function forkLift(state, x, y) {
 // it was. One machine at a time, and not with crates on the forks.
 export function forkLiftThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first');
-  const t = tileAt(state.world, x, y); if (!t?.obj || ['chest', 'dcrate'].includes(t.obj.kind)) return fail('');
+  let t = tileAt(state.world, x, y); if (!t?.obj || ['chest', 'dcrate'].includes(t.obj.kind)) return fail('');
   if (isBig(t.obj) || isBigPart(t.obj)) return fail('Too heavy for the forks: the crew moves it');   // Build 307
   if (['rack', 'whdesk'].includes(t.obj.kind)) return fail('Built into the warehouse');   // Build 398
   if (f.thing || f.crates.length) return fail('The forks are full');
   if (t.cover) return fail('Take the cover off first: the hoe lifts it');
   if (!inReach(state, x, y)) return fail('Too far');
-  f.thing = t.obj; t.obj = null; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1;
+  { const A = barnAnchor(state, x, y) || stableAnchor(state, x, y); if (A) { x = A.x; y = A.y; t = tileAt(state.world, x, y); } }   // Build 619: any of a barn's four tiles lifts the barn
+  if (!FORK_LIFTS.has(t.obj.kind)) return fail('');
+  if (t.obj.kind === 'stable' && t.obj.horses?.length) return fail('Horses are in it: ride them out, or lift them with the forklift, first');
+  f.thing = t.obj; t.obj = null; clearBarnParts(state, x, y); clearStableParts(state, x, y); state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1;
   return { ok: true, msg: '', float: 'Lifted, as it is' };
 }
 // Build 361: a cow (a bull, a calf) out at grass comes up onto the forks as she is, and goes into any barn with room

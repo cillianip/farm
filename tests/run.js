@@ -5508,6 +5508,25 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 619: the forks take a barn by any tile and only what has a picture; the repair on load; a filter beside a filter needs no pipe', async () => {
+  const s = arm(newFarm(5)), W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x]; s.lifetime = CONFIG.cows.gate;
+  const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 6; y++) for (let x = bx - 3; x <= bx + 6; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; t.pipe = false; }
+  s.player.x = bx + 0.5; s.player.y = by - 0.4; addItem(s.inventory, { kind: 'barn', qty: 1 }); const bi = () => s.inventory.slots.findIndex(i => i?.kind === 'barn');
+  { const r0 = S.useItem(s, bi(), bx, by); assert.ok(r0.ok, r0.msg); } const barn = tile(bx, by).obj; assert.ok(barn.big);
+  s.forklift = S.makeForklift(bx + 2, by + 1); s.player.x = bx + 2.5; s.player.y = by + 1.5; assert.ok(S.mountForklift(s).ok);
+  { const r = S.forkLiftThing(s, bx + 1, by + 1); assert.ok(r.ok, r.msg); } assert.equal(s.forklift.thing, barn, 'the part tile lifts the barn'); for (const [dx, dy] of S.BARN_TILES) assert.equal(tile(bx + dx, by + dy).obj, null, 'all four tiles clear');
+  s.forklift.x = bx - 3; s.forklift.y = by + 1; s.player.x = bx - 2.5; s.player.y = by + 1.5;
+  { const r = S.forkSetThing(s, bx - 3, by + 2); assert.ok(r.ok, r.msg); } assert.equal(tile(bx - 3, by + 2).obj, barn); assert.ok(S.isBarnPart(tile(bx - 2, by + 3).obj), 'four tiles again');
+  assert.ok(!S.FORK_LIFTS.has('barnpart') && !S.FORK_LIFTS.has('hatch') && !S.FORK_LIFTS.has('cavesite') && S.FORK_LIFTS.has('generator') && S.FORK_LIFTS.has('barn') && S.FORK_LIFTS.has('desal'), 'the list');
+  // the repair: a part on the forks comes off and the barn is whole; an orphan part goes
+  s.forklift.thing = { kind: 'barnpart', ax: bx - 3, ay: by + 2 }; tile(bx - 2, by + 3).obj = null; tile(bx - 2, by - 2).obj = { kind: 'stablepart', ax: bx - 3, ay: by - 3 }; s.build = 618; S.migrate(s);
+  assert.equal(s.forklift.thing, null); assert.ok(S.isBarnPart(tile(bx - 2, by + 3).obj), 'the barn made whole'); assert.equal(tile(bx - 2, by - 2).obj, null, 'the orphan part cleared');
+  s.forklift.thing = { kind: 'cattle', level: 0, bs: [{}] }; s.build = 618; S.migrate(s); assert.equal(s.forklift.thing?.kind, 'cattle', 'cattle stay on the forks');
+  // a filter beside a filter, no pipe under it; alone on grass, no
+  const fx = bx - 3, fy = by + 1; tile(fx, fy).pipe = true; tile(fx, fy).obj = { kind: 'desal' }; s.forklift.mounted = false; s.player.x = fx + 1.5; s.player.y = fy - 0.4; addItem(s.inventory, { kind: 'desal', qty: 2 }); const di = () => s.inventory.slots.findIndex(i => i?.kind === 'desal');
+  assert.equal(S.useItem(s, di(), fx + 2, fy).msg, 'The filter sits on a pipe, or beside another filter'); { const r = S.useItem(s, di(), fx + 1, fy); assert.ok(r.ok, r.msg); assert.match(r.msg, /No pipe under it/); } assert.equal(tile(fx + 1, fy).obj?.kind, 'desal');
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(game.includes('if (im) ctx.drawImage(im, x, y, w, h); return; }'), 'a thing with no picture never crashes the draw');
+});
 await test('Build 618: a drying crop back off the rack; Feeder II pictured; the racecourse walk-in seen', async () => {
   const s = newFarm(618), sp = Object.values(s.species).find(q => !q.sterile), rack = s.seedRack; s.inventory.slots = s.inventory.slots.map(() => null);
   rack.trays[0].item = { species: sp.id, q: 1, seeds: 4 }; rack.trays[0].startedAt = s.minutes; rack.trays[0].readyAt = s.minutes + 600;
