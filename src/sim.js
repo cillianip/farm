@@ -275,6 +275,11 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 636 && !state.market?.at) {   // Build 636: a barrow or forklift left at the market while you are home comes home, with what is in it (Cillian's birds, cut at the butcher's, were in the barrow there)
+    const B = state.barrow, F = state.forklift, px = Math.round(state.player?.x ?? 31), py = Math.round(state.player?.y ?? 28);
+    if (B?.at === 'market') { delete B.at; B.held = false; B.by = null; B.x = px + 1; B.y = py; B.dx = null; }
+    if (F?.at === 'market') { delete F.at; F.mounted = false; F.by = null; F.x = px - 2; F.y = py; }
+  }
   if ((state.build || 0) < 619 && state.world?.tiles) {   // Build 619: a barn's or stable's part left on the forks comes off, the building made whole; parts left behind a building lifted whole are cleared
     const f = state.forklift, w = state.world, o = f?.thing;
     if (o && !FORK_LIFTS.has(o.kind) && o.kind !== 'cattle' && o.kind !== 'horses') { f.thing = null; if (o.ax != null) { const a = tileAt(w, o.ax, o.ay)?.obj; if (a?.kind === 'barn') setBarnParts(state, o.ax, o.ay); if (a?.kind === 'stable') setStableParts(state, o.ax, o.ay); } }
