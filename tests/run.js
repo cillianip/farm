@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 631: the sheds\' figure in Stats, General, not on the HUD', async () => {
+  const fs = await import('node:fs'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(hud.includes("lines.push(['In the ground', rate > 0 ? `${formatMoney(rate)} at harvest` : 'nothing', rate > 0 ? '#3f7a1f' : COL.text]);"), 'the crops alone'); assert.ok(!hud.includes('shedsOf('), 'no sheds on the HUD');
+  assert.ok(ui.includes("const shed = S.shedsWorth(s); if (shed > 0) { row('The sheds tonight', formatMoney(shed));") && ui.includes('The eggs the hens will lay and the milk the cows will give tonight, at the price they sell for'), 'the row and its note in Stats');
+});
 await test('Build 630: the crop card folded: the essentials, the rest behind I', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('const more = this.helpOpen, folded = !!tile.crop && !tile.crop.dead;') && ui.includes("${more ? 'I: less' : folded ? 'I: more' : 'I: how it works'}"), 'the fold and its label');
@@ -5592,7 +5597,7 @@ await test('Build 621: the sheds on the In the ground line: what the hens and co
   const b = tile(bx, by).obj; b.herd = [{ look: 0, yield: 1 }, { look: 1, yield: 1, sex: 'bull' }]; b.feed = [{ species: corn.id, q: 0, qty: 20 }];
   const milk = salePrice(s, { kind: 'milk', species: corn.id, q: 0 }), n = Math.round(CW.milk * 1 * (S.cowPastBest(s, b.herd[0]) ? CW.oldMilk : 1));
   assert.ok(n > 0 && Math.abs(S.barnsWorth(s) - n * milk) < 1e-6, `${S.barnsWorth(s)} vs ${n * milk}: the cow, not the bull`); b.feed = [{ species: corn.id, q: 0, qty: CW.eats - 1 }]; assert.equal(S.barnsWorth(s), 0, 'short of her grain, no milk');
-  const fs = await import('node:fs'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'); assert.ok(hud.includes("a night in the sheds") && hud.includes('const shedsOf = state =>'), 'the HUD line, cached');
+  const fs = await import('node:fs'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'); assert.ok(!hud.includes("a night in the sheds") && !hud.includes('const shedsOf = state =>'), 'off the HUD line since 631');
 });
 await test('Build 620: the Twin filter: two filters side by side built by the crew, 60 L an hour through the pipe under either tile; a twin and two filters, or two twins, make the plant', async () => {
   const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 1e6;

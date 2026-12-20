@@ -3605,6 +3605,7 @@ export class UI {
         body.appendChild(el('div', 'pc-note', 'Titles come from lifetime sales: everything sold off the farm, by truck, stall or contract. Spending never takes it back.'));
         sec('The farm');
         row('Days farmed', num(S.dayOf(s)));
+        { const shed = S.shedsWorth(s); if (shed > 0) { row('The sheds tonight', formatMoney(shed)); body.appendChild(el('div', 'pc-note', 'The eggs the hens will lay and the milk the cows will give tonight, at the price they sell for: a bird or a cow counts only with grain to eat and grass to roam, and only as much as its nest or churn has room for.')); } }   // Build 631: from the HUD's In the ground line
         row('Time played', time(st.played));
         row('Walked', dist(st.walked));
         if (st.drove) row('Driven on the forklift', dist(st.drove));
