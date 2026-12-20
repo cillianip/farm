@@ -5508,6 +5508,18 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 623: the Christmas tree: sold while the theme is on, stands on powered line, draws 1 power, lit by the line, lifted by the hoe', async () => {
+  const CAT = await import('../src/catalog.js'), F = await import('../src/festive.js'), s = arm(newFarm(1)); const W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x]; s.money = 1e5;
+  F.setFestive('off'); assert.ok(!CAT.catalog(s).some(i => i.id === 'xmastree'), 'not sold with the theme off'); F.setFestive('on'); const it = CAT.catalog(s).find(i => i.id === 'xmastree'); assert.ok(it && it.price === 600 && it.group === 'Power', 'sold under Power'); F.setFestive(null);
+  for (let x = X; x <= X + 2; x++) tile(x, Y + 4).line = true; tile(X + 1, Y + 5).obj = { kind: 'generator', fuel: 5 }; s.lineRev = 1; s.player.x = X + 0.5; s.player.y = Y + 3.5;
+  addItem(s.inventory, { kind: 'xmastree', qty: 1 }); const ti = () => s.inventory.slots.findIndex(i => i?.kind === 'xmastree');
+  assert.match(S.useItem(s, ti(), X, Y + 3).msg, /stands on the power line/); { const r = S.useItem(s, ti(), X, Y + 4); assert.ok(r.ok, r.msg); assert.match(r.msg, /Lit/); }
+  const t = tile(X, Y + 4); assert.equal(t.obj.kind, 'xmastree'); assert.ok(S.isMachine(t) && S.machinePowered(s, X, Y + 4)); assert.equal(S.machinePower(t.obj), 1); assert.equal(S.machineTier(t.obj).name, 'Christmas tree');
+  assert.ok(S.toggleMachine(s, X, Y + 4).ok); assert.ok(t.obj.off); assert.ok(S.toggleMachine(s, X, Y + 4).ok); assert.ok(!t.obj.off);
+  assert.ok(S.pickUpThing(s, X, Y + 4).ok); assert.equal(s.carriedThing?.kind, 'xmastree'); assert.equal(t.obj, null); assert.match(S.placeObject(s, X + 1, Y + 3).msg, /power line/); assert.ok(S.placeObject(s, X, Y + 4).ok); assert.equal(t.obj?.kind, 'xmastree');
+  assert.ok(S.FORK_LIFTS.has('xmastree'));
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'); assert.ok(rd('../src/render/hud.js').includes("if (it.kind === 'xmastree') return xmasTreeIcon();") && rd('../src/game.js').includes("xmasTreeSprite(lit, Math.floor(now / 450))") && rd('../src/game.js').includes("the Christmas tree's glow in the dark"), 'pictured, drawn, aglow');
+});
 await test('Build 622: Christmas, a look only: on by the clock from 1 December to 6 January, the switch overrides; the house decorated under its own key', async () => {
   const F = await import('../src/festive.js');
   assert.ok(F.festiveSeason(new Date(2026, 11, 1)) && F.festiveSeason(new Date(2026, 11, 25)) && F.festiveSeason(new Date(2027, 0, 6)), 'the season'); assert.ok(!F.festiveSeason(new Date(2027, 0, 7)) && !F.festiveSeason(new Date(2026, 10, 30)) && !F.festiveSeason(new Date(2026, 5, 1)), 'out of it');

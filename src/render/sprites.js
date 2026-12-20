@@ -1624,6 +1624,20 @@ export function pusherSprite(frame = 0) {
 }
 // The dryer (16×20): a slatted wooden cabinet on legs with a tin roof and a stack; frames flicker the heat at the stack while
 // it runs; `full` shows dried pieces on the tray at its foot.
+// Build 623: the Christmas tree, 16×36 on one tile: a red tub, three tiers of fir, a gold star, and bulbs on the boughs
+// that step through their colours by frame while lit, dark glass when not
+export function xmasTreeSprite(lit = false, frame = 0) {
+  return sprite(`xmastree${lit ? 1 : 0}${lit ? frame % 4 : 0}`, 16, 36, P => {
+    const fir = '#2f6b33', firLo = '#1f4a24', firHi = '#4c8f48', tub = '#a63a2e', tubLo = '#7a2820', tubHi = '#c9574a', gold = '#f6c453';
+    P.rect(4, 31, 8, 4, tub); P.rect(4, 31, 8, 1, tubHi); P.rect(4, 34, 8, 1, tubLo); P.rect(3, 30, 10, 1, tubHi);   // the tub
+    P.rect(7, 27, 2, 3, '#5a3a1e');   // the trunk
+    for (const [y0, h, w0] of [[19, 9, 14], [11, 10, 10], [4, 9, 6]]) for (let y = 0; y < h; y++) { const w = Math.round(w0 * (0.35 + 0.65 * y / (h - 1))), x0 = 8 - Math.ceil(w / 2); P.rect(x0, y0 + y, w, 1, fir); P.rect(x0, y0 + y, 1, 1, firHi); P.px(x0 + w - 1, y0 + y, firLo); if (y === h - 1) P.rect(x0, y0 + y, w, 1, firLo); }   // three tiers, lit from the left
+    P.rect(7, 1, 2, 3, gold); P.px(6, 2, gold); P.px(9, 2, gold); P.px(7, 0, gold); P.px(8, 4, '#d9a52c');   // the star
+    const bulbs = [[5, 24], [10, 22], [8, 26], [3, 27], [12, 26], [6, 15], [10, 17], [8, 12], [7, 8], [9, 6]];
+    bulbs.forEach(([x, y], i) => P.px(x, y, lit ? bulb(i, frame) : '#1b2a1c'));
+  }, 'own');
+}
+export const xmasTreeIcon = () => sprite('xmastree-icon', 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(xmasTreeSprite(true, 0), 2, 0, 12, 16); });
 export function dryerSprite(frame = 0, full = false, level = 0) {
   return sprite(`dryer${frame}${full ? 'f' : ''}${level}`, 16, 20, P => {
     P.rect(2, 18, 12, 2, 'rgba(30,20,10,0.28)');

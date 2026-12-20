@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 622,
+  build: 623,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -98,7 +98,9 @@ export const CONFIG = {
     pusher: { name: 'Crate pusher', price: 2500, power: 1, extraGrowth: 1.6 },
     // Build 390: the cover rail: on power line beside a block, it holds bed covers and lays them over the beds in `radius`
     // while frost, hail, a storm or the cold is on them (Build 391: a sensor, not a forecast)
-    coverrail: { name: 'Cover rail', price: 1500, power: 1, radius: 4, holds: 80 } },
+    coverrail: { name: 'Cover rail', price: 1500, power: 1, radius: 4, holds: 80 },
+    // Build 623: the Christmas tree, a look: on powered line its lights run through their colours; sold while the theme is on
+    xmastree: { name: 'Christmas tree', price: 600, power: 1 } },
   // Flow has a range in tiles, like a signal. The well gives `wellHead` tiles of flow to the pipe leaving it; every tile
   // travelled costs 1; where the pipe splits, each branch gets what it asks for (the sprinklers and tiles beyond it) and
   // what none asked for is shared evenly, so a short stub never starves a long run; a sprinkler drinks its
