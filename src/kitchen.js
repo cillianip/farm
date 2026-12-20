@@ -254,7 +254,8 @@ export function dishName(state, pot, dish, t = mixTaste(state, pot), sugar = 0) 
   if (!lead.length) return `Empty pot`;
   const word = lead.some(it => spOf(state, it)?.genome.traits?.golden) ? 'Golden ' : lead.some(it => spOf(state, it)?.genome.traits?.glowing) ? 'Glowing ' : t.heat >= 0.15 ? (t.heat >= 0.45 ? 'Fiery ' : 'Spiced ') : t.floral >= 0.2 ? 'Scented ' : '';
   const what = leadWords(state, lead, 0.2);
-  return `${word}${what} ${D.name}${dish === 'jam' && !sugar ? ', no added sugar' : ''}`;   /* Build 245: what the label says, so its own line at the van */
+  const chunky = dish === 'jam' && cutShare(pot) < 0.5 ? 'Chunky ' : '';   /* Build 640: whole fruit makes a chunky jam, chopped a smooth one. Cillian: show the difference */
+  return `${word}${chunky}${what} ${D.name}${dish === 'jam' && !sugar ? ', no added sugar' : ''}`;   /* Build 245: what the label says, so its own line at the van */
 }
 export function tastingNote(state, pot, dish, t, pairs, bal, done, set = 0.6) {
   if (!pot?.length) return 'Nothing in the pot yet.';
@@ -264,6 +265,7 @@ export function tastingNote(state, pot, dish, t, pairs, bal, done, set = 0.6) {
   if (t.sweet > T.sweet[1] + 0.15) s += ': cloyingly sweet'; else if (t.sweet > T.sweet[1]) s += ': a little too sweet'; else if (t.sweet < T.sweet[0] - 0.15) s += ': bland, it needs something much sweeter'; else if (t.sweet < T.sweet[0]) s += ': a touch more sweetness'; else if (t.green > T.green[1] + 0.2) s += ': it tastes of the vegetable patch'; else if (t.earthy > T.earthy[1] + 0.2) s += ': it tastes of the field'; else if (t.tart < T.tart[0]) s += ': flat, it wants something tart';
   if (bad) s += `. ${bad.word[0].toUpperCase() + bad.word.slice(1)}`; else if (good) s += `. ${good.word[0].toUpperCase() + good.word.slice(1)}`;
   const hi = K().window[1], w = setWord(set); s += done > hi ? '. It is catching on the bottom!' : done < 5 ? '.' : w === 'runny' ? '. Runny: it hasn\'t set.' : w === 'nearly set' ? '. Nearly set.' : w === 'set' ? '. Set just right.' : w === 'firm' ? '. A little firm.' : '. Stiff as glue.';
+  { const c = cutShare(pot); s += c >= 0.5 ? ` Chopped fruit: a smooth set, ${Math.round(K().chop.mult * c * 100)}% dearer, and it cooked ${Math.round(K().chop.quick * c * 100)}% faster.` : ' Whole fruit: a chunky jam, slower to cook; chopped on the board it sets smooth and sells dearer.'; }   /* Build 640 */
   return s.replace(/\.\./g, '.');
 }
 

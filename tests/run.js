@@ -3287,12 +3287,12 @@ await test('Build 268: jam aims at a fruit jam or a chilli jam; a second fruit l
   assert.equal(J([['strawberry', 12], ['blueberry', 12]], 6, 1).grade, 3, 'slow-cooked'); assert.equal(J([['carrot', 24]]).grade, 0); assert.equal(J([['tomato', 24]], 0).grade, 0);
   assert.equal(J([['strawberry', 9], ['blueberry', 9], ['chilli', 6]], 9).style, 'chilli'); assert.ok(J([['strawberry', 22], ['lavender', 2]]).grade >= 2, 'a hint of flowers'); assert.ok(J([['strawberry', 16], ['lavender', 8]]).grade <= 1);
 });
-await test('Build 269: a dish is named after up to three lead crops, A to Z; no more Harvest or Garden lumping', async () => {
+await test('Build 269: a dish is named (640: whole fruit says Chunky) after up to three lead crops, A to Z; no more Harvest or Garden lumping', async () => {
   const CAT = await import('../src/catalog.js'), B = await import('../src/bakery.js'), s = newFarm(99), sp = k => CAT.seedSpecies(s, k), pot = list => list.map(([k, q]) => ({ species: sp(k).id, q: 0, qty: q }));
   const jam = list => S.judge(s, { dish: 'jam', pot: pot(list), sugar: 6, done: 78 }).name, soup = list => S.soupName(s, pot(list), { heat: 0 }, 0, 0);
-  assert.equal(jam([['strawberry', 12], ['blueberry', 8], ['melon', 6]]), 'Blueberry, Melon & Strawberry Jam');
-  assert.equal(jam([['strawberry', 8], ['blueberry', 12], ['melon', 6]]), 'Blueberry, Melon & Strawberry Jam', 'named A to Z: the same crops are one line at the van');
-  assert.equal(jam([['strawberry', 12], ['strawberry', 4], ['blueberry', 8]]), 'Blueberry & Strawberry Jam', 'piles of one crop count together');
+  assert.equal(jam([['strawberry', 12], ['blueberry', 8], ['melon', 6]]), 'Chunky Blueberry, Melon & Strawberry Jam');
+  assert.equal(jam([['strawberry', 8], ['blueberry', 12], ['melon', 6]]), 'Chunky Blueberry, Melon & Strawberry Jam', 'named A to Z: the same crops are one line at the van');
+  assert.equal(jam([['strawberry', 12], ['strawberry', 4], ['blueberry', 8]]), 'Chunky Blueberry & Strawberry Jam', 'piles of one crop count together');
   assert.equal(soup([['pea', 6], ['bean', 6], ['carrot', 6], ['radish', 6]]).split(',').length, 2, 'four even: three named');
   assert.ok(!/Garden|Harvest/.test(soup([['pea', 6], ['bean', 6], ['carrot', 6]])));
   const loaf = B.breadName(s, { flour: pot([['wheat', 10], ['barley', 6], ['corn', 6]]), extra: pot([['strawberry', 2], ['blueberry', 2], ['chilli', 1]]) }, { sweet: 0 });
@@ -5507,6 +5507,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 640: chunky jam from whole fruit, the note says why; Root war\'s chip line', async () => {
+  const K = await import('../src/kitchen.js'), fs = await import('node:fs'), kt = fs.readFileSync(new URL('../src/kitchen.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const s = newFarm(43), tom = byName(s, 'Tomato'), whole = [{ species: tom.id, q: 0, qty: 6 }], cut = [{ species: tom.id, q: 0, qty: 6, cut: 1, size: 1 }];
+  assert.ok(/^Chunky /.test(K.dishName(s, whole, 'jam', K.mixTaste(s, whole), 1)), K.dishName(s, whole, 'jam', K.mixTaste(s, whole), 1)); assert.ok(!/Chunky/.test(K.dishName(s, cut, 'jam', K.mixTaste(s, cut), 1)), 'chopped is not chunky');
+  assert.ok(kt.includes("const chunky = dish === 'jam' && cutShare(pot) < 0.5 ? 'Chunky ' : '';") && kt.includes('Whole fruit: a chunky jam, slower to cook') && kt.includes('Chopped fruit: a smooth set'), 'the name and the note'); assert.ok(ui.includes('A chip is the size of your next bet: lay it by clicking MOST or LEAST under a crop'), 'the chip line');
 });
 await test('Build 639: the tree bigger; a steady head watering; the result order on a race\'s tab; the van speaks', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), ra = fs.readFileSync(new URL('../src/races.js', import.meta.url), 'utf8'), mk = fs.readFileSync(new URL('../src/market.js', import.meta.url), 'utf8');

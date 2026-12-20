@@ -2834,7 +2834,7 @@ export class UI {
       if (this.rwPlaying) bar.appendChild(el('div', 'cz-total', '<span>Growing... no bets now</span>'));
       else if (G.over) { const nx = el('button', 'cz-go', 'NEXT GAME'); nx.onclick = () => this.cz('rootsNext', [], () => { this.rwBets = {}; this.rwL = {}; g.save(); this.refresh(); }); bar.appendChild(nx); }
       else {
-        bar.appendChild(this.chipRow([1, 5, 10, 25, 50], this.rwChip, v => { this.rwChip = v; this.refresh(); }));
+        bar.appendChild(this.chipRow([1, 5, 10, 25, 50], this.rwChip, v => { this.rwChip = v; this.refresh(); })); bar.appendChild(el('div', 'pc-note', 'A chip is the size of your next bet: lay it by clicking MOST or LEAST under a crop, as often as you like. Right-click takes a bet off.'));   /* Build 640: Cillian: clicked the chip three times and saw $0 */
         bar.appendChild(el('div', 'cz-total', `<span>on the game</span><b>${formatMoney(tot())}</b>`));
         const clr = el('button', 'small', 'Clear'); clr.disabled = !tot(); clr.onclick = () => { this.rwBets = {}; this.rwL = {}; this.refresh(); }; bar.appendChild(clr);
         const go = el('button', 'cz-go', 'PLANT'); go.disabled = !tot();

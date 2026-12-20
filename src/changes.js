@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 640, lines: ["Jam from whole fruit is Chunky on the label; chopped fruit sets smooth, cooks", "faster and sells dearer, and the tasting note says which you have. Root war", "says how a chip is laid"] },
   { build: 639, lines: ["The Christmas tree stands half as big again. Watering, your head holds still.", "A race's tab shows who came where once it has run. The barrow and the", "forklift stay where you let go of them again, the market included. The van", "says it takes crates, not loose food"] },
   { build: 638, lines: ["The Christmas tree's lights are brighter, with a wider glow at night. Eating", "slows you to half pace while you chew. Drinking a bottle or an ale, the bar", "sits over you, not two tiles down"] },
   { build: 637, lines: ["The hoe lifts a feeder or a coop with its grain: the grain comes back to your", "pockets, or it stays put until there is room. A crate of birds in your arms", "lights up the barrow and the coops. Walking into the racecourse you face the", "way you walk"] },
