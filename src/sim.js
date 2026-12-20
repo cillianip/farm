@@ -1117,13 +1117,13 @@ export function useItem(state, slotIndex, x, y) {
     return { ok: true, msg: !pipeLinked(state, x, y) ? 'Dry: it needs pipe under it that reaches the well' : sprinklerFed(state, x, y) ? '' : `No pressure: ${headAt(state, x, y)} ${headAt(state, x, y) === 1 ? 'tile' : 'tiles'} of flow ${headAt(state, x, y) === 1 ? 'reaches' : 'reach'} here, it drinks ${sprinklerTier(t.obj).draw}. A pump nearer the well adds more`, float: 'Set' };
   }
   if (item.kind === 'desal' || item.kind === 'cistern') {   // Build 349: the water filter and the water tank sit on the pipe
-    const beside = item.kind === 'desal' && !t.pipe && canPlaceAt(state, x, y) && !t.kfloor && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = tileAt(state.world, x + dx, y + dy)?.obj; return q?.kind === 'desal' && !q.plant; });   // Build 619: beside another filter it needs no pipe of its own: the plant, built, drinks through any one of its four tiles (Cillian: pipe under all four was a chore)
+    const beside = item.kind === 'desal' && !t.pipe && canPlaceAt(state, x, y) && !t.kfloor && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = tileAt(state.world, x + dx, y + dy)?.obj; return (q?.kind === 'desal' && !q.plant) || (isBigPart(q) && isTwin(tileAt(state.world, q.ax, q.ay)?.obj)); });   // Build 619: beside another filter it needs no pipe of its own: the plant, built, drinks through any one of its four tiles (Cillian: pipe under all four was a chore)
     if (t.obj || (!t.pipe && !beside)) return fail(t.obj ? 'Something stands there' : item.kind === 'desal' ? 'The filter sits on a pipe, or beside another filter' : 'The tank sits on a pipe');
     if (t.belt) return fail('Not on a belt');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.tilled = false; t.fert = null; t.obj = item.kind === 'desal' ? { kind: 'desal' } : { kind: 'cistern', water: 0, clean: 0, lit: 1 }; state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1;
-    if (beside) return { ok: true, msg: 'No pipe under it: it stands idle until the crew builds the square into a plant, which drinks through the pipe under any of its four', float: 'Set' };
+    if (beside) return { ok: true, msg: 'No pipe under it: it stands idle until the crew builds it and its neighbours into one, which drinks through the pipe under any of its tiles', float: 'Set' };
     const dry = !pipeLinked(state, x, y) ? 'Dry: this pipe has no line back to the well' : !pipeFed(state, x, y) ? 'Dry: the flow runs out before here' : '';
     return { ok: true, msg: dry || (item.kind === 'desal' && !desalRunning(state, x, y) ? `No pressure: it pushes the water through with ${CONFIG.clean.desal.draw} tiles of flow, ${headAt(state, x, y)} reach here. A pump before it adds more` : ''), float: 'Set' };
   }
@@ -1641,7 +1641,7 @@ export function pressure(state) {
   // What has to arrive at a tile for everything beyond it to run: its sprinkler's draw, a tile for the step on, and the
   // needs of every branch it feeds; a pump there pays for part of that, but something must still reach it to turn it.
   // Build 308: the pump on a tile: its own, or the water tower any of whose tiles it is (its head joins once, where the water first reaches it)
-  const desalOn = i => { const o = w.tiles[i]?.obj; if (o?.kind === 'desal') return o.off ? null : i; if (isBigPart(o)) { const k = idx(o.ax, o.ay), a = w.tiles[k]?.obj; if (isPlant(a) && !a.off) return k; } return null; };   // Build 414: a plant's four tiles are one filter
+  const desalOn = i => { const o = w.tiles[i]?.obj; if (o?.kind === 'desal') return o.off ? null : i; if (isBigPart(o)) { const k = idx(o.ax, o.ay), a = w.tiles[k]?.obj; if (a?.kind === 'desal' && isBig(a) && !a.off) return k; } return null; };   // Build 414: a plant's four tiles are one filter
   const pumpOn = i => { const t = w.tiles[i], o = t.obj; if (isPump(t) && !o.wt) return { t, k: i }; if (isWaterTower(o) || isBigPart(o)) { const ax = o.wt ? i % w.w : o.ax, ay = o.wt ? (i - i % w.w) / w.w : o.ay, a = tileAt(w, ax, ay); if (isWaterTower(a?.obj)) return { t: a, k: idx(ax, ay), tower: true }; } return null; }, towers = new Set();
   const need = new Map();
   const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : desalOn(i) != null ? CONFIG.clean.desal.draw : 0; if (out.length && !breaksPressure(t)) n += 1 + out.reduce((a, k) => a + needOf(k), 0); else if (breaksPressure(t)) n = 1; if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };   // Build 411: a tank only asks to be reached
@@ -1698,8 +1698,8 @@ const tankEmptied = (state, before, o) => { const was = before > 0.01 && (o.out 
 export function drawTank(state, o, L) { const b = o.water || 0, n = Math.max(0, Math.min(b, L)); o.water = Math.round((b - n) * 1000) / 1000; tankEmptied(state, b, o); return n; }
 // Build 411: what each running filter can clean in `dtMinutes`, in litres: sprinklers after it take from it first, then the tanks it fills
 export function filterBudgets(state, dtMinutes) { const m = new Map(), w = state.world; for (const k of pressure(state).filters) m.set(k, desalLph(w.tiles[k]?.obj) * dtMinutes / 60); return m; }
-export const desalTitle = o => o?.plant ? CONFIG.clean.plant.name : 'Water filter';   // Build 414: one filter, or the plant four make
-export const desalLph = o => o?.plant ? CONFIG.clean.plant.lph : CONFIG.clean.desal.lph;
+export const desalTitle = o => o?.plant ? CONFIG.clean.plant.name : o?.twin ? CONFIG.clean.twin.name : 'Water filter';   // Build 414: one filter, or the plant four make
+export const desalLph = o => o?.plant ? CONFIG.clean.plant.lph : o?.twin ? CONFIG.clean.twin.lph : CONFIG.clean.desal.lph;   // 620: the twin
 export const tankHolds = () => CONFIG.clean.cistern.holds;
 export function fillCistern(o, add, clean, state = null) { const b0 = o.water || 0, H = tankHolds(o), w = o.water || 0, n = Math.max(0, Math.min(H - w, add)); if (n <= 0) return 0; o.clean = Math.round(((o.clean || 0) * w + clean * n) / (w + n) * 1000) / 1000; o.water = Math.round((w + n) * 100) / 100; if (state) tankEmptied(state, b0, o); return n; }
 // Build 411: in litres. A tank on pressured pipe fills at up to lineLph; through a filter, clean, as far as the filter has
@@ -1862,11 +1862,15 @@ export const STATION_TILES = [[0, 0], [1, 0], [0, 1], [1, 1]];
 export const isStation = o => o?.kind === 'generator' && !!o.station;
 export const isWaterTower = o => o?.kind === 'pump' && !!o.wt;
 export const isPlant = o => o?.kind === 'desal' && !!o.plant;   // Build 414: the Filtration plant
-export const isBig = o => isStation(o) || isWaterTower(o) || isPlant(o);
+export const isTwin = o => o?.kind === 'desal' && !!o.twin;   // Build 620: the Twin filter, two filters built into one on a 1×2, `twin` 'h' across or 'v' down
+export const isBig = o => isStation(o) || isWaterTower(o) || isPlant(o) || isTwin(o);
 export const isBigPart = o => o?.kind === 'bigpart';
+// Build 620: the tiles a big thing stands on, from its top-left: four in a square, or a twin's two across or down
+export const TWIN_H = [[0, 0], [1, 0]], TWIN_V = [[0, 0], [0, 1]];
+export const bigTiles = o => o?.twin === 'v' ? TWIN_V : o?.twin === 'h' ? TWIN_H : STATION_TILES;
 // what a big thing is called and costs, by kind
-export const BIG = { station: () => CONFIG.power.station, tower: () => CONFIG.pump.tower, plant: () => CONFIG.clean.plant };
-export const bigKind = o => isStation(o) ? 'station' : isWaterTower(o) ? 'tower' : isPlant(o) ? 'plant' : null;
+export const BIG = { station: () => CONFIG.power.station, tower: () => CONFIG.pump.tower, plant: () => CONFIG.clean.plant, twin: () => CONFIG.clean.twin };
+export const bigKind = o => isStation(o) ? 'station' : isWaterTower(o) ? 'tower' : isPlant(o) ? 'plant' : isTwin(o) ? 'twin' : null;
 // the big thing on this tile, whichever of its four tiles: { x, y, o } at its top-left
 export function bigAt(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (isBig(o)) return { x, y, o };
@@ -1881,12 +1885,20 @@ export function genReach(o, x, y) {
   const out = []; for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) if (!((dx === -1 || dx === 2) && (dy === -1 || dy === 2))) out.push([x + dx, y + dy]); return out;
 }
 // what four of make one: a Generator III, an Engine
-const MAKES = { station: o => o?.kind === 'generator' && !o.station && (o.level || 0) >= 2, tower: o => o?.kind === 'pump' && !o.wt && (o.level || 0) === 2, plant: o => o?.kind === 'desal' && !o.plant };
+const MAKES = { station: o => o?.kind === 'generator' && !o.station && (o.level || 0) >= 2, tower: o => o?.kind === 'pump' && !o.wt && (o.level || 0) === 2, plant: o => o?.kind === 'desal' && !o.plant, twin: o => o?.kind === 'desal' && !o.plant && !o.twin };   // 620: a twin from two single filters
+// Build 620: a filter tile for the plant's square: a single filter, a twin whose two tiles are both in the square, or a twin's other tile whose top-left is
+const filterTileIn = (state, X, Y, tx, ty) => { const o = tileAt(state.world, tx, ty)?.obj, inSq = (ax, ay) => ax >= X && ax <= X + 1 && ay >= Y && ay <= Y + 1; if (isTwin(o)) return bigTiles(o).every(([dx, dy]) => inSq(tx + dx, ty + dy)); if (o?.kind === 'desal') return !o.plant; if (isBigPart(o)) { const a = tileAt(state.world, o.ax, o.ay)?.obj; return isTwin(a) && inSq(o.ax, o.ay); } return false; };
 // the 2×2 square of four of a kind this one stands in (its top-left corner), or null
 export function squareOf(state, x, y, kind) {
   const is = MAKES[kind]; if (!is(tileAt(state.world, x, y)?.obj)) return null;
-  for (const [ox, oy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const X = x + ox, Y = y + oy; if (STATION_TILES.every(([dx, dy]) => is(tileAt(state.world, X + dx, Y + dy)?.obj))) return { x: X, y: Y }; }
+  const ok = kind === 'plant' ? (X, Y) => STATION_TILES.every(([dx, dy]) => filterTileIn(state, X, Y, X + dx, Y + dy)) : (X, Y) => STATION_TILES.every(([dx, dy]) => is(tileAt(state.world, X + dx, Y + dy)?.obj));
+  for (const [ox, oy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const X = x + ox, Y = y + oy; if (ok(X, Y)) return { x: X, y: Y }; }
   return null;
+}
+// Build 620: the pair of single filters this one stands in, across before down: its top-left and which way, or null
+export function filterPair(state, x, y) {
+  const is = MAKES.twin, at = (X, Y) => is(tileAt(state.world, X, Y)?.obj); if (!at(x, y)) return null;
+  if (at(x + 1, y)) return { x, y, twin: 'h' }; if (at(x - 1, y)) return { x: x - 1, y, twin: 'h' }; if (at(x, y + 1)) return { x, y, twin: 'v' }; if (at(x, y - 1)) return { x, y: y - 1, twin: 'v' }; return null;
 }
 export const genSquare = (state, x, y) => squareOf(state, x, y, 'station');
 export const engineSquare = (state, x, y) => squareOf(state, x, y, 'tower');
@@ -1896,11 +1908,11 @@ export const bigMoveFee = kind => Math.round(BIG[kind]().fee * BIG[kind]().moveS
 export const stationFee = () => bigFee('station');
 export const stationMoveFee = () => bigMoveFee('station');
 export function bookBig(state, x, y, kind) {
-  const sq = squareOf(state, x, y, kind); if (!sq) return fail(kind === 'tower' ? 'It takes four Engines standing in a square' : kind === 'plant' ? 'It takes four water filters standing in a square' : 'It takes four Generator IIIs standing in a square');
+  const sq = kind === 'twin' ? filterPair(state, x, y) : squareOf(state, x, y, kind); if (!sq) return fail(kind === 'tower' ? 'It takes four Engines standing in a square' : kind === 'plant' ? 'It takes four filter tiles standing in a square: single filters or twins' : kind === 'twin' ? 'It takes two water filters side by side' : 'It takes four Generator IIIs standing in a square');
   if (state.crew) return fail('The crew is already booked for tonight');
   const fee = bigFee(kind); if (!pay(state, fee)) return fail(`The crew asks ${formatMoney(fee)}`);
-  state.crew = { job: 'build', kind, x: sq.x, y: sq.y, fee };
-  return { ok: true, msg: `The crew comes tonight: by morning the four are one ${BIG[kind]().name}` };
+  state.crew = { job: 'build', kind, x: sq.x, y: sq.y, fee, ...(sq.twin ? { twin: sq.twin } : {}) };
+  return { ok: true, msg: `The crew comes tonight: by morning the ${kind === 'twin' ? 'two' : 'four'} are one ${BIG[kind]().name}` };
 }
 export const bookStation = (state, x, y) => bookBig(state, x, y, 'station');
 export function cancelCrew(state) {
@@ -1920,7 +1932,7 @@ export function takeStationPlan(state, x, y) {
 // needs pipe under at least one of its tiles (the flow has to reach it)
 export function bigFits(state, x, y, from = null) {
   const mine = from && tileAt(state.world, from.x, from.y)?.obj; let piped = false;
-  for (const [dx, dy] of STATION_TILES) {
+  for (const [dx, dy] of bigTiles(mine)) {   // Build 620: a twin's two
     const X = x + dx, Y = y + dy, t = tileAt(state.world, X, Y); if (!t) return fail('Set it on your own land');
     if (!(isOwnedFarmland(state.world, X, Y) || inYard(state, X, Y) || (isCleared(state.world, X, Y) && t.t === 'grass' && !isTruckTile(X, Y, state.truck?.level)))) return fail('All four tiles on your own land');
     if (t.track || t.t !== 'grass') return fail('All four tiles on open ground');
@@ -1929,19 +1941,20 @@ export function bigFits(state, x, y, from = null) {
     if (t.obj && !own) return fail('Something stands there');
     if (t.pipe) piped = true;
   }
-  if (isWaterTower(mine) && !piped) return fail('A water tower stands on pipe: lay pipe under one of its tiles');
+  if ((isWaterTower(mine) || isPlant(mine) || isTwin(mine)) && !piped) return fail(`${isWaterTower(mine) ? 'A water tower' : 'It'} stands on pipe: lay pipe under one of its tiles`);   // Build 620: the filters too
   return { ok: true };
 }
 export const stationFits = bigFits;
 function setBig(state, x, y, o) {
-  for (const [dx, dy] of STATION_TILES) { const t = tileAt(state.world, x + dx, y + dy); t.tilled = false; t.fert = null; t.obj = dx || dy ? { kind: 'bigpart', ax: x, ay: y } : o; }
+  for (const [dx, dy] of bigTiles(o)) { const t = tileAt(state.world, x + dx, y + dy); t.tilled = false; t.fert = null; t.obj = dx || dy ? { kind: 'bigpart', ax: x, ay: y } : o; }
   state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1;
 }
-function clearBig(state, x, y) { for (const [dx, dy] of STATION_TILES) { const t = tileAt(state.world, x + dx, y + dy); if (t) t.obj = null; } state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1; }
+function clearBig(state, x, y) { const o = tileAt(state.world, x, y)?.obj; for (const [dx, dy] of bigTiles(o)) { const t = tileAt(state.world, x + dx, y + dy); if (t) t.obj = null; } state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1; }
 // back to the four it was made from (the truck's lane taking its ground): they and its fuel go to the farm chest
 export function unbuildBig(state, x, y, back) {
   const st = bigAt(state, x, y); if (!st) return;
-  for (let i = 0; i < 4; i++) back(isStation(st.o) ? { kind: 'generator', level: 2, qty: 1 } : { kind: 'pump', level: 2, qty: 1 });
+  const n = bigTiles(st.o).length, it = isStation(st.o) ? { kind: 'generator', level: 2, qty: 1 } : isWaterTower(st.o) ? { kind: 'pump', level: 2, qty: 1 } : { kind: 'desal', qty: 1 };   // Build 620: a plant or a twin back into its filters
+  for (let i = 0; i < n; i++) back({ ...it });
   if (fuelOf(st.o)) back({ kind: 'fuel', qty: Math.floor(fuelOf(st.o)) });
   clearBig(state, st.x, st.y);
 }
@@ -1950,9 +1963,11 @@ export const unbuildStation = unbuildBig;
 export function crewNight(state) {
   const c = state.crew; if (!c) return null; state.crew = null;
   if (c.job === 'build') {
-    const kind = c.kind || 'station', T = BIG[kind](), is = MAKES[kind], what = kind === 'tower' ? 'Engines' : kind === 'plant' ? 'water filters' : 'Generator IIIs';
-    if (!STATION_TILES.every(([dx, dy]) => is(tileAt(state.world, c.x + dx, c.y + dy)?.obj))) { state.money += c.fee; return `The crew came, but the four ${what} were no longer in a square: ${formatMoney(c.fee)} back.`; }
-    if (kind === 'plant') { setBig(state, c.x, c.y, { kind: 'desal', plant: true }); return `The crew built a Filtration plant from your four water filters: it cleans up to ${T.lph} L an hour, day and night, enough for the whole farm.`; }   // Build 414
+    const kind = c.kind || 'station', T = BIG[kind](), is = MAKES[kind], what = kind === 'tower' ? 'Engines' : kind === 'plant' ? 'filters' : 'Generator IIIs';
+    const still = kind === 'twin' ? (c.twin === 'v' ? TWIN_V : TWIN_H).every(([dx, dy]) => is(tileAt(state.world, c.x + dx, c.y + dy)?.obj)) : kind === 'plant' ? STATION_TILES.every(([dx, dy]) => filterTileIn(state, c.x, c.y, c.x + dx, c.y + dy)) : STATION_TILES.every(([dx, dy]) => is(tileAt(state.world, c.x + dx, c.y + dy)?.obj));   // Build 620
+    if (!still) { state.money += c.fee; return `The crew came, but the ${kind === 'twin' ? 'two water filters were no longer side by side' : `four ${what} were no longer in a square`}: ${formatMoney(c.fee)} back.`; }
+    if (kind === 'twin') { setBig(state, c.x, c.y, { kind: 'desal', twin: c.twin || 'h' }); return `The crew built a Twin filter from your two water filters: it cleans up to ${T.lph} L an hour, day and night, through the pipe under either of its tiles.`; }   // Build 620
+    if (kind === 'plant') { setBig(state, c.x, c.y, { kind: 'desal', plant: true }); return `The crew built a Filtration plant from your four filters: it cleans up to ${T.lph} L an hour, day and night, enough for the whole farm.`; }   // Build 414
     const olds = STATION_TILES.map(([dx, dy]) => tileAt(state.world, c.x + dx, c.y + dy).obj), fuel = olds.reduce((a, o) => a + fuelOf(o), 0);
     setBig(state, c.x, c.y, kind === 'tower' ? { kind: 'pump', level: 2, wt: true, fuel: Math.min(T.tank, fuel) } : { kind: 'generator', level: 2, station: true, fuel: Math.min(T.tank, fuel) });
     if (fuel > T.tank) addItem(state.chest, { kind: 'fuel', qty: Math.floor(fuel - T.tank) });

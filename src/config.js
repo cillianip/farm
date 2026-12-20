@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 619,
+  build: 620,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -135,6 +135,7 @@ export const CONFIG = {
   clean: { yield: 0.25, rainKeep: 0.3, drink: { mins: 120, power: 0.6 }, desal: { price: 900, draw: 2, lph: 20 }, cistern: { price: 350, holds: 2000, lineLph: 240, rain: 100, outHead: 2, sip: 0.5, oldHolds: 40, reserve: 50 },   // Build 617: reserve, the litres a tank that ran dry holds before its outlet opens again
     // Build 414: one filter (20 L an hour, some 90 beds); four standing in a square the crew builds overnight into a
     // Filtration plant, enough for the whole farm (the land holds some 670 beds)
+    twin: { name: 'Twin filter', lph: 60, fee: 1200, moveShare: 0.1 },   // Build 620: two side by side, the crew's midpoint
     plant: { name: 'Filtration plant', lph: 160, fee: 3000, moveShare: 0.1 } },
   // Build 316: hens (see hens.js): shown once the farm has sold `gate`; an egg sells for eggMult × the grain its hen ate
   butcher: { meatMult: 14, fee: 0.1, cuts: { whole: 1.25, breast: 0.4, leg: 0.25, bones: 0.1 }, bands: [{ name: 'small', meals: 0, mult: 0.5 }, { name: 'grown', meals: 6, mult: 1 }, { name: 'plump', meals: 12, mult: 1.4 }], more: { meals: 6, mult: 0.3, names: ['heavy', 'hefty', 'huge'] } },   // Build 444: past plump a bird keeps filling out: every `more.meals` meals another `more.mult`, for ever   // Build 333: a bird is worth meatMult × the grain it ate last (stars and all) × its band's mult, by the meals it has eaten on your farm; cutting costs `fee` of that a bird; a cut sells for its share of it   // Build 354: meatMult 14 (was 8), so meat pays a little better than eggs

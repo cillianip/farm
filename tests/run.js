@@ -5508,6 +5508,27 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 620: the Twin filter: two filters side by side built by the crew, 60 L an hour through the pipe under either tile; a twin and two filters, or two twins, make the plant', async () => {
+  const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y); s.money = 1e6;
+  for (let x = 35; x <= 40; x++) for (const y of [15, 16, 17]) { const t = T(x, y); t.obj = null; t.pipe = false; t.tilled = false; t.crop = null; }
+  for (let x = 35; x <= 40; x++) T(x, 16).pipe = true; T(35, 16).obj = { kind: 'pump', level: 0 };
+  T(36, 15).obj = { kind: 'desal' }; T(36, 16).obj = { kind: 'desal' }; s.pipeRev = (s.pipeRev || 0) + 1;   // one on the pipe, one above it on grass
+  assert.equal(S.filterSquare(s, 36, 15), null); assert.deepEqual(S.filterPair(s, 36, 16), { x: 36, y: 15, twin: 'v' }); assert.deepEqual(S.filterPair(s, 36, 15), { x: 36, y: 15, twin: 'v' });
+  const b = S.bookBig(s, 36, 16, 'twin'); assert.ok(b.ok, b.msg); assert.equal(s.crew.twin, 'v'); assert.equal(s.money, 1e6 - CONFIG.clean.twin.fee); assert.match(S.crewNight(s), /Twin filter/);
+  const o = T(36, 15).obj; assert.ok(S.isTwin(o) && S.isBig(o) && S.isBigPart(T(36, 16).obj), 'one thing on two tiles, its top-left above the pipe'); assert.equal(S.desalLph(o), 60); assert.equal(S.desalTitle(o), 'Twin filter');
+  assert.ok(S.desalRunning(s, 36, 15), 'it runs through the pipe under its lower tile'); assert.ok(S.pipeClean(s, 38, 16), 'the water past it is clean'); const fb = S.filterBudgets(s, 60); assert.equal([...fb.values()].reduce((a, v) => a + v, 0), 60);
+  s.forklift = { mounted: true, crates: [], x: 37.5, y: 17.5 }; assert.match(S.forkLiftThing(s, 36, 16).msg, /crew/); s.forklift = null;
+  // a twin and two single filters in a square: the plant
+  T(37, 15).obj = { kind: 'desal' }; T(37, 16).obj = { kind: 'desal' }; assert.deepEqual(S.filterSquare(s, 37, 16), { x: 36, y: 15 }); assert.deepEqual(S.filterSquare(s, 36, 15), { x: 36, y: 15 });
+  { const p = S.bookBig(s, 37, 16, 'plant'); assert.ok(p.ok, p.msg); assert.match(S.crewNight(s), /Filtration plant/); } assert.ok(S.isPlant(T(36, 15).obj) && S.isBigPart(T(36, 16).obj) && S.isBigPart(T(37, 15).obj) && S.isBigPart(T(37, 16).obj)); assert.equal(S.desalLph(T(36, 15).obj), 160); assert.ok(S.desalRunning(s, 36, 15));
+  // two twins: the plant; a twin sticking out of the square: not
+  for (let x = 35; x <= 40; x++) for (const y of [15, 16, 17]) T(x, y).obj = null; T(35, 16).obj = { kind: 'pump', level: 0 };
+  T(36, 15).obj = { kind: 'desal', twin: 'h' }; T(37, 15).obj = { kind: 'bigpart', ax: 36, ay: 15 }; T(36, 16).obj = { kind: 'desal', twin: 'h' }; T(37, 16).obj = { kind: 'bigpart', ax: 36, ay: 16 }; s.pipeRev++;
+  assert.deepEqual(S.filterSquare(s, 36, 16), { x: 36, y: 15 }, 'two twins');
+  T(36, 16).obj = { kind: 'desal' }; T(37, 16).obj = { kind: 'desal', twin: 'h' }; T(38, 16).obj = { kind: 'bigpart', ax: 37, ay: 16 }; assert.equal(S.filterSquare(s, 36, 15), null, 'a twin sticking out of the square does not count');
+  // taken apart, a twin is two filters again
+  const back = []; S.unbuildBig(s, 37, 15, it => back.push(it)); assert.deepEqual(back, [{ kind: 'desal', qty: 1 }, { kind: 'desal', qty: 1 }]); assert.equal(T(36, 15).obj, null); assert.equal(T(37, 15).obj, null);
+});
 await test('Build 619: the forks take a barn by any tile and only what has a picture; the repair on load; a filter beside a filter needs no pipe', async () => {
   const s = arm(newFarm(5)), W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x]; s.lifetime = CONFIG.cows.gate;
   const bx = X + 3, by = Y + 3; for (let y = by - 3; y <= by + 6; y++) for (let x = bx - 3; x <= bx + 6; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.belt = false; t.pipe = false; }

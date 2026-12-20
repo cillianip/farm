@@ -1429,19 +1429,32 @@ export function plantSprite(on = false, frame = 0) {
     P.rect(24, 1, 7, 6, steel); P.rect(25, 2, 5, 3, '#2a2f36'); P.px(26, 3, on ? '#7ee07a' : '#d9453d'); P.rect(27, 7, 1, 3, steelLo);   // the control box
   }, 'rgba(25,30,40,0.85)');
 }
+// Build 620: the filter's body, drawn at an offset so the Twin filter can be two of them
+function desalBody(P, ox, oy, on, frame, lamp = true) {
+  const wh = '#e9eef2', whHi = '#ffffff', whLo = '#b9c4cc', whDeep = '#8d99a3', steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d', blue = '#3f8fd6', ink = '#23262f';
+  const R = (x, y, w, h, c) => P.rect(ox + x, oy + y, w, h, c), X = (x, y, c) => P.px(ox + x, oy + y, c);
+  R(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
+  R(1, 19, 14, 3, steel); R(1, 19, 14, 1, steelHi); R(1, 21, 14, 1, steelLo);   // the skid
+  R(6, 6, 4, 13, steelLo); R(6, 6, 4, 1, steel); R(7, 7, 2, 11, steel); R(7, 7, 1, 11, steelHi);   // the frame between them
+  for (const x0 of [1, 10]) { R(x0, 4, 5, 15, wh); R(x0, 4, 1, 15, whHi); R(x0 + 3, 4, 1, 15, whLo); R(x0 + 4, 4, 1, 15, whDeep);   // a vessel, lit from the left
+    R(x0 + 1, 3, 3, 1, wh); X(x0 + 1, 3, whHi); X(x0 + 2, 2, whLo);   // its domed top
+    R(x0, 7, 5, 1, whDeep); R(x0, 15, 5, 1, whDeep); }   // the bands
+  R(0, 17, 1, 2, blue); R(15, 17, 1, 2, blue); R(5, 17, 6, 2, blue); R(5, 17, 6, 1, '#7fb4e6'); X(0, 17, '#7fb4e6'); X(15, 17, '#7fb4e6');   // the line's water in, across and out
+  R(6, 9, 4, 4, ink); R(7, 10, 2, 2, '#f4f6fa'); X(8, 10, ink);   // the gauge
+  if (lamp) { R(7, 4, 2, 2, ink); X(7, 4, on ? '#b8f5a8' : steelLo); X(8, 4, on ? '#5cd65c' : '#3a3f4d'); X(7, 5, on ? '#5cd65c' : '#3a3f4d'); X(8, 5, on ? '#2f9a3a' : '#2a2e38'); }   // the lamp
+  R(8, 14, 1, 3, '#cfe3ee'); if (on) X(8, 14 + frame % 3, blue);   // the sight tube
+}
 export function desalSprite(on = false, frame = 0) {
-  return sprite(`desal${on ? 1 : 0}${on ? frame % 3 : 0}`, 16, 24, P => {
-    const wh = '#e9eef2', whHi = '#ffffff', whLo = '#b9c4cc', whDeep = '#8d99a3', steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d', blue = '#3f8fd6', blueLo = '#2a6aa6', ink = '#23262f';
-    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)');
-    P.rect(1, 19, 14, 3, steel); P.rect(1, 19, 14, 1, steelHi); P.rect(1, 21, 14, 1, steelLo);   // the skid
-    P.rect(6, 6, 4, 13, steelLo); P.rect(6, 6, 4, 1, steel); P.rect(7, 7, 2, 11, steel); P.rect(7, 7, 1, 11, steelHi);   // the frame between them
-    for (const x0 of [1, 10]) { P.rect(x0, 4, 5, 15, wh); P.rect(x0, 4, 1, 15, whHi); P.rect(x0 + 3, 4, 1, 15, whLo); P.rect(x0 + 4, 4, 1, 15, whDeep);   // a vessel, lit from the left
-      P.rect(x0 + 1, 3, 3, 1, wh); P.px(x0 + 1, 3, whHi); P.px(x0 + 2, 2, whLo);   // its domed top
-      P.rect(x0, 7, 5, 1, whDeep); P.rect(x0, 15, 5, 1, whDeep); }   // the bands
-    P.rect(0, 17, 1, 2, blue); P.rect(15, 17, 1, 2, blue); P.rect(5, 17, 6, 2, blue); P.rect(5, 17, 6, 1, '#7fb4e6'); P.px(0, 17, '#7fb4e6'); P.px(15, 17, '#7fb4e6');   // the line's water in, across and out
-    P.rect(6, 9, 4, 4, ink); P.rect(7, 10, 2, 2, '#f4f6fa'); P.px(8, 10, ink);   // the gauge
-    P.rect(7, 4, 2, 2, ink); P.px(7, 4, on ? '#b8f5a8' : steelLo); P.px(8, 4, on ? '#5cd65c' : '#3a3f4d'); P.px(7, 5, on ? '#5cd65c' : '#3a3f4d'); P.px(8, 5, on ? '#2f9a3a' : '#2a2e38');   // the lamp
-    P.rect(8, 14, 1, 3, '#cfe3ee'); if (on) P.px(8, 14 + frame % 3, blue);   // the sight tube
+  return sprite(`desal${on ? 1 : 0}${on ? frame % 3 : 0}`, 16, 24, P => desalBody(P, 0, 0, on, frame), 'own');
+}
+// Build 620: the Twin filter, two filters built into one on a 1×2: across, two units on one long skid with the water
+// piped between them and one lamp, or down, one unit behind the other
+export function twinSprite(on = false, frame = 0, dir = 'h') {
+  const v = dir === 'v';
+  return sprite(`ftwin${dir}${on ? 1 : 0}${on ? frame % 3 : 0}`, v ? 16 : 32, v ? 40 : 24, P => {
+    const steel = '#5c6273', steelHi = '#8b93a6', steelLo = '#3a3f4d', blue = '#3f8fd6';
+    if (v) { desalBody(P, 0, 0, on, frame, false); P.rect(7, 19, 2, 4, '#2a6aa6'); P.rect(7, 19, 1, 4, blue); desalBody(P, 0, 16, on, frame); }   // the far unit, the water down to the near one in front
+    else { desalBody(P, 0, 0, on, frame, false); desalBody(P, 16, 0, on, frame); P.rect(1, 19, 30, 3, steel); P.rect(1, 19, 30, 1, steelHi); P.rect(1, 21, 30, 1, steelLo); P.rect(14, 17, 4, 2, blue); P.rect(14, 17, 4, 1, '#7fb4e6'); P.rect(14, 9, 4, 2, steelLo); P.rect(14, 9, 4, 1, steel); }   // one skid, the water across between them, a crossbar
   }, 'own');
 }
 // Build 349: the water tank (16×24): a round corrugated tank of galvanised steel on a low stand, a cone lid with its inlet,

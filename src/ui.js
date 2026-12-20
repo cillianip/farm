@@ -21,7 +21,7 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import { whIcon, whColdIcon, whReeferIcon, whCraneIcon, whRollerIcon } from './render/warehouse.js';
-import { plantSprite } from './render/sprites.js';   // Build 414
+import { plantSprite, twinSprite } from './render/sprites.js';   // Build 414, 620: the twin
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
@@ -345,7 +345,7 @@ export class UI {
       const G = CONFIG.power.generator;
       html += `<div class="pc-row"><span>Makes</span><span>${G.power} power</span></div><div class="pc-row"><span>Fuel</span><span>up to ${G.fuelPerDay === 1 ? 'a can' : G.fuelPerDay + ' cans'} a night, by what its line draws; holds ${G.tank || CONFIG.fuel.tank}</span></div><div class="pc-note">Set it on your land, pour fuel in with cans in hand, and lay power line from it. Each machine on the line draws its share; when the line asks for more than the generator makes, the nearest run. Click it to switch it off and on: off, it burns nothing. The hoe picks it up.</div>`;
     } else if (it.kind === 'desal') {   // Build 349
-      html += `<div class="pc-row"><span>Cleans</span><span>${S.desalLph(it)} L an hour</span></div><div class="pc-row"><span>Pressure needed</span><span>${CONFIG.clean.desal.draw} (tiles of flow)</span></div><div class="pc-note">Set it on the pipe with a pump before it: the pressure pushes the water through. Water past it comes out clean: crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more.</div>`;
+      html += `<div class="pc-row"><span>Cleans</span><span>${S.desalLph(it)} L an hour</span></div><div class="pc-row"><span>Pressure needed</span><span>${CONFIG.clean.desal.draw} (tiles of flow)</span></div><div class="pc-note">Set it on the pipe with a pump before it: the pressure pushes the water through. Beside another filter it needs no pipe of its own. Water past it comes out clean: crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more.</div>`;
     } else if (it.kind === 'cistern') {
       html += `<div class="pc-row"><span>Holds</span><span>${S.tankHolds(it).toLocaleString()} L</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
     } else if (it.kind === 'fueltank') {
@@ -1313,9 +1313,19 @@ export class UI {
     this.show('Water filter', body => {
       const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
       const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => plantSprite(true, 1), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
-      r.appendChild(el('div', 'muted', `Four water filters stand in a square. The crew can build them into one ${T.name} overnight, on the same four tiles: ${T.lph} L an hour, where the four give ${D.lph * 4}. Enough for the whole farm.`));
+      r.appendChild(el('div', 'muted', `Four filter tiles stand in a square: single filters, or twins. The crew can build them into one ${T.name} overnight, on the same four tiles: ${T.lph} L an hour, where four single filters give ${D.lph * 4}. Enough for the whole farm, and it drinks through the pipe under any one of its tiles.`));
       this.bigBookSection(r, sq, 'plant', done);
     }, 'filtersquare');
+  }
+  // Build 620: two water filters side by side: the crew builds them into a Twin filter overnight, the midpoint to the plant
+  openFilterPair(x, y) {
+    const s = this.state, g = this.game, sq = S.filterPair(s, x, y); if (!sq) return; const T = CONFIG.clean.twin, D = CONFIG.clean.desal;
+    this.show('Water filter', body => {
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
+      const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => twinSprite(true, 1, 'h'), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
+      r.appendChild(el('div', 'muted', `Two water filters stand side by side. The crew can build them into one ${T.name} overnight, on the same two tiles: ${T.lph} L an hour, where the two give ${D.lph * 2}. It drinks through the pipe under either tile. Two more filters beside it in a square, or two twins, and the crew builds a ${CONFIG.clean.plant.name}.`));
+      this.bigBookSection(r, sq, 'twin', done);
+    }, 'filterpair');
   }
   openEngSquare(x, y) {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj, sq = S.engineSquare(s, x, y); if (!sq) return; const T = CONFIG.pump.tower, E3 = CONFIG.pump.tiers[2];
