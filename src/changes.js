@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 637, lines: ["The hoe lifts a feeder or a coop with its grain: the grain comes back to your", "pockets, or it stays put until there is room. A crate of birds in your arms", "lights up the barrow and the coops. Walking into the racecourse you face the", "way you walk"] },
   { build: 636, lines: ["The barrow and the forklift come home from the market with you even if you", "let go of them there, with everything in or on them: cut meat, a crate of", "birds, a horse or cattle on the forks. One left there before now comes home", "on this update"] },
   { build: 635, lines: ["The coop, barn and stable panels say how the grain works: the shed's own dish", "or trough by hand, or a feeder in reach, one is enough, the shed's own eaten", "first. The feeder's card says it feeds barns and stables too"] },
   { build: 634, lines: ["In the coop, barn and stable panels, click an animal's picture to find it on", "the farm: an arrow bobs over that one for nine seconds, so you can walk over,", "pick it up and move it to another shed"] },

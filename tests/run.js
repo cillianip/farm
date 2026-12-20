@@ -5508,6 +5508,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 637: the feeder\'s grain comes back with it; a crate of birds finds the barrow; into the concourse facing up', async () => {
+  const s = arm(newFarm(41)), corn = byName(s, 'Sweetcorn'), W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x], fx = X + 2, fy = Y + 2; s.lifetime = 1e9;
+  for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; }
+  s.player.x = fx + 0.5; s.player.y = fy + 1.5; s.inventory.slots[s.inventory.slots.findIndex(i => i?.kind === 'seed')] = null; addItem(s.inventory, { kind: 'feeder', qty: 1 }); assert.ok(S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'feeder'), fx, fy).ok, 'a feeder set down');
+  tile(fx, fy).obj.feed = [{ species: corn.id, q: 0, qty: 7 }]; const hoe = s.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe'), before = s.inventory.slots.filter(i => i?.kind === 'crop' && i.species === corn.id).reduce((a, i) => a + i.qty, 0);
+  const r = S.useItem(s, hoe, fx, fy); assert.ok(r.ok, r.msg); assert.ok(/7 grain back/.test(r.msg), r.msg); assert.equal(s.inventory.slots.filter(i => i?.kind === 'crop' && i.species === corn.id).reduce((a, i) => a + i.qty, 0), before + 7, 'the grain in your pockets'); assert.ok(s.inventory.slots.some(i => i?.kind === 'feeder'), 'and the feeder');
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(game.includes("s.carrying === 'birds' ? (h => h && (h.kind === 'barrow' || h.kind === 'henhouse' || h.kind === 'coop') ? { ...h, label: h.kind === 'barrow' ? 'Set the crate in the barrow' : 'Let them into the coop' } : null)(this.hitTest())"), 'the crate of birds finds the barrow and the coops');
+  assert.ok(game.includes("p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' ? 'up' : 'down'"), 'facing up into the concourse');
+});
 await test('Build 636: the barrow and the forklift come home from the market, held or not, with what they carry; the repair', async () => {
   const M = await import('../src/market.js'), s = arm(newFarm(37)); s.minutes = 9 * 60; s.lifetime = 1e9;
   s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; addItem(s.barrow.slots, { kind: 'bcrate', birds: [{ look: 0 }], qty: 1 });

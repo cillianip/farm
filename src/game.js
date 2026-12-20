@@ -1350,7 +1350,7 @@ export class Game {
   }
   aimHit() {
     const s = this.state;
-    this.hit = this.action || this.sleeping || this.ui.openPanel || this.hotbarHover >= 0 ? null : s.carrying ? (s.carrying === 'dcrate' && s.world.warehouse ? (h => h?.kind === 'whshelf' ? h : null)(this.hitTest()) : null) : this.hitTest();   // Build 398: a crate in your arms still finds a rack's shelf
+    this.hit = this.action || this.sleeping || this.ui.openPanel || this.hotbarHover >= 0 ? null : s.carrying ? (s.carrying === 'dcrate' && s.world.warehouse ? (h => h?.kind === 'whshelf' ? h : null)(this.hitTest()) : s.carrying === 'birds' ? (h => h && (h.kind === 'barrow' || h.kind === 'henhouse' || h.kind === 'coop') ? { ...h, label: h.kind === 'barrow' ? 'Set the crate in the barrow' : 'Let them into the coop' } : null)(this.hitTest()) : null) : this.hitTest();   // Build 398: a crate in your arms still finds a rack's shelf   // Build 637: a crate of birds finds the barrow and the coops. Cillian: no highlight on the barrow
     if (this.hit && this.hoeTakes(this.hit)) this.hit = { ...this.hit, label: 'Pick it up with the hoe (empty it first)', hoe: true };   // Build 207
     { const F = s.forklift; if (F?.mounted && !this.coop?.visiting && this.hit?.x != null && !['dcrate', 'fchest', 'truck', 'van', 'forklift', 'whshelf'].includes(this.hit.kind)) { const t = tileAt(s.world, this.hit.x, this.hit.y); if (t?.obj && !['chest', 'dcrate'].includes(t.obj.kind)) this.hit = { ...this.hit, label: F.thing ? 'The forks are full: set the machine down first' : 'Lift it onto the forks, everything in it  (click)' }; } }   // Build 225
   }
@@ -2984,7 +2984,7 @@ export class Game {
       st.from = { x: p.x, y: p.y }; st.to = to;
     }
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
-    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' ? 'up' : 'down'; this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
+    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' ? 'up' : 'down'; this.moving = f < 1;   /* Build 637: into the concourse you walk up from its door, so you face up. Cillian: a force pulled you backwards */ this.walkT = (this.walkT || 0) + dt;
     this.playerFx = { scale: 0.55 + 0.45 * e, dark: 0.7 * (1 - e) };
     if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; if (!st.remote) this.save(); if (st.msg) this.ui.toastRes(st); if (!st.remote && !this.coop?.visiting && CR.inConcourse(this.state)) this.startPodium(RA.pendingCup(this.state)); }   /* Build 542: a Cup waiting is presented on coming in */
   }
