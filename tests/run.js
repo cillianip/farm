@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 614: a wrapped What\'s new entry is one bullet', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), m = ui.match(/export const joinNews = (lines => lines\.reduce\(.*?\}, \[\]\));/); assert.ok(m, 'joinNews defined'); const joinNews = eval(m[1]);
+  assert.deepEqual(joinNews(['The valley runs further south: two more rows of plots, 14 deeds, 56 plots in', 'all; past the 38th deed the price climbs more gently']), ['The valley runs further south: two more rows of plots, 14 deeds, 56 plots in all; past the 38th deed the price climbs more gently']);
+  assert.deepEqual(joinNews(['One thing', 'Another thing', 'and its tail']), ['One thing', 'Another thing and its tail']); assert.ok(ui.includes("for (const line of joinNews(c.lines))"), 'the panel uses it');
+  const C = await import('../src/changes.js'); for (const c of C.CHANGES) for (const l of c.lines) assert.ok(l.length <= 80, `${c.build}: ${l.length}`);
+});
 await test('Build 613: two rows of plots to the south; the price past the 38th deed; an old save gets the rows put in above the cave', async () => {
   const W = await import('../src/world.js'), CT = await import('../src/catalog.js'), E = CONFIG.economy;
   assert.equal(CONFIG.world.h, 56); assert.deepEqual(W.CHUNK_RANGE, { cxMin: -5, cxMax: 1, cyMin: 0, cyMax: 7 }); assert.ok(W.chunkInRange(0, 7) && W.chunkInRange(-5, 7) && !W.chunkInRange(0, 8) && !W.chunkInRange(2, 7));

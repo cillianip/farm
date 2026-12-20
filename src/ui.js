@@ -69,6 +69,7 @@ const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 
 // Build 242: a sprite that isn't square, centred on a square canvas so the icon keeps its shape
 const freshLine = (it, s) => { const L = S.freshLook(it, s.minutes); return L ? `<div class="pc-fresh ${L.frozen ? 'ice' : L.f >= 1 ? 'ok' : L.f > 0.6 ? 'old' : 'bad'}">${S.freshNote(it, s.minutes)}</div>` : ''; };   // Build 252
+export const joinNews = lines => lines.reduce((out, l) => { if (out.length && /^[a-z]/.test(l)) out[out.length - 1] += ' ' + l; else out.push(l); return out; }, []);   // Build 614: see the What's new panel
 export function itemIcon(item, species, size = 48) {
   const c = document.createElement('canvas'); c.width = size; c.height = size;
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -994,11 +995,12 @@ export class UI {
     this.onClosePanel = () => g.jailNight();
   }
   // Build 365: what's new since this player last played: a few short lines an update, newest first
+  // Build 614: a line that starts with a small letter carries on the one before (the entries are wrapped at 80), so a wrapped sentence is one bullet, not three
   openNews(list = CHANGES.slice(0, 6), again = false) {
     this.show(again ? 'Recent updates' : 'What\'s new', body => {
       if (!again) body.appendChild(el('div', 'muted', 'Since you last played:'));
       const box = el('div', 'news-box');   // Build 383: every line, update by update, newest first, in a box that scrolls
-      for (const c of list) { box.appendChild(el('div', 'pc-sec news-head', `Update ${c.build}`)); const ul = el('ul', 'news-list'); for (const line of c.lines) ul.appendChild(el('li', null, esc(line))); box.appendChild(ul); }
+      for (const c of list) { box.appendChild(el('div', 'pc-sec news-head', `Update ${c.build}`)); const ul = el('ul', 'news-list'); for (const line of joinNews(c.lines)) ul.appendChild(el('li', null, esc(line))); box.appendChild(ul); }
       body.appendChild(box);
       const b = el('button', 'primary', 'Back to the farm'); b.onclick = () => this.closePanel(); body.appendChild(b);
     }, 'news');
