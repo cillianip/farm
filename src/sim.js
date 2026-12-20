@@ -1076,7 +1076,7 @@ export function useItem(state, slotIndex, x, y) {
     if (t.cable) { if (!hasRoom(state.inventory, { kind: 'cable', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'cable', qty: 1 }); t.cable = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Cable up' }; }   // Build 358
     if (t.line && !t.tilled) { if (!hasRoom(state.inventory, { kind: 'line', qty: 1 })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'line', qty: 1 }); t.line = false; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Line up' }; }
     if (t.track) return fail('The track stays a track');
-    if (!isOwnedFarmland(state.world, x, y)) return fail(t.t === 'grass' ? 'Not your land' : '');
+    if (!isOwnedFarmland(state.world, x, y)) return fail(inYard(state, x, y) ? 'The yard by the house is for buildings and machines: beds go on the plots' : t.t === 'grass' ? 'Not your land' : 'No bed can go here');   // Build 633: every refusal says why (Cillian: the yard said nothing)
     if (t.tilled) { if (!spend(state, E.clear)) return fail('Too tired'); const fert = !!t.fert; t.tilled = false; t.fert = null; t.spray = false; return { ok: true, msg: fert ? 'Soil flattened: the fertiliser is lost' : t.pipe || t.line ? 'Flattened: the hoe lifts what ran under it next' : '', float: 'Flattened' }; }
     if (!spend(state, hoeEnergy(state))) return fail('Too tired');
     t.tilled = true; t.moisture = t.moisture || 0; today(state).hoed++; return { ok: true, msg: '' };
@@ -3484,7 +3484,7 @@ export function takeBreedResult(state) {
 // ---------- compost ----------
 // The bin is filled by hand, one plant at a time (crops or the withered plants the hoe clears). The lid shuts when you
 // sleep; by morning the heap is fertiliser, one bag per three plants, its stats drawn from what went in.
-export const COMPOSTABLE = ['crop', 'withered', 'pulled'];
+export const COMPOSTABLE = ['crop', 'seed', 'withered', 'pulled'];   // Build 633: spare seeds rot down as their crop
 export const compostable = (state, it) => !!it && (COMPOSTABLE.includes(it.kind) || isSpoiled(it, state.minutes) || isPoor(it));   // Build 252: and what has gone mouldy; Build 258: and what nobody would buy
 export const compostCount = (state, cp = state.compost) => cp.inputs.reduce((s, i) => s + i.qty, 0);
 export const compostTier = state => CONFIG.fertiliser.compostTiers[Math.min(CONFIG.fertiliser.compostTiers.length - 1, state?.compost?.level || 0)];
@@ -3500,21 +3500,21 @@ export function canCompost(state, cp = state.compost) {
 }
 export function addToCompost(state, slotIndex, n = 1, cp = state.compost) {
   const it = state.inventory.slots[slotIndex];
-  if (!compostable(state, it)) return fail('Only crops, pulled or withered plants and spoiled food rot down');
+  if (!compostable(state, it)) return fail('Only crops, seeds, pulled or withered plants and spoiled food rot down');
   const chk = canCompost(state, cp); if (!chk.ok) return chk;
   const room = compostCap(state) - compostCount(state, cp);
   const take = removeFromSlot(state.inventory, slotIndex, Math.min(n, room));
-  const species = it.kind === 'crop' ? it.species : null, q = it.q || 0, u = it.kind === 'crop' && it.u ? 1 : 0;   // Build 405: unripe stays unripe, in the heap and out of it
-  const have = cp.inputs.find(i => i.species === species && (i.q || 0) === q && (i.u || 0) === u);
-  if (have) have.qty += take.qty; else cp.inputs.push({ species, q, qty: take.qty, ...(u ? { u: 1 } : {}) });
-  const name = species ? state.species[species]?.name || 'crop' : it.kind === 'pulled' ? 'plant' : it.kind === 'withered' ? 'withered plant' : 'spoiled food';
+  const species = it.kind === 'crop' || it.kind === 'seed' ? it.species : null, q = it.q || 0, u = it.kind === 'crop' && it.u ? 1 : 0, sd = it.kind === 'seed' ? 1 : 0;   // Build 405: unripe stays unripe, in the heap and out of it   // Build 633: a seed counts as one of its crop, and comes back out a seed
+  const have = cp.inputs.find(i => i.species === species && (i.q || 0) === q && (i.u || 0) === u && (i.sd || 0) === sd);
+  if (have) have.qty += take.qty; else cp.inputs.push({ species, q, qty: take.qty, ...(u ? { u: 1 } : {}), ...(sd ? { sd: 1 } : {}) });
+  const name = species ? (state.species[species]?.name || 'crop') + (sd ? ' seed' : '') : it.kind === 'pulled' ? 'plant' : it.kind === 'withered' ? 'withered plant' : 'spoiled food';
   return { ok: true, msg: '', float: `+${take.qty} ${name}`, added: take.qty, full: compostCount(state, cp) >= compostCap(state) };
 }
 // Take one plant back out of the heap (before the lid shuts).
 export function takeFromCompost(state, index, cp = state.compost) {
   const inp = cp.inputs[index]; if (!inp) return fail('');
   if (cp.running || cp.ready) return fail('The lid is shut');
-  const item = inp.species ? { kind: 'crop', species: inp.species, q: inp.q || 0, qty: 1, ...(inp.u ? { u: 1 } : {}) } : { kind: 'withered', qty: 1 };
+  const item = inp.species ? (inp.sd ? { kind: 'seed', species: inp.species, qty: 1 } : { kind: 'crop', species: inp.species, q: inp.q || 0, qty: 1, ...(inp.u ? { u: 1 } : {}) }) : { kind: 'withered', qty: 1 };   // Build 633: a seed comes back a seed
   if (addItem(state.inventory, item)) return fail('Your pockets are full');
   inp.qty--; if (inp.qty <= 0) cp.inputs.splice(index, 1);
   return { ok: true, msg: '' };

@@ -447,7 +447,7 @@ export class UI {
       if (cp.ready) return `<div class="pc-name">${esc(cp.ready.name)} ×${cp.readyCount || 1}</div>${gradeRow(cp.ready)}<div class="pc-note">${esc(fertDescribe(cp.ready))}</div><div class="pc-note">Click the bag to take it. Click a tilled bed with it in hand to work it in.</div>`;
       if (cp.running) return `<div class="pc-name">Rotting down</div><div class="pc-row"><span>Will make</span><span>${esc(cp.running.fert.name)} ×${cp.running.count}</span></div>${gradeRow(cp.running.fert)}<div class="pc-note">${esc(fertDescribe(cp.running.fert))}</div><div class="pc-note">Ready by morning.</div>`;
       const n = S.compostCount(s, cp), pv = S.compostPreview(s, cp);
-      if (!pv) return `<div class="pc-name">Empty</div><div class="pc-note">Takes spare crops and the plants the hoe pulls up or clears. ${F.compostMinInputs} or more rot down into fertiliser overnight: one bag for every three.</div><div class="pc-note">First win: Speed compost on the bed of your best seller. Rarer crops make Quality, and Quality means stars.</div>`;
+      if (!pv) return `<div class="pc-name">Empty</div><div class="pc-note">Takes spare crops and seeds, and the plants the hoe pulls up or clears. ${F.compostMinInputs} or more rot down into fertiliser overnight: one bag for every three.</div><div class="pc-note">First win: Speed compost on the bed of your best seller. Rarer crops make Quality, and Quality means stars.</div>`;
       const short = Math.max(0, F.compostMinInputs - n), bags = S.compostBags(n, s);
       return `<div class="pc-name">${esc(pv.name)}</div><div class="pc-row"><span>Will give</span><span>${bags} ${bags === 1 ? 'bag' : 'bags'}</span></div>${gradeRow(pv)}<div class="pc-note">${esc(fertDescribe(pv))}</div>` + (short ? `<div class="pc-note">${short} more and it starts at bedtime.</div>` : `<div class="pc-note">The lid shuts when you sleep. Ready by morning.</div>`);
     };
@@ -461,7 +461,7 @@ export class UI {
       else if (cp.running) heap.appendChild(this.pslot(null, s.species, { hint: 'lid shut', cls: 'locked' }));
       else if (!cp.inputs.length) heap.appendChild(this.pslot(null, s.species, { hint: 'empty' }));
       else cp.inputs.forEach((inp, k) => {
-        const sl = this.pslot(inp.species ? { kind: 'crop', species: inp.species, q: inp.q || 0, qty: inp.qty } : { kind: 'withered', qty: inp.qty }, s.species);
+        const sl = this.pslot(inp.species ? (inp.sd ? { kind: 'seed', species: inp.species, qty: inp.qty } : { kind: 'crop', species: inp.species, q: inp.q || 0, qty: inp.qty }) : { kind: 'withered', qty: inp.qty }, s.species);   /* Build 633: a seed shows as a seed */
         sl.title = 'Click to take one back'; sl.dataset.hold = 1; sl.onclick = () => { const r = S.takeFromCompost(s, k, cp); if (r.msg) this.toastRes(r); else g.sound.play('move'); this.refresh(); };
         heap.appendChild(sl);
       });
@@ -477,7 +477,7 @@ export class UI {
         sl.dataset.hold = 1; sl.onclick = e => { const r = S.addToCompost(s, i, e.shiftKey ? it.qty : 1, cp); if (r.msg) this.toastRes(r); else g.sound.play('move'); this.refresh(); };
         grid.appendChild(sl);
       });
-      if (!any) grid.appendChild(el('div', 'muted', 'Nothing in your pockets to rot down. Spare crops, or the plants the hoe pulls up.'));
+      if (!any) grid.appendChild(el('div', 'muted', 'Nothing in your pockets to rot down. Spare crops or seeds, or the plants the hoe pulls up.'));
       body.appendChild(grid);
       const box = el('div', 'info-box hidden', `What goes in sets what comes out. Fast crops give <b>Speed</b> (plants grow faster), many-fruited give <b>Yield</b> (more per harvest), hardy give <b>Hardiness</b>, low-thirst give <b>Water keep</b> (the bed dries slower), rarer crops give <b>Quality</b> (stars on the harvest, each worth +${Math.round(F.qualityStarValue * 100)}% fresh and half that dried: every 25% of Quality is a sure star, the rest a chance of one more, three at most; only crops above common count, and the bin's cap rises with how rare they are: a bin of uncommon stops at 60% (two stars and a chance of a third), rare at 75%, epic at 90% (three stars sure), so a slow, single-fruited rare or epic crop is worth breeding for the bin alone), bred crops give <b>Mutation</b>. Feeding one kind concentrates the power; mixing spreads it thin. The grade (I to III) is how much power the batch holds: more plants and rarer plants make a richer batch. A bag works into one tilled bed and lasts until that plant is pulled.<br><br><b>What each crop pulls toward</b> (hover a crop below to see its own):<br>Speed: ripens in under 8 hours (full), under 14 hours (a little)<br>Yield: 3 or more a harvest (full), 2 (a little)<br>Hardiness: a hardy crop (full); a withered plant (a little)<br>Water keep: a crop that drinks little<br>Quality: any tier above common, rarer harder (rare twice, epic three times uncommon)<br>Mutation: any bred crop, a little more each generation up to gen 3`);
       info.onclick = () => box.classList.toggle('hidden'); body.appendChild(box);

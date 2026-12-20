@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 633, lines: ["Spare seeds go in the compost bin, each as one of its crop. The hoe says why", "it will not make a bed by the house: the yard is for buildings and machines"] },
   { build: 632, lines: ["The catalogue: the Christmas tree has its picture; ordering takes its time,", "the price floating off before the cart redraws, and a cancelled order fades", "out; a guest's How to make it button is wide enough for its words"] },
   { build: 631, lines: ["'In the ground', top left, is the crops alone again. What the sheds will give", "tonight is in Stats under General, with a line on what it counts"] },
   { build: 630, lines: ["A growing crop's card is short again: the plant, its progress, the harvest", "and what the bed earns. Press I over it for the soil, the notes, the water,", "the measures and the traits"] },

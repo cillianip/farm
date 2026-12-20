@@ -847,7 +847,7 @@ await test('compost bin: ordered, carried, placed, filled by hand, rots down ove
   const car = byName(s, 'Carrot'); s.inventory.slots[s.inventory.slots.findIndex(it => it?.species === byName(s, 'Turnip').id)] = null;   // five pockets: make room
   addItem(s.inventory, { kind: 'crop', species: car.id, qty: 2 }); addItem(s.inventory, { kind: 'withered', qty: 1 });
   const slotOf = kind => s.inventory.slots.findIndex(it => it?.kind === kind);
-  assert.equal(S.addToCompost(s, slotOf('seed')).ok, false, 'seeds do not rot down');
+  { const n0 = s.inventory.slots[slotOf('seed')].qty; assert.ok(S.addToCompost(s, slotOf('seed')).ok, 'seeds rot down since 633'); assert.equal(S.compostCount(s), 1); assert.ok(s.compost.inputs[0].sd === 1); assert.ok(S.takeFromCompost(s, 0).ok); assert.equal(s.inventory.slots[slotOf('seed')].qty, n0, 'and come back out as a seed, not a crop'); assert.equal(S.compostCount(s), 0); }   /* 633: Cillian: you should be able to compost seeds */
   assert.ok(S.addToCompost(s, slotOf('crop'), 1).ok); assert.equal(S.compostCount(s), 1); assert.equal(S.pickUp(s, 'compost').msg, 'Empty the bin first');
   assert.ok(S.takeFromCompost(s, 0).ok, 'take one back'); assert.equal(S.compostCount(s), 0); assert.equal(s.inventory.slots[slotOf('crop')].qty, 2);
   assert.ok(S.addToCompost(s, slotOf('crop'), 2).ok); assert.ok(S.addToCompost(s, slotOf('withered'), 1).ok);
@@ -5507,6 +5507,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 633: seeds in the compost; the hoe says why the yard takes no bed', async () => {
+  const s = arm(newFarm(5)), W = await import('../src/world.js'), carrot = byName(s, 'Carrot'), hoe = s.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe');
+  const yx = W.YARD.x0 + 1, yy = W.YARD.y0 + 1, t = s.world.tiles[yy * s.world.w + yx]; t.t = 'grass'; t.obj = null; t.crop = null; t.tilled = false; t.track = false; s.player.x = yx + 0.5; s.player.y = yy + 1.5;
+  const r = S.useItem(s, hoe, yx, yy); assert.ok(!r.ok && /yard by the house/.test(r.msg), r.msg);
+  const seed = s.inventory.slots.findIndex(i => i?.kind === 'seed'); assert.ok(seed >= 0); assert.ok(S.compostable(s, s.inventory.slots[seed]), 'a seed rots down');
+  const n0 = s.inventory.slots[seed].qty, r2 = S.addToCompost(s, seed, 2); assert.ok(r2.ok, r2.msg); assert.equal(r2.added, 2); const inp = s.compost.inputs.find(i => i.species === carrot.id); assert.ok(inp && inp.qty === 2, 'two carrots\' worth in the heap'); assert.equal((s.inventory.slots[seed]?.qty || 0), n0 - 2);
+  assert.ok(/seeds/.test(S.addToCompost(s, s.inventory.slots.findIndex(i => i?.kind === 'tool'), 1).msg), 'the refusal names seeds');
 });
 await test('Build 632: the catalogue: the tree\'s icon, the slower order and cancel, the guest\'s how-to button', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
