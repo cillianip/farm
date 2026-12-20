@@ -1095,6 +1095,25 @@ export const cowAntlersOverlay = () => sprite('cowantlers', 26, 21, P => {
   for (const bx of [21, 24]) { P.rect(bx, 3, 1, 4, br); P.px(bx, 2, brHi); P.px(bx - 1, 1, br); P.px(bx - 1, 0, brHi); P.px(bx + 1, 3, br); P.px(bx + 2, 2, brHi); }
 });
 export const horseBowOverlay = () => sprite('horsebow', 36, 26, P => { const red = '#d9342b', gold = '#f6c453'; P.rect(20, 10, 4, 2, red); P.px(20, 11, '#a8231c'); P.px(20, 12, gold); P.px(23, 12, gold); });
+// Build 626: Christmas on the buildings and machines, as sheets laid over them at the same place and size: a wire of bulbs
+// under the eaves of the big barn, the coop, the stable and the Power Station, snow on their roofs, a snow cap on the
+// water tower and the tank, a wreath on a generator's face and on the van's doors. The originals are untouched
+const xmasWire = (P, x0, y, w) => { P.rect(x0, y, w, 1, '#2a2a2a'); for (let x = x0 + 2, i = 0; x < x0 + w; x += 4, i++) P.px(x, y + 1, LIGHTS[i % LIGHTS.length]); };
+const xmasWreath = (P, cx, cy, r = 3) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d >= r - 1.4 && d <= r + 0.4) P.px(cx + dx, cy + dy, (dx + dy) % 3 === 0 ? '#4f9a3f' : '#2f6b33'); } P.px(cx - r + 1, cy + 1, '#e23a3a'); P.px(cx + r - 1, cy - 1, '#e23a3a'); P.px(cx, cy + r, '#e23a3a'); P.rect(cx - 1, cy - r - 1, 3, 1, '#e23a3a'); };
+const SNOW = '#f4f7fb';
+export function xmasOverlay(kind, w = 16, h = 16) {
+  const dims = { bigbarn: [34, 46], coop: [16, 24], stable: [34, 46], gen0: [16, 20], gen2: [16, 20], station: [32, 40], wtower: [32, 48], cistern: [16, 24] }, [W, H] = dims[kind] || [w, h];
+  return sprite(`xmas-${kind}${dims[kind] ? '' : `-${W}x${H}`}`, W, H, P => {
+    if (kind === 'bigbarn') { P.rect(9, 5, 16, 2, SNOW); P.rect(1, 22, 32, 1, SNOW); xmasWire(P, 1, 25, 32); }
+    else if (kind === 'coop') { P.rect(6, 1, 4, 1, SNOW); xmasWire(P, 1, 10, 14); }
+    else if (kind === 'stable') { P.rect(7, 8, 20, 2, SNOW); P.rect(1, 22, 32, 1, SNOW); xmasWire(P, 1, 24, 32); }
+    else if (kind === 'gen0' || kind === 'gen2') xmasWreath(P, kind === 'gen0' ? 5 : 8, 15, 2);
+    else if (kind === 'station') { P.rect(1, 12, 30, 1, SNOW); xmasWire(P, 1, 13, 30); }
+    else if (kind === 'wtower') { P.rect(13, 2, 6, 2, SNOW); P.rect(1, 10, 30, 1, SNOW); }
+    else if (kind === 'cistern') { P.rect(5, 2, 6, 2, SNOW); P.rect(3, 4, 10, 1, SNOW); }
+    else if (kind === 'van') xmasWreath(P, 12, H - 22, 3);
+  });
+}
 export function horseSprite(look = 0, frame = 0, kind = 'mare') {
   const foal = kind === 'foal', endOn = kind === 'back' || kind === 'front', map = foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : HORSE_MAP[frame % 4], [w, h] = HORSE_SIZE[foal ? 'foal' : endOn ? kind : 'mare'];
   return sprite(`horse${kind}${look}:${frame}`, w, h, P => { if (foal) P.rect(2, 17, 15, 2, 'rgba(30,20,10,0.22)'); else if (endOn) P.rect(1, 24, 12, 2, 'rgba(30,20,10,0.22)'); else P.rect(3, 24, 28, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 503: redrawn, two tiles wide
