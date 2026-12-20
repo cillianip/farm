@@ -67,6 +67,7 @@ export function catalog(state) {
     { id: 'basket', group: 'Tools', name: 'Basket', effect: `${CONFIG.inventory.slots + CONFIG.basket.slots[1]} pockets instead of ${CONFIG.inventory.slots}: more kinds of thing on you at once`,   /* Build 605: one basket */
       price: CONFIG.basket.prices[0], blocked: (state.inventory.basket || 0) + pendingCount(state, 'basket') >= 1 ? 'Got a basket' : null },
     { id: 'barrow', group: 'Tools', name: 'Wheelbarrow', effect: `Push it along behind you: ${CONFIG.barrow.slots} stacks of ${CONFIG.barrow.stack}. Click it to take the handles, click it with something in hand to load it, E opens it`, level: state.barrow || pendingCount(state, 'barrow') ? 'owned' : '', price: CONFIG.barrow.price, blocked: state.barrow || pendingCount(state, 'barrow') || state.parcels?.some(p => p.id === 'barrow') ? 'You have one' : null },
+    ...(state.barrow ? [{ id: 'fetchbarrow', group: 'Tools', name: 'Bring the barrow home', effect: 'Lost it, or left it at the market? Overnight it is wheeled back to the porch chest, with whatever is in it. Free', level: '', price: 0, blocked: state.barrow.held ? 'It is in your hands' : state.market?.at ? 'Ask from the farm' : pendingCount(state, 'fetchbarrow') ? 'On its way tonight' : null }] : []),   // Build 641: Cillian: not a buy, a free way to get it back
     { id: 'tray', group: 'Stations', family: 'Drying tray', tier: 'I', name: 'Drying tray', effect: `One more tray on every seed rack you have: each then dries ${trays + 1} crops at once`, level: `${trays} / ${TRAY_MAX}`,
       price: r2(TRAY_BASE * Math.pow(TRAY_GROWTH, trays - 1)), blocked: trays >= TRAY_MAX ? 'All trays fitted' : null },
     // Build 195: more racks and bins, each like your first (its trays, its size); each one dearer than the last
@@ -163,6 +164,7 @@ export function catalog(state) {
     }
     { const F = CONFIG.forklift, has = !!state.forklift || pendingCount(state, 'forklift') > 0 || state.parcels?.some(p => p.id === 'forklift');
       items.push({ id: 'forklift', group: 'Stations', name: 'Forklift', effect: `Parks in the bay. Click it to get on: drive at nearly twice your pace, lift ${F.forks} crates onto the forks with a click, load them all onto the truck with one more. And it moves things whole: click a hopper, a planter, a generator or any machine and it comes up with everything in it, crops, seeds, fuel and settings, to be set down wherever it can go`, level: has ? 'owned' : '', price: F.price, blocked: has ? 'You have it' : !state.truck ? 'Needs the truck' : null }); }
+    { const F = state.forklift; if (F) items.push({ id: 'fetchfork', group: 'Stations', name: 'Bring the forklift home', effect: 'Lost it, or left it at the market? Overnight it is driven back to the bay, with whatever is on its forks. Free', level: '', price: 0, blocked: F.mounted ? 'You are on it' : state.market?.at ? 'Ask from the farm' : pendingCount(state, 'fetchfork') ? 'On its way tonight' : null }); }   // Build 641
     { const P = CONFIG.power.pusher, n = extraCount(state, 'pusher') + pendingCount(state, 'pusher') + (state.carriedThing?.kind === 'pusher' ? 1 : 0);   // Build 198
       items.push({ id: 'pusher', group: 'Stations', name: P.name, effect: `Stands on powered line on the gravel of the loading bay, or on the van's gravel for the van. Each crate touching it that fills goes onto the truck (food onto the van) while it has a slot, and an empty is set down in its place, so the hopper beside it keeps filling. Half-full crates wait for you · ${P.power} power`, level: n ? `${n} owned` : '', price: r2(P.price * Math.pow(P.extraGrowth, n)), blocked: !((state.truck?.level || 0) >= 1 || pendingCount(state, 'truck1') || pendingCount(state, 'truck2') || (state.van?.level || 0) >= 1 || pendingCount(state, 'van1')) ? 'Needs the medium truck, or the medium van' : null }); }
     items.push({ id: 'splitter', group: 'Power', name: 'Even splitter', effect: 'Sits on a belt tile: each crop that arrives goes down the next way in turn, up to three ways, so lines share one picker line evenly', level: owned('splitter'), price: PW.splitter.price, blocked: null });
@@ -342,11 +344,20 @@ export function cancelOrder(state, index) {
   return { ok: true, msg: `Cancelled ${o.name}` };
 }
 // The cart leaves the orders in the crate overnight as parcels. Returns report lines.
+// Build 641: where a new barrow or forklift stands, and where a fetched one comes back to
+export const barrowSpot = state => { const B = BUILDINGS; return [[B.chest.x + 1, B.chest.y], [B.chest.x - 1, B.chest.y], [B.chest.x, B.chest.y + 1]].find(([x, y]) => { const t = state.world.tiles[y * state.world.w + x]; return t && t.t === 'grass' && !t.obj && !t.tilled; }) || [B.chest.x + 1, B.chest.y + 1]; };
+export const forkSpot = state => { const b = W.bayRect(state.truck2 ? 3 : 2); for (let y = b.y1; y >= b.y0; y--) for (let x = b.x1; x >= b.x0; x--) { const t = state.world.tiles[y * state.world.w + x]; if (t && t.t === 'grass' && !t.track && !t.obj && !W.isTruckTile(x, y)) return [x, y]; } return [b.x1, b.y1]; };
 export function deliverOrders(state) {
+  const lines = [];   // Build 641: the barrow and the forklift come home with the cart, no parcel to open
+  state.orders = state.orders.filter(o => {
+    if (o.id === 'fetchbarrow') { const B = state.barrow; if (B) { const [x, y] = barrowSpot(state); Object.assign(B, { x, y, held: false, by: null, busy: false, dx: null, dy: null }); delete B.at; delete B.going; lines.push('The barrow is back by the porch chest, with what was in it.'); } return false; }
+    if (o.id === 'fetchfork') { const F = state.forklift; if (F) { const [x, y] = forkSpot(state); Object.assign(F, { x, y, mounted: false, by: null, busy: false, face: 'left' }); delete F.at; delete F.going; lines.push('The forklift is back in the bay, with what was on its forks.'); } return false; }
+    return true;
+  });
   const n = state.orders.length;
   state.parcels = (state.parcels || []).concat(state.orders.map(o => ({ id: o.id, name: o.name, ...(o.by ? { by: o.by } : {}), day: Math.floor(state.minutes / 1440) })));
   state.orders = [];
-  return { count: n, lines: n ? [`The cart left ${n === 1 ? 'a parcel' : n + ' parcels'} in the crate: ${state.parcels.map(p => p.name).join(', ')}.`] : [] };
+  return { count: n, lines: [...lines, ...(n ? [`The cart left ${n === 1 ? 'a parcel' : n + ' parcels'} in the crate: ${state.parcels.map(p => p.name).join(', ')}.`] : [])] };
 }
 export const parcelMine = (state, o) => (o.by || null) === (state.actor || null) || Math.floor(state.minutes / 1440) - (o.day ?? 0) >= 2;   // Build 470
 // Open the parcels. Small upgrades apply on the spot; the bench and the compost bin are handed to you to carry and place.
@@ -371,9 +382,9 @@ export function collectParcels(state) {
     else if (o.id === 'coop' || o.id === 'hen' || o.id === 'rooster' || o.id === 'feeder') { if (!land(o, { kind: o.id, qty: 1 }, o.id === 'feeder' ? 'Feeder: set it on the grass near a coop' : o.id === 'coop' ? 'Coop: set it on open grass, with room around it for the hens' : o.id === 'rooster' ? 'Rooster: click a coop with him to move him in' : 'Hen: click a coop with her to move her in')) continue; }   // Build 316
     else if (o.id === 'seedrack' || o.id === 'compostbin') { if (!land(o, { kind: o.id, qty: 1 }, `${o.id === 'seedrack' ? 'Seed rack' : 'Compost bin'}: set it on open grass`)) continue; }   // Build 195
     else if (o.id === 'tray2') { state.seedRack.level = 1; lines.push('Drying tray II: every tray dries twice as fast'); }
-    else if (o.id === 'forklift') { const b = W.bayRect(state.truck2 ? 3 : 2); let spot = null; for (let y = b.y1; y >= b.y0 && !spot; y--) for (let x = b.x1; x >= b.x0 && !spot; x--) { const t = state.world.tiles[y * state.world.w + x]; if (t && t.t === 'grass' && !t.track && !t.obj && !W.isTruckTile(x, y)) spot = [x, y]; } state.forklift = makeForklift(...(spot || [b.x1, b.y1])); lines.push('Forklift: parked in the bay. Click it to get on'); }
+    else if (o.id === 'forklift') { state.forklift = makeForklift(...forkSpot(state)); lines.push('Forklift: parked in the bay. Click it to get on'); }
     else if (o.id === 'basket') { state.inventory.basket = Math.min(1, (state.inventory.basket || 0) + 1); fitPockets(state); lines.push(`Basket: ${state.inventory.slots.length} pockets now`); }
-    else if (o.id === 'barrow') { const C = CONFIG.chest, B = BUILDINGS; const spot = [[B.chest.x + 1, B.chest.y], [B.chest.x - 1, B.chest.y], [B.chest.x, B.chest.y + 1]].find(([x, y]) => { const t = state.world.tiles[y * state.world.w + x]; return t && t.t === 'grass' && !t.obj && !t.tilled; }) || [B.chest.x + 1, B.chest.y + 1]; state.barrow = makeBarrow(spot[0], spot[1]); lines.push('Wheelbarrow: it stands by the porch chest. Click it to take the handles'); }
+    else if (o.id === 'barrow') { const spot = barrowSpot(state); state.barrow = makeBarrow(spot[0], spot[1]); lines.push('Wheelbarrow: it stands by the porch chest. Click it to take the handles'); }
     else if (o.id === 'bin') { state.compost.level = Math.min(CONFIG.fertiliser.compostTiers.length - 1, (state.compost.level || 0) + 1); lines.push(`Bigger bin: holds ${CONFIG.fertiliser.compostTiers[state.compost.level].max}`); }
     else if (o.id === 'glass') { state.breeder.level = 1; lines.push('Second glass fitted: the bench breeds two pairs a night'); }
     else if (o.id === 'hoe') { state.hoe = state.hoe || { level: 0 }; state.hoe.level = Math.min(CONFIG.hoe.seconds.length - 1, state.hoe.level + 1); lines.push(`Sharper hoe: ${CONFIG.hoe.seconds[state.hoe.level]}s a bed`); }

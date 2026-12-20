@@ -5508,6 +5508,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 641: bring the barrow or the forklift home, free, overnight', async () => {
+  const { placeOrder, deliverOrders, catalog, barrowSpot, forkSpot } = await import('../src/catalog.js'), s = arm(newFarm(45)); s.minutes = 9 * 60; s.lifetime = 1e9; s.money = 100;
+  assert.ok(!catalog(s).some(i => i.id === 'fetchbarrow'), 'no barrow, no row');
+  s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; addItem(s.barrow.slots, { kind: 'bcrate', birds: [{ look: 1 }], qty: 1 });
+  assert.equal(catalog(s).find(i => i.id === 'fetchbarrow')?.blocked, 'It is in your hands'); S.travel(s, 'market'); s.barrow.held = false; assert.equal(catalog(s).find(i => i.id === 'fetchbarrow')?.blocked, 'Ask from the farm'); S.travel(s, 'farm');
+  const row = catalog(s).find(i => i.id === 'fetchbarrow'); assert.ok(row && !row.blocked && row.price === 0, 'free, from the farm'); assert.ok(placeOrder(s, 'fetchbarrow').ok); assert.equal(s.money, 100, 'nothing paid'); assert.equal(catalog(s).find(i => i.id === 'fetchbarrow')?.blocked, 'On its way tonight');
+  deliverOrders(s); const [bx, by] = barrowSpot(s); assert.equal(s.barrow.at, undefined, 'home'); assert.equal(s.barrow.x, bx); assert.equal(s.barrow.y, by); assert.ok(!s.barrow.held && s.barrow.by == null); assert.ok(s.barrow.slots.slots.some(i => i?.kind === 'bcrate'), 'the birds still in it');
+  s.forklift = { x: 2, y: 2, at: 'market', mounted: false, crates: [], thing: { kind: 'cattle', level: 0, bs: [{ look: 0 }] } }; assert.ok(placeOrder(s, 'fetchfork').ok); deliverOrders(s); const [fx, fy] = forkSpot(s); assert.equal(s.forklift.at, undefined); assert.equal(s.forklift.x, fx); assert.equal(s.forklift.y, fy); assert.equal(s.forklift.thing?.kind, 'cattle', 'the cattle still on the forks');
+});
 await test('Build 640: chunky jam from whole fruit, the note says why; Root war\'s chip line', async () => {
   const K = await import('../src/kitchen.js'), fs = await import('node:fs'), kt = fs.readFileSync(new URL('../src/kitchen.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const s = newFarm(43), tom = byName(s, 'Tomato'), whole = [{ species: tom.id, q: 0, qty: 6 }], cut = [{ species: tom.id, q: 0, qty: 6, cut: 1, size: 1 }];
