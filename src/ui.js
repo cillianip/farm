@@ -182,11 +182,12 @@ export class UI {
     if (!tile || this.game.hit?.kind === 'eat' || this.game.emoteWheel) { card.classList.add('hidden'); return; }   // Build 312: not over the emote wheel
     const info = this.game.tileInfo(x, y);
     if (!info || !info.title) { card.classList.add('hidden'); return; }   // Build 343: an empty card is no card   // Build 152: nothing to say here (the cellar's bare floor crashed this)
-    let html = `<div class="pc-title">${esc(info.title)}${info.help ? `<span class="pc-info${this.helpOpen ? ' on' : ''}">${this.helpOpen ? 'I: less' : 'I: how it works'}</span>` : ''}</div>`;   // Build 171: how it works sits behind the i (the I key)
+    const more = this.helpOpen, folded = !!tile.crop && !tile.crop.dead;   // Build 630: a growing crop's card is folded: the plant, its progress, the harvest; the soil, the notes and the traits behind I (Cillian: taller than the screen)
+    let html = `<div class="pc-title">${esc(info.title)}${info.help || folded ? `<span class="pc-info${more ? ' on' : ''}">${more ? 'I: less' : folded ? 'I: more' : 'I: how it works'}</span>` : ''}</div>`;   // Build 171: how it works sits behind the i (the I key)
     if (info.sub) html += `<div class="pc-sub">${esc(info.sub)}</div>`;
     if (info.help) html += this.helpOpen ? `<div class="pc-help"><div class="pc-help-head">How it works</div>${esc(info.help)}</div>` : '';
     for (const p of info.parts || []) html += `<div class="pc-part"><div class="pc-part-head">${esc(p.head)}</div><div class="pc-sub">${esc(p.text)}</div></div>`;   // Build 168: a section a machine
-    if (tile.t === 'grass' && tile.tilled) {
+    if (tile.t === 'grass' && tile.tilled && (!folded || more)) {
       const m = Math.round(S.moistureOf(tile)), st = S.moistureState(tile);
       const col = { dry: '#c98a3c', moist: '#7fb04a', wet: '#3f8fd6', soggy: '#5a4ea8' }[st];
       const note = { dry: 'Too dry to grow. Water it.', moist: 'Growing slowly. A little more water.', wet: 'Just right.', soggy: 'Waterlogged: roots can\'t breathe.' }[st];
@@ -217,15 +218,16 @@ export class UI {
         if (stage < 3) { const base = S.growHoursLeft(s, tile, c, g), hrs = f.speed ? S.growHoursLeft(s, tile, c, g, f.speed) : base, rip = S.ripensOf(s, sp) ? g.ripeHours * CONFIG.crop.ripenShare : 0;   // Build 397: grown, then (fruit that ripens on) ripe; in game time, not real minutes (Build 406: walked hour by hour through nights and seasons)
           html += `<div class="pc-row"><span>Grown in</span><span>${hrs == null ? (factor > 0 ? 'over 120 days' : 'not growing (dry)') : f.speed && gameH(base) !== gameH(hrs) ? `${gameH(base)} → ${gameH(hrs)}` : gameH(hrs)}</span></div>`;
           if (rip && hrs != null) html += `<div class="pc-row"><span>Ripe in</span><span>${gameH(hrs + rip)}</span></div>`; }
-        if (stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
+        if (more && stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
         if (!c.unknown) { const fy = (f.yield || 0) * 3, cw = (g.count + fy) * CONFIG.clean.yield * S.cleanShare(c), n = g.count + fy + cw, nStr = v => Number.isInteger(v) ? `${v}` : v.toFixed(1);   // Build 410: what the yield bag and clean water add, as it stands
           html += `<div class="pc-row"><span>Harvest</span><span>${n > g.count + 0.05 ? `${g.count}× → ${nStr(Math.round(n * 10) / 10)}×` : `${g.count}×`} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`;
-          if (n > g.count + 0.05) html += `<div class="pc-note">${[fy ? `yield fertiliser +${nStr(Math.round(fy * 10) / 10)}` : '', cw >= 0.05 ? `clean water +${nStr(Math.round(cw * 10) / 10)} (so far)` : ''].filter(Boolean).join(', ')}: on average.</div>`; }
-        if (!c.unknown && c.ch > 0) { const cl = S.cleanShare(c), up = Math.round(cl * CONFIG.clean.yield * 100); html += `<div class="pc-row"><span>Grown on clean</span><span>${Math.round(cl * 100)}% of its life so far${up >= 1 ? ` · +${up}% at harvest` : ''}</span></div><div class="pc-note">The soil's water now can differ: this counts every hour it has grown.</div>`; }   // Build 349 (387: one label, no +0%; 389: says what it counts)
+          if (more && n > g.count + 0.05) html += `<div class="pc-note">${[fy ? `yield fertiliser +${nStr(Math.round(fy * 10) / 10)}` : '', cw >= 0.05 ? `clean water +${nStr(Math.round(cw * 10) / 10)} (so far)` : ''].filter(Boolean).join(', ')}: on average.</div>`; }
+        if (more && !c.unknown && c.ch > 0) { const cl = S.cleanShare(c), up = Math.round(cl * CONFIG.clean.yield * 100); html += `<div class="pc-row"><span>Grown on clean</span><span>${Math.round(cl * 100)}% of its life so far${up >= 1 ? ` · +${up}% at harvest` : ''}</span></div><div class="pc-note">The soil's water now can differ: this counts every hour it has grown.</div>`; }   // Build 349 (387: one label, no +0%; 389: says what it counts)
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
-        if (c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
-        if (f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
-        if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div><div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>` + traitRows(sp, s);
+        if (more && c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
+        if (more && f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
+        if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div>`;
+        if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>` + traitRows(sp, s);   // Build 630: the water, the measures and the traits behind I
       }
     }
     if (tile.t === 'seedrack' && S.activeTray(s)) {
@@ -257,7 +259,7 @@ export class UI {
       else if (s.crate.lastSale) html += `<div class="pc-note">Last pickup: ${s.crate.lastSale.count} crops for ${formatMoney(s.crate.lastSale.total)}.</div>`;
       else html += `<div class="pc-note">Empty. Harvest something and drop it in.</div>`;
     }
-    if (tile.tilled && !tile.obj && S.sprinklerCovers(s, x, y)) html += `<div class="pc-note">Under a sprinkler: kept in the just-right band, day and night.</div>`;   // Build 406
+    if (tile.tilled && !tile.obj && S.sprinklerCovers(s, x, y) && (!folded || more)) html += `<div class="pc-note">Under a sprinkler: kept in the just-right band, day and night.</div>`;   // Build 406
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; }
     card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;

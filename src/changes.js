@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 630, lines: ["A growing crop's card is short again: the plant, its progress, the harvest", "and what the bed earns. Press I over it for the soil, the notes, the water,", "the measures and the traits"] },
   { build: 629, lines: ["Vine crops redrawn: the stem winds up the stake with a leaf at every node, and", "the pods, beans, grapes and cucumbers hang on the stem itself. A row of them", "no longer reads as a fence with the fruit loose in the bed"] },
   { build: 628, lines: ["Your farmer at Christmas: a Santa hat at the end of the Hat row and a red or", "green jumper at the end of the Shirt row, while the theme is on. Yours to keep", "after, until you change it"] },
   { build: 627, lines: ["Christmas: the hens' hats sit on their combs, their eyes showing; a wreath", "on the cab door of every truck at the bays, as on the van"] },

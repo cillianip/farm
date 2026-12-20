@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 630: the crop card folded: the essentials, the rest behind I', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('const more = this.helpOpen, folded = !!tile.crop && !tile.crop.dead;') && ui.includes("${more ? 'I: less' : folded ? 'I: more' : 'I: how it works'}"), 'the fold and its label');
+  for (const k of ["if (tile.t === 'grass' && tile.tilled && (!folded || more)) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more && n > g.count + 0.05)', 'if (more && !c.unknown && c.ch > 0)', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && (!folded || more))']) assert.ok(ui.includes(k), k);
+  assert.ok(ui.includes('if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div>`;'), 'bed earns stays on the short card');
+});
 await test('Build 629: vines: the stem up the stake, a leaf at every node, the produce hung on the stem', async () => {
   const fs = await import('node:fs'), cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8');
   assert.ok(cr.includes("case 'vine': {   // Build 629") && cr.includes('anchors.push([X - side * 2, y + 1]);') && cr.includes('return anchors.reverse();') && cr.includes('P.line(X - sideOf(k), y, X - sideOf(k + 1), Math.max(top + 1, y - 3), C.stem);'), 'the vine returns its nodes as anchors, the stem crossing the stake');
