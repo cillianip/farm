@@ -17,7 +17,8 @@ const WB = W.BUILDINGS;
 const X = FARM_ORIGIN.x + 1, Y = FARM_ORIGIN.y + 1;
 // Build 237: a new farm starts with the stall, contracts, cellar and Exchange shut; the older tests play with them open
 function newFarm(...a) { const s = S['createState'](...a); s.unlocks = { stall: true, contracts: true, cellar: true, exchange: true }; return s; }
-const r2 = v => Math.round(v * 100) / 100;   // a tile inside the starter land
+const r2 = v => Math.round(v * 100) / 100;
+const money = v => v >= 1000 && v % 1000 === 0 ? `$${v / 1000}K` : `$${v}`;   /* 648: as guide.js writes money */   // a tile inside the starter land
 
 let passed = 0, failed = 0;
 const TIMES = [], FULL = !!process.env.FULL;   // Build 228: FULL=1 runs the long checks in full (every old save played, every sample)
@@ -5507,6 +5508,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 648: Farm 101 chapters 10 to 13: every chapter filled', async () => {
+  const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const es = G.entries(); assert.ok(es.length >= 115, `${es.length} entries`); for (const c of G.CHAPTERS) assert.ok(es.filter(e => e.chapter === c.id).length >= 5, c.id);
+  for (const e of es) { assert.ok(e.lines.length >= 1 && e.lines.length <= 5, e.title); for (const l of e.lines) assert.ok(l.replace(/<[^>]+>/g, '').length <= 200, `${e.title}: a long line`); assert.ok(e.lines.some(l => /<b>/.test(l)), `${e.title}: nothing bold`); }
+  assert.ok(G.find('jockey', es).some(e => e.title === 'Jockeys') && G.find('vpn', es).some(e => e.chapter === 'coop') && G.find('santa', es).some(e => e.chapter === 'xmas'), 'found by a word'); assert.ok(es.find(e => e.title === 'The stable').lines[0].includes(money(CONFIG.horses.stablePrice)), 'numbers from the config');
+  assert.ok(!ui.includes('Chapters 6 to 13 come with the next builds'), 'the note no longer promises chapters');
 });
 await test('Build 647: Farm 101 chapters 6 to 9; the Settings grid', async () => {
   const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');

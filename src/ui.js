@@ -3962,7 +3962,7 @@ export class UI {
           if (e.icon) { try { head.appendChild(itemIcon(e.icon, s.species, 20)); } catch {} } head.appendChild(el('span', 'g-title', esc(e.title))); if (q) head.appendChild(el('small', 'g-chapname', esc(CHAPTERS.find(c => c.id === e.chapter)?.name || '')));
           head.onclick = () => { if (this.guideOpenSet.has(key)) this.guideOpenSet.delete(key); else this.guideOpenSet.add(key); render(); }; row.appendChild(head); if (open) for (const l of e.lines) row.appendChild(el('div', 'g-line', l)); list.appendChild(row); } };
       inp.oninput = () => { this.guideQ = inp.value; render(); }; render(); setTimeout(() => inp.focus(), 0);
-      body.appendChild(el('div', 'pc-note', 'H opens this book anywhere. Chapters 6 to 13 come with the next builds.'));
+      body.appendChild(el('div', 'pc-note', 'H opens this book anywhere. Type a word to search every chapter.'));
     }, 'guide');
   }
   openSettings() {
