@@ -1144,3 +1144,16 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .ui-empty { color: var(--mute2); font-size: 8px; padding: 10px; text-align: center; border: 2px dashed #c9a86c; width: 100%; box-sizing: border-box; line-height: 1.6; }
 #panel-how { min-height: 22px; width: 26px; padding: 0; font-size: 10px; margin-right: 8px; } #panel-how.on { background: var(--ink); color: var(--wheat); } #panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; }   /* Build 632: the guest's How to make it button is words, not a square */
 .ui-help { background: var(--parch2); border: 2px solid var(--ink); padding: 8px 10px; margin: 0 0 12px; font-size: 8px; line-height: 1.7; } .ui-help ul { margin: 0; padding-left: 14px; } .ui-help li { margin: 2px 0; } .ui-help .ui-help-acts { margin-top: 6px; }
+
+/* Build 646: Farm 101, the book of every mechanic: a search box, chapters down the left, entries folded to their titles */
+#panel-box[data-key="guide"] { width: 840px; max-height: 88vh; }
+.g-search input { width: 100%; box-sizing: border-box; font: inherit; font-size: 10px; padding: 8px 10px; border: 2px solid var(--ink); background: #fff8e6; color: var(--ink); margin-bottom: 10px; }
+.g-search input::placeholder { color: #a08a68; }
+.g-wrap { display: grid; grid-template-columns: 176px 1fr; gap: 12px; align-items: start; }
+.g-chaps { display: flex; flex-direction: column; gap: 4px; }
+.g-chap { text-align: left; min-height: 24px; padding: 4px 8px; font-size: 8px; line-height: 1.5; } .g-chap.on { background: var(--ink); color: var(--wheat); } .g-chap small { display: block; opacity: .55; font-size: 6px; } .g-chap:disabled { opacity: .55; }
+.g-list { display: flex; flex-direction: column; gap: 4px; }
+.g-entry { border: 2px solid #c9a86c; background: #f9efd6; } .g-entry.open { background: #fff6dd; border-color: var(--ink); }
+.g-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; font-size: 10px; } .g-head::before { content: '>'; color: var(--bark); font-size: 8px; } .g-entry.open .g-head::before { content: 'v'; } .g-head canvas { width: 20px; height: 20px; image-rendering: pixelated; flex: none; } .g-chapname { margin-left: auto; color: var(--mute2); font-size: 7px; }
+.g-line { padding: 0 10px 6px 26px; font-size: 8px; line-height: 1.9; color: #5a4632; } .g-line b { color: var(--ink); background: #f2dfa6; padding: 1px 3px; border-radius: 2px; }   /* the focus words on a band: the pixel font has no bold */
+.g-found { font-size: 8px; color: var(--mute2); margin-bottom: 4px; }

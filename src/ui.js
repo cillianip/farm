@@ -21,7 +21,8 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import { whIcon, whColdIcon, whReeferIcon, whCraneIcon, whRollerIcon } from './render/warehouse.js';
-import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon } from './render/sprites.js';   // Build 414, 620: the twin, 632: the tree's icon
+import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon } from './render/sprites.js';
+import { CHAPTERS, entries as guideEntries, find as guideFind } from './guide.js';   // Build 646: Farm 101   // Build 414, 620: the twin, 632: the tree's icon
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
@@ -3555,6 +3556,7 @@ export class UI {
       btn('Model farm', 't-small', () => { location.search = '?demo'; }, row);
       btn('Co-op', 't-small', () => this.openCoop(), row);   // Build 279: join a friend's farm from here
       btn('Settings', 't-small', () => this.openSettings(), row);
+      btn('Farm 101', 't-small', () => this.openGuide(), row);   // Build 646
     } else if (step === 'replace') {   // Build 313: both slots full: which farm the new one takes the place of
       box.appendChild(el('div', 't-note', `<b>Both save slots have a farm.</b><br>Pick the one the new farm replaces. You will be asked again before anything is lost.`));
       for (let i = 0; i < SLOTS; i++) { const c = btn(`Replace slot ${i + 1}`, '', () => this.showTitle('confirm', i)); c.appendChild(el('div', 't-tag', esc(this.slotLine(i)))); }
@@ -3944,11 +3946,31 @@ export class UI {
       });
     }, 'butcher');
   }
+  // Build 646: Farm 101, the book of every mechanic (Cillian: to find what you don't know; clear, cohesive, succinct, read
+  // down, the focus words bold). A search box; chapters down the left; entries folded to their titles, a click opens one.
+  // Typing searches every chapter; the matches open. H opens and closes it anywhere.
+  openGuide(chapter = null) {
+    const s = this.state; this.guideChap = chapter || this.guideChap || CHAPTERS[0].id; this.guideOpenSet = this.guideOpenSet || new Set(); this.guideQ = this.guideQ || '';
+    this.show('Farm 101', body => {
+      const all = guideEntries(), inp = el('input'); inp.type = 'search'; inp.placeholder = 'Find a word: egg, pressure, forklift'; inp.value = this.guideQ; inp.spellcheck = false;
+      const top = el('div', 'g-search'); top.appendChild(inp); body.appendChild(top);
+      const wrap = el('div', 'g-wrap'), chaps = el('div', 'g-chaps'), list = el('div', 'g-list'); wrap.append(chaps, list); body.appendChild(wrap);
+      const render = () => { chaps.innerHTML = ''; list.innerHTML = ''; const q = inp.value.trim(), pool = q ? guideFind(q, all) : all.filter(e => e.chapter === this.guideChap);
+        for (const c of CHAPTERS) { const n = all.filter(e => e.chapter === c.id).length, b = el('button', 'g-chap' + (!q && c.id === this.guideChap ? ' on' : ''), `${esc(c.name)}${n ? '' : '<small>soon</small>'}`); b.disabled = !n; b.onclick = () => { this.guideChap = c.id; inp.value = ''; this.guideQ = ''; render(); }; chaps.appendChild(b); }
+        if (q) list.appendChild(el('div', 'g-found', pool.length ? `${pool.length} ${pool.length === 1 ? 'entry' : 'entries'} for "${esc(q)}"` : `Nothing for "${esc(q)}" yet. Chapters 6 to 13 are still to come`));
+        for (const e of pool) { const key = `${e.chapter}:${e.title}`, open = q || this.guideOpenSet.has(key), row = el('div', 'g-entry' + (open ? ' open' : '')), head = el('div', 'g-head');
+          if (e.icon) { try { head.appendChild(itemIcon(e.icon, s.species, 20)); } catch {} } head.appendChild(el('span', 'g-title', esc(e.title))); if (q) head.appendChild(el('small', 'g-chapname', esc(CHAPTERS.find(c => c.id === e.chapter)?.name || '')));
+          head.onclick = () => { if (this.guideOpenSet.has(key)) this.guideOpenSet.delete(key); else this.guideOpenSet.add(key); render(); }; row.appendChild(head); if (open) for (const l of e.lines) row.appendChild(el('div', 'g-line', l)); list.appendChild(row); } };
+      inp.oninput = () => { this.guideQ = inp.value; render(); }; render(); setTimeout(() => inp.focus(), 0);
+      body.appendChild(el('div', 'pc-note', 'H opens this book anywhere. Chapters 6 to 13 come with the next builds.'));
+    }, 'guide');
+  }
   openSettings() {
     const g = this.game, s = this.state;   // Build 193: the notebook button (Build 166) needs the farm; without it Settings never opened
     this.show('Settings', body => {
       // sound: three sliders and a mute, kept in the browser rather than the save
       const snd = g.sound, P = snd.prefs;
+      { const b = el('button', 'primary', 'Farm 101: how everything works'); b.onclick = () => this.openGuide(); body.appendChild(b); }   // Build 646
       { const b = el('button', 'primary', 'Statistics'); b.onclick = () => this.openStats(); body.appendChild(b); }   // Build 202
       { const b = el('button', 'primary', 'How the farm runs itself'); b.onclick = () => this.openHowTo('water', 'machine'); body.appendChild(b); }   // Build 339
       { const b = el('button', null, 'Recent updates'); b.style.marginLeft = '6px'; b.onclick = () => this.openNews(CHANGES.slice(0, 6), true); body.appendChild(b); }   // Build 365
