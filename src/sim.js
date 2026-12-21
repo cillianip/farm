@@ -29,10 +29,10 @@ import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableF
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
 import { raceNight, meetingOn, meeting, standings, makeOffer, refreshStables } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
-export { buyAle } from './course.js';   // Build 485: the snack stall, as a move (499: a mug of ale, as an item)
+export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall, as a move (499: a mug of ale, as an item; 652: the bar buys casks)
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
-import { brewTick } from './brewing.js';   // Build 650
+import { brewTick, tipsyNow } from './brewing.js';   // Build 650 (652: tipsyNow)
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
@@ -717,10 +717,16 @@ export function eat(state, slotIndex) {
     state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy);
     return { ok: true, msg: '', float: `Drank the milk${energy > 0 ? `  +${energy} energy` : ''}`, gain: df, energy };
   }
+  if (it?.kind === 'dish' && it.dish === 'ale') {   // Build 652: a bottle of your own ale: a long drink, a bite, and the tipsy by its strength, adding to what is on you
+    const D = CONFIG.brew.drink, th = state.thirst ?? 100; if (th >= 95 && state.hunger >= 97) return fail('Not thirsty');
+    const dt = Math.min(100 - th, D.thirst), df = Math.min(100 - state.hunger, D.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger), power = D.power[it.strength] ?? D.power.session; removeFromSlot(state.inventory, slotIndex, 1);
+    state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy); addEffect(state, 'tipsy', D.mins, Math.min(D.max, tipsyNow(state) + power));
+    return { ok: true, msg: '', float: `Drank the ${it.strength === 'small' ? 'small beer' : 'ale'}${energy > 0 ? `  +${energy} energy` : ''} · tipsy`, gain: df, energy };
+  }
   if (it?.kind === 'ale') {   // Build 499: a mug of ale from the racecourse bar: a long drink and a bite
     const A = RACECOURSE.ale, th = state.thirst ?? 100; if (th >= 95 && state.hunger >= 97) return fail('Not thirsty');
     const dt = Math.min(100 - th, A.thirst), df = Math.min(100 - state.hunger, A.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger); removeFromSlot(state.inventory, slotIndex, 1);
-    state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy); addEffect(state, 'tipsy', 60, 1);   // Build 545: and an hour's wander in the legs
+    state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy); { const D = CONFIG.brew.drink; addEffect(state, 'tipsy', D.mins, Math.min(D.max, tipsyNow(state) + D.mug)); }   // Build 545: and an hour's wander in the legs (652: each drink adds to it)
     return { ok: true, msg: '', float: `A long pull of ale${energy > 0 ? `  +${energy} energy` : ''}`, gain: df, energy };
   }
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board

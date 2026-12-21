@@ -5509,6 +5509,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 652: the bar buys casks; a bottle makes you tipsy by strength, drinks adding up; the sway is random', async () => {
+  const CR = await import('../src/course.js'), F = await import('../src/food.js'), fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
+  const s = newFarm(57), D = CONFIG.brew.drink; s.hunger = 50; s.thirst = 40; s.money = 100; s.kitchen = { on: true, sold: {} };
+  s.inventory.slots[0] = { kind: 'dish', dish: 'ale', name: 'Hoppy pale ale of Barley (conditioned)', grade: 2, strength: 'session', each: 9, raw: 3, colours: [[45, 0.8, 0.6]], made: 0, qty: 2 };
+  let r = S.eat(s, 0); assert.ok(r.ok, r.msg); assert.equal(s.inventory.slots[0].qty, 1); assert.ok(s.thirst > 40 && s.hunger > 50, 'a drink and a bite'); assert.ok(Math.abs(F.fx(s, 'tipsy') - D.power.session) < 1e-9, 'tipsy by strength');
+  r = S.eat(s, 0); assert.ok(r.ok, r.msg); assert.ok(Math.abs(F.fx(s, 'tipsy') - 2 * D.power.session) < 1e-9, 'the second adds'); s.inventory.slots[0] = { kind: 'ale', qty: 1 }; s.thirst = 40; S.eat(s, 0); assert.ok(Math.abs(F.fx(s, 'tipsy') - (2 * D.power.session + D.mug)) < 1e-9, 'the bar\'s mug adds the same way');
+  s.inventory.slots[1] = { kind: 'cask', dish: 'ale', name: 'Bitter amber ale of Barley', each: 10, bottles: 7, strength: 'session', colour: 'amber', word: 'Bitter', colours: [[30, 0.85, 0.45]], grade: 2, raw: 4, made: 0, qty: 1, shelvedAt: 0, aged: 5 };
+  r = CR.sellCask(s, 1); assert.ok(r.ok, r.msg); assert.equal(s.money, r2(100 + 7 * r2(10 * CONFIG.brew.cask.peakMult) * CONFIG.brew.bar.mult)); assert.equal(s.inventory.slots[1], null); assert.equal(s.kitchen.sold.ale, 7, 'counted for mastery'); assert.ok(!CR.sellCask(s, 0).ok, 'not a cask');
+  assert.ok(game.includes("this.tipsyA = Math.max(-1.3, Math.min(1.3, (this.tipsyA || 0) + (Math.random() - 0.5) * dt * (2 + tp)));") && game.includes('tp >= D.stumbleAt') && !game.includes('Math.sin(performance.now() / 240) * 0.5'), 'random, not a sine'); assert.ok(coop.includes("'buyAle', 'sellCask',"), 'a guest can sell');
+});
 await test('Build 651: a cask from the copper with yeast, conditioned on a cave shelf, off as bottles worth more', async () => {
   const s = newFarm(55), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, barley = mk('barley'), B = CONFIG.brew;
   const w = s.world, T = (x, y) => w.tiles[y * w.w + x]; let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2].every(dx => { const t = T(x + dx, y); return t && isOwnedFarmland(w, x + dx, y) && !t.obj; })) at = { x, y };

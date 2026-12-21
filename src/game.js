@@ -1444,7 +1444,10 @@ export class Game {
     const hic = !!this.hicStop && performance.now() < this.hicStop;   // Build 507: mid-hiccup: the keys do nothing, the jolt moves you
     let dx = hic ? 0 : (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
     let dy = hic ? 0 : (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
-    if ((dx || dy) && fx(this.state, 'tipsy')) { const w = Math.sin(performance.now() / 240) * 0.5, ox = dx; dx += -dy * w; dy += ox * w; }   // Build 545: tipsy: the feet wander
+    { const tp = fx(this.state, 'tipsy'); if (tp) {   // Build 545: tipsy: the feet wander (652, Cillian: random: a drifting sway, stronger with every drink, and a stumble now and then past two)
+      const D = CONFIG.brew.drink; this.tipsyA = Math.max(-1.3, Math.min(1.3, (this.tipsyA || 0) + (Math.random() - 0.5) * dt * (2 + tp))); if (Math.random() < dt * 0.4) this.tipsyA *= 0.6;
+      if ((dx || dy)) { const w = this.tipsyA * (0.25 + 0.2 * Math.min(4, tp)), ox = dx; dx += -dy * w; dy += ox * w; }
+      if (tp >= D.stumbleAt && (dx || dy) && Math.random() < dt * D.stumble * (tp - D.stumbleAt + 1) && !(this.hicStop > performance.now())) { const Q = CONFIG.food.quirks; this.hicStop = performance.now() + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; } } else this.tipsyA = 0; }
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
     const V = this.coop?.visiting, F0 = this.state.forklift, B0 = this.state.barrow, fork = V ? !!F0 && F0.by === this.coop.slot : !!F0?.mounted, barrowOn = V ? !!B0 && B0.by === this.coop.slot : !!B0?.held, wheels = fork || barrowOn;   // Build 281/287: a guest drives only what they drive, never the host's wheels
     if (p.sit === 'bed') { if (!dx && !dy) return; p.sit = null; p.y += 0.8; this.coop?.wakeVote(); }   // Build 286: a guest gets up off the porch step

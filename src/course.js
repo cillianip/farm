@@ -6,6 +6,10 @@
 import { ensureMarket } from './market.js';
 import { hashString } from './rng.js';
 import { addItem, hasRoom } from './items.js';
+import { CONFIG } from './config.js';   // Build 652
+import { isCask, caskWorth } from './brewing.js';   // Build 652: the bar buys casks
+import { earn } from './economy.js';
+import { noteVan } from './ladder.js';
 
 const fail = msg => ({ ok: false, msg });
 // Build 487: two rooms. The CONCOURSE is indoors, through the stadium's front on the square: the odds board on the back
@@ -101,5 +105,11 @@ const RIDERS = ['Mind the bend, farmer.', 'Nice horse. Shame about the rider.', 
 export function buyAle(state) {
   const A = COURSE.ale, it = { kind: 'ale', qty: 1 }; if (state.money < A.price) return fail(`A mug of ale is $${A.price}`); if (!hasRoom(state.inventory, it)) return fail('No pocket free');
   state.money = Math.round((state.money - A.price) * 100) / 100; addItem(state.inventory, it); return { ok: true, msg: '', float: `-$${A.price}` };
+}
+// Build 652: a cask of your ale sold to the bar, at `bar.mult` × what its bottles are worth as it stands
+export function sellCask(state, slotIndex) {
+  const it = state.inventory.slots[slotIndex]; if (!isCask(it)) return fail('Bring a cask of ale'); const B = CONFIG.brew.bar, price = Math.round(it.bottles * caskWorth(state, it) * B.mult * 100) / 100;
+  state.money = Math.round((state.money + price) * 100) / 100; earn(state, 'kitchen', price); noteVan(state, 'ale', it.grade, it.bottles); it.qty--; if (!it.qty) state.inventory.slots[slotIndex] = null;
+  return { ok: true, msg: `The bar takes the cask of ${it.name}: ${it.bottles} bottles' worth and more, $${price}`, float: `+$${price}` };
 }
 export const gateTalk = (key, riderName) => [{ who: 'THE STARTER', line: STARTER[hashString(key + 's') % STARTER.length] }, { who: (riderName || 'A RIDER').toUpperCase(), line: RIDERS[hashString(key + 'r') % RIDERS.length] }];

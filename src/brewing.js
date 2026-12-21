@@ -13,6 +13,7 @@ import { labelOf } from './kitchen.js';
 import { masteryMult, masteryTier } from './ladder.js';
 
 export const isCask = it => it?.kind === 'cask';
+export const tipsyNow = state => { const e = state.effects?.tipsy; return e && e.until > state.minutes ? e.power : 0; };   // Build 652: what is on you, for the next drink to add to
 
 const B = () => CONFIG.brew;
 const fail = msg => ({ ok: false, msg });
@@ -87,11 +88,11 @@ export const caskWords = (state, c) => { const d = caskDays(state, c), P = caskP
 // off the shelf: the bottles, priced at what it conditioned to
 export function caskOff(state, c) {
   const d = caskDays(state, c), K = B().cask, word = d < K.flatDays ? 'flat' : d >= caskPeak(c) ? 'conditioned' : 'young';
-  return { kind: 'dish', dish: 'ale', name: `${c.name} (${word})`, grade: d < K.flatDays ? 1 : c.grade, each: r2(caskWorth(state, c) * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: c.raw, colours: c.colours, label: labelOf(state), made: Math.round(state.minutes), qty: c.bottles };
+  return { kind: 'dish', dish: 'ale', name: `${c.name} (${word})`, grade: d < K.flatDays ? 1 : c.grade, strength: c.strength, each: r2(caskWorth(state, c) * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: c.raw, colours: c.colours, label: labelOf(state), made: Math.round(state.minutes), qty: c.bottles };
 }
 export function takeBottles(state, x, y) {
   const o = at(state, x, y, 'copper'); if (!o) return fail(''); if (!o.wort) return fail('Nothing in it'); if (!o.done) return fail('Still on the boil: stop it first'); if (!inReach(state, x, y)) return fail('Too far');
-  const A = aleOf(state, o), it = { kind: 'dish', dish: 'ale', name: `${A.name} (green)`, grade: A.grade, each: r2(A.each * B().cask.green * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: A.raw, colours: A.colours, label: labelOf(state), made: Math.round(state.minutes), qty: A.bottles };
+  const A = aleOf(state, o), it = { kind: 'dish', dish: 'ale', name: `${A.name} (green)`, grade: A.grade, strength: A.strength, each: r2(A.each * B().cask.green * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: A.raw, colours: A.colours, label: labelOf(state), made: Math.round(state.minutes), qty: A.bottles };
   const left = addItem(state.inventory, it); if (left === A.bottles) return fail('No pocket free for the bottles'); if (left) addItem(state.chest, { ...it, qty: left });
   o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `${A.bottles} bottles of ${A.name}, green: a cask in the cave would have made more of it${left ? `; ${left} to the porch chest` : ''}`, float: `+${A.bottles} ale` };
 }
