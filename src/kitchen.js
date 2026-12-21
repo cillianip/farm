@@ -159,6 +159,7 @@ export function textureScore(v) { const [lo, hi] = K().setBand; if (v >= lo && v
 // Dish types. target: the taste it wants, each a [low, high] band; weight: how much each matters; cap: the most its
 // grade can multiply (simple dishes stop low; complex ones, later, go higher)
 export const DISHES = {
+  ale: { name: 'Ale', jar: 'bottle', perJar: 1, cap: 0, target: { sweet: [0, 1], tart: [0, 1], earthy: [0, 1], green: [0, 1], heat: [0, 1], floral: [0, 1], body: [0, 1], tropical: [0, 1], citrus: [0, 1], herby: [0, 1], nutty: [0, 1] }, weight: { sweet: 0, tart: 0, earthy: 0, green: 0, heat: 0, floral: 0, body: 0, tropical: 0, citrus: 0, herby: 0, nutty: 0 } },   // Build 650: bottled from the copper, never from the pot
   jam: { name: 'Jam', jar: 'jar', perJar: 2, cap: 3,
     target: { sweet: [0.62, 1.1], tart: [0.2, 0.5], earthy: [0, 0.12], green: [0, 0.15], heat: [0, 0.15], floral: [0, 0.3], body: [0, 1], tropical: [0, 1], citrus: [0, 1], herby: [0, 0.08], nutty: [0, 0.05] },
     weight: { sweet: 1.4, tart: 0.8, earthy: 1.2, green: 1.2, heat: 0.6, floral: 0.4, body: 0, tropical: 0, citrus: 0, herby: 0.6, nutty: 0.8 } },

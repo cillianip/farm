@@ -363,6 +363,40 @@ export function iceTruckSprite(open = true, server = false, frame = 0) {
 export const iceTruckIcon = () => { const c = iceTruckSprite(true, false, 0), n = 64; return sprite('icetruck-icon2', n, n, (P, ctx) => ctx.drawImage(c, 0, 10)); };
 // Build 363: the butter churn (16×24): an oak barrel on a stand, bound with iron, a crank on its side turned by a small
 // motor; `milk` shows at the bung, `made` a block on the board beside it, `frame` turns the crank
+// Build 650: the brewery. The mash tun, a wide oak tub with iron bands and a tap, steam when it mashes; the copper, a
+// bellied kettle in copper with a lid and a tap, a flame under it and bubbles when it boils; a bottle of ale with a label
+export function tunSprite(malt = false, wort = false, mashing = false, frame = 0) {
+  return sprite(`mashtun${malt ? 1 : 0}${wort ? 1 : 0}${mashing ? frame % 4 : 9}`, 16, 24, P => {
+    const w = '#8a5e32', wl = '#b8884e', wd = '#5e3d1e', iron = '#4a4e58', ironHi = '#7d8494';
+    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)'); P.rect(2, 19, 2, 3, wd); P.rect(12, 19, 2, 3, wd);   // the feet
+    P.rect(1, 8, 14, 11, w); P.rect(1, 8, 1, 11, wd); P.rect(14, 8, 1, 11, wd); P.rect(3, 8, 2, 11, wl); P.rect(11, 8, 2, 11, wd); for (const x of [5, 8]) P.rect(x, 8, 1, 11, wd);   // the staves
+    for (const y of [10, 16]) { P.rect(1, y, 14, 1, iron); P.px(3, y, ironHi); } P.rect(0, 7, 16, 1, wd); P.rect(1, 6, 14, 1, wl);   // the bands and the rim
+    P.rect(1, 6, 14, 1, malt || wort ? (wort ? '#c9962e' : '#d9c48a') : '#3a2a16'); if (malt && !wort) { P.rect(2, 5, 12, 1, '#e8d8a8'); P.px(4, 4, '#e8d8a8'); P.px(9, 4, '#e8d8a8'); }   // what is in it: malt heaped, or the wort's gold
+    P.rect(13, 14, 2, 2, iron); P.px(15, 15, ironHi);   // the tap
+    if (mashing) { const k = frame % 4; P.px(5 + k, 3 - (k % 2), '#f0f0f0'); P.px(9 - k, 2 + (k % 2), '#d8d8d8'); P.px(7, 1, '#eeeeee'); }   // steam
+  }, 'own');
+}
+export function copperSprite(wort = false, boiling = false, done = false, frame = 0) {
+  return sprite(`copper${wort ? 1 : 0}${boiling ? frame % 4 : 9}${done ? 1 : 0}`, 16, 24, P => {
+    const cu = '#b5652c', cuHi = '#e08c48', cuLo = '#7a3f18', iron = '#4a4e58', brick = '#8a4a3a', brickLo = '#5e3024';
+    P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)'); P.rect(2, 17, 12, 5, brick); P.rect(2, 17, 12, 1, '#a65d48'); for (const y of [19, 21]) P.rect(2, y, 12, 1, brickLo); P.rect(6, 18, 4, 3, '#2a1a12');   // the brick hearth and its mouth
+    P.rect(2, 8, 12, 9, cu); P.rect(3, 7, 10, 1, cu); P.rect(1, 10, 1, 6, cuLo); P.rect(14, 10, 1, 6, cuLo); P.rect(2, 16, 12, 1, cuLo); P.rect(3, 9, 2, 6, cuHi); P.rect(11, 9, 2, 7, cuLo); P.px(4, 8, '#f3b078');   // the belly, lit from the left
+    P.rect(4, 5, 8, 2, cuLo); P.rect(5, 4, 6, 1, cu); P.rect(7, 3, 2, 1, iron);   // the lid and its knob
+    P.rect(13, 12, 2, 2, iron); P.px(15, 13, '#7d8494');   // the tap
+    if (boiling) { const k = frame % 4, fl = ['#ffd24a', '#ff9a2e', '#ffd24a', '#ff6a2e'][k]; P.rect(7, 19 + (k % 2), 2, 2 - (k % 2), fl); P.px(6, 20, '#ff6a2e'); P.px(9, 20, '#ff6a2e'); P.px(5 + k, 2, '#f0f0f0'); P.px(10 - k, 1 + (k % 2), '#e0e0e0'); }   // the flame and the steam
+    else if (done || wort) { P.rect(6, 19, 4, 1, '#5a3a2a'); }   // the embers out
+  }, 'own');
+}
+export function aleBottleIcon(colours = null) {
+  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45];
+  return sprite(`alebottle${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 16, 16, P => {
+    const g = hsl(h, sa, Math.min(0.5, li)), gHi = hsl(h, sa, Math.min(0.72, li + 0.22)), gLo = hsl(h, sa, Math.max(0.1, li - 0.18));
+    P.rect(5, 6, 6, 9, g); P.rect(6, 4, 4, 2, g); P.rect(6, 2, 4, 2, '#3b2314'); P.rect(6, 1, 4, 1, '#f6c453');   // the body, the neck, the cap
+    P.rect(5, 6, 1, 9, gLo); P.rect(6, 7, 1, 7, gHi); P.rect(10, 6, 1, 9, gLo);
+    P.rect(6, 9, 4, 3, '#f3ead8'); P.px(7, 10, '#3b2314'); P.px(8, 10, '#3b2314');   // the label
+    P.rect(4, 15, 8, 1, 'rgba(30,20,10,0.2)');
+  }, 'own');
+}
 export function churnSprite(milk = false, made = false, frame = 0) {
   return sprite(`churn${milk ? 1 : 0}${made ? 1 : 0}:${frame % 4}`, 16, 24, P => {
     const w = '#9a6a3a', wl = '#c08a50', wd = '#6a4522', iron = '#4a4e58', ironHi = '#7d8494';
@@ -871,6 +905,8 @@ export function drawPiesOnBoard(ctx, pie) {
 }
 // each bakery station as it stands, for the world, your arms and its panel
 export function bakeryLook(S, state, o, frame = 0) {
+  if (o.kind === 'mashtun') return tunSprite(!!o.malt?.length, !!o.wort, !o.off && !!o.malt?.length && (o.prog || 0) > 0, frame);   // Build 650
+  if (o.kind === 'copper') return copperSprite(!!o.wort, !!o.wort && !o.done && !o.off, !!o.done, frame);
   if (o.kind === 'kettle') return kettleSprite(o.pot?.length ? S.potColour(state, o) : null, o.done > 0, frame % 4);   // Build 254
   if (o.kind === 'stockpot') return stockpotSprite(o.pot?.length ? S.soupColours(state, o.pot)[0] : null, S.potStarted(o) && !o.need && !o.off, frame % 4);   // Build 263
   if (o.kind === 'chopper') return chopperSprite(o.box?.[0] ? S.choppedItem(state, o.box[0].species, 0, 1).colours[0] : null, o.box?.length && !o.need && !o.off ? frame % 4 : 0);   // Build 256
@@ -904,11 +940,12 @@ export function kitchenIcon(it) {
     case 'butter': return butterIcon();   // Build 363
     case 'bpaper': return bpaperIcon();
     case 'churn': return square('churn', churnSprite(true, true, 0));
+    case 'mashtun': return square('mashtun', tunSprite(true, false, false, 0));   /* Build 650 */ case 'copper': return square('copper', copperSprite(true, false, false, 0));
     case 'cheesevat': return square('cheesevat', cheeseVatSprite('milk', 0, 0));   // Build 436
     case 'icemachine': return square('icemachine', iceMachineSprite('mix', [340, 0.6, 0.6], 0));   // Build 450
     case 'icetruck': return iceTruckIcon();   // Build 451
     case 'cshelf': return square('cshelf', cshelfSprite(['hard', null, 'soft']));   // Build 438
-    case 'dish': return it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(wheelLookOf(it)) : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours, it.tops) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours, it.tops);
+    case 'dish': return it.dish === 'ale' ? aleBottleIcon(it.colours) : it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(wheelLookOf(it)) : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours, it.tops) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours, it.tops);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262
     case 'blender': return blenderIcon();   // Build 266

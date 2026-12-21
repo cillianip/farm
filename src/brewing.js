@@ -1,0 +1,78 @@
+// Build 650: brewing, build one of four (the plan agreed 21 Dec: brewing after the 101). Malt is a grain dried in the dryer.
+// The mash tun on the kitchen floor takes malt and water from the can and, with power, mashes them into wort over `mins`.
+// The wort is poured into the copper, hops go in, and it boils: how long it boils sets the colour (pale, amber, stout), how
+// much malt went in sets the strength (small beer, ale, strong ale), the hops set the bitterness word. Stopped, it is
+// bottled straight from the copper: a dish the van takes. Build two: casks that condition in the cave. Build three: the
+// bar buys casks, and drinking your own gives a random wander. Build four: the card, the 101 and polish.
+import { CONFIG } from './config.js';
+import { tileAt } from './world.js';
+import { addItem, removeFromSlot } from './items.js';
+import { objTiles, machinePowered, inReach } from './sim.js';
+import { salePrice } from './economy.js';
+import { labelOf } from './kitchen.js';
+import { masteryMult, masteryTier } from './ladder.js';
+
+const B = () => CONFIG.brew;
+const fail = msg => ({ ok: false, msg });
+const sum = list => (list || []).reduce((a, it) => a + it.qty, 0), r2 = v => Math.round(v * 100) / 100;
+export const tunTiles = state => objTiles(state, 'mashtun');
+export const copperTiles = state => objTiles(state, 'copper');
+export const tunMalt = o => sum(o?.malt);
+export const copperHopsIn = o => sum(o?.hops);
+export const isMalt = (state, it) => it?.kind === 'product' && it.product === 'dried' && state.species[it.species]?.genome?.family === 'grain';
+export const isHops = (state, it) => it?.kind === 'crop' && state.species[it.species]?.name === 'Hops' && !state.species[it.species]?.parents?.length;
+const at = (state, x, y, kind) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === kind ? o : null; };
+
+// malt in by hand, water from the can
+export function tunLoad(state, x, y, slotIndex, n = Infinity) {
+  const o = at(state, x, y, 'mashtun'), it = state.inventory.slots[slotIndex]; if (!o) return fail('');
+  if (!isMalt(state, it)) return fail('Malt goes in the tun: a grain dried in the dryer'); if (o.wort) return fail('Pour the wort into the copper first'); if (!inReach(state, x, y)) return fail('Too far');
+  const room = B().tun.holds - tunMalt(o); if (room <= 0) return fail(`The tun holds ${B().tun.holds} malt`);
+  const take = Math.min(n, it.qty, room); removeFromSlot(state.inventory, slotIndex, take); o.malt = o.malt || [];
+  const h = o.malt.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += take; else o.malt.push({ species: it.species, q: it.q || 0, qty: take });
+  return { ok: true, msg: '', float: `+${take} malt` };
+}
+export function tunWater(state, x, y) {
+  const o = at(state, x, y, 'mashtun'); if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far'); if (o.wort) return fail('Pour the wort into the copper first');
+  if ((o.water || 0) >= B().tun.water) return fail('Full of water'); if ((state.can?.water || 0) <= 0) return fail('The can is empty. Fill it at the well.');
+  state.can.water--; o.water = (o.water || 0) + 1; return { ok: true, msg: '', float: 'Water in' };
+}
+// the tick: the tun mashes with power; the copper boils with power
+export function brewTick(state, dtMinutes) {
+  const T = B().tun;
+  for (const { x, y, t } of tunTiles(state)) { const o = t.obj, ready = tunMalt(o) >= T.per && (o.water || 0) >= T.water; if (o.off || o.wort || !ready || !machinePowered(state, x, y)) { if (!ready) o.prog = 0; continue; }
+    o.prog = (o.prog || 0) + dtMinutes; if (o.prog < T.mins) continue; o.prog = 0;
+    const lead = o.malt.slice().sort((a, b) => b.qty - a.qty)[0]; o.wort = { species: lead.species, q: Math.min(...o.malt.map(m => m.q || 0)), units: tunMalt(o) }; o.malt = []; o.water = 0; }
+  for (const { x, y, t } of copperTiles(state)) { const o = t.obj; if (o.off || !o.wort || o.done || !machinePowered(state, x, y)) continue; o.boil = (o.boil || 0) + dtMinutes; }
+}
+// the wort into the nearest copper with room
+export function tunPour(state, x, y) {
+  const o = at(state, x, y, 'mashtun'); if (!o) return fail(''); if (!o.wort) return fail('Nothing mashed yet'); if (!inReach(state, x, y)) return fail('Too far');
+  const K = copperTiles(state).map(c => ({ ...c, d: Math.hypot(c.x - x, c.y - y) })).filter(c => !c.t.obj.wort).sort((a, b) => a.d - b.d)[0]; if (!K) return fail('No copper with room: bottle what is in it first');
+  Object.assign(K.t.obj, { wort: o.wort, boil: 0, hops: [], done: false }); o.wort = null; return { ok: true, msg: 'The wort is in the copper', float: 'Poured' };
+}
+export function copperHops(state, x, y, slotIndex, n = 1) {
+  const o = at(state, x, y, 'copper'), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!isHops(state, it)) return fail('Hops go in the copper'); if (!o.wort) return fail('Wort first: the tun mashes it'); if (o.done) return fail('Boiled: take the bottles'); if (!inReach(state, x, y)) return fail('Too far');
+  const room = B().copper.hops - copperHopsIn(o); if (room <= 0) return fail(`The copper takes ${B().copper.hops} hops`); const take = Math.min(n, it.qty, room); removeFromSlot(state.inventory, slotIndex, take); o.hops = o.hops || [];
+  const h = o.hops.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += take; else o.hops.push({ species: it.species, q: it.q || 0, qty: take }); return { ok: true, msg: '', float: `+${take} hops` };
+}
+export const colourOf = o => (o?.boil || 0) < B().copper.pale ? 'pale' : (o?.boil || 0) < B().copper.amber ? 'amber' : 'stout';
+export const strengthOf = w => (w?.units || 0) >= B().copper.strong ? 'strong' : (w?.units || 0) >= B().copper.session ? 'session' : 'small';
+export const hopWord = o => { const n = copperHopsIn(o); return n >= B().copper.hops ? 'Bitter' : n >= 3 ? 'Hoppy' : n ? 'Mild' : 'Flat'; };
+export function copperStop(state, x, y) {
+  const o = at(state, x, y, 'copper'); if (!o) return fail(''); if (!o.wort) return fail('Nothing in it'); if (o.done) return fail('Boiled: take the bottles'); if (!inReach(state, x, y)) return fail('Too far');
+  if ((o.boil || 0) < B().copper.minBoil) return fail(`Not boiled yet: give it ${B().copper.minBoil} minutes`); o.done = true; return { ok: true, msg: '', float: 'Off the boil' };
+}
+// what the copper holds, as the bottles it would give
+export function aleOf(state, o) {
+  const K = B().copper, w = o.wort; if (!w) return null; const sp = state.species[w.species], grain = salePrice(state, { species: w.species, q: w.q || 0, product: 'dried' }), colour = colourOf(o), strength = strengthOf(w), hops = copperHopsIn(o), word = hopWord(o);
+  const bottles = Math.max(1, Math.round(w.units / K.perBottle)), base = grain * K.perBottle, each = r2(base * K.mult * K.strengthMult[strength] * (1 + K.hopBonus * hops) * (hops ? 1 : K.flat));
+  const kind = strength === 'strong' ? 'strong ale' : strength === 'small' ? 'small beer' : 'ale', name = `${word} ${colour} ${kind} of ${sp?.name || 'grain'}`, colours = [K.colours[colour]], grade = !hops ? 1 : strength === 'strong' ? 3 : 2;
+  return { bottles, each, name, colours, grade, raw: r2(base), colour, strength, word, hops };
+}
+export function takeBottles(state, x, y) {
+  const o = at(state, x, y, 'copper'); if (!o) return fail(''); if (!o.wort) return fail('Nothing in it'); if (!o.done) return fail('Still on the boil: stop it first'); if (!inReach(state, x, y)) return fail('Too far');
+  const A = aleOf(state, o), it = { kind: 'dish', dish: 'ale', name: A.name, grade: A.grade, each: r2(A.each * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: A.raw, colours: A.colours, label: labelOf(state), made: Math.round(state.minutes), qty: A.bottles };
+  const left = addItem(state.inventory, it); if (left === A.bottles) return fail('No pocket free for the bottles'); if (left) addItem(state.chest, { ...it, qty: left });
+  o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `${A.bottles} bottles of ${A.name}${left ? `, ${left} to the porch chest` : ''}`, float: `+${A.bottles} ale` };
+}

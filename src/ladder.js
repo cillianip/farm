@@ -6,7 +6,7 @@ import { objTiles } from './sim.js';
 
 const K = () => CONFIG.kitchen;
 export const GOOD = 2;   // the grade that counts
-export const dishType = dish => dish === 'jam' || dish === 'soup' || dish === 'pie' || dish === 'butter' || dish === 'cheese' || dish === 'icecream' ? dish : 'bread';   // Build 363: butter is its own; 612: cheese and ice cream theirs
+export const dishType = dish => dish === 'jam' || dish === 'soup' || dish === 'pie' || dish === 'butter' || dish === 'cheese' || dish === 'icecream' || dish === 'ale' ? dish : 'bread';   // 650: ale too   // Build 363: butter is its own; 612: cheese and ice cream theirs
 export const soldOf = (state, type) => type === 'icecream' ? (state.icecream?.sold || 0) : (state.kitchen?.sold?.[type] || 0);   // 612: ice cream counts the tubs its truck and store sold
 // Build 612 (Cillian): mastery. The sold count of a dish earns a standing multiplier on every one made from then on, by tiers,
 // never lost; the grade is this jar, mastery is you. Applied to `each` when the dish is made, so it flows through the van, the
@@ -21,7 +21,7 @@ const metNeed = (state, R) => !R.need || Object.entries(R.need).every(([t, n]) =
 // open: its things can be ordered. ready: its need is met but its fee isn't paid
 export function rungState(state, R) { if (!state.kitchen?.on) return 'shut'; if (state.kitchen.all || state.kitchen.rungs?.[R.id] && (R.fee || !R.need || state.kitchen.rungs[R.id] === true)) return 'open'; if (!metNeed(state, R)) return 'shut'; return R.fee && !state.kitchen.rungs?.[R.id] ? 'ready' : 'open'; }
 export const rungOf = id => rungs().find(R => R.items.includes(id)) || null;
-const typeWord = { jam: 'jars of jam', bread: 'bags of bread', soup: 'tubs of soup', pie: 'pies' };
+const typeWord = { jam: 'jars of jam', bread: 'bags of bread', soup: 'tubs of soup', pie: 'pies', ale: 'bottles of ale' };
 export const needWords = (state, R) => Object.entries(R.need || {}).map(([t, n]) => `${n} ${typeWord[t]} sold at Good or better and at full price (${Math.min(n, soldOf(state, t))} so far)`).join(', ');
 // why a thing can't be ordered yet, or null
 export function rungBlock(state, id) { const R = rungOf(id); if (!R) return null; const st = rungState(state, R); return st === 'open' ? null : st === 'ready' ? `Open ${R.name} first` : `Needs ${needWords(state, R)}`; }
