@@ -134,16 +134,15 @@ CARDS.cheese = { hand: { nodes: [
 // Build 653: ale, brewing's card (the plan of 21 Dec, build four): grain to malt, the mash, the boil with hops, a cask with yeast, the cave, the bottles, the van and the bar
 const AMBER = [30, 0.85, 0.45];
 CARDS.ale = { hand: { nodes: [
-  { x: 34, y: 88, label: 'Grain', art: () => crop('barley'), face: [8, 8], tip: 'Barley, wheat, oats or corn. Dried in the dryer it is malt.' },
+  { x: 34, y: 88, label: 'Grain', art: () => crop('barley'), tip: 'Barley, wheat, oats or corn. Dried in the dryer it is malt.' },
   { x: 102, y: 88, label: 'Malt', art: () => stationIcon('dryer'), tip: 'The dryer, on power: a grain in, malt out.' },
   { x: 170, y: 88, label: 'Mash', art: f => tunSprite(true, false, true, f), add: [[drop, '']], clock: true, tip: 'Eight malt or more and two pours of water; with power, wort in ninety minutes.' },
-  { x: 238, y: 88, label: 'Boil', art: f => copperSprite(true, true, false, f), add: [[() => crop('hops'), '']], steam: true, meter: true, tip: 'Pour the wort in, hops in. Pale, amber or stout by how long it boils; more malt, stronger.' },
+  { x: 238, y: 88, label: 'Boil', art: f => copperSprite(true, true, false, f), add: [[() => crop('hops'), 'HOPS']], steam: true, meter: true, tip: 'Pour the wort in, and hops, the cones of a tall bine from the brewery\'s seeds. Pale, amber or stout by how long it boils; more malt, stronger.' },
   { x: 306, y: 88, label: 'Cask', art: () => caskIcon([AMBER]), add: [[yeastIcon, '']], tip: 'A spoon of yeast fills a cask. Or bottle it green now, at seventy percent.' },
   { x: 306, y: 166, label: 'Cave', art: () => cshelfSprite([{ look: 'cask', colour: 'amber' }, null, null]), clock: true, tip: 'On a cave shelf it conditions: small beer in three days, ale in five, strong ale in eight.' },
-  { x: 222, y: 166, label: 'Bottles', big: true, art: () => aleBottleIcon([AMBER]), face: [8, 11], tip: 'Off the shelf as bottles, worth more. Drink one and you wander.' },
-  { x: 140, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van takes the bottles; the racecourse bar buys whole casks.' },
-  { x: 54, y: 166, label: 'Hops', opt: true, art: () => crop('hops'), tip: 'A tall bine from the brewery\'s seeds, regrowing. Cones for the copper.' }],
-  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [8, 3, 1]] } };
+  { x: 222, y: 166, label: 'Bottles', big: true, art: () => aleBottleIcon([AMBER]), tip: 'Off the shelf as bottles, worth more. Drink one and you wander.' },
+  { x: 140, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van takes the bottles; the racecourse bar buys whole casks.' }],
+  edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]] } };   /* 654: no hops plate (Cillian: its long arrow was not clear): the cone on the boil's plate says where the hops go; no faces */
 export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie'], ['butter', 'Butter'], ['cheese', 'Cheese'], ['ale', 'Ale']];
 // Build 339: how the farm runs itself, for a beginner: water, power, picking and sowing, on the same cards as the kitchen's
 const fit = (key, img) => { if (!SP['fit:' + key]) { const [c, x] = makeCanvas(16, 16), k = Math.min(16 / img.width, 16 / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k); x.imageSmoothingEnabled = false; x.drawImage(img, Math.round((16 - w) / 2), 16 - h, w, h); SP['fit:' + key] = c; } return SP['fit:' + key]; };

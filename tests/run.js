@@ -5509,9 +5509,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 654: hops by hand; the card\'s hops under the boil; the Farm 101 button beside the ?', async () => {
+  const D = await import('../src/render/drawn.js'), H = await import('../src/render/howto.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const hp = D.DRAWN.hops; assert.ok(hp); for (const k of ['young', 'bare', 'unripe', 'ripe', 'fruit', 'fruitUnripe']) { assert.ok(hp[k]?.rows?.length === 16 && hp[k].rows.every(r => r.length === 16), k); for (const r of hp[k].rows) for (const ch of r) if (ch !== '.') assert.ok(hp[k].pal[ch], `${k}: ${ch}`); }
+  const card = H.howCard('ale', 'hand'), boil = card.nodes[3]; assert.equal(card.nodes.length, 8); assert.ok(boil.add?.[0]?.[1] === 'HOPS', 'the hops go in at the boil'); assert.ok(!card.nodes.some(n => n.face), 'no faces');
+  assert.ok(ui.includes("el('button', null, 'Farm 101'); b.id = 'panel-101';") && css.includes('#panel-101 { min-height: 22px; width: auto; padding: 0 8px; font-size: 8px; margin-left: auto;'), 'the button');
+});
 await test('Build 653: the Ale how-to card; the brewery\'s stations and rung point at it', async () => {
   const H = await import('../src/render/howto.js'), L = await import('../src/ladder.js');
-  assert.ok(H.HOW_DISHES.some(([k, w]) => k === 'ale' && w === 'Ale'), 'in the list'); const card = H.howCard('ale', 'hand'); assert.ok(card && card.nodes.length === 9 && card.nodes.map(n => n.label).join(',') === 'Grain,Malt,Mash,Boil,Cask,Cave,Bottles,Sell,Hops', 'the card'); assert.ok(!H.howCard('ale', 'machine'), 'by hand only');
+  assert.ok(H.HOW_DISHES.some(([k, w]) => k === 'ale' && w === 'Ale'), 'in the list'); const card = H.howCard('ale', 'hand'); assert.ok(card && card.nodes.length === 8 && card.nodes.map(n => n.label).join(',') === 'Grain,Malt,Mash,Boil,Cask,Cave,Bottles,Sell', 'the card');   /* 654: the hops as a chip on the boil */ assert.ok(!H.howCard('ale', 'machine'), 'by hand only');
   assert.deepEqual(L.HOWTO.mashtun, ['ale', 'hand']); assert.deepEqual(L.HOWTO.copper, ['ale', 'hand']); assert.deepEqual(L.RUNG_CARD.brewery, ['ale', 'hand']);
 });
 await test('Build 652: the bar buys casks; a bottle makes you tipsy by strength, drinks adding up; the sway is random', async () => {
