@@ -5620,7 +5620,7 @@ await test('Build 643: bones keep; the fridge on line out on the farm, in the ca
 });
 await test('Build 642: the sign from the forklift; the forklift slows with its load; hens and cows calmer', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), hens = fs.readFileSync(new URL('../src/hens.js', import.meta.url), 'utf8'), cows = fs.readFileSync(new URL('../src/cows.js', import.meta.url), 'utf8');
-  assert.ok(game.includes("if (t?.t === 'roadsign') { const Rs = S.roadSignPos(s); if (this.near({ x: Rs.x, y: Rs.y, w: 1, h: 1 }, s.truck ? 4.6 : 3.2)) this.travelTo('market');"), 'the sign before the forks');
+  assert.ok(game.includes("if (t?.t === 'roadsign' || this.hit?.kind === 'roadsign') { const Rs = S.roadSignPos(s); if (this.near({ x: Rs.x, y: Rs.y, w: 1, h: 1 }, s.truck ? 4.6 : 3.2)) this.travelTo('market');"), 'the sign before the forks, by its board too');   /* 655 */
   const L = CONFIG.forklift.load; assert.deepEqual(L, { crate: 0.08, thing: 0.2, beast: 0.15, min: 0.5 }); assert.ok(game.includes('CONFIG.forklift.speed * this.forkLoad()') && game.includes("w += F.thing.kind === 'cattle' || F.thing.kind === 'horses' ? (F.thing.bs?.length || 1) * L.beast : L.thing; return Math.max(L.min, 1 - w);"), 'the load factor');
   assert.ok(hens.includes('const HEN_WALK = 0.55;') && cows.includes('const COW_WALK = 0.6;'), 'the calmer pace');   /* 643: hens a touch quicker */
 });
