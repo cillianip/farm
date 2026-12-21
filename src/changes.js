@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 645, lines: ["Hit by a snowball, a farmer is booped: a hop away from the thrower, no", "walking for a moment, and a surprised face"] },
   { build: 644, lines: ["Christmas has its own group in the catalogue, with the tree: a pile of presents", "to set on your grass, and snowballs, twenty to a pack: hold them and click the", "ground to throw one. It splats where it lands, on a friend too. Just for fun"] },
   { build: 643, lines: ["Bones keep for ever. With a coop or a barn the fridge is in the catalogue", "under Stations before the kitchen opens: it stands on a powered line tile on", "your grass. The Bring-it-home rows have their pictures, and any new row", "shows a parcel rather than nothing. Hens a touch quicker than last build"] },
   { build: 642, lines: ["The road sign works from the forklift, so it goes to the market with you and", "whatever is on its forks. A loaded forklift drives slower, by what it carries:", "empty is fastest, three cattle bring it down to a walk. Hens and cows walk", "at a calmer pace"] },

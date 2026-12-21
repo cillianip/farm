@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 644,
+  build: 645,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -475,7 +475,7 @@ export const CONFIG = {
   basket: { prices: [60], slots: [0, 3] },    // Build 605 (Cillian): one basket, 5 pockets to 8. Build 212: more pocket slots (kinds of thing at once), not bigger stacks
   barrow: { price: 120, slots: 6, stack: 48, speed: 0.75 },
   // Build 644: Christmas things, a look and a laugh: the presents stand on your grass; snowballs come twenty to a pack and fly `range` tiles
-  xmas: { presents: { name: 'Pile of presents', price: 120 }, snow: { name: 'Snowballs', pack: 20, price: 20, range: 7 } },
+  xmas: { presents: { name: 'Pile of presents', price: 120 }, snow: { name: 'Snowballs', pack: 20, price: 20, range: 7, boopMs: 700 } },   // 645: boopMs, how long a hit farmer staggers
   forklift: { price: 700, speed: 1.8, forks: 3, load: { crate: 0.08, thing: 0.2, beast: 0.15, min: 0.5 } },   // Build 642: `load`, how much of its pace each thing on the forks takes, never below `min`   // the forklift (Build 86): get on, drive fast, lift three crates at once, load the truck in one go   // the wheelbarrow: pushed along behind you, six stacks of 48, and you walk slower with it   // what you carry IS the hotbar: five pockets. Everything else lives in the chest.
   chest: { slots: 24, field: { price: 80, slots: 16, tiers: [{ name: 'Field chest', slots: 16, price: 80 }, { name: 'Large chest', slots: 32, price: 220 }, { name: 'Great chest', slots: 56, price: 500 }] } },   // field chests come in three sizes (Build 71); a belt can end at any of them   // the chest by the porch, and the field chests the catalogue sells: set anywhere on your land
 

@@ -5508,6 +5508,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 645: booped by a snowball', async () => {
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.equal(CONFIG.xmas.snow.boopMs, 700); assert.ok(game.includes("this.hicStop = now + CONFIG.xmas.snow.boopMs; this.hicKick = (p.x >= b.x0 ? 1 : -1) * Q.hicKick; this.emote = { id: 'wow', at: now,"), 'the hop, the dead keys, the face');
+});
 await test('Build 644: the pile of presents and the snowballs, in a Christmas group', async () => {
   const { catalog } = await import('../src/catalog.js'), F = await import('../src/festive.js'), fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
   const s = arm(newFarm(49)), W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x], fx = X + 2, fy = Y + 2; s.lifetime = 1e9;

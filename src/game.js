@@ -1580,7 +1580,7 @@ export class Game {
   tickSnow(dt) {
     if (!this.snowballs?.length && !this.snowSplats?.length) return; const now = performance.now();
     for (const b of this.snowballs || []) { b.t += dt; if (b.t >= b.dur && !b.done) { b.done = true; (this.snowSplats = this.snowSplats || []).push({ x: b.x1, y: b.y1, t: 0 }); this.sound.play('splat');
-      const hit = (x, y) => Math.hypot(x - b.x1, y - b.y1) < 0.8, p = this.state.player; this.snowHits = this.snowHits || new Map(); if (hit(p.x, p.y)) this.snowHits.set('me', now + 3000);
+      const hit = (x, y) => Math.hypot(x - b.x1, y - b.y1) < 0.8, p = this.state.player; this.snowHits = this.snowHits || new Map(); if (hit(p.x, p.y)) { this.snowHits.set('me', now + 3000); const Q = CONFIG.food.quirks; this.hicStop = now + CONFIG.xmas.snow.boopMs; this.hicKick = (p.x >= b.x0 ? 1 : -1) * Q.hicKick; this.emote = { id: 'wow', at: now, n: (this.emoteN = (this.emoteN || 0) + 1) }; }   /* Build 645: booped: a hop away from the thrower, the keys dead for a moment, a wow. Cillian */
       for (const P of this.coop?.peers?.values() || []) if (P.seen && hit(P.x, P.y)) this.snowHits.set(P.slot, now + 3000); } }
     this.snowballs = (this.snowballs || []).filter(b => !b.done); for (const q of this.snowSplats || []) q.t += dt; this.snowSplats = (this.snowSplats || []).filter(q => q.t < 4);
   }
