@@ -5508,13 +5508,20 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 647: Farm 101 chapters 6 to 9; the Settings grid', async () => {
+  const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const es = G.entries(); assert.ok(es.length >= 85, `${es.length} entries`); for (const id of ['sell', 'market', 'kitchen', 'animals']) assert.ok(es.filter(e => e.chapter === id).length >= 7, id);
+  for (const e of es) { assert.ok(e.lines.length >= 1 && e.lines.length <= 5, e.title); for (const l of e.lines) assert.ok(l.replace(/<[^>]+>/g, '').length <= 175, `${e.title}: a long line`); assert.ok(e.lines.some(l => /<b>/.test(l)), `${e.title}: nothing bold`); }
+  assert.ok(G.find('fox', es).some(e => e.title === 'Roosters, chicks and the fox') && G.find('bones', es).some(e => e.title === 'Shelf life'), 'found by a word'); assert.ok(es.find(e => e.title === 'Cows and the barn').lines[1].includes(`${CONFIG.cows.eats} grain a night`), 'numbers from the config');
+  assert.ok(ui.includes("const grid = el('div', 'set-grid');") && css.includes('.set-grid { display: grid; grid-template-columns: 1fr 1fr;'), 'the Settings grid');
+});
 await test('Build 646: Farm 101: the book, its search, chapters 1 to 5 short and true', async () => {
   const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   const es = G.entries(), ids = new Set(G.CHAPTERS.map(c => c.id)); assert.equal(G.CHAPTERS.length, 13); assert.ok(es.length >= 45, `${es.length} entries`);
   for (const e of es) { assert.ok(ids.has(e.chapter) && e.title && e.keys, e.title); assert.ok(e.lines.length >= 1 && e.lines.length <= 5, `${e.title}: ${e.lines.length} lines`); for (const l of e.lines) assert.ok(l.replace(/<[^>]+>/g, '').length <= 170, `${e.title}: a long line`); assert.ok(e.lines.some(l => /<b>/.test(l)), `${e.title}: nothing bold`); }
   for (const id of ['start', 'crops', 'water', 'power', 'auto']) assert.ok(es.filter(e => e.chapter === id).length >= 6, id);
   assert.ok(G.find('forklift', es).some(e => e.title === 'The forklift') && G.find('pressure head', es).some(e => e.title === 'Pressure') && G.find('zzzz', es).length === 0, 'the search'); assert.ok(es.find(e => e.title === 'Sprinklers').lines[1].includes(`reaches ${CONFIG.sprinkler.tiers[2].radius}`), 'numbers from the config');
-  assert.ok(ui.includes('  openGuide(chapter = null) {') && ui.includes("'Farm 101: how everything works'") && ui.includes("btn('Farm 101', 't-small', () => this.openGuide(), row);") && game.includes("else if (k === 'h' && (!this.ui.openPanel || this.ui.openPanel.key === 'guide')") && css.includes('#panel-box[data-key="guide"]'), 'the book, its buttons, the key');
+  assert.ok(ui.includes('  openGuide(chapter = null) {') && ui.includes("['Farm 101', 'primary', () => this.openGuide()]") && ui.includes("btn('Farm 101', 't-small', () => this.openGuide(), row);") && game.includes("else if (k === 'h' && (!this.ui.openPanel || this.ui.openPanel.key === 'guide')") && css.includes('#panel-box[data-key="guide"]'), 'the book, its buttons, the key');
 });
 await test('Build 645: booped by a snowball', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');

@@ -1157,3 +1157,5 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .g-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; font-size: 10px; } .g-head::before { content: '>'; color: var(--bark); font-size: 8px; } .g-entry.open .g-head::before { content: 'v'; } .g-head canvas { width: 20px; height: 20px; image-rendering: pixelated; flex: none; } .g-chapname { margin-left: auto; color: var(--mute2); font-size: 7px; }
 .g-line { padding: 0 10px 6px 26px; font-size: 8px; line-height: 1.9; color: #5a4632; } .g-line b { color: var(--ink); background: #f2dfa6; padding: 1px 3px; border-radius: 2px; }   /* the focus words on a band: the pixel font has no bold */
 .g-found { font-size: 8px; color: var(--mute2); margin-bottom: 4px; }
+/* Build 647: the Settings panel's books and help, one grid */
+.set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; } .set-grid button { width: 100%; box-sizing: border-box; margin: 0; min-height: 30px; }

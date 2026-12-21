@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 647, lines: ["Farm 101 grows four chapters: selling, the market, the kitchen, animals. The", "Settings panel's buttons sit in one tidy grid"] },
   { build: 646, lines: ["Farm 101: a book of how everything works, from Settings, the title screen or", "the H key. Type a word to find it. Five chapters so far: getting started,", "crops and breeding, water and weather, power, automation. Eight more to come"] },
   { build: 645, lines: ["Hit by a snowball, a farmer is booped: a hop away from the thrower, no", "walking for a moment, and a surprised face"] },
   { build: 644, lines: ["Christmas has its own group in the catalogue, with the tree: a pile of presents", "to set on your grass, and snowballs, twenty to a pack: hold them and click the", "ground to throw one. It splats where it lands, on a friend too. Just for fun"] },

@@ -3970,11 +3970,9 @@ export class UI {
     this.show('Settings', body => {
       // sound: three sliders and a mute, kept in the browser rather than the save
       const snd = g.sound, P = snd.prefs;
-      { const b = el('button', 'primary', 'Farm 101: how everything works'); b.onclick = () => this.openGuide(); body.appendChild(b); }   // Build 646
-      { const b = el('button', 'primary', 'Statistics'); b.onclick = () => this.openStats(); body.appendChild(b); }   // Build 202
-      { const b = el('button', 'primary', 'How the farm runs itself'); b.onclick = () => this.openHowTo('water', 'machine'); body.appendChild(b); }   // Build 339
-      { const b = el('button', null, 'Recent updates'); b.style.marginLeft = '6px'; b.onclick = () => this.openNews(CHANGES.slice(0, 6), true); body.appendChild(b); }   // Build 365
-      { const b = el('button', 'primary', g.coop?.visiting ? 'Co-op: leave' : 'Co-op (same Wi-Fi)'); b.onclick = () => this.openCoop(); body.appendChild(b); }   // Build 279
+      { const grid = el('div', 'set-grid');   // Build 647: one grid of equal buttons (Cillian: cramped)
+        for (const [label, cls, fn] of [['Farm 101', 'primary', () => this.openGuide()], ['Statistics', 'primary', () => this.openStats()], ['How the farm runs itself', 'primary', () => this.openHowTo('water', 'machine')], ['Recent updates', null, () => this.openNews(CHANGES.slice(0, 6), true)], [g.coop?.visiting ? 'Co-op: leave' : 'Co-op, same Wi-Fi', 'primary', () => this.openCoop()]]) { const b = el('button', cls, label); b.onclick = fn; grid.appendChild(b); }
+        body.appendChild(grid); }   // Build 646, 202, 339, 365, 279
       { const W = g.coop?.who() || []; if (W.length) { body.appendChild(el('div', 'pc-sec', `Playing now · ${W.length}`)); const PLACE = { farm: 'on the farm', road: 'on the road', square: 'at the market', hall: 'in the Exchange', butcher: 'at the butcher', cellar: 'in the Root Cellar', vault: 'in the Vault' };
         const list = el('div', 'who-list'); for (const P of W) { const r = el('div', 'who-row'), cv = document.createElement('canvas'); cv.width = 16; cv.height = 22; cv.className = 'coop-face'; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P.look || 0, 'down', 0), 0, 0); r.style.setProperty('--tag', lookTag(P.look)); r.append(cv, el('div', 'grow', `<b>${esc(P.name || 'Farmer')}</b>${P.mine ? ' <span class="muted">· you</span>' : P.slot === 0 ? ' <span class="muted">· host</span>' : ''}<br><span class="muted">${PLACE[P.place] || 'about'}</span>`)); list.appendChild(r); } body.appendChild(list); } }
       body.appendChild(el('div', 'pc-sec', 'Sound'));
