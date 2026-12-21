@@ -22,7 +22,7 @@ import * as CZ from './casino.js';
 import { hotbarRects, paperIcon } from './render/hud.js';
 import { whIcon, whColdIcon, whReeferIcon, whCraneIcon, whRollerIcon } from './render/warehouse.js';
 import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon } from './render/sprites.js';
-import { CHAPTERS, entries as guideEntries, find as guideFind } from './guide.js';   // Build 646: Farm 101   // Build 414, 620: the twin, 632: the tree's icon
+import { CHAPTERS, entries as guideEntries, find as guideFind, panelLink, tileLink } from './guide.js';   // Build 646: Farm 101 (649: the links to it)   // Build 414, 620: the twin, 632: the tree's icon
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
@@ -263,6 +263,7 @@ export class UI {
       else html += `<div class="pc-note">Empty. Harvest something and drop it in.</div>`;
     }
     if (tile.tilled && !tile.obj && S.sprinklerCovers(s, x, y) && (!folded || more)) html += `<div class="pc-note">Under a sprinkler: kept in the just-right band, day and night.</div>`;   // Build 406
+    { const L = tileLink(tile); this.hoverGuide = L; if (L) html += `<div class="pc-hint">H: Farm 101, ${esc(L[1])}</div>`; }   // Build 649
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; }
     card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
@@ -271,7 +272,7 @@ export class UI {
     card.style.left = (screenX + 24 + cw <= gw - 8 ? screenX + 24 : Math.max(8, screenX - 24 - cw)) + 'px';
     card.style.top = Math.min(gh - chh - 8, Math.max(8, screenY - 12)) + 'px';
   }
-  hideHover() { $('hover-card').classList.add('hidden'); this.panelHover = false; }
+  hideHover() { $('hover-card').classList.add('hidden'); this.panelHover = false; this.hoverGuide = null; }
   // Build 369: a short card of its own (an effect by the bars), placed as the others are
   hoverNote(title, text, screenX, screenY, good = true) {
     const card = $('hover-card'), html = `<div class="pc-title">${esc(title)}</div><div class="pc-note${good ? '' : ' warn'}">${esc(text)}</div>`; if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; } card.classList.remove('hidden');
@@ -431,6 +432,7 @@ export class UI {
   howCard(title = this.openPanel?.title, key = this.openPanel?.key) { const P = this.openPanel || {}; if (!title && !key) return null; if (key === 'shopdesk') return [{ web: 'website', ads: 'adverts' }[this.deskTab] || 'shop', 'machine']; const NAMES = { 'Jam kettle': 'kettle', Packer: 'packer', Chopper: 'chopper', Mixer: 'mixer', Proofer: 'proofer', 'Belt oven': 'tunnel', 'Yeast vat': 'vat', 'Soup kettle': 'stockpot', 'Pie filler': 'piefill' }, k = key === 'factory' ? NAMES[title] : key, card = S.HOWTO[k] || (title === 'Kitchen supplies' ? ['jam', 'hand'] : null); if (!card) return null; const st = P.stove; return k === 'packer' && S.soldOf(this.state, 'bread') > 0 ? ['bread', 'machine'] : k === 'stove' && st && S.isSoup(st) ? ['soup', 'hand'] : card; }
   // Build 259: a kitchen station's panel has a button to its how-to card; Build 560: every panel with help or a card has a ?
   howButton(title, key) {
+    $('panel-101')?.remove(); { const L = key === 'guide' ? null : panelLink(key, title); if (L) { const b = el('button', null, '101'); b.id = 'panel-101'; b.title = `Farm 101: ${L[1]}`; b.onclick = () => this.openGuide(L[0], L[1]); $('panel-head').insertBefore(b, $('panel-close')); } }   /* Build 649: the book, at this panel's entry */
     $('panel-how')?.remove(); const card = this.howCard(title, key), hasHelp = !!this.helpText; if (!card && !hasHelp) return;
     const b = el('button', this.helpOpen && hasHelp ? 'on' : null, '?'); b.id = 'panel-how'; b.title = hasHelp ? 'How this works' : 'How to make it';
     b.onclick = () => { if (hasHelp) { this.helpOpen = !this.helpOpen; this.refresh(); } else this.openHowTo(card[0], card[1]); }; $('panel-head').insertBefore(b, $('panel-close'));
@@ -3949,8 +3951,8 @@ export class UI {
   // Build 646: Farm 101, the book of every mechanic (Cillian: to find what you don't know; clear, cohesive, succinct, read
   // down, the focus words bold). A search box; chapters down the left; entries folded to their titles, a click opens one.
   // Typing searches every chapter; the matches open. H opens and closes it anywhere.
-  openGuide(chapter = null) {
-    const s = this.state; this.guideChap = chapter || this.guideChap || CHAPTERS[0].id; this.guideOpenSet = this.guideOpenSet || new Set(); this.guideQ = this.guideQ || '';
+  openGuide(chapter = null, title = null) {
+    const s = this.state; this.guideChap = chapter || this.guideChap || CHAPTERS[0].id; this.guideOpenSet = this.guideOpenSet || new Set(); this.guideQ = title ? '' : this.guideQ || ''; if (title) this.guideOpenSet.add(`${this.guideChap}:${title}`);   /* Build 649: opened at an entry */ this.guideTo = title;
     this.show('Farm 101', body => {
       const all = guideEntries(), inp = el('input'); inp.type = 'search'; inp.placeholder = 'Find a word: egg, pressure, forklift'; inp.value = this.guideQ; inp.spellcheck = false;
       const top = el('div', 'g-search'); top.appendChild(inp); body.appendChild(top);
@@ -3961,7 +3963,7 @@ export class UI {
         for (const e of pool) { const key = `${e.chapter}:${e.title}`, open = q || this.guideOpenSet.has(key), row = el('div', 'g-entry' + (open ? ' open' : '')), head = el('div', 'g-head');
           if (e.icon) { try { head.appendChild(itemIcon(e.icon, s.species, 20)); } catch {} } head.appendChild(el('span', 'g-title', esc(e.title))); if (q) head.appendChild(el('small', 'g-chapname', esc(CHAPTERS.find(c => c.id === e.chapter)?.name || '')));
           head.onclick = () => { if (this.guideOpenSet.has(key)) this.guideOpenSet.delete(key); else this.guideOpenSet.add(key); render(); }; row.appendChild(head); if (open) for (const l of e.lines) row.appendChild(el('div', 'g-line', l)); list.appendChild(row); } };
-      inp.oninput = () => { this.guideQ = inp.value; render(); }; render(); setTimeout(() => inp.focus(), 0);
+      inp.oninput = () => { this.guideQ = inp.value; render(); }; render(); if (this.guideTo) { const want = this.guideTo; this.guideTo = null; setTimeout(() => { const t = [...list.querySelectorAll('.g-entry.open .g-title')].find(x => x.textContent === want); t?.closest('.g-entry')?.scrollIntoView({ block: 'start' }); }, 0); } else setTimeout(() => inp.focus(), 0);
       body.appendChild(el('div', 'pc-note', 'H opens this book anywhere. Type a word to search every chapter.'));
     }, 'guide');
   }

@@ -5509,6 +5509,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 649: Farm 101 from every panel and every hover card', async () => {
+  const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.deepEqual(G.panelLink('henhouse'), ['animals', 'Hens and the coop']); assert.deepEqual(G.panelLink('factory', 'Soup kettle'), ['kitchen', 'Soup']); assert.equal(G.panelLink('guide'), null); assert.equal(G.panelLink('nosuch'), null);
+  assert.deepEqual(G.tileLink({ obj: { kind: 'coop' } }), ['animals', 'Hens and the coop']); assert.deepEqual(G.tileLink({ obj: { kind: 'desal', twin: 'h' } }), ['water', 'Twin filter and the plant']); assert.deepEqual(G.tileLink({ obj: { kind: 'pump', wt: true } }), ['water', 'The Water Tower']); assert.deepEqual(G.tileLink({ t: 'roadsign' }), ['market', 'Going to market']); assert.deepEqual(G.tileLink({ t: 'grass', tilled: true, crop: { growth: 10 } }), ['crops', 'Growth and water']); assert.equal(G.tileLink({ t: 'grass' }), null); assert.equal(G.tileLink({ t: 'away' }), null);
+  const es = G.entries(), titles = new Set(es.map(e => e.title)); for (const k of ['henhouse', 'barn', 'stable', 'stall', 'office', 'stand', 'roots', 'plinko', 'stove', 'van', 'truck', 'treasury', 'look', 'stats']) assert.ok(titles.has(G.panelLink(k)[1]), k);
+  assert.ok(ui.includes("b.id = 'panel-101';") && ui.includes("this.hoverGuide = L; if (L) html += `<div class=\"pc-hint\">H: Farm 101, ${esc(L[1])}</div>`;") && ui.includes('openGuide(chapter = null, title = null)') && game.includes('this.ui.openGuide(...(this.ui.hoverGuide || []))'), 'the button, the hint, the key');
+});
 await test('Build 648: Farm 101 chapters 10 to 13: every chapter filled', async () => {
   const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const es = G.entries(); assert.ok(es.length >= 115, `${es.length} entries`); for (const c of G.CHAPTERS) assert.ok(es.filter(e => e.chapter === c.id).length >= 5, c.id);
@@ -5529,7 +5536,7 @@ await test('Build 646: Farm 101: the book, its search, chapters 1 to 5 short and
   for (const e of es) { assert.ok(ids.has(e.chapter) && e.title && e.keys, e.title); assert.ok(e.lines.length >= 1 && e.lines.length <= 5, `${e.title}: ${e.lines.length} lines`); for (const l of e.lines) assert.ok(l.replace(/<[^>]+>/g, '').length <= 170, `${e.title}: a long line`); assert.ok(e.lines.some(l => /<b>/.test(l)), `${e.title}: nothing bold`); }
   for (const id of ['start', 'crops', 'water', 'power', 'auto']) assert.ok(es.filter(e => e.chapter === id).length >= 6, id);
   assert.ok(G.find('forklift', es).some(e => e.title === 'The forklift') && G.find('pressure head', es).some(e => e.title === 'Pressure') && G.find('zzzz', es).length === 0, 'the search'); assert.ok(es.find(e => e.title === 'Sprinklers').lines[1].includes(`reaches ${CONFIG.sprinkler.tiers[2].radius}`), 'numbers from the config');
-  assert.ok(ui.includes('  openGuide(chapter = null) {') && ui.includes("['Farm 101', 'primary', () => this.openGuide()]") && ui.includes("btn('Farm 101', 't-small', () => this.openGuide(), row);") && game.includes("else if (k === 'h' && (!this.ui.openPanel || this.ui.openPanel.key === 'guide')") && css.includes('#panel-box[data-key="guide"]'), 'the book, its buttons, the key');
+  assert.ok(ui.includes('  openGuide(chapter = null, title = null) {') && ui.includes("['Farm 101', 'primary', () => this.openGuide()]") && ui.includes("btn('Farm 101', 't-small', () => this.openGuide(), row);") && game.includes("else if (k === 'h' && (!this.ui.openPanel || this.ui.openPanel.key === 'guide')") && css.includes('#panel-box[data-key="guide"]'), 'the book, its buttons, the key');
 });
 await test('Build 645: booped by a snowball', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
