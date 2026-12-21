@@ -12,6 +12,8 @@ import { salePrice } from './economy.js';
 import { labelOf } from './kitchen.js';
 import { masteryMult, masteryTier } from './ladder.js';
 
+export const isCask = it => it?.kind === 'cask';
+
 const B = () => CONFIG.brew;
 const fail = msg => ({ ok: false, msg });
 const sum = list => (list || []).reduce((a, it) => a + it.qty, 0), r2 = v => Math.round(v * 100) / 100;
@@ -70,9 +72,26 @@ export function aleOf(state, o) {
   const kind = strength === 'strong' ? 'strong ale' : strength === 'small' ? 'small beer' : 'ale', name = `${word} ${colour} ${kind} of ${sp?.name || 'grain'}`, colours = [K.colours[colour]], grade = !hops ? 1 : strength === 'strong' ? 3 : 2;
   return { bottles, each, name, colours, grade, raw: r2(base), colour, strength, word, hops };
 }
+// Build 651: the cask. A spoon of yeast from the crock and the copper's brew goes into a cask, a thing for a cave shelf
+export function copperCask(state, x, y, slotIndex) {
+  const o = at(state, x, y, 'copper'), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (it?.kind !== 'yeast') return fail('A spoon of yeast from the crock fills a cask'); if (!o.wort) return fail('Nothing in it'); if (!o.done) return fail('Still on the boil: stop it first'); if (!inReach(state, x, y)) return fail('Too far');
+  const A = aleOf(state, o), cask = { kind: 'cask', dish: 'ale', name: A.name, each: A.each, bottles: A.bottles, strength: A.strength, colour: A.colour, word: A.word, colours: A.colours, grade: A.grade, raw: A.raw, made: Math.round(state.minutes), qty: 1 };
+  if (addItem(state.inventory, cask)) return fail('No pocket free for the cask'); removeFromSlot(state.inventory, slotIndex, 1);
+  o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `A cask of ${A.name}: it conditions on a shelf in the cave`, float: 'Casked' };
+}
+export const caskDays = (state, c) => (c.aged || 0) + (c.shelvedAt != null ? (state.minutes - c.shelvedAt) / 1440 : 0);
+export const caskPeak = c => B().cask.peak[c.strength] || B().cask.peak.session;
+export const caskMult = (state, c) => { const K = B().cask, d = caskDays(state, c); if (d < K.flatDays) return K.flatMult; return 1 + (K.peakMult - 1) * Math.min(1, d / caskPeak(c)); };
+export const caskWorth = (state, c) => r2((c.each || 0) * caskMult(state, c));   // a bottle, now
+export const caskWords = (state, c) => { const d = caskDays(state, c), P = caskPeak(c); return d < B().cask.flatDays ? 'flat, not a day in' : d >= P ? 'conditioned, at its best' : `conditioning, ${Math.ceil(P - d)} ${Math.ceil(P - d) === 1 ? 'day' : 'days'} to its best`; };
+// off the shelf: the bottles, priced at what it conditioned to
+export function caskOff(state, c) {
+  const d = caskDays(state, c), K = B().cask, word = d < K.flatDays ? 'flat' : d >= caskPeak(c) ? 'conditioned' : 'young';
+  return { kind: 'dish', dish: 'ale', name: `${c.name} (${word})`, grade: d < K.flatDays ? 1 : c.grade, each: r2(caskWorth(state, c) * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: c.raw, colours: c.colours, label: labelOf(state), made: Math.round(state.minutes), qty: c.bottles };
+}
 export function takeBottles(state, x, y) {
   const o = at(state, x, y, 'copper'); if (!o) return fail(''); if (!o.wort) return fail('Nothing in it'); if (!o.done) return fail('Still on the boil: stop it first'); if (!inReach(state, x, y)) return fail('Too far');
-  const A = aleOf(state, o), it = { kind: 'dish', dish: 'ale', name: A.name, grade: A.grade, each: r2(A.each * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: A.raw, colours: A.colours, label: labelOf(state), made: Math.round(state.minutes), qty: A.bottles };
+  const A = aleOf(state, o), it = { kind: 'dish', dish: 'ale', name: `${A.name} (green)`, grade: A.grade, each: r2(A.each * B().cask.green * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: A.raw, colours: A.colours, label: labelOf(state), made: Math.round(state.minutes), qty: A.bottles };
   const left = addItem(state.inventory, it); if (left === A.bottles) return fail('No pocket free for the bottles'); if (left) addItem(state.chest, { ...it, qty: left });
-  o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `${A.bottles} bottles of ${A.name}${left ? `, ${left} to the porch chest` : ''}`, float: `+${A.bottles} ale` };
+  o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `${A.bottles} bottles of ${A.name}, green: a cask in the cave would have made more of it${left ? `; ${left} to the porch chest` : ''}`, float: `+${A.bottles} ale` };
 }

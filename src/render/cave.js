@@ -71,12 +71,13 @@ export const caveProp = () => sprite('cprop', 16, 24, P => { P.rect(0, 0, 16, 3,
 const WHEEL = { soft: { top: '#f7f0da', side: '#ebe0bd', lo: '#c4b892', rim: '#d9cda6' }, medium: { top: '#f1d784', side: '#dfbb52', lo: '#aa842a', rim: '#c9a53a' }, hard: { top: '#e8b23c', side: '#cc9226', lo: '#865a12', rim: '#b07a1a' } };
 const BLUE = { top: '#efede2', side: '#dcd9ca', lo: '#a3a090', rim: '#c4c1b0', vein: '#6d86b8' };
 const normLook = look => typeof look === 'string' ? (look === 'blue' ? { look: 'medium', blue: true, flecks: [], stamp: null } : { look: look === 'semisoft' ? 'soft' : look === 'semihard' ? 'medium' : look, blue: false, flecks: [], stamp: null }) : { look: 'medium', blue: false, flecks: [], stamp: null, ...look };
-const lookKey = L => `${L.look}${L.blue ? '~b' : ''}${L.ring ? '~r' + L.ring : ''}`;   // Build 557: and the ring   // Build 556 (Cillian: flecks and the stamp read as smudges at this size): the art is firmness and blue alone; what was stirred in and the stamp are in the wheel's name and details
+const lookKey = L => `${L.look}${L.blue ? '~b' : ''}${L.ring ? '~r' + L.ring : ''}${L.colour ? '~c' + L.colour : ''}`;   /* 651: a cask's colour */   // Build 557: and the ring   // Build 556 (Cillian: flecks and the stamp read as smudges at this size): the art is firmness and blue alone; what was stirred in and the stamp are in the wheel's name and details
 // Build 553 (Cillian: the rack is seen from the side, so a wheel on it is too): on a shelf a wheel is its side, a block
 // with its corners off, 8 wide, as tall as it is firm (3, 4, 6), its foot on the board at y + 5: a pale top edge, a dark
 // foot, the red wax band round a hard one, veins on blue, the ring of what was stirred in (Build 557)
 function wheel(P, x, y, look) {
-  const L = normLook(look), S = WHEEL[L.look] || WHEEL.medium, C = L.blue ? BLUE : S, h = { soft: 3, medium: 4, hard: 6 }[L.look] || 4, top = y + 6 - h;
+  const L = normLook(look); if (L.look === 'cask') { const band = { pale: '#d9b24a', amber: '#c9792c', stout: '#4a2a1a' }[L.colour] || '#4a4e58'; P.rect(x, y + 1, 8, 5, '#8a5e32'); P.rect(x + 1, y, 6, 1, '#b8884e'); P.rect(x + 1, y + 6, 6, 1, '#5e3d1e'); P.rect(x, y + 2, 8, 1, '#4a4e58'); P.rect(x, y + 4, 8, 1, '#4a4e58'); P.px(x + 3, y + 3, band); P.px(x + 4, y + 3, band); return; }   /* Build 651: a cask on its side, its bung in the ale's colour */
+  const S = WHEEL[L.look] || WHEEL.medium, C = L.blue ? BLUE : S, h = { soft: 3, medium: 4, hard: 6 }[L.look] || 4, top = y + 6 - h;
   P.rect(x, top + 1, 8, h - 2, C.side); P.rect(x + 1, top, 6, 1, C.top); P.rect(x + 1, top + h - 1, 6, 1, C.lo); P.px(x, top + h - 2, C.lo); P.px(x + 7, top + h - 2, C.lo);
   if (L.look === 'hard' && !L.blue) P.rect(x, top + 2, 8, 2, '#c0392b'); if (L.look === 'soft' && !L.blue) P.rect(x + 1, top, 6, 1, '#fffdf6');
   if (L.blue) { P.px(x + 2, top + 1, C.vein); P.px(x + 5, top + h - 2, C.vein); if (h > 4) P.px(x + 4, top + 2, C.vein); }
