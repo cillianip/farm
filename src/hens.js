@@ -223,7 +223,7 @@ export function feederTake(state, o, load) {
 // day she walks from where she stood to a new spot on the coop's grass (across first, then up or down, side on as a hen
 // walks), then stands and pecks. In the coop from evening to morning.
 export const HEN_LEG = 12;   // game minutes a leg: walking the first `walk` of it
-const HEN_WALK = 0.7;   // Build 642: slower, 0.4 before. Cillian: hens and cows ran
+const HEN_WALK = 0.55;   // Build 642: slower, 0.4 before. Cillian: hens and cows ran (643: a touch quicker than 0.7)
 export const hensOut = state => { const h = (state.minutes / 60) % 24; return h >= 6 && h < 20; };
 // Build 466: the ground a bird may stand on (its roam, or its pen's grass), and the way she walks across it from one spot to
 // the next: across then up or down as before when that stays on her ground, else up or down then across, else the way a

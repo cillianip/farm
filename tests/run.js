@@ -5508,11 +5508,23 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 643: bones keep; the fridge on line out on the farm, in the catalogue with livestock; the fetch rows\' icons', async () => {
+  const CO = await import('../src/cold.js'), { catalog } = await import('../src/catalog.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.equal(CO.keepOf({ kind: 'meat', product: 'bones', made: 0, qty: 1 }), null); assert.equal(CO.isSpoiled({ kind: 'meat', product: 'beefbones', made: 0, qty: 1 }, 1e9), false, 'bones never spoil'); assert.equal(CO.isSpoiled({ kind: 'meat', product: 'steak', made: 0, qty: 1 }, 1e9), true, 'a steak still does');
+  const s = arm(newFarm(47)), W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x], fx = X + 2, fy = Y + 2; s.lifetime = 1e9; s.money = 1e6;
+  assert.ok(!catalog(s).some(i => i.id === 'fridge'), 'no livestock, no fridge row');
+  for (let y = fy - 2; y <= fy + 2; y++) for (let x = fx - 2; x <= fx + 6; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; t.line = false; }
+  s.player.x = fx + 4.5; s.player.y = fy + 1.5; s.inventory.slots[s.inventory.slots.findIndex(i => i?.kind === 'seed')] = null; addItem(s.inventory, { kind: 'coop', qty: 1 }); { const rc = S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'coop'), fx + 4, fy); assert.ok(rc.ok, 'a coop: ' + rc.msg); } s.player.x = fx + 0.5; s.player.y = fy + 1.5;
+  const row = catalog(s).find(i => i.id === 'fridge'); assert.ok(row && row.group === 'Stations' && row.price === CONFIG.kitchen.fridge.price, 'the fridge row with a coop');
+  addItem(s.inventory, { kind: 'fridge', qty: 1 }); const fi = () => s.inventory.slots.findIndex(i => i?.kind === 'fridge');
+  let r = S.useItem(s, fi(), fx, fy); assert.ok(!r.ok && /power line on your own grass/.test(r.msg), r.msg); tile(fx, fy).line = true; s.lineRev = (s.lineRev || 0) + 1; r = S.useItem(s, fi(), fx, fy); assert.ok(r.ok, r.msg); assert.equal(tile(fx, fy).obj?.kind, 'fridge', 'the fridge on the line out on the farm');
+  assert.ok(ui.includes("item.id === 'fetchbarrow' ? barrowSprite(false) : item.id === 'fetchfork' ? forkliftSprite()") && ui.includes(": parcelSprite();") && /^import \{ toolIcon, seedIcon, parcelSprite, /m.test(ui), 'the icons and the fallback');
+});
 await test('Build 642: the sign from the forklift; the forklift slows with its load; hens and cows calmer', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), hens = fs.readFileSync(new URL('../src/hens.js', import.meta.url), 'utf8'), cows = fs.readFileSync(new URL('../src/cows.js', import.meta.url), 'utf8');
   assert.ok(game.includes("if (t?.t === 'roadsign') { const Rs = S.roadSignPos(s); if (this.near({ x: Rs.x, y: Rs.y, w: 1, h: 1 }, s.truck ? 4.6 : 3.2)) this.travelTo('market');"), 'the sign before the forks');
   const L = CONFIG.forklift.load; assert.deepEqual(L, { crate: 0.08, thing: 0.2, beast: 0.15, min: 0.5 }); assert.ok(game.includes('CONFIG.forklift.speed * this.forkLoad()') && game.includes("w += F.thing.kind === 'cattle' || F.thing.kind === 'horses' ? (F.thing.bs?.length || 1) * L.beast : L.thing; return Math.max(L.min, 1 - w);"), 'the load factor');
-  assert.ok(hens.includes('const HEN_WALK = 0.7;') && cows.includes('const COW_WALK = 0.6;'), 'the calmer pace');
+  assert.ok(hens.includes('const HEN_WALK = 0.55;') && cows.includes('const COW_WALK = 0.6;'), 'the calmer pace');   /* 643: hens a touch quicker */
 });
 await test('Build 641: bring the barrow or the forklift home, free, overnight', async () => {
   const { placeOrder, deliverOrders, catalog, barrowSpot, forkSpot } = await import('../src/catalog.js'), s = arm(newFarm(45)); s.minutes = 9 * 60; s.lifetime = 1e9; s.money = 100;

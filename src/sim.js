@@ -75,7 +75,7 @@ import { coldCrate, buildWarehouse } from './warehouse.js';   // Build 403 (421:
 export const STATIONS = {
   stove: { name: 'stove', line: true, make: () => ({ heat: 0, pot: [], done: 0 }) }, dispatch: { name: 'dispatch crate', make: () => ({ items: [] }) }, sugarworks: { name: 'sugar works', line: true, make: () => ({ held: [], made: 0, prog: 0 }) },
   mill: { name: 'mill', line: true, make: () => ({ held: [], out: [], prog: 0 }) }, churn: { name: 'butter churn', line: true, make: () => ({ milk: [], out: [], prog: 0 }) }, crock: { name: 'yeast crock', make: () => ({ stage: 'empty' }) }, bowl: { name: 'mixing bowl', make: () => ({ shape: 'loaf' }) }, oven: { name: 'oven', line: true, make: () => ({ heat: 0, tray: null }) },   // Build 363: the churn
-  fridge: { name: 'fridge', line: true, make: () => coldInv('fridge') }, freezer: { name: 'freezer', line: true, make: () => coldInv('freezer') },   // Build 252
+  fridge: { name: 'fridge', line: true, anywhere: true, make: () => coldInv('fridge') }, freezer: { name: 'freezer', line: true, anywhere: true, make: () => coldInv('freezer') },   // Build 252 (643: `anywhere`, on powered line on the farm too, for the eggs, milk and meat that come before the kitchen)
   kettle: { name: 'jam kettle', line: true, make: () => ({ pot: [], done: 0, out: [] }) }, packer: { name: 'packer', line: true, make: () => ({ box: [], out: [], jars: 0, bags: 0 }) },   // Build 254
   mixer: { name: 'mixer', line: true, make: () => ({ flour: [], extra: [], out: [], shape: 'loaf' }) }, proofer: { name: 'proofer', line: true, make: () => ({ trays: [], out: [] }) }, tunnel: { name: 'belt oven', line: true, make: () => ({ trays: [], out: [] }) }, vat: { name: 'yeast vat', line: true, make: () => ({ yeast: 0, out: [] }) }, chopper: { name: 'chopper', line: true, make: () => ({ box: [], out: [] }) }, stockpot: { name: 'soup kettle', line: true, make: () => ({ pot: [], out: [] }) },   // Build 255; Build 263 the soup kettle
   cutboard: { name: 'cutting board', make: () => ({ bread: null, parts: [] }) },   // Build 251
@@ -1286,7 +1286,7 @@ export function useItem(state, slotIndex, x, y) {
     removeFromSlot(state.inventory, slotIndex, 1); t.kfloor = true; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '', float: 'Floor' };
   }
   if (STATIONS[item.kind]) {   // Build 242: kitchen stations stand on the kitchen floor
-    const ST = STATIONS[item.kind]; if (!t.kfloor) return fail(`The ${ST.name} stands on the kitchen floor`);
+    const ST = STATIONS[item.kind]; if (!t.kfloor && !(ST.anywhere && t.line && t.t === 'grass' && !t.tilled && (isOwnedFarmland(state.world, x, y) || inYard(state, x, y)))) return fail(ST.anywhere ? `The ${ST.name} stands on the kitchen floor, or on power line on your own grass` : `The ${ST.name} stands on the kitchen floor`);   /* Build 643 */
     if (t.obj || t.belt) return fail('Something stands there');
     if (ST.line && !t.line && t.t !== 'shop') return fail(`The ${ST.name} stands on the power line: lay line under the floor`);   // Build 452: the store is wired
     if (!spend(state, E.place)) return fail('Too tired');
@@ -1487,7 +1487,7 @@ export function placeObject(state, x, y) {
     if (o?.kind === 'pallet' && !inBayOf(state, x, y)) return fail(PALLET_WHERE);
     if (o?.kind === 'fueltank' && !(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || isCleared(state.world, x, y))) return fail('Set it on your own land');
     if (o?.kind === 'fueltank') { const sp = tankSpot(state, x, y); if (!sp.ok) return fail(sp.msg); }
-    if (STATIONS[o?.kind] && !t.kfloor) return fail(`The ${STATIONS[o.kind].name} stands on the kitchen floor`);   // Build 244
+    if (STATIONS[o?.kind] && !t.kfloor && !(STATIONS[o.kind].anywhere && t.line)) return fail(STATIONS[o.kind].anywhere ? `The ${STATIONS[o.kind].name} stands on the kitchen floor or on power line` : `The ${STATIONS[o.kind].name} stands on the kitchen floor`);   // Build 244 (643: the fridge and freezer on line out on the farm)
     if (STATIONS[o?.kind]?.line && !t.line) return fail(`The ${STATIONS[o.kind].name} stands on the power line: lay line under the floor`);
     if (o?.kind === 'barn' && !barnFits(state, x, y, (qx, qy, q) => q && !q.belt && (qx === x && qy === y ? canPlaceAt(state, qx, qy) : q.t === 'grass' && !q.tilled && !q.crop && !q.obj && !q.track && isCleared(state.world, qx, qy) && !(Math.floor(state.player.x) === qx && Math.floor(state.player.y) === qy) && !rollerKeepClear(state, qx, qy)))) return fail('The barn takes four tiles: this one and right and below');   // Build 467
     if (o?.kind === 'stable' && !stableFits(state, x, y, (qx, qy, q) => q && !q.belt && (qx === x && qy === y ? canPlaceAt(state, qx, qy) : q.t === 'grass' && !q.tilled && !q.crop && !q.obj && !q.track && isCleared(state.world, qx, qy) && !(Math.floor(state.player.x) === qx && Math.floor(state.player.y) === qy) && !rollerKeepClear(state, qx, qy)))) return fail('The stable takes four tiles: this one and right and below');   // Build 477
