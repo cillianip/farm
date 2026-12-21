@@ -212,6 +212,7 @@ export class Coop {
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
       else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
       else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan', 'openCourse', 'openBookie', 'openSnacks'].includes(m.m)) g.ui[m.m]();   // Build 480: the racecourse's office for a guest
+      else if (m.k === 'snow') { let r = { ok: false, msg: '' }; g.asGuest(C, () => { r = S.throwSnowball(g.state, C.g.selected | 0); }); if (r.msg) C.link.send({ t: 'toast', msg: r.msg }); if (r.ok) { const a = [C.player.x, C.player.y - 0.6, +m.x || 0, +m.y || 0]; g.snowAt(...a); this.shareSnow(a); } }   // Build 644: a guest's snowball
       else if (m.k === 'sit') { const crowd = CRs.crowdSeats(S.dayOf(g.state), crowdFill(g.state)), r = g.state.market?.room === 'course' ? (m.y != null ? CRs.sitAt(g.state, +m.x || 0, +m.y || 0, this.seatsTaken(), crowd) : CRs.sitDown(g.state, +m.x || 0, this.seatsTaken(), crowd)) : { ok: false, msg: '' };   /* Build 530: the seat clicked */ if (r.msg) C.link.send({ t: 'toast', msg: r.msg }); if (r.ok) { C.player = g.state.player; C.link.send({ t: 'sat', x: g.state.player.x, y: g.state.player.y, sit: g.state.player.sit }); } }   // Build 484: a guest takes a seat in the stand
       else if (m.k === 'haggle' && C.place?.at && ['accept', 'counter', 'refuse'].includes(m.act)) this.ui.haggleDo(m.act, m.price);   // Build 290: a guest answers the shopper at the stall
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
@@ -375,6 +376,7 @@ export class Coop {
     return out;
   }
   // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
+  shareSnow(a) { if (this.role === 'host' && this.phase === 'play') for (const l of this.guests) l.send({ t: 'snow', a }); }   // Build 644
   shareFloat(text, x, y, color, place = 'farm') { if (this.role === 'host' && this.phase === 'play') for (const l of this.guests) l.send({ t: 'float', a: [text, x, y, color], place }); }
   shareSound(name, x, y, fromFarm = false, place = 'farm') {
     if (this.role !== 'host' || this.phase !== 'play') return;
@@ -519,6 +521,7 @@ export class Coop {
       if (m.tile && s.world?.tiles[m.tile.i]) s.world.tiles[m.tile.i].obj = m.tile.obj;   // Build 292: the board as the move left it
       if (m.money != null) s.money = m.money; then?.(m.r || { ok: false, msg: '' }); return; }
     if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } else if (LOCAL_KEYS.has(this.ui.openPanel?.key)) this.ui.closePanel(); } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
+    if (m.t === 'snow') { if (this.visiting && this.myGuestPlace() === 'farm' && Array.isArray(m.a)) this.game.snowAt(...m.a.map(Number)); return; }   // Build 644
     if (m.t === 'float') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace()) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
     if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
     if (m.t === 'all') { const seen = new Set(), at = performance.now(); for (const q of m.ps || []) { if (q.act) q.act.at = at;   // Build 405: when it came, so it runs on smoothly between packets (Game.liveAct)

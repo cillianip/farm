@@ -1671,6 +1671,15 @@ export function xmasTreeSprite(lit = false, frame = 0) {
     bulbs.forEach(([x, y], i) => { const c = lit ? bulb(i, frame) : '#1b2a1c'; if (lit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + dx, y + dy, c + '99'); P.px(x, y, c); if (lit) P.px(x, y, '#ffffffaa'); });   // Build 638: a lit bulb is a bright core with a halo on the needles. Cillian: brighter
   }, 'own');
 }
+// Build 644: a pile of presents on one tile: three wrapped boxes with ribbons and bows, a shadow under them
+export const presentsSprite = () => sprite('presents', 16, 16, P => {
+  P.rect(2, 13, 12, 2, 'rgba(30,20,10,0.25)');
+  P.rect(1, 7, 7, 7, '#c8553d'); P.rect(1, 7, 7, 1, '#e07a62'); P.rect(1, 13, 7, 1, '#8e3526'); P.rect(4, 7, 1, 7, '#f6c453'); P.rect(1, 10, 7, 1, '#f6c453'); P.px(4, 10, '#d9a52c');   // the red one, gold ribbon
+  P.rect(8, 9, 7, 5, '#4f8a3c'); P.rect(8, 9, 7, 1, '#7ab35a'); P.rect(8, 13, 7, 1, '#2f5a26'); P.rect(11, 9, 1, 5, '#f3ead8'); P.rect(8, 11, 7, 1, '#f3ead8'); P.px(11, 11, '#d8cfb8');   // the green one, white ribbon
+  P.rect(5, 2, 6, 5, '#4a6fa5'); P.rect(5, 2, 6, 1, '#7a9bd0'); P.rect(5, 6, 6, 1, '#2f4b78'); P.rect(7, 2, 2, 5, '#c8553d'); P.px(6, 1, '#c8553d'); P.px(9, 1, '#c8553d'); P.px(7, 0, '#e07a62'); P.px(8, 0, '#e07a62');   // the blue one on top, a red bow
+}, 'own');
+export const snowballIcon = () => sprite('snowball-icon', 16, 16, P => { P.disc(8, 8, 5, '#f4f7fb'); P.px(6, 5, '#ffffff'); P.px(5, 7, '#ffffff'); P.rect(9, 11, 3, 1, '#c9d3dd'); P.px(12, 9, '#c9d3dd'); P.px(12, 10, '#c9d3dd'); P.rect(5, 14, 7, 1, 'rgba(30,20,10,0.2)'); }, 'own');
+export const snowSplatSprite = () => sprite('snowsplat', 12, 8, P => { P.disc(6, 4, 3, '#f4f7fb'); P.rect(2, 4, 8, 2, '#f4f7fb'); P.px(0, 5, '#f4f7fb'); P.px(11, 3, '#f4f7fb'); P.px(1, 2, '#f4f7fb'); P.px(10, 6, '#f4f7fb'); P.px(6, 4, '#dfe6ee'); P.px(4, 5, '#dfe6ee'); P.px(8, 3, '#dfe6ee'); });
 export const xmasTreeIcon = () => sprite('xmastree-icon', 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(xmasTreeSprite(true, 0), 2, 0, 12, 16); });
 export function dryerSprite(frame = 0, full = false, level = 0) {
   return sprite(`dryer${frame}${full ? 'f' : ''}${level}`, 16, 20, P => {

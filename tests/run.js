@@ -5508,6 +5508,19 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 644: the pile of presents and the snowballs, in a Christmas group', async () => {
+  const { catalog } = await import('../src/catalog.js'), F = await import('../src/festive.js'), fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
+  const s = arm(newFarm(49)), W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x], fx = X + 2, fy = Y + 2; s.lifetime = 1e9;
+  F.setFestive('on'); try {
+    const C = catalog(s); assert.ok(C.find(i => i.id === 'presents')?.group === 'Christmas' && C.find(i => i.id === 'snowballs')?.group === 'Christmas' && C.find(i => i.id === 'xmastree')?.group === 'Christmas', 'the Christmas group');
+  } finally { F.setFestive(null); }
+  F.setFestive('off'); try { assert.ok(!catalog(s).some(i => i.id === 'presents' || i.id === 'snowballs'), 'with the theme off, not offered'); } finally { F.setFestive(null); }
+  for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tile(x, y); t.tilled = false; t.crop = null; t.obj = null; }
+  s.player.x = fx + 0.5; s.player.y = fy + 1.5; s.inventory.slots[s.inventory.slots.findIndex(i => i?.kind === 'seed')] = null; addItem(s.inventory, { kind: 'presents', qty: 1 }); addItem(s.inventory, { kind: 'snowball', qty: 3 });
+  const r = S.useItem(s, s.inventory.slots.findIndex(i => i?.kind === 'presents'), fx, fy); assert.ok(r.ok, r.msg); assert.equal(tile(fx, fy).obj?.kind, 'presents'); assert.ok(S.LIFTS.includes('presents'), 'the hoe lifts them');
+  const sb = s.inventory.slots.findIndex(i => i?.kind === 'snowball'); assert.ok(S.throwSnowball(s, sb).ok); assert.equal(s.inventory.slots[sb].qty, 2, 'one thrown'); assert.ok(!S.throwSnowball(s, s.inventory.slots.findIndex(i => i?.kind === 'tool')).ok);
+  assert.ok(game.includes("if (it?.kind === 'snowball' && !s.market?.at) {") && game.includes('  throwSnow(x1, y1) {') && game.includes("this.snowHits.set(P.slot, now + 3000)"), 'the throw, the flight, the hit'); assert.ok(coop.includes("else if (m.k === 'snow') {") && coop.includes("if (m.t === 'snow') {") && coop.includes('  shareSnow(a) {'), 'a friend sees it');
+});
 await test('Build 643: bones keep; the fridge on line out on the farm, in the catalogue with livestock; the fetch rows\' icons', async () => {
   const CO = await import('../src/cold.js'), { catalog } = await import('../src/catalog.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.equal(CO.keepOf({ kind: 'meat', product: 'bones', made: 0, qty: 1 }), null); assert.equal(CO.isSpoiled({ kind: 'meat', product: 'beefbones', made: 0, qty: 1 }, 1e9), false, 'bones never spoil'); assert.equal(CO.isSpoiled({ kind: 'meat', product: 'steak', made: 0, qty: 1 }, 1e9), true, 'a steak still does');
@@ -5595,7 +5608,7 @@ await test('Build 633: seeds in the compost; the hoe says why the yard takes no 
 });
 await test('Build 632: the catalogue: the tree\'s icon, the slower order and cancel, the guest\'s how-to button', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.ok(ui.includes("else if (item.kind === 'xmastree') src = xmasTreeIcon();") && ui.includes('import { plantSprite, twinSprite, xmasTreeIcon }'), 'the tree in the icon chain');
+  assert.ok(ui.includes("else if (item.kind === 'xmastree') src = xmasTreeIcon();") && ui.includes('import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon }'), 'the tree in the icon chain');   /* 644 */
   assert.ok(ui.includes("const b = el('button', 'text', 'How to make it'); b.id = 'panel-how';") && css.includes('#panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; }'), 'the text button');
   assert.ok(ui.includes('setTimeout(() => { fl.remove(); this.refresh(); }, 900);') && ui.includes("r.classList.add('fade-out'); setTimeout(() => { this.toastRes(res); this.refresh(); }, 260);") && css.includes('.cat-row.bought { animation: bought .9s ease-out; }') && css.includes('.cat-row.fade-out { animation: catfade .26s ease-in forwards; }'), 'the order and the cancel take their time');
 });
@@ -5652,7 +5665,7 @@ await test('Build 624: the market at Christmas: stalls, fountain, tree and hats 
 });
 await test('Build 623: the Christmas tree: sold while the theme is on, stands on powered line, draws 1 power, lit by the line, lifted by the hoe', async () => {
   const CAT = await import('../src/catalog.js'), F = await import('../src/festive.js'), s = arm(newFarm(1)); const W0 = s.world, tile = (x, y) => W0.tiles[y * W0.w + x]; s.money = 1e5;
-  F.setFestive('off'); assert.ok(!CAT.catalog(s).some(i => i.id === 'xmastree'), 'not sold with the theme off'); F.setFestive('on'); const it = CAT.catalog(s).find(i => i.id === 'xmastree'); assert.ok(it && it.price === 600 && it.group === 'Power', 'sold under Power'); F.setFestive(null);
+  F.setFestive('off'); assert.ok(!CAT.catalog(s).some(i => i.id === 'xmastree'), 'not sold with the theme off'); F.setFestive('on'); const it = CAT.catalog(s).find(i => i.id === 'xmastree'); assert.ok(it && it.price === 600 && it.group === 'Christmas', 'sold under Christmas');   /* 644: its own group */ F.setFestive(null);
   for (let x = X; x <= X + 2; x++) tile(x, Y + 4).line = true; tile(X + 1, Y + 5).obj = { kind: 'generator', fuel: 5 }; s.lineRev = 1; s.player.x = X + 0.5; s.player.y = Y + 3.5;
   addItem(s.inventory, { kind: 'xmastree', qty: 1 }); const ti = () => s.inventory.slots.findIndex(i => i?.kind === 'xmastree');
   assert.match(S.useItem(s, ti(), X, Y + 3).msg, /stands on the power line/); { const r = S.useItem(s, ti(), X, Y + 4); assert.ok(r.ok, r.msg); assert.match(r.msg, /Lit/); }

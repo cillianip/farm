@@ -1313,6 +1313,10 @@ export function useItem(state, slotIndex, x, y) {
     t.obj = { kind: 'pusher' }; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: machinePowered(state, x, y) ? 'Set a crate against it: each one that fills goes onto the truck' : 'No power yet: the line under it needs a generator', float: 'Set' };
   }
+  if (item.kind === 'presents') {   // Build 644: a look, on any open grass of yours
+    if (!canPlaceAt(state, x, y) || !(isOwnedFarmland(state.world, x, y) || inYard(state, x, y))) return fail(t.obj ? 'Something stands there' : 'Set the presents on your own open grass');
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'presents' }; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Set down' };
+  }
   if (item.kind === 'picker' || item.kind === 'hopper' || item.kind === 'dryer' || item.kind === 'planter' || item.kind === 'coverrail' || item.kind === 'xmastree') {   // 623: the Christmas tree
     if (!t.line || t.obj) return fail(t.obj ? 'Something stands there' : item.kind === 'coverrail' ? 'A cover rail stands on the power line' : item.kind === 'xmastree' ? 'The Christmas tree stands on the power line' : `A ${item.kind} stands on the power line`);
     if (t.belt) return fail('Not on the belt: beside it');
@@ -1425,7 +1429,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['xmastree', 'coop', 'barn', 'stable', 'churn', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['xmastree', 'presents', 'coop', 'barn', 'stable', 'churn', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 // Build 619: what the forks take: the hoe's things and the machines that stand on the farm. The forks took any object but a
 // few, so a barn's or stable's part tiles came up as a part with no picture, and the farm would not draw (Cillian's crash);
 // a barn lifted by its top-left tile left its three parts behind. Now any of the four tiles lifts the building, as with the hoe
@@ -2923,6 +2927,8 @@ export function forkLiftCow(state, bx, by, i) {
   if (!f.thing) f.thing = { kind: 'cattle', level: b.look || 0, bs: [] }; f.thing.bs.push(b); o.herd.splice(i, 1); state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `Lifted the ${cowWord(state, b).toLowerCase()}` };
 }
+// Build 644: a snowball leaves your pocket as it flies: the game draws the throw and the splat, and a friend on the farm sees it too
+export function throwSnowball(state, slotIndex) { const it = state.inventory.slots[slotIndex]; if (it?.kind !== 'snowball') return fail('Hold a snowball'); removeFromSlot(state.inventory, slotIndex, 1); return { ok: true, msg: '' }; }
 export function forkSetThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted || !f.thing) return fail('Nothing on the forks');
   if (!inReach(state, x, y)) return fail('Too far');
