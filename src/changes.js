@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 642, lines: ["The road sign works from the forklift, so it goes to the market with you and", "whatever is on its forks. A loaded forklift drives slower, by what it carries:", "empty is fastest, three cattle bring it down to a walk. Hens and cows walk", "at a calmer pace"] },
   { build: 641, lines: ["Lost the barrow or the forklift, or left it at the market? The catalogue has", "'Bring the barrow home' under Tools and 'Bring the forklift home' under", "Stations: free, and overnight it is back by the porch chest or in the bay,", "with whatever it carries"] },
   { build: 640, lines: ["Jam from whole fruit is Chunky on the label; chopped fruit sets smooth, cooks", "faster and sells dearer, and the tasting note says which you have. Root war", "says how a chip is laid"] },
   { build: 639, lines: ["The Christmas tree stands half as big again. Watering, your head holds still.", "A race's tab shows who came where once it has run. The barrow and the", "forklift stay where you let go of them again, the market included. The van", "says it takes crates, not loose food"] },

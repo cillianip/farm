@@ -314,6 +314,7 @@ export class Game {
     if (this.state.carrying) return this.placeCarried();
     if (this.state.forklift?.mounted && !this.forkAnim) {   // Build 225: on the forklift, a machine comes up whole and goes down whole
       const s = this.state, F = s.forklift, tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty);
+      if (t?.t === 'roadsign') { const Rs = S.roadSignPos(s); if (this.near({ x: Rs.x, y: Rs.y, w: 1, h: 1 }, s.truck ? 4.6 : 3.2)) this.travelTo('market'); else this.ui.toast('Drive closer to the sign'); return; }   /* Build 642: the sign from the forklift. Cillian: every click went to the forks, so the road never took you */
       { const KH = (!F.thing || F.thing.kind === 'horses') && !F.crates.length && this.horseAtMouse(); if (KH) { const r = S.forkLiftHorse(s, KH.x, KH.y, KH.i); if (r.msg) this.ui.toastRes(r); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, s.player.x, s.player.y - 1, '#f6c453'); this.sound.play('pickup'); this.save(); } return; } }   // Build 477
       { const K = (!F.thing || F.thing.kind === 'cattle') && !F.crates.length && this.cowAtMouse(); if (K) { const r = S.forkLiftCow(s, K.x, K.y, K.i); if (r.msg) this.ui.toastRes(r); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, s.player.x, s.player.y - 1, '#f6c453'); this.sound.play('pickup'); this.save(); } return; } }   // Build 361: a cow onto the forks
       if (F.thing) { const r = S.forkSetThing(s, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return; }
@@ -1424,6 +1425,8 @@ export class Game {
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
   }
+  // Build 642: what the forklift carries slows it: each crate, a machine, each beast on the forks (Cillian: weight based, empty the fastest)
+  forkLoad() { const F = this.state.forklift, L = CONFIG.forklift.load; if (!F) return 1; let w = (F.crates?.length || 0) * L.crate; if (F.thing) w += F.thing.kind === 'cattle' || F.thing.kind === 'horses' ? (F.thing.bs?.length || 1) * L.beast : L.thing; return Math.max(L.min, 1 - w); }
   movePlayer(dt) {
     const p = this.state.player, k = this.keys; if (this.forkAnim) { this.walkT = 0; this.rollV = 0; return; }   // the forks are working: hold still
     const hic = !!this.hicStop && performance.now() < this.hicStop;   // Build 507: mid-hiccup: the keys do nothing, the jolt moves you
@@ -1440,7 +1443,7 @@ export class Game {
     if (fork) this.state.forklift.face = p.dir;   // Build 94: the forklift faces the way you drive, up and down too
     // Build 87: wheels take a moment to get going, the forklift longer than the barrow; feet don't
     this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork ? 0.5 : 0.3)) : 1;
-    const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed : this.state.riding ? CONFIG.horses.rideSpeed : 1) * wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);   // Build 287: a guest's own energy and pockets   // Build 638: a mouthful slows you. Cillian
+    const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed * this.forkLoad() : this.state.riding ? CONFIG.horses.rideSpeed : 1) * wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);   // Build 287: a guest's own energy and pockets   // Build 638: a mouthful slows you. Cillian
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
     const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk', 'cshelf'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)

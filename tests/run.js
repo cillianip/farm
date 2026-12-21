@@ -5508,6 +5508,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 642: the sign from the forklift; the forklift slows with its load; hens and cows calmer', async () => {
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), hens = fs.readFileSync(new URL('../src/hens.js', import.meta.url), 'utf8'), cows = fs.readFileSync(new URL('../src/cows.js', import.meta.url), 'utf8');
+  assert.ok(game.includes("if (t?.t === 'roadsign') { const Rs = S.roadSignPos(s); if (this.near({ x: Rs.x, y: Rs.y, w: 1, h: 1 }, s.truck ? 4.6 : 3.2)) this.travelTo('market');"), 'the sign before the forks');
+  const L = CONFIG.forklift.load; assert.deepEqual(L, { crate: 0.08, thing: 0.2, beast: 0.15, min: 0.5 }); assert.ok(game.includes('CONFIG.forklift.speed * this.forkLoad()') && game.includes("w += F.thing.kind === 'cattle' || F.thing.kind === 'horses' ? (F.thing.bs?.length || 1) * L.beast : L.thing; return Math.max(L.min, 1 - w);"), 'the load factor');
+  assert.ok(hens.includes('const HEN_WALK = 0.7;') && cows.includes('const COW_WALK = 0.6;'), 'the calmer pace');
+});
 await test('Build 641: bring the barrow or the forklift home, free, overnight', async () => {
   const { placeOrder, deliverOrders, catalog, barrowSpot, forkSpot } = await import('../src/catalog.js'), s = arm(newFarm(45)); s.minutes = 9 * 60; s.lifetime = 1e9; s.money = 100;
   assert.ok(!catalog(s).some(i => i.id === 'fetchbarrow'), 'no barrow, no row');

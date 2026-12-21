@@ -127,7 +127,7 @@ export function takeMilk(state, x, y) {
 // Where a cow is this moment, from the clock alone, as the hens: a slow amble to a new spot of the pasture, then grazing.
 // In the barn from evening to morning.
 export const COW_LEG = 40;   // game minutes a leg: walking the first `walk` of it
-const COW_WALK = 0.3;
+const COW_WALK = 0.6;   // Build 642: slower, 0.3 before
 export const cowsOut = state => { const h = (state.minutes / 60) % 24; return h >= 6 && h < 19; };
 export function cowPos(state, bx, by, i, tiles, minutes = state.minutes) {
   const w = state.world, t = minutes + (hashString(`c${bx},${by},${i}`) % 100) / 100 * COW_LEG, L = Math.floor(t / COW_LEG), f = t / COW_LEG - L;
