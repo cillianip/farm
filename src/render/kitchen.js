@@ -371,7 +371,7 @@ export function tunSprite(malt = false, wort = false, mashing = false, frame = 0
     P.rect(1, 22, 14, 2, 'rgba(30,20,10,0.28)'); P.rect(2, 19, 2, 3, wd); P.rect(12, 19, 2, 3, wd);   // the feet
     P.rect(1, 8, 14, 11, w); P.rect(1, 8, 1, 11, wd); P.rect(14, 8, 1, 11, wd); P.rect(3, 8, 2, 11, wl); P.rect(11, 8, 2, 11, wd); for (const x of [5, 8]) P.rect(x, 8, 1, 11, wd);   // the staves
     for (const y of [10, 16]) { P.rect(1, y, 14, 1, iron); P.px(3, y, ironHi); } P.rect(0, 7, 16, 1, wd); P.rect(1, 6, 14, 1, wl);   // the bands and the rim
-    P.rect(1, 6, 14, 1, malt || wort ? (wort ? '#c9962e' : '#d9c48a') : '#3a2a16'); if (malt && !wort) { P.rect(2, 5, 12, 1, '#e8d8a8'); P.px(4, 4, '#e8d8a8'); P.px(9, 4, '#e8d8a8'); }   // what is in it: malt heaped, or the wort's gold
+    P.rect(1, 6, 14, 1, malt || wort ? (wort ? '#c9962e' : '#c9b070') : '#3a2a16'); if (malt && !wort) { P.rect(3, 5, 10, 1, '#d9c48a'); P.rect(5, 4, 6, 1, '#c9b070'); P.px(4, 5, '#e8d8a8'); P.px(8, 4, '#e8d8a8'); P.px(11, 5, '#8a6a3a'); }   // what is in it: a heap of malt, tan with pale grains, or the wort's gold (653: tan, not a white blob)
     P.rect(13, 14, 2, 2, iron); P.px(15, 15, ironHi);   // the tap
     if (mashing) { const k = frame % 4; P.px(5 + k, 3 - (k % 2), '#f0f0f0'); P.px(9 - k, 2 + (k % 2), '#d8d8d8'); P.px(7, 1, '#eeeeee'); }   // steam
   }, 'own');

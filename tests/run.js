@@ -3155,7 +3155,7 @@ await test('Build 258: the kitchen\'s ladder: each rung opens on what the one be
 });
 await test('Build 259: each rung of the kitchen shows its how-to card once when it opens, every station has one, an older kitchen isn\'t shown any by itself', async () => {
   const CAT = await import('../src/catalog.js'), s = newFarm(82); s.lifetime = 30000; s.money = 50000; assert.equal(S.newCard(s), null); CAT.placeOrder(s, 'kitchen'); assert.deepEqual(S.newCard(s), { id: 'jam', card: ['jam', 'hand'] }); S.cardSeen(s, 'jam'); assert.equal(S.newCard(s), null); s.kitchen.sold = { jam: 100 }; assert.equal(S.newCard(s).id, 'jamline'); S.cardSeen(s, 'jamline'); s.kitchen.sold.jam = 500; assert.equal(S.newCard(s), null, 'not until its fee is paid'); s.kitchen.rungs = { bakery: true }; assert.deepEqual(S.newCard(s).card, ['bread', 'hand']); s.kitchen.all = true; assert.equal(S.newCard(s), null);
-  for (const R of S.rungs()) for (const id of R.items) if (S.STATIONS[id] && !['fridge', 'freezer', 'mashtun', 'copper'].includes(id)) assert.ok(S.HOWTO[id], id);   /* 650: the brewery's card comes with brewing build four */
+  for (const R of S.rungs()) for (const id of R.items) if (S.STATIONS[id] && !['fridge', 'freezer'].includes(id)) assert.ok(S.HOWTO[id], id);   /* 653: the brewery has its card */
 });
 await test('Build 260: the problem list: what has stopped and why, what soon will; switched off, paused or waiting for its feed is no problem; like ones count together', async () => {
   const CAT = await import('../src/catalog.js'), s = newFarm(83); s.lifetime = 30000; s.money = 50000; const W = s.world, tile = (x, y) => W.tiles[y * W.w + x], KC = CONFIG.kitchen, K = CAT.placeOrder(s, 'kitchen').kitchen, X = K.x, Y = K.y, P = () => S.problems(s), has = re => P().find(p => re.test(p.name + ': ' + p.msg)); s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60;
@@ -5508,6 +5508,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 653: the Ale how-to card; the brewery\'s stations and rung point at it', async () => {
+  const H = await import('../src/render/howto.js'), L = await import('../src/ladder.js');
+  assert.ok(H.HOW_DISHES.some(([k, w]) => k === 'ale' && w === 'Ale'), 'in the list'); const card = H.howCard('ale', 'hand'); assert.ok(card && card.nodes.length === 9 && card.nodes.map(n => n.label).join(',') === 'Grain,Malt,Mash,Boil,Cask,Cave,Bottles,Sell,Hops', 'the card'); assert.ok(!H.howCard('ale', 'machine'), 'by hand only');
+  assert.deepEqual(L.HOWTO.mashtun, ['ale', 'hand']); assert.deepEqual(L.HOWTO.copper, ['ale', 'hand']); assert.deepEqual(L.RUNG_CARD.brewery, ['ale', 'hand']);
 });
 await test('Build 652: the bar buys casks; a bottle makes you tipsy by strength, drinks adding up; the sway is random', async () => {
   const CR = await import('../src/course.js'), F = await import('../src/food.js'), fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');

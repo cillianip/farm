@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 653, lines: ["Brewing, build four: an Ale card among the how-to cards, from the grain to the", "bar, shown once when the brewery opens; the ? on the tun and the copper opens", "it. The tun's malt reads as malt"] },
   { build: 652, lines: ["Brewing, build three: the racecourse bar buys your casks, above what the", "bottles fetch. Drink a bottle of your own and you are tipsy by its strength,", "every drink adding to it: a random sway in your steps, and a stumble now and", "then past a few. The bar's mug adds up the same way"] },
   { build: 651, lines: ["Brewing, build two: a spoon of yeast fills a cask from the copper; it sits on", "a cave shelf beside the cheese and conditions over days, worth more at its", "best. Bottled straight from the copper the ale is green, at 70%"] },
   { build: 650, lines: ["Brewing, build one: hops as a crop, and the brewery rung of the kitchen's", "ladder sells a mash tun and a copper. Dry a grain into malt, mash it with", "water from the can, boil the wort with hops, and bottle an ale the van takes:", "pale, amber or stout by the boil, small beer to strong ale by the malt"] },
