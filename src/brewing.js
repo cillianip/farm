@@ -33,7 +33,7 @@ export const isHops = (state, it) => it?.kind === 'crop' && hasBrew(state.specie
 // what the crop in the copper makes of the drink: the most of it names it; each counts as its worth over a wild hop's toward the bonus
 export const brewCropOf = (state, o) => { const h = (o?.hops || []).slice().sort((a, b) => b.qty - a.qty)[0]; return h ? state.species[h.species] || null : null; };
 const worthOf = (state, h) => { const sp = state.species[h.species]; return sp ? (sp.value || 0) * (1 + (h.q || 0) * CONFIG.fertiliser.qualityStarValue) : 0; };
-export const hopWorth = (state, o) => (o?.hops || []).reduce((a, h) => a + h.qty * Math.min(B().hops.cap, worthOf(state, h) / B().hops.ref), 0);
+export const hopWorth = (state, o) => (o?.hops || []).reduce((a, h) => a + h.qty * worthOf(state, h) / B().hops.ref, 0);   /* 662: no cap */
 export const drinkKind = g => !g ? 'ale' : (g.spice || 0) >= 0.05 ? 'golden ale' : (g.heat || 0) >= B().fireHeat ? 'fire ale' : B().kinds[g.family] || 'ale';
 const traitWord = sp => sp?.genome?.traits?.golden ? 'Golden ' : sp?.genome?.traits?.glowing ? 'Glowing ' : '';
 const hueMix = (a, b) => { let d = b - a; if (d > 180) d -= 360; if (d < -180) d += 360; return ((a + d * 0.5) % 360 + 360) % 360; };

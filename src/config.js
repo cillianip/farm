@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 661,
+  build: 662,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -479,9 +479,9 @@ export const CONFIG = {
   // over `mins` with power; the copper boils the wort with up to `hops` hops: under `pale` minutes pale, under `amber` amber, past it
   // stout; `minBoil` before it can be stopped. Strength by malt units: `session` and up is ale, `strong` and up strong ale, under
   // small beer. A bottle is `perBottle` malt at `mult` × the malt's price, × the strength's, + `hopBonus` a hop, × `flat` with none
-  brew: { tun: { price: 2200, power: 1, holds: 24, water: 2, per: 8, mins: 90 }, copper: { price: 2600, power: 2, hops: 6, pale: 40, amber: 90, minBoil: 20, perBottle: 2, mult: 2.4, session: 12, strong: 20, strengthMult: { small: 0.8, session: 1, strong: 1.3 }, hopBonus: 0.08, flat: 0.6, colours: { pale: [45, 0.8, 0.6], amber: [30, 0.85, 0.45], stout: [20, 0.6, 0.18] } }, hops: { seeds: 6, price: 60, ref: 1.62, cap: 25 },
-    // Build 661: the brewing trait. A crop that carries it goes in the copper as hops do; each counts as its worth over a wild hop's (`hops.ref`, capped at `cap`) toward
-    // the hop bonus, so a golden or a starred hop pays more. The crop's family names the drink (`kinds`); heat past `fireHeat` makes a fire ale; spice a golden ale
+  brew: { tun: { price: 2200, power: 1, holds: 24, water: 2, per: 8, mins: 90 }, copper: { price: 2600, power: 2, hops: 6, pale: 40, amber: 90, minBoil: 20, perBottle: 2, mult: 2.4, session: 12, strong: 20, strengthMult: { small: 0.8, session: 1, strong: 1.3 }, hopBonus: 0.08, flat: 0.6, colours: { pale: [45, 0.8, 0.6], amber: [30, 0.85, 0.45], stout: [20, 0.6, 0.18] } }, hops: { seeds: 6, price: 60, ref: 1.62 },
+    // Build 661: the brewing trait. A crop that carries it goes in the copper as hops do; each counts as its worth over a wild hop's (`hops.ref`) toward the hop
+    // bonus, so a golden or a starred hop pays more (662, Cillian: no cap, so a drink of dear crops keeps up with the crops sold as they are and with cheese, which follows its milk). The crop's family names the drink (`kinds`); heat past `fireHeat` makes a fire ale; spice a golden ale
     kinds: { vine: 'ale', grain: 'ale', tree: 'cider', bush: 'cider', gourd: 'cider', root: 'root beer', flower: 'flower ale' }, fireHeat: 0.25,
     // Build 651: casks. Bottled straight from the copper an ale is green, `green` of its price. With a spoon of yeast the copper fills a cask that conditions on a cave shelf: at `peak` days by strength it is worth `peakMult`, climbing from `flatDays` on; off before that it is flat
     cask: { name: 'Oak cask', price: 150, green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6 },

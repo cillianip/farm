@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 662, lines: ["A dear crop in the copper pays in full: no ceiling on what it adds to a bottle"] },
   { build: 661, lines: ["New drinks from the breeding bench: hops carry a brewing trait that a child of", "hops and another crop may keep (one in two). It goes in the copper instead and", "names the drink: a fruit's a cider, a root's a root beer, a chilli's a fire", "ale; a dearer or starred crop makes a dearer bottle, a rare one a grade three"] },
   { build: 660, lines: ["Co-op over the internet is on: Invite friends gives six letters, Join a friend", "takes them, and the link opens by itself. Home Wi-Fi at each end works best;", "mobile data and public Wi-Fi may not connect"] },
   { build: 659, lines: ["Co-op over the internet: the host makes a six-letter code and a friend types it", "in, anywhere; the link opens by itself. The paste way stays for one Wi-Fi with", "no internet. (Comes on once the code server is set up.)"] },
