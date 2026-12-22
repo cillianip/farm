@@ -5509,6 +5509,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 658: casks ride the forks in the crates\' slots', async () => {
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(game.includes('const caskAt = (ctx, c, x, y) =>') && game.includes("F.thing?.kind === 'casks' ? F.thing.bs : F.thing ? [F.thing] : F.crates") && game.includes('S.isCask(list[i]) ? caskAt(ctx, list[i], x, y - (L - 2) * u0)') && game.includes("PL = F.thing?.kind === 'casks' ? F.thing.bs : F.crates"), 'in the crates\' slots, driven and parked');
+});
 await test('Build 657: old pocket casks bottled by the migration; the catalogue cask lands and is set down', async () => {
   const s = newFarm(58); S.takeTools(s); s.build = 656; s.inventory.slots[1] = { kind: 'cask', dish: 'ale', name: 'Bitter amber ale of Barley', each: 10, bottles: 7, strength: 'session', colour: 'amber', word: 'Bitter', colours: [[30, 0.85, 0.45]], grade: 2, raw: 4, made: 0, qty: 1, shelvedAt: null, aged: 5 };
   S.migrate(s); const bt = s.inventory.slots[1]; assert.ok(bt?.kind === 'dish' && bt.dish === 'ale' && bt.qty === 7 && /conditioned/.test(bt.name), 'bottled as it stood: ' + JSON.stringify(bt));
