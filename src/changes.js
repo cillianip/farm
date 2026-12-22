@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 657, lines: ["Casks are barrels you carry: buy one empty in the Brewery, stand it by the", "copper and a spoon of yeast fills it. Carry it to a cave shelf, three on the", "forklift, up the steps by hand. Tap it where it stands for its bottles, or sell", "it whole at the racecourse bar: it comes back empty either way, to fill again"] },
   { build: 656, lines: ["The racecourse bar pays 115% of what a cask's bottles are worth, down from", "135%: it still pays for the drive without being free money"] },
   { build: 655, lines: ["The road sign takes you from the forklift when you click its board, not only", "its post: a click on the board said Too far"] },
   { build: 654, lines: ["Hops drawn by hand: a bine up a stake with cones hanging, and a cone as the", "crop. The Ale card shows the hops going in at the boil; no faces on the", "grain and the bottle. A panel's book button is named Farm 101 and sits", "beside the ?"] },

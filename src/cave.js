@@ -3,7 +3,8 @@
 // along it for cheese to age on. Every land deed you own takes in the ground under it too: each lets you dig one more
 // room, smaller than the plot above. In the farm's own map, so walking, clicks and saves work as on the farm.
 import { CONFIG } from './config.js';
-import { caskOff } from './brewing.js';   // Build 651
+import { caskOff, caskFull, caskDays, caskEmptyOut } from './brewing.js';   // Build 651 (657: the cask as a carried thing)
+import { addItem } from './items.js';
 import { tileAt, CAVE, caveRoomX, isCleared, START_CHUNKS } from './world.js';
 import { dayOf, inReach } from './sim.js';
 import { wheelOff } from './cheese.js';
@@ -82,17 +83,30 @@ export function placeShelf(state, slotIndex, x, y) {
 }
 // Build 551: a wheel's look for the art: its firmness band, blue or not, the flecks of what was stirred in
 export const firmBand = f => f < 1 / 3 ? 'soft' : f < 2 / 3 ? 'medium' : 'hard';   // Build 552: three, not four
-export const wheelLookOf = w => w?.kind === 'cask' ? { look: 'cask', colour: w.colour || 'amber' } : ({ look: firmBand(w.firm ?? 0.6), blue: !!w.blue, ring: w.ring || w.flecks?.[0] || null, stamp: w.stamp || null });   // Build 557: the ring (a Build 551–556 wheel's first fleck colour stands in)
+export const wheelLookOf = w => w?.kind === 'cask' ? { look: 'cask', colour: w.bottles ? w.colour || 'amber' : 'empty' } : ({ look: firmBand(w.firm ?? 0.6), blue: !!w.blue, ring: w.ring || w.flecks?.[0] || null, stamp: w.stamp || null });   // Build 557: the ring (a Build 551–556 wheel's first fleck colour stands in)
 export const wheelLook = w => w ? wheelLookOf(w) : null;
 export const isWheel = it => it?.kind === 'dish' && it.dish === 'cheese';
 const isCaskIt = it => it?.kind === 'cask';   // Build 651: a cask of ale conditions on the same shelves
 export function shelfPut(state, x, y, slotIndex, place = null) {
   const o = shelfAt(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
-  if (!isWheel(it) && !isCaskIt(it)) return fail('Wheels of cheese and casks of ale age on these shelves'); const i = place != null && !o.wheels[place] ? place : o.wheels.findIndex(v => !v); if (i < 0) return fail(`A shelf holds ${C().shelfHolds} wheels`);
+  if (isCaskIt(it)) return fail('A cask goes on from your arms: fill it at the copper and carry it here');   /* Build 657 */
+  if (!isWheel(it)) return fail('Wheels of cheese and casks of ale age on these shelves'); const i = place != null && !o.wheels[place] ? place : o.wheels.findIndex(v => !v); if (i < 0) return fail(`A shelf holds ${C().shelfHolds} wheels`);
   const one = { ...it, qty: 1, shelvedAt: state.minutes }; it.qty--; if (!it.qty) state.inventory.slots[slotIndex] = null; o.wheels[i] = one; return { ok: true, msg: '', float: 'On the shelf' };
 }
 export function shelfTake(state, x, y, i) {
   const o = shelfAt(state, x, y); if (!o?.wheels[i]) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
-  const it = isCaskIt(o.wheels[i]) ? caskOff(state, o.wheels[i]) : wheelOff(state, o.wheels[i]), k = state.inventory.slots.findIndex(v => !v); if (k < 0) return fail('Pockets full');   // Build 436: priced at what it aged to (651: a cask comes off as its bottles)
+  if (isCaskIt(o.wheels[i])) { if (state.carrying) return fail('Hands full'); const c = o.wheels[i]; c.aged = caskDays(state, c); c.shelvedAt = null; o.wheels[i] = null; state.carriedThing = c; state.carrying = 'thing'; return { ok: true, msg: '', float: 'In your arms' }; }   /* Build 657: a cask comes off into your arms, its days kept */
+  const it = wheelOff(state, o.wheels[i]), k = state.inventory.slots.findIndex(v => !v); if (k < 0) return fail('Pockets full');   // Build 436: priced at what it aged to
   state.inventory.slots[k] = it; o.wheels[i] = null; return { ok: true, msg: '', float: 'Taken' };
+}
+// Build 657: the cask in your arms onto a shelf; a cask on a shelf tapped into bottles, left empty where it sits
+export function shelfPutCask(state, x, y) {
+  const o = shelfAt(state, x, y), c = state.carrying === 'thing' ? state.carriedThing : null; if (!o) return fail(''); if (!isCaskIt(c)) return fail('Carry a cask here'); if (!inReach(state, x, y)) return fail('Too far');
+  if (!caskFull(c)) return fail('The cask is empty: fill it at the copper first'); const i = o.wheels.findIndex(v => !v); if (i < 0) return fail(`A shelf holds ${C().shelfHolds}`);
+  c.shelvedAt = state.minutes; o.wheels[i] = c; state.carriedThing = null; state.carrying = null; return { ok: true, msg: '', float: 'On the shelf' };
+}
+export function shelfBottle(state, x, y, i) {
+  const o = shelfAt(state, x, y), c = o?.wheels[i]; if (!isCaskIt(c)) return fail(''); if (!caskFull(c)) return fail('The cask is empty'); if (!inReach(state, x, y)) return fail('Too far');
+  const it = caskOff(state, c), n = it.qty, left = addItem(state.inventory, it); if (left === n) return fail('No pocket free for the bottles'); if (left) addItem(state.chest, { ...it, qty: left });
+  caskEmptyOut(c); return { ok: true, msg: `${n} bottles of ${it.name}${left ? `; ${left} to the porch chest` : ''}. The empty cask is on the shelf`, float: `+${n} ale` };
 }

@@ -7,7 +7,7 @@ import { ensureMarket } from './market.js';
 import { hashString } from './rng.js';
 import { addItem, hasRoom } from './items.js';
 import { CONFIG } from './config.js';   // Build 652
-import { isCask, caskWorth } from './brewing.js';   // Build 652: the bar buys casks
+import { isCask, caskFull, caskEmptyOut, caskWorth } from './brewing.js';   // Build 652: the bar buys casks
 import { earn } from './economy.js';
 import { noteVan } from './ladder.js';
 
@@ -106,10 +106,12 @@ export function buyAle(state) {
   const A = COURSE.ale, it = { kind: 'ale', qty: 1 }; if (state.money < A.price) return fail(`A mug of ale is $${A.price}`); if (!hasRoom(state.inventory, it)) return fail('No pocket free');
   state.money = Math.round((state.money - A.price) * 100) / 100; addItem(state.inventory, it); return { ok: true, msg: '', float: `-$${A.price}` };
 }
-// Build 652: a cask of your ale sold to the bar, at `bar.mult` × what its bottles are worth as it stands
-export function sellCask(state, slotIndex) {
-  const it = state.inventory.slots[slotIndex]; if (!isCask(it)) return fail('Bring a cask of ale'); const B = CONFIG.brew.bar, price = Math.round(it.bottles * caskWorth(state, it) * B.mult * 100) / 100;
-  state.money = Math.round((state.money + price) * 100) / 100; earn(state, 'kitchen', price); noteVan(state, 'ale', it.grade, it.bottles); it.qty--; if (!it.qty) state.inventory.slots[slotIndex] = null;
-  return { ok: true, msg: `The bar takes the cask of ${it.name}: ${it.bottles} bottles' worth and more, $${price}`, float: `+$${price}` };
+// Build 652: a cask of your ale sold to the bar, at `bar.mult` × what its bottles are worth as it stands. Build 657: the cask is
+// the one in your arms (i < 0) or the i-th on the forklift's forks, here at the market; the bar keeps the ale and hands the cask back empty
+export function sellCask(state, i, j = 0) {
+  const F = state.forklift, it = i < 0 ? (state.carrying === 'thing' ? state.carriedThing : null) : (F?.at === 'market' && F.thing?.kind === 'casks' ? F.thing.bs[i] : null);
+  if (!isCask(it)) return fail('Bring a cask of ale'); if (!caskFull(it)) return fail('That cask is empty'); const B = CONFIG.brew.bar, price = Math.round(it.bottles * caskWorth(state, it) * B.mult * 100) / 100, name = it.name, n = it.bottles;
+  state.money = Math.round((state.money + price) * 100) / 100; earn(state, 'kitchen', price); noteVan(state, 'ale', it.grade, it.bottles); caskEmptyOut(it);
+  return { ok: true, msg: `The bar takes the ${name}: ${n} bottles' worth and more, $${price}. The empty cask is yours`, float: `+$${price}` };
 }
 export const gateTalk = (key, riderName) => [{ who: 'THE STARTER', line: STARTER[hashString(key + 's') % STARTER.length] }, { who: (riderName || 'A RIDER').toUpperCase(), line: RIDERS[hashString(key + 'r') % RIDERS.length] }];

@@ -32,7 +32,7 @@ import { raceNight, meetingOn, meeting, standings, makeOffer, refreshStables } f
 export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall, as a move (499: a mug of ale, as an item; 652: the bar buys casks)
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
-import { brewTick, tipsyNow } from './brewing.js';   // Build 650 (652: tipsyNow)
+import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
@@ -61,7 +61,7 @@ export * from './shop.js';   // Build 399
 export * from './ads.js';   // Build 417
 export * from './whauto.js';   // Build 421
 export * from './cave.js';   // Build 435
-import { caveMorning, inCave, placeShelf, openJoin } from './cave.js';
+import { caveMorning, inCave, placeShelf, openJoin, caveCanShelf, shelfPutCask } from './cave.js';
 export * from './cheese.js';   // Build 436
 import { vatTick, cheeseMorning } from './cheese.js';
 export * from './icecream.js';   // Build 450
@@ -278,6 +278,8 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 657) { const fix = slots => { if (!Array.isArray(slots)) return; slots.forEach((it, i) => { if (caskFull(it) && it.kind === 'cask') slots[i] = caskOff(state, it); }); };   /* Build 657: a cask in a pocket or chest was bottled as it stood, casks being carried things now */
+    fix(state.inventory?.slots); fix(state.chest?.slots); for (const { t } of objTiles(state, 'chest')) fix(t.obj?.slots); }
   if ((state.build || 0) < 636 && !state.market?.at) {   // Build 636: a barrow or forklift left at the market while you are home comes home, with what is in it (Cillian's birds, cut at the butcher's, were in the barrow there)
     const B = state.barrow, F = state.forklift, px = Math.round(state.player?.x ?? 31), py = Math.round(state.player?.y ?? 28);
     if (B?.at === 'market') { delete B.at; B.held = false; B.by = null; B.x = px + 1; B.y = py; B.dx = null; }
@@ -1070,6 +1072,7 @@ export function useItem(state, slotIndex, x, y) {
       return { ok: true, msg: wasDead ? 'Cleared withered plant' : '', float: wasDead ? '' : got.kind === 'seed' ? 'Seed back' : 'Pulled up' };
     }
     if (t.obj?.kind === 'dcrate') return clearCrate(state, x, y);
+    if (t.obj?.kind === 'cask') { if (caskFull(t.obj)) return fail('It is full: carry it as it is, or tap it'); if (addItem(state.inventory, { kind: 'cask', qty: 1 })) return fail('No pocket free'); t.obj = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Picked up' }; }   /* Build 657: an empty cask into a pocket */
     if (t.obj?.kind === 'cshelf') { if (t.obj.wheels.some(Boolean)) return fail('Take the wheels off first'); if (addItem(state.inventory, { kind: 'cshelf', qty: 1 })) return fail('No pocket free'); t.obj = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Picked up' }; }   // Build 438: a cheese shelf, to set down elsewhere
     if (isTower(t)) {   // the top of the tower first
       const o = t.stack[t.stack.length - 1]; if (o.held?.length || o.seeds?.length || o.bags?.length || o.job?.taken) return fail('Empty it first');
@@ -1323,6 +1326,11 @@ export function useItem(state, slotIndex, x, y) {
     t.obj = { kind: 'pusher' }; state.lineRev = (state.lineRev || 0) + 1;
     return { ok: true, msg: machinePowered(state, x, y) ? 'Set a crate against it: each one that fills goes onto the truck' : 'No power yet: the line under it needs a generator', float: 'Set' };
   }
+  if (item.kind === 'cask') {   // Build 657: an empty cask set down, on open ground or the cave floor
+    if (t.t === 'cave') { const r = caveCanShelf(state, x, y); if (!r.ok) return r; if (!inReach(state, x, y)) return fail('Too far'); }
+    else if (!canPlaceAt(state, x, y)) return fail(t.obj ? 'Something stands there' : 'Set the cask on open ground within reach');
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'cask', qty: 1 }; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Set down' };
+  }
   if (item.kind === 'presents') {   // Build 644: a look, on any open grass of yours
     if (!canPlaceAt(state, x, y) || !(isOwnedFarmland(state.world, x, y) || inYard(state, x, y))) return fail(t.obj ? 'Something stands there' : 'Set the presents on your own open grass');
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'presents' }; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Set down' };
@@ -1439,7 +1447,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['xmastree', 'presents', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 // Build 619: what the forks take: the hoe's things and the machines that stand on the farm. The forks took any object but a
 // few, so a barn's or stable's part tiles came up as a part with no picture, and the farm would not draw (Cillian's crash);
 // a barn lifted by its top-left tile left its three parts behind. Now any of the four tiles lifts the building, as with the hoe
@@ -1494,6 +1502,8 @@ export function crateSpot(state, x, y) {
 export function placeObject(state, x, y) {
   const key = state.carrying; if (!key) return fail('Nothing to place');
   if (key === 'thing') { const t = tileAt(state.world, x, y), o = state.carriedThing;   // Build 196: a dryer goes back on power line, a rack or bin on open grass
+    if (o?.kind === 'cask' && t?.obj?.kind === 'cshelf') return shelfPutCask(state, x, y);   /* Build 657: onto the shelf from your arms */
+    if (o?.kind === 'cask' && t?.t === 'cave') { const r = caveCanShelf(state, x, y); if (!r.ok) return r; if (!inReach(state, x, y)) return fail('Too far'); t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }   /* Build 657: on the cave floor */
     if (!canPlaceAt(state, x, y) || t.belt) return fail(t?.tilled && !t.crop && !t.obj ? 'Not on a bed' : 'Not here');
     if (o?.kind === 'dryer' && !t.line) return fail('The dryer stands on power line');
     if (o?.kind === 'xmastree' && !t.line) return fail('The Christmas tree stands on power line');   // Build 623
@@ -2916,6 +2926,7 @@ export function forkLiftThing(state, x, y) {
   if (t.cover) return fail('Take the cover off first: the hoe lifts it');
   if (!inReach(state, x, y)) return fail('Too far');
   { const A = barnAnchor(state, x, y) || stableAnchor(state, x, y); if (A) { x = A.x; y = A.y; t = tileAt(state.world, x, y); } }   // Build 619: any of a barn's four tiles lifts the barn
+  if (t.obj.kind === 'cask') return forkLiftCask(state, x, y);   /* Build 657 */
   if (!FORK_LIFTS.has(t.obj.kind)) return fail('');
   if (t.obj.kind === 'stable' && t.obj.horses?.length) return fail('Horses are in it: ride them out, or lift them with the forklift, first');
   f.thing = t.obj; t.obj = null; clearBarnParts(state, x, y); clearStableParts(state, x, y); state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.pipeRev = (state.pipeRev || 0) + 1;
@@ -2929,6 +2940,13 @@ export function forkLiftHorse(state, sx, sy, i) {
   const p = horsePos(state, sx, sy, i, paddockOf(state).get(sy * state.world.w + sx) || []); if (Math.hypot(p.x - state.player.x, p.y - state.player.y) > CONFIG.player.reach + 1.2) return fail('Too far');
   if (!f.thing) f.thing = { kind: 'horses', level: h.look || 0, bs: [] }; f.thing.bs.push(h); o.horses.splice(i, 1); state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `Lifted the ${horseWord(state, h).toLowerCase()}` };
+}
+// Build 657: casks ride the forks three at a time, as crates do, and go down one a click where a crate could
+export function forkLiftCask(state, x, y) {
+  const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'cask') return fail('');
+  if ((f.thing && f.thing.kind !== 'casks') || f.crates.length) return fail('The forks are full'); if ((f.thing?.bs || []).length >= CONFIG.forklift.forks) return fail(`The forks take ${CONFIG.forklift.forks} casks`); if (!inReach(state, x, y)) return fail('Too far');
+  if (!f.thing) f.thing = { kind: 'casks', bs: [] }; f.thing.bs.push(t.obj); t.obj = null; state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: '', float: `Lifted ${f.thing.bs.length} / ${CONFIG.forklift.forks}` };
 }
 export function forkLiftCow(state, bx, by, i) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const o = tileAt(state.world, bx, by)?.obj, b = o?.kind === 'barn' && o.herd[i]; if (!b) return fail('');
@@ -2945,6 +2963,8 @@ export function forkSetThing(state, x, y) {
   if (f.thing.kind === 'horses') { { const A = stableAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stable') return fail('A horse goes into a stable: click one with room');   // Build 477
     const bs = f.thing.bs || []; let n = 0; while (bs.length && o.horses.length < CONFIG.horses.perStable) { o.horses.push(Object.assign(bs.shift(), { inAt: state.minutes })); n++; }
     if (!n) return fail(`A stable houses ${CONFIG.horses.perStable} horses`); if (!bs.length) f.thing = null; else f.thing.level = bs[0].look || 0; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: n === 1 ? 'Into the stable' : `${n} into the stable` }; }
+  if (f.thing.kind === 'casks') { const t = tileAt(state.world, x, y); if (!t || !isCleared(state.world, x, y) || t.t !== 'grass' || (t.track && underTruck(state, x, y)) || t.tilled || t.obj || t.belt || isTruckTile(x, y, state.truck?.level)) return fail(t?.obj ? 'Something stands there' : 'Not here');   /* Build 657: a cask down where a crate could go */
+    const bs = f.thing.bs; t.obj = bs.pop(); if (!bs.length) f.thing = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Set down' }; }
   if (f.thing.kind === 'cattle') { { const A = barnAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('She goes into a barn: click one with room');   // Build 361
     const bs = f.thing.bs || []; let n = 0; while (bs.length && o.herd.length < CONFIG.cows.perBarn) { o.herd.push(Object.assign(bs.shift(), { inAt: state.minutes })); n++; }   // Build 474: all that fit
     if (!n) return fail(`A barn houses ${CONFIG.cows.perBarn} cattle`); if (!bs.length) f.thing = null; else f.thing.level = bs[0].look || 0; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: n === 1 ? 'Into the barn' : `${n} into the barn` }; }

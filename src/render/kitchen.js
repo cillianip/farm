@@ -387,9 +387,9 @@ export function copperSprite(wort = false, boiling = false, done = false, frame 
     else if (done || wort) { P.rect(6, 19, 4, 1, '#5a3a2a'); }   // the embers out
   }, 'own');
 }
-export function caskIcon(colours = null) {
-  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45], bung = hsl(h, sa, li);
-  return sprite(`cask${Math.round(h)}:${Math.round(li * 100)}`, 16, 16, P => {
+export function caskIcon(colours = null, empty = false) {   /* Build 657: an empty cask shows its open bung hole, dark */
+  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45], bung = empty ? '#2a1a0e' : hsl(h, sa, li);
+  return sprite(`cask${empty ? 'E' : Math.round(h) + ':' + Math.round(li * 100)}`, 16, 16, P => {
     P.rect(2, 3, 12, 11, '#8a5e32'); P.rect(3, 2, 10, 1, '#b8884e'); P.rect(3, 14, 10, 1, '#5e3d1e'); P.rect(2, 3, 1, 11, '#5e3d1e'); P.rect(4, 3, 2, 11, '#b8884e');
     for (const y of [5, 11]) { P.rect(2, y, 12, 1, '#4a4e58'); P.px(4, y, '#7d8494'); } P.rect(7, 7, 2, 2, bung); P.rect(3, 15, 10, 1, 'rgba(30,20,10,0.2)');
   }, 'own');
@@ -947,7 +947,7 @@ export function kitchenIcon(it) {
     case 'butter': return butterIcon();   // Build 363
     case 'bpaper': return bpaperIcon();
     case 'churn': return square('churn', churnSprite(true, true, 0));
-    case 'cask': return caskIcon(it.colours);   /* Build 651 */
+    case 'cask': return it.bottles ? caskIcon(it.colours) : caskIcon(null, true);   /* Build 651 (657: empty) */
     case 'mashtun': return square('mashtun', tunSprite(true, false, false, 0));   /* Build 650 */ case 'copper': return square('copper', copperSprite(true, false, false, 0));
     case 'cheesevat': return square('cheesevat', cheeseVatSprite('milk', 0, 0));   // Build 436
     case 'icemachine': return square('icemachine', iceMachineSprite('mix', [340, 0.6, 0.6], 0));   // Build 450

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 656,
+  build: 657,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -411,7 +411,7 @@ export const CONFIG = {
       { id: 'jam', name: 'Jam', items: [] },
       { id: 'jamline', name: 'Jam machines', need: { jam: 100 }, items: ['kettle', 'packer', 'chopper'] },
       { id: 'bakery', name: 'the bakery', title: 'Bread', need: { jam: 500 }, fee: 10000, items: ['mill', 'crock', 'bowl', 'oven', 'salt', 'breadbags', 'fridge', 'freezer'] },
-      { id: 'breadline', name: 'Bread machines', need: { bread: 100 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] }, { id: 'brewery', name: 'the brewery', title: 'Ale', need: { bread: 300 }, fee: 20000, items: ['mashtun', 'copper', 'hopseeds'] },
+      { id: 'breadline', name: 'Bread machines', need: { bread: 100 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] }, { id: 'brewery', name: 'the brewery', title: 'Ale', need: { bread: 300 }, fee: 20000, items: ['mashtun', 'copper', 'hopseeds', 'cask'] },
       { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 500 }, fee: 40000, items: ['tubs', 'blender'] },
       { id: 'soupline', name: 'Soup machines', need: { soup: 100 }, items: ['stockpot'] },
       { id: 'pie', name: 'pies', title: 'Pie', need: { soup: 500 }, fee: 100000, items: ['pieboxes'] },
@@ -481,12 +481,12 @@ export const CONFIG = {
   // small beer. A bottle is `perBottle` malt at `mult` × the malt's price, × the strength's, + `hopBonus` a hop, × `flat` with none
   brew: { tun: { price: 2200, power: 1, holds: 24, water: 2, per: 8, mins: 90 }, copper: { price: 2600, power: 2, hops: 6, pale: 40, amber: 90, minBoil: 20, perBottle: 2, mult: 2.4, session: 12, strong: 20, strengthMult: { small: 0.8, session: 1, strong: 1.3 }, hopBonus: 0.08, flat: 0.6, colours: { pale: [45, 0.8, 0.6], amber: [30, 0.85, 0.45], stout: [20, 0.6, 0.18] } }, hops: { seeds: 6, price: 60 },
     // Build 651: casks. Bottled straight from the copper an ale is green, `green` of its price. With a spoon of yeast the copper fills a cask that conditions on a cave shelf: at `peak` days by strength it is worth `peakMult`, climbing from `flatDays` on; off before that it is flat
-    cask: { green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6 },
+    cask: { name: 'Oak cask', price: 150, green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6 },
     // Build 652: the racecourse bar buys a cask at `bar.mult` × what its bottles are worth as it stands. Drinking: a bottle is `thirst` and `food`, and
     // `mins` of tipsy at `power` by strength, each drink adding to what is on you up to `max` (the bar's mug `mug`); past `stumbleAt` you stumble now and then
     bar: { mult: 1.15 },   /* Build 656: Cillian: 1.15 */ drink: { thirst: 35, food: 6, mins: 60, power: { small: 0.8, session: 1.2, strong: 1.8 }, mug: 1, max: 4, stumbleAt: 2, stumble: 0.06 } },
   xmas: { presents: { name: 'Pile of presents', price: 120 }, snow: { name: 'Snowballs', pack: 20, price: 20, range: 7, boopMs: 700 } },   // 645: boopMs, how long a hit farmer staggers
-  forklift: { price: 700, speed: 1.8, forks: 3, load: { crate: 0.08, thing: 0.2, beast: 0.15, min: 0.5 } },   // Build 642: `load`, how much of its pace each thing on the forks takes, never below `min`   // the forklift (Build 86): get on, drive fast, lift three crates at once, load the truck in one go   // the wheelbarrow: pushed along behind you, six stacks of 48, and you walk slower with it   // what you carry IS the hotbar: five pockets. Everything else lives in the chest.
+  forklift: { price: 700, speed: 1.8, forks: 3, load: { crate: 0.08, thing: 0.2, beast: 0.15, cask: 0.1, min: 0.5 } },   // Build 642: `load`, how much of its pace each thing on the forks takes, never below `min`   // the forklift (Build 86): get on, drive fast, lift three crates at once, load the truck in one go   // the wheelbarrow: pushed along behind you, six stacks of 48, and you walk slower with it   // what you carry IS the hotbar: five pockets. Everything else lives in the chest.
   chest: { slots: 24, field: { price: 80, slots: 16, tiers: [{ name: 'Field chest', slots: 16, price: 80 }, { name: 'Large chest', slots: 32, price: 220 }, { name: 'Great chest', slots: 56, price: 500 }] } },   // field chests come in three sizes (Build 71); a belt can end at any of them   // the chest by the porch, and the field chests the catalogue sells: set anywhere on your land
 
   economy: {
