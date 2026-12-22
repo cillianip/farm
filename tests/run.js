@@ -5509,6 +5509,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 656: the bar pays 1.15', async () => {
+  const { CONFIG } = await import('../src/config.js'); assert.equal(CONFIG.brew.bar.mult, 1.15, 'the dial'); const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), gd = fs.readFileSync(new URL('../src/guide.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('CONFIG.brew.bar.mult') && gd.includes('C.brew.bar.mult') && !ui.includes('1.35 *') && !gd.includes('135%'), 'the panel and the book read the dial');
+});
 await test('Build 654: hops by hand; the card\'s hops under the boil; the Farm 101 button beside the ?', async () => {
   const D = await import('../src/render/drawn.js'), H = await import('../src/render/howto.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   const hp = D.DRAWN.hops; assert.ok(hp); for (const k of ['young', 'bare', 'unripe', 'ripe', 'fruit', 'fruitUnripe']) { assert.ok(hp[k]?.rows?.length === 16 && hp[k].rows.every(r => r.length === 16), k); for (const r of hp[k].rows) for (const ch of r) if (ch !== '.') assert.ok(hp[k].pal[ch], `${k}: ${ch}`); }
