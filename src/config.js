@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 660,
+  build: 661,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -479,7 +479,10 @@ export const CONFIG = {
   // over `mins` with power; the copper boils the wort with up to `hops` hops: under `pale` minutes pale, under `amber` amber, past it
   // stout; `minBoil` before it can be stopped. Strength by malt units: `session` and up is ale, `strong` and up strong ale, under
   // small beer. A bottle is `perBottle` malt at `mult` × the malt's price, × the strength's, + `hopBonus` a hop, × `flat` with none
-  brew: { tun: { price: 2200, power: 1, holds: 24, water: 2, per: 8, mins: 90 }, copper: { price: 2600, power: 2, hops: 6, pale: 40, amber: 90, minBoil: 20, perBottle: 2, mult: 2.4, session: 12, strong: 20, strengthMult: { small: 0.8, session: 1, strong: 1.3 }, hopBonus: 0.08, flat: 0.6, colours: { pale: [45, 0.8, 0.6], amber: [30, 0.85, 0.45], stout: [20, 0.6, 0.18] } }, hops: { seeds: 6, price: 60 },
+  brew: { tun: { price: 2200, power: 1, holds: 24, water: 2, per: 8, mins: 90 }, copper: { price: 2600, power: 2, hops: 6, pale: 40, amber: 90, minBoil: 20, perBottle: 2, mult: 2.4, session: 12, strong: 20, strengthMult: { small: 0.8, session: 1, strong: 1.3 }, hopBonus: 0.08, flat: 0.6, colours: { pale: [45, 0.8, 0.6], amber: [30, 0.85, 0.45], stout: [20, 0.6, 0.18] } }, hops: { seeds: 6, price: 60, ref: 1.62, cap: 25 },
+    // Build 661: the brewing trait. A crop that carries it goes in the copper as hops do; each counts as its worth over a wild hop's (`hops.ref`, capped at `cap`) toward
+    // the hop bonus, so a golden or a starred hop pays more. The crop's family names the drink (`kinds`); heat past `fireHeat` makes a fire ale; spice a golden ale
+    kinds: { vine: 'ale', grain: 'ale', tree: 'cider', bush: 'cider', gourd: 'cider', root: 'root beer', flower: 'flower ale' }, fireHeat: 0.25,
     // Build 651: casks. Bottled straight from the copper an ale is green, `green` of its price. With a spoon of yeast the copper fills a cask that conditions on a cave shelf: at `peak` days by strength it is worth `peakMult`, climbing from `flatDays` on; off before that it is flat
     cask: { name: 'Oak cask', price: 150, green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6 },
     // Build 652: the racecourse bar buys a cask at `bar.mult` × what its bottles are worth as it stands. Drinking: a bottle is `thirst` and `food`, and
@@ -513,7 +516,8 @@ export const CONFIG = {
     mutationChance: 0.05,        // per gene
     heatStable: 0.65, heatInstability: 0.6,   // Build 192: past this heat a cross gets riskier, up to +0.21 at the very top
     numericNoise: 0.08,
-    corm: { weight: 3, drop: 0.12 },   // Build 463: a corm's rarity (each point ×1.12 on the price), and the chance a harvest gives a corm to plant
+    corm: { weight: 3, drop: 0.12 },
+    brew: { weight: 0, one: 0.5 },   // Build 661: the brewing trait's rarity (none: it pays in the copper, not at the cart), and the chance a child of one brewing parent keeps it (two: rareInheritBoth)   // Build 463: a corm's rarity (each point ×1.12 on the price), and the chance a harvest gives a corm to plant
     spiceValue: 3, growSkew: 0.7, growNoise: 0.12,   // Build 402: how far grow time leans to the longer parent at legendary parents (less below), and its spread, a share of its length
     overshoot: 0.3,              // a blended number lands up to this far (of the parents' gap) beyond either parent          // blend noise (fraction of range)
     mutationSize: 0.35,          // numeric mutation jump (fraction of range)

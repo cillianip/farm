@@ -278,6 +278,7 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 661) for (const sp of Object.values(state.species || {})) if (sp.genome && sp.name === 'Hops' && !sp.parents?.length) sp.genome.brew = 1;   /* Build 661: wild hops carry the brewing trait */
   if ((state.build || 0) < 657) { const fix = slots => { if (!Array.isArray(slots)) return; slots.forEach((it, i) => { if (caskFull(it) && it.kind === 'cask') slots[i] = caskOff(state, it); }); };   /* Build 657: a cask in a pocket or chest was bottled as it stood, casks being carried things now */
     fix(state.inventory?.slots); fix(state.chest?.slots); for (const { t } of objTiles(state, 'chest')) fix(t.obj?.slots); }
   if ((state.build || 0) < 636 && !state.market?.at) {   // Build 636: a barrow or forklift left at the market while you are home comes home, with what is in it (Cillian's birds, cut at the butcher's, were in the barrow there)

@@ -137,7 +137,7 @@ CARDS.ale = { hand: { nodes: [
   { x: 34, y: 88, label: 'Grain', art: () => crop('barley'), tip: 'Barley, wheat, oats or corn. Dried in the dryer it is malt.' },
   { x: 102, y: 88, label: 'Malt', art: () => stationIcon('dryer'), tip: 'The dryer, on power: a grain in, malt out.' },
   { x: 170, y: 88, label: 'Mash', art: f => tunSprite(true, false, true, f), add: [[drop, '']], clock: true, tip: 'Eight malt or more and two pours of water; with power, wort in ninety minutes.' },
-  { x: 238, y: 88, label: 'Boil', art: f => copperSprite(true, true, false, f), add: [[() => crop('hops'), 'HOPS']], steam: true, meter: true, tip: 'Pour the wort in, and hops, the cones of a tall bine from the brewery\'s seeds. Pale, amber or stout by how long it boils; more malt, stronger.' },
+  { x: 238, y: 88, label: 'Boil', art: f => copperSprite(true, true, false, f), add: [[() => crop('hops'), 'HOPS']], steam: true, meter: true, tip: 'Pour the wort in, and hops, or a crop bred with hops to carry their trait: it names the drink. Pale, amber or stout by the boil; more malt, stronger.' },
   { x: 306, y: 88, label: 'Cask', art: () => caskIcon([AMBER]), add: [[yeastIcon, '']], tip: 'An empty cask stood beside the copper, and a spoon of yeast fills it. Or bottle it green now, at seventy percent.' },
   { x: 306, y: 166, label: 'Cave', art: () => cshelfSprite([{ look: 'cask', colour: 'amber' }, null, null]), clock: true, tip: 'Carry it to a cave shelf: it conditions there, small beer in three days, ale in five, strong ale in eight.' },
   { x: 222, y: 166, label: 'Bottles', big: true, art: () => aleBottleIcon([AMBER]), tip: 'Tap the cask where it stands: its bottles, worth more, and the cask is yours again. Drink one and you wander.' },

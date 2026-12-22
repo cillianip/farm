@@ -67,8 +67,13 @@ export const GENES = [
   // picker, and sells for more (its rarity). Inherited as the rare traits are (three in four from two, one in four from one,
   // seldom from neither, across families), on dice of its own so every other cross comes out as before
   { k: 'corm', type: 'num', noId: true, def: 0, w: v => v >= 0.5 ? CONFIG.genetics.corm.weight : 0 },
+  // Build 661: the brewing trait (Cillian: new drinks from the bench, not from new stations). Wild hops carry it; a crop that
+  // carries it goes in the copper in the hops' place and gives the drink its kind, its worth and its colour. From two parents
+  // with it, rareInheritBoth of children keep it; from one, brew.one; from none, never. Not in the id, like the corm
+  { k: 'brew', type: 'num', noId: true, def: 0, w: v => v >= 0.5 ? CONFIG.genetics.brew.weight : 0 },
 ];
 export const hasCorm = g => (g?.corm || 0) >= 0.5;
+export const hasBrew = g => (g?.brew || 0) >= 0.5;   // Build 661
 export const warmthGrowth = (g, season) => 1 + (g?.warmth || 0) * (CONFIG.seasons.warmth?.[season] || 0);
 // Scoville from the heat gene: none at 0, the chilli's 0.45 about 15,000 (a hot cayenne), 0.8 about 400,000, 1 about 2.5 million
 export const scoville = h => !(h > 0.02) ? 0 : (v => v < 1000 ? Math.round(v / 10) * 10 : v < 100000 ? Math.round(v / 100) * 100 : Math.round(v / 1000) * 1000)(228.6 * (Math.exp(9.3 * h) - 1));
@@ -277,7 +282,7 @@ export const WILD_BASES = {
   garlic: { ...BASE, family: 'root', archetype: 'bulb', elongation: 0.55, width: 0.55, hue1: 50, sat1: 0.1, light1: 0.9, hue2: 300, sat2: 0.3, light2: 0.7, pattern: 'gradient', top: 'stem', leafShape: 'blade', height: 0.5, growHours: 11, size: 0.3, thirst: 0.35, hardiness: 0.85, sugar: 0.1, skin: 0.6 },
   chilli: { ...BASE, heat: 0.45, family: 'bush', archetype: 'taper', elongation: 0.75, width: 0.25, tip: 0.85, curve: 0.3, hue1: 2, sat1: 0.9, light1: 0.45, top: 'stem', leafShape: 'pointed', height: 0.55, count: 4, growHours: 13, size: 0.2, regrow: true, ripeHours: 18, thirst: 0.4, sugar: 0.1, skin: 0.4 },
   cucumber: { ...BASE, family: 'vine', archetype: 'elongated', elongation: 0.85, width: 0.32, bumpiness: 0.35, hue1: 110, sat1: 0.55, light1: 0.35, top: 'stem', leafShape: 'round', height: 0.6, count: 2, growHours: 12, size: 0.45, regrow: true, ripeHours: 20, thirst: 0.75, sugar: 0.2, skin: 0.35 },
-  hops: { ...BASE, family: 'vine', archetype: 'pod', elongation: 0.6, width: 0.4, curve: 0.1, hue1: 80, sat1: 0.5, light1: 0.55, top: 'stem', leafShape: 'pointed', height: 1, count: 4, growHours: 14, size: 0.15, regrow: true, ripeHours: 20, thirst: 0.6, sugar: 0.05, skin: 0.2, floral: 0.4, herby: 0.6 },   // Build 650: hops, for the copper: cones on a tall bine
+  hops: { ...BASE, family: 'vine', archetype: 'pod', elongation: 0.6, width: 0.4, curve: 0.1, hue1: 80, sat1: 0.5, light1: 0.55, top: 'stem', leafShape: 'pointed', height: 1, count: 4, growHours: 14, size: 0.15, regrow: true, ripeHours: 20, thirst: 0.6, sugar: 0.05, skin: 0.2, floral: 0.4, herby: 0.6, brew: 1 },   // Build 650: hops, for the copper: cones on a tall bine (661: they carry the brewing trait)
   bean: { ...BASE, family: 'vine', archetype: 'pod', elongation: 0.8, width: 0.25, curve: 0.25, hue1: 115, sat1: 0.55, light1: 0.4, top: 'stem', leafShape: 'pointed', height: 0.8, count: 4, growHours: 9, size: 0.2, regrow: true, ripeHours: 16, thirst: 0.5, sugar: 0.3, skin: 0.3 },
   cabbage: { ...BASE, family: 'gourd', archetype: 'head', elongation: 0.5, width: 0.7, hue1: 140, sat1: 0.35, light1: 0.55, hue2: 120, sat2: 0.4, light2: 0.75, top: 'none', leafShape: 'round', leafDensity: 0.4, growHours: 18, size: 0.7, thirst: 0.6, hardiness: 0.85, sugar: 0.2, skin: 0.5 },
   aubergine: { ...BASE, family: 'bush', archetype: 'elongated', elongation: 0.65, width: 0.45, hue1: 285, sat1: 0.5, light1: 0.22, top: 'crown', leafShape: 'round', height: 0.6, count: 2, growHours: 15, size: 0.45, regrow: true, ripeHours: 22, thirst: 0.6, sugar: 0.2, skin: 0.4 },
@@ -327,7 +332,7 @@ export function wildSpecies(rng, baseKey = rng.pick(Object.keys(WILD_BASES))) {
   const base = WILD_BASES[baseKey], J = CONFIG.wild;
   const g = { ...base, traits: {} };
   for (const spec of GENES) {
-    if (spec.type !== 'num' || (spec.k === 'heat' && !base.heat) || (spec.k === 'warmth' && !base.warmth) || spec.k === 'corm') continue;   // Build 463: nor a corm (a bird's saffron keeps its own)   // Build 192: a bird never brings heat to a crop that has none (Build 271: nor warmth)
+    if (spec.type !== 'num' || (spec.k === 'heat' && !base.heat) || (spec.k === 'warmth' && !base.warmth) || spec.k === 'corm' || spec.k === 'brew') continue;   // Build 463: nor a corm (a bird's saffron keeps its own)   // Build 192: a bird never brings heat to a crop that has none (Build 271: nor warmth)
     const lo = spec.min ?? 0, hi = spec.max ?? 1, range = hi - lo;
     const jit = spec.k === 'growHours' ? J.growJitter * base.growHours : J.numericJitter * (spec.wrap ? 30 : range);
     g[spec.k] = base[spec.k] + rng.gauss() * jit * 0.5;
@@ -369,6 +374,7 @@ export function cross(a, b, seed, opts = {}) {
       from = r() < 0.5 ? 'A' : 'B'; v = from === 'A' ? va : vb;
       if (r.chance(mutChance)) { before = v; v = !v; mutations.push(spec.k); mutationMass += 1; }
     } else if ((spec.k === 'heat' && !(va > 0) && !(vb > 0)) || ((spec.k === 'warmth' || spec.k === 'habit') && !va && !vb)) { from = 'A'; v = 0;   // Build 192: no heat in either parent, none in the child (Build 271: nor warmth; Build 430: warmth can be below 0)
+    } else if (spec.k === 'brew') { const n = (va >= 0.5 ? 1 : 0) + (vb >= 0.5 ? 1 : 0), p = n === 2 ? G.rareInheritBoth : n === 1 ? G.brew.one : 0; from = n === 2 || !n ? 'blend' : va >= 0.5 ? 'A' : 'B'; v = p && makeRng(seed ^ 0x3b7e1a2d).chance(p) ? 1 : 0;   // Build 661: only down the hops' line
     } else if (spec.k === 'corm') { const n = (va >= 0.5 ? 1 : 0) + (vb >= 0.5 ? 1 : 0), p = n === 2 ? G.rareInheritBoth : n === 1 ? G.rareInheritOne : A.family !== B.family ? G.rareGainChance * G.rareGainCrossFamilyBonus * (opts.mutationBonus || 1) : 0; from = n === 2 || !n ? 'blend' : va >= 0.5 ? 'A' : 'B'; v = p && makeRng(seed ^ 0x6c8e9cf5).chance(p) ? 1 : 0; if (v && !n) { mutations.push('trait:corm'); mutationMass += 1.5; }   // Build 463
     } else if (spec.k === 'spice') { from = 'blend'; v = Math.min(va || 0, vb || 0) * r.range(0.9, 1.05);   // Build 430: both parents spiced, or none in the child
     } else {
