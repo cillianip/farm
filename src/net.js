@@ -6,6 +6,9 @@
 // is mostly fixed text; the parts that change are a login pair (ice-ufrag and ice-pwd), the security key (the sha-256
 // fingerprint of its certificate), its role, and where to find it (a hidden .local name or an address, and a port).
 // Those go in the code, about 100 characters; the rest is put back from a template on the other side.
+//
+// Build 659: over the internet, through the code server (relay.js, worker/): the whole note goes as it is, with the public
+// address a STUN server found, and the two swap by six letters instead of by paste. The paste way stays for one Wi-Fi.
 
 export const CODE_TAG = 'F1';
 export const SHAKY_MS = 30000;
@@ -46,7 +49,7 @@ export function unpackCode(code, quiet = false) {
 }
 
 // wait for the browser to find every way it can be reached (no servers: only this machine's own, so it is quick)
-const gathered = pc => new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const done = () => { if (pc.iceGatheringState === 'complete') res(); }; pc.addEventListener('icegatheringstatechange', done); setTimeout(res, 4000); });
+const gathered = (pc, ms = 4000) => new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const done = () => { if (pc.iceGatheringState === 'complete') res(); }; pc.addEventListener('icegatheringstatechange', done); setTimeout(res, ms); });
 
 // Messages are JSON; a big one (the farm) goes in parts, since a link takes a few tens of KB at a time
 const PART = 16000;
@@ -87,8 +90,8 @@ export class Link {
     ch.onmessage = receiver(m => this.onMsg?.(m, this));
     ch.onclose = () => this.close();
   }
-  makePc() {
-    const pc = this.pc = new RTCPeerConnection({ iceServers: [] });   // the same router: no outside servers, not even to look up an address
+  makePc(ice = []) {
+    const pc = this.pc = new RTCPeerConnection({ iceServers: ice });   // by paste: the same router, no outside servers; online (659): the STUN or TURN servers the code server named
     // Build 317: 'disconnected' is often a Wi-Fi blip that mends itself: hold on SHAKY_MS before giving up (it was 4 s, which threw
     // friends out on any hiccup); 'failed' and 'closed' are final
     pc.onconnectionstatechange = () => { const st = pc.connectionState; this.onState?.(st, this); clearTimeout(this.drop); if (st === 'failed' || st === 'closed') this.close(); else if (st === 'disconnected') this.drop = setTimeout(() => { if (pc.connectionState !== 'connected') this.close(); }, SHAKY_MS); };
@@ -112,7 +115,19 @@ export class Link {
     await pc.setRemoteDescription(d); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); this.state = 'answered';
     return packSdp(pc.localDescription.sdp, 'a');
   }
+  // Build 659: online, through the code server: whole notes, with the public addresses; the server's ice list on both sides
+  async offerSdp(ice) {
+    const pc = this.makePc(ice); this.online = true; this.watch(pc.createDataChannel('farm', { ordered: true }));
+    await pc.setLocalDescription(await pc.createOffer()); await gathered(pc, 6000); this.state = 'offered';
+    return pc.localDescription.sdp;
+  }
+  async acceptSdp(sdp) { await this.pc.setRemoteDescription({ type: 'answer', sdp }); this.state = 'connecting'; }
+  async answerSdp(sdp, ice) {
+    const pc = this.makePc(ice); this.online = true; pc.ondatachannel = e => this.watch(e.channel);
+    await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc, 6000); this.state = 'answered';
+    return pc.localDescription.sdp;
+  }
   send(obj) { return sendTo(this.ch, obj); }
   get busy() { return (this.ch?.bufferedAmount || 0) > 1 << 20; }   // a megabyte still waiting to go: skip a farm update
-  close() { if (this.closed) return; this.closed = true; this.state = 'closed'; try { this.ch?.close(); } catch {} try { this.pc?.close(); } catch {} this.onClose?.(this); }
+  close() { if (this.closed) return; this.closed = true; this.state = 'closed'; clearInterval(this.poll); clearTimeout(this.drop); try { this.ch?.close(); } catch {} try { this.pc?.close(); } catch {} this.onClose?.(this); }
 }

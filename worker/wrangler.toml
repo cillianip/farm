@@ -1,0 +1,30 @@
+# Build 659: the farm's code server, a small Cloudflare Worker. It passes one connection note each way between a host and a
+# friend under a six-letter code, then has nothing more to do: the game itself runs straight between the two browsers.
+#
+# To put it up (once, from this folder, with Node installed):
+#   npx wrangler login       opens the browser: say yes
+#   npx wrangler deploy      prints the Worker's address (https://farm-coop.<your name>.workers.dev): that goes in
+#                            CONFIG.coop.server in src/config.js
+# Later, for TURN (a relay for networks that will not connect straight; needs a card on the Cloudflare account):
+#   npx wrangler secret put TURN_KEY_ID      the key's id from Realtime › TURN
+#   npx wrangler secret put TURN_TOKEN       its API token
+# Both set, /ice hands out relay credentials for a day; neither set, it hands out free STUN addresses only.
+name = "farm-coop"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 30
+period = 10

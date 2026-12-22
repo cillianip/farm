@@ -9,3 +9,5 @@ src/lab.js
 mysave.txt
 screenshots/
 artfolder/
+worker/.wrangler/
+worker/node_modules/

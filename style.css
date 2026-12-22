@@ -888,7 +888,10 @@ button.small.done { background: #cfe6a8; }
 .coop-pick.sel { background: #fff6dd; border-color: #3b2314; box-shadow: 0 0 0 2px #f6c45399, inset 4px 0 0 #6fa04a; color: #3b2314; }
 .coop-play { display: block; width: 100%; margin: 10px 0 4px; padding: 10px; font-size: 12px; }
 .coop-play:disabled { opacity: .5; }
-.coop-row { display: flex; gap: 8px; margin-top: 8px; }
+.coop-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+/* Build 659: the six-letter code, shown and typed */
+.coop-letters { font-family: monospace; font-size: 26px; letter-spacing: 7px; text-align: center; padding: 8px 0 6px 7px; margin: 6px 0 4px; background: var(--parch, #fff8e6); border: 2px solid var(--ink, #3b2314); color: var(--ink, #3b2314); user-select: all; }
+.coop-letters-in { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 22px; letter-spacing: 7px; text-align: center; text-transform: uppercase; padding: 6px 0 6px 7px; margin: 6px 0; background: var(--parch, #fff8e6); border: 2px solid var(--ink, #3b2314); color: var(--ink, #3b2314); }
 .coop-tabs { display: flex; gap: 8px; margin: 2px 0 8px; } .coop-tabs button { flex: 1; }   /* Build 392 */
 .coop-choose { display: flex; gap: 10px; margin: 10px 0; } .coop-choose button { flex: 1; padding: 12px 6px; font-size: 11px; }
 #game.cut #coop-banner { display: none; }   /* Build 281: not over a cutscene */

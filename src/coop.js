@@ -6,6 +6,7 @@
 // guest walks and looks. Someone can join a game already going: they come in by the house. Their own farm stays saved
 // and untouched in their browser, and they keep a copy of the shared farm in case the host's computer is lost.
 import { Link, packFarm, unpackFarm } from './net.js';
+import { relay, tidyCode } from './relay.js';   // Build 659: the code server
 import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
 import * as CRs from './course.js';   // Build 484
@@ -49,6 +50,8 @@ const S_MOVES = new Set(['nameHorse', 'buyAle', 'sellCask', 'toRidingSchool', 'p
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'rootsPost', 'rootsNext', 'rootsStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
+// Build 659: online, the code reached the friend but the link never opened: the networks between would not let it through
+const NO_LINK_NET = 'The link did not open: the two networks would not let the game through to each other. Mobile data and public Wi-Fi (a hotel, a café) often will not; a home Wi-Fi at each end does. Turn off any VPN, then make a new code.';
 const FARM_EVERY = 2000, ME_EVERY = 66, BACKUP_EVERY = 30000;
 // where each player stands when they come in, beside the host by the house door
 export const SPOTS = [[0, 0], [1, 0.1], [-1, 0.1], [0, 1]];
@@ -69,7 +72,7 @@ export class Coop {
   get inLobby() { return this.role === 'guest' && !this.own; }      // linked, waiting for the host to press Play
   get phase() { return this.game.title ? 'lobby' : 'play'; }          // the host: the lobby is the title screen
   // close every link on purpose: no "the link closed" messages for it
-  hush() { const ls = this.links; this.links = []; for (const l of ls) { if (l.state === 'open') l.send({ t: 'bye' }); l.onClose = null; setTimeout(() => l.close(), 150); l.C?.skel?.remove(); } }   // Build 317: a goodbye first, so a leaving isn't taken for a drop
+  hush() { const ls = this.links; this.wasOnline = ls.some(l => l.online); this.links = []; for (const l of ls) { if (l.state === 'open') l.send({ t: 'bye' }); l.onClose = null; setTimeout(() => l.close(), 150); l.C?.skel?.remove(); } }   // Build 317: a goodbye first, so a leaving isn't taken for a drop
   // Build 280: how the link is going, for the Co-op panel: who ('host' or 'guest'), kind ('wait', 'busy', 'ok', 'fail') and words
   say(who, kind, text) { this.status = kind ? { who, kind, text } : null; this.redraw(); }
   redraw() { if (this.ui.openPanel?.key === 'coop') this.ui.refresh(); this.ui.coopBanner?.(); }
@@ -80,7 +83,7 @@ export class Coop {
   }
 
   // ---------- the host ----------
-  async invite() {
+  inviteLink() {
     if (this.role === 'guest' || this.role === 'joining') throw new Error('Leave the game you joined first');
     if (this.guests.length >= this.max - 1) throw new Error(`The game is full: ${this.max} players at most`);
     // Build 404: an unused code is set aside quietly. Closing it the usual way ran gone(), which, with no other link left,
@@ -88,7 +91,21 @@ export class Coop {
     { const P = this.pending; if (P && P.state !== 'open') { this.links = this.links.filter(x => x !== P); P.onClose = null; P.close(); } }
     this.role = 'host'; this.status = null;
     const L = this.pending = new Link({ onOpen: () => this.say('host', 'busy', 'Linked. Saying hello…'), onMsg: (m, l) => this.hostMsg(m, l), onClose: l => this.gone(l), onState: (st, l) => this.shaky(st, l.name) });
-    this.links.push(L); return await L.offer();
+    this.links.push(L); return L;
+  }
+  async invite() { const L = this.inviteLink(); return await L.offer(); }
+  // Build 659: over the internet: the note goes to the code server for six letters; the server is then asked every couple
+  // of seconds for the friend's reply, for as long as the code keeps
+  async inviteOnline() {
+    const L = this.inviteLink(), ice = await relay.ice(), sdp = await L.offerSdp(ice), code = await relay.offer(sdp); L.code = code;
+    const until = Date.now() + CONFIG.coop.codeMs;
+    L.poll = setInterval(async () => {
+      if (L.closed || L.state !== 'offered') return clearInterval(L.poll);
+      if (Date.now() > until) { clearInterval(L.poll); this.say('host', 'fail', 'That code has run out (ten minutes). Make a new one.'); return; }
+      let a = null; try { a = await relay.getAnswer(code); } catch {} if (!a || L.closed || L.state !== 'offered') return;
+      clearInterval(L.poll); try { await L.acceptSdp(a); L.tried = true; this.say('host', 'busy', 'Your friend typed the code. Linking…'); setTimeout(() => { if (!L.closed && !L.name) L.close(); }, 25000); } catch (e) { this.say('host', 'fail', e.message || String(e)); }
+    }, CONFIG.coop.poll);
+    return code;
   }
   async acceptReply(code) {
     const L = this.pending; if (!L || L.closed) throw new Error('Make your code first'); await L.accept(code); L.tried = true; this.say('host', 'busy', 'Linking to your friend…');
@@ -469,7 +486,7 @@ export class Coop {
     if (l.name && l.C && !l.C.place?.at) (this.spots || (this.spots = new Map())).set(l.name, { x: l.C.player.x, y: l.C.player.y, dir: l.C.player.dir });   // Build 317: back where they stood
     if (l.name && !l.bye && this.phase === 'play') Object.assign(this.panelState(), { mode: 'host', code: '', hostIn: '', err: '' });   // the panel ready to make them a new code
     this.links = this.links.filter(x => x !== l); if (this.pending === l) this.pending = null;
-    if (l.tried && !l.name && !l.old) this.say('host', 'fail', NO_LINK);   // the reply was pasted but the link never opened
+    if (l.tried && !l.name && !l.old) this.say('host', 'fail', l.online ? NO_LINK_NET : NO_LINK);   // the reply was pasted (or fetched, 659) but the link never opened
     l.C?.skel?.remove();
     if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
     if (this.run && l.slot != null && this.inRun(l.slot)) { if (l.slot === this.run.driver) this.runOver(`${l.name} dropped out: the run is over, everyone home`); else this.run.riders = this.run.riders.filter(k => k !== l.slot); }   // Build 381
@@ -480,12 +497,21 @@ export class Coop {
   stopSharing() { const n = this.guests.length; this.hush(); this.pending = null; this.role = null; this.status = null; this.peers.clear(); if (n) this.ui.toast('The game is closed: your friends are back on their own farms'); this.redraw(); }
 
   // ---------- a guest ----------
-  async join(code) {
+  joinLink(online = false) {
     if (this.role === 'host' && this.guests.length) throw new Error('Friends are in your game: close it first');
     this.hush(); this.role = 'joining'; this.status = null; this.lobby = null; this.peers.clear(); this.byeFrom = false; this.myName = this.game.state.player.name || (() => { try { return localStorage.getItem('farm-name'); } catch { return null; } })() || 'Guest';   // Build 338: the name from Settings
     const L = new Link({ onOpen: l => { l.send({ t: 'hello', name: this.myName, build: CONFIG.build, look: playerLook() }); this.say('guest', 'busy', 'Linked. Saying hello…'); }, onMsg: m => this.guestMsg(m), onClose: () => this.lost(),
-      onState: st => { if (st === 'connecting') this.say('guest', 'busy', 'The host pasted your reply. Linking…'); else this.shaky(st, this.host); } });
-    this.links.push(L); const reply = await L.answer(code); this.say('guest', 'wait', 'Waiting for the host to paste your reply. It keeps: no rush.'); return reply;
+      onState: st => { if (st === 'connecting') this.say('guest', 'busy', online ? 'The host has your reply. Linking…' : 'The host pasted your reply. Linking…'); else this.shaky(st, this.host); } });
+    this.links.push(L); return L;
+  }
+  async join(code) { const L = this.joinLink(); const reply = await L.answer(code); this.say('guest', 'wait', 'Waiting for the host to paste your reply. It keeps: no rush.'); return reply; }
+  // Build 659: by six letters: the host's note fetched from the code server, the reply posted back; the host picks it up by itself
+  async joinOnline(codeIn) {
+    const code = tidyCode(codeIn); if (code.length !== 6) throw new Error('A farm code is six letters');
+    const L = this.joinLink(true);
+    const sdp = await relay.getOffer(code).catch(e => { throw e.status === 404 ? new Error('No game with that code. Check the letters with the host: a code keeps for ten minutes') : e; });
+    const ice = await relay.ice(), reply = await L.answerSdp(sdp, ice); await relay.answer(code, reply);
+    this.say('guest', 'wait', 'Sent. Waiting for the host: a few seconds, usually.'); return code;
   }
   async guestMsg(m) {
     if (m.t === 'bye') { this.byeFrom = true; return; }   // Build 317: the host closed the game on purpose
@@ -576,7 +602,7 @@ export class Coop {
     if (this.own) { const who = this.host; this.leave(); this.say('guest', 'fail', `The link to ${who} dropped. You are back on your own farm. Ask ${who} for a new code and paste it below: your things on their farm wait for you.`); Object.assign(this.panelState(), { mode: 'join', joinIn: '', reply: '', err: '' }); this.ui.openCoop(); return; }   // Build 317: straight back to the join steps
     if (this.role !== 'joining' && this.role !== 'guest') return;   // not in a game yet: say why on the panel, which stays open
     const old = this.old, full = this.full, was = this.role === 'guest' ? this.host : ''; this.old = null; this.full = null; this.hush(); this.role = null; this.lobby = null; this.peers.clear();
-    this.say('guest', 'fail', old ? `The host has a different version of the game (build ${old}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.` : full ? `That game is full: ${full} players at most.` : was ? `${was} closed the game.` : NO_LINK);
+    this.say('guest', 'fail', old ? `The host has a different version of the game (build ${old}, yours is ${CONFIG.build}). Both refresh the page, then swap codes again.` : full ? `That game is full: ${full} players at most.` : was ? `${was} closed the game.` : this.wasOnline ? NO_LINK_NET : NO_LINK);
     if (this.ui.openPanel?.key !== 'coop') this.ui.toast('The co-op link closed. Open Co-op to see why');
   }
 }

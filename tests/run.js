@@ -5509,6 +5509,46 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 659: the code server: six-letter rooms, each note written once, the right doors only; the game\'s relay calls', async () => {
+  const W = await import('../worker/src/index.js'), fs = await import('node:fs');
+  assert.equal(W.makeCode(() => 0), 'AAAAAA'); assert.equal(W.makeCode(() => 0.9999), 'ZZZZZZ'); assert.ok(!/[IO]/.test(Array.from({ length: 40 }, () => W.makeCode()).join('')), 'no I or O'); assert.equal(W.makeCode().length, 6);
+  assert.equal(W.parseCode(' ab-cd ef '), 'ABCDEF'); assert.equal(W.parseCode('ABCDEI'), null); assert.equal(W.parseCode('ABCDE'), null); assert.equal(W.parseCode('ABCDEFG'), null);
+  assert.ok(W.okOrigin('https://cillianip.github.io') && W.okOrigin('http://localhost:8766') && W.okOrigin('http://192.168.1.18:8766') && W.okOrigin('http://10.0.0.2')); assert.ok(!W.okOrigin('https://evil.example') && !W.okOrigin('') && !W.okOrigin('https://cillianip.github.io.evil.example') && !W.okOrigin('http://8.8.8.8'));
+  // a pretend Durable Object namespace: one Room per code, in memory, with the alarm kept
+  const rooms = new Map(), alarms = new Map();
+  const env = { ROOMS: { idFromName: c => c, get: id => { if (!rooms.has(id)) { const m = new Map(); rooms.set(id, new W.Room({ storage: { get: k => m.get(k), put: (k, v) => { m.set(k, v); }, setAlarm: t => { alarms.set(id, t); }, deleteAll: () => m.clear() } })); } const R = rooms.get(id); return { fetch: (u, i) => R.fetch(new Request(u, i)) }; } }, LIMIT: { limit: async () => ({ success: true }) } };
+  const O = 'https://cillianip.github.io', hit = (path, body, origin = O, method) => W.default.fetch(new Request('https://farm-coop.test' + path, { method: method || (body ? 'POST' : 'GET'), headers: { Origin: origin, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), env);
+  const sdp = 'v=0\r\na=candidate:1 1 udp 1 1.2.3.4 5 typ srflx\r\na=ice-ufrag:x\r\n';
+  let r = await hit('/offer', { sdp }, 'https://evil.example'); assert.equal(r.status, 403);
+  r = await hit('/offer', { sdp }); assert.equal(r.status, 200); const { code } = await r.json(); assert.match(code, /^[A-HJ-NP-Z]{6}$/); assert.equal(r.headers.get('Access-Control-Allow-Origin'), O); assert.ok(alarms.get(code) > Date.now() + 9 * 60000, 'wiped after ten minutes');
+  r = await hit('/offer', { sdp: 'hello' }); assert.equal(r.status, 400); r = await hit('/offer', { sdp: 'v=0' + 'x'.repeat(W.MAX_SDP) }); assert.equal(r.status, 400, 'too big');
+  r = await hit(`/offer/${code.toLowerCase()}`); assert.equal(r.status, 200); assert.equal((await r.json()).sdp, sdp, 'the friend fetches the note, letters in any case');
+  r = await hit('/offer/ABCDEF'); assert.equal(r.status, 404); assert.match((await r.json()).error, /No game with that code/); r = await hit('/offer/ABC'); assert.equal(r.status, 400);
+  r = await hit(`/answer/${code}`); assert.equal(r.status, 404, 'no reply yet'); r = await hit('/answer/ABCDEF', { sdp }); assert.equal(r.status, 404, 'no offer to answer');
+  r = await hit(`/answer/${code}`, { sdp: sdp + 'a=setup:active\r\n' }); assert.equal(r.status, 200); r = await hit(`/answer/${code}`, { sdp }); assert.equal(r.status, 409, 'answered once');
+  r = await hit(`/answer/${code}`); assert.equal(r.status, 200); assert.match((await r.json()).sdp, /a=setup:active/, 'the host picks the reply up');
+  r = await hit('/ice'); assert.equal(r.status, 200); const I = await r.json(); assert.equal(I.turn, false); assert.deepEqual(I.iceServers, [W.STUN], 'free STUN without the TURN secrets');
+  r = await hit('/nope'); assert.equal(r.status, 404); r = await hit('/offer', null, O, 'OPTIONS'); assert.equal(r.status, 204, 'the browser\'s preflight');
+  env.LIMIT = { limit: async () => ({ success: false }) }; r = await hit('/ice'); assert.equal(r.status, 429); env.LIMIT = { limit: async () => ({ success: true }) };
+  await rooms.get(code).alarm(); r = await hit(`/offer/${code}`); assert.equal(r.status, 404, 'the alarm wiped the room');
+  const toml = fs.readFileSync(new URL('../worker/wrangler.toml', import.meta.url), 'utf8'); assert.ok(toml.includes('class_name = "Room"') && toml.includes('new_sqlite_classes = ["Room"]') && toml.includes('[[ratelimits]]') && toml.includes('name = "LIMIT"'), 'the Worker\'s bindings');
+  // the game's side: the calls the relay makes, against a pretend fetch
+  const RL = await import('../src/relay.js'); assert.equal(RL.hasRelay(), false, 'no server yet'); assert.equal(RL.tidyCode(' ab cd-ef1 '), 'ABCDEF'); assert.equal(RL.tidyCode('abcdefgh'), 'ABCDEF');
+  const calls = [], was = globalThis.fetch; CONFIG.coop.server = 'https://farm-coop.test/';
+  globalThis.fetch = async (url, init) => { calls.push([url, init?.method || 'GET', init?.body]); const path = new URL(url).pathname; if (path === '/offer') return Response.json({ code: 'ABCDEF' }); if (path === '/offer/ABCDEF') return Response.json({ sdp: 'v=0' }); if (path === '/answer/ABCDEF') return init ? Response.json({ ok: true }) : new Response(JSON.stringify({ error: 'No reply yet' }), { status: 404 }); if (path === '/offer/ZZZZZZ') return new Response(JSON.stringify({ error: 'No game with that code' }), { status: 404 }); if (path === '/ice') throw new Error('down'); return new Response('', { status: 500 }); };
+  try {
+    assert.equal(await RL.relay.offer('v=0'), 'ABCDEF'); assert.deepEqual(calls[0], ['https://farm-coop.test/offer', 'POST', JSON.stringify({ sdp: 'v=0' })], 'the trailing slash is dropped');
+    assert.equal(await RL.relay.getOffer('ABCDEF'), 'v=0'); assert.deepEqual(await RL.relay.answer('ABCDEF', 'v=0'), { ok: true }); assert.equal(await RL.relay.getAnswer('ABCDEF'), null, 'not yet is null, not an error');
+    await assert.rejects(RL.relay.getOffer('ZZZZZZ'), e => e.status === 404 && /No game with that code/.test(e.message)); assert.deepEqual(await RL.relay.ice(), [{ urls: 'stun:stun.cloudflare.com:3478' }], 'the server down: free STUN');
+    await assert.rejects(RL.relay.getOffer('QQQQQQ'), /Could not reach the farm's code server/);
+  } finally { globalThis.fetch = was; CONFIG.coop.server = ''; }
+  assert.equal(CONFIG.coop.poll, 2000); assert.equal(CONFIG.coop.codeMs, 600000);
+  const co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), net = fs.readFileSync(new URL('../src/net.js', import.meta.url), 'utf8');
+  assert.ok(co.includes('async inviteOnline() {') && co.includes('async joinOnline(codeIn) {') && co.includes('L.poll = setInterval(') && co.includes("l.online ? NO_LINK_NET : NO_LINK") && co.includes('this.wasOnline ? NO_LINK_NET : NO_LINK'), 'the host and the guest online');
+  assert.ok(net.includes('async offerSdp(ice) {') && net.includes('async acceptSdp(sdp) {') && net.includes('async answerSdp(sdp, ice) {') && net.includes('makePc(ice = [])') && net.includes('clearInterval(this.poll);'), 'whole notes, the ice list, the poll cleared with the link');
+  assert.ok(ui.includes("el('div', 'coop-letters', esc(U.letters))") && ui.includes("el('input', 'coop-letters-in')") && ui.includes("'Same Wi-Fi with no internet? Swap codes by paste'") && ui.includes("'Back to the six letters'") && ui.includes('online = hasRelay()'), 'the panel: letters shown and typed, the paste way kept');
+  const G = await import('../src/guide.js'); const e = G.entries().find(q => q.title === 'Playing together'); assert.ok(e && e.lines.some(l => /six-letter code/.test(l)) && !e.lines.some(l => /not yet/.test(l)), 'the 101');
+});
 await test('Build 658: casks ride the forks in the crates\' slots', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(game.includes('const caskAt = (ctx, c, x, y) =>') && game.includes("F.thing?.kind === 'casks' ? F.thing.bs : F.thing ? [F.thing] : F.crates") && game.includes('S.isCask(list[i]) ? caskAt(ctx, list[i], x, y - (L - 2) * u0)') && game.includes("PL = F.thing?.kind === 'casks' ? F.thing.bs : F.crates"), 'in the crates\' slots, driven and parked');
