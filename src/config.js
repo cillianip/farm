@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 659,
+  build: 660,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -468,7 +468,7 @@ export const CONFIG = {
     // Build 345: a crop eaten raw. sour: from this tart up the mouth waters (sip: thirst back at full strength; thirst goes down slower by `thirst`), `very` says so louder; sweet: a small sugar rush; juicy: from this much water it quenches
     raw: { sour: { at: 0.45, full: 0.85, very: 0.75, mins: 60, thirst: 0.35, sip: 8 }, sweet: { at: 0.78, top: 0.95, power: 1, mins: 60 }, juicy: { at: 0.85, sip: 15 } } },
   // crateSpeed (Build 96): a delivery crate slows you from the first number (empty) to the second (full)
-  coop: { maxPlayers: 4, server: '', poll: 2000, codeMs: 600000 },   // Build 281: you and three friends on one farm   // Build 659: `server`: the code server's address (worker/), empty until it is deployed; the host asks it for the reply every `poll` ms while a code keeps (`codeMs`, the Worker's ten minutes)
+  coop: { maxPlayers: 4, server: 'https://farm-coop.cillianip.workers.dev', poll: 2000, codeMs: 600000 },   // Build 281: you and three friends on one farm   // Build 659: `server`: the code server's address (worker/), empty until it is deployed; the host asks it for the reply every `poll` ms while a code keeps (`codeMs`, the Worker's ten minutes)
   player: { speed: 5.5, reach: 1.7, carrySpeed: 0.55, crateSpeed: [0.5, 0.3], pickUpSeconds: 0.5,     // tiles per second, tiles; carrying slows you; hold LMB this long to lift
     heavyAt: 40, heavySpeed: 0.75 },                                           // this many crops in your pockets and you walk slower
   inventory: { slots: 5, hotbar: 5, stack: 99, cropStack: [12, 24, 36], fertStack: 10 },   // pockets hold few crops (Build 85): a basket raises the stack; seeds are light and stack to 99; chests and counters stack to 99

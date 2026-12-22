@@ -5533,7 +5533,7 @@ await test('Build 659: the code server: six-letter rooms, each note written once
   await rooms.get(code).alarm(); r = await hit(`/offer/${code}`); assert.equal(r.status, 404, 'the alarm wiped the room');
   const toml = fs.readFileSync(new URL('../worker/wrangler.toml', import.meta.url), 'utf8'); assert.ok(toml.includes('class_name = "Room"') && toml.includes('new_sqlite_classes = ["Room"]') && toml.includes('[[ratelimits]]') && toml.includes('name = "LIMIT"'), 'the Worker\'s bindings');
   // the game's side: the calls the relay makes, against a pretend fetch
-  const RL = await import('../src/relay.js'); assert.equal(RL.hasRelay(), false, 'no server yet'); assert.equal(RL.tidyCode(' ab cd-ef1 '), 'ABCDEF'); assert.equal(RL.tidyCode('abcdefgh'), 'ABCDEF');
+  const RL = await import('../src/relay.js'), server0 = CONFIG.coop.server; assert.equal(server0, 'https://farm-coop.cillianip.workers.dev', 'the Worker Cillian deployed (660)'); assert.ok(RL.hasRelay()); assert.equal(RL.tidyCode(' ab cd-ef1 '), 'ABCDEF'); assert.equal(RL.tidyCode('abcdefgh'), 'ABCDEF');
   const calls = [], was = globalThis.fetch; CONFIG.coop.server = 'https://farm-coop.test/';
   globalThis.fetch = async (url, init) => { calls.push([url, init?.method || 'GET', init?.body]); const path = new URL(url).pathname; if (path === '/offer') return Response.json({ code: 'ABCDEF' }); if (path === '/offer/ABCDEF') return Response.json({ sdp: 'v=0' }); if (path === '/answer/ABCDEF') return init ? Response.json({ ok: true }) : new Response(JSON.stringify({ error: 'No reply yet' }), { status: 404 }); if (path === '/offer/ZZZZZZ') return new Response(JSON.stringify({ error: 'No game with that code' }), { status: 404 }); if (path === '/ice') throw new Error('down'); return new Response('', { status: 500 }); };
   try {
@@ -5541,7 +5541,7 @@ await test('Build 659: the code server: six-letter rooms, each note written once
     assert.equal(await RL.relay.getOffer('ABCDEF'), 'v=0'); assert.deepEqual(await RL.relay.answer('ABCDEF', 'v=0'), { ok: true }); assert.equal(await RL.relay.getAnswer('ABCDEF'), null, 'not yet is null, not an error');
     await assert.rejects(RL.relay.getOffer('ZZZZZZ'), e => e.status === 404 && /No game with that code/.test(e.message)); assert.deepEqual(await RL.relay.ice(), [{ urls: 'stun:stun.cloudflare.com:3478' }], 'the server down: free STUN');
     await assert.rejects(RL.relay.getOffer('QQQQQQ'), /Could not reach the farm's code server/);
-  } finally { globalThis.fetch = was; CONFIG.coop.server = ''; }
+  } finally { globalThis.fetch = was; CONFIG.coop.server = server0; }
   assert.equal(CONFIG.coop.poll, 2000); assert.equal(CONFIG.coop.codeMs, 600000);
   const co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), net = fs.readFileSync(new URL('../src/net.js', import.meta.url), 'utf8');
   assert.ok(co.includes('async inviteOnline() {') && co.includes('async joinOnline(codeIn) {') && co.includes('L.poll = setInterval(') && co.includes("l.online ? NO_LINK_NET : NO_LINK") && co.includes('this.wasOnline ? NO_LINK_NET : NO_LINK'), 'the host and the guest online');

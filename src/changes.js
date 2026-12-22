@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 660, lines: ["Co-op over the internet is on: Invite friends gives six letters, Join a friend", "takes them, and the link opens by itself. Home Wi-Fi at each end works best;", "mobile data and public Wi-Fi may not connect"] },
   { build: 659, lines: ["Co-op over the internet: the host makes a six-letter code and a friend types it", "in, anywhere; the link opens by itself. The paste way stays for one Wi-Fi with", "no internet. (Comes on once the code server is set up.)"] },
   { build: 658, lines: ["Casks on the forklift ride on the forks in the crates' places, stacked up the", "mast like crates, whichever way it faces and with you on it"] },
   { build: 657, lines: ["Casks are barrels you carry: buy one empty in the Brewery, stand it by the", "copper and a spoon of yeast fills it. Carry it to a cave shelf, three on the", "forklift, up the steps by hand. Tap it where it stands for its bottles, or sell", "it whole at the racecourse bar: it comes back empty either way, to fill again"] },
