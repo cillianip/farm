@@ -1223,12 +1223,7 @@ export const milkIcon = () => sprite('milk-icon2', 24, 24, P => {
   LABEL(P, 8, 12, 8);
 }, 'own');
 // Build 499: a mug of ale (16×16): a wooden tankard with a handle and two bands, the ale amber at the rim, a head of foam over it
-export const aleIcon = () => sprite('ale-icon', 16, 16, P => {
-  P.rect(4, 5, 8, 10, '#8a5a2a'); P.rect(4, 5, 1, 10, '#6a4018'); P.rect(11, 5, 1, 10, '#6a4018'); P.rect(5, 6, 1, 8, '#a8743a');
-  P.rect(4, 8, 8, 1, '#5a3418'); P.rect(4, 12, 8, 1, '#5a3418');
-  P.rect(12, 7, 2, 1, '#6a4018'); P.rect(13, 8, 1, 4, '#6a4018'); P.rect(12, 12, 2, 1, '#6a4018');
-  P.rect(5, 4, 6, 2, '#f0a030'); P.rect(5, 2, 6, 2, '#fff6e0'); P.px(4, 3, '#fff6e0'); P.px(11, 3, '#fff6e0'); P.rect(6, 1, 2, 1, '#fff6e0'); P.px(9, 1, '#fff6e0'); P.px(7, 5, '#f8c060');
-}, 'rgba(40,25,15,0.9)');
+// Build 499: a mug of ale; Build 663: gone, the bar's ale is a bottle (render/kitchen.js aleBottleIcon with BAR_ALE)
 // Build 505: `eggs` is the nest's looks (hens.js nestLooks, a string of up to three digits by egg tier), the three eggs in
 // the window drawn in those colours: a nest of golden eggs glows gold, a legendary one copper. Cillian asked for it
 const EGG_PAL = [{ o: '#8a7458', w: '#f3ead8', h: '#ffffff', s: '#d6c6a8' }, { o: '#5a3a1c', w: '#c48a52', h: '#e0ad78', s: '#9a6638' }, { o: '#3f6670', w: '#a9d4dd', h: '#e2f4f7', s: '#7fb2bd' }, { o: '#7a5a12', w: '#f2c94a', h: '#fff2b0', s: '#c99a22' }, { o: '#5a2410', w: '#d8663a', h: '#ffc9a6', s: '#a8401e' }];   // (hoisted in Build 505: the coop's window uses it)

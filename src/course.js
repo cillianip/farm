@@ -103,7 +103,7 @@ const RIDERS = ['Mind the bend, farmer.', 'Nice horse. Shame about the rider.', 
 // Build 499: the bar: a mug of ale into a pocket, drunk where you like (click yourself), the first thing of the brewery's
 // (Build 485's pies and tea, eaten on the spot, are gone)
 export function buyAle(state) {
-  const A = COURSE.ale, it = { kind: 'ale', qty: 1 }; if (state.money < A.price) return fail(`A mug of ale is $${A.price}`); if (!hasRoom(state.inventory, it)) return fail('No pocket free');
+  const A = COURSE.ale, it = { kind: 'ale', qty: 1 }; if (state.money < A.price) return fail(`A bottle of ale is $${A.price}`); if (!hasRoom(state.inventory, it)) return fail('No pocket free');
   state.money = Math.round((state.money - A.price) * 100) / 100; addItem(state.inventory, it); return { ok: true, msg: '', float: `-$${A.price}` };
 }
 // Build 652: a cask of your ale sold to the bar, at `bar.mult` × what its bottles are worth as it stands. Build 657: the cask is

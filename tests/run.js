@@ -5499,7 +5499,7 @@ await test('Build 501: the standings carry how much of her best each horse runs 
 });
 await test('Build 499: the bar sells a mug of ale as an item: into a pocket for $3, drunk by clicking yourself for most of a drink and a bite; not for the crate', async () => {
   const s = arm(newFarm(5)), CRm = await import('../src/course.js'), A = CRm.COURSE.ale; s.money = 100; s.thirst = 30; s.hunger = 60; const m0 = s.money;
-  assert.ok(CRm.buyAle(s).ok); assert.equal(s.money, m0 - A.price); const k = s.inventory.slots.findIndex(it => it?.kind === 'ale'); assert.ok(k >= 0, 'a mug in a pocket'); assert.equal(itemName(s.inventory.slots[k], s.species), 'Mug of ale');
+  assert.ok(CRm.buyAle(s).ok); assert.equal(s.money, m0 - A.price); const k = s.inventory.slots.findIndex(it => it?.kind === 'ale'); assert.ok(k >= 0, 'a mug in a pocket'); assert.equal(itemName(s.inventory.slots[k], s.species), 'Bottle of ale' /* 663 */);
   const r = S.eat(s, k); assert.ok(r.ok, r.msg); assert.equal(s.thirst, 30 + A.thirst); assert.equal(s.hunger, 60 + A.food); assert.ok(!s.inventory.slots.some(it => it?.kind === 'ale'), 'the mug is drunk');
   s.money = 1; assert.ok(!CRm.buyAle(s).ok, 'no money, no ale'); s.money = 100; for (let i = 0; i < s.inventory.slots.length; i++) if (!s.inventory.slots[i]) s.inventory.slots[i] = { kind: 'tool', tool: 'hoe' }; assert.ok(!CRm.buyAle(s).ok, 'no pocket free');
   const M = await import('../src/market.js'); assert.ok(!M.sellable({ kind: 'ale', qty: 1 }), 'not for the crate');
@@ -5508,6 +5508,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 663: the 24-pixel bottle in dark green glass; the bar\'s ale a bottle, the mug gone; the cask\'s head painted', async () => {
+  const fs = await import('node:fs'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(kt.includes("return sprite(`alebottle24:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 24, 24, P => {") && kt.includes("P.rect(8, 11, 8, 6, g);") && kt.includes("export function aleBottleHeld(") && hud.includes("if (sized && it.kind === 'dish' && it.dish === 'ale') return aleBottleHeld(it.colours);") && game.includes("act === 'ale' ? aleBottleHeld(BAR_ALE)") && kt.includes("export const BAR_ALE = [[30, 0.85, 0.45]];"), 'the bottle, 24 wide, a clear band');
+  assert.ok(!sp.includes('export const aleIcon') && !ui.includes('aleIcon(') && !hud.includes('aleIcon(') && !game.includes('aleIcon('), 'the mug gone'); assert.ok(ui.includes("src = aleBottleIcon(BAR_ALE)") && hud.includes(": aleBottleIcon(BAR_ALE)") && game.includes("aleBottleHeld, BAR_ALE } from './render/kitchen.js'"), 'the bar\'s ale in a bottle');
+  assert.ok(kt.includes('the painted head, the bung in it') && !kt.includes("P.rect(7, 7, 2, 2, bung)"), 'the cask\'s head');
+  const I = await import('../src/items.js'); assert.equal(I.itemName({ kind: 'ale', qty: 1 }), 'Bottle of ale'); const s = arm(newFarm(5)); s.money = 1; const CRm = await import('../src/course.js'); assert.match(CRm.buyAle(s).msg, /A bottle of ale is \$/);
 });
 await test('Build 661: the brewing trait: wild hops carry it, a child keeps it by the odds, any crop with it brews and names the drink by its family', async () => {
   const { salePrice } = await import('../src/economy.js'), s = newFarm(53), B = CONFIG.brew, mk = (k, extra = {}, name = null) => { const sp = G.makeSpecies({ ...G.WILD_BASES[k], ...extra }); sp.base = k; sp.name = name || G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; };
@@ -6259,7 +6266,7 @@ await test('Build 563: the racecourse, tote, bar and stand in the system; a pane
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("help(text, card = null) { this.helpText = text; this.helpCard = card; }") && ui.includes("const card = this.helpCard || this.howCard(title, key);"), 'a card of the panel\'s own');
   assert.ok(ui.includes("`, ['racing', 'machine']);") && !ui.includes("'How racing works'"), 'the course\'s speech and card behind the ?'); assert.ok(ui.includes("'next meeting', onDay ? 'good' : ''], [going,"), 'stat boxes at the course');
-  assert.ok(ui.includes('this.help(`"To win, at the odds on the board.') && ui.includes('this.help(\'"A mug of ale, drawn from the barrel.') && ui.includes("this.help('A race run from the stand"), 'tote, bar and stand');
+  assert.ok(ui.includes('this.help(`"To win, at the odds on the board.') && ui.includes('this.help(\'"A bottle of ale, drawn from the barrel.') && ui.includes("this.help('A race run from the stand"), 'tote, bar and stand');
 });
 await test('Build 562: the coop, barn and stable in the system', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');

@@ -5,9 +5,9 @@ import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
 import { xmasTreeIcon, presentsSprite, snowballIcon } from './sprites.js';   // Build 623 (644: the presents and the snowball)
-import { cupSprite, aleIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon, stableIcon, horseIcon, cormIcon } from './sprites.js';
+import { cupSprite, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon, stableIcon, horseIcon, cormIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
-import { kitchenIcon } from './kitchen.js';
+import { kitchenIcon, aleBottleIcon, aleBottleHeld, BAR_ALE } from './kitchen.js';
 import { meatIcon } from './butcher.js';
 import { activeEffects } from '../food.js';
 
@@ -133,7 +133,8 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'stationplan') return stationPlanIcon();   // Build 307
   if (it.kind === 'cover') return coverIcon();
   if (it.kind === 'bottle') return bottleIcon(it.sips ?? 0);
-  if (it.kind === 'ale') return aleIcon();   // Build 499
+  if (it.kind === 'ale') return sized ? aleBottleHeld(BAR_ALE) : aleBottleIcon(BAR_ALE);   // Build 499 (663: a bottle; 8 px in the hand)
+  if (sized && it.kind === 'dish' && it.dish === 'ale') return aleBottleHeld(it.colours);   // Build 663: the hand's bottle
   if (it.kind === 'cup') return cupSprite();   // Build 542
   if (it.kind === 'sprinkler') return sprinklerSprite(it.level || 0, 0);
   if (it.kind === 'pump') return pumpIcon(it.level || 0);

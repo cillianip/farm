@@ -387,23 +387,36 @@ export function copperSprite(wort = false, boiling = false, done = false, frame 
     else if (done || wort) { P.rect(6, 19, 4, 1, '#5a3a2a'); }   // the embers out
   }, 'own');
 }
-export function caskIcon(colours = null, empty = false) {   /* Build 657: an empty cask shows its open bung hole, dark */
-  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45], bung = empty ? '#2a1a0e' : hsl(h, sa, li);
-  return sprite(`cask${empty ? 'E' : Math.round(h) + ':' + Math.round(li * 100)}`, 16, 16, P => {
+export function caskIcon(colours = null, empty = false) {   /* Build 657: an empty cask shows its open bung hole, dark. 663: a full one has its head painted in the drink's colour */
+  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45], paint = hsl(h, Math.max(0.5, sa), Math.min(0.55, Math.max(0.3, li)));
+  return sprite(`cask${empty ? 'E' : Math.round(h) + ':' + Math.round(sa * 100) + ':' + Math.round(li * 100)}`, 16, 16, P => {
     P.rect(2, 3, 12, 11, '#8a5e32'); P.rect(3, 2, 10, 1, '#b8884e'); P.rect(3, 14, 10, 1, '#5e3d1e'); P.rect(2, 3, 1, 11, '#5e3d1e'); P.rect(4, 3, 2, 11, '#b8884e');
-    for (const y of [5, 11]) { P.rect(2, y, 12, 1, '#4a4e58'); P.px(4, y, '#7d8494'); } P.rect(7, 7, 2, 2, bung); P.rect(3, 15, 10, 1, 'rgba(30,20,10,0.2)');
+    for (const y of [5, 11]) { P.rect(2, y, 12, 1, '#4a4e58'); P.px(4, y, '#7d8494'); }
+    if (empty) P.rect(7, 7, 2, 2, '#2a1a0e'); else { P.rect(5, 6, 6, 5, paint); P.rect(5, 6, 1, 5, hsl(h, Math.max(0.5, sa), Math.min(0.7, li + 0.18))); P.rect(7, 8, 2, 1, '#2a1a0e'); }   /* the painted head, the bung in it */
+    P.rect(3, 15, 10, 1, 'rgba(30,20,10,0.2)');
   }, 'own');
 }
+// Build 663 (Cillian): a 24×24 bottle in dark green glass, symmetrical, with a clear band in the middle that shows the drink
+// (pale, amber, stout, or a cross's colour), a yellow cap, and a small label with a dot of the drink under the band. 18 rows of
+// the 24, so it sits in a pocket like the loaves and jars rather than filling the slot
 export function aleBottleIcon(colours = null) {
   const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45];
-  return sprite(`alebottle${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 16, 16, P => {
-    const g = hsl(h, sa, Math.min(0.5, li)), gHi = hsl(h, sa, Math.min(0.72, li + 0.22)), gLo = hsl(h, sa, Math.max(0.1, li - 0.18));
-    P.rect(5, 6, 6, 9, g); P.rect(6, 4, 4, 2, g); P.rect(6, 2, 4, 2, '#3b2314'); P.rect(6, 1, 4, 1, '#f6c453');   // the body, the neck, the cap
-    P.rect(5, 6, 1, 9, gLo); P.rect(6, 7, 1, 7, gHi); P.rect(10, 6, 1, 9, gLo);
-    P.rect(6, 9, 4, 3, '#f3ead8'); P.px(7, 10, '#3b2314'); P.px(8, 10, '#3b2314');   // the label
-    P.rect(4, 15, 8, 1, 'rgba(30,20,10,0.2)');
+  return sprite(`alebottle24:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 24, 24, P => {
+    const g = hsl(h, sa, Math.min(0.5, li)), gHi = hsl(h, sa, Math.min(0.72, li + 0.2)), gSh = hsl(h, sa, Math.max(0.1, li - 0.08)), gr = '#1f4d2b', grHi = '#3f8552', grSh = '#1a4226';
+    P.rect(10, 3, 4, 2, '#f6c453'); P.rect(10, 3, 3, 1, '#ffe08a'); P.rect(13, 4, 1, 1, '#d9a63a');   /* the cap, lit from the left */
+    P.rect(10, 5, 4, 3, gr); P.rect(10, 5, 1, 3, grHi); P.rect(13, 5, 1, 3, grSh); P.rect(9, 8, 6, 1, gr);   /* the neck, the shoulder */
+    P.rect(8, 9, 8, 12, gr); P.rect(9, 9, 1, 12, grHi); P.rect(15, 9, 1, 12, grSh);   /* the body: a light column on the left, a soft shade on the right; rows 3 to 20, two clear rows above and below with the outline */
+    P.rect(8, 11, 8, 6, g); P.rect(9, 11, 1, 6, gHi); P.rect(15, 11, 1, 6, gSh);   /* the clear band shows the drink */
   }, 'own');
 }
+export function aleBottleHeld(colours = null) {   /* Build 663: the bottle at 8 px for the hand and the ground, drawn as its own, not the 24 shrunk (that made the outline thick and uneven) */
+  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45];
+  return sprite(`alebottle8:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 8, 8, P => {
+    P.rect(4, 1, 1, 1, '#f6c453'); P.rect(4, 2, 1, 1, '#1f4d2b'); P.rect(3, 3, 3, 4, '#1f4d2b'); P.rect(3, 3, 1, 4, '#3f8552');   /* cap, neck, a body three wide with a light column; rows 1 to 6 so the outline has its row above and below */
+    P.rect(3, 4, 3, 2, hsl(h, sa, Math.min(0.5, li))); P.rect(3, 4, 1, 2, hsl(h, sa, Math.min(0.72, li + 0.2)));   /* the clear band */
+  }, 'own');
+}
+export const BAR_ALE = [[30, 0.85, 0.45]];   // Build 663: the bar's own ale, amber, in the same bottle (the mug is gone)
 export function churnSprite(milk = false, made = false, frame = 0) {
   return sprite(`churn${milk ? 1 : 0}${made ? 1 : 0}:${frame % 4}`, 16, 24, P => {
     const w = '#9a6a3a', wl = '#c08a50', wd = '#6a4522', iron = '#4a4e58', ironHi = '#7d8494';

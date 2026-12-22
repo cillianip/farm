@@ -9,9 +9,9 @@ import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFacto
 import { coneSprite, parasolSprite, cafeTableSprite, iceSignSprite } from './render/icestore.js';   // Build 456 (458: the upgrades)
 import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene, VAT_W, VAT_H, VAT_IN, drawVatScene, pieSprite, pieBoxIcon, iceMachineSprite, iceTruckIcon, caskIcon } from './render/kitchen.js';
+import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene, VAT_W, VAT_H, VAT_IN, drawVatScene, pieSprite, pieBoxIcon, iceMachineSprite, iceTruckIcon, caskIcon, aleBottleIcon, BAR_ALE } from './render/kitchen.js';
 import { caveStairsSprite } from './render/cave.js';   // Build 465: catalogue icons
-import { aleIcon, cormIcon, horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
+import { cormIcon, horseSprite, stableIcon, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, parcelSprite, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
 import { drawFarmMap, MAP_GROUPS } from './render/farmmap.js';   // Build 278
 import { farmerSprite, FARMER_TAGS, lookTag, LOOK_PARTS, LOOK_ORDER, LOOK_SEASONAL, partsOfLook, lookCode, lookParts } from './render/sprites.js';   // Build 281 (Build 319: your own look)
@@ -88,7 +88,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'stationplan') src = stationPlanIcon();   // Build 307
   else if (item.kind === 'cover') src = coverIcon();
   else if (item.kind === 'bottle') src = bottleIcon(item.sips ?? 0);
-  else if (item.kind === 'ale') src = aleIcon();   // Build 499
+  else if (item.kind === 'ale') src = aleBottleIcon(BAR_ALE);   // Build 499 (663: a bottle)
   else if (item.kind === 'sprinkler') src = sprinklerSprite(item.level || 0, 0);
   else if (item.kind === 'pipe') src = pipeSprite(10);
   else if (item.kind === 'pump') src = pumpIcon(item.level || 0);
@@ -3827,9 +3827,9 @@ export class UI {
   openSnacks() {
     const s = this.state, g = this.game, A = CRc.COURSE.ale, have = s.inventory.slots.filter(it => it?.kind === 'ale').reduce((a, it) => a + (it.qty || 1), 0);
     this.show('The bar', body => {
-      this.help('"A mug of ale, drawn from the barrel. Take it to your seat." Hold the mug and click yourself to drink; a few make you tipsy, and you wander.');   /* Build 563 */
+      this.help('"A bottle of ale, drawn from the barrel. Take it to your seat." Hold the bottle and click yourself to drink; a few make you tipsy, and you wander.');   /* Build 563 */
       const row = el('div', 'cat-row afford'); row.appendChild(itemIcon({ kind: 'ale', qty: 1 }, s.species, 40));
-      row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>A mug of ale</b></div><div class="muted">A long drink and a bite: +${A.thirst} thirst, +${A.food} food. Hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', formatMoney(A.price)));
+      row.appendChild(el('div', 'grow', `<div class="cat-head-line"><b>A bottle of ale</b></div><div class="muted">A long drink and a bite: +${A.thirst} thirst, +${A.food} food. Hold it and click yourself to drink.</div>`)); row.appendChild(el('div', 'cat-price', formatMoney(A.price)));
       const b = el('button', 'primary', 'Take one'); b.disabled = s.money < A.price; b.onclick = () => this.cz('buyAle', [], r => { if (r?.msg) this.toastRes(r); if (r?.ok) { this.gotItem({ kind: 'ale', qty: 1 }); g.addFloat('A mug of ale', s.player.x, s.player.y - 1.4, '#f6c453'); g.sound.play('pickup'); g.save(); } this.refresh(); }, 'S'); row.appendChild(b); body.appendChild(row);
       body.appendChild(el('div', 'muted', `${have ? `${have} in your pockets · ` : ''}Thirst ${Math.round(s.thirst ?? 100)} · hunger ${Math.round(s.hunger ?? 100)}`));
       { const casks = []; if (s.carrying === 'thing' && S.caskFull(s.carriedThing)) casks.push([s.carriedThing, -1]); { const F = s.forklift; if (F?.at === 'market' && F.thing?.kind === 'casks') F.thing.bs.forEach((c, i) => { if (S.caskFull(c)) casks.push([c, i]); }); }   /* Build 657: in your arms or on the forks */
