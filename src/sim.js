@@ -278,6 +278,7 @@ export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime ||
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
 export function migrate(state) {
+  if ((state.build || 0) < 666) { const f = state.forklift; if (f?.thing?.kind === 'horses') { const bs = f.thing.bs || []; f.thing = null; for (const h of bs) { const st = stableTiles(state).find(q => q.t.obj.horses.length < CONFIG.horses.perStable) || stableTiles(state)[0]; if (st) st.t.obj.horses.push(h); } } }   /* Build 666: horses no longer ride the forks: any on them go back into a stable */
   if ((state.build || 0) < 661) for (const sp of Object.values(state.species || {})) if (sp.genome && sp.name === 'Hops' && !sp.parents?.length) sp.genome.brew = 1;   /* Build 661: wild hops carry the brewing trait */
   if ((state.build || 0) < 657) { const fix = slots => { if (!Array.isArray(slots)) return; slots.forEach((it, i) => { if (caskFull(it) && it.kind === 'cask') slots[i] = caskOff(state, it); }); };   /* Build 657: a cask in a pocket or chest was bottled as it stood, casks being carried things now */
     fix(state.inventory?.slots); fix(state.chest?.slots); for (const { t } of objTiles(state, 'chest')) fix(t.obj?.slots); }
@@ -504,7 +505,7 @@ export function endDrive(state, result = {}, together = false) {
 }
 export function travel(state, dest) {
   const chk = M.depart(state, dest); if (!chk.ok) return chk;
-  const events = advance(state, CONFIG.market.travelMinutes / gameMinutesPerRealSecond());
+  const events = advance(state, (state.riding ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes) / gameMinutesPerRealSecond());   // Build 666: a trot is quicker than the walk
   if (!events.some(e => e.type === 'sleep')) M.arrive(state, dest);
   return { ok: true, msg: '', events };
 }
@@ -2934,14 +2935,7 @@ export function forkLiftThing(state, x, y) {
   return { ok: true, msg: '', float: 'Lifted, as it is' };
 }
 // Build 361: a cow (a bull, a calf) out at grass comes up onto the forks as she is, and goes into any barn with room
-// Build 477: a horse on the forks too, up to three, as the cattle
-export function forkLiftHorse(state, sx, sy, i) {
-  const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const o = tileAt(state.world, sx, sy)?.obj, h = o?.kind === 'stable' && o.horses[i]; if (!h) return fail('');
-  if ((f.thing && f.thing.kind !== 'horses') || f.crates.length) return fail('The forks are full'); if ((f.thing?.bs || []).length >= CONFIG.forklift.forks) return fail(`The forks take ${CONFIG.forklift.forks} horses`); if (!horsesOut(state)) return fail('The horses are in the stable for the night');
-  const p = horsePos(state, sx, sy, i, paddockOf(state).get(sy * state.world.w + sx) || []); if (Math.hypot(p.x - state.player.x, p.y - state.player.y) > CONFIG.player.reach + 1.2) return fail('Too far');
-  if (!f.thing) f.thing = { kind: 'horses', level: h.look || 0, bs: [] }; f.thing.bs.push(h); o.horses.splice(i, 1); state.beltRev = (state.beltRev || 0) + 1;
-  return { ok: true, msg: '', float: `Lifted the ${horseWord(state, h).toLowerCase()}` };
-}
+// Build 666: horses no longer ride the forks (477 to 665): you ride her to the market instead
 // Build 657: casks ride the forks three at a time, as crates do, and go down one a click where a crate could
 export function forkLiftCask(state, x, y) {
   const f = state.forklift; if (!f?.mounted) return fail('Get on the forklift first'); const t = tileAt(state.world, x, y); if (t?.obj?.kind !== 'cask') return fail('');
@@ -2961,9 +2955,6 @@ export function throwSnowball(state, slotIndex) { const it = state.inventory.slo
 export function forkSetThing(state, x, y) {
   const f = state.forklift; if (!f?.mounted || !f.thing) return fail('Nothing on the forks');
   if (!inReach(state, x, y)) return fail('Too far');
-  if (f.thing.kind === 'horses') { { const A = stableAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stable') return fail('A horse goes into a stable: click one with room');   // Build 477
-    const bs = f.thing.bs || []; let n = 0; while (bs.length && o.horses.length < CONFIG.horses.perStable) { o.horses.push(Object.assign(bs.shift(), { inAt: state.minutes })); n++; }
-    if (!n) return fail(`A stable houses ${CONFIG.horses.perStable} horses`); if (!bs.length) f.thing = null; else f.thing.level = bs[0].look || 0; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: n === 1 ? 'Into the stable' : `${n} into the stable` }; }
   if (f.thing.kind === 'casks') { const t = tileAt(state.world, x, y); if (!t || !isCleared(state.world, x, y) || t.t !== 'grass' || (t.track && underTruck(state, x, y)) || t.tilled || t.obj || t.belt || isTruckTile(x, y, state.truck?.level)) return fail(t?.obj ? 'Something stands there' : 'Not here');   /* Build 657: a cask down where a crate could go */
     const bs = f.thing.bs; t.obj = bs.pop(); if (!bs.length) f.thing = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Set down' }; }
   if (f.thing.kind === 'cattle') { { const A = barnAnchor(state, x, y); if (A) { x = A.x; y = A.y; } } const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'barn') return fail('She goes into a barn: click one with room');   // Build 361

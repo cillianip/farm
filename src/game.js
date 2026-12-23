@@ -318,7 +318,6 @@ export class Game {
     if (this.state.forklift?.mounted && !this.forkAnim) {   // Build 225: on the forklift, a machine comes up whole and goes down whole
       const s = this.state, F = s.forklift, tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty);
       if (t?.t === 'roadsign' || this.hit?.kind === 'roadsign') { const Rs = S.roadSignPos(s); if (this.near({ x: Rs.x, y: Rs.y, w: 1, h: 1 }, s.truck ? 4.6 : 3.2)) this.travelTo('market'); else this.ui.toast('Drive closer to the sign', 'warn'); return; }   /* Build 642: the sign from the forklift. Cillian: every click went to the forks, so the road never took you. 655: by the hover's hit too: the sign's board stands on the tile above its post, and a click there fell to the forks, 'Too far' */
-      { const KH = (!F.thing || F.thing.kind === 'horses') && !F.crates.length && this.horseAtMouse(); if (KH) { const r = S.forkLiftHorse(s, KH.x, KH.y, KH.i); if (r.msg) this.ui.toastRes(r); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, s.player.x, s.player.y - 1, '#f6c453'); this.sound.play('pickup'); this.save(); } return; } }   // Build 477
       { const K = (!F.thing || F.thing.kind === 'cattle') && !F.crates.length && this.cowAtMouse(); if (K) { const r = S.forkLiftCow(s, K.x, K.y, K.i); if (r.msg) this.ui.toastRes(r); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, s.player.x, s.player.y - 1, '#f6c453'); this.sound.play('pickup'); this.save(); } return; } }   // Build 361: a cow onto the forks
       if (t?.obj?.kind === 'cask' && (!F.thing || F.thing.kind === 'casks') && !F.crates.length) { const r = S.forkLiftCask(s, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return; }   /* Build 657: casks onto the forks, three at a time */
       if (F.thing) { const r = S.forkSetThing(s, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) { this.forkAnim = { kind: 'lift', t: 0 }; this.addFloat(r.float, tx + 0.5, ty - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return; }
@@ -412,7 +411,7 @@ export class Game {
   }
   // Build 484: entered at the desk, she goes to post at the paddock gate: the race starts there, with a word from the starter
   enterFor(raceId, i, jockeyId = null) {
-    const s = this.state, E = RA.entrants(s)[i]; if (!E) { this.ui.toast('Bring a horse on the forklift: it waits in the square'); return; }
+    const s = this.state, E = RA.entrant(s, i); if (!E) { this.ui.toast('Ride a horse to the market: she waits in the square'); return; }   /* Build 666: i is her tag */
     const M = RA.meeting(s), r = raceId === 'gallop' ? null : M.find(c => c.id === raceId); if (r?.ran) { this.ui.toast('That race has been run today'); return; } if (!E.ok && raceId !== 'gallop') { this.ui.toast(E.why === 'ran today' ? 'She has run today: one race a day' : 'Too young to race'); return; }
     const en = RA.enterHorse(s, raceId, i, jockeyId); if (!en.ok) { this.ui.toastRes(en); return; } const J = en.entry.jockey ? RA.jockeyOf(en.entry.jockey, s) : null;   // Build 486: paid at the desk, kept for the day
     const entry = { raceId, i, jockey: jockeyId || null, paid: true }; if (this.guest) this.guest.entered = entry; else this.entered = entry; this.save();
@@ -436,7 +435,7 @@ export class Game {
   startRace(raceId, i, jockeyId = null, paid = false, lead = null) {
     if (this.bg && !this.bg.R.done) { this.ui.toast(`${this.bg.R.name} is being run: wait for it`); return; }   // Build 488: one race at a time on the course
     const s = this.state, r = RA.startRace(s, raceId, i, jockeyId, paid, lead); if (!r.ok) { this.ui.toastRes(r); return; }
-    const look = i != null ? s.forklift.thing.bs[i]?.look || 0 : 0;
+    const look = i != null ? RA.entrant(s, i)?.h.look || 0 : 0;
     if (this.guest) { this.guest.link.send({ t: 'race', R: r.race, look }); this.ui.closePanel(); this.coop.markDirty(); return; }   // Build 480: a guest's: entered here as them, run on their own screen
     if (i == null || jockeyId) {   // Build 488: watched, or a jockey up: the race runs behind the day; it shows from a seat and on the boards
       this.bg = { R: r.race, look, result: null, at: performance.now() }; this.sound.play('cheer'); this.save(); this.coop?.raceView(r.race, 'start');
@@ -741,7 +740,7 @@ export class Game {
     if ((!it || it.kind === 'hen' || it.kind === 'rooster') && S.hensOut(s)) { const roam = S.roamOf(s), tm = this.henMinutes ?? s.minutes; for (const { x, y, t } of S.coopTiles(s)) t.obj.hens.forEach((b, i) => { if (b.chick) return; const p = S.henPos(s, x, y, i, roam.get(y * s.world.w + x) || [], tm); out.push({ kind: 'hen', x, y, i, near: { x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 }, rect: [p.x * 16 - 7, p.y * 16 - 13, 14, 13], label: S.isRooster(b) ? 'Pick him up' : 'Pick her up' }); }); }   // Build 327: a hen, wherever she is now
     for (const { x, y, t } of S.objTiles(s, 'cask')) { if (t.t === 'cave') continue; const o = t.obj, full = S.caskFull(o); out.push({ kind: 'cask', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16, 16, 16], label: full ? `${o.name}: ${S.caskWords(s, o)} (click)` : s.carrying ? 'An empty cask' : 'An empty cask: click to pick it up' }); }   /* Build 657 */
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.coopTiles(s)) { const o = t.obj, e = S.eggsIn(o), HC = CONFIG.hens; out.push({ kind: 'coop', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, (y + 1) * 16 - 24, 16, 24], label: it?.kind === 'hen' || it?.kind === 'rooster' ? (o.hens.length >= HC.perCoop ? 'The coop is full' : `Move ${it.kind === 'hen' ? 'her' : 'him'} in (${o.hens.length} / ${HC.perCoop})`) : S.henFood(s, it) ? `Fill the grain dish (${S.dishIn(o)} / ${HC.dishHolds})` : e ? `Take ${e} ${e === 1 ? 'egg' : 'eggs'}  (E: open · hold: pick up)` : `Coop · ${o.hens.length} ${o.hens.length === 1 ? 'hen' : 'hens'}  (E: open · hold: pick up)` }); }   // Build 316
-    if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.stableTiles(s)) { const o = t.obj, HR = CONFIG.horses, n = o.horses.length; out.push({ kind: 'stable', x, y, near: { x, y, w: 2, h: 2 }, rect: [x * 16 - 1, (y + 2) * 16 - 46, 34, 46], label: it?.kind === 'mare' || it?.kind === 'stallion' ? (n >= HR.perStable ? 'The stable is full' : `Move ${it.kind === 'mare' ? 'her' : 'him'} in (${n} / ${HR.perStable})`) : S.horseFood(s, it) ? `Fill the trough (${S.stableTroughIn(o)} / ${HR.troughHolds})` : `Stable · ${n} ${n === 1 ? 'horse' : 'horses'}  (E: open · hold: pick up)` }); }   // Build 477
+    if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.stableTiles(s)) { const o = t.obj, HR = CONFIG.horses, n = o.horses.length; out.push({ kind: 'stable', x, y, near: { x, y, w: 2, h: 2 }, rect: [x * 16 - 1, (y + 2) * 16 - 46, 34, 46], label: it?.kind === 'mare' || it?.kind === 'stallion' ? (n >= HR.perStable ? 'The stable is full' : `Move ${it.kind === 'mare' ? 'her' : 'him'} in (${n} / ${HR.perStable})`) : S.horseFood(s, it) ? `Fill the trough (${S.stableTroughIn(o)} / ${HR.troughHolds})` : s.riding ? `Stable · ${n} / ${HR.perStable}  (E by the door: she goes in)` : `Stable · ${n} ${n === 1 ? 'horse' : 'horses'}  (E: open · hold: pick up)` }); }   // Build 477 (666: riding, E puts her in, it never opens)
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.barnTiles(s)) { const o = t.obj, m = S.milkIn(o), CW = CONFIG.cows; out.push({ kind: 'barn', x, y, near: { x, y, w: o.big ? 2 : 1, h: o.big ? 2 : 1 }, rect: o.big ? [x * 16 - 1, (y + 2) * 16 - 46, 34, 46] : [x * 16 - 2, (y + 1) * 16 - 28, 20, 28], label: it?.kind === 'cow' || it?.kind === 'bull' ? (o.herd.length >= CW.perBarn ? 'The barn is full' : `Move ${it.kind === 'cow' ? 'her' : 'him'} in (${o.herd.length} / ${CW.perBarn})`) : S.cowFood(s, it) ? `Fill the trough (${S.troughIn(o)} / ${CW.troughHolds})` : m ? `Take ${m} ${m === 1 ? 'bottle' : 'bottles'} of milk  (E: open · hold: pick up)` : `Barn · ${o.herd.length} ${o.herd.length === 1 ? 'animal' : 'cattle'}  (E: open · hold: pick up)` }); }   // Build 360
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.feederTiles(s)) { const f = S.feedIn(t.obj), HC = CONFIG.hens; out.push({ kind: 'feeder', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16 + 4, 16, 12], label: S.henFood(s, it) ? `Fill the feeder (${f} / ${S.feederHolds(t.obj)})` : `Feeder${t.obj.level >= 1 ? ' II' : ''} · ${f} / ${S.feederHolds(t.obj)} grain  (hold: pick up)` }); }   // Build 327
     if (!(it?.kind === 'tool' && it.tool === 'hoe')) for (const { x, y, t } of S.objTiles(s, 'cistern')) { const o = t.obj, n = Math.floor(o.water || 0), cl = S.cisternClean(o) ? 'clean' : 'brackish';   // Build 349: the water tank
@@ -905,7 +904,7 @@ export class Game {
         if (it && it.kind !== 'crop' && it.kind !== 'product') { this.ui.toast('Empty hands, or a crop in hand, to take the crops'); return true; } const r = S.takeHeld(s, o.x, o.y); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('scoop'); this.save(); } return true; }   // Build 175: a crop in hand takes them too
       case 'hen': { const r = S.pickHen(s, o.x, o.y, o.i); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; }   // Build 327
       case 'feeder': { if (!S.henFood(s, it)) return true; const r = S.feedFeeder(s, this.selected, o.x, o.y); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }
-      case 'stable': { const r = S.horseFood(s, it) ? S.feedStable(s, this.selected, o.x, o.y) : it?.kind === 'mare' || it?.kind === 'stallion' ? S.addHorse(s, this.selected, o.x, o.y) : { ok: false, msg: 'E opens the stable; click a grown horse on the grass with empty hands to ride her' }; if (r.msg) this.ui.toastRes(r); if (r.ok) { if (r.float) this.addFloat(r.float, o.x + 1, o.y - 0.3, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }   // Build 477
+      case 'stable': { const r = S.horseFood(s, it) ? S.feedStable(s, this.selected, o.x, o.y) : it?.kind === 'mare' || it?.kind === 'stallion' ? S.addHorse(s, this.selected, o.x, o.y) : { ok: false, msg: s.riding ? 'E puts her in: ride up to the door' : 'E opens the stable; click a grown horse on the grass with empty hands to ride her' }; if (r.msg) this.ui.toastRes(r); if (r.ok) { if (r.float) this.addFloat(r.float, o.x + 1, o.y - 0.3, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }   // Build 477
       case 'barn': { const r = S.cowFood(s, it) ? S.feedBarn(s, this.selected, o.x, o.y) : it?.kind === 'cow' || it?.kind === 'bull' ? S.addCow(s, this.selected, o.x, o.y) : S.takeMilk(s, o.x, o.y);   // Build 360
         if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.8, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }
       case 'coop': { const r = s.barrow?.held && s.barrow.slots.slots.some(i => i?.kind === 'bcrate') ? S.releaseBirds(s, o.x, o.y) : S.henFood(s, it) ? S.feedCoop(s, this.selected, o.x, o.y) : it?.kind === 'hen' || it?.kind === 'rooster' ? S.addHen(s, this.selected, o.x, o.y) : it?.kind === 'bird' ? { ok: false, msg: 'Crated birds go to the butcher, at the market' } : S.takeEggs(s, o.x, o.y);   // Build 329: grain into its dish
@@ -946,6 +945,7 @@ export class Game {
       case 'pkc': { this.ui.openPkCounter(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
+      case 'phorse': { const r = S.mountParked(s, o.k); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; }   // Build 666: back on a horse left in the square
       case 'forklift': { const r = S.mountForklift(s); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.4, '#ffffff'); this.sound.play(r.float === 'On' ? 'switch' : 'drop'); this.save(); } return true; }
       case 'barrow': { if (it && it.kind !== 'tool') { const r = S.putInBarrow(s, this.selected); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.barrow.x + 0.5, s.barrow.y - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; } const r = S.grabBarrow(s); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.barrow.x + 0.5, s.barrow.y - 0.2, '#ffffff'); this.sound.play('pickup'); } return true; }
       case 'board': { this.ui.openContracts(); return true; }   // Build 199: the board holds the contract offers; the truck opens its own panel
@@ -1444,7 +1444,7 @@ export class Game {
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
   }
   // Build 642: what the forklift carries slows it: each crate, a machine, each beast on the forks (Cillian: weight based, empty the fastest)
-  forkLoad() { const F = this.state.forklift, L = CONFIG.forklift.load; if (!F) return 1; let w = (F.crates?.length || 0) * L.crate; if (F.thing) w += F.thing.kind === 'cattle' || F.thing.kind === 'horses' ? (F.thing.bs?.length || 1) * L.beast : F.thing.kind === 'casks' ? (F.thing.bs?.length || 1) * L.cask : L.thing; return Math.max(L.min, 1 - w); }
+  forkLoad() { const F = this.state.forklift, L = CONFIG.forklift.load; if (!F) return 1; let w = (F.crates?.length || 0) * L.crate; if (F.thing) w += F.thing.kind === 'cattle' ? (F.thing.bs?.length || 1) * L.beast : F.thing.kind === 'casks' ? (F.thing.bs?.length || 1) * L.cask : L.thing; return Math.max(L.min, 1 - w); }
   movePlayer(dt) {
     const p = this.state.player, k = this.keys; if (this.forkAnim) { this.walkT = 0; this.rollV = 0; return; }   // the forks are working: hold still
     const hic = !!this.hicStop && performance.now() < this.hicStop;   // Build 507: mid-hiccup: the keys do nothing, the jolt moves you
@@ -2002,6 +2002,11 @@ export class Game {
         const x0 = (this.mouse.tx - R) * T - cx, y0 = (this.mouse.ty - R) * T - cy, L = (2 * R + 1) * T;
         ctx.fillStyle = 'rgba(63,143,214,0.18)'; ctx.fillRect(x0, y0, L, L); ctx.strokeStyle = 'rgba(63,143,214,0.75)'; ctx.lineWidth = 2; ctx.strokeRect(x0 + 1, y0 + 1, L - 2, L - 2);
       }
+      if ((it?.kind === 'feeder' && !this.hit) || mt?.obj?.kind === 'feeder') {   // Build 666: a feeder's reach in amber, and the sheds within it that eat from it (Cillian)
+        const R2 = CONFIG.hens.feedReach, x0 = (this.mouse.tx - R2) * T - cx, y0 = (this.mouse.ty - R2) * T - cy, L = (2 * R2 + 1) * T;
+        ctx.fillStyle = 'rgba(246,196,83,0.16)'; ctx.fillRect(x0, y0, L, L); ctx.strokeStyle = 'rgba(246,196,83,0.8)'; ctx.lineWidth = 2; ctx.strokeRect(x0 + 1, y0 + 1, L - 2, L - 2);
+        for (const k of ['coop', 'barn', 'stable']) for (const q of S.objTiles(s, k)) if (Math.max(Math.abs(q.x - this.mouse.tx), Math.abs(q.y - this.mouse.ty)) <= R2) { const n = k === 'stable' || (k === 'barn' && q.t.obj.big) ? 2 : 1; ctx.strokeRect(q.x * T - cx + 1, q.y * T - cy + 1, n * T - 2, n * T - 2); }
+      }
       const reachKind = (it?.kind === 'picker' || it?.kind === 'planter' || it?.kind === 'coverrail') && !this.hit ? it.kind : (mt?.obj?.kind === 'picker' || mt?.obj?.kind === 'planter' || mt?.obj?.kind === 'coverrail') ? mt.obj.kind : null;   // Build 390: the cover rail's too
       if (reachKind) {   // a picker's or a planter's reach, in green: under the cursor while you hold one, or over a placed one you point at
         const R2 = (it?.kind === 'coverrail' && !this.hit ? CONFIG.power.coverrail : (it?.kind === 'picker' || it?.kind === 'planter') && !this.hit ? CONFIG.power[it.kind].tiers[Math.min(2, it.level || 0)] : S.machineTier(mt.obj)).radius, x0 = (this.mouse.tx - R2) * T - cx, y0 = (this.mouse.ty - R2) * T - cy, L = (2 * R2 + 1) * T;
@@ -2109,6 +2114,10 @@ export class Game {
     const J = A.job, held = J?.c && J.ph >= 2, H = 36, at = (gx, gy, h) => [gx * T - cx, gy * T - cy - h * u];
     const bottom = S.craneUp + ((A.level ?? 1) - S.craneUp) * V.h, crate = held ? whHookCrate(crateColsOf(s, J.c)) : null;
     drawables.push({ y: 35.5, draw: () => drawCrane(ctx, at, { cx: V.x, cy: V.y }, u, H, 45.7, S.craneEast(s) + 0.3, 31.05, 34.2, crate, bottom) });
+  }
+  pushParkedHorses(ctx, s, cx, cy, drawables) {   // Build 666: a horse left in the square stands where you got off her, turned your way
+    const u = CONFIG.scale; for (const p of s.market?.parked || []) { const img = horseSprite(p.h.look || 0, 0, 'mare'), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy), ox = Math.floor(img.width / 2), oy = img.height - 1, left = s.player.x < p.x;
+      drawables.push({ y: p.y, draw: () => { if (left) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, img.width * u, img.height * u); ctx.restore(); } else ctx.drawImage(img, hx - ox * u, hy - oy * u, img.width * u, img.height * u); } }); }
   }
   pushHorses(ctx, s, cx, cy, now, drawables) {   // Build 477: each horse where the clock puts her (horses.js horsePos), as the cows
     const u = CONFIG.scale, tm = this.henMinutes ?? s.minutes; if (!S.horsesOut(s)) return;
@@ -2985,6 +2994,7 @@ export class Game {
     if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir)) && !(this.state.carrying === 'thing' && S.isCask(this.state.carriedThing) && /^cave/.test(dir))) { this.ui.toast('Put down what you carry first'); return; }   /* 657: a cask goes up and down the cave's steps in your arms */
     if (this.state.barrow?.held && this.state.market?.at) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
     if (this.state.forklift?.mounted && this.state.market?.at) { const F = this.state.forklift, p = this.state.player; F.mounted = false; F.x = p.x - 0.5; F.y = p.y - 0.5; }   // Build 474: so does the forklift
+    if (this.state.riding && this.state.market?.at) { const s0 = this.state, r = S.dismountHorse(s0); if (r.ok) this.addFloat(r.float, s0.player.x, s0.player.y - 1.2, '#f6c453'); }   // Build 666: and a horse: she waits by the door
     { const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;   // Build 237: earned, not bought
       if (shut) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(shut); } return; } }
     const s = this.state, p = s.player, door = this.stairsDoor(dir);
@@ -3062,6 +3072,7 @@ export class Game {
     { const Bd = MARKET.butcher; out.push({ kind: 'butcherDoor', near: { x: Bd.door.x - 0.5, y: Bd.door.y - 0.5, w: 1, h: 1.5 }, rect: [Math.round((Bd.door.x - 0.6) * 16), Math.round((Bd.y + Bd.h) * 16 - 40), 20, 38], label: "The butcher's  (walk in)" }); }
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     if (forkHere(s)) out.push(this.forkHit(s));   // Build 664
+    for (const [k, p] of (s.market.parked || []).entries()) out.push({ kind: 'phorse', k, x: Math.round(p.x), y: Math.round(p.y), near: { x: p.x - 0.5, y: p.y - 0.5, w: 1, h: 1 }, rect: [Math.round((p.x - 1) * 16), Math.round(p.y * 16) - 28, 32, 30], label: `${S.horseRef(s, p.h)} waits here. Get on` });   // Build 666
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
       if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: M.sellable(it) ? 'Price it and put it out' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
@@ -3155,8 +3166,8 @@ export class Game {
   }
   drawForkThing(ctx, s, F, x, y, w, h) {   // Build 474: a machine as its icon; cattle each as theirs, up to three on the forks
     const u = CONFIG.scale; if (F.thing.kind === 'casks') { const bs = F.thing.bs || [], step = Math.round(h * 0.78); for (let k = 0; k < bs.length; k++) ctx.drawImage(caskIcon(S.caskFull(bs[k]) ? bs[k].colours : null, !S.caskFull(bs[k])), x, y - k * step, w, h); return; }   /* Build 657 (658: stacked straight up, Cillian: not diagonally) */
-    if (F.thing.kind !== 'cattle' && F.thing.kind !== 'horses') { const im = itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species); if (im) ctx.drawImage(im, x, y, w, h); return; }   // Build 619: a thing with no picture draws nothing, never a crash
-    const bs = F.thing.bs || [], kind = F.thing.kind === 'horses' ? 'horse' : 'cattle'; for (let k = bs.length - 1; k >= 0; k--) ctx.drawImage(itemSprite({ kind, level: bs[k].look || 0, qty: 1 }, s.species), x + k * 2 * u, y - k * 3 * u, w, h);   // Build 477: horses too
+    if (F.thing.kind !== 'cattle') { const im = itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species); if (im) ctx.drawImage(im, x, y, w, h); return; }   // Build 619: a thing with no picture draws nothing, never a crash
+    const bs = F.thing.bs || [], kind = 'cattle'; for (let k = bs.length - 1; k >= 0; k--) ctx.drawImage(itemSprite({ kind, level: bs[k].look || 0, qty: 1 }, s.species), x + k * 2 * u, y - k * 3 * u, w, h);   // Build 477: horses too
   }
   pushBarrow(ctx, s, cx, cy, drawables) {
     if (!barrowHere(s)) return;
@@ -3205,7 +3216,7 @@ export class Game {
     for (const [d, word] of [[C0.door, 'INSIDE'], [C0.padIn, 'THE START']]) { const f = Math.max(1, u - 2), w = textWidth(word, f) + 8 * u; ctx.fillStyle = cream; ctx.fillRect(X(d.x) - Math.round(w / 2), Y(Hh - 1) - 14 * u, w, 10 * u); ctx.fillStyle = ink; ctx.fillRect(X(d.x) - Math.round(w / 2), Y(Hh - 1) - 14 * u, w, u); drawText(ctx, word, X(d.x) - Math.round((w - 8 * u) / 2), Y(Hh - 1) - 11 * u, ink, f); }
     for (const yy of C0.stand.rows) { const A = C0.stand.aisle; drawables.push({ y: yy + 0.6, draw: () => { img(longBenchSprite('up', (A.x0 - C0.stand.x0) * 16), X(C0.stand.x0), Y(yy + 0.6) - 16 * u); img(longBenchSprite('up', (C0.stand.x1 - A.x1) * 16), X(A.x1), Y(yy + 0.6) - 16 * u); } }); }   // the stand's benches, either side of the stair
     for (const q of CR.seatsOf()) { const c = CR.crowdAt(q.x, q.y, q.row, S.dayOf(s), RA.crowdFill(s)); if (c) drawables.push({ y: q.y, draw: () => ctx.drawImage(villagerSprite(c.look, 'up', 0), Math.round(X(q.x) - T / 2), Math.round(Y(q.y)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) }); }   // the crowd
-    { const e = this.guest ? this.guest.entered : this.entered, E = e ? RA.entrants(s)[e.i] : null; if (E) {   // Build 490: the entered horse waits at the gate with her groom, and her jockey if one is hired
+    { const e = this.guest ? this.guest.entered : this.entered, E = e ? RA.entrant(s, e.i) : null; if (E) {   // Build 490: the entered horse waits at the gate with her groom, and her jockey if one is hired
         const hx = C0.gate.x, hy = C0.gate.y + 1.3, im = horseSprite(E.h.look || 0, 0, 'mare'); drawables.push({ y: hy, draw: () => { ctx.save(); ctx.translate(Math.round(X(hx)), 0); ctx.scale(-1, 1); ctx.drawImage(im, -(im.width / 2) * u, Math.round(Y(hy)) - (im.height - 1) * u, im.width * u, im.height * u); ctx.restore(); } });   // Build 503: her own size
         drawables.push({ y: hy + 0.6, draw: () => ctx.drawImage(villagerSprite(9, 'up', 0), Math.round(X(hx - 0.55) - T / 2), Math.round(Y(hy + 0.6)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) });
         if (e.jockey) { const jx = hx + 0.55, jy = hy + 0.6; drawables.push({ y: jy, draw: () => { ctx.drawImage(playerSprite('up', 0, 'idle'), Math.round(X(jx) - T / 2), Math.round(Y(jy)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u); ctx.fillStyle = '#f0c040'; ctx.globalAlpha = 0.8; ctx.fillRect(Math.round(X(jx)) - 4 * u, Math.round(Y(jy)) - 13 * u, 8 * u, 6 * u); ctx.globalAlpha = 1; } }); } } }
@@ -3379,6 +3390,7 @@ export class Game {
     this.pushPrints(ctx, cx, cy, drawables);
     this.pushBarrow(ctx, s, cx, cy, drawables);   // Build 331: brought along
     this.pushForklift(ctx, s, cx, cy, drawables);   // Build 474: and the forklift
+    this.pushParkedHorses(ctx, s, cx, cy, drawables);   // Build 666: a horse left in the square
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);   // Build 289: co-op friends in the same place
     drawables.sort((a, b) => a.y - b.y);

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 665,
+  build: 666,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -213,7 +213,7 @@ export const CONFIG = {
   // `bought`; a foal takes each from a parent or a blend, mutating `mutate` of the time by up to `mutateBy`. `potential`: how much
   // of her genes she shows by what she ate (oats, other grain, a star each, hungry; capped at `max`). Fit `fitDays` after a ride,
   // soft past `softDays`. `rideSpeed`: the walk on horseback.
-  horses: { gate: 80000, perStable: 4, stablePrice: 10000, horsePrice: 5000, eats: 2, troughHolds: 30, radius: 3, room: 4, feedReach: 3, penMax: 300, foal: 0.12, foalNights: 12, growNights: 20, oldDays: 120, boughtAge: 30, bought: [0.3, 0.6], mutate: 0.15, mutateBy: 0.12, rareCoat: 0.06, potential: { oats: 1, grain: 0.85, star: 0.04, hungry: 0.55, max: 1.1 }, fitDays: 3, softDays: 7, rideSpeed: 1.7, schoolFee: 300 },
+  horses: { gate: 80000, perStable: 4, stablePrice: 10000, horsePrice: 5000, eats: 2, rideMinutes: 40, troughHolds: 30, radius: 3, room: 4, feedReach: 3, penMax: 300, foal: 0.12, foalNights: 12, growNights: 20, oldDays: 120, boughtAge: 30, bought: [0.3, 0.6], mutate: 0.15, mutateBy: 0.12, rareCoat: 0.06, potential: { oats: 1, grain: 0.85, star: 0.04, hungry: 0.55, max: 1.1 }, fitDays: 3, softDays: 7, rideSpeed: 1.7, schoolFee: 300 },
   // Build 479: the races (races.js). Fees and purses (purse = fee × purseMult, shared by place); lengths in track units;
   // a horse runs `top` + `topS` × speed a second pushing, `cruise` of it settled, `empty` of it out of puff; stamina drains
   // `drain` / (drainSt + stamina) a second pushing (× cover in cover, × soft.drain on soft going), recovers `recover` settled;

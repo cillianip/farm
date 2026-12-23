@@ -3875,8 +3875,8 @@ export class UI {
       if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today. The next is ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}: a meeting every ${CONFIG.races.meetingEvery === 2 ? 'other day' : CONFIG.races.meetingEvery + ' days'}, run at nightfall whether you come or not.`));   // Build 486
       { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : ' (take her out by the START door to the gate, or she is withdrawn at nightfall and the fee comes back)'}`).join('; ')}.`)); }
       showOffer();
-      body.appendChild(el('div', 'pc-sec', 'Your horses · on the forklift'));
-      if (!E.length) body.appendChild(this.uiEmpty('None here. Lift them at the stable with the forklift and drive to the market: it waits in the square with them on the forks.'));
+      body.appendChild(el('div', 'pc-sec', 'Your horses · in the square'));
+      if (!E.length) body.appendChild(this.uiEmpty('None here. Ride her to the market: E in the square and she waits where you got off; ride another over the same way.'));   // Build 666
       else for (const { h, ok, why } of E) body.appendChild(el('div', ok ? '' : 'muted', `${S.horseName(s, h)} · ${RA.className(s, h)} class · ${S.feedWord(s, h)}${h.rec ? ` · ${h.rec.runs} ${h.rec.runs === 1 ? 'run' : 'runs'}, ${h.rec.wins} ${h.rec.wins === 1 ? 'win' : 'wins'}` : ''}${why ? ` · ${why}` : ''}`));
       for (const r of M) { if (r.id !== tab) continue;
         body.appendChild(el('div', 'pc-sec', `${r.name} · ${r.len} lengths · entry ${formatMoney(r.fee)} · purse ${formatMoney(r.purse)}`));

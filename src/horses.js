@@ -181,9 +181,21 @@ export function mountHorse(state, x, y, i) {
   const told = state.told || (state.told = {}); if ((told.ride || 0) < 3) told.ride = (told.ride || 0) + 1;   // Build 545: the first three rides say how to get off
   return { ok: true, msg: told.ride <= 3 ? 'E gets you off her, wherever you are' : '', float: `Up on the ${horseWord(state, h).toLowerCase()}` };
 }
+// Build 666: horses go to the market ridden, not on the forks. Off her in the square and she waits where you got off (state.market.parked);
+// click her to get back on. The square's horses, parked or under you, are what the course's office can enter
+export function mountParked(state, k) {
+  const m = state.market, p = m?.at && m.parked?.[k]; if (!p) return fail('');
+  if (state.riding) return fail('You are riding already'); if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
+  if (Math.hypot(state.player.x - p.x, state.player.y - p.y) > CONFIG.player.reach + 1) return fail('Too far');
+  m.parked.splice(k, 1); state.riding = { h: p.h, from: p.from || null }; state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: '', float: `Up on the ${horseWord(state, p.h).toLowerCase()}` };
+}
+export const squareHorses = state => [...(state.market?.parked || []).map(p => p.h), ...(state.riding?.h && state.market?.at ? [state.riding.h] : [])];
+export const horseTag = (state, h) => h.tag || (h.tag = `hq${state.horseTags = (state.horseTags || 0) + 1}`);
 // off her: into a stable within reach with room (the one she came from first), else she stays under you
 export function dismountHorse(state) {
   const h = ridden(state); if (!h) return fail('');
+  if (state.market?.at) { const m = state.market; (m.parked || (m.parked = [])).push({ h, x: state.player.x, y: state.player.y, from: state.riding.from || null }); delete state.riding; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'She waits here' }; }   // Build 666: in the square she stands where you got off
   const from = state.riding.from, cands = stableTiles(state).filter(q => stableReach(state, q.x, q.y)).sort((a, b) => (a.x === from.x && a.y === from.y ? 0 : 1) - (b.x === from.x && b.y === from.y ? 0 : 1));
   const into = cands.find(q => q.t.obj.horses.length < H().perStable); if (!into) return fail(cands.length ? 'The stable is full: ride her to one with room' : 'Ride her to a stable to get off: she goes in by its door');
   into.t.obj.horses.push(Object.assign(h, { inAt: state.minutes })); delete state.riding; state.beltRev = (state.beltRev || 0) + 1;

@@ -272,7 +272,7 @@ export class Coop {
   // in co-op a trip to or from the market is walked: the hour passes for everyone as it does
   get together() { return (this.role === 'host' && this.phase === 'play' && this.guests.length > 0) || this.visiting; }
   walk(dest) {
-    const g = this.game, secs = CONFIG.market.travelMinutes * CONFIG.time.dayRealSeconds / 1440, C = g.guest;
+    const g = this.game, C = g.guest, secs = ((C ? C.player?.ride : g.state.riding) ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes) * CONFIG.time.dayRealSeconds / 1440;   // Build 666: a trot is quicker
     if (C) { C.trip = { dest, secs, until: performance.now() + secs * 1000 }; C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs }); this.panelClose(C); return; }
     g.travelling = true; g.ui.hideHover(); g.ui.closePanel(); g.action = null; g.press = null; g.state.player.sit = null; g.spectate = null; g.trip = { t: 0, dest, walk: secs, moved: false, at: performance.now() };
   }

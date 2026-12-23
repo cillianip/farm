@@ -5424,8 +5424,10 @@ await test('Build 477: horses: a stable on four tiles, a mare and a stallion, oa
   k = 0; while (foal.foal && k++ < 60) { feed(oats); night(); } assert.ok(!foal.foal, 'grown'); for (const g of S.GENES) assert.ok(foal.genes[g] >= 0.05 && foal.genes[g] <= 1);
   r = S.mountHorse(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.ok(s.riding?.h === mare); assert.equal(S.condition(s, mare), 'fit'); assert.equal(o.horses.length, 2); assert.ok(!S.mountForklift(s).ok, 'not onto the forklift from horseback');
   r = S.dismountHorse(s); assert.ok(r.ok, r.msg); assert.ok(!s.riding); assert.equal(o.horses.length, 3);
-  s.forklift = S.makeForklift(sx + 1, sy + 3); s.player.x = sx + 1.5; s.player.y = sy + 3.5; assert.ok(S.mountForklift(s).ok); { const p = S.horsePos(s, sx, sy, 0, S.paddockOf(s).get(sy * W.w + sx) || []); s.player.x = p.x; s.player.y = p.y + 0.5; s.forklift.x = p.x - 0.5; s.forklift.y = p.y; }
-  r = S.forkLiftHorse(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.equal(s.forklift.thing.kind, 'horses'); assert.equal(o.horses.length, 2); s.player.x = sx + 1; s.player.y = sy + 2.6; r = S.forkSetThing(s, sx + 1, sy + 1); assert.ok(r.ok, r.msg); assert.equal(o.horses.length, 3); assert.equal(s.forklift.thing, null);
+  { const p = S.horsePos(s, sx, sy, 0, S.paddockOf(s).get(sy * W.w + sx) || []); s.player.x = p.x; s.player.y = p.y + 0.5; }   /* Build 666: ridden to the market, not lifted onto the forks */
+  r = S.mountHorse(s, sx, sy, 0); assert.ok(r.ok, r.msg); assert.equal(o.horses.length, 2); const MK = await import('../src/market.js'); assert.ok(MK.depart(s, 'market').ok, 'the road takes a rider'); { const m0 = s.minutes; r = S.travel(s, 'market'); assert.ok(r.ok, r.msg); assert.ok(s.market.at && s.riding, 'ridden there'); assert.ok(Math.abs(s.minutes - m0 - HR.rideMinutes) < 2, `a trot of ${HR.rideMinutes}, not the hour: ${s.minutes - m0}`); }
+  r = S.dismountHorse(s); assert.ok(r.ok, r.msg); assert.ok(!s.riding && s.market.parked.length === 1, 'she waits in the square'); { const RA2 = await import('../src/races.js'); assert.equal(RA2.entrants(s).length, 1); assert.equal(typeof RA2.entrants(s)[0].i, 'string', 'an entry names her by tag'); assert.ok(RA2.ownsHorse(s)); }
+  s.player.x = s.market.parked[0].x; s.player.y = s.market.parked[0].y; r = S.mountParked(s, 0); assert.ok(r.ok, r.msg); assert.ok(s.riding && !s.market.parked.length, 'back on her'); assert.ok(S.travel(s, 'farm').ok); assert.ok(!s.market.at && s.riding, 'home on her'); s.player.x = sx + 1; s.player.y = sy + 2.6; r = S.dismountHorse(s); assert.ok(r.ok, r.msg); assert.equal(o.horses.length, 3, 'into the stable');
   assert.equal(HR.gate, 80000);
 });
 await test('Build 478: a guest\'s panel sent again replaces only changed rows; a moved button is found by its words; saffron is threads', async () => {
@@ -5439,7 +5441,7 @@ await test('Build 479: the races: a meeting a day with five rivals a race; enter
   assert.equal(RA.meeting(s)[0].field.map(f => f.id).join(), M[0].field.map(f => f.id).join(), 'the same field all day');
   assert.ok(!RA.startRace(s, 'sprint', 0).ok, 'no horse here');
   const mare = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
-  s.market = { ...(s.market || {}), at: true, room: 'square' }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } };
+  s.market = { ...(s.market || {}), at: true, room: 'square' }; (s.market || (s.market = {})).parked = [{ h: mare, x: 10, y: 10 }];   /* 666: in the square */
   const run = (raceId, ride) => { const m0 = s.money, r = RA.startRace(s, raceId, 0); assert.ok(r.ok, r.msg); const R = r.race; let n = 0; while (!R.done && n++ < 6000) RA.stepRace(R, ride(R), 0.05); assert.ok(R.done, 'run'); return { R, fee: m0 - s.money }; };
   const flat = run('gallop', () => true); const me = flat.R.horses[flat.R.you]; assert.equal(flat.fee, 0, 'the gallop is free'); assert.ok(me.emptyAt != null && me.emptyAt < flat.R.len * 0.85, 'flat out, she ran dry'); assert.ok(/Faded|Beaten|Timed|Won/.test(RA.resultLine(flat.R)));
   const paced = run('gallop', R => { const h = R.horses[R.you]; return h.x > R.len - 170; }); const me2 = paced.R.horses[paced.R.you]; assert.ok(me2.done < me.done, `paced ${me2.done.toFixed(1)}s beats flat out ${me.done.toFixed(1)}s`);
@@ -5452,7 +5454,7 @@ await test('Build 479: the races: a meeting a day with five rivals a race; enter
 await test('Build 480: a jockey rides her to his style for a fee and a cut; a bet to win pays at the odds when the race is watched from the rail', async () => {
   const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const [T, C] = RA.meeting(s);
   const mare = { look: 0, born: 0, genes: { speed: 0.95, stamina: 0.9, temper: 0.2 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
-  s.market = { ...(s.market || {}), at: true, room: 'square' }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } };
+  s.market = { ...(s.market || {}), at: true, room: 'square' }; (s.market || (s.market = {})).parked = [{ h: mare, x: 10, y: 10 }];   /* 666: in the square */
   const J = RA.jockeysOf(s)[1], m0 = s.money, r = RA.startRace(s, T.id, 0, J.id); assert.ok(r.ok, r.msg); assert.equal(m0 - s.money, T.fee + J.fee, 'the entry and his fee'); const R = r.race, me = R.horses[R.you]; assert.ok(me.auto && me.plan, 'he rides');
   let n = 0; while (!R.done && n++ < 6000) RA.stepRace(R, false, 0.05); assert.ok(R.done); assert.ok(me.pushed > 0.5, 'he pushed her, you did nothing'); const res = RA.settleRace(s, R); assert.ok(res.ok); assert.equal(res.jockey, J.name); assert.ok(/rode her/.test(res.line));
   if (res.place === 1) assert.equal(res.pay, Math.round(R.purse * RC.share[0] * (1 - RC.jockeyCut) * 100) / 100, 'his cut off the purse'); assert.equal(s.races.jockeys[J.id].rides, 1); assert.equal(J.rides, 1);
@@ -5487,7 +5489,7 @@ await test('Build 484: the racecourse is a place: in through the gate, the yard 
   CRm.standUp(s); assert.ok(!s.player.sit); assert.ok(CRm.courseWalkable(s.player.x, s.player.y), 'up and on your feet in the aisle');
   assert.ok(CRm.leaveCourse(s, { x: 1, y: 1 }).ok); assert.equal(s.market.room, 'square'); assert.ok(!CRm.goCourse({ ...s, market: { ...s.market, room: 'hall' }, player: { ...s.player } }).ok, 'only from the square');
   const T0 = CRm.gateTalk('k1', 'Nell Ashby'); assert.equal(T0.length, 2); assert.equal(T0[0].who, 'THE STARTER'); assert.equal(T0[1].who, 'NELL ASHBY'); assert.notEqual(CRm.gateTalk('k2').map(t => t.line).join(), T0.map(t => t.line).join());
-  const mare = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 }, fed: { species: Object.keys(s.species)[0], q: 0 } }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare] } }; s.money = 5000;
+  const mare = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 }, fed: { species: Object.keys(s.species)[0], q: 0 } }; (s.market || (s.market = {})).parked = [{ h: mare, x: 10, y: 10 }];   /* 666: in the square */ s.money = 5000;
   const R = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'town').id, 0); assert.ok(R.ok, R.msg); assert.equal(R.race.t, -(CONFIG.races.offIn + 3), 'the off after a count, time for a word'); assert.equal(R.race.talk.length, 2); const W = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'county').id, null); assert.ok(W.ok); assert.equal(W.race.t, -9, 'watched: a shorter wait'); assert.equal(W.race.talk.length, 2, 'Build 488: the starter speaks for every race');
   const CRs2 = await import('../src/course.js'); const m0 = s.money; assert.ok(CRs2.buyAle(s).ok, 'Build 499: the bar sells a mug of ale, as an item'); assert.equal(s.money, m0 - CRs2.COURSE.ale.price); assert.ok(s.inventory.slots.some(it => it?.kind === 'ale')); s.money = 1; assert.ok(!CRs2.buyAle(s).ok, 'no money, no ale');
 });
@@ -5509,6 +5511,19 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 666: a horse is ridden to the market and waits in the square; no horses on the forks; the feeder shows its reach', async () => {
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), RA = await import('../src/races.js'), MK = await import('../src/market.js');
+  assert.equal(CONFIG.horses.rideMinutes, 40); assert.ok(!('forkLiftHorse' in S), 'horses no longer ride the forks'); assert.ok(!game.includes('forkLiftHorse') && !game.includes("F.thing.kind === 'horses'"));
+  assert.ok(game.includes("kind: 'phorse', k,") && game.includes("case 'phorse': { const r = S.mountParked(s, o.k);") && game.includes("this.pushParkedHorses(ctx, s, cx, cy, drawables);   // Build 666"), 'a horse left in the square: drawn, clicked, got on');
+  assert.ok(game.includes("if (this.state.riding && this.state.market?.at) { const s0 = this.state, r = S.dismountHorse(s0);"), 'a door at the square parks her'); assert.ok(game.includes("(E by the door: she goes in)") && game.includes("'E puts her in: ride up to the door'"), 'the stable while riding');
+  assert.ok(game.includes("if ((it?.kind === 'feeder' && !this.hit) || mt?.obj?.kind === 'feeder') {") && game.includes("for (const k of ['coop', 'barn', 'stable']) for (const q of S.objTiles(s, k))"), 'the feeder\'s reach and its sheds');
+  assert.ok(coop.includes("((C ? C.player?.ride : g.state.riding) ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes)"), 'the co-op walk trots'); assert.ok(ui.includes("'Your horses · in the square'"));
+  const s = newFarm(41), W = s.world; MK.ensureMarket(s); const h = { look: 1, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } };
+  s.riding = { h, from: null }; assert.ok(MK.depart(s, 'market').ok, 'the road takes a rider'); s.market.at = true; s.market.room = 'square'; s.player.x = 8; s.player.y = 9;
+  let r = S.dismountHorse(s); assert.ok(r.ok, r.msg); assert.equal(s.market.parked.length, 1); assert.ok(!s.riding); assert.equal(RA.entrants(s)[0].h, h); assert.equal(RA.entrant(s, RA.entrants(s)[0].i).h, h, 'found by her tag');
+  s.player.x = 12; assert.equal(S.mountParked(s, 0).msg, 'Too far'); s.player.x = 8; r = S.mountParked(s, 0); assert.ok(r.ok, r.msg); assert.equal(s.riding.h, h); assert.equal(s.market.parked.length, 0); assert.equal(RA.entrants(s).length, 1, 'under you in the square she can still be entered');
+  const t = W.tiles.find(q => !q.obj); t.obj = { kind: 'stable', horses: [] }; const s2 = newFarm(42); s2.world.tiles[0].obj = { kind: 'stable', horses: [] }; s2.forklift = { ...S.makeForklift(5, 5), thing: { kind: 'horses', level: 0, bs: [{ look: 0, born: 0, genes: {} }] } }; s2.build = 665; S.migrate(s2); assert.equal(s2.forklift.thing, null); assert.equal(s2.world.tiles[0].obj.horses.length, 1, 'an old save\'s horse comes off the forks into a stable');
+});
 await test('Build 665: the Christmas tree is drawn again over its night glow, at the square and at the farm', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(game.includes("crisp = (tx, ty) => ctx.drawImage(xmasTreeSprite(true, fr), tx, ty, 24 * u, 54 * u);"), 'the redraw');
@@ -5518,7 +5533,7 @@ await test('Build 665: the Christmas tree is drawn again over its night glow, at
 await test('Build 664: the forklift has a click target at the market square, on and off', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(game.includes("  forkHit(s) { const F = s.forklift; if (F.mounted) return { kind: 'forklift'"), 'the helper');
-  assert.ok(game.includes("    if (forkHere(s)) out.push(this.forkHit(s));   // Build 664\n    for (const st of Object.values(MARKET.stalls)) {"), 'at the square');
+  assert.ok(game.includes("    if (forkHere(s)) out.push(this.forkHit(s));   // Build 664\n"), 'at the square');
   assert.ok(game.includes("    if (forkHere(s)) out.push(this.forkHit(s));\n"), 'at the farm'); assert.equal((game.match(/this\.forkHit\(s\)/g) || []).length, 2);
 });
 await test('Build 663: the 24-pixel bottle in dark green glass; the bar\'s ale a bottle, the mug gone; the cask\'s head painted', async () => {
@@ -5725,7 +5740,7 @@ await test('Build 643: bones keep; the fridge on line out on the farm, in the ca
 await test('Build 642: the sign from the forklift; the forklift slows with its load; hens and cows calmer', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), hens = fs.readFileSync(new URL('../src/hens.js', import.meta.url), 'utf8'), cows = fs.readFileSync(new URL('../src/cows.js', import.meta.url), 'utf8');
   assert.ok(game.includes("if (t?.t === 'roadsign' || this.hit?.kind === 'roadsign') { const Rs = S.roadSignPos(s); if (this.near({ x: Rs.x, y: Rs.y, w: 1, h: 1 }, s.truck ? 4.6 : 3.2)) this.travelTo('market');"), 'the sign before the forks, by its board too');   /* 655 */
-  const L = CONFIG.forklift.load; assert.deepEqual(L, { crate: 0.08, thing: 0.2, beast: 0.15, cask: 0.1, min: 0.5 });   /* 657: casks */ assert.ok(game.includes('CONFIG.forklift.speed * this.forkLoad()') && game.includes("w += F.thing.kind === 'cattle' || F.thing.kind === 'horses' ? (F.thing.bs?.length || 1) * L.beast : F.thing.kind === 'casks' ? (F.thing.bs?.length || 1) * L.cask : L.thing; return Math.max(L.min, 1 - w);"), 'the load factor');   /* 657 */
+  const L = CONFIG.forklift.load; assert.deepEqual(L, { crate: 0.08, thing: 0.2, beast: 0.15, cask: 0.1, min: 0.5 });   /* 657: casks */ assert.ok(game.includes('CONFIG.forklift.speed * this.forkLoad()') && game.includes("w += F.thing.kind === 'cattle' ? (F.thing.bs?.length || 1) * L.beast : F.thing.kind === 'casks' ? (F.thing.bs?.length || 1) * L.cask : L.thing; return Math.max(L.min, 1 - w);"), 'the load factor');   /* 657 */
   assert.ok(hens.includes('const HEN_WALK = 0.55;') && cows.includes('const COW_WALK = 0.6;'), 'the calmer pace');   /* 643: hens a touch quicker */
 });
 await test('Build 641: bring the barrow or the forklift home, free, overnight', async () => {
@@ -5770,9 +5785,9 @@ await test('Build 636: the barrow and the forklift come home from the market, he
   s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; addItem(s.barrow.slots, { kind: 'bcrate', birds: [{ look: 0 }], qty: 1 });
   assert.ok(S.travel(s, 'market').ok); assert.equal(s.barrow.at, 'market'); s.barrow.held = false;   /* let go of at the market */
   assert.ok(S.travel(s, 'farm').ok); assert.equal(s.barrow.at, 'market', 'let go of, it stays there: 639, Cillian: no forced return'); assert.ok(s.barrow.slots.slots.some(i => i?.kind === 'bcrate'), 'the birds still in it'); S.travel(s, 'market'); s.barrow.held = true; S.travel(s, 'farm'); assert.equal(s.barrow.at, undefined, 'in hand it comes home');
-  s.barrow.held = false; s.forklift = { x: Math.floor(s.player.x) + 2, y: Math.floor(s.player.y), mounted: false, crates: [], face: 'left' }; s.player.x = s.forklift.x + 0.5; s.player.y = s.forklift.y + 1.4; assert.ok(S.mountForklift(s).ok && s.forklift.mounted, 'on the forklift'); s.forklift.thing = { kind: 'horses', level: 0, bs: [{ look: 2, name: 'Bess', genes: { speed: 0.5 } }] }; s.minutes = 9 * 60;
-  assert.ok(S.travel(s, 'market').ok, 'to the market on the forklift with a horse'); assert.equal(s.forklift.at, 'market'); assert.equal(s.forklift.thing?.bs?.[0]?.name, 'Bess'); s.forklift.mounted = false;   /* got off there */
-  assert.ok(S.travel(s, 'farm').ok); assert.equal(s.forklift.at, 'market', 'got off, it stays: 639'); S.travel(s, 'market'); s.forklift.mounted = true; assert.ok(S.travel(s, 'farm').ok); assert.equal(s.forklift.at, undefined, 'under you it comes home'); assert.equal(s.forklift.thing?.bs?.[0]?.name, 'Bess', 'the horse still on the forks');
+  s.barrow.held = false; s.forklift = { x: Math.floor(s.player.x) + 2, y: Math.floor(s.player.y), mounted: false, crates: [], face: 'left' }; s.player.x = s.forklift.x + 0.5; s.player.y = s.forklift.y + 1.4; assert.ok(S.mountForklift(s).ok && s.forklift.mounted, 'on the forklift'); s.minutes = 9 * 60;   /* 666: no horses on the forks */
+  assert.ok(S.travel(s, 'market').ok, 'to the market on the forklift'); assert.equal(s.forklift.at, 'market'); s.forklift.mounted = false;   /* got off there */
+  assert.ok(S.travel(s, 'farm').ok); assert.equal(s.forklift.at, 'market', 'got off, it stays: 639'); S.travel(s, 'market'); s.forklift.mounted = true; assert.ok(S.travel(s, 'farm').ok); assert.equal(s.forklift.at, undefined, 'under you it comes home');
   const s2 = newFarm(38); s2.barrow = S.makeBarrow(3, 3); s2.barrow.at = 'market'; s2.barrow.held = true; s2.forklift = { x: 1, y: 1, at: 'market', crates: [] }; s2.build = 635; S.migrate(s2); assert.equal(s2.barrow.at, undefined); assert.equal(s2.forklift.at, undefined); assert.ok(!s2.barrow.held, 'stood beside you');
   const s3 = newFarm(39); s3.minutes = 9 * 60; s3.barrow = S.makeBarrow(Math.floor(s3.player.x), Math.floor(s3.player.y)); s3.barrow.held = true; S.travel(s3, 'market'); s3.build = 635; S.migrate(s3); assert.equal(s3.barrow.at, 'market', 'at the market with you, it stays');
 });
@@ -6393,7 +6408,7 @@ await test('Build 544: meetings on the odd days of every season, four a season',
 });
 await test('Build 543: a race carries your horse\'s class for the view; the host tells friends at the course of the podium', async () => {
   const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)); s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
-  const h = { look: 0, born: 0, cls: 'county', genes: { speed: 0.8, stamina: 0.8, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  const h = { look: 0, born: 0, cls: 'county', genes: { speed: 0.8, stamina: 0.8, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.market.parked = [{ h, x: 10, y: 10 }];   /* 666: in the square */
   const r = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'open').id, 0, null, true); assert.ok(r.ok, r.msg); assert.equal(r.race.yourCls, 'County'); const w = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'town').id, null); assert.ok(w.ok); assert.equal(w.race.yourCls, null, 'none when watching');
   const fs = await import('node:fs'), c = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(c.includes("m.t === 'podium'") && c.includes('sendPodium(c)') && g.includes('this.coop.sendPodium(c)') && g.includes('if (guest) return;'), 'sent to friends at the course; a guest only watches');
@@ -6431,18 +6446,18 @@ await test('Build 539: three classes a meeting, a step up each; a horse runs in 
   const st = s.races.stables[0]; st.horses = st.horses.filter(h => !h.cls || h.cls === 'town'); RA.refreshStables(s); assert.equal(st.horses.filter(h => h.cls === 'open').length, 2, 'an old save gets its county and open horses');
   const d = S.dayOf(s); assert.ok(RA.crowdFill(s) < 56, 'a town crowd'); s.races.ran[`${d}:${M[0].id}`] = true; s.races.ran[`${d}:${M[1].id}`] = true; assert.equal(RA.crowdFill(s), 74, 'the open fills the stand'); delete s.races.ran[`${d}:${M[0].id}`]; delete s.races.ran[`${d}:${M[1].id}`];
   const sx = X + 3, sy = Y + 3, sp = Object.keys(s.species)[0], h = { look: 0, born: 0, genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: sp, q: 2 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] };
-  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M0.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  M0.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.market.parked = [{ h, x: 10, y: 10 }];   /* 666: in the square */
   assert.equal(RA.horseClass(s, h), 0); assert.equal(RA.className(s, h), 'Town'); h.cls = 'county'; assert.ok(!RA.enterHorse(s, M[0].id, 0, null).ok, 'a county horse may not run in the town race'); assert.ok(!RA.startRace(s, M[0].id, 0, null, true).ok); assert.ok(RA.enterHorse(s, M[2].id, 0, null).ok, 'the open is open to her'); RA.withdraw(s, RA.entriesToday(s)[0]); delete h.cls;
   h.rec = { runs: 1, wins: 1, places: 0, cw: 1 }; const r = RA.startRace(s, M[0].id, 0, null, true); assert.ok(r.ok, r.msg); let n = 0; while (!r.race.done && n++ < 20000) RA.stepRace(r.race, false, 0.05); const res = RA.settleRace(s, r.race); assert.equal(res.place, 1); assert.equal(res.promoted, 'County'); assert.equal(h.cls, 'county'); assert.ok(/goes up to County class/.test(res.line), res.line);
-  const h2 = { look: 1, born: 0, genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: sp, q: 2 } }; s.forklift.thing.bs.push(h2); const r2 = RA.startRace(s, M[2].id, 1, null, true); assert.ok(r2.ok, r2.msg); n = 0; while (!r2.race.done && n++ < 20000) RA.stepRace(r2.race, false, 0.05); const res2 = RA.settleRace(s, r2.race); if (res2.place === 1) assert.equal(h2.cls, 'open', 'a win in the open puts her there'); else assert.equal(h2.cls, undefined);
+  const h2 = { look: 1, born: 0, genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: sp, q: 2 } }; s.market.parked.push({ h: h2, x: 11, y: 10 }); const r2 = RA.startRace(s, M[2].id, 1, null, true); assert.ok(r2.ok, r2.msg); n = 0; while (!r2.race.done && n++ < 20000) RA.stepRace(r2.race, false, 0.05); const res2 = RA.settleRace(s, r2.race); if (res2.place === 1) assert.equal(h2.cls, 'open', 'a win in the open puts her there'); else assert.equal(h2.cls, undefined);
 });
 await test('Build 538: an offer comes for a horse that ran well; accepted, she goes and the sum is paid; it lapses in three days', async () => {
   const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1000; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const sx = X + 3, sy = Y + 3, h = { look: 0, born: 0, genes: { speed: 0.9, stamina: 0.9, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] };
   const w0 = RA.horseWorth(s, h); assert.ok(w0 > CONFIG.horses.horsePrice, `worth more than a bought horse: ${w0}`);
-  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.market.parked = [{ h, x: 10, y: 10 }];   /* 666: in the square */
   const r = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'town').id, 0, null, true); let n = 0; while (!r.race.done && n++ < 20000) RA.stepRace(r.race, false, 0.05); const res = RA.settleRace(s, r.race); assert.ok(res.place <= 2, 'she ran well'); assert.equal(h.rec.lastDay, S.dayOf(s));
-  assert.ok(RA.horseWorth(s, h) > w0, 'worth more with a record'); delete s.forklift.thing; tile(sx, sy).obj.horses = [h];
+  assert.ok(RA.horseWorth(s, h) > w0, 'worth more with a record'); s.market.parked = []; tile(sx, sy).obj.horses = [h];
   assert.equal(RA.makeOffer(s).length, 0, 'not the same day'); s.minutes += 1440; const lines = RA.makeOffer(s, true); assert.equal(lines.length, 1); const o = RA.offerNow(s); assert.ok(o && o.sum >= RA.horseWorth(s, h), `an offer at or above her worth: ${o?.sum}`); assert.equal(o.name, 'Bay mare');
   const m0 = s.money, t = RA.takeOffer(s); assert.ok(t.ok, t.msg); assert.equal(s.money, m0 + o.sum); assert.equal(tile(sx, sy).obj.horses.length, 0, 'she is gone'); assert.ok(!RA.offerNow(s));
   const h2 = { ...h, rec: { runs: 1, wins: 1, places: 0, lastDay: S.dayOf(s), lastPlace: 1 } }; tile(sx, sy).obj.horses = [h2]; s.minutes += 1440; assert.equal(RA.makeOffer(s, true).length, 1); s.minutes += 4 * 1440; const lapsed = RA.makeOffer(s); assert.ok(lapsed.some(l => /lapsed/.test(l)) && !RA.offerNow(s), 'lapsed after three days'); assert.equal(tile(sx, sy).obj.horses.length, 1, 'she stays');
@@ -6451,7 +6466,7 @@ await test('Build 537: a seven-day racing season; your horse keeps points, and a
   const RA = await import('../src/races.js'), M = await import('../src/market.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6;
   assert.equal(CONFIG.races.seasonDays, CONFIG.seasons.length, 'the same season'); s.minutes = (8 - 1) * 1440 + 10 * 60; assert.equal(RA.seasonKey(s), 1, 'day 8 opens the second season'); assert.equal(RA.seasonNameOf(1), 'Summer');
   while (!RA.meetingOn(s)) s.minutes += 1440; const sx = X + 3, sy = Y + 3, h = { look: 0, born: 0, genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] };
-  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; RA.refreshStables(s);
+  M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.market.parked = [{ h, x: 10, y: 10 }];   /* 666: in the square */ RA.refreshStables(s);
   const r = RA.startRace(s, RA.meeting(s).find(q => q.cls === 'town').id, 0, null, true); assert.ok(r.ok, r.msg); let n = 0; while (!r.race.done && n++ < 20000) RA.stepRace(r.race, false, 0.05); const res = RA.settleRace(s, r.race); assert.ok(res.ok); assert.equal(res.place, 1, 'a 1.0 horse wins');
   assert.equal(h.rec.pts, 3, 'three points for the win'); assert.equal(h.rec.sk, RA.seasonKey(s));
   s.minutes += CONFIG.races.seasonDays * 1440; RA.refreshStables(s); const c = s.races.champions[s.races.champions.length - 1]; assert.ok(c.yours, 'your stable the champion'); assert.equal(c.name, 'Bay mare'); assert.equal(s.races.cups.length, 1); assert.equal(s.races.cups[0].season, c.season);
@@ -6462,7 +6477,7 @@ await test('Build 536: a horse named at the stable carries her name into the rac
   assert.equal(S.horseName(s, h), 'Bay mare'); assert.equal(S.horseRef(s, h), 'the bay mare');
   assert.ok(!S.nameHorse(s, sx, sy, 0, 'A name far too long for her').ok); assert.ok(!S.nameHorse(s, sx, sy, 0, 'Du$ty').ok);
   assert.ok(S.nameHorse(s, sx, sy, 0, '  Dusty  Rose ').ok); assert.equal(h.name, 'Dusty Rose'); assert.equal(S.horseName(s, h), 'Dusty Rose'); assert.equal(S.horseRef(s, h), 'Dusty Rose');
-  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [h] } }; const M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  (s.market || (s.market = {})).parked = [{ h: h, x: 10, y: 10 }];   /* 666: in the square */ const M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
   const e = RA.enterHorse(s, 'sprint', 0, null); assert.ok(e.ok, e.msg); assert.equal(RA.entriesToday(s)[0].name, 'Dusty Rose', 'the entry by name');
   const r = RA.startRace(s, 'sprint', 0, null, true); assert.ok(r.ok); assert.equal(r.race.horses.find(q => q.you).name, 'Dusty Rose', 'in the race by name');
   assert.ok(S.nameHorse(s, sx, sy, 0, '').ok); assert.equal(h.name, undefined); assert.equal(S.horseName(s, h), 'Bay mare');
@@ -6593,7 +6608,7 @@ await test('Build 486: a meeting every other day, run at nightfall: a jockeyed e
   const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 20000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; assert.equal(RA.nextMeetingIn(s), 0);
   const s2 = arm(newFarm(5)); s2.minutes = s.minutes + 1440; assert.ok(!RA.meetingOn(s2)); assert.equal(RA.meeting(s2).length, 0, 'no races on an off day'); assert.equal(RA.nextMeetingIn(s2), 1); assert.ok(!RA.enterHorse(s2, 'sprint', 0).ok); assert.equal(RA.raceNight(s2).length, 0);
   const mare = { look: 0, born: 0, genes: { speed: 0.9, stamina: 0.9, temper: 0.2 }, fed: { species: Object.keys(s.species)[0], q: 0 } }, mare2 = { look: 1, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
-  s.market = { ...(s.market || {}), at: true, room: 'square' }; s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [mare, mare2] } };
+  s.market = { ...(s.market || {}), at: true, room: 'square', parked: [{ h: mare, x: 10, y: 10 }, { h: mare2, x: 11, y: 10 }] };   /* 666: in the square */
   const [T, C, O] = RA.meeting(s), J = RA.jockeysOf(s)[0], m0 = s.money, e1 = RA.enterHorse(s, T.id, 0, J.id); assert.ok(e1.ok, e1.msg); assert.equal(m0 - s.money, T.fee + J.fee, 'paid at the desk'); const e2 = RA.enterHorse(s, C.id, 1); assert.ok(e2.ok, e2.msg); assert.equal(RA.entriesToday(s).length, 2);
   assert.ok(!RA.enterHorse(s, O.id, 0).ok, 'one race a day'); assert.ok(!RA.enterHorse(s, T.id, 1).ok, 'one of yours a race');
   const M = RA.meeting(s), fav = M[2].field.reduce((a, b) => b.rating > a.rating ? b : a); assert.ok(RA.placeBet(s, 2, M[2].field.indexOf(fav), 0).ok);
@@ -6658,8 +6673,8 @@ await test('Build 495: sleeping through a meeting night runs that day\'s races, 
 await test('Build 496: the tote is for owners: no bet without a horse of your own; a horse on the forklift or in a stable opens it', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   assert.ok(!RA.ownsHorse(s)); const r0 = RA.placeBet(s, 0, 0, 0); assert.ok(!r0.ok && /owners/.test(r0.msg), r0.msg); assert.equal(s.money, 5000);
-  s.forklift = { ...S.makeForklift(10, 10), at: 'market', thing: { kind: 'horses', level: 0, bs: [{ look: 0, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } }] } }; assert.ok(RA.ownsHorse(s)); assert.ok(RA.placeBet(s, 0, 0, 0).ok);
-  delete s.forklift.thing; assert.ok(!RA.ownsHorse(s)); s.world.tiles[0].obj = { kind: 'stable', horses: [{ look: 1 }] }; assert.ok(RA.ownsHorse(s), 'a horse in a stable counts');
+  (s.market || (s.market = {})).parked = [{ h: { look: 0, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } }, x: 10, y: 10 }]; assert.ok(RA.ownsHorse(s));   /* 666: in the square */ assert.ok(RA.placeBet(s, 0, 0, 0).ok);
+  s.market.parked = []; assert.ok(!RA.ownsHorse(s)); s.world.tiles[0].obj = { kind: 'stable', horses: [{ look: 1 }] }; assert.ok(RA.ownsHorse(s), 'a horse in a stable counts');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
