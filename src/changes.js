@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 664, lines: ["The forklift can be got on and off at the market square again, so it comes", "home with you: a click on it there did nothing before"] },
   { build: 663, lines: ["The bottle drawn again, bigger and in dark green glass with a clear band that", "shows the drink's colour; the bar's ale comes in the same bottle, its mug gone;", "a full cask's head is painted the colour of what is in it"] },
   { build: 662, lines: ["A dear crop in the copper pays in full: no ceiling on what it adds to a bottle"] },
   { build: 661, lines: ["New drinks from the breeding bench: hops carry a brewing trait that a child of", "hops and another crop may keep (one in two). It goes in the copper instead and", "names the drink: a fruit's a cider, a root's a root beer, a chilli's a fire", "ale; a dearer or starred crop makes a dearer bottle, a rare one a grade three"] },

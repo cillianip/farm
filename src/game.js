@@ -729,7 +729,7 @@ export class Game {
     if (BP && s.carrying !== 'bench') out.push({ kind: 'bench', near: { ...BP, w: 1, h: 1 }, rect: [BP.x * 16, (BP.y + 1) * 16 - 26 + 2, 16, 24], label: ((s.breeder.result || s.breeder.result2) ? 'Take the seeds' : s.breeder.running ? 'Breeding, results in the morning' : s.breeder.a && s.breeder.b ? 'Ready to breed' : 'Breeding bench') + '  (E: open, hold: pick up)' });
     for (const CP of S.placedBins(s)) { const cp = CP.cp;   // Build 195: every bin
       out.push({ kind: 'compost', x: CP.x, y: CP.y, unit: cp, extra: !CP.main, near: { x: CP.x, y: CP.y, w: 1, h: 1 }, rect: [CP.x * 16, (CP.y + 1) * 16 - 20 + 1, 16, 19], label: (cp.ready ? (it && it.kind !== 'fert' ? 'Compost ready: empty hands to take it' : 'Take the compost') : cp.running ? 'Rotting down, ready by morning' : S.compostable(s, it) ? (S.compostCount(s, cp) >= S.compostCap(s) ? 'The bin is full' : 'Drop it in') : 'Compost bin') + '  (E: open, hold: pick up)' }); }
-    if (forkHere(s)) { const F = s.forklift; if (F.mounted) out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: 'Get off  (E)' }); else out.push({ kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: F.crates.length ? `Forklift · ${F.crates.length} on the forks. Get on` : F.thing?.kind === 'cattle' ? `Forklift · ${F.thing.bs?.length || 0} cattle on the forks. Get on` : 'Get on the forklift' }); }
+    if (forkHere(s)) out.push(this.forkHit(s));
     if (barrowHere(s)) out.push(this.barrowHit(s, it));
     const Ch = B.chest; out.push({ kind: 'chest', near: Ch, rect: [Ch.x * 16 - 1, (Ch.y + 1) * 16 - 15, 18, 15], label: it && it.kind !== 'tool' ? `Put away  (E: open)` : 'Chest  (E: open)' });
     for (const { x, y, t } of S.chestTiles(s)) out.push({ kind: 'fchest', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16 - 1, (y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : t.obj.label?.text ? `Field chest "${t.obj.label.text}"` : 'Field chest') + '  (E: open, hold: pick up)' });
@@ -3046,6 +3046,8 @@ export class Game {
     out.push({ kind: 'roots', near: Cl.roots, rect: [Cl.roots.x * 16, Cl.roots.y * 16 - 8, 64, 38], label: 'Root war  (E: play)' });
     return out;
   }
+  // Build 664: the forklift's click target, at the farm and at the market square (the square had none: no way on or off there, and it stayed behind)
+  forkHit(s) { const F = s.forklift; if (F.mounted) return { kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: s.market?.at ? 'Get off' : 'Get off  (E)' }; return { kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: F.crates.length ? `Forklift · ${F.crates.length} on the forks. Get on` : F.thing?.kind === 'cattle' ? `Forklift · ${F.thing.bs?.length || 0} cattle on the forks. Get on` : 'Get on the forklift' }; }
   barrowHit(s, it) { const b = s.barrow, bx = Math.round(b.x), by = Math.round(b.y); return { kind: 'barrow', x: bx, y: by, near: { x: b.x, y: b.y, w: 1, h: 1 }, rect: [Math.round((b.dx ?? b.x) * 16), Math.round((b.dy ?? b.y + 1 - 14 / 16) * 16), b.face === 'up' || b.face === 'down' ? 16 : 20, b.face === 'up' ? 26 : 14], label: b.held ? (it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Let go of the barrow  (E: open)') : it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Take the handles  (E: open)' }; }
   marketInteractables() {
     const s = this.state, it = this.hotbarItem(), out = [];
@@ -3058,6 +3060,7 @@ export class Game {
     { const Cd = MARKET.course.door; out.push({ kind: 'courseGate', near: { x: Cd.x - 0.6, y: Cd.y - 0.5, w: 1.2, h: 1.5 }, rect: [Math.round((Cd.x - 1.1) * 16), Math.round(Cd.y * 16) - 30, 36, 30], label: 'The racecourse: walk in  (the stand, the tote, the entries)' }); }   // Build 479 (509: says what is inside)
     { const Bd = MARKET.butcher; out.push({ kind: 'butcherDoor', near: { x: Bd.door.x - 0.5, y: Bd.door.y - 0.5, w: 1, h: 1.5 }, rect: [Math.round((Bd.door.x - 0.6) * 16), Math.round((Bd.y + Bd.h) * 16 - 40), 20, 38], label: "The butcher's  (walk in)" }); }
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
+    if (forkHere(s)) out.push(this.forkHit(s));   // Build 664
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
       if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: M.sellable(it) ? 'Price it and put it out' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });

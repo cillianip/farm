@@ -5509,6 +5509,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 664: the forklift has a click target at the market square, on and off', async () => {
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(game.includes("  forkHit(s) { const F = s.forklift; if (F.mounted) return { kind: 'forklift'"), 'the helper');
+  assert.ok(game.includes("    if (forkHere(s)) out.push(this.forkHit(s));   // Build 664\n    for (const st of Object.values(MARKET.stalls)) {"), 'at the square');
+  assert.ok(game.includes("    if (forkHere(s)) out.push(this.forkHit(s));\n"), 'at the farm'); assert.equal((game.match(/this\.forkHit\(s\)/g) || []).length, 2);
+});
 await test('Build 663: the 24-pixel bottle in dark green glass; the bar\'s ale a bottle, the mug gone; the cask\'s head painted', async () => {
   const fs = await import('node:fs'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(kt.includes("return sprite(`alebottle24:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 24, 24, P => {") && kt.includes("P.rect(8, 11, 8, 6, g);") && kt.includes("export function aleBottleHeld(") && hud.includes("if (sized && it.kind === 'dish' && it.dish === 'ale') return aleBottleHeld(it.colours);") && game.includes("act === 'ale' ? aleBottleHeld(BAR_ALE)") && kt.includes("export const BAR_ALE = [[30, 0.85, 0.45]];"), 'the bottle, 24 wide, a clear band');
