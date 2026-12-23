@@ -5511,6 +5511,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 667: the station drawn in pixel art: tiles, the engine, the office, the crane, the same click targets', async () => {
+  const fs = await import('node:fs'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');
+  for (const k of ['const grassTile = ', 'const platformEdgeTile = ', 'const railTile = ', 'const locoSprite = () => sprite(\'stLoco\', 64, 40,', 'const wagonSprite = () => sprite(\'stWagon\', 48, 20,', 'const officeSprite = () => sprite(\'stOffice\', 88, 72,', 'const craneSprite = () => sprite(\'stCrane\', 40, 96,', "import { farmerSprite, villagerSprite, PLAYER_H, treeSprite, bayTile, crateSprite, parkedTruckSprite, truckArt, roadSignSprite } from './sprites.js';"]) assert.ok(st.includes(k), k);
+  for (const id of ['office', 'yard', 'van', 'train', 'crane', 'home']) assert.ok(st.includes(`id: '${id}'`), id);
+  assert.ok(!st.includes('ctx.beginPath(); ctx.moveTo(0, vh * 0.4)'), 'the hills of flat shapes are gone'); assert.ok(st.includes('export function drawWaybill(') && st.includes('export function freightIcon('), 'the waybill and the icons kept');
+});
 await test('Build 666: a horse is ridden to the market and waits in the square; no horses on the forks; the feeder shows its reach', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), RA = await import('../src/races.js'), MK = await import('../src/market.js');
   assert.equal(CONFIG.horses.rideMinutes, 40); assert.ok(!('forkLiftHorse' in S), 'horses no longer ride the forks'); assert.ok(!game.includes('forkLiftHorse') && !game.includes("F.thing.kind === 'horses'"));
