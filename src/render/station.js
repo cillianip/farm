@@ -1,12 +1,16 @@
-// Build 376: the railway station. Build 667 (Cillian: it looked nothing like the game): drawn again the way the square and
-// the cellar are, in 16-px pixel art at the game's scale: a tree line, the goods yard's gravel, your vehicle backed up at
-// the dock, the yard of stacked crates in a painted bay, the crane, the goods office in brick with the timetable on its
-// wall, the platform with its yellow line, and the railway with the goods train standing on its days. Returns the places
-// a click can land on, as before.
+// Build 376: the railway station. Build 669 (FREIGHT-ART.md, after Cillian's notes on 667): a three-quarter scene laid
+// out by hand like the square. You drove in from the left, so the station building stands on the LEFT and is the
+// landmark: a brick station house two storeys high with a clock in its gable, the goods office with its double door and
+// the timetable beside it, a canopy on iron posts along its front. The goods yard takes the middle: gravel in whole
+// tiles, painted bays, one per wagon's load, the crate stacks standing in them (the capacity is read from the bays). The
+// road comes in from the right edge to a raised loading dock; your vehicle is backed up to it, drawn as the farm's bay
+// draws it. Along the bottom the platform, the line, and the goods train FACING RIGHT (it arrives from the left and
+// leaves to the right); beyond it a fence and a band of trees as one mass. The numbers live in one HUD-style panel at
+// the bottom; the way home is a click on your vehicle's cab. Returns the places a click can land on, with the ids the game expects.
 import { CONFIG } from '../config.js';
 import { PAL, pixelDrawer, makeCanvas, ownOutline } from './palette.js';
 import { drawText, textWidth } from './font.js';
-import { farmerSprite, villagerSprite, PLAYER_H, treeSprite, bayTile, crateSprite, parkedTruckSprite, truckArt, roadSignSprite } from './sprites.js';
+import { farmerSprite, villagerSprite, PLAYER_H, bayTile, crateSprite, parkedTruckSprite, truckArt } from './sprites.js';
 const FONT = '"Press Start 2P", monospace';
 const cache = new Map();
 function sprite(key, w, h, draw, outline = null) {
@@ -19,37 +23,87 @@ function text(ctx, s, x, y, px, col = '#fff', align = 'center') { ctx.font = `${
 function bin(ctx, x, y, c) { const R = box(ctx), k = Math.max(2, c * 0.1); R(x, y, c, c, '#9a6a36'); R(x, y, c, k, '#c48a4a'); R(x, y + c * 0.42, c, k * 1.4, '#b8473a'); R(x, y, k, c, '#6b4a2a'); R(x + c - k, y, k, c, '#6b4a2a'); R(x, y + c - 2, c, 2, '#4a3220'); }
 function crate(ctx, x, y, c, isBin = false) { if (isBin) return bin(ctx, x, y, c); const R = box(ctx); R(x, y, c, c, '#b07a3e'); R(x, y, c, Math.max(2, c * 0.12), '#d9a25e'); R(x, y + c * 0.45, c, Math.max(2, c * 0.1), '#8c5a2b'); R(x, y, Math.max(2, c * 0.1), c, '#8c5a2b'); R(x + c - Math.max(2, c * 0.1), y, Math.max(2, c * 0.1), c, '#8c5a2b'); }
 
-// ---------- the ground ----------
-const grassTile = v => sprite(`stGrass${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, [PAL.grass, PAL.grass2, PAL.grass3][v % 3]); for (let i = 0; i < 5; i++) P.px((i * 7 + v * 3) % 16, (i * 5 + v * 11) % 16, i % 2 ? PAL.grass2 : PAL.grassDark); });
-const platformTile = v => sprite(`stPlat${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#cfc7b4'); P.rect(0, 0, 16, 1, '#e3dccb'); P.rect(0, 15, 16, 1, '#b3aa96'); P.rect(v % 2 ? 7 : 11, 0, 1, 16, '#b3aa96'); P.px(3 + v, 6, '#bdb4a0'); P.px(13 - v, 11, '#bdb4a0'); });
-const platformEdgeTile = v => sprite(`stPlatE${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#cfc7b4'); P.rect(v % 2 ? 7 : 11, 0, 1, 16, '#b3aa96'); P.rect(0, 11, 16, 2, '#f2d24a'); P.rect(0, 13, 16, 2, '#a59c88'); P.rect(0, 15, 16, 1, '#6e665a'); });
-const railTile = v => sprite(`stRail${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#5e5852'); for (let i = 0; i < 7; i++) P.px((i * 5 + v * 3) % 16, (i * 7 + v) % 16, i % 2 ? '#6c655e' : '#4e4842'); for (let x = v % 2 ? 1 : 4; x < 16; x += 6) P.rect(x, 3, 3, 10, '#5a3a20'); P.rect(0, 4, 16, 2, '#c0c0c8'); P.rect(0, 5, 16, 1, '#8b93a6'); P.rect(0, 10, 16, 2, '#c0c0c8'); P.rect(0, 11, 16, 1, '#8b93a6'); });
-const hedgeTile = v => sprite(`stHedge${v}`, 16, 16, P => { P.rect(0, 2, 16, 14, '#3f6b2e'); P.rect(0, 2, 16, 2, '#5c8f43'); for (let i = 0; i < 6; i++) P.px((i * 5 + v * 7) % 16, 5 + (i * 3 + v) % 9, i % 2 ? '#5c8f43' : '#2f5223'); P.rect(0, 15, 16, 1, '#2a4a1f'); });
-
+// ---------- the ground (16 × 16 tiles, one ramp each, texture not patches) ----------
+const platformTile = v => sprite(`stPlat${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#cfc7b4'); P.rect(0, 0, 16, 1, '#d9d1be'); P.rect(v % 2 ? 7 : 11, 0, 1, 16, '#c0b8a5'); P.px(3 + v % 3, 6, '#c4bca8'); P.px(13 - v % 3, 11, '#c4bca8'); });
+const platformEdgeTile = v => sprite(`stPlatE${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#cfc7b4'); P.rect(v % 2 ? 7 : 11, 0, 1, 16, '#c0b8a5'); P.rect(0, 11, 16, 2, '#f2d24a'); P.rect(0, 13, 16, 2, '#a59c88'); P.rect(0, 15, 16, 1, '#6e665a'); });
+const railTile = v => sprite(`stRail${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#5e5852'); for (let i = 0; i < 7; i++) P.px((i * 5 + v * 3) % 16, (i * 7 + v) % 16, i % 2 ? '#655f58' : '#56504a'); for (let x = v % 2 ? 1 : 4; x < 16; x += 6) P.rect(x, 3, 3, 10, '#5a3a20'); P.rect(0, 4, 16, 2, '#c0c0c8'); P.rect(0, 5, 16, 1, '#8b93a6'); P.rect(0, 10, 16, 2, '#c0c0c8'); P.rect(0, 11, 16, 1, '#8b93a6'); });
+const tarmacTile = v => sprite(`stTar${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#4a4a52'); for (let i = 0; i < 5; i++) P.px((i * 5 + v * 7) % 16, (i * 3 + v) % 16, i % 2 ? '#50505a' : '#44444c'); });
+// the fence beyond the line (16 × 12) and the trees past it as one mass (32 × 28, two crowns, a shade floor)
+const fenceTile = v => sprite(`stFence${v}`, 16, 12, P => { P.rect(0, 4, 16, 2, PAL.fence); P.rect(0, 4, 16, 1, '#c9a26a'); P.rect(0, 9, 16, 2, PAL.fence); P.rect(0, 9, 16, 1, '#c9a26a'); P.rect(v % 2 ? 3 : 10, 1, 2, 11, '#7a5a34'); P.px(v % 2 ? 3 : 10, 1, '#a97c4a'); });
+const treeBand = v => sprite(`stTrees${v}`, 32, 28, P => {
+  P.rect(0, 10, 32, 18, '#2f5a2e'); const G = ['#3f7a3a', '#4c8f48', '#2f6a2e'], L = [[[6, 12, 7], [20, 9, 9], [31, 14, 5]], [[4, 10, 8], [17, 13, 6], [27, 9, 8]], [[9, 9, 9], [24, 12, 7]], [[2, 13, 6], [13, 9, 8], [26, 11, 7]], [[7, 11, 8], [22, 10, 9]], [[5, 9, 9], [19, 13, 6], [30, 10, 7]]][v % 6];
+  L.forEach(([cx, cy, r], k) => { P.disc(cx, cy, r, G[k % 3]); P.disc(cx - 2, cy - 2, r - 3, G[(k + 1) % 3]); for (let i = 0; i < 6; i++) P.px(cx - r + 2 + (i * 5 + v) % (r * 2 - 3), cy - r + 3 + (i * 3 + v) % (r * 2 - 5), i % 2 ? G[(k + 2) % 3] : G[k % 3]); });
+  P.rect(0, 25, 32, 3, '#274a26');
+});
+// the yard's wall along the top (16 × 16): brick with a stone coping; the town's roofs beyond it (32 × 16): slopes, ridges, chimneys
+const wallTile = v => sprite(`stWall${v}`, 16, 16, P => { P.rect(0, 7, 16, 9, '#8a4a3a'); for (let y = 10; y < 16; y += 3) { P.rect(0, y, 16, 1, '#75392c'); for (let x = (y / 3) % 2 ? 2 : 6; x < 16; x += 8) P.px(x, y + 1, '#75392c'); } P.px(3 + v % 5, 9, '#9a5a48'); P.rect(0, 4, 16, 3, '#a9a398'); P.rect(0, 4, 16, 1, '#c4bfb2'); P.rect(0, 6, 16, 1, '#8a8478'); });   // a low wall: brick in a muted ramp under a stone coping
+const lampPost = () => sprite('stLamp', 8, 28, P => { P.rect(3, 6, 2, 22, '#2f333b'); P.rect(2, 26, 4, 2, '#2f333b'); P.rect(1, 0, 6, 6, '#2f333b'); P.rect(2, 1, 4, 4, '#f6c453'); P.px(2, 1, '#fff3cf'); P.rect(0, 6, 8, 1, '#2f333b'); }, 'own');
+const waterTower = () => sprite('stTower', 28, 44, P => { P.rect(2, 2, 24, 18, '#5c6273'); P.rect(2, 2, 24, 1, '#8b93a6'); P.rect(3, 19, 22, 1, '#3a3a40'); for (const y of [6, 12, 17]) P.rect(2, y, 24, 1, '#4a505c'); P.rect(0, 0, 28, 2, '#3a3a40'); P.rect(4, 20, 2, 24, '#2f333b'); P.rect(22, 20, 2, 24, '#2f333b'); for (let y = 24; y < 44; y += 7) { P.rect(6, y, 16, 1, '#2f333b'); } P.rect(13, 20, 2, 18, '#8b93a6'); P.rect(12, 38, 4, 2, '#3a3a40'); P.rect(2, 42, 24, 2, '#5e5852'); }, 'own');
 // ---------- the things ----------
-// the goods engine (64×40), facing left: it leaves to the left. A green tank engine, yellow lining, a brass dome
+// the goods engine (64 × 40), drawn facing left and mirrored in the scene to face right. A green tank engine, yellow lining, a brass dome
 const locoSprite = () => sprite('stLoco', 64, 40, P => {
   const G = '#2f5a3a', GH = '#3f7a4a', GD = '#234530', K = '#1f1f22';
-  P.rect(0, 26, 4, 7, '#b8473a'); P.rect(0, 26, 4, 1, '#d9705e');   // the buffer beam
-  P.rect(2, 12, 8, 19, K); P.rect(3, 13, 6, 1, '#3a3a40');   // the smokebox
-  P.rect(8, 10, 32, 21, G); P.rect(8, 10, 32, 2, GH); P.rect(8, 29, 32, 2, GD);   // the boiler
-  P.rect(6, 1, 6, 10, K); P.rect(5, 1, 8, 2, '#3a3a40');   // the chimney
-  P.rect(22, 6, 8, 5, '#c9a227'); P.rect(23, 5, 6, 1, '#f0d470');   // the dome
-  P.rect(38, 4, 24, 27, G); P.rect(36, 2, 28, 3, GD); P.rect(37, 4, 26, 1, GH);   // the cab and its roof
-  P.rect(42, 8, 8, 9, '#9cc7e8'); P.rect(42, 8, 8, 1, '#dff3ff'); P.rect(53, 8, 6, 9, '#9cc7e8');   // its windows
-  P.rect(4, 27, 58, 1, '#f2d24a'); P.rect(4, 14, 36, 1, '#f2d24a');   // the lining
-  P.rect(2, 31, 62, 3, K); P.rect(2, 31, 62, 1, '#3a3a40');   // the footplate
-  for (const [x, r] of [[14, 5], [28, 5], [46, 4], [57, 4]]) { P.disc(x, 35, r, K); P.disc(x, 35, r - 2, '#444'); P.px(x, 35, '#8b93a6'); }   // wheels
-  P.rect(0, 20, 3, 3, '#f6c453'); P.px(1, 21, '#fff3cf');   // the lamp
+  P.rect(0, 26, 4, 7, '#b8473a'); P.rect(0, 26, 4, 1, '#d9705e');
+  P.rect(2, 12, 8, 19, K); P.rect(3, 13, 6, 1, '#3a3a40');
+  P.rect(8, 10, 32, 21, G); P.rect(8, 10, 32, 2, GH); P.rect(8, 29, 32, 2, GD);
+  P.rect(6, 1, 6, 10, K); P.rect(5, 1, 8, 2, '#3a3a40');
+  P.rect(22, 6, 8, 5, '#c9a227'); P.rect(23, 5, 6, 1, '#f0d470');
+  P.rect(38, 4, 24, 27, G); P.rect(36, 2, 28, 3, GD); P.rect(37, 4, 26, 1, GH);
+  P.rect(42, 8, 8, 9, '#9cc7e8'); P.rect(42, 8, 8, 1, '#dff3ff'); P.rect(53, 8, 6, 9, '#9cc7e8');
+  P.rect(4, 27, 58, 1, '#f2d24a'); P.rect(4, 14, 36, 1, '#f2d24a');
+  P.rect(2, 31, 62, 3, K); P.rect(2, 31, 62, 1, '#3a3a40');
+  for (const [x, r] of [[14, 5], [28, 5], [46, 4], [57, 4]]) { P.disc(x, 35, r, K); P.disc(x, 35, r - 2, '#444'); P.px(x, 35, '#8b93a6'); }
+  P.rect(0, 20, 3, 3, '#f6c453'); P.px(1, 21, '#fff3cf');
 }, 'own');
-// a flat goods wagon (48×20): a steel frame, a plank floor, two pairs of wheels, hooks each end
 const wagonSprite = () => sprite('stWagon', 48, 20, P => {
-  P.rect(2, 6, 44, 3, '#8c5a2b'); P.rect(2, 6, 44, 1, '#b07a3e'); for (let x = 6; x < 46; x += 6) P.px(x, 7, '#6a4220');   // the floor
-  P.rect(1, 9, 46, 5, '#5c6273'); P.rect(1, 9, 46, 1, '#8b93a6'); P.rect(1, 13, 46, 1, '#3a3a40');   // the frame
-  P.rect(0, 10, 2, 3, '#2a2a2e'); P.rect(46, 10, 2, 3, '#2a2a2e');   // the hooks
-  for (const x of [9, 15, 33, 39]) { P.disc(x, 16, 3, '#1f1f22'); P.disc(x, 16, 1, '#444'); }   // wheels
+  P.rect(2, 6, 44, 3, '#8c5a2b'); P.rect(2, 6, 44, 1, '#b07a3e'); for (let x = 6; x < 46; x += 6) P.px(x, 7, '#6a4220');
+  P.rect(1, 9, 46, 5, '#5c6273'); P.rect(1, 9, 46, 1, '#8b93a6'); P.rect(1, 13, 46, 1, '#3a3a40');
+  P.rect(0, 10, 2, 3, '#2a2a2e'); P.rect(46, 10, 2, 3, '#2a2a2e');
+  for (const x of [9, 15, 33, 39]) { P.disc(x, 16, 3, '#1f1f22'); P.disc(x, 16, 1, '#444'); }
 }, 'own');
-// the goods office (88×72): slate roof, red brick, a door with a pane, a window, the fascia; the timetable board is written live
+// the station (112 × 96): the station house two storeys high at the left with a clock in its gable, the goods office at the
+// right with the double door and the timetable's board, STATION on the fascia, a canopy on iron posts along the front
+const BRICK = '#a8382c', BRICK_M = '#8f2f25', BRICK_L = '#b9463a', SLATE = '#4a4f5a', SLATE_L = '#5d6370', SLATE_D = '#2f333b', STONE = '#8a8478';
+export const stationSprite = () => sprite('stStation', 112, 96, (P, ctx) => {
+  const bricks = (x, y, w, h) => { P.rect(x, y, w, h, BRICK); for (let yy = y + 3; yy < y + h; yy += 4) { P.rect(x, yy, w, 1, BRICK_M); for (let xx = x + ((yy / 4) % 2 ? 0 : 4); xx < x + w; xx += 8) P.px(xx, yy + 2, BRICK_M); } for (let i = 0; i < Math.floor(w * h / 40); i++) P.px(x + (i * 13) % w, y + (i * 7) % h, BRICK_L); };
+  const slates = (x, y, w, h) => { P.rect(x, y, w, h, SLATE); for (let yy = y + 1; yy < y + h; yy += 3) for (let xx = x + ((yy / 3) % 2) * 4; xx < x + w; xx += 8) P.px(xx, yy, SLATE_D); P.rect(x, y, w, 1, SLATE_L); };
+  const window = (x, y, w, h) => { P.rect(x, y, w, h, '#f5e6c3'); P.rect(x + 1, y + 1, w - 2, h - 2, '#9cc7e8'); P.rect(x + 1, y + 1, w - 2, 1, '#dff3ff'); P.rect(x + Math.floor(w / 2), y + 1, 1, h - 2, '#f5e6c3'); P.rect(x, y + h, w, 1, '#d9cfb3'); };
+  // the goods office wing (x 36..112): a low slate roof, the fascia, the brick wall, the double door and the board
+  slates(34, 34, 78, 12); P.rect(34, 46, 78, 1, SLATE_D);
+  P.rect(36, 47, 76, 9, '#2f333b'); P.rect(37, 48, 74, 7, '#3b2314'); drawText(ctx, 'STATION', 48, 49, '#f5e6c3', 1, null); P.px(38, 49, '#c9a227'); P.px(109, 49, '#c9a227');   // the fascia, iron letters on dark wood
+  bricks(36, 56, 76, 30);
+  P.rect(44, 60, 20, 26, '#2a1e18'); for (const x of [45, 55]) { P.rect(x, 61, 9, 25, '#5a3a20'); P.rect(x + 2, 63, 5, 7, '#9cc7e8'); P.rect(x + 2, 63, 5, 1, '#dff3ff'); P.px(x + (x === 45 ? 7 : 1), 76, '#f6c453'); }   // the double door
+  P.rect(68, 58, 40, 26, '#5a3a20'); P.rect(70, 60, 36, 22, '#2f3a30'); P.rect(70, 60, 36, 1, '#4a5a4a');   // the timetable's board (its words are written live)
+  // the station house (x 0..36): two storeys, a hipped slate roof with a gable and a clock, a chimney
+  slates(0, 6, 36, 10); P.rect(2, 2, 32, 4, SLATE); P.rect(2, 2, 32, 1, SLATE_L); P.rect(0, 16, 36, 1, SLATE_D);
+  P.rect(26, 0, 6, 8, BRICK_M); P.rect(26, 0, 6, 1, BRICK_L); P.rect(25, 0, 8, 1, '#6e2a20');   // the chimney
+  bricks(0, 17, 36, 69);
+  P.rect(11, 20, 14, 14, '#f5e6c3'); P.rect(12, 21, 12, 12, '#fff8e8'); P.disc(18, 27, 5, '#fffbe8'); for (const [dx, dy] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) P.px(18 + dx, 27 + dy, '#3b2314'); P.rect(18, 24, 1, 4, '#3b2314'); P.rect(18, 27, 3, 1, '#3b2314');   // the clock in the gable
+  window(5, 40, 8, 10); window(23, 40, 8, 10); window(5, 60, 8, 10); window(23, 60, 8, 10);
+  P.rect(14, 68, 8, 18, '#2a1e18'); P.rect(15, 69, 6, 17, '#5a3a20'); P.rect(16, 71, 4, 5, '#9cc7e8'); P.px(20, 79, '#f6c453');   // the house door
+  // the canopy along the front: a lighter sloped plane on iron posts, the footing under all
+  P.rect(0, 80, 112, 6, '#cfc7b4'); P.rect(0, 80, 112, 1, '#e3dccb'); P.rect(0, 85, 112, 1, '#8a8478'); for (let x = 4; x < 112; x += 8) P.px(x, 83, '#bdb4a0');
+  for (const x of [3, 31, 59, 87, 108]) { P.rect(x, 86, 2, 10, '#2f333b'); P.px(x, 86, '#5d6370'); }
+  P.rect(0, 92, 112, 4, STONE); P.rect(0, 92, 112, 1, '#a9a398'); P.rect(0, 95, 112, 1, '#5e5852');
+});
+// the loading dock (72 × 26): a raised concrete slab with a face and a ramp at its left end
+export const dockSprite = () => sprite('stDock', 72, 26, P => {
+  P.rect(12, 0, 60, 14, '#cfc7b4'); P.rect(12, 0, 60, 1, '#e3dccb'); for (let x = 20; x < 72; x += 12) P.rect(x, 0, 1, 14, '#c0b8a5');
+  P.rect(12, 14, 60, 10, '#a59c88'); P.rect(12, 14, 60, 1, '#b8af9a'); P.rect(12, 23, 60, 1, '#6e665a'); P.rect(12, 24, 60, 2, 'rgba(30,20,10,0.25)');
+  for (let x = 0; x < 12; x++) { P.rect(x, Math.round(14 - x * 14 / 12), 1, 24 - Math.round(14 - x * 14 / 12), '#b8af9a'); P.px(x, Math.round(14 - x * 14 / 12), '#cfc7b4'); }   // the ramp
+  P.rect(12, 10, 60, 2, '#f2d24a'); for (let x = 14; x < 72; x += 6) P.rect(x, 10, 3, 2, '#2f333b');   // the hazard band on its edge
+}, 'own');
+// the yard crane (40 × 96): a lattice tower on a plinth, the jib, the cab and counterweight; the hook is drawn live
+const craneSprite = () => sprite('stCrane', 40, 96, P => {
+  const Y = '#e0a020', YD = '#9a6a10', YL = '#f0c050';
+  P.rect(12, 90, 18, 6, STONE); P.rect(12, 90, 18, 1, '#a9a398'); P.rect(16, 20, 10, 70, Y); P.rect(16, 20, 1, 70, YL); P.rect(25, 20, 1, 70, YD);
+  for (let y = 24; y < 88; y += 8) { P.rect(17, y, 8, 1, YD); for (let k = 0; k < 7; k++) P.px(17 + k, y + 1 + k, YD); }
+  P.rect(0, 14, 40, 5, Y); P.rect(0, 14, 40, 1, YL); P.rect(0, 18, 40, 1, YD); for (let x = 2; x < 38; x += 6) P.px(x, 16, YD);
+  P.rect(22, 4, 12, 11, '#5c6273'); P.rect(22, 4, 12, 1, '#8b93a6'); P.rect(24, 6, 6, 5, '#9cc7e8');
+  P.rect(32, 8, 8, 7, '#b8473a'); P.rect(32, 8, 8, 1, '#d9705e');
+}, 'own');
+const paperSprite = () => sprite('stPaper', 10, 13, P => { P.rect(0, 0, 10, 13, '#fffbe8'); P.rect(0, 12, 10, 1, '#d9cfb3'); for (let y = 3; y < 11; y += 3) P.rect(2, y, 6, 1, '#b8ab98'); P.rect(4, 0, 2, 2, '#b8473a'); }, 'own');
+// the small goods office of 667, kept for the road's end until the drive is redrawn (670/671)
 export const officeSprite = () => sprite('stOffice', 88, 72, (P, ctx) => {
   const B = '#a8382c', BM = '#8f2f25', BL = '#b9463a';
   P.rect(0, 10, 88, 6, '#4a4f5a'); P.rect(2, 6, 84, 4, '#4a4f5a'); P.rect(6, 2, 76, 4, '#555a66'); P.rect(6, 2, 76, 1, '#6a7080'); P.rect(0, 15, 88, 1, '#2f333b');   // the roof
@@ -63,83 +117,81 @@ export const officeSprite = () => sprite('stOffice', 88, 72, (P, ctx) => {
   P.rect(6, 20, 52, 11, '#2f333b'); P.rect(7, 21, 50, 9, '#f5e6c3'); P.rect(7, 21, 50, 1, '#fff8e8'); drawText(ctx, 'GOODS OFFICE', 9, 23, '#3b2314', 1, null);   // the fascia
   P.rect(30, 34, 50, 32, '#5a3a20'); P.rect(32, 36, 46, 28, '#2f3a30'); P.rect(32, 36, 46, 1, '#4a5a4a');   // the timetable board, its frame
 });
-// the yard crane (40×96): a lattice tower, the jib over the yard, a cab and counterweight; the hook is drawn live
-const craneSprite = () => sprite('stCrane', 40, 96, P => {
-  const Y = '#e0a020', YD = '#9a6a10', YL = '#f0c050';
-  P.rect(14, 92, 14, 4, '#3a3a40'); P.rect(16, 20, 10, 72, Y); P.rect(16, 20, 1, 72, YL); P.rect(25, 20, 1, 72, YD);   // the tower
-  for (let y = 24; y < 90; y += 8) { P.rect(17, y, 8, 1, YD); for (let k = 0; k < 7; k++) P.px(17 + k, y + 1 + k, YD); }   // its lattice
-  P.rect(0, 14, 40, 5, Y); P.rect(0, 14, 40, 1, YL); P.rect(0, 18, 40, 1, YD); for (let x = 2; x < 38; x += 6) P.px(x, 16, YD);   // the jib
-  P.rect(22, 4, 12, 11, '#5c6273'); P.rect(22, 4, 12, 1, '#8b93a6'); P.rect(24, 6, 6, 5, '#9cc7e8');   // the cab
-  P.rect(32, 8, 8, 7, '#b8473a'); P.rect(32, 8, 8, 1, '#d9705e');   // the counterweight
-}, 'own');
-const paperSprite = () => sprite('stPaper', 10, 13, (P, ctx) => { P.rect(0, 0, 10, 13, '#fffbe8'); P.rect(0, 12, 10, 1, '#d9cfb3'); for (let y = 3; y < 11; y += 3) P.rect(2, y, 6, 1, '#b8ab98'); P.rect(4, 0, 2, 2, '#b8473a'); }, 'own');
-const bufferSprite = () => sprite('stBuffer', 12, 14, P => { P.rect(2, 10, 8, 4, '#3a3a40'); P.rect(4, 2, 4, 9, '#5c6273'); P.rect(0, 0, 12, 3, '#b8473a'); P.rect(0, 0, 12, 1, '#d9705e'); }, 'own');
+export const STATION_SHEET = { platformTile, platformEdgeTile, railTile, tarmacTile, fenceTile, treeBand, wallTile, lampPost, waterTower, locoSprite, wagonSprite, stationSprite, dockSprite, craneSprite, paperSprite };
 
-// the parchment boxes the station writes in, as the farm's own panels: cream on dark wood, the pixel font
-function plank(ctx, x, y, w, h, u) { const R = box(ctx); R(x - u, y - u, w + 2 * u, h + 2 * u, '#3b2314'); R(x, y, w, h, '#f5e6c3'); R(x, y, w, u, '#fff8e8'); R(x, y + h - u, w, u, '#e4d2aa'); }
-function label(ctx, s, cx, y, u, col = '#3b2314', scale = null) { const sc = scale || Math.max(1, Math.round(u / 2)); drawText(ctx, s, Math.round(cx - textWidth(s, sc) / 2), y, col, sc, null); return sc; }
+// ---------- the HUD, as the DOM panels are: cream in a dark frame with a wood ring and a shadow; buttons with a drop edge ----------
+function panel(ctx, x, y, w, h, u) { const R = box(ctx); R(x + 2 * u, y + 2 * u, w, h, 'rgba(0,0,0,0.25)'); R(x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u, '#3b2314'); R(x - u, y - u, w + 2 * u, h + 2 * u, '#8c5a2b'); R(x, y, w, h, '#3b2314'); R(x + u, y + u, w - 2 * u, h - 2 * u, '#f5e6c3'); }
+function button(ctx, b, u, hover) { const R = box(ctx); R(b.x + u, b.y + u, b.w, b.h, '#3b2314'); R(b.x, b.y, b.w, b.h, '#3b2314'); R(b.x + u, b.y + u, b.w - 2 * u, b.h - 2 * u, hover ? '#f6c453' : '#e4cf9f'); }
+const label = (ctx, s, cx, y, sc, col = '#3b2314') => drawText(ctx, s, Math.round(cx - textWidth(s, sc) / 2), y, col, sc, null);
 
 export function stationLayout(vw, vh, V) {
   const u = CONFIG.scale, T = 16 * u, A = truckArt(V.vanLevel || 0);
-  const platY = Math.round(vh - 4.4 * T), railY = platY + T, G = platY - Math.round(0.35 * T);   // the yard's floor line, the platform, the line
-  const vx = Math.round(0.45 * T), vw0 = A.w * u, yx = vx + vw0 + Math.round(1.6 * T);
-  const ox = Math.round(vw - 88 * u - 0.6 * T), ycols = Math.ceil(V.yardMax / 3), avail = ox - yx - 1.2 * T;
-  const cu = Math.max(2, Math.min(u, Math.floor(avail / (ycols * 21)))), yw = ycols * 21 * cu + 12 * cu;
-  const tu = Math.max(2, Math.min(u, Math.floor(vw * 0.95 / (72 + V.wagonsN * 52))));
-  return { u, T, G, platY, railY, vx, vw0, yx, ox, ycols, cu, yw, tu, A };
+  const rows = Math.floor(vh / T), platY = (rows - 3) * T, railY = platY + T, G = platY - 2 * u;   // the yard's floor line is the platform's top
+  const sx = Math.round(0.3 * T), sw = 112 * u, dockX = sx + sw + Math.round(0.2 * T), dockY = Math.round(4.6 * T), truckX = dockX + 60 * u, truckW = A.w * u, vB = dockY + 26 * u + 10 * u;   // the dock in front of the goods office; the vehicle's tail at its face
+  const yardX = dockX, yardR = vw - Math.round(2.8 * T), wagons = Math.max(1, V.wagonsN || 1), perBay = wagons <= 4 ? 4 : 8, bays = Math.max(1, Math.round(wagons * (V.per || 4) / perBay)), bayW = Math.floor((yardR - yardX) / bays);   // one row of bays along the platform, a wagon's load each (two wagons' on the long trains)
+  const cu = Math.max(2, Math.min(u, Math.floor((bayW - 6 * u) / 42))), high = perBay / 2, stackH = (high * 11 + 10) * cu, bayH = Math.min(stackH + 10 * u, G - vB - 2 * u), bayTop = G - bayH - 2 * u;
+  const tu = (64 + V.wagonsN * 52) * u <= vw ? u : Math.max(2, Math.floor(u / 2));
+  return { u, T, G, platY, railY, sx, sw, dockX, dockY, truckX, truckW, vB, yardX, yardR, bays, bayW, bayH, bayTop, cu, high, perBay, tu, A, rows };
 }
 export function drawStation(ctx, vw, vh, now, V) {
-  const R = box(ctx), L = stationLayout(vw, vh, V), { u, T, G, platY, railY } = L, hits = []; ctx.imageSmoothingEnabled = false;
+  const R = box(ctx), L = stationLayout(vw, vh, V), { u, T, G, platY, railY } = L, hits = [], sc = Math.max(1, Math.round(u / 2)); ctx.imageSmoothingEnabled = false;
   const img = (im, x, y, k = u) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * k, im.height * k);
-  // the ground: grass under the tree line, the yard's gravel, the platform, the railway, grass and a hedge beyond it
-  const cols = Math.ceil(vw / T) + 1, yardTop = 2 * T;
-  for (let c = 0; c < cols; c++) { for (let y = 0; y < yardTop; y += T) img(grassTile((c * 7 + y) % 3), c * T, y); }
-  for (let y = yardTop; y < platY; y += T) for (let c = 0; c < cols; c++) { const im = bayTile(0, (c * 7 + y / T * 3) % 5); ctx.drawImage(im, c * T, y, T, Math.min(T, platY - y)); }
-  for (let c = 0; c < cols; c++) { img(platformEdgeTile(c), c * T, platY); img(railTile(c), c * T, railY); img(grassTile((c * 5) % 3), c * T, railY + T); img(hedgeTile(c), c * T, railY + T); for (let y = railY + 2 * T; y < vh; y += T) img(grassTile((c * 11 + y) % 3), c * T, y); }
-  R(0, yardTop, vw, u, 'rgba(0,0,0,0.12)'); R(0, platY, vw, u, 'rgba(255,255,255,0.18)');
-  for (let c = 0; c < cols; c++) if ((c * 7) % 3 === 0 || c % 4 === 1) img(treeSprite((c * 5) % 3, 1), c * T - 2 * u, 2 * T - 32 * u + 4 * u);   // the tree line
-  img(bufferSprite(), vw - 14 * u, railY - 2 * u);
-  // the goods office at the right, its timetable, the porter at the door, the unfiled waybill pinned up
-  const ox = L.ox, oy = G - 72 * u + 6 * u; img(officeSprite(), ox, oy);
-  { const bx = ox + 32 * u, by = oy + 36 * u, sc = Math.max(1, Math.round(u / 2)); drawText(ctx, 'TRAINS', bx + 2 * u, by + 2 * u, '#f5e6c3', sc, null);
-    V.next.forEach((d, i) => drawText(ctx, `DAY ${d} ${V.hours}`, bx + 2 * u, by + (8 + i * 6) * u, i ? '#cfc6b0' : '#f6c453', sc, null)); }
-  img(villagerSprite(8, 'down', 0), ox + 8 * u, G - PLAYER_H * u + 7 * u);   // the porter in the doorway
-  if (V.unfiled) { const bob = Math.round(Math.sin(now / 260) * u); img(paperSprite(), ox + 11 * u, oy + 24 * u + bob); drawText(ctx, '!', ox + 24 * u, oy + 22 * u + bob, '#c62828', Math.max(1, Math.round(u / 2)), null); }
-  hits.push({ id: 'office', x: ox, y: oy, w: 88 * u, h: 72 * u });
-  // the yard: a painted bay on the gravel, the crates in stacks of three, the crane over it
-  const yx = L.yx, cu = L.cu, yw = L.yw, bayH = Math.max(4, 3 * 11 + 8) * cu + 2 * u, byTop = G - bayH;
-  R(yx - 4 * u, byTop, yw + 8 * u, bayH + 4 * u, 'rgba(255,255,255,0.08)'); ctx.strokeStyle = 'rgba(245,230,195,0.55)'; ctx.lineWidth = u; ctx.setLineDash([3 * u, 2 * u]); ctx.strokeRect(yx - 4 * u + u / 2, byTop + u / 2, yw + 8 * u - u, bayH + 4 * u - u); ctx.setLineDash([]);
-  for (let i = 0; i < V.yard; i++) { const c = Math.floor(i / 3), r = i % 3, isBin = !!V.yardBins?.[i], im = crateSprite(0, true, isBin ? 2 : 0); img(im, yx + 2 * u + c * 21 * cu, G - 2 * u - (r + 1) * 11 * cu - (im.height - 16) * cu + 5 * cu, cu); }
-  { const w = textWidth(`YARD ${V.yard}/${V.yardMax}`, Math.max(1, Math.round(u / 2))) + 6 * u; plank(ctx, yx + yw / 2 - w / 2, G + 3 * u, w, 7 * Math.max(1, Math.round(u / 2)) + 2 * u, u); label(ctx, `YARD ${V.yard}/${V.yardMax}`, yx + yw / 2, G + 4 * u, u); }
-  if (V.crane) { const kx = yx + yw + 2 * u, top = G - 96 * u, swing = V.craneBusy ? Math.sin(now / 140) * 6 * u : 0, hx = kx + 6 * u + swing;   // Build 378: the yard crane, the jib out over the yard
-    ctx.save(); ctx.translate(kx + 20 * u, 0); ctx.scale(-1, 1); img(craneSprite(), -20 * u, top); ctx.restore();   // the jib reaches left, over the yard
-    const hy = G - (V.craneBusy ? 44 + Math.sin(now / 90) * 4 : 48) * u, hx2 = kx + 20 * u - (6 * u + swing);
-    R(hx2 - u / 2, top + 19 * u, u, hy - top - 19 * u, '#3a3a40'); R(hx2 - 3 * u, hy, 6 * u, 2 * u, '#3a3a40'); R(hx2 - 3 * u, hy, u, 4 * u, '#3a3a40'); R(hx2 + 2 * u, hy, u, 4 * u, '#3a3a40');
-    hits.push({ id: 'crane', x: kx - 2 * u, y: top, w: 44 * u, h: 96 * u }); }
-  hits.push({ id: 'yard', x: yx - 4 * u, y: byTop - 2 * u, w: yw + 8 * u, h: bayH + 6 * u });
-  // your vehicle, backed up to the dock on the left, its crates in rows on the bed; you beside it (not in the railway's opening scene)
+  const cols = Math.ceil(vw / T) + 1;
+  // the ground: the town's roofs beyond the yard wall, the wall, gravel in whole tiles down to the platform, the platform, the line, the fence and the trees beyond
+  R(0, 0, vw, T, '#2f5a2e'); for (let c = 0; c * 32 * u < vw + 32 * u; c++) img(treeBand((c + 2) % 6), c * 32 * u, T - 26 * u);   // the trees beyond the yard's wall
+  for (let c = 0; c < cols; c++) img(wallTile(c), c * T, T);
+  for (let r = 2; r < L.rows - 3; r++) for (let c = 0; c < cols; c++) img(bayTile(0, (c * 7 + r * 3) % 5), c * T, r * T);
+  R(0, 2 * T, vw, 2 * u, 'rgba(0,0,0,0.18)');
+  for (let c = 0; c < cols; c++) { img(platformEdgeTile(c), c * T, platY); img(railTile(c), c * T, railY); }
+  R(0, railY + T, vw, vh - railY - T, '#2f5a2e'); for (let c = 0; c < cols; c++) img(fenceTile(c), c * T, railY + T + 2 * u); for (let c = 0; c * 32 * u < vw + 32 * u; c++) img(treeBand(c % 6), c * 32 * u, railY + T + 10 * u);
+  // the road in from the left edge, above the station, to the dock: tarmac with kerbs
+  { const ry = 2 * T + 2 * u, rx1 = L.truckX + Math.round(L.truckW * 0.55); for (let r = 0; r < 2; r++) for (let x = 0; x < rx1; x += T) img(tarmacTile(((x / T) | 0) % 5 + r), x, ry + r * T); R(0, ry, rx1, 2 * u, '#e9e6dc'); R(0, ry + 2 * T - 2 * u, rx1, 2 * u, '#e9e6dc'); for (let x = 3 * u; x < rx1; x += 16 * u) R(x, ry + T - u, 8 * u, 2 * u, '#f2d24a'); }
+  // the station: the landmark, on the left, its foot on the yard's floor line; the clock keeps the time; the timetable on its board; the porter; the waybill flag
+  const sy = G - 96 * u; img(stationSprite(), L.sx, sy); R(L.sx, G, L.sw, 2 * u, 'rgba(30,20,10,0.25)');
+  { const m = /(\d+):(\d+)\s*(AM|PM)?/i.exec(V.clock || ''); if (m) { let h = +m[1] % 12; if (/pm/i.test(m[3] || '')) h += 12; const mi = +m[2], cx = L.sx + 18 * u, cy = sy + 27 * u, ah = ((h % 12) + mi / 60) / 12 * Math.PI * 2 - Math.PI / 2, am = mi / 60 * Math.PI * 2 - Math.PI / 2;
+    const hand = (a, len, w) => { for (let k = 0; k <= len; k++) R(cx + Math.cos(a) * k * u - w / 2, cy + Math.sin(a) * k * u - w / 2, w, w, '#3b2314'); }; R(cx - 3 * u, cy - 3 * u, 6 * u, 6 * u, '#fffbe8'); hand(ah, 2, u); hand(am, 3, u); R(cx - u / 2, cy - u / 2, u, u, '#3b2314'); } }
+  { const bx = L.sx + 70 * u, by = sy + 58 * u; V.next.forEach((d, i) => drawText(ctx, `DAY ${d} ${V.hours}`, bx + 2 * u, by + (2 + i * 6) * u, i ? '#cfc6b0' : '#f6c453', sc, null)); }
+  img(villagerSprite(8, 'down', 0), L.sx + 14 * u, G - PLAYER_H * u + 2 * u);
+  if (V.unfiled) { const bob = Math.round(Math.sin(now / 260) * u); img(paperSprite(), L.sx + 64 * u, sy + 62 * u + bob); drawText(ctx, '!', L.sx + 60 * u, sy + 60 * u + bob, '#c62828', sc, null); }
+  hits.push({ id: 'office', x: L.sx, y: sy, w: L.sw, h: 96 * u });
+  // the platform's lamps and the water tower by the line
+  for (const x of [Math.round(3 * T), ...[1, 2, 3].filter(k => k < L.bays).map(k => L.yardX + k * L.bayW - 4 * u)]) img(lampPost(), x, platY + 10 * u - 28 * u);   // a lamp by the station and one at each bay line
+  img(waterTower(), vw - Math.round(2.3 * T), platY + 12 * u - 44 * u);
+  // the yard: one row of painted bays along the platform, a stack two wide in each; the crane on its rail by the line when bought
+  const cu = L.cu, bayTop = L.bayTop, bayH = L.bayH;
+  for (let b = 0; b < L.bays; b++) { const x = L.yardX + b * L.bayW, w = L.bayW - 4 * u; R(x + u, bayTop + u, w, bayH - 2 * u, 'rgba(255,255,255,0.07)'); R(x, bayTop, w + 2 * u, u, '#e9e6dc'); R(x, bayTop + bayH - u, w + 2 * u, u, '#e9e6dc'); R(x, bayTop, u, bayH, '#e9e6dc'); R(x + w + u, bayTop, u, bayH, '#e9e6dc'); }
+  const stackAt = b => [L.yardX + b * L.bayW + (L.bayW - 4 * u) / 2 + u, bayTop + bayH - 5 * u];
+  for (let i = 0; i < V.yard; i++) { const b = Math.floor(i / L.perBay), k = i % L.perBay, [cx, cy] = stackAt(b), im = crateSprite(0, true, V.yardBins?.[i] ? 2 : 0), w = 20 * cu, col = k % 2, row = Math.floor(k / 2); img(im, cx - w - u + col * (w + 2 * u), cy - (row + 1) * 11 * cu - (im.height - 16) * cu + 5 * cu, cu); }
+  hits.push({ id: 'yard', x: L.yardX, y: bayTop, w: L.bays * L.bayW, h: bayH });
+  // the dock in front of the goods office and your vehicle backed up to it, its crates placed as the farm's bay places them; you on the dock (not in the railway's opening scene)
   if (!V.scene) {
-    const A = L.A, vx = L.vx, vB = G - Math.round(2.4 * T), vy = vB - A.h * u; img(parkedTruckSprite(V.vanLevel || 0, false), vx, vy);   // docked up in the yard, clear of the line
-    const cols2 = A.cols, cw = Math.floor((A.bx1 - 8) / cols2); for (let i = 0; i < V.vanCrates; i++) { const c = i % cols2, r = Math.floor(i / cols2), isBin = !!V.vanBins?.[i], im = crateSprite(0, true, isBin ? 2 : 0), ry = A.rowY[Math.min(r, A.rowY.length - 1)]; ctx.drawImage(im, Math.round(vx + (6 + c * cw) * u), Math.round(vy + (ry - 8) * u), (cw - 1) * u, 8 * u); }   // as the farm draws them on the bed
-    hits.push({ id: 'van', x: vx, y: vy - 2 * u, w: A.w * u, h: A.h * u + 2 * u });
-    const fx = vx + A.w * u + Math.round(0.5 * T), fim = farmerSprite(V.look, V.facing || 'right', 0, V.carrying ? 'carry' : 'idle'); img(fim, fx, vB - PLAYER_H * u + 2 * u);
+    const A = L.A, vy = L.vB - A.h * u; img(dockSprite(), L.dockX, L.dockY);
+    img(parkedTruckSprite(V.vanLevel || 0, false), L.truckX, vy);
+    { const B = { x0: 5, x1: A.bx1 }, cols2 = A.cols, rows2 = A.rowY.length, cw = (B.x1 - B.x0) / cols2, ch = Math.min(8, cw + 1);
+      for (let i = 0; i < V.vanCrates; i++) { const r = Math.min(rows2 - 1, Math.floor(i / cols2)), c = cols2 - 1 - i % cols2; ctx.drawImage(crateSprite(1, true, V.vanBins?.[i] ? 2 : 0), Math.round(L.truckX + (B.x0 + c * cw) * u), Math.round(vy + A.rowY[r] * u), Math.round(cw * u), Math.round(ch * u)); } }
+    const cabX = L.truckX + A.cab[0] * u; hits.push({ id: 'van', x: L.truckX, y: vy, w: cabX - L.truckX, h: A.h * u }); hits.push({ id: 'home', x: cabX, y: vy, w: L.truckX + A.w * u - cabX, h: A.h * u });   // the bed moves crates; the cab drives home
+    if (V.hover === 'home') { R(cabX, vy - 3 * u, A.cab[1] * u, 2 * u, '#f6c453'); }
+    const fim = farmerSprite(V.look, V.facing || 'right', 0, V.carrying ? 'carry' : 'idle'); img(fim, L.dockX + 30 * u, L.dockY + 12 * u - PLAYER_H * u);
   }
-  // the goods train on the line: the engine first (it leaves to the left), the wagons behind with what is on them
+  if (V.crane) { const kx = L.yardR - Math.round(2 * T), top = G + 2 * u - 96 * u, swing = V.craneBusy ? Math.sin(now / 140) * 6 * u : 0;   // on its rail at the platform's end, the jib out over the bays: the sprite mirrored
+    ctx.save(); ctx.translate(kx + 20 * u, 0); ctx.scale(-1, 1); img(craneSprite(), -20 * u, top); ctx.restore();
+    const hx = kx + 20 * u - (6 * u + swing), hy = bayTop + (V.craneBusy ? 20 + Math.sin(now / 90) * 4 : 16) * u; R(hx - u / 2, top + 19 * u, u, hy - top - 19 * u, '#3a3a40'); R(hx - 3 * u, hy, 6 * u, 2 * u, '#3a3a40'); R(hx - 3 * u, hy, u, 4 * u, '#3a3a40'); R(hx + 2 * u, hy, u, 4 * u, '#3a3a40');
+    hits.push({ id: 'crane', x: kx - 2 * u, y: top, w: 44 * u, h: 96 * u }); }
+  // the goods train, facing right: the engine at the right end, the wagons behind it to the left; it arrives from the left and leaves to the right
   if (V.trainX != null) {
-    const tu = L.tu, base = railY + 13 * u, x0 = Math.round(0.6 * T + V.trainX); let x = x0; const loco = locoSprite(), wag = wagonSprite();
-    img(loco, x, base - 40 * tu, tu); x += 64 * tu + 4 * tu; let n = V.wagons;
-    for (let w = 0; w < V.wagonsN; w++) { img(wag, x, base - 20 * tu, tu); const k0 = V.wagons - n;
-      for (let i = 0; i < V.per && n > 0; i++, n--) { const im = crateSprite(0, true, V.wagonBins?.[k0 + i] ? 2 : 0), c = i % 2, r = Math.floor(i / 2); img(im, x + 3 * tu + c * 21 * tu, base - 14 * tu - (r + 1) * 11 * tu - (im.height - 16) * tu + 5 * tu, tu); }
-      x += 48 * tu + 4 * tu; }
-    if (!V.trainX) hits.push({ id: 'train', x: x0, y: base - 52 * tu, w: x - x0, h: 56 * tu });
-  } else { const s = `NO TRAIN TODAY. THE NEXT: DAY ${V.next[0]}, ${V.hours.toUpperCase()}`, sc = Math.max(1, Math.round(u / 2)), w = textWidth(s, sc) + 6 * u; plank(ctx, vw / 2 - w / 2, railY + 4 * u, w, 5 * sc + 4 * u, u); label(ctx, s, vw / 2, railY + 6 * u, u); }
+    const tu = L.tu, base = railY + 13 * u, nose = vw - Math.round(0.5 * T) - V.trainX, loco = locoSprite(), wag = wagonSprite();
+    ctx.save(); ctx.translate(nose, 0); ctx.scale(-1, 1); img(loco, 0, base - 40 * tu, tu); ctx.restore();
+    let x = nose - 64 * tu - 4 * tu, n = 0; const per = V.per;
+    for (let w = 0; w < V.wagonsN; w++) { const wx = x - 48 * tu; img(wag, wx, base - 20 * tu, tu);
+      for (let i = 0; i < per && n < V.wagons; i++, n++) { const im = crateSprite(0, true, V.wagonBins?.[n] ? 2 : 0), c = i % 2, r = Math.floor(i / 2); img(im, wx + 3 * tu + c * 21 * tu, base - 14 * tu - (r + 1) * 11 * tu - (im.height - 16) * tu + 5 * tu, tu); }
+      x = wx - 4 * tu; }
+    if (!V.trainX) hits.push({ id: 'train', x: Math.max(0, x), y: base - 52 * tu, w: nose - Math.max(0, x), h: 56 * tu });
+  }
   // crates on their way across
-  const at = id => id === 'van' ? [L.vx + L.vw0 / 2, G - 2.4 * T - 30 * u] : id === 'yard' ? [yx + Math.min(L.ycols - 1, Math.floor(V.yard / 3)) * 21 * cu + 10 * cu, G - 22 * cu] : [0.6 * T + 64 * L.tu + 26 * L.tu, railY - 20 * L.tu];
+  const at = id => id === 'van' ? [L.truckX + L.truckW * 0.35, L.vB - 30 * u] : id === 'yard' ? stackAt(Math.min(L.bays - 1, Math.floor(V.yard / L.perBay))).map((v, i) => i ? v - 16 * cu : v) : [vw - 0.5 * T - 64 * L.tu - 30 * L.tu, railY - 20 * L.tu];
   for (const f of V.fly || []) { const [ax, ay] = at(f.from), [bx2, by2] = at(f.to), k = f.k, x = ax + (bx2 - ax) * k, y = ay + (by2 - ay) * k - Math.sin(Math.PI * k) * 2.2 * T; img(crateSprite(0, true, f.bin ? 2 : 0), x - 10 * cu, y - 8 * cu, cu); }
-  // the top: where and when, the way home on a signpost; the tip along the bottom
-  { const sc = Math.max(1, Math.round(u / 2)), s1 = `STATION · ${V.clock}`.toUpperCase(), w1 = Math.max(textWidth(s1, sc), textWidth(V.status, sc)) + 8 * u; plank(ctx, vw / 2 - w1 / 2, 3 * u, w1, 12 * sc + 5 * u, u); label(ctx, s1, vw / 2, 5 * u, u); label(ctx, V.status, vw / 2, 5 * u + 7 * sc, u, '#8a5a2b'); }
-  if (!V.scene) { const hb = { id: 'home', x: 3 * u, y: 2 * u, w: 36 * u, h: 24 * u }; img(roadSignSprite('HOME'), hb.x, hb.y + (V.hover === 'home' ? u : 0)); hits.push(hb); }
-  if (V.tip) { const sc = Math.max(1, Math.round(u / 2)), w = textWidth(V.tip, sc) + 8 * u; plank(ctx, vw / 2 - w / 2, vh - 9 * sc - 4 * u, w, 5 * sc + 4 * u, u); label(ctx, V.tip, vw / 2, vh - 9 * sc - 2 * u, u); }
+  // one line along the bottom: what you point at, else the day's status (no train: when the next comes)
+  { const s0 = V.tip || V.status || (V.trainX == null ? `No train today. The next: day ${V.next[0]}, ${V.hours}` : ''); if (s0) { const w = textWidth(s0, sc) + 8 * u, h = 5 * sc + 4 * u; panel(ctx, Math.round(vw / 2 - w / 2), vh - h - 4 * u, w, h, u); label(ctx, s0, vw / 2, vh - h - 2 * u, sc); } }
   return hits;
 }
 // Build 377: the waybill, on a clipboard over the station: (1) every crate going, to tick off one by one; (2) a box to sign
