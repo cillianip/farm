@@ -2490,8 +2490,9 @@ export class Game {
     } else if (this.glint) this.glint.t0 = null;
     if (dark > 0) { ctx.fillStyle = `rgba(20,16,60,${dark.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
     if (dark > 0.1 && !indoors) { const glow = (gx, gy, r) => { if (gx < -r || gy < -r || gx > this.vw + r || gy > this.vh + r) return; const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, `rgba(255,224,170,${(0.85 * dark).toFixed(3)})`); g.addColorStop(0.45, `rgba(255,214,150,${(0.3 * dark).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,150,0)');   /* Build 638: brighter, and wider before it fades */ ctx.fillStyle = g; ctx.fillRect(gx - r, gy - r, 2 * r, 2 * r); };   // Build 623: a Christmas tree's glow in the dark
-      if (s.market?.at) { if (festive()) { const F = MARKET.fountain; glow((F.x - 1.85) * T - cx, (F.y - 1) * T - cy - 24 * CONFIG.scale, 72 * CONFIG.scale); } }   // Build 624: the square's tree
-      else for (const { x, y, t } of S.machineTiles(s, 'xmastree')) { if (t.obj.off || !S.machinePowered(s, x, y)) continue; glow(x * T - cx + T / 2, y * T - cy - 14 * CONFIG.scale, 80 * CONFIG.scale); } }
+      const u = CONFIG.scale, fr = Math.floor(now / 450), crisp = (tx, ty) => ctx.drawImage(xmasTreeSprite(true, fr), tx, ty, 24 * u, 54 * u);   // Build 665: the tree drawn again over its own glow, so the haze lights the ground and the stalls and the tree's pixels stay sharp (Cillian: the glow blurred it)
+      if (s.market?.at) { if (festive()) { const F = MARKET.fountain; glow((F.x - 1.85) * T - cx, (F.y - 1) * T - cy - 24 * u, 72 * u); crisp((F.x - 2.6) * T - cx, (F.y - 1) * T - cy - 54 * u); } }   // Build 624: the square's tree
+      else for (const { x, y, t } of S.machineTiles(s, 'xmastree')) { if (t.obj.off || !S.machinePowered(s, x, y)) continue; glow(x * T - cx + T / 2, y * T - cy - 14 * u, 80 * u); crisp(x * T - cx - 4 * u, y * T - cy + T - 54 * u); } }
     if (!indoors) { const hum = S.humidityOf(s), wx = S.weatherToday(s);   // wet weather: a cool cast, and glints on the ground after rain
       const mod = (a, m) => ((a % m) + m) % m;
       if (!s.rainToday && !wx?.storm && h >= 6.5 && h < 19.5 && !this.sleeping) {   // Build 124: the title's clouds, as their shadows drifting over the farm on a fair day

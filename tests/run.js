@@ -5509,6 +5509,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 665: the Christmas tree is drawn again over its night glow, at the square and at the farm', async () => {
+  const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(game.includes("crisp = (tx, ty) => ctx.drawImage(xmasTreeSprite(true, fr), tx, ty, 24 * u, 54 * u);"), 'the redraw');
+  assert.ok(game.includes("glow((F.x - 1.85) * T - cx, (F.y - 1) * T - cy - 24 * u, 72 * u); crisp((F.x - 2.6) * T - cx, (F.y - 1) * T - cy - 54 * u);"), 'the square, where the tree is drawn');
+  assert.ok(game.includes("glow(x * T - cx + T / 2, y * T - cy - 14 * u, 80 * u); crisp(x * T - cx - 4 * u, y * T - cy + T - 54 * u);"), 'the farm, where the tree is drawn');
+});
 await test('Build 664: the forklift has a click target at the market square, on and off', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(game.includes("  forkHit(s) { const F = s.forklift; if (F.mounted) return { kind: 'forklift'"), 'the helper');
@@ -5745,7 +5751,7 @@ await test('Build 639: the tree bigger; a steady head watering; the result order
 });
 await test('Build 638: brighter tree lights and glow; eating slows you; the bottle\'s bar over you', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
-  assert.ok(sp.includes("if (lit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + dx, y + dy, c + '99'); P.px(x, y, c); if (lit) P.px(x, y, '#ffffffaa');"), 'a core and a halo'); assert.ok(game.includes("g.addColorStop(0, `rgba(255,224,170,${(0.85 * dark).toFixed(3)})`)") && game.includes('y * T - cy - 14 * CONFIG.scale, 80 * CONFIG.scale); } }'), 'the glow');
+  assert.ok(sp.includes("if (lit) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + dx, y + dy, c + '99'); P.px(x, y, c); if (lit) P.px(x, y, '#ffffffaa');"), 'a core and a halo'); assert.ok(game.includes("g.addColorStop(0, `rgba(255,224,170,${(0.85 * dark).toFixed(3)})`)") && game.includes('y * T - cy - 14 * u, 80 * u); crisp('), 'the glow');   /* Build 665: the tree redrawn over it */
   assert.equal(CONFIG.actions.eatWalk, 0.45); assert.ok(game.includes("* wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);"), 'half pace while eating');
   assert.ok(game.includes("tile = !['fill', 'drink', 'eat', 'sip', 'ale'].includes(a.type) && a.x != null"), 'the bottle and the ale over you');
 });
