@@ -5511,6 +5511,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 668: the road drawn in pixel art: tiles, cottages, the signs, top-down vehicles, the plank dashboard', async () => {
+  const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');
+  for (const k of ['const roadTile = (v, edge) => sprite(', 'const cottageSprite = v => sprite(', 'const shopSprite = () => sprite(', 'const policeSprite = () => sprite(', 'const stopSign = () => sprite(', 'const limitSign = n => sprite(', 'function mineTop(kind, load, slots) {', 'const dialSprite = lim => sprite(', "import { officeSprite } from './station.js';", "import { treeSprite, fenceSprite, roadSignSprite } from './sprites.js';"]) assert.ok(rd.includes(k), k);
+  assert.ok(rd.includes('h = (h ^ (h >>> 13)) >>> 0;') && rd.includes('(h >>> 3) % 3'), 'unsigned picks'); assert.ok(rd.includes('lower.sort((a, b) => a[2] - b[2]);'), 'fences behind the cottages');
+  assert.ok(st.includes("export const officeSprite = () => sprite('stOffice', 88, 72,"), 'the office shared'); assert.ok(!rd.includes('ctx.arc('), 'no smooth arcs left');
+});
 await test('Build 667: the station drawn in pixel art: tiles, the engine, the office, the crane, the same click targets', async () => {
   const fs = await import('node:fs'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');
   for (const k of ['const grassTile = ', 'const platformEdgeTile = ', 'const railTile = ', 'const locoSprite = () => sprite(\'stLoco\', 64, 40,', 'const wagonSprite = () => sprite(\'stWagon\', 48, 20,', 'const officeSprite = () => sprite(\'stOffice\', 88, 72,', 'const craneSprite = () => sprite(\'stCrane\', 40, 96,', "import { farmerSprite, villagerSprite, PLAYER_H, treeSprite, bayTile, crateSprite, parkedTruckSprite, truckArt, roadSignSprite } from './sprites.js';"]) assert.ok(st.includes(k), k);

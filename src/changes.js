@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 668, lines: ["The road to the station drawn again in the game's pixel art: tarmac tiles,", "the farm's trees on the verges, a village of cottages and a store on pavements,", "its stop sign, lights and police station, the goods office at the end, and the", "traffic and your vehicle from above; the dashboard on a plank with a pixel dial"] },
   { build: 667, lines: ["The railway station drawn again in the game's own pixel art: the goods yard,", "your vehicle at the dock, the crates in their bay, the crane, the brick goods", "office with the timetable, the platform and the goods train on the line"] },
   { build: 666, lines: ["Ride a horse to the market: a trot takes 40 minutes, not the hour, and she", "waits in the square where you get off (E), for the races or the ride home.", "Horses no longer ride the forklift. A feeder you hold or point at shows its", "reach and the sheds it feeds. The stable's label while riding says E puts her in"] },
   { build: 665, lines: ["The Christmas tree stays sharp in its own glow at night: the light falls on the", "ground and the stalls around it, not over the tree"] },

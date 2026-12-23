@@ -50,7 +50,7 @@ const wagonSprite = () => sprite('stWagon', 48, 20, P => {
   for (const x of [9, 15, 33, 39]) { P.disc(x, 16, 3, '#1f1f22'); P.disc(x, 16, 1, '#444'); }   // wheels
 }, 'own');
 // the goods office (88×72): slate roof, red brick, a door with a pane, a window, the fascia; the timetable board is written live
-const officeSprite = () => sprite('stOffice', 88, 72, (P, ctx) => {
+export const officeSprite = () => sprite('stOffice', 88, 72, (P, ctx) => {
   const B = '#a8382c', BM = '#8f2f25', BL = '#b9463a';
   P.rect(0, 10, 88, 6, '#4a4f5a'); P.rect(2, 6, 84, 4, '#4a4f5a'); P.rect(6, 2, 76, 4, '#555a66'); P.rect(6, 2, 76, 1, '#6a7080'); P.rect(0, 15, 88, 1, '#2f333b');   // the roof
   for (let y = 3; y < 15; y += 3) for (let x = 2 + (y % 2) * 4; x < 86; x += 8) P.px(x, y, '#3d424c');   // its slates
