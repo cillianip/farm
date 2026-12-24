@@ -173,7 +173,8 @@ export function drawStation(ctx, vw, vh, now, V) {
     const deck0 = nose - 64 * tu - 4 * tu, deckEnd = deck0 - V.wagonsN * 48 * tu; let x = deck0;   // the wagons back to back, one long deck; a long train's end runs off the left edge
     for (let w = 0; w < V.wagonsN && x > -48 * tu; w++) { x -= 48 * tu; img(wag, x, base - 20 * tu, tu); }
     // the load, laid from the engine end at the yard's crate size: two rows high, three on the liner, so every crate the train takes is in view
-    const rows = cu >= 3 ? 2 : 3, colW = 20 * cu + 2 * u, floorY = base - 14 * tu, crateAt2 = i => [deck0 - 3 * u - (Math.floor(i / rows) + 1) * colW, floorY - (i % rows) * 11 * cu];
+    const rows = cu >= 4 ? 2 : 4, colW = 20 * cu + u, perW = Math.max(1, Math.floor((48 * tu - 4 * u) / colW)), perWagon = perW * rows, floorY = base - 14 * tu;   // 672: wagon by wagon, the columns aligned inside each; more rows on the bigger trains so the load stays in view
+    const crateAt2 = i => { const w = Math.floor(i / perWagon), k = i % perWagon, wx = deck0 - (w + 1) * 48 * tu + 3 * u; return [wx + Math.floor(k / rows) * colW, floorY - (k % rows) * 11 * cu]; };
     for (let i = 0; i < V.wagons; i++) { const im = crateSprite(0, true, V.wagonBins?.[i] ? 2 : 0), [cx2, fy] = crateAt2(i); img(im, cx2, fy - im.height * cu + 2 * cu, cu); }
     if (!V.trainX) hits.push({ id: 'train', x: Math.max(0, deckEnd), y: base - 52 * tu, w: nose - Math.max(0, deckEnd), h: 56 * tu });
     L.nextOnTrain = (() => { const [cx2, fy] = crateAt2(V.wagons); return [cx2 + 10 * cu, fy - 8 * cu]; })();
