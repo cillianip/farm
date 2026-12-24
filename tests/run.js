@@ -5512,6 +5512,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 684: the zebra crossing drawn as one, the police glow kept to its bar', async () => {
+  const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
+  for (const k of ["const beacon = () => sprite('rdBeacon', 7, 7,", "R(sx(ZEBRA_X - 1), sy(-1.5 + k * 0.5) + u, 2 * T, 0.5 * T - 2 * u, '#f4f1ea');", "R(-im.width * u / 2 + 8 * u, -im.height * u / 2 - u, 4 * u, im.height * u + 2 * u,"]) assert.ok(rd.includes(k), k);
+});
 await test('Build 683: off the road you crawl and the bank stops you, overtaking when clear, slow cars, the zebra and level crossings, night, no setting out after one, dozing at the yard', async () => {
   const fs = await import('node:fs'), RD = await import('../src/road.js'), S = await import('../src/sim.js');
   { const d = RD.newDrive(0, 1); d.x = 60; d.y = 3.2; d.speed = 5; let r = null; for (let i = 0; i < 30 && !r; i++) r = RD.stepDrive(d, { up: true, right: true }, 0.1); assert.equal(r, null); assert.equal(d.y, 3.5); assert.ok(d.bump >= 1 && d.offRoad === 'grass' && !d.police, 'the bank stops you, no police'); assert.ok(Math.abs(d.speed) <= 1.2, 'a crawl'); }

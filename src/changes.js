@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 684, lines: ["The zebra crossing drawn as one: the stripes run with the road, two tiles deep,", "a beacon on each kerb. The police car's glow kept to its bar"] },
   { build: 683, lines: ["The road as a place: off the tarmac you crawl and the bank stops you; the", "other lane is for overtaking when it is clear. Slow cars ahead in your lane, a", "zebra crossing in the village, a level crossing with the train when one is due.", "Night on the road by the clock: headlights, the village lamps. No setting out", "after one; two in the morning on the road and you doze in the cab at the yard"] },
   { build: 682, lines: ["Grass that does not repeat, with tufts, stones and bare patches on it; a loose", "line of trees along the far edge of each field. The police bar flashes whole,", "the traffic light is a proper head at the kerb each way. The driveway stops at", "the house; the park is railed with a gate"] },
   { build: 681, lines: ["One grass under the whole drive: meadows are flowers on it, woods are crowns", "with their shadows, the pond one drawn sprite. The station slides up as well as", "across as you arrive, the line ends at a buffer stop at the yard. Driveways with", "a car instead of the car park, the chapel tower from above, a face-on stop sign"] },
