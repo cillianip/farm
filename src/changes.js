@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 671, lines: ["At the station: the crane whole on every side, a shadow under your vehicle,", "crates seated on the wagons, the long trains at one size with the wagons", "running off the edge, and the line at the bottom says how to move crates", "and drive home (click the cab)"] },
   { build: 670, lines: ["The station again, by Cillian's notes: the road runs along the top and your", "vehicle stands where it stopped; the yard is a paved pad of stacks sized to", "what the train carries; no dock, no painted bays, no lamp posts"] },
   { build: 669, lines: ["The station laid out again: the road in from the left to a dock by the goods", "office, the station house with a working clock, bays along the platform with", "a stack in each, lamps and a water tower, the train facing right. Click your", "vehicle's cab to drive home; the line at the bottom says what you point at"] },
   { build: 668, lines: ["The road to the station drawn again in the game's pixel art: tarmac tiles,", "the farm's trees on the verges, a village of cottages and a store on pavements,", "its stop sign, lights and police station, the goods office at the end, and the", "traffic and your vehicle from above; the dashboard on a plank with a pixel dial"] },
