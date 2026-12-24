@@ -1,107 +1,136 @@
-// Build 375: the police station after an arrest. Build 685 (FREIGHT-ART.md section E, corrected): drawn as the exchange hall
-// is, in the game's own front-profile camera: the back wall in rows of wall tiles with the yard door, the notice board, the
-// clock and the calendar hung on it; a tiled floor; the counter with its front face and the officer behind it; the desk and
-// the cabinet; a partition with a doorway; then the cells: three along the wall, a barred window and a bench in each, the
-// bars full height in front, a door in the middle one that swings. One wide room, the view scrolling with you. The cutscene
-// runs by J.phase and J.t (seconds into the phase): book, tocell, cell, back, desk (the bail panel over it), out; or night
-// and morning; wait (co-op). jailPose gives the two figures' places, the door and the card; drawPolice draws it all.
+// Build 375: the police station after an arrest. Build 687 (FREIGHT-ART.md section F): drawn to the exchange hall's standard
+// in the game's front-profile camera. One room twelve tiles tall, scrolling sideways: the front office on the left (the door
+// at the bottom left as the hall has it, a real front desk with a brass rail, a glass screen and a bell, the duty officer
+// in uniform, the notice board, the duty roster, the key cabinet, the coat stand, the filing cabinet, a radiator under a
+// window, the kettle, a plant, the public bench, a mat), a stone wall with a doorway, then three cells as three boxes: stone
+// walls between, each front a wall of bars the wall's height with a barred door, inside a bunk with a blanket and pillow,
+// a bucket, a tin cup, a high barred window; a tally on the middle cell's wall. The cutscene runs by J.phase and J.t:
+// book, tocell (the officer takes the keys first), cell, back, desk (the bail panel), out; night and morning; wait (co-op).
 import { pixelDrawer, makeCanvas, ownOutline } from './palette.js';
 import { drawText, textWidth } from './font.js';
-import { farmerSprite, PLAYER_H, LOOK_COUNT } from './sprites.js';
-import { hallFloorTile, hallEdgeTile } from './hall.js';
+import { farmerSprite, figureSprite, lookPalette, PLAYER_H } from './sprites.js';
+import { hallFloorTile, hallEdgeTile, palmSprite, hallBenchSprite } from './hall.js';
 const cache = new Map();
 function sprite(key, w, h, draw, outline = null) {
   if (cache.has(key)) return cache.get(key);
   const [c, ctx] = makeCanvas(w, h); draw(pixelDrawer(ctx), ctx); if (outline === 'own') ownOutline(ctx, w, h); cache.set(key, c); return c;
 }
-// ---------- the wall and what hangs on it ----------
-const wallTile = (row, v) => sprite(`pcWall${row}${v % 2}`, 16, 16, P => { if (row === 0) { P.rect(0, 0, 16, 16, '#cfc9b6'); P.rect(0, 0, 16, 1, '#dad5c4'); P.px(v % 2 ? 4 : 11, 6, '#c4beab'); P.px(v % 2 ? 12 : 3, 12, '#c4beab'); } else { P.rect(0, 0, 16, 16, '#3f5f8a'); P.rect(0, 0, 16, 2, '#cfc9b6'); P.rect(0, 2, 16, 1, '#2f4a6e'); for (let y = 4; y < 16; y += 4) P.rect(0, y, 16, 1, '#35537a'); P.rect(v % 2 ? 8 : 0, 4, 1, 12, '#35537a'); P.rect(0, 15, 16, 1, '#24120a'); } });   // plaster above, blue tiles below
-const panes = (P, x, y, w, h, bars) => { P.rect(x, y, w, h, '#3a3a40'); P.rect(x + 1, y + 1, w - 2, h - 2, '#9cc7e8'); P.rect(x + 1, y + 1, w - 2, Math.floor(h / 3), '#bcd9ee'); P.rect(x + Math.floor(w / 2), y + 1, 1, h - 2, '#3a3a40'); P.rect(x + 1, y + Math.floor(h / 2), w - 2, 1, '#3a3a40'); if (bars) for (let k = x + 3; k < x + w - 2; k += 4) P.rect(k, y + 1, 1, h - 2, '#2a2a30'); };   // 686: the one window drawing, the door's panes and the cells' alike
-const yardDoor = () => sprite('pcYardDoor', 20, 32, P => { P.rect(0, 0, 20, 32, '#5a3a20'); P.rect(1, 1, 18, 30, '#8c5a2b'); panes(P, 3, 3, 14, 11, false); P.rect(3, 16, 14, 12, '#7a4e24'); P.rect(4, 17, 12, 1, '#a06a36'); P.rect(15, 20, 2, 2, '#c9a227'); }, 'own');
-const noticeBoard = () => sprite('pcBoard', 52, 26, (P, ctx) => { P.rect(0, 0, 52, 26, '#6b4a2a'); P.rect(2, 2, 48, 22, '#d9b98a'); P.rect(4, 4, 12, 9, '#f5e6c3'); P.rect(18, 6, 12, 9, '#ffffff'); P.rect(32, 4, 17, 9, '#f0d070'); P.rect(6, 15, 14, 7, '#ffffff'); P.px(9, 4, '#c0392b'); P.px(23, 6, '#c0392b'); P.px(37, 4, '#c0392b'); P.px(12, 15, '#c0392b'); drawText(ctx, 'WANTED', 5, 6, '#3b2314', 1, null); drawText(ctx, 'SLOW', 34, 6, '#3b2314', 1, null); }, 'own');
-const clockFace = () => sprite('pcClock', 22, 22, P => { P.disc(11, 11, 10, '#3b2314'); P.disc(11, 11, 9, '#f5e6c3'); for (const [x, y] of [[11, 3], [19, 11], [11, 19], [3, 11]]) P.px(x, y, '#3b2314'); }, 'own');
-const calendar = () => sprite('pcCal', 14, 18, (P, ctx) => { P.rect(0, 0, 14, 18, '#ffffff'); P.rect(0, 0, 14, 4, '#c0392b'); P.rect(1, 6, 12, 1, '#b8b0a0'); P.rect(1, 9, 12, 1, '#b8b0a0'); P.rect(1, 12, 12, 1, '#b8b0a0'); P.px(6, 0, '#5a3a20'); }, 'own');
-const policeSign = () => sprite('pcSign', 48, 10, (P, ctx) => { P.rect(0, 0, 48, 10, '#1f2f5a'); P.rect(1, 1, 46, 8, '#2f4a8a'); drawText(ctx, 'POLICE', 24 - textWidth('POLICE', 1) / 2, 2, '#ffffff', 1, null); }, 'own');
-const cellWindow = () => sprite('pcWindow', 16, 13, P => { panes(P, 0, 0, 16, 13, true); }, 'own');
-const lampWall = lit => sprite(`pcLamp${lit}`, 10, 8, P => { P.rect(4, 5, 2, 3, '#2a2a30'); P.rect(2, 1, 6, 4, lit ? '#ffe9a0' : '#9c9ca6'); P.rect(1, 4, 8, 1, '#2a2a30'); if (lit) P.px(5, 2, '#ffffff'); }, 'own');
-// ---------- the furniture, with their fronts ----------
-const counter = () => sprite('pcCounter', 96, 28, P => { P.rect(0, 0, 96, 6, '#b07a3e'); P.rect(0, 0, 96, 1, '#d2a060'); P.rect(0, 6, 96, 22, '#8c5a2b'); for (let x = 2; x < 96; x += 16) { P.rect(x, 9, 12, 16, '#7a4e24'); P.rect(x + 1, 10, 10, 1, '#a06a36'); } P.rect(0, 27, 96, 1, '#5a3a20'); P.rect(60, 1, 10, 4, '#f5f0e0'); P.rect(72, 1, 5, 4, '#3f5f8a'); P.rect(84, 1, 6, 4, '#c9a227'); P.rect(85, 0, 4, 1, '#e6c23a'); }, 'own');   // the top, the panelled front, papers, a stamp, a bell
-const flap = up => sprite(`pcFlap${up}`, 14, 28, P => { if (up) { P.rect(2, 0, 10, 6, '#b07a3e'); P.rect(2, 0, 10, 1, '#d2a060'); P.rect(6, 6, 2, 22, '#5a3a20'); } else { P.rect(0, 0, 14, 6, '#b07a3e'); P.rect(0, 0, 14, 1, '#d2a060'); P.rect(0, 6, 14, 22, '#8c5a2b'); P.rect(0, 27, 14, 1, '#5a3a20'); } }, 'own');
-const deskFront = () => sprite('pcDeskF', 44, 30, P => { P.rect(24, 0, 14, 7, '#2a2a30'); P.rect(25, 1, 12, 2, '#5c6273'); for (let k = 0; k < 4; k++) P.px(26 + k * 3, 4, '#c4bfb2'); P.rect(27, 0, 8, 1, '#f5f0e0'); P.rect(0, 7, 44, 5, '#b07a3e'); P.rect(0, 7, 44, 1, '#d2a060'); P.rect(0, 12, 44, 18, '#8c5a2b'); P.rect(3, 15, 10, 13, '#7a4e24'); P.rect(31, 15, 10, 13, '#7a4e24'); P.rect(16, 15, 12, 15, '#2a1a10'); P.rect(4, 19, 8, 1, '#a06a36'); P.rect(32, 19, 8, 1, '#a06a36'); P.rect(6, 8, 12, 3, '#f5f0e0'); }, 'own');   // 686: a typewriter standing on it, papers, the knee hole
-const cabinet = () => sprite('pcCabinet', 18, 34, P => { P.rect(0, 0, 18, 34, '#5c6273'); P.rect(0, 0, 18, 1, '#8b93a6'); P.rect(0, 33, 18, 1, '#3a3a40'); for (let y = 3; y < 32; y += 10) { P.rect(2, y, 14, 8, '#6a7284'); P.rect(2, y, 14, 1, '#8b93a6'); P.rect(7, y + 3, 4, 2, '#c4bfb2'); } }, 'own');
-const chair = () => sprite('pcChair', 14, 18, P => { P.rect(2, 0, 10, 10, '#6b4a2a'); P.rect(3, 1, 8, 8, '#8c5a2b'); P.rect(1, 10, 12, 4, '#6b4a2a'); P.rect(1, 14, 2, 4, '#4a3018'); P.rect(11, 14, 2, 4, '#4a3018'); }, 'own');
-const bench = () => sprite('pcBench', 48, 14, P => { P.rect(0, 0, 48, 5, '#8c5a2b'); P.rect(0, 0, 48, 1, '#b07a3e'); P.rect(0, 5, 48, 2, '#6b4a2a'); P.rect(3, 7, 4, 7, '#5a3a20'); P.rect(41, 7, 4, 7, '#5a3a20'); }, 'own');
+const BRASS = ['#c9a227', '#f0d470', '#8a6a18'], WOOD = ['#5a2e1a', '#6e3a20', '#3e1e10', '#874a2a'], IRON = ['#2a2a30', '#55576a', '#1a1a20'];
+// ---------- the walls ----------
+// row 0: cream painted brick; row 1: a dark green tiled dado under a brass rail, a skirting at the floor
+const wallTile = (row, v) => sprite(`pcWall${row}${v % 2}`, 16, 16, P => {
+  if (row === 0) { P.rect(0, 0, 16, 16, '#e3dcc6'); for (let y = 0; y < 16; y += 4) { P.rect(0, y, 16, 1, '#d2cab2'); const off = (y / 4 + v) % 2 ? 4 : 0; for (let x = off; x < 16; x += 8) P.rect(x, y + 1, 1, 3, '#d2cab2'); } P.px(3 + v * 5, 6, '#ece6d2'); }
+  else { P.rect(0, 0, 16, 2, BRASS[0]); P.rect(0, 0, 16, 1, BRASS[1]); P.rect(0, 2, 16, 12, '#2f5e46'); for (let y = 2; y < 14; y += 4) P.rect(0, y, 16, 1, '#27503b'); P.rect(v % 2 ? 8 : 0, 3, 1, 11, '#27503b'); P.rect(v % 2 ? 0 : 8, 7, 1, 7, '#27503b'); P.rect(2, 3, 5, 1, '#3a7054'); P.rect(0, 14, 16, 2, '#1e1410'); P.rect(0, 14, 16, 1, '#3a2a20'); }
+});
+const sideWall = v => sprite(`pcSide${v % 2}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#9a8f74'); P.rect(0, 0, 3, 16, '#b3a88a'); P.rect(13, 0, 3, 16, '#7d735e'); for (let y = v % 2 ? 4 : 0; y < 16; y += 8) P.rect(3, y, 10, 1, '#857a60'); });   // stone, a lit left face and a shaded right
+const lintel = () => sprite('pcLintel', 18, 8, P => { P.rect(0, 0, 18, 8, WOOD[2]); P.rect(0, 0, 18, 2, WOOD[3]); P.rect(1, 6, 16, 1, '#2a140a'); }, 'own');
+// ---------- on the wall ----------
+const officeWindow = () => sprite('pcOfficeWin', 24, 18, P => { P.rect(0, 0, 24, 18, '#5a3a20'); P.rect(2, 2, 20, 14, '#9cc7e8'); P.rect(2, 2, 20, 5, '#bcd9ee'); P.rect(11, 2, 2, 14, '#5a3a20'); P.rect(2, 8, 20, 2, '#5a3a20'); P.rect(4, 3, 3, 2, '#dfe9f2'); P.rect(0, 16, 24, 2, '#e3dcc6'); }, 'own');
+const cellWindow = () => sprite('pcCellWin', 16, 12, P => { P.rect(0, 0, 16, 12, IRON[0]); P.rect(1, 1, 14, 10, '#9cc7e8'); P.rect(1, 1, 14, 4, '#bcd9ee'); for (let x = 4; x < 15; x += 4) P.rect(x, 1, 1, 10, IRON[0]); P.rect(1, 6, 14, 1, IRON[0]); P.px(2, 2, '#dfe9f2'); }, 'own');
+const noticeBoard = () => sprite('pcBoard', 64, 30, (P, ctx) => { P.rect(0, 0, 64, 30, WOOD[0]); P.rect(2, 2, 60, 26, '#c9a26a'); for (let i = 0; i < 44; i++) P.px(3 + (i * 7) % 58, 3 + (i * 11) % 24, '#b8905a');
+  P.rect(4, 4, 26, 22, '#f5efdc'); drawText(ctx, 'WANTED', 5, 5, '#3b2314', 1, null); P.rect(11, 12, 12, 9, '#e8d9bf'); P.rect(14, 13, 6, 6, '#e8b88a'); P.rect(14, 12, 6, 2, '#2e2018'); P.px(15, 15, '#2a1f14'); P.px(18, 15, '#2a1f14'); P.rect(13, 19, 8, 2, '#4f72c4'); P.px(17, 4, '#c0392b');
+  P.rect(33, 5, 15, 11, '#f0d070'); drawText(ctx, 'SLOW', 34, 6, '#3b2314', 1, null); P.rect(34, 12, 13, 1, '#3b2314'); P.rect(34, 14, 9, 1, '#3b2314'); P.px(40, 5, '#c0392b');
+  P.rect(34, 18, 13, 9, '#ffffff'); for (let y = 20; y < 26; y += 2) P.rect(35, y, 11 - (y % 4), 1, '#b8b0a0'); P.px(40, 18, '#c0392b');
+  P.rect(50, 6, 11, 14, '#ffffff'); P.rect(51, 8, 9, 1, '#c0392b'); P.rect(51, 10, 9, 1, '#b8b0a0'); P.rect(51, 12, 9, 1, '#b8b0a0'); P.rect(51, 14, 6, 1, '#b8b0a0'); P.px(55, 6, '#c0392b'); }, 'own');
+const clockFace = () => sprite('pcClock', 12, 12, P => { P.disc(5, 5, 5, '#3b2314'); P.disc(5, 5, 4, '#f5e6c3'); for (const [x, y] of [[5, 2], [8, 5], [5, 8], [2, 5]]) P.px(x, y, '#3b2314'); }, 'own');
+const roster = () => sprite('pcRoster', 16, 20, (P, ctx) => { P.rect(0, 0, 16, 20, '#3b2314'); P.rect(1, 1, 14, 18, '#f5efdc'); P.rect(1, 1, 14, 4, '#3f5f8a'); for (let y = 7; y < 18; y += 3) { P.rect(2, y, 12, 1, '#b8b0a0'); P.rect(3 + (y % 2) * 4, y - 1, 3, 1, '#3b2314'); } P.rect(6, 1, 1, 18, '#b8b0a0'); }, 'own');
+const keyCabinet = keys => sprite(`pcKeys${keys}`, 16, 18, P => { P.rect(0, 0, 16, 18, WOOD[2]); P.rect(1, 1, 14, 16, WOOD[1]); P.rect(2, 2, 12, 14, '#2a1a10'); for (let k = 0; k < 3; k++) { const x = 4 + k * 4; P.px(x, 4, BRASS[2]); if (keys || k !== 1) { P.rect(x, 5, 1, 5, BRASS[0]); P.disc(x, 5, 1, BRASS[1]); P.px(x + 1, 9, BRASS[0]); } } P.rect(0, 0, 16, 1, WOOD[3]); }, 'own');   // three keys on hooks; the middle one gone when the officer carries it
+const lampWall = lit => sprite(`pcLamp${lit}`, 12, 10, P => { P.rect(5, 6, 2, 4, IRON[0]); P.rect(2, 0, 8, 6, lit ? '#ffe9a0' : '#c4bfb2'); P.rect(1, 5, 10, 1, IRON[0]); P.rect(3, 0, 6, 1, lit ? '#fff6d0' : '#dad5c4'); if (lit) P.rect(4, 2, 4, 2, '#ffffff'); }, 'own');
+const tally = () => sprite('pcTally', 12, 8, P => { for (let k = 0; k < 4; k++) P.rect(1 + k * 3, 0, 1, 8, '#8a8070'); for (let k = 0; k < 8; k++) P.px(k + 1, 7 - k, '#8a8070'); });
+// ---------- the office furniture ----------
+// the front desk: a panelled mahogany counter with a brass rail, a glass screen with an opening in the middle, a bell, a blotter, a ledger, a lamp
+const frontDesk = () => sprite('pcDesk', 112, 44, P => {
+  for (const [a, b] of [[6, 44], [68, 106]]) { P.rect(a, 0, b - a, 12, 'rgba(190,215,235,0.55)'); P.rect(a, 0, b - a, 1, IRON[1]); P.rect(a, 0, 1, 12, IRON[1]); P.rect(b - 1, 0, 1, 12, IRON[1]); P.rect(a + 3, 2, 2, 6, 'rgba(255,255,255,0.45)'); }   // the glass screen, open in the middle
+  P.rect(0, 12, 112, 3, BRASS[0]); P.rect(0, 12, 112, 1, BRASS[1]); P.rect(0, 15, 112, 4, WOOD[3]); P.rect(0, 19, 112, 25, WOOD[1]);
+  for (let x = 3; x < 112; x += 18) { P.rect(x, 22, 14, 18, WOOD[0]); P.rect(x + 1, 23, 12, 1, WOOD[3]); P.rect(x + 1, 39, 12, 1, WOOD[2]); } P.rect(0, 43, 112, 1, WOOD[2]);
+  P.rect(14, 9, 14, 6, '#f5efdc'); P.rect(15, 10, 12, 1, '#b8b0a0'); P.rect(15, 12, 9, 1, '#b8b0a0');   // the blotter
+  P.rect(76, 8, 12, 7, '#7a2a22'); P.rect(77, 9, 10, 1, '#a0412f'); P.rect(78, 11, 8, 1, BRASS[0]);   // the ledger
+  P.rect(96, 9, 6, 6, BRASS[0]); P.rect(97, 8, 4, 1, BRASS[1]); P.px(99, 7, BRASS[2]);   // the bell
+  P.rect(32, 2, 8, 6, '#2f5e46'); P.rect(33, 1, 6, 1, '#3a7054'); P.rect(35, 8, 2, 6, IRON[0]); P.rect(33, 4, 6, 2, '#e8f0d8');   // the desk lamp, lit
+}, 'own');
+const coatStand = () => sprite('pcCoat', 12, 36, P => { P.rect(5, 0, 2, 36, WOOD[2]); P.rect(2, 33, 8, 3, WOOD[0]); P.rect(1, 2, 10, 1, WOOD[2]); P.rect(3, 4, 7, 16, '#1f2f5a'); P.rect(3, 4, 7, 1, '#2f4a8a'); P.rect(6, 6, 1, 12, '#14203f'); P.px(8, 8, '#c4bfb2'); P.px(8, 12, '#c4bfb2'); P.rect(0, 0, 5, 2, '#1f2f5a'); P.rect(0, 2, 6, 1, '#14203f'); }, 'own');
+const cabinet = () => sprite('pcCabinet', 18, 34, P => { P.rect(0, 0, 18, 34, '#5c6273'); P.rect(0, 0, 18, 1, '#8b93a6'); P.rect(0, 33, 18, 1, '#3a3a40'); P.rect(0, 1, 1, 33, '#6a7284'); for (let y = 3; y < 32; y += 10) { P.rect(2, y, 14, 8, '#6a7284'); P.rect(2, y, 14, 1, '#8b93a6'); P.rect(7, y + 3, 4, 2, '#c4bfb2'); P.rect(3, y + 1, 5, 1, '#f5efdc'); } }, 'own');
+const sideTable = () => sprite('pcSideTable', 20, 16, P => { P.rect(0, 4, 20, 3, WOOD[3]); P.rect(0, 4, 20, 1, '#a06a36'); P.rect(1, 7, 2, 9, WOOD[2]); P.rect(17, 7, 2, 9, WOOD[2]); P.rect(6, 0, 7, 5, '#8b93a6'); P.rect(7, 0, 5, 1, '#c4bfb2'); P.px(13, 2, '#8b93a6'); P.px(5, 1, '#8b93a6'); P.rect(8, 2, 3, 1, '#5c6273'); }, 'own');   // a kettle on it
+const radiator = () => sprite('pcRadiator', 28, 14, P => { P.rect(0, 0, 28, 14, '#c4bfb2'); for (let x = 1; x < 28; x += 3) P.rect(x, 1, 1, 12, '#a9a398'); P.rect(0, 0, 28, 1, '#dad5c4'); P.rect(0, 13, 28, 1, '#8a8478'); P.rect(2, 13, 2, 1, '#5c6273'); P.rect(24, 13, 2, 1, '#5c6273'); }, 'own');
+const mat = () => sprite('pcMat', 24, 10, P => { P.rect(0, 0, 24, 10, '#7a4e24'); P.rect(1, 1, 22, 8, '#a06a36'); for (let y = 2; y < 9; y += 2) P.rect(2, y, 20, 1, '#8c5a2b'); }, 'own');
+const frontDoor = () => sprite('pcFrontDoor', 26, 16, P => { P.rect(0, 0, 26, 16, WOOD[2]); for (const x of [1, 14]) { P.rect(x, 1, 11, 15, WOOD[1]); P.rect(x + 2, 3, 7, 5, '#9cc7e8'); P.rect(x + 2, 3, 7, 2, '#bcd9ee'); P.rect(x + 2, 10, 7, 4, WOOD[0]); } P.px(11, 10, BRASS[0]); P.px(14, 10, BRASS[0]); }, 'own');
+// ---------- the cells ----------
+// the bars: a wall of them two tiles tall standing on the corridor's edge; a top and a bottom rail; posts every four pixels, each with a lit edge
+const barWall = (w, gapX = -1, gapW = 0) => sprite(`pcBarWall${w}${gapX}`, w, 34, P => { const inGap = x => gapX >= 0 && x >= gapX && x < gapX + gapW; for (let x = 1; x < w; x += 4) { if (inGap(x)) continue; P.rect(x, 0, 2, 32, IRON[0]); P.rect(x, 0, 1, 32, IRON[1]); } for (const [y, hh] of [[1, 2], [29, 2]]) { for (let x = 0; x < w; x++) if (!inGap(x)) { P.rect(x, y, 1, hh, IRON[0]); P.px(x, y, IRON[1]); } } for (let x = 0; x < w; x++) if (!inGap(x)) P.rect(x, 32, 1, 2, 'rgba(0,0,0,0.25)'); });
+const barDoor = open => sprite(`pcBarDoor${open}`, 18, 34, P => { if (open) { P.rect(0, 0, 3, 32, IRON[0]); P.rect(0, 0, 1, 32, IRON[1]); P.rect(0, 15, 3, 3, BRASS[0]); return; } P.rect(0, 0, 18, 32, 'rgba(0,0,0,0)'); P.rect(0, 0, 2, 32, IRON[0]); P.rect(16, 0, 2, 32, IRON[0]); for (let x = 4; x < 16; x += 4) { P.rect(x, 2, 2, 28, IRON[0]); P.rect(x, 2, 1, 28, IRON[1]); } P.rect(0, 0, 18, 2, IRON[0]); P.rect(0, 30, 18, 2, IRON[0]); P.rect(0, 15, 18, 2, IRON[0]); P.rect(13, 13, 4, 6, BRASS[0]); P.px(14, 15, IRON[2]); P.rect(0, 4, 2, 3, BRASS[2]); P.rect(0, 25, 2, 3, BRASS[2]); P.rect(0, 32, 18, 2, 'rgba(0,0,0,0.25)'); });
+const bunk = () => sprite('pcBunk', 46, 24, P => { P.rect(0, 2, 46, 14, WOOD[0]); P.rect(1, 3, 44, 12, '#d8cfb8'); P.rect(1, 3, 44, 1, '#efe8d6'); P.rect(1, 7, 30, 8, '#6a7284'); P.rect(1, 7, 30, 1, '#8b93a6'); P.rect(1, 14, 30, 1, '#5c6273'); P.rect(33, 5, 11, 7, '#f5efdc'); P.rect(34, 6, 9, 1, '#ffffff'); P.rect(0, 16, 46, 2, WOOD[2]); P.rect(1, 18, 3, 6, WOOD[2]); P.rect(42, 18, 3, 6, WOOD[2]); P.rect(0, 0, 2, 16, WOOD[1]); P.rect(44, 0, 2, 16, WOOD[1]); }, 'own');   // the frame, a mattress, a grey blanket, a pillow at the right
+const sleeper = (skin, hair, hat) => sprite(`pcSleep${skin}${hair}${hat}`, 46, 16, P => { P.rect(2, 4, 30, 9, '#6a7284'); P.rect(2, 4, 30, 1, '#8b93a6'); P.rect(6, 7, 10, 3, '#5c6273'); P.rect(20, 8, 8, 3, '#5c6273'); P.rect(33, 6, 8, 6, skin); P.rect(34, 5, 7, 2, hair); P.rect(40, 7, 1, 3, hair); P.px(36, 9, '#2a1f14'); P.rect(43, 1, 3, 4, hat); P.rect(42, 4, 5, 1, hat); }, 'own');   // under the blanket, head on the pillow, the hat on the post
 const bucket = () => sprite('pcBucket', 10, 10, P => { P.rect(1, 2, 8, 8, '#8b93a6'); P.rect(0, 2, 10, 1, '#c4bfb2'); P.rect(2, 3, 6, 1, '#3f5f8a'); P.rect(1, 9, 8, 1, '#5c6273'); P.rect(4, 0, 1, 2, '#5c6273'); P.rect(5, 0, 1, 2, '#5c6273'); }, 'own');
-const partition = v => sprite(`pcPartition${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#7d735e'); P.rect(0, 0, 2, 16, '#91876f'); P.rect(14, 0, 2, 16, '#5e5646'); for (let y = v % 2 ? 4 : 0; y < 16; y += 8) P.rect(2, y, 12, 1, '#6a614e'); });   // 686: a stone wall a tile thick between the office and the cells, with its lit left face
-const lintel = () => sprite('pcLintel', 16, 6, P => { P.rect(0, 0, 16, 6, '#5a3a20'); P.rect(0, 0, 16, 1, '#8c5a2b'); P.rect(1, 5, 14, 1, '#3a2010'); }, 'own');
-// the bars: a panel the full height from the ceiling to the corridor's floor, a gap where the door goes; the door, shut or swung open
-const barsPanel = (w, gapX, gapW) => sprite(`pcBars${w}${gapX}${gapW}`, w, 96, P => { for (let x = 1; x < w; x += 5) { if (gapX >= 0 && x >= gapX && x < gapX + gapW) continue; P.rect(x, 0, 2, 96, '#2a2a30'); P.rect(x, 0, 1, 96, '#55576a'); } P.rect(0, 2, w, 2, '#2a2a30'); P.rect(0, 90, w, 2, '#2a2a30'); if (gapX >= 0) { P.rect(0, 2, gapX, 1, '#55576a'); P.rect(gapX + gapW, 2, w - gapX - gapW, 1, '#55576a'); } });
-const cellDoor = open => sprite(`pcCellDoor${open}`, 20, 96, P => { if (open) { P.rect(0, 0, 4, 96, '#2a2a30'); P.rect(0, 0, 1, 96, '#55576a'); P.rect(1, 40, 2, 6, '#c9a227'); } else { for (let x = 1; x < 20; x += 5) { P.rect(x, 0, 2, 96, '#2a2a30'); P.rect(x, 0, 1, 96, '#55576a'); } P.rect(0, 2, 20, 2, '#2a2a30'); P.rect(0, 46, 20, 2, '#2a2a30'); P.rect(0, 90, 20, 2, '#2a2a30'); P.rect(16, 42, 3, 6, '#c9a227'); } });
-// the officer: the farmer's own sprite with a cap over the hat
-const copCap = dir => sprite(`pcCap${dir}`, 16, 6, P => { P.rect(2, 2, 12, 3, '#1f2f5a'); P.rect(3, 1, 10, 1, '#1f2f5a'); P.rect(dir === 'left' ? 0 : dir === 'right' ? 10 : 1, 4, dir === 'down' || dir === 'up' ? 14 : 6, 2, '#14203f'); if (dir === 'down') P.rect(7, 2, 2, 2, '#f0c040'); });
+const tinCup = () => sprite('pcCup', 6, 5, P => { P.rect(0, 0, 5, 5, '#c4bfb2'); P.rect(0, 0, 5, 1, '#dad5c4'); P.px(5, 2, '#a9a398'); P.rect(1, 1, 3, 1, '#8b93a6'); }, 'own');
+// the officer: the farmer figure in uniform, a cap with a badge, a dark tunic with silver buttons
+const copSprite = (look, dir, frame, pose) => { const L = lookPalette(look); return figureSprite({ ...L, hat: '#1f2f5a', hatDark: '#14203f', band: '#f0c040', hatStyle: 'cap', shirt: '#2f4a8a', shirtDark: '#1f3560', knit: null, bib: '#1f2f5a', bibDark: '#14203f', strap: '#c4bfb2', boots: '#1a1a20', bootsDark: '#0e0e14' }, `cop${look}`, dir, frame, pose); };
+export const POLICE_SHEET = { wall0: () => wallTile(0, 0), wall1: () => wallTile(1, 0), sideWall: () => sideWall(0), lintel, officeWindow, cellWindow, noticeBoard, clockFace, roster, keyCabinet: () => keyCabinet(1), lampWall: () => lampWall(1), tally, frontDesk, coatStand, cabinet, sideTable, radiator, mat, frontDoor, barWall: () => barWall(80), barDoor: () => barDoor(0), barDoorOpen: () => barDoor(1), bunk, sleeper: () => sleeper('#f1c7a1', '#6b4423', '#d9a84e'), bucket, tinCup, cop: () => copSprite(0, 'down', 0, 'idle') };
 // ---------- the map (tiles) and the beats ----------
-export const ROOM = { W: 34, wallRows: 2, floorRows: 8, counterX: 4, counterW: 6, flapX: 10, deskX: 11.3, cabinetX: 14.1, partX: 15.5, cells: [[17, 22.3], [22.3, 27.6], [27.6, 33]], doorCell: 1, barsY: 6, benchY: 2.2, doorway: [4.3, 7.6] };   // 686: the doorway's rows in the partition
-const P = { door: [2.6, 3.4], counter: [7, 4.7], behind: [7.3, 3.0], flap: [10.4, 4.7], flapIn: [10.4, 3.0], corr: [7, 7.3], cellDoor: [24.95, 7.3], cellIn: [24.95, 5.1], bench: [24.95, 3.5], copWait: [23.3, 7.4] };
+export const ROOM = { W: 36, H: 12, partX: 17.5, doorway: [2, 9.6], deskX: 4, deskW: 7, cells: [[19, 24], [24.5, 29.5], [30, 35]], doorCell: 1, barsY: 6, bunkY: 2.3, keysX: 13.2 };
+const P = { door: [2.6, 10.6], counter: [7.5, 5.6], behind: [7.5, 3.5], deskEnd: [11.6, 5.6], deskEndIn: [11.6, 3.5], keys: [13.2, 3.5], corr: [7.5, 7.7], cellDoor: [27, 7.7], cellIn: [27, 5.3], bunk: [27, 3.9], copWait: [25.4, 7.8] };
 function along(path, k) { let L = 0; const segs = []; for (let i = 1; i < path.length; i++) { const d = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); segs.push(d); L += d; } let s = Math.max(0, Math.min(1, k)) * L;
   for (let i = 1; i < path.length; i++) { const d = segs[i - 1]; if (s <= d || i === path.length - 1) { const f = d ? Math.min(1, s / d) : 1, a = path[i - 1], b = path[i], dx = b[0] - a[0], dy = b[1] - a[1]; return { x: a[0] + dx * f, y: a[1] + dy * f, dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), moving: k > 0 && k < 1 }; } s -= d; } return { x: path[0][0], y: path[0][1], dir: 'down', moving: false }; }
 const len = path => { let L = 0; for (let i = 1; i < path.length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); return L; };
-const SPEED = 4.5;   // tiles a second
+const SPEED = 5;   // tiles a second
 export function jailPose(J) {
   const ph = J.phase, t = J.t || 0, walk = (path, t0 = 0, dur = null) => along(path, (t - t0) / (dur || len(path) / SPEED));
-  const inYou = [P.door, [P.door[0] + 1.2, P.counter[1]], P.counter], inCop = [[P.door[0] + 0.8, P.door[1]], [P.flap[0], P.flap[1]], P.flapIn, P.behind];
-  const toCell = [P.counter, P.corr, P.cellDoor, P.cellIn, P.bench], copToCell = [P.behind, P.flapIn, P.flap, [P.flap[0], P.corr[1]], P.copWait];
-  const back = [...toCell].reverse(), copBack = [...copToCell].reverse(), out = [P.counter, [P.door[0] + 1.2, P.counter[1]], P.door];
+  const inYou = [P.door, [P.door[0], P.counter[1] + 1.2], P.counter], inCop = [[P.door[0] + 0.9, P.door[1]], [P.deskEnd[0], P.deskEnd[1]], P.deskEndIn, P.behind];
+  const toCell = [P.counter, P.corr, P.cellDoor, P.cellIn, P.bunk], copToCell = [P.behind, P.keys, P.deskEndIn, P.deskEnd, [P.deskEnd[0], P.corr[1]], P.copWait];
+  const back = [...toCell].reverse(), copBack = [P.copWait, [P.deskEnd[0], P.corr[1]], P.deskEnd, P.deskEndIn, P.keys, P.behind], out = [P.counter, [P.door[0], P.counter[1] + 1.2], P.door];
   const still = (p, dir) => ({ x: p[0], y: p[1], dir, moving: false });
-  let you, cop, door = 'shut', card = null;
-  if (ph === 'book') { you = walk(inYou, 0.2); if (!you.moving && t > 0.2) you = still(P.counter, 'up'); cop = walk(inCop, 0.2); if (!cop.moving && t > 0.2) cop = still(P.behind, 'down'); card = t > 1.6 ? 'charge' : null; }
-  else if (ph === 'tocell') { const k = t / (len(toCell) / SPEED); you = along(toCell, k); if (k >= 1) you = { ...still(P.bench, 'down'), sitting: true }; cop = walk(copToCell); if (!cop.moving && t > 0.1) cop = still(P.copWait, 'right'); door = you.y < P.cellIn[1] + 0.2 && k >= 1 ? 'shut' : 'open'; }
-  else if (ph === 'cell' || ph === 'wait' || ph === 'night') { you = { ...still(P.bench, 'down'), sitting: true, lying: ph === 'night' }; cop = still(P.behind, 'down'); card = ph === 'cell' ? 'clock' : ph === 'wait' ? 'wait' : null; }
-  else if (ph === 'back') { const t1 = 0.3; cop = t < t1 ? still(P.copWait, 'right') : walk(copBack, t1); if (!cop.moving && t > t1 + 0.1) cop = still(P.behind, 'down'); you = t < t1 ? { ...still(P.bench, 'down'), sitting: true } : walk(back, t1); if (!you.moving && t > t1 + 0.1) you = still(P.counter, 'up'); door = t >= t1 ? 'open' : 'shut'; }   // the officer came down while you sat
+  let you, cop, door = 'shut', card = null, keys = 1;
+  if (ph === 'book') { you = walk(inYou, 0.2); if (!you.moving && t > 0.2) you = still(P.counter, 'up'); cop = walk(inCop, 0.2); if (!cop.moving && t > 0.2) cop = still(P.behind, 'down'); card = t > 1.8 ? 'charge' : null; }
+  else if (ph === 'tocell') { const k = t / (len(toCell) / SPEED); you = along(toCell, k); if (k >= 1) you = { ...still(P.bunk, 'down'), sitting: true }; cop = walk(copToCell); if (!cop.moving && t > 0.1) cop = still(P.copWait, 'right'); keys = cop.x > P.keys[0] - 0.3 && cop.x < P.keys[0] + 0.3 && cop.y < 4 ? 1 : 0; door = k >= 1 ? 'shut' : 'open'; }
+  else if (ph === 'cell' || ph === 'wait' || ph === 'night') { you = { ...still(P.bunk, 'down'), sitting: true, lying: ph === 'night' }; cop = still(P.behind, 'down'); door = 'shut'; card = ph === 'cell' ? 'clock' : ph === 'wait' ? 'wait' : null; }
+  else if (ph === 'back') { const t1 = 0.3; cop = t < t1 ? still(P.copWait, 'right') : walk(copBack, t1); if (!cop.moving && t > t1 + 0.1) cop = still(P.behind, 'down'); keys = cop.moving ? 0 : 1; you = t < t1 ? { ...still(P.bunk, 'down'), sitting: true } : walk(back, t1); if (!you.moving && t > t1 + 0.1) you = still(P.counter, 'up'); door = t >= t1 ? 'open' : 'shut'; }
   else if (ph === 'desk') { you = still(P.counter, 'up'); cop = still(P.behind, 'down'); door = 'open'; }
-  else if (ph === 'out') { you = walk(out, 0, 1.8); if (t > 1.8) you = still(P.door, 'up'); cop = still(P.behind, 'down'); door = 'open'; }
-  else if (ph === 'morning') { const t1 = 0.4; cop = t < 1.2 ? still(P.copWait, 'right') : walk(copBack, 1.2); if (!cop.moving && t > 1.3) cop = still(P.behind, 'down'); const yp = [P.bench, P.cellIn, P.cellDoor, P.corr, [P.door[0] + 1.2, P.counter[1]], P.door]; you = t < t1 ? { ...still(P.bench, 'down'), sitting: true } : walk(yp, t1); if (!you.moving && t > t1 + 0.1) you = still(P.door, 'up'); door = t >= t1 ? 'open' : 'shut'; card = 'morning'; }
+  else if (ph === 'out') { you = walk(out, 0, 1.8); if (t > 1.8) you = still(P.door, 'down'); cop = still(P.behind, 'down'); door = 'open'; }
+  else if (ph === 'morning') { const t1 = 0.4; cop = t < 1.2 ? still(P.copWait, 'right') : walk(copBack, 1.2); if (!cop.moving && t > 1.3) cop = still(P.behind, 'down'); keys = cop.moving ? 0 : 1; const yp = [P.bunk, P.cellIn, P.cellDoor, P.corr, [P.door[0], P.counter[1] + 1.2], P.door]; you = t < t1 ? { ...still(P.bunk, 'down'), sitting: true } : walk(yp, t1); if (!you.moving && t > t1 + 0.1) you = still(P.door, 'down'); door = t >= t1 ? 'open' : 'shut'; card = 'morning'; }
   else { you = still(P.counter, 'up'); cop = still(P.behind, 'down'); }
-  return { you, cop, door, card };
+  return { you, cop, door, card, keys };
 }
 function panel(ctx, x, y, w, h, u) { const R = (a, b, c, d, e) => { ctx.fillStyle = e; ctx.fillRect(Math.round(a), Math.round(b), Math.round(c), Math.round(d)); }; R(x + 2 * u, y + 2 * u, w, h, 'rgba(0,0,0,0.25)'); R(x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u, '#3b2314'); R(x - u, y - u, w + 2 * u, h + 2 * u, '#8c5a2b'); R(x, y, w, h, '#3b2314'); R(x + u, y + u, w - 2 * u, h - 2 * u, '#f5e6c3'); }
 const label = (ctx, s, cx, y, sc, col = '#3b2314') => drawText(ctx, s, Math.round(cx - textWidth(s, sc) / 2), y, col, sc, null);
 // J: the jail state; now: ms; look: your farmer's look; info: { hours, why, bail, line, dark, fadeIn }
 export function drawPolice(ctx, vw, vh, J, now, look, info = {}) {
-  const u = Math.max(2, Math.round(vw / 330)), T = 16 * u, sc = Math.max(1, Math.round(u / 2)), pose = jailPose(J), { W, wallRows } = ROOM, H = Math.max(wallRows + ROOM.floorRows + 1, Math.ceil(vh / T));   // 686: the floor runs to the view's bottom
-  const viewW = vw / T, camX = Math.max(0, Math.min(W - viewW, (pose.you?.x ?? 7) - viewW / 2)), oy = 0;
+  const u = Math.max(2, Math.round(vw / 330)), T = 16 * u, sc = Math.max(1, Math.round(u / 2)), pose = jailPose(J), { W } = ROOM, H = Math.max(ROOM.H, Math.ceil(vh / T));
+  const viewW = vw / T, camX = Math.max(0, Math.min(W - viewW, (pose.you?.x ?? 7) - viewW / 2));
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
-  const sx = x => Math.round((x - camX) * T), sy = y => oy + Math.round(y * T), img = (im, x, y, k = u) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * k, im.height * k);
+  const sx = x => Math.round((x - camX) * T), sy = y => Math.round(y * T), img = (im, x, y, k = u) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * k, im.height * k);
   ctx.imageSmoothingEnabled = false; R(0, 0, vw, vh, '#0d0e16');
   const x0 = Math.max(0, Math.floor(camX)), x1 = Math.min(W, Math.ceil(camX + viewW) + 1);
-  // the room: the wall rows, the floor, the edges; the partition's column
-  for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) img(y < wallRows && x > 0 && x < W - 1 ? wallTile(y, x) : x === 0 || x === W - 1 || y === H - 1 ? hallEdgeTile(x + y) : hallFloorTile(x, y), sx(x), sy(y));
-  for (let y = 0; y < H - 1; y++) { if (y < wallRows) { img(wallTile(y, 0), sx(0), sy(y)); img(wallTile(y, 1), sx(W - 1), sy(y)); } else { img(partition(y), sx(0), sy(y)); ctx.save(); ctx.translate(sx(W) , 0); ctx.scale(-1, 1); img(partition(y), 0, sy(y)); ctx.restore(); } }   // 686: the side walls: plaster above, stone below with a face
-  for (let y = 0; y < H - 1; y++) { if (y >= ROOM.doorway[0] - 0.5 && y < ROOM.doorway[1]) continue; img(y < wallRows ? wallTile(y, 1) : partition(y), sx(ROOM.partX) - 8 * u, sy(y)); } img(lintel(), sx(ROOM.partX) - 8 * u, sy(ROOM.doorway[0] - 0.5) - 6 * u);   // the partition, a doorway through it with a lintel
-  // on the wall: the door to the yard, the sign over it, the board, the clock with the hour, the calendar, a lamp, the cells' windows
-  img(yardDoor(), sx(P.door[0]) - 10 * u, sy(0) + 0); img(policeSign(), sx(P.door[0]) - 24 * u, sy(0) + u); img(noticeBoard(), sx(4.2), sy(0.15)); img(calendar(), sx(14.3), sy(0.1)); img(lampWall(info.dark > 0.2 ? 1 : 0), sx(7.5), sy(0.05));
-  { const im = clockFace(), cx = sx(9) + 11 * u, cy = sy(0.1) + 11 * u; img(im, cx - 11 * u, cy - 11 * u); const h = info.hours ?? 12, ah = ((h % 12) / 12) * Math.PI * 2 - Math.PI / 2, am = (h % 1) * Math.PI * 2 - Math.PI / 2; for (let k = 0; k <= 4; k++) R(cx + Math.cos(ah) * k * u - u / 2, cy + Math.sin(ah) * k * u - u / 2, u, u, '#3b2314'); for (let k = 0; k <= 6; k++) R(cx + Math.cos(am) * k * u - u / 2, cy + Math.sin(am) * k * u - u / 2, u, u, '#3b2314'); }
-  for (const [c0, c1] of ROOM.cells) img(cellWindow(), sx((c0 + c1) / 2) - 8 * u, sy(0.2));
-  // 686: everything on the floor goes in one list and is drawn by its foot line, so a person behind the counter stands behind it
-  // and one in a cell sits behind the bars; the chair's back shows over the desk
-  const L = [];
-  const put = (y, fn) => L.push({ y, fn });
-  put(1.95, () => img(chair(), sx(ROOM.deskX) + 14 * u, sy(1.2))); put(3.5, () => img(deskFront(), sx(ROOM.deskX), sy(1.6))); put(3.0, () => img(cabinet(), sx(ROOM.cabinetX), sy(0.9)));
-  const flapUp = pose.cop?.moving && Math.abs(pose.cop.x - P.flap[0]) < 0.6; put(4.65, () => { img(counter(), sx(ROOM.counterX), sy(2.9)); img(flap(flapUp ? 1 : 0), sx(ROOM.flapX), sy(2.9)); });
-  for (const [c0, c1] of ROOM.cells) { put(ROOM.benchY + 0.85, () => img(bench(), sx((c0 + c1) / 2) - 24 * u, sy(ROOM.benchY))); put(3.25, () => img(bucket(), sx(c1) - 14 * u, sy(2.6))); }
-  for (const [i, [c0, c1]] of ROOM.cells.entries()) put(ROOM.barsY, () => { const w = Math.round((c1 - c0) * 16), gapX = i === ROOM.doorCell ? Math.round(w / 2) - 10 : -1; img(barsPanel(w, gapX, 20), sx(c0), sy(ROOM.barsY) - 96 * u); if (i === ROOM.doorCell) img(cellDoor(pose.door === 'open' ? 1 : 0), sx(c0) + gapX * u, sy(ROOM.barsY) - 96 * u); });
-  // the people: standing and walking as the farm draws them; sitting is the top of the sprite on the bench; lying is the sprite along it
-  const person = (p, cop) => { if (!p) return; const dir = p.dir || 'down', frame = p.moving ? Math.floor(now / 140) % 4 : 0, im = farmerSprite(cop ? (look + 3) % LOOK_COUNT : look, dir, frame, p.moving ? 'walk' : 'idle'), x = sx(p.x) - 8 * u;
-    if (p.lying) { const bx = sx(p.x), by = sy(ROOM.benchY) + 3 * u; ctx.save(); ctx.translate(bx, by); ctx.rotate(-Math.PI / 2); ctx.drawImage(im, -8 * u, -PLAYER_H * u / 2, 16 * u, PLAYER_H * u); ctx.restore(); return; }   // along the bench, the head to the left
-    if (p.sitting) { const top = Math.round(PLAYER_H * 0.62), y = sy(ROOM.benchY) - (top - 2) * u; ctx.drawImage(im, 0, 0, 16, top, x, y, 16 * u, top * u); if (cop) img(copCap(dir), x, y); return; }
-    const y = sy(p.y) - PLAYER_H * u; R(x + 3 * u, sy(p.y) - 2 * u, 10 * u, 3 * u, 'rgba(20,15,10,0.25)'); img(im, x, y); if (cop) img(copCap(dir), x, y); };
-  for (const [p, c] of [[pose.you, false], [pose.cop, true]]) if (p) put(p.sitting || p.lying ? ROOM.benchY + 0.8 : p.y, () => person(p, c));
+  // the room: the wall's two rows, the floor, the front edge; the side walls; the partition with its doorway and lintel
+  for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) img(y < 2 && x > 0 && x < W - 1 ? wallTile(y, x) : y === H - 1 ? hallEdgeTile(x + y) : x === 0 || x === W - 1 ? sideWall(y) : hallFloorTile(x, y), sx(x), sy(y));
+  for (let y = 0; y < H - 1; y++) { if (y >= ROOM.doorway[0] && y < ROOM.doorway[1]) continue; img(y < 2 ? wallTile(y, 1) : sideWall(y), sx(ROOM.partX) - 8 * u, sy(y)); } img(lintel(), sx(ROOM.partX) - 9 * u, sy(ROOM.doorway[0]) - 8 * u);
+  for (const [i, [c0, c1]] of ROOM.cells.entries()) { if (i) for (let y = 0; y < H - 1; y++) img(y < 2 ? wallTile(y, 0) : sideWall(y), sx(c0) - 8 * u, sy(y)); void c1; }   // the stone walls between the cells
+  // on the wall: the office window with the radiator under it, the notice board, the clock, the roster, the key cabinet, the lamp, the cells' windows, the tally
+  img(officeWindow(), sx(1.4), sy(0.1)); img(radiator(), sx(1.3), sy(1.95)); img(noticeBoard(), sx(3.6), sy(0.15)); img(clockFace(), sx(7.6), sy(0.2)); img(lampWall(info.dark > 0.2 ? 1 : 0), sx(9.2), sy(0.1)); img(roster(), sx(11.6), sy(0.25)); img(keyCabinet(pose.keys), sx(ROOM.keysX), sy(0.35));
+  { const im = clockFace(), cx = sx(7.6) + 6 * u, cy = sy(0.2) + 6 * u, h = info.hours ?? 12, ah = ((h % 12) / 12) * Math.PI * 2 - Math.PI / 2, am = (h % 1) * Math.PI * 2 - Math.PI / 2; void im; for (let k = 0; k <= 2; k++) R(cx + Math.cos(ah) * k * u - u / 2, cy + Math.sin(ah) * k * u - u / 2, u, u, '#3b2314'); for (let k = 0; k <= 3; k++) R(cx + Math.cos(am) * k * u - u / 2, cy + Math.sin(am) * k * u - u / 2, u, u, '#3b2314'); }
+  for (const [i, [c0, c1]] of ROOM.cells.entries()) { img(cellWindow(), sx((c0 + c1) / 2) - 8 * u, sy(0.15)); if (i === ROOM.doorCell) img(tally(), sx(c0) + 6 * u, sy(1.25)); }
+  // the day's light from the windows on the floor
+  if (!info.dark) { const shaft = (x, y, w, h, a) => { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `rgba(255,245,210,${a})`); g.addColorStop(1, 'rgba(255,245,210,0)'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h); }; shaft(sx(1.2), sy(2), 2.2 * T, 2.2 * T, 0.18); for (const [c0, c1] of ROOM.cells) shaft(sx((c0 + c1) / 2) - 1.2 * T, sy(2), 2.4 * T, 2.2 * T, 0.16); }
+  // everything on the floor in one list, drawn by its foot line
+  const L = []; const put = (y, fn) => L.push({ y, fn });
+  put(2.5, () => img(coatStand(), sx(10.2), sy(0.35))); put(3.0, () => img(cabinet(), sx(15.6), sy(0.9))); put(2.9, () => img(sideTable(), sx(14.0), sy(1.95))); put(2.95, () => img(palmSprite(), sx(16.1), sy(1.2)));
+  put(5.3, () => img(frontDesk(), sx(ROOM.deskX), sy(2.6)));
+  put(9.0, () => img(hallBenchSprite(), sx(1.3), sy(8.3))); put(10.9, () => { img(frontDoor(), sx(P.door[0]) - 13 * u, sy(H - 1) - 2 * u); }); put(10.2, () => img(mat(), sx(P.door[0]) - 12 * u, sy(9.75)));
+  for (const [i, [c0, c1]] of ROOM.cells.entries()) { const cx = (c0 + c1) / 2; put(ROOM.bunkY + 1.4, () => img(bunk(), sx(cx) - 23 * u, sy(ROOM.bunkY))); put(3.6, () => img(bucket(), sx(c1) - 14 * u, sy(2.95))); put(3.2, () => img(tinCup(), sx(c0) + 5 * u, sy(2.9))); void i; }
+  for (const [c0, c1] of ROOM.cells) put(ROOM.barsY, () => { const w = Math.round((c1 - c0) * 16), dx = Math.round(w / 2) - 9; img(barWall(w, dx, 18), sx(c0), sy(ROOM.barsY) - 32 * u); });
+  // the people: standing and walking as the farm draws them; sitting on the bunk's edge, legs in front of the frame; asleep under the blanket
+  const person = (p, cop) => { if (!p) return; const dir = p.dir || 'down', frame = p.moving ? Math.floor(now / 140) % 4 : 0, im = cop ? copSprite((look + 3) % 8, dir, frame, p.moving ? 'walk' : 'idle') : farmerSprite(look, dir, frame, p.moving ? 'walk' : 'idle'), x = sx(p.x) - 8 * u;
+    if (p.lying) { const C = lookPalette(look); img(sleeper(C.skin, C.hair, C.hat || '#d9a84e'), sx(p.x) - 23 * u, sy(ROOM.bunkY) + 2 * u); return; }
+    if (p.sitting) { const top = 15, y = sy(ROOM.bunkY) + 5 * u - top * u + 2 * u; ctx.drawImage(im, 0, 2, 16, top, x, y, 16 * u, top * u); R(x + 5 * u, y + top * u, 2 * u, 4 * u, '#4a6fa5'); R(x + 9 * u, y + top * u, 2 * u, 4 * u, '#4a6fa5'); R(x + 5 * u, y + top * u + 4 * u, 2 * u, 2 * u, '#4a3220'); R(x + 9 * u, y + top * u + 4 * u, 2 * u, 2 * u, '#4a3220'); return; }
+    const y = sy(p.y) - PLAYER_H * u; R(x + 3 * u, sy(p.y) - 2 * u, 10 * u, 3 * u, 'rgba(20,15,10,0.25)'); img(im, x, y); };
+  for (const [p, c] of [[pose.you, false], [pose.cop, true]]) if (p) put(p.lying ? ROOM.bunkY + 1.45 : p.sitting ? ROOM.bunkY + 1.5 : p.y, () => person(p, c));
+  // the cell doors stand in front of whoever is inside and behind whoever is in the corridor
+  for (const [i, [c0, c1]] of ROOM.cells.entries()) { const w = Math.round((c1 - c0) * 16), dx = Math.round(w / 2) - 9; put(ROOM.barsY + 0.02, () => img(barDoor(i === ROOM.doorCell && pose.door === 'open' ? 1 : 0), sx(c0) + dx * u, sy(ROOM.barsY) - 32 * u)); }
   L.sort((a, b) => a.y - b.y); for (const e of L) e.fn();
-  // the night: the dark, the office's lamp and the windows the only light, the cells darkest; the morning's wash
-  if (info.dark) { R(0, 0, vw, vh, `rgba(8,10,38,${info.dark.toFixed(2)})`); const glow = (x, y, w, h, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(w, h)); g.addColorStop(0, `rgba(255,230,160,${a})`); g.addColorStop(1, 'rgba(255,230,160,0)'); ctx.fillStyle = g; ctx.fillRect(x - w, y - h, 2 * w, 2 * h); };
-    glow(sx(7.5) + 5 * u, sy(0.4), 4 * T, 3 * T, (info.dark * 0.5).toFixed(2)); for (const [c0, c1] of ROOM.cells) { const g = ctx.createLinearGradient(0, sy(1.2), 0, sy(4.5)); g.addColorStop(0, `rgba(200,215,255,${(info.dark * 0.22).toFixed(2)})`); g.addColorStop(1, 'rgba(200,215,255,0)'); ctx.fillStyle = g; ctx.fillRect(sx((c0 + c1) / 2) - 12 * u, sy(1.2), 24 * u, 3.3 * T); } }
+  // the night: the dark; the office lamp's glow; each window's moonlight slanting onto its cell's floor; the cells darkest
+  if (info.dark) { R(0, 0, vw, vh, `rgba(8,10,38,${info.dark.toFixed(2)})`); R(sx(ROOM.partX), 0, vw, vh, `rgba(4,6,24,${(info.dark * 0.35).toFixed(2)})`);
+    { const x = sx(9.2) + 6 * u, y = sy(0.4); const g = ctx.createRadialGradient(x, y, 0, x, y, 3.2 * T); g.addColorStop(0, `rgba(255,225,150,${(info.dark * 0.55).toFixed(2)})`); g.addColorStop(1, 'rgba(255,225,150,0)'); ctx.fillStyle = g; ctx.fillRect(x - 3.2 * T, y - 3.2 * T, 6.4 * T, 6.4 * T); }
+    for (const [c0, c1] of ROOM.cells) { const cx = sx((c0 + c1) / 2); ctx.save(); ctx.beginPath(); ctx.moveTo(cx - 8 * u, sy(1)); ctx.lineTo(cx + 8 * u, sy(1)); ctx.lineTo(cx + 22 * u, sy(5.6)); ctx.lineTo(cx - 10 * u, sy(5.6)); ctx.closePath(); const g = ctx.createLinearGradient(0, sy(1), 0, sy(5.6)); g.addColorStop(0, `rgba(190,205,255,${(info.dark * 0.3).toFixed(2)})`); g.addColorStop(1, 'rgba(190,205,255,0.02)'); ctx.fillStyle = g; ctx.fill(); ctx.restore(); } }
   if (info.fadeIn > 0) R(0, 0, vw, vh, `rgba(0,0,0,${info.fadeIn.toFixed(2)})`);
-  // the words, in the HUD's panels, over the wall above whoever speaks
-  // 686: the words on one line along the bottom, as the station has its status, never over the room
+  // the words on one line along the bottom, as the station has its status
   const card = pose.card, hrs = info.hours ?? 12, hh = Math.floor(((hrs % 24) + 24) % 24), mm = Math.floor((hrs % 1) * 60 / 10) * 10, clock = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   const line = card === 'charge' ? `CHARGED: ${(info.why || '').toUpperCase()} · BAIL $${(info.bail || 0).toLocaleString('en-US')} · TWO HOURS IN THE CELLS` : card === 'clock' ? `IN THE CELLS · ${clock} · ${(info.why || '').toUpperCase()}` : card === 'wait' ? `WAITING FOR MORNING · ${clock} · THE NIGHT PASSES WHEN THE OTHERS GO TO BED` : card === 'morning' ? `MORNING: FREE TO GO${info.line ? ' · ' + info.line : ''}` : null;
   if (line) { const w = textWidth(line, sc) + 10 * u, h = 5 * sc + 4 * u, px = Math.round(vw / 2 - w / 2), py = vh - h - 4 * u; panel(ctx, px, py, w, h, u); label(ctx, line, vw / 2, py + 2 * u, sc, card === 'charge' || card === 'morning' ? '#c62828' : '#3b2314'); }
