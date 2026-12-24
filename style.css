@@ -1165,3 +1165,18 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 /* Build 649: the book from a panel and from a hover card */
 #panel-101 { min-height: 22px; width: auto; padding: 0 8px; font-size: 8px; margin-left: auto; margin-right: 6px; } #panel-101 ~ #panel-how { margin-left: 0; }   /* 654: at the right, beside the ? (Cillian: a random spot, a random name) */
 .pc-hint { margin-top: 6px; padding-top: 4px; border-top: 2px dotted #c9a97a; color: #8a6a44; font-size: 7px; }
+
+/* Build 676: the goods waybill as a panel */
+.wb-head { display: flex; justify-content: space-between; } .wb-head.on { color: var(--ink); } .wb-head.done span:last-child { color: #3f7a1f; }
+.wb-crates { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.wb-crate { position: relative; width: 60px; height: 66px; background: #e4cf9f; border: 2px solid #3b2314; box-shadow: inset 2px 2px 0 #c9a86c, 2px 2px 0 #3b2314; cursor: pointer; }
+.wb-crate:hover { background: #f6e7bf; } .wb-crate canvas { position: absolute; left: 6px; top: 2px; width: 48px; height: 48px; image-rendering: pixelated; pointer-events: none; }
+.wb-crate .wb-cap { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 6px; text-align: center; color: #6f5a3e; white-space: nowrap; overflow: hidden; }
+.wb-crate.ticked { cursor: default; } .wb-crate.ticked canvas { opacity: .55; } .wb-crate.ticked::after { content: ''; position: absolute; left: 22px; top: 12px; width: 12px; height: 26px; border: solid #3f7a1f; border-width: 0 6px 6px 0; transform: rotate(45deg); }
+.wb-tally { font-size: 14px; letter-spacing: 2px; color: #3b2314; }
+.wb-sign { display: block; width: 320px; max-width: 100%; height: 80px; background: #fffbe8; border: 2px solid #3b2314; margin: 6px 0; cursor: crosshair; touch-action: none; opacity: .6; } .wb-sign.on { opacity: 1; box-shadow: 0 0 0 3px #f6c453; }
+.wb-line { font-size: 12px; letter-spacing: 1px; padding: 8px 0 6px; border-bottom: 2px solid #3b2314; margin: 6px 0; opacity: .6; } .wb-line.on { opacity: 1; } .wb-line .done { color: #1d1d1d; } .wb-line .todo { color: #c9bfae; } .wb-line .cursor { color: #3b2314; animation: wbcur 0.8s steps(2) infinite; } .wb-line.bad { background: rgba(201,74,46,.28); }
+.wb-stamp { position: absolute; right: 30px; bottom: 26px; transform: rotate(-12deg); border: 5px solid #c62828; color: #c62828; font-size: 26px; padding: 8px 16px; letter-spacing: 2px; opacity: .92; animation: wbstamp .25s ease-out; pointer-events: none; }
+@keyframes wbstamp { from { transform: rotate(-12deg) scale(2.2); opacity: 0; } to { transform: rotate(-12deg) scale(1); opacity: .92; } }
+@keyframes wbcur { to { opacity: 0; } }
+#panel-box { position: relative; }   /* Build 676: the waybill stamp sits in the panel */

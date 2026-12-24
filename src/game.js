@@ -259,7 +259,7 @@ export class Game {
       if (this.kcut) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.endKitchenCut(); } return; }   // Build 243
       if (this.trainCut) { if ([' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.trainCut.skip = true; } return; }   // Build 386
       if (this.podium) { if ([' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.podium.skip = true; } return; }   // Build 542
-      if (this.station) { if (this.station.paper && !this.ui.openPanel) { e.preventDefault(); this.paperKey(e); return; } if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // Build 376: the station takes the mouse (Build 377: the waybill the keys)
+      if (this.station) { if (this.station.paper) { if (k === 'escape') { this.ui.closePanel(); return; } e.preventDefault(); this.paperKey(e); return; } if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // 676: the waybill panel takes the keys; Escape puts it down   // Build 376: the station takes the mouse (Build 377: the waybill the keys)
       if (this.jail) { if (['cell', 'morning'].includes(this.jail.phase) && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
       if (this.race) { if (k === ' ') { e.preventDefault(); this.racePush = true; } else if (k === 'escape' && this.race.result) this.endRace(); return; }   // Build 479: in a race, space pushes
       if (this.drive) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); } return; }   // Build 374: on the road, only the wheel and the pedals
@@ -489,7 +489,9 @@ export class Game {
     const events = this.coop?.together ? [] : S.advance(s, dt);   // Build 381: in co-op the clock is the host's, run in runBehind
     if (events.some(e => e.type === 'sleep')) { const V = S.freightVehicle(s); if (V) delete V.at; this.station = null; this.sound.play('passout'); for (const e of events) if (e.type === 'sleep') this.ui.openMorning(e.report); this.ui.toast('You fell asleep at the station: someone drove you and the vehicle home.'); this.save(); return; }
     const tin = ST.trainIn(s), F = ST.ensureFreight(s);
-    if (St.paper) { const P = St.paper; if (!tin) { St.paper = null; this.ui.toast('The train left before the waybill was done.'); } else if (P.next && performance.now() > P.next) { P.next = 0; P.step = P.step === 'count' ? 'sign' : 'type'; } else if (P.step === 'stamp') { P.stampT += dt; if (!P.thud && P.stampT > 0.2) { P.thud = true; this.sound.play('stamp'); } if (P.stampT > 1.1) { const r = ST.fileWaybill(s, P.upTo); if (this.coop?.visiting) this.runOut({ a: 'file', upTo: P.upTo }); else this.coop?.markDirty(); St.paper = null; this.ui.toastRes(r); this.save(); } } }   // Build 377
+    if (St.paper) { const P = St.paper; if (!tin) { St.paper = null; this.ui.toast('The train left before the waybill was done.'); } else if (P.next && performance.now() > P.next) { P.next = 0; P.step = P.step === 'count' ? 'sign' : 'type'; P.rev++; } else if (P.step === 'stamp') { P.stampT += dt; if (!P.thud && P.stampT > 0.2) { P.thud = true; this.sound.play('stamp'); } if (P.stampT > 1.1) { const r = ST.fileWaybill(s, P.upTo); if (this.coop?.visiting) this.runOut({ a: 'file', upTo: P.upTo }); else this.coop?.markDirty(); St.paper = null; this.ui.toastRes(r); this.save(); } }
+      if (St.paper && this.ui.openPanel?.key === 'waybill' && P.shown !== P.rev) this.ui.openWaybill(P); }   // Build 377 (676: the panel follows the state)
+    if (!St.paper && this.ui.openPanel?.key === 'waybill') this.ui.closePanel();
     if (F.last?.id !== St.lastSeen) { St.lastSeen = F.last?.id; St.anim = { kind: 'out', t: 0, crates: F.last.crates }; this.ui.toast(ST.lastTrainWords(F.last)); this.sound.play('coin'); }
     else if (!tin && St.trainSeen) St.anim = { kind: 'out', t: 0, crates: 0 };
     if (tin && !St.trainSeen) St.anim = { kind: 'in', t: 0 };
@@ -515,8 +517,8 @@ export class Game {
   // type the goods line; the office stamps it and those crates go with the train
   openWaybill() {
     const s = this.state, F = ST.ensureFreight(s), upTo = F.wagons.length, n = upTo - F.filed; if (n <= 0) return;
-    this.station.paper = { step: 'count', upTo, crates: F.wagons.slice(F.filed).map(c => ({ sp: (c.items || []).find(it => s.species[it.species])?.species || null, ticked: false })), ink: [], inkLen: 0, typed: 0, target: ST.waybillLine(s, n), no: ST.waybillNo(s), day: F.wagonDay ?? S.dayOf(s), hits: null, down: false, next: 0, stampT: 0 };
-    this.sound.play('card');
+    this.station.paper = { step: 'count', upTo, crates: F.wagons.slice(F.filed).map(c => ({ sp: (c.items || []).find(it => s.species[it.species])?.species || null, ticked: false })), ink: [], inkLen: 0, typed: 0, target: ST.waybillLine(s, n), no: ST.waybillNo(s), day: F.wagonDay ?? S.dayOf(s), hits: null, down: false, next: 0, stampT: 0, rev: 0, shown: -1 };
+    this.sound.play('card'); this.ui.openWaybill(this.station.paper);   // Build 676: a panel, not the canvas
   }
   paperHit(P) { const m = this.mouse, H = P.hits, inR = r => r && m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h; return { close: inR(H?.close), crate: (H?.crates || []).find(inR), sign: inR(H?.sign) ? H.sign : null }; }
   paperDown() {
@@ -539,7 +541,8 @@ export class Game {
     const P = this.station.paper, k = e.key; if (k === 'Escape') { this.station.paper = null; this.sound.play('close'); return; }
     if (P.step !== 'type' || P.next || k.length !== 1) return;
     if (k.toUpperCase() === P.target[P.typed]) { P.typed++; this.sound.play('typeKey'); if (P.typed >= P.target.length) { P.step = 'stamp'; P.stampT = 0; } }
-    else { P.bad = performance.now(); this.sound.play('typeBad'); }
+    else { P.bad = performance.now(); this.sound.play('typeBad'); setTimeout(() => { if (this.station?.paper === P) { P.rev++; } }, 270); }
+    P.rev++;
   }
   stationView(now) {
     const s = this.state, St = this.station, F = ST.ensureFreight(s), V = S.freightVehicle(s), TS = ST.trainSize(s), TC = CONFIG.freight.train, tin = ST.trainIn(s), q = ST.trainQuote(s);
@@ -1680,7 +1683,7 @@ export class Game {
     if (this.podium) { const P = this.podium, cap = drawPodium(this.ctx, this.vw, this.vh, P.t, P.c, P.guest ? P.c.owner : this.state.player.name, P.guest ? (P.c.ownerLook ?? 0) : null); if (cap !== P.cap) { P.cap = cap; this.ui.caption(cap); } return; }   // Build 542
     if (this.trainCut) { const C = this.trainCut, TS = CONFIG.freight.train.sizes[0], k = Math.min(1, C.t / 4), e = 1 - (1 - k) * (1 - k), TC = CONFIG.freight.train;   // Build 386: the railway's opening: a loaded goods train pulls in
       drawStation(this.ctx, this.vw, this.vh, now, { scene: true, vanSlots: 6, vanCrates: 0, yard: 0, yardMax: TS.wagons * TS.per, wagons: TS.wagons * TS.per, wagonBins: new Array(TS.wagons * TS.per).fill(true), wagonsN: TS.wagons, per: TS.per, trainX: (1 - e) * this.vw, next: ST.nextTrains(this.state, 3), hours: `${ST.hourWords(TC.arrive)}-${ST.hourWords(TC.depart)}`, clock: 'THE RAILWAY', status: 'Goods trains, from the station down the road', look: playerLook(), fly: [], tip: this.cutVote === 'train' ? 'Waiting for the others to skip' : C.t < 4.5 ? 'The goods line at the station opens to farms' : 'The freight bay is in the catalogue: load up and drive your crates here' }); return; }
-    if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = this.station.paper; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
+    if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = null; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
     if (this.jail) { const J = this.jail; if (J.phase === 'morning') { const R = J.report?.released; return drawCell(this.ctx, this.vw, this.vh, J.t, CONFIG.time.wakeHour + Math.min(1, J.t / 4.5) * 0.5, playerLook(), R?.kept ? `They kept ${R.kept} crate${R.kept === 1 ? '' : 's'} (${formatMoney(R.worth)}) for the bail` : 'Your vehicle waits outside', 'MORNING: FREE TO GO'); } if (J.phase === 'wait') return drawCell(this.ctx, this.vw, this.vh, J.t, S.hourOf(this.state) + (this.state.minutes % 60) / 60, playerLook(), 'The others are at home: the night passes when they go to bed', 'WAITING FOR MORNING'); return J.phase === 'cell' || J.phase === 'night' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
     if (this.drive) { const D = this.drive; return drawRoad(this.ctx, this.vw, this.vh, D.d, now, { T, load: D.load, slots: D.slots, caught: D.caught, hint: D.ride ? `Riding along with ${D.by}` : D.d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' }); }   // Build 374
     const ctx = this.ctx, s = this.state, w = s.world;

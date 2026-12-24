@@ -20,7 +20,7 @@ import { catalog, placeOrder, cancelOrder, roles, seedSpecies, bankItems, kitche
 import { loanRate, bankRate, pct, ensureBank, bondRate, bondValue, longRate, rateGap, gapWord, bondSellValue, sellBond, creditOf, creditWord, loanCap } from './bank.js';
 import * as EX from './stocks.js';
 import * as CZ from './casino.js';
-import { hotbarRects, paperIcon } from './render/hud.js';
+import { hotbarRects, paperIcon, itemSprite } from './render/hud.js';   // Build 676: the waybill's crate cards
 import { whIcon, whColdIcon, whReeferIcon, whCraneIcon, whRollerIcon } from './render/warehouse.js';
 import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon } from './render/sprites.js';
 import { CHAPTERS, entries as guideEntries, find as guideFind, panelLink, tileLink } from './guide.js';   // Build 646: Farm 101 (649: the links to it)   // Build 414, 620: the twin, 632: the tree's icon
@@ -972,6 +972,39 @@ export class UI {
     }, 'freightbay');
   }
   // Build 376: the station office: the timetable, the price rule, what is on the train and in the yard, the last train
+  // Build 676: the goods waybill as a panel (it was drawn on the canvas, Build 377): the crates as cards to tick, a box to sign in,
+  // the goods line to type, the FILED stamp. The state P lives in game.station.paper and the game's loop steps it; this is the view
+  openWaybill(P) {
+    const s = this.state, g = this.game, F = ST.ensureFreight(s), TS = ST.trainSize(s), step = ['count', 'sign', 'type', 'stamp'].indexOf(P.step), counted = P.crates.filter(c => c.ticked).length;
+    if (this.openPanel?.key === 'waybill') this.onClosePanel = null;   // a re-render is not a closing: the sheet stays in hand
+    this.show(`Goods waybill No. ${P.no}`, body => {
+      body.appendChild(el('div', 'pc-note', `Farm to city · day ${P.day} · ${esc(TS.name)} train. The train takes only crates on a filed waybill: count them, sign, type the goods line, and the office stamps it.`));
+      const head = (k, text, on, done) => { const h = el('div', 'pc-sec wb-head' + (done ? ' done' : on ? ' on' : '')); h.innerHTML = `<span>${k}. ${text}</span><span>${done ? 'done' : on ? 'now' : ''}</span>`; body.appendChild(h); };
+      head(1, 'Count the crates: click each one', step === 0, step > 0);
+      const grid = el('div', 'wb-crates');
+      P.crates.forEach((c, i) => { const card = el('div', 'wb-crate' + (c.ticked ? ' ticked' : '')), cv = el('canvas'); cv.width = 48; cv.height = 48; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(crateSprite(0, true, 0), 4, 10, 40, 32);
+        const sp = c.sp && s.species[c.sp], im = sp ? itemSprite({ kind: 'crop', species: c.sp, qty: 1 }, s.species) : null; if (im) x.drawImage(im, 12, 4, 24, 24); card.appendChild(cv);
+        card.appendChild(el('div', 'wb-cap', sp ? esc(sp.name) : 'crate')); card.title = sp ? `A crate of ${sp.name}` : 'A crate';
+        card.onclick = () => { if (P.step !== 'count' || c.ticked || P.next) return; c.ticked = true; card.classList.add('ticked'); g.sound.play('pencil'); if (P.crates.every(k => k.ticked)) P.next = performance.now() + 450; P.rev = (P.rev || 0) + 1; this.openWaybill(P); };
+        grid.appendChild(card); });
+      body.appendChild(grid);
+      { const marks = []; for (let k = 0; k < counted; k++) marks.push(k % 5 === 4 ? '|' : '|'); body.appendChild(el('div', 'pc-row', `<span class="wb-tally">${Array.from({ length: Math.ceil(counted / 5) }, (_, gI) => marks.slice(gI * 5, gI * 5 + 5).join('')).join(' ')}</span><span>${counted} of ${P.crates.length} counted</span>`)); }
+      head(2, 'Sign here', step === 1, step > 1);
+      const cv = el('canvas', 'wb-sign' + (step === 1 ? ' on' : '')); cv.width = 320; cv.height = 80; body.appendChild(cv);
+      const ink = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.fillStyle = '#7a6a58'; x.fillRect(12, 60, 296, 2); x.font = '10px "Press Start 2P", monospace'; x.fillText('X', 14, 54); x.strokeStyle = '#1e2a6b'; x.lineWidth = 3; x.lineCap = 'round'; x.lineJoin = 'round'; for (const st of P.ink) { x.beginPath(); st.forEach(([a, b], k) => { const X = a * cv.width, Y = b * cv.height; if (k) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.stroke(); } }; ink();
+      const at = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+      cv.onpointerdown = e => { if (P.step !== 'sign' || P.next) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); P.down = true; P.ink.push([at(e)]); ink(); };
+      cv.onpointermove = e => { if (!P.down || P.step !== 'sign' || P.next) return; const st = P.ink[P.ink.length - 1], pt = at(e), last = st[st.length - 1]; if (last) { const d = Math.hypot((pt[0] - last[0]) * cv.width, (pt[1] - last[1]) * cv.height); if (d < 2) return; P.inkLen += d; if (Math.random() < 0.3) g.sound.play('pencil'); } st.push(pt); ink(); };
+      cv.onpointerup = cv.onpointercancel = () => { if (!P.down) return; P.down = false; if (P.step === 'sign' && !P.next) { const xs = P.ink.flat().map(p => p[0]); if (P.inkLen > 140 && xs.length && Math.max(...xs) - Math.min(...xs) > 0.3) P.next = performance.now() + 500; } };
+      if (step === 1) body.appendChild(el('div', 'pc-note', 'Hold the mouse and write your name in the box: it wants a real scrawl, not a dot.'));
+      head(3, 'Type the goods', step === 2, step > 2);
+      const line = el('div', 'wb-line' + (step === 2 ? ' on' : '') + (P.bad && performance.now() - P.bad < 260 ? ' bad' : '')); line.innerHTML = `<span class="done">${esc(P.target.slice(0, P.typed))}</span><span class="cursor">${step === 2 ? '_' : ''}</span><span class="todo">${esc(P.target.slice(P.typed + (step === 2 ? 0 : 0)))}</span>`; body.appendChild(line);
+      if (step === 2) body.appendChild(el('div', 'pc-note', 'Type the line on the form, letter by letter. A wrong key flashes red.'));
+      if (P.step === 'stamp') body.appendChild(el('div', 'wb-stamp', 'FILED'));
+    }, 'waybill');
+    this.onClosePanel = () => { if (g.station?.paper === P) { g.station.paper = null; } };
+    P.shown = P.rev || 0;
+  }
   openStationOffice() {   // Build 675: the paperwork first, the day's train as bars, the timetable, the takings, the way home (Cillian: clearer, the planned paperwork up front)
     const s = this.state, g = this.game, TC = CONFIG.freight.train, TS = ST.trainSize(s), F = ST.ensureFreight(s), q = ST.trainQuote(s), hours = `${ST.hourWords(TC.arrive)} to ${ST.hourWords(TC.depart)}`, tin = ST.trainIn(s), unfiled = tin ? ST.unfiled(s) : 0, slots = ST.trainSlots(s), yardMax = ST.yardMax(s);
     const bar = (parent, n, max, col) => { const b = el('div', 'pc-bar'); const f = el('div'); f.style.width = `${max ? Math.round(100 * Math.min(1, n / max)) : 0}%`; f.style.background = col; b.appendChild(f); parent.appendChild(b); };

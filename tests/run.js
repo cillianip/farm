@@ -5511,6 +5511,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 676: the waybill as a panel: cards to tick, a signing box, the typed line, the stamp; the game keeps the state', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  for (const k of ['  openWaybill(P) {', "el('div', 'wb-crate' + (c.ticked ? ' ticked' : ''))", "el('canvas', 'wb-sign' + (step === 1 ? ' on' : ''))", "if (P.inkLen > 140 && xs.length && Math.max(...xs) - Math.min(...xs) > 0.3) P.next = performance.now() + 500;", "if (P.step === 'stamp') body.appendChild(el('div', 'wb-stamp', 'FILED'));", "if (this.openPanel?.key === 'waybill') this.onClosePanel = null;"]) assert.ok(ui.includes(k), k);
+  for (const k of ["this.sound.play('card'); this.ui.openWaybill(this.station.paper);", "if (St.paper && this.ui.openPanel?.key === 'waybill' && P.shown !== P.rev) this.ui.openWaybill(P);", "if (!St.paper && this.ui.openPanel?.key === 'waybill') this.ui.closePanel();", "const P = null; if (P) P.hits = drawWaybill("]) assert.ok(game.includes(k), k);
+  assert.ok(css.includes('.wb-crate.ticked::after') && css.includes('@keyframes wbstamp') && css.includes('#panel-box { position: relative; }'), 'the styles');
+});
 await test('Build 674: crates at the farm size at the station; the office panel: the waybill first, bars, the takings, the way home', async () => {
   const fs = await import('node:fs'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(st.includes('const cu = 2, sw2 = 40 * cu + 6 * u') && st.includes('const rows = 4, colW = 20 * cu + u, perW = Math.max(1, Math.floor((48 * tu - 4 * u) / colW)), perWagon = perW * rows') && !st.includes('coalStage'), 'one small crate size, sixteen a wagon, no coal stage');   /* 675 */
