@@ -119,9 +119,9 @@ export function stationLayout(vw, vh, V) {
   const rows = Math.floor(vh / T), platY = (rows - 3) * T, railY = platY + T, G = platY - 2 * u;   // the yard's floor line is the platform's top
   const sx = Math.round(0.3 * T), sw = 112 * u, roadY = T, roadH = 3 * T, truckW = A.w * u, truckX = Math.round(vw * 0.3), vB = roadY + roadH - 4 * u;   // the road along the top ends where the vehicle stands
   const padX = sx + sw + Math.round(0.4 * T), padR = vw - Math.round(2.8 * T), padY = roadY + roadH + Math.round(0.4 * T), padB = G - 2 * u, stacks = Math.max(1, Math.ceil((V.yardMax || 4) / 4));   // the yard's pad: a stack of four to every four crates the yard can hold
-  let cu = u, cols, prow; for (;; cu--) { const sw2 = 40 * cu + 6 * u, sh = 27 * cu + 4 * u; cols = Math.max(1, Math.floor((padR - padX - 8 * u) / sw2)); prow = Math.max(1, Math.floor((padB - padY - 8 * u) / sh)); if (cols * prow >= stacks || cu <= 2) break; } cols = Math.min(cols, stacks, Math.ceil(Math.sqrt(stacks)));   // a slot is a stack of four plus a margin of 2u; the slots in a near-square block
+  const cu = u, sw2 = 40 * cu + 6 * u, cols = Math.max(1, Math.floor((padR - padX - 8 * u) / sw2)), prow = Math.max(1, Math.floor((padB - padY - 8 * u) / (27 * cu + 4 * u))), slots = Math.max(1, Math.min(stacks, cols * prow)), perSlot = Math.min(12, 2 * Math.ceil(Math.ceil((V.yardMax || 4) / slots) / 2));   // 674: the farm's crate size, whatever the count; the slots that fit, the stacks growing taller when the yard holds more
   const tu = u;   // 671: one scale in the scene; a long train's wagons run off the left edge
-  return { u, T, G, platY, railY, sx, sw, roadY, roadH, truckX, truckW, vB, padX, padR, padY, padB, stacks, cu: Math.max(2, cu), cols, tu, A, rows };
+  return { u, T, G, platY, railY, sx, sw, roadY, roadH, truckX, truckW, vB, padX, padR, padY, padB, stacks: slots, perSlot, cu, cols: Math.min(cols, slots, Math.ceil(Math.sqrt(slots))), tu, A, rows };
 }
 export function drawStation(ctx, vw, vh, now, V) {
   const R = box(ctx), L = stationLayout(vw, vh, V), { u, T, G, platY, railY } = L, hits = [], sc = Math.max(1, Math.round(u / 2)); ctx.imageSmoothingEnabled = false;
@@ -150,7 +150,7 @@ export function drawStation(ctx, vw, vh, now, V) {
   const slotAt = b => [L.padX + 4 * u + (b % L.cols) * stW, L.padY + 4 * u + Math.floor(b / L.cols) * stH], stackAt = b => { const [x, y] = slotAt(b); return [x + stW / 2, y + 2 * u + 17 * cu]; };   // the stack is centred in its slot: two wide (40cu + 2u) and 27cu tall
   for (let b = 0; b < L.stacks; b++) { const [x, y] = slotAt(b); R(x, y, stW, stH, '#cfc7b4'); R(x, y, stW, u, '#d9d1be'); R(x + stW - u, y, u, stH, '#b3aa96'); R(x, y + stH - u, stW, u, '#b3aa96'); for (let i = 0; i < 5; i++) R(x + 3 * u + ((i * 37 + b * 11) % (stW - 6 * u)), y + 3 * u + ((i * 23 + b * 7) % (stH - 6 * u)), u, u, '#c4bca8');   // one slab to a slot, so the seams are the slot lines
     R(x + 2 * u, y + 2 * u, stW - 4 * u, u, '#e9e6dc'); R(x + 2 * u, y + stH - 3 * u, stW - 4 * u, u, '#e9e6dc'); R(x + 2 * u, y + 2 * u, u, stH - 4 * u, '#e9e6dc'); R(x + stW - 3 * u, y + 2 * u, u, stH - 4 * u, '#e9e6dc'); }   // the painted line inside each slab
-  for (let i = 0; i < V.yard; i++) { const b = Math.floor(i / 4), k = i % 4, [cx, cy] = stackAt(b), im = crateSprite(0, true, V.yardBins?.[i] ? 2 : 0), w = 20 * cu, col = k % 2, row = Math.floor(k / 2); img(im, cx - w - u + col * (w + 2 * u), cy - (row + 1) * 11 * cu - (im.height - 16) * cu + 5 * cu, cu); }
+  for (let i = 0; i < V.yard; i++) { const b = Math.floor(i / L.perSlot) % L.stacks, k = i % L.perSlot, [cx, cy] = stackAt(b), im = crateSprite(0, true, V.yardBins?.[i] ? 2 : 0), w = 20 * cu, col = k % 2, row = Math.floor(k / 2); img(im, cx - w - u + col * (w + 2 * u), cy - (row + 1) * 11 * cu - (im.height - 16) * cu + 5 * cu, cu); }   // a slot holds its share of the yard, two wide and as high as it must
   hits.push({ id: 'yard', x: L.padX, y: L.padY, w: padW, h: padH });
   if (V.crane) { const kx = L.padX + padW - Math.round(1.2 * T), top = L.padY + 4 * u - 68 * u, swing = V.craneBusy ? Math.sin(now / 140) * 6 * u : 0;   // behind the pad, the jib out over it: the sprite mirrored
     ctx.save(); ctx.translate(kx + 22 * u, 0); ctx.scale(-1, 1); img(craneSprite(), -22 * u, top); ctx.restore();
@@ -170,20 +170,20 @@ export function drawStation(ctx, vw, vh, now, V) {
   if (V.trainX != null) {
     const tu = L.tu, base = railY + 13 * u, nose = vw - Math.round(0.5 * T) - V.trainX, loco = locoSprite(), wag = wagonSprite();
     ctx.save(); ctx.translate(nose, 0); ctx.scale(-1, 1); img(loco, 0, base - 40 * tu, tu); ctx.restore();
-    const deck0 = nose - 64 * tu - 4 * tu, deckEnd = deck0 - V.wagonsN * 48 * tu; let x = deck0;   // the wagons back to back, one long deck; a long train's end runs off the left edge
-    for (let w = 0; w < V.wagonsN && x > -48 * tu; w++) { x -= 48 * tu; img(wag, x, base - 20 * tu, tu); }
-    // the load, laid from the engine end at the yard's crate size: two rows high, three on the liner, so every crate the train takes is in view
-    const rows = cu >= 4 ? 2 : 4, colW = 20 * cu + u, perW = Math.max(1, Math.floor((48 * tu - 4 * u) / colW)), perWagon = perW * rows, floorY = base - 14 * tu;   // 672: wagon by wagon, the columns aligned inside each; more rows on the bigger trains so the load stays in view
-    const crateAt2 = i => { const w = Math.floor(i / perWagon), k = i % perWagon, wx = deck0 - (w + 1) * 48 * tu + 3 * u; return [wx + Math.floor(k / rows) * colW, floorY - (k % rows) * 11 * cu]; };
+    const deck0 = nose - 64 * tu - 4 * tu; let x = deck0;   // the wagons back to back behind the engine
+    // the load, laid from the engine end at the yard's crate size: two rows high on the short train, four on the long ones; the train has as many wagons as its full load needs (673: not the game's count, which is four a wagon)
+    const rows = 2, colW = 20 * cu + u, perW = 2, perWagon = V.per || 4, floorY = base - 14 * tu, wagonsDrawn = V.wagonsN;   // 674: four a wagon, two wide and two high, the game's count; a long train's wagons run off the left edge
+    for (let w = 0; w < wagonsDrawn && x > -48 * tu; w++) { x -= 48 * tu; img(wag, x, base - 20 * tu, tu); }   // 672: wagon by wagon, the columns aligned inside each; more rows on the bigger trains so the load stays in view
+    const crateAt2 = i => { const w = Math.floor(i / perWagon), k = i % perWagon, wx = deck0 - (w + 1) * 48 * tu + 3 * u; return [wx + (k % perW) * colW, floorY - Math.floor(k / perW) * 11 * cu]; }; void rows;
     for (let i = 0; i < V.wagons; i++) { const im = crateSprite(0, true, V.wagonBins?.[i] ? 2 : 0), [cx2, fy] = crateAt2(i); img(im, cx2, fy - im.height * cu + 2 * cu, cu); }
-    if (!V.trainX) hits.push({ id: 'train', x: Math.max(0, deckEnd), y: base - 52 * tu, w: nose - Math.max(0, deckEnd), h: 56 * tu });
+    if (!V.trainX) hits.push({ id: 'train', x: Math.max(0, x), y: base - 52 * tu, w: nose - Math.max(0, x), h: 56 * tu });
     L.nextOnTrain = (() => { const [cx2, fy] = crateAt2(V.wagons); return [cx2 + 10 * cu, fy - 8 * cu]; })();
   }
   // crates on their way across
-  const at = id => id === 'van' ? [L.truckX + L.truckW * 0.35, L.vB - 30 * u] : id === 'yard' ? stackAt(Math.min(L.stacks - 1, Math.floor(V.yard / 4))).map((v, i) => i ? v - 16 * cu : v) : (L.nextOnTrain || [vw - 0.5 * T - 90 * u, railY - 20 * u]);
+  const at = id => id === 'van' ? [L.truckX + L.truckW * 0.35, L.vB - 30 * u] : id === 'yard' ? stackAt(Math.floor(V.yard / L.perSlot) % L.stacks).map((v, i) => i ? v - 16 * cu : v) : (L.nextOnTrain || [vw - 0.5 * T - 90 * u, railY - 20 * u]);
   for (const f of V.fly || []) { const [ax, ay] = at(f.from), [bx2, by2] = at(f.to), k = f.k, x = ax + (bx2 - ax) * k, y = ay + (by2 - ay) * k - Math.sin(Math.PI * k) * 2.2 * T; img(crateSprite(0, true, f.bin ? 2 : 0), x - 10 * cu, y - 8 * cu, cu); }
   // one line along the bottom: what you point at, else the day's status (no train: when the next comes)
-  { const s0 = V.tip || V.status || (V.trainX == null ? `No train today. The next: day ${V.next[0]}, ${V.hours}` : ''), s1 = V.tip || V.scene ? '' : 'YOUR VEHICLE: CLICK ITS BED TO MOVE A CRATE, ITS CAB TO DRIVE HOME'; if (s0) { const w = Math.max(textWidth(s0, sc), textWidth(s1, sc)) + 8 * u, h = (s1 ? 12 : 5) * sc + 4 * u; panel(ctx, Math.round(vw / 2 - w / 2), vh - h - 4 * u, w, h, u); label(ctx, s0, vw / 2, vh - h - 2 * u, sc); if (s1) label(ctx, s1, vw / 2, vh - h - 2 * u + 7 * sc, sc, '#8a5a2b'); } }   // the way about, under the status
+  { const sb = Math.max(2, u - 1), s0 = V.tip || V.status || (V.trainX == null ? `No train today. The next: day ${V.next[0]}, ${V.hours}` : ''), s1 = V.tip || V.scene ? '' : 'YOUR VEHICLE: CLICK ITS BED TO MOVE A CRATE, ITS CAB TO DRIVE HOME'; if (s0) { const w = Math.max(textWidth(s0, sb), textWidth(s1, sb)) + 8 * u, h = (s1 ? 12 : 5) * sb + 4 * u; panel(ctx, Math.round(vw / 2 - w / 2), vh - h - 4 * u, w, h, u); label(ctx, s0, vw / 2, vh - h - 2 * u, sb); if (s1) label(ctx, s1, vw / 2, vh - h - 2 * u + 7 * sb, sb, '#5a3a1e'); } }   // the way about, under the status: a size up, in the ink (673)
   return hits;
 }
 // Build 377: the waybill, on a clipboard over the station: (1) every crate going, to tick off one by one; (2) a box to sign

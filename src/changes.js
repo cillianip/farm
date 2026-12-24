@@ -2,6 +2,8 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 674, lines: ["At the station the crates are the farm's size whatever the count: four to a", "wagon, and a long train's wagons run off the edge; the coal stage is gone.", "The station office panel redone: the waybill to file first, the train and", "the yard as bars, what the load pays, the timetable, a Drive home button"] },
+  { build: 673, lines: ["At the station the train has as many wagons as its load needs, a coal stage", "stands by the water tower, and the line at the bottom is bigger and darker"] },
   { build: 672, lines: ["At the station the crates on the train sit wagon by wagon, the columns lined", "up inside each wagon, not across the joints"] },
   { build: 671, lines: ["At the station: the crane whole on every side, a shadow under your vehicle,", "crates seated on the wagons, the long trains at one size with the wagons", "running off the edge, and the line at the bottom says how to move crates", "and drive home (click the cab)"] },
   { build: 670, lines: ["The station again, by Cillian's notes: the road runs along the top and your", "vehicle stands where it stopped; the yard is a paved pad of stacks sized to", "what the train carries; no dock, no painted bays, no lamp posts"] },

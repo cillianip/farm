@@ -972,21 +972,28 @@ export class UI {
     }, 'freightbay');
   }
   // Build 376: the station office: the timetable, the price rule, what is on the train and in the yard, the last train
-  openStationOffice() {
-    const s = this.state, g = this.game, TC = CONFIG.freight.train, TS = ST.trainSize(s), F = ST.ensureFreight(s), q = ST.trainQuote(s), hours = `${ST.hourWords(TC.arrive)} to ${ST.hourWords(TC.depart)}`;
+  openStationOffice() {   // Build 675: the paperwork first, the day's train as bars, the timetable, the takings, the way home (Cillian: clearer, the planned paperwork up front)
+    const s = this.state, g = this.game, TC = CONFIG.freight.train, TS = ST.trainSize(s), F = ST.ensureFreight(s), q = ST.trainQuote(s), hours = `${ST.hourWords(TC.arrive)} to ${ST.hourWords(TC.depart)}`, tin = ST.trainIn(s), unfiled = tin ? ST.unfiled(s) : 0, slots = ST.trainSlots(s), yardMax = ST.yardMax(s);
+    const bar = (parent, n, max, col) => { const b = el('div', 'pc-bar'); const f = el('div'); f.style.width = `${max ? Math.round(100 * Math.min(1, n / max)) : 0}%`; f.style.background = col; b.appendChild(f); parent.appendChild(b); };
     this.show('Station office', body => {
+      body.appendChild(el('div', 'pc-sec', tin ? `${TS.name} train in until ${ST.hourWords(TC.depart)}` : `No train today · the next is day ${ST.nextTrains(s, 1)[0]}, ${hours}`));
+      this.uiStats(body, [[`${F.wagons.length} / ${slots}`, 'on the train'], [`${F.yard.length} / ${yardMax}`, 'in the yard'], [tin && F.wagons.length ? `${F.filed} / ${F.wagons.length}` : '-', 'on a waybill', unfiled ? 'warn' : '']]);
+      body.appendChild(el('div', 'pc-row', `<span>The train's load</span><span>${F.wagons.length} of ${slots} crates</span>`)); bar(body, F.wagons.length, slots, '#5fa14a');
+      body.appendChild(el('div', 'pc-row', `<span>The yard</span><span>${F.yard.length} of ${yardMax} crates</span>`)); bar(body, F.yard.length, yardMax, '#c9a46b');
+      // the paperwork: a train takes only crates on a filed waybill (Build 377); the clipboard is the work
+      body.appendChild(el('div', 'pc-sec', 'Paperwork'));
+      if (unfiled) { const r = el('div', 'coop-row'), b = el('button', 'primary', `File the waybill: ${unfiled} crate${unfiled === 1 ? '' : 's'}`); b.onclick = () => { this.closePanel(); g.openWaybill(); }; r.appendChild(b); body.appendChild(r); body.appendChild(el('div', 'pc-note', `Count the crates, sign, type the goods line; the office stamps it. Crates without a waybill at ${ST.hourWords(TC.depart)} are left in the yard for the next train.`)); }
+      else body.appendChild(el('div', 'pc-note', tin ? (F.wagons.length ? `Every crate on the train is on a filed waybill (No. ${F.trains + 1}).` : 'Nothing on the train yet: move crates from your vehicle or the yard, then file the waybill here.') : 'The waybill is filed here while a train stands at the platform.'));
+      if (F.wagons.length) { body.appendChild(el('div', 'pc-sec', 'What it pays'));
+        for (const l of q.lines || []) body.appendChild(el('div', 'pc-row', `<span>${esc(l.name)} × ${l.qty}${l.cut ? ` (${l.cut} at ${Math.round(TC.demand.steps[0] * 100)}%)` : ''}</span><span>${formatMoney(l.total)}</span>`));
+        if (q.chill) body.appendChild(el('div', 'pc-row', `<span>Refrigerated wagon</span><span>+${formatMoney(q.chill)}</span>`));   // Build 378
+        body.appendChild(el('div', 'pc-row', `<span>Less the ${formatMoney(q.fee)} fee</span><span><b>${ST.netWords(q.net)}</b></span>`)); }
       body.appendChild(el('div', 'pc-sec', 'Timetable'));
-      for (const d of ST.nextTrains(s, 4)) body.appendChild(el('div', 'pc-row', `<span>Day ${d}${d === S.dayOf(s) ? ' (today)' : ''}</span><span>${hours}</span>`));
-      body.appendChild(el('div', 'pc-note', `A goods train ${ST.trainEvery(s) === 1 ? 'every day' : `every ${ST.trainEvery(s)} days`}.${F.reefer ? ` Refrigerated wagon: fresh crops pay ${Math.round(TC.reefer.bonus * 100)}% more.` : ''}${F.haul ? ` On days with no train the haulier brings the freight bay's load to the yard, for ${Math.round(TC.haul.cut * 100)}% of what it makes.` : ''} On a train, the first ${TC.demand.full} of each crop pay full price, every one after ${Math.round(TC.demand.steps[0] * 100)}%, never lower. ${TS.name}: ${TS.wagons} wagons, ${ST.trainSlots(s)} crates, a ${formatMoney(TS.fee)} fee for each train that carries anything. The train takes only crates on a filed waybill: fill it in here.`));
-      body.appendChild(el('div', 'pc-sec', 'Now'));
-      body.appendChild(el('div', 'pc-row', `<span>On the train</span><span>${F.wagons.length} / ${ST.trainSlots(s)} crates</span>`));
-      for (const l of q.lines || []) body.appendChild(el('div', 'pc-row', `<span>${esc(l.name)} × ${l.qty}${l.cut ? ` (${l.cut} at ${Math.round(TC.demand.steps[0] * 100)}%)` : ''}</span><span>${formatMoney(l.total)}</span>`));
-      if (q.chill) body.appendChild(el('div', 'pc-row', `<span>Refrigerated wagon</span><span>+${formatMoney(q.chill)}</span>`));   // Build 378
-      if (F.wagons.length) body.appendChild(el('div', 'pc-row', `<span>Less the ${formatMoney(q.fee)} fee</span><span>${ST.netWords(q.net)}</span>`));
-      if (F.wagons.length) body.appendChild(el('div', 'pc-row', `<span>On the waybill</span><span>${F.filed} of ${F.wagons.length} crates</span>`));   // Build 377
-      body.appendChild(el('div', 'pc-row', `<span>In the yard</span><span>${F.yard.length} / ${ST.yardMax(s)}</span>`));
-      if (F.last) { body.appendChild(el('div', 'pc-sec', 'The last train')); body.appendChild(el('div', 'pc-note', `Day ${F.last.day}: ${esc(ST.lastTrainWords(F.last))}`)); }
-      if (!g.coop?.visiting) { const r = el('div', 'coop-row'), b = el('button', null, 'Station catalogue'); b.onclick = () => this.openCatalogue('freight'); r.appendChild(b); body.appendChild(r); }   // Build 381: a friend orders at the freight bay   // Build 378: longer trains, more departures, the wagon, the crane, the haulier
+      for (const d of ST.nextTrains(s, 4)) body.appendChild(el('div', 'pc-row' + (d === S.dayOf(s) ? ' good' : ''), `<span>Day ${d}${d === S.dayOf(s) ? ' · today' : ''}</span><span>${hours}</span>`));
+      if (F.last) body.appendChild(el('div', 'pc-note', `The last train, day ${F.last.day}: ${esc(ST.lastTrainWords(F.last))}`));
+      const r2 = el('div', 'coop-row'); if (!g.coop?.visiting) { const b = el('button', null, 'Station catalogue'); b.onclick = () => this.openCatalogue('freight'); r2.appendChild(b); }   // Build 381: a friend orders at the freight bay   // Build 378: longer trains, more departures, the wagon, the crane, the haulier
+      const h = el('button', null, 'Drive home'); h.onclick = () => { this.closePanel(); g.stationAct('home'); }; r2.appendChild(h); body.appendChild(r2);
+      this.help(`A goods train ${ST.trainEvery(s) === 1 ? 'every day' : `every ${ST.trainEvery(s)} days`}, ${hours}. ${TS.name}: ${TS.wagons} wagons, ${slots} crates, a ${formatMoney(TS.fee)} fee for each train that carries anything. The first ${TC.demand.full} of each crop pay full price, every one after ${Math.round(TC.demand.steps[0] * 100)}%, never lower.${F.reefer ? ` Refrigerated wagon: fresh crops pay ${Math.round(TC.reefer.bonus * 100)}% more.` : ''}${F.haul ? ' On days with no train the haulier brings the freight bay\'s load to the yard.' : ''}${F.crane ? ' The crane loads the yard onto the train: click it.' : ''} Move crates by clicking your vehicle's bed or the yard; the cab drives home.`);
     }, 'office');
   }
   // Build 375: the front desk after the hours in the cell: what you did, the bail, pay it or go home without
