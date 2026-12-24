@@ -4,13 +4,14 @@ import { festive } from './festive.js';   // Build 622
 import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import * as RD from './road.js';   // Build 374
-import { drawRoad } from './render/road.js';
+import { drawRoad, nightAlpha } from './render/road.js';
+const RDR = { nightAlpha };
 import { drawRace } from './render/race.js';   // Build 479
 import { fx } from './food.js';   // Build 545: tipsy
 import { drawPodium, PODIUM_LEN } from './render/podium.js';   // Build 542
 import * as RA from './races.js';
 import * as CR from './course.js';   // Build 484: the racecourse, a place of its own
-import { drawCell, drawDesk } from './render/police.js';   // Build 375
+import { drawPolice } from './render/police.js';   // Build 375
 import * as ST from './station.js';   // Build 376
 import { drawStation, drawWaybill } from './render/station.js';
 import { CHANGES, SEEN_KEY, changesSince } from './changes.js';   // Build 365
@@ -260,7 +261,8 @@ export class Game {
       if (this.trainCut) { if ([' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.trainCut.skip = true; } return; }   // Build 386
       if (this.podium) { if ([' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.podium.skip = true; } return; }   // Build 542
       if (this.station) { if (this.station.paper) { if (k === 'escape') { this.ui.closePanel(); return; } e.preventDefault(); this.paperKey(e); return; } if (k === 'escape' && this.ui.openPanel) this.ui.closePanel(); return; }   // 676: the waybill panel takes the keys; Escape puts it down   // Build 376: the station takes the mouse (Build 377: the waybill the keys)
-      if (this.jail) { if (['cell', 'morning'].includes(this.jail.phase) && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375
+      if (this.jail) { if (['book', 'tocell', 'cell', 'back', 'out', 'morning'].includes(this.jail.phase) && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); this.jail.skip = true; } return; }   // Build 375, 685: every beat skips
+      if (this.drive?.caught && [' ', 'enter', 'escape'].includes(k)) { e.preventDefault(); const C = this.drive.caught; if (C.t > 1.5) { const nx = [4.4, 7.4, 13.4, 17].find(b => b > C.t + 0.05); if (nx) C.since = performance.now() - nx * 1000; } return; }   /* 685: the road's beats skip too */
       if (this.race) { if (k === ' ') { e.preventDefault(); this.racePush = true; } else if (k === 'escape' && this.race.result) this.endRace(); return; }   // Build 479: in a race, space pushes
       if (this.drive) { if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); } return; }   // Build 374: on the road, only the wheel and the pedals
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.skipCut(this.arrive?.stage === 'join' ? null : 'arrival', () => this.endArrival()); } return; }   // the arrival: skip, nothing else
@@ -368,7 +370,7 @@ export class Game {
   updateDrive(dt) {
     const D = this.drive, k = this.keys, co = !!this.coop?.together; dt = Math.min(0.05, dt);
     if (D.ride) { const d = D.d; if (D.caught) D.caught.t = (performance.now() - D.caught.since) / 1000; else { d.t += dt; d.x += Math.cos(d.heading) * d.speed * dt; d.y += Math.sin(d.heading) * d.speed * dt; } return; }   // Build 381: a rider: the driver's road, eased on between words
-    if (D.caught) { D.caught.t = (performance.now() - D.caught.since) / 1000; if (D.caught.t > 4.4) { if (!co) this.endDrive(D.d.done); else if (!D.sent) { D.sent = true; this.runOut({ a: 'end', res: D.d.done }); } } return; }
+    if (D.caught) { D.caught.t = (performance.now() - D.caught.since) / 1000; if (D.caught.t > 17) { if (!co) this.endDrive(D.d.done); else if (!D.sent) { D.sent = true; this.runOut({ a: 'end', res: D.d.done }); } } return; }
     if (D.ended) return;
     const res = RD.stepDrive(D.d, { up: k.has('arrowup') || k.has('w'), down: k.has('arrowdown') || k.has('s'), left: k.has('arrowleft') || k.has('a'), right: k.has('arrowright') || k.has('d') }, dt);
     { const d = D.d; if (d.bump !== (D.bumps || 0)) { D.bumps = d.bump; this.sound.play('bump'); } const X = RD.crossingAt(d); if (X?.bell && Math.abs(d.x - RD.CROSS_X) < 16) { if (performance.now() - (D.bellAt || 0) > 1100) { D.bellAt = performance.now(); this.sound.play('crossbell'); } if (X.k > 3.5 && !D.horned) { D.horned = true; this.sound.play('horn'); } } }   /* 683: the bank's thud, the crossing's bell, the train's horn */
@@ -479,7 +481,7 @@ export class Game {
   endRace() { if (!this.race) return; const rem = this.race.remote, R = this.race.R; this.race = null; this.racePush = false; this.keys.clear(); this.coop?.raceView(R, 'end'); if (R.you < 0 && CR.isSeated(this.state.player)) return; if (rem) this.coop.input('open', { m: 'openCourse' }); else this.ui.openCourse(); }   // Build 484: a watched race ends back in the seat
   endDrive(result) {
     const s = this.state, r = S.endDrive(s, result); this.drive = null; this.keys.clear();
-    if (result?.done === 'arrest') { this.jail = { phase: 'cell', t: 0, why: result.why, bail: r.bail, to: s.minutes / 60, from: s.minutes / 60 - CONFIG.freight.bail.cellHours, events: r.events || [] }; this.save(); return; }   // Build 375: to the cells
+    if (result?.done === 'arrest') { this.jail = { phase: 'book', t: 0, why: result.why, bail: r.bail, to: s.minutes / 60, from: s.minutes / 60 - CONFIG.freight.bail.cellHours, events: r.events || [], hour: S.hourOf(s) }; this.save(); return; }   // Build 375: to the cells
     if (r.station) { const F = ST.ensureFreight(s); this.station = { fly: [], hits: [], hover: null, press: null, trainSeen: ST.trainIn(s), lastSeen: F.last?.id, anim: ST.trainIn(s) ? { kind: 'in', t: 0 } : null }; this.sound.play('cart'); this.firstHow('station'); for (const e of r.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report); this.save(); return; }   /* 683: two in the morning on the road: you dozed in the cab and wake here */   // Build 376: at the station (379: its how-to card the first time)
     for (const e of r.events || []) if (e.type === 'sleep') this.ui.openMorning(e.report);
     if (r.msg) this.ui.toastRes(r); this.save();
@@ -558,9 +560,13 @@ export class Game {
   // the bail is paid, or you go home without the vehicle (it waits in the police yard; the bail is paid at the freight bay)
   updateJail(dt) {
     const J = this.jail; J.t = (performance.now() - (J.at = J.at || performance.now())) / 1000;   // on the wall clock, whatever the frames
-    if (J.phase === 'cell' && (J.t > 5 || (J.t > 1 && J.skip))) { const slept = J.events.find(e => e.type === 'sleep'); J.skip = false; J.at = performance.now(); J.t = 0;
-      if (slept && !S.freightVehicle(this.state)?.impound) { J.phase = 'morning'; J.report = slept.report; J.events = []; } else { J.phase = 'desk'; this.ui.openBail(); } }   // Build 380: the night already passed in the cell
-    if (J.phase === 'morning' && (J.t > 4.5 || (J.t > 1 && J.skip))) { this.jail = null; this.keys.clear(); this.save(); if (J.report) this.ui.openMorning(J.report); }
+    const next = ph => { J.skip = false; J.at = performance.now(); J.t = 0; J.phase = ph; };   /* 685: the cutscene by phases (FREIGHT-ART.md E); a key skips the cell's wait */
+    const skip = J.t > 1 && J.skip;
+    if (J.phase === 'book' && (J.t > 3.6 || skip)) next('tocell'); else if (J.phase === 'tocell' && (J.t > 5.8 || skip)) { next('cell'); this.sound.play('celldoor'); }
+    else if (J.phase === 'cell' && (J.t > 5 || skip)) { const slept = J.events.find(e => e.type === 'sleep'); if (slept && !S.freightVehicle(this.state)?.impound) { next('morning'); J.report = slept.report; J.events = []; } else { next('back'); this.sound.play('celldoor'); } }   // Build 380: the night already passed in the cell
+    else if (J.phase === 'back' && (J.t > 6.2 || skip)) { next('desk'); this.ui.openBail(); }
+    else if (J.phase === 'out' && (J.t > 2.2 || skip)) { const f = J.after; J.after = null; if (f) f(); }
+    if (J.phase === 'morning' && (J.t > 7.2 || (J.t > 1 && J.skip))) { this.jail = null; this.keys.clear(); this.save(); if (J.report) this.ui.openMorning(J.report); }
   }
   // Build 380: bail not paid: the night in the cell. You sleep there; in the morning you are let go with the vehicle, less
   // the crates the police kept (the morning report says how many)
@@ -572,7 +578,8 @@ export class Game {
     setTimeout(() => { const report = S.sleep(this.state); this.save(); fade.classList.remove('on'); J.phase = 'morning'; J.report = report; J.events = []; J.at = performance.now(); J.t = 0; J.skip = false; }, 2400);
   }
   leaveJail(msg) {
-    const J = this.jail; if (!J) return; this.jail = null; this.keys.clear(); if (this.ui.openPanel?.key === 'bail') this.ui.closePanel();
+    const J = this.jail; if (!J) return; if (J.phase === 'desk' && !J.together) { if (this.ui.openPanel?.key === 'bail') { this.ui.onClosePanel = null; this.ui.closePanel(); } J.phase = 'out'; J.at = performance.now(); J.t = 0; J.after = () => this.leaveJail(msg); return; }   /* 685: you walk out to the yard first */
+    this.jail = null; this.keys.clear(); if (this.ui.openPanel?.key === 'bail') this.ui.closePanel();
     if (msg) this.ui.toast(msg); this.save();
     setTimeout(() => { for (const e of J.events) if (e.type === 'sleep') this.ui.openMorning(e.report); }, 300);   // once the desk's panel has gone
   }
@@ -1686,7 +1693,7 @@ export class Game {
     if (this.trainCut) { const C = this.trainCut, TS = CONFIG.freight.train.sizes[0], k = Math.min(1, C.t / 4), e = 1 - (1 - k) * (1 - k), TC = CONFIG.freight.train;   // Build 386: the railway's opening: a loaded goods train pulls in
       drawStation(this.ctx, this.vw, this.vh, now, { scene: true, vanSlots: 6, vanCrates: 0, yard: 0, yardMax: TS.wagons * TS.per, wagons: TS.wagons * TS.per, wagonBins: new Array(TS.wagons * TS.per).fill(true), wagonsN: TS.wagons, per: TS.per, trainX: (1 - e) * this.vw, next: ST.nextTrains(this.state, 3), hours: `${ST.hourWords(TC.arrive)}-${ST.hourWords(TC.depart)}`, clock: 'THE RAILWAY', status: 'Goods trains, from the station down the road', look: playerLook(), fly: [], tip: this.cutVote === 'train' ? 'Waiting for the others to skip' : C.t < 4.5 ? 'The goods line at the station opens to farms' : 'The freight bay is in the catalogue: load up and drive your crates here' }); return; }
     if (this.station) { this.station.hits = drawStation(this.ctx, this.vw, this.vh, now, this.stationView(now)); const P = null; if (P) P.hits = drawWaybill(this.ctx, this.vw, this.vh, now, P, (c, id, x, y, w) => { const sp = this.state.species[id]; if (sp) { c.imageSmoothingEnabled = false; c.drawImage(produceSprite(sp), Math.round(x), Math.round(y), Math.round(w), Math.round(w)); } }); return; }   // Build 376 (377: the waybill over it)
-    if (this.jail) { const J = this.jail; if (J.phase === 'morning') { const R = J.report?.released; return drawCell(this.ctx, this.vw, this.vh, J.t, CONFIG.time.wakeHour + Math.min(1, J.t / 4.5) * 0.5, playerLook(), R?.kept ? `They kept ${R.kept} crate${R.kept === 1 ? '' : 's'} (${formatMoney(R.worth)}) for the bail` : 'Your vehicle waits outside', 'MORNING: FREE TO GO'); } if (J.phase === 'wait') return drawCell(this.ctx, this.vw, this.vh, J.t, S.hourOf(this.state) + (this.state.minutes % 60) / 60, playerLook(), 'The others are at home: the night passes when they go to bed', 'WAITING FOR MORNING'); return J.phase === 'cell' || J.phase === 'night' ? drawCell(this.ctx, this.vw, this.vh, J.t, J.from + (J.to - J.from) * Math.min(1, J.t / 4.5), playerLook(), J.why) : drawDesk(this.ctx, this.vw, this.vh, J.t, J.to, playerLook()); }   // Build 375
+    if (this.jail) { const J = this.jail, F = S.freightVehicle(this.state), R2 = J.report?.released, info = { why: J.why, bail: J.bail, level: F?.level || 0, load: (F?.bed || []).length, slots: S.truckSlots(this.state, 3), hours: J.phase === 'cell' ? J.from + (J.to - J.from) * Math.min(1, J.t / 4.5) : J.phase === 'wait' ? S.hourOf(this.state) : J.to, dark: J.phase === 'night' ? 0.6 : J.phase === 'morning' ? Math.max(0, 0.45 - J.t * 0.15) : J.hour != null ? RDR.nightAlpha(J.hour) : 0, fadeIn: J.phase === 'book' ? Math.max(0, 1 - J.t / 0.5) : 0, line: J.phase === 'morning' ? (R2?.kept ? `THEY KEPT ${R2.kept} CRATE${R2.kept === 1 ? '' : 'S'} ($${Math.round(R2.worth).toLocaleString('en-US')}) FOR THE BAIL` : 'YOUR VEHICLE WAITS IN THE YARD') : null }; return drawPolice(this.ctx, this.vw, this.vh, J, now, playerLook(), info); }   // Build 375, 685: one scene from above
     if (this.drive) { const D = this.drive, d = D.d, Z = RD.ZONES[RD.ZONES.length - 1], hud = { T, load: D.load, slots: D.slots, caught: D.caught, hour: D.hour, hint: D.ride ? `Riding along with ${D.by}` : d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' };   // Build 374
       if (d.x >= Z.x0) { const k = Math.max(0, Math.min(1, (d.x - Z.x0) / (RD.LENGTH - Z.x0))); drawStation(this.ctx, this.vw, this.vh, now, { ...this.stationView(now), approach: { off: Math.round((1 - k) * this.vw * 0.9), offY: Math.round((1 - k) * (this.vh / 2 - 2.5 * T)), k, left: d.dir < 0 } }); return drawRoad(this.ctx, this.vw, this.vh, d, now, { ...hud, onlyHud: true, light: [this.vw * 0.3 + 40 * CONFIG.scale, Math.round((1 - k) * (this.vh / 2 - 2.5 * T)) + 2.5 * T] }); }   /* 680: the last stretch is the station's own scene, scrolling in */
       return drawRoad(this.ctx, this.vw, this.vh, d, now, hud); }

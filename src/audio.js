@@ -170,6 +170,7 @@ export class Sound {
 // water is a swept band with bubbles and drops, fibre is a transient and a crackle, particles are clusters of ticks,
 // coins are paired sines, voices are a quiet tone under a breath. A recording in assets/sfx replaces any of them.
 const FX = {
+  celldoor(t) { this.clank(t, 900, 0.4); this.osc('square', 180, t, 0.25, 0.1, null, { to: 120 }); this.noise(t + 0.05, 0.2, 0.2, null, { f: 1200, to: 300 }); },   // Build 685: the cell door shut
   bump(t) { this.noise(t, 0.12, 0.45, null, { f: 500, to: 120 }); this.osc('sine', 60, t, 0.18, 0.35, null, { to: 35 }); },   // Build 683: the bank, the barrier
   crossbell(t) { for (let k = 0; k < 2; k++) this.osc('sine', 1320, t + k * 0.28, 0.2, 0.14, null, { decay: 0.3 }); },   // Build 683: the level crossing's bell
   horn(t) { this.osc('sawtooth', 220, t, 0.7, 0.08); this.osc('sawtooth', 277, t, 0.7, 0.07); this.osc('square', 330, t, 0.7, 0.03); },   // Build 683: the train's horn
