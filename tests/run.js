@@ -5511,9 +5511,21 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 679: solid edge lines, the dashboard rows apart, nature from the gate and the farm and lane as the village nears', async () => {
+  const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
+  for (const k of ["const COUNTRY = ['pasture', 'wood', 'copse', 'meadow'];", "const NEAR = { 2: ['farm', 'pasture'], 3: ['lane', 'pasture'], 7: ['pasture', 'lane'], 8: ['pasture', 'farm'] };", "if (NEAR[k]) return { kind: NEAR[k][side > 0 ? 1 : 0], x0: k * SEG, v: 0 };", "if (row === 'top') { P.rect(0, 0, 16, 2, LINE); P.rect(0, 10, 16, 4, TAR_W); }", "R(px + u + (pw - 2 * u) * lim / (lim + 20), py, u, 3 * u, '#f5e6c3');"]) assert.ok(rd.includes(k), k);
+  for (const k of ['orchard', 'if (v % 5 === 0) P.rect(6, 0, 3, 2, TAR)']) assert.ok(!rd.includes(k), 'gone: ' + k);
+});
+await test('Build 678: the road rows on the road grid, the country that reads, drawn roofs, a compact dashboard, the station opening with you driving in', async () => {
+  const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  for (const k of ['const tile = (im, x, y) => img(im, sx(x), sy(y - 0.5));', 'if (onRoad(x) && Math.abs(y) <= 1) im = roadTile(', 'function roof(R, x, y, w, h, kind, col, u, o = {})', "drawText(ctx, 'FARM',", "drawText(ctx, 'STATION',", 'const hedgeV = v => sprite(', 'sideRoad = (x, y) =>']) assert.ok(rd.includes(k), k);
+  for (const k of ['wheatTile', 'ploughTile', 'drawStationEnd', 'bayTile']) assert.ok(!rd.includes(k), 'gone: ' + k);
+  assert.ok(st.includes('let L = stationLayout(vw, vh, V)') && st.includes('ar = V.arriving || 0; if (ar) L = { ...L, truckX:') && st.includes("if (!ar) hits.push({ id: 'van',"), 'the vehicle drives in');
+  assert.ok(gm.includes("anim: ST.trainIn(s) ? { kind: 'in', t: 0 } : null, arrive: 0 }") && gm.includes('if (St.arrive != null) { St.arrive += dt; if (St.arrive > 1.6) St.arrive = null; }') && gm.includes('arriving = St.arrive != null ? 1 - ease(Math.min(1, St.arrive / 1.5)) : 0'), 'the arrival timed');
+});
 await test('Build 677: the road from above by the plan: painted rules, hand-made country segments, a village map of roofs, the station yard at the end, a HUD-style dashboard', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
-  for (const k of ["const COUNTRY = ['wheat', 'wood', 'plough', 'meadow', 'farm', 'lane'];", 'function segmentAt(x, side) {', 'if (i === prev) i = (i + 1) % COUNTRY.length;', 'const NORTH = [[63, 4, 2.5,', 'const SOUTH = [[64, 3, 2.2,', 'function drawVillage(', 'function drawStationEnd(', 'function roof(R, x, y, w, h, kind, col, u, chimney = true)', 'const roundel = n => sprite(', "drawText(ctx, s, sx(lx) - w - 6 * u, sy(0.75 * d.dir) - 5 * sc, '#ffffff', 2 * sc, null);", 'function panel(ctx, x, y, w, h, u)', "import { grassTile, bayTile } from './sprites.js';"]) assert.ok(rd.includes(k), k);
+  for (const k of ['function segmentAt(x, side) {', 'if (i === prev) i = (i + 1) % COUNTRY.length;', 'const NORTH = [[63, 4, 2.5,', 'const SOUTH = [[64, 3, 2.2,', 'function drawVillage(', 'const roundel = n => sprite(', "drawText(ctx, s, sx(lx) - w - 6 * u, sy(0.75 * d.dir) - 5 * sc, '#ffffff', 2 * sc, null);", 'function panel(ctx, x, y, w, h, u)']) assert.ok(rd.includes(k), k);
   for (const k of ['cottageSprite', 'treeSprite(', 'roadSignSprite', 'stopSign()', 'limitSign(', 'dialSprite', 'ctx.arc(']) assert.ok(!rd.includes(k), 'gone: ' + k);
   const RD = await import('../src/road.js'); assert.equal(RD.ZONES.length, 4); assert.equal(RD.LENGTH, 190);
 });

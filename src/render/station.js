@@ -124,7 +124,7 @@ export function stationLayout(vw, vh, V) {
   return { u, T, G, platY, railY, sx, sw, roadY, roadH, truckX, truckW, vB, padX, padR, padY, padB, stacks: slots, perSlot, cu, cols: Math.min(cols, slots, Math.ceil(Math.sqrt(slots))), tu, A, rows };
 }
 export function drawStation(ctx, vw, vh, now, V) {
-  const R = box(ctx), L = stationLayout(vw, vh, V), { u, T, G, platY, railY } = L, hits = [], sc = Math.max(1, Math.round(u / 2)); ctx.imageSmoothingEnabled = false;
+  const R = box(ctx); let L = stationLayout(vw, vh, V); const { u, T, G, platY, railY } = L, hits = [], sc = Math.max(1, Math.round(u / 2)); ctx.imageSmoothingEnabled = false;
   const img = (im, x, y, k = u) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * k, im.height * k);
   const cols = Math.ceil(vw / T) + 1;
   // the ground: the yard's wall along the top edge, gravel in whole tiles down to the platform, the platform, the line, the fence and the trees beyond
@@ -158,13 +158,14 @@ export function drawStation(ctx, vw, vh, now, V) {
     hits.push({ id: 'crane', x: kx - 2 * u, y: top, w: 48 * u, h: 68 * u }); }
   // your vehicle, standing on the road where it stopped, its crates placed as the farm's bay places them; you beside it (not in the railway's opening scene)
   if (!V.scene) {
-    const A = L.A, vy = L.vB - A.h * u; R(L.truckX + 3 * u, L.vB - 4 * u, A.w * u - 6 * u, 5 * u, 'rgba(20,15,10,0.28)'); R(L.truckX + 6 * u, L.vB + u, A.w * u - 12 * u, 2 * u, 'rgba(20,15,10,0.16)'); img(parkedTruckSprite(V.vanLevel || 0, false), L.truckX, vy);   // a soft ground shadow under it
+    const A = L.A, vy = L.vB - A.h * u, ar = V.arriving || 0; if (ar) L = { ...L, truckX: Math.round(L.truckX - ar * (L.truckX + L.truckW + T)) };   /* 678: driving in along the road from the left */
+    R(L.truckX + 3 * u, L.vB - 4 * u, A.w * u - 6 * u, 5 * u, 'rgba(20,15,10,0.28)'); R(L.truckX + 6 * u, L.vB + u, A.w * u - 12 * u, 2 * u, 'rgba(20,15,10,0.16)'); img(parkedTruckSprite(V.vanLevel || 0, false), L.truckX, vy);   // a soft ground shadow under it
     { const B = { x0: 5, x1: A.bx1 }, cols2 = A.cols, rows2 = A.rowY.length, cw = (B.x1 - B.x0) / cols2, ch = Math.min(8, cw + 1);
       for (let i = 0; i < V.vanCrates; i++) { const r = Math.min(rows2 - 1, Math.floor(i / cols2)), c = cols2 - 1 - i % cols2; ctx.drawImage(crateSprite(1, true, V.vanBins?.[i] ? 2 : 0), Math.round(L.truckX + (B.x0 + c * cw) * u), Math.round(vy + A.rowY[r] * u), Math.round(cw * u), Math.round(ch * u)); } }
     img(truckFrontSprite(V.vanLevel || 0, false), L.truckX, vy);   // the near wall over the crates, as the farm's bay draws it
-    const cabX = L.truckX + A.cab[0] * u; hits.push({ id: 'van', x: L.truckX, y: vy, w: cabX - L.truckX, h: A.h * u }); hits.push({ id: 'home', x: cabX, y: vy, w: L.truckX + A.w * u - cabX, h: A.h * u });   // the bed moves crates; the cab drives home
+    const cabX = L.truckX + A.cab[0] * u; if (!ar) hits.push({ id: 'van', x: L.truckX, y: vy, w: cabX - L.truckX, h: A.h * u }); hits.push({ id: 'home', x: cabX, y: vy, w: L.truckX + A.w * u - cabX, h: A.h * u });   // the bed moves crates; the cab drives home
     if (V.hover === 'home') R(cabX, vy - 3 * u, A.cab[1] * u, 2 * u, '#f6c453');
-    const fim = farmerSprite(V.look, V.facing || 'left', 0, V.carrying ? 'carry' : 'idle'); img(fim, L.truckX - 14 * u, L.vB - PLAYER_H * u + 2 * u);
+    const fim = farmerSprite(V.look, V.facing || 'left', 0, V.carrying ? 'carry' : 'idle'); if (!ar) img(fim, L.truckX - 14 * u, L.vB - PLAYER_H * u + 2 * u);
   }
   // the goods train, facing right: the engine at the right end, the wagons behind it to the left; it arrives from the left and leaves to the right
   if (V.trainX != null) {
