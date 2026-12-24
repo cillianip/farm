@@ -477,7 +477,7 @@ export function bailRate(result = {}) {
   return B.rate[result.crime] ?? B.mid;
 }
 export function freightLoadValue(state) { const F = freightVehicle(state); return F ? priceCrate(state, (F.bed || []).flatMap(c => c.items || [])).total : 0; }
-export function bailFor(state, result = {}) { const B = CONFIG.freight.bail, r = bailRate(result); return Math.round(Math.max(B.min * r / B.mid, freightLoadValue(state) * r)); }
+export function bailFor(state, result = {}) { const B = CONFIG.freight.bail, r = bailRate(result) * (result.fled ? 2 : 1);   /* 680: not stopping doubles it */ return Math.round(Math.max(B.min * r / B.mid, freightLoadValue(state) * r)); }
 export function arrestDrive(state, result = {}, together = false) {   // Build 381: together (co-op): the clock ran for everyone on the way, and runs on
   const F = freightVehicle(state), bail = bailFor(state, result), minutes = together ? 0 : CONFIG.market.travelMinutes + CONFIG.freight.bail.cellHours * 60;
   if (F) { delete F.at; F.impound = { bail, why: result.why || 'A road offence', crime: result.crime || null, day: dayOf(state) }; }

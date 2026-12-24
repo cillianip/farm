@@ -126,6 +126,13 @@ export function stationLayout(vw, vh, V) {
 export function drawStation(ctx, vw, vh, now, V) {
   const R = box(ctx); let L = stationLayout(vw, vh, V); const { u, T, G, platY, railY } = L, hits = [], sc = Math.max(1, Math.round(u / 2)); ctx.imageSmoothingEnabled = false;
   const img = (im, x, y, k = u) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * k, im.height * k);
+  // Build 680: the drive's last stretch is this scene slid to the right by AP.off and scrolling in as you come; the road, the wall,
+  // the line, the fence and the trees run on to the left of it over grass; your vehicle holds its place on the screen
+  const AP = V.approach; if (AP) { const off = AP.off; if (off > 0) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, off, vh); ctx.clip(); const c0 = Math.ceil(off / T);
+      R(0, 0, off, T, '#2f5a2e'); for (let c = 0; c < c0; c++) img(wallTile(c + 40), c * T, 0); R(0, T, off, vh - T, '#2f5a2e'); R(0, T, off, 2 * u, 'rgba(0,0,0,0.18)');
+      for (let r = 0; r < 3; r++) for (let c = 0; c < c0; c++) img(tarmacTile((c + r) % 5), c * T, L.roadY + r * T); R(0, L.roadY, off, 2 * u, '#e9e6dc'); R(0, L.roadY + L.roadH - 2 * u, off, 2 * u, '#e9e6dc'); for (let x = off + 3 * u; x > -16 * u; x -= 16 * u) R(x, L.roadY + 1.5 * T - u, 8 * u, 2 * u, '#f2d24a');
+      for (let c = 0; c < c0; c++) { img(railTile(c + 40), c * T, railY); img(fenceTile(c + 40), c * T, railY + T + 2 * u); } for (let c = 0; c * 32 * u < off + 32 * u; c++) img(treeBand((c + 3) % 6), c * 32 * u, railY + T + 10 * u); ctx.restore(); }
+    ctx.save(); ctx.translate(off, 0); }
   const cols = Math.ceil(vw / T) + 1;
   // the ground: the yard's wall along the top edge, gravel in whole tiles down to the platform, the platform, the line, the fence and the trees beyond
   R(0, 0, vw, T, '#2f5a2e'); for (let c = 0; c < cols; c++) img(wallTile(c), c * T, 0);   // the ground beyond the wall, then the wall along the top edge
@@ -158,11 +165,12 @@ export function drawStation(ctx, vw, vh, now, V) {
     hits.push({ id: 'crane', x: kx - 2 * u, y: top, w: 48 * u, h: 68 * u }); }
   // your vehicle, standing on the road where it stopped, its crates placed as the farm's bay places them; you beside it (not in the railway's opening scene)
   if (!V.scene) {
-    const A = L.A, vy = L.vB - A.h * u, ar = V.arriving || 0; if (ar) L = { ...L, truckX: Math.round(L.truckX - ar * (L.truckX + L.truckW + T)) };   /* 678: driving in along the road from the left */
+    const A = L.A, vy = L.vB - A.h * u, ar = AP ? 1 : 0; if (AP) L = { ...L, truckX: L.truckX - AP.off };   /* 680: on the approach the vehicle keeps its screen place while the scene slides */
+    if (AP?.left) { ctx.save(); ctx.translate(2 * L.truckX + A.w * u, 0); ctx.scale(-1, 1); }   /* driving home: it faces left */
     R(L.truckX + 3 * u, L.vB - 4 * u, A.w * u - 6 * u, 5 * u, 'rgba(20,15,10,0.28)'); R(L.truckX + 6 * u, L.vB + u, A.w * u - 12 * u, 2 * u, 'rgba(20,15,10,0.16)'); img(parkedTruckSprite(V.vanLevel || 0, false), L.truckX, vy);   // a soft ground shadow under it
     { const B = { x0: 5, x1: A.bx1 }, cols2 = A.cols, rows2 = A.rowY.length, cw = (B.x1 - B.x0) / cols2, ch = Math.min(8, cw + 1);
       for (let i = 0; i < V.vanCrates; i++) { const r = Math.min(rows2 - 1, Math.floor(i / cols2)), c = cols2 - 1 - i % cols2; ctx.drawImage(crateSprite(1, true, V.vanBins?.[i] ? 2 : 0), Math.round(L.truckX + (B.x0 + c * cw) * u), Math.round(vy + A.rowY[r] * u), Math.round(cw * u), Math.round(ch * u)); } }
-    img(truckFrontSprite(V.vanLevel || 0, false), L.truckX, vy);   // the near wall over the crates, as the farm's bay draws it
+    img(truckFrontSprite(V.vanLevel || 0, false), L.truckX, vy); if (AP?.left) ctx.restore();   // the near wall over the crates, as the farm's bay draws it
     const cabX = L.truckX + A.cab[0] * u; if (!ar) hits.push({ id: 'van', x: L.truckX, y: vy, w: cabX - L.truckX, h: A.h * u }); hits.push({ id: 'home', x: cabX, y: vy, w: L.truckX + A.w * u - cabX, h: A.h * u });   // the bed moves crates; the cab drives home
     if (V.hover === 'home') R(cabX, vy - 3 * u, A.cab[1] * u, 2 * u, '#f6c453');
     const fim = farmerSprite(V.look, V.facing || 'left', 0, V.carrying ? 'carry' : 'idle'); if (!ar) img(fim, L.truckX - 14 * u, L.vB - PLAYER_H * u + 2 * u);
@@ -183,6 +191,7 @@ export function drawStation(ctx, vw, vh, now, V) {
   // crates on their way across
   const at = id => id === 'van' ? [L.truckX + L.truckW * 0.35, L.vB - 30 * u] : id === 'yard' ? stackAt(Math.floor(V.yard / L.perSlot) % L.stacks).map((v, i) => i ? v - 16 * cu : v) : (L.nextOnTrain || [vw - 0.5 * T - 90 * u, railY - 20 * u]);
   for (const f of V.fly || []) { const [ax, ay] = at(f.from), [bx2, by2] = at(f.to), k = f.k, x = ax + (bx2 - ax) * k, y = ay + (by2 - ay) * k - Math.sin(Math.PI * k) * 2.2 * T; img(crateSprite(0, true, f.bin ? 2 : 0), x - 10 * cu, y - 8 * cu, cu); }
+  if (AP) { ctx.restore(); return []; }
   // one line along the bottom: what you point at, else the day's status (no train: when the next comes)
   { const sb = Math.max(2, u - 1), s0 = V.tip || V.status || (V.trainX == null ? `No train today. The next: day ${V.next[0]}, ${V.hours}` : ''), s1 = V.tip || V.scene ? '' : 'YOUR VEHICLE: CLICK ITS BED TO MOVE A CRATE, ITS CAB TO DRIVE HOME'; if (s0) { const w = Math.max(textWidth(s0, sb), textWidth(s1, sb)) + 8 * u, h = (s1 ? 12 : 5) * sb + 4 * u; panel(ctx, Math.round(vw / 2 - w / 2), vh - h - 4 * u, w, h, u); label(ctx, s0, vw / 2, vh - h - 2 * u, sb); if (s1) label(ctx, s1, vw / 2, vh - h - 2 * u + 7 * sb, sb, '#5a3a1e'); } }   // the way about, under the status: a size up, in the ink (673)
   return hits;

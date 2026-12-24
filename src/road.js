@@ -7,6 +7,7 @@
 // Units: tiles and seconds; a tile a second is 10 km/h on the speedometer.
 export const LENGTH = 190;
 export const KMH = 10;   // km/h a tile a second
+export const POLICE_FOR = 5;   // Build 680: seconds you have to stop once the police are behind you
 export const ROAD_HALF = 1.5;   // the road from y -1.5 to 1.5; the middle line at 0
 export const ZONES = [{ x0: 0, x1: 62, limit: 60, name: 'country' }, { x0: 62, x1: 118, limit: 30, name: 'village' }, { x0: 118, x1: 176, limit: 60, name: 'country' }, { x0: 176, x1: LENGTH + 5, limit: 20, name: 'station' }];
 export const STOP_X = 72;   // the stop line at the village crossroads
@@ -52,17 +53,22 @@ export function stepDrive(d, input, dt) {
   TRACTORS.forEach(([a, b], i) => { const x0 = d.dir > 0 ? a : LENGTH - a, x1 = d.dir > 0 ? b : LENGTH - b; if (!d.tractors.some(T => T.id === 't' + i) && Math.abs(x0 - d.x) < 14 && (x0 - d.x) * d.dir > 9) d.tractors.push({ id: 't' + i, x0, x1, t0: d.t }); });
   const px = d.x; d.x += Math.cos(d.heading) * d.speed * dt; d.y += Math.sin(d.heading) * d.speed * dt;
   const kmh = Math.abs(d.speed) * KMH, ahead = (x0, x1) => d.dir > 0 ? px < x0 && d.x >= x0 : px > x1 && d.x <= x1;
-  // the rules
+  // the rules. Build 680: breaking one brings the police up behind you (d.police), siren going; you must stop yourself.
+  // Stopped within POLICE_FOR seconds, it is the pull-over; still driving after that, or arriving, and it is 'failed to stop' too
+  const flag = (why, crime, more = {}) => { if (!d.police) d.police = { t: 0, why, crime, ...more }; };
   if (kmh > limitAt(d.x) + SLACK.speed) d.over.speed += dt; else d.over.speed = 0;
-  if (d.over.speed > SLACK.overFor) return arrest(d, `Doing ${Math.round(kmh)} in a ${limitAt(d.x)} zone`, 'speed', { over: Math.round(kmh - limitAt(d.x)), limit: limitAt(d.x) });
+  if (d.over.speed > SLACK.overFor) flag(`Doing ${Math.round(kmh)} in a ${limitAt(d.x)} zone`, 'speed', { over: Math.round(kmh - limitAt(d.x)), limit: limitAt(d.x) });
   if (Math.sign(d.y) === -d.dir && Math.abs(d.y) > 0.3) d.over.side += dt; else d.over.side = 0;
-  if (d.over.side > SLACK.sideFor) return arrest(d, 'Driving on the wrong side of the road', 'side');
+  if (d.over.side > SLACK.sideFor) flag('Driving on the wrong side of the road', 'side');
   if (Math.abs(d.y) > ROAD_HALF - 0.2) d.over.off += dt; else d.over.off = 0;
-  if (d.over.off > SLACK.offFor) return arrest(d, 'Driving off the road', 'off');
+  if (d.over.off > SLACK.offFor) flag('Driving off the road', 'off');
   const stopLine = d.dir > 0 ? STOP_X : STOP_X + 4, lightLine = d.dir > 0 ? LIGHT_X : LIGHT_X + 3;
   if (Math.abs(d.x - stopLine) < 3 && kmh < 3) d.stopped = true;
-  if (ahead(stopLine, stopLine) && !d.stopped) return arrest(d, 'Through the stop sign without stopping', 'stop');
-  if (ahead(lightLine, lightLine) && lightAt(d.t) === 'red') return arrest(d, 'Through a red light', 'red');
+  if (ahead(stopLine, stopLine) && !d.stopped) flag('Through the stop sign without stopping', 'stop');
+  if (ahead(lightLine, lightLine) && lightAt(d.t) === 'red') flag('Through a red light', 'red');
+  if (d.police) { const P = d.police; P.t += dt; const { t, why, crime, ...more } = P;
+    if (kmh < 1 && t > 0.6) return arrest(d, why, crime, more);
+    if (t > POLICE_FOR || (d.dir > 0 ? d.x >= LENGTH - 1 : d.x <= 1)) return arrest(d, `Failed to stop for the police. ${why}`, crime, { ...more, fled: true }); }
   if (Math.abs(d.x - stopLine) > 6) d.stopped = false;
   const me = corners(d.x, d.y, d.heading, V.len, V.wid);
   for (const c of trafficAt(d.t, d.dir, d)) if (Math.abs(c.x - d.x) < 4 && boxesTouch(me, corners(c.x, c.y, 0, c.len, c.wid))) return arrest(d, c.tractor ? 'Ran into a tractor' : 'Crashed into another car', c.tractor ? 'tractor' : 'car', { at: contact(me, c), hit: c.id });

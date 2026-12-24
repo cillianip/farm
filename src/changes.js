@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 680, lines: ["The police come up behind you and you must pull up yourself; keep going five", "seconds and it is failed to stop, bail doubled. No tint over the road, the car's", "bar flashes. The drive's last stretch is the station scene itself, scrolling in.", "A stop sign at the kerb and a hint at the line. Houses set back as the village", "nears, nature with no hedges before; no bus shelter, the car park's bays wider"] },
   { build: 679, lines: ["The road's edge lines solid, the dashboard's rows apart. The country is nature", "from the farm's gate (pasture, a wood, a copse, a meadow); the farm, then the", "lane with its poles, come as the village nears, and the same leaving it"] },
   { build: 678, lines: ["The road's rows laid on the road's own grid: the lanes, the edges and you where", "the model has them. The country kept to what reads from above; the roofs with", "their courses, chimneys and porches; the dashboard compact, the limit as the", "sign it is, FARM and STATION named; the station opens with you driving in"] },
   { build: 677, lines: ["The road to the station redrawn from above by a plan: fields, a wood, a farm", "and a lane in the country, a village of roofs with a chapel, the police station", "and a park, the rules painted on the road, and the station's yard at the end.", "The dashboard is a panel in the HUD's style"] },

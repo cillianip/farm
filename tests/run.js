@@ -4280,20 +4280,20 @@ await test('Build 373: the freight bay (shut for now): bought, it takes the four
 await test('Build 374: the road to the station: a careful driver gets there both ways; over the limit, the wrong side, off the road, past the stop sign, through a red light or into a car and you are pulled over; the drive takes the hour from the farm', async () => {
   const RD = await import('../src/road.js');
   const careful = (dir, level = 0, opts = {}) => { const d = RD.newDrive(level, dir); let r = null;
-    for (let i = 0; i < 20000 && !r; i++) { const stop = dir > 0 ? RD.STOP_X : RD.STOP_X + 4, light = dir > 0 ? RD.LIGHT_X : RD.LIGHT_X + 3, to = x => (x - d.x) * dir;
+    for (let i = 0; i < 20000 && !r && !d.police; i++) { const stop = dir > 0 ? RD.STOP_X : RD.STOP_X + 4, light = dir > 0 ? RD.LIGHT_X : RD.LIGHT_X + 3, to = x => (x - d.x) * dir;   /* 680: the police flag the first offence; the drive goes on until you stop */
       let target = Math.min(RD.limitAt(d.x), RD.limitAt(d.x + dir * 6)) / RD.KMH - 0.4 + (opts.fast || 0);
       if (!opts.noStop && !d.stopped && to(stop) > 0 && to(stop) < 4) target = to(stop) < 1.2 ? 0 : 1;
       if (!opts.noLight && to(light) > 0 && to(light) < 5 && RD.lightAt(d.t) !== 'green') target = to(light) < 1.5 ? 0 : 1;
       for (const c of RD.trafficAt(d.t, dir, d)) if (c.tractor && to(c.x) > 0 && to(c.x) < 4 && !opts.ram) target = Math.min(target, 1.5);
       r = RD.stepDrive(d, { up: d.speed < target - 0.1, down: d.speed > target + 0.1, left: opts.left && d.x * dir > 20, right: false }, 0.05); }
-    return { r, d }; };
+    return { r: r || (d.police ? { done: 'police', why: d.police.why } : null), d }; };
   for (const dir of [1, -1]) for (const lv of [0, 1, 2]) { const { r, d } = careful(dir, lv); assert.equal(r?.done, 'arrived', `dir ${dir} level ${lv}: ${r?.why}`); assert.ok(d.t > 40 && d.t < 120, `about a minute: ${d.t}`); }
   assert.match(careful(1, 0, { fast: 3 }).r.why, /in a 60 zone/);
   assert.match(careful(1, 0, { noStop: true }).r.why, /stop sign/);
   assert.match(careful(1, 0, { left: true }).r.why, /wrong side|off the road|Crashed/);
   assert.match(careful(1, 0, { ram: true }).r.why, /tractor/);
-  let red = 0; for (let k = 0; k < 12; k++) { const d = RD.newDrive(0, 1); d.x = RD.LIGHT_X - 2; d.speed = 2; d.t = k; d.stopped = true; let r = null; for (let i = 0; i < 40 && !r; i++) r = RD.stepDrive(d, {}, 0.05); if (r?.done === 'arrest') { assert.match(r.why, /red light/); red++; } } assert.ok(red > 0 && red < 12, 'some starts meet the red');
-  const d = RD.newDrive(0, 1); d.y = 1.45; let r = null; for (let i = 0; i < 40 && !r; i++) r = RD.stepDrive(d, {}, 0.05); assert.match(r.why, /off the road/);
+  let red = 0; for (let k = 0; k < 12; k++) { const d = RD.newDrive(0, 1); d.x = RD.LIGHT_X - 2; d.speed = 2; d.t = k; d.stopped = true; let r = null; for (let i = 0; i < 40 && !r && !d.police; i++) r = RD.stepDrive(d, {}, 0.05); if (d.police) { assert.match(d.police.why, /red light/); red++; } } assert.ok(red > 0 && red < 12, 'some starts meet the red');
+  const d = RD.newDrive(0, 1); d.y = 1.45; let r = null; for (let i = 0; i < 40 && !r && !d.police; i++) r = RD.stepDrive(d, {}, 0.05); assert.match(d.police.why, /off the road/);
   // on the farm: get in at the bay; the drive takes the market hour; the vehicle is home again with its load
   const s = newFarm(31); s.truck4 = { level: 0, bed: [{ items: [] }], freight: true }; S.parkTruck(s, 3); const T = S.truckSpotOf(s, 3);
   s.player.x = T.x + 20; s.player.y = T.y; assert.match(S.startDrive(s).msg, /Too far/);
@@ -5511,22 +5511,34 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 680: the police behind you until you stop (or failed to stop, bail doubled), the station scene as the last stretch, the stop sign, the homes', async () => {
+  const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  const RD = await import('../src/road.js'), S = await import('../src/sim.js');
+  { const d = RD.newDrive(0, 1); d.x = 70; d.speed = 7.5; let r = null; for (let i = 0; i < 40 && !r && !d.police; i++) r = RD.stepDrive(d, { up: true }, 0.1); assert.equal(r, null); assert.ok(d.police && d.police.crime === 'stop', 'the police behind you (the stop line came first), not an arrest'); assert.ok(d.speed > 0, 'still driving');
+    for (let i = 0; i < 40 && !r; i++) r = RD.stepDrive(d, { down: d.speed > 0.5 }, 0.1);   /* brake, then let it settle */ assert.ok(r && r.done === 'arrest' && r.crime === 'stop' && !r.fled, 'stopped: the pull-over'); }
+  { const d = RD.newDrive(0, 1); d.x = 70; d.speed = 7.5; let r = null; for (let i = 0; i < 120 && !r; i++) r = RD.stepDrive(d, { up: true }, 0.1); assert.ok(r && r.done === 'arrest' && r.fled && /Failed to stop/.test(r.why), 'kept going: failed to stop'); }
+  { const s = S.createState(); s.freightOpen = true; const a = S.bailFor(s, { crime: 'speed', over: 20 }), b = S.bailFor(s, { crime: 'speed', over: 20, fled: true }); assert.equal(b, a * 2); }
+  for (const k of ['export const POLICE_FOR = 5;', "const flag = (why, crime, more = {}) => { if (!d.police) d.police = { t: 0, why, crime, ...more }; };"]) assert.ok(fs.readFileSync(new URL('../src/road.js', import.meta.url), 'utf8').includes(k), k);
+  for (const k of ["const COUNTRY = ['wood', 'copse', 'meadow'];", "const NEAR = { 3: ['homes', 'homes'], 7: ['homes', 'homes'] };", "const stopSign = () => sprite('rdStop', 8, 8,", "'STOP LINE: COME TO A FULL STOP, THEN GO'", "'THE POLICE ARE BEHIND YOU: PULL UP AND STOP'", 'if (!opts.onlyHud) {', 'const policeTop = (lit = 0) =>', "P.rect(0, 0, 16, 16, '#3f7fb5');"]) assert.ok(rd.includes(k), k);
+  for (const k of ['bus shelter', "ctx.fillRect(0, 0, vw, vh); const lines", 'poleSprite', 'gateSprite', 'earthTile', "'lane'", "'farm'", "'pasture'"]) assert.ok(!rd.includes(k), 'gone: ' + k);
+  assert.ok(st.includes('const AP = V.approach; if (AP) { const off = AP.off;') && st.includes('if (AP) L = { ...L, truckX: L.truckX - AP.off };') && st.includes('if (AP) { ctx.restore(); return []; }'), 'the approach in the station painter');
+  assert.ok(gm.includes("approach: { off: Math.round((1 - k) * this.vw * 0.9), left: d.dir < 0 }") && gm.includes("{ ...hud, onlyHud: true }") && gm.includes("if (D.d.police && !D.sirened) { D.sirened = true; this.sound.play('siren'); }") && !gm.includes('St.arrive'), 'the approach and the siren in the game');
+});
 await test('Build 679: solid edge lines, the dashboard rows apart, nature from the gate and the farm and lane as the village nears', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
-  for (const k of ["const COUNTRY = ['pasture', 'wood', 'copse', 'meadow'];", "const NEAR = { 2: ['farm', 'pasture'], 3: ['lane', 'pasture'], 7: ['pasture', 'lane'], 8: ['pasture', 'farm'] };", "if (NEAR[k]) return { kind: NEAR[k][side > 0 ? 1 : 0], x0: k * SEG, v: 0 };", "if (row === 'top') { P.rect(0, 0, 16, 2, LINE); P.rect(0, 10, 16, 4, TAR_W); }", "R(px + u + (pw - 2 * u) * lim / (lim + 20), py, u, 3 * u, '#f5e6c3');"]) assert.ok(rd.includes(k), k);
+  for (const k of ["if (NEAR[k]) return { kind: NEAR[k][side > 0 ? 1 : 0], x0: k * SEG, v: 0 };",   /* 680: the segments changed again */ "if (row === 'top') { P.rect(0, 0, 16, 2, LINE); P.rect(0, 10, 16, 4, TAR_W); }", "R(px + u + (pw - 2 * u) * lim / (lim + 20), py, u, 3 * u, '#f5e6c3');"]) assert.ok(rd.includes(k), k);
   for (const k of ['orchard', 'if (v % 5 === 0) P.rect(6, 0, 3, 2, TAR)']) assert.ok(!rd.includes(k), 'gone: ' + k);
 });
 await test('Build 678: the road rows on the road grid, the country that reads, drawn roofs, a compact dashboard, the station opening with you driving in', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   for (const k of ['const tile = (im, x, y) => img(im, sx(x), sy(y - 0.5));', 'if (onRoad(x) && Math.abs(y) <= 1) im = roadTile(', 'function roof(R, x, y, w, h, kind, col, u, o = {})', "drawText(ctx, 'FARM',", "drawText(ctx, 'STATION',", 'const hedgeV = v => sprite(', 'sideRoad = (x, y) =>']) assert.ok(rd.includes(k), k);
   for (const k of ['wheatTile', 'ploughTile', 'drawStationEnd', 'bayTile']) assert.ok(!rd.includes(k), 'gone: ' + k);
-  assert.ok(st.includes('let L = stationLayout(vw, vh, V)') && st.includes('ar = V.arriving || 0; if (ar) L = { ...L, truckX:') && st.includes("if (!ar) hits.push({ id: 'van',"), 'the vehicle drives in');
-  assert.ok(gm.includes("anim: ST.trainIn(s) ? { kind: 'in', t: 0 } : null, arrive: 0 }") && gm.includes('if (St.arrive != null) { St.arrive += dt; if (St.arrive > 1.6) St.arrive = null; }') && gm.includes('arriving = St.arrive != null ? 1 - ease(Math.min(1, St.arrive / 1.5)) : 0'), 'the arrival timed');
+  assert.ok(st.includes('let L = stationLayout(vw, vh, V)') && st.includes("if (!ar) hits.push({ id: 'van',"), 'the vehicle drives in'); void gm;   /* 680: the arrive animation gave way to the approach */
 });
 await test('Build 677: the road from above by the plan: painted rules, hand-made country segments, a village map of roofs, the station yard at the end, a HUD-style dashboard', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
   for (const k of ['function segmentAt(x, side) {', 'if (i === prev) i = (i + 1) % COUNTRY.length;', 'const NORTH = [[63, 4, 2.5,', 'const SOUTH = [[64, 3, 2.2,', 'function drawVillage(', 'const roundel = n => sprite(', "drawText(ctx, s, sx(lx) - w - 6 * u, sy(0.75 * d.dir) - 5 * sc, '#ffffff', 2 * sc, null);", 'function panel(ctx, x, y, w, h, u)']) assert.ok(rd.includes(k), k);
-  for (const k of ['cottageSprite', 'treeSprite(', 'roadSignSprite', 'stopSign()', 'limitSign(', 'dialSprite', 'ctx.arc(']) assert.ok(!rd.includes(k), 'gone: ' + k);
+  for (const k of ['cottageSprite', 'treeSprite(', 'roadSignSprite', 'limitSign(', 'dialSprite', 'ctx.arc(']) assert.ok(!rd.includes(k), 'gone: ' + k);   /* 680: a stop sign at the kerb again, the plan's */
   const RD = await import('../src/road.js'); assert.equal(RD.ZONES.length, 4); assert.equal(RD.LENGTH, 190);
 });
 await test('Build 676: the waybill as a panel: cards to tick, a signing box, the typed line, the stamp; the game keeps the state', async () => {
