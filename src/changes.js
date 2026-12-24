@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 688, lines: ["The police station made compact: ten rows, a three-row corridor; the wall to the", "cells with a door's opening under its lintel; the cell walls as deep as the", "cells; nothing standing on anything else"] },
   { build: 687, lines: ["The police station drawn to the exchange hall's standard: a real front desk", "with its screen and bell, the officer in uniform, the board, roster, keys, coat", "stand, radiator and kettle; three cells with bars the wall's height, a barred", "door each, a bunk with blanket and pillow; sun by day, moonlight by night"] },
   { build: 686, lines: ["The police station put right: the room fills the view, the walls have faces and", "the cells a proper doorway, everything on the floor drawn in depth, sitting and", "lying on the bench, the night lit by the lamp and the windows, the officer back", "at his desk in the morning, the words on the bottom line"] },
   { build: 685, lines: ["The arrest plays out: into the police car, driven to the village station,", "parked in its yard, walked in. The station drawn as the exchange hall is: the", "counter and the officer, the desk, the board and the clock, three cells behind", "full bars. Charged, down to the cell, the hours, back for the bail; or the night", "and the morning. Every beat skips with a key"] },
