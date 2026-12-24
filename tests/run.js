@@ -5511,6 +5511,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 681: one grass, flowers and a pond sprite, the approach sliding up, a buffer stop, driveways, the tower, a face-on stop sign', async () => {
+  const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  for (const k of ["const pondSprite = () => sprite('rdPond', 64, 48,", 'const flower = v => sprite(`rdFlower${v}`, 5, 5,', 'function tower(R, x, y, s, u)', "const stopSign = () => sprite('rdStop', 13, 13,", "im = grassTile(hash(x * 31 + y * 17) % 3, 1, 0); }   // 681: one grass everywhere", 'camX = d.x - (d.dir > 0 ? 0.3 : 0.7) * vw / T,', 'for (const [dx, up, look] of [[82.5, true, 1], [67, false, 3]])']) assert.ok(rd.includes(k), k);
+  for (const k of ['meadowTile', 'woodTile', 'waterTile', 'car park', 'POND']) assert.ok(!rd.includes(k), 'gone: ' + k);
+  assert.ok(st.includes("const bufferStop = () => sprite('stBuffer', 12, 14,") && st.includes('ctx.translate(off, offY);') && st.includes("img(grassTile((c * 7) % 3, 1, 0), c * T, 0); img(wallTile(c), c * T, 0);") && !st.includes("R(0, 0, vw, T, '#2f5a2e')"), 'the station painter');
+  assert.ok(gm.includes('offY: Math.round((1 - k) * (this.vh / 2 - 2.5 * T)), k, left: d.dir < 0'), 'the approach slides up');
+});
 await test('Build 680: the police behind you until you stop (or failed to stop, bail doubled), the station scene as the last stretch, the stop sign, the homes', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   const RD = await import('../src/road.js'), S = await import('../src/sim.js');
@@ -5519,10 +5526,10 @@ await test('Build 680: the police behind you until you stop (or failed to stop, 
   { const d = RD.newDrive(0, 1); d.x = 70; d.speed = 7.5; let r = null; for (let i = 0; i < 120 && !r; i++) r = RD.stepDrive(d, { up: true }, 0.1); assert.ok(r && r.done === 'arrest' && r.fled && /Failed to stop/.test(r.why), 'kept going: failed to stop'); }
   { const s = S.createState(); s.freightOpen = true; const a = S.bailFor(s, { crime: 'speed', over: 20 }), b = S.bailFor(s, { crime: 'speed', over: 20, fled: true }); assert.equal(b, a * 2); }
   for (const k of ['export const POLICE_FOR = 5;', "const flag = (why, crime, more = {}) => { if (!d.police) d.police = { t: 0, why, crime, ...more }; };"]) assert.ok(fs.readFileSync(new URL('../src/road.js', import.meta.url), 'utf8').includes(k), k);
-  for (const k of ["const COUNTRY = ['wood', 'copse', 'meadow'];", "const NEAR = { 3: ['homes', 'homes'], 7: ['homes', 'homes'] };", "const stopSign = () => sprite('rdStop', 8, 8,", "'STOP LINE: COME TO A FULL STOP, THEN GO'", "'THE POLICE ARE BEHIND YOU: PULL UP AND STOP'", 'if (!opts.onlyHud) {', 'const policeTop = (lit = 0) =>', "P.rect(0, 0, 16, 16, '#3f7fb5');"]) assert.ok(rd.includes(k), k);
+  for (const k of ["const COUNTRY = ['wood', 'copse', 'meadow'];", "const NEAR = { 3: ['homes', 'homes'], 7: ['homes', 'homes'] };", "const stopSign = () => sprite('rdStop',", "'STOP LINE: COME TO A FULL STOP, THEN GO'", "'THE POLICE ARE BEHIND YOU: PULL UP AND STOP'", 'if (!opts.onlyHud) {', 'const policeTop = (lit = 0) =>']) assert.ok(rd.includes(k), k);   /* 681: the pond is a sprite now */
   for (const k of ['bus shelter', "ctx.fillRect(0, 0, vw, vh); const lines", 'poleSprite', 'gateSprite', 'earthTile', "'lane'", "'farm'", "'pasture'"]) assert.ok(!rd.includes(k), 'gone: ' + k);
-  assert.ok(st.includes('const AP = V.approach; if (AP) { const off = AP.off;') && st.includes('if (AP) L = { ...L, truckX: L.truckX - AP.off };') && st.includes('if (AP) { ctx.restore(); return []; }'), 'the approach in the station painter');
-  assert.ok(gm.includes("approach: { off: Math.round((1 - k) * this.vw * 0.9), left: d.dir < 0 }") && gm.includes("{ ...hud, onlyHud: true }") && gm.includes("if (D.d.police && !D.sirened) { D.sirened = true; this.sound.play('siren'); }") && !gm.includes('St.arrive'), 'the approach and the siren in the game');
+  assert.ok(st.includes('const AP = V.approach; if (AP) { const off = AP.off, offY = AP.offY || 0;') && st.includes('L = { ...L, truckX: vx - AP.off }; }') && st.includes('if (AP) { ctx.restore(); return []; }'), 'the approach in the station painter');   /* 681: it slides up too */
+  assert.ok(gm.includes("approach: { off: Math.round((1 - k) * this.vw * 0.9),") && gm.includes("{ ...hud, onlyHud: true }") && gm.includes("if (D.d.police && !D.sirened) { D.sirened = true; this.sound.play('siren'); }") && !gm.includes('St.arrive'), 'the approach and the siren in the game');
 });
 await test('Build 679: solid edge lines, the dashboard rows apart, nature from the gate and the farm and lane as the village nears', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
@@ -5562,7 +5569,7 @@ await test('Build 671: the station: the crane whole, a shadow under the vehicle,
 });
 await test('Build 670: the station corrected: the road along the top to the vehicle, a pad of stacks sized to the yard, no dock, no bays, no lamps', async () => {
   const fs = await import('node:fs'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');
-  for (const k of ['roadY = T, roadH = 3 * T', 'stacks = Math.max(1, Math.ceil((V.yardMax || 4) / 4))', 'cols: Math.min(cols, slots, Math.ceil(Math.sqrt(slots)))', 'L.padY = L.padB - padH;', 'img(truckFrontSprite(V.vanLevel || 0, false), L.truckX, vy);', 'const slotAt = b =>', "R(0, 0, vw, T, '#2f5a2e'); for (let c = 0; c < cols; c++) img(wallTile(c), c * T, 0);", "const craneSprite = () => sprite('stCrane2', 44, 68,"]) assert.ok(st.includes(k), k);
+  for (const k of ['roadY = T, roadH = 3 * T', 'stacks = Math.max(1, Math.ceil((V.yardMax || 4) / 4))', 'cols: Math.min(cols, slots, Math.ceil(Math.sqrt(slots)))', 'L.padY = L.padB - padH;', 'img(truckFrontSprite(V.vanLevel || 0, false), L.truckX, vy);', 'const slotAt = b =>', "for (let c = 0; c < cols; c++) { img(grassTile((c * 7) % 3, 1, 0), c * T, 0); img(wallTile(c), c * T, 0); }", "const craneSprite = () => sprite('stCrane2', 44, 68,"]) assert.ok(st.includes(k), k);
   for (const k of ['dockSprite', 'lampPost', 'perBay', "id: 'bay"]) assert.ok(!st.includes(k), 'gone: ' + k);
   for (const id of ['office', 'yard', 'van', 'home', 'train', 'crane']) assert.ok(st.includes(`id: '${id}'`), id);
 });
@@ -5580,7 +5587,7 @@ await test('Build 668: the road drawn in pixel art: tiles, cottages, the signs, 
 });
 await test('Build 667: the station drawn in pixel art: tiles, the engine, the office, the crane, the same click targets', async () => {
   const fs = await import('node:fs'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');
-  for (const k of ['const platformEdgeTile = ', 'const railTile = ', 'const locoSprite = () => sprite(\'stLoco\', 64, 40,', 'const wagonSprite = () => sprite(\'stWagon\', 48, 20,', 'export const officeSprite = () => sprite(\'stOffice\', 88, 72,', 'const craneSprite = () => sprite(\'stCrane2\', 44, 68,', "import { farmerSprite, villagerSprite, PLAYER_H, bayTile, crateSprite, parkedTruckSprite, truckFrontSprite, truckArt } from './sprites.js';"]) assert.ok(st.includes(k), k);   /* 669: the scene laid out again; 670: the near wall; 671: the crane with a margin */
+  for (const k of ['const platformEdgeTile = ', 'const railTile = ', 'const locoSprite = () => sprite(\'stLoco\', 64, 40,', 'const wagonSprite = () => sprite(\'stWagon\', 48, 20,', 'export const officeSprite = () => sprite(\'stOffice\', 88, 72,', 'const craneSprite = () => sprite(\'stCrane2\', 44, 68,', "import { farmerSprite, villagerSprite, PLAYER_H, bayTile, crateSprite, parkedTruckSprite, truckFrontSprite, truckArt, grassTile } from './sprites.js';"]) assert.ok(st.includes(k), k);   /* 669: the scene laid out again; 670: the near wall; 671: the crane with a margin */
   for (const id of ['office', 'yard', 'van', 'train', 'crane', 'home']) assert.ok(st.includes(`id: '${id}'`), id);
   assert.ok(!st.includes('ctx.beginPath(); ctx.moveTo(0, vh * 0.4)'), 'the hills of flat shapes are gone'); assert.ok(st.includes('export function drawWaybill(') && st.includes('export function freightIcon('), 'the waybill and the icons kept');
 });

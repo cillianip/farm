@@ -10,7 +10,7 @@
 import { CONFIG } from '../config.js';
 import { PAL, pixelDrawer, makeCanvas, ownOutline } from './palette.js';
 import { drawText, textWidth } from './font.js';
-import { farmerSprite, villagerSprite, PLAYER_H, bayTile, crateSprite, parkedTruckSprite, truckFrontSprite, truckArt } from './sprites.js';
+import { farmerSprite, villagerSprite, PLAYER_H, bayTile, crateSprite, parkedTruckSprite, truckFrontSprite, truckArt, grassTile } from './sprites.js';
 const FONT = '"Press Start 2P", monospace';
 const cache = new Map();
 function sprite(key, w, h, draw, outline = null) {
@@ -36,6 +36,7 @@ const treeBand = v => sprite(`stTrees${v}`, 32, 28, P => {
   P.rect(0, 25, 32, 3, '#274a26');
 });
 // the yard's wall along the top (16 × 16): brick with a stone coping; the town's roofs beyond it (32 × 16): slopes, ridges, chimneys
+const bufferStop = () => sprite('stBuffer', 12, 14, P => { P.rect(2, 0, 2, 14, '#3a3a40'); P.rect(8, 0, 2, 14, '#3a3a40'); P.rect(0, 4, 12, 5, '#8a2a22'); P.rect(0, 4, 12, 1, '#b84a3c'); P.rect(5, 2, 2, 10, '#5c6273'); }, 'own');   // 681: the line ends here at the yard's edge
 const wallTile = v => sprite(`stWall${v}`, 16, 16, P => { P.rect(0, 7, 16, 9, '#8a4a3a'); for (let y = 10; y < 16; y += 3) { P.rect(0, y, 16, 1, '#75392c'); for (let x = (y / 3) % 2 ? 2 : 6; x < 16; x += 8) P.px(x, y + 1, '#75392c'); } P.px(3 + v % 5, 9, '#9a5a48'); P.rect(0, 4, 16, 3, '#a9a398'); P.rect(0, 4, 16, 1, '#c4bfb2'); P.rect(0, 6, 16, 1, '#8a8478'); });   // a low wall: brick in a muted ramp under a stone coping
 const waterTower = () => sprite('stTower', 28, 44, P => { P.rect(2, 2, 24, 18, '#5c6273'); P.rect(2, 2, 24, 1, '#8b93a6'); P.rect(3, 19, 22, 1, '#3a3a40'); for (const y of [6, 12, 17]) P.rect(2, y, 24, 1, '#4a505c'); P.rect(0, 0, 28, 2, '#3a3a40'); P.rect(4, 20, 2, 24, '#2f333b'); P.rect(22, 20, 2, 24, '#2f333b'); for (let y = 24; y < 44; y += 7) { P.rect(6, y, 16, 1, '#2f333b'); } P.rect(13, 20, 2, 18, '#8b93a6'); P.rect(12, 38, 4, 2, '#3a3a40'); P.rect(2, 42, 24, 2, '#5e5852'); }, 'own');
 // ---------- the things ----------
@@ -128,18 +129,19 @@ export function drawStation(ctx, vw, vh, now, V) {
   const img = (im, x, y, k = u) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * k, im.height * k);
   // Build 680: the drive's last stretch is this scene slid to the right by AP.off and scrolling in as you come; the road, the wall,
   // the line, the fence and the trees run on to the left of it over grass; your vehicle holds its place on the screen
-  const AP = V.approach; if (AP) { const off = AP.off; if (off > 0) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, off, vh); ctx.clip(); const c0 = Math.ceil(off / T);
-      R(0, 0, off, T, '#2f5a2e'); for (let c = 0; c < c0; c++) img(wallTile(c + 40), c * T, 0); R(0, T, off, vh - T, '#2f5a2e'); R(0, T, off, 2 * u, 'rgba(0,0,0,0.18)');
-      for (let r = 0; r < 3; r++) for (let c = 0; c < c0; c++) img(tarmacTile((c + r) % 5), c * T, L.roadY + r * T); R(0, L.roadY, off, 2 * u, '#e9e6dc'); R(0, L.roadY + L.roadH - 2 * u, off, 2 * u, '#e9e6dc'); for (let x = off + 3 * u; x > -16 * u; x -= 16 * u) R(x, L.roadY + 1.5 * T - u, 8 * u, 2 * u, '#f2d24a');
-      for (let c = 0; c < c0; c++) { img(railTile(c + 40), c * T, railY); img(fenceTile(c + 40), c * T, railY + T + 2 * u); } for (let c = 0; c * 32 * u < off + 32 * u; c++) img(treeBand((c + 3) % 6), c * 32 * u, railY + T + 10 * u); ctx.restore(); }
-    ctx.save(); ctx.translate(off, 0); }
+  // 681: the scene slides up as well as across (offY), from where the drive had the road to where the station has it; the drive's grass lies
+  // under everything; to the left of the yard only the road runs on, the line ends at a buffer stop at the yard's edge
+  const AP = V.approach; if (AP) { const off = AP.off, offY = AP.offY || 0; for (let r = 0; r * T < vh; r++) for (let c = 0; c * T < vw; c++) img(grassTile((c * 7 + r * 3) % 3, 1, 0), c * T, r * T);
+    ctx.save(); ctx.translate(off, offY); if (off > 0) { ctx.save(); ctx.beginPath(); ctx.rect(-off, -offY, off, vh); ctx.clip(); const c0 = Math.ceil(off / T);
+      for (let r = 0; r < 3; r++) for (let c = 1; c <= c0; c++) img(tarmacTile((c + r) % 5), -c * T, L.roadY + r * T); R(-off, L.roadY, off, 2 * u, '#e9e6dc'); R(-off, L.roadY + L.roadH - 2 * u, off, 2 * u, '#e9e6dc'); for (let x = 3 * u - 16 * u; x > -off - 16 * u; x -= 16 * u) R(x, L.roadY + 1.5 * T - u, 8 * u, 2 * u, '#f2d24a');
+      img(bufferStop(), -12 * u, railY + u); ctx.restore(); } }
   const cols = Math.ceil(vw / T) + 1;
   // the ground: the yard's wall along the top edge, gravel in whole tiles down to the platform, the platform, the line, the fence and the trees beyond
-  R(0, 0, vw, T, '#2f5a2e'); for (let c = 0; c < cols; c++) img(wallTile(c), c * T, 0);   // the ground beyond the wall, then the wall along the top edge
+  for (let c = 0; c < cols; c++) { img(grassTile((c * 7) % 3, 1, 0), c * T, 0); img(wallTile(c), c * T, 0); }   // the ground beyond the wall (681: the same grass as the road's), then the wall along the top edge
   for (let r = 1; r < L.rows - 3; r++) for (let c = 0; c < cols; c++) img(bayTile(0, (c * 7 + r * 3) % 5), c * T, r * T);
   R(0, T, vw, 2 * u, 'rgba(0,0,0,0.18)');
   for (let c = 0; c < cols; c++) { img(platformEdgeTile(c), c * T, platY); img(railTile(c), c * T, railY); }
-  R(0, railY + T, vw, vh - railY - T, '#2f5a2e'); for (let c = 0; c < cols; c++) img(fenceTile(c), c * T, railY + T + 2 * u); for (let c = 0; c * 32 * u < vw + 32 * u; c++) img(treeBand(c % 6), c * 32 * u, railY + T + 10 * u);
+  for (let r = 0; railY + T + r * T < vh; r++) for (let c = 0; c < cols; c++) img(grassTile((c * 7 + r * 3) % 3, 1, 0), c * T, railY + T + r * T); for (let c = 0; c < cols; c++) img(fenceTile(c), c * T, railY + T + 2 * u); for (let c = 0; c * 32 * u < vw + 32 * u; c++) img(treeBand(c % 6), c * 32 * u, railY + T + 10 * u);
   // the road in from the left edge along the top, to where your vehicle stands: tarmac with kerbs, a dashed line
   { const rx1 = L.truckX + L.truckW + Math.round(0.6 * T); for (let r = 0; r < 3; r++) for (let x = 0; x < rx1; x += T) img(tarmacTile((((x / T) | 0) + r) % 5), x, L.roadY + r * T); R(0, L.roadY, rx1, 2 * u, '#e9e6dc'); R(0, L.roadY + L.roadH - 2 * u, rx1, 2 * u, '#e9e6dc'); R(rx1 - 2 * u, L.roadY, 2 * u, L.roadH, '#e9e6dc'); for (let x = 3 * u; x < rx1 - 8 * u; x += 16 * u) R(x, L.roadY + 1.5 * T - u, 8 * u, 2 * u, '#f2d24a'); }
   // the station: the landmark, on the left, its foot on the yard's floor line; the clock keeps the time; the timetable on its board; the porter; the waybill flag
@@ -165,7 +167,7 @@ export function drawStation(ctx, vw, vh, now, V) {
     hits.push({ id: 'crane', x: kx - 2 * u, y: top, w: 48 * u, h: 68 * u }); }
   // your vehicle, standing on the road where it stopped, its crates placed as the farm's bay places them; you beside it (not in the railway's opening scene)
   if (!V.scene) {
-    const A = L.A, vy = L.vB - A.h * u, ar = AP ? 1 : 0; if (AP) L = { ...L, truckX: L.truckX - AP.off };   /* 680: on the approach the vehicle keeps its screen place while the scene slides */
+    const A = L.A, vy = L.vB - A.h * u, ar = AP ? 1 : 0; if (AP) { const vx = AP.left ? L.truckX + (1 - (AP.k ?? 1)) * (vw * 0.7 - L.truckW - L.truckX) : L.truckX; L = { ...L, truckX: vx - AP.off }; }   /* 680: on the approach the vehicle keeps its screen place while the scene slides (681: going home it glides out to where the drive holds it) */
     if (AP?.left) { ctx.save(); ctx.translate(2 * L.truckX + A.w * u, 0); ctx.scale(-1, 1); }   /* driving home: it faces left */
     R(L.truckX + 3 * u, L.vB - 4 * u, A.w * u - 6 * u, 5 * u, 'rgba(20,15,10,0.28)'); R(L.truckX + 6 * u, L.vB + u, A.w * u - 12 * u, 2 * u, 'rgba(20,15,10,0.16)'); img(parkedTruckSprite(V.vanLevel || 0, false), L.truckX, vy);   // a soft ground shadow under it
     { const B = { x0: 5, x1: A.bx1 }, cols2 = A.cols, rows2 = A.rowY.length, cw = (B.x1 - B.x0) / cols2, ch = Math.min(8, cw + 1);

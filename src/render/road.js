@@ -26,9 +26,15 @@ const gravelTile = v => sprite(`rdGravel${v}`, 16, 16, P => { P.rect(0, 0, 16, 1
 const paveTile = (v, side) => sprite(`rdPave${v}${side}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#cfc7b4'); P.rect(7, 0, 1, 16, '#bdb4a0'); P.rect(0, 7, 16, 1, '#bdb4a0');
   if (side === 'n') { P.rect(0, 14, 16, 2, '#a59c88'); P.rect(0, 13, 16, 1, '#e3dccb'); } else { P.rect(0, 0, 16, 2, '#a59c88'); P.rect(0, 2, 16, 1, '#e3dccb'); } });   // slabs with a kerb at the road
 // ---------- the country, from above ----------
-const meadowTile = v => sprite(`rdMeadow${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#7ea65c'); for (let i = 0; i < 5; i++) P.px((i * 7 + v * 3) % 16, (i * 5 + v * 11) % 16, i % 2 ? '#88b066' : '#6f9850'); if (v % 3 === 0) { P.px(4, 10, '#f4f1ea'); P.px(11, 5, '#f6c453'); } });
-const waterTile = v => sprite(`rdWater${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#3f7fb5'); P.rect((v * 5) % 10, 3 + (v % 4), 5, 1, '#6fa8d8'); P.rect((v * 7 + 4) % 10, 10 + (v % 3), 4, 1, '#6fa8d8'); });
-const woodTile = v => sprite(`rdWood${v}`, 16, 16, P => { P.rect(0, 0, 16, 16, '#3a6a36'); for (let i = 0; i < 5; i++) P.px((i * 7 + v * 3) % 16, (i * 5 + v) % 16, '#325c2e'); });
+// a flower on the grass, two kinds; the pond, one hand-drawn sprite four tiles by three: an earth bank with stones, the water
+// lighter toward the middle, lily pads, reeds at one end
+const flower = v => sprite(`rdFlower${v}`, 5, 5, P => { const c = v ? '#f6c453' : '#f4f1ea'; P.px(2, 1, c); P.px(1, 2, c); P.px(3, 2, c); P.px(2, 3, c); P.px(2, 2, v ? '#c9872a' : '#f6c453'); P.px(2, 4, '#3f7a3a'); });
+const pondSprite = () => sprite('rdPond', 64, 48, P => { const ell = (cx, cy, a, b, c) => { for (let y = -b; y <= b; y++) for (let x = -a; x <= a; x++) if ((x * x) / (a * a) + (y * y) / (b * b) <= 1) P.px(cx + x, cy + y, c); };
+  ell(33, 25, 30, 22, 'rgba(20,15,10,0.2)'); ell(32, 24, 30, 22, '#8f7a52'); ell(32, 24, 27, 19, '#3f7fb5'); ell(31, 23, 18, 12, '#4d8fc4'); ell(30, 22, 9, 6, '#5fa0d2');
+  for (const [x, y, w] of [[8, 14, 3], [20, 4, 4], [44, 3, 3], [55, 12, 3], [52, 40, 4], [30, 44, 3], [10, 36, 3], [3, 26, 2]]) { P.rect(x, y, w, 2, '#b3a98f'); P.rect(x, y + 2, w, 1, '#7d7260'); }
+  for (const [x, y] of [[16, 28], [40, 30], [24, 14]]) { P.disc(x, y, 3, '#4c8f48'); P.px(x, y, '#63a553'); P.px(x + 2, y - 2, '#3f7fb5'); }
+  for (const [x, y] of [[50, 20], [53, 24], [56, 21]]) { P.rect(x, y - 6, 1, 7, '#3f7a3a'); P.px(x, y - 7, '#6a4a2a'); P.px(x, y - 8, '#6a4a2a'); }
+  for (const [x, y] of [[26, 18], [36, 26], [22, 30]]) P.px(x, y, '#8cc0e8'); }, 'own');
 // a crown from above: a lobed shape, its shadow on the ground to the south-east, dark under the far lobes, light on the near, an own outline
 const lobes = (P, cx, cy, r, c) => { P.disc(cx, cy, r, c); P.disc(cx - r + 1, cy - 1, Math.max(2, r - 3), c); P.disc(cx + r - 1, cy + 1, Math.max(2, r - 3), c); P.disc(cx + 1, cy - r + 1, Math.max(2, r - 3), c); P.disc(cx - 1, cy + r - 1, Math.max(2, r - 3), c); };
 const crown = v => sprite(`rdCrown${v}`, 24, 24, P => { const r = 6 + (v % 3); lobes(P, 13, 13, r, 'rgba(20,15,10,0.22)'); lobes(P, 11, 11, r, '#2f6a2e'); lobes(P, 10, 10, r - 1, '#4c8f48'); lobes(P, 9, 9, Math.max(2, r - 3), '#63a553'); P.px(11, 11, '#2a4f28'); P.px(12, 12, '#2a4f28'); }, 'own');
@@ -68,7 +74,7 @@ function mineTop(kind, load, slots) {
     for (let i = 0; i < load; i++) { const c = i % per, r = Math.floor(i / per) % 2, x = 1 + c * cw, y = 2 + r * ch; P.rect(x, y, cw - 1, ch - 1, '#c99a5b'); P.rect(x, y, cw - 1, 1, '#e0b878'); P.rect(x, y + ch - 2, cw - 1, 1, '#8c5a2b'); }
   }, 'own');
 }
-const stopSign = () => sprite('rdStop', 8, 8, P => { P.disc(4, 4, 3, '#f4f1ea'); P.disc(4, 4, 2, '#d23a2e'); P.px(4, 4, '#f4f1ea'); }, 'own');   // the stop sign on its post at the kerb, from above
+const stopSign = () => sprite('rdStop', 13, 13, P => { const oct = (r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.abs(x) + Math.abs(y) <= r + Math.floor(r / 2)) P.px(6 + x, 6 + y, c); }; oct(5, '#f4f1ea'); oct(4, '#d23a2e'); P.rect(4, 6, 5, 1, '#f4f1ea'); }, 'own');   // the stop sign face on: a red octagon, a white rim, a white bar for its word
 const lampHead = c => sprite(`rdLamp${c}`, 6, 6, P => { P.rect(0, 0, 6, 6, '#2a2a30'); P.rect(1, 1, 4, 4, c === 'red' ? '#e03a3a' : c === 'amber' ? '#f0a020' : '#3ac060'); P.px(2, 2, '#ffffff'); }, 'own');
 // the limit as the sign it is: a white disc, a red ring, the number dark; painted flat on the road, and on the dashboard
 const roundel = n => sprite(`rdRound${n}`, 16, 16, (P, ctx) => { P.disc(8, 8, 7, '#d23a2e'); P.disc(8, 8, 5, '#f4f1ea'); drawText(ctx, String(n), 8 - Math.floor((String(n).length * 4 - 1) / 2), 6, '#2a2a30', 1, null); });
@@ -80,12 +86,11 @@ const stationIcon = () => sprite('rdStationI', 12, 9, P => { P.rect(0, 2, 12, 5,
 
 // ---------- the country's segments: sixteen tiles each, drawn by hand, each side of the road its own run ----------
 const SEG = 16, FY = ROAD_HALF + 2;   // FY: the field's edge, two tiles out from the road (a shoulder row and a verge row between)
-const POND = new Set([72, 82, 63, 73, 83, 93, 74, 84]);   // the meadow's pond, tile by tile (fx * 10 + rows out): not a box
 const COUNTRY = ['wood', 'copse', 'meadow'];   // nature, from the farm's gate, with no hedges: a wood, a copse on open grass, a meadow
 const NEAR = { 3: ['homes', 'homes'], 7: ['homes', 'homes'] };   // the segment before the village and the one after: houses set back in hedged gardens
 function segmentAt(x, side) { const k = Math.floor(x / SEG); if (NEAR[k]) return { kind: NEAR[k][side > 0 ? 1 : 0], x0: k * SEG, v: 0 }; const h = hash(k * 2 + (side > 0 ? 1 : 0) + 11); let i = h % COUNTRY.length; const prev = hash((k - 1) * 2 + (side > 0 ? 1 : 0) + 11) % COUNTRY.length; if (i === prev) i = (i + 1) % COUNTRY.length; if (side > 0 && i === segmentAt(x, -1).kindIndex) i = (i + 1) % COUNTRY.length; return { kind: COUNTRY[i], kindIndex: i, x0: k * SEG, v: h >>> 4 }; }   // never the same kind on both sides, nor twice running
 export function drawRoad(ctx, vw, vh, d, now, opts = {}) {
-  const T = opts.T || 64, u = T / 16, sc = Math.max(1, Math.round(u / 2)), camX = d.x - (d.dir > 0 ? 0.38 : 0.62) * vw / T, camY = -vh / T / 2, sx = x => (x - camX) * T, sy = y => (y - camY) * T;
+  const T = opts.T || 64, u = T / 16, sc = Math.max(1, Math.round(u / 2)), camX = d.x - (d.dir > 0 ? 0.3 : 0.7) * vw / T, camY = -vh / T / 2, sx = x => (x - camX) * T, sy = y => (y - camY) * T;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
   const img = (im, x, y, k = u) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * k, im.height * k);
   const tile = (im, x, y) => img(im, sx(x), sy(y - 0.5));   // a ground tile by its row's centre y
@@ -102,9 +107,7 @@ export function drawRoad(ctx, vw, vh, d, now, opts = {}) {
     else if (out === 0 && onRoad(x)) im = shoulderTile(hash(x * 13 + y) % 5, side < 0 ? 'n' : 's');
     else if (inVillage(x) || !onRoad(x)) im = grassTile(hash(x * 31 + y * 17) % 3, 1, 0);
     else { const S = segmentAt(x, side), k = S.kind, fx = x - S.x0;
-      if (k === 'meadow' && out >= 1) im = POND.has(fx * 10 + out) ? waterTile(hash(x + y * 3) % 6) : meadowTile(hash(x * 5 + y * 7) % 6);
-      else if (k === 'wood' && out >= 1) im = woodTile(hash(x * 3 + y * 5) % 5);
-      else im = grassTile(hash(x * 31 + y * 17) % 3, 1, 0); }
+      void k; void fx; im = grassTile(hash(x * 31 + y * 17) % 3, 1, 0); }   // 681: one grass everywhere; a field is what stands on it
     tile(im, x, y);
   }
   // what stands on the fields: the hedge along the field's edge and down the segment's ends, a gate, the crowns, the farm, the poles
@@ -113,13 +116,14 @@ export function drawRoad(ctx, vw, vh, d, now, opts = {}) {
       if (k === 'homes') { const h = fx < 8 ? [2, 7, 3] : [9, 14, 10], [h0, h1, hx] = h;   // two houses, each in a hedged garden with a gap for the path
         if (fx >= h0 && fx <= h1 && fx !== hx + 1) img(hedgeTile(hash(x) % 4), sx(x), sy(yE) - 3 * u); if (fx === h0 || fx === h1 + 1) for (let r = 0; r < 5; r++) img(hedgeV(hash(x + r) % 4), sx(x) - 3 * u, sy(side < 0 ? yE - r - 1 : yE + r));
         if (fx === hx) { R(sx(x + 1.5) - u, sy(side < 0 ? yE - 2.3 : yE), 2 * u, 2.3 * T, '#b39f72'); roof(R, sx(x), sy(side < 0 ? yE - 4.3 : yE + 2.3), 3 * T, 2 * T, hx === 3 ? 'gable' : 'hip', side < 0 ? 'red' : 'slate', u, { porch: 0.5, south: side < 0 }); } }
+      if (k === 'meadow') { if (fx === 6) img(pondSprite(), sx(x), sy(side < 0 ? yE - 4 : yE + 1)); for (let r = 0; r < 7; r++) { const h2 = hash(x * 11 + r * 7 + side * 5); if (h2 % 3) continue; const oy = side < 0 ? yE - 0.5 - r : yE + 0.5 + r; if (fx >= 6 && fx <= 9 && oy * side >= yE * side + 1 && oy * side <= yE * side + 4) continue; img(flower((h2 >>> 4) % 2), sx(x) + ((h2 >>> 6) % 12) * u, sy(oy) + ((h2 >>> 10) % 12) * u); } }   // flowers on the grass, the pond among them
       if (k === 'wood') for (let r = 0; r < 7; r++) { const h2 = hash(x * 7 + r * 13 + side * 3); if (h2 % 5 === 4) continue; const ox = ((h2 >>> 3) % 7) * u, oy = ((h2 >>> 7) % 7) * u; img(crown(h2 % 3), sx(x) - 6 * u + ox, sy(side < 0 ? yE + 1 - r * 1.05 : yE - 1 + r * 1.05) + oy - 12 * u); }   // crowns staggered a little, close enough to touch
       if (k === 'copse' && (fx === 2 || fx === 3 || fx === 9 || fx === 10 || fx === 11)) for (let r = 0; r < 2; r++) { const h2 = hash(x * 5 + r * 17 + side); img(crown(h2 % 3), sx(x) - 4 * u + ((h2 >>> 4) % 6) * u, sy(side < 0 ? yE - 0.4 - r * 1.3 - (fx > 5 ? 1 : 0) : yE + 0.4 + r * 1.3 + (fx > 5 ? 1 : 0)) - 12 * u); }   // open grass with two clumps of trees
     } }
   if (x1 >= ZONES[1].x0 - 8 && x0 <= ZONES[1].x1 + 8) drawVillage(ctx, R, img, tile, sx, sy, T, u, x0, x1);
   // the rules painted on the road: a limit roundel at each zone's start in your lane; the stop line and STOP; the lights' line and the lamp at the kerb
   for (const z of ZONES) { const zx = d.dir > 0 ? z.x0 : z.x1 - 1; if (zx >= x0 - 1 && zx <= x1 && zx > 0 && zx < LENGTH) img(roundel(z.limit), sx(zx), sy(0.75 * d.dir) - 8 * u); }
-  { const lx = d.dir > 0 ? STOP_X : STOP_X + 4; if (lx > x0 - 6 && lx < x1 + 2) { R(sx(lx) - 2 * u, sy(d.dir > 0 ? 0.15 : -ROAD_HALF + 0.15), 3 * u, (ROAD_HALF - 0.3) * T, '#ffffff'); const s = 'STOP', w = textWidth(s, 2 * sc); drawText(ctx, s, sx(lx) - w - 6 * u, sy(0.75 * d.dir) - 5 * sc, '#ffffff', 2 * sc, null); img(stopSign(), sx(lx) - 5 * u, sy(d.dir > 0 ? 1.55 : -1.55) - (d.dir > 0 ? 0 : 8 * u)); } }
+  { const lx = d.dir > 0 ? STOP_X : STOP_X + 4; if (lx > x0 - 6 && lx < x1 + 2) { R(sx(lx) - 2 * u, sy(d.dir > 0 ? 0.15 : -ROAD_HALF + 0.15), 3 * u, (ROAD_HALF - 0.3) * T, '#ffffff'); const s = 'STOP', w = textWidth(s, 2 * sc); drawText(ctx, s, sx(lx) - w - 6 * u, sy(0.75 * d.dir) - 5 * sc, '#ffffff', 2 * sc, null); { const im = stopSign(), x = sx(lx) - 7 * u, y = sy(d.dir > 0 ? 1.6 : -2.4); R(x + 2 * u, y + 2 * u, im.width * u, im.height * u, 'rgba(20,15,10,0.25)'); img(im, x, y); } } }
   { const lx = d.dir > 0 ? LIGHT_X : LIGHT_X + 3, c = lightAt(d.t); if (lx > x0 - 3 && lx < x1 + 3) { R(sx(lx), sy(d.dir > 0 ? 0.15 : -ROAD_HALF + 0.15), 2 * u, (ROAD_HALF - 0.3) * T, LINE); img(lampHead(c), sx(lx) + 4 * u, sy(d.dir > 0 ? ROAD_HALF + 0.05 : -ROAD_HALF - 0.4)); ctx.fillStyle = c === 'red' ? 'rgba(224,58,58,0.18)' : c === 'amber' ? 'rgba(240,160,32,0.16)' : 'rgba(58,192,96,0.14)'; ctx.fillRect(sx(lx) - T, sy(d.dir > 0 ? 0 : -ROAD_HALF), 2 * T, ROAD_HALF * T); } }
   // the traffic, then you: the body centred on its lane, a soft shadow a little down and right
   const shadow = (x, y, w, h) => R(x - w / 2 + 2 * u, y - h / 2 + 3 * u, w, h, 'rgba(20,15,10,0.25)');
@@ -148,24 +152,27 @@ export function drawRoad(ctx, vw, vh, d, now, opts = {}) {
   }
 }
 // the village map. North of the road: a terrace with a side street, the chapel, the police station with its car in a yard, a shop row.
-// South: houses with hedged front gardens and a path to the pavement, the crossroads at the stop sign, the car park, the park.
+// South: houses with hedged front gardens and a path to the pavement, the crossroads at the stop sign, two driveways, the park.
 // Each roof: x (tile), w (tiles), depth (tiles), kind, colour, porch (0..1 along it, or none)
-const NORTH = [[63, 4, 2.5, 'gable', 'slate', 0.3], [67.5, 3, 2, 'gable', 'red', 0.5], [75, 4, 2.5, 'flat', 'slate'], [79.5, 3, 2, 'gable', 'brown', 0.6], [83, 4, 2.5, 'hip', 'slate', 0.5], [95, 3, 2, 'gable', 'red', 0.5], [98.5, 4, 2, 'flat', 'slate'], [111, 3, 2.2, 'gable', 'slate', 0.4], [114.5, 3, 2.6, 'hip', 'red', 0.5]];   // the side street at 88, the chapel 90.5-94.5, the lights at 98, the police station 103-108 with its yard to 110
-const SOUTH = [[64, 3, 2.2, 'gable', 'red', 0.5], [68, 3, 2, 'gable', 'slate', 0.4], [82, 4, 2, 'flat', 'slate'], [96, 3, 2.2, 'gable', 'brown', 0.5], [100, 3, 2, 'gable', 'slate', 0.6], [104, 4, 2.4, 'hip', 'red', 0.5], [108.5, 3, 2, 'gable', 'slate', 0.5], [112.5, 5, 3, 'hip', 'green', 0.5]];
+const NORTH = [[63, 4, 2.5, 'gable', 'slate', 0.3], [67.5, 3, 2, 'gable', 'red', 0.5], [75, 4, 2.5, 'flat', 'slate'], [79.5, 3, 2, 'gable', 'brown', 0.6], [84, 4, 2.5, 'hip', 'slate', 0.5], [95, 3, 2, 'gable', 'red', 0.5], [98.5, 4, 2, 'flat', 'slate'], [111, 3, 2.2, 'gable', 'slate', 0.4], [114.5, 3, 2.6, 'hip', 'red', 0.5]];   // the side street at 88, the chapel 90.5-94.5, the lights at 98, the police station 103-108 with its yard to 110
+const SOUTH = [[64, 3, 2.2, 'gable', 'red', 0.5], [68.5, 3, 2, 'gable', 'slate', 0.4], [82, 4, 2, 'flat', 'slate'], [96, 3, 2.2, 'gable', 'brown', 0.5], [100, 3, 2, 'gable', 'slate', 0.6], [104, 4, 2.4, 'hip', 'red', 0.5], [108.5, 3, 2, 'gable', 'slate', 0.5], [112.5, 5, 3, 'hip', 'green', 0.5]];
+// the chapel's tower from above: a square pyramid in four facets, lit from the north-west, the cross on top with its shadow
+function tower(R, x, y, s, u) { const n = Math.round(s / u), c = n / 2; R(x + 2 * u, y + 2 * u, s, s, 'rgba(20,15,10,0.28)'); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const dx = i + 0.5 - c, dy = j + 0.5 - c, f = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '#636a78' : '#363b44') : (dy < 0 ? '#7a8190' : '#4f5560'); R(x + i * u, y + j * u, u, u, f); } for (let k = 0; k < n; k++) { R(x + k * u, y + k * u, u, u, '#2a2e35'); R(x + (n - 1 - k) * u, y + k * u, u, u, '#2a2e35'); }
+  const cx = x + Math.round(c) * u, cy = y + Math.round(c) * u; R(cx + u, cy - 4 * u, 2 * u, 9 * u, 'rgba(20,15,10,0.35)'); R(cx - 2 * u, cy - u, 6 * u, 2 * u, 'rgba(20,15,10,0.35)'); R(cx, cy - 5 * u, 2 * u, 9 * u, '#c9a227'); R(cx - 3 * u, cy - 2 * u, 8 * u, 2 * u, '#c9a227'); R(cx, cy - 5 * u, u, 9 * u, '#e6c23a'); }
 function drawVillage(ctx, R, img, tile, sx, sy, T, u, x0, x1) {
-  const nY = -ROAD_HALF - 1, sY = ROAD_HALF + 1;   // the pavements' outer edges
+  const nY = -ROAD_HALF - 1, sY = ROAD_HALF + 1, shadowAt = (x, y, w, h) => R(x - w / 2 + 2 * u, y - h / 2 + 3 * u, w, h, 'rgba(20,15,10,0.25)');   // the pavements' outer edges
   // the side road at the crossroads (STOP_X), both ways, and the side street north at 88: tarmac with its own edge lines
   for (const [cx, up, down] of [[STOP_X + 1, true, true], [88, true, false]]) for (let y = -12; y <= 12; y++) { if (Math.abs(y) <= 1) continue; if ((y < 0 && !up) || (y > 0 && !down)) continue; if (Math.abs(y) > 2) for (let k = 0; k < 2; k++) tile(roadTile(hash(cx * 3 + y + k) % 7, 'none'), cx + k, y); R(sx(cx), sy(y - 0.5), u, T, LINE); R(sx(cx + 2) - u, sy(y - 0.5), u, T, LINE); }
   // the chapel: a steep slate roof, the tower at its road end with a cross; the police station: flat, a blue lamp over its door, its car in a yard beside
-  roof(R, sx(90.5), sy(nY - 3.2), 4 * T, 2.6 * T, 'gable', 'slate', u, { chimney: false }); R(sx(90.5), sy(nY - 1.2), 1.2 * T, 1.2 * T, '#8a8478'); R(sx(90.5), sy(nY - 1.2), 1.2 * T, u, '#c4bfb2'); R(sx(90.5) + 4 * u, sy(nY - 0.9), 2 * u, 7 * u, '#c9a227'); R(sx(90.5) + 2 * u, sy(nY - 0.9) + 2 * u, 6 * u, 2 * u, '#c9a227'); R(sx(92.5) - u, sy(nY - 0.3), 2 * u, 0.3 * T, '#b39f72');
+  roof(R, sx(90.5), sy(nY - 3.2), 4 * T, 2.6 * T, 'gable', 'slate', u, { chimney: false }); tower(R, sx(90.5), sy(nY - 1.3), 1.3 * T, u); R(sx(92.5) - u, sy(nY - 0.3), 2 * u, 0.3 * T, '#b39f72');
   roof(R, sx(103), sy(nY - 2.6), 5 * T, 2.2 * T, 'flat', 'slate', u); R(sx(105.3), sy(nY - 0.45), 4 * u, 4 * u, '#2f6fe0'); R(sx(105.3) + u, sy(nY - 0.45) + u, 2 * u, 2 * u, '#bfe9f7'); R(sx(105.5) - u, sy(nY - 0.3), 2 * u, 0.3 * T, '#b39f72');
   for (let y = -5; y <= -3; y++) for (let x = 108; x <= 110; x++) tile(gravelTile(hash(x * 7 + y) % 5), x, y); { const im = policeTop(); ctx.save(); ctx.translate(Math.round(sx(109.5)), Math.round(sy(nY - 1.6))); ctx.rotate(-Math.PI / 2); img(im, -im.width * u / 2, -im.height * u / 2); ctx.restore(); }
   for (const [x, w, dpt, kind, col, porch] of NORTH) if (x + w >= x0 && x <= x1) { R(sx(x + w * (porch ?? 0.5)) - u, sy(nY - 0.3), 2 * u, 0.3 * T, '#b39f72'); roof(R, sx(x), sy(nY - dpt - 0.3), w * T, dpt * T, kind, col, u, porch != null ? { porch, south: true } : {}); }
   // south: a hedged front garden with a path from the pavement to the porch, the roof behind it
   for (const [x, w, dpt, kind, col, porch] of SOUTH) if (x + w >= x0 && x <= x1) { const gy = sY + 0.2; for (let k = 0; k < w; k++) img(hedgeTile(hash(x * 3 + k) % 4), sx(x + k), sy(gy) - 2 * u); for (let r = 0; r < 2; r++) { img(hedgeV(hash(x + r) % 4), sx(x) - 3 * u, sy(gy + r)); img(hedgeV(hash(x + r + 5) % 4), sx(x + w) - 3 * u, sy(gy + r)); }
     R(sx(x + w * (porch ?? 0.5)) - u, sy(gy) - 2 * u, 2 * u, 1.8 * T, '#b39f72'); roof(R, sx(x), sy(gy + 1.6), w * T, dpt * T, kind, col, u, porch != null ? { porch } : {}); }
-  for (let y = 3; y <= 4; y++) for (let x = 77; x <= 82; x++) tile(roadTile(hash(x * 3 + y) % 7, 'none'), x, y); for (let k = 0; k <= 4; k++) R(sx(77 + k * 1.5) - (k === 4 ? u : 0), sy(sY + 0.3), u, 1.8 * T, LINE); for (const [k, look] of [[0, 1], [2, 3]]) { const im = carTop(look); ctx.save(); ctx.translate(Math.round(sx(77.75 + k * 1.5)), Math.round(sy(sY + 1.2))); ctx.rotate(Math.PI / 2); img(im, -im.width * u / 2, -im.height * u / 2); ctx.restore(); }   // the car park: four bays a tile and a half wide, two cars in, centred
-  { const px = 87, pw = 8; for (let y = 3; y <= 6; y++) for (let x = px; x < px + pw; x++) tile(meadowTile(hash(x * 5 + y * 7) % 6), x, y); R(sx(px + 0.4), sy(sY + 0.5), pw * T - 0.8 * T, 0.4 * T, '#b39f72'); R(sx(px + 3.7), sy(sY + 0.5), 0.4 * T, 3.4 * T, '#b39f72');
-    for (let yy = 0; yy < 2; yy++) for (let xx = 0; xx < 3; xx++) tile(waterTile(hash(xx + yy * 3) % 6), px + 4.6 + xx, sY + 2.1 + yy); R(sx(px + 4.6), sy(sY + 1.6), 3 * T, u, '#6fa8d8');
+  // two driveways: a strip of tarmac from the pavement up the side of the house, a car on it (north by the brown house, south by the red one)
+  for (const [dx, up, look] of [[82.5, true, 1], [67, false, 3]]) { for (let r = 0; r < 3; r++) tile(roadTile(hash(dx * 3 + r) % 7, 'none'), dx, up ? -3 - r : 3 + r); R(sx(dx), sy(up ? -2.5 : 2.5) - (up ? 0 : u), T, u, '#a59c88'); const im = carTop(look); ctx.save(); ctx.translate(Math.round(sx(dx + 0.5)), Math.round(sy(up ? -4 : 4))); ctx.rotate(up ? -Math.PI / 2 : Math.PI / 2); shadowAt(0, 0, im.width * u, im.height * u); img(im, -im.width * u / 2, -im.height * u / 2); ctx.restore(); }
+  { const px = 87, pw = 8; R(sx(px + 0.4), sy(sY + 0.5), pw * T - 0.8 * T, 0.4 * T, '#b39f72'); R(sx(px + 3.7), sy(sY + 0.5), 0.4 * T, 3.4 * T, '#b39f72'); img(pondSprite(), sx(px + 4.2), sy(sY + 1.3)); for (let i = 0; i < 14; i++) { const h2 = hash(i * 13 + 5); img(flower(i % 2), sx(px + 0.5 + (h2 % 7) * 0.45) , sy(sY + 1 + ((h2 >>> 4) % 9) * 0.35)); }
     for (const [cx, cy, v] of [[px + 1.2, sY + 1.6, 0], [px + 2.4, sY + 2.9, 1], [px + 1, sY + 3.6, 2], [px + 7, sY + 3.2, 1]]) img(crown(v), sx(cx) - 12 * u, sy(cy) - 12 * u); }   // the park: lawn, paths, a pond, four trees
 }
