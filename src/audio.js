@@ -170,6 +170,9 @@ export class Sound {
 // water is a swept band with bubbles and drops, fibre is a transient and a crackle, particles are clusters of ticks,
 // coins are paired sines, voices are a quiet tone under a breath. A recording in assets/sfx replaces any of them.
 const FX = {
+  bump(t) { this.noise(t, 0.12, 0.45, null, { f: 500, to: 120 }); this.osc('sine', 60, t, 0.18, 0.35, null, { to: 35 }); },   // Build 683: the bank, the barrier
+  crossbell(t) { for (let k = 0; k < 2; k++) this.osc('sine', 1320, t + k * 0.28, 0.2, 0.14, null, { decay: 0.3 }); },   // Build 683: the level crossing's bell
+  horn(t) { this.osc('sawtooth', 220, t, 0.7, 0.08); this.osc('sawtooth', 277, t, 0.7, 0.07); this.osc('square', 330, t, 0.7, 0.03); },   // Build 683: the train's horn
   siren(t) { for (let k = 0; k < 4; k++) this.osc('square', k % 2 ? 620 : 820, t + k * 0.32, 0.3, 0.07, null, { to: k % 2 ? 820 : 620 }); },   // Build 375: the police, two-tone
   typeKey(t) { this.noise(t, 0.018, 0.35, null, { type: 'bandpass', f: 2400, q: 3 }); this.osc('square', 140, t, 0.025, 0.06, null, { to: 90 }); },   // Build 377: a typewriter key
   typeBad(t) { this.noise(t, 0.03, 0.3, null, { type: 'bandpass', f: 900, q: 2 }); this.osc('square', 110, t, 0.06, 0.05); },

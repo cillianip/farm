@@ -33,7 +33,7 @@ export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall,
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';   // Build 650 (652: tipsyNow; 657: casks)
-import { stationTick, arriveStation, atStation } from './station.js';   // Build 376
+import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
 export * from './butcher.js';   // Build 333
@@ -466,10 +466,13 @@ export const freightVehicle = state => state.truck4?.freight ? state.truck4 : nu
 export function canDrive(state) {
   const F = freightVehicle(state); if (!F) return fail('No freight bay'); if (F.at) return fail(F.at === 'haul' ? 'It is with the haulier, at the station yard: back this afternoon' : 'It is out on the road'); if (F.impound) return fail(`Impounded: pay the ${formatMoney(F.impound.bail)} bail first`);
   if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
+  { const h = hourOf(state); if (h >= 1 && h < 6) return fail('Too late to set out: after one in the morning'); }   /* 683 */
   const T = truckSpotOf(state, 3), p = state.player, d = Math.hypot(p.x - Math.min(Math.max(p.x, T.x), T.x + T.w), p.y - Math.min(Math.max(p.y, T.y), T.y + T.h)); if (d > CONFIG.player.reach + 0.6) return fail('Too far: walk up to it');
   return { ok: true, msg: '' };
 }
-export function startDrive(state) { const c = canDrive(state); if (!c.ok) return c; const F = freightVehicle(state); F.at = 'road'; return { ok: true, msg: '', level: F.level || 0, load: (F.bed || []).length, slots: truckSlots(state, 3) }; }
+export function startDrive(state) { const c = canDrive(state); if (!c.ok) return c; const F = freightVehicle(state); F.at = 'road'; return { ok: true, msg: '', level: F.level || 0, load: (F.bed || []).length, slots: truckSlots(state, 3), trainDue: trainDueNow(state) }; }
+// 683: a train is due at the level crossing in the hour before the goods train comes and the hour it leaves, on a train day
+export function trainDueNow(state) { const h = Math.floor(hourOf(state)), TC = CONFIG.freight.train; return isTrainDay(dayOf(state), trainEvery(state)) && (h === TC.arrive - 1 || h === TC.depart); }
 // Build 375: pulled over. Bail is a share of the load's worth by what was done (see CONFIG.freight.bail); the vehicle and
 // its load are impounded until it is paid; the drive's hour and the hours in the cell pass
 export function bailRate(result = {}) {
