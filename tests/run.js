@@ -5512,6 +5512,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 686: the police station put right: depth order, the poses, the walls, the doorway, the night, the bottom line', async () => {
+  const fs = await import('node:fs'), pc = fs.readFileSync(new URL('../src/render/police.js', import.meta.url), 'utf8');
+  for (const k of ['const panes = (P, x, y, w, h, bars) =>', 'const partition = v => sprite(`pcPartition${v}`, 16, 16,', "const lintel = () => sprite('pcLintel', 16, 6,", 'L.sort((a, b) => a.y - b.y); for (const e of L) e.fn();', 'if (p.sitting) { const top = Math.round(PLAYER_H * 0.62)', "ctx.rotate(-Math.PI / 2); ctx.drawImage(im, -8 * u, -PLAYER_H * u / 2, 16 * u, PLAYER_H * u);", 'H = Math.max(wallRows + ROOM.floorRows + 1, Math.ceil(vh / T));', "const line = card === 'charge' ? `CHARGED:", "cop = t < 1.2 ? still(P.copWait, 'right') : walk(copBack, 1.2);"]) assert.ok(pc.includes(k), k);
+  assert.ok(!pc.includes("const top = Math.max(4 * u, oy - 6 * u);"), 'no floating cards');
+});
 await test('Build 685: the arrest played out on the road, the police station in the front-profile camera, the beats by phase, every beat skippable', async () => {
   const fs = await import('node:fs'), pc = fs.readFileSync(new URL('../src/render/police.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
   const { jailPose, ROOM } = await import('../src/render/police.js');

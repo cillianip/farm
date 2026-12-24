@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 686, lines: ["The police station put right: the room fills the view, the walls have faces and", "the cells a proper doorway, everything on the floor drawn in depth, sitting and", "lying on the bench, the night lit by the lamp and the windows, the officer back", "at his desk in the morning, the words on the bottom line"] },
   { build: 685, lines: ["The arrest plays out: into the police car, driven to the village station,", "parked in its yard, walked in. The station drawn as the exchange hall is: the", "counter and the officer, the desk, the board and the clock, three cells behind", "full bars. Charged, down to the cell, the hours, back for the bail; or the night", "and the morning. Every beat skips with a key"] },
   { build: 684, lines: ["The zebra crossing drawn as one: the stripes run with the road, two tiles deep,", "a beacon on each kerb. The police car's glow kept to its bar"] },
   { build: 683, lines: ["The road as a place: off the tarmac you crawl and the bank stops you; the", "other lane is for overtaking when it is clear. Slow cars ahead in your lane, a", "zebra crossing in the village, a level crossing with the train when one is due.", "Night on the road by the clock: headlights, the village lamps. No setting out", "after one; two in the morning on the road and you doze in the cab at the yard"] },
