@@ -5511,6 +5511,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 677: the road from above by the plan: painted rules, hand-made country segments, a village map of roofs, the station yard at the end, a HUD-style dashboard', async () => {
+  const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
+  for (const k of ["const COUNTRY = ['wheat', 'wood', 'plough', 'meadow', 'farm', 'lane'];", 'function segmentAt(x, side) {', 'if (i === prev) i = (i + 1) % COUNTRY.length;', 'const NORTH = [[63, 4, 2.5,', 'const SOUTH = [[64, 3, 2.2,', 'function drawVillage(', 'function drawStationEnd(', 'function roof(R, x, y, w, h, kind, col, u, chimney = true)', 'const roundel = n => sprite(', "drawText(ctx, s, sx(lx) - w - 6 * u, sy(0.75 * d.dir) - 5 * sc, '#ffffff', 2 * sc, null);", 'function panel(ctx, x, y, w, h, u)', "import { grassTile, bayTile } from './sprites.js';"]) assert.ok(rd.includes(k), k);
+  for (const k of ['cottageSprite', 'treeSprite(', 'roadSignSprite', 'stopSign()', 'limitSign(', 'dialSprite', 'ctx.arc(']) assert.ok(!rd.includes(k), 'gone: ' + k);
+  const RD = await import('../src/road.js'); assert.equal(RD.ZONES.length, 4); assert.equal(RD.LENGTH, 190);
+});
 await test('Build 676: the waybill as a panel: cards to tick, a signing box, the typed line, the stamp; the game keeps the state', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   for (const k of ['  openWaybill(P) {', "el('div', 'wb-crate' + (c.ticked ? ' ticked' : ''))", "el('canvas', 'wb-sign' + (step === 1 ? ' on' : ''))", "if (P.inkLen > 140 && xs.length && Math.max(...xs) - Math.min(...xs) > 0.3) P.next = performance.now() + 500;", "if (P.step === 'stamp') body.appendChild(el('div', 'wb-stamp', 'FILED'));", "if (this.openPanel?.key === 'waybill') this.onClosePanel = null;"]) assert.ok(ui.includes(k), k);
@@ -5545,9 +5551,8 @@ await test('Build 669: the station composed by the plan: the station on the left
 });
 await test('Build 668: the road drawn in pixel art: tiles, cottages, the signs, top-down vehicles, the plank dashboard', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');
-  for (const k of ['const roadTile = (v, edge) => sprite(', 'const cottageSprite = v => sprite(', 'const shopSprite = () => sprite(', 'const policeSprite = () => sprite(', 'const stopSign = () => sprite(', 'const limitSign = n => sprite(', 'function mineTop(kind, load, slots) {', 'const dialSprite = lim => sprite(', "import { officeSprite } from './station.js';", "import { treeSprite, fenceSprite, roadSignSprite } from './sprites.js';"]) assert.ok(rd.includes(k), k);
-  assert.ok(rd.includes('h = (h ^ (h >>> 13)) >>> 0;') && rd.includes('(h >>> 3) % 3'), 'unsigned picks'); assert.ok(rd.includes('lower.sort((a, b) => a[2] - b[2]);'), 'fences behind the cottages');
-  assert.ok(st.includes("export const officeSprite = () => sprite('stOffice', 88, 72,"), 'the office shared'); assert.ok(!rd.includes('ctx.arc('), 'no smooth arcs left');
+  for (const k of ['function mineTop(kind, load, slots) {', 'h = (h ^ (h >>> 13)) >>> 0;']) assert.ok(rd.includes(k), k); assert.ok(!rd.includes('ctx.arc('), 'no smooth arcs left');   /* 677: the road redrawn again by the plan; what 668 made that stayed */
+  assert.ok(st.includes("export const officeSprite = () => sprite('stOffice', 88, 72,"), 'the office kept');
 });
 await test('Build 667: the station drawn in pixel art: tiles, the engine, the office, the crane, the same click targets', async () => {
   const fs = await import('node:fs'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');

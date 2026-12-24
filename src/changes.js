@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 677, lines: ["The road to the station redrawn from above by a plan: fields, a wood, a farm", "and a lane in the country, a village of roofs with a chapel, the police station", "and a park, the rules painted on the road, and the station's yard at the end.", "The dashboard is a panel in the HUD's style"] },
   { build: 676, lines: ["The goods waybill is a panel now: the crates as cards you click to count, a", "box you sign in with the mouse, the goods line you type, the FILED stamp"] },
   { build: 675, lines: ["At the station the small crate, the size of the ones on your vehicle's bed, is", "the one size: sixteen to a wagon, and the whole load of any train in view"] },
   { build: 674, lines: ["At the station the crates are the farm's size whatever the count: four to a", "wagon, and a long train's wagons run off the edge; the coal stage is gone.", "The station office panel redone: the waybill to file first, the train and", "the yard as bars, what the load pays, the timetable, a Drive home button"] },
