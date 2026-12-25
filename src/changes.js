@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 704, lines: ["The OPEN signs fit their glass. Light runs across the town's windows now and", "then: the butcher's, the ice cream shop's and along the Exchange's windows."] },
   { build: 703, lines: ["Horses: get off anywhere and she grazes where you left her (click her to get", "back on). Riding, click a stable to put her in; at night a horse left out walks", "home. The wine list has its colours back."] },
   { build: 702, lines: ["Cherries look like cherries: a glossy pair on one stem, with a leaf.", "A wine's rarity has its own words now (everyday to rarest), apart from the", "ageing ranks and their colours, which are the cask's alone."] },
   { build: 701, lines: ["Fixes: a friend riding into the racecourse no longer lands stuck in the square;", "the races run past midnight are the evening's, so the paper never tells who won", "before they run; cancelling an order takes back the dearest one of that thing.", "The Brewery and Christmas rows are back in the catalogues, horses have pictures.", "As a guest, a pulled weed flies, a seedling springs, a harvest pops. Riding, you", "sit still, and hovering yourself names your horse. Hiccups come hic-hic-hic, a", "hop each. The racecourse doorways show the light outside by the hour, and a", "shine runs across the butcher's window now and then."] },

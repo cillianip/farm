@@ -21,10 +21,10 @@ export function iceStoreFrontSprite(open = false) {
     P.rect(8, 40, 36, 9, '#c8e4ec'); P.rect(8, 40, 36, 1, '#f0fafc'); P.rect(8, 48, 36, 1, '#8aa8b0');   // the glass case
     for (let k = 0; k < 6; k++) { const x = 10 + k * 6; P.rect(x, 43, 5, 4, '#f4f1ea'); P.rect(x, 42, 5, 2, SCOOPS[k]); P.px(x + 1, 42, '#ffffff'); }   // tubs in it
     P.rect(16, 30, 20, 7, '#ffffff'); P.rect(17, 31, 18, 1, PINK[1]); P.rect(17, 33, 12, 1, MINT[2]); P.rect(17, 35, 8, 1, PINK[2]);   // the menu in the window
-    P.rect(6, 28, 1, 23, 'rgba(255,255,255,0.3)'); for (let k = 0; k < 8; k++) P.px(40 - k, 29 + k, 'rgba(255,255,255,0.35)');
+    P.rect(6, 28, 1, 23, 'rgba(255,255,255,0.3)');   // the glass's lit edge (701: the shine runs across it, glassSweep)
     P.rect(1, 52, 78, 12, MINT[1]); for (let x = 1; x < 79; x += 6) P.rect(x, 52, 1, 12, MINT[0]); P.rect(1, 52, 78, 1, MINT[3]); P.rect(1, 58, 78, 1, MINT[2]);   // the mint tiled base
     P.rect(53, 26, 20, 38, '#3a2a30'); P.rect(54, 27, 18, 37, open ? '#140c10' : MINT[2]);   // the door
-    if (!open) { P.rect(56, 29, 14, 14, '#c8e4ec'); P.rect(56, 29, 14, 1, '#f0fafc'); P.rect(57, 46, 12, 1, MINT[1]); P.px(69, 47, '#f2c14e'); label(ctx, 'OPEN', 63, 33, PINK[2]); }
+    if (!open) { P.rect(55, 29, 17, 14, '#c8e4ec'); P.rect(55, 29, 17, 1, '#f0fafc'); P.rect(57, 46, 12, 1, MINT[1]); P.px(69, 47, '#f2c14e'); label(ctx, 'OPEN', 63, 33, PINK[2]); }
     P.rect(60, 18, 6, 6, '#e8b56a'); P.rect(61, 19, 4, 4, '#d49a50'); P.rect(59, 15, 8, 4, PINK[1]); P.px(60, 15, PINK[0]);   // a cone over the door
     P.rect(50, 64, 26, 3, '#b8b0a0'); P.rect(50, 64, 26, 1, '#d8d0c0'); P.rect(0, 64, 80, 1, 'rgba(0,0,0,0.25)');   // the step
   });
