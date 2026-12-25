@@ -5512,6 +5512,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 709: a wine\'s rarity is its skin\'s step and its taste\'s, added; every crossed taste on the rare skin is the rarest', async () => {
+  const want = { plain: { red: 0, white: 1, rose: 3 }, tropical: { red: 0, white: 1, rose: 3 }, grassy: { red: 1, white: 2, rose: 4 }, crisp: { red: 1, white: 2, rose: 4 }, floral: { red: 1, white: 2, rose: 4 } };
+  for (const st of S.WINE_STYLES) for (const c of S.WINE_COLOURS) assert.equal(S.wineRank(st, c), want[st][c], `${st} ${c}`);
+  const ui = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes("rose: ['Rosé', 'orange skin, the rare one between · +3']") && ui.includes("grassy: ['Grassy', 'tastes green: a cross with a cucumber, pea or bean · +1']"), 'the list says the steps');
+});
 await test('Build 708: a barrow a door took from your hands at the market comes home with you; one you let go of stays; a stranded one comes home once', async () => {
   const s = newFarm(21), corn = byName(s, 'Carrot'); s.minutes = 9 * 60; s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'crop', species: corn.id, q: 0, qty: 30 };
   assert.ok(S.travel(s, 'market').ok); s.barrow.held = false; s.barrow.doorDrop = true;   /* through the cellar's door: it waits in the square */
@@ -5588,9 +5593,9 @@ await test('Build 700: wine styles from the fruit\'s taste, ranked common to leg
   const g = J(grape); assert.equal(g.name, 'red wine of Grape', 'a wild grape is a plain red'); assert.equal(g.style, 'plain'); assert.equal(g.rank, 0); assert.ok(Math.abs(g.each - base(grape)) < 0.02, 'common pays as before');
   assert.equal(J(pf).style, 'tropical', 'a passion fruit is tropical'); assert.ok(/^tropical red wine of /.test(J(pf).name));
   let rose = null; for (let i = 0; i < 400 && !rose; i++) { const ch = G.makeSpecies(G.cross(grape.genome, pea.genome, 1000 + i * 7).child, { parents: [grape.id, pea.id] }); ch.name = 'Cross' + i; s.species[ch.id] = ch; if (S.isPress(s, { kind: 'crop', species: ch.id }) && S.pressColour(s, ch.id) === 'rose') rose = ch; }
-  assert.ok(rose, 'a grape crossed with a pea can press rosé'); const r = J(rose); assert.equal(r.style, 'grassy', 'it tastes green'); assert.equal(S.WINE_RANKS[r.rank], 'very rare');
+  assert.ok(rose, 'a grape crossed with a pea can press rosé'); const r = J(rose); assert.equal(r.style, 'grassy', 'it tastes green'); assert.equal(S.WINE_RANKS[r.rank], 'rarest', '709: grassy on the rare skin');
   assert.ok(Math.abs(r.each - Math.round(base(rose) * P.rankMult[r.rank] * 100) / 100) < 0.05, 'an epic wine pays ×1.8'); assert.ok(/^grassy rosé wine of /.test(r.name));
-  assert.equal(S.WINE_STYLES.length * S.WINE_COLOURS.length, 15); assert.equal(S.wineRank('tropical', 'rose'), 4, 'tropical rosé is the legendary one'); assert.equal(S.winesFound({}), 0);
+  assert.equal(S.WINE_STYLES.length * S.WINE_COLOURS.length, 15); assert.equal(S.wineRank('tropical', 'rose'), 3, 'a wild taste on the rare skin (709)'); assert.equal(S.wineRank('grassy', 'rose'), 4, 'a crossed taste on the rare skin: the rarest'); assert.equal(S.winesFound({}), 0);
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), br = fs.readFileSync(new URL('../src/brewing.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('openWineList(x, y) {') && ui.includes("}, 'winelist');") && ui.includes('this.openWineList(x, y)'), 'the list, from the tun'); assert.ok(br.includes('state.wines[`${A.style} ${A.colour}`]'), 'a casked wine goes on the list');
 });

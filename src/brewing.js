@@ -43,7 +43,7 @@ export const pressColour = (state, id) => { const sp = state.species[id], h = sp
 // note (the kitchen's taste: grassy, tropical, crisp, floral, else plain), its colour the skin; together they rank it, common to legendary
 export const WINE_STYLES = ['plain', 'grassy', 'tropical', 'crisp', 'floral'], WINE_COLOURS = ['red', 'rose', 'white'], WINE_RANKS = ['everyday', 'uncommon', 'rare', 'very rare', 'rarest'];   /* Build 702 (Cillian: the rank is the ageing's): plain words for how rare a wine is, not the crop ranks */
 export const wineStyleOf = (state, id) => { const t = tasteOf(state.species[id], state); for (const [st, k, v] of B().press.styles) if ((t[k] || 0) >= v) return st; return 'plain'; };
-export const wineRank = (style, colour) => B().press.rank[style]?.[colour] ?? 0;
+export const wineRank = (style, colour) => Math.min(4, (B().press.skinStep[colour] ?? 0) + (B().press.tasteStep[style] ?? 0));   /* 709: skin + taste */
 export const wineWords = (style, colour) => `${style && style !== 'plain' ? style + ' ' : ''}${colour === 'rose' ? 'rosé' : colour}`;
 export const winesFound = state => Object.keys(state.wines || {}).length;
 export function makingOf(state, o) {
