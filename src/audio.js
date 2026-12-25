@@ -278,6 +278,10 @@ const LOOPS = {
   engine(c) { const g = c.createGain(); g.gain.value = 0; const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 48; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160; const amp = c.createGain(); amp.gain.value = 0.5; const lfo = c.createOscillator(), lg = c.createGain(); lfo.type = 'square'; lfo.frequency.value = 8; lg.gain.value = 0.5; lfo.connect(lg); lg.connect(amp.gain); o.connect(f); f.connect(amp); amp.connect(g); g.connect(this.sfxBus); o.start(); lfo.start(); return { gain: g, base: 0.08 }; },
   generator(c) { const g = c.createGain(); g.gain.value = 0; const a = c.createOscillator(); a.frequency.value = 60; const b = c.createOscillator(); b.frequency.value = 120; const bg = c.createGain(); bg.gain.value = 0.4; const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 350; const ng = c.createGain(); ng.gain.value = 0.3; a.connect(g); b.connect(bg); bg.connect(g); n.connect(f); f.connect(ng); ng.connect(g); g.connect(this.sfxBus); a.start(); b.start(); n.start(); return { gain: g, base: 0.06 }; },
   murmur(c) { const g = c.createGain(); g.gain.value = 0; const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 450; n.connect(f); f.connect(g); g.connect(this.sfxBus); n.start(); return { gain: g, base: 0.06 }; },
+  // Build 692: the places' own sound. Wind: a soft band of noise whose pitch wanders slowly, so it breathes; the game sets it from the day's breeze
+  wind(c) { const g = c.createGain(); g.gain.value = 0; const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.value = 420; const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 180; lfo.connect(lg); lg.connect(f.frequency); n.connect(f); f.connect(g); g.connect(this.sfxBus); n.start(); lfo.start(); return { gain: g, base: 0.045 }; },
+  tyres(c) { const g = c.createGain(); g.gain.value = 0; const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320; n.connect(f); f.connect(g); g.connect(this.sfxBus); n.start(); return { gain: g, base: 0.08 }; },   // the road under you, louder with speed
+  hiss(c) { const g = c.createGain(); g.gain.value = 0; const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3200; n.connect(f); f.connect(g); g.connect(this.sfxBus); n.start(); return { gain: g, base: 0.018 }; },   // the engine's steam at the platform
 };
 const PERIODIC = {
   windmill: { every: () => 1.6 + Math.random() * 0.3, fire(t, lv) { this.noise(t, 0.35, 0.07 * lv, null, { type: 'bandpass', f: 250, to: 650, q: 3, attack: 0.05 }); } },   // a slow wooden creak each turn
@@ -287,6 +291,11 @@ const PERIODIC = {
   hens: { every: () => 2.5 + Math.random() * 5, fire(t, lv) { cluck.call(this, t, lv, Math.random() < 0.25); } },
   chicks: { every: () => 1.2 + Math.random() * 2.5, fire(t, lv) { for (let k = 0, n = 1 + Math.floor(Math.random() * 3); k < n; k++) this.osc('sine', 3000 + Math.random() * 600, t + k * 0.13, 0.07, 0.025 * lv, null, { to: 3900 + Math.random() * 400, attack: 0.01 }); } },
   cows: { every: () => 9 + Math.random() * 14, fire(t, lv) { moo.call(this, t, lv); } },
+  // Build 692: a bird's few notes now and then (more at dawn), crickets on a warm night, a drip in the cave and the cells, the engine chuffing as it waits
+  birds: { every: () => 3 + Math.random() * 6, fire(t, lv) { const n = 2 + Math.floor(Math.random() * 3), f0 = 2300 + Math.random() * 1100; for (let k = 0; k < n; k++) { const at = t + k * (0.11 + Math.random() * 0.06), up = Math.random() < 0.5; this.osc('sine', f0 * (up ? 1 : 1.25), at, 0.08, 0.022 * lv, null, { to: f0 * (up ? 1.3 : 0.95), attack: 0.01 }); } } },
+  crickets: { every: () => 0.9 + Math.random() * 1.1, fire(t, lv) { for (let k = 0; k < 3; k++) this.osc('sine', 4300 + Math.random() * 200, t + k * 0.045, 0.025, 0.011 * lv, null, { attack: 0.004 }); } },
+  drip: { every: () => 2.2 + Math.random() * 3.5, fire(t, lv) { this.osc('sine', 1700 + Math.random() * 500, t, 0.07, 0.045 * lv, null, { to: 800, attack: 0.002 }); this.noise(t, 0.03, 0.015 * lv, null, { type: 'bandpass', f: 2500, q: 4 }); } },
+  chuff: { every: () => 1.1 + Math.random() * 0.4, fire(t, lv) { this.noise(t, 0.16, 0.05 * lv, null, { f: 700, to: 250, attack: 0.02 }); } },
 };
 // a hen: two to four short clucks, a hollow square tone falling in pitch with a little breath on each; `long` ends on a rising "bukaw"
 function cluck(t, lv, long) {
@@ -303,4 +312,4 @@ function moo(t, lv) {
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09 * lv, t + 0.18); g.gain.setValueAtTime(0.09 * lv, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(f); f.connect(g); g.connect(this.sfxBus); o.start(t); w.start(t); o.stop(t + dur + 0.05); w.stop(t + dur + 0.05);
 }
-export const LOOP_NAMES = ['sprinkler', 'windmill', 'engine', 'generator', 'belt', 'murmur', 'hens', 'chicks', 'cows'];   // Build 428: the animals too
+export const LOOP_NAMES = ['sprinkler', 'windmill', 'engine', 'generator', 'belt', 'murmur', 'hens', 'chicks', 'cows', 'wind', 'birds', 'crickets', 'drip', 'tyres', 'hiss', 'chuff'];   // Build 692: the places too   // Build 428: the animals too

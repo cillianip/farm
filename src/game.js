@@ -1245,12 +1245,12 @@ export class Game {
     if (this.jail || this.station || this.drive || this.trainCut || this.race) this.runBehind(dt);   // Build 381: in co-op the farm goes on meanwhile
     if (this.podium) { const C = this.podium; C.t = (performance.now() - C.at) / 1000; if (C.t > PODIUM_LEN || (C.skip && C.t > 1.5)) this.endPodium(); return; }   // Build 542
     if (this.trainCut) { const C = this.trainCut; C.t = (performance.now() - C.at) / 1000; if (C.t > 9.5) this.endTrainCut(); else if (C.skip && C.t > 1) { C.skip = false; this.skipCut('train', () => this.endTrainCut()); } this.ui.renderGuide(); return; }   // Build 386 (387: a vote in co-op)
-    if (this.jail) { this.ui.renderGuide(); return this.updateJail(dt); }   // Build 375
-    if (this.station) { this.ui.renderGuide(); return this.updateStation(dt); }   // Build 376
+    if (this.jail) { this.ui.renderGuide(); this.sceneLoops(dt, 'jail'); return this.updateJail(dt); }   // Build 375
+    if (this.station) { this.ui.renderGuide(); this.sceneLoops(dt, 'station'); return this.updateStation(dt); }   // Build 376
     if (this.bg) this.updateBg(dt); else this.postClock();   // Build 488: the meeting runs on the course while people sit
     if (this.race) { this.ui.renderGuide(); return this.updateRace(dt); }   // Build 479: a race is all there is
     if (this.coop?.view && performance.now() - (this.coop.view.at || 0) > 6000) this.coop.view = null;   // Build 484: a friend's race gone quiet: off the stand's view
-    if (this.drive) { this.ui.renderGuide(); return this.updateDrive(dt); }   // Build 374: on the road, the drive is all there is (the notebook put away)
+    if (this.drive) { this.ui.renderGuide(); this.sceneLoops(dt, 'drive'); return this.updateDrive(dt); }   // Build 374: on the road, the drive is all there is (the notebook put away)
     if (this.title) {   // the title screen: the farm stands still while the view drifts slowly between the house and the well
       this.ui.renderGuide();   // Build 409: the notebook goes when the title comes (left up after a co-op game ended)
       const ww = s.world.w * T, wh = FARM_H * T, k = now / 1000;
@@ -1527,13 +1527,25 @@ export class Game {
     for (const f of this.prints) f.t += dt; if (this.prints.length && this.prints[0].t > 9) this.prints = this.prints.filter(f => f.t < 9);
     if (this.dust?.length) { for (const f of this.dust) f.t += dt; this.dust = this.dust.filter(f => f.t < 0.6); }
   }
+  // Build 692: the scenes that are not the farm set their own sound: the cells drip, the platform hisses and the engine chuffs while
+  // the train waits, the road sings under the tyres by your speed
+  sceneLoops(dt, scene) {
+    const snd = this.sound; snd.tickLoops(dt); this.sceneT = (this.sceneT || 0) - dt; if (this.sceneT > 0) return; this.sceneT = 0.15;
+    const lv = {}; for (const k of snd.LOOP_NAMES) lv[k] = 0;
+    if (scene === 'jail') lv.drip = ['cell', 'night', 'wait', 'tocell', 'back', 'morning'].includes(this.jail?.phase) ? 0.7 : 0.3;
+    else if (scene === 'station') { const tin = ST.trainIn(this.state); lv.hiss = tin ? 0.7 : 0; lv.chuff = tin ? 0.5 : 0; lv.wind = 0.3; lv.birds = 0.25; }
+    else if (scene === 'drive') { const d = this.drive?.d; lv.tyres = d && !this.drive.caught ? Math.min(1, Math.abs(d.speed) / 7) * 0.85 + (d.offRoad && Math.abs(d.speed) > 0.3 ? 0.35 : 0) : 0; lv.wind = 0.3; }
+    for (const [k, v] of Object.entries(lv)) snd.setLoop(k, v);
+  }
   // Running things you can hear when near: each loop's level is how close the nearest one is. Nothing while asleep or on the road.
   updateLoops(dt) {
     const snd = this.sound; this.hushed = false; snd.tickLoops(dt);
     this.loopT = (this.loopT || 0) - dt; if (this.loopT > 0) return; this.loopT = 0.15;
     if (snd.previewUntil > performance.now()) return;
     const s = this.state, p = s.player, near = (pts, R = 7) => { let best = 0; for (const [x, y] of pts) best = Math.max(best, 1 - Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) / R); return Math.max(0, best); };
-    const lv = { sprinkler: 0, windmill: 0, engine: 0, generator: 0, belt: 0, murmur: 0, hens: 0, chicks: 0, cows: 0 };
+    const lv = { sprinkler: 0, windmill: 0, engine: 0, generator: 0, belt: 0, murmur: 0, hens: 0, chicks: 0, cows: 0, wind: 0, birds: 0, crickets: 0, drip: 0, tyres: 0, hiss: 0, chuff: 0 };
+    { const hr = S.hourOf(s), wx = S.weatherToday(s), wet = s.rainToday || wx?.storm, se = S.seasonIndex(s), inside = CZ.inCellar(s) || HL.inHall(s) || CR.inConcourse(s) || S.inStore(s);   /* Build 692: the place's own sound */
+      if (!inside) { lv.wind = 0.25 + 0.75 * (this.windNow ?? this.wind(performance.now())); if (!wet && hr >= 5 && hr < 19.5) lv.birds = (hr < 9 ? 0.9 : 0.45) * (se === 3 ? 0.4 : 1) * (s.market?.at ? 0.5 : 1); if (!wet && !s.market?.at && se < 2 && (hr >= 20 || hr < 4)) lv.crickets = 0.6; } }
     if (s.market?.at) lv.murmur = CZ.inCellar(s) || HL.inHall(s) ? 0.7 : M.marketOpen(s) ? 1 : 0.15;
     else {
       const w = s.world, spr = [], wind = [], eng = [], gen = [], belt = [];
@@ -1549,6 +1561,7 @@ export class Game {
         const hr = Math.floor((s.minutes / 60) % 24), crowed = this.crowDay === S.dayOf(s); if (hr === 6 && !crowed && !this.sleeping) { this.crowDay = S.dayOf(s); const ro = coops.filter(c => c.t.obj.hens?.some(h => S.isRooster(h))).map(c => [c.x, c.y]), v = near(ro, 16); if (v > 0) { this.crowUntil = performance.now() + 2500; snd.play('crow'); } } }
     }
     if (this.sleeping || this.travelling || S.inCave(s)) for (const k in lv) lv[k] = 0;   // Build 435: not underground
+    if (S.inCave(s) && !this.sleeping) lv.drip = 0.5;   /* Build 692: water dripping in the cave */
     for (const [k, v] of Object.entries(lv)) snd.setLoop(k, v);
   }
   // The picker's boom (Build 88): telescoping out from the mast to the crop it is after over the first part of the trip,

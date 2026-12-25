@@ -5512,6 +5512,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 692: the places\' own sound: wind, birds, crickets, drip, tyres, steam and chuff, by place and scene', async () => {
+  const fs = await import('node:fs'), au = fs.readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  const { LOOP_NAMES } = await import('../src/audio.js'); for (const k of ['wind', 'birds', 'crickets', 'drip', 'tyres', 'hiss', 'chuff']) assert.ok(LOOP_NAMES.includes(k), k);
+  for (const k of ['  wind(c) {', '  tyres(c) {', '  hiss(c) {', '  birds: { every:', '  crickets: { every:', '  drip: { every:', '  chuff: { every:']) assert.ok(au.includes(k), k);
+  for (const k of ['  sceneLoops(dt, scene) {', "this.sceneLoops(dt, 'jail');", "this.sceneLoops(dt, 'station');", "this.sceneLoops(dt, 'drive');", '/* Build 692: water dripping in the cave */', '/* Build 692: the place\'s own sound */']) assert.ok(gm.includes(k), k);
+});
 await test('Build 691: the horse\'s swish, autumn leaves, the flock, lit windows, fireflies', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
   for (const k of ['/* Build 691: a swish of the tail while she stands */', '/* Build 691: autumn leaves drift down from the trees */', '/* Build 691: a small flock crosses on a fair day */', '/* Build 691: the farmhouse\'s windows lit at night */', '/* Build 691: fireflies on a summer night */', 'if (tree && autumn && (x * 7 + y * 13) % 9 === 0) leafTrees.push([x, y]);', 'for (let q = 0; q < 36; q++) {', 'F.at = now + 120000 + Math.random() * 120000;']) assert.ok(gm.includes(k), k);

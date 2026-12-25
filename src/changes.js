@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 692, lines: ["Places have their own sound: wind that rises with the day's breeze, birdsong by", "day with a dawn chorus, crickets on warm nights, water dripping in the cave and", "the cells, steam and a chuffing engine at the station, tyres on the road"] },
   { build: 691, lines: ["More life on the farm: horses swish their tails as they stand, leaves drift from", "the trees in autumn, a small flock crosses on fair days, and at night the", "house's windows glow warm and fireflies drift over the grass in summer"] },
   { build: 690, lines: ["The farm moves: each day has its own breeze, stronger with rain, a gale in a", "storm. Tree crowns sway with it, grown crops lean in a wave across the field,", "smoke drifts from the chimney, and dry ground puffs dust at your feet"] },
   { build: 689, lines: ["The cells: a stone wall each side rising out of the back wall, the bars filling", "the span between, an iron bed with a pillow and a folded blanket; you sit on its", "edge and sleep under the blanket as the farm draws you; the door shuts behind", "you. The plant stands clear of the wall"] },
