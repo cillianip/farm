@@ -1924,9 +1924,16 @@ export class UI {
   }
   // Build 700 (Cillian: kinds of wine, found by breeding but never blind): every wine, its rank and what it pays; the clues on the
   // rows (the fruit's taste) and the columns (its skin); the ones you have casked show their bottle
+  // Build 713 (Cillian: the lists looked bland): each taste, skin and aroma its own colour, as a pill; the rarity colours brighter, each cell tinted by its rarity;
+  // the lists of one station as tabs along the top
+  static LIST_RC = ['#c8433f', '#3f9a2a', '#7d92a8', '#d29a14', '#d29a14'];
+  static LIST_COL = { herbal: '#3e8e2e', citrus: '#d1a000', tropical: '#e0762a', floral: '#a050c0', spicy: '#d23a2a', malty: '#9a6a2a', earthy: '#7a5634', plain: '#8f8170', sweet: '#d48a12', nutty: '#a0643a', zesty: '#8fae12', fruity: '#e0762a', grassy: '#5aa02a', crisp: '#b8b012', spiced: '#d23a2a', red: '#a8263a', rose: '#e0688a', white: '#c4ae2c', golden: '#d1a000', pink: '#e682a4', dark: '#6a3a8a' };
+  listPill(k, word) { return `<b class="wl-pill" style="background:${UI.LIST_COL[k] || '#8f8170'}">${word}</b>`; }
+  listTabs(body, kinds, kind, open) { const t = el('div', 'st-tabs wl-tabs'); for (const k of kinds) { const b = el('button', k === kind ? 'primary small' : 'small', k[0].toUpperCase() + k.slice(1)); b.onclick = () => open(k); t.appendChild(b); } body.appendChild(t); }
+  listCell(rk, got, top) { const RC = UI.LIST_RC, c = el('div', 'wl-cell' + (got ? '' : ' off') + (top ? ' wl-top' : '')); c.style.borderColor = RC[rk]; c.style.background = `${RC[rk]}${got ? '33' : '1a'}`; return c; }
   openWineList(x, y, kind = 'wine') {   // Build 711: the cider list too, on the same lines
     if (S.BREW_KINDS.includes(kind)) return this.openBrewList(x, y, kind);   /* 712 */
-    const s = this.state, P = CONFIG.brew.press, RC = ['#8c2f39', '#3f7a1f', '#7e8893', '#a8781a', '#a8781a'], cider = kind === 'cider';   /* 703 (Cillian: the colours, so the list is bright); 705: the foil's colours, so a rarity looks the same on the bottle, the card and the list */
+    const s = this.state, P = CONFIG.brew.press, RC = UI.LIST_RC, cider = kind === 'cider';   /* 703 (Cillian: the colours, so the list is bright); 705: the foil's colours, so a rarity looks the same on the bottle, the card and the list */
     const STYLE = cider ? { plain: ['Plain', 'no strong note, like an apple · +0'], grassy: ['Grassy', 'tastes green, like a rhubarb · +1'], tropical: ['Tropical', 'tastes tropical, like a mango · +1'], crisp: ['Crisp', 'tastes of citrus, like a lemon · +1'], floral: ['Floral', 'tastes floral, like a pear · +1'], spiced: ['Spiced', 'hot, like a chilli · +2'] }
       : { plain: ['Plain', 'no strong note, like a grape · +0'], grassy: ['Grassy', 'tastes green, like a cucumber or pea · +1'], tropical: ['Tropical', 'tastes tropical, like a passion fruit · +0'], crisp: ['Crisp', 'tastes of citrus, like a lime · +1'], floral: ['Floral', 'tastes floral, like a pear · +1'] };   /* 709: the steps that make the rank (711: said by taste, never by pairing) */
     const SKIN = cider ? { golden: ['Golden', 'yellow or green skin · +0'], pink: ['Pink', 'red or orange skin · +0'], dark: ['Dark', 'blue or purple skin, the rare one · +2'] }
@@ -1935,35 +1942,34 @@ export class UI {
     this.show(cider ? 'Cider list' : 'Wine list', body => {
       this.help(cider ? 'A cider is named by its fruit: the taste picks the style, the skin the colour, and heat makes it spiced. How rare it is adds up: the skin (golden and pink +0, dark +2) and the taste (plain +0, spiced +2, the rest +1): everyday, uncommon, rare, very rare, rarest. A rarer cider pays more a bottle, and it matures in the cave like wine. Cider is pressed from tree, bush or gourd fruit; a crop\'s card says what it presses into before you plant it.'
         : 'A wine is named by its fruit: the taste picks the style, the skin the colour. How rare it is adds up: the skin\'s step (red +0, white +1, rosé +3) and the taste\'s (plain and tropical +0, the rest +1): everyday, uncommon, rare, very rare, rarest. A rarer wine pays more a bottle, and ageing in the cave multiplies that. A first rosé is luck, about one cross in eight; a rosé crossed with a rosé is rosé nine times in ten. A wine is pressed from vine fruit; a cross keeps its parents\' tastes, half and half. A crop\'s card says what it presses into before you plant it.');
-      body.appendChild(el('div', 'muted', `${S.kindsFound(s, kind)} of ${STYLES.length * COLOURS.length} made`));
-      const grid = el('div', 'wine-list'); grid.appendChild(el('div', '')); for (const c of COLOURS) grid.appendChild(el('div', 'wl-head', `<b>${SKIN[c][0]}</b><span>${SKIN[c][1]}</span>`));
-      for (const st of STYLES) { grid.appendChild(el('div', 'wl-head wl-row', `<b>${STYLE[st][0]}</b><span>${STYLE[st][1]}</span>`));
-        for (const c of COLOURS) { const rk = S.kindRank(kind, st, c), R = S.WINE_RANKS[rk], got = !!found?.[`${st} ${c}`], cell = el('div', 'wl-cell' + (got ? '' : ' off') + (rk >= 4 ? ' wl-top' : '')); cell.style.borderColor = RC[rk];
+      this.listTabs(body, ['wine', 'cider'], kind, k => this.openWineList(x, y, k)); body.appendChild(el('div', 'muted wl-count', `${S.kindsFound(s, kind)} of ${STYLES.length * COLOURS.length} made`));
+      const grid = el('div', 'wine-list'); grid.appendChild(el('div', '')); for (const c of COLOURS) grid.appendChild(el('div', 'wl-head', `${this.listPill(c, SKIN[c][0])}<span>${SKIN[c][1]}</span>`));
+      for (const st of STYLES) { grid.appendChild(el('div', 'wl-head wl-row', `${this.listPill(st, STYLE[st][0])}<span>${STYLE[st][1]}</span>`));
+        for (const c of COLOURS) { const rk = S.kindRank(kind, st, c), R = S.WINE_RANKS[rk], got = !!found?.[`${st} ${c}`], cell = this.listCell(rk, got, rk >= 4);
           const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48; const X = cv.getContext('2d'); X.imageSmoothingEnabled = false; X.drawImage(drinkBottleIcon({ brewKind: kind, colours: [P.colours[c]], rank: rk }), 0, 0, 48, 48); cell.appendChild(cv);
           cell.appendChild(el('div', 'wl-text', `<span style="color:${RC[rk]}">${R}</span><span>×${P.rankMult[rk]}</span><span class="muted">${got ? 'made' : 'not yet'}</span>`)); cell.title = `${S.wineWords(st, c)} ${word}: ${STYLE[st][1]}, ${SKIN[c][1]}`; grid.appendChild(cell); } }
       body.appendChild(grid);
-      const r = el('div', 'coop-row'), b = el('button', 'small', 'Back to the tun'); b.onclick = () => this.openMashTun(x, y); r.appendChild(b); const b2 = el('button', 'small', cider ? 'The wine list' : 'The cider list'); b2.style.marginLeft = '6px'; b2.onclick = () => this.openWineList(x, y, cider ? 'wine' : 'cider'); r.appendChild(b2); body.appendChild(r);
+      const r = el('div', 'coop-row'), b = el('button', 'small', 'Back to the tun'); b.onclick = () => this.openMashTun(x, y); r.appendChild(b); body.appendChild(r);
     }, 'winelist');
   }
   // Build 712 (Cillian: hops must matter, with their own rarity): ale, root beer and mead on the same lines as wine. The rows are the
   // malt's taste (the body), the columns the hop's own taste (the aroma); the steps add up to the rarity. Kept by the copper
   openBrewList(x, y, kind = 'ale') {
-    const s = this.state, P = CONFIG.brew.press, A = CONFIG.brew.ale, RC = ['#8c2f39', '#3f7a1f', '#7e8893', '#a8781a', '#a8781a'], BODIES = S.bodiesOf(kind), found = s[S.LIST_OF[kind]];
+    const s = this.state, P = CONFIG.brew.press, A = CONFIG.brew.ale, RC = UI.LIST_RC, BODIES = S.bodiesOf(kind), found = s[S.LIST_OF[kind]];
     const LIKE = { ale: { malty: 'barley or wheat', sweet: 'corn', nutty: 'oats' }, 'root beer': { earthy: 'potato or turnip', sweet: 'beetroot', nutty: 'peanut', zesty: 'ginger' }, mead: { floral: 'lavender or saffron' } }[kind];
     const TASTE = { malty: 'no strong note', earthy: 'no strong note', plain: 'no strong note', sweet: 'tastes sweet', nutty: 'tastes nutty', zesty: 'tastes of citrus', floral: 'tastes floral', fruity: 'tastes tropical' };
     const BODY = b => `${TASTE[b]}${LIKE[b] ? `, like ${LIKE[b]}` : ', from a cross'} · +${S.bodyStep(kind, b)}`;
     const AROMA = { herbal: ['Herbal', 'tastes green, the wild hop'], citrus: ['Citrus', 'the hop tastes of citrus'], tropical: ['Tropical', 'the hop tastes tropical'], floral: ['Floral', 'the hop tastes floral'], spicy: ['Spicy', 'the hop is hot, like a chilli'] };
     this.show(`${kind[0].toUpperCase() + kind.slice(1)} list`, body => {
       this.help(`A ${kind} is named by its two crops' tastes: the malt's strongest taste is its body, the hop's own taste its aroma. How rare it is adds up: the body (a taste a wild ${kind === 'ale' ? 'grain' : kind === 'mead' ? 'flower' : 'root'} has +0, one a cross brings +1) and the aroma (herbal, the wild hop's, +0; any other +1). Rarer pays more a bottle. A crop bred to keep the hops' trait and pick up a citrus, tropical, floral or hot taste is a new aroma. A crop's card says its body or its aroma before you plant it. The boil's colour is a look, not a rarity.`);
-      body.appendChild(el('div', 'muted', `${S.kindsFound(s, kind)} of ${BODIES.length * S.AROMAS.length} made`));
-      const grid = el('div', 'wine-list'); grid.style.gridTemplateColumns = `130px repeat(${S.AROMAS.length}, 1fr)`; grid.appendChild(el('div', '')); for (const a of S.AROMAS) grid.appendChild(el('div', 'wl-head', `<b>${AROMA[a][0]}</b><span>${AROMA[a][1]} · +${A.aromaStep[a] ?? 1}</span>`));
-      for (const b of BODIES) { grid.appendChild(el('div', 'wl-head wl-row', `<b>${b[0].toUpperCase() + b.slice(1)}</b><span>${BODY(b)}</span>`));
-        for (const a of S.AROMAS) { const rk = S.kindRank(kind, b, a), got = !!found?.[`${b} ${a}`], cell = el('div', 'wl-cell wl-brew' + (got ? '' : ' off') + (rk >= 4 ? ' wl-top' : '')); cell.style.borderColor = RC[rk];
+      this.listTabs(body, S.BREW_KINDS, kind, k => this.openBrewList(x, y, k)); body.appendChild(el('div', 'muted wl-count', `${S.kindsFound(s, kind)} of ${BODIES.length * S.AROMAS.length} made`));
+      const grid = el('div', 'wine-list'); grid.style.gridTemplateColumns = `130px repeat(${S.AROMAS.length}, 1fr)`; grid.appendChild(el('div', '')); for (const a of S.AROMAS) grid.appendChild(el('div', 'wl-head', `${this.listPill(a, AROMA[a][0])}<span>${AROMA[a][1]} · +${A.aromaStep[a] ?? 1}</span>`));
+      for (const b of BODIES) { grid.appendChild(el('div', 'wl-head wl-row', `${this.listPill(b, b[0].toUpperCase() + b.slice(1))}<span>${BODY(b)}</span>`));
+        for (const a of S.AROMAS) { const rk = S.kindRank(kind, b, a), got = !!found?.[`${b} ${a}`], cell = this.listCell(rk, got, rk >= 4); cell.classList.add('wl-brew');
           const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; const X = cv.getContext('2d'); X.imageSmoothingEnabled = false; X.drawImage(drinkBottleIcon({ brewKind: kind, colours: [CONFIG.brew.copper.colours.amber], rank: rk }), 0, 0, 32, 32); cell.appendChild(cv);
           cell.appendChild(el('div', 'wl-text', `<span style="color:${RC[rk]}">${S.WINE_RANKS[rk]}</span><span>×${P.rankMult[rk]}</span><span class="muted">${got ? 'made' : 'not yet'}</span>`)); cell.title = `${b} ${kind}, ${a}-hopped: ${BODY(b)}; ${AROMA[a][1]}`; grid.appendChild(cell); } }
       body.appendChild(grid);
-      const r = el('div', 'coop-row'), bk = el('button', 'small', 'Back to the copper'); bk.onclick = () => this.openCopper(x, y); r.appendChild(bk);
-      for (const k of S.BREW_KINDS) if (k !== kind) { const b2 = el('button', 'small', `The ${k} list`); b2.style.marginLeft = '6px'; b2.onclick = () => this.openBrewList(x, y, k); r.appendChild(b2); } body.appendChild(r);
+      const r = el('div', 'coop-row'), bk = el('button', 'small', 'Back to the copper'); bk.onclick = () => this.openCopper(x, y); r.appendChild(bk); body.appendChild(r);
     }, 'brewlist');
   }
   openCopper(x, y) {

@@ -5512,6 +5512,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 713: the drink lists brighter: a colour for each taste, skin and aroma, stronger rarity colours, cells tinted, the lists as tabs', async () => {
+  const ui = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('static LIST_RC = [') && ui.includes('static LIST_COL = {') && ui.includes("listPill(k, word)") && ui.includes("listTabs(body, kinds, kind, open)"), 'the palette and the helpers');
+  assert.ok(ui.includes("this.listTabs(body, ['wine', 'cider'], kind") && ui.includes("this.listTabs(body, S.BREW_KINDS, kind") && !ui.includes("`The ${k} list`") && !ui.includes("cider ? 'The wine list' : 'The cider list'"), 'tabs, not buttons at the bottom');
+  const css = (await import('node:fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8'); assert.ok(css.includes('.wl-pill {'), 'the pill');
+});
 await test('Build 712: ale, root beer and mead: the malt\'s taste the body, the hop\'s own the aroma, rarity added up (spicy +1), a list of each, the cards and the 101', async () => {
   const s = newFarm(5), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, W = {}; for (const k of ['barley', 'corn', 'oats', 'potato', 'ginger', 'lavender', 'hops', 'lemon']) W[k] = mk(k);
   assert.equal(S.bodyOf(s, W.barley.id, 'ale'), 'malty'); assert.equal(S.bodyOf(s, W.corn.id, 'ale'), 'sweet'); assert.equal(S.bodyOf(s, W.oats.id, 'ale'), 'nutty'); assert.equal(S.bodyOf(s, W.potato.id, 'root beer'), 'earthy'); assert.equal(S.bodyOf(s, W.ginger.id, 'root beer'), 'zesty'); assert.equal(S.bodyOf(s, W.lavender.id, 'mead'), 'floral');
