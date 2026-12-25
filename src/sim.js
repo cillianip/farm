@@ -282,6 +282,9 @@ export function migrate(state) {
   if ((state.build || 0) < 661) for (const sp of Object.values(state.species || {})) if (sp.genome && sp.name === 'Hops' && !sp.parents?.length) sp.genome.brew = 1;   /* Build 661: wild hops carry the brewing trait */
   if ((state.build || 0) < 657) { const fix = slots => { if (!Array.isArray(slots)) return; slots.forEach((it, i) => { if (caskFull(it) && it.kind === 'cask') slots[i] = caskOff(state, it); }); };   /* Build 657: a cask in a pocket or chest was bottled as it stood, casks being carried things now */
     fix(state.inventory?.slots); fix(state.chest?.slots); for (const { t } of objTiles(state, 'chest')) fix(t.obj?.slots); }
+  if ((state.build || 0) < 708 && state.barrow?.at === 'market' && !state.barrow.held && !state.barrow.by) {   // Build 708: a barrow stranded at the market before doors handed it back (Cillian: it kept vanishing) comes home once, or, if you are there now, comes with you when you go
+    const B = state.barrow; if (state.market?.at) B.doorDrop = true; else { delete B.at; B.x = Math.round(state.player?.x ?? 31) + 1; B.y = Math.round(state.player?.y ?? 28); B.dx = null; }
+  }
   if ((state.build || 0) < 636 && !state.market?.at) {   // Build 636: a barrow or forklift left at the market while you are home comes home, with what is in it (Cillian's birds, cut at the butcher's, were in the barrow there)
     const B = state.barrow, F = state.forklift, px = Math.round(state.player?.x ?? 31), py = Math.round(state.player?.y ?? 28);
     if (B?.at === 'market') { delete B.at; B.held = false; B.by = null; B.x = px + 1; B.y = py; B.dx = null; }
@@ -2880,7 +2883,7 @@ export function grabBarrow(state) {
   if (b.held) { b.held = false; return { ok: true, msg: '', float: 'Let go' }; }
   if (state.carrying) return fail('Hands full');
   if (dist(state.player.x, state.player.y, b.x + 0.5, b.y + 0.5) > CONFIG.player.reach + 0.6) return fail('Too far');
-  b.held = true; return { ok: true, msg: '', float: 'Got it' };
+  b.held = true; delete b.doorDrop; return { ok: true, msg: '', float: 'Got it' };   /* 708: back in your hands, a door no longer holds it for you */
 }
 export function putInBarrow(state, slotIndex, n = Infinity) {
   const b = state.barrow, it = state.inventory.slots[slotIndex]; if (!b || !it) return fail('');
