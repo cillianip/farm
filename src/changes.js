@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 705, lines: ["Ageing pays by stage: wine and strong drinks reach 2x aged, 2.6x vintage and", "3.4x at reserve. A wine bottle's label shows its age and its foil its rarity", "(red, green, silver, gold, sealed gold); its card shows both, the days it aged,", "its strength, the crop and its parents. The wine list matches the foils."] },
   { build: 704, lines: ["The OPEN signs fit their glass. Light runs across the town's windows now and", "then: the butcher's, the ice cream shop's and along the Exchange's windows."] },
   { build: 703, lines: ["Horses: get off anywhere and she grazes where you left her (click her to get", "back on). Riding, click a stable to put her in; at night a horse left out walks", "home. The wine list has its colours back."] },
   { build: 702, lines: ["Cherries look like cherries: a glossy pair on one stem, with a leaf.", "A wine's rarity has its own words now (everyday to rarest), apart from the", "ageing ranks and their colours, which are the cask's alone."] },

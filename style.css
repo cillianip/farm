@@ -66,7 +66,14 @@ h3 { margin: 6px 0 6px; font-size: 14px; color: var(--gold); }
 .gold { color: var(--gold); }
 .cask-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; font-size: 11px; line-height: 1.5; }   /* Build 697: the cask's name readable, its stage a chip */
 .age-chip { font-size: 8px; padding: 4px 6px 2px; color: #fff8e6; border-radius: 2px; }
-.age-chip.age-reserve { outline: 3px double #a86a00; outline-offset: 2px; }   /* Build 695: a drink's stage */
+.age-chip.age-reserve { outline: 3px double #a86a00; outline-offset: 2px; }
+.drink-chips { display: flex; align-items: center; gap: 8px; margin: 6px 0 6px; }   /* Build 705: a bottle's age and rarity */
+.drink-chips .age-reserve { margin: 0 6px 0 5px; }   /* Cillian: a gap past the double ring, as between the others */
+.rar-chip { font-size: 8px; padding: 2px 6px 0; border: 2px solid; border-radius: 2px; background: #fbf1d8; }
+.rar-chip.rar-top { outline: 3px double #a8781a; outline-offset: 2px; margin-left: 5px; }
+.age-bar { height: 6px; background: #e4d2aa; border: 2px solid #8c5a2b; margin: 3px 0 5px; } .age-bar b { display: block; height: 100%; }
+.pc-from { margin-top: -2px; } .drink-note { margin-top: 4px; padding-top: 4px; border-top: 2px dotted #c9a978; }
+.wl-cell.wl-top { outline: 3px double #a8781a; outline-offset: 1px; }   /* Build 695: a drink's stage */
 .tier-common { color: #4d4d4d; } .tier-uncommon { color: #3f7a1f; } .tier-rare { color: #2a5f9a; } .tier-epic { color: #7a2a9a; } .tier-legendary { color: #a86a00; }
 textarea { width: 100%; height: 90px; background: #1a1428; color: var(--text); border: 1px solid var(--line); font-family: var(--font); font-size: 11px; }
 #help { position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); background: rgba(20,16,40,.6); padding: 2px 8px; pointer-events: none; white-space: nowrap; }

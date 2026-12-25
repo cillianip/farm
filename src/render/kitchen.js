@@ -424,11 +424,18 @@ export const BAR_ALE = [[30, 0.85, 0.45]];   // Build 663: the bar's own ale, am
 export const bottleKindOf = it => { const m = /\b(wine|cider|root beer|mead)\b/i.exec(it?.brewKind || it?.name || ''); return m ? m[1].toLowerCase() : 'ale'; };
 const bandOf = (P, x, y, w, h, [hh, sa, li]) => { P.rect(x, y, w, h, hsl(hh, sa, Math.min(0.5, li))); P.rect(x + 1, y, 1, h, hsl(hh, sa, Math.min(0.72, li + 0.2))); P.rect(x + w - 1, y, 1, h, hsl(hh, sa, Math.max(0.1, li - 0.08))); };
 const keyOf = (k, [h, sa, li]) => `${k}:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`;
-function wineBottleIcon(c) {
-  return sprite(keyOf('winebottle24', c), 24, 24, P => { const gl = '#26331f', hi = '#4a5e3a', sh = '#1c2717', foil = '#8c2f39', foilHi = '#b8505a';
-    P.rect(11, 2, 2, 5, foil); P.px(11, 2, foilHi); P.rect(11, 3, 1, 3, foilHi);   /* the foil over the cork */
+// Build 705 (Cillian chose option 1): a wine's label takes its age, young cream to reserve gold in the cask's stage colours, the wine's
+// own colour a dot on it; the foil over the cork its rarity, red, green, silver, gold, and the rarest gold under a wax seal
+export const LABEL_BY_STAGE = { flat: ['#e9dfc8', '#8a7a5a'], young: ['#e9dfc8', '#8a7a5a'], conditioned: ['#a8d48e', '#3f7a1f'], aged: ['#94bfe8', '#2a5f9a'], vintage: ['#cfa4e6', '#7a2a9a'], reserve: ['#f2c445', '#a86a00'] };
+export const FOIL_BY_RANK = [['#8c2f39', '#b8505a'], ['#3f7a1f', '#6aa84a'], ['#9aa4ae', '#d8dee4'], ['#c9962a', '#f2d06a'], ['#c9962a', '#f2d06a']];
+function wineBottleIcon(c, stage = 'young', rank = 0) {
+  const [L, E] = LABEL_BY_STAGE[stage] || LABEL_BY_STAGE.young, [fo, foHi] = FOIL_BY_RANK[rank] || FOIL_BY_RANK[0];
+  return sprite(keyOf(`winebottle24:${stage}:${rank}`, c), 24, 24, P => { const gl = '#26331f', hi = '#4a5e3a', sh = '#1c2717';
+    P.rect(11, 2, 2, 5, fo); P.px(11, 2, foHi); P.rect(11, 3, 1, 3, foHi);   /* the foil over the cork: how rare */
+    if (rank >= 4) { P.rect(10, 2, 4, 3, '#9a1c24'); P.px(10, 2, '#c8404a'); P.px(13, 5, '#9a1c24'); P.px(13, 6, '#9a1c24'); }   /* the rarest, sealed in wax */
     P.rect(11, 7, 2, 3, gl); P.px(11, 7, hi); P.rect(10, 10, 4, 1, gl); P.rect(9, 11, 6, 10, gl); P.rect(10, 11, 1, 10, hi); P.rect(14, 11, 1, 10, sh);   /* the long neck, the slim body */
-    bandOf(P, 9, 14, 6, 5, c); }, 'own');
+    P.rect(9, 13, 6, 6, L); P.rect(9, 13, 6, 1, E); P.rect(9, 18, 6, 1, E); P.rect(10, 15, 4, 2, hsl(c[0], c[1], Math.min(0.5, c[2])));   /* the label: how old; the wine a dot on it */
+  }, 'own');
 }
 function ciderBottleIcon(c) {
   return sprite(keyOf('ciderbottle24', c), 24, 24, P => { const [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.55, li)), dHi = hsl(hh, sa, Math.min(0.8, li + 0.22)), dSh = hsl(hh, sa, Math.max(0.15, li - 0.12)), rim = '#d7e3d0', wire = '#8a8f96', seal = '#c8553d';
@@ -450,22 +457,22 @@ function meadJugIcon(c) {
     P.rect(18, 9, 2, 1, crSh); P.rect(19, 10, 1, 4, crSh); P.rect(18, 14, 2, 1, crSh);   /* the handle */
     bandOf(P, 6, 12, 12, 2, c); }, 'own');
 }
-function drinkHeld(k, c) {   /* the 8 px ones for the hand and the ground: shape and glass only */
-  const key = keyOf(`drink8${k}`, c); if (cache.has(key)) return cache.get(key);
+function drinkHeld(k, c, lab = null, foil = null) {   /* the 8 px ones for the hand and the ground: shape and glass only (705: a wine's label and foil) */
+  const key = keyOf(`drink8${k}:${lab}:${foil}`, c); if (cache.has(key)) return cache.get(key);
   const [cv, ctx] = makeCanvas(8, 8), P = pixelDrawer(ctx), [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.5, li)), dHi = hsl(hh, sa, Math.min(0.72, li + 0.2));
-  if (k === 'wine') { P.rect(3, 3, 3, 4, '#26331f'); P.rect(3, 3, 1, 4, '#4a5e3a'); P.rect(3, 4, 3, 2, d); P.px(3, 4, dHi); P.px(3, 5, dHi); }
+  if (k === 'wine') { P.rect(3, 3, 3, 4, '#26331f'); P.rect(3, 3, 1, 4, '#4a5e3a'); P.rect(3, 4, 3, 2, lab || d); P.px(4, 4, d); P.px(4, 5, d); }   /* 705: the label's colour, the wine a dot */
   if (k === 'cider') { P.rect(3, 2, 2, 1, '#c8553d'); P.rect(2, 3, 4, 4, d); P.rect(2, 3, 1, 4, dHi); P.rect(2, 3, 4, 1, '#d7e3d0'); }
   if (k === 'root beer') { P.px(4, 1, '#c8553d'); P.px(4, 2, '#5a3418'); P.rect(3, 3, 3, 4, '#5a3418'); P.rect(3, 4, 3, 2, d); P.rect(3, 3, 1, 4, '#8a5a30'); }
   if (k === 'mead') { P.rect(3, 1, 2, 1, '#b08050'); P.rect(2, 2, 4, 3, '#e0c48e'); P.rect(2, 5, 4, 2, '#7a4a26'); P.rect(2, 4, 4, 1, d); P.px(6, 3, '#b99a63'); }
   ownOutline(ctx, 8, 8);
-  if (k === 'wine') { P.px(4, 0, '#2a1a12'); P.px(4, 1, '#8c2f39'); P.px(4, 2, '#26331f'); }   /* the neck drawn after the outline: one pixel wide, a dark cap (Cillian: skinnier at the top) */
+  if (k === 'wine') { P.px(4, 0, '#2a1a12'); P.px(4, 1, foil || '#8c2f39'); P.px(4, 2, '#26331f'); }   /* the neck drawn after the outline: one pixel wide, a dark cap (Cillian: skinnier at the top) */
   cache.set(key, cv); return cv;
 }
 export function drinkBottleIcon(it) {
   const k = bottleKindOf(it), c = it?.colours?.[0] || [38, 0.8, 0.45];
-  return k === 'wine' ? wineBottleIcon(c) : k === 'cider' ? ciderBottleIcon(c) : k === 'root beer' ? rootBottleIcon(c) : k === 'mead' ? meadJugIcon(c) : aleBottleIcon(it?.colours);
+  return k === 'wine' ? wineBottleIcon(c, it?.stage, it?.rank || 0) : k === 'cider' ? ciderBottleIcon(c) : k === 'root beer' ? rootBottleIcon(c) : k === 'mead' ? meadJugIcon(c) : aleBottleIcon(it?.colours);
 }
-export function drinkBottleHeld(it) { const k = bottleKindOf(it); return k === 'ale' ? aleBottleHeld(it?.colours) : drinkHeld(k, it?.colours?.[0] || [38, 0.8, 0.45]); }
+export function drinkBottleHeld(it) { const k = bottleKindOf(it); return k === 'ale' ? aleBottleHeld(it?.colours) : k === 'wine' ? drinkHeld(k, it?.colours?.[0] || [350, 0.6, 0.3], (LABEL_BY_STAGE[it?.stage] || LABEL_BY_STAGE.young)[0], (FOIL_BY_RANK[it?.rank || 0] || FOIL_BY_RANK[0])[0]) : drinkHeld(k, it?.colours?.[0] || [38, 0.8, 0.45]); }
 export function churnSprite(milk = false, made = false, frame = 0) {
   return sprite(`churn${milk ? 1 : 0}${made ? 1 : 0}:${frame % 4}`, 16, 24, P => {
     const w = '#9a6a3a', wl = '#c08a50', wd = '#6a4522', iron = '#4a4e58', ironHi = '#7d8494';

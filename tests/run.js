@@ -5512,6 +5512,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 705: ageing steps up by stage; a wine bottle\'s label is its age and its foil its rarity; the bottle\'s card shows both as chips, its days, strength, crop and parents', async () => {
+  const fs = await import('node:fs'), K = CONFIG.brew.cask, mk = (strength, aged, extra = {}) => ({ kind: 'cask', dish: 'ale', strength, aged, shelvedAt: null, each: 10, name: 'x', ...extra }), s = newFarm(3); s.minutes = 0;
+  const P = K.peak.strong; for (const [k, m] of K.steps) assert.ok(Math.abs(S.caskMult(s, mk('strong', k * P)) - m) < 1e-9, `${k} peaks: ×${m}`); assert.equal(S.caskMult(s, mk('session', 64)), K.peakMult, 'a session ale holds');
+  assert.equal(S.caskMult(s, mk('small', 400, { brewKind: 'wine' })), 3.4); const st = mk('strong', 3 * P), mid = S.caskMult(s, st); assert.ok(mid > 2.0 && mid < 2.6, 'between aged and vintage');
+  const grape = G.makeSpecies(G.WILD_BASES.grape); grape.base = 'grape'; grape.name = 'Grape'; s.species[grape.id] = grape; const A = S.juiceOf(s, { wort: { press: true, species: grape.id, units: 24, q: 0 } }); assert.equal(A.crop, grape.id); assert.equal(A.units, 24);
+  const b = S.caskOff(s, { kind: 'cask', dish: 'ale', brewKind: 'wine', name: A.name, each: A.each, bottles: A.bottles, strength: A.strength, colours: A.colours, grade: 2, crop: A.crop, units: 24, style: A.style, rank: A.rank, aged: 2 * P, shelvedAt: null });
+  assert.equal(b.stage, 'aged'); assert.equal(b.crop, grape.id); assert.ok(!b.species, 'a bottle is never taken for a crop'); assert.ok(Math.abs(b.best - A.each * 3.4 * S.masteryMult(s, 'ale')) < 0.02, 'what it would be at reserve');
+  const kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(kt.includes('wineBottleIcon(c, it?.stage, it?.rank || 0)') && kt.includes('export const FOIL_BY_RANK') && kt.includes('export const LABEL_BY_STAGE'), 'the label and the foil');
+  assert.ok(ui.includes('<div class="drink-chips">') && ui.includes("'Pressed from' : 'Brewed from'") && ui.includes('Left in the cask'), 'the card'); assert.ok(ui.includes("RC = ['#8c2f39', '#3f7a1f', '#7e8893', '#a8781a', '#a8781a'];"), 'the list in the foil\'s colours');
+});
 await test('Build 704: the OPEN sign inside its pane; a shine runs across the town\'s windows, one pane after another', async () => {
   const fs = await import('node:fs'), F = await import('../src/render/font.js'), b = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), ic = fs.readFileSync(new URL('../src/render/icestore.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   const w = F.textWidth('OPEN', 1), x0 = Math.round(63 - (4 * 4 - 1) / 2); assert.ok(x0 > 55 && x0 + w <= 55 + 17 - 1, 'a pixel of glass each side');
@@ -5569,7 +5580,7 @@ await test('Build 699: a bottle for each drink: wine, cider, root beer and mead 
   assert.equal(kindOf({ brewKind: 'wine', name: 'Red wine of Grape' }), 'wine'); assert.equal(kindOf({ brewKind: 'root beer' }), 'root beer'); assert.equal(kindOf({ name: 'Pink cider of Apple (aged)' }), 'cider', 'an old bottle by its name');
   assert.equal(kindOf({ name: 'Bitter amber strong ale of Barley' }), 'ale'); assert.equal(kindOf({ name: 'Mead of Lavender' }), 'mead'); assert.equal(kindOf(null), 'ale');
   assert.ok(kt.includes("case 'dish': return it.dish === 'ale' ? drinkBottleIcon(it)"), 'the pocket icon by kind'); assert.ok(hud.includes("return drinkBottleHeld(it);"), 'the hand by kind');
-  for (const k of ['winebottle24', 'ciderbottle24', 'rootbottle24', 'meadjug24']) assert.ok(kt.includes(`'${k}'`), k);
+  for (const k of ['winebottle24', 'ciderbottle24', 'rootbottle24', 'meadjug24']) assert.ok(kt.includes(k), k);
 });
 await test('Build 698: only fruit ferments, by the kitchen\'s taste; a fruity cross presses; the crop card says what it brews', async () => {
   const s = newFarm(7), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, P = id => S.isPress(s, { kind: 'crop', species: id });
@@ -5606,7 +5617,7 @@ await test('Build 696: two routes, the crop decides the drink: malt brewed, frui
 await test('Build 695: ageing by kind, the stages, the stage on the card and the bottles', async () => {
   const S = await import('../src/sim.js'), s = S.createState(), mk = (st, d, name = 'Hoppy pale ale of Barley') => ({ strength: st, name, each: 10, aged: d, shelvedAt: null });
   assert.equal(S.caskStage(s, mk('session', 0.5)), 'flat'); assert.equal(S.caskStage(s, mk('session', 3)), 'young'); assert.equal(S.caskStage(s, mk('session', 5)), 'conditioned'); assert.equal(S.caskStage(s, mk('session', 10)), 'aged'); assert.equal(S.caskStage(s, mk('session', 20)), 'vintage'); assert.equal(S.caskStage(s, mk('session', 40)), 'reserve');
-  assert.equal(S.caskMult(s, mk('session', 200)), 1.6, 'an ale holds'); assert.ok(S.caskMult(s, mk('strong', 40)) > 1.9 && S.caskMult(s, mk('strong', 40)) < 2.1, 'strong ale climbs'); assert.equal(S.caskMult(s, mk('strong', 400)), 3, 'to the cap'); assert.ok(S.caskClimbs({ name: 'red wine of Grape' }), 'wine climbs by its name');
+  assert.equal(S.caskMult(s, mk('session', 200)), 1.6, 'an ale holds'); assert.ok(S.caskMult(s, mk('strong', 40)) > 2.7 && S.caskMult(s, mk('strong', 40)) < 2.9, 'strong ale climbs (705: by stages)'); assert.equal(S.caskMult(s, mk('strong', 400)), 3.4, 'to reserve, and holds'); assert.ok(S.caskClimbs({ name: 'red wine of Grape' }), 'wine climbs by its name');
   const off = S.caskOff(s, { ...mk('strong', 70), bottles: 4, colours: [[30, 0.8, 0.4]], grade: 3, raw: 2 }); assert.ok(off.stage === 'reserve' && off.days === 70 && /\(reserve\)/.test(off.name), 'the bottles carry the stage');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('/* Build 695: the stage on the cask\'s card */') && ui.includes("/* Build 695: a drink's stage colours its name like a crop's rank */"), 'shown');
 });

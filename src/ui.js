@@ -69,6 +69,7 @@ function setDetails(d, html) { d.innerHTML = html; const h = d.offsetHeight; if 
 // Build 290: the stack under a drag: a copy of the slot, its picture drawn in again (a copied canvas comes blank)
 const ghostOf = sl => { const gh = sl.cloneNode(true), a = sl.querySelectorAll('canvas'); gh.querySelectorAll('canvas').forEach((c, i) => { try { c.getContext('2d').drawImage(a[i], 0, 0); } catch {} }); gh.className = 'pslot drag-ghost'; return gh; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;   // Build 705: a bottle's name starts with a capital on its card
 
 // Build 242: a sprite that isn't square, centred on a square canvas so the icon keeps its shape
 const freshLine = (it, s) => { const L = S.freshLook(it, s.minutes); return L ? `<div class="pc-fresh ${L.frozen ? 'ice' : L.f >= 1 ? 'ok' : L.f > 0.6 ? 'old' : 'bad'}">${S.freshNote(it, s.minutes)}</div>` : ''; };   // Build 252
@@ -283,8 +284,8 @@ export class UI {
   // the hotbar card: what the thing in your hand is and the few numbers that matter
   hoverItem(it, screenX, screenY) {
     const card = $('hover-card'), s = this.state, sp = it.species ? s.species[it.species] : null, g = sp?.genome;
-    const ageT = it.stage && S.STAGE_TIER[it.stage], ageRing = '';   /* Build 695: a drink's stage colours its name like a crop's rank */
-    let html = `<div class="pc-title${sp ? ' tier-' + sp.tier : ageT ? ' tier-' + ageT + ageRing : ''}">${esc(itemName(it, s.species))}${it.qty > 1 && it.kind !== 'tool' ? ` <span class="muted">×${it.qty}</span>` : ''}</div>`;
+    const ageT = it.stage && S.STAGE_TIER[it.stage], ageRing = '', drink = it.kind === 'dish' && it.dish === 'ale' && !!it.stage;   /* Build 695: a drink's stage colours its name like a crop's rank */ /* 705: a cask drink's card shows it as a chip instead */
+    let html = `<div class="pc-title${sp ? ' tier-' + sp.tier : ageT && !drink ? ' tier-' + ageT + ageRing : ''}">${drink ? esc(cap(itemName(it, s.species).replace(/ \([a-z]+\)$/, ''))) : esc(itemName(it, s.species))}${it.qty > 1 && it.kind !== 'tool' ? ` <span class="muted">×${it.qty}</span>` : ''}</div>`;
     if (it.kind === 'crop' && sp) {
       const hunger = CONFIG.needs.eatBase + CONFIG.needs.eatPerSize * g.size, energy = Math.round(hunger * CONFIG.needs.eatEnergyPerHunger), [lo, hi] = S.seedRange(sp);
       html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
@@ -306,6 +307,16 @@ export class UI {
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
       html += `<div class="pc-row"><span>Fresh it was</span><span>${formatMoney(salePrice(s, { kind: 'crop', species: it.species, q: it.q }))} · dried ×${driedFactor(sp).toFixed(2)}</span></div>`;
       html += `<div class="pc-note">Its own line at the cart's buyer, apart from the fresh crop. Shoppers at the market ask for dried goods by name.${it.q ? ' Stars count for half once it is dried.' : ''}</div>`;
+    } else if (drink) {   // Build 705 (Cillian: what a bottle's card should tell you): its age and how rare it is as two chips, how long it aged, its strength, the crop and its parents, what it pays and what it would have
+      const K = CONFIG.brew.cask, st = it.stage, P = K.peak[it.strength] || K.peak.session, stages = K.stages, at = stages.findIndex(([id]) => id === st), next = stages[at + 1], resDays = Math.round(stages[stages.length - 1][1] * P), RC = ['#8c2f39', '#3f7a1f', '#7e8893', '#a8781a', '#a8781a'];
+      const chipCol = { flat: '#4d4d4d', young: '#4d4d4d', conditioned: '#3f7a1f', aged: '#2a5f9a', vintage: '#7a2a9a', reserve: '#a86a00' }[st] || '#4d4d4d';
+      html += `<div class="drink-chips"><span class="age-chip${st === 'reserve' ? ' age-reserve' : ''}" style="background:${chipCol}">${st.toUpperCase()}</span>${it.style ? `<span class="rar-chip${(it.rank || 0) >= 4 ? ' rar-top' : ''}" style="border-color:${RC[it.rank || 0]};color:${RC[it.rank || 0]}">${S.WINE_RANKS[it.rank || 0].toUpperCase()} ×${CONFIG.brew.press.rankMult[it.rank || 0]}</span>` : ''}</div>`;
+      if (it.days != null) html += `<div class="pc-row"><span>Aged</span><span>${it.days} ${it.days === 1 ? 'day' : 'days'}${st === 'flat' ? ' · opened flat' : st === 'reserve' ? ' · at its best' : next ? ` · ${next[0]} at ${Math.ceil(next[1] * P)}` : ''}</span></div><div class="age-bar"><b style="width:${Math.min(100, Math.round(it.days / resDays * 100))}%;background:${chipCol}"></b></div>`;
+      html += `<div class="pc-row"><span>Strength</span><span>${it.strength || 'session'}${it.units ? ` · ${it.units} ${it.brewKind === 'wine' || it.brewKind === 'cider' ? 'fruit' : 'malt'}` : ''}</span></div>`;
+      { const c = it.crop && s.species[it.crop]; if (c) { const ps = (c.parents || []).map(id => s.species[id]?.name).filter(Boolean); html += `<div class="pc-row"><span>${it.brewKind === 'wine' || it.brewKind === 'cider' ? 'Pressed from' : 'Brewed from'}</span><span>${esc(c.name)}</span></div><div class="pc-row pc-from"><span></span><span class="muted">${ps.length === 2 ? `${esc(ps[0])} × ${esc(ps[1])}` : ps.length ? `from ${esc(ps[0])}` : 'wild'}</span></div>`; } }
+      if (S.MASTERY_TYPES.includes(S.dishType(it.dish)) && it.mt > 0) html += `<div class="pc-row"><span>Known for</span><span>made at ×${CONFIG.kitchen.mastery.mults[it.mt - 1]}</span></div>`;
+      { const now = S.eachNow(it, s.minutes); html += `<div class="pc-row"><span>The van pays</span><span><b>${formatMoney(now)}</b>${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(now * it.qty)}</span>` : ''}</span></div>`; if (it.best > it.each + 0.01) html += `<div class="pc-row muted"><span>Left in the cask</span><span>up to ${formatMoney(it.best)}</span></div>`; }
+      html += `<div class="pc-note drink-note">Bottled: it ages no more.${it.style ? ((it.rank || 0) >= 4 ? ' Gold foil, sealed: the rarest wine.' : ` The ${['red', 'green', 'silver', 'gold'][it.rank || 0]} foil says how rare; the label, how old.`) : ' The cask ages it; a bottle keeps as it is.'}</div>`;
     } else if (it.kind === 'dish') {   // Build 242: a jar of jam under your label
       const e = S.ensureKitchen(s).book[it.name];
       html += `<div class="pc-sub">${esc(it.label || S.labelOf(s))} · <span class="kt-g g${it.grade}">${S.GRADES[it.grade]?.word || ''}</span></div>`;
@@ -1914,7 +1925,7 @@ export class UI {
   // Build 700 (Cillian: kinds of wine, found by breeding but never blind): every wine, its rank and what it pays; the clues on the
   // rows (the fruit's taste) and the columns (its skin); the ones you have casked show their bottle
   openWineList(x, y) {
-    const s = this.state, P = CONFIG.brew.press, RC = ['#4d4d4d', '#3f7a1f', '#2a5f9a', '#7a2a9a', '#a86a00'];   /* 703 (Cillian: the colours, so the list is bright): on the list only */
+    const s = this.state, P = CONFIG.brew.press, RC = ['#8c2f39', '#3f7a1f', '#7e8893', '#a8781a', '#a8781a'];   /* 703 (Cillian: the colours, so the list is bright); 705: the foil's colours, so a rarity looks the same on the bottle, the card and the list */
     const STYLE = { plain: ['Plain', 'no strong note, like a grape'], grassy: ['Grassy', 'tastes green, like a cucumber or a pea'], tropical: ['Tropical', 'tastes tropical, like a passion fruit'], crisp: ['Crisp', 'tastes of citrus, like a lime or a lemon'], floral: ['Floral', 'tastes floral, like a pear or a peach'] };
     const SKIN = { red: ['Red', 'red, blue or purple skin'], rose: ['Rosé', 'orange skin'], white: ['White', 'yellow or green skin'] };
     this.show('Wine list', body => {
@@ -1922,8 +1933,8 @@ export class UI {
       body.appendChild(el('div', 'muted', `${S.winesFound(s)} of ${S.WINE_STYLES.length * S.WINE_COLOURS.length} made`));
       const grid = el('div', 'wine-list'); grid.appendChild(el('div', '')); for (const c of S.WINE_COLOURS) grid.appendChild(el('div', 'wl-head', `<b>${SKIN[c][0]}</b><span>${SKIN[c][1]}</span>`));
       for (const st of S.WINE_STYLES) { grid.appendChild(el('div', 'wl-head wl-row', `<b>${STYLE[st][0]}</b><span>${STYLE[st][1]}</span>`));
-        for (const c of S.WINE_COLOURS) { const rk = S.wineRank(st, c), R = S.WINE_RANKS[rk], got = !!s.wines?.[`${st} ${c}`], cell = el('div', 'wl-cell' + (got ? '' : ' off')); cell.style.borderColor = RC[rk];
-          const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48; const X = cv.getContext('2d'); X.imageSmoothingEnabled = false; X.drawImage(drinkBottleIcon({ brewKind: 'wine', colours: [P.colours[c]] }), 0, 0, 48, 48); cell.appendChild(cv);
+        for (const c of S.WINE_COLOURS) { const rk = S.wineRank(st, c), R = S.WINE_RANKS[rk], got = !!s.wines?.[`${st} ${c}`], cell = el('div', 'wl-cell' + (got ? '' : ' off') + (rk >= 4 ? ' wl-top' : '')); cell.style.borderColor = RC[rk];
+          const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48; const X = cv.getContext('2d'); X.imageSmoothingEnabled = false; X.drawImage(drinkBottleIcon({ brewKind: 'wine', colours: [P.colours[c]], rank: rk }), 0, 0, 48, 48); cell.appendChild(cv);
           cell.appendChild(el('div', 'wl-text', `<span style="color:${RC[rk]}">${R}</span><span>×${P.rankMult[rk]}</span><span class="muted">${got ? 'made' : 'not yet'}</span>`)); cell.title = `${S.wineWords(st, c)} wine: ${STYLE[st][1]}, ${SKIN[c][1]}`; grid.appendChild(cell); } }
       body.appendChild(grid);
       const r = el('div', 'coop-row'), b = el('button', 'small', 'Back to the tun'); b.onclick = () => this.openMashTun(x, y); r.appendChild(b); body.appendChild(r);
