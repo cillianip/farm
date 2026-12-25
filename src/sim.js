@@ -25,7 +25,7 @@ import { newCoop, newFeeder, feederTake, henNight, coopTiles, eggsIn, roamable, 
 export * from './hens.js';   // Build 316
 import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord, BARN_TILES, barnAnchor, barnFits, setBarnParts, clearBarnParts, isBarnPart, growBarn, barnsWorth } from './cows.js';
 export * from './cows.js';   // Build 360
-import { newStable, horseNight, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, isStablePart, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
+import { newStable, horseNight, looseHome, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, isStablePart, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
 import { raceNight, meetingOn, meeting, standings, makeOffer, refreshStables } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
@@ -3223,6 +3223,7 @@ export function sleep(state, opts = {}) {
       if (meetingOn(state)) { const M = meeting(state), fav = r => r.field.slice().sort((a, b) => a.oddsNum - b.oddsNum)[0]; if (M.length) note('town', `Racing today at the course: ${M.map(r => `${r.name.toLowerCase()} (favourite ${fav(r)?.name}, ${fav(r)?.odds})`).join(', ')}. The going: ${M[0].going}.`); }
       if (rl.length) { const ST = standings(state), top = ST.table[0]; if (top && top.pts) note('town', `${top.name} of ${top.stable.name} leads the standings on ${top.pts} points with ${ST.daysLeft} ${ST.daysLeft === 1 ? 'day' : 'days'} of the season left${ST.rising ? `; ${ST.rising.name} is the one on the way up` : ''}.`); }
       { const R0 = state.races; if (R0?.gone && R0.gone.length > goneBefore) note('town', `Retired from the town\'s stables: ${R0.gone.slice(goneBefore - R0.gone.length).join(', ')}.`); if (R0?.champions && R0.champions.length > champsBefore) { const c = R0.champions[R0.champions.length - 1]; note('town', c.yours ? `The ${c.season} season is over and ${c.name} of your stable is its champion, on ${c.pts} points. The ${c.season} Cup is yours: come to the racecourse and it is presented.` : `The ${c.season} season is over: ${c.name} of ${c.stable} is its champion, on ${c.pts} points. A new season starts today.`); } } }   /* Build 537: the cup */
+    looseHome(state);   // Build 703: a horse left out walks home before the stables' night
     { const hn = horseNight(state); if (hn) { report.horses = hn;   // Build 477
       if (hn.hungry) note('farm', `${hn.hungry} ${hn.hungry === 1 ? 'horse' : 'horses'} went hungry: not enough grain in the stable's trough or a feeder. A hungry horse shows little of herself.`);
       if (hn.cramped) note('farm', `${hn.cramped} ${hn.cramped === 1 ? 'mare' : 'mares'} had no grass: no foal from her. Clear the ground around the stable.`);

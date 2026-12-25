@@ -192,12 +192,34 @@ export function mountParked(state, k) {
 }
 export const squareHorses = state => [...(state.market?.parked || []).map(p => p.h), ...(state.riding?.h && state.market?.at ? [state.riding.h] : [])];
 export const horseTag = (state, h) => h.tag || (h.tag = `hq${state.horseTags = (state.horseTags || 0) + 1}`);
-// off her: into a stable within reach with room (the one she came from first), else she stays under you
+// off her: in the square she waits where you got off (666); on the farm she grazes where you got off (703)
 export function dismountHorse(state) {
   const h = ridden(state); if (!h) return fail('');
   if (state.market?.at) { const m = state.market; (m.parked || (m.parked = [])).push({ h, x: state.player.x, y: state.player.y, from: state.riding.from || null }); delete state.riding; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'She waits here' }; }   // Build 666: in the square she stands where you got off
-  const from = state.riding.from, cands = stableTiles(state).filter(q => stableReach(state, q.x, q.y)).sort((a, b) => (a.x === from.x && a.y === from.y ? 0 : 1) - (b.x === from.x && b.y === from.y ? 0 : 1));
-  const into = cands.find(q => q.t.obj.horses.length < H().perStable); if (!into) return fail(cands.length ? 'The stable is full: ride her to one with room' : 'Ride her to a stable to get off: she goes in by its door');
-  into.t.obj.horses.push(Object.assign(h, { inAt: state.minutes })); delete state.riding; state.beltRev = (state.beltRev || 0) + 1;
-  return { ok: true, msg: '', float: 'Into the stable' };
+  (state.loose || (state.loose = [])).push({ h, x: state.player.x, y: state.player.y, from: state.riding.from || null }); delete state.riding; state.beltRev = (state.beltRev || 0) + 1;   // Build 703: on the farm too, she grazes where you got off
+  const told = state.told || (state.told = {}); if ((told.loose || 0) < 2) { told.loose = (told.loose || 0) + 1; return { ok: true, msg: 'She grazes here: click her to get back on. Ride her to a stable and click it to put her in; at night she walks home', float: 'She waits here' }; }
+  return { ok: true, msg: '', float: 'She waits here' };
+}
+// Build 703 (Cillian: getting off and putting her in the stable were one action, and you could only get off at a stable): off her
+// anywhere and she grazes where you left her (state.loose, the farm's like the square's parked); a click on her gets you back on;
+// riding, a click on a stable puts her in; at nightfall's sleep a horse left out walks home: to her own stable, else one with room
+export function mountLoose(state, k) {
+  const p = state.loose?.[k]; if (!p) return fail(''); if (state.market?.at) return fail('');
+  if (state.riding) return fail('You are riding already'); if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
+  if (Math.hypot(state.player.x - p.x, state.player.y - p.y) > CONFIG.player.reach + 1) return fail('Too far');
+  state.loose.splice(k, 1); p.h.worked = horseDay(state); state.riding = { h: p.h, from: p.from || null }; state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: '', float: `Up on the ${horseWord(state, p.h).toLowerCase()}` };
+}
+export function stableHorse(state, x, y) {
+  const h = ridden(state); if (!h || state.market?.at) return fail(''); const a = stableAnchor(state, x, y), o = a && tileAt(state.world, a.x, a.y)?.obj; if (o?.kind !== 'stable') return fail('');
+  if (!stableReach(state, a.x, a.y)) return fail('Ride closer to the stable');
+  if (o.horses.length >= H().perStable) return fail(`The stable is full (${o.horses.length} of ${H().perStable}): ride her to one with room`);
+  o.horses.push(Object.assign(h, { inAt: state.minutes })); delete state.riding; state.beltRev = (state.beltRev || 0) + 1;
+  return { ok: true, msg: '', float: `${horseName(state, h)} is in` };
+}
+export function looseHome(state) {
+  const left = []; let home = 0;
+  for (const p of state.loose || []) { const all = stableTiles(state), own = p.from && all.find(q => q.x === p.from.x && q.y === p.from.y && q.t.obj.horses.length < H().perStable), into = own || all.find(q => q.t.obj.horses.length < H().perStable);
+    if (into) { into.t.obj.horses.push(Object.assign(p.h, { inAt: state.minutes })); home++; } else left.push(p); }
+  if (state.loose) state.loose = left; return home;
 }

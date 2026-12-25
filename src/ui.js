@@ -1914,7 +1914,7 @@ export class UI {
   // Build 700 (Cillian: kinds of wine, found by breeding but never blind): every wine, its rank and what it pays; the clues on the
   // rows (the fruit's taste) and the columns (its skin); the ones you have casked show their bottle
   openWineList(x, y) {
-    const s = this.state, P = CONFIG.brew.press;
+    const s = this.state, P = CONFIG.brew.press, RC = ['#4d4d4d', '#3f7a1f', '#2a5f9a', '#7a2a9a', '#a86a00'];   /* 703 (Cillian: the colours, so the list is bright): on the list only */
     const STYLE = { plain: ['Plain', 'no strong note, like a grape'], grassy: ['Grassy', 'tastes green, like a cucumber or a pea'], tropical: ['Tropical', 'tastes tropical, like a passion fruit'], crisp: ['Crisp', 'tastes of citrus, like a lime or a lemon'], floral: ['Floral', 'tastes floral, like a pear or a peach'] };
     const SKIN = { red: ['Red', 'red, blue or purple skin'], rose: ['Rosé', 'orange skin'], white: ['White', 'yellow or green skin'] };
     this.show('Wine list', body => {
@@ -1922,9 +1922,9 @@ export class UI {
       body.appendChild(el('div', 'muted', `${S.winesFound(s)} of ${S.WINE_STYLES.length * S.WINE_COLOURS.length} made`));
       const grid = el('div', 'wine-list'); grid.appendChild(el('div', '')); for (const c of S.WINE_COLOURS) grid.appendChild(el('div', 'wl-head', `<b>${SKIN[c][0]}</b><span>${SKIN[c][1]}</span>`));
       for (const st of S.WINE_STYLES) { grid.appendChild(el('div', 'wl-head wl-row', `<b>${STYLE[st][0]}</b><span>${STYLE[st][1]}</span>`));
-        for (const c of S.WINE_COLOURS) { const rk = S.wineRank(st, c), R = S.WINE_RANKS[rk], got = !!s.wines?.[`${st} ${c}`], cell = el('div', 'wl-cell' + (got ? '' : ' off'));
+        for (const c of S.WINE_COLOURS) { const rk = S.wineRank(st, c), R = S.WINE_RANKS[rk], got = !!s.wines?.[`${st} ${c}`], cell = el('div', 'wl-cell' + (got ? '' : ' off')); cell.style.borderColor = RC[rk];
           const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48; const X = cv.getContext('2d'); X.imageSmoothingEnabled = false; X.drawImage(drinkBottleIcon({ brewKind: 'wine', colours: [P.colours[c]] }), 0, 0, 48, 48); cell.appendChild(cv);
-          cell.appendChild(el('div', 'wl-text', `<span>${R}</span><span>×${P.rankMult[rk]}</span><span class="muted">${got ? 'made' : 'not yet'}</span>`)); cell.title = `${S.wineWords(st, c)} wine: ${STYLE[st][1]}, ${SKIN[c][1]}`; grid.appendChild(cell); } }
+          cell.appendChild(el('div', 'wl-text', `<span style="color:${RC[rk]}">${R}</span><span>×${P.rankMult[rk]}</span><span class="muted">${got ? 'made' : 'not yet'}</span>`)); cell.title = `${S.wineWords(st, c)} wine: ${STYLE[st][1]}, ${SKIN[c][1]}`; grid.appendChild(cell); } }
       body.appendChild(grid);
       const r = el('div', 'coop-row'), b = el('button', 'small', 'Back to the tun'); b.onclick = () => this.openMashTun(x, y); r.appendChild(b); body.appendChild(r);
     }, 'winelist');
