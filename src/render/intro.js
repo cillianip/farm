@@ -4,7 +4,7 @@
 // 4 the forest (the walk through, out of breath, the deed in close-up while the captions tell of the raffle).
 // Everything is in world pixels (CONFIG.scale screen pixels each). drawIntro returns the line to caption, if any.
 import { CONFIG } from '../config.js';
-import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook, birdSprite } from './sprites.js';   /* 600: the animals gone */   // Build 583: lookPalette, playerLook for the hands on the letter
+import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook, birdSprite, horseSprite } from './sprites.js';   /* 600: the animals gone */   // Build 583: lookPalette, playerLook for the hands on the letter
 import { drawText, textWidth } from './font.js';
 
 export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 8 }, { key: 'forest', d: 8 }];   // Build 588: the stop has the step-off   // Build 581: close on the farmer first, then wider each shot   // Build 125: the deed is read at the farm, not in the forest
@@ -173,17 +173,20 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     const fx = Math.round(W * 0.47), frame = Math.floor(lt * 7) % 4;
     // Build 188: at night the lantern is held out in front, on the arm, and its light falls in steps round it
     const night = tod === 'night' || (tod === 'dusk' && hr >= 19), hx = fx + (S.home ? 0 : 15), hy = ry - PH + 2 + 13 + (frame % 2 ? -1 : 0);
-    if (night && !S.barrow) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (tod === 'dusk') ctx.globalAlpha = 0.45; img(g, hx - g.width / 2, hy + 5 - g.height / 2); ctx.restore(); }
-    for (const o of S.others || []) { const ox = fx + Math.round(S.home ? -o.dx : o.dx), of = Math.floor(lt * 7 + 2) % 4; if (ox > -20 && ox < W + 4) img(farmerSprite(o.look ?? 0, o.home ? 'left' : 'right', of, 'idle'), ox, ry - PH - 3); }   // Build 338: friends on the road, a step further off
-    img(fig(S.home ? 'left' : 'right', frame, S.barrow ? 'push' : night ? 'hold' : 'idle'), fx, ry - PH + 2);
+    if (night && !S.barrow) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (tod === 'dusk') ctx.globalAlpha = 0.45; img(g, hx - g.width / 2, hy + 5 - g.height / 2 - (S.horse ? 12 : 0)); ctx.restore(); }
+    // Build 694: on horseback the horse walks under the rider and the rider sits up on her, as the farm draws it
+    const mount = (look, x, feet, left, f) => { const h = horseSprite(look, f, 'mare'); img(h, x + 8 - h.width / 2, feet + 1 - (h.height - 1), h.width, h.height, left); return 12; };
+    for (const o of S.others || []) { const ox = fx + Math.round(S.home ? -o.dx : o.dx), of = Math.floor(lt * 7 + 2) % 4; if (ox > -20 && ox < W + 4) { const up = o.ride != null ? mount(o.ride, ox, ry - 3, !!o.home, of) : 0; img(farmerSprite(o.look ?? 0, o.home ? 'left' : 'right', of, 'idle'), ox, ry - PH - 3 - up); } }   // Build 338: friends on the road, a step further off
+    const lift = S.horse ? mount(S.horse.look, fx, ry + 2, !!S.home, frame) : 0;
+    img(fig(S.home ? 'left' : 'right', frame, S.barrow ? 'push' : night ? 'hold' : 'idle'), fx, ry - PH + 2 - lift);
     if (S.barrow) { const b = barrowViewSprite('side', true, !!S.barrow.full), bob = frame % 2 ? 0 : 1; img(b, S.home ? fx - 20 : fx + 14, ry - 13 - bob, b.width, b.height, !!S.home); }   // Build 331: the barrow pushed along the road, ahead of you
-    else if (night) lantern(R, hx, hy, Math.floor(lt * 9) % 3 > 0);
+    else if (night) lantern(R, hx, hy - lift, Math.floor(lt * 9) % 3 > 0);
     if (S.long) {   // Build 338: the bus goes by on the near side of the road, in front of you
       const bp = (lt + 6) % 15; if (bp < 4.5) { const bx = Math.round(-BW + bp / 4.5 * (W + BW)), by = ry - BH + 16 + (Math.floor(lt * 6) % 2); bus(bx, by, lt * 12); if (tod !== 'day') { ctx.fillStyle = SKIES[tod].tint; ctx.fillRect(bx * u, (by - 2) * u, BW * u, (BH + 2) * u); } }
     }
     if (S.heat && tod === 'day') { ctx.fillStyle = 'rgba(255,196,92,0.14)'; ctx.fillRect(0, 0, W * u, H * u); }   // a heatwave's glare
     if (S.frost && !S.snow) { ctx.fillStyle = 'rgba(205,228,255,0.18)'; ctx.fillRect(0, Math.round(ry * 0.58) * u, W * u, H * u); for (let i = 0; i < 60; i++) R((i * 53) % W, Math.round(ry * 0.58) + 3 + (i * 29) % (H - Math.round(ry * 0.58) - 3), 1, 1, '#eef6ff'); }   // rime on the fields
-    const txt = S.home ? 'AN HOUR\'S WALK HOME...' : 'AN HOUR\'S WALK TO THE MARKET...', tw = textWidth(txt, 1) * 2;
+    const txt = S.horse ? (S.home ? 'RIDING HOME...' : 'RIDING TO THE MARKET...') : S.home ? 'AN HOUR\'S WALK HOME...' : 'AN HOUR\'S WALK TO THE MARKET...', tw = textWidth(txt, 1) * 2;   // Build 694: a ride, not a walk
     // Build 142: the day's weather on the road too: grey and streaked with rain (darker in a storm), or snow coming down
     if (S.rain || S.snow || S.winter) {
       ctx.fillStyle = (S.hour ?? 12) < 5 || (S.hour ?? 12) >= 21 ? 'rgba(10,14,30,0.3)' : S.storm ? 'rgba(40,46,66,0.5)' : S.rain ? 'rgba(80,92,112,0.38)' : 'rgba(225,232,242,0.3)'; ctx.fillRect(0, 0, W * u, H * u);

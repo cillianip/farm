@@ -353,7 +353,7 @@ export class Coop {
     if (driver !== 0 && near(s.player) && !g.trip && !s.market?.at && !g.sleeping) riders.push(0);
     for (const C of this.ctxs) if (C.slot !== driver && !C.trip && !C.place?.at && near(C.player)) riders.push(C.slot);
     this.run = { driver, riders, phase: 'road' };
-    for (const k of this.runSlots()) { this.runSend(k, { a: 'drive', dir: 1, level: r.level, load: r.load, slots: r.slots, ride: k !== driver, by: this.nameOf(driver) }); if (k) { const C = this.ctxs.find(D => D.slot === k); if (C) { C.g.action = null; C.g.press = null; this.panelClose(C); } } }
+    for (const k of this.runSlots()) { this.runSend(k, { a: 'drive', dir: 1, level: r.level, load: r.load, slots: r.slots, ride: k !== driver, by: this.nameOf(driver), crew: this.runSlots().length }); if (k) { const C = this.ctxs.find(D => D.slot === k); if (C) { C.g.action = null; C.g.press = null; this.panelClose(C); } } }
     this.runOthers(`${this.nameOf(driver)} set off for the station${riders.length ? ` with ${riders.map(k => this.nameOf(k)).join(' and ')}` : ''}`); this.dirty = true; g.save();
   }
   runIn(slot, m) {
@@ -364,7 +364,7 @@ export class Coop {
       if (m.a === 'st' && ['van', 'yard'].includes(m.from) && ['yard', 'train', 'van'].includes(m.to)) { ST.moveCrate(s, m.from, m.to); this.dirty = true; return; }
       if (m.a === 'file') { ST.fileWaybill(s, +m.upTo || 0); this.dirty = true; return; }
       if (m.a === 'home') { const r = ST.leaveStation(s); if (!r.ok) return; R.riders = this.runSlots().filter(k => k !== slot); R.driver = slot; R.phase = 'road';
-        for (const k of this.runSlots()) this.runSend(k, { a: 'drive', dir: -1, level: r.level, load: r.load, slots: r.slots, ride: k !== slot, by: this.nameOf(slot) }); this.dirty = true; g.save(); return; }
+        for (const k of this.runSlots()) this.runSend(k, { a: 'drive', dir: -1, level: r.level, load: r.load, slots: r.slots, ride: k !== slot, by: this.nameOf(slot), crew: this.runSlots().length }); this.dirty = true; g.save(); return; }
     }
     if (R.phase === 'jail') {
       if (m.a === 'bail') { const r = S.payBail(s); if (!r.ok) { this.runTell(slot, r.msg); return; } this.runFree(r.msg, slot); return; }

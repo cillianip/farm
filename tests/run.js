@@ -5512,6 +5512,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 694: on horseback on the road cut, friends riding too, the crew in the cab', async () => {
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
+  assert.equal((gm.match(/horse: this\.state\.riding\?\.h \? \{ look: this\.state\.riding\.h\.look \|\| 0 \} : null/g) || []).length, 2, 'both walks know the horse');
+  for (const k of ["const mount = (look, x, feet, left, f) =>", "S.horse ? (S.home ? 'RIDING HOME...' : 'RIDING TO THE MARKET...')", 'horseSprite } from \'./sprites.js\';']) assert.ok(it.includes(k), k);
+  assert.ok(gm.includes('ride: P.ride ? (P.ride.look || 0) : null') && gm.includes('crew: D.crew || 1') && gm.includes("crew: m.crew || 1 }"), 'friends ride, crew carried');
+  assert.equal((co.match(/crew: this\.runSlots\(\)\.length/g) || []).length, 2, 'crew sent both ways');
+  assert.ok(rd.includes('export function mineTop(kind, load, slots, crew = 1) {') && rd.includes('opts.slots || 6, opts.crew || 1)'), 'hats in the cab');
+});
 await test('Build 693: the harvest burst, the planting squash, the coins to the panel, the crash shake', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), hd = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8');
   for (const k of ['  coinFly(x, y, amount) {', '/* Build 693: the harvest pops */', '/* Build 693: the seedling springs up */', '/* Build 693: squash and spring on planting */', '/* Build 693: harvest bursts, flying coins */', '/* Build 693: the crash shakes the view a moment */', "bump: this.moneyBump ?"]) assert.ok(gm.includes(k), k);
@@ -5550,7 +5558,7 @@ await test('Build 685: the arrest played out on the road, the police station in 
   { const a = jailPose({ phase: 'tocell', t: 4.6 }), b = jailPose({ phase: 'tocell', t: 20 }); assert.ok(a.door === 'open' && b.door === 'shut' && b.you.sitting && b.you.y < ROOM.barsY, 'into the cell, the door shut (689: open only as you go through)'); }
   { const c = jailPose({ phase: 'cell', t: 2 }); assert.ok(c.card === 'clock' && c.you.sitting, 'the clock card'); const n = jailPose({ phase: 'night', t: 1 }); assert.ok(n.you.lying, 'lying at night'); const m = jailPose({ phase: 'morning', t: 20 }); assert.ok(m.door === 'shut' && m.you.y > ROOM.barsY && m.card === 'morning', 'out in the morning, the door shut behind you (689)'); }
   for (const k of ["this.jail = { phase: 'book', t: 0,", "if (J.phase === 'book' && (J.t > 3.6 || skip)) next('tocell');", "else if (J.phase === 'back' && (J.t > 6.2 || skip)) { next('desk'); this.ui.openBail(); }", "J.phase = 'out'; J.at = performance.now(); J.t = 0; J.after = () => this.leaveJail(msg); return; }", "this.sound.play('celldoor')", 'if (D.caught.t > 17) { if (!co) this.endDrive(D.d.done);', 'const nx = [4.4, 7.4, 13.4, 17].find(b => b > C.t + 0.05);', "['book', 'tocell', 'cell', 'back', 'out', 'morning'].includes(this.jail.phase)"]) assert.ok(gm.includes(k), k);
-  for (const k of ["CS = !C0 ? null : C0.t < 4.4 ? 'stop' : C0.t < 7.4 ? 'swap' : C0.t < 13.4 ? 'driven' : C0.t < 13.9 ? 'fade' : 'yard';", "else if (CS === 'yard') { vehicle(policeTop(0), 109.5, -4.1, -Math.PI / 2);", 'function drawVillage(ctx, R, img, tile, sx, sy, T, u, x0, x1, noYardCar = false) {', 'const walkerTop = (v, step, hat = 0) =>', 'export const policeTop = (lit = 0) =>', 'export function mineTop(kind, load, slots) {', 'export const gravelTile = v =>']) assert.ok(rd.includes(k), k);
+  for (const k of ["CS = !C0 ? null : C0.t < 4.4 ? 'stop' : C0.t < 7.4 ? 'swap' : C0.t < 13.4 ? 'driven' : C0.t < 13.9 ? 'fade' : 'yard';", "else if (CS === 'yard') { vehicle(policeTop(0), 109.5, -4.1, -Math.PI / 2);", 'function drawVillage(ctx, R, img, tile, sx, sy, T, u, x0, x1, noYardCar = false) {', 'const walkerTop = (v, step, hat = 0) =>', 'export const policeTop = (lit = 0) =>', 'export function mineTop(kind, load, slots, crew = 1) {', 'export const gravelTile = v =>']) assert.ok(rd.includes(k), k);
 });
 await test('Build 684: the zebra crossing drawn as one, the police glow kept to its bar', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
@@ -5648,7 +5656,7 @@ await test('Build 669: the station composed by the plan: the station on the left
 });
 await test('Build 668: the road drawn in pixel art: tiles, cottages, the signs, top-down vehicles, the plank dashboard', async () => {
   const fs = await import('node:fs'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8'), st = fs.readFileSync(new URL('../src/render/station.js', import.meta.url), 'utf8');
-  for (const k of ['function mineTop(kind, load, slots) {', 'h = (h ^ (h >>> 13)) >>> 0;']) assert.ok(rd.includes(k), k); assert.ok(!rd.includes('ctx.arc('), 'no smooth arcs left');   /* 677: the road redrawn again by the plan; what 668 made that stayed */
+  for (const k of ['function mineTop(kind, load, slots, crew = 1) {', 'h = (h ^ (h >>> 13)) >>> 0;']) assert.ok(rd.includes(k), k); assert.ok(!rd.includes('ctx.arc('), 'no smooth arcs left');   /* 677: the road redrawn again by the plan; what 668 made that stayed */
   assert.ok(st.includes("export const officeSprite = () => sprite('stOffice', 88, 72,"), 'the office kept');
 });
 await test('Build 667: the station drawn in pixel art: tiles, the engine, the office, the crane, the same click targets', async () => {
@@ -6243,7 +6251,7 @@ await test('Build 600: the animals pulled from the opening, maps and all', async
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
   for (const k of ['deerSprite', 'hareSprite', 'foxSprite', 'const rush =', 'rush(0, false)', 'rush(1, true)', 'chance(9) < 0.5']) assert.ok(!it.includes(k), `${k} gone from the opening`);
   for (const k of ['const DEER', 'const HARE', 'const FOX', 'export function deerSprite', 'export function hareSprite', 'export function foxSprite']) assert.ok(!sp.includes(k), `${k} gone from the sprites`);
-  assert.ok(it.includes("birdSprite } from './sprites.js';") && it.includes('the deer and the rushing hare and fox are pulled'), 'the import trimmed, the note left');
+  assert.ok(it.includes("birdSprite, horseSprite } from './sprites.js';") && it.includes('the deer and the rushing hare and fox are pulled'), 'the import trimmed, the note left');
 });
 await test('Build 596: the forest in depth; the deer a deer', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -6296,7 +6304,7 @@ await test('Build 587: small chances in the opening, seeded once per new farm', 
 });
 await test('Build 586: real birds, no face at the window', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes("birdSprite } from './sprites.js';") /* 600 */ && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
+  assert.ok(it.includes("birdSprite, horseSprite } from './sprites.js';") /* 600, 694 */ && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
 });
 await test('Build 585: the bus\'s wheel arches; the figures in the windows down to the sill', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');

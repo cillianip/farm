@@ -80,11 +80,12 @@ function roof(R, x, y, w, h, kind, col, u, o = {}) {
 const carTop = look => sprite(`rdCar${look}`, 20, 10, P => { const c = CAR_COLS[look % CAR_COLS.length]; P.rect(0, 1, 20, 8, c); P.rect(1, 1, 18, 1, 'rgba(255,255,255,0.3)'); P.rect(12, 2, 4, 6, '#9cc7e8'); P.rect(5, 2, 3, 6, '#8ab4d6'); P.rect(0, 1, 2, 8, 'rgba(0,0,0,0.25)'); P.rect(18, 2, 2, 2, '#ffe9a0'); P.rect(18, 6, 2, 2, '#ffe9a0'); for (const [x, y] of [[3, 0], [15, 0], [3, 9], [15, 9]]) P.rect(x, y, 3, 1, '#1f1f22'); }, 'own');
 const tractorTop = () => sprite('rdTractor', 18, 11, P => { P.rect(0, 2, 11, 7, '#3f8a3a'); P.rect(11, 3, 7, 5, '#2f6a2a'); P.rect(0, 0, 5, 2, '#1f1f22'); P.rect(0, 9, 5, 2, '#1f1f22'); P.rect(13, 1, 3, 2, '#1f1f22'); P.rect(13, 8, 3, 2, '#1f1f22'); P.rect(5, 3, 4, 5, '#f6c453'); P.px(17, 4, '#ffe9a0'); P.px(17, 6, '#ffe9a0'); }, 'own');
 export const policeTop = (lit = 0) => sprite(`rdCop${lit}`, 20, 10, P => { P.rect(0, 1, 20, 8, '#f2f2f2'); P.rect(7, 1, 6, 8, '#1f3f8a'); P.rect(13, 2, 3, 6, '#9cc7e8'); P.rect(4, 2, 3, 6, '#9cc7e8'); if (lit === 1) { P.rect(9, 2, 2, 6, '#ff5a4a'); P.rect(9, 3, 1, 4, '#ffd0c8'); } else if (lit === 2) { P.rect(9, 2, 2, 6, '#5a8aff'); P.rect(9, 3, 1, 4, '#d0e0ff'); } else { P.rect(9, 2, 2, 3, '#2f6fe0'); P.rect(9, 5, 2, 3, '#e03a3a'); } for (const [x, y] of [[3, 0], [15, 0], [3, 9], [15, 9]]) P.rect(x, y, 3, 1, '#1f1f22'); }, 'own');   // the bar: blue forward half, red back half; lit 1 = red bright, 2 = blue bright
-export function mineTop(kind, load, slots) {
+export function mineTop(kind, load, slots, crew = 1) {
   const [L, W] = kind === 'lorry' ? [42, 18] : kind === 'van' ? [30, 16] : [26, 14];
-  return sprite(`rdMine${kind}:${load}:${slots}`, L, W, P => {
+  return sprite(`rdMine${kind}:${load}:${slots}:${crew}`, L, W, P => {
     const cab = kind === 'lorry' ? 9 : 8, body = L - cab - 2;
-    P.rect(L - cab, 1, cab, W - 2, '#4f8fcf'); P.rect(L - cab, 1, cab, 1, '#7fb4e6'); P.rect(L - cab + 2, 3, 3, W - 6, PAL.window); P.rect(L - 2, 2, 2, 2, '#ffe9a0'); P.rect(L - 2, W - 4, 2, 2, '#ffe9a0');
+    P.rect(L - cab, 1, cab, W - 2, '#4f8fcf'); P.rect(L - cab, 1, cab, 1, '#7fb4e6'); P.rect(L - cab + 2, 3, 3, W - 6, PAL.window);
+    for (let k = 0; k < Math.min(3, crew); k++) { const y = 3 + Math.round((k + 0.5) * (W - 6) / Math.min(3, crew)) - 1; P.rect(L - cab + 2, y, 2, 2, k ? '#c8553d' : '#d9a84e'); }   /* Build 694: a hat in the window for each of you in the cab */ P.rect(L - 2, 2, 2, 2, '#ffe9a0'); P.rect(L - 2, W - 4, 2, 2, '#ffe9a0');
     for (const [x, y] of [[L - cab + 1, 0], [L - cab + 1, W - 1], [3, 0], [3, W - 1], ...(kind === 'lorry' ? [[10, 0], [10, W - 1]] : [])]) P.rect(x, y, 4, 1, '#1f1f22');
     if (kind === 'van') { P.rect(0, 1, body, W - 2, '#e9e3d6'); P.rect(0, 1, body, 1, '#ffffff'); P.rect(0, W - 2, body, 1, '#b8b0a0'); P.rect(Math.round(body * 0.3), Math.round(W * 0.35), Math.round(body * 0.4), 4, '#3b7a3a'); return; }
     P.rect(0, 1, body, W - 2, kind === 'lorry' ? '#5c6273' : PAL.wood); P.rect(0, 1, body, 1, kind === 'lorry' ? '#8b93a6' : PAL.woodLight); P.rect(0, W - 2, body, 1, kind === 'lorry' ? '#3a3a40' : PAL.woodDark);
@@ -170,7 +171,7 @@ export function drawRoad(ctx, vw, vh, d, now, opts = {}) {
   for (const c of trafficAt(d.t, d.dir, d)) { if (c.x < x0 - 3 || c.x > x1 + 3) continue; vehicle(c.tractor ? tractorTop() : carTop(c.look), c.x, c.y, c.dir < 0 ? Math.PI : 0); }
   { const w = walkerAt(d); if (w) { const im = walkerTop(1, Math.floor(now / 220) % 2 && !w.waiting ? 1 : 0); ctx.save(); ctx.translate(Math.round(sx(w.x)), Math.round(sy(w.y))); ctx.rotate(w.facing > 0 ? Math.PI / 2 : -Math.PI / 2); shadow(0, 0, im.width * u, im.height * u); ctx.drawImage(im, Math.round(-im.width * u / 2), Math.round(-im.height * u / 2), im.width * u, im.height * u); ctx.restore(); } }
   { const jx = d.offRoad && Math.abs(d.speed) > 0.3 ? ((Math.floor(now / 60) % 3) - 1) * u : 0, jy = d.offRoad && Math.abs(d.speed) > 0.3 ? ((Math.floor(now / 90) % 3) - 1) * u : 0;   // 683: it shakes on the rough
-    const mine = mineTop(['truck', 'van', 'lorry'][d.level || 0], opts.load || 0, opts.slots || 6);
+    const mine = mineTop(['truck', 'van', 'lorry'][d.level || 0], opts.load || 0, opts.slots || 6, opts.crew || 1);
     if (CS === 'driven' || CS === 'fade') { vehicle(policeTop(1 + Math.floor(now / 140) % 2), cx0, 0.75 * dirTo, dirTo < 0 ? Math.PI : 0); vehicle(mine, VX, VY, dirTo < 0 ? Math.PI : 0); }
     else if (CS === 'yard') { vehicle(policeTop(0), 109.5, -4.1, -Math.PI / 2); vehicle(mine, VX, VY, -Math.PI / 2); }
     else { ctx.save(); ctx.translate(jx, jy); vehicle(mine, d.x, d.y, d.heading); ctx.restore(); } }
