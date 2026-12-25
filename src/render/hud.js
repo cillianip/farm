@@ -184,8 +184,7 @@ export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
   const pw = Math.max(60 * U, mw + 22 * U, lw + 16 * U), ph = top + lines.length * pitch + 4 * U;
   panel(ctx, pad, pad, pw, ph);
   if (extra.flash > 0) { ctx.fillStyle = `rgba(246,196,83,${0.45 * extra.flash})`; ctx.fillRect(pad + 4 * U, pad + 4 * U, pw - 8 * U, ph - 8 * U); }
-  icon(ctx, ICONS.coin.rows, pad + 6 * U, pad + 7 * U, ICONS.coin.pal);
-  text(ctx, money, pad + 14 * U, pad + 6.5 * U, 20, COL.goldDark);
+  { const b = extra.bump || 0, hop = Math.round(b * 2) * U / 3 * 3; icon(ctx, ICONS.coin.rows, pad + 6 * U, pad + 7 * U - Math.round(b * U), ICONS.coin.pal); text(ctx, money, pad + 14 * U, pad + 6.5 * U - hop / 3, 20, b > 0.25 ? '#c9a227' : COL.goldDark); }   // Build 693: the coin hops and the sum brightens as coins land
   ctx.fillStyle = COL.paperShade; ctx.fillRect(pad + 6 * U, pad + 17 * U, pw - 12 * U, U);   // rule under the money
   lines.forEach(([k, v, c], i) => { const ly = pad + top + i * pitch; text(ctx, k, pad + 7 * U, ly, 9, '#8a6a44'); text(ctx, v, pad + pw - 7 * U, ly, 9, c, 'right'); });
   // date & time (top-right)

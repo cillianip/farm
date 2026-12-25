@@ -246,7 +246,9 @@ export class Game {
   importSave(text, slot = activeSlot()) { const { state } = openSave(text); if (slotRaw(slot)) setAside('replaced', slot); if (slot !== activeSlot()) { this.save(); setActiveSlot(slot); } this.state = state; if (!this.demo) saveLocal(state); if (this.title) { this.title.hasSave = true; this.ui.showTitle(); } this.ui.refresh(); }   // upgraded like a stored save (Build 313: into a slot; what was there goes to the backup)
   retryRescue(text) { this.importSave(text); dropRescue(); }
   newGame() { clearLocal(); this.state = S.createState(); this.save(); this.ui.closePanel(); this.ui.refresh(); this.ui.toast('A fresh farm.'); }
-  earned(amount) { if (amount > 0) { this.addFloat(`+${formatMoney(amount)}`, this.state.player.x, this.state.player.y - 1.2, '#f6c453'); this.sound.play('coin'); } }
+  earned(amount) { if (amount > 0) { this.addFloat(`+${formatMoney(amount)}`, this.state.player.x, this.state.player.y - 1.2, '#f6c453'); this.sound.play('coin'); this.coinFly(this.state.player.x, this.state.player.y - 1, amount); } }
+  // Build 693: a few coins arc from where the money came up into the money panel, which bumps as they land (one flight at a time)
+  coinFly(x, y, amount) { const now = performance.now(); if (now - (this.coinAt || 0) < 2500) return; this.coinAt = now; (this.coins || (this.coins = [])).push({ x, y, at: now, n: amount >= 1000 ? 5 : 3 }); }
   onPurchase(kind = 'buy') { this.ui.updateHud(); this.sound.play(kind); }
 
   // ---------- input ----------
@@ -986,7 +988,7 @@ export class Game {
       case 'eat': { this.startAction('eat', Math.floor(s.player.x), Math.floor(s.player.y), CONFIG.actions.eatSeconds); return true; }
       case 'ale': { this.startAction('ale', Math.floor(s.player.x), Math.floor(s.player.y) + 2, CONFIG.actions.sipSeconds); return true; }   // Build 545: drunk like the bottle, facing you
       case 'tend': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far', 'warn'); return true; } if (!this.action) this.startAction('tend', tx, ty, CONFIG.tend.seconds); return true; }   // Build 322: crouch and see to it
-      case 'harvest': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far', 'warn'); return true; } const r = S.useItem(s, it ? -1 : this.selected, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); this.sound.play('harvest'); } return true; }
+      case 'harvest': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far', 'warn'); return true; } const r = S.useItem(s, it ? -1 : this.selected, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); this.sound.play('harvest'); (this.bursts || (this.bursts = [])).push({ x: tx + 0.5, y: ty + 0.55, at: performance.now() }); } return true; }   /* Build 693: the harvest pops */
     }
     return false;
   }
@@ -1015,6 +1017,7 @@ export class Game {
     if (['clear', 'wither', 'pull', 'flatten'].includes(a.type)) { const r = S.useItem(s, a.slot, a.x, a.y); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, a.x + 0.5, a.y, r.float === 'Seed back' ? '#f6c453' : '#8a6a44'); if (r.float === 'Seed back') this.sound.play('seedback'); } return; }
     const r = S.useItem(s, a.slot, a.x, a.y);
     if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y, '#ffffff');
+    if (a.type === 'plant' && r.float) this.plantFx = { x: a.x, y: a.y, at: performance.now() };   /* Build 693: the seedling springs up */
   }
   // what the hover card shows as the tile's title
   // Build 335: the bird under the mouse, out on the grass (where the clock puts her)
@@ -1288,7 +1291,7 @@ export class Game {
       { const H = s.freight?.haulOut, k = H ? `${H.day}:${H.n}` : null; if (k !== this.haulSeen) { if (this.haulSeen !== undefined && H) this.ui.toast(`The haulier has taken your ${H.n} crate${H.n === 1 ? '' : 's'} to the station yard.`); this.haulSeen = k; } }   // Build 380
       { const F = s.ex?.fills?.[0]; if (F !== this.exLastFill) { if (this.exLastFill !== undefined && F && F.when === 'day') this.ui.toast(`The Exchange: ${EX.fillWords(F)}`); this.exLastFill = F; } }   // Build 311: an order that fills while you are out
       for (const e of events) if (e.type === 'sleep') { if (e.forced) this.sound.play('passout'); this.coop?.morning(e.report, (CONFIG.time.wakeHour - 2) * 60, !!e.forced); this.save(); this.ui.openMorning(e.report); }
-      for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453', 'square'); if (s.market?.at) this.sound.play('coin'); } }   // Build 289: a sale while only a co-op friend is at the market shows there
+      for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453', 'square'); if (s.market?.at) { this.sound.play('coin'); this.coinFly(ev.x, ev.y - 0.6, ev.total); } } }   // Build 289: a sale while only a co-op friend is at the market shows there
       for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3', 'square');
       if (s.market?.events?.length) s.market.events = [];
       this.ui.haggleCard(); this.ui.renderGuide();   // Build 166
@@ -1711,6 +1714,7 @@ export class Game {
     if (this.jail) { const J = this.jail, F = S.freightVehicle(this.state), R2 = J.report?.released, info = { why: J.why, bail: J.bail, level: F?.level || 0, load: (F?.bed || []).length, slots: S.truckSlots(this.state, 3), hours: J.phase === 'cell' ? J.from + (J.to - J.from) * Math.min(1, J.t / 4.5) : J.phase === 'wait' ? S.hourOf(this.state) : J.to, dark: J.phase === 'night' ? 0.6 : J.phase === 'morning' ? Math.max(0, 0.45 - J.t * 0.15) : J.hour != null ? RDR.nightAlpha(J.hour) : 0, fadeIn: J.phase === 'book' ? Math.max(0, 1 - J.t / 0.5) : 0, line: J.phase === 'morning' ? (R2?.kept ? `THEY KEPT ${R2.kept} CRATE${R2.kept === 1 ? '' : 'S'} ($${Math.round(R2.worth).toLocaleString('en-US')}) FOR THE BAIL` : 'YOUR VEHICLE WAITS IN THE YARD') : null }; return drawPolice(this.ctx, this.vw, this.vh, J, now, playerLook(), info); }   // Build 375, 685: one scene from above
     if (this.drive) { const D = this.drive, d = D.d, Z = RD.ZONES[RD.ZONES.length - 1], hud = { T, load: D.load, slots: D.slots, caught: D.caught, hour: D.hour, hint: D.ride ? `Riding along with ${D.by}` : d.t < 7 ? 'Arrow keys or WASD to drive. Keep to your side, mind the limit, stop at the stop sign.' : null, grass: '#5a8c46' };   // Build 374
       if (d.x >= Z.x0) { const k = Math.max(0, Math.min(1, (d.x - Z.x0) / (RD.LENGTH - Z.x0))); drawStation(this.ctx, this.vw, this.vh, now, { ...this.stationView(now), approach: { off: Math.round((1 - k) * this.vw * 0.9), offY: Math.round((1 - k) * (this.vh / 2 - 2.5 * T)), k, left: d.dir < 0 } }); return drawRoad(this.ctx, this.vw, this.vh, d, now, { ...hud, onlyHud: true, light: [this.vw * 0.3 + 40 * CONFIG.scale, Math.round((1 - k) * (this.vh / 2 - 2.5 * T)) + 2.5 * T] }); }   /* 680: the last stretch is the station's own scene, scrolling in */
+      { const C = D.caught, sh = C?.at && C.t < 0.45 ? 1 - C.t / 0.45 : 0; if (sh > 0) { this.ctx.save(); this.ctx.translate(Math.round(Math.sin(C.t * 95) * 7 * sh), Math.round(Math.cos(C.t * 71) * 5 * sh)); const out = drawRoad(this.ctx, this.vw, this.vh, d, now, hud); this.ctx.restore(); return out; } }   /* Build 693: the crash shakes the view a moment */
       return drawRoad(this.ctx, this.vw, this.vh, d, now, hud); }
     const ctx = this.ctx, s = this.state, w = s.world;
     const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
@@ -1888,7 +1892,9 @@ export class Game {
         if (rot > 0) ctx.filter = `sepia(${(0.85 * rot).toFixed(2)}) saturate(${(1 - 0.55 * rot).toFixed(2)}) brightness(${(1 - 0.3 * rot).toFixed(2)})`;
         const im = stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0, t.crop.span || 1), u = CONFIG.scale, big = im.width > 16, sag = rot > 0 ? Math.round(rot * 2) * u : 0;   /* Build 567: a 2×2 tree's frame */
         const lean = typeof stage === 'number' && stage >= 2 && rot <= 0 && !big && this.windNow > 0.08 ? Math.round(Math.sin(now / 650 - x * 0.55 - y * 0.2) * this.windNow * 1.5) : 0;   /* Build 690: grown crops lean in a wave that rolls across the field */
-        if (big) ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, im.width * u, im.height * u); else if (lean) { ctx.drawImage(im, 0, 0, 16, 10, sx + lean * u, sy + sag, T, 10 * u); ctx.drawImage(im, 0, 10, 16, 6, sx, sy + 10 * u + sag, T, 6 * u); } else ctx.drawImage(im, sx, sy + sag, T, T);
+        const pf = this.plantFx, pk = pf && pf.x === x && pf.y === y ? (performance.now() - pf.at) / 420 : 1;   /* Build 693: squash and spring on planting */
+        if (!big && pk < 1) { const hF = 1 + 0.35 * Math.sin(pk * Math.PI * 2) * (1 - pk), wF = 1 / hF, w2 = Math.round(T * wF), h2 = Math.round(T * hF); ctx.drawImage(im, sx + Math.round((T - w2) / 2), sy + T - h2 + sag, w2, h2); }
+        else if (big) ctx.drawImage(im, sx - CROP_OFF * u, sy - CROP_OFF * u + sag, im.width * u, im.height * u); else if (lean) { ctx.drawImage(im, 0, 0, 16, 10, sx + lean * u, sy + sag, T, 10 * u); ctx.drawImage(im, 0, 10, 16, 6, sx, sy + 10 * u + sag, T, 6 * u); } else ctx.drawImage(im, sx, sy + sag, T, T);
         if (rot > 0) { ctx.filter = 'none'; const u = CONFIG.scale, n = Math.min(5, Math.floor(rot * 6)); ctx.fillStyle = 'rgba(70,40,15,0.75)'; for (let k = 0; k < n; k++) { const [ox, oy] = [[5, 6], [10, 4], [7, 10], [12, 9], [4, 11]][k]; ctx.fillRect(sx + ox * u, sy + oy * u, 2 * u, u); ctx.fillRect(sx + (ox + 1) * u, sy + (oy + 1) * u, u, u); } }
         if ((t.crop.need && !t.crop.dead) || (this.tendFx && this.tendFx.x === x && this.tendFx.y === y)) this.drawNeed(ctx, t.crop, x, y, sx, sy, now);   // Build 322: a weed, and pulling it
         });
@@ -2587,6 +2593,13 @@ export class Game {
       }
       else if (hum > 60) { ctx.fillStyle = `rgba(200,210,230,${((hum - 60) / 40 * 0.1).toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); } }
     ctx.font = '11px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    { const u = CONFIG.scale, tnow = performance.now();   /* Build 693: harvest bursts, flying coins */
+      if (this.bursts?.length) { this.bursts = this.bursts.filter(b => tnow - b.at < 550); const cols = ['#5fa14a', '#8cc878', '#e0c05a', '#c99a5b'];
+        for (const b of this.bursts) { const k = (tnow - b.at) / 550; for (let q = 0; q < 7; q++) { const ang = -Math.PI / 2 + (q - 3) * 0.42, sp = 22 + (q % 3) * 6, X = b.x * T - cx + Math.cos(ang) * sp * k * u, Y = b.y * T - cy + Math.sin(ang) * sp * k * u + 30 * k * k * u; ctx.globalAlpha = 1 - k; ctx.fillStyle = cols[q % 4]; ctx.fillRect(Math.round(X / u) * u, Math.round(Y / u) * u, u, u); } } ctx.globalAlpha = 1; }
+      if (this.coins?.length) { const tx2 = 41, ty2 = 44;   // the money panel's coin, drawn by drawHud at pad + 6U, pad + 7U
+        this.coins = this.coins.filter(c => tnow - c.at < 700 + c.n * 70 + 50);
+        for (const c of this.coins) for (let q = 0; q < c.n; q++) { const k = (tnow - c.at - q * 70) / 700; if (k < 0 || k > 1) { if (k > 1 && k < 1.1) this.moneyBump = tnow; continue; } const x0 = c.x * T - cx, y0 = c.y * T - cy, mx = (x0 + tx2) / 2, my = Math.min(y0, ty2) - 60 * u, e = k * k * (3 - 2 * k), X = (1 - e) * (1 - e) * x0 + 2 * (1 - e) * e * mx + e * e * tx2, Y = (1 - e) * (1 - e) * y0 + 2 * (1 - e) * e * my + e * e * ty2, P = Math.round(X / u) * u, Q = Math.round(Y / u) * u;
+          ctx.fillStyle = '#8a6a18'; ctx.fillRect(P - u, Q - 2 * u, 3 * u, 4 * u); ctx.fillRect(P - 2 * u, Q - u, 5 * u, 2 * u); ctx.fillStyle = '#f0d470'; ctx.fillRect(P - u, Q - u, 2 * u, 2 * u); ctx.fillStyle = '#fff6c8'; ctx.fillRect(P - u, Q - u, u, u); } } }
     for (const f of this.floats) { const a = f.t < 1.5 ? 1 : 1 - (f.t - 1.5) / 0.7, fx = Math.round(f.x * T - cx), fy = Math.round(f.y * T - cy - 20 - Math.min(f.t, 1.5) * 22); ctx.globalAlpha = Math.max(0, a); ctx.lineWidth = 4; ctx.strokeStyle = '#3b2314'; ctx.lineJoin = 'round'; ctx.strokeText(f.text, fx, fy); ctx.fillStyle = f.color; ctx.fillText(f.text, fx, fy); ctx.globalAlpha = 1; }
     ctx.textAlign = 'left';
     if (this.heldLabel && !this.ui.openPanel) {   // what you just picked up, over your head
@@ -2612,7 +2625,7 @@ export class Game {
       if (lb > 0) { ctx.fillStyle = '#08060e'; ctx.fillRect(0, 0, this.vw, lb); ctx.fillRect(0, this.vh - lb, this.vw, lb); }
     }
     if (this.title || this.cut || this.intro || this.arrive) return;
-    this.hudRects = drawHud(ctx, s, this.vw, this.vh, this.selected, { flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money, problems: s.market?.at ? null : this.problemList() });
+    this.hudRects = drawHud(ctx, s, this.vw, this.vh, this.selected, { bump: this.moneyBump ? Math.max(0, 1 - (performance.now() - this.moneyBump) / 180) : 0, flash: this.flash || 0, flag: this.flag, money: this.shownMoney ?? s.money, problems: s.market?.at ? null : this.problemList() });
     this.drawPointer(ctx);
     if (this.drag?.moved) { const img = itemSprite(s.inventory.slots[this.drag.from], s.species); if (img) { ctx.globalAlpha = 0.85; ctx.drawImage(img, this.mouse.x - 20, this.mouse.y - 20, 40, 40); ctx.globalAlpha = 1; } }
     if (this.mouse.inside && !this.ui.openPanel) {

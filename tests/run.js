@@ -5512,6 +5512,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 693: the harvest burst, the planting squash, the coins to the panel, the crash shake', async () => {
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), hd = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8');
+  for (const k of ['  coinFly(x, y, amount) {', '/* Build 693: the harvest pops */', '/* Build 693: the seedling springs up */', '/* Build 693: squash and spring on planting */', '/* Build 693: harvest bursts, flying coins */', '/* Build 693: the crash shakes the view a moment */', "bump: this.moneyBump ?"]) assert.ok(gm.includes(k), k);
+  assert.ok(hd.includes('// Build 693: the coin hops and the sum brightens as coins land'), 'the panel bumps');
+});
 await test('Build 692: the places\' own sound: wind, birds, crickets, drip, tyres, steam and chuff, by place and scene', async () => {
   const fs = await import('node:fs'), au = fs.readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   const { LOOP_NAMES } = await import('../src/audio.js'); for (const k of ['wind', 'birds', 'crickets', 'drip', 'tyres', 'hiss', 'chuff']) assert.ok(LOOP_NAMES.includes(k), k);
