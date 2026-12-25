@@ -5512,6 +5512,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 711: cider on wine\'s lines: its kind from taste and skin (heat spiced, a blue skin dark), rarity added up, a cider list, it matures', async () => {
+  const s = newFarm(3), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, J = sp => S.juiceOf(s, { wort: { press: true, species: sp.id, units: 12, q: 0 } });
+  const pear = J(mk('pear')), blue = J(mk('blueberry')), chilli = J(mk('chilli')), apple = J(mk('apple'));
+  assert.equal(pear.style, 'floral'); assert.equal(pear.colour, 'golden'); assert.equal(blue.colour, 'dark'); assert.equal(chilli.style, 'spiced'); assert.equal(apple.style, 'plain'); assert.equal(apple.name, 'pink cider of Apple');
+  assert.equal(S.kindRank('cider', 'plain', 'golden'), 0); assert.equal(S.kindRank('cider', 'floral', 'pink'), 1); assert.equal(S.kindRank('cider', 'plain', 'dark'), 2); assert.equal(S.kindRank('cider', 'spiced', 'dark'), 4, 'spiced dark, the rarest'); assert.equal(blue.rank, 2);
+  assert.ok(S.caskClimbs({ brewKind: 'cider', strength: 'session' }), 'cider matures'); assert.equal(S.CIDER_STYLES.length * S.CIDER_COLOURS.length, 18); assert.equal(S.kindsFound({ ciders: { 'plain pink': 1 } }, 'cider'), 1);
+  const ui = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes("openWineList(x, y, kind = 'wine')") && ui.includes("this.openWineList(x, y, 'cider')"), 'the cider list, from the tun');
+  const gd = (await import('node:fs')).readFileSync(new URL('../src/guide.js', import.meta.url), 'utf8'); assert.ok(gd.includes("E('kitchen', 'Cider'"), 'its 101 page');
+});
 await test('Build 710: Farm 101 has a Wine entry: the 15 kinds, the colour, the rarity rule, rosé by luck, the label and the foil', async () => {
   const gd = (await import('node:fs')).readFileSync(new URL('../src/guide.js', import.meta.url), 'utf8'), line = gd.split('\n').find(l => l.includes("E('kitchen', 'Wine'")); assert.ok(line, 'the entry');
   for (const w of ['15 kinds', 'skin (red +0, white +1, rosé +3)', 'nine times in ten', '<b>foil</b>', '<b>wine list</b>']) assert.ok(line.includes(w), w);
@@ -5519,7 +5528,7 @@ await test('Build 710: Farm 101 has a Wine entry: the 15 kinds, the colour, the 
 await test('Build 709: a wine\'s rarity is its skin\'s step and its taste\'s, added; every crossed taste on the rare skin is the rarest', async () => {
   const want = { plain: { red: 0, white: 1, rose: 3 }, tropical: { red: 0, white: 1, rose: 3 }, grassy: { red: 1, white: 2, rose: 4 }, crisp: { red: 1, white: 2, rose: 4 }, floral: { red: 1, white: 2, rose: 4 } };
   for (const st of S.WINE_STYLES) for (const c of S.WINE_COLOURS) assert.equal(S.wineRank(st, c), want[st][c], `${st} ${c}`);
-  const ui = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes("rose: ['Rosé', 'orange skin, the rare one between · +3']") && ui.includes("grassy: ['Grassy', 'tastes green: a cross with a cucumber, pea or bean · +1']"), 'the list says the steps');
+  const ui = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes("rose: ['Rosé', 'orange skin, the rare one between · +3']") && ui.includes("grassy: ['Grassy', 'tastes green, like a cucumber or pea · +1']"), 'the list says the steps');
 });
 await test('Build 708: a barrow a door took from your hands at the market comes home with you; one you let go of stays; a stranded one comes home once', async () => {
   const s = newFarm(21), corn = byName(s, 'Carrot'); s.minutes = 9 * 60; s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'crop', species: corn.id, q: 0, qty: 30 };
@@ -5532,13 +5541,13 @@ await test('Build 708: a barrow a door took from your hands at the market comes 
 });
 await test('Build 707: a pressed drink takes its fruit\'s own colour, halfway to its kind\'s; the kind still from the band', async () => {
   const s = newFarm(3), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, J = sp => S.juiceOf(s, { wort: { press: true, species: sp.id, units: 12, q: 0 } }), P = CONFIG.brew.press;
-  const g = J(mk('grape')), b = J(mk('blueberry')), a = J(mk('apple')); assert.equal(g.colour, 'red'); assert.notDeepEqual(g.colours[0], P.colours.red, 'not the fixed red'); assert.equal(g.colours[0][1], P.colours.red[1]); assert.equal(g.colours[0][2], P.colours.red[2], 'its kind\'s depth');
+  const g = J(mk('grape')), b = J(mk('peach')), a = J(mk('apple')); assert.equal(g.colour, 'red'); assert.notDeepEqual(g.colours[0], P.colours.red, 'not the fixed red'); assert.equal(g.colours[0][1], P.colours.red[1]); assert.equal(g.colours[0][2], P.colours.red[2], 'its kind\'s depth');
   assert.equal(a.colour, 'pink'); assert.equal(b.colour, 'pink'); assert.notEqual(a.colours[0][0], b.colours[0][0], 'two pink ciders, two shades'); assert.deepEqual(S.drinkTint('white', null), P.colours.white, 'no hue, the kind\'s own');
 });
 await test('Build 706: every drink shows its age: cider, root beer and mead a label in the stage\'s colours, ale a neck label past young', async () => {
   const kt = (await import('node:fs')).readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   for (const k of ['ciderbottle24:${stage}', 'rootbottle24:${stage}', 'meadjug24:${stage}']) assert.ok(kt.includes(k), k);
-  assert.ok(kt.includes("k === 'cider' ? ciderBottleIcon(c, it?.stage || 'young') : k === 'root beer' ? rootBottleIcon(c, it?.stage || 'young') : k === 'mead' ? meadJugIcon(c, it?.stage || 'young') : aleBottleIcon(it?.colours, it?.stage);"), 'each by its stage');
+  assert.ok(kt.includes("k === 'cider' ? ciderBottleIcon(c, it?.stage || 'young', it?.rank || 0) : k === 'root beer' ? rootBottleIcon(c, it?.stage || 'young') : k === 'mead' ? meadJugIcon(c, it?.stage || 'young') : aleBottleIcon(it?.colours, it?.stage);"), 'each by its stage');
   assert.ok(kt.includes("neck = stage && stage !== 'young' && stage !== 'flat' && LABEL_BY_STAGE[stage]") && !/aleBottleIcon[^\n]*P\.rect\(8, 13/.test(kt), 'ale keeps its band, a neck label once aged');
 });
 await test('Build 705: ageing steps up by stage; a wine bottle\'s label is its age and its foil its rarity; the bottle\'s card shows both as chips, its days, strength, crop and parents', async () => {
@@ -5601,7 +5610,7 @@ await test('Build 700: wine styles from the fruit\'s taste, ranked common to leg
   assert.ok(Math.abs(r.each - Math.round(base(rose) * P.rankMult[r.rank] * 100) / 100) < 0.05, 'an epic wine pays ×1.8'); assert.ok(/^grassy rosé wine of /.test(r.name));
   assert.equal(S.WINE_STYLES.length * S.WINE_COLOURS.length, 15); assert.equal(S.wineRank('tropical', 'rose'), 3, 'a wild taste on the rare skin (709)'); assert.equal(S.wineRank('grassy', 'rose'), 4, 'a crossed taste on the rare skin: the rarest'); assert.equal(S.winesFound({}), 0);
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), br = fs.readFileSync(new URL('../src/brewing.js', import.meta.url), 'utf8');
-  assert.ok(ui.includes('openWineList(x, y) {') && ui.includes("}, 'winelist');") && ui.includes('this.openWineList(x, y)'), 'the list, from the tun'); assert.ok(br.includes('state.wines[`${A.style} ${A.colour}`]'), 'a casked wine goes on the list');
+  assert.ok(ui.includes("openWineList(x, y, kind = 'wine') {") && ui.includes("}, 'winelist');") && ui.includes("this.openWineList(x, y, 'wine')"), 'the list, from the tun'); assert.ok(br.includes("const k = A.kind === 'cider' ? 'ciders' : 'wines', L = state[k] = state[k] || {}; L[`${A.style} ${A.colour}`]"), 'a casked wine goes on the list (711: a cider on its own)');
 });
 await test('Build 699: a bottle for each drink: wine, cider, root beer and mead have their own, read off the cask kind or an old name', async () => {
   const fs = await import('node:fs'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8');
@@ -5637,7 +5646,7 @@ await test('Build 696: two routes, the crop decides the drink: malt brewed, frui
   inv[0] = { kind: 'crop', species: pf.id, q: 0, qty: 30 }; inv[1] = { kind: 'crop', species: straw.id, q: 0, qty: 30 }; inv[2] = { kind: 'yeast', qty: 4 };
   assert.ok(S.tunLoad(s, x + 1, y, 0, 20).ok); assert.ok(/One crop to a tun/.test(S.tunLoad(s, x + 1, y, 1).msg), 'no mixing'); assert.ok(!S.tunWater(s, x + 1, y).ok, 'no water for fruit'); assert.equal(S.makingOf(s, tun).words, 'tropical red wine, from Passion fruit');
   S.brewTick(s, B.tun.mins + 1); assert.ok(tun.wort?.press && tun.wort.units === 20, 'pressed with no water'); assert.ok(!S.tunPour(s, x + 1, y).ok, 'juice is never boiled'); let r = S.tunCask(s, x + 1, y, 2); assert.ok(r.ok, r.msg); const ck = T(x + 3, y).obj; assert.ok(S.caskFull(ck) && ck.brewKind === 'wine' && /strong tropical red wine of Passion fruit/.test(ck.name) && !tun.wort, 'casked straight off'); assert.ok(S.caskClimbs(ck), 'wine climbs');
-  T(x + 3, y).obj = { kind: 'cask' }; S.tunLoad(s, x + 1, y, 1, 14); S.brewTick(s, B.tun.mins + 1); assert.equal(S.juiceOf(s, tun).name, 'pink cider of Strawberry'); S.tunCask(s, x + 1, y, 2); assert.ok(!S.caskClimbs(T(x + 3, y).obj), 'cider holds');
+  T(x + 3, y).obj = { kind: 'cask' }; S.tunLoad(s, x + 1, y, 1, 14); S.brewTick(s, B.tun.mins + 1); assert.equal(S.juiceOf(s, tun).name, 'pink cider of Strawberry'); S.tunCask(s, x + 1, y, 2); assert.ok(S.caskClimbs(T(x + 3, y).obj), 'cider matures like wine (711)');
   assert.equal(S.pressColour(s, lemon.id), 'golden');
   for (const [sp, kind] of [[barley, 'ale'], [potato, 'root beer'], [lav, 'mead']]) { s.can.water = 4; inv[0] = { kind: 'product', product: 'dried', species: sp.id, q: 0, qty: 14 }; inv[3] = { kind: 'crop', species: hops.id, q: 0, qty: 6 }; assert.ok(S.tunLoad(s, x + 1, y, 0).ok); S.tunWater(s, x + 1, y); S.tunWater(s, x + 1, y); assert.equal(S.makingOf(s, tun).kind, kind); S.brewTick(s, B.tun.mins + 1); assert.ok(S.tunPour(s, x + 1, y).ok); const cop = T(x + 2, y).obj; assert.ok(S.copperHops(s, x + 2, y, 3, 3).ok); inv[4] = { kind: 'crop', species: G.makeSpecies({ ...G.WILD_BASES.strawberry, brew: 1 }).id, q: 0, qty: 2 }; s.species[inv[4].species] = { ...G.makeSpecies({ ...G.WILD_BASES.strawberry, brew: 1 }), id: inv[4].species, name: 'Brewberry' }; assert.ok(/One hop to a copper/.test(S.copperHops(s, x + 2, y, 4).msg), 'one hop'); S.brewTick(s, 50); S.copperStop(s, x + 2, y); assert.equal(S.aleOf(s, cop).kind, kind); cop.wort = null; cop.hops = []; cop.done = false; }
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('/* Build 696: what the crop in it makes, always said (700: and the wine list) */'), 'the tun says it');

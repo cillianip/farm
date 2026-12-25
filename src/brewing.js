@@ -38,17 +38,20 @@ export const isPress = (state, it) => pressFam(state, it) && pressFruit(state, i
 // Build 661: hops, or any crop bred to carry the brewing trait (it was wild hops alone, so bred hops did nothing). 696: it flavours, the crop brewed from names the drink
 export const isHops = (state, it) => it?.kind === 'crop' && hasBrew(state.species[it.species]?.genome);
 // what the crop in the tun makes: the route, the kind, and for a press its colour from the fruit's hue
-export const pressColour = (state, id) => { const sp = state.species[id], h = sp?.genome?.hue1 ?? 40, red = h < 15 || h >= 200, rose = !red && h < 32;   /* reds, blues and purples dark; oranges rosé or pink; yellows and greens white or golden */ return B().pressed[sp?.genome?.family] === 'wine' ? (red ? 'red' : rose ? 'rose' : 'white') : (red || rose ? 'pink' : 'golden'); };
+export const pressColour = (state, id) => { const sp = state.species[id], h = sp?.genome?.hue1 ?? 40, red = h < 15 || h >= 200, rose = !red && h < 32;   /* reds, blues and purples dark; oranges rosé or pink; yellows and greens white or golden */ return B().pressed[sp?.genome?.family] === 'wine' ? (red ? 'red' : rose ? 'rose' : 'white') : h >= 200 && h < 330 ? 'dark' : (red || rose ? 'pink' : 'golden'); };   /* 711: a blue or purple skin makes a dark cider */
 // Build 700 (Cillian: kinds of wine, rarer ones sell more; found by breeding, with clues): a wine's style is the fruit's own strongest
 // note (the kitchen's taste: grassy, tropical, crisp, floral, else plain), its colour the skin; together they rank it, common to legendary
 export const WINE_STYLES = ['plain', 'grassy', 'tropical', 'crisp', 'floral'], WINE_COLOURS = ['red', 'rose', 'white'], WINE_RANKS = ['everyday', 'uncommon', 'rare', 'very rare', 'rarest'];   /* Build 702 (Cillian: the rank is the ageing's): plain words for how rare a wine is, not the crop ranks */
-export const wineStyleOf = (state, id) => { const t = tasteOf(state.species[id], state); for (const [st, k, v] of B().press.styles) if ((t[k] || 0) >= v) return st; return 'plain'; };
+export const wineStyleOf = (state, id, kind = 'wine') => { const t = tasteOf(state.species[id], state), sp = B().press.cider.spiced; if (kind === 'cider' && (t[sp[1]] || 0) >= sp[2]) return sp[0]; for (const [st, k, v] of B().press.styles) if ((t[k] || 0) >= v) return st; return 'plain'; };   /* 711: a cider can be spiced, by its heat */
+export const CIDER_STYLES = ['plain', 'grassy', 'tropical', 'crisp', 'floral', 'spiced'], CIDER_COLOURS = ['golden', 'pink', 'dark'];
+export const kindRank = (kind, style, colour) => { if (kind !== 'cider') return wineRank(style, colour); const C = B().press.cider; return Math.min(4, (C.skinStep[colour] ?? 0) + (C.tasteStep[style] ?? 0)); };
+export const kindsFound = (state, kind = 'wine') => Object.keys((kind === 'cider' ? state.ciders : state.wines) || {}).length;
 export const wineRank = (style, colour) => Math.min(4, (B().press.skinStep[colour] ?? 0) + (B().press.tasteStep[style] ?? 0));   /* 709: skin + taste */
 export const wineWords = (style, colour) => `${style && style !== 'plain' ? style + ' ' : ''}${colour === 'rose' ? 'rosé' : colour}`;
 export const winesFound = state => Object.keys(state.wines || {}).length;
 export function makingOf(state, o) {
   const id = o?.wort?.species || o?.malt?.[0]?.species; if (!id) return null; const sp = state.species[id], fam = famOf(state, id), press = !!(o.wort ? o.wort.press : o.press);
-  const kind = press ? B().pressed[fam] || 'wine' : B().brewed[fam] || 'ale', colour = press ? pressColour(state, id) : null, style = kind === 'wine' ? wineStyleOf(state, id) : null, rank = style ? wineRank(style, colour) : null;
+  const kind = press ? B().pressed[fam] || 'wine' : B().brewed[fam] || 'ale', colour = press ? pressColour(state, id) : null, style = kind === 'wine' || kind === 'cider' ? wineStyleOf(state, id, kind) : null, rank = style ? kindRank(kind, style, colour) : null;   /* 711: cider too */
   return { press, kind, colour, style, rank, from: sp?.name || 'crop', words: `${colour ? (style ? wineWords(style, colour) : colour) + ' ' : ''}${kind}, from ${sp?.name || 'a crop'}` };
 }
 // what the crop in the copper makes of the drink: the most of it names it; each counts as its worth over a wild hop's toward the bonus
@@ -136,14 +139,14 @@ export function tunCask(state, x, y, slotIndex) {
   const o = at(state, x, y, 'mashtun'), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (it?.kind !== 'yeast') return fail('A spoon of yeast from the crock fills a cask'); if (!o.wort?.press) return fail(o.wort ? 'Wort goes to the copper for the boil' : 'Nothing pressed yet'); if (!inReach(state, x, y)) return fail('Too far');
   const empties = objTiles(state, 'cask').filter(q => !caskFull(q.t.obj) && inReach(state, q.x, q.y)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)); if (!empties.length) return fail('Set an empty cask down beside the tun first');
   const A = juiceOf(state, o), cask = empties[0].t.obj; Object.assign(cask, { dish: 'ale', brewKind: A.kind, name: A.name, each: A.each, bottles: A.bottles, strength: A.strength, colour: A.colour, word: '', colours: A.colours, grade: A.grade, raw: A.raw, brew: null, made: Math.round(state.minutes), aged: 0, shelvedAt: null, qty: 1, crop: A.crop, units: A.units, ...(A.style ? { style: A.style, rank: A.rank } : {}) });
-  if (A.style) { state.wines = state.wines || {}; state.wines[`${A.style} ${A.colour}`] = state.wines[`${A.style} ${A.colour}`] || Math.round(state.minutes); }   /* 700: the wine list, the first time each is made */
+  if (A.style) { const k = A.kind === 'cider' ? 'ciders' : 'wines', L = state[k] = state[k] || {}; L[`${A.style} ${A.colour}`] = L[`${A.style} ${A.colour}`] || Math.round(state.minutes); }   /* 711: the cider list too */   /* 700: the wine list, the first time each is made */
   removeFromSlot(state.inventory, slotIndex, 1); o.wort = null; return { ok: true, msg: `A cask of ${A.name}: carry it to a shelf in the cave to age`, float: 'Casked' };
 }
 export const caskDays = (state, c) => (c.aged || 0) + (c.shelvedAt != null ? (state.minutes - c.shelvedAt) / 1440 : 0);
 export const caskPeak = c => B().cask.peak[c.strength] || B().cask.peak.session;
 // Build 695: ageing by kind. Wine and strong ale keep climbing past their peak, slowly, to a cap; the rest peak and hold. Every cask
 // passes the stages (young, conditioned at the peak, aged at twice it, vintage at four times, reserve at eight); for the climbers each is worth more
-export const caskClimbs = c => c.strength === 'strong' || c.brewKind === 'wine' || /\bwine\b/.test(c.name || '');
+export const caskClimbs = c => c.strength === 'strong' || c.brewKind === 'wine' || c.brewKind === 'cider' || /\b(wine|cider)\b/.test(c.name || '');   /* 711 (Cillian: cider matures like wine) */
 export const caskStage = (state, c) => { const d = caskDays(state, c), r = d / caskPeak(c); let st = 'young'; for (const [id, k] of B().cask.stages) if (r >= k) st = id; return d < B().cask.flatDays ? 'flat' : st; };
 export const STAGE_TIER = { flat: 'common', young: 'common', conditioned: 'uncommon', aged: 'rare', vintage: 'epic', reserve: 'legendary' };
 // Build 705: past the peak a climber steps up stage by stage (conditioned 1.6, aged 2.0, vintage 2.6, reserve 3.4), straight lines between, holding at reserve

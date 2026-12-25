@@ -441,9 +441,9 @@ function wineBottleIcon(c, stage = 'young', rank = 0) {
 // Build 706 (Cillian: the age label on every drink): cider, root beer and mead carry a label in the cask's stage colours like the wine,
 // the drink a dot on it; ale keeps its clear band (no label on the body, 663) and wears a neck label once it has aged past young
 const ageLabel = (P, x, y, w, h, stage, c) => { const [L, E] = LABEL_BY_STAGE[stage] || LABEL_BY_STAGE.young; P.rect(x, y, w, h, E); P.rect(x + 1, y + 1, w - 2, h - 2, L); P.rect(x + (w - 4) / 2 + 0, y + 2, 4, h - 4, hsl(c[0], c[1], Math.min(0.5, c[2]))); };   /* the drink a dot, the label round it */
-function ciderBottleIcon(c, stage = 'young') {
-  return sprite(keyOf(`ciderbottle24:${stage}`, c), 24, 24, P => { const [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.55, li)), dHi = hsl(hh, sa, Math.min(0.8, li + 0.22)), dSh = hsl(hh, sa, Math.max(0.15, li - 0.12)), rim = '#d7e3d0', wire = '#8a8f96', seal = '#c8553d';
-    P.rect(10, 4, 4, 2, seal); P.rect(10, 4, 2, 1, '#e07a5f'); P.px(9, 6, wire); P.px(14, 6, wire); P.px(9, 7, wire); P.px(14, 7, wire);   /* the swing top and its wire */
+function ciderBottleIcon(c, stage = 'young', rank = 0) {   /* 711: its swing top's seal in the rarity's colour, as the wine's foil */
+  return sprite(keyOf(`ciderbottle24:${stage}:${rank}`, c), 24, 24, P => { const [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.55, li)), dHi = hsl(hh, sa, Math.min(0.8, li + 0.22)), dSh = hsl(hh, sa, Math.max(0.15, li - 0.12)), rim = '#d7e3d0', wire = '#8a8f96', [seal, sealHi] = FOIL_BY_RANK[rank] || FOIL_BY_RANK[0];
+    P.rect(10, 4, 4, 2, seal); P.rect(10, 4, 2, 1, sealHi); if (rank >= 4) P.rect(9, 3, 6, 1, '#f2d06a'); P.px(9, 6, wire); P.px(14, 6, wire); P.px(9, 7, wire); P.px(14, 7, wire);   /* the swing top and its wire */
     P.rect(10, 6, 4, 3, rim); P.rect(10, 6, 1, 3, '#f0f6ec'); P.rect(9, 9, 6, 1, rim); P.rect(7, 10, 10, 1, rim);   /* clear glass at the neck */
     P.rect(6, 11, 12, 10, d); P.rect(7, 11, 2, 10, dHi); P.rect(17, 11, 1, 10, dSh); P.rect(6, 11, 12, 1, rim); P.rect(7, 11, 2, 1, '#f0f6ec');   /* the drink all through */
     ageLabel(P, 9, 13, 6, 6, stage, c); }, 'own');   /* 706: its age */
@@ -475,7 +475,7 @@ function drinkHeld(k, c, lab = null, foil = null) {   /* the 8 px ones for the h
 }
 export function drinkBottleIcon(it) {
   const k = bottleKindOf(it), c = it?.colours?.[0] || [38, 0.8, 0.45];
-  return k === 'wine' ? wineBottleIcon(c, it?.stage, it?.rank || 0) : k === 'cider' ? ciderBottleIcon(c, it?.stage || 'young') : k === 'root beer' ? rootBottleIcon(c, it?.stage || 'young') : k === 'mead' ? meadJugIcon(c, it?.stage || 'young') : aleBottleIcon(it?.colours, it?.stage);
+  return k === 'wine' ? wineBottleIcon(c, it?.stage, it?.rank || 0) : k === 'cider' ? ciderBottleIcon(c, it?.stage || 'young', it?.rank || 0) : k === 'root beer' ? rootBottleIcon(c, it?.stage || 'young') : k === 'mead' ? meadJugIcon(c, it?.stage || 'young') : aleBottleIcon(it?.colours, it?.stage);
 }
 export function drinkBottleHeld(it) { const k = bottleKindOf(it); return k === 'ale' ? aleBottleHeld(it?.colours) : k === 'wine' ? drinkHeld(k, it?.colours?.[0] || [350, 0.6, 0.3], (LABEL_BY_STAGE[it?.stage] || LABEL_BY_STAGE.young)[0], (FOIL_BY_RANK[it?.rank || 0] || FOIL_BY_RANK[0])[0]) : drinkHeld(k, it?.colours?.[0] || [38, 0.8, 0.45]); }
 export function churnSprite(milk = false, made = false, frame = 0) {
