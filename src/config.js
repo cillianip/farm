@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 700,
+  build: 701,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -463,7 +463,7 @@ export const CONFIG = {
   food: { dish: { soup: 50, jam: 30, pie: 60, icecream: 25 }, soupThirst: 20, fill: [0.7, 1, 1.15, 1.3, 1.45, 1.6], energy: 0.1, power: [0, 0.4, 0.6, 0.8, 1, 1],
     warm: { mins: 240, hunger: 0.4, thirst: 0.4 }, steady: { mins: 300, hunger: 0.35 }, sugar: { mins: 60, walk: 0.4, act: 0.25 }, dip: { mins: 30, walk: 0.15, energy: 8 },   // Build 431: a sugar rush up to +40% walking, jobs 25% quicker
     fed: { mins: 360, work: 0.5, grade: 4, bonus: 20 }, hot: { at: 0.12, full: 0.5, mins: 90, thirst: 1.5, gulp: 25, act: 0.15 },   // Build 431: well fed six hours, half the energy, the bar 20 bigger; a chilli fires you up
-    coma: { walk: 0.5 }, quirks: { big: 30, comaWithin: 120, coma: 40, hiccupWithin: 15, hiccup: 25, hicStop: 0.35, hicKick: 0.45, garlic: 120, tears: 20, freeze: 5, pucker: { at: 0.75, mins: 6 } }, salty: { mins: 90, thirst: 1, gulp: 10 },
+    coma: { walk: 0.5 }, quirks: { big: 30, comaWithin: 120, coma: 40, hiccupWithin: 20, hiccup: 25, hicStop: 0.3, hicKick: 0.3, hicRun: [3, 5], hicGap: 0.45, hicPause: [2, 4], garlic: 120, tears: 20, freeze: 5, pucker: { at: 0.75, mins: 6 } }, salty: { mins: 90, thirst: 1, gulp: 10 },
     queasy: { fresh: 0.5, mins: 120, walk: 0.2, energy: 5 },
     // Build 345: a crop eaten raw. sour: from this tart up the mouth waters (sip: thirst back at full strength; thirst goes down slower by `thirst`), `very` says so louder; sweet: a small sugar rush; juicy: from this much water it quenches
     raw: { sour: { at: 0.45, full: 0.85, very: 0.75, mins: 60, thirst: 0.35, sip: 8 }, sweet: { at: 0.78, top: 0.95, power: 1, mins: 60 }, juicy: { at: 0.85, sip: 15 } } },

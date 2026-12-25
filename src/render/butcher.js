@@ -13,6 +13,13 @@ function sprite(key, w, h, draw, outline = null) {   /* Build 573: outline 'own'
 const label = (ctx, t, cx, y, col) => drawText(ctx, t, Math.round(cx - (t.length * 4 - 1) / 2), y, col, 1, null);
 const GREEN = ['#2f5a3e', '#3f7a58', '#21402c', '#5c9a74'], TILE = ['#f2efe8', '#d9d4c8', '#ffffff'], RED = '#c4453a', GOLD = '#e9c25a';
 
+// Build 701 (Cillian: a window's flash should cut through, so it reads as alive, not a still frame): now and then a band of light
+// runs across a pane on the slant, a bright stripe and a faint one beside it, then the glass rests. w×h in sprite pixels
+export function glassSweep(ctx, x, y, w, h, u, now, period = 6500, run = 700) {
+  const t = (now % period) / run; if (t >= 1) return; const pos = Math.round(-h + t * (w + h + 6)); ctx.save(); ctx.beginPath(); ctx.rect(x, y, w * u, h * u); ctx.clip();
+  for (let r = 0; r < h; r++) { const c = pos + (h - 1 - r); ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.fillRect(x + c * u, y + r * u, 2 * u, u); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x + (c + 4) * u, y + r * u, u, u); }
+  ctx.restore();
+}
 // The front (80×72): a slate roof edge, a green fascia with BUTCHER in gold, a red and white awning over the big window
 // (a glass case inside, a few cuts on show), a green tiled base, the door on the right with a glass pane
 export function butcherFrontSprite(open = false) {
@@ -26,7 +33,7 @@ export function butcherFrontSprite(open = false) {
     P.rect(8, 40, 36, 9, '#b8c8cc'); P.rect(8, 40, 36, 1, '#e6f0f2'); P.rect(8, 48, 36, 1, '#7a8a8e');   // the glass case
     for (const [x, c] of [[10, '#f0d2b4'], [17, '#e8a08a'], [24, '#d98a6a'], [31, '#f0d2b4'], [38, '#e8a08a']]) { P.rect(x, 43, 5, 3, c); P.px(x, 43, '#fff3e6'); }   // cuts on trays
     P.rect(18, 31, 16, 6, '#efe6d2'); P.rect(19, 32, 14, 1, '#7a5a3a'); P.rect(19, 34, 10, 1, '#7a5a3a');   // a price card
-    P.rect(6, 28, 1, 23, 'rgba(255,255,255,0.25)'); for (let k = 0; k < 8; k++) P.px(40 - k, 29 + k, 'rgba(255,255,255,0.35)');   // the glass's shine
+    P.rect(6, 28, 1, 23, 'rgba(255,255,255,0.25)');   // the glass's lit edge (701: the shine runs across it, glassSweep)
     P.rect(1, 52, 78, 12, GREEN[1]); for (let x = 1; x < 79; x += 6) P.rect(x, 52, 1, 12, GREEN[0]); P.rect(1, 52, 78, 1, GREEN[3]); P.rect(1, 58, 78, 1, GREEN[0]);   // the green tiled base
     P.rect(53, 26, 20, 38, '#2a1e18'); P.rect(54, 27, 18, 37, open ? '#100c0a' : GREEN[0]);   // the door
     if (!open) { P.rect(56, 29, 14, 14, '#a8c4ca'); P.rect(56, 29, 14, 1, '#e6f0f2'); P.rect(57, 46, 12, 1, GREEN[2]); P.rect(57, 52, 12, 1, GREEN[2]); P.px(69, 47, GOLD); P.px(69, 48, '#b8902a'); label(ctx, 'OPEN', 63, 33, RED); }

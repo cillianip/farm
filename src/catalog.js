@@ -346,7 +346,10 @@ export function placeOrder(state, id) {
 }
 export function cancelOrder(state, index) {
   const o = state.orders[index]; if (!o) return { ok: false, msg: '' };
-  state.orders.splice(index, 1); state.money += o.price;
+  // Build 701 (Cillian: cancel the first of two deeds and you have overpaid): each order of a thing costs more than the one before, so
+  // cancelling one takes back the last ordered (the dearest) of that same thing and its price, whichever row was clicked
+  let j = index; for (let k = state.orders.length - 1; k > index; k--) if (state.orders[k].id === o.id && (state.orders[k].by ?? null) === (o.by ?? null)) { j = k; break; }
+  const last = state.orders[j]; state.orders.splice(j, 1); state.money += last.price;
   return { ok: true, msg: `Cancelled ${o.name}` };
 }
 // The cart leaves the orders in the crate overnight as parcels. Returns report lines.

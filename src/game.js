@@ -25,7 +25,7 @@ import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite,
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BU from './butcher.js';   // Build 333
-import { butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon, meatRailSprite, sausageSprite } from './render/butcher.js';
+import { glassSweep, butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon, meatRailSprite, sausageSprite } from './render/butcher.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { iceTruckSprite, kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon, caskIcon, aleBottleHeld, BAR_ALE } from './render/kitchen.js';
@@ -821,6 +821,7 @@ export class Game {
     if (S.isEatenDish(it) && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.dishFood(it)))} food)`, near: null };   // Build 270
     if (it?.kind === 'milk' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink the milk (+${Math.min(100 - Math.round(this.state.thirst ?? 100), CONFIG.cows.drink.thirst)} thirst)`, near: null };   // Build 468
     if (it?.kind === 'ale' && this.mouseOnPlayer()) return { kind: 'ale', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink the ale (+${Math.min(100 - Math.round(this.state.thirst ?? 100), CR.COURSE.ale.thirst)} thirst)`, near: null };   // Build 499
+    if (this.state.riding?.h && !it && this.mouseOnPlayer()) return { kind: 'rider', rect: [p.x * 16 - 9, p.y * 16 - PLAYER_H - 9, 18, PLAYER_H + 12], label: `On ${S.horseName(this.state, this.state.riding.h)} · E to get off`, near: null };   // Build 701 (Cillian: a named horse's name without going to the stable)
     if (it?.kind === 'crop' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat the ${this.state.species[it.species]?.name || 'crop'}`, near: null };
     return null;
   }
@@ -986,9 +987,10 @@ export class Game {
       case 'chest': { if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, BUILDINGS.chest.x + 0.5, BUILDINGS.chest.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(); return true; }
       case 'sip': { this.startAction('sip', Math.floor(s.player.x), Math.floor(s.player.y) + 2, CONFIG.actions.sipSeconds); return true; }   // facing you, to drink
       case 'eat': { this.startAction('eat', Math.floor(s.player.x), Math.floor(s.player.y), CONFIG.actions.eatSeconds); return true; }
+      case 'rider': { const r = S.dismountHorse(s); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }   // Build 701: a click on yourself on horseback, as E
       case 'ale': { this.startAction('ale', Math.floor(s.player.x), Math.floor(s.player.y) + 2, CONFIG.actions.sipSeconds); return true; }   // Build 545: drunk like the bottle, facing you
       case 'tend': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far', 'warn'); return true; } if (!this.action) this.startAction('tend', tx, ty, CONFIG.tend.seconds); return true; }   // Build 322: crouch and see to it
-      case 'harvest': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far', 'warn'); return true; } const r = S.useItem(s, it ? -1 : this.selected, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); this.sound.play('harvest'); (this.bursts || (this.bursts = [])).push({ x: tx + 0.5, y: ty + 0.55, at: performance.now() }); } return true; }   /* Build 693: the harvest pops */
+      case 'harvest': { if (!S.inReach(s, tx, ty)) { this.ui.toast('Too far', 'warn'); return true; } const r = S.useItem(s, it ? -1 : this.selected, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); this.sound.play('harvest'); this.fx('burst', { x: tx + 0.5, y: ty + 0.55 }); } return true; }   /* Build 693: the harvest pops */ /* 701: friends see it too */
     }
     return false;
   }
@@ -1012,12 +1014,12 @@ export class Game {
     if (a.type === 'dry') { const r = S.putOnSeedRack(s, a.slot, -1, S.rackAt(s, tileAt(s.world, a.x, a.y)) || s.seedRack); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); return; }
     if (a.type === 'drop') { const into = a.into || 'crate', r = into === 'dcrate' ? (a.from === 'barrow' ? S.putInDcrate(s, S.barrowFoodSlot(s), a.x, a.y, 1, s.barrow.slots) : S.putInDcrate(s, a.slot, a.x, a.y, 1)) : S.putInCrate(s, a.slot, 1); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) { this.ui.toast(`The crate is full. The ${s.truck ? 'truck' : 'cart'} comes tonight.`); this.sound.play('crateFull'); } else if (r.ok && this.mouseHeld) this.dropAgain = into; return; }
     if (a.type === 'compost') { const r = S.addToCompost(s, a.slot, 1, S.binAt(s, tileAt(s.world, a.x, a.y)) || s.compost); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) this.ui.toast(`The bin is full. It rots down while you sleep.`); else if (r.ok && this.mouseHeld) this.dropAgain = 'compost'; return; }
-    if (a.type === 'tend') { const r = S.tendCrop(s, a.x, a.y); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#9be07a'); this.tendFx = { x: a.x, y: a.y, need: r.need, at: performance.now() }; this.save(); } return; }   // Build 322
+    if (a.type === 'tend') { const r = S.tendCrop(s, a.x, a.y); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#9be07a'); this.fx('tend', { x: a.x, y: a.y, need: r.need }); this.save(); } return; }   // Build 322
     if (a.type === 'drain') { const r = S.drainSoil(s, a.x, a.y); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y, '#8cc6f0'); return; }
     if (['clear', 'wither', 'pull', 'flatten'].includes(a.type)) { const r = S.useItem(s, a.slot, a.x, a.y); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, a.x + 0.5, a.y, r.float === 'Seed back' ? '#f6c453' : '#8a6a44'); if (r.float === 'Seed back') this.sound.play('seedback'); } return; }
     const r = S.useItem(s, a.slot, a.x, a.y);
     if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y, '#ffffff');
-    if (a.type === 'plant' && r.float) this.plantFx = { x: a.x, y: a.y, at: performance.now() };   /* Build 693: the seedling springs up */
+    if (a.type === 'plant' && r.float) this.fx('plant', { x: a.x, y: a.y });   /* Build 693: the seedling springs up */
   }
   // what the hover card shows as the tile's title
   // Build 335: the bird under the mouse, out on the grass (where the clock puts her)
@@ -1639,6 +1641,9 @@ export class Game {
     for (const b of this.snowballs || []) { const k = Math.min(1, b.t / b.dur), x = b.x0 + (b.x1 - b.x0) * k, y = b.y0 + (b.y1 - b.y0) * k, h = Math.sin(Math.PI * k) * 1.4; ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(Math.round(x * T - cx - 2 * u), Math.round(y * T - cy - u), 4 * u, 2 * u); ctx.fillStyle = '#f4f7fb'; ctx.fillRect(Math.round(x * T - cx - 2 * u), Math.round((y - h) * T - cy - 2 * u), 4 * u, 4 * u); ctx.fillStyle = '#c9d3dd'; ctx.fillRect(Math.round(x * T - cx), Math.round((y - h) * T - cy + u), 2 * u, u); }
     if (this.snowHits?.size) { const p = this.state.player; for (const [k, until] of this.snowHits) { if (until < now) { this.snowHits.delete(k); continue; } const P = k === 'me' ? p : this.coop?.peers?.get(k); if (!P) continue; ctx.drawImage(snowSplatSprite(), Math.round(P.x * T - cx - 6 * u), Math.round(P.y * T - cy - PLAYER_H * u + 2 * u), 12 * u, 8 * u); } }
   }
+  // Build 701 (Cillian: as a guest, pulling a weed just sat there): the little effects go to the friends in the same place, as floats do
+  fx(k, o, place = null) { const here = place || this.coop?.placeOf(this.state) || 'farm'; if (!this.coop?.role || here === this.coop.myPlace()) this.applyFx(k, o); this.coop?.shareFx?.(k, o, here); }
+  applyFx(k, o) { const at = performance.now(); if (k === 'tend') this.tendFx = { ...o, at }; else if (k === 'plant') this.plantFx = { ...o, at }; else if (k === 'burst') (this.bursts || (this.bursts = [])).push({ ...o, at }); }
   addFloat(text, x, y, color, place = null) { const here = place || this.coop?.placeOf(this.state) || 'farm'; if (!this.coop?.role || here === this.coop.myPlace()) this.floats.push({ text, x, y, color, t: 0 }); this.coop?.shareFloat(text, x, y, color, here); }   // Build 284/289: guests see it too, where it happened
   // Crates just loaded fly from where you stand to their places on the bed, one after another (Build 87)
   flyToTruck(n, fork = null, b = 0) { const bed = S.truckOf(this.state, b)?.bed || [], p = this.state.player; for (let k = 0; k < n; k++) this.flying.push(fork ? { idx: bed.length - n + k, x0: fork.x, y0: fork.y - (n - 1 - k) * 6 / 16, w0: 9, h0: 8, arc: 0.15, t: -k * 0.14, b } : { idx: bed.length - n + k, x0: p.x - 0.45, y0: p.y - 1.1, t: -k * 0.14, b }); }   // Build 219: b, which truck   // fork: where the top of the bottom crate on the raised forks is
@@ -2250,7 +2255,7 @@ export class Game {
   pushPlayer(ctx, s, cx, cy, now, drawables) { const n0 = drawables.length, r = this.pushPlayer0(ctx, s, cx, cy, now, drawables); this.quirkPlayer(ctx, s, now, drawables, n0, r); return r; }
   quirkPlayer(ctx, s, now, drawables, n0, { p, px, py }) {
     if (this.title || this.hidePlayer || !p) return; const u = CONFIG.scale, f = k => S.fx(s, k) > 0;
-    const sx = f('pucker') ? Math.round(Math.sin(now / 25) * u) : 0, sy = this.hicAt && now - this.hicAt < 160 ? -3 * u : 0;
+    const sx = f('pucker') ? Math.round(Math.sin(now / 25) * u) : 0, sy = this.hicAt && now - this.hicAt < 260 ? -Math.round(Math.sin((now - this.hicAt) / 260 * Math.PI) * 4) * u : 0;   /* 701: a hop, up and down */
     if (sx || sy) for (let i = n0; i < drawables.length; i++) { const d = drawables[i]; if (d.y >= 1e9) continue; const draw = d.draw; d.draw = () => { ctx.save(); ctx.translate(sx, sy); draw(); ctx.restore(); }; }
     const cxp = px + T / 2 + sx, top = py + sy, side = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0;
     if (f('tears')) drawables.push({ y: p.y + 0.001, draw: () => { ctx.fillStyle = '#6fb6f0'; for (const e of [-1, 1]) { const t = ((now / 700) + (e > 0 ? 0.5 : 0)) % 1; ctx.fillRect(Math.round(cxp + e * 3 * u), Math.round(top + 8 * u + t * 9 * u), u, 2 * u); } } });
@@ -2260,9 +2265,9 @@ export class Game {
   // the hiccups and the yawns, as they come
   quirkTick(now) {
     const s = this.state; if (this.sleeping || this.coop?.visiting) return;
-    if (S.fx(s, 'hiccup') > 0 && now >= (this.hicNext || 0)) { this.hicNext = now + 1800 + Math.random() * 3200; if (this.hicAt) { this.hicAt = now; this.addFloat('hic!', s.player.x, s.player.y - 1.6, '#fff4d6'); this.sound.play('hic');
+    if (S.fx(s, 'hiccup') > 0 && now >= (this.hicNext || 0)) { const Q0 = CONFIG.food.quirks, fresh = !(this.hicRun > 0); if (fresh) this.hicRun = Q0.hicRun[0] + Math.floor(Math.random() * (Q0.hicRun[1] - Q0.hicRun[0] + 1)); this.hicRun--; this.hicNext = now + (this.hicRun > 0 ? Q0.hicGap * 1000 : (Q0.hicPause[0] + Math.random() * (Q0.hicPause[1] - Q0.hicPause[0])) * 1000); if (this.hicAt) {   /* Build 701 (Cillian: hic hic hic hic): they come in runs, a jump each */ this.hicAt = now; this.addFloat('hic!', s.player.x, s.player.y - 1.6, '#fff4d6'); this.sound.play('hic');
       // Build 507 (Cillian: a hiccup should actually hiccup you): the feet and hands stop for hicStop seconds, a jolt of hicKick tiles to one side, and whatever you were doing starts over
-      const Q = CONFIG.food.quirks; this.hicStop = now + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; const a = this.action; if (a) { a.t = 0; if (a.period) a.nextSound = a.period; } } else this.hicAt = 1; }
+      const Q = CONFIG.food.quirks; this.hicStop = now + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; const a = this.action; if (a && fresh) { a.t = 0; if (a.period) a.nextSound = a.period; } } else this.hicAt = 1; }   /* 701: the job starts over once a run, not every hic */
     if (S.fx(s, 'coma') > 0 && now >= (this.yawnNext || 0)) { this.yawnNext = now + 7000 + Math.random() * 5000; this.addFloat('Yaaawn...', s.player.x, s.player.y - 1.6, '#fff4d6'); }
   }
   pushPlayer0(ctx, s, cx, cy, now, drawables) {
@@ -2311,7 +2316,7 @@ export class Game {
   drawNeed(ctx, c, x, y, sx, sy, now) {
     const u = CONFIG.scale, F = this.tendFx;
     if (c.need) {
-      const mine = this.action?.type === 'tend' && this.action.x === x && this.action.y === y ? this.action : null, a = mine || (this.coop ? this.coop.others().map(P => P.act).find(q => q?.type === 'tend' && q.x === x && q.y === y) : null), f = a ? Math.min(1, a.t / (a.dur || 1)) : 0;
+      const mine = this.action?.type === 'tend' && this.action.x === x && this.action.y === y ? this.action : null, a = mine || (this.coop ? [...this.coop.others(), this.coop.self].map(P => P?.act && liveAct(P.act)).find(q => q?.type === 'tend' && q.x === x && q.y === y) : null),   /* 701: a guest's own pull too */ f = a ? Math.min(1, a.t / (a.dur || 1)) : 0;
       if (c.need === 'weed') { const wob = f ? Math.round(Math.sin(now / 45) * (1 + f)) * u : 0; ctx.drawImage(weedSprite(), sx + u + wob, sy + 8 * u - Math.round(f * 3) * u, 8 * u, 8 * u); }
     }
     if (F && F.x === x && F.y === y) { const k = (now - F.at) / 600; if (k >= 1) { this.tendFx = null; return; }
@@ -2432,6 +2437,7 @@ export class Game {
     if (on('fed')) { const c = Math.floor(now / 1700), k = (now % 1700) / 1700; if (k < 0.3) { const x = [2, 13, 3, 12, 8][c % 5], y = [6, 9, 14, 4, 1][c % 5]; dot(x, y, '#fff1b8'); dot(x - 1, y, '#f6c453'); dot(x + 1, y, '#f6c453'); dot(x, y - 1, '#f6c453'); dot(x, y + 1, '#f6c453'); } }
   }
   drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame, E = null) {
+    if (s.riding?.h && !s.forklift?.mounted) frame = 0;   // Build 701 (Cillian: on horseback it read as running on her): the rider sits still, the horse walks
     {
       const bodyE = E && EMOTE_BY[E.id]?.body && E.id !== 'wave' && !s.forklift?.mounted && !s.carrying && !s.barrow?.held && !p.sit ? E : null;   // Build 310: an emote that moves the whole figure
       if (bodyE) { this.drawEmoteBody(ctx, p, px, py, cx, cy, now, bodyE); return; }
@@ -3057,6 +3063,7 @@ export class Game {
   useStairs(dir) {
     if (this.guest) return;
     if (this.stairs || this.travelling || this.sleeping) return;
+    if (this.coop?.visiting && (this.state.riding || this.coop.self?.ride) && this.state.market?.at) { this.ui.toast('Get off her first: E, and she waits in the square'); return; }   // Build 701 (Cillian: into the racecourse on horseback, a guest was stuck in the middle of the square)
     if (this.coop?.visiting) { const p = this.state.player; this.ui.hideHover(); this.ui.closePanel(); p.sit = null; this.keys.clear(); this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, start: { x: p.x, y: p.y }, to: this.stairsDoor(dir), done: false, remote: true }; this.sound.play('move'); return; }   // Build 289: the host takes a guest through the door   // Build 343: the guest walks into it on their own screen first; the host is asked in the dark
     if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir)) && !(this.state.carrying === 'thing' && S.isCask(this.state.carriedThing) && /^cave/.test(dir))) { this.ui.toast('Put down what you carry first'); return; }   /* 657: a cask goes up and down the cave's steps in your arms */
     if (this.state.barrow?.held && this.state.market?.at) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
@@ -3093,7 +3100,7 @@ export class Game {
     if (this.state.barrow?.held) this.state.barrow.held = false;   // Build 331: the barrow waits in the square
     const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;
     if (shut) return this.ui.toast(shut);
-    const { r, to } = this.stairsChange(dir), p = this.state.player; p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' || dir === 'butcherIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
+    const { r, to } = this.stairsChange(dir), p = this.state.player; if (r && r.ok === false) { if (r.msg) this.ui.toastRes(r); return; }   /* Build 701: a door that said no moves nobody (a guest on horseback was put down in the middle of the square) */ p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' || dir === 'butcherIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
   }
   updateStairs(dt) {
     const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9; st.t += dt;
@@ -3313,7 +3320,7 @@ export class Game {
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) img(y < 2 && x > 0 && x < W - 1 ? hallWallTile(y, x) : x === 0 || x === W - 1 || y === Hh - 1 || y < 2 ? hallEdgeTile(x + y) : hallFloorTile(x, y), X(x), Y(y));
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(X(1), Y(2), (W - 2) * T, 3 * u);
     for (const [d, word, open] of [[C1.up, 'TO THE STAND', /^terraceUp/.test(this.stairs?.dir || '')], [C1.padDoor, 'TO THE START', /^paddockOut/.test(this.stairs?.dir || '')]]) {   // the doorways out: daylight in them
-      ctx.fillStyle = ink; ctx.fillRect(X(d.x) - 14 * u, Y(0.3), 28 * u, Y(2.2) - Y(0.3)); ctx.fillStyle = open ? '#9fc4e0' : '#6f8ea8'; ctx.fillRect(X(d.x) - 12 * u, Y(0.3) + 2 * u, 24 * u, Y(2.2) - Y(0.3) - 2 * u); ctx.fillStyle = '#5c8a3c'; ctx.fillRect(X(d.x) - 12 * u, Y(1.6), 24 * u, Y(2.2) - Y(1.6));
+      ctx.fillStyle = ink; ctx.fillRect(X(d.x) - 14 * u, Y(0.3), 28 * u, Y(2.2) - Y(0.3)); { const nt = RDR.nightAlpha(S.hourOf(s)) / 0.62, mix = (a, b) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * nt)).join(',')})`;   /* Build 701 (Cillian: so bright, even at night): the light outside, soft by day, dark at night */ ctx.fillStyle = mix(open ? [150, 172, 186] : [124, 146, 160], [30, 38, 56]); ctx.fillRect(X(d.x) - 12 * u, Y(0.3) + 2 * u, 24 * u, Y(2.2) - Y(0.3) - 2 * u); ctx.fillStyle = mix([78, 104, 62], [24, 34, 26]); ctx.fillRect(X(d.x) - 12 * u, Y(1.6), 24 * u, Y(2.2) - Y(1.6)); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(X(d.x) - 12 * u, Y(0.3) + 2 * u, 24 * u, 3 * u); }
       { const f = Math.max(2, u - 1), tw = textWidth(word, f), by = Y(0.3) + 3 * u;   /* Build 531: a size up (Cillian: text unclear) */ ctx.fillStyle = ink; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 5 * u, by, tw + 10 * u, 12 * u); ctx.fillStyle = cream; ctx.fillRect(X(d.x) - Math.round(tw / 2) - 4 * u, by + u, tw + 8 * u, 10 * u); drawText(ctx, word, X(d.x) - Math.round(tw / 2), by + 4 * u, ink, f); }   // Build 498: the word a size up, framed (509: hung in the doorway, where the hint bar can't hide it)
       { const f = Math.max(2, u - 1), mw = word === 'TO THE STAND' ? 'THE STAND' : 'THE START', tw = textWidth(mw, f), mx = X(d.x) - Math.round(tw / 2) - 7 * u, my = Y(2.95), mh = 12 * u; ctx.fillStyle = '#7a2a1e'; ctx.fillRect(mx, my, tw + 14 * u, mh); ctx.fillStyle = '#b8322a'; ctx.fillRect(mx + u, my + u, tw + 12 * u, mh - 2 * u); drawText(ctx, mw, mx + 7 * u, my + 4 * u, cream, f);
         ctx.fillStyle = cream; for (let k = 0; k < 4; k++) ctx.fillRect(X(d.x) - (k + 1) * u, my - (5 - k) * u, (k + 1) * 2 * u, u); ctx.fillRect(X(d.x) - u, my - u, 2 * u, u); } }   // Build 509: a mat on the floor at the doorway's foot, an arrow up on it
@@ -3421,7 +3428,7 @@ export class Game {
       else drawables.push({ y: d.y + 1, draw: () => { if (!shut) { ctx.drawImage(keeper, sx + 8 * u, sy + 4 * u, T, PLAYER_H * u); if (xm) ctx.drawImage(santaHatSprite(), sx + 12 * u, sy + 5 * u, 8 * u, 6 * u); } ctx.drawImage(stallSprite(d.variant, xm), sx, sy, 32 * u, 28 * u); if (shut) this.tarp(ctx, sx, sy, u); else setOut(19); } });   // the keeper behind the counter, under the awning
     }
     { const Cs = MARKET.course; drawables.push({ y: Cs.y + Cs.h + 0.01, draw: () => { const x0 = Math.round(Cs.x * T - cx), y0 = Math.round((Cs.y + Cs.h) * T - cy) - 80 * u; ctx.drawImage(stadiumFrontSprite(/^course/.test(this.stairs?.dir || '')), x0, y0, 112 * u, 80 * u); const w = 'THE RACECOURSE', f = Math.max(1, u - 1); drawText(ctx, w, x0 + 56 * u - Math.round(textWidth(w, f) / 2), y0 + 28 * u, '#2b2420', f); } }); }   // Build 479: the racecourse (487: its stadium front, the name across it)
-    { const Bd = MARKET.butcher, open = /^butcher/.test(this.stairs?.dir || ''), Ls = MARKET.laneSign; drawables.push({ y: Bd.y + Bd.h, draw: () => ctx.drawImage(butcherFrontSprite(open), Bd.x * T - cx, (Bd.y + Bd.h) * T - cy - 72 * u, 80 * u, 72 * u) }); drawables.push({ y: Ls.y + 1, draw: () => ctx.drawImage(roadSignSprite('BUTCHER'), Ls.x * T - cx - 10 * u, (Ls.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // Build 333: the butcher's, down the lane, and a sign at the gap
+    { const Bd = MARKET.butcher, open = /^butcher/.test(this.stairs?.dir || ''), Ls = MARKET.laneSign; drawables.push({ y: Bd.y + Bd.h, draw: () => { const bx = Bd.x * T - cx, by = (Bd.y + Bd.h) * T - cy - 72 * u; ctx.drawImage(butcherFrontSprite(open), bx, by, 80 * u, 72 * u); glassSweep(ctx, bx + 6 * u, by + 28 * u, 40, 23, u, now); } })   /* 701: the light runs across the glass now and then */; drawables.push({ y: Ls.y + 1, draw: () => ctx.drawImage(roadSignSprite('BUTCHER'), Ls.x * T - cx - 10 * u, (Ls.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // Build 333: the butcher's, down the lane, and a sign at the gap
     if (s.icecream?.truck) { const K = MARKET.icetruck, open = M.marketOpen(s), you = S.atTruck(s, MARKET), selling = open && (s.icecream.server || you), q = selling ? Math.min(3, 1 + Math.floor(S.customersPerDay(s, !!S.weatherToday(s)?.rain, S.seasonIndex(s), !!S.weatherToday(s)?.heat) / 25)) : 0;   // Build 451: the ice cream truck, a little queue at its hatch while it sells
       drawables.push({ y: K.y + K.h, draw: () => ctx.drawImage(iceTruckSprite(open, open && !!s.icecream.server, 0), Math.round(K.x * T - cx), Math.round((K.y + K.h) * T - cy - 44 * u), 64 * u, 44 * u) });
       if (s.icecream.ups?.truckSeats) { const sat = selling ? Math.min(2, 1 + Math.floor(S.customersPerDay(s, false, S.seasonIndex(s)) / 40)) : 0; this.drawCafeSet(ctx, cx, cy, drawables, K.x - 2.2, K.y + K.h + 0.75, sat, [2, 4], 'pink', true); }   // Build 458 (459: sat behind the table)

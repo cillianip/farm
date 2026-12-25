@@ -3144,7 +3144,8 @@ export function sleep(state, opts = {}) {
   // the compost bin: the lid shuts at bedtime and a heap of enough plants has rotted down by morning
   const composting = new Set();
   for (const { cp } of allBins(state)) if (!cp.running && !cp.ready && compostCount(state, cp) >= CONFIG.fertiliser.compostMinInputs) { startCompost(state, wakeAt, cp); composting.add(cp); }   // Build 195: every bin
-  const raceLines = raceNight(state), goneBefore = (state.races?.gone || []).length, champsBefore = (state.races?.champions || []).length;   // Build 495: the day's meeting is run at nightfall, before the clock rolls (486 ran it at dawn of the next day, so no race was ever caught live)
+  const m0 = state.minutes; if (hourOf(state) < CONFIG.time.wakeHour) state.minutes = Math.floor(m0 / MIN_PER_DAY) * MIN_PER_DAY - 1;   /* Build 701: past midnight it is still the evening that ends: run that day's races, not the morning's (Cillian: it said who won before they ran) */
+  const raceLines = raceNight(state); state.minutes = m0; const goneBefore = (state.races?.gone || []).length, champsBefore = (state.races?.champions || []).length;   // Build 495: the day's meeting is run at nightfall, before the clock rolls (486 ran it at dawn of the next day, so no race was ever caught live)
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
   state.minutes = wakeAt;
   { const told = state.told || (state.told = {}), IC = CONFIG.kitchen.icecream;   // Build 462: say when ice cream opens, and when the store can be built
@@ -3212,7 +3213,7 @@ export function sleep(state, opts = {}) {
       if (cn.milked) note('farm', `The cows gave ${cn.milked} ${cn.milked === 1 ? 'bottle' : 'bottles'} of milk.`); if (cn.hungry) note('farm', `${cn.hungry} ${cn.hungry === 1 ? 'cow' : 'cows'} went hungry: not enough grain in a trough or feeder, and no milk.`);
       if (cn.cramped) note('farm', `${cn.cramped} ${cn.cramped === 1 ? 'cow' : 'cows'} had no grass to graze and gave no milk: clear the ground around the barn.`); if (cn.full) note('farm', 'A churn is full: collect the milk, or lay a belt beside the barn to take it.');
       if (cn.born) note('farm', `${cn.born === 1 ? 'A calf was' : cn.born + ' calves were'} born in the night.`); if (cn.grown) note('farm', `${cn.grown === 1 ? 'A calf has' : cn.grown + ' calves have'} grown up.`); } }
-    { const rl = raceLines; if (rl.length) { report.races = rl; for (const l of rl) note('town', `At the races: ${l}`); }   // Build 486
+    { const rl = raceLines; if (rl.length) { report.races = rl; for (const l of rl) note('town', `Last night at the races: ${l}`); }   // Build 486
       for (const l of makeOffer(state)) note('town', l);   // Build 538: an offer for a horse of yours, the morning after she ran well
       // Build 495: the racing news: the course said once, stables when horses open, the card on a meeting morning, who leads
       // the standings after a meeting, retirements, a new champion

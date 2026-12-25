@@ -5512,6 +5512,18 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 701: the races past midnight are the evening\'s; a cancel takes back the dearest order; Brewery and Christmas in the catalogue; a refused door moves nobody; hiccups in runs; friends see the little effects', async () => {
+  const RA = await import('../src/races.js'), C = await import('../src/catalog.js'), fs = await import('node:fs');
+  const s = arm(newFarm(5)); s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const d0 = S.dayOf(s);
+  s.minutes = d0 * 1440 + 60;   /* one in the morning after the meeting day */ const r = S.sleep(s); assert.ok(s.races.ran[`${d0}:sprint`] && s.races.ran[`${d0}:long`], 'the evening\'s meeting was run'); assert.ok(!s.races.ran[`${d0 + 1}:sprint`], 'not the next morning\'s');
+  const t = newFarm(12); t.money = 1e7; assert.ok(C.placeOrder(t, 'deed').ok); assert.ok(C.placeOrder(t, 'deed').ok); const p1 = t.orders[0].price, p2 = t.orders[1].price; assert.ok(p2 > p1, 'the second deed costs more');
+  const m = t.money; assert.ok(C.cancelOrder(t, 0).ok); assert.equal(Math.round((t.money - m) * 100), Math.round(p2 * 100), 'cancelling the first takes back the dearer'); assert.equal(t.orders.length, 1); assert.equal(t.orders[0].price, p1, 'the cheaper one stays');
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("'Pie', 'Brewery', 'Machines']") && ui.includes("'Land', 'Christmas', 'Bank']"), 'the groups listed'); assert.ok(ui.includes("item.id === 'stable' ? stableSprite(1) : item.id === 'mare' ? horseSprite(0, 0, 'mare')"), 'horse pictures');
+  assert.ok(game.includes('if (r && r.ok === false) { if (r.msg) this.ui.toastRes(r); return; }'), 'a refused door'); assert.ok(game.includes("this.ui.toast('Get off her first: E, and she waits in the square')"), 'a guest on horseback');
+  const Q = CONFIG.food.quirks; assert.ok(Q.hicRun[0] >= 3 && Q.hicGap < 1, 'hiccups in runs'); assert.ok(game.includes('if (s.riding?.h && !s.forklift?.mounted) frame = 0;'), 'the rider sits still');
+  assert.ok(coop.includes("l.send({ t: 'fx', k, o, place })") && coop.includes("this.game.applyFx(m.k, m.o)") && game.includes("this.fx('tend', { x: a.x, y: a.y, need: r.need })"), 'the effects shared');
+});
 await test('Build 700: wine styles from the fruit\'s taste, ranked common to legendary, the rarer paying more; the wine list at the tun', async () => {
   const s = newFarm(7), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, P = CONFIG.brew.press;
   const grape = mk('grape'), pf = mk('passionfruit'), pea = mk('pea'), J = sp => S.juiceOf(s, { wort: { press: true, species: sp.id, units: 12, q: 0 } });
@@ -6881,7 +6893,7 @@ await test('Build 495: sleeping through a meeting night runs that day\'s races, 
   assert.ok(RA.meeting(s).every(r => !r.ran), 'the meeting is unrun through the day'); const M = RA.meeting(s); s.world.tiles[0].obj = { kind: 'stable', horses: [{ look: 1 }] }; assert.ok(RA.placeBet(s, 0, 0, 0).ok); const m0 = s.money;
   const r = S.sleep(s); const rep = r.report || r; assert.equal(S.dayOf(s), d0 + 1); assert.ok(s.races.ran[`${d0}:sprint`] && s.races.ran[`${d0}:middle`] && s.races.ran[`${d0}:long`], 'yesterday\'s meeting was run'); assert.ok(!s.races.ran[`${d0 + 1}:sprint`], 'today\'s is not');
   assert.ok(!RA.meetingOn(s) || RA.meeting(s).every(q => !q.ran), 'a fresh card if today is a meeting day'); assert.ok(!(RA.meeting({ ...s })[0]?.bets || []).length || true);
-  const town = (rep.notes?.town || []).join(' | '); assert.ok(/At the races: The Town \w+ was won by/.test(town), town); assert.ok(/racecourse is open/.test(town), 'the course announced'); assert.ok(/leads the standings/.test(town), 'the leader named'); assert.ok(s.told.racing);
+  const town = (rep.notes?.town || []).join(' | '); assert.ok(/Last night at the races: The Town \w+ was won by/.test(town), town); assert.ok(/racecourse is open/.test(town), 'the course announced'); assert.ok(/leads the standings/.test(town), 'the leader named'); assert.ok(s.told.racing);
   const r2 = S.sleep(s); const town2 = ((r2.report || r2).notes?.town || []).join(' | '); assert.ok(!/racecourse is open/.test(town2), 'said once'); if (RA.meetingOn(s)) assert.ok(/Racing today at the course/.test(town2), town2);
 });
 await test('Build 496: the tote is for owners: no bet without a horse of your own; a horse on the forklift or in a stable opens it', async () => {

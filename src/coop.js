@@ -394,6 +394,7 @@ export class Coop {
   }
   // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
   shareSnow(a) { if (this.role === 'host' && this.phase === 'play') for (const l of this.guests) l.send({ t: 'snow', a }); }   // Build 644
+  shareFx(k, o, place = 'farm') { if (this.role === 'host' && this.phase === 'play') for (const l of this.guests) l.send({ t: 'fx', k, o, place }); }   // Build 701: the weed flying, the seedling, the harvest pop
   shareFloat(text, x, y, color, place = 'farm') { if (this.role === 'host' && this.phase === 'play') for (const l of this.guests) l.send({ t: 'float', a: [text, x, y, color], place }); }
   shareSound(name, x, y, fromFarm = false, place = 'farm') {
     if (this.role !== 'host' || this.phase !== 'play') return;
@@ -548,6 +549,7 @@ export class Coop {
       if (m.money != null) s.money = m.money; then?.(m.r || { ok: false, msg: '' }); return; }
     if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } else if (LOCAL_KEYS.has(this.ui.openPanel?.key)) this.ui.closePanel(); } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
     if (m.t === 'snow') { if (this.visiting && this.myGuestPlace() === 'farm' && Array.isArray(m.a)) this.game.snowAt(...m.a.map(Number)); return; }   // Build 644
+    if (m.t === 'fx') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && m.o) this.game.applyFx(m.k, m.o); return; }   // Build 701
     if (m.t === 'float') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace()) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
     if (m.t === 'sfx') { const p = this.game.state.player; if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && Math.hypot(m.x - p.x, m.y - p.y) < 9) this.game.sound.play(m.n); return; }
     if (m.t === 'all') { const seen = new Set(), at = performance.now(); for (const q of m.ps || []) { if (q.act) q.act.at = at;   // Build 405: when it came, so it runs on smoothly between packets (Game.liveAct)

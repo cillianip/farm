@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 701, lines: ["Fixes: a friend riding into the racecourse no longer lands stuck in the square;", "the races run past midnight are the evening's, so the paper never tells who won", "before they run; cancelling an order takes back the dearest one of that thing.", "The Brewery and Christmas rows are back in the catalogues, horses have pictures.", "As a guest, a pulled weed flies, a seedling springs, a harvest pops. Riding, you", "sit still, and hovering yourself names your horse. Hiccups come hic-hic-hic, a", "hop each. The racecourse doorways show the light outside by the hour, and a", "shine runs across the butcher's window now and then."] },
   { build: 700, lines: ["Kinds of wine: the fruit's taste picks its style (plain, grassy, tropical,", "crisp, floral), its skin the colour. Rarer wines pay more, up to 2.2x for the", "legendary tropical rosé. The tun has a wine list of all 15, with clues."] },
   { build: 699, lines: ["Each drink has its own bottle: wine tall and slim with a foil top, cider squat", "in clear glass, root beer a brown longneck, mead a stoneware jug."] },
   { build: 698, lines: ["Only fruit ferments: a crop presses if it tastes of fruit enough (tart, tropical", "or citrus); leaves, pods and nuts are turned away. A bred crop takes its", "parents' taste. A crop's card now says what it makes in the brewery"] },
