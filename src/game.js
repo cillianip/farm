@@ -1516,7 +1516,7 @@ export class Game {
     }
     this.printDist = (this.printDist || 0) + Math.hypot(p.x - x0, p.y - y0);   // a print every half tile or so, feet alternating
     if (this.printDist >= 0.55) { this.printDist = 0; const side = p.dir === 'left' || p.dir === 'right'; this.leftFoot = !this.leftFoot;
-      { const s0 = this.state, tl = tileAt(s0.world, Math.floor(p.x), Math.floor(p.y)), wet = s0.rainToday || S.weatherToday(s0)?.snow || S.seasonIndex(s0) === 3; if (tl && !wet && !s0.market?.at && ((tl.tilled && S.moistureState(tl) === 'dry') || tl.track)) (this.dust || (this.dust = [])).push({ x: p.x, y: p.y + 0.05, t: 0, d: p.dir }); }   /* Build 690: dust off dry ground */ this.prints.push({ x: p.x + (this.leftFoot ? -0.14 : 0.14) * (side ? 0.4 : 1), y: p.y + (side ? (this.leftFoot ? -0.06 : 0.06) : 0), t: 0 }); if (this.prints.length > 64) this.prints.shift(); }
+      { const s0 = this.state, tl = tileAt(s0.world, Math.floor(p.x), Math.floor(p.y)), wet = s0.rainToday || S.weatherToday(s0)?.snow || S.seasonIndex(s0) === 3; if (tl && !wet && !s0.market?.at && this.leftFoot && ((tl.tilled && S.moistureState(tl) === 'dry') || tl.track)) (this.dust || (this.dust = [])).push({ x: p.x, y: p.y + 0.05, t: 0, d: p.dir }); }   /* Build 690: dust off dry ground */ this.prints.push({ x: p.x + (this.leftFoot ? -0.14 : 0.14) * (side ? 0.4 : 1), y: p.y + (side ? (this.leftFoot ? -0.06 : 0.06) : 0), t: 0 }); if (this.prints.length > 64) this.prints.shift(); }
     this.walkT += dt * Math.max(0.5, wf); this.moving = true;
   }
   // a footfall when a foot lands in the walk animation (frames 1 and 3): the sound, and a print left behind
@@ -1706,6 +1706,7 @@ export class Game {
     const x1 = Math.min(w.w - 1, Math.ceil((cx + this.vw) / T) + 1), y1 = Math.min(w.h - 1, Math.ceil((cy + this.vh) / T) + 1);
     const drawables = [];   // {y, draw} sorted by base y so taller things overlap correctly
     this.windNow = this.wind(now);   /* Build 690: the day's breeze, which the trees, crops and smoke follow */
+    const leafTrees = [], autumn = S.seasonIndex(s) === 2 && !s.market?.at;   /* Build 691: trees that drop leaves */
     const sprays = [];      // sprinklers spraying right now: drawn over their 3×3 after the ground pass
     const fed = S.fedPipes(s), wellB = BUILDINGS.well, pipeOrWell = (x, y) => { const t = tileAt(w, x, y); return !!t?.pipe || (x === wellB.x && y === wellB.y); };
     const cab = S.cableNet(s), sunNow = S.sunOf(s) > 0;   // Build 358: the solar cable, lit where panels on it have sun
@@ -1793,6 +1794,7 @@ export class Game {
       { const dc = !tree && !t.kfloor && !(w.warehouse && (inWarehouse(x, y) || (w.coldroom && inColdRoom(x, y)) || (whDockAt(x, y) && S.whDockOn(s, whDockAt(x, y))))) && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
       if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => { const im = seasonal(se => treeSprite(t.v, se), look), u = CONFIG.scale, X = sx - 2 * u + t.jx * u, Y = sy - T + t.jy * u, sw = Math.round(Math.sin(now / 950 + x * 1.3 + y * 0.7) * this.windNow * 1.7) * u;   /* Build 690: the crown sways with the wind, the trunk stays */
         if (!sw) ctx.drawImage(im, X, Y, 20 * u, 32 * u); else { ctx.drawImage(im, 0, 0, 20, 21, X + sw, Y, 20 * u, 21 * u); ctx.drawImage(im, 0, 21, 20, 11, X, Y + 21 * u, 20 * u, 11 * u); } } });
+      if (tree && autumn && (x * 7 + y * 13) % 9 === 0) leafTrees.push([x, y]);
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
         if (S.isTower(t)) {   // Build 89: the picker and planter stacked on its post, the sprinkler's head on top
           const u = CONFIG.scale, top = sy + T - 28 * u, pk = S.stackedOf(t, 'picker'), pl = S.stackedOf(t, 'planter'), st = t.stack;
@@ -1907,7 +1909,7 @@ export class Game {
     // house (shadow on the grass, then the building sorted with everything else)
     const H = BUILDINGS.house;
     drawables.push({ y: H.y + H.h + 0.05, draw: () => ctx.drawImage(houseSprite(festive(), Math.floor(now / 450)), H.x * T - cx, (H.y + H.h + 1) * T - cy - 120 * CONFIG.scale, 96 * CONFIG.scale, 120 * CONFIG.scale) });
-    drawables.push({ y: H.y + H.h + 0.06, draw: () => { const u = CONFIG.scale, hx = H.x * T - cx + 67 * u, hy = (H.y + H.h + 1) * T - cy - 121 * u, hr = S.hourOf(s), n = S.seasonIndex(s) === 3 || (hr >= 6 && hr < 10) || hr >= 18 ? 6 : 3, life = 4.2, w = this.windNow;   /* Build 690: chimney smoke */
+    drawables.push({ y: H.y + H.h + 0.06, draw: () => { const u = CONFIG.scale, hx = H.x * T - cx + 67 * u, hy = (H.y + H.h + 1) * T - cy - 121 * u, hr = S.hourOf(s), n = S.seasonIndex(s) === 3 || (hr >= 6 && hr < 10) || hr >= 18 ? 4 : 2, life = 4.2, w = this.windNow;   /* Build 690: chimney smoke */
       for (let k = 0; k < n; k++) { const a = ((now / 1000 + k * life / n) % life) / life, X0 = Math.round((hx + (w * 26 + 2) * a * a * u + Math.sin(a * 5 + k * 2.1) * 1.5 * u) / u), Y0 = Math.round((hy - a * 20 * u) / u), r = Math.round(1.5 + a * 4), al = 0.78 * (1 - a) * Math.min(1, a / 0.08);
         ctx.fillStyle = `rgba(222,220,216,${al.toFixed(2)})`; for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) if (xx * xx + yy * yy <= r * r + r * 0.6) ctx.fillRect((X0 + xx) * u, (Y0 + yy) * u, u, u); } } });
     { const u = CONFIG.scale, season = S.seasonIndex(s);   // Build 122: the old oak at the yard's edge, and butterflies over the flowers by day in spring and summer
@@ -1999,6 +2001,13 @@ export class Game {
     this.pushDrops(ctx, s, cx, cy, now, drawables);
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);
+    if (leafTrees.length) drawables.push({ y: 1e9 - 1, draw: () => { const u = CONFIG.scale, w = this.windNow, life = 3.6, cols = ['#d9732e', '#c9a227', '#b84a2c', '#e0a040'];   /* Build 691: autumn leaves drift down from the trees */
+      for (const [tx, ty] of leafTrees) for (let k = 0; k < 1; k++) { const h0 = ((tx * 31 + ty * 17 + k * 7) % 97) / 97, a = ((now / 1000 / life + h0) % 1), X = Math.round((tx * T - cx + (4 + h0 * 10) * u + (w * 40 + 5) * a * u + Math.sin(a * 7 + k) * 3 * u) / u), Y = Math.round((ty * T - cy - T + (4 + h0 * 8) * u + a * 34 * u) / u);
+        ctx.globalAlpha = Math.min(1, (1 - a) * 3); ctx.fillStyle = cols[(tx + ty + k) % 4]; if (Math.floor(a * 9) % 2) ctx.fillRect(X * u, Y * u, 2 * u, u); else ctx.fillRect(X * u, Y * u, u, 2 * u); ctx.globalAlpha = 1; } } });
+    { const hr = S.hourOf(s), fair = !s.rainToday && !S.weatherToday(s)?.storm && hr >= 7 && hr < 18.5 && !s.market?.at && !this.sleeping, F = this.flock || (this.flock = { at: now + 45000 + Math.random() * 60000, t0: null });   /* Build 691: a small flock crosses on a fair day */
+      if (fair && F.t0 == null && now >= F.at) { F.t0 = now; F.dir = Math.random() < 0.5 ? 1 : -1; F.y = 0.15 + Math.random() * 0.35; }
+      if (F.t0 != null) { const f = (now - F.t0) / 8000; if (f >= 1) { F.t0 = null; F.at = now + 120000 + Math.random() * 120000; } else drawables.push({ y: 1e9, draw: () => { const u = CONFIG.scale, x0 = F.dir > 0 ? -60 + f * (this.vw + 120) : this.vw + 60 - f * (this.vw + 120), y0 = F.y * this.vh;
+        for (const [ox, oy] of [[0, 0], [-14, -8], [-14, 8], [-28, -15], [-28, 15]]) { const bx = x0 + ox * F.dir * u / 2, by = y0 + oy * u / 2 + Math.sin(f * 20 + ox) * 2 * u; ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(bx - 4 * u, by + 70 * u, 8 * u, 2 * u); ctx.save(); ctx.translate(bx, by); if (F.dir < 0) ctx.scale(-1, 1); ctx.drawImage(birdSprite(Math.floor(now / 120 + ox) % 2), -6 * u, 0, 12 * u, 10 * u); ctx.restore(); } } }); } }
     if (this.bird) {
       const f = this.bird.t / CONFIG.bird.flightSeconds, bx = (this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200), by = (this.bird.y - 2.5) * T - cy + Math.sin(f * Math.PI * 4) * 6;
       drawables.push({ y: 1e9, draw: () => { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect((this.bird.x + 0.5) * T - cx + (f - 0.5) * (this.vw + 200) - 12, (this.bird.y + 0.5) * T - cy - 3, 24, 6); ctx.drawImage(birdSprite(Math.floor(now / 110) % 2), bx - 6 * CONFIG.scale, by, 12 * CONFIG.scale, 10 * CONFIG.scale); if (this.bird.dropped && f < 0.75) { const d = (f - 0.5) / 0.25; ctx.drawImage(splatSprite(), (this.bird.x + 0.5) * T - cx - 8, by + d * ((this.bird.y + 0.5) * T - cy - by), 16, 16); } } });
@@ -2152,7 +2161,7 @@ export class Game {
         { const dt2 = Math.min(0.1, (now - r.at) / 1000), dx = p.x - r.x, dy = p.y - r.y, d = Math.hypot(dx, dy), st = 4 * dt2; r.at = now;
           if (d < 0.3 || d <= st || d > 20) { r.x = p.x; r.y = p.y; } else { r.x += dx / d * st; r.y += dy / d * st; p.x = r.x; p.y = r.y; p.walking = true; p.face = dx > 0 ? 1 : -1; p.vert = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'front' : 'back') : null; p.frame = S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4]; p.act = 'walk'; } } }   /* Build 528: end-on when the walk is mostly up or down */
       { const pl = s.player, d = Math.hypot(pl.x - p.x, pl.y - p.y) || 1; if (!p.walking && d < 2.5) p.face = pl.x > p.x ? 1 : -1; }
-      const endOn = !h.foal && p.vert ? p.vert : null, img = horseSprite(h.look || 0, endOn ? Math.floor(now / 160) % 2 : p.frame, endOn || (h.foal ? 'foal' : 'mare')), hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy), iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1, over = !endOn && !h.foal && festive() ? horseBowOverlay() : null, F = this.findAt('horse', x, y, i, now);   // Build 528: end-on walking up or down (625: the Christmas collar; 634: the arrow from the stable's panel)
+      const endOn = !h.foal && p.vert ? p.vert : null, swish = !endOn && !h.foal && !p.walking && ((now / 1000 + i * 1.7 + x * 0.3) % 8) < 0.3, img = horseSprite(h.look || 0, endOn ? Math.floor(now / 160) % 2 : swish ? 4 : p.frame, endOn || (h.foal ? 'foal' : 'mare')),   /* Build 691: a swish of the tail while she stands */ hx = Math.round(p.x * T - cx), hy = Math.round(p.y * T - cy), iw = img.width, ih = img.height, ox = Math.floor(iw / 2), oy = ih - 1, over = !endOn && !h.foal && festive() ? horseBowOverlay() : null, F = this.findAt('horse', x, y, i, now);   // Build 528: end-on walking up or down (625: the Christmas collar; 634: the arrow from the stable's panel)
       drawables.push({ y: p.y, draw: () => { if (F) this.drawFindMark(ctx, hx, hy - oy * u, now); if (p.face < 0) { ctx.save(); ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.drawImage(img, -ox * u, hy - oy * u, iw * u, ih * u); if (over) ctx.drawImage(over, -ox * u, hy - oy * u, iw * u, ih * u); ctx.restore(); } else { ctx.drawImage(img, hx - ox * u, hy - oy * u, iw * u, ih * u); if (over) ctx.drawImage(over, hx - ox * u, hy - oy * u, iw * u, ih * u); } } });
     });
   }
@@ -2525,6 +2534,12 @@ export class Game {
       const u = CONFIG.scale, fr = Math.floor(now / 450), crisp = (tx, ty) => ctx.drawImage(xmasTreeSprite(true, fr), tx, ty, 24 * u, 54 * u);   // Build 665: the tree drawn again over its own glow, so the haze lights the ground and the stalls and the tree's pixels stay sharp (Cillian: the glow blurred it)
       if (s.market?.at) { if (festive()) { const F = MARKET.fountain; glow((F.x - 1.85) * T - cx, (F.y - 1) * T - cy - 24 * u, 72 * u); crisp((F.x - 2.6) * T - cx, (F.y - 1) * T - cy - 54 * u); } }   // Build 624: the square's tree
       else for (const { x, y, t } of S.machineTiles(s, 'xmastree')) { if (t.obj.off || !S.machinePowered(s, x, y)) continue; glow(x * T - cx + T / 2, y * T - cy - 14 * u, 80 * u); crisp(x * T - cx - 4 * u, y * T - cy + T - 54 * u); } }
+    if (dark > 0.1 && !indoors && !s.market?.at) { const u = CONFIG.scale, H = BUILDINGS.house, hx = H.x * T - cx, hy = (H.y + H.h + 1) * T - cy - 120 * u, k = Math.min(1, dark / 0.55);   /* Build 691: the farmhouse's windows lit at night */
+      for (const wx0 of [12, 60]) { const g = ctx.createRadialGradient(hx + (wx0 + 9) * u, hy + 84 * u, 0, hx + (wx0 + 9) * u, hy + 84 * u, 30 * u); g.addColorStop(0, `rgba(255,214,140,${(0.35 * k).toFixed(3)})`); g.addColorStop(1, 'rgba(255,214,140,0)'); ctx.fillStyle = g; ctx.fillRect(hx + (wx0 - 21) * u, hy + 54 * u, 60 * u, 60 * u);
+        ctx.fillStyle = `rgba(255,212,128,${(0.85 * k).toFixed(3)})`; for (const [px, py] of [[0, 57], [10, 57], [0, 68], [10, 68]]) ctx.fillRect(hx + (wx0 + px) * u, hy + py * u, 8 * u, 9 * u); ctx.fillStyle = `rgba(255,240,200,${(0.6 * k).toFixed(3)})`; ctx.fillRect(hx + (wx0 + 1) * u, hy + 58 * u, 3 * u, 2 * u); }
+      if (S.seasonIndex(s) === 1 && !s.rainToday && (h >= 20.5 || h < 4)) { const W0 = s.world.w, H0 = s.world.h;   /* Build 691: fireflies on a summer night */
+        for (let q = 0; q < 36; q++) { const a = (q * 2654435761 >>> 0) % 10007 / 10007, b = (q * 40503 >>> 0) % 9973 / 9973, fx = (a * W0 + Math.sin(now / 2300 + q) * 0.8) * T - cx, fy = (b * H0 + Math.cos(now / 2700 + q * 1.3) * 0.6) * T - cy, lit = Math.sin(now / 650 + q * 2.3); if (lit < 0.2 || fx < -8 || fy < -8 || fx > this.vw + 8 || fy > this.vh + 8) continue;
+          const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 5 * u); g.addColorStop(0, `rgba(220,255,140,${(0.55 * lit).toFixed(3)})`); g.addColorStop(1, 'rgba(220,255,140,0)'); ctx.fillStyle = g; ctx.fillRect(fx - 5 * u, fy - 5 * u, 10 * u, 10 * u); ctx.fillStyle = `rgba(245,255,200,${lit.toFixed(3)})`; ctx.fillRect(Math.round(fx / u) * u, Math.round(fy / u) * u, u, u); } } }
     if (!indoors) { const hum = S.humidityOf(s), wx = S.weatherToday(s);   // wet weather: a cool cast, and glints on the ground after rain
       const mod = (a, m) => ((a % m) + m) % m;
       if (!s.rainToday && !wx?.storm && h >= 6.5 && h < 19.5 && !this.sleeping) {   // Build 124: the title's clouds, as their shadows drifting over the farm on a fair day

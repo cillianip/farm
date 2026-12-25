@@ -1116,8 +1116,9 @@ export function xmasOverlay(kind, w = 16, h = 16) {
     else if (kind.startsWith('truck')) { const A = truckArt(+kind.slice(5) || 0), [cx, , ct] = A.cab, { bot } = truckLines(A); xmasWreath(P, cx + 7, ct + Math.round((bot - ct) * 0.42) + 8, 3); }   // Build 627: a wreath on the cab door of every truck, as on the van
   });
 }
+const horseSwish = m => m.map((row, y) => y >= 15 && y <= 21 ? '.' + row.slice(0, 4) + row.slice(5) : row);   // Build 691: the tail's lower half swung in a pixel
 export function horseSprite(look = 0, frame = 0, kind = 'mare') {
-  const foal = kind === 'foal', endOn = kind === 'back' || kind === 'front', map = foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : HORSE_MAP[frame % 4], [w, h] = HORSE_SIZE[foal ? 'foal' : endOn ? kind : 'mare'];
+  const foal = kind === 'foal', endOn = kind === 'back' || kind === 'front', map = foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : frame === 4 ? horseSwish(HORSE_MAP[0]) : HORSE_MAP[frame % 4], [w, h] = HORSE_SIZE[foal ? 'foal' : endOn ? kind : 'mare'];
   return sprite(`horse${kind}${look}:${frame}`, w, h, P => { if (foal) P.rect(2, 17, 15, 2, 'rgba(30,20,10,0.22)'); else if (endOn) P.rect(1, 24, 12, 2, 'rgba(30,20,10,0.22)'); else P.rect(3, 24, 28, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 503: redrawn, two tiles wide
 }
 // Build 490: the horse from above (32×14, facing right), for the race's top-down track: the long body, the neck and head

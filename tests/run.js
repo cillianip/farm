@@ -5512,6 +5512,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 691: the horse\'s swish, autumn leaves, the flock, lit windows, fireflies', async () => {
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
+  for (const k of ['/* Build 691: a swish of the tail while she stands */', '/* Build 691: autumn leaves drift down from the trees */', '/* Build 691: a small flock crosses on a fair day */', '/* Build 691: the farmhouse\'s windows lit at night */', '/* Build 691: fireflies on a summer night */', 'if (tree && autumn && (x * 7 + y * 13) % 9 === 0) leafTrees.push([x, y]);', 'for (let q = 0; q < 36; q++) {', 'F.at = now + 120000 + Math.random() * 120000;']) assert.ok(gm.includes(k), k);
+  assert.ok(sp.includes('const horseSwish = m =>') && sp.includes("frame === 4 ? horseSwish(HORSE_MAP[0])"), 'the swish frame');
+});
 await test('Build 690: the day\'s wind, swaying crowns, leaning crops, chimney smoke, dust off dry ground', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
   for (const k of ['wind(now) { const s = this.state, wx = S.weatherToday(s)', 'this.windNow = this.wind(now);', 'sw = Math.round(Math.sin(now / 950 + x * 1.3 + y * 0.7) * this.windNow * 1.7) * u;', 'const lean = typeof stage === \'number\' && stage >= 2', '/* Build 690: chimney smoke */', '/* Build 690: dust off dry ground */', '/* Build 690: the step\'s dust, drawn just behind you */']) assert.ok(gm.includes(k), k);
