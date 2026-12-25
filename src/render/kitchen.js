@@ -399,14 +399,15 @@ export function caskIcon(colours = null, empty = false) {   /* Build 657: an emp
 // Build 663 (Cillian): a 24×24 bottle in dark green glass, symmetrical, with a clear band in the middle that shows the drink
 // (pale, amber, stout, or a cross's colour), a yellow cap, and a small label with a dot of the drink under the band. 18 rows of
 // the 24, so it sits in a pocket like the loaves and jars rather than filling the slot
-export function aleBottleIcon(colours = null) {
-  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45];
-  return sprite(`alebottle24:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 24, 24, P => {
+export function aleBottleIcon(colours = null, stage = null) {
+  const [h, sa, li] = colours?.[0] || [38, 0.8, 0.45], neck = stage && stage !== 'young' && stage !== 'flat' && LABEL_BY_STAGE[stage];
+  return sprite(`alebottle24:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}${neck ? ':' + stage : ''}`, 24, 24, P => {
     const g = hsl(h, sa, Math.min(0.5, li)), gHi = hsl(h, sa, Math.min(0.72, li + 0.2)), gSh = hsl(h, sa, Math.max(0.1, li - 0.08)), gr = '#1f4d2b', grHi = '#3f8552', grSh = '#1a4226';
     P.rect(10, 3, 4, 2, '#f6c453'); P.rect(10, 3, 3, 1, '#ffe08a'); P.rect(13, 4, 1, 1, '#d9a63a');   /* the cap, lit from the left */
     P.rect(10, 5, 4, 3, gr); P.rect(10, 5, 1, 3, grHi); P.rect(13, 5, 1, 3, grSh); P.rect(9, 8, 6, 1, gr);   /* the neck, the shoulder */
     P.rect(8, 9, 8, 12, gr); P.rect(9, 9, 1, 12, grHi); P.rect(15, 9, 1, 12, grSh);   /* the body: a light column on the left, a soft shade on the right; rows 3 to 20, two clear rows above and below with the outline */
     P.rect(8, 11, 8, 6, g); P.rect(9, 11, 1, 6, gHi); P.rect(15, 11, 1, 6, gSh);   /* the clear band shows the drink */
+    if (neck) { P.rect(10, 6, 4, 2, neck[0]); P.rect(10, 7, 4, 1, neck[1]); }   /* 706: aged past young, a neck label in its stage's colour */
   }, 'own');
 }
 export function aleBottleHeld(colours = null) {   /* Build 663: the bottle at 8 px for the hand and the ground, drawn as its own, not the 24 shrunk (that made the outline thick and uneven) */
@@ -437,25 +438,29 @@ function wineBottleIcon(c, stage = 'young', rank = 0) {
     P.rect(9, 13, 6, 6, L); P.rect(9, 13, 6, 1, E); P.rect(9, 18, 6, 1, E); P.rect(10, 15, 4, 2, hsl(c[0], c[1], Math.min(0.5, c[2])));   /* the label: how old; the wine a dot on it */
   }, 'own');
 }
-function ciderBottleIcon(c) {
-  return sprite(keyOf('ciderbottle24', c), 24, 24, P => { const [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.55, li)), dHi = hsl(hh, sa, Math.min(0.8, li + 0.22)), dSh = hsl(hh, sa, Math.max(0.15, li - 0.12)), rim = '#d7e3d0', wire = '#8a8f96', seal = '#c8553d';
+// Build 706 (Cillian: the age label on every drink): cider, root beer and mead carry a label in the cask's stage colours like the wine,
+// the drink a dot on it; ale keeps its clear band (no label on the body, 663) and wears a neck label once it has aged past young
+const ageLabel = (P, x, y, w, h, stage, c) => { const [L, E] = LABEL_BY_STAGE[stage] || LABEL_BY_STAGE.young; P.rect(x, y, w, h, E); P.rect(x + 1, y + 1, w - 2, h - 2, L); P.rect(x + (w - 4) / 2 + 0, y + 2, 4, h - 4, hsl(c[0], c[1], Math.min(0.5, c[2]))); };   /* the drink a dot, the label round it */
+function ciderBottleIcon(c, stage = 'young') {
+  return sprite(keyOf(`ciderbottle24:${stage}`, c), 24, 24, P => { const [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.55, li)), dHi = hsl(hh, sa, Math.min(0.8, li + 0.22)), dSh = hsl(hh, sa, Math.max(0.15, li - 0.12)), rim = '#d7e3d0', wire = '#8a8f96', seal = '#c8553d';
     P.rect(10, 4, 4, 2, seal); P.rect(10, 4, 2, 1, '#e07a5f'); P.px(9, 6, wire); P.px(14, 6, wire); P.px(9, 7, wire); P.px(14, 7, wire);   /* the swing top and its wire */
     P.rect(10, 6, 4, 3, rim); P.rect(10, 6, 1, 3, '#f0f6ec'); P.rect(9, 9, 6, 1, rim); P.rect(7, 10, 10, 1, rim);   /* clear glass at the neck */
-    P.rect(6, 11, 12, 10, d); P.rect(7, 11, 2, 10, dHi); P.rect(17, 11, 1, 10, dSh); P.rect(6, 11, 12, 1, rim); P.rect(7, 11, 2, 1, '#f0f6ec'); }, 'own');   /* the drink all through */
+    P.rect(6, 11, 12, 10, d); P.rect(7, 11, 2, 10, dHi); P.rect(17, 11, 1, 10, dSh); P.rect(6, 11, 12, 1, rim); P.rect(7, 11, 2, 1, '#f0f6ec');   /* the drink all through */
+    ageLabel(P, 9, 13, 6, 6, stage, c); }, 'own');   /* 706: its age */
 }
-function rootBottleIcon(c) {
-  return sprite(keyOf('rootbottle24', c), 24, 24, P => { const gl = '#5a3418', hi = '#8a5a30', sh = '#432612';
+function rootBottleIcon(c, stage = 'young') {
+  return sprite(keyOf(`rootbottle24:${stage}`, c), 24, 24, P => { const gl = '#5a3418', hi = '#8a5a30', sh = '#432612';
     P.rect(10, 3, 4, 2, '#c8553d'); P.rect(10, 3, 2, 1, '#e07a5f'); P.rect(13, 4, 1, 1, '#9a3a2a');   /* the red crown */
     P.rect(11, 5, 2, 2, gl); P.rect(10, 7, 4, 2, gl); P.px(10, 7, hi); P.rect(11, 9, 2, 1, gl); P.rect(9, 10, 6, 1, gl); P.rect(8, 11, 8, 10, gl); P.rect(9, 11, 1, 10, hi); P.rect(15, 11, 1, 10, sh);   /* the longneck and its bulge */
-    bandOf(P, 8, 13, 8, 5, c); }, 'own');
+    ageLabel(P, 8, 13, 8, 6, stage, c); }, 'own');   /* 706: the label, its age */
 }
-function meadJugIcon(c) {
-  return sprite(keyOf('meadjug24', c), 24, 24, P => { const cr = '#e0c48e', crHi = '#f1dcae', crSh = '#b99a63', br = '#7a4a26', brHi = '#9a6438', cork = '#b08050';
+function meadJugIcon(c, stage = 'young') {
+  return sprite(keyOf(`meadjug24:${stage}`, c), 24, 24, P => { const cr = '#e0c48e', crHi = '#f1dcae', crSh = '#b99a63', br = '#7a4a26', brHi = '#9a6438', cork = '#b08050';
     P.rect(10, 3, 4, 2, cork); P.rect(10, 3, 2, 1, '#cfa070'); P.rect(10, 5, 4, 2, cr); P.px(10, 5, crHi);   /* the cork, the neck */
     P.rect(8, 7, 8, 1, cr); P.rect(7, 8, 10, 1, cr); P.rect(6, 9, 12, 7, cr); P.rect(7, 8, 2, 8, crHi); P.rect(17, 9, 1, 7, crSh);   /* the cream glaze */
     P.rect(6, 16, 12, 3, br); P.rect(7, 19, 10, 2, br); P.rect(7, 16, 2, 5, brHi);   /* the dipped brown foot */
     P.rect(18, 9, 2, 1, crSh); P.rect(19, 10, 1, 4, crSh); P.rect(18, 14, 2, 1, crSh);   /* the handle */
-    bandOf(P, 6, 12, 12, 2, c); }, 'own');
+    ageLabel(P, 9, 9, 6, 6, stage, c); }, 'own');   /* 706: a paper label on the glaze, its age */
 }
 function drinkHeld(k, c, lab = null, foil = null) {   /* the 8 px ones for the hand and the ground: shape and glass only (705: a wine's label and foil) */
   const key = keyOf(`drink8${k}:${lab}:${foil}`, c); if (cache.has(key)) return cache.get(key);
@@ -470,7 +475,7 @@ function drinkHeld(k, c, lab = null, foil = null) {   /* the 8 px ones for the h
 }
 export function drinkBottleIcon(it) {
   const k = bottleKindOf(it), c = it?.colours?.[0] || [38, 0.8, 0.45];
-  return k === 'wine' ? wineBottleIcon(c, it?.stage, it?.rank || 0) : k === 'cider' ? ciderBottleIcon(c) : k === 'root beer' ? rootBottleIcon(c) : k === 'mead' ? meadJugIcon(c) : aleBottleIcon(it?.colours);
+  return k === 'wine' ? wineBottleIcon(c, it?.stage, it?.rank || 0) : k === 'cider' ? ciderBottleIcon(c, it?.stage || 'young') : k === 'root beer' ? rootBottleIcon(c, it?.stage || 'young') : k === 'mead' ? meadJugIcon(c, it?.stage || 'young') : aleBottleIcon(it?.colours, it?.stage);
 }
 export function drinkBottleHeld(it) { const k = bottleKindOf(it); return k === 'ale' ? aleBottleHeld(it?.colours) : k === 'wine' ? drinkHeld(k, it?.colours?.[0] || [350, 0.6, 0.3], (LABEL_BY_STAGE[it?.stage] || LABEL_BY_STAGE.young)[0], (FOIL_BY_RANK[it?.rank || 0] || FOIL_BY_RANK[0])[0]) : drinkHeld(k, it?.colours?.[0] || [38, 0.8, 0.45]); }
 export function churnSprite(milk = false, made = false, frame = 0) {
