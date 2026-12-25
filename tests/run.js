@@ -5512,6 +5512,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 702: the cherry drawn by hand as a pair on one stem; a wine\'s rarity in its own words, not the ageing ranks', async () => {
+  const D = await import('../src/render/drawn.js'), fs = await import('node:fs'), c = D.DRAWN.cherry; assert.ok(c && !c.ripe, 'the fruit only, the tree from its genes');
+  for (const k of ['fruit', 'fruitUnripe']) { assert.ok(c[k].rows.length === 16 && c[k].rows.every(r => r.length === 16), k); for (const ch of new Set(c[k].rows.join('').replace(/\./g, ''))) assert.ok(c[k].pal[ch], `${k} colour ${ch}`); }
+  const cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8'); assert.ok(cr.includes('if (D?.ripe && (stage === 2 || stage === 3)) paint('), 'a fruit-only drawing never paints the plant');
+  assert.deepEqual(S.WINE_RANKS, ['everyday', 'uncommon', 'rare', 'very rare', 'rarest']); const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(!ui.includes('RC[R]') && !ui.includes('class="tier-${R}"'), 'no rank colours on rarity');
+});
 await test('Build 701: the races past midnight are the evening\'s; a cancel takes back the dearest order; Brewery and Christmas in the catalogue; a refused door moves nobody; hiccups in runs; friends see the little effects', async () => {
   const RA = await import('../src/races.js'), C = await import('../src/catalog.js'), fs = await import('node:fs');
   const s = arm(newFarm(5)); s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const d0 = S.dayOf(s);
@@ -5531,7 +5537,7 @@ await test('Build 700: wine styles from the fruit\'s taste, ranked common to leg
   const g = J(grape); assert.equal(g.name, 'red wine of Grape', 'a wild grape is a plain red'); assert.equal(g.style, 'plain'); assert.equal(g.rank, 0); assert.ok(Math.abs(g.each - base(grape)) < 0.02, 'common pays as before');
   assert.equal(J(pf).style, 'tropical', 'a passion fruit is tropical'); assert.ok(/^tropical red wine of /.test(J(pf).name));
   let rose = null; for (let i = 0; i < 400 && !rose; i++) { const ch = G.makeSpecies(G.cross(grape.genome, pea.genome, 1000 + i * 7).child, { parents: [grape.id, pea.id] }); ch.name = 'Cross' + i; s.species[ch.id] = ch; if (S.isPress(s, { kind: 'crop', species: ch.id }) && S.pressColour(s, ch.id) === 'rose') rose = ch; }
-  assert.ok(rose, 'a grape crossed with a pea can press rosé'); const r = J(rose); assert.equal(r.style, 'grassy', 'it tastes green'); assert.equal(S.WINE_RANKS[r.rank], 'epic');
+  assert.ok(rose, 'a grape crossed with a pea can press rosé'); const r = J(rose); assert.equal(r.style, 'grassy', 'it tastes green'); assert.equal(S.WINE_RANKS[r.rank], 'very rare');
   assert.ok(Math.abs(r.each - Math.round(base(rose) * P.rankMult[r.rank] * 100) / 100) < 0.05, 'an epic wine pays ×1.8'); assert.ok(/^grassy rosé wine of /.test(r.name));
   assert.equal(S.WINE_STYLES.length * S.WINE_COLOURS.length, 15); assert.equal(S.wineRank('tropical', 'rose'), 4, 'tropical rosé is the legendary one'); assert.equal(S.winesFound({}), 0);
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), br = fs.readFileSync(new URL('../src/brewing.js', import.meta.url), 'utf8');

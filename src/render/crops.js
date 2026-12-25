@@ -14,7 +14,7 @@ export function cropSprite(species, stage, v = 0, unripe = false, bare = false, 
   const key = species.id + ':' + stage + ':' + (v & 3) + (unripe ? ':u' : '') + (bare && stage === 2 ? ':b' : '') + (span === 2 ? ':2' : '');
   if (cache.has(key)) return cache.get(key);
   const F = span === 2 ? FRAME2 : FRAME, [c, ctx] = makeCanvas(F, F), D = span === 1 && drawnOf(species), P = pixelDrawer(ctx);   // Build 567: a 2×2 tree is drawn from its genes
-  if (D && (stage === 2 || stage === 3)) paint(P, stage === 2 ? (bare ? D.bare : D.young) : unripe ? D.unripe : D.ripe, (x, y) => [x + OFF, y + OFF]);   // Build 566: a hand-drawn crop sits in its tile
+  if (D?.ripe && (stage === 2 || stage === 3)) paint(P, stage === 2 ? (bare ? D.bare : D.young) : unripe ? D.unripe : D.ripe, (x, y) => [x + OFF, y + OFF]);   // Build 566: a hand-drawn crop sits in its tile
   else drawCrop(P, unripe ? unripeGenome(species.genome) : species.genome, stage, v, bare, span);
   cache.set(key, c);
   return c;

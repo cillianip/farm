@@ -3,6 +3,12 @@
 // The sapling is everyone's: its stem and leaves take each crop's own colours (s stem, l leaf, L the leaf's light).
 export const SAPLING = ['................', '................', '................', '................', '................', '................', '................', '................', '.....Ll.........', '.....llsll......', '.......slL......', '.......s........', '.......s........', '.......s........', '................', '................'];
 export const DRAWN = {
+  // Build 702 (Cillian chose A of four: the bunch read as grapes): the cherry as an item is a pair on one stem with a leaf, glossy
+  // red; only the picked fruit is drawn by hand (the tree stays drawn from its genes), and a bred cherry from its genes as ever
+  cherry: {
+    fruit: { rows: ['..........oooo..', '........oommmdo.', '.......olmmmdo..', '.......oldooo...', '......ololo.....', '......ololo.....', '.....olo.oloo...', '...oooloowwwwo..', '..owwwwowsLwwwo.', '.owsLwwwwLwwwwo.', '.owLwwwwwwwwwko.', '.owwwwwkwwwwkko.', '.owwwwkkowwkko..', '..owwkko.oooo...', '...oooo.........', '................'], pal: { o: '#411716', m: '#5fa83a', d: '#3f7a24', l: '#6b7a2c', w: '#c8203a', s: '#ffe0e0', L: '#e8566a', k: '#8a1326' } },
+    fruitUnripe: { rows: ['..........oooo..', '........oommmdo.', '.......olmmmdo..', '.......oldooo...', '......ololo.....', '......ololo.....', '.....olo.oloo...', '...oooloowwwwo..', '..owwwwowsLwwwo.', '.owsLwwwwLwwwwo.', '.owLwwwwwwwwwko.', '.owwwwwkwwwwkko.', '.owwwwkkowwkko..', '..owwkko.oooo...', '...oooo.........', '................'], pal: { o: '#2e3a16', m: '#5fa83a', d: '#3f7a24', l: '#6b7a2c', w: '#9fbf4a', s: '#eef6d0', L: '#c4dc78', k: '#6f8f30' } },
+  },
   // Build 483: saffron (Cillian: the square thing from above read as nothing; drawn facing forward). A crocus: grass-like
   // leaves, a purple cup, three red threads out of it; picked, the threads
   saffron: {

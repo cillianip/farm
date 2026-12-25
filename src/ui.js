@@ -310,7 +310,7 @@ export class UI {
       const e = S.ensureKitchen(s).book[it.name];
       html += `<div class="pc-sub">${esc(it.label || S.labelOf(s))} · <span class="kt-g g${it.grade}">${S.GRADES[it.grade]?.word || ''}</span></div>`;
       if (S.MASTERY_TYPES.includes(S.dishType(it.dish))) html += `<div class="pc-row"><span>Known for</span><span>${esc(S.masteryWords(s, it.dish))}${it.mt > 0 ? ` · made at ×${CONFIG.kitchen.mastery.mults[it.mt - 1]}` : ''}</span></div>`;   // Build 612: mastery, and what this one was made under
-      if (it.style) { const R = S.WINE_RANKS[it.rank || 0]; html += `<div class="pc-row"><span>Rarity</span><span class="tier-${R}">${R}</span><span class="muted">&nbsp;×${CONFIG.brew.press.rankMult[it.rank || 0]}</span></div>`; }   /* Build 700: the wine's rank */
+      if (it.style) { const R = S.WINE_RANKS[it.rank || 0]; html += `<div class="pc-row"><span>Rarity</span><span>${R}</span><span class="muted">&nbsp;×${CONFIG.brew.press.rankMult[it.rank || 0]}</span></div>`; }   /* Build 700: the wine's rank */
       if (it.dish === 'cheese') { const Q = CONFIG.kitchen.cheese, K = Q.keep[(it.firm ?? 0.6) < 0.45 ? 'soft' : 'hard']; html += `<div class="pc-row"><span>Firmness</span><span>${S.firmWord(it.firm ?? 0.6)} · ${Math.round((it.firm ?? 0.6) * 100)}%</span></div><div class="pc-row"><span>Aged</span><span>${Math.floor(it.aged || 0)} days${it.blue ? ' · blue' : ''}</span></div>${it.stamp ? `<div class="pc-row"><span>Stamp</span><span>${esc(it.stamp)} · the farm's mark, pressed when it came off the shelf</span></div>` : ''}<div class="pc-note">${it.aged ? '' : `Age it on a shelf in the cheese cave: at its best in about ${Math.round(S.peakDays(it))} days, worth ${S.peakMult(it).toFixed(1)}× more. `}Out of the cave it keeps about ${K.spoil} days.</div>`; }   // Build 436: a wheel
       if (S.isPoor(it)) html += '<div class="pc-note warn">Poor: the grocer won\'t have it. Eat it, or put it in the compost.</div>'; else { const now = S.eachNow(it, s.minutes); html += `<div class="pc-row"><span>${it.dish === 'icecream' ? 'At the ice cream truck' : 'The van pays'}</span><span>${formatMoney(now)}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(now * it.qty)}</span>` : ''}${now < it.each ? ` <span class="muted">fresh ${formatMoney(it.each)}</span>` : ''}</span></div>`; html += freshLine(it, s); }
       if (e?.note) html += `<div class="pc-note">${esc(e.note)}</div>`;
@@ -1914,17 +1914,17 @@ export class UI {
   // Build 700 (Cillian: kinds of wine, found by breeding but never blind): every wine, its rank and what it pays; the clues on the
   // rows (the fruit's taste) and the columns (its skin); the ones you have casked show their bottle
   openWineList(x, y) {
-    const s = this.state, P = CONFIG.brew.press, RC = { common: '#4d4d4d', uncommon: '#3f7a1f', rare: '#2a5f9a', epic: '#7a2a9a', legendary: '#a86a00' };
+    const s = this.state, P = CONFIG.brew.press;
     const STYLE = { plain: ['Plain', 'no strong note, like a grape'], grassy: ['Grassy', 'tastes green, like a cucumber or a pea'], tropical: ['Tropical', 'tastes tropical, like a passion fruit'], crisp: ['Crisp', 'tastes of citrus, like a lime or a lemon'], floral: ['Floral', 'tastes floral, like a pear or a peach'] };
     const SKIN = { red: ['Red', 'red, blue or purple skin'], rose: ['Rosé', 'orange skin'], white: ['White', 'yellow or green skin'] };
     this.show('Wine list', body => {
-      this.help('A wine is named by its fruit: the taste picks the style, the skin the colour. A rarer wine pays more a bottle, and ageing multiplies that. A wine is pressed from vine fruit; a cross keeps its parents\' tastes, half and half. A crop\'s card says what it presses into before you plant it.');
+      this.help('A wine is named by its fruit: the taste picks the style, the skin the colour. A rarer wine pays more a bottle; its rank still comes from ageing in the cave, which multiplies that. A wine is pressed from vine fruit; a cross keeps its parents\' tastes, half and half. A crop\'s card says what it presses into before you plant it.');
       body.appendChild(el('div', 'muted', `${S.winesFound(s)} of ${S.WINE_STYLES.length * S.WINE_COLOURS.length} made`));
       const grid = el('div', 'wine-list'); grid.appendChild(el('div', '')); for (const c of S.WINE_COLOURS) grid.appendChild(el('div', 'wl-head', `<b>${SKIN[c][0]}</b><span>${SKIN[c][1]}</span>`));
       for (const st of S.WINE_STYLES) { grid.appendChild(el('div', 'wl-head wl-row', `<b>${STYLE[st][0]}</b><span>${STYLE[st][1]}</span>`));
-        for (const c of S.WINE_COLOURS) { const rk = S.wineRank(st, c), R = S.WINE_RANKS[rk], got = !!s.wines?.[`${st} ${c}`], cell = el('div', 'wl-cell' + (got ? '' : ' off')); cell.style.borderColor = RC[R];
+        for (const c of S.WINE_COLOURS) { const rk = S.wineRank(st, c), R = S.WINE_RANKS[rk], got = !!s.wines?.[`${st} ${c}`], cell = el('div', 'wl-cell' + (got ? '' : ' off'));
           const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48; const X = cv.getContext('2d'); X.imageSmoothingEnabled = false; X.drawImage(drinkBottleIcon({ brewKind: 'wine', colours: [P.colours[c]] }), 0, 0, 48, 48); cell.appendChild(cv);
-          cell.appendChild(el('div', 'wl-text', `<span style="color:${RC[R]}">${R}</span><span>×${P.rankMult[rk]}</span><span class="muted">${got ? 'made' : 'not yet'}</span>`)); cell.title = `${S.wineWords(st, c)} wine: ${STYLE[st][1]}, ${SKIN[c][1]}`; grid.appendChild(cell); } }
+          cell.appendChild(el('div', 'wl-text', `<span>${R}</span><span>×${P.rankMult[rk]}</span><span class="muted">${got ? 'made' : 'not yet'}</span>`)); cell.title = `${S.wineWords(st, c)} wine: ${STYLE[st][1]}, ${SKIN[c][1]}`; grid.appendChild(cell); } }
       body.appendChild(grid);
       const r = el('div', 'coop-row'), b = el('button', 'small', 'Back to the tun'); b.onclick = () => this.openMashTun(x, y); r.appendChild(b); body.appendChild(r);
     }, 'winelist');

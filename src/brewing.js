@@ -41,7 +41,7 @@ export const isHops = (state, it) => it?.kind === 'crop' && hasBrew(state.specie
 export const pressColour = (state, id) => { const sp = state.species[id], h = sp?.genome?.hue1 ?? 40, red = h < 15 || h >= 200, rose = !red && h < 32;   /* reds, blues and purples dark; oranges rosé or pink; yellows and greens white or golden */ return B().pressed[sp?.genome?.family] === 'wine' ? (red ? 'red' : rose ? 'rose' : 'white') : (red || rose ? 'pink' : 'golden'); };
 // Build 700 (Cillian: kinds of wine, rarer ones sell more; found by breeding, with clues): a wine's style is the fruit's own strongest
 // note (the kitchen's taste: grassy, tropical, crisp, floral, else plain), its colour the skin; together they rank it, common to legendary
-export const WINE_STYLES = ['plain', 'grassy', 'tropical', 'crisp', 'floral'], WINE_COLOURS = ['red', 'rose', 'white'], WINE_RANKS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+export const WINE_STYLES = ['plain', 'grassy', 'tropical', 'crisp', 'floral'], WINE_COLOURS = ['red', 'rose', 'white'], WINE_RANKS = ['everyday', 'uncommon', 'rare', 'very rare', 'rarest'];   /* Build 702 (Cillian: the rank is the ageing's): plain words for how rare a wine is, not the crop ranks */
 export const wineStyleOf = (state, id) => { const t = tasteOf(state.species[id], state); for (const [st, k, v] of B().press.styles) if ((t[k] || 0) >= v) return st; return 'plain'; };
 export const wineRank = (style, colour) => B().press.rank[style]?.[colour] ?? 0;
 export const wineWords = (style, colour) => `${style && style !== 'plain' ? style + ' ' : ''}${colour === 'rose' ? 'rosé' : colour}`;
