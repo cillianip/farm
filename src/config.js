@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 711,
+  build: 712,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -491,7 +491,12 @@ export const CONFIG = {
       styles: [['grassy', 'green', 0.35], ['tropical', 'tropical', 0.3], ['crisp', 'citrus', 0.3], ['floral', 'floral', 0.25]],   /* Build 700: a wine's style, the first of the fruit's tastes strong enough, else plain */
       skinStep: { red: 0, white: 1, rose: 3 }, tasteStep: { plain: 0, tropical: 0, grassy: 1, crisp: 1, floral: 1 },   /* Build 709 (Cillian: rarity must follow a rule): a wine's rank is its skin's step and its taste's, added: red is wild, white one cross, rosé the rare in-between skin; plain and tropical are wild tastes, the rest take a cross */
       rankMult: [1, 1.2, 1.5, 1.8, 2.2],
-      cider: { spiced: ['spiced', 'heat', 0.3], skinStep: { golden: 0, pink: 0, dark: 2 }, tasteStep: { plain: 0, grassy: 1, tropical: 1, crisp: 1, floral: 1, spiced: 2 } } },   /* Build 711: cider on wine's lines, its kind and rank from taste and skin alone: heat makes it spiced; a blue or purple skin is dark, the rare one */   /* common, uncommon, rare, epic, legendary: the rarer wine pays more */
+      cider: { spiced: ['spiced', 'heat', 0.3], skinStep: { golden: 0, pink: 0, dark: 2 }, tasteStep: { plain: 0, grassy: 1, tropical: 1, crisp: 1, floral: 1, spiced: 2 } } },
+    // Build 712 (Cillian: hops must matter, with a rarity of their own; spicy +1 like the rest): a brewed drink's body is its malt's strongest taste (the first strong
+    // enough, else the kind's plain word), its aroma the hop's own taste (else herbal, the wild hop's). Rarity is the two steps added: a body a wild malt of its kind has +0, one a cross brings +1; herbal +0, any other aroma +1
+    ale: { bodies: [['fruity', 'tropical', 0.3], ['zesty', 'citrus', 0.3], ['floral', 'floral', 0.25], ['nutty', 'nutty', 0.3], ['sweet', 'sweet', 0.6]], plain: { ale: 'malty', 'root beer': 'earthy', mead: 'plain' },
+      bodyStep: { ale: { malty: 0, sweet: 0, nutty: 0, zesty: 1, floral: 1, fruity: 1 }, 'root beer': { earthy: 0, sweet: 0, nutty: 0, zesty: 0, floral: 1, fruity: 1 }, mead: { floral: 0, plain: 1, sweet: 1, nutty: 1, zesty: 1, fruity: 1 } },
+      aromas: [['spicy', 'heat', 0.3], ['citrus', 'citrus', 0.3], ['tropical', 'tropical', 0.3], ['floral', 'floral', 0.25]], aromaStep: { herbal: 0, citrus: 1, tropical: 1, floral: 1, spicy: 1 } },   /* Build 711: cider on wine's lines, its kind and rank from taste and skin alone: heat makes it spiced; a blue or purple skin is dark, the rare one */   /* common, uncommon, rare, epic, legendary: the rarer wine pays more */
     // Build 651: casks. Bottled straight from the copper an ale is green, `green` of its price. With a spoon of yeast the copper fills a cask that conditions on a cave shelf: at `peak` days by strength it is worth `peakMult`, climbing from `flatDays` on; off before that it is flat
     cask: { name: 'Oak cask', price: 150, green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6, climb: 0.012, cap: 3.4, steps: [[1, 1.6], [2, 2.0], [4, 2.6], [8, 3.4]],   /* Build 705 (Cillian: 200 days for a little more was dog): each stage a clear step for wine and strong drinks, in peaks */ stages: [['young', 0], ['conditioned', 1], ['aged', 2], ['vintage', 4], ['reserve', 8]] },   // Build 695: wine and strong ale climb `climb` a day past the peak to `cap`; the stages by days over the peak
     // Build 652: the racecourse bar buys a cask at `bar.mult` × what its bottles are worth as it stands. Drinking: a bottle is `thirst` and `food`, and

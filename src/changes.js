@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 712, lines: ["Ale, root beer and mead get kinds and rarity, like wine. The malt's taste is", "the body (malty, sweet, nutty, zesty, floral, fruity), the hop's own taste the", "aroma (herbal, citrus, tropical, floral, spicy). Rarity adds up: a body a wild", "malt has +0, a crossed one +1; herbal +0, any other aroma +1. The copper keeps", "a list of each; a crop's card shows its body or aroma; 101 has a page"] },
   { build: 711, lines: ["Cider joins wine's way: 18 kinds from the fruit's taste and skin (heat makes it", "spiced; a blue or purple skin makes it dark, the rare one), rarer pays more, it", "matures in the cave stage by stage, and the tun has a cider list. Farm 101 too."] },
   { build: 710, lines: ["Farm 101 has a Wine page: the 15 kinds, where the colour comes from, how rarity", "adds up, rosé by luck, and what the label and the foil on a bottle mean."] },
   { build: 709, lines: ["A wine's rarity follows a rule now: its skin (red +0, white +1, rosé +3) and its", "taste (plain or tropical +0, grassy, crisp or floral +1), added. Every crossed", "taste on a rosé is the rarest; the wine list says each step."] },
