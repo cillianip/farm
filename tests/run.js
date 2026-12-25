@@ -5512,6 +5512,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 698: only fruit ferments, by the kitchen\'s taste; a fruity cross presses; the crop card says what it brews', async () => {
+  const s = newFarm(7), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, P = id => S.isPress(s, { kind: 'crop', species: id });
+  const grape = mk('grape'), cu = mk('cucumber'), lemon = mk('lemon'), pear = mk('pear'), pea = mk('pea'), nut = mk('hazelnut'), lettuce = mk('lettuce');
+  assert.ok(P(grape.id) && P(lemon.id) && P(pear.id), 'fruit presses'); assert.ok(!P(cu.id) && !P(pea.id) && !P(nut.id) && !P(lettuce.id), 'leaves, pods and nuts do not');
+  const w = s.world, T = (x, y) => w.tiles[y * w.w + x]; let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 4 && !at; x++) if (isOwnedFarmland(w, x, y) && !T(x, y).obj) at = { x, y };
+  T(at.x, at.y).obj = { kind: 'mashtun', ...S.STATIONS.mashtun.make() }; s.player.x = at.x + 0.5; s.player.y = at.y + 1.2; s.inventory.slots[0] = { kind: 'crop', species: cu.id, q: 0, qty: 10 }; assert.ok(/Not enough fruit in Cucumber to ferment/.test(S.tunLoad(s, at.x, at.y, 0).msg));
+  let white = null; for (let i = 0; i < 200 && !white; i++) { const ch = G.makeSpecies(G.cross(grape.genome, cu.genome, 1000 + i * 7).child, { parents: [grape.id, cu.id] }); ch.name = 'Cross' + i; s.species[ch.id] = ch; if (P(ch.id) && S.pressColour(s, ch.id) === 'white') white = ch; }
+  assert.ok(white && S.pressFruit(s, white.id) >= CONFIG.brew.press.fruit, 'a grape crossed with a cucumber can press white');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('/* Build 698: what it makes in the brewery, so a bred crop can be read */'), 'the card line');
+});
 await test('Build 697: the cask name readable with a chip, button words centred, the wine card centred with a grape, grapes press to red wine', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(ui.includes("el('div', 'cask-name'") && css.includes('.age-chip.age-reserve { outline: 3px double') && !css.includes('.age-reserve { border: 3px double'), 'the cask name');

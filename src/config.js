@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 697,
+  build: 698,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -487,7 +487,7 @@ export const CONFIG = {
     // its family the kind. Pressed: fresh fruit of a `pressed` family goes in the tun dry, is pressed into juice and casked straight off with yeast; no copper, no hops, never bottled young.
     // A bottle of juice is `press.per` fruit at `press.mult` of the fresh fruit's price; wine's colour is the fruit's hue (red, rose, white), cider's golden or pink
     brewed: { grain: 'ale', root: 'root beer', flower: 'mead' }, pressed: { vine: 'wine', tree: 'cider', bush: 'cider', gourd: 'cider' },
-    press: { per: 2, mult: 2, colours: { red: [350, 0.6, 0.3], rose: [350, 0.5, 0.62], white: [55, 0.55, 0.72], golden: [42, 0.75, 0.58], pink: [355, 0.5, 0.68] } },
+    press: { per: 2, mult: 2, fruit: 0.15,   /* Build 698: how much fruit (tart + tropical + citrus in the kitchen's taste) a crop needs to ferment */ colours: { red: [350, 0.6, 0.3], rose: [350, 0.5, 0.62], white: [55, 0.55, 0.72], golden: [42, 0.75, 0.58], pink: [355, 0.5, 0.68] } },
     // Build 651: casks. Bottled straight from the copper an ale is green, `green` of its price. With a spoon of yeast the copper fills a cask that conditions on a cave shelf: at `peak` days by strength it is worth `peakMult`, climbing from `flatDays` on; off before that it is flat
     cask: { name: 'Oak cask', price: 150, green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6, climb: 0.012, cap: 3, stages: [['young', 0], ['conditioned', 1], ['aged', 2], ['vintage', 4], ['reserve', 8]] },   // Build 695: wine and strong ale climb `climb` a day past the peak to `cap`; the stages by days over the peak
     // Build 652: the racecourse bar buys a cask at `bar.mult` × what its bottles are worth as it stands. Drinking: a bottle is `thirst` and `food`, and

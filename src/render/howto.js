@@ -146,7 +146,7 @@ CARDS.ale = { hand: { nodes: [
 // Build 696: the press, brewing's second route: fresh fruit in the tun dry, pressed, casked straight off with yeast; no copper, no hops
 const WINE = [350, 0.6, 0.3];
 CARDS.wine = { hand: { nodes: [
-  { x: 68, y: 88, label: 'Fruit', art: () => crop('grape'), tip: 'Fresh fruit, one kind. Grapes and other vine fruit make wine; tree, bush and gourd fruit make cider. Its colour makes it red, rose or white.' },
+  { x: 68, y: 88, label: 'Fruit', art: () => crop('grape'), tip: 'Fresh fruit, one kind; leaves, pods and nuts will not ferment. Grapes make wine, tree and bush fruit cider. Its colour makes it red, rose or white.' },
   { x: 170, y: 88, label: 'Press', art: f => tunSprite(true, false, true, f), clock: true, tip: 'Into the mash tun, dry: no water. Eight fruit or more press into juice in ninety minutes, with power. More fruit, stronger.' },
   { x: 272, y: 88, label: 'Cask', art: () => caskIcon([WINE]), add: [[yeastIcon, '']], tip: 'No copper, no boil, no hops. An empty cask beside the tun and a spoon of yeast fill it straight off. Juice is never bottled young.' },
   { x: 272, y: 166, label: 'Cave', art: () => cshelfSprite([{ look: 'cask', colour: 'stout' }, null, null]), clock: true, tip: 'On a cave shelf it ages. Cider peaks and holds; wine keeps gaining for months.' },

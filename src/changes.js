@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 698, lines: ["Only fruit ferments: a crop presses if it tastes of fruit enough (tart, tropical", "or citrus); leaves, pods and nuts are turned away. A bred crop takes its", "parents' taste. A crop's card now says what it makes in the brewery"] },
   { build: 697, lines: ["A cask's name reads plainly, its stage in a chip; words sit in the middle of", "every button; the Wine & cider card centred, with a grape"] },
   { build: 696, lines: ["Brewing has two routes, and the crop decides the drink. Brewed: a dried grain,", "root or flower in the tun makes ale, root beer or mead, boiled with hops.", "Pressed: fresh fruit in the tun dry makes wine (vine fruit) or cider, casked", "straight off with yeast. One crop to a tun, one hop to a copper. The tun says", "what it is making; a new card, Wine & cider"] },
   { build: 695, lines: ["Casks age by kind: strong ale (and wine, to come) keeps gaining past its best", "for months, up to three times; the rest peak and hold. Every cask shows its", "stage, young, conditioned, aged, vintage, reserve, coloured like a crop's rank"] },

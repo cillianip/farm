@@ -9,7 +9,7 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
 import { objTiles, machinePowered, inReach } from './sim.js';
 import { salePrice } from './economy.js';
-import { labelOf } from './kitchen.js';
+import { labelOf, characterOf } from './kitchen.js';
 import { masteryMult, masteryTier } from './ladder.js';
 import { hasBrew } from './genetics.js';   // Build 661
 
@@ -31,7 +31,10 @@ export const copperHopsIn = o => sum(o?.hops);
 // (the vine a wine, a tree, bush or gourd a cider) is pressed. A crop that carries the hops' trait is a hop either way, for the copper
 const famOf = (state, id) => state.species[id]?.genome?.family;
 export const isMalt = (state, it) => it?.kind === 'product' && it.product === 'dried' && !!B().brewed[famOf(state, it.species)];
-export const isPress = (state, it) => it?.kind === 'crop' && !!B().pressed[famOf(state, it.species)] && !hasBrew(state.species[it.species]?.genome);
+// Build 698 (Cillian: like cooking, down to the crop): only fruit ferments. Its fruit is the kitchen's taste, tart + tropical + citrus; a bred crop's is its parents', so a fruity cross presses
+export const pressFruit = (state, id) => { const c = characterOf(state, state.species[id]); return Math.round(((c[0] || 0) + (c[4] || 0) + (c[5] || 0)) * 100) / 100; };
+const pressFam = (state, it) => it?.kind === 'crop' && !!B().pressed[famOf(state, it.species)] && !hasBrew(state.species[it.species]?.genome);
+export const isPress = (state, it) => pressFam(state, it) && pressFruit(state, it.species) >= B().press.fruit;
 // Build 661: hops, or any crop bred to carry the brewing trait (it was wild hops alone, so bred hops did nothing). 696: it flavours, the crop brewed from names the drink
 export const isHops = (state, it) => it?.kind === 'crop' && hasBrew(state.species[it.species]?.genome);
 // what the crop in the tun makes: the route, the kind, and for a press its colour from the fruit's hue
@@ -53,7 +56,7 @@ const at = (state, x, y, kind) => { const o = tileAt(state.world, x, y)?.obj; re
 // malt in by hand, water from the can
 export function tunLoad(state, x, y, slotIndex, n = Infinity) {
   const o = at(state, x, y, 'mashtun'), it = state.inventory.slots[slotIndex]; if (!o) return fail('');
-  const malt = isMalt(state, it), press = isPress(state, it); if (!malt && !press) return fail(it?.kind === 'crop' && B().brewed[famOf(state, it.species)] ? 'Dry it in the dryer first: a dried grain, root or flower is malt' : it?.kind === 'product' && B().pressed[famOf(state, it.species)] ? 'Fruit goes in fresh: the tun presses it' : 'The tun takes a dried grain, root or flower, or fresh fruit to press');
+  const malt = isMalt(state, it), press = isPress(state, it); if (!malt && !press) return fail(it?.kind === 'crop' && B().brewed[famOf(state, it.species)] ? 'Dry it in the dryer first: a dried grain, root or flower is malt' : it?.kind === 'product' && B().pressed[famOf(state, it.species)] ? 'Fruit goes in fresh: the tun presses it' : pressFam(state, it) ? `Not enough fruit in ${state.species[it.species]?.name || 'it'} to ferment` : 'The tun takes a dried grain, root or flower, or fresh fruit to press');
   if (o.wort) return fail(o.wort.press ? 'Juice in it: fill a cask with a spoon of yeast' : 'Pour the wort into the copper first'); if (!inReach(state, x, y)) return fail('Too far');
   const other = (o.malt || []).find(m => m.species !== it.species); if (other) return fail(`One crop to a tun: ${state.species[other.species]?.name || 'another'} is in it`);   /* Build 696: no mixing */
   const room = B().tun.holds - tunMalt(o); if (room <= 0) return fail(`The tun holds ${B().tun.holds}`);
