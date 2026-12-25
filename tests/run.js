@@ -5512,6 +5512,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 697: the cask name readable with a chip, button words centred, the wine card centred with a grape, grapes press to red wine', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(ui.includes("el('div', 'cask-name'") && css.includes('.age-chip.age-reserve { outline: 3px double') && !css.includes('.age-reserve { border: 3px double'), 'the cask name');
+  assert.ok(css.includes('button.small { min-height: 22px; padding: 4px 8px 2px;') && css.includes('button { min-height: 26px; padding: 6px 12px 4px;'), 'the words in the middle');
+  const H = await import('../src/render/howto.js'), n = H.howCard('wine', 'hand').nodes, xs = n.map(q => q.x); assert.ok(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - H.HOW_W / 2) <= 2, 'centred');
+  const s = newFarm(5), sp = G.makeSpecies(G.WILD_BASES.grape); sp.name = 'Grape'; s.species[sp.id] = sp; assert.ok(S.isPress(s, { kind: 'crop', species: sp.id }) && S.pressColour(s, sp.id) === 'red' && S.juiceOf(s, { wort: { species: sp.id, q: 0, units: 12, press: true } }).name === 'red wine of Grape', 'grapes make red wine');
+});
 await test('Build 696: two routes, the crop decides the drink: malt brewed, fruit pressed; no mixing; juice casked from the tun', async () => {
   const s = newFarm(53), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, barley = mk('barley'), hops = mk('hops'), pf = mk('passionfruit'), straw = mk('strawberry'), lemon = mk('lemon'), potato = mk('potato'), lav = mk('lavender'), B = CONFIG.brew;
   const w = s.world, T = (x, y) => w.tiles[y * w.w + x]; let at = null; for (let y = 2; y < w.h - 4 && !at; y++) for (let x = 2; x < w.w - 6 && !at; x++) if ([0, 1, 2, 3].every(dx => { const t = T(x + dx, y); return t && isOwnedFarmland(w, x + dx, y) && !t.obj; })) at = { x, y };

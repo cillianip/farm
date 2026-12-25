@@ -64,9 +64,9 @@ button.primary { background: #7fb04a; }
 h3 { margin: 6px 0 6px; font-size: 14px; color: var(--gold); }
 .muted { color: var(--muted); }
 .gold { color: var(--gold); }
-.age-chip { font-size: 11px; padding: 1px 6px; margin-left: 6px; color: #fff8e6; border-radius: 3px; vertical-align: middle; }
-.age-vintage { border-bottom: 2px solid #7a2a9a; padding-bottom: 2px; }
-.age-reserve { border: 3px double #a86a00; padding: 2px 6px; background: #fff4d6; }   /* Build 695: a drink's stage */
+.cask-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; font-size: 11px; line-height: 1.5; }   /* Build 697: the cask's name readable, its stage a chip */
+.age-chip { font-size: 8px; padding: 4px 6px 2px; color: #fff8e6; border-radius: 2px; }
+.age-chip.age-reserve { outline: 3px double #a86a00; outline-offset: 2px; }   /* Build 695: a drink's stage */
 .tier-common { color: #4d4d4d; } .tier-uncommon { color: #3f7a1f; } .tier-rare { color: #2a5f9a; } .tier-epic { color: #7a2a9a; } .tier-legendary { color: #a86a00; }
 textarea { width: 100%; height: 90px; background: #1a1428; color: var(--text); border: 1px solid var(--line); font-family: var(--font); font-size: 11px; }
 #help { position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); background: rgba(20,16,40,.6); padding: 2px 8px; pointer-events: none; white-space: nowrap; }
@@ -1136,8 +1136,8 @@ button.small.done { background: #cfe6a8; }
    coloured left rule (bark; clay for a warning, leaf for good news); stat boxes at the top of a panel (.ui-stats); one empty
    state (.ui-empty); a ? in every panel's head that opens its help (.ui-help), where the long explanations now live ---------- */
 :root { --parch: #f5e6c3; --parch2: #e8d7ad; --ink: #3b2314; --bark: #8c5a2b; --wheat: #f6c453; --leaf: #5fa14a; --clay: #c8553d; --slate: #4f6273; --mute2: #7a5f45; }
-button { min-height: 26px; padding: 5px 12px; line-height: 1.2; box-shadow: 2px 2px 0 var(--ink); background: var(--parch2); border: 2px solid var(--ink); color: var(--ink); font-size: 9px; }
-button.small { min-height: 22px; padding: 3px 8px; font-size: 8px; box-shadow: 2px 2px 0 var(--ink); }
+button { min-height: 26px; padding: 6px 12px 4px; line-height: 1.2; box-shadow: 2px 2px 0 var(--ink); background: var(--parch2); border: 2px solid var(--ink); color: var(--ink); font-size: 9px; }
+button.small { min-height: 22px; padding: 4px 8px 2px; font-size: 8px; box-shadow: 2px 2px 0 var(--ink); }   /* Build 697: the pixel font sits high in its line; a pixel more above, one less below, so the words sit in the middle */
 button:hover:not(:disabled) { background: #f1dfae; } button.primary { background: var(--leaf); color: #fff8e6; } button.primary:hover:not(:disabled) { background: #6fb458; }
 button.danger { background: var(--clay); color: #fff8e6; } button.danger:hover:not(:disabled) { background: #d4654d; }
 button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; } button:disabled { opacity: .4; }
