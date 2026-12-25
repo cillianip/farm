@@ -1183,3 +1183,6 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 @keyframes wbstamp { from { transform: rotate(-12deg) scale(2.2); opacity: 0; } to { transform: rotate(-12deg) scale(1); opacity: .92; } }
 @keyframes wbcur { to { opacity: 0; } }
 #panel-box { position: relative; }   /* Build 676: the waybill stamp sits in the panel */
+
+.tun-making { margin: 12px 0 4px; padding: 7px 10px; background: #f3e2bd; border-left: 4px solid #b5651d; font-size: 11px; color: #5a3d1e; }   /* Build 696: what the tun makes */
+.tun-making b { color: #8c2f39; }

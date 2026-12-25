@@ -27,14 +27,25 @@ export const tunTiles = state => objTiles(state, 'mashtun');
 export const copperTiles = state => objTiles(state, 'copper');
 export const tunMalt = o => sum(o?.malt);
 export const copperHopsIn = o => sum(o?.hops);
-export const isMalt = (state, it) => it?.kind === 'product' && it.product === 'dried' && state.species[it.species]?.genome?.family === 'grain';
-// Build 661: hops, or any crop bred to carry the brewing trait (it was wild hops alone, so bred hops did nothing)
+// Build 696: two routes. Malt is a dried crop of a brewed family (grain an ale, a root a root beer, a flower a mead); fresh fruit of a pressed family
+// (the vine a wine, a tree, bush or gourd a cider) is pressed. A crop that carries the hops' trait is a hop either way, for the copper
+const famOf = (state, id) => state.species[id]?.genome?.family;
+export const isMalt = (state, it) => it?.kind === 'product' && it.product === 'dried' && !!B().brewed[famOf(state, it.species)];
+export const isPress = (state, it) => it?.kind === 'crop' && !!B().pressed[famOf(state, it.species)] && !hasBrew(state.species[it.species]?.genome);
+// Build 661: hops, or any crop bred to carry the brewing trait (it was wild hops alone, so bred hops did nothing). 696: it flavours, the crop brewed from names the drink
 export const isHops = (state, it) => it?.kind === 'crop' && hasBrew(state.species[it.species]?.genome);
+// what the crop in the tun makes: the route, the kind, and for a press its colour from the fruit's hue
+export const pressColour = (state, id) => { const sp = state.species[id], h = sp?.genome?.hue1 ?? 40, red = h < 15 || h >= 200, rose = !red && h < 32;   /* reds, blues and purples dark; oranges rosé or pink; yellows and greens white or golden */ return B().pressed[sp?.genome?.family] === 'wine' ? (red ? 'red' : rose ? 'rose' : 'white') : (red || rose ? 'pink' : 'golden'); };
+export function makingOf(state, o) {
+  const id = o?.wort?.species || o?.malt?.[0]?.species; if (!id) return null; const sp = state.species[id], fam = famOf(state, id), press = !!(o.wort ? o.wort.press : o.press);
+  const kind = press ? B().pressed[fam] || 'wine' : B().brewed[fam] || 'ale', colour = press ? pressColour(state, id) : null;
+  return { press, kind, colour, from: sp?.name || 'crop', words: `${colour ? (colour === 'rose' ? 'rosé' : colour) + ' ' : ''}${kind}, from ${sp?.name || 'a crop'}` };
+}
 // what the crop in the copper makes of the drink: the most of it names it; each counts as its worth over a wild hop's toward the bonus
 export const brewCropOf = (state, o) => { const h = (o?.hops || []).slice().sort((a, b) => b.qty - a.qty)[0]; return h ? state.species[h.species] || null : null; };
 const worthOf = (state, h) => { const sp = state.species[h.species]; return sp ? (sp.value || 0) * (1 + (h.q || 0) * CONFIG.fertiliser.qualityStarValue) : 0; };
 export const hopWorth = (state, o) => (o?.hops || []).reduce((a, h) => a + h.qty * worthOf(state, h) / B().hops.ref, 0);   /* 662: no cap */
-export const drinkKind = g => !g ? 'ale' : (g.spice || 0) >= 0.05 ? 'golden ale' : (g.heat || 0) >= B().fireHeat ? 'fire ale' : B().kinds[g.family] || 'ale';
+export const drinkKind = (g, base = 'ale') => !g ? base : (g.spice || 0) >= 0.05 ? `golden ${base}` : (g.heat || 0) >= B().fireHeat ? `fire ${base}` : base;   /* 696: the hop adds fire or gold to the kind its malt names */
 const traitWord = sp => sp?.genome?.traits?.golden ? 'Golden ' : sp?.genome?.traits?.glowing ? 'Glowing ' : '';
 const hueMix = (a, b) => { let d = b - a; if (d > 180) d -= 360; if (d < -180) d += 360; return ((a + d * 0.5) % 360 + 360) % 360; };
 const at = (state, x, y, kind) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === kind ? o : null; };
@@ -42,33 +53,36 @@ const at = (state, x, y, kind) => { const o = tileAt(state.world, x, y)?.obj; re
 // malt in by hand, water from the can
 export function tunLoad(state, x, y, slotIndex, n = Infinity) {
   const o = at(state, x, y, 'mashtun'), it = state.inventory.slots[slotIndex]; if (!o) return fail('');
-  if (!isMalt(state, it)) return fail('Malt goes in the tun: a grain dried in the dryer'); if (o.wort) return fail('Pour the wort into the copper first'); if (!inReach(state, x, y)) return fail('Too far');
-  const room = B().tun.holds - tunMalt(o); if (room <= 0) return fail(`The tun holds ${B().tun.holds} malt`);
-  const take = Math.min(n, it.qty, room); removeFromSlot(state.inventory, slotIndex, take); o.malt = o.malt || [];
+  const malt = isMalt(state, it), press = isPress(state, it); if (!malt && !press) return fail(it?.kind === 'crop' && B().brewed[famOf(state, it.species)] ? 'Dry it in the dryer first: a dried grain, root or flower is malt' : it?.kind === 'product' && B().pressed[famOf(state, it.species)] ? 'Fruit goes in fresh: the tun presses it' : 'The tun takes a dried grain, root or flower, or fresh fruit to press');
+  if (o.wort) return fail(o.wort.press ? 'Juice in it: fill a cask with a spoon of yeast' : 'Pour the wort into the copper first'); if (!inReach(state, x, y)) return fail('Too far');
+  const other = (o.malt || []).find(m => m.species !== it.species); if (other) return fail(`One crop to a tun: ${state.species[other.species]?.name || 'another'} is in it`);   /* Build 696: no mixing */
+  const room = B().tun.holds - tunMalt(o); if (room <= 0) return fail(`The tun holds ${B().tun.holds}`);
+  const take = Math.min(n, it.qty, room); removeFromSlot(state.inventory, slotIndex, take); o.malt = o.malt || []; o.press = press;
   const h = o.malt.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += take; else o.malt.push({ species: it.species, q: it.q || 0, qty: take });
-  return { ok: true, msg: '', float: `+${take} malt` };
+  return { ok: true, msg: '', float: press ? `+${take} fruit` : `+${take} malt` };
 }
 export function tunWater(state, x, y) {
   const o = at(state, x, y, 'mashtun'); if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far'); if (o.wort) return fail('Pour the wort into the copper first');
-  if ((o.water || 0) >= B().tun.water) return fail('Full of water'); if ((state.can?.water || 0) <= 0) return fail('The can is empty. Fill it at the well.');
+  if (o.press && o.malt?.length) return fail('Fruit needs no water: the tun presses it'); if ((o.water || 0) >= B().tun.water) return fail('Full of water'); if ((state.can?.water || 0) <= 0) return fail('The can is empty. Fill it at the well.');
   state.can.water--; o.water = (o.water || 0) + 1; return { ok: true, msg: '', float: 'Water in' };
 }
 // the tick: the tun mashes with power; the copper boils with power
 export function brewTick(state, dtMinutes) {
   const T = B().tun;
-  for (const { x, y, t } of tunTiles(state)) { const o = t.obj, ready = tunMalt(o) >= T.per && (o.water || 0) >= T.water; if (o.off || o.wort || !ready || !machinePowered(state, x, y)) { if (!ready) o.prog = 0; continue; }
+  for (const { x, y, t } of tunTiles(state)) { const o = t.obj, ready = tunMalt(o) >= T.per && (o.press || (o.water || 0) >= T.water); if (o.off || o.wort || !ready || !machinePowered(state, x, y)) { if (!ready) o.prog = 0; continue; }
     o.prog = (o.prog || 0) + dtMinutes; if (o.prog < T.mins) continue; o.prog = 0;
-    const lead = o.malt.slice().sort((a, b) => b.qty - a.qty)[0]; o.wort = { species: lead.species, q: Math.min(...o.malt.map(m => m.q || 0)), units: tunMalt(o) }; o.malt = []; o.water = 0; }
+    const lead = o.malt.slice().sort((a, b) => b.qty - a.qty)[0]; o.wort = { species: lead.species, q: Math.min(...o.malt.map(m => m.q || 0)), units: tunMalt(o), ...(o.press ? { press: true } : {}) }; o.malt = []; o.water = 0; o.press = false; }
   for (const { x, y, t } of copperTiles(state)) { const o = t.obj; if (o.off || !o.wort || o.done || !machinePowered(state, x, y)) continue; o.boil = (o.boil || 0) + dtMinutes; }
 }
 // the wort into the nearest copper with room
 export function tunPour(state, x, y) {
-  const o = at(state, x, y, 'mashtun'); if (!o) return fail(''); if (!o.wort) return fail('Nothing mashed yet'); if (!inReach(state, x, y)) return fail('Too far');
+  const o = at(state, x, y, 'mashtun'); if (!o) return fail(''); if (!o.wort) return fail('Nothing mashed yet'); if (o.wort.press) return fail('Juice is never boiled: a spoon of yeast fills a cask straight from the tun'); if (!inReach(state, x, y)) return fail('Too far');
   const K = copperTiles(state).map(c => ({ ...c, d: Math.hypot(c.x - x, c.y - y) })).filter(c => !c.t.obj.wort).sort((a, b) => a.d - b.d)[0]; if (!K) return fail('No copper with room: bottle what is in it first');
   Object.assign(K.t.obj, { wort: o.wort, boil: 0, hops: [], done: false }); o.wort = null; return { ok: true, msg: 'The wort is in the copper', float: 'Poured' };
 }
 export function copperHops(state, x, y, slotIndex, n = 1) {
   const o = at(state, x, y, 'copper'), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (!isHops(state, it)) return fail('Hops go in the copper, or a crop bred to carry their brewing trait'); if (!o.wort) return fail('Wort first: the tun mashes it'); if (o.done) return fail('Boiled: take the bottles'); if (!inReach(state, x, y)) return fail('Too far');
+  const other = (o.hops || []).find(h => h.species !== it.species); if (other) return fail(`One hop to a copper: ${state.species[other.species]?.name || 'another'} is in it`);   /* Build 696 */
   const room = B().copper.hops - copperHopsIn(o); if (room <= 0) return fail(`The copper takes ${B().copper.hops} hops`); const take = Math.min(n, it.qty, room); removeFromSlot(state.inventory, slotIndex, take); o.hops = o.hops || [];
   const h = o.hops.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += take; else o.hops.push({ species: it.species, q: it.q || 0, qty: take }); return { ok: true, msg: '', float: `+${take} hops` };
 }
@@ -83,9 +97,9 @@ export function copperStop(state, x, y) {
 export function aleOf(state, o) {
   const K = B().copper, w = o.wort; if (!w) return null; const sp = state.species[w.species], grain = salePrice(state, { species: w.species, q: w.q || 0, product: 'dried' }), colour = colourOf(o), strength = strengthOf(w), hops = copperHopsIn(o), word = hopWord(o);
   // Build 661: the crop in the copper: its worth toward the bonus, its family the kind, its name in the drink's, its colour in the bottle, a rare trait grade three
-  const H = brewCropOf(state, o), bred = H && H.name !== 'Hops', kindBase = drinkKind(H?.genome), rare = !!(H?.genome?.traits?.golden || H?.genome?.traits?.glowing);
+  const H = brewCropOf(state, o), bred = H && H.name !== 'Hops', kindBase = drinkKind(H?.genome, B().brewed[sp?.genome?.family] || 'ale'), rare = !!(H?.genome?.traits?.golden || H?.genome?.traits?.glowing);
   const bottles = Math.max(1, Math.round(w.units / K.perBottle)), base = grain * K.perBottle, each = r2(base * K.mult * K.strengthMult[strength] * (1 + K.hopBonus * hopWorth(state, o)) * (hops ? 1 : K.flat));
-  const kind = strength === 'strong' ? `strong ${kindBase}` : strength === 'small' ? (kindBase === 'ale' ? 'small beer' : `small ${kindBase}`) : kindBase, name = `${word} ${colour} ${bred ? traitWord(H) + H.name + ' ' : ''}${kind} of ${sp?.name || 'grain'}`;
+  const kind = strength === 'strong' ? `strong ${kindBase}` : strength === 'small' ? (kindBase === 'ale' ? 'small beer' : `light ${kindBase}`) : kindBase, name = `${word} ${colour} ${bred ? traitWord(H) + H.name + '-hopped ' : ''}${kind} of ${sp?.name || 'grain'}`;
   const [ch, cs, cl] = K.colours[colour], colours = [bred ? [hueMix(ch, H.genome.hue1 || 0), cs, cl] : [ch, cs, cl]], grade = !hops ? 1 : rare || strength === 'strong' ? 3 : 2;
   return { bottles, each, name, colours, grade, raw: r2(base), colour, strength, word, hops, brew: H?.name || null, kind: kindBase };
 }
@@ -97,6 +111,19 @@ export function copperCask(state, x, y, slotIndex) {
   const A = aleOf(state, o), cask = empties[0].t.obj; Object.assign(cask, { dish: 'ale', brewKind: A.kind, name: A.name, each: A.each, bottles: A.bottles, strength: A.strength, colour: A.colour, word: A.word, colours: A.colours, grade: A.grade, raw: A.raw, brew: A.brew, made: Math.round(state.minutes), aged: 0, shelvedAt: null, qty: 1 });
   removeFromSlot(state.inventory, slotIndex, 1);
   o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `A cask of ${A.name}: carry it to a shelf in the cave to condition`, float: 'Casked' };
+}
+// Build 696: the press. Fresh fruit pressed in the tun: a bottle is `press.per` fruit at `press.mult` of its fresh price, by strength; its colour from the fruit
+export function juiceOf(state, o) {
+  const w = o?.wort; if (!w?.press) return null; const P = B().press, K = B().copper, sp = state.species[w.species], M = makingOf(state, o), strength = strengthOf(w);
+  const fruit = salePrice(state, { kind: 'crop', species: w.species, q: w.q || 0 }), bottles = Math.max(1, Math.round(w.units / P.per)), base = fruit * P.per, each = r2(base * P.mult * K.strengthMult[strength]);
+  const rare = !!(sp?.genome?.traits?.golden || sp?.genome?.traits?.glowing), cw = M.colour === 'rose' ? 'rosé' : M.colour, lead = strength === 'strong' ? 'strong ' : strength === 'small' ? 'light ' : '';
+  return { bottles, each, name: `${lead}${cw} ${M.kind} of ${sp?.name || 'fruit'}`, colours: [P.colours[M.colour]], grade: rare || strength === 'strong' ? 3 : 2, raw: r2(base), colour: M.colour, strength, word: '', hops: 0, brew: null, kind: M.kind };
+}
+export function tunCask(state, x, y, slotIndex) {
+  const o = at(state, x, y, 'mashtun'), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (it?.kind !== 'yeast') return fail('A spoon of yeast from the crock fills a cask'); if (!o.wort?.press) return fail(o.wort ? 'Wort goes to the copper for the boil' : 'Nothing pressed yet'); if (!inReach(state, x, y)) return fail('Too far');
+  const empties = objTiles(state, 'cask').filter(q => !caskFull(q.t.obj) && inReach(state, q.x, q.y)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)); if (!empties.length) return fail('Set an empty cask down beside the tun first');
+  const A = juiceOf(state, o), cask = empties[0].t.obj; Object.assign(cask, { dish: 'ale', brewKind: A.kind, name: A.name, each: A.each, bottles: A.bottles, strength: A.strength, colour: A.colour, word: '', colours: A.colours, grade: A.grade, raw: A.raw, brew: null, made: Math.round(state.minutes), aged: 0, shelvedAt: null, qty: 1 });
+  removeFromSlot(state.inventory, slotIndex, 1); o.wort = null; return { ok: true, msg: `A cask of ${A.name}: carry it to a shelf in the cave to age`, float: 'Casked' };
 }
 export const caskDays = (state, c) => (c.aged || 0) + (c.shelvedAt != null ? (state.minutes - c.shelvedAt) / 1440 : 0);
 export const caskPeak = c => B().cask.peak[c.strength] || B().cask.peak.session;
@@ -111,7 +138,7 @@ export const caskWords = (state, c) => { const d = caskDays(state, c), P = caskP
 // off the shelf: the bottles, priced at what it conditioned to
 export function caskOff(state, c) {
   const d = caskDays(state, c), K = B().cask, word = caskStage(state, c);
-  return { kind: 'dish', dish: 'ale', name: `${c.name} (${word})`, stage: word, days: Math.floor(d), grade: d < K.flatDays ? 1 : c.grade, strength: c.strength, each: r2(caskWorth(state, c) * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: c.raw, colours: c.colours, label: labelOf(state), made: Math.round(state.minutes), qty: c.bottles };
+  return { kind: 'dish', dish: 'ale', name: `${c.name} (${word})`, ...(c.brewKind ? { brewKind: c.brewKind } : {}), stage: word, days: Math.floor(d), grade: d < K.flatDays ? 1 : c.grade, strength: c.strength, each: r2(caskWorth(state, c) * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: c.raw, colours: c.colours, label: labelOf(state), made: Math.round(state.minutes), qty: c.bottles };
 }
 // Build 657: a cask tapped where it stands, on the ground: its bottles into your pockets, the cask left empty
 export function caskBottle(state, x, y) {
