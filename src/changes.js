@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 715, lines: ["In the drink lists, everyday is a plain warm grey, not red (red read as wrong),", "and a kind you have not made yet has a dashed, faded square, so the ones you", "have made stand out"] },
   { build: 714, lines: ["Ale, root beer and mead take their malt's colour, halfway from the boil's, as", "wine takes its fruit's: a beetroot root beer goes red, a lavender mead purple.", "The drink lists show each one you have made in its own colour. Cider rarity is", "fair: a cider a wild fruit makes is everyday, one that takes a cross uncommon"] },
   { build: 713, lines: ["The drink lists are brighter: each taste, skin and aroma is a coloured name,", "the rarity colours are stronger and every cell is tinted by its rarity. The", "lists of one station are tabs along the top: wine and cider at the tun; ale,", "root beer and mead at the copper"] },
   { build: 712, lines: ["Ale, root beer and mead get kinds and rarity, like wine. The malt's taste is", "the body (malty, sweet, nutty, zesty, floral, fruity), the hop's own taste the", "aroma (herbal, citrus, tropical, floral, spicy). Rarity adds up: a body a wild", "malt has +0, a crossed one +1; herbal +0, any other aroma +1. The copper keeps", "a list of each; a crop's card shows its body or aroma; 101 has a page"] },

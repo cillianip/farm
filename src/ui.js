@@ -308,7 +308,7 @@ export class UI {
       html += `<div class="pc-row"><span>Fresh it was</span><span>${formatMoney(salePrice(s, { kind: 'crop', species: it.species, q: it.q }))} · dried ×${driedFactor(sp).toFixed(2)}</span></div>`;
       html += `<div class="pc-note">Its own line at the cart's buyer, apart from the fresh crop. Shoppers at the market ask for dried goods by name.${it.q ? ' Stars count for half once it is dried.' : ''}</div>`;
     } else if (drink) {   // Build 705 (Cillian: what a bottle's card should tell you): its age and how rare it is as two chips, how long it aged, its strength, the crop and its parents, what it pays and what it would have
-      const K = CONFIG.brew.cask, st = it.stage, P = K.peak[it.strength] || K.peak.session, stages = K.stages, at = stages.findIndex(([id]) => id === st), next = stages[at + 1], resDays = Math.round(stages[stages.length - 1][1] * P), RC = ['#8c2f39', '#3f7a1f', '#7e8893', '#a8781a', '#a8781a'];
+      const K = CONFIG.brew.cask, st = it.stage, P = K.peak[it.strength] || K.peak.session, stages = K.stages, at = stages.findIndex(([id]) => id === st), next = stages[at + 1], resDays = Math.round(stages[stages.length - 1][1] * P), RC = UI.LIST_RC;
       const chipCol = { flat: '#4d4d4d', young: '#4d4d4d', conditioned: '#3f7a1f', aged: '#2a5f9a', vintage: '#7a2a9a', reserve: '#a86a00' }[st] || '#4d4d4d';
       html += `<div class="drink-chips"><span class="age-chip${st === 'reserve' ? ' age-reserve' : ''}" style="background:${chipCol}">${st.toUpperCase()}</span>${it.style ? `<span class="rar-chip${(it.rank || 0) >= 4 ? ' rar-top' : ''}" style="border-color:${RC[it.rank || 0]};color:${RC[it.rank || 0]}">${S.WINE_RANKS[it.rank || 0].toUpperCase()} ×${CONFIG.brew.press.rankMult[it.rank || 0]}</span>` : ''}</div>`;
       if (it.days != null) html += `<div class="pc-row"><span>Aged</span><span>${it.days} ${it.days === 1 ? 'day' : 'days'}${st === 'flat' ? ' · opened flat' : st === 'reserve' ? ' · at its best' : next ? ` · ${next[0]} at ${Math.ceil(next[1] * P)}` : ''}</span></div><div class="age-bar"><b style="width:${Math.min(100, Math.round(it.days / resDays * 100))}%;background:${chipCol}"></b></div>`;
@@ -1926,11 +1926,11 @@ export class UI {
   // rows (the fruit's taste) and the columns (its skin); the ones you have casked show their bottle
   // Build 713 (Cillian: the lists looked bland): each taste, skin and aroma its own colour, as a pill; the rarity colours brighter, each cell tinted by its rarity;
   // the lists of one station as tabs along the top
-  static LIST_RC = ['#c8433f', '#3f9a2a', '#7d92a8', '#d29a14', '#d29a14'];
+  static LIST_RC = ['#8a7a62', '#3f9a2a', '#7d92a8', '#d29a14', '#d29a14'];   /* 715 (Cillian: why is it red if it is made?): everyday a plain warm grey, red read as wrong */
   static LIST_COL = { herbal: '#3e8e2e', citrus: '#d1a000', tropical: '#e0762a', floral: '#a050c0', spicy: '#d23a2a', malty: '#9a6a2a', earthy: '#7a5634', plain: '#8f8170', sweet: '#d48a12', nutty: '#a0643a', zesty: '#8fae12', fruity: '#e0762a', grassy: '#5aa02a', crisp: '#b8b012', spiced: '#d23a2a', red: '#a8263a', rose: '#e0688a', white: '#c4ae2c', golden: '#d1a000', pink: '#e682a4', dark: '#6a3a8a' };
   listPill(k, word) { return `<b class="wl-pill" style="background:${UI.LIST_COL[k] || '#8f8170'}">${word}</b>`; }
   listTabs(body, kinds, kind, open) { const t = el('div', 'st-tabs wl-tabs'); for (const k of kinds) { const b = el('button', k === kind ? 'primary small' : 'small', k[0].toUpperCase() + k.slice(1)); b.onclick = () => open(k); t.appendChild(b); } body.appendChild(t); }
-  listCell(rk, got, top) { const RC = UI.LIST_RC, c = el('div', 'wl-cell' + (got ? '' : ' off') + (top ? ' wl-top' : '')); c.style.borderColor = RC[rk]; c.style.background = `${RC[rk]}${got ? '33' : '1a'}`; return c; }
+  listCell(rk, got, top) { const RC = UI.LIST_RC, c = el('div', 'wl-cell' + (got ? '' : ' off') + (top ? ' wl-top' : '')); c.style.borderColor = RC[rk]; c.style.background = `${RC[rk]}${got ? '38' : '14'}`; return c; }
   openWineList(x, y, kind = 'wine') {   // Build 711: the cider list too, on the same lines
     if (S.BREW_KINDS.includes(kind)) return this.openBrewList(x, y, kind);   /* 712 */
     const s = this.state, P = CONFIG.brew.press, RC = UI.LIST_RC, cider = kind === 'cider';   /* 703 (Cillian: the colours, so the list is bright); 705: the foil's colours, so a rarity looks the same on the bottle, the card and the list */

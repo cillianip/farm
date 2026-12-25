@@ -5512,6 +5512,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 715: everyday is grey on the lists, not red; a kind not made yet is dashed and faded', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(ui.includes("static LIST_RC = ['#8a7a62',") && ui.includes('RC = UI.LIST_RC;\n      const chipCol'), 'the list and the card chip'); assert.ok(css.includes('.wl-cell.off { border-style: dashed; }'), 'not made, dashed');
+});
 await test('Build 714: a brewed drink takes its malt\'s colour; the lists show each made drink in its colour; a cider a wild fruit makes is everyday, one that takes a cross uncommon', async () => {
   const s = newFarm(9), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, hops = mk('hops'), beet = mk('beetroot'), lav = mk('lavender'), barley = mk('barley');
   const cop = m => ({ wort: { species: m.id, units: 14, q: 0 }, boil: 50, hops: [{ species: hops.id, q: 0, qty: 4 }], done: true }), hue = m => S.aleOf(s, cop(m)).colours[0][0];
@@ -5589,7 +5593,7 @@ await test('Build 705: ageing steps up by stage; a wine bottle\'s label is its a
   assert.equal(b.stage, 'aged'); assert.equal(b.crop, grape.id); assert.ok(!b.species, 'a bottle is never taken for a crop'); assert.ok(Math.abs(b.best - A.each * 3.4 * S.masteryMult(s, 'ale')) < 0.02, 'what it would be at reserve');
   const kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(kt.includes('wineBottleIcon(c, it?.stage, it?.rank || 0)') && kt.includes('export const FOIL_BY_RANK') && kt.includes('export const LABEL_BY_STAGE'), 'the label and the foil');
-  assert.ok(ui.includes('<div class="drink-chips">') && ui.includes("'Pressed from' : 'Brewed from'") && ui.includes('Left in the cask'), 'the card'); assert.ok(ui.includes("RC = ['#8c2f39', '#3f7a1f', '#7e8893', '#a8781a', '#a8781a'];"), 'the list in the foil\'s colours');
+  assert.ok(ui.includes('<div class="drink-chips">') && ui.includes("'Pressed from' : 'Brewed from'") && ui.includes('Left in the cask'), 'the card'); assert.ok(ui.includes("static LIST_RC = [") && ui.includes('RC = UI.LIST_RC;'), 'the list and the card share one rarity palette (713, 715)');
 });
 await test('Build 704: the OPEN sign inside its pane; a shine runs across the town\'s windows, one pane after another', async () => {
   const fs = await import('node:fs'), F = await import('../src/render/font.js'), b = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), ic = fs.readFileSync(new URL('../src/render/icestore.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
