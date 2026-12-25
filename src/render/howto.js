@@ -9,7 +9,7 @@ import { horseIcon, raceGateSprite, chestSprite, pipeSprite, pickerSprite, wellS
 import { cropSprite } from './crops.js';
 import { freightIcon } from './station.js';   // Build 379
 import { whIcon, whDeskSprite, soldTagSprite } from './warehouse.js';   // Build 424: the shop's cards
-import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon, churnSprite, butterIcon, butterPacketIcon, bpaperIcon, tunSprite, copperSprite, caskIcon, aleBottleIcon } from './kitchen.js';   /* 653: the brewery */
+import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon, churnSprite, butterIcon, butterPacketIcon, bpaperIcon, tunSprite, copperSprite, caskIcon, aleBottleIcon, drinkBottleIcon } from './kitchen.js';   /* 653: the brewery */
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
 const FONT = '"Press Start 2P", monospace';
@@ -150,7 +150,7 @@ CARDS.wine = { hand: { nodes: [
   { x: 170, y: 88, label: 'Press', art: f => tunSprite(true, false, true, f), clock: true, tip: 'Into the mash tun, dry: no water. Eight fruit or more press into juice in ninety minutes, with power. More fruit, stronger.' },
   { x: 272, y: 88, label: 'Cask', art: () => caskIcon([WINE]), add: [[yeastIcon, '']], tip: 'No copper, no boil, no hops. An empty cask beside the tun and a spoon of yeast fill it straight off. Juice is never bottled young.' },
   { x: 272, y: 166, label: 'Cave', art: () => cshelfSprite([{ look: 'cask', colour: 'stout' }, null, null]), clock: true, tip: 'On a cave shelf it ages. Cider peaks and holds; wine keeps gaining for months.' },
-  { x: 188, y: 166, label: 'Bottles', big: true, art: () => aleBottleIcon([WINE]), tip: 'Tap the cask where it stands for its bottles; the cask is yours again.' },
+  { x: 188, y: 166, label: 'Bottles', big: true, art: () => drinkBottleIcon({ brewKind: 'wine', colours: [WINE] }), tip: 'Tap the cask where it stands for its bottles; the cask is yours again.' },
   { x: 106, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van takes the bottles; the racecourse bar buys a cask whole and hands it back empty.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]] } };   /* 697: centred on the card */
 export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie'], ['butter', 'Butter'], ['cheese', 'Cheese'], ['ale', 'Ale'], ['wine', 'Wine & cider']];

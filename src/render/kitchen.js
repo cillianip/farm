@@ -417,6 +417,55 @@ export function aleBottleHeld(colours = null) {   /* Build 663: the bottle at 8 
   }, 'own');
 }
 export const BAR_ALE = [[30, 0.85, 0.45]];   // Build 663: the bar's own ale, amber, in the same bottle (the mug is gone)
+// Build 699 (Cillian, the sheet of 696/698): a bottle for each drink. Wine tall and slim in dark olive glass with a foil over
+// the cork; cider squat in clear glass that shows the drink all through, a swing top; root beer a brown longneck with a red
+// crown; mead a cream stoneware jug, dipped brown at the foot. Ale keeps its green bottle. The kind is the cask's brewKind,
+// or read off the name for bottles made before it was kept
+export const bottleKindOf = it => { const m = /\b(wine|cider|root beer|mead)\b/i.exec(it?.brewKind || it?.name || ''); return m ? m[1].toLowerCase() : 'ale'; };
+const bandOf = (P, x, y, w, h, [hh, sa, li]) => { P.rect(x, y, w, h, hsl(hh, sa, Math.min(0.5, li))); P.rect(x + 1, y, 1, h, hsl(hh, sa, Math.min(0.72, li + 0.2))); P.rect(x + w - 1, y, 1, h, hsl(hh, sa, Math.max(0.1, li - 0.08))); };
+const keyOf = (k, [h, sa, li]) => `${k}:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`;
+function wineBottleIcon(c) {
+  return sprite(keyOf('winebottle24', c), 24, 24, P => { const gl = '#26331f', hi = '#4a5e3a', sh = '#1c2717', foil = '#8c2f39', foilHi = '#b8505a';
+    P.rect(11, 2, 2, 5, foil); P.px(11, 2, foilHi); P.rect(11, 3, 1, 3, foilHi);   /* the foil over the cork */
+    P.rect(11, 7, 2, 3, gl); P.px(11, 7, hi); P.rect(10, 10, 4, 1, gl); P.rect(9, 11, 6, 10, gl); P.rect(10, 11, 1, 10, hi); P.rect(14, 11, 1, 10, sh);   /* the long neck, the slim body */
+    bandOf(P, 9, 14, 6, 5, c); }, 'own');
+}
+function ciderBottleIcon(c) {
+  return sprite(keyOf('ciderbottle24', c), 24, 24, P => { const [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.55, li)), dHi = hsl(hh, sa, Math.min(0.8, li + 0.22)), dSh = hsl(hh, sa, Math.max(0.15, li - 0.12)), rim = '#d7e3d0', wire = '#8a8f96', seal = '#c8553d';
+    P.rect(10, 4, 4, 2, seal); P.rect(10, 4, 2, 1, '#e07a5f'); P.px(9, 6, wire); P.px(14, 6, wire); P.px(9, 7, wire); P.px(14, 7, wire);   /* the swing top and its wire */
+    P.rect(10, 6, 4, 3, rim); P.rect(10, 6, 1, 3, '#f0f6ec'); P.rect(9, 9, 6, 1, rim); P.rect(7, 10, 10, 1, rim);   /* clear glass at the neck */
+    P.rect(6, 11, 12, 10, d); P.rect(7, 11, 2, 10, dHi); P.rect(17, 11, 1, 10, dSh); P.rect(6, 11, 12, 1, rim); P.rect(7, 11, 2, 1, '#f0f6ec'); }, 'own');   /* the drink all through */
+}
+function rootBottleIcon(c) {
+  return sprite(keyOf('rootbottle24', c), 24, 24, P => { const gl = '#5a3418', hi = '#8a5a30', sh = '#432612';
+    P.rect(10, 3, 4, 2, '#c8553d'); P.rect(10, 3, 2, 1, '#e07a5f'); P.rect(13, 4, 1, 1, '#9a3a2a');   /* the red crown */
+    P.rect(11, 5, 2, 2, gl); P.rect(10, 7, 4, 2, gl); P.px(10, 7, hi); P.rect(11, 9, 2, 1, gl); P.rect(9, 10, 6, 1, gl); P.rect(8, 11, 8, 10, gl); P.rect(9, 11, 1, 10, hi); P.rect(15, 11, 1, 10, sh);   /* the longneck and its bulge */
+    bandOf(P, 8, 13, 8, 5, c); }, 'own');
+}
+function meadJugIcon(c) {
+  return sprite(keyOf('meadjug24', c), 24, 24, P => { const cr = '#e0c48e', crHi = '#f1dcae', crSh = '#b99a63', br = '#7a4a26', brHi = '#9a6438', cork = '#b08050';
+    P.rect(10, 3, 4, 2, cork); P.rect(10, 3, 2, 1, '#cfa070'); P.rect(10, 5, 4, 2, cr); P.px(10, 5, crHi);   /* the cork, the neck */
+    P.rect(8, 7, 8, 1, cr); P.rect(7, 8, 10, 1, cr); P.rect(6, 9, 12, 7, cr); P.rect(7, 8, 2, 8, crHi); P.rect(17, 9, 1, 7, crSh);   /* the cream glaze */
+    P.rect(6, 16, 12, 3, br); P.rect(7, 19, 10, 2, br); P.rect(7, 16, 2, 5, brHi);   /* the dipped brown foot */
+    P.rect(18, 9, 2, 1, crSh); P.rect(19, 10, 1, 4, crSh); P.rect(18, 14, 2, 1, crSh);   /* the handle */
+    bandOf(P, 6, 12, 12, 2, c); }, 'own');
+}
+function drinkHeld(k, c) {   /* the 8 px ones for the hand and the ground: shape and glass only */
+  const key = keyOf(`drink8${k}`, c); if (cache.has(key)) return cache.get(key);
+  const [cv, ctx] = makeCanvas(8, 8), P = pixelDrawer(ctx), [hh, sa, li] = c, d = hsl(hh, sa, Math.min(0.5, li)), dHi = hsl(hh, sa, Math.min(0.72, li + 0.2));
+  if (k === 'wine') { P.rect(3, 3, 3, 4, '#26331f'); P.rect(3, 3, 1, 4, '#4a5e3a'); P.rect(3, 4, 3, 2, d); P.px(3, 4, dHi); P.px(3, 5, dHi); }
+  if (k === 'cider') { P.rect(3, 2, 2, 1, '#c8553d'); P.rect(2, 3, 4, 4, d); P.rect(2, 3, 1, 4, dHi); P.rect(2, 3, 4, 1, '#d7e3d0'); }
+  if (k === 'root beer') { P.px(4, 1, '#c8553d'); P.px(4, 2, '#5a3418'); P.rect(3, 3, 3, 4, '#5a3418'); P.rect(3, 4, 3, 2, d); P.rect(3, 3, 1, 4, '#8a5a30'); }
+  if (k === 'mead') { P.rect(3, 1, 2, 1, '#b08050'); P.rect(2, 2, 4, 3, '#e0c48e'); P.rect(2, 5, 4, 2, '#7a4a26'); P.rect(2, 4, 4, 1, d); P.px(6, 3, '#b99a63'); }
+  ownOutline(ctx, 8, 8);
+  if (k === 'wine') { P.px(4, 0, '#2a1a12'); P.px(4, 1, '#8c2f39'); P.px(4, 2, '#26331f'); }   /* the neck drawn after the outline: one pixel wide, a dark cap (Cillian: skinnier at the top) */
+  cache.set(key, cv); return cv;
+}
+export function drinkBottleIcon(it) {
+  const k = bottleKindOf(it), c = it?.colours?.[0] || [38, 0.8, 0.45];
+  return k === 'wine' ? wineBottleIcon(c) : k === 'cider' ? ciderBottleIcon(c) : k === 'root beer' ? rootBottleIcon(c) : k === 'mead' ? meadJugIcon(c) : aleBottleIcon(it?.colours);
+}
+export function drinkBottleHeld(it) { const k = bottleKindOf(it); return k === 'ale' ? aleBottleHeld(it?.colours) : drinkHeld(k, it?.colours?.[0] || [38, 0.8, 0.45]); }
 export function churnSprite(milk = false, made = false, frame = 0) {
   return sprite(`churn${milk ? 1 : 0}${made ? 1 : 0}:${frame % 4}`, 16, 24, P => {
     const w = '#9a6a3a', wl = '#c08a50', wd = '#6a4522', iron = '#4a4e58', ironHi = '#7d8494';
@@ -966,7 +1015,7 @@ export function kitchenIcon(it) {
     case 'icemachine': return square('icemachine', iceMachineSprite('mix', [340, 0.6, 0.6], 0));   // Build 450
     case 'icetruck': return iceTruckIcon();   // Build 451
     case 'cshelf': return square('cshelf', cshelfSprite(['hard', null, 'soft']));   // Build 438
-    case 'dish': return it.dish === 'ale' ? aleBottleIcon(it.colours) : it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(wheelLookOf(it)) : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours, it.tops) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours, it.tops);
+    case 'dish': return it.dish === 'ale' ? drinkBottleIcon(it) : it.dish === 'icecream' ? iceTubIcon(it.colours?.[0] || null) : it.dish === 'cheese' ? wheelIcon(wheelLookOf(it)) : it.dish === 'butter' ? butterPacketIcon() : it.dish === 'pie' ? pieSprite(it.lid, it.colours) : it.dish === 'soup' ? tubSprite(it.colours, it.tops) : it.dish && it.dish !== 'jam' ? breadSprite(it.dish, it.colours) : jarSprite(it.colours, it.tops);
     case 'jar': return jarSprite(null);
     case 'tub': return tubSprite(null);   // Build 262
     case 'blender': return blenderIcon();   // Build 266

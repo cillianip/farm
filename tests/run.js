@@ -5512,6 +5512,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 699: a bottle for each drink: wine, cider, root beer and mead have their own, read off the cask kind or an old name', async () => {
+  const fs = await import('node:fs'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8');
+  const line = kt.split('\n').find(l => l.startsWith('export const bottleKindOf')); assert.ok(line, 'the kind reader'); const kindOf = new Function(`${line.replace('export const ', 'const ')} return bottleKindOf;`)();
+  assert.equal(kindOf({ brewKind: 'wine', name: 'Red wine of Grape' }), 'wine'); assert.equal(kindOf({ brewKind: 'root beer' }), 'root beer'); assert.equal(kindOf({ name: 'Pink cider of Apple (aged)' }), 'cider', 'an old bottle by its name');
+  assert.equal(kindOf({ name: 'Bitter amber strong ale of Barley' }), 'ale'); assert.equal(kindOf({ name: 'Mead of Lavender' }), 'mead'); assert.equal(kindOf(null), 'ale');
+  assert.ok(kt.includes("case 'dish': return it.dish === 'ale' ? drinkBottleIcon(it)"), 'the pocket icon by kind'); assert.ok(hud.includes("return drinkBottleHeld(it);"), 'the hand by kind');
+  for (const k of ['winebottle24', 'ciderbottle24', 'rootbottle24', 'meadjug24']) assert.ok(kt.includes(`'${k}'`), k);
+});
 await test('Build 698: only fruit ferments, by the kitchen\'s taste; a fruity cross presses; the crop card says what it brews', async () => {
   const s = newFarm(7), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, P = id => S.isPress(s, { kind: 'crop', species: id });
   const grape = mk('grape'), cu = mk('cucumber'), lemon = mk('lemon'), pear = mk('pear'), pea = mk('pea'), nut = mk('hazelnut'), lettuce = mk('lettuce');
@@ -5731,7 +5739,7 @@ await test('Build 664: the forklift has a click target at the market square, on 
 });
 await test('Build 663: the 24-pixel bottle in dark green glass; the bar\'s ale a bottle, the mug gone; the cask\'s head painted', async () => {
   const fs = await import('node:fs'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), hud = fs.readFileSync(new URL('../src/render/hud.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
-  assert.ok(kt.includes("return sprite(`alebottle24:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 24, 24, P => {") && kt.includes("P.rect(8, 11, 8, 6, g);") && kt.includes("export function aleBottleHeld(") && hud.includes("if (sized && it.kind === 'dish' && it.dish === 'ale') return aleBottleHeld(it.colours);") && game.includes("act === 'ale' ? aleBottleHeld(BAR_ALE)") && kt.includes("export const BAR_ALE = [[30, 0.85, 0.45]];"), 'the bottle, 24 wide, a clear band');
+  assert.ok(kt.includes("return sprite(`alebottle24:${Math.round(h)}:${Math.round(sa * 100)}:${Math.round(li * 100)}`, 24, 24, P => {") && kt.includes("P.rect(8, 11, 8, 6, g);") && kt.includes("export function aleBottleHeld(") && hud.includes("if (sized && it.kind === 'dish' && it.dish === 'ale') return drinkBottleHeld(it);") && game.includes("act === 'ale' ? aleBottleHeld(BAR_ALE)") && kt.includes("export const BAR_ALE = [[30, 0.85, 0.45]];"), 'the bottle, 24 wide, a clear band');
   assert.ok(!sp.includes('export const aleIcon') && !ui.includes('aleIcon(') && !hud.includes('aleIcon(') && !game.includes('aleIcon('), 'the mug gone'); assert.ok(ui.includes("src = aleBottleIcon(BAR_ALE)") && hud.includes(": aleBottleIcon(BAR_ALE)") && game.includes("aleBottleHeld, BAR_ALE } from './render/kitchen.js'"), 'the bar\'s ale in a bottle');
   assert.ok(kt.includes('the painted head, the bung in it') && !kt.includes("P.rect(7, 7, 2, 2, bung)"), 'the cask\'s head');
   const I = await import('../src/items.js'); assert.equal(I.itemName({ kind: 'ale', qty: 1 }), 'Bottle of ale'); const s = arm(newFarm(5)); s.money = 1; const CRm = await import('../src/course.js'); assert.match(CRm.buyAle(s).msg, /A bottle of ale is \$/);
