@@ -94,19 +94,24 @@ export function copperCask(state, x, y, slotIndex) {
   const o = at(state, x, y, 'copper'), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (it?.kind !== 'yeast') return fail('A spoon of yeast from the crock fills a cask'); if (!o.wort) return fail('Nothing in it'); if (!o.done) return fail('Still on the boil: stop it first'); if (!inReach(state, x, y)) return fail('Too far');
   const empties = objTiles(state, 'cask').filter(q => !caskFull(q.t.obj) && inReach(state, q.x, q.y)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));   /* Build 657: the nearest empty cask stood within reach */
   if (!empties.length) return fail('Set an empty cask down beside the copper first');
-  const A = aleOf(state, o), cask = empties[0].t.obj; Object.assign(cask, { dish: 'ale', name: A.name, each: A.each, bottles: A.bottles, strength: A.strength, colour: A.colour, word: A.word, colours: A.colours, grade: A.grade, raw: A.raw, brew: A.brew, made: Math.round(state.minutes), aged: 0, shelvedAt: null, qty: 1 });
+  const A = aleOf(state, o), cask = empties[0].t.obj; Object.assign(cask, { dish: 'ale', brewKind: A.kind, name: A.name, each: A.each, bottles: A.bottles, strength: A.strength, colour: A.colour, word: A.word, colours: A.colours, grade: A.grade, raw: A.raw, brew: A.brew, made: Math.round(state.minutes), aged: 0, shelvedAt: null, qty: 1 });
   removeFromSlot(state.inventory, slotIndex, 1);
   o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `A cask of ${A.name}: carry it to a shelf in the cave to condition`, float: 'Casked' };
 }
 export const caskDays = (state, c) => (c.aged || 0) + (c.shelvedAt != null ? (state.minutes - c.shelvedAt) / 1440 : 0);
 export const caskPeak = c => B().cask.peak[c.strength] || B().cask.peak.session;
-export const caskMult = (state, c) => { const K = B().cask, d = caskDays(state, c); if (d < K.flatDays) return K.flatMult; return 1 + (K.peakMult - 1) * Math.min(1, d / caskPeak(c)); };
+// Build 695: ageing by kind. Wine and strong ale keep climbing past their peak, slowly, to a cap; the rest peak and hold. Every cask
+// passes the stages (young, conditioned at the peak, aged at twice it, vintage at four times, reserve at eight); for the climbers each is worth more
+export const caskClimbs = c => c.strength === 'strong' || c.brewKind === 'wine' || /\bwine\b/.test(c.name || '');
+export const caskStage = (state, c) => { const d = caskDays(state, c), r = d / caskPeak(c); let st = 'young'; for (const [id, k] of B().cask.stages) if (r >= k) st = id; return d < B().cask.flatDays ? 'flat' : st; };
+export const STAGE_TIER = { flat: 'common', young: 'common', conditioned: 'uncommon', aged: 'rare', vintage: 'epic', reserve: 'legendary' };
+export const caskMult = (state, c) => { const K = B().cask, d = caskDays(state, c), P = caskPeak(c); if (d < K.flatDays) return K.flatMult; const up = 1 + (K.peakMult - 1) * Math.min(1, d / P); return d > P && caskClimbs(c) ? Math.min(K.cap, K.peakMult + K.climb * (d - P)) : up; };
 export const caskWorth = (state, c) => r2((c.each || 0) * caskMult(state, c));   // a bottle, now
-export const caskWords = (state, c) => { const d = caskDays(state, c), P = caskPeak(c); return d < B().cask.flatDays ? 'flat, not a day in' : d >= P ? 'conditioned, at its best' : `conditioning, ${Math.ceil(P - d)} ${Math.ceil(P - d) === 1 ? 'day' : 'days'} to its best`; };
+export const caskWords = (state, c) => { const d = caskDays(state, c), P = caskPeak(c), st = caskStage(state, c), next = B().cask.stages.find(([, k]) => k * P > d); return d < B().cask.flatDays ? 'flat, not a day in' : d < P ? `conditioning, ${Math.ceil(P - d)} ${Math.ceil(P - d) === 1 ? 'day' : 'days'} to its best` : `${st}${caskClimbs(c) ? ', still gaining' : ', at its best'}${next ? `; ${next[0]} at day ${Math.ceil(next[1] * P)}` : ''}`; };
 // off the shelf: the bottles, priced at what it conditioned to
 export function caskOff(state, c) {
-  const d = caskDays(state, c), K = B().cask, word = d < K.flatDays ? 'flat' : d >= caskPeak(c) ? 'conditioned' : 'young';
-  return { kind: 'dish', dish: 'ale', name: `${c.name} (${word})`, grade: d < K.flatDays ? 1 : c.grade, strength: c.strength, each: r2(caskWorth(state, c) * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: c.raw, colours: c.colours, label: labelOf(state), made: Math.round(state.minutes), qty: c.bottles };
+  const d = caskDays(state, c), K = B().cask, word = caskStage(state, c);
+  return { kind: 'dish', dish: 'ale', name: `${c.name} (${word})`, stage: word, days: Math.floor(d), grade: d < K.flatDays ? 1 : c.grade, strength: c.strength, each: r2(caskWorth(state, c) * masteryMult(state, 'ale')), mt: masteryTier(state, 'ale'), raw: c.raw, colours: c.colours, label: labelOf(state), made: Math.round(state.minutes), qty: c.bottles };
 }
 // Build 657: a cask tapped where it stands, on the ground: its bottles into your pockets, the cask left empty
 export function caskBottle(state, x, y) {

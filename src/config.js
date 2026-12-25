@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 694,
+  build: 695,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -484,7 +484,7 @@ export const CONFIG = {
     // bonus, so a golden or a starred hop pays more (662, Cillian: no cap, so a drink of dear crops keeps up with the crops sold as they are and with cheese, which follows its milk). The crop's family names the drink (`kinds`); heat past `fireHeat` makes a fire ale; spice a golden ale
     kinds: { vine: 'ale', grain: 'ale', tree: 'cider', bush: 'cider', gourd: 'cider', root: 'root beer', flower: 'flower ale' }, fireHeat: 0.25,
     // Build 651: casks. Bottled straight from the copper an ale is green, `green` of its price. With a spoon of yeast the copper fills a cask that conditions on a cave shelf: at `peak` days by strength it is worth `peakMult`, climbing from `flatDays` on; off before that it is flat
-    cask: { name: 'Oak cask', price: 150, green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6 },
+    cask: { name: 'Oak cask', price: 150, green: 0.7, flatDays: 1, flatMult: 0.6, peak: { small: 3, session: 5, strong: 8 }, peakMult: 1.6, climb: 0.012, cap: 3, stages: [['young', 0], ['conditioned', 1], ['aged', 2], ['vintage', 4], ['reserve', 8]] },   // Build 695: wine and strong ale climb `climb` a day past the peak to `cap`; the stages by days over the peak
     // Build 652: the racecourse bar buys a cask at `bar.mult` × what its bottles are worth as it stands. Drinking: a bottle is `thirst` and `food`, and
     // `mins` of tipsy at `power` by strength, each drink adding to what is on you up to `max` (the bar's mug `mug`); past `stumbleAt` you stumble now and then
     bar: { mult: 1.15 },   /* Build 656: Cillian: 1.15 */ drink: { thirst: 35, food: 6, mins: 60, power: { small: 0.8, session: 1.2, strong: 1.8 }, mug: 1, max: 4, stumbleAt: 2, stumble: 0.06 } },

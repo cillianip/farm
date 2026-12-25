@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 695, lines: ["Casks age by kind: strong ale (and wine, to come) keeps gaining past its best", "for months, up to three times; the rest peak and hold. Every cask shows its", "stage, young, conditioned, aged, vintage, reserve, coloured like a crop's rank"] },
   { build: 694, lines: ["Riding to the market shows you on your horse, captioned as a ride; friends who", "ride show on horseback too. On a freight run everyone in the cab shows as a hat", "in its window"] },
   { build: 693, lines: ["Small touches: a harvest pops a few leaf bits, a new seedling springs up, coins", "arc into the money panel when you earn, and a crash shakes the road a moment"] },
   { build: 692, lines: ["Places have their own sound: wind that rises with the day's breeze, birdsong by", "day with a dawn chorus, crickets on warm nights, water dripping in the cave and", "the cells, steam and a chuffing engine at the station, tyres on the road"] },

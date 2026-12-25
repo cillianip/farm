@@ -5512,6 +5512,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 695: ageing by kind, the stages, the stage on the card and the bottles', async () => {
+  const S = await import('../src/sim.js'), s = S.createState(), mk = (st, d, name = 'Hoppy pale ale of Barley') => ({ strength: st, name, each: 10, aged: d, shelvedAt: null });
+  assert.equal(S.caskStage(s, mk('session', 0.5)), 'flat'); assert.equal(S.caskStage(s, mk('session', 3)), 'young'); assert.equal(S.caskStage(s, mk('session', 5)), 'conditioned'); assert.equal(S.caskStage(s, mk('session', 10)), 'aged'); assert.equal(S.caskStage(s, mk('session', 20)), 'vintage'); assert.equal(S.caskStage(s, mk('session', 40)), 'reserve');
+  assert.equal(S.caskMult(s, mk('session', 200)), 1.6, 'an ale holds'); assert.ok(S.caskMult(s, mk('strong', 40)) > 1.9 && S.caskMult(s, mk('strong', 40)) < 2.1, 'strong ale climbs'); assert.equal(S.caskMult(s, mk('strong', 400)), 3, 'to the cap'); assert.ok(S.caskClimbs({ name: 'red wine of Grape' }), 'wine climbs by its name');
+  const off = S.caskOff(s, { ...mk('strong', 70), bottles: 4, colours: [[30, 0.8, 0.4]], grade: 3, raw: 2 }); assert.ok(off.stage === 'reserve' && off.days === 70 && /\(reserve\)/.test(off.name), 'the bottles carry the stage');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('/* Build 695: the stage on the cask\'s card */') && ui.includes("/* Build 695: a drink's stage colours its name like a crop's rank */"), 'shown');
+});
 await test('Build 694: on horseback on the road cut, friends riding too, the crew in the cab', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
   assert.equal((gm.match(/horse: this\.state\.riding\?\.h \? \{ look: this\.state\.riding\.h\.look \|\| 0 \} : null/g) || []).length, 2, 'both walks know the horse');
