@@ -122,12 +122,15 @@ export function copperCask(state, x, y, slotIndex) {
   removeFromSlot(state.inventory, slotIndex, 1);
   o.wort = null; o.hops = []; o.boil = 0; o.done = false; return { ok: true, msg: `A cask of ${A.name}: carry it to a shelf in the cave to condition`, float: 'Casked' };
 }
+// Build 707 (Cillian: generated, then sorted, like everything else in the game): the drink takes its fruit's own skin colour, drawn halfway
+// to its kind's colour so a red stays a red and a rosé a rosé; a look only, the kind still comes from which band the skin falls in
+export const drinkTint = (colour, hue) => { const ref = B().press.colours[colour] || B().press.colours.red; return hue == null ? ref : [Math.round(hueMix(ref[0], hue)), ref[1], ref[2]]; };
 // Build 696: the press. Fresh fruit pressed in the tun: a bottle is `press.per` fruit at `press.mult` of its fresh price, by strength; its colour from the fruit
 export function juiceOf(state, o) {
   const w = o?.wort; if (!w?.press) return null; const P = B().press, K = B().copper, sp = state.species[w.species], M = makingOf(state, o), strength = strengthOf(w);
   const fruit = salePrice(state, { kind: 'crop', species: w.species, q: w.q || 0 }), bottles = Math.max(1, Math.round(w.units / P.per)), base = fruit * P.per, each = r2(base * P.mult * K.strengthMult[strength]);
   const rare = !!(sp?.genome?.traits?.golden || sp?.genome?.traits?.glowing), cw = M.style ? wineWords(M.style, M.colour) : M.colour, lead = strength === 'strong' ? 'strong ' : strength === 'small' ? 'light ' : '', rm = M.style ? P.rankMult[M.rank] || 1 : 1;   /* 700: a rarer wine pays more */
-  return { bottles, each: r2(each * rm), name: `${lead}${cw} ${M.kind} of ${sp?.name || 'fruit'}`, colours: [P.colours[M.colour]], grade: rare || strength === 'strong' ? 3 : 2, raw: r2(base), colour: M.colour, strength, word: '', hops: 0, brew: null, kind: M.kind, crop: w.species, units: w.units, ...(M.style ? { style: M.style, rank: M.rank } : {}) };
+  return { bottles, each: r2(each * rm), name: `${lead}${cw} ${M.kind} of ${sp?.name || 'fruit'}`, colours: [drinkTint(M.colour, sp?.genome?.hue1)], grade: rare || strength === 'strong' ? 3 : 2, raw: r2(base), colour: M.colour, strength, word: '', hops: 0, brew: null, kind: M.kind, crop: w.species, units: w.units, ...(M.style ? { style: M.style, rank: M.rank } : {}) };
 }
 export function tunCask(state, x, y, slotIndex) {
   const o = at(state, x, y, 'mashtun'), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (it?.kind !== 'yeast') return fail('A spoon of yeast from the crock fills a cask'); if (!o.wort?.press) return fail(o.wort ? 'Wort goes to the copper for the boil' : 'Nothing pressed yet'); if (!inReach(state, x, y)) return fail('Too far');

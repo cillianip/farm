@@ -5512,6 +5512,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 707: a pressed drink takes its fruit\'s own colour, halfway to its kind\'s; the kind still from the band', async () => {
+  const s = newFarm(3), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, J = sp => S.juiceOf(s, { wort: { press: true, species: sp.id, units: 12, q: 0 } }), P = CONFIG.brew.press;
+  const g = J(mk('grape')), b = J(mk('blueberry')), a = J(mk('apple')); assert.equal(g.colour, 'red'); assert.notDeepEqual(g.colours[0], P.colours.red, 'not the fixed red'); assert.equal(g.colours[0][1], P.colours.red[1]); assert.equal(g.colours[0][2], P.colours.red[2], 'its kind\'s depth');
+  assert.equal(a.colour, 'pink'); assert.equal(b.colour, 'pink'); assert.notEqual(a.colours[0][0], b.colours[0][0], 'two pink ciders, two shades'); assert.deepEqual(S.drinkTint('white', null), P.colours.white, 'no hue, the kind\'s own');
+});
 await test('Build 706: every drink shows its age: cider, root beer and mead a label in the stage\'s colours, ale a neck label past young', async () => {
   const kt = (await import('node:fs')).readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   for (const k of ['ciderbottle24:${stage}', 'rootbottle24:${stage}', 'meadjug24:${stage}']) assert.ok(kt.includes(k), k);

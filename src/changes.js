@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 707, lines: ["Wine and cider take their fruit's own colour: a purple grape pours a deeper red,", "a blueberry cider comes out plum. The kind still comes from the skin's colour."] },
   { build: 706, lines: ["Every drink shows its age now: cider, root beer and mead carry a label in the", "cask's stage colours, and an ale wears a neck label once it has aged past young."] },
   { build: 705, lines: ["Ageing pays by stage: wine and strong drinks reach 2x aged, 2.6x vintage and", "3.4x at reserve. A wine bottle's label shows its age and its foil its rarity", "(red, green, silver, gold, sealed gold); its card shows both, the days it aged,", "its strength, the crop and its parents. The wine list matches the foils."] },
   { build: 704, lines: ["The OPEN signs fit their glass. Light runs across the town's windows now and", "then: the butcher's, the ice cream shop's and along the Exchange's windows."] },
