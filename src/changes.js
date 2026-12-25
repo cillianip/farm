@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 690, lines: ["The farm moves: each day has its own breeze, stronger with rain, a gale in a", "storm. Tree crowns sway with it, grown crops lean in a wave across the field,", "smoke drifts from the chimney, and dry ground puffs dust at your feet"] },
   { build: 689, lines: ["The cells: a stone wall each side rising out of the back wall, the bars filling", "the span between, an iron bed with a pillow and a folded blanket; you sit on its", "edge and sleep under the blanket as the farm draws you; the door shuts behind", "you. The plant stands clear of the wall"] },
   { build: 688, lines: ["The police station made compact: ten rows, a three-row corridor; the wall to the", "cells with a door's opening under its lintel; the cell walls as deep as the", "cells; nothing standing on anything else"] },
   { build: 687, lines: ["The police station drawn to the exchange hall's standard: a real front desk", "with its screen and bell, the officer in uniform, the board, roster, keys, coat", "stand, radiator and kettle; three cells with bars the wall's height, a barred", "door each, a bunk with blanket and pillow; sun by day, moonlight by night"] },

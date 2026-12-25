@@ -5512,6 +5512,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 690: the day\'s wind, swaying crowns, leaning crops, chimney smoke, dust off dry ground', async () => {
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
+  for (const k of ['wind(now) { const s = this.state, wx = S.weatherToday(s)', 'this.windNow = this.wind(now);', 'sw = Math.round(Math.sin(now / 950 + x * 1.3 + y * 0.7) * this.windNow * 1.7) * u;', 'const lean = typeof stage === \'number\' && stage >= 2', '/* Build 690: chimney smoke */', '/* Build 690: dust off dry ground */', '/* Build 690: the step\'s dust, drawn just behind you */']) assert.ok(gm.includes(k), k);
+  assert.ok(!sp.includes("P.rect(66, -1, 1, 1, '#ddd');"), 'the painted smoke pixel gone');
+  const G = { state: { weather: null, minutes: 3 * 1440 }, wind: null }; const src = gm.slice(gm.indexOf('wind(now) {'), gm.indexOf('drawWalk(now) {')); assert.ok(src.length < 900, 'the wind is one small function');
+});
 await test('Build 686/687: the police station to the hall standard: depth order, the poses, the uniform, the cells as boxes, the keys, the night, the bottom line', async () => {
   const fs = await import('node:fs'), pc = fs.readFileSync(new URL('../src/render/police.js', import.meta.url), 'utf8');
   const { jailPose, ROOM, POLICE_SHEET } = await import('../src/render/police.js');

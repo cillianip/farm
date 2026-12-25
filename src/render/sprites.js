@@ -510,7 +510,6 @@ export function houseSprite(xmas = false, frame = 0) {
     P.rect(0, 48, 94, 3, trim); P.rect(0, 47, 94, 1, roofDark);                   // eave + shadow
     // chimney with smoke
     P.rect(62, 0, 10, 20, stone); P.rect(61, 0, 12, 3, stoneDark); P.rect(62, 3, 10, 1, stoneLight); P.rect(64, 0, 2, 2, '#2a2a2a'); P.px(68, 1, '#2a2a2a');
-    P.rect(66, -1, 1, 1, '#ddd');
     // windows with shutters and flower boxes
     for (const wx of [12, 60]) {
       P.rect(wx - 5, 58, 4, 18, shutter); P.rect(wx + 19, 58, 4, 18, shutter); for (let y = 60; y < 76; y += 4) { P.rect(wx - 4, y, 2, 1, shutterDark); P.rect(wx + 20, y, 2, 1, shutterDark); }
