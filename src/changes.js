@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 710, lines: ["Farm 101 has a Wine page: the 15 kinds, where the colour comes from, how rarity", "adds up, rosé by luck, and what the label and the foil on a bottle mean."] },
   { build: 709, lines: ["A wine's rarity follows a rule now: its skin (red +0, white +1, rosé +3) and its", "taste (plain or tropical +0, grassy, crisp or floral +1), added. Every crossed", "taste on a rosé is the rarest; the wine list says each step."] },
   { build: 708, lines: ["The barrow no longer gets left at the market: one a shop's door took from your", "hands comes home with you (one you let go of yourself still stays). A barrow", "already stranded there is home again."] },
   { build: 707, lines: ["Wine and cider take their fruit's own colour: a purple grape pours a deeper red,", "a blueberry cider comes out plum. The kind still comes from the skin's colour."] },

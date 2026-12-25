@@ -5512,6 +5512,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 710: Farm 101 has a Wine entry: the 15 kinds, the colour, the rarity rule, rosé by luck, the label and the foil', async () => {
+  const gd = (await import('node:fs')).readFileSync(new URL('../src/guide.js', import.meta.url), 'utf8'), line = gd.split('\n').find(l => l.includes("E('kitchen', 'Wine'")); assert.ok(line, 'the entry');
+  for (const w of ['15 kinds', 'skin (red +0, white +1, rosé +3)', 'nine times in ten', '<b>foil</b>', '<b>wine list</b>']) assert.ok(line.includes(w), w);
+});
 await test('Build 709: a wine\'s rarity is its skin\'s step and its taste\'s, added; every crossed taste on the rare skin is the rarest', async () => {
   const want = { plain: { red: 0, white: 1, rose: 3 }, tropical: { red: 0, white: 1, rose: 3 }, grassy: { red: 1, white: 2, rose: 4 }, crisp: { red: 1, white: 2, rose: 4 }, floral: { red: 1, white: 2, rose: 4 } };
   for (const st of S.WINE_STYLES) for (const c of S.WINE_COLOURS) assert.equal(S.wineRank(st, c), want[st][c], `${st} ${c}`);
