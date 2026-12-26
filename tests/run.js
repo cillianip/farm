@@ -5512,6 +5512,19 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 729: the fish market: a shed at the end of the lane past the racecourse; walk in with a tub of fish (nothing else); pallets inside, other farms\' lots in the mornings', async () => {
+  const s = newFarm(9), M = await import('../src/market.js'), FC = CONFIG.fish; assert.ok(M.MARKET.w >= 52 && M.MARKET.lane.x1 >= 50 && M.MARKET.fishmkt.x > M.MARKET.course.x + M.MARKET.course.w, 'past the racecourse');
+  assert.ok(M.walkable(M.MARKET.fishmkt.door.x, M.MARKET.fishmkt.door.y + 0.1) && !M.walkable(M.MARKET.fishmkt.x + 1, M.MARKET.fishmkt.y + 2), 'up to the bay, not through the walls');
+  s.carrying = 'thing'; s.carriedThing = S.tubOfPair(s, 'carp', 3); assert.ok(M.depart(s, 'market').ok, 'a tub of fish comes to market'); M.arrive(s, 'market');
+  assert.ok(/Fish group/.test(S.goFishMarket(s).msg), 'shut till fish open'); s.lifetime = FC.gate;
+  s.carriedThing = { kind: 'cask' }; assert.ok(/tub of fish/.test(S.goFishMarket(s).msg), 'only a tub comes in'); s.carriedThing = S.tubOfPair(s, 'carp', 4);
+  assert.ok(S.goFishMarket(s).ok && S.inFishMarket(s) && s.market.room === 'fish', 'in'); const F = S.FISHMKT;
+  assert.ok(S.fishMarketWalkable(F.foot.x, F.foot.y) && !S.fishMarketWalkable(F.palletX[2] + 1, F.rows[F.mine] + 0.4), 'walk the aisles, not over the pallets');
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 8 * 60; assert.ok(S.fishMarketBusy(s)); assert.deepEqual(S.otherLots(s), S.otherLots(s), 'the same lots all morning'); assert.equal(S.otherLots(s).length, 2);
+  s.minutes += 6 * 60; assert.ok(!S.fishMarketBusy(s), 'quiet after noon');
+  assert.ok(S.leaveFishMarket(s, { x: 46.7, y: 7.5 }).ok && s.market.room === 'square');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(gm.includes('renderFishMarket(now) {') && gm.includes("case 'fishDoor':") && gm.includes("useStairs('fishOut')"), 'drawn, a door both ways');
+});
 await test('Build 728: winter: an uncovered pond freezes (no growing, eating, breeding or netting; the cold-shy weak die now and then, carp never); reed mats over the whole pond keep it open at half growth', async () => {
   const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; w.meadow = true;
   for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
@@ -6305,7 +6318,7 @@ await test('Build 637: the feeder\'s grain comes back with it; a crate of birds 
   const r = S.useItem(s, hoe, fx, fy); assert.ok(r.ok, r.msg); assert.ok(/7 grain back/.test(r.msg), r.msg); assert.equal(s.inventory.slots.filter(i => i?.kind === 'crop' && i.species === corn.id).reduce((a, i) => a + i.qty, 0), before + 7, 'the grain in your pockets'); assert.ok(s.inventory.slots.some(i => i?.kind === 'feeder'), 'and the feeder');
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(game.includes("s.carrying === 'birds' ? (h => h && (h.kind === 'barrow' || h.kind === 'henhouse' || h.kind === 'coop') ? { ...h, label: h.kind === 'barrow' ? 'Set the crate in the barrow' : 'Let them into the coop' } : null)(this.hitTest())"), 'the crate of birds finds the barrow and the coops');
-  assert.ok(game.includes("p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' ? 'up' : 'down'"), 'facing up into the concourse');
+  assert.ok(game.includes("p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' || st.dir === 'fishIn' ? 'up' : 'down'"), 'facing up into the concourse');
 });
 await test('Build 636: the barrow and the forklift come home from the market, held or not, with what they carry; the repair', async () => {
   const M = await import('../src/market.js'), s = arm(newFarm(37)); s.minutes = 9 * 60; s.lifetime = 1e9;

@@ -13,6 +13,7 @@ import { loanRate, bankNight, creditMove, creditWord } from './bank.js';
 import { exNight, exClock } from './stocks.js';
 import * as HL from './hall.js';
 import * as BU from './butcher.js';
+import * as FM from './fishmarket.js';   // Build 729
 import * as CZ from './casino.js';
 import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
 export * from './contracts.js';   // Build 199
@@ -40,6 +41,7 @@ export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
 export * from './pond.js';   // Build 717
 export * from './fishes.js';   // Build 723
+export * from './fishmarket.js';   // Build 729
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
@@ -373,6 +375,7 @@ export function migrate(state) {
     if (room && !ok(CZ.cellarWalkable, p.x, p.y)) { p.x = CZ.CELLAR.foot.x; p.y = CZ.CELLAR.foot.y; p.sit = null; }
     else if (state.market.room === 'hall') { if (!ok(HL.hallWalkable, p.x, p.y)) { p.x = HL.HALL.foot.x; p.y = HL.HALL.foot.y; p.sit = null; } }   // Build 222
     else if (state.market.room === 'butcher') { if (!ok(BU.butcherWalkable, p.x, p.y)) { p.x = BU.BUTCHER.foot.x; p.y = BU.BUTCHER.foot.y; p.sit = null; } }   // Build 333
+    else if (state.market.room === 'fish') { if (!ok(FM.fishMarketWalkable, p.x, p.y)) { p.x = FM.FISHMKT.foot.x; p.y = FM.FISHMKT.foot.y; p.sit = null; } }   // Build 729
     else if (state.market.room === 'vault') { if (!ok(CZ.vaultWalkable, p.x, p.y)) { p.x = CZ.VAULT.foot.x; p.y = CZ.VAULT.foot.y; p.sit = null; } }   // Build 203
     else if (!room && !ok(M.walkable, p.x, p.y)) { p.x = M.MARKET.start.x; p.y = M.MARKET.start.y; p.sit = null; } }
   if (state.market) state.market.layout127 = true;

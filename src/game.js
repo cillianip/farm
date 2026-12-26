@@ -28,6 +28,8 @@ import { plinkoSprite, balloonStandSprite, eggTableSprite, cellarEntranceSprite,
 import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BU from './butcher.js';   // Build 333
+import * as FMK from './fishmarket.js';   // Build 729
+import { fmBackWall, fmShutter, fmBanner, fmTube, fmFloor, fmPallet, fmLaid, fmTag, fmStyro, fmCrates, fmBucket, fmBox, fmBell, fmShed, fmConcrete, fmPerson } from './render/fishmarket.js';   // Build 729
 import { glassSweep, butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon, meatRailSprite, sausageSprite } from './render/butcher.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
@@ -1033,6 +1035,7 @@ export class Game {
       case 'paper': { this.ui.openGazette(); return true; }   // Build 233; Build 236: the Exchange's own paper, the markets only
       case 'hallDoor': { this.useStairs('hallIn'); return true; }
       case 'butcherDoor': { this.useStairs('butcherIn'); return true; }   // Build 333
+      case 'fishDoor': { this.useStairs('fishIn'); return true; }   // Build 729
       case 'courseGate': { this.useStairs('courseIn'); return true; }   // Build 479 (484: the course is a place)
       case 'courseDesk': { this.enterCourse(); return true; }   // Build 484: the office
       case 'bookie': { if (this.coop?.visiting) { this.coop.input('open', { m: 'openBookie' }); return true; } this.ui.openBookie(); return true; }   // Build 485
@@ -1157,6 +1160,7 @@ export class Game {
     if (!plain) { const B = this.birdAtMouse(); if (B) return this.birdInfo(B); }   // Build 335
     if (!plain) { const K = this.cowAtMouse(); if (K) return this.cowInfo(K); const KH = this.horseAtMouse(); if (KH) return this.horseInfo(KH); }   // Build 360 (477: a horse's card)
     if (!plain) { const D = this.dropAtMouse(); if (D) { const mine = D.by === S.whoMark(this.state.player); return { title: `${D.item.qty > 1 ? D.item.qty + ' × ' : ''}${itemName(D.item, this.state.species)}`, sub: `On the ground${D.name ? `, dropped by ${mine ? 'you' : D.name}` : ''}. Walk over it to pick it up${mine && !D.left ? ': step away first, then come back' : ''}.` }; } }
+    if (FMK.inFishMarket(this.state)) { const F = FMK.FISHMKT; return y >= F.rows[F.mine] && y < F.rows[F.mine] + 1 && x >= 2 && x < 16.5 ? { title: 'Your pallets', sub: FMK.fishMarketBusy(this.state) ? 'The auction runs till noon.' : 'The auction runs in the mornings, five till noon.' } : y >= 3.9 && y < 7 && x >= 2 && x < 16.5 ? { title: 'Other farms\' lots', sub: 'Up for sale this morning.' } : null; }   // Build 729
     if (BU.inButcher(this.state)) return y < 5 && x >= 2 && x < 10 ? { title: 'The butcher', sub: 'Brings birds crated at your coop: buys them as they are, or cuts them for a fee.' } : null;   // Build 333
     if (HL.inHall(this.state)) return this.hallInfo(x, y);   // Build 222
     if (CZ.inVault(this.state)) return this.vaultInfo(x, y);   // Build 203
@@ -1328,7 +1332,7 @@ export class Game {
     for (let left = gap; left > 0.0001; left -= 0.1) { const dt = Math.min(0.1, left); this.realDt = dt; try { this.update(dt, now); } catch (e) { this.fault(e, 'update'); } }
     try { this.coop.tick(now, Math.min(0.1, gap)); } catch (e) { this.fault(e, 'coop'); }
   }
-  whereNow() { const s = this.state; return [CR.inCourse(s) ? 'course' : CR.inConcourse(s) ? 'concourse' : BU.inButcher(s) ? 'butcher' : HL.inHall(s) ? 'hall' : CZ.inVault(s) ? 'vault' : CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
+  whereNow() { const s = this.state; return [CR.inCourse(s) ? 'course' : CR.inConcourse(s) ? 'concourse' : BU.inButcher(s) ? 'butcher' : FMK.inFishMarket(s) ? 'fish market' : HL.inHall(s) ? 'hall' : CZ.inVault(s) ? 'vault' : CZ.inCellar(s) ? 'cellar' : s.market?.at ? 'square' : 'farm', this.ui.openPanel?.key || this.ui.openPanel?.title || '', this.action?.type || '', this.stairs ? 'stairs' : '', this.trip ? 'trip' : ''].filter(Boolean).join(' · '); }
   fault(e, where) { if (DIAG.logError(e, `${where} · ${this.whereNow()}`)) this.ui.toast('Something went wrong. Settings → Problem report has the details.'); this.action = null; }
   // F3: the frame rate and the worst frame of the last few seconds, in a corner
   perfTick(now, gap, work) {
@@ -1551,7 +1555,7 @@ export class Game {
   guestTick(dt) { this.pickTick(); this.pressTick(dt); this.actionTick(dt); this.dropAgainTick(); this.needsWords(); this.aimHit(); this.sweepTick(dt); this.forkAnimTick(dt); }
   followCam(s) {
     // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
-    const V = S.inStore(s) ? { x0: STORE.x0 - 1, y0: STORE.y0 - 1, x1: STORE.x1 + 2, y1: STORE.y0 + STORE.h + 1 } : S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : CR.inCourse(s) ? { x0: 0, y0: 0, x1: CR.COURSE.w, y1: CR.COURSE.h } : CR.inConcourse(s) ? { x0: 0, y0: -1.5, x1: CR.CONC.w, y1: CR.CONC.h } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
+    const V = S.inStore(s) ? { x0: STORE.x0 - 1, y0: STORE.y0 - 1, x1: STORE.x1 + 2, y1: STORE.y0 + STORE.h + 1 } : S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : CR.inCourse(s) ? { x0: 0, y0: 0, x1: CR.COURSE.w, y1: CR.COURSE.h } : CR.inConcourse(s) ? { x0: 0, y0: -1.5, x1: CR.CONC.w, y1: CR.CONC.h } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : FMK.inFishMarket(s) ? { x0: 0, y0: 0, x1: FMK.FISHMKT.w, y1: FMK.FISHMKT.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
   }
@@ -1580,7 +1584,7 @@ export class Game {
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
     const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk', 'cshelf'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
-    const free = CR.inCourse(this.state) ? body(CR.courseWalkable) : CR.inConcourse(this.state) ? body(CR.concWalkable) : BU.inButcher(this.state) ? body(BU.butcherWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !blk(x - rad, y - rad) && !blk(x + rad, y - rad) && !blk(x - rad, y + rad) && !blk(x + rad, y + rad);
+    const free = CR.inCourse(this.state) ? body(CR.courseWalkable) : CR.inConcourse(this.state) ? body(CR.concWalkable) : BU.inButcher(this.state) ? body(BU.butcherWalkable) : FMK.inFishMarket(this.state) ? body(FMK.fishMarketWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !blk(x - rad, y - rad) && !blk(x + rad, y - rad) && !blk(x - rad, y + rad) && !blk(x + rad, y + rad);
     if (hic) { const kx = this.hicKick * dt / CONFIG.food.quirks.hicStop; if (free(p.x + kx, p.y)) p.x += kx; this.walkT = 0; this.rollV = 0; return; }   // Build 507: the jolt, as far as the ground allows
     const x0 = p.x, y0 = p.y;
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
@@ -1591,6 +1595,8 @@ export class Game {
     else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && this.state.icecream?.store?.open && !this.stairs && Math.abs(p.x - MARKET.icestore.door.x) < 0.5 && p.y < MARKET.icestore.door.y + 0.25 && p.y > MARKET.icestore.door.y - 0.4) this.useStairs('storeIn');   // and in
     if (dy < 0 && S.inCave(this.state) && !this.stairs && Math.abs(p.x - S.caveStairs.x - 0.5) < 0.6 && p.y < CAVE.floor0 + 0.35) this.useStairs('caveUp');   // Build 435: up the cave's steps
     else if (dy > 0 && BU.inButcher(this.state) && !this.stairs && Math.abs(p.x - BU.BUTCHER.door.x) < 0.6 && p.y > BU.BUTCHER.h - 1.6) this.useStairs('butcherOut');   // Build 333: out of the butcher's door
+    else if (dy > 0 && FMK.inFishMarket(this.state) && !this.stairs && Math.abs(p.x - FMK.FISHMKT.door.x) < 1.6 && p.y > FMK.FISHMKT.h - 0.9) this.useStairs('fishOut');   // Build 729: out under the shutter
+    else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.fishmkt.door.x) < 0.7 && p.y < MARKET.fishmkt.door.y + 0.25 && p.y > MARKET.fishmkt.door.y - 0.4) this.useStairs('fishIn');   // and in through the open bay
     else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.butcher.door.x) < 0.5 && p.y < MARKET.butcher.door.y + 0.25 && p.y > MARKET.butcher.door.y - 0.4) this.useStairs('butcherIn');   // and in
     else if (dy < 0 && this.state.market?.at && this.state.market.room === 'square' && !this.stairs && Math.abs(p.x - MARKET.course.door.x) < 0.6 && p.y < MARKET.course.door.y + 0.25 && p.y > MARKET.course.door.y - 0.4) this.useStairs('courseIn');   // Build 479: the racecourse's gate (484: into the course itself)
     else if (dy > 0 && CR.inConcourse(this.state) && !this.stairs && Math.abs(p.x - CR.CONC.door.x) < 0.6 && p.y > CR.CONC.h - 1.6) this.useStairs('courseOut');   // Build 484/487: out of the stadium
@@ -2727,7 +2733,7 @@ export class Game {
       const t0 = this.stairs.t - 0.9, D = 1.9, a = t0 < 0 ? 0 : t0 < 0.4 ? t0 / 0.4 : t0 < D - 0.4 ? 1 : Math.max(0, 1 - (t0 - (D - 0.4)) / 0.5);
       if (a > 0) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
       const ca = t0 < 0.25 ? 0 : t0 < 0.55 ? (t0 - 0.25) / 0.3 : t0 < D - 0.5 ? 1 : Math.max(0, 1 - (t0 - (D - 0.5)) / 0.3);
-      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, txt = dir === 'courseIn' ? 'THE RACES' : dir === 'courseOut' ? 'THE MARKET' : dir === 'butcherIn' ? "THE BUTCHER'S" : dir === 'butcherOut' ? 'THE MARKET' : dir === 'storeIn' ? 'ICE CREAM' : dir === 'storeOut' ? 'THE MARKET' : dir === 'hallIn' ? 'THE EXCHANGE' : dir === 'hallOut' ? 'THE MARKET' : dir === 'vaultIn' ? 'THE VAULT' : dir === 'down' || dir === 'vaultOut' ? 'THE ROOT CELLAR' : dir === 'terraceUp' ? 'THE STAND' : dir === 'paddockOut' ? 'THE START' : dir === 'terraceDown' || dir === 'paddockIn' ? 'THE CONCOURSE' : 'THE MARKET', sub = dir === 'hallIn' ? 'SHARES · THE BANK · THE TREASURY' : dir === 'down' ? 'OPEN ALL HOURS' : dir === 'vaultIn' ? 'HIGH STAKES' : dir === 'terraceUp' ? 'SIT BY A ROW: E' : dir === 'paddockOut' ? 'THE WALK TO THE GATE' : '';   /* Build 530: words for the racecourse's doors (they said THE MARKET) */
+      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, txt = dir === 'courseIn' ? 'THE RACES' : dir === 'courseOut' ? 'THE MARKET' : dir === 'butcherIn' ? "THE BUTCHER'S" : dir === 'butcherOut' ? 'THE MARKET' : dir === 'fishIn' ? 'THE FISH MARKET' : dir === 'fishOut' ? 'THE MARKET' : dir === 'storeIn' ? 'ICE CREAM' : dir === 'storeOut' ? 'THE MARKET' : dir === 'hallIn' ? 'THE EXCHANGE' : dir === 'hallOut' ? 'THE MARKET' : dir === 'vaultIn' ? 'THE VAULT' : dir === 'down' || dir === 'vaultOut' ? 'THE ROOT CELLAR' : dir === 'terraceUp' ? 'THE STAND' : dir === 'paddockOut' ? 'THE START' : dir === 'terraceDown' || dir === 'paddockIn' ? 'THE CONCOURSE' : 'THE MARKET', sub = dir === 'hallIn' ? 'SHARES · THE BANK · THE TREASURY' : dir === 'down' ? 'OPEN ALL HOURS' : dir === 'vaultIn' ? 'HIGH STAKES' : dir === 'terraceUp' ? 'SIT BY A ROW: E' : dir === 'paddockOut' ? 'THE WALK TO THE GATE' : '';   /* Build 530: words for the racecourse's doors (they said THE MARKET) */
         drawText(ctx, txt, (this.vw - textWidth(txt, sc)) / 2, this.vh / 2 - 6 * sc, `rgba(246,196,83,${ca.toFixed(2)})`, sc, null);
         if (sub) drawText(ctx, sub, (this.vw - textWidth(sub, 2)) / 2, this.vh / 2 + 4 * sc, `rgba(245,230,195,${(ca * 0.8).toFixed(2)})`, 2, null); } }
     if (this.trip) { const t0 = this.trip.t, W = this.trip.walk, a = W ? (t0 < 0.35 ? t0 / 0.35 : t0 >= W - 0.45 ? Math.max(0, 1 - (t0 - (W - 0.45)) / 0.45) : this.inWatch ? 0 : 1) : t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
@@ -3173,7 +3179,7 @@ export class Game {
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.coop?.visiting && (this.state.riding || this.coop.self?.ride) && this.state.market?.at) { this.ui.toast('Get off her first: E, and she waits in the square'); return; }   // Build 701 (Cillian: into the racecourse on horseback, a guest was stuck in the middle of the square)
     if (this.coop?.visiting) { const p = this.state.player; this.ui.hideHover(); this.ui.closePanel(); p.sit = null; this.keys.clear(); this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, start: { x: p.x, y: p.y }, to: this.stairsDoor(dir), done: false, remote: true }; this.sound.play('move'); return; }   // Build 289: the host takes a guest through the door   // Build 343: the guest walks into it on their own screen first; the host is asked in the dark
-    if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir)) && !(this.state.carrying === 'thing' && S.isCask(this.state.carriedThing) && /^cave/.test(dir))) { this.ui.toast('Put down what you carry first'); return; }   /* 657: a cask goes up and down the cave's steps in your arms */
+    if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir)) && !(this.state.carrying === 'thing' && S.isCask(this.state.carriedThing) && /^cave/.test(dir)) && !(this.state.carrying === 'thing' && this.state.carriedThing?.kind === 'tub' && /^fish/.test(dir))) { this.ui.toast(/^fish/.test(dir) ? 'Only a tub of fish comes in: put that down first' : 'Put down what you carry first'); return; }   /* 729: a tub of fish into the fish market */   /* 657: a cask goes up and down the cave's steps in your arms */
     if (this.state.barrow?.held && this.state.market?.at) { this.state.barrow.held = false; this.state.barrow.doorDrop = true; }   // Build 331: the barrow waits in the square (708: the door took it, so it still comes home with you)
     if (this.state.forklift?.mounted && this.state.market?.at) { const F = this.state.forklift, p = this.state.player; F.mounted = false; F.x = p.x - 0.5; F.y = p.y - 0.5; }   // Build 474: so does the forklift
     if (this.state.riding && this.state.market?.at) { const s0 = this.state, r = S.dismountHorse(s0); if (r.ok) this.addFloat(r.float, s0.player.x, s0.player.y - 1.2, '#f6c453'); }   // Build 666: and a horse: she waits by the door
@@ -3190,7 +3196,7 @@ export class Game {
     if (dir === 'caveDown') { const K = this.state.cave; return { x: K.site.x + 0.5, y: K.site.y + 0.45 }; } if (dir === 'caveUp') return { x: S.caveStairs.x + 0.5, y: CAVE.floor0 - 0.2 };   // Build 435
     if (dir === 'courseIn') return { x: MARKET.course.door.x, y: MARKET.course.door.y - 0.5 }; if (dir === 'courseOut') return CR.CONC.door;   // Build 484 (487: the concourse inside the stadium)
     if (dir === 'terraceUp') return CR.CONC.up; if (dir === 'paddockOut') return CR.CONC.padDoor; if (dir === 'terraceDown') return CR.COURSE.door; if (dir === 'paddockIn') return CR.COURSE.padIn;   // Build 487: out onto the terrace, or to the paddock, and back in
-    return dir === 'butcherIn' ? { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.5 } : dir === 'butcherOut' ? BU.BUTCHER.door : dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
+    return dir === 'butcherIn' ? { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.5 } : dir === 'butcherOut' ? BU.BUTCHER.door : dir === 'fishIn' ? { x: MARKET.fishmkt.door.x, y: MARKET.fishmkt.door.y - 0.5 } : dir === 'fishOut' ? FMK.FISHMKT.door : dir === 'hallIn' ? { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.5 } : dir === 'hallOut' ? HL.HALL.door : dir === 'down' ? MARKET.cellar.door : dir === 'vaultIn' ? CZ.CELLAR_VAULT_DOOR.at : dir === 'vaultOut' ? CZ.VAULT.door : CZ.CELLAR.door;
   }
   // Build 289: through a door: the place changes, and where you come out (for the stairs' walk, and for a guest straight away)
   stairsChange(dir) {
@@ -3199,8 +3205,8 @@ export class Game {
     if (dir === 'storeOut') return { r: S.leaveStore(this.state, { x: MARKET.icestore.door.x, y: MARKET.icestore.door.y - 0.3 }), to: MARKET.icestore.out };
     if (dir === 'courseIn') return { r: CR.goConcourse(this.state), to: CR.CONC.foot }; if (dir === 'courseOut') return { r: CR.leaveConcourse(this.state, { x: MARKET.course.door.x, y: MARKET.course.door.y - 0.3 }), to: MARKET.course.out };   // Build 484/487
     if (dir === 'terraceUp') return { r: CR.toTerrace(this.state), to: CR.COURSE.foot }; if (dir === 'paddockOut') return { r: CR.toTerrace(this.state, true), to: CR.COURSE.padFoot }; if (dir === 'terraceDown') return { r: CR.backInside(this.state), to: CR.CONC.upFoot }; if (dir === 'paddockIn') return { r: CR.backInside(this.state, true), to: CR.CONC.padFoot };   // Build 487
-    const s = this.state, r = dir === 'butcherIn' ? BU.goButcher(s) : dir === 'butcherOut' ? BU.leaveButcher(s, { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.3 }) : dir === 'hallIn' ? HL.goHall(s) : dir === 'hallOut' ? HL.leaveHall(s, { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.3 }) : dir === 'down' ? CZ.goDown(s) : dir === 'vaultIn' ? CZ.goVault(s) : dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door);
-    return { r, to: dir === 'butcherIn' ? BU.BUTCHER.foot : dir === 'butcherOut' ? MARKET.butcher.out : dir === 'hallIn' ? HL.HALL.foot : dir === 'hallOut' ? MARKET.exchange.out : dir === 'down' ? CZ.CELLAR.foot : dir === 'vaultIn' ? CZ.VAULT.foot : dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out };
+    const s = this.state, r = dir === 'butcherIn' ? BU.goButcher(s) : dir === 'butcherOut' ? BU.leaveButcher(s, { x: MARKET.butcher.door.x, y: MARKET.butcher.door.y - 0.3 }) : dir === 'fishIn' ? FMK.goFishMarket(s) : dir === 'fishOut' ? FMK.leaveFishMarket(s, { x: MARKET.fishmkt.door.x, y: MARKET.fishmkt.door.y - 0.3 }) : dir === 'hallIn' ? HL.goHall(s) : dir === 'hallOut' ? HL.leaveHall(s, { x: MARKET.exchange.door.x, y: MARKET.exchange.door.y - 0.3 }) : dir === 'down' ? CZ.goDown(s) : dir === 'vaultIn' ? CZ.goVault(s) : dir === 'vaultOut' ? CZ.leaveVault(s) : CZ.goUp(s, MARKET.cellar.door);
+    return { r, to: dir === 'butcherIn' ? BU.BUTCHER.foot : dir === 'butcherOut' ? MARKET.butcher.out : dir === 'fishIn' ? FMK.FISHMKT.foot : dir === 'fishOut' ? MARKET.fishmkt.out : dir === 'hallIn' ? HL.HALL.foot : dir === 'hallOut' ? MARKET.exchange.out : dir === 'down' ? CZ.CELLAR.foot : dir === 'vaultIn' ? CZ.VAULT.foot : dir === 'vaultOut' ? CZ.CELLAR_VAULT_DOOR.out : MARKET.cellar.out };
   }
   // a guest at a door, on the host, as them: shut or not, then in (no walk: their screen fades on its own)
   guestStairs(dir) {
@@ -3213,7 +3219,7 @@ export class Game {
   updateStairs(dt) {
     const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9; st.t += dt;
     const ease = k => k * k * (3 - 2 * k);
-    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' || st.dir === 'butcherOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
+    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' || st.dir === 'butcherOut' || st.dir === 'fishOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
     if (st.remote && !st.done && st.t >= IN + 0.4) { st.done = true; st.asked = st.t; this.coop.input('stairs', { dir: st.dir }); }   // Build 343: a guest: the host is asked now, in the dark
     if (st.remote && !st.landed) {   // hold the dark until the host has moved them; refused or lost: back out where they were
       if (st.t > IN + DARK - 0.05) st.t = IN + DARK - 0.05; this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 };
@@ -3225,7 +3231,7 @@ export class Game {
       st.from = { x: p.x, y: p.y }; st.to = to;
     }
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
-    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' ? 'up' : 'down'; this.moving = f < 1;   /* Build 637: into the concourse you walk up from its door, so you face up. Cillian: a force pulled you backwards */ this.walkT = (this.walkT || 0) + dt;
+    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' || st.dir === 'fishIn' ? 'up' : 'down'; this.moving = f < 1;   /* Build 637: into the concourse you walk up from its door, so you face up. Cillian: a force pulled you backwards */ this.walkT = (this.walkT || 0) + dt;
     this.playerFx = { scale: 0.55 + 0.45 * e, dark: 0.7 * (1 - e) };
     if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; if (!st.remote) this.save(); if (st.msg) this.ui.toastRes(st); if (!st.remote && !this.coop?.visiting && CR.inConcourse(this.state)) this.startPodium(RA.pendingCup(this.state)); }   /* Build 542: a Cup waiting is presented on coming in */
   }
@@ -3251,6 +3257,7 @@ export class Game {
     if (CR.inConcourse(s)) return this.concInteractables();   // Build 487
     if (BU.inButcher(s)) { const Bc = BU.BUTCHER.counter; return [{ kind: 'butcher', near: { x: Bc.x, y: Bc.y, w: Bc.w, h: 2 }, rect: [Bc.x * 16, (Bc.y + 1) * 16 - 26, Bc.w * 16, 26], label: 'The butcher  (E: open)' }]; }   // Build 333
     { const Cd = MARKET.course.door; out.push({ kind: 'courseGate', near: { x: Cd.x - 0.6, y: Cd.y - 0.5, w: 1.2, h: 1.5 }, rect: [Math.round((Cd.x - 1.1) * 16), Math.round(Cd.y * 16) - 30, 36, 30], label: 'The racecourse: walk in  (the stand, the tote, the entries)' }); }   // Build 479 (509: says what is inside)
+    { const Fd = MARKET.fishmkt; out.push({ kind: 'fishDoor', near: { x: Fd.door.x - 0.7, y: Fd.door.y - 0.5, w: 1.4, h: 1.5 }, rect: [Math.round((Fd.door.x - 0.95) * 16), Math.round((Fd.y + Fd.h) * 16 - 36), 30, 34], label: 'The fish market  (walk in)' }); }   // Build 729
     { const Bd = MARKET.butcher; out.push({ kind: 'butcherDoor', near: { x: Bd.door.x - 0.5, y: Bd.door.y - 0.5, w: 1, h: 1.5 }, rect: [Math.round((Bd.door.x - 0.6) * 16), Math.round((Bd.y + Bd.h) * 16 - 40), 20, 38], label: "The butcher's  (walk in)" }); }
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     if (forkHere(s)) out.push(this.forkHit(s));   // Build 664
@@ -3468,6 +3475,35 @@ export class Game {
     out.push({ kind: 'snacks', ...box(C1.bar), label: 'The bar  (E)' });   // Build 499
     return out;
   }
+  // Build 729: the fish market inside (mocked from Cillian's photos and agreed 26 Dec): a pale back wall with pipes, two yellow shutters down,
+  // the banner, tube lights; a wet concrete floor with yellow walkway lines and a drain; three rows of pallets, the back two other farms'
+  // lots this morning, the front row yours; in the mornings the buyers walk the rows and the auctioneer stands on his box with his bell
+  renderFishMarket(now) {
+    const ctx = this.ctx, s = this.state, u = CONFIG.scale, F = FMK.FISHMKT, W = F.w, Hh = F.h, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y), busy = FMK.fishMarketBusy(s);
+    const X = x => x * T - cx, Y = y => y * T - cy, img = (im, x, y) => ctx.drawImage(im, Math.round(x), Math.round(y), im.width * u, im.height * u), fill = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    fill(0, 0, this.vw, this.vh, '#16120e');
+    img(fmBackWall(W - 2), X(1), Y(0)); img(fmFloor(W - 2, Hh - 4), X(1), Y(3)); fill(X(1), Y(3), (W - 2) * T, 3 * u, 'rgba(0,0,0,0.22)');
+    img(fmShutter(false), X(2), Y(0) + 4 * u); img(fmShutter(false), X(15.2), Y(0) + 4 * u); img(fmBanner('TREAT THE FISH WITH CARE', 120), X(10) - 60 * u, Y(0) + 12 * u); img(fmTube(), X(5.2), Y(0) + 9 * u); img(fmTube(), X(13.4), Y(0) + 9 * u);
+    for (const ry of F.rows) fill(X(1.6), Y(ry) - 2 * u, 15.6 * T, 1.25 * T, 'rgba(70,84,100,0.28)');
+    fill(X(1), Y(9.75), (W - 2) * T, u, '#d8a42e'); fill(X(1), Y(3.55), (W - 2) * T, u, '#d8a42e');
+    fill(X(1), Y(10.5), (W - 2) * T, 3 * u, '#3a3e44'); for (let x = 0; x < (W - 2) * 16; x += 3) fill(X(1) + x * u, Y(10.5) + u, u, u, '#25282c');
+    fill(X(0), Y(0), T, Hh * T, '#2a2420'); fill(X(W - 1), Y(0), T, Hh * T, '#2a2420'); fill(X(0), Y(Hh - 1), W * T, T, '#2a2420');
+    fill(X(8), Y(Hh - 1), 4 * T, T, '#cfdcc0'); fill(X(8), Y(Hh - 1), 4 * T, 2 * u, '#8a8a84'); fill(X(7.85), Y(Hh - 1), 0.15 * T, T, '#6a6a66'); fill(X(12), Y(Hh - 1), 0.15 * T, T, '#6a6a66');
+    for (const [k, a] of [[2.2, 0.05], [1.6, 0.06], [1.0, 0.07]]) fill(X(9 - k), Y(Hh - 1) - k * T * 0.6, (2 + k) * T, k * T * 0.6, `rgba(255,250,220,${a})`);
+    const D = [], lots = busy ? FMK.otherLots(s) : [[], []], pal = fmPallet();
+    const person = (k, x, y, dir, lift = 0, extra) => D.push({ y, draw: () => { const im = fmPerson(k, dir, 0); fill(X(x) - 5 * u, Y(y) + 2 * u, 10 * u, 2 * u, 'rgba(0,0,0,0.22)'); const top = Math.round(Y(y)) - im.height * u + 3 * u - lift * u; ctx.drawImage(im, Math.round(X(x) - T / 2), top, im.width * u, im.height * u); if (extra) extra(X(x), top); } });
+    F.rows.forEach((ry, r) => F.palletX.forEach((px, i) => { const k = r < 2 ? lots[r]?.[i] : null; D.push({ y: ry + 0.6, draw: () => { img(pal, X(px), Y(ry)); if (k) { const f = fmLaid(k, i + r * 10 + 1, (i + r) % 2 === 1); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(false), X(px) + 25 * u, Y(ry) + 3 * u); } } }); }));
+    D.push({ y: F.box.y, draw: () => img(fmBox(), X(F.box.x - 0.45) - u, Y(F.box.y) - 6 * u) });
+    D.push({ y: 3.7, draw: () => { const st = fmStyro(3); img(st, X(17.2), Y(3.7) - st.height * u); const bc = fmCrates(2); img(bc, X(1.3), Y(3.7) - bc.height * u); } });
+    D.push({ y: 5.6, draw: () => img(fmBucket(), X(1.3), Y(5.6) - 11 * u) }); D.push({ y: 10.1, draw: () => img(fmBucket(), X(17.8), Y(10.1) - 11 * u) });
+    if (busy) { person('auction', F.box.x, F.box.y, 'right', 6);
+      person('buyerB', 12.4, 5.5, 'down'); person('buyerA', 15.6, 5.45, 'left'); person('buyerD', 5.6, 7.5, 'down'); person('buyerE', 9.2, 5.45, 'down'); person('porter', 17.6, 7.2, 'down', 0, (x, top) => img(fmStyro(1), x - 9 * u, top + 11 * u)); }
+    const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, D);
+    this.pushOthers(ctx, s, cx, cy, now, D);
+    D.sort((a, b) => a.y - b.y); for (const d of D) d.draw();
+    if (this.hit && this.mouse.inside && !this.ui.openPanel) this.outlineHit(ctx, this.hit, cx, cy, now);
+    this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: Hh });
+  }
   renderButcher(now) {
     const ctx = this.ctx, s = this.state, u = CONFIG.scale, B = BU.BUTCHER, W = B.w, Hh = B.h, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
     const X = x => x * T - cx, Y = y => y * T - cy, img = (im, x, y, w = im.width, h = im.height) => ctx.drawImage(im, Math.round(x), Math.round(y), w * u, h * u);
@@ -3496,6 +3532,7 @@ export class Game {
     if (CR.inCourse(this.state)) return this.renderCourse(now);   // Build 484
     if (CR.inConcourse(this.state)) return this.renderConcourse(now);   // Build 487
     if (BU.inButcher(this.state)) return this.renderButcher(now);   // Build 333
+    if (FMK.inFishMarket(this.state)) return this.renderFishMarket(now);   // Build 729
     if (HL.inHall(this.state)) return this.renderHall(now);   // Build 222
     if (CZ.inVault(this.state)) return this.renderVault(now);   // Build 203
     if (CZ.inCellar(this.state)) return this.renderCellar(now);
@@ -3536,6 +3573,9 @@ export class Game {
       else drawables.push({ y: d.y + 1, draw: () => { if (!shut) { ctx.drawImage(keeper, sx + 8 * u, sy + 4 * u, T, PLAYER_H * u); if (xm) ctx.drawImage(santaHatSprite(), sx + 12 * u, sy + 5 * u, 8 * u, 6 * u); } ctx.drawImage(stallSprite(d.variant, xm), sx, sy, 32 * u, 28 * u); if (shut) this.tarp(ctx, sx, sy, u); else setOut(19); } });   // the keeper behind the counter, under the awning
     }
     { const Cs = MARKET.course; drawables.push({ y: Cs.y + Cs.h + 0.01, draw: () => { const x0 = Math.round(Cs.x * T - cx), y0 = Math.round((Cs.y + Cs.h) * T - cy) - 80 * u; ctx.drawImage(stadiumFrontSprite(/^course/.test(this.stairs?.dir || '')), x0, y0, 112 * u, 80 * u); if (RDR.nightAlpha(S.hourOf(s)) < 0.3) [10, 30, 70, 90].forEach((ax, k) => glassSweep(ctx, x0 + (ax + 2) * u, y0 + 42 * u, 8, 26, u, now, 8800, 520, 2400 - k * 300));   /* 716: and along the racecourse's arches, by day */ const w = 'THE RACECOURSE', f = Math.max(1, u - 1); drawText(ctx, w, x0 + 56 * u - Math.round(textWidth(w, f) / 2), y0 + 28 * u, '#2b2420', f); } }); }   // Build 479: the racecourse (487: its stadium front, the name across it)
+    { const Fm = MARKET.fishmkt; for (let x = Math.floor(Fm.x); x < Fm.x + Fm.w; x++) for (const y of [7, 8]) ctx.drawImage(fmConcrete((x * 3 + y) % 4), x * T - cx, y * T - cy, T, T);   // Build 729: the fish market's shed, its concrete apron, crates and boxes by the bays
+      drawables.push({ y: Fm.y + Fm.h, draw: () => { const sh = fmShed(); ctx.drawImage(sh, Math.round(Fm.x * T - cx), Math.round((Fm.y + Fm.h) * T - cy) - 76 * u, sh.width * u, sh.height * u); } });
+      const st = fmStyro(3), bc = fmCrates(2), bk = fmBucket(); drawables.push({ y: 8.4, draw: () => ctx.drawImage(bc, Math.round(42.6 * T - cx), Math.round(8.4 * T - cy) - bc.height * u, bc.width * u, bc.height * u) }); drawables.push({ y: 8.5, draw: () => ctx.drawImage(st, Math.round(50.0 * T - cx), Math.round(8.5 * T - cy) - st.height * u, st.width * u, st.height * u) }); drawables.push({ y: 8.6, draw: () => ctx.drawImage(bk, Math.round(44.6 * T - cx), Math.round(8.6 * T - cy) - 11 * u, bk.width * u, bk.height * u) }); }
     { const Bd = MARKET.butcher, open = /^butcher/.test(this.stairs?.dir || ''), Ls = MARKET.laneSign; drawables.push({ y: Bd.y + Bd.h, draw: () => { const bx = Bd.x * T - cx, by = (Bd.y + Bd.h) * T - cy - 72 * u; ctx.drawImage(butcherFrontSprite(open), bx, by, 80 * u, 72 * u); glassSweep(ctx, bx + 6 * u, by + 28 * u, 40, 23, u, now); if (!open) glassSweep(ctx, bx + 55 * u, by + 29 * u, 17, 14, u, now, 6500, 450, -900); } })   /* 701: the light runs across the glass now and then */; drawables.push({ y: Ls.y + 1, draw: () => ctx.drawImage(roadSignSprite('BUTCHER'), Ls.x * T - cx - 10 * u, (Ls.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }   // Build 333: the butcher's, down the lane, and a sign at the gap
     if (s.icecream?.truck) { const K = MARKET.icetruck, open = M.marketOpen(s), you = S.atTruck(s, MARKET), selling = open && (s.icecream.server || you), q = selling ? Math.min(3, 1 + Math.floor(S.customersPerDay(s, !!S.weatherToday(s)?.rain, S.seasonIndex(s), !!S.weatherToday(s)?.heat) / 25)) : 0;   // Build 451: the ice cream truck, a little queue at its hatch while it sells
       drawables.push({ y: K.y + K.h, draw: () => ctx.drawImage(iceTruckSprite(open, open && !!s.icecream.server, 0), Math.round(K.x * T - cx), Math.round((K.y + K.h) * T - cy - 44 * u), 64 * u, 44 * u) });
