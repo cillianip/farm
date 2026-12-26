@@ -101,7 +101,9 @@ export function decorSprite(kind, v = 0, season = 1) {
 export function bigOakSprite(season = 1) {
   return sprite(`bigOak${season}`, 48, 60, P => {
     const T0 = TREE_LEAVES[season] || TREE_LEAVES[1], [leaf, leafDark, leafLight] = T0[1], deep = T0[3], r = makeRng(1700);
-    P.rect(20, 34, 9, 26, PAL.wood); P.rect(25, 34, 4, 26, PAL.woodDark); P.rect(14, 55, 7, 5, PAL.wood); P.rect(29, 56, 6, 4, PAL.woodDark); P.px(22, 40, PAL.woodLight); P.px(23, 47, PAL.woodLight);   // trunk and roots
+    P.rect(13, 58, 23, 2, 'rgba(30,20,10,0.22)');   // Build 720: its shadow on the grass
+    for (let k = 0; k < 26; k++) { const y = 34 + k, flare = k < 18 ? 0 : Math.round((k - 17) * (k - 17) * 0.13), l = 20 - flare, r2 = 29 + Math.round(flare * 0.8); P.rect(l, y, 25 - l, 1, PAL.wood); P.rect(25, y, r2 - 25, 1, PAL.woodDark); }   // the trunk, flaring into its roots (720: no flat blocks)
+    P.px(15, 58, PAL.woodDark); P.px(33, 58, PAL.woodDark); P.rect(18, 59, 2, 1, PAL.wood); P.rect(30, 59, 2, 1, PAL.woodDark); P.px(22, 40, PAL.woodLight); P.px(23, 47, PAL.woodLight); P.px(21, 52, PAL.woodLight);
     P.rect(12, 30, 10, 3, PAL.woodDark); P.rect(28, 28, 10, 3, PAL.woodDark);                                                                                                      // two great limbs
     for (const [x, y, rad, c] of [[24, 24, 20, deep], [24, 21, 20, leafDark], [10, 26, 10, leafDark], [38, 25, 10, leafDark], [24, 19, 17, leaf], [10, 23, 8, leaf], [38, 22, 8, leaf], [22, 10, 10, leaf], [18, 14, 9, leafLight], [30, 9, 6, leafLight]]) P.disc(x, y, rad, c);
     for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = 6 + r() * 14; P.px(24 + Math.cos(a) * d, 20 + Math.sin(a) * d * 0.8, r() < 0.5 ? leafDark : leaf); }

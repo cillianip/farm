@@ -83,7 +83,8 @@ export const MOVABLE = ['rackHoe', 'rackCan', 'seedrack', 'bench', 'compost'];  
 // The yard: a cleared rectangle holding the house, racks and well (the farm chunks clear their own tiles).
 export const YARD = { x0: 24, y0: 14, x1: 35, y1: 21 };
 export const MEADOW = { x0: 8, x1: 23, y0: 11, y1: 21 };   // Build 717: the water meadow, west of the house and above the westward plots, forest till it is bought
-export const inMeadow = (x, y) => x >= MEADOW.x0 && x <= MEADOW.x1 && y >= MEADOW.y0 && y <= MEADOW.y1;   // row 21 joins the yard to the first plots
+export const inMeadow = (x, y) => x >= MEADOW.x0 && x <= MEADOW.x1 && y >= MEADOW.y0 && y <= MEADOW.y1;
+export const inOakGround = (x, y) => x >= 22 && x <= 23 && y >= 15 && y <= 19;   // Build 720: the old oak's ground (render/decor.js oakTile): it stays when the meadow is cleared, and nothing is built under it   // row 21 joins the yard to the first plots
 // The cart track: the dirt road the delivery cart comes up at night, from the crate out into the forest. Two rows: the
 // lower row sits under the canopy of the trees below it, so the upper row stays visible. Track tiles are cleared,
 // walkable (it is a road) and never tilled. It dead-ends in the trees for now; it is where the outside world arrives.
@@ -127,7 +128,7 @@ export function isCleared(world, x, y) {
   if (world.vanyard && inVanYard(x, y)) return true;   // Build 277: the van's yard, when the kitchen comes
   if (world.warehouse && inWhGround(x, y)) return true;   // Build 397: the warehouse's ground
   if (world.coldroom && inRect(WH_COLD_GROUND, x, y)) return true;   // Build 403: and the cold room's
-  if (world.meadow && inMeadow(x, y)) return true;   // Build 717: the water meadow, once bought
+  if (world.meadow && inMeadow(x, y)) return !inOakGround(x, y);   // Build 717: the water meadow, once bought (720: all but the old oak's ground)
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }

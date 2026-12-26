@@ -5512,6 +5512,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 720: pond polish: the old oak keeps its ground in the meadow, one message for the plan, the drain set into the edge with a weir, the inlet reaching out over the water, the water high on the wall when full', async () => {
+  const s = newFarm(5), W = await import('../src/world.js'), w = s.world; w.meadow = true;
+  assert.ok(W.inOakGround(22, 17) && !W.isCleared(w, 22, 17) && W.isCleared(w, 20, 17), 'the oak keeps its ground; the meadow round it is cleared'); assert.equal(S.pondMarkWhy(s, 22, 17), 'The old oak stands there');
+  w.tiles[16 * w.w + 21].t = 'pond'; assert.equal(S.drainWhy(s, 22, 16), 'The old oak stands there');
+  const R = await import('../src/render/pond.js'); assert.ok(R.inletNose && R.drainWeir, 'the nose and the weir drawn');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), rp = fs.readFileSync(new URL('../src/render/pond.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
+  assert.ok(!gm.includes("Click open grass to mark the pond\\'s shape. Enter digs it tonight; Esc stops."), 'no toast under the banner'); assert.ok(gm.includes('inletNose(d, wc, pour, fr4)') && gm.includes('drainWeir(side[3], wc, fl, fr)'), 'drawn in the world');
+  assert.ok(rp.includes('fr = wet ? Math.max(2, 5 - wet.f) : 5'), 'the fuller, the less wall'); assert.ok(sp.includes('the trunk, flaring into its roots (720: no flat blocks)'), 'the oak\'s roots');
+});
 await test('Build 719: the loop: an overflowing drain feeds its pipe; through a filter and a pump back to an inlet the pond reuses its own water, free and clean; unfiltered, it comes back murky', async () => {
   const s = newFarm(13), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; s.world.meadow = true;
   for (let y = 13; y < 16; y++) for (let x = 10; x < 14; x++) T(x, y).t = 'pond';
@@ -5546,7 +5555,7 @@ await test('Build 718: pond water: a fed pipe against a pond fills it, the float
   T(14, 13).t = 'pond'; T(14, 14).t = 'pond'; const big = S.pondWater(s, S.pondsOf(s)[0]); assert.ok(big.fill < 1 && big.n === 14, 'made bigger, the level falls'); tick(1); assert.ok(S.pondsOf(s)[0].tiles.every(i => w.tiles[i].pw === w.tiles[S.pondsOf(s)[0].tiles[0]].pw), 'shared evenly');
   const CT = await import('../src/catalog.js'); s.lifetime = FC.gate; assert.ok(CT.catalog(s).find(i => i.id === 'drain' && !i.blocked), 'the drain in the Fish group');
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), rp = fs.readFileSync(new URL('../src/render/pond.js', import.meta.url), 'utf8');
-  assert.ok(gm.includes('pondPouring(x, y)') && gm.includes('inletSpout(d)') && gm.includes('drainSprite(fl, fr)') && gm.includes("S.clarityWord(Wt.clarity)"), 'drawn: the water, the inlet, the drain; the card'); assert.ok(rp.includes('export const waterCol') && rp.includes('export function inletRipple'));
+  assert.ok(gm.includes('pondPouring(x, y)') && gm.includes('inletSpout(d)') && gm.includes('drainSprite(side[2], fl, fr)') /* 720: by side */ && gm.includes("S.clarityWord(Wt.clarity)"), 'drawn: the water, the inlet, the drain; the card'); assert.ok(rp.includes('export const waterCol') && rp.includes('export function inletRipple'));
 });
 await test('Build 717: fish, build one: the Fish group at $5M sold, the water meadow, Pond plan marks a connected shape, paid by the tile, dug and lined overnight', async () => {
   const s = newFarm(11), W = await import('../src/world.js'), CT = await import('../src/catalog.js'), w = s.world, FC = CONFIG.fish;

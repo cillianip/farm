@@ -3,7 +3,7 @@
 // their pumps and pipes, never beds, so it is no cheap land. Pond plan: click open grass to mark the shape you want, Enter digs it,
 // paid by the tile; overnight the hole is dug and lined, the stone lip drawn round it. Water (build two) and fish (build three) come after.
 import { CONFIG } from './config.js';
-import { tileAt, isOwnedFarmland, inMeadow } from './world.js';
+import { tileAt, isOwnedFarmland, inMeadow, inOakGround } from './world.js';
 import { formatMoney } from './economy.js';
 import { pipeFed, L_PER_POUR, weatherToday, pressure } from './sim.js';   // Build 718 (used at run time only, so the circle with sim.js is safe)
 
@@ -18,6 +18,7 @@ export function pondMarkWhy(state, x, y) {
   const w = state.world, t = tileAt(w, x, y); if (!t) return 'Not here';
   if (isPondTile(t)) return 'That is pond already';
   if (t.t !== 'grass') return 'Ponds go on open grass';
+  if (inOakGround(x, y)) return 'The old oak stands there';   /* 720 */
   if (!(isOwnedFarmland(w, x, y) || (w.meadow && inMeadow(x, y)))) return w.meadow ? 'Not your land: dig in the water meadow or on your plots' : 'Not your land: dig on your plots, or buy the water meadow';
   if (t.obj) return 'Something stands there: move it first';
   if (t.crop || t.tilled) return 'A bed is there: hoe it back to grass first';
@@ -96,7 +97,7 @@ export function pondTick(state, dtMinutes) {
 }
 // Build 718: a drain sits on the grass right beside a pond
 export function drainWhy(state, x, y) {
-  const w = state.world, t = tileAt(w, x, y); if (!t || t.t !== 'grass') return 'The drain goes on the grass beside a pond';
+  const w = state.world, t = tileAt(w, x, y); if (!t || t.t !== 'grass') return 'The drain goes on the grass beside a pond'; if (inOakGround(x, y)) return 'The old oak stands there';
   if (!(isOwnedFarmland(w, x, y) || (w.meadow && inMeadow(x, y)))) return 'Not your land';
   if (t.obj || t.crop || t.tilled || t.track || t.belt || t.pipe) return t.pipe ? 'Not on the pipe: beside it, against the pond' : 'Something is there';
   if (!N4.some(([dx, dy]) => tileAt(w, x + dx, y + dy)?.t === 'pond')) return 'The drain goes right against a pond';
