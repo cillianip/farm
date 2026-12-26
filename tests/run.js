@@ -5511,6 +5511,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 740: the flock of birds flies over the ground, not the screen: walking no longer carries it along', async () => {
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes('F.wx = cx + (F.dir > 0 ? -60 : this.vw + 60); F.wy = cy + F.y * this.vh;') && gm.includes('+ F.dir * f * (F.span || this.vw + 120) - cx, y0 = (F.wy ?? cy + F.y * this.vh) - cy;'), 'its path in world space, drawn less the camera');
+});
 await test('Build 739: a crop\'s family first on its line and as a row on its card; a crate of birds out of the barrow goes into your arms, not the pockets', async () => {
   const C = await import('../src/catalog.js'), s = newFarm(5), sp = Object.values(s.species)[0]; assert.equal(C.roles(sp)[0], sp.genome.family, 'the family first');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('<span>Family</span>'), 'a row on the card');
