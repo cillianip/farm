@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 721, lines: ["A pipe against a pond now joins it: it runs to the edge, dives under the stone", "lip, and its mouth pours from inside the hole into the water. The drain has an", "outlet reaching the pipe beside it"] },
   { build: 720, lines: ["Pond polish: the old oak keeps its ground when the meadow is cleared, its", "trunk now flaring into roots, and nothing is built under it. Pond plan shows", "one message, not two. The drain is set into the pond's edge, a weir in the lip", "where the water spills over; the inlet's spout reaches out over the water;", "a full pond's water stands high on the far wall"] },
   { build: 719, lines: ["Fish, build three: the loop. A drain overflowing from a full pond feeds the", "pipe beside it, like the well. Run that pipe through a water filter and a", "pump back to an inlet and the pond reuses its own water: free, and clean.", "Without the filter it comes back as murky as it left. The cards say which"] },
   { build: 718, lines: ["Fish, build two: water. A pipe carrying water that ends against a pond pours", "into it till it is full (its float valve shuts at the top); the water is on", "the bill. A drain set beside a full pond lets water through, so fresh water", "keeps it clear; still water clouds over day by day. The water shows its", "clarity, clear blue-green to murky brown; the pond's card says litres and why"] },

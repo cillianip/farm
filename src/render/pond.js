@@ -49,37 +49,42 @@ export function pondPegs(mask) {
   });
 }
 
-// Build 718: an inlet: the pipe's end widened into a collar at the pond's edge (dir: where the pond is from the pipe)
+// Build 718 (721, Cillian: connected, and going underneath): the pipe runs right to the pond's edge (its arm is the pipe sprite's) and dives under
+// the stone lip there: a flange where it meets the stone, the ground's shadow round it (dir: where the pond is from the pipe)
 export function inletSpout(dir) {
-  return sprite(`spout2${dir}`, 16, 16, P => {
-    const E = '#5c6273', B = '#8b93a6', L = '#c2c8d6';
-    if (dir === 'E' || dir === 'W') { const x = dir === 'E' ? 11 : 0; P.rect(x, 4, 5, 9, E); P.rect(x + 1, 5, 3, 7, B); P.rect(x + 1, 5, 1, 7, L); }
-    else { const y = dir === 'S' ? 11 : 0; P.rect(4, y, 9, 5, E); P.rect(5, y + 1, 7, 3, B); P.rect(5, y + 1, 7, 1, L); }
+  return sprite(`spout3${dir}`, 16, 16, P => {
+    const E = '#5c6273', B = '#8b93a6', SH = 'rgba(30,20,10,0.3)';
+    if (dir === 'E' || dir === 'W') { const x = dir === 'E' ? 13 : 0; P.rect(x, 5, 3, 7, E); P.rect(x + 1, 6, 1, 5, B); P.rect(dir === 'E' ? 15 : 0, 6, 1, 5, SH); }
+    else { const y = dir === 'S' ? 13 : 0; P.rect(5, y, 7, 3, E); P.rect(6, y + 1, 5, 1, B); P.rect(6, dir === 'S' ? 15 : 0, 5, 1, SH); }
   });
 }
-// Build 720 (Cillian: it should stick out into the pond): the spout's nose, on the pond's tile, reaching past the lip over the water; water falling off its end
+// the pipe's mouth, inside the hole: it comes out from under the lip (or out of the far wall's face) and pours down into the water
 export function inletNose(dir, wc, pouring, f = 0) {
-  return sprite(`nose${dir}:${wc}:${pouring ? f & 3 : 'x'}`, 16, 16, P => {
-    const E = '#5c6273', B = '#8b93a6', L = '#c2c8d6', M = '#2a3036', [h, sa, l] = waterCol(wc), lite = hsl(h, sa * 0.5, l + 0.28);
-    if (dir === 'E' || dir === 'W') { const x0 = dir === 'E' ? 0 : 9; P.rect(x0, 6, 7, 5, E); P.rect(x0 + (dir === 'E' ? 0 : 1), 7, 6, 3, B); P.rect(x0 + (dir === 'E' ? 0 : 1), 7, 6, 1, L); P.rect(dir === 'E' ? 6 : 9, 7, 1, 3, M);
-      if (pouring) { const wx = dir === 'E' ? 7 : 8; for (let k = 0; k < 3; k++) P.px(wx, 9 + k + (f % 2 && k === 2 ? 1 : 0), lite); P.px(wx + (dir === 'E' ? 1 : -1), 12, lite); } }
-    else { const y0 = dir === 'S' ? 0 : 9; P.rect(6, y0, 5, 7, E); P.rect(7, y0 + (dir === 'S' ? 0 : 1), 3, 6, B); P.rect(7, y0 + (dir === 'S' ? 0 : 1), 1, 6, L); P.rect(7, dir === 'S' ? 6 : 9, 3, 1, M);
-      if (pouring) { if (dir === 'S') { P.px(8, 7, lite); P.px(8 + (f % 2), 8, lite); P.px(8, 9, lite); } else { P.px(7 + (f % 3), 8, lite); P.px(9 - (f % 2), 7, lite); } } }
+  return sprite(`nose3${dir}:${wc}:${pouring ? f & 3 : 'x'}`, 16, 16, P => {
+    const E = '#3f444f', B = '#6a7180', L = '#8b93a6', M = '#1c1f24', SH = 'rgba(20,25,30,0.35)', [h, sa, l] = waterCol(wc), lite = hsl(h, sa * 0.5, l + 0.28), mid = hsl(h, sa * 0.6, l + 0.18);
+    if (dir === 'E' || dir === 'W') { const x0 = dir === 'E' ? 3 : 8; P.rect(x0, 6, 5, 5, E); P.rect(x0, 7, 5, 3, B); P.rect(x0, 7, 5, 1, L); P.rect(x0, 6, 5, 1, SH); const mx = dir === 'E' ? 7 : 8; P.rect(mx, 7, 1, 3, M);   /* in the lip's shade, its mouth dark */
+      if (pouring) { const wx = dir === 'E' ? 8 : 7; P.px(wx, 8, lite); P.px(wx, 9, lite); P.px(wx, 10, mid); P.px(wx, 11 + (f % 2), lite); } }
+    else if (dir === 'S') { P.rect(5, 3, 7, 4, E); P.rect(6, 3, 5, 3, B); P.rect(7, 4, 3, 2, M); P.rect(6, 3, 5, 1, L);   /* the mouth in the far wall's face */
+      if (pouring) { P.px(8, 6, lite); P.px(8, 7, lite); P.px(8 + (f % 2), 8, mid); P.px(8, 9, lite); } }
+    else { P.rect(6, 11, 5, 2, E); P.rect(7, 11, 3, 1, M); if (pouring) { P.px(7 + (f % 3), 10, lite); P.px(9 - (f % 2), 9, mid); } }   /* under the near lip: only its top and the water welling up */
   });
 }
-// the ring spreading where the inlet's water lands, a little out from the nose (frame 0..3)
+// the ring spreading where the inlet's water lands, under the mouth (frame 0..3)
 export function inletRipple(dir, wc, f) {
-  return sprite(`ripple2${dir}:${wc}:${f}`, 16, 16, P => {
+  return sprite(`ripple3${dir}:${wc}:${f}`, 16, 16, P => {
     const [h, sa, l] = waterCol(wc), ring = hsl(h, sa * 0.7, l + 0.13);
-    const cx = dir === 'E' ? 9 : dir === 'W' ? 6 : 8, cy = dir === 'S' ? 11 : dir === 'N' ? 5 : 12, r = 1 + f;
+    const cx = dir === 'E' ? 8 : dir === 'W' ? 7 : 8, cy = dir === 'S' ? 10 : dir === 'N' ? 9 : 12, r = 1 + f;
     for (let a = 0; a < 24; a++) { const x = Math.round(cx + Math.cos(a / 24 * Math.PI * 2) * r), y = Math.round(cy + Math.sin(a / 24 * Math.PI * 2) * r * 0.55); if (x >= 3 && x <= 12 && y >= 3 && y <= 13) P.px(x, y, ring); }
   });
 }
 // Build 718 (720, Cillian: what is that?): the drain is an overflow set into the pond's edge. A stone box on the grass against the lip, an iron grate
 // on top, open toward the pond; on the pond's side a notch in the lip, a weir, where the water spills over once the pond is full (dir: where the pond is)
-export function drainSprite(dir = 'N', flowing = false, f = 0) {
-  return sprite(`drain2${dir}${flowing ? 1 : 0}:${f & 1}`, 16, 16, P => {
+export function drainSprite(dir = 'N', flowing = false, f = 0, pm = 0) {   /* 721: pm, the sides its pipe runs to (1 N, 2 E, 4 S, 8 W): an outlet reaches each */
+  return sprite(`drain3${dir}${flowing ? 1 : 0}:${f & 1}:${pm}`, 16, 16, P => {
     const ST = '#a49c8e', HI = '#bcb5a8', LO = '#7c7568', ED = '#4a453e', G = '#2a2724', IR = '#5c6273', W1 = '#bfe3ea', W2 = '#9fd3f0';
+    { const PE = '#5c6273', PB = '#8b93a6', PL = '#c2c8d6', core = flowing ? '#4f8fcf' : null;   /* 721: the outlet pipes, under the box */
+      if (pm & 1) { P.rect(6, 0, 5, 8, PE); P.rect(7, 0, 3, 8, PB); P.rect(7, 0, 1, 8, PL); if (core) P.rect(8, 0, 1, 8, core); } if (pm & 4) { P.rect(6, 8, 5, 8, PE); P.rect(7, 8, 3, 8, PB); P.rect(7, 8, 1, 8, PL); if (core) P.rect(8, 8, 1, 8, core); }
+      if (pm & 2) { P.rect(8, 6, 8, 5, PE); P.rect(8, 7, 8, 3, PB); P.rect(8, 7, 8, 1, PL); if (core) P.rect(8, 8, 8, 1, core); } if (pm & 8) { P.rect(0, 6, 8, 5, PE); P.rect(0, 7, 8, 3, PB); P.rect(0, 7, 8, 1, PL); if (core) P.rect(0, 8, 8, 1, core); } }
     const box = (x, y, w, h) => { P.rect(x, y, w, h, ED); P.rect(x + 1, y + 1, w - 2, h - 2, ST); P.rect(x + 1, y + 1, w - 2, 1, HI); P.rect(x + 1, y + 1, 1, h - 2, HI); P.rect(x + w - 2, y + 2, 1, h - 3, LO); };
     if (dir === 'N' || dir === 'S') { const y = dir === 'N' ? 0 : 6; P.rect(3, y + 10, 11, 1, 'rgba(30,20,10,0.22)'); box(3, y, 10, 10); P.rect(5, y + 3, 6, 4, G); for (let x = 5; x < 11; x += 2) P.rect(x, y + 3, 1, 4, IR);
       const cy = dir === 'N' ? 0 : 15; P.rect(6, cy, 4, 1, G); if (flowing) { P.px(6 + f, y + 4, W1); P.px(8 + f, y + 5, W2); P.px(7, dir === 'N' ? 1 : 14, W1); } }
