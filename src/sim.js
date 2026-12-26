@@ -33,7 +33,7 @@ export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall,
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';
-import { digPonds } from './pond.js';   // Build 717   // Build 650 (652: tipsyNow; 657: casks)
+import { digPonds, pondTick, drainWhy } from './pond.js';   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
@@ -623,6 +623,7 @@ export function tick(state, dtMinutes, opts = {}) {
   whAutoTick(state, dtMinutes);   // Build 421: the warehouse's crane and rollers, awake or asleep
   vatTick(state);   // Build 436: a cheese vat left warming overheats
   iceTick(state);   // Build 450: an ice cream machine left churning goes grainy
+  pondTick(state, dtMinutes);   // Build 718: ponds fill and clear, awake or asleep
   if (opts.asleep) cisternTick(state, dtMinutes);   // Build 446: the filters fill the tanks all night too (no sprinklers run while you sleep, so a filter's whole rate goes to its tanks)
   if (!opts.asleep) {
     { const fb = filterBudgets(state, dtMinutes); sprinklerPass(state, dtMinutes, fb); cisternTick(state, dtMinutes, fb); } const hr0 = hourOf(state);
@@ -1146,6 +1147,7 @@ export function useItem(state, slotIndex, x, y) {
     if (under) { t.stack = [under]; state.lineRev = (state.lineRev || 0) + 1; }
     return { ok: true, msg: !pipeLinked(state, x, y) ? 'Dry: it needs pipe under it that reaches the well' : sprinklerFed(state, x, y) ? '' : `No pressure: ${headAt(state, x, y)} ${headAt(state, x, y) === 1 ? 'tile' : 'tiles'} of flow ${headAt(state, x, y) === 1 ? 'reaches' : 'reach'} here, it drinks ${sprinklerTier(t.obj).draw}. A pump nearer the well adds more`, float: 'Set' };
   }
+  if (item.kind === 'drain') { const why = drainWhy(state, x, y); if (why) return fail(why); if (!spend(state, E.place)) return fail('Too tired'); removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'drain' }; return { ok: true, msg: 'The drain lets water out once the pond is full, so the inlets keep fresh water running through', float: 'Set' }; }   // Build 718
   if (item.kind === 'desal' || item.kind === 'cistern') {   // Build 349: the water filter and the water tank sit on the pipe
     const beside = item.kind === 'desal' && !t.pipe && canPlaceAt(state, x, y) && !t.kfloor && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = tileAt(state.world, x + dx, y + dy)?.obj; return (q?.kind === 'desal' && !q.plant) || (isBigPart(q) && isTwin(tileAt(state.world, q.ax, q.ay)?.obj)); });   // Build 619: beside another filter it needs no pipe of its own: the plant, built, drinks through any one of its four tiles (Cillian: pipe under all four was a chore)
     if (t.obj || (!t.pipe && !beside)) return fail(t.obj ? 'Something stands there' : item.kind === 'desal' ? 'The filter sits on a pipe, or beside another filter' : 'The tank sits on a pipe');

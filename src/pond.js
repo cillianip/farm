@@ -5,6 +5,7 @@
 import { CONFIG } from './config.js';
 import { tileAt, isOwnedFarmland, inMeadow } from './world.js';
 import { formatMoney } from './economy.js';
+import { pipeFed, L_PER_POUR, weatherToday } from './sim.js';   // Build 718 (used at run time only, so the circle with sim.js is safe)
 
 const F = () => CONFIG.fish;
 const fail = msg => ({ ok: false, msg });
@@ -50,3 +51,47 @@ export function pondsOf(state) {
   return out;
 }
 export const pondAt = (state, x, y) => { const i = y * state.world.w + x; return pondsOf(state).find(p => p.tiles.includes(i)) || null; };
+
+// ---------- Build 718: water ----------
+// A pond's water lives on its tiles (litres `pw`, clarity `pc`), shared evenly over the shape each step, so a pond made bigger has a lower
+// level and its water mixes with the new tiles'. Inlets: pipe tiles carrying water that end against the pond. Drains: set on the grass beside it
+const N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+export const clarityWord = c => c >= 60 ? 'clear' : c >= 40 ? 'cloudy' : c >= 20 ? 'murky' : 'foul';
+export function pondInlets(state, pond) {
+  const w = state.world, set = new Set(pond.tiles), out = new Map();
+  for (const i of pond.tiles) { const x = i % w.w, y = Math.floor(i / w.w); for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, t = tileAt(w, nx, ny); if (!t || set.has(ny * w.w + nx)) continue;
+    if (t.pipe && !t.obj && !out.has(ny * w.w + nx)) out.set(ny * w.w + nx, { x: nx, y: ny, dx: -dx || 0, dy: -dy || 0, fed: pipeFed(state, nx, ny) }); } }
+  return [...out.values()];
+}
+export function pondDrains(state, pond) {
+  const w = state.world, set = new Set(pond.tiles), out = new Map();
+  for (const i of pond.tiles) { const x = i % w.w, y = Math.floor(i / w.w); for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, t = tileAt(w, nx, ny); if (t?.obj?.kind === 'drain' && !set.has(ny * w.w + nx)) out.set(ny * w.w + nx, { x: nx, y: ny }); } }
+  return [...out.values()];
+}
+export function pondWater(state, pond) {
+  const w = state.world, n = pond.tiles.length, cap = n * F().litres; let L = 0, CL = 0;
+  for (const i of pond.tiles) { const t = w.tiles[i], pw = t.pw || 0; L += pw; CL += pw * (t.pc ?? 100); }
+  return { n, cap, litres: Math.round(L), clarity: L > 0.5 ? Math.round(CL / L) : null, raw: L > 0.5 ? CL / L : null, L, fill: cap ? L / cap : 0 };
+}
+// the tick: inlets pour while there is room (and through the drains once it is full), fresh water mixes in, still water clouds over
+export function pondTick(state, dtMinutes) {
+  state.pondClock = (state.pondClock || 0) + dtMinutes; if (state.pondClock < 10) return; const h = state.pondClock / 60; state.pondClock = 0;
+  const FC = F(), w = state.world, rainy = !!weatherToday(state)?.rain;
+  for (const P of pondsOf(state)) {
+    const W = pondWater(state, P), ins = pondInlets(state, P).filter(q => q.fed).length, drains = pondDrains(state, P).length; let L = W.L, C = W.raw ?? 100;
+    if (rainy) { const r = FC.rain * W.n * h; C = (C * L + 100 * r) / (L + r || 1); L += r; }
+    const full = L >= W.cap - 0.5, through = full ? drains * FC.drainLph * h : 0, inflow = Math.min(ins * FC.inletLph * h, Math.max(0, W.cap - L) + through);
+    if (inflow > 0) { C = (C * L + 100 * inflow) / (L + inflow); L += inflow; state.water = state.water || { pours: 0 }; state.water.pours += inflow / L_PER_POUR(); }
+    if (L > W.cap) L = W.cap;   /* what came in past the top went out through the drains */
+    if (L > 0.5) C = Math.max(0, C - FC.still * h);
+    for (const i of P.tiles) { const t = w.tiles[i]; t.pw = Math.round(L / W.n * 100) / 100; t.pc = Math.round(C * 1000) / 1000; }
+  }
+}
+// Build 718: a drain sits on the grass right beside a pond
+export function drainWhy(state, x, y) {
+  const w = state.world, t = tileAt(w, x, y); if (!t || t.t !== 'grass') return 'The drain goes on the grass beside a pond';
+  if (!(isOwnedFarmland(w, x, y) || (w.meadow && inMeadow(x, y)))) return 'Not your land';
+  if (t.obj || t.crop || t.tilled || t.track || t.belt || t.pipe) return t.pipe ? 'Not on the pipe: beside it, against the pond' : 'Something is there';
+  if (!N4.some(([dx, dy]) => tileAt(w, x + dx, y + dy)?.t === 'pond')) return 'The drain goes right against a pond';
+  return null;
+}

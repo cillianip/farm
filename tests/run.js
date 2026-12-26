@@ -5512,6 +5512,25 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 718: pond water: a fed pipe against a pond fills it, the float valve stops it at the top, a drain keeps fresh water running through, still water clouds over, billed', async () => {
+  const s = newFarm(13), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; s.world.meadow = true;
+  for (let y = 13; y < 16; y++) for (let x = 10; x < 14; x++) T(x, y).t = 'pond';   /* 12 tiles, 2,400 L */
+  const P = () => S.pondsOf(s)[0], Wt = () => S.pondWater(s, P()), tick = h => { for (let i = 0; i < h * 6; i++) S.pondTick(s, 10); };
+  assert.equal(Wt().cap, 12 * FC.litres); assert.equal(Wt().litres, 0); tick(3); assert.equal(Wt().litres, 0, 'no inlet, no water');
+  const W0 = (await import('../src/world.js')).BUILDINGS.well; const path = [[W0.x, W0.y + 1], [W0.x, W0.y + 2]]; for (let x = W0.x - 1; x >= 14; x--) path.push([x, W0.y + 2]); path.push([14, W0.y + 1], [14, 16], [14, 15]);
+  for (const [x, y] of path) { const t = T(x, y); t.t = 'grass'; t.pipe = true; t.obj = null; t.tilled = false; t.crop = null; } T(W0.x, W0.y + 2).obj = { kind: 'pump', level: 2, fuel: 5 }; s.pipeRev = (s.pipeRev || 0) + 1;
+  const ins = S.pondInlets(s, P()); assert.equal(ins.length, 1); assert.ok(ins[0].fed, 'the pipe reaches the pond with water'); assert.deepEqual([ins[0].dx, ins[0].dy], [-1, 0], 'it pours west into the pond');
+  const pours0 = s.water?.pours || 0; tick(2); assert.equal(Wt().litres, 2 * FC.inletLph, 'an inlet pours its rate'); assert.ok((s.water.pours - pours0) * S.L_PER_POUR() > 2 * FC.inletLph - 1, 'on the water bill');
+  tick(10); assert.equal(Wt().litres, Wt().cap, 'stops at the top: the float valve'); const full = s.water.pours; tick(5); assert.ok(Math.abs(s.water.pours - full) < 0.01, 'full and no drain: nothing flows');
+  const c1 = Wt().raw; tick(24); assert.ok(Wt().raw < c1 - 6, `still water clouds over (${c1} to ${Wt().raw})`); assert.equal(S.clarityWord(95), 'clear'); assert.equal(S.clarityWord(30), 'murky');
+  assert.ok(/right against a pond/.test(S.drainWhy(s, 10, 17)), 'not away from it'); assert.equal(S.drainWhy(s, 10, 16), null); T(10, 16).obj = { kind: 'drain' };
+  assert.equal(S.pondDrains(s, P()).length, 1); const c2 = Wt().raw, f2 = s.water.pours; tick(24); assert.ok(Wt().raw > c2, `a drain keeps fresh water running through: it clears (${c2} to ${Wt().raw})`); assert.ok(s.water.pours > f2, 'and that water is billed');
+  for (let i = 0; i < 20; i++) tick(24); assert.ok(Wt().raw > 70 && Wt().raw < 95, `it settles clear with a drain (${Wt().raw})`);
+  T(14, 13).t = 'pond'; T(14, 14).t = 'pond'; const big = S.pondWater(s, S.pondsOf(s)[0]); assert.ok(big.fill < 1 && big.n === 14, 'made bigger, the level falls'); tick(1); assert.ok(S.pondsOf(s)[0].tiles.every(i => w.tiles[i].pw === w.tiles[S.pondsOf(s)[0].tiles[0]].pw), 'shared evenly');
+  const CT = await import('../src/catalog.js'); s.lifetime = FC.gate; assert.ok(CT.catalog(s).find(i => i.id === 'drain' && !i.blocked), 'the drain in the Fish group');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), rp = fs.readFileSync(new URL('../src/render/pond.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes('pondPouring(x, y)') && gm.includes('inletSpout(d)') && gm.includes('drainSprite(fl, fr)') && gm.includes("S.clarityWord(Wt.clarity)"), 'drawn: the water, the inlet, the drain; the card'); assert.ok(rp.includes('export const waterCol') && rp.includes('export function inletRipple'));
+});
 await test('Build 717: fish, build one: the Fish group at $5M sold, the water meadow, Pond plan marks a connected shape, paid by the tile, dug and lined overnight', async () => {
   const s = newFarm(11), W = await import('../src/world.js'), CT = await import('../src/catalog.js'), w = s.world, FC = CONFIG.fish;
   assert.equal(FC.gate, 5000000, 'Cillian: $5M'); s.lifetime = 100000; assert.ok(!S.fishOpen(s));
