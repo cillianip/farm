@@ -1240,4 +1240,4 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .sb-st.warn { color: #b8402a; } .sb-st.ok { color: #4a7a2a; }
 .sb-animals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; margin-top: -4px; border: 2px solid #b08a5a; border-top: none; border-radius: 0 0 3px 3px; background: #f6ecd6; }
 .sb-an { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border-radius: 3px; cursor: pointer; font-size: 7px; color: #5a3d1e; }
-.sb-an:hover { background: #e8d8b4; } .sb-an b { font-size: 8px; color: #3b2314; } .sb-an .sb-w { color: #4a7a2a; }
+.sb-an:hover { background: #e8d8b4; } .sb-an b { font-size: 8px; color: #3b2314; }

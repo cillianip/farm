@@ -1,15 +1,15 @@
 // Build 734: the stock board (Cillian, 26 Dec: "a summary of the animals": how many, what they eat, whether the feed covers them,
 // and where each one lives). A board bought once and set down in the yard; it reads the whole farm, no range. Four tabs: hens,
 // cows, horses, fish. Each building (coop, barn, stable, pond) with who lives there and how many nights its feed lasts; each animal
-// with what it is, its age and what it is worth. It only reports: it feeds nothing and adds no rules.
+// with what it is and its age (735: one card for all four, no worth). It only reports: it feeds nothing and adds no rules.
 // The nights are counted the way the night eats: the barns first, then the stables, then the coops, each animal in turn from its
 // building's own dish or trough and then the nearest feeders, so two buildings sharing a feeder share its grain here too.
 import { CONFIG } from './config.js';
 import { coopTiles, feedersFor, isRooster, featherName, birdWord, birdAge, layOf, pastBest, birdKg } from './hens.js';
-import { barnTiles, barnFeeders, coatName, cowWord, cowAge, yieldOf, cowWorth, isBull } from './cows.js';
+import { barnTiles, barnFeeders, coatName, cowWord, cowAge, yieldOf, isBull } from './cows.js';
 import { stableTiles, stableFeeders, horseName, horseAge, feedShort } from './horses.js';
 import { pondsOf, pondWater, pondFrozen } from './pond.js';
-import { fishIn, fishName, fishRating, fishBand, fishWorth, fishMeal, fishCap, pondFeeders, fishFeedIn } from './fishes.js';
+import { fishIn, fishName, fishRating, fishBand, fishMeal, fishCap, pondFeeders, fishFeedIn } from './fishes.js';
 
 export const STOCK_NIGHTS = 30;   // counted this far ahead; past it, "30+"
 export const STOCK_TABS = [['hens', 'Hens'], ['cows', 'Cows'], ['horses', 'Horses'], ['fish', 'Fish']];
@@ -36,10 +36,10 @@ const nightsWord = n => n == null ? `Fed for ${STOCK_NIGHTS}+ nights` : n >= STO
 const days = d => `${d} ${d === 1 ? 'day' : 'days'}`;
 // one animal's line on the board
 function animalLine(state, tab, a) {
-  if (tab === 'hens') { const w = birdWord(state, a); return { name: `${featherName(a)} ${w.toLowerCase()}`, sub: `${days(birdAge(state, a))} · ${a.chick ? 'growing' : isRooster(a) ? 'keeps the fox off' : `lays ${Math.round(layOf(a) * (pastBest(state, a) ? CONFIG.hens.oldLay : 1) * 100)}%`} · ${birdKg(a)} kg`, worth: '' }; }
-  if (tab === 'cows') { const w = cowWord(state, a); return { name: `${coatName(a)} ${w.toLowerCase()}`, sub: `${days(cowAge(state, a))}${a.calf || isBull(a) ? '' : ` · milk ${Math.round(yieldOf(a) * 100)}%`}`, worth: cowWorth(state, a) }; }
-  if (tab === 'horses') return { name: horseName(state, a), sub: `${days(horseAge(state, a))} · ${feedShort(state, a)}`, worth: '' };
-  return { name: fishName(a), sub: `${fishBand(a)} · ${fishRating(a)}`, worth: fishBand(a) === 'fry' ? '' : fishWorth(a), rating: fishRating(a) };
+  if (tab === 'hens') { const w = birdWord(state, a); return { name: `${featherName(a)} ${w.toLowerCase()}`, sub: `${days(birdAge(state, a))} · ${a.chick ? 'growing' : isRooster(a) ? 'keeps the fox off' : `lays ${Math.round(layOf(a) * (pastBest(state, a) ? CONFIG.hens.oldLay : 1) * 100)}%`} · ${birdKg(a)} kg` }; }
+  if (tab === 'cows') { const w = cowWord(state, a); return { name: `${coatName(a)} ${w.toLowerCase()}`, sub: `${days(cowAge(state, a))}${a.calf || isBull(a) ? '' : ` · milk ${Math.round(yieldOf(a) * 100)}%`}` }; }
+  if (tab === 'horses') return { name: horseName(state, a), sub: `${days(horseAge(state, a))} · ${feedShort(state, a)}` };
+  return { name: fishName(a), sub: `${days(Math.floor(a.age || 0))} · ${fishBand(a)}${fishRating(a) === 'plain' ? '' : ` · ${fishRating(a)}`}` };   /* 735: the same card as the others (Cillian) */
 }
 // the board's tab: the count, the night's meals, the word on the feed; each building with its animals
 export function stockTab(state, tab) {

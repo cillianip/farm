@@ -89,6 +89,7 @@ const crateColsOf = (s, c) => { const by = {}, col = {}; for (const it of c?.ite
 const caskAt = (ctx, c, x, y) => { const u = CONFIG.scale; ctx.drawImage(caskIcon(S.caskFull(c) ? c.colours : null, !S.caskFull(c)), Math.round(x - 0.5 * u), Math.round(y - 1.5 * u), 10 * u, 10 * u); };
 const crateAt = (ctx, img, x, y, w, h) => { const W = w * img.width / 20, H = h * img.height / 16;   /* Build 513: the small crate is 20×16 */ ctx.drawImage(img, Math.round(x - (W - w) / 2), Math.round(y + h - H), Math.round(W), Math.round(H)); };
 const QUEASY = new WeakMap(), SICK = [[[241, 199, 161], [204, 214, 150]], [[217, 167, 132], [168, 180, 116]]], queasySprite = img => { let c = QUEASY.get(img); if (c) return c; c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) for (const [f, t] of SICK) if (a[i] === f[0] && a[i + 1] === f[1] && a[i + 2] === f[2]) { a[i] = t[0]; a[i + 1] = t[1]; a[i + 2] = t[2]; } g.putImageData(d, 0, 0); QUEASY.set(img, c); return c; };
+const STOCK_ARROW = ['ooooooooooo', 'ohhhhhhhyso', '.oyyyyyyso.', '..oyyyyso..', '...oyyso...', '....oyo....', '.....o.....'];   /* Build 735 */
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -1567,11 +1568,12 @@ export class Game {
     try { if (L.i != null && L.tab === 'hens' && S.hensOut(s)) p = S.henPos(s, L.bx, L.by, L.i, S.roamOf(s).get(key) || [], tm); else if (L.i != null && L.tab === 'cows' && S.cowsOut(s)) p = S.cowPos(s, L.bx, L.by, L.i, S.grazeOf(s).get(key) || [], tm); else if (L.i != null && L.tab === 'horses' && S.horsesOut(s)) p = S.horsePos(s, L.bx, L.by, L.i, S.paddockOf(s).get(key) || [], tm); } catch { p = null; }
     return p ? { x: p.x, y: p.y, top: p.y - (L.tab === 'hens' ? 1.1 : L.tab === 'cows' ? 1.3 : 1.75), out: true } : { x: L.bx + L.w / 2, y: L.by + L.h / 2, top: L.by - (L.tab === 'fish' ? 0.2 : 0.9), out: false };
   }
+  // Build 735: the stock marker's arrow, a pixel at a time (o outline, h light, y yellow, s shade)
   drawStockMark(ctx, s, cx, cy, now) {
     const L = this.stockLook; if (!L) return; if (performance.now() > L.mark) { this.stockLook = null; return; } if (s.market?.at) return;
     const u = CONFIG.scale, t = this.stockTarget(), bx = L.bx * T - cx, by = L.by * T - cy; ctx.save(); ctx.strokeStyle = '#f6c453'; ctx.lineWidth = u; ctx.setLineDash([3 * u, 2 * u]); ctx.lineDashOffset = -now / 60; ctx.strokeRect(bx - u, by - u, L.w * T + 2 * u, L.h * T + 2 * u); ctx.setLineDash([]);
-    const ax = Math.round(t.x * T - cx), ay = Math.round(t.top * T - cy + Math.sin(now / 180) * 2 * u), tri = (r, y0, y1, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(ax - r * u, ay + y0 * u); ctx.lineTo(ax + r * u, ay + y0 * u); ctx.lineTo(ax, ay + y1 * u); ctx.closePath(); ctx.fill(); };
-    tri(5, -7, 1, '#3b2314'); tri(3.5, -6, -1, '#f6c453'); ctx.restore();
+    const ax = Math.round((t.x * T - cx) / u) * u, ay = Math.round((t.top * T - cy) / u + Math.round(Math.sin(now / 180) * 2)) * u, C = { o: '#3b2314', y: '#f6c453', s: '#d99a2b', h: '#fbe39a' };   /* 735: a pixel arrow (Cillian: the smooth one was not pixelated) */
+    STOCK_ARROW.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (C[row[c]]) { ctx.fillStyle = C[row[c]]; ctx.fillRect(ax + (c - 5) * u, ay + (r - 7) * u, u, u); } }); ctx.restore();
   }
   followCam(s) {
     const L = this.stockLook; if (L && this.keys.size) L.until = 0;

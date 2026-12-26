@@ -5512,6 +5512,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 735: the stock board cards read alike: a name, then its age and what it does, no money line; a fish with its days and size; the Show arrow drawn pixel by pixel', async () => {
+  const s = newFarm(9), w = s.world, T = (x, y) => w.tiles[y * w.w + x]; s.lifetime = CONFIG.hens.gate; const d = Math.floor(s.minutes / 1440);
+  T(20, 20).obj = { kind: 'coop', hens: [{ look: 0, born: d - 10, meals: 5, lay: 0.9 }], eggs: [] }; T(28, 26).obj = { kind: 'barn', herd: [{ look: 0, born: d - 30, meals: 9, yield: 0.9, fed: 20 }], milk: [] }; s.beltRev = (s.beltRev || 0) + 1;
+  w.meadow = true; for (let y = 13; y < 16; y++) for (let x = 10; x < 14; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; } const P = S.pondsOf(s)[0]; s.fish = [{ ...S.wildFish(s, 'carp', 1), age: 40.6 }, { ...S.wildFish(s, 'koi', 2), age: 1.3 }]; for (const f of s.fish) f.at = P.tiles[0];
+  const cards = ['hens', 'cows', 'fish'].flatMap(k => S.stockTab(s, k).rows.flatMap(r => r.animals)); assert.equal(cards.length, 4);
+  assert.ok(cards.every(c => c.name && /^\d+ days? · /.test(c.sub) && !('worth' in c)), 'every card: a name, then its days, no worth');
+  const F = S.stockTab(s, 'fish').rows[0].animals; assert.ok(/^40 days · grown$/.test(F.find(c => /carp/i.test(c.name)).sub), 'a plain carp: its days and size'); assert.ok(/^1 day · fry · (fine|choice|prized)$/.test(F.find(c => /koi/i.test(c.name)).sub), 'a koi says its rating');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(!ui.includes('sb-w') && gm.includes('const STOCK_ARROW = [') && !/drawStockMark[\s\S]{0,900}beginPath/.test(gm), 'no money line; the arrow is pixels, not a path');
+});
 await test('Build 734: the stock board: bought once, set on your ground; per coop, barn, stable and pond the animals, their meals and the nights the feed near them lasts (shared feeders shared); each animal\'s line', async () => {
   const s = newFarm(9), w = s.world, T = (x, y) => w.tiles[y * w.w + x], C = await import('../src/catalog.js'); s.lifetime = CONFIG.hens.gate; const grain = Object.keys(s.species).find(k => s.species[k].genome.family === 'grain');
   const item = C.catalog(s).find(i => i.id === 'stockboard'); assert.ok(item && item.group === 'Livestock' && !item.blocked, 'in the Livestock group with the hens'); assert.ok(S.LIFTS.includes('stockboard'), 'lifted and carried');
