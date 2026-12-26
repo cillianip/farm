@@ -4116,6 +4116,35 @@ export class UI {
   }
   // Build 333: the butcher's counter: crated birds from your pockets, or from the barrow if it waits at the market; sold as
   // they are, or cut (a fee a bird) whole or into pieces, the cuts going back where the birds came from
+  // Build 730: the fish auction. What each kind is fetching, your lots one by one (the side drawing, its worth, its line), and the bids:
+  // each buyer's comes in turn, the highest takes it; in the scene each bidder's hand goes up and the bell rings. Sell one, or all.
+  openFishAuction() {
+    const s = this.state, g = this.game, MC = CONFIG.fish.market;
+    this.show('The fish auction', body => {
+      this.help(`Lay your tub's fish out on your pallets, one to a pallet; each is a lot. The buyers bid in turn and the highest takes it. A bid is the fish's worth times what its line is fetching (hungry, fair or glutted) and a little luck. A plain fish sells on its kind's line; a fish with a trait, a veil tail or a real blend is new to them and its own line, keen at first. Each sale takes a little off its line; a few nights give it back. In winter they pay a third more. The auction runs from five till noon; unsold fish go back in your tub when you leave.`);
+      const chips = el('div', 'fa-lines'); for (const k of Object.keys(CONFIG.fish.kinds)) { const d = S.lineDemand(s, k), w = S.demandWord(d); chips.appendChild(el('span', 'fa-chip fa-' + w.replace(/ /g, ''), `${CONFIG.fish.kinds[k].name} <b>${w}</b>`)); }
+      body.appendChild(chips); if (S.isWinter(s)) body.appendChild(el('div', 'muted', 'Winter: the buyers pay a third more.'));
+      if (!S.fishMarketBusy(s)) body.appendChild(el('div', 'pc-note warn', 'The auction runs in the mornings, five till noon.'));
+      const lots = S.myLots(s), T = s.carrying === 'thing' && s.carriedThing?.kind === 'tub' ? s.carriedThing : null, A = this.fishSale;
+      if (T?.fish?.length && lots.length < S.FISHMKT.palletX.length && !A) { const b = el('button', 'small primary', `Lay out the tub (${T.fish.length} ${T.fish.length === 1 ? 'fish' : 'fish'})`); b.onclick = () => this.cz('layOutLots', [], r => { if (r.msg) this.toastRes(r); if (r.ok) { g.sound.play('drop'); g.save(); } this.refresh(); }, 'S'); body.appendChild(b); }
+      if (!lots.length && !A) { body.appendChild(el('div', 'muted', T?.fish?.length ? 'Your pallets are empty: lay the tub out.' : 'Nothing on your pallets. Net fish into a tub at home and carry it here.')); return; }
+      if (A) { const box = el('div', 'fa-bids'); box.appendChild(el('div', '', `<b>${esc(A.res.name)}</b> · worth ${formatMoney(A.res.worth)}`)); A.res.bids.slice(0, A.k).forEach(b => box.appendChild(el('div', 'pc-row' + (A.k > A.res.bids.length && b.who === A.res.winner ? ' fa-win' : ''), `<span>${esc(b.who)}</span><span>${formatMoney(b.amt)}</span>`)));
+        if (A.k > A.res.bids.length) box.appendChild(el('div', 'fa-sold', `Sold to ${esc(A.res.winner)} for <b>${formatMoney(A.res.price)}</b>`)); body.appendChild(box); }
+      if (lots.length) { const bar = el('div', 'coop-row'), all = el('button', 'small primary', `Sell them all (${lots.length})`), back = el('button', 'small', 'Take them back'); all.disabled = !!A || !S.fishMarketBusy(s); back.disabled = !!A || !T; back.style.marginLeft = '6px';
+        all.onclick = () => this.fishSell(true); back.onclick = () => this.cz('takeBackLots', [], r => { if (r.msg) this.toastRes(r); if (r.ok) g.save(); this.refresh(); }, 'S'); bar.appendChild(all); bar.appendChild(back); body.appendChild(bar);
+        const grid = el('div', 'pond-fish'); lots.forEach((f, i) => { const card = el('div', 'pf-card'), cv = document.createElement('canvas'); fishSide(cv, fishLook(f), f.id); cv.style.width = '96px'; card.appendChild(cv); card.appendChild(el('div', 'pf-name', esc(S.fishName(f))));
+          const line = S.fishLine(f), d = S.lineDemand(s, line); card.appendChild(el('div', 'muted', `worth ${formatMoney(S.fishWorth(f))} · ${S.demandWord(d)}`)); const b = el('button', 'small', 'Sell'); b.disabled = !!A || !S.fishMarketBusy(s); b.onclick = () => this.fishSell(false, i); card.appendChild(b); grid.appendChild(card); });
+        body.appendChild(grid); }
+    }, 'fishauction');
+  }
+  // one lot, its bids shown in turn (all: then the next, till the pallets are empty)
+  fishSell(all, i = 0) {
+    const g = this.game, step = all ? 380 : 600;
+    this.cz('sellFishLot', [i], r => { if (!r.ok) { if (r.msg) this.toastRes(r); return; }
+      this.fishSale = { res: r, k: 0 }; g.auctionShow = { bids: r.bids, winner: r.winner, t0: performance.now(), step, until: performance.now() + step * (r.bids.length + 2) }; g.sound.play('ui');
+      const tick = () => { if (!this.fishSale) return; this.fishSale.k++; this.refresh(); if (this.fishSale.k <= r.bids.length) setTimeout(tick, step); else { g.sound.play('coins'); g.addFloat(r.float, this.state.player.x, this.state.player.y - 1.2, '#f6c453'); g.save(); setTimeout(() => { this.fishSale = null; this.refresh(); if (all && S.myLots(this.state).length && S.fishMarketBusy(this.state)) this.fishSell(true, 0); }, step * 1.5); } };
+      setTimeout(tick, step / 2); }, 'S');
+  }
   openButcher() {
     const s = this.state, g = this.game, BC = CONFIG.butcher, per = BC.cuts.breast * 2 + BC.cuts.leg * 2 + BC.cuts.bones;
     const done = (r, snd) => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.2, r.float[0] === '+' ? '#f6c453' : '#e0604a'); } this.refresh(); };

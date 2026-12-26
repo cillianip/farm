@@ -3285,6 +3285,7 @@ export function sleep(state, opts = {}) {
   L.yesterday = D; L.today = freshDay();
   report.delivery = deliverOrders(state);
   for (const l of fishNight(state)) report.lines.push(l);   /* Build 723: the fish grow, breed, and some die in foul water */
+  FM.fishDemandNight(state);   /* Build 730: the fish market's lines recover */
   { const n = digPonds(state); if (n) report.lines.push(`The pond was dug and lined overnight: ${n} ${n === 1 ? 'tile' : 'tiles'}. It stands dry till water comes.`); }   /* Build 717 */
   for (const l of report.delivery.lines) report.lines.push(l);
   if (report.sale?.count) report.lines.push(`The ${state.truck ? 'truck' : 'cart'} took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the ${state.truck ? 'crates' : 'crate'}: +${formatMoney(report.sale.total)}.`);

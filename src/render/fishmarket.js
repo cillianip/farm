@@ -3,7 +3,7 @@
 // auctioneer on a box with a hand bell. Pixel art at 1 unit = 1 pixel, cached.
 import { makeCanvas } from './palette.js';
 import { drawText } from './font.js';
-import { FISH_LOOKS, drawSide } from './fish.js';
+import { FISH_LOOKS, drawSide, fishLook } from './fish.js';
 import { figureSprite } from './sprites.js';
 
 const mk = (w, h) => { const [c, X] = makeCanvas(w, h); X.imageSmoothingEnabled = false; return [c, X]; };
@@ -110,4 +110,5 @@ export const fmBox = () => memo('box', _standBox);
 export const fmBell = () => memo('bell', _bell);
 export const fmShed = () => memo('shed', _marketShed);
 export const fmConcrete = v => memo('conc' + v, () => _concreteTile(v));
+export const fmLaidFish = f => memo('lf' + f.id, () => { const K0 = fishLook(f), K = { ...K0, L: Math.round(K0.L * 0.6), D: Math.round(K0.D * 0.62) }, cv = document.createElement('canvas'); drawSide(cv, K, f.id, false); return cv; });   // Build 730: your own fish, laid out
 export const fmPerson = (k, dir, frame = 0) => person(k, dir, frame);

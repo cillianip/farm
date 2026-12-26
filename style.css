@@ -1221,3 +1221,10 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .pf-chip { padding: 1px 4px; border-radius: 2px; color: #fffaf0; background: #8f8170; }
 .pf-fine { background: #3f9a2a; } .pf-choice { background: #2a6fb0; } .pf-prized { background: #d29a14; }
 .pf-net { margin-top: 2px; padding: 2px 10px; }   /* Build 724 */
+
+/* Build 730: the fish auction */
+.fa-lines { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.fa-chip { padding: 2px 6px; border: 2px solid #b08a5a; border-radius: 3px; background: #f5e6c3; font-size: 12px; }
+.fa-hungry { background: #d8ecc8; border-color: #5f9a4a; } .fa-glutted { background: #f0d2c8; border-color: #b8604a; } .fa-newtothem { background: #e8dcf4; border-color: #7a5fb0; }
+.fa-bids { margin: 6px 0 8px; padding: 6px 8px; border: 2px solid #3b2314; background: #fffbe6; }
+.fa-win { font-weight: bold; color: #2f6a2a; } .fa-sold { margin-top: 4px; color: #2f6a2a; }

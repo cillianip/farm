@@ -29,7 +29,7 @@ import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BU from './butcher.js';   // Build 333
 import * as FMK from './fishmarket.js';   // Build 729
-import { fmBackWall, fmShutter, fmBanner, fmTube, fmFloor, fmPallet, fmLaid, fmTag, fmStyro, fmCrates, fmBucket, fmBox, fmBell, fmShed, fmConcrete, fmPerson } from './render/fishmarket.js';   // Build 729
+import { fmBackWall, fmShutter, fmBanner, fmTube, fmFloor, fmPallet, fmLaid, fmLaidFish, fmTag, fmStyro, fmCrates, fmBucket, fmBox, fmBell, fmShed, fmConcrete, fmPerson } from './render/fishmarket.js';   // Build 729
 import { glassSweep, butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon, meatRailSprite, sausageSprite } from './render/butcher.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
@@ -596,6 +596,7 @@ export class Game {
   placeCarried() {
     const s = this.state, { tx, ty } = this.mouse;
     if (s.carrying === 'dcrate' && this.hit?.kind === 'whshelf') { this.interact(this.hit); return; }   // Build 398: onto a rack's shelf
+    if (s.carrying === 'thing' && s.carriedThing?.kind === 'tub' && FMK.inFishMarket(s)) { if (['fishLots', 'auctioneer'].includes(this.hit?.kind)) this.interact(this.hit); else this.ui.toast('Click your pallets, the front row, to lay the fish out'); return; }   // Build 730
     if (s.carrying === 'birds') {   // Build 336: a crate of birds: into a coop, or into the barrow
       const B = s.barrow, onBarrow = B && !s.market?.at === !B.at && Math.abs(tx - Math.round(B.x)) <= 1 && Math.abs(ty - Math.round(B.y)) <= 1, coop = tileAt(s.world, tx, ty)?.obj?.kind === 'coop' && !s.market?.at;
       const r = coop ? S.releaseBirds(s, tx, ty) : onBarrow ? S.crateToBarrow(s) : { ok: false, msg: s.market?.at ? 'The butcher is down the lane on the right' : 'Click a coop to let them in, or the barrow to set the crate in it' };
@@ -608,7 +609,7 @@ export class Game {
   // E: open the UI of the station you are standing by (the seed rack for now), or close an open panel.
   interactKey() {
     if (this.ui.openPanel) return this.ui.closePanel();
-    if (this.sleeping || this.action || (this.state.carrying && !(this.state.carrying === 'birds' && BU.inButcher(this.state))) || this.stairs || this.trip || this.podium) return;
+    if (this.sleeping || this.action || (this.state.carrying && !(this.state.carrying === 'birds' && BU.inButcher(this.state)) && !(this.state.carrying === 'thing' && FMK.inFishMarket(this.state))) || this.stairs || this.trip || this.podium) return;
     if (this.state.riding) { const s = this.state, r = S.dismountHorse(s); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('drop'); this.save(); } return; }   // Build 545: E gets you off her, wherever you are
     if (this.state.market?.at) {   // the stall, a merchant or the tent chest you stand by
       const p = this.state.player; let best = null;
@@ -1043,6 +1044,7 @@ export class Game {
       case 'stand': { if (this.coop?.visiting) { this.coop.input('sit', { x: this.mouse.tx + 0.5, y: this.mouse.ty }); return true; } const r = CR.sitAt(s, (this.mouse.x + this.cam.x) / T, (this.mouse.y + this.cam.y) / T, this.coop?.seatsTaken?.() || new Set(), CR.crowdSeats(S.dayOf(s), RA.crowdFill(s))); if (r.msg) this.ui.toastRes(r); if (r.ok) this.sound.play('drop'); return true; }   // Build 530: the seat you clicked (it sat you in the nearest free one, a jump)
       case 'paddockGate': { this.toPost(); return true; }
       case 'butcher': { this.ui.openButcher(); return true; }
+      case 'fishLots': case 'auctioneer': { if (o.kind === 'fishLots' && s.carrying === 'thing' && s.carriedThing?.kind === 'tub' && s.carriedThing.fish?.length && FMK.myLots(s).length < FMK.FISHMKT.palletX.length) { const r = S.layOutLots(s); if (r.msg) this.ui.toastRes(r); if (!r.ok) return true; this.sound.play('drop'); this.save(); } this.ui.openFishAuction(); return true; }   // Build 730
       case 'pkc': { this.ui.openPkCounter(); return true; }
       case 'cashier': { this.ui.openCashier(); return true; }
       case 'soon': { this.ui.toast(`${o.what} opens soon`); return true; }
@@ -3255,6 +3257,7 @@ export class Game {
     if (CZ.inCellar(s)) return this.cellarInteractables();
     if (CR.inCourse(s)) return this.courseInteractables();   // Build 484
     if (CR.inConcourse(s)) return this.concInteractables();   // Build 487
+    if (FMK.inFishMarket(s)) { const F = FMK.FISHMKT, ry = F.rows[F.mine], tub = s.carrying === 'thing' && s.carriedThing?.kind === 'tub' && s.carriedThing.fish?.length; return [{ kind: 'fishLots', near: { x: 1.5, y: ry - 1, w: 15.5, h: 3 }, rect: [2 * 16, ry * 16, 14.5 * 16, 14], label: tub && FMK.myLots(s).length < F.palletX.length ? 'Your pallets  (click: lay the fish out)' : 'Your pallets  (E: the auction)' }, { kind: 'auctioneer', near: { x: F.box.x - 1, y: F.box.y - 1.5, w: 2.5, h: 2.5 }, rect: [Math.round((F.box.x - 0.5) * 16), Math.round(F.box.y * 16) - 30, 16, 30], label: 'The auctioneer  (E: the auction)' }]; }   // Build 730
     if (BU.inButcher(s)) { const Bc = BU.BUTCHER.counter; return [{ kind: 'butcher', near: { x: Bc.x, y: Bc.y, w: Bc.w, h: 2 }, rect: [Bc.x * 16, (Bc.y + 1) * 16 - 26, Bc.w * 16, 26], label: 'The butcher  (E: open)' }]; }   // Build 333
     { const Cd = MARKET.course.door; out.push({ kind: 'courseGate', near: { x: Cd.x - 0.6, y: Cd.y - 0.5, w: 1.2, h: 1.5 }, rect: [Math.round((Cd.x - 1.1) * 16), Math.round(Cd.y * 16) - 30, 36, 30], label: 'The racecourse: walk in  (the stand, the tote, the entries)' }); }   // Build 479 (509: says what is inside)
     { const Fd = MARKET.fishmkt; out.push({ kind: 'fishDoor', near: { x: Fd.door.x - 0.7, y: Fd.door.y - 0.5, w: 1.4, h: 1.5 }, rect: [Math.round((Fd.door.x - 0.95) * 16), Math.round((Fd.y + Fd.h) * 16 - 36), 30, 34], label: 'The fish market  (walk in)' }); }   // Build 729
@@ -3492,12 +3495,16 @@ export class Game {
     for (const [k, a] of [[2.2, 0.05], [1.6, 0.06], [1.0, 0.07]]) fill(X(9 - k), Y(Hh - 1) - k * T * 0.6, (2 + k) * T, k * T * 0.6, `rgba(255,250,220,${a})`);
     const D = [], lots = busy ? FMK.otherLots(s) : [[], []], pal = fmPallet();
     const person = (k, x, y, dir, lift = 0, extra) => D.push({ y, draw: () => { const im = fmPerson(k, dir, 0); fill(X(x) - 5 * u, Y(y) + 2 * u, 10 * u, 2 * u, 'rgba(0,0,0,0.22)'); const top = Math.round(Y(y)) - im.height * u + 3 * u - lift * u; ctx.drawImage(im, Math.round(X(x) - T / 2), top, im.width * u, im.height * u); if (extra) extra(X(x), top); } });
-    F.rows.forEach((ry, r) => F.palletX.forEach((px, i) => { const k = r < 2 ? lots[r]?.[i] : null; D.push({ y: ry + 0.6, draw: () => { img(pal, X(px), Y(ry)); if (k) { const f = fmLaid(k, i + r * 10 + 1, (i + r) % 2 === 1); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(false), X(px) + 25 * u, Y(ry) + 3 * u); } } }); }));
+    const mine = FMK.myLots(s);
+    F.rows.forEach((ry, r) => F.palletX.forEach((px, i) => { const k = r < 2 ? lots[r]?.[i] : null, my = r === F.mine ? mine[i] : null; D.push({ y: ry + 0.6, draw: () => { img(pal, X(px), Y(ry)); if (my) { const f = fmLaidFish(my); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(true), X(px) + 25 * u, Y(ry) + 3 * u); } if (k) { const f = fmLaid(k, i + r * 10 + 1, (i + r) % 2 === 1); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(false), X(px) + 25 * u, Y(ry) + 3 * u); } } }); }));
     D.push({ y: F.box.y, draw: () => img(fmBox(), X(F.box.x - 0.45) - u, Y(F.box.y) - 6 * u) });
     D.push({ y: 3.7, draw: () => { const st = fmStyro(3); img(st, X(17.2), Y(3.7) - st.height * u); const bc = fmCrates(2); img(bc, X(1.3), Y(3.7) - bc.height * u); } });
     D.push({ y: 5.6, draw: () => img(fmBucket(), X(1.3), Y(5.6) - 11 * u) }); D.push({ y: 10.1, draw: () => img(fmBucket(), X(17.8), Y(10.1) - 11 * u) });
-    if (busy) { person('auction', F.box.x, F.box.y, 'right', 6);
-      person('buyerB', 12.4, 5.5, 'down'); person('buyerA', 15.6, 5.45, 'left'); person('buyerD', 5.6, 7.5, 'down'); person('buyerE', 9.2, 5.45, 'down'); person('porter', 17.6, 7.2, 'down', 0, (x, top) => img(fmStyro(1), x - 9 * u, top + 11 * u)); }
+    const A = this.auctionShow, nowP = performance.now(), live = A && nowP < A.until, upHand = who => live && A.bids.slice(0, Math.min(A.bids.length, Math.floor((nowP - A.t0) / A.step) + 1)).some(b => b.who === who) && (nowP - A.t0 < A.step * A.bids.length || who === A.winner);
+    const hand = who => (x, top) => { if (upHand(who)) { fill(x + 4 * u, top + 2 * u, 2 * u, 8 * u, '#2f4a8a'); fill(x + 4 * u, top - u, 3 * u, 3 * u, '#f1c7a1'); } };
+    if (busy) { person('auction', F.box.x, F.box.y, 'right', 6, (x, top) => img(fmBell(), x + 13 * u, top + 13 * u - (live && Math.floor(nowP / 140) % 2 ? u : 0)));
+      person('buyerA', 3.2, 7.5, 'down', 0, hand(FMK.FISH_BUYERS[0])); person('buyerB', 6.3, 7.45, 'down', 0, hand(FMK.FISH_BUYERS[1])); person('buyerC', 8.6, 9.45, 'up', 0, hand(FMK.FISH_BUYERS[2])); person('buyerD', 11.4, 9.5, 'up', 0, hand(FMK.FISH_BUYERS[3]));
+      person('buyerE', 12.4, 5.5, 'down'); person('buyerB', 15.6, 5.45, 'left'); person('porter', 17.6, 7.2, 'down', 0, (x, top) => img(fmStyro(1), x - 9 * u, top + 11 * u)); }
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, D);
     this.pushOthers(ctx, s, cx, cy, now, D);
     D.sort((a, b) => a.y - b.y); for (const d of D) d.draw();

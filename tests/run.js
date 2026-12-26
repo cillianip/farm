@@ -5512,6 +5512,25 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 730: the fish auction: lay the tub out on your pallets, each fish a lot; four buyers bid worth x its line\'s demand x season x luck, the highest wins; lines fall with each sale and recover at night; unsold go back in the tub', async () => {
+  const s = newFarm(9), M = await import('../src/market.js'), FC = CONFIG.fish, MC = FC.market; s.lifetime = FC.gate; s.world.meadow = true;
+  const fish = ['trout', 'salmon', 'carp', 'carp'].map((k, i) => ({ ...S.wildFish(s, k, 60 + i), eaten: 5, feedVal: 100 })); fish.push({ ...S.wildFish(s, 'koi', 70), fins: 'veil' }, { ...S.wildFish(s, 'perch', 71), dead: true });
+  const fish0 = fish.slice(); s.carrying = 'thing'; s.carriedThing = { kind: 'tub', fish }; M.depart(s, 'market'); M.arrive(s, 'market'); assert.ok(S.goFishMarket(s).ok);
+  s.minutes = Math.floor(s.minutes / 1440) * 1440 + 14 * 60; assert.ok(/mornings/.test(S.layOutLots(s).msg), 'not after noon'); s.minutes -= 6 * 60;
+  const r = S.layOutLots(s); assert.ok(r.ok, r.msg); assert.equal(S.myLots(s).length, 5, 'the live ones laid out'); assert.equal(s.carriedThing.fish.length, 1, 'the dead one stays in the tub');
+  assert.equal(S.fishLine(fish0[2]), 'carp', 'a plain fish sells on its kind'); assert.ok(/Veiltail/.test(S.fishLine(fish0[4])) && S.lineDemand(s, S.fishLine(fish0[4])) === MC.hype, 'a veil tail is new to them');
+  const m0 = s.money, f0 = S.myLots(s)[0], w0 = S.fishWorth(f0), sale = S.sellFishLot(s, 0); assert.ok(sale.ok);
+  assert.equal(sale.bids.length, 4); assert.equal(sale.price, Math.max(...sale.bids.map(b => b.amt)), 'the highest wins'); assert.ok(Math.abs(s.money - m0 - sale.price) < 0.01, 'paid');
+  assert.ok(sale.bids.every(b => b.amt >= w0 * (1 - MC.luck) - 0.01 && b.amt <= w0 * (1 + MC.luck) + 0.01), 'worth x fair x luck'); assert.equal(S.myLots(s).length, 4); assert.ok(Math.abs(S.lineDemand(s, 'trout') - (1 - MC.drop)) < 1e-9, 'the line falls a little');
+  S.sellFishLot(s, 1); S.sellFishLot(s, 1); assert.ok(S.lineDemand(s, 'carp') < 1, 'two carp: carp falls');
+  S.fishDemandNight(s); assert.equal(S.lineDemand(s, 'carp'), 1, 'a night brings it back to fair'); for (let i = 0; i < 8; i++) S.fishDemandNight(s); assert.equal(S.lineDemand(s, 'perch'), MC.hungry, 'unsold for days: hungry'); assert.equal(S.demandWord(MC.hungry), 'hungry');
+  s.minutes = (Math.ceil(Math.floor(s.minutes / 1440) / 28) * 28 + 22) * 1440 + 8 * 60; assert.ok(S.isWinter(s)); const f1 = S.myLots(s)[0], w1 = S.fishWorth(f1), d1 = S.lineDemand(s, S.fishLine(f1)), ws = S.sellFishLot(s, 0);
+  assert.ok(ws.price >= w1 * d1 * MC.winter * (1 - MC.luck) - 0.01, 'winter pays a third more');
+  s.carriedThing.fish.push({ ...S.wildFish(s, 'trout', 80) }); S.layOutLots(s); const n = S.myLots(s).length; assert.ok(n >= 1);
+  assert.ok(S.leaveFishMarket(s, { x: 46.7, y: 7.5 }).ok); assert.equal(S.myLots(s).length, 0, 'unsold back in the tub'); assert.ok(s.carriedThing.fish.length >= n);
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('openFishAuction() {') && ui.includes('fishSell(all, i = 0) {') && gm.includes("case 'fishLots': case 'auctioneer':") && gm.includes('upHand'), 'the panel, the clicks, hands up in the scene');
+});
 await test('Build 729: the fish market: a shed at the end of the lane past the racecourse; walk in with a tub of fish (nothing else); pallets inside, other farms\' lots in the mornings', async () => {
   const s = newFarm(9), M = await import('../src/market.js'), FC = CONFIG.fish; assert.ok(M.MARKET.w >= 52 && M.MARKET.lane.x1 >= 50 && M.MARKET.fishmkt.x > M.MARKET.course.x + M.MARKET.course.w, 'past the racecourse');
   assert.ok(M.walkable(M.MARKET.fishmkt.door.x, M.MARKET.fishmkt.door.y + 0.1) && !M.walkable(M.MARKET.fishmkt.x + 1, M.MARKET.fishmkt.y + 2), 'up to the bay, not through the walls');
