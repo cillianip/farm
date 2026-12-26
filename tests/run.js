@@ -5512,6 +5512,28 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 723: fish in the pond: a pair in a tub, let only into water with room; they grow in clear enough water and breed while there is room; rarity only from what breeding finds; the panel', async () => {
+  const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; w.meadow = true;
+  for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) T(x, y).t = 'pond';
+  const CT = await import('../src/catalog.js'); s.lifetime = FC.gate; s.money = 1e6; assert.ok(CT.placeOrder(s, 'pair:carp').ok); CT.deliverOrders(s); CT.collectParcels(s);
+  assert.ok(s.carrying === 'thing' && s.carriedThing.kind === 'tub' && s.carriedThing.fish.length === 2 && s.carriedThing.fish.every(f => f.k === 'carp' && !Object.keys(f.traits).length), 'two carp in a tub, in your arms, no traits');
+  s.player.x = 12.5; s.player.y = 18.5; assert.ok(/dry/.test(S.placeObject(s, 12, 17).msg), 'not into a dry pond');
+  for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).pw = 200; T(x, y).pc = 90; }
+  assert.ok(/Too far/.test(S.placeObject(s, 10, 13).msg)); const r = S.placeObject(s, 12, 17); assert.ok(r.ok, r.msg); assert.equal(s.fish.length, 2); assert.equal(s.carriedThing.fish.length, 0, 'the tub is empty, still in your arms');
+  const P = S.pondsOf(s)[0], f0 = s.fish[0]; assert.equal(S.fishBand(f0), 'grown', 'bought grown'); assert.ok(S.fishWorth(f0) > 15 && S.fishWorth(f0) < 50, `a grown carp's own worth (${S.fishWorth(f0)})`);
+  const day0 = Math.floor(s.minutes / 1440), toDay = d => { s.minutes = d * 1440 + 600; };
+  let d = day0; for (let i = 0; i < 13; i++) { toDay(++d); S.fishNight(s); } assert.ok(s.fish.length >= 4, `they breed (${s.fish.length})`); const fry = s.fish.find(f => f.age < 3); assert.ok(fry && S.fishBand(fry) === 'fry' && S.fishWorth(fry) === 0, 'a fry is worth nothing yet');
+  const a0 = fry.age; for (const t of P.tiles) w.tiles[t].pc = 10; toDay(++d); const n0 = s.fish.filter(f => !f.dead).length; S.fishNight(s); assert.equal(fry.age, a0, 'no growth in foul water'); assert.equal(s.fish.filter(f => !f.dead).length, n0 - 1, 'the weakest dies'); toDay(++d); S.fishNight(s); assert.ok(!s.fish.some(f => f.dead && f.deadDay < d - 1), 'a dead fish floats a day, then it is gone');
+  const carp = S.wildFish(s, 'carp', 5), trout = S.wildFish(s, 'trout', 6); assert.equal(S.fishRarity(carp), S.fishRarity({ ...carp, size: 0.5 }), 'a plain carp'); const hy = { ...S.crossFish(s, carp, trout, 9), size: 0.5 }; assert.ok(hy.k2, 'a blend of two kinds');
+  assert.equal(S.fishRarity({ ...hy, pattern: 'spotted', fins: 'long', mix: 0.1, traits: {} }), 0, 'a pattern or fin either kind has counts nothing');
+  assert.equal(S.fishRarity({ ...carp, size: 0.5, traits: { golden: true, rainbow: true } }), 5, 'only the best trait counts'); assert.equal(S.fishRating({ ...carp, size: 0.5, traits: { rainbow: true } }), 'prized');
+  assert.ok(/carp$/i.test(S.fishName(carp)) && /^Golden/.test(S.fishName({ ...carp, traits: { golden: true } })), 'named by its own genes');
+  for (let y = 20; y < 22; y++) for (let x = 9; x < 11; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
+  s.carriedThing = { kind: 'tub', fish: Array.from({ length: 6 }, (_, i) => S.wildFish(s, 'carp', 30 + i)) }; s.carrying = 'thing'; s.player.x = 9.5; s.player.y = 22.5; assert.ok(/No room/.test(S.placeObject(s, 9, 21).msg), 'six fish will not go in a pond with room for four');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes('drawPondFish(ctx, now, cx, cy) {') && gm.includes("this.ui.openPond(tx, ty); return; }") && gm.includes("th?.kind === 'tub' ? tubSprite("), 'drawn, the panel, the tub in your arms'); assert.ok(ui.includes('openPond(x, y) {') && ui.includes("'pond');"), 'the panel');
+  assert.ok(S.LIFTS.includes('tub') && S.FORK_LIFTS.has('tub'), 'lifted by hand and by the forklift');
+});
 await test('Build 722: the water meadow is for fish things only, outlined on the map and in the network view; the inlet\'s mouth thicker', async () => {
   const s = newFarm(7), W = await import('../src/world.js'), w = s.world; w.meadow = true; const mx = W.MEADOW.x0 + 2, my = W.MEADOW.y0 + 2;
   assert.ok(S.meadowOnly(s, mx, my, 'chest') && S.meadowOnly(s, mx, my, 'coop') && !S.meadowOnly(s, mx, my, 'pipe') && !S.meadowOnly(s, mx, my, 'pump') && !S.meadowOnly(s, mx, my, 'drain') && !S.meadowOnly(s, mx, my, 'desal'), 'chests and coops no, pipes and pumps yes');

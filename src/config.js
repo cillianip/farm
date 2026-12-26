@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 722,
+  build: 723,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -510,7 +510,12 @@ export const CONFIG = {
     // water, and falls `still` points an hour standing; rain adds `rain` litres a tile an hour. The inlet's water is billed like the sprinklers'
     litres: 200, inletLph: 480, drainLph: 120, still: 0.3, rain: 6, drainPrice: 1500,
     // Build 719: the loop. An overflowing drain is a source for the pipe beside it, pushing `drainHead` tiles of flow like the well; its water is free
-    drainHead: 6 },
+    drainHead: 6,
+    // Build 723: the fish. Each kind: grow `nights`, worth `rate` a night grown, `room` tiles each, grows only in `clarity` and up, `pair` the price of two in a tub, its look
+    kinds: { carp: { name: 'Carp', nights: 10, rate: 3, room: 1, ret: 1.8, clarity: 20, pair: 120, hardy: 0.75, hue: 38, hue2: 45, sat: 0.5, light: 0.42, pattern: 'plain', fins: 'long' },
+      trout: { name: 'Trout', nights: 15, rate: 4.5, room: 1, ret: 2.3, clarity: 50, pair: 270, hardy: 0.4, hue: 88, hue2: 350, sat: 0.32, light: 0.42, pattern: 'spotted', fins: 'short' } },
+    // breeding (26 Dec, Cillian: a little slower): a clutch of `clutch` every `every` nights a pair while there is room; `mut` a fry for a new pattern or fin, `traitMut` a fry per trait from nothing; ×`perPoint` a rarity point. Under `foul` clarity the weakest dies each night
+    breed: { every: 6, clutch: 2, mut: 0.01, traitMut: 0.001, perPoint: 1.25 }, foul: 20, tubPrice: 60, tubHolds: 6 },
   xmas: { presents: { name: 'Pile of presents', price: 120 }, snow: { name: 'Snowballs', pack: 20, price: 20, range: 7, boopMs: 700 } },   // 645: boopMs, how long a hit farmer staggers
   forklift: { price: 700, speed: 1.8, forks: 3, load: { crate: 0.08, thing: 0.2, beast: 0.15, cask: 0.1, min: 0.5 } },   // Build 642: `load`, how much of its pace each thing on the forks takes, never below `min`   // the forklift (Build 86): get on, drive fast, lift three crates at once, load the truck in one go   // the wheelbarrow: pushed along behind you, six stacks of 48, and you walk slower with it   // what you carry IS the hotbar: five pockets. Everything else lives in the chest.
   chest: { slots: 24, field: { price: 80, slots: 16, tiers: [{ name: 'Field chest', slots: 16, price: 80 }, { name: 'Large chest', slots: 32, price: 220 }, { name: 'Great chest', slots: 56, price: 500 }] } },   // field chests come in three sizes (Build 71); a belt can end at any of them   // the chest by the porch, and the field chests the catalogue sells: set anywhere on your land

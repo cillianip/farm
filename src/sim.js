@@ -33,11 +33,13 @@ export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall,
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';
-import { digPonds, pondTick, drainWhy, meadowOnly, MEADOW_SAYS } from './pond.js';   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
+import { digPonds, pondTick, drainWhy, meadowOnly, MEADOW_SAYS } from './pond.js';
+import { fishNight, releaseTub } from './fishes.js';   // Build 723   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
 export * from './pond.js';   // Build 717
+export * from './fishes.js';   // Build 723
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
@@ -1460,7 +1462,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['tub', 'xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 // Build 619: what the forks take: the hoe's things and the machines that stand on the farm. The forks took any object but a
 // few, so a barn's or stable's part tiles came up as a part with no picture, and the farm would not draw (Cillian's crash);
 // a barn lifted by its top-left tile left its three parts behind. Now any of the four tiles lifts the building, as with the hoe
@@ -1515,6 +1517,7 @@ export function crateSpot(state, x, y) {
 export function placeObject(state, x, y) {
   const key = state.carrying; if (!key) return fail('Nothing to place');
   if (meadowOnly(state, x, y, key === 'thing' ? state.carriedThing?.kind : key)) return fail(MEADOW_SAYS);   // Build 722
+  if (key === 'thing' && state.carriedThing?.kind === 'tub' && tileAt(state.world, x, y)?.t === 'pond') { if (!inReach(state, x, y)) return fail('Too far'); return releaseTub(state, x, y); }   // Build 723: a tub let into a pond
   if (key === 'thing') { const t = tileAt(state.world, x, y), o = state.carriedThing;   // Build 196: a dryer goes back on power line, a rack or bin on open grass
     if (o?.kind === 'cask' && t?.obj?.kind === 'cshelf') return shelfPutCask(state, x, y);   /* Build 657: onto the shelf from your arms */
     if (o?.kind === 'cask' && t?.t === 'cave') { const r = caveCanShelf(state, x, y); if (!r.ok) return r; if (!inReach(state, x, y)) return fail('Too far'); t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }   /* Build 657: on the cave floor */
@@ -3274,6 +3277,7 @@ export function sleep(state, opts = {}) {
   L.history.push(D); if (L.history.length > 7) L.history.shift();
   L.yesterday = D; L.today = freshDay();
   report.delivery = deliverOrders(state);
+  for (const l of fishNight(state)) report.lines.push(l);   /* Build 723: the fish grow, breed, and some die in foul water */
   { const n = digPonds(state); if (n) report.lines.push(`The pond was dug and lined overnight: ${n} ${n === 1 ? 'tile' : 'tiles'}. It stands dry till water comes.`); }   /* Build 717 */
   for (const l of report.delivery.lines) report.lines.push(l);
   if (report.sale?.count) report.lines.push(`The ${state.truck ? 'truck' : 'cart'} took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the ${state.truck ? 'crates' : 'crate'}: +${formatMoney(report.sale.total)}.`);
