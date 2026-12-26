@@ -1340,7 +1340,7 @@ export class UI {
         const show = el('button', 'small', 'Show'); show.onclick = e => { e.stopPropagation(); go(r, null); }; row.appendChild(show);
         row.onclick = () => { this.stockRow = open ? -1 : ri; this.stockPage = 0; this.refresh(); }; list.appendChild(row);
         if (open && r.animals.length) { const per = 12, pages = Math.ceil(r.animals.length / per), pg = Math.min(this.stockPage, pages - 1), box = el('div', 'sb-animals');
-          for (const a of r.animals.slice(pg * per, pg * per + per)) { const it = el('div', 'sb-an', `<b>${esc(a.name)}</b><span>${esc(a.sub)}</span>`); it.title = fish ? 'Show the pond' : 'Show on the farm'; it.onclick = () => go(r, a); box.appendChild(it); }
+          for (const a of r.animals.slice(pg * per, pg * per + per)) { const it = el('div', 'sb-an', `<b>${esc(a.name)}</b><span>${esc(a.sub)}</span><span class="sb-w">${a.worth > 0 ? formatMoney(a.worth) : ''}</span>`); it.title = `${a.name}: ${fish ? 'show the pond' : 'show on the farm'}`; it.onclick = () => go(r, a); box.appendChild(it); }
           list.appendChild(box);
           if (pages > 1) { const pr = el('div', 'coop-row'), prev = el('button', 'small', '‹ Back'), next = el('button', 'small', 'More ›'); prev.disabled = pg <= 0; next.disabled = pg >= pages - 1; prev.onclick = () => { this.stockPage = pg - 1; this.refresh(); }; next.onclick = () => { this.stockPage = pg + 1; this.refresh(); }; pr.appendChild(prev); pr.appendChild(el('span', 'muted', ` ${pg + 1} of ${pages} `)); pr.appendChild(next); list.appendChild(pr); } } });
       body.appendChild(list);
