@@ -78,6 +78,12 @@ export function pondWater(state, pond) {
   for (const i of pond.tiles) { const t = w.tiles[i], pw = t.pw || 0; L += pw; CL += pw * (t.pc ?? 100); }
   return { n, cap, litres: Math.round(L), clarity: L > 0.5 ? Math.round(CL / L) : null, raw: L > 0.5 ? CL / L : null, L, fill: cap ? L / cap : 0 };
 }
+// Build 726: how much a pond's fish cloud it: each live fish by its room (fry a quarter) × its kind's foul (catfish half); stocked to its room = its tiles
+export function pondFoul(state, P) {
+  const set = new Set(P.tiles), K = F().kinds; let n = 0;
+  for (const f of state.fish || []) { if (f.dead || !set.has(f.at)) continue; const k = K[f.k] || K.carp, nights = f.k2 && K[f.k2] ? k.nights + (K[f.k2].nights - k.nights) * (f.mix || 0) : k.nights; n += (f.age < nights * 0.25 ? 0.25 : 1) * k.room * (k.foul ?? 1); }
+  return n;
+}
 // the tick: inlets pour while there is room (and through the drains once it is full), fresh water mixes in, still water clouds over
 export function pondTick(state, dtMinutes) {
   state.pondClock = (state.pondClock || 0) + dtMinutes; if (state.pondClock < 10) return; const h = state.pondClock / 60; state.pondClock = 0;
@@ -94,7 +100,7 @@ export function pondTick(state, dtMinutes) {
     const outflow = L > W.cap ? L - W.cap : 0; if (L > W.cap) L = W.cap;   /* what came in past the top went out through the drains */
     for (const d of Ds) { const o = w.tiles[d.y * w.w + d.x].obj, over = outflow > 0.01; if (!!o.over !== over) { o.over = over; state.pipeRev = (state.pipeRev || 0) + 1; } }   /* 719: an overflowing drain feeds its pipe */
     loopNext += outflow;
-    if (L > 0.5) C = Math.max(0, C - FC.still * h);
+    if (L > 0.5) C = Math.max(0, C - FC.still * h - FC.fishFoul * h * pondFoul(state, P) / P.tiles.length);   /* 726: and the fish cloud it, by how stocked it is */
     for (const i of P.tiles) { const t = w.tiles[i]; t.pw = Math.round(L / W.n * 100) / 100; t.pc = Math.round(C * 1000) / 1000; }
   }
   state.pondLoop = Math.round(loopNext * 1000) / 1000;

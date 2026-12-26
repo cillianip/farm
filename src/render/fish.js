@@ -93,7 +93,7 @@ export function topSprite(K, kind, scale, dir, wig) {
       if (K.spots === 'dark' && v.u > 0.2 && ((x * 7 + y * 3) % 9 === 0)) col = hsl(K.h, K.s, K.l - 0.2); }
     if (Math.abs(v.u - 0.1) < 0.045 && v.t > 0.5 && nb === false) eyes.push([x, y, v.side]);
     X.fillStyle = col; X.fillRect(x, y, 1, 1); }
-  if (K.whiskers) { const hx = c + dx * Lt * 0.5, hy = c + dy * Lt * 0.5, wc = hsl(K.h, K.s, Math.max(0.1, K.l - 0.15)); for (const side of [-1, 1]) for (let k = 1; k <= Math.round(3 * scale) + 1; k++) { const fx = Math.round(hx + dx * (k - 1) * 0.6 - dy * side * (Wt * 0.3 + k * 0.7)), fy = Math.round(hy + dy * (k - 1) * 0.6 + dx * side * (Wt * 0.3 + k * 0.7)); if (fx >= 0 && fy >= 0 && fx < N && fy < N) { X.fillStyle = wc; X.fillRect(fx, fy, 1, 1); } } }   /* whiskers, forward and out from the corners of the mouth */
+  if (K.whiskers) { const hx = c + dx * Lt * 0.5, hy = c + dy * Lt * 0.5, wc = hsl(K.h, K.s, Math.max(0.1, K.l - 0.15)); X.globalAlpha = 0.75; for (const side of [-1, 1]) for (let k = 0; k <= Math.round(2 * scale); k++) { const fx = Math.round(hx - dx * (k * 1.1 - 0.5) - dy * side * (Wt * 0.42 + k * 0.45)), fy = Math.round(hy - dy * (k * 1.1 - 0.5) + dx * side * (Wt * 0.42 + k * 0.45)); if (fx >= 0 && fy >= 0 && fx < N && fy < N && !body.has(fx + ',' + fy)) { X.fillStyle = wc; X.fillRect(fx, fy, 1, 1); } } X.globalAlpha = 1; }   /* 726: whiskers from the mouth's corners trailing back beside the head (sticking out sideways they read as legs) */
   for (const side of [-1, 1]) { const e = eyes.filter(p => p[2] === side).sort((p, q) => Math.abs(p[0] - c) - Math.abs(q[0] - c))[0]; if (e) { X.fillStyle = '#1a1410'; X.fillRect(e[0], e[1], 1, 1); } }
   TOPC.set(key, cv); return cv;
 }

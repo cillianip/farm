@@ -5512,6 +5512,26 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 726: seven kinds of fish: perch half the room and half a pellet, sturgeon the room of two, two pellets and a clutch every 12 nights, catfish foul half, koi born choice; fish cloud the water', async () => {
+  const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x], { salePrice } = await import('../src/economy.js'); w.meadow = true;
+  assert.deepEqual(Object.keys(FC.kinds), ['carp', 'perch', 'catfish', 'trout', 'salmon', 'sturgeon', 'koi']);
+  const CT = await import('../src/catalog.js'); s.lifetime = FC.gate; s.money = 1e6; for (const k of Object.keys(FC.kinds)) assert.ok(CT.catalog(s).some(i => i.id === 'pair:' + k && i.price === FC.kinds[k].pair), 'a pair of ' + k + ' in the catalogue');
+  for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
+  const P = S.pondsOf(s)[0], at = f => Object.assign(f, { at: P.tiles[0] });
+  const koi = S.wildFish(s, 'koi', 3), carp = S.wildFish(s, 'carp', 4); koi.size = carp.size = 0.5; assert.equal(S.fishRating(koi), 'choice', 'a koi is choice from birth'); assert.equal(S.fishRating(carp), 'plain');
+  assert.ok(Math.abs(S.fishRarity({ ...carp, k2: 'koi', mix: 0.3 }) - (1 + 2.5 * 0.3)) < 1e-9, 'a koi blend by its share');
+  assert.equal(S.fishLoad([S.wildFish(s, 'perch', 1), S.wildFish(s, 'perch', 2), S.wildFish(s, 'sturgeon', 3)]), 3, 'perch half, sturgeon two');
+  const crop = Object.values(s.species).find(q => q.genome && !q.meat), price = salePrice(s, { kind: 'crop', species: crop.id, q: 0 });
+  T(16, 15).obj = { kind: 'fishfeeder', feed: [{ species: crop.id, q: 0, qty: 1 }] }; const p1 = at(S.wildFish(s, 'perch', 5)), p2 = at(S.wildFish(s, 'perch', 6)); s.fish = [p1, p2];
+  assert.equal(S.fishFeederInfo(s, 16, 15).need, 1, 'two perch need a pellet a night'); let d = Math.floor(s.minutes / 1440) + 1; const day = n => { s.minutes = n * 1440 + 600; }; day(d); S.fishNight(s);
+  assert.ok(p1.eaten === 1 && p2.eaten === 1 && S.fishFeedIn(T(16, 15).obj) === 0 && !T(16, 15).obj.crumb, 'one crop fed both perch'); assert.ok(Math.abs(p1.feedVal - price * 1.8 / 2) < 0.02, 'half a pellet, half the worth');
+  const st = at(S.wildFish(s, 'sturgeon', 7)); s.fish = [st]; T(16, 15).obj.feed = [{ species: crop.id, q: 0, qty: 3 }]; day(++d); S.fishNight(s); assert.equal(S.fishFeedIn(T(16, 15).obj), 1, 'a sturgeon eats two'); assert.ok(Math.abs(st.feedVal - 2 * price * FC.kinds.sturgeon.ret) < 0.02);
+  T(16, 15).obj = null; s.fish = [at(S.wildFish(s, 'sturgeon', 8)), at(S.wildFish(s, 'sturgeon', 9))]; d = Math.ceil(d / 12) * 12 + 6; day(d); S.fishNight(s); assert.equal(s.fish.length, 2, 'no sturgeon clutch at six nights'); day(d + 6); S.fishNight(s); assert.equal(s.fish.length, 4, 'a clutch at twelve');
+  s.fish = Array.from({ length: 10 }, (_, i) => at(S.wildFish(s, 'carp', 20 + i))); const fc = S.pondFoul(s, P); s.fish = Array.from({ length: 10 }, (_, i) => at(S.wildFish(s, 'catfish', 40 + i))); assert.equal(S.pondFoul(s, P), fc / 2, 'catfish foul half');
+  const tick = fishes => { s.fish = fishes; for (const i of P.tiles) { w.tiles[i].pw = 200; w.tiles[i].pc = 90; } s.pondClock = 0; S.pondTick(s, 60); return w.tiles[P.tiles[0]].pc; }, none = tick([]), full = tick(Array.from({ length: 30 }, (_, i) => at(S.wildFish(s, 'carp', 60 + i))));
+  assert.ok(Math.abs((none - full) - FC.fishFoul) < 0.01, `a pond stocked to its room clouds ${FC.fishFoul} an hour faster (${none} vs ${full})`);
+  const fs = await import('node:fs'), rf = fs.readFileSync(new URL('../src/render/fish.js', import.meta.url), 'utf8'); assert.ok(rf.includes('trailing back beside the head'), 'the catfish whiskers trail back');
+});
 await test('Build 725: the fish feeder: set against a pond, filled by hand or belt; each night each fish not yet huge eats a pellet and is worth the crop times its kind\'s return more; fed grows at its pace, unfed at half', async () => {
   const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x], { salePrice } = await import('../src/economy.js'); w.meadow = true;
   for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }

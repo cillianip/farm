@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 725,
+  build: 726,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -512,13 +512,22 @@ export const CONFIG = {
     // Build 719: the loop. An overflowing drain is a source for the pipe beside it, pushing `drainHead` tiles of flow like the well; its water is free
     drainHead: 6,
     // Build 723: the fish. Each kind: grow `nights`, worth `rate` a night grown, `room` tiles each, grows only in `clarity` and up, `pair` the price of two in a tub, its look
-    kinds: { carp: { name: 'Carp', nights: 10, rate: 3, room: 1, ret: 1.8, clarity: 20, pair: 120, hardy: 0.75, hue: 38, hue2: 45, sat: 0.5, light: 0.42, pattern: 'plain', fins: 'long' },
-      trout: { name: 'Trout', nights: 15, rate: 4.5, room: 1, ret: 2.3, clarity: 50, pair: 270, hardy: 0.4, hue: 88, hue2: 350, sat: 0.32, light: 0.42, pattern: 'spotted', fins: 'short' } },
+    // Build 726: seven kinds (FISH.md, 26 Dec table). `eat` pellets a night (perch half, sturgeon two), `foul` how much it clouds the water (catfish half),
+    // `every` its clutch (sturgeon 12 nights), `rare` rarity points it is born with (koi, sold on looks: choice from birth), `says` its line in the catalogue
+    kinds: { carp: { name: 'Carp', nights: 10, rate: 3, room: 1, ret: 1.8, clarity: 20, pair: 120, hardy: 0.75, hue: 38, hue2: 45, sat: 0.5, light: 0.42, pattern: 'plain', fins: 'long', says: 'grows even in cloudy water' },
+      perch: { name: 'Perch', nights: 6, rate: 3, room: 0.5, eat: 0.5, ret: 1.8, clarity: 30, pair: 72, hardy: 0.6, hue: 78, hue2: 14, sat: 0.5, light: 0.46, pattern: 'banded', fins: 'short', says: 'is small and quick: half the room and half a pellet a night, so twice the fish to net' },
+      catfish: { name: 'Catfish', nights: 14, rate: 4, room: 1, ret: 2.0, clarity: 20, pair: 224, foul: 0.5, hardy: 0.7, hue: 215, hue2: 40, sat: 0.14, light: 0.36, pattern: 'plain', fins: 'short', says: 'fouls the water half as much as the others' },
+      trout: { name: 'Trout', nights: 15, rate: 4.5, room: 1, ret: 2.3, clarity: 50, pair: 270, hardy: 0.4, hue: 88, hue2: 350, sat: 0.32, light: 0.42, pattern: 'spotted', fins: 'short', says: 'wants clear water' },
+      salmon: { name: 'Salmon', nights: 20, rate: 6, room: 1, ret: 2.6, clarity: 60, pair: 480, hardy: 0.4, hue: 205, hue2: 210, sat: 0.26, light: 0.52, pattern: 'plain', fins: 'short', says: 'wants the clearest water' },
+      sturgeon: { name: 'Sturgeon', nights: 40, rate: 8, room: 2, eat: 2, ret: 3.2, clarity: 45, pair: 1280, every: 12, hardy: 0.8, hue: 210, hue2: 40, sat: 0.1, light: 0.44, pattern: 'plain', fins: 'short', says: 'is big and slow: the room of two, two pellets a night, a clutch every 12 nights' },
+      koi: { name: 'Koi', nights: 10, rate: 3, room: 1, ret: 1.8, clarity: 30, pair: 210, rare: 2.5, hardy: 0.6, hue: 18, hue2: 40, sat: 0.85, light: 0.55, pattern: 'mottled', fins: 'long', says: 'is sold on its looks: choice from birth' } },
     // breeding (26 Dec, Cillian: a little slower): a clutch of `clutch` every `every` nights a pair while there is room; `mut` a fry for a new pattern or fin, `traitMut` a fry per trait from nothing; ×`perPoint` a rarity point. Under `foul` clarity the weakest dies each night
     breed: { every: 6, clutch: 2, mut: 0.01, traitMut: 0.001, perPoint: 1.25 }, foul: 20, tubPrice: 60, tubHolds: 6,
     // Build 725: the feeder, set against a pond: holds `holds` crops, by hand or belt; each night every fish not yet huge eats a pellet: its worth grows by the crop's price × its kind's
     // return (`ret`), up to `huge` × its grow nights of pellets. A fed fish grows at its pace, an unfed one at half
-    feeder: { price: 900, holds: 60 }, huge: 1.5 },
+    feeder: { price: 900, holds: 60 }, huge: 1.5,
+    // Build 726: fish cloud the water: a pond stocked to its room loses `fishFoul` clarity points an hour on top of the still water's (a fish by its room, fry a quarter, × its kind's foul)
+    fishFoul: 0.3 },
   xmas: { presents: { name: 'Pile of presents', price: 120 }, snow: { name: 'Snowballs', pack: 20, price: 20, range: 7, boopMs: 700 } },   // 645: boopMs, how long a hit farmer staggers
   forklift: { price: 700, speed: 1.8, forks: 3, load: { crate: 0.08, thing: 0.2, beast: 0.15, cask: 0.1, min: 0.5 } },   // Build 642: `load`, how much of its pace each thing on the forks takes, never below `min`   // the forklift (Build 86): get on, drive fast, lift three crates at once, load the truck in one go   // the wheelbarrow: pushed along behind you, six stacks of 48, and you walk slower with it   // what you carry IS the hotbar: five pockets. Everything else lives in the chest.
   chest: { slots: 24, field: { price: 80, slots: 16, tiers: [{ name: 'Field chest', slots: 16, price: 80 }, { name: 'Large chest', slots: 32, price: 220 }, { name: 'Great chest', slots: 56, price: 500 }] } },   // field chests come in three sizes (Build 71); a belt can end at any of them   // the chest by the porch, and the field chests the catalogue sells: set anywhere on your land

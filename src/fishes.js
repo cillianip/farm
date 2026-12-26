@@ -42,7 +42,7 @@ export function crossFish(state, a, b, seed) {
 // rarity: only what breeding found (a kind's own pattern or fins count nothing; the best trait only; a blend once; an extreme size)
 export function fishRarity(f) {
   const kinds = [f.k, f.k2].filter(Boolean).map(kindOf), tr = Object.keys(f.traits || {}).map(t => TRAIT_W[t] || 0);
-  return (kinds.some(K => K.pattern === f.pattern) ? 0 : PAT_W[f.pattern] || 0) + (kinds.some(K => K.fins === f.fins) ? 0 : FIN_W[f.fins] || 0) + (tr.length ? Math.max(...tr) : 0) + (Math.abs(f.size - 0.5) > 0.35 ? 1 : 0) + (f.mix > 0.2 ? 1 : 0);
+  return (kinds.some(K => K.pattern === f.pattern) ? 0 : PAT_W[f.pattern] || 0) + (kinds.some(K => K.fins === f.fins) ? 0 : FIN_W[f.fins] || 0) + (tr.length ? Math.max(...tr) : 0) + (Math.abs(f.size - 0.5) > 0.35 ? 1 : 0) + (f.mix > 0.2 ? 1 : 0) + (kindOf(f.k).rare || 0) * (1 - (f.mix || 0)) + (f.k2 ? (kindOf(f.k2).rare || 0) * f.mix : 0);   /* 726: a koi is born choice, a koi blend by its share */
 }
 export const fishRating = f => { const r = fishRarity(f); return r < 1 ? 'plain' : r < 2.5 ? 'fine' : r < 5 ? 'choice' : 'prized'; };
 export const fishNights = f => { const a = kindOf(f.k).nights, b = f.k2 ? kindOf(f.k2).nights : a; return a + (b - a) * (f.mix || 0); };
@@ -79,7 +79,7 @@ export function fishNight(state) {
     for (const f of fishes) if (c >= kindOf(f.k).clarity && fishLoad(fishes) <= room) f.age += (0.5 + f.growth) * (f.fedDay === day ? 1 : 0.5);   /* a fast-growing fish gets there sooner; an unfed one at half pace */
     if (c < FC.foul) { const weak = fishes.slice().sort((a, b) => a.hardy - b.hardy)[0]; weak.dead = true; weak.deadDay = day; lines.push(`A ${fishName(weak).toLowerCase()} died in the foul water.`); }
     if (day % B.every === 0) { const grown = fishes.filter(f => !f.dead && fishBand(f) === 'grown'), r = makeRng((state.seed || 1) ^ (day * 7919) ^ P.key), sh = grown.slice().sort(() => r() - 0.5); let born = 0;
-      for (let i = 0; i + 1 < sh.length; i += 2) for (let k = 0; k < B.clutch; k++) { const all = fishIn(state, P).filter(f => !f.dead); if (fishLoad(all) + 0.25 * kindOf(sh[i].k).room > room) break; const fry = crossFish(state, sh[i], sh[i + 1], (day * 131 + i * 17 + k) ^ (state.seed || 1)); fry.at = P.tiles[Math.floor(r() * P.tiles.length)]; state.fish.push(fry); born++; }
+      for (let i = 0; i + 1 < sh.length; i += 2) if (day % Math.max(kindOf(sh[i].k).every || B.every, kindOf(sh[i + 1].k).every || B.every) === 0) for (let k = 0; k < B.clutch; k++) {   /* 726: a sturgeon's clutch every 12 nights */ const all = fishIn(state, P).filter(f => !f.dead); if (fishLoad(all) + 0.25 * kindOf(sh[i].k).room > room) break; const fry = crossFish(state, sh[i], sh[i + 1], (day * 131 + i * 17 + k) ^ (state.seed || 1)); fry.at = P.tiles[Math.floor(r() * P.tiles.length)]; state.fish.push(fry); born++; }
       if (born) lines.push(`${born} fry hatched in the pond.`); }
   }
   return lines;
@@ -144,17 +144,27 @@ export function fishFeederTake(state, o, load) {
   return moved;
 }
 export function pondFeeders(state, P) { const w = state.world, set = new Set(P.tiles), out = new Map(); for (const i of P.tiles) { const x = i % w.w, y = Math.floor(i / w.w); for (const [dx, dy] of N4) { const k = (y + dy) * w.w + x + dx, t = w.tiles[k]; if (!set.has(k) && t?.obj?.kind === 'fishfeeder') out.set(k, t.obj); } } return [...out.values()]; }
-// the night's feeding: each fish not yet huge, fry too small, takes a pellet while there is any; its worth grows by the crop's price × its kind's return
+// the night's feeding: each fish not yet huge, fry too small, takes its meal while there is any (726: a perch half a pellet, a sturgeon two);
+// its worth grows by the crop's price × its kind's return for every pellet. A perch's half leaves the other half in the feeder (its crumb)
+const pelletPrice = (state, p) => state.species[p.species] ? salePrice(state, { kind: 'crop', species: p.species, q: p.q || 0 }) : 0;
+function takeMeal(state, Fs, n) {
+  let got = 0, val = 0;
+  while (got < n - 1e-9) { const half = n - got < 1 - 1e-9;
+    if (half) { const c = Fs.find(q => q.crumb); if (c) { val += pelletPrice(state, c.crumb) / 2; delete c.crumb; got += 0.5; continue; } }
+    const o = Fs.find(q => fishFeedIn(q) > 0); if (!o) break; const p = o.feed[0], pr = pelletPrice(state, p); p.qty--; if (!p.qty) o.feed.shift();
+    if (half) { o.crumb = { species: p.species, q: p.q || 0 }; got += 0.5; val += pr / 2; } else { got += 1; val += pr; } }
+  return { got, val };
+}
+export const fishMeal = f => kindOf(f.k).eat || 1;
 export function feedPond(state, P, fishes, day) {
   const Fs = pondFeeders(state, P); if (!Fs.length) return 0; let fed = 0;
-  for (const f of fishes) { if (f.dead || fishBand(f) === 'fry' || (f.eaten || 0) >= fishCap(f)) continue; const o = Fs.find(q => fishFeedIn(q) > 0); if (!o) break; const p = o.feed[0];
-    const price = salePrice(state, { kind: 'crop', species: p.species, q: p.q || 0 }); p.qty--; if (!p.qty) o.feed.shift();
-    f.eaten = (f.eaten || 0) + 1; f.feedVal = Math.round(((f.feedVal || 0) + price * kindOf(f.k).ret) * 100) / 100; f.fedDay = day; fed++; }
+  for (const f of fishes) { if (f.dead || fishBand(f) === 'fry' || (f.eaten || 0) >= fishCap(f)) continue; const n = fishMeal(f), { got, val } = takeMeal(state, Fs, n); if (!got) continue;
+    f.eaten = Math.round(((f.eaten || 0) + got / n) * 100) / 100; f.feedVal = Math.round(((f.feedVal || 0) + val * kindOf(f.k).ret) * 100) / 100; f.fedDay = day; fed++; }
   return fed;
 }
 // what the feeder's card says: how many eat from it, what it holds, how long that lasts
 export function fishFeederInfo(state, x, y) {
   const P = pondsOf(state).find(p => N4.some(([dx, dy]) => p.tiles.includes((y + dy) * state.world.w + x + dx))), o = tileAt(state.world, x, y)?.obj; if (!P || !o) return null;
-  const eaters = fishIn(state, P).filter(f => !f.dead && fishBand(f) !== 'fry' && (f.eaten || 0) < fishCap(f)).length, all = pondFeeders(state, P).reduce((a, q) => a + fishFeedIn(q), 0);
-  return { eaters, crops: fishFeedIn(o), all, nights: eaters ? Math.floor(all / eaters) : null, short: eaters > all };
+  const who = fishIn(state, P).filter(f => !f.dead && fishBand(f) !== 'fry' && (f.eaten || 0) < fishCap(f)), eaters = who.length, need = who.reduce((a, f) => a + fishMeal(f), 0), all = pondFeeders(state, P).reduce((a, q) => a + fishFeedIn(q) + (q.crumb ? 0.5 : 0), 0);   /* 726: a night's need by each kind's meal */
+  return { eaters, crops: fishFeedIn(o), all, need, nights: need ? Math.floor(all / need + 1e-9) : null, short: need > all };
 }
