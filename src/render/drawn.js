@@ -9,6 +9,12 @@ export const DRAWN = {
     fruit: { rows: ['..........oooo..', '........oommmdo.', '.......olmmmdo..', '.......oldooo...', '......ololo.....', '......ololo.....', '.....olo.oloo...', '...oooloowwwwo..', '..owwwwowsLwwwo.', '.owsLwwwwLwwwwo.', '.owLwwwwwwwwwko.', '.owwwwwkwwwwkko.', '.owwwwkkowwkko..', '..owwkko.oooo...', '...oooo.........', '................'], pal: { o: '#411716', m: '#5fa83a', d: '#3f7a24', l: '#6b7a2c', w: '#c8203a', s: '#ffe0e0', L: '#e8566a', k: '#8a1326' } },
     fruitUnripe: { rows: ['..........oooo..', '........oommmdo.', '.......olmmmdo..', '.......oldooo...', '......ololo.....', '......ololo.....', '.....olo.oloo...', '...oooloowwwwo..', '..owwwwowsLwwwo.', '.owsLwwwwLwwwwo.', '.owLwwwwwwwwwko.', '.owwwwwkwwwwkko.', '.owwwwkkowwkko..', '..owwkko.oooo...', '...oooo.........', '................'], pal: { o: '#2e3a16', m: '#5fa83a', d: '#3f7a24', l: '#6b7a2c', w: '#9fbf4a', s: '#eef6d0', L: '#c4dc78', k: '#6f8f30' } },
   },
+  // Build 738 (Cillian: the grape did not read, as the cherry did not): the picked grape is a bunch, round berries in a cone
+  // under a stem and a vine leaf; the vine itself stays drawn from its genes
+  grape: {
+    fruit: { rows: ['........l.mmd...', '........lmmdm...', '....oo.ol.od....', '...owwowwowwo...', '..owswkswkswko..', '..owwwkwwkwwko..', '...okwwkwwkwwo..', '...owswkswkswko.', '...owwwkwwkwwko.', '....okwwkwwkko..', '....owswkswko...', '....owwwkwwko...', '.....okwwkko....', '.....owswko.....', '.....owwwko.....', '......okko......'], pal: { o: '#2a1033', w: '#6e2f90', s: '#d0a8e6', k: '#3e1752', l: '#6b5a2c', m: '#5fa83a', d: '#3f7a24' } },
+    fruitUnripe: { rows: ['........l.mmd...', '........lmmdm...', '....oo.ol.od....', '...owwowwowwo...', '..owswkswkswko..', '..owwwkwwkwwko..', '...okwwkwwkwwo..', '...owswkswkswko.', '...owwwkwwkwwko.', '....okwwkwwkko..', '....owswkswko...', '....owwwkwwko...', '.....okwwkko....', '.....owswko.....', '.....owwwko.....', '......okko......'], pal: { o: '#2e3a16', w: '#9fbf4a', s: '#eef6d0', k: '#6f8f30', l: '#6b5a2c', m: '#5fa83a', d: '#3f7a24' } },
+  },
   // Build 483: saffron (Cillian: the square thing from above read as nothing; drawn facing forward). A crocus: grass-like
   // leaves, a purple cup, three red threads out of it; picked, the threads
   saffron: {

@@ -132,6 +132,22 @@ await step('parcels: a guest opens the host\'s order', async () => {
   await goTo(sg[0] + 0.5, sg[1] + 1.5); await clickAt(sg[0] + 0.5, sg[1] + 0.05, 0, 300); await sleep(1500);
   const left = await hs(`return JSON.stringify(window.farm.state.parcels);`); check('parcels: a guest opens the host\'s order', left === '[]' && /fence/.test(await own()), `parcels ${left} pockets ${await own()}`);
 });
+// Build 738: a guest's snowball flies and lands on their own screen (it hung in the air where it was thrown)
+await step('snowball: a guest\'s flies and lands', async () => {
+  await gs(`window.farm.ui.closePanel(); return 1;`); const i = await give({ kind: 'snowball', qty: 3 }); await sleep(2600);
+  const p = JSON.parse(await gs(`const p = window.farm.state.player; return JSON.stringify([p.x, p.y]);`)); await send('down', p[0] + 2, p[1], +i); await send('up', p[0] + 2, p[1], +i); await sleep(400);
+  const mid = await gs(`return (window.farm.snowballs || []).length;`); await sleep(1500); const after = await gs(`return JSON.stringify([(window.farm.snowballs || []).length, (window.farm.snowSplats || []).length]);`);
+  check('snowball: a guest\'s flies and lands', JSON.parse(after)[0] === 0 && JSON.parse(after)[1] >= 1, `in the air ${mid} then [balls, splats] ${after}`);
+});
+// Build 738: Root war on a guest's own screen: a bet laid and planted, paid from the shared purse
+await step('root war: a guest bets and plants', async () => {
+  const place0 = await hs(`return JSON.stringify(${C}.place || null);`); await hs(`const C = ${C}; C.place = { at: 'market', room: 'cellar', farmPos: { x: C.player.x, y: C.player.y } }; return 1;`);
+  await hs(`const g = window.farm; g.coop.panelOpen(${C}, 'openRoots', []); return 1;`); for (let k = 0; k < 40; k++) { await sleep(150); if (await gs(`return !!document.querySelector('#panel-box .roots-odds');`)) break; } await sleep(400);
+  const m0 = +await hs(`return window.farm.state.money;`);
+  const b = await gs(`const b = document.querySelector('#panel-box .roots-odds'); if (!b) return 'no odds: ' + (document.querySelector('#panel-title')?.textContent || 'no panel'); for (const t of ['mousedown', 'mouseup', 'click']) b.dispatchEvent(new MouseEvent(t, { bubbles: true })); return 'ok';`); await sleep(500);
+  const tot = await gs(`return document.querySelector('#panel-box .cz-total b')?.textContent || '?';`); check('root war: a click lays the bet', tot !== '$0.00' && tot !== '?', `${b} total ${tot}`);
+  const go = await btn('/PLANT/'); await sleep(2500); const m1 = +await hs(`return window.farm.state.money;`), toasts = await gs(`return JSON.stringify([...document.querySelectorAll('#toasts .toast')].map(e => e.textContent));`), played = await gs(`return JSON.stringify({ playing: !!window.farm.ui.rwPlaying, staked: (window.farm.state.cellar || {}).roots?.staked ?? null });`); check('root war: PLANT plays the game', m1 !== m0 || /true/.test(played), `${go} money ${m0} -> ${m1} ${played} ${toasts}`); await gs(`window.farm.ui.closePanel(); return 1;`); await hs(`${C}.place = ${place0}; return 1;`);
+});
 if (process.env.WHY) console.log('why hoe/feeder', await hs(`const g = window.farm, s = g.state, S = await import('./src/sim.js'), C = ${C}; let out = []; g.asGuest(C, () => { const p = s.player, x = Math.floor(p.x), y = Math.floor(p.y) - 1; const hi = s.inventory.slots.findIndex(i => i?.kind === 'tool' && i.tool === 'hoe'); out.push('player ' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ' tile ' + x + ',' + y + ' ' + JSON.stringify(s.world.tiles[y * s.world.w + x]).slice(0, 120)); out.push('hoe: ' + JSON.stringify(S.useItem(s, hi, x, y))); const fi = s.inventory.slots.findIndex(i => i?.kind === 'feeder'); out.push('feeder slot ' + fi + ': ' + JSON.stringify(fi >= 0 ? S.useItem(s, fi, x, y) : null)); out.push('energy ' + s.energy); }); return out.join(' | ');`));
 console.log(results.join('\n'));
 console.log('page errors host', await hs(`return JSON.stringify(window.__e);`), 'guest', await gs(`return JSON.stringify(window.__e);`));

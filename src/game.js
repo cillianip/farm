@@ -778,8 +778,8 @@ export class Game {
     if (this.hit && this.interact(this.hit)) return;
     if (s.market?.at) return;
     const b = buildingAt(s.world, tx, ty);
-    if (b === 'house') return this.ui.toast('The door is on the porch.');
-    if (b) return;
+    if (b === 'house') return this.ui.toast(it && it.kind !== 'tool' ? 'Not on the house: set it on open ground' : 'The door is on the porch.', it && it.kind !== 'tool' ? 'warn' : '');
+    if (b) { if (it && it.kind !== 'tool') this.ui.toast(`Not on the ${({ rackHoe: 'tool rack', rackCan: 'tool rack', seedrack: 'seed rack', chest: 'chest', well: 'well', sign: 'signpost', crate: 'crate', roadsign: 'road sign', board: 'board', bench: 'bench', compost: 'compost bin' })[b] || b}: set it on open ground`, 'warn'); return; }   /* Build 738 (Cillian: no word at all by the house) */
     if (!it) return;
     if (!S.inReach(s, tx, ty)) return this.ui.toast('Too far', 'warn');
     const t = S.cropAnchor(s, tx, ty)?.t || tileAt(s.world, tx, ty);   /* Build 567: a tree's part bed reads as its anchor */
@@ -1371,7 +1371,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); return; }   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road
@@ -1526,10 +1526,10 @@ export class Game {
     if (B?.held) s.barrow = { ...B, held: false, busy: true }; else if (B && B.by === C.slot) B.held = true;
     const cel = CZ.ensureCellar(s), cel0 = {}; for (const k of CZ.OWN_TABLES) { cel0[k] = cel[k]; if (C.own.cellar?.[k] != null) cel[k] = C.own.cellar[k]; else delete cel[k]; }   // Build 291: their own games at the tables
     Object.assign(mk, C.place || { at: false, room: 'square', farmPos: null });   // Build 289: where they are, on the real market (its shoppers and stall are everyone's)
-    const ui = this.ui, snd = this.sound; if (!this.guest) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C; s.actor = C.name || 'a friend';   // Build 470: who is doing it, for whose parcel is whose
+    const ui = this.ui, snd = this.sound, guest0 = this.guest; if (!this.guest && !snd?.guestProxy) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C; s.actor = C.name || 'a friend';   // Build 470: who is doing it, for whose parcel is whose
     try { fn(); } catch (e) { DIAG.logError(e, 'co-op guest'); }
     finally {
-      this.ui = ui; this.sound = snd; this.guest = null; delete s.actor;
+      this.ui = ui; this.sound = snd; this.guest = guest0 || null; if (!this.guest) delete s.actor; else s.actor = this.guest.name || 'a friend';   /* Build 738: one inside another gives the outer back */
       if (s.forklift !== F) s.forklift = F; else if (F) { if (F.mounted) { F.by = C.slot; F.mounted = false; } else if (F.by === C.slot) F.by = null; }   // got on, or got off
       if (s.barrow !== B) s.barrow = B; else if (B) { if (B.held) { B.by = C.slot; B.held = false; } else if (B.by === C.slot) B.by = null; }
       C.place = { at: mk.at, room: mk.room, farmPos: mk.farmPos }; Object.assign(mk, place0);
@@ -1607,7 +1607,7 @@ export class Game {
     if (fork) this.state.forklift.face = p.dir;   // Build 94: the forklift faces the way you drive, up and down too
     // Build 87: wheels take a moment to get going, the forklift longer than the barrow; feet don't
     this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork ? 0.5 : 0.3)) : 1;
-    const wf = S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed * this.forkLoad() : this.state.riding ? CONFIG.horses.rideSpeed : 1) * wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);   // Build 287: a guest's own energy and pockets   // Build 638: a mouthful slows you. Cillian
+    const wf = this.state.riding ? 1 : S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed * this.forkLoad() : this.state.riding ? CONFIG.horses.rideSpeed : 1) * wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);   // Build 287: a guest's own energy and pockets   // Build 638: a mouthful slows you. Cillian
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
     const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk', 'cshelf'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
@@ -3180,7 +3180,7 @@ export class Game {
   vaultInteractables() {
     const V = CZ.VAULT;
     return [{ kind: 'clock', near: { x: V.mine.x - 0.7, y: V.mine.y - 0.4, w: 1.4, h: 1.6 }, rect: [V.mine.x * 16 - 10, V.mine.y * 16 - 13, 20, 18], label: 'Your stand: Crash  (E: play)' },   // Build 209: only your stand
-      ...V.bj.map((t, i) => { const st = CZ.bjSeat(i); return { kind: 'bj', table: i, near: { x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, rect: [st.x * 16 - 8, st.y * 16 - 12, 16, 14], label: `${CZ.BJ_TABLES[i].name}: blackjack, $${CZ.BJ_TABLES[i].min}–$${CZ.BJ_TABLES[i].max.toLocaleString('en-US')}  (E: sit down)` }; }),   // Build 213
+      ...V.bj.map((t, i) => { const st = CZ.bjSeat(i); return { kind: 'bj', table: i, near: { x: st.x - 0.8, y: st.y - 0.6, w: 1.6, h: 1.4 }, rect: [Math.round(Math.min(t.x * 16, st.x * 16 - 8)), Math.round(Math.min(t.y * 16 - 4, st.y * 16 - 12)), Math.round(Math.max((t.x + t.w) * 16, st.x * 16 + 8) - Math.min(t.x * 16, st.x * 16 - 8)), Math.round(Math.max((t.y + t.h) * 16, st.y * 16 + 2) - Math.min(t.y * 16 - 4, st.y * 16 - 12))], /* Build 738: the table and its seat, so it lights up like the stands */ label: `${CZ.BJ_TABLES[i].name}: blackjack, $${CZ.BJ_TABLES[i].min}–$${CZ.BJ_TABLES[i].max.toLocaleString('en-US')}  (E: sit down)` }; }),   // Build 213
       ...V.pachinko.map((x, i) => ({ kind: 'pk', m: i, near: { x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, rect: [x * 16 - 10, 8, 20, 40], label: `Pachinko ${i + 1}  (E: play)` })),   // Build 214
       ...V.plinko.map((x, i) => ({ kind: 'plinko', m: i, near: { x: x - 0.6, y: 3, w: 1.2, h: 1.3 }, rect: [x * 16 - 10, 8, 20, 40], label: `Plinko ${i + 1}  (E: play)` })),   // Build 223
       { kind: 'pkc', near: { x: V.counter.x, y: V.counter.y, w: V.counter.w, h: 1.8 }, rect: [V.counter.x * 16, V.counter.y * 16 - 12, 48, 28], label: 'The ball counter  (E: cash balls)' },

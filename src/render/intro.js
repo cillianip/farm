@@ -176,9 +176,9 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     if (night && !S.barrow) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (tod === 'dusk') ctx.globalAlpha = 0.45; img(g, hx - g.width / 2, hy + 5 - g.height / 2 - (S.horse ? 12 : 0)); ctx.restore(); }
     // Build 694: on horseback the horse walks under the rider and the rider sits up on her, as the farm draws it
     const mount = (look, x, feet, left, f) => { const h = horseSprite(look, f, 'mare'); img(h, x + 8 - h.width / 2, feet + 1 - (h.height - 1), h.width, h.height, left); return 12; };
-    for (const o of S.others || []) { const ox = fx + Math.round(S.home ? -o.dx : o.dx), of = Math.floor(lt * 7 + 2) % 4; if (ox > -20 && ox < W + 4) { const up = o.ride != null ? mount(o.ride, ox, ry - 3, !!o.home, of) : 0; img(farmerSprite(o.look ?? 0, o.home ? 'left' : 'right', of, 'idle'), ox, ry - PH - 3 - up); } }   // Build 338: friends on the road, a step further off
+    for (const o of S.others || []) { const ox = fx + Math.round(S.home ? -o.dx : o.dx), of = Math.floor(lt * 7 + 2) % 4; if (ox > -20 && ox < W + 4) { const up = o.ride != null ? mount(o.ride, ox, ry - 3, !!o.home, of) : 0; img(farmerSprite(o.look ?? 0, o.home ? 'left' : 'right', o.ride != null ? 0 : of, 'idle'), ox, ry - PH - 3 - up); } }   // Build 338: friends on the road, a step further off
     const lift = S.horse ? mount(S.horse.look, fx, ry + 2, !!S.home, frame) : 0;
-    img(fig(S.home ? 'left' : 'right', frame, S.barrow ? 'push' : night ? 'hold' : 'idle'), fx, ry - PH + 2 - lift);
+    img(fig(S.home ? 'left' : 'right', S.horse ? 0 : frame, S.barrow ? 'push' : night ? 'hold' : 'idle'), fx, ry - PH + 2 - lift);   /* Build 738: on horseback the rider sits still, the horse walks (Cillian) */
     if (S.barrow) { const b = barrowViewSprite('side', true, !!S.barrow.full), bob = frame % 2 ? 0 : 1; img(b, S.home ? fx - 20 : fx + 14, ry - 13 - bob, b.width, b.height, !!S.home); }   // Build 331: the barrow pushed along the road, ahead of you
     else if (night) lantern(R, hx, hy - lift, Math.floor(lt * 9) % 3 > 0);
     if (S.long) {   // Build 338: the bus goes by on the near side of the road, in front of you

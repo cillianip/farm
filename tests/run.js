@@ -5511,6 +5511,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 738: a guest\'s snowballs fly; a refusal by a building says so and nudges; By machine greyed when there are none; the grape a bunch; on the road the rider sits; Root war on a guest\'s screen; the blackjack table lit as a whole; riding not slowed by tiredness', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), gm = rd('game.js'), ui = rd('ui.js'), co = rd('coop.js'), intro = rd('render/intro.js'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const guestLine = gm.split('\n').find(l => l.includes('if (this.coop?.visiting && !this.intro && !this.arrive)')); assert.ok(guestLine.includes('this.tickSnow(dt)'), 'a guest\'s frame moves the snowballs');
+  assert.ok(gm.includes("'Not on the house: set it on open ground'") && gm.includes(": set it on open ground`, 'warn')") && /\.toast\.warn \{[^}]*toastNudge/.test(css), 'a building says so; a refusal nudges');
+  assert.ok(ui.includes("'By machine: none'") && ui.includes("b.disabled = true; b.title = 'Made by hand only"), 'By machine greyed');
+  const { DRAWN } = await import('../src/render/drawn.js'); assert.ok(DRAWN.grape?.fruit?.rows?.length === 16 && DRAWN.grape.fruit.rows.every(r => r.length === 16), 'a grape bunch, 16 x 16');
+  assert.ok(intro.includes("S.horse ? 0 : frame") && intro.includes("o.ride != null ? 0 : of"), 'on the road the rider sits still');
+  assert.ok(/export const LOCAL_GAMES = \[[^\]]*'openRoots'\]/.test(co), 'Root war on the guest\'s screen'); assert.ok(co.includes("k === 'guestProxy' ? true") && gm.includes('this.guest = guest0 || null'), 'never a guest\'s stand-in for the host\'s speaker');
+  assert.ok(gm.includes("const wf = this.state.riding ? 1 : S.walkFactor(this.state)"), 'she carries you: tired or not');
+  assert.ok(gm.includes("Math.round(Math.min(t.x * 16, st.x * 16 - 8))"), 'the blackjack table and seat as one target');
+});
 await test('Build 737: a hold on a delivery crate with food or crops in hand keeps dropping (it lifted the crate instead); anyone opens any parcel in co-op; the cheese cave is the ageing cave', async () => {
   const CAT = await import('../src/catalog.js'), s = newFarm(5); s.money = 5000; s.lifetime = 1e6;
   s.actor = 'antony'; assert.ok(CAT.placeOrder(s, 'can').ok); delete s.actor; CAT.deliverOrders(s); assert.equal(s.parcels[0].by, 'antony');

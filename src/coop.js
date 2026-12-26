@@ -44,7 +44,7 @@ function pose(base, own, g, extra) {
 }
 
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
-export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard'];
+export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard', 'openRoots'];   /* Build 738: Root war was left off: a guest's bets never went on */
 export const LOCAL_KEYS = new Set(['stand', 'raceres', 'wheel', 'basket', 'roots', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard']);
 const S_MOVES = new Set(['layOutLots', 'takeBackLots', 'sellFishLot', 'nameHorse', 'buyAle', 'sellCask', 'toRidingSchool', 'placeBet', 'addHorse', 'feedStable', 'mountHorse', 'dismountHorse', 'sellCow', 'cutCow', 'markForButcher', 'takeMilk', 'addCow', 'feedBarn', 'takeEggs', 'takeEgg', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'rootsPost', 'rootsNext', 'rootsStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
@@ -64,7 +64,7 @@ export class Coop {
     this.host = ''; this.slot = 0; this.lobby = null; this.own = null; this.me = null; this.fresh = false; this.pick = 'continue'; this.look = 0;
     this.peers = new Map(); this.lastFarm = 0; this.lastMe = 0; this.lastBackup = 0; this.packing = false; this.sentPhase = null;
   }
-  get snd() { if (!this.game.guest) this.realSound = this.game.sound; return this.realSound || this.game.sound; }   // and the host's own speaker
+  get snd() { const gs = this.game.sound; if (!this.game.guest && !gs?.guestProxy) this.realSound = gs; return this.realSound && !this.realSound.guestProxy ? this.realSound : gs?.guestProxy ? { play() {} } : gs; }   /* Build 738: never a guest's stand-in speaker (it called itself for ever: a guest's Root war never planted) */   // and the host's own speaker
   get ui() { if (!this.game.guest) this.realUI = this.game.ui; return this.realUI || this.game.ui; }   // Build 285: the host's own screen, even while a guest's is swapped in
   get max() { return CONFIG.coop?.maxPlayers || 4; }
   get guests() { return this.links.filter(l => l.state === 'open' && l.name); }
@@ -143,7 +143,7 @@ export class Coop {
       if (/^open/.test(k) || k === 'show') return (...args) => this.panelOpen(C, k, args);
       return () => {};
     } });
-    C.sound = new Proxy({}, { get: (_, k) => k === 'play' ? name => this.shareSound(name, C.player.x, C.player.y, false, this.placeOfC(C)) : () => {} });
+    C.sound = new Proxy({}, { get: (_, k) => k === 'guestProxy' ? true : k === 'play' ? name => this.shareSound(name, C.player.x, C.player.y, false, this.placeOfC(C)) : () => {} });
     return C;
   }
   // ---------- Build 285: a guest's panels ----------
