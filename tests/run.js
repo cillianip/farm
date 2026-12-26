@@ -5512,6 +5512,23 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 719: the loop: an overflowing drain feeds its pipe; through a filter and a pump back to an inlet the pond reuses its own water, free and clean; unfiltered, it comes back murky', async () => {
+  const s = newFarm(13), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; s.world.meadow = true;
+  for (let y = 13; y < 16; y++) for (let x = 10; x < 14; x++) T(x, y).t = 'pond';
+  const lay = pts => { for (const [x, y] of pts) { const t = T(x, y); t.t = 'grass'; t.pipe = true; t.obj = null; t.tilled = false; t.crop = null; } };
+  const W0 = (await import('../src/world.js')).BUILDINGS.well, path = [[W0.x, W0.y + 1], [W0.x, W0.y + 2]]; for (let x = W0.x - 1; x >= 14; x--) path.push([x, W0.y + 2]); path.push([14, W0.y + 1], [14, 16], [14, 15]); lay(path); T(W0.x, W0.y + 2).obj = { kind: 'pump', level: 2, fuel: 50 };
+  T(10, 16).t = 'grass'; T(10, 16).obj = { kind: 'drain' }; lay([[10, 17], [9, 17], [8, 17], [8, 16], [8, 15], [8, 14], [9, 14]]); T(9, 17).obj = { kind: 'desal' }; T(8, 17).obj = { kind: 'pump', level: 0 }; s.pipeRev = (s.pipeRev || 0) + 1;
+  const P = () => S.pondsOf(s)[0], Wt = () => S.pondWater(s, P()), tick = h => { for (let i = 0; i < h * 6; i++) S.pondTick(s, 10); };
+  tick(1); assert.ok(!T(10, 16).obj.over, 'not full: the drain gives nothing'); assert.equal(S.pondInlets(s, P()).filter(q => q.loop).length, 0);
+  tick(12); assert.equal(Wt().fill, 1); tick(1); assert.ok(T(10, 16).obj.over, 'full and fed: it overflows'); assert.ok(S.pipeFed(s, 10, 17), 'its pipe carries the water');
+  tick(1); const L = S.pondInlets(s, P()).find(q => q.x === 9 && q.y === 14); assert.ok(L && L.fed && L.loop && L.clean, 'the water comes round through the filter to the inlet');
+  const bill = s.water.pours; tick(24); assert.ok(s.water.pours - bill < 1, `the loop carries it: the well's inlet rests, nothing billed (${s.water.pours - bill} pours)`); assert.equal(Wt().fill, 1, 'and it stays full');
+  const c0 = Wt().raw; tick(24 * 6); assert.ok(Wt().raw > 70, `filtered, it stays clear (${c0} to ${Wt().raw})`);
+  T(9, 17).obj = null; s.pipeRev++; tick(1); assert.ok(!S.pondInlets(s, P()).find(q => q.x === 9 && q.y === 14).clean, 'no filter now');
+  const c1 = Wt().raw; tick(48); assert.ok(Wt().raw < c1 - 8, `unfiltered it comes back as murky as it left (${c1} to ${Wt().raw})`);
+  const fs = await import('node:fs'), sim = fs.readFileSync(new URL('../src/sim.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(sim.includes('an overflowing drain feeds the pipe beside it, like the well') && sim.includes('D: net.drainExits.get(i)'), 'a second source, its water labelled'); assert.ok(gm.includes("t?.obj?.kind === 'drain'; };") && gm.includes('Its water comes round from the drain through a filter'), 'drawn and told');
+});
 await test('Build 718: pond water: a fed pipe against a pond fills it, the float valve stops it at the top, a drain keeps fresh water running through, still water clouds over, billed', async () => {
   const s = newFarm(13), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; s.world.meadow = true;
   for (let y = 13; y < 16; y++) for (let x = 10; x < 14; x++) T(x, y).t = 'pond';   /* 12 tiles, 2,400 L */

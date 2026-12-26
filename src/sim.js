@@ -1637,10 +1637,12 @@ export function pipeNet(state) {
   const w = state.world, rev = state.pipeRev || 0, hit = FED.get(state);
   if (hit && hit.rev === rev && hit.w === w) return hit;
   const set = new Set(), dist = new Map(), idx = (x, y) => y * w.w + x, queue = [];
-  const W = BUILDINGS.well;
+  const W = BUILDINGS.well, drainExits = new Map();
   for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(w, W.x + dx, W.y + dy); if (t?.pipe) { const i = idx(W.x + dx, W.y + dy); set.add(i); dist.set(i, 1); queue.push([W.x + dx, W.y + dy]); } }
+  for (let k = 0; k < w.tiles.length; k++) { const o = w.tiles[k].obj; if (o?.kind !== 'drain' || !o.over) continue; const x0 = k % w.w, y0 = (k - x0) / w.w;   // Build 719: an overflowing drain feeds the pipe beside it, like the well
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(w, x0 + dx, y0 + dy); if (!t?.pipe) continue; const i = idx(x0 + dx, y0 + dy); if (!set.has(i)) { set.add(i); dist.set(i, 1); queue.push([x0 + dx, y0 + dy]); } if (!drainExits.has(i)) drainExits.set(i, k); } }
   while (queue.length) { const [x, y] = queue.shift(), d = dist.get(idx(x, y)); for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const nx = x + dx, ny = y + dy, t = tileAt(w, nx, ny); if (t?.pipe && !set.has(idx(nx, ny))) { set.add(idx(nx, ny)); dist.set(idx(nx, ny), d + 1); queue.push([nx, ny]); } } }
-  const net = { rev, w, set, dist, pressure: null, pressureH: null }; FED.set(state, net);
+  const net = { rev, w, set, dist, drainExits, pressure: null, pressureH: null }; FED.set(state, net);
   return net;
 }
 // linked: an unbroken pipe back to the well. fed: the flow actually reaches it (head above 0).
@@ -1691,15 +1693,16 @@ export function pressure(state) {
   const need = new Map();
   const needOf = i => { if (need.has(i)) return need.get(i); const t = w.tiles[i], out = next(i), P = pumpOn(i); let n = isSprinkler(t) ? sprinklerTier(t.obj).draw : desalOn(i) != null ? CONFIG.clean.desal.draw : 0; if (out.length && !breaksPressure(t)) n += 1 + out.reduce((a, k) => a + needOf(k), 0); else if (breaksPressure(t)) n = 1; if (P && pumpRunning(state, P.t)) n = Math.max(1, n - pumpHead(state, P.t.obj)); need.set(i, n); return n; };   // Build 411: a tank only asks to be reached
   const give = (k, v) => { if (v > 0) head.set(k, (head.get(k) || 0) + v); };
-  const exits = order.filter(i => net.dist.get(i) === 1);
-  for (const i of exits) head.set(i, Math.floor(CONFIG.pump.wellHead / exits.length));
+  const exits = order.filter(i => net.dist.get(i) === 1), wellExits = exits.filter(i => !net.drainExits.has(i));
+  for (const i of wellExits) head.set(i, Math.floor(CONFIG.pump.wellHead / wellExits.length));
+  for (const i of exits) if (net.drainExits.has(i)) head.set(i, (head.get(i) || 0) + CONFIG.fish.drainHead);   // Build 719
   for (const i of order) {
     const t = w.tiles[i], hIn = head.get(i) || 0; let r = hIn;
     if (hIn > 0) wet.add(i);
     if (isSprinkler(t)) { fed++; const d = sprinklerTier(t.obj).draw; if (hIn >= d) { on.add(i); r -= d; } }
     { const Dk = desalOn(i); if (Dk != null && !filters.has(Dk) && hIn >= CONFIG.clean.desal.draw) { filters.add(Dk); r -= CONFIG.clean.desal.draw; } }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
     { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i); let L0 = null; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d - 1 && outLab.has(k)) { L0 = outLab.get(k); if (wet.has(k)) break; } }   // Build 411: the water's source, from the tile it came from
-      L0 = L0 || { T: null, F: null }; lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null } : desalOn(i) != null && filters.has(desalOn(i)) ? { T: L0.T, F: desalOn(i) } : L0); }
+      L0 = L0 || (net.drainExits.has(i) ? { T: null, F: null, D: net.drainExits.get(i) } : { T: null, F: null }); lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null, D: L0.D } : desalOn(i) != null && filters.has(desalOn(i)) ? { T: L0.T, F: desalOn(i), D: L0.D } : L0); }   /* 719: D, the drain it came round from */
     if (breaksPressure(t)) { tanks.add(i); const open = tankOpen(t.obj); t.obj.out = open; r = open ? CONFIG.clean.cistern.outHead : 0; }   // Build 411: water falls into the tank and stops pushing: past it, only enough to reach a pump beside it, while it has water (617: and its valve is open)
     { const P = pumpOn(i); if (P && !towers.has(P.k)) { if (!P.tower) pumps++; if (hIn > 0 && pumpRunning(state, P.t)) { running++; pumpsOn.add(P.k); r += pumpHead(state, P.t.obj); if (P.tower) { towers.add(P.k); pumps++; } } } }
     const out = next(i); if (!out.length || r <= 1) continue;
