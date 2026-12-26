@@ -5512,6 +5512,23 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 725: the fish feeder: set against a pond, filled by hand or belt; each night each fish not yet huge eats a pellet and is worth the crop times its kind\'s return more; fed grows at its pace, unfed at half', async () => {
+  const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x], { salePrice } = await import('../src/economy.js'); w.meadow = true;
+  for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
+  assert.ok(/right against a pond/.test(S.feederWhy(s, 18, 15)), 'not away from it'); assert.equal(S.feederWhy(s, 16, 15), null); assert.equal(S.feederSide(s, 16, 15), 'E', 'east of the pond, its chute west');
+  s.inventory.slots[0] = { kind: 'fishfeeder', qty: 1 }; s.player.x = 16.5; s.player.y = 16.5; const r = S.useItem(s, 0, 16, 15); assert.ok(r.ok, r.msg); assert.equal(T(16, 15).obj.kind, 'fishfeeder');
+  const crop = Object.values(s.species).find(q => q.genome && !q.meat); s.inventory.slots[1] = { kind: 'crop', species: crop.id, q: 0, qty: 10 }; assert.ok(S.fillFishFeeder(s, 1, 16, 15).ok); assert.equal(S.fishFeedIn(T(16, 15).obj), 10);
+  const load = [{ species: crop.id, q: 0, qty: 4 }]; assert.equal(S.fishFeederTake(s, T(16, 15).obj, load), 4, 'a belt fills it too'); assert.equal(S.fishFeedIn(T(16, 15).obj), 14);
+  const P = S.pondsOf(s)[0], fed = { ...S.wildFish(s, 'carp', 1), age: 5, at: P.tiles[0] }, price = salePrice(s, { kind: 'crop', species: crop.id, q: 0 }); s.fish = [fed];
+  const w0 = S.fishWorth(fed), day = d => { s.minutes = d * 1440 + 600; }; let d = Math.floor(s.minutes / 1440) + 1; day(d); S.fishNight(s);
+  assert.equal(fed.eaten, 1); assert.equal(S.fishFeedIn(T(16, 15).obj), 13, 'a pellet a night'); assert.ok(Math.abs(fed.feedVal - price * FC.kinds.carp.ret) < 0.02, 'worth the crop times its return more');
+  assert.equal(S.fishFat(fed), 'plump'); const a1 = fed.age; T(16, 15).obj.feed = []; day(++d); S.fishNight(s); assert.ok(Math.abs((fed.age - a1) - (0.5 + fed.growth) * 0.5) < 1e-9, 'unfed, half the pace');
+  fed.eaten = S.fishCap(fed); T(16, 15).obj.feed = [{ species: crop.id, q: 0, qty: 5 }]; day(++d); S.fishNight(s); assert.equal(S.fishFeedIn(T(16, 15).obj), 5, 'a huge fish eats no more'); assert.equal(S.fishFat(fed), 'huge');
+  const fry = { ...S.wildFish(s, 'trout', 4), age: 0, at: P.tiles[0] }; s.fish.push(fry); fed.eaten = 0; day(++d); S.fishNight(s); assert.ok(!fry.eaten, 'fry are too small for pellets');
+  const I = S.fishFeederInfo(s, 16, 15); assert.ok(I && I.eaters >= 1 && I.crops === S.fishFeedIn(T(16, 15).obj), 'its card knows who eats');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sim = fs.readFileSync(new URL('../src/sim.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes("case 'fishfeeder':") && gm.includes('feedShow(fx, fy) {') && gm.includes('feedDawn() {') && gm.includes("fishFeederSprite(side, full)"), 'drawn, filled, cranked, the morning feed'); assert.ok(sim.includes("if (n.obj?.kind === 'fishfeeder') return fishFeederTake(state, n.obj, load);"), 'by belt');
+});
 await test('Build 724: netting into the tub you hold or the nearest one in reach with room; fry stay; the grocer\'s van takes the fish from tubs on its gravel at night', async () => {
   const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x], W = await import('../src/world.js'); w.meadow = true;
   for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }

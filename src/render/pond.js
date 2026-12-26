@@ -105,3 +105,22 @@ export function drainWeir(dir, wc, flowing, f = 0) {
 export const drainIcon = () => drainSprite('N', false, 0);
 // catalogue pictures for the Fish group
 export function fishCatIcon(id) { return id === 'drain' ? drainSprite('N', true, 0) : id === 'pondplan' ? pondPegs(0) : pondTile(0, 1, { c: 85, f: 4 }); }
+
+// Build 725: the fish feeder (the prototype's, Cillian: \"I like how it flows\"): a wooden hopper on legs on the grass, a lid, a metal chute out over the
+// water. Drawn in a 48 x 48 frame round its own tile (16..32), the pond on `side`'s far side: W, it stands on the pond's west lip with its chute east
+const FEED = new Map();
+export function fishFeederSprite(side = 'W', full = 0) {
+  const key = side + full; if (FEED.has(key)) return FEED.get(key); const [c, X] = makeCanvas(48, 48), R = (a, b, w2, h2, col) => { X.fillStyle = col; X.fillRect(a, b, w2, h2); };
+  const box = (bx, by) => { R(bx - 1, by - 1, 13, 14, '#3b2314'); R(bx, by, 11, 12, '#8c5a2b'); R(bx, by, 11, 1, '#b07a3e'); R(bx, by, 1, 12, '#a06c34'); R(bx + 9, by + 1, 2, 11, '#6a4220'); R(bx + 1, by + 4, 8, 1, '#6a4220'); R(bx + 1, by + 8, 8, 1, '#6a4220'); R(bx - 2, by - 3, 15, 3, '#3b2314'); R(bx - 1, by - 3, 13, 2, '#a06c34'); R(bx - 1, by - 3, 13, 1, '#c8955a'); if (full) { R(bx + 3, by - 4, 5, 1, '#c8b36a'); R(bx + 4, by - 5, 3, 1, '#d8c47a'); } };
+  const legs = (bx, by, h) => { R(bx + 1, by + 12, 2, h, '#3b2314'); R(bx + 8, by + 12, 2, h, '#3b2314'); R(bx + 2, by + 12, 1, h - 1, '#6a4220'); R(bx + 9, by + 12, 1, h - 1, '#6a4220'); R(bx, by + 11 + h, 12, 2, 'rgba(30,20,10,0.22)'); };
+  const chuteH = (x0, x1, y) => { const a = Math.min(x0, x1), w2 = Math.abs(x1 - x0); R(a, y + 6, w2, 2, 'rgba(20,30,30,0.25)'); R(a, y, w2, 4, '#3b2314'); R(a, y + 1, w2 - 1 + (x1 < x0 ? 1 : 0), 2, '#8a949c'); R(a, y + 1, w2 - 1, 1, '#c4ccd2'); };
+  const chuteV = (x, y0, y1) => { const a = Math.min(y0, y1), h2 = Math.abs(y1 - y0); R(x + 4, a + 2, 2, h2, 'rgba(20,30,30,0.25)'); R(x, a, 4, h2, '#3b2314'); R(x + 1, a, 2, h2, '#8a949c'); R(x + 1, a, 1, h2, '#c4ccd2'); };
+  if (side === 'W') { const bx = 18, by = 13; legs(bx, by, 6); box(bx, by); chuteH(29, 42, by + 7); R(40, by + 9, 2, 2, '#3b2314'); }
+  else if (side === 'E') { const bx = 19, by = 13; legs(bx, by, 6); box(bx, by); chuteH(19, 6, by + 7); R(6, by + 9, 2, 2, '#3b2314'); }
+  else if (side === 'N') { const bx = 19, by = 11; legs(bx, by, 6); box(bx, by); chuteV(23, 23, 40); }
+  else { const bx = 19, by = 17; chuteV(23, 6, 18); legs(bx, by, 3); box(bx, by); }
+  FEED.set(key, c); return c;
+}
+// where its pellets drop, in its 48 frame (so in world pixels: the tile's corner - 16 + this)
+export const feederDrop = side => side === 'W' ? { x: 41, y: 23 } : side === 'E' ? { x: 7, y: 23 } : side === 'N' ? { x: 25, y: 41 } : { x: 25, y: 6 };
+export const fishFeederIcon = () => { const [c, X] = makeCanvas(16, 16); X.drawImage(fishFeederSprite('W', 1), 14, 8, 32, 32, 0, 0, 16, 16); return c; };

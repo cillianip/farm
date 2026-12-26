@@ -93,6 +93,7 @@ export function itemName(it, species) {
   if (it.kind === 'desal') return 'Water filter';   // Build 349
   if (it.kind === 'cistern') return 'Water tank';
   if (it.kind === 'drain') return 'Drain';   // Build 718
+  if (it.kind === 'fishfeeder') return 'Fish feeder';   // Build 725
   if (it.kind === 'stationplan') return "The crew's plan";   // Build 307: where to move the Power Station
   if (it.kind === 'cover') return 'Bed cover';
   if (it.kind === 'bottle') return it.sips > 0 ? `Water bottle (${it.sips}/4)` : 'Empty bottle';

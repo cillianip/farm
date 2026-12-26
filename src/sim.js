@@ -34,7 +34,7 @@ import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';
 import { digPonds, pondTick, drainWhy, meadowOnly, MEADOW_SAYS } from './pond.js';
-import { fishNight, releaseTub, tubSaleNight } from './fishes.js';   // Build 723 (724: the van takes tubs)   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
+import { fishNight, releaseTub, tubSaleNight, feederWhy, fishFeederTake } from './fishes.js';   // Build 723 (724: the van takes tubs)   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
@@ -1150,6 +1150,7 @@ export function useItem(state, slotIndex, x, y) {
     if (under) { t.stack = [under]; state.lineRev = (state.lineRev || 0) + 1; }
     return { ok: true, msg: !pipeLinked(state, x, y) ? 'Dry: it needs pipe under it that reaches the well' : sprinklerFed(state, x, y) ? '' : `No pressure: ${headAt(state, x, y)} ${headAt(state, x, y) === 1 ? 'tile' : 'tiles'} of flow ${headAt(state, x, y) === 1 ? 'reaches' : 'reach'} here, it drinks ${sprinklerTier(t.obj).draw}. A pump nearer the well adds more`, float: 'Set' };
   }
+  if (item.kind === 'fishfeeder') { const why = feederWhy(state, x, y); if (why) return fail(why); if (!spend(state, E.place)) return fail('Too tired'); removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'fishfeeder', feed: [] }; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: 'Fill it with crops by hand or by belt: it feeds the pond every night, and its crank drops a scoop when you like', float: 'Set' }; }   // Build 725
   if (item.kind === 'drain') { const why = drainWhy(state, x, y); if (why) return fail(why); if (!spend(state, E.place)) return fail('Too tired'); removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'drain' }; return { ok: true, msg: 'The drain lets water out once the pond is full, so the inlets keep fresh water running through', float: 'Set' }; }   // Build 718
   if (item.kind === 'desal' || item.kind === 'cistern') {   // Build 349: the water filter and the water tank sit on the pipe
     const beside = item.kind === 'desal' && !t.pipe && canPlaceAt(state, x, y) && !t.kfloor && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = tileAt(state.world, x + dx, y + dy)?.obj; return (q?.kind === 'desal' && !q.plant) || (isBigPart(q) && isTwin(tileAt(state.world, q.ax, q.ay)?.obj)); });   // Build 619: beside another filter it needs no pipe of its own: the plant, built, drinks through any one of its four tiles (Cillian: pipe under all four was a chore)
@@ -2158,7 +2159,7 @@ export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proof
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
-  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'feeder' ? 'feeder' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : o?.kind === 'churn' ? 'churn' : FACTORY.includes(o?.kind) ? o.kind : null;   // Build 388: the churn takes milk off a belt
+  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'feeder' ? 'feeder' : o?.kind === 'fishfeeder' ? 'fishfeeder' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : o?.kind === 'churn' ? 'churn' : FACTORY.includes(o?.kind) ? o.kind : null;   // Build 388: the churn takes milk off a belt
 }
 export function beltNet(state, shape = false) {
   const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
@@ -2222,7 +2223,7 @@ function layBeltDir(state, x, y) {
       lt.bdir = toNew; return toNew; }   // else the last one turns to this, and this goes on the same way
   }
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === (i + 2) % 4) return n.bdir; }   // carry on from a belt pointing in
-  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet', 'feeder', 'churn']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
+  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet', 'feeder', 'fishfeeder', 'churn']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === i) return i; }   // right behind a run, in line: feed it (one alongside stays its own)
   return FACE_DIR[state.player.dir] ?? 1;
 }
@@ -2377,7 +2378,8 @@ function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which s
   if (n.obj?.kind === 'dispatch') return dispatchTake(state, n.obj, load);   // Build 254
   if (FACTORY.includes(n.obj?.kind)) return factoryTake(state, n.obj, load, side);
   if (n.obj?.kind === 'mill') return millTake(state, n.obj, load);   // Build 248: grain in
-  if (n.obj?.kind === 'feeder') return feederTake(state, n.obj, load);   // Build 316: grain into the trough (Build 327: the feeder's)
+  if (n.obj?.kind === 'feeder') return feederTake(state, n.obj, load);
+  if (n.obj?.kind === 'fishfeeder') return fishFeederTake(state, n.obj, load);   // Build 725: crops into the fish feeder   // Build 316: grain into the trough (Build 327: the feeder's)
   if (n.obj?.kind === 'sugarworks') return sugarWorksTake(state, n.obj, load);   // Build 245: root crops in; the rest wait on the belt
   if (n.obj?.kind === 'dryer') {   // Build 208: in the line. With a belt leading on, it takes what is worth drying while its top
     // has room; everything else (bland crops, dried ones, what doesn't fit) goes on its tray and out the far side
