@@ -5512,6 +5512,27 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 728: winter: an uncovered pond freezes (no growing, eating, breeding or netting; the cold-shy weak die now and then, carp never); reed mats over the whole pond keep it open at half growth', async () => {
+  const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; w.meadow = true;
+  for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
+  const P = S.pondsOf(s)[0], at = f => Object.assign(f, { at: P.tiles[0] }), winterDay = n => { s.minutes = (Math.ceil(Math.floor(s.minutes / 1440) / 28) * 28 + 21 + n) * 1440 + 600; };
+  winterDay(0); assert.ok(S.isWinter(s) && S.pondFrozen(s, P), 'frozen in winter');
+  const crop = Object.values(s.species).find(q => q.genome && !q.meat); T(16, 15).obj = { kind: 'fishfeeder', feed: [{ species: crop.id, q: 0, qty: 20 }] };
+  const trout = Array.from({ length: 6 }, (_, i) => at({ ...S.wildFish(s, 'trout', 10 + i), age: 8 })), carp = at({ ...S.wildFish(s, 'carp', 30), hardy: 0 }); s.fish = [...trout, carp];
+  const ages = new Map(s.fish.map(f => [f.id, f.age])); for (let n = 0; n < 7; n++) { winterDay(n); S.fishNight(s); }
+  assert.ok(s.fish.every(f => f.age === ages.get(f.id)), 'nothing grows under the ice'); assert.equal(S.fishFeedIn(T(16, 15).obj), 20, 'nothing eats');
+  assert.ok(!carp.dead, 'carp shrug off the ice'); const dead = s.fish.filter(f => f.dead && f.deadDay != null).length; assert.ok(s.fish.length <= 7, 'nothing breeds');
+  s.player.x = 12.5; s.player.y = 18.5; s.inventory.slots[0] = { kind: 'tub', fish: [] }; s.carrying = 'thing'; s.carriedThing = { kind: 'tub', fish: [] };
+  assert.ok(/frozen/.test(S.netFish(s, 12, 17, carp.id).msg), 'no net through the ice'); s.carriedThing = { kind: 'tub', fish: [S.wildFish(s, 'carp', 40)] }; assert.ok(/frozen/.test(S.releaseTub(s, 12, 17).msg), 'nor let in'); s.carrying = null; s.carriedThing = null;
+  const pc0 = T(12, 15).pc; s.pondClock = 0; S.pondTick(s, 60); assert.equal(T(12, 15).pc, pc0, 'the water stands still under the ice');
+  s.inventory.slots[0] = { kind: 'pondmat', qty: 10 }; assert.ok(/takes 30 more mats/.test(S.useItem(s, 0, 12, 17).msg), 'enough for the whole pond'); s.inventory.slots[0].qty = 25; s.inventory.slots[1] = { kind: 'pondmat', qty: 9 };
+  const r = S.useItem(s, 0, 12, 17); assert.ok(r.ok, r.msg); assert.ok(P.tiles.every(i => w.tiles[i].mat) && !S.pondFrozen(s, P) && S.pondCovered(s, P), 'covered, open'); assert.equal(s.inventory.slots.reduce((n, q) => n + (q?.kind === 'pondmat' ? q.qty : 0), 0), 4, 'a mat a tile from the pockets');
+  const f = carp, a0 = f.age; winterDay(3); S.fishNight(s); assert.ok(Math.abs((f.age - a0) - (0.5 + f.growth) * FC.matGrow) < 1e-9, 'half pace under the mats, fed'); assert.ok(S.fishFeedIn(T(16, 15).obj) < 20, 'the feeder feeds through');
+  const n0 = s.fish.length; for (let k = 1; k <= 6; k++) { s.minutes += 1440; if (!S.isWinter(s)) break; S.fishNight(s); } assert.ok(s.fish.filter(q => q.age === 0).length === 0, 'no fry in winter');
+  const u = S.uncoverPond(s, 12, 17); assert.ok(u.ok); assert.ok(!P.tiles.some(i => w.tiles[i].mat) && s.inventory.slots.reduce((n, q) => n + (q?.kind === 'pondmat' ? q.qty : 0), 0) === 34, 'taken up into the pockets');
+  const CT = await import('../src/catalog.js'); s.lifetime = FC.gate; s.money = 1e6; assert.ok(CT.catalog(s).some(i => i.id === 'pondmats' && i.price === FC.mat * FC.matPack), 'sold in the catalogue');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(gm.includes('drawPondCovers(ctx, wr, cx, cy) {') && gm.includes("feederShut(x, y)"), 'the ice and the mats drawn; no pellets on them');
+});
 await test('Build 727: the fish swim under the water, coloured by it and never over the lip; the feeder\'s chute is a short trough out of the hopper, its mouth over the water past the lip', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), rp = fs.readFileSync(new URL('../src/render/pond.js', import.meta.url), 'utf8');
   const i = gm.indexOf('drawPondFish(ctx, now, cx, cy) {'), body = gm.slice(i, gm.indexOf('\n  feedShow(', i));
@@ -5534,7 +5555,7 @@ await test('Build 726: seven kinds of fish: perch half the room and half a pelle
   assert.equal(S.fishFeederInfo(s, 16, 15).need, 1, 'two perch need a pellet a night'); let d = Math.floor(s.minutes / 1440) + 1; const day = n => { s.minutes = n * 1440 + 600; }; day(d); S.fishNight(s);
   assert.ok(p1.eaten === 1 && p2.eaten === 1 && S.fishFeedIn(T(16, 15).obj) === 0 && !T(16, 15).obj.crumb, 'one crop fed both perch'); assert.ok(Math.abs(p1.feedVal - price * 1.8 / 2) < 0.02, 'half a pellet, half the worth');
   const st = at(S.wildFish(s, 'sturgeon', 7)); s.fish = [st]; T(16, 15).obj.feed = [{ species: crop.id, q: 0, qty: 3 }]; day(++d); S.fishNight(s); assert.equal(S.fishFeedIn(T(16, 15).obj), 1, 'a sturgeon eats two'); assert.ok(Math.abs(st.feedVal - 2 * price * FC.kinds.sturgeon.ret) < 0.02);
-  T(16, 15).obj = null; s.fish = [at(S.wildFish(s, 'sturgeon', 8)), at(S.wildFish(s, 'sturgeon', 9))]; d = Math.ceil(d / 12) * 12 + 6; day(d); S.fishNight(s); assert.equal(s.fish.length, 2, 'no sturgeon clutch at six nights'); day(d + 6); S.fishNight(s); assert.equal(s.fish.length, 4, 'a clutch at twelve');
+  T(16, 15).obj = null; s.fish = [at(S.wildFish(s, 'sturgeon', 8)), at(S.wildFish(s, 'sturgeon', 9))]; d = 378; day(d); S.fishNight(s); assert.equal(s.fish.length, 2, 'no sturgeon clutch at six nights');   /* 728: days 378 and 384 are out of winter */ day(d + 6); S.fishNight(s); assert.equal(s.fish.length, 4, 'a clutch at twelve');
   s.fish = Array.from({ length: 10 }, (_, i) => at(S.wildFish(s, 'carp', 20 + i))); const fc = S.pondFoul(s, P); s.fish = Array.from({ length: 10 }, (_, i) => at(S.wildFish(s, 'catfish', 40 + i))); assert.equal(S.pondFoul(s, P), fc / 2, 'catfish foul half');
   const tick = fishes => { s.fish = fishes; for (const i of P.tiles) { w.tiles[i].pw = 200; w.tiles[i].pc = 90; } s.pondClock = 0; S.pondTick(s, 60); return w.tiles[P.tiles[0]].pc; }, none = tick([]), full = tick(Array.from({ length: 30 }, (_, i) => at(S.wildFish(s, 'carp', 60 + i))));
   assert.ok(Math.abs((none - full) - FC.fishFoul) < 0.01, `a pond stocked to its room clouds ${FC.fishFoul} an hour faster (${none} vs ${full})`);

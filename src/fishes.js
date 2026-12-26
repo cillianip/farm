@@ -7,7 +7,7 @@
 import { CONFIG } from './config.js';
 import { tileAt, isOwnedFarmland, inMeadow, inOakGround } from './world.js';
 import { makeRng } from './rng.js';
-import { pondsOf, pondWater } from './pond.js';
+import { pondsOf, pondWater, pondFrozen, pondCovered, isWinter } from './pond.js';
 import { objTiles, inReach } from './sim.js';   // Build 724 (run time only)
 import { inVanPadOf } from './van.js';
 import { earn, salePrice } from './economy.js';
@@ -75,10 +75,13 @@ export function fishNight(state) {
     const W = pondWater(state, P), fishes = fishIn(state, P).filter(f => !f.dead); if (!fishes.length) continue;
     if (W.fill < 0.2) { for (const f of fishes) { f.dead = true; f.deadDay = day; } lines.push(`The pond ran dry: ${fishes.length} ${fishes.length === 1 ? 'fish' : 'fish'} died.`); continue; }
     const c = W.clarity ?? 100, room = P.tiles.length * W.fill;
+    if (pondFrozen(state, P)) { const cold = fishes.filter(f => !kindOf(f.k).ice).sort((a, b) => a.hardy - b.hardy), r = makeRng((state.seed || 1) ^ (day * 4111) ^ P.key);   /* 728: under the ice: nothing grows, eats or breeds; now and then the weakest of the cold-shy dies */
+      if (cold.length && fishes.length > 2 && r() < 1 / FC.iceDie) { const f = cold[0]; f.dead = true; f.deadDay = day; lines.push(`A ${fishName(f).toLowerCase()} died under the ice.`); } continue; }
+    const slow = pondCovered(state, P) ? FC.matGrow : 1;   /* 728: under the mats, half pace */
     feedPond(state, P, fishes, day);   /* 725: the feeders first */
-    for (const f of fishes) if (c >= kindOf(f.k).clarity && fishLoad(fishes) <= room) f.age += (0.5 + f.growth) * (f.fedDay === day ? 1 : 0.5);   /* a fast-growing fish gets there sooner; an unfed one at half pace */
+    for (const f of fishes) if (c >= kindOf(f.k).clarity && fishLoad(fishes) <= room) f.age += (0.5 + f.growth) * (f.fedDay === day ? 1 : 0.5) * slow;   /* a fast-growing fish gets there sooner; an unfed one at half pace */
     if (c < FC.foul) { const weak = fishes.slice().sort((a, b) => a.hardy - b.hardy)[0]; weak.dead = true; weak.deadDay = day; lines.push(`A ${fishName(weak).toLowerCase()} died in the foul water.`); }
-    if (day % B.every === 0) { const grown = fishes.filter(f => !f.dead && fishBand(f) === 'grown'), r = makeRng((state.seed || 1) ^ (day * 7919) ^ P.key), sh = grown.slice().sort(() => r() - 0.5); let born = 0;
+    if (day % B.every === 0 && !isWinter(state)) {   /* 728: nothing breeds in winter */ const grown = fishes.filter(f => !f.dead && fishBand(f) === 'grown'), r = makeRng((state.seed || 1) ^ (day * 7919) ^ P.key), sh = grown.slice().sort(() => r() - 0.5); let born = 0;
       for (let i = 0; i + 1 < sh.length; i += 2) if (day % Math.max(kindOf(sh[i].k).every || B.every, kindOf(sh[i + 1].k).every || B.every) === 0) for (let k = 0; k < B.clutch; k++) {   /* 726: a sturgeon's clutch every 12 nights */ const all = fishIn(state, P).filter(f => !f.dead); if (fishLoad(all) + 0.25 * kindOf(sh[i].k).room > room) break; const fry = crossFish(state, sh[i], sh[i + 1], (day * 131 + i * 17 + k) ^ (state.seed || 1)); fry.at = P.tiles[Math.floor(r() * P.tiles.length)]; state.fish.push(fry); born++; }
       if (born) lines.push(`${born} fry hatched in the pond.`); }
   }
@@ -88,7 +91,7 @@ export function fishNight(state) {
 export function releaseTub(state, x, y) {
   const o = state.carriedThing; if (o?.kind !== 'tub') return fail(''); if (!o.fish?.length) return fail('The tub is empty');
   const P = pondsOf(state).find(p => p.tiles.includes(y * state.world.w + x)); if (!P) return fail('Fish go into a pond\'s water');
-  const W = pondWater(state, P); if (W.fill < 0.5) return fail(W.litres < 1 ? 'The pond is dry: fill it first' : 'Too little water yet: let it fill');
+  const W = pondWater(state, P); if (W.fill < 0.5) return fail(W.litres < 1 ? 'The pond is dry: fill it first' : 'Too little water yet: let it fill'); if (pondFrozen(state, P)) return fail('The pond is frozen over: lay reed mats on it to keep it open');
   const room = P.tiles.length * W.fill, have = fishLoad(fishIn(state, P)); if (have + fishLoad(o.fish) > room) return fail(`No room: ${Math.round(have)} fish in room for ${Math.floor(room)}`);
   const n = o.fish.length; state.fish = state.fish || []; for (const f of o.fish) { f.at = y * state.world.w + x; state.fish.push(f); } o.fish = [];
   return { ok: true, msg: `${n} ${n === 1 ? 'fish' : 'fish'} let into the pond`, float: 'Splash' };
@@ -106,7 +109,7 @@ export function tubFor(state, x, y) {
 export function netFish(state, x, y, id) {
   const w = state.world, P = pondsOf(state).find(p => p.tiles.includes(y * w.w + x)); if (!P) return fail('');
   const i = (state.fish || []).findIndex(q => q.id === id && P.tiles.includes(q.at)); if (i < 0) return fail('That fish is not in this pond');
-  const f = state.fish[i]; if (fishBand(f) === 'fry') return fail('Too small to net: let it grow');
+  const f = state.fish[i]; if (pondFrozen(state, P)) return fail('The pond is frozen over: no net goes through the ice'); if (fishBand(f) === 'fry') return fail('Too small to net: let it grow');
   const T = tubFor(state, x, y); if (!T) return fail('No tub with room: set one down beside the pond, or hold one'); if (T.room <= 0) return fail('The tub is full');
   state.fish.splice(i, 1); delete f.at; (T.o.fish = T.o.fish || []).push(f);
   return { ok: true, msg: '', float: f.dead ? 'Netted the dead one' : 'Netted', tub: { x: T.x, y: T.y, held: T.held }, fish: f };

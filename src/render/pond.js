@@ -130,4 +130,10 @@ export function fishFeederSprite(side = 'W', full = 0) {
 }
 // where its pellets drop, in its 48 frame (so in world pixels: the tile's corner - 16 + this)
 export const feederDrop = side => side === 'W' ? { x: 39, y: 22 } : side === 'E' ? { x: 8, y: 22 } : side === 'N' ? { x: 24, y: 38 } : { x: 24, y: 10 };   /* 727: the trough's mouth */
+export function pondMatIcon() {   /* Build 728: a rolled reed mat, tied twice */
+  const [c, X] = makeCanvas(16, 16), R = (a, b, w2, h2, col) => { X.fillStyle = col; X.fillRect(a, b, w2, h2); };
+  R(1, 6, 12, 7, '#6a4a24'); R(2, 6, 11, 6, '#c8a860'); R(2, 6, 11, 1, '#dcc07a'); for (let x = 3; x < 13; x += 2) R(x, 7, 1, 5, '#a88a48'); R(4, 6, 1, 7, '#6a3a1a'); R(10, 6, 1, 7, '#6a3a1a');
+  R(12, 5, 4, 8, '#6a4a24'); R(13, 6, 2, 6, '#c8a860'); R(13, 8, 2, 2, '#8a6a3a'); R(1, 13, 14, 1, 'rgba(30,20,10,0.25)');
+  return c;
+}
 export const fishFeederIcon = () => { const [c, X] = makeCanvas(16, 16); X.drawImage(fishFeederSprite('W', 1), 14, 8, 32, 32, 0, 0, 16, 16); return c; };

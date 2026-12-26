@@ -5,11 +5,12 @@
 import { CONFIG } from './config.js';
 import { tileAt, isOwnedFarmland, inMeadow, inOakGround } from './world.js';
 import { formatMoney } from './economy.js';
-import { pipeFed, L_PER_POUR, weatherToday, pressure } from './sim.js';   // Build 718 (used at run time only, so the circle with sim.js is safe)
+import { pipeFed, L_PER_POUR, weatherToday, pressure, seasonIndex } from './sim.js';
+import { removeFromSlot, addItem, hasRoom } from './items.js';   // Build 718 (used at run time only, so the circle with sim.js is safe)
 
 const F = () => CONFIG.fish;
 // Build 722 (Cillian: that area is for seafood stuff only; horses and forklifts still cross it): what may be set in the water meadow
-export const MEADOW_ITEMS = new Set(['pipe', 'pump', 'desal', 'cistern', 'drain', 'belt', 'line', 'tub', 'fishfeeder']);
+export const MEADOW_ITEMS = new Set(['pipe', 'pump', 'desal', 'cistern', 'drain', 'belt', 'line', 'tub', 'fishfeeder', 'pondmat']);
 export const meadowOnly = (state, x, y, kind) => !!state.world.meadow && inMeadow(x, y) && !MEADOW_ITEMS.has(kind);
 export const MEADOW_SAYS = 'The water meadow is for ponds and what serves them: pipes, pumps, filters, tanks, drains, belts and line';
 const fail = msg => ({ ok: false, msg });
@@ -91,6 +92,7 @@ export function pondTick(state, dtMinutes) {
   let loopLeft = state.pondLoop || 0, loopNext = 0;   /* 719: what the drains let out last step comes round this step */
   for (const P of pondsOf(state)) {
     const W = pondWater(state, P), fedIns = pondInlets(state, P).filter(q => q.fed), Ds = pondDrains(state, P); let L = W.L, C = W.raw ?? 100;
+    if (pondFrozen(state, P)) { for (const d of Ds) { const o = w.tiles[d.y * w.w + d.x].obj; if (o.over) { o.over = false; state.pipeRev = (state.pipeRev || 0) + 1; } } continue; }   /* 728: under ice nothing flows in or out */
     if (rainy) { const r = FC.rain * W.n * h; C = (C * L + 100 * r) / (L + r || 1); L += r; }
     const full = L >= W.cap - 0.5, through = full ? Ds.length * FC.drainLph * h : 0, room = Math.max(0, W.cap - L) + through;
     /* Build 719: water come round from a drain goes in first (it is free, and only as much as the drains let out); then the well's, billed */
@@ -112,4 +114,25 @@ export function drainWhy(state, x, y) {
   if (t.obj || t.crop || t.tilled || t.track || t.belt || t.pipe) return t.pipe ? 'Not on the pipe: beside it, against the pond' : 'Something is there';
   if (!N4.some(([dx, dy]) => tileAt(w, x + dx, y + dy)?.t === 'pond')) return 'The drain goes right against a pond';
   return null;
+}
+
+// ---------- Build 728: winter, and the reed mats ----------
+export const isWinter = state => seasonIndex(state) === 3;
+export const pondCovered = (state, P) => P.tiles.every(i => state.world.tiles[i].mat);
+export const pondFrozen = (state, P) => isWinter(state) && !pondCovered(state, P);
+export const tileIced = (state, t) => t?.t === 'pond' && !t.mat && isWinter(state);   /* for the drawing: mats go over a whole pond, so a tile's own mat says it */
+// reed mats laid over a whole pond, one a tile, from your pockets
+export function coverPond(state, slotIndex, x, y) {
+  const P = pondAt(state, x, y), it = state.inventory.slots[slotIndex]; if (!P || it?.kind !== 'pondmat') return { ok: false, msg: 'Reed mats go over a pond' };
+  const w = state.world, need = P.tiles.filter(i => !w.tiles[i].mat).length; if (!need) return { ok: false, msg: 'This pond is covered already' };
+  const have = state.inventory.slots.reduce((n, q) => n + (q?.kind === 'pondmat' ? q.qty : 0), 0); if (have < need) return { ok: false, msg: `This pond takes ${need} more ${need === 1 ? 'mat' : 'mats'}: you have ${have}` };
+  let left = need; for (let i = 0; i < state.inventory.slots.length && left > 0; i++) if (state.inventory.slots[i]?.kind === 'pondmat') left -= removeFromSlot(state.inventory, i, left).qty;
+  for (const i of P.tiles) w.tiles[i].mat = true;
+  return { ok: true, msg: 'Covered: the water stays open all winter. Under the mats the fish grow at half pace; take them up in spring from the pond\'s panel', float: `${need} mats` };
+}
+export function uncoverPond(state, x, y) {
+  const P = pondAt(state, x, y); if (!P) return { ok: false, msg: '' }; const w = state.world, n = P.tiles.filter(i => w.tiles[i].mat).length; if (!n) return { ok: false, msg: 'No mats on it' };
+  const item = { kind: 'pondmat', qty: n }; if (!hasRoom(state.inventory, item)) return { ok: false, msg: 'No pocket free for the mats' };
+  addItem(state.inventory, item); for (const i of P.tiles) delete w.tiles[i].mat;
+  return { ok: true, msg: '', float: `${n} mats taken up` };
 }
