@@ -35,7 +35,7 @@ import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';
 import { digPonds, pondTick, drainWhy, meadowOnly, MEADOW_SAYS, coverPond } from './pond.js';
-import { fishNight, releaseTub, tubSaleNight, feederWhy, fishFeederTake } from './fishes.js';   // Build 723 (724: the van takes tubs)   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
+import { fishNight, releaseTub, feederWhy, fishFeederTake } from './fishes.js';   // Build 723 (724: the van takes tubs)   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
@@ -3215,7 +3215,6 @@ export function sleep(state, opts = {}) {
     if (run || miss?.missed) { report.shop = { ...(run || { n: 0, value: 0, count: 0 }), missed: miss?.missed || 0 }; D.sale += report.shop.value; D.sold += report.shop.count;
       if (run?.n) report.lines.push(`The online shop's ${run.n === 1 ? 'order' : run.n + ' orders'} went out on the truck: +${formatMoney(run.value)}.`); if (miss?.missed) report.lines.push(`${miss.missed === 1 ? 'An order' : miss.missed + ' orders'} missed the truck: the buyer went elsewhere, and left a poor review. The crate is listed again.`); } }
   report.van = vanNight(state); if (report.van) { D.sale += report.van.total; if (report.van.count) report.lines.push(`The grocer's van took ${report.van.count} ${report.van.count === 1 ? 'item' : 'items'}: +${formatMoney(report.van.total)}.`); if (report.van.left) note('farm', `The grocer's van left ${report.van.left} in the dispatch crate: still frozen, or gone mouldy.`); }   // Build 242
-  { const T = tubSaleNight(state); if (T.count) { D.sale += T.total; D.sold += T.count; report.lines.push(`The grocer's van took ${T.count} fish from the tubs on its gravel: +${formatMoney(T.total)}.`); } }   // Build 724
   report.contracts = contractNight(state); if (report.contracts) D.sale += Math.max(0, report.contracts.paid);   // Build 199
   D.sale += report.sale?.total || 0; D.sold += report.sale?.count || 0; D.day = dayOf(state) - 1;   // the midday pickup already counted its share
   { const pours = state.water?.pours || 0, bill = waterBill(pours);   // the water bill: the sprinklers' metered water in pours, taken out of the night's money

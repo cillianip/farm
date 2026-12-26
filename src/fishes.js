@@ -9,7 +9,6 @@ import { tileAt, isOwnedFarmland, inMeadow, inOakGround } from './world.js';
 import { makeRng } from './rng.js';
 import { pondsOf, pondWater, pondFrozen, pondCovered, isWinter } from './pond.js';
 import { objTiles, inReach } from './sim.js';   // Build 724 (run time only)
-import { inVanPadOf } from './van.js';
 import { earn, salePrice } from './economy.js';
 
 const F = () => CONFIG.fish;
@@ -114,13 +113,7 @@ export function netFish(state, x, y, id) {
   state.fish.splice(i, 1); delete f.at; (T.o.fish = T.o.fish || []).push(f);
   return { ok: true, msg: '', float: f.dead ? 'Netted the dead one' : 'Netted', tub: { x: T.x, y: T.y, held: T.held }, fish: f };
 }
-// at night the grocer's van takes the fish from tubs standing on its gravel, at what each is worth; the tubs stay, empty
-export function tubSaleNight(state) {
-  let count = 0, total = 0;
-  for (const { x, y, t } of objTiles(state, 'tub')) { const o = t.obj; if (!o.fish?.length || !inVanPadOf(state, x, y)) continue; for (const f of o.fish) { total += fishWorth(f); count++; } o.fish = []; }
-  total = Math.round(total * 100) / 100; if (total > 0) { state.money = Math.round((state.money + total) * 100) / 100; earn(state, 'fish', total); state.stats.sold = (state.stats.sold || 0) + count; }
-  return { count, total };
-}
+// Build 731: the grocer's van no longer takes tubs of fish (Cillian, 26 Dec: "fish only at market")
 
 // ---------- Build 725: the feeder ----------
 const N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
