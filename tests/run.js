@@ -5512,6 +5512,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 716: the light runs across the farmhouse windows and the racecourse arches, by day only', async () => {
+  const gm = (await import('node:fs')).readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes('/* 716: the light runs across the house\'s windows by day, one after another */') && gm.includes('hu, now, 24000, 520, 0)'), 'the house, rare'); assert.ok(gm.includes('/* 716: and along the racecourse\'s arches, by day */'), 'the racecourse');
+  assert.equal((gm.match(/RDR\.nightAlpha\(S\.hourOf\(s\)\) < 0\.3/g) || []).length, 2, 'never at night');
+});
 await test('Build 715: everyday is grey on the lists, not red; a kind not made yet is dashed and faded', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(ui.includes("static LIST_RC = ['#8a7a62',") && ui.includes('RC = UI.LIST_RC;\n      const chipCol'), 'the list and the card chip'); assert.ok(css.includes('.wl-cell.off { border-style: dashed; }'), 'not made, dashed');
@@ -5599,7 +5604,7 @@ await test('Build 704: the OPEN sign inside its pane; a shine runs across the to
   const fs = await import('node:fs'), F = await import('../src/render/font.js'), b = fs.readFileSync(new URL('../src/render/butcher.js', import.meta.url), 'utf8'), ic = fs.readFileSync(new URL('../src/render/icestore.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   const w = F.textWidth('OPEN', 1), x0 = Math.round(63 - (4 * 4 - 1) / 2); assert.ok(x0 > 55 && x0 + w <= 55 + 17 - 1, 'a pixel of glass each side');
   for (const src of [b, ic]) assert.ok(src.includes('P.rect(55, 29, 17, 14,') && !src.includes('P.px(40 - k, 29 + k'), 'the pane, and no still shine');
-  assert.ok(b.includes('export function glassSweep(ctx, x, y, w, h, u, now, period = 6500, run = 700, phase = 0)')); assert.equal((game.match(/glassSweep\(ctx,/g) || []).length, 5, 'butcher window and door, ice cream window and door, the Exchange\'s windows');
+  assert.ok(b.includes('export function glassSweep(ctx, x, y, w, h, u, now, period = 6500, run = 700, phase = 0)')); assert.equal((game.match(/glassSweep\(ctx,/g) || []).length, 9, 'butcher window and door, ice cream window and door, the Exchange\'s windows (716: and the house\'s three panes and the racecourse\'s arches)');
 });
 await test('Build 703: off her anywhere on the farm and she grazes there; a click gets you back on; a click on a stable puts her in; at night she walks home', async () => {
   const s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], HR = CONFIG.horses, sx = X + 3, sy = Y + 3;
