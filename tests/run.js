@@ -5512,6 +5512,18 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 732: lost lately: a fish that dies is kept with its pond two weeks, how and when; the morning says which (rating, worth) and points to the panel; its own tab', async () => {
+  const s = newFarm(9), w = s.world, T = (x, y) => w.tiles[y * w.w + x], FC = CONFIG.fish; w.meadow = true; s.lifetime = FC.gate;
+  for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
+  const P = S.pondsOf(s)[0]; s.fish = ['perch', 'trout', 'carp', 'carp', 'salmon'].map((k, i) => ({ ...S.wildFish(s, k, 10 + i), at: P.tiles[i] }));
+  s.minutes = (Math.ceil(Math.floor(s.minutes / 1440) / 28) * 28 + 21) * 1440 + 6 * 60; assert.ok(S.pondFrozen(s, P)); let lines = [], n = 0;
+  while (!(s.fishLost || []).length && n++ < 60) { s.minutes += 1440; if (!S.isWinter(s)) s.minutes += 21 * 1440; lines = S.fishNight(s); }
+  assert.ok((s.fishLost || []).length === 1, 'one lost under the ice'); const L = s.fishLost[0]; assert.equal(L.why, 'ice'); assert.ok(P.tiles.includes(L.at) && !('at' in L.fish));
+  assert.ok(lines.some(l => /died under the ice: its pond's panel shows who you lost/.test(l) && l.includes('$')), 'the morning names it and its worth');
+  assert.equal(S.lostIn(s, P).length, 0, 'not listed while it still floats in the pond'); s.minutes += 1440; S.fishNight(s); assert.ok(S.lostIn(s, P).some(x => x.fish.id === L.fish.id), 'then listed with its pond');
+  s.minutes += S.LOST_DAYS * 1440; assert.equal(S.lostIn(s, P).length, 0, 'gone after two weeks');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes("['lost', `Lost lately · ${L.length}`]") && ui.includes("if (this.pondTab === 'lost') { lostBox(); return; }"), 'its own tab');
+});
 await test('Build 731: fish sell only at the market: a tub on the van\'s gravel keeps its fish overnight; the market shed\'s crates sit on their shadows; the shut bays on the entrance wall inside, not the back; lot slips on the pallets', async () => {
   const s = newFarm(9), w = s.world, W = await import('../src/world.js'), V = W.VAN_PAD, T = (x, y) => w.tiles[y * w.w + x]; w.meadow = true; s.van = s.van || { level: 0, bed: [] };
   T(V.x0, V.y0).t = 'grass'; T(V.x0, V.y0).obj = { kind: 'tub', fish: [S.wildFish(s, 'trout', 80), S.wildFish(s, 'carp', 81)] }; s.beltRev = (s.beltRev || 0) + 1; const m0 = s.money;
