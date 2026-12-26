@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 724, lines: ["Fish: netting and selling. The pond's panel nets a fish into the tub you hold,", "or the nearest tub with room beside you, and says which first; the fish swims", "to the edge and leaps in, the tub flashing. Fry stay to grow. A tub of fish on", "the van's gravel goes with the grocer at night, each fish at what it is worth"] },
   { build: 723, lines: ["Fish, build four: fish in the pond. Buy a carp or trout pair in a tub from the", "Fish group; click a pond with water and room to let them in. They grow in", "water clear enough for their kind and breed while there is room, 2 fry every", "6 nights a pair; carp and trout cross. Click the pond for its panel: every fish", "drawn from the side with its rating and worth. Farm 101 has a Fish page"] },
   { build: 722, lines: ["The water meadow is for fish things only: pipes, pumps, filters, tanks, drains,", "belts and line (horses and the forklift still cross it). It has a thin light", "outline and its name on the farm map and in the network view (N); the map's key", "counts your ponds. The inlet's mouth is thicker"] },
   { build: 721, lines: ["A pipe against a pond now joins it: it runs to the edge, dives under the stone", "lip, and its mouth pours from inside the hole into the water. The drain has an", "outlet reaching the pipe beside it"] },

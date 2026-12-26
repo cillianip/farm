@@ -1220,3 +1220,4 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .pf-row { display: flex; gap: 6px; font-size: 7px; color: #5a3d1e; align-items: center; }
 .pf-chip { padding: 1px 4px; border-radius: 2px; color: #fffaf0; background: #8f8170; }
 .pf-fine { background: #3f9a2a; } .pf-choice { background: #2a6fb0; } .pf-prized { background: #d29a14; }
+.pf-net { margin-top: 2px; padding: 2px 10px; }   /* Build 724 */

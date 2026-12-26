@@ -5512,6 +5512,23 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 724: netting into the tub you hold or the nearest one in reach with room; fry stay; the grocer\'s van takes the fish from tubs on its gravel at night', async () => {
+  const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x], W = await import('../src/world.js'); w.meadow = true;
+  for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
+  const P = S.pondsOf(s)[0]; s.fish = [S.wildFish(s, 'carp', 1), S.wildFish(s, 'trout', 2), { ...S.wildFish(s, 'carp', 3), age: 0 }]; for (const f of s.fish) f.at = P.tiles[0]; const [a1, b1, fry] = s.fish;
+  s.player.x = 12.5; s.player.y = 18.5; assert.ok(/No tub/.test(S.netFish(s, 12, 17, a1.id).msg), 'no tub, no netting');
+  T(13, 18).obj = { kind: 'tub', fish: [] }; T(20, 20).obj = { kind: 'tub', fish: [] }; s.beltRev = (s.beltRev || 0) + 1;
+  assert.ok(S.tubFor(s, 12, 17) && S.tubFor(s, 12, 17).x === 13, 'the tub beside you, not the far one'); assert.ok(/Too small/.test(S.netFish(s, 12, 17, fry.id).msg), 'fry stay to grow');
+  const r = S.netFish(s, 12, 17, a1.id); assert.ok(r.ok, r.msg); assert.equal(T(13, 18).obj.fish.length, 1); assert.ok(!s.fish.includes(a1) && a1.at === undefined, 'out of the pond, into the tub');
+  s.carrying = 'thing'; s.carriedThing = { kind: 'tub', fish: [] }; assert.ok(S.tubFor(s, 12, 17).held, 'a tub in your arms comes first'); assert.ok(S.netFish(s, 12, 17, b1.id).ok); assert.equal(s.carriedThing.fish.length, 1);
+  s.carriedThing.fish = Array.from({ length: FC.tubHolds }, (_, i) => S.wildFish(s, 'carp', 50 + i)); s.fish.push({ ...S.wildFish(s, 'carp', 70), at: P.tiles[0] }); assert.ok(/full/.test(S.netFish(s, 12, 17, s.fish[s.fish.length - 1].id).msg), 'a full tub takes no more');
+  s.van = s.van || { level: 0, bed: [] }; const V = W.VAN_PAD; T(V.x0, V.y0).obj = { kind: 'tub', fish: [S.wildFish(s, 'trout', 80), S.wildFish(s, 'carp', 81)] }; T(V.x0, V.y0).t = 'grass'; s.beltRev++;
+  const worth = S.fishWorth(T(V.x0, V.y0).obj.fish[0]) + S.fishWorth(T(V.x0, V.y0).obj.fish[1]), m0 = s.money, l0 = s.lifetime || 0, sold = S.tubSaleNight(s);
+  assert.equal(sold.count, 2); assert.ok(Math.abs(sold.total - worth) < 0.02 && Math.abs(s.money - m0 - worth) < 0.02, 'paid what they are worth'); assert.ok((s.lifetime || 0) > l0, 'counted as sold'); assert.equal(T(V.x0, V.y0).obj.fish.length, 0, 'the tub stays, empty');
+  assert.equal(T(13, 18).obj.fish.length, 1, 'a tub off the gravel is not sold');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sim = fs.readFileSync(new URL('../src/sim.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("Nets into ${T.held ? 'the tub in your arms' : 'the tub beside you'}") && ui.includes("const r = S.netFish(s, x, y, f.id)"), 'the panel says where they go, and nets'); assert.ok(gm.includes('netShow(f, tub, px, py) {') && gm.includes('this.tubFlash = {'), 'shown'); assert.ok(sim.includes('const T = tubSaleNight(state);'), 'sold at night');
+});
 await test('Build 723: fish in the pond: a pair in a tub, let only into water with room; they grow in clear enough water and breed while there is room; rarity only from what breeding finds; the panel', async () => {
   const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x]; w.meadow = true;
   for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) T(x, y).t = 'pond';

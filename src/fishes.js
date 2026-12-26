@@ -8,6 +8,9 @@ import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { makeRng } from './rng.js';
 import { pondsOf, pondWater } from './pond.js';
+import { objTiles, inReach } from './sim.js';   // Build 724 (run time only)
+import { inVanPadOf } from './van.js';
+import { earn } from './economy.js';
 
 const F = () => CONFIG.fish;
 const fail = msg => ({ ok: false, msg });
@@ -89,3 +92,26 @@ export function releaseTub(state, x, y) {
 }
 // a bought pair arrives in a tub, set on open grass near the porch crate (or in your arms if there is none)
 export function tubOfPair(state, k, seed) { return { kind: 'tub', fish: [wildFish(state, k, seed), wildFish(state, k, seed + 1)] }; }
+
+// ---------- Build 724: netting and selling ----------
+// the tub a fish is netted into: the one in your arms, else the nearest tub with room standing within reach (as the copper fills the nearest cask)
+export function tubFor(state, x, y) {
+  const H = F().tubHolds; if (state.carrying === 'thing' && state.carriedThing?.kind === 'tub') return { o: state.carriedThing, held: true, room: H - (state.carriedThing.fish || []).length };
+  const near = objTiles(state, 'tub').filter(q => inReach(state, q.x, q.y) && (q.t.obj.fish || []).length < H).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  return near ? { o: near.t.obj, x: near.x, y: near.y, held: false, room: H - (near.t.obj.fish || []).length } : null;
+}
+export function netFish(state, x, y, id) {
+  const w = state.world, P = pondsOf(state).find(p => p.tiles.includes(y * w.w + x)); if (!P) return fail('');
+  const i = (state.fish || []).findIndex(q => q.id === id && P.tiles.includes(q.at)); if (i < 0) return fail('That fish is not in this pond');
+  const f = state.fish[i]; if (fishBand(f) === 'fry') return fail('Too small to net: let it grow');
+  const T = tubFor(state, x, y); if (!T) return fail('No tub with room: set one down beside the pond, or hold one'); if (T.room <= 0) return fail('The tub is full');
+  state.fish.splice(i, 1); delete f.at; (T.o.fish = T.o.fish || []).push(f);
+  return { ok: true, msg: '', float: f.dead ? 'Netted the dead one' : 'Netted', tub: { x: T.x, y: T.y, held: T.held }, fish: f };
+}
+// at night the grocer's van takes the fish from tubs standing on its gravel, at what each is worth; the tubs stay, empty
+export function tubSaleNight(state) {
+  let count = 0, total = 0;
+  for (const { x, y, t } of objTiles(state, 'tub')) { const o = t.obj; if (!o.fish?.length || !inVanPadOf(state, x, y)) continue; for (const f of o.fish) { total += fishWorth(f); count++; } o.fish = []; }
+  total = Math.round(total * 100) / 100; if (total > 0) { state.money = Math.round((state.money + total) * 100) / 100; earn(state, 'fish', total); state.stats.sold = (state.stats.sold || 0) + count; }
+  return { count, total };
+}
