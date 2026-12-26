@@ -61,7 +61,7 @@ export function itemName(it, species) {
   if (it.kind === 'churn') return 'Butter churn';
   if (it.kind === 'cheesevat') return 'Cheese vat';   // Build 436
   if (it.kind === 'icemachine') return 'Ice cream machine';   // Build 450
-  if (it.kind === 'cshelf') return 'Cheese shelf';   // Build 438
+  if (it.kind === 'cshelf') return 'Cave shelf';   // Build 438
   if (it.kind === 'barn') return 'Barn';
   if (it.kind === 'stable') return 'Stable';   // Build 477
   if (it.kind === 'mare') return 'Mare';

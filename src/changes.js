@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 737, lines: ["Fixed: holding the button on a delivery crate with food or crops in hand", "lifted the crate; now it keeps dropping them in (empty hands still lift it).", "Co-op: anyone opens any parcel from the catalogue, whoever ordered it.", "The cheese cave is the ageing cave (cheese and casks of ale age there), and", "its shelves are cave shelves."] },
   { build: 736, lines: ["Stock board: hens, cows and horses follow the fish card: a name, then its age", "and what it does, then what it is worth in green (the butcher's price for a", "hen or a cow, an offer's worth for a horse), each line one row: a hen lays N%,", "a horse is fed N%. The fish keep their worth too."] },
   { build: 735, lines: ["Stock board: every animal's card reads the same, its name and then its age and", "what it does: a fish now shows its days and size (and its rating past plain),", "no money line. The Show arrow is pixel art, bobbing a pixel at a time."] },
   { build: 734, lines: ["The stock board (Livestock group, $150, once): set it on your ground and click", "it. A tab each for hens, cows, horses and fish: how many, their meals a night", "and how many nights the feed near them lasts (red when some go hungry", "tonight). Each coop, barn, stable and pond opens to its animals; Show, or an", "animal, takes the view to it with a marker over it and round its home"] },

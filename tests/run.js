@@ -5336,8 +5336,7 @@ await test('Build 470: in co-op a parcel opens for whoever ordered it (it went t
   s.actor = 'Cillian'; assert.ok(CAT.placeOrder(s, 'chest').ok); delete s.actor; assert.ok(CAT.placeOrder(s, 'can').ok);
   assert.equal(s.orders[0].by, 'Cillian'); assert.equal(s.orders[1].by, undefined);
   CAT.deliverOrders(s); assert.equal(s.parcels.length, 2);
-  const r = CAT.collectParcels(s); assert.equal(s.parcels.length, 1, 'the friend\'s stays'); assert.equal(s.parcels[0].by, 'Cillian'); assert.ok(r.lines.some(l => /for Cillian/.test(l)));
-  assert.ok(!S.parcelMine(s, s.parcels[0])); s.actor = 'Cillian'; assert.ok(S.parcelMine(s, s.parcels[0])); CAT.collectParcels(s); delete s.actor; assert.equal(s.parcels.length, 0, 'opened for the friend');
+  const r = CAT.collectParcels(s); assert.equal(s.parcels.length, 0, 'Build 737: anyone opens them all'); assert.ok(r.lines.some(l => /ordered by Cillian/.test(l)), 'the line says whose');
   s.actor = 'Cillian'; CAT.placeOrder(s, 'chest'); delete s.actor; CAT.deliverOrders(s); s.minutes += 2 * 1440; assert.ok(S.parcelMine(s, s.parcels[0]), 'left two days: anyone may open it');
   // eggs
   const W = s.world; let at = -1; for (let i = 0; i < W.tiles.length; i++) if (S.roamable(s, i % W.w, Math.floor(i / W.w))) { at = i; break; }
@@ -5511,6 +5510,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 737: a hold on a delivery crate with food or crops in hand keeps dropping (it lifted the crate instead); anyone opens any parcel in co-op; the cheese cave is the ageing cave', async () => {
+  const CAT = await import('../src/catalog.js'), s = newFarm(5); s.money = 5000; s.lifetime = 1e6;
+  s.actor = 'antony'; assert.ok(CAT.placeOrder(s, 'can').ok); delete s.actor; CAT.deliverOrders(s); assert.equal(s.parcels[0].by, 'antony');
+  assert.ok(S.parcelMine(s, s.parcels[0]), 'the host may open the friend\'s'); s.actor = 'Cillian'; const r = CAT.collectParcels(s); delete s.actor; assert.equal(s.parcels.length, 0); assert.ok(r.lines.some(l => /ordered by antony: you opened it/.test(l)));
+  assert.equal(CAT.catalog(s).find(i => i.id === 'cave')?.name ?? 'Ageing cave', 'Ageing cave'); assert.equal(itemName({ kind: 'cshelf', qty: 1 }), 'Cave shelf');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes("(this.hit.kind === 'dcrate' && !this.state.barrow?.held && !S.dcrateTakes(this.hotbarItem()))") && gm.includes("'Drop in the crate  (hold: keep dropping)'"), 'a hold lifts only with nothing it takes in hand');
+  assert.ok(!/cheese cave/i.test(gm.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')), 'no cheese cave left on screen');
 });
 await test('Build 736: hens, cows and horses follow the fish card: a name, its age and what it does, its worth in green', async () => {
   const s = newFarm(9), w = s.world, T = (x, y) => w.tiles[y * w.w + x]; s.lifetime = CONFIG.hens.gate; const d = Math.floor(s.minutes / 1440), grain = Object.keys(s.species).find(k => s.species[k].genome.family === 'grain');
