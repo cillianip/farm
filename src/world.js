@@ -81,7 +81,9 @@ export const baySpots = (world, level) => { const b = bayRect(level); let n = 0;
 // Objects you can pick up and put down elsewhere (their live positions are in state.objects).
 export const MOVABLE = ['rackHoe', 'rackCan', 'seedrack', 'bench', 'compost'];   // the bench and the compost bin exist only after they are delivered
 // The yard: a cleared rectangle holding the house, racks and well (the farm chunks clear their own tiles).
-export const YARD = { x0: 24, y0: 14, x1: 35, y1: 21 };   // row 21 joins the yard to the first plots
+export const YARD = { x0: 24, y0: 14, x1: 35, y1: 21 };
+export const MEADOW = { x0: 8, x1: 23, y0: 11, y1: 21 };   // Build 717: the water meadow, west of the house and above the westward plots, forest till it is bought
+export const inMeadow = (x, y) => x >= MEADOW.x0 && x <= MEADOW.x1 && y >= MEADOW.y0 && y <= MEADOW.y1;   // row 21 joins the yard to the first plots
 // The cart track: the dirt road the delivery cart comes up at night, from the crate out into the forest. Two rows: the
 // lower row sits under the canopy of the trees below it, so the upper row stays visible. Track tiles are cleared,
 // walkable (it is a road) and never tilled. It dead-ends in the trees for now; it is where the outside world arrives.
@@ -125,6 +127,7 @@ export function isCleared(world, x, y) {
   if (world.vanyard && inVanYard(x, y)) return true;   // Build 277: the van's yard, when the kitchen comes
   if (world.warehouse && inWhGround(x, y)) return true;   // Build 397: the warehouse's ground
   if (world.coldroom && inRect(WH_COLD_GROUND, x, y)) return true;   // Build 403: and the cold room's
+  if (world.meadow && inMeadow(x, y)) return true;   // Build 717: the water meadow, once bought
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }
@@ -168,7 +171,7 @@ export const isCaveRow = y => y >= CAVE.y0 && y < CAVE.y0 + CAVE.h;
 export const STORE = { y0: FARM_H + 8, h: 10, x0: 1, x1: 13, floor0: FARM_H + 10, counter: FARM_H + 12, front: FARM_H + 17, door: 7, pass: 11, board: 2 };   // Build 454: smaller, the work floor two rows, the customers' side the most of it
 export const isStoreRow = y => y >= STORE.y0 && y < STORE.y0 + STORE.h;
 export const isStoreTile = t => t?.t === 'shop' || t?.t === 'shopwall' || t?.t === 'shopdoor';
-export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); if (t?.t === 'cave' || t?.t === 'shop' || t?.t === 'shopdoor') return false; return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y, !!world.coldroom)); };   // Build 397: and the warehouse's walls
+export const isSolid = (world, x, y) => { const t = tileAt(world, x, y); if (t?.t === 'cave' || t?.t === 'shop' || t?.t === 'shopdoor' || t?.t === 'pondplan') return false;   /* 717: a pegged-out pond is walked on till it is dug */ return !t || (t.t !== 'grass' && t.t !== 'house') || !isCleared(world, x, y) || (!!world.warehouse && isWhWall(x, y, !!world.coldroom)); };   // Build 397: and the warehouse's walls
 // Can a point (world tile units, fractional) be stood on?
 export const isBlockedAt = (world, px, py) => isSolid(world, Math.floor(px), Math.floor(py)) || (px >= HOUSE_WALLS.x0 && px < HOUSE_WALLS.x1 && py >= HOUSE_WALLS.y0 && py < HOUSE_WALLS.y1);
 export const buildingAt = (world, x, y) => { const t = tileAt(world, x, y); return t && (BUILDINGS[t.t] || MOVABLE.includes(t.t)) ? t.t : null; };

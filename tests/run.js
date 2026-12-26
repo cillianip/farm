@@ -5512,6 +5512,28 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 717: fish, build one: the Fish group at $5M sold, the water meadow, Pond plan marks a connected shape, paid by the tile, dug and lined overnight', async () => {
+  const s = newFarm(11), W = await import('../src/world.js'), CT = await import('../src/catalog.js'), w = s.world, FC = CONFIG.fish;
+  assert.equal(FC.gate, 5000000, 'Cillian: $5M'); s.lifetime = 100000; assert.ok(!S.fishOpen(s));
+  const shut = CT.catalog(s).find(i => i.id === 'meadow'); assert.ok(shut && /Opens once the farm has sold \$5\.00M/.test(shut.blocked), 'shown, shut');
+  s.lifetime = FC.gate; s.money = FC.meadowPrice + 1000000; assert.ok(S.fishOpen(s)); assert.ok(!CT.catalog(s).find(i => i.id === 'meadow').blocked);
+  const m0 = s.money, pp = CT.placeOrder(s, 'pondplan'); assert.ok(pp.ok && pp.pondPlan && s.money === m0, 'the plan is a mode, nothing paid');
+  assert.ok(CT.placeOrder(s, 'meadow').ok); assert.equal(s.money, m0 - FC.meadowPrice); const mx = W.MEADOW.x0 + 3, my = W.MEADOW.y0 + 3;
+  assert.ok(!W.isCleared(w, mx, my), 'forest till it comes'); assert.ok(/Not your land/.test(S.pondMarkWhy(s, mx, my)));
+  CT.deliverOrders(s); CT.collectParcels(s); assert.ok(w.meadow && W.isCleared(w, mx, my), 'cleared overnight, its parcel opened'); assert.ok(!W.isOwnedFarmland(w, mx, my), 'never beds: no cheap land'); assert.equal(S.pondMarkWhy(s, mx, my), null);
+  assert.ok(/Not your land/.test(S.pondMarkWhy(s, 2, 2)), 'not the forest');
+  const at = (x, y) => y * w.w + x, T = (x, y) => w.tiles[at(x, y)];
+  T(mx + 6, my).obj = { kind: 'cask' }; assert.ok(/Something stands there/.test(S.pondMarkWhy(s, mx + 6, my))); T(mx + 6, my).obj = null;
+  assert.ok(/one shape/.test(S.pondDig(s, [at(mx, my), at(mx + 2, my)]).msg), 'not two loose tiles');
+  const poor = s.money; s.money = 10; assert.ok(/costs \$/.test(S.pondDig(s, [at(mx, my)]).msg)); s.money = poor;
+  const shape = [at(mx, my), at(mx + 1, my), at(mx, my + 1), at(mx + 1, my + 1)], r = S.pondDig(s, shape); assert.ok(r.ok, r.msg); assert.equal(s.money, poor - 4 * FC.dig);
+  assert.equal(T(mx, my).t, 'pondplan'); assert.ok(!W.isSolid(w, mx, my), 'walked on till dug');
+  assert.equal(S.digPonds(s), 4); assert.equal(T(mx, my).t, 'pond'); assert.ok(W.isSolid(w, mx, my), 'a pond is not walked on'); assert.equal(S.pondsOf(s).length, 1); assert.equal(S.pondAt(s, mx + 1, my + 1).tiles.length, 4);
+  assert.ok(S.pondDig(s, [at(mx + 2, my)]).ok, 'a tile against the pond adds to it'); S.digPonds(s); assert.equal(S.pondsOf(s)[0].tiles.length, 5);
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), sim = fs.readFileSync(new URL('../src/sim.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes('startPondPlan() {') && gm.includes('POND PLAN   ${n} MARKED') && gm.includes("pondTile((P(x, y - 1) ? 1 : 0)") && gm.includes("k === 'enter' && this.pondMode"), 'the mode, the banner, the tiles, Enter');
+  assert.ok(ui.includes('if (r.pondPlan) { this.closePanel(); this.game.startPondPlan(); return; }'), 'from the catalogue'); assert.ok(sim.includes('const n = digPonds(state);'), 'dug in the night');
+});
 await test('Build 716: the light runs across the farmhouse windows and the racecourse arches, by day only', async () => {
   const gm = (await import('node:fs')).readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(gm.includes('/* 716: the light runs across the house\'s windows by day, one after another */') && gm.includes('hu, now, 24000, 520, 0)'), 'the house, rare'); assert.ok(gm.includes('/* 716: and along the racecourse\'s arches, by day */'), 'the racecourse');

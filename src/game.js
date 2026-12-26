@@ -5,6 +5,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import * as RD from './road.js';   // Build 374
 import { drawRoad, nightAlpha } from './render/road.js';
+import { pondTile, pondPegs } from './render/pond.js';   // Build 717
 const RDR = { nightAlpha };
 import { drawRace } from './render/race.js';   // Build 479
 import { fx } from './food.js';   // Build 545: tipsy
@@ -94,6 +95,7 @@ export class Game {
     this.flying = [];
     this.fullSince = new Map();   // belt tile -> game minute it filled up; full for two steps means jammed   // crates in the air between your hands (or the forks) and the truck bed: {idx, x0, y0, t}
     this.landMode = false;
+    this.pondMode = false; this.pondMarks = new Set();   // Build 717: Pond plan, the tiles marked to dig
     this.cam = { x: 0, y: 0 };
     this.walkT = 0; this.moving = false; this.prints = []; this.lastFrame = 0; this.leftFoot = false;
     this.lastSave = performance.now();
@@ -284,6 +286,8 @@ export class Game {
       else if (k === 'm' && (!this.ui.openPanel || this.ui.openPanel.key === 'map') && (!this.state.market?.at || this.trip) && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openMap(); }   // Build 278: the farm map
       else if (k === 'p' && (!this.ui.openPanel || this.ui.openPanel.key === 'plan') && (!this.state.market?.at || this.trip) && !this.sleeping) { if (this.ui.openPanel) this.ui.closePanel(); else this.ui.openPlan(); }   // Build 253
       else if (k === 'escape' && this.ui.openPanel) this.ui.closePanel();
+      else if (k === 'escape' && this.pondMode) { this.pondMode = false; this.pondMarks.clear(); this.ui.toast('Pond plan put away: nothing dug.'); }   // Build 717
+      else if (k === 'enter' && this.pondMode && !this.ui.openPanel) this.digMarked();
       else if (k === 'escape' && this.landMode) { this.landMode = false; if (this.coop?.visiting) this.coop.input('land'); this.ui.toast('The deed waits at the sign. Press E there and click Claim.'); }
       else if (k === 'escape' && !this.sleeping) this.ui.openSettings();   // nothing open: the settings (sound, save)
     });
@@ -673,11 +677,15 @@ export class Game {
     let best = null; for (const [key, b, open] of stations) { const d = dist(b); if (d < 2.2 && (!best || d < best.d)) best = { d, key, b, open }; }
     return best;
   }
+  // Build 717: Pond plan, from the catalogue: the farm's owner marks tiles; Enter digs them tonight, paid by the tile
+  startPondPlan() { if (this.coop?.visiting || this.guest) { this.ui.toast('The farm\'s owner plans the ponds.', 'warn'); return; } if (this.state.market?.at) { this.ui.toast('Plan the pond at the farm.', 'warn'); return; } this.landMode = false; this.pondMode = true; this.pondMarks.clear(); this.ui.toast('Click open grass to mark the pond\'s shape. Enter digs it tonight; Esc stops.'); }
+  digMarked() { const s = this.state, r = S.pondDig(s, [...this.pondMarks]); this.ui.toastRes(r); if (!r.ok) return; const first = [...this.pondMarks][0]; this.pondMode = false; this.pondMarks.clear(); this.sound.play('stake'); this.addFloat(r.float, first % s.world.w + 0.5, Math.floor(first / s.world.w), '#f6c453'); this.coop?.markDirty(); this.save(); }
   openSign() { markCatalogueSeen(this.state); this.ui.openCatalogue(); }
   // Left click: hotbar slot → select; rack → take tools; well → fill the can; soil → use the selected tool (animated).
   click() {
     const s = this.state, { tx, ty } = this.mouse;
     if (this.action || this.sleeping || this.ui.openPanel) return;
+    if (this.pondMode && !s.market?.at) { const i = ty * s.world.w + tx; if (this.pondMarks.has(i)) { this.pondMarks.delete(i); this.sound.play('move'); return; } const why = S.pondMarkWhy(s, tx, ty); if (why) { this.ui.toast(why, 'warn'); return; } this.pondMarks.add(i); this.sound.play('move'); return; }   // Build 717: a click marks a tile, again unmarks it
     if (this.landMode && !s.market?.at && buyableChunks(s.world).some(q => { const c = chunkOfTile(tx, ty); return q.cx === c.cx && q.cy === c.cy; })) {   // claim a highlighted plot with a deed; Build 236: a click anywhere else works as usual
       const c = chunkOfTile(tx, ty), r = S.claimLand(s, c.cx, c.cy);
       this.ui.toastRes(r); if (r.ok) { this.landMode = s.deeds > 0; this.coop?.markDirty(); this.save(); const o = chunkOrigin(c.cx, c.cy); this.addFloat('Yours', o.x + CHUNK / 2, o.y + CHUNK / 2, '#f6c453'); this.sound.play('stake'); }
@@ -1091,6 +1099,8 @@ export class Game {
     if (t.t === 'house') return { title: 'Farmhouse', sub: 'Your home.' };
     if (t.t === 'rackHoe') return { title: 'Tool rack', sub: this.state.rack.hoe ? 'A hoe. Click to take it.' : 'Empty.' };
     if (t.t === 'rackCan') return { title: 'Tool rack', sub: this.state.rack.can ? 'A watering can. Click to take it.' : 'Empty.' };
+    if (t.t === 'pond') { const P = S.pondAt(this.state, x, y); return { title: 'Pond', sub: `${P ? P.tiles.length : 1} ${P && P.tiles.length === 1 ? 'tile' : 'tiles'} · dug and lined, dry`, help: 'Water comes next: a pipe from a pump ending at its edge will fill it. Mark tiles against it in the Pond plan to make it bigger.' }; }   // Build 717
+    if (t.t === 'pondplan') return { title: 'Pond, pegged out', sub: 'Dug and lined tonight', help: 'The tiles you marked in the Pond plan. The hole is dug overnight and the stone lip laid round it.' };
     if (t.t === 'well') return { title: 'Well', sub: 'Click with the can to draw water. Empty hands to drink.', help: 'Its water is brackish. Crops grow on it as they always have, but a drink of it leaves you thirsty again sooner. Clean water: the market fountain, the bar\'s bottles, a water tank filled through a water filter.' };   // Build 349
     if (t.t === 'bench') return { title: 'Breeding bench', sub: this.state.breeder.running ? 'A seedling grows under the glass.' : 'Press E. Two parents, one child by morning.' };
     if (t.t === 'compost' || t.obj?.kind === 'compostbin') { const cp = S.binAt(this.state, t); return { title: 'Compost bin', sub: cp.ready ? 'Ready. Take the compost with empty hands.' : cp.running ? 'Rotting down. Ready by morning.' : 'Drop in spare crops or the plants the hoe pulls up. It rots down while you sleep.', help: 'A belt that ends at it drops crops in. A field chest touching it gets the bags when they are ready: stand that chest on the power line and the planters on the line take them.' }; }   // Build 195: any bin
@@ -1780,6 +1790,7 @@ export class Game {
       else if (w.coldroom && inColdRoom(x, y)) { if (isColdWall(x, y)) ctx.drawImage(whColdTop(), sx, sy, T, T); else { ctx.drawImage(whColdFloor((x * 7 + y * 3) & 3), sx, sy, T, T); if (y === WH_COLD.y0 + 1) ctx.drawImage(whWallShadow(), sx, sy, T, T); } }   // Build 403: the cold room
       else if (w.warehouse && inWarehouse(x, y)) { if (isWhWall(x, y, !!w.coldroom)) { ctx.drawImage(whWallTop(whEdges(x, y)), sx, sy, T, T); if (x === WAREHOUSE.x0 && y === WH_DOORS.out.y + 1) ctx.drawImage(whExtinguisher(), sx, sy, T, T); } else { ctx.drawImage((inDispatch(x, y) ? whDispatchTile : whFloorTile)((x * 7 + y * 3) & 3), sx, sy, T, T); if (y === WAREHOUSE.y0 + 1) ctx.drawImage(whWallShadow(), sx, sy, T, T); if (w.coldroom && x === WH_COLD_DOOR.x && y === WH_COLD_DOOR.y) ctx.drawImage(whStripCurtain(), sx, sy, T, T); } }   // Build 397: the warehouse's floor and wall tops (Build 398: no arrows while the doors are plain; 403: the cold room's strip curtain)
       else if (w.warehouse && whDockAt(x, y) && S.whDockOn(s, whDockAt(x, y))) ctx.drawImage(whDockTile(whDockAt(x, y)), sx, sy, T, T);   // Build 398: a dock shows once its machine is bought
+      else if (t.t === 'pond') { const P = (a, b) => tileAt(w, a, b)?.t === 'pond'; ctx.drawImage(pondTile((P(x, y - 1) ? 1 : 0) | (P(x + 1, y) ? 2 : 0) | (P(x, y + 1) ? 4 : 0) | (P(x - 1, y) ? 8 : 0) | (P(x + 1, y - 1) ? 16 : 0) | (P(x + 1, y + 1) ? 32 : 0) | (P(x - 1, y + 1) ? 64 : 0) | (P(x - 1, y - 1) ? 128 : 0), (x * 3 + y) & 3), sx, sy, T, T); }   // Build 717: the pond, dug and lined
       else if (t.t === 'grass' && t.kfloor && !this.kcut?.hidden.has(y * w.w + x)) ctx.drawImage(kfloorTile((x * 7 + y * 3) & 3), sx, sy, T, T);   // Build 242: the kitchen floor; Build 243: laid tile by tile in its cutscene
       else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);   // Build 574: no shadow line round a bed (Cillian: it should be smooth)
       else {
@@ -1789,6 +1800,7 @@ export class Game {
           for (const [side, nx, ny] of [[0, x, y - 1], [1, x + 1, y], [2, x, y + 1], [3, x - 1, y]]) { const n = w.tiles[ny * w.w + nx]; if (n && n.t === 'grass' && n.tilled) ctx.drawImage(soilEdge(side, ev, ['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(n))), sx, sy, T, T); }
         }
       }
+      if (t.t === 'pondplan') { const Q = (a, b) => S.isPondTile(tileAt(w, a, b)); ctx.drawImage(pondPegs((Q(x, y - 1) ? 1 : 0) | (Q(x + 1, y) ? 2 : 0) | (Q(x, y + 1) ? 4 : 0) | (Q(x - 1, y) ? 8 : 0)), sx, sy, T, T); }   // Build 717: pegged out for tonight
       { const rd = w.warehouse && S.rollerAt(s, x, y); if (rd) ctx.drawImage(whRollerTile(rd, Math.floor(now / 140) % 4), sx, sy, T, T); }   // Build 421: the rollers, turning
       if (tree) { ctx.fillStyle = 'rgba(20,40,20,0.35)'; ctx.fillRect(sx, sy, T, T); }
       if (t.tilled && (t.pipe || t.line)) {   // under a bed: a backfilled trench, diving in where it meets open ground
@@ -2073,6 +2085,7 @@ export class Game {
       }
     }
     // land to claim: drawn over the trees so the plots read as plots
+    if (this.pondMode) for (const i of this.pondMarks) { const x = i % w.w, y = Math.floor(i / w.w), on = j => this.pondMarks.has(j); ctx.fillStyle = 'rgba(79,143,207,0.42)'; ctx.fillRect(x * T - cx, y * T - cy, T, T); ctx.fillStyle = '#9fd3f0'; const b = Math.max(2, CONFIG.scale); if (!on(i - w.w)) ctx.fillRect(x * T - cx, y * T - cy, T, b); if (!on(i + w.w)) ctx.fillRect(x * T - cx, (y + 1) * T - cy - b, T, b); if (!on(i - 1) || x === 0) ctx.fillRect(x * T - cx, y * T - cy, b, T); if (!on(i + 1)) ctx.fillRect((x + 1) * T - cx - b, y * T - cy, b, T); }   // Build 717: the shape marked so far
     if (this.landMode) for (const c of buyableChunks(w)) {
       const o = chunkOrigin(c.cx, c.cy);
       ctx.fillStyle = 'rgba(246,196,83,0.35)'; ctx.fillRect(o.x * T - cx, o.y * T - cy, CHUNK * T, CHUNK * T);
@@ -2617,6 +2630,7 @@ export class Game {
       ctx.fillStyle = '#3b2314'; ctx.fillRect(lx - 3, ly - 3, tw + 18, 22); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(lx, ly, tw + 12, 16); ctx.fillStyle = '#3b2314'; ctx.textBaseline = 'top'; ctx.fillText(txt, lx + 6, ly + 4); ctx.globalAlpha = 1;
     }
     if (this.demo) { const msg = 'MODEL FARM: A GUIDE, NOT YOURS. HOVER THINGS. SETTINGS GOES HOME'; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect(this.vw / 2 - tw / 2 - 10, 6, tw + 20, 22); drawText(ctx, msg, this.vw / 2 - tw / 2, 10, '#f6c453', 2); }
+    if (this.pondMode) { const n = this.pondMarks.size, msg = `POND PLAN   ${n} MARKED   ${formatMoney(S.pondDigCost(n))}   ENTER DIGS   ESC STOPS`; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect((this.vw - tw) / 2 - 12, 110, tw + 24, 26); drawText(ctx, msg, (this.vw - tw) / 2, 118, '#9fd3f0', 2); }   // Build 717
     if (this.landMode) { const msg = `LAND DEED: CLICK A HIGHLIGHTED PLOT TO CLAIM IT   ${s.deeds} LEFT   ESC = LATER`; const tw = textWidth(msg, 2); ctx.fillStyle = 'rgba(59,35,20,0.85)'; ctx.fillRect((this.vw - tw) / 2 - 12, 110, tw + 24, 26); drawText(ctx, msg, (this.vw - tw) / 2, 118, '#f6c453', 2); }
     if (this.stairs) {   // Build 143: the dark between, and the place's name held in it
       const t0 = this.stairs.t - 0.9, D = 1.9, a = t0 < 0 ? 0 : t0 < 0.4 ? t0 / 0.4 : t0 < D - 0.4 ? 1 : Math.max(0, 1 - (t0 - (D - 0.4)) / 0.5);

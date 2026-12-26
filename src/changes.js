@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 717, lines: ["Fish, build one: the ground and the hole. The Fish group opens at $5M sold.", "Buy the water meadow west of the house once: ground for ponds, never beds.", "Pond plan in the catalogue: click grass to mark the pond's shape, Enter to dig,", "paid by the tile. Overnight the hole is dug and lined, a stone lip round it.", "Water and fish come in the next builds; Farm 101 has a Ponds page"] },
   { build: 716, lines: ["By day the light runs across the farmhouse's windows and door now and then, one", "after another, and along the racecourse's glass arches"] },
   { build: 715, lines: ["In the drink lists, everyday is a plain warm grey, not red (red read as wrong),", "and a kind you have not made yet has a dashed, faded square, so the ones you", "have made stand out"] },
   { build: 714, lines: ["Ale, root beer and mead take their malt's colour, halfway from the boil's, as", "wine takes its fruit's: a beetroot root beer goes red, a lavender mead purple.", "The drink lists show each one you have made in its own colour. Cider rarity is", "fair: a cider a wild fruit makes is everyday, one that takes a cross uncommon"] },

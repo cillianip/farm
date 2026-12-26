@@ -32,10 +32,12 @@ import { raceNight, meetingOn, meeting, standings, makeOffer, refreshStables } f
 export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall, as a move (499: a mug of ale, as an item; 652: the bar buys casks)
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
-import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';   // Build 650 (652: tipsyNow; 657: casks)
+import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';
+import { digPonds } from './pond.js';   // Build 717   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
+export * from './pond.js';   // Build 717
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
@@ -3265,6 +3267,7 @@ export function sleep(state, opts = {}) {
   L.history.push(D); if (L.history.length > 7) L.history.shift();
   L.yesterday = D; L.today = freshDay();
   report.delivery = deliverOrders(state);
+  { const n = digPonds(state); if (n) report.lines.push(`The pond was dug and lined overnight: ${n} ${n === 1 ? 'tile' : 'tiles'}. It stands dry till water comes.`); }   /* Build 717 */
   for (const l of report.delivery.lines) report.lines.push(l);
   if (report.sale?.count) report.lines.push(`The ${state.truck ? 'truck' : 'cart'} took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the ${state.truck ? 'crates' : 'crate'}: +${formatMoney(report.sale.total)}.`);
   for (const l of report.contracts?.lines || []) report.lines.push(l);
