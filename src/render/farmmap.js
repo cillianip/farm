@@ -1,7 +1,7 @@
 // Build 278: the farm map. The whole farm from above, a few pixels a tile, coloured by what each part is for: the fields
 // (greens and browns), the kitchen (terracotta), delivery (greys and the trucks' blue, the van's cream) and the house.
 // Each area gets its name on the map; land you could still buy is shaded and outlined chunk by chunk.
-import { tileAt, isTree, viewBounds, YARD, BUILDINGS, CHUNK, chunkOfTile, ownsChunk, chunkInRange, chunkOrigin, isOwnedFarmland, CHUNK_RANGE, vanSpotOf } from '../world.js';
+import { tileAt, isTree, viewBounds, YARD, BUILDINGS, CHUNK, chunkOfTile, ownsChunk, chunkInRange, chunkOrigin, isOwnedFarmland, CHUNK_RANGE, vanSpotOf, MEADOW } from '../world.js';
 import * as S from '../sim.js';
 import { drawText, textWidth } from './font.js';
 import { lookTag, FARMER_TAGS, playerLook } from './sprites.js';
@@ -11,6 +11,7 @@ export const MAP_GROUPS = [
   { name: 'Kitchen', items: [['Kitchen floor', '#c0643f'], ['Stoves and stations', '#7a3a28']] },
   { name: 'Delivery', items: [['Track', '#b89a68'], ['Gravel', '#a49e90'], ['Trucks', '#4f8fcf'], ['The van', '#efe3c4']] },
   { name: 'Home', items: [['House and yard', '#b9cf8a'], ['Land to buy', '#3f6e3a'], ['Forest', '#2c5229']] },
+  { name: 'Fish', items: [['Ponds', '#4f9f98'], ['Water meadow', '#a9cf8f']] },   // Build 722
 ];
 const C = Object.fromEntries(MAP_GROUPS.flatMap(g => g.items));
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
@@ -23,6 +24,8 @@ function tileLook(state, x, y) {
   if (t.t === 'van') return { c: C['The van'], area: 'van' };
   if (t.t === 'house' || BUILDINGS[t.t] && t.t !== 'crate' && t.t !== 'sign' && t.t !== 'roadsign' && t.t !== 'board') return { c: t.t === 'house' ? '#9a4a3a' : '#8a6a44', area: 'house' };
   if (isTree(w, x, y)) { const { cx, cy } = chunkOfTile(x, y), buy = chunkInRange(cx, cy) && !ownsChunk(w, cx, cy); return { c: shade(buy ? C['Land to buy'] : C['Forest'], wob), area: buy ? 'buy' : null }; }
+  if (t.t === 'pond' || t.t === 'pondplan') return { c: t.t === 'pond' ? ((t.pw || 0) >= 1 ? C['Ponds'] : '#8a857b') : '#b8c8a0', area: 'meadow' };   // Build 722
+  if (w.meadow && x >= MEADOW.x0 && x <= MEADOW.x1 && y >= MEADOW.y0 && y <= MEADOW.y1 && !t.obj && !t.belt) return { c: shade(C['Water meadow'], wob), area: 'meadow' };
   if (t.kfloor) return { c: t.obj ? C['Stoves and stations'] : shade(C['Kitchen floor'], (x + y) % 2 ? 1 : 0.92), area: 'kitchen' };
   if (S.inVanPadOf(state, x, y)) return { c: t.obj ? '#6a5a48' : shade(C['Gravel'], 1.05), area: 'van' };
   if (state.truck && S.inBayOf(state, x, y)) return { c: t.obj ? '#6a5a48' : shade(C['Gravel'], wob), area: 'bay' };
@@ -159,6 +162,7 @@ export function drawFarmMap(state, z = 12, others = [], layer = 'all') {   // Bu
       if (n >= 4) label('KITCHEN', sx / n - V.x0 + 0.5, sy / n - V.y0 + 0.5, '#ffd2b8'); } }
   if (box.bay) label(S.truckBays(state).length > 1 ? 'TRUCKS' : 'TRUCK', ...mid(box.bay), '#d4e6fa');
   if (box.van) label('VAN', ...mid(box.van, 't'), '#fbf3df');
+  if (w.meadow) { const mx = (MEADOW.x0 - V.x0) * z, my = (MEADOW.y0 - V.y0) * z, mw = (MEADOW.x1 - MEADOW.x0 + 1) * z, mh = (MEADOW.y1 - MEADOW.y0 + 1) * z, L = '#eef8f0'; R(mx, my, mw, 1, L); R(mx, my + mh - 1, mw, 1, L); R(mx, my, 1, mh, L); R(mx + mw - 1, my, 1, mh, L); label('WATER MEADOW', (MEADOW.x0 + MEADOW.x1 + 1) / 2 - V.x0, MEADOW.y0 - V.y0 + 1, '#eef8f0'); }   // Build 722: a thin light line round it
   { const Hs = BUILDINGS.house; label('HOUSE', Hs.x + Hs.w / 2 - V.x0, Hs.y - V.y0 + 1.5, '#f5e6c3'); }
   // pins: your friends in their shirt colours, and you
   const pin = (px, py, col, you) => { const r = Math.round(z * 0.55), cx = Math.round(px), cy = Math.round(py - r - 2); R(cx - 1, cy + r - 1, 3, r + 2, '#1c140e'); for (let yy = -r - 1; yy <= r + 1; yy++) for (let xx = -r - 1; xx <= r + 1; xx++) { const d = xx * xx + yy * yy; if (d <= (r + 1) * (r + 1)) P(cx + xx, cy + yy, '#1c140e'); } for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) if (xx * xx + yy * yy <= r * r) P(cx + xx, cy + yy, col); R(cx - 1, cy - 1, 3, 3, '#ffffff'); if (you) { const tw = textWidth('YOU', 1); R(cx - tw / 2 - 2, cy - r - 10, tw + 4, 8, '#1c140e'); drawText(ctx, 'YOU', cx - tw / 2, cy - r - 9, '#ffffff', 1, null); } };

@@ -8,6 +8,10 @@ import { formatMoney } from './economy.js';
 import { pipeFed, L_PER_POUR, weatherToday, pressure } from './sim.js';   // Build 718 (used at run time only, so the circle with sim.js is safe)
 
 const F = () => CONFIG.fish;
+// Build 722 (Cillian: that area is for seafood stuff only; horses and forklifts still cross it): what may be set in the water meadow
+export const MEADOW_ITEMS = new Set(['pipe', 'pump', 'desal', 'cistern', 'drain', 'belt', 'line', 'tub', 'fishfeeder']);
+export const meadowOnly = (state, x, y, kind) => !!state.world.meadow && inMeadow(x, y) && !MEADOW_ITEMS.has(kind);
+export const MEADOW_SAYS = 'The water meadow is for ponds and what serves them: pipes, pumps, filters, tanks, drains, belts and line';
 const fail = msg => ({ ok: false, msg });
 export const isPondTile = t => t?.t === 'pond' || t?.t === 'pondplan';
 export const pondTiles = state => { const w = state.world, out = []; for (let i = 0; i < w.tiles.length; i++) if (isPondTile(w.tiles[i])) out.push({ x: i % w.w, y: Math.floor(i / w.w), t: w.tiles[i] }); return out; };

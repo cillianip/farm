@@ -60,10 +60,10 @@ export function inletSpout(dir) {
 }
 // the pipe's mouth, inside the hole: it comes out from under the lip (or out of the far wall's face) and pours down into the water
 export function inletNose(dir, wc, pouring, f = 0) {
-  return sprite(`nose3${dir}:${wc}:${pouring ? f & 3 : 'x'}`, 16, 16, P => {
+  return sprite(`nose4${dir}:${wc}:${pouring ? f & 3 : 'x'}`, 16, 16, P => {
     const E = '#3f444f', B = '#6a7180', L = '#8b93a6', M = '#1c1f24', SH = 'rgba(20,25,30,0.35)', [h, sa, l] = waterCol(wc), lite = hsl(h, sa * 0.5, l + 0.28), mid = hsl(h, sa * 0.6, l + 0.18);
-    if (dir === 'E' || dir === 'W') { const x0 = dir === 'E' ? 3 : 8; P.rect(x0, 6, 5, 5, E); P.rect(x0, 7, 5, 3, B); P.rect(x0, 7, 5, 1, L); P.rect(x0, 6, 5, 1, SH); const mx = dir === 'E' ? 7 : 8; P.rect(mx, 7, 1, 3, M);   /* in the lip's shade, its mouth dark */
-      if (pouring) { const wx = dir === 'E' ? 8 : 7; P.px(wx, 8, lite); P.px(wx, 9, lite); P.px(wx, 10, mid); P.px(wx, 11 + (f % 2), lite); } }
+    if (dir === 'E' || dir === 'W') { const x0 = dir === 'E' ? 3 : 7; P.rect(x0, 5, 6, 7, E); P.rect(x0, 6, 6, 5, B); P.rect(x0, 6, 6, 1, L); P.rect(x0, 5, 6, 1, SH); const mx = dir === 'E' ? 8 : 7; P.rect(mx, 6, 1, 5, E); P.rect(mx, 7, 1, 3, M);   /* in the lip's shade, its mouth dark; 722: thicker, with a rim */
+      if (pouring) { const wx = dir === 'E' ? 9 : 6; P.px(wx, 8, lite); P.px(wx, 9, lite); P.px(wx, 10, mid); P.px(wx, 11 + (f % 2), lite); } }
     else if (dir === 'S') { P.rect(5, 3, 7, 4, E); P.rect(6, 3, 5, 3, B); P.rect(7, 4, 3, 2, M); P.rect(6, 3, 5, 1, L);   /* the mouth in the far wall's face */
       if (pouring) { P.px(8, 6, lite); P.px(8, 7, lite); P.px(8 + (f % 2), 8, mid); P.px(8, 9, lite); } }
     else { P.rect(6, 11, 5, 2, E); P.rect(7, 11, 3, 1, M); if (pouring) { P.px(7 + (f % 3), 10, lite); P.px(9 - (f % 2), 9, mid); } }   /* under the near lip: only its top and the water welling up */

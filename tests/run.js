@@ -5512,6 +5512,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 722: the water meadow is for fish things only, outlined on the map and in the network view; the inlet\'s mouth thicker', async () => {
+  const s = newFarm(7), W = await import('../src/world.js'), w = s.world; w.meadow = true; const mx = W.MEADOW.x0 + 2, my = W.MEADOW.y0 + 2;
+  assert.ok(S.meadowOnly(s, mx, my, 'chest') && S.meadowOnly(s, mx, my, 'coop') && !S.meadowOnly(s, mx, my, 'pipe') && !S.meadowOnly(s, mx, my, 'pump') && !S.meadowOnly(s, mx, my, 'drain') && !S.meadowOnly(s, mx, my, 'desal'), 'chests and coops no, pipes and pumps yes');
+  assert.ok(!S.meadowOnly(s, 40, 40, 'chest'), 'elsewhere as before'); s.player.x = mx + 0.5; s.player.y = my + 1.5;
+  s.inventory.slots[0] = { kind: 'chest', qty: 1 }; assert.equal(S.useItem(s, 0, mx, my).msg, S.MEADOW_SAYS, 'a chest is refused there');
+  s.carrying = 'thing'; s.carriedThing = { kind: 'coop', hens: [] }; assert.equal(S.placeObject(s, mx, my).msg, S.MEADOW_SAYS, 'a coop too'); s.carrying = null; s.carriedThing = null;
+  const fs = await import('node:fs'), fm = fs.readFileSync(new URL('../src/render/farmmap.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(fm.includes("label('WATER MEADOW'") && fm.includes("{ name: 'Fish', items:"), 'the map'); assert.ok(gm.includes("drawText(ctx, 'WATER MEADOW'"), 'the network view'); assert.ok(ui.includes('Fish in the kitchen column'), 'its key, fitted');
+});
 await test('Build 721: the inlet joins its pipe and dives under the lip, pouring from inside the hole; the drain has an outlet to its pipe', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), R = await import('../src/render/pond.js');
   assert.ok(gm.includes("t?.obj?.kind === 'drain' || t?.t === 'pond'; };"), 'a pipe draws its arm right to the pond'); assert.ok(gm.includes('/* 721: its outlet to the pipe */'), 'the drain\'s outlet');

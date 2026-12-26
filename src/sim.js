@@ -33,7 +33,7 @@ export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall,
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';
-import { digPonds, pondTick, drainWhy } from './pond.js';   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
+import { digPonds, pondTick, drainWhy, meadowOnly, MEADOW_SAYS } from './pond.js';   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
 export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
@@ -1055,6 +1055,7 @@ export function useItem(state, slotIndex, x, y) {
   if (!inReach(state, x, y)) return fail('Too far');
   { const A = cropAnchor(state, x, y); if (A) { t = A.t; x = A.x; y = A.y; } }   /* Build 567: a tree's part bed acts on its anchor */
   if (!item) return harvestOrInspect(state, t, x, y);
+  if (!['tool', 'crop', 'seed', 'product', 'yeast', 'fuel'].includes(item.kind) && meadowOnly(state, x, y, item.kind)) return fail(MEADOW_SAYS);   // Build 722
   if (item.kind === 'cup') { const a = stableAnchor(state, x, y), o = a && tileAt(state.world, a.x, a.y).obj; if (!o) return fail('The Cup goes on show at a stable: click one with it'); (o.cups || (o.cups = [])).push({ season: item.season, name: item.name, sk: item.sk }); removeFromSlot(state.inventory, slotIndex, 1); state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: `The ${item.season} Cup stands at the stable` }; }   // Build 542
   const E = CONFIG.energy;
   if (item.kind === 'tool' && item.tool === 'hoe' && t.cover) {   // Build 114: the hoe takes a cover off first, and you keep it
@@ -1513,6 +1514,7 @@ export function crateSpot(state, x, y) {
 }
 export function placeObject(state, x, y) {
   const key = state.carrying; if (!key) return fail('Nothing to place');
+  if (meadowOnly(state, x, y, key === 'thing' ? state.carriedThing?.kind : key)) return fail(MEADOW_SAYS);   // Build 722
   if (key === 'thing') { const t = tileAt(state.world, x, y), o = state.carriedThing;   // Build 196: a dryer goes back on power line, a rack or bin on open grass
     if (o?.kind === 'cask' && t?.obj?.kind === 'cshelf') return shelfPutCask(state, x, y);   /* Build 657: onto the shelf from your arms */
     if (o?.kind === 'cask' && t?.t === 'cave') { const r = caveCanShelf(state, x, y); if (!r.ok) return r; if (!inReach(state, x, y)) return fail('Too far'); t.obj = o; state.carriedThing = null; state.carrying = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '' }; }   /* Build 657: on the cave floor */

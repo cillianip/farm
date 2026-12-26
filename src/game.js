@@ -5,6 +5,7 @@ import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
 import * as RD from './road.js';   // Build 374
 import { drawRoad, nightAlpha } from './render/road.js';
+import { MEADOW as MEADOW_R } from './world.js';   // Build 722
 import { pondTile, pondPegs, inletSpout, inletNose, inletRipple, drainSprite, drainWeir } from './render/pond.js';   // Build 717 (718: water, inlets, the drain)
 const RDR = { nightAlpha };
 import { drawRace } from './render/race.js';   // Build 479
@@ -1679,6 +1680,7 @@ export class Game {
   // The network view (N): the scene dims and every pipe, line and belt shows its state, with a number on each source
   // (the well's pressure, each generator's power) and a word on everything that does not run and why.
   drawNetworks(ctx, s, w, cx, cy, T, x0, y0, x1, y1) {
+    if (w.meadow) { const M = MEADOW_R, L = 'rgba(238,248,240,0.75)', b = Math.max(1, Math.round(CONFIG.scale / 2)), mx = M.x0 * T - cx, my = M.y0 * T - cy, mw = (M.x1 - M.x0 + 1) * T, mh = (M.y1 - M.y0 + 1) * T; ctx.fillStyle = L; ctx.fillRect(mx, my, mw, b); ctx.fillRect(mx, my + mh - b, mw, b); ctx.fillRect(mx, my, b, mh); ctx.fillRect(mx + mw - b, my, b, mh); drawText(ctx, 'WATER MEADOW', mx + 6, my + 6, '#eef8f0', 2); }   // Build 722: the fish ground, outlined
     const fed = S.fedPipes(s), net = S.lineNet(s), bn = S.beltNet(s), P = S.pressure(s), u = CONFIG.scale, labels = [];
     ctx.fillStyle = 'rgba(10,12,24,0.42)'; ctx.fillRect(0, 0, this.vw, this.vh);
     const box = (sx, sy, inset, fill, stroke) => { ctx.fillStyle = fill; ctx.fillRect(sx + inset, sy + inset, T - 2 * inset, T - 2 * inset); ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.strokeRect(sx + inset + 1, sy + inset + 1, T - 2 * inset - 2, T - 2 * inset - 2); };
