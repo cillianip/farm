@@ -5512,6 +5512,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 727: the fish swim under the water, coloured by it and never over the lip; the feeder\'s chute is a short trough out of the hopper, its mouth over the water past the lip', async () => {
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), rp = fs.readFileSync(new URL('../src/render/pond.js', import.meta.url), 'utf8');
+  const i = gm.indexOf('drawPondFish(ctx, now, cx, cy) {'), body = gm.slice(i, gm.indexOf('\n  feedShow(', i));
+  assert.ok(body.includes('ctx.clip();') && body.includes('ctx.restore();'), 'drawn only inside the water'); assert.ok(body.includes("'source-atop'") && body.includes('waterCol(c)'), 'tinted by the water by depth, not shown through');
+  assert.ok(rp.includes('const troughH = ') && rp.includes('const troughV = ') && rp.includes('collarV(') && !rp.includes('const chuteV = '), 'a trough with a collar, not a bare pipe');
+  const { feederDrop } = await import('../src/render/pond.js'), D = { N: d => d.y >= 35, S: d => d.y <= 12, W: d => d.x >= 35, E: d => d.x <= 12 };
+  for (const sd of ['N', 'S', 'W', 'E']) { const d = feederDrop(sd); assert.ok(D[sd](d), `the ${sd} feeder drops its pellets onto the water past the lip (${d.x},${d.y})`); assert.ok(Math.abs(sd === 'N' || sd === 'S' ? d.y - 24 : d.x - 24) <= 16, 'and not far out: a short trough'); }
+});
 await test('Build 726: seven kinds of fish: perch half the room and half a pellet, sturgeon the room of two, two pellets and a clutch every 12 nights, catfish foul half, koi born choice; fish cloud the water', async () => {
   const s = newFarm(9), w = s.world, FC = CONFIG.fish, T = (x, y) => w.tiles[y * w.w + x], { salePrice } = await import('../src/economy.js'); w.meadow = true;
   assert.deepEqual(Object.keys(FC.kinds), ['carp', 'perch', 'catfish', 'trout', 'salmon', 'sturgeon', 'koi']);

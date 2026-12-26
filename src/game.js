@@ -7,7 +7,7 @@ import * as RD from './road.js';   // Build 374
 import { drawRoad, nightAlpha } from './render/road.js';
 import { MEADOW as MEADOW_R } from './world.js';   // Build 722
 import { topSprite as fishTop, frySprite as fishFry, fishLook, tubSprite } from './render/fish.js';   // Build 723
-import { pondTile, pondPegs, inletSpout, inletNose, inletRipple, drainSprite, drainWeir, fishFeederSprite, feederDrop } from './render/pond.js';   // Build 717 (718: water, inlets, the drain)
+import { pondTile, pondPegs, inletSpout, inletNose, inletRipple, drainSprite, drainWeir, fishFeederSprite, feederDrop, waterCol } from './render/pond.js';   // Build 717 (718: water, inlets, the drain)
 const RDR = { nightAlpha };
 import { drawRace } from './render/race.js';   // Build 479
 import { fx } from './food.js';   // Build 545: tipsy
@@ -701,10 +701,18 @@ export class Game {
     draw.sort((a, b) => b[1].depth - a[1].depth);
     const spr = (f, v) => { const L = fishLook(f), band = S.fishBand(f), dir = ((Math.round(v.a / (Math.PI * 2) * 32) % 32) + 32) % 32, sc = band === 'fry' ? 0.5 : band === 'small' ? 0.7 : 0.85 + 0.3 * f.size, key = `${f.k}|${f.pattern}|${Object.keys(f.traits || {}).join('')}|${Math.round(L.h / 12)}|${Math.round(L.l * 10)}`;
       return band === 'fry' ? fishFry(dir, f.k, L) : fishTop(L, key, Math.round(sc * 10) / 10, dir, Math.floor(v.wig)); };
-    for (const [f, v] of draw) { const t = tileAt(w, Math.floor(v.x / 16), Math.floor(v.y / 16)), c = t?.pc ?? 100, seenFloor = Math.max(0, (c - 35) / 65); if (seenFloor <= 0 || f.dead) continue; const im = spr(f, v), off = (2 + (1 - v.depth) * 6) * u;
-      ctx.globalAlpha = 0.2 * seenFloor; ctx.filter = 'brightness(0)'; ctx.drawImage(im, Math.round(v.x * u - cx - im.width * u / 2 + off), Math.round(v.y * u - cy - im.height * u / 2 + off * 0.8), im.width * u, im.height * u); ctx.filter = 'none'; }   /* shadows on the floor, only where it shows */
-    for (const [f, v] of draw) { const t = tileAt(w, Math.floor(v.x / 16), Math.floor(v.y / 16)), c = t?.pc ?? 100, murk = 0.35 + (1 - c / 100) * 3.2, im = spr(f, v);
-      ctx.globalAlpha = f.dead ? 0.9 : Math.max(0, Math.min(0.95, 0.95 * Math.exp(-v.depth * murk))); if (f.dead) ctx.filter = 'grayscale(1) brightness(1.5)'; ctx.drawImage(im, Math.round(v.x * u - cx - im.width * u / 2), Math.round(v.y * u - cy - im.height * u / 2), im.width * u, im.height * u); ctx.filter = 'none'; }
+    /* 727 (Cillian: the fish looked like ghosts, out of the water): they are drawn only inside the water, never over the lip or the far wall, and the water
+       colours them by how deep they swim instead of letting them show through; their shadows lie close under them, fainter */
+    ctx.save(); ctx.beginPath(); { const TS = 16 * u, x0 = Math.floor(cx / TS) - 1, y0 = Math.floor(cy / TS) - 1, x1 = Math.ceil((cx + ctx.canvas.width) / TS) + 1, y1 = Math.ceil((cy + ctx.canvas.height) / TS) + 1;
+      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) { const t = tileAt(w, tx, ty); if (t?.t !== 'pond' || !(t.pw >= 1)) continue; const f4 = Math.min(4, Math.max(1, Math.ceil(t.pw / CONFIG.fish.litres * 4))), l = isP(tx - 1, ty) ? 0 : 3, r = isP(tx + 1, ty) ? 16 : 13, tp = isP(tx, ty - 1) ? 0 : 3 + Math.max(2, 5 - f4), bt = isP(tx, ty + 1) ? 16 : 13;
+        ctx.rect(Math.round((tx * 16 + l) * u - cx), Math.round((ty * 16 + tp) * u - cy), (r - l) * u, (bt - tp) * u); } }
+    ctx.clip();
+    const tintC = this._fishTint || (this._fishTint = document.createElement('canvas')), tint = (im, c, k) => { if (tintC.width < im.width) tintC.width = im.width; if (tintC.height < im.height) tintC.height = im.height; const X = tintC.getContext('2d'); X.clearRect(0, 0, tintC.width, tintC.height); X.drawImage(im, 0, 0); X.globalCompositeOperation = 'source-atop'; const [h, sa, l] = waterCol(c); X.fillStyle = `hsla(${Math.round(h)},${Math.round(sa * 100)}%,${Math.round(l * 100 - 4)}%,${k.toFixed(2)})`; X.fillRect(0, 0, im.width, im.height); X.globalCompositeOperation = 'source-over'; return tintC; };
+    for (const [f, v] of draw) { const t = tileAt(w, Math.floor(v.x / 16), Math.floor(v.y / 16)), c = t?.pc ?? 100, seenFloor = Math.max(0, (c - 35) / 65); if (seenFloor <= 0 || f.dead) continue; const im = spr(f, v), off = (1 + (1 - v.depth) * 3) * u;
+      ctx.globalAlpha = 0.13 * seenFloor; ctx.filter = 'brightness(0)'; ctx.drawImage(im, Math.round(v.x * u - cx - im.width * u / 2 + off), Math.round(v.y * u - cy - im.height * u / 2 + off * 0.8), im.width * u, im.height * u); ctx.filter = 'none'; }   /* shadows on the floor, only where it shows */
+    for (const [f, v] of draw) { const t = tileAt(w, Math.floor(v.x / 16), Math.floor(v.y / 16)), c = t?.pc ?? 100, murk = 0.35 + (1 - c / 100) * 3.2, im0 = spr(f, v), k = Math.min(0.85, 1 - Math.exp(-(0.3 + v.depth * murk))), im = f.dead ? im0 : tint(im0, c, k);
+      ctx.globalAlpha = f.dead ? 0.9 : Math.max(0, Math.min(0.95, 1.7 * Math.exp(-v.depth * murk))); if (f.dead) ctx.filter = 'grayscale(1) brightness(1.5)'; ctx.drawImage(im, 0, 0, im0.width, im0.height, Math.round(v.x * u - cx - im0.width * u / 2), Math.round(v.y * u - cy - im0.height * u / 2), im0.width * u, im0.height * u); ctx.filter = 'none'; }
+    ctx.restore(); ctx.globalAlpha = 1;
     /* 725: the pellets drift out on the surface; each, once it has landed, is claimed by the nearest fish not already after one; uneaten they sink in 12 s */
     this.pellets = (this.pellets || []).filter(q => { q.t += dt; if (q.t < 0) return true; const nx = q.x + q.vx * dt, ny = q.y + q.vy * dt; if (open(nx, ny)) { q.x = nx; q.y = ny; } q.vx *= 0.9995; q.vy *= 0.9995; if (q.t > 600 && q.by == null) { const near = draw.filter(([f]) => !f.dead && S.fishBand(f) !== 'fry' && !this.pellets.some(o => o.by === f.id)).sort((a, b) => Math.hypot(a[1].x - q.x, a[1].y - q.y) - Math.hypot(b[1].x - q.x, b[1].y - q.y))[0]; if (near) q.by = near[0].id; } if (q.t > 12000) return false; ctx.globalAlpha = q.t > 9000 ? Math.max(0, 1 - (q.t - 9000) / 3000) : 1; ctx.fillStyle = '#e8d8a8'; ctx.fillRect(Math.round(q.x * u - cx), Math.round(q.y * u - cy), u, u); ctx.globalAlpha = 1; return true; });
     /* the netted: swimming to the edge, then the leap into the tub, the splash where it left the water */

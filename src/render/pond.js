@@ -106,21 +106,28 @@ export const drainIcon = () => drainSprite('N', false, 0);
 // catalogue pictures for the Fish group
 export function fishCatIcon(id) { return id === 'drain' ? drainSprite('N', true, 0) : id === 'pondplan' ? pondPegs(0) : pondTile(0, 1, { c: 85, f: 4 }); }
 
-// Build 725: the fish feeder (the prototype's, Cillian: \"I like how it flows\"): a wooden hopper on legs on the grass, a lid, a metal chute out over the
+// Build 725: the fish feeder (the prototype's, Cillian: \"I like how it flows\"): a wooden hopper on legs on the grass, a lid, a short trough out over the
 // water. Drawn in a 48 x 48 frame round its own tile (16..32), the pond on `side`'s far side: W, it stands on the pond's west lip with its chute east
 const FEED = new Map();
 export function fishFeederSprite(side = 'W', full = 0) {
   const key = side + full; if (FEED.has(key)) return FEED.get(key); const [c, X] = makeCanvas(48, 48), R = (a, b, w2, h2, col) => { X.fillStyle = col; X.fillRect(a, b, w2, h2); };
   const box = (bx, by) => { R(bx - 1, by - 1, 13, 14, '#3b2314'); R(bx, by, 11, 12, '#8c5a2b'); R(bx, by, 11, 1, '#b07a3e'); R(bx, by, 1, 12, '#a06c34'); R(bx + 9, by + 1, 2, 11, '#6a4220'); R(bx + 1, by + 4, 8, 1, '#6a4220'); R(bx + 1, by + 8, 8, 1, '#6a4220'); R(bx - 2, by - 3, 15, 3, '#3b2314'); R(bx - 1, by - 3, 13, 2, '#a06c34'); R(bx - 1, by - 3, 13, 1, '#c8955a'); if (full) { R(bx + 3, by - 4, 5, 1, '#c8b36a'); R(bx + 4, by - 5, 3, 1, '#d8c47a'); } };
   const legs = (bx, by, h) => { R(bx + 1, by + 12, 2, h, '#3b2314'); R(bx + 8, by + 12, 2, h, '#3b2314'); R(bx + 2, by + 12, 1, h - 1, '#6a4220'); R(bx + 9, by + 12, 1, h - 1, '#6a4220'); R(bx, by + 11 + h, 12, 2, 'rgba(30,20,10,0.22)'); };
-  const chuteH = (x0, x1, y) => { const a = Math.min(x0, x1), w2 = Math.abs(x1 - x0); R(a, y + 6, w2, 2, 'rgba(20,30,30,0.25)'); R(a, y, w2, 4, '#3b2314'); R(a, y + 1, w2 - 1 + (x1 < x0 ? 1 : 0), 2, '#8a949c'); R(a, y + 1, w2 - 1, 1, '#c4ccd2'); };
-  const chuteV = (x, y0, y1) => { const a = Math.min(y0, y1), h2 = Math.abs(y1 - y0); R(x + 4, a + 2, 2, h2, 'rgba(20,30,30,0.25)'); R(x, a, 4, h2, '#3b2314'); R(x + 1, a, 2, h2, '#8a949c'); R(x + 1, a, 1, h2, '#c4ccd2'); };
-  if (side === 'W') { const bx = 18, by = 13; legs(bx, by, 6); box(bx, by); chuteH(29, 42, by + 7); R(40, by + 9, 2, 2, '#3b2314'); }
-  else if (side === 'E') { const bx = 19, by = 13; legs(bx, by, 6); box(bx, by); chuteH(19, 6, by + 7); R(6, by + 9, 2, 2, '#3b2314'); }
-  else if (side === 'N') { const bx = 19, by = 11; legs(bx, by, 6); box(bx, by); chuteV(23, 23, 40); }
-  else { const bx = 19, by = 17; chuteV(23, 6, 18); legs(bx, by, 3); box(bx, by); }
+  /* 727 (Cillian: the chute stuck out from nowhere, far too long): a short open trough, its pellets showing, coming out of a hole in the hopper
+     with an iron collar round it, and its mouth just past the lip over the water */
+  const OUT = '#3b2314', LIT = '#c4ccd2', STEEL = '#8a949c', IN = full ? '#a8955a' : '#5a4a32', MOUTH = '#1e1a14';
+  const troughH = (x0, x1, y, dir) => { const a = Math.min(x0, x1), w2 = Math.abs(x1 - x0) + 1; R(a, y + 6, w2, 1, 'rgba(20,30,30,0.22)'); R(a, y, w2, 5, OUT); R(a, y + 1, w2, 1, LIT); R(a, y + 2, w2, 1, IN); R(a, y + 3, w2, 1, STEEL);
+    if (full) for (let x = a + 1; x < a + w2 - 1; x += 3) R(x, y + 2, 1, 1, '#d8c47a'); R(x1, y + 1, 1, 3, MOUTH); };
+  const collarH = (x, y) => { R(x - 1, y - 1, 3, 7, OUT); R(x, y, 1, 5, '#5a5048'); };
+  const troughV = (x, y0, y1) => { const a = Math.min(y0, y1), h2 = Math.abs(y1 - y0) + 1; R(x + 6, a + 1, 1, h2, 'rgba(20,30,30,0.22)'); R(x, a, 6, h2, OUT); R(x + 1, a, 1, h2, LIT); R(x + 2, a, 2, h2, IN); R(x + 4, a, 1, h2, STEEL);
+    if (full) for (let y = a + 1; y < a + h2 - 1; y += 3) R(x + 2 + (y % 2), y, 1, 1, '#d8c47a'); R(x + 1, y1, 4, 1, MOUTH); };
+  const collarV = (x, y) => { R(x - 1, y - 1, 8, 3, OUT); R(x, y, 6, 1, '#5a5048'); };
+  if (side === 'W') { const bx = 19, by = 14; legs(bx, by, 5); box(bx, by); R(bx + 10, by + 6, 1, 5, MOUTH); troughH(bx + 11, 38, by + 6, 1); collarH(bx + 11, by + 6); }
+  else if (side === 'E') { const bx = 18, by = 14; legs(bx, by, 5); box(bx, by); R(bx, by + 6, 1, 5, MOUTH); troughH(bx - 1, 9, by + 6, -1); collarH(bx - 1, by + 6); }
+  else if (side === 'N') { const bx = 19, by = 17; legs(bx, by, 2); box(bx, by); R(bx + 3, by + 6, 5, 2, MOUTH); troughV(bx + 2, by + 7, 36); collarV(bx + 2, by + 7); }
+  else { const bx = 19, by = 18; troughV(bx + 2, 10, by - 2); collarV(bx + 2, by - 3); legs(bx, by, 2); box(bx, by); }   /* south of the pond: it stands up against the lip, only the trough's far end shows past its lid */
   FEED.set(key, c); return c;
 }
 // where its pellets drop, in its 48 frame (so in world pixels: the tile's corner - 16 + this)
-export const feederDrop = side => side === 'W' ? { x: 41, y: 23 } : side === 'E' ? { x: 7, y: 23 } : side === 'N' ? { x: 25, y: 41 } : { x: 25, y: 6 };
+export const feederDrop = side => side === 'W' ? { x: 39, y: 22 } : side === 'E' ? { x: 8, y: 22 } : side === 'N' ? { x: 24, y: 38 } : { x: 24, y: 10 };   /* 727: the trough's mouth */
 export const fishFeederIcon = () => { const [c, X] = makeCanvas(16, 16); X.drawImage(fishFeederSprite('W', 1), 14, 8, 32, 32, 0, 0, 16, 16); return c; };
