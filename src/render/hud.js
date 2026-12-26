@@ -9,6 +9,7 @@ import { cupSprite, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fence
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon, aleBottleIcon, aleBottleHeld, BAR_ALE, drinkBottleHeld } from './kitchen.js';
 import { drainIcon, fishFeederIcon, pondMatIcon } from './pond.js';   // Build 718 (725)
+import { stockBoardIcon } from './stockboard.js';   // Build 734
 import { meatIcon } from './butcher.js';
 import { activeEffects } from '../food.js';
 
@@ -142,6 +143,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet', 'fueltank', 'desal', 'cistern', 'solar', 'battery', 'cable', 'bin', 'coverrail'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
   if (it.kind === 'drain') return drainIcon();   // Build 718
   if (it.kind === 'fishfeeder') return fishFeederIcon();   // Build 725
+  if (it.kind === 'stockboard') return stockBoardIcon();   // Build 734
   if (it.kind === 'pondmat') return pondMatIcon();   // Build 728
   if (it.kind === 'pipe') return pipeSprite(10);
   if (it.kind === 'chest') return chestSprite(false, false, it.level || 0);

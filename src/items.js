@@ -94,6 +94,7 @@ export function itemName(it, species) {
   if (it.kind === 'cistern') return 'Water tank';
   if (it.kind === 'drain') return 'Drain';   // Build 718
   if (it.kind === 'fishfeeder') return 'Fish feeder';   // Build 725
+  if (it.kind === 'stockboard') return 'Stock board';   // Build 734
   if (it.kind === 'pondmat') return it.qty === 1 ? 'Reed mat' : 'Reed mats';   // Build 728
   if (it.kind === 'stationplan') return "The crew's plan";   // Build 307: where to move the Power Station
   if (it.kind === 'cover') return 'Bed cover';

@@ -5512,6 +5512,26 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 734: the stock board: bought once, set on your ground; per coop, barn, stable and pond the animals, their meals and the nights the feed near them lasts (shared feeders shared); each animal\'s line', async () => {
+  const s = newFarm(9), w = s.world, T = (x, y) => w.tiles[y * w.w + x], C = await import('../src/catalog.js'); s.lifetime = CONFIG.hens.gate; const grain = Object.keys(s.species).find(k => s.species[k].genome.family === 'grain');
+  const item = C.catalog(s).find(i => i.id === 'stockboard'); assert.ok(item && item.group === 'Livestock' && !item.blocked, 'in the Livestock group with the hens'); assert.ok(S.LIFTS.includes('stockboard'), 'lifted and carried');
+  const g = (x, y) => { const q = T(x, y); q.t = 'grass'; q.tilled = false; q.crop = null; q.obj = null; q.belt = false; return q; }; for (let y = 18; y < 30; y++) for (let x = 18; x < 34; x++) g(x, y);
+  s.inventory.slots[3] = { kind: 'stockboard', qty: 1 }; const Wd = await import('../src/world.js'); let own = null; for (let y = 2; y < 60 && !own; y++) for (let x = 2; x < 60 && !own; x++) { const q = T(x, y); if (q && Wd.isOwnedFarmland(w, x, y) && q.t === 'grass' && !q.obj && !q.tilled && !q.crop && !q.belt && !q.track) own = [x, y]; }
+  assert.ok(own, 'somewhere to set it'); { const [ox, oy] = own; s.player.x = ox + 0.5; s.player.y = oy + 1.3; const r = S.useItem(s, 3, ox, oy); assert.ok(r.ok, r.msg); assert.equal(T(ox, oy).obj.kind, 'stockboard'); assert.ok(C.catalog(s).find(i => i.id === 'stockboard').blocked, 'only one'); }
+  const d = Math.floor(s.minutes / 1440), hen = (n) => Array.from({ length: n }, (_, i) => ({ look: i % 3, born: d - 10, meals: 5, lay: 0.9 }));
+  T(20, 20).obj = { kind: 'coop', hens: hen(3), eggs: [], feed: [{ species: grain, q: 0, qty: 7 }] }; s.beltRev = (s.beltRev || 0) + 1;
+  let H = S.stockTab(s, 'hens'); assert.equal(H.count, 3); assert.equal(H.eat, 3); assert.equal(H.rows[0].nights, 2, '7 grain, 3 a night: two nights'); assert.equal(H.short, 0); assert.ok(/Fed for 2 nights/.test(H.word));
+  T(20, 20).obj.feed[0].qty = 2; H = S.stockTab(s, 'hens'); assert.equal(H.short, 1, 'one goes hungry tonight'); assert.ok(H.warn && /1 goes hungry tonight/.test(H.word));
+  T(20, 20).obj.feed = []; T(26, 20).obj = { kind: 'coop', hens: hen(2), eggs: [] }; T(23, 21).obj = { kind: 'feeder', feed: [{ species: grain, q: 0, qty: 10 }], level: 0 }; s.beltRev++;
+  H = S.stockTab(s, 'hens'); assert.equal(H.rows.length, 2); assert.equal(H.nights, 2, 'five birds share ten grain: two nights, not counted twice'); assert.ok(H.rows.every(r => r.feed === 10));
+  T(28, 26).obj = { kind: 'barn', herd: [{ look: 0, born: d - 30, meals: 9, yield: 0.9 }, { look: 1, born: d - 30, meals: 9, yield: 0.9 }], milk: [], feed: [{ species: grain, q: 0, qty: 12 }] }; s.beltRev++;
+  const Cw = S.stockTab(s, 'cows'); assert.equal(Cw.eat, 2 * CONFIG.cows.eats); assert.equal(Cw.rows[0].nights, Math.floor(12 / (2 * CONFIG.cows.eats))); assert.ok(/cow/.test(Cw.rows[0].animals[0].name) && /milk 90%/.test(Cw.rows[0].animals[0].sub));
+  assert.ok(/lays/.test(H.rows[0].animals[0].sub) && /hen/.test(H.rows[0].animals[0].name), 'each hen on her line');
+  w.meadow = true; for (let y = 13; y < 16; y++) for (let x = 10; x < 14; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; } const P = S.pondsOf(s)[0]; s.fish = [S.wildFish(s, 'carp', 1), S.wildFish(s, 'trout', 2)]; for (const f of s.fish) f.at = P.tiles[0];
+  const Fh = S.stockTab(s, 'fish'); assert.equal(Fh.count, 2); assert.ok(Fh.rows[0].nofeeder, 'no feeder: half growth'); assert.equal(Fh.rows[0].animals.length, 2);
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('openStockBoard() {') && ui.includes("g.stockShow({ tab: this.stockTabK,") && gm.includes('stockShow(L) {') && gm.includes('drawStockMark(ctx, s, cx, cy, now)') && gm.includes("case 'stockboard':"), 'the panel, the click, the view and its marker');
+});
 await test('Build 733: the market alive: a few of eight buyers in at the door from five and out before noon, different each day; a second auctioneer sells the other lots one by one, bidders round the lot, hands up; a porter carries each sold lot out', async () => {
   const s = newFarm(9); s.lifetime = CONFIG.fish.gate; const P = S.marketDay(s), day = Math.floor(s.minutes / 1440), H0 = day * 1440 + 300, H1 = day * 1440 + 720, D = S.CROWD.door;
   assert.equal(S.marketDay(s), P, 'one plan a day'); assert.ok(P.looks.length >= 5 && P.looks.length <= 6 && P.looks.every(k => S.CROWD_LOOKS.includes(k)));

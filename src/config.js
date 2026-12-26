@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 733,
+  build: 734,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -219,6 +219,7 @@ export const CONFIG = {
   // `drain` / (drainSt + stamina) a second pushing (× cover in cover, × soft.drain on soft going), recovers `recover` settled;
   // a hot horse leaks `hot` × temper of a push when settled. Rivals' genes roll in `class`, their rating drifts `noise` a day.
   races: { classes: [{ id: 'town', name: 'Town', band: [0.3, 0.75], mult: 1, crowd: 0.62 }, { id: 'county', name: 'County', band: [0.55, 0.85], mult: 5, crowd: 0.82 }, { id: 'open', name: 'Open', band: [0.75, 1], mult: 25, crowd: 1 }], perClass: 2, upWins: 2, fees: { sprint: 200, middle: 400, long: 800 }, purseMult: 6, share: [0.6, 0.25, 0.15], lengths: { sprint: 320, middle: 460, long: 620 }, top: 10, topS: 6, cruise: 0.88, empty: 0.84, drain: 0.1, drainSt: 0.5, recover: 0.025, cover: 0.6, coverBehind: [0.4, 1.6], hot: 0.35, soft: { speed: 0.96, drain: 1.25 }, rival: { class: [0.3, 0.75], noise: 0.08, days: [60, 140], arc: { green: [0.04, 0.24], peakAt: [0.2, 0.65], hold: [0.05, 0.3], fade: [0.06, 0.32], drift: 0.08, step: 0.035 } }, field: 5, gallop: { speed: 0.35, stamina: 0.4, temper: 0.2 }, meetingEvery: 2, offIn: 15, firstOff: 30, nextOff: 45, jockeyCut: 0.15, jockeyLuck: 1, stakes: [10, 50, 100, 500], betsPerRace: 3, career: 70, seasonDays: 7, oldShow: 0.85 },
+  stockboard: { price: 150 },   // Build 734: the stock board, bought once
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 1, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feeder2Holds: 160, feeder2Price: 480, feedReach: 3, dishHolds: 12,
     boughtFeed: 1.2, roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,
     broody: 0.3, penMax: 160, crateHolds: 4, fencePack: 10, fencePrice: 30, gatePrice: 25,

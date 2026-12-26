@@ -41,6 +41,7 @@ export * from './dairy.js';   // Build 363
 export * from './brewing.js';   // Build 650
 export * from './pond.js';   // Build 717
 export * from './fishes.js';   // Build 723
+export * from './stockboard.js';   // Build 734
 export * from './fishmarket.js';   // Build 729
 export * from './butcher.js';   // Build 333
 import { catchUpGoals } from './goals.js';
@@ -1328,6 +1329,10 @@ export function useItem(state, slotIndex, x, y) {
     const says = { sugarworks: 'Load it with root crops, beetroot best: it makes sugar while it has power', stove: 'Put crops in the pot, set the heat, and take it off when it sets', dispatch: 'The grocer\'s van empties it every evening', mill: 'Load it with grain: it grinds flour while it has power', crock: 'Start it with sweet fruit: it grows the yeast bread rises on', bowl: 'Flour, water, salt and yeast make a dough here', oven: 'A tray of dough from the mixing bowl goes in here' }[item.kind];
     return { ok: true, msg: ST.line && !machinePowered(state, x, y) ? 'No power yet: the line under it needs a generator' : says, float: 'Set' };
   }
+  if (item.kind === 'stockboard') {   // Build 734: the stock board, anywhere on your own clear ground
+    if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y)) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt) return fail(t.obj ? 'Something stands there' : 'Set it on your own clear ground');
+    removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'stockboard' }; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: 'Click it for your animals: how many, how long their feed lasts, where each one lives', float: 'Set' };
+  }
   if (item.kind === 'ksign') {   // Build 242: the Kitchen supplies sign, anywhere on your land
     if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y)) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt) return fail(t.obj ? 'Something stands there' : 'Set it on your own clear ground');
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'ksign' }; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: 'Click it for Kitchen supplies', float: 'Set' };
@@ -1467,7 +1472,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['tub', 'xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['tub', 'xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'stockboard', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 // Build 619: what the forks take: the hoe's things and the machines that stand on the farm. The forks took any object but a
 // few, so a barn's or stable's part tiles came up as a part with no picture, and the farm would not draw (Cillian's crash);
 // a barn lifted by its top-left tile left its three parts behind. Now any of the four tiles lifts the building, as with the hoe
