@@ -3375,6 +3375,7 @@ export function quickMove(state, from, fi, to) { const it = from.slots[fi]; if (
 export function moveSome(state, from, fi, to, n = 1) {
   const it = from.slots[fi]; if (!it) return fail('');
   if (it.kind === 'tool') return fail('Tools hang on the rack');
+  if (it.kind === 'bcrate' && to === state.inventory) { if (state.carrying) return fail('Hands full: put down what you carry first'); if (state.barrow?.held && from === state.barrow.slots) state.barrow.held = false; state.carrying = 'birds'; state.carriedBirds = { birds: it.birds || [] }; from.slots[fi] = null; return { ok: true, msg: 'The crate in your arms: click a coop to let them in, or the barrow to set it back', float: 'Crate in your arms' }; }   /* Build 739 (Cillian: three pockets free and it said they were full): a crate of birds rides in your arms, never a pocket */
   const take = Math.min(n, it.qty), left = addItem(to, { ...it, qty: take });
   const moved = take - left; if (!moved) return fail(to === state.inventory ? 'Your pockets are full' : 'The chest is full');
   removeFromSlot(from, fi, moved);

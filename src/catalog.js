@@ -233,6 +233,7 @@ export function markKitchenSeen(state) { state.kitchenSeen = kitchenOpenKey(stat
 // What a basic is good for, so the choice between packets means something.
 export function roles(sp) {
   const g = sp.genome, out = [];
+  if (g.family) out.push(g.family);   /* Build 739 (Cillian): root, grain, vine... first on the line */
   const t = gameHoursWord(g.growHours);   // Build 397: game time, not real minutes
   out.push(g.growHours <= 5 ? `fast (${t})` : g.growHours >= 20 ? `slow (${t})` : t);
   if (g.regrow) out.push('regrows');
@@ -242,7 +243,6 @@ export function roles(sp) {
   if ((g.sugar ?? 0.4) >= 0.7) out.push('sweet: dries dear'); else if ((g.sugar ?? 0.4) <= 0.25) out.push('bland: sell it fresh');
   if ((g.skin ?? 0.5) <= 0.3) out.push('thin skin: dries fast'); else if ((g.skin ?? 0.5) >= 0.7) out.push('thick skin: slow to dry');
   if (sp.rarity >= 4) out.push('rare genes: a strong parent to breed from');   // Build 190: was 'breeding stock', which read as unclear
-  if (g.family === 'flower') out.push('flower');
   return out;
 }
 

@@ -5511,6 +5511,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 739: a crop\'s family first on its line and as a row on its card; a crate of birds out of the barrow goes into your arms, not the pockets', async () => {
+  const C = await import('../src/catalog.js'), s = newFarm(5), sp = Object.values(s.species)[0]; assert.equal(C.roles(sp)[0], sp.genome.family, 'the family first');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('<span>Family</span>'), 'a row on the card');
+  s.barrow = S.makeBarrow(Math.floor(s.player.x), Math.floor(s.player.y)); s.barrow.held = true; const birds = [{ look: 0, born: 0, meals: 5 }, { look: 1, born: 0, meals: 5 }]; s.barrow.slots.slots[0] = { kind: 'bcrate', birds, qty: 1 };
+  for (let k = 3; k < s.inventory.slots.length; k++) s.inventory.slots[k] = null;
+  const r = S.moveSome(s, s.barrow.slots, 0, s.inventory, Infinity); assert.ok(r.ok, r.msg); assert.equal(s.carrying, 'birds'); assert.equal(s.carriedBirds.birds.length, 2); assert.equal(s.barrow.slots.slots[0], null); assert.equal(s.barrow.held, false, 'let go of the handles to take it');
+  s.barrow.slots.slots[1] = { kind: 'bcrate', birds: [{ look: 2, born: 0, meals: 5 }], qty: 1 }; assert.ok(/Hands full/.test(S.moveSome(s, s.barrow.slots, 1, s.inventory).msg), 'one crate at a time');
+});
 await test('Build 738: a guest\'s snowballs fly; a refusal by a building says so and nudges; By machine greyed when there are none; the grape a bunch; on the road the rider sits; Root war on a guest\'s screen; the blackjack table lit as a whole; riding not slowed by tiredness', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), gm = rd('game.js'), ui = rd('ui.js'), co = rd('coop.js'), intro = rd('render/intro.js'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   const guestLine = gm.split('\n').find(l => l.includes('if (this.coop?.visiting && !this.intro && !this.arrive)')); assert.ok(guestLine.includes('this.tickSnow(dt)'), 'a guest\'s frame moves the snowballs');

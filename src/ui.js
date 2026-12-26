@@ -4345,7 +4345,7 @@ export function traitNotes(sp, state = null) {
 }
 // Build 428: the crop in numbers (weight, sugar, acidity) above its traits, and what it does eaten raw
 const measureRows = (sp, state) => { if (!sp?.genome?.family) return ''; const kg = MS.weightKg(sp), su = MS.sugarG(sp), ph = MS.acidPh(sp, state), raw = MS.rawWords(sp, state);
-  return `<div class="pc-row"><span>Weight</span><span>~${MS.weightWord(kg)} each</span></div><div class="pc-row"><span>Sugar</span><span>${su.toFixed(1)} g per 100 g · ${MS.sweetWord(su)}</span></div><div class="pc-row"><span>Acidity</span><span>pH ${ph.toFixed(1)} · ${MS.sourWord(ph)}</span></div>${raw.length ? `<div class="pc-note">Eaten raw: ${raw.join(', ')}.</div>` : ''}`; };
+  return `<div class="pc-row"><span>Family</span><span>${esc(sp.genome.family[0].toUpperCase() + sp.genome.family.slice(1))}</span></div><div class="pc-row"><span>Weight</span><span>~${MS.weightWord(kg)} each</span></div><div class="pc-row"><span>Sugar</span><span>${su.toFixed(1)} g per 100 g · ${MS.sweetWord(su)}</span></div><div class="pc-row"><span>Acidity</span><span>pH ${ph.toFixed(1)} · ${MS.sourWord(ph)}</span></div>${raw.length ? `<div class="pc-note">Eaten raw: ${raw.join(', ')}.</div>` : ''}`; };
 export const traitRows = (sp, state = null) => measureRows(sp, state) + traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good == null ? 'plain' : n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
 export function traitList(sp) {
   const g = sp.genome, out = [];
