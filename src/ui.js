@@ -4148,7 +4148,7 @@ export class UI {
   fishSell(all, i = 0) {
     const g = this.game, step = all ? 380 : 600;
     this.cz('sellFishLot', [i], r => { if (!r.ok) { if (r.msg) this.toastRes(r); return; }
-      this.fishSale = { res: r, k: 0 }; g.auctionShow = { bids: r.bids, winner: r.winner, t0: performance.now(), step, until: performance.now() + step * (r.bids.length + 2) }; g.sound.play('ui');
+      this.fishSale = { res: r, k: 0 }; g.fmCarry = [...(g.fmCarry || []).filter(c => this.state.minutes - c.t < 30), { x: S.FISHMKT.palletX[i] + 1, t: this.state.minutes }];   /* 733: a porter comes for it */ g.auctionShow = { bids: r.bids, winner: r.winner, t0: performance.now(), step, until: performance.now() + step * (r.bids.length + 2) }; g.sound.play('ui');
       const tick = () => { if (!this.fishSale) return; this.fishSale.k++; this.refresh(); if (this.fishSale.k <= r.bids.length) setTimeout(tick, step); else { g.sound.play('coins'); g.addFloat(r.float, this.state.player.x, this.state.player.y - 1.2, '#f6c453'); g.save(); setTimeout(() => { this.fishSale = null; this.refresh(); if (all && S.myLots(this.state).length && S.fishMarketBusy(this.state)) this.fishSell(true, 0); }, step * 1.5); } };
       setTimeout(tick, step / 2); }, 'S');
   }

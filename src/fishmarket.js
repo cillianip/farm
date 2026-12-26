@@ -92,3 +92,55 @@ export function fishDemandNight(state) {
 }
 // leaving with lots on the pallets: they go back in your tub
 export function lotsHome(state) { if (myLots(state).length) takeBackLots(state); }
+
+// ---------- Build 733: the market alive (Cillian, 26 Dec: "the people shouldn't always be the same, coming in and leaving, the auction actually happening") ----------
+// A morning's plan, the same for everyone who looks (seeded by the day): a few of eight buyers come in at the door from five and leave before
+// noon; a second auctioneer works the other farms' lots one by one, the buyers round the lot raising hands while the bell goes; when one sells
+// a porter walks in, lifts it into a box and carries it out. Everyone walks the aisles, never over the pallets. Only for drawing: no rules.
+export const CROWD_LOOKS = ['buyerA', 'buyerB', 'buyerC', 'buyerD', 'buyerE', 'buyerF', 'buyerG', 'buyerH'];
+export const CROWD = { door: { x: 10, y: 11.0 }, front: 9.35, sides: [1.6, 18.1], speed: 4, aisle: [5.45, 7.45], above: [3.85, 5.45] };   /* speed in tiles a game minute */
+const md = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+function route(a, b) {   /* along the aisles: by the front aisle from the door, out to the nearer side aisle when the rows differ */
+  const D = CROWD.door, F = { x: D.x, y: CROWD.front }, pre = [], post = [];
+  if (a.x === D.x && a.y === D.y) { pre.push(a); a = F; } if (b.x === D.x && b.y === D.y) { post.push(b); b = F; }
+  let mid; if (Math.abs(a.y - b.y) < 0.05) mid = [a, b]; else { const sx = CROWD.sides.reduce((p, x) => Math.abs(x - a.x) + Math.abs(x - b.x) < Math.abs(p - a.x) + Math.abs(p - b.x) ? x : p); mid = [a, { x: sx, y: a.y }, { x: sx, y: b.y }, b]; }
+  return [...pre, ...mid, ...post];
+}
+function walker(look, role, at = CROWD.door) { return { look, role, at, segs: [] }; }
+function go(A, to, t, carry = false) { const pts = route(A.at, to); let len = 0; for (let i = 1; i < pts.length; i++) len += md(pts[i - 1], pts[i]); const t1 = t + len / CROWD.speed; A.segs.push({ t0: t, t1, pts, carry }); A.at = to; return t1; }
+function stay(A, t0, t1, face = 'up', extra = {}) { if (t1 > t0) A.segs.push({ t0, t1, pts: [A.at], face, ...extra }); return Math.max(t0, t1); }
+const lotSpot = (r, i) => ({ x: FISHMKT.palletX[i] + 1, y: r < 2 ? CROWD.aisle[r] : CROWD.front });
+// a porter for a lot sold at t: in at the door, a moment at the lot, out with the box
+export function porterFor(x, y, t, look = 'porter') { const A = walker(look, 'porter'); const at = go(A, { x, y }, t); const up = stay(A, at, at + 0.6, 'up'); A.pick = up; go(A, CROWD.door, up, true); return A; }
+let dayMemo = { key: null, plan: null };
+export function marketDay(state) {
+  const day = Math.floor((state.minutes || 0) / 1440), key = `${state.seed || 1}:${day}`; if (dayMemo.key === key) return dayMemo.plan;
+  const r = makeRng(((state.seed || 1) * 131 + day * 104729) >>> 0), H0 = day * 1440 + FISHMKT.hours[0] * 60, H1 = day * 1440 + FISHMKT.hours[1] * 60, lots = otherLots(state), actors = [], sales = [];
+  lots.forEach((row, ri) => row.forEach((k, i) => { if (k) sales.push({ r: ri, i, k }); }));
+  const s0 = H0 + 35, L = sales.length ? (H1 - 50 - s0) / sales.length : 0;
+  sales.forEach((S, j) => { S.t0 = s0 + j * L; S.bid = S.t0 + 0.3 * L; S.sold = S.t0 + 0.65 * L; S.bidders = [];
+    const p = lotSpot(S.r, S.i), px = FISHMKT.palletX[S.i], up = CROWD.above[S.r];
+    S.spots = [{ x: px + 1.25, y: p.y, face: 'up' }, { x: px + 0.6, y: up, face: 'down' }, { x: px + 2.3, y: p.y, face: 'left' }, { x: px + 1.7, y: up, face: 'down' }];   /* spread out: a body is a tile wide */
+    const P = porterFor(p.x, p.y, S.sold, j % 2 ? 'porter2' : 'porter'); S.pick = P.pick; actors.push(P); });
+  if (sales.length) { const A = walker('auction', 'auction2'); let t = go(A, { x: FISHMKT.palletX[sales[0].i] + 0.1, y: lotSpot(sales[0].r, sales[0].i).y }, s0 - 12);
+    for (const S of sales) { t = go(A, { x: FISHMKT.palletX[S.i] + 0.1, y: lotSpot(S.r, S.i).y }, Math.max(t, S.t0)); t = stay(A, t, S.t0 + L, 'right', { bell: [S.bid, S.sold] }); }
+    go(A, CROWD.door, t); actors.push(A); }
+  const looks = CROWD_LOOKS.slice().sort(() => r() - 0.5).slice(0, 5 + (r() < 0.5 ? 1 : 0)), pick = () => { const rr = Math.floor(r() * 3), i = Math.floor(r() * FISHMKT.palletX.length); return { x: FISHMKT.palletX[i] + 0.4 + r() * 1.2, y: rr < 2 ? CROWD.aisle[rr] : CROWD.front }; };
+  looks.forEach((look, n) => { const A = walker(look, 'buyer'); A.n = n; const leave = H1 - 30 - r() * 50; let t = H0 + r() * 60;
+    const browse = until => { while (t + 4 < until && t < leave) { t = go(A, pick(), t); t = stay(A, t, Math.min(until, leave, t + 3 + r() * 8), r() < 0.5 ? 'up' : 'down'); } };
+    for (const S of sales) { if (S.sold < t + 3) continue; if (S.t0 > leave) break; if (r() > 0.55) continue; const sp = S.spots.shift(); if (!sp) continue;
+      browse(S.t0 - 2); t = go(A, { x: sp.x, y: sp.y }, t); S.bidders.push(n); t = stay(A, t, S.sold + 1.5, sp.face, { sale: S }); }
+    browse(leave); go(A, CROWD.door, Math.max(t, leave)); actors.push(A); });
+  dayMemo = { key, plan: { day, sales, actors, looks } }; return dayMemo.plan;
+}
+// where each is at minute t: position, facing, walking frame, a hand up while bidding, the box carried, the bell going
+export function actorAt(A, t) {
+  const g = A.segs.find(s => t >= s.t0 && t < s.t1); if (!g) return null;
+  if (g.pts.length === 1) { const S = g.sale, bidding = S && t >= S.bid && t < S.sold + 1; return { look: A.look, role: A.role, n: A.n, x: g.pts[0].x, y: g.pts[0].y, dir: g.face || 'down', frame: 0, hand: bidding && (Math.floor(t / 1.2) * 7 + A.n * 3) % 5 < 2, bell: !!g.bell && t >= g.bell[0] && t < g.bell[1], carry: A.role === 'porter' && A.pick != null && t >= A.pick }; }
+  let len = 0; const legs = []; for (let i = 1; i < g.pts.length; i++) { const l = md(g.pts[i - 1], g.pts[i]); legs.push(l); len += l; }
+  let d = len * (t - g.t0) / Math.max(1e-6, g.t1 - g.t0), i = 0; while (i < legs.length - 1 && d > legs[i]) { d -= legs[i]; i++; }
+  const a = g.pts[i], b = g.pts[i + 1], f = legs[i] ? Math.min(1, d / legs[i]) : 1, dx = b.x - a.x, dy = b.y - a.y;
+  return { look: A.look, role: A.role, n: A.n, x: a.x + dx * f, y: a.y + dy * f, dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), frame: Math.floor(t / 0.375) % 4, hand: false, bell: false, carry: g.carry };
+}
+export const crowdAt = (plan, t, extra = []) => [...plan.actors, ...extra].map(A => actorAt(A, t)).filter(Boolean);
+export const lotGone = (plan, r, i, t) => plan.sales.some(S => S.r === r && S.i === i && t >= S.pick);

@@ -72,6 +72,10 @@ const LOOK = {
   buyerD: { shirt: '#5a6a4a', shirtDark: '#44523a', bib: '#2a2f3a', bibDark: '#1a1e26', strap: '#3a4252', hat: '#6a6a5a', hatDark: '#4a4a3e', band: '#3a3a30', boots: '#1e1e22', bootsDark: '#121214', skin: '#c99a73' },
   buyerE: { shirt: '#1f2a44', shirtDark: '#141c30', bib: '#1f2a44', bibDark: '#141c30', strap: '#2a3656', hat: null, hair: '#e8e8e8', boots: '#1e1e22', bootsDark: '#121214' },
   auction: { shirt: '#f2f2ee', shirtDark: '#cfcfc8', bib: '#2f4a8a', bibDark: '#24386a', strap: '#f2f2ee', hat: '#2f4a8a', hatDark: '#24386a', band: '#c4302a', boots: '#1e1e22', bootsDark: '#121214' },
+  buyerF: { shirt: '#6a6e74', shirtDark: '#52565c', bib: '#2a2f3a', bibDark: '#1a1e26', strap: '#3a4252', hat: '#2f4a8a', hatDark: '#24386a', band: '#2f4a8a', boots: '#1e1e22', bootsDark: '#121214', skin: '#e8c0a0', hair: '#3a2414' },   /* 733: a grey hoodie and a blue cap */
+  buyerG: { shirt: '#e8c23a', shirtDark: '#c49a22', bib: '#24386a', bibDark: '#1a2a52', strap: '#e8c23a', hat: '#e8c23a', hatDark: '#c49a22', band: '#b8962a', boots: '#1e1e22', bootsDark: '#121214', skin: '#a8724a' },   /* a yellow oilskin and sou'wester */
+  buyerH: { shirt: '#7a4e2e', shirtDark: '#5e3a20', bib: '#2a2f3a', bibDark: '#1a1e26', strap: '#3a4252', hat: '#4a6a3a', hatDark: '#36502a', band: '#2a3a20', boots: '#3a2a1a', bootsDark: '#241a10', skin: '#f0c8a4' },   /* a brown jacket, a green cap */
+  porter2: { shirt: '#3a5a9a', shirtDark: '#2a467a', bib: '#e8762a', bibDark: '#c45a18', strap: '#e8762a', hat: null, hair: '#1a1008', skin: '#c58c5a', boots: '#1e1e22', bootsDark: '#121214' },
   porter: { shirt: '#3a5a9a', shirtDark: '#2a467a', bib: '#e8762a', bibDark: '#c45a18', strap: '#e8762a', hat: '#24386a', hatDark: '#1a2a52', band: '#e8762a', boots: '#1e1e22', bootsDark: '#121214' },
 };
 const person = (k, dir, frame = 0) => SPR.figureSprite({ ...{ hat: '#d9a84e', hatDark: '#b4863a', band: '#8f5a1f', skin: '#f1c7a1', skinDark: '#d9a784', hair: '#6b4423', shirt: '#c8553d', shirtDark: '#a0412f', bib: '#4a6fa5', bibDark: '#365582', strap: '#5f84bd', boots: '#4a3220', bootsDark: '#2f1f12', eye: '#2a1f14' }, ...LOOK[k] }, 'fm' + k, dir, frame, 'idle');
@@ -114,3 +118,7 @@ export const fmShed = () => memo('shed', _marketShed);
 export const fmConcrete = v => memo('conc' + v, () => _concreteTile(v));
 export const fmLaidFish = f => memo('lf' + f.id, () => { const K0 = fishLook(f), K = { ...K0, L: Math.round(K0.L * 0.6), D: Math.round(K0.D * 0.62) }, cv = document.createElement('canvas'); drawSide(cv, K, f.id, false); return cv; });   // Build 730: your own fish, laid out
 export const fmPerson = (k, dir, frame = 0) => person(k, dir, frame);
+/* 733: a chalk slate on its legs at the end of your row */
+function _slate() { const [c, X] = mk(18, 22), R = RR(X); R(3, 14, 1, 8, '#5a3a1e'); R(14, 14, 1, 8, '#5a3a1e'); R(2, 21, 14, 1, 'rgba(0,0,0,0.25)'); R(0, 0, 18, 15, '#8c5a2b'); R(1, 1, 16, 13, '#2e3430'); R(1, 1, 16, 1, '#3e4640');
+  FONT.drawText(X, 'YOUR', 2, 3, '#e8e8e0', 1, null); FONT.drawText(X, 'LOTS', 2, 9, '#e8e8e0', 1, null); return c; }
+export const fmSlate = () => memo('slate', _slate);

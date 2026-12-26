@@ -29,7 +29,7 @@ import * as EX from './stocks.js';
 import * as HL from './hall.js';
 import * as BU from './butcher.js';   // Build 333
 import * as FMK from './fishmarket.js';   // Build 729
-import { fmBackWall, fmShutter, fmBanner, fmTube, fmFloor, fmPallet, fmLaid, fmLaidFish, fmTag, fmStyro, fmCrates, fmBucket, fmBox, fmBell, fmShed, fmConcrete, fmPerson } from './render/fishmarket.js';   // Build 729
+import { fmBackWall, fmShutter, fmBanner, fmTube, fmFloor, fmPallet, fmLaid, fmLaidFish, fmTag, fmStyro, fmCrates, fmBucket, fmBox, fmBell, fmShed, fmConcrete, fmPerson, fmSlate } from './render/fishmarket.js';   // Build 729
 import { glassSweep, butcherFrontSprite, butcherFloorTile, butcherWallTile, butcherEdgeTile, butcherCounterSprite, chopBlockSprite, coldDoorSprite, butcherStoolSprite, meatIcon, meatRailSprite, sausageSprite } from './render/butcher.js';
 import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
@@ -3495,17 +3495,17 @@ export class Game {
     fill(X(8), Y(Hh - 1), 4 * T, T, '#cfdcc0'); fill(X(8), Y(Hh - 1), 4 * T, 2 * u, '#8a8a84'); fill(X(7.85), Y(Hh - 1), 0.15 * T, T, '#6a6a66'); fill(X(12), Y(Hh - 1), 0.15 * T, T, '#6a6a66');
     for (const [k, a] of [[2.2, 0.05], [1.6, 0.06], [1.0, 0.07]]) fill(X(9 - k), Y(Hh - 1) - k * T * 0.6, (2 + k) * T, k * T * 0.6, `rgba(255,250,220,${a})`);
     const D = [], lots = busy ? FMK.otherLots(s) : [[], []], pal = fmPallet();
-    const person = (k, x, y, dir, lift = 0, extra) => D.push({ y, draw: () => { const im = fmPerson(k, dir, 0); fill(X(x) - 5 * u, Y(y) + 2 * u, 10 * u, 2 * u, 'rgba(0,0,0,0.22)'); const top = Math.round(Y(y)) - im.height * u + 3 * u - lift * u; ctx.drawImage(im, Math.round(X(x) - T / 2), top, im.width * u, im.height * u); if (extra) extra(X(x), top); } });
+    const plan = busy ? FMK.marketDay(s) : null, person = (k, x, y, dir, lift = 0, extra, frame = 0) => D.push({ y, draw: () => { const im = fmPerson(k, dir, frame); fill(X(x) - 5 * u, Y(y) + 2 * u, 10 * u, 2 * u, 'rgba(0,0,0,0.22)'); const top = Math.round(Y(y)) - im.height * u + 3 * u - lift * u; ctx.drawImage(im, Math.round(X(x) - T / 2), top, im.width * u, im.height * u); if (extra) extra(X(x), top); } });
     const mine = FMK.myLots(s);
-    F.rows.forEach((ry, r) => F.palletX.forEach((px, i) => { const k = r < 2 ? lots[r]?.[i] : null, my = r === F.mine ? mine[i] : null; D.push({ y: ry + 0.6, draw: () => { img(pal, X(px), Y(ry)); if (my) { const f = fmLaidFish(my); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(true), X(px) + 2 * u, Y(ry) + 9 * u); } if (k) { const f = fmLaid(k, i + r * 10 + 1, (i + r) % 2 === 1); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(false), X(px) + 2 * u, Y(ry) + 9 * u); } } }); }));
-    D.push({ y: F.box.y, draw: () => img(fmBox(), X(F.box.x - 0.45) - u, Y(F.box.y) - 6 * u) });
+    F.rows.forEach((ry, r) => F.palletX.forEach((px, i) => { const k = r < 2 && !(plan && FMK.lotGone(plan, r, i, s.minutes)) ? lots[r]?.[i] : null, my = r === F.mine ? mine[i] : null;   /* 733: a sold lot goes when its porter lifts it */ D.push({ y: ry + 0.6, draw: () => { img(pal, X(px), Y(ry)); if (my) { const f = fmLaidFish(my); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(true), X(px) + 2 * u, Y(ry) + 9 * u); } if (k) { const f = fmLaid(k, i + r * 10 + 1, (i + r) % 2 === 1); img(f, X(px + 1) - f.width * u / 2, Y(ry) + 6 * u - f.height * u / 2); img(fmTag(false), X(px) + 2 * u, Y(ry) + 9 * u); } } }); }));
+    D.push({ y: F.box.y, draw: () => img(fmBox(), X(F.box.x - 0.45) - u, Y(F.box.y) - 6 * u) }); D.push({ y: 8.95, draw: () => { const sl = fmSlate(); img(sl, X(16.6), Y(8.95) - sl.height * u); } });   /* 733: your row's slate */
     D.push({ y: 3.7, draw: () => { const st = fmStyro(3); img(st, X(17.2), Y(3.7) - st.height * u); const bc = fmCrates(2); img(bc, X(1.3), Y(3.7) - bc.height * u); } });
     D.push({ y: 5.6, draw: () => img(fmBucket(), X(1.3), Y(5.6) - 11 * u) }); D.push({ y: 10.1, draw: () => img(fmBucket(), X(17.8), Y(10.1) - 11 * u) });
     const A = this.auctionShow, nowP = performance.now(), live = A && nowP < A.until, upHand = who => live && A.bids.slice(0, Math.min(A.bids.length, Math.floor((nowP - A.t0) / A.step) + 1)).some(b => b.who === who) && (nowP - A.t0 < A.step * A.bids.length || who === A.winner);
-    const hand = who => (x, top) => { if (upHand(who)) { fill(x + 4 * u, top + 2 * u, 2 * u, 8 * u, '#2f4a8a'); fill(x + 4 * u, top - u, 3 * u, 3 * u, '#f1c7a1'); } };
+    const raise = (x, top) => { fill(x + 4 * u, top + 2 * u, 2 * u, 8 * u, '#2f4a8a'); fill(x + 4 * u, top - u, 3 * u, 3 * u, '#f1c7a1'); }, hand = who => (x, top) => { if (upHand(who)) raise(x, top); };
     if (busy) { person('auction', F.box.x, F.box.y, 'right', 6, (x, top) => img(fmBell(), x + 13 * u, top + 13 * u - (live && Math.floor(nowP / 140) % 2 ? u : 0)));
-      person('buyerA', 3.2, 7.5, 'down', 0, hand(FMK.FISH_BUYERS[0])); person('buyerB', 6.3, 7.45, 'down', 0, hand(FMK.FISH_BUYERS[1])); person('buyerC', 8.6, 9.45, 'up', 0, hand(FMK.FISH_BUYERS[2])); person('buyerD', 11.4, 9.5, 'up', 0, hand(FMK.FISH_BUYERS[3]));
-      person('buyerE', 12.4, 5.5, 'down'); person('buyerB', 15.6, 5.45, 'left'); person('porter', 17.6, 7.2, 'down', 0, (x, top) => img(fmStyro(1), x - 9 * u, top + 11 * u)); }
+      const mineP = (this.fmCarry || []).map(c => FMK.porterFor(c.x, FMK.CROWD.front, c.t));   /* 733: the morning's crowd, the other lots' auction, the porters (yours too) */
+      for (const a of FMK.crowdAt(plan, s.minutes, mineP)) person(a.look, a.x, a.y, a.dir, 0, (x, top) => { if (a.role === 'buyer' && (a.hand || upHand(FMK.FISH_BUYERS[a.n]))) raise(x, top); if (a.carry) img(fmStyro(1), x - 9 * u, top + 11 * u); if (a.role === 'auction2') img(fmBell(), x + 13 * u, top + 13 * u - (a.bell && Math.floor(nowP / 140) % 2 ? u : 0)); }, a.frame); }
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, D);
     this.pushOthers(ctx, s, cx, cy, now, D);
     D.sort((a, b) => a.y - b.y); for (const d of D) d.draw();

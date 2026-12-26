@@ -5512,6 +5512,20 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 733: the market alive: a few of eight buyers in at the door from five and out before noon, different each day; a second auctioneer sells the other lots one by one, bidders round the lot, hands up; a porter carries each sold lot out', async () => {
+  const s = newFarm(9); s.lifetime = CONFIG.fish.gate; const P = S.marketDay(s), day = Math.floor(s.minutes / 1440), H0 = day * 1440 + 300, H1 = day * 1440 + 720, D = S.CROWD.door;
+  assert.equal(S.marketDay(s), P, 'one plan a day'); assert.ok(P.looks.length >= 5 && P.looks.length <= 6 && P.looks.every(k => S.CROWD_LOOKS.includes(k)));
+  const buyers = P.actors.filter(A => A.role === 'buyer'); assert.equal(buyers.length, P.looks.length);
+  for (const A of P.actors) { const f = A.segs[0], l = A.segs[A.segs.length - 1]; assert.ok(f.pts[0].x === D.x && f.pts[0].y === D.y && l.pts[l.pts.length - 1].x === D.x && l.pts[l.pts.length - 1].y === D.y, 'in and out by the door'); assert.ok(f.t0 >= H0 - 15 && l.t1 <= H1, 'gone by noon: ' + A.role); }
+  const lots = S.otherLots(s).flat().filter(Boolean).length; assert.equal(P.sales.length, lots, 'every lot of the morning sold'); assert.ok(P.sales.every((x, j) => j === 0 || x.t0 > P.sales[j - 1].t0), 'one by one');
+  const S0 = P.sales.find(x => x.bidders.length) || P.sales[0]; assert.ok(!S.lotGone(P, S0.r, S0.i, S0.sold - 1) && S.lotGone(P, S0.r, S0.i, S0.pick + 0.1), 'there till the porter lifts it');
+  const tb = S0.bid + 0.6, at = S.crowdAt(P, tb); assert.ok(at.some(a => a.role === 'auction2' && a.bell), 'the bell goes'); if (S0.bidders.length) { let up = false; for (let t = S0.bid; t < S0.sold; t += 0.3) up = up || S.crowdAt(P, t).some(a => a.role === 'buyer' && a.hand); assert.ok(up, 'hands go up'); }
+  assert.ok(S.crowdAt(P, S0.pick + 1).some(a => a.role === 'porter' && a.carry), 'a porter carries it out');
+  for (const a of S.crowdAt(P, (H0 + H1) / 2)) assert.ok(a.y > 3.4 && a.y < 11.2 && a.x > 1.2 && a.x < 18.8, 'inside the shed');
+  s.minutes += 1440; const Q = S.marketDay(s); assert.ok(Q.looks.join() !== P.looks.join() || Q.actors[Q.actors.length - 1].segs[0].t0 - Q.day * 1440 !== P.actors[P.actors.length - 1].segs[0].t0 - P.day * 1440, 'another day, another crowd');
+  const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(gm.includes('FMK.crowdAt(plan, s.minutes, mineP)') && gm.includes('FMK.lotGone(plan, r, i, s.minutes)') && gm.includes('fmSlate()') && ui.includes('g.fmCarry = ['), 'drawn; a porter for yours; your slate');
+});
 await test('Build 732: lost lately: a fish that dies is kept with its pond two weeks, how and when; the morning says which (rating, worth) and points to the panel; its own tab', async () => {
   const s = newFarm(9), w = s.world, T = (x, y) => w.tiles[y * w.w + x], FC = CONFIG.fish; w.meadow = true; s.lifetime = FC.gate;
   for (let y = 13; y < 18; y++) for (let x = 10; x < 16; x++) { T(x, y).t = 'pond'; T(x, y).pw = 200; T(x, y).pc = 90; }
