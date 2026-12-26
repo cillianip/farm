@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 741, lines: ["Farm 101 is easier to read: its entries are in a pixel font with lowercase", "letters and normal spacing (VT323); chapters and buttons stay as they were."] },
   { build: 740, lines: ["The flock of birds that crosses on a fair day flies over the farm, not the", "screen: walking no longer carries it along with you."] },
   { build: 739, lines: ["A crop's family (root, grain, vine, bush, gourd, flower, tree) leads its line", "at the market and in the seed shop, and is a row on its card.", "Fixed: a crate of birds taken out of the barrow said your pockets were full;", "it goes into your arms now, as you put it in."] },
   { build: 738, lines: ["Fixed, co-op: a friend's snowballs hung in the air where they were thrown;", "now they fly and splat. Root war plays on a friend's own screen, like the", "other tables, and its bets go on. A sound loop that could stop a friend's", "move at a table is gone.", "Clicking a building with something in hand says so (the house said nothing", "useful); a refused move's note is larger and nudges, so it is seen.", "How to make it: By machine is greyed for what is only made by hand.", "The grape is drawn as a bunch. On the road on horseback you sit still, the", "horse walks. Riding is not slowed by being tired, hungry or laden.", "The blackjack tables light up when you point at them, like the stands."] },
