@@ -1680,7 +1680,7 @@ await test('generator tiers: more power and more cans a night; belt and line may
   assert.equal(S.splitOutputs(s, 32, 25).length, 2, 'the splitter has two ways out');
   assert.equal(S.bayCrates(s).length, 5, 'two by the hopper, three full ones by the forklift'); assert.ok(S.hopperByCrate(35, 29, s), 'the bay hopper stands by a crate');
   // the test kit: forklift, big basket, barrow, all three field chests (one signed), and every truck size from its panel
-  assert.ok(s.forklift && s.barrow && s.inventory.basket === 1);   /* 605 */
+  assert.ok(s.forklift && s.barrow && !s.inventory.basket);   /* 605; 742: no basket */
   assert.deepEqual([26, 27, 28].map(x => tile(x, 28).obj?.level), [0, 1, 2]);
   // labels are the player's: a name and/or an item, nothing until made
   assert.deepEqual(S.chestLabel(tile(28, 28).obj), { text: 'PARTS', item: { kind: 'belt' } });
@@ -1706,8 +1706,7 @@ await test('weight: pockets stack crops to 12 (a basket adds pockets: 8, Build 6
   assert.equal(stackMax(s.inventory, { kind: 'crop' }), 12); assert.equal(stackMax(s.inventory, { kind: 'seed' }), 99); assert.equal(stackMax(s.inventory, { kind: 'fert' }), 10); assert.equal(stackMax(s.chest, { kind: 'crop' }), 99);
   s.inventory.slots[2] = s.inventory.slots[3] = s.inventory.slots[4] = null;
   const left = addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: 40 }); assert.equal(left, 4, 'three pockets of 12 take 36'); assert.ok(s.inventory.slots.filter(i => i?.kind === 'crop').every(i => i.qty === 12));
-  assert.ok(placeOrder(s, 'basket').ok); S.sleep(s); S.collectParcels(s); assert.equal(s.inventory.basket, 1); assert.equal(stackMax(s.inventory, { kind: 'crop' }), 12, 'Build 212: still 12 a stack'); assert.equal(s.inventory.slots.length, 8, 'three more pockets (605)');
-  assert.equal(catalog(s).find(i => i.id === 'basket').blocked, 'Got a basket'); assert.ok(!placeOrder(s, 'basket').ok, 'one basket only');
+  assert.ok(!catalog(s).find(i => i.id === 'basket'), 'Build 742: no basket for sale'); assert.equal(s.inventory.slots.length, 5);
   // an old save with 99 carrots in a pocket spills the extra into the chest on load
   const old = JSON.parse(serialize(s)); old.inventory.basket = 0; old.inventory.slots[2] = { kind: 'crop', species: carrot.id, qty: 99 }; const m = deserialize(JSON.stringify(old)); S.migrate(m); assert.equal(m.inventory.slots[2].qty, 12); assert.ok(m.chest.slots.some(i => i?.kind === 'crop' && i.qty === 87));
   // the barrow
@@ -5511,6 +5510,17 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 742: the basket is gone: an old save\'s is paid back, five pockets, the extra pockets\' things in the chest (or by it when it is full); a friend\'s too; an order for one refunded', async () => {
+  const { serialize, deserialize } = await import('../src/save.js'), s = newFarm(3), carrot = Object.values(s.species)[0];
+  s.inventory.basket = 1; S.fitPockets(s); assert.equal(s.inventory.slots.length, 8); s.inventory.slots[6] = { kind: 'crop', species: carrot.id, q: 0, qty: 7 }; s.inventory.slots[7] = { kind: 'seed', species: carrot.id, qty: 3 };
+  s.chest.slots = s.chest.slots.map((_, i) => i ? { kind: 'fert', fert: 'basic', qty: 1, n: i } : null); s.coopPlayers = { antony: { inventory: { slots: [null, null, null, null, null, null, null, { kind: 'seed', species: carrot.id, qty: 2 }], basket: 1, pocket: true } } }; s.orders = [{ id: 'basket', name: 'Basket', price: 60 }];
+  const m0 = s.money, m = deserialize(serialize(s)); S.migrate(m);
+  assert.equal(m.inventory.basket, 0); assert.equal(m.inventory.slots.length, 5); assert.equal(m.coopPlayers.antony.inventory.slots.length, 5); assert.equal(m.orders.length, 0);
+  assert.ok(Math.abs(m.money - m0 - 3 * CONFIG.basket.prices[0]) < 0.01, 'three baskets paid back: mine, the friend\'s, the one on order'); assert.ok(/basket is gone/.test(m.notice || ''));
+  const all = [...m.chest.slots, ...(m.drops || []).map(d => d.item)].filter(Boolean); assert.ok(all.some(i => i.kind === 'crop' && i.qty === 7) && all.filter(i => i.kind === 'seed').length >= 1, 'nothing lost: in the chest or on the ground by it');
+  assert.ok((m.drops || []).every(d => Math.abs(d.x - 31.5) < 1 && d.by === ''), 'a full chest: by the chest, for anyone');
+  const again = m.money; S.migrate(m); assert.equal(m.money, again, 'paid back once');
+});
 await test('Build 741: Farm 101 reads in VT323: its lines and entry names, the font and its licence shipped', async () => {
   const fs = await import('node:fs'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(css.includes('@font-face { font-family: "VT323"; src: url("assets/fonts/VT323-Regular.ttf")') && /\.g-line \{[^}]*font-family: "VT323"/.test(css) && /\.g-head \{ font-family: "VT323"/.test(css), 'the book\'s text in VT323');
@@ -6720,7 +6730,7 @@ await test('Build 605: no shadows; one egg; the roast, mince, marrow and legs re
   assert.ok(maps.ROAST24.length === 12 && maps.ROAST24[0].length === 18 && maps.STEAK24.length === 12 && bu.includes("if (cut === 'roast') return grid(P, ROAST24, CUT, 3, 6);") && bu.includes("if (cut === 'steak') { grid(P, STEAK24, CUT, 3, 6);"), 'the roast from its end, the steak and roast 18 wide (606)'); assert.ok(bu.includes("n: '#f3dcd0', N: '#ddbcac' }"), 'the marrow paler');
   assert.ok(maps.WHOLE24[1] === '.....whhw......whhhhw.' && maps.WHOLE24[7] === '....ssSSSssssSSSSs....', 'the drumsticks');
   const { CONFIG } = await import('../src/config.js'); assert.deepEqual(CONFIG.basket, { prices: [60], slots: [0, 3] });
-  const s = arm(newFarm(1)); assert.equal(s.inventory.slots.length, 5); s.inventory.basket = 2; S.migrate(s); assert.equal(s.inventory.basket, 1); assert.equal(s.inventory.slots.length, 8, 'an old big basket trims to eight');
+  const s = arm(newFarm(1)); assert.equal(s.inventory.slots.length, 5); s.inventory.basket = 2; S.migrate(s); assert.equal(s.inventory.basket, 0); assert.equal(s.inventory.slots.length, 5, 'Build 742: any basket goes, five pockets');
 });
 await test('Build 604: the meat without the board, the eggs in a nest, the butter block alone', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8'), rk = rd('kitchen'), sp = rd('sprites'), bu = rd('butcher');

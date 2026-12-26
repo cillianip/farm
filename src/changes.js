@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 742, lines: ["The basket is gone: five pockets for everyone (eight made carrying too easy).", "A basket you bought is paid back, and what was in the extra pockets goes to", "the porch chest, or beside it if the chest is full."] },
   { build: 741, lines: ["Farm 101 is easier to read: its entries are in a pixel font with lowercase", "letters and normal spacing (VT323); chapters and buttons stay as they were."] },
   { build: 740, lines: ["The flock of birds that crosses on a fair day flies over the farm, not the", "screen: walking no longer carries it along with you."] },
   { build: 739, lines: ["A crop's family (root, grain, vine, bush, gourd, flower, tree) leads its line", "at the market and in the seed shop, and is a row on its card.", "Fixed: a crate of birds taken out of the barrow said your pockets were full;", "it goes into your arms now, as you put it in."] },

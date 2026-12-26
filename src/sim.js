@@ -268,10 +268,10 @@ export const hoeEnergy = state => CONFIG.hoe.energy[Math.min(hoeLevel(state), CO
 export const isTired = state => state.energy < CONFIG.needs.tiredBelow;
 // Build 212: how many pockets you have: five, more with a basket. fitPockets grows or trims them to that (extra to the chest)
 export const pocketSlots = state => CONFIG.inventory.slots + (CONFIG.basket.slots[Math.min(CONFIG.basket.slots.length - 1, state.inventory.basket || 0)] || 0);
-export function fitPockets(state) {
-  const n = pocketSlots(state), sl = state.inventory.slots;
+export function fitPockets(state, inv = state.inventory) {
+  const n = pocketSlots({ inventory: inv }), sl = inv.slots;
   while (sl.length < n) sl.push(null);
-  if (sl.length > n) { const extra = sl.splice(n); for (const it of extra) if (it) addItem(state.chest, it); }
+  if (sl.length > n) { const extra = sl.splice(n); for (const it of extra) if (it) { const left = addItem(state.chest, it); if (left) (state.drops || (state.drops = [])).push({ x: BUILDINGS.chest.x + 0.5, y: BUILDINGS.chest.y + 1.4, item: { ...it, qty: left }, by: '', name: '' }); } }   /* Build 742: a full chest: on the ground by it, never lost */
 }
 export const carriedCount = state => state.inventory.slots.reduce((n, it) => n + (it && it.kind !== 'tool' ? it.qty : 0), 0);
 export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
@@ -393,6 +393,10 @@ export function migrate(state) {
   for (const inv of [state.inventory, state.chest]) inv.slots.forEach((it, i) => { if (it?.kind === 'dcrate') inv.slots[i] = null; });   // crates are free now (Build 75): bought ones are just gone
   const ct = tileAt(state.world, BUILDINGS.chest.x, BUILDINGS.chest.y);
   if (ct && ct.t === 'grass') { ct.t = 'chest'; ct.tilled = false; ct.crop = null; }
+  { const P = CONFIG.basket.prices[0], back = inv => { if (!inv || !(inv.basket > 0)) return 0; inv.basket = 0; return P; }; let refund = back(state.inventory);   /* Build 742: the basket is gone; a bought one is paid back, the pockets back to five */
+    for (const own of Object.values(state.coopPlayers || {})) if (back(own?.inventory)) { refund += P; fitPockets(state, own.inventory); }
+    const gone = o => o?.id === 'basket'; for (const k of ['orders', 'parcels']) if (state[k]?.some(gone)) { refund += state[k].filter(gone).length * P; state[k] = state[k].filter(o => !gone(o)); }
+    if (refund) { state.money = Math.round((state.money + refund) * 100) / 100; state.notice = `The basket is gone: five pockets for everyone. Its ${formatMoney(refund)} is back in the purse, and what was in the extra pockets is in the porch chest`; } }
   fitPockets(state);   // Build 212: a basket's pockets
   renameBred(state);
   if (!state.compost) state.compost = { inputs: [], running: null, ready: null, readyCount: 0 };
@@ -3051,7 +3055,6 @@ export function makeModelFarm() {
   // The forklift in the bay beside three full crates; the truck size can be swapped from its panel here.
   state.forklift = makeForklift(34, 31);   // the bay's left corner, in view (the right one hides under the bars)
   for (const x of [36, 37, 38]) tile(x, 30).obj = { kind: 'dcrate', items: [{ species: carrot.id, q: 0, qty: crateHolds(state) }] };
-  state.inventory.basket = 1;                                                               // the basket (605: the one there is)
   state.barrow = makeBarrow(31, 28); addItem(state.barrow.slots, { kind: 'crop', species: carrot.id, qty: 40 });   // by the chests, where you start
   // the three sizes of field chest by the beds, stocked and labelled
   for (let x = 27; x <= 31; x++) tile(x, 27).cover = true;   // Build 114: the bottom row of the block under covers
