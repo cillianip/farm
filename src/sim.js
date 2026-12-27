@@ -1733,7 +1733,7 @@ export function pressure(state) {
     { const Dk = desalOn(i); if (Dk != null && !filters.has(Dk) && hIn >= CONFIG.clean.desal.draw) { filters.add(Dk); r -= CONFIG.clean.desal.draw; } }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
     { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i); let L0 = null; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d - 1 && outLab.has(k)) { L0 = outLab.get(k); if (wet.has(k)) break; } }   // Build 411: the water's source, from the tile it came from
       L0 = L0 || (net.drainExits.has(i) ? { T: null, F: null, D: net.drainExits.get(i) } : { T: null, F: null }); lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null, D: L0.D } : desalOn(i) != null && filters.has(desalOn(i)) ? { T: L0.T, F: desalOn(i), D: L0.D } : L0); }   /* 719: D, the drain it came round from */
-    if (breaksPressure(t)) { tanks.add(i); const open = tankOpen(t.obj); t.obj.out = open; r = open ? CONFIG.clean.cistern.outHead : 0; }   // Build 411: water falls into the tank and stops pushing: past it, only enough to reach a pump beside it, while it has water (617: and its valve is open)
+    if (breaksPressure(t)) { tanks.add(i); const open = tankOpen(t.obj); t.obj.out = open; r = hIn + (open ? CONFIG.clean.cistern.boost : 0); }   /* Build 752: the flow goes on through it, a pressure more while it has water (it used to end the line: past it only enough to reach a pump beside it) */   // Build 411: water falls into the tank and stops pushing: past it, only enough to reach a pump beside it, while it has water (617: and its valve is open)
     { const P = pumpOn(i); if (P && !towers.has(P.k)) { if (!P.tower) pumps++; if (hIn > 0 && pumpRunning(state, P.t)) { running++; pumpsOn.add(P.k); r += pumpHead(state, P.t.obj); if (P.tower) { towers.add(P.k); pumps++; } } } }
     const out = next(i); if (!out.length || r <= 1) continue;
     if (out.length === 1) { give(out[0], r - 1); continue; }
@@ -3459,8 +3459,16 @@ export function guideDone(state, key) {
   }
   return true;
 }
+// Build 752: a first step once done stays done (hanging the tools back put the notebook back to the start: Cillian), kept on the
+// farm so every friend's notebook is the same; a farm already into the goals has the basics done
+export function guideTick(state) {
+  const G = state.guide || (state.guide = {}); if (G.basics) return; const done = G.done || (G.done = []);
+  if (state.goals && (state.goals.chapter > 0 || state.goals.done?.length)) { G.basics = true; return; }
+  for (const st of GUIDE_STEPS) if (!done.includes(st.key) && guideDone(state, st.key)) done.push(st.key);
+  if (GUIDE_STEPS.every(st => done.includes(st.key))) G.basics = true;
+}
 // the step you're on (its index), or -1 when the basics are done
-export const guideStep = state => GUIDE_STEPS.findIndex(st => !guideDone(state, st.key));
+export const guideStep = state => { const G = state.guide; if (G?.basics) return -1; const d = G?.done || []; return GUIDE_STEPS.findIndex(st => !d.includes(st.key)); };
 export function discoveryChecklist(state) {
   const known = Object.values(state.species).filter(sp => state.discovered.includes(sp.id) || sp.sterile);
   const cats = [

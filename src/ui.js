@@ -2303,7 +2303,7 @@ export class UI {
     this.openPanel.watch = () => JSON.stringify([o.seeds, o.bags, o.off, o.fertOnly, o.crop]);   // Build 194: a running planter uses bags and seeds while you look, so the counts must follow
   }
   openChest(chest = this.state.chest) {
-    const s = this.state, invs = { pocket: s.inventory, chest }, field = chest !== s.chest, barrow = chest === s.barrow?.slots; this.chestOpen = chest;
+    const s = this.state, invs = { pocket: s.inventory, chest }, field = chest !== s.chest, barrow = chest === s.barrow?.slots, tent = chest === s.market?.store; this.chestOpen = chest;   /* Build 752: tent: the market's, called so */
     let drag = null, dragged = false;
     const endDrag = () => { if (!drag) return; drag.ghost.remove(); drag.sl.classList.remove('dragging'); $('panel-body').querySelectorAll('.pslot.over').forEach(e => e.classList.remove('over')); drag = null; };
     const grid = (inv, other, hintWord, key) => {
@@ -2338,7 +2338,7 @@ export class UI {
       this.refresh();
     };
     const dropOn = (a, b) => { if (!a?.dataset.inv || !b?.dataset.inv || b.classList.contains('locked')) return; const inv = invs[a.dataset.inv], i = +a.dataset.i, to = invs[b.dataset.inv], ti = +b.dataset.i; if (!inv?.slots[i] || inv.slots[i].kind === 'tool' || !to || (to === inv && ti === i)) return; S.moveSlot(s, inv, i, to, ti); this.game.sound.play(barrow && to === chest && inv !== chest ? 'drop' : 'move'); };   // Build 290: a co-op guest's drag, done here
-    this.show(barrow ? 'Wheelbarrow' : field ? 'Field chest' : 'Chest', body => {
+    this.show(barrow ? 'Wheelbarrow' : tent ? 'Tent chest' : field ? 'Field chest' : 'Chest', body => {
       if (!barrow) {   // the label (Build 106), first so a big chest's grid never hides it: a name you type and an item set beside it, both your choice
         const lab = chest.label || {};
         const row = el('div', 'pc-sec amt-row'); row.appendChild(el('span', null, 'Label · '));
@@ -2357,7 +2357,7 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', `Pockets · ${S.carriedCount(s)} things${S.isHeavy(s) ? ' · heavy' : ''}`));
       body.appendChild(grid(s.inventory, chest, 'pocket', 'pocket'));
       const used = chest.slots.filter(Boolean).length;
-      body.appendChild(el('div', 'pc-sec', `${barrow ? 'Wheelbarrow' : field ? 'Field chest' : 'Chest'} · ${used} / ${chest.slots.length} slots`));   // Build 364: the barrow said field chest
+      body.appendChild(el('div', 'pc-sec', `${barrow ? 'Wheelbarrow' : tent ? 'Tent chest' : field ? 'Field chest' : 'Chest'} · ${used} / ${chest.slots.length} slots`));   // Build 364: the barrow said field chest
       body.appendChild(grid(chest, s.inventory, '', 'chest'));
       body.appendChild(el('div', 'pc-note', 'Click a stack to move it across, right-click moves one. Drag a stack onto a slot to put it there. Tools stay on the rack.'));
     }, 'chest');

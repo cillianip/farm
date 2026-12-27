@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 752, lines: ['A water tank adds a pressure to the flow instead of ending it.', 'The notebook\'s first steps stay done (hanging the tools back undid them),', 'and it is the farm\'s: the same for every friend.', 'A barrow on its way to the market is on the road, not left at the farm.', 'The market\'s chest is called the Tent chest.'] },
   { build: 751, lines: ['Co-op: a friend\'s price slider stays where they put it (it jumped back).', 'Arriving at the market, a friend\'s barrow is there at once.'] },
   { build: 750, lines: ['Co-op: a friend now sees every refusal (Not hungry and the rest were lost).', 'A locked door turns a friend away at once, not after a grey wait inside.', 'Moisture shows on every bed without I. Rice reads as rice. Christmas hats', 'replace a villager\'s own. Crops sit in the porch crate. Trees always sway;', 'hiccups come oftener, last longer and jolt harder. Either tool hangs on either', 'rack. Too tired says so at once. A load makes the road longer. A friend\'s', 'help box has its ? to put it away.'] },
   { build: 749, lines: ['Entered a horse to ride yourself? Her race in the office can hire a jockey', 'instead, till she goes to post. Farm 101 says how to ride a race: hold Space', 'or the left mouse button to push, let go to settle.'] },

@@ -66,7 +66,7 @@ const DOOR_CLEAR = 1.6;   // Build 748: tiles of view past a room's bottom wall,
 // Draw a sprite, mirrored left-to-right when `flip` (the forklift facing left)
 function drawFacing(ctx, img, x, y, w, h, flip) { if (!flip) return ctx.drawImage(img, x, y, w, h); ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, w, h); ctx.restore(); }
 const FLY_SECS = 0.65;
-const barrowHere = s => !!s.barrow && (s.barrow.at === 'market') === !!s.market?.at;
+const barrowHere = s => !!s.barrow && !s.barrow.going && (s.barrow.at === 'market') === !!s.market?.at;   // Build 752: going: on the road with someone
 const forkHere = s => !!s.forklift && (s.forklift.at === 'market') === !!s.market?.at;   // Build 474: the forklift goes to the market with you too, and can be left there   // Build 331: the barrow goes to the market with you, and can be left there
 // Build 405: a farmer's action as a guest sees it: it arrives some fifteen times a second; between packets it runs on at
 // its own pace (to its end, never past), so the bar and the swing go smoothly rather than in steps
@@ -1423,6 +1423,7 @@ export class Game {
     }
     this.moving = false;
     if (!this.coop?.visiting) this.pickTick();   // Build 318: walking over what was dropped (a guest's runs on the host)
+    if (!this.coop?.visiting && !this.demo) S.guideTick(this.state);   // Build 752: the first steps ticked for good, on the host (a friend reads the farm's)
     if (!this.coop?.visiting && !this.demo && S.guideStep(this.state) < 0 && (this.goalT = (this.goalT || 0) + dt) > 1) { this.goalT = 0; const C = S.goalsCheck(this.state);   // Build 323: the notebook's goals
       if (C) { this.ui.toast(`Notebook: "${C.title}" done. +${formatMoney(C.reward.money)}${C.reward.item ? ` and ${C.reward.item.qty} cans of fuel` : ''}`); this.sound.play('cheer'); this.save(); this.ui.updateHud(); if (this.coop) this.coop.dirty = true; } }
     this.pressTick(dt);

@@ -743,9 +743,11 @@ await test('safeguards (Build 164): a daily loss limit you set stops stakes that
   const n = CZ.farmNeeds(s); assert.ok(n.dry >= 0 && n.ripe >= 0);
 });
 await test('the beginner\'s notebook (Build 166): a new farm starts at its first step and moves on as things get done; a farm already under way doesn\'t get it', async () => {
-  const s = newFarm(107); assert.equal(s.guide.hidden, false); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'tools');
-  s.rack.hoe = false; assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'seeds');
-  addItem(s.inventory, { kind: 'seed', species: byName(s, 'Carrot').id, qty: 3 }); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'hoe');
+  const s = newFarm(107); S.guideTick(s); assert.equal(s.guide.hidden, false); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'tools');
+  s.rack.hoe = false; S.guideTick(s); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'seeds');
+  s.rack.hoe = true; S.guideTick(s); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'seeds', 'Build 752: the tools hung back: the step stays done');
+  addItem(s.inventory, { kind: 'seed', species: byName(s, 'Carrot').id, qty: 3 }); S.guideTick(s); assert.equal(S.GUIDE_STEPS[S.guideStep(s)].key, 'hoe');
+  { const t = newFarm(110); t.goals.chapter = 2; S.guideTick(t); assert.equal(S.guideStep(t), -1, 'a farm into the goals: the basics done'); }
   const old = newFarm(108); delete old.guide; old.stats.harvests = 12; old.stats.days = 9; S.migrate(old); assert.equal(old.guide.hidden, true, 'an old farm under way: no notebook');
   const fresh = newFarm(109); delete fresh.guide; S.migrate(fresh); assert.equal(fresh.guide.hidden, false, 'an old save that hasn\'t started: the notebook');
 });
@@ -5510,6 +5512,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 752: a water tank adds a pressure; the notebook\'s first steps stay done, the farm\'s; a barrow on the road is on neither map; the tent chest named', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), sim = rd('sim.js'), g = rd('game.js'), ui = rd('ui.js');
+  assert.ok(sim.includes('r = hIn + (open ? CONFIG.clean.cistern.boost : 0);') && CONFIG.clean.cistern.boost === 1, 'the tank adds one');
+  const s = newFarm(111); S.guideTick(s); s.rack.hoe = false; S.guideTick(s); s.rack.hoe = true; S.guideTick(s); assert.ok(s.guide.done.includes('tools') && S.GUIDE_STEPS[S.guideStep(s)].key !== 'tools', 'hanging the tools back keeps the step');
+  assert.ok(g.includes('S.guideTick(this.state);') && g.includes('!s.barrow.going && (s.barrow.at'), 'ticked on the host; a barrow going is on the road'); assert.ok(ui.includes("tent ? 'Tent chest'"), 'the tent chest');
 });
 await test('Build 751: a guest\'s slider keeps the value just set over late copies; a friend arriving gets the farm at once', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
