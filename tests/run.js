@@ -5510,6 +5510,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 746: co-op sends what changed: a delta laid on the last copy gives exactly the farm; nothing changed, nothing sent; fields and tiles added and taken away; a guest\'s needs drifting no longer sends the farm', async () => {
+  const D = await import('../src/farmdelta.js'), { serialize } = await import('../src/save.js'), s = newFarm(7), copy = o => JSON.parse(JSON.stringify(o));
+  const a = JSON.parse(serialize(s)), pa = D.farmParts(a); assert.equal(D.deltaJson(pa, D.farmParts(copy(a))), null, 'nothing changed: nothing to send');
+  const b = copy(a); b.money += 99; b.minutes += 30; delete b.notice; b.extraField = { x: [1, 2] }; b.world.meadow = true; const i = b.world.tiles.findIndex(t => t.t === 'grass'); b.world.tiles[i] = { ...b.world.tiles[i], tilled: true, crop: { speciesId: Object.keys(b.species)[0], growth: 40 } }; b.world.tiles[i + 1].obj = { kind: 'chest', slots: [null] };
+  const dj = D.deltaJson(pa, D.farmParts(b)), got = D.applyDelta(copy(a), JSON.parse(dj)); assert.deepEqual(got, b, 'the copy plus the delta is the farm'); assert.ok(dj.length < JSON.stringify(b).length / 10, `a small delta: ${dj.length} of ${JSON.stringify(b).length}`);
+  const c = copy(b); c.world.tiles.length -= 3; delete c.world.meadow; const g2 = D.applyDelta(copy(b), JSON.parse(D.deltaJson(D.farmParts(b), D.farmParts(c)))); assert.deepEqual(g2, c, 'tiles and fields taken away too');
+  const fs = await import('node:fs'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
+  assert.ok(co.includes("l.send({ t: 'fdelta', p, seq, base: l.sentSeq })") && co.includes("if (m.t === 'needfull') { l.needFull = true;") && co.includes("this.links[0]?.send({ t: 'needfull' })") && co.includes('FULL_EVERY = 30000'), 'deltas against what each guest last got; out of step asks for the whole; the whole now and then');
+  assert.ok(co.includes("['energy', 'energyMax', 'hunger', 'thirst'].includes(k) ? undefined"), 'needs drifting: no farm sent');
+});
 await test('Build 745: six players: the cap, a spot by the door and a porch seat for each, the lobby six in a row', async () => {
   assert.equal(CONFIG.coop.maxPlayers, 6); const fs = await import('node:fs'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   const arr = name => JSON.parse(co.match(new RegExp(`export const ${name} = (\\[\\[.*?\\]\\]);`))[1]); const sp = arr('SPOTS'), bs = arr('BED_SEATS');

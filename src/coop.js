@@ -6,6 +6,7 @@
 // guest walks and looks. Someone can join a game already going: they come in by the house. Their own farm stays saved
 // and untouched in their browser, and they keep a copy of the shared farm in case the host's computer is lost.
 import { Link, packFarm, unpackFarm } from './net.js';
+import { farmParts, deltaJson, applyDelta } from './farmdelta.js';   // Build 746: what changed, not the whole farm
 import { relay, tidyCode } from './relay.js';   // Build 659: the code server
 import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
@@ -52,7 +53,7 @@ export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
 // Build 659: online, the code reached the friend but the link never opened: the networks between would not let it through
 const NO_LINK_NET = 'The link did not open: the two networks would not let the game through to each other. Mobile data and public Wi-Fi (a hotel, a café) often will not; a home Wi-Fi at each end does. Turn off any VPN, then make a new code.';
-const FARM_EVERY = 2000, ME_EVERY = 66, BACKUP_EVERY = 30000;
+const FARM_EVERY = 2000, ME_EVERY = 66, BACKUP_EVERY = 30000, FULL_EVERY = 30000;   // Build 746: the whole farm at least this often, the changes between
 // where each player stands when they come in, beside the host by the house door
 export const SPOTS = [[0, 0], [1, 0.1], [-1, 0.1], [0, 1], [2, 0.2], [-2, 0.2]];   /* Build 745: six */
 // Build 286: where each farmer sits on the porch steps to wait for the others at bedtime
@@ -255,7 +256,8 @@ export class Coop {
   }
   // after a guest did something: their pockets and needs back to them if changed, and the farm to everyone soon
   touched(C, changed) {
-    const j = JSON.stringify(C.own); if (j !== C.sent) { C.sent = j; C.link.send({ t: 'own', own: C.own }); changed = true; }
+    const coarse = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v) : v, j = JSON.stringify(C.own, coarse);   /* Build 746: hunger, thirst and energy drift every frame: their pockets and needs go when a whole point moves, not sixty times a second, and the farm only when more than the needs changed */
+    if (j !== C.sent) { C.sent = j; C.link.send({ t: 'own', own: C.own }); const what = JSON.stringify(C.own, (k, v) => ['energy', 'energyMax', 'hunger', 'thirst'].includes(k) ? undefined : coarse(k, v)); if (what !== C.sentWhat) { C.sentWhat = what; changed = true; } }
     if (!!C.g.landMode !== !!C.sentLand) { C.sentLand = !!C.g.landMode; C.link.send({ t: 'land', on: C.sentLand }); }   // Build 291: a deed in hand: the plots light up on their screen
     if (changed) this.dirty = true;
   }
@@ -404,6 +406,7 @@ export class Coop {
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
     if (m.t === 'bye') { l.bye = true; return; }   // Build 317: they meant to go
+    if (m.t === 'needfull') { l.needFull = true; this.dirty = true; return; }   // Build 746: a guest's copy went astray: the whole farm next
     if (m.t === 'rpos' && m.R) { const C = l.C; this.view = { R: m.R, at: performance.now() }; for (const q of this.links) if (q !== l) q.send({ t: 'rpos', R: m.R }); if (C) this.dirty = true; return; }   // Build 484: a guest's race, for every stand
     if (m.t === 'rsettle') { const C = l.C; if (C && m.R) this.game.asGuest(C, () => { const res = this.game.settleRaceFor(m.R); if (res) l.send({ t: 'rres', res }); }); this.dirty = true; return; }   // Build 480: a guest's race run on their screen: the host settles it as them
     if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; P.emo = m.emo || null; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
@@ -460,7 +463,12 @@ export class Coop {
   }
   async sendFarm(now = false) {
     if (this.packing || (!now && this.guests.every(l => l.busy))) return; this.packing = true; this.lastFarm = performance.now();
-    try { const p = await packFarm(serialize(this.game.state)); for (const l of this.guests) if (!l.busy || now) l.send({ t: 'farm', p }); } catch {} finally { this.packing = false; }
+    try { const json = serialize(this.game.state), parts = farmParts(JSON.parse(json)), seq = this.farmSeq = (this.farmSeq || 0) + 1, at = performance.now(), packed = new Map(); let full = null;   /* Build 746: each guest gets what changed since what it last got */
+      for (const l of this.guests) { if (l.busy && !now) continue;
+        if (!l.sentParts || l.needFull || at - (l.fullAt || 0) > FULL_EVERY) { full = full || await packFarm(json); l.send({ t: 'farm', p: full, seq }); l.sentParts = parts; l.sentSeq = seq; l.needFull = false; l.fullAt = at; this.sentBytes = (this.sentBytes || 0) + full.d.length; continue; }
+        const dj = deltaJson(l.sentParts, parts); if (dj == null) continue;
+        let p = packed.get(l.sentSeq); if (!p) { p = await packFarm(dj); packed.set(l.sentSeq, p); } l.send({ t: 'fdelta', p, seq, base: l.sentSeq }); l.sentParts = parts; l.sentSeq = seq; this.sentBytes = (this.sentBytes || 0) + p.d.length; }
+    } catch {} finally { this.packing = false; }
   }
   // the others ease towards where they were last said to be, and their feet move while they do
   glide(dt) {
@@ -520,7 +528,7 @@ export class Coop {
     if (m.t === 'old') { this.old = m.build; return; }
     if (m.t === 'full') { this.full = m.max; return; }
     if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = normLook(mine.look); } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
-    if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; return; }   // Build 318: at: where they stood before a drop
+    if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; this.farmBase = null; this.farmSeq = null; return; }   /* Build 746: a new game: no copy to build on */   // Build 318: at: where they stood before a drop
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
     if (m.t === 'toast') { if (this.visiting) this.ui.toastRes(m); return; }
     if (m.t === 'ground') { if (this.visiting && Number.isInteger(m.x) && Number.isInteger(m.y)) this.game.coopShow = { x: m.x, y: m.y, until: performance.now() + 9000 }; return; }   // Build 471: a coop's or barn's ground, shown on the guest's screen
@@ -556,8 +564,13 @@ export class Coop {
  if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.place; Object.assign(P, q, { look: typeof q.look === 'string' ? q.look : q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving });
         if (this.visiting && was !== undefined && was !== P.place) { const mine = this.myGuestPlace(); if (P.place === 'road') { if (!q.run) this.ui.toast(`${q.name} set off down the track`); } else if (P.place === mine) this.ui.toast(`${q.name} is here`); } }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
-    if (m.t !== 'farm' || this.role !== 'guest') return;
-    let json, st; try { json = await unpackFarm(m.p); st = deserialize(json); } catch { return; }
+    if ((m.t !== 'farm' && m.t !== 'fdelta') || this.role !== 'guest') return;
+    this.farmIn = (this.farmIn || 0) + 1; const job = async () => { this.farmStart = (this.farmStart || 0) + 1; try {   /* Build 746: the whole farm, or the changes laid on the copy they were made against; one at a time, in order */
+      if (m.t === 'farm') { const j = await unpackFarm(m.p); this.farmBase = JSON.parse(j); this.farmSeq = m.seq ?? null; return j; }
+      if (!this.farmBase || m.base !== this.farmSeq) { this.links[0]?.send({ t: 'needfull' }); return null; }
+      applyDelta(this.farmBase, JSON.parse(await unpackFarm(m.p))); this.farmSeq = m.seq; return JSON.stringify(this.farmBase); } catch { return null; } finally { this.farmDone = (this.farmDone || 0) + 1; } };
+    const json = await (this.farmQ = (this.farmQ || Promise.resolve()).then(job, job)); if (json == null) return;
+    let st; try { st = deserialize(json); } catch { return; }
     const g = this.game, first = !this.own;
     if (first) {
       if (!g.title && !g.demo) g.save(); this.own = { state: g.state, title: g.title };
