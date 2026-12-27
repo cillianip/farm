@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 749, lines: ['Entered a horse to ride yourself? Her race in the office can hire a jockey', 'instead, till she goes to post. Farm 101 says how to ride a race: hold Space', 'or the left mouse button to push, let go to settle.'] },
   { build: 748, lines: ['The racecourse doors: they open as you go through, both ways, and the view keeps', 'the door above the hotbar. Into the stand you came out of a shut door under', 'the hotbar, through its sign; the sign is on the wall beside the door now.'] },
   { build: 747, lines: ['The Fish group shows in the catalogue: the water meadow, ponds and fish were', 'there from $5M sold, but had no heading, so they never showed.', "Co-op: the long codes' button and a note on when they work without internet."] },
   { build: 746, lines: ["Co-op is much lighter on the host's connection: it sends only what changed on", "the farm, not the whole farm, and no longer sends it every time a friend's", "hunger ticks down. About 2% of what it sent before, so a hotspot should cope."] },

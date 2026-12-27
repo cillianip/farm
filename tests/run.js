@@ -5510,6 +5510,16 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 749: a jockey hired for a horse already entered; the race controls in Farm 101', async () => {
+  const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
+  const h = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 1 } }; (s.market || (s.market = {})).parked = [{ h, x: 10, y: 10 }]; const M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
+  const J = RA.jockeysOf(s)[0]; assert.ok(!RA.hireForEntry(s, 'sprint', 0, J.id).ok, 'not entered: no hire');
+  assert.ok(RA.enterHorse(s, 'sprint', 0, null).ok); const e = RA.entriesToday(s)[0], paid = e.paid, m0 = s.money; assert.equal(e.jockey, null);
+  const r = RA.hireForEntry(s, 'sprint', 0, J.id); assert.ok(r.ok, r.msg); assert.equal(e.jockey, J.id); assert.equal(s.money, Math.round((m0 - J.fee) * 100) / 100, 'his fee paid'); assert.equal(e.paid, Math.round((paid + J.fee) * 100) / 100, 'kept with the entry');
+  assert.ok(!RA.hireForEntry(s, 'sprint', 0, RA.jockeysOf(s)[1].id).ok, 'one jockey a horse'); const m1 = s.money; RA.withdraw(s, e); assert.equal(s.money, Math.round((m1 + e.paid) * 100) / 100, 'withdrawn: the fee back with the entry');
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), gd = fs.readFileSync(new URL('../src/guide.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('g.hireFor(r.id, i, j.id)') && ui.includes('Hire a jockey instead'), 'the button in her race'); assert.ok(gd.includes('<b>Hold Space</b>, or hold the <b>left mouse button</b>') && gd.includes('hires a jockey instead'), 'Farm 101 says which button');
+});
 await test('Build 748: the racecourse doors: open both ways, the view clears the hotbar, the sign on the wall, no dark shape in the lit doorways', async () => {
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(g.includes("hallDoorSprite(/^terrace/.test(") && g.includes("hallDoorSprite(/^paddock/.test(") && g.includes("hallDoorSprite(/^course/.test(") && !g.includes('/^terraceDown/.test(this.stairs') && !g.includes('/^courseOut/.test(this.stairs'), 'every racecourse door opens coming and going');

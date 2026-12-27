@@ -214,6 +214,15 @@ export function enterHorse(state, raceId, i, jockeyId = null) {
   state.money = r2(state.money - cost); const entry = { raceId, i, jockey: J ? J.id : null, paid: cost, name: horseName(state, h), ref: horseRef(state, h) }; if (raceId !== 'gallop') E.push(entry);
   return { ok: true, msg: '', entry };
 }
+// Build 749 (Cillian: after entering, hire a jockey for the race): a jockey for a horse already entered to ride yourself,
+// his fee paid now and kept with the entry (paid back with it if she is withdrawn)
+export function hireForEntry(state, raceId, i, jockeyId) {
+  const e = entriesToday(state).find(q => q.raceId === raceId && q.i === i); if (!e) return fail('Enter her for the race first');
+  if (e.jockey) return fail(`${jockeyOf(e.jockey, state)?.name || 'A jockey'} rides her already`);
+  const race = meeting(state).find(c => c.id === raceId); if (!race || race.ran) return fail('That race has been run today');
+  const J = jockeyOf(jockeyId, state); if (!J) return fail(''); if (state.money < J.fee) return fail(`${J.name} rides for ${formatMoney(J.fee)}`);
+  state.money = r2(state.money - J.fee); e.jockey = J.id; e.paid = r2((e.paid || 0) + J.fee); return { ok: true, msg: '', entry: e, jockey: J };
+}
 export const withdraw = (state, entry) => { const E = entriesToday(state), k = E.indexOf(entry); if (k >= 0) E.splice(k, 1); if (entry.paid) state.money = r2(state.money + entry.paid); };
 // the night of a meeting: every race not run is run now. Your entries with a jockey up run for you; one you meant to ride
 // yourself and never took to post is refunded. The bets are settled, the form kept, the lines for the morning

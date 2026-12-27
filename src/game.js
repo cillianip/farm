@@ -436,6 +436,14 @@ export class Game {
     if (this.guest) this.guest.link.send({ t: 'toast', msg: `Walk to the start gate: out by the START door, top right` });
     if (J) this.ui.toast(`${J.name} rides her whether you stay or not: the race goes off at nightfall if you don't take her to the gate`);
   }
+  // Build 749: a jockey for a horse entered to ride yourself, until she goes to post
+  hireFor(raceId, i, jockeyId) {
+    const s = this.state; if (this.race && !this.race.R.done) { this.ui.toast('A race is being run: hire him after it'); return; }
+    const r = RA.hireForEntry(s, raceId, i, jockeyId); if (!r.ok) { this.ui.toastRes(r); return; }
+    const e = this.guest ? this.guest.entered : this.entered; if (e && e.raceId === raceId && e.i === i) e.jockey = jockeyId;
+    this.save(); this.ui.closePanel(); const nm = RA.COURSES.find(c => c.id === raceId)?.name || 'the race', msg = `${r.jockey.name} rides ${r.entry.ref || r.entry.name} in ${nm}: see her off at the gate, or she goes at nightfall`;
+    this.ui.toast(msg); if (this.guest) this.guest.link.send({ t: 'toast', msg });
+  }
   toPost() {
     if (this.bg && !this.bg.R.done) { this.ui.toast(`${this.bg.R.name} is being run: she goes to post after it`); return; }
     const e = this.guest ? this.guest.entered : this.entered; if (!e) { this.ui.toast('Nothing entered: the entries counter is inside. The gallop is free'); return; }
