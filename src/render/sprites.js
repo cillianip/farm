@@ -2320,7 +2320,7 @@ const VILLAGERS = [   // 0–5 shoppers; 6–11 stall keepers (Build 121), in ap
   { shirt: '#b8344a', shirtDark: '#8a2438', bib: '#e8d4b8', bibDark: '#c9b08c', strap: '#a88a5a', hat: '#2f4f2f', hatDark: '#1f3a1f', band: '#e8d4b8', skin: '#f1c7a1' },
   { shirt: '#7a5fb0', shirtDark: '#5a448a', bib: '#c9a46b', bibDark: '#9c7a45', strap: '#6b4423', hat: null, hair: '#e8e8e8', skin: '#e0b48c' },
 ];
-export function villagerSprite(variant, dir, frame) { return figureSprite({ ...C, ...VILLAGERS[variant % VILLAGERS.length] }, `villager${variant}`, dir, frame, 'idle'); }
+export function villagerSprite(variant, dir, frame, bare = false) { const V = VILLAGERS[variant % VILLAGERS.length], off = bare && V.hat; return figureSprite({ ...C, ...V, ...(off ? { hat: null, hair: V.hair || '#3b2314' } : {}) }, `villager${variant}${off ? 'b' : ''}`, dir, frame, 'idle'); }   // Build 750: `bare`: their own hat off, for the Christmas one
 // Build 153/154: a glass water bottle, crop-sized in a 16×16 frame: a cork, a neck, the water as high as the sips left
 export function bottleIcon(sips = 4) {
   return sprite(`bottle16_${sips}`, 16, 16, P => {

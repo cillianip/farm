@@ -135,7 +135,8 @@ export class Coop {
     let lastNote = 0; const send = m => l.send(m);
     // Build 285: their screen. Words go to them; a panel opened for them is drawn here on a hidden copy, as them, and sent
     C.ui = new Proxy({}, { get: (_, k) => {
-      if (k === 'toast') return msg => { if (msg) send({ t: 'toast', msg }); };
+      if (k === 'toast') return (msg, kind) => { if (msg) send({ t: 'toast', msg, ...(kind === 'warn' ? { ok: false } : {}) }); };
+      if (k === 'toastRes') return r => { if (r?.msg) send({ t: 'toast', msg: r.msg, ...(r.ok === false ? { ok: false } : {}) }); };   /* Build 750: refusals reach a guest (every one was dropped: Not hungry, and the rest) */
       if (k === 'openPanel') return C.rui?.openPanel || null;
       if (k === 'closePanel') return () => this.panelClose(C);
       if (k === 'refresh') return () => this.panelRefresh(C);
@@ -153,7 +154,7 @@ export class Coop {
     if (C.rui) return C.rui; const g = this.game, skel = C.skel = document.getElementById('panel').cloneNode(true);
     skel.querySelector('#panel-body').innerHTML = ''; skel.querySelector('#panel-how')?.remove();
     skel.classList.remove('hidden'); skel.classList.add('open', 'coop-skel'); skel.setAttribute('aria-hidden', 'true'); for (const t of ['click', 'contextmenu', 'mousedown', 'mouseup', 'mousemove', 'change', 'input']) skel.addEventListener(t, e => e.stopPropagation()); document.body.appendChild(skel);   // Build 290: on the page but out of sight, so it lays out and its live parts keep going (they stop when off the page)
-    const R = inRoot(skel, () => new this.ui.constructor(g)); R.toast = msg => { if (msg) C.link.send({ t: 'toast', msg }); };
+    const R = inRoot(skel, () => new this.ui.constructor(g)); R.toast = (msg, kind) => { if (msg) C.link.send({ t: 'toast', msg, ...(kind === 'warn' ? { ok: false } : {}) }); };
     const close0 = R.closePanel.bind(R); R.closePanel = () => { const was = !!R.openPanel; inRoot(skel, close0); if (was) { C.lastPanel = ''; C.hoverEl = C.hoverPath = C.hoverCard = null; C.link.send({ t: 'panel', close: true }); } };
     return C.rui = R;
   }
@@ -247,7 +248,7 @@ export class Coop {
     if (dm > 0 && dm < 240) for (const C of this.ctxs) g.asGuest(C, () => drainNeeds(g.state, dm));   // Build 286: guests get hungry and thirsty too
     if (dm > 0 && dm < 240 && !g.state.market?.at) { const C0 = this.ctxs.find(C => !C.trip && C.place?.at); if (C0) g.asGuest(C0, () => M.marketTick(g.state, dm)); }   // Build 289: the market goes on while a friend is there
     for (const C of this.ctxs) {   // Build 289: a guest's walk ends: there, and their screen told
-      if (C.trip && now >= C.trip.until) { const dest = C.trip.dest, shared = (!!g.state.market?.at && !g.trip) || this.ctxs.some(D => D !== C && !D.trip && D.place?.at); C.trip = null; g.asGuest(C, () => M.arrive(g.state, dest, shared)); if (dest === 'market') this.spread(C.player, C.slot); C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); C.placeSent = now; this.dirty = true; }
+      if (C.trip && now >= C.trip.until) { const dest = C.trip.dest, shared = (!!g.state.market?.at && !g.trip) || this.ctxs.some(D => D !== C && !D.trip && D.place?.at); C.trip = null; g.asGuest(C, () => M.arrive(g.state, dest, shared)); if (dest === 'market') this.spread(C.player, C.slot); C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); C.placeSent = now; this.dirty = true; this.sendFarm(true); }   /* Build 751: the farm at once (the barrow they brought was missing till the next copy: Cillian) */
       const pl = this.placeOfC(C); if (C.lastPlace && pl !== C.lastPlace && !(pl === 'road' && this.inRun(C.slot))) { const mine = this.myPlace(); if (pl === 'road') this.ui.toast(`${C.name} set off down the track`); else if (pl === mine) this.ui.toast(`${C.name} is here`); } C.lastPlace = pl;
     }
     for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); this.touched(C, a0 !== C.g.action || p0 !== C.g.press);
@@ -274,7 +275,7 @@ export class Coop {
   // in co-op a trip to or from the market is walked: the hour passes for everyone as it does
   get together() { return (this.role === 'host' && this.phase === 'play' && this.guests.length > 0) || this.visiting; }
   walk(dest) {
-    const g = this.game, C = g.guest, secs = ((C ? C.player?.ride : g.state.riding) ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes) * CONFIG.time.dayRealSeconds / 1440;   // Build 666: a trot is quicker
+    const g = this.game, C = g.guest, secs = ((C ? C.player?.ride : g.state.riding) ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes / S.roadPace(g.state)) * CONFIG.time.dayRealSeconds / 1440;   /* Build 751: a load makes it longer (as them, a guest's own pockets and barrow) */   // Build 666: a trot is quicker
     if (C) { C.trip = { dest, secs, until: performance.now() + secs * 1000 }; C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs }); this.panelClose(C); return; }
     g.travelling = true; g.ui.hideHover(); g.ui.closePanel(); g.action = null; g.press = null; g.state.player.sit = null; g.spectate = null; g.trip = { t: 0, dest, walk: secs, moved: false, at: performance.now() };
   }
@@ -543,6 +544,7 @@ export class Coop {
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
     if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }
+    if (m.t === 'stairsNo') { const g = this.game, st = g.stairs; if (st?.remote && !st.landed) { Object.assign(g.state.player, st.start); g.stairs = null; g.playerFx = null; } return; }   // Build 750: the host said no at the door
     if (m.t === 'place') { if (!this.visiting) return; const g = this.game, s = g.state, p = s.player; this.place = m.place; const mk = M.ensureMarket(s); Object.assign(mk, m.place); Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir, sit: null }); const st = g.stairs; if (st?.remote && st.done && !st.landed) { st.landed = true; st.to = { x: m.x, y: m.y }; st.from = { x: m.x, y: m.y + (m.dir === 'up' ? 0.9 : -0.9) }; Object.assign(p, st.from); } g.cam && g.followCam(s); if (g.trip?.remote) { g.trip.landed = true; if (g.trip.t < g.trip.walk - 0.45) g.trip.t = g.trip.walk - 0.45; } return; }   // Build 343: a guest through a door comes out of the dark walking in from it
     if (m.t === 'pos') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir }); return; }
     if (m.t === 'beds') { this.beds = m.n ? { n: m.n, of: m.of } : null; this.ui.coopBanner?.(); return; }

@@ -1129,8 +1129,9 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   s.minutes = (S.dayOf(s) - 1) * 1440 + 9 * 60;   // 9am
   const home = { x: s.player.x, y: s.player.y };
   let r = S.travel(s, 'farm'); assert.ok(!r.ok, 'already home');
+  const pace0 = S.roadPace(s); assert.ok(pace0 < 1, '40 crops in the pockets: heavy, a slower road (750)');
   r = S.travel(s, 'market'); assert.ok(r.ok, r.msg); assert.ok(s.market.at); assert.equal(s.player.x, M.MARKET.start.x);
-  assert.ok(Math.abs(S.hourOf(s) - (9 + C.travelMinutes / 60)) < 0.01, 'an hour passed: ' + S.hourOf(s));
+  assert.ok(Math.abs(S.hourOf(s) - (9 + C.travelMinutes / pace0 / 60)) < 0.01, 'the walk passed, longer for the load: ' + S.hourOf(s));
   assert.ok(M.marketOpen(s)); assert.ok(s.world.tiles[W.BUILDINGS.roadsign.y * s.world.w + W.BUILDINGS.roadsign.x].t === 'roadsign');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok && r.moved === 20, JSON.stringify(r)); assert.equal(M.counterCount(s), 20);
   assert.equal(M.stock(s, 0).msg, 'Crops, dried goods, seeds, compost and your old machines sell here');
@@ -5510,6 +5511,26 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 751: a guest\'s slider keeps the value just set over late copies; a friend arriving gets the farm at once', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('this.mineAt = performance.now(); this.minePath = pathTo(body, e.target); this.mineVal = e.target.value;') && ui.includes("mine.type === 'range') mine.value = this.mineVal;"), 'the slider keeps your value');
+  assert.ok(co.includes('C.placeSent = now; this.dirty = true; this.sendFarm(true); }'), 'the farm sent as they arrive');
+});
+await test('Build 750: a guest hears every refusal; doors turn a guest away before the walk; moisture without I; the Christmas hat in place of their own; the porch crate; rice; trees; hiccups', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), co = rd('coop.js'), g = rd('game.js'), ui = rd('ui.js'), cr = rd('render/crops.js');
+  assert.ok(co.includes("if (k === 'toastRes') return r =>") && co.includes("R.toast = (msg, kind) =>"), 'toastRes passed on to a guest');
+  const ug = g.indexOf('const no = this.doorNo(dir); if (no)'), uv = g.indexOf('if (this.coop?.visiting) { const p = this.state.player; this.ui.hideHover();'); assert.ok(ug > 0 && ug < uv, 'a guest is asked before the walk');
+  assert.ok(g.includes("if (dir === 'fishIn' && !S.fishOpen(s))") && g.includes("this.guest?.link?.send({ t: 'stairsNo' })") && co.includes("if (m.t === 'stairsNo')"), 'the fish market asked; a no sent back at once');
+  assert.ok(ui.includes("if (tile.t === 'grass' && tile.tilled) {") && !ui.includes("tile.tilled && (!folded || more)) {"), 'moisture on every bed');
+  const sp = rd('render/sprites.js'); assert.ok(sp.includes('export function villagerSprite(variant, dir, frame, bare = false)') && g.includes("villagerSprite(d.vendor, d.back ? 'up' : 'down', 0, xm)") && g.includes('villagerSprite(n.variant, n.dir, frame, xm), nx, ny'), 'the Christmas hat in place of their own');
+  assert.ok(g.includes('oy2 = oy + (18 - cs.height) * u'), 'the crate at its own size'); assert.ok(!cr.includes("'g...ml'"), 'rice redrawn'); assert.ok(g.includes('(0.75 + this.windNow * 1.4)'), 'trees never still');
+  assert.equal(CONFIG.food.quirks.hiccupWithin, 45); assert.equal(CONFIG.food.quirks.hiccup, 60);
+  { const s = newFarm(3); s.inventory.slots = Array(5).fill(null); s.rack = { hoe: true, can: false }; delete s.rackHold; s.inventory.slots[0] = { kind: 'tool', tool: 'hoe', qty: 1 };   /* either rack takes either tool */
+    const r = S.returnTool(s, 'hoe', 0); assert.ok(r.ok, r.msg); assert.deepEqual(S.rackHold(s), { rackHoe: 'hoe', rackCan: 'hoe' }, 'a second hoe on the can rack'); assert.ok(S.takeToolFrom(s, 'rackCan').ok); assert.equal(s.inventory.slots[0]?.tool, 'hoe'); assert.equal(S.rackHold(s).rackCan, null); assert.ok(s.rack.hoe); }
+  { const s = newFarm(3); const p0 = S.roadPace(s); s.barrow = { held: true, slots: { slots: [] } }; assert.ok(S.roadPace(s) < p0, 'the barrow slows the road'); s.riding = { h: {} }; assert.equal(S.roadPace(s), 1, 'a horse is its own pace'); }
+  assert.ok(g.includes("this.ui.toast('Too tired: eat something or sleep to get your energy back', 'warn'); } this.action = null; return false; }"), 'too tired: said, no stroke');
+  assert.ok(ui.includes("b.title === 'How this works' ? (b.classList.contains('on') ? 'help-on' : 'help') : 'howto'") && ui.includes("hp ? '?' : 'How to make it'"), 'a guest\'s help box has its ? to put it away');
+});
 await test('Build 749: a jockey hired for a horse already entered; the race controls in Farm 101', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)); s.money = 1e6; s.lifetime = 1e6; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440;
   const h = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 1 } }; (s.market || (s.market = {})).parked = [{ h, x: 10, y: 10 }]; const M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square';
@@ -6022,7 +6043,7 @@ await test('Build 701: the races past midnight are the evening\'s; a cancel take
   const m = t.money; assert.ok(C.cancelOrder(t, 0).ok); assert.equal(Math.round((t.money - m) * 100), Math.round(p2 * 100), 'cancelling the first takes back the dearer'); assert.equal(t.orders.length, 1); assert.equal(t.orders[0].price, p1, 'the cheaper one stays');
   const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), coop = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("'Pie', 'Brewery', 'Machines']") && ui.includes("'Land', 'Christmas', 'Bank']"), 'the groups listed'); assert.ok(ui.includes("item.id === 'stable' ? stableSprite(1) : item.id === 'mare' ? horseSprite(0, 0, 'mare')"), 'horse pictures');
-  assert.ok(game.includes('if (r && r.ok === false) { if (r.msg) this.ui.toastRes(r); return; }'), 'a refused door'); assert.ok(game.includes("this.ui.toast('Get off her first: E, and she waits in the square')"), 'a guest on horseback');
+  assert.ok(game.includes("if (r && r.ok === false) { this.guest?.link?.send({ t: 'stairsNo' }); if (r.msg) this.ui.toastRes(r); return; }"), 'a refused door');   /* 750: and the guest told at once */ assert.ok(game.includes("this.ui.toast('Get off her first: E, and she waits in the square')"), 'a guest on horseback');
   const Q = CONFIG.food.quirks; assert.ok(Q.hicRun[0] >= 3 && Q.hicGap < 1, 'hiccups in runs'); assert.ok(game.includes('if (s.riding?.h && !s.forklift?.mounted) frame = 0;'), 'the rider sits still');
   assert.ok(coop.includes("l.send({ t: 'fx', k, o, place })") && coop.includes("this.game.applyFx(m.k, m.o)") && game.includes("this.fx('tend', { x: a.x, y: a.y, need: r.need })"), 'the effects shared');
 });
@@ -6112,7 +6133,7 @@ await test('Build 691: the horse\'s swish, autumn leaves, the flock, lit windows
 });
 await test('Build 690: the day\'s wind, swaying crowns, leaning crops, chimney smoke, dust off dry ground', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  for (const k of ['wind(now) { const s = this.state, wx = S.weatherToday(s)', 'this.windNow = this.wind(now);', 'sw = Math.round(Math.sin(now / 950 + x * 1.3 + y * 0.7) * this.windNow * 1.7) * u;', 'const lean = typeof stage === \'number\' && stage >= 2', '/* Build 690: chimney smoke */', '/* Build 690: dust off dry ground */', '/* Build 690: the step\'s dust, drawn just behind you */']) assert.ok(gm.includes(k), k);
+  for (const k of ['wind(now) { const s = this.state, wx = S.weatherToday(s)', 'this.windNow = this.wind(now);', 'sw = Math.round(Math.sin(now / 1400 + x * 1.3 + y * 0.7) * (0.75 + this.windNow * 1.4)) * u;', 'const lean = typeof stage === \'number\' && stage >= 2', '/* Build 690: chimney smoke */', '/* Build 690: dust off dry ground */', '/* Build 690: the step\'s dust, drawn just behind you */']) assert.ok(gm.includes(k), k);
   assert.ok(!sp.includes("P.rect(66, -1, 1, 1, '#ddd');"), 'the painted smoke pixel gone');
   const G = { state: { weather: null, minutes: 3 * 1440 }, wind: null }; const src = gm.slice(gm.indexOf('wind(now) {'), gm.indexOf('drawWalk(now) {')); assert.ok(src.length < 900, 'the wind is one small function');
 });
@@ -6245,7 +6266,7 @@ await test('Build 666: a horse is ridden to the market and waits in the square; 
   assert.ok(game.includes("kind: 'phorse', k,") && game.includes("case 'phorse': { const r = S.mountParked(s, o.k);") && game.includes("this.pushParkedHorses(ctx, s, cx, cy, drawables);   // Build 666"), 'a horse left in the square: drawn, clicked, got on');
   assert.ok(game.includes("if (this.state.riding && this.state.market?.at) { const s0 = this.state, r = S.dismountHorse(s0);"), 'a door at the square parks her'); assert.ok(game.includes("`Put ${S.horseName(s, s.riding.h)} in (${n} / ${HR.perStable})`") && game.includes("s.riding ? S.stableHorse(s, o.x, o.y)"), 'the stable while riding');   /* 703: a click puts her in */
   assert.ok(game.includes("if ((it?.kind === 'feeder' && !this.hit) || mt?.obj?.kind === 'feeder') {") && game.includes("for (const k of ['coop', 'barn', 'stable']) for (const q of S.objTiles(s, k))"), 'the feeder\'s reach and its sheds');
-  assert.ok(coop.includes("((C ? C.player?.ride : g.state.riding) ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes)"), 'the co-op walk trots'); assert.ok(ui.includes("'Your horses · in the square'"));
+  assert.ok(coop.includes("((C ? C.player?.ride : g.state.riding) ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes / S.roadPace(g.state))"), 'the co-op walk trots'); assert.ok(ui.includes("'Your horses · in the square'"));
   const s = newFarm(41), W = s.world; MK.ensureMarket(s); const h = { look: 1, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } };
   s.riding = { h, from: null }; assert.ok(MK.depart(s, 'market').ok, 'the road takes a rider'); s.market.at = true; s.market.room = 'square'; s.player.x = 8; s.player.y = 9;
   let r = S.dismountHorse(s); assert.ok(r.ok, r.msg); assert.equal(s.market.parked.length, 1); assert.ok(!s.riding); assert.equal(RA.entrants(s)[0].h, h); assert.equal(RA.entrant(s, RA.entrants(s)[0].i).h, h, 'found by her tag');
@@ -6541,7 +6562,7 @@ await test('Build 633: seeds in the compost; the hoe says why the yard takes no 
 await test('Build 632: the catalogue: the tree\'s icon, the slower order and cancel, the guest\'s how-to button', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(ui.includes("else if (item.kind === 'xmastree') src = xmasTreeIcon();") && ui.includes('import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon }'), 'the tree in the icon chain');   /* 644 */
-  assert.ok(ui.includes("const b = el('button', 'text', 'How to make it'); b.id = 'panel-how';") && css.includes('#panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; }'), 'the text button');
+  assert.ok((ui.includes("const b = el('button', 'text', 'How to make it'); b.id = 'panel-how';") || ui.includes("hp ? '?' : 'How to make it'")) && css.includes('#panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; }'), 'the text button');
   assert.ok(ui.includes('setTimeout(() => { fl.remove(); this.refresh(); }, 900);') && ui.includes("r.classList.add('fade-out'); setTimeout(() => { this.toastRes(res); this.refresh(); }, 260);") && css.includes('.cat-row.bought { animation: bought .9s ease-out; }') && css.includes('.cat-row.fade-out { animation: catfade .26s ease-in forwards; }'), 'the order and the cancel take their time');
 });
 await test('Build 631: the sheds\' figure in Stats, General, not on the HUD', async () => {
@@ -6552,7 +6573,7 @@ await test('Build 631: the sheds\' figure in Stats, General, not on the HUD', as
 await test('Build 630: the crop card folded: the essentials, the rest behind I', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('const more = this.helpOpen, folded = !!tile.crop && !tile.crop.dead;') && ui.includes("${more ? 'I: less' : folded ? 'I: more' : 'I: how it works'}"), 'the fold and its label');
-  for (const k of ["if (tile.t === 'grass' && tile.tilled && (!folded || more)) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more && n > g.count + 0.05)', 'if (more && !c.unknown && c.ch > 0)', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && (!folded || more))']) assert.ok(ui.includes(k), k);
+  for (const k of ["if (tile.t === 'grass' && tile.tilled) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more && n > g.count + 0.05)', 'if (more && !c.unknown && c.ch > 0)', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && (!folded || more))']) assert.ok(ui.includes(k), k);
   assert.ok(ui.includes('if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div>`;'), 'bed earns stays on the short card');
 });
 await test('Build 629: vines: the stem up the stake, a leaf at every node, the produce hung on the stem', async () => {

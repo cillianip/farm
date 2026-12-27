@@ -58,7 +58,7 @@ export function panelSnapshot(root) {
   cc.forEach((c, i) => { let u = ''; try { u = cv[i].toDataURL(); } catch {} if (!seen.has(u)) { seen.set(u, pics.length); pics.push(u); } c.dataset.pic = seen.get(u); });
   const ia = body.querySelectorAll('input, select, textarea'), ib = copy.querySelectorAll('input, select, textarea');
   ib.forEach((x, i) => { if (x.type === 'checkbox' || x.type === 'radio') { if (ia[i].checked) x.setAttribute('checked', ''); else x.removeAttribute('checked'); } else if (x.tagName === 'TEXTAREA') x.textContent = ia[i].value; else x.setAttribute('value', ia[i].value); });
-  return { title: root.querySelector('#panel-title').textContent, key: root.querySelector('#panel-box').dataset.key || '', html: copy.innerHTML, pics, how: !!root.querySelector('#panel-how') };
+  return { title: root.querySelector('#panel-title').textContent, key: root.querySelector('#panel-box').dataset.key || '', html: copy.innerHTML, pics, how: (b => !b ? false : b.title === 'How this works' ? (b.classList.contains('on') ? 'help-on' : 'help') : 'howto')(root.querySelector('#panel-how')) };   /* Build 751: which button it is */
 }
 // where an element sits under the panel body, as child indexes, and back
 const pathTo = (body, e) => { const p = []; while (e && e !== body) { const par = e.parentElement; if (!par) return null; p.unshift([...par.children].indexOf(e)); e = par; } return e === body ? p : null; };
@@ -199,13 +199,13 @@ export class UI {
     if (info.sub) html += `<div class="pc-sub">${esc(info.sub)}</div>`;
     if (info.help) html += this.helpOpen ? `<div class="pc-help"><div class="pc-help-head">How it works</div>${esc(info.help)}</div>` : '';
     for (const p of info.parts || []) html += `<div class="pc-part"><div class="pc-part-head">${esc(p.head)}</div><div class="pc-sub">${esc(p.text)}</div></div>`;   // Build 168: a section a machine
-    if (tile.t === 'grass' && tile.tilled && (!folded || more)) {
+    if (tile.t === 'grass' && tile.tilled) {   /* Build 750: the moisture always (Cillian: without I); the water's cleanness and the fertiliser stay folded */
       const m = Math.round(S.moistureOf(tile)), st = S.moistureState(tile);
       const col = { dry: '#c98a3c', moist: '#7fb04a', wet: '#3f8fd6', soggy: '#5a4ea8' }[st];
       const note = { dry: 'Too dry to grow. Water it.', moist: 'Growing slowly. A little more water.', wet: 'Just right.', soggy: 'Waterlogged: roots can\'t breathe.' }[st];
       html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${S.litres(m).toFixed(2)} of ${CONFIG.soil.bedLitres} L · ${st}</span></div>${bar(m, col, [CONFIG.soil.idealMin, CONFIG.soil.idealMax])}<div class="pc-note">${note}</div>`;   // Build 406: the just-right band marked
-      if (m > 0) html += `<div class="pc-row"><span>Water in it now</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
-      if (tile.fert) html += `<div class="pc-row"><span>Fertiliser</span><span>${esc(tile.fert.name)}</span></div><div class="pc-note">${esc(fertDescribe(tile.fert))}</div>`;
+      if (m > 0 && (!folded || more)) html += `<div class="pc-row"><span>Water in it now</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
+      if (tile.fert && (!folded || more)) html += `<div class="pc-row"><span>Fertiliser</span><span>${esc(tile.fert.name)}</span></div><div class="pc-note">${esc(fertDescribe(tile.fert))}</div>`;
     }
     if (tile.crop) {
       const c = tile.crop, sp = s.species[c.speciesId], g = sp.genome, stage = S.cropStage(c);
@@ -1222,7 +1222,7 @@ export class UI {
   showRemote(m) {
     const fresh = !this.openPanel?.remote || this.openPanel.title !== m.title;
     $('panel-title').textContent = m.title; $('panel-box').dataset.key = m.key || ''; document.getElementById('panel-how')?.remove();
-    if (m.how) { const b = el('button', 'text', 'How to make it'); b.id = 'panel-how';   /* Build 632: a text button, not the ? square */ b.onclick = () => this.game.coop.uiEvent({ type: 'how' }); $('panel-head').insertBefore(b, $('panel-close')); }   // Build 290: a kitchen station's how-to, for a guest too
+    if (m.how) { const hp = /^help/.test(m.how), b = el('button', hp ? (m.how === 'help-on' ? 'on' : null) : 'text', hp ? '?' : 'How to make it'); if (hp) b.title = 'How this works'; b.id = 'panel-how';   /* Build 751: the help box's ? as on the host, so it can be put away */   /* Build 632: a text button, not the ? square */ b.onclick = () => this.game.coop.uiEvent({ type: 'how' }); $('panel-head').insertBefore(b, $('panel-close')); }   // Build 290: a kitchen station's how-to, for a guest too
     const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName);
     if (typing && !fresh) return;   // not while they type: the next copy brings it
     const sc = body.scrollTop;
@@ -1233,6 +1233,7 @@ export class UI {
       else body.innerHTML = m.html;
     }
     body.scrollTop = sc;
+    if (this.minePath && performance.now() - (this.mineAt || 0) < 1500) { const mine = pathFrom(body, this.minePath); if (mine && mine.tagName === 'INPUT' && mine.type === 'range') mine.value = this.mineVal; }   // Build 751: a slider you moved in the last moment and a half keeps your value: copies sent while you dragged arrive after it
     const cache = this.picCache || (this.picCache = new Map()); if (cache.size > 400) cache.clear();   // Build 290: pictures kept, so a panel sent again draws at once (no blink)
     const imgs = (m.pics || []).map(u => { let im = cache.get(u); if (!im) { im = new Image(); im.src = u; cache.set(u, im); } return im; });
     body.querySelectorAll('canvas[data-pic]').forEach(c => { const im = imgs[+c.dataset.pic]; if (!im) return; const put = () => { if (!c.isConnected) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }; if (im.complete && im.naturalWidth) put(); else im.addEventListener('load', put, { once: true }); });   // Build 478: a picture still loading draws when it lands, on whichever copy is up
@@ -1247,7 +1248,7 @@ export class UI {
     body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (dragged) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
     body.addEventListener('contextmenu', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); send('contextmenu', e.target); }, true);   // right-click moves one
     body.addEventListener('change', e => { if (this.openPanel?.remote) send('change', e.target, e.target.type === 'checkbox' || e.target.type === 'radio' ? e.target.checked : e.target.value); }, true);
-    body.addEventListener('input', e => { if (this.openPanel?.remote) send('input', e.target, e.target.value); }, true);
+    body.addEventListener('input', e => { if (!this.openPanel?.remote) return; send('input', e.target, e.target.value); this.mineAt = performance.now(); this.minePath = pathTo(body, e.target); this.mineVal = e.target.value; }, true);   /* Build 751: what you just set, kept over late copies */
     // Build 290: hovering: what is under the cursor goes to the host, whose card (and details box) come back
     let over = '', hold = null, drag = null, dragged = false;
     const hoverTo = e => { const p = e ? pathTo(body, e) : null, k = p ? p.join('.') : ''; if (k === over) return; over = k; this.game.coop.uiEvent({ type: 'hover', path: p, help: !!this.helpOpen }); };

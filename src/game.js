@@ -828,7 +828,7 @@ export class Game {
     if (s.cave) { const K = s.cave, x = K.site.x, y = K.site.y; out.push({ kind: K.open ? 'hatch' : 'cavesite', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16, y * 16 - 4, 16, 20], label: K.open ? 'Down to the ageing cave' : `The ageing cave: ready on day ${K.ready}` }); }   // Build 435
     const W = B.well;
     out.push({ kind: 'well', near: W, rect: [W.x * 16 - 4, (W.y + 1) * 16 - 32, 24, 32], label: it?.tool === 'can' ? (s.can.water >= s.can.capacity ? 'The can is full' : 'Draw water (brackish)') : !it ? 'Drink (brackish)' : 'Hold the can to draw water' });   // Build 349
-    for (const [key, tool, name] of [['rackHoe', 'hoe', 'hoe'], ['rackCan', 'can', 'watering can']]) { if (s.carrying === key) continue; const R = { ...S.objectPos(s, key), w: 1, h: 1 }; out.push({ kind: key, near: R, rect: [R.x * 16 + 2, (R.y + 1) * 16 - 20, 12, 20], label: (it?.kind === 'tool' && it.tool === tool && !s.rack[tool] ? `Hang up the ${name}` : s.rack[tool] ? `Take the ${name}` : 'Empty rack') + '  (hold: pick up)' }); }
+    for (const [key, tool, name] of [['rackHoe', 'hoe', 'hoe'], ['rackCan', 'can', 'watering can']]) { if (s.carrying === key) continue; const R = { ...S.objectPos(s, key), w: 1, h: 1 }; out.push({ kind: key, near: R, rect: [R.x * 16 + 2, (R.y + 1) * 16 - 20, 12, 20], label: (() => { const on = S.rackHold(s)[key], nm = t => t === 'can' ? 'watering can' : 'hoe'; return (it?.kind === 'tool' && !on ? `Hang up the ${nm(it.tool)}` : on ? `Take the ${nm(on)}` : 'Empty rack') + '  (hold: pick up)'; })() }); }   /* Build 751: either rack, either tool */
     for (const SR of S.allRacks(s)) { const rack = SR.rack, ready = S.seedRackReady(s, rack);   // Build 195: every rack; one bought after lifts with the hoe
       out.push({ kind: 'seedrack', x: SR.x, y: SR.y, unit: rack, extra: !SR.main, near: { x: SR.x, y: SR.y, w: 1, h: 1 }, rect: [SR.x * 16 + 1, (SR.y + 1) * 16 - 26 + 2, 14, 24], label: (ready ? 'Take the seeds' : it?.kind === 'crop' ? (rack.trays.some(t => !t.item) ? 'Dry it for seeds' : 'Trays busy') : S.activeTray(s, rack) ? 'Drying: take it back' : 'Needs a crop') + '  (E: open, hold: pick up)' }); }   /* 618 */
     const Cr = B.crate, full = S.crateCount(s) >= s.crate.capacity, parcels = s.parcels?.length || 0;
@@ -943,7 +943,7 @@ export class Game {
     if (o.near && !this.near(o.near, o.kind === 'roadsign' ? (s.truck ? 4.6 : 3.2) : 1.8)) { this.ui.toast(o.kind === 'courseGate' ? 'Walk up to the door at the bottom of the front and in: the race is watched from the stand inside' : 'Walk closer'); return true; }   /* Build 545: the course says where */   // the market sign is tall: in reach from the bay too
     switch (o.kind) {
       case 'house': { if (S.hourOf(s) < 18 && S.hourOf(s) >= CONFIG.time.wakeHour) this.ui.toast('Too early to sleep. Come back after 6pm.'); else this.goToSleep(); return true; }
-      case 'rackHoe': case 'rackCan': { const tool = o.kind === 'rackHoe' ? 'hoe' : 'can'; const r = it?.kind === 'tool' && it.tool === tool ? S.returnTool(s, tool, this.selected) : S.takeTool(s, tool); this.ui.toastRes(r); return true; }
+      case 'rackHoe': case 'rackCan': { const r = it?.kind === 'tool' && !S.rackHold(s)[o.kind] ? S.hangToolOn(s, o.kind, this.selected) : S.takeToolFrom(s, o.kind); this.ui.toastRes(r); return true; }   // Build 751: either rack takes either tool
       case 'well': {
         if (!it) { this.startAction('drink', tx, ty, CONFIG.actions.drinkSeconds); return true; }
         if (it.tool !== 'can') { this.ui.toast('Hold the watering can to draw water, or empty hands to drink'); return true; }
@@ -1101,6 +1101,8 @@ export class Game {
   mouseOnPlayer() { const r = this.playerRect(); return this.mouse.x >= r.x + 8 && this.mouse.x < r.x + r.w - 8 && this.mouse.y >= r.y && this.mouse.y < r.y + r.h; }
   near(b, d) { const p = this.state.player; const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h); return Math.hypot(p.x - cx, p.y - cy) < d; }
   startAction(type, x, y, dur) {
+    { const E = CONFIG.energy, need = { hoe: E.hoe, water: E.water, plant: E.plant, pull: E.harvest, clear: E.clear, flatten: E.clear, wither: E.clear, drain: E.clear, tend: CONFIG.tend.energy }[type];   /* Build 751: too tired: said now, no stroke first */
+      if (need != null && this.state.energy < need * S.workMul(this.state)) { const now = performance.now(); if (!(this.tiredSaid > now - 1500)) { this.tiredSaid = now; this.ui.toast('Too tired: eat something or sleep to get your energy back', 'warn'); } this.action = null; return false; } }
     this.facePoint(x + 0.5, y + 0.5); this.action = { type, x, y, t: 0, dur: dur * S.actionFactor(this.state), slot: this.selected };
     { const p = ACTION_PERIOD[type]; if (p) { this.action.period = p; this.action.nextSound = p; } }   // the sound keeps time with the animation: a stroke every period until it is done
     this.sound.play(ACTION_SOUND[type]);
@@ -1191,8 +1193,7 @@ export class Game {
       if (!o) return { title: 'Your ice cream store', sub: t.kfloor ? 'The work floor: set ice cream machines, freezers and fridges here. The store is on the mains: no line needed.' : t.t === 'shopdoor' ? 'Out to the market.' : 'Where customers wait at the counter.' }; }
     if (w.warehouse && (inWarehouse(x, y) || (w.coldroom && inColdRoom(x, y)))) return this.warehouseInfo(x, y, t, plain);   // Build 398 (403: and the cold room)
     if (t.t === 'house') return { title: 'Farmhouse', sub: 'Your home.' };
-    if (t.t === 'rackHoe') return { title: 'Tool rack', sub: this.state.rack.hoe ? 'A hoe. Click to take it.' : 'Empty.' };
-    if (t.t === 'rackCan') return { title: 'Tool rack', sub: this.state.rack.can ? 'A watering can. Click to take it.' : 'Empty.' };
+    if (t.t === 'rackHoe' || t.t === 'rackCan') { const on = S.rackHold(this.state)[t.t]; return { title: 'Tool rack', sub: on ? `A ${on === 'can' ? 'watering can' : 'hoe'}. Click to take it.` : 'Empty: either tool hangs here.' }; }
     if (t.t === 'pond') { const st = this.state, P = S.pondAt(st, x, y); if (!P) return { title: 'Pond' }; const Wt = S.pondWater(st, P), ins = S.pondInlets(st, P), fedN = ins.filter(q => q.fed).length, dr = S.pondDrains(st, P).length, FC = CONFIG.fish;   // Build 717 (718: its water)
       const sub = Wt.litres < 1 ? `${Wt.n} tiles · dry` : `${Wt.litres.toLocaleString()} / ${Wt.cap.toLocaleString()} L · clarity ${Wt.clarity}, ${S.clarityWord(Wt.clarity)}`;
       const loopN = ins.filter(q => q.fed && q.loop).length, cleanN = ins.filter(q => q.fed && q.loop && q.clean).length;   /* 719: water come round from a drain */
@@ -1956,7 +1957,7 @@ export class Game {
         }
       }
       { const dc = !tree && !t.kfloor && !(w.warehouse && (inWarehouse(x, y) || (w.coldroom && inColdRoom(x, y)) || (whDockAt(x, y) && S.whDockOn(s, whDockAt(x, y))))) && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
-      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => { const im = seasonal(se => treeSprite(t.v, se), look), u = CONFIG.scale, X = sx - 2 * u + t.jx * u, Y = sy - T + t.jy * u, sw = Math.round(Math.sin(now / 950 + x * 1.3 + y * 0.7) * this.windNow * 1.7) * u;   /* Build 690: the crown sways with the wind, the trunk stays */
+      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => { const im = seasonal(se => treeSprite(t.v, se), look), u = CONFIG.scale, X = sx - 2 * u + t.jx * u, Y = sy - T + t.jy * u, sw = Math.round(Math.sin(now / 1400 + x * 1.3 + y * 0.7) * (0.75 + this.windNow * 1.4)) * u;   /* Build 750: never still: a slow pixel each way on a calm day, more in a wind */   /* Build 690: the crown sways with the wind, the trunk stays */
         if (!sw) ctx.drawImage(im, X, Y, 20 * u, 32 * u); else { ctx.drawImage(im, 0, 0, 20, 21, X + sw, Y, 20 * u, 21 * u); ctx.drawImage(im, 0, 21, 20, 11, X, Y + 21 * u, 20 * u, 11 * u); } } });
       if (tree && autumn && (x * 7 + y * 13) % 9 === 0) leafTrees.push([x, y]);
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
@@ -2089,7 +2090,7 @@ export class Game {
         const k = now / 1000 + i * 2.3, bx = (25.5 + i * 3.2 + Math.sin(k * 0.45) * 1.6) * T, by = (18.6 + (i % 2) * 2.1 + Math.sin(k * 0.8 + i) * 0.7) * T, col = ['#f6c453', '#ffffff', '#f2a7c3'][i];
         drawables.push({ y: 40, draw: () => ctx.drawImage(butterflySprite(Math.floor(now / 140 + i) % 2, col), Math.round(bx - cx), Math.round(by - cy), 5 * u, 4 * u) });
       } }
-    for (const [key, tool] of [['rackHoe', 'hoe'], ['rackCan', 'can']]) { if (s.carrying === key) continue; const R = S.objectPos(s, key); drawables.push({ y: R.y + 1, draw: () => ctx.drawImage(rackSprite(tool, s.rack[tool]), R.x * T - cx, (R.y + 1) * T - cy - 24 * CONFIG.scale, T, 24 * CONFIG.scale) }); }
+    for (const [key, tool] of [['rackHoe', 'hoe'], ['rackCan', 'can']]) { if (s.carrying === key) continue; const R = S.objectPos(s, key); const on = S.rackHold(s)[key]; drawables.push({ y: R.y + 1, draw: () => ctx.drawImage(rackSprite(on || tool, !!on), R.x * T - cx, (R.y + 1) * T - cy - 24 * CONFIG.scale, T, 24 * CONFIG.scale) }); }
     const Wl = BUILDINGS.well, Sg = BUILDINGS.sign;
     drawables.push({ y: Sg.y + 1, draw: () => ctx.drawImage(signSprite(this.flag), Sg.x * T - cx - 10 * CONFIG.scale, (Sg.y + 1) * T - cy - 24 * CONFIG.scale + 2 * CONFIG.scale, 36 * CONFIG.scale, 24 * CONFIG.scale) });
     for (const tb of S.loadBays(s)) { const TK = S.truckOf(s, tb), drive = this.truckDrive(s, tb);   // Build 373: the freight vehicle drawn as the trucks are   // Build 218: off down the road on the midday run, and back; Build 219: each truck in its lane
@@ -2150,15 +2151,15 @@ export class Game {
     if (s.truck && s.parcels?.length) { const Sg = BUILDINGS.sign, u = CONFIG.scale; drawables.push({ y: Sg.y + 1.02, draw: () => ctx.drawImage(parcelSprite(), Sg.x * T - cx + 2 * u, (Sg.y + 1) * T - cy - 10 * u + Math.round(Math.sin(now / 300)) * u, 12 * u, 10 * u) }); }   // parcels wait at the foot of the sign once the crate is gone
     if (!s.truck) drawables.push({ y: Cr.y + 1, draw: () => {
       const u = CONFIG.scale, ox = Cr.x * T - cx - 2 * u, oy = (Cr.y + 1) * T - cy - 18 * u + 2 * u;
-      const cs = crateSprite(0);
-      ctx.drawImage(cs, ox, oy, 20 * u, 18 * u);
-      // what is inside sits in the hole: clipped to the opening, then the front boards are drawn back over it
-      ctx.save(); ctx.beginPath(); ctx.rect(ox + 3 * u, oy - 6 * u, 14 * u, 11 * u); ctx.clip();
-      const kinds = s.crate.items.slice(0, 6);
-      kinds.forEach((it, i) => { const sp = s.species[it.species]; if (!sp) return; const col = i % 3, row = Math.floor(i / 3); ctx.drawImage(produceSprite(sp, true, !!it.u), ox + (3 + col * 4) * u, oy + (crateLevel === 2 ? 0 : 2) * u - row * 2 * u, 6 * u, 6 * u); });
-      if (s.parcels?.length) ctx.drawImage(parcelSprite(), ox + 4 * u, oy - 2 * u + Math.round(Math.sin(now / 300)) * u, 12 * u, 10 * u);
+      const cs = crateSprite(0), oy2 = oy + (18 - cs.height) * u;   /* Build 750: at its own size (it was stretched to 18 tall, so what was in it sat on the front rim: Cillian) */
+      ctx.drawImage(cs, ox, oy2, 20 * u, cs.height * u);
+      // what is inside sits in the dark opening, the back row higher, the front rim drawn back over their feet
+      ctx.save(); ctx.beginPath(); ctx.rect(ox + 2 * u, oy2 - 8 * u, 16 * u, 12 * u); ctx.clip();
+      const kinds = s.crate.items.slice(0, 6), lift = crateLevel === 2 ? u : 0;
+      for (const row of [1, 0]) kinds.forEach((it, i) => { if (Math.floor(i / 3) !== row) return; const sp = s.species[it.species]; if (!sp) return; const col = i % 3; ctx.drawImage(produceSprite(sp, true, !!it.u), ox + (3 + col * 4 + row * 2) * u, oy2 - 2 * u - lift - row * 2 * u, 6 * u, 6 * u); });
+      if (s.parcels?.length) ctx.drawImage(parcelSprite(), ox + 4 * u, oy2 - 5 * u + Math.round(Math.sin(now / 300)) * u, 12 * u, 10 * u);
       ctx.restore();
-      ctx.drawImage(cs, 0, 5, 20, 13, ox, oy + 5 * u, 20 * u, 13 * u);
+      ctx.drawImage(cs, 0, 4, 20, cs.height - 4, ox, oy2 + 4 * u, 20 * u, (cs.height - 4) * u);
     } });
     this.drawSnow(ctx, cx, cy, now);   // Build 644
     if (this.splat) { ctx.globalAlpha = Math.min(1, 2.5 - this.splat.t); ctx.drawImage(splatSprite(), this.splat.x * T - cx + T / 4, this.splat.y * T - cy + T / 4, T / 2, T / 2); ctx.globalAlpha = 1; }
@@ -2406,7 +2407,7 @@ export class Game {
   pushPlayer(ctx, s, cx, cy, now, drawables) { const n0 = drawables.length, r = this.pushPlayer0(ctx, s, cx, cy, now, drawables); this.quirkPlayer(ctx, s, now, drawables, n0, r); return r; }
   quirkPlayer(ctx, s, now, drawables, n0, { p, px, py }) {
     if (this.title || this.hidePlayer || !p) return; const u = CONFIG.scale, f = k => S.fx(s, k) > 0;
-    const sx = f('pucker') ? Math.round(Math.sin(now / 25) * u) : 0, sy = this.hicAt && now - this.hicAt < 260 ? -Math.round(Math.sin((now - this.hicAt) / 260 * Math.PI) * 4) * u : 0;   /* 701: a hop, up and down */
+    const sx = f('pucker') ? Math.round(Math.sin(now / 25) * u) : 0, sy = this.hicAt && now - this.hicAt < 260 ? -Math.round(Math.sin((now - this.hicAt) / 260 * Math.PI) * 6) * u : 0;   /* 701: a hop, up and down */
     if (sx || sy) for (let i = n0; i < drawables.length; i++) { const d = drawables[i]; if (d.y >= 1e9) continue; const draw = d.draw; d.draw = () => { ctx.save(); ctx.translate(sx, sy); draw(); ctx.restore(); }; }
     const cxp = px + T / 2 + sx, top = py + sy, side = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0;
     if (f('tears')) drawables.push({ y: p.y + 0.001, draw: () => { ctx.fillStyle = '#6fb6f0'; for (const e of [-1, 1]) { const t = ((now / 700) + (e > 0 ? 0.5 : 0)) % 1; ctx.fillRect(Math.round(cxp + e * 3 * u), Math.round(top + 8 * u + t * 9 * u), u, 2 * u); } } });
@@ -2831,6 +2832,7 @@ export class Game {
   travelTo(dest) {
     if (this.travelling || this.sleeping) return;
     const s = this.state, chk = M.depart(s, dest); if (!chk.ok) { this.ui.toastRes(chk); return; }
+    { const pace = S.roadPace(s); if (pace < 0.999) this.ui.toast(`A heavy load: the road takes ${Math.round(CONFIG.market.travelMinutes / pace)} minutes, not ${CONFIG.market.travelMinutes}`); }   // Build 751
     if (this.coop?.together) return this.coop.walk(dest);   // Build 289: in co-op the hour's walk is walked: the clock is everyone's
     this.travelling = true; this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; s.player.sit = null;
     this.trip = { t: 0, dest, moved: false };
@@ -3216,6 +3218,7 @@ export class Game {
     if (this.guest) return;
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.coop?.visiting && (this.state.riding || this.coop.self?.ride) && this.state.market?.at) { this.ui.toast('Get off her first: E, and she waits in the square'); return; }   // Build 701 (Cillian: into the racecourse on horseback, a guest was stuck in the middle of the square)
+    if (this.coop?.visiting) { const no = this.doorNo(dir); if (no) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(no, 'warn'); } return; } }   /* Build 750: a guest is turned away before the walk, not after it in the dark (Cillian: the cellar and the fish market) */
     if (this.coop?.visiting) { const p = this.state.player; this.ui.hideHover(); this.ui.closePanel(); p.sit = null; this.keys.clear(); this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, start: { x: p.x, y: p.y }, to: this.stairsDoor(dir), done: false, remote: true }; this.sound.play('move'); return; }   // Build 289: the host takes a guest through the door   // Build 343: the guest walks into it on their own screen first; the host is asked in the dark
     if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir)) && !(this.state.carrying === 'thing' && S.isCask(this.state.carriedThing) && /^cave/.test(dir)) && !(this.state.carrying === 'thing' && this.state.carriedThing?.kind === 'tub' && /^fish/.test(dir))) { this.ui.toast(/^fish/.test(dir) ? 'Only a tub of fish comes in: put that down first' : 'Put down what you carry first'); return; }   /* 729: a tub of fish into the fish market */   /* 657: a cask goes up and down the cave's steps in your arms */
     if (this.state.barrow?.held && this.state.market?.at) { this.state.barrow.held = false; this.state.barrow.doorDrop = true; }   // Build 331: the barrow waits in the square (708: the door took it, so it still comes home with you)
@@ -3227,6 +3230,16 @@ export class Game {
     this.ui.hideHover(); this.ui.closePanel(); this.action = null; this.press = null; p.sit = null; this.keys.clear();
     this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, to: door, done: false }; this.sound.play('move');
     if (dir === 'courseIn') { const s = this.state, told = s.told = s.told || {}; if ((told.standWay || 0) < 3) { told.standWay = (told.standWay || 0) + 1; this.stairs.msg = 'The stand is up through the open doorway between the counters: walk into it, then sit by a row to watch'; } }   // Build 509: the way to the stand, said the first three visits
+  }
+  // Build 750: why a door turns you away, or null; asked before the walk, on a guest's screen as on the host's
+  doorNo(dir) {
+    const s = this.state, c = s.carrying, t = s.carriedThing;
+    if (c && !(c === 'birds' && /^butcher/.test(dir)) && !(c === 'thing' && S.isCask(t) && /^cave/.test(dir)) && !(c === 'thing' && t?.kind === 'tub' && /^fish/.test(dir))) return /^fish/.test(dir) ? 'Only a tub of fish comes in: put that down first' : 'Put down what you carry first';
+    if (dir === 'down' && CZ.repBarred(s, 'cellar')) return CZ.barredWords('cellar');
+    if (dir === 'down' && !S.cellarOpen(s)) return S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, s);
+    if (dir === 'hallIn' && !S.exchangeOpen(s)) return S.lockWords('The Exchange', CONFIG.unlocks.exchange, s);
+    if (dir === 'fishIn' && !S.fishOpen(s)) return 'The fish market is for fish farmers: it opens to you with the Fish group';
+    return null;
   }
   // where a door's walk-in ends, for each way through
   stairsDoor(dir) {
@@ -3251,8 +3264,8 @@ export class Game {
     if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir))) return this.ui.toast('Put down what you carry first');
     if (this.state.barrow?.held) { this.state.barrow.held = false; this.state.barrow.doorDrop = true; }   // Build 331: the barrow waits in the square (708: and comes home with you)
     const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;
-    if (shut) return this.ui.toast(shut);
-    const { r, to } = this.stairsChange(dir), p = this.state.player; if (r && r.ok === false) { if (r.msg) this.ui.toastRes(r); return; }   /* Build 701: a door that said no moves nobody (a guest on horseback was put down in the middle of the square) */ p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' || dir === 'butcherIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
+    if (shut) { this.guest?.link?.send({ t: 'stairsNo' }); return this.ui.toast(shut, 'warn'); }
+    const { r, to } = this.stairsChange(dir), p = this.state.player; if (r && r.ok === false) { this.guest?.link?.send({ t: 'stairsNo' }); if (r.msg) this.ui.toastRes(r); return; }   /* Build 750: and the guest's screen comes back out at once */   /* Build 701: a door that said no moves nobody (a guest on horseback was put down in the middle of the square) */ p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' || dir === 'butcherIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
   }
   updateStairs(dt) {
     const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9, DK = /^(course|terrace|paddock)/.test(st.dir) ? 0.2 : 0.7; st.t += dt;   /* Build 748: DK: into the races' lit doorways you shrink away, not into a dark shape */
@@ -3608,7 +3621,7 @@ export class Game {
     if (xm) { const F = MARKET.fountain, tx = (F.x - 2.6) * T - cx, ty = (F.y - 1) * T - cy; drawables.push({ y: F.y - 1, draw: () => ctx.drawImage(xmasTreeSprite(true, Math.floor(now / 450)), tx, ty - 54 * u, 24 * u, 54 * u) }); }   // Build 624: the square's tree, between the seed merchant and your stall, its lights always on
     for (const q of MARKET.seats) drawables.push({ y: q.y + 1, draw: () => ctx.drawImage(longBenchSprite(q.face, (q.w || 1) * 16), q.x * T - cx, (q.y + 1) * T - cy - 16 * u, (q.w || 1) * T, 16 * u) });
     for (const [i, d] of M.stallsToday(s).entries()) {   // the other stalls (Build 121: today's keepers, mostly the regulars)
-      const sx = d.x * T - cx, sy = d.y * T - cy - 12 * u, keeper = villagerSprite(d.vendor, d.back ? 'up' : 'down', 0);
+      const sx = d.x * T - cx, sy = d.y * T - cy - 12 * u, keeper = villagerSprite(d.vendor, d.back ? 'up' : 'down', 0, xm);
       // Build 135: what they really sell, set out on the counter (the compost sellers' sacks are drawn on the stall)
       const wares = d.theme === 'compost' ? [] : M.vendorOffers(s, i).filter(o => M.stockLeft(s, 'deco' + i, o) !== 0).map(o => { const k = itemKey(o.item); this.wareIcons = this.wareIcons || new Map(); if (!this.wareIcons.has(k)) this.wareIcons.set(k, itemIcon(o.item, s.species, 16)); return this.wareIcons.get(k); });   // icons made once
       const setOut = y0 => wares.forEach((im, k) => ctx.drawImage(im, sx + (3 + k * 9) * u, sy + (y0 - 8) * u, 8 * u, 8 * u));
@@ -3636,8 +3649,8 @@ export class Game {
       const sat = M.sitting(n), frame = n.phase === 'do' || n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;
       drawables.push({ y: n.y, draw: () => {
         if (!sat) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(n.x * T) - cx - 10, Math.round(n.y * T) - cy + 6, 20, 5); }
-        if (sat) ctx.drawImage(villagerSprite(n.variant, n.dir, frame), 0, 0, 16, 16, nx, ny + 4 * u, T, 16 * u);   // Build 142: sat on the bench, legs behind its back
-        else ctx.drawImage(villagerSprite(n.variant, n.dir, frame), nx, ny, T, PLAYER_H * u);
+        if (sat) ctx.drawImage(villagerSprite(n.variant, n.dir, frame, xm), 0, 0, 16, 16, nx, ny + 4 * u, T, 16 * u);   // Build 142: sat on the bench, legs behind its back
+        else ctx.drawImage(villagerSprite(n.variant, n.dir, frame, xm), nx, ny, T, PLAYER_H * u);
         if (xm) ctx.drawImage(santaHatSprite(), nx + 4 * u, ny + (sat ? 5 : 1) * u, 8 * u, 6 * u);   // Build 624: a red hat on every shopper
         if (n.bubble) {   // what they think: the thing they bought, what they wanted, or nothing
           const bx = nx + 10 * u, by = ny - 12 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - u, by - u, 12 * u, 12 * u); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, 10 * u, 10 * u); ctx.fillRect(bx + 2 * u, by + 10 * u, 2 * u, u);

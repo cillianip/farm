@@ -239,7 +239,7 @@ export const PLACES = {
 const HEADS = {
   barley: [['m.m.m', 'm.m.m', 'm.l.m', '.lmd.', '.lmd.', '.lmd.', '..d..', '..g..'], 2],
   oats: [['..d..', '.d.d.', 'l.d.l', 'm.d.m', '.dd..', 'l.dd.', 'm.d.l', '..g.m'], 2],
-  rice: [['.gg...', 'g..g..', 'g...l.', 'g...ml', 'g...lm', 'g....l', 'g...m.', 'g.....'], 0],
+  rice: [['..gg...', '.g..gd.', '.g..dsd', '.g.dsmd', '.g.sdsd', '.g.dsd.', '.g..dd.', '.g.....'], 1],   // Build 750: the stalk arching over and a full golden head hanging off it, in the deeper tones (Cillian: the thin pale streak read as '!')
 };
 const LEAFY = ['.....dd.....', '....dlld....', '.dd.dlmd.dd.', 'dlld.dmd.dld', 'dlmmd.d.dlmd', '.dmmdg.gdmd.', '..ddmdgdmd..', '....ddgdd...', '.....ggg....', '......g.....'];
 const habitHead = g => g.family !== 'grain' ? null : (g.habit || 0) >= 0.8 ? HEADS.rice : (g.habit || 0) >= 0.5 ? HEADS.oats : (g.habit || 0) >= 0.2 ? HEADS.barley : null;

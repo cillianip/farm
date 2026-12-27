@@ -275,6 +275,8 @@ export function fitPockets(state, inv = state.inventory) {
 }
 export const carriedCount = state => state.inventory.slots.reduce((n, it) => n + (it && it.kind !== 'tool' ? it.qty : 0), 0);
 export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
+// Build 751: the road's pace on foot with a load: heavy pockets, something in your arms, the barrow; never under 0.6 (a horse is its own pace)
+export const roadPace = state => state.riding ? 1 : Math.max(0.6, (isHeavy(state) ? CONFIG.player.heavySpeed : 1) * carryFactor(state) * (state.barrow?.held ? CONFIG.barrow.speed : 1));
 export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1) * walkMul(state); };
 export const actionFactor = state => (isTired(state) ? CONFIG.needs.tiredActionSlow : 1) * ((state.thirst ?? 100) < CONFIG.needs.weakBelow ? CONFIG.needs.thirstySlow : 1) * actMul(state);   // Build 371: thirsty, slower hands too
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
@@ -525,7 +527,7 @@ export function endDrive(state, result = {}, together = false) {
 }
 export function travel(state, dest) {
   const chk = M.depart(state, dest); if (!chk.ok) return chk;
-  const events = advance(state, (state.riding ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes) / gameMinutesPerRealSecond());   // Build 666: a trot is quicker than the walk
+  const events = advance(state, (state.riding ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes / roadPace(state)) / gameMinutesPerRealSecond());   // Build 666: a trot is quicker than the walk (751: a load slower)
   if (!events.some(e => e.type === 'sleep')) M.arrive(state, dest);
   return { ok: true, msg: '', events };
 }
@@ -704,19 +706,27 @@ export function birdDrop(state) {
 }
 export function fillCan(state, clean = 0, n = null) { const C = state.can, add = Math.max(0, Math.min(C.capacity - C.water, n ?? C.capacity)); if (add > 0) today(state).fills++; C.clean = C.water + add > 0 ? Math.round(((C.clean || 0) * C.water + clean * add) / (C.water + add) * 100) / 100 : 0; C.water += add; return { ok: true, msg: '', add }; }   // Build 349: what is in the can, and how clean (0 the well's, 1 clean)
 export function takeTool(state, tool) {
-  if (!state.rack[tool]) return fail('The rack is empty');
-  if (addItem(state.inventory, { kind: 'tool', tool, qty: 1 })) return fail('Pockets full');
-  state.rack[tool] = false;
-  return { ok: true, msg: tool === 'hoe' ? 'Took the hoe' : 'Took the watering can' };
+  const H = rackHold(state), key = H.rackHoe === tool ? 'rackHoe' : H.rackCan === tool ? 'rackCan' : null; if (!key) return fail('The rack is empty');
+  return takeToolFrom(state, key);
 }
 // Hang a tool back on its rack. Tool state (the can's water) lives in state, so nothing is lost.
 export function returnTool(state, tool, slotIndex) {
-  const it = state.inventory.slots[slotIndex];
-  if (!it || it.kind !== 'tool' || it.tool !== tool) return fail('');
-  if (state.rack[tool]) return fail('The rack already holds one');
-  removeFromSlot(state.inventory, slotIndex, 1);
-  state.rack[tool] = true;
-  return { ok: true, msg: tool === 'hoe' ? 'Hung up the hoe' : 'Hung up the watering can' };
+  const H = rackHold(state), key = !H[tool === 'hoe' ? 'rackHoe' : 'rackCan'] ? (tool === 'hoe' ? 'rackHoe' : 'rackCan') : !H[tool === 'hoe' ? 'rackCan' : 'rackHoe'] ? (tool === 'hoe' ? 'rackCan' : 'rackHoe') : null;
+  const it = state.inventory.slots[slotIndex]; if (!it || it.kind !== 'tool' || it.tool !== tool) return fail(''); if (!key) return fail('Both racks hold a tool already');
+  return hangToolOn(state, key, slotIndex);
+}
+// Build 751: what hangs on each rack, the hoe's rack and the can's (either takes either tool; old saves: as their booleans said)
+export const rackHold = state => state.rackHold || (state.rackHold = { rackHoe: state.rack?.hoe ? 'hoe' : null, rackCan: state.rack?.can ? 'can' : null });
+const rackSync = state => { const H = rackHold(state); state.rack = { hoe: H.rackHoe === 'hoe' || H.rackCan === 'hoe', can: H.rackHoe === 'can' || H.rackCan === 'can' }; };
+const TOOL_WORD = { hoe: 'hoe', can: 'watering can' };
+export function takeToolFrom(state, key) {
+  const H = rackHold(state), tool = H[key]; if (!tool) return fail('The rack is empty');
+  if (addItem(state.inventory, { kind: 'tool', tool, qty: 1 })) return fail('Pockets full');
+  H[key] = null; rackSync(state); return { ok: true, msg: `Took the ${TOOL_WORD[tool] || tool}` };
+}
+export function hangToolOn(state, key, slotIndex) {
+  const it = state.inventory.slots[slotIndex]; if (!it || it.kind !== 'tool' || !TOOL_WORD[it.tool]) return fail(''); const H = rackHold(state); if (H[key]) return fail(`This rack holds the ${TOOL_WORD[H[key]]}: hang it on the other one`);
+  removeFromSlot(state.inventory, slotIndex, 1); H[key] = it.tool; rackSync(state); return { ok: true, msg: `Hung up the ${TOOL_WORD[it.tool]}` };
 }
 // Drink from the well (empty hands) and eat produce: the only ways hunger and thirst come back.
 // A drink fills thirst. The little energy it gives scales with how thirsty you were, so sipping at a full bar gives nothing.
@@ -783,8 +793,7 @@ export function eat(state, slotIndex) {
 }
 export function takeTools(state) {
   let n = 0;
-  if (state.rack.hoe) { if (!addItem(state.inventory, { kind: 'tool', tool: 'hoe', qty: 1 })) { state.rack.hoe = false; n++; } }
-  if (state.rack.can) { if (!addItem(state.inventory, { kind: 'tool', tool: 'can', qty: 1 })) { state.rack.can = false; n++; } }
+  { const H = rackHold(state); for (const key of ['rackHoe', 'rackCan']) if (H[key] && !addItem(state.inventory, { kind: 'tool', tool: H[key], qty: 1 })) { H[key] = null; n++; } rackSync(state); }
   return { ok: n > 0, msg: n ? 'Took the hoe and the watering can' : 'The rack is empty' };
 }
 
