@@ -133,7 +133,7 @@ export function createState(seed = randomSeed()) {
     parcels: [], hasBench: false,
     hoe: { level: 0 }, hands: { level: 0 },       // hoe and quick-hands upgrades from the catalogue
     ledger: { today: freshDay(), yesterday: null, history: [] },   // what each day produced and where it got stuck
-    legacy385: true,   // Build 385: a new farm is priced by the new rules from the start
+    legacy385: true, legacy743: true,   // Build 385: a new farm is priced by the new rules from the start (743: the bend too)
     carrying: null,                               // key of the object held above the head, or null
   };
   return state;
@@ -329,6 +329,8 @@ export function migrate(state) {
   for (const k of ['orders', 'parcels']) if (state[k]?.some(o => o.id === 'crates2')) { state.money = Math.round(((state.money || 0) + CONFIG.truck.crates[2].price) * 100) / 100; state[k] = state[k].filter(o => o.id !== 'crates2'); }
   if (!state.legacy385) { state.legacy385 = true;   // Build 385: the generation step came down (3.5 → 2.5): each crop bred before keeps its rarity, and its children inherit it; and a harvest of more is worth more, so every crop is priced again
     for (const sp of Object.values(state.species || {})) { const g = sp.genome; if (!g) continue; const gen = g.gen || 0, lg = genRarity(gen, CONFIG.genetics.generationRarityWas) - genRarity(gen); if (lg > 0.001) g.legacy = Math.round(lg * 100) / 100; const f = makeSpecies(g, { name: sp.name }); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; } }
+  if (!state.legacy743) { state.legacy743 = true; const G = CONFIG.genetics;   /* Build 743: the bend came in to generation 6: each crop bred before keeps its price (the difference rides as legacy, and down to its children), so nothing drops at once */
+    for (const sp of Object.values(state.species || {})) { const g = sp.genome; if (!g) continue; const gen = g.gen || 0, lg = genRarity(gen, G.generationRarity, G.softFromWas, G.softSpanWas) - genRarity(gen); if (lg > 0.001) { g.legacy = Math.round(((g.legacy || 0) + lg) * 100) / 100; const f = makeSpecies(g, { name: sp.name }); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; } } }
   delete state.company;   // Build 387: how many farmers there are is the co-op's to say, while it runs
   if (state.truck4) delete state.truck4.at;   // Build 374: a drive the tab closed on ends with it: the vehicle is home (Build 376: from the station too, with its load)
   for (const list of [state.orders, state.parcels]) for (const o of list || []) { if (o.id === 'truck21' || o.id === 'truck22') o.id = 'fleet2-' + o.id[6]; else if (o.id === 'truck2' && (state.truck?.level || 0) >= 2) o.id = 'fleet2-0'; }   // Build 276: the second truck's orders had ids of their own (truck2 was also the large truck's)

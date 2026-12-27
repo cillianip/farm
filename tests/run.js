@@ -3798,8 +3798,8 @@ await test('Build 336: fences make a pen whose coops share their grass and their
 await test('Build 334: breeding bends past generation 10: each generation adds less, never nothing; crops at or under it unchanged', async () => {
   const G = await import('../src/genetics.js'), C = CONFIG.genetics, step = g => Math.pow(CONFIG.tiers.rateGrowth, G.genRarity(g + 1) - G.genRarity(g));
   for (let g = 0; g < C.softFrom; g++) assert.ok(Math.abs(G.genRarity(g + 1) - G.genRarity(g) - C.generationRarity) < 1e-9, 'full steps to ' + C.softFrom);
-  assert.ok(step(10) > 1.25 && step(20) < step(10) && step(20) > 1.08 && step(40) < step(20) && step(40) > 1.02, [step(10), step(20), step(40)].join(' '));   // Build 385: the smaller step
-  const s = newFarm(25), carrot = byName(s, 'Carrot'), deep = { ...carrot, id: 'deep', genome: { ...carrot.genome, gen: 30 }, value: 99999, rarity: 999 }, near = { ...carrot, id: 'near', genome: { ...carrot.genome, gen: 7 }, value: 123.45 };
+  assert.ok(step(8) > 1.1 && step(20) < step(8) && step(20) > 1.03 && step(40) < step(20) && step(40) > 1.01, [step(8), step(20), step(40)].join(' '));   // Build 385: the smaller step (743: the bend at 6)
+  const s = newFarm(25), carrot = byName(s, 'Carrot'), deep = { ...carrot, id: 'deep', genome: { ...carrot.genome, gen: 30 }, value: 99999, rarity: 999 }, near = { ...carrot, id: 'near', genome: { ...carrot.genome, gen: 5 }, value: 123.45 };
   s.species.deep = deep; s.species.near = near; S.migrate(s); assert.ok(s.species.deep.value < 99999); assert.equal(s.species.near.value, 123.45, 'left as it was');
 });
 await test('Build 331: the barrow in your hands goes to the market and back; one let go of stays where it is; no more caterpillars', () => {
@@ -5509,6 +5509,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 743: breeding bends from generation 6, softer: a carrot line ~$150 at 20, not ~$450; a crop bred before keeps its price, and its children start from it', async () => {
+  const G = await import('../src/genetics.js'), C = CONFIG.genetics; assert.equal(C.softFrom, 6); assert.equal(C.softSpan, 3);
+  const up = (a, b) => Math.pow(CONFIG.tiers.rateGrowth, G.genRarity(b) - G.genRarity(a)), was = (a, b) => Math.pow(CONFIG.tiers.rateGrowth, G.genRarity(b, C.generationRarity, C.softFromWas, C.softSpanWas) - G.genRarity(a, C.generationRarity, C.softFromWas, C.softSpanWas));
+  assert.ok(up(20, 30) < 1.6 && was(20, 30) > 2.5, `20 to 30 on rarity alone: now x${up(20, 30).toFixed(2)}, was x${was(20, 30).toFixed(2)}`); assert.ok(up(0, 6) === was(0, 6), 'the first six generations as before');
+  const s = newFarm(61), carrot = byName(s, 'Carrot'), g30 = { ...carrot.genome, gen: 30 }, before = G.makeSpecies(g30, {}); s.species.old = { ...before, id: 'old', name: 'Old line' }; delete s.legacy743; const v0 = s.species.old.value;
+  const { CONFIG: CF } = await import('../src/config.js'), keep = [CF.genetics.softFrom, CF.genetics.softSpan]; CF.genetics.softFrom = 10; CF.genetics.softSpan = 8; const oldValue = G.makeSpecies({ ...g30 }, {}).value; [CF.genetics.softFrom, CF.genetics.softSpan] = keep;
+  S.migrate(s); assert.ok(s.legacy743); assert.ok(Math.abs(s.species.old.value - oldValue) / oldValue < 0.01, `kept: ${s.species.old.value} vs ${oldValue} (it was priced ${v0} by the new curve)`); assert.ok(s.species.old.genome.legacy > 0);
+  const val = s.species.old.value; S.migrate(s); assert.equal(s.species.old.value, val, 'once'); assert.ok(newFarm(62).legacy743, 'a new farm starts on the new curve');
 });
 await test('Build 742: the basket is gone: an old save\'s is paid back, five pockets, the extra pockets\' things in the chest (or by it when it is full); a friend\'s too; an order for one refunded', async () => {
   const { serialize, deserialize } = await import('../src/save.js'), s = newFarm(3), carrot = Object.values(s.species)[0];

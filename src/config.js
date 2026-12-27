@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 742,
+  build: 743,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -584,7 +584,7 @@ export const CONFIG = {
     generationRarity: 2.5, generationRarityWas: 3.5, maxGenerationRarity: Infinity,   // Build 385: 3.5 → 2.5 (a crop bred before keeps its rarity: genome.legacy)
     yieldValue: 0.1,   // Build 385: each crop a harvest gives past the first adds this share to the harvest's worth (it used to be split, no more)
       // each generation adds this much rarity: about ×1.5 on the price, uncapped (the Cookie Clicker curve)
-    softFrom: 10, softSpan: 8,   // Build 334: a soft cap. Past generation softFrom each generation adds less (softSpan / (softSpan + gens past it) of the full step): ×1.5 a generation at 10, about ×1.25 at 20, ×1.1 at 40, never quite stopping
+    softFrom: 6, softSpan: 3, softFromWas: 10, softSpanWas: 8,   // Build 743 (Cillian, 27 Dec: generation 20 to 30 went x5): the bend from 6, softer (gen 20 ~$150, 30 ~$370, 100 ~$7,800 from a carrot); crops bred before keep their price (genome.legacy). Build 334: a soft cap. Past generation softFrom each generation adds less (softSpan / (softSpan + gens past it) of the full step): ×1.5 a generation at 10, about ×1.25 at 20, ×1.1 at 40, never quite stopping
     // No premium for care genes: the cart buys a carrot and cannot tell how often it was watered. Thirst and hardiness pay
     // in your time (fewer pours, fewer withered beds), not in the price.
     breederSeedsOnSuccess: [2, 4],

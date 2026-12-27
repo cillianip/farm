@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 743, lines: ["Breeding: each generation past the sixth adds less than before, so a line keeps", "rising but no longer runs away (a carrot line is ~$150 at generation 20, ~$370", "at 30). Crops you have already bred keep their price, and their children start", "from it."] },
   { build: 742, lines: ["The basket is gone: five pockets for everyone (eight made carrying too easy).", "A basket you bought is paid back, and what was in the extra pockets goes to", "the porch chest, or beside it if the chest is full."] },
   { build: 741, lines: ["Farm 101 is easier to read: its entries are in a pixel font with lowercase", "letters and normal spacing (VT323); chapters and buttons stay as they were."] },
   { build: 740, lines: ["The flock of birds that crosses on a fair day flies over the farm, not the", "screen: walking no longer carries it along with you."] },
