@@ -242,6 +242,13 @@ export class Coop {
     this.touched(C, true);
   }
   // every frame on the host: each guest's action runs on, their held button sweeps, and so on
+  // Build 753: garlic breath reaches friends: one within 1.6 tiles of a garlicky farmer (on the farm) says phew and steps back, every 3 s at most
+  garlicTick() {
+    if (this.role !== 'host' || this.phase !== 'play' || !this.guests.length) return; const g = this.game, s = g.state, now = performance.now(), cd = this.phewAt || (this.phewAt = new Map());
+    const ppl = [{ slot: 0, p: s.player, fx: S.fx(s, 'garlic') > 0, at: this.placeOf(s) }, ...this.guests.filter(l => l.C).map(l => ({ slot: l.slot, p: l.C.player, fx: (l.C.own.effects?.garlic?.until || 0) > s.minutes, at: this.placeOfC(l.C), l }))];
+    for (const A of ppl) { if (!A.fx || A.at !== 'farm') continue; for (const B of ppl) { if (B === A || B.fx || B.at !== 'farm') continue; const dx = B.p.x - A.p.x, dy = B.p.y - A.p.y, d = Math.hypot(dx, dy); if (d > 1.6 || d < 0.01 || (cd.get(B.slot) || 0) > now) continue;
+      cd.set(B.slot, now + 3000); const kx = dx / d * 0.7, ky = dy / d * 0.7; if (B.slot === 0) g.nudgeMe(kx, ky); else { B.l.send({ t: 'nudge', dx: kx, dy: ky }); g.addFloat('Phew!', B.p.x, B.p.y - 1.5, '#b8d870'); } } }
+  }
   guestTicks(dt) {
     const g = this.game; if (this.role !== 'host' || this.phase !== 'play') return;
     const now = performance.now(), dm = g.state.minutes - (this.lastMin ?? g.state.minutes); this.lastMin = g.state.minutes;
@@ -544,6 +551,7 @@ export class Coop {
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
     if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }
+    if (m.t === 'nudge') { if (this.visiting) this.game.nudgeMe(+m.dx || 0, +m.dy || 0); return; }   // Build 753: a friend's garlic breath
     if (m.t === 'stairsNo') { const g = this.game, st = g.stairs; if (st?.remote && !st.landed) { Object.assign(g.state.player, st.start); g.stairs = null; g.playerFx = null; } return; }   // Build 750: the host said no at the door
     if (m.t === 'place') { if (!this.visiting) return; const g = this.game, s = g.state, p = s.player; this.place = m.place; const mk = M.ensureMarket(s); Object.assign(mk, m.place); Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir, sit: null }); const st = g.stairs; if (st?.remote && st.done && !st.landed) { st.landed = true; st.to = { x: m.x, y: m.y }; st.from = { x: m.x, y: m.y + (m.dir === 'up' ? 0.9 : -0.9) }; Object.assign(p, st.from); } g.cam && g.followCam(s); if (g.trip?.remote) { g.trip.landed = true; if (g.trip.t < g.trip.walk - 0.45) g.trip.t = g.trip.walk - 0.45; } return; }   // Build 343: a guest through a door comes out of the dark walking in from it
     if (m.t === 'pos') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir }); return; }

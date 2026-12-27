@@ -1299,7 +1299,9 @@ export class Game {
     const p = this.state.player, dx = x - p.x, dy = y - p.y;
     p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   }
-  afterMorning() { if (this.state.deeds > 0) this.landMode = true; }
+  // Build 753: a friend's garlic breath: a step back, away from them (the host says when; on the farm, onto open ground only)
+  nudgeMe(kx, ky) { const s = this.state, p = s.player; if (s.market?.at || this.trip || this.stairs || p.sit) return; const nx = p.x + kx, ny = p.y + ky; if (!isBlockedAt(s.world, nx, ny)) { p.x = nx; p.y = ny; } this.addFloat('Phew!', p.x, p.y - 1.5, '#b8d870'); }
+  afterMorning() { if (this.state.deeds > 0) this.ui.toast(`A land deed${this.state.deeds > 1 ? ` ×${this.state.deeds}` : ''} came: claim it in the catalogue (the DELIVERY sign), Claim`); }   // Build 753: it waits to be claimed
   goToSleep(together = false) {
     if (!together && this.coop?.sleepVote()) return;   // Build 286: in co-op, going to bed is a vote; the last one in puts everyone to sleep
     if (this.guest) return;
@@ -1466,6 +1468,7 @@ export class Game {
     { const P = this.ui.openPanel; if (P?.watch && (this.watchT = (this.watchT || 0) - dt) <= 0) { this.watchT = 0.25; const sig = P.watch(); if (P.sig !== undefined && sig !== P.sig) this.ui.refresh(); P.sig = sig; } }   // Build 194: an open machine panel follows what the machine does
     this.sweepTick(dt);
     this.coop?.guestTicks(dt);   // Build 284: each co-op guest's work, done here as them
+    this.coop?.garlicTick();   // Build 753
     for (const ev of S.SFX.slice(0, 3)) this.coop?.shareSound(ev.type, ev.x + 0.5, ev.y + 0.5, true);   // Build 284: the farm's own sounds, to guests near them
     for (const ev of S.SFX.splice(0, 3)) { if (!s.market?.at && Math.hypot(ev.x + 0.5 - s.player.x, ev.y + 0.5 - s.player.y) < 9) this.sound.play(ev.type); } if (S.SFX.length > 3) S.SFX.length = 0;
     if (now - this.lastSave > 30000 && !this.sleeping) this.save();   /* Build 527: never mid-night */
@@ -1596,6 +1599,7 @@ export class Game {
     const V = S.inStore(s) ? { x0: STORE.x0 - 1, y0: STORE.y0 - 1, x1: STORE.x1 + 2, y1: STORE.y0 + STORE.h + 1 } : S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : CR.inCourse(s) ? { x0: 0, y0: 0, x1: CR.COURSE.w, y1: CR.COURSE.h + DOOR_CLEAR } : CR.inConcourse(s) ? { x0: 0, y0: -1.5, x1: CR.CONC.w, y1: CR.CONC.h + DOOR_CLEAR } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : FMK.inFishMarket(s) ? { x0: 0, y0: 0, x1: FMK.FISHMKT.w, y1: FMK.FISHMKT.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
+    { const tp = S.fx(s, 'tipsy'); if (tp > 0) { const t = performance.now(), k = CONFIG.brew.drink.sway * Math.min(6, tp); this.cam.x += Math.round(Math.sin(t / 1100) * k); this.cam.y += Math.round(Math.sin(t / 1700 + 1) * k * 0.6); } }   // Build 753: tipsy, the world sways a little with you
   }
   // Build 642: what the forklift carries slows it: each crate, a machine, each beast on the forks (Cillian: weight based, empty the fastest)
   forkLoad() { const F = this.state.forklift, L = CONFIG.forklift.load; if (!F) return 1; let w = (F.crates?.length || 0) * L.crate; if (F.thing) w += F.thing.kind === 'cattle' ? (F.thing.bs?.length || 1) * L.beast : F.thing.kind === 'casks' ? (F.thing.bs?.length || 1) * L.cask : L.thing; return Math.max(L.min, 1 - w); }
@@ -1605,8 +1609,8 @@ export class Game {
     let dx = hic ? 0 : (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
     let dy = hic ? 0 : (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
     { const tp = fx(this.state, 'tipsy'); if (tp) {   // Build 545: tipsy: the feet wander (652, Cillian: random: a drifting sway, stronger with every drink, and a stumble now and then past two)
-      const D = CONFIG.brew.drink; this.tipsyA = Math.max(-1.3, Math.min(1.3, (this.tipsyA || 0) + (Math.random() - 0.5) * dt * (2 + tp))); if (Math.random() < dt * 0.4) this.tipsyA *= 0.6;
-      if ((dx || dy)) { const w = this.tipsyA * (0.25 + 0.2 * Math.min(4, tp)), ox = dx; dx += -dy * w; dy += ox * w; }
+      const D = CONFIG.brew.drink; this.tipsyA = Math.max(-1.6, Math.min(1.6, (this.tipsyA || 0) + (Math.random() - 0.5) * dt * (2.5 + tp * 1.5))); if (Math.random() < dt * 0.3) this.tipsyA *= 0.6;   /* Build 753: a wider, wilder wander */
+      if ((dx || dy)) { const w = this.tipsyA * (0.35 + 0.3 * Math.min(6, tp)), ox = dx; dx += -dy * w; dy += ox * w; }
       if (tp >= D.stumbleAt && (dx || dy) && Math.random() < dt * D.stumble * (tp - D.stumbleAt + 1) && !(this.hicStop > performance.now())) { const Q = CONFIG.food.quirks; this.hicStop = performance.now() + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; } } else this.tipsyA = 0; }
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
     const V = this.coop?.visiting, F0 = this.state.forklift, B0 = this.state.barrow, fork = V ? !!F0 && F0.by === this.coop.slot : !!F0?.mounted, barrowOn = V ? !!B0 && B0.by === this.coop.slot : !!B0?.held, wheels = fork || barrowOn;   // Build 281/287: a guest drives only what they drive, never the host's wheels
@@ -2412,7 +2416,8 @@ export class Game {
     if (sx || sy) for (let i = n0; i < drawables.length; i++) { const d = drawables[i]; if (d.y >= 1e9) continue; const draw = d.draw; d.draw = () => { ctx.save(); ctx.translate(sx, sy); draw(); ctx.restore(); }; }
     const cxp = px + T / 2 + sx, top = py + sy, side = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0;
     if (f('tears')) drawables.push({ y: p.y + 0.001, draw: () => { ctx.fillStyle = '#6fb6f0'; for (const e of [-1, 1]) { const t = ((now / 700) + (e > 0 ? 0.5 : 0)) % 1; ctx.fillRect(Math.round(cxp + e * 3 * u), Math.round(top + 8 * u + t * 9 * u), u, 2 * u); } } });
-    if (f('garlic')) drawables.push({ y: p.y + 0.001, draw: () => { for (let q = 0; q < 3; q++) { const t = ((now / 900) + q / 3) % 1, gx = Math.round(cxp + (side || 1) * (6 + q * 2) * u + Math.sin(t * 9) * u), gy = Math.round(top + 9 * u - t * 12 * u); ctx.fillStyle = `rgba(90,80,30,${(0.6 * (1 - t)).toFixed(2)})`; ctx.fillRect(gx - u, gy - u, 4 * u, 4 * u); ctx.fillStyle = `rgba(230,222,120,${(0.95 * (1 - t)).toFixed(2)})`; ctx.fillRect(gx, gy, 2 * u, 2 * u); } } });
+    if (f('garlic')) drawables.push({ y: p.y + 0.001, draw: () => { for (let q = 0; q < 3; q++) { const ph = ((now / 1300) + q / 3) % 1, a = Math.min(1, (1 - ph) * 1.6), bx = cxp + (side ? side * (4 + q * 3) : (q - 1) * 5) * u, by = top + 11 * u - ph * 13 * u;   /* Build 753: wavy green lines rising off the breath (it was blotches) */
+      for (let k = 0; k < 5; k++) { const yy = Math.round(by - k * 2 * u), xx = Math.round(bx + Math.round(Math.sin(ph * 7 + k * 1.2 + q * 2) * 1.4) * u), al = (a * (1 - k / 6)).toFixed(2); ctx.fillStyle = `rgba(52,74,20,${(al * 0.8).toFixed(2)})`; ctx.fillRect(xx + u, yy, u, 2 * u); ctx.fillStyle = `rgba(150,200,60,${al})`; ctx.fillRect(xx, yy, u, 2 * u); } } } });
     if (f('freeze')) drawables.push({ y: p.y + 0.001, draw: () => { ctx.fillStyle = '#d8f2ff'; for (let q = 0; q < 5; q++) if ((Math.floor(now / 120) + q) % 3) ctx.fillRect(Math.round(cxp - 5 * u + q * 2.5 * u), Math.round(top + (q % 2) * 2 * u), u, u); } });
   }
   // the hiccups and the yawns, as they come

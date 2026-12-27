@@ -5513,6 +5513,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 753: the race\'s stripes and stamina panel; 101 says every race word and number; garlic reaches friends; a stronger tipsy; the deed waits; the ale flies to a pocket', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), rc = rd('render/race.js'), gd = rd('guide.js'), g = rd('game.js'), co = rd('coop.js'), ui = rd('ui.js');
+  assert.ok(rc.includes('HOLD SPACE OR CLICK TO PUSH') && rc.includes("'BLOWN'") && rc.includes('mown stripes round the infield'), 'the panel and the stripes');
+  for (const w of ['<b>PUSHING</b>', '<b>SETTLED</b>', '<b>COVER</b>', '<b>BLOWN</b>', '<b>Empty is final</b>', 'C.races.coverBehind[0]', 'C.races.soft.drain', 'C.races.stakes']) assert.ok(gd.includes(w), 'the 101: ' + w);
+  assert.ok(co.includes('garlicTick()') && co.includes("if (m.t === 'nudge')") && g.includes('nudgeMe(kx, ky)'), 'garlic reaches friends');
+  assert.equal(CONFIG.brew.drink.power.strong, 2.6); assert.equal(CONFIG.brew.drink.max, 6); assert.ok(g.includes('CONFIG.brew.drink.sway * Math.min(6, tp)'), 'tipsy sways the view');
+  assert.ok(!g.includes('afterMorning() { if (this.state.deeds > 0) this.landMode = true; }'), 'the deed waits to be claimed'); assert.ok(ui.includes('if (slot < 0) slot = s.inventory.slots.findIndex(x => !x);'), 'the fly finds a pocket');
+});
 await test('Build 752: a water tank adds a pressure; the notebook\'s first steps stay done, the farm\'s; a barrow on the road is on neither map; the tent chest named', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), sim = rd('sim.js'), g = rd('game.js'), ui = rd('ui.js');
   assert.ok(sim.includes('r = hIn + (open ? CONFIG.clean.cistern.boost : 0);') && CONFIG.clean.cistern.boost === 1, 'the tank adds one');
@@ -5547,7 +5555,7 @@ await test('Build 749: a jockey hired for a horse already entered; the race cont
   const r = RA.hireForEntry(s, 'sprint', 0, J.id); assert.ok(r.ok, r.msg); assert.equal(e.jockey, J.id); assert.equal(s.money, Math.round((m0 - J.fee) * 100) / 100, 'his fee paid'); assert.equal(e.paid, Math.round((paid + J.fee) * 100) / 100, 'kept with the entry');
   assert.ok(!RA.hireForEntry(s, 'sprint', 0, RA.jockeysOf(s)[1].id).ok, 'one jockey a horse'); const m1 = s.money; RA.withdraw(s, e); assert.equal(s.money, Math.round((m1 + e.paid) * 100) / 100, 'withdrawn: the fee back with the entry');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), gd = fs.readFileSync(new URL('../src/guide.js', import.meta.url), 'utf8');
-  assert.ok(ui.includes('g.hireFor(r.id, i, j.id)') && ui.includes('Hire a jockey instead'), 'the button in her race'); assert.ok(gd.includes('<b>Hold Space</b>, or hold the <b>left mouse button</b>') && gd.includes('hires a jockey instead'), 'Farm 101 says which button');
+  assert.ok(ui.includes('g.hireFor(r.id, i, j.id)') && ui.includes('Hire a jockey instead'), 'the button in her race'); assert.ok(gd.includes('<b>Hold Space</b> (or the <b>left mouse button</b>)') && gd.includes('hires a jockey instead'), 'Farm 101 says which button');
 });
 await test('Build 748: the racecourse doors: open both ways, the view clears the hotbar, the sign on the wall, no dark shape in the lit doorways', async () => {
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
@@ -6396,7 +6404,7 @@ await test('Build 652: the bar buys casks; a bottle makes you tipsy by strength,
   s.carrying = 'thing'; s.carriedThing = { kind: 'cask', dish: 'ale', name: 'Bitter amber ale of Barley', each: 10, bottles: 7, strength: 'session', colour: 'amber', word: 'Bitter', colours: [[30, 0.85, 0.45]], grade: 2, raw: 4, made: 0, qty: 1, shelvedAt: null, aged: 5 };   /* 657: the cask in your arms */
   r = CR.sellCask(s, -1, 0); assert.ok(r.ok, r.msg); assert.equal(s.money, r2(100 + 7 * r2(10 * CONFIG.brew.cask.peakMult) * CONFIG.brew.bar.mult)); assert.ok(s.carrying === 'thing' && S.isCask(s.carriedThing) && !S.caskFull(s.carriedThing), 'the empty cask handed back into your arms'); assert.equal(s.kitchen.sold.ale, 7, 'counted for mastery'); assert.ok(!CR.sellCask(s, -1, 0).ok, 'empty now'); assert.ok(!CR.sellCask(s, 0, 0).ok, 'no forklift here');
   s.forklift = { x: 0, y: 0, mounted: false, crates: [], thing: { kind: 'casks', bs: [{ ...s.carriedThing, bottles: 4, name: 'Pale ale of Barley', each: 5, aged: 0 }] }, at: 'market' }; const m0 = s.money; r = CR.sellCask(s, 0, 0); assert.ok(r.ok, r.msg); assert.ok(s.money > m0 && !S.caskFull(s.forklift.thing.bs[0]), 'off the forks, the cask left empty on them'); s.forklift = null; s.carrying = null; s.carriedThing = null;
-  assert.ok(game.includes("this.tipsyA = Math.max(-1.3, Math.min(1.3, (this.tipsyA || 0) + (Math.random() - 0.5) * dt * (2 + tp)));") && game.includes('tp >= D.stumbleAt') && !game.includes('Math.sin(performance.now() / 240) * 0.5'), 'random, not a sine'); assert.ok(coop.includes("'buyAle', 'sellCask',"), 'a guest can sell');
+  assert.ok(game.includes("this.tipsyA = Math.max(-1.6, Math.min(1.6, (this.tipsyA || 0) + (Math.random() - 0.5) * dt * (2.5 + tp * 1.5)));") && game.includes('tp >= D.stumbleAt') && !game.includes('Math.sin(performance.now() / 240) * 0.5'), 'random, not a sine'); assert.ok(coop.includes("'buyAle', 'sellCask',"), 'a guest can sell');
 });
 await test('Build 651 (657): an empty cask beside the copper fills with yeast, is carried to a cave shelf, conditions, comes off into your arms, is tapped on the shelf', async () => {
   const s = newFarm(55), mk = k => { const sp = G.makeSpecies(G.WILD_BASES[k]); sp.base = k; sp.name = G.WILD_NAMES[k]; s.species[sp.id] = sp; return sp; }, barley = mk('barley'), B = CONFIG.brew;
@@ -7151,7 +7159,7 @@ await test('Build 546: the tub\'s colour and name by the fruits\' share', async 
 });
 await test('Build 545: the ale leaves you tipsy; the ice cream machine empties; the mount says how to get off; the catalogue says the space', async () => {
   const FD = await import('../src/food.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.thirst = 20; s.hunger = 50;
-  s.inventory.slots[0] = { kind: 'ale', qty: 1 }; const r = S.eat(s, 0); assert.ok(r.ok, r.msg); assert.ok(FD.fx(s, 'tipsy') > 0, 'tipsy'); assert.ok(FD.activeEffects(s).some(e => e.k === 'tipsy')); s.minutes += 61; assert.equal(FD.fx(s, 'tipsy'), 0, 'an hour');
+  s.inventory.slots[0] = { kind: 'ale', qty: 1 }; const r = S.eat(s, 0); assert.ok(r.ok, r.msg); assert.ok(FD.fx(s, 'tipsy') > 0, 'tipsy'); assert.ok(FD.activeEffects(s).some(e => e.k === 'tipsy')); s.minutes += CONFIG.brew.drink.mins + 1; assert.equal(FD.fx(s, 'tipsy'), 0, 'its time (an hour and a half since 753)');
   const IC = await import('../src/icecream.js'); tile(X + 2, Y + 2).obj = { kind: 'icemachine', milk: [{ species: Object.keys(s.species)[0], q: 0, qty: 3 }], sugar: 2, fruit: [{ species: Object.keys(s.species)[1], q: 0, g: 10, qty: 2 }] }; s.player.x = X + 2.5; s.player.y = Y + 3.5;
   s.inventory.slots.fill(null); const e = IC.iceEmpty(s, X + 2, Y + 2); assert.ok(e.ok, e.msg); assert.equal(s.inventory.slots.filter(Boolean).length, 3, 'milk, sugar and fruit back'); assert.equal(IC.iceMilk(tile(X + 2, Y + 2).obj), 0); assert.ok(!IC.iceEmpty(s, X + 2, Y + 2).ok, 'empty now');
   const sx = X + 4, sy = Y + 4, h = { look: 0, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: Object.keys(s.species)[0], q: 1 } }; tile(sx, sy).obj = { kind: 'stable', horses: [h] }; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60;

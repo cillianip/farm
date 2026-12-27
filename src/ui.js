@@ -2889,7 +2889,8 @@ export class UI {
   // which flashes; with the purchase sound
   gotItem(item, fromEl = document.activeElement) {
     const g = this.game, s = this.state; g.sound.play('buy');
-    const slot = s.inventory.slots.findIndex(x => x && itemKey(x) === itemKey(item)), R = hotbarRects(g.vw, g.vh, s.inventory.slots.length).slots[slot]; if (!R) return;
+    let slot = s.inventory.slots.findIndex(x => x && itemKey(x) === itemKey(item)); if (slot < 0) slot = s.inventory.slots.findIndex(x => x && x.kind === item.kind); if (slot < 0) slot = s.inventory.slots.findIndex(x => !x); if (slot < 0) slot = 0;   /* Build 753: the pocket it goes to, or the first free (a guest's pockets arrive after it) */
+    const R = hotbarRects(g.vw, g.vh, s.inventory.slots.length).slots[slot]; if (!R) return;
     const game = $('game'), gr = game.getBoundingClientRect(), fr = fromEl?.getBoundingClientRect ? fromEl.getBoundingClientRect() : { left: gr.left + gr.width / 2, top: gr.top + gr.height / 2, width: 0, height: 0 };
     const x0 = fr.left - gr.left + fr.width / 2 - 20, y0 = fr.top - gr.top + fr.height / 2 - 20, x1 = R.x + R.w / 2 - 20, y1 = R.y + R.h / 2 - 20;
     const ic = itemIcon(item, s.species, 40); ic.className = 'fly-icon'; ic.style.left = x0 + 'px'; ic.style.top = y0 + 'px'; game.appendChild(ic);

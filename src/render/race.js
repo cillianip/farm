@@ -32,7 +32,14 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
   const mp = me ? at(me, R.horses.indexOf(me)) : { x: 0, y: 0 }, cx = over ? Math.round(vw / 2) : Math.round(vw / 2 - mp.x * ppu), cy = over ? Math.round(vh / 2 + 10 * u - 10 * ppu) : Math.round(vh * 0.6 - mp.y * ppu);   // the camera on your horse, or the whole course
   // the grass, the track, the rails, the lane lines, the posts, the line
   ctx.fillStyle = soft ? '#5f8a3a' : '#6ea244'; ctx.fillRect(0, 0, vw, vh);
-  ctx.fillStyle = soft ? '#587f36' : '#66983f'; for (let y = -((cy % (24 * u)) + 24 * u) % (24 * u); y < vh; y += 24 * u) for (let x = -((cx % (24 * u)) + 24 * u) % (24 * u); x < vw; x += 24 * u) if (((Math.round((x + cx) / (24 * u)) + Math.round((y + cy) / (24 * u))) % 2) === 0) ctx.fillRect(Math.round(x), Math.round(y), 12 * u, 12 * u);   // mown stripes
+  { const on = (x, y) => { const d = Math.abs(x) <= LS / 2 ? Math.abs(y) : Math.hypot(Math.abs(x) - LS / 2, y); return d > RR - 1 && d < RR + trackW + 1; };
+    const sw = 5, c1 = soft ? '#5a8537' : '#679c40', c2 = soft ? '#628d3c' : '#73aa49';
+    for (let k = 0; k < 12; k++) { const r = RR - 1 - sw / 2 - k * sw; if (r < 0) break; strokeOval(ctx, cx, cy, ppu, r, sw * ppu + 1, k % 2 ? c1 : c2); }   /* mown stripes round the infield */
+    for (let k = 0; k < 30; k++) strokeOval(ctx, cx, cy, ppu, RR + trackW + 1 + sw / 2 + k * sw, sw * ppu + 1, k % 2 ? c1 : c2);   /* and round the outside */
+    const G = 2.2, x0 = Math.floor(-cx / ppu / G) - 1, x1 = Math.ceil((vw - cx) / ppu / G) + 1, y0 = Math.floor(-cy / ppu / G) - 1, y1 = Math.ceil((vh - cy) / ppu / G) + 1, hsh = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const r = hsh(gx, gy); if (r > 0.42) continue; const wx = (gx + hsh(gx + 7, gy)) * G, wy = (gy + hsh(gx, gy + 7)) * G; if (on(wx, wy)) continue;
+      const X = Math.round((cx + wx * ppu) / u) * u, Y = Math.round((cy + wy * ppu) / u) * u, dk = soft ? '#4c7330' : '#558a34', lt = soft ? '#7aa04a' : '#8cc15a';
+      ctx.fillStyle = dk; ctx.fillRect(X, Y, u, 2 * u); ctx.fillRect(X + 2 * u, Y - u, u, 3 * u); if (r < 0.2) { ctx.fillRect(X - 2 * u, Y + u, u, u); ctx.fillStyle = lt; ctx.fillRect(X + 2 * u, Y - 2 * u, u, u); ctx.fillRect(X, Y - u, u, u); } } }
   strokeOval(ctx, cx, cy, ppu, RR + trackW / 2, trackW * ppu, soft ? '#9a7d4e' : '#c9a86a');   // the track
   strokeOval(ctx, cx, cy, ppu, RR + trackW / 2, trackW * ppu - 2 * u, soft ? '#8f7246' : '#bf9d5e');
   for (let k = 1; k < n + 1; k++) strokeOval(ctx, cx, cy, ppu, RR + k * LANE, u, 'rgba(255,255,255,0.18)', [4 * u, 6 * u]);   // the lanes
@@ -65,6 +72,7 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
     else if (h.ref == null) { const my = y - hw / 2 - 4 * hk, nm = h.name.toUpperCase().slice(0, 12); ctx.fillStyle = '#f4f0e6'; ctx.fillRect(x - hk, my - 4 * hk, 2 * hk, 4 * hk); ctx.fillRect(x - 3 * hk, my - 6 * hk, 6 * hk, 2 * hk); drawText(ctx, nm, x - Math.round(tw(nm, u) / 2), my - 14 * hk, '#f4f0e6', u); }   // Build 532: a friend's horse (no rival id): a white mark and her name
     else if (opts.bets?.includes(h.ref)) { const my = y - hw / 2 - 4 * hk, t = 'BET'; ctx.fillStyle = '#2b2420'; ctx.fillRect(x - Math.round(tw(t, u) / 2) - 2 * hk, my - 12 * hk, tw(t, u) + 4 * hk, 8 * hk); ctx.fillStyle = '#f4e6b0'; ctx.fillRect(x - hk, my - 4 * hk, 2 * hk, 4 * hk); drawText(ctx, t, x - Math.round(tw(t, u) / 2), my - 11 * hk, '#f4e6b0', u); }   // Build 534: a horse you have money on: a ticket over her
   }
+  // Build 753: the infield mown in stripes round the track, tufts in the grass, and the stamina panel in the HUD's frame (Cillian picked the mocks)
   // Build 483: the words kept off the track: a thin strip along the top (the race in a line, every horse a mark), your
   // stamina small at the bottom left, the hint only at the start
   const u2 = Math.max(2, u - 1), by = 4 * u2, bx = 8 * u2, bw = vw - 16 * u2;
@@ -72,8 +80,17 @@ export function drawRace(ctx, vw, vh, R, now, opts = {}) {
   const title = R.idle ? R.name.toUpperCase() : `${R.name.toUpperCase()}  ${R.len} LENGTHS  ${R.going.toUpperCase()}`; drawText(ctx, title, bx, by, '#f0e2c0', u2);
   const lx = bx + tw(title, u2) + 12 * u2, lw = bw - (lx - bx); ctx.fillStyle = '#6f9a40'; ctx.fillRect(lx, by + 2 * u2, lw, 3 * u2); ctx.fillStyle = '#f4f0e6'; ctx.fillRect(lx + lw - u2, by, 2 * u2, 7 * u2);
   R.horses.forEach(h => { const x = lx + Math.round(Math.min(1, h.x / R.len) * lw); ctx.fillStyle = h.you ? '#f0c040' : h.silks; ctx.fillRect(x - u2, by + (h.you ? -1 : 1) * u2, 3 * u2, (h.you ? 9 : 5) * u2); });
-  if (R.you >= 0) { const sy = vh - 16 * u2, sw = 44 * u2; ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(0, sy - 4 * u2, 120 * u2, 16 * u2); drawText(ctx, 'STAMINA', bx, sy, '#f0e2c0', u2); ctx.fillStyle = '#3a2a20'; ctx.fillRect(bx + 32 * u2, sy, sw, 5 * u2); ctx.fillStyle = me.stam > 0.5 ? '#6fbf4a' : me.stam > 0.2 ? '#e0a02a' : '#c43a1c'; ctx.fillRect(bx + 32 * u2, sy, Math.round(sw * me.stam), 5 * u2);
-    if (R.t >= 0 && !R.done) drawText(ctx, opts.jockey ? `${opts.jockey.toUpperCase()} UP` : me.cover ? (me.pushing ? 'PUSHING, IN COVER' : 'IN COVER') : me.pushing ? 'PUSHING' : 'SETTLED', bx + 80 * u2, sy, me.pushing ? '#f0c040' : me.cover ? '#9fd0ee' : '#c9c1b0', u2); }
+  if (R.you >= 0) { const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }, pw = 168 * u2, ph = 30 * u2, x0 = 8 * u2, y0 = vh - ph - 8 * u2, st = Math.max(0, me.stam), N = 12, lit = Math.ceil(st * N - 0.001), col = st > 0.5 ? ['#5fae3e', '#8fd468'] : st > 0.25 ? ['#d98e1f', '#f2b94a'] : ['#b8321c', '#e2583a'];
+    P(x0, y0, pw, ph, '#3b2314'); P(x0 + u2, y0 + u2, pw - 2 * u2, ph - 2 * u2, '#8a5a2a'); P(x0 + u2, y0 + u2, pw - 2 * u2, u2, '#b07a3e'); P(x0 + 3 * u2, y0 + 3 * u2, pw - 6 * u2, ph - 6 * u2, '#f3e6c8');   /* the HUD's frame */
+    const ix = x0 + 6 * u2, iy = y0 + 7 * u2, SH = ['.OOOOO.', 'OO...OO', 'O.....O', 'O.....O', 'OO...OO', '.O...O.', '.O...O.'];   /* a horseshoe */
+    SH.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'O') P(ix + c * 2 * u2, iy + r * 2 * u2, 2 * u2, 2 * u2, r < 2 ? '#c9a24a' : '#8a7040'); }));
+    drawText(ctx, 'STAMINA', x0 + 24 * u2, y0 + 6 * u2, '#3b2314', u2);
+    const bx0 = x0 + 24 * u2, by0 = y0 + 15 * u2, segW = 8 * u2, segH = 8 * u2, blink = me.pushing && Math.floor(now / 160) % 2;
+    for (let k = 0; k < N; k++) { const sx = bx0 + k * (segW + u2); P(sx, by0, segW, segH, '#3b2314'); if (k < lit && !(blink && k === lit - 1)) { P(sx + u2, by0 + u2, segW - 2 * u2, segH - 2 * u2, col[0]); P(sx + u2, by0 + u2, segW - 2 * u2, 2 * u2, col[1]); } else P(sx + u2, by0 + u2, segW - 2 * u2, segH - 2 * u2, '#d8c8a4'); }
+    if (R.t >= 0 && !R.done) { const word = opts.jockey ? `${opts.jockey.toUpperCase()} UP` : st <= 0 ? 'BLOWN' : me.pushing ? 'PUSHING' : 'SETTLED', bg = st <= 0 ? '#b8321c' : me.pushing ? '#f0c040' : '#a9b89a', fg = st <= 0 ? '#fff4e0' : '#3b2314', w = tw(word, u2) + 8 * u2, cx0 = x0 + pw - w - 6 * u2;
+      P(cx0, y0 + 4 * u2, w, 9 * u2, '#3b2314'); P(cx0 + u2, y0 + 5 * u2, w - 2 * u2, 7 * u2, bg); drawText(ctx, word, cx0 + 4 * u2, y0 + 6 * u2, fg, u2);
+      if (me.cover && st > 0) { const w2 = tw('COVER', u2) + 8 * u2, c2 = cx0 - w2 - 3 * u2; P(c2, y0 + 4 * u2, w2, 9 * u2, '#3b2314'); P(c2 + u2, y0 + 5 * u2, w2 - 2 * u2, 7 * u2, '#9fd0ee'); drawText(ctx, 'COVER', c2 + 4 * u2, y0 + 6 * u2, '#1d3a4a', u2); } }
+    if (!opts.jockey && R.t < 5 && !R.done) { const hint = 'HOLD SPACE OR CLICK TO PUSH', w = tw(hint, u2) + 10 * u2; P(x0, y0 - 14 * u2, w, 11 * u2, '#3b2314'); drawText(ctx, hint, x0 + 5 * u2, y0 - 11 * u2, '#f0c040', u2); } }
   else if (!over) { ctx.fillStyle = 'rgba(30,20,10,0.6)'; ctx.fillRect(0, vh - 20 * u2, 100 * u2, 16 * u2); drawText(ctx, 'FROM THE RAIL', bx, vh - 16 * u2, '#c9c1b0', u2); }
   if (over && !R.idle) {   // Build 485: who is winning, from the stand: the order as it stands, your horse marked
     const ord = R.horses.map((h, i) => ({ h, i })).sort((a, b) => (a.h.done != null && b.h.done != null) ? a.h.done - b.h.done : a.h.done != null ? -1 : b.h.done != null ? 1 : b.h.x - a.h.x), lx2 = vw - 104 * u2, ly2 = 20 * u2;
