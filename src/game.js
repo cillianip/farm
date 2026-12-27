@@ -61,6 +61,7 @@ const ACTION_PERIOD = { tend: 0.3, hoe: 0.3, drain: 0.3, clear: 0.3, wither: 0.3
 import { Sound } from './audio.js';
 
 const T = CONFIG.tile * CONFIG.scale;   // CSS pixels per tile
+const DOOR_CLEAR = 1.6;   // Build 748: tiles of view past a room's bottom wall, so a door in it sits above the hotbar
 
 // Draw a sprite, mirrored left-to-right when `flip` (the forklift facing left)
 function drawFacing(ctx, img, x, y, w, h, flip) { if (!flip) return ctx.drawImage(img, x, y, w, h); ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, w, h); ctx.restore(); }
@@ -1580,9 +1581,9 @@ export class Game {
     if (!L || performance.now() > L.until || s.market?.at) return this._followCam(s);
     const t = this.stockTarget(), p = s.player, ox = p.x, oy = p.y; p.x = t.x; p.y = t.y; try { this._followCam(s); } finally { p.x = ox; p.y = oy; }
   }
-  _followCam(s) {
+  _followCam(s) {   /* Build 748: DOOR_CLEAR: the stadium's and the stand's doors are in their bottom walls; the view goes that far past them so the hotbar never covers the door */
     // a small place sits centred; on the farm the view stops at what the farm can ever reach (Build 120)
-    const V = S.inStore(s) ? { x0: STORE.x0 - 1, y0: STORE.y0 - 1, x1: STORE.x1 + 2, y1: STORE.y0 + STORE.h + 1 } : S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : CR.inCourse(s) ? { x0: 0, y0: 0, x1: CR.COURSE.w, y1: CR.COURSE.h } : CR.inConcourse(s) ? { x0: 0, y0: -1.5, x1: CR.CONC.w, y1: CR.CONC.h } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : FMK.inFishMarket(s) ? { x0: 0, y0: 0, x1: FMK.FISHMKT.w, y1: FMK.FISHMKT.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
+    const V = S.inStore(s) ? { x0: STORE.x0 - 1, y0: STORE.y0 - 1, x1: STORE.x1 + 2, y1: STORE.y0 + STORE.h + 1 } : S.inCave(s) ? { x0: CAVE.x0 - 1, y0: CAVE.y0, x1: S.caveRight(s) + 3, y1: CAVE.y0 + CAVE.h } : CR.inCourse(s) ? { x0: 0, y0: 0, x1: CR.COURSE.w, y1: CR.COURSE.h + DOOR_CLEAR } : CR.inConcourse(s) ? { x0: 0, y0: -1.5, x1: CR.CONC.w, y1: CR.CONC.h + DOOR_CLEAR } : BU.inButcher(s) ? { x0: 0, y0: 0, x1: BU.BUTCHER.w, y1: BU.BUTCHER.h } : FMK.inFishMarket(s) ? { x0: 0, y0: 0, x1: FMK.FISHMKT.w, y1: FMK.FISHMKT.h } : HL.inHall(s) ? { x0: 0, y0: 0, x1: HL.HALL.w, y1: HL.HALL.h } : CZ.inCellar(s) ? { x0: 0, y0: 0, x1: CZ.roomOf(s).w, y1: CZ.roomOf(s).h } : s.market?.at ? { x0: 0, y0: 0, x1: MARKET.w, y1: MARKET.h } : viewBounds(s.world), vwT = (V.x1 - V.x0) * T, vhT = (V.y1 - V.y0) * T;
     this.cam.x = vwT < this.vw ? V.x0 * T - (this.vw - vwT) / 2 : Math.max(V.x0 * T, Math.min(V.x1 * T - this.vw, s.player.x * T - this.vw / 2));
     this.cam.y = vhT < this.vh ? V.y0 * T - (this.vh - vhT) / 2 : Math.max(V.y0 * T, Math.min(V.y1 * T - this.vh, s.player.y * T - this.vh / 2));
   }
@@ -3246,12 +3247,12 @@ export class Game {
     const { r, to } = this.stairsChange(dir), p = this.state.player; if (r && r.ok === false) { if (r.msg) this.ui.toastRes(r); return; }   /* Build 701: a door that said no moves nobody (a guest on horseback was put down in the middle of the square) */ p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' || dir === 'butcherIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
   }
   updateStairs(dt) {
-    const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9; st.t += dt;
+    const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9, DK = /^(course|terrace|paddock)/.test(st.dir) ? 0.2 : 0.7; st.t += dt;   /* Build 748: DK: into the races' lit doorways you shrink away, not into a dark shape */
     const ease = k => k * k * (3 - 2 * k);
-    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' || st.dir === 'butcherOut' || st.dir === 'fishOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * 0.7 }; return; }
+    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' || st.dir === 'butcherOut' || st.dir === 'fishOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * DK }; return; }
     if (st.remote && !st.done && st.t >= IN + 0.4) { st.done = true; st.asked = st.t; this.coop.input('stairs', { dir: st.dir }); }   // Build 343: a guest: the host is asked now, in the dark
     if (st.remote && !st.landed) {   // hold the dark until the host has moved them; refused or lost: back out where they were
-      if (st.t > IN + DARK - 0.05) st.t = IN + DARK - 0.05; this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 };
+      if (st.t > IN + DARK - 0.05) st.t = IN + DARK - 0.05; this.moving = false; this.playerFx = { scale: 0.55, dark: DK };
       if ((st.waited = (st.waited || 0) + dt) > 4) { Object.assign(p, st.start); this.stairs = null; this.playerFx = null; }
       return;
     }
@@ -3259,9 +3260,9 @@ export class Game {
       st.done = true; const { r, to } = this.stairsChange(st.dir); st.msg = r.msg;
       st.from = { x: p.x, y: p.y }; st.to = to;
     }
-    if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: 0.7 }; return; }
+    if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: DK }; return; }
     const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' || st.dir === 'fishIn' ? 'up' : 'down'; this.moving = f < 1;   /* Build 637: into the concourse you walk up from its door, so you face up. Cillian: a force pulled you backwards */ this.walkT = (this.walkT || 0) + dt;
-    this.playerFx = { scale: 0.55 + 0.45 * e, dark: 0.7 * (1 - e) };
+    this.playerFx = { scale: 0.55 + 0.45 * e, dark: DK * (1 - e) };
     if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; if (!st.remote) this.save(); if (st.msg) this.ui.toastRes(st); if (!st.remote && !this.coop?.visiting && CR.inConcourse(this.state)) this.startPodium(RA.pendingCup(this.state)); }   /* Build 542: a Cup waiting is presented on coming in */
   }
   // Build 138: what you can use in the cellar
@@ -3432,7 +3433,7 @@ export class Game {
       ctx.fillStyle = '#c9a86a'; ctx.fillRect(x0, top, x1 - x0, bot - top); ctx.fillStyle = '#bf9d5e'; for (let y = top + 8 * u; y < bot; y += 16 * u) ctx.fillRect(x0 + 4 * u, y, x1 - x0 - 8 * u, 2 * u);
       for (const rx of [x0 + 2 * u, x1 - 4 * u]) { ctx.fillStyle = '#f4f0e6'; ctx.fillRect(rx, top + 6 * u, 2 * u, bot - top - 6 * u); for (let y = top + 6 * u; y < bot; y += 12 * u) { ctx.fillStyle = ink; ctx.fillRect(rx - u, y - 4 * u, 4 * u, 6 * u); ctx.fillStyle = '#f4f0e6'; ctx.fillRect(rx - u, y - 5 * u, 4 * u, u); } } }
     ctx.fillStyle = slate; ctx.fillRect(X(0), Y(Hh - 1) - 4 * u, W * T, T + 4 * u); ctx.fillStyle = slateHi; ctx.fillRect(X(0), Y(Hh - 1) - 4 * u, W * T, 2 * u);   // the building's back: the two doors in it
-    for (const [d, word] of [[C0.door, 'INSIDE'], [C0.padIn, 'THE START']]) { const f = Math.max(1, u - 2), w = textWidth(word, f) + 8 * u; ctx.fillStyle = cream; ctx.fillRect(X(d.x) - Math.round(w / 2), Y(Hh - 1) - 14 * u, w, 10 * u); ctx.fillStyle = ink; ctx.fillRect(X(d.x) - Math.round(w / 2), Y(Hh - 1) - 14 * u, w, u); drawText(ctx, word, X(d.x) - Math.round((w - 8 * u) / 2), Y(Hh - 1) - 11 * u, ink, f); }
+    for (const [d, word] of [[C0.door, 'INSIDE'], [C0.padIn, 'THE START']]) { const f = Math.max(1, u - 2), w = textWidth(word, f) + 8 * u; const sx = X(d.x) + 19 * u, sy = Y(Hh - 1) + 2 * u; ctx.fillStyle = cream; ctx.fillRect(sx, sy, w, 10 * u); ctx.fillStyle = ink; ctx.fillRect(sx, sy, w, u); drawText(ctx, word, sx + 4 * u, sy + 3 * u, ink, f); }   /* Build 748: on the wall beside the door (it stood on the floor above it, and you walked through it) */
     for (const yy of C0.stand.rows) { const A = C0.stand.aisle; drawables.push({ y: yy + 0.6, draw: () => { img(longBenchSprite('up', (A.x0 - C0.stand.x0) * 16), X(C0.stand.x0), Y(yy + 0.6) - 16 * u); img(longBenchSprite('up', (C0.stand.x1 - A.x1) * 16), X(A.x1), Y(yy + 0.6) - 16 * u); } }); }   // the stand's benches, either side of the stair
     for (const q of CR.seatsOf()) { const c = CR.crowdAt(q.x, q.y, q.row, S.dayOf(s), RA.crowdFill(s)); if (c) drawables.push({ y: q.y, draw: () => ctx.drawImage(villagerSprite(c.look, 'up', 0), Math.round(X(q.x) - T / 2), Math.round(Y(q.y)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) }); }   // the crowd
     { const e = this.guest ? this.guest.entered : this.entered, E = e ? RA.entrant(s, e.i) : null; if (E) {   // Build 490: the entered horse waits at the gate with her groom, and her jockey if one is hired
@@ -3440,7 +3441,7 @@ export class Game {
         drawables.push({ y: hy + 0.6, draw: () => ctx.drawImage(villagerSprite(9, 'up', 0), Math.round(X(hx - 0.55) - T / 2), Math.round(Y(hy + 0.6)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) });
         if (e.jockey) { const jx = hx + 0.55, jy = hy + 0.6; drawables.push({ y: jy, draw: () => { ctx.drawImage(playerSprite('up', 0, 'idle'), Math.round(X(jx) - T / 2), Math.round(Y(jy)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u); ctx.fillStyle = '#f0c040'; ctx.globalAlpha = 0.8; ctx.fillRect(Math.round(X(jx)) - 4 * u, Math.round(Y(jy)) - 13 * u, 8 * u, 6 * u); ctx.globalAlpha = 1; } }); } } }
     drawables.push({ y: C0.gate.y + 0.4, draw: () => img(raceGateSprite(!!(this.guest ? this.guest.entered : this.entered)), X(C0.gate.x) - 18 * u, Y(C0.gate.y + 0.4) - 30 * u) });   // the paddock gate, open when a horse is entered
-    img(hallDoorSprite(/^terraceDown/.test(this.stairs?.dir || '')), X(C0.door.x) - 16 * u, Y(Hh - 1)); img(hallDoorSprite(/^paddockIn/.test(this.stairs?.dir || '')), X(C0.padIn.x) - 16 * u, Y(Hh - 1));
+    img(hallDoorSprite(/^terrace/.test(this.stairs?.dir || '')), X(C0.door.x) - 16 * u, Y(Hh - 1)); img(hallDoorSprite(/^paddock/.test(this.stairs?.dir || '')), X(C0.padIn.x) - 16 * u, Y(Hh - 1));   /* Build 748: open both ways, coming out too (Cillian: you came out of a shut door) */
     { const f = Math.max(1, u - 2), t = 'TO THE START', tx = X(C0.gate.x) - Math.round(textWidth(t, f) / 2); ctx.fillStyle = cream; ctx.fillRect(tx - 3 * u, Y(C0.rail) + 2 * u, textWidth(t, f) + 6 * u, 9 * u); ctx.fillStyle = ink; ctx.fillRect(tx - 3 * u, Y(C0.rail) + 2 * u, textWidth(t, f) + 6 * u, u); drawText(ctx, t, tx, Y(C0.rail) + 4 * u, ink, f); }   // Build 488: the sign over the gate
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
     this.pushOthers(ctx, s, cx, cy, now, drawables);
@@ -3483,7 +3484,7 @@ export class Game {
       if (windows) for (let k = 0; k < windows; k++) { const wx = x + (w / windows) * k + (w / windows - 20 * u) / 2; ctx.fillStyle = cream; ctx.fillRect(wx + 4 * u, y - 15 * u, 12 * u, 6 * u); drawText(ctx, String(k + 1), wx + 8 * u, y - 14 * u, ink, Math.max(1, u - 2)); } };   // numbered windows
     counterBack(C1.entries, 'ENTRIES', '#55606a'); counterBack(C1.tote, 'THE TOTE', '#4a2a3a', 3); counterBack(C1.bar, 'THE BAR', '#b8322a');
     for (const [x, y] of C1.pillars) { ctx.fillStyle = '#a8a196'; ctx.fillRect(X(x) - 6 * u, Y(y) - 60 * u, 12 * u, 62 * u); ctx.fillStyle = '#d2cbbd'; ctx.fillRect(X(x) - 6 * u, Y(y) - 60 * u, 2 * u, 62 * u); ctx.fillStyle = '#7c766c'; ctx.fillRect(X(x) + 4 * u, Y(y) - 60 * u, 2 * u, 62 * u); ctx.fillRect(X(x) - 8 * u, Y(y) - 2 * u, 16 * u, 4 * u); }   // the pillars
-    img(hallDoorSprite(/^courseOut/.test(this.stairs?.dir || '')), X(C1.door.x) - 16 * u, Y(Hh - 1));
+    img(hallDoorSprite(/^course/.test(this.stairs?.dir || '')), X(C1.door.x) - 16 * u, Y(Hh - 1));   /* Build 748: open coming in as well as going out */
     const drawables = [];
     for (const [x, y] of C1.plants) drawables.push({ y, draw: () => img(palmSprite(), X(x) - 8 * u, Y(y) - 28 * u) });
     for (const b of C1.benches) drawables.push({ y: b.y, draw: () => img(hallBenchSprite(), X(b.x), Y(b.y) - 12 * u) });

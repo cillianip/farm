@@ -5510,6 +5510,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 748: the racecourse doors: open both ways, the view clears the hotbar, the sign on the wall, no dark shape in the lit doorways', async () => {
+  const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(g.includes("hallDoorSprite(/^terrace/.test(") && g.includes("hallDoorSprite(/^paddock/.test(") && g.includes("hallDoorSprite(/^course/.test(") && !g.includes('/^terraceDown/.test(this.stairs') && !g.includes('/^courseOut/.test(this.stairs'), 'every racecourse door opens coming and going');
+  assert.ok(g.includes('y1: CR.COURSE.h + DOOR_CLEAR') && g.includes('y1: CR.CONC.h + DOOR_CLEAR') && /const DOOR_CLEAR = 1\.\d/.test(g), 'the view goes past the bottom wall');
+  assert.ok(g.includes('DK = /^(course|terrace|paddock)/.test(st.dir) ? 0.2 : 0.7') && g.includes('dark: DK * (1 - e)'), 'shrinking away, not a dark shape');
+  assert.ok(g.includes('const sx = X(d.x) + 19 * u, sy = Y(Hh - 1) + 2 * u'), 'the sign beside the door');
+});
 await test('Build 747: the Fish group shows in the catalogue; the long codes\' button and note', async () => {
   const C = await import('../src/catalog.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const s = newFarm(12); s.lifetime = 5100000; s.money = 1e6; const fish = C.catalog(s).filter(i => i.group === 'Fish');
