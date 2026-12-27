@@ -5510,6 +5510,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 747: the Fish group shows in the catalogue; the long codes\' button and note', async () => {
+  const C = await import('../src/catalog.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const s = newFarm(12); s.lifetime = 5100000; s.money = 1e6; const fish = C.catalog(s).filter(i => i.group === 'Fish');
+  assert.ok(fish.some(i => i.id === 'meadow' && !i.locked), 'the meadow is for sale at $5M sold'); assert.ok(fish.some(i => i.id.startsWith('pair:')), 'and the fish');
+  const g = ui.match(/groups = fr \? \['Freight'\] : kit \? \[[^\]]*\] : (\[[^\]]*\])/); assert.ok(g && JSON.parse(g[1].replace(/'/g, '"')).includes('Fish'), 'the catalogue lists the Fish group');
+  for (const id of new Set(C.catalog(s).map(i => i.group))) assert.ok(JSON.parse(g[1].replace(/'/g, '"')).includes(id), `every catalogue group has a heading: ${id}`);
+  assert.ok(ui.includes("Link with long codes instead") && ui.includes('Open the game while you have internet.'), 'the wording');
+});
 await test('Build 746: co-op sends what changed: a delta laid on the last copy gives exactly the farm; nothing changed, nothing sent; fields and tiles added and taken away; a guest\'s needs drifting no longer sends the farm', async () => {
   const D = await import('../src/farmdelta.js'), { serialize } = await import('../src/save.js'), s = newFarm(7), copy = o => JSON.parse(JSON.stringify(o));
   const a = JSON.parse(serialize(s)), pa = D.farmParts(a); assert.equal(D.deltaJson(pa, D.farmParts(copy(a))), null, 'nothing changed: nothing to send');
@@ -6303,7 +6311,7 @@ await test('Build 659: the code server: six-letter rooms, each note written once
   const co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), net = fs.readFileSync(new URL('../src/net.js', import.meta.url), 'utf8');
   assert.ok(co.includes('async inviteOnline() {') && co.includes('async joinOnline(codeIn) {') && co.includes('L.poll = setInterval(') && co.includes("l.online ? NO_LINK_NET : NO_LINK") && co.includes('this.wasOnline ? NO_LINK_NET : NO_LINK'), 'the host and the guest online');
   assert.ok(net.includes('async offerSdp(ice) {') && net.includes('async acceptSdp(sdp) {') && net.includes('async answerSdp(sdp, ice) {') && net.includes('makePc(ice = [])') && net.includes('clearInterval(this.poll);'), 'whole notes, the ice list, the poll cleared with the link');
-  assert.ok(ui.includes("el('div', 'coop-letters', esc(U.letters))") && ui.includes("el('input', 'coop-letters-in')") && ui.includes("'Same Wi-Fi with no internet? Swap codes by paste'") && ui.includes("'Back to the six letters'") && ui.includes('online = hasRelay()'), 'the panel: letters shown and typed, the paste way kept');
+  assert.ok(ui.includes("el('div', 'coop-letters', esc(U.letters))") && ui.includes("el('input', 'coop-letters-in')") && ui.includes("'Can\\'t connect with a code? Link with long codes instead'") && ui.includes("'Back to the six letters'") && ui.includes('online = hasRelay()'), 'the panel: letters shown and typed, the paste way kept');
   const G = await import('../src/guide.js'); const e = G.entries().find(q => q.title === 'Playing together'); assert.ok(e && e.lines.some(l => /six-letter code/.test(l)) && !e.lines.some(l => /not yet/.test(l)), 'the 101');
 });
 await test('Build 658: casks ride the forks in the crates\' slots', async () => {

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 747, lines: ['The Fish group shows in the catalogue: the water meadow, ponds and fish were', 'there from $5M sold, but had no heading, so they never showed.', "Co-op: the long codes' button and a note on when they work without internet."] },
   { build: 746, lines: ["Co-op is much lighter on the host's connection: it sends only what changed on", "the farm, not the whole farm, and no longer sends it every time a friend's", "hunger ticks down. About 2% of what it sent before, so a hotspot should cope."] },
   { build: 745, lines: ["Co-op: up to six players on one farm. Each has a spot by the door to arrive at", "and a seat by the porch at bedtime; the lobby shows all six in a row."] },
   { build: 744, lines: ["Farm 101's text is sharp: the font is drawn at the size its pixels were made", "for (it looked blurry beside the chapter buttons), and a little bigger."] },
