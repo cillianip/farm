@@ -54,9 +54,9 @@ const NO_LINK = 'Could not reach the other device. Check you are both on the sam
 const NO_LINK_NET = 'The link did not open: the two networks would not let the game through to each other. Mobile data and public Wi-Fi (a hotel, a café) often will not; a home Wi-Fi at each end does. Turn off any VPN, then make a new code.';
 const FARM_EVERY = 2000, ME_EVERY = 66, BACKUP_EVERY = 30000;
 // where each player stands when they come in, beside the host by the house door
-export const SPOTS = [[0, 0], [1, 0.1], [-1, 0.1], [0, 1]];
+export const SPOTS = [[0, 0], [1, 0.1], [-1, 0.1], [0, 1], [2, 0.2], [-2, 0.2]];   /* Build 745: six */
 // Build 286: where each farmer sits on the porch steps to wait for the others at bedtime
-export const BED_SEATS = [[27.4, 18.05], [28.4, 18.05], [26.9, 17.55], [28.9, 17.55]];   // Build 292: two on the bottom step, two on the one above
+export const BED_SEATS = [[27.4, 18.05], [28.4, 18.05], [26.9, 17.55], [28.9, 17.55], [26.35, 18.1], [29.45, 18.1]];   /* Build 745: the fifth and sixth on the grass either side of the bottom step */   // Build 292: two on the bottom step, two on the one above
 
 export class Coop {
   constructor(game) {

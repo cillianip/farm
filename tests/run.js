@@ -5510,6 +5510,12 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 745: six players: the cap, a spot by the door and a porch seat for each, the lobby six in a row', async () => {
+  assert.equal(CONFIG.coop.maxPlayers, 6); const fs = await import('node:fs'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const arr = name => JSON.parse(co.match(new RegExp(`export const ${name} = (\\[\\[.*?\\]\\]);`))[1]); const sp = arr('SPOTS'), bs = arr('BED_SEATS');
+  assert.equal(sp.length, 6); assert.equal(bs.length, 6); assert.equal(new Set(sp.map(String)).size, 6, 'six different spots'); assert.equal(new Set(bs.map(String)).size, 6, 'six different seats');
+  assert.ok(css.includes('.coop-slots { display: grid; grid-template-columns: repeat(6, 1fr);'), 'six in a row');
+});
 await test('Build 744: Farm 101\'s VT323 at 25px, its own pixel grid, so it is sharp; pixel fonts on their grids', async () => {
   const fs = await import('node:fs'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(/\.g-line \{[^}]*font-size: 25px;/.test(css) && /\.g-head \{[^}]*font-size: 25px;/.test(css), 'VT323 at 25px: a font pixel to a screen pixel');
