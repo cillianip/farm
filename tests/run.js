@@ -5510,6 +5510,10 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 744: Farm 101\'s VT323 at 25px, its own pixel grid, so it is sharp; pixel fonts on their grids', async () => {
+  const fs = await import('node:fs'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(/\.g-line \{[^}]*font-size: 25px;/.test(css) && /\.g-head \{[^}]*font-size: 25px;/.test(css), 'VT323 at 25px: a font pixel to a screen pixel');
+});
 await test('Build 743: breeding bends from generation 6, softer: a carrot line ~$150 at 20, not ~$450; a crop bred before keeps its price, and its children start from it', async () => {
   const G = await import('../src/genetics.js'), C = CONFIG.genetics; assert.equal(C.softFrom, 6); assert.equal(C.softSpan, 3);
   const up = (a, b) => Math.pow(CONFIG.tiers.rateGrowth, G.genRarity(b) - G.genRarity(a)), was = (a, b) => Math.pow(CONFIG.tiers.rateGrowth, G.genRarity(b, C.generationRarity, C.softFromWas, C.softSpanWas) - G.genRarity(a, C.generationRarity, C.softFromWas, C.softSpanWas));
