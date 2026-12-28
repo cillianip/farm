@@ -5,6 +5,7 @@
 import { page, HOME, RANGES, agoOf, cleanUrl } from '../web.js';
 import { priceLine, priceOf, moved, money, painter, parseKey, pictureSeed, pictureOpts, pictureOf, picKey } from '../art.js';
 import { paint, worn, W, H } from '../painters.js';
+import { titleOf } from '../dealer.js';
 
 const kept = new Map(), KEEP = 240;
 // one picture as a canvas, its wear on it; prints share theirs but for the number
@@ -32,7 +33,8 @@ function drawGraph(state, box, range) {
 const newTab = (url = HOME) => ({ hist: [url], at: 0, top: 0 });
 export function drawComputer(ui, body) {
   const s = ui.state, Wb = ui.web || (ui.web = { tabs: [newTab()], on: 0 }), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  body.innerHTML = '<div class="wb-screen"><div class="wb-tabs"></div><div class="wb-bar"><button data-do="back" title="Back">&lt;</button><button data-do="on" title="Forward">&gt;</button><form><input class="wb-url" type="text" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Address"></form></div><div class="wb-site"></div></div><div class="wb-chin"><i></i></div>';
+  body.innerHTML = `<div class="wb-screen"><div class="wb-tabs"></div><div class="wb-bar"><button data-do="back" title="Back">&lt;</button><button data-do="on" title="Forward">&gt;</button><form><input class="wb-url" type="text" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Address"></form></div>${s.market?.caller ? `<div class="wb-back"><span>${esc(s.market.caller.name)} is waiting at your counter with ${esc(titleOf(s, s.market.caller.key))}.</span><button class="small">Back to them</button></div>` : ''}<div class="wb-site"></div></div><div class="wb-chin"><i></i></div>`;
+  { const b = body.querySelector('.wb-back button'); if (b) b.onclick = () => ui.openOffer(); }   // Build 761: looking it up in the middle of a bargain
   const tabs = body.querySelector('.wb-tabs'), site = body.querySelector('.wb-site'), url = body.querySelector('.wb-url'), T = () => Wb.tabs[Wb.on], urlNow = () => T().hist[T().at], sound = k => ui.game.sound.play(k);
   const draw = () => {
     const p = page(s, urlNow()); T().title = p.title; tabs.innerHTML = Wb.tabs.map((t, i) => `<div class="wb-tab${i === Wb.on ? ' on' : ''}" data-tab="${i}"><span>${esc(t.title || 'New tab')}</span><button data-shut="${i}" title="Close the tab">x</button></div>`).join('') + (Wb.tabs.length < 6 ? '<button class="wb-new" title="New tab">+</button>' : '') + '<button class="wb-off" title="Leave the computer">x</button>';

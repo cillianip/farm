@@ -32,6 +32,8 @@ import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: t
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
 import { festive, festivePref, setFestive } from './festive.js';   // Build 622
+import { drawOffer, drawPictures } from './render/offer.js';   // Build 761
+import * as DL from './dealer.js';
 import { drawComputer } from './render/computer.js';   // Build 760
 import * as MS from './measures.js';   // Build 428
 import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, HOW_SHOP, howCard, howAt, drawHow } from './render/howto.js';
@@ -416,7 +418,7 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko|cutboard|computer)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
+  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko|cutboard|computer|artoffer|pictures)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
     $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
@@ -2707,6 +2709,17 @@ export class UI {
   // Build 757: the notice board in the square: the farms by how many know them, yours among them, and who took what job
   // Build 760: the computer in the square: a browser, on the screen of whoever sits at it
   openComputer() { this.show('Computer', body => drawComputer(this, body), 'computer'); }
+  // Build 761: a picture at your counter, and the ones you have bought (each on the screen of whoever opened it)
+  openOffer() { if (!this.state.market?.caller) return this.toast('They have gone'); this.artDo('stay'); this.show(`${this.state.market.caller.name} has a picture to sell`, body => drawOffer(this, body), 'artoffer'); }
+  openPictures() { this.artPage = 0; this.show('Your pictures', body => drawPictures(this, body), 'pictures'); }
+  // your answer: stay (you are looking), pay, offer, no. A guest's goes to the host, who gives it as them
+  artDo(act, price) {
+    const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('art', { act, price });
+    const r = act === 'pay' ? DL.payAsk(s) : act === 'offer' ? DL.offerFor(s, price) : act === 'no' ? DL.sendOff(s) : DL.stay(s); if (act === 'stay') return;
+    if (!r.ok) return g.ui.toastRes(r);
+    if (r.bought) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.ui.toast(`Yours: ${DL.titleOf(s, r.bought)}, for ${formatMoney(r.paid)}.${r.people ? ` ${r.people} more ${r.people === 1 ? 'person knows' : 'people know'} your farm.` : ''}`); }
+    else if (r.walked) g.ui.toast('They took it and left.', 'warn'); else if (r.rude) g.ui.toast('That was an insult. People will hear about it.', 'warn'); g.save();
+  }
   openTownBoard() {
     const s = this.state;
     this.show('The notice board', body => {
@@ -2724,7 +2737,7 @@ export class UI {
       if (!S.stallOpen(s)) { body.appendChild(el('div', 'pc-note warn', esc(M.STALL_LOCKED() + '.'))); body.appendChild(el('div', 'muted', 'With a licence you set your own prices, bargain with shoppers and sell far more of a kind at a good price than the cart takes. The merchants round the square sell to you either way.')); return; }   // Build 237
       { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : M.feePaid(s) ? 'Open the stall' : `Open the stall · ${formatMoney(M.pitchFee(s))} pitch`); ob.title = 'The pitch fee is paid the first time you open each day'; ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
         ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toastRes(r); return; } g.sound.play('drop'); this.refresh(); };
-        const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob);
+        const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob); if (s.art?.own?.length) { const pb = el('button', 'small', `Your pictures: ${s.art.own.length}`); pb.style.marginBottom = '6px'; pb.onclick = () => this.openPictures(); top.appendChild(pb); }   /* Build 761 */
         body.appendChild(top); }
       { // Build 133: reputation and the crowd, and what is drawing it
         body.appendChild(this.knownBar(s));   // Build 757: how many know the farm, in place of the five pips
@@ -3694,11 +3707,13 @@ export class UI {
   // Build 131: a shopper bargaining at your stall: what they want, your price, their offer; accept, counter or refuse.
   // Rebuilt only when the bargain changes (game.js calls this every frame).
   haggleCard() {
-    const s = this.state, h = s.market?.at ? s.market.haggle : null, key = h ? `${h.npc}:${h.v}` : '';
+    const s = this.state, h = s.market?.at ? s.market.haggle : null, c = !h && !this.openPanel && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : '';
+    { const a = s.market?.caller, k = a ? `${a.npc}:${a.v}` : ''; if (k !== this.artKey) { this.artKey = k; if (this.openPanel?.key === 'artoffer') { if (a) this.refresh(); else this.closePanel(); } } }   // Build 761: the bargain moved on, or they left
     if (key === this.haggleKey) return; this.haggleKey = key;
     let card = document.getElementById('haggle-card');
-    if (!h) { card?.remove(); return; }
+    if (!h && !c) { card?.remove(); return; }
     if (!card) { card = el('div', 'haggle-card'); card.id = 'haggle-card'; document.getElementById('game').appendChild(card); }
+    if (c) { card.innerHTML = ''; card.appendChild(el('div', 'haggle-say ao-card-say', `${esc(c.name)} has a picture to sell.`)); const row = el('div', 'haggle-row'), b = el('button', 'small primary', 'Look at it'), no = el('button', 'small', 'Not for me'); b.onclick = () => this.openOffer(); no.onclick = () => this.artDo('no'); row.append(b, no); card.appendChild(row); return; }   // Build 761
     const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key);
     card.innerHTML = '';
     card.appendChild(el('div', 'haggle-say', esc(h.line)));

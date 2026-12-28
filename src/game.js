@@ -638,7 +638,7 @@ export class Game {
         if (best) best.open(); return;
       }
       if (this.state.icecream?.truck) { const K = MARKET.icetruck; near({ x: K.x, y: K.y, w: K.w, h: K.h + 1 }, () => this.interact({ kind: 'icetruck' })); }   // Build 545: E at the truck too
-      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? this.ui.openStall() : this.ui.openMerchant(st.key));
+      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? (this.state.market.caller ? this.ui.openOffer() : this.ui.openStall()) : this.ui.openMerchant(st.key));
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
       if (barrowHere(this.state)) { const b = this.state.barrow; near({ x: b.x, y: b.y, w: 1, h: 1 }, () => this.ui.openChest(b.slots)); }   // Build 331: the barrow you brought
@@ -1086,6 +1086,7 @@ export class Game {
         s.player.sit = `${seat.x},${seat.y}`; s.player.x = seat.x; s.player.y = seat.y; s.player.dir = 'up'; this.sound.play('drop'); return true;
       }
       case 'fountain': { if (it) { this.ui.toast('Empty hands to drink'); return true; } this.startAction('drink', MARKET.fountain.x, MARKET.fountain.y, CONFIG.actions.drinkSeconds); this.action.clean = true; return true; }   // Build 349: clean water
+      case 'artcaller': { this.ui.openOffer(); return true; }   // Build 761
       case 'stall': { this.ui.stallPick = M.sellable(it) ? this.selected : null; this.ui.openStall(); return true; }   // Build 180: price it first, then put it out
       case 'merchant': { this.ui.openMerchant(o.key); return true; }
       case 'fchest': { const ch = s.world.tiles[o.y * s.world.w + o.x].obj; if (it && it.kind !== 'tool') { const r = S.stash(s, this.selected, ch); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('chest'); } } else this.ui.openChest(ch); return true; }
@@ -3314,6 +3315,7 @@ export class Game {
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     if (forkHere(s)) out.push(this.forkHit(s));   // Build 664
     for (const [k, p] of (s.market.parked || []).entries()) out.push({ kind: 'phorse', k, x: Math.round(p.x), y: Math.round(p.y), near: { x: p.x - 0.5, y: p.y - 0.5, w: 1, h: 1 }, rect: [Math.round((p.x - 1) * 16), Math.round(p.y * 16) - 28, 32, 30], label: `${S.horseRef(s, p.h)} waits here. Get on` });   // Build 666
+    { const c = s.market.caller, n = c && s.market.npcs.find(q => q.id === c.npc); if (n) out.push({ kind: 'artcaller', near: { x: 9, y: 4, w: 3, h: 3 }, rect: [Math.round(n.x * 16) - 8, Math.round(n.y * 16) - 29, 16, 32], label: `${c.name} has a picture to sell  (E: look at it)` }); }   // Build 761
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
       if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: M.sellable(it) ? 'Price it and put it out' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
@@ -3666,6 +3668,7 @@ export class Game {
             const c = b.kind === 'offer' ? '#3b2314' : '#b5532b';
             if (b.kind === 'offer') { P(6, 2, 3, 1, c); P(8, 3, 1, 2, c); P(7, 5, 1, 1, c); P(7, 7, 1, 1, c); } else { P(7, 2, 1, 4, c); P(7, 7, 1, 1, c); }
           }
+          else if (b.kind === 'art') { const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + x * u, by + y * u, w * u, h * u); }; P(1, 1, 8, 8, '#8c5a2b'); P(2, 2, 6, 6, '#8fc4ef'); P(6, 3, 1, 1, '#f6c453'); P(2, 6, 6, 2, '#5fa14a'); P(3, 5, 3, 1, '#5fa14a'); }   // Build 761: a picture under their arm
           else { ctx.fillStyle = '#8a6a44'; ctx.fillRect(bx + 2 * u, by + 5 * u, u, u); ctx.fillRect(bx + 4.5 * u, by + 5 * u, u, u); ctx.fillRect(bx + 7 * u, by + 5 * u, u, u); }
         }
       } });

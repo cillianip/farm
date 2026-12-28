@@ -2295,6 +2295,11 @@ const VILLAGERS = [   // 0–5 shoppers; 6–11 stall keepers (Build 121), in ap
   { shirt: '#e6b13a', shirtDark: '#b8892a', bib: '#6b4423', bibDark: '#4a2f16', strap: '#8c5a2b', hat: null, hair: '#3b2314', skin: '#8d5a3a' },
   { shirt: '#b8344a', shirtDark: '#8a2438', bib: '#e8d4b8', bibDark: '#c9b08c', strap: '#a88a5a', hat: '#2f4f2f', hatDark: '#1f3a1f', band: '#e8d4b8', skin: '#f1c7a1' },
   { shirt: '#7a5fb0', shirtDark: '#5a448a', bib: '#c9a46b', bibDark: '#9c7a45', strap: '#6b4423', hat: null, hair: '#e8e8e8', skin: '#e0b48c' },
+  // Build 761: who brings pictures: a dealer in a waistcoat, an agent in a dark suit, the auction house in green, its guard
+  { shirt: '#efe6d2', shirtDark: '#cfc3a6', bib: '#7a4a2a', bibDark: '#5a3319', strap: '#7a4a2a', hat: '#7a4a2a', hatDark: '#5a3319', band: '#d9a84e', hair: '#5a3a1e', skin: '#e0b48c' },
+  { shirt: '#3a3f4c', shirtDark: '#272b36', bib: '#3a3f4c', bibDark: '#272b36', strap: '#efe9da', hat: null, hair: '#1a1410', skin: '#8d5a3a', skinDark: '#6e4328' },
+  { shirt: '#24503e', shirtDark: '#173729', bib: '#24503e', bibDark: '#173729', strap: '#d9a84e', hat: '#1b2a24', hatDark: '#101a16', band: '#d9a84e', hair: '#c9c4b8', skin: '#f1c7a1' },
+  { shirt: '#2c3f66', shirtDark: '#1d2b49', bib: '#1a1f2c', bibDark: '#10141d', strap: '#8a93a8', hat: '#1d2b49', hatDark: '#121b30', band: '#c9ced9', hair: '#1a1008', skin: '#c58c5a', skinDark: '#a06e42' },
 ];
 export function villagerSprite(variant, dir, frame, bare = false) { const V = VILLAGERS[variant % VILLAGERS.length], off = bare && V.hat; return figureSprite({ ...C, ...V, ...(off ? { hat: null, hair: V.hair || '#3b2314' } : {}) }, `villager${variant}${off ? 'b' : ''}`, dir, frame, 'idle'); }   // Build 750: `bare`: their own hat off, for the Christmas one
 // Build 153/154: a glass water bottle, crop-sized in a 16×16 frame: a cork, a neck, the water as high as the sips left

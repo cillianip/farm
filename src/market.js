@@ -1,6 +1,7 @@
 // The market: a lane of stalls an hour's walk down the track. Your stall sells to the shoppers who pass while you stand
 // there, at full price with no daily order and a tip on top; the other stalls sell seeds from elsewhere and hardware
 // on the spot. Pure rules; sim.js ticks it and game.js draws it. Nothing here touches the farm's tiles.
+import { LOOKS, dueCaller, startCaller, endCaller, callerTick } from './dealer.js';   // Build 761
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem, removeFromSlot, hasRoom, makeInventory, itemKey, isFood, itemName } from './items.js';
@@ -132,7 +133,7 @@ export function depart(state, dest) {
 }
 // Build 226: a night spent at the market (you passed out there): the square starts a fresh day round you, the stall shut
 export function wakeHere(state) {
-  const m = ensureMarket(state); m.npcs = []; m.nextAt = null; m.haggle = null; m.open = false;
+  const m = ensureMarket(state); m.npcs = []; m.nextAt = null; m.haggle = m.caller = null; m.open = false;
   if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 };
 }
 // Build 289: shared: in co-op someone else is already at the market (arriving) or still there (leaving), so its day goes on
@@ -150,7 +151,7 @@ function arriveAt(state, dest, shared) {
     else { m.at = false; m.room = 'square'; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
     return;
   }
-  m.haggle = null; m.open = false; m.room = 'square';   // Build 132: you open the stall yourself each visit; Build 138: you arrive in the square, not the cellar
+  m.haggle = m.caller = null; m.open = false; m.room = 'square';   // Build 132: you open the stall yourself each visit; Build 138: you arrive in the square, not the cellar
   if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
 }
@@ -191,6 +192,11 @@ export function spawnShopper(state, want) {
   const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), lane: Math.round((r() * 2 - 1) * 100) / 100, qty: r.chance(C.sell.bulkChance + C.sell.rep.bulkRep * (m.rep || 0) / 100) ? r.int(C.sell.many[0], bigMax(state)) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
   m.npcs.push(n); m.count++; m.today.visitors++;
   return n;
+}
+// Build 761: someone with a picture for you: straight to your counter (the auction house with a guard), and home again
+function bringArt(state, o) {
+  const m = state.market, L = LOOKS[o.look], n = spawnShopper(state, null); n.plan = ['yours']; n.art = o; n.lane = 0; n.qty = 1; if (L.variant != null) n.variant = L.variant;
+  if (L.guard != null) { const g = spawnShopper(state, null); g.plan = ['yours']; g.lane = 0.5; g.x += 0.8; g.y += 0.6; g.variant = L.guard; g.guard = n.id; }
 }
 // one step toward a point; true when there
 function walkTo(n, [tx, ty], step) {
@@ -235,6 +241,7 @@ export function marketTick(state, dtMinutes) {
     if (m.nextAt == null) { const r = makeRng(state.seed ^ hashString('shopper' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
     if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
   } else m.nextAt = null;
+  { const o = marketOpen(state) && dueCaller(state); if (o) bringArt(state, o); } callerTick(state);   // Build 761
   if (m.haggle && (now >= m.haggle.until || !haggler(state))) endHaggle(state, haggler(state), 'walk', '"Never mind."');   // Build 131: they waited long enough
   if (m.haggle && !m.counter.slots.some(it => it && itemKey(it) === m.haggle.key)) endHaggle(state, haggler(state), 'walk', '"Oh, it\'s gone."');   // Build 182: taken back: no more bargaining over it
   const keep = [];
@@ -246,11 +253,11 @@ export function marketTick(state, dtMinutes) {
       if (n.route.length && walkTo(n, n.route[0], step)) n.route.shift();
       if (!n.route.length) {
         if (n.phase === 'out') continue;   // through the gate and gone
-        n.phase = 'do'; n.t = 0; n.dir = n.spot.face; if (n.spot.buy) { n.shopped = true; buy(state, n); }
+        n.phase = 'do'; n.t = 0; n.dir = n.spot.face; if (n.spot.buy) { n.shopped = true; if (n.art && m.open && !m.caller) startCaller(state, n); else if (n.guard == null) buy(state, n); }
       }
     }
     else if (n.phase === 'do') {
-      if (m.haggle?.npc === n.id) { keep.push(n); continue; }   // Build 131: bargaining: they wait for your answer
+      if (m.haggle?.npc === n.id || m.caller?.npc === n.id || (n.guard != null && m.npcs.some(q => q.id === n.guard && q.phase !== 'out'))) { keep.push(n); continue; }   // Build 131: bargaining: they wait for your answer
       n.t += dtMinutes;
       if (n.t >= n.spot.mins) { n.bubble = null; const sp = n.spot; n.ri = sp.ring; nextErrand(state, n); n.route.unshift(lanePt(n, sp.ring)); if (sp.via) n.route.unshift(sp.via); }   // back to the round first (off the bench first), so nobody cuts a stall's corner
     }
@@ -343,7 +350,7 @@ export const ledgerRows = state => { const m = ensureMarket(state); return [...(
 export const STALL_LOCKED = () => `Your stall needs a licence first: order one from the catalogue at the DELIVERY sign (${formatMoney(CONFIG.unlocks.stall)}). Buying here needs none`;
 export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at) return fail('You are not at the market'); if (open && !state.unlocks?.stall) return fail(STALL_LOCKED());
   if (open && !m.open && !feePaid(state)) { const fee = pitchFee(state); if (state.money < fee) return fail(`The pitch costs ${formatMoney(fee)} today`); state.money = r2(state.money - fee); m.today.fee = r2((m.today.fee || 0) + fee); m.today.feeDay = dayOf(state); }
-  m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
+  m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); if (!open && m.caller) endCaller(state, 'no', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
 function buy(state, n) {
   const m = state.market, C = CONFIG.market, S = C.sell, r = makeRng(state.seed ^ hashString('buy' + n.id));
   const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it && !(m.haggle && itemKey(s.it) === m.haggle.key));   // Build 182: what someone is bargaining over is theirs till they settle

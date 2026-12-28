@@ -17,7 +17,8 @@ export const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-
 export function ensureArt(state) { if (!state.art) state.art = { from: dayOf(state) }; return state.art; }
 
 export const COLLECTORS = ['Ada Fenn', 'Barnaby Rusk', 'Celia Marrow', 'Dov Lindqvist', 'Edith Pell', 'Farid Osman', 'Greta Holloway', 'Hugo Bannister', 'Imogen Slate', 'Jonah Tripp', 'Kezia Wold', 'Leopold Crane', 'Maud Ferris', 'Nils Oakes', 'Oriel Penhale', 'Piers Lattimer', 'Quentin Bray', 'Rosalind Tew', 'Sanjay Mehra', 'Tilda Voss', 'Ulric Sand', 'Verity Moss', 'Winifred Ash', 'Xenia Dale', 'Yusuf Carrow', 'Zelda Pym', 'Arlo Whitlock', 'Beatrix Noon', 'Cyrus Gale', 'Della Thorne', 'Ephraim Locke', 'Flora Gant', 'The Town Museum', 'The County Gallery', 'The Station Hotel', 'Harrow House', 'The Valley Bank', 'The Mayor\'s Office'];
-export const ownerBySlug = q => COLLECTORS.find(n => slug(n) === q) || null;
+export const YOU = 'Your farm';   // Build 761: you, in the records
+export const ownerBySlug = q => [YOU, ...COLLECTORS].find(n => slug(n) === q) || null;
 const PLACES = ['Harrow and Bell auction', 'County auction', 'Private sale', 'The Thursday auction', 'Gallery sale'];
 // what moves a price: how much, how much of it stays, the headline and the story ($P one painter's pictures, $N their name)
 const NEWS = [
@@ -52,8 +53,13 @@ export function artWorld(state) {
   const from = ensureArt(state).from, D = Math.max(from, dayOf(state)), sd = state.seed || 1, id = `${sd}:${from}`;
   if (!cache || cache.id !== id || cache.day > D) { const d0 = from - K().before; cache = { id, sd, from, d0, day: d0 - 1, price: {}, f: {}, news: [], sales: [], by: new Map(), made: {}, fresh: {}, lost: new Map(), died: {} };
     for (const A of PAINTERS) { cache.price[A.id] = []; cache.f[A.id] = { f: (u(`${id}:f0:${A.id}`) - 0.5) * A.wave, v: 0, sh: 0, up: 0 }; cache.made[A.id] = A.made.map(m => m[1]); cache.fresh[A.id] = []; } }
-  while (cache.day < D) night(cache, state, cache.day + 1);
-  return cache;
+  // Build 761: what you bought (art.log) goes on the record on its day, before the next night's sales. A log that is not the one
+  // already laid down (another farm copy, a late one from the host) starts the world over: it is the same up to that day.
+  const L = state.art.log || [], C = cache, n = C.logged || 0, sig = q => q ? `${q.d}|${q.key}|${q.price}` : '';
+  if (n > L.length || (n && sig(L[n - 1]) !== C.logSig) || (L[n] && L[n].d < C.day)) { cache = null; return artWorld(state); }
+  const lay = d => { while (L[C.logged || 0] && L[C.logged || 0].d <= d) { const q = L[C.logged || 0], sale = { d: q.d, key: q.key, price: q.price, buyer: YOU, seller: q.seller, place: 'Your stall' }; C.sales.push(sale); if (!C.by.has(q.key)) C.by.set(q.key, []); C.by.get(q.key).push(sale); C.logged = (C.logged || 0) + 1; C.logSig = sig(q); } };
+  while (C.day < D) { night(C, state, C.day + 1); lay(C.day); }
+  lay(C.day); return C;
 }
 const deathDay = (C, A) => A.alive ? C.from + K().death.after + Math.floor(-Math.log(1 - u(`${C.id}:death:${A.id}`)) * K().death.mean) : null;
 function night(C, state, d) {
@@ -73,11 +79,11 @@ function night(C, state, d) {
   const r = makeRng(hashString(`${C.id}:sales:${d}`)), n = r.int(...K().sales), all = PAINTERS.reduce((t, A) => t + K().often[A.id], 0);
   for (let i = 0; i < n; i++) {
     let w = r() * all, A = PAINTERS[0]; for (const B of PAINTERS) { A = B; w -= K().often[B.id]; if (w < 0) break; }
-    const key = anyOf(C, A, r), buyer = r.pick(COLLECTORS), place = r.pick(PLACES), swing = r.range(...K().swing), was = ownerIn(C, key); if (!was || was === buyer || C.lost.has(picKey(key)) || d - (C.by.get(key)?.at(-1)?.d ?? -1e9) < K().keep) continue;   /* nobody sells what they have just bought */
+    const key = anyOf(C, A, r), buyer = r.pick(COLLECTORS), place = r.pick(PLACES), swing = r.range(...K().swing), was = ownerIn(C, key); if (!was || was === YOU || was === buyer || C.lost.has(picKey(key)) || d - (C.by.get(key)?.at(-1)?.d ?? -1e9) < K().keep) continue;   /* nobody sells what they have just bought */
     const P = pictureOf(state, key); if (P.fame && r() < 0.6) continue; const price = nice(C.price[A.id].at(-1) * P.times * swing), sale = { d, key, price, buyer, seller: was, place }; C.sales.push(sale); if (!C.by.has(key)) C.by.set(key, []); C.by.get(key).push(sale);
     if (P.fame) say(C, d, A, `${P.name} sells for ${money(price)}`, `${A.name}'s most talked about picture has gone from ${was} to ${buyer}.`, null, key);
   }
-  if (r() < K().lost) { const A = r.pick(PAINTERS.filter(q => !q.print && !q.alive)), key = anyOf(C, A, r); if (ownerIn(C, key) && !C.lost.has(key) && !pictureOf(state, key).fame) { C.lost.set(key, d); say(C, d, A, `A ${A.name.split(' ')[1]} is lost in a fire`, `${pictureOf(state, key).name} belonged to ${ownerIn(C, key)}. Nobody was hurt. There is one fewer in the world.`, null, key); } }
+  if (r() < K().lost) { const A = r.pick(PAINTERS.filter(q => !q.print && !q.alive)), key = anyOf(C, A, r); if (ownerIn(C, key) && ownerIn(C, key) !== YOU && !C.lost.has(key) && !pictureOf(state, key).fame) { C.lost.set(key, d); say(C, d, A, `A ${A.name.split(' ')[1]} is lost in a fire`, `${pictureOf(state, key).name} belonged to ${ownerIn(C, key)}. Nobody was hurt. There is one fewer in the world.`, null, key); } }
 }
 function anyOf(C, A, r) { const M = C.made[A.id]; let w = r() * M.reduce((a, b) => a + b, 0), set = 0; for (; set < M.length - 1; set++) { if (w < M[set]) break; w -= M[set]; } return `${A.id}:${set}:${1 + Math.floor(r() * M[set])}${A.print ? ':' + (1 + Math.floor(r() * A.print)) : ''}`; }
 function say(C, d, A, head, body, up, key = null) { const one = A.name.split(' ')[1], f = t => t.replaceAll('$P', plural(A)).replaceAll('a $S', (/^[AEIOU]/.test(one) ? 'an ' : 'a ') + one).replaceAll('$S', one).replaceAll('$N', A.name); C.news.push({ d, id: A.id, head: f(head), body: f(body), up, key, n: C.news.length }); }

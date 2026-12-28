@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 760,
+  build: 761,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -223,7 +223,9 @@ export const CONFIG = {
   // round what each is worth, `keep` days before it is sold again, `fresh`: new pictures only since so many days before, `often` how much of it is each painter's; `worn`: the share with something wrong; `unknown`: the
   // share nobody has seen for years; `lost`: the chance of a fire a night; `death`: not before `after` days, about `mean` after
   // that, and how far the price goes up for good; `sizes` with their share of the usual price
-  art: { before: 180, fresh: 40, keep: 30, sales: [4, 8], swing: [0.87, 1.15], often: { abara: 3, quill: 2, holt: 1.2, wren: 1.1, calloway: 1, marsh: 0.8, varga: 0.6, fen: 0.4 }, worn: 0.45, unknown: 0.12, lost: 0.006, death: { after: 60, mean: 500, up: 0.4 },
+  // Build 761: pictures brought to your stall: how many must know you for each painter, and how the sellers bargain. ask, floor: shares of its worth [neighbours, professionals, a fake]
+  art: { deal: { people: { abara: 500, quill: 500, holt: 1000, wren: 2500, calloway: 5000, varga: 10000, marsh: 10000, fen: 25000 }, famous: 50000, fameChance: 0.1, perDay: 3, first: [10, 30], gap: [60, 130], wait: 90, fake: 0.22, attic: 0.5, ask: [[0.75, 1.15], [0.95, 1.2]], floor: [[0.45, 0.75], [0.6, 0.82], [0.35, 0.6]], patience: [3, 4], give: [0.3, 0.55], insult: 0.5, rudePeople: 3, fair: 0.6, buyPeople: 0.25 },
+    before: 180, fresh: 40, keep: 30, sales: [4, 8], swing: [0.87, 1.15], often: { abara: 3, quill: 2, holt: 1.2, wren: 1.1, calloway: 1, marsh: 0.8, varga: 0.6, fen: 0.4 }, worn: 0.45, unknown: 0.12, lost: 0.006, death: { after: 60, mean: 500, up: 0.4 },
     sizes: [{ name: 'Small', k: 0.6 }, { name: 'Medium', k: 1 }, { name: 'Large', k: 1.7 }] },
   // Build 757: how many people know your farm: `full` of them are the old 0 to 100; the words by the number; a haggler's patience
   // grows by one at each of `patience`; online, `per` people an order a day, and a crate delivered brings `crate` (late, missed)
