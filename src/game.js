@@ -351,7 +351,8 @@ export class Game {
     if (this.coop?.visiting) {   // Build 284: a pocket picked or two swapped (the swap is the host's to make), or the press let go
       const d = this.drag; this.drag = null; if (!d) return this.coop.input('up');
       const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), to = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
-      if (d.moved && to >= 0 && to !== d.from) this.coop.input('swap', { a: d.from, b: to }); else if (d.moved && to < 0 && this.outOfBar(hb) && this.state.inventory.slots[d.from]?.kind !== 'tool') this.dropFrom(d.from, true); else this.selected = d.from; return;
+      if (d.moved && to >= 0 && to !== d.from) { this.coop.input('swap', { a: d.from, b: to }); const inv = this.state.inventory.slots; [inv[d.from], inv[to]] = [inv[to], inv[d.from]]; this.selected = to; this.ui.renderHotbar?.(); }   /* Build 766: at once here too; the host's word follows */
+      else if (d.moved && to < 0 && this.outOfBar(hb) && this.state.inventory.slots[d.from]?.kind !== 'tool') this.dropFrom(d.from, true); else this.selected = d.from; return;
     }
     if (this.drag) {   // drop on another hotbar slot swaps; a plain click selects
       const d = this.drag; this.drag = null;

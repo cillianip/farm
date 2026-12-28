@@ -1130,7 +1130,7 @@ export class UI {
         const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(farmerSprite(P ? P.look || 0 : 0, 'down', 0), 0, 0);
         if (P && k === mine) { const face = el('div', 'coop-look'), arrow = (d, t) => { const b = el('button', 'coop-arrow', t); b.title = d < 0 ? 'Previous look' : 'Next look'; b.onclick = () => { C.cycleLook(d); g.sound.play('ui'); this.refresh(); }; return b; }; face.appendChild(arrow(-1, '◀')); face.appendChild(cv); face.appendChild(arrow(1, '▶')); card.appendChild(face); }
         else card.appendChild(cv);
-        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); if (P) card.style.setProperty('--tag', lookTag(P.look)); row.appendChild(card); }
+        card.appendChild(el('div', 'coop-name', P ? esc(P.name) : 'Open')); card.appendChild(el('div', 'coop-role', P ? (k === mine ? 'You' : k === 0 ? 'Host' : `Player ${k + 1}`) : '')); { const w = P && k !== mine && C.linkWord(k); if (w) card.appendChild(el('div', 'coop-link', w)); } if (P) card.style.setProperty('--tag', lookTag(P.look)); row.appendChild(card); }
       body.appendChild(row); if (mine != null) { const r = el('div', 'coop-row'), b = el('button', 'small', 'Your farmer: make your own look'); b.onclick = () => this.openLookMaker(() => this.openCoop()); r.appendChild(b); body.appendChild(r); } };   // Build 319
     // Build 392: Host or Join at the top, so a friend's code can always be pasted without hunting for Back at the bottom
     const tabs = (body, on) => { if (on === 'host' ? C.guests.length || U.code || U.letters : U.reply || C.role === 'joining') return; const row = el('div', 'coop-tabs');

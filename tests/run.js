@@ -7485,6 +7485,12 @@ await test('Build 765: a tree is one thing on its four beds: a bag feeds all fou
     tile(x1 + 3, y1 + 1).obj = { kind: 'generator', fuel: 9 }; tile(x1, y1).obj = { kind: 'planter', level: 1, seeds: [{ species: ap.id, qty: 9 }], bags: [] }; q.lineRev = (q.lineRev || 0) + 1; q.minutes = 9 * 60; tickMinutes(q, 180);
     let trees = 0, lone = 0; for (const t of q.world.tiles) if (t.crop?.speciesId === ap.id) { if (t.crop.span === 2) trees++; else lone++; } assert.ok(trees >= 2, 'trees by machine: ' + trees); assert.equal(lone, 0, 'none on a single bed'); assert.equal(tile(x1, y1).obj.seeds[0].qty, 9 - trees); assert.equal(q.world.tiles.filter(t => t.part).length, trees * 3); }
 });
+await test('Build 766: the fast road: numbered, a late word dropped, the ordered road when it is shut; a pose sent without its empty parts comes back whole', async () => {
+  const { Link } = await import('../src/net.js'), { slimPose, fullPose } = await import('../src/farmdelta.js'), got = [], sent = [], L = new Link({ onMsg: m => got.push(m) }), ch = { readyState: 'open', bufferedAmount: 0, send: s => sent.push(s) };
+  L.watchFast(ch); assert.ok(L.quick({ t: 'all', a: 1 }) && L.quick({ t: 'all', a: 2 }) && L.quick({ t: 'me', a: 3 })); for (const i of [1, 0, 2]) ch.onmessage({ data: sent[i] }); assert.deepEqual(got.map(m => m.a), [2, 3], 'the late one dropped, each kind by itself'); ch.bufferedAmount = 9000; assert.equal(L.quick({ t: 'all' }), false);
+  const slow = []; ch.readyState = 'closed'; L.ch = { readyState: 'open', bufferedAmount: 0, send: s => slow.push(s) }; assert.ok(L.quick({ t: 'all', a: 4 })); assert.equal(JSON.parse(slow[0]).a, 4); L.ch.bufferedAmount = 20000; assert.equal(L.quick({ t: 'all' }), false);
+  const p = { slot: 1, name: 'A', look: 0, x: 1, y: 2, dir: 'up', sit: null, emo: null, moving: false, place: 'farm', road: null, run: false, act: null, held: { kind: 'seed' }, carrying: null, cc: null, ride: null, ct: null, ch: null, fx: {}, fork: false, bar: false }, s = slimPose(p); assert.deepEqual(Object.keys(s).sort(), ['dir', 'held', 'look', 'name', 'place', 'slot', 'x', 'y']); assert.deepEqual(fullPose(JSON.parse(JSON.stringify(s))), p); assert.notEqual(fullPose(s).fx, fullPose(s).fx);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

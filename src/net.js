@@ -84,6 +84,22 @@ export async function unpackFarm(p) {
 // One end of the link. The host keeps one per guest; a guest has one.
 export class Link {
   constructor({ onOpen, onMsg, onClose, onState }) { this.onOpen = onOpen; this.onMsg = onMsg; this.onClose = onClose; this.onState = onState; this.pc = null; this.ch = null; this.state = 'new'; this.closed = false; }
+  // Build 766: a second road beside the first, for what is stale a moment later (where everybody is): nothing on it is sent twice or
+  // waited for. On the one ordered road a single lost packet held everything behind it, up to half a second. Numbered, so one
+  // that comes late is dropped
+  watchFast(ch) { this.fch = ch; ch.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } const L = this.fgot || (this.fgot = {}); if (!(m.q > (L[m.t] || 0))) return; L[m.t] = m.q; this.onMsg?.(m, this); }; }
+  take(ch) { if (ch.label === 'fast') this.watchFast(ch); else this.watch(ch); }
+  makeRoads(pc) { this.watch(pc.createDataChannel('farm', { ordered: true })); this.watchFast(pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })); }
+  quick(obj) {
+    const f = this.fch; if (!f || f.readyState !== 'open') return this.behind ? false : this.send(obj);
+    if (f.bufferedAmount > 6000) return false; const s = JSON.stringify({ ...obj, q: this.fq = (this.fq || 0) + 1 }); if (s.length > PART) return this.behind ? false : this.send(obj); f.send(s); return true;
+  }
+  // direct, or through the relay (Cloudflare's, when a network will not let two computers talk): asked of the browser now and then
+  async findPath() {
+    try { const R = await this.pc.getStats(); let pair = null; for (const r of R.values()) if (r.type === 'transport' && r.selectedCandidatePairId) pair = R.get(r.selectedCandidatePairId); if (!pair) for (const r of R.values()) if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r;
+      if (pair) this.path = [pair.localCandidateId, pair.remoteCandidateId].some(k => R.get(k)?.candidateType === 'relay') ? 'relay' : 'direct'; } catch {}
+    return this.path || null;
+  }
   watch(ch) {
     this.ch = ch;
     ch.onopen = () => { this.state = 'open'; this.onOpen?.(this); };
@@ -99,7 +115,7 @@ export class Link {
   }
   // the host: a code to send to the guest
   async offer() {
-    const pc = this.makePc(); this.watch(pc.createDataChannel('farm', { ordered: true }));
+    const pc = this.makePc(); this.makeRoads(pc);
     await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); this.state = 'offered';
     return packSdp(pc.localDescription.sdp, 'o');
   }
@@ -111,19 +127,19 @@ export class Link {
   // the guest: the host's code in, a reply out
   async answer(code) {
     const d = unpackCode(code, true); if (d.type !== 'offer') throw new Error('That is a reply code. Paste the code the host sends you');
-    const pc = this.makePc(); pc.ondatachannel = e => this.watch(e.channel);
+    const pc = this.makePc(); pc.ondatachannel = e => this.take(e.channel);
     await pc.setRemoteDescription(d); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); this.state = 'answered';
     return packSdp(pc.localDescription.sdp, 'a');
   }
   // Build 659: online, through the code server: whole notes, with the public addresses; the server's ice list on both sides
   async offerSdp(ice) {
-    const pc = this.makePc(ice); this.online = true; this.watch(pc.createDataChannel('farm', { ordered: true }));
+    const pc = this.makePc(ice); this.online = true; this.makeRoads(pc);
     await pc.setLocalDescription(await pc.createOffer()); await gathered(pc, 6000); this.state = 'offered';
     return pc.localDescription.sdp;
   }
   async acceptSdp(sdp) { await this.pc.setRemoteDescription({ type: 'answer', sdp }); this.state = 'connecting'; }
   async answerSdp(sdp, ice) {
-    const pc = this.makePc(ice); this.online = true; pc.ondatachannel = e => this.watch(e.channel);
+    const pc = this.makePc(ice); this.online = true; pc.ondatachannel = e => this.take(e.channel);
     await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc, 6000); this.state = 'answered';
     return pc.localDescription.sdp;
   }

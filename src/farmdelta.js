@@ -43,3 +43,8 @@ export function applyDelta(obj, d) {
   if (d.tlen != null) T.length = d.tlen;
   return obj;
 }
+
+// Build 766: a farmer as sent: what is nothing (null, false, {}) is left out, and put back on the other side
+const NOTHING = { sit: null, emo: null, moving: false, road: null, run: false, act: null, held: null, carrying: null, cc: null, ride: null, ct: null, ch: null, fx: {}, fork: false, bar: false };
+export const slimPose = p => { const o = {}; for (const [k, v] of Object.entries(p)) if (!(k in NOTHING) || (v && (typeof v !== 'object' || Object.keys(v).length))) o[k] = v; return o; };
+export const fullPose = p => ({ ...NOTHING, fx: {}, ...p });
